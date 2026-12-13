@@ -23,9 +23,12 @@ ALIASES = {
  'aiverse-geometry-algorithms':'polygon hull intersection',
  'aiverse-random':'random pcg sampling',
  'aiverse-spatial':'spatial grid hash bvh quadtree octree nearest radius segment пространство сетка дерево',
+ 'aiverse-nav':'nav pathfinding path search astar a* dijkstra hpa jps theta navmesh funnel flow field orca avoidance lpa dstar поиск пути навигация',
  'aiverse-persistent-world':'persistence wal checkpoint recovery backup world fork сохранение восстановление',
  'aiverse-region-lifecycle':'region world streaming ledger ecs tombstone journal change tracking undo log dirty-only ownership diagnostics delta revision rollback hot cold регион стриминг сущность журнал simulation LOD decision cadence simulation budget',
  'aiverse-noise':'noise worley tileable gradient fbm fractal turbulence ridged derivatives billow vector domain warp curl jacobian simplex skew lattice batch aos soa sampling simd sse2 avx2 neon',
+ 'aiverse-compute-profiler':'compute profiler gpu twin cpu gpu switch auto policy load twin bench profiler compute device профайлер переключение',
+ 'aiverse-device-telemetry':'telemetry device crash crashes stack fps p95 memory thermal heat throttling players phones opt-in consent server телеметрия падения нагрев троттлинг',
  'aiverse-world-processes':'world processes deterministic ecs world systems mechanics universal processes игровые мир процессы экосистем общие механики',
  'aiverse-echo':'echo acoustics hearing sound portal zone acoustic npc ear noise звук слышимость шум акустика порталы зоны',
  'aiverse-fracture':'fracture structural support collapse bond breaking destruction damage разрушение обрушение опоры балки связи',
@@ -101,7 +104,7 @@ ALIASES = {
  'aiverse-bridge-engineering':'bridge bridges viaduct cable-stayed suspension truss arch bascule lift swing pontoon drawbridge span pier cutwater nereid мост мосты виадук вантовый подвесной ферма арочный разводной понтонный пролет опора ледорез балочный рамный консольный',
  'aiverse-gear-tiers':'gear armor helmet vest backpack shield tier level durability wear absorb capacity broken броня шлем жилет рюкзак щит уровень прочность износ вместимость экипировк',
  'aiverse-snapshot-delta':'snapshot delta compression baseline ack bandwidth netcode replication diff дельта снапшот сжатие трафик канал репликац',
- 'aiverse-battle-royale':'battle royale last standing shrinking zone circle storm safe zone phase red zone bombardment airdrop supply drop plane jump skydive parachute knockdown knock revive placement killfeed lobby countdown королевская битва зона сужающ круг фаз красн бомбардир аирдроп сброс самолет прыжок парашют нокдаун нокнут поднять место киллфид лобби отсчет',
+ 'aiverse-last-standing':'battle royale last standing shrinking zone circle storm safe zone phase red zone bombardment airdrop supply drop plane jump skydive parachute knockdown knock revive placement killfeed lobby countdown королевская битва зона сужающ круг фаз красн бомбардир аирдроп сброс самолет прыжок парашют нокдаун нокнут поднять место киллфид лобби отсчет',
  'aiverse-boss-encounters':'boss telegraph windup cone slam phase enrage adds rotation status stun burn slow mob wander hunt flee swarm босс телеграф замах конус фаз ярост призыв ротаци статус оглушен горен замедлен моб блужд охот бегств рой',
  'aiverse-anatomy-damage':'anatomy dismemberment gore flesh limb sever amputation fracture gib torso head arm leg hitzone tissue layer capability loss crawling disarm stump расчленение конечности ткани перелом отсечение анатомия ранение ползание обезоруживание',
  'aiverse-mesh-fracture':'mesh fracture slice cut plane voronoi shatter glass concrete cap triangulation island split obb hull разрушение раскол разрез меша плоскостью вороной стекло осколки триангуляция крышки',
@@ -109,9 +112,12 @@ ALIASES = {
 
 # MCP and repository workflows (no runtime library): id, summary, source of truth.
 WORKFLOWS=[
+ ('aiverse-template-kits','Studio template kits: the genre chosen at project creation maps to capability packages and acceptance scenarios','apps/studio-native/template-kits.json'),
  ('aiverse-physical-sky','Configure native map sky, daylight, volumetric clouds and sun with PRISMA','docs/physical-sky.md'),
  ('aiverse-graph-authoring','Shared Studio graph canvas and domain adapters without duplicate graph execution','docs/agents/graph-framework.md'),
  ('aiverse-new-feature','Plan, implement and verify feature evidence and integration readiness','docs/agents/feature-contract.md'),
+ ('aiverse-compute-profiler','Compute profiler and runtime CPU/GPU twin selection: Studio window, MCP tool, wiring a call site','docs/compute-gpu.md'),
+ ('aiverse-device-telemetry','Opt-in device telemetry: frame pacing, memory, crashes, heat from players; collection server, Studio window, MCP','docs/device-telemetry.md'),
  ('aiverse-mcp-coverage','Audit real MCP tools/list, GUI-only restrictions and verified capability calls','docs/agents/mcp-coverage.md'),
  ('aiverse-warcraft3-import','Import licensed Warcraft III map archives and assets using the bounded MPQ/Studio pipeline','docs/warcraft3-import.md'),
  ('aiverse-gpu-batching','Profile renderer instance/material batching, Metal GPU counters and A/B capture parity','docs/geometry-performance.md'),
@@ -119,6 +125,7 @@ WORKFLOWS=[
  ('aiverse-lens-native','LENS native multi-camera scheduling, prepared-frame replay and GPU capture ownership','docs/camera-system.md'),
 
  ('aiverse-scene-entities','Native scene entity and component MCP authoring with stable light identity','docs/studio-light-entities.md'),
+ ('aiverse-collab','Collaborative Studio editing: host/join a session, presence, own undo for agents through collab_* MCP tools','docs/collab.md'),
  ('aiverse-packages','Optional content from the AIVERSE-PACKAGES catalog: search, install into projects, lock, verify, publish by PR','docs/packages.md'),
  ('aiverse-lighting','Light entity authoring, probe GI and Luma through native MCP and shared runtime','docs/dynamic-gi.md'),
  ('studio-ui','HTML5 Studio editor windows with shared UI v1 components, typed native bridge and visual QA','docs/studio-design-system.md'),
@@ -139,7 +146,9 @@ WORKFLOWS=[
  ('aiverse-animation-ecs','Legacy C++ presentation ECS animation API and fixed-point root-motion handoff','engine/animation/EcsAnimationSystems.h'),
  ('aiverse-view','Genre-independent scene View: appearance, layers, visibility, packets and rendering adapters','docs/view.md'),
  ('aiverse-game-screens','Game screens and HUD with RmlUi and Lua, validation, phone previews','docs/ui-scripting.md'),
+ ('aiverse-ui-constructor','Choose an interface style, compare ten numbered sprite sheets and save the selected recipe','tools/art2d/UiSprites.h'),
  ('aiverse-release-build','Platform packaging: branding, toolchains, size estimate, build and status','docs/overview.md'),
+ ('aiverse-cloud-build','Cloud build on GitHub Actions in the game\'s own repository: setup, signing secrets, start, progress, download','docs/cloud-build.md'),
  ('aiverse-markup-bridge','MARKUP Send to Agent from a Debug build via the Agent Bridge on the user\'s computer: network limits, start, pairing, feedback, LivePatch proposals, accept/rollback, wake-up, troubleshooting','docs/agent-bridge.md'),
  ('aiverse-port-game','Port Unity or Godot projects: scan, import, resolve report items, verify','docs/engine-import.md'),
  ('aiverse-agent-branch','Agent branch and worktree workflow: merge main, area, builds, commits','AGENTS.md'),
@@ -148,15 +157,21 @@ WORKFLOWS=[
  ('aiverse-tiles-2d','2D tile games: tilesets, tile layers, painting, sprites, atlases','tools/mcp/main.cpp'),
  ('aiverse-planets','Planet and orbit maps: bodies, generation presets, layouts, orbit fleets','docs/planets.md'),
  ('aiverse-strategic-campaign','Strategic layer: regions, armies, turn orders, bot factions, spawned battles','docs/game-format.md'),
- ('aiverse-special-modes','Top-down heroes, extraction raids and city traffic: data, samples, bots, checks','docs/topdown.md'),
+ ('aiverse-special-modes','Top-down heroes, extraction raids and city traffic: data, samples, bots, checks','docs/direct-control.md'),
  ('aiverse-assets-import','Models, textures, sounds and animations: import, view blocks, Spine, Unity animation','docs/models.md'),
  ('aiverse-shader-graph','Shader Graph materials, post effects, particles and baked lighting with phone cost','docs/shader-graph.md'),
  ('aiverse-localization','Lang keys, translations, consistency checks, fonts and long strings on phones','engine/i18n/README.md'),
+ ('aiverse-video','Video textures, in-world screens and clips with synced sound, CPU frame reading, MP4/MOV tools','docs/video.md'),
  ('aiverse-audio','audio.json sounds, buses, music and event bindings, verified by recording the mix','docs/game-format.md'),
  ('aiverse-visual-qa','Screenshot checks: editor, headless Xvfb, before/after, phone profiles, quality levels','AGENTS.md'),
  ('aiverse-mobile-perf','Phone budgets: frame and tick, post effects, LOD, lighting, Lua and simulation cost','docs/lua-coverage.md'),
  ('aiverse-online-battles','Online PvP and PvE: rollback, tick rate, simulated mobile links, reconnect','docs/battle-net.md'),
+ ('aiverse-lockstep','Lockstep multiplayer module: deterministic numeric mode, rollback session, replays, desync reports and diff','docs/lockstep.md'),
+ ('aiverse-voice-chat','Voice chat in multiplayer: team / all / proximity voice, push-to-talk, mute and block, noise suppression, party relay, Lua voice.*','docs/voice-chat.md'),
+ ('aiverse-mods','Player mods: game.json policy, signed (trusted) and sandboxed mods, author tool, load order, conflicts, protected builds','docs/mods.md'),
+ ('aiverse-time-travel','Time-travel debugger: rewind a replay to any tick, ECS state with component values, first divergent tick and component, restore checks','docs/time-travel.md'),
  ('aiverse-determinism-triage','Checksum mismatches: first differing tick and field, causes, fix and proof','docs/native-toolkit.md'),
+ ('aiverse-playtest','Agent playtest: bots play the game and report crashes, stuck objects, dead ends, frozen worlds, nondeterminism and balance with frames and replays','docs/playtest.md'),
  ('aiverse-devlog','Website development log: devlog entries with real engine screenshots, system covers and the main-page showcase','tools/site/build.py'),
  ('aiverse-site-publish','Publish to the website: roadmap item before starting, which site data a change touches, screenshots for visual features, build.py publish','tools/site/build.py'),
  ('aiverse-docs-upkeep','README and translations, translated docs, format sections, readme check','tools/readme/check.py'),
@@ -177,6 +192,7 @@ WORKFLOWS=[
  ('aiverse-city-economy','City-game commerce, careers and the top-down hero arsenal','docs/commerce.md'),
  ('aiverse-projectile-programs','Ordered projectile flight programs: pierce, split, ricochet, arcs for RTS and FPS','docs/projectile-programs.md'),
  ('aiverse-cloth','Optional XPBD visual cloth: CPU/GPU solver, render, pins, colliders, wind, LOD','docs/cloth.md'),
+ ('aiverse-liqua','LIQUA volumetric particle liquids: water in vessels, jets, oil, honey, mud, lava; bodies, buoyancy, NEREID hand-over, surface rendering','docs/liqua.md'),
  ('aiverse-wind-masks','Hierarchical wind masks: shared mask library, per-class profiles, model sidecars, Arbor tree rigs, one GPU graph','docs/wind-masks.md'),
  ('aiverse-cables','Procedural cable geometry: power lines, ropes, wire bundles with sag','docs/cables.md'),
  ('aiverse-paint-layers','View Lua render-texture canvases and ground paint layers','docs/render-texture.md'),
@@ -234,11 +250,17 @@ WORKFLOW_ALIASES={
  'aiverse-assets-import':'asset model models texture import animation spine gltf ассет модел текстур импорт анимац',
  'aiverse-shader-graph':'shader graph lightmap bake probe gi шейдер граф запекан лайтмап',
  'aiverse-localization':'localization translation language lang i18n локализац перевод язык',
+ 'aiverse-video':'video mp4 mov movie clip cutscene screen texture playback frames record recording webcam видео ролик экран кадр запис клип',
  'aiverse-audio':'audio sound music sfx voice звук музык озвучк',
  'aiverse-visual-qa':'screenshot visual qa xvfb compare скриншот снимок визуальн проверк',
  'aiverse-mobile-perf':'performance perf fps phone mobile budget lod производительн фпс телефон мобильн бюджет',
  'aiverse-online-battles':'online network pvp pve rollback netcode multiplayer онлайн сеть мультиплеер откат',
+ 'aiverse-mods':'mods modding mod игроков игрокам модов player mods modpack workshop user generated content ugc signature trusted sandbox load order conflict overlay моды мод моддинг игроки подпись песочница порядок конфликт',
+ 'aiverse-voice-chat':'voice chat microphone push-to-talk ptt opus mute block proximity positional team party relay noise suppression голосовой чат голос микрофон рация пати шумоподавление',
+ 'aiverse-lockstep':'lockstep multiplayer deterministic replay checksum desync rollback numeric mode fixed point детерминизм реплей рассинхрон чексумма мультиплеер',
+ 'aiverse-time-travel':'time travel debugger rewind replay seek tick scrub state inspect divergence desync first tick component trace restore snapshot перемотка отладчик реплей тик состояние рассинхрон расхождение',
  'aiverse-determinism-triage':'determinism desync checksum mismatch детерминизм рассинхрон контрольн сумм',
+ 'aiverse-playtest':'playtest autoplay bots play test crash stuck dead end softlock freeze qa report frames replay balance плейтест автоплейтест боты падени застрева тупик зависан отчёт кадр баланс',
  'aiverse-site-publish':'publish site website gh-pages pages roadmap deploy upload screenshots system page docs releases выложить залить сайт опубликовать роадмап дорожная карта скрины',
  'aiverse-devlog':'devlog website site screenshots showcase cover changelog progress gh-pages pages ход разработки сайт скриншот скрин кадр обложка витрина',
  'aiverse-docs-upkeep':'docs readme documentation translation документац ридми перевод',
@@ -255,6 +277,7 @@ WORKFLOW_ALIASES={
  'aiverse-city-economy':'commerce business bank loan career rank perk arsenal weapon ammo money бизнес банк кредит карьер ранг оружие патрон деньг',
  'aiverse-projectile-programs':'projectile pierce split fork ricochet chain arc homing снаряд пробит рикошет разделен дуга самонавод',
  'aiverse-cloth':'cloth flag cape curtain sail xpbd ткань флаг плащ занавес парус',
+ 'aiverse-liqua':'liquid fluid water vessel cup jet fountain pour splash lava mud honey oil sph pbf flip volumetric жидкость вода сосуд струя фонтан лава грязь мёд масло',
  'aiverse-wind-masks':'wind sway foliage tree branch mask vegetation ветер маска колыхание дерево ветка листва',
  'aiverse-cables':'cable cables wire power line rope трос провод кабель лэп',
  'aiverse-paint-layers':'render texture canvas paint trail mask decal холст рисован след маск',
@@ -281,13 +304,16 @@ WORKFLOW_ALIASES={
  'aiverse-niagara-vfx':'niagara unreal vfx legacy compatibility ниягара анриал старая совместимость',
  'aiverse-spectrafx':'spectrafx spectra vfx particles particle graph effects visual ecs game genre gpu cpu spectrum спектрафх эффекты частицы граф универсальн',
  'aiverse-scene-entities':'scene entity component inspector hierarchy transform mcp сущность компоненты лампа свет',
+ 'aiverse-collab':'collaborative co-editing multiplayer editor session invite presence cursor together совместное редактирование вместе приглашение курсоры одновременно',
  'aiverse-lighting':'lighting light luma gi probes mcp освещение свет лампа пробы',
  'aiverse-prisma':'prisma postfx postprocess post-processing bloom hdr exposure tonemap lut grade depth of field motion blur taa ssr volume screen-space постобработка постэффект призма камера',
  'aiverse-animation-ecs':'animation ecs clip montage retarget budget fixed root motion animation system анимация бюджет корневая',
  'aiverse-motionweave':'motionweave animation rig retarget pose workers scheduler shared universal анимация риг потоки montage notify root motion warp warping ragdoll inertialization crowd facial viseme монтаж ретаргет рэгдолл варпинг лицо',
  'aiverse-view':'view scene appearance packet visibility frustum layers universal genre independent отображение сцена видимость',
  'aiverse-game-screens':'ui screen menu hud shop rml интерфейс экран меню худ магазин',
+ 'aiverse-ui-constructor':'ui constructor sprite sprites kit palette modern flat illustrated styles compare variants конструктор интерфейс спрайт палитр стили стиль вариант выбрать кнопки рамки',
  'aiverse-release-build':'build release platform android ios web windows macos linux package сборк релиз платформ',
+ 'aiverse-cloud-build':'cloud build github actions ci remote ios without mac android windows signing secrets testflight облачн сборк облако без мака подпис',
  'aiverse-markup-bridge':'markup bug report screenshot send agent bridge pairing livepatch proposal debug lan wifi feedback разметк баг отчёт скриншот агент мост сопряжен отладк',
  'aiverse-port-game':'port import unity godot перенос импорт порт',
  'aiverse-agent-branch':'agent branch worktree commit merge агент ветк коммит',
@@ -318,6 +344,8 @@ def skill_path(skill):
 # Recipes that reuse existing engine owners, not independent CMake packages.
 SHARED_RECIPES = [
     ('aiverse-spatial','Generic integer spatial grids, hashes, BVH and trees','engine/spatial/Spatial.h','tools',[],[]),
+    ('aiverse-neural','SYNAPSE on-device neural networks: ONNX inference CPU + GPU twins, NeuralPolicy ECS, deterministic int8 path, neural locomotion, image upscale, training scripts','engine/neural/NeuralSession.h','tools',[],["neural","network","onnx","inference","policy","machine learning","imitation","train","quantize","upscale","locomotion","нейросеть","нейросети","обучение","политика"]),
+    ('aiverse-nav','NAV pathfinding: best-first search, graphs, navmesh funnel, grid A*/HPA*/JPS/Theta*, LPA*/D* Lite, flow fields, ORCA, GPU twins','engine/nav/BestFirstSearch.h','tools',[],[]),
     ("aiverse-building-alien-civilization", "Alien Civilization setting: neutral building massing, architectural grammar, decorations, PBR material maps", "engine/assets/building-styles/alien-civilization.json", "presentation", ["aiverse-building-style"], ["building","architecture","alien-civilization","texture","PBR","facade","style","здание","сеттинг"]),
     ("aiverse-building-ancient-civilizations", "Ancient Civilizations portable building grammar, authored material PBR texture patterns and facade decorations", "engine/assets/building-styles/ancient-civilizations.json", "presentation", ["aiverse-building-style"], ["building","ancient-civilizations","architecture","facade","materials","PBR","surface","texture","сеттинг","здание"]),
     ("aiverse-building-asian-historical", "Asian Historical procedural architectural forms, 128x128 PBR surface textures, material palettes and decorations", "engine/assets/building-styles/asian-historical.json", "presentation", ["aiverse-building-style"], ["building","asian-historical","architecture","style","PBR","surface","texture","decor","здание","сеттинг"]),
@@ -333,6 +361,7 @@ SHARED_RECIPES = [
     ("aiverse-building-modules", "Runtime open/close/toggle with speed of building doors, gates, operable windows and sliding roof as deterministic ECS state with collision, navigation, saves, replay and gameplay/AI events", "engine/buildings/BuildingModuleRuntime.h", "simulation", ["aiverse-building-style"], ["building","door","gate","window","roof","open","close","toggle","runtime","дверь","ворота","окно","крыша","открыть","закрыть"]),
     ("aiverse-persistent-world", "Durable world ledger WAL, checkpoints, recovery, retention and backup forks", "engine/world/PersistentWorldSession.h", "simulation", [], ["persistence","wal","checkpoint","recovery","backup","world fork","сохранение","восстановление"]),
     ("aiverse-haptics", "Haptic feedback: gamepad rumble, phone and web vibration from physics contacts, vehicle telemetry, PHYSIS quakes, damage, shots and sim events; game.json haptics effects and rules, player strength/off in the InputFlow profile", "engine/platform/Haptics.h", "presentation", [], ["haptic","haptics","vibration","rumble","force feedback","vibrate","gamepad","controller","phone","taptic","вибрация","тактильные","отдача"]),
+    ("aiverse-xr", "VR headsets and phone AR: XR controllers and hands through InputFlow, XR rig, grab and throw, teleport, in-world UI panels, AR planes/anchors/hit tests, recorded AR sessions, OpenXR and WebXR hosts", "engine/xr/XrRig.h", "presentation", [], ["xr","vr","ar","virtual reality","augmented reality","headset","openxr","webxr","quest","arcore","arkit","hand tracking","teleport","grab","виртуальная реальность","дополненная реальность","шлем"]),
     ("aiverse-region-lifecycle", "Shared deterministic region identity, atomic vehicle groups, ECS change journals, sparse undo transactions, admission and ownership diagnostics; authoritative decision LOD", "engine/world/RegionEntityLedger.h", "simulation", [], ["region","world","streaming","ledger","ecs","tombstone","journal","change tracking","undo log","dirty-only","ownership diagnostics","delta","revision","rollback","hot","cold","регион","стриминг","сущность","журнал","simulation LOD","decision cadence","hot warm cold","simulation budget","LOD симуляции"]),
 ]
 
@@ -402,9 +431,19 @@ def generate():
     policy_aliases=json.loads((ROOT/'tools/skills/policy_aliases.json').read_text(encoding='utf-8')) if (ROOT/'tools/skills/policy_aliases.json').is_file() else {}
     shared_keywords={name:keywords for name,_,_,_,_,keywords in SHARED_RECIPES}
     for entry in entries:
-        entry['keywords']=shared_keywords.get(entry['id'], []) + (ALIASES.get(entry['id'],'')+' '+WORKFLOW_ALIASES.get(entry['id'],'')+' '+policy_aliases.get(entry['id'],'')).split()
+        keywords=shared_keywords.get(entry['id'], []) + (ALIASES.get(entry['id'],'')+' '+WORKFLOW_ALIASES.get(entry['id'],'')+' '+policy_aliases.get(entry['id'],'')).split()
+        entry['keywords']=[k for k in keywords if k.lower() not in STOP_WORDS]
         entry['contentPackages']=skill_packages(entry['path'])
     return dict(schema=1,skills=sorted(entries,key=lambda e:e['id']))
+
+# Function words carry no capability: as aliases they gave 4-point hits to unrelated skills ("по", "of",
+# "не", "можно", "add"), and in a query they matched those aliases (issue #443). Dropped on both sides.
+STOP_WORDS=frozenset("""
+по не можно ли и в во на с со к ко у о об от до за из для при что как это чтобы же бы или а но так где когда
+есть быть сделать сделай добавить добавь хочу нужно надо мне мой моя мои
+of the a an and or to in on for with by from at is are be can could what how my me i it its this that
+add make want need
+""".split())
 
 def validate(data):
     entries=data['skills']; by_id={e['id']:e for e in entries}
@@ -442,16 +481,56 @@ def closure(entries,roots):
     for root in sorted(set(roots)):visit(root)
     return order
 
-def search(entries,query,domain='all'):
-    words=re.findall(r'[\w-]+',query.lower())
+INTENTS = ROOT/'tools/skills/intents.json'
+
+def load_intents():
+    return json.loads(INTENTS.read_text(encoding='utf-8'))['intents'] if INTENTS.is_file() else []
+
+def validate_intents(intents,by_id):
+    seen=set()
+    for i in intents:
+        if i['id'] in seen:raise ValueError('duplicate intent: '+i['id'])
+        seen.add(i['id'])
+        for key in i['skills']:
+            if key not in by_id:raise ValueError(f"intent {i['id']}: unknown skill {key}")
+        for path in i.get('docs',[]):
+            if not (ROOT/path).is_file():raise ValueError(f"intent {i['id']}: missing doc {path}")
+        if not i['phrases']:raise ValueError(f"intent {i['id']}: no phrases")
+
+def match_intents(query,intents=None):
+    """Intents whose phrase stems all start some word of the query (stems under 3 letters match whole words)."""
+    words=re.findall(r'\w+',query.lower().replace('ё','е'))
+    hits=[]
+    for i in (load_intents() if intents is None else intents):
+        for phrase in i['phrases']:
+            stems=phrase.lower().replace('ё','е').split()
+            if stems and all(any(w==t or (len(t)>=3 and w.startswith(t)) for w in words) for t in stems):
+                hits.append(i);break
+    return hits
+
+def search(entries,query,domain='all',details=False):
+    words=[w for w in re.findall(r'[\w-]+',query.lower()) if w not in STOP_WORDS]
+    intents=match_intents(query)
     results=[]
     for e in entries.values():
         if domain!='all' and e['domain']!=domain:continue
         aliases=e['keywords']; tokens=re.findall(r'[\w-]+',(e['id']+' '+e['summary']).lower())
-        score=sum(4 if any(w==a or (len(a)>=4 and w.startswith(a)) for a in aliases) else 1 if w in tokens else 0 for w in words)
+        # Words inside the id count too ("behavior tree" finds aiverse-behavior, #443).
+        parts=[x for x in e['id'].split('-') if x not in ('aiverse','meta') and len(x)>=3]
+        def weight(w):
+            if any(w==a or (len(a)>=4 and w.startswith(a)) for a in aliases):return 4
+            if any(w==x or (len(x)>=4 and w.startswith(x)) or (len(w)>=4 and x.startswith(w)) for x in parts):return 4
+            return 1 if w in tokens else 0
+        weights=[weight(w) for w in words]
+        score=sum(weights);covered=sum(1 for x in weights if x)
         if query in (e['id'],e['package']):score+=20
-        if score:results.append((score,e))
-    return sorted(results,key=lambda row:(-row[0],row[1]['id']))
+        for intent in intents:   # a known wording of a feature names its owners first (#443, #482)
+            if e['id'] in intent['skills']:score+=30-5*intent['skills'].index(e['id'])   # the listed order is the owner order
+        if score:results.append((score,covered,e))
+    # Ties: more query words matched first, then the id (#443: the id order alone cut reference skills).
+    ranked=sorted(results,key=lambda row:(-row[0],-row[1],row[2]['id']))
+    if details:return ranked,len(words),{s for i in intents for s in i['skills']}
+    return [(score,e) for score,covered,e in ranked]
 
 def plan(entries,roots,side):
     original=sorted(set(roots)); selected=list(original)
@@ -479,13 +558,24 @@ def plan(entries,roots,side):
         selection=[{k:e.get(k) for k in ('id','side','runtime','target','dependencies','requiresOwner')} for e in choices],
         cmake=commands,nativeCmake=(["aiverse_native_use_meta(aiverse_native_GAME game_meta)"] if policies else [])+(["aiverse_native_use_meta(aiverse_native_GAME CLIENT)"] if 'meta-client' in order else []),serverModules=policies,clientFeatures=[entries[key]['package'] for key in original if entries[key]['domain']=='meta'] if side in ('client','both') else [])
 
+def short_summary(text,limit=110):
+    """First clause of a summary for the compact skill list (#443: a model picks from id + this line)."""
+    text=' '.join(text.split())
+    cut=len(text)
+    for sep in ('; ',': ',' (',' — ','. '):   # not ', ': lists such as "inventory, equipment and crafting" stay whole (#443)
+        at=text.find(sep,40)   # a very short first clause ("Deterministic bot policies") says too little
+        if 0<=at<cut:cut=at
+    text=text[:cut]
+    return text if len(text)<=limit else text[:limit-1].rstrip()+'…'
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=['generate','check','list','search','plan'])
+    parser.add_argument('command',choices=['generate','check','list','search','intent','plan'])
     parser.add_argument('query',nargs='?',default='')
     parser.add_argument('--skills',help='comma-separated exact skill IDs')
     parser.add_argument('--domain',choices=['all','meta','gameplay','workflow'],default='all')
     parser.add_argument('--side',choices=['both','client','server'],default='both')
+    parser.add_argument('--json',action='store_true',help='machine envelope {"result"} / {"error"} for the editor and MCP')
+    parser.add_argument('--short',action='store_true',help='list: one "id: first clause of the summary" line per skill')
     args=parser.parse_args()
     try:
         expected=generate()
@@ -507,19 +597,32 @@ def main():
                 else:
                     details='top-level catalog metadata differs'
                 raise ValueError(f'stale skill catalog ({details}); run generate')
-            print(f'Validated {len(entries)} skills and isolated library mappings');return
-        if args.command=='list':result=[{k:e[k] for k in ('id','summary','side','runtime','target')} for e in entries.values() if args.domain=='all' or e['domain']==args.domain]
+            validate_intents(load_intents(),entries)
+            print(f'Validated {len(entries)} skills, {len(load_intents())} intents and isolated library mappings');return
+        if args.command=='list':
+            listed=[e for e in entries.values() if args.domain=='all' or e['domain']==args.domain]
+            if args.short:result=[e['id']+': '+short_summary(e['summary']) for e in listed]
+            else:result=[{k:e[k] for k in ('id','summary','side','runtime','target')} for e in listed]
+        elif args.command=='intent':
+            result=[dict(intent=i['id'],**{k:i.get(k) for k in ('owner','use','webgl2','fallback','docs')},
+                         skills=[{'id':key,'path':entries[key]['path']} for key in i['skills']]) for i in match_intents(args.query)]
         elif args.command=='search':result=[dict(score=score,**{k:e.get(k) for k in ('id','summary','side','path','target','contentPackages')}) for score,e in search(entries,args.query,args.domain)][:12]
         else:
             if args.skills:roots=[x.strip() for x in args.skills.split(',') if x.strip()]
             else:
-                hits=search(entries,args.query,args.domain)
-                # Explicit aliases select all mentioned capabilities; weak full-text hits are suggestions only.
-                roots=[e['id'] for score,e in hits if score>=4]
+                hits,count,named=search(entries,args.query,args.domain,details=True)
+                # Explicit aliases select the mentioned capabilities; weak full-text hits are suggestions only. Only the
+                # strong head of the ranking: at most 3, each at least half the best score, and either named by a known
+                # wording (intent) or matching at least half of the request's words (#443: one stray alias such as
+                # "network" must not turn a request for a missing feature into a plan).
+                best=hits[0][0] if hits else 0
+                roots=[e['id'] for score,covered,e in hits[:3] if score>=4 and score*2>=best and (e['id'] in named or covered*2>=count)]
                 if not roots:raise ValueError('no unambiguous match; use search then --skills with exact IDs')
             for key in roots:
                 if key not in entries:raise ValueError('unknown skill: '+key)
             result=plan(entries,roots,args.side)
-        print(json.dumps(result,ensure_ascii=False,indent=2))
-    except (ValueError,OSError,KeyError) as error:parser.error(str(error))
+        print(json.dumps({'result':result} if args.json else result,ensure_ascii=False,indent=None if args.json else 2))
+    except (ValueError,OSError,KeyError) as error:
+        if args.json:print(json.dumps({'error':str(error)},ensure_ascii=False));return
+        parser.error(str(error))
 if __name__=='__main__':main()

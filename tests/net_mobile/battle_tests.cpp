@@ -10,9 +10,9 @@
 #include <vector>
 #include "apps/battle/BattleLoad.h"
 #include "apps/battle/HeroDuel.h"
-#include "apps/battle/RtsBattle.h"
+#include "apps/battle/UnitBattle.h"
 #include "engine/game/GameCore.h"
-#include "engine/game/TopDown.h"
+#include "engine/game/DirectControl.h"
 #include "engine/net/BattleJoin.h"
 #include "engine/net/HeroInput.h"
 #include "engine/net/Conn.h"
@@ -260,28 +260,28 @@ TEST(secure_real_udp_on_loopback) {
 // ---------------- hero input + smoothing
 TEST(hero_input_is_one_command_scheme) {
     // The engine's hero ids are the RTS module's top-down commands: one scheme for games, server filter and load test.
-    CHECK(net::kCmdHeroInput == game::kCmdTopDown && net::kCmdHeroAbility == game::kCmdTopDownAbility);
-    topdown::Input in;
+    CHECK(net::kCmdHeroInput == game::kCmdDirectControl && net::kCmdHeroAbility == game::kCmdDirectControlAbility);
+    direct_control::Input in;
     in.moveAngle = 16384; in.moveMag = 1000; in.aim = true; in.aimAngle = 32768; in.fire = true;
-    CHECK(topdown::unpack(topdown::pack(in)) == in);
-    const Vec2 v = topdown::moveVector(in);   // a quarter turn = +x
+    CHECK(direct_control::unpack(direct_control::pack(in)) == in);
+    const Vec2 v = direct_control::moveVector(in);   // a quarter turn = +x
     CHECK(v.x > Fixed::fromRatio(99, 100) && fxAbs(v.y) < Fixed::fromRatio(1, 100));
-    const Vec2 a = topdown::aimVector(in);    // half a turn = -z
+    const Vec2 a = direct_control::aimVector(in);    // half a turn = -z
     CHECK(a.y < Fixed::fromRatio(-99, 100));
     net::HeroInputQuantizer q;               // client sticks (world x, z) -> the sim's quantization (45 sectors, step 1)
     auto s1 = q.update(1, 0, 0, 0, false);
-    CHECK(s1 && s1->moveMag == 1000 && s1->moveAngle == topdown::quantizeAngle(16384, 45) && !s1->aim);
+    CHECK(s1 && s1->moveMag == 1000 && s1->moveAngle == direct_control::quantizeAngle(16384, 45) && !s1->aim);
     CHECK(!q.update(0.99f, 0.01f, 0, 0, false).has_value());   // same sector + magnitude: nothing to send
     auto s2 = q.update(0, 1, 0, -1, true);
     CHECK(s2 && s2->moveAngle == 0 && s2->aim && s2->aimAngle == 32768 && s2->fire);
     CHECK(q.update(0.01f, 0, 0, 0, false)->moveMag == 0);      // dead zone: stop
     // ability button events; old clients' plain index = a tap
-    topdown::Ability ab; ab.index = 3; ab.phase = topdown::Phase::Release; ab.hasAngle = true; ab.angle = 12000; ab.distance = 640;
+    direct_control::Ability ab; ab.index = 3; ab.phase = direct_control::Phase::Release; ab.hasAngle = true; ab.angle = 12000; ab.distance = 640;
     Command c = net::heroAbilityCommand(2, ab);
-    CHECK(c.type == net::kCmdHeroAbility && topdown::unpackAbility(c.param) == ab);
-    CHECK(topdown::unpackAbility(1).index == 1 && topdown::unpackAbility(1).phase == topdown::Phase::Tap && !topdown::unpackAbility(1).hasAngle);
-    CHECK(topdown::unpackAbility(-1).index == -1 && topdown::unpackAbility(int64_t(1) << 50).index == -1);   // hostile bits
-    CHECK(topdown::unpack(-1).moveMag <= topdown::kMagMax);
+    CHECK(c.type == net::kCmdHeroAbility && direct_control::unpackAbility(c.param) == ab);
+    CHECK(direct_control::unpackAbility(1).index == 1 && direct_control::unpackAbility(1).phase == direct_control::Phase::Tap && !direct_control::unpackAbility(1).hasAngle);
+    CHECK(direct_control::unpackAbility(-1).index == -1 && direct_control::unpackAbility(int64_t(1) << 50).index == -1);   // hostile bits
+    CHECK(direct_control::unpack(-1).moveMag <= direct_control::kMagMax);
 }
 
 TEST(correction_smoother_blends_and_snaps) {
@@ -397,9 +397,9 @@ TEST(hosted_battle_reports_desync) {
     CHECK(r.reports.size() == 1 && r.reports[0].desync && !r.reports[0].consensus);
 }
 
-// An RTS-module battle (templates/topdown_arena rules, a small duel map) through the dedicated battle server:
-// GameCore simulations on every client, heroes steered by the computer pilot with kCmdTopDown, ability taps with
-// kCmdTopDownAbility, only those two allowed by the server, rollback corrections smoothed, and the frozen outcome
+// An RTS-module battle (templates/direct_control_arena rules, a small duel map) through the dedicated battle server:
+// GameCore simulations on every client, heroes steered by the computer pilot with kCmdDirectControl, ability taps with
+// kCmdDirectControlAbility, only those two allowed by the server, rollback corrections smoothed, and the frozen outcome
 // blob (GameCore::outcomeBlob) as the result report that every client must agree on.
 static std::string duelMap() {
     std::string rows;
@@ -409,7 +409,7 @@ static std::string duelMap() {
 }
 
 TEST(hosted_rts_topdown_battle_agrees_on_the_outcome) {
-    battle::RtsBattleOptions o;
+    battle::UnitBattleOptions o;
     o.project = std::string(AIVERSE_TEMPLATES_DIR) + "/topdown_arena";
     o.mapJson = duelMap();
     o.rulesPatch = R"({"victory": "noUnits", "fogOfWar": {"mode": "off"}, "topDown": {"respawn": 0},
@@ -417,7 +417,7 @@ TEST(hosted_rts_topdown_battle_agrees_on_the_outcome) {
     battle::BattleLoadConfig cfg;
     cfg.matches = 2; cfg.playersPerMatch = 2; cfg.seconds = 40;
     cfg.link = net::linkPreset("bad");
-    cfg.game = battle::rtsBattleGame(o);
+    cfg.game = battle::unitBattleGame(o);
     auto r = battle::runBattleLoad(cfg);
     std::printf("  %s\n", r.summary().c_str());
     CHECK(r.matches == 2 && r.finished == 2 && r.consensus == 2);
@@ -431,11 +431,11 @@ TEST(hosted_rts_topdown_battle_agrees_on_the_outcome) {
 }
 
 TEST(rts_outcome_freezes_at_the_result_tick) {
-    battle::RtsBattleOptions o;
+    battle::UnitBattleOptions o;
     o.project = std::string(AIVERSE_TEMPLATES_DIR) + "/topdown_arena";
     o.mapJson = duelMap();
     o.rulesPatch = R"({"victory": "noUnits", "topDown": {"respawn": 0}, "types": {"drone": {"health": {"max": 120, "regen": 0}}}})";
-    auto g = battle::rtsBattleGame(o);
+    auto g = battle::unitBattleGame(o);
     SimConfig sc; sc.seed = 3;
     auto sim = g->create(sc, nullptr, g->mapJson(2, 0));
     auto& m = *static_cast<game::GameCore*>(&sim->module());

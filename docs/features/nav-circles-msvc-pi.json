@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "nav-circles-msvc-pi",
+  "owner": "ecs",
+  "changed_paths": [
+    "tests/libraries/nav_circles.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "tests/libraries/nav_circles.cpp includes <numbers> and uses std::numbers::pi in its two angle computations instead of M_PI.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Test only; the C++20 standard constant replaces the POSIX macro.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime behaviour change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC compiled and run locally. Linux, macOS and other compilers not run: std::numbers::pi is standard C++20 and the target already requires cxx_std_20.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build fix; simulation results unchanged.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_nav_circles_tests compiled with MSVC 19.44 (cl /std:c++20, Debug /MDd and Release /O2) and ran: nav_circles PASS in both. Before the change the same compile failed with C2065. Run by hand with cl, not through CTest; no test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/nav-circles-msvc-pi-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

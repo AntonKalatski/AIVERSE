@@ -11,11 +11,11 @@ HdrScene.h combines fog landscape setup/draw/cleanup with lighting,
 shadow-diffusion, DynamicGiScene and Luma fixtures. No additional API/save/default
 changes beyond source branches. Root dirty checkout intact.
 
-Actually executed on KINGSTON, same root as Stage36:
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-main-merge-20261120
+Actually executed on BUILD_VOLUME, same root as Stage36:
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-main-merge-20261120
 - cmake --build <root>/build --parallel 12 --target aiverse_hdr_scene
   aiverse_studio aiverse_studio_metal_lighting_tests aiverse_local_fog_tests:
-  PASS (logs/main-sync-build.log). TMPDIR and CLANG_MODULE_CACHE_PATH on KINGSTON.
+  PASS (logs/main-sync-build.log). TMPDIR and CLANG_MODULE_CACHE_PATH on BUILD_VOLUME.
 - AIVERSE_HDR_VERIFY=1 <root>/build/aiverse_hdr_scene: exit 0,
   54/54 Metal HDR probes PASS (logs/main-sync-hdr.log).
 - ctest --test-dir <root>/build -R

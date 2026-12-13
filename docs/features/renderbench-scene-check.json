@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "id": "renderbench-scene-check",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/renderbench/Bench.h",
+    "apps/renderbench/RecipeCheck.h",
+    "tools/renderbench/scene_check.cpp",
+    "tests/renderbench/scene_check_test.py",
+    "tests/renderbench/bad-scene.json",
+    "docs/renderbench-scene-reference.md",
+    "docs/renderbench-walk-web.md",
+    "docs/render-benchmarks.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/renderbench-scene-check.json",
+    "docs/agent-handoffs/renderbench-scene-check-initial.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "apps/renderbench/RecipeCheck.h: top-level key table, range rules for cameras, walk, pointLights, dynamicGI, volumetricLight; interiorVolumes, PRISMA postfx and physicalSky through their engine parsers; profile gates; did-you-mean for unknown keys. tools/renderbench/scene_check.cpp (aiverse_scene_check, --json, --profile, --reference). Bench prints the same issues at load.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One table for the runtime and the offline tool; PRISMA, physicalSky and interior volume ranges come from their owners, not copies.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "bench::checkRecipe(recipe, profile) and recipeReferenceMarkdown().",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Runs once at load over the recipe JSON; not measured.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux tool build and web renderbench run; Windows, macOS, iOS not built here. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies; the tool links aiverse_postfx_data.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "tests/renderbench/bad-scene.json shows the one-pass report; docs/renderbench-scene-reference.md generated.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "CTest renderbench_scene_check (tests/renderbench/scene_check_test.py) passes when run by hand against the Linux tool build: 10 repository recipes clean in all four profiles, 14 errors from the broken recipe, key table in sync with Bench, reference current. Web renderbench rebuilt and run in headless Chromium: the typo warning appears at load. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/renderbench-scene-check-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-scene-reference.md (generated), links from renderbench-walk-web.md and render-benchmarks.md.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap item target 4.1.0; site feed regenerated when squashed into main.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-scene-check-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

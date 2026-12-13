@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridDepthScratch.h"
 #include "../gfx/Gfx.h"
 namespace aiverse::render::hybrid {
@@ -25,7 +26,7 @@ void main(){
  imageStore(dst,ivec2(p+control.xy),vec4(r,0,0));
 }
 )S";
-inline constexpr char streamingDepthMetal[]=R"S(
+inline constexpr char streamingDepthMetal[]=AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct Params{uint4 extent;uint4 control;};
@@ -45,7 +46,7 @@ kernel void streamingDepth(texture2d<float,access::write> dst [[texture(0)]],
  }
  dst.write(float4(r,0,0),p+u.control.xy);
 }
-)S";
+)S");
 inline gfx::ComputeHandle createStreamingDepthPipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy())return {};
  if(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan)return {};

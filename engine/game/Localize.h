@@ -1,4 +1,4 @@
-// Localized names for RTS game data. Presentation only: apply to the client's display copy of
+// Localized names for unit game data. Presentation only: apply to the client's display copy of
 // Rules, never to the Rules the simulation runs on (names are not hashed, but keep the sim clean).
 //
 // Key scheme (no changes to rules.json needed; the "name" in data is the source-language text):

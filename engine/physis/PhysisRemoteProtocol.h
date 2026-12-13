@@ -1,5 +1,5 @@
 // PHYSIS Stage 25: versioned remote editor envelopes over net::Conn.
-// Independent of FPS/RTS gameplay input, editor GUI and platform transport.
+// Independent of game-module gameplay input, editor GUI and platform transport.
 #pragma once
 #include "PhysisFieldRuntime.h"
 #include "engine/net/Conn.h"

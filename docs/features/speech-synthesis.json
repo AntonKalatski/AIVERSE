@@ -1,0 +1,197 @@
+{
+  "schema": 1,
+  "id": "speech-synthesis",
+  "owner": "audio",
+  "changed_paths": [
+    "engine/audio/speech/Speech.h",
+    "engine/audio/speech/SpeechText.cpp",
+    "engine/audio/speech/SpeechRender.cpp",
+    "tests/speech/speech_test.cpp",
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json",
+    "engine/audio/speech/GpuSpeechRender.h",
+    "tests/render/compute_gpu_speech_fixture.h",
+    "tests/render/compute_gpu_fixture.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "docs/compute-gpu.md",
+    "engine/audio/Audio.h",
+    "engine/audio/AudioEngine.cpp",
+    "engine/audio/SpeechPlayer.h",
+    "engine/audio/SpeechPlayer.cpp",
+    "engine/audio/AudioScriptSound.h",
+    "engine/audio/AudioScriptSound.cpp",
+    "engine/view/game/ScriptSound.h",
+    "engine/view/game/ScriptSound.cpp",
+    "apps/client/GameClient.cpp",
+    "tests/speech/speech_audio_test.cpp",
+    "docs/speech.md",
+    "docs/scripting.md",
+    "docs/game-format.md",
+    "engine/character/vivid/Face.h",
+    "engine/character/vivid/Face.cpp",
+    "tests/vivid/face.cpp",
+    "apps/renderbench/VividHumans.h",
+    "tests/speech/speech_lua_test.cpp",
+    "engine/ui/UiScreenReader.h",
+    "engine/ui/UiScreenReader.cpp",
+    "engine/ui/UiLayer.h",
+    "engine/ui/UiLayer.cpp",
+    "tests/ui_screen_reader.cpp",
+    "tests/ui_viewport.cpp",
+    "apps/client/ScreenReaderInput.h",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/client/ClientScript.cpp",
+    "apps/client/ClientUi.cpp",
+    "tests/speech/screen_reader_input_test.cpp",
+    "engine/platform/SystemSpeech.h",
+    "engine/platform/speech/SystemSpeechApple.mm",
+    "engine/platform/speech/SystemSpeechLinux.cpp",
+    "engine/platform/speech/SystemSpeechNone.cpp",
+    "engine/platform/speech/SystemSpeechWeb.cpp",
+    "engine/platform/speech/SystemSpeechWin.cpp",
+    "tests/speech/system_speech_linux_test.cpp",
+    "engine/assets/ui/hud.rml",
+    "engine/assets/lang/en.json",
+    "engine/assets/lang/ru.json"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage S1 of S0-S8: CPU core (text front end RU/EN, prosody, voices, closed-form renderer, visemes, word times) landed on the branch; audio/ECS/UI integration pending (S3-S5).",
+      "evidence": [
+        "engine/audio/speech/Speech.h"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Presentation-only engine/audio/speech, no libraries/ includes, viseme order shared with vivid::Viseme. GPU twin audio.speech_render (Tolerance 2e-3 / 70 dB; lavapipe 5.3e-6 / 129 dB); text front end and control track exempt with reasons.",
+      "evidence": [
+        "engine/audio/speech/GpuSpeechRender.h",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "speech::synthesize / plan / controls / render (Speech.h), GpuSpeechRender, audio::SpeechPlayer (load, say, state, cache). Lua sound.say / sound.speaking. Studio/MCP pending (S7).",
+      "evidence": [
+        "engine/audio/speech/Speech.h",
+        "engine/audio/SpeechPlayer.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Voices persist in audio.json \"speech\" (parseSpeechVoice with readable errors); bake of lines to files pending.",
+      "evidence": [
+        "engine/audio/SpeechPlayer.cpp",
+        "docs/game-format.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "CPU: 9 listening lines (~30 s of speech) synthesize in 0.7 s on one x86 core; GPU twin parity on lavapipe. Device timings pending (twin bench).",
+      "evidence": [
+        "docs/compute-gpu.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "S1 core 58/58, S2 GPU twin on lavapipe (5.3e-6 / 129 dB), S3 audio engine 29/29 (Linux). Lua binding, ECS integration and platform tests pending.",
+      "evidence": [
+        "tests/speech/speech_test.cpp",
+        "docs/evidence/speech-synthesis-s1-tests.json",
+        "tests/speech/speech_audio_test.cpp",
+        "docs/evidence/speech-synthesis-s3-audio-tests.json"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Stage handoffs per stage; S1 done.",
+      "evidence": [
+        "docs/agent-handoffs/speech-synthesis-s1-2026-12-12.md",
+        "docs/agent-handoffs/speech-synthesis-s2-2026-12-12.md",
+        "docs/agent-handoffs/speech-synthesis-s3-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "docs/speech.md guide; audio.json section in docs/game-format.md; Lua in docs/scripting.md; GPU twin in docs/compute-gpu.md.",
+      "evidence": [
+        "docs/speech.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/speech-synthesis-s1-tests.json",
+    "docs/evidence/speech-synthesis-s2-gpu-vulkan.json",
+    "docs/evidence/speech-synthesis-s3-audio-tests.json",
+    "docs/evidence/speech-synthesis-s4-audio-tests.json",
+    "docs/evidence/speech-synthesis-s4-lua-tests.json",
+    "docs/evidence/speech-synthesis-s5-ui-tests.json",
+    "docs/evidence/speech-synthesis-s5-input-tests.json",
+    "docs/evidence/speech-synthesis-s5b-system-speech.json",
+    "docs/evidence/speech-synthesis-s5b-ui-tests.json"
+  ]
+}

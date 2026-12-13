@@ -1,5 +1,5 @@
 // AIVERSE LENS + MotionWeave: borrowed visual frame that reuses a single
-// animation evaluation across multiple ECS cameras. No RTS/FPS dependency.
+// animation evaluation across multiple ECS cameras. No game-module dependency.
 // The host calls View::update() ONCE, then submits this frame to N cameras.
 // Borrowed model/pose/material arrays must remain alive until submission ends.
 #pragma once

@@ -27,10 +27,10 @@ change, reduced test resolution or test skip.
 
 ## Targeted rerun
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-macro-stage18
+cd $BUILD_VOLUME/AIVERSE-macro-stage18
 git pull --ff-only origin feature/macro-microgeometry-20261130
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 --config Release --parallel 8 --target aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 -C Release -R '^macro_gpu_screen_metal$' -V --output-on-failure --no-tests=error
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro-stage18 --config Release --parallel 8 --target aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro-stage18 -C Release -R '^macro_gpu_screen_metal$' -V --output-on-failure --no-tests=error
 ```
 
 ## Targeted Mac rerun — user-reported PASS (2026-12-01)

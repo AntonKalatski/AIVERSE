@@ -8,6 +8,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to the same PR branch replaces the unfinished run (stale PR runs held the runners
+# that main's CI waited for).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   contract:
     runs-on: ubuntu-24.04
@@ -22,7 +28,7 @@ jobs:
           fetch-depth: 0
       - run: python3 tools/pkg/fetch_templates.py
       - uses: mymindstorm/setup-emsdk@v14
-        with: {version: 3.1.74}
+        with: {version: 6.0.13}
       - name: Build candidate
         run: |
           sudo apt-get update -q

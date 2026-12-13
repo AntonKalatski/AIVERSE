@@ -4,7 +4,7 @@ Implementation faad82652, 9798dbeb8 and 0322b842b. Integrated capture source 92f
 
 ![Larix and Acer axes, forks and terminals](../evidence/macro-sand-grass-20261202/larch-maple-side-fork-terminal.jpg)
 
-The review uses the emitted trunk/shoot/leaf geometry from the full glTF. The first column isolates real woody axes, the second keeps the same material at the fork, and the third restores the foliage. Each species has six native Metal captures (wood and attached leaves at each of three fixed cameras). The review excludes crown atlas cards. All captures use the same light and fixed exposure, 960×540 with 8 warmup and 30 sampled frames. Full inputs and captures live under `/Volumes/KINGSTON/AIVERSE-builds/pr276-native-shoots-combined/{maple,larch}`.
+The review uses the emitted trunk/shoot/leaf geometry from the full glTF. The first column isolates real woody axes, the second keeps the same material at the fork, and the third restores the foliage. Each species has six native Metal captures (wood and attached leaves at each of three fixed cameras). The review excludes crown atlas cards. All captures use the same light and fixed exposure, 960×540 with 8 warmup and 30 sampled frames. Full inputs and captures live under `$BUILD_VOLUME/AIVERSE-builds/pr276-native-shoots-combined/{maple,larch}`.
 
 | Preset | Parent and lateral | Native foliage on lateral | Terminal detail |
 |---|---|---:|---|

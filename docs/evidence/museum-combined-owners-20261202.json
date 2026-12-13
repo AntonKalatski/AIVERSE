@@ -5,9 +5,9 @@
     "-ec",
     "b=\"$1\"; ctest --test-dir \"$b/all-tests\" -R \"^(rt_scene_contract|lighting_lumaweave_exact|lighting_model_vt_shader_injection|virtual_texture|splash_boot_steps|terraweave_forest_scene|reflection_probes_unit)\" --no-tests=error --output-on-failure; ctest --test-dir \"$b\" -R \"^studio_(metal|render)_lighting$\" --no-tests=error --output-on-failure; \"$b/aiverse_museum_range_content_test\" \"$PWD/demos/museum\"; AIVERSE_MUSEUM_RANGE_ASSETS=\"$PWD/demos/museum/scene/weapons\" \"$b/all-tests/aiverse_museum_range_assets\"; python3 tests/editor/scene_entity_mcp.py --binary \"$b/all-tests/aiversemcp\" --output \"$b/current-mcp-fixtures\"; b=\"$1\"; python3 /private/tmp/museum-studio-qa/run.py \"$b/apps/studio-native/AiverseStudioHTML5.app\" \"$b\"; ctest --test-dir \"$b/all-tests\" -R \"^(render_cpu_device|additive_blend_frame)$\" --no-tests=error --output-on-failure",
     "verify",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-final-integration"
+    "$BUILD_VOLUME/AIVERSE-builds/museum-final-integration"
   ],
   "exit_code": 0,
   "log": "docs/evidence/museum-combined-owners-20261202.log.txt",
-  "sha256": "0113744215058b539f9dd78afe6fe36d15ef2277f3bcdac5a0cdb07135fa1058"
+  "sha256": "740b289bf7ed187306a8db50742598b8bcfecd8348426a17ac91dde97cd17d17"
 }

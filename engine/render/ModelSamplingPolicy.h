@@ -42,4 +42,14 @@ inline int modelUsedTextureSlots(const ModelSamplingPlan& plan,size_t graphTextu
     if(environment)slots=std::max(slots,14);
     return slots;
 }
+// Slots a MACRO permutation adds: height tex13 (modes 3/4), the wind graph
+// moved to tex14+ and the GI atlas moved to tex14 (or tex16 with wind).
+// The reflection probe atlas then takes the first slot after them.
+inline int modelMacroUsedTextureSlots(int macroMode,bool macroGi,bool macroWind,size_t graphTextures) {
+    if(!macroMode)return 0;
+    int slots=14; // U6 + tex13 are reserved for every MACRO permutation
+    if(macroWind)slots=std::max(slots,14+int(graphTextures));
+    if(macroGi)slots=std::max(slots,(macroWind?16:14)+1);
+    return slots;
+}
 } // namespace aiverse::render

@@ -4,9 +4,10 @@
 // 8: GpuMorphUniforms. 64 work items per threadgroup; one writer per vertex.
 // Vulkan uses the same body with an explicit push-constant specialization.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::vivid {
 
-inline constexpr const char* kVividMorphMSL = R"MSL(
+inline constexpr const char* kVividMorphMSL = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Vertex {float4 position; float4 normal; float4 tangent;};
@@ -46,7 +47,7 @@ kernel void cs_main(device const Vertex* base [[buffer(0)]],
     output[v].normal = float4(normal, 0.0f);
     output[v].tangent = float4(tangent, 0.0f);
 }
-)MSL";
+)MSL");
 
 inline constexpr const char* kVividMorphGLSL = R"GLSL(#version 430
 layout(local_size_x=64, local_size_y=1, local_size_z=1) in;

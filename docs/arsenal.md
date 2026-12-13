@@ -1,6 +1,6 @@
 # Arsenal (weapons, ammo and money of the top-down hero)
 
-The hero of a top-down game (docs/topdown.md) carries a row of weapons with their own ammo, fires the one in hand
+The hero of a top-down game (docs/direct-control.md) carries a row of weapons with their own ammo, fires the one in hand
 along his aim, collects pickups from the ground and earns money for kills, as in GTA2. Simulation:
 `modules/rts/RtsArsenal.{h,cpp}`. Tests: `aiverse_tests arsenal_`. City project data: `tools/citygen/add_arsenal.py`.
 
@@ -18,7 +18,7 @@ along his aim, collects pickups from the ground and earns money for kills, as in
 - **Neutral bodies.** `hitsNeutral` lets shots hit passive neutral units (owner 0: parked cars) and `payNeutral`
   pays their `bounty` to the killer. A splash weapon fired this way goes off where its flight ends (a rocket into a
   wall), not only on a direct hit.
-- **Switching.** `kCmdTopDownWeapon` (Lua / MCP `topdown_weapon`): param `1` next, `-1` previous (slots without ammo
+- **Switching.** `kCmdDirectControlWeapon` (Lua / MCP `topdown_weapon`): param `1` next, `-1` previous (slots without ammo
   are skipped), `100 + slot` picks a slot. Client: X / Tab next, Z previous, 1..9 slots; touch: game.json
   `topDown.buttons` entries `{"weapon": "next" | "prev", "anchor", "offset", "radius"}` (drawn with an arrow).
 - **Pickups** are units of the types in `arsenal.pickups`, placed by the map or spawned later. Walking over one (or
@@ -66,6 +66,11 @@ holds that weapon (`{"node": "ForearmR", "model": "models/ground-pickups/smg.glb
 Stances: view `"weaponAnimations": {"mask": "Spine", "<weapon id>": {"hold": clip, "aim": clip, "attack": clip}}`
 plays upper-body clips by the weapon in the hero's hand over the pose: `hold` while it is carried, `aim` while the
 hero aims or holds fire, `attack` once per shot. Clips key only the nodes a stance uses, the rest keeps the walk cycle.
+
+Clip sets driven by a game host: view `"weaponClipSets": ["Pistol", "Rifle"]` lists clip suffixes. A native host sets the
+entity's animation parameters `weaponClipSet` (index into the list, -1 = none) and `weaponAiming` (> 0 = aiming); the
+view plays `Hold<suffix>`, `Aim<suffix>` or, for 0.22 s after an attack event, `Shoot<suffix>` on the layer above
+`Spine`. Read-only queries for such hosts: `GameView::lookModel`, `heldAttachmentWorld`, `muzzleWorld`, `entityFx`.
 
 ## Effects and sounds
 

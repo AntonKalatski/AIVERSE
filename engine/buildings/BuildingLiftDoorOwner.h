@@ -1,6 +1,6 @@
 #pragma once
 // Physical lift landing doors on the existing SpatialWorld, independent of
-// genre and architectural palette. Fully open only when cabin is physically
+// game and architectural palette. Fully open only when cabin is physically
 // at that floor AND the authoritative lift phase is Open. The game assigns
 // collider IDs; no new physics world or ECS entity namespace is invented.
 //

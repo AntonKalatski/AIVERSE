@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "msvc-pcg32-c4146",
+  "owner": "build",
+  "changed_paths": [
+    "libraries/include/aiverselib/algorithms/Random.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Pcg32::next rotates by (0u-r)&31 instead of (-r)&31. Same value for every r, no MSVC C4146, so targets built with warnings as errors compile again.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-pcg32-c4146-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One expression in the shared algorithms header; no API or behaviour change.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-pcg32-c4146-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Same machine code class; no measurable change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Windows MSVC: the warning is gone. GCC and Clang see an equivalent expression.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-pcg32-c4146-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-pcg32-c4146-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No repository test added: the CI Windows MSVC build of the three process library test targets is the regression check. Local MSVC check (in the handoff): the old header fails /W4 /WX with C4146, the new one compiles, and 64000 Pcg32 outputs hash the same before and after.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-pcg32-c4146-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Base revision, failing CI targets and verification are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-pcg32-c4146-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No user-facing change.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-pcg32-c4146-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

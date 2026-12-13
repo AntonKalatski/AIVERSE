@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "id": "client-markup-camera-release",
+  "owner": "build",
+  "changed_paths": [
+    "apps/client/GameClientInput.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The three definitions move under the guard their declarations and callers already use; no code changes inside them.",
+      "evidence": [
+        "docs/agent-handoffs/client-markup-camera-release-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Matches the existing Debug-only MARKUP hooks in GameClient.h and apps/client/main.cpp.",
+      "evidence": [
+        "docs/agent-handoffs/client-markup-camera-release-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "A compile guard; Debug code is unchanged and Release gains no code.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web Release (Emscripten 6.0.13) built locally with the change; Windows, Linux, Android, macOS and iOS Release were not built.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/client-markup-camera-release-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Build fix only; the Release web client was built and run on devices (see the handoff); no test report file is recorded.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/client-markup-camera-release-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The comment at the guard states the reason.",
+      "evidence": [
+        "docs/agent-handoffs/client-markup-camera-release-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

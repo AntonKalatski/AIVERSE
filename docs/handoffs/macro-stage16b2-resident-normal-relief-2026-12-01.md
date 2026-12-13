@@ -46,8 +46,8 @@ Proceed with Stage 17 adaptive coverage, GPU budget, scratch throughput and prof
 
 Focused configured Mac build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_material_tests aiverse_studio_macro_material_patch_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^(macro_material|appearance_authoring|studio_macro_material_patch|studio_material_schema|studio_session)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_material_tests aiverse_studio_macro_material_patch_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^(macro_material|appearance_authoring|studio_macro_material_patch|studio_material_schema|studio_session)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 The Studio targets require the existing Studio/test build options.

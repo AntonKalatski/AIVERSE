@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <string>
 #include <cstdint>
 namespace aiverse::render::hybrid {
@@ -6,7 +7,7 @@ namespace aiverse::render::hybrid {
 // Two float4 records per pixel: distance/status/LOD/iterations and grid normal.
 // Screen hits remain in the original texture; never reinterpret UV as distance.
 inline std::string hybridHitScatterSource(bool metal){
- if(metal)return R"S(
+ if(metal)return AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct Result {float4 trace,normal;uint4 source;};
@@ -18,7 +19,7 @@ kernel void hybridHitScatter(device const Result* hits [[buffer(0)]],
  if(p>=u.y)return;
  dense[p*2u]=h.trace;dense[p*2u+1u]=h.normal;
 }
-)S";
+)S");
  return R"S(#version 450
 layout(local_size_x=64) in;
 struct Result {vec4 trace,normal;uvec4 source;};
@@ -34,13 +35,13 @@ void main(){
 )S";
 }
 inline std::string hybridHitClearSource(bool metal){
- if(metal)return R"S(
+ if(metal)return AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 kernel void hybridHitClear(device float4* dense [[buffer(0)]],constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  if(i>=u.x)return;dense[i*2u]=float4(0);dense[i*2u+1u]=float4(0);
 }
-)S";
+)S");
  return R"S(#version 450
 layout(local_size_x=64) in;
 layout(std430,binding=12) writeonly buffer Dense {vec4 dense[];};

@@ -9,6 +9,7 @@ int main(){
     std::vector<NodePose> pose(1);
     std::vector<Material> materials(1);
     std::vector<int> nodeMaterials{3};
+    std::vector<uint8_t> nodeMask{1,0};
     BakedSample baked{};
     ModelDraw draw;
     draw.model=&model;
@@ -18,9 +19,10 @@ int main(){
     draw.materials=&materials;
     draw.nodeMaterial=&nodeMaterials;
     draw.baked=&baked;
+    draw.nodeMask=&nodeMask;
     snapshot.record(draw);
     // Source containers can be destroyed immediately after primary draw.
-    nodes.clear();pose.clear();materials.clear();nodeMaterials.clear();
+    nodes.clear();pose.clear();materials.clear();nodeMaterials.clear();nodeMask.clear();
     draw.persistentId=999;
     size_t visits=0;
     std::vector<std::span<const Material>> roots;
@@ -35,6 +37,7 @@ int main(){
         AIVERSE_TEST_CHECK(captured.materials && captured.materials->size()==1);
         AIVERSE_TEST_CHECK(captured.nodeMaterial && captured.nodeMaterial->at(0)==3);
         AIVERSE_TEST_CHECK(captured.baked);
+        AIVERSE_TEST_CHECK(captured.nodeMask&&captured.nodeMask->size()==2&&captured.nodeMask->at(1)==0);
         AIVERSE_TEST_CHECK(!captured.staticCache);
     });
     snapshot.forEach([&](const ModelDraw& captured){
@@ -42,8 +45,13 @@ int main(){
         AIVERSE_TEST_CHECK(captured.persistentId==73);
     });
     AIVERSE_TEST_CHECK(visits==2 && snapshot.size()==1);
+    Renderer3D::ModelRenderPolicyOverrides policy;
+    AIVERSE_TEST_CHECK(!snapshot.canSubmitFinalizedModels(policy));
+    policy.lod=policy.multiDraw=policy.gpuAuthored=false;
+    AIVERSE_TEST_CHECK(snapshot.canSubmitFinalizedModels(policy));
     snapshot.record(draw);
     AIVERSE_TEST_CHECK(snapshot.dropped()==1 && snapshot.size()==1);
+    AIVERSE_TEST_CHECK(!snapshot.canSubmitFinalizedModels(policy));
     snapshot.clear();
     AIVERSE_TEST_CHECK(snapshot.size()==0 && snapshot.dropped()==0);
 
@@ -79,6 +87,21 @@ int main(){
         AIVERSE_TEST_CHECK(retained.draw.materials && retained.draw.materials->size()==1);
     });
     AIVERSE_TEST_CHECK(fallbacks==1 && preparedCount==1);
+    AIVERSE_TEST_CHECK(mixed.canSubmitFinalizedModels(policy));
+    ModelDraw selected;selected.model=&model;selected.gpuIndexedPrimitives.emplace_back();
+    mixed.record(selected);
+    AIVERSE_TEST_CHECK(!mixed.canSubmitFinalizedModels(policy));
+    mixed.clear();
+    ModelDraw ownedScene;ownedScene.model=&model;ownedScene.cameraSceneGeometryPacket=true;
+    ownedScene.gpuIndexedPrimitives.emplace_back();
+    mixed.record(ownedScene);mixed.record(attachment);
+    AIVERSE_TEST_CHECK(!mixed.canSubmitFinalizedModels(policy)&&mixed.canSubmitFinalizedModels(policy,true));
+    size_t allModels=0,replacedModels=0;
+    mixed.forEachFinalizedModel(false,[&](const ModelDraw&){++allModels;});
+    mixed.forEachFinalizedModel(true,[&](const ModelDraw& d){
+        AIVERSE_TEST_CHECK(!d.cameraSceneGeometryPacket);++replacedModels;
+    });
+    AIVERSE_TEST_CHECK(allModels==2&&replacedModels==1);
     mixed.clear();
     AIVERSE_TEST_CHECK(mixed.size()==0 && mixed.preparedCount()==0);
     roots.clear();AIVERSE_TEST_CHECK(mixed.appendGraphImageRoots(model,roots)&&roots.empty());

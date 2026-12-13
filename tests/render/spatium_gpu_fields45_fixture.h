@@ -82,14 +82,18 @@ inline void runSvo(gfx::Device& d){
         GpuSvoParams p{};p.info={uint32_t(rays.size()),L,uint32_t(svo.nodes().size()),uint32_t(svo.values().size())};
         submit(d,[&]{return gv.raycast(d,nb,vb,rb,ob,p);});
         const auto out=b.read<std::array<uint32_t,4>>(ob,rays.size());
-        uint32_t hits=0;
+        uint32_t hits=0,exactT=0;
         for(size_t k=0;k<rays.size();++k){
             const auto want=svo.raycast(rays[k]);const auto got=decodeGpuSvoHit(out[k]);
-            require(got.hit==want.hit&&(!got.hit||(got.voxel==want.voxel&&got.value==want.value&&got.t==want.t)),
+            // Same voxel and value; the entry time may differ by a few ulp because
+            // Vulkan allows inexact float division (Adreno uses it).
+            require(got.hit==want.hit&&(!got.hit||(got.voxel==want.voxel&&got.value==want.value&&
+                    std::fabs(got.t-want.t)<=1e-5f*(1.f+std::fabs(want.t)))),
                     "GPU SVO ray "+std::to_string(k)+" L="+std::to_string(L),d);
-            hits+=want.hit;
+            hits+=want.hit;exactT+=want.hit&&got.t==want.t;
         }
-        std::cout<<"  SVO L="<<L<<" nodes="<<svo.nodes().size()<<" voxels="<<svo.values().size()<<": "<<hits<<"/"<<rays.size()<<" hits bit-exact\n";
+        std::cout<<"  SVO L="<<L<<" nodes="<<svo.nodes().size()<<" voxels="<<svo.values().size()<<": "<<hits<<"/"<<rays.size()
+                 <<" rays hit the same voxel, "<<exactT<<" with bit-exact t\n";
     }
     gv.shutdown(d);
     std::cout<<"SPATIUM GPU sparse voxel octree parity PASS\n";

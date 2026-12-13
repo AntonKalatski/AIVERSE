@@ -29,7 +29,7 @@ Total Test time (real) = 897.65 sec
 
 PASS: ALL AIVERSE CTest selected by default, including PHYSIS/TerraWeave/Box3D
 commit=0437b9c68ce0ba49e0b1bb6be10cd5acbd16d7f7
-logs=/Users/aleksandrfeer/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-211328-60432
+logs=$HOME/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-211328-60432
 ```
 
 This is an **actual native full desktop CTest PASS**, including the integrated PHYSIS/TerraWeave/Box3D test and Stage103 renderer policy regression, on the exact recorded commit. The unfiltered 178-test suite was successful; PHYSIS-labelled tests all passed (31). The labels need not enumerate all 178 because many tests are unlabelled or labelled differently.

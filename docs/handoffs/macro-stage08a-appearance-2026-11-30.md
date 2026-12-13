@@ -45,8 +45,8 @@ stage remains pending. Do not execute this CPU oracle for millions of points.
 Tests NOT RUN. No full checkout or actual GPU hardware execution here.
 Source/test commits are not a pass claim. Focused configured build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_tests aiverse_macro_material_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(appearance|material)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_tests aiverse_macro_material_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(appearance|material)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 Next: equivalent filtered GPU material field, existing renderer visibility

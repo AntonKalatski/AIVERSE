@@ -1,5 +1,5 @@
 #!/bin/bash
-# AIVERSE material showcase: build aiverse_renderbench on KINGSTON (once), render every camera
+# AIVERSE material showcase: build aiverse_renderbench on the build volume (once), render every camera
 # of demos/material-showcase/scene with Metal, then play the camera tour in a window.
 #   ./run.command            build if needed, capture stills, play the tour
 #   ./run.command stills     only the stills
@@ -12,10 +12,10 @@ MODE="${1:-all}"
 [ $# -eq 0 ] && [ -f "$HERE/.mode" ] && MODE="$(cat "$HERE/.mode")"
 
 K=""
-for v in "/Volumes/KINGSTON" "/Volumes/KINGSTON 1"; do
-  if [ -d "$v" ] && [ -w "$v" ]; then K="$v"; break; fi
-done
-if [ -z "$K" ]; then echo "KINGSTON is not mounted or not writable - stopping (no internal-disk fallback)."; read -r -p "Enter to close"; exit 1; fi
+. "$SRC/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+v="$(aiverse_build_volume || true)"
+if [ -n "$v" ] && [ -d "$v" ] && [ -w "$v" ]; then K="$v"; fi
+if [ -z "$K" ]; then echo "The build volume is not mounted or not writable (set BUILD_VOLUME) - stopping (no internal-disk fallback)."; read -r -p "Enter to close"; exit 1; fi
 OUT="$K/AIVERSE-builds/material-showcase"
 BUILD="$OUT/renderbench-release"
 CAP="$OUT/captures"
@@ -24,7 +24,7 @@ export TMPDIR="$OUT/tmp"
 LOG="$OUT/run.log"
 exec > >(tee -a "$LOG" "$HERE/run.log") 2>&1
 if [ "$(git -C "$SRC" config --get core.sparseCheckout)" = true ]; then echo "--- full checkout of the worktree"; git -C "$SRC" sparse-checkout disable || exit 1; fi
-echo "=== $(date) source $(git -C "$SRC" rev-parse --short HEAD) mode $MODE KINGSTON=$K"
+echo "=== $(date) source $(git -C "$SRC" rev-parse --short HEAD) mode $MODE"
 
 if [ ! -f "$SCENE/scene.json" ]; then echo "--- generating the scene"; python3 "$SRC/tools/renderbench/material_showcase.py" "$SCENE" || { echo "needs python3 with numpy and Pillow"; exit 1; }; fi
 BIN="${AIVERSE_RENDERBENCH:-$BUILD/aiverse_renderbench}"

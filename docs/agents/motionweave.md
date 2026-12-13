@@ -366,7 +366,7 @@ mandatory reading before working in this area). Newest entries are at the end.
 
 - [Standalone Stage 148 handoff](../../docs/agent-handoffs/animation-stage148-genre-neutral-graph-rebind-native-owners-2026-11-19.md); code commits `4afaeb24`, `e2d29208`, `97eed17f`, `0ab34137` on `feature/universal-ecs-animation-pipeline`. PR #22 remains open Draft. **NOT RUN** native build/CTest/CI green/Metal/GL/Vulkan/sanitizer/benchmark; finish all features before the one comprehensive native validation pass, per user.
 - **Animation is ENTIRELY genre-independent:** no RTS/FPS/RPG/gameplay/weapon/network components or behavioral branches may enter `aiverselib/animation`, `engine/animation` (MotionWeave core), generic animation graph runtime or `engine/view`. Host adapters translate their own semantics to stable source ID+generation, publication epoch, immutable Model/Graph, authored named parameters and cosmetic cues. View must never start a second evaluator for a host-owned precomputed pose.
-- New generic `aiverse::motionweave::rebindAnimationPresentationGraph(world, entity, immutableModel, nextGraph)` handles graph-only ECS hot reload for any native project. Requires same immutable Model and matching next graph Model. Safe optional named-state/clip snapshot, no stale mount/notify events, immediate old-pose invalidation, and one ordinary ECS graph-player restart (not two). The reference `apps/fps/client.cpp` now calls it; its game semantics remain exclusively in the host.
+- New generic `aiverse::motionweave::rebindAnimationPresentationGraph(world, entity, immutableModel, nextGraph)` handles graph-only ECS hot reload for any native project. Requires same immutable Model and matching next graph Model. Safe optional named-state/clip snapshot, no stale mount/notify events, immediate old-pose invalidation, and one ordinary ECS graph-player restart (not two). The reference `apps/actor/client.cpp` now calls it; its game semantics remain exclusively in the host.
 - `MotionWeaveSourceBridge` now invalidates old pose validity on ALL source asset identity changes and checks previous player health. Stage 146/147 cross-`forgetForReimport` snapshot additionally stores integer-only old compiled graph address, never dereferenced; same-Model/same-epoch compatibility requires the new graph address differ. Old and new Model generations/rig and logical generation rules remain strict.
 - Editor Modeling and AnimationEditor keep generic standalone `AnimationGraphInstance` preview owners, not a second ECS animation system. The source bridge and View remain universal, even when an example host is named FPS or RTS. Next Stage 149: authoring/LOD/retarget/attachments, zero-ID/publication contract audit, then feature-freeze validation and distinct handoff. Never auto-merge/rebase/force-push diverged peer histories.
 
@@ -513,7 +513,7 @@ a separate committed handoff with SHA, executed tests, risks, and next step.
 
 ## MotionWeave + VIVID combined Studio checkpoint (2026-11-20)
 
-Integration branch `integration/motionweave-studio-facial-stage184`; durable status: `docs/agent-handoffs/motionweave-vivid-integration-2026-11-20.md`. Code `4a719af8c1c5a97b381c768155e28fd858877903` closes Studio facial preview shared-owner adoption: ModelAssetProvider takePrepared/publishPrepared allows pre-GPU rig validation; one Animator, async CPU import, frame ModelReadLease, renderer cache invalidation and fenced retirement. Keep project texture caches isolated and stale CPU revisions unpublished. Do not regress to direct per-bind upload/release or claim all backend/visual parity from scoped Metal tests. User requires all builds/logs/artifacts on `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/`. See Studio handoff 84 and actual passing commands in the joint log.
+Integration branch `integration/motionweave-studio-facial-stage184`; durable status: `docs/agent-handoffs/motionweave-vivid-integration-2026-11-20.md`. Code `4a719af8c1c5a97b381c768155e28fd858877903` closes Studio facial preview shared-owner adoption: ModelAssetProvider takePrepared/publishPrepared allows pre-GPU rig validation; one Animator, async CPU import, frame ModelReadLease, renderer cache invalidation and fenced retirement. Keep project texture caches isolated and stale CPU revisions unpublished. Do not regress to direct per-bind upload/release or claim all backend/visual parity from scoped Metal tests. User requires all builds/logs/artifacts on `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/`. See Studio handoff 84 and actual passing commands in the joint log.
 
 ## MotionWeave captured walk — loops, stance data, run-time stance lock (2026-11-30, branch `museum/mh-full`)
 
@@ -539,3 +539,144 @@ Integration branch `integration/motionweave-studio-facial-stage184`; durable sta
   the walk, not the rest frame). Results carry `toeStance`, `toeNode`, `toeLocal`, `seamBlendKeys`.
 - `BvhWalkStanceLock` (run-time, curved paths) still holds ankles only; a run-time toe pivot is not implemented.
 - Handoff with Mac measurements: `docs/agent-handoffs/motionweave-walk-cycle-loop.md`.
+
+## Motion Director — guided animation (release 4.1.0, started 2026-12-12)
+
+Editor-side guided animation in the spirit of a sequencer plus constraint-driven motion generation: timeline tracks,
+effector target points, spline root paths, key poses, retarget to the project skeleton, and an abstract **motion
+provider** (input: prompt, path, key poses, targets, duration; output: skeleton clip). No learned model ships yet; the
+built-in `director.stub` provider will interpolate poses, follow the path and solve targets with the existing IK.
+
+Owner rules:
+- Lives under MotionWeave: `engine/animation/director/` (header-only core), tests `tests/animation/motion_director_*`,
+  manifest `docs/features/motion-director.json`, handoffs `docs/agent-handoffs/motion-director-*.md`.
+- Reuse, do not fork: clips/sampling (`engine/render/Animation.h`), `solveTwoBoneIK`, `FullBodyIK`, `AnimationRig`,
+  `AnimationContacts`, `PoseInertialization`, `GenericRetarget` / `HumanoidRetarget`, the Studio animation timeline and
+  the `animation_*` authoring transaction. Curve formulas come from `engine/core/CurveKernels.h`, shared with the
+  deterministic `FixedCurves.h` (whose results stay bit-identical; `animation_motion_director_core` pins them).
+- Presentation only: float math, never simulation state, never a genre dependency.
+- Build flag `AIVERSE_MOTION_DIRECTOR` (CMake, default OFF until 4.1.0): gates editor operations, MCP tools and the Studio
+  panel. With the flag OFF behaviour is unchanged. The header-only core and its tests build in every configuration.
+- Stage plan: G0 manifest/roadmap/schema; G1 core document, root path, track sampling; G2 `MotionProvider` + registry +
+  stub; G3 retarget/bake, editor ops and MCP `motion_*`, skill; G4 Studio sequencer panel; G5 viewport gizmos for path
+  points and targets via InputFlow; G6 GPU twin of batched frame evaluation (tolerance, presentation); G7 external
+  provider plugin example, docs, demo, captures.
+
+GPU twin table:
+
+| Algorithm | Status | Reason |
+|---|---|---|
+| `MotionPath::build` arc-length table | `GPU-TWIN: exempt` | Editor authoring: one path per edit, at most 1024 × 16 samples, rebuilt only when a point moves. |
+| Sequence track sampling (`sampleRoot`, `sampleEffector`, `keyPoseBlendAt`) | control code | Per-frame lookups, no bulk work; the bulk per-frame pose solve gets its twin in G6. |
+| `StubMotionProvider` frame evaluation (clips + key poses + root + IK per frame) | `GPU-TWIN: pending` (G6) | Bulk work (frames × bones); CPU reference until the G6 twin lands, compared by tolerance (presentation). |
+
+Provider rules (G2): providers implement `MotionProvider` (`engine/animation/director/MotionProvider.h`) and register in
+`MotionProviderRegistry`; `generateMotion` validates the sequence first. A provider reports every constraint it measured
+(`ConstraintReport`) and never hides a missed target. Unresolved bones or clips are errors, not silent skips. The stub
+resolves bones by hierarchy path, unique name or humanoid role (when the request has no roles it calls the host's
+`MotionRequest::suggestRoles`; editor ops plug in `lib::animation::suggestHumanoidRoles` — the engine never includes
+`libraries/`, see layer check),
+moves pelvis/root targets by translation and limb targets with `render::solveTwoBoneIK`.
+
+Editor operations (G3, only with `AIVERSE_MOTION_DIRECTOR=ON`): `apps/editor/core/MotionDirectorOps.cpp`. Sequences are
+stored as `<project>/motion/<name>.motion.json` = `{revision, document, undo, redo}` (history 32). `motion_generate` and
+`motion_retarget` write clips into an authoring model only through the existing `modeling_edit` transaction (model
+revision required, undo works); `dryRun` previews constraint errors without writing. Retarget reuses
+`HumanoidRetargeter` (auto when both rigs have Hips and ≥10 suggested roles) or `GenericRetargetMap` (bone paths +
+aliases). Shared pose → clip → authoring JSON conversion: `engine/animation/director/ClipBake.h`. With the flag OFF none
+of these sources are compiled and `tools/list` is unchanged; the MCP family baseline in `tools/mcp/audit_registry.py`
+is therefore not extended until the flag defaults ON in 4.1.0.
+
+Studio (G4): panel id `motion_director` (`apps/studio-web/src/panels/MotionDirectorPanel.tsx`), group "animation",
+on-demand (not in the default dock). It is gated: `nestedDock.ts` `GATED_PANELS` keeps it out of menus, the palette,
+"Add Tab" and the panel inventory until `studio.ops {panel:"motion_director"}` returns operations, i.e. only in builds with
+the flag ON. Native allowlist: group `motion_director` in `apps/studio-native/StudioTools.h` (`motion_providers` and
+`motion_generate` with `dryRun` are read-only for Studio history). The timeline is the generic
+`SequencerTimeline.tsx` (lanes of keys and ranges, scrub, click-to-select, arrow/Shift+arrow nudge by frames, Delete);
+lane semantics live in `motionDirectorModel.ts` so camera, cutscene and event tracks reuse the same component. Keys are
+edited as ordinary widgets (no pointer gesture resolver; viewport gizmos come with InputFlow in G5). Edits stay a local
+draft until Save (`motion_set` with `expectedRevision`); undo/redo are the sequence history ops. The top-down overlay
+uses `motion_sample` on the unsaved draft. Generate runs `motion_generate` (dry run report, then write with the model
+revision).
+
+## Video mocap (MIMIC) — motion capture from ordinary video and a webcam (release 4.2.0, started 2026-12-12)
+
+Owner: MotionWeave. Branch `claude/project-thread-3361bp`. Manifest `docs/features/video-mocap.json`, roadmap
+`motionweave/video-mocap` (target 4.2.0). Working name MIMIC.
+
+Rules:
+- Code lives in `engine/animation/capture/` (header-only, namespace `aiverse::animation::capture`). Presentation data:
+  float, no simulation state, no fixed point. GPU twins are compared by stated tolerance.
+- The engine never includes `libraries/`: humanoid roles and retargeting come in through hooks (as
+  `director::MotionRequest::suggestRoles`); editor ops and tests plug in `lib::animation` functions.
+- Pose estimation (C7): `PoseEstimator.h` is the in-engine backend interface and registry (`registerPoseEstimator`,
+  `createPoseEstimator`, string options as from MCP / Studio). Built-in backend `neural` (`NeuralPoseEstimator.h`,
+  needs AIVERSE::neural): top-down network through SYNAPSE with presets `rtmpose-coco17`, `rtmpose-halpe26`,
+  `rtmw-wholebody133` (face 68 + hands), `vitpose-coco17`; the ONNX file is the project's own (nothing downloaded or
+  shipped); the crop tracks the previous frame's keypoints (no detector). External estimators are not backends:
+  they write a keypoint file for `parseLandmarkJson` (MediaPipe, raw sets, OpenPose); the reference sidecar is
+  `tools/mocap/mediapipe_landmarks.py` (MediaPipe Tasks Pose Landmarker, world or image landmarks). Only
+  Apache-2.0-class models (RTMPose / RTMW, MediaPipe); no SMPL.
+- Video (C7): `CaptureVideo.h` `captureFromVideo` drives an estimator over REEL `video::VideoFrameReader` (needs
+  aiverse_video), honours the track's display rotation and returns an image-space track (+ face / hands for whole
+  body). Image side in `PoseImage.h` (crop tensor, heatmap / SimCC decoders) with GPU twins `GpuPoseImage.h`.
+  Webcam live preview goes through the normal MotionWeave pose source; it is not an InputFlow action.
+- Editor ops/MCP/Studio panel are hidden behind CMake flag `AIVERSE_VIDEO_MOCAP` (OFF until 4.2.0); OFF must not
+  change behaviour.
+- Editor ops (C8, `apps/editor/core/MocapOps.cpp`, registered only with `-DAIVERSE_VIDEO_MOCAP=ON`):
+  `mocap_estimators`, `mocap_list`, `mocap_import` (keypoint file or inline `document` + optional face file), `mocap_estimate` (project
+  video + estimator `neural` with `options.model` / `preset`; start/end/stride/maxFrames), `mocap_get` (summary, frames
+  as flat xyz + confidence, at most 600 per call), `mocap_process` (clean → lift 2D → ground/contacts/foot lock, reports
+  per step; `feet.hipCentred` defaults on for MediaPipe / raw landmark files, whose world points are hip-centred),
+  `mocap_solve` (onto an authoring model via `modeling_edit`, `expectedModelRevision` unless `dryRun`; roles from
+  `lib::animation::suggestHumanoidRoles` or given; optional `sequence` + `expectedSequenceRevision` appends a Motion
+  Director reference clip, needs `AIVERSE_MOTION_DIRECTOR`). Captures: `<project>/mocap/<name>.landmarks.json` (native
+  format + `mimic` meta: origin, file, detected, steps) and `<name>.face.json`. All paths project-relative, names
+  `[A-Za-z0-9_-]{1,64}`; no operation starts a process (sidecars are run by the user).
+  Tests: `animation_video_mocap_ops` (flag ON, aiverse_modeling CLI), `animation_video_mocap_flag_off` (OFF, aiversemcp).
+- Studio panel (C9): `video_mocap` (`apps/studio-web/src/panels/VideoMocapPanel.tsx`, pure helpers
+  `videoMocapModel.ts`, Node test `tests/videoMocap.test.mjs`), gated like Motion Director: hidden unless
+  `studio.ops {panel:"video_mocap"}` lists ops (native group in `apps/studio-native/StudioTools.h`). It shows the video
+  picture (`mocap_frame`, display rotation, PNG data URL) under the skeleton overlay coloured by confidence, per-joint
+  confidence and coverage, timeline lanes (planted feet from `mocap_get contacts:true`, frames without a person, frames
+  with few joints) on the shared `SequencerTimeline`, process / solve / sequence controls and a webcam preview:
+  pictures go to `mocap_estimate_picture` (session keeps the estimator's person tracking; at most 4 sessions; 8 MiB
+  picture cap; nothing written), recordings are saved through `mocap_import document`. The webcam is a media source,
+  not an input device: no InputFlow action involved; the timeline uses ordinary widget editing.
+
+Stages: C0 plan/roadmap/manifest; C1 landmark sets, `LandmarkTrack`, JSON import, cleanup + One Euro, bone lengths;
+C2 rotation solver + canonical clip bake + retarget hook; C3 foot contacts, ground, root path, foot lock; C4 2D→3D
+lifting; C5 face (52 channels in vivid::Channel order → VIVID FaceController Tracking layer / FacialControlRig parameters; LipSync stays on the FaceController Speech layer) and fingers (21-point hands → rig finger chains); C6 GPU twins (Vulkan/GLES/Metal) +
+twin catalog/profiler; C7 `PoseEstimator` backends; C8 `mocap_*` ops/MCP + Motion Director reference clip; C9 Studio
+panel (video overlay, confidence, contacts, webcam live); C10 docs, skill, examples, captures, devlog, web demo.
+
+GPU twins live in `engine/animation/capture/GpuCapture.h` (one body per kernel, Vulkan / GLES 3.1 / Metal), checked by
+`tests/render/video_mocap_gpu_fixture.h` (CTest `video_mocap_gpu_vulkan` / `_gles` / `_metal`, label ANIMATION).
+Measured on Vulkan lavapipe (stage C6): LOESS 1.1e-5 m on a 162k-frame clip (4.4e-3 px on an image track), bones
+7e-7 m, lift scale exact, body solve 3.6e-5°, fingers 4.4e-5°, hips exact, face channels exact, face smoothing 1.2e-7,
+foot lock 1.3e-6 m.
+
+| Step (catalog id) | GPU twin | Stated tolerance |
+|---|---|---|
+| Offline LOESS smoothing (`animation.capture_loess`) | frame × joint; fit in tau / h so float matches the CPU's double | ≤ 1e-4 m / 2e-2 px |
+| Bone-length normalisation (`animation.capture_bone_normalize`) | per frame | ≤ 1e-4 m |
+| Lifting frame scale (`animation.capture_lift_scale`) | per frame | relative ≤ 1e-5 |
+| Rotation solver (`animation.capture_pose_solve`) | per frame: roles, limbs, FK, hips translation | ≤ 0.01°, ≤ 1e-4 m |
+| Fingers (`animation.capture_fingers`) | per frame × hand, after the body solve | ≤ 0.01° |
+| Face channels from 68 points (`animation.capture_face_channels`) | per frame | ≤ 1e-4 |
+| Face smoothing (`animation.capture_face_smooth`) | per frame × 4 channels | ≤ 1e-4 |
+| Foot lock + knee IK (`animation.capture_foot_lock`) | per frame × foot (targets from the CPU) | ≤ 1e-4 m |
+| Live One Euro, outlier medians, gap runs (`animation.capture_one_euro`) | `GPU-TWIN: exempt` — per-joint recurrence over time / selection | — |
+| Lifting near/far search, limb calibration (`animation.capture_lift_search`) | `GPU-TWIN: exempt` — each frame depends on the previous one, discrete choice; percentiles | — |
+| Pose crop → NCHW tensor (`animation.capture_crop_tensor`) | per tensor pixel, display rotation, RGB / BGR | ≤ 1e-4 |
+| Heatmap / SimCC decode (`animation.capture_heatmap_decode`, `animation.capture_simcc_decode`) | per keypoint, first maximum | ≤ 1e-4 px, equal scores |
+| Ground fit, contact hysteresis, root integration, lock targets (`animation.capture_contacts`) | `GPU-TWIN: exempt` — sequential in time, one point per frame | — |
+| JSON import (LandmarkJson.h, FaceJson.h), sidecar protocol, ops | `GPU-TWIN: exempt — I/O and control` (rows in ComputeTwinCatalog.h) | — |
+
+Rig and hand bind data are packed once per solve on the CPU (`gpuPackRig`, `gpuPackFingerRig`); rigs above 256 bones
+use the CPU path. Rotations are compared with the angle of `a * conj(b)` in double (a float `acos(dot)` bottoms out at
+0.04°). Container note: GLES runs in the cloud container after `apt-get install libegl1 libgles2 libegl-mesa0
+libgl1-mesa-dri libegl-dev libgles-dev` (Mesa surfaceless); Metal needs the Mac gate. Measured C7: pose image twins
+exact on Vulkan and GLES (36 crops, 4 rotations; decoders on 17 heatmaps and 133 SimCC keypoints).
+
+Plan document: https://claude.ai/artifact/7fuLCHDLoB74RPpXHTWDzq

@@ -1,4 +1,4 @@
-// SpectraFX Stage 35 — persistent, genre-independent read-only ECS bindings
+// SpectraFX Stage 35 — persistent, game-independent read-only ECS bindings
 // for the pooled GPU/CPU visual presenter. Never place PoolSourceId, Metal
 // handles, particle state, or render timing in authoritative ECS World.
 #pragma once
@@ -29,7 +29,7 @@ public:
     GpuEcsAttachmentPresenter& operator=(const GpuEcsAttachmentPresenter&) = delete;
 
     // Pooled continuous effects MUST be explicitly configured by native game
-    // presentation code. No genre-specific ECS fields or implicit emitters.
+    // presentation code. No game-specific ECS fields or implicit emitters.
     bool bindEffect(std::string effect,PoolContinuousEmission emission) {
         if(effect.empty() || !std::isfinite(emission.burstsPerSecond) ||
            !std::isfinite(emission.metresPerBurst) ||

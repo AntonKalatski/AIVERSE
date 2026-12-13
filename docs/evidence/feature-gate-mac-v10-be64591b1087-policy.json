@@ -6,7 +6,7 @@
     "--base",
     "2be780abdf5fa93844472f34e07e4c6dabae8935",
     "--output",
-    "/Volumes/KINGSTON/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/source/logs/feature-readiness.json"
+    "$BUILD_VOLUME/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/source/logs/feature-readiness.json"
   ],
   "exit_code": 0,
   "log": "docs/evidence/feature-gate-mac-v10-be64591b1087-policy.log.txt",

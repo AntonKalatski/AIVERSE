@@ -5,11 +5,11 @@
     "tools/site/build.py",
     "build",
     "--out",
-    "/Volumes/KINGSTON/AIVERSE-builds/site-devlog-roadmap-preview",
+    "$BUILD_VOLUME/AIVERSE-builds/site-devlog-roadmap-preview",
     "--demo-root",
-    "/Volumes/KINGSTON/AIVERSE-builds/aiv197-202-publish/bundles"
+    "$BUILD_VOLUME/AIVERSE-builds/aiv197-202-publish/bundles"
   ],
   "exit_code": 0,
   "log": "docs/evidence/site-devlog-roadmap-build.log.txt",
-  "sha256": "2fe192cf2369d70dfef5ae98e9b2596908c8ee37769153bb82ed65f18b47084e"
+  "sha256": "b9757acae904f6933f4ba4f527a3141c2a60b6c91aa7c239cb8dbb4dae191735"
 }

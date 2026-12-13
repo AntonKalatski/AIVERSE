@@ -162,7 +162,7 @@ Build: `/home/claude/build-rtmat` (Ninja, Release, clang, same options as the mu
 - Full `aiverse_tests` suite and the merged-tree Mac quick gate.
 
 ## How to check on the Mac Studio M3
-1. Build the Metal targets on KINGSTON (`cmake --build <kingston-build> --target aiverse_editor aiverse_renderbench`)
+1. Build the Metal targets on BUILD_VOLUME (`cmake --build <build-volume-build> --target aiverse_editor aiverse_renderbench`)
    — this compiles `GfxMetal.mm` with the texture-table code; fix any availability warning there.
 2. Any scene with HDR PRISMA and SSR: add `"surfaceGBuffer": 1` to its `screenSpaceReflections` effect.
    Expect: no console `model + surface G-buffer` pipeline errors, `PrismaStats::ssrSurfaceGBuffer` true,

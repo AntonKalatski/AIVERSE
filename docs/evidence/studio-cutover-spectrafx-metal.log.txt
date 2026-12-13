@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/integration-verify-debug
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/integration-verify-debug
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/integration-verify-debug
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/integration-verify-debug
     Start 329: spectrafx_metal_gpu
 1/4 Test #329: spectrafx_metal_gpu ..............   Passed    0.84 sec
     Start 330: spectrafx_metal_billboard

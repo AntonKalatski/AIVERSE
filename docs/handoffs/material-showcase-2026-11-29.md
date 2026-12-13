@@ -4,13 +4,13 @@ Branch: `feature/material-showcase-20261129` (worktree `.worktrees/material-show
 
 ## What
 - `tools/renderbench/material_showcase.py` — procedural generator (glTF + PBR textures + renderbench recipe + tour).
-- `demos/material-showcase/` — README, `run.command` (KINGSTON build of `aiverse_renderbench`, stills, tour), `.gitignore` for generated `scene/`, `captures/`, `run.log`.
+- `demos/material-showcase/` — README, `run.command` (BUILD_VOLUME build of `aiverse_renderbench`, stills, tour), `.gitignore` for generated `scene/`, `captures/`, `run.log`.
 - `docs/evidence/material-showcase-20261129/` — five real Metal frames (JPEG from the PPM captures) and the hero report JSON.
 
 No engine code changed.
 
 ## Evidence (real runs)
-- Build: `cmake -S <worktree> -B /Volumes/KINGSTON/AIVERSE-builds/material-showcase/renderbench-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON`, target `aiverse_renderbench` — built, one existing `-Woverlength-strings` warning in ModelShaders.h:748.
+- Build: `cmake -S <worktree> -B $BUILD_VOLUME/AIVERSE-builds/material-showcase/renderbench-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON`, target `aiverse_renderbench` — built, one existing `-Woverlength-strings` warning in ModelShaders.h:748.
 - Run: `--profile full --camera N --warmup 240 --samples 30` (AIVERSE_BENCH_QUICK=1) on Metal Apple M3 Ultra, 1920×1080: cameras 0–4 `complete: true`, `lumaBackend: gpu`, `lumaComposedFrames: 275`, `dynamicGiBackend: cpu`, convergence ~678 ms, median gpuMs 3.24–3.95.
 - Tour `--tour scene/tour.json`: exit 0.
 

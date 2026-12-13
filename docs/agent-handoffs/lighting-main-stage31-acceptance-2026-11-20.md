@@ -8,7 +8,7 @@ See docs/lighting-acceptance-2026-11-20.md for the complete delivered scope,
 exact build/test evidence, timing tables, artifact locations and remaining
 external acceptance. No renderer/public API/save changes in this stage.
 
-Actually executed on KINGSTON:
+Actually executed on BUILD_VOLUME:
 - tools/renderbench/lighting_release_acceptance.py --binary
   <root>/release-arm64/aiverse_renderbench --scene
   <root>/build/sponza-dynamic-gi/scene-on.json --output
@@ -18,7 +18,7 @@ Actually executed on KINGSTON:
 - Same runner --scene <root>/release-luma-720p.json --feature luma --output
   <root>/release-luma-aba: PASS, 128-source GPU Luma, 720p, three complete
   120-frame reports. A four-triangle fixture, not a production scene.
-- root=/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120.
+- root=$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120.
   Logs stage31-sponza-aba.log and stage31-luma-aba.log, summary.json and
   measurement-context.json in each output directory.
 - A concurrent lens-completion build was detected during measurements. Left

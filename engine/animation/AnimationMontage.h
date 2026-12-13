@@ -1,4 +1,4 @@
-// Sectioned overlay animation, reusable across RTS/FPS/RPG/cinematics.
+// Sectioned overlay animation, reusable across any game and cinematics.
 // Local animation tracks only: never authoritatively commits damage/movement.
 #pragma once
 #include "AnimationPlayback.h"

@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "id": "nav-raycast-corner-exit",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/nav/NavMesh.h",
+    "engine/nav/GpuNavCorridor.h",
+    "tests/libraries/nav_corridor.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/nav/NavMesh.h Mesh::raycast: `along` is clamped to the extent of the exit side (z range for x sides, x range for z sides) before the portal test. engine/nav/GpuNavCorridor.h rayWalk: the same clamp with xMin/xMax. tests/libraries/nav_corridor.cpp:147 draws the two coordinates into named locals before at().",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "CPU and GPU twin change together and stay bit-identical. The clamp only moves a rounded exit point back onto the side it lies on; it can only let through rays that were stopped by rounding. No new API.",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime behaviour change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux gcc, clang and arm64 in fork CI, GPU tests on Linux software drivers; Windows MSVC by hand. macOS and Metal not run; see the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build fix; simulation results unchanged.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "nav_corridor, nav_links, nav_search, nav_gpu_vulkan (lavapipe) and nav_gpu_gles (Mesa) run in fork CI (runs linked in the handoff); the ten NAV CPU tests built and run by hand with MSVC. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/nav-raycast-corner-exit-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

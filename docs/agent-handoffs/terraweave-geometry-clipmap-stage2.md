@@ -49,9 +49,9 @@ Mac focused verification, after feature implementation or when requested:
 git fetch origin
 git switch feature/terraweave-geometry-clipmap-20261130
 git pull --ff-only
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap --target aiverse_geometry_clipmap_test aiverse_geometry_clipmap_height_test -j 8
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap -R '^geometry_clipmap(_height)?$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap
+cmake --build $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap --target aiverse_geometry_clipmap_test aiverse_geometry_clipmap_height_test -j 8
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap -R '^geometry_clipmap(_height)?$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

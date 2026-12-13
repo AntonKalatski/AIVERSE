@@ -7,6 +7,17 @@ description: PRISMA — universal AIVERSE post-processing, HDR, tone mapping, bl
 
 **Read first:** `AGENTS.md` (mandatory PRISMA vs SpectraFX ownership matrix), `docs/prisma.md`, `docs/postfx.md`, `docs/hdr.md`, `docs/handoffs/prisma-stage-98-latest-main-reconciled-all-in-one-20261120.md` (latest-main integrated one-pass gate), `docs/handoffs/prisma-stage-98-unified-all-backend-acceptance-20261120.md` (current combined full validation plan), `docs/handoffs/prisma-stage-97-full-native-metal-gl33-acceptance-pass-20261120.md` (latest complete hardware acceptance), `docs/handoffs/prisma-stage-97-spectrafx-preview-viewport-owner-fix-20261120.md` (latest actual Editor compile blocker), `docs/handoffs/prisma-stage-97-gl33-multiview-hardware-pass-20261120.md` (latest confirmed GL33+Metal smoke), `docs/handoffs/prisma-stage-97-metal-multiview-hardware-pass-20261120.md` (latest user-run Metal GPU evidence), `docs/handoffs/prisma-stage-97-metal-device-scope-build-fix.md` (latest real Mac compiler fix), `docs/handoffs/prisma-stage-97-multiview-gpu-lifecycle.md` (GPU validation extension), `docs/handoffs/prisma-stage-96-main-acceptance-runner.md` (runner baseline), and `docs/handoffs/prisma-stage-74-metal-high-detail-validation.md` (older verified native Metal baseline).
 
+## Shadows, contact shadows, AO and WebGL2
+
+Before adding any darkening or lighting pass, read [shadows, contact shadows, AO and what runs on WebGL2](references/shadows-ao-webgl2.md):
+which owner does what, how to enable each without double application, how to inspect each contribution, and the
+minimum tier of every effect.
+
+## Bright sun and dark interiors
+
+For an HDR sun next to dark rooms, start from [bright sun and interiors](references/bright-sun-and-interiors.md):
+lensFlare threshold, lensDistortion `autoScale`, auto exposure next to sunlit windows, bounce balance and geometry seams.
+
 ## Atmosphere workflow
 
 For physical sky, volumetric clouds/god rays and local sphere/OBB fog with runtime

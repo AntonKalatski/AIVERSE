@@ -6,10 +6,10 @@ SRC="$(cd "$HERE/../.." && pwd)"
 MODE="${1:-review}"
 case "$MODE" in assets|review|tree|crown|ground-shadow|sediment|backlight|transmission|distance|tour|stills|shadows|all) ;; *) echo "usage: bash $0 [assets|review|tree|crown|ground-shadow|sediment|backlight|transmission|distance|tour|stills|shadows|all]"; exit 2;; esac
 K=""
-for v in "/Volumes/KINGSTON" "/Volumes/KINGSTON 1"; do
-  if [ -d "$v" ] && [ -w "$v" ]; then K="$v"; break; fi
-done
-if [ -z "$K" ]; then echo "KINGSTON is not mounted/writable; no internal-disk fallback"; exit 1; fi
+. "$SRC/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+v="$(aiverse_build_volume || true)"
+if [ -n "$v" ] && [ -d "$v" ] && [ -w "$v" ]; then K="$v"; fi
+if [ -z "$K" ]; then echo "The build volume is not mounted/writable (set BUILD_VOLUME); no internal-disk fallback"; exit 1; fi
 OUT="$K/AIVERSE-builds/macro-sand-grass"
 BUILD="$OUT/renderbench-release"
 SPECIES="${2:-apple}"

@@ -1,0 +1,12 @@
+# Stage 44.5f10e4r — Native auxiliary packet raster/retirement fixture
+
+2026-12-07; branch `feature/virtual-sun-shadow-maps`.
+Base: `6e6785b54a8729bdfcded4c4419db79b0466f1e4`.
+Implementation: `41d4374a108256a3d8842cbdc2a449b4e3e1fdef`.
+
+- `tests/render/strata_metal_portable_parity.cpp`: explicit `AIVERSE_STRATA_AUX_PACKET=1` lane in the existing real Metal raster A/B fixture. During fine/coarse modes, independently select a sealed view packet with actual main and light view matrices, adopt it into the bounded pool, require same buffer handles and selected ranges as ordinary selection, and submit that immutable alias through the same Renderer3D draw path. Preserve the existing native pixel/shadow parity assertions. After encoding and capture registration, detach scene replay references and invalidate renderer pointer-keyed caches, then mark the ticket CPU-detached. Collect only after completed GPU fences; shutdown waits idle and requires all tickets released before releasing sidecar/source GPU resources. Abort cleanup retains source until renderer shutdown/idle. Log submitted and collected counts. Normal fixture route unchanged without opt-in.
+- `docs/agents/strata.md`, `skills/visuals/aiverse-strata/SKILL.md`, `docs/devlog/systems.json`, `docs/features/virtual-sun-shadow-maps.json`: update verification contract and in-progress status.
+
+Verification: fetched base source, checked exact replacement anchors, parsed both JSON documents, reviewed commit diff, updated branch without force. Compilation, CTest, Metal executable, Vulkan, actual captures, performance, catalog and feature checker NOT RUN. The fixture tests ordinary raster, not VSM receiver shader admission. No production host activation, no additional GPU geometry pool, no save changes. Main unchanged and not synchronized.
+
+Next: build `aiverse_strata_portable_tests`, `aiverse_strata_metal_portable_parity` and `aiverse_sun_vsm_renderer_casters_metal` in a compatible Mac build with STRATA enabled. Run `ctest --test-dir "$BUILD_DIR" -R '^(strata_portable|sun_vsm_renderer_casters_metal)$' --output-on-failure`; run the Metal parity executable with `AIVERSE_STRATA_AUX_PACKET=1` and compare against normal execution. Require actual pixels and matching submitted/collected counts. Then implement the restricted VSM colour-receiver route with explicit independent original caster capture, selected alias proof, owner retirement, and no loss of conventional fallback. Do not remove production guards without native A/B and performance evidence.

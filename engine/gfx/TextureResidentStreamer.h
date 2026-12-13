@@ -1,4 +1,4 @@
-// AIVERSE genre-agnostic GPU texture residency facade.
+// AIVERSE game-independent GPU texture residency facade.
 // Combines owned, frame-budgeted staging with per-mip/face residency and
 // generation-safe upload completions. GPU transfers are render-thread
 // operations; this is NOT an independent I/O worker or sparse virtual texture.

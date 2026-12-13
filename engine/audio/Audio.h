@@ -35,6 +35,9 @@ class Json;
 
 namespace aiverse::audio {
 
+struct Playlist;   // AudioMixer.h
+class PcmFeed;   // AudioFeed.h
+
 enum class Bus : uint8_t { Sfx, Ui, Voice, Music, Ambient, Count };
 const char* busName(Bus b);
 bool busFromName(std::string_view name, Bus& out);
@@ -76,6 +79,12 @@ struct Environment {
     float reverbSize = 0.5f, reverbDamping = 0.5f;  // 0..1
     float reverbWet = 0.35f;                         // output level of the reverb
     float reverbNear = 0.05f, reverbFar = 0.6f;      // send at min / max distance
+    // 3D for headphones ("binaural": true): interaural time difference (up to ~0.66 ms), head shadow on the far ear
+    // and a duller sound from below, on top of a narrower level pan. Off by default (speakers: plain panning).
+    bool binaural = false;
+    // Doppler ("doppler": 0..2, 1 = physical): pitch rises while a source approaches and falls while it leaves, from
+    // the change of its distance per audio block; the speed of sound is `speedOfSound` or 343 units/s. 0 = off.
+    float doppler = 0;
 };
 
 // Which playing sound makes room when a limit (maxInstances or a group's max) is reached.
@@ -131,6 +140,9 @@ struct PlayParams {
     int variant = -1;       // which of the sound's files (0-based); -1 = random, never the same twice in a row
     float startAt = 0;      // seconds into the clip
     int loop = -1;          // -1 = the sound's "loop", 0 / 1 override
+    // Generated audio (speech lines, procedural clips made at run time): played instead of the sound's own files with
+    // the sound's bus, limits, 3D settings and ducking (the sound may have no files, like the built-in "speech").
+    std::shared_ptr<const Clip> clip;
 };
 
 // Live changes to a playing voice (AudioEngine::setVoice); NaN fields stay as they are.
@@ -148,7 +160,7 @@ struct VoiceState {
 };
 
 // The ear: position and orientation in the world. `hearing` scales every sound's distances (an
-// RTS raises it when the camera zooms out, so the whole visible battlefield stays audible).
+// The unit view raises it when the camera zooms out, so the whole visible battlefield stays audible).
 struct ListenerPose {
     float pos[3] = {0, 0, 0};
     float forward[3] = {0, 0, -1};
@@ -202,10 +214,26 @@ public:
     // replaced list for rollback. False (nothing changed) for an unknown sound, an empty list or a null clip.
     using ClipList = std::vector<std::shared_ptr<const Clip>>;
     bool replaceSoundClips(SoundId id, ClipList clips, ClipList* previous = nullptr);
+    // LivePatch / editors (main thread): build one music entry from its audio.json value (files read through `read`,
+    // "generate" rendered), read the playlist of a name, and replace it. A playing playlist of that name crossfades
+    // to the replacement; the next playMusic uses it. Null / false (nothing changed) on errors or unknown names.
+    using MusicHandle = std::shared_ptr<const Playlist>;
+    MusicHandle buildMusic(std::string_view name, const Json& def, const FileReader& read, std::string* error = nullptr) const;
+    MusicHandle musicPlaylist(std::string_view name) const;
+    bool replaceMusic(std::string_view name, MusicHandle playlist, float fadeSeconds = 0.5f);
 
     // ---- playback
     VoiceId play(SoundId id, const PlayParams& p = {});
     VoiceId play(std::string_view name, const PlayParams& p = {}) { return play(find(name), p); }
+    // A clip that is not in the bank (the sound of a video, generated audio): an ordinary voice on `bus`, positional
+    // with `distance` when p.positional. voiceState()/setVoice()/pauseVoice()/seekVoice()/stop() work as for play().
+    VoiceId playClip(std::shared_ptr<const Clip> clip, const PlayParams& p = {}, Bus bus = Bus::Sfx,
+                     const DistanceDef& distance = {});
+    // Live stream (voice chat speakers, generated audio): plays `feed` (AudioFeed.h) until stop(); silence while it
+    // is empty. Positional when p.positional, with `distance` or the bank's spatial defaults. Feeds are never
+    // limited by sound/group limits; priority decides who yields when every voice is busy. duckMusic as SoundDef.
+    VoiceId playFeed(std::shared_ptr<PcmFeed> feed, Bus bus, const PlayParams& p = {}, const DistanceDef* distance = nullptr,
+                     int priority = 100, float duckMusic = 0);
     void stop(VoiceId v, float fadeSeconds = 0.05f);
     // busMask: bit (1 << Bus) of the buses whose voices stop (default every bus)
     void stopAll(float fadeSeconds = 0.1f, uint32_t busMask = ~0u);
@@ -258,6 +286,9 @@ public:
     bool busEnabled(Bus b) const;
     void setMuted(bool m);
     bool muted() const;
+    // Headphones: -1 = the bank's "spatial.binaural", 0 = speakers (plain panning), 1 = binaural 3D. Saved in settings.
+    void setHeadphones(int mode);
+    int headphones() const;
     // Background / focus loss: mobile apps must go quiet (and release the device on iOS/Android).
     void setPaused(bool p);
     bool paused() const;

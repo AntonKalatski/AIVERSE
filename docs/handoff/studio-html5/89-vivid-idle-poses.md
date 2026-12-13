@@ -32,13 +32,13 @@ Also corrected prior Studio light/cyclorama positioning to match character previ
 normalization (max bind extent→2), rather than raw asset units. No viewport layering
 or camera/UI geometry changes. Runtime source model/wardrobe assets unchanged.
 
-Actually executed, outputs under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid:
+Actually executed, outputs under $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid:
 - CMake aiverse_studio, aiverse_vivid_creator,
   aiverse_studio_human_appearance_session_tests, aiverse_studio_facial_gpu_tests PASS.
   build-idle-poses.log, build-idle-checks.log, build-idle-capture-fix.log.
   One Python edit invoked from web directory failed FileNotFoundError before any
   write; rerun at explicit worktree root succeeded. No failed native compile.
-- run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+- run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
   '^(studio_human_appearance_session|studio_facial_gpu)$' --ctest-jobs 1 PASS2/2;
   native/test-reports/20261120-170617-19019, full-character/test-idle-poses.log.
   Fixture tests default enabled state, invalid settings atomicity, paired blink,
@@ -46,8 +46,8 @@ Actually executed, outputs under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vi
   Existing real Metal GPU fixture passes with default preview clip integration.
 - npm run typecheck && npm run test:web (75) && npx vite build PASS. After final
   clothing-intersection hint, typecheck/vite repeated PASS; latest dist copied
-  into native app Resources/studio-web on KINGSTON.
-- Python UI contracts using KINGSTON PYTHONPYCACHEPREFIX PASS29/29,
+  into native app Resources/studio-web on BUILD_VOLUME.
+- Python UI contracts using BUILD_VOLUME PYTHONPYCACHEPREFIX PASS29/29,
   full-character/test-idle-ui.log. git diff --check PASS.
 - Actual Creator fixed-time native renders visually inspected:
   full-character/idle-poses/{relaxed-native,a_pose-native,t_pose-native,

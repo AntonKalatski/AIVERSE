@@ -3,7 +3,6 @@
 // the GPU kNN packer, against brute-force oracles. Standalone (headers only).
 #include "engine/spatial/CascadedShadowCulling.h"
 #include "engine/spatial/GpuKdTreeKnn.h"
-#include "engine/spatial/GridPathfinding.h"
 #include "engine/spatial/ShapeCast.h"
 #include "libraries/include/aiverselib/algorithms/GeometryEPA.h"
 #include <cmath>
@@ -130,55 +129,6 @@ static void testCascades(){
     CHECK(stable>=3);
     std::printf("  cascades: %zu in-slice casters kept, masks equal per-cascade culling\n",inside);
 }
-static NavGrid navGrid(std::mt19937& rng,uint32_t w,uint32_t h,int walls){
-    NavGrid g(w,h);
-    for(auto& c:g.cost){const int x=int(rng()%100);c=x<walls?0:uint8_t(1+(x%9==0?rng()%4:0));}
-    for(uint32_t x=6;x<w;x+=11)for(uint32_t y=0;y<h;++y)if(rng()%8)g.cost[size_t(y)*w+x]=0;
-    return g;
-}
-static void testNavigation(){
-    std::mt19937 rng(11);
-    size_t hpaPaths=0;double ratioSum=0;
-    for(int sc=0;sc<4;++sc){
-        const uint32_t W=20+sc*37,H=15+sc*23;
-        const auto g=navGrid(rng,W,H,18);
-        const uint32_t goal=rng()%g.cells();
-        const auto field=gridIntegrationField(g,{goal});
-        const auto dir=gridFlowDirections(g,field);
-        for(int k=0;k<60;++k){
-            const uint32_t x=rng()%g.cells();
-            const auto p=gridAStar(g,x,goal);
-            CHECK(p.found()==(field[x]!=kGridInfinity&&g.cost[x]!=0));
-            if(!p.found())continue;
-            CHECK(p.cost==field[x]);
-            CHECK(gridPathCost(g,p.cells)==p.cost);
-            // Following the flow reaches the goal with exactly the field cost.
-            uint32_t at=x,sum=0,steps=0;
-            while(at!=goal&&steps<g.cells()){uint32_t c=0;const int32_t n=g.step(at,dir[at],c);CHECK(n>=0);if(n<0)break;sum+=c;at=uint32_t(n);++steps;}
-            CHECK(at==goal&&sum==field[x]);
-        }
-        GridHpa hpa;hpa.build(g,8);
-        for(uint32_t c=0;c<hpa.clusterNodes().size();++c){auto t=hpa.intraTable(c);hpa.setIntraTable(c,t);CHECK(hpa.intraTable(c)==t);}
-        for(int k=0;k<120;++k){
-            const uint32_t a=rng()%g.cells(),b=rng()%g.cells();
-            const auto exact=gridAStar(g,a,b);
-            const auto h=hpa.find(a,b);
-            CHECK(h.found()==exact.found());
-            if(!h.found()||!exact.found())continue;
-            CHECK(h.cells.front()==a&&h.cells.back()==b);
-            CHECK(gridPathCost(g,h.cells)==h.cost);
-            CHECK(h.cost>=exact.cost);
-            ++hpaPaths;ratioSum+=exact.cost?double(h.cost)/exact.cost:1.0;
-        }
-    }
-    CHECK(hpaPaths>100&&ratioSum/hpaPaths<1.25);
-    // integerDijkstra on an explicit graph.
-    std::vector<uint32_t> v(4,kGridInfinity);
-    const std::vector<std::pair<uint32_t,uint32_t>> seeds{{0,0}};
-    integerDijkstra<uint32_t>(v,seeds,[](uint32_t u,auto&& visit){if(u<3){visit(u+1,5);}if(u==0)visit(3,12);});
-    CHECK((v==std::vector<uint32_t>{0,5,10,12}));
-    std::printf("  navigation: fields == A*, flow descends exactly, %zu HPA* paths, mean cost ratio %.3f\n",hpaPaths,ratioSum/hpaPaths);
-}
 static void testKnnPacker(){
     std::mt19937 rng(5);
     std::vector<KdTree<3>::Point> pts(500);
@@ -201,7 +151,6 @@ int main(){
     testShapeCast();
     testConvexDistance();
     testCascades();
-    testNavigation();
     testKnnPacker();
     if(failures){std::printf("spatium_queries45: %d FAILURES\n",failures);return 1;}
     std::printf("spatium_queries45: all checks passed\n");

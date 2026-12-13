@@ -88,7 +88,7 @@ void GameCore::sysCapture(Simulation& sim) {
             if (auto* p = w.tryGet<Production>(s)) p->queue.clear();
         });
     }
-    // tickets drain for the side holding fewer victory points (Company of Heroes)
+    // tickets drain for the side holding fewer victory points
     if (gs.victory.mode == VictoryMode::Tickets && sim.tick() % sim.tickRate() == 0) {
         std::vector<int> held(gs.tickets.size(), 0);
         w.each<Capture, Unit, Owner>([&](Entity, Capture&, Unit& u, Owner& o) {

@@ -4,13 +4,13 @@
 // over the n rotations, exact for n = 2 and 4 (quarter turns map the cube-sphere onto itself). Latitude
 // biomes and ice caps, craters for moons, sea level by quantile, flattened base areas. Integer / fixed only.
 #include "GenInternal.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include "engine/core/FixedMath.h"
 #include "engine/world/TerraWeaveSphere.h"
 
 namespace aiverse::gen {
 
-using game::sphereArcTurns;
+using spatial::sphereArcTurns;
 namespace {
 constexpr int32_t Q(int num, int den) { return int32_t(int64_t(num) * kOne / den); }
 
@@ -38,7 +38,7 @@ Vec3 rotY(Vec3 d, int k, int n) {
 }
 
 void PlanetGen::init(int n) {
-    N = n; S = game::CubeSphere(n);
+    N = n; S = spatial::CubeSphere(n);
     const int CN = N + 1;
     hc.assign(size_t(6 * CN * CN), 0);
     dirs.resize(hc.size());
@@ -48,7 +48,7 @@ void PlanetGen::init(int n) {
 }
 
 int32_t PlanetGen::cellH(int id) const {
-    const game::SphereCell sc = S.cell(id);
+    const spatial::SphereCell sc = S.cell(id);
     return int32_t((int64_t(hc[size_t(cid(sc.face, sc.x, sc.y))]) + hc[size_t(cid(sc.face, sc.x + 1, sc.y))] +
                     hc[size_t(cid(sc.face, sc.x, sc.y + 1))] + hc[size_t(cid(sc.face, sc.x + 1, sc.y + 1))]) / 4);
 }
@@ -98,7 +98,7 @@ void planetHeights(Ctx& c, PlanetGen& pg, int symN) {
             int64_t v = tw ? terraweave::heightAtSphere(twT, terraweave::spherePoint(twS, d.x.raw, d.y.raw, d.z.raw))
                            : fbm3(d.x.raw * freq, d.y.raw * freq, d.z.raw * freq, c.sub(31), f);
             for (auto& [cd, cr] : craters) {
-                const int64_t arc = sphereArcTurns(d, cd).raw;
+                const int64_t arc = spatial::sphereArcTurns(d, cd).raw;
                 if (arc >= cr * 3 / 2) continue;
                 const int64_t t = arc * kOne / cr;               // 0 centre, 1 rim
                 v += t < kOne ? -(((kOne - ((t * t) >> 16)) * 3) / 8) : ((kOne * 3 / 2 - t) / 3);   // shallow bowl + low rim
@@ -117,7 +117,7 @@ void planetHeights(Ctx& c, PlanetGen& pg, int symN) {
 void planetFlatten(PlanetGen& pg, Vec3 dir, int64_t arcTurns, int32_t minH) {
     const int32_t target = std::max(pg.cellH(pg.S.cellFromDir(dir)), minH);
     for (size_t k = 0; k < pg.hc.size(); ++k) {
-        const int64_t arc = sphereArcTurns(pg.dirs[k], dir).raw;
+        const int64_t arc = spatial::sphereArcTurns(pg.dirs[k], dir).raw;
         if (arc >= arcTurns * 2) continue;
         const int32_t t = smoothstepQ(int32_t(arcTurns * 2), int32_t(arcTurns), int32_t(arc));
         pg.hc[k] = int32_t(pg.hc[k] + ((int64_t(target - pg.hc[k]) * t) >> 16));
@@ -240,7 +240,7 @@ bool generatePlanet(Ctx& c, Json& body, std::string* err) {
             for (int id : cand) {
                 const Vec3 d = pg.S.cellCenterDir(id);
                 int64_t mn = INT64_MAX;
-                for (auto& s : sdirs) mn = std::min<int64_t>(mn, sphereArcTurns(d, s).raw);
+                for (auto& s : sdirs) mn = std::min<int64_t>(mn, spatial::sphereArcTurns(d, s).raw);
                 if (mn > bd) { bd = mn; bi = id; }
             }
             starts.push_back(bi); sdirs.push_back(pg.S.cellCenterDir(bi));
@@ -255,7 +255,7 @@ bool generatePlanet(Ctx& c, Json& body, std::string* err) {
     g.set("faceSize", Json::number(int64_t(N)));
     Json st = Json::array();
     for (int id : starts) {
-        const game::SphereCell sc = pg.S.cell(id);
+        const spatial::SphereCell sc = pg.S.cell(id);
         Json a = Json::object();
         a.set("body", Json::string(body.getStr("id")));
         a.set("face", Json::number(int64_t(sc.face)));
@@ -267,7 +267,7 @@ bool generatePlanet(Ctx& c, Json& body, std::string* err) {
     if (sdirs.size() >= 2) {
         int64_t mn = INT64_MAX;
         for (size_t a = 0; a < sdirs.size(); ++a)
-            for (size_t b = a + 1; b < sdirs.size(); ++b) mn = std::min<int64_t>(mn, sphereArcTurns(sdirs[a], sdirs[b]).raw);
+            for (size_t b = a + 1; b < sdirs.size(); ++b) mn = std::min<int64_t>(mn, spatial::sphereArcTurns(sdirs[a], sdirs[b]).raw);
         g.set("minStartArc", Json::numberText(fmtQ16(mn)));
     }
     body.set("generated", g);

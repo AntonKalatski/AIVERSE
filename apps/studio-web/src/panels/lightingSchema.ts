@@ -1,19 +1,21 @@
 // Data-driven descriptions for the editor's HTML5 Lighting Inspector.
 import type { FieldDescriptor } from '../propertyLogic';
-export type LightingScalarKey = 'time' | 'dayLength' | 'nightLevel' | 'clouds' | 'storm';
+export type LightingScalarKey = 'time' | 'dayLength' | 'nightLevel' | 'clouds' | 'storm' | 'sunVsmPageJobs';
+export type SunVsmMode = 'off' | 'auto' | 'combined' | 'split';
+export const SUN_VSM_MODES: readonly SunVsmMode[] = ['off','auto','combined','split'];
 export interface LightEntry {
   entityId?: string; color?: number[]; halo?: number | boolean;
   pattern?: string; rate?: number; flicker?: number;
   angle?: number; pitch?: number; yaw?: number; sweep?: number; sweepSpeed?: number;
   x?: number; z?: number; height?: number; radius?: number; intensity?: number;
-  name?: string; type?: string; nightOnly?: boolean; electric?: boolean; bake?: string;
+  name?: string; type?: string; nightOnly?: boolean; electric?: boolean; bake?: string; shadowMode?: 'auto'|'vsm'|'rayTraced'|'hybrid'|'off';
 }
 export interface LightingState {
-  lighting: (Partial<Record<LightingScalarKey, number>> & {preset?:string}) | null;
+  lighting: (Partial<Record<LightingScalarKey, number>> & {preset?:string; sunVsmMode?:SunVsmMode}) | null;
   lights: LightEntry[];
 }
-export const LIGHTING_KEYS: readonly LightingScalarKey[] = ['time', 'dayLength', 'nightLevel', 'clouds', 'storm'];
-export const LIGHT_EDITABLE_KEYS = ['name','type','x','z','height','radius','intensity','halo','flicker','pattern','rate','angle','pitch','yaw','sweep','sweepSpeed','nightOnly','electric','bake'] as const;
+export const LIGHTING_KEYS: readonly LightingScalarKey[] = ['time', 'dayLength', 'nightLevel', 'clouds', 'storm', 'sunVsmPageJobs'];
+export const LIGHT_EDITABLE_KEYS = ['name','type','x','z','height','radius','intensity','halo','flicker','pattern','rate','angle','pitch','yaw','sweep','sweepSpeed','nightOnly','electric','bake','shadowMode'] as const;
 export type LightEditableKey = typeof LIGHT_EDITABLE_KEYS[number];
 
 export function lightingProperties(state: LightingState): FieldDescriptor[] {
@@ -24,7 +26,9 @@ export function lightingProperties(state: LightingState): FieldDescriptor[] {
     { key: 'dayLength', label: 'Day length (s)', type: 'number', value: values.dayLength ?? 1200, min: 0, max: 100000000, step: 1 },
     { key: 'nightLevel', label: 'Night light', type: 'number', value: values.nightLevel ?? .18, min: 0, max: 1, step: .01 },
     { key: 'clouds', label: 'Clouds', type: 'number', value: values.clouds ?? 0, min: 0, max: 1, step: .01 },
-    { key: 'storm', label: 'Storm', type: 'number', value: values.storm ?? 0, min: 0, max: 1, step: .01 }
+    { key: 'storm', label: 'Storm', type: 'number', value: values.storm ?? 0, min: 0, max: 1, step: .01 },
+    { key: 'sunVsmPageJobs', label: 'VSM page jobs/frame', type: 'number', value: values.sunVsmPageJobs ?? 32, min: 0, max: 32, step: 1, integer:true,
+      description: 'Requested cap; zero pauses new pages, not invalidation.' }
   ];
 }
 export function lightColor(light:LightEntry):number[] {
@@ -64,6 +68,10 @@ export function lightProperties(light: LightEntry): FieldDescriptor[] {
     {key:'nightOnly',label:'Night only',type:'boolean',value:light.nightOnly ?? false},
     {key:'electric',label:'Electric',type:'boolean',value:light.electric ?? spot},
     {key:'bake',label:'Bake mode',type:'text',value:light.bake ?? 'realtime',options:[
-      {label:'Realtime',value:'realtime'},{label:'Mixed',value:'mixed'},{label:'Baked',value:'baked'}]});
+      {label:'Realtime',value:'realtime'},{label:'Mixed',value:'mixed'},{label:'Baked',value:'baked'}]},
+    {key:'shadowMode',label:'Luma shadow mode',type:'text',value:light.shadowMode ?? 'auto',options:[
+      {label:'Scene default',value:'auto'},{label:'Virtual maps + fallback',value:'vsm'},
+      {label:'Hybrid',value:'hybrid'},{label:'Ray traced',value:'rayTraced'},{label:'Off',value:'off'}],
+      description:'Luma only; virtual maps require a certified scene and current pages.'});
   return fields;
 }

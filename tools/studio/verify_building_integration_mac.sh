@@ -2,14 +2,15 @@
 # Stage 37: incremental Building/Studio acceptance, reusing an existing Mac quick build.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
-VOLUME=/Volumes/KINGSTON
-if [[ "$(uname -s)" != Darwin ]] || ! mount | grep -Fq " on $VOLUME (" || [[ ! -w "$VOLUME" ]]; then
-  echo "Mounted writable KINGSTON on macOS is required." >&2; exit 2
+. "$ROOT/tools/env/build_volume.sh"
+VOLUME="$(aiverse_build_volume || true)"
+if [[ "$(uname -s)" != Darwin || -z "$VOLUME" ]] || ! mount | grep -Fq " on $VOLUME (" || [[ ! -w "$VOLUME" ]]; then
+  echo "A mounted writable build volume (BUILD_VOLUME) on macOS is required." >&2; exit 2
 fi
 BUILD_DIR="${1:-$ROOT/all-tests-v2}"
 BUILD_DIR="$(cd "$BUILD_DIR" && pwd -P)"
-case "$ROOT/" in "$VOLUME/"*) ;; *) echo "Source checkout is not on KINGSTON" >&2; exit 2;; esac
-case "$BUILD_DIR/" in "$VOLUME/"*) ;; *) echo "Build is not on KINGSTON" >&2; exit 2;; esac
+case "$ROOT/" in "$VOLUME/"*) ;; *) echo "Source checkout is not on the build volume" >&2; exit 2;; esac
+case "$BUILD_DIR/" in "$VOLUME/"*) ;; *) echo "Build is not on the build volume" >&2; exit 2;; esac
 if [[ ! -f "$BUILD_DIR/CMakeCache.txt" ]] || ! grep -Fxq "CMAKE_HOME_DIRECTORY:INTERNAL=$ROOT" "$BUILD_DIR/CMakeCache.txt"; then
   echo "Expected existing CMake cache for this exact source path; refusing to reset it." >&2; exit 2
 fi
@@ -36,7 +37,7 @@ run mcp-registry python3 tools/mcp/audit_registry.py "$BUILD_DIR/aiversemcp" --e
 run mcp-building python3 tools/mcp/test_building_diagnostics_stdio.py "$BUILD_DIR/aiversemcp" "$ROOT"
 (
   cd "$ROOT/apps/studio-web"
-  if [[ -L node_modules ]]; then echo "Refusing linked node_modules; install on KINGSTON" >&2; exit 2; fi
+  if [[ -L node_modules ]]; then echo "Refusing linked node_modules; install on the build volume" >&2; exit 2; fi
   run npm-install npm install --no-audit --no-fund --package-lock=false
   run web-tests npm run test:web
   run web-build npm run build -- --outDir "$OUT/web"

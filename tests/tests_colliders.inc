@@ -37,7 +37,7 @@ int unitsOfType(Simulation& sim, const char* id) {
 } // namespace
 
 TEST(colliders_are_static_circles_not_units) {
-    auto sim = makeSimJson(kColliderRules, topDownMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]},
+    auto sim = makeSimJson(kColliderRules, directControlMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]},
         {"type":"post","owner":0,"pos":[6.5,3.5]},{"type":"rock","owner":0,"pos":[20.5,3.5]})", false));
     const auto& c = mod(*sim).state(*sim).colliders;
     CHECK(unitsOfType(*sim, "post") == 0 && unitsOfType(*sim, "rock") == 1 && unitsOfType(*sim, "walker") == 1);
@@ -48,13 +48,13 @@ TEST(colliders_are_static_circles_not_units) {
     CHECK(n == 1);
     // a collider needs a radius and no structure block
     bool threw = false;
-    try { makeSimJson(R"({"types": {"u": {"health": {"max": 10}, "structure": {"footprint": [1, 1]}, "collider": true}}})", topDownMap("", false)); }
+    try { makeSimJson(R"({"types": {"u": {"health": {"max": 10}, "structure": {"footprint": [1, 1]}, "collider": true}}})", directControlMap("", false)); }
     catch (const std::exception& e) { threw = std::string(e.what()).find("collider") != std::string::npos; }
     CHECK(threw);
 }
 
 TEST(colliders_walkers_go_round_and_never_step_in) {
-    auto sim = makeSimJson(kColliderRules, topDownMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]},
+    auto sim = makeSimJson(kColliderRules, directControlMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]},
         {"type":"post","owner":0,"pos":[9.5,8.6]})", false));
     Entity w = findType(*sim, "walker", 1);
     Command c; c.player = 1; c.type = game::kCmdMove; c.units = {w}; c.point = {Fixed::fromRatio(29, 2), Fixed{}, Fixed::fromRatio(17, 2)};
@@ -74,13 +74,13 @@ TEST(colliders_walkers_go_round_and_never_step_in) {
 
 TEST(colliders_stop_heroes_and_cars) {
     // the hero on foot walks into a post and stays outside it
-    auto sim = makeSimJson(kColliderDriving, topDownMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"post","owner":0,"pos":[7.5,7.4]})", false));
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    auto sim = makeSimJson(kColliderDriving, directControlMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"post","owner":0,"pos":[7.5,7.4]})", false));
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     steer(*sim, 1, kEast);
     run(*sim, 2.0);
     CHECK(tdPos(*sim, hero).x < Fixed::fromRatio(75, 10) - Fixed::fromRatio(69, 100) && tdPos(*sim, hero).x > Fixed::fromInt(6));
     // a car driven into one stops against it, as against any body that never moves
-    auto car = makeSimJson(kColliderDriving, topDownMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
+    auto car = makeSimJson(kColliderDriving, directControlMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
         {"type":"post","owner":0,"pos":[10.5,8.5]})", false));
     Entity sedan = firstOf(*car, "sedan");
     enterKey(*car, 1);
@@ -92,13 +92,13 @@ TEST(colliders_stop_heroes_and_cars) {
 }
 
 TEST(colliders_save_and_load) {
-    auto sim = makeSimJson(kColliderRules, topDownMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]})", false));
+    auto sim = makeSimJson(kColliderRules, directControlMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]})", false));
     Entity w = findType(*sim, "walker", 1);
     Command c; c.player = 1; c.type = game::kCmdMove; c.units = {w}; c.point = {Fixed::fromRatio(29, 2), Fixed{}, Fixed::fromRatio(17, 2)};
     sim->submit(c);
     run(*sim, 1.5);
     const std::string save = sim->serialize();
-    auto copy = makeSimJson(kColliderRules, topDownMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]})", false));
+    auto copy = makeSimJson(kColliderRules, directControlMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]})", false));
     std::string err;
     CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum());
     CHECK(mod(*copy).state(*copy).colliders.items.size() == 1);

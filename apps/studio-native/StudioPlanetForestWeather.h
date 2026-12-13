@@ -49,15 +49,15 @@ inline Vec3 studioPlanetStormWind(const game::Surface& surface,
         const physis::StormEvent& event,uint64_t tick){
     const auto center=lib::worldprocess::surfaceFrame(&surface,event.center);
     if(!center||center->body!=frame.body||!physis::stormActive(event,tick))return {};
-    const auto turns=game::sphereArcTurns(center->up,frame.up);
+    const auto turns=spatial::sphereArcTurns(center->up,frame.up);
     if(turns>=Fixed::fromRatio(499,1000))return {};
-    const auto arc=turns*game::kFxTwoPi*surface.bodies[size_t(frame.body)].radius;
+    const auto arc=turns*spatial::kFxTwoPi*surface.bodies[size_t(frame.body)].radius;
     if(arc>=event.outerRadiusMeters)return {};
     const auto dy=surface.altitude(position)-surface.altitude(event.center);
     auto local=event;local.center={};
     const auto influence=physis::stormContribution(local,{arc,dy,Fixed{}},tick);
     if(!arc.raw)return frame.up*influence.wind.y;
-    const auto outward=game::sphereTangentToward(frame.up,center->up)*Fixed::fromInt(-1);
+    const auto outward=spatial::sphereTangentToward(frame.up,center->up)*Fixed::fromInt(-1);
     if(!outward.lengthSq().raw)return {};
     const auto swirl=fxNormalize(Vec3{outward.y*frame.up.z-outward.z*frame.up.y,
         outward.z*frame.up.x-outward.x*frame.up.z,outward.x*frame.up.y-outward.y*frame.up.x});

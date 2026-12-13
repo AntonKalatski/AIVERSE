@@ -8,8 +8,8 @@
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
 299 web tests
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
     Start 585: studio_terrain_geometry
 1/2 Test #585: studio_terrain_geometry ..........   Passed    0.08 sec
     Start 589: studio_session

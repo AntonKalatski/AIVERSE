@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build
-Test project /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build
+Test project $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build
     Start 218: library_building_features
 1/9 Test #218: library_building_features ...........   Passed    0.29 sec
     Start 219: library_building_surface_patterns

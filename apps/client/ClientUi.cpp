@@ -10,6 +10,8 @@
 #include <cstdio>
 
 #include "GameClient.h"
+#include "engine/ui/UiLua.h"
+#include "engine/ui/UiLanguage.h"
 #include "ClientMinimap.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/view/ModelPreview.h"
@@ -78,6 +80,7 @@ private:
 
 void GameClient::initUi() {
     if (!ui_.init(*dev_, "fonts/ui.ttf")) { error_ = "ui: init failed"; return; }
+    setupScreenReader();
     {   // game.json "ui": {"blend": "linear"}: translucent UI blends in linear light (before any image loads)
         std::string err;
         if (ui::parseUiBlend(manifest_, &err) == ui::UiBlend::Linear) ui_.setLinearBlending(true);
@@ -89,7 +92,7 @@ void GameClient::initUi() {
     ui_.setDynamicTexture("portrait", {}, portraitSize_, portraitSize_, true);
     initLua();   // before any document: <script> and onclick="..." need the plugin
     spine_.init(*dev_, ui_, manifest_);   // game.json "spine" views (<img src="#spine:NAME"/>)
-    ui_.setKeyboardLanguage(loc_.language());
+    ui::applyUiLanguage(ui_, loc_, pickerFonts());   // fallback fonts ("@font"), right-to-left, keyboard layout
     // UI images the build packed into texture atlases are no longer plain files.
     auto atlasImages = std::make_shared<atlas::ImageSource>([](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, atlas::decodeImageFile);
     if (!atlasImages->manifest().empty())
@@ -119,6 +122,7 @@ void GameClient::initUi() {
     c.Bind("sfx", &sfxVolume_);          // sound effects (every bus but music), percent
     c.Bind("musicOn", &musicOn_);        // music on / off (1 / 0), keeps the volume
     c.Bind("sfxOn", &sfxOn_);
+    c.Bind("screenReader", &screenReader_);   // screen reader on / off (VOCE S5); Ctrl+Alt+R does the same
     c.Bind("netAddress", &netAddress_);
     c.Bind("netName", &netName_);
     c.Bind("chatInput", &chatInput_);
@@ -234,6 +238,26 @@ void GameClient::loadDocuments() {
         minimapEl_->AddEventListener(Rml::EventId::Mousedown, minimapListener_.get());
         minimapEl_->AddEventListener(Rml::EventId::Drag, minimapListener_.get());
     }
+}
+
+// LivePatch Kind::Ui (engine/livepatch/UiPatch.h): a UI file changed in the overlay. Reload the fixed documents,
+// the game's screens (meta.lua ui._reload) and the script UI documents (scriptui._reload). False when a fixed
+// document did not load, so the patch puts the previous text back.
+bool GameClient::reloadUiForPatch() {
+    if (!ui_.context()) return false;
+    ui_.clearDocumentCaches();
+    loadDocuments();
+    engineMenuShown_ = true;   // loadDocument shows the menu; the next update hides it again for game screens
+    if (lua_) {
+        std::string err;
+        if (!ui::luaRunString(lua_, "if ui and ui._reload then ui._reload() end "
+                                    "if scriptui and scriptui._reload then scriptui._reload() end", "=uipatch", &err)) {
+            std::fprintf(stderr, "[lua] ui patch: %s\n", err.c_str());
+            return false;
+        }
+    }
+    model_.DirtyAllVariables();
+    return menuDoc_ && hudDoc_ && lobbyDoc_;
 }
 
 void GameClient::shutdownUi() {
@@ -543,7 +567,12 @@ void GameClient::updateUi() {
             boundFxQuality_ = fxQuality_;
         }
     }
+    if (screenReader_ != boundScreenReader_) setScreenReader(screenReader_ != 0, true);   // pause menu row
     ui_.update();
+    {   // localization fit check (AIVERSE_UI_TEXT_REPORT, used by i18n_fit_check)
+        static long uiFrames = 0;
+        ui::writeUiTextReport(ui_, loc_.language() + (loc_.pseudo() ? "-qps" : ""), ++uiFrames);
+    }
 }
 
 void GameClient::beginBuildPlacement(uint16_t type) {

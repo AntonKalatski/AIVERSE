@@ -153,7 +153,7 @@ public:
         w_.get<Unit>(car).facing = forwardOf(g.yaw);
     }
     bool seat(size_t i, Entity car, vs::VehicleDrive& c) override {
-        auto* td = d_.m_->topDown()->store(sim_);
+        auto* td = d_.m_->directControl()->store(sim_);
         const uint8_t player = uint8_t(std::min<size_t>(i + 1, 255));
         const Entity hero = td && player < td->pilots.size() ? td->pilots[player].hero : kNullEntity;
         const bool bot = (i < d_.race_->bots.size() && d_.race_->bots[i]) || !w_.alive(hero) || w_.get<Unit>(hero).hp.raw <= 0;
@@ -207,7 +207,7 @@ void Driving::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
     for (auto& t : m.rules().types) ids.push_back(t.id);
     rules_ = vs::parseDriving(rulesJson["driving"], ids);
     if (!active()) return;
-    if (!m.topDown() || !m.topDown()->active()) throw std::runtime_error("driving: needs the 'topDown' block (the hero is the driver)");
+    if (!m.directControl() || !m.directControl()->active()) throw std::runtime_error("driving: needs the 'topDown' block (the hero is the driver)");
     rules_.doorTicks = uint32_t((rules_.doorSeconds * int64_t(sim.tickRate())).toInt());
     // how far a body of each type reaches from its centre (cars: half their length): the sweep's cheap first test
     reach_.assign(m.rules().types.size(), Fixed{});
@@ -244,7 +244,7 @@ void Driving::hash(Simulation& sim, Hasher& h) const {
     if (race_) race_->hash(sim.world(), h);   // maps with a race only
 }
 
-// The vehicles themselves are RTS pools (VehicleDrive, VehicleOccupant: Save.cpp); here the decks and the race.
+// The vehicles themselves are unit pools (VehicleDrive, VehicleOccupant: Save.cpp); here the decks and the race.
 void Driving::io(Simulation& sim, Archive& a) {
     if (!active()) return;
     auto& decks = decksOf(sim);
@@ -376,8 +376,8 @@ void Driving::adoptOne(Simulation& sim, Entity e) {
     Unit& u = w.get<Unit>(e);
     const vs::VehicleType& vt = *typeOf(u.type);
     const Vec3 p = w.get<Transform>(e).pos;
-    vs::addVehicle(w, e, vt, {p.x * rules_.metersPerCell, Fixed{}, p.z * rules_.metersPerCell}, Fixed::fromRaw(TopDown::angleOf(u.facing)));
-    w.get<Unit>(e).flags |= kUnitPossessed;          // RTS orders and the movement system leave it to this file
+    vs::addVehicle(w, e, vt, {p.x * rules_.metersPerCell, Fixed{}, p.z * rules_.metersPerCell}, Fixed::fromRaw(DirectControl::angleOf(u.facing)));
+    w.get<Unit>(e).flags |= kUnitPossessed;          // unit orders and the movement system leave it to this file
     if (auto* o = w.tryGet<Orders>(e)) o->queue.clear();
     if (w.has<Mobile>(e)) m_->stopMoving(sim, e);
 }
@@ -429,7 +429,7 @@ void Driving::seat(Simulation& sim, Entity car, uint8_t player, Entity hero) {
     vs::seatDriver(w, car, *vs::driveOf(w, car), hero, player, sim.tick() + rules_.doorTicks);
     w.get<Unit>(hero).flags |= kUnitInCargo;   // off the map: not hit, not targeted, not drawn; it follows the car
     if (auto* c = w.tryGet<Combat>(hero)) c->target = kNullEntity;
-    if (auto* td = m_->topDown()->store(sim); td && player < td->pilots.size()) { td->pilots[player].vel = {}; td->pilots[player].target = kNullEntity; }
+    if (auto* td = m_->directControl()->store(sim); td && player < td->pilots.size()) { td->pilots[player].vel = {}; td->pilots[player].target = kNullEntity; }
     w.get<Transform>(hero).pos = w.get<Transform>(car).pos;
 }
 
@@ -475,8 +475,8 @@ bool Driving::policeExit(Simulation& sim, Entity hero) {
 }
 
 bool Driving::command(Simulation& sim, const Command& cmd) {
-    if (cmd.type != kCmdTopDownEnter) return false;
-    auto* td = active() ? m_->topDown()->store(sim) : nullptr;
+    if (cmd.type != kCmdDirectControlEnter) return false;
+    auto* td = active() ? m_->directControl()->store(sim) : nullptr;
     if (!td || cmd.player == 0 || cmd.player >= td->pilots.size()) return true;
     const Entity hero = td->pilots[cmd.player].hero;
     if (!sim.world().alive(hero)) return true;
@@ -492,11 +492,11 @@ bool Driving::command(Simulation& sim, const Command& cmd) {
 
 // the hero's sticky top-down input through the shared screen-stick mapping (mechanics/VehicleDrive.h)
 vl::VehicleInput Driving::heroPedals(Simulation& sim, const vs::VehicleDrive& c, bool& ok) const {
-    auto* td = m_->topDown()->store(sim);
+    auto* td = m_->directControl()->store(sim);
     ok = td && c.player < td->pilots.size();
     if (!ok) return {};
-    const topdown::Input& s = td->pilots[c.player].input;
-    const vl::DriveScreenStick stick{Fixed::fromRaw(s.moveAngle), Fixed::fromRatio(s.moveMag, topdown::kMagMax), s.fire};
+    const direct_control::Input& s = td->pilots[c.player].input;
+    const vl::DriveScreenStick stick{Fixed::fromRaw(s.moveAngle), Fixed::fromRatio(s.moveMag, direct_control::kMagMax), s.fire};
     return vs::stickPedals(rules_, stick, c.controller);
 }
 

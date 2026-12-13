@@ -18,7 +18,7 @@ inline constexpr std::size_t kMaxZones=4096;
 inline constexpr std::size_t kMaxPortals=16384;
 inline constexpr std::size_t kMaxEmitters=256;
 
-// A zone is a room/region node. No global mutable zone graph or hidden genre state.
+// A zone is a room/region node. No global mutable zone graph or hidden game state.
 struct AcousticZone {bool enabled=true;};
 struct AcousticPortal {
     Entity from=kNullEntity,to=kNullEntity;

@@ -137,6 +137,106 @@ int sSettings(lua_State* L) {
     lua_pushboolean(L, s.sfxOn); lua_setfield(L, -2, "sfxOn");
     return 1;
 }
+// sound.say(text, {voice, seed, gain, pan, pitch, x, y, z}) -> handle | nil
+int sSay(lua_State* L) {
+    const char* text = luaL_checkstring(L, 1);
+    ScriptSound* h = host(L);
+    if (!h) { lua_pushnil(L); return 1; }
+    ScriptSpeech s;
+    s.play.positional = positionFields(L, s.play);
+    s.play.gain = std::max(0.0f, field(L, 2, "gain", 1));
+    s.play.pan = field(L, 2, "pan", 0);
+    s.play.pitch = field(L, 2, "pitch", 1);
+    if (lua_istable(L, 2)) {
+        lua_getfield(L, 2, "voice");
+        if (lua_isstring(L, -1)) s.voice = lua_tostring(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "seed");
+        if (lua_isinteger(L, -1)) s.seed = uint32_t(lua_tointeger(L, -1));
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "speaker");
+        if (lua_isinteger(L, -1)) s.speaker = uint64_t(lua_tointeger(L, -1));
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "label");
+        if (lua_isstring(L, -1)) s.label = lua_tostring(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "priority");
+        if (lua_isinteger(L, -1)) s.priority = int(lua_tointeger(L, -1));
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "interrupt");
+        s.interrupt = lua_toboolean(L, -1);
+        lua_pop(L, 1);
+    }
+    const uint32_t v = h->say(text, s);
+    if (v) lua_pushinteger(L, lua_Integer(v)); else lua_pushnil(L);
+    return 1;
+}
+// sound.speaking(handle) -> playing, time, word (1-based | nil), wordText | nil, {silence, aa, ee, oh, fv, mbp}
+int sSpeaking(lua_State* L) {
+    ScriptSound* h = host(L);
+    ScriptSpeechState st;
+    const bool known = h && handle(L, 1) && h->speaking(handle(L, 1), st);
+    lua_pushboolean(L, known && st.playing);
+    lua_pushnumber(L, known ? st.time : 0);
+    if (known && st.word >= 0) lua_pushinteger(L, st.word + 1); else lua_pushnil(L);
+    if (known && st.word >= 0) lua_pushlstring(L, st.wordText.data(), st.wordText.size()); else lua_pushnil(L);
+    static const char* kNames[6] = {"silence", "aa", "ee", "oh", "fv", "mbp"};
+    lua_createtable(L, 0, 6);
+    for (int i = 0; i < 6; ++i) { lua_pushnumber(L, st.visemes[i]); lua_setfield(L, -2, kNames[i]); }
+    return 5;
+}
+// sound.caption(handle) -> before, word, after | nil: the line split around the word being spoken (karaoke subtitles)
+int sCaption(lua_State* L) {
+    ScriptSound* h = host(L);
+    ScriptSpeechState st;
+    if (!h || !handle(L, 1) || !h->speaking(handle(L, 1), st)) { lua_pushnil(L); return 1; }
+    const std::string& t = st.lineText;
+    size_t b = std::min<size_t>(st.wordBegin, t.size()), e = std::min<size_t>(std::max(st.wordEnd, st.wordBegin), t.size());
+    if (st.word < 0) b = e = t.size();
+    lua_pushlstring(L, t.data(), b);
+    lua_pushlstring(L, t.data() + b, e - b);
+    lua_pushlstring(L, t.data() + e, t.size() - e);
+    return 3;
+}
+// sound.speaker(id) -> handle | nil, queued: the line a speaking character says now (feed it to sound.speaking for lips)
+int sSpeaker(lua_State* L) {
+    ScriptSound* h = host(L);
+    size_t queued = 0;
+    const uint32_t v = h ? h->speakerVoice(uint64_t(luaL_checkinteger(L, 1)), &queued) : 0;
+    if (v) lua_pushinteger(L, lua_Integer(v)); else lua_pushnil(L);
+    lua_pushinteger(L, lua_Integer(queued));
+    return 2;
+}
+// sound.silence(id [, fade]): the character stops talking and forgets its queue
+int sSilence(lua_State* L) {
+    ScriptSound* h = host(L);
+    const uint64_t id = uint64_t(luaL_checkinteger(L, 1));
+    if (h) h->silence(id, float(luaL_optnumber(L, 2, 0.1)));
+    return 0;
+}
+// sound.captions() -> {{speaker, label, text, before, word, after, time, seconds}, ...} oldest first
+int sCaptions(lua_State* L) {
+    ScriptSound* h = host(L);
+    const std::vector<ScriptCaption> caps = h ? h->captions() : std::vector<ScriptCaption>{};
+    lua_createtable(L, int(caps.size()), 0);
+    int i = 0;
+    for (const ScriptCaption& c : caps) {
+        lua_createtable(L, 0, 8);
+        lua_pushinteger(L, lua_Integer(c.speaker)); lua_setfield(L, -2, "speaker");
+        lua_pushlstring(L, c.label.data(), c.label.size()); lua_setfield(L, -2, "label");
+        lua_pushlstring(L, c.text.data(), c.text.size()); lua_setfield(L, -2, "text");
+        const size_t n = c.text.size();
+        size_t b = std::min<size_t>(c.wordBegin, n), e = std::min<size_t>(std::max(c.wordEnd, c.wordBegin), n);
+        if (c.word < 0) b = e = n;
+        lua_pushlstring(L, c.text.data(), b); lua_setfield(L, -2, "before");
+        lua_pushlstring(L, c.text.data() + b, e - b); lua_setfield(L, -2, "word");
+        lua_pushlstring(L, c.text.data() + e, n - e); lua_setfield(L, -2, "after");
+        lua_pushnumber(L, c.time); lua_setfield(L, -2, "time");
+        lua_pushnumber(L, c.seconds); lua_setfield(L, -2, "seconds");
+        lua_rawseti(L, -2, ++i);
+    }
+    return 1;
+}
 int sAvailable(lua_State* L) {
     ScriptSound* h = host(L);
     lua_pushboolean(L, h && h->available());
@@ -161,8 +261,10 @@ void openScriptSound(lua_State* L, ScriptSound* const* h) {
     static const luaL_Reg fns[] = {{"play", sPlay}, {"set", sSet}, {"stop", sStop}, {"pause", sPause}, {"seek", sSeek},
                                    {"state", sState}, {"variants", sVariants}, {"length", sLength}, {"music", sMusic},
                                    {"music_gain", sMusicGain}, {"current_music", sCurrentMusic}, {"settings", sSettings},
-                                   {"available", sAvailable}, {"trace", sTrace}, {nullptr, nullptr}};
-    lua_createtable(L, 0, 14);
+                                   {"available", sAvailable}, {"trace", sTrace}, {"say", sSay}, {"speaking", sSpeaking}, {"caption", sCaption},
+                                   {"speaker", sSpeaker}, {"silence", sSilence}, {"captions", sCaptions},
+                                   {nullptr, nullptr}};
+    lua_createtable(L, 0, 20);
     for (const luaL_Reg* f = fns; f->name; ++f) {
         lua_pushlightuserdata(L, const_cast<ScriptSound**>(h));
         lua_pushcclosure(L, f->func, 1);

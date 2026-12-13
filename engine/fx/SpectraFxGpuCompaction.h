@@ -4,6 +4,7 @@
 // count. No GPU->CPU readback. A regular instanced draw remains the fallback.
 // Owner must release() before gfx::Device teardown.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 #include <array>
 #include <cstddef>
@@ -14,7 +15,7 @@
 
 namespace aiverse::fx {
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kSpectraFxCompactMetal = "";
 #else
 inline constexpr const char* kSpectraFxCompactMetal = R"MSL(

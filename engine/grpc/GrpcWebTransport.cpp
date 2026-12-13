@@ -1,5 +1,5 @@
 // gRPC-Web (binary) over HTTP/1.1 for unary calls + GrpcWebSocketBridge for streams, matching
-// Cysharp GrpcWebSocketBridge.Client 1.4.x (what Drone Fall's Unity client uses):
+// Cysharp GrpcWebSocketBridge.Client 1.4.x (what Unity clients use):
 //   unary : POST <path>, Content-Type: application/grpc-web, body = framed request; the response
 //           body holds framed messages and a 0x80 trailer block (or grpc-status in headers).
 //   stream: WebSocket upgrade with sub-protocol "cs-grpc-bridge-v1". Client sends one binary

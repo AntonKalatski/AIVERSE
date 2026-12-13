@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "id": "no-genre-unit-battle",
+  "owner": "no-genre",
+  "changed_paths": [
+    ".github/workflows/enhanced-input.yml",
+    "CMakeLists.txt",
+    "apps/battle/BattleLoad.h",
+    "apps/battle/HeroDuel.h",
+    "apps/battle/RtsBattle.cpp",
+    "apps/battle/RtsBattle.h",
+    "apps/battle/UnitBattle.cpp",
+    "apps/battle/UnitBattle.h",
+    "apps/battle/main.cpp",
+    "apps/editor/EditorActor.cpp",
+    "apps/editor/EditorEngineText.h",
+    "apps/editor/EditorGenreUi.h",
+    "apps/editor/EditorProjects.cpp",
+    "apps/editor/EditorShell.cpp",
+    "apps/editor/animation/AnimationEditor.h",
+    "apps/editor/windows/ActorWindow.cpp",
+    "apps/editor/windows/GameWindow.cpp",
+    "apps/editor/windows/HierarchyWindow.cpp",
+    "apps/editor/windows/InspectorWindow.cpp",
+    "apps/editor/windows/ProjectWindow.cpp",
+    "apps/editor/windows/RulesWindow.cpp",
+    "apps/editor/windows/SceneWindow.cpp",
+    "apps/editor/windows/ShaderGraphWindow.cpp",
+    "apps/editor/windows/ToolsWindow.cpp",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioActorLightingContract.h",
+    "apps/studio-native/StudioActorLightingDocument.h",
+    "apps/studio-native/StudioFpsLightingContract.h",
+    "apps/studio-native/StudioFpsLightingDocument.h",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/tests/StudioActorLightingContractTests.cpp",
+    "apps/studio-native/tests/StudioActorLightingDocumentTests.cpp",
+    "apps/studio-native/tests/StudioFpsLightingContractTests.cpp",
+    "apps/studio-native/tests/StudioFpsLightingDocumentTests.cpp",
+    "docs/agent-handoffs/no-genre-unit-battle-initial.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/feature-policy.json",
+    "docs/battle-net.md",
+    "docs/bots.md",
+    "docs/devlog/systems.json",
+    "docs/direct-control.md",
+    "docs/enhanced-input.md",
+    "docs/features/no-genre-unit-battle.json",
+    "docs/native-modules.md",
+    "docs/ru/battle-net.md",
+    "docs/view.md",
+    "examples/libraries/bots/combatant-easy.json",
+    "examples/libraries/bots/combatant-guard.json",
+    "examples/libraries/bots/combatant-hard.json",
+    "examples/libraries/bots/combatant-normal.json",
+    "examples/libraries/bots/combatant-rusher.json",
+    "examples/libraries/bots/combatant-survivor.json",
+    "examples/libraries/bots/commander-defender.json",
+    "examples/libraries/bots/commander-easy.json",
+    "examples/libraries/bots/commander-economist.json",
+    "examples/libraries/bots/commander-hard.json",
+    "examples/libraries/bots/commander-normal.json",
+    "examples/libraries/bots/commander-rush.json",
+    "examples/libraries/bots/fps-easy.json",
+    "examples/libraries/bots/fps-guard.json",
+    "examples/libraries/bots/fps-hard.json",
+    "examples/libraries/bots/fps-normal.json",
+    "examples/libraries/bots/fps-rusher.json",
+    "examples/libraries/bots/fps-survivor.json",
+    "examples/libraries/bots/rts-defender.json",
+    "examples/libraries/bots/rts-easy.json",
+    "examples/libraries/bots/rts-economist.json",
+    "examples/libraries/bots/rts-hard.json",
+    "examples/libraries/bots/rts-normal.json",
+    "examples/libraries/bots/rts-rush.json",
+    "skills/ui/aiverse-input/SKILL.md",
+    "tests/ecs_native_rts_integration_test.cpp",
+    "tests/ecs_native_unit_integration_test.cpp",
+    "tests/libraries/CMakeLists.txt",
+    "tests/libraries/bots/combatant_tests.cpp",
+    "tests/libraries/bots/fps_tests.cpp",
+    "tests/libraries/enhanced_rts_input_tests.cpp",
+    "tests/libraries/enhanced_units_input_tests.cpp",
+    "tests/net_mobile/battle_tests.cpp",
+    "tests/rts_authored_pose_test.cpp",
+    "tests/run_ecs_gameplay_compare.sh",
+    "tests/unit_authored_pose_test.cpp",
+    "tests/view/rts_preview_presentation.cpp",
+    "tests/view/rts_selection_presentation.cpp",
+    "tests/view/unit_preview_presentation.cpp",
+    "tests/view/unit_selection_presentation.cpp",
+    "tests/view/vehicle_body_presentation.cpp",
+    "tools/ecs-static-scene-validate.sh",
+    "tools/nereid/validate.sh",
+    "tools/studio/verify_headless.sh"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "File, type, target and CTest renames in apps/ and tests/; RTS/FPS words in those files rewritten. Battle game id string rts-<id> kept (server reports).",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Names only; behaviour unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "UnitBattleOptions / unitBattleGame; validActorLightingChange / editActorLighting; target aiverse_battle_units.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Skills/docs updated; catalog regenerated.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "No format change. Example preset files renamed (only docs referenced them).",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Names only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Templates keep the topDown rules key.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux: aiverse_battle_tests, view_unit_selection_presentation, view_unit_preview_presentation, ecs_native_unit_integration_test, library_enhanced_units_input, library_combatant_bots, genre_free_engine passed. unit_authored_pose_test not built (needs EGL headers here); editor and Studio not built. Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records renames and tests.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Docs updated.",
+      "evidence": [
+        "docs/agent-handoffs/no-genre-unit-battle-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-action-bots"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

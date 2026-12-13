@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 228: world_processes_linked_test
 1/8 Test #228: world_processes_linked_test ........   Passed    2.94 sec
     Start 235: aiverse_runtime_library_tests

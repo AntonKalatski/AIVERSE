@@ -5,7 +5,7 @@ Branch: `feature/aiv20261124_texture_graph_gpu_slots`. Source implementation thr
 ## Corrections and verification tooling
 - cb707a51: explicit TypeScript Obj typing on clipboard spreads; parenthesize custom numeric parameter literals before shader expression generation; register texture_graph_image_asset in manifest MCP audit.
 - tools/texture-graph-stage38-acceptance.py --full adds HDR convolution, Studio session/PBR/material/draft contracts, CPU material batches and both real native GPU frame modes. Strict inventory, verbose evidence, skip rejection and clean tracked SHA checks. 38 CTests expected on selected backend.
-- tools/texture-graph-stage38bg-mac.sh copies exact tracked web sources to KINGSTON, builds frontend and runs all npm tests, configures native matching bundle, builds Studio and MCP, invokes strict Metal suite and registry audit. Logs archived on exit; no automatic main merge or GUI launch.
+- tools/texture-graph-stage38bg-mac.sh copies exact tracked web sources to BUILD_VOLUME, builds frontend and runs all npm tests, configures native matching bundle, builds Studio and MCP, invokes strict Metal suite and registry audit. Logs archived on exit; no automatic main merge or GUI launch.
 
 ## Real local evidence
 Linux container git ls-remote against GitHub failed with DNS resolution, so complete checkout and integrated build unavailable. GitHub connector provided custom compute header blob aa672cc0bcdd3a631eb86120104fd5fd36ec57da; copied locally and verified exact Git blob hash. Wrote isolated harness (not the repository CTest target) exercising scalar/RGB mix, guarded division/sqrt, step, fract, 8 invalid tokens, instruction limit and negative literal emission. Three compile/run pairs passed:

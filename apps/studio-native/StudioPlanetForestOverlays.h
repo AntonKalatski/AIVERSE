@@ -55,7 +55,7 @@ inline PlanetForestOverlays buildPlanetForestOverlays(const editor::MapDoc& doc,
         for(const auto& policy:cfg.species)species.emplace(policy.speciesId,policy);
         std::map<std::string,const editor::DocEntity*> markers;
         for(const auto& entity:doc.data.entities)if(!entity.id.empty())markers.emplace(entity.id,&entity);
-        game::CubeSphere cube(body.faceSize);
+        spatial::CubeSphere cube(body.faceSize);
         constexpr size_t lineBudget=8192;
         constexpr float tau=6.28318530718f;
         std::string lineOwner;
@@ -101,7 +101,7 @@ inline PlanetForestOverlays buildPlanetForestOverlays(const editor::MapDoc& doc,
             const auto direction=cube.dirFromFace(int(face),(*at)["x"].fx(),(*at)["y"].fx());
             const auto up=render::normalize(StudioPlanetPreview::f3(direction));
             int canonical;Fixed ca,cb;cube.faceFromDir(direction,canonical,ca,cb);
-            Vec3 east,south;game::CubeSphere::faceTangents(canonical,direction,east,south);
+            Vec3 east,south;spatial::CubeSphere::faceTangents(canonical,direction,east,south);
             const auto right=render::normalize(StudioPlanetPreview::f3(east));
             const auto forward=render::normalize(render::cross(right,up));
             const auto ground=planet_overlay_detail::surfacePoint(body,cube,direction,preview.radius,0);

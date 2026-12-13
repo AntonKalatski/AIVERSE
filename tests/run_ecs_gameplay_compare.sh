@@ -28,11 +28,11 @@ for mode in off on; do
   flag=OFF
   [[ "$mode" == on ]] && flag=ON
   cmake -S . -B "$build" "${COMMON[@]}" "-DAIVERSE_ECS_EXPERIMENTAL_RTS_TRANSFORM_JOBS=$flag"
-  targets=(aiverse_headless aiverse_fps_tests aiverse_fps_transport_tests)
+  targets=(aiverse_headless aiverse_actor_tests aiverse_actor_transport_tests)
   if [[ "$FULL" == 1 ]]; then
     targets+=(aiverse_tests aiverse_net_tests
               aiverse_ecs_native_persistence_test
-              aiverse_ecs_native_rts_integration_test)
+              aiverse_ecs_native_unit_integration_test)
   fi
   cmake --build "$build" --parallel "${AIVERSE_ECS_BUILD_JOBS:-4}" --target "${targets[@]}"
   echo "=== RTS headless: $mode ==="
@@ -60,8 +60,8 @@ for mode in off on; do
     echo "FAIL: COW vs deep RTS checksum mismatch in $mode" >&2; exit 1;
   }
   echo "=== FPS tests: $mode ==="
-  ctest --test-dir "$build" --no-tests=error -R "^(fps|fps_transport)$" --output-on-failure
-  "$build/engine/actor/aiverse_fps_tests" examples/fps/arena > "$ROOT/fps-$mode.log" 2>&1 || {
+  ctest --test-dir "$build" --no-tests=error -R "^(actor|actor_transport)$" --output-on-failure
+  "$build/engine/actor/aiverse_actor_tests" examples/actor/arena > "$ROOT/fps-$mode.log" 2>&1 || {
     cat "$ROOT/fps-$mode.log"; exit 1;
   }
   grep -E '^FPS_(MOTOR|COMBAT)_PARITY_HASH=' "$ROOT/fps-$mode.log" > "$ROOT/fps-$mode.hash" || {

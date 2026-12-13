@@ -22,7 +22,7 @@ macro_leather
 macro_cork
 macro_paper
 macro_rubber
-/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/codex/pr299-linux-gate/tools/macro/showcase/render.mm:428:163: warning: bitwise operation between different enumeration types ('CGImageAlphaInfo' and '(unnamed enum at /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreGraphics.framework/Headers/CGImage.h:69:9)') is deprecated [-Wdeprecated-anon-enum-enum-conversion]
+$HOME/Projects/AIVERSE/.worktrees/codex/pr299-linux-gate/tools/macro/showcase/render.mm:428:163: warning: bitwise operation between different enumeration types ('CGImageAlphaInfo' and '(unnamed enum at /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreGraphics.framework/Headers/CGImage.h:69:9)') is deprecated [-Wdeprecated-anon-enum-enum-conversion]
   428 | memset(overlay.contents,0,W*H*4);auto cs=CGColorSpaceCreateDeviceRGB();auto ctx=CGBitmapContextCreate(overlay.contents,W,H,8,W*4,cs,kCGImageAlphaPremultipliedLast|kCGBitmapByteOrder32Big);
       |                                                                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~
 1 warning generated.

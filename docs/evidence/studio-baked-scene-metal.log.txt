@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,8 +11,8 @@ Checking test dependency graph end
 test 556
     Start 556: studio_metal_lighting
 
-556: Test command: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_metal_lighting_tests "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/metal-lighting-captures"
-556: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native
+556: Test command: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_metal_lighting_tests "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/metal-lighting-captures"
+556: Working Directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native
 556: Test timeout computed to be: 90
 556: [metal-assets] libraries=0 sourceMisses=14 pipelines=18 pipelineFailures=0 archive=0 strict=0
 556: [metal-assets] libraries=0 sourceMisses=36 pipelines=70 pipelineFailures=0 archive=0 strict=0

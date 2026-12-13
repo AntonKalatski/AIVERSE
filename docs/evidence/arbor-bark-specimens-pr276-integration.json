@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "\n/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py /Volumes/KINGSTON/AIVERSE-builds/pr276-publish-bark-specimens/gallery\n/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python tools/renderbench/bark_specimens.py /Volumes/KINGSTON/AIVERSE-builds/pr276-publish-bark-specimens/repeat /Volumes/KINGSTON/AIVERSE-builds/pr276-publish-bark-specimens/gallery/textures\nfor m in bare moss vine; do for ext in gltf bin; do cmp /Volumes/KINGSTON/AIVERSE-builds/pr276-publish-bark-specimens/specimens/$m.$ext /Volumes/KINGSTON/AIVERSE-builds/pr276-publish-bark-specimens/repeat/$m.$ext; done; done\necho \"All three models and buffers reproduced byte for byte.\"\n"
+    "\n$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py $BUILD_VOLUME/AIVERSE-builds/pr276-publish-bark-specimens/gallery\n$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python tools/renderbench/bark_specimens.py $BUILD_VOLUME/AIVERSE-builds/pr276-publish-bark-specimens/repeat $BUILD_VOLUME/AIVERSE-builds/pr276-publish-bark-specimens/gallery/textures\nfor m in bare moss vine; do for ext in gltf bin; do cmp $BUILD_VOLUME/AIVERSE-builds/pr276-publish-bark-specimens/specimens/$m.$ext $BUILD_VOLUME/AIVERSE-builds/pr276-publish-bark-specimens/repeat/$m.$ext; done; done\necho \"All three models and buffers reproduced byte for byte.\"\n"
   ],
   "exit_code": 0,
   "log": "docs/evidence/arbor-bark-specimens-pr276-integration.log.txt",

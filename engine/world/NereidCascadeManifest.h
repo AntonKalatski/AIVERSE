@@ -1,5 +1,5 @@
 // NEREID optional WorldScene waterfall/cascade authoring manifest.
-// Same genre-neutral ECS geometry can also arrive as a read-only snapshot.
+// Same game-independent ECS geometry can also arrive as a read-only snapshot.
 #pragma once
 #include "engine/world/NereidCascadeScene.h"
 #include "engine/world/NereidWaterManifest.h"

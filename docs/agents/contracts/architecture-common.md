@@ -31,6 +31,53 @@ data block must be usable by any project, whatever its genre or legacy module.
 - Recipe: `skills/workflow/aiverse-shared-capability/SKILL.md` (move without compatibility headers, data blocks,
   adapters, checksum A/B). Examples: races (`docs/races.md`), spline roads (`engine/roads`), `mechanics/VehicleDrive.h`.
 
+## GPU twin for every computational algorithm (owner rule, 2026-12-12)
+
+**Every computationally significant algorithm in the engine ships with a GPU twin.** This covers new algorithms and
+algorithms moved into `engine/` / `libraries/` from legacy modules, games or other repositories: spatial structures
+and queries, navigation and pathfinding, physics, world simulations (terrain, water, weather, fields, crowds) and any
+other bulk per-element computation.
+
+- **Port first, then twin.** The reuse rule still comes first: search for an existing implementation and move it
+  with bit-identical results instead of rewriting it. The moved CPU code stays the reference; the GPU twin is added
+  next to it, not instead of it.
+- **One shader body, every GPU backend.** The twin runs on Vulkan, OpenGL ES and Metal from one shader source,
+  through the existing RHI and compute paths (no private GPU owner, pool or dispatcher).
+- **Fixed point is optional: it belongs to the deterministic numeric mode only** (owner rule, 2026-12-12). A project
+  runs its simulation in one of two numeric modes:
+  - **deterministic** (fixed point, Q47.16 `Fixed`, integer math, fixed iteration order and tie breaks): only for
+    projects that need identical results on every machine and build: lockstep multiplayer, rollback netcode that
+    exchanges inputs, input-only replays and checksums shared between machines, server re-simulation of a client's
+    input to verify a result, and seed-only procedural content or saves that re-run simulation on another device;
+  - **float** (native floating point): the default for everything else, including single-player games and
+    multiplayer with an authoritative server (clients predict and are corrected; nothing needs bit identity).
+  Shared engine algorithms must not hard-wire fixed point: new and moved simulation code is written against the
+  engine's simulation scalar so that it runs in both modes. Until the numeric-mode switch lands, existing `Fixed` code
+  is the deterministic mode; do not add new hard-wired `Fixed` to shared algorithms where the scalar can be used,
+  and do not mass-convert existing areas outside the staged migration plan.
+- **Twin check per mode.** In the deterministic mode a result that feeds simulation state is compared CPU vs GPU bit
+  for bit ("close enough" is a failure), using the fixed-point shader helpers (`engine/spatial/GpuFixedPoint.h`). In
+  the float mode the same twin is compared by a stated tolerance (maximum absolute / relative error), with the
+  threshold written in the fixture and the area doc. A simulation algorithm ships fixtures for both modes once the
+  switch exists.
+- **No fixed point where the simulation does not depend on it.** Baked data, rendering, visual effects and other
+  presentation-only results stay in float in every mode: do not convert them to fixed point. Their GPU twin is compared
+  with the CPU reference by a stated tolerance (maximum absolute / relative error, or PSNR for images). If such a
+  result later starts to feed simulation state, it follows the per-mode rule above.
+- **Register the fixture** in the per-backend GPU test targets of the owning library (pattern: `aiverse_nav_gpu_vulkan`,
+  `aiverse_nav_gpu_gles`, `aiverse_nav_gpu_metal`; `aiverse_spatium_gpu_vulkan`). Record which backends really ran
+  in the handoff; an unrun backend is NOT RUN, never PASS.
+- **Document the twin.** The owning area doc lists each algorithm with its CPU header and its GPU twin header
+  (model: the algorithm table in `docs/nav.md`). A missing twin is shown as `-` with its reason.
+- **Out of scope:** control flow, orchestration, input/output, parsing, serialization, editor/tool code and code that
+  runs rarely or on tiny inputs (setup, one-off bakes), where a GPU dispatch cannot pay off.
+- **Exceptions are explicit.** If a twin makes no sense or cannot be made deterministic (inherently sequential
+  algorithm, data-dependent recursion, float behaviour that cannot be pinned down), say so on purpose: put a
+  `GPU-TWIN: exempt — <reason>` comment next to the CPU entry point and repeat the reason in the area doc table and
+  the handoff. No silent omissions; "later" is not a reason, open debt is recorded as debt in the handoff.
+- The feature manifest's `performance` and `platforms` evidence for such a feature names the parity fixture and the
+  backends it ran on, or the documented exemption.
+
 ## Все объекты сцены — Entity (обязательное правило, 2026-11-20)
 
 Любой объект сцены/мира должен быть entity с устойчивой идентичностью и
@@ -168,7 +215,7 @@ the *engine* add mechanics generically — never a special case for one game.
 | `engine/core` | Fixed (Q47.16), Random (PCG32), Hash (FNV-1a), ECS (sparse sets) | sim-safe primitives |
 | `engine/data` | JSON reader (comments allowed, numbers parsed as Fixed) | no floats in parsing |
 | `engine/sim` | Simulation (lockstep tick, commands, events, checksums), Replay | deterministic |
-| `engine/nav` | genre-independent navigation mesh: walkability source -> rectangles + portals, A* + funnel, tile refresh (docs/navmesh.md) | deterministic; no genre types |
+| `engine/nav` | genre-independent navigation mesh: walkability source -> rectangles + portals, A* + funnel, tile refresh (docs/nav.md) | deterministic; no genre types |
 | `engine/gfx` | RHI `Gfx.h`; backends `gl/` (GLES3, WebGL2, GL 3.3), `metal/` and `vulkan/` (Windows, Linux, Android on request; the GLSL compiled to SPIR-V, docs/vulkan.md) | never call GL/Metal/Vulkan outside |
 | `engine/fx` | particles: effect data (`FxEffect`), `ParticleSystem` (CPU sim, RHI draw, quality tiers), own GLSL + MSL shaders; textures via `render::TextureCache` (docs/particles.md) | float OK, presentation only |
 | `engine/render` | Renderer3D (forward, shadows, PCF tiers), shaders (GLSL + MSL in `Shaders.h`, `ModelShaders.h`), models (glTF/OBJ, `Model.h`), animation (`Animation.h`), ImGui layer, camera math | float OK; format: docs/models.md |
@@ -197,8 +244,10 @@ the *engine* add mechanics generically — never a special case for one game.
 
 ## 3. Non-negotiable rules
 
-**Determinism (simulation = `engine/core`, `engine/sim`, `modules/rts` except `view/`):**
-- No `float`/`double` anywhere in simulation state or logic. Use `Fixed`, integer math, `fxSqrt`.
+**Determinism (simulation = `engine/core`, `engine/sim`, `modules/rts` except `view/`):** these rules bind the
+deterministic numeric mode (lockstep, input replays, checksums); fixed point itself is optional per project, see the
+GPU twin rule above. Ordering, RNG, command and hashing rules below apply in every mode.
+- In the deterministic mode no `float`/`double` in simulation state or logic: use `Fixed`, integer math, `fxSqrt`.
 - Randomness only via `sim.rng()`; never `rand()`, time, addresses, thread ids, `std::hash`, unordered containers iteration.
 - Iterate in deterministic order (ECS order, sorted vectors, `std::map`). Tie-break by entity index.
 - Never add/remove components or create entities inside `world.each<...>()` — collect, then apply after the loop. Destroy with `destroyLater`.
@@ -243,7 +292,7 @@ the *engine* add mechanics generically — never a special case for one game.
   Even the engine's own sample games are template packages in AIVERSE-PACKAGES (see §4 for how
   tests get them); only small test fixtures live in `tests/` (e.g. `tests/checksums/games`). A game lives in its own folder with its
   own git repository outside the engine checkout (the owner's projects: on the external drive,
-  e.g. `/Volumes/KINGSTON/<Project>/games/<game>`); scratch and test games go next to it, not here.
+  e.g. `$BUILD_VOLUME/<Project>/games/<game>`); scratch and test games go next to it, not here.
 - Game-specific code lives only in the game project: C++ in `<project>/native/` as native modules
   (`docs/native-modules.md`, `aiverse_native_module`, rules.json `nativeModules`,
   `aiverse_native_use_meta` for a meta backend), platform SDKs as plugins (`docs/plugins.md`).

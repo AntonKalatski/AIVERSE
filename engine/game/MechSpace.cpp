@@ -1,4 +1,4 @@
-// agent-mech stage 5, SP: free 3D flight on flat maps (Homeworld-style fleets): units with "altitude" keep their
+// agent-mech stage 5, SP: free 3D flight on flat maps: units with "altitude" keep their
 // own height inside [min, max], climb / dive to the altitude of their move orders (the command point's y), and
 // weapons / sight ranges to and from them are measured in 3D. The 2D movement (paths, avoidance) is unchanged.
 #include "Internal.h"

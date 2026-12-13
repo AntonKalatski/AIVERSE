@@ -1,4 +1,4 @@
-// AIVERSE View — genre-independent scene-layer composition.
+// AIVERSE View — game-independent scene-layer composition.
 // The owning host selects the presentation passes and their order; the
 // engine knows only opaque pass labels and callable view work.
 // This never runs jobs on animation workers or changes simulation state.

@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "id": "protected-build",
+  "owner": "pack",
+  "changed_paths": [
+    "engine/pack/PackCrypto.h",
+    "engine/pack/PackCrypto.cpp",
+    "engine/pack/Pack.h",
+    "engine/pack/Pack.cpp",
+    "engine/pack/PackWriter.h",
+    "engine/pack/PackWriter.cpp",
+    "engine/pack/ProtectedKey.h",
+    "engine/pack/ProtectedKey.cpp",
+    "engine/platform/PlatformCommon.cpp",
+    "engine/platform/ContentReader.cpp",
+    "tools/aiversebuild/main.cpp",
+    "tests/tests_content.cpp",
+    "CMakeLists.txt",
+    "skills/workflow/aiverse-release-build/SKILL.md",
+    "engine/platform/ProtectedContent.h",
+    "engine/platform/Platform.h",
+    "apps/client/GameClient.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-web/src/panels/BuildProtection.tsx",
+    "apps/studio-web/src/panels/buildProtectionLogic.ts",
+    "apps/studio-web/src/panels/BuildPanel.tsx",
+    "apps/studio-web/src/panels/BuildPanel.css",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/buildProtection.test.mjs",
+    "apps/studio-web/package.json",
+    "tools/protected_build/key_server.py",
+    "docs/protected-build.md",
+    "engine/platform/android/PlatformAndroid.cpp",
+    "engine/render/TextureCache.cpp",
+    "engine/render/Model.cpp",
+    "engine/core/Obfuscate.h",
+    "engine/game/native/Build.cmake",
+    "platform/web/protect-activate.js",
+    "platform/web/shell.html"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stages 1-3 on main: encrypted RPAK codec (PackCrypto, XChaCha20-Poly1305), offline derived key (ProtectedKey, --protect / game.json protection), symbol stripping (AIVERSE_PROTECT_STRIP). Squashes c627f572, 45c8b39e, 847280ca. Stage 4 (online key, Studio card, MCP protect) and Stage 5 (per-build key layout, content binding, wiped plaintext buffers, anti-debug) on the feature branch. Stage 6 (4.1.0): sealed TOC, online key for Web, native code obfuscation (hidden literals/constants, per-build code layout).",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage1.md",
+        "docs/agent-handoffs/protected-build-stage2.md",
+        "docs/agent-handoffs/protected-build-stage3.md",
+        "docs/agent-handoffs/protected-build-stage4.md",
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses Monocypher via the shared aiverse_crypto library and the existing Pack mount path (PlatformCommon mountSource, ContentReader); off by default, unprotected builds unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage1.md",
+        "docs/agent-handoffs/protected-build-stage2.md",
+        "docs/agent-handoffs/protected-build-stage3.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Pack::open key overload, PackWriter WriteOptions{encrypt,key}, protectedBuildKey(), PackCrypto::randomKey(); aiversebuild --protect. Stage 4: ServerConfig/unlockGrant/fetchServerGrant, platform::protectionStatus(). Stage 5: KeyLayout/wrapBuildKey, Pack::tocDigest/setVerifyReads, acceptProtectedPack, debuggerAttached. Stage 6: kFlagTocEncrypted/tocNonce, WriteOptions::encryptToc, forgetWebGrant, engine/core/Obfuscate.h (AIVERSE_OBF, AIVERSE_OBF_U32/U64).",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage1.md",
+        "docs/agent-handoffs/protected-build-stage2.md",
+        "docs/agent-handoffs/protected-build-stage4.md",
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/workflow/aiverse-release-build step 3c asks the protection question and describes modes and limits.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage2.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "build_start {protect} (Release only); settings through set_manifest path \"protection\".",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage4.md"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Build panel Protection card: mode, symbol strip, code obfuscation, anti-debug, key server (Web CORS note); native studio.buildProtection. Captures in the handoffs.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage4.md",
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "game.json \"protection\" block: encryptAssets, keySource derived|server, keyServer, offlineAfterActivation, stripSymbols, antiDebug, obfuscateCode.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage2.md",
+        "docs/agent-handoffs/protected-build-stage4.md",
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Decrypt-on-read cost not measured on devices.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Mac quick gate green for stages 2 and 3 (806/806, full aiverse_tests). Linux protected demo build runs. Android libmain.so with strip loads on Galaxy A05s (dlopen + JNI exports). Not checked: full APK launch, web -g0 boot, iOS, Windows.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage2.md",
+        "docs/agent-handoffs/protected-build-stage3.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Monocypher already vendored for engine/net; compiled once in aiverse_crypto.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage1.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "No example project ships with protection enabled yet.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Mac quick gate on the merged tree passed for stages 2 and 3 (806/806, full aiverse_tests incl. pack_encrypted_round_trip and protected_key_scramble) per the handoffs; no recorded test report under docs/evidence yet.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage2.md",
+        "docs/agent-handoffs/protected-build-stage3.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoffs for stages 1-6 written.",
+      "evidence": [
+        "docs/agent-handoffs/protected-build-stage1.md",
+        "docs/agent-handoffs/protected-build-stage2.md",
+        "docs/agent-handoffs/protected-build-stage3.md",
+        "docs/agent-handoffs/protected-build-stage4.md",
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/protected-build.md: settings, modes, how it works (stages 1-5), key server protocol, limits.",
+      "evidence": [
+        "docs/protected-build.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-release-build"
+    ],
+    "mcp_tools": [
+      "build_start",
+      "set_manifest"
+    ],
+    "studio_panels": [
+      "build"
+    ],
+    "studio_methods": [
+      "studio.buildProtection",
+      "studio.buildInfo"
+    ]
+  },
+  "test_reports": []
+}

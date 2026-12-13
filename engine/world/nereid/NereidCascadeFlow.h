@@ -1,6 +1,6 @@
 // NEREID Stage 37 — deterministic local flow continuity at linked cascades.
 // A read-only sampling policy. It does not transfer mass, integrate motion,
-// modify the canonical water body, or depend on a genre/PHYSIS/Box3D.
+// modify the canonical water body, or depend on a game/PHYSIS/Box3D.
 #pragma once
 #include "NereidCascades.h"
 #include "NereidVortices.h"

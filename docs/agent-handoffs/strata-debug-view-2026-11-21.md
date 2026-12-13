@@ -19,7 +19,7 @@ based on main `d84e958b1`. Implementation commit
 
 ## Checks actually run
 Linux VM (x86_64, g++ 11.4, Release, Ninja), build dir /tmp/build-sdv
-(Mac KINGSTON not reachable from this VM):
+(Mac BUILD_VOLUME not reachable from this VM):
 - built all `aiverse_strata_*_tests` and `GeometryScene.cpp.o` — OK
 - `ctest -R strata`: 15 passed, `strata_vulkan_kernel` skipped (no
   device), `strata_lod_benchmark` and `strata_editor` NOT RUN (not built)
@@ -34,7 +34,7 @@ Linux VM (x86_64, g++ 11.4, Release, Ninja), build dir /tmp/build-sdv
 Expose a toggle in a host: e.g. an editor/MCP op `strata_debug_view_set`
 once a viewport renders a `GeometryScene` with portable STRATA, or an env
 switch in `tests/render/strata_metal_portable_parity.cpp` to capture an
-overlay screenshot on KINGSTON builds.
+overlay screenshot on BUILD_VOLUME builds.
 
 ## Publication to main
 Merged origin/main `2d034dd6b` into the branch (clean, no conflicts),

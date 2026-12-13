@@ -76,9 +76,9 @@ their own exact replay support. No claim of automatic live-scene
 composition, STRATA image parity, silhouette expansion, mixed-owner
 depth composition or temporal stability.
 
-Focused verification in existing configured KINGSTON build:
+Focused verification in existing configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```

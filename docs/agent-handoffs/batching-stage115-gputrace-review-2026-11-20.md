@@ -60,7 +60,7 @@ This native run displays unusual capture-induced CPU wall medians:
 Open **both** existing traces in Xcode on Mac Studio:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage114
+cd $HOME/Projects/AIVERSE-batching-stage114
 DIR=build/batching-stage114/traces/capture-20261120T081848Z-35692
 open -a Xcode "$DIR/2048-direct.gputrace"
 open -a Xcode "$DIR/2048-mdi.gputrace"

@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "id": "vfx-editor-gpu-twin-markup",
+  "owner": "SpectraFX",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientFx.cpp",
+    "apps/client/ClientFx.h",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientLivePatch.cpp",
+    "apps/client/MarkupDebugHost.h",
+    "docs/agent-bridge.md",
+    "docs/agent-handoffs/vfx-editor-gpu-twin-markup-stage1-2026-12-12.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/spectrafx.md",
+    "docs/compute-gpu.md",
+    "docs/devlog/entries/2026-12-12-vfx-editor-gpu-twin-markup.json",
+    "docs/devlog/live/entries.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-12-vfx-editor-gpu-twin-markup/before-after.jpg",
+    "docs/devlog/systems.json",
+    "docs/evidence/vfx-editor-gpu-twin-markup-linux.json",
+    "docs/evidence/vfx-editor-gpu-twin-markup-linux.log.txt",
+    "docs/evidence/vfx-editor-gpu-twin-markup/markup-e2e-linux.log.txt",
+    "docs/evidence/vfx-editor-gpu-twin-markup/markup-fx-entities-before-after.jpg",
+    "docs/features/vfx-editor-gpu-twin-markup.json",
+    "docs/livepatch.md",
+    "docs/spectrafx-entity-effects.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/fx/SpectraFxComputeShaders.h",
+    "engine/fx/SpectraFxEntityEffects.h",
+    "engine/fx/SpectraFxExecutionPolicy.h",
+    "engine/fx/SpectraFxGpuEvolution.h",
+    "engine/fx/SpectraFxHybridPlayback.h",
+    "engine/livepatch/EntityEffectsPatch.h",
+    "skills/core/aiverse-hot-reload/SKILL.md",
+    "skills/visuals/aiverse-spectrafx/SKILL.md",
+    "tests/livepatch/entity_effects_patch.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_fx_fixture.h",
+    "tests/spectrafx/vfx_twin_markup_check.sh"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "One evolution kernel body for Metal, Vulkan and GLES 3.1 (GLES writes a storage buffer copied into the RGBA32F position texture); catalog row fx.particle_evolution; LivePatch Stage 49 fx-entities live spectraFx layer with quiet re-adopt.",
+      "evidence": [
+        "engine/fx/SpectraFxComputeShaders.h",
+        "engine/fx/SpectraFxGpuEvolution.h",
+        "engine/livepatch/EntityEffectsPatch.h",
+        "apps/client/GameClientLivePatch.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Extends the existing SpectraFX evolution owner and the existing entity-effects presenter; no second solver, no genre code (selectors are the host's generic ones), presentation only (no ECS state, no hash change). GPU twin per the owner rule, tolerance-checked float (no fixed point) because VFX does not affect simulation.",
+      "evidence": [
+        "docs/compute-gpu.md",
+        "docs/livepatch.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "kSpectraFxComputeGLES; SpectraFxGpuEvolution::renderBuffer(); ClientFx::setEntityEffectsLayer / entityEffectsLayer / entityEffectsLayerVersion / entityEffectResolves; SpectraFxEntityEffects::configure(table, backend, liveEdit); livepatch::parseEntityEffectsCandidate, EntityEffectsAdapter.",
+      "evidence": [
+        "engine/fx/SpectraFxGpuEvolution.h",
+        "apps/client/ClientFx.h",
+        "engine/fx/SpectraFxEntityEffects.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-spectrafx: single-body kernel rule and fx-entities; aiverse-hot-reload: fx-entities target.",
+      "evidence": [
+        "skills/visuals/aiverse-spectrafx/SKILL.md",
+        "skills/core/aiverse-hot-reload/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Existing bridge MCP tool livepatch_propose carries Kind Effect target fx-entities; exercised end to end by tools/agent_bridge/e2e_agent.py over MCP (accept and rollback runs).",
+      "evidence": [
+        "docs/evidence/vfx-editor-gpu-twin-markup/markup-e2e-linux.log.txt",
+        "docs/agent-bridge.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio change: the Studio VFX editor (graphs, curves, previews) already exists; this feature adds the GPU twin and the in-game MARKUP pause edit, which lives in the game client.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No component or inspector field changed.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The fx-entities layer is live only by design (like other LivePatch edits); keeping it means copying the block into the map or rules spectraFx, documented in docs/livepatch.md Stage 49. No file format changed.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph authoring or evaluation changed; graph-effect remains the graph edit path.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured. GLES adds one storage-buffer-to-texture copy per evolution step (16 bytes per texel); live layer rebuild runs only on an accepted edit, never per frame.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux Vulkan (lavapipe/llvmpipe) and GLES (llvmpipe) run. Metal (MSL prelude compile, compute_gpu_metal, spectrafx_cpu_gpu_parity), Android GLES device, Windows not run; web has no compute (strings empty there).",
+      "evidence": [
+        "docs/evidence/vfx-editor-gpu-twin-markup-linux.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "livepatch_entity_effects and spectrafx_entity_effects are GPU-free; twin fixtures run headless on surfaceless EGL / headless Vulkan.",
+      "evidence": [
+        "tests/livepatch/entity_effects_patch.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "fx-entities example payload in docs/spectrafx-entity-effects.md; E2E project recipe in the handoff.",
+      "evidence": [
+        "docs/spectrafx-entity-effects.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "tests/spectrafx/vfx_twin_markup_check.sh on Linux: twin catalog, compute_gpu_vulkan, compute_gpu_gles, vulkan_backend, livepatch_entity_effects, livepatch_effect, spectrafx_entity_effects, compute_profile all pass.",
+      "evidence": [
+        "tests/spectrafx/vfx_twin_markup_check.sh",
+        "tests/render/compute_gpu_fx_fixture.h"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage 1 handoff with SHA, evidence, not-run list and next step.",
+      "evidence": [
+        "docs/agent-handoffs/vfx-editor-gpu-twin-markup-stage1-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "livepatch.md Stage 49, spectrafx-entity-effects.md live edits, compute-gpu.md twin section, agent-bridge.md, agents/spectrafx.md.",
+      "evidence": [
+        "docs/livepatch.md",
+        "docs/compute-gpu.md",
+        "docs/spectrafx-entity-effects.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Real Linux capture of the MARKUP edit (frame the agent got vs after Resume) for the devlog; no new web demo because the edit needs a Debug build paired with the agent bridge (MARKUP is Debug-only).",
+      "evidence": [
+        "docs/evidence/vfx-editor-gpu-twin-markup/markup-fx-entities-before-after.jpg"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-spectrafx",
+      "aiverse-hot-reload"
+    ],
+    "mcp_tools": [
+      "livepatch_propose"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/vfx-editor-gpu-twin-markup-linux.json"
+  ]
+}

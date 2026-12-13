@@ -1,0 +1,11 @@
+{
+  "sha": "cb309642838a921d4d21401c08d1fa4e81be74da",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tests/studio_plugin_manager.py && tests/studio_plugins/run_standalone.sh && cd apps/studio-web && npx tsc --noEmit && npm run test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-extensions-p3-linux.log.txt",
+  "sha256": "e2a56eeb99b881b8adc79c84ef8e8e451921c7c22ab7bdbaaed40807d2206355"
+}

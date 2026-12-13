@@ -1,0 +1,5 @@
+layers: OK
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)
+Validated 320 skills, 25 intents and isolated library mappings
+Agent contract routing: 0 error(s)
+211 entries, 0 errors

@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/meadow-gallery-193",
+    "$BUILD_VOLUME/AIVERSE-builds/meadow-gallery-193",
     "-R",
     "^terraweave_grass_meadow$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/meadow-grass-74d457115.log.txt",
-  "sha256": "70abf370f90cf37b2fbd5353568b2b29a8eb4768f522e9645df9bbf08dc1deb0"
+  "sha256": "e1a8458d19b11961821f163bc8549f9012880d5eb1b7b7dca3bae3864c864af4"
 }

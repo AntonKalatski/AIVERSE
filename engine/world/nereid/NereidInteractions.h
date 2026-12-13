@@ -1,4 +1,4 @@
-// AIVERSE NEREID — deterministic water interaction events for all game genres.
+// AIVERSE NEREID — deterministic water interaction events for all games.
 // A pure ECS component/system stage, not an integrator or renderer.
 // The host chooses how to present splash, foam, ripples, audio and wake VFX.
 #pragma once

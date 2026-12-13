@@ -27,8 +27,8 @@ Compatibility and ownership:
 - Global all-object mandate committed in Stage33 and copied to root AGENTS.md;
   root copy remains uncommitted on its unrelated branch, other changes preserved.
 
-Actually executed (all builds/temp/artifacts on KINGSTON root
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120):
+Actually executed (all builds/temp/artifacts on BUILD_VOLUME root
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120):
 - Debug and Release arm64 aiverse_studio, aiverse_studio_render_lighting_tests,
   aiverse_studio_metal_lighting_tests builds PASS. Final component changes rebuilt
   Studio/session/render-lighting targets. Legacy aiverse_editor final build PASS.
@@ -57,7 +57,7 @@ Actual CUA Release WKWebView verification on unlocked Mac:
 - Component Light intensity 7→6 and Transform X 4→6 edited successfully; Undo
   restored X4, Redo restored X6; Save disabled after native commit. Native
   viewport source moved and lighting followed. Disk JSON confirmed X6/intensity6
-  with unchanged entityId. Fixture remains saved on KINGSTON, no user map edited.
+  with unchanged entityId. Fixture remains saved on BUILD_VOLUME, no user map edited.
 - Actual screenshots inspected in CUA conversation, not exported files.
 
 Limits: this is the authoring document compatibility adapter, not a claim that

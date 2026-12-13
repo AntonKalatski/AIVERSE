@@ -145,7 +145,7 @@ bool GameClient::planetCameraEvent(const Event& e, bool uiWants,
             return std::find(actions.begin(),actions.end(),name)!=actions.end();
         };
         if (fired("PlanetNextBody") ||
-            (!inputShortcuts_.system().context("RTS.Planet") && e.key==Key::Tab)) {
+            (!inputShortcuts_.system().context("Units.Planet") && e.key==Key::Tab)) {
             // Next planet with a surface; skip stars. Rebinding is supported.
             const auto& W = view_->planets().world();
             for (size_t k = 1; k <= W.bodies.size(); ++k) {

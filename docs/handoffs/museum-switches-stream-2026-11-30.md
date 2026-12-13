@@ -54,7 +54,7 @@ See the next section for the renderbench run; numbers below are from this tree.
 
 ## Mac run (build queue job `switches-1`, Metal, branch HEAD 8aba77608)
 
-`/Volumes/KINGSTON/aiverse-buildq/done/switches-1.log`, build `/Volumes/KINGSTON/AIVERSE-builds/buildq/switches`
+`$BUILD_VOLUME/aiverse-buildq/done/switches-1.log`, build `$BUILD_VOLUME/AIVERSE-builds/buildq/switches`
 (targets `aiverse_renderbench aiverse_walk_controls_test`, build exit 0 in 158 s). Post step: fresh museum
 generated into `buildq/switches-run/scene` (MetaHumans/mocap from material-showcase; no STRATA cook or
 TerraWeave export copied), then:

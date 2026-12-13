@@ -1,0 +1,11 @@
+{
+  "sha": "9a1c96304443754fdb3fbc196f6c2d4e0525f8e5",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tests/studio_plugin_manager.py && tests/studio_plugins/run_standalone.sh && for f in apps/studio-native/StudioSession.cpp apps/studio-native/StudioHost.cpp apps/editor/core/PackageOps.cpp apps/editor/core/StudioPlugin.cpp; do g++ -std=c++20 -fsyntax-only -I. -Iengine -Ilibraries/include -Iapps/editor/core -Ithird_party/lua -Ithird_party/box3d/include $f || exit 1; echo syntax-ok $f; done && cd apps/studio-web && npx tsc --noEmit && npm run test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-extensions-p5a-linux.log.txt",
+  "sha256": "627ccff5995e24d7441048702dee7d6acfd2c26964b0a39bb62b7f147b2f54e4"
+}

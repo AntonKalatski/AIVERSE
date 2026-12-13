@@ -1,7 +1,7 @@
 #pragma once
-// Engine-wide, genre-independent bridge from the EXISTING Simulation
+// Engine-wide, game-independent bridge from the EXISTING Simulation
 // fixed-tick scheduler + rollback/persistent ECS World to dynamic building
-// physics and render snapshots. No ActorHost, FPS/RTS, second ECS, or GPU.
+// physics and render snapshots. No ActorHost, game-module, second ECS, or GPU.
 #include "engine/sim/Simulation.h"
 #include "engine/buildings/BuildingDualLeafGameSession.h"
 #include <algorithm>

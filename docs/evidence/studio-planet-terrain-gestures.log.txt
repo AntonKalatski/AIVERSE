@@ -1,4 +1,4 @@
-2026-11-26 07:35:46.405 AiverseStudioHTML5[73581:83318273] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/planet-terrain-ui-U5nKHA/Catalog.app/Contents/Resources/studio-web
+2026-11-26 07:35:46.405 AiverseStudioHTML5[73581:83318273] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/planet-terrain-ui-U5nKHA/Catalog.app/Contents/Resources/studio-web
 2026-11-26 07:35:46.540 AiverseStudioHTML5[73581:83318273] [studio-web] served index.html (7257 bytes)
 2026-11-26 07:35:46.545 AiverseStudioHTML5[73581:83318273] [studio-web] served assets/index-x9ady537.js (1648930 bytes)
 2026-11-26 07:35:46.577 AiverseStudioHTML5[73581:83318273] [studio-web] JS: CROSS main boot

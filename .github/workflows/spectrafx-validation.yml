@@ -13,7 +13,7 @@ on:
       - "engine/fx/**"
       - "engine/gfx/**"
       - "apps/client/ClientFx*"
-      - "apps/fps/client.cpp"
+      - "apps/actor/client.cpp"
       - "apps/editor/windows/SpectraFx*"
       - "tests/spectrafx*"
       - "tests/vfx*"

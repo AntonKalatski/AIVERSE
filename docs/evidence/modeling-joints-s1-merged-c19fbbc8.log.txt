@@ -1,0 +1,75 @@
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+      Start   3: numeric_mode
+ 1/32 Test   #3: numeric_mode .....................   Passed    0.01 sec
+      Start   4: numeric_mode_float
+ 2/32 Test   #4: numeric_mode_float ...............   Passed    0.01 sec
+      Start 433: model_inspector
+ 3/32 Test #433: model_inspector ..................   Passed    0.10 sec
+      Start 435: model_inspector_mcp
+ 4/32 Test #435: model_inspector_mcp ..............   Passed    0.64 sec
+      Start 439: modeling_volume_fields
+ 5/32 Test #439: modeling_volume_fields ...........   Passed   11.43 sec
+      Start 440: modeling_mesh_ops
+ 6/32 Test #440: modeling_mesh_ops ................   Passed    0.72 sec
+      Start 441: modeling_parts
+ 7/32 Test #441: modeling_parts ...................   Passed    0.02 sec
+      Start 442: modeling_generators
+ 8/32 Test #442: modeling_generators ..............   Passed    1.83 sec
+      Start 443: modeling_script
+ 9/32 Test #443: modeling_script ..................   Passed    0.51 sec
+      Start 444: modeling_viewport
+10/32 Test #444: modeling_viewport ................   Passed    0.01 sec
+      Start 445: modeling_texture_bake
+11/32 Test #445: modeling_texture_bake ............   Passed    9.90 sec
+      Start 446: modeling_image_text
+12/32 Test #446: modeling_image_text ..............   Passed    0.08 sec
+      Start 447: modeling_curves
+13/32 Test #447: modeling_curves ..................   Passed    0.03 sec
+      Start 448: modeling_edges
+14/32 Test #448: modeling_edges ...................   Passed    0.02 sec
+      Start 449: modeling_sculpt
+15/32 Test #449: modeling_sculpt ..................   Passed   12.30 sec
+      Start 450: modeling_physics
+16/32 Test #450: modeling_physics .................   Passed    0.14 sec
+      Start 451: modeling_joints
+17/32 Test #451: modeling_joints ..................   Passed    0.25 sec
+      Start 452: modeling_examples
+18/32 Test #452: modeling_examples ................   Passed    0.08 sec
+      Start 453: modeling_surface
+19/32 Test #453: modeling_surface .................   Passed    0.08 sec
+      Start 454: modeling_image_text_mcp
+20/32 Test #454: modeling_image_text_mcp ..........   Passed    0.12 sec
+      Start 455: modeling_authoring
+21/32 Test #455: modeling_authoring ...............   Passed    0.43 sec
+      Start 457: modeling_volume_csg
+22/32 Test #457: modeling_volume_csg ..............   Passed    0.39 sec
+      Start 458: modeling_forma
+23/32 Test #458: modeling_forma ...................   Passed    0.33 sec
+      Start 461: physics_runtime
+24/32 Test #461: physics_runtime ..................   Passed    0.10 sec
+      Start 462: physics_scene
+25/32 Test #462: physics_scene ....................   Passed    0.09 sec
+      Start 477: surface_proxy
+26/32 Test #477: surface_proxy ....................   Passed    0.12 sec
+      Start 478: modeling_asset_pack
+27/32 Test #478: modeling_asset_pack ..............   Passed    0.50 sec
+      Start 479: modeling_pack_publish
+28/32 Test #479: modeling_pack_publish ............   Passed    1.56 sec
+      Start 511: compute_twin_catalog
+29/32 Test #511: compute_twin_catalog .............   Passed    0.72 sec
+      Start 512: numeric_mode_debt
+30/32 Test #512: numeric_mode_debt ................   Passed    2.77 sec
+      Start 819: compute_gpu_vulkan
+31/32 Test #819: compute_gpu_vulkan ...............   Passed   31.28 sec
+      Start 829: compute_gpu_gles
+32/32 Test #829: compute_gpu_gles .................   Passed   15.84 sec
+
+100% tests passed, 0 tests failed out of 32
+
+Label Time Summary:
+GLES      =  15.84 sec*proc (1 test)
+GPU       =  47.11 sec*proc (2 tests)
+Vulkan    =  31.28 sec*proc (1 test)
+
+Total Test time (real) =  92.47 sec

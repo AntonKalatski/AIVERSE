@@ -2,7 +2,7 @@
 
 Date: 2026-11-20. Branch: `integration/lighting-main-stage1-20261120`.
 Base: `730bc3b60`; implementation: `bd9fcc045a47c87446ad74e6891e9224fab19f4f`.
-Worktree: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/lighting-completion`.
+Worktree: `$HOME/Projects/AIVERSE/.worktrees/lighting-completion`.
 
 ## Change
 

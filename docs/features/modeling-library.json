@@ -1,0 +1,273 @@
+{
+  "schema": 1,
+  "id": "modeling-library",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/GraphDraftEdits.h",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/editor/core/MotionDirectorOps.cpp",
+    "apps/editor/windows/ModelingWindow.cpp",
+    "apps/studio-native/StudioHumanCharacterBuild.h",
+    "apps/studio-native/StudioModelingPreview.h",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioHumanLookSessionTests.cpp",
+    "apps/studio-web/src/graphs/VolumeCsgEditor.tsx",
+    "apps/studio-web/src/graphs/nativeGraphAdapters.ts",
+    "apps/studio-web/src/panels/ModelingWorkbench.css",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "apps/studio-web/src/panels/ToolPanel.tsx",
+    "docs/agent-handoffs/modeling-library-m0.md",
+    "docs/agent-handoffs/modeling-library-m1.md",
+    "docs/agent-handoffs/modeling-library-m2.md",
+    "docs/agent-handoffs/modeling-library-m3.md",
+    "docs/agent-handoffs/modeling-library-m4.md",
+    "docs/agent-handoffs/modeling-library-m5.md",
+    "docs/agent-handoffs/modeling-library-m6.md",
+    "docs/agent-handoffs/modeling-library-m7.md",
+    "docs/agent-handoffs/modeling-library-m8.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/systems.json",
+    "docs/evidence/model-triplanar-grid.cpp",
+    "docs/evidence/modeling-library-m5-70bfccac.json",
+    "docs/evidence/modeling-library-m6-8a84ff25.json",
+    "docs/evidence/modeling-library-m7-15019f37.json",
+    "docs/evidence/modeling-library-m7-examples.png",
+    "docs/features/modeling-library.json",
+    "docs/model-inspector.md",
+    "docs/modeling.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "examples/modeling/scripts/barrel.lua",
+    "examples/modeling/scripts/bookshelf.lua",
+    "examples/modeling/scripts/cart.lua",
+    "examples/modeling/scripts/chair.lua",
+    "examples/modeling/scripts/crate.lua",
+    "examples/modeling/scripts/lamp.lua",
+    "examples/modeling/scripts/mug.lua",
+    "examples/modeling/scripts/rocket.lua",
+    "examples/modeling/scripts/table.lua",
+    "libraries/include/aiverselib/modeling/GpuMeshOps.h",
+    "libraries/include/aiverselib/modeling/GpuSdfField.h",
+    "libraries/include/aiverselib/modeling/GpuVolumeMesh.h",
+    "libraries/include/aiverselib/modeling/Inspector.h",
+    "libraries/include/aiverselib/modeling/MeshOps.h",
+    "libraries/include/aiverselib/modeling/Modeling.h",
+    "libraries/include/aiverselib/modeling/SdfField.h",
+    "libraries/modeling/Advanced.cpp",
+    "libraries/modeling/Boolean.cpp",
+    "libraries/modeling/Cable.cpp",
+    "libraries/modeling/Clips.cpp",
+    "libraries/modeling/Collision.cpp",
+    "libraries/modeling/Describe.cpp",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/Export.cpp",
+    "libraries/modeling/Fracture.cpp",
+    "libraries/modeling/Geometry.cpp",
+    "libraries/modeling/Inspector.cpp",
+    "libraries/modeling/MeshOps.cpp",
+    "libraries/modeling/Parts.cpp",
+    "libraries/modeling/Recipes.cpp",
+    "libraries/modeling/Script.cpp",
+    "libraries/modeling/Viewport.cpp",
+    "libraries/modeling/VolumeCsg.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "skills/visuals/aiverse-modeling/references/text-to-model.md",
+    "tests/geometry/SurfaceFixture.h",
+    "tests/modeling/examples.cpp",
+    "tests/modeling/inspector.cpp",
+    "tests/modeling/mesh_ops.cpp",
+    "tests/modeling/modeling.cpp",
+    "tests/modeling/parts.cpp",
+    "tests/modeling/physics.cpp",
+    "tests/modeling/script.cpp",
+    "tests/modeling/surface.cpp",
+    "tests/modeling/viewport.cpp",
+    "tests/modeling/volume_fields.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_modeling_fixture.h",
+    "tests/render/model_triplanar_frame.cpp",
+    "tests/tests_script_commands.cpp",
+    "tests/vivid/human_face_shape.cpp",
+    "tests/vivid/human_wardrobe.cpp",
+    "tools/modeling/Advanced.cpp",
+    "tools/modeling/Boolean.cpp",
+    "tools/modeling/Cable.cpp",
+    "tools/modeling/Clips.cpp",
+    "tools/modeling/Document.cpp",
+    "tools/modeling/Export.cpp",
+    "tools/modeling/Geometry.cpp",
+    "tools/modeling/Inspector.cpp",
+    "tools/modeling/Inspector.h",
+    "tools/modeling/Modeling.h",
+    "tools/modeling/Recipes.cpp",
+    "tools/modeling/SurfaceProxy.h",
+    "tools/modeling/VolumeCsg.cpp",
+    "tools/terrain/ExportModel.h",
+    "tools/terrain/rocks.cpp",
+    "docs/devlog/entries/2026-12-12-modeling-library.json",
+    "docs/agent-handoffs/modeling-library-landing.md",
+    "docs/devlog/media/2026-12-12-modeling-library/examples.png",
+    "libraries/modeling/Curves.cpp",
+    "tests/modeling/curves.cpp",
+    "examples/modeling/scripts/vase.lua",
+    "examples/modeling/scripts/bottle.lua",
+    "examples/modeling/scripts/hook.lua",
+    "docs/agent-handoffs/modeling-library-m9.md",
+    "docs/devlog/entries/2026-12-12-modeling-curves.json",
+    "docs/devlog/media/2026-12-12-modeling-curves/curves.png",
+    "apps/modelview/HeadlessModelCapture.cpp",
+    "examples/modeling/showcase/airship.lua",
+    "docs/agent-handoffs/modeling-library-m9-followups.md",
+    "libraries/modeling/Edges.cpp",
+    "tests/modeling/edges.cpp",
+    "examples/modeling/scripts/desk.lua",
+    "docs/agent-handoffs/modeling-library-m10.md",
+    "docs/devlog/entries/2026-12-13-modeling-edges.json",
+    "docs/devlog/media/2026-12-13-modeling-edges/edges.png",
+    "docs/devlog/media/2026-12-13-modeling-edges/desk.png"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "M0-M4 of M0-M8: core in libraries/modeling (AIVERSE::lib_modeling); M1 volume field program; M2 mesh operations; M3 parts, instances, geometry ref, multi-operand booleans, selection extrude; M4 seam-aware unwrap (xatlas), material presets and part material slots, document LOD chains (GLB extras.aiverseLods). M5 Lua model scripts (runModelingScript, sandboxed) and LivePatch model packets (livePatchModelPacket). GPU twins GpuSdfField.h, GpuVolumeMesh.h, GpuMeshOps.h. M6 viewport (previewCamera, pickModel, gizmoEdit) and Studio workbench. M7 describeModel + example scripts + text-to-model reference. M8 collisionShapes/physicsBodies/fractureDocument. All stages M0-M8 implemented.",
+      "evidence": [
+        "docs/modeling.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Library layer above the engine; tools/layers/check_layers.py OK (no new edges, engine never includes it). Host-only surface proxies split into tools target aiverse_surface_proxy.",
+      "evidence": [
+        "tools/layers/check_layers.py"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Header <aiverselib/modeling/Modeling.h> and Inspector.h, link AIVERSE::lib_modeling. New v2/builder API lands in M1-M3.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Modeling.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "skills/visuals/aiverse-modeling updated to the library paths; new operations documented per stage.",
+      "evidence": [
+        "skills/visuals/aiverse-modeling/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Existing modeling_* operations; modeling_catalog lists built-in parts and new kinds, modeling_edit gains the parts collection (M3). M5: modeling_script (Lua) and modeling_live_packet (LPMDL1 for livepatch_propose). M6: modeling_pick, modeling_gizmo. M7: modeling_describe. M8: modeling_collision, modeling_fracture.",
+      "evidence": [
+        "apps/editor/core/ModelingOps.cpp"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "M6: Modeling panel Workbench (apps/studio-web/src/panels/ModelingWorkbench.tsx): InputFlow preview picking and gizmos, extrude face, parameters, parts, Lua. tsc + vite build pass; no WebView/Mac screenshot yet.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingWorkbench.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "GPU twins (Tolerance) pass on lavapipe and llvmpipe: field (260924 nodes, max error 1.2e-6), volume mesh (samples/positions bit-identical, normals 1.8e-7, whole GPU volume area 1.8e-6), mesh smooth/displace (error 0). Metal not run (Mac gate via coordinator). No timing benchmark yet.",
+      "evidence": [
+        "tests/render/compute_gpu_modeling_fixture.h",
+        "docs/compute-gpu.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "M0 at 62cffcd5 (8/8). M1-M4: modeling_volume_fields (27), modeling_mesh_ops (30), modeling_parts (56), modeling_surface (269), legacy volume bit-identity vs main (harness), compute_gpu_vulkan + compute_gpu_gles modeling fixtures, compute_twin_catalog; records docs/evidence/modeling-library-*.json. Full suite, Mac/Windows/Android not run.",
+      "evidence": [
+        "docs/evidence/modeling-library-m0-62cffcd5.json"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Stage handoffs docs/agent-handoffs/modeling-library-*.md (M0-M4 done).",
+      "evidence": [
+        "docs/agent-handoffs/modeling-library-m0.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "docs/modeling.md: library location, M0-M8 plan, volume operations, mesh modifiers, parts and instances, surface (UVs, materials, LOD), GPU twins; docs/compute-gpu.md modeling section; skill aiverse-modeling.",
+      "evidence": [
+        "docs/modeling.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/modeling-library-m0-62cffcd5.json",
+    "docs/evidence/modeling-library-m1-cb1069ed.json",
+    "docs/evidence/modeling-library-m2-4c0bc0f2.json",
+    "docs/evidence/modeling-library-m3-79b0d560.json",
+    "docs/evidence/modeling-library-m4-4878861d.json",
+    "docs/evidence/modeling-library-m5-70bfccac.json",
+    "docs/evidence/modeling-library-m6-8a84ff25.json",
+    "docs/evidence/modeling-library-m7-15019f37.json",
+    "docs/evidence/modeling-library-m8-92565087.json",
+    "docs/evidence/modeling-library-landing-f7c869e4.json",
+    "docs/evidence/modeling-library-m9-5b699abc.json",
+    "docs/evidence/modeling-library-m9-followups-4d0d3574.json",
+    "docs/evidence/modeling-library-m10-3ee1776b.json"
+  ]
+}

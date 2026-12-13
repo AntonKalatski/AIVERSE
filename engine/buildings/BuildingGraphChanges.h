@@ -1,5 +1,5 @@
 #pragma once
-// Genre-neutral committed-state invalidations for procedural buildings.
+// Game-independent committed-state invalidations for procedural buildings.
 // Graph owners subscribe explicitly; this module never mutates an unrelated
 // graph's topology or impersonates its authoritative writer.
 #include "engine/buildings/BuildingLiftColliderOwner.h"

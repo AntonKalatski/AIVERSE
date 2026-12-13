@@ -13,16 +13,16 @@ bool mapRulesThrow(const std::string& rules, const std::string& map, const char*
 TEST(map_rules_override_tuning_blocks) {
     // top-down: the map changes the escape cooldown (duration kept: objects merge) and switches squad fire on
     const std::string td = tdRules(R"("squad": {"types": ["mover"], "radius": 2}, "escape": {"duration": 1, "cooldown": 3},)");
-    const std::string tdMap = topDownMap(R"({"type":"drone","owner":1,"pos":[4.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})");
+    const std::string tdMap = directControlMap(R"({"type":"drone","owner":1,"pos":[4.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})");
     {
         auto sim = makeSimJson(td, withMapRules(tdMap, R"({"topDown": {"escape": {"cooldown": 7}, "squad": {"fireWhileMoving": true}}})"));
-        const auto& R = mod(*sim).topDown()->rules();
+        const auto& R = mod(*sim).directControl()->rules();
         CHECK(R.escape.enabled && R.escape.cooldown == Fixed::fromInt(7) && R.escape.duration == Fixed::fromInt(1));
         CHECK(R.squad.fireWhileMoving && R.squad.radius == Fixed::fromInt(2));
         auto off = makeSimJson(td, withMapRules(tdMap, R"({"topDown": {"escape": null}})"));   // null removes the key
-        CHECK(!mod(*off).topDown()->rules().escape.enabled);
+        CHECK(!mod(*off).directControl()->rules().escape.enabled);
         auto plain = makeSimJson(td, tdMap);   // no "rules": the game's own values
-        CHECK(mod(*plain).topDown()->rules().escape.cooldown == Fixed::fromInt(3));
+        CHECK(mod(*plain).directControl()->rules().escape.cooldown == Fixed::fromInt(3));
     }
     // raid: any key of the block
     {

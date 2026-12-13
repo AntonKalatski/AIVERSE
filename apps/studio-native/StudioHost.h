@@ -7,6 +7,7 @@
 #include "apps/studio-native/StudioScene.h"
 #include "apps/studio-native/StudioLightBakeJob.h"
 #include "apps/studio-native/StudioGameSurface.h"
+#include "apps/studio-native/StudioTelemetry.h"
 #include "apps/studio-native/StudioMarkupReviewedDraft.h"
 #include "apps/studio-native/StudioMarkupFrameDelivery.h"
 #include "apps/studio-native/StudioMarkupAgentRequest.h"
@@ -84,6 +85,13 @@ public:
     virtual void runInBackground(std::function<void()> work, std::function<void()> thenOnMain) = 0;
     // Dialogs. Callbacks run on the main thread; an empty path / list means cancelled.
     virtual bool confirmDiscardChanges(const std::string& title, const std::string& message, const std::string& discardLabel) = 0;
+    // Modal choice between `actions` plus Cancel: the chosen index, or -1 for Cancel. The default offers only
+    // the first action (confirmDiscardChanges), so a platform without its own dialog stays safe.
+    virtual int chooseAction(const std::string& title, const std::string& message, const std::vector<std::string>& actions) {
+        return !actions.empty() && confirmDiscardChanges(title, message, actions.front()) ? 0 : -1;
+    }
+    // Ask the main window to close through the platform's normal path (which calls confirmWindowClose again).
+    virtual void requestClose() {}
     virtual void chooseProject(std::function<void(std::string)> done) = 0;
     virtual void dictationStarted() {}
     virtual void chooseFolder(const std::string& message, const std::string& startDir, std::function<void(std::string)> done) = 0;
@@ -172,6 +180,8 @@ public:
     void openProject(const std::string& path, int64_t requestId);
     // Before the main window closes or the app quits. False: keep it open.
     bool confirmClose();
+    // Closing the main window or quitting: asks about a running build first (issue #372), then confirmClose().
+    bool confirmWindowClose();
     void cancelWizardDictation() { wizardDictation_.cancel(); }
     void shutdown();
 
@@ -187,6 +197,14 @@ public:
     void pan(double dx, double dy);
     void moveCamera(double right, double up, double forward);
     void focusSelection();
+    // Collaborative session (C5): publish this view, draw other participants, follow one participant's camera.
+    void pumpCollabPresence();
+    Json collabFollow(const Json& params);
+    std::chrono::steady_clock::time_point lastCollabPresence_{};
+    std::string collabPeersKey_;
+    uint32_t collabFollowActor_=0;
+    uint64_t collabFilesRevision_=0;
+    std::string collabFollowCamera_;
     void focusLiveSelection();
     void resetView();
     void frameAll();
@@ -452,6 +470,7 @@ private:
     bool gamePostOverride_=false;
     std::shared_ptr<const Json> gamePostSnapshot_;
     std::unique_ptr<StudioGameSurface> game_;
+    StudioTelemetry deviceTelemetry_;   // Device Telemetry window: collection server reader (StudioTelemetry.h)
     struct GameMarkupPreview {
         std::string lease,id,text,png;
         StudioMarkupInspectorGate inspectGate{};
@@ -539,6 +558,7 @@ private:
     bool portJobActive_=false;
     std::string importedProject_;
     bool readyEmitted_ = false, projectLoading_ = false, loadingShown_ = false, surfaceSnap_ = false;
+    bool closeAfterBuild_ = false; // "Wait and close" (issue #372): close the window once the running build ends
     bool showSceneBake_=true;
     bool atlasPreviewBusy_=false;
     std::shared_ptr<StudioLightBakeFiles> bakeFiles_;

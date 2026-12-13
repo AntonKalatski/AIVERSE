@@ -21,4 +21,4 @@ Use the same refined immutable surface group for both terrain and volume. Grid r
 
 ## Next Stage54l
 
-Start planetary adaptation using existing planet coordinate/terrain and PHYSIS gravity APIs: establish immutable local frame, stable signed local centimetre coordinates, conversions and constraints for surface/volume mesh and physics/nav owners. Do not use global Y or flat Earthworks surface as planetary terrain. Continue concrete game-host integration/recovery and QA after feature work. Mandatory KINGSTON native gate before main.
+Start planetary adaptation using existing planet coordinate/terrain and PHYSIS gravity APIs: establish immutable local frame, stable signed local centimetre coordinates, conversions and constraints for surface/volume mesh and physics/nav owners. Do not use global Y or flat Earthworks surface as planetary terrain. Continue concrete game-host integration/recovery and QA after feature work. Mandatory BUILD_VOLUME native gate before main.

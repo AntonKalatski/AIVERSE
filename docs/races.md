@@ -69,5 +69,5 @@ Samples: `templates/racing` (Oval Sprint: a metre map with walls, `tools/templat
 with the race on the same splines, `tools/templates/roadracegen.py`; four Kenney CC0 trucks whose wheels roll and steer
 through the view's `wheel` / `steer` procedurals on the `wheel-*` nodes).
 
-Checks: `raceSession` (library), `raceMode` (`aiverse_fps_tests`), `driving_race_*` (`aiverse_tests`),
+Checks: `raceSession` (library), `raceMode` (`aiverse_actor_tests`), `driving_race_*` (`aiverse_tests`),
 `aiverse_headless --project templates/racing --seed 3 --verify-restore-at 30 --verify-restore-ticks 600`.

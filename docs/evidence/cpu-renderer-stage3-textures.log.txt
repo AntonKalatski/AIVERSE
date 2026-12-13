@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,15 +11,15 @@ Checking test dependency graph end
 test 116
     Start 116: render_cpu_device
 
-116: Test command: /Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac/aiverse_cpu_device_tests
-116: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac
+116: Test command: $BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac/aiverse_cpu_device_tests
+116: Working Directory: $BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac
 116: Test timeout computed to be: 10000000
 1/2 Test #116: render_cpu_device ................   Passed    0.03 sec
 test 117
     Start 117: render_cpu_textured_model
 
-117: Test command: /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12 "/Volumes/KINGSTON/aiverse-worktrees/cpu-d3d-render-20261125/tests/render/headless_model_capture.py" "/Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac/aiverse_cpu_capture"
-117: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac
+117: Test command: /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12 "$BUILD_VOLUME/aiverse-worktrees/cpu-d3d-render-20261125/tests/render/headless_model_capture.py" "$BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac/aiverse_cpu_capture"
+117: Working Directory: $BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac
 117: Test timeout computed to be: 10000000
 117: Textured OBJ headless capture: 26667 red and 38770 green pixels
 2/2 Test #117: render_cpu_textured_model ........   Passed    0.37 sec

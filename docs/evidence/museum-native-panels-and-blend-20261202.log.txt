@@ -1,9 +1,9 @@
-/Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/tmpzu1u4r9b/PreviewTest.app/Contents/MacOS/aiversemcp: replacing existing signature
-/Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/tmpzu1u4r9b/PreviewTest.app: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/museum-final-integration/tmpzu1u4r9b/PreviewTest.app/Contents/MacOS/aiversemcp: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/museum-final-integration/tmpzu1u4r9b/PreviewTest.app: replacing existing signature
 2026-12-02 17:51:12.605 AiverseStudioHTML5[7021:104231998] [studio-web] JS: CROSS main VERIFIED native Post FX add, disable and re-enable screenSpaceReflections
 2026-12-02 17:51:13.960 AiverseStudioHTML5[7021:104231998] [studio-web] JS: CROSS main VERIFIED native Post FX add, disable and re-enable rayTracedReflections
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests
     Start 125: render_cpu_device
 1/2 Test #125: render_cpu_device ................   Passed    0.29 sec
     Start 365: additive_blend_frame

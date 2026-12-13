@@ -1,0 +1,48 @@
+{
+  "id": "2026-12-12-render-museum-walk-perf",
+  "date": "2026-12-12",
+  "system": "render",
+  "title": "Музей: трава и почва в 2–5 раз дешевле для видеокарты",
+  "summary": "Прогулка по музею стала заметно легче для видеокарты: вид на траву стоил 70 мс на кадр, теперь 14 мс, вид на почву у самой земли — 22 мс вместо 38. Картинка при этом не изменилась.",
+  "body": [
+    "Густая трава на грядке рисовалась слоями: каждая травинка закрывала предыдущие, и видеокарта по многу раз считала свет для пикселей, которые потом всё равно перекрывались. Теперь перед основным проходом рендер записывает только глубину непрозрачной травы и листвы, а свет считается один раз, для видимого слоя. Это включается настройкой сцены depthPrepass в modelOptimization; в музее она включена.",
+    "Вторая причина была в тенях шести ламп атриума вокруг грядки. Их тени запечены заранее, но каждый пиксель почвы и травы сглаживал тень каждой лампы фильтром 6×6 с поиском размытия от размера лампы, а это до тысячи чтений на пиксель. Новая настройка сцены pointShadowFilter: fast ставит фильтр 4×4. В музее она включена, остальные сцены рисуются как раньше."
+  ],
+  "status": "done",
+  "verified": "Музей снят в разрешении 1080p на Mac (Apple M3 Ultra, Metal), видеокарта, медиана по 30 кадрам. Трава с высоты 3,25 м: 70,2 → 13,7 мс; почва с 40 мм: 37,5 → 21,8 мс; вид стоя: 20,1 → 13,5 мс. Кадры до и после совпадают по FLIP (0,016, 0,012 и 0,001).",
+  "limits": "Замерено только на Mac. На Android и слабых видеокартах музей с этими настройками ещё не проверен. Зернистая почва MACRO3 пока не включена и стоит дорого у самой земли.",
+  "branch": "perf/museum-walk",
+  "commit": "2cc324eb6a",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-render-museum-walk-perf/01.jpg",
+      "caption": "Трава с высоты 3,25 м до правки: 70,2 мс на кадр",
+      "captionEn": "Grass from 3.25 m before the change: 70.2 ms per frame"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-render-museum-walk-perf/02.jpg",
+      "caption": "Тот же вид после: 13,7 мс",
+      "captionEn": "The same view after: 13.7 ms"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-render-museum-walk-perf/03.jpg",
+      "caption": "Почва с 40 мм до правки: 37,5 мс",
+      "captionEn": "Soil from 40 mm before the change: 37.5 ms"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-render-museum-walk-perf/04.jpg",
+      "caption": "Тот же вид после: 21,8 мс",
+      "captionEn": "The same view after: 21.8 ms"
+    }
+  ],
+  "links": [],
+  "author": "render",
+  "titleEn": "Museum: grass and soil 2–5 times cheaper for the GPU",
+  "summaryEn": "Walking through the museum is now much lighter on the GPU: the view over the grass took 70 ms a frame and now takes 14 ms, the view at soil level 22 ms instead of 38. The picture did not change.",
+  "bodyEn": [
+    "Dense grass in the planter was drawn in layers: each blade covered the ones behind it, and the GPU shaded many pixels several times only to cover them later. Now, before the main pass, the renderer writes only the depth of opaque grass and foliage, and lighting runs once, for the visible layer. It is the depthPrepass scene setting in modelOptimization, on in the museum.",
+    "The second cause was the shadows of the six atrium lamps around the planter. Their shadows are baked in advance, but every soil and grass pixel smoothed each lamp's shadow with a 6×6 filter plus a blur search for the lamp size: up to a thousand reads per pixel. The new scene setting pointShadowFilter: fast uses a 4×4 filter. It is on in the museum; other scenes render as before."
+  ],
+  "verifiedEn": "The museum was captured at 1080p on a Mac (Apple M3 Ultra, Metal), GPU time, median of 30 frames. Grass from 3.25 m: 70.2 → 13.7 ms; soil from 40 mm: 37.5 → 21.8 ms; standing view: 20.1 → 13.5 ms. Before and after frames match by FLIP (0.016, 0.012 and 0.001).",
+  "limitsEn": "Measured on the Mac only. The museum with these settings is not yet checked on Android or weaker GPUs. The MACRO3 grain soil is not on yet and is still expensive at ground level."
+}

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ray-traced reflections (PRISMA rayTracedReflections) on a Mac (Metal) or Linux (Vulkan): builds
-# aiverse_renderbench on KINGSTON (macOS) and captures a scene in every reflection mode.
+# aiverse_renderbench on the build volume (macOS) and captures a scene in every reflection mode.
 #   tools/renderbench/rt_reflections.command                    built-in scene (metal floor, objects,
 #                                                               an emissive panel behind the camera)
 #   tools/renderbench/rt_reflections.command <scene.json>       any renderbench scene
@@ -42,10 +42,10 @@ MODES="${2:-all}"
 
 if [ "$(uname)" = Darwin ]; then
   K=""
-  for v in "/Volumes/KINGSTON" "/Volumes/KINGSTON 1"; do
-    if [ -d "$v" ] && [ -w "$v" ]; then K="$v"; break; fi
-  done
-  if [ -z "$K" ]; then echo "KINGSTON is not mounted or not writable - stopping (no internal-disk fallback)."; exit 1; fi
+  . "$SRC/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+  v="$(aiverse_build_volume || true)"
+  if [ -n "$v" ] && [ -d "$v" ] && [ -w "$v" ]; then K="$v"; fi
+  if [ -z "$K" ]; then echo "The build volume is not mounted or not writable (set BUILD_VOLUME) - stopping (no internal-disk fallback)."; exit 1; fi
   OUT="$K/AIVERSE-builds/rt-reflections"
 else
   OUT="${RT_OUT:-$SRC/build/rt-reflections}"

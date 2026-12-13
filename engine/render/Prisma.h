@@ -354,7 +354,7 @@ public:
     void setExternalPresentationAssetsGpuMemory(uint64_t liveKnownBytes) {
         externalPresentationAssetKnownBytes_=liveKnownBytes;
     }
-    // Per-presentation view admission/priority policy; no ECS/genre coupling.
+    // Per-presentation view admission/priority policy; no ECS/game coupling.
     // Priority 0 = yield under known memory pressure first, 255 = last.
     // maxTemporalHistoryMiB=0 means no per-view hard admission limit.
     // Limit applies to camera-private temporal histories (HDR ping-pong
@@ -372,7 +372,7 @@ public:
 
     // An actual completed GPU-query interval for one view, NOT a whole
     // frame metric. The host owns polling, never block for a query result.
-    // Unsupported backends leave this map empty. No FPS/RTS dependency.
+    // Unsupported backends leave this map empty. No game-module dependency.
     struct ViewGpuTiming {
         uint64_t viewId = 0;
         uint64_t sampleSequence = 0; // increments only on a finished GPU query
@@ -444,6 +444,12 @@ public:
                           std::shared_ptr<const PrismaCompositor> compositor);
     bool restoreLiveGraph(uint64_t publication,uint64_t version,const PrismaGraphLiveTarget& prior,bool compositor){
         return dev_&&dev_->gpuHealthy()&&liveTuning_.restoreGraph(publication,version,prior,compositor);
+    }
+    bool publishLiveStack(uint64_t publication,uint64_t version,const PrismaStackOverride& edit){
+        return dev_&&dev_->gpuHealthy()&&liveTuning_.publishStack(publication,version,edit);
+    }
+    bool restoreLiveStack(uint64_t publication,uint64_t version,const PrismaStackLiveTarget& prior){
+        return dev_&&dev_->gpuHealthy()&&liveTuning_.restoreStack(publication,version,prior);
     }
     bool publishLiveOutput(uint64_t publication,uint64_t version,const Json& patch){return liveTuning_.publishOutput(publication,version,patch);}
     bool restoreLiveOutput(uint64_t publication,uint64_t version,const Json& prior){return liveTuning_.restoreOutput(publication,version,prior);}

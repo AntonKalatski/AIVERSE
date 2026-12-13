@@ -7,8 +7,8 @@
 
 <p align="center">
   <img alt="Release 3.1.0" src="https://img.shields.io/badge/release-3.1.0-2ea44f">
-  <img alt="318 agent skills" src="https://img.shields.io/badge/agent%20skills-318-d97757">
-  <img alt="167 libraries" src="https://img.shields.io/badge/libraries-167-6a3de8">
+  <img alt="333 agent skills" src="https://img.shields.io/badge/agent%20skills-333-d97757">
+  <img alt="166 libraries" src="https://img.shields.io/badge/libraries-166-6a3de8">
   <img alt="Deterministic" src="https://img.shields.io/badge/simulation-deterministic-111">
 </p>
 
@@ -19,7 +19,7 @@
 <h3 align="center">あらゆるジャンルのためのゲームエンジン。AI エージェントがコードではなくデータでゲームを作る</h3>
 
 <p align="center">
-  あらゆるジャンル · 完全な RTS / FPS モジュール · 167 のメカニクスライブラリ · 決定論的シミュレーション · 約 190 の MCP ツール · 6 プラットフォーム
+  あらゆるジャンル · 完全な RTS / FPS モジュール · 166 のメカニクスライブラリ · 決定論的シミュレーション · 約 190 の MCP ツール · 6 プラットフォーム
 </p>
 
 <p align="center">
@@ -44,6 +44,8 @@
   <a href="#クイックスタート">クイックスタート</a> ·
   <a href="docs/ja/overview.md">詳細な概要</a>
 </p>
+
+> **別のプロジェクトから AIVERSE を使いますか？** 空のプロジェクトから始めるエージェントや開発者は、まず [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md) を読んでください。最初のコマンド、適用されるルール、目的からエンジンの既存機能を探す方法を説明しています。
 
 ---
 
@@ -94,12 +96,12 @@ AIVERSE はメカニクスそのものを提供し、エージェントがゲー
 
 | 課題 | AIVERSE の解決策 |
 |---|---|
-| **汎用エンジンはゲームプレイを提供しない。** Unity、Unreal、Godot はレンダリングと物理を提供しますが、大群の経路探索、コンボとパリィのある戦闘、敵 AI、ターン順、カードのルール、経済は、どのスタジオも数か月かけて自作しています。 | メカニクスがエンジンの構成要素です。完全な RTS / FPS モジュールに加え、他ジャンル向けの 167 の決定論的ライブラリ。データで設定し、足りなければプロジェクト独自の C++ モジュールで拡張します。Lua は UI ロジック用です。 |
+| **汎用エンジンはゲームプレイを提供しない。** Unity、Unreal、Godot はレンダリングと物理を提供しますが、大群の経路探索、コンボとパリィのある戦闘、敵 AI、ターン順、カードのルール、経済は、どのスタジオも数か月かけて自作しています。 | メカニクスがエンジンの構成要素です。完全な RTS / FPS モジュールに加え、他ジャンル向けの 166 の決定論的ライブラリ。データで設定し、足りなければプロジェクト独自の C++ モジュールで拡張します。Lua は UI ロジック用です。 |
 | **従来のエンジンは AI エージェントに向いていない。** バイナリのシーン、すべてが GUI 経由、素早いフィードバックがない。エージェントは手探りで作業することになります。 | プロジェクトは読めるテキストファイルです。約 190 の MCP ツールがマップ、ルール、地形、UI、エフェクト、ライティング、ビルドをカバー。エージェントは結果を自分で検証できます。ボット対戦、合否判定付きシナリオ、バランス表、「did you mean…」と提案するルールリンター、スクリーンショット。 |
 | **マルチプレイは同期ズレとの終わりなき戦い。** `float` がひとつあるだけで、iPhone と Android の対戦はずれていきます。 | シミュレーションはどこでもビット単位で同一です。浮動小数点ではなく固定小数点、独自の乱数生成器、チェックサム。CI はプッシュのたびに Linux x64/ARM64、Windows、macOS の対戦結果を照合します。ネットワークに流れるのはコマンドだけ。ロールバック付きロックステップと、マッチメイキングとリプレイ判定を備えたサーバーがあります。 |
 | **モバイル GPU は非力なのに、ゲームは美しくなければならない。** | 影、パーティクル、地形、ポストエフェクトなど、負荷の高い機能はすべて品質レベルを持ち、古い Mali や Adreno から Apple Silicon まで GPU に合わせて自動調整されます。 |
 | **全プラットフォームでのリリースはそれだけで一大プロジェクト。** 署名、アイコン、ストアや広告の SDK。 | `aiversebuild` ひとつのコマンドで .app、Xcode プロジェクト、Gradle/APK、Web、.exe を作成。アイコンとスプラッシュ画面は自動生成。App Store、Google Play、RuStore、Yandex Games、Steam、AdMob、AppLovin などのプラグインを用意し、ビルドにはゲームが選んだものだけが含まれます。 |
-| **新しいゲームは毎回ゼロから。** | 30 以上のプレイ可能なテンプレート、受け入れチェックリスト付きのジャンルキット、エージェント向けの 318 のスキル。新しいゲームは動くゲームから始まります。 |
+| **新しいゲームは毎回ゼロから。** | 30 以上のプレイ可能なテンプレート、受け入れチェックリスト付きのジャンルキット、エージェント向けの 333 のスキル。新しいゲームは動くゲームから始まります。 |
 | **メタと LiveOps はプロジェクトごとに書き直し。** | `aiverse::meta`：ショップ、通貨、クエスト、パス、デイリー報酬、スタミナ、クラン、トーナメント、天井付きの宝箱。JSON で設定します。 |
 
 ---
@@ -218,7 +220,7 @@ python3 tools/importers/port/aiverse_port.py /path/to/UnityProject --out /path/t
 **ゲームプレイ**
 - 固定小数点の ECS シミュレーション、リプレイ、ロールバック用スナップショット
 - ジャンルモジュール：RTS（経済、建設、軍勢、AI）と FPS（権威サーバー、大規模ワールド）
-- 167 のライブラリ：移動、戦闘、武器、知覚、会話、ターン、カード、パズル、ラン、リズム、生産
+- 166 のライブラリ：移動、戦闘、武器、知覚、会話、ターン、カード、パズル、ラン、リズム、生産
 - 経路探索：A\*、HPA\*、フローフィールド、ナビメッシュ、ORCA/RVO2
 - 傾斜と視線を考慮した地形、最大 2048² のマップ、球体の惑星
 - トリガー、Lua 5.4、ネイティブ C++ モジュール
@@ -243,7 +245,7 @@ python3 tools/importers/port/aiverse_port.py /path/to/UnityProject --out /path/t
 - Unity 風のドッキング式エディター：シーン、インスペクター、地形、エフェクト、ライティング、UI、テストプレイ、デバイスシミュレーター
 - `aiversemcp`：エージェント向け MCP サーバー — マップの PHYSIS 設定、検証、Undo/Redo
 - **「ゲームを作る」**ウィザード
-- エージェント向けの 318 のスキルと、受け入れチェックリスト付きのジャンルキット
+- エージェント向けの 333 のスキルと、受け入れチェックリスト付きのジャンルキット
 - 手持ちのコピーから名作ゲームのアセットを取り込むインポーター
 
 </td>
@@ -335,12 +337,13 @@ claude mcp add aiverse -- /path/to/aiversemcp --engine /path/to/AIVERSE
 | [ジャンルパッケージ](docs/mechanics-packages.md) · [ライブラリ](docs/libraries.md) | あらゆるジャンルのメカニクス |
 | [「ゲームを作る」ウィザード](docs/ja/game-wizard.md) | アイデアとアートが完成プロジェクトになるまで |
 | [スクリプト](docs/scripting.md) · [C++ モジュール](docs/native-modules.md) | データで足りないとき |
-| [地形](docs/terrain.md) · [惑星](docs/planets.md) · [経路探索](docs/pathfinding.md) | 世界と移動 |
+| [地形](docs/terrain.md) · [惑星](docs/planets.md) · [経路探索](docs/nav.md) | 世界と移動 |
 | [パーティクル](docs/particles.md) · [モデル](docs/models.md) · [Shader Graph](docs/shader-graph.md) | ビジュアル |
 | [メタゲーム](docs/meta-game.md) · [LiveOps](docs/meta-liveops.md) · [プラグイン](docs/plugins.md) | 収益化とストア |
 | [FPS](docs/fps.md) · [大規模ワールド](docs/large-worlds.md) | FPS モジュール |
-| [見下ろし型ヒーロー](docs/topdown.md) · [運転](docs/driving.md) · [街の交通](docs/traffic.md) | 街のゲーム: 車、信号、歩行者、緊急サービス、仕事を持つ住民 |
+| [見下ろし型ヒーロー](docs/direct-control.md) · [運転](docs/driving.md) · [街の交通](docs/traffic.md) | 街のゲーム: 車、信号、歩行者、緊急サービス、仕事を持つ住民 |
 | [AGENTS.md](AGENTS.md) | エンジン本体を変更するエージェント向けのルール |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | 別プロジェクトからエンジンを使う：最初の手順、ルール、目的による検索 |
 | [Unity からの移行](docs/ja/engine-import.md) | シーン、プレハブ、アセットのインポートと、エージェントによるロジックの移植 |
 
 ## 📄 ライセンス

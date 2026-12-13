@@ -23,7 +23,7 @@ bool libraryEncounterConsumerExample(aiverse::game::NativeState& state){
         for(const auto& h:r->hits){damage+=bossDamage(*step,h.damage);for(auto s:h.statuses)applyStatus(data.statuses,heroStatus,t,s,1);}
     }
     if(damage!=30||heroStatus.active.size()!=1)return false;
-    state.values["genre.encounter.hash"]=int64_t((encounterHash(boss)^encounterHash(*attack)^encounterHash(heroStatus))&0x7fffffffffffffffull);
-    state.values["genre.encounter.data"]=int64_t(encounterDataHash(source)&0x7fffffffffffffffull);
-    return storeBytes(state,"genre.encounter.boss",save(boss))&&storeBytes(state,"genre.encounter.telegraph",save(*attack))&&storeBytes(state,"genre.encounter.status",save(heroStatus));
+    state.values["mechanics.encounter.hash"]=int64_t((encounterHash(boss)^encounterHash(*attack)^encounterHash(heroStatus))&0x7fffffffffffffffull);
+    state.values["mechanics.encounter.data"]=int64_t(encounterDataHash(source)&0x7fffffffffffffffull);
+    return storeBytes(state,"mechanics.encounter.boss",save(boss))&&storeBytes(state,"mechanics.encounter.telegraph",save(*attack))&&storeBytes(state,"mechanics.encounter.status",save(heroStatus));
 }

@@ -8,7 +8,7 @@ constexpr uint32_t one=planetSnowMeshOne;
 using Key=std::pair<int,int>;
 using Tri=std::array<PlanetSnowPoint,3>;
 static PlanetSnowRegionSample point(uint32_t a,uint32_t b){
-    // Synthetic chart with the same inward u-cross-v convention as CubeSphere.
+    // Synthetic chart with the same inward u-cross-v convention as spatial::CubeSphere.
     return {{20ll*one,-int64_t(b),-int64_t(a)},one};
 }
 static std::optional<PlanetSnowRegionSample> coarse(int,int x,int y){return point(uint32_t(x)*one,uint32_t(y)*one);}

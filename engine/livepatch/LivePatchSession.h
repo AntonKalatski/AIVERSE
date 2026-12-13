@@ -110,6 +110,22 @@ public:
         const Envelope&,std::span<const std::uint8_t> payload)=0;
 };
 
+// Two owners of one Kind told apart by target (e.g. Material: material:... scalar PBR, look:... authoring).
+class EitherAdapter final : public Adapter {
+public:
+    EitherAdapter(std::unique_ptr<Adapter> a,std::unique_ptr<Adapter> b):a_(std::move(a)),b_(std::move(b)){}
+    bool supports(Kind k,std::string_view target)const noexcept override {
+        return (a_&&a_->supports(k,target))||(b_&&b_->supports(k,target));
+    }
+    std::unique_ptr<PreparedPatch> prepare(const Envelope& e,std::span<const std::uint8_t> payload)override {
+        if(a_&&a_->supports(e.kind,e.target))return a_->prepare(e,payload);
+        if(b_&&b_->supports(e.kind,e.target))return b_->prepare(e,payload);
+        return {};
+    }
+private:
+    std::unique_ptr<Adapter> a_,b_;
+};
+
 enum class Phase : std::uint8_t { Idle, Staged, Preview, RecoveryRequired };
 enum class Result : std::uint8_t {
     Ok, Inactive, WrongPhase, WrongScope, UnsafeBarrier, StaleTick, StaleRevision,

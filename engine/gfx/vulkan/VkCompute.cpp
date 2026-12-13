@@ -1,4 +1,4 @@
-// Vulkan compute backend for AIVERSE's genre-independent Device API.
+// Vulkan compute backend for AIVERSE's game-independent Device API.
 // Storage images: set=0 bindings 0..3, sampled textures: bindings 4..11,
 // storage buffers: 12..15, optional std140 uniform block: binding 16.
 // GLSL compute source is Vulkan 450 body (compileComputeProgram supplies

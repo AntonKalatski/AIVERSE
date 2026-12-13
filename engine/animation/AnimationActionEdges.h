@@ -1,4 +1,4 @@
-// Opaque, genre-free named animation event edges. No gameplay authority.
+// Opaque, game-independent named animation event edges. No gameplay authority.
 #pragma once
 #include <algorithm>
 #include <cstdint>

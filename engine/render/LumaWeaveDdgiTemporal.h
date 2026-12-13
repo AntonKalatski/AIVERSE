@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiAtlas.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) DdgiTemporalUniforms {
@@ -8,13 +9,13 @@ struct alignas(16) DdgiTemporalUniforms {
 };
 static_assert(sizeof(DdgiTemporalUniforms)==48);
 inline std::string ddgiTemporalSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V4 float4
 #define U2 uint2
 #define FN static
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V4 vec4
 #define U2 uvec2
 #define FN
@@ -29,7 +30,7 @@ FN V4 ddgiBlend(V4 old,V4 fresh,V4 p,bool reset,bool visibility){
  if(visibility){result.x=clamp(result.x,0.0,1.0);result.y=clamp(result.y,result.x*result.x,1.0);}
  return result;
 }
-)S"+(metal?R"S(
+)S"+(metal?AIVERSE_MSL_SOURCE(R"S(
 struct U {uint4 extent,tile;float4 params;};
 kernel void ddgiTemporal(texture2d<float,access::write> dst [[texture(0)]],
  texture2d<float,access::read> history [[texture(4)]],
@@ -38,7 +39,7 @@ kernel void ddgiTemporal(texture2d<float,access::write> dst [[texture(0)]],
 #define OLD(p) history.read(p)
 #define NEW(p) fresh.read(p)
 #define STORE(p,v) dst.write(v,p)
-)S":R"S(
+)S"):R"S(
 layout(local_size_x=64) in;
 layout(binding=0,rgba16f) writeonly uniform image2D dst;
 layout(binding=4) uniform sampler2D historyAtlas;

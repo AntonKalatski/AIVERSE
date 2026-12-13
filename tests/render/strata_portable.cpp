@@ -2,6 +2,7 @@
 // Recording RHI verifies GLES3 index-only fallback and Vulkan shared pool;
 // the native Mac build will compile this target but execution is deferred.
 #include "engine/render/StrataPortableRender.h"
+#include "engine/render/SunVsmResidentRasterPolicy.h"
 #include "engine/render/LumaStrataCasterSource.h"
 #include "engine/render/Geometry.h"
 #include "engine/render/MacroReliefGpu.h"
@@ -25,13 +26,15 @@ public:
     gfx::DeviceInfo info_{};
     bool mdi_=false;
     bool healthy_=true, failNextIndex_=false;
-    uint64_t testFrameSerial_=0;
+    uint64_t testFrameSerial_=0,testSubmissionFence_=0,testCompletedFence_=0;
     uint32_t next_=1;
     uint32_t draws=0, allocs=0, releases=0;
     std::map<uint32_t,std::vector<uint8_t>> data_;
     std::string error_;
     const gfx::DeviceInfo& info() const override {return info_;}
     uint64_t frameSerial() const override {return testFrameSerial_;}
+    uint64_t gpuSubmissionFence() const override {return testSubmissionFence_;}
+    uint64_t gpuCompletedFence() const override {return testCompletedFence_;}
     const std::string& lastError() const override {return error_;}
     bool supportsMultiDrawIndirect() const override {return mdi_;}
     bool gpuHealthy() const override {return healthy_;}
@@ -61,6 +64,11 @@ public:
     }
     void destroyBuffer(gfx::BufferHandle h) override {
         if(data_.erase(h.id))++releases;
+    }
+    bool bufferInfo(gfx::BufferHandle h,gfx::BufferInfo& out)const override{
+        const auto it=data_.find(h.id);
+        if(it==data_.end())return false;
+        out={};out.logicalBytes=it->second.size();return true;
     }
     gfx::TextureHandle createTexture(const gfx::TextureDesc&) override{return {};}
     void updateTexture(gfx::TextureHandle,int,int,int,int,const void*,int) override {}
@@ -212,12 +220,101 @@ static void testBackend(gfx::Backend backend,bool mdi){
     AIVERSE_TEST_CHECK(staged.prepareModel(mat4::identity(),{},true,
                                renderModel,&error));
     AIVERSE_TEST_CHECK(renderModel.meshes[0].primitives.size()==2);
+    // Independent auxiliary selection must not invalidate the main view's
+    // CPU capture, mutate its frontier/debug publication or upload indices.
+    {
+        staged.setDebugCaptureEnabled(true);
+        PortableCpuIndexCapture mainCapture;
+        AIVERSE_TEST_CHECK(staged.prepareModel(mat4::identity(),{fine},false,
+            renderModel,&error,nullptr,0,nullptr,&mainCapture));
+        AIVERSE_TEST_CHECK(mainCapture.valid()&&mainCapture.indexCount()==6);
+        const auto primaryIndices=staged.capturedCpuIndices(renderModel,mat4::identity(),mainCapture,0,0);
+        AIVERSE_TEST_CHECK(primaryIndices.size()==3);
+        const auto primaryFirst=renderModel.meshes[0].primitives[0].firstIndex;
+        const auto primaryDebug=staged.debugSelection();
+        const auto before=staged.stats();
+        const auto allocations=dev.allocs,releases=dev.releases;
+        const auto bytes=dev.data_;
+        Model auxiliary;
+        AIVERSE_TEST_CHECK(staged.prepareResidentViewAlias(mat4::identity(),{coarse},false,auxiliary,&error));
+        AIVERSE_TEST_CHECK(auxiliary.vb==renderModel.vb&&auxiliary.ib==renderModel.ib&&
+            auxiliary.gpuFirstIndex==renderModel.gpuFirstIndex&&staged.ownsAlias(auxiliary));
+        AIVERSE_TEST_CHECK(auxiliary.meshes[0].primitives.size()==1&&
+            renderModel.meshes[0].primitives.size()==2&&
+            renderModel.meshes[0].primitives[0].firstIndex==primaryFirst);
+        AIVERSE_TEST_CHECK(staged.capturedCpuIndices(renderModel,mat4::identity(),mainCapture,0,0).data()==primaryIndices.data());
+        AIVERSE_TEST_CHECK(staged.debugSelection().size()==primaryDebug.size());
+        for(size_t k=0;k<primaryDebug.size();++k)
+            AIVERSE_TEST_CHECK(staged.debugSelection()[k].primitive==primaryDebug[k].primitive&&
+                staged.debugSelection()[k].node==primaryDebug[k].node);
+        AIVERSE_TEST_CHECK(!auxiliary.macroSurfaceRayStrataAliasCatalog);
+        const std::vector<PortablePassView> views{coarse};
+        const auto world=mat4::identity();
+        AIVERSE_TEST_CHECK(!staged.prepareResidentViewPacket(9,world,views,false,&error));
+        dev.testSubmissionFence_=12;dev.testCompletedFence_=11;
+        auto packet=staged.prepareResidentViewPacket(9,world,views,false,&error);
+        AIVERSE_TEST_CHECK(packet&&packet->view()==9&&packet->fence()==12&&
+            packet->matches(dev,9,world,views,false)&&packet->model().ib==auxiliary.ib);
+        AIVERSE_TEST_CHECK(!packet->matches(dev,10,world,views,false)&&
+            !packet->matches(dev,9,world,views,true)&&
+            !packet->matches(dev,9,mat4::translate({1,0,0}),views,false));
+        auto changed=views;changed[0].width++;
+        AIVERSE_TEST_CHECK(!packet->matches(dev,9,world,changed,false));
+        changed=views;changed[0].viewProjection.m[0]=NAN;
+        AIVERSE_TEST_CHECK(!staged.prepareResidentViewPacket(9,world,changed,false,&error));
+        Recorder foreign(backend,mdi);foreign.testSubmissionFence_=12;
+        AIVERSE_TEST_CHECK(!packet->current(foreign));
+        const auto originalVB=original.vb;original.vb={originalVB.id+1000};
+        AIVERSE_TEST_CHECK(!packet->current(dev));original.vb=originalVB;
+        dev.testCompletedFence_=12;AIVERSE_TEST_CHECK(!packet->current(dev));
+        dev.testSubmissionFence_=13;AIVERSE_TEST_CHECK(!packet->current(dev));
+        packet.reset();
+        // Fence completion and CPU detachment are independent conditions.
+        // Ticket identity must not alias a later packet at a recycled address.
+        ResidentViewPacketPool pool(dev,2),tiny(dev,2,1),foreignPool(foreign,2);
+        auto a=staged.prepareResidentViewPacket(9,world,views,false,&error);
+        auto b=staged.prepareResidentViewPacket(10,world,views,false,&error);
+        auto spare=staged.prepareResidentViewPacket(11,world,views,false,&error);
+        AIVERSE_TEST_CHECK(a&&b&&spare&&tiny.adopt(spare)==0&&spare&&
+            foreignPool.adopt(spare)==0&&spare);
+        const auto first=pool.adopt(a),second=pool.adopt(b);
+        AIVERSE_TEST_CHECK(first&&second&&first!=second&&!a&&!b&&pool.size()==2&&
+            pool.records()>0&&pool.retainsSource(original));
+        AIVERSE_TEST_CHECK(pool.current(first)&&pool.current(second)&&pool.adopt(spare)==0&&spare);
+        AIVERSE_TEST_CHECK(pool.markCpuDetached(first)&&!pool.markCpuDetached(first)&&
+            !pool.current(first)&&pool.collect()==0);
+        dev.testCompletedFence_=13;
+        dev.healthy_=false;AIVERSE_TEST_CHECK(pool.collect()==0);dev.healthy_=true;
+        AIVERSE_TEST_CHECK(pool.collect()==1&&pool.size()==1&&pool.retainsSource(original)&&
+            !pool.current(second)&&pool.collect()==0);
+        AIVERSE_TEST_CHECK(pool.markCpuDetached(second)&&pool.collect()==1&&
+            pool.empty()&&pool.records()==0&&!pool.retainsSource(original));
+        AIVERSE_TEST_CHECK(pool.adopt(spare)==0&&spare);
+        spare.reset();dev.testSubmissionFence_=14;
+        auto next=staged.prepareResidentViewPacket(9,world,views,false,&error);
+        const auto third=pool.adopt(next);
+        AIVERSE_TEST_CHECK(third>second&&!pool.current(first)&&pool.current(third));
+        AIVERSE_TEST_CHECK(pool.markCpuDetached(third)&&pool.collect()==0);
+        dev.testCompletedFence_=14;AIVERSE_TEST_CHECK(pool.collect()==1&&pool.empty());
+        dev.testSubmissionFence_=dev.testCompletedFence_=0;
+        AIVERSE_TEST_CHECK(!staged.prepareResidentViewAlias(mat4::identity(),{},false,auxiliary,&error));
+        AIVERSE_TEST_CHECK(!staged.prepareResidentViewAlias(mat4::identity(),{fine},false,original,&error));
+        AIVERSE_TEST_CHECK(auxiliary.meshes[0].primitives.size()==1);
+        AIVERSE_TEST_CHECK(staged.stats().drawPreparations==before.drawPreparations&&
+            staged.stats().fallbackPreparations==before.fallbackPreparations&&
+            staged.stats().selectedClusters==before.selectedClusters&&
+            staged.stats().forcedFinest==before.forcedFinest);
+        AIVERSE_TEST_CHECK(dev.allocs==allocations&&dev.releases==releases&&dev.data_==bytes);
+        AIVERSE_TEST_CHECK(staged.capturedCpuIndices(renderModel,mat4::identity(),mainCapture,0,0).size()==3);
+        staged.setDebugCaptureEnabled(false);
+    }
     // A source Model can be reuploaded without an explicit revision bump.
     // Dedicated and pooled sidecars must refuse old VB/IB identities and
     // old page offsets, leaving the current output alias unchanged.
     const auto savedVB=original.vb;
     original.vb=gfx::BufferHandle{savedVB.id+1000};
     AIVERSE_TEST_CHECK(!staged.validFor(original));
+    AIVERSE_TEST_CHECK(!staged.prepareResidentViewAlias(mat4::identity(),{fine},false,renderModel,&error));
     AIVERSE_TEST_CHECK(!staged.prepareModel(mat4::identity(),{fine},false,
                                 renderModel,&error));
     AIVERSE_TEST_CHECK(renderModel.meshes[0].primitives.size()==2);
@@ -343,6 +440,9 @@ static void testStreamedPortable(gfx::Backend backend) {
     AIVERSE_TEST_CHECK(!staged.stage(dev,source,asset,&error,23));
     AIVERSE_TEST_CHECK(staged.stage(dev,source,asset,&error,48));
     AIVERSE_TEST_CHECK(staged.streamingEnabled());
+    Model refusedAuxiliary;
+    AIVERSE_TEST_CHECK(!staged.prepareResidentViewAlias(mat4::identity(),{fine},false,refusedAuxiliary,&error));
+    AIVERSE_TEST_CHECK(!refusedAuxiliary.vb.valid());
     AIVERSE_TEST_CHECK(staged.stats().residentIndexBytes==24);
     const auto rootBuffer=staged.indexBuffer();
     Model alias;
@@ -683,6 +783,10 @@ static void testCompactedCasterCapture(){
     PortableSource staged;staged.setCompactSelection(true);
     std::string error;AIVERSE_TEST_CHECK(staged.stage(dev,source,asset,&error));
     AIVERSE_TEST_CHECK(staged.compactSelection());
+    Model refusedAuxiliary;
+    const PortablePassView auxiliaryPass{mat4::identity(),800,600,true,1.f};
+    AIVERSE_TEST_CHECK(!staged.prepareResidentViewAlias(mat4::identity(),{auxiliaryPass},false,refusedAuxiliary,&error));
+    AIVERSE_TEST_CHECK(!refusedAuxiliary.vb.valid());
     // The compressed immutable store is the actual compact upload source.
     asset.primitives[0].geometry.indices.clear();
     PortableCompactBuffer compact;
@@ -710,7 +814,162 @@ static void testCompactedCasterCapture(){
     dev.destroyBuffer(source.vb);dev.destroyBuffer(source.ib);
     AIVERSE_TEST_CHECK(dev.data_.empty());
 }
+static void testExactResidentReceiverReceipt(){
+    for(bool wrongWinding:{false,true}){
+        Recorder dev(gfx::Backend::Metal,false);
+        Model source=makeModel();source.uploadPrepared=true;
+        auto asset=makeAsset();
+        if(wrongWinding)std::swap(asset.primitives[0].geometry.indices[6],
+                                  asset.primitives[0].geometry.indices[7]);
+        PortableSource staged;
+        staged.prepareSunVsmLeafProof(source,asset);
+        gfx::BufferDesc desc{};desc.type=gfx::BufferType::Vertex;
+        desc.size=source.vertices.size()*sizeof(ModelVertex);desc.data=source.vertices.data();
+        source.vb=dev.createBuffer(desc);desc.type=gfx::BufferType::Index;
+        desc.size=source.indices.size()*sizeof(uint32_t);desc.data=source.indices.data();
+        source.ib=dev.createBuffer(desc);
+        std::string error;AIVERSE_TEST_CHECK(staged.stage(dev,source,asset,&error));
+        dev.testSubmissionFence_=5;dev.testCompletedFence_=4;
+        const auto world=mat4::identity();
+        const std::vector<PortablePassView> passes{{mat4::identity(),800,600,true,1.f}};
+        auto packet=staged.prepareResidentViewPacket(9,world,passes,true,&error);
+        AIVERSE_TEST_CHECK(packet&&packet->matches(dev,9,world,passes,true));
+        AIVERSE_TEST_CHECK(packet->matchesExactReceiver(dev,source,9,world,world,800,600,true)==!wrongWinding);
+        AIVERSE_TEST_CHECK(!packet->matchesExactReceiver(dev,source,10,world,world,800,600,true)&&
+            !packet->matchesExactReceiver(dev,source,9,world,world,801,600,true)&&
+            !packet->matchesExactReceiver(dev,source,9,world,world,800,600,false));
+        auto coarse=staged.prepareResidentViewPacket(9,world,passes,false,&error);
+        AIVERSE_TEST_CHECK(coarse&&!coarse->matchesExactReceiver(dev,source,9,world,world,800,600,true));
+        // A post-upload call must not replace the live pre-upload proof.
+        staged.prepareSunVsmLeafProof(source,asset);
+        AIVERSE_TEST_CHECK(packet->matchesExactReceiver(dev,source,9,world,world,800,600,true)==!wrongWinding);
+        source.markMaterialChanged();
+        AIVERSE_TEST_CHECK(!packet->matchesExactReceiver(dev,source,9,world,world,800,600,true));
+        packet.reset();coarse.reset();staged.shutdown(dev);
+        dev.destroyBuffer(source.vb);dev.destroyBuffer(source.ib);
+        AIVERSE_TEST_CHECK(dev.data_.empty());
+    }
+}
+
+static void testCoarseResidentReceiverReceipt(){
+    for(bool foreignParent:{false,true}){
+        Recorder dev(gfx::Backend::Metal,false);
+        Model source=makeModel();
+        source.vertices.resize(6);
+        source.vertices[4].pos={0,0,.4f};
+        source.vertices[5].pos={.1f,0,.4f}; // not part of original primitive
+        source.indices={0,1,4,1,3,4,3,2,4,2,0,4};
+        auto& p=source.meshes[0].primitives[0];
+        p.indexCount=12;p.vertexCount=6;source.finalize();source.uploadPrepared=true;
+        auto asset=makeAsset();auto& g=asset.primitives[0].geometry;
+        g.indices={0,1,2,1,3,2,0,1,4,1,3,4,3,2,4,2,0,4};
+        if(foreignParent)g.indices[0]=5;
+        g.nodes[1].firstIndex=6;g.nodes[1].indexCount=6;
+        g.nodes[2].firstIndex=12;g.nodes[2].indexCount=6;
+        PortableSource staged;staged.prepareSunVsmLeafProof(source,asset);
+        gfx::BufferDesc desc{};desc.type=gfx::BufferType::Vertex;
+        desc.size=source.vertices.size()*sizeof(ModelVertex);desc.data=source.vertices.data();
+        source.vb=dev.createBuffer(desc);desc.type=gfx::BufferType::Index;
+        desc.size=source.indices.size()*sizeof(uint32_t);desc.data=source.indices.data();
+        source.ib=dev.createBuffer(desc);
+        std::string error;AIVERSE_TEST_CHECK(staged.stage(dev,source,asset,&error));
+        dev.testSubmissionFence_=6;dev.testCompletedFence_=5;
+        const auto world=mat4::identity();
+        const std::vector<PortablePassView> coarse{{world,800,600,true,10000.f}},
+            fine{{world,800,600,true,.01f}};
+        auto packet=staged.prepareResidentViewPacket(9,world,coarse,false,&error);
+        AIVERSE_TEST_CHECK(packet&&packet->model().meshes[0].primitives.size()==1);
+        AIVERSE_TEST_CHECK(packet->matchesCoarseReceiver(dev,source,9,world,world,800,600,true)==!foreignParent);
+        AIVERSE_TEST_CHECK(!packet->matchesExactReceiver(dev,source,9,world,world,800,600,true));
+        AIVERSE_TEST_CHECK(packet->matchesCoarseReceiverRaster(dev,packet->model(),9,world,800,600,true)==!foreignParent);
+        AIVERSE_TEST_CHECK(!packet->matchesCoarseReceiverRaster(dev,source,9,world,800,600,true)&&
+            !packet->matchesCoarseReceiverRaster(dev,packet->model(),10,world,800,600,true)&&
+            !packet->matchesCoarseReceiverRaster(dev,packet->model(),9,world,801,600,true)&&
+            !packet->matchesCoarseReceiverRaster(dev,packet->model(),9,world,800,600,false));
+        if(!foreignParent)AIVERSE_TEST_CHECK(packet->originalTriangles()==4&&packet->selectedTriangles()==2);
+        auto exact=staged.prepareResidentViewPacket(9,world,fine,true,&error);
+        AIVERSE_TEST_CHECK(exact&&exact->matchesExactReceiver(dev,source,9,world,world,800,600,true));
+        auto noSaving=staged.prepareResidentViewPacket(9,world,fine,false,&error);
+        AIVERSE_TEST_CHECK(noSaving&&!noSaving->matchesCoarseReceiver(dev,source,9,world,world,800,600,true));
+        AIVERSE_TEST_CHECK(!packet->matchesCoarseReceiver(dev,source,10,world,world,800,600,true));
+        dev.testCompletedFence_=6;
+        AIVERSE_TEST_CHECK(!packet->matchesCoarseReceiver(dev,source,9,world,world,800,600,true));
+        AIVERSE_TEST_CHECK(!packet->matchesCoarseReceiverRaster(dev,packet->model(),9,world,800,600,true));
+        packet.reset();exact.reset();noSaving.reset();staged.shutdown(dev);
+        dev.destroyBuffer(source.vb);dev.destroyBuffer(source.ib);
+        AIVERSE_TEST_CHECK(dev.data_.empty());
+    }
+}
+
+static void testResidentBenchmarkPolicy(){
+    using S=SunVsmResidentSelection;
+    for(bool fixed:{false,true})for(bool checked:{false,true})
+        for(bool resident:{false,true})for(bool experiment:{false,true}){
+            const auto normal=sunVsmResidentBenchmarkPolicy(fixed,checked,resident,experiment,"","");
+            AIVERSE_TEST_CHECK(normal.selection==S::ExactOnly&&!normal.refused);
+            const auto diagnostic=sunVsmResidentBenchmarkPolicy(fixed,checked,resident,experiment,"directional","8");
+            if(fixed&&checked&&resident&&experiment)
+                AIVERSE_TEST_CHECK(diagnostic.selection==S::PreferCoarseDirectional&&!diagnostic.refused&&diagnostic.errorPixels==8.f);
+            else AIVERSE_TEST_CHECK(diagnostic.selection==S::ExactOnly&&diagnostic.refused);
+        }
+    AIVERSE_TEST_CHECK(sunVsmResidentBenchmarkPolicy(true,true,true,true,"conventional","").selection==
+        S::PreferCoarseConventional);
+    for(auto invalid:{"0","-1","nan","65","1.5","8junk"," 8"})
+        AIVERSE_TEST_CHECK(sunVsmResidentBenchmarkPolicy(true,true,true,true,"directional",invalid).refused);
+    AIVERSE_TEST_CHECK(sunVsmResidentBenchmarkPolicy(true,true,true,true,"on","8").refused);
+    AIVERSE_TEST_CHECK(sunVsmResidentBenchmarkPolicy(true,true,true,true,"off","bad").selection==S::ExactOnly);
+}
+static void testResidentRasterRoles(){
+    using Role=SunVsmResidentRasterRole;
+    for(int phase=0;phase<=4;++phase)for(bool main:{false,true})
+        for(bool aux:{false,true})for(bool capture:{false,true}){
+            const auto allows=[&](Role role){
+                return sunVsmResidentRasterAllowed(role,phase,main,aux,capture);
+            };
+            AIVERSE_TEST_CHECK(allows(Role::Ordinary));
+            const bool original=allows(Role::OriginalShadowAndAuxiliary);
+            const bool coarse=allows(Role::CameraReceiver);
+            AIVERSE_TEST_CHECK(!(original&&coarse));
+            if(phase==0)AIVERSE_TEST_CHECK(original&&!coarse);
+            else if(phase==1&&main&&(!aux||capture))AIVERSE_TEST_CHECK(!original&&coarse);
+            else if(phase==1&&!main&&aux)AIVERSE_TEST_CHECK(original&&!coarse);
+            else AIVERSE_TEST_CHECK(!original&&!coarse);
+        }
+}
+
+static void testResidentRasterPassAccounting(){
+    using P=SunVsmResidentRasterPass;using R=SunVsmResidentRasterRole;
+    const auto pass=[](int phase,bool main,bool aux,bool far=false,bool probe=false,
+                       bool mirror=false,bool material=false,bool surface=false){
+        return sunVsmResidentRasterPass(phase,main,aux,far,probe,mirror,material,surface);
+    };
+    AIVERSE_TEST_CHECK(pass(0,true,false)==P::SunNear);
+    AIVERSE_TEST_CHECK(pass(0,true,true,true)==P::SunFar);
+    AIVERSE_TEST_CHECK(pass(0,true,true)==P::Spot);
+    AIVERSE_TEST_CHECK(pass(0,false,true,false,true)==P::ProbeShadow);
+    AIVERSE_TEST_CHECK(pass(1,false,true)==P::WaterReflection);
+    AIVERSE_TEST_CHECK(pass(1,false,true,false,false,true)==P::PlanarMirror);
+    AIVERSE_TEST_CHECK(pass(1,false,true,false,true)==P::ProbeColour);
+    AIVERSE_TEST_CHECK(pass(1,true,false)==P::Camera);
+    AIVERSE_TEST_CHECK(pass(1,true,true,false,false,false,true)==P::MaterialReceiver);
+    AIVERSE_TEST_CHECK(pass(1,true,true,false,false,false,false,true)==P::SurfaceReceiver);
+    AIVERSE_TEST_CHECK(pass(2,true,false)==P::Count&&pass(1,true,true)==P::Count);
+    SunVsmResidentRasterStats stats;
+    stats.record(R::Ordinary,P::Camera,20);
+    stats.record(R::OriginalShadowAndAuxiliary,P::SunNear,4);
+    stats.record(R::CameraReceiver,P::Camera,2);
+    stats.record(R::CameraReceiver,P::Count,1);
+    AIVERSE_TEST_CHECK(stats.originalTriangles[size_t(P::SunNear)]==4&&
+        stats.receiverTriangles[size_t(P::Camera)]==2&&
+        stats.originalTriangles[size_t(P::Camera)]==0&&stats.unexpectedPasses==1);
+}
+
 int main(){
+    testResidentBenchmarkPolicy();
+    testResidentRasterPassAccounting();
+    testResidentRasterRoles();
+    testCoarseResidentReceiverReceipt();
+    testExactResidentReceiverReceipt();
     testCompactedCasterCapture();
     testPortableReliefProvenance();
     testStreamingFrameTelemetryDelta();

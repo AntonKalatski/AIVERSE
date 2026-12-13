@@ -43,7 +43,7 @@ Do not put float lighting/GPU resources into deterministic simulation ECS.
 Generic attach/remove-component support is not implemented; do not invent tools.
 
 Validate actual stdio transport with `tests/editor/scene_entity_mcp.py`, using an
-external fixture/output directory on KINGSTON. Follow project per-stage handoffs.
+external fixture/output directory on BUILD_VOLUME. Follow project per-stage handoffs.
 
 
 ## Visual Scene picking

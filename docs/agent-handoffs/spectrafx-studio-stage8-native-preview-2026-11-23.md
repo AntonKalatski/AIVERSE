@@ -1,7 +1,7 @@
 ## Local Apple Metal acceptance reported by tester (2026-11-23)
 
 Tester provided the full final CTest output from
-`/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-test/build/spectrafx-preview`:
+`$HOME/Projects/AIVERSE-spectrafx-test/build/spectrafx-preview`:
 
 ```text
 Start 451: studio_spectrafx_preview

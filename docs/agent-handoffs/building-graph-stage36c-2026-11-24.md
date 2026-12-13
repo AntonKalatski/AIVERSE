@@ -4,4 +4,4 @@ Owner: Building Graph integration. Branch `integration/building-graph-stage36b-2
 
 Repository tree confirms canonical header `engine/systems/BuildingGen.h`; old same-directory include no longer exists. Fixed `libraries/include/aiverselib/systems/BuildingStyle.h` to include canonical path in 04d61eb64f7b972da373722d94dd3ffdc72586f3. Manifest records blocker at 8288d64c2dad84a19c673e74bf67e4751ed0f9df. No duplicate header, include-path workaround or gameplay changes. Source readback verified. No post-fix native compile, CTest, runtime, MCP or visual verification yet.
 
-Next: pull exact branch head on Mac, retain KINGSTON build directory, rerun `./run-tests.sh --quick`, review new build/test logs. No main merge before merged-tree gates pass.
+Next: pull exact branch head on Mac, retain BUILD_VOLUME build directory, rerun `./run-tests.sh --quick`, review new build/test logs. No main merge before merged-tree gates pass.

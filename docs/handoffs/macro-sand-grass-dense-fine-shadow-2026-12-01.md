@@ -78,8 +78,8 @@ cascade system and does not shadow the entire 46 m trail.
 ## Run on Mac from the existing checkout
 
     cd "$HOME"
-    K="/Volumes/KINGSTON"
-    [ -d "$K" ] || K="/Volumes/KINGSTON 1"
+    K="$BUILD_VOLUME"
+    [ -d "$K" ] || K="$BUILD_VOLUME"
     cd "$K/AIVERSE-macro-sand-grass"
     git fetch origin demo/macro-sand-grass-20261201
     git checkout --detach FETCH_HEAD
@@ -90,7 +90,7 @@ For native verification:
     bash demos/macro-sand-grass/run.command stills
     bash demos/macro-sand-grass/run.command shadows
 
-Output: KINGSTON/AIVERSE-builds/macro-sand-grass/{captures,shadow-captures,run.log}.
+Output: $BUILD_VOLUME/AIVERSE-builds/macro-sand-grass/{captures,shadow-captures,run.log}.
 Next: compile, run actual regressions, inspect the close/grazing leaf and
 sand captures, measure GPU time, check grass contact/penumbra quality.
 Do not merge until native evidence is green.

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoOwner.h"
 #include "LumaWeaveHybridAoComputeBackend.h"
 #include "LumaWeaveHybridSdfBvh.h"
@@ -270,7 +271,7 @@ inline std::string hybridAoSoftwareTraceMetal(bool instanced=false,bool alpha=fa
  const auto body=hybridAoSoftwareTraceBodyFor(alpha);if(body.empty())return {};
  return std::string(instanced?"#define AO_INSTANCED 1\n":"")+
   (alpha?"#define AO_ALPHA_CUTOUT 1\n":"")+(transmission?"#define AO_TRANSMISSION 1\n":"")+
-  (nativePrefix?"#define AO_NATIVE_PREFIX 1\n":"")+R"S(#include <metal_stdlib>
+  (nativePrefix?"#define AO_NATIVE_PREFIX 1\n":"")+AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -285,7 +286,7 @@ struct Instance{float4 i0,i1,i2,metrics;};
 #ifdef AO_ALPHA_CUTOUT
 struct AlphaTriangle{float4 uv01,uv2Alpha01,alpha2CutoffError;uint4 page;};
 #endif
-)S"+(alpha?hybridAoAlphaTraceMath:"")+R"S(
+)S")+(alpha?hybridAoAlphaTraceMath:"")+AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(const device Triangle* triangles [[buffer(0)]],const device Node* nodes [[buffer(1)]],
  const device Ray* rays [[buffer(2)]],device Evidence* outputs [[buffer(3)]],
 #ifdef AO_INSTANCED
@@ -300,7 +301,7 @@ kernel void cs_main(const device Triangle* triangles [[buffer(0)]],const device 
 #endif
  constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts,traversal=p.traversal;float4 originPadding=p.originPadding,settings=p.settings,transmissionSettings=p.transmissionSettings;
-)S"+body+"}";
+)S")+body+"}";
 }
 inline gfx::ComputeHandle createHybridAoSoftwareTrace(gfx::Device& dev,bool instanced=false,bool alpha=false,bool transmission=false,bool nativePrefix=false){
  if(nativePrefix&&(!instanced||alpha||transmission||!dev.info().rayTracingHardware||

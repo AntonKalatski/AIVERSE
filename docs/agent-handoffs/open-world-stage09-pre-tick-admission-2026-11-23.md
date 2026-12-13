@@ -54,7 +54,7 @@ CTest `actor_region_admission_test` is source-registered and includes:
 6. A queued (not-yet-executed) destination survives native save/reload and applies deterministically afterward.
 7. On non-async world-space maps a grouped arcade car with occupants moves together; overlapping individual occupant request is refused.
 
-**Actual execution:** NONE of these new integration assertions has been compiled/run on the user’s Mac/KINGSTON build volume. Source files were inspected through GitHub and accepted as commits. No `ctest`, `./run-tests.sh --quick`, real game capture, p95, memory profile or macOS build claim is supported. Keep PR Draft, W1 `partial`.
+**Actual execution:** NONE of these new integration assertions has been compiled/run on the user’s Mac/BUILD_VOLUME build volume. Source files were inspected through GitHub and accepted as commits. No `ctest`, `./run-tests.sh --quick`, real game capture, p95, memory profile or macOS build claim is supported. Keep PR Draft, W1 `partial`.
 
 ## Limitations requiring next stage
 
@@ -88,7 +88,7 @@ CTest `actor_region_admission_test` is source-registered and includes:
 
 ## Next agent steps — W1.10
 
-1. **Before more features**, fetch current `main` and staged branch, reconcile differences, compile all W1 CTests in the required writable `/Volumes/KINGSTON/AIVERSE-builds/...` macOS workspace. Run the new `actor_region_admission_test` and all previous W1 tests, then `./run-tests.sh --quick`. Record exact compile/log failures and SHA. The tests are written, not yet known to pass.
+1. **Before more features**, fetch current `main` and staged branch, reconcile differences, compile all W1 CTests in the required writable `$BUILD_VOLUME/AIVERSE-builds/...` macOS workspace. Run the new `actor_region_admission_test` and all previous W1 tests, then `./run-tests.sh --quick`. Record exact compile/log failures and SHA. The tests are written, not yet known to pass.
 2. Fix any differences in `ActorHost::readyToStep`, async streaming failure retry, or tiered collision/nav coverage exposed by these real CTests.
 3. Route authoritative physics/teleport/vehicle controller movements through the same admission boundary (including typed vehicles) and prove no commands/RNG/tick change on denied destination.
 4. Replace full-scan region reconciliation with per-entity ECS changes, stable region index and bounded persistence journaling.

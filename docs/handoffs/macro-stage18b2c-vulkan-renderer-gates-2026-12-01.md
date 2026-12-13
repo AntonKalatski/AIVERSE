@@ -32,9 +32,9 @@ ctest --test-dir /path/to/external/macro-vulkan -C Release -R '^macro_renderer(_
 
 ## Next Mac full focused run
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-macro-stage18
+cd $BUILD_VOLUME/AIVERSE-macro-stage18
 git pull --ff-only origin feature/macro-microgeometry-20261130
-python3 tools/macro/acceptance.py /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 --backend metal --jobs 8
+python3 tools/macro/acceptance.py $BUILD_VOLUME/AIVERSE-builds/macro-stage18 --backend metal --jobs 8
 ```
 
 ## Changed paths

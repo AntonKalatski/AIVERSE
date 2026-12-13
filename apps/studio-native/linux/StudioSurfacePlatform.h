@@ -70,6 +70,11 @@ public:
                                const std::string& discardLabel) override {
         return confirmStudioDiscard(parentWindow(), title, message, discardLabel);
     }
+    int chooseAction(const std::string& title, const std::string& message,
+                     const std::vector<std::string>& actions) override {
+        return chooseStudioAction(parentWindow(), title, message, actions);
+    }
+    void requestClose() override { gtk_window_close(parentWindow()); }
 
     void chooseImportSources(const std::string& startDir, StudioPathSelection done) override {
         chooseStudioPaths(parentWindow(), GTK_FILE_CHOOSER_ACTION_OPEN, "Import into content",

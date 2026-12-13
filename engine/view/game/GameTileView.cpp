@@ -58,7 +58,7 @@ void Rts2DView::buildTiles(gfx::Device& dev, const MapGrid& grid, float lh) {
         if (!has) shown.terrain[size_t(i)] = uint8_t(d);
     }
     const float tw = float(ts.tileW) / float(nextAtlas.width), th = float(ts.tileH) / float(nextAtlas.height);
-    const float insetX = 0.5f / float(nextAtlas.width), insetY = 0.5f / float(nextAtlas.height); // Kingston: clamp bilinear footprint to tile texel centres
+    const float insetX = 0.5f / float(nextAtlas.width), insetY = 0.5f / float(nextAtlas.height); // clamp bilinear footprint to tile texel centres
     auto uvOf = [&](int tile) {
         float u = float(tile % ts.columns) * tw, v = float(tile / ts.columns) * th;
         return float4{u + insetX, v + insetY, u + tw - insetX, v + th - insetY};

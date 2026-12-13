@@ -13,6 +13,7 @@ MARKUP in a Debug build hands the marked frame, the comment and the scene contex
 - The device is on the **same Wi-Fi/LAN** as that computer. **Mobile data does not work.** Guest Wi-Fi and networks with client/AP isolation block it, so do VPNs (on the phone or the computer) and corporate firewalls.
 - **Port**: TCP 8443 by default (`--port` / `AIVERSE_BRIDGE_PORT`). The computer's firewall must allow it (macOS asks once for Python: Allow; Windows: allow on Private networks).
 - **Certificate, first run**: the bridge creates a local certificate authority in its home folder and a server certificate for the computer's LAN address. Android Debug builds made with `--markup` (or `--bridge-ca`) trust that CA through a network security config in the **debug source set only** (`debug-overrides`); Release has none. Desktop Debug builds use the OS trust store: trust `ca.pem` from the bridge home once (macOS: Keychain Access, add to login keychain and set "Always Trust"; Windows: `certutil -user -addstore Root ca.pem`; Linux: your distribution's CA tool). iOS/Web need the same one-time trust on that device.
+- **Phone over USB (`adb reverse`)**: the bridge also listens on this computer's loopback (`127.0.0.1`, same certificate), so `adb reverse tcp:8443 tcp:8443` reaches it without `--bind 0.0.0.0`. `run_bridge.py pair --android <id> --usb` sets up the reverse itself and gives the phone `https://127.0.0.1:8443`; without `--usb` an existing reverse of the bridge port is detected. `aiversebuild --markup --install` always uses `--usb`, so the phone pairs over the cable even when it is not on the computer's Wi-Fi (falls back to the LAN address if adb reverse fails). The reverse lasts until the cable is unplugged; after that the saved session points at 127.0.0.1, so pair again (Wi-Fi) or plug in.
 - Python 3.10+ and `openssl` (macOS/Linux have it; on Windows Git for Windows ships it, or `pip install cryptography`). The MCP SDK for the agent side (`tools/agent_bridge/requirements.txt`) is installed by the launcher into a private venv on first run (needs internet once).
 
 ### Start, pair, send
@@ -20,7 +21,7 @@ MARKUP in a Debug build hands the marked frame, the comment and the scene contex
 1. **Start the bridge**: double-click `tools/agent_bridge/start-bridge.command` (macOS; `start-bridge.sh` on Linux, `start-bridge.cmd` on Windows) or run
    `python3 tools/agent_bridge/run_bridge.py start --project "$PROJECT_ROOT"`.
    It prints the bridge address (`https://<LAN address>:8443`), an 8-character **pairing code** (`ABCD-2345`, single use, 5 minutes), the network checklist and the CA fingerprint. `run_bridge.py pair` prints a new code; `run_bridge.py status` checks reachability.
-2. **Build** the Debug app against it: `aiversebuild --project "$PROJECT_ROOT" --target android --markup --config Debug` (`run_bridge.py build-args` prints the explicit `--bridge-origin/--bridge-build/--bridge-project/--bridge-ca` flags). The build id is the engine checkout's commit; restart the bridge after switching checkouts.
+2. **Build** the Debug app against it: `aiversebuild --project "$PROJECT_ROOT" --target android --markup --config Debug` (`run_bridge.py build-args` prints the explicit `--bridge-origin/--bridge-build/--bridge-project/--bridge-ca` flags). The build id is the engine checkout's commit; restart the bridge after switching checkouts. A bridge started with `run_bridge.py --home DIR` needs `--bridge-home DIR` (or `AIVERSE_BRIDGE_HOME=DIR`) on the build too.
 3. **Connect the agent** (MCP, stdio, credential stays in a private file): the bridge writes `mcp.json` into its home. Claude Code: `claude mcp add-json aiverse-bridge "$(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))["mcpServers"]["aiverse-bridge"]))' "$BRIDGE_HOME/mcp.json")"`, or pass `--mcp-config "$BRIDGE_HOME/mcp.json"`. Other MCP clients: use the same command and arguments.
 4. **Pair** on the device: open the game, tap MARKUP, open "Agent Bridge (Send to Agent)", check the bridge address, type the code, tap Pair.
 5. **Send**: mark the frame, write what is wrong, tap **Send to Agent** (the primary button once paired; Copy/Save are under "More"). The status shows "Sent ... Waiting for the agent"; the agent's proposal and its short note appear inline by themselves.
@@ -49,6 +50,16 @@ TLS 1.2+ with the local CA; server certificate re-issued when the LAN address ch
 ### Remote HTTPS host (later)
 
 The device origin is configurable (`--bridge-origin`, or the "Bridge address" field before pairing), so a cloud VM or private tunnel with a real certificate can run `gateway.py` the same way; then no `--bridge-ca` is needed, and cloud agents (including scheduled tasks) could reach it. Not deployed or verified; keep LAN as the default.
+
+## Pairing without typing a code
+
+Since 2026-12-13 (user request: "Оно не может само?"), a Debug build pairs by itself when whoever installs or starts it hands it a single-use code. Typing the code in MARKUP -> Agent Bridge -> Pair still works as the fallback.
+
+- **Studio and aiversebuild**: in the Studio Build window pick the Android target, Debug, tick **MARKUP: Send to Agent** and **Install and run on the connected phone**; or `aiversebuild <project> --target android --config Debug --markup --install` (MCP `build_start` with `markup` and `install`). After the APK is built it is installed with `adb install -r`, a code is handed over as below and the app starts already paired. If no phone is connected, the install step stops with the adb message; if the bridge is not running, the app is installed and started and says so in the build log: type the code in MARKUP then.
+- **Desktop**: `python3 tools/agent_bridge/run_bridge.py launch -- <game executable> [args]` creates a code and starts the game with it in `AIVERSE_BRIDGE_PAIR_CODE`. The game pairs at startup and removes the variable from its environment.
+- **Phone (Android Debug build)**: `python3 tools/agent_bridge/run_bridge.py pair --android <app id> --launch [--serial S] [--origin https://127.0.0.1:8443]` writes the code with `adb shell run-as` into the app's private `files/agent-bridge/pair-code` (stdin, never a command line) and starts the app. The game reads and deletes the file on launch. Line 2 of the file is an optional bridge origin, for USB over `adb reverse`. `aiversebuild --markup` prints this command after an Android build.
+- **Next launches**: after pairing, the device session (origin, session, device token, expiry, build, project) is kept in the app's private user data, `agent-bridge/device.json` (owner-only permissions), and restored at the next start. It is dropped when it expires, when the build or project differs, when the user presses Disconnect, or when the bridge answers 401 (unknown or replaced token). A fresh launch code always wins over a saved session.
+- **Security**: nothing changes on the network side. Every device request still needs a device token that only a single-use, short-lived code can mint. The code reaches the device only through the launcher's own process environment or `run-as`, which works only for a debuggable build on a device the developer has connected. Release builds have no bridge client unless built with MARKUP in Release.
 
 ## Stage 1 implemented source
 
@@ -222,6 +233,10 @@ Existing program-effect/graph-effect targets can author 2..8-key scalar curve ex
 
 ## Stage 25 — Legacy deterministic GPU curves
 Compatible graph-effect candidates may include deterministic sizeOverLife, color and drag curves. CPU-compatible LUT and drag sampling, immutable per generation, existing validation and paused rollback. Random/emitter-time birth curves remain unsupported. See LivePatch Stage 24; native acceptance pending.
+
+
+## LivePatch Stage 49 — entity effects layer
+MARKUP lists `fx-entities {"version","spectraFx"}` with the effect names in use. `propose_patch` with Kind Effect and target `fx-entities` replaces the live layer read after rules and map (add, replace or remove object effects); same authenticated paused preview, accept and rollback. See docs/livepatch.md "Stage 49".
 
 
 ## Stage 26 — PRISMA scalar/RGB proposals

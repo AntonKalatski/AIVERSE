@@ -37,7 +37,7 @@ Change aggregate loop from `for quality in ("off","high"):` to `("off","on")`, a
 Use **the existing Stage127 worktree and captured raw CSVs**:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage127 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage127 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage127-analyze.py \
   > tools/batching-stage127-analyze.py || exit 1

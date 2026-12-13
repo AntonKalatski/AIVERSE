@@ -32,7 +32,7 @@ The runner now sets a per-run `CURRENT_LOG`, installs a Bash `ERR` trap, and on 
 Before any further GPU work, the simplest action is to inspect the **existing** failed log (without rebuilding or running the GPU test):
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage111 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage111 || exit 1
 ls -td build/batching-stage111/captures/capture-* | head -5
 latest=$(find build/batching-stage111/captures -name '2048-direct.log' -type f -print | sort | tail -1)
 echo "Log: $latest"

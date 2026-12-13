@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-12-markup-lua-to-cpp",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "MARKUP: правка логики в Lua переносится в C++",
+  "summary": "Когда агент поправил логику через Lua-близнеца на паузе, за ним числится перенос той же правки в C++. В сборку правка уходит только вместе с C++ и с пройденной проверкой совпадения по тикам.",
+  "body": [
+    "После Accept правка lua:<id> получает состояние «нужен перенос в C++». Агент правит C++-модуль, запускает проверку паритета близнеца и C++ (не меньше 300 тиков без расхождений) и записывает перенос. Перенос в следующую сборку без этой проверки отказывается."
+  ],
+  "status": "done",
+  "verified": "Linux: полный цикл — правка lua:reinforce принята на паузе, неправильный C++-перенос разошёлся на первом тике, правильный совпал 600 тиков, перенос собран настоящей сборкой; тесты моста.",
+  "limits": "Mac и телефоны не проверялись.",
+  "branch": "claude/project-thread-c97vtr",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-lua-to-cpp/lua-twin-proposal.png",
+      "caption": "Предложение агента: логика через Lua-близнеца, C++ следом",
+      "captionEn": "The agent's proposal: logic through the Lua twin, C++ next"
+    }
+  ],
+  "links": [
+    {
+      "title": "LivePatch",
+      "href": "docs/livepatch.md"
+    },
+    {
+      "title": "Native modules",
+      "href": "docs/native-modules.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "MARKUP: a logic edit in Lua is ported to C++",
+  "summaryEn": "When the agent fixes logic through a Lua twin on pause, it owes the same edit in C++. The edit reaches a build only together with the C++ and a passing per-tick parity check.",
+  "bodyEn": [
+    "After Accept a lua:<id> edit gets the state \"C++ port required\". The agent edits the C++ module, runs the twin vs C++ parity check (at least 300 ticks with no divergence) and records the port. Carrying it into the next build without that check is refused."
+  ],
+  "verifiedEn": "Linux: the full loop — a lua:reinforce edit accepted on pause, a wrong C++ port diverged at tick 1, the right one matched for 600 ticks, the port built with a real build; bridge tests.",
+  "limitsEn": "Mac and phones were not checked."
+}

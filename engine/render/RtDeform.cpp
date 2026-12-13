@@ -1,4 +1,5 @@
 // RtDeform: pose buffers + the compute pass that writes them (see RtDeform.h).
+#include "engine/gfx/MetalShaderSource.h"
 #include "RtDeform.h"
 #include "Model.h"
 #include "RtDeformVisibilityValidation.h"
@@ -131,7 +132,7 @@ void main() {
 // Same kernel in MSL (NOT compiled on Linux: verify on a Mac). Bindings: pose out [[buffer(0)]],
 // params [[buffer(1)]], source stream [[buffer(2)]] (offset in words in a.x), uniforms
 // [[buffer(8)]], baked texture(0), morph texture(1).
-const char* kMsl = R"(
+const char* kMsl = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct RtdU { uint4 a; uint4 b; uint4 c; float4 d; uint4 e; };
@@ -217,7 +218,7 @@ kernel void cs_main(device uint* o [[buffer(0)]], device const float4* P [[buffe
     o[base + 8u] = as_type<uint>(t.x); o[base + 9u] = as_type<uint>(t.y); o[base + 10u] = as_type<uint>(t.z);
     o[base + 11u] = w[11]; o[base + 12u] = w[12]; o[base + 13u] = w[13]; o[base + 14u] = w[14];
 }
-)";
+)");
 
 } // namespace
 

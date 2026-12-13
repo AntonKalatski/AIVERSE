@@ -15,7 +15,7 @@
 
 #include "engine/gfx/Gfx.h"
 #include "engine/platform/Platform.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiCoverage.h"
 #endif
 
@@ -24,6 +24,8 @@ namespace Rml { class Context; class ElementDocument; }
 typedef struct lua_State lua_State;
 
 namespace aiverse::ui {
+
+class ScreenReader;
 
 class UiLayer {
 public:
@@ -47,7 +49,7 @@ public:
     bool pointerHasAttribute(const char* name) const;   // the hovered element or an ancestor carries the attribute
     void update();   // layout + data bindings; call once per frame before render()
     void render();   // inside an active render pass, after the scene
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Draw once through the existing renderer and collect same-frame bounds.
     std::optional<markup::UiCoverage> renderMarkupCoverage(markup::FrameKey frame);
 #endif
@@ -65,6 +67,14 @@ public:
     Rml::Context* context() const;
     // Loads "engine/ui/<name>" (or the game's "ui/<name>" override). Returns null on error (logged).
     Rml::ElementDocument* loadDocument(const std::string& name);
+
+    // LivePatch Kind::Ui: an in-memory text for the UI content file "ui/<name>" that wins over the game's file
+    // and the engine default (documents, stylesheets, templates and Lua they load). Null text removes it.
+    // Reload the documents (after clearDocumentCaches) to see the change. Owner thread only.
+    void setFileOverlay(const std::string& path, std::shared_ptr<const std::string> text);
+    std::shared_ptr<const std::string> fileOverlay(const std::string& path) const;
+    bool readFile(const std::string& path, std::string& out) const;   // as documents read it (overlay first)
+    void clearDocumentCaches();   // RmlUi stylesheet/template caches, before a reload of edited documents
 
     // Exposes a texture owned by the caller to documents as <img src="#name"/> or
     // `decorator: image(#name)`. The caller may update its pixels every frame.
@@ -90,9 +100,29 @@ public:
     // loading documents. The caller owns the state and closes it after shutdown().
     void attachLua(lua_State* L);
 
+    // Localization (engine/i18n/README.md). A fallback font supplies glyphs the UI fonts lack (CJK,
+    // Arabic, Hebrew...), read from content once (path de-duplicates). While the direction is right to
+    // left every document (<body>) carries class "rtl", so stylesheets can mirror layouts; text lines
+    // are shaped and reordered by the font engine either way.
+    bool addFallbackFont(const std::string& path);
+    // Read only when text needs a code point no loaded font has (other languages' fonts for the picker).
+    void addLazyFallbackFont(const std::string& path);
+    void setTextDirection(bool rtl);
+    bool rightToLeft() const;
+    // Text that does not fit after layout: an element whose text is wider/taller than its box, or cut
+    // by an ancestor that clips (overflow hidden) or by the screen. For the localization fit check.
+    struct TextOverflow {
+        std::string document, element, text;   // element: tag#id.class path; text: what was laid out
+        float overflowX = 0, overflowY = 0;    // px beyond the box
+        bool clipped = false;                  // hidden by a clipping ancestor or the screen edge
+    };
+    std::vector<TextOverflow> textOverflows() const;
+
     float dpRatio() const;              // framebuffer pixels per dp
     bool textInputFocused() const;
     void toggleDebugger();              // RmlUi visual debugger (F8 in the client)
+    // Screen reader (engine/ui/UiScreenReader.h): off by default; the host sets its narrator and settings.
+    ScreenReader& screenReader();
 
     struct Impl;
 private:

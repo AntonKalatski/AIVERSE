@@ -1,0 +1,11 @@
+{
+  "sha": "8d5e794e95b7233b5125df74950c3af865341f37",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_core_test && \"$BUILD_ROOT\"/aiverse_video_player_test && python3 -B tests/video/video_ops.py \"$BUILD_ROOT\"/aiversemcp \"$BUILD_ROOT\"/aiverse_video_core_test && python3 -B tests/video/video_ffmpeg_interop.py \"$BUILD_ROOT\"/aiverse_video_core_test | tail -1 && python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . --feature-manifest docs/features/reel-video.json | tail -3 && python3 tools/skills/audit.py --strict && python3 tools/skills/catalog.py check && python3 tools/genre/check_engine_genre_free.py && (python3 tools/numeric/check_numeric_mode.py | grep -c \"engine/video\\|apps/editor/core/VideoOps\" | grep -qx 0 && echo \"numeric mode: no REEL files reported\")"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v2a-linux.log.txt",
+  "sha256": "c4f5b557f2c487177e3ed86ad8a8db2a17bb78052869e08cba37e962aa61778a"
+}

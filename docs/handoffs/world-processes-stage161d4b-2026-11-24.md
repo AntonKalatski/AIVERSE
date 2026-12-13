@@ -10,6 +10,6 @@ Base a253438bb4d918bd991996cd741885aee70f1ae8; delivery scope 116d214062739c85f6
 - apps/studio-web/src/types.ts and panels/PlanetForestPanel.tsx: additional snapshot fields and inspector values. Existing authoring/native APIs and persistence unchanged.
 - docs/devlog/systems.json: in-progress.
 
-Evidence: Git source changes committed, source inspection only. C++ build, TypeScript, CTest, Metal capture, actual root exposure/physical pose acceptance, budget/performance and MCP coverage NOT RUN; remote edits, no KINGSTON Mac environment. No main merge or release. No screenshots or production-ready claim.
+Evidence: Git source changes committed, source inspection only. C++ build, TypeScript, CTest, Metal capture, actual root exposure/physical pose acceptance, budget/performance and MCP coverage NOT RUN; remote edits, no BUILD_VOLUME Mac environment. No main merge or release. No screenshots or production-ready claim.
 
 Next Stage 161D4c: actual PHYSIS wind/season owner routing for live plant presentation, texture refresh and better fallen bark representation as applicable; then integrated verification and MCP/feature gate. Partial foliage density, runtime terrain display parity, live per-body sampling, and continuous drag remain open. 

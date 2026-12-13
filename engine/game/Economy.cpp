@@ -1,6 +1,6 @@
 // Economy: resources (stock / flow / capacity), supply and upkeep, resource fields, production
 // queues (units, research, sidebar structures, larva charges, in-place upgrades), construction,
-// squads reinforcement and Mushroom Wars style garrisons.
+// squads reinforcement and garrisons.
 #include "Internal.h"
 #include "engine/mechanics/FixedRegeneration.h"
 #include <algorithm>
@@ -9,7 +9,7 @@ namespace aiverse::game {
 using namespace detail;
 
 namespace {
-// Progressive cost (Total Annihilation): pay `cost * step` now. When short of a resource the step
+// Progressive cost: pay `cost * step` now. When short of a resource the step
 // shrinks to what can be afforded. Returns the step actually achieved.
 Fixed payProgressive(const Rules& rules, PlayerEconomy& eco, const std::vector<Amount>& cost, Fixed step) {
     if (step.raw <= 0) return Fixed{};
@@ -77,7 +77,7 @@ void GameCore::sysEconomy(Simulation& sim) {
     for (size_t pi = 1; pi < gs.players.size(); ++pi) {
         auto& p = gs.players[pi];
         p.supplyCap = fxMin(p.supplyCap, rules_.supplyCap);
-        // upkeep: gathering yields less with a large army (Warcraft III)
+        // upkeep: gathering yields less with a large army
         p.gatherMult = kOne;
         for (auto& tier : rules_.upkeep) if (p.supplyUsed >= tier.supply) p.gatherMult = tier.gatherMult;
         // capacity (power): shortage slows production and disables tagged objects
@@ -129,7 +129,7 @@ void GameCore::sysFields(Simulation& sim) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     const Fixed dt = sim.dt() * int64_t(kEvery);
-    // regrowth of existing fields (Red Alert ore, Dune spice blooms)
+    // regrowth of existing fields (ore, spice blooms)
     bool anyRegrow = false;
     for (auto& rd : rules_.resources) if (rd.field && rd.fieldRegrow.raw > 0) anyRegrow = true;
     if (anyRegrow) {
@@ -246,7 +246,7 @@ void GameCore::sysProduction(Simulation& sim) {
             continue;
         }
         if (nt.structure) {
-            // sidebar construction (Red Alert / C&C): the structure waits to be placed
+            // sidebar construction: the structure waits to be placed
             p.ready = type;
             eco.typeCountAll[type]--; // counted again by spawn() when placed
             sim.emit({kEvReadyToPlace, d.owner, d.producer, kNullEntity, type, w.get<Transform>(d.producer).pos});
@@ -338,7 +338,7 @@ void GameCore::sysConstruction(Simulation& sim) {
     }
 }
 
-// ================================================================= garrisons (Mushroom Wars)
+// ================================================================= garrisons
 
 void GameCore::sysGarrison(Simulation& sim) {
     World& w = sim.world();
@@ -346,7 +346,7 @@ void GameCore::sysGarrison(Simulation& sim) {
     struct Release { Entity from, target; uint16_t unit; uint8_t owner; Fixed radius; uint32_t group = 0; };
     std::vector<Release> releases;
     const bool adv = rules_.advancedEffects;
-    // `collect` statuses (BW PointsRedirectProduction): one receiver per player, the newest; the others hand their pool over
+    // `collect` statuses: one receiver per player, the newest; the others hand their pool over
     std::vector<std::pair<Entity, StatusInst*>> collector(256, {kNullEntity, nullptr});
     if (adv && rules_.anyCollect) {
         std::vector<std::pair<Entity, StatusInst*>> all;
@@ -387,7 +387,7 @@ void GameCore::sysGarrison(Simulation& sim) {
             Fixed nativeRate = kOne;
             if (nativeGrowth) native_.garrisonGrowth(*this, sim, e, o.player, nativeRate, cap);
             if (o.player < collector.size() && collector[o.player].second && collector[o.player].first != e) {
-                // BW RedirectProduction.SendUnits: the normal delta goes to the pool; a growing house adds addUnitsPerSecond instead
+                // the normal delta goes to the pool; a growing house adds addUnitsPerSecond instead
                 StatusInst& pool = *collector[o.player].second;
                 Fixed rate = stat(sim, e, Stat::ProductionSpeed) / t.spawnInterval;
                 rate = rate * nativeRate;
@@ -402,7 +402,7 @@ void GameCore::sysGarrison(Simulation& sim) {
                 }
             } else {
             if (o.player < collector.size() && collector[o.player].first == e) {
-                // ReceiveUnits: the pool joins the receiver's own production (no cap, as BW adds the delta)
+                // ReceiveUnits: the pool joins the receiver's own production (no cap)
                 StatusInst& pool = *collector[o.player].second;
                 g.growth += pool.acc; pool.acc = Fixed{};
                 while (g.growth >= kOne) { ++g.count; g.growth -= kOne; }
@@ -459,7 +459,7 @@ Entity GameCore::releaseUnit(Simulation& sim, Entity from, Entity target, uint16
     {
         Vec3 from = w.get<Transform>(r.from).pos, to = w.get<Transform>(r.target).pos;
         if (rules_.lanes.enabled) {
-            // Mushroom Wars 2: spread over the generated lanes round-robin, follow the lane strictly
+            // lanes: spread over the generated lanes round-robin, follow the lane strictly
             // authored routes: the open route's lines, or a flying route from a flying garrison (Routes.cpp)
             const bool authored = routesAuthored();
             std::vector<int> lanes = !authored ? lanesBetween(sim, r.from, r.target)

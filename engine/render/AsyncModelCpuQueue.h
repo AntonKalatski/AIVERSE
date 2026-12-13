@@ -1,4 +1,4 @@
-// Genre-neutral persistent CPU worker pool for model imports.
+// Game-independent persistent CPU worker pool for model imports.
 // All public API calls occur on the owning host thread. FileReader callbacks
 // may execute simultaneously; callers MUST supply thread-safe readers.
 // No renderer, GPU device, ECS or MotionWeave operation runs on workers.

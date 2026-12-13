@@ -55,9 +55,9 @@ Fixed cash(Simulation& sim) { return mod(sim).state(sim).players[1].stock[0]; }
 Fixed arsHp(Simulation& sim, Entity e) { return sim.world().get<game::Unit>(e).hp; }
 void shoot(Simulation& sim, Vec3 dir) { steer(sim, 1, {}, 0, true, dir); }
 void holdFire(Simulation& sim) { steer(sim, 1, {}, 0); }
-void weaponKey(Simulation& sim, int64_t param) { Command c; c.player = 1; c.type = game::kCmdTopDownWeapon; c.param = param; sim.submit(c); }
+void weaponKey(Simulation& sim, int64_t param) { Command c; c.player = 1; c.type = game::kCmdDirectControlWeapon; c.param = param; sim.submit(c); }
 const char* kFar = R"({"type":"dummy","owner":2,"pos":[30.5,1.5]})";
-std::string arsenalMap(const std::string& ents, bool wall = true) { return topDownMap(ents + "," + kFar, wall); }
+std::string arsenalMap(const std::string& ents, bool wall = true) { return directControlMap(ents + "," + kFar, wall); }
 } // namespace
 
 TEST(arsenal_rules_parse_and_errors) {
@@ -81,11 +81,11 @@ TEST(arsenal_rules_parse_and_errors) {
     CHECK(fails(R"({"weapons": [{"weapon": "a", "start": -2}]})", "-1 (unlimited)"));
     // every hero type needs every slot's weapon; the block needs a hero
     bool threw = false;
-    try { makeSimJson(R"({"topDown": {"heroes": ["u"]}, "arsenal": {"weapons": ["laser"]}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", topDownMap(R"({"type":"u","owner":1,"pos":[2.5,2.5]})")); }
+    try { makeSimJson(R"({"topDown": {"heroes": ["u"]}, "arsenal": {"weapons": ["laser"]}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", directControlMap(R"({"type":"u","owner":1,"pos":[2.5,2.5]})")); }
     catch (const std::exception& e) { threw = std::string(e.what()).find("hero type 'u' has no weapon 'laser'") != std::string::npos; }
     CHECK(threw);
     threw = false;
-    try { makeSimJson(R"({"arsenal": {"weapons": ["a"]}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", topDownMap("")); }
+    try { makeSimJson(R"({"arsenal": {"weapons": ["a"]}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", directControlMap("")); }
     catch (const std::exception& e) { threw = std::string(e.what()).find("needs the 'topDown' block") != std::string::npos; }
     CHECK(threw);
 }
@@ -151,7 +151,7 @@ TEST(arsenal_rocket_goes_off_at_the_wall) {
     for (int i = 0; i < 30; ++i) {
         sim->step();
         for (const auto& ev : sim->events()) {
-            if (ev.type == game::kEvShotEnd) { ++ends; endAt = ev.pos; CHECK(ev.value == 3 && ev.a == mod(*sim).topDown()->heroOf(*sim, 1)); }
+            if (ev.type == game::kEvShotEnd) { ++ends; endAt = ev.pos; CHECK(ev.value == 3 && ev.a == mod(*sim).directControl()->heroOf(*sim, 1)); }
             if (ev.type == game::kEvAttack) { ++launches; launchAt = ev.pos; }
         }
     }
@@ -187,7 +187,7 @@ TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
         {"type":"crate_pistol","owner":0,"pos":[4.5,8.5]},{"type":"shop_shotgun","owner":0,"pos":[6.5,8.5]},
         {"type":"crate_cash","owner":0,"pos":[8.5,8.5]},{"type":"crate_health","owner":0,"pos":[10.5,8.5]})", false));
     auto& w = sim->world();
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     Entity pistol = typed(*sim, "crate_pistol"), shop = typed(*sim, "shop_shotgun"), money = typed(*sim, "crate_cash"), health = typed(*sim, "crate_health");
     CHECK(ars(*sim).isCrate(*sim, pistol) && ars(*sim).isCrate(*sim, shop) && !ars(*sim).isCrate(*sim, hero));
     w.get<game::Unit>(hero).hp = Fixed::fromInt(40);
@@ -260,10 +260,10 @@ TEST(arsenal_dying_loses_the_weapons_and_pays_the_fine) {
     st->hands[1].ammo = {-1, 15, 6, 2};
     st->hands[1].current = 2;
     mod(*sim).addResource(*sim, 1, 0, Fixed::fromInt(100));
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     w.get<game::Unit>(hero).hp = Fixed{};
     run(*sim, 1.5);
-    Entity again = mod(*sim).topDown()->heroOf(*sim, 1);
+    Entity again = mod(*sim).directControl()->heroOf(*sim, 1);
     CHECK(again.valid() && again != hero);
     CHECK(hand1(*sim).hero == again && hand1(*sim).ammo == std::vector<int32_t>({-1, 3, 0, 0}) && hand1(*sim).current == 1);
     CHECK(cash(*sim) == Fixed::fromInt(70));
@@ -333,9 +333,9 @@ TEST(arsenal_determinism_save_and_rollback) {
 }
 
 TEST(arsenal_games_without_the_block_are_untouched) {
-    auto sim = makeSimJson(kTopDownRules, topDownMap(R"({"type":"drone","owner":1,"pos":[6.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
+    auto sim = makeSimJson(kDirectControlRules, directControlMap(R"({"type":"drone","owner":1,"pos":[6.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
     CHECK(mod(*sim).arsenal() && !mod(*sim).arsenal()->active() && !mod(*sim).arsenal()->store(*sim));
     weaponKey(*sim, game::kWeaponNext);   // ignored
     run(*sim, 0.2);
-    CHECK(sim->world().alive(mod(*sim).topDown()->heroOf(*sim, 1)));
+    CHECK(sim->world().alive(mod(*sim).directControl()->heroOf(*sim, 1)));
 }

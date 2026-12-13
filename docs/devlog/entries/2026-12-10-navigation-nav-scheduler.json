@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-scheduler",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: очередь запросов путей с приоритетами и кэшем",
+  "summary": "Когда пути просят сразу многие агенты, планировщик распределяет поиск по тактам с бюджетом, сначала отвечает срочным запросам и берёт повторы из кэша.",
+  "body": [
+    "Запрос получает приоритет; ждущие запросы постепенно поднимаются, чтобы не застревать. За такт тратится не больше заданного числа шагов A*, недоделанный поиск продолжается со следующего такта с того же места.",
+    "Кэш путей хранит последние ответы. В точном режиме любое изменение карты или связи его очищает, и ответ из кэша совпадает со свежим поиском бит в бит; в режиме стоимости остаются пути, которые изменение не может улучшить.",
+    "На GPU запросы уходят пакетами в том же порядке и считаются ядром A* по одному потоку на запрос."
+  ],
+  "status": "done",
+  "verified": "Linux: aiverse_nav_scheduler_tests: 240 запросов с правками карты на лету, каждый ответ совпадает со свежим поиском; бюджет на такт, приоритеты, старение, отмена, режимы кэша, детерминизм. GPU (lavapipe Vulkan и llvmpipe GLES): 240 запросов в 18 пакетах, 36 попаданий в кэш, ответы совпадают с CPU-планировщиком.",
+  "limits": "Metal и Android не проверялись. Планировщик работает с NavGrid; карта-сетка движка пока ищет пути напрямую.",
+  "branch": "nav-stage2",
+  "commit": "2ed4d0d8",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: path request queue with priorities and a cache",
+  "summaryEn": "When many agents ask for paths at once, the scheduler spreads the search over ticks within a budget, answers urgent requests first and serves repeats from a cache.",
+  "bodyEn": [
+    "A request has a priority; waiting requests rise gradually so they do not get stuck. A tick spends at most the given number of A* steps; an unfinished search continues next tick where it stopped.",
+    "The path cache keeps recent answers. In exact mode any map or link change clears it and a cached answer equals a fresh search bit for bit; in cost mode it keeps paths the change cannot improve.",
+    "On the GPU, requests go out in batches in the same order and run in the A* kernel, one thread per request."
+  ],
+  "verifiedEn": "Linux: aiverse_nav_scheduler_tests: 240 requests with map edits on the fly, every answer equals a fresh search; budget per tick, priorities, aging, cancel, cache modes, determinism. GPU (lavapipe Vulkan and llvmpipe GLES): 240 requests in 18 batches, 36 cache hits, answers equal the CPU scheduler.",
+  "limitsEn": "Metal and Android not checked. The scheduler works on NavGrid; the engine's map grid still searches directly."
+}

@@ -9,7 +9,7 @@ User reported that the earlier native screenshot looked like a cut-off test slab
 - Bench.h/main.cpp: use the new camera for submission, streaming and GI attention; reset temporal history on preset cuts. The recipe-local 3 m radius shadow volume follows inspection position with hysteresis and quantized anchor, preserving local map resolution despite the extended landscape.
 - macro_sand_grass.py: 46 m longitudinal extent, 64 m meadow width, original 4 m dense detail zone, 1.2 m nominal sand width, 17 cm feather each side. Smooth path curve, exact shared strip boundaries, low crest and distant meadow. Broader/lower tufts, deterministic bounded wind nodes (at most 42,001), wide leaves use 7 mm x 16 mm metric charts. Base soil has texture maps; sand's repeated chart contains only fine aggregate noise, broad variation is world-space vertex tint. No per-grain mesh. Daylight sun, reduced haze and neutral grading.
 - verify_macro_sand_grass.py: width and measured screen direction gate, core-density/overhang cap, per-leaf metric checks and ground color checks (distinguish tint from packed WindRig node IDs), prior native capture gates preserved.
-- run.command: reuses existing KINGSTON macro-python virtual environment when present, no reclone.
+- run.command: reuses existing BUILD_VOLUME macro-python virtual environment when present, no reclone.
 - README updated with actual free flight controls and scene dimensions.
 
 ## Verification
@@ -20,11 +20,11 @@ Remaining: run assets then Metal review and paired captures on Mac; inspect real
 ## Mac command
 ```bash
 cd "$HOME"
-K="/Volumes/KINGSTON"
-[ -d "$K" ] || K="/Volumes/KINGSTON 1"
+K="$BUILD_VOLUME"
+[ -d "$K" ] || K="$BUILD_VOLUME"
 cd "$K/AIVERSE-macro-sand-grass"
 git fetch origin demo/macro-sand-grass-20261201
 git checkout --detach FETCH_HEAD
 bash demos/macro-sand-grass/run.command review
 ```
-For paired captures use stills instead of review. All generated files and build output remain on KINGSTON.
+For paired captures use stills instead of review. All generated files and build output remain on BUILD_VOLUME.

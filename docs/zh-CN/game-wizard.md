@@ -51,7 +51,7 @@
 
 模板只是起点，不是最终的游戏。开启 `agent`（默认开启）时，向导会在项目中写入 `WIZARD_TASK.md` —— 原文照录的描述 / GDD，以及如何让向导
 生成的各部分保持一致（教程步骤、提示、元游戏配置、语言文件）—— 并交给已连接的 AI 智能体。智能体通过编辑器的 MCP 工具（在编辑器中实时）
-重建项目：类型、属性、阵营、机制（规则或 Lua）、地图、胜利条件、文本；随后用 `rules_lint`、`map_validate`、`match_run` 检查，并在
+重建项目：类型、属性、阵营、机制（先用 `rules_schema` 中现成的数据块，不确定时用 `skill_intent` / `skill_search` 查找；没有时才用 Lua；`encounters` 的首领只控制怪物玩家的单位和野怪）、地图、胜利条件、文本；随后用 `rules_lint`、`map_validate`、`match_run` 检查，并在
 WIZARD.md 中写入 “## Агент: что сделано”。
 
 - 连接：向导显示与 Agent 窗口相同的“连接 AI 智能体”面板（`EditorMcpConnect.*`、`core/McpInstall.h`）：点一下就把 aiversemcp 写入

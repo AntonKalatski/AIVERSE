@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "id": "agent-feature-reach",
+  "owner": "agents",
+  "changed_paths": [
+    "tools/skills/catalog.py",
+    "skills/catalog.json",
+    "apps/editor/core/WizardAgent.cpp",
+    "docs/game-wizard.md",
+    "docs/ru/game-wizard.md",
+    "docs/de/game-wizard.md",
+    "docs/ko/game-wizard.md",
+    "docs/es/game-wizard.md",
+    "docs/fr/game-wizard.md",
+    "docs/ja/game-wizard.md",
+    "docs/pt-BR/game-wizard.md",
+    "docs/zh-CN/game-wizard.md",
+    "docs/features/agent-feature-reach.json",
+    "docs/agent-handoffs/agent-feature-reach-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "skills/workflow/aiverse-game-wizard/SKILL.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Function words are dropped from catalog aliases and queries (tools/skills/catalog.py STOP_WORDS); the wizard agent task tells the agent to configure a ready rules_schema data block before writing Lua (apps/editor/core/WizardAgent.cpp).",
+      "evidence": [
+        "docs/agent-handoffs/agent-feature-reach-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No engine code: a tooling search filter and agent task text only.",
+      "evidence": [
+        "docs/agent-handoffs/agent-feature-reach-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "The change introduces no new native api surface.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/catalog.json regenerated; function-word aliases removed from 10 entries. aiverse-game-wizard gains the data-block-first step.",
+      "evidence": [
+        "docs/agent-handoffs/agent-feature-reach-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "The change introduces no new performance surface.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "The change introduces no new platforms surface.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/agent-feature-reach-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/skills/catalog_test.py passed and WizardAgent.cpp passes g++ -fsyntax-only, see the handoff. No test report file is recorded; Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/agent-feature-reach-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Initial handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/agent-feature-reach-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/game-wizard.md in all 9 languages describe the data-block-first rule.",
+      "evidence": [
+        "docs/agent-handoffs/agent-feature-reach-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-game-wizard"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

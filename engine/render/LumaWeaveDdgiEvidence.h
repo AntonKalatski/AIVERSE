@@ -1,18 +1,19 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiRays.h"
 #include "../gfx/Gfx.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) DdgiGpuEvidence {uint32_t hits{},clear{},unknown{},state{};};
 static_assert(sizeof(DdgiGpuEvidence)==16);
 inline std::string ddgiEvidenceSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct U {uint4 batch;float4 params;};
 kernel void ddgiEvidence(device const float4* hits [[buffer(0)]],
  device uint4* evidence [[buffer(1)]],constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
 #define OUT uint4
-)S":R"S(#version 450
+)S"):R"S(#version 450
 layout(local_size_x=64) in;
 layout(std430,binding=12) readonly buffer Hits {vec4 hits[];};
 layout(std430,binding=13) writeonly buffer Evidence {uvec4 evidence[];};

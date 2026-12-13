@@ -53,7 +53,7 @@ supersede the old RTS-only instructions.
    a standalone native consumer. Add invalid configuration, lifecycle,
    actor/entity generation, deterministic event ordering, snapshot/rollback,
    serialisation/replay and cross-worker checksum tests. Existing
-   `tests/ecs_cross_genre_mechanics_test.cpp` is the pattern.
+   `tests/ecs_cross_host_mechanics_test.cpp` is the pattern.
 9. **Expose in Editor and data.** Add generic component metadata,
    inspector editing of authored state, hierarchy/selection and appropriate
    UI or presentation hooks. No genre-hardcoded editor rendering if the

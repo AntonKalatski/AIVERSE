@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/renderer-sdk-20261125
-Test project /Volumes/KINGSTON/AIVERSE-builds/renderer-sdk-20261125
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/renderer-sdk-20261125
+Test project $BUILD_VOLUME/AIVERSE-builds/renderer-sdk-20261125
     Start 116: render_cpu_device
 1/2 Test #116: render_cpu_device ................   Passed    0.02 sec
     Start 117: render_cpu_textured_model

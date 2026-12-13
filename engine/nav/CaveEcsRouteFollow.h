@@ -1,9 +1,9 @@
 #pragma once
 // Shared engine Stage42: ECS route follower with integer-centimetre paths.
-// No genre, no game-specific actor vectors; owning Simulation explicitly
+// No game-specific actor vectors; owning Simulation explicitly
 // registers this system on its deterministic fixed tick. Physics collision
 // is a MANDATORY host callback (Box3D/SpatialWorld/actor controller).
-// Never move a unit based on client render-only cave visuals.
+// Never move an entity based on client render-only cave visuals.
 #include "engine/core/ECS.h"
 #include "engine/sim/CommonComponents.h"
 #include "engine/world/TerraWeaveCavernsNavigationData.h"
@@ -63,7 +63,7 @@ inline bool validCaveRoutePoint(terraweave::caverns::PointCm p) noexcept {
            p.z>=-limit&&p.z<=limit;
 }
 // Routes enter the canonical ECS component on the owning game tick, not
-// into a per-genre actor list. The component must be serialized/hashed by
+// into a separate actor list. The component must be serialized/hashed by
 // the host's deterministic state schema for rollback/save games.
 inline bool assignCaveRoute(World& world,Entity entity,
     const terraweave::caverns::CavePathResult& path,

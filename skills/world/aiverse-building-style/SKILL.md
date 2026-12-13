@@ -1203,7 +1203,7 @@ The current engine is genre independent. The user explicitly rejected
 integrating new procedural buildings into the legacy FPS module or
 `ActorHost`. Stage 23Q attempted that and the coupling was reverted
 in the branch. **Do not add building-system hooks to**
-`apps/fps/`, `engine/actor/ActorModule.*`, or
+`apps/actor/`, `engine/actor/ActorModule.*`, or
 `engine/net/authority/Session.h`. Do not use a genre-specific
 network snapshot, collision copy, or game client as a building system
 owner. Those are obsolete integrations for this task.

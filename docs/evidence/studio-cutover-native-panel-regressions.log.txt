@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/integration-verify-debug
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/integration-verify-debug
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/integration-verify-debug
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/integration-verify-debug
     Start 566: studio_move_journal
 1/6 Test #566: studio_move_journal ..............   Passed    2.56 sec
     Start 570: studio_light_preview_math

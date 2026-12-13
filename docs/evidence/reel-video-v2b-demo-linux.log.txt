@@ -1,0 +1,4 @@
+  left screen mean 78.5 -> 86.5
+  right screen mean 111.3 -> 92.4
+  mix rms 484
+REEL demo frames: PASS

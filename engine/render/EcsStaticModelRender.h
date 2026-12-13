@@ -16,7 +16,7 @@
 namespace aiverse::render {
 
 // Optional presentation component. Presence makes an Entity eligible for a
-// single static model draw; no FPS/RTS/vehicle-specific concepts are involved.
+// single static model draw; no game-module/vehicle-specific concepts are involved.
 // A zero asset key or zero appearance revision means "not ready to submit".
 // A host that mutates arbitrary native-only appearance data must increment
 // appearanceRevision; Renderer3D checks Model geometry and material GPU state.
@@ -37,7 +37,7 @@ struct EcsStaticModelRender {
 // per Entity. The key callback must return a nonzero unique identifier.
 // The asset resolver must return a live Model (or nullptr when streaming).
 // Submit is a presentation callback, permitting a mock sink in CPU-only tests
-// or custom per-project presentation hooks without linking RTS/FPS modules.
+// or custom per-project presentation hooks without linking game-module modules.
 template<class AssetResolver, class StableKey, class Submit>
 size_t visitEcsStaticModels(const aiverse::World& world,
                             AssetResolver&& resolve,

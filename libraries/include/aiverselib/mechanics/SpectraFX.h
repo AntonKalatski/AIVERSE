@@ -1,5 +1,5 @@
 // SpectraFX — AIVERSE's universal, native-project ECS presentation API.
-// Include this in any native game module (FPS, RTS, racing, RPG, etc.).
+// Include this in any native game module (any kind of game).
 #pragma once
 #include "engine/mechanics/Namespace.h"
 #include "engine/fx/SpectraFX.h"

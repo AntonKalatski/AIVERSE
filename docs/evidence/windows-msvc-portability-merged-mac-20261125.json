@@ -3,7 +3,7 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr203-msvc-integration-20261125/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/pr203-msvc-integration-20261125/mac",
     "--config",
     "Debug",
     "--output-on-failure",
@@ -14,5 +14,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/windows-msvc-portability-merged-mac-20261125.log.txt",
-  "sha256": "677f4eddeb7d3c462d2255e4d1e6a395836cc4f8c4a1e7d8ee2c0812b0ebb99d"
+  "sha256": "ff698e9917a027c53592f66c52677afcf5995a03709eadb789adfde6b5312181"
 }

@@ -1,5 +1,5 @@
 // SpectraFX camera-independent render input. Any native scene can provide
-// eye/forward/basis/projection without instantiating a genre camera.
+// eye/forward/basis/projection without instantiating a game camera.
 // No gameplay, editor, simulation or RHI dependency.
 #pragma once
 

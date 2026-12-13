@@ -4,7 +4,7 @@ In file included from /tmp/nature-pointer.mm:2:
       |                  ^~~~~~~~
       |                   { namespace render
 1 warning generated.
-2026-11-26 23:02:34.535 AiverseStudioHTML5[23979:86044043] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/forest-panel-ui-InGH0I/Catalog.app/Contents/Resources/studio-web
+2026-11-26 23:02:34.535 AiverseStudioHTML5[23979:86044043] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/forest-panel-ui-InGH0I/Catalog.app/Contents/Resources/studio-web
 2026-11-26 23:02:34.774 AiverseStudioHTML5[23979:86044043] [studio-web] served index.html (7383 bytes)
 2026-11-26 23:02:34.782 AiverseStudioHTML5[23979:86044043] [studio-web] served assets/index-B28o2pC4.js (1714902 bytes)
 2026-11-26 23:02:34.816 AiverseStudioHTML5[23979:86044043] [studio-web] JS: CROSS main boot

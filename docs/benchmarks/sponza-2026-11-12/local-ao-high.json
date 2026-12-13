@@ -244,7 +244,7 @@
     "meshOcclusion": {
       "radius": 0.75,
       "samples": 64,
-      "write": "/Volumes/KINGSTON/AIVERSE/Sponza/day-local-ao.avao"
+      "write": "$BUILD_VOLUME/AIVERSE/Sponza/day-local-ao.avao"
     }
   },
   "warmupPerCamera": 60,

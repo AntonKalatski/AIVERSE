@@ -1,0 +1,13 @@
+# Stage 44.5c1 — native baked animation in VSM
+
+2026-12-07. Branch feature/virtual-sun-shadow-maps. Base a145003ac1dfb0e1cd2e48921901ac2896ba3a4a; implementation 649ee66163fc032cd682f411123fc08b48b2399a.
+
+SunShadowCasterPages.h: extend immutable animation snapshot with BAKED mode, atlas identity/dimensions, actual integer rows A/B, blend, and exact palette mapping. Compare those values in caster history independently of the allocation address. Reject simultaneous CPU palette skinning and baked skinning, malformed rows/palette or texture metadata. Existing animation revision remains host-owned content generation. Dynamic-only invalidation and 1024 animation record cap preserved.
+
+Renderer3DModels.cpp: validate baked sample metadata before using existing bakedRow, reuse ordinary BAKED (optionally MORPH) shader permutation; no second animation evaluator or atlas. Model instance transform and palette match the existing shader path. Renderer3D.cpp binds atlas on tex7, palette U3 and rows/blend in U0, alongside optional morph U4/tex8; checks actual baked atlas dimensions and format before publishing cached pages. Qualified single indexed PBR receivers admit baked poses; new bakedModelDraws counters for local and directional. Existing dedicated opaque non-pooled LOD0 certificate, no alpha or graph/wind, no instanced/indirect baked colour receiver. The caster path uses original primitive geometry even when ordinary renderer batches; no extra GPU allocation.
+
+tests/render/sun_vsm_caster_roster.cpp: exact same-revision crossfade change invalidation, equal-value reuse, bad row/palette and mutually exclusive mode rejection. tests/render/sun_vsm_renderer_casters_gpu.cpp: extend skin+morph fixture with a clip baked through bakeAnimations, sample bind/clip rows and changing crossfade, require encoded baked receiver counters and certificate refusal. Source and route tests only, not actual depth/pixel equivalence. Feature manifest/plan updated; roadmap remains in-progress.
+
+Evidence: GitHub source inspections, exact edit anchors and branch-head lease checked. No local checkout, main sync, C++ compile, GLSL/MSL compile, CTest, Metal/Vulkan, Mac quick gate, pixel comparison, skill catalog generation/check or performance measurements: NOT RUN. Main unchanged.
+
+Next: 44.5c2 alpha masks on certified animated casters/receivers using existing exact alpha certificate and phase-0 shader, then wind/graph deformation and instanced baked receiver parity, native acceptance, MotionWeave/VIVID host certificate wiring and portable STRATA colour. Do not mark Stage 44.5 complete or merge to main before acceptance.

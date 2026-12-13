@@ -1,4 +1,4 @@
-// Genre-neutral native Model import transaction. Unlike a regular model
+// Game-independent native Model import transaction. Unlike a regular model
 // cache insertion, GPU cache residency is not changed by failed authoring.
 // A host owns the GPU rollback pool and device lifetime for every transaction.
 #pragma once

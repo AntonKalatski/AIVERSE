@@ -1,6 +1,7 @@
 #include "Cloth.h"
 #include "Xpbd.h"
 #include "engine/core/Hash.h"
+#include "engine/core/WorkerPool.h"
 #include <bit>
 #include <cstring>
 #include <algorithm>
@@ -165,30 +166,15 @@ struct Batch::Impl {
     std::span<const Environment> inputs;
     const Environment& input(size_t i)const{return inputs.empty()?env:inputs[i];}
     std::span<Cloth> cloths;float dt=0;Environment env;
-    std::atomic<size_t> next{0};
-#ifndef __EMSCRIPTEN__
-    std::vector<std::thread> threads;
-    std::mutex mutex;std::condition_variable start,done;
-    bool stop=false;uint64_t generation=0;int pending=0;
-#endif
-    void work(){for(;;){size_t i=next.fetch_add(1,std::memory_order_relaxed);if(i>=jobs.size())break;size_t object=jobs[i];cloths[object].step(timeStep(object),input(object));}}
+    std::unique_ptr<WorkerPool> pool;   // engine worker pool; the caller is a lane too
+    void step(size_t i){size_t object=jobs[i];cloths[object].step(timeStep(object),input(object));}
     explicit Impl(int workers):count(workers){
         if(workers<1||workers>32)throw std::invalid_argument("cloth workers must be 1..32");
 #ifdef __EMSCRIPTEN__
         count=1;
-#else
-        try{for(int i=1;i<count;++i)threads.emplace_back([this]{uint64_t seen=0;for(;;){
-            std::unique_lock lock(mutex);start.wait(lock,[&]{return stop||generation!=seen;});if(stop)return;
-            seen=generation;lock.unlock();work();lock.lock();if(--pending==0)done.notify_one();
-        }});}catch(...){shutdown();throw;}
 #endif
+        pool=std::make_unique<WorkerPool>(size_t(count-1));
     }
-    void shutdown(){
-#ifndef __EMSCRIPTEN__
-        {std::lock_guard lock(mutex);stop=true;}start.notify_all();for(auto& t:threads)if(t.joinable())t.join();
-#endif
-    }
-    ~Impl(){shutdown();}
 };
 Batch::Batch(int n,bool share):impl_(std::make_unique<Impl>(n)){impl_->sharing=share;}
 Batch::~Batch()=default;
@@ -217,7 +203,7 @@ void Batch::run(std::span<Cloth> cloths,float dt,const Environment& env,std::spa
     p.scheduledSteps.resize(cloths.size());
     for(size_t i=0;i<cloths.size();++i){p.scheduledSteps[i]=cloths[i].sleeping_?0:(steps.empty()?dt:steps[i]);if(cloths[i].active&&cloths[i].sleeping_)++p.stats.sleepingObjects;}
     steps=p.scheduledSteps;p.steps=steps;
-    p.cloths=cloths;p.dt=dt;p.env=env;p.inputs=inputs;p.next=0;
+    p.cloths=cloths;p.dt=dt;p.env=env;p.inputs=inputs;
     p.jobs.clear();p.jobs.reserve(cloths.size());p.groups.clear();p.groups.reserve(cloths.size());p.leader.resize(cloths.size());
     if(p.sharing||p.executor){
         p.candidates.clear();p.candidates.reserve(cloths.size());
@@ -257,13 +243,7 @@ void Batch::run(std::span<Cloth> cloths,float dt,const Environment& env,std::spa
         for(auto i:p.jobs){cloths[i].recordStep(p.timeStep(i),p.input(i));cloths[i].externalState_=true;cloths[i].quietTime_+=p.timeStep(i);cloths[i].wakePending_=false;cloths[i].forceNext_=false;}
     }else{
     if(p.jobs.empty())return;
-#ifndef __EMSCRIPTEN__
-    {std::lock_guard lock(p.mutex);p.pending=int(p.threads.size());++p.generation;}
-    p.start.notify_all();p.work();
-    {std::unique_lock lock(p.mutex);p.done.wait(lock,[&]{return p.pending==0;});}
-#else
-    p.work();
-#endif
+    p.pool->parallelFor(p.jobs.size(),[&p](size_t i){p.step(i);});
     }
     if(p.sharing||p.executor){
         for(size_t i:p.jobs){

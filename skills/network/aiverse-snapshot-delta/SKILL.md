@@ -26,7 +26,7 @@ for another host (a native module's server, a custom battle server).
    like a full one (`recordsSnapshot` re-encodes and runs `decodeSnapshot`).
 6. Reconnect / new session: `reset()` both sides so the next packet is full.
 7. Check: `tests/libraries/delta_tests.cpp` (CTest `library_snapshot_delta`: record diffs, size changes, removals,
-   truncated and corrupted input, 600 snapshots over 20 % loss); FPS stress in `tests/fps/tests.cpp` asserts the
+   truncated and corrupted input, 600 snapshots over 20 % loss); FPS stress in `tests/actor/tests.cpp` asserts the
    100-client loopback match sends under half of the full bytes (measured about one seventh). Not implied:
    encryption, reliability, congestion control or per-field priority.
 

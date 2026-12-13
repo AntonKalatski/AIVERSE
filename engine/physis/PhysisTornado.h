@@ -21,7 +21,7 @@
 //       - vegetation: trees/structures with NatureStress receivers already load
 //         from windWithStormsAt (forces -> nature stress -> fracture outbox).
 // Fixed-point only, stable entity-index order, explicit RNG: lockstep / replay
-// safe. No renderer, audio, Box3D, NEREID, TerraWeave or genre dependency.
+// safe. No renderer, audio, Box3D, NEREID, TerraWeave or game-specific dependency.
 //
 // Optional TornadoNature on the same entity (PhysisTornadoNature.h, every map
 // tornado has one) adds the fire whirl (drawn fire -> fireness, ignition,

@@ -536,7 +536,7 @@ void GameCore::sysModes(Simulation& sim) {
     }
     (void)decided0;
     ms.speed = ms.timeSpeed * ms.sdSpeed;
-    if (auto it = gs.trig.vars.find("timeScale"); it != gs.trig.vars.end() && it->second.raw > 0) ms.speed = ms.speed * it->second;   // trigger timeScale (agent-bw-ai)
+    if (auto it = gs.trig.vars.find("timeScale"); it != gs.trig.vars.end() && it->second.raw > 0) ms.speed = ms.speed * it->second;   // trigger timeScale
 
     // ---- HUD / script / AI view of the modes as trigger variables (overlays: "{var:mode_time_left}", conditions)
     auto& V = gs.trig.vars;

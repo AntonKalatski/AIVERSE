@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "id": "voice-chat",
+  "owner": "network",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientScript.cpp",
+    "apps/client/ClientVoice.cpp",
+    "apps/client/ClientVoice.h",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/editor/core/VoiceOps.cpp",
+    "apps/editor/core/VoiceOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/toolPanels.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/voicerelay/main.cpp",
+    "docs/devlog/media/2026-12-13-voice-chat/voice-pipeline.png",
+    "docs/enhanced-input-agent-handoff.md",
+    "docs/game-format.md",
+    "docs/voice-chat.md",
+    "engine/audio/Audio.h",
+    "engine/audio/AudioCapture.cpp",
+    "engine/audio/AudioCapture.h",
+    "engine/audio/AudioEngine.cpp",
+    "engine/audio/AudioFeed.h",
+    "engine/audio/AudioMixer.cpp",
+    "engine/audio/AudioMixer.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/net/Conn.h",
+    "engine/net/Loopback.cpp",
+    "engine/net/NetClient.cpp",
+    "engine/net/NetClient.h",
+    "engine/net/Protocol.cpp",
+    "engine/net/Protocol.h",
+    "engine/net/Reliable.cpp",
+    "engine/net/Reliable.h",
+    "engine/net/SecureUdp.cpp",
+    "engine/net/Udp.cpp",
+    "engine/net/server/Server.cpp",
+    "engine/net/server/Server.h",
+    "engine/net/server/ServerInternal.h",
+    "engine/net/server/ServerVoice.cpp",
+    "engine/platform/Microphone.h",
+    "engine/platform/microphone/MicrophoneAndroid.cpp",
+    "engine/platform/microphone/MicrophoneApple.mm",
+    "engine/platform/microphone/MicrophoneNone.cpp",
+    "engine/voice/GpuDenoise.h",
+    "engine/voice/JitterBuffer.cpp",
+    "engine/voice/JitterBuffer.h",
+    "engine/voice/VoiceChat.cpp",
+    "engine/voice/VoiceChat.h",
+    "engine/voice/VoiceChatInput.h",
+    "engine/voice/VoiceChatLua.cpp",
+    "engine/voice/VoiceChatLua.h",
+    "engine/voice/VoiceCodec.cpp",
+    "engine/voice/VoiceCodec.h",
+    "engine/voice/VoiceDsp.cpp",
+    "engine/voice/VoiceDsp.h",
+    "engine/voice/VoiceFormat.cpp",
+    "engine/voice/VoiceFormat.h",
+    "engine/voice/VoiceLink.h",
+    "engine/voice/VoiceNetLink.h",
+    "engine/voice/VoiceRelay.cpp",
+    "engine/voice/VoiceRelay.h",
+    "engine/voice/VoiceRelayServer.cpp",
+    "engine/voice/VoiceRelayServer.h",
+    "engine/voice/VoiceTransmitter.cpp",
+    "engine/voice/VoiceTransmitter.h",
+    "platform/android/template/app/src/main/java/com/aiverse/platform/AiverseActivity.java",
+    "skills/catalog.json",
+    "skills/network/aiverse-voice-chat/SKILL.md",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_voice_fixture.h",
+    "tests/tests_services_build.inc",
+    "tests/voice/voice_capture.py",
+    "tests/voice/voice_chat_test.cpp",
+    "tests/voice/voice_core_test.cpp",
+    "tests/voice/voice_mcp.py",
+    "tests/voice/voice_net_test.cpp",
+    "third_party/notices.json",
+    "third_party/opus/README.md",
+    "tools/aiversebuild/Plugins.cpp",
+    "tools/aiversebuild/Plugins.h",
+    "tools/aiversebuild/main.cpp",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Partial (V3). V1 core (wire format, DSP, Opus, jitter buffer, transmitter) plus V2 transport and routing: Conn::sendDatagram/recvDatagram on UDP, secure UDP and loopback (Msg::Voice / Msg::VoiceRelayed fallback for WebSocket), VoiceRelay (All/Team/Proximity/Direct/custom channels, two-way blocks, listener mutes, host mute, rate limit, speaker id rewrite) and its integration in the lobby/match server (ServerConfig voice, VoiceControlMsg, NetClient sendVoice/recvVoice/voiceControl). V3: AudioCapture (miniaudio capture, test source), PcmFeed + AudioEngine::playFeed (live mixer voices, 2D or 3D), VoiceChat client session (capture -> transmitter -> link, link -> jitter buffers -> feeds, speaking state, local mute/volume, proximity positions, settings persistence), VoiceNetLink over NetClient, InputFlow actions in VoiceChatInput.h. Web/mobile permission flows (V4), GPU twin (V5), online/MCP/Studio (V6-V7) pending.",
+      "evidence": [
+        "engine/net/server/ServerVoice.cpp",
+        "engine/voice/JitterBuffer.h",
+        "engine/voice/VoiceDsp.h",
+        "engine/voice/VoiceRelay.h",
+        "engine/voice/VoiceTransmitter.h"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Partial (V1). Presentation only: voice never enters simulation, replays or saves; module engine/voice is opt-in (AIVERSE::voice). Opus codec exempt from the GPU twin rule (catalog voice.opus_codec, reason in docs/voice-chat.md); voice.denoise twin scheduled for V5 with denoiseBinUpdate as the pure reference.",
+      "evidence": [
+        "docs/voice-chat.md",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Partial (V3). VoiceChat::saveSettings/loadSettings: integer-only JSON (mode, channel, device, volumes, denoise, sensitivity, bitrate, duck, per-speaker volume, mutes) stored by the host in user data next to audio settings; round trip and malformed input covered by voice_chat. Voice never enters saves or replays.",
+      "evidence": [
+        "engine/voice/VoiceChat.cpp",
+        "tests/voice/voice_chat_test.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Partial (V1). libopus v1.5.2 vendored as third_party/opus (BSD-3, notices.json entry, README lists what is and is not vendored); target aiverse_opus, plain C float build, no SIMD/DNN. AIVERSE::voice links only aiverse_opus (no libraries/, no aiverse_engine).",
+      "evidence": [
+        "third_party/opus/README.md",
+        "third_party/notices.json"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Partial (V3). Everything runs without an audio device: AudioCapture::openSource feeds the microphone path, VoiceChat without an AudioEngine hands decoded frames to a sink, AudioEngine offline render mixes feeds; relay and server run headless (voice_net, voice_chat).",
+      "evidence": [
+        "tests/voice/voice_chat_test.cpp",
+        "tests/voice/voice_net_test.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

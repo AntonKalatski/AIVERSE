@@ -18,8 +18,8 @@ Fixed donor MSL compile failure: `thread` was a reserved address-space keyword.
 GLSL compute source is included but Vulkan RHI compute is not ported yet.
 No save/network changes, default enablement or main merge. Existing CPU path stays.
 
-Verification actually executed, all builds and compiler TMPDIR on KINGSTON:
-`/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120`.
+Verification actually executed, all builds and compiler TMPDIR on BUILD_VOLUME:
+`$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120`.
 - Built aiverse_hdr_scene, aiverse_hdr_gl, lighting_gpu_bridge, model shader contract.
 - Real Metal compute fixture: 6/6 RGB comparisons to CPU reference PASS, including
   High/Low, absent per-view attachment, AO, source removal and restoration.
@@ -34,4 +34,4 @@ Verification actually executed, all builds and compiler TMPDIR on KINGSTON:
 
 Next: additive Vulkan compute port preserving current fences/buffer diagnostics,
 terrain pixel coverage, native scene publication lifecycle and remaining Luma owner.
-Do not replace whole RHI files from the divergent donor. All future builds on KINGSTON.
+Do not replace whole RHI files from the divergent donor. All future builds on BUILD_VOLUME.

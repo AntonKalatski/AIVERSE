@@ -45,10 +45,10 @@ bool vehiclesSportsConsumerExample(aiverse::game::NativeState& state,const aiver
     auto report=stepSports(rules,sports.field,*match,tick,dt,players,{},rng);
     if(!orders||orders->size()!=1||!report||match->phase!=SportsPhase::Dead||match->restart!=SportsRestart::Kickoff)return false;
     aiverse::Hasher hash;hashVehicle(hash,body);hashVehicle(hash,damage);hashVehicle(hash,seats);hashVehicle(hash,*race);hashSports(hash,*match);
-    state.values["genre.vehicles_sports.hash"]=int64_t(hash.value()&0x7fffffffffffffffull);
-    state.values["genre.vehicle.definition"]=int64_t(vehicleDefinitionHash(car)&0x7fffffffffffffffull);
-    state.values["genre.sports.definitions"]=int64_t(sportsDefinitionsHash(sports.field,rules,std::span(&sports.formations.at(1),1))&0x7fffffffffffffffull);
-    return storeBytes(state,"genre.vehicle",save(body))&&storeBytes(state,"genre.vehicle.damage",save(damage))&&storeBytes(state,"genre.vehicle.seats",save(seats))
-        &&storeBytes(state,"genre.race",save(*race))&&storeBytes(state,"genre.sports",save(*match))
+    state.values["mechanics.vehicles_sports.hash"]=int64_t(hash.value()&0x7fffffffffffffffull);
+    state.values["mechanics.vehicle.definition"]=int64_t(vehicleDefinitionHash(car)&0x7fffffffffffffffull);
+    state.values["mechanics.sports.definitions"]=int64_t(sportsDefinitionsHash(sports.field,rules,std::span(&sports.formations.at(1),1))&0x7fffffffffffffffull);
+    return storeBytes(state,"mechanics.vehicle",save(body))&&storeBytes(state,"mechanics.vehicle.damage",save(damage))&&storeBytes(state,"mechanics.vehicle.seats",save(seats))
+        &&storeBytes(state,"mechanics.race",save(*race))&&storeBytes(state,"mechanics.sports",save(*match))
         &&storeBytes(state,"bots.race",aiverse::lib::bots::save(bot))&&storeBytes(state,"bots.sports",aiverse::lib::bots::save(coach));
 }

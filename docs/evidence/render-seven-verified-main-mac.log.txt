@@ -2,7 +2,7 @@
 -- AIVERSE platform: macos
 -- Configuring done (8.0s)
 -- Generating done (4.7s)
--- Build files have been written to: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+-- Build files have been written to: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 Full registered Mac quick suite
 AUDIO             =   1.13 sec*proc (2 tests)
 Architecture      =   0.75 sec*proc (5 tests)
@@ -47,13 +47,13 @@ PASS ctest
 
 ========== SUMMARY ==========
 Passed stages: 3 | Failed stages: 0
-Logs: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/test-reports/20261125-133453-21917
+Logs: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/test-reports/20261125-133453-21917
 PASS: all selected test stages
 Metal opt-in tests on the combined source tree
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -63,8 +63,8 @@ Checking test dependency graph end
 test 342
     Start 342: material_technique_frame
 
-342: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/aiverse_material_technique_frame "/Volumes/KINGSTON/aiverse-worktrees/render-seven-integration/demos/material-techniques"
-342: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+342: Test command: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/aiverse_material_technique_frame "$BUILD_VOLUME/aiverse-worktrees/render-seven-integration/demos/material-techniques"
+342: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 342: Test timeout computed to be: 90
 342: [metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0
 342: near: 7716 selected-material pixels
@@ -74,8 +74,8 @@ test 342
 test 343
     Start 343: model_triplanar_frame
 
-343: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/aiverse_model_triplanar_frame
-343: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+343: Test command: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/aiverse_model_triplanar_frame
+343: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 343: Test timeout computed to be: 90
 343: [metal-assets] libraries=0 sourceMisses=12 pipelines=16 pipelineFailures=0 archive=0 strict=0
 343: OBJ warm=4947 cool=11422 normalDelta=13989 repeatDelta=11799
@@ -87,8 +87,8 @@ test 343
 test 344
     Start 344: prisma_compositor_metal
 
-344: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/aiverse_prisma_compositor_metal
-344: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+344: Test command: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/aiverse_prisma_compositor_metal
+344: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 344: Test timeout computed to be: 90
 344: [metal-assets] libraries=0 sourceMisses=4 pipelines=4 pipelineFailures=0 archive=0 strict=0
 344: Fallback versus baseline maximum byte error 1
@@ -97,8 +97,8 @@ test 344
 test 345
     Start 345: quake3_bsp_frame
 
-345: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/aiverse_bsp_metal_frame
-345: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+345: Test command: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/aiverse_bsp_metal_frame
+345: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 345: Test timeout computed to be: 120
 345: [metal-assets] libraries=0 sourceMisses=11 pipelines=16 pipelineFailures=0 archive=0 strict=0
 345: BSP import 261.56 ms; PVS cluster 211 admits 1408/3073 surfaces
@@ -108,8 +108,8 @@ test 345
 test 346
     Start 346: lens_metal_frame
 
-346: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/aiverse_lens_metal_frame
-346: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+346: Test command: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/aiverse_lens_metal_frame
+346: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 346: Test timeout computed to be: 90
 346: [metal-assets] libraries=0 sourceMisses=18 pipelines=46 pipelineFailures=0 archive=0 strict=0
 346: LENS Metal pixels: primary/replay mismatch=0 other-camera changes=12146 nonuniform=25262

@@ -1,0 +1,209 @@
+// SHATTER D2: destruction assets. A destruction asset is data (JSON, format "aiverse.destruction" v1): levels of
+// chunks (parents before children), bonds between chunks, per-chunk bounds, health and the model node that draws
+// the chunk. The modeling library exports it (libraries/modeling/Destruction.cpp); the engine only parses and
+// instantiates it, so engine/ never includes libraries/.
+//
+// {"format":"aiverse.destruction","version":1,"id":"crate","model":"models/crate.glb","material":0,
+//  "interiorMaterial":"stone","chunks":[{"id":"crate","node":"crate","parent":-1,"anchored":true,"health":200,
+//  "armor":0,"mass":12,"box":[x0,y0,z0,x1,y1,z1]}, ...],"bonds":[{"a":1,"b":2,"strength":120}, ...]}
+//
+// Numbers: chunk boxes are read through the deterministic decimal parser in the deterministic numeric mode (Json::fx)
+// and as doubles in the float mode, so the same file gives the same simulation state on every machine of a mode.
+//
+// GPU-TWIN: exempt — I/O: parsing and instantiation run once per placed object.
+#pragma once
+#include "engine/data/Json.h"
+#include "engine/destruction/Destruction.h"
+#include <string>
+#include <vector>
+
+namespace aiverse::destruction {
+
+inline constexpr std::size_t kMaxAssetChunks = 4096;
+inline constexpr std::size_t kMaxAssetBonds = 16384;
+
+struct AssetChunk {
+    std::string id, node;
+    int parent = -1;  // index of an earlier chunk, -1 for a top-level chunk
+    bool anchored = false;
+    std::int64_t health = 100, armor = 0;
+    world::Bounds box{};
+    std::uint32_t mass = 1;  // load units (D3), 1..2^19
+};
+struct AssetBond {
+    int a = 0, b = 0;
+    std::int64_t strength = 1;
+};
+struct Asset {
+    std::string id, model, interiorMaterial;
+    std::uint32_t material = 0;
+    std::vector<AssetChunk> chunks;
+    std::vector<AssetBond> bonds;
+};
+
+inline std::uint64_t assetKey(const std::string& id) {
+    Hasher h;
+    h.u64(0x4153534554534854ull);  // "ASSETSHT"
+    for (unsigned char c : id) h.u32(c);
+    const std::uint64_t k = h.value();
+    return k ? k : 1;
+}
+
+inline Real jsonReal(const Json& j) {
+#if AIVERSE_NUMERIC_FLOAT
+    return Real::fromDouble(j.toDouble());
+#else
+    return j.fx();
+#endif
+}
+inline Json realJson(Real v) {
+#if AIVERSE_NUMERIC_FLOAT
+    return Json::number(v.toDouble(), 6);
+#else
+    return Json::number(v);
+#endif
+}
+
+// Validates everything; on failure returns false, writes a reason and leaves `out` untouched.
+inline bool parseAsset(const Json& j, Asset& out, std::string* error = nullptr) {
+    auto fail = [&](const std::string& why) {
+        if (error) *error = why;
+        return false;
+    };
+    if (!j.isObject() || j.getStr("format") != "aiverse.destruction") return fail("format is not aiverse.destruction");
+    if (j.getInt("version") != 1) return fail("unsupported destruction asset version");
+    Asset a;
+    a.id = j.getStr("id");
+    a.model = j.getStr("model");
+    a.interiorMaterial = j.getStr("interiorMaterial");
+    const std::int64_t material = j.getInt("material", 0);
+    if (a.id.empty()) return fail("asset id is empty");
+    if (material < 0 || material > 0xffffffffll) return fail("material out of range");
+    a.material = static_cast<std::uint32_t>(material);
+    const Json& chunks = j["chunks"];
+    const Json& bonds = j["bonds"];
+    if (!chunks.isArray() || chunks.size() == 0 || chunks.size() > kMaxAssetChunks) return fail("chunks: 1..4096 required");
+    if (!bonds.isNull() && (!bonds.isArray() || bonds.size() > kMaxAssetBonds)) return fail("bonds: at most 16384");
+    std::vector<int> level;
+    for (std::size_t i = 0; i < chunks.size(); ++i) {
+        const Json& c = chunks[i];
+        const std::string where = "chunk " + std::to_string(i) + ": ";
+        if (!c.isObject()) return fail(where + "not an object");
+        AssetChunk k;
+        k.id = c.getStr("id");
+        k.node = c.getStr("node");
+        const std::int64_t parent = c.getInt("parent", -1);
+        k.anchored = c.getBool("anchored", false);
+        k.health = c.getInt("health", 100);
+        k.armor = c.getInt("armor", 0);
+        const std::int64_t mass = c.getInt("mass", 1);
+        if (mass < 1 || mass > static_cast<std::int64_t>(kMaxChunkMass)) return fail(where + "mass 1..524288");
+        k.mass = static_cast<std::uint32_t>(mass);
+        if (k.id.empty()) return fail(where + "id is empty");
+        if (parent < -1 || parent >= static_cast<std::int64_t>(i)) return fail(where + "parent must be an earlier chunk");
+        k.parent = static_cast<int>(parent);
+        const int lv = k.parent < 0 ? 0 : level[static_cast<std::size_t>(k.parent)] + 1;
+        if (lv >= kMaxLevels) return fail(where + "too many levels");
+        if (k.health <= 0 || k.health > kMaxHealth || k.armor < 0 || k.armor > kMaxHealth)
+            return fail(where + "health 1..1e9, armor 0..1e9");
+        const Json& b = c["box"];
+        if (!b.isArray() || b.size() != 6) return fail(where + "box needs 6 numbers");
+        for (std::size_t n = 0; n < 6; ++n)
+            if (!b[n].isNumber()) return fail(where + "box needs 6 numbers");
+        k.box = {{jsonReal(b[0]), jsonReal(b[1]), jsonReal(b[2])}, {jsonReal(b[3]), jsonReal(b[4]), jsonReal(b[5])}};
+        if (!validBox(k.box)) return fail(where + "box min exceeds max");
+        for (const auto& other : a.chunks)
+            if (other.id == k.id) return fail(where + "duplicate id");
+        level.push_back(lv);
+        a.chunks.push_back(std::move(k));
+    }
+    for (std::size_t i = 0; i < bonds.size(); ++i) {
+        const Json& b = bonds[i];
+        const std::string where = "bond " + std::to_string(i) + ": ";
+        const std::int64_t x = b.getInt("a", -1), y = b.getInt("b", -1), s = b.getInt("strength", 0);
+        const auto n = static_cast<std::int64_t>(a.chunks.size());
+        if (x < 0 || y < 0 || x >= n || y >= n || x == y) return fail(where + "a and b must be two chunk indices");
+        if (s <= 0 || s > fracture::kMaxBondStrength) return fail(where + "strength 1..1e9");
+        a.bonds.push_back({static_cast<int>(x), static_cast<int>(y), s});
+    }
+    out = std::move(a);
+    return true;
+}
+
+inline Json assetJson(const Asset& a) {
+    auto j = Json::object();
+    j.set("format", Json::string("aiverse.destruction"));
+    j.set("version", Json::number(std::int64_t{1}));
+    j.set("id", Json::string(a.id));
+    if (!a.model.empty()) j.set("model", Json::string(a.model));
+    j.set("material", Json::number(static_cast<std::int64_t>(a.material)));
+    if (!a.interiorMaterial.empty()) j.set("interiorMaterial", Json::string(a.interiorMaterial));
+    auto chunks = Json::array();
+    for (const auto& c : a.chunks) {
+        auto o = Json::object();
+        o.set("id", Json::string(c.id));
+        if (!c.node.empty()) o.set("node", Json::string(c.node));
+        o.set("parent", Json::number(static_cast<std::int64_t>(c.parent)));
+        o.set("anchored", Json::fromBool(c.anchored));
+        o.set("health", Json::number(c.health));
+        o.set("armor", Json::number(c.armor));
+        o.set("mass", Json::number(static_cast<std::int64_t>(c.mass)));
+        auto b = Json::array();
+        for (Real v : {c.box.min.x, c.box.min.y, c.box.min.z, c.box.max.x, c.box.max.y, c.box.max.z}) b.push(realJson(v));
+        o.set("box", b);
+        chunks.push(o);
+    }
+    j.set("chunks", chunks);
+    auto bonds = Json::array();
+    for (const auto& b : a.bonds) {
+        auto o = Json::object();
+        o.set("a", Json::number(static_cast<std::int64_t>(b.a)));
+        o.set("b", Json::number(static_cast<std::int64_t>(b.b)));
+        o.set("strength", Json::number(b.strength));
+        bonds.push(o);
+    }
+    j.set("bonds", bonds);
+    return j;
+}
+
+// Place one asset at `offset` (translation; chunk boxes are asset-local). Returns the Destructible entity and, when
+// asked, the chunk entities in asset order. All or nothing: on any failure everything created is destroyed.
+inline Entity instantiate(World& world, const Asset& asset, Vec3 offset, DebrisMode debris = DebrisMode::Gameplay,
+                          std::vector<Entity>* chunksOut = nullptr) {
+    const World& read = world;
+    const Entity r = ensureRoot(world);
+    const std::size_t budget = read.tryGetConst<Settings>(r)->maxChunks;
+    if (asset.chunks.empty() || read.countExisting<Chunk>() + asset.chunks.size() > budget ||
+        read.countExisting<fracture::Bond>() + asset.bonds.size() > fracture::kMaxBonds)
+        return kNullEntity;
+    std::vector<Entity> created;
+    const Entity owner = createDestructible(world, {assetKey(asset.id), asset.material, debris});
+    if (!owner.valid()) return kNullEntity;
+    created.push_back(owner);
+    std::vector<Entity> chunks;
+    auto rollback = [&]() {
+        for (auto it = created.rbegin(); it != created.rend(); ++it) world.destroy(*it);
+        return kNullEntity;
+    };
+    for (const auto& c : asset.chunks) {
+        if (c.parent >= static_cast<int>(chunks.size())) return rollback();
+        const world::Bounds box{c.box.min + offset, c.box.max + offset};
+        const Entity e = addChunk(world, owner, {c.parent < 0 ? kNullEntity : chunks[static_cast<std::size_t>(c.parent)],
+                                                 c.health, c.armor, c.anchored, box, c.mass});
+        if (!e.valid()) return rollback();
+        chunks.push_back(e);
+        created.push_back(e);
+    }
+    for (const auto& b : asset.bonds) {
+        if (b.a < 0 || b.b < 0 || b.a >= static_cast<int>(chunks.size()) || b.b >= static_cast<int>(chunks.size()))
+            return rollback();
+        const Entity e = addBond(world, chunks[static_cast<std::size_t>(b.a)], chunks[static_cast<std::size_t>(b.b)],
+                                 b.strength);
+        if (!e.valid()) return rollback();
+        created.push_back(e);
+    }
+    if (chunksOut) *chunksOut = std::move(chunks);
+    return owner;
+}
+
+}  // namespace aiverse::destruction

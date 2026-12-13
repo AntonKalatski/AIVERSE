@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "liqua-heatpass-unused-pi",
+  "owner": "physics/liqua",
+  "changed_paths": [
+    "engine/fluid/Liqua.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Liqua::heatPass in engine/fluid/Liqua.h no longer declares the unused local `pi`; nothing read it.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-heatpass-unused-pi-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One unused line removed; no new code.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-heatpass-unused-pi-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "The removed copy was never read; the solver does the same work.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux gcc/clang pass; Windows not affected by this warning; macOS not run (Mac quick gate asked of the project owner). Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-heatpass-unused-pi-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-heatpass-unused-pi-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Header-only solver change; no headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux gcc and clang build with -Werror and aiverse_tests passes on both. Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-heatpass-unused-pi-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-heatpass-unused-pi-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The handoff records why the line was removed; no user-facing documentation changes.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-heatpass-unused-pi-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -24,11 +24,11 @@ description: Reuse AIVERSE localized narrative graphs and social scenes (typed f
    rewards through the existing transactional owner from committed events.
 7. Host executables link AIVERSE::mechanics; registered native OBJECT modules call
    `aiverse_native_use_libraries(target narrative-graphs)`. Follow `narrativeSceneConsumerExample` in
-   `examples/native/libraries/GenreConsumer.cpp`.
+   `examples/native/libraries/ActionBotsConsumer.cpp`.
 8. Persist `NarrativeState` with genre::save/load (record kind 64; kinds 64..71 reserved) and storeBytes/loadBytes in its own
    NativeState key; after load check `narrativeStateError(world, config, state)`; bind `narrativeWorldHash` and
    `narrativeConfigHash` in the save envelope; hash with `narrativeHash`. Never keep mutable state on a NativeModule instance.
-9. Run catalog/generator checks, tests/libraries/run.py, native_consumer.py and aiverse_library_genre_tests. Report story policies
+9. Run catalog/generator checks, tests/libraries/run.py, native_consumer.py and aiverse_library_action_bots_tests. Report story policies
    separately from wired UI/cinematics and list unverified platforms.
 
 Build selection: `AIVERSE::lib_narrative_graphs`; native OBJECT modules call

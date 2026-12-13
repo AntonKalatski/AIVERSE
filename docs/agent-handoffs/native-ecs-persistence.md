@@ -136,7 +136,7 @@ over a newer version. No green CI logs means no passing-CI claim.
 
 
 ## Validation checkpoint — user-reported Mac Studio ECS/FPS subset (2026-11-18)
-- **Reporter:** project owner, local `/Users/aleksandrfeer/Projects/AIVERSE/build/ecs-test` checkout. Exact checkout commit SHA and full invocation were not included; **do not attribute these outcomes to a specific branch SHA without checking `git rev-parse HEAD`**.
+- **Reporter:** project owner, local `$HOME/Projects/AIVERSE/build/ecs-test` checkout. Exact checkout commit SHA and full invocation were not included; **do not attribute these outcomes to a specific branch SHA without checking `git rev-parse HEAD`**.
 - **Observed CTest:** `ecs_projectile_composition_test` (#47) **PASS** 0.04s; `ecs_hitscan_selection_test` (#53) **PASS** 0.63s; `ecs_hitscan_resolution_test` (#54) **PASS** 0.04s; `fps` (#94) **PASS** 16.32s; total **4/4**, elapsed **17.04s**.
 - **Verification source:** actual CTest output supplied by user (not an inferred test result). Scope is precisely the four listed tests; a successful full CI or all ECS tests has **not** been established.
 - **Critical outstanding gate:** `ecs_native_persistence_test` and `ecs_native_rts_integration_test` **were not in this test selection**. Native component/resource serialization v10, migration v1→v2, corrupted state recovery and real RTS `NativeModule` round-trip still require executing these tests.

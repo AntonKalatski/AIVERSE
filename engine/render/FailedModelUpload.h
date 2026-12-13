@@ -1,4 +1,4 @@
-// Genre-neutral fail-closed cleanup for a directly uploaded Model.
+// Game-independent fail-closed cleanup for a directly uploaded Model.
 //
 // ModelResourceCache owners should instead use retireUnpublished(), which
 // batches models behind genuine GPU completion tokens without blocking.

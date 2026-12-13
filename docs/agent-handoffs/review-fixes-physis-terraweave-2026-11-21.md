@@ -69,6 +69,6 @@ Existing tests extended (already registered): `physis_remote_edit`, `physis_admi
 
 ## Next step
 
-Build on KINGSTON and run CTest labels PHYSIS, plus `terraweave*`; then follow-ups:
+Build on BUILD_VOLUME and run CTest labels PHYSIS, plus `terraweave*`; then follow-ups:
 Box3D publisher hook in the coordinator (#6), PHYSIS remote/live wiring (#7),
 WorldScene height-snapshot reuse (#13), incremental forest index (#5).

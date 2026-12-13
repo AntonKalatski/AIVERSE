@@ -1,0 +1,56 @@
+{
+  "id": "2026-12-13-build-protected-build-4-1",
+  "date": "2026-12-13",
+  "system": "build",
+  "title": "Защищённая сборка: онлайн-ключ, настройки в Studio, запечатанное оглавление и обфускация кода",
+  "summary": "Защищённую сборку теперь настраивают в окне сборки Studio. Ключ можно получать с сервера при первом запуске (и в веб-сборке), оглавление пака зашифровано, а строки и константы защиты в коде меняются от сборки к сборке. Копию игры без активации и без своего пака запустить нельзя.",
+  "body": [
+    "В окне сборки Studio появилась карточка «Защита»: выбор режима (выключено, базовый с офлайн-ключом, усиленный с ключом с сервера) и галочки для удаления символов, обфускации кода и отказа работать под отладчиком. Для каждого режима написано, что он делает, какой будет результат и чего это стоит. Настройки сохраняются в блоке protection файла game.json и действуют только для Release.",
+    "Онлайн-ключ: в программе лежит только половина ключа, вторую сервер ключей выдаёт при первом запуске, после чего игра может работать офлайн. Отозванная сборка больше не активируется. В веб-сборке активация идёт до старта игры, полученный ключ кэшируется в браузере, а при ошибке страница показывает понятную причину. В движке есть эталонный сервер ключей с поддержкой CORS для веба.",
+    "Пак теперь запечатывает и оглавление: без ключа сборки не видно даже имён файлов, а изменённое оглавление отвергается. Ключ привязан к своему паку, расшифрованные копии текстур стираются из памяти после загрузки на GPU, а незашифрованные файлы рядом с игрой не читаются.",
+    "Обфускация кода прячет строки и константы защиты движка и всё, что разработчик пометил AIVERSE_OBF(...) в своих нативных модулях, с новым зерном на каждую сборку. На Android и Linux компоновщик вдобавок перемешивает раскладку кода, так что найденный в одной сборке шаблон не подходит к следующей."
+  ],
+  "status": "done",
+  "verified": "Веб-сборка демо-проекта в Chromium: игра активируется у сервера ключей и открывает меню из зашифрованного пака, повторный запуск идёт из кэша без сервера, без сервера и для отозванной сборки страница показывает причину отказа. Защищённая сборка на Linux с двумя разными зёрнами раскладки запускается и читает свой пак; в паке нет имён файлов, в программе нет строк защиты. Карточка защиты снята в Studio.",
+  "limits": "Это защита от автоматической распаковки и простого копирования, а не от целенаправленного взлома. Запутывания потока управления нет. Перемешивание раскладки кода работает только там, где компоновщик lld (Android, Linux). Отказ под отладчиком, сборки Windows и запуск на устройствах Android и iOS с новыми этапами ещё не проверялись.",
+  "branch": "claude/project-thread-jrjsg0",
+  "commit": "64cbeb2a",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-build-protected-build-4-1/01.png",
+      "caption": "Карточка «Защита» в окне сборки Studio: режим, описание, галочки символов, обфускации и отладчика",
+      "captionEn": "The Protection card in Studio's build window: mode, description, symbol, obfuscation and debugger checkboxes"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-build-protected-build-4-1/02.png",
+      "caption": "Веб-сборка с онлайн-ключом активировалась и открыла меню из зашифрованного пака",
+      "captionEn": "A web build with an online key activated and opened its menu from the encrypted pack"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-build-protected-build-4-1/03.png",
+      "caption": "Без сервера ключей веб-сборка не стартует и объясняет причину",
+      "captionEn": "With no key server the web build does not start and says why"
+    }
+  ],
+  "links": [
+    {
+      "title": "Protected build",
+      "href": "docs/protected-build.md"
+    },
+    {
+      "title": "Release build",
+      "href": "skills/workflow/aiverse-release-build/SKILL.md"
+    }
+  ],
+  "author": "build",
+  "titleEn": "Protected build: online key, Studio settings, sealed table of contents and code obfuscation",
+  "summaryEn": "Protected builds are now set up in Studio's build window. The key can come from a server on first launch (web builds too), the pack's table of contents is encrypted, and the protection strings and constants in the code change from build to build. A copy of the game without activation or without its own pack does not run.",
+  "bodyEn": [
+    "Studio's build window has a Protection card: a mode selector (off, basic with an offline key, strengthened with a server key) and checkboxes for symbol stripping, code obfuscation and refusing to run under a debugger. Each mode says what it does, what the result is and what it costs. Settings are stored in the protection block of game.json and apply to Release only.",
+    "Online key: the program holds only half of the key; a key server hands out the other half on first launch, after which the game can run offline. A revoked build no longer activates. In web builds activation happens before the game starts, the key is cached in the browser, and on failure the page shows a clear reason. The engine ships a reference key server with CORS support for the web.",
+    "The pack now seals its table of contents too: without the build's key not even file names are visible, and a tampered table is rejected. The key is bound to its own pack, decrypted texture copies are wiped from memory after GPU upload, and loose unencrypted files next to the game are not read.",
+    "Code obfuscation hides the engine's protection strings and constants, and anything a developer marks with AIVERSE_OBF(...) in their native modules, with a new seed for every build. On Android and Linux the linker also shuffles the code layout, so a pattern found in one build does not match the next."
+  ],
+  "verifiedEn": "A web build of a demo project in Chromium: the game activates with the key server and opens its menu from the encrypted pack, a repeat launch runs from the cache with no server, and with no server or for a revoked build the page shows why it refused. A protected Linux build with two different layout seeds runs and reads its pack; the pack has no file names and the program has no protection strings. The Protection card was captured in Studio.",
+  "limitsEn": "This guards against automatic unpacking and plain copying, not a targeted attack. There is no control-flow flattening. Code layout shuffling works only with the lld linker (Android, Linux). Refusing to run under a debugger, Windows builds and device runs on Android and iOS with the new stages are not checked yet."
+}

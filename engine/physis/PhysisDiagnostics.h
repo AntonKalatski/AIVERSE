@@ -39,7 +39,7 @@ struct DiagnosticRaster {
 
 // For a visual-layer payload the caller decides the gradient/color palette.
 // The scalar 0..65535 is normalized using only integer arithmetic, so overlays
-// can work without direct dependency on gfx/Imgui or any game genre.
+// can work without direct dependency on gfx/Imgui or any game.
 inline std::uint16_t diagnosticNormalized(const DiagnosticRaster& raster,
                                           std::size_t index) {
     if (index >= raster.rawValues.size() || index >= raster.valid.size() ||

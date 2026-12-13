@@ -9,6 +9,7 @@
 #include "GlobalGeometryPool.h"
 #include "StrataIndexResidency.h"
 #include "StrataDebugView.h"
+#include "SunShadowStrataLeaves.h"
 
 #include <memory>
 #include <map>
@@ -19,6 +20,7 @@
 #include <string>
 #include <vector>
 
+namespace aiverse::render { class GeometryScene; }
 namespace aiverse::render::strata {
 
 // The owning Renderer3D draws the same prepared alias Model in main,
@@ -29,6 +31,86 @@ struct PortablePassView {
     int width = 0, height = 0;
     bool clipDepthZeroToOne = true;
     float errorThresholdPixels = 1.0f;
+};
+// Immutable auxiliary selection receipt. It owns CPU alias metadata, not
+// the source or its GPU resources. The source owner must retain both through
+// all consumers and the covering fence. A receipt authorizes only this view,
+// transform and submission, never another camera or a VSM caster cohort.
+class ResidentViewPacket final {
+    friend class PortableSource;
+    friend class ResidentViewPacketPool;
+    Model alias_;
+    const Model* sourceIdentity_=nullptr; // identity only; never dereferenced by pool
+    mat4 world_{};
+    std::vector<PortablePassView> passes_;
+    gfx::BufferHandle sourceVertex_{},sourceIndex_{};
+    uint32_t sourceFirst_=0,sourceBase_=0;
+    uint64_t view_=0,fence_=0;
+    bool forceFinest_=false,exactOriginal_=false,coarseCertified_=false;
+    uint64_t originalTriangles_=0,selectedTriangles_=0;
+    ResidentViewPacket()=default;
+public:
+    ResidentViewPacket(const ResidentViewPacket&)=delete;
+    ResidentViewPacket& operator=(const ResidentViewPacket&)=delete;
+    const Model& model()const noexcept{return alias_;}
+    uint64_t view()const noexcept{return view_;}
+    uint64_t fence()const noexcept{return fence_;}
+    bool current(const gfx::Device& device)const noexcept;
+    // A conservative first receiver route: exact original oriented leaf
+    // triangles only. A coarse selection is never admitted by this receipt.
+    bool matchesExactReceiver(const gfx::Device&,const Model& original,uint64_t view,
+        const mat4& world,const mat4& viewProjection,int width,int height,
+        bool clipDepthZeroToOne)const noexcept;
+    // Separate bounded simplification receipt, not exact surface parity.
+    // Requires a full original caster and independent conventional shadow
+    // path; never use the selected parent triangles as caster identity.
+    bool matchesCoarseReceiver(const gfx::Device&,const Model& original,uint64_t view,
+        const mat4& world,const mat4& viewProjection,int width,int height,
+        bool clipDepthZeroToOne)const noexcept;
+    // Encode-time check for the already admitted immutable alias. Initial
+    // submission must still validate original identity and world transform.
+    bool matchesCoarseReceiverRaster(const gfx::Device&,const Model& alias,uint64_t view,
+        const mat4& viewProjection,int width,int height,bool clipDepthZeroToOne)const noexcept;
+    uint64_t originalTriangles()const noexcept{return originalTriangles_;}
+    uint64_t selectedTriangles()const noexcept{return selectedTriangles_;}
+    bool matches(const gfx::Device& device,uint64_t view,const mat4& world,
+                 std::span<const PortablePassView> passes,bool forceFinest)const noexcept;
+};
+// Bounded owner-thread CPU alias retention. Renderer/cache consumers must
+// detach before marking a ticket retired. A real completed GPU fence is
+// also required before destruction. Source/sidecar remain externally owned;
+// drain this pool before their shutdown/reload. Never reuse ticket IDs.
+class ResidentViewPacketPool final {
+    struct Entry {
+        std::unique_ptr<const ResidentViewPacket> packet;
+        size_t records=0;
+        bool cpuDetached=false;
+    };
+    gfx::Device& device_;
+    size_t maxPackets_,maxRecords_,records_=0;
+    uint64_t next_=1;
+    std::map<uint64_t,Entry> entries_;
+public:
+    static constexpr size_t kMaxPackets=128,kMaxRecords=65536;
+    explicit ResidentViewPacketPool(gfx::Device& device,size_t maxPackets=kMaxPackets,
+                                    size_t maxRecords=kMaxRecords);
+    ResidentViewPacketPool(const ResidentViewPacketPool&)=delete;
+    ResidentViewPacketPool& operator=(const ResidentViewPacketPool&)=delete;
+    // Transfer only on success. A zero ticket leaves the caller's packet
+    // intact for ordinary original-geometry fallback.
+    uint64_t adopt(std::unique_ptr<const ResidentViewPacket>& packet);
+    const ResidentViewPacket* current(uint64_t ticket)const noexcept;
+    // Owner-only CPU detachment identity; not usable for rendering.
+    const Model* retainedModel(uint64_t ticket)const noexcept;
+    // Caller certifies ALL CPU readers and pointer-keyed caches detached.
+    // Once detached, no new consumer may acquire this ticket.
+    bool markCpuDetached(uint64_t ticket)noexcept;
+    size_t collect()noexcept;
+    bool retainsSource(const Model& source)const noexcept;
+    size_t size()const noexcept{return entries_.size();}
+    size_t records()const noexcept{return records_;}
+    size_t packetCapacity()const noexcept{return maxPackets_;}
+    bool empty()const noexcept{return entries_.empty();}
 };
 // Opt-in temporal history of the SELECTED LOD frontier. Its owner is ONE
 // GeometryScene instance, not the shared source ModelAsset: two instances
@@ -193,7 +275,31 @@ public:
                       float hysteresisFraction = 0.f,
                       PortableCompactBuffer* compact = nullptr,
                       PortableCpuIndexCapture* capture = nullptr);
+    // Independent auxiliary view selection over an immutable, complete,
+    // fully resident sidecar. No compact buffers, streaming, temporal state,
+    // primary CPU capture invalidation, debug publication or MACRO receipts.
+    // Output must be a separate host-owned alias, retained with its source
+    // and sidecar until all consumers have finished. On refusal unchanged.
+    // This is geometry selection, NOT a VSM colour-receiver certificate.
+    bool prepareResidentViewAlias(const mat4& instanceWorld,
+                      const std::vector<PortablePassView>& passes,
+                      bool forceFinestForUnspecifiedPass,
+                      Model& output, std::string* error = nullptr);
+    // Seal a distinct immutable alias and exact view receipt for one native
+    // GPU submission. No ownership of source GPU resources is transferred.
+    std::unique_ptr<const ResidentViewPacket> prepareResidentViewPacket(
+        uint64_t view,const mat4& world,const std::vector<PortablePassView>& passes,
+        bool forceFinestForUnspecifiedPass,std::string* error=nullptr);
+    // Optional exact leaf proof: call before the immutable original upload,
+    // after upload preparation. Cannot replace a staged source's proof.
+    void prepareSunVsmLeafProof(const Model& source,const ModelAsset& asset);
     bool validFor(const Model& source) const;
+    SunVsmStrataBinding sunVsmLeafBinding(const Model& source,uint32_t mesh,uint32_t primitive)const;
+    // Advisory demand merged by GeometryScene before its existing upload budget.
+    void collectSunVsmResidencyDemands(const mat4& world,const SunVsmProjection& projection,
+        const SunVsmFrame& frame,std::span<const SunVsmRequest> requests,
+        size_t& remainingTests,size_t& remainingLeaves,size_t& remainingRecords,
+        std::vector<IndexDemand>& out)const;
     // Same live staging generation, not merely the same source address.
     bool ownsAlias(const Model& alias) const noexcept {
         return imageAliasProof_&&alias.portableImageAliasProof.lock()==imageAliasProof_&&
@@ -251,6 +357,22 @@ public:
     const std::vector<uint8_t>& legacyMaterialMask() const { return legacyMaterialMask_; }
     bool partial() const { return !legacyMaterialMask_.empty(); }
 private:
+    friend class aiverse::render::GeometryScene;
+    bool prepareModelImpl(const mat4&,const std::vector<PortablePassView>&,
+                          bool,Model&,std::string*,PortableLodHistory*,float,
+                          PortableCompactBuffer*,PortableCpuIndexCapture*,bool isolated);
+    std::shared_ptr<const uint8_t> sunVsmResidencyEpoch_;
+    bool sunVsmDiskStream_=false;
+    size_t sunVsmDiskReferenceBytes_=0;
+    // Opt-in scene owner reserves existing immutable CPU payload; no copy.
+    size_t retainSunVsmDiskReference(size_t remainingSceneBytes)noexcept;
+    mutable std::map<std::pair<uint32_t,uint32_t>,
+        std::shared_ptr<const std::vector<SunVsmStrataPageRange>>> sunVsmResidentRanges_;
+    const Model* sunVsmProofSource_=nullptr;
+    const ModelAsset* sunVsmProofAsset_=nullptr;
+    uint64_t sunVsmProofRevision_=0;
+    std::map<std::pair<uint32_t,uint32_t>,std::shared_ptr<const std::vector<SunVsmStrataLeaf>>> sunVsmLeafProofs_;
+    bool sunVsmCoarseProofComplete_=false;
     gfx::Device* device_ = nullptr; // borrowed: index handles belong to this RHI device
     const Model* source_ = nullptr; // borrowed, never dereference after unload
     std::shared_ptr<const PortableImageAliasProof> imageAliasProof_;

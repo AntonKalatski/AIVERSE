@@ -31,13 +31,13 @@ PHYSIS runner still disables tools, so its target list does not need MCP.
 
 macOS 15.6 Apple Silicon; AppleClang17 Debug x86_64/Rosetta. All native build,
 TMPDIR and CLANG_MODULE_CACHE_PATH stayed under
-`/Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/`.
+`$BUILD_VOLUME/AIVERSE-builds/physis-system-qa/`.
 
 - Built aiversemcp and aiverse_physis_authoring_test with CMake --parallel4:
   PASS. Initial test compilation failed because new fixture omitted loadJson's
   required error-pointer argument; fixed with nullptr, rebuilt successfully.
   Logs stage109-build.log, stage109-build-retry.log, stage109-build-final.log.
-- `./run-tests.sh --quick --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build --filter '^physis_(authoring|mcp)$'`:
+- `./run-tests.sh --quick --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build --filter '^physis_(authoring|mcp)$'`:
   **2/2 PASS**,4.93s. Report build/test-reports/20261120-174555-49728;
   stage109-tests.log. Actual stdio initialize/tools-list/tools-call exercised
   discovery, validation, set/read, stale-revision failure, malformed/missing

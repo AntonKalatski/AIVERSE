@@ -23,8 +23,8 @@ bool has(const std::vector<std::string>& v, const std::string& s) { return v.emp
 // The premises whose door the hero stands at (the nearest in range), -1: none.
 int GameClient::commerceDoor() {
     const game::Commerce* c = sim_ ? mod().commerce() : nullptr;
-    if (!c || !c->active() || spectator_ || !mod().topDown() || !mod().topDown()->active()) return -1;
-    const Entity hero = mod().topDown()->heroOf(*sim_, human_);
+    if (!c || !c->active() || spectator_ || !mod().directControl() || !mod().directControl()->active()) return -1;
+    const Entity hero = mod().directControl()->heroOf(*sim_, human_);
     if (!hero.valid() || !sim_->world().alive(hero)) return -1;
     const Vec3 hp = sim_->world().get<Transform>(hero).pos;
     const Fixed range = c->rules().range.raw > 0 ? c->rules().range : Fixed::fromInt(3);

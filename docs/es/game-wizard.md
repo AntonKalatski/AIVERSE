@@ -62,7 +62,7 @@ mismo juego.
 La plantilla es un punto de partida, no el juego. Con `agent` activado (por defecto), el asistente escribe `WIZARD_TASK.md` en
 el proyecto —la descripción / GDD literal más cómo mantener coherentes las partes del asistente (pasos del tutorial, consejos,
 configuración de la meta, archivos de idioma)— y se lo entrega a un agente de IA conectado, que reconstruye el proyecto con
-las herramientas MCP del editor (en vivo en el editor): tipos, estadísticas, facciones, mecánicas (reglas o Lua), mapas,
+las herramientas MCP del editor (en vivo en el editor): tipos, estadísticas, facciones, mecánicas (primero un bloque de datos listo de `rules_schema`, buscado con `skill_intent` / `skill_search` si hay dudas; Lua solo si no existe; los jefes de `encounters` solo controlan unidades de jugadores monstruo y creeps), mapas,
 condiciones de victoria, textos; después comprueba con `rules_lint`, `map_validate`, `match_run` y escribe
 «## Агент: что сделано» en WIZARD.md.
 

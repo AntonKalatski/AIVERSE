@@ -86,6 +86,31 @@ forestSceneFromManifest(const Json& manifest, AssetReader reader = {}) {
     if (j.has("hierarchicalWind") && j["hierarchicalWind"].type() != Json::Type::Bool)
         throw JsonError("world.terraweaveForest.hierarchicalWind: expected boolean");
     settings.hierarchicalWind = j.getBool("hierarchicalWind", false);
+    // The complete authored planar domain is explicit, never inferred
+    // from camera range, current resident patches or terrain tile count.
+    std::vector<terraweave::TerraWeaveForestScene::SunVsmForestCell> finiteCells;
+    if(j.has("sunVsmFinite")){
+        const auto& finite=j["sunVsmFinite"];
+        if(!finite.isObject()||!finite.has("cells")||!finite["cells"].isArray()||
+           !finite["cells"].size()||finite["cells"].size()>terraweave::kForestSunVsmMaxChunks||
+           !finite.has("maxLocalWindPermille"))
+            throw JsonError("world.terraweaveForest.sunVsmFinite: expected cells and maxLocalWindPermille");
+        if(!settings.hierarchicalWind||!settings.retainLumaCasterGeometry||
+           !settings.explicitRigidLod||!settings.lumaImpostorCasters||
+           settings.treeGeometry==terraweave::ArborTreeGeometry::PerBranch)
+            throw JsonError("world.terraweaveForest.sunVsmFinite: requires merged hierarchicalWind, retained geometry, explicitRigidLod and lumaImpostorCasters");
+        settings.sunVsmMaxLocalWind=float(worldInteger(finite,"maxLocalWindPermille",0,0,1000))*.001f;
+        const int64_t limit=terraweave::kWorldLimitCm/settings.chunkSizeCm+1;
+        for(const auto& cell:finite["cells"].items()){
+            if(!cell.isArray()||cell.size()!=2)
+                throw JsonError("world.terraweaveForest.sunVsmFinite.cells: expected [x,z]");
+            for(size_t i=0;i<2;++i)
+                if(!cell[i].isNumber()||cell[i].fx().raw%Fixed::kOne!=0||
+                   cell[i].integer()<-limit||cell[i].integer()>limit)
+                    throw JsonError("world.terraweaveForest.sunVsmFinite.cells: invalid signed cell coordinate");
+            finiteCells.emplace_back(cell[0].integer(),cell[1].integer());
+        }
+    }
     auto scene = std::make_unique<terraweave::TerraWeaveForestScene>(settings);
     // "botanicalTextures": content folder with <stem>_basecolor/normal/orm.png
     // for species declared with "preset" (oak, birch, spruce, ...).
@@ -138,6 +163,8 @@ forestSceneFromManifest(const Json& manifest, AssetReader reader = {}) {
         }
         scene->setExclusions(std::move(rectangles));
     }
+    if(!finiteCells.empty()&&!scene->configureSunVsmFiniteDomain(finiteCells))
+        throw JsonError("world.terraweaveForest.sunVsmFinite: duplicate, out-of-range or over-budget authored domain");
     return scene;
 }
 

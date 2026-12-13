@@ -2,16 +2,16 @@
   "sha": "e69a5c3cde1d0aa7f57bc03a9b87efbcbe819db5",
   "argv": [
     "env",
-    "TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/tmp",
+    "TMPDIR=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/tmp",
     "AIVERSE_COMPARE_PALM_BOUNDS=1",
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac",
     "-R",
     "^(surface_proxy|static_impostor_lod|terraweave_metal_forest|terraweave_model)$",
     "-V"
   ],
   "exit_code": 0,
   "log": "docs/evidence/impostor-mask-authoring-final.log.txt",
-  "sha256": "85adb57915178f2d26a06e657e97058fe9c815cc1cd9574034fa9f3f3993338b"
+  "sha256": "ad4088f0a117d4fd41ef06af5895ed3d5d1ba0d5a9a2729dfdbeda06e35a9cd0"
 }

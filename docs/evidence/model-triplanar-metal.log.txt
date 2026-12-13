@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,16 +11,16 @@ Checking test dependency graph end
 test 258
     Start 258: shader_graph
 
-258: Test command: /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125/aiverse_shader_graph_tests
-258: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125
+258: Test command: $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125/aiverse_shader_graph_tests
+258: Working Directory: $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125
 258: Test timeout computed to be: 10000000
 258: shader graph compiler/domain/round-trip tests passed
 1/2 Test #258: shader_graph .....................   Passed    0.07 sec
 test 336
     Start 336: model_triplanar_frame
 
-336: Test command: /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125/aiverse_model_triplanar_frame
-336: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125
+336: Test command: $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125/aiverse_model_triplanar_frame
+336: Working Directory: $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125
 336: Test timeout computed to be: 90
 336: [metal-assets] libraries=0 sourceMisses=12 pipelines=16 pipelineFailures=0 archive=0 strict=0
 336: OBJ warm=4947 cool=11422 normalDelta=13989 repeatDelta=11799

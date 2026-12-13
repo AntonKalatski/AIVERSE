@@ -1,7 +1,7 @@
 # Native FXAA and Ada neck diagnostics — 2026-11-21
 
 Branch: integration/motionweave-studio-facial-stage184. Outputs exclusively in
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/neck-review/.
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/neck-review/.
 
 Native Creator and all three Studio native viewport paths now use existing PostFx
 FXAA in LDR, Medium quality, with explicit resolve and GPU target retirement.
@@ -21,7 +21,7 @@ original manifest and mapping are backed up under neck-review/source-backup.
 The external mh_materials.json records strength1 for reproducibility.
 
 Actual checks:
-- Creator + Studio CMake targets built on KINGSTON: build-aa.log,
+- Creator + Studio CMake targets built on BUILD_VOLUME: build-aa.log,
   build-final.log. Restored shader build: build-restored.log.
 - node tools/vivid-dna-import/test_filter_neck_albedo.cjs <tooling>: PASS,
   test-neck-final.log; existing test_bake_materials.cjs PASS test-baker.log.

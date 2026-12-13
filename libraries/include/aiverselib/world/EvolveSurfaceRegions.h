@@ -45,10 +45,10 @@ inline std::optional<Vec2> surfaceRegionOffset(const game::Surface& surface,
         const lib::worldprocess::SurfaceFrame& point){
     if(origin.body<0||origin.body!=point.body||
        size_t(origin.body)>=surface.bodies.size())return {};
-    const auto turns=game::sphereArcTurns(origin.up,point.up);
+    const auto turns=spatial::sphereArcTurns(origin.up,point.up);
     if(turns.raw==0)return Vec2{};
-    const auto arc=turns*game::kFxTwoPi*surface.bodies[size_t(origin.body)].radius;
-    auto direction=game::sphereTangentToward(origin.up,point.up);
+    const auto arc=turns*spatial::kFxTwoPi*surface.bodies[size_t(origin.body)].radius;
+    auto direction=spatial::sphereTangentToward(origin.up,point.up);
     if(direction.lengthSq().raw==0)direction=origin.east;
     return Vec2{direction.dot(origin.east)*arc,direction.dot(origin.south)*arc};
 }
@@ -58,7 +58,7 @@ inline std::optional<Vec2> surfaceRegionOffset(const game::Surface& surface,
 inline std::optional<Vec3> surfaceRegionDirection(Vec3 up,Vec3 east,Vec3 south,
         Fixed radius,Fixed x,Fixed z){
     if(radius.raw<=0)return {};
-    const auto circumference=radius*game::kFxTwoPi;
+    const auto circumference=radius*spatial::kFxTwoPi;
     if(circumference.raw<=0||fxAbs(x)>=circumference/2||fxAbs(z)>=circumference/2)return {};
     const auto d=east.dot(south),den=Fixed::fromInt(1)-d*d;
     if(den<Fixed::fromRatio(1,100))return {};

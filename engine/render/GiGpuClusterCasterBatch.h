@@ -2,6 +2,7 @@
 // The selector adapter certifies exact current source/selection lifetime.
 // The BVH producer owns the fixed scan/expand pipelines, never arbitrary host code.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GiGpuCasterRefitTopology.h"
 #include "GiGpuCasterStatus.h"
 #include "../gfx/Gfx.h"
@@ -89,7 +90,7 @@ private:
 
 // 32-byte selected cluster records and 16-byte counter ABI are shared with
 // the selector. No CPU readback or alternative frontier selection.
-inline constexpr const char* kGiGpuClusterCasterScanMsl=R"MSL(
+inline constexpr const char* kGiGpuClusterCasterScanMsl=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Selected { uint token,first,count,material,node,primitive,local,reserved; };
@@ -116,8 +117,8 @@ kernel void cs_main(device const Selected* selected [[buffer(0)]],
         sum+=s.count/3u;offsets[i+1u]=sum;
     }
 }
-)MSL";
-inline constexpr const char* kGiGpuClusterCasterExpandMsl=R"MSL(
+)MSL");
+inline constexpr const char* kGiGpuClusterCasterExpandMsl=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Selected { uint token,first,count,material,node,primitive,local,reserved; };
@@ -155,7 +156,7 @@ kernel void cs_main(device Tri* tris [[buffer(0)]],device const uint* pool [[buf
     }
     tris[p.range.y+id]=t;
 }
-)MSL";
+)MSL");
 
 inline bool GiGpuClusterCasterBatch::encodeGpu(gfx::Device& dev,gfx::ComputeHandle scan,
         gfx::ComputeHandle expand,uint64_t sceneToken,uint64_t revision,

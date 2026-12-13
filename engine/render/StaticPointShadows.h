@@ -13,6 +13,9 @@ namespace aiverse::render {
 struct StaticPointShadow {
     int resolution=0;
     float bias=.025f;
+    // Cheap receiver filter: at most the 4x4 tent PCF (no 6x6 B-spline, no PCSS widening).
+    // Rides in the sign of the packed bias (StaticLightGrid.h, LightShaders.h gridVisibility).
+    bool fastFilter=false;
     float3 emitterNormal{}; // Nonzero: diffuse-only hemisphere emitter for a baked bounce.
     std::vector<float> distances;
     std::vector<float3> normals; // Hit-plane normals allow receiver-plane depth correction.

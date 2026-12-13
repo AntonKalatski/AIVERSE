@@ -1,0 +1,11 @@
+{
+  "sha": "1b8c27dc5b9ed6abdac9984ab6f655d0c670931f",
+  "argv": [
+    "bash",
+    "-c",
+    "tests/vivid/layers_facade_check.sh \"$BUILD_ROOT\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/vivid-layers-facade-linux-merged.log.txt",
+  "sha256": "e92a4ca2a37d7e88ca55b51acd922a769d787f643f19441c7c6446bfe24736f3"
+}

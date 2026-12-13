@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "id": "studio-close-during-build",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/studio-native/StudioHost.h",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/linux/Main.cpp",
+    "apps/studio-native/linux/StudioSurfacePlatform.h",
+    "apps/studio-native/linux/StudioFileDialog.h",
+    "apps/studio-native/mac/Main.mm",
+    "apps/studio-native/win/Main.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "StudioHost::confirmWindowClose asks when a build is running: Wait and Close (closeAfterBuild_, tick calls platform requestClose when the build ends), Stop Build and Close (Workspace::cancelBuild, as the Build panel), Cancel. Then the existing unsaved-changes confirmClose. Platform: chooseAction + requestClose on macOS (NSAlert, performClose), Windows (MessageBox Yes/No/Cancel, WM_CLOSE), Linux (GTK dialog, gtk_window_close); safe defaults in StudioPlatform.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Host-level decision in StudioHost; ~Workspace still joins the build, so aiversemcp --no-editor and aiverse_modeling keep waiting for their build. Project switching (confirmClose) unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "StudioPlatform::chooseAction, StudioPlatform::requestClose, StudioHost::confirmWindowClose.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Native window-close dialog in the platform shell; no Studio web panel or method changes.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "The change introduces no new performance surface.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "StudioHost.cpp syntax-checked with g++ (Linux). macOS (Main.mm), Windows (win/Main.cpp) and GTK code not compiled here: no toolchains/GTK in this environment.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No StudioHost platform test harness exists; manual close during a build needed on Mac/Windows/Linux.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Comments in StudioHost.h.",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "A native modal dialog; no capture taken in this environment (no macOS/Windows/GTK).",
+      "evidence": [
+        "docs/agent-handoffs/studio-close-during-build-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

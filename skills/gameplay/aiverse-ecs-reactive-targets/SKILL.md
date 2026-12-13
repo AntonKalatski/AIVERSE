@@ -21,7 +21,7 @@ tutorial all use the same components.
    where plates face -Z. Hits above `knockHeight` knock the plate down (`Falling` -> `Down`, rises
    after `resetTicks`), hits beyond `spinEdge` of the half width spin it on its post, lower hits
    wobble it. Down/falling plates are not hittable: rays pass to whatever is behind.
-3. Shooter: `RangeShooterInputComponent`, `StationItemComponent{stand, pickupRadius, zoneMin,
+3. Shooter: `RangeStationInputComponent`, `StationItemComponent{stand, pickupRadius, zoneMin,
    zoneMax}`, `WeaponStateComponent{ammo}`, `WeaponReloadComponent{reserve, magazineCapacity,
    durationTicks}` and optionally `WeaponParametersComponent::fireInterval`.
 4. Every tick before `sim.step()` write the input: holder (feet), ray origin/delta, the host's

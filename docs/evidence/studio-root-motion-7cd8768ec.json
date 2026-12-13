@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^(animation_root_motion_bake|studio_session|studio_mcp_registry)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-root-motion-7cd8768ec.log.txt",
-  "sha256": "fbcfdcac59c20bb767e5825de9e49b95f28bdba2538cfd20d8463b437c1e0315"
+  "sha256": "6f6e7f80feb51472f82207f927bdd279f15054184ec8ca1009aa9de3bc41f18d"
 }

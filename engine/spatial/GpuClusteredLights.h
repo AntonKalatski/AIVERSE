@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "ClusteredLightGrid.h"
 #include "GpuRadixSort.h"
 #include <string>
@@ -124,12 +125,12 @@ inline constexpr char kBody[]=R"S(
 inline std::string source(bool metal){
     std::string s;
     if(metal){
-        s=R"S(#include <metal_stdlib>
+        s=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Box { float4 lo,hi; };
 struct Light { float4 sphere,apex,axis,cone; };
 struct Params { uint4 info; };
-)S";
+)S");
         s+=kTest;
         s+="kernel void cs_main(device const Box* bounds [[buffer(0)]],device const Light* lights [[buffer(1)]],device uint* scan [[buffer(2)]],device uint* outWords [[buffer(3)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){\n";
     }else{

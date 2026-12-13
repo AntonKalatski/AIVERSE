@@ -37,11 +37,14 @@ private:
     std::span<Cloth> cloths_;
     gfx::ComputeHandle shader_;
     gfx::TextureHandle texture_;
-    std::array<gfx::BufferHandle,12> buffers_{}; // slot 8 reserved for uniform bytes
+    std::array<gfx::BufferHandle,7> buffers_{}; // ClothComputeShaders.h slots 0..6; slot 8 = uniform bytes
     std::vector<size_t> offsets_;
     std::vector<Input> inputs_;
     std::vector<CapsuleData> capsules_;
-    std::vector<uint32_t> jobs_,sources_;
+    std::vector<uint32_t> jobs_,sources_,indices_;
+    std::vector<render::float4> inputWords_;
+    size_t renderPitchBytes_=0;
+    int textureWidth_=0,textureHeight_=0;
     std::vector<bool> wasExternal_;
     std::vector<uint64_t> uploaded_;
     std::vector<render::float4> scratch_;

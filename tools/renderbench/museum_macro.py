@@ -637,6 +637,9 @@ def performance_scene(directory, source, *, balanced=False):
         if model is bed:
             meshes = {m["name"]: i for i, m in enumerate(doc["meshes"])}
             # Keep the original distant cut when skipping the film-only grid.
+            # Balanced keeps the film's relief grid: its granular soil costs ~0.6 ms at a close camera.
+            if balanced:
+                continue
             tiers = doc["meshes"][meshes["soil-relief"]]["extras"].pop("aiverseLods")
             distant, = [tier for tier in tiers if tier["mesh"] == meshes["soil-distance"]]
             doc["meshes"][meshes["soil-middle"]].setdefault("extras", {})["aiverseLods"] = [distant]
@@ -656,8 +659,46 @@ def performance_scene(directory, source, *, balanced=False):
                 json.dumps({"independentShadowLod": True}) + "\n")
         target.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
         model["path"] = target.name
+    # Grass blades are two-sided thin-subsurface cards with heavy overdraw: a depth-only
+    # replay first lets each covered pixel shade once (grass 325 camera 89 -> 17 ms on M3 Ultra).
     scene.setdefault("modelOptimization", {}).update(
-        rigidHeroTriangleBudget=12000000, rigidHeroRadiusMetres=.40)
+        rigidHeroTriangleBudget=12000000, rigidHeroRadiusMetres=.40, depthPrepass=True)
+    # Crouched at the planter, a local sun map: the whole-museum map has 30 mm texels there, so
+    # the oak's leaf shadows read as grey blur and stair-stepped patches on the soil. Altitude
+    # counts from the soil; a standing eye keeps the whole-museum map (the gallery's far wall).
+    # maxFilterTexels: the local map has ~0.3 mm texels, so the 9 cm world softness would filter
+    # across ~300 texels with a fixed tap disk (blocky chevrons on the soil, dark wedges on blades).
+    # The 0.5 m minimum radius made blade shadows on the soil razor-hard and black at a crouch;
+    # 1.5 m keeps a visible penumbra.
+    scene.update(macroShadowRadius=3.0, macroShadowMinRadius=1.5,
+                 macroShadowGround={"y": bed.get("translation", [0, 0, 0])[1], "releaseAltitude": .6},
+                 macroShadowPrecision={"lateralMetres": .1, "nearMetres": 12.0, "farMetres": 3.0, "biasTexels": .35,
+                                       "maxFilterTexels": 6.0})
+    # Sky fill on the planter only: the baked grid sees the soil under the grass as closed, so its
+    # shade went black. The box spans the bed from just under the soil to above the blades (the atrium
+    # floor stays outside its 0.1 m blend); fill 16 (the maximum) lifts the scene's weak hemisphere ambient there.
+    soil_y = bed.get("translation", [0, 0, 0])[1]
+    scene.setdefault("interiorVolumes", []).append({"center": [0, soil_y + .25, 0], "halfSize": [4.6, .3, 4.6],
+                                                    "skyVisibility": 1.0, "blend": .1, "fill": 16.0})
+    # Exposure metered for the sunlit soil while the eye is low over the planter: the shade under the
+    # grass fills most of such a frame, so the auto exposure lifted the sunlit soil to near white.
+    # The PRISMA camera volume fades out 0.4 m above the box, so a standing eye keeps the gallery's.
+    scene["prismaVolumes"] = {"volumes": [{"id": "planter-low-camera", "shape": "box",
+        "center": [0, soil_y + .3, 0], "halfExtents": [4.6, .3, 4.6], "blendDistance": .4,
+        "profile": {"effects": [{"type": "autoExposure", "compensation": -.5}]}}]}
+    effects = scene.setdefault("postfx", {}).setdefault("effects", [])
+    if balanced and not any(e["type"] == "sharpen" for e in effects):
+        # The 0.88 temporal history halves the soil's measured sharpness (Laplacian variance);
+        # restore the grain edges after it.
+        effects.append(dict(type="sharpen", amount=.3))
+    if balanced:
+        for effect in effects:
+            # 0.42 m screen-space AO at full strength turned the shade under the blades black.
+            if effect["type"] == "ambientOcclusion":
+                effect["intensity"] = .3
+            # The film grade saturated the lit blades to a neon green at walk exposure.
+            if effect["type"] == "colorGrade":
+                effect["saturation"] = .92
     if not balanced:
         scene.setdefault("look", {}).update(sunShadowCascadeRefresh=8,
             shadowMapSize=2048, sunShadowCascadeSize=2048, screenBounce=False)

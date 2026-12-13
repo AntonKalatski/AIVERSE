@@ -1,5 +1,5 @@
 // PHYSIS Stage 3: data-only environmental responses for native projects.
-// Deliberately no Terra, Water, VFX, Physics, FPS or RTS dependencies.
+// Deliberately no Terra, Water, VFX, Physics or game-module dependencies.
 #pragma once
 #include "PhysisClimate.h"
 

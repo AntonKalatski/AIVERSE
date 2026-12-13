@@ -1,7 +1,7 @@
 // Opt-in model VT feedback using the same GPU deformation source as Renderer3D:
 // skin palettes (U3), baked joint texture (tex7) and morph deltas (U4/tex8).
 // Non-VT materials still draw into depth to occlude virtual feedback.
-// The adapter is not genre-specific; its resolver supplies material page mapping.
+// The adapter is not game-specific; its resolver supplies material page mapping.
 #pragma once
 #include "Renderer3D.h"
 #include "ModelShaders.h"

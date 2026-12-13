@@ -2,7 +2,7 @@
 #include "ScriptInternal.h"
 #include "Internal.h"
 #include "Driving.h"
-#include "TopDown.h"
+#include "DirectControl.h"
 
 namespace aiverse::game::script {
 
@@ -22,8 +22,8 @@ int dCarOf(lua_State* L, Vm& vm) {
     int64_t s;
     if (!argInt(L, vm, 1, s, "player")) return -1;
     Entity car = kNullEntity;
-    if (d && s > 0 && s < 256 && vm.module->topDown() && vm.module->topDown()->active()) {
-        const Entity hero = vm.module->topDown()->heroOf(*vm.sim, uint8_t(s));
+    if (d && s > 0 && s < 256 && vm.module->directControl() && vm.module->directControl()->active()) {
+        const Entity hero = vm.module->directControl()->heroOf(*vm.sim, uint8_t(s));
         if (hero.valid()) car = d->vehicleOf(*vm.sim, hero);
     }
     if (car.valid()) pushEntity(L, car); else lua_pushnil(L);

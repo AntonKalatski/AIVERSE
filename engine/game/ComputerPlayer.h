@@ -1,7 +1,7 @@
-// Generic computer player for the data-driven RTS module. Like a human it only reads the state
+// Generic computer player for the data-driven unit module. Like a human it only reads the state
 // and submits Commands, so it never desyncs and replays do not re-run it.
 // It adapts to the data: economy-and-army play when the game has workers/producers,
-// garrison "send" play (Mushroom Wars) when the player owns growing garrisons.
+// garrison "send" play when the player owns growing garrisons.
 #pragma once
 #include "AIControllers.h"
 #include <cstdint>

@@ -13,7 +13,7 @@ assets/animation). Direct capacity fallback is explicit, forced GPU GI rejects.
 Authored source adapter optional limit avoids truncating Luma to legacy1024;
 standard LightSystem capacity unchanged. No ECS authority or save ABI changes.
 
-All builds, temp, captures and logs under KINGSTON lighting-completion-20261120.
+All builds, temp, captures and logs under BUILD_VOLUME lighting-completion-20261120.
 - Debug aiverse_studio, aiverse_renderbench/gl, aiverse_studio_metal_lighting_tests
   and authored-light test build PASS. Initial pointer API and test entrypoint
   compile/link errors fixed (Model*, aiverseMain).

@@ -13,7 +13,7 @@
 // rebuilt when the instance/BLAS list changed, and not touched when nothing changed.
 //
 // Opt-in: Renderer3D::setRayTracingScene(true). Off = no object, no allocation, no GPU work.
-// Genre-independent (NO GENRE SPLIT): no game, module or genre checks anywhere in this layer.
+// Game-independent: no game or module checks anywhere in this layer.
 //
 // ---- Contract with rt/materials (RtInstanceTable) and the reflection passes ----
 //   * instances() lists the TLAS instances in TLAS order = ascending userId. userId is a STABLE

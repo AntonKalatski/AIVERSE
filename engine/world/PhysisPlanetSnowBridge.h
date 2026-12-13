@@ -190,7 +190,7 @@ inline std::pair<int,Fixed> downwind(const game::Surface& s,const Work& source,V
     for(int k=0;k<4;++k){
         const int next=s.neighbor(source.global,k);
         if(next<0||int64_t(next)>=int64_t(s.W)*s.H||s.bodyOfCell(next)!=source.body)continue;
-        const auto tangent=game::sphereTangentToward(radial,s.cellDir(next));
+        const auto tangent=spatial::sphereTangentToward(radial,s.cellDir(next));
         const auto speed=wind.dot(tangent);
         if(speed>best||(speed==best&&speed>Fixed{}&&(target<0||next<target))){
             best=speed;target=next;

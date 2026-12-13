@@ -1,5 +1,5 @@
 // AIVERSE NEREID -- deterministic optional geometry for ECS water bodies.
-// Pure geometry policy: no RTS map, rendering, floating point or global cache.
+// Pure geometry policy: no unit map, rendering, floating point or global cache.
 #pragma once
 #include "NereidWater.h"
 #include <cstddef>

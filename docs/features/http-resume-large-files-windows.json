@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "http-resume-large-files-windows",
+  "owner": "build",
+  "changed_paths": [
+    "engine/pack/http/HttpWin.cpp",
+    "tests/remote_tests.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/pack/http/HttpWin.cpp takes the size of a partial chunk file through _fseeki64/_ftelli64, so a download of 2 GiB or more resumes with the right Range; a failed tell means no resume.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Local fix in the existing WinHTTP chunk fetcher.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes the resume offset of the Windows HTTP chunk fetcher and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes the resume offset of the Windows HTTP chunk fetcher and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes the resume offset of the Windows HTTP chunk fetcher and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes the resume offset of the Windows HTTP chunk fetcher and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes; the chunk cache layout is unchanged.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes the resume offset of the Windows HTTP chunk fetcher and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Same number of seek and tell calls; only the offset type changes.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC: the new test fails before the fix and passes after. Linux, macOS, Android and web not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Chunk downloads have no headless-specific behavior.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes the resume offset of the Windows HTTP chunk fetcher and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New test chunk_download_resumes_a_partial_file_over_2gib in tests/remote_tests.cpp: fails on Windows MSVC before the fix, passes after; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, test runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/http-resume-large-files-windows-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes the resume offset of the Windows HTTP chunk fetcher and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

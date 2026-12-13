@@ -96,9 +96,9 @@ timing-based adaptation remain pending. TerraWeave is not in this
 agent's scope. Material/Studio integration, optimization and final
 QA remain subsequent stages.
 
-Focused commands in configured KINGSTON build:
+Focused commands in configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```

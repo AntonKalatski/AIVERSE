@@ -1,0 +1,6 @@
+timetravel_mcp: ok — replay 800 ticks; lost input at 109 -> first divergence at tick 110 in 1 section(s): {'kind': 'changed', 'section': 'game.unit', 'id': 10, 'component': 'Transform', 'valueIndex': 5, 'valueA': '55.1494', 'valueB': '55.0893'}
+lockstep_mcp: ok (verify 1200 ticks / 60 checkpoints, 580 sections at tick 400)
+PASS lockstep: lockstep_project_get, lockstep_project_set, lockstep_replay_verify, lockstep_desync_report, lockstep_desync_diff
+PASS timetravel: timetravel_open, timetravel_status, timetravel_seek, timetravel_state, timetravel_commands, timetravel_find_divergence, timetravel_trace_write, timetravel_trace_compare, timetravel_restore_check, timetravel_close
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "lockstep-module", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["lockstep_desync_diff", "lockstep_desync_report", "lockstep_project_get", "lockstep_project_set", "lockstep_replay_verify"]}

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 // Metal and Vulkan GPU-authored indexed draw arguments.
 // A compute pass writes a 20-byte indexed command per eligible opaque model.
 // Render pass consumes the generated arguments with no CPU readback.
@@ -331,7 +332,7 @@ private:
         return true;
     }
 
-    static constexpr const char* kMetalSource = R"MSL(
+    static constexpr const char* kMetalSource = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct DrawArgs {
@@ -494,7 +495,7 @@ kernel void cs_main(device const Record* records [[buffer(0)]],
         dense[position] = packed;
     }
 }
-)MSL";
+)MSL");
 };
 
 } // namespace aiverse::render

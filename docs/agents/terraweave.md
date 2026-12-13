@@ -283,7 +283,7 @@ and `takeGpuTimings`. Stage41's
 measured CPU callback durations plus asynchronous tagged GPU samples
 to Stage40's optional adaptive `WorldScene` controller. The bridge
 is included in both `apps/client/GameClient` (platform begins/ends
-the RTS frame) and `apps/fps/client.cpp` (FPS explicitly begins/ends
+the RTS frame) and `apps/actor/client.cpp` (FPS explicitly begins/ends
 its device frame). Do not add duplicate `beginFrame/endFrame` calls,
 use simulation `dt` as measured CPU/GPU time, or treat
 `Device::gpuFrameMs()` from an old completed frame as a sample for
@@ -454,3 +454,48 @@ Keep separate per-stage handoffs and distinguish visual geometry from physics.
 - Handoff `docs/handoffs/museum-trees2-2026-11-30.md`; test `terraweave_tree_life`.
 - Hosts that borrow exported materials for a life model must clear `vertexOcclusion`/`backOcclusion`
   (COLOR_0 is the age tint, not baked AO). `walk.pitchDegrees` sets the initial walk look pitch.
+
+### VSM stage 18 — finite mutable resident terrain reference
+
+The existing TerrainPatchResident publication owns a VSM-only monotonic nonreused geometry generation on each successful actual GPU model replacement. No new terrain generator, collider publisher, authoritative state or texture owner. TerrainMutationCoordinator can append complete finite authored cell bounds and submit the same committed terrain via drawSunVsmFinite after its normal owner barrier; expected cells must come from the complete authored domain, not current residency. Stale publication, pending/deferred edit, missing cell, derived surface/grass or invalid bounds refuse the VSM view, preserving ordinary terrain. Use a stable world envelope; only changed tile caster records differ when edits publish before the next certified view. Partial streaming and GameClient/Studio are not enabled. See docs/agent-handoffs/virtual-sun-shadow-maps-stage-18.md; native tests NOT RUN.
+
+### VSM integration — Stage 44.5f1 (lighting integration branch)
+
+ArborForestAdapter::submitSunVsmFinite explicitly accepts a complete finite authored High-tier merged WindRig placement list, with retained checked upload (configureHostRigidLod(true, ...)), stable world/alpha envelope request and existing draw wind parameters. It uses no second forest renderer, simulation or GPU buffer. Ordinary camera-streamed Flora submit refuses active VSM; low tiers, impostors, roots, grass, invalid/stale proof and debug modes keep ordinary draws. Native/CPU tests NOT RUN; general forest streaming and MotionWeave pose publication pending.
+
+### VSM integration — Stage 44.5f2 (lighting integration branch)
+
+Finite merged WindRig Flora now admits High/Medium/Low in the same complete authored list. Each selected original indexed mesh has its own upload-qualified bounds; exact hostSelectedRigidLod is shared by ordinary raster and VSM. No independent shadow LOD or camera-driven replacement in the certified route. Impostors and streamed/thinned lists remain conventional; CPU/native tests NOT RUN.
+
+### VSM integration — Stage 44.5f3 (lighting integration branch)
+
+Finite merged Flora admits authored impostors when configureLumaImpostorCasters(true) was used before prototype construction (same alpha visibility owner, not a second atlas). Fresh dedicated upload and exact retained alpha receipt required. The actual camera-facing card, selected azimuth material, rigid bark and optional canonical canopy graph are captured once, with conservative local bounds. Impostor shadows are representation-exact, not true 3D silhouettes; streamed/thinned sources remain conventional. Native/CPU tests NOT RUN.
+
+### VSM integration — Stage 44.5f4 (lighting integration branch)
+The opt-in finite forest coverage API requires complete occupied chunk identities and stable authored placement keys, independent explicit residency, current owner publication and matching render origin. It checks exact resident membership before the existing finite WindRig/impostor draw path and publishes unavailable chunk envelopes via Renderer3D::excludeSunVsmCasterSource. Ordinary camera streaming remains uncertified. Caller must supply full conservative deformation/representation bounds and stable scene envelope; no new simulation authority. Native/CPU tests NOT RUN.
+
+### VSM integration — Stage 44.5f5 (lighting integration branch)
+TerraWeaveForestScene::configureSunVsmFiniteDomain explicitly restricts synchronous scatter to a complete finite authored cell list; one canonical bounded catalog per generation, actual patches_ determine residency. Landscape invalidation drops the certificate until refreshSunVsmFiniteDomain. appendSunVsmFiniteBounds and submitSunVsmFinite use the same origin and declared maxLocalWind, checked original mesh/card upload bounds, raw scale and full motion sphere; global scene/forest wind amplitude is checked even for unavailable placements. Ordinary unbounded scenes unchanged. Async, spatial wind fields, recruits, roots and thinned resident lists refuse. No default production host activation; native tests NOT RUN.
+
+### VSM integration — Stage 44.5f6 (lighting integration branch)
+Finite ForestScene envelope preparation retains one owner-local frame receipt, consumed once by submission. Mutation, mismatched device/origin/wind/ceiling, failed preparation and stale species receipts refuse; ordinary fallback remains. Shared immutable finite scatter catalog is retained in async GenerationSnapshot, and existing AsyncChunkStream copies exact raw patches on demand inside authored cells; invalidate/refresh republishes the generation with no second residency authority. Constant and spatial wind use conservative maximum node/fallback magnitude plus integer interpolation slack; no spatial simulation duplication. Native sync/async tests NOT RUN. Production manifest/host wiring remains pending.
+
+### VSM integration — Stage 44.5f7 (lighting integration branch)
+The existing forest manifest factory parses optional sunVsmFinite {cells:[[x,z],...],maxLocalWindPermille:0..1000}, requires merged hierarchical WindRig, retained geometry, explicit rigid LOD and casting alpha impostors. Native Renderbench refreshes the finite catalog after final landscape sources and combines the forest envelope with all other certified source bounds before requesting VSM. Its ordinary draw consumes the owner frame receipt exactly once; forest-only and complete ordinary tile+forest are opt-in. WorldScene still refuses VSM with embedded forest because its landscape snapshots may depend on incomplete authored terrain residency. CPU manifest tests NOT RUN; production GameClient/Studio/native hardware acceptance pending.
+
+### VSM integration — Stage 44.5f8 (lighting integration branch)
+WorldScene qualifies an opt-in finite manifest forest only when every authored world chunk is actually resident and the complete immutable height/footprint snapshot has refreshed the forest catalog before stream publication. The authored revision and forest generation must still match; dirty landscape, external provider invalidation, vertical rebase, replacement terrain and other unsupported owners refuse. The new explicit appendSunVsmResidentBounds overload takes device and scene wind; ordinary draw consumes its owner preparation once. Forest patch residency remains independent. AO and shared Luma admission unchanged. Native fixture NOT RUN; partial authored WorldScene and general GameClient/Studio activation remain pending.
+
+### VSM integration — Stage 44.5f9 (lighting integration branch)
+Explicit world.sunVsmPartialWorld=true (with finite forest, no Horizon) builds a bounded immutable authored landscape and rigid source box catalog from the existing hash-verified CPU loader before streaming; does not retain models or upload missing chunks. WorldScene refreshes the forest using complete heights/footprints independently of residency. The existing native envelope/submission route checks current rigid bounds and emits omitted chunk boxes through Renderer3D::excludeSunVsmCasterSource. Ordinary world GPU streaming unchanged, ordinary forest uses complete terrain in this opt-in mode. Native fixtures NOT RUN; GameClient/Studio automatic admission and dynamic terrain remain pending.
+
+## Terrain editor 4.1.0 (2026-12-12, branch claude/project-thread-pw5q8w)
+
+- Brush kernels live in `engine/world/TerrainBrush.h` (moved verbatim from the editor; CTest `terrain_brush` keeps a
+  frozen copy and checks bit identity). Do not fork a second sculpt / splat implementation: Studio, MCP and LivePatch
+  all call it. GPU twin `engine/world/GpuTerrainBrush.h` (Tolerance, one height / splat step).
+- Vegetation brush `terrain_scatter` places ordinary map entities (components.Transform yaw / scale); placement
+  rules `engine/world/TerrainScatter.h` (GPU-TWIN exempt, reason in the header and docs/compute-gpu.md).
+- LivePatch target `terrain` (Kind Logic) swaps the view's detail surface at the paused barrier; heightfield-simulation
+  maps accept paint only (the simulation corners are not moved on pause).
+- User guide: docs/terrain-editor.md.

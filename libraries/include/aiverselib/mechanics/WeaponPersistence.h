@@ -14,7 +14,7 @@ namespace aiverse::lib::mechanics {
 inline void io(Archive& a,FeedState& s){a(s.loaded,s.heat,s.lastTick,s.lastShot,s.phaseStart,s.nextInsert,s.spin,s.phase,s.initialized,s.fired);}
 inline void io(Archive& a,ChargeState& s){a(s.started,s.lastTick,s.charging,s.latched,s.initialized);}
 inline void io(Archive& a,LoadoutState& s){a(s.slots);}
-// Weapon state kinds use 16..31 so other genre packages can grow below them.
+// Weapon state kinds use 16..31 so other game packages can grow below them.
 inline uint16_t stateKind(const FeedState&){return 16;}
 inline uint16_t stateKind(const ChargeState&){return 17;}
 inline uint16_t stateKind(const LoadoutState&){return 18;}

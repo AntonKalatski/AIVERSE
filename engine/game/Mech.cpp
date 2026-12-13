@@ -159,7 +159,7 @@ bool GameCore::accepts(Simulation& sim, Entity carrier, Entity p) const {
 }
 
 namespace {
-void refreshShooters(World& w, const Rules& R, Entity carrier, Transport& tp) {
+void refreshGunners(World& w, const Rules& R, Entity carrier, Transport& tp) {
     const TransportDef& d = R.types[w.get<Unit>(carrier).type].mech.transport;
     int shooters = d.weaponFromCargo ? std::max(1, d.fireFrom) : d.fireFrom;
     for (Entity p : tp.cargo) {
@@ -185,7 +185,7 @@ bool GameCore::board(Simulation& sim, Entity p, Entity carrier) {
     Transport& tp = w.get<Transport>(carrier);
     tp.cargo.push_back(p);
     tp.used += rules_.types[u.type].mech.cargoSize;
-    refreshShooters(w, rules_, carrier, tp);
+    refreshGunners(w, rules_, carrier, tp);
     Transform& pt = w.get<Transform>(p);
     pt.pos = pt.prevPos = w.get<Transform>(carrier).pos;
     sim.emit({kEvLoaded, w.get<Owner>(p).player, p, carrier, int64_t(tp.cargo.size()), pt.pos});
@@ -198,7 +198,7 @@ void GameCore::unloadOne(Simulation& sim, Entity carrier, size_t index) {
     if (index >= tp.cargo.size()) return;
     Entity p = tp.cargo[index];
     tp.cargo.erase(tp.cargo.begin() + ptrdiff_t(index));
-    if (!w.alive(p) || !w.has<Unit>(p)) { refreshShooters(w, rules_, carrier, tp); return; }
+    if (!w.alive(p) || !w.has<Unit>(p)) { refreshGunners(w, rules_, carrier, tp); return; }
     Unit& u = w.get<Unit>(p);
     const UnitType& t = rules_.types[u.type];
     tp.used = std::max(0, tp.used - t.mech.cargoSize);
@@ -216,7 +216,7 @@ void GameCore::unloadOne(Simulation& sim, Entity carrier, size_t index) {
     }
     Transform& pt = w.get<Transform>(p);
     pt.pos = pt.prevPos = at;
-    refreshShooters(w, rules_, carrier, tp);
+    refreshGunners(w, rules_, carrier, tp);
     sim.emit({kEvUnloaded, w.get<Owner>(p).player, p, carrier, int64_t(tp.cargo.size()), at});
 }
 
@@ -256,7 +256,7 @@ void GameCore::mechOnDeath(Simulation& sim, Entity e) {
             if (it != tp->cargo.end()) {
                 tp->cargo.erase(it);
                 tp->used = std::max(0, tp->used - rules_.types[w.get<Unit>(e).type].mech.cargoSize);
-                refreshShooters(w, rules_, b->carrier, *tp);
+                refreshGunners(w, rules_, b->carrier, *tp);
             }
         }
         return;

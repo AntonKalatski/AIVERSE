@@ -1,9 +1,10 @@
 #pragma once
 // CPU-only functional layout graph: exact openings, structural wall segments,
-// movable panels, and semantic sockets. No style/material, genre, editor, ECS
+// movable panels, and semantic sockets. No style/material, game, editor, ECS
 // or renderer dependency. Distances are metres. Side coordinates run +X on
 // front/back and +Z on left/right (building-local axes).
 #include <algorithm>
+#include "engine/core/HashPrimitives.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -645,7 +646,7 @@ inline bool apply(BuildingStructureGraph& graph,const FunctionalBuildingRecipe& 
 // All furniture is a static graph obstacle, not an independently spawned ECS object.
 inline void furnishFunctionalBuilding(BuildingStructureGraph& graph,const FunctionalBuildingRecipe& recipe){
     if(recipe.interiorProfile==BuildingInteriorProfile::None)return;
-    const auto hash=[](uint64_t v){v^=v>>30;v*=0xbf58476d1ce4e5b9ULL;v^=v>>27;v*=0x94d049bb133111ebULL;return v^(v>>31);};
+    const auto hash=[](uint64_t v){return splitMix64Finalize(v);};
     constexpr float clearance=1.2f,wall=.36f,halfCross=.75f;
     for(const auto& room:graph.rooms){
         const auto h=hash(recipe.seed^(uint64_t(room.floor+1)<<32)^(uint64_t(room.x+1)<<16)^uint64_t(room.z+1));

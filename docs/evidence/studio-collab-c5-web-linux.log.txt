@@ -1,0 +1,202 @@
+TAP version 13
+# Subtest: invite validation accepts the host format and rejects damaged invites
+ok 1 - invite validation accepts the host format and rejects damaged invites
+  ---
+  duration_ms: 1.596941
+  type: 'test'
+  ...
+# Subtest: the displayed invite hides the key
+ok 2 - the displayed invite hides the key
+  ---
+  duration_ms: 0.137903
+  type: 'test'
+  ...
+# Subtest: colours, initials and link labels
+ok 3 - colours, initials and link labels
+  ---
+  duration_ms: 0.332197
+  type: 'test'
+  ...
+# Subtest: peers exclude self and offline; activity prefers agent status
+ok 4 - peers exclude self and offline; activity prefers agent status
+  ---
+  duration_ms: 0.137417
+  type: 'test'
+  ...
+# Subtest: selection index groups participants per object for Hierarchy dots
+ok 5 - selection index groups participants per object for Hierarchy dots
+  ---
+  duration_ms: 0.2017
+  type: 'test'
+  ...
+# Subtest: changes are newest first with authors, agents named on behalf of their person
+ok 6 - changes are newest first with authors, agents named on behalf of their person
+  ---
+  duration_ms: 0.447699
+  type: 'test'
+  ...
+# Subtest: default tree has 4 nested stacks and exactly one copy of each default panel
+ok 7 - default tree has 4 nested stacks and exactly one copy of each default panel
+  ---
+  duration_ms: 1.931427
+  type: 'test'
+  ...
+# Subtest: maximized stack stays expanded when switching sibling tabs and releases on layout changes
+ok 8 - maximized stack stays expanded when switching sibling tabs and releases on layout changes
+  ---
+  duration_ms: 1.071855
+  type: 'test'
+  ...
+# Subtest: on-demand tools reopen in their registered home exactly once
+ok 9 - on-demand tools reopen in their registered home exactly once
+  ---
+  duration_ms: 2.481566
+  type: 'test'
+  ...
+# Subtest: move reorders within a tab stack
+ok 10 - move reorders within a tab stack
+  ---
+  duration_ms: 0.28824
+  type: 'test'
+  ...
+# Subtest: dragging panels across stacks retains identity
+ok 11 - dragging panels across stacks retains identity
+  ---
+  duration_ms: 0.128498
+  type: 'test'
+  ...
+# Subtest: closing and reopening recreates a panel only once
+ok 12 - closing and reopening recreates a panel only once
+  ---
+  duration_ms: 0.81606
+  type: 'test'
+  ...
+# Subtest: nested split adds a stack to left edge and preserves panels
+ok 13 - nested split adds a stack to left edge and preserves panels
+  ---
+  duration_ms: 0.275428
+  type: 'test'
+  ...
+# Subtest: window edge dock lifts a bottom tab into a full-height column
+ok 14 - window edge dock lifts a bottom tab into a full-height column
+  ---
+  duration_ms: 0.323417
+  type: 'test'
+  ...
+# Subtest: window edge dock refuses the only remaining tab
+ok 15 - window edge dock refuses the only remaining tab
+  ---
+  duration_ms: 0.263011
+  type: 'test'
+  ...
+# Subtest: sole tab can still dock onto another stack
+ok 16 - sole tab can still dock onto another stack
+  ---
+  duration_ms: 0.373102
+  type: 'test'
+  ...
+# Subtest: cannot split away sole tab from its own stack
+ok 17 - cannot split away sole tab from its own stack
+  ---
+  duration_ms: 0.311834
+  type: 'test'
+  ...
+# Subtest: split every direction and preserve first stack
+ok 18 - split every direction and preserve first stack
+  ---
+  duration_ms: 0.322589
+  type: 'test'
+  ...
+# Subtest: resize ratio clamps and ignores nonfinite
+ok 19 - resize ratio clamps and ignores nonfinite
+  ---
+  duration_ms: 0.229333
+  type: 'test'
+  ...
+# Subtest: activate tab does not create a ghost panel
+ok 20 - activate tab does not create a ghost panel
+  ---
+  duration_ms: 0.090907
+  type: 'test'
+  ...
+# Subtest: normalization guards malformed nodes, dup tabs and invalid ratios
+ok 21 - normalization guards malformed nodes, dup tabs and invalid ratios
+  ---
+  duration_ms: 0.362428
+  type: 'test'
+  ...
+# Subtest: migration from v2 preserves tabs and active
+ok 22 - migration from v2 preserves tabs and active
+  ---
+  duration_ms: 0.24596
+  type: 'test'
+  ...
+# Subtest: AI panel registry metadata matches every registered panel
+ok 23 - AI panel registry metadata matches every registered panel
+  ---
+  duration_ms: 0.157059
+  type: 'test'
+  ...
+# Subtest: moving a last tab prunes the source split and expands its neighbor
+ok 24 - moving a last tab prunes the source split and expands its neighbor
+  ---
+  duration_ms: 0.083905
+  type: 'test'
+  ...
+# Subtest: closing last right panels removes their obsolete split
+ok 25 - closing last right panels removes their obsolete split
+  ---
+  duration_ms: 1.192999
+  type: 'test'
+  ...
+# Subtest: reopening Inspector restores pruned right-hand dock
+ok 26 - reopening Inspector restores pruned right-hand dock
+  ---
+  duration_ms: 1.026295
+  type: 'test'
+  ...
+# Subtest: reopening Assets restores pruned bottom dock
+ok 27 - reopening Assets restores pruned bottom dock
+  ---
+  duration_ms: 0.224534
+  type: 'test'
+  ...
+# Subtest: when all tabs closed a single empty center stack allows reopening
+ok 28 - when all tabs closed a single empty center stack allows reopening
+  ---
+  duration_ms: 1.254749
+  type: 'test'
+  ...
+# Subtest: old saved empty leaves are compacted upon restoration
+ok 29 - old saved empty leaves are compacted upon restoration
+  ---
+  duration_ms: 0.123784
+  type: 'test'
+  ...
+# Subtest: Add Tab drops a closed panel into the stack that was clicked
+ok 30 - Add Tab drops a closed panel into the stack that was clicked
+  ---
+  duration_ms: 0.090295
+  type: 'test'
+  ...
+# Subtest: saved layouts with the old built-in Human Creator windows open the plugin windows
+ok 31 - saved layouts with the old built-in Human Creator windows open the plugin windows
+  ---
+  duration_ms: 0.12224
+  type: 'test'
+  ...
+# Subtest: character studio opens Creator with embedded preview in the central stack
+ok 32 - character studio opens Creator with embedded preview in the central stack
+  ---
+  duration_ms: 0.217621
+  type: 'test'
+  ...
+1..32
+# tests 32
+# suites 0
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 130.009933

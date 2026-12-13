@@ -4,9 +4,9 @@ Owner branch `codex/open-world-acceptance-20261124`. Exact tested merge SHA `715
 
 ## Actual verification
 
-- Mac AppleClang 17, KINGSTON: `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-acceptance-20261124/quick` PASS at SHA `715b1afbc`. Configure, full native build and CTest stages passed. CTest reported 0 failures out of 465; `lens_metal_frame` skipped by its own GPU availability condition. Report directory `/Volumes/KINGSTON/AIVERSE-builds/open-world-acceptance-20261124/quick/test-reports/20261124-195702-16684` (`build.log`, `ctest.log`, summary).
+- Mac AppleClang 17, BUILD_VOLUME: `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-acceptance-20261124/quick` PASS at SHA `715b1afbc`. Configure, full native build and CTest stages passed. CTest reported 0 failures out of 465; `lens_metal_frame` skipped by its own GPU availability condition. Report directory `$BUILD_VOLUME/AIVERSE-builds/open-world-acceptance-20261124/quick/test-reports/20261124-195702-16684` (`build.log`, `ctest.log`, summary).
 - The World label covered 14 tests. `authority_world_persistence`, `world_persistence_mcp_stdio`, `world_operator_jobs`, all 11 initial W1 region fixtures, `fps` and the main `aiverse_tests` passed in the full run.
-- Built MCP audit: `python3 tools/mcp/audit_registry.py /Volumes/KINGSTON/AIVERSE-builds/open-world-acceptance-20261124/quick/aiversemcp --engine .` PASS: 330 registered tools, required families and tools/list / mcp_registry parity. Registry parity is not end-to-end authoring proof.
+- Built MCP audit: `python3 tools/mcp/audit_registry.py $BUILD_VOLUME/AIVERSE-builds/open-world-acceptance-20261124/quick/aiversemcp --engine .` PASS: 330 registered tools, required families and tools/list / mcp_registry parity. Registry parity is not end-to-end authoring proof.
 - `python3 tools/studio/test_world_persistence_panel.py` PASS 3/3 source-level UI tests. HTML5 typecheck/build and actual WebView visual acceptance NOT RUN.
 
 ## Feature delivery assessment

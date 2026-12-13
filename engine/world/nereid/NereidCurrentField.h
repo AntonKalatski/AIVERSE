@@ -1,4 +1,4 @@
-// NEREID — deterministic, genre-independent spatial currents along rivers.
+// NEREID — deterministic, game-independent spatial currents along rivers.
 // Optional ECS field on the water body; no PHYSIS/Box3D/render dependency.
 // WaterBody.flow remains the base current and is not mutated.
 #pragma once

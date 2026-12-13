@@ -77,7 +77,7 @@ void surfaceTriangles(const GroundSurface& s, float minX, float minZ, float maxX
             const float fx = float(x), fz = float(y);
             float h00, h10, h01, h11;
             bool mainDiagonal;   // (0,0)-(1,1) split, else (1,0)-(0,1)
-            if (s.tiles) {       // RtsTileView: flat cells
+            if (s.tiles) {       // GameTileView: flat cells
                 const size_t i = size_t(g.index(x, y));
                 h00 = h10 = h01 = h11 = float(g.level[i]) * s.levelHeight + float(g.height[i]) / 16.0f;
                 mainDiagonal = true;

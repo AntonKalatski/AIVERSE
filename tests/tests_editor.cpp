@@ -5,7 +5,7 @@
 #include "UnitTests.h"
 #include "engine/render/CameraPostFxPool.h"
 #include "engine/render/CameraFrameRecorder.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include "engine/pack/PackWriter.h"
 #include "engine/render/Animation.h"
 #include "engine/fx/ParticleSystem.h"
@@ -1139,7 +1139,7 @@ TEST(planet_detail_grid_seams_and_height) {
     aiverse::game::PlanetBody b;
     b.id = "m"; b.kind = aiverse::game::PlanetBody::Kind::Moon; b.radius = 12; b.faceSize = 8;
     const int N = 8, S = (N + 1) * (N + 1);
-    aiverse::game::CubeSphere cs(N);
+    aiverse::spatial::CubeSphere cs(N);
     b.corners.assign(size_t(6 * S), 0);
     for (int f = 0; f < 6; ++f)   // smooth relief as a function of the direction: seam duplicates equal
         for (int j = 0; j <= N; ++j)
@@ -1159,7 +1159,7 @@ TEST(planet_detail_grid_seams_and_height) {
     const int M = N * 4;
     CHECK(s.detailScale() == 4 && s.gridSize() == M);
     // seam samples: one direction (bit-identical) and one height on every face that has them
-    aiverse::game::CubeSphere ds(M);
+    aiverse::spatial::CubeSphere ds(M);
     bool same = true;
     for (int f = 0; f < 6; ++f)
         for (int j = 0; j <= M; ++j)
@@ -1254,7 +1254,7 @@ TEST(planet_detail_editor_sculpt_seams_save) {
     Json r = ws.call("terrain_sculpt", Json::parse(R"({"body": "luna", "op": "raise", "face": 0, "x": 0.0, "y": 6, "radius": 1.5, "strength": 1})"));
     CHECK(ok(r) && r["samples"].integer() > 50);
     const int N = b->faceSize, M = N * 4;
-    aiverse::game::CubeSphere cs(M);
+    aiverse::spatial::CubeSphere cs(M);
     int bad = 0, faces = 0;
     bool touched[6] = {};
     const std::vector<int16_t> fresh = b->detail;
@@ -1392,6 +1392,27 @@ TEST(window_settings_from_game_json) {
     CHECK(platform::windowSettingsProblems(Json::parse(R"({"mode": "huge", "width": -5, "minHeight": 900, "height": 720, "windows": 3})")).size() == 4);
 }
 
+// ---------------------------------------------------------------- window presence: agent / test runs without focus
+#include "engine/platform/WindowPresence.h"
+TEST(window_presence_no_focus_and_background) {
+    using platform::WindowPresence;
+    CHECK(platform::windowPresenceFrom(nullptr, nullptr) == WindowPresence::Foreground);
+    CHECK(platform::windowPresenceFrom("", "0") == WindowPresence::Foreground);
+    CHECK(platform::windowPresenceFrom("0", "1") == WindowPresence::NoFocus);
+    CHECK(platform::windowPresenceFrom(nullptr, "yes") == WindowPresence::NoFocus);
+    CHECK(platform::windowPresenceFrom("1", "1") == WindowPresence::Background);   // background wins
+    CHECK(platform::windowPresenceFrom("1", nullptr) == WindowPresence::Background);
+    CHECK(platform::windowTakesFocus(WindowPresence::Foreground));
+    CHECK(!platform::windowTakesFocus(WindowPresence::NoFocus) && !platform::windowTakesFocus(WindowPresence::Background));
+    CHECK(platform::windowPresenceArgument("--no-focus") == WindowPresence::NoFocus);
+    CHECK(platform::windowPresenceArgument("--background") == WindowPresence::Background);
+    CHECK(platform::windowPresenceArgument("--project") == WindowPresence::Foreground);
+    CHECK(platform::windowPresenceArgument(nullptr) == WindowPresence::Foreground);
+    CHECK(std::string(platform::windowPresenceEnvName(WindowPresence::NoFocus)) == "AIVERSE_NO_FOCUS");
+    CHECK(std::string(platform::windowPresenceEnvName(WindowPresence::Background)) == "AIVERSE_BACKGROUND");
+    CHECK(platform::windowPresenceEnvName(WindowPresence::Foreground) == nullptr);
+}
+
 // ------------------------------------------------------------------ game wizard ("Сделать игру", docs/game-wizard.md)
 TEST(script_command_card_false_hides_the_button) {
     game::Rules rules = game::loadRules(Json::parseFile(kSkirmish + "/rules.json"));
@@ -1416,6 +1437,17 @@ TEST(game_wizard_plan_picks_a_template_by_the_idea) {
     CHECK(pick("StarCraft: три расы в космосе") == "starfall");
     CHECK(pick("Zombie hordes attack the colony, survive the waves") == "lastcolony");
     CHECK(pick("") == pick(""));                                   // the same answers make the same game
+    // an idea with no template word still gets a safe template, but is not reported as missing
+    s.idea = "zzqx vvbk";
+    Json unmatched = planGame(AIVERSE_SOURCE_DIR, s);
+    const std::string safe = unmatched.getStr("template");
+    CHECK(safe == "skirmish" || safe == "mushrooms" || safe == "ironfront" || safe == "starfall");
+    CHECK(unmatched.getStr("reason") == "в идее нет слов ни одного шаблона: мастер выбрал сам");
+    CHECK(unmatched.getStr("fit") == "none" && unmatched.getStr("warning").find("каркас") != std::string::npos);   // #443
+    s.idea = "Zombie hordes attack the colony, survive the waves";
+    CHECK(planGame(AIVERSE_SOURCE_DIR, s).getStr("warning").empty());
+    s.idea = "  ";
+    CHECK(planGame(AIVERSE_SOURCE_DIR, s).getStr("reason") == "идея не задана: мастер выбрал сам");
     s.idea.clear();
     s.orientation = "portrait";
     const std::string portrait = planGame(AIVERSE_SOURCE_DIR, s).getStr("template");
@@ -1423,6 +1455,7 @@ TEST(game_wizard_plan_picks_a_template_by_the_idea) {
     s.genre = "laneclash";
     Json p = planGame(AIVERSE_SOURCE_DIR, s);
     CHECK(p.getStr("template") == "laneclash" && p.getStr("tutorialArchetype") == "autobuild");
+    CHECK(p.getStr("fit") == "chosen" && p.getStr("warning").empty());
     s.genre = "mushrooms";
     CHECK(planGame(AIVERSE_SOURCE_DIR, s).getStr("tutorialArchetype") == "garrison");
     s.genre = "nope";
@@ -1460,6 +1493,8 @@ TEST(game_wizard_makes_a_playable_project) {
     s.levels = 2;
     s.ads = true;
     s.purchases = true;
+    s.idea = "X";                                                  // bytes 300 and 400 fall inside two-byte letters
+    for (int i = 0; i < 250; ++i) s.idea += "я";
     GameMaker maker(ws, s);
     int steps = 0;
     while (maker.step()) ++steps;
@@ -1476,6 +1511,9 @@ TEST(game_wizard_makes_a_playable_project) {
     CHECK(m["maps"].size() == 3 + Json::parse(readSource("templates/skirmish/game.json"))["maps"].size() && m["maps"][0].getStr("file") == "maps/wiz_level_1.json" && m["maps"][2].getStr("file") == "maps/wiz_tutorial.json");
     CHECK(m.getStr("name") == "Wizard Test" && m["store"]["products"].size() == 3 && m["ads"].isObject() && m["plugins"].has("mock-ads"));
     CHECK(m["icons"].getStr("default") == "branding/wiz_icon.png" && m["splash"].getStr("image") == "content/art/key_art.png");
+    // the idea is cut by whole UTF-8 characters, never inside one
+    CHECK(m.getStr("description") == s.idea.substr(0, 299));
+    CHECK(slurp(dir / "WIZARD.md").find("Идея игры: " + s.idea.substr(0, 399) + ". ") != std::string::npos);
     Json lv = Json::parseFile((dir / "maps/wiz_level_1.json").string());
     CHECK(lv["generate"].getStr("preset") == "classic" && lv["generate"].getStr("template") == "maps/valley.json");
     // the tutorial: steps from the rules, its scripts, hidden panel commands
@@ -1823,4 +1861,15 @@ TEST(ktx2_astc6x6_and_packaging_writer) {
         CompressedImage ci;
         CHECK(parseKtx2(ktx2, ci, err) && ci.format == BlockFormat::ASTC_6x6 && ci.levels.size() == 5 && ci.srgb);
     }
+}
+
+// match_run / scenario event filters know the events after kEvFortified by their Lua names (#443: boss_*).
+TEST(editor_sim_event_names_cover_boss_events) {
+    using namespace aiverse::editor;
+    CHECK(simEventByName("boss_enraged") == int(game::kEvBossEnraged));
+    CHECK(simEventByName("telegraph_strike") == int(game::kEvTelegraphStrike));
+    CHECK(std::string(simEventName(game::kEvBossDefeated)) == "boss_defeated");
+    CHECK(simEventByName("spawned") == int(game::kEvSpawned));
+    CHECK(simEventByName("nope") < 0);
+    CHECK(simEventNames().find("boss_engaged") != std::string::npos);
 }

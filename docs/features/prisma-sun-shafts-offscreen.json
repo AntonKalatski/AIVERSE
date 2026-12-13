@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "id": "prisma-sun-shafts-offscreen",
+  "owner": "prisma",
+  "changed_paths": [
+    "engine/render/PrismaShaders.h",
+    "engine/render/PrismaData.h",
+    "engine/render/PrismaData.cpp",
+    "engine/render/Prisma.cpp",
+    "tests/tests_view.cpp",
+    "docs/prisma.md",
+    "docs/handoffs/prisma-stage-sun-shafts-offscreen.md",
+    "docs/evidence/prisma-sun-shafts-477/radial-before.png",
+    "docs/evidence/prisma-sun-shafts-477/radial-after.png",
+    "docs/evidence/prisma-sun-shafts-477/before-after-x3.png",
+    "docs/evidence/prisma-sun-shafts-477/radial-harness.html",
+    "docs/evidence/prisma-sun-shafts-477/radial-harness.mjs",
+    "docs/devlog/entries/2026-12-12-sun-shafts-smooth.json",
+    "docs/devlog/media/2026-12-12-sun-shafts-smooth/before-after.jpg",
+    "docs/features/prisma-sun-shafts-offscreen.json",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "kShafts per-pixel start jitter (interleaved gradient noise); shaftsOffscreenFade scales shaft visibility for a sun far outside the frustum (#477).",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Inside PRISMA only: one shader body for GLSL/MSL, GPU-free policy in PrismaData.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::render::shaftsOffscreenFade in PrismaData.h.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "One extra fract/dot per shaft pixel; sample count unchanged.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Shader body verified in WebGL2 (SwiftShader); Metal and phones not run.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Evidence harness in docs/evidence/prisma-sun-shafts-477/.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "prisma_sun_shafts_offscreen_fade passes built standalone; aiverse_tests not built here.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "PRISMA stage handoff written.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/prisma.md section added.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-sun-shafts-smooth with before/after frame.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-sun-shafts-offscreen.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

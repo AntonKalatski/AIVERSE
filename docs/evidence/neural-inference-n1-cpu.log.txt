@@ -1,0 +1,10 @@
+  mlp_policy         steps    5  arena     216 floats  weights     742  folded  0  fused 1  max err 9.54e-07
+  cnn_pose           steps    7  arena    3584 floats  weights     344  folded  1  fused 1  max err 1.91e-06
+  conv1d_vocoder     steps    2  arena     320 floats  weights     155  folded  0  fused 2  max err 4.77e-07
+  attention_block    steps   14  arena     560 floats  weights     209  folded  3  fused 1  max err 9.54e-07
+  image_ops          steps   10  arena    2332 floats  weights       0  folded  0  fused 0  max err 8.94e-08
+  reduce_pointwise   steps   22  arena     804 floats  weights      76  folded  0  fused 0  max err 4.77e-07
+  recurrent          steps   32  arena     248 floats  weights     429  folded  0  fused 0  max err 1.19e-07
+  legacy_fp16        steps    3  arena      60 floats  weights      60  folded  1  fused 0  max err 5.96e-08
+  cnn_pose           steps    8  arena    3584 floats  weights     344  folded  1  fused 0  max err 1.91e-06  (no fusion)
+SYNAPSE neural tests PASS

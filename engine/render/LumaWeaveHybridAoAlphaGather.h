@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoGpuBuild.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridAoGpuAlphaGatherParams {
@@ -24,7 +25,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoGpuGatherBody+"}";
 }
 inline std::string hybridAoGpuAlphaGatherMsl(){
- return std::string(R"S(#define AO_ALPHA_GATHER 1
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#define AO_ALPHA_GATHER 1
 #include <metal_stdlib>
 using namespace metal;
 #define BITS(x) as_type<float>(x)
@@ -41,7 +42,7 @@ kernel void cs_main(const device uint* vertices [[buffer(0)]],const device uint*
  constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 ranges=u.ranges,counts=u.counts,alphaRange=u.alphaRange,alphaFlags=u.alphaFlags;
  float4 row0=u.row0,row1=u.row1,row2=u.row2,origin=u.origin,uvRow0=u.uvRow0,uvRow1=u.uvRow1,alphaControl=u.alphaControl;
-)S")+hybridAoGpuGatherBody+"}";
+)S"))+hybridAoGpuGatherBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoGpuAlphaGather(gfx::Device& d){
  const auto g=hybridAoGpuAlphaGatherGlsl(),m=hybridAoGpuAlphaGatherMsl();

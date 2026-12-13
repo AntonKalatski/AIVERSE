@@ -4,7 +4,7 @@
 #include "Internal.h"
 #include "ServiceState.h"
 #include "Traffic.h"
-#include "TopDown.h"
+#include "DirectControl.h"
 #include "Driving.h"
 
 namespace aiverse::game::script {
@@ -172,8 +172,8 @@ int sSetCitizen(lua_State* L, Vm& vm) {
 int sControl(lua_State* L, Vm& vm) {
     int64_t p;
     if (!argInt(L, vm, 1, p, "player")) return -1;
-    TopDown* td = vm.module ? vm.module->topDown() : nullptr;
-    TopDownStore* st = td && td->active() ? td->store(*vm.sim) : nullptr;
+    DirectControl* td = vm.module ? vm.module->directControl() : nullptr;
+    DirectControlStore* st = td && td->active() ? td->store(*vm.sim) : nullptr;
     if (st && p > 0 && size_t(p) < st->pilots.size()) st->pilots[size_t(p)].controlHeld = lua_toboolean(L, 2);
     return 0;
 }

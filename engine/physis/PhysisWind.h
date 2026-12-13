@@ -1,4 +1,4 @@
-// PHYSIS Stage 8: deterministic, genre-neutral 3D wind sampling (no renderer/Box3D).
+// PHYSIS Stage 8: deterministic, game-independent 3D wind sampling (no renderer/Box3D).
 // Wind is velocity in m/s; X/Z ground plane, Y up. Full ECS ownership.
 #pragma once
 #include "PhysisEnvironment.h"

@@ -1,4 +1,4 @@
-// SpectraFX GPU emitter scheduler. Presentation-only, independent of genre,
+// SpectraFX GPU emitter scheduler. Presentation-only, independent of the game,
 // ECS authority and graphics backends. The caller provides a safe-point spawn
 // callback; failed GPU allocations are dropped rather than replayed later.
 #pragma once

@@ -45,7 +45,7 @@ Include set: `INC="-I. -Iengine -Ilibraries/include -Ithird_party -Ithird_party/
 
 ## UNVERIFIED
 
-Full CMake build and CTest (KINGSTON only), Windows `_WIN32` branch of Net.cpp, macOS, the live editor + aiversemcp handshake end to end, ImGui runtime behaviour of the undo changes and the Lua inspector, the shader-graph Python scripts against a live editor.
+Full CMake build and CTest (BUILD_VOLUME only), Windows `_WIN32` branch of Net.cpp, macOS, the live editor + aiversemcp handshake end to end, ImGui runtime behaviour of the undo changes and the Lua inspector, the shader-graph Python scripts against a live editor.
 
 ## CMake registrations needed (CI agent / integrator)
 
@@ -70,4 +70,4 @@ The sandbox test includes `Editor.h` but calls no Editor function; if linking pu
 
 ## Next step
 
-Integrator: merge, add the CMake lines above, run the full build + CTest on KINGSTON (`editor_scene_rotation`, `library_enhanced_input*`, `editor_agent_link`, `editor_lua_inspector_sandbox`, `aiverse_tests` editor_mcp_ports), then one live editor + aiversemcp session to confirm the hello handshake and the stderr message for a stale aiversemcp.
+Integrator: merge, add the CMake lines above, run the full build + CTest on BUILD_VOLUME (`editor_scene_rotation`, `library_enhanced_input*`, `editor_agent_link`, `editor_lua_inspector_sandbox`, `aiverse_tests` editor_mcp_ports), then one live editor + aiversemcp session to confirm the hello handshake and the stderr message for a stale aiversemcp.

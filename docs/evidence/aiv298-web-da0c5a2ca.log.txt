@@ -1,8 +1,8 @@
 All non-docs paths match the branded ef18e0400 build.
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish298/web/index.wasm: OK
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish298/web/index.js: OK
-87f6d98fcc0bd0e250a77ebc55aa0240f829e1ba792e08e78ec3e243fe4a68b5  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish298/web/index.wasm
-ff617ab53ea25cb0e644e63a3235d08e1aca08dea30f99aed07ed2e44af4ae6d  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish298/web/index.js
+$BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish298/web/index.wasm: OK
+$BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish298/web/index.js: OK
+87f6d98fcc0bd0e250a77ebc55aa0240f829e1ba792e08e78ec3e243fe4a68b5  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish298/web/index.wasm
+ff617ab53ea25cb0e644e63a3235d08e1aca08dea30f99aed07ed2e44af4ae6d  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish298/web/index.js
 check298
 [loading] map=maps/valley.json types=5/12
 [loading] map assets ready in 427.1 ms (5 types)

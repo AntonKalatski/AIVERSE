@@ -1,5 +1,5 @@
 // PHYSIS Stage 2: data-driven climate zones and migrating atmospheric fronts.
-// All authoritative state resides in common ECS components; no rendering or genres.
+// All authoritative state resides in common ECS components; no rendering or games.
 #pragma once
 #include "Physis.h"
 

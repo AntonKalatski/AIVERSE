@@ -43,8 +43,8 @@ presentation-only for these mechanics.
 5. Persist each state with `genre::save/load` + `storeBytes/loadBytes` in its own NativeState key (record kinds
    80..85 used, 86..87 reserved), fold `interactionHash(state)` into the checksum, bind `interactionConfigHash` and
    `interactionDefinitionsHash` in the save envelope. Call `releaseCarried` when the owner destroys a prop.
-6. Example: `examples/native/libraries/GenreConsumer.cpp` (`physicalInteractionConsumerExample`). Tests:
-   `tests/libraries/genre_tests.cpp` (`physicalInteractions`). Run `python3 tools/libraries/catalog.py check`,
+6. Example: `examples/native/libraries/ActionBotsConsumer.cpp` (`physicalInteractionConsumerExample`). Tests:
+   `tests/libraries/action_bots_tests.cpp` (`physicalInteractions`). Run `python3 tools/libraries/catalog.py check`,
    `generate_gameplay.py --check`, `tests/libraries/run.py`, `native_consumer.py`.
    Not implied: rigid-body stacking, rotation of props/platforms, rope-world collision, crushing, vehicle physics.
 

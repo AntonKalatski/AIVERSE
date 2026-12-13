@@ -1,5 +1,5 @@
 // NEREID: universal ECS cascade/waterfall geometry and pure CPU presentation mesh.
-// Fixed-point source is genre-neutral; floating vertex generation never
+// Fixed-point source is game-independent; floating vertex generation never
 // writes to authoritative water bodies, physics or network checksums.
 #pragma once
 #include "NereidWater.h"
@@ -74,7 +74,7 @@ inline bool validWaterCascade(const WaterCascadeComponent& c) {
 }
 
 // Strictly presentation-side vertex layout. A separate RHI upload layer
-// converts this to MeshBuilder without adding any genre dependency.
+// converts this to MeshBuilder without adding any game dependency.
 struct WaterCascadeVertex {
     float x=0,y=0,z=0,nx=0,ny=0,nz=1,foam=0,u=0,v=0;
 };

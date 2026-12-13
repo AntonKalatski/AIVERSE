@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-offmesh-links",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: прыжки, лестницы и телепорты во всех поисках пути",
+  "summary": "Оффмеш-связи (прыжки, спуски, лестницы, двери, телепорты) теперь понимает каждый алгоритм NAV: A*, HPA*, JPS, Theta*, двунаправленный A*, LPA* и D* Lite, поля потоков, графы и навигационная сетка. У каждого есть двойник на GPU.",
+  "body": [
+    "Связь — это дополнительное ребро между двумя местами со своей стоимостью: односторонняя или двусторонняя, её можно включать и выключать прямо в игре. Пути сообщают, на каком шаге юнит прыгает или телепортируется.",
+    "Телепорт ломает обычную эвристику «по прямой», поэтому поиски получают новую оценку: кратчайшее расстояние, если разрешено идти напрямую и пользоваться любой связью. Она никогда не завышает, поэтому A*, JPS, двунаправленный A*, LPA* и D* Lite остаются оптимальными. Без связей все поиски дают ровно те же пути, что и раньше.",
+    "Навигационная сетка строит маршрут из участков ходьбы и прыжков и умеет отсекать зоны по типу агента. Планировщик связей из пакета nav-links переехал в NAV без изменений."
+  ],
+  "status": "done",
+  "verified": "На Linux каждый поиск со связями совпадает с полным перебором Дейкстры по клеткам и связям (288 запросов, 147 шагов через связи), LPA* и D* Lite чинят пути после изменений карты и переключения связей; перенесённый планировщик совпадает со старым кодом на 200 случаях. GPU-двойники совпадают с CPU бит в бит на Vulkan (lavapipe) и OpenGL ES (llvmpipe), включая 32 переключения связей в планировщиках.",
+  "limits": "Metal и Android ещё не проверены. HPA* надо пересобрать после переключения связи.",
+  "branch": "nav-stage2",
+  "commit": "381e5c08",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: jumps, ladders and teleports in every path search",
+  "summaryEn": "Off-mesh links (jumps, drops, ladders, doors, teleports) are now understood by every NAV algorithm: A*, HPA*, JPS, Theta*, bidirectional A*, LPA* and D* Lite, flow fields, graphs and the navigation mesh. Each has a GPU twin.",
+  "bodyEn": [
+    "A link is an extra edge between two places with its own cost: one-way or two-way, and it can be switched on and off during play. Paths report the step where a unit jumps or teleports.",
+    "A teleport breaks the usual straight-line heuristic, so searches get a new bound: the shortest distance when moving straight and using any link is allowed. It never overestimates, so A*, JPS, bidirectional A*, LPA* and D* Lite stay optimal. Without links every search returns exactly the same paths as before.",
+    "The navigation mesh builds routes from walking and link legs and can exclude areas per agent type. The link planner of the nav-links package moved into NAV unchanged."
+  ],
+  "verifiedEn": "On Linux every search with links matches a brute-force Dijkstra over cells and links (288 queries, 147 link steps); LPA* and D* Lite repair paths after map changes and link switches; the moved planner matches the old code on 200 cases. GPU twins match the CPU bit for bit on Vulkan (lavapipe) and OpenGL ES (llvmpipe), including 32 link switches in planners.",
+  "limitsEn": "Metal and Android are not checked yet. HPA* needs a rebuild after a link is switched."
+}

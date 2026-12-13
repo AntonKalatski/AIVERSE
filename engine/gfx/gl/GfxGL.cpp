@@ -5,6 +5,7 @@
 #if defined(_WIN32)
 #include "WglWindow.h"
 #endif
+#include "GlExternalBlit.h"
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/html5.h>
 #include <emscripten.h>
@@ -610,6 +611,35 @@ public:
         glCopyBufferSubData(GL_COPY_READ_BUFFER,GL_COPY_WRITE_BUFFER,GLintptr(src),GLintptr(dst),GLsizeiptr(bytes));
         glBindBuffer(GL_COPY_READ_BUFFER,0);glBindBuffer(GL_COPY_WRITE_BUFFER,0);compute_.memoryBarrier();
         return glGetError()==GL_NO_ERROR;
+    }
+    // GPU-only Storage buffer -> ordinary RGBA8 / RGBA16F / RGBA32F 2D texture (level 0, no mip generation) through
+    // GL_PIXEL_UNPACK_BUFFER. Same contract as the Vulkan / Metal copies: inside a frame, outside passes and compute.
+    bool supportsStorageBufferTextureCopy()const override{return supportsCompute();}
+    bool copyStorageBufferToTexture2D(BufferHandle from,TextureHandle to,const BufferTextureCopy2D& copy)override{
+        const auto* src=buffers_.get(from.id);const auto* t=textures_.get(to.id);
+        const size_t bpp=t&&t->fmt==PixelFormat::RGBA16F?8u:t&&t->fmt==PixelFormat::RGBA32F?16u:4u;
+        if(!frameActive_||inPass_||compute_.active()||!supportsCompute()||!src||!t||copy.generateMipmaps||
+           t->renderbuffer||t->compressed||t->renderTarget||t->storage||t->compare||t->target!=GL_TEXTURE_2D||
+           t->dimension!=TextureDimension::Texture2D||t->levels!=1||t->samples!=1||
+           (t->fmt!=PixelFormat::RGBA8&&t->fmt!=PixelFormat::RGBA8_sRGB&&t->fmt!=PixelFormat::RGBA16F&&t->fmt!=PixelFormat::RGBA32F)||
+           !validBufferTextureCopy2D(copy,src->size,t->w,t->h,bpp)){
+            error_="GL: rejected storage buffer to RGBA texture copy";return false;
+        }
+        constexpr GLenum kUnpackBuffer=0x88EC,kUnpackBufferBinding=0x88EF,kTextureBinding2D=0x8069,kRowLength=0x0CF2;
+        constexpr GLenum kHalfFloat=0x140B;
+        const GLenum type=bpp==16?GL_FLOAT:bpp==8?kHalfFloat:GL_UNSIGNED_BYTE;
+        drainPendingGlErrors();compute_.memoryBarrier();   // shader writes -> pixel unpack
+        invalidateTextureUnits();
+        GLint previousBinding=0,previousUnpack=0,previousAlignment=4,previousRow=0;
+        glGetIntegerv(kTextureBinding2D,&previousBinding);glGetIntegerv(kUnpackBufferBinding,&previousUnpack);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT,&previousAlignment);glGetIntegerv(kRowLength,&previousRow);
+        glBindBuffer(kUnpackBuffer,src->id);glBindTexture(GL_TEXTURE_2D,t->id);
+        glPixelStorei(GL_UNPACK_ALIGNMENT,4);glPixelStorei(kRowLength,GLint(copy.rowPitchBytes/bpp));
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,copy.width,copy.height,GL_RGBA,type,reinterpret_cast<const void*>(copy.sourceOffset));
+        glPixelStorei(kRowLength,previousRow);glPixelStorei(GL_UNPACK_ALIGNMENT,previousAlignment);
+        glBindTexture(GL_TEXTURE_2D,GLuint(previousBinding));glBindBuffer(kUnpackBuffer,GLuint(previousUnpack));
+        if(glGetError()!=GL_NO_ERROR){error_="GL: storage buffer to texture copy failed";return false;}
+        return true;
     }
     // Diagnostic only, outside active frames. Mapping may block; normal
     // quality feedback uses the bounded asynchronous path below.
@@ -1322,6 +1352,7 @@ public:
     // WebGL / GLES link synchronously on the first status query, and a pipeline used only in HDR passes is
     // drawn through its linear variant, so building eagerly paid for a base program that never draws.
     void setDeferredShaderBuild(bool on) override { deferredBuild_ = on; }
+    bool deferredShaderBuild() const override { return deferredBuild_; }
     bool deferredBuild_ = false;
     bool parallelCompile_ = false;
     bool blockingBinds_ = false; // AIVERSE_BLOCKING_SHADERS: a bind waits for its program as before
@@ -1524,6 +1555,7 @@ public:
     }
 
     PipelineHandle createPipeline(const PipelineDesc& d) override {
+        if (d.depthAlwaysWrite) { error_ = "GL: depth atlas overwrite unsupported"; return {}; }
         activateWindow();
         if (d.colorAttachmentCount < 1 || d.colorAttachmentCount > kMaxRenderTargetColors) {
             error_ = "GL: pipeline color output count must be 1..4";
@@ -1921,7 +1953,11 @@ public:
         fn(fbW_, fbH_, std::move(px));
     }
     void captureNextFrameTagged(TaggedCaptureFn fn) override {
-        captureNextFrame([this,fn=std::move(fn)](int w,int h,std::vector<uint8_t> pixels){if(fn)fn(frameSerial(),w,h,std::move(pixels));});
+        // The readback runs in endFrame after frameActive_ is cleared, where frameSerial() is 0 by contract.
+        // Tag the image with the serial of the frame it was read from (MARKUP rejected every GL/GLES capture).
+        captureNextFrame([this,fn=std::move(fn)](int w,int h,std::vector<uint8_t> pixels){
+            if(fn)fn(w>0&&h>0?frameSerial_:0,w,h,std::move(pixels));
+        });
     }
     void captureNextFrame(CaptureFn fn) override { capture_ = std::move(fn); }
     bool captureTexture(TextureHandle source,CaptureFn fn) override {
@@ -2547,6 +2583,29 @@ public:
         passW_ = fbW_; passH_ = fbH_;
     }
 
+    // Copy a finished RGBA8 render target into a framebuffer the device does not own (the WebXR layer framebuffer,
+    // roadmap xr-ar X9b), at a destination viewport. Call inside a frame, outside a pass. Borrowed name, not retained.
+    bool blitToFramebuffer(TextureHandle source,GLuint destination,int x,int y,int width,int height) {
+        const auto* src=textures_.get(source.id);
+        if(!gpuHealthy() || !frameActive_ || inPass_ || !src || !src->renderTarget || src->renderbuffer ||
+           (src->fmt!=PixelFormat::RGBA8 && src->fmt!=PixelFormat::RGBA8_sRGB) ||
+           src->dimension!=TextureDimension::Texture2D || src->samples!=1 || width<=0 || height<=0)return false;
+        drainPendingGlErrors();
+        const auto read=framebufferFor(source.id,0);
+        if(!read)return false;
+        glBindFramebuffer(GL_READ_FRAMEBUFFER,read);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,destination);
+        glDisable(GL_SCISSOR_TEST);
+        if(info_.backend==Backend::GL33)glDisable(kGL_FRAMEBUFFER_SRGB);  // display-encoded bytes: no second encode
+        const bool complete=glCheckFramebufferStatus(GL_READ_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE &&
+                            glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+        if(complete)glBlitFramebuffer(0,0,src->w,src->h,x,y,x+width,y+height,GL_COLOR_BUFFER_BIT,GL_LINEAR);
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        srgbWrite_=false;
+        invalidateGlState();
+        return complete && glGetError()==GL_NO_ERROR;
+    }
+
 #if defined(_WIN32)
     bool activateWgl() {
         return info_.backend==Backend::GL33 && (window_ ? window_->activate() :
@@ -3159,6 +3218,10 @@ std::unique_ptr<Device> createWglWindowDevice(HWND window) {
     return std::make_unique<GLDevice>(std::make_unique<WglWindow>(window));
 }
 #endif
+bool blitGlColorToFramebuffer(Device& device,TextureHandle source,unsigned framebuffer,int x,int y,int width,int height) {
+    auto* gl=dynamic_cast<GLDevice*>(&device);
+    return gl && gl->blitToFramebuffer(source,GLuint(framebuffer),x,y,width,height);
+}
 std::unique_ptr<Device> createGLDevice(Backend flavor) { return std::make_unique<GLDevice>(flavor); }
 
 } // namespace aiverse::gfx

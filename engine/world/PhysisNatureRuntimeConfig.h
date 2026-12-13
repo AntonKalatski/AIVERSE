@@ -11,7 +11,7 @@
 //       "fxWindScale": 0.35, "windFieldNodes": 16 } }
 //
 // "presentation": false switches the whole presentation off while the
-// simulation still runs. Nothing here depends on a game genre, a renderer or a
+// simulation still runs. Nothing here depends on a game, a renderer or a
 // GPU; the functions only read a committed NaturePresentationFrame and return
 // presentation values. They never write PHYSIS / TerraWeave / NEREID state.
 #pragma once

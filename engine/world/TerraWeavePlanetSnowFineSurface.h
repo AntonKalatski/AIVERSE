@@ -15,17 +15,17 @@ struct PlanetSnowFineConfig {
     size_t maxMarkedCells=4096;
 };
 using PlanetSnowChartCoord=std::tuple<int,int64_t,int64_t>;
-// Exact rational alias selection BEFORE the CubeSphere direction query.
+// Exact rational alias selection BEFORE the spatial::CubeSphere direction query.
 inline PlanetSnowChartCoord canonicalPlanetSnowChart(int n,int face,int64_t a,int64_t b){
     const int64_t extent=int64_t(n)*planetSnowMeshOne;
-    const auto& f=game::kSphereFaces[face];
+    const auto& f=spatial::kSphereFaces[face];
     const PlanetSnowPoint p{
         f.n.x*extent+f.u.x*(2*a-extent)+f.v.x*(2*b-extent),
         f.n.y*extent+f.u.y*(2*a-extent)+f.v.y*(2*b-extent),
         f.n.z*extent+f.u.z*(2*a-extent)+f.v.z*(2*b-extent)};
-    const auto dot=[&](game::IVec3 axis){return p[0]*axis.x+p[1]*axis.y+p[2]*axis.z;};
+    const auto dot=[&](spatial::IVec3 axis){return p[0]*axis.x+p[1]*axis.y+p[2]*axis.z;};
     for(int g=0;g<6;++g){
-        const auto& h=game::kSphereFaces[g];
+        const auto& h=spatial::kSphereFaces[g];
         if(dot(h.n)==extent)return {g,(dot(h.u)+extent)/2,(dot(h.v)+extent)/2};
     }
     return {face,a,b};

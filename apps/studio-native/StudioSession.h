@@ -11,18 +11,22 @@
 #include <functional>
 #include "apps/studio-native/StudioAssetTransfers.h"
 #include "apps/studio-native/StudioFacialPreviewBinding.h"
-#include "engine/character/vivid/HumanCreatorWorkbench.h"
 #include "apps/editor/core/Workspace.h"
 #include "apps/studio-native/StudioSceneDocument.h"
 #include "apps/editor/core/SceneScreenshotOptions.h"
 #include "apps/editor/core/WorldInspect.h"
 #include "apps/studio-native/StudioWindPreview.h"
 #include "apps/editor/core/Net.h"
+#include "apps/editor/core/MapCollabSession.h"
+#include "apps/editor/core/MapCollabPresence.h"
 #include "apps/editor/core/WizardAgent.h"
 #include "apps/studio-native/StudioMarkupAgentJournal.h"
 #include "apps/studio-native/StudioLuaPanel.h"
 #include "apps/studio-native/StudioSpectraErrorReport.h"
+#include "apps/studio-native/StudioPluginOpCalls.h"
 namespace aiverse::studio {
+struct StudioHumanCreatorState;   // StudioHumanCreator.h
+struct StudioHumanCreatorStateDeleter { void operator()(StudioHumanCreatorState*) const noexcept; };
 bool sameDocumentScope(const Json& supplied, const Json& current);
 class StudioSession {
 public:
@@ -78,6 +82,12 @@ public:
     // Agent link (docs/mcp-agent-link.md): serves MCP tool calls from aiversemcp; call every frame.
     // True when an agent edit changed the document (the host then refreshes the Scene and panels).
     bool pollAgentLink();
+    // Collaborative session (docs/collab.md): pumps the network and reconciles the map; call every frame.
+    // True when someone else's edit changed the document (the host then refreshes the Scene and panels).
+    bool pollCollab();
+    const editor::MapCollabSession& collab() const { return collab_; }
+    // Publishes this Studio's view (Scene camera + current selection) as presence; false when unchanged.
+    bool publishCollabView(const float eye[3], const float target[3]);
     // Native trusted host only: a journal is correlation evidence, not execution authority.
     Json startMarkupAgent(const Json& request,const std::filesystem::path& journalDir,const std::string& feedbackId);
     void pollMarkupAgentOutcome();
@@ -100,6 +110,9 @@ public:
         std::string type; int owner=0, count=1; double spread=1;
         std::string roadType; double width=6;
         std::string caveMode="carve",caveRegionId; double caveY=-5,caveDepth=2; bool caveSurface=true;
+        // "scatter" (terrain editor, Vegetation & objects): terrain_scatter per dab; Shift erases the chosen types.
+        std::vector<std::string> scatterTypes; double density=8, spacing=1.5, maxSlope=35, minHeight=-10000, maxHeight=10000,
+            scaleMin=.85, scaleMax=1.15; bool randomYaw=true, scatterErase=false;
     };
     const SceneBrush& sceneBrush() const noexcept { return brush_; }
     // Spline editing (Roads / Water panels): "road" or "river" shows the network's handles in the Scene;
@@ -153,6 +166,9 @@ public:
     }
     using SceneViewAgentProvider=std::function<Json(const std::string&,const Json&)>;
     void setSceneViewAgentProvider(SceneViewAgentProvider provider){sceneViewAgent_=std::move(provider);}
+    // JS plugin operations (Studio plugins P5): the host sends {ticket, plugin, op, args} to the Studio pages
+    // ("plugin.op" event); the first page that claims the ticket runs the plugin's handler and replies.
+    void setPluginOpForwarder(std::function<void(const Json&)> forward){pluginOpForward_=std::move(forward);}
     using PreviewAgentProvider=std::function<Json(uint64_t,const Json&)>;
     void setPreviewAgentProvider(PreviewAgentProvider provider,std::function<void(uint64_t)> disconnect){
         previewAgent_=std::move(provider);previewAgentDisconnect_=std::move(disconnect);
@@ -197,10 +213,15 @@ private:
     MaterialSlotProvider materialSlots_;
     SceneViewAgentProvider sceneViewAgent_;
     PreviewAgentProvider previewAgent_;
+    std::function<void(const Json&)> pluginOpForward_;
+    StudioPluginOpCalls pluginOps_;
+    Json pluginOpRequest(const std::string& method,const Json& params);
     std::function<void(uint64_t)> previewAgentDisconnect_;
     std::map<uint64_t,int> previewAgentConnections_;
     int indexFor(const std::string& id) const;
     editor::Workspace ws_;
+    editor::MapCollabSession collab_;
+    Json collabRequest(const std::string& method, const Json& params);
     std::string selected_;
     std::vector<std::string> selection_;          // extra selected ids (primary kept in selected_)
     std::set<std::string> hidden_, locked_;
@@ -209,12 +230,12 @@ private:
     bool documentHas(const std::string& id) const;
     void dropOrdinalFlags(); // positional ids shift after structural edits
     StudioFacialPreviewBinding facialPreview_, rigPreview_;
-    vivid::HumanCreatorWorkbench humanCreator_;
+    // Human Creator facade (StudioHumanCreator.h/.cpp): every studio.human* request and the state it
+    // owns (creator workbench, wardrobe cache, character build and MetaHuman jobs). Created on first use.
+    std::unique_ptr<StudioHumanCreatorState, StudioHumanCreatorStateDeleter> human_;
+    StudioHumanCreatorState& humanState();
+    void dispatchHuman(const std::string& method, const Json& params, Json& reply);
     SculptBrush sculpt_;
-    std::map<std::string,Json> wardrobeInfoCache_; // humanWardrobeInfo by path+mtime
-    std::future<Json> humanBuild_;
-    // MetaHuman adapter runs off the UI thread (large exports take seconds).
-    std::future<Json> metaHumanJob_;std::string metaHumanKey_;Json metaHumanResult_;
     Json humanBuildResult_=Json::object();
     std::string humanBuildProject_;
     std::string previewGraphTitle_;

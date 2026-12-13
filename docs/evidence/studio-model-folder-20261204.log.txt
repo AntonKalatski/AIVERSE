@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
     Start 640: studio_asset_transfers
 1/4 Test #640: studio_asset_transfers ...........   Passed   16.97 sec
     Start 642: studio_asset_catalog

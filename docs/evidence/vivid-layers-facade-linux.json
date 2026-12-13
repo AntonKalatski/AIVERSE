@@ -1,0 +1,11 @@
+{
+  "sha": "2b78272a3e74a8f681aee5b56f1f502d3d082815",
+  "argv": [
+    "bash",
+    "-c",
+    "tests/vivid/layers_facade_check.sh \"$BUILD_ROOT\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/vivid-layers-facade-linux.log.txt",
+  "sha256": "a08675ba16caa1b86f6bb9c2be01235993607807f0d35ef3957f1ced184a3e61"
+}

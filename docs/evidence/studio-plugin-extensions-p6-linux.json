@@ -1,0 +1,11 @@
+{
+  "sha": "55ca534a14df6fc5bbfec3879a3d8bdaba5afcc5",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tools/pkg/test_aiverse_signing.py && python3 tools/pkg/test_aiverse_pkg.py && python3 tests/studio_plugin_manager.py && tests/studio_plugins/run_standalone.sh && cd apps/studio-web && npx tsc --noEmit && npm run test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-extensions-p6-linux.log.txt",
+  "sha256": "d50e97febea80bd26f44b19011c3d802b69f8bef19507790e46dc230ff81ac90"
+}

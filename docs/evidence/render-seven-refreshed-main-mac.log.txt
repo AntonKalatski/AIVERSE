@@ -3,7 +3,7 @@
 -- Found SQLite3: /Library/Frameworks/Mono.framework/Headers (found version "3.26.0") 
 -- Configuring done (8.2s)
 -- Generating done (4.3s)
--- Build files have been written to: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+-- Build files have been written to: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 Full registered Mac quick suite
 [ OK ] view_screen_host_state
 [ OK ] view_script_ui_call
@@ -78,5 +78,5 @@ FAIL ctest (exit 8)
 
 ========== SUMMARY ==========
 Passed stages: 2 | Failed stages: 1
-Logs: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/test-reports/20261125-131651-90029
+Logs: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/test-reports/20261125-131651-90029
 Failed: ctest

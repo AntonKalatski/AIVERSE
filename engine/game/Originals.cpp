@@ -1,14 +1,14 @@
 // Fidelity mechanics: what the sample games need to play like their originals.
-//   damage     the damage pipeline of every game: weapon bonuses vs tags (AoE, SC2), melee / pierce armor (AoE),
-//              armor models subtract / percent (WC3) / classes (AoE II), shields (SC)
-//   heroes     skill points and learned levels, hero limit and tiers, free first hero, revive with level (WC3)
-//   economy    gatherers per node (WC3 mine, SC patch), upkeep per resource / on income (WC3, CoH),
+//   damage     the damage pipeline of every game: weapon bonuses vs tags, melee / pierce armor,
+//              armor models subtract / percent / classes, shields
+//   heroes     skill points and learned levels, hero limit and tiers, free first hero, revive with level
+//   economy    gatherers per node, upkeep per resource / on income,
 //              power fields (pylons), parallel queues (reactor), territory income per cell (DK mana),
 //              cost growing with the number owned (DK imps)
-//   units      crews: snipers kill drivers, any robot mans an empty vehicle (Z); infection (They Are Billions);
+//   units      crews: snipers kill drivers, any robot mans an empty vehicle ; infection;
 //              eaters that submerge and resurface (Dune sandworm); death payloads (TA commander)
 //   garrisons  upgrades paid with units, losing a level when captured, units staying home, clashes on the
-//              road, forge-like player mods, resources gained on kills / captures / upgrades (Mushroom Wars 2)
+//              road, forge-like player mods, resources gained on kills / captures / upgrades
 // Everything runs only when the rules use one of these blocks (Rules::originals), so other games keep
 // their exact checksums.
 #include "Internal.h"
@@ -30,16 +30,16 @@ int maxSkill(const UnitType& t, int index) {
 }
 int learnLevel(const UnitType& t, int index, int skill) {   // hero level needed for skill level skill + 1
     if (size_t(index) < t.learnAt.size() && size_t(skill) < t.learnAt[size_t(index)].size()) return t.learnAt[size_t(index)][size_t(skill)];
-    return 1 + 2 * skill;   // WC3: 1, 3, 5
+    return 1 + 2 * skill;   // 1, 3, 5
 }
 } // namespace
 
 // ================================================================= damage
 
 // The damage pipeline of every game (dealDamage): bonuses vs tags, shields, then the armor model.
-//   subtract  damage - armor, at least max(minShare x damage, minDamage) (StarCraft, AoE I; old games: raw / 5)
-//   percent   armor a cuts a*k / (1 + a*k); negative armor amplifies (Warcraft III)
-//   classes   class attacks against class armors, computed when the weapon fires (classDamage, AoE II); the damage
+//   subtract  damage - armor, at least max(minShare x damage, minDamage) (or raw / 5)
+//   percent   armor a cuts a*k / (1 + a*k); negative armor amplifies
+//   classes   class attacks against class armors, computed when the weapon fires (classDamage); the damage
 //             arrives as kDamagePure with armor already applied
 Fixed GameCore::mitigate(Simulation& sim, Entity target, Fixed raw, const WeaponDef* wd, uint16_t dmgType) {
     World& w = sim.world();
@@ -80,7 +80,7 @@ Fixed GameCore::mitigate(Simulation& sim, Entity target, Fixed raw, const Weapon
     return fxMax(raw - armor, floorOf(raw));
 }
 
-// Classes model (Age of Empires II): damage = max(minDamage, sum over the weapon's class attacks of max(0, attack - armor
+// Classes model: damage = max(minDamage, sum over the weapon's class attacks of max(0, attack - armor
 // of that class)); base classes always count (armor upgrades raise them), bonus classes only against types that have them.
 void GameCore::classDamage(Simulation& sim, Entity attacker, size_t weapon, Entity target, Fixed& dmg, uint16_t& dmgType) const {
     World& w = sim.world();
@@ -337,7 +337,7 @@ void GameCore::economyOriginals(Simulation& sim) {
     const size_t nr = rules_.resources.size();
     for (size_t pi = 1; pi < gs.players.size(); ++pi) {
         auto& p = gs.players[pi];
-        // upkeep: per resource (WC3 taxes gold only) and on per-second income (CoH manpower)
+        // upkeep: per resource and on per-second income
         p.gatherMultRes.assign(nr, kOne);
         std::vector<Fixed> incMult(nr, kOne);
         for (auto& tier : rules_.upkeep) {
@@ -345,11 +345,11 @@ void GameCore::economyOriginals(Simulation& sim) {
             for (size_t r = 0; r < nr; ++r) if (tier.resMask & (1u << r)) { p.gatherMultRes[r] = tier.gatherMult; incMult[r] = tier.incomeMult; }
         }
         for (size_t r = 0; r < nr; ++r) if (p.income[r].raw > 0) p.income[r] = p.income[r] * incMult[r];
-        // territory income (Dungeon Keeper: mana per claimed tile)
+        // territory income (e.g. mana per claimed tile)
         if (pi < gs.territoryCells.size())
             for (auto& a : rules_.territory.incomePerCell) p.income[a.res] += a.value * gs.territoryCells[pi];
     }
-    // supply lines (Company of Heroes): a captured point pays only while its sector is linked to the sector of
+    // supply lines: a captured point pays only while its sector is linked to the sector of
     // an own key structure (the headquarters) through own sectors
     if (rules_.regions.supplyLines && gs.regionCount > 0) {
         std::vector<std::vector<uint8_t>> linked(gs.players.size());
@@ -450,7 +450,7 @@ void GameCore::captureOriginals(Simulation& sim, Entity s, uint8_t from, uint8_t
     Unit& u = w.get<Unit>(s);
     const uint16_t into = rules_.types[u.type].captureAs;
     if (into == kNoType || into == u.type) return;
-    // loses a level (Mushroom Wars 2): same footprint expected; keep the hp share
+    // loses a level: same footprint expected; keep the hp share
     GameState& gs = state(sim);
     const UnitType& nt = rules_.types[into];
     Fixed frac = u.hp / fxMax(rules_.types[u.type].maxHp, kOne);
@@ -560,7 +560,7 @@ void GameCore::sysOriginals(Simulation& sim) {
             }
         }
     }
-    // states (State.io): the land of a region takes the colour of the building that holds it
+    // states: the land of a region takes the colour of the building that holds it
     if (tick % 10 == 0 && gs.regionCount > 0) {
         std::vector<std::pair<int, uint8_t>> flips;
         w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {

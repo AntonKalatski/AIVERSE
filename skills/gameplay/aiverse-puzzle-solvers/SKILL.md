@@ -35,8 +35,8 @@ Programming puzzles use `puzzle-machine`. Not a renderer, input mapper, level ed
 8. Persist with `genre::save/load` (`genre/PuzzlePersistence.h`, record kinds 112..119) under dedicated NativeState
    keys, re-check with `match3Compatible` / `puzzleFloodCompatible` / ... against the level after loading, and feed
    `puzzleHash(state)` into the checksum. Bind the level data revision in your save envelope.
-9. Verify: `tests/libraries/genre_puzzles_tests.cpp` (CTest `library_genre_puzzles`), the example
-   (`library_genre_puzzles_example`: completion + identical output in two processes),
+9. Verify: `tests/libraries/puzzles_tests.cpp` (CTest `library_puzzles`), the example
+   (`library_puzzles_example`: completion + identical output in two processes),
    `examples/native/libraries/PuzzlesConsumer.cpp`, `python3 tools/libraries/catalog.py check`.
 
 Build selection: `AIVERSE::lib_puzzle_solvers` (depends on `grid-puzzles` and `aiverse_engine`); native OBJECT

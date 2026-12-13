@@ -52,7 +52,8 @@ struct SpectraFxBackendDecision {
 
 // The implemented GPU backend currently handles only simple world-space,
 // unsorted alpha/additive billboards and simple world-Y ground plane bounce.
-// Vulkan is opt-in. Auto keeps its historical CPU path there.
+// Vulkan and GLES 3.1 are opt-in (same kernel body as Metal, see
+// SpectraFxComputeShaders.h). Auto keeps the historical CPU path there.
 // Feedback and sorted alpha require the Metal extensions.
 // Mesh/scene/terrain/depth collisions still stay CPU.
 inline SpectraFxBackendDecision chooseSpectraFxBackend(
@@ -90,6 +91,9 @@ inline SpectraFxBackendDecision chooseSpectraFxBackend(
                                           gfx::TextureDimension::Texture2D))
             return cpu("Vulkan requires writable RGBA32F position textures");
     }
+    if(backend==gfx::Backend::GLES3 &&
+       request.preference!=SpectraFxExecutionPreference::Gpu)
+        return cpu("GLES particle evolution requires explicit GPU selection");
     if(!device.supportsCompute() || !device.supports(gfx::PixelFormat::RGBA32F))
         return cpu("RHI compute or RGBA32F storage unavailable");
     const bool depthSort=hasFeature(request.required,SpectraFxFeature::GpuDepthSort);
@@ -105,8 +109,9 @@ inline SpectraFxBackendDecision chooseSpectraFxBackend(
     if(hasFeature(request.required,SpectraFxFeature::GpuImpactFeedback) &&
        (backend!=gfx::Backend::Metal || request.particles>4096))
         return cpu("GPU impact feedback requires Metal and <=4096 particles");
-    if(backend!=gfx::Backend::Metal && backend!=gfx::Backend::Vulkan)
-        return cpu("SpectraFX GPU evolution requires Metal or Vulkan");
+    if(backend!=gfx::Backend::Metal && backend!=gfx::Backend::Vulkan &&
+       backend!=gfx::Backend::GLES3)
+        return cpu("SpectraFX GPU evolution requires Metal, Vulkan or GLES 3.1");
     return {SpectraFxExecutionBackend::Gpu,true,
             depthSort?"Metal GPU-sorted alpha eligible":"GPU billboard backend eligible"};
 }

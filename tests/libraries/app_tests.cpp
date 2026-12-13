@@ -8,7 +8,6 @@
 #include <aiverselib/app/Balance.h>
 #include <aiverselib/app/Scenario.h>
 #include <aiverselib/app/Performance.h>
-#include <aiverselib/app/Genre.h>
 #include <aiverselib/app/Planner.h>
 #include <cstdlib>
 #include <iostream>
@@ -44,7 +43,6 @@ int main(){
     CHECK(!summarize({}));std::vector<std::uint64_t> samples;for(int i=1;i<=100;++i)samples.push_back(i);auto metrics=*summarize(samples);CHECK(metrics.p95==95&&metrics.median==50&&metrics.peak==100);
     CHECK(checkBudget(metrics)==BudgetResult::Pass);CHECK(checkBudget(metrics,{90,1000,100,30})==BudgetResult::AbsoluteLimit);CHECK(checkBudget(metrics,{},Measurements{50,80,100,100})==BudgetResult::Regression);
     CHECK(checkBudget(metrics,{100,100,100,101})==BudgetResult::InsufficientSamples);
-    for(auto genre:{Genre::ClassicRts,Genre::Colony,Genre::TowerDefense,Genre::LaneBattler})CHECK(!genreKit(genre).acceptance.empty());
     std::vector<ChangeRecipe> recipes{{"ui",{"data"},{"ui/hud.rml"},{"visual"}},{"data",{},{"rules.json"},{"headless"}}};auto plan=planChanges(recipes,{"ui"});CHECK(plan&&plan.recipes.front()=="data"&&plan.checks.size()==2);CHECK(!planChanges(recipes,{"missing"}));recipes[1].dependencies={"ui"};CHECK(!planChanges(recipes,{"ui"}));
     std::cout<<"Application package tests passed\n";
 }

@@ -3,7 +3,7 @@
   "argv": [
     "/opt/homebrew/bin/python3.11",
     "tests/modeling/volume_csg.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/modeling-volume-csg/aiverse_modeling"
+    "$BUILD_VOLUME/AIVERSE-builds/modeling-volume-csg/aiverse_modeling"
   ],
   "exit_code": 0,
   "log": "docs/evidence/modeling-volume-csg-rebuild-20261125.log.txt",

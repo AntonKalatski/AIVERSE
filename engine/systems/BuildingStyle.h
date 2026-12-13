@@ -41,7 +41,7 @@ struct StyleMaterial{
 struct StyleRange{float lo=0,hi=0;float pick(Random& g)const{return lo+(hi-lo)*float(g.unit().toDouble());}};
 struct StyleLight{int material=-1;float height=0.06f,chance=0;};   // an emissive strip; material -1 = none
 struct BuildingStyleProp{enum Kind{Box,Mast,Tank,Stack,Dish}kind=Box;int material=-1;uint32_t min=0,max=0;StyleRange x{0.6f,1.2f},y{0.4f,1},z{0.6f,1.2f};StyleLight tip;};
-// A whole structure (RTS-style building: one armoured hull, not floors): sizes in metres, fractions of the hull.
+// A whole structure (hull-style building: one armoured hull, not floors): sizes in metres, fractions of the hull.
 // Shared geometric grammar, orthogonal to setting and gameplay role.
 enum class StructureMassing : uint8_t { Bastion, Spire, TwinBay, Terraced };
 // Large authored shapes, in footprint-relative units. Materials come from the

@@ -4,7 +4,7 @@
 // opponent's telegraphed windup, and lock-on use. The output is MeleeInput: exactly what a player controller
 // feeds to stepMelee/stepDodge/stepGuard/stepLockOn and to the locomotion owner. The bot never changes
 // combat, body or health state; the owner authorizes and applies the inputs like a player's.
-#include "GenreCommon.h"
+#include "ActionBotCommon.h"
 #include "engine/mechanics/CombatActions.h"
 namespace aiverse::lib::bots {
 struct MeleeBotConfig {

@@ -9,6 +9,8 @@
 #include "engine/render/TerraWeaveSnowVisualPolicy.h"
 #include "engine/render/MacroSnowDepthCoating.h"
 #include "engine/render/Renderer3D.h"
+#include "engine/render/SunShadowRigidPose.h"
+#include <atomic>
 #include "engine/render/LumaRigidModelCasterSource.h"
 #include "engine/render/LumaModelDrawCasterSource.h"
 #include <algorithm>
@@ -228,6 +230,21 @@ class TerrainPatchResident {
 public:
     bool resident() const {return resident_;}
     uint64_t revision() const {return revision_;}
+    uint64_t sunVsmPublicationGeneration()const noexcept{return sunVsmGeneration_;}
+    // Only the actual committed rigid visual model, never collision geometry.
+    bool appendSunVsmBounds(render::SunVsmEnvelopeBuilder& envelope,TerrainPatchRenderOriginCm origin)const{
+        // Reject extreme rebases before integer subtraction in the shared
+        // presentation transform. int32 cell * 4096 m * 100 fits this range.
+        constexpr int64_t safeOrigin=1000000000000000LL;
+        if(origin.x < -safeOrigin||origin.x>safeOrigin||origin.y < -safeOrigin||origin.y>safeOrigin||
+           origin.z < -safeOrigin||origin.z>safeOrigin)return envelope.reject();
+        if(!resident_||!sunVsmGeneration_||!model_||surfaceEpoch_||!surfaceHoles_.empty()||
+           !model_->vb.valid()||!model_->ib.valid())return envelope.reject();
+        render::SunVsmWorldBounds actual;
+        if(!render::sunVsmRigidPoseBounds(*model_,presentationTransform(origin),model_->bindWorld,actual))
+            return envelope.reject();
+        return envelope.append(actual);
+    }
     uint64_t surfaceEpoch()const{return surfaceEpoch_;}
     const std::vector<RectCm>& surfaceHoles()const{return surfaceHoles_;}
     uint32_t visualResolution() const {return visualResolution_;}
@@ -324,6 +341,7 @@ public:
         dirty_.swap(nextDirty);
         if(model_)render::releaseModel(device,*model_);
         model_=std::move(candidate);resident_=true;
+        sunVsmGeneration_=nextSunVsmGeneration();
         cell_=patch.cell;
         cellSizeMetres_=patch.cellSizeMetres;
         visualResolution_=visual.resolution;
@@ -360,6 +378,7 @@ public:
         }
         render::releaseModel(device,*model_);
         model_=std::move(candidate);
+        sunVsmGeneration_=nextSunVsmGeneration();
         visualResolution_=visual.resolution;
         neighborResolution_=neighbors;
         clipmapCertificate_=std::move(certificate);
@@ -409,6 +428,8 @@ public:
         draw.model=model_.get();
         draw.world=presentationTransform(origin);
         draw.flags=render::kDrawStatic;
+        draw.sunVsmSourceGeneration=sunVsmGeneration_;
+        if(renderer.wantsSunVsmCasterSources()&&!sunVsmGeneration_)renderer.rejectSunVsmCasterSource();
         renderer.drawModel(draw);
     }
 
@@ -425,7 +446,7 @@ public:
         collisions.unload(spatial,cell_);
         if(model_)render::releaseModel(device,*model_);
         model_.reset();resident_=false;undelivered.swap(dirty_);
-        revision_=0;surfaceEpoch_=0;surfaceHoles_.clear();
+        revision_=0;surfaceEpoch_=0;sunVsmGeneration_=0;surfaceHoles_.clear();
         cellSizeMetres_=0;
         visualResolution_=0;snowFineEdges_=0;
         neighborResolution_={};
@@ -433,6 +454,17 @@ public:
         return undelivered;
     }
 private:
+    // A tile can be unloaded/recreated and RHI handle IDs recycled. Never
+    // restart a per-tile counter at 1. Exhaustion refuses VSM, not terrain.
+    static uint64_t nextSunVsmGeneration() noexcept {
+        static std::atomic<uint64_t> next{1};
+        auto value=next.load(std::memory_order_relaxed);
+        while(value&&value!=UINT64_MAX){
+            if(next.compare_exchange_weak(value,value+1,std::memory_order_relaxed))return value;
+        }
+        return 0;
+    }
+    uint64_t sunVsmGeneration_=0;
     bool resident_=false;
     std::unique_ptr<render::Model> model_;
     world::Cell cell_{};

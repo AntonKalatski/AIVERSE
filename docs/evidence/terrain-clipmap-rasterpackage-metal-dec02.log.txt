@@ -25,7 +25,7 @@
 [100%] Built target aiverse_terraweave_mixed_luma_scene_metal_test
 [100%] Built target aiverse_macro
 [100%] Building CXX object CMakeFiles/aiverse_geometry_clipmap_gpu_test.dir/tests/geometry_clipmap_gpu_test.cpp.o
-/Volumes/KINGSTON/aiverse-worktrees/terra-clipmap-activation-dec02/tests/geometry_clipmap_gpu_test.cpp:1281:18: warning: missing field 'session' initializer [-Wmissing-field-initializers]
+$BUILD_VOLUME/aiverse-worktrees/terra-clipmap-activation-dec02/tests/geometry_clipmap_gpu_test.cpp:1281:18: warning: missing field 'session' initializer [-Wmissing-field-initializers]
  1281 |         } guard{d};
       |                  ^
 1 warning generated.

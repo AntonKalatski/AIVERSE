@@ -1,4 +1,4 @@
-// TerraWeave: host-side frame timing bridge for native RTS/FPS clients.
+// TerraWeave: host-side frame timing bridge for native game-module clients.
 // Uses the shared gfx::Device GPU timing router and measured CPU wall time.
 // Never drains other subscribers' results, invents GPU data or stalls a frame.
 #pragma once

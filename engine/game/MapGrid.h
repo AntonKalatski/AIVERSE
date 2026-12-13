@@ -2,7 +2,7 @@
 // (A* on 8-connected cells with level/ramp rules), road graph, spatial hash. Integer/fixed only.
 #pragma once
 #include <algorithm>
-#include "engine/spatial/BestFirstSearch.h"
+#include "engine/nav/BestFirstSearch.h"
 #include <chrono>
 #include <limits>
 #include <cstdint>
@@ -13,6 +13,12 @@
 #include "../../engine/core/ECS.h"
 #include "../../engine/core/Fixed.h"
 #include "../../engine/nav/NavMesh.h"
+#include "engine/nav/CompositePlanner.h"
+#include "engine/nav/CellGridSearch.h"
+#include "engine/nav/CellHpa.h"
+#include "engine/nav/CellClusterHpa.h"
+#include "engine/nav/CellFlowField.h"
+#include "engine/nav/PathRequestQueue.h"
 #include "Surface.h"
 #include "engine/spatial/DenseBuckets.h"
 #include <memory>
@@ -43,48 +49,18 @@ bool applyCornersFile(Json& map, const ContentReader& read, std::string* err);
 std::string encodeCorners(const std::vector<int16_t>& corners);  // raw int16 LE bytes
 bool decodeCorners(const Json& terrain, int w, int h, std::vector<int16_t>& out, std::string* err);
 
-// Hierarchical pathfinding (HPA*) for big maps: the map is cut into kC x kC clusters; entrances on cluster
-// borders are abstract nodes, linked by intra-cluster path costs and by the one-step border crossings.
+// Hierarchical pathfinding (HPA*) for big maps: NAV CellHpaGraph (engine/nav/CellHpa.h) over the grid's step rules.
 // Derived from the grid (never hashed); clusters touched by structures / digging are rebuilt lazily.
-struct HpaGraph {
-    static constexpr int kC = 16;
-    uint8_t layer = 0;
-    int cw = 0, ch = 0;
-    bool anyDirty = true;
-    std::vector<uint8_t> dirty;                                   // per cluster
-    std::vector<std::vector<std::pair<int32_t, int32_t>>> eastT;  // per cluster: (own cell, east neighbour cell)
-    std::vector<std::vector<std::pair<int32_t, int32_t>>> southT; // per cluster: (own cell, south neighbour cell)
-    std::vector<std::vector<int32_t>> nodes;                      // per cluster: sorted entrance cells
-    std::vector<std::vector<std::vector<int32_t>>> partners;      // per cluster, per node: cells across the border
-    std::vector<std::vector<uint32_t>> dist;                      // per cluster: k*k intra costs (UINT32_MAX: none)
-};
+using HpaGraph = nav::CellHpaGraph;
 
-// HPA* on cube-sphere bodies (MapHpaSphere.cpp). Clusters are kC x kC tiles of each face (the last row/column of a
-// face may be partial); clusters touching through an orthogonal cell step - inside a face or across a face seam,
-// including the three faces meeting at a cube corner - share a border. Topology is static per map; graphs per
-// path layer are derived from the grid exactly like the flat HpaGraph (never hashed, rebuilt lazily when dirty).
-struct SphereHpaTopo {
-    static constexpr int kC = HpaGraph::kC;
-    struct Cluster { int body = 0, gx0 = 0, gy0 = 0, cw = 0, ch = 0; std::vector<int32_t> borders; };
-    struct Border {                          // clusters a < b; (cell in a, cell in b) ordered along a's sides
-        int32_t a = 0, b = 0;
-        std::vector<std::pair<int32_t, int32_t>> pairs;
-        std::vector<int32_t> keys;           // side * kC + position along the side (runs = consecutive keys)
-    };
-    std::vector<int32_t> clusterOfCell;      // per grid cell, -1 void
-    std::vector<Cluster> clusters;
-    std::vector<Border> borders;
-    std::vector<int32_t> bodyFirst;          // per body: first cluster id, + total at the end
-};
-struct SphereHpaGraph {
-    uint8_t layer = 0;
-    bool anyDirty = true;
-    std::vector<uint8_t> dirty;                                   // per cluster
-    std::vector<std::vector<std::pair<int32_t, int32_t>>> trans;  // per border: chosen entrance pairs
-    std::vector<std::vector<int32_t>> nodes;                      // per cluster: sorted entrance cells
-    std::vector<std::vector<std::vector<int32_t>>> partners;      // per cluster, per node: cells across
-    std::vector<std::vector<uint32_t>> dist;                      // per cluster: k*k intra costs
-};
+// HPA* on cube-sphere bodies (MapHpaSphere.cpp): NAV CellClusterTopo / CellClusterHpaGraph (engine/nav/CellClusterHpa.h).
+// Clusters are kC x kC tiles of each face (the last row/column of a face may be partial); clusters touching through
+// an orthogonal cell step - inside a face or across a face seam, including the three faces meeting at a cube corner -
+// share a border. Topology is static per map; graphs per path layer are derived from the grid exactly like the flat
+// HpaGraph (never hashed, rebuilt lazily when dirty).
+using SphereHpaTopo = nav::CellClusterTopo;
+using SphereHpaGraph = nav::CellClusterHpaGraph;
+static_assert(SphereHpaTopo::kC == HpaGraph::kC, "flat and sphere HPA* share the cluster size");
 
 // Flow field for one goal area (FlowField.cpp): integration values (integer cost to the goal area, the A* step
 // costs 10/14 and its corner-cutting rules, slope classes through the path layer) and lazily cached directions.
@@ -93,34 +69,8 @@ struct SphereHpaGraph {
 // a cluster's values come from a Dijkstra inside the cluster seeded with its portals' D, computed only for the
 // clusters units actually stand in or look into. Values are a pure function of the grid (blocks are revalidated
 // against cluster change stamps and their seeds), so caching never changes results and nothing is hashed.
-struct FlowField {
-    static constexpr uint32_t kInf = 0xFFFFFFFFu;
-    // key
-    int32_t goal = -1;            // goal cell
-    uint8_t radius = 0, layer = 0, clear = 0;   // goal area radius (cells), path layer, clearance class (0 when hier)
-    bool hier = false;
-    uint32_t stamp = 0;           // MapGrid flow stamp the field was validated against
-    uint32_t lastUse = 0;
-    int refs = 0;                 // units following it this tick (LRU keeps referenced fields)
-    std::vector<int32_t> seeds;   // goal area cells (value 0), sorted
-    // full field
-    bool built = false;
-    std::vector<uint32_t> value;
-    std::vector<int8_t> dir;      // -2 not computed, -1 none, else neighbour k
-    // hierarchical: abstract node ids = per-cluster base + entrance index
-    bool dInit = false;
-    std::vector<int32_t> base;
-    std::vector<uint32_t> D;
-    std::vector<uint8_t> settled;
-    spatial::SearchFrontier<std::pair<uint32_t, int32_t>> heap;   // SPATIUM search frontier, min (D, id), resumable
-    std::vector<int32_t> blockOf;                     // per cluster: block index, -1 none
-    std::vector<int32_t> blockCluster;
-    std::vector<std::vector<uint32_t>> blockVal;
-    std::vector<std::vector<int8_t>> blockDir;
-    std::vector<uint64_t> blockSeedHash;
-    std::vector<uint32_t> blockStamp, blockBuilt;     // validated at field stamp / built at grid stamp
-    size_t bytes() const;
-};
+// The field and its algorithms are NAV (engine/nav/CellFlowField.h); FlowField.cpp binds the grid.
+using FlowField = nav::CellFlowField;
 
 // Opt-in, non-authoritative cumulative work counters. Not simulation state.
 struct MapPathWorkCounter {
@@ -132,6 +82,37 @@ struct MapPathTelemetry {
     std::vector<int> recentCellIds,lastHpaClusterIds;
     uint8_t lastHpaLayer=0;
 };
+// A findPath request (exact endpoints and options): the key of the map grid's path request queue.
+struct MapPathKey {
+    int64_t from[3]{}, to[3]{};
+    int32_t maxNodes = 40000;
+    uint8_t layer = 0, clearance = 0, soft = 0;
+    bool operator<(const MapPathKey& o) const {
+        for (int i = 0; i < 3; ++i) { if (from[i] != o.from[i]) return from[i] < o.from[i]; if (to[i] != o.to[i]) return to[i] < o.to[i]; }
+        if (maxNodes != o.maxNodes) return maxNodes < o.maxNodes;
+        if (layer != o.layer) return layer < o.layer;
+        if (clearance != o.clearance) return clearance < o.clearance;
+        return soft < o.soft;
+    }
+};
+
+// One findPath split into parts (MapGrid::beginPath / stepPath): the request, then the A* stage in progress.
+struct MapPathJob {
+    Vec3 from{}, to{};
+    uint8_t layer = 0;
+    int maxNodes = 40000, clear = 0;
+    bool soft = false;
+    // filled by beginPath
+    int sx = 0, sy = 0, gx = 0, gy = 0, pathClear = 0, endA = -1, endB = -1;
+    bool goalOk = false, pathSoft = false;
+    nav::CellSearchScratch ownScratch;
+    nav::CellSearchScratch* scratch = nullptr;
+    nav::CellAStarQuery q;
+    // the answer
+    std::vector<Vec3> out;
+    bool found = false;
+};
+
 struct MapGrid {
     int w = 0, h = 0;
     // Planet maps (world block): the cube-sphere faces of every body stacked as rows (Surface.h). Null on flat
@@ -211,12 +192,66 @@ struct MapGrid {
         ++flowStamp_;
         std::fill(flowClusterStamp_.begin(),flowClusterStamp_.end(),flowStamp_);
     }
-    void invalidatePathing() { clearanceDirty = true; for (auto& G : hpa_) { std::fill(G.dirty.begin(), G.dirty.end(), uint8_t(1)); G.anyDirty = true; } for (auto& n : nav_) n.mesh.markAllDirty(); }   // after loading a save
+    void invalidatePathing() { pathRequests_.clearCache(); ++pathEpoch_; clearanceDirty = true; for (auto& G : hpa_) { std::fill(G.dirty.begin(), G.dirty.end(), uint8_t(1)); G.anyDirty = true; } for (auto& n : nav_) n.mesh.markAllDirty(); hybrid_.clear(); }   // after loading a save
     bool areaBuildable(int x0, int y0, int fw, int fh) const;  // ground, no-build-free, unblocked, flat
     // clearance: cells needed around the path for a body of that size (0 = any walkable cell); narrower
     // cells cost more instead of being forbidden. soft: also route around cells marked in `soft`.
     bool findPath(Vec3 from, Vec3 to, uint8_t layer, std::vector<Vec3>& out, int maxNodes = 40000, int clearance = 0, bool soft = false);
     void updateClearance();
+    // findPath in parts (asynchronous paths): beginPath runs everything up to the plain A* stage (straight lines,
+    // navigation mesh, composite, HPA*, planets) and returns true when that already answered; otherwise stepPath
+    // continues the A* with a budget of settled cells per call (true when done, path in j.out / j.found). findPath is
+    // beginPath + one unbounded stepPath, so the parts give the same path bit for bit as long as the grid does not
+    // change in between. scratch: A* state to use (null: the job's own, for jobs kept across ticks).
+    bool beginPath(MapPathJob& j, nav::CellSearchScratch* scratch = nullptr);
+    bool stepPath(MapPathJob& j, size_t budget);
+    // GPU batches of the A* stage (NAV GpuCellSearch): the step table of a begun job (octile heuristic to cell
+    // (j.gx, j.gy) on a w-wide grid, start (j.sx, j.sy), j.maxNodes settles), and the finish from the cells it returns.
+    nav::CellStepTable pathStepTable(const MapPathJob& j);
+    void finishPathCells(MapPathJob& j, const std::vector<int>& cells, bool found);
+    // Path requests (NAV PathRequestQueue): requestPath queues a findPath; servePathRequests(tick) runs the queue:
+    // by priority (with aging), at most maxActive searches in flight, budgetPerTick settled A* cells per tick (a long
+    // search continues next tick, urgent requests overtake it; navigation mesh / HPA* / planet stages run whole when
+    // a request starts), repeats served from a cache. Any block / cellChanged / reload restarts searches in flight and
+    // drops the cache, so every completion equals a direct findPath on the tick it completes, bit for bit. Soft
+    // requests (they read per-tick soft cells) run whole when they start and are never cached. status(id) /
+    // cancel(id) / setPriority(id) on pathRequests(). A runtime service, not simulation state: a loaded save starts
+    // with an empty queue.
+    using PathRequests = nav::PathRequestQueue<MapPathKey, std::vector<Vec3>, MapPathJob>;
+    uint32_t requestPath(Vec3 from, Vec3 to, uint8_t layer, int32_t priority, uint64_t tick, int maxNodes = 40000, int clearance = 0, bool soft = false) {
+        MapPathKey k;
+        k.from[0] = from.x.raw; k.from[1] = from.y.raw; k.from[2] = from.z.raw;
+        k.to[0] = to.x.raw; k.to[1] = to.y.raw; k.to[2] = to.z.raw;
+        k.maxNodes = maxNodes; k.layer = layer; k.clearance = uint8_t(std::clamp(clearance, 0, 255)); k.soft = soft ? 1 : 0;
+        return pathRequests_.submit(k, priority, tick, !soft);
+    }
+    static MapPathJob pathJobOf(const MapPathKey& k) {
+        MapPathJob j;
+        j.from = {Fixed::fromRaw(k.from[0]), Fixed::fromRaw(k.from[1]), Fixed::fromRaw(k.from[2])};
+        j.to = {Fixed::fromRaw(k.to[0]), Fixed::fromRaw(k.to[1]), Fixed::fromRaw(k.to[2])};
+        j.layer = k.layer; j.maxNodes = k.maxNodes; j.clear = k.clearance; j.soft = k.soft != 0;
+        return j;
+    }
+    uint64_t pathVersion() const { return (uint64_t(pathEpoch_) << 32) | flowStamp_; }
+    std::vector<PathRequests::Completion> servePathRequests(uint64_t tick) {
+        return pathRequests_.tickJobs(tick, pathVersion(),
+            [&](const MapPathKey& k, MapPathJob& j, uint32_t& work) {
+                const MapPathJob init = pathJobOf(k);
+                j.from = init.from; j.to = init.to; j.layer = init.layer; j.maxNodes = init.maxNodes; j.clear = init.clear; j.soft = init.soft;
+                work = 1;
+                if (beginPath(j)) return true;
+                if (j.soft) { stepPath(j, SIZE_MAX); work += uint32_t(std::min<size_t>(j.q.settled(), UINT32_MAX - 1)); return true; }
+                return false;
+            },
+            [&](MapPathJob& j, uint32_t budget, uint32_t& work) {
+                const size_t before = j.q.settled();
+                const bool done = stepPath(j, budget);
+                work = uint32_t(j.q.settled() - before);
+                return done;
+            },
+            [](MapPathJob& j, std::vector<Vec3>& out) { out = std::move(j.out); return j.found; });
+    }
+    PathRequests& pathRequests() { return pathRequests_; }
     bool stepAllowed(int cx, int cy, int nx, int ny, uint8_t layer) const { return stepOk(cx, cy, nx, ny, layer); }
     void prepareHpa(uint8_t layer) { if (bigMap()) hpaRefresh(hpaFor(layer)); } // build at load, not mid-match
     // Big maps (w*h >= hpaMinCells): long paths go through the HPA* graph and are refined with A*.
@@ -227,9 +262,10 @@ struct MapGrid {
     // Path modes (rules / map movement.pathfinding; flat maps; planets always use the grid / HPA*):
     //  grid    - A* / HPA* on cells (default);
     //  navmesh - engine/nav: passable cells of a path layer merged into rectangles, A* over them + funnel = any-angle;
-    //  hybrid  - one portal graph for the whole map (the HPA* clusters, also used by flow fields at any map size) and a
-    //            solver per cluster: open clusters keep navmesh rectangles, maze clusters (more than hybridMazeRatio
-    //            rectangles per cell) are left to grid A*; legs are joined and string-pulled across clusters.
+    //  hybrid  - DEPRECATED name, kept for existing rules / maps: the NAV composite planner (engine/nav/CompositePlanner.h)
+    //            with one region per HPA* cluster (the clusters also drive flow fields at any map size): open clusters
+    //            take navmesh legs, maze clusters (more than hybridMazeRatio rectangles per cell) grid A* legs; regions
+    //            are joined at the HPA* border entrances, legs are cached per cluster and the route is string-pulled.
     // Meshes are derived from the grid like HPA* (never hashed; block / cellChanged mark tiles dirty, the next query
     // refreshes them). Searches a mesh can't answer (start or goal off it, no connection within the budget, `soft`
     // surround paths) fall back to the grid search.
@@ -237,7 +273,7 @@ struct MapGrid {
     uint8_t pathMode = kPathGrid;
     Fixed hybridMazeRatio = Fixed::fromRatio(15, 100);
     int navStats[2] = {};  // queries answered by the navmesh / hybrid, fallbacks to the grid (diagnostics only)
-    void setPathMode(uint8_t mode) { if (mode != pathMode) { pathMode = mode; nav_.clear(); } }
+    void setPathMode(uint8_t mode) { if (mode != pathMode) { pathMode = mode; nav_.clear(); hybrid_.clear(); } }
     void prepareNavMesh(uint8_t layer) { if (pathMode != kPathGrid && !surf) navFor(layer); if (pathMode == kPathHybrid && !surf) hpaRefresh(hpaFor(layer)); }   // build at load, not mid-match
     const nav::Mesh* navMeshFor(uint8_t layer);   // tests / tools: the layer's mesh, refreshed (null on planets / off)
     // ---- flow fields (FlowField.cpp). Index results are valid until the next flowHousekeeping().
@@ -326,27 +362,19 @@ private:
     bool hpaPathSphere(int s, int g, uint8_t layer, std::vector<int>& cells);
     SphereHpaGraph& hpaSphereFor(uint8_t layer);
     void hpaSphereRefresh(SphereHpaGraph& G);
-    void hpaSphereBorder(SphereHpaGraph& G, int border);
-    void hpaSphereCluster(SphereHpaGraph& G, int c);
-    void sphereClusterCosts(int c, int src, uint8_t layer, std::vector<uint32_t>& d) const;
     void markSphereDirty(int cell);
     std::shared_ptr<const SphereHpaTopo> sphereTopo_;
     // flow fields
     std::vector<FlowField> flows_;
     uint32_t flowStamp_ = 1;                 // bumps on every grid change (block / cellChanged)
     std::vector<uint32_t> flowClusterStamp_; // per HPA* cluster (flat or sphere): stamp of its last change
-    struct FlowGraphView {
-        const std::vector<std::vector<int32_t>>* nodes = nullptr;
-        const std::vector<std::vector<std::vector<int32_t>>>* partners = nullptr;
-        const std::vector<std::vector<uint32_t>>* dist = nullptr;
-    };
+    using FlowGraphView = nav::CellFlowGraphView;
+    friend struct MapFlowModel;                              // FlowField.cpp: binds the grid to NAV flow fields
     FlowGraphView flowGraph(uint8_t layer);                  // the HPA* graph of the layer, brought up to date
     void flowTouch(int cell);
     void flowValidate(FlowField& f);
     void flowSeeds(FlowField& f) const;
     void flowBuildFull(FlowField& f);
-    void flowComputeD(FlowField& f);
-    void flowEnsureCluster(FlowField& f, int c);
     int flowBlock(FlowField& f, int c);
     int flowClusterOf(int cell) const;
     int flowClusterCount() const;
@@ -361,7 +389,9 @@ private:
     std::vector<SphereHpaGraph> sphereHpa_;
     struct NavLayer { uint8_t layer = 0; nav::Mesh mesh; };
     std::vector<NavLayer> nav_;
-    bool hybridNoRoute_ = false;   // this query: the hybrid's HPA* route found nothing (the same graph would not either)
+    bool hybridNoRoute_ = false;   // this query: the composite planner found no route (the HPA* graph would not either)
+    struct HybridLayer { uint8_t layer = 0; int clear = 0; nav::CompositeLegCache legs; };   // derived (never hashed)
+    std::vector<HybridLayer> hybrid_;
     nav::Mesh& navFor(uint8_t layer);
     void navDirty(int x0, int y0, int x1, int y1) { for (auto& n : nav_) n.mesh.markDirty(x0, y0, x1, y1); }
     bool navPath(Vec3 from, Vec3 to, int sx, int sy, uint8_t layer, int maxNodes, int clear, std::vector<Vec3>& out);
@@ -383,14 +413,12 @@ private:
     bool hpaPath(int sx, int sy, int gx, int gy, uint8_t layer, std::vector<int>& cells);
     HpaGraph& hpaFor(uint8_t layer);
     void hpaRefresh(HpaGraph& G);
-    void hpaBorder(HpaGraph& G, int c, bool east);
-    void hpaCluster(HpaGraph& G, int c);
-    void clusterCosts(int c, int src, uint8_t layer, std::vector<uint32_t>& d) const; // Dijkstra inside cluster c
-    void clusterCostsMasked(int c, int src, const std::vector<uint8_t>& mask, std::vector<uint32_t>& d) const;
     std::vector<HpaGraph> hpa_;
-    std::vector<uint32_t> gCost_, stamp_;
-    std::vector<int32_t> parent_;
-    uint32_t search_ = 0;
+    PathRequests pathRequests_{nav::PathQueueConfig{4096, 30, 256, 4}};   // requestPath / servePathRequests
+    uint32_t pathEpoch_ = 0;             // bumps on invalidatePathing (reload): restarts queued searches
+    template <class Relax> void flatSteps(int cur, uint8_t layer, Relax&& relax) const;
+    void finishPath(MapPathJob& j, const std::vector<int>& cells, bool found);
+    nav::CellSearchScratch cellSearch_;   // NAV cellAStar state, reused across searches
 };
 
 struct RoadGraph {

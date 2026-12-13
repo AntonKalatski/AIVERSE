@@ -14,7 +14,7 @@ Date: 2026-11-24. Branch: `integration/caverns-studio-stage54c-20261124`. Code S
 
 Implementation/architecture/dependencies: source committed; static inspection only, NOT RUN for build/runtime validation. Native API: existing shared planner reused; new adapter is editor-only. Skill: source updated. MCP/inspector/persistence: no new authoring action or schema; existing path unchanged, regression NOT RUN. Studio: diagnostic source wired; native build and visual acceptance NOT RUN. Graphs: not applicable (no graph). Headless: no simulation change. Examples: regression fixture added, NOT RUN. Performance/platforms: no measurements; NOT RUN. Tests: existing Studio target regression extended, NOT RUN. Documentation/roadmap/handoff: recorded. Publishing: real screenshot/demo pending successful native acceptance.
 
-No local repository compiler, CTest, TS build or GPU/physics acceptance executed in this session. GitHub PR-triggered workflow lookup on exact code SHA returned no runs. Mandatory Mac KINGSTON quick gate remains outstanding. Do not claim feature readiness.
+No local repository compiler, CTest, TS build or GPU/physics acceptance executed in this session. GitHub PR-triggered workflow lookup on exact code SHA returned no runs. Mandatory Mac BUILD_VOLUME quick gate remains outstanding. Do not claim feature readiness.
 
 ## Next actionable stage
 

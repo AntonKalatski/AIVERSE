@@ -7,7 +7,7 @@ Implementation: `3d267f847a5a6500884418f9d34ec78d61ca9237`; branch
 resolve LDR FXAA through existing PostFx; retirement/shutdown included. Creator
 --no-aa supports comparison. No temporal AA, save format or ECS changes.
 Opt-in importer neck_albedo_smoothing filters only known lower MetaHuman atlas;
-face/normal maps retained. External Ada source updated with backup on KINGSTON.
+face/normal maps retained. External Ada source updated with backup on BUILD_VOLUME.
 
 PASS Creator+Studio builds (build-restored.log), filter test, existing baker
 test, optional real-import comparison; native168frame video and source reload
@@ -17,4 +17,4 @@ No GUI, Vulkan/mobile, performance, CI or push. Skin texture cleanup is cosmetic
 Residual hard neck shadow at blink frame41 UNRESOLVED; unoffset receiver-plane
 derivative experiment failed visually and was reverted (background seams).
 Next: test user-requested elderly wrinkled model, then isolate neck shadow edge.
-All builds/media: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/.
+All builds/media: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/.

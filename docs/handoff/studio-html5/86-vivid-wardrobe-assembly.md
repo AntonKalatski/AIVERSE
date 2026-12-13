@@ -48,13 +48,13 @@ HumanImport, HumanWardrobe, their tests; tools/vivid-creator main/assemble and
 wardrobe_fixture.py; docs/vivid.md and vivid-character-assembly.md. No external
 MetaHuman/companion data is committed. Procedural fixture accessories are original.
 
-Verification: ALL builds, assets, logs, packages and captures on KINGSTON under
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/. Logs below are full-character/.
+Verification: ALL builds, assets, logs, packages and captures on BUILD_VOLUME under
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/. Logs below are full-character/.
 - cmake --build native targets aiverse_studio, aiverse_vivid_creator,
   aiverse_studio_human_appearance_session_tests, aiverse_vivid_human_wardrobe_tests,
   aiverse_vivid_human_import_tests, aiverse_vivid_assemble: PASS across scoped builds;
   final build-wardrobe-complete.log. Final app contains built web dist.
-- Unified run-tests.sh --no-build --build-dir <KINGSTON>/native --ctest-jobs 1
+- Unified run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --ctest-jobs 1
   filter '^(studio_human_appearance_session|vivid_human_import|vivid_human_wardrobe|
   vivid_human_appearance|modeling_authoring)$': 5/5 PASS, test-wardrobe-final.log,
   report 20261120-161832-58357 (before final body normalization).
@@ -65,10 +65,10 @@ Verification: ALL builds, assets, logs, packages and captures on KINGSTON under
   Session tests exercise actual async dispatch, imported defaults/GUID resolution,
   output/recipe creation, duplicate-name failure without partial output, bad GUID.
 - npm run typecheck PASS; npm run test:web 75/75 PASS; npx tsc --incremental
-  --tsBuildInfoFile <KINGSTON>/web-wardrobe.tsbuildinfo && npx vite build PASS
+  --tsBuildInfoFile <BUILD_VOLUME>/web-wardrobe.tsbuildinfo && npx vite build PASS
   (tool output, bundle index-BHaoxO61.js). Initial typecheck caught missing
   StudioField htmlFor and 'texture' instead of AssetKind 'image'; corrected.
-- PYTHONPYCACHEPREFIX=<KINGSTON>/python-cache python3 -m unittest discover
+- PYTHONPYCACHEPREFIX=<BUILD_VOLUME>/python-cache python3 -m unittest discover
   -s tools/studio -p 'test_*.py' -v: 29/29 PASS, test-wardrobe-ui-contracts.log.
 - Actual Ada builds: Characters/Ada-Wardrobe-Ready/model.glb (160971 vertices,
   9 meshes,22 materials,89316788 bytes); Characters/Ada-Baked-Body-Normalized/
@@ -95,9 +95,9 @@ Verification: ALL builds, assets, logs, packages and captures on KINGSTON under
   manual WKWebView 1440/240px and multi-pose wardrobe acceptance NOT RUN. User
   explicitly authorized checking without UI while Mac is locked; no repeated
   unlock/approval request. verify_mac.sh not run verbatim because it hardcodes
-  repo-local build output; equivalent scoped builds use KINGSTON.
+  repo-local build output; equivalent scoped builds use BUILD_VOLUME.
 
-Ready launch: KINGSTON Open-VIVID-Look-Lab.command. In VIVID Appearance select
+Ready launch: BUILD_VOLUME Open-VIVID-Look-Lab.command. In VIVID Appearance select
 Ada/model.gltf, Load model profile, Загрузить гардероб модели, choose a NEW name,
 Собрать персонажа, then Показать собранного персонажа. START-HERE.txt updated.
 Only existing untracked dist/node_modules symlinks should remain in worktree.

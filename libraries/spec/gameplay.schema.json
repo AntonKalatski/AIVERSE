@@ -1230,7 +1230,7 @@
         }
       }
     },
-    "genreBots": {
+    "actionBots": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1314,19 +1314,19 @@
           "type": "boolean",
           "default": true
         },
-        "shooterMinRangeMilli": {
+        "rangedMinRangeMilli": {
           "type": "integer",
           "default": 5000,
           "minimum": 0,
           "maximum": 100000
         },
-        "shooterPreferredRangeMilli": {
+        "rangedPreferredRangeMilli": {
           "type": "integer",
           "default": 15000,
           "minimum": 0,
           "maximum": 100000
         },
-        "shooterMaxRangeMilli": {
+        "rangedMaxRangeMilli": {
           "type": "integer",
           "default": 40000,
           "minimum": 0,
@@ -1398,7 +1398,7 @@
           "minimum": 0,
           "maximum": 1000000
         },
-        "shooterStrafeTicks": {
+        "rangedStrafeTicks": {
           "type": "integer",
           "default": 40,
           "minimum": 0,

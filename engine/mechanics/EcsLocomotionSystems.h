@@ -21,7 +21,7 @@ struct LocomotionOutputComponent {
 
 // Register after validated command/AI input and collision environment sampling,
 // before collision integration. Physics and transforms are NOT duplicated here.
-// The same stepMotion() algorithm serves arbitrary genre-hosted entities.
+// The same stepMotion() algorithm serves arbitrary game-hosted entities.
 inline void addLocomotionPolicySystem(Simulation& sim,std::string systemName) {
     sim.addSystem(std::move(systemName),[](Simulation& current) {
         World& world=current.world();

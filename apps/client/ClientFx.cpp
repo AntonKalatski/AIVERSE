@@ -80,6 +80,41 @@ bool ClientFx::ensureGpuPlayback(gfx::Device& dev) {
 }
 
 void ClientFx::configureEntityEffects(const Json& rulesJson, const Json& map) {
+    entityRulesJson_=rulesJson;entityMap_=map;entityInputsSet_=true;
+    entityLayer_=Json{};entityLayerVersion_=0;   // a new match starts without a live layer
+    rebuildEntityEffects(entityLayer_,nullptr,false);
+}
+
+bool ClientFx::entityEffectResolves(const std::string& name) {
+    if(name.empty()||!dev_) return false;
+    ensureGpuPlayback(*dev_);
+    return (gpuLibrary_&&gpuLibrary_->load(name).valid)||ps_.effect(name)>=0;
+}
+
+bool ClientFx::setEntityEffectsLayer(const Json& block, std::string* why) {
+    if(!entityInputsSet_||!dev_){if(why)*why="entity effects are not configured for this match";return false;}
+    if(!block.isNull()) {
+        fx::SpectraFxEntityTable probe;
+        std::string error;
+        if(!probe.read(block,&error)){if(why)*why=error;return false;}
+        for(const auto& name:probe.effectNames())
+            if(!entityEffectResolves(name)){
+                if(why)*why="effect '"+name+"' resolves to no fx/gpu/"+name+".gpu.json or fx/"+name+".json";
+                return false;
+            }
+    }
+    if(!rebuildEntityEffects(block,why,true)) {
+        rebuildEntityEffects(entityLayer_,nullptr,true);   // keep the previous table
+        return false;
+    }
+    entityLayer_=block;
+    ++entityLayerVersion_;
+    return true;
+}
+
+bool ClientFx::rebuildEntityEffects(const Json& layer, std::string* why, bool live) {
+    const Json& rulesJson=entityRulesJson_;
+    const Json& map=entityMap_;
     fx::SpectraFxEntityTable table;
     std::string error;
     bool ok=true;
@@ -91,11 +126,13 @@ void ClientFx::configureEntityEffects(const Json& rulesJson, const Json& map) {
             ok=ok && table.readInline(type["weapons"],"weapon:","id",&error);
             ok=ok && table.readInline(type["abilities"],"ability:","id",&error);
         }
-    ok=ok && table.read(rulesJson["spectraFx"],&error) && table.read(map["spectraFx"],&error);
+    ok=ok && table.read(rulesJson["spectraFx"],&error) && table.read(map["spectraFx"],&error) &&
+        table.read(layer,&error);
     if(!ok) std::fprintf(stderr,"SpectraFX entity effects: %s\n",error.c_str());
-    entities_.reset(true);
+    if(!ok&&why) *why=error;
+    entities_.reset(!live);
     entityRules_.clear();
-    if(!ok || table.empty() || !dev_) {entities_.configure({}, {});return;}
+    if(!ok || table.empty() || !dev_) {entities_.configure({}, {}, live);return ok;}
     ensureGpuPlayback(*dev_);
     fx::SpectraFxEntityEffects::Backend backend;
     backend.cpu=&ps_;
@@ -109,8 +146,9 @@ void ClientFx::configureEntityEffects(const Json& rulesJson, const Json& map) {
         route.oneShotSeconds=seconds;
         gpuPlayback_->route(id,route);
     };
-    entities_.configure(std::move(table),std::move(backend));
+    entities_.configure(std::move(table),std::move(backend),live);
     std::printf("[spectrafx-entities] %zu selector rules\n",entities_.table().size());
+    return true;
 }
 
 int ClientFx::entityRule(uint64_t key, const std::vector<std::string>& selectors) {
@@ -130,11 +168,11 @@ void ClientFx::presentEntityEffects(Simulation& sim, const game::GameScene& scen
         if(!o.entity.valid() || !o.visible || o.blip || o.type>=types.size()) continue;
         const auto& type=types[o.type];
         std::string weapon;
-        if(o.isProjectile && o.shooterType<types.size() && o.shotWeapon>=0 &&
-           size_t(o.shotWeapon)<types[o.shooterType].weapons.size())
-            weapon=types[o.shooterType].weapons[size_t(o.shotWeapon)].id;
+        if(o.isProjectile && o.firerType<types.size() && o.shotWeapon>=0 &&
+           size_t(o.shotWeapon)<types[o.firerType].weapons.size())
+            weapon=types[o.firerType].weapons[size_t(o.shotWeapon)].id;
         const uint64_t key=(uint64_t(o.type)<<32)|(uint64_t(o.isProjectile)<<31)|
-            (uint64_t(o.shooterType)<<12)|(uint64_t(uint8_t(o.shotWeapon+1))<<4)|uint64_t(o.owner&15);
+            (uint64_t(o.firerType)<<12)|(uint64_t(uint8_t(o.shotWeapon+1))<<4)|uint64_t(o.owner&15);
         std::vector<std::string> selectors{"*",o.isProjectile?"projectile":type.structure?"structure":"unit",
                                            "type:"+type.id,"player:"+std::to_string(o.owner)};
         if(!weapon.empty()) selectors.push_back("weapon:"+weapon);
@@ -302,6 +340,8 @@ void ClientFx::stopMatch() {
 void ClientFx::drawChainBeams(render::Renderer3D& renderer, const render::Camera& camera) const {
     for (const auto& link : bridge_.chainLinks()) {
         if (!link.beam) continue;
+        // Renderer3D line/triangle submit to the late colour overlay pass,
+        // never the conventional or virtual shadow caster pass.
         const auto delta = link.to - link.from;
         auto side = render::cross(delta, camera.eye() - link.from);
         if (render::length(side) < 1e-5f) { renderer.line(link.from, link.to, link.color); continue; }

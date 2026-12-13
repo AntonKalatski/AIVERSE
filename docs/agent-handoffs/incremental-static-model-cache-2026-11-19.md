@@ -1846,7 +1846,7 @@ GitHub connector accepted the source change; inspected renderer API and existing
 ### Exact Mac Studio steps
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -1927,7 +1927,7 @@ These are **independent six-sample A→B experiments**, not a statistically robu
 
 ### Next recommended code step
 
-Instrument per-pass already-available `modelStats().mdiCpuStages` for the 3 paths with batch-only diagnostics (selection, material sorting, candidate scan, command packing, pipeline setup, buffer upload, submit). Then extend sampling: 60+ per phase, balanced A/B/A and 1k/10k/100k fixed-scene models. Consider adaptive dispatch using cost thresholds only after controlled performance gains are demonstrated. Keep Draft PR #34 and all experimental flags OFF by default. For next Mac commands always `cd /Users/aleksandrfeer/Projects/AIVERSE` because a separate PHYSIS worktree previously entered conflicted rebase.
+Instrument per-pass already-available `modelStats().mdiCpuStages` for the 3 paths with batch-only diagnostics (selection, material sorting, candidate scan, command packing, pipeline setup, buffer upload, submit). Then extend sampling: 60+ per phase, balanced A/B/A and 1k/10k/100k fixed-scene models. Consider adaptive dispatch using cost thresholds only after controlled performance gains are demonstrated. Keep Draft PR #34 and all experimental flags OFF by default. For next Mac commands always `cd $HOME/Projects/AIVERSE` because a separate PHYSIS worktree previously entered conflicted rebase.
 
 
 ---
@@ -1958,7 +1958,7 @@ Current auto policy addresses **workload admission and repeated GPU preparation 
 ### Mac Studio verification
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2053,7 +2053,7 @@ GitHub connector read and committed both changed sources, and prior owner's Stag
 ### Exact Mac Studio verification
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2145,7 +2145,7 @@ This is **CPU-cost-aware selection**, not full measured CPU/GPU load balancing. 
 
 Next Mac Studio:
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2214,7 +2214,7 @@ GitHub connector accepted both source changes and the relevant fixture text was 
 ### Exact next step (Mac Studio)
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2273,7 +2273,7 @@ AUTO stress exit=0
 **Unverified:** CMake compilation of the new stress model path, Metal parity, measured visible item count (as opposed to authored), actual CPU MDI training, memory usage at 100k, macOS GPU duration, full CTest and Vulkan parity. 100k distinct CPU-side primitives may create substantial import, buffer upload and per-frame work. Do **not** start with 100k.
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2329,7 +2329,7 @@ No optimization thresholds, eligibility conditions, GPU state equivalence, draw 
 ### Exact next command
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2384,7 +2384,7 @@ Added `AIVERSE_BATCH_AUTO_TRACE=1`: on up to 12 actual `autoCpuPermit` probes pe
 ### Next Mac Studio execution
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2432,7 +2432,7 @@ GitHub connector confirmed source inspection, file writes and new commit IDs. **
 ### Exact next Mac Studio command
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2520,7 +2520,7 @@ Inspected current source and profiling stages with GitHub connector, applied and
 ### Exact Mac Studio reproduction
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2619,7 +2619,7 @@ GitHub connector successfully read and updated code. **NOT RUN:** Mac/native CMa
 ### Next exact Mac Studio command
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2718,7 +2718,7 @@ GitHub source read/writes succeeded. No CMake or Metal runtime can be claimed in
 ### Exact next Mac Studio steps
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache
@@ -2772,7 +2772,7 @@ AUTO's per-pass EWMA estimates still favor Direct, e.g. Cycle 1 shadow Direct `0
 Mac Studio:
 
 ```sh
-cd /Users/aleksandrfeer/Projects/AIVERSE || exit 1
+cd $HOME/Projects/AIVERSE || exit 1
 git fetch origin
 git switch perf/incremental-static-model-cache
 git pull --ff-only origin perf/incremental-static-model-cache

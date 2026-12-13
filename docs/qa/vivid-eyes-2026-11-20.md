@@ -1,7 +1,7 @@
 # Ada eye material investigation — 2026-11-20
 
 Branch: integration/motionweave-studio-facial-stage184.
-All build and capture outputs: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/.
+All build and capture outputs: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/.
 Artifacts below are relative to full-character/eye-review/.
 
 ## Evidence
@@ -21,7 +21,7 @@ or corneal refraction claim.
 
 ## Validation
 
-KINGSTON native build: aiverse_studio, aiverse_vivid_creator,
+BUILD_VOLUME native build: aiverse_studio, aiverse_vivid_creator,
 aiverse_studio_human_appearance_session_tests PASS (`build.log`).
 Node test_bake_materials.cjs PASS (`test-baker.log`), including translucent ocular
 fallback regression. Scoped run-tests.sh --no-build --filter

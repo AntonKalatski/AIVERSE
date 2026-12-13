@@ -40,7 +40,7 @@ export function pasteValues(copied: CopiedComponent | null, target: StudioInspec
 }
 export function canRemove(component: StudioInspectorComponent): boolean {
   if (component.id === 'Transform' || component.id === 'SurfacePlacement' || component.id === 'Unit' || component.id === 'NereidWater' || component.id === 'Light') return false;
-  if (component.id === 'MeshRenderer') return component.properties.some(p => p.key === 'asset' && p.editable !== false);
+  if (component.id === 'MeshRenderer') return component.properties.some(p => p.key === 'asset' && !p.inherited && p.editable !== false);
   return true;
 }
 /** A material slot whose value is not in the library (shown as missing with actions). */

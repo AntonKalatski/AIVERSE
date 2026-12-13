@@ -6,8 +6,9 @@
 // new direct diffuse layer. No specular approximation, no scene-color-as-albedo.
 // Never enable if the legacy LightSystem also contributes point/spot direct.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
-#define AIVERSE_MSL_LUMAWEAVE_HDR_COMPOSITE \
+#define AIVERSE_MSL_LUMAWEAVE_HDR_COMPOSITE AIVERSE_MSL_SOURCE( \
     "\n" \
     "#include <metal_stdlib>\n" \
     "using namespace metal;\n" \
@@ -84,4 +85,4 @@
     "                           irradiance*diffuse*(1.0f/3.14159265358979323846f)*\n" \
     "                           max(params.options.z,0.0f);\n" \
     "    return float4(max(reflected,float3(0)),0);\n" \
-    "}\n"
+    "}\n")

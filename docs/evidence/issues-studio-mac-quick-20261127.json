@@ -8,9 +8,9 @@
     "--ctest-jobs",
     "6",
     "--build-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick"
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick"
   ],
   "exit_code": 1,
   "log": "docs/evidence/issues-studio-mac-quick-20261127.log.txt",
-  "sha256": "2a8b62400b1eca865c53f889c52aff559e605f3613df5a6bd855796df82c46fb"
+  "sha256": "b13b7d40e98efcfb2867f95b33806f8e951db92180564698771a0aa4b29bc551"
 }

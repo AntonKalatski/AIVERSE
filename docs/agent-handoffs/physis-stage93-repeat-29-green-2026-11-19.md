@@ -23,7 +23,7 @@ PASS: all selected test stages
 CTest label time: PHYSIS 11.86 sec*proc (29), ECS 1.13, EDITOR 5.63, NEREID 0.30, NETWORK 0.75, PERSISTENCE 1.57, SECURITY 0.62.
 
 Native report folder:
-`/Users/aleksandrfeer/Projects/AIVERSE-physis87/build/physis87-full/test-reports/20261119-172245-3763`.
+`$HOME/Projects/AIVERSE-physis87/build/physis87-full/test-reports/20261119-172245-3763`.
 
 This is a distinct second successful run, following earlier 29/29 PASS documented at Stage90. The pasted excerpt does not show `git rev-parse HEAD` or the beginning of the test script; do not invent the exact tested commit SHA. The worktree and test filter are consistent with the previously instructed `^physis_` suite.
 

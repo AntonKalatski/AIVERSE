@@ -158,7 +158,7 @@ int main(){
     check(sheetSupport(.5f,0,0,1,0,.7f,flat,0)==0);
     check(sheetSupport(0,0,.4f,1,0,.7f,flat,0)>0);
     flat.thickness=0;check(!flat.valid());
-    check(sheetNoise(-1.25f,2.7f,3.8f)==sheetNoise(-1.25f,2.7f,3.8f));
+    check(std::abs(sheetNoise(-1.25f,2.7f,3.8f)-.649325f)<1e-4f);   // golden: stable noise across builds
     check(f.compile(examples::fire()));
     Lighting light;
     light.pointPosition={0,1,0};light.pointColor={1,1,1};

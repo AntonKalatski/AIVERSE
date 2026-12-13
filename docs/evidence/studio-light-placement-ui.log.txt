@@ -17,8 +17,8 @@
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
     Start 567: studio_fps_lighting_document
 1/1 Test #567: studio_fps_lighting_document .....   Passed    0.06 sec
 
@@ -28,7 +28,7 @@ Label Time Summary:
 EDITOR    =   0.06 sec*proc (1 test)
 
 Total Test time (real) =   0.09 sec
-2026-11-26 01:12:51.899 AiverseStudioHTML5[17727:82070250] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/light-place-zdifRn/Catalog.app/Contents/Resources/studio-web
+2026-11-26 01:12:51.899 AiverseStudioHTML5[17727:82070250] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/light-place-zdifRn/Catalog.app/Contents/Resources/studio-web
 2026-11-26 01:12:52.020 AiverseStudioHTML5[17727:82070250] [studio-web] served index.html (6217 bytes)
 2026-11-26 01:12:52.023 AiverseStudioHTML5[17727:82070250] [studio-web] served assets/index-GV8qzCoC.js (1516944 bytes)
 2026-11-26 01:12:52.058 AiverseStudioHTML5[17727:82070250] [studio-web] top-level navigation finished: aiverse-studio://shell/index.html

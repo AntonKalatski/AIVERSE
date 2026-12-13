@@ -28,7 +28,7 @@ lock-on. Attack timing/combos/hit dedupe come from `melee-combat` (`genre/Melee.
 6. Persist `CombatActorState` (or the individual states) with `genre::save/load` from `genre/Persistence.h`
    (record kinds 32..36) and `storeBytes/loadBytes` in a dedicated NativeState key; feed `combatHash` /
    `hashCombatState` into the simulation checksum. Bind the settings/hitbox versions in the save envelope.
-7. Example: `examples/native/libraries/GenreConsumer.cpp` (`libraryCombatConsumerExample`).
+7. Example: `examples/native/libraries/ActionBotsConsumer.cpp` (`libraryCombatConsumerExample`).
    Run `python3 tools/libraries/catalog.py check`, `generate_gameplay.py --check`, `tests/libraries/run.py`
    (genre tests `combatActions`), `native_consumer.py`. Not implied: animation-driven boxes, continuous sweep
    between ticks (fast blades may skip thin targets), ragdoll, camera lock presentation or AI usage.

@@ -3,7 +3,7 @@
   "argv": [
     "/usr/bin/time",
     "-l",
-    "/Volumes/KINGSTON/AIVERSE-builds/nereid-gcc13-main-gate/mac/aiverse_ecs_nereid_review_fixes_test"
+    "$BUILD_VOLUME/AIVERSE-builds/nereid-gcc13-main-gate/mac/aiverse_ecs_nereid_review_fixes_test"
   ],
   "exit_code": 1,
   "log": "docs/evidence/nereid-gcc13-resource-use.log.txt",

@@ -1,0 +1,82 @@
+layer edges by debt id: {}
+layers: OK
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.273s
+
+OK
+# tests 30
+# pass 30
+# fail 0
+Internal ctest changing into directory: $BUILD
+Test project $BUILD
+      Start  61: vivid_human_appearance
+ 1/27 Test  #61: vivid_human_appearance .................   Passed    0.27 sec
+      Start 171: vivid_vulkan_sculpt_id
+ 2/27 Test #171: vivid_vulkan_sculpt_id .................***Skipped   0.01 sec
+      Start 172: vivid_gles_sculpt_id
+ 3/27 Test #172: vivid_gles_sculpt_id ...................***Skipped   0.08 sec
+      Start 699: vivid_vulkan_vertex_override_compile
+ 4/27 Test #699: vivid_vulkan_vertex_override_compile ...   Passed    0.11 sec
+      Start 700: vivid_vulkan_vertex_override
+ 5/27 Test #700: vivid_vulkan_vertex_override ...........***Skipped   0.11 sec
+      Start 705: vivid_human_wardrobe
+ 6/27 Test #705: vivid_human_wardrobe ...................   Passed    0.05 sec
+      Start 706: vivid_face_shape
+ 7/27 Test #706: vivid_face_shape .......................   Passed    0.01 sec
+      Start 808: vivid_human_rig
+ 8/27 Test #808: vivid_human_rig ........................   Passed    0.00 sec
+      Start 809: vivid_metahuman_adapter
+ 9/27 Test #809: vivid_metahuman_adapter ................   Passed    0.04 sec
+      Start 810: vivid_metahuman_gpu_limits
+10/27 Test #810: vivid_metahuman_gpu_limits .............   Passed    1.22 sec
+      Start 811: vivid_human_lod
+11/27 Test #811: vivid_human_lod ........................   Passed    0.01 sec
+      Start 812: vivid_human_hair_fringe
+12/27 Test #812: vivid_human_hair_fringe ................   Passed    0.02 sec
+      Start 813: vivid_human_import
+13/27 Test #813: vivid_human_import .....................   Passed    0.01 sec
+      Start 814: vivid_human_figure
+14/27 Test #814: vivid_human_figure .....................   Passed    0.05 sec
+      Start 815: vivid_human_creator
+15/27 Test #815: vivid_human_creator ....................   Passed    0.01 sec
+      Start 816: vivid_human_dna
+16/27 Test #816: vivid_human_dna ........................   Passed    0.00 sec
+      Start 817: vivid_face
+17/27 Test #817: vivid_face .............................   Passed    0.00 sec
+      Start 818: vivid_sparse_morph
+18/27 Test #818: vivid_sparse_morph .....................   Passed    0.00 sec
+      Start 819: vivid_shape_binding
+19/27 Test #819: vivid_shape_binding ....................   Passed    0.00 sec
+      Start 820: vivid_gpu_contract
+20/27 Test #820: vivid_gpu_contract .....................   Passed    0.00 sec
+      Start 821: vivid_motionweave_bridge
+21/27 Test #821: vivid_motionweave_bridge ...............   Passed    0.00 sec
+      Start 822: vivid_human_retirement
+22/27 Test #822: vivid_human_retirement .................   Passed    0.00 sec
+      Start 823: vivid_cpu_actor
+23/27 Test #823: vivid_cpu_actor ........................   Passed    0.00 sec
+      Start 824: vivid_actor_retirement
+24/27 Test #824: vivid_actor_retirement .................   Passed    0.00 sec
+      Start 825: vivid_vertex_override
+25/27 Test #825: vivid_vertex_override ..................   Passed    0.00 sec
+      Start 826: vivid_morph_binding
+26/27 Test #826: vivid_morph_binding ....................   Passed    0.00 sec
+      Start 849: studio_building_bridge
+27/27 Test #849: studio_building_bridge .................   Passed    0.73 sec
+
+100% tests passed, 0 tests failed out of 27
+
+Label Time Summary:
+EDITOR      =   0.73 sec*proc (1 test)
+GPU         =   0.11 sec*proc (1 test)
+Lighting    =   0.11 sec*proc (1 test)
+VIVID       =   0.11 sec*proc (1 test)
+Vulkan      =   0.11 sec*proc (1 test)
+
+Total Test time (real) =   2.76 sec
+
+The following tests did not run:
+	171 - vivid_vulkan_sculpt_id (Skipped)
+	172 - vivid_gles_sculpt_id (Skipped)
+	700 - vivid_vulkan_vertex_override (Skipped)

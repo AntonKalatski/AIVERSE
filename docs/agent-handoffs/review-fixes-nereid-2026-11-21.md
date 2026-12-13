@@ -115,5 +115,5 @@ Next to the other NEREID tests in `CMakeLists.txt`:
 ## Next step
 
 Integrator: register the test, run full build + CTest (incl. `ecs_nereid_*`,
-`physis_nereid_nature_contacts_test`) on KINGSTON, then a save/load test with flood routing.
+`physis_nereid_nature_contacts_test`) on BUILD_VOLUME, then a save/load test with flood routing.
 Follow-up: remove the double flood resource copy after the ECS COW fix lands.

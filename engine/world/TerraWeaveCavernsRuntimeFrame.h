@@ -1,5 +1,5 @@
 #pragma once
-// Stage35: genre-independent integration point for the real render/simulation
+// Stage35: game-independent integration point for the real render/simulation
 // owner (game client, editor play host, or authoritative server).
 // The owner MUST call frameOutsidePass between GPU passes/physics steps and
 // publishWithExclusiveWorld with a real lock/paused readers covering the

@@ -1,10 +1,11 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiLightCandidates.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) DdgiShadowRay {float origin[4]{},direction[4]{};uint32_t source[4]{};};
 static_assert(sizeof(DdgiShadowRay)==48);
 inline std::string ddgiShadowQueueSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct Candidate {float4 origin,direction,irradiance;};
@@ -14,7 +15,7 @@ kernel void ddgiShadowQueue(device const Candidate* candidates [[buffer(0)]],
  constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
 #define RESERVE() atomic_fetch_add_explicit(counter,1u,memory_order_relaxed)
 #define U4 uint4
-)S":R"S(#version 450
+)S"):R"S(#version 450
 struct Candidate {vec4 origin,direction,irradiance;};
 struct Ray {vec4 origin,direction;uvec4 source;};
 layout(local_size_x=64) in;

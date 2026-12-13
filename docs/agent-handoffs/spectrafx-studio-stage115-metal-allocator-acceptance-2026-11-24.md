@@ -15,6 +15,6 @@ Source and CTest registration committed, implementation commit/changed paths and
 ## Mac reproduction
 From repository root, checkout the feature branch and verify exact HEAD. Run:
 ```sh
-./run-tests.sh --quick --filter 'spectrafx_metal_allocator|vfx_metal_compaction_smoke|vfx_gpu_backend' --build-dir /Volumes/KINGSTON/AIVERSE-builds/spectrafx-stage115 --ctest-jobs 1
+./run-tests.sh --quick --filter 'spectrafx_metal_allocator|vfx_metal_compaction_smoke|vfx_gpu_backend' --build-dir $BUILD_VOLUME/AIVERSE-builds/spectrafx-stage115 --ctest-jobs 1
 ```
 Then run complete quick gate with same build-dir and no filter. Record actual command, SHA, logs and exit status. For performance use separate non-audit benchmark; fixture timings are QA-inclusive. If native errors appear, fix in same branch, write separate handoff. Do not claim feature verified before real Metal PASS.

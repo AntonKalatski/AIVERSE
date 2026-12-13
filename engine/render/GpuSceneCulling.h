@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 // Experimental GPU frustum visibility stage for persistent scene records.
 // This dispatch is diagnostic; results are NOT used to decide draw visibility
 // until shaders/indirect commands can consume the GPU visibility buffer.
@@ -77,7 +78,7 @@ private:
     gfx::ComputeHandle pipeline_{};
     // SPATIUM homogeneous clip test (engine/spatial/HomogeneousClipShader.h), Metal 0..1 depth.
     static const std::string& metalShader() {
-        static const std::string source = std::string(R"MSL(
+        static const std::string source = std::string(AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct SceneRecord {
@@ -90,7 +91,7 @@ struct Uniforms {
     uint count;
     uint pad0, pad1, pad2;
 };
-)MSL") + spatial::homogeneousClipShader(true) + R"MSL(
+)MSL")) + spatial::homogeneousClipShader(true) + AIVERSE_MSL_SOURCE(R"MSL(
 kernel void cs_main(device const SceneRecord* objects [[buffer(0)]],
                     device uint* visible [[buffer(1)]],
                     constant Uniforms& uniforms [[buffer(8)]],
@@ -105,7 +106,7 @@ kernel void cs_main(device const SceneRecord* objects [[buffer(0)]],
     const float4x4 clipMatrix = uniforms.viewProj * world;
     visible[index] = spatiumClipOutside(clipMatrix, object.lo.xyz, object.hi.xyz, true) ? 0 : 1;
 }
-)MSL";
+)MSL");
         return source;
     }
 };

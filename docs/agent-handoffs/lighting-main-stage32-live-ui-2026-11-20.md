@@ -4,7 +4,7 @@
 Evidence update commit: ad6ba1e9d2819d27b9040ba15ed790e0bb7bd3a7.
 No code/API/save-format changes. Existing Release arm64 app from Stage30 used.
 
-User confirmed Mac unlocked. CUA successfully opened the KINGSTON Release
+User confirmed Mac unlocked. CUA successfully opened the BUILD_VOLUME Release
 AiverseStudioHTML5.app and native system Open Project dialog. Opened isolated
 build/apps/studio-native/render-lighting-fixture/templates/rts fixture. No user
 production project edited. Browser native pipe remains unavailable, but native

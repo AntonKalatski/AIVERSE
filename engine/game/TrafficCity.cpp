@@ -237,7 +237,7 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
     World& w = sim.world();
     GameState& gs = m_->state(sim);
     Driving* drv = m_->driving();
-    TopDown* td = m_->topDown();
+    DirectControl* td = m_->directControl();
     auto* pilots = td && td->active() ? td->store(sim) : nullptr;
     // the hero behind an entity (himself, or the car he drives), null: none
     auto heroBehind = [&](Entity e) -> Entity {
@@ -388,7 +388,7 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
         else if (inc.kind == kIncidentCrime) over = inc.state == 0 && age > ir.crimeTicks;
         else if (inc.kind == kIncidentWreck) over = inc.state == 0 && age > ir.wreckTicks && w.get<Unit>(inc.subject).type == ir.wreck;
         else if (inc.kind == kIncidentFire) {
-            over = false; // Kingston persistent wreck fires are extinguished by responders.
+            over = false; // persistent wreck fires are extinguished by responders.
             if (!over && slow && ir.fireDamage.raw > 0)
                 gs.hash.query(v3(inc.pos), ir.fireRadius + kOne, [&](Entity o) {
                     auto* ou = w.tryGet<Unit>(o);

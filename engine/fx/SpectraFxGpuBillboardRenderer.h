@@ -2,6 +2,7 @@
 // compute-written RGBA32F texture, one instanced draw for a single batch.
 // This is opt-in. The CPU ParticleSystem remains the complete fallback.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,7 +67,7 @@ void main() {
     o_color=vec4(v_color.rgb,v_color.a*alpha);
 }
 )GLSL";
-inline constexpr const char* kMetal=R"MSL(
+inline constexpr const char* kMetal=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 {
@@ -110,7 +111,7 @@ fragment half4 fs_main(VOut in [[stage_in]]) {
     const float alpha=clamp(1.0-dot(xy,xy),0.0,1.0);
     return half4(in.color.rgb,in.color.a*half(alpha));
 }
-)MSL";
+)MSL");
 } // namespace gpu_render_shaders
 
 class SpectraFxGpuBillboardRenderer {

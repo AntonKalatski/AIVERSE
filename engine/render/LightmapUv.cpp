@@ -1,14 +1,12 @@
 #include "LightmapUv.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <cstring>
 
 namespace aiverse::render {
 namespace {
-constexpr uint64_t kFnvBasis = 1469598103934665603ull, kFnvPrime = 1099511628211ull;
-void mix(uint64_t& h, const void* p, size_t n) {
-    const auto* b = static_cast<const uint8_t*>(p);
-    for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= kFnvPrime; }
-}
+constexpr uint64_t kFnvBasis = 1469598103934665603ull;   // historical basis (cache keys stay stable)
+void mix(uint64_t& h, const void* p, size_t n) { h = fnv1a64(static_cast<const uint8_t*>(p), n, h); }
 template <class T> void put(std::string& s, T v) { s.append(reinterpret_cast<const char*>(&v), sizeof v); }
 struct Reader {
     const std::string& s; size_t at = 0; bool ok = true;

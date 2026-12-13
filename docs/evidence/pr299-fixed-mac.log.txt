@@ -1,4 +1,4 @@
-AIVERSE tests | commit=4e576d300 | build=/Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests | report=/Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-202255-82366
+AIVERSE tests | commit=4e576d300 | build=$BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests | report=$BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-202255-82366
 PASS configure
 PASS build
   1/629 Test #625: voxel_game ......................................   Passed   65.26 sec

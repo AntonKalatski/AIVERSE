@@ -1,0 +1,117 @@
+{
+ "source": "museum.gltf materials[9] (scene model)",
+ "material": {
+  "name": "Soil",
+  "pbrMetallicRoughness": {
+   "baseColorTexture": {
+    "index": 37,
+    "extensions": {
+     "KHR_texture_transform": {
+      "scale": [
+       0.78125,
+       0.78125
+      ],
+      "offset": [
+       0.05,
+       0.0
+      ]
+     }
+    }
+   },
+   "metallicFactor": 0,
+   "metallicRoughnessTexture": {
+    "index": 38,
+    "extensions": {
+     "KHR_texture_transform": {
+      "scale": [
+       0.78125,
+       0.78125
+      ],
+      "offset": [
+       0.05,
+       0.0
+      ]
+     }
+    }
+   },
+   "roughnessFactor": 1
+  },
+  "normalTexture": {
+   "index": 39,
+   "extensions": {
+    "KHR_texture_transform": {
+     "scale": [
+      0.78125,
+      0.78125
+     ],
+     "offset": [
+      0.05,
+      0.0
+     ]
+    }
+   },
+   "scale": 1.65
+  },
+  "occlusionTexture": {
+   "index": 38,
+   "extensions": {
+    "KHR_texture_transform": {
+     "scale": [
+      0.78125,
+      0.78125
+     ],
+     "offset": [
+      0.05,
+      0.0
+     ]
+    }
+   }
+  },
+  "extras": {
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "tileMetres": [
+     0.04,
+     0.04
+    ],
+    "maxDisplacementMetres": 0.00055,
+    "maxDetail": 2,
+    "density": 0.94,
+    "heightTexture": {
+     "index": 36
+    },
+    "grain": {
+     "seed": 3191629,
+     "cellMetres": 0.00012,
+     "minDiameter": 7.5e-05,
+     "maxDiameter": 0.000218,
+     "maxHeight": 5.5e-05,
+     "minAspect": 0.61,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.68
+    },
+    "appearance": {
+     "pattern": "sedimentDark",
+     "strength": 0.68,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.115,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.74,
+     "grainTint": 0.46,
+     "grainMix": 0.86,
+     "roughnessVariation": 0.015,
+     "dielectricIor": 1.17,
+     "diffuseCoupling": 0.15
+    }
+   }
+  }
+ },
+ "textures": {
+  "36": "specimens/soil_base_height.png",
+  "37": "specimens/soil_albedo.png",
+  "38": "specimens/soil_orm.png",
+  "39": "specimens/soil_base_normal.png"
+ }
+}

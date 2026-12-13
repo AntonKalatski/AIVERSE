@@ -10,7 +10,7 @@
 
 namespace aiverse::cloth {
 using Vec = render::float3;
-// Presentation-only XPBD. Units: metres, kg, seconds. No RTS lockstep dependency.
+// Presentation-only XPBD. Units: metres, kg, seconds. No lockstep simulation dependency.
 struct Settings {
     int cells=24, substeps=2, iterations=4;
     float width=3, height=3, mass=0.3f;

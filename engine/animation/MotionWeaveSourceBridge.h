@@ -1,5 +1,5 @@
 // MotionWeave source-to-presentation ECS adapter.
-// The library deliberately knows NOTHING about genres, input devices,
+// The library deliberately knows NOTHING about games, input devices,
 // replicated actor layouts, weapon mechanics or game-module components.
 #pragma once
 #include "EcsAnimationSystems.h"

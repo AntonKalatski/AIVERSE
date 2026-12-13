@@ -12,6 +12,7 @@
 #include <locale>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -43,7 +44,24 @@ enum class Tool : std::uint8_t { Pen, Rectangle, Ellipse, Arrow };
 struct Stroke {
     Tool tool{};
     std::vector<Point> points;
+    std::string note{}; // optional per-mark instruction, one line, exported with its region
 };
+inline constexpr std::size_t MaxNoteBytes = 512;
+// One printable line: no control characters, so the exported text stays line-based.
+inline bool validNote(std::string_view v) noexcept {
+    if (v.size() > MaxNoteBytes) return false;
+    for (unsigned char c : v) if (c < 0x20 || c == 0x7f) return false;
+    return true;
+}
+inline bool hasText(std::string_view v) noexcept {
+    return v.find_first_not_of(" \t\r\n") != std::string_view::npos;
+}
+// A submission needs words: the overall comment or at least one mark note.
+inline bool hasInstruction(const std::vector<Stroke>& strokes, std::string_view comment) noexcept {
+    if (hasText(comment)) return true;
+    for (const auto& s : strokes) if (hasText(s.note)) return true;
+    return false;
+}
 struct Bounds { float left{}, top{}, right{}, bottom{}; };
 inline std::optional<Bounds> bounds(const Stroke& s) noexcept {
     if (s.points.empty() || !validPoint(s.points.front())) return {};
@@ -123,17 +141,27 @@ public:
         if (!matches(frame) || active_ || strokes_.empty()) return false;
         strokes_.pop_back(); return true;
     }
+    // Deletes one completed mark (0-based) with its note; later marks keep their order (numbers shift down).
+    bool removeStroke(FrameKey frame, std::size_t index) noexcept {
+        if (!matches(frame) || active_ || index >= strokes_.size()) return false;
+        strokes_.erase(strokes_.begin() + std::ptrdiff_t(index)); return true;
+    }
     bool setComment(FrameKey frame, std::string value) {
         if (!matches(frame) || value.size() > MaxCommentBytes ||
             value.find('\0') != std::string::npos) return false;
         comment_ = std::move(value); return true;
+    }
+    // Note for a completed mark (0-based); bounded single line, cleared with the mark.
+    bool setNote(FrameKey frame, std::size_t index, std::string value) {
+        if (!matches(frame) || index >= strokes_.size() || !validNote(value)) return false;
+        strokes_[index].note = std::move(value); return true;
     }
     const std::vector<Stroke>& strokes() const noexcept { return strokes_; }
     const std::optional<Stroke>& activeStroke() const noexcept { return active_; }
     const std::string& comment() const noexcept { return comment_; }
     std::optional<Annotation> snapshot(FrameKey frame) const {
         if (!matches(frame) || active_ || strokes_.empty() ||
-            comment_.find_first_not_of(" \t\r\n") == std::string::npos) return {};
+            !hasInstruction(strokes_, comment_)) return {};
         return Annotation{frame, strokes_, comment_};
     }
 private:
@@ -207,7 +235,7 @@ inline std::optional<std::string> agentClipboardText(const Annotation& a,
         a.strokes.size() > Session::MaxStrokes ||
         a.comment.size() > Session::MaxCommentBytes ||
         a.comment.find('\0') != std::string::npos ||
-        a.comment.find_first_not_of(" \t\r\n") == std::string::npos) return {};
+        !hasInstruction(a.strokes, a.comment)) return {};
     if (!ctx.commit.empty() && (ctx.commit.size() != 40 ||
         ctx.commit.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)) return {};
     std::ostringstream out;
@@ -260,6 +288,8 @@ inline std::optional<std::string> agentClipboardText(const Annotation& a,
             out << " from=(" << s.points.front().x << "," << s.points.front().y
                 << ") to=(" << s.points.back().x << "," << s.points.back().y << ")";
         out << "\n";
+        if (!validNote(s.note)) return {};
+        if (hasText(s.note)) out << "  note: " << s.note << "\n";
         if(scene) {
             std::size_t count=0;
             for(const auto& e:scene->candidates) {
@@ -276,7 +306,7 @@ inline std::optional<std::string> agentClipboardText(const Annotation& a,
             if(!count) out << "  no projected origins listed (not proof of empty geometry)\n";
         }
     }
-    out << "\nDeveloper comment:\n" << a.comment << "\n";
+    out << "\nDeveloper comment:\n" << (hasText(a.comment) ? a.comment : std::string("(none; see region notes)")) << "\n";
     return out.str();
 }
 } // namespace aiverse::markup

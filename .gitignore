@@ -1,4 +1,5 @@
 build/
+!/tests/build/
 *.rpl
 .vs/
 .idea/

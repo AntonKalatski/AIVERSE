@@ -1,0 +1,4 @@
+# Stage 44.5f10e3a — resident Horizon spatial evaluation evidence
+
+Base f6bb331591848cbabd4079abadf8f5b5e36dca27.
+Ownership-aware bake records exact fully visible evaluated tiles (including deterministic empty scatter), with ownership revision. A bounded single-tier lattice proof determines completely sampled groups; partial/mixed-tier edges, crossfade, legacy archives and stale publications cannot qualify. Expose read-only current active bake evidence through HorizonScene. This is spatial sampling evidence only; not yet used to promote complete VSM coverage or certify exact depth membership. CPU cases for partial/full groups, negative coordinates, stale and duplicate evidence added. No additional GPU allocation; CPU metadata retained only with bake. Native compilation, CTest, GPU and skill catalog not run. Main unchanged.

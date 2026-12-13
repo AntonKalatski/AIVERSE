@@ -71,10 +71,10 @@ compute source (3671 bytes, FNV-1a 378653332) matched repository text.
   feature audit, measured frame cost, real scene captures and merged-tree
   Mac quick gate NOT RUN.
 
-Suggested focused verification in the existing configured KINGSTON build:
+Suggested focused verification in the existing configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 For the optional native target configure with AIVERSE_MACRO_GPU_TESTS=ON;

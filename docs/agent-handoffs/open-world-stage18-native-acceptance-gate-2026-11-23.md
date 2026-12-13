@@ -11,7 +11,7 @@ Previous: `docs/agent-handoffs/open-world-stage17-motion-audit-and-dirty-batch-2
 
 Prior stages W1.1–17 accumulated many authored C++ integration fixtures
 without an actual native compile or execution on the owner's macOS
-`/Volumes/KINGSTON` volume. W1.18 primarily makes verification
+`$BUILD_VOLUME` volume. W1.18 primarily makes verification
 executable and source-identifies one concrete persistence bug instead
 of adding another unvalidated gameplay subsystem.
 
@@ -25,7 +25,7 @@ of adding another unvalidated gameplay subsystem.
 3. Existing `.github/workflows/ci.yml`,
    `strata-focused.yml` and `aiverse-postmerge-full-validation.yml`
    to adopt official macOS runner practice without claiming local
-   KINGSTON evidence.
+   BUILD_VOLUME evidence.
 4. `tests/world/region_gamecore_integration_test.cpp` truly loads
    the external `mushrooms/rules.json` and `maps/duel.json`
    from `AIVERSE_TEMPLATES_DIR` — do not run the fixture without
@@ -79,7 +79,7 @@ of adding another unvalidated gameplay subsystem.
      Commit `e2771294644c4e07907ad9bc4f4a0cad56805597`.
 5. **`skills/world/aiverse-region-lifecycle/SKILL.md`**:
    - Shows agent the workflow dispatch path and 9-byte archive contract,
-     with GitHub-hosted runner versus KINGSTON distinction.
+     with GitHub-hosted runner versus BUILD_VOLUME distinction.
      Commit `c62569e0820adb95499a5211b8de6ac67529f622`.
 6. This handoff.
 
@@ -89,7 +89,7 @@ of adding another unvalidated gameplay subsystem.
   - Inspected real GitHub source and CMake target registration.
   - Queried GitHub Actions workflow runs for the feature branch.
   - Checked the current container's network and filesystem. The
-    container lacks `/Volumes/KINGSTON` and `git ls-remote`
+    container lacks `$BUILD_VOLUME` and `git ls-remote`
     could not resolve `github.com`, so a local clone/full build
     cannot run here.
   - Created the GitHub-hosted macOS workflow and verified its source.
@@ -99,7 +99,7 @@ of adding another unvalidated gameplay subsystem.
     runner invocation, test result, or success.
   - No CMake/native compiler execution against the real AIVERSE
     checkout, no CTest PASS, no `./run-tests.sh --quick`, no user
-    KINGSTON build, no merged main regression, no GPU/native visual
+    BUILD_VOLUME build, no merged main regression, no GPU/native visual
     capture and no performance statistics.
   - The 1024-entry archive regression is a test **source** to run,
     not a passed test.
@@ -107,7 +107,7 @@ of adding another unvalidated gameplay subsystem.
   `workflow_dispatch` manually, depending on GitHub Actions policy
   for newly introduced workflows and repository permissions.
 - GitHub-hosted macOS tests, even when green, are not proof of
-  acceptance on the user's Mac/KINGSTON or the complete merged tree.
+  acceptance on the user's Mac/BUILD_VOLUME or the complete merged tree.
 
 ## Run instructions for next agent / user
 
@@ -118,20 +118,20 @@ a PR event or workflow availability permission before manual dispatch.
 Inspect the actual run and download `w1-native-<run_id>` artifacts.
 Do not claim the tests passed merely because a run was queued.
 
-On the owner's Mac with writable KINGSTON and actual latest main
+On the owner's Mac with writable BUILD_VOLUME and actual latest main
 integrated safely into an isolated W1 worktree:
 
 ```bash
-python3 tools/pkg/fetch_templates.py --out /Volumes/KINGSTON/AIVERSE-builds/w1-templates --only mushrooms
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/w1-acceptance \
+python3 tools/pkg/fetch_templates.py --out $BUILD_VOLUME/AIVERSE-builds/w1-templates --only mushrooms
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/w1-acceptance \
   -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_EDITOR=OFF \
   -DAIVERSE_BUILD_TOOLS=OFF \
   -DAIVERSE_FETCH_TEMPLATES=OFF \
-  -DAIVERSE_TEMPLATES_DIR=/Volumes/KINGSTON/AIVERSE-builds/w1-templates
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/w1-acceptance --parallel 4
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/w1-acceptance \
+  -DAIVERSE_TEMPLATES_DIR=$BUILD_VOLUME/AIVERSE-builds/w1-templates
+cmake --build $BUILD_VOLUME/AIVERSE-builds/w1-acceptance --parallel 4
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/w1-acceptance \
   -L World --output-on-failure --no-tests=error
-./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/w1-acceptance
+./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/w1-acceptance
 ```
 
 Record complete compile/CTest logs, revision, actual pass/fail count

@@ -30,7 +30,7 @@ struct Program {
 // Samplers: SG_SAMPLE(uv), SG_TEXTURE<n>(uv), SG_TEXTURE_LOD<n>(uv,lod).
 // Material sampleRadiance/sampleRadianceLod use these same slots; @radiance is an explicit session source.
 // vertexGlsl/vertexMsl contain only ancestors of vertexOffset/vertexNormal.
-// No user source strings are copied into shader code.
+// No user source strings are copied into shader code (the expression node is parsed and re-emitted).
 // Source selection does not change validation, dependency discovery or output IDs.
 // GLSL is always emitted; native default also emits MSL. Explicit Both is
 // available to offline exporters and cross-backend contract validators.

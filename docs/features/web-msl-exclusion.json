@@ -1,0 +1,287 @@
+{
+  "schema": 1,
+  "id": "web-msl-exclusion",
+  "owner": "render",
+  "changed_paths": [
+    "engine/gfx/MetalShaderSource.h",
+    "apps/editor/windows/ShaderGraphPreview.h",
+    "engine/character/vivid/GpuMorphMeshShaders.h",
+    "engine/character/vivid/SculptGpuAlphaMask.h",
+    "engine/character/vivid/SculptGpuPickShaders.h",
+    "engine/character/vivid/SculptGpuVertexSource.h",
+    "engine/character/vivid/VividComputeShaders.h",
+    "engine/cloth/ClothComputeShaders.h",
+    "engine/cloth/ClothShaders.h",
+    "engine/fx/SpectraDepthCollision.h",
+    "engine/fx/SpectraFxGpuBillboardRenderer.h",
+    "engine/fx/SpectraGpuMaterial.h",
+    "engine/gfx/VirtualTextureFeedbackProgram.h",
+    "engine/render/BakedShaders.h",
+    "engine/render/CameraCompositor.h",
+    "engine/render/CameraHdrResolve.h",
+    "engine/render/CameraPanorama.h",
+    "engine/render/EnvironmentIblGpu.h",
+    "engine/render/GiDynamicShaders.h",
+    "engine/render/GiGpuClusterCasterBatch.h",
+    "engine/render/GpuLodRuns.h",
+    "engine/render/GpuSceneCulling.h",
+    "engine/render/GpuTwoPassOcclusion.h",
+    "engine/render/LightShaders.h",
+    "engine/render/LumaWeaveDdgiCascadeCompose.h",
+    "engine/render/LumaWeaveDdgiEvidence.h",
+    "engine/render/LumaWeaveDdgiGBufferQueries.h",
+    "engine/render/LumaWeaveDdgiHitProvider.h",
+    "engine/render/LumaWeaveDdgiIndexedCandidates.h",
+    "engine/render/LumaWeaveDdgiIrradiance.h",
+    "engine/render/LumaWeaveDdgiLightAccumulation.h",
+    "engine/render/LumaWeaveDdgiLightCandidates.h",
+    "engine/render/LumaWeaveDdgiLightReduction.h",
+    "engine/render/LumaWeaveDdgiPbrResolve.h",
+    "engine/render/LumaWeaveDdgiRadiance.h",
+    "engine/render/LumaWeaveDdgiRayDispatch.h",
+    "engine/render/LumaWeaveDdgiReceiverMaterials.h",
+    "engine/render/LumaWeaveDdgiSamplePass.h",
+    "engine/render/LumaWeaveDdgiScrollDispatch.h",
+    "engine/render/LumaWeaveDdgiShadowQueue.h",
+    "engine/render/LumaWeaveDdgiShadowResolve.h",
+    "engine/render/LumaWeaveDdgiSpatialLookup.h",
+    "engine/render/LumaWeaveDdgiTemporal.h",
+    "engine/render/LumaWeaveDdgiVisibility.h",
+    "engine/render/LumaWeaveHdrCompositeShader.h",
+    "engine/render/LumaWeaveHybridAoAlphaGather.h",
+    "engine/render/LumaWeaveHybridAoComposite.h",
+    "engine/render/LumaWeaveHybridAoGpuBuild.h",
+    "engine/render/LumaWeaveHybridAoGpuMorton.h",
+    "engine/render/LumaWeaveHybridAoInstanceBuild.h",
+    "engine/render/LumaWeaveHybridAoPoseHistoryBounds.h",
+    "engine/render/LumaWeaveHybridAoQuality.h",
+    "engine/render/LumaWeaveHybridAoRays.h",
+    "engine/render/LumaWeaveHybridAoReceivers.h",
+    "engine/render/LumaWeaveHybridAoRegionalArena.h",
+    "engine/render/LumaWeaveHybridAoResolve.h",
+    "engine/render/LumaWeaveHybridAoRigidMotion.h",
+    "engine/render/LumaWeaveHybridAoSoftwareTrace.h",
+    "engine/render/LumaWeaveHybridAoTemporal.h",
+    "engine/render/LumaWeaveHybridAoWeighted.h",
+    "engine/render/LumaWeaveHybridAtlasPack.h",
+    "engine/render/LumaWeaveHybridAtrous.h",
+    "engine/render/LumaWeaveHybridAttributionBvh.h",
+    "engine/render/LumaWeaveHybridComposite.h",
+    "engine/render/LumaWeaveHybridContactRays.h",
+    "engine/render/LumaWeaveHybridDenoiseUpsample.h",
+    "engine/render/LumaWeaveHybridDepthPass.h",
+    "engine/render/LumaWeaveHybridDepthShaders.h",
+    "engine/render/LumaWeaveHybridDiffuseTransport.h",
+    "engine/render/LumaWeaveHybridDirectionalRadiance.h",
+    "engine/render/LumaWeaveHybridDirectionalSample.h",
+    "engine/render/LumaWeaveHybridEvidenceConvert.h",
+    "engine/render/LumaWeaveHybridEvidenceFusion.h",
+    "engine/render/LumaWeaveHybridFallbackArgs.h",
+    "engine/render/LumaWeaveHybridFallbackQueue.h",
+    "engine/render/LumaWeaveHybridFallbackTrace.h",
+    "engine/render/LumaWeaveHybridHitResolve.h",
+    "engine/render/LumaWeaveHybridIrradiance.h",
+    "engine/render/LumaWeaveHybridLightingResolver.h",
+    "engine/render/LumaWeaveHybridNativeBatch.h",
+    "engine/render/LumaWeaveHybridOcclusionComposite.h",
+    "engine/render/LumaWeaveHybridPbrEvaluate.h",
+    "engine/render/LumaWeaveHybridProbeFeedback.h",
+    "engine/render/LumaWeaveHybridReflectionComposite.h",
+    "engine/render/LumaWeaveHybridReflectionPack.h",
+    "engine/render/LumaWeaveHybridReflectionRays.h",
+    "engine/render/LumaWeaveHybridReflectionResolve.h",
+    "engine/render/LumaWeaveHybridResolve.h",
+    "engine/render/LumaWeaveHybridScreenShaders.h",
+    "engine/render/LumaWeaveHybridSdfAutoQuantize.h",
+    "engine/render/LumaWeaveHybridSdfClipTrace.h",
+    "engine/render/LumaWeaveHybridSdfComposeIntervals.h",
+    "engine/render/LumaWeaveHybridSdfGpuBvh.h",
+    "engine/render/LumaWeaveHybridSdfGpuCsg.h",
+    "engine/render/LumaWeaveHybridSdfGpuGenerate.h",
+    "engine/render/LumaWeaveHybridSdfGpuHeightfield.h",
+    "engine/render/LumaWeaveHybridSdfGpuPlanet.h",
+    "engine/render/LumaWeaveHybridSdfGpuPublish.h",
+    "engine/render/LumaWeaveHybridSdfGpuVolumeTrace.h",
+    "engine/render/LumaWeaveHybridSdfIntervalReduce.h",
+    "engine/render/LumaWeaveHybridSdfLightingResolve.h",
+    "engine/render/LumaWeaveHybridSdfQuantize.h",
+    "engine/render/LumaWeaveHybridSdfReduction.h",
+    "engine/render/LumaWeaveHybridSdfRegionalPlanet.h",
+    "engine/render/LumaWeaveHybridSdfSignedGpuQuantize.h",
+    "engine/render/LumaWeaveHybridSdfSignedPublish.h",
+    "engine/render/LumaWeaveHybridSdfSurfaceHit.h",
+    "engine/render/LumaWeaveHybridSoftContactRays.h",
+    "engine/render/LumaWeaveHybridStreamingDepth.h",
+    "engine/render/LumaWeaveHybridSurfaceMaterials.h",
+    "engine/render/LumaWeaveHybridSurfaceMetadata.h",
+    "engine/render/LumaWeaveHybridTemporal.h",
+    "engine/render/LumaWeaveHybridTextureArraySample.h",
+    "engine/render/LumaWeaveHybridTextureSample.h",
+    "engine/render/LumaWeaveHybridUpsample.h",
+    "engine/render/LumaWeaveHybridVirtualTexture.h",
+    "engine/render/LumaWeaveHybridVtGpuFeedback.h",
+    "engine/render/LumaWeaveSdfGpuKernel.h",
+    "engine/render/MacroBoundedReliefSearchShaders.h",
+    "engine/render/ModelEnvironmentShaders.h",
+    "engine/render/ModelShaders.h",
+    "engine/render/NereidWaveShaders.h",
+    "engine/render/PlanarMirrorShaders.h",
+    "engine/render/ReflectionProbeShaders.h",
+    "engine/render/RenderTexture.cpp",
+    "engine/render/RtDeform.cpp",
+    "engine/render/SelectionOutlineShaders.h",
+    "engine/render/Shaders.h",
+    "engine/render/StrataMetalIcbArguments.h",
+    "engine/render/SubsurfaceShaders.h",
+    "engine/render/TerrainPbrShaders.h",
+    "engine/spatial/CompressedWideBvh.h",
+    "engine/spatial/GpuCandidateMaskTypes.h",
+    "engine/spatial/GpuClusteredLights.h",
+    "engine/spatial/GpuComputeKernel.h",
+    "engine/spatial/GpuGridQuery.h",
+    "engine/spatial/GpuHzbOcclusion.h",
+    "engine/spatial/GpuJumpFlood.h",
+    "engine/spatial/GpuMortonBvhBuild.h",
+    "engine/spatial/GpuMortonMaintenance.h",
+    "engine/spatial/GpuNeighborGrid.h",
+    "engine/spatial/GpuPlocBuild.h",
+    "engine/spatial/GpuQuery.h",
+    "engine/spatial/GpuRadixSort.h",
+    "engine/spatial/GpuRayQuery.h",
+    "engine/spatial/GpuTemporalVisibility.h",
+    "engine/spatial/GpuWideBvhQuery.h",
+    "engine/spatial/HzbOcclusion.h",
+    "engine/spine/SpineShaders.h",
+    "engine/splash/SplashShaders.h",
+    "engine/ui/UiLinear.cpp",
+    "engine/ui/UiRender.cpp",
+    "engine/view/VisibilityField.cpp",
+    "engine/view/game/GameFieldView.cpp",
+    "engine/view/game/GameGroundFxShaders.h",
+    "engine/view/game/GameOverlayShaders.h",
+    "engine/view/game/GamePaintLayers.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/gfx/MetalShaderSource.h adds AIVERSE_MSL_SOURCE(...): an empty literal under __EMSCRIPTEN__, the text unchanged elsewhere. Every MSL raw string in web-compiled code and every AIVERSE_MSL_* text macro is wrapped.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One shared macro in the gfx layer; shader owners keep their sources. Native and Apple builds are byte-identical in text.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "About 235 KB of MSL source text no longer reaches web translation units (upper bound; part of it is not linked into the client). Reduces wasm data and heap.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Native unchanged (macro expands to its argument). Web drops the text. Apple Metal path untouched.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Syntax check of all 156 changed files with g++ -std=c++20, with and without -D__EMSCRIPTEN__: identical results to main. Web wasm size not measured here.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Header comment documents the macro.",
+      "evidence": [
+        "docs/agent-handoffs/web-msl-exclusion-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

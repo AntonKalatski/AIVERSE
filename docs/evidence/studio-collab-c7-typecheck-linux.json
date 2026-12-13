@@ -1,0 +1,15 @@
+{
+  "sha": "5265e3cefe3f54dc2eaf74bbe5b6a0f1593b573c",
+  "argv": [
+    "npx",
+    "--prefix",
+    "apps/studio-web",
+    "tsc",
+    "--noEmit",
+    "-p",
+    "apps/studio-web"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c7-typecheck-linux.log.txt",
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

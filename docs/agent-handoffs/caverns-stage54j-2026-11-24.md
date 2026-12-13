@@ -20,4 +20,4 @@ Host explicitly configures frame.configureRimSurfaceGroupAuto with one frozen su
 
 ## Next
 
-Stage54k: integrate exact replacement into Studio's existing visual host and a concrete native game owner, implement shared rim edge subdivision where partitioning changes contour segmentation, and inspect native recovery path. Then support planet-local frames and PHYSIS local gravity with no genre-specific module. Native compilation, CTest, TypeScript build, GPU/physics/runtime acceptance NOT RUN. KINGSTON native gate before main; feature incomplete.
+Stage54k: integrate exact replacement into Studio's existing visual host and a concrete native game owner, implement shared rim edge subdivision where partitioning changes contour segmentation, and inspect native recovery path. Then support planet-local frames and PHYSIS local gravity with no genre-specific module. Native compilation, CTest, TypeScript build, GPU/physics/runtime acceptance NOT RUN. BUILD_VOLUME native gate before main; feature incomplete.

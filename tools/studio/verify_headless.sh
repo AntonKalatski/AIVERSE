@@ -80,7 +80,7 @@ TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 for item in StudioViewportLayoutTests StudioLightingValidationTests \
   StudioMaterialValidationTests StudioShaderGraphValidationTests \
-  StudioFpsLightingContractTests StudioLightPreviewMathTests
+  StudioActorLightingContractTests StudioLightPreviewMathTests
 do
   echo "==== C++20 contract: $item ===="
   c++ -std=c++20 -Wall -Wextra -Werror -pedantic -I . \

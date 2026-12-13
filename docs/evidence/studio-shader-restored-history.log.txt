@@ -1,4 +1,4 @@
-2026-11-26 00:39:08.165 AiverseStudioHTML5[96536:81954588] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/shader-retain-qa-eba46Z/Catalog.app/Contents/Resources/studio-web
+2026-11-26 00:39:08.165 AiverseStudioHTML5[96536:81954588] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/shader-retain-qa-eba46Z/Catalog.app/Contents/Resources/studio-web
 2026-11-26 00:39:08.305 AiverseStudioHTML5[96536:81954588] [studio-web] served index.html (6414 bytes)
 2026-11-26 00:39:08.308 AiverseStudioHTML5[96536:81954588] [studio-web] served assets/index-DI4-R7uA.js (1511475 bytes)
 2026-11-26 00:39:08.346 AiverseStudioHTML5[96536:81954588] [studio-web] top-level navigation finished: aiverse-studio://shell/index.html

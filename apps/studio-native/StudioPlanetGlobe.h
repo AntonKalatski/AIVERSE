@@ -22,7 +22,7 @@ struct StudioGlobeHit {
 };
 struct StudioPlanetGlobe {
     std::string body;
-    game::CubeSphere cube;
+    spatial::CubeSphere cube;
     float scale=1;
     Fixed radius{};
     int divisions=0;
@@ -83,7 +83,7 @@ struct StudioPlanetGlobe {
         return out;
     }
     // Nearest positive intersection on exactly the displayed overview
-    // triangles. CubeSphere provides the canonical face tie-break at seams.
+    // triangles. spatial::CubeSphere provides the canonical face tie-break at seams.
     std::optional<StudioGlobeHit> pick(render::float3 origin,render::float3 direction)const{
         const auto finite=[](render::float3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);};
         if(!finite(origin)||!finite(direction)||!std::isfinite(scale)||scale<=0||

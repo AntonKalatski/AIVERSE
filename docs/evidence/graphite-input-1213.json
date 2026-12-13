@@ -1,0 +1,11 @@
+{
+  "sha": "9c11f73f5eeef07a13eb8ad396b91c969ecfe529",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n\"$GATE/apps/studio-native/aiverse_studio_panel_input_tests\"\n\"$BUILD_ROOT/merged-libs/aiverse_enhanced_input_config_tests\"\nnode --experimental-strip-types --test apps/studio-web/tests/markupPanelInput.test.mjs\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/graphite-input-1213.log.txt",
+  "sha256": "02e1effb430763b26bdac3508d89c83d664f26e5d9d2cdce677a1d4ce2318a67"
+}

@@ -3,7 +3,7 @@
   "stage": "8c23c2df259db9d1b1dc15eb1861d1b0282aca96",
   "backend": "Metal, Apple M3 Ultra, native 1920x1080",
   "freezeSeconds": 0,
-  "rawDirectory": "/Volumes/KINGSTON/AIVERSE-builds/pr276-grazing-20261202/close-shadow-final/shadow-captures",
+  "rawDirectory": "$BUILD_VOLUME/AIVERSE-builds/pr276-grazing-20261202/close-shadow-final/shadow-captures",
   "views": [
     {
       "view": "blade",

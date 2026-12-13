@@ -32,6 +32,7 @@ const Surface* GameCore::surface(Simulation& sim) const {
 
 uint32_t GameCore::minimumSaveVersion(const Simulation& sim) const {
     if(systems_)return systems_->minimumSaveVersion(sim);
+    if(rules_.movement.asyncPaths)return 14;   // waiting unit path requests (Mobile::pathWait, GameState::pathSeq)
     bool provenance=false;
     sim.world().eachExistingConst<Projectile>([&](Entity,const Projectile& p) {
         provenance |= p.program.origin != projectile::FlightOrigin::Unknown;
@@ -232,7 +233,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
             if (!decodeCorners(t, 6 * (b.faceSize + 1) - 1, b.faceSize, c, &err)) throw std::runtime_error("map world body '" + b.id + "': " + err);
         }
         // seam corners are stored on 2-3 faces: average the duplicates (tools write them equal)
-        const CubeSphere& cs = surf->cubeOf(int(bi));
+        const spatial::CubeSphere& cs = surf->cubeOf(int(bi));
         const int N = b.faceSize, S = (N + 1) * (N + 1);
         for (int f = 0; f < 6; ++f)
             for (int j = 0; j <= N; ++j)
@@ -422,7 +423,7 @@ void GameCore::moveSphere(Simulation& sim) {
     };
     // 1) path following on the tangent plane, re-projected onto the surface / shell every step
     w.each<Mobile, Unit, Transform>([&](Entity e, Mobile& m, Unit& u, Transform& tr) {
-        if (!m.moving || (u.flags & (kUnitInHand | kUnitPossessed))) return;
+        if (!m.moving || m.pathWait || (u.flags & (kUnitInHand | kUnitPossessed))) return;
         auto* b = w.tryGet<Buffs>(e);
         if (b && b->stunUntil > sim.tick()) return;
         if (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot))) return;
@@ -476,9 +477,8 @@ void GameCore::moveSphere(Simulation& sim) {
             if (m.flow && ++m.flowStuck < 6) { m.path.clear(); m.pathPos = 0; m.path.push_back(m.goal); }
             else {
             m.flow = false;
-            g.findPath(tr.pos, m.goal, t.pathLayer, m.path, 40000, MapGrid::clearanceFor(t.radius), true);
-            m.pathPos = 0;
-            m.moving = !m.path.empty();
+            unitPath(sim, e, m, t, tr.pos, 40000, MapGrid::clearanceFor(t.radius), true, 0);
+            m.moving = !m.path.empty() || m.pathWait;
             }
         }
     });

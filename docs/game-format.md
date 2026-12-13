@@ -62,9 +62,14 @@ tablets are always fullscreen, the web build fills the page). Editor: **Сбор
 | `macos`, `windows`, `linux` | objects with any of the keys above that override them on that platform |
 
 Runs with `AIVERSE_EXIT_AFTER_FRAMES` (screenshots, CI) and `--size WxH` stay windowed at the asked size.
-On macOS `AIVERSE_BACKGROUND=1` keeps such a run out of the way: no Dock icon, no activation or focus, the window is
-placed off every screen (it still renders and captures) and window modes are not applied; it gets no input.
-Code: `engine/platform/WindowSettings.h` (parser, checks), `AppConfig` window fields, `AppCallbacks::configure`.
+`AIVERSE_NO_FOCUS=1` (macOS, Windows, Linux) opens the window without taking keyboard focus from the person at the
+computer: the window is visible, but the app never activates itself (macOS: no Dock icon, `orderFrontRegardless`;
+Windows: `SW_SHOWNOACTIVATE`; Linux: `_NET_WM_USER_TIME` 0) and window modes are not applied; a click on the window
+activates it as usual. Agent and test runs use it by default (ctest, `run-tests.sh`, Studio started by `aiversemcp`;
+Studio `--no-focus`). `AIVERSE_BACKGROUND=1` is stricter: the window never activates, not even on a click, and on macOS
+it is placed off every screen without a Dock icon (it still renders and captures); it gets no input.
+Code: `engine/platform/WindowSettings.h` (parser, checks), `engine/platform/WindowPresence.h` (focus modes),
+`AppConfig` window fields, `AppCallbacks::configure`.
 
 Optional `"ui"` block: how the in-game UI (RmlUi documents) blends.
 `"ui": {"blend": "linear"}` makes translucent UI blend in linear light, as a Unity project in linear colour space does
@@ -75,6 +80,10 @@ in linear light and uploaded as sRGB textures), font atlases stay coverage (alph
 sRGB-encoded layer and one full-screen pass composites it over the scene in linear light (skipped when the UI draws
 nothing). GPUs without sRGB render targets silently keep the default. Code: `engine/ui/UiColor.h` (curves, key),
 `UiLinear.*` (layer + composite, GLSL and MSL), RHI `PixelFormat::RGBA8_sRGB`, `Device::copyColor`.
+
+Optional `"accessibility"` block: `{"screenReader": false, "screenReaderHover": true, "screenReaderVoice": "system"}`
+sets the default of the screen reader that reads the UI aloud (`"engine"` = always the VOCE voice) (VOCE, [docs/speech.md](speech.md#screen-reader)); the player's own choice (Ctrl+Alt+R,
+Lua `game.screenReader(on)`) is saved and wins.
 
 Optional `"camera"` block (2D games, see "2D games" below):
 `{"projection": "ortho", "pitch": 90, "yaw": 0, "fov": 43, "zoom": 20, "zoomMin": 8, "zoomMax": 40, "pixelsPerCell": 32, "rotate": false}`.
@@ -97,6 +106,12 @@ game's objects — `previewTicks` (ticks the edit-mode preview runs after setup,
 naming the row), `categories` (tags in priority order: an object's category), `groupings` (`[{"title", "by": [keys]}]`,
 keys `owner`, `type`, `kind`, `category`, `origin`, `region`, `parent`, `tag`, `component`, `data:<key>`). Only the
 editor reads it. Details: docs/editor-world-tree.md § Game hooks.
+
+Optional `"voice": true` or `"voice": {"enabled": true, "microphoneReason": "..."}`: the game uses multiplayer voice chat
+(docs/voice-chat.md). aiversebuild then adds the microphone permission: `NSMicrophoneUsageDescription` (the reason text,
+default "Talk to other players with voice chat.") on iOS and macOS, `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS` on Android
+(asked at run time through `engine/platform/Microphone.h`). The web build needs no key: the browser asks on the first
+capture (HTTPS only). Without the key no permission is requested and the microphone never opens.
 
 ## rules.json — top level
 
@@ -138,7 +153,7 @@ editor reads it. Details: docs/editor-world-tree.md § Game hooks.
 
 ### Fractional weapon cadence
 
-A positive weapon `cooldown` in seconds uses fractional timing by default. The shared fixed-point cadence policy carries a crossed-zero remainder into the next accepted shot and permits multiple targeted shots during one simulation tick. It discards unused credit at the tick boundary (idle, invalid target, stun, or blocked fire) and limits each weapon to 32 accepted shots per tick. Accuracy is subject to the existing fixed-point simulation timestep and that safety budget. Charged weapons retain their existing charging gate and are limited to one shot per tick. Set `"preciseCooldown": false` to use whole-tick timing. Zero-period weapons retain their original cadence. The existing Combat cooldown array stores the next remaining time; precise weapon slots are also included in the checksum. Targeted combat and TopDown free-fire share one pre-movement cadence advance for precise slots. Arsenal has one shared hand cooldown across weapon selection and uses the same policy, with finite ammo and held-fire burst limits; a queued single tap authorizes one shot. Its fractional save extension is tagged ACW1. The loader also accepts older hand tables and preserves the pending ready tick. Native ECS Weapon Launch can opt in with `WeaponParametersComponent.firePeriod` (positive seconds); the owner persists and hashes `WeaponStateComponent.remainingCooldown`. A single native intent authorizes the current tick's burst; zero period keeps integer `fireInterval`. ActorModule's separate FPS firing adapter remains integer-based.
+A positive weapon `cooldown` in seconds uses fractional timing by default. The shared fixed-point cadence policy carries a crossed-zero remainder into the next accepted shot and permits multiple targeted shots during one simulation tick. It discards unused credit at the tick boundary (idle, invalid target, stun, or blocked fire) and limits each weapon to 32 accepted shots per tick. Accuracy is subject to the existing fixed-point simulation timestep and that safety budget. Charged weapons retain their existing charging gate and are limited to one shot per tick. Set `"preciseCooldown": false` to use whole-tick timing. Zero-period weapons retain their original cadence. The existing Combat cooldown array stores the next remaining time; precise weapon slots are also included in the checksum. Targeted combat and DirectControl free-fire share one pre-movement cadence advance for precise slots. Arsenal has one shared hand cooldown across weapon selection and uses the same policy, with finite ammo and held-fire burst limits; a queued single tap authorizes one shot. Its fractional save extension is tagged ACW1. The loader also accepts older hand tables and preserves the pending ready tick. Native ECS Weapon Launch can opt in with `WeaponParametersComponent.firePeriod` (positive seconds); the owner persists and hashes `WeaponStateComponent.remainingCooldown`. A single native intent authorizes the current tick's burst; zero period keeps integer `fireInterval`. ActorModule's separate FPS firing adapter remains integer-based.
 
 ### Fitted weapon projectile arcs
 
@@ -176,7 +191,7 @@ Each selected secondary receives an independent full-strength shot (or instant h
 
 Weapon entries can specify `windup` and `backswing` (seconds, each 0–60). The targeted GameCore combat adapter starts a per-slot attack phase after cooldown and targeting checks; windup progresses within eligible tick time, scaled by attack speed (whole-tick mode starts progress on subsequent ticks). At release the existing damage/projectile path, ammo/weapon acceptance, cooldown, sound and muzzle effects run once. A stun, disarm, invalid target/range, blocked release or replacing an order cancels a pending windup without spending cooldown. Recovery runs concurrently with the post-release cooldown and prevents another start for that weapon until both are ready; it does not lock movement. With `preciseCooldown`, uncharged phased weapons carry unused Fixed time through windup and concurrent cooldown/recovery, allowing another windup in the same tick. The shared limit is 32 releases per tick. Whole-tick timing remains available with `preciseCooldown:false`; a separate `chargeTime` keeps its pre-windup lock-on gate and one-release limit.
 
-Events: `attack` starts the attack. With a positive windup, `attack_start` marks the same tick and `attack_release` marks the damage point. Instantaneous attacks deliver their shot on `attack`. Other timing events are `attack_cancelled` and `attack_recovery_end`. All carry attacker, target and weapon slot. The GameView attack event adapter avoids restarting a clip on the corresponding release and only emits tracers on release. Clip speed/marker matching and explicit cancellation blending are not automated in this stage. Native code can use `AttackTimingState` in `engine/mechanics/AttackTiming.h`. Save extension ATP1 persists phase, target and remaining time for projects with phased weapons. TopDown free-fire, Arsenal, generic weapon launch and ActorModule are separate adapters and do not yet consume these fields.
+Events: `attack` starts the attack. With a positive windup, `attack_start` marks the same tick and `attack_release` marks the damage point. Instantaneous attacks deliver their shot on `attack`. Other timing events are `attack_cancelled` and `attack_recovery_end`. All carry attacker, target and weapon slot. The GameView attack event adapter avoids restarting a clip on the corresponding release and only emits tracers on release. Clip speed/marker matching and explicit cancellation blending are not automated in this stage. Native code can use `AttackTimingState` in `engine/mechanics/AttackTiming.h`. Save extension ATP1 persists phase, target and remaining time for projects with phased weapons. DirectControl free-fire, Arsenal, generic weapon launch and ActorModule are separate adapters and do not yet consume these fields.
 
 ### Strongest-wins timed stat modifier groups
 
@@ -280,7 +295,7 @@ any tag in `deficitDisables`).
 - Melee units (range < 2) attacking a target pick a free slot on a ring around it (slots by angle, claimed
   per target, ties by entity index) and path around allies already fighting instead of pushing into the front
   rank; ranged units stop and shoot. A group given an attack-move spreads into an arc whose flanks run ahead.
-- **Flow fields** (`movement.flowField`, off unless a game or map opts in; docs/pathfinding.md): big groups and
+- **Flow fields** (`movement.flowField`, off unless a game or map opts in; docs/nav.md): big groups and
   hordes share one integration field per goal area instead of one path search per unit.
 
   ```jsonc
@@ -298,17 +313,24 @@ any tag in `deficitDisables`).
   (attacking a building) end at the free cell around it nearest to the unit - much cheaper for hordes; different cells
   than the classic search, so it is opt-in (on in `templates/lastcolony/maps/horde_plain.json`).
 - `movement.pathfinding: "navmesh"` (rules or map, default `"grid"`): unit paths on flat maps come from the engine
-  navigation mesh (`engine/nav`, docs/navmesh.md): passable cells of each path layer merge into rectangles, A* runs over
+  navigation mesh (`engine/nav`, docs/nav.md): passable cells of each path layer merge into rectangles, A* runs over
   them and a funnel pulls the corridor into an any-angle path (fewer waypoints, ~7% shorter than 8-direction grid paths,
   cheap on 1024x1024 maps). Cliffs, ramps, slopes and structures are respected; searches it can't answer (start or goal
   off the mesh, unreachable goals, surround-allies paths) use the grid search as before. Planets keep the grid / HPA*.
   Different waypoints than the grid, so it is opt-in.
-- `movement.pathfinding: "hybrid"` (rules or map): one portal graph for the map (the 16x16 HPA* clusters, at any map
-  size) and a solver per cluster - navmesh rectangles in open clusters, grid A* in maze clusters (more than
-  `movement.hybrid.mazeRatio` rectangles per cell, default 0.15: `"hybrid": {"mazeRatio": 0.15}`). Long trips follow
-  the graph, legs use their cluster's solver, the result is string-pulled; flow fields use the same cluster graph.
+- `movement.pathfinding: "composite"` (rules or map; `"hybrid"` is the deprecated name): the NAV composite planner
+  with a region per 16x16 HPA* cluster (at any map size) - navmesh rectangles in open clusters, grid A* in maze clusters (more than
+  `movement.hybrid.mazeRatio` rectangles per cell, default 0.15: `"hybrid": {"mazeRatio": 0.15}`). Routes follow
+  the cluster graph, legs use their cluster's solver, the result is string-pulled; flow fields use the same cluster graph.
   For big or mixed maps (cities, caves, mazes next to open land); measure a map with `aiverse_headless --bench-nav N`
-  (docs/navmesh.md § Which solver where).
+  (docs/nav.md "Mesh, grid or composite on game maps").
+- `movement.pathRequests: "async"` (rules, default `"sync"`): unit path searches (orders and re-paths) go through the
+  NAV path request scheduler (`PathRequestQueue`, docs/nav.md) instead of running when asked. A unit that asked waits
+  (moving, no path yet) until its turn: effective priority (orders 1, re-paths 0, +1 per `movement.pathAging` waited
+  ticks, default 30, 0 = no aging), then request order; `movement.pathBudget` searches per tick (default 8), each from
+  the unit's position at that tick. Waiting requests live on the unit (`Mobile`), so saves and replays restore them
+  exactly. For maps where many units order paths at once and a tick must not pay for all of them; units start a few
+  ticks later under load, so it is opt-in.
 - `movement.airOverRock: false` (default `true`): fliers are confined to open cells - ground and water - so they
   follow tunnels like everyone else instead of crossing undug rock and `#` (`MapGrid::airSolid`; their paths are
   searched like walkers', structures and units still don't block them). Dungeon games (`underlord`).
@@ -533,6 +555,12 @@ a bus off without changing its volume; saved in the user folder's audio.cfg).
 the client never plays the `menu` / `match` / `battle` / `victory` / `defeat` playlists by itself, and starting or
 leaving a match stops only voices on the `sfx` bus.
 
+`"speech"`: voices for lines synthesized from text (VOCE): `{"voices": {"guard": {"preset": "male", "vary": true}},
+"sound": "speech", "cache": 64}`. With this section the bank gets a built-in `speech` sound (voice bus, 8 at once,
+music ducked by 40 %) unless it defines one. Lua `sound.say(text, {voice, seed, x, z})`; keys and presets in
+[docs/speech.md](speech.md). The game client adds an empty section when the bank has none, so the screen reader always
+has a voice; a voice named `narrator` reads the UI when present.
+
 ### spatial — 3D sound and distance
 
 Positional sounds are placed in 3D around the listener (the RTS client puts the ear on the view
@@ -549,6 +577,8 @@ grows with the square root of the zoom.
 | `reverb` | `false`, or `{"size": 0.5, "damping": 0.5, "wet": 0.35, "near": 0.05, "far": 0.6}` — `near` / `far` = reverb send at min / max distance: far sounds get roomy and lose their attack |
 | `speedOfSound` | world units per second; distant sounds arrive late (0 = off; capped at 3 s) |
 | `rear` | 0..1: sources behind the listener get duller and a bit quieter (0) |
+| `binaural` | headphone 3D: a per-ear delay (up to 0.66 ms), head shadow on the far ear and a duller sound from below, so direction is heard, not only left/right (false; the player can override it with the headphones setting, `AudioEngine::setHeadphones`) |
+| `doppler` | 0..2: moving sources change pitch from how fast their distance changes, using `speedOfSound` (343 when 0); 1 = physical, 0 = off (0) |
 
 The distance keys (`model`, `minDistance`, `maxDistance`, `rolloff`) are defaults for every sound;
 a sound can override them and add `air` / `reverb` multipliers (below).
@@ -557,7 +587,7 @@ a sound can override them and add `air` / `reverb` multipliers (below).
 
 | key | meaning |
 |---|---|
-| `file` / `files` / `synth` | exactly one. Files: WAV, OGG Vorbis, MP3, FLAC, paths relative to the game folder; `files` = variations, a random one per play, never the same twice in a row |
+| `file` / `files` / `synth` / `generate` | exactly one. Files: WAV, OGG Vorbis, MP3, FLAC, paths relative to the game folder; `files` = variations, a random one per play, never the same twice in a row |
 | `bus` | `sfx` (default), `ambient`, `voice`, `ui`, `music` |
 | `spatial` | attenuated and panned around the camera when the event has a position; default true for `sfx` / `ambient`, false otherwise (announcements are heard anywhere) |
 | `volume` | 0..4 (1) |
@@ -592,6 +622,10 @@ array of layers that are mixed:
 | `lowpass` | cutoff Hz (off) |
 | `crush` | keep only N bits, 1..15 (off) |
 | `delay` | seconds before this layer starts (0) |
+
+`generate` — a sound made from a description (see "Sound generation" below): `"generate": "heavy
+explosion, distant"` or an object `{"text", "variations", "seed", "duration", "provider"}`. Each take is
+a variation (like `files`). A looping sound or one on the `ambient` bus is generated as ambience.
 
 ### groups
 
@@ -660,9 +694,32 @@ A playlist is a file name, an array of entries, or an object:
 | `bpm`, `beatsPerBar`, `offset` | beat grid (`offset`: seconds before the first beat); used by `transition` and by synced stingers |
 | `transition` | switching away from this playlist waits for the next `beat` or `bar` (default `bar` when `bpm` is set, else `now`) |
 
+A playlist can also be generated: `"generate": "calm mysterious exploration, 90 bpm, 8 bars"` (or an
+object with `text`, `bpm`, `bars`, `beatsPerBar`, `key`, `scale`, `seed`, `provider`) gives adaptive
+`layers` (pad, bass, melody, drums with growing `intensity`) and the beat grid; `files` / `layers`
+cannot be combined with it.
+
 Stingers are sounds on the `music` bus: `"sync": "beat"` or `"bar"` starts them on the playing
 music's grid. Any sound can duck the music while it plays: `"duckMusic": 0.5` lowers it by half
 (default 0.4 for the `voice` bus, so announcements are always heard; 0 otherwise).
+
+### Sound generation
+
+Effects, ambience and music from a short text, English or Russian ("laser shot, retro",
+"тяжёлый взрыв вдали", "battle music, epic, 140 bpm"). The built-in providers `sfx.procedural` and
+`music.procedural` are repeatable (the same text and seed give the same sound), run at
+load time in any build and need no network. Effects know ~30 kinds of sound (explosion, laser, coin,
+jump, footstep, sword, door, rain, wind, engine, ...) and modifiers (heavy, short, distant, retro,
+metallic, soft, ...); music knows moods (calm, happy, sad, tense, epic, battle, mysterious, victory,
+menu, explore), styles (soft, retro, electronic, orchestral, ambient, lofi), tempo, bars, key, minor /
+major and waltz. The seed defaults to a hash of the sound name.
+
+External generators (ML models, cloud services) plug in through `<game>/audio/providers.json` and run
+only in the editor: `audio_generate_sound` / `audio_generate_music` with `"mode": "bake"` save their
+output as files in the game folder and write a normal `file` / `files` / `layers` entry; a game build
+refuses a non-runtime provider in `generate`. Music notes are rendered by a closed-form renderer
+with a GPU twin (`audio.note_render` in the compute twin catalog). On pause, MARKUP can replace a
+generated sound or playlist live (LivePatch targets `sound-gen:<name>` and `music-gen:<name>`).
 
 ### Compression at build time
 
@@ -3010,7 +3067,7 @@ knobs in rules `ai` (above). What it does with the terrain:
 Rules block `topDown` (one directly controlled hero per player: stick movement with acceleration and wall sliding,
 aim snap cone, auto-fire policy, abilities along the aim, respawn) and game.json block `topDown` (virtual joystick,
 aim stick, ability buttons, keyboard / mouse / gamepad, follow camera). Keys, defaults and behaviour:
-[docs/topdown.md](topdown.md). Sample: `templates/topdown_arena`.
+[docs/direct-control.md](direct-control.md). Sample: `templates/topdown_arena`.
 
 ## In-match progression (`progression`)
 
@@ -3040,7 +3097,7 @@ sample `templates/boss_arena`). Map players with `"monsters": true` and hostile 
   (source / aim), `offset`, `windup`, `active`, `recovery`, `interval`, `cooldown`, `damage`, `damageMin`, `falloff`,
   `damageType`, `statuses` (rules status ids or `{"status", "duration"}`), `statusDuration`, `oncePerTarget`,
   `trackAim`, `sweep`, `cancelOnDeath`, `friendlyFire`, `minRange`, `maxRange`, `ability` (a unit ability starts it).
-- `bosses.<unit type>`: `engageRange`, `loseRange`, `approach`, `immune`, `archetype`, `phases[]` (`hpBelow`, `after`,
+- `bosses.<unit type>`: `engageRange`, `loseRange`, `approach`, `immune`, `archetype`, `weaponDamage`, `phases[]` (`hpBelow`, `after`,
   `damage`, `speed`, `cooldown`, `globalCooldown`, `transition`, `mode` byRange / sequence / weighted, `pattern[]`
   (`attack`, `alternate`, `minRange`, `maxRange`, `weight`), `adds[]` (`unit`, `count`, `every`, `maxAlive`,
   `minRadius`, `maxRadius`)), `enrage` (`after`, `hpBelow`, `damage`, `speed`, `cooldown`).

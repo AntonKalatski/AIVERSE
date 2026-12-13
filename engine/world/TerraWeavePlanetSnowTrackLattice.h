@@ -1,5 +1,5 @@
 #pragma once
-// Sparse cell-centred relief on the existing CubeSphere basis. Integer
+// Sparse cell-centred relief on the existing spatial::CubeSphere basis. Integer
 // half-grid nodes share the same incident bins on all face aliases.
 #include <algorithm>
 #include <array>

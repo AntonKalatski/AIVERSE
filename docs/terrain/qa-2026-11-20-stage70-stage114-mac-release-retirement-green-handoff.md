@@ -28,7 +28,7 @@ unused-variable warning. TerraWeave gameplay, shaders, ECS, Box3D,
 
 The user ran the proposed targeted Release configuration in the
 isolated QA checkout:
-`/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa`,
+`$HOME/Projects/AIVERSE-terraweave-stage70-local-qa`,
 build directory `build/terraweave-retirement-release`.
 
 Terminal evidence shows **both executables compiled and linked**:

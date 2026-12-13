@@ -451,7 +451,8 @@ void verifyGame(Workspace& ws, GameMaker::Ctx& c) {
 
 void writeReport(GameMaker::Ctx& c) {
     std::string md = "# " + c.spec.title + "\n\nСделано мастером «Сделать игру» (AIVERSE). Шаблон: **" + c.plan.getStr("templateName") +
-                     "** (`" + c.templ + "`) — " + c.plan.getStr("reason") + ".\n\n## Что сделано\n\n";
+                     "** (`" + c.templ + "`) — " + c.plan.getStr("reason") + ".\n\n" +
+                     (c.plan.getStr("warning").empty() ? std::string() : "> " + c.plan.getStr("warning") + "\n\n") + "## Что сделано\n\n";
     for (auto& d : c.done.items()) md += "- " + d.str() + "\n";
     if (c.assigned.size()) {
         md += "\n## Контент\n\n| Файл | Куда | Почему |\n|---|---|---|\n";
@@ -473,7 +474,7 @@ void writeReport(GameMaker::Ctx& c) {
           "2. Замените модели и звуки, которые мастер не смог назначить (таблица выше), в Инспекторе.\n"
           "3. Подключите агента (окно Agent) и дайте ему задачу, например:\n\n"
           "> Это игра «" + c.spec.title + "», сделанная мастером из шаблона " + c.templ + ". Прочитай WIZARD.md и docs/game-wizard.md. "
-          "Идея игры: " + (c.spec.idea.empty() ? std::string("(не задана)") : c.spec.idea.substr(0, 400)) +
+          "Идея игры: " + (c.spec.idea.empty() ? std::string("(не задана)") : utf8Prefix(c.spec.idea, 400)) +
           ". Доведи механики и баланс до идеи, проверь обучение (match_run на maps/wiz_tutorial.json) и экраны (ui_preview).\n";
     writeText(c.path("WIZARD.md"), md);
 }

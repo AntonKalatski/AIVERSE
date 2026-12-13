@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "motionweave-review-metrics-open",
+  "owner": "motionweave",
+  "changed_paths": [
+    "tools/animation/motionweave_locomotion_review.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "tools/animation/motionweave_locomotion_review.cpp checks the metrics.json fopen result; on failure it prints the path to stderr and returns 1.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Developer tool only; same error style as the tool's existing stderr messages.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction adds a missing fopen check to a developer tool and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction adds a missing fopen check to a developer tool and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction adds a missing fopen check to a developer tool and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction adds a missing fopen check to a developer tool and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction adds a missing fopen check to a developer tool and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "One pointer check per tool run.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI build of aiverse_motionweave_locomotion_review only; the tool has no CTest entry. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Developer tool, not part of the headless simulation.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction adds a missing fopen check to a developer tool and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No regression test: the tool has no CTest entry or test harness and is built only with AIVERSE_BUILD_TOOLS on desktop. Build evidence in the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/motionweave-review-metrics-open-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction adds a missing fopen check to a developer tool and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

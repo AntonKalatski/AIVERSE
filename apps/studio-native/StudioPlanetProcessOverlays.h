@@ -18,7 +18,7 @@ struct PlanetProcessOverlays {
 };
 namespace planet_overlay_detail {
 inline render::float3 surfacePoint(const editor::DocBody& body,
-        const game::CubeSphere& cube,Vec3 direction,float radius,float lift){
+        const spatial::CubeSphere& cube,Vec3 direction,float radius,float lift){
     int face;Fixed a,b;cube.faceFromDir(direction,face,a,b);
     const auto x=float(std::clamp(a.toDouble(),0.,double(body.faceSize)));
     const auto y=float(std::clamp(b.toDouble(),0.,double(body.faceSize)));
@@ -40,7 +40,7 @@ inline PlanetProcessOverlays buildPlanetProcessOverlays(
     const auto& body=doc.data.bodies[size_t(bodyIndex)];
     if(body.id!=preview.bodyId||body.faceSize!=preview.faceSize||
        body.faceSize<=0||preview.radius<=0)return out;
-    game::CubeSphere cube(body.faceSize);
+    spatial::CubeSphere cube(body.faceSize);
     const auto radius=StudioPlanetPreview::fixed(preview.radius);
     const float lift=std::clamp(preview.radius*.004f,.12f,2.f);
     constexpr size_t budget=8192;
@@ -61,7 +61,7 @@ inline PlanetProcessOverlays buildPlanetProcessOverlays(
         if(!evolve::valid(area))continue;
         const auto up=cube.dirFromFace(int(entity.at.getInt("face")),entity.at["x"].fx(),entity.at["y"].fx());
         int face;Fixed a,b;cube.faceFromDir(up,face,a,b);
-        Vec3 east,south;game::CubeSphere::faceTangents(face,up,east,south);
+        Vec3 east,south;spatial::CubeSphere::faceTangents(face,up,east,south);
         const int64_t x0=area.centerXcm-area.halfWidthCm,x1=area.centerXcm+area.halfWidthCm;
         const int64_t z0=area.centerZcm-area.halfDepthCm,z1=area.centerZcm+area.halfDepthCm;
         const std::array<std::pair<int64_t,int64_t>,4> corners{{{x0,z0},{x1,z0},{x1,z1},{x0,z1}}};

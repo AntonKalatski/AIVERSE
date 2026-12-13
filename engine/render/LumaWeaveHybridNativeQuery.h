@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridLightingDispatch.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridNativeHit {float distanceBary[4];uint32_t status[4];};
@@ -31,7 +32,7 @@ void main(){
 }
 )S";
 #endif
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr char hybridNativeMetal[] = "";
 #else
 inline constexpr char hybridNativeMetal[]=R"S(#include <metal_stdlib>

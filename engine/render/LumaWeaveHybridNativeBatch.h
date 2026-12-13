@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridTraceFrame.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridNativePackParams {uint32_t counts[4];float settings[4];};
@@ -29,7 +30,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridNativePackBody+"}";
 }
 inline std::string hybridNativePackMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 #define uvec4 uint4
@@ -37,7 +38,7 @@ struct Hit{float4 distanceBary;uint4 status;};struct Ray{float4 originMax,direct
 struct Params{uint4 counts;float4 settings;};
 kernel void packNative(const device Hit* hits [[buffer(0)]],const device Ray* rays [[buffer(1)]],device Evidence* outputs [[buffer(2)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts;float4 settings=p.settings;
-)S")+hybridNativePackBody+"}";
+)S"))+hybridNativePackBody+"}";
 }
 inline gfx::ComputeHandle createHybridNativePack(gfx::Device& dev){
  if(!dev.gpuHealthy()||!dev.supportsCompute()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

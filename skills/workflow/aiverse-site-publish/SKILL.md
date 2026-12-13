@@ -5,10 +5,16 @@ description: Put a finished stage on the AIVERSE website and publish it - which 
 
 # Publishing to the website
 
-The site is built from data in the repository and served from the `gh-pages` branch. There is no
-automatic publishing: `tools/site/site-workflow.yml` is only a template, it is not installed in
-`.github/workflows/`. Pushing to `main` does not update the site. Publishing is the last step
-below, and it is never skipped.
+The site is built from data in the repository and served from the `gh-pages` branch.
+
+- **Live lists.** "Next release" (releases.html), the roadmap (roadmap.html and the lines on the main
+  page) and the devlog are re-rendered in the browser from `docs/devlog/live/*.json` in `main`
+  (`site/live.js`, about 5 minutes after the push). These files are generated: after any change to
+  entries, `systems.json` or `releases.json` run `python3 tools/site/build.py feed` and commit them;
+  `check` fails while they are stale. On a merge conflict in them, regenerate, never hand-merge.
+- **Everything else** (system pages, gallery, system blogs, docs) changes only when the site is
+  published. The `Site` workflow (`.github/workflows/site.yml`) publishes on every push to `main`
+  that touches site sources. Run `publish` by hand only when that workflow failed (step 4).
 
 Entry format and writing rules: [aiverse-devlog](../aiverse-devlog/SKILL.md) and
 `docs/devlog/README.md`. This skill covers what to update and how to publish.
@@ -74,11 +80,13 @@ too: a Studio window or a render tweak in `devlog.html` needs its frame.
 ## 4. Check, merge, publish
 
 ```sh
+python3 tools/site/build.py feed                  # regenerate docs/devlog/live/ (commit it)
 python3 tools/site/build.py check                 # 0 errors
 python3 tools/site/build.py build --out build/site # optional local look
 # commit site data together with the feature, merge main, push your branch, then main (integrator)
 git fetch origin && git checkout --detach origin/main
-python3 tools/site/build.py publish               # check + build + one commit on gh-pages + push
+gh run list -R chromealex/AIVERSE --workflow Site -L 1   # the Site workflow publishes main by itself
+python3 tools/site/build.py publish               # only if that run failed: check + build + gh-pages push
 gh run list -R chromealex/AIVERSE --workflow pages-build-deployment -L 1   # "success" in ~1 min
 ```
 
@@ -91,4 +99,4 @@ gh run list -R chromealex/AIVERSE --workflow pages-build-deployment -L 1   # "su
   `https://chromealex.github.io/AIVERSE/` or the local build. Check the new entry, frames and
   roadmap item are there in both languages.
 
-For a playable Web demo, add the files loaded by its verified browser build (including notices) to `webDemos.<demo-id>` in `site/manifest.json`, mapping their relative names to SHA-256 digests. Supply the matching KINGSTON builds under `<demo-root>/<demo-id>/` to `build --demo-root <demo-root>` and the first `publish --demo-root <demo-root>`. Later publishes reuse the pinned bytes from `origin/gh-pages`. A change to any declared file requires a new digest and verified build.
+For a playable Web demo, add the files loaded by its verified browser build (including notices) to `webDemos.<demo-id>` in `site/manifest.json`, mapping their relative names to SHA-256 digests. Supply the matching BUILD_VOLUME builds under `<demo-root>/<demo-id>/` to `build --demo-root <demo-root>` and the first `publish --demo-root <demo-root>`. Later publishes reuse the pinned bytes from `origin/gh-pages`. A change to any declared file requires a new digest and verified build.

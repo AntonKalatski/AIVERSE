@@ -68,7 +68,7 @@ silently alter same-tick damage ordering.
 
 ## Verification and migration warnings
 
-Run `ecs_cross_genre_impact_queue_test`: shooter and strategy
+Run `ecs_cross_host_impact_queue_test`: shooter and strategy
 hosts check direct/after/area order, faction filtering, no duplicate
 splash on the primary target, sequence stability, next-barrier
 callback-generated impacts and deep/COW rollback checksums.

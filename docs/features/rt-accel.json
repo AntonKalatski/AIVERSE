@@ -141,7 +141,7 @@
     },
     "examples": {
       "status": "pass",
-      "note": "tools/renderbench/rt_debug.command builds renderbench (KINGSTON on macOS) and renders any scene (or a built-in sculpt.glb smoke scene) with every debug view; ran on Linux/lavapipe, Mac run pending.",
+      "note": "tools/renderbench/rt_debug.command builds renderbench (BUILD_VOLUME on macOS) and renders any scene (or a built-in sculpt.glb smoke scene) with every debug view; ran on Linux/lavapipe, Mac run pending.",
       "evidence": [
         "tools/renderbench/rt_debug.command",
         "docs/evidence/rt-accel-lavapipe-debug-views.png"

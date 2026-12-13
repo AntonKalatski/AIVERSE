@@ -1,5 +1,5 @@
 #pragma once
-// STRATA Stage 17.1: topological, genre-independent boundary certification.
+// STRATA Stage 17.1: topological, game-independent boundary certification.
 // No raster backend, heap-resident GPU buffers, materials or ECS state.
 // Within one welded-vertex material partition, any mix of parent/child LOD
 // frontiers shares exactly the original undirected boundary edge segments.

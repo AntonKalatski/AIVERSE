@@ -1,4 +1,4 @@
-// Genre-independent immutable prefab configuration catalog.
+// Game-independent immutable prefab configuration catalog.
 // Builds one StaticTable<T> per config domain, reusable by many scenes and
 // independent ECS Worlds without copying T into each Entity.
 //

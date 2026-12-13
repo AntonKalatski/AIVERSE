@@ -1,0 +1,22 @@
+#pragma once
+// Registers the LIQUA components with the persistent ECS registry and adds the "liqua.step" system.
+// Call once in the authoritative Simulation::setup phase, before the registry seals.
+#include "LiquaEcs.h"
+#include "engine/sim/Simulation.h"
+
+namespace aiverse::fluid {
+
+// `substep` (optional) is asked once per tick for the substep runner (empty: every substep on the CPU); a host with
+// a compute device returns one that runs the GPU twin (GameCore: LiquaGpuStep.h). Results do not depend on it.
+inline void install(Simulation& sim, std::function<LiquaSubstep()> substep = {}) {
+    sim.registerPersistentComponent<LiquaVolume>("liqua.volume", 1);
+    sim.registerPersistentComponent<LiquaEmitterLink>("liqua.emitter", 1);
+    sim.registerPersistentComponent<LiquaDrainLink>("liqua.drain", 1);
+    sim.registerPersistentComponent<LiquaBodyLink>("liqua.body", 1);
+    sim.registerPersistentComponent<LiquaLook>("liqua.look", 1);
+    sim.addSystem("liqua.step", [substep = std::move(substep)](Simulation& s) {
+        stepVolumes(s.world(), substep ? substep() : LiquaSubstep{});
+    });
+}
+
+} // namespace aiverse::fluid

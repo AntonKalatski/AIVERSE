@@ -1,4 +1,4 @@
-// Tile maps for 2D games (Red Alert / Dune II / Warcraft II): tilesets, the map's "tiles" layer and
+// Tile maps for 2D games: tilesets, the map's "tiles" layer and
 // autotiling. Integer-only and deterministic: the same code decides gameplay terrain (cell kinds,
 // cliff levels, resource fields written into the map's existing layers before the simulation
 // loads it) and, in the view/editor, which atlas tile each cell shows.

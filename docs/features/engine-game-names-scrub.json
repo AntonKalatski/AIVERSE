@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "id": "engine-game-names-scrub",
+  "owner": "no-genre",
+  "changed_paths": [
+    "docs/agent-handoffs/engine-game-names-scrub-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/engine-game-names-scrub.json",
+    "engine/game/AbilityData.h",
+    "engine/game/Arsenal.cpp",
+    "engine/game/Arsenal.h",
+    "engine/game/Combat.cpp",
+    "engine/game/Components.h",
+    "engine/game/ComputerPlayer.cpp",
+    "engine/game/ComputerPlayer.h",
+    "engine/game/ComputerPlayerFidelity.cpp",
+    "engine/game/ComputerPlayerTactics.cpp",
+    "engine/game/Dungeon.cpp",
+    "engine/game/Economy.cpp",
+    "engine/game/Effects.cpp",
+    "engine/game/Fidelity.cpp",
+    "engine/game/FidelityData.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameData.cpp",
+    "engine/game/GameData.h",
+    "engine/game/GameState.h",
+    "engine/game/Lanes.cpp",
+    "engine/game/Mech.h",
+    "engine/game/MechBattle.cpp",
+    "engine/game/MechData.h",
+    "engine/game/MechData4.cpp",
+    "engine/game/MechLogistics.cpp",
+    "engine/game/MechSpace.cpp",
+    "engine/game/MechTactics.cpp",
+    "engine/game/MechTurns.cpp",
+    "engine/game/Originals.cpp",
+    "engine/game/OriginalsData.cpp",
+    "engine/game/ProgressionApi.cpp",
+    "engine/game/ProgressionData.h",
+    "engine/game/RaidData.h",
+    "engine/game/Save.cpp",
+    "engine/game/Settlers.cpp",
+    "engine/game/SkillObjects.cpp",
+    "engine/game/Skills.cpp",
+    "engine/game/Strategic.h",
+    "engine/game/Tiles.h",
+    "engine/game/TopDown.cpp",
+    "engine/game/TopDown.h",
+    "engine/game/Traffic.cpp",
+    "engine/game/TrafficCity.cpp",
+    "engine/game/TrafficCommute.cpp",
+    "engine/game/Units.cpp",
+    "engine/game/World.cpp",
+    "engine/game/gen/GenContent.cpp",
+    "engine/game/gen/GenTerrain.cpp",
+    "engine/game/lua/triggers.lua",
+    "engine/game/lua/waves.lua",
+    "engine/grpc/Grpc.h",
+    "engine/grpc/GrpcWebTransport.cpp",
+    "engine/mechanics/BossEncounter.h",
+    "engine/mechanics/BossSchedule.h",
+    "engine/mechanics/Diplomacy.h",
+    "engine/mechanics/MobBehaviour.h",
+    "engine/mechanics/Railways.h",
+    "engine/mechanics/TelegraphDecals.h",
+    "engine/mechanics/Telegraphs.h",
+    "engine/mechanics/Traffic.h",
+    "engine/mechanics/VehicleControllers.h",
+    "engine/net/BattleProtocol.h",
+    "engine/net/HeroInput.h",
+    "engine/net/MatchTicket.h",
+    "engine/net/replica/Replica.h",
+    "engine/render/Math3D.h",
+    "engine/render/Renderer3DModels.cpp",
+    "engine/render/Renderer3DReflect.cpp",
+    "engine/systems/voxellight/VoxelLight.h",
+    "engine/view/game/EncounterDecals.h",
+    "engine/view/game/GameAnimate.cpp",
+    "engine/view/game/GameGroundFx.cpp",
+    "engine/view/game/GameGroundFx.h",
+    "engine/view/game/GameLook.cpp",
+    "engine/view/game/GameShapes.cpp",
+    "engine/view/game/GameSprites.cpp",
+    "engine/view/game/GameTerrainRender.cpp",
+    "engine/view/game/GameTileView.cpp",
+    "engine/view/game/GameView.h",
+    "engine/view/game/TopDownControls.h",
+    "libraries/include/aiverselib/mechanics/CityPolicy.h",
+    "libraries/include/aiverselib/mechanics/ColonistRelations.h",
+    "libraries/include/aiverselib/mechanics/ItemAffixes.h",
+    "libraries/include/aiverselib/mechanics/TacticsLevels.h",
+    "tools/genre/check_engine_genre_free.py",
+    "tools/genre/engine_genre_debt.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Comments in engine/ and libraries/include no longer name concrete games; guard extended.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Text only; mechanics described by behaviour.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No data or save change.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux build of aiverse_game and aiverse_game_view only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "genre_free_engine passes; engine game targets compile; CTest not run.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records the change and limits.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Audit doc Stage H covers it; no user-facing docs change.",
+      "evidence": [
+        "docs/agent-handoffs/engine-game-names-scrub-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Comment-only change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

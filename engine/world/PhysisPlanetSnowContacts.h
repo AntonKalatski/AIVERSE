@@ -119,7 +119,7 @@ inline void installPlanetSnowContacts(Simulation& sim,PlanetSnowSurfaceProvider 
 }
 
 // Read-only fine residual inside the canonical climate cell. Inset taper
-// goes to zero at every parent edge, including CubeSphere seams. This is
+// goes to zero at every parent edge, including spatial::CubeSphere seams. This is
 // continuous but does NOT yet propagate a footprint across a seam or alter
 // the coarse planet collision mesh. Use in a future fine material/mesh owner.
 inline Fixed samplePlanetSnowTrackRelief(const World& world,const game::Surface& surface,

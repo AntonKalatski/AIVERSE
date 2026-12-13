@@ -10,13 +10,13 @@ The full web suite passed 165 tests. TypeScript and Vite production build passed
 
 Chrome on macOS rendered each of the 58 registry entries through the floating-window route at 1440×900 and 240×640. The narrow body measured 238 CSS pixels. The first narrow run exposed Scene toolbar and Animation text overflow. After corrections, a second scenario verified those bounds plus Assets and Console, Window → Find Window → World Persistence, arrow/Home/End focus and the dock menu. The browser preview uses demo data. Native launch served the production bundle from the isolated app and opened the Survivors fixture. On native inspection the Welcome dialog allowed a keyboard shortcut to change the workspace underneath it. Next stage covers modal focus and the native panel pass.
 
-Local build and screenshots are under `/Volumes/KINGSTON/AIVERSE-builds/studio-workspace-redesign`. The quick gate was started on this tree.
+Local build and screenshots are under `$BUILD_VOLUME/AIVERSE-builds/studio-workspace-redesign`. The quick gate was started on this tree.
 
 ## Stage 2 — modal interaction and authoring controls
 
 Code commit `0e92b7118`. StudioDialog uses the browser modal layer in WelcomeTour, ProjectHub, Save Layout, the asset reference picker and transfer preview. Keyboard events remain within the dialog. Native observation of Terrain led to wrapping sculpt operations and moving long API descriptions behind a disclosure. Hierarchy rows have larger targets and visible keyboard row actions. The material library empty state points to the creation command. Exact paths are listed by `git show --stat 0e92b7118`.
 
-The production bundle built and all 165 web tests passed. The Python design-system export contract includes StudioDialog; the broad Studio Python suite still has the baseline failures recorded above. Real browser tests on macOS exercised Escape and Cmd+K while the welcome tour was active. All 116 browser panel/size combinations rendered without a page exception; the final measured pass found zero panel-body horizontal overflow. The native copy on KINGSTON loaded the stage 2 bundle. The native per-panel acceptance run uses AppKit accessibility to open the command palette, read the typed query, confirm the requested panel group and capture the test window. Its final coverage and gate results follow.
+The production bundle built and all 165 web tests passed. The Python design-system export contract includes StudioDialog; the broad Studio Python suite still has the baseline failures recorded above. Real browser tests on macOS exercised Escape and Cmd+K while the welcome tour was active. All 116 browser panel/size combinations rendered without a page exception; the final measured pass found zero panel-body horizontal overflow. The native copy on BUILD_VOLUME loaded the stage 2 bundle. The native per-panel acceptance run uses AppKit accessibility to open the command palette, read the typed query, confirm the requested panel group and capture the test window. Its final coverage and gate results follow.
 
 ## Stage 3 — exact window selection and registry acceptance
 
@@ -40,11 +40,11 @@ On macOS, all 58 registered titles opened in the native WKWebView via command se
 - Implementation, architecture, dependencies and documentation — PASS. Existing dock tree, renderer registry, Studio UI, style tokens and typed bridge remain the owners. No additional dependencies. Dialog API documented in `docs/studio-design-system.md`.
 - Studio, examples and Inspector presentation — PASS on the native macOS Survivors fixture for the stated window and layout checks. The same typed bridge supplied real operation forms. Native Scene pixels are visible in the first devlog capture.
 - Persistence — existing dock/preset tests passed, plus an actual named layout save/readback. No migration or data-model change.
-- Tests — `npm run build` and `npm run test:web` passed, 166 tests. The build includes `tsc --noEmit`. The Studio Python suite still reports the ten baseline failures/errors listed above. The unified Mac gate has its own report under the KINGSTON build.
+- Tests — `npm run build` and `npm run test:web` passed, 166 tests. The build includes `tsc --noEmit`. The Studio Python suite still reports the ten baseline failures/errors listed above. The unified Mac gate has its own report under the BUILD_VOLUME build.
 - Skill — the existing Studio UI workflow applies. Native runtime APIs, MCP operations, component schemas, graph runtimes, headless simulation and runtime performance budgets are not applicable to these presentation and interaction changes. No simulation or renderer hot path changed.
 - Publishing — bilingual devlog with two actual macOS captures. `python3.12 tools/site/build.py check` reported 49 entries and zero errors. Platform evidence covers macOS WKWebView and Chrome. Native Windows is NOT RUN.
 
-Build root `/Volumes/KINGSTON/AIVERSE-builds/studio-workspace-redesign`. The audit gallery is `audit/index.html`; source-independent capture names are `panel-<id>.png` for native windows and `<width>-<id>.png` for browser previews. Next step is the green merged-tree Mac quick gate and a single squash into main.
+Build root `$BUILD_VOLUME/AIVERSE-builds/studio-workspace-redesign`. The audit gallery is `audit/index.html`; source-independent capture names are `panel-<id>.png` for native windows and `<width>-<id>.png` for browser previews. Next step is the green merged-tree Mac quick gate and a single squash into main.
 
 ### Joint verification with SpectraFX main
 

@@ -1,7 +1,7 @@
 #pragma once
 // Rotated (yaw-only) solid boxes for SpatialWorld: the 12 triangles of the box surface. Casts and blocked()
 // against them use the exact triangle SAT, so a wall turned by any angle collides as authored; the
-// bounding boxes registered alongside are only the broad phase. Fixed math only. FPS maps: colliders with "yaw".
+// bounding boxes registered alongside are only the broad phase. Fixed math only. Actor maps: colliders with "yaw".
 #include "SpatialWorld.h"
 #include "engine/core/FixedMath.h"
 #include <array>

@@ -37,7 +37,7 @@ The expected 64 submissions are 32 for shadow plus 32 for opaque. This is a **pr
 Earlier detached worktrees may have in-progress rebases; do not `git reset --hard` or `git switch`. Fetch **just** the new scripts into the Stage121 detached worktree; the compiled Stage121 binary already supports diagnostic group caps and GPU completion timings:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage121 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage121 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage123-trials.sh \
   > tools/batching-stage123-trials-local.sh || exit 1

@@ -6,7 +6,7 @@
     "aiverse_studio",
     "aiverse_studio_session_tests"
   ],
-  "command": "./run-tests.sh --quick --no-build --filter ^studio_session$ --build-dir /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick",
+  "command": "./run-tests.sh --quick --no-build --filter ^studio_session$ --build-dir $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick",
   "exit_code": 0,
   "tests": 1,
   "failed": 0,

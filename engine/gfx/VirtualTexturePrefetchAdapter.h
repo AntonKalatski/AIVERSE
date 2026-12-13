@@ -19,7 +19,7 @@ struct VirtualTexturePrefetchDispatch {
     std::vector<VirtualDiskPageTicket> tickets;
 };
 
-// View projection is supplied by the game/editor (any genre); this wrapper
+// View projection is supplied by the game/editor (any game); this wrapper
 // does not estimate geometry visibility or execute GPU work. It only queues
 // physical page-file reads and delegates GPU uploads to streamer.pump().
 inline VirtualTexturePrefetchDispatch prefetchVisibleVirtualPages(

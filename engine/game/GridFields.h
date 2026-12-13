@@ -61,7 +61,7 @@ public:
     void setup(Simulation& sim, GameHost& m, const Json& map);
     void tick(Simulation& sim);                                   // the "gridfields" system
     void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);                         // save states (after RtsSave's own data)
+    void io(Simulation& sim, Archive& a);                         // save states (after Save.cpp's own data)
     int addHook(int field, int32_t value, bool fall);             // Lua registration (while scripts load)
     // spread kernels of `field` succeed with chance x scale (0..1; setup only, e.g. rain over a grass fire). Not state:
     // set from the match data by every peer before the first tick.

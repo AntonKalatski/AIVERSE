@@ -1,8 +1,9 @@
-// TerraWeave opt-in forest scene host for every AIVERSE genre.
+// TerraWeave opt-in forest scene host for every game.
 // CPU placement streaming is deterministic and bounded. GPU upload and
 // draw submission use the existing Renderer3D/gfx::Device render thread.
 // Does not create one ECS entity per cosmetic tree or mutate game state.
 #pragma once
+#include "engine/world/VegetationOwnershipCatalog.h"
 
 #include "engine/render/TerraWeaveForestAdapter.h"
 #include "engine/world/AsyncChunkStream.h"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -46,6 +48,8 @@ struct ForestSceneSettings {
     bool retainLumaCasterGeometry=false;
     bool explicitRigidLod=false; // Flora tiers select authored rigid detail in all passes
     bool lumaImpostorCasters=false; // actual alpha-masked azimuth cards cast shadows
+    // Explicit authored native host ceiling (local WindRig components).
+    std::optional<float> sunVsmMaxLocalWind;
 };
 
 struct ForestSceneStats {
@@ -110,6 +114,8 @@ public:
             settings_.scatter.densityPermille > 1000 ||
             settings_.maxPendingJobs == 0 || settings_.maxPendingJobs > 8 ||
             settings_.requestsPerUpdate == 0 || settings_.requestsPerUpdate > 8 ||
+            (settings_.sunVsmMaxLocalWind&&(!std::isfinite(*settings_.sunVsmMaxLocalWind)||
+                *settings_.sunVsmMaxLocalWind<0||*settings_.sunVsmMaxLocalWind>1)) ||
             settings_.publicationsPerUpdate == 0 ||
             settings_.publicationsPerUpdate > 8)
             throw std::invalid_argument("TerraWeave forest scene settings");
@@ -148,7 +154,7 @@ public:
                     const FoliageSpecies& placement,
                     uint64_t prototypeSeed,ArborMeshSettings mesh = {8,true}) {
         ++lumaPresentationRevision_;
-        if (residentStarted_ || gpuUploaded_)
+        if (residentStarted_ || gpuUploaded_ || !finiteDomainCells_.empty())
             throw std::logic_error("TerraWeave species registry already in use");
         if (placement.id != profile.speciesId || placement.id == 0)
             throw std::invalid_argument("TerraWeave forest species ids");
@@ -197,6 +203,39 @@ public:
     // than invalidating asynchronous jobs twice for the same chunk update.
     // Both providers must retain their captured data until they are released
     // by the last pending worker job.
+    // Immutable owner partition shared by synchronous scatter and workers.
+    // Existing recruits must already belong to Forest; never silently lose them.
+    bool setVegetationOwnership(std::shared_ptr<const VegetationOwnershipCatalog> catalog){
+        if(catalog==vegetationOwnership_)return true;
+        if(catalog){
+            if(!catalog->revision())return false;
+            for(const auto& [id,plant]:recruited_){
+                (void)id;
+                if(!catalog->owns(VegetationOwner::Forest,plant.xCm,plant.zCm))return false;
+            }
+        }
+        vegetationOwnership_=std::move(catalog);invalidate();return true;
+    }
+    const std::shared_ptr<const VegetationOwnershipCatalog>& vegetationOwnership()const noexcept{return vegetationOwnership_;}
+    // Whole Forest-owned rectangles must lie in the authored finite scatter
+    // domain. Reject non-aligned groups for this bounded reference route.
+    bool coversVegetationOwnership(const VegetationOwnershipCatalog& catalog)const{
+        if(!catalog.revision()||finiteDomainCells_.empty())return false;
+        const int64_t side=settings_.chunkSizeCm;
+        for(const auto& group:catalog.groups()){
+            if(group.owner!=VegetationOwner::Forest)continue;
+            const auto& a=group.area;
+            if(a.minX%side||a.maxX%side||a.minZ%side||a.maxZ%side)return false;
+            const auto nx=(a.maxX-a.minX)/side,nz=(a.maxZ-a.minZ)/side;
+            if(nx<=0||nz<=0||uint64_t(nx)>finiteDomainCells_.size()||
+               uint64_t(nz)>finiteDomainCells_.size()||uint64_t(nx)*uint64_t(nz)>finiteDomainCells_.size())return false;
+            for(int64_t z=a.minZ/side;z<a.maxZ/side;++z)
+                for(int64_t x=a.minX/side;x<a.maxX/side;++x)
+                    if(!finiteDomainCells_.contains({x,z}))return false;
+        }
+        return true;
+    }
+
     void setLandscapeSources(HeightSource height,
                              std::shared_ptr<const FoliageExclusionMask> mask) {
         heightSource_ = std::move(height);
@@ -210,6 +249,8 @@ public:
     void invalidate() {
         ++lumaPresentationRevision_;
         patches_.clear();
+        finiteCatalog_.reset();finiteCatalogRevision_=0;
+        // Preserve any pending receipt until submission rejects its stale revision.
         ++revision_;
         if (revision_ == 0) revision_ = 1;
         // Live async jobs capture immutable configuration snapshots. Removing
@@ -228,6 +269,40 @@ public:
 #pragma GCC diagnostic pop
 #endif
         }
+    }
+
+    // Explicit finite authored planar cell domain, not the observer window.
+    // Configure after species/providers and before first stream/upload.
+    // The existing sync/async streamer shares this immutable catalog.
+    using SunVsmForestCell=std::pair<int64_t,int64_t>;
+    bool configureSunVsmFiniteDomain(const std::vector<SunVsmForestCell>& cells) {
+        if(residentStarted_||gpuUploaded_||
+           !finiteDomainCells_.empty()||cells.empty()||
+           cells.size()>kForestSunVsmMaxChunks)return false;
+        const std::set<SunVsmForestCell> domain(cells.begin(),cells.end());
+        if(domain.size()!=cells.size())return false;
+        auto catalog=buildSunVsmFiniteCatalog(domain);
+        if(!catalog)return false;
+        finiteDomainCells_=domain;finiteCatalog_=std::make_shared<const FiniteCatalog>(std::move(*catalog));
+        finiteCatalogRevision_=revision_;++lumaPresentationRevision_;
+        return true;
+    }
+
+    // Refresh after invalidate(), before streaming the new generation.
+    bool hasSunVsmFiniteDomain()const noexcept{return !finiteDomainCells_.empty();}
+    std::optional<VegetationOwnershipCatalog> buildVegetationOwnership(uint64_t revision,
+            VegetationOwnershipRect domain)const{
+        const std::vector<SunVsmForestCell> cells(finiteDomainCells_.begin(),finiteDomainCells_.end());
+        return VegetationOwnershipCatalog::fromForestCells(revision,domain,settings_.chunkSizeCm,cells);
+    }
+    bool refreshSunVsmFiniteDomain() {
+        if(finiteDomainCells_.empty()||!patches_.empty()||!asyncCatalog_.empty())return false;
+        auto catalog=buildSunVsmFiniteCatalog(finiteDomainCells_);
+        if(!catalog)return false;
+        finiteCatalog_=std::make_shared<const FiniteCatalog>(std::move(*catalog));
+        finiteCatalogRevision_=revision_;
+        if(async_)publishAsyncSnapshot();
+        ++lumaPresentationRevision_;return true;
     }
 
     // Prepare visible world chunks using globally keyed scatter.
@@ -260,6 +335,7 @@ public:
                     x + side > kWorldLimitCm - 100 ||
                     z + side > kWorldLimitCm - 100)
                     return;
+                if(!finiteDomainCells_.empty()&&!finiteDomainCells_.contains({key[0],key[1]}))return;
                 candidates.push_back({key[0],key[1]});
         });
         std::sort(candidates.begin(), candidates.end(),
@@ -279,15 +355,22 @@ public:
         }
         for (const Key& key : candidates) {
             if (patches_.contains(key)) continue;
+            if(finiteCatalog_&&finiteCatalogRevision_==revision_){
+                const auto found=finiteCatalog_->find(key);
+                if(found!=finiteCatalog_->end()){
+                    patches_.emplace(key,found->second);continue;
+                }
+            }
             const int64_t minX = key.first * side;
             const int64_t minZ = key.second * side;
             auto instances = scatter(
                 settings_.terrain, settings_.biomes, settings_.scatter,
                 {minX, minZ, minX + side, minZ + side},
                 species_, exclusions_);
-            if (heightSource_ || placementFilter_ || placementMask_) {
+            if (heightSource_ || placementFilter_ || placementMask_ || vegetationOwnership_) {
                 size_t write = 0;
                 for (auto instance : instances) {
+                    if(vegetationOwnership_&&!vegetationOwnership_->owns(VegetationOwner::Forest,instance.xCm,instance.zCm))continue;
                     if (heightSource_)
                         instance.heightCm = heightSource_(instance.xCm, instance.zCm);
                     if (int64_t(instance.heightCm) < -kWorldLimitCm ||
@@ -337,7 +420,7 @@ public:
         return adapter_.generatedRootPrototypes();
     }
     // Global, presentation-only canopy appearance. PHYSIS or a game calendar
-    // may translate its weather/season state into this genre-free POD.
+    // may translate its weather/season state into this game-independent POD.
     // Material overrides are updated once; resident scatter and async
     // generation revisions are untouched.
     void setPhenology(CanopyPhenology state) {
@@ -501,6 +584,8 @@ public:
             throw std::length_error("TerraWeave recruited sapling budget");
         std::map<ForestTreeIdentity,FoliageInstance> next;
         for(const auto& plant:plants){
+            if(vegetationOwnership_&&!vegetationOwnership_->owns(VegetationOwner::Forest,plant.xCm,plant.zCm))
+                throw std::invalid_argument("TerraWeave recruit outside Forest ownership");
             if(!plant.key || !plant.speciesId ||
                plant.habit==PlantHabit::Grass ||
                plant.scalePermille==0 || plant.scalePermille>10000 ||
@@ -706,6 +791,49 @@ public:
         adapter_.submit(renderer, batches, origin);
     }
 
+    // The host still certifies the complete scene and world/alpha epochs.
+    // Use identical origin and maxLocalWind for envelope and submission.
+    bool appendSunVsmFiniteBounds(render::SunVsmEnvelopeBuilder& envelope,
+            const gfx::Device& device,const render::wind::SceneWind& sceneWind,
+            ForestRenderOriginCm origin,float maxLocalWind) const {
+        preparedSunVsmAttempt_=true;
+        preparedSunVsmFrame_.reset();
+        auto frame=prepareSunVsmFinite(device,sceneWind,origin,maxLocalWind);
+        if(!frame)return envelope.reject();
+        for(const auto& box:frame->stableBounds)
+            if(!envelope.append(box))return false;
+        preparedSunVsmFrame_=std::move(frame);
+        return true;
+    }
+
+    bool submitSunVsmFinite(render::Renderer3D& renderer,gfx::Device& device,
+            ForestRenderOriginCm origin,float maxLocalWind) const {
+        // A prepared envelope is a one-shot receipt, scoped to this owner.
+        // Never reuse it for another device, origin, wind or publication.
+        auto frame=std::move(preparedSunVsmFrame_);
+        preparedSunVsmFrame_.reset();
+        const bool attempted=std::exchange(preparedSunVsmAttempt_,false);
+        if(!renderer.modelPacketDeviceMatches(device)){
+            renderer.rejectSunVsmCasterSource();return false;
+        }
+        if(!renderer.wantsSunVsmCasterSources()){
+            submit(renderer,origin);return false;
+        }
+        if(!frame&&!attempted)frame=prepareSunVsmFinite(device,renderer.sceneWind(),origin,maxLocalWind);
+        if(!frame||!frame->current(*this,device,renderer.sceneWind(),origin,maxLocalWind)){
+            renderer.rejectSunVsmCasterSource();submit(renderer,origin);return false;
+        }
+        // Recheck all species receipts, including currently omitted ones.
+        // This is bounded by species, not placements. Resource edits cannot
+        // silently extend the previous envelope.
+        for(const auto& [species,radius]:frame->radii){
+            const auto actual=adapter_.sunVsmFiniteSpeciesRadius(device,species,maxLocalWind);
+            if(!actual||*actual!=radius){renderer.rejectSunVsmCasterSource();submit(renderer,origin);return false;}
+        }
+        return adapter_.submitSunVsmCovered(renderer,device,frame->batches,origin,
+            frame->coverage,lumaPresentationRevision_);
+    }
+
     void releaseModels(gfx::Device& device) {
         ++lumaPresentationRevision_;
         adapter_.releaseModels(device);
@@ -726,6 +854,7 @@ public:
 
     const ForestSceneSettings& settings() const { return settings_; }
     uint64_t lumaPresentationRevision()const noexcept{return lumaPresentationRevision_;}
+    uint64_t generationRevision()const noexcept{return revision_;}
     // Must be called on the owning update thread, before destroying captured
     // terrain snapshots or callback contexts. Also called by the destructor.
     void shutdownAsync() {
@@ -750,6 +879,114 @@ public:
     const ArborForestAdapter& adapter() const { return adapter_; }
 
 private:
+    using FiniteCatalog=std::map<SunVsmForestCell,std::vector<FoliageInstance>>;
+    // Cap candidate work before invoking canonical scatter, and keep the
+    // exact raw placements once per generation, not a second generator.
+    std::optional<FiniteCatalog> buildSunVsmFiniteCatalog(
+            const std::set<SunVsmForestCell>& domain) const {
+        const int64_t side=settings_.chunkSizeCm;
+        const int64_t axis=(side+settings_.scatter.spacingCm-1)/
+            settings_.scatter.spacingCm+2;
+        if(domain.empty()||domain.size()>kForestSunVsmMaxChunks||
+           uint64_t(axis*axis)*domain.size()>kForestSunVsmMaxOccupancy)return {};
+        const auto snapshot=captureSnapshot();
+        FiniteCatalog catalog;
+        std::set<ForestSunVsmPlacementKey> identities;
+        for(const auto& key:domain){
+            const int64_t limit=kWorldLimitCm/side+1;
+            if(key.first<-limit||key.first>limit||key.second<-limit||key.second>limit)return {};
+            const int64_t x=key.first*side,z=key.second*side;
+            if(x<-kWorldLimitCm+100||z<-kWorldLimitCm+100||
+               x+side>kWorldLimitCm-100||z+side>kWorldLimitCm-100)return {};
+            auto patch=preparePatch(*snapshot,key.first,key.second);
+            if(patch.size()>kForestSunVsmMaxOccupancy-identities.size())return {};
+            for(const auto& v:patch)
+                if(!v.speciesId||!v.key||!v.scalePermille||v.scalePermille>10000||
+                   !identities.emplace(v.speciesId,v.key).second)return {};
+            catalog.emplace(key,std::move(patch));
+        }
+        return catalog;
+    }
+
+    struct FiniteSunVsmFrame {
+        ForestSunVsmCoverage coverage;
+        std::vector<render::SunVsmWorldBounds> stableBounds;
+        std::vector<FloraBatch> batches;
+        std::map<uint32_t,float> radii;
+        const gfx::Device* device=nullptr;
+        render::wind::SceneWind wind{};
+        float maxLocalWind=0;
+        bool current(const TerraWeaveForestScene& owner,const gfx::Device& d,
+                const render::wind::SceneWind& w,ForestRenderOriginCm origin,float maxWind)const{
+            return owner.gpuUploaded_&&owner.finiteCatalog_&&
+                owner.finiteCatalogRevision_==owner.revision_&&
+                coverage.publication==owner.lumaPresentationRevision_&&device==&d&&
+                coverage.origin.x==origin.x&&coverage.origin.y==origin.y&&coverage.origin.z==origin.z&&
+                maxLocalWind==maxWind&&wind.x==w.x&&wind.z==w.z&&wind.seconds==w.seconds&&
+                wind.gust==w.gust&&wind.metresPerMps==w.metresPerMps;
+        }
+    };
+    std::optional<FiniteSunVsmFrame> prepareSunVsmFinite(const gfx::Device& device,
+            const render::wind::SceneWind& sceneWind,ForestRenderOriginCm origin,
+            float maxLocalWind) const {
+        if(!gpuUploaded_||!residentStarted_||!finiteCatalog_||
+           finiteDomainCells_.empty()||finiteCatalogRevision_!=revision_||
+           finiteCatalog_->size()!=finiteDomainCells_.size()||!lumaPresentationRevision_||
+           !rootStates_.empty()||!recruited_.empty()||
+           !std::isfinite(maxLocalWind)||maxLocalWind<0||maxLocalWind>1||
+           origin.x<-kWorldLimitCm||origin.x>kWorldLimitCm||
+           origin.y<-kWorldLimitCm||origin.y>kWorldLimitCm||
+           origin.z<-kWorldLimitCm||origin.z>kWorldLimitCm)return {};
+        const auto worldWind=adapter_.sunVsmFiniteWorldWind(sceneWind);
+        if(!worldWind)return {};
+        for(const auto& [key,patch]:patches_){
+            const auto found=finiteCatalog_->find(key);
+            if(found==finiteCatalog_->end()||patch!=found->second)return {};
+        }
+        FiniteSunVsmFrame out;
+        out.coverage.publication=lumaPresentationRevision_;out.coverage.origin=origin;
+        out.device=&device;out.wind=sceneWind;out.maxLocalWind=maxLocalWind;
+        auto& radii=out.radii;
+        uint64_t chunkId=0;
+        for(const auto& [key,patch]:*finiteCatalog_){
+            ++chunkId;
+            if(patch.empty())continue;
+            ForestSunVsmChunkOccupancy chunk;chunk.chunkId=chunkId;
+            render::SunVsmWorldBounds box{{1e30f,1e30f,1e30f},{-1e30f,-1e30f,-1e30f}};
+            for(const auto& raw:patch){
+                if(raw.habit==PlantHabit::Grass)return {};
+                auto r=radii.find(raw.speciesId);
+                if(r==radii.end()){
+                    const auto radius=adapter_.sunVsmFiniteSpeciesRadius(device,raw.speciesId,maxLocalWind);
+                    if(!radius)return {};
+                    r=radii.emplace(raw.speciesId,*radius).first;
+                }
+                // Appearance and regrowth only reduce raw scale. Roots
+                // and recruits can change the centre and refuse above.
+                const float extent=r->second*float(raw.scalePermille)*.001f*1.001f+.05f;
+                const render::float3 centre{float(raw.xCm-origin.x)*.01f,
+                    float(int64_t(raw.heightCm)-origin.y)*.01f,float(raw.zCm-origin.z)*.01f};
+                const render::float3 margin{extent,extent,extent};
+                box.lo=render::min3(box.lo,centre-margin);
+                box.hi=render::max3(box.hi,centre+margin);
+                if(const auto shown=presentationInstance(raw)){
+                    if(!shown->scalePermille||shown->scalePermille>raw.scalePermille||
+                       *worldWind>double(maxLocalWind)*double(shown->scalePermille)*.001)return {};
+                    chunk.placements.emplace_back(shown->speciesId,shown->key);
+                }
+            }
+            if(!box.valid())return {};
+            out.stableBounds.push_back(box);
+            if(chunk.placements.empty())continue;
+            chunk.bounds=box;
+            if(patches_.contains(key))out.coverage.residentChunks.push_back(chunkId);
+            out.coverage.occupied.push_back(std::move(chunk));
+        }
+        out.batches=visibleBatches();
+        if(!forestSunVsmOmittedBounds(out.coverage,lumaPresentationRevision_,origin,out.batches))return {};
+        return out;
+    }
+
     static void validateQueryCenter(int64_t x,int64_t z){
         if(x<-kWorldLimitCm || x>kWorldLimitCm ||
            z<-kWorldLimitCm || z>kWorldLimitCm)
@@ -840,8 +1077,10 @@ private:
         HeightSource heightSource;
         PlacementFilter placementFilter;
         std::shared_ptr<const FoliageExclusionMask> placementMask;
+        std::shared_ptr<const VegetationOwnershipCatalog> vegetationOwnership;
         int32_t side = 0;
         uint64_t revision = 0;
+        std::shared_ptr<const FiniteCatalog> finiteCatalog;
     };
     struct PreparedPatch final : world::AsyncChunkStream::Resource {
         uint64_t revision = 0;
@@ -857,8 +1096,10 @@ private:
         snap->heightSource = heightSource_;
         snap->placementFilter = placementFilter_;
         snap->placementMask = placementMask_;
+        snap->vegetationOwnership=vegetationOwnership_;
         snap->side = settings_.chunkSizeCm;
         snap->revision = revision_;
+        if(finiteCatalogRevision_==revision_)snap->finiteCatalog=finiteCatalog_;
         return snap;
     }
     static std::vector<FoliageInstance> preparePatch(
@@ -867,9 +1108,10 @@ private:
         auto instances = scatter(s.terrain, s.biomes, s.scatter,
             {minX, minZ, minX + s.side, minZ + s.side},
             s.species, s.exclusions);
-        if (s.heightSource || s.placementFilter || s.placementMask) {
+        if (s.heightSource || s.placementFilter || s.placementMask || s.vegetationOwnership) {
             size_t write = 0;
             for (auto instance : instances) {
+                if(s.vegetationOwnership&&!s.vegetationOwnership->owns(VegetationOwner::Forest,instance.xCm,instance.zCm))continue;
                 if (s.heightSource)
                     instance.heightCm = s.heightSource(instance.xCm, instance.zCm);
                 if (int64_t(instance.heightCm) < -kWorldLimitCm ||
@@ -883,6 +1125,16 @@ private:
             instances.resize(write);
         }
         return instances;
+    }
+    void publishAsyncSnapshot() {
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+        std::atomic_store_explicit(&asyncSnapshot_,captureSnapshot(),std::memory_order_release);
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
     }
     void streamAsyncAt(ForestCameraCm camera) {
         // All catalog mutation/publication remains on the caller's update
@@ -917,7 +1169,11 @@ private:
                     if (!snap) return {};
                     auto result = std::make_shared<PreparedPatch>();
                     result->revision = snap->revision;
-                    result->instances = preparePatch(*snap, cell.x, cell.z);
+                    if(snap->finiteCatalog){
+                        const auto found=snap->finiteCatalog->find({cell.x,cell.z});
+                        if(found==snap->finiteCatalog->end())return {};
+                        result->instances=found->second;
+                    }else result->instances = preparePatch(*snap, cell.x, cell.z);
                     return result;
                 });
         }
@@ -935,6 +1191,7 @@ private:
                     minZ < -kWorldLimitCm + 100 ||
                     minX + side > kWorldLimitCm - 100 ||
                     minZ + side > kWorldLimitCm - 100)return;
+                if(!finiteDomainCells_.empty()&&!finiteDomainCells_.contains({key[0],key[1]}))return;
                 candidates.push_back({key[0],key[1]});
         });
         std::sort(candidates.begin(), candidates.end(), [cx,cz](Key a,Key b) {
@@ -987,6 +1244,11 @@ private:
 
     ForestSceneSettings settings_;
     ArborForestAdapter adapter_;
+    std::set<SunVsmForestCell> finiteDomainCells_;
+    std::shared_ptr<const FiniteCatalog> finiteCatalog_;
+    uint64_t finiteCatalogRevision_=0;
+    mutable std::optional<FiniteSunVsmFrame> preparedSunVsmFrame_;
+    mutable bool preparedSunVsmAttempt_=false;
     std::vector<FoliageSpecies> species_;
     std::set<ForestTreeIdentity> removed_;
     std::set<ForestTreeIdentity> fallen_;
@@ -1002,6 +1264,7 @@ private:
     HeightSource heightSource_;
     PlacementFilter placementFilter_;
     std::shared_ptr<const FoliageExclusionMask> placementMask_;
+    std::shared_ptr<const VegetationOwnershipCatalog> vegetationOwnership_;
     std::map<std::pair<int64_t, int64_t>, std::vector<FoliageInstance>> patches_;
     ForestCameraCm observer_;
     uint64_t revision_ = 1;

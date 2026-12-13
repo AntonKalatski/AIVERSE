@@ -1,0 +1,4 @@
+# Stage 44.5f10e3b — automatic ownership coverage and exclusions route
+
+Base a35aa62943d2729b77bc66ebadad588549b355d6.
+Bind generated potential coverage to ownership revision and exact Horizon group IDs. New automatic WorldScene overload prepares finite Forest and current Horizon together, using current bake spatial evidence and conservative omitted group bounds. Capture the ordinary whole Horizon model once, including partial groups, and exclude affected pages before completion; crossfade excludes all groups. Receipt rechecks evaluated IDs, current owner publication, device and frame. No GPU allocations or per-group mesh splitting. This is opt-in reference integration, not GameClient activation; native compiler, caster shader/depth parity, page exclusion behavior, tests and skill catalog not run. Existing unsupported material/geometry routes continue to refuse. Main unchanged.

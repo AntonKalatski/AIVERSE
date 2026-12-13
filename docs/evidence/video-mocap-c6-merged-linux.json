@@ -1,0 +1,11 @@
+{
+  "sha": "6d18c6b2eaba72cbcfb2dd5769256ab818e4b4d3",
+  "argv": [
+    "bash",
+    "-c",
+    "for t in core solve feet lift face fingers; do \"$BUILD_ROOT\"/aiverse_video_mocap_${t}_tests || exit 1; done; \"$BUILD_ROOT\"/aiverse_video_mocap_gpu_vulkan || exit 1; python3 tools/layers/check_layers.py && python3 tools/compute/check_twin_catalog.py && python3 tools/genre/check_engine_genre_free.py && python3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c6-merged-linux.log.txt",
+  "sha256": "14871ea9a4a4dc4d7b06e68850eaf3a3764ad52b212b755c63cd575cbbf2df67"
+}

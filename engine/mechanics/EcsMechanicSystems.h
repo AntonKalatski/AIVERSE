@@ -1,6 +1,6 @@
-// Genre-agnostic bridge from a World component pool to a deterministic
-// gameplay policy. Native RTS, FPS, racing, strategy and hybrid projects can
-// bind their own component types without depending on a genre GameModule.
+// Game-independent bridge from a World component pool to a deterministic
+// gameplay policy. Native projects of any kind can
+// bind their own component types without depending on a game's GameModule.
 //
 // Policies are invoked in the lead pool's stable dense order. Each callback
 // may update only its owned component and other explicitly synchronized state.
@@ -28,7 +28,7 @@ size_t eachEcsMechanic(World& world,Policy&& policy) {
 }
 
 // Installs a system into any GameModule's Simulation. The component and
-// policy types are chosen by the native game, not hardcoded to RTS or FPS.
+// policy types are chosen by the native game, not hardcoded to one game.
 // The policy signature is (Simulation&, Entity, Component&).
 template<class Component,class Policy>
 void addEcsMechanicSystem(Simulation& sim,std::string name,Policy policy) {

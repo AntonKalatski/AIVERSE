@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests
       Start  95: museum_range_content
  1/22 Test  #95: museum_range_content ....................   Passed    0.05 sec
       Start 124: rt_scene_contract

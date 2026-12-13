@@ -5,7 +5,7 @@ Commit 01ad1eaa6b5d633945adf8959f4faacb3158368b. The implementation in engine/gf
 Cross-build on macOS succeeded. From the feature worktree:
 
 ```sh
-export TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/tmp
+export TMPDIR=$BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/tmp
 x86_64-w64-mingw32-g++ -std=c++20 -Wall -Wextra -Werror -I. engine/gfx/d3d/Direct3D.cpp tests/render/direct3d_device.cpp -static -ld3dcompiler -ld3d11 -ld3d9 -luser32 -o "$TMPDIR/../direct3d_device.exe"
 x86_64-w64-mingw32-objdump -p "$TMPDIR/../direct3d_device.exe"
 ```

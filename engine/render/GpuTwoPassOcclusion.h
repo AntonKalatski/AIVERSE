@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuSceneDrawCommands.h"
 #include "../gfx/metal/MetalIndirectInstances.h"
 #include "GpuOcclusionVulkan.h"
@@ -51,15 +52,15 @@ class GpuTwoPassOcclusion {
         return s;
     }
     static const std::string& filter(){
-        static const std::string s=std::string(R"MSL(
+        static const std::string s=std::string(AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Args { uint count,instances,first; int base; uint firstInstance; };
 struct Params { float4x4 vp; uint count,levels,stride,late; uint2 extent; };
 using Pyramid=array<texture2d<float,access::read>,4>;
-)MSL")+
+)MSL"))+
             "#define HZB_PARAMS ,Pyramid pyramid\n#define HZB_DEPTH(l,q) pyramid[l].read(q).r\n"+
-            spatial::hzbHiddenMsl(spatial::HzbConvention::metalTiled())+R"MSL(
+            spatial::hzbHiddenMsl(spatial::HzbConvention::metalTiled())+AIVERSE_MSL_SOURCE(R"MSL(
 static bool hidden(device const float4* r, constant Params& u, Pyramid pyramid) {
     return hzbHidden(u.vp*float4x4(r[0],r[1],r[2],r[3]),r[4].xyz,r[5].xyz,u.extent,u.levels,pyramid);
 }
@@ -111,7 +112,7 @@ kernel void cs_main(device const float4* records [[buffer(0)]],
         for(uint k=0;k<9;++k)dst[k]=src[k];
     }
 }
-)MSL";
+)MSL");
         return s;
     }
     hybrid::DepthResources levels_;

@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-12-ecs-spatium-sphere-topology",
+  "date": "2026-12-12",
+  "system": "ecs",
+  "title": "SPATIUM: общий интерфейс сеток на сфере и геодезическая сетка",
+  "summary": "Поиск, поля и запросы на сфере теперь работают через один интерфейс сетки. Кубосфера остаётся сеткой по умолчанию, вторым вариантом стала геодезическая сетка из икосаэдра. Поиск ячейки на GPU совпадает с CPU бит в бит.",
+  "body": [
+    "Интерфейс даёт число ячеек, ячейку по направлению, центр, соседей, площадь и длину шага между соседями. Кубосфера отвечает через него без изменений, поэтому мир, рендер и редакторы работают как раньше.",
+    "Геодезическая сетка делит икосаэдр на треугольники заданной частоты: у неё 10 n² + 2 ячеек, все шестиугольные, кроме двенадцати пятиугольных, и соседи стоят почти на равном расстоянии. Это удобно, когда движение по сфере должно быть одинаковым во всех направлениях. Вся сетка строится в целых числах, поэтому одинакова на всех платформах.",
+    "Из любой сетки можно получить таблицу шагов между соседями с их длинами. По ней строят поиск пути в библиотеке навигации."
+  ],
+  "status": "done",
+  "verified": "На Linux поиск ячейки сверен с полным перебором для частот от 1 до 40 и с кубосферой на гранях 1–16; число ячеек, соседство и площади проверены (GCC, Clang, проверки памяти). GPU-поиск ячейки геодезической сетки (57742 направления, включая точки между соседями и очень длинные векторы) совпадает с CPU бит в бит на Vulkan (lavapipe) и OpenGL ES (llvmpipe).",
+  "limits": "Metal и Android не проверены. Площади ячеек считаются по плоским треугольникам, поэтому на грубых сетках их сумма меньше полной сферы. Мир и рендер по-прежнему используют только кубосферу.",
+  "branch": "spatium-stage49",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Планеты",
+      "href": "docs/planets.md"
+    }
+  ],
+  "author": "spatium",
+  "titleEn": "SPATIUM: a common sphere grid interface and a geodesic grid",
+  "summaryEn": "Searches, fields and queries on a sphere now work through one grid interface. The cube-sphere stays the default grid; the second option is a geodesic grid built from an icosahedron. GPU cell lookup matches the CPU bit for bit.",
+  "bodyEn": [
+    "The interface gives the cell count, the cell of a direction, the centre, neighbours, area and the step length between neighbours. The cube-sphere answers through it unchanged, so the world, rendering and editors work as before.",
+    "The geodesic grid subdivides the icosahedron at a chosen frequency: it has 10 n² + 2 cells, all hexagons except twelve pentagons, and neighbours sit at nearly equal distances. This suits movement on a sphere that should behave the same in every direction. The whole grid is built in integers, so it is identical on every platform.",
+    "Any grid can produce a table of steps between neighbours with their lengths. Path search in the navigation library is built on it."
+  ],
+  "verifiedEn": "On Linux the cell lookup matches full brute force for frequencies 1 to 40 and the cube-sphere on face sizes 1-16; cell counts, adjacency and areas are checked (GCC, Clang, memory checks). The GPU cell lookup of the geodesic grid (57742 directions, including points between neighbours and very long vectors) matches the CPU bit for bit on Vulkan (lavapipe) and OpenGL ES (llvmpipe).",
+  "limitsEn": "Metal and Android are not checked. Cell areas use planar triangles, so on coarse grids they sum to less than the full sphere. The world and rendering still use only the cube-sphere."
+}

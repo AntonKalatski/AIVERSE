@@ -8,7 +8,7 @@
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-2026-11-26 01:20:40.219 AiverseStudioHTML5[25792:82105721] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/bake-panel-eO6nJl/Catalog.app/Contents/Resources/studio-web
+2026-11-26 01:20:40.219 AiverseStudioHTML5[25792:82105721] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/bake-panel-eO6nJl/Catalog.app/Contents/Resources/studio-web
 2026-11-26 01:20:40.352 AiverseStudioHTML5[25792:82105721] [studio-web] served index.html (6135 bytes)
 2026-11-26 01:20:40.355 AiverseStudioHTML5[25792:82105721] [studio-web] served assets/index-km2yWDuq.js (1521169 bytes)
 2026-11-26 01:20:40.393 AiverseStudioHTML5[25792:82105721] [studio-web] top-level navigation finished: aiverse-studio://shell/index.html

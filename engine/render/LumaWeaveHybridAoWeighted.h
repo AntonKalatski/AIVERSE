@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoRays.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridAoEvidence {float distance[4];uint32_t validity[4];};
@@ -51,14 +52,14 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoWeightedBody+"}";
 }
 inline std::string hybridAoWeightedMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
 #define uvec4 uint4
 struct Evidence{float4 distance;uint4 validity;};struct Ray{float4 originMax,directionEpsilon;};struct Output{float4 visibility,bentNormal;};
 kernel void cs_main(const device Evidence* evidence [[buffer(0)]],const device Ray* rays [[buffer(1)]],const device uint4* ranges [[buffer(2)]],device Output* outputs [[buffer(3)]],constant uint4& counts [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S")+hybridAoWeightedBody+"}";
+)S"))+hybridAoWeightedBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoWeighted(gfx::Device& dev){
  if(!hybridAoComputeBackend(dev,4))return {};

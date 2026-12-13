@@ -2,7 +2,7 @@
 
 Character: published MetaHuman companion Bruce from
 https://github.com/creategamecharacters/metahuman-to-glb/tree/main/docs/5.7/characters/bruce.
-Source and five original coverage maps downloaded to KINGSTON elder-skin/source and
+Source and five original coverage maps downloaded to BUILD_VOLUME elder-skin/source and
 bruce-maps. Provenance SHA256 and adaptations in source/bruce-provenance.json.
 Repository LICENSE copied for provenance; no claim that its code MIT relicenses
 Epic character content. Local testing only, no character binaries vendored/pushed.
@@ -30,7 +30,7 @@ Body preview:
 - --preview-fixed-pose captures one idle; old diagnostic sequence cycles poses
   every72frames. Do NOT label bruce-planted-idle/bruce-body-idle.mp4 as pure idle.
 
-PASS builds Creator/Studio on KINGSTON: build-weightshift.log/build-fixed-idle.log.
+PASS builds Creator/Studio on BUILD_VOLUME: build-weightshift.log/build-fixed-idle.log.
 PASS wardrobe native test extended with moving spine/hand, periodic quaternion
 endpoints, complete-leg weight shift + planted ankle assertions at5phases.
 Initial test failed canonical spine suffix recognition; fixed then PASS.
@@ -40,7 +40,7 @@ appearance test PASS. No live GUI/Vulkan/mobile/CI/performance benchmark.
 Captures: bruce-reviewed-close42frames portrait light, reviewed PNG0/41 open/blink;
 bruce-continuous-idle144frames relaxed fixed pose/catalog light,6seconds24fps;
 57headCommands,52colour/shadow, AA2passes, pipelineFailures0.
-All under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/.
+All under $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/.
 Final deliverable video: bruce-continuous-body-idle.mp4; final stills
 bruce-continuous-full.png and bruce-skin-reviewed.png. Earlier baseline ignored
 coverage and eye shell: visibly failed. Python parallel download first failed

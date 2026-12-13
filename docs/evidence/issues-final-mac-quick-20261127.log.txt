@@ -1,9 +1,9 @@
-AIVERSE tests | commit=d88e86901 | build=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-104358-53876
+AIVERSE tests | commit=d88e86901 | build=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-104358-53876
 
 ========== ctest ==========
-Command: ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick --config Debug --no-tests=error --output-on-failure --parallel 2 --output-junit /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-104358-53876/ctest.xml
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Command: ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick --config Debug --no-tests=error --output-on-failure --parallel 2 --output-junit $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-104358-53876/ctest.xml
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
         Start 118: aiverse_net_tests
         Start 293: skill_library_isolation
   1/553 Test #293: skill_library_isolation .........................   Passed   93.47 sec
@@ -1163,5 +1163,5 @@ PASS ctest
 
 ========== SUMMARY ==========
 Passed stages: 1 | Failed stages: 0
-Logs: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-104358-53876
+Logs: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-104358-53876
 PASS: all selected test stages

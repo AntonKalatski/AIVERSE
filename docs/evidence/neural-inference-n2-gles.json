@@ -1,0 +1,9 @@
+{
+  "sha": "5336067c5ec301d69d3428951bb2d77abe556149",
+  "argv": [
+    "/tmp/bn/aiverse_compute_gpu_gles"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/neural-inference-n2-gles.log.txt",
+  "sha256": "649f71b1afb90a82a6d0b282a4b1fa145a633dec2afc0e5c464c1a01d55dd80f"
+}

@@ -6,7 +6,7 @@ The stage reconciles the TerraWeave clipmap and checked terrain/model receiver p
 
 ## Verification on Apple M3 Ultra
 
-The focused build used `/Volumes/KINGSTON/AIVERSE-builds/pr276-terra-overlay`. The final CTest run passed 4/4 in 43.82 seconds.
+The focused build used `$BUILD_VOLUME/AIVERSE-builds/pr276-terra-overlay`. The final CTest run passed 4/4 in 43.82 seconds.
 
 | Test | Result |
 | --- | --- |
@@ -25,4 +25,4 @@ The integrator owns the merged-tree Mac quick gate after adding #275 and the oth
 
 ## Vulkan terrain shader portability
 
-Stage `384dddaf5e3a775d46f6131f677b1fa400ac8768` splits the terrain shader at the helper for local relief axes. The former 21,217-byte raw literal exceeded the Microsoft C++ compiler limit of 16,380 bytes. The repository-wide check now reports zero oversized pieces. Two C++ probes emitted the complete GLSL before and after the edit. The files compared byte for byte and both have SHA-256 `e86f58747a90927376498aea72daf81aedb0540f2408d0a09097004a4b764c15`. Inputs and logs are under `/Volumes/KINGSTON/AIVERSE-builds/macro-terra-msvc-strings`. The limit check ran on macOS; a native Windows compiler run remains separate.
+Stage `384dddaf5e3a775d46f6131f677b1fa400ac8768` splits the terrain shader at the helper for local relief axes. The former 21,217-byte raw literal exceeded the Microsoft C++ compiler limit of 16,380 bytes. The repository-wide check now reports zero oversized pieces. Two C++ probes emitted the complete GLSL before and after the edit. The files compared byte for byte and both have SHA-256 `e86f58747a90927376498aea72daf81aedb0540f2408d0a09097004a4b764c15`. Inputs and logs are under `$BUILD_VOLUME/AIVERSE-builds/macro-terra-msvc-strings`. The limit check ran on macOS; a native Windows compiler run remains separate.

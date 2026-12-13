@@ -1,6 +1,6 @@
 // AIVERSE LENS: camera-only capture views. Supports six 2D cube faces,
 // stereo pairs, planar reflections and linked portals without requiring
-// a genre module or mutating ECS. All targets are ordinary RHI textures.
+// a game module or mutating ECS. All targets are ordinary RHI textures.
 // Cubemap packing, CPU readback and file export are separate layers.
 #pragma once
 #include "CameraRig.h"

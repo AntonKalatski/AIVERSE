@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125",
+    "$BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125",
     "-R",
     "^studio_session$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/model-triplanar-studio.log.txt",
-  "sha256": "94fcc9b712ba485ef8d18a018126b2e2361f70cea2fba27f90309afa5131b3c2"
+  "sha256": "0d86b8fcb00e535dc8290aa3c157ab09d384ef5780723f430aeeb904cf664cce"
 }

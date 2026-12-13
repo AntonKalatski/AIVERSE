@@ -1,0 +1,17 @@
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+[render] slow frame: 1404.0 ms CPU in render/resolve: main.opaqueMeshes 1343.2 | main.gbufferModels 36.2 | main.overlays 13.9 | post 10.6
+splat parity n=1 view=0: visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1: visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0: visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1: visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0: visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1: visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat render gpu (GPU path): covered=80237 px, PSNR=46.72 dB, max diff=11, >8: 12 px, >32: 0 px
+splat render cpu (CPU path): covered=80237 px, PSNR=46.72 dB, max diff=11, >8: 12 px, >32: 0 px
+splat render gpu-occluded (GPU path): covered=69190 px, PSNR=47.40 dB, max diff=11, >8: 11 px, >32: 0 px
+splat render PASS
+splat GPU projection + sort parity PASS
+splat scene LDR: box px (240,174) rgb 242 72 57; sphere-top px (240,89) rgb 147 225 178
+splat scene HDR: box px (240,174) rgb 243 80 63; sphere-top px (240,89) rgb 147 226 176
+splat scene frame PASS

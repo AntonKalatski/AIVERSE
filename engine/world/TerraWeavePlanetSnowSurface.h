@@ -1,6 +1,6 @@
 #pragma once
 // Derived, immutable planetary snow-top surface. Canonical terrain remains
-// untouched. CubeSphere corner aliases get identical radial displacement;
+// untouched. spatial::CubeSphere corner aliases get identical radial displacement;
 // this is geometric smoothing, NOT a redistribution of authoritative snow.
 #include "PhysisPlanetSnowBridge.h"
 #include "PlanetSnowFineMeshSet.h"

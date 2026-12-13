@@ -87,13 +87,17 @@ inline const char* kShaftsPre = R"(
     RETURN(vec4(c * (m * fall), 1.0));
 )";
 
-// Radial blur towards the sun. p0 = samples, length (0..1), decay, weight; sun.xy = sun (texture uv).
+// Radial blur towards the sun. p0 = samples, length (0..1), decay, weight; sun.xy = sun (texture uv);
+// px.xy = target texel. Each pixel starts its march at its own fraction of a step (interleaved gradient noise),
+// so a long path with uniform steps gives fine noise instead of discrete copies of the mask (#477).
 inline const char* kShafts = R"(
     vec2 uv = TUV(s);
     vec2 delta = (uv - sun.xy) * (p0.y / p0.x);
+    vec2 pix = floor(s / px.xy);
+    float jitter = fract(52.9829189 * fract(dot(pix, vec2(0.06711056, 0.00583715))));
     vec3 acc = vec3(0.0);
     float illum = 1.0;
-    vec2 q = uv;
+    vec2 q = uv + delta * jitter;
     for (int i = 0; i < 64; i++) {
         if (float(i) >= p0.x) break;
         q -= delta;

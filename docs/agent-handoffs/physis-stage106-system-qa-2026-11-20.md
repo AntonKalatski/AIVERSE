@@ -9,7 +9,7 @@ Report: [PHYSIS system QA](../qa/physis-system-2026-11-20.md).
 
 ## Scope and compatibility
 
-User requested checking the whole PHYSIS system; all builds must use KINGSTON.
+User requested checking the whole PHYSIS system; all builds must use BUILD_VOLUME.
 This is a QA/documentation stage, not an implementation or merge. No product
 source, tests, public API, persistence schemas, wire formats or defaults changed.
 The prior structured-fog branch and main remain untouched.
@@ -19,8 +19,8 @@ continuation link in Stage105. No unverified code fix is claimed.
 ## Executed evidence
 
 All products, logs, compiler TMPDIR/module cache and temporary reproduction
-are under `/Volumes/KINGSTON/AIVERSE-builds/physis-system-qa`.
-Source checkout: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/physis-system-qa`.
+are under `$BUILD_VOLUME/AIVERSE-builds/physis-system-qa`.
+Source checkout: `$HOME/Projects/AIVERSE/.worktrees/physis-system-qa`.
 Platform: macOS 15.6 arm64 host, AppleClang 17; CMake emitted x86_64 binaries
 executed through Rosetta. Debug with assertions enabled.
 
@@ -29,7 +29,7 @@ executed through Rosetta. Debug with assertions enabled.
 - Extracted all 32 `aiverse_physis_*` executable targets from root CMake,
   saved `targets.json`, built with `cmake --build .../build --parallel 4 --target`
   followed by that list: PASS, exit 0, no compiler warnings/errors in `build.log`.
-- `./run-tests.sh --quick --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build --filter '^physis_'`:
+- `./run-tests.sh --quick --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build --filter '^physis_'`:
   **32/32 PASS, 0 failures, 14.77 s**. Includes Box3D/TerraWeave actual fall
   integration, NEREID contacts, stress/outbox/host, sky, MapDoc authoring,
   save/rollback/COW, real loopback WebSocket, and POSIX process-kill recovery.
@@ -45,7 +45,7 @@ executed through Rosetta. Debug with assertions enabled.
   interactions or screenshot PASS. Stopped only the verified QA executable
   with SIGTERM (exit 143 is deliberate cleanup). User editor preferences and
   project registry restored from a local private backup; backup removed.
-  Automatic review rejected exporting those private settings onto KINGSTON;
+  Automatic review rejected exporting those private settings onto BUILD_VOLUME;
   a safer local backup was approved instead. No private settings exported.
 - CI: NOT CHECKED/NOT RUN for this QA branch; no CI URL or green claim.
   Historical Stage104 178/178 results belong to their recorded older SHA.
@@ -68,7 +68,7 @@ executed through Rosetta. Debug with assertions enabled.
 
 Next implementation stage, if requested: reject non-string provided floodMode,
 cover it in existing config tests, update/derive full script+CI targets, run
-focused verification on KINGSTON and append separate implementation/handoff
+focused verification on BUILD_VOLUME and append separate implementation/handoff
 commits. On an unlocked Mac complete demo tick, authoring gizmo/Undo and live
 host GUI scenarios. Product fixes were outside this QA-only request.
 
@@ -80,4 +80,4 @@ integration. No production-readiness or cross-platform determinism claim.
 
 ## 2026-11-20 continuation — fixes
 
-User-authorized implementation `07b930463f1d2c8c4a497a472d5b229f02e4a735` resolves both findings. Validation: 30/30 headless + 2/2 authoring PASS on KINGSTON; CI target set matches the headless CTest graph. See [Stage107](physis-stage107-qa-fixes-2026-11-20.md). Historical GUI blockage remains unverified.
+User-authorized implementation `07b930463f1d2c8c4a497a472d5b229f02e4a735` resolves both findings. Validation: 30/30 headless + 2/2 authoring PASS on BUILD_VOLUME; CI target set matches the headless CTest graph. See [Stage107](physis-stage107-qa-fixes-2026-11-20.md). Historical GUI blockage remains unverified.

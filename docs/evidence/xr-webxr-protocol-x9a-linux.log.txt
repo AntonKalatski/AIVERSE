@@ -1,0 +1,3 @@
+webxr pack: layout, flags, select state, hand joints, AR planes, light, stable ids passed
+WebXR protocol: controller mapping, hand joints + palm, gaze/screen pointers, InputFlow, AR planes, light, ArSession backend, anchors, malformed input passed
+WebXR protocol: controller mapping, hand joints + palm, gaze/screen pointers, InputFlow, AR planes, light, ArSession backend, anchors, malformed input passed

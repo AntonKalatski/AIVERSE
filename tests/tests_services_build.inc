@@ -1,6 +1,7 @@
 // ---------------- aiversebuild plugin step for iOS (agent-sdk-plugins): Info.plist keys, SKAdNetworkItems, Podfile.
 // The Xcode project itself is only generated on a Mac; this checks what aiversebuild writes for it.
 #include "tools/aiversebuild/Plugins.h"
+#include "tools/aiversebuild/BridgeNetwork.h"
 
 namespace {
 std::string readText(const std::filesystem::path& p) { std::ifstream f(p, std::ios::binary); std::stringstream ss; ss << f.rdbuf(); return ss.str(); }
@@ -60,7 +61,47 @@ TEST(aiversebuild_ios_sdk_plugins_plist_and_skadnetwork) {
     fs::remove_all(out);
 }
 
+// game.json "voice" (voice chat) adds the microphone permission: Info.plist text on iOS/macOS, RECORD_AUDIO on Android.
+TEST(aiversebuild_voice_microphone_permission) {
+    namespace fs = std::filesystem;
+    const fs::path engine = AIVERSE_SOURCE_DIR;
+    const fs::path out = fs::temp_directory_path() / "aiverse_voice_permission";
+    fs::remove_all(out);
+    fs::create_directories(out / "project");
+    const std::string game = R"({"voice": {"microphoneReason": "Talk & plan <together>"}})";
+    for (const char* platform : {"ios", "macos"}) {
+        build::PluginSet set = build::loadPlugins(engine, out / "project", game, platform, "");
+        CHECK(set.voice);
+        const std::string cm = readText(build::writePluginsCMake(set, out / platform));
+        CHECK(countOf(cm, "<key>NSMicrophoneUsageDescription</key><string>Talk &amp; plan &lt;together&gt;</string>") == 1);
+    }
+    const auto android = build::androidPlaceholders(build::loadPlugins(engine, out / "project", game, "android", ""));
+    CHECK(android.at("@PLUGIN_MANIFEST_ROOT@").find("android.permission.RECORD_AUDIO") != std::string::npos);
+    // "voice": true uses the default prompt; absent or disabled adds nothing.
+    build::PluginSet dflt = build::loadPlugins(engine, out / "project", R"({"voice": true})", "ios", "");
+    CHECK(readText(build::writePluginsCMake(dflt, out / "d")).find(build::kDefaultMicrophoneReason) != std::string::npos);
+    for (const char* g : {"{}", R"({"voice": {"enabled": false}})", R"({"voice": false})"}) {
+        build::PluginSet none = build::loadPlugins(engine, out / "project", g, "ios", "");
+        CHECK(!none.voice && readText(build::writePluginsCMake(none, out / "n")).find("NSMicrophoneUsageDescription") == std::string::npos);
+        CHECK(build::androidPlaceholders(build::loadPlugins(engine, out / "project", g, "android", "")).at("@PLUGIN_MANIFEST_ROOT@").find("RECORD_AUDIO") == std::string::npos);
+    }
+    fs::remove_all(out);
+}
+
 // Every folder exportSources copies (iOS / Android exports) must exist: copyTree fails on a missing one.
+// The Visual Studio path of buildWindows ships what the game runs with (exe, plugin runtime, notices, content), as the
+// MinGW path does, not the whole build/<Config> folder with every engine .lib and exes of earlier game names.
+TEST(aiversebuild_windows_output_is_runtime_only) {
+    const std::string code = readText(std::filesystem::path(AIVERSE_SOURCE_DIR) / "tools" / "aiversebuild" / "main.cpp");
+    const size_t from = code.find("void buildWindows("), to = code.find("void buildLinux(");
+    CHECK(from != std::string::npos && to != std::string::npos && from < to);
+    if (from == std::string::npos || to == std::string::npos || from >= to) return;
+    const std::string body = code.substr(from, to - from);
+    CHECK(countOf(body, "copyDir(dir, out / g.exe)") == 0);
+    CHECK(countOf(body, "copyPluginRuntime(o, \"windows\", out / g.exe)") == 2);
+    CHECK(countOf(body, "placeContent(o, out / g.exe / \"content\")") == 2);
+}
+
 TEST(aiversebuild_export_sources_folders_exist) {
     namespace fs = std::filesystem;
     const fs::path engine = AIVERSE_SOURCE_DIR;
@@ -77,4 +118,46 @@ TEST(aiversebuild_export_sources_folders_exist) {
         CHECK(fs::is_directory(engine / dir));
     }
     CHECK(dirs >= 4);
+}
+
+// The Visual Studio build of a game compiles in parallel: MultiToolTask with a global cl.exe cap, -j, and no
+// MSBuild worker nodes or idle PDB server left behind. Both the native Windows build and the exported build.bat.
+TEST(aiversebuild_windows_build_is_parallel) {
+    const std::string code = readText(std::filesystem::path(AIVERSE_SOURCE_DIR) / "tools" / "aiversebuild" / "main.cpp");
+    const size_t from = code.find("void buildWindows("), to = code.find("void buildLinux(");
+    CHECK(from != std::string::npos && to != std::string::npos && from < to);
+    if (from == std::string::npos || to == std::string::npos || from >= to) return;
+    const std::string body = code.substr(from, to - from);
+    auto count = [&](const std::string& s) {
+        size_t n = 0;
+        for (size_t p = body.find(s); p != std::string::npos; p = body.find(s, p + 1)) ++n;
+        return n;
+    };
+    CHECK(count("CMAKE_VS_GLOBALS=UseMultiToolTask=true;EnforceProcessCountAcrossBuilds=true") == 2);
+    CHECK(count("/p:CL_MPCount=") == 2);
+    CHECK(count("MSBUILDDISABLENODEREUSE") == 2);
+    CHECK(count("_MSPDBSRV_=-shutdowntime 30") == 1 && count("\"_MSPDBSRV_\", \"-shutdowntime 30\"") == 1);
+    CHECK(body.find("msvcCompileJobs(o)") != std::string::npos);
+    CHECK(body.find("-j %NUMBER_OF_PROCESSORS%") != std::string::npos);
+}
+
+// Android's resource merger refuses an XML comment containing "--" (Mac report 2026-12-13: --markup Debug APK failed
+// in :app:mergeDebugResources). The network security config aiversebuild writes must stay valid XML.
+TEST(aiversebuild_bridge_network_xml_is_valid_for_android) {
+    for (bool release : {false, true}) {
+        const std::string x = aiverse::build::bridgeNetworkSecurityXml(release);
+        size_t at = 0;
+        while ((at = x.find("<!--", at)) != std::string::npos) {
+            const size_t end = x.find("-->", at + 4);
+            CHECK(end != std::string::npos);
+            if (end == std::string::npos) break;
+            CHECK(x.substr(at + 4, end - at - 4).find("--") == std::string::npos);
+            at = end + 3;
+        }
+        CHECK(x.rfind("<?xml", 0) == 0);
+        CHECK(x.find("@raw/aiverse_bridge_ca") != std::string::npos);
+        CHECK(x.find("src=\"system\"") != std::string::npos);
+        CHECK(x.find(release ? "<base-config>" : "<debug-overrides>") != std::string::npos);
+        CHECK(x.find(release ? "debug-overrides" : "base-config") == std::string::npos);
+    }
 }

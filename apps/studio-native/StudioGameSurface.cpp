@@ -1,3 +1,4 @@
+#include "engine/compute/ComputeReport.h"
 #include "aiverselib/world/EvolveVisualization.h"
 #include "engine/world/TerraWeaveEcsAuthority.h"
 #include "engine/world/TerraWeaveForestEcology.h"
@@ -1109,6 +1110,19 @@ Json StudioGameSurface::aiDataset(const std::string& epoch,uint32_t expectedTick
     auto out=lib::exportAiTrainingCapture(*sim);
     out.set("epoch",Json::string(epoch));return out;
 }
+Json StudioGameSurface::computeProfile(const std::string& action,const std::string& twin,const std::string& mode,uint32_t frames) {
+    compute::ComputeRuntime* rt=host_?host_->computeRuntime():nullptr;
+    if(action!="status"){
+        if(!rt||!canControl())throw std::runtime_error("Compute profiling requires a controllable local match");
+        compute::applyComputeAction(*rt,action,twin,mode,frames);
+    }
+    Json out=compute::computeReportJson(rt);
+    out.set("epoch",Json::string(std::to_string(runtimeEpoch_)));
+    out.set("controllable",Json::fromBool(rt&&canControl()));
+    if(!rt)out.set("reason",Json::string(host_&&host_->active()?"The match has not started yet":"Start a local match"));
+    return out;
+}
+
 Json StudioGameSurface::profile(const std::string& action,uint32_t steps) {
     Json out=Json::object();
     out.set("epoch",Json::string(std::to_string(runtimeEpoch_)));

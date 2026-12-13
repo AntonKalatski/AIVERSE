@@ -1,7 +1,7 @@
 // PHYSIS automatic install from data (2026-11-22).
 //
 // Simulation::setup calls this after GameModule::setup and before the
-// persistence registry is sealed, for EVERY game module (no genre switch).
+// persistence registry is sealed, for EVERY game module (no game-specific switch).
 // A map with an enabled "physis" block now runs the nature simulation in
 // every host that builds a Simulation from it — client, headless, server,
 // editor play-test — so lockstep peers and replays agree.

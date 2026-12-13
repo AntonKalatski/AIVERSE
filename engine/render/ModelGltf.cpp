@@ -10,6 +10,8 @@
 // cameras. Light descriptions (KHR_lights_punctual) are preserved for scene consumers. Compressed geometry / textures (Draco, meshopt, KTX2, WebP) are an error when
 // required and skipped otherwise.
 #include "Model.h"
+#include "engine/core/WorkerPool.h"
+#include "../data/Base64.h"
 #include "LightmapUv.h"
 #include "Subsurface.h"
 #include "MacroNormalBake.h"
@@ -52,28 +54,7 @@ std::string urlDecode(const std::string& s) {
 }
 
 bool base64(const std::string& in, size_t start, std::string& out) {
-    static int8_t table[256];
-    static bool init = false;
-    if (!init) {
-        std::memset(table, -1, sizeof table);
-        const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; i < 64; ++i) table[uint8_t(a[i])] = int8_t(i);
-        table[uint8_t('-')] = 62; table[uint8_t('_')] = 63;
-        init = true;
-    }
-    uint32_t acc = 0; int bits = 0;
-    out.clear();
-    out.reserve((in.size() - start) * 3 / 4);
-    for (size_t i = start; i < in.size(); ++i) {
-        const uint8_t c = uint8_t(in[i]);
-        if (c == '=') break;
-        if (c == '\n' || c == '\r' || c == ' ') continue;
-        if (table[c] < 0) return false;
-        acc = (acc << 6) | uint32_t(table[c]);
-        bits += 6;
-        if (bits >= 8) { bits -= 8; out += char((acc >> bits) & 0xff); }
-    }
-    return true;
+    return data::base64DecodeLenient(std::string_view(in).substr(start), out, /*skipWhitespace=*/true);
 }
 
 // Decompose a column-major TRS matrix (glTF guarantees no shear / projection).
@@ -157,7 +138,7 @@ private:
         for (const auto& e : doc_["extensionsRequired"].items())
             if (!supported.count(e.str())) fail("required extension " + e.str() + " is not supported (re-export without it" +
                 std::string(e.str() == "KHR_draco_mesh_compression" ? " or decode it offline: tools/vivid-dna-import/decompress_draco.cjs)" : ")"));
-        // optional refinements that don't change how a model reads in an RTS view (assimp's exporter
+        // optional refinements that don't change how a model reads in an unit view (assimp's exporter
         // writes the first three for every material): ignored without a warning
         static const std::set<std::string> quiet = {"KHR_materials_specular", "KHR_materials_ior", "FB_ngon_encoding",
                                                     "KHR_materials_volume", "KHR_materials_sheen", "KHR_materials_clearcoat"};
@@ -306,10 +287,7 @@ private:
         std::atomic<size_t> next{0};
         const unsigned workers = std::max(1u, std::min<unsigned>(unsigned(sources.size()), std::min(8u, std::thread::hardware_concurrency())));
         auto run = [&] { for (size_t i; (i = next.fetch_add(1)) < slots.size();) if (slots[i].bytesOk) slots[i].ok = decodeImage(slots[i].bytes, slots[i].img); };
-        std::vector<std::thread> pool;
-        for (unsigned w = 1; w < workers; ++w) pool.emplace_back(run);
-        run();
-        for (auto& t : pool) t.join();
+        runOnThreads(workers, [&](size_t) { run(); });
         for (size_t i = 0; i < sources.size(); ++i) {
             if (slots[i].ok) decoded.emplace(sources[i], std::move(slots[i].img));
             // failures fall through to the sequential path, which reports them exactly as before
@@ -728,7 +706,7 @@ private:
         // LOD meshes are not scene nodes; inherit the base skin so they retain palettes.
         for (const auto& n : model_->nodes) if (n.mesh >= 0 && n.mesh < int(meshes.size()) && n.skin >= 0) {
             const Json& meta=meshes[size_t(n.mesh)]["extras"];
-            // Preferred genre-neutral format: extras.aiverseLods.
+            // Preferred game-independent format: extras.aiverseLods.
             // Legacy extras.rtsLods remains readable for old assets.
             const Json& levels=meta.has("aiverseLods")
                 ?meta["aiverseLods"]:meta["rtsLods"];

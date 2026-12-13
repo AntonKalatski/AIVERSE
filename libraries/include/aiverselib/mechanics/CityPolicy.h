@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
-// city-policy: city-builder economy and politics (SimCity / Cities: Skylines / Tropico style).
+// city-policy: city-builder economy and politics.
 // - Zoning: lots with zone type (residential, commercial, industrial, office) and density; demand per zone from jobs,
 //   workers and goods; lots grow or shrink one level per review when demand and land value allow, empty lots get built.
 // - Households and businesses on lots (aggregated counts, not individual agents): residents, workers, income class.

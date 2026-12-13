@@ -1,6 +1,6 @@
 Native editor executable present
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
     Start  28: macro_material
 1/4 Test  #28: macro_material ..........................   Passed    1.47 sec
     Start 368: macro_renderer_materials_metal
@@ -93,7 +93,7 @@ NOTE: authoring and GPU validation still need dedicated per-system tests.
 [100%] Built target aiverse_runtime
 [100%] Built target aiverse_client_runtime
 [100%] Built target aiverse_macro_renderer_materials_metal
-AIVERSE tests | commit=34658b521 | build=/Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests | report=/Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-214526-91120
+AIVERSE tests | commit=34658b521 | build=$BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests | report=$BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-214526-91120
 PASS configure
 PASS build
 100% tests passed, 0 tests failed out of 629

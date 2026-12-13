@@ -1,6 +1,6 @@
 // A persistent city on an authoritative server (docs/city-server.md).
 //
-// The server runs the one simulation of the city (an GameCore project with top-down heroes). A client never runs
+// The server runs the one simulation of the city (an GameCore project with directly controlled heroes). A client never runs
 // it: it sends its hero's commands and receives what is near its hero — the entities within `radius` cells, the
 // incidents that happened in view, and its own account. Background life that nobody touched may be simulated by
 // the client itself (Replicate::Involved sends only the players, what they drive and what an incident involves).

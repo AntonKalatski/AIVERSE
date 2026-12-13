@@ -26,7 +26,7 @@ Files:
 - \`engine/platform/input/EnhancedInputCore.h\`: header-only pure C++20 core, target \`AIVERSE::lib_input\` / native \`aiverse_native_use_libraries(target input)\`.
 - \`engine/platform/EnhancedInputAdapter.h\`: OS event and gamepad conversion; requires platform hosting.
 - \`engine/platform/EnhancedInputConfig.h\`: strict JSON action assets and per-user rebinding profiles; requires the engine \`Json\` type, so native modules link engine interfaces if they need it.
-- \`apps/fps/client.cpp\`: FPS reference use; maps action state to the unchanged \`fps::Input\` command.
+- \`apps/actor/client.cpp\`: FPS reference use; maps action state to the unchanged \`fps::Input\` command.
 - \`docs/enhanced-input-agent-handoff.md\`: stage-by-stage implementation and continuation record; **read this before modifying**.
 
 ## Unified conditional consumption and deep chord dependencies (Stage 54)
@@ -98,7 +98,7 @@ all bits when gameplay keyboard input is disabled for a presentation frame.
 Semantic InputFlow Actions remain the preferred path; never feed
 `keys_` directly into deterministic ECS simulation.
 
-The focused `enhanced_rts_input_tests.cpp` scenario is authored but not
+The focused `enhanced_units_input_tests.cpp` scenario is authored but not
 executed. Validate real editor-hosted focus and text input in the later
 GUI smoke pass. The separate direct editor GameWindow still uses
 physical mouse-button lookup for Select/Command and does not execute all
@@ -334,9 +334,9 @@ Use \`platform::enhanced_config::readProfile\`, \`applyProfile\`, \`writeProfile
 
 Run:
 \`\`\`bash
-cmake -S tests/libraries -B /tmp/aiverse-input-tests -DCMAKE_BUILD_TYPE=Debug
-cmake --build /tmp/aiverse-input-tests --target aiverse_enhanced_input_tests aiverse_enhanced_input_adapter_tests aiverse_enhanced_input_config_tests
-ctest --test-dir /tmp/aiverse-input-tests --output-on-failure -R 'library_enhanced_input'
+cmake -S tests/libraries -B $BUILD_ROOT/input-tests -DCMAKE_BUILD_TYPE=Debug
+cmake --build $BUILD_ROOT/input-tests --target aiverse_enhanced_input_tests aiverse_enhanced_input_adapter_tests aiverse_enhanced_input_config_tests
+ctest --test-dir $BUILD_ROOT/input-tests --output-on-failure -R 'library_enhanced_input'
 python3 tools/libraries/catalog.py check
 python3 tests/libraries/native_consumer.py
 \`\`\`
@@ -355,7 +355,7 @@ Capture temporarily suppresses global editor shortcuts (e.g. F5) and cancels whe
 
 ## RTS client integration
 
-The generic RTS client uses `apps/client/ClientInputRouting.h` for `AttackMove`, `Patrol`, `Repair`, `Reclaim`, `Stop`, `Hold` and `FocusCamera`. Each action resolves from `RTS.Gameplay` Mapping Context; optional project `input/actions.json` overrides the complete default shortcut set, as in FPS. RmlUi/Modal capture runs first and semantic shortcuts cannot pass through captured UI. Scripted command hotkeys retain first refusal, followed by semantic Actions -> existing `issue(Command)` calls. Numeric control groups and client pointer gestures remain backward-compatible.
+The generic RTS client uses `apps/client/ClientInputRouting.h` for `AttackMove`, `Patrol`, `Repair`, `Reclaim`, `Stop`, `Hold` and `FocusCamera`. Each action resolves from `Units.Gameplay` Mapping Context; optional project `input/actions.json` overrides the complete default shortcut set, as in FPS. RmlUi/Modal capture runs first and semantic shortcuts cannot pass through captured UI. Scripted command hotkeys retain first refusal, followed by semantic Actions -> existing `issue(Command)` calls. Numeric control groups and client pointer gestures remain backward-compatible.
 
 ## In-game input rebinding (FPS example)
 
@@ -363,7 +363,7 @@ Press **F10** while playing the FPS sample to open Input Settings and release po
 
 ## Complete default mapping presets
 
-The shared engine header `engine/platform/EnhancedInputPresets.h` provides `enhanced_presets::fpsReference()` and `rtsReference()`, returning editable full assets with stable mapping IDs. Both reference clients use these presets, and **Logic → Input Actions → Use FPS defaults / Use RTS defaults** fills the editor buffer with the corresponding complete scheme. Save to write `<project>/input/actions.json`. Existing user rebinding profiles continue to apply by mapping ID. Avoid removing/reordering mapping IDs in a published project without planning a profile migration.
+The shared engine header `engine/platform/EnhancedInputPresets.h` provides `enhanced_presets::characterReference()` and `unitsReference()`, returning editable full assets with stable mapping IDs. Both reference clients use these presets, and **Logic → Input Actions → Use FPS defaults / Use RTS defaults** fills the editor buffer with the corresponding complete scheme. Save to write `<project>/input/actions.json`. Existing user rebinding profiles continue to apply by mapping ID. Avoid removing/reordering mapping IDs in a published project without planning a profile migration.
 
 ## Mobile touch controls
 
@@ -383,7 +383,7 @@ The platform adapter also exposes gesture channels under `Device::Touch`, `devic
 
 ### RTS camera Actions
 
-Default RTS mapping includes `RTS.Camera` context with `CameraPan` (arrow keys) and `IdleCameraPan` (WASD when there is no unit selection). Both actions are Axis2D and do not consume the underlying key, so other RTS hotkeys continue to work. Arrow and WASD input are combined with edge scrolling and legacy gamepad camera pan in the presentation layer, and never written directly to ECS. Set `game.json.edgeScroll` to tune the desktop pointer zone (`zonePx`), dwell time (`delaySeconds`) and relative speed (`speed`). Old `RTS.Gameplay` mapping IDs remain stable.
+Default RTS mapping includes `Units.Camera` context with `CameraPan` (arrow keys) and `IdleCameraPan` (WASD when there is no unit selection). Both actions are Axis2D and do not consume the underlying key, so other RTS hotkeys continue to work. Arrow and WASD input are combined with edge scrolling and legacy gamepad camera pan in the presentation layer, and never written directly to ECS. Set `game.json.edgeScroll` to tune the desktop pointer zone (`zonePx`), dwell time (`delaySeconds`) and relative speed (`speed`). Old `Units.Gameplay` mapping IDs remain stable.
 
 ### Editor GameWindow camera bindings
 
@@ -395,7 +395,7 @@ In the editor's direct RTS play-test, the Game window uses the same semantic `Ca
 
 ### RTS pointer Actions and camera zoom
 
-Default `RTS.Pointer` context provides `Select` (left click), `Command` (right click) and `CameraZoom` (mouse wheel Y). The generic RTS client now evaluates these through the normalized input adapter after RmlUi pointer ownership has been decided; its zoom uses the semantic Axis1D value. Drag selection, smart orders, touch ownership, garrison gestures and authored scripts remain their existing high-level handlers. The pointer context has non-consuming bindings so shared RTS mechanics can coexist with the new Actions.
+Default `Units.Pointer` context provides `Select` (left click), `Command` (right click) and `CameraZoom` (mouse wheel Y). The generic RTS client now evaluates these through the normalized input adapter after RmlUi pointer ownership has been decided; its zoom uses the semantic Axis1D value. Drag selection, smart orders, touch ownership, garrison gestures and authored scripts remain their existing high-level handlers. The pointer context has non-consuming bindings so shared RTS mechanics can coexist with the new Actions.
 
 ### Hidden Game tabs cannot capture input
 
@@ -407,7 +407,7 @@ Action-level modifiers run before the final action value determines lifecycle. F
 
 ## Input-specific CI
 
-`.github/workflows/enhanced-input.yml` checks standalone input core, platform adapter, JSON/profile persistence and RTS routing on Linux, macOS and Windows. It is a focused cross-platform gate, **not** a substitute for full `aiverse_editor`, `aiverse_client`, `aiverse_fps_client`, mobile/web builds or interactive editor validation. Review the workflow run itself before claiming these tests have passed.
+`.github/workflows/enhanced-input.yml` checks standalone input core, platform adapter, JSON/profile persistence and RTS routing on Linux, macOS and Windows. It is a focused cross-platform gate, **not** a substitute for full `aiverse_editor`, `aiverse_client`, `aiverse_client` (AiverseGame), mobile/web builds or interactive editor validation. Review the workflow run itself before claiming these tests have passed.
 
 ## Conflict-aware rebinding
 
@@ -423,7 +423,7 @@ Action-level modifiers run before the final action value determines lifecycle. F
 
 ## Top-down shared Action scheme
 
-RTS sample includes an optional `RTS.TopDown` mapping context (disabled for ordinary RTS) with `TopDownMove` Axis2D, `TopDownFire`, `TopDownAim`, `TopDownEnter`, `TopDownWeaponNext`, `TopDownWeaponPrev`, `TopDownWeapon1` through `TopDownWeapon9`. The client activates it only while controlling a top-down hero. Movement/fire/aim and weapon/enter Actions are evaluated through Enhanced Input, with old key fallback when a custom project schema intentionally omits the TopDown context. Configured game-specific ability buttons and HUD touch sticks remain the specialized `TopDownControls` layer.
+RTS sample includes an optional `RTS.DirectControl` mapping context (disabled for ordinary RTS) with `DirectControlMove` Axis2D, `DirectControlFire`, `DirectControlAim`, `DirectControlEnter`, `DirectControlWeaponNext`, `DirectControlWeaponPrev`, `DirectControlWeapon1` through `DirectControlWeapon9`. The client activates it only while controlling a top-down hero. Movement/fire/aim and weapon/enter Actions are evaluated through Enhanced Input, with old key fallback when a custom project schema intentionally omits the DirectControl context. Configured game-specific ability buttons and HUD touch sticks remain the specialized `DirectControls` layer.
 
 ### Editor/FPS rebinding collision policies
 
@@ -445,15 +445,15 @@ shows Vibration, Gamepad, Phone and strength.
 
 ### RTS camera gesture Actions
 
-Default `RTS.Gestures` context maps touch slot-zero relative drag to `CameraTouchDrag` Axis2D, two-finger centroid motion to `CameraTouchPan` Axis2D and two-finger pinch to `CameraPinch` Axis1D. The RTS client now uses these semantic values for camera pan/zoom while preserving terrain-ground projection and existing touch-selection behavior. Scale the values through authored Action modifiers rather than rebuilding the device gesture algorithm. Projects with older complete custom input assets retain the previous raw-delta fallback.
+Default `Units.Gestures` context maps touch slot-zero relative drag to `CameraTouchDrag` Axis2D, two-finger centroid motion to `CameraTouchPan` Axis2D and two-finger pinch to `CameraPinch` Axis1D. The RTS client now uses these semantic values for camera pan/zoom while preserving terrain-ground projection and existing touch-selection behavior. Scale the values through authored Action modifiers rather than rebuilding the device gesture algorithm. Projects with older complete custom input assets retain the previous raw-delta fallback.
 
 ### RTS Select/Command mouse rebinding
 
-`RTS.Pointer` controls now affect the actual world gesture entrypoints, not merely Action event notifications. The native event is delivered unchanged to the UI first; after UI capture, `ClientInputRouting::logicalMouseButton` translates an authored mouse button to logical Select (0), Command (1) or camera pan (2) for the world handler. Unbound buttons do not select/order. The pointer's position, drag-box geometry, garrison logic and existing validated Commands remain unchanged.
+`Units.Pointer` controls now affect the actual world gesture entrypoints, not merely Action event notifications. The native event is delivered unchanged to the UI first; after UI capture, `ClientInputRouting::logicalMouseButton` translates an authored mouse button to logical Select (0), Command (1) or camera pan (2) for the world handler. Unbound buttons do not select/order. The pointer's position, drag-box geometry, garrison logic and existing validated Commands remain unchanged.
 
 ### Generated top-down ability mappings
 
-Top-down's game-specific button definitions in `game.json.topDown.buttons` are registered at runtime as `TopDownAbility0`, `TopDownAbility1`, etc., in the optional `RTS.TopDownAbilities` context. Their press/release is routed through semantic Actions; UI touch-stick buttons and the actual ability Commands remain the responsibility of the top-down module. A project can author a custom context with that name in `input/actions.json` to override generated keys without altering engine code.
+Top-down's game-specific button definitions in `game.json.topDown.buttons` are registered at runtime as `DirectControlAbility0`, `DirectControlAbility1`, etc., in the optional `RTS.DirectControlAbilities` context. Their press/release is routed through semantic Actions; UI touch-stick buttons and the actual ability Commands remain the responsibility of the top-down module. A project can author a custom context with that name in `input/actions.json` to override generated keys without altering engine code.
 
 ### Action updates and timers
 
@@ -461,7 +461,7 @@ Game clients must call the input pipeline every presentation frame, even when no
 
 ### Editor direct-play pointer bindings
 
-The editor Game window's direct RTS play-test now uses `RTS.Pointer` for mouse Select/Command, just like the standalone game client. This affects box selection, scripted map clicks and building placement while retaining editor viewport coordinates. Middle-mouse camera panning yields if that button is explicitly bound to Select or Command. Project bindings are reloaded before script-card hit testing.
+The editor Game window's direct RTS play-test now uses `Units.Pointer` for mouse Select/Command, just like the standalone game client. This affects box selection, scripted map clicks and building placement while retaining editor viewport coordinates. Middle-mouse camera panning yields if that button is explicitly bound to Select or Command. Project bindings are reloaded before script-card hit testing.
 
 ### Two-finger twist
 
@@ -469,7 +469,7 @@ Touch gesture control code 6 (deviceIndex 0) is a signed relative rotation in ra
 
 ## Planet and possessed-unit Actions
 
-The default RTS preset now includes two additional optional contexts: `RTS.Planet` with `PlanetRotate`, `PlanetPitch`, `PlanetNextBody`, and `RTS.Possession` with `PossessedMove`, `PossessedFire`, `PossessedWalk`. The engine activates each only in its corresponding client mode. Planet view uses common camera pan/zoom/touch gesture Actions—including pinch, two-finger pan and twist—while keeping orbital projection/planet selection client-owned. Possession uses an Axis2D camera-relative direction and mouse-held fire/walk Actions, still issuing the original deterministic simulation Commands. Old custom full input assets lacking these actions retain their original control fallbacks.
+The default RTS preset now includes two additional optional contexts: `Units.Planet` with `PlanetRotate`, `PlanetPitch`, `PlanetNextBody`, and `Units.Possession` with `PossessedMove`, `PossessedFire`, `PossessedWalk`. The engine activates each only in its corresponding client mode. Planet view uses common camera pan/zoom/touch gesture Actions—including pinch, two-finger pan and twist—while keeping orbital projection/planet selection client-owned. Possession uses an Axis2D camera-relative direction and mouse-held fire/walk Actions, still issuing the original deterministic simulation Commands. Old custom full input assets lacking these actions retain their original control fallbacks.
 
 ### Chord condition evaluation
 
@@ -519,6 +519,64 @@ voice.canceled();                         // user aborted: a pending voice pulse
   (`name`, `amount` = number slot, `slots`). Focus loss or another owner cancels. Not yet: Android/iOS/Windows
   recognizers and a push-to-talk key preset.
 
+## XR controllers and hands (Stage 69, 4.2.0)
+
+Headset controllers and tracked hands are ordinary InputFlow controls. `engine/platform/input/XrInput.h` (exported
+from `InputFlowCore.h`) adds `Device::XrButton` and `Device::XrAxis` with canonical codes and `deviceIndex` = hand
+(0 left, 1 right). An XR host (OpenXR, WebXR or the simulator) samples devices once per frame and calls
+`XrInput::submit(frame)` before `InputFlow::update()`.
+
+```cpp
+namespace ei = aiverse::lib::gameplay::inputflow;
+context.bind("GrabRight", ei::xrButton(ei::XrButton::Grab, ei::XrHand::Right));
+context.bind("Move", ei::xrAxis(ei::XrAxis::ThumbstickY, ei::XrHand::Left), {ei::Modifier::deadZone(0.15f), ei::Modifier::swapXY()});
+ei::XrInput xr(input);              // options: gesture thresholds, handsDriveControllerControls
+xr.submit(frame);                   // XrFrame: head pose, 2 controllers (grip/aim poses, buttons, axes), 2 hand skeletons
+input.update(dt);
+xr.tracking().head;                 // poses stay tracking data for the rig, hand meshes and pointers
+xr.pointer(ei::XrHand::Right);      // controller aim, or a ray from the tracked hand
+xr.focusLost();                     // headset off / XR focus lost: Canceled for every held XR action
+```
+
+- Buttons: `trigger`, `grip`, `primary` (A/X), `secondary` (B/Y), `menu`, `thumbstick`, `trackpad`, touch sensors
+  (`triggerTouch`, `thumbstickTouch`, `primaryTouch`, `secondaryTouch`, `thumbrestTouch`) and hand gestures `pinch`,
+  `grab`, `point`. Axes: `trigger`, `grip`, `thumbstickX/Y` (+1 = right/forward), `trackpadX/Y`, `pinch`, `grab`.
+- Hands: 26 joints in OpenXR `XR_EXT_hand_tracking` order (`XrHandJoint`). `evaluateHandGestures()` derives pinch
+  (thumb tip ↔ index tip), grab (middle, ring, little curl) and point (index straight, others curled) with hysteresis;
+  a fist is grab, not pinch, and pointing is not grab. With no active controller, pinch also drives `trigger` and
+  grab drives `grip`, so controller bindings work with bare hands. Controllers report their trigger and grip as
+  `pinch` and `grab`, so hand bindings work with pads.
+- Poses never become actions and never reach authoritative ECS: interactions send validated Commands.
+- JSON assets: `{"device": "xrButton", "code": "grab", "deviceIndex": 1}`, `{"device": "xrAxis", "code": "thumbstickY"}`.
+- Preset `inputflow_presets::xrReference()`: contexts `XR.Locomotion` (Move, Turn, TeleportAim), `XR.Interaction`
+  (GrabLeft/Right, UseLeft/Right, amounts, Menu, primary/secondary) and inactive `XR.UI` (non-consuming pinch, priority
+  10). Studio's Input panel offers it as "Use XR defaults".
+- Simulator (`engine/platform/XrSimulator.h`): its own InputFlow and rebindable `XR.Simulator` context. WASD/QE move
+  the head, right mouse + drag looks, IJKL/UO move the active hand, Tab switches left → right → both, H toggles
+  controllers ↔ tracked hands, left mouse = trigger/pinch, middle mouse or G = grip/grab, P = point, Z/X = primary/
+  secondary, M = menu, arrows = thumbstick. `step(dt)` returns an `XrFrame` for `XrInput::submit`.
+  `XrSimulator::syntheticHand()` builds test skeletons.
+- OpenXR (stage X2): `engine/xr/OpenXrInput` suggests bindings for khr/simple, oculus/touch, valve/index,
+  htc/vive, microsoft/motion, pico4 and hand_interaction profiles (table in `engine/xr/OpenXrBindings.h`), reads
+  `XR_EXT_hand_tracking` joints and vibrates controllers (`vibrate(hand, amplitude, seconds, hz)`). With LENS
+  OpenXR output, call `OpenXrStereo::attachInput(&xr)`; every `frame()` then submits controllers, hands and the head
+  pose, and focus loss cancels held actions.
+- Rig (stage X3, `engine/xr/XrRig.h`): ECS `XrRig` + `Transform` moves only through validated `XrRigCommand`s;
+  `XrRigDriver` turns `Move`/`Turn` into commands, keeps head and hand poses in rig space, recenters and reports
+  a comfort vignette.
+- Grab and throw (stage X4, `engine/xr/XrGrab.h`): `XrGrabbable` entities are held through validated
+  `XrGrabCommand`s; `XrGrabDriver` turns GrabLeft/GrabRight into commands and estimates throw velocity; physics
+  follows the held target by velocity (`driveHeldBodies`) and launches throws (`applyXrThrows`).
+- Teleport (stage X5, `engine/xr/XrTeleport.h`): `XrTeleportDriver` reads TeleportAim, draws a ballistic arc
+  checked for slope, range and an optional navigation snap, fades out and emits an `XrTeleportCommand` that
+  `applyXrTeleportCommands()` validates in the tick (range, cooldown, server check).
+- In-world UI (stage X6, `engine/xr/XrWorldUi.h`): `XrWorldPanel` entities; `XrWorldUiDriver` points with the aim
+  ray (UiSelectLeft/UiSelectRight in the XR.UI context, active only while pointing at a panel) or pokes with the
+  fingertip, and emits ordinary pointer events for the panel's `UiLayer`.
+- Not yet (next stages, see the 4.2.0 roadmap item `xr-ar` and `docs/agents/xr.md`): Android OpenXR host, WebXR
+  input sources, drawing in-world panels and native AR backends (the AR core with recorded sessions is in
+  `engine/xr/ArSession.h`, stage X7).
+
 ## Canonical InputFlow native API
 
 New game code uses the branded API; old EnhancedInput* includes remain available.
@@ -561,6 +619,13 @@ existing test target names remain unchanged for test-runner compatibility.
 
 ## 2D Studio Web panels (`studio.panelInput`)
 
+List widgets may send an isolated activation to `studio.panelInput` with `widgetSelection: true`, a
+dedicated viewport for that widget and one sample carrying the currently held modifier codes. The host resolves
+`Command` and `Shift` in InputFlow and returns `selection` as `replace`, `toggle`, `range` or `extend`.
+It cancels the widget owner immediately afterwards. An unfocused sender receives `focused: false` and no
+selection intent. Keep the range anchor, ordering and selected records in the widget. Cancel pending replies
+when focus or project changes. See the Assets folder list in `components/AssetsPanel.tsx`.
+
 Plans, schematics and site maps drawn in HTML or SVG by Studio or by an installed package use one shared
 native owner, `apps/studio-native/StudioPanelInput.h`. The browser side, `createPanelInput` from the Studio UI
 library (`apps/studio-web/src/ui/panelInput.ts`, imported as `studio-ui`), only captures pointer, wheel and key
@@ -583,3 +648,25 @@ Every event carries `shift` when a Shift key is held. A blurred WebView or a `{c
 the gesture. `studio.panelInput.get` and `studio.panelInput.set {keys:[4 DOM codes]}` read and write the user
 profile `studio-panel-input.json` beside the preview profile; changes apply to open panels and cancel held
 gestures. Panels map events to their own document edits; they never interpret physical buttons or keys.
+
+### Studio tab gestures
+
+The desktop shell captures one tab gesture through `PanelInput.captureWidget` using the existing
+`studio.panelInput` endpoint with panel `workspace` and viewport `dock-tabs`. The transport sends
+window coordinates, resets between presses, restores an omitted WebKit button mask from the
+press and clears capture on release, blur or cancellation. InputFlow supplies selection, movement
+and the configured Cancel action. Dock placement consumes these events and owns only layout geometry.
+The browser preview uses the standard draggable widget and the same placement rules.
+
+### Studio dividers and reference transfers
+
+Desktop dividers and project reference sources use `PanelInput.captureWidget` with dedicated owners.
+The optional `latestPosition` transport coalesces queued consecutive moves with identical button state.
+It preserves the press, key boundaries and the final held position before release. Never enable it for
+drawing or travel-dependent tools that need every sample. Studio previews split ratios on the affected
+DOM container and commits once. A browser without a host uses only the range widget's coordinate updates.
+
+Reference drags use the host's resolved select, drag, dragEnd and cancellation events. Hit-test in
+window coordinates on release. Route a model dropped on the scene to `studio.viewportInput` with
+`kind=placeAsset`, project identity, content path, viewport-relative point and size. The host checks
+visibility, coordinates and project before using the same placement method as a native drop.

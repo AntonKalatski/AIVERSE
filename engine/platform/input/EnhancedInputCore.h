@@ -1,5 +1,5 @@
 // Moved from libraries/include/aiverselib/gameplay/EnhancedInput.h (2026-11-21); old include still works.
-// AIVERSE Enhanced Input: presentation-side action mapping, independent of game genres.
+// AIVERSE Enhanced Input: presentation-side action mapping, independent of games.
 // See docs/enhanced-input-agent-handoff.md. No simulation or platform dependencies.
 #pragma once
 
@@ -24,7 +24,8 @@ namespace aiverse::lib::gameplay::enhanced {
 enum class ValueType : std::uint8_t { Boolean, Axis1D, Axis2D, Axis3D };
 enum class Device : std::uint8_t {
     Keyboard, MouseButton, MouseAxis, MouseWheel, GamepadButton, GamepadAxis, Touch,
-    Voice  // code = VoiceCommand id (engine/platform/input/VoiceInput.h); one-frame pulse; deviceIndex = local user
+    Voice,  // code = VoiceCommand id (engine/platform/input/VoiceInput.h); one-frame pulse; deviceIndex = local user
+    XrButton, XrAxis  // code = XrButton / XrAxis ordinal (engine/platform/input/XrInput.h); deviceIndex = hand (0 left, 1 right)
 };
 
 // Code is the platform::Key, mouse button/axis or platform::PadButton/PadAxis ordinal.

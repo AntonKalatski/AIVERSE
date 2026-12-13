@@ -1,5 +1,5 @@
 // Boss encounters at run time (rules "encounters", Encounters.h): parsing into the boss-encounters library
-// definitions, unit discovery, boss brains, mob behaviour -> RTS orders, telegraph resolution -> damage + statuses,
+// definitions, unit discovery, boss brains, mob behaviour -> unit orders, telegraph resolution -> damage + statuses,
 // the encounter schedule, hashing and saving. Integer / Fixed maths only; loops in entity order or sorted vectors.
 #include "Encounters.h"
 #include "engine/mechanics/EncounterPacing.h"
@@ -210,6 +210,7 @@ EncounterRules Encounters::parse(const Json& j, const Rules& rules, uint32_t rat
         ed.engage = nonNeg(b, "engageRange", ed.engage, w);
         ed.lose = fxMax(ed.engage, nonNeg(b, "loseRange", fxMax(ed.lose, ed.engage), w));
         ed.approach = nonNeg(b, "approach", ed.approach, w);
+        ed.weaponDamage = b.getBool("weaponDamage", true);
         for (auto& s : b["immune"].items()) ed.immune.push_back(int16_t(statusIdx(rules, s.str(), w + ".immune")));
         std::sort(ed.immune.begin(), ed.immune.end());
         lg::BossDef bd; bd.id = int64_t(ed.type) + 1;
@@ -272,6 +273,11 @@ EncounterRules Encounters::parse(const Json& j, const Rules& rules, uint32_t rat
             if (bd.enrage.speedMilli != 1000) R.speedMods = true;
         }
         if (!lg::valid(bd, R.telegraphs)) fail(w, "invalid boss (phases, ranges or multipliers out of bounds)");
+        if (ed.weaponDamage) {
+            bool scaled = bd.enrage.damageMilli != 1000;
+            for (auto& pd : bd.phases) scaled = scaled || pd.damageMilli != 1000;
+            if (scaled) R.damageMods = true;
+        }
         R.bossOfType[ed.type] = int16_t(R.bosses.size());
         R.bossSet[bd.id] = std::move(bd);
         R.bosses.push_back(std::move(ed));
@@ -455,6 +461,17 @@ Fixed Encounters::speedMul(Simulation& sim, Entity e) const {
     return b && b->speedMilli != 1000 ? Fixed::fromRatio(b->speedMilli, 1000) : kOne;
 }
 
+Fixed Encounters::damageMul(Simulation& sim, Entity e) const {
+    EncounterStore* st = store(sim);
+    if (!st) return Fixed::fromInt(1);
+    const EncBossState* b = st->boss(e.packed());
+    if (!b || b->damageMilli == 1000) return Fixed::fromInt(1);
+    const auto* u = sim.world().tryGet<Unit>(e);
+    if (!u || u->type >= R_.bossOfType.size() || R_.bossOfType[u->type] < 0) return Fixed::fromInt(1);
+    if (!R_.bosses[size_t(R_.bossOfType[u->type])].weaponDamage) return Fixed::fromInt(1);
+    return Fixed::fromRatio(b->damageMilli, 1000);
+}
+
 bool Encounters::wavesAllowed(Simulation& sim, uint8_t player) const {
     if (!active()) return true;
     const World& read=sim.world();
@@ -489,7 +506,7 @@ lg::TelegraphView Encounters::view(const EncCast& c, uint32_t tick) const { retu
 
 Entity Encounters::anchorOf(Simulation& sim, uint8_t player) const {
     if (player == 0) return kNullEntity;
-    if (auto* td = m_->topDown(); td && td->active()) {
+    if (auto* td = m_->directControl(); td && td->active()) {
         Entity h = td->heroOf(sim, player);
         if (liveUnit(sim.world(), h)) return h;
     }

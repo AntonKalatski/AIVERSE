@@ -1,6 +1,6 @@
 # PHYSIS tornado (2026-11-22)
 
-**Branch:** `agent-physis-tornado` (worktree `/Volumes/KINGSTON/AIVERSE-builds/worktrees/agent-physis-tornado`),
+**Branch:** `agent-physis-tornado` (worktree `$BUILD_VOLUME/AIVERSE-builds/worktrees/agent-physis-tornado`),
 from `origin/main`, origin/main merged before each stage. Not merged into main.
 
 ## Commits
@@ -11,7 +11,7 @@ from `origin/main`, origin/main merged before each stage. Not merged into main.
 | `dcada22a3` | docs/physis.md "Tornadoes", PHYSIS skills, AGENTS.md bullet |
 | `d8c127456` | ru names of the sample map (fixes `aiverse_tests` i18n_game_data_names), narrower funnel base |
 
-## Verified (user's Mac, AppleClang, arm64 Release, Unix Makefiles, build `/Volumes/KINGSTON/AIVERSE-builds/physis-tornado/mac`)
+## Verified (user's Mac, AppleClang, arm64 Release, Unix Makefiles, build `$BUILD_VOLUME/AIVERSE-builds/physis-tornado/mac`)
 
 - `ctest -R '^(aiverse_tests|physis_)'`: **40/40 PASS** (incl. `physis_tornado`, `physis_tornado_cues`, `physis_authoring`, `physis_mcp`).
 - Full build with `make -k` + full `ctest`: 459/463 before the i18n fix; failures: `aiverse_tests` (i18n keys of the new
@@ -22,7 +22,7 @@ from `origin/main`, origin/main merged before each stage. Not merged into main.
   record + `--replay` -> "Replay OK: 7991 ticks"; `--verify-restore-at 300 --verify-restore-ticks 400` -> snapshot,
   serialized and fresh-serialized restore OK. Default skirmish map seeds 1–3 equal `tests/checksums/baseline.txt`.
 - Client `AiverseGame --map 2 --spectate` (AIVERSE_CONTENT = template): funnel + debris visible, `tornadoes 1 debris 9..24`
-  in `AIVERSE_PHYSIS_DEBUG`, 2 audio voices. Screenshots `/Volumes/KINGSTON/AIVERSE-builds/physis-tornado/shots/*.png`.
+  in `AIVERSE_PHYSIS_DEBUG`, 2 audio voices. Screenshots `$BUILD_VOLUME/AIVERSE-builds/physis-tornado/shots/*.png`.
 - Linux VM g++ 11 (-O0/-O1, hand-linked): `physis_tornado`, `physis_storm`, `physis_nature_presentation`,
   `physis_nature_runtime`, `physis_presentation`, `physis_forces` PASS.
 

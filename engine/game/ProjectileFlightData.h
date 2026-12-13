@@ -1,4 +1,4 @@
-// Compatibility names for RTS data; the program schema is shared with FPS.
+// Compatibility names for unit data; the program schema is shared with the actor host.
 #pragma once
 #include "../../engine/sim/ProjectileProgram.h"
 namespace aiverse::game {

@@ -25,7 +25,7 @@ GPU calls, aggregate candidates, prewarm rejection, rollback/retry and commit
 release for coarse and smooth maps. git diff --check PASS. Native tests for this
 stage NOT RUN yet; earlier core binary is still being tested. CI NOT RUN.
 
-All builds, temporary compiler files/caches/logs remain on KINGSTON.
+All builds, temporary compiler files/caches/logs remain on BUILD_VOLUME.
 Next: finish prior core run (source 6a5d3bf6d, report 20261120-151300-62204),
 rebuild aiverse_tests, run lens_preparation_budget/lens_topology filters; inspect
 all failures before claiming readiness. See validation handoff for existing
@@ -39,7 +39,7 @@ would have rejected valid map preparations (caught by review before tests).
 Added GameView setTerrainTopologyPreparationBudgetBytes and usage accessor so
 hosts can tune the limit without accessing the private renderer. No save change.
 Previous aiverse_game_view native build PASS; this correction and budget tests
-NOT RUN yet. git diff --check PASS. All build outputs on KINGSTON.
+NOT RUN yet. git diff --check PASS. All build outputs on BUILD_VOLUME.
 Next: rebuild aiverse_tests and exercise both smooth/coarse topology tests
 after the earlier full core binary has completed. CI NOT RUN.
 
@@ -49,8 +49,8 @@ after the earlier full core binary has completed. CI NOT RUN.
 Budget code `481c07e85` plus correction `fcf72fafd` verified in the final native
 Debug x86_64 build on branch `codex/lens-completion`: `aiverse_tests lens_`
 PASS, 408 checks, including shared lease/overflow and coarse/smooth rejection,
-rollback/retry, commit release. Log on KINGSTON:
-`/Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug/test-reports/lens-budget-42b7fe2e0.log`.
+rollback/retry, commit release. Log on BUILD_VOLUME:
+`$BUILD_VOLUME/AIVERSE-builds/lens-completion/debug/test-reports/lens-budget-42b7fe2e0.log`.
 Final related CTest selection PASS 77/77 at `21d1617b1`;
 report `20261120-154324-94687`. Full build PASS; see native-validation handoff
 for exact commands and full-suite failures with targeted repairs. CI/real GPU/

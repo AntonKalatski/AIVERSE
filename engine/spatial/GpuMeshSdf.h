@@ -15,6 +15,7 @@ namespace aiverse::spatial {
 struct alignas(16) GpuSdfParams {
     std::array<uint32_t,4> dims{};   // nx, ny, nz, points (sample) | nodes (bake)
     std::array<float,4> origin{};    // xyz, h
+    std::array<uint32_t,4> range{};  // bake: first sample, end sample (0 = all), unused, unused
 };
 struct GpuMeshSdfBuffers {
     gfx::BufferHandle nodes;      // GpuBoxNode
@@ -48,8 +49,9 @@ vec3 closestTri(vec3 p,vec3 a,vec3 b,vec3 c,OUT(uint) feature){
 )S";
 inline constexpr char kBake[]=R"S(
     uint total=p.dims.x*p.dims.y*p.dims.z;
-    if(i>=total)return;
-    uint ix=i%p.dims.x,iy=(i/p.dims.x)%p.dims.y,iz=i/(p.dims.x*p.dims.y);
+    uint g=i+p.range.x,end=p.range.y>0u?min(p.range.y,total):total;
+    if(g>=end)return;
+    uint ix=g%p.dims.x,iy=(g/p.dims.x)%p.dims.y,iz=g/(p.dims.x*p.dims.y);
     vec3 q=p.origin.xyz+vec3(p.origin.w*float(ix),p.origin.w*float(iy),p.origin.w*float(iz));
     float best=3.4e38;uint bestT=0xffffffffu,bestF=0u;vec3 bestQ=vec3(0.0);
     uint stack[64];uint top=0u;
@@ -71,11 +73,11 @@ inline constexpr char kBake[]=R"S(
         if(dl<=dr){stack[top]=n.info.w;stack[top+1u]=n.info.z;}else{stack[top]=n.info.z;stack[top+1u]=n.info.w;}
         top+=2u;
     }
-    if(bestT==0xffffffffu){values[i]=3.4e38;return;}
+    if(bestT==0xffffffffu){values[g]=3.4e38;return;}
     Tri T=tris[bestT];
     vec4 nrm=bestF==0u?T.nFace:bestF==1u?T.nAB:bestF==2u?T.nBC:bestF==3u?T.nCA:bestF==4u?T.nA:bestF==5u?T.nB:T.nC;
     float s=dot(q-bestQ,nrm.xyz);
-    values[i]=s<0.0?-sqrt(best):sqrt(best);
+    values[g]=s<0.0?-sqrt(best):sqrt(best);
 )S";
 inline constexpr char kSample[]=R"S(
     if(i>=p.dims.w)return;
@@ -96,7 +98,7 @@ inline constexpr char kSample[]=R"S(
     outv[i]=y0+(y1-y0)*f[2];
 )S";
 inline std::vector<GpuKernelSet::Source> sources(){
-    const std::string params="uvec4 dims; vec4 origin;";
+    const std::string params="uvec4 dims; vec4 origin; uvec4 range;";
     auto both=[&](std::initializer_list<GpuKernelBinding> b,const char* d,const char* body,uint32_t n){
         return GpuKernelSet::Source{gpuKernelSource(true,b,params,d,body),gpuKernelSource(false,b,params,d,body),n};
     };
@@ -121,7 +123,10 @@ public:
         using gpu_query_detail::bufferFits;
         if(!bufferFits(d,b.nodes,size_t(p.dims[3])*sizeof(GpuBoxNode))||!bufferFits(d,b.order,size_t(triangles)*4)||
            !bufferFits(d,b.triangles,size_t(triangles)*sizeof(MeshSdfTriangle))||!bufferFits(d,b.values,size_t(n)*4))return false;
-        return set_.encode(d,0,{b.nodes,b.order,b.triangles,b.values},&p,sizeof p,uint32_t(n));
+        // p.range picks [first, end) of the samples (end 0 = all); one dispatch thread per sample in it.
+        const uint64_t first=p.range[0],end=p.range[1]?std::min<uint64_t>(p.range[1],n):n;
+        if(first>=end)return false;
+        return set_.encode(d,0,{b.nodes,b.order,b.triangles,b.values},&p,sizeof p,uint32_t(end-first));
     }
     // Trilinear samples: points float4 (xyz), out float; p.dims.w = point count.
     bool sample(gfx::Device& d,gfx::BufferHandle volume,gfx::BufferHandle points,gfx::BufferHandle out,const GpuSdfParams& p){

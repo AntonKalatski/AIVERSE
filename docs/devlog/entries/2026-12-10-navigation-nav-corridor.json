@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-corridor",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: агенты идут по коридору, обходят друг друга и срезают углы",
+  "summary": "Агент следует по коридору навигационной сетки, сам поправляет его, когда его толкнули или он срезал угол, проходит прыжки и лестницы на пути, плавно рулит и расходится с соседями. Всё повторено на GPU.",
+  "body": [
+    "Коридор — это цепочка участков сетки от агента до цели. Агент берёт ближайшие повороты, движется вдоль поверхности и скользит по стенам; если его оттолкнули в сторону, коридор подстраивается без нового поиска пути. Если впереди видно дальше, коридор сокращается.",
+    "Оффмеш-связи работают и здесь: агент доходит до точки прыжка или лестницы, пересекает связь за несколько тиков и продолжает путь с места приземления.",
+    "Руление по правилам Detour: поворот к следующему углу, торможение у цели, расхождение с соседями и ограничение ускорения. Сглаживание срезает углы пути только там, где срез остаётся на сетке."
+  ],
+  "status": "done",
+  "verified": "Linux: углы коридора совпадают с поиском пути, агент доходит до цели, после сдвига вбок коридор остаётся связным, через связь на платформу и обратно проходит ровно по одной связи; 2358 лучей сверены с покрытием прямоугольников. GPU-двойники лучей, движения по поверхности, сглаживания и руления совпадают с CPU бит в бит на Vulkan (lavapipe) и OpenGL ES (llvmpipe).",
+  "limits": "Metal и Android ещё не проверены. Предугадывание поворота может раскачивать агента в узких проходах: там лучше рулить по одному углу.",
+  "branch": "nav-stage2",
+  "commit": "f1b495fc",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: agents follow corridors, avoid each other and cut corners",
+  "summaryEn": "An agent follows a navigation-mesh corridor, fixes it itself when pushed or when it cuts a corner, takes jumps and ladders on the way, steers smoothly and keeps apart from neighbours. All of it runs on the GPU too.",
+  "bodyEn": [
+    "A corridor is the chain of mesh pieces from the agent to the goal. The agent takes the nearest turns, moves along the surface and slides along walls; pushed aside, the corridor adapts without a new path search. When it can see further ahead, the corridor gets shorter.",
+    "Off-mesh links work here too: the agent walks to the jump or ladder, crosses the link over a few ticks and continues from the landing.",
+    "Steering follows Detour: turn toward the next corner, slow down at the goal, keep apart from neighbours and limit acceleration. Smoothing cuts path corners only where the cut stays on the mesh."
+  ],
+  "verifiedEn": "Linux: corridor corners equal the path search, the agent reaches its goal, after a sideways push the corridor stays connected, the route onto the platform and back uses exactly one link; 2358 rays checked against rectangle coverage. GPU twins of rays, surface moves, smoothing and steering equal the CPU bit for bit on Vulkan (lavapipe) and OpenGL ES (llvmpipe).",
+  "limitsEn": "Metal and Android not checked yet. Turn anticipation can make agents sway in narrow passages: steer by one corner there."
+}

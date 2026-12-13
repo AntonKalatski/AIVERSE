@@ -26,7 +26,7 @@ older instructions saying every new mechanic belongs in
 Component definitions and systems must live in a shared
 `engine/` or `libraries/include/aiverselib/` API (depending on ownership).
 Projects can register systems through public targets, without linking
-`aiverse_game` or `aiverse_fps` merely to call a common mechanic.
+`aiverse_game` or `aiverse_actor` merely to call a common mechanic.
 `AIVERSE::libraries` and `AIVERSE::gameplay_native` are the existing
 public CMake entry points. For a simple generic adapter, see
 `engine/mechanics/EcsMechanicSystems.h`.
@@ -123,9 +123,9 @@ The engine does **not** inspect whether the projectile came from FPS, RTS,
 artillery, a turret, a spellcaster or a drone.
 
 Public target: `AIVERSE::lib_ecs_weapon_launch`. Full composition test:
-`tests/ecs_cross_genre_weapon_pipeline_test.cpp` (shooter + artillery,
+`tests/ecs_cross_host_weapon_pipeline_test.cpp` (shooter + artillery,
 ammo, shot ID, health, COW and rollback). The low-level checks remain
-`ecs_projectile_composition_test` and `ecs_cross_genre_projectile_test`.
+`ecs_projectile_composition_test` and `ecs_cross_host_projectile_test`.
 Run them in CTest and in `bash tests/run_ecs_experiment_suite.sh`.
 
 **Limits:** the reusable component pipeline is implemented and not yet used
@@ -178,7 +178,7 @@ callbacks are processed at the next resolution barrier.
 
 The public native target is `AIVERSE::lib_ecs_impact_damage`, which depends
 on `AIVERSE::lib_ecs_projectile_systems`. Verify with
-`ecs_cross_genre_projectile_test` (shooter/artillery hosts, identical damage,
+`ecs_cross_host_projectile_test` (shooter/artillery hosts, identical damage,
 COW and replay) and `ecs_projectile_composition_test` (flight-only).
 
 **Limits:** only direct projectile damage is implemented by default. Status
@@ -248,7 +248,7 @@ host adapters; authoritative weapon launch and damage apply still need conversio
 ## Acceptance gate for every new or migrated feature
 
 1. Compile a public-header-only test/consumer, *without linking either
-   `aiverse_game` or `aiverse_fps`* for the pure mechanic.
+   `aiverse_game` or `aiverse_actor`* for the pure mechanic.
 2. Run the **same ECS system** in at least two distinct GameModules and on
    different component sets. Include a mixed scenario (e.g. vehicle + weapon,
    strategy unit + projectile, inventory + crafting).
@@ -267,7 +267,7 @@ host adapters; authoritative weapon launch and damage apply still need conversio
    step**.
 
 Current cross-genre proof fixture:
-`tests/ecs_cross_genre_mechanics_test.cpp` (same motion, recoil and capture
+`tests/ecs_cross_host_mechanics_test.cpp` (same motion, recoil and capture
 policies in two independent hosts). This demonstrates the pattern only once
 its test is compiled and passes; it does *not* establish that all current
 RTS/FPS mechanics comply.

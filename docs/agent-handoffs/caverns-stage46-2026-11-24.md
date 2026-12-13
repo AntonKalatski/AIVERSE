@@ -34,7 +34,7 @@ No new serialized fields or schema version changes: route v2, route intent v1, s
 
 ## Verification and limitations
 
-GitHub source/documentation writes acknowledged. Native compilation, CMake/CTest, actual ECS controller, checksum/replay parity, native physics and GPU verification: **NOT RUN**. User requested features first. Do not mark feature core/game-ready or merge into main before the mandatory Mac quick gate on KINGSTON. No actual project motor was modified; the shared API is ready for a host to integrate but integration and native acceptance remain outstanding. No new custom solver, actor-specific controller, physics world or relay-server authority was added. No generated catalog change; existing skills were extended.
+GitHub source/documentation writes acknowledged. Native compilation, CMake/CTest, actual ECS controller, checksum/replay parity, native physics and GPU verification: **NOT RUN**. User requested features first. Do not mark feature core/game-ready or merge into main before the mandatory Mac quick gate on BUILD_VOLUME. No actual project motor was modified; the shared API is ready for a host to integrate but integration and native acceptance remain outstanding. No new custom solver, actor-specific controller, physics world or relay-server authority was added. No generated catalog change; existing skills were extended.
 
 ## Next stage
 

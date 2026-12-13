@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include "engine/core/HashPrimitives.h"
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -78,8 +79,7 @@ public:
             return fallback("Unable to read SpectraFX GPU emitter asset "+name);
         // Hash of authored bytes; checking on load supports project hot reload
         // without filesystem dependencies or engine-global mutable watchers.
-        uint64_t hash=14695981039346656037ull;
-        for(unsigned char c:text) {hash^=c;hash*=1099511628211ull;}
+        const uint64_t hash=fnv1a64(text);
         if(old!=cache_.end() && old->second.contentHash==hash) {
             old->second.stale=false; // unchanged bytes keep their revision
             result.valid=true;

@@ -12,7 +12,7 @@ Branch `feature/studio-html5`; S6c.2 base `7bf1d715`; implementation `185074ffcc
 Separate histories, no project multi-step jump, no asset operations or combined agent undo, no process-crash durability. Rules raw draft is reset when owner history version changes; future draft conflict UX can preserve text for manual rebase. Native snapshot/event timing and all dependent custom panels need integrated verification. Retained counters are estimated payload, not process RSS. No screenshot or production-readiness claim.
 
 ## Verification
-Remote implementation diff reviewed. Added tests but did not run native C++ tests, npm typecheck/build/test:web, macOS WKWebView screenshots or Mac/KINGSTON acceptance. No main merge.
+Remote implementation diff reviewed. Added tests but did not run native C++ tests, npm typecheck/build/test:web, macOS WKWebView screenshots or Mac/BUILD_VOLUME acceptance. No main merge.
 
 ## Next
 S6c.4: typed reversible asset metadata and content move plans with GUID/path identities, conflict checks and owner validation. Do not treat the move crash journal as user history. Start with metadata patch and preserve reference integrity; then content move/import. S6c.5 durable multi-file recovery; S6d agent history integration.

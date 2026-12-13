@@ -1,0 +1,7 @@
+# VSM Stage 22 — incremental terrain extrema cache
+
+Source 80701329; fixture f67ae3f9. Branch feature/virtual-sun-shadow-maps.
+
+Cache absolute per-cell height extrema independently of camera and origin. Compare exact Earthworks sparse overrides, including same-revision restore and external changes. Invalidate affected cached cells using exactly the lattice footprint including interpolation halo; 32 or more changed vertices trigger full cache clear. Prune removed authored cells; sample only missing bounds within existing one-million-corner budget. invalidateAllResident clears the cache for base-source invalidation. Base sampler must remain immutable otherwise. Exposes sunVsmManifestHeightSamples for diagnostics. No new GPU allocations. Exact override comparison and duplicate CPU map have O(override count) cost and memory; no measured performance claim. Generated manifests must still be rebuilt at owner barrier before use; production host integration remains pending.
+
+Changed engine/world/TerraWeaveTerrainRuntime.h and tests/render/sun_vsm_renderer_casters_gpu.cpp. Added fixture assertions for zero repeated height samples, rebase reuse and edit rebuild. NOT RUN: compilation, CTest, Metal/Vulkan, catalog audit. No local checkout/build. Next: improve mutation tracking without duplicate override map, production host and stable envelope, unload/reload combined/split native tests. Main unchanged.

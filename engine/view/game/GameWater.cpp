@@ -1,4 +1,5 @@
 #include "GameWater.h"
+#include "engine/core/CurveKernels.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -99,8 +100,7 @@ std::vector<std::array<float, 3>> smooth(const std::vector<std::array<float, 3>>
             const float t = float(k) / float(n), t2 = t * t, t3 = t2 * t;
             std::array<float, 3> q{};
             for (int c = 0; c < 3; ++c)
-                q[size_t(c)] = 0.5f * (2 * p1[size_t(c)] + (-p0[size_t(c)] + p2[size_t(c)]) * t + (2 * p0[size_t(c)] - 5 * p1[size_t(c)] + 4 * p2[size_t(c)] - p3[size_t(c)]) * t2 +
-                                      (-p0[size_t(c)] + 3 * p1[size_t(c)] - 3 * p2[size_t(c)] + p3[size_t(c)]) * t3);
+                q[size_t(c)] = 0.5f * curveCatmullRomPoly2(p0[size_t(c)], p1[size_t(c)], p2[size_t(c)], p3[size_t(c)], t, t2, t3);
             out.push_back(q);
         }
     }

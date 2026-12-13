@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
 // Boss brain (boss-encounters): ordered phases entered by HP threshold or encounter time, an attack pattern per
-// phase (range bands like Drone Fall's cone <= 3 m / alternating fist slams <= 7 m / rock <= 15 m, a fixed
+// phase (range bands such as a cone <= 3 m / alternating slams <= 7 m / a thrown rock <= 15 m, a fixed
 // sequence or a weighted draw), per-attack and shared cooldowns that start when the running attack ends, phase
 // transition pauses, enrage (timer or HP) multipliers and add waves. Decisions only: the owner begins the chosen
 // telegraph (Telegraphs.h), moves the boss, spawns adds and applies damage.

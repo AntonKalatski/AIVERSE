@@ -4,12 +4,14 @@ set -euo pipefail
 source_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$source_dir"
 if [[ "$(uname -s)" != Darwin ]]; then echo "This runner requires macOS and real Metal hardware" >&2; exit 2; fi
-[[ -d /Volumes/KINGSTON ]] || { echo "Mount KINGSTON first" >&2; exit 2; }
+. "$source_dir/tools/env/build_volume.sh"
+volume="$(aiverse_build_volume || true)"
+[[ -n "$volume" && -d "$volume" ]] || { echo "Mount the build volume first (or set BUILD_VOLUME)" >&2; exit 2; }
 sha="$(git rev-parse HEAD)"
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Use a clean tracked checkout" >&2; exit 2; }
 jobs="${AIVERSE_JOBS:-8}"
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid AIVERSE_JOBS" >&2; exit 2; }
-root="/Volumes/KINGSTON/AIVERSE-builds/texture-graph-38bg-${sha:0:12}-$(uname -m)"
+root="$volume/AIVERSE-builds/texture-graph-38bg-${sha:0:12}-$(uname -m)"
 mkdir -p "$root"
 logs="$(mktemp -d "$root/qa-logs.XXXXXX")"
 finish(){

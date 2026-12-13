@@ -21,7 +21,7 @@ Code commit: `7c6d4903` (with the LENS physical-lens stage).
 Additive API; views without an override render exactly as before. No JSON/catalog
 change, no `postfx` key change, PostFx aliases untouched.
 
-## Verification actually run (KINGSTON, Linux aarch64 VM, GCC 11.4, Debug)
+## Verification actually run (BUILD_VOLUME, Linux aarch64 VM, GCC 11.4, Debug)
 
 - `engine/render/Prisma.cpp` compiled with the project flags + `-Wall -Wextra`:
   0 diagnostics.

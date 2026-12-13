@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ray tracing debug view on a Mac (Metal) or Linux (Vulkan): builds aiverse_renderbench on KINGSTON
+# Ray tracing debug view on a Mac (Metal) or Linux (Vulkan): builds aiverse_renderbench on the build volume
 # (macOS) and renders a scene with the TLAS debug views (ray query per pixel).
 #   tools/renderbench/rt_debug.command                     built-in smoke scene (sculpt.glb), all views
 #   tools/renderbench/rt_debug.command <scene.json>        any renderbench scene, all views
@@ -26,10 +26,10 @@ VIEWS="${2:-all}"
 
 if [ "$(uname)" = Darwin ]; then
   K=""
-  for v in "/Volumes/KINGSTON" "/Volumes/KINGSTON 1"; do
-    if [ -d "$v" ] && [ -w "$v" ]; then K="$v"; break; fi
-  done
-  if [ -z "$K" ]; then echo "KINGSTON is not mounted or not writable - stopping (no internal-disk fallback)."; exit 1; fi
+  . "$SRC/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+  v="$(aiverse_build_volume || true)"
+  if [ -n "$v" ] && [ -d "$v" ] && [ -w "$v" ]; then K="$v"; fi
+  if [ -z "$K" ]; then echo "The build volume is not mounted or not writable (set BUILD_VOLUME) - stopping (no internal-disk fallback)."; exit 1; fi
   OUT="$K/AIVERSE-builds/rt-accel"
 else
   OUT="${RT_OUT:-$SRC/build/rt-accel}"

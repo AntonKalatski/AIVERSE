@@ -92,10 +92,10 @@ catalog check/generate, feature audit, performance and merge gate NOT RUN.
 - Native PBR/shader and RHI acceptance, visual zoom/pan captures, memory
   and GPU timings, authoring/Studio and final merge remain pending.
 
-Focused configured KINGSTON verification:
+Focused configured BUILD_VOLUME verification:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_shaders_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(appearance_shaders|gpu_screen|gpu_screen_metal)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_shaders_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(appearance_shaders|gpu_screen|gpu_screen_metal)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 Metal target requires AIVERSE_MACRO_GPU_TESTS=ON.

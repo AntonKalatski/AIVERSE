@@ -11,9 +11,9 @@ namespace aiverse::terraweave {
 static_assert(planetTrackOne==Fixed::kOne);
 inline PlanetTrackBasis planetSnowTrackBasis(){
     PlanetTrackBasis result{};
-    const auto axis=[](game::IVec3 a){return PlanetTrackAxis{a.x,a.y,a.z};};
+    const auto axis=[](spatial::IVec3 a){return PlanetTrackAxis{a.x,a.y,a.z};};
     for(size_t i=0;i<result.size();++i){
-        const auto& f=game::kSphereFaces[i];result[i]={axis(f.n),axis(f.u),axis(f.v)};
+        const auto& f=spatial::kSphereFaces[i];result[i]={axis(f.n),axis(f.u),axis(f.v)};
     }
     return result;
 }

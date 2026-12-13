@@ -1,3 +1,4 @@
+import {useReferenceDrag} from '../ui/useReferenceDrag';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, Layers, RefreshCw, Save, Search, ShieldAlert } from 'lucide-react';
 import { invoke, nativeConnected, onNativeEvent } from '../bridge';
@@ -33,6 +34,7 @@ export default function MaterialsPanel({documentEpoch,projectPath,previewMateria
  const [nonce,setNonce]=useState(0);
  const [materialMode,setMaterialMode]=useState<'properties'|'texture'|'dependencies'|'quick'>(textureOnly?'texture':'properties');
  const connected=nativeConnected();
+ const dragMaterial=useReferenceDrag('materials',projectPath);
  const names=useMemo(()=>materialNames(library),[library]);
  const selected:MaterialData=library.library[name]??{};
  const changes=Object.keys(draft).length;
@@ -133,7 +135,9 @@ export default function MaterialsPanel({documentEpoch,projectPath,previewMateria
   const open=(path:string|null)=>{
    if(!path)return;
    requestedFile.current={project:projectPath,path};
-   const match=Object.entries(library.files??{}).find(([,file])=>file===path);
+   const match=path.startsWith('name:')
+    ? Object.hasOwn(library.library,path.slice(5))?[path.slice(5)]:undefined
+    : Object.entries(library.files??{}).find(([,file])=>file===path);
    if(match){
     requestedFile.current=null;
     if(localStorage.getItem(key)===path)localStorage.removeItem(key);
@@ -267,8 +271,10 @@ export default function MaterialsPanel({documentEpoch,projectPath,previewMateria
     {loading?<p className="materials-empty"><StudioLoader size={30} label="Loading…"/></p>:
      names.length===0?<p className="materials-empty">{connected && projectPath ? 'Choose New material to create the first material.' : 'No library materials.'}</p>:
      names.filter(n=>n.toLowerCase().includes(query.toLowerCase())).map(n=>
-      <button key={n} type="button" aria-pressed={name===n}
-       className={'materials-list-item'+(n===name?' active':'')} onClick={()=>switchTo(n)}>
+      <button key={n} type="button" aria-pressed={name===n} draggable={!connected}
+       onPointerDown={event=>dragMaterial(event,{source:'application/x-aiverse-material',value:n,select:()=>switchTo(n)})}
+       onDragStart={event=>{event.dataTransfer.setData('application/x-aiverse-material',n);event.dataTransfer.effectAllowed='copy'}}
+       className={'materials-list-item'+(n===name?' active':'')} onClick={event=>{if(!connected||!event.detail)switchTo(n)}}>
        <span className="material-chip" style={{background:materialSwatchColor(library.library[n])}}/>
        <span title={n}>{n}</span>
       </button>)

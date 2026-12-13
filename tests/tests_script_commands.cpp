@@ -23,7 +23,7 @@
 #include "engine/game/ScriptInternal.h"
 #include "engine/view/game/GameViewScript.h"
 #include "engine/view/game/GameTerrainDetail.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include "engine/view/game/GameWater.h"
 #include "engine/view/game/GameGroundFx.h"
 #include "engine/view/game/GameOverlays.h"

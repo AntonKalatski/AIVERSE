@@ -3,9 +3,9 @@
   "argv": [
     "sh",
     "-ec",
-    "a=/Volumes/KINGSTON/AIVERSE-builds/terra-clipmap-activation-dec02; cmake --build \"$a/build\" --target aiverse_terraweave_mixed_luma_scene_metal_test aiverse_geometry_clipmap_gpu_test --parallel 8 && \"$a/build/aiverse_geometry_clipmap_gpu_test\" && \"$a/build/aiverse_terraweave_mixed_luma_scene_metal_test\" --require-device"
+    "a=$BUILD_VOLUME/AIVERSE-builds/terra-clipmap-activation-dec02; cmake --build \"$a/build\" --target aiverse_terraweave_mixed_luma_scene_metal_test aiverse_geometry_clipmap_gpu_test --parallel 8 && \"$a/build/aiverse_geometry_clipmap_gpu_test\" && \"$a/build/aiverse_terraweave_mixed_luma_scene_metal_test\" --require-device"
   ],
   "exit_code": 0,
   "log": "docs/evidence/terrain-clipmap-receiver-pixels-metal-dec02.log.txt",
-  "sha256": "0cc8d7f019a673d017f09ba8b7d8ebfd522ad376612660ef79f52385e405fceb"
+  "sha256": "68b885d4155ac3dc42ffe283d7e485772b34ed2b11dac82378b7fdb580d3c8b9"
 }

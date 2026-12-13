@@ -11,7 +11,7 @@ namespace aiverse::spatial {
 // GPU thread per query box walks it with the same region and entry overlap
 // tests in exact integers and returns the sorted ids, so rows equal the CPU
 // query bit for bit. Coordinates must fit in int32 (packing fails otherwise),
-// rows hold at most maxResults ids (count is the full count).
+// rows hold the maxResults smallest ids (count is the full count).
 struct alignas(16) GpuLooseNode {
     std::array<int32_t,4> lo{},hi{};        // loose region
     std::array<uint32_t,4> info{};          // first entry, entry count, first child, child count
@@ -78,10 +78,13 @@ inline constexpr char kBody[]=R"S(
         for(uint j=n.info.x;j<n.info.x+n.info.y;++j){
             LEntry e=entries[j];
             if(!overlapsI(e.lo,e.hi,q.lo,q.hi))continue;
-            if(count<cap){
-                uint id=e.info.x;uint pos=row+1u+count;
-                while(pos>row+1u&&rows[pos-1u]>id){rows[pos]=rows[pos-1u];--pos;}
-                rows[pos]=id;
+            {   // keep the cap smallest ids, ascending
+                uint id=e.info.x;uint kept=min(count,cap);
+                if(kept<cap||rows[row+kept]>id){
+                    uint pos=row+(kept<cap?kept+1u:kept);
+                    while(pos>row+1u&&rows[pos-1u]>id){rows[pos]=rows[pos-1u];--pos;}
+                    rows[pos]=id;
+                }
             }
             ++count;
         }

@@ -5,6 +5,10 @@
 //              "release": 0.12, "volume": 0.6, "duty": 0.3, "vibrato": [12, 0.03],
 //              "lowpass": 3000, "crush": 0, "delay": 0 }
 //   "synth": [ {layer}, {layer}, ... ]   // layers are mixed; "delay" offsets a layer in seconds
+//
+// GPU-TWIN: exempt — rare and sequential: a few seconds of audio rendered once per sound at bank load (or per edit),
+// with a running phase accumulator and a one-pole filter per layer that cannot run per sample in parallel. Long
+// renders (music) go through the note renderer instead, which has a GPU twin (gen/GpuNoteRender.h).
 #pragma once
 #include <cstdint>
 #include <string>

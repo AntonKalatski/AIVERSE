@@ -1,6 +1,6 @@
 // LENS camera presets: named starting points for the camera blocks (data only, no code paths per preset).
 // A block picks one with "preset": "<name>"; its own keys go on top. Each preset is written in the keys of the
-// block it belongs to (CameraBehavior.h): overhead = game.json "camera", follow = topDown.camera / a map's
+// block it belongs to (CameraBehavior.h): overhead = game.json "camera", follow = directControl.camera / a map's
 // "camera", chase / firstPerson = the actor client blocks. Names describe the framing, not a game.
 #pragma once
 #include <string>

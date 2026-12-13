@@ -72,9 +72,34 @@ int main() {
     check(!agentClipboardText(*packet, {b, 123, {}}));
     check(!agentClipboardText(*packet, {a, {}, "invalid"}));
     check(agentClipboardText(*packet, {a, {}, {}})->find("Tick: unknown") != std::string::npos);
+    // Per-mark notes: one bounded printable line, exported under its region; a note alone
+    // is enough instruction, and undo drops the note with its mark.
+    check(!s.setNote(a, 1, "out of range") && !s.setNote(b, 0, "wrong frame"));
+    check(!s.setNote(a, 0, "two\nlines") && !s.setNote(a, 0, std::string(MaxNoteBytes + 1, 'x')));
+    check(s.setNote(a, 0, "Move the scout to [10,8]"));
+    check(s.setComment(a, " "));
+    auto noted = s.snapshot(a);
+    check(noted && noted->strokes[0].note == "Move the scout to [10,8]");
+    const auto notedText = agentClipboardText(*noted, {a, 1, {}});
+    check(notedText && notedText->find("Region 1 (ellipse)") < notedText->find("  note: Move the scout to [10,8]\n"));
+    check(notedText->find("(none; see region notes)") != std::string::npos);
+    check(s.setNote(a, 0, "   ") && !s.snapshot(a));
+    auto forged = *noted; forged.strokes[0].note = "bad\x01";
+    check(!agentClipboardText(forged, {a, 1, {}}));
+    check(s.setNote(a, 0, {}) && s.setComment(a, "Fix shoreline"));
     check(s.beginFrame(a) && s.strokes().size() == 1);
     check(s.undo(a) && !s.snapshot(a));
     check(packet->strokes.size() == 1);
+    // Deleting one selected mark: the others keep their order and notes.
+    for (float x : {.1f, .4f, .7f}) {
+        check(s.beginStroke(a, Tool::Rectangle, {x, .1f}) && s.appendPoint(a, {x + .1f, .3f}) && s.finishStroke(a));
+    }
+    check(s.setNote(a, 0, "first") && s.setNote(a, 1, "second") && s.setNote(a, 2, "third"));
+    check(!s.removeStroke(a, 3) && !s.removeStroke(b, 1));
+    check(s.removeStroke(a, 1) && s.strokes().size() == 2 && s.strokes()[0].note == "first" &&
+          s.strokes()[1].note == "third");
+    check(s.beginStroke(a, Tool::Pen, {0, 0}) && !s.removeStroke(a, 0) && s.cancelStroke(a));
+    check(s.removeStroke(a, 0) && s.removeStroke(a, 0) && s.strokes().empty());
     check(s.beginStroke(a, Tool::Pen, {0, 0}));
     check(!s.finishStroke(a));
     check(s.beginStroke(a, Tool::Arrow, {0, 0}));

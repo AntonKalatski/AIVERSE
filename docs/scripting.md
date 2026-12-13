@@ -520,6 +520,12 @@ the battle. Presentation only, never part of the simulation.
 | `sound.music(name \| nil [, fade])`, `sound.current_music()` | plays a playlist of `"music"` (crossfade `fade` seconds, default 1.5; a playlist that is still fading out comes back from where it is); nil stops |
 | `sound.music_gain(g)` | script level of the music 0..4 (ducking), on top of the bus and the player's setting |
 | `sound.settings()` → `{music, sfx, musicOn, sfxOn}` | the player's volumes 0..1 and on / off switches (client data model `music`, `sfx`, `musicOn`, `sfxOn`) |
+| `sound.say(text, {voice, seed, gain, pan, pitch, x, y, z, speaker, label, priority, interrupt})` → handle \| nil | speaks a line in a voice from `audio.json` `"speech"` (VOCE, [docs/speech.md](speech.md)); `seed` gives each character its own shade of a voice with `"vary": true`; a position makes it 3D |
+| `sound.speaking(handle)` → playing, time, word, wordText, visemes | where a line is now: 1-based word index and text for subtitles, mouth weights `{silence, aa, ee, oh, fv, mbp}` for a face |
+| `sound.caption(handle)` → before, word, after \| nil | the line split around the word being spoken, for karaoke subtitles (all of the line in `before` between words and after the end) |
+| `sound.speaker(id)` → handle \| nil, queued | the line a speaking character (`speaker` in `say`: one line at a time, the next ones queued by `priority`; `interrupt` cuts in) says now, for its lips |
+| `sound.silence(id [, fade])` | the character stops talking and drops its queued lines |
+| `sound.captions()` → `{{speaker, label, text, before, word, after, time, seconds}, ...}` | subtitles: every speaker line playing now, oldest first, split around the spoken word |
 | `sound.available()`, `sound.trace(text)` | a mixer runs; `trace` prints `audio\| text` on stdout when `AIVERSE_AUDIO_LOG=1` (tools compare a game's sound decisions) |
 
 **One mixer for menus and matches: `view.ui_call(name, ...)`** → `ok, results...` calls the client UI Lua's global function
@@ -848,6 +854,8 @@ Use `view.entity_fx(entity, {hit_flash = 0})` to suppress the model hit highligh
 Match view handlers may register `ui.on("keydown", function(e) ... end)`. The payload has the platform key name (e.g. `F9`, `Enter` or `Num1`) and boolean `shift`, `ctrl`, `alt`, `super`. Return true to consume the press. Text fields retain keyboard input and an existing back handler takes precedence for Escape. Rules command hotkeys also accept these key names.
 
 For a positional loop use `local h = sound.play("machinery", {x=12, z=5, y=1, loop=true})`. Move it with `sound.set(h, {x=13,z=5,y=1})`; stop it with `sound.stop(h, 0.2)`. Coordinates are world units, and omitted y defaults to zero.
+
+UI Lua `game.announce(text[, interrupt])` reads a message aloud when the player has the screen reader on (returns false otherwise) and `game.screenReader([on])` reads or changes that setting ([docs/speech.md](speech.md#screen-reader)); documents mark changing text with `aria-live="polite"` or `"assertive"` instead.
 
 `game.message(player, text, x, z, duration, style)` accepts optional display seconds and one project CSS class; use nil coordinates for a HUD-only line. Player 0 broadcasts. View scripts can use `view.notice(text, {duration=5, style="warning"})`; UI Lua supports `game.notice(text, 5, "warning")`. The Messages button reopens match history with newest lines first, including chat and system notices.
 

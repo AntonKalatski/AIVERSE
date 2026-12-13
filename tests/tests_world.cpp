@@ -7,7 +7,7 @@
 #include "engine/game/Campaign.h"
 #include "engine/game/ScriptIeee.h"
 #include "engine/game/Tiles.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include "tools/atlas/AtlasBuild.h"
 #include "engine/pack/FileCopy.h"
 #include "engine/fx/ParticleSystem.h"
@@ -29,7 +29,7 @@ using namespace aiverse::render;   // as from this point of the former single te
 
 TEST(planet_surface_offsets_and_hash_buckets) {
     using namespace aiverse::game;
-    CubeSphere s(12);
+    spatial::CubeSphere s(12);
     // offsets inside a face are exact; across seams they agree with neighbour steps
     int bad = 0;
     for (int id = 0; id < s.cellCount(); ++id) {
@@ -41,7 +41,7 @@ TEST(planet_surface_offsets_and_hash_buckets) {
         for (int dx = -2; dx <= 2; ++dx) {
             const int o = s.offset(id, dx, 0);
             if (o < 0) continue;
-            const Fixed arc = sphereArcTurns(s.cellCenterDir(id), s.cellCenterDir(o));
+            const Fixed arc = spatial::sphereArcTurns(s.cellCenterDir(id), s.cellCenterDir(o));
             if ((dx != 0 && o == id) || arc > Fixed::fromRatio(3 * (dx < 0 ? -dx : dx) + 1, 4 * 12 * 2)) ++bad;
         }
     }
@@ -1337,7 +1337,7 @@ TEST(gen_planet_world_players) {
         Json m;
         CHECK(make(np, 5, "shared", m));
         worldGold = worldGold * 31 + gen::mapHash(m);
-        if (np == 4) { std::printf("  planet world gold %016llx\n", (unsigned long long)worldGold); CHECK(worldGold == SPATIUM_PATH_GOLD_PLANET_GEN); }
+        if (np == 4) { std::printf("  planet world gold %016llx\n", (unsigned long long)worldGold); CHECK(worldGold == NAV_PATH_GOLD_PLANET_GEN); }
         const Json& g = m["generated"];
         CHECK(g.getBool("connected"));
         CHECK(int(m["players"].size()) == np);
@@ -2016,6 +2016,27 @@ TEST(ui_lua_meta_and_templates) {
     CHECK(back["a"]["x"].numberLiteral() == "1.5" && back["a"].getBool("y") && back["a"].getStr("s") == "привет");
     CHECK(back.members().front().first == "a");
     lua_close(L);
+}
+
+// core.ratio with a zero denominator raises a Lua error instead of dividing by zero.
+TEST(script_core_ratio_zero_denominator) {
+    const char* source = R"(
+      function on_start()
+        assert(core.ratio(1, 2) == fx("0.5"))
+        assert(not pcall(core.ratio, 1, 0))
+        state.done = true
+      end
+    )";
+    Json rules = Json::parse(R"({"victory":{"mode":"survive","seconds":600},"types":{"pawn":{"move":{"speed":1,"radius":1}}}})");
+    Json scripts = Json::array(), sources = Json::object();
+    scripts.push(Json::string("scripts/test.lua")); sources.set("scripts/test.lua", Json::string(source));
+    rules.set("scripts", scripts); rules.set("$scriptSources", sources);
+    Json map = Json::parse(R"({"size":[8,8],"players":[{},{}]})");
+    auto s = std::make_unique<Simulation>(SimConfig{}, std::make_unique<game::GameCore>());
+    s->setup(rules, map);
+    for (int i = 0; i < 3; ++i) s->step();
+    for (auto& e : mod(*s).scripts()->log()) if (e.error) std::printf("%s\n", e.text.c_str());
+    CHECK(mod(*s).scripts()->errorCount() == 0);
 }
 
 TEST(script_territory_brush_frontier_and_placement) {
@@ -3212,7 +3233,7 @@ TEST(script_g4_unit_control) {   // direct control, state queries, all commands,
 }
 
 // ---------------- SPATIUM path search migration (stage 45) ----------------
-// Every MapGrid / AI / generator path search runs on spatial::runBestFirstSearch.
+// Every MapGrid / AI / generator path search runs on nav::runBestFirstSearch.
 // The golden values were recorded from the pre-migration code (the private
 // priority_queue loops) and must never change: replays depend on these paths.
 namespace {
@@ -3252,7 +3273,7 @@ std::vector<uint16_t> legacyRoadPath(const game::RoadGraph& g, World& w, int fro
 }
 } // namespace
 
-TEST(spatium_path_search_migration_golden) {
+TEST(nav_path_search_migration_golden) {
     // Flat grids: grid A*, navmesh and hybrid modes, clearance and soft obstacles, HPA* on a big map, A* costs, flow fields.
     uint64_t flat[3] = {};
     for (int size : {60, 200}) {
@@ -3299,7 +3320,10 @@ TEST(spatium_path_search_migration_golden) {
                 for (size_t c = 0; c < avoid.size(); ++c) avoid[c] = uint16_t((c * 2654435761u >> 20) % 40);
                 for (int q = 0; q < 30; ++q) {
                     std::vector<int> route;
-                    const bool ok = t.route(g, int(rng.below(uint32_t(t.cells))), int(rng.below(uint32_t(t.cells))), q % 3 * 10, q % 2 * 20, q % 4 ? &avoid : nullptr, route, q % 5 ? 1 << 22 : 300);
+                    // Call-argument order is unspecified; the hashes were recorded with GCC,
+                    // which drew these right to left. Draw them in that order explicitly.
+                    const int goal = int(rng.below(uint32_t(t.cells))), start = int(rng.below(uint32_t(t.cells)));
+                    const bool ok = t.route(g, start, goal, q % 3 * 10, q % 2 * 20, q % 4 ? &avoid : nullptr, route, q % 5 ? 1 << 22 : 300);
                     ph.add(ok);
                     for (int c : route) ph.add(c);
                 }
@@ -3316,8 +3340,10 @@ TEST(spatium_path_search_migration_golden) {
         Random rng(4, 3);
         for (int q = 0; q < 120; ++q) {
             const int body = q % 3 == 2 ? 1 : 0, N = S.bodies[size_t(body)].faceSize;
-            const int a = S.gridCell(body, int(rng.below(6)), int(rng.below(uint32_t(N))), int(rng.below(uint32_t(N))));
-            const int b = S.gridCell(body, int(rng.below(6)), int(rng.below(uint32_t(N))), int(rng.below(uint32_t(N))));
+            const int ay = int(rng.below(uint32_t(N))), ax = int(rng.below(uint32_t(N))), af = int(rng.below(6));   // GCC order, see above
+            const int a = S.gridCell(body, af, ax, ay);
+            const int by = int(rng.below(uint32_t(N))), bx = int(rng.below(uint32_t(N))), bf = int(rng.below(6));   // GCC order, see above
+            const int b = S.gridCell(body, bf, bx, by);
             const uint8_t layer = q % 2 ? game::kLayerNaval : game::kLayerGround;
             std::vector<int> cells;
             g.sphereHpaMinCells = 0;
@@ -3355,8 +3381,78 @@ TEST(spatium_path_search_migration_golden) {
     std::printf("  path golden: grid %016llx nav %016llx hybrid %016llx sphere %016llx roads %d mismatches\n",
                 (unsigned long long)flat[0], (unsigned long long)flat[1], (unsigned long long)flat[2], (unsigned long long)sp.h, roadMismatch);
     CHECK(roadMismatch == 0);
-    CHECK(flat[0] == SPATIUM_PATH_GOLD_GRID);
-    CHECK(flat[1] == SPATIUM_PATH_GOLD_NAV);
-    CHECK(flat[2] == SPATIUM_PATH_GOLD_HYBRID);
-    CHECK(sp.h == SPATIUM_PATH_GOLD_SPHERE);
+    CHECK(flat[0] == NAV_PATH_GOLD_GRID);
+    CHECK(flat[1] == NAV_PATH_GOLD_NAV);
+    CHECK(flat[2] == NAV_PATH_GOLD_HYBRID);
+    CHECK(sp.h == NAV_PATH_GOLD_SPHERE);
+}
+
+// ---------------- Asynchronous unit paths (rules movement.pathRequests "async": NAV path request scheduler) ----------------
+namespace {
+struct AsyncPathRun { uint64_t sum = 0; int maxServed = 0, waitTicks = 0, arrived = 0; bool roundTrip = true, syncNoWaits = true; };
+AsyncPathRun asyncPathRun(bool async, int budget, bool saveLoad = false) {
+    Json rules = Json::parseFile(kSkirmish + "/rules.json");
+    Json mv = rules["movement"].isObject() ? rules["movement"] : Json::object();
+    if (async) { mv.set("pathRequests", Json::string("async")); mv.set("pathBudget", Json::number(int64_t(budget))); mv.set("pathAging", Json::number(int64_t(5))); }
+    rules.set("movement", mv);
+    const Json map = crowdMap(96, 7);
+    SimConfig cfg; cfg.seed = 7;
+    auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
+    sim->setup(rules, map);
+    auto& m = mod(*sim);
+    const int ft = m.rules().findType("footman");
+    auto& g = m.state(*sim).grid;
+    std::vector<Entity> units;
+    for (int i = 0; units.size() < 30 && i < 24 * 24; ++i) {
+        const int x = 2 + (i % 20), y = 2 + i / 20;
+        if (!g.passable(x, y, game::kLayerGround)) continue;
+        units.push_back(m.spawn(*sim, uint16_t(ft), 1, {Fixed::fromInt(x) + Fixed::fromRatio(1, 2), Fixed{}, Fixed::fromInt(y) + Fixed::fromRatio(1, 2)}));
+    }
+    // one order per unit (no flow-field group): every unit asks for its own A* path on the same tick
+    for (size_t i = 0; i < units.size(); ++i) {
+        Command c; c.player = 1; c.type = game::kCmdMove; c.units = {units[i]};
+        c.point = {Fixed::fromInt(78 + int(i % 6) * 2), Fixed{}, Fixed::fromInt(78 + int(i / 6) * 2)};
+        sim->submit(c);
+    }
+    AsyncPathRun r;
+    auto waiting = [&](Simulation& s) { int n = 0; s.world().each<game::Mobile>([&](Entity, game::Mobile& mb) { n += mb.pathWait != 0; }); return n; };
+    int prev = 0;
+    while (sim->tick() < 1600) {
+        sim->step();
+        const int now = waiting(*sim);
+        if (!async && now) r.syncNoWaits = false;
+        if (now) ++r.waitTicks;
+        if (prev > now) r.maxServed = std::max(r.maxServed, prev - now);
+        if (saveLoad && now && now < int(units.size()) && prev != now && r.roundTrip) {   // save / load with requests still waiting
+            const std::string bytes = sim->serialize();
+            SimConfig cb; cb.seed = 7;
+            Simulation b(cb, std::make_unique<game::GameCore>());
+            b.setup(rules, map);
+            std::string err;
+            if (bytes.empty() || !b.deserialize(bytes, &err) || waiting(b) != now) r.roundTrip = false;
+            for (int i = 0; i < 60 && r.roundTrip && sim->tick() < 1600; ++i) { sim->step(); b.step(); if (sim->checksum() != b.checksum()) r.roundTrip = false; }
+            if (r.roundTrip && sim->serialize() != b.serialize()) r.roundTrip = false;
+            prev = waiting(*sim);
+            continue;
+        }
+        prev = now;
+    }
+    for (Entity e : units) if ((sim->world().get<Transform>(e).pos - Vec3{Fixed::fromInt(83), Fixed{}, Fixed::fromInt(82)}).xz().length() < Fixed::fromInt(12)) ++r.arrived;
+    r.sum = sim->checksum();
+    std::printf("  async paths %d (budget %d): wait ticks %d, max served per tick %d, arrived %d\n", int(async), budget, r.waitTicks, r.maxServed, r.arrived);
+    return r;
+}
+} // namespace
+
+TEST(async_unit_paths_through_scheduler) {
+    const AsyncPathRun s = asyncPathRun(false, 0);
+    CHECK(s.syncNoWaits);          // default rules: searches run when asked, no unit ever waits
+    const AsyncPathRun a = asyncPathRun(true, 4);
+    CHECK(a.waitTicks >= 30 / 4 - 1);   // 30 searches at 4 per tick: spread over ticks
+    CHECK(a.maxServed == 4);
+    CHECK(a.arrived >= 27 && s.arrived >= 27);
+    const AsyncPathRun rt = asyncPathRun(true, 4, true);
+    CHECK(rt.roundTrip);           // waiting requests live in ECS: a loaded save continues bit for bit
+    CHECK(rt.sum == a.sum);        // deterministic (saving changes nothing)
+    CHECK(s.sum != a.sum);         // the option really changes when units start
 }

@@ -1,0 +1,11 @@
+{
+  "sha": "52e8fd6ea055bf80ababd18069f9b840f97d6cb0",
+  "argv": [
+    "sh",
+    "-c",
+    "g++ -std=c++20 -I. apps/studio-native/tests/StudioPanelInputTests.cpp engine/data/Json.cpp engine/core/Fixed.cpp apps/editor/EditorSpeech.cpp -o /tmp/spi4 && /tmp/spi4"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-sculpt-s4-panel-input-52e8fd6e.log.txt",
+  "sha256": "5664d782694a1f9d8bd1996461bbcfff62bdd9d1b30655596e4e8e2fca5388b0"
+}

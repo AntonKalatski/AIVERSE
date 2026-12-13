@@ -1,0 +1,355 @@
+{
+  "schema": 1,
+  "id": "ui-sprites",
+  "owner": "ui",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "README.de.md",
+    "README.es.md",
+    "README.fr.md",
+    "README.ja.md",
+    "README.ko.md",
+    "README.md",
+    "README.pt-BR.md",
+    "README.ru.md",
+    "README.zh-CN.md",
+    "apps/editor/core/UiOps.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioSessionTests.cpp",
+    "apps/studio-web/src/panels/BrandingPanel.tsx",
+    "apps/studio-web/src/panels/UiSprites.css",
+    "apps/studio-web/src/panels/UiSprites.tsx",
+    "demos/ui-sprites/README.md",
+    "demos/ui-sprites/build.sh",
+    "docs/agent-handoffs/ui-sprites-2026-12-13.md",
+    "docs/agent-handoffs/ui-sprites-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-13-ui-sprite-constructor.json",
+    "docs/devlog/live/entries/2026-12-13.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-13-ui-sprite-constructor/constructor.png",
+    "docs/devlog/media/2026-12-13-ui-sprite-constructor/controls.png",
+    "docs/devlog/media/2026-12-13-ui-sprite-constructor/gallery.png",
+    "docs/devlog/media/2026-12-13-ui-sprite-constructor/metal.png",
+    "docs/devlog/systems.json",
+    "docs/en/ui-scripting.md",
+    "docs/evidence/ui-sprites-art-mac-1213.json",
+    "docs/evidence/ui-sprites-art-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-auto-mac-1213.json",
+    "docs/evidence/ui-sprites-auto-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-catalog-mac-1213.json",
+    "docs/evidence/ui-sprites-catalog-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-controls-mac-1213.json",
+    "docs/evidence/ui-sprites-controls-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-integrated-mac-1213.json",
+    "docs/evidence/ui-sprites-integrated-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-integration-mac-1213.json",
+    "docs/evidence/ui-sprites-integration-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-mac-1213.json",
+    "docs/evidence/ui-sprites-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-paged-mac-1213.json",
+    "docs/evidence/ui-sprites-paged-mac-1213.log.txt",
+    "docs/evidence/ui-sprites-web-mac-1213.json",
+    "docs/evidence/ui-sprites-web-mac-1213.log.txt",
+    "docs/features/ui-sprites.json",
+    "docs/handoff/studio-html5/ui-sprites-2026-12-13.md",
+    "docs/handoff/studio-html5/ui-sprites-240.png",
+    "docs/handoff/studio-html5/ui-sprites-780.png",
+    "docs/handoff/studio-html5/ui-sprites-auto-240.png",
+    "docs/handoff/studio-html5/ui-sprites-auto-780.png",
+    "docs/handoff/studio-html5/ui-sprites-buttons-mobile.png",
+    "docs/handoff/studio-html5/ui-sprites-constructor.png",
+    "docs/handoff/studio-html5/ui-sprites-controls.png",
+    "docs/handoff/studio-html5/ui-sprites-gallery.png",
+    "docs/handoff/studio-html5/ui-sprites-generator.png",
+    "docs/handoff/studio-html5/ui-sprites-illustrated.png",
+    "docs/handoff/studio-html5/ui-sprites-metal.png",
+    "docs/handoff/studio-html5/ui-sprites-mobile.png",
+    "docs/handoff/studio-html5/ui-sprites-studio-controls.png",
+    "docs/ru/ui-scripting.md",
+    "docs/ui-scripting.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/ui/UiLayer.cpp",
+    "engine/ui/UiPatch.cpp",
+    "engine/ui/UiPatch.h",
+    "examples/ui-sprites/build.sh",
+    "examples/ui-sprites/candy/sprites.json",
+    "examples/ui-sprites/candy/sprites.png",
+    "examples/ui-sprites/candy/sprites.rcss",
+    "examples/ui-sprites/generator.cpp",
+    "examples/ui-sprites/generator.html",
+    "examples/ui-sprites/index.html",
+    "examples/ui-sprites/neon/sprites.json",
+    "examples/ui-sprites/neon/sprites.png",
+    "examples/ui-sprites/neon/sprites.rcss",
+    "examples/ui-sprites/patches.rml",
+    "examples/ui-sprites/pixel/sprites.json",
+    "examples/ui-sprites/pixel/sprites.png",
+    "examples/ui-sprites/pixel/sprites.rcss",
+    "examples/ui-sprites/relic/sprites.json",
+    "examples/ui-sprites/relic/sprites.png",
+    "examples/ui-sprites/relic/sprites.rcss",
+    "site/docs.json",
+    "site/manifest.json",
+    "skills/catalog.json",
+    "skills/ui/aiverse-game-screens/SKILL.md",
+    "skills/ui/aiverse-ui-constructor/SKILL.md",
+    "skills/ui/aiverse-ui-constructor/scripts/compare.py",
+    "tests/editor/ui_sprites_mcp.py",
+    "tests/ui_constructor.py",
+    "tests/ui_controls.inc",
+    "tests/ui_sprites.cpp",
+    "tools/art2d/EmbedArt.cmake",
+    "tools/art2d/UiControls.cpp",
+    "tools/art2d/UiControls.h",
+    "tools/art2d/UiPaint.cpp",
+    "tools/art2d/UiPaint.h",
+    "tools/art2d/UiSprites.cpp",
+    "tools/art2d/UiSprites.h",
+    "tools/art2d/alien.png",
+    "tools/art2d/artwork.md",
+    "tools/art2d/depths.png",
+    "tools/art2d/frames.png",
+    "tools/art2d/kingdoms.png",
+    "tools/art2d/resources.png",
+    "tools/art2d/stations.png",
+    "tools/art2d/ui_sprites_main.cpp",
+    "tools/mcp/audit_registry.py",
+    "tools/site/render.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The shared layout composes frame and button sources, parts and RCSS. Real document resize and the component baker passed.",
+      "evidence": [
+        "tools/art2d/UiSprites.cpp",
+        "tests/ui_sprites.cpp",
+        "tools/art2d/UiPaint.cpp",
+        "tools/art2d/EmbedArt.cmake",
+        "engine/ui/UiPatch.cpp",
+        "tools/art2d/UiControls.cpp",
+        "tests/ui_controls.inc"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Shared UI layer registers the new decorator with RmlUi. Offline and runtime layout share the same bounded axis and cut policy. No input, simulation or renderer backend fork.",
+      "evidence": [
+        "tools/art2d/UiSprites.cpp",
+        "CMakeLists.txt",
+        "engine/ui/UiPatch.h",
+        "engine/ui/UiLayer.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "UiRecipe adds component options. UiSheet exposes patch and parts. The UI layer registers patch for all documents.",
+      "evidence": [
+        "tools/art2d/UiSprites.h",
+        "tools/art2d/ui_sprites_main.cpp",
+        "engine/ui/UiPatch.h",
+        "engine/ui/UiLayer.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Constructor review and selection tested with the CLI. Both scoped audits and the generated catalog check passed.",
+      "evidence": [
+        "skills/ui/aiverse-game-screens/SKILL.md",
+        "skills/ui/aiverse-ui-constructor/SKILL.md",
+        "skills/ui/aiverse-ui-constructor/scripts/compare.py",
+        "tests/ui_constructor.py"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Verified registry and live preview/create for mixed frame and button modes, invalid fields, component files and atlas compatibility.",
+      "evidence": [
+        "apps/editor/core/UiOps.cpp",
+        "tests/editor/ui_sprites_mcp.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Native Mac Studio in background, WKWebView with temporary project. Previewed atlas and eight control kinds and exported five packs whose PNG CRC32 values matched preview. Real StudioSession dispatch reran after upstream sync.",
+      "evidence": [
+        "docs/handoff/studio-html5/ui-sprites-2026-12-13.md",
+        "apps/studio-native/tests/StudioSessionTests.cpp",
+        "apps/studio-web/src/panels/UiSprites.tsx",
+        "docs/evidence/ui-sprites-art-mac-1213.json",
+        "docs/handoff/studio-html5/ui-sprites-studio-controls.png",
+        "docs/evidence/ui-sprites-controls-mac-1213.json",
+        "docs/evidence/ui-sprites-integration-mac-1213.json",
+        "docs/evidence/ui-sprites-web-mac-1213.json",
+        "docs/evidence/ui-sprites-catalog-mac-1213.json",
+        "docs/evidence/ui-sprites-integrated-mac-1213.json",
+        "docs/evidence/ui-sprites-paged-mac-1213.json"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Native WKWebView tested 320 and 992 px panel widths with no horizontal overflow. Mixed frame modes, transparent center disabling, hover button and slider value verified.",
+      "evidence": [
+        "docs/handoff/studio-html5/ui-sprites-2026-12-13.md",
+        "docs/handoff/studio-html5/ui-sprites-illustrated.png",
+        "docs/handoff/studio-html5/ui-sprites-studio-controls.png"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "CLI, native StudioSession and MCP write new packs only. Frame and button packs include patch.png, RCSS, JSON and named PNG parts.",
+      "evidence": [
+        "tests/editor/ui_sprites_mcp.py",
+        "tools/art2d/UiSprites.cpp",
+        "tools/art2d/UiControls.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "A flat recipe creates static UI files. It has no graph nodes or connections.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Verified bounded quads and cached submission. Mac arm64 release CLI median of five cold processes under build load including disk export was 207 ms for the 17-part illustrated frame and 604 ms for 64 illustrated button states. Bounded UI layout exemption is catalogued as ui.patch_layout.",
+      "evidence": [
+        "docs/ui-scripting.md",
+        "tests/ui_sprites.cpp",
+        "docs/agent-handoffs/ui-sprites-2026-12-13.md",
+        "engine/compute/ComputeTwinCatalog.h",
+        "engine/ui/UiPatch.h"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Verified the authored UI on Mac Metal, x86_64 CLI/Studio, arm64 CLI and WebAssembly in desktop Chrome including a mobile viewport. Decoded Mac frame and patch differ by at most 1/255 per channel. No Windows, Linux or physical phone runtime claim. Bounded UI layout exemption is catalogued as ui.patch_layout.",
+      "evidence": [
+        "tests/ui_sprites.cpp",
+        "docs/handoff/studio-html5/ui-sprites-metal.png",
+        "docs/agent-handoffs/ui-sprites-2026-12-13.md",
+        "engine/compute/ComputeTwinCatalog.h",
+        "engine/ui/UiPatch.h"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing RmlUi for runtime patch decoration, BrandImage, the theme token validator and local artwork.",
+      "evidence": [
+        "CMakeLists.txt",
+        "tools/art2d/UiSprites.cpp",
+        "engine/ui/UiPatch.cpp"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "The CLI and MCP both bake without an editor or graphics context.",
+      "evidence": [
+        "tools/art2d/ui_sprites_main.cpp",
+        "tests/editor/ui_sprites_mcp.py"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Real Metal comparison rendered all four modes. CLI + Wasm builder and mobile ZIP export examined.",
+      "evidence": [
+        "examples/ui-sprites/index.html",
+        "examples/ui-sprites/relic/sprites.png",
+        "examples/ui-sprites/generator.html",
+        "examples/ui-sprites/generator.cpp",
+        "examples/ui-sprites/build.sh",
+        "docs/handoff/studio-html5/ui-sprites-generator.png",
+        "docs/handoff/studio-html5/ui-sprites-gallery.png",
+        "docs/handoff/studio-html5/ui-sprites-mobile.png",
+        "docs/handoff/studio-html5/ui-sprites-constructor.png",
+        "docs/handoff/studio-html5/ui-sprites-controls.png",
+        "docs/handoff/studio-html5/ui-sprites-buttons-mobile.png",
+        "examples/ui-sprites/patches.rml",
+        "docs/handoff/studio-html5/ui-sprites-metal.png"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Clean synchronized Mac rerun passed for Metal, runtime resize, PNGs, MCP export, StudioSession, both CLI architectures, skill review, site, layers and compute catalog checks.",
+      "evidence": [
+        "docs/evidence/ui-sprites-paged-mac-1213.json",
+        "docs/evidence/ui-sprites-paged-mac-1213.log.txt",
+        "docs/evidence/ui-sprites-integrated-mac-1213.json",
+        "docs/evidence/ui-sprites-integrated-mac-1213.log.txt",
+        "docs/evidence/ui-sprites-catalog-mac-1213.json",
+        "docs/evidence/ui-sprites-catalog-mac-1213.log.txt",
+        "docs/evidence/ui-sprites-web-mac-1213.json",
+        "docs/evidence/ui-sprites-web-mac-1213.log.txt",
+        "docs/evidence/ui-sprites-integration-mac-1213.json",
+        "docs/evidence/ui-sprites-integration-mac-1213.log.txt",
+        "docs/evidence/ui-sprites-controls-mac-1213.json",
+        "docs/evidence/ui-sprites-controls-mac-1213.log.txt",
+        "docs/evidence/ui-sprites-art-mac-1213.json",
+        "docs/evidence/ui-sprites-art-mac-1213.log.txt",
+        "tests/ui_sprites.cpp",
+        "tests/editor/ui_sprites_mcp.py",
+        "apps/studio-native/tests/StudioSessionTests.cpp",
+        "tests/ui_controls.inc",
+        "tests/ui_constructor.py"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Integration log records synchronized implementation SHAs, catalog correction, audit exceptions and deployment requirements.",
+      "evidence": [
+        "docs/agent-handoffs/ui-sprites-2026-12-13.md",
+        "docs/handoff/studio-html5/ui-sprites-2026-12-13.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "English and Russian guides cover packs, the constructor skill, patch mode parameters and a working RML comparison.",
+      "evidence": [
+        "docs/ui-scripting.md",
+        "tools/art2d/artwork.md",
+        "docs/ru/ui-scripting.md",
+        "docs/en/ui-scripting.md",
+        "site/docs.json"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Verified deployable WebAssembly build and notices, matching digests, localized UI demo links, four frames, guides and regenerated feed. First publish needs the demo root. Live verification follows the main push.",
+      "evidence": [
+        "examples/ui-sprites/index.html",
+        "docs/devlog/entries/2026-12-13-ui-sprite-constructor.json",
+        "docs/devlog/media/2026-12-13-ui-sprite-constructor/metal.png",
+        "docs/devlog/live/entries/2026-12-13.json",
+        "docs/devlog/live/site.json",
+        "demos/ui-sprites/build.sh",
+        "site/manifest.json",
+        "tools/site/render.py"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-game-screens",
+      "aiverse-ui-constructor"
+    ],
+    "mcp_tools": [
+      "ui_sprites_preview",
+      "ui_sprites_create"
+    ],
+    "studio_panels": [
+      "branding"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/ui-sprites-paged-mac-1213.json"
+  ]
+}

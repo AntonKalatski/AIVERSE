@@ -1,6 +1,7 @@
 #ifndef AIVERSE_ENGINE_RENDER_LUMAWEAVE_HYBRID_AO_POSE_HISTORY_BOUNDS_H_INCLUDED
 #define AIVERSE_ENGINE_RENDER_LUMAWEAVE_HYBRID_AO_POSE_HISTORY_BOUNDS_H_INCLUDED
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "HybridAoReactiveHistory.h"
 #include "LumaWeaveHybridAoOwner.h"
 #include "LumaWeaveHybridAoComputeBackend.h"
@@ -109,18 +110,18 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S"+hybridAoPoseHistoryBody+"}";
 }
 inline std::string hybridAoPoseHistoryMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
 #define uvec4 uint4
-)S")+hybridAoPoseHistoryTypes+R"S(
+)S"))+hybridAoPoseHistoryTypes+AIVERSE_MSL_SOURCE(R"S(
 struct Params{uint4 counts;float4 originHalo;uint4 leaves[32];};
 #define LEAF(j) u.leaves[(j)/4u][(j)%4u]
 kernel void cs_main(const device Node* nodes [[buffer(0)]],device History* history [[buffer(1)]],
  constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=u.counts;float4 originHalo=u.originHalo;
-)S"+hybridAoPoseHistoryBody+"}";
+)S")+hybridAoPoseHistoryBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoPoseHistoryBounds(gfx::Device& d){
  if(!hybridAoComputeBackend(d,2))return {};

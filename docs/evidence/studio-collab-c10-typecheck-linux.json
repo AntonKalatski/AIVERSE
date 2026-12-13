@@ -1,0 +1,13 @@
+{
+  "sha": "a2b6c5f7ed9f76d1ec1bed1f3316edce9fa97fb1",
+  "argv": [
+    "node",
+    "apps/studio-web/node_modules/typescript/bin/tsc",
+    "-p",
+    "apps/studio-web",
+    "--noEmit"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c10-typecheck-linux.log.txt",
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

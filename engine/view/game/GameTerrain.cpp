@@ -40,7 +40,7 @@ float GameView::heightAt(const MapGrid& g,float x,float z) const {
 }
 
 float GameView::groundAt(const MapGrid& g, float x, float z) const {
-    // Genre-owned height policies projected into one generic,
+    // Game-owned height policies projected into one generic,
     // allocation-free surface composition helper. All GPU and sim
     // entities still use the same ground placement as before.
     return ::aiverse::view::composeSurfaceHeight(x,z,
@@ -136,7 +136,7 @@ void GameView::buildTerrainImpl(gfx::Device& dev,const MapGrid& g,
             [&](float x,float z) {
                 return terrain_->preparedSurfaceAt(stagedTerrain,g,x,z);
             };
-        // Generic coordinator remains independent of RTS and map policies.
+        // Generic coordinator remains independent of unit and map policies.
         // Every participant stores only a candidate until publish().
         struct Part final:render::OwnerPrepareCommit::Participant {
             std::function<void()> prepareFn,commitFn,rollbackFn;

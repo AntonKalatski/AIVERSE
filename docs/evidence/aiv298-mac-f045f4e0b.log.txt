@@ -1,4 +1,4 @@
-AIVERSE tests | commit=f045f4e0b | build=/Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298 | report=/Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298/test-reports/20261203-172404-38456
+AIVERSE tests | commit=f045f4e0b | build=$BUILD_VOLUME/AIVERSE-builds/aiv292/tests298 | report=$BUILD_VOLUME/AIVERSE-builds/aiv292/tests298/test-reports/20261203-172404-38456
 PASS configure
 PASS build
   1/629 Test #141: aiverse_remote_tests ............................   Passed   70.73 sec

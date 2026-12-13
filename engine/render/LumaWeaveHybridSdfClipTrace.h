@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfClipLookup.h"
 #include "LumaWeaveHybridSdfGpuVolumeTrace.h"
 namespace aiverse::render::hybrid {
@@ -71,7 +72,7 @@ layout(std140,binding=8) uniform Params{uvec4 counts,limits;vec4 settings;};
 )S")+sdfUnifiedSampleGLSL()+sdfClipLookupGLSL()+"\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+sdfClipTraceBody+"}";
 }
 inline std::string sdfClipTraceMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Ray{float4 originMax,directionEpsilon;};
 struct Hit{float4 distanceValue;uint4 status;};
@@ -79,7 +80,7 @@ struct Level{float4 originVoxel;uint4 layout;};
 struct Page{uint4 identity,metadata;};
 struct Params{uint4 counts,limits;float4 settings;};
 #define FLOAT(x) as_type<float>(x)
-)S")+sdfUnifiedSampleMetal()+sdfClipLookupMetal()+R"S(
+)S"))+sdfUnifiedSampleMetal()+sdfClipLookupMetal()+AIVERSE_MSL_SOURCE(R"S(
 #define vec3 float3
 #define vec4 float4
 #define uvec2 uint2
@@ -87,7 +88,7 @@ struct Params{uint4 counts,limits;float4 settings;};
 #define uvec4 uint4
 kernel void traceClip(const device uint* words [[buffer(0)]],const device Ray* rays [[buffer(1)]],device Hit* hits [[buffer(2)]],const device Level* levels [[buffer(3)]],const device Page* pages [[buffer(4)]],const device uint4* identities [[buffer(5)]],const device uint* expectedRevisions [[buffer(6)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=u.counts,limits=u.limits;float4 settings=u.settings;
-)S"+sdfClipTraceBody+"}";
+)S")+sdfClipTraceBody+"}";
 }
 // Requires globally certified distance bounds, uniform brick cell count,
 // immutable slots and independent expected identity and revision arrays. No local-only

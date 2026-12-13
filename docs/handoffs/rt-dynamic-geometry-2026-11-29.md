@@ -113,12 +113,12 @@ tree merged with main: `docs/evidence/rt-dynamic-geometry-merged-linux-vulkan-20
 - **Byte-identical frames:** renderbench RT capture scene off / ssr / hybrid / full, md5 identical to the
   main binaries (integration build = main 8aeca502f): `44b54b61…`, `d308a4b1…`, `1b3ec428…`, `c4e2061e…`.
 
-Not run: `aiverse_tests`, Studio / MCP, the museum with MetaHumans / trees (assets on KINGSTON), Windows /
+Not run: `aiverse_tests`, Studio / MCP, the museum with MetaHumans / trees (assets on BUILD_VOLUME), Windows /
 Android, GPU timings, the Mac quick gate.
 
 ## What to check on the Mac (M3)
 
-1. Build the branch (KINGSTON tree), run `ctest -R "rt_|reflection_probes|prisma_new_effects"`. On Metal the
+1. Build the branch (BUILD_VOLUME tree), run `ctest -R "rt_|reflection_probes|prisma_new_effects"`. On Metal the
    new tests are Vulkan-only (they SKIP); the Metal check is a run:
 2. `AIVERSE_MUSEUM_RT=1 python3 tools/renderbench/museum_showcase.py <scene dir>` then
    `demos/museum/run.command walk` (MetaHumans / VIVID and Arbor trees in the scene). Expected log: no

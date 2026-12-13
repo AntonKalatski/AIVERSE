@@ -1,0 +1,54 @@
+# Package the engine (Studio + tools) for Windows from any commit, with an optional fix cherry-picked on top,
+# and upload the zip as an artifact (release-site §8). The build uses AIVERSE_PORTABLE_PATHS, and
+# tools/release/package_engine.py refuses binaries that still contain local paths.
+name: Package engine (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or tag to package
+        required: true
+      cherry_pick:
+        description: Commits to cherry-pick on top (space separated, optional)
+        default: ''
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Select the commit
+        shell: bash
+        env:
+          REF: ${{ inputs.ref }}
+          PICKS: ${{ inputs.cherry_pick }}
+        run: |
+          git config user.name "AIVERSE packaging"
+          git config user.email "packaging@users.noreply.github.com"
+          git checkout --detach "$REF"
+          for c in $PICKS; do git cherry-pick "$c"; done
+          git log --oneline -3
+      - name: Template packages (the player copies the default game)
+        shell: bash
+        run: python tools/pkg/fetch_templates.py
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Studio HTML5 frontend
+        shell: bash
+        run: cd apps/studio-web && npm install --no-audit --no-fund && npm run build
+      - name: Configure
+        run: cmake -S . -B build/.temp/windows -G "Visual Studio 17 2022" -A x64 -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=ON -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_PORTABLE_PATHS=ON
+      - name: Build
+        run: cmake --build build/.temp/windows --config Release --parallel 4 --target aiverse_studio aiversemcp aiversebuild aiverse_headless aiverse_client assetpipe
+      - name: Package
+        shell: bash
+        run: python tools/release/package_engine.py --platform windows --bin build/.temp/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-windows
+          path: build/dist/*.zip
+          compression-level: 0
+          retention-days: 14

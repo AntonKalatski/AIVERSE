@@ -1,6 +1,6 @@
 ---
 name: aiverse-audio
-description: Set up AIVERSE game sound - audio.json sounds, buses, groups, spatial settings, music sets, event bindings, synth sounds, verified without hardware by recording the mix.
+description: Set up AIVERSE game sound - audio.json sounds, buses, groups, spatial settings, music sets, event bindings, synth sounds, sound and music generated from a description (providers, MARKUP live edits, headphone 3D), verified without hardware by recording the mix.
 ---
 
 # Audio
@@ -37,3 +37,32 @@ externally changed original is rejected and leaves the draft available. Discard
 draft before loading another file. Saves use the shared game_file_read/write
 owner and are immediate, outside Map and Project Undo; restart the game to
 apply audio settings. This generic panel does not validate audio semantics.
+
+## Sound and music from a description
+
+No file needed: `"generate": "<words>"` on a sound or a music playlist (format: `docs/game-format.md`
+"Sound generation"). English and Russian words; built-in providers `sfx.procedural` (effects,
+ambience) and `music.procedural` (adaptive stems pad/bass/melody/drums with intensity) are
+repeatable, offline and run at load in every build.
+
+1. `audio_generate_providers` — ids, capabilities, effect archetypes, moods and styles the built-ins know.
+2. `audio_generate_preview` — `{"text", "kind": "effect|ambient|music", "seed", "variations", "bpm", "bars", "key"}`
+   returns WAV (base64) per take/stem, peak/RMS and the plan (archetype, mood, tempo). Listen or check
+   the numbers before saving.
+3. Save: `audio_generate_sound {"name", "text", "mode"}` / `audio_generate_music {"name", "text", "mode"}`.
+   `describe` (default) keeps the words in audio.json; `bake` writes WAV files under `sounds/gen/` / `music/gen/`
+   and normal `files` / `layers` (required for external providers); `synth` (effects) writes the
+   editable `synth` layers. The bank is validated before it is written; re-read warnings.
+4. External models: `<game>/audio/providers.json` `{"providers": [{"id", "command", "kinds", "timeoutSeconds"}]}`;
+   the command gets a request JSON path, writes audio into its `outDir` and prints one JSON line with
+   `stems`. Example: `tools/audio/providers/elevenlabs_sfx.py` (needs its own API key). Editor only:
+   always bake.
+5. MARKUP on pause: `audio_generate_livepatch {"target", "name", "text"}` builds the packet for target
+   `sound-gen:<name>` / `music-gen:<name>`; the paused game regenerates and previews it, Accept keeps
+   it, the carry-over writes audio.json. `tools/agent_bridge/pack_sound_gen.py` does the same from a shell.
+6. Headphones: `"spatial": {"binaural": true, "doppler": 1}` — per-ear delay, head shadow, below/behind
+   colouring, and pitch shift of moving sources. The player setting overrides `binaural`.
+
+Studio: **Sound Generator** panel (command palette): effect / ambience / music tabs, takes with
+waveform and playback, stem player with an intensity slider, save as description / files / synth,
+copy a MARKUP patch.

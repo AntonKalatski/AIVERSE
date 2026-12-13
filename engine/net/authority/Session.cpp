@@ -28,7 +28,7 @@ Bytes encodeSnapshot(const Snapshot& snapshot) {
     std::string s;Archive a(&s);Message type=Message::Snapshot;header(a,type);
     auto copy=snapshot;uint32_t count=uint32_t(copy.characters.size());a(copy.tick,copy.ack,copy.localSlot,copy.winner,count);
     for(auto& character:copy.characters)a(character);
-    a(copy.projectiles,copy.loot,copy.vehicles,copy.match,copy.round,copy.royale,copy.gear,copy.race);
+    a(copy.projectiles,copy.loot,copy.vehicles,copy.match,copy.round,copy.lastStanding,copy.gear,copy.race);
     // Sparse extension. An ordinary snapshot keeps its original bytes.
     for(size_t i=1;i<copy.traversal.size();++i) {
         if(copy.traversal[i]==TraversalPose::None)continue;
@@ -47,8 +47,8 @@ bool decodeSnapshot(const Bytes& b,Snapshot& out) {
         actor::CharacterSnapshot character;a(character);if(!a.ok()||!validCharacter(character)||character.slot<=previous)return false;
         previous=character.slot;own|=character.slot==v.localSlot;v.characters.push_back(character);
     }
-    a(v.projectiles,v.loot,v.vehicles,v.match,v.round,v.royale,v.gear,v.race);
-    if(!a.ok()||v.race.order.size()>32||v.projectiles.size()>128||v.loot.size()>128||v.vehicles.size()>32||v.royale.crates.size()>8||v.royale.feed.size()>6||v.royale.divePhase>3||v.gear.slots.size()>lib::systems::kGearMaxSlots)return false;
+    a(v.projectiles,v.loot,v.vehicles,v.match,v.round,v.lastStanding,v.gear,v.race);
+    if(!a.ok()||v.race.order.size()>32||v.projectiles.size()>128||v.loot.size()>128||v.vehicles.size()>32||v.lastStanding.crates.size()>8||v.lastStanding.feed.size()>6||v.lastStanding.divePhase>3||v.gear.slots.size()>lib::systems::kGearMaxSlots)return false;
     auto position=[](Vec3 p){return fxAbs(p.x)<=100000_fx&&fxAbs(p.y)<=100000_fx&&fxAbs(p.z)<=100000_fx;};
     for(const auto& p:v.projectiles)if(p.kind>4||p.weapon>=4||p.owner>200||p.piercedCount>8||!position(p.pos))return false;
     for(const auto& l:v.loot)if(!position(l.pos)||l.count<1||l.count>20)return false;
@@ -77,7 +77,7 @@ template<class T> std::string record(T value){std::string out;Archive a(&out);a(
 }
 lib::delta::RecordSet snapshotRecords(const Snapshot& snapshot) {
     lib::delta::RecordSet r;auto c=snapshot;
-    {std::string g;Archive a(&g);a(c.tick,c.ack,c.localSlot,c.winner,c.match,c.round,c.royale,c.gear,c.race);r[kGlobals]=std::move(g);}
+    {std::string g;Archive a(&g);a(c.tick,c.ack,c.localSlot,c.winner,c.match,c.round,c.lastStanding,c.gear,c.race);r[kGlobals]=std::move(g);}
     for(const auto& character:c.characters)r[kActor|character.slot]=record(character);
     for(const auto& p:c.projectiles)r[kProjectile|(p.id&kIdMask)]=record(p);
     for(const auto& l:c.loot)r[kLoot|(l.id&kIdMask)]=record(l);
@@ -90,7 +90,7 @@ lib::delta::RecordSet snapshotRecords(const Snapshot& snapshot) {
 bool recordsSnapshot(const lib::delta::RecordSet& records,Snapshot& out) {
     // Rebuild the classic packet and reuse its validation so both paths accept exactly the same snapshots.
     Snapshot v;std::string locomotion;auto g=records.find(kGlobals);if(g==records.end())return false;
-    {Archive a(g->second);a(v.tick,v.ack,v.localSlot,v.winner,v.match,v.round,v.royale,v.gear,v.race);if(!a.ok()||a.remaining())return false;}
+    {Archive a(g->second);a(v.tick,v.ack,v.localSlot,v.winner,v.match,v.round,v.lastStanding,v.gear,v.race);if(!a.ok()||a.remaining())return false;}
     for(const auto& [id,bytes]:records){
         if(id==kGlobals)continue;
         if(id==kLocomotion){actor::LocomotionBody l;Archive check(bytes);actor::io(check,l);if(!check.ok()||check.remaining()||!actor::valid(l))return false;locomotion=bytes;continue;}
@@ -351,7 +351,7 @@ void Server::broadcast() {
         }
         const auto& state=module().state(simulation_);
         if(const auto* l=module().locomotion(simulation_,p.slot)){auto copy=*l;Archive w(&s.locomotion);actor::io(w,copy);}
-        s.round=state.round;s.match=state.match;s.royale=module().royaleView(simulation_,p.slot);s.race=module().raceView(simulation_,p.slot);if(auto* gear=module().gear(std::as_const(simulation_),p.slot))s.gear=*gear;
+        s.round=state.round;s.match=state.match;s.lastStanding=module().lastStandingView(simulation_,p.slot);s.race=module().raceView(simulation_,p.slot);if(auto* gear=module().gear(std::as_const(simulation_),p.slot))s.gear=*gear;
         auto nearby=[&](const auto& objects,auto& out,size_t limit){for(const auto& object:objects)if(out.size()<limit&&(object.pos-own.pos).lengthSq()<=radius*radius)out.push_back(object);};
         nearby(projectiles,s.projectiles,128);nearby(loot,s.loot,128);nearby(vehicles,s.vehicles,32);
         auto records=snapshotRecords(s);uint64_t full=0;for(const auto& [id,bytes]:records)full+=bytes.size()+5;
@@ -379,7 +379,7 @@ void Client::predict(const actor::Input& input) {
     const auto radius=config_.motor.sprintSpeed/Fixed::fromInt(config_.tickRate)+8_fx;
     Vec3 extent{radius,radius,radius};
     if(streamedCollision_&&!streamedCollision_->covers({predicted_.pos-extent,predicted_.pos+extent}))return;
-    if(latest_.royale.enabled&&latest_.royale.divePhase!=3)return;   // skydive is server-driven: keep the authoritative pose
+    if(latest_.lastStanding.enabled&&latest_.lastStanding.divePhase!=3)return;   // skydive is server-driven: keep the authoritative pose
     if(predicted_.vehicle)return;   // a seated actor rides with its vehicle: the server drives the pose
     if(config_.locomotion)actor::moveActorModes(predicted_,predictedLocomotion_,input,config_.motor,*config_.locomotion,collision_,Fixed::fromRatio(1,config_.tickRate),config_.worldLimit,locomotionMap_.get());
     else actor::moveActor(predicted_,input,config_.motor,collision_,Fixed::fromRatio(1,config_.tickRate),config_.worldLimit);

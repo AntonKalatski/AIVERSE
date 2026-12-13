@@ -1,9 +1,9 @@
 -- Triggers (rules / map "triggers": event -> conditions -> actions), docs/game-format.md § Triggers.
 -- Engine standard library: the "triggers" system (std.triggers), last C++ system of the tick so it
--- sees every event. Parsing stays in C++ (RtsTriggers.cpp); the runtime state (fired / edge / inside
+-- sees every event. Parsing stays in C++ (Triggers.cpp); the runtime state (fired / edge / inside
 -- flags, variables, messages) lives in GameState::trig, so it is hashed and rolled back like before.
 -- Unit scans (counts, targets, area membership) are C++ helpers; this file decides what fires and
--- what happens. Mirrors the former C++ RtsModule::sysTriggers exactly (bit-identical matches).
+-- what happens. Mirrors the former C++ GameCore::sysTriggers exactly (bit-identical matches).
 
 local DEFS = core.trigger_defs()
 local AREAS = core.trigger_areas()
@@ -169,10 +169,10 @@ local function runActions(di, d, player, unit, wx, wy, wz)
     elseif k == "castAbility" then
       for _, p in ipairs(players) do core.cast_player_ability(p, a.index, ax, ay, az, unit, a.attack_move) end
     elseif k == "objective" or k == "dialog" or k == "camera" or k == "endMission" then
-      core.trig_campaign(di, ai, player, unit, ax, ay, az)   -- campaigns (RtsCampaign.cpp)
+      core.trig_campaign(di, ai, player, unit, ax, ay, az)   -- campaigns (Campaign.cpp)
     elseif k == "script" then
       core.trig_script_action(di, ai, player, unit, ax, ay, az)
-    elseif k == "setResource" then   -- Bunker Wars bot triggers (agent-bw-ai)
+    elseif k == "setResource" then   -- bot triggers
       for _, p in ipairs(players) do core.stock(p, a.index, a.amount) end
     elseif k == "resetCooldowns" then
       for _, p in ipairs(players) do core.reset_cooldowns(p) end

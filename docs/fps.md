@@ -13,7 +13,7 @@ Existing copied projects are not overwritten when engine templates change.
 ## Shared blocks at the top level of rules
 
 The actor-session host (game.json `"module": "actor"`, legacy name) reads its settings from `rules.actor`. The blocks
-that describe capabilities rather than this host - `royale`, `gear`, `crate`, `vehicleTypes`, `bots`, `weapons`,
+that describe capabilities rather than this host - `lastStanding` (legacy `royale`), `gear`, `crate`, `vehicleTypes`, `bots`, `weapons`,
 `weapon`, `locomotion` - may also be written at the top level of the rules (`rules.royale`, ...), which is where shared systems
 read them as they are extracted from the legacy hosts (docs/no-genre-split-audit.md, G6). A block may sit in only one
 of the two places; both at once is a load error. Existing projects keep `rules.actor.<block>` unchanged.
@@ -60,15 +60,15 @@ complete animated weapon asset. Extended mode adds synthesized audio. Damage and
 
 ## Runtime and verification
 
-Build `aiverse_fps_client`, `aiverse_fps_server`, `aiverse_fps_tests`, `aiverse_headless` with CMake.
-The first three binaries are under `<build>/modules/fps/`.
+Build `aiverse_client` (AiverseGame), `aiverse_actor_server`, `aiverse_actor_tests`, `aiverse_headless` with CMake.
+The first three binaries are under `<build>/engine/actor/`.
 
 ```sh
-<build>/modules/fps/aiverse_fps_client --project templates/fps_training
-<build>/modules/fps/aiverse_fps_client --project templates/fps_arena --listen
-<build>/modules/fps/aiverse_fps_server --project templates/fps_arena --port 27100
-<build>/modules/fps/aiverse_fps_client --project templates/fps_arena --connect udp://127.0.0.1:27100
-<build>/modules/fps/aiverse_fps_tests examples/fps/arena
+<build>/AiverseGame --project templates/fps_training
+<build>/AiverseGame --project templates/fps_arena --listen
+<build>/engine/actor/aiverse_actor_server --project templates/fps_arena --port 27100
+<build>/AiverseGame --project templates/fps_arena --connect udp://127.0.0.1:27100
+<build>/engine/actor/aiverse_actor_tests examples/actor/arena
 <build>/aiverse_headless --project templates/fps_arena --seed 3 --verify-restore-at 1 --verify-restore-ticks 20
 ```
 
@@ -105,11 +105,11 @@ Ricochet, Fly Through and scalar modifiers. This works independently of `mechani
 material penetration, save/rollback and existing snapshot presentation are supported.
 See [projectile programs](projectile-programs.md) for the JSON schema and trajectory semantics.
 
-## Battle royale (opt-in)
+## Last standing (opt-in)
 
-`actor.royale` (mode `battleRoyale`) runs the [battle-royale package](mechanics-packages.md#battle-royale-battle-royale-010)
-on the FPS actors; a map's own `royale` block replaces the rules block. The JSON is the package format
-(`examples/libraries/mechanics/royale/royale.json`): `bounds`, `zone` phases, optional `flight`, `drop`, `bombardment`,
+`lastStanding` (legacy name `royale`; mode `lastStanding`, legacy name `battleRoyale`) runs the [last-standing package](mechanics-packages.md#last-standing-last-standing-010)
+on the FPS actors; a map's own `lastStanding` (or legacy `royale`) block replaces the rules block. The JSON is the package format
+(`examples/libraries/mechanics/last-standing/last-standing.json`): `bounds`, `zone` phases, optional `flight`, `drop`, `bombardment`,
 `supplyDrops`, `standings`. `actor.crate` lists the items a landed supply drop spawns (item IDs as in `loot`; default
 armor, two medkits, magazine, ammo). Without the block the legacy linear `zone` keeps working. `templates/fps_survival`
 uses it (`rules/royale.json`).
@@ -122,15 +122,15 @@ uses it (`rules/royale.json`).
 | Supply drops | Crates announced inside the next circle; `actor.crate` items spawn as loot on landing | Crate is not a physical object |
 | Standings | Downs, knocks (`mechanics.knockdown`), revives and outs are mirrored into the standings each tick; a team with nobody standing has its knocked members finished; the standings decide the winner (or a draw when the last teams fall on the same tick) | Kill credit = last enemy who damaged the victim |
 
-Snapshots carry `RoyaleView` (current and next circle, stage timer, own skydive phase, carrier position, players
+Snapshots carry `LastStandingView` (current and next circle, stage timer, own skydive phase, carrier position, players
 and teams left, own placement and kills, bombardment area, up to 8 falling crates); the client keeps the server pose
 while skydiving. SimEvents: 5 = kill feed (`player` = actor, `value` = victim | kind << 8), 6 = zone stage
 (`value` = phase | kind << 8, `pos` = target centre), 7 = supply drop (`value` = id | kind << 16, `pos` = point),
 8 = shell impact (`value` = damage). FPS save version 8 stores the run (versions 3, 6 and 7 still load for games
-without `actor.royale` / `actor.gear`); snapshot protocol 5 (older peers are rejected). Test: `royale` in `tests/fps/tests.cpp`.
-The client (`apps/fps/RoyaleHud.h`) draws the zone wall near the viewer, landed crates, a minimap (current and next
+without `lastStanding` / `actor.gear`); snapshot protocol 5 (older peers are rejected). Test: `lastStanding` in `tests/actor/last_standing.inc`.
+The client (`apps/actor/LastStandingHud.h`) draws the zone wall near the viewer, landed crates, a minimap (current and next
 circle, bombardment, crates, carrier, own position and facing), the phase timer with players / teams / kills, jump /
-parachute hints, an outside-the-zone warning, the kill feed (`RoyaleView::feed`, the last six lines) and the result
+parachute hints, an outside-the-zone warning, the kill feed (`LastStandingView::feed`, the last six lines) and the result
 banner; strings are `actor.royale.*` in engine/assets/lang. Checked on a screenshot during the flight (Linux, Mesa
 software GL); the zone wall and the banner have not been looked at on screen yet.
 
@@ -150,7 +150,7 @@ entity carries `vehicles::VehicleDrive`, `actor.vehicleTypes` become shared vehi
 crash costs (impact - 8 m/s) x 10 health), and `engine/actor/ActorVehicles.cpp` is only the metre-map world query
 (ground cast, box sweep against the triangle world, seat-list glue). An empty typed vehicle at rest sleeps (not
 stepped) like every parked vehicle. FPS save version 10 stores the shared VehicleDrive record. `templates/fps_survival` has ten four-seat cars
-(`rules/vehicles.json`). Test: `typedVehicles` in `tests/fps/tests.cpp`.
+(`rules/vehicles.json`). Test: `typedVehicles` in `tests/actor/tests.cpp`.
 
 Opt-in vehicle contacts (absent: the old behaviour, unchanged bytes):
 - `actor.vehicleCollisions`: `true` or `{"restitution": 0..1}` (default 0.2). Typed vehicles collide with each other
@@ -165,7 +165,7 @@ Opt-in vehicle contacts (absent: the old behaviour, unchanged bytes):
   pitched, rolled and lowered (`view::vehicleBodyFrame`) and four wheels at their hubs, each lifted by its spring
   compression from the step telemetry (`ActorHost::vehicleTelemetry`, a never-saved view cache), so a wheel on a kerb
   rides on it. A remote client's snapshot has no body state: its cars stay level (wire format unchanged).
-Test: `vehicleContactsAndSurfaces` in `tests/fps/tests.cpp`.
+Test: `vehicleContactsAndSurfaces` in `tests/actor/tests.cpp`.
 
 ## Races
 
@@ -186,14 +186,14 @@ Map `buildings` lists [building-gen](../skills/world/aiverse-building-gen/SKILL.
 At setup each becomes static collision boxes (ids from `kBuildingColliderBase`; slabs, walls with a door and
 windows, a partition, switchback stairs, roof) sized for the FPS motor (radius, height, step height), and its loot
 lies on the generated room spots (requires `mechanics.enabled`). The client draws them also on chunked maps.
-`templates/fps_survival` has 25 houses of one to three floors. Test: `buildings` in `tests/fps/tests.cpp` (walk in
+`templates/fps_survival` has 25 houses of one to three floors. Test: `buildings` in `tests/actor/tests.cpp` (walk in
 through the door, climb a floor with the real motor).
 
 ## Library bots (opt-in)
 
 `actor.bots` holds [bots-combatant](../skills/ai/aiverse-bots-combatant/SKILL.md) settings (`{"preset":"normal","sightRange":120}`).
 Map players with `"bot": true` then run that controller inside the authoritative tick instead of the reference
-fallback bot: perception, reaction, bounded aim, reload, retreat and the battle-royale zone (the announced circle).
+fallback bot: perception, reaction, bounded aim, reload, retreat and the last-standing zone (the announced circle).
 On top of it the module adds goals: wanted loot within 25 m (weapons it lacks, better gear, medkits, ammo) and
 Interact when in reach, Heal when hurt and out of combat, and a point inside the next circle otherwise. Navigation:
 one navmesh per generated building (0.5 m cells, built at setup from collision) plus straight steering in the open;
@@ -254,7 +254,7 @@ The server sends each player its own locomotion state (snapshot-delta record kin
 with the same motor and reconciles them with the rest of the pose. Saves (version 10) append the per-character state
 only with the block; the checksum includes it only with the block. Existing ladder volumes keep their own controls.
 The host still does not report climbable walls or one-way platforms to the mode machine.
-Run `aiverse_fps_tests --locomotion-only` for movement, save and restore, rollback and client prediction.
+Run `aiverse_actor_tests --locomotion-only` for movement, save and restore, rollback and client prediction.
 
 ## Close combat (opt-in)
 
@@ -343,7 +343,7 @@ Snapshots carry at most 128 nearby projectiles and loot objects, plus 32 vehicle
 latest-message transport is bounded to 128 KiB. Snapshots are delta-compressed (above); interest filtering still decides what is sent.
 
 All new outcome-affecting fields, objects and timers are saved and hashed.
-`tests/fps/systems.inc` covers inventory, attachments, cancellation, vehicles,
+`tests/actor/systems.inc` covers inventory, attachments, cancellation, vehicles,
 ladders, prone, grenade effects, hit regions, penetration, ballistics, revival,
 restoration, buying, planting/defusing, round reset and vaulting.
 

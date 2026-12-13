@@ -47,7 +47,7 @@ const CmdName kCommands[] = {
     {"transit", kCmdTransit}, {"guard", kCmdGuard}, {"follow", kCmdFollow}, {"formation", kCmdFormation}, {"build_line", kCmdBuildLine},
     {"merge", kCmdMerge}, {"split", kCmdSplit}, {"trade", kCmdTrade}, {"trade_route", kCmdTradeRoute}, {"tribute", kCmdTribute},
     {"diplomacy", kCmdDiplomacy}, {"buy_item", kCmdBuyItem}, {"use_item", kCmdUseItem}, {"drop_item", kCmdDropItem}, {"pick_item", kCmdPickItem}, {"bounty", kCmdBounty}, {"rotate", kCmdRotate}, {"lock", kCmdLock}, {"end_turn", kCmdEndTurn},
-    {"script", kCmdScript}, {"topdown", kCmdTopDown}, {"topdown_ability", kCmdTopDownAbility}, {"progression", kCmdProgression},
+    {"script", kCmdScript}, {"topdown", kCmdDirectControl}, {"topdown_ability", kCmdDirectControlAbility}, {"progression", kCmdProgression},
     {"repair", kCmdRepair}, {"reclaim", kCmdReclaim}, {"self_destruct", kCmdSelfDestruct},   // field operations (FieldOps.h)
 };
 
@@ -71,14 +71,22 @@ Json mapForSim(Json map, const std::string& gameDir) {
 
 Fixed toFixed(double v) { return Fixed::fromRaw(int64_t(std::llround(v * double(Fixed::kOne)))); }
 
-const char* simEventName(uint16_t type) { return type < kEventCount ? kEventNames[type] : ""; }
+// Events after kEvFortified (raids, progression, boss encounters, ...) use their Lua on() names (Script.cpp).
+const char* simEventName(uint16_t type) {
+    if (type < kEventCount) return kEventNames[type];
+    const char* n = script::simEventName(type);
+    return n ? n : "";
+}
 int simEventByName(const std::string& name) {
     for (size_t i = 1; i < kEventCount; ++i) if (name == kEventNames[i]) return int(i);
-    return -1;
+    const int t = script::simEventType(name);
+    return t >= int(kEventCount) ? t : -1;
 }
 std::string simEventNames() {
     std::string s;
     for (size_t i = 1; i < kEventCount; ++i) s += (i > 1 ? ", " : "") + std::string(kEventNames[i]);
+    for (uint32_t t = uint32_t(kEventCount); t <= uint32_t(kEvAttackReleased); ++t)   // kEvAttackReleased: last GameEvent
+        if (const char* n = script::simEventName(uint16_t(t))) s += ", " + std::string(n);
     return s;
 }
 const char* orderName(OrderType t) {
@@ -245,12 +253,12 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
     if (p.has("type")) c.param = need(R.findType(p.getStr("type")), "type", p.getStr("type"));
     if (p.has("tech")) c.param = need(R.findTech(p.getStr("tech")), "tech", p.getStr("tech"));
     if (p.has("player_ability")) c.param = need(R.findPlayerAbility(p.getStr("player_ability")), "player ability", p.getStr("player_ability"));
-    if (c.type == kCmdTopDown || c.type == kCmdTopDownAbility) {   // top-down heroes (TopDown.h): readable stick fields
-        const game::TopDown* td = refs.mod.topDown();
+    if (c.type == kCmdDirectControl || c.type == kCmdDirectControlAbility) {   // directly controlled heroes (DirectControl.h): readable stick fields
+        const game::DirectControl* td = refs.mod.directControl();
         const Entity hero = td ? td->heroOf(refs.sim, c.player) : kNullEntity;
         if (hero.valid() && c.units.empty()) c.units = {hero};   // ability ids resolve against the hero's type
-        if (c.type == kCmdTopDown && !p.has("param")) {
-            topdown::Input in;
+        if (c.type == kCmdDirectControl && !p.has("param")) {
+            direct_control::Input in;
             auto vec = [&](const Json& v, Vec3& out) {
                 if (!v.isArray()) return false;
                 out = {toFixed(v[0].toDouble(0)), Fixed{}, toFixed(v[1].toDouble(0))};
@@ -258,12 +266,12 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
             };
             Vec3 mv, av;
             if (vec(p["move"], mv)) {
-                in.moveAngle = game::TopDown::angleOf(mv);
-                in.moveMag = int32_t(std::min<int64_t>(topdown::kMagMax, (mv.length() * 1000).toInt()));
+                in.moveAngle = game::DirectControl::angleOf(mv);
+                in.moveMag = int32_t(std::min<int64_t>(direct_control::kMagMax, (mv.length() * 1000).toInt()));
             }
-            if (vec(p["aim"], av)) { in.aim = true; in.aimAngle = game::TopDown::angleOf(av); }
+            if (vec(p["aim"], av)) { in.aim = true; in.aimAngle = game::DirectControl::angleOf(av); }
             in.fire = p.getBool("fire", false);
-            c.param = topdown::pack(in);
+            c.param = direct_control::pack(in);
         }
     }
     if (c.type == kCmdProgression && !p.has("param")) {   // level-up offers (Progression.h): the open offer's revision
@@ -285,26 +293,26 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
             break;
         }
         c.param = need(idx, "ability of the first unit's type", id);
-        if (c.type == kCmdTopDownAbility) c.units.clear();   // no units on the wire: the sim uses the player's hero
+        if (c.type == kCmdDirectControlAbility) c.units.clear();   // no units on the wire: the sim uses the player's hero
     }
-    if (c.type == kCmdTopDownAbility && (p.has("phase") || p.has("dir") || p.has("escape"))) {
+    if (c.type == kCmdDirectControlAbility && (p.has("phase") || p.has("dir") || p.has("escape"))) {
         // button events (engine/net/HeroInput.h): "phase": tap / press / release / cancel, "dir": [x, z] (the button's
         // stick), "distance": 0..1 of the range; "escape": true = the escape destination ("at" / "dir")
-        topdown::Ability ab;
-        ab.index = p.getBool("escape", false) ? topdown::kEscapeAbility : int(c.param & 0xFF);
+        direct_control::Ability ab;
+        ab.index = p.getBool("escape", false) ? direct_control::kEscapeAbility : int(c.param & 0xFF);
         const std::string ph = p.getStr("phase", "tap");
-        ab.phase = ph == "press" ? topdown::Phase::Press : ph == "release" ? topdown::Phase::Release : ph == "cancel" ? topdown::Phase::Cancel
-                 : ph == "tap" ? topdown::Phase::Tap : topdown::Phase(need(-1, "phase (tap, press, release, cancel)", ph) & 0);
+        ab.phase = ph == "press" ? direct_control::Phase::Press : ph == "release" ? direct_control::Phase::Release : ph == "cancel" ? direct_control::Phase::Cancel
+                 : ph == "tap" ? direct_control::Phase::Tap : direct_control::Phase(need(-1, "phase (tap, press, release, cancel)", ph) & 0);
         if (const Json& d = p["dir"]; d.isArray()) {
             const Vec3 v{toFixed(d[0].toDouble(0)), Fixed{}, toFixed(d[1].toDouble(0))};
-            if (v.x.raw != 0 || v.z.raw != 0) { ab.hasAngle = true; ab.angle = game::TopDown::angleOf(v); }
+            if (v.x.raw != 0 || v.z.raw != 0) { ab.hasAngle = true; ab.angle = game::DirectControl::angleOf(v); }
         }
         ab.distance = int32_t(std::clamp(p["distance"].toDouble(0) * 1000.0, 0.0, 1000.0));
         ab.hasPoint = p.has("at");
-        c.param = topdown::abilityParam(ab);
+        c.param = direct_control::abilityParam(ab);
         c.units.clear();
     }
-    if (c.type == kCmdTopDown) c.units.clear();
+    if (c.type == kCmdDirectControl) c.units.clear();
     if (c.type == kCmdRotate && p.has("dir")) {   // conveyors: "e", "s", "w", "n"
         const std::string d = p.getStr("dir");
         c.param = d == "e" ? 1 : d == "s" ? 2 : d == "w" ? 3 : d == "n" ? 4 : need(-1, "dir (e, s, w, n)", d);

@@ -1,9 +1,10 @@
-// Opt-in native model-material VT colour sampling, independent of genre.
+// Opt-in native model-material VT colour sampling, independent of the game.
 // Slots 13/14 are free ONLY for built-in non-graph material variants;
 // custom shader graphs already allocate tex13 and upwards.
 // No effect on shadow, selection, postprocess or other shader pipelines.
 #pragma once
 #include "../gfx/Gfx.h"
+#include "engine/core/HashPrimitives.h"
 #include "../gfx/VirtualTextureSampling.h"
 #include "Model.h"
 #include <cmath>
@@ -54,10 +55,8 @@ struct ModelVirtualTextureBinding {
 // equivalence alone cannot compare archive generations or VT layers.
 inline uint64_t modelVirtualTextureBindingHash(const ModelVirtualTextureBinding& b) {
     if (!b.valid()) return 0;
-    uint64_t hash = 14695981039346656037ULL;
-    const auto mix = [&hash](uint32_t n) {
-        hash ^= uint64_t(n); hash *= 1099511628211ULL;
-    };
+    uint64_t hash = kFnv64Offset;
+    const auto mix = [&hash](uint32_t n) { hash = fnvMix64(hash, uint64_t(n)); };
     mix(b.physicalAtlas.id);
     mix(b.pageTable.id);
     mix(uint32_t(b.layer));

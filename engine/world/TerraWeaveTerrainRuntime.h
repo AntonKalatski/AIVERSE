@@ -142,6 +142,8 @@ public:
     }
     uint64_t surfaceEpoch()const noexcept{return surfaceEpoch_;}
     uint64_t lumaPresentationRevision()const noexcept{return lumaPresentationRevision_;}
+    // Same owner publication clock; no separate VSM terrain revision.
+    uint64_t sunVsmPresentationRevision()const noexcept{return lumaPresentationRevision_;}
     // Captures actual resident/visual identity, not merely soil revision:
     // adaptive visual-only publication can change triangles at the same soil.
     bool lumaFallbackRosterCurrent(std::span<const world::Cell> cells,
@@ -248,6 +250,8 @@ public:
     // models and collision remain pinned until the rebuilt replacement
     // succeeds; every resident tile receives the current soil revision.
     void invalidateAllResident(){
+        sunVsmHeightCache_.clear();
+        sunVsmCachedMutation_=0;
         auto next=pending_;
         for(const auto& [cell,patch]:residents_){
             (void)patch;
@@ -551,16 +555,220 @@ public:
     // revision. The original baked terrain draw must be suppressed by host
     // when a live patch is drawn, or z-fighting will occur.
     void drawGrass(render::Renderer3D& renderer,TerrainPatchRenderOriginCm origin={})const{
+        if(renderer.wantsSunVsmCasterSources()&&(grass_||grassRhi_.residentPatches()!=0))
+            renderer.rejectSunVsmCasterSource();
         if(surfaceGroupReady())grassRhi_.draw(renderer,{origin.x,origin.y,origin.z});
+    }
+    // Expected must be the full authored finite domain, NOT a list inferred
+    // from residentCells(). The host supplies a stable world envelope and
+    // certifies all other owners and resource lifetime/alpha epochs.
+    bool appendSunVsmResidentBounds(render::SunVsmEnvelopeBuilder& envelope,
+            std::span<const world::Cell> expected,TerrainPatchRenderOriginCm origin={})const{
+        if(expected.empty()||expected.size()>65536||expected.size()!=residents_.size()||
+           !pending_.empty()||!deferred_.empty()||surfaceEpoch_||!surfaceGroupReady()||
+           grass_||grassRhi_.residentPatches()!=0||!std::is_sorted(expected.begin(),expected.end())||
+           std::adjacent_find(expected.begin(),expected.end())!=expected.end())return envelope.reject();
+        size_t i=0;
+        for(const auto& [cell,patch]:residents_){
+            if(cell!=expected[i++]||cell.y!=0||patch.cell()!=cell||
+               !patch.appendSunVsmBounds(envelope,origin))return envelope.reject();
+        }
+        return true;
+    }
+    // Same committed ordinary terrain submission; certify only the exact
+    // preflight publication. Failure refuses VSM, not the normal draw.
+    void drawSunVsmFinite(render::Renderer3D& renderer,std::span<const world::Cell> expected,
+            uint64_t publication,TerrainPatchRenderOriginCm origin={})const{
+        if(renderer.wantsSunVsmCasterSources()){
+            render::SunVsmEnvelopeBuilder proof;
+            if(!publication||publication!=lumaPresentationRevision_||
+               !appendSunVsmResidentBounds(proof,expected,origin))renderer.rejectSunVsmCasterSource();
+        }
+        submitResidentTerrain(renderer,origin,true);
+    }
+    // Authoritative finite manifest in presentation/world coordinates, not
+    // inferred from residency. Bounds must cover all possible shadow geometry
+    // of the cell at the supplied soil revision, including unloaded edits.
+    struct SunVsmStreamCell {
+        world::Cell cell;
+        render::SunVsmWorldBounds bounds;
+    };
+    // Build from authoritative sparse occupancy and all Earthworks lattice
+    // corners influencing each tile. Bilinear samples and stitched edges
+    // cannot exceed these extrema. Bound work; never approximate unknown
+    // heights using the camera LOD or a sparse probe.
+    size_t sunVsmManifestHeightSamples()const noexcept{return sunVsmManifestHeightSamples_;}
+    bool buildSunVsmStreamManifest(const SparseTerrainAuthoring& authored,
+            std::vector<SunVsmStreamCell>& out,uint64_t& soil,
+            TerrainPatchRenderOriginCm origin={})const{
+        out.clear();soil=0;
+        constexpr int64_t safeOrigin=1000000000000000LL;
+        if(&authored.heightSource()!=&earth_||authored.chunkSizeMetres()!=cellSizeMetres_||
+           !authored.chunkCount()||surfaceEpoch_||
+           origin.x < -safeOrigin||origin.x>safeOrigin||
+           origin.y < -safeOrigin||origin.y>safeOrigin||
+           origin.z < -safeOrigin||origin.z>safeOrigin)return false;
+        const auto revision=earth_.revision();
+        const int64_t span=int64_t(cellSizeMetres_)*100,step=earth_.spacingCm();
+        size_t remaining=1000000;
+        std::vector<SunVsmStreamCell> staged;
+        // Transient owner journal detects external edits and same-revision
+        // restores without copying the authoritative sparse height map.
+        const auto cursor=earth_.mutationCursor();
+        if(!earth_.visitMutationRegionsSince(sunVsmCachedMutation_,[&](const RectCm& dirty){
+            for(auto it=sunVsmHeightCache_.begin();it!=sunVsmHeightCache_.end();){
+                const int64_t x=int64_t(it->first.x)*span,z=int64_t(it->first.z)*span;
+                const int64_t x0=detail::floorDiv(x,step)*step;
+                const int64_t x1=(detail::floorDiv(x+span,step)+1)*step;
+                const int64_t z0=detail::floorDiv(z,step)*step;
+                const int64_t z1=(detail::floorDiv(z+span,step)+1)*step;
+                if(x0<=dirty.maxX&&x1>=dirty.minX&&z0<=dirty.maxZ&&z1>=dirty.minZ)
+                    it=sunVsmHeightCache_.erase(it);
+                else ++it;
+            }
+        }))sunVsmHeightCache_.clear();
+        sunVsmCachedMutation_=cursor;
+        // Occupancy may change without a soil revision.
+        for(auto it=sunVsmHeightCache_.begin();it!=sunVsmHeightCache_.end();)
+            if(!authored.contains(it->first))it=sunVsmHeightCache_.erase(it);else ++it;
+        sunVsmManifestHeightSamples_=0;
+        try{
+            staged.reserve(authored.chunkCount());
+            for(const auto cell:authored.chunks()){
+                const int64_t x=int64_t(cell.x)*span,z=int64_t(cell.z)*span;
+                const int64_t x0=detail::floorDiv(x,step),x1=detail::floorDiv(x+span,step)+1;
+                const int64_t z0=detail::floorDiv(z,step),z1=detail::floorDiv(z+span,step)+1;
+                const uint64_t count=uint64_t(x1-x0+1)*uint64_t(z1-z0+1);
+                int32_t lo,hi;
+                if(const auto cached=sunVsmHeightCache_.find(cell);cached!=sunVsmHeightCache_.end()){
+                    lo=cached->second.first;hi=cached->second.second;
+                }else{
+                    if(count>remaining)return false;
+                    remaining-=size_t(count);
+                    lo=std::numeric_limits<int32_t>::max();hi=std::numeric_limits<int32_t>::min();
+                    for(int64_t iz=z0;iz<=z1;++iz)for(int64_t ix=x0;ix<=x1;++ix){
+                        const auto h=earth_.heightAt({ix,iz});
+                        lo=std::min(lo,h);hi=std::max(hi,h);
+                    }
+                    sunVsmManifestHeightSamples_+=size_t(count);
+                    sunVsmHeightCache_.emplace(cell,std::make_pair(lo,hi));
+                }
+                // Slack covers float mesh transforms, integer interpolation
+                // rounding and the existing envelope builder's margin.
+                constexpr float pad=.05f;
+                const render::SunVsmWorldBounds bounds{
+                    {float(x-origin.x)*.01f-pad,float(int64_t(lo)-origin.y)*.01f-pad,
+                     float(z-origin.z)*.01f-pad},
+                    {float(x+span-origin.x)*.01f+pad,float(int64_t(hi)-origin.y)*.01f+pad,
+                     float(z+span-origin.z)*.01f+pad}};
+                if(!bounds.valid())return false;
+                staged.push_back({cell,bounds});
+            }
+        }catch(const std::exception&){return false;}
+        if(revision!=earth_.revision()||cursor!=earth_.mutationCursor())return false;
+        out.swap(staged);soil=revision;return true;
+    }
+    bool appendSunVsmStreamedBounds(render::SunVsmEnvelopeBuilder& envelope,
+            std::span<const SunVsmStreamCell> manifest,uint64_t soil,
+            TerrainPatchRenderOriginCm origin={})const{
+        if(manifest.empty()||manifest.size()>65536||soil!=earth_.revision()||
+           !pending_.empty()||!deferred_.empty()||surfaceEpoch_||!surfaceGroupReady()||
+           grass_||grassRhi_.residentPatches()!=0)return envelope.reject();
+        auto resident=residents_.begin();
+        size_t missing=0;
+        for(size_t i=0;i<manifest.size();++i){
+            const auto& entry=manifest[i];
+            if(entry.cell.y!=0||!entry.bounds.valid()||
+               (i&&!(manifest[i-1].cell<entry.cell)))return envelope.reject();
+            if(resident!=residents_.end()&&resident->first<entry.cell)return envelope.reject();
+            if(resident!=residents_.end()&&resident->first==entry.cell){
+                render::SunVsmEnvelopeBuilder actual;
+                render::SunVsmWorldBounds box;
+                if(resident->second.cell()!=entry.cell||
+                   !resident->second.appendSunVsmBounds(actual,origin)||!actual.finish(box)||
+                   box.lo.x<entry.bounds.lo.x||box.lo.y<entry.bounds.lo.y||box.lo.z<entry.bounds.lo.z||
+                   box.hi.x>entry.bounds.hi.x||box.hi.y>entry.bounds.hi.y||box.hi.z>entry.bounds.hi.z)
+                    return envelope.reject();
+                ++resident;
+            }else if(++missing>256)return envelope.reject();
+            if(!envelope.append(entry.bounds))return envelope.reject();
+        }
+        return resident==residents_.end()||envelope.reject();
+    }
+    // Same owner barrier, manifest, origin and revisions as preflight.
+    // Unknown or stale coverage refuses VSM without suppressing ordinary draws.
+    void drawSunVsmStreamed(render::Renderer3D& renderer,
+            std::span<const SunVsmStreamCell> manifest,uint64_t soil,uint64_t publication,
+            TerrainPatchRenderOriginCm origin={})const{
+        if(renderer.wantsSunVsmCasterSources()){
+            render::SunVsmEnvelopeBuilder proof;
+            if(!publication||publication!=lumaPresentationRevision_||
+               !appendSunVsmStreamedBounds(proof,manifest,soil,origin)){
+                renderer.rejectSunVsmCasterSource();
+            }else{
+                for(const auto& entry:manifest){
+                    if(residents_.find(entry.cell)==residents_.end()&&
+                       !renderer.excludeSunVsmCasterSource(entry.bounds.lo,entry.bounds.hi)){
+                        renderer.rejectSunVsmCasterSource();
+                        break;
+                    }
+                }
+            }
+        }
+        submitResidentTerrain(renderer,origin,true);
+    }
+    // Owner-generated certificate. Private payload prevents callers from
+    // changing the manifest independently of its source identity.
+    class SunVsmStreamCertificate {
+        friend class TerrainMutationCoordinator;
+        std::vector<SunVsmStreamCell> cells_;
+        const TerrainMutationCoordinator* owner_=nullptr;
+        const SparseTerrainAuthoring* authored_=nullptr;
+        TerrainPatchRenderOriginCm origin_{};
+        uint64_t soil_=0,mutation_=0,publication_=0;
+    public:
+        size_t cellCount()const noexcept{return cells_.size();}
+    };
+    bool sunVsmStreamCertificateCurrent(const SparseTerrainAuthoring& authored,
+            const SunVsmStreamCertificate& cert,TerrainPatchRenderOriginCm origin={})const{
+        if(cert.owner_!=this||cert.authored_!=&authored||&authored.heightSource()!=&earth_||
+           authored.chunkSizeMetres()!=cellSizeMetres_||!cert.mutation_||
+           cert.mutation_!=earth_.mutationCursor()||cert.soil_!=earth_.revision()||
+           cert.publication_!=lumaPresentationRevision_||
+           cert.origin_.x!=origin.x||cert.origin_.y!=origin.y||cert.origin_.z!=origin.z||
+           cert.cells_.empty()||cert.cells_.size()!=authored.chunkCount())return false;
+        // Exact occupancy check also catches same-count replacement/restore.
+        for(const auto& entry:cert.cells_)if(!authored.contains(entry.cell))return false;
+        return true;
+    }
+    bool prepareSunVsmStreamCertificate(const SparseTerrainAuthoring& authored,
+            render::SunVsmEnvelopeBuilder& envelope,SunVsmStreamCertificate& cert,
+            TerrainPatchRenderOriginCm origin={})const{
+        cert=SunVsmStreamCertificate{};
+        SunVsmStreamCertificate next;
+        next.owner_=this;next.authored_=&authored;next.origin_=origin;
+        next.mutation_=earth_.mutationCursor();next.publication_=lumaPresentationRevision_;
+        if(!buildSunVsmStreamManifest(authored,next.cells_,next.soil_,origin)||
+           !sunVsmStreamCertificateCurrent(authored,next,origin)||
+           !appendSunVsmStreamedBounds(envelope,next.cells_,next.soil_,origin))
+            return envelope.reject();
+        cert=std::move(next);return true;
+    }
+    void drawSunVsmStreamed(render::Renderer3D& renderer,const SparseTerrainAuthoring& authored,
+            const SunVsmStreamCertificate& cert,TerrainPatchRenderOriginCm origin={})const{
+        if(renderer.wantsSunVsmCasterSources()&&!sunVsmStreamCertificateCurrent(authored,cert,origin)){
+            renderer.rejectSunVsmCasterSource();
+            submitResidentTerrain(renderer,origin,true);
+            return;
+        }
+        drawSunVsmStreamed(renderer,cert.cells_,cert.soil_,cert.publication_,origin);
     }
     // includeGrass=false only for the mixed host which already submitted it.
     void draw(render::Renderer3D& renderer,
               TerrainPatchRenderOriginCm origin={},bool includeGrass=true) const {
-        if(!surfaceGroupReady())return;
-        for(const auto& [cell,patch]:residents_){
-            (void)cell;patch.submit(renderer,origin);
-        }
-        if(includeGrass)drawGrass(renderer,origin);
+        // Generic/streamed calls do not prove complete sun-ray coverage.
+        if(renderer.wantsSunVsmCasterSources())renderer.rejectSunVsmCasterSource();
+        submitResidentTerrain(renderer,origin,includeGrass);
     }
 
     // Read-only validation for the opt-in geometry clipmap diagnostic host.
@@ -594,6 +802,7 @@ public:
               TerrainPatchRenderOriginCm origin,
               std::span<const world::Cell> suppressed,uint64_t revision,
               bool allowCertifiedSurfaceGroup=false,bool includeGrass=true)const {
+        if(renderer.wantsSunVsmCasterSources())renderer.rejectSunVsmCasterSource();
         if(!visitClipmapFallback(suppressed,revision,allowCertifiedSurfaceGroup,
                 [&](const TerrainPatchResident& patch){patch.submit(renderer,origin);return true;}))
             throw std::logic_error("TerraWeave stale clipmap presentation selection");
@@ -701,6 +910,11 @@ public:
     }
 
 private:
+    void submitResidentTerrain(render::Renderer3D& renderer,TerrainPatchRenderOriginCm origin,bool includeGrass)const{
+        if(!surfaceGroupReady())return;
+        for(const auto& [cell,patch]:residents_){(void)cell;patch.submit(renderer,origin);}
+        if(includeGrass)drawGrass(renderer,origin);
+    }
     template<class Visit>
     bool visitClipmapFallback(std::span<const world::Cell> suppressed,uint64_t revision,
             bool allowCertifiedSurfaceGroup,Visit&& visit)const{
@@ -762,6 +976,9 @@ private:
         pending_.swap(next);
     }
 
+    mutable std::map<world::Cell,std::pair<int32_t,int32_t>> sunVsmHeightCache_;
+    mutable uint64_t sunVsmCachedMutation_=0;
+    mutable size_t sunVsmManifestHeightSamples_=0;
     EarthworksLayer& earth_;
     RootSupportRegistry* roots_=nullptr;
     GrassCoverRegistry* grass_=nullptr;

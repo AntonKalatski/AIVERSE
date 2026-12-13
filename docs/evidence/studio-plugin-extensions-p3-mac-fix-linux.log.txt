@@ -1,0 +1,8 @@
+PASS studio plugin manager: catalog listing, panel, native and studio-plugin-1 install, dependencies, enable/disable, update, rollback, removal, signed catalog
+PASS studio plugin loader: legacy and studio-plugin-1 packages, dependencies, ranges, state, digests, ops, windows, progress, UI runtime, sandbox permissions, JS operations
+PASS studio frame policy: child frames load only about:srcdoc/about:blank
+PASS studio plugin op calls: tickets, single claim, replies, expiry, dropped clients
+["aiverse-plugin-ready ","aiverse-plugin-error boom"]
+["aiverse-plugin-ready ","aiverse-plugin-error boom"]
+# pass 79
+# fail 0

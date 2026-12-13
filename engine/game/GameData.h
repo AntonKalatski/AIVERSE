@@ -1,11 +1,10 @@
-// Data model of the generic RTS layer. A game is described entirely by JSON:
+// Data model of the generic unit layer. A game is described entirely by JSON:
 //   rules.json  - resources, damage tables, unit/structure types, techs, factions, game-wide rules
 //   maps/*.json - terrain (types, cliff levels, ramps, resource fields, regions), players,
 //                 placed objects, roads, waves, victory overrides
 //
 // A type is a bag of optional blocks; the blocks present decide what an object can do. This lets
-// the same code run Warcraft, StarCraft, Red Alert, Dune, Total Annihilation, Age of Empires,
-// Company of Heroes, They Are Billions, Northgard or Mushroom Wars style games.
+// the same code run any game the data describes.
 #pragma once
 #include <array>
 #include "ProjectileFlightData.h"
@@ -32,12 +31,12 @@ enum class Stat : uint8_t {
     Lifesteal,      // share of dealt damage healed (added)
     DamageTaken,    // multiplier on damage received
     Scale,          // presentation only (rage makes units bigger)
-    Armor2,         // second armor class ("pierceArmor": Age of Empires melee / pierce armor)
+    Armor2,         // second armor class ("pierceArmor": melee / pierce armor)
     Count };
 Stat parseStat(const std::string& s, bool* ok = nullptr);
 
-// lerp (statuses): the final value moves toward 1 by the summed lerp of all statuses (BW Lerp(totalDef, 1, suppress))
-// floor (statuses): the product of the holder's status multipliers on this stat stays >= floor (BW Slowdown2 1/3)
+// lerp (statuses): the final value moves toward 1 by the summed lerp of all statuses
+// floor (statuses): the product of the holder's status multipliers on this stat stays >= floor
 struct StatMod { Stat stat = Stat::Damage; Fixed add{}; Fixed mul = Fixed::fromInt(1); Fixed lerp{}; Fixed floor{}; uint16_t stackingGroup = 0; };
 
 // What a modifier applies to: types with any of `tags`, or one `type`, or everything.
@@ -47,7 +46,7 @@ struct ModTarget { uint64_t tags = 0; uint16_t type = kNoType; bool all = false;
 enum class ResourceKind : uint8_t {
     Stock,     // gathered/earned and spent (gold, wood, ore, spice)
     Flow,      // produced per second, spent per second, stored up to a cap (TA metal/energy)
-    Capacity,  // provided vs consumed, never stored (power in Red Alert / Dune)
+    Capacity,  // provided vs consumed, never stored (power)
 };
 
 struct ResourceDef {
@@ -56,7 +55,7 @@ struct ResourceDef {
     Fixed start{};
     Fixed storage{};          // base storage cap (Flow always capped; Stock only when `capped`)
     bool capped = false;      // Stock: limited by storage (Dune silos)
-    bool field = false;       // gathered from map cells (Red Alert ore, Dune spice)
+    bool field = false;       // gathered from map cells (ore, spice)
     Fixed fieldRegrow{};      // per cell per second, up to fieldCellMax
     Fixed fieldCellMax = Fixed::fromInt(100);
     // Capacity deficit (used > provided)
@@ -114,9 +113,9 @@ struct WeaponDef {
     bool attackLight = true;            // "attackLight": false: the view adds no flash light when it fires (the game draws its own)
     bool hitsWalls = false;             // "hitsWalls": its projectiles stop at the walls of unit types ("walls")
     std::string wrecksTag;              // "wrecks": a direct hit destroys targets with this tag outright
-    std::vector<std::pair<uint64_t, Fixed>> bonus; // extra damage vs targets with any of these tags (AoE / SC2 bonuses)
+    std::vector<std::pair<uint64_t, Fixed>> bonus; // extra damage vs targets with any of these tags
     Fixed killsCrew{};                  // chance per hit to kill the crew of a crewed target (Z snipers)
-    std::vector<ClassAttack> attacks;   // classes model: class attacks (AoE II: melee 6, cavalry +15)
+    std::vector<ClassAttack> attacks;   // classes model: class attacks (e.g. melee 6, cavalry +15)
 };
 
 inline bool weaponTargetMatches(const WeaponDef& weapon, uint8_t layer, uint64_t tags) {
@@ -136,7 +135,7 @@ namespace aiverse::game {
 struct GatherDef { uint16_t res = 0; Fixed carry = Fixed::fromInt(10); Fixed time = Fixed::fromInt(2); };
 
 enum class BuildMode : uint8_t {
-    Walk,   // builder stays and builds (Warcraft, AoE, TA; several builders add up)
+    Walk,   // builder stays and builds (several builders add up)
     Warp,   // builder starts the structure and leaves (Protoss)
     Morph,  // builder becomes the structure (Zerg)
 };
@@ -146,7 +145,7 @@ enum class TerrainReq : uint8_t { Any, Rock, Creep };
 struct Requirement { bool tech = false; uint16_t index = 0; };
 
 // ------------------------------------------------------------------ dungeon / territory blocks
-// Creature needs (Dungeon Keeper): hunger/sleep are satisfied in rooms, wages are paid from a stock.
+// Creature needs: hunger/sleep are satisfied in rooms, wages are paid from a stock.
 struct NeedDef {
     bool enabled = false;
     Fixed interval = Fixed::fromInt(60);   // seconds until the need becomes active
@@ -171,7 +170,7 @@ struct NeedsDef {
     Fixed leaveAfter = Fixed::fromInt(30);
 };
 // Portal recruitment requirements: rooms of a minimum size and resources in stock.
-// Production chain step (Knights and Merchants / Settlers): inputs from the building's inventory,
+// Production chain step: inputs from the building's inventory,
 // outputs into it; raw producers have no inputs and may deplete a resource node/field nearby.
 struct RecipeDef {
     bool enabled = false;
@@ -233,7 +232,7 @@ struct UnitType {
     Fixed xpValue{};                           // xp granted to enemy heroes when killed
     std::vector<Amount> bounty;                // resources granted to the killer
     bool unique = false;                       // at most one per player (heroes)
-    // squad (Company of Heroes): hp pool split over members, damage scales with members alive
+    // squad: hp pool split over members, damage scales with members alive
     int members = 1;
     std::vector<Amount> reinforceCost;
     Fixed reinforceTime = Fixed::fromInt(4);
@@ -272,7 +271,7 @@ struct UnitType {
     uint16_t deploysTo = kNoType;              // unit -> structure (MCV)
     std::vector<Amount> wreck;                 // leaves a reclaimable wreck
     bool sellable = true;
-    // garrison (Mushroom Wars)
+    // garrison
     int garrisonMax = 0;
     uint16_t spawnUnit = kNoType;
     Fixed spawnInterval{};
@@ -280,7 +279,7 @@ struct UnitType {
     Fixed garrisonDefense = Fixed::fromInt(1);
     Fixed garrisonDecay = Fixed::fromInt(1);
     bool entersGarrison = false;
-    // control point (Company of Heroes)
+    // control point
     Fixed captureTime{};                       // >0: captured by standing next to it
     Fixed captureRadius = Fixed::fromInt(3);
     bool victoryPoint = false;
@@ -320,8 +319,8 @@ struct UnitType {
     Fixed armor2{};                            // second armor class (pierce)
     std::vector<Fixed> classArmors;            // classes model: armor per class (missing = 0)
     uint64_t classMask = 0;                    // classes it has (bonus classes apply only when present)
-    Fixed shieldMax{}, shieldRegen{}, shieldDelay = Fixed::fromInt(10), shieldArmor{}; // StarCraft shields
-    int maxGatherers = 0;                      // resource node: workers harvesting at once (WC3 mine 5, SC patch 1)
+    Fixed shieldMax{}, shieldRegen{}, shieldDelay = Fixed::fromInt(10), shieldArmor{}; // regenerating shields
+    int maxGatherers = 0;                      // resource node: workers harvesting at once (e.g. 5, or 1 for one at a time)
     int16_t fieldId = -1;                      // provides a power field (pylon) of this id
     Fixed fieldRadius{};
     int16_t needsField = -1;                   // structure works / may be placed only inside an own field
@@ -337,20 +336,20 @@ struct UnitType {
     int eats = 0;                              // neutral: submerges after this many kills (sandworm)
     Fixed resurface = Fixed::fromInt(60);
     int16_t onDeath = -1;                      // payload applied where it dies (commander explosion)
-    int upgradeGarrison = 0;                   // upgrading into this type costs garrison units (Mushroom Wars 2)
+    int upgradeGarrison = 0;                   // upgrading into this type costs garrison units
     uint16_t captureAs = kNoType;              // turns into this type when captured (loses a level)
-    int garrisonKeep = 0;                      // units that always stay home when sending (State.io)
+    int garrisonKeep = 0;                      // units that always stay home when sending
     bool clash = false;                        // units in transit fight hostile units they meet
     std::vector<std::pair<ModTarget, StatMod>> playerMods; // every completed one modifies the owner's types
     int playerModsMax = 0;                     // count at most this many (0 = all)
     std::vector<std::vector<Fixed>> playerModsByCount;   // per playerMods entry: `byCount` mul for 1..N owned (empty = mul^n)
-    std::vector<std::vector<int>> learnAt;     // per ability: hero levels for skill levels 1, 2, ... (WC3)
-    Fixed costGrowth{};                        // cost * (1 + growth * owned) (Dungeon Keeper imps)
-    uint64_t crushTags = 0;                    // moving over units with these tags kills them (Dune / C&C tanks)
+    std::vector<std::vector<int>> learnAt;     // per ability: hero levels for skill levels 1, 2, ...
+    Fixed costGrowth{};                        // cost * (1 + growth * owned)
+    uint64_t crushTags = 0;                    // moving over units with these tags kills them (crushing vehicles)
     uint32_t factionMask = 0;                  // "factions": only these factions may train / build it (0 = all)
-    bool autoTrainAdvance = true;              // autoTrain.advance: false = the new units stay home (Northgard births)
+    bool autoTrainAdvance = true;              // autoTrain.advance: false = the new units stay home
     int requiresRegions = 0;                   // trainable only with this many own regions (Z factory tech levels)
-    bool ownsRegion = false;                   // its region (and the territory cells of it) follow its owner (State.io states)
+    bool ownsRegion = false;                   // its region (and the territory cells of it) follow its owner
     int16_t deathFieldRes = -1;                // dying spreads a resource field (Dune spice bloom)
     Fixed deathFieldRadius = Fixed::fromInt(3), deathFieldAmount = Fixed::fromInt(100);
     // ---- foundations and traps (Fidelity.cpp)
@@ -372,7 +371,7 @@ struct TechDef {
     Fixed time = Fixed::fromInt(30);
     std::vector<Requirement> requires_;
     std::vector<std::pair<ModTarget, StatMod>> effects;
-    int requiresAnyCount = 0;                  // "requiresAny": {"count": 2, "of": [...]}: that many different types of the list (AoE ages)
+    int requiresAnyCount = 0;                  // "requiresAny": {"count": 2, "of": [...]}: that many different types of the list (ages)
     std::vector<uint16_t> requiresAny;
     Json cardSlot;
     std::string hotkey;  // client command-card shortcut
@@ -383,14 +382,14 @@ struct FactionDef { std::string id, name; std::vector<FactionStart> start; };
 
 struct UpkeepTier {
     Fixed supply{}; Fixed gatherMult = Fixed::fromInt(1);
-    uint32_t resMask = 0xFFFFFFFFu;            // resources affected (WC3: gold only)
+    uint32_t resMask = 0xFFFFFFFFu;            // resources affected (e.g. one resource only)
     Fixed incomeMult = Fixed::fromInt(1);      // multiplier on per-second income (CoH manpower upkeep)
 };
 
-// Damage model (rules "armor", alias "armorModel"): subtract (StarCraft), percent (Warcraft III) or classes (AoE II).
+// Damage model (rules "armor", alias "armorModel"): subtract, percent or classes.
 struct ArmorRules {
     ArmorModel model = ArmorModel::Subtract;
-    bool negativeExp = false;                  // percent: negative armor amplifies by 2 - (1 - k)^-a (exact WC3) instead of 1 + min(-a*k, 0.71)
+    bool negativeExp = false;                  // percent: negative armor amplifies by 2 - (1 - k)^-a (exact) instead of 1 + min(-a*k, 0.71)
     bool plainFloor = false;                   // no armor rules at all: the original floor raw / 5 (no clamp at minDamage)
     std::vector<std::string> classes;          // classes model: class names; the first `baseClasses` always apply
     int baseClasses = 0;
@@ -399,7 +398,7 @@ struct ArmorRules {
     Fixed minShare = Fixed::fromRatio(1, 5);   // subtract: at least this share of the raw damage
 };
 
-// Warcraft III heroes (rules "heroes").
+// Heroes (rules "heroes").
 struct HeroRules {
     bool skills = false;                       // abilities are learned with skill points (one per level + one at start)
     int max = 0;                               // heroes per player (0 = no limit)
@@ -492,9 +491,9 @@ struct RegionRules {
     Fixed claimCostGrowth{};                  // +x * owned regions
     bool buildOnlyOwned = true;
     Fixed productionPerRegion{};              // production speed bonus per owned region beyond the first (Z)
-    bool requireExplored = false;             // a region must have been seen before it can be claimed (Northgard)
+    bool requireExplored = false;             // a region must have been seen before it can be claimed
     bool supplyLines = false;                 // income of points counts only in sectors linked to an own key structure (CoH)
-    bool clearFirst = false;                  // a region with hostile creatures in it can't be claimed (Northgard)
+    bool clearFirst = false;                  // a region with hostile creatures in it can't be claimed
 };
 
 // Diggable terrain: map character -> hardness and what digging it yields (gold veins, gems).
@@ -520,7 +519,7 @@ struct TerritoryRules {
     bool startFromRegions = false;             // owned regions start as owned territory
     int startRadius = 0;                       // cells around starting structures / start points
     bool buildOnlyOwned = false;
-    std::vector<Amount> incomePerCell;         // per owned cell per second (Dungeon Keeper mana)
+    std::vector<Amount> incomePerCell;         // per owned cell per second (e.g. mana)
     Fixed fortifyTime{};                       // > 0: claimer workers reinforce diggable rock next to own floor into owned walls (seconds per cell)
 };
 
@@ -556,18 +555,24 @@ struct FlowFieldRules {
 struct MovementRules { bool rvo = true; bool separation = true; int neighbors = 8; Fixed timeHorizon = Fixed::fromRatio(3, 2);
                        FlowFieldRules flow;
                        bool blockedGoalNearest = false;   // movement.blockedGoals: "nearest" (vs "search")
-                       uint8_t pathMode = 0;              // movement.pathfinding: 0 "grid", 1 "navmesh", 2 "hybrid" (MapGrid::PathMode)
+                       uint8_t pathMode = 0;              // movement.pathfinding: 0 "grid", 1 "navmesh", 2 "composite" (deprecated name "hybrid"; MapGrid::PathMode)
                        Fixed hybridMazeRatio = Fixed::fromRatio(15, 100);   // movement.hybrid.mazeRatio
                        bool airOverRock = true;           // false: fliers are confined to open cells (ground / water) - no flying over undug rock / '#'
                        int planetHpaCells = 256 * 256;    // planets: HPA* on bodies with >= this many cells (0 = all)
-                       Fixed magicBox{}; };               // movement.magicBox: a group within this radius of its centre keeps its shape on a move (StarCraft II); 0 = off
+                       // movement.pathRequests "async": unit path searches go through the NAV path request scheduler
+                       // (PathRequestQueue: priority with aging, pathBudget searches per tick); a unit waits (moving, no
+                       // path) until its search runs. Default "sync": searches run when asked, bit for bit as before.
+                       bool asyncPaths = false;
+                       int pathBudget = 8;                // movement.pathBudget: searches per tick (async)
+                       int pathAging = 30;                // movement.pathAging: +1 priority per this many waited ticks (0: none)
+                       Fixed magicBox{}; };               // movement.magicBox: a group within this radius of its centre keeps its shape on a move; 0 = off
 
-// Mushroom Wars 2 style lanes: generated spline paths between garrison buildings.
+// Lanes: generated spline paths between garrison buildings.
 struct LaneRules { bool enabled = false; int left = 0, right = 0; Fixed spacing = Fixed::fromRatio(35, 100); };
 
 enum class CostModel : uint8_t { Upfront, Progressive };
 
-// Concrete foundations (Dune II): structures not standing on the owner's foundation cells start damaged and
+// Concrete foundations: structures not standing on the owner's foundation cells start damaged and
 // weather down to `floor` of their max hp (scaled by the share of bare cells).
 struct FoundationRules {
     bool enabled = false;
@@ -577,7 +582,7 @@ struct FoundationRules {
     bool lostWithBuilding = true;              // a destroyed structure takes the foundation under it
 };
 
-// Traps (Dungeon Keeper, Stronghold, They Are Billions): a structure that fires a payload at enemies stepping near.
+// Traps: a structure that fires a payload at enemies stepping near.
 struct TrapDef {
     Fixed radius = Fixed::fromInt(1);          // trigger radius around the trap
     TargetFilter filter;                       // who sets it off (enemy units by default)
@@ -603,7 +608,7 @@ struct Rules {
     bool scriptedAI = false;                  // external ComputerPlayer must yield to the game's controller
     std::string aiController = "builtin";     // rules ai.controller: builtin, scripted or a registered kind (AIControllers.h)
     MechRules mech;                           // agent-mech rules (MechData.h)
-    bool overkill = false;                    // targeting.overkill: auto-targeting skips enemies already doomed by shots in flight (StarCraft II)
+    bool overkill = false;                    // targeting.overkill: auto-targeting skips enemies already doomed by shots in flight
     std::vector<ResourceDef> resources;
     std::vector<std::string> tagNames;
     std::vector<std::string> armorTypes, damageTypes;

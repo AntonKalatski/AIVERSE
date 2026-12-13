@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/nereid-gcc13-main-gate/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/nereid-gcc13-main-gate/mac",
     "-R",
     "^ecs_nereid_review_fixes_test$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/nereid-gcc13-focused.log.txt",
-  "sha256": "21524c64bbf413074b9b38c88b241e7c79158442e62903be3196695697aa4d2e"
+  "sha256": "36de6ea54e3708048fccbf7528d35d8287dbe2916029973593ec87da1d337fe6"
 }

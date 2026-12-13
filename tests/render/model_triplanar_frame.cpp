@@ -6,7 +6,7 @@
 #include "engine/render/RenderTargetPool.h"
 #include "engine/render/graph/TriplanarMaterial.h"
 #include "engine/view/AppearanceAuthoringService.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include <array>
 #include <cstdlib>
 #include <filesystem>

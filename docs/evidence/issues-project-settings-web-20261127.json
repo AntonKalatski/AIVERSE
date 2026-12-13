@@ -3,7 +3,7 @@
   "argv": [
     "npm",
     "--prefix",
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/studio-source/apps/studio-web",
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/studio-source/apps/studio-web",
     "run",
     "build"
   ],

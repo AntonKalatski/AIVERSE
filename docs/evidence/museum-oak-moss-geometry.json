@@ -1,7 +1,7 @@
 {
   "sha": "caaf9b75c5be08c9de42c9f1e216ba7c4c0f2483",
   "argv": [
-    "/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python",
+    "$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python",
     "tools/renderbench/verify_arbor_moss.py"
   ],
   "exit_code": 0,

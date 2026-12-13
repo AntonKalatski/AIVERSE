@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "voxel-admit-null-conn",
+  "owner": "network",
+  "changed_paths": [
+    "apps/voxel/client.cpp",
+    "apps/voxel/server.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "apps/voxel/server.cpp and apps/voxel/client.cpp: if(slot) server.attach(slot, std::move(c)); else c->close();. A connection refused by attach is closed by its own destructor (UdpPeerConn, WsConn and LoopbackConn close in the destructor).",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "App-level admit loop only; same form as apps/fps/server.cpp.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference when the voxel host refuses a client and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference when the voxel host refuses a client and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference when the voxel host refuses a client and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference when the voxel host refuses a client and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference when the voxel host refuses a client and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Same work per connection as before.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI Linux gcc and Windows MinGW build the voxel targets and pass the voxel tests. The crash path itself was not run on any platform. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change is in the voxel server and client executables.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference when the voxel host refuses a client and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No unit test reaches the admit lambda in main. Fork CI voxel_game and voxel_server tests pass; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/voxel-admit-null-conn-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference when the voxel host refuses a client and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -22,7 +22,7 @@ physis_nature_fall_host_test.cpp:120: no type named 'InstallOptions' in namespac
 physis_nature_fall_host_test.cpp:126: no member named 'install' in namespace 'aiverse::physis'
 ```
 Source report:
-`/Users/aleksandrfeer/Projects/AIVERSE-physis87/build/physis87-validation/aiverse-reports/20261119-193323-84554`.
+`$HOME/Projects/AIVERSE-physis87/build/physis87-validation/aiverse-reports/20261119-193323-84554`.
 CTest did **not** run in the failed build; no test result can be inferred.
 
 ## Cause and exact code change

@@ -1,7 +1,7 @@
 // AIVERSE LENS: immutable frame contract for camera-independent geometry.
 // A native view/animation system prepares one logical frame exactly once,
 // then supplies a pure submitter for every camera. This interface does not
-// depend on genre, MotionWeave internals or GPU textures.
+// depend on game, MotionWeave internals or GPU textures.
 #pragma once
 #include "EcsCameraRender.h"
 #include "Renderer3D.h"

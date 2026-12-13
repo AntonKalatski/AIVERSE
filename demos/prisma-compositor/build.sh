@@ -3,7 +3,9 @@ set -euo pipefail
 out=${1:?Supply an external build directory}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 if [[ $(uname -s) == Darwin ]]; then
-    [[ -d /Volumes/KINGSTON && "$out" == /Volumes/KINGSTON/AIVERSE-builds/* ]] || exit 2
+    . "$root/tools/env/build_volume.sh"
+    volume=$(aiverse_build_volume || true)
+    [[ -n "$volume" && -d "$volume" && "$out" == "$volume"/AIVERSE-builds/* ]] || { echo "Mac output must be under \$BUILD_VOLUME/AIVERSE-builds" >&2; exit 2; }
 fi
 mkdir -p "$out"
 cd "$root"

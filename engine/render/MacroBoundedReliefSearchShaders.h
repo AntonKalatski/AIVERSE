@@ -3,6 +3,7 @@
 // All callers use their own certified field sampler, not another height
 // decoder or material blend. No partial candidate on exhaustion.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::render::macro {
 #define AIVERSE_GLSL_MACRO_BOUNDED_RELIEF_SEARCH R"GLSL(
 // x=complete ray limit, y=residual Lipschitz bound, z=absolute
@@ -63,7 +64,7 @@ bool macroSplitBoundedRelief(inout MacroBoundedReliefSearch s,float mid,float f)
 }
 )GLSL"
 inline constexpr const char* kBoundedReliefSearchGlsl=AIVERSE_GLSL_MACRO_BOUNDED_RELIEF_SEARCH;
-#define AIVERSE_MSL_MACRO_BOUNDED_RELIEF_SEARCH \
+#define AIVERSE_MSL_MACRO_BOUNDED_RELIEF_SEARCH AIVERSE_MSL_SOURCE( \
     "\n" \
     "// x=complete ray limit, y=residual Lipschitz bound, z=absolute\n" \
     "// evaluation error allowance, w=maximum accepted root-envelope width.\n" \
@@ -120,7 +121,7 @@ inline constexpr const char* kBoundedReliefSearchGlsl=AIVERSE_GLSL_MACRO_BOUNDED
     "    float4 i=s.current;\n" \
     "    s.pending[s.count++]=float4(i.x,mid,i.z,f);\n" \
     "    s.current=float4(mid,i.y,f,i.w);return true;\n" \
-    "}\n"
+    "}\n")
 
 inline constexpr const char* kBoundedReliefSearchMsl=AIVERSE_MSL_MACRO_BOUNDED_RELIEF_SEARCH;
 

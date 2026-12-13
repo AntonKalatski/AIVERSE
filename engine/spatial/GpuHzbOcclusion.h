@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "HzbOcclusion.h"
 #include "GpuQuery.h"
 
@@ -45,17 +46,19 @@ inline constexpr char kGlslHeader[]=R"S(#version 450
 layout(local_size_x=64) in;
 struct Params { mat4 vp; uvec4 info,pass; uvec4 offs[4],widths[4],heights[4]; };
 layout(std140,binding=8) uniform HzbUniforms { Params p; };
-#define OFF(l) p.offs[(l)>>2u][(l)&3u]
-#define WID(l) p.widths[(l)>>2u][(l)&3u]
-#define HEI(l) p.heights[(l)>>2u][(l)&3u]
+// Adreno (Galaxy A05s) reads garbage for a dynamic component index into a uvec4 of a uniform block: select it explicitly.
+uint hzbPick(uvec4 v,uint i){return i==0u?v.x:(i==1u?v.y:(i==2u?v.z:v.w));}
+#define OFF(l) hzbPick(p.offs[(l)>>2u],(l)&3u)
+#define WID(l) hzbPick(p.widths[(l)>>2u],(l)&3u)
+#define HEI(l) hzbPick(p.heights[(l)>>2u],(l)&3u)
 )S";
-inline constexpr char kMslHeader[]=R"S(#include <metal_stdlib>
+inline constexpr char kMslHeader[]=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Params { float4x4 vp; uint4 info,pass; uint4 offs[4],widths[4],heights[4]; };
 #define OFF(l) p.offs[(l)>>2u][(l)&3u]
 #define WID(l) p.widths[(l)>>2u][(l)&3u]
 #define HEI(l) p.heights[(l)>>2u][(l)&3u]
-)S";
+)S");
 // x,y: destination texel. Level 0 reads `depth` (sanitised), later levels
 // read the previous level of `pyr`.
 inline std::string buildBody(HzbConvention c){
@@ -88,13 +91,13 @@ inline std::string source(bool build,bool metal,HzbConvention c){
             s+="#define HZB_PARAMS ,device const float* pyr,constant Params& p\n";
             s+="#define HZB_DEPTH(l,q) pyr[OFF(l)+(q).y*WID(l)+(q).x]\n";
             s+=hzbHiddenMsl(c);
-            s+=R"S(struct Box { float4 lo,hi; };
+            s+=AIVERSE_MSL_SOURCE(R"S(struct Box { float4 lo,hi; };
 kernel void cs_main(device const Box* boxes [[buffer(0)]],device const float* pyr [[buffer(1)]],device uint* hidden [[buffer(2)]],
                     constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
     if(i>=p.info.x)return;
     Box b=boxes[i];
     hidden[i]=hzbHidden(p.vp,b.lo.xyz,b.hi.xyz,uint2(p.info.z,p.info.w),p.info.y,pyr,p)?1u:0u;
-)S";
+)S");
         }
     }else{
         s=kGlslHeader;

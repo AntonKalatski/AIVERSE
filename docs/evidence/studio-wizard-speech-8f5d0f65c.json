@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_wizard_dictation$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-wizard-speech-8f5d0f65c.log.txt",
-  "sha256": "2361b3a66ebf387f2ed50e92f07e51a45a011aaebe500fda278ce0f9d31c3004"
+  "sha256": "0c405d1ba5ee7ab7c6718f2da20934d759e5d8b98b3a6b72c562a1e51b7a96b9"
 }

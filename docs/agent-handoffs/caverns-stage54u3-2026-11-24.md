@@ -12,7 +12,7 @@ Date: 2026-11-24. Branch `integration/caverns-studio-stage54c-20261124`. Code/te
 The standard planetary GameCore currently uses surface/grid locomotion, not an existing Box3D planetary collider owner. The new binding is a concrete opt-in native host adapter, NOT automatic GameCore physics activation. The host must prove original coverage is not owned elsewhere and provide actual exclusive-reader barrier, global cell/ID namespace and nav/GI commit/retire. Same baseline leaf set required until coordinated retirement. Pending plans must be invalidated after ECS rollback even if numeric revisions coincide. Do not destroy owners or release retained leases after an irreversible failure.
 
 ## Evidence
-Exact code/test HEAD confirmed; workflow query returned no runs. No local compilation, CTest, real Box3D/SpatialWorld execution, GPU or visual acceptance. Test source is registered but not run. KINGSTON merged-tree quick gate still outstanding.
+Exact code/test HEAD confirmed; workflow query returned no runs. No local compilation, CTest, real Box3D/SpatialWorld execution, GPU or visual acceptance. Test source is registered but not run. BUILD_VOLUME merged-tree quick gate still outstanding.
 
 ## Next
 Stage54u4: integrate binding into an actual native gameplay host and drive bounded region demand from observers, capture current ECS snapshots, schedule volume jobs and exact shaft rims, retain previous publication until full candidate is ready. Resolve default grid/spherical locomotion versus native physics actor host explicitly, do not attach dummy scenes or skip baseline owner proof. Then PHYSIS gravity and navigation (54v), comprehensive QA (55). Need end-to-end native cut/restore tests and real gameplay traversal, not just baseline fixture.

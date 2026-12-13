@@ -1,4 +1,4 @@
-// Genre-independent terrain material authoring data. No physics/navigation
+// Game-independent terrain material authoring data. No physics/navigation
 // holes, ECS simulation, GPU handles or camera-dependent state in this owner.
 // Existing authored splat maps remain a separate legacy presentation path.
 #pragma once

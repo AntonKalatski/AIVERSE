@@ -12,6 +12,7 @@
 //   vec4 interiorInfo (x count), vec4 interior[48] (InteriorVolumes.h: 4 per volume)
 // Light map texture: tex1 in the lit shader, tex7 in the model shader (RGBA8, light / range).
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 namespace aiverse::render::shaders {
 
@@ -79,7 +80,9 @@ namespace aiverse::render::shaders {
     "    vec3 p = direction + n * (texel * (0.5 + 1.5*sinL));\n" \
     "    float distance = length(p);\n" \
     "    vec3 v = p / max(distance, 1e-6);\n" \
-    "    float bias = meta.y + texel * 0.5 * (1.0-ndl);\n" \
+    "    // Negative packed bias: fast filter requested by the scene (StaticPointShadow::fastFilter).\n" \
+    "    if (meta.y < 0.0) taps = min(taps, 4);\n" \
+    "    float bias = abs(meta.y) + texel * 0.5 * (1.0-ndl);\n" \
     "    vec2 uv; int face = gridCubeFace(v, uv);\n" \
     "    vec2 t = (uv*0.5+0.5)*float(resolution)-0.5;\n" \
     "    vec2 b = floor(t), f = t-b;\n" \
@@ -362,11 +365,26 @@ namespace aiverse::render::shaders {
     "    }\n" \
     "    return vis;\n" \
     "}\n" \
-    "vec3 dynamicLightAmbient(vec3 wpos,vec3 n,vec3 V,float specK,out float visibility){visibility=interiorSky(wpos,n);if(useStaticLightGrid()){vec3 dd,ds;float v;gridLight(wpos,n,V,0.5,dd,ds,v);visibility*=v;return dd+ds*specK;}return dynamicLight(wpos,n,V,specK);}\n" \
+    "/* Fill volumes (InteriorVolume.fill): a floor under the hemisphere ambient visibility, e.g. sky light */\n" \
+    "/* reaching soil under grass that the baked grid sees as closed. 0 outside every volume. */\n" \
+    "float interiorFill(vec3 p) {\n" \
+    "    float fill = 0.0;\n" \
+    "    int count = int(l_interiorInfo.x);\n" \
+    "    for (int i = 0; i < 12; ++i) {\n" \
+    "        if (i >= count) break;\n" \
+    "        vec4 a = l_interior[i*4], b = l_interior[i*4+1], r4 = l_interior[i*4+3];\n" \
+    "        if (r4.z <= 0.0) continue;\n" \
+    "        vec3 q = p - a.xyz;\n" \
+    "        vec3 o = max(abs(vec3(q.x*r4.x + q.z*r4.y, q.y, -q.x*r4.y + q.z*r4.x)) - b.xyz, vec3(0.0));\n" \
+    "        fill = max(fill, r4.z * (1.0 - smoothstep(0.0, max(b.w, 1e-3), length(o))));\n" \
+    "    }\n" \
+    "    return fill;\n" \
+    "}\n" \
+    "vec3 dynamicLightAmbient(vec3 wpos,vec3 n,vec3 V,float specK,out float visibility){visibility=interiorSky(wpos,n);if(useStaticLightGrid()){vec3 dd,ds;float v;gridLight(wpos,n,V,0.5,dd,ds,v);visibility=max(visibility*v,interiorFill(wpos));return dd+ds*specK;}visibility=max(visibility,interiorFill(wpos));return dynamicLight(wpos,n,V,specK);}\n" \
     "/* PBR materials: diffuse and specular apart, so metals reflect light (F0 tints dd/ds outside). */\n" \
     "void dynLight(vec3 wpos, vec3 n, vec3 V, float rough, out vec3 dd, out vec3 ds, out float ambientVisibility, float indirectOcclusion) {\n" \
-    "    ambientVisibility=1.0; if (useStaticLightGrid()) { gridLight(wpos,n,V,rough,dd,ds,ambientVisibility,indirectOcclusion); ambientVisibility*=interiorSky(wpos,n); return; }\n" \
-    "    ambientVisibility=interiorSky(wpos,n);\n" \
+    "    ambientVisibility=1.0; if (useStaticLightGrid()) { gridLight(wpos,n,V,rough,dd,ds,ambientVisibility,indirectOcclusion); ambientVisibility=max(ambientVisibility*interiorSky(wpos,n),interiorFill(wpos)); return; }\n" \
+    "    ambientVisibility=max(interiorSky(wpos,n),interiorFill(wpos));\n" \
     "    dd = vec3(0.0); ds = vec3(0.0);\n" \
     "    float gloss = 1.0 - rough;\n" \
     "    if (l_map.w > 0.5) {\n" \
@@ -448,7 +466,7 @@ namespace aiverse::render::shaders {
 // Optional point/spot light occlusion for ray-traced hits (RtReflectionShadersMetal.h): a consumer defines
 // AIVERSE_LIGHT_SHADOW_PARAMS (extra dynLight parameters, starting with a comma) and AIVERSE_LIGHT_SHADOW(p, l, d)
 // (an expression over those parameters) before the text; raster shaders get 1.0 and no extra parameters.
-#define AIVERSE_MSL_LIGHTS \
+#define AIVERSE_MSL_LIGHTS AIVERSE_MSL_SOURCE( \
     "#ifndef AIVERSE_LIGHT_SHADOW\n#define AIVERSE_LIGHT_SHADOW(p, l, d) 1.0\n#define AIVERSE_LIGHT_SHADOW_PARAMS\n#endif\n" \
     "struct LightU { float4 map; float4 info; float4 cloud; float4 sky; float4 env; float4 pos[8]; float4 col[8]; float4 gridOrigin; float4 gridSize; float4 giPoint; float4 giSun; float4 giSky; float4 spot[8]; float4 interiorInfo; float4 interior[48]; };\n" \
     "static float4 gridFetch(texture2d<float> lm, int i, int width) { return lm.read(uint2(i % width, i / width)); }\n" \
@@ -505,7 +523,9 @@ namespace aiverse::render::shaders {
     "    float3 p = direction + n * (texel * (0.5 + 1.5*sinL));\n" \
     "    float distance = length(p);\n" \
     "    float3 v = p / max(distance, 1e-6);\n" \
-    "    float bias = meta.y + texel * 0.5 * (1.0-ndl);\n" \
+    "    // Negative packed bias: fast filter requested by the scene (StaticPointShadow::fastFilter).\n" \
+    "    if (meta.y < 0.0) taps = min(taps, 4);\n" \
+    "    float bias = abs(meta.y) + texel * 0.5 * (1.0-ndl);\n" \
     "    float2 uv; int face = gridCubeFace(v, uv);\n" \
     "    float2 t = (uv*0.5+0.5)*float(resolution)-0.5;\n" \
     "    float2 b = floor(t), f = t-b;\n" \
@@ -770,10 +790,23 @@ namespace aiverse::render::shaders {
     "    }\n" \
     "    return vis;\n" \
     "}\n" \
-    "static float3 dynamicLightAmbient(constant LightU& l,texture2d<float> lm,sampler ls,float3 wpos,float3 n,float3 V,float specK,thread float& visibility){visibility=interiorSky(l,wpos,n);if(l.gridSize.x>0.0){float3 dd,ds;float v;gridLight(l,lm,wpos,n,V,0.5,dd,ds,v);visibility*=v;return dd+ds*specK;}return dynamicLight(l,lm,ls,wpos,n,V,specK);}\n" \
+    "static float interiorFill(constant LightU& l, float3 p) {\n" \
+    "    float fill = 0.0;\n" \
+    "    int count = int(l.interiorInfo.x);\n" \
+    "    for (int i = 0; i < 12; ++i) {\n" \
+    "        if (i >= count) break;\n" \
+    "        float4 a = l.interior[i*4], b = l.interior[i*4+1], r4 = l.interior[i*4+3];\n" \
+    "        if (r4.z <= 0.0) continue;\n" \
+    "        float3 q = p - a.xyz;\n" \
+    "        float3 o = max(abs(float3(q.x*r4.x + q.z*r4.y, q.y, -q.x*r4.y + q.z*r4.x)) - b.xyz, float3(0.0));\n" \
+    "        fill = max(fill, r4.z * (1.0 - smoothstep(0.0, max(b.w, 1e-3), length(o))));\n" \
+    "    }\n" \
+    "    return fill;\n" \
+    "}\n" \
+    "static float3 dynamicLightAmbient(constant LightU& l,texture2d<float> lm,sampler ls,float3 wpos,float3 n,float3 V,float specK,thread float& visibility){visibility=interiorSky(l,wpos,n);if(l.gridSize.x>0.0){float3 dd,ds;float v;gridLight(l,lm,wpos,n,V,0.5,dd,ds,v);visibility=max(visibility*v,interiorFill(l,wpos));return dd+ds*specK;}visibility=max(visibility,interiorFill(l,wpos));return dynamicLight(l,lm,ls,wpos,n,V,specK);}\n" \
     "static void dynLight(constant LightU& l, texture2d<float> lm, sampler ls, float3 wpos, float3 n, float3 V, float rough, thread float3& dd, thread float3& ds, thread float& ambientVisibility, float indirectOcclusion AIVERSE_LIGHT_SHADOW_PARAMS) {\n" \
-    "    ambientVisibility=1.0; if (l.gridSize.x > 0.0) { gridLight(l,lm,wpos,n,V,rough,dd,ds,ambientVisibility,indirectOcclusion); ambientVisibility*=interiorSky(l,wpos,n); return; }\n" \
-    "    ambientVisibility=interiorSky(l,wpos,n);\n" \
+    "    ambientVisibility=1.0; if (l.gridSize.x > 0.0) { gridLight(l,lm,wpos,n,V,rough,dd,ds,ambientVisibility,indirectOcclusion); ambientVisibility=max(ambientVisibility*interiorSky(l,wpos,n),interiorFill(l,wpos)); return; }\n" \
+    "    ambientVisibility=max(interiorSky(l,wpos,n),interiorFill(l,wpos));\n" \
     "    dd = float3(0.0); ds = float3(0.0);\n" \
     "    float gloss = 1.0 - rough;\n" \
     "    if (l.map.w > 0.5) {\n" \
@@ -844,7 +877,7 @@ namespace aiverse::render::shaders {
     "    }\n" \
     "    if (dot(dir, dir) > 1e-12) keyL = normalize(dir);\n" \
     "    return sum;\n" \
-    "}\n"
+    "}\n")
 
 // Planar water reflection (lit shader only; REFL = reflection texture rendered mirrored and flipped
 // in x, sampled at the fragment's screen position with a ripple wobble). c: scene colour (linear in HDR, display-space in LDR).
@@ -862,23 +895,23 @@ namespace aiverse::render::shaders {
     "#ifdef AIVERSE_NEREID_DUAL_REFLECTION\n" \
     "    if(resolvedNormal && l_interiorInfo.z>0.0) r=mix(r,texture(tex7,uv).rgb,clamp(l_interiorInfo.z,0.0,1.0));\n" \
     "#endif\n" \
-    "    float fres = resolvedNormal ? 0.02+0.98*pow(1.0-max(dot(n,V),0.0),5.0) : (wpos.y < 0.04 ? 0.12 : 0.08) + 0.45 * pow(1.0 - max(dot(n, V), 0.0), 3.0);   /* stylised: RTS cameras look down */\n" \
+    "    float fres = resolvedNormal ? 0.02+0.98*pow(1.0-max(dot(n,V),0.0),5.0) : (wpos.y < 0.04 ? 0.12 : 0.08) + 0.45 * pow(1.0 - max(dot(n, V), 0.0), 3.0);   /* stylised: top-down cameras look down */\n" \
     "    float planarWeight = resolvedNormal ? 1.0-clamp(l_interiorInfo.y,0.0,1.0) : 1.0;\n" \
     "    return mix(c, r, fres * l_sky.y * planarWeight);\n" \
     "}\n" \
     "vec3 waterReflect(vec3 c, vec3 wpos, vec3 n, vec3 V, float specK) { return waterReflect(c,wpos,n,V,specK,false); }\n"
-#define AIVERSE_MSL_WATER_REFLECT \
+#define AIVERSE_MSL_WATER_REFLECT AIVERSE_MSL_SOURCE( \
     "static float3 waterReflect(constant LightU& l, texture2d<float> rt, sampler rs, float2 fragCoord, float3 c, float3 wpos, float3 n, float3 V, float specK, bool resolvedNormal) {\n" \
     "    if (specK < 0.85 || l.sky.y <= 0.0) return c;\n" \
     "    float2 uv = fragCoord * l.sky.zw;\n" \
     "    uv.x = 1.0 - uv.x;\n" \
     "    uv += resolvedNormal ? n.xz*0.012 : float2(sin(wpos.z * 3.0 + l.cloud.x * 11.0), sin(wpos.x * 2.6 - l.cloud.y * 9.0)) * (wpos.y < 0.04 ? 0.0015 : 0.006) + n.xz * (wpos.y < 0.04 ? 0.012 : 0.0);\n" \
     "    float3 r = rt.sample(rs, uv).rgb;\n" \
-    "    float fres = resolvedNormal ? 0.02+0.98*pow(1.0-max(dot(n,V),0.0),5.0) : (wpos.y < 0.04 ? 0.12 : 0.08) + 0.45 * pow(1.0 - max(dot(n, V), 0.0), 3.0);   /* stylised: RTS cameras look down */\n" \
+    "    float fres = resolvedNormal ? 0.02+0.98*pow(1.0-max(dot(n,V),0.0),5.0) : (wpos.y < 0.04 ? 0.12 : 0.08) + 0.45 * pow(1.0 - max(dot(n, V), 0.0), 3.0);   /* stylised: top-down cameras look down */\n" \
     "    float planarWeight = resolvedNormal ? 1.0-clamp(l.interiorInfo.y,0.0,1.0) : 1.0;\n" \
     "    return mix(c, r, fres * l.sky.y * planarWeight);\n" \
     "}\n" \
-    "static float3 waterReflect(constant LightU& l, texture2d<float> rt, sampler rs, float2 fragCoord, float3 c, float3 wpos, float3 n, float3 V, float specK) { return waterReflect(l,rt,rs,fragCoord,c,wpos,n,V,specK,false); }\n"
+    "static float3 waterReflect(constant LightU& l, texture2d<float> rt, sampler rs, float2 fragCoord, float3 c, float3 wpos, float3 n, float3 V, float specK) { return waterReflect(l,rt,rs,fragCoord,c,wpos,n,V,specK,false); }\n")
 
 // Light map splat: clip-space quads, radial falloff (1 - r^2)^2, additive. Spots are cut to their
 // cone: the ground point under the texel is seen from the light (height h above the ground).
@@ -929,7 +962,7 @@ void main() {
     o_color = vec4(v_col * f, 1.0);
 }
 )";
-inline const char* kLightMapMSL = R"(#include <metal_stdlib>
+inline const char* kLightMapMSL = AIVERSE_MSL_SOURCE(R"(#include <metal_stdlib>
 using namespace metal;
 struct MapU { float4x4 spotVP; float4 spotInfo; };
 struct VIn { float2 pos [[attribute(0)]]; float2 uv [[attribute(1)]]; float4 col [[attribute(2)]]; float4 dir [[attribute(3)]]; float4 cone [[attribute(4)]]; float4 src [[attribute(5)]]; };
@@ -960,7 +993,7 @@ fragment float4 fs_main(VOut in [[stage_in]], constant MapU& u [[buffer(1)]], de
     }
     return float4(in.col * f, 1.0);
 }
-)";
+)");
 
 // Halos: camera-facing quads (corners built on the CPU), soft core + wide falloff, additive,
 // depth-tested against the scene but not written. Drawn in display space (after tonemapping).
@@ -985,7 +1018,7 @@ void main() {
     o_color = rtsDisplay(vec4(v_col.rgb * (g * v_col.a), 1.0));
 }
 )";
-inline const char* kHaloMSL = R"(#include <metal_stdlib>
+inline const char* kHaloMSL = AIVERSE_MSL_SOURCE(R"(#include <metal_stdlib>
 using namespace metal;
 struct HU0 { float4x4 viewProj; };
 struct VIn { float3 pos [[attribute(0)]]; float2 uv [[attribute(1)]]; float4 col [[attribute(2)]]; };
@@ -999,7 +1032,7 @@ fragment float4 fs_main(VOut in [[stage_in]]) {
     float g = f * f * 0.55 + exp(-d2 * 18.0) * 0.6;
     return rtsDisplay(float4(in.col.rgb * (g * in.col.a), 1.0));
 }
-)";
+)");
 
 // Contact shadows / ambient occlusion decals on the ground: same vertex layout as the halos, alpha
 // blended black. col.r: shape (0 ellipse, 1 rounded box), col.g: edge softness, col.a: strength.
@@ -1014,7 +1047,7 @@ void main() {
     o_color = vec4(0.0, 0.0, 0.0, f * v_col.a);
 }
 )";
-inline const char* kDecalMSL = R"(#include <metal_stdlib>
+inline const char* kDecalMSL = AIVERSE_MSL_SOURCE(R"(#include <metal_stdlib>
 using namespace metal;
 struct HU0 { float4x4 viewProj; };
 struct VIn { float3 pos [[attribute(0)]]; float2 uv [[attribute(1)]]; float4 col [[attribute(2)]]; };
@@ -1028,7 +1061,7 @@ fragment float4 fs_main(VOut in [[stage_in]]) {
     else { float2 a = abs(in.uv); f = 1.0 - smoothstep(1.0 - in.col.g, 1.0, max(a.x, a.y)); f *= 1.0 - 0.35 * dot(a, a) * 0.5; }
     return float4(0.0, 0.0, 0.0, f * in.col.a);
 }
-)";
+)");
 
 // Spot light shafts: a camera-facing strip from the light along its beam (halo vertex layout;
 // uv.x across -1..1, uv.y along 0..1), additive, fading across and along. col.a = strength.
@@ -1042,7 +1075,7 @@ void main() {
     o_color = rtsDisplay(vec4(v_col.rgb * (g * v_col.a), 1.0));
 }
 )";
-inline const char* kBeamMSL = R"(#include <metal_stdlib>
+inline const char* kBeamMSL = AIVERSE_MSL_SOURCE(R"(#include <metal_stdlib>
 using namespace metal;
 struct HU0 { float4x4 viewProj; };
 struct VIn { float3 pos [[attribute(0)]]; float2 uv [[attribute(1)]]; float4 col [[attribute(2)]]; };
@@ -1055,6 +1088,6 @@ fragment float4 fs_main(VOut in [[stage_in]]) {
     float g = across * (0.35 + 0.65 * (1.0 - in.uv.y)) * smoothstep(0.0, 0.1, in.uv.y) * smoothstep(1.0, 0.7, in.uv.y);
     return rtsDisplay(float4(in.col.rgb * (g * in.col.a), 1.0));
 }
-)";
+)");
 
 } // namespace aiverse::render::shaders

@@ -1,0 +1,27 @@
+{
+  "victory": "keyUnits",
+  "fogOfWar": {
+    "mode": "none"
+  },
+  "types": {
+    "screen": {
+      "name": "Video screen",
+      "stance": "passive",
+      "structure": {
+        "footprint": [
+          4,
+          1
+        ]
+      },
+      "health": {
+        "max": 100
+      },
+      "view": {
+        "model": "models/screen.gltf",
+        "minimap": false,
+        "height": 3.5
+      },
+      "key": true
+    }
+  }
+}

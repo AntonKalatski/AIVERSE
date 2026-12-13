@@ -1,9 +1,9 @@
-// RTS presentation resource provider for simple model previews.
+// unit presentation resource provider for simple model previews.
 // Reads an already-resolved, host-owned type appearance and returns a borrowed
 // View-ready description. Resource upload, lifetime and model residency remain
 // the responsibility of the calling game/editor host.
 //
-// The API is templated so private RTS look/choice structures need not be
+// The API is templated so private unit look/choice structures need not be
 // exported to the generic engine or to a separately compiled renderer.
 #pragma once
 #include "GameStaticPreviewModel.h"

@@ -9,7 +9,7 @@ Draft PR: https://github.com/chromealex/AIVERSE/pull/53
 
 The user supplied terminal output from the **full unfiltered** Mac Studio
 `tools/terraweave-main-integration-acceptance.sh` run in:
-`/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa`.
+`$HOME/Projects/AIVERSE-terraweave-stage70-local-qa`.
 
 The output concluded:
 
@@ -66,7 +66,7 @@ the user supplied the saved
 `build/terraweave-main-acceptance/acceptance-reports/provenance.txt`:
 
 ```text
-repo=/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa
+repo=$HOME/Projects/AIVERSE-terraweave-stage70-local-qa
 git_sha=b17e775a922d9dc50981011c8f6e25d85fc7adec
 git_branch=
 required_main_sha=d6c8fa4646cf6aa205eea5f6a0b7c0c34ac479cb

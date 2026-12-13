@@ -1,6 +1,7 @@
 // Screen-space exterior selection outline. Samples only the depth-tested
 // selection mask: no displaced vertices, no internal model/submesh edges.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "WebShaderSource.h"
 
 namespace aiverse::render::selection_outline {
@@ -41,7 +42,7 @@ void main() {
 }
 )");
 
-inline constexpr const char* kMetal = R"(
+inline constexpr const char* kMetal = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct VIn { float2 pos [[attribute(0)]]; };
@@ -73,5 +74,5 @@ fragment float4 fs_main(VOut in [[stage_in]],
     if (weight < 0.04) discard_fragment();
     return float4(nearest, 0.94);
 }
-)";
+)");
 } // namespace aiverse::render::selection_outline

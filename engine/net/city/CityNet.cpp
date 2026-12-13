@@ -14,7 +14,7 @@
 #include "engine/game/Commerce.h"
 #include "engine/game/Driving.h"
 #include "engine/game/GameCore.h"
-#include "engine/game/TopDown.h"
+#include "engine/game/DirectControl.h"
 #include "engine/game/Traffic.h"
 
 namespace aiverse { void io(Archive& a, Command& c); }   // engine/sim/Simulation.cpp
@@ -140,17 +140,17 @@ Server::Server(const Json& rules, const Json& map, uint64_t seed, Options option
     cfg.recordCommands = false;
     sim_ = std::make_unique<Simulation>(cfg, std::make_unique<GameCore>());
     sim_->setup(rules, map);
-    if (!module().topDown() || !module().topDown()->active()) throw std::runtime_error("city server: the rules have no \"topDown\" heroes");
+    if (!module().directControl() || !module().directControl()->active()) throw std::runtime_error("city server: the rules have no \"topDown\" heroes");
     // The city goes on from where it was: everybody's property is theirs again before anyone comes in.
     if (game::Commerce* c = module().commerce(); accounts_ && c && c->active())
         for (auto& [player, doc] : accounts_->known())
             if (doc.isObject()) c->importAccount(*sim_, accountId(player), doc["commerce"]);
-    game::TopDown* td = module().topDown();
+    game::DirectControl* td = module().directControl();
     for (auto& p : sim_->players()) if (td->heroOf(*sim_, p.slot).valid()) seats_.push_back(p.slot);
     for (uint8_t slot : seats_) queueController(slot, SeatController::Empty, true);
     if (opt_.emptySeats) {   // nobody is in the city yet
         for (uint8_t slot : seats_) {
-            game::TopDownPilot& pilot = td->store(*sim_)->pilots[slot];
+            game::DirectControlPilot& pilot = td->store(*sim_)->pilots[slot];
             if (sim_->world().alive(pilot.hero)) sim_->world().destroy(pilot.hero);
             pilot.hero = kNullEntity; pilot.respawnAt = 0;
         }
@@ -182,7 +182,7 @@ bool Server::seat(Peer& p, uint8_t slot, const std::string& player) {
         if (game::Career* k = module().career(); k && saved.isObject() && saved.has("career")) k->load(*sim_, slot, saved["career"]);
     }
     if (opt_.emptySeats) {   // his hero walks in: where he left, else at the seat's place on the map
-        game::TopDownPilot& pilot = module().topDown()->store(*sim_)->pilots[slot];
+        game::DirectControlPilot& pilot = module().directControl()->store(*sim_)->pilots[slot];
         if (saved.isObject() && saved["pos"].isArray() && saved["pos"].size() == 2)
             pilot.home = Vec3{Fixed::fromRaw(saved["pos"][size_t(0)].integer(0)), Fixed{}, Fixed::fromRaw(saved["pos"][size_t(1)].integer(0))};
         if (!pilot.hero.valid()) pilot.respawnAt = std::max<uint32_t>(1, sim_->tick());
@@ -219,7 +219,7 @@ void Server::welcome(Peer& p) {
     p.ready = true;
     p.premises.clear();
     Out w(Msg::Welcome);
-    w.u8(p.slot); w.u32(module().topDown()->heroOf(*sim_, p.slot).index); w.u32(sim_->tickRate()); w.u16(uint16_t(opt_.radius));
+    w.u8(p.slot); w.u32(module().directControl()->heroOf(*sim_, p.slot).index); w.u32(sim_->tickRate()); w.u16(uint16_t(opt_.radius));
     w.u32(uint32_t(opt_.keepaliveMs));
     p.conn->send(w.b);
     stats_.reliableBytes += w.b.size();
@@ -261,7 +261,7 @@ void Server::store(Peer& p, bool leaving) {
     Json doc = Json::object();
     doc.set("commerce", module().commerce()->exportAccount(*sim_, p.account));
     if (game::Career* k = module().career()) doc.set("career", k->save(*sim_, p.slot));
-    if (const Entity hero = module().topDown()->heroOf(*sim_, p.slot); hero.valid() && sim_->world().alive(hero)) {
+    if (const Entity hero = module().directControl()->heroOf(*sim_, p.slot); hero.valid() && sim_->world().alive(hero)) {
         const Vec3 at = sim_->world().get<Transform>(hero).pos;
         Json pos = Json::array();
         pos.push(Json::number(int64_t(at.x.raw))); pos.push(Json::number(int64_t(at.z.raw)));
@@ -272,7 +272,7 @@ void Server::store(Peer& p, bool leaving) {
 
 void Server::leave(Peer& p) {
     if (p.ready) queueController(p.slot, SeatController::Empty);
-    Command release = heroInputCommand(p.slot, topdown::Input{});   // never leave a stick or a trigger held
+    Command release = heroInputCommand(p.slot, direct_control::Input{});   // never leave a stick or a trigger held
     release.tick = sim_->tick();
     sim_->inject(release);
     store(p, true);
@@ -281,7 +281,7 @@ void Server::leave(Peer& p) {
         if (game::Career* k = module().career()) k->clear(*sim_, p.slot);
     }
     if (opt_.emptySeats) {   // his hero leaves the city with him
-        game::TopDownPilot& pilot = module().topDown()->store(*sim_)->pilots[p.slot];
+        game::DirectControlPilot& pilot = module().directControl()->store(*sim_)->pilots[p.slot];
         if (sim_->world().alive(pilot.hero)) { sim_->world().destroy(pilot.hero); sim_->world().flush(); }
         pilot.hero = kNullEntity; pilot.respawnAt = 0; pilot.input = {}; pilot.vel = {};
     }
@@ -357,7 +357,7 @@ void Server::step() {
         }
     sim_->step();
     if (opt_.emptySeats)   // a seat nobody plays stays without a hero
-        for (uint8_t slot : seats_) if (!occupied(slot)) module().topDown()->store(*sim_)->pilots[slot].respawnAt = 0;
+        for (uint8_t slot : seats_) if (!occupied(slot)) module().directControl()->store(*sim_)->pilots[slot].respawnAt = 0;
     collectEvents();
     const uint64_t t = sim_->tick(), rate = sim_->tickRate();
     if (t % rate == 0 && opt_.trafficPerPlayer > 0)   // the streets fill with the players
@@ -378,7 +378,7 @@ void Server::collectEvents() {
     const auto& events = sim_->events();
     if (events.empty() || peers_.empty()) return;
     World& w = sim_->world();
-    game::TopDown* td = module().topDown();
+    game::DirectControl* td = module().directControl();
     struct Eye { Peer* p; Vec2 at; bool has; };
     std::vector<Eye> eyes;
     for (auto& p : peers_) {
@@ -461,7 +461,7 @@ void Server::broadcast() {
     Simulation& sim = *sim_;
     GameCore& m = module();
     World& w = sim.world();
-    game::TopDown* td = m.topDown();
+    game::DirectControl* td = m.directControl();
     const auto& types = m.rules().types;
     const uint32_t tick = sim.tick();
     const uint32_t keep = std::max<uint32_t>(1, uint32_t(uint64_t(opt_.keepaliveMs) * sim.tickRate() / 1000));

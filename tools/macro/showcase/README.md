@@ -9,7 +9,7 @@ Metal illustration, not a capture of the live museum or a runtime benchmark.
 With the x86_64 macOS 15.6 build of aiverse_models, aiverse_macro and
 aiverse_engine, Xcode, Python 3.10+, curl and FFmpeg with VideoToolbox, run
 
-    python3 tools/macro/showcase/capture.py /Volumes/KINGSTON/AIVERSE-builds/<worktree>/all-tests --frames 1
+    python3 tools/macro/showcase/capture.py $BUILD_VOLUME/AIVERSE-builds/<worktree>/all-tests --frames 1
 
 Omit the frame option for 120 frames per shot at 24 fps. The output is
 showcase/comparison-120.mp4 under the build directory. Use a dedicated

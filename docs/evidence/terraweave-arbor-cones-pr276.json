@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "c++ -std=c++20 -O2 -Wall -Wextra -I . tests/terraweave_arbor_test.cpp -o \"$TMPDIR/arbor-seed-cones-final-test\"\n\"$TMPDIR/arbor-seed-cones-final-test\"\nfor sp in spruce pine fir larch; do /Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py \"$TMPDIR/seed-cones-lod/$sp\"; done"
+    "c++ -std=c++20 -O2 -Wall -Wextra -I . tests/terraweave_arbor_test.cpp -o \"$TMPDIR/arbor-seed-cones-final-test\"\n\"$TMPDIR/arbor-seed-cones-final-test\"\nfor sp in spruce pine fir larch; do $BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py \"$TMPDIR/seed-cones-lod/$sp\"; done"
   ],
   "exit_code": 0,
   "log": "docs/evidence/terraweave-arbor-cones-pr276.log.txt",

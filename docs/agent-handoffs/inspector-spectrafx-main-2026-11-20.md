@@ -59,8 +59,8 @@ APIs are alternative presentation owners; never submit/tick one effect through b
 
 ## Actual local validation
 
-All compiler output, test logs, binaries and captures are on KINGSTON:
-`/Volumes/KINGSTON/AIVERSE-builds/perf-inspector-integration` (B).
+All compiler output, test logs, binaries and captures are on BUILD_VOLUME:
+`$BUILD_VOLUME/AIVERSE-builds/perf-inspector-integration` (B).
 Compiler: AppleClang 17.0.0.17000604. Hardware: Apple M3 Ultra. Configuration: Debug.
 Build/test commands used `TMPDIR=$B/tmp`.
 
@@ -85,7 +85,7 @@ Build/test commands used `TMPDIR=$B/tmp`.
 9. `python3 tools/spectrafx/check_boundaries.py` — PASS, 44 runtime files.
    `git diff --cached --check` PASS; no remaining conflict markers/unmerged entries.
 
-Initial sandboxed CTest discovery could not write its KINGSTON log; reran with
+Initial sandboxed CTest discovery could not write its BUILD_VOLUME log; reran with
 appropriate filesystem access. Git 2.33 lacks `merge-tree --write-tree`; actual
 isolated merge was used. No tests are inferred from historical handoffs or CI.
 

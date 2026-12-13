@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac",
     "-R",
     "^quake3_bsp(_frame)?$",
     "-V"
   ],
   "exit_code": 0,
   "log": "docs/evidence/quake3-bsp-openarena-metal-20261125.log.txt",
-  "sha256": "dcaf620a7a836e7d4fe0c424c7ebd90575c218f95de1c02caf787359fafe32be"
+  "sha256": "2cd4e79162959bdb9b88d12cfca0c1a07fa8cdce24c41ac47bce58c9d6e0aee9"
 }

@@ -131,7 +131,7 @@
       "centreGradientRatioAfterSmaaAndGrassLod": 0.96982
     }
   },
-  "source": "/Volumes/KINGSTON/AIVERSE-builds/pr276-lens-aa-20261202",
+  "source": "$BUILD_VOLUME/AIVERSE-builds/pr276-lens-aa-20261202",
   "authoredGrass": {
     "baseMeshesUnchangedByteForByte": 556,
     "distantLodMeshes": 408,

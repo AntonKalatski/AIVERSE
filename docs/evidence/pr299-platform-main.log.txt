@@ -8,7 +8,7 @@ GeometryClipmap masked coverage and block tests PASS
   CMAKE_OSX_DEPLOYMENT_TARGET="15.0"
 -- Generating done (0.0s)
 iOS 15 Xcode deployment target verified
-    Проект: /Volumes/KINGSTON/AIVERSE-builds/aiv292/android299proof/android/Iron_and_Gold  (можно открыть в Android Studio)
+    Проект: $BUILD_VOLUME/AIVERSE-builds/aiv292/android299proof/android/Iron_and_Gold  (можно открыть в Android Studio)
 
 Сборка завершена.
 Android explicit compile pool and link limit verified
@@ -17,8 +17,8 @@ Validated 310 skills and isolated library mappings
 layer edges by debt id: {}
 layers: OK
 genre registry: 49 areas, {'core': 9, 'partial': 39, 'planned': 1}
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/release299-lc
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/release299-lc
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/release299-lc
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/release299-lc
     Start  30: macro_frustum_estimate
 1/5 Test  #30: macro_frustum_estimate ...........   Passed    0.30 sec
     Start 167: splash_boot_steps

@@ -2,7 +2,7 @@
 // Stage 4: Live world integration between ARCHON BridgeGenerator, NEREID water
 // (WaterFlowObstructionComponent for river piers & cutwaters, WaterBuoyancyComponent
 // for floating pontoons), TerraWeave terrain probes, and RoadNetwork drawbridges.
-// Pure engine-layer ECS adapter (no GPU, Studio, or genre module dependencies).
+// Pure engine-layer ECS adapter (no GPU, Studio, or game module dependencies).
 #include "engine/roads/RoadNet.h"
 #include "engine/systems/BridgeGenerator.h"
 #include "engine/world/nereid/NereidBuoyancySystems.h"

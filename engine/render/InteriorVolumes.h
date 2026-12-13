@@ -13,6 +13,9 @@
 // Recipe / map key "interiorVolumes": [{"center": [x,y,z], "halfSize": [x,y,z], "yawDegrees": 0,
 //   "skyVisibility": 0.03, "blend": 0.3, "portal": {"point": [x,y,z], "radius": 4}}]; "yawDegrees" turns the box's
 //   local X axis from world +X toward world +Z.
+// Optional "fill" (0..16): a floor under the ambient visibility inside the box (fading over `blend`), for sky
+//   light the baked grid misses, such as soil under grass in a sunlit planter. Above 1 it scales the scene's
+//   hemisphere ambient up there (a sky weaker than the sun shines into this box). Use skyVisibility 1 with it.
 #pragma once
 #include "Math3D.h"
 #include "../data/Json.h"
@@ -31,6 +34,7 @@ struct InteriorVolume {
     float blend = 0.3f;            // metres outside the box over which the volume fades out
     float3 portal{};               // doorway centre (with portalRadius > 0)
     float portalRadius = 0;        // reach of the outside ambient through the doorway, 0 = none
+    float fill = 0;                // floor under the ambient visibility in the box (sky light the baked grid misses), 0 = none
 };
 
 constexpr int kMaxInteriorVolumes = 12;
@@ -39,10 +43,11 @@ namespace interior_volume {
 
 inline std::string validate(const InteriorVolume& v) {
     for(float c : {v.center.x, v.center.y, v.center.z, v.halfSize.x, v.halfSize.y, v.halfSize.z, v.yawRadians, v.portal.x, v.portal.y,
-                   v.portal.z, v.skyVisibility, v.blend, v.portalRadius})
+                   v.portal.z, v.skyVisibility, v.blend, v.portalRadius, v.fill})
         if(!std::isfinite(c)) return "interior volume: non-finite value";
     if(!(v.halfSize.x > 0 && v.halfSize.y > 0 && v.halfSize.z > 0)) return "interior volume: halfSize must be positive";
     if(v.skyVisibility < 0 || v.skyVisibility > 1) return "interior volume: skyVisibility must be 0..1";
+    if(v.fill < 0 || v.fill > 16) return "interior volume: fill must be 0..16";
     if(v.blend < 0.01f || v.blend > 10) return "interior volume: blend must be 0.01..10 m";
     if(v.portalRadius < 0 || v.portalRadius > 100) return "interior volume: portal radius must be 0..100 m";
     return {};
@@ -64,6 +69,7 @@ inline std::vector<InteriorVolume> parse(const Json& list) {
         v.yawRadians = float(j["yawDegrees"].toDouble(0) * 0.017453292519943295);
         v.skyVisibility = float(j["skyVisibility"].toDouble(v.skyVisibility));
         v.blend = float(j["blend"].toDouble(v.blend));
+        v.fill = float(j["fill"].toDouble(v.fill));
         if(j.has("portal")) {
             v.portal = v3(j["portal"]["point"], "portal.point");
             v.portalRadius = float(j["portal"]["radius"].toDouble(4));
@@ -101,7 +107,7 @@ inline float skyVisibility(const std::vector<InteriorVolume>& volumes, float3 p,
 }
 
 // Light block layout: info (x = count) + 4 vec4 per volume
-// (centre.xyz, skyVisibility | halfSize.xyz, blend | portal.xyz, radius | cos yaw, sin yaw, 0, 0).
+// (centre.xyz, skyVisibility | halfSize.xyz, blend | portal.xyz, radius | cos yaw, sin yaw, fill, 0).
 inline void pack(const std::vector<InteriorVolume>& volumes, float info[4], float (*out)[4]) {
     const int count = int(std::min(volumes.size(), size_t(kMaxInteriorVolumes)));
     info[0] = float(count); info[1] = info[2] = info[3] = 0;
@@ -112,7 +118,7 @@ inline void pack(const std::vector<InteriorVolume>& volumes, float info[4], floa
         a[0] = v.center.x; a[1] = v.center.y; a[2] = v.center.z; a[3] = v.skyVisibility;
         b[0] = v.halfSize.x; b[1] = v.halfSize.y; b[2] = v.halfSize.z; b[3] = v.blend;
         c[0] = v.portal.x; c[1] = v.portal.y; c[2] = v.portal.z; c[3] = v.portalRadius;
-        d[0] = std::cos(v.yawRadians); d[1] = std::sin(v.yawRadians);
+        d[0] = std::cos(v.yawRadians); d[1] = std::sin(v.yawRadians); d[2] = v.fill;
     }
 }
 

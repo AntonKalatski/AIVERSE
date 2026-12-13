@@ -1,0 +1,4 @@
+# Stage 44.5f10e3c — GameClient native benchmark joint vegetation selection
+
+Base 3faf8135867fe01abe38e81c2d14d214f0ad3afd.
+Native no-FX geometry-only spectator benchmark selects the automatic joint WorldScene Forest/Horizon preflight whenever a Horizon owner exists. Keep high quality, Metal/Vulkan, current scene geometry, no competing AO and all previous host gates. Do not retry a Forest-only proof for a joint scene. Supply nonzero alpha epoch for the joint route and distinct diagnostic on refusal. Existing ordinary draw consumes the existing one-shot receipt. No new GPU allocations. This is benchmark activation only, not regular gameplay. Native compilation, integration fixture, CTest, GPU parity, performance and skill catalog not run. Existing unsupported material/animation and residency gates may still reject. Main unchanged.

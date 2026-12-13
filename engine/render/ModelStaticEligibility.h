@@ -1,7 +1,7 @@
 #pragma once
 // CPU-only immutable model eligibility. This describes the *asset*, not an
 // instance: active poses, visibility and material displacement are evaluated
-// separately for each ModelDraw. No renderer, backend or genre dependencies.
+// separately for each ModelDraw. No renderer, backend or game-specific dependencies.
 #include "Model.h"
 #include <cstddef>
 

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CloudSun, Crosshair, Lightbulb, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { invoke, nativeConnected, onNativeEvent } from '../bridge';
 import PropertyField from '../components/PropertyField';
-import { LIGHTING_KEYS, LIGHT_EDITABLE_KEYS, lightingProperties, lightColor, lightProperties } from './lightingSchema';
-import type { LightEditableKey, LightingScalarKey, LightingState } from './lightingSchema';
-import {hexToRgb,rgbToHex} from './humanCreatorSchema';
+import { LIGHTING_KEYS, SUN_VSM_MODES, LIGHT_EDITABLE_KEYS, lightingProperties, lightColor, lightProperties } from './lightingSchema';
+import type { LightEditableKey, LightingScalarKey, LightingState, SunVsmMode } from './lightingSchema';
+import {hexToRgb,rgbToHex} from '../colorHex';
 import './LightingPanel.css';
 import LightingWeatherPreview from './LightingWeatherPreview';
 import RenderLightingControls from './RenderLightingControls';
@@ -62,6 +62,7 @@ export default function LightingPanel({ dirty, saveMap, openScene, projectPath, 
   const lightFields = useMemo(() => activeLight ? lightProperties(activeLight) : [], [activeLight]);
   const editSetting = (key: string, value: string | number | boolean) => {
     if (typeof value !== 'number' || !(LIGHTING_KEYS as readonly string[]).includes(key)) return;
+    if(key==='sunVsmPageJobs' && !Number.isInteger(value)) {setError('VSM page jobs must be an integer.');return;}
     void perform(() => invoke('studio.lightingSet', { key: key as LightingScalarKey, value, expectedDocumentEpoch:documentEpoch }));
   };
   const editLight = (key: string, value: string | number | boolean) => {
@@ -100,6 +101,17 @@ export default function LightingPanel({ dirty, saveMap, openScene, projectPath, 
               {['Desert','Snow','Volcanic','Overcast','Cave'].map(label=><option key={label} value={label.toLowerCase()}>{label}</option>)}
             </select>
           </label>
+          <label className="property-row"><span>Virtual sun shadows</span>
+            <select aria-label="Virtual sun shadows" value={state.lighting?.sunVsmMode ?? ''}
+              disabled={busy || !available || !nativeConnected()}
+              onChange={event=>{const value=event.target.value as SunVsmMode;
+                if(SUN_VSM_MODES.includes(value))void perform(()=>invoke('studio.lightingSet',
+                  {key:'sunVsmMode',value,expectedDocumentEpoch:documentEpoch}));}}>
+              {!state.lighting?.sunVsmMode && <option value="" disabled>Project setting</option>}
+              {SUN_VSM_MODES.map(mode=><option key={mode} value={mode}>{mode==='off'?'Off (conventional)':mode}</option>)}
+            </select>
+          </label>
+          <p className="property-description">Requested VSM settings only. Studio and the current game view use conventional shadows until the caster source is certified. Auto requests the combined reference mode on eligible native hosts.</p>
           <p className="property-description">Empty fields use the palette or project settings.</p>
           {settings.map(property => <PropertyField key={property.key} property={state.lighting?.[property.key as LightingScalarKey] === undefined ? {...property,mixed:true} : property}
             disabled={busy || !available || !nativeConnected()} onChange={value => editSetting(property.key, value)}/>)}

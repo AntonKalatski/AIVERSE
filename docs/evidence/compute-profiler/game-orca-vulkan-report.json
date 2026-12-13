@@ -1,0 +1,3194 @@
+{
+ "available": true,
+ "device": "Vulkan llvmpipe (LLVM 20.1.2, 256 bits) / 1.4.318",
+ "frames": 240,
+ "load": {
+  "cpuFrameMs": 6.838,
+  "gpuFrameMs": 0
+ },
+ "history": [
+  [
+   519.329,
+   0,
+   0,
+   7.0904
+  ],
+  [
+   4.369,
+   0,
+   0,
+   3.0193
+  ],
+  [
+   4.861,
+   0,
+   0,
+   3.6338
+  ],
+  [
+   5.269,
+   0,
+   0,
+   3.81
+  ],
+  [
+   4.687,
+   0,
+   0,
+   3.2028
+  ],
+  [
+   4.303,
+   0,
+   0,
+   3.1252
+  ],
+  [
+   3.833,
+   0,
+   0,
+   2.7054
+  ],
+  [
+   4.252,
+   0,
+   0,
+   2.984
+  ],
+  [
+   4.337,
+   0,
+   0,
+   2.9693
+  ],
+  [
+   4.775,
+   0,
+   0,
+   3.1873
+  ],
+  [
+   5.601,
+   0,
+   0,
+   4.1278
+  ],
+  [
+   4.247,
+   0,
+   0,
+   3.1435
+  ],
+  [
+   4.347,
+   0,
+   0,
+   3.1728
+  ],
+  [
+   6.375,
+   0,
+   0,
+   4.9513
+  ],
+  [
+   4.698,
+   0,
+   0,
+   3.3603
+  ],
+  [
+   5.282,
+   0,
+   0,
+   3.7896
+  ],
+  [
+   4.772,
+   0,
+   0,
+   3.4176
+  ],
+  [
+   4.812,
+   0,
+   0,
+   3.5611
+  ],
+  [
+   4.792,
+   0,
+   0,
+   3.2027
+  ],
+  [
+   4.8,
+   0,
+   0,
+   3.1647
+  ],
+  [
+   4.479,
+   0,
+   0,
+   3.2593
+  ],
+  [
+   4.036,
+   0,
+   0,
+   2.7955
+  ],
+  [
+   5.323,
+   0,
+   0,
+   3.9876
+  ],
+  [
+   5.177,
+   0,
+   0,
+   3.1576
+  ],
+  [
+   4.397,
+   0,
+   0,
+   3.0551
+  ],
+  [
+   4.432,
+   0,
+   0,
+   3.0912
+  ],
+  [
+   4.159,
+   0,
+   0,
+   2.933
+  ],
+  [
+   5.532,
+   0,
+   0,
+   3.3357
+  ],
+  [
+   4.614,
+   0,
+   0,
+   3.1218
+  ],
+  [
+   3.94,
+   0,
+   0,
+   2.7683
+  ],
+  [
+   3.897,
+   0,
+   0,
+   2.7568
+  ],
+  [
+   3.946,
+   0,
+   0,
+   2.6836
+  ],
+  [
+   5.726,
+   0,
+   0,
+   3.5392
+  ],
+  [
+   5.333,
+   0,
+   0,
+   3.6532
+  ],
+  [
+   4.377,
+   0,
+   0,
+   3.173
+  ],
+  [
+   4.247,
+   0,
+   0,
+   2.8115
+  ],
+  [
+   5.422,
+   0,
+   0,
+   3.0255
+  ],
+  [
+   4.39,
+   0,
+   0,
+   2.8926
+  ],
+  [
+   4.267,
+   0,
+   0,
+   2.9729
+  ],
+  [
+   4.952,
+   0,
+   0,
+   3.8113
+  ],
+  [
+   4.065,
+   0,
+   0,
+   2.6165
+  ],
+  [
+   3.929,
+   0,
+   0,
+   2.6911
+  ],
+  [
+   4.2,
+   0,
+   0,
+   2.9518
+  ],
+  [
+   5.158,
+   0,
+   0,
+   3.7828
+  ],
+  [
+   4.641,
+   0,
+   0,
+   2.5193
+  ],
+  [
+   3.88,
+   0,
+   0,
+   2.6411
+  ],
+  [
+   4.376,
+   0,
+   0,
+   2.9416
+  ],
+  [
+   4.569,
+   0,
+   0,
+   3.2724
+  ],
+  [
+   3.725,
+   0,
+   0,
+   2.5838
+  ],
+  [
+   5.831,
+   0,
+   0,
+   3.996
+  ],
+  [
+   4.375,
+   0,
+   0,
+   3.0956
+  ],
+  [
+   4.123,
+   0,
+   0,
+   2.7658
+  ],
+  [
+   4.958,
+   0,
+   0,
+   3.1334
+  ],
+  [
+   7.244,
+   0,
+   0,
+   6.0506
+  ],
+  [
+   3.778,
+   0,
+   0,
+   2.5231
+  ],
+  [
+   4.201,
+   0,
+   0,
+   3.0195
+  ],
+  [
+   3.566,
+   0,
+   0,
+   2.4492
+  ],
+  [
+   4.029,
+   0,
+   0,
+   2.6893
+  ],
+  [
+   3.465,
+   0,
+   0,
+   2.2868
+  ],
+  [
+   3.379,
+   0,
+   0,
+   2.1269
+  ],
+  [
+   3.172,
+   0,
+   0,
+   2.0309
+  ],
+  [
+   3.537,
+   0,
+   0,
+   2.044
+  ],
+  [
+   3.927,
+   0,
+   0,
+   2.6206
+  ],
+  [
+   4.945,
+   0,
+   0,
+   3.0972
+  ],
+  [
+   3.716,
+   0,
+   0,
+   2.3794
+  ],
+  [
+   3.255,
+   0,
+   0,
+   1.7682
+  ],
+  [
+   3.679,
+   0,
+   0,
+   2.0123
+  ],
+  [
+   2.974,
+   0,
+   0,
+   1.8605
+  ],
+  [
+   3.36,
+   0,
+   0,
+   2.1918
+  ],
+  [
+   5.119,
+   0,
+   0,
+   3.3036
+  ],
+  [
+   4.772,
+   0,
+   0,
+   3.071
+  ],
+  [
+   3.634,
+   0,
+   0,
+   2.1376
+  ],
+  [
+   3.182,
+   0,
+   0,
+   2.0854
+  ],
+  [
+   3.239,
+   0,
+   0,
+   2.1365
+  ],
+  [
+   3.336,
+   0,
+   0,
+   2.1655
+  ],
+  [
+   3.656,
+   0,
+   0,
+   2.3062
+  ],
+  [
+   3.805,
+   0,
+   0,
+   2.4989
+  ],
+  [
+   3.619,
+   0,
+   0,
+   2.0945
+  ],
+  [
+   3.386,
+   0,
+   0,
+   2.0744
+  ],
+  [
+   2.925,
+   0,
+   0,
+   1.8127
+  ],
+  [
+   3.161,
+   0,
+   0,
+   2.1423
+  ],
+  [
+   3.777,
+   0,
+   0,
+   2.6943
+  ],
+  [
+   3.575,
+   0,
+   0,
+   2.0651
+  ],
+  [
+   3.164,
+   0,
+   0,
+   2.055
+  ],
+  [
+   3.5,
+   0,
+   0,
+   2.2783
+  ],
+  [
+   4.167,
+   0,
+   0,
+   2.4432
+  ],
+  [
+   3.186,
+   0,
+   0,
+   2.0387
+  ],
+  [
+   3.793,
+   0,
+   0,
+   2.458
+  ],
+  [
+   3.509,
+   0,
+   0,
+   2.0791
+  ],
+  [
+   3.035,
+   0,
+   0,
+   1.9164
+  ],
+  [
+   3.157,
+   0,
+   0,
+   2.1839
+  ],
+  [
+   3.2,
+   0,
+   0,
+   2.0372
+  ],
+  [
+   3.326,
+   0,
+   0,
+   2.0133
+  ],
+  [
+   2.944,
+   0,
+   0,
+   1.9004
+  ],
+  [
+   3.258,
+   0,
+   0,
+   2.0557
+  ],
+  [
+   3.418,
+   0,
+   0,
+   1.9718
+  ],
+  [
+   3.335,
+   0,
+   0,
+   2.1154
+  ],
+  [
+   3.291,
+   0,
+   0,
+   2.1298
+  ],
+  [
+   3.748,
+   0,
+   0,
+   2.2206
+  ],
+  [
+   3.175,
+   0,
+   0,
+   1.9813
+  ],
+  [
+   3.274,
+   0,
+   0,
+   2.0623
+  ],
+  [
+   3.263,
+   0,
+   0,
+   2.199
+  ],
+  [
+   3.411,
+   0,
+   0,
+   2.1378
+  ],
+  [
+   3.148,
+   0,
+   0,
+   2.1303
+  ],
+  [
+   2.98,
+   0,
+   0,
+   1.9426
+  ],
+  [
+   3.192,
+   0,
+   0,
+   2.0911
+  ],
+  [
+   3.026,
+   0,
+   0,
+   2.0806
+  ],
+  [
+   2.936,
+   0,
+   0,
+   2.0559
+  ],
+  [
+   2.928,
+   0,
+   0,
+   1.9629
+  ],
+  [
+   3.366,
+   0,
+   0,
+   2.3387
+  ],
+  [
+   3.538,
+   0,
+   0,
+   2.3109
+  ],
+  [
+   3.348,
+   0,
+   0,
+   2.1768
+  ],
+  [
+   4.222,
+   0,
+   0,
+   3.0168
+  ],
+  [
+   6.717,
+   0,
+   0,
+   4.4995
+  ],
+  [
+   3.72,
+   0,
+   0,
+   2.3158
+  ],
+  [
+   12.745,
+   0,
+   0,
+   10.7631
+  ],
+  [
+   4.43,
+   0,
+   0,
+   2.6544
+  ],
+  [
+   4.505,
+   0,
+   0,
+   2.9946
+  ],
+  [
+   5.451,
+   0,
+   0,
+   3.4276
+  ],
+  [
+   6.838,
+   0,
+   0,
+   5.0242
+  ]
+ ],
+ "capture": {
+  "active": false,
+  "target": 30,
+  "frames": 30,
+  "droppedGpuScopes": 0
+ },
+ "switches": [
+  {
+   "frame": 120,
+   "twin": "nav.orca",
+   "from": "cpu",
+   "to": "gpu",
+   "reason": "mode",
+   "cpuMs": 0.1129,
+   "gpuMs": 0
+  }
+ ],
+ "twins": [
+  {
+   "id": "spatial.bvh_rotations",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/BvhRotations.h",
+   "gpu": "engine/spatial/GpuBvhRotations.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.candidate_mask",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/GpuCandidateMaskTypes.h",
+   "gpu": "engine/spatial/GpuCandidateMask.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.cascaded_shadow_cull",
+   "area": "spatial",
+   "check": "conservative",
+   "cpu": "engine/spatial/CascadedShadowCulling.h",
+   "gpu": "engine/spatial/GpuCascadedShadowCull.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.clustered_lights",
+   "area": "spatial",
+   "check": "conservative",
+   "cpu": "engine/spatial/ClusteredLightGrid.h",
+   "gpu": "engine/spatial/GpuClusteredLights.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.convex_hull",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/ConvexHull3.h",
+   "gpu": "engine/spatial/GpuConvexHull.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.convex_query",
+   "area": "spatial",
+   "check": "tolerance",
+   "cpu": "libraries/include/aiverselib/algorithms/GpuConvexReference.h",
+   "gpu": "engine/spatial/GpuConvexQuery.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.cube_sphere",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/CubeSphere.h",
+   "gpu": "engine/spatial/GpuCubeSphere.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.delaunay2",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/Delaunay2.h",
+   "gpu": "engine/spatial/GpuDelaunay2.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.geodesic_sphere",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/SphereTopology.h",
+   "gpu": "engine/spatial/GpuGeodesicSphere.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.grid_query",
+   "area": "spatial",
+   "check": "conservative",
+   "cpu": "engine/spatial/GpuGridTypes.h",
+   "gpu": "engine/spatial/GpuGridQuery.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.hierarchical_grid",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/HierarchicalSpatial.h",
+   "gpu": "engine/spatial/GpuHierarchicalGrid.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.hzb_occlusion",
+   "area": "spatial",
+   "check": "conservative",
+   "cpu": "engine/spatial/HzbOcclusion.h",
+   "gpu": "engine/spatial/GpuHzbOcclusion.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.jump_flood",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/JumpFlood.h",
+   "gpu": "engine/spatial/GpuJumpFlood.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.kd_tree_knn",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/KdTree.h",
+   "gpu": "engine/spatial/GpuKdTreeKnn.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.loose_octree",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/SpatialTree.h",
+   "gpu": "engine/spatial/GpuLooseOctree.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.mesh_sdf",
+   "area": "spatial",
+   "check": "tolerance",
+   "cpu": "engine/spatial/MeshSdf.h",
+   "gpu": "engine/spatial/GpuMeshSdf.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.mesh_voxelizer",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/ConvexDecomposition.h",
+   "gpu": "engine/spatial/GpuMeshVoxelizer.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.morton_bvh_build",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/GpuMortonBvhTypes.h",
+   "gpu": "engine/spatial/GpuMortonBvhBuild.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.morton_maintenance",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/GpuMortonMaintenanceTypes.h",
+   "gpu": "engine/spatial/GpuMortonMaintenance.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.neighbor_grid",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/GpuNeighborGrid.h",
+   "gpu": "engine/spatial/GpuNeighborGrid.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.occlusion_raster",
+   "area": "spatial",
+   "check": "conservative",
+   "cpu": "engine/spatial/CpuOcclusionRaster.h",
+   "gpu": "engine/spatial/GpuOcclusionRaster.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.ploc_build",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/GpuPlocTypes.h",
+   "gpu": "engine/spatial/GpuPlocBuild.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.portal_visibility",
+   "area": "spatial",
+   "check": "conservative",
+   "cpu": "engine/spatial/PortalVisibility.h",
+   "gpu": "engine/spatial/GpuPortalVisibility.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.box_query",
+   "area": "spatial",
+   "check": "tolerance",
+   "cpu": "engine/spatial/GpuQueryTypes.h",
+   "gpu": "engine/spatial/GpuQuery.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.radix_sort",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/GpuMortonBvhTypes.h",
+   "gpu": "engine/spatial/GpuRadixSort.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.ray_query",
+   "area": "spatial",
+   "check": "tolerance",
+   "cpu": "engine/spatial/GpuRayQuery.h",
+   "gpu": "engine/spatial/GpuRayQuery.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.rtree",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/RTree.h",
+   "gpu": "engine/spatial/GpuRTree.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.sdf_primitive_bvh",
+   "area": "spatial",
+   "check": "tolerance",
+   "cpu": "engine/spatial/SdfPrimitiveBvh.h",
+   "gpu": "engine/spatial/GpuSdfPrimitiveBvh.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.shape_cast",
+   "area": "spatial",
+   "check": "tolerance",
+   "cpu": "engine/spatial/ShapeCast.h",
+   "gpu": "engine/spatial/GpuShapeCast.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.sparse_voxel_octree",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/SparseVoxelOctree.h",
+   "gpu": "engine/spatial/GpuSparseVoxelOctree.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.sphere_index",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/SphereIndex.h",
+   "gpu": "engine/spatial/GpuSphereIndex.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.swept_contacts",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/SweptBroadphase.h",
+   "gpu": "engine/spatial/GpuSweptContacts.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.temporal_visibility",
+   "area": "spatial",
+   "check": "bit-exact",
+   "cpu": "engine/spatial/TemporalVisibilityTypes.h",
+   "gpu": "engine/spatial/GpuTemporalVisibility.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "spatial.wide_bvh_query",
+   "area": "spatial",
+   "check": "tolerance",
+   "cpu": "engine/spatial/CompressedWideBvh.h",
+   "gpu": "engine/spatial/GpuWideBvhQuery.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.cell_search",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/CellGridSearch.h",
+   "gpu": "engine/nav/GpuCellSearch.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.circle_navigation",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/CircleNavigation.h",
+   "gpu": "engine/nav/GpuCircleNavigation.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.graph_search",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/GraphSearch.h",
+   "gpu": "engine/nav/GpuGraphSearch.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.grid_pathfinding",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/GridPathfinding.h",
+   "gpu": "engine/nav/GpuGridNavigation.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.grid_path_queries",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/GridJumpPoint.h",
+   "gpu": "engine/nav/GpuGridPathQueries.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.corridor",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/PathCorridor.h",
+   "gpu": "engine/nav/GpuNavCorridor.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.funnel",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/NavMesh.h",
+   "gpu": "engine/nav/GpuNavFunnel.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.mesh_generation",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/NavMeshGeneration.h",
+   "gpu": "engine/nav/GpuNavGeneration.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.groups",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/MultiAgentPaths.h",
+   "gpu": "engine/nav/GpuNavGroups.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.orca",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/Orca.h",
+   "gpu": "engine/nav/GpuOrca.h",
+   "switchableLive": true,
+   "live": true,
+   "mode": "gpu",
+   "path": "gpu",
+   "gpuAvailable": true,
+   "elements": 96,
+   "cpuMsPerElement": 0.001176086,
+   "gpuMsPerElement": 0.041312354,
+   "avgCpuMs": 0,
+   "avgGpuMs": 3.3928,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 1,
+    "cpuMs": 0,
+    "gpuHostMs": 6.0725,
+    "gpuMs": 5.0242,
+    "gpuTimed": 1,
+    "uploadBytes": 32208,
+    "readbackBytes": 7808
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 30,
+    "cpuMs": 0,
+    "gpuHostMs": 119.6098,
+    "gpuMs": 98.7161,
+    "gpuTimed": 30,
+    "uploadBytes": 1144968,
+    "readbackBytes": 277568
+   }
+  },
+  {
+   "id": "nav.sparse_volume_any_angle",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/SparseVolumeAnyAngle.h",
+   "gpu": "engine/nav/GpuSparseVolumeAnyAngle.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.sparse_volume_flow_field",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/SparseVolumeFlowField.h",
+   "gpu": "engine/nav/GpuSparseVolumeFlowField.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.sparse_volume_hierarchy",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/SparseVolumeHierarchy.h",
+   "gpu": "engine/nav/GpuSparseVolumeHierarchy.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.sphere_navigation",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/SphereNavigation.h",
+   "gpu": "engine/nav/GpuSphereNavigation.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "nav.volume_navigation",
+   "area": "nav",
+   "check": "bit-exact",
+   "cpu": "engine/nav/VolumeNavigation.h",
+   "gpu": "engine/nav/GpuVolumeNavigation.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "noise.integer_noise",
+   "area": "noise",
+   "check": "bit-exact",
+   "cpu": "libraries/include/aiverselib/algorithms/Noise.h",
+   "gpu": "libraries/include/aiverselib/algorithms/GpuNoise.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "grid.fields",
+   "area": "grid",
+   "check": "bit-exact",
+   "cpu": "libraries/include/aiverselib/algorithms/GridFields.h",
+   "gpu": "libraries/include/aiverselib/algorithms/GpuGridFields.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "grid.watershed",
+   "area": "grid",
+   "check": "exempt",
+   "cpu": "libraries/include/aiverselib/algorithms/GridWatershed.h",
+   "gpu": "",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "geometry.voronoi",
+   "area": "geometry",
+   "check": "exempt",
+   "cpu": "libraries/include/aiverselib/algorithms/Voronoi.h",
+   "gpu": "",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "texture.bc_encode",
+   "area": "texture",
+   "check": "bit-exact",
+   "cpu": "engine/render/TextureBcEncode.h",
+   "gpu": "engine/render/TextureBcGpu.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "texture.mip_downsample",
+   "area": "texture",
+   "check": "tolerance",
+   "cpu": "engine/render/TextureBcEncode.h",
+   "gpu": "engine/render/TextureBcGpu.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "gen.map_noise",
+   "area": "gen",
+   "check": "bit-exact",
+   "cpu": "engine/game/gen/GenNoise.h",
+   "gpu": "engine/game/gen/GpuGen.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "gen.water_distance",
+   "area": "gen",
+   "check": "bit-exact",
+   "cpu": "engine/game/gen/GenDistance.h",
+   "gpu": "engine/game/gen/GpuGen.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "bake.mesh_distance_grid",
+   "area": "bake",
+   "check": "tolerance",
+   "cpu": "engine/bake/MeshDistanceGrid.h",
+   "gpu": "engine/bake/GpuMeshDistanceGrid.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "bake.lightmap",
+   "area": "bake",
+   "check": "tolerance",
+   "cpu": "engine/bake/BakeScene.h",
+   "gpu": "engine/bake/GpuBaker.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "vision.flat_line_of_sight",
+   "area": "vision",
+   "check": "bit-exact",
+   "cpu": "engine/game/VisionLos.h",
+   "gpu": "engine/game/GpuVision.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "caverns.density",
+   "area": "caverns",
+   "check": "bit-exact",
+   "cpu": "engine/world/TerraWeaveCavernsMesh.h",
+   "gpu": "engine/render/TerraWeaveCavernsGpuMesh.h",
+   "switchableLive": true,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "caverns.mesh",
+   "area": "caverns",
+   "check": "tolerance",
+   "cpu": "engine/world/TerraWeaveCavernsMesh.h",
+   "gpu": "engine/render/TerraWeaveCavernsGpuMesh.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "cloth.solver",
+   "area": "cloth",
+   "check": "tolerance",
+   "cpu": "engine/cloth/Cloth.h",
+   "gpu": "engine/cloth/ClothGpu.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "fx.particles",
+   "area": "fx",
+   "check": "tolerance",
+   "cpu": "engine/fx/ParticleSystem.h",
+   "gpu": "engine/fx/SpectraGpuParticles.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "vivid.sparse_morph",
+   "area": "vivid",
+   "check": "tolerance",
+   "cpu": "engine/character/vivid/SparseMorph.h",
+   "gpu": "engine/character/vivid/GpuMorph.h",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  },
+  {
+   "id": "animation.motion_path",
+   "area": "animation",
+   "check": "exempt",
+   "cpu": "engine/animation/director/MotionPath.h",
+   "gpu": "",
+   "switchableLive": false,
+   "live": false,
+   "mode": "auto",
+   "path": "cpu",
+   "gpuAvailable": false,
+   "elements": 0,
+   "cpuMsPerElement": 0,
+   "gpuMsPerElement": 0,
+   "avgCpuMs": 0,
+   "avgGpuMs": 0,
+   "last": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   },
+   "captured": {
+    "cpuCalls": 0,
+    "gpuCalls": 0,
+    "cpuMs": 0,
+    "gpuHostMs": 0,
+    "gpuMs": 0,
+    "gpuTimed": 0,
+    "uploadBytes": 0,
+    "readbackBytes": 0
+   }
+  }
+ ],
+ "epoch": "1",
+ "controllable": true
+}

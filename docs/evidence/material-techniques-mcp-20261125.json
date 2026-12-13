@@ -3,7 +3,7 @@
   "argv": [
     "python3.11",
     "tools/mcp/audit_registry.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125/aiversemcp",
+    "$BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125/aiversemcp",
     "--engine",
     ".",
     "--feature-manifest",

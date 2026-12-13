@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-12-markup-in-release",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "MARKUP в Release-сборке для тестеров",
+  "summary": "В окне сборки Studio появилась галка «MARKUP in Release build» с красным знаком: Release-сборка получает MARKUP, LivePatch и клиент Agent Bridge, чтобы тестер отметил проблему на настоящей сборке и отправил её агенту.",
+  "body": [
+    "Включается галкой в Studio, полем markup.release в game.json, флагом aiversebuild --markup-release или через MCP build_start. Под галкой перечислены риски: любой, кто запустит такую сборку, может менять игру на ходу, а сборка доверяет сертификату моста. Публиковать её нельзя. Вместе с защищённой сборкой она запрещена везде: Studio не даёт включить одно при другом, сборщик, MCP и CMake останавливаются с ошибкой. Debug-сборки не меняются."
+  ],
+  "status": "done",
+  "verified": "Linux: Release-сборка игры с MARKUP и мостом собрана и запущена: пауза, отметка, Send to Agent, правка агента (5 грибов), предпросмотр и Accept прошли; CMake останавливается при попытке совместить с защитой; тесты карточки Studio и проверка типов.",
+  "limits": "Копирование картинки в буфер обмена на Android по-прежнему только в Debug. Mac, телефоны и веб не проверялись.",
+  "branch": "claude/project-thread-c97vtr",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-in-release/studio-card.jpg",
+      "caption": "Карточка «MARKUP in Release» в окне сборки Studio: красный знак и риски под галкой",
+      "captionEn": "The MARKUP in Release card in the Studio Build window: the red sign and the risks under the checkbox"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-in-release/release-build-accepted.jpg",
+      "caption": "Release-сборка: MARKUP на паузе, агент через мост предложил правку, она принята",
+      "captionEn": "A Release build: MARKUP on pause, the agent proposed an edit through the bridge, accepted"
+    }
+  ],
+  "links": [
+    {
+      "title": "MARKUP",
+      "href": "docs/markup.md"
+    },
+    {
+      "title": "Protected build",
+      "href": "docs/protected-build.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "MARKUP in a Release build for testers",
+  "summaryEn": "The Studio Build window has a MARKUP in Release build checkbox with a red sign: the Release build gets MARKUP, LivePatch and the Agent Bridge client, so a tester marks a problem on the real build and sends it to the agent.",
+  "bodyEn": [
+    "Turn it on with the Studio checkbox, game.json markup.release, aiversebuild --markup-release or MCP build_start. The risks are listed under the checkbox: anyone who runs such a build can change the game live, and the build trusts the bridge certificate. Never publish it. It is refused together with the protected build everywhere: Studio does not let you turn one on while the other is on, and the build tool, MCP and CMake stop with an error. Debug builds are unchanged."
+  ],
+  "verifiedEn": "Linux: a Release game build with MARKUP and the bridge built and run: pause, mark, Send to Agent, the agent's edit (5 mushrooms), preview and Accept passed; CMake stops when combined with protection; Studio card tests and type check.",
+  "limitsEn": "Copying the image to the clipboard on Android stays Debug-only. Mac, phones and web were not checked."
+}

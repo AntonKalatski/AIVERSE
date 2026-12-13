@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 206: ecs_nereid_sphere_water_test
 1/2 Test #206: ecs_nereid_sphere_water_test ...........   Passed    0.46 sec
     Start 229: world_processes_gamecore_native_test

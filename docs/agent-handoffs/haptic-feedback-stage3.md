@@ -19,7 +19,7 @@ Evidence: `docs/evidence/haptic-feedback-mac-88.log.txt` (paths scrubbed).
   symlinked the main checkout's node_modules, which predates the `jsonc-parser` dependency. In the container,
   origin/main 17b62698ee (which contains this feature) with a fresh `npm install` of the pinned package.json:
   `npx tsc --noEmit -p .` exits 0 with no diagnostics. No source type error exists; nothing to fix in code.
-  Re-queued as job 90 (own worktree, `npm install` with the npm cache on KINGSTON, tsc + toolSchema/workspaces
+  Re-queued as job 90 (own worktree, `npm install` with the npm cache on BUILD_VOLUME, tsc + toolSchema/workspaces
   node tests, refs/jobs fetch).
 
 ## Still NOT RUN

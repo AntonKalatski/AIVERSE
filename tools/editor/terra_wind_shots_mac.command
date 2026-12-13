@@ -1,5 +1,5 @@
 #!/bin/bash
-# macOS: build HTML Studio from this worktree on KINGSTON, open a copy of
+# macOS: build HTML Studio from this worktree on the build volume, open a copy of
 # templates/wildfire, generate a TerraWeave landscape with the procedural
 # Arbor forest + PHYSIS grass, and capture wind-mask screenshots through the
 # editor agent link (tools/editor/terra_wind_shots.py).
@@ -9,8 +9,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 mkdir -p "$ROOT/.wind-qa"
 exec > >(tee "$ROOT/.wind-qa/terra-run.log") 2>&1
 echo "== $(date) $ROOT"
-OUT=/Volumes/KINGSTON/AIVERSE-builds/wind-masks
-if [[ ! -d /Volumes/KINGSTON || ! -w /Volumes/KINGSTON ]]; then echo "KINGSTON must be mounted"; echo "== FAILED"; exit 2; fi
+. "$ROOT/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+V="$(aiverse_build_volume || true)"
+OUT="$V/AIVERSE-builds/wind-masks"
+if [[ -z "$V" || ! -d "$V" || ! -w "$V" ]]; then echo "The build volume (BUILD_VOLUME) must be mounted"; echo "== FAILED"; exit 2; fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p "$OUT/tmp"; export TMPDIR="$OUT/tmp"
 echo "== build"

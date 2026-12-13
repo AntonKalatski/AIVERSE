@@ -3122,14 +3122,14 @@ before calling this stage validated.
 
 ## LENS topology camera-resource continuation — 2026-11-20
 
-Branch `codex/lens-completion`, implementation `00f87a503068f4f4eae603a4d991ea4e20b2a34b`. See [LENS Stage 48B.3B.3](lens-motionweave-integration-stage48b3b3-topology-camera-resources-2026-11-20.md). Terrain LOD/dynamic/visibility/trace candidates now belong to unpublished topology; primary publication reuses them. No MotionWeave clock change. Native/GPU tests NOT RUN; hard topology budget and remaining owner integration outstanding. All builds must use KINGSTON.
+Branch `codex/lens-completion`, implementation `00f87a503068f4f4eae603a4d991ea4e20b2a34b`. See [LENS Stage 48B.3B.3](lens-motionweave-integration-stage48b3b3-topology-camera-resources-2026-11-20.md). Terrain LOD/dynamic/visibility/trace candidates now belong to unpublished topology; primary publication reuses them. No MotionWeave clock change. Native/GPU tests NOT RUN; hard topology budget and remaining owner integration outstanding. All builds must use BUILD_VOLUME.
 
 
 ## LENS native validation and topology budget — 2026-11-20
 
 Branch `codex/lens-completion`: topology camera-resource staging `00f87a503`,
 shared preparation budget `481c07e85` / R8 correction `fcf72fafd`, final native
-repair `4a065c85b`. All builds/cache/temp/logs on KINGSTON. All-target native
+repair `4a065c85b`. All builds/cache/temp/logs on BUILD_VOLUME. All-target native
 Debug x86_64 build PASS; LENS core 408 checks PASS; final Camera/MotionWeave/
 Animation/View/skills selection 77/77 PASS; sole remaining full-core fake idle
 failure repaired and targeted rerun 13/13 PASS. No single final all-suite green
@@ -3191,7 +3191,7 @@ hot reload or simulation rollback. Public API additive; save/JSON unchanged.
 Paths: engine/render/AnimationGraph.h/.cpp, tests/animation/graphs.cpp. Added
 native-state retry/isolation and interrupted-fade continuity tests.
 `git diff --check` PASS. Integrated native all-target build still RUNNING on
-KINGSTON; tests/Metal/Vulkan NOT RUN for this stage. Full LENS owner transaction
+BUILD_VOLUME; tests/Metal/Vulkan NOT RUN for this stage. Full LENS owner transaction
 remains partial; this primitive alone does not make GameView atomic. Next:
 connect detached graph state to presentation/legacy owner staging, preserve
 single evaluation and commit only after all owners prepare.
@@ -3214,7 +3214,7 @@ unique_ptr swap. Immutable asset lifetime remains host-owned; custom external
 mutable callback/component state is outside the contract. No simulation/save
 format changes. Tests exercise native graph isolation, discard/retry and invalid
 source rejection. Paths engine/view/View.h and tests/view/packets.cpp.
-`git diff --check` PASS; integrated native build still RUNNING on KINGSTON,
+`git diff --check` PASS; integrated native build still RUNNING on BUILD_VOLUME,
 new tests/GPU tests NOT RUN yet. No full GameView atomicity claim: connect the
 candidate at the host along with legacy animation, Sprite/light/overlay staging.
 
@@ -3239,7 +3239,7 @@ Ordinary noncapture frames retain the established fast path. This is NOT yet
 full Surface/Sprite/Overlay rollback. Added late overlay allocation failure/retry
 fixture with frame sequence and empty-capture checks. No save/JSON change.
 `git diff --check` PASS. Native all-target build stopped at root_motion_bake.cpp:32,
-ambiguous findNodePath after merging main; tests for this stage NOT RUN. KINGSTON
+ambiguous findNodePath after merging main; tests for this stage NOT RUN. BUILD_VOLUME
 log main-integration-build.log. Metal/Vulkan runtime NOT RUN. Next repair build
 ambiguity, test this rollback, then stage remaining owners before final publish.
 
@@ -3272,7 +3272,7 @@ No asset/save changes. git diff --check PASS; new checks NOT RUN yet.
 Build-4 nearly complete but predates this stage; fresh rebuild required.
 Paint layers/field visual caches remain legacy host providers outside the declared
 surface cohort; this is preparation atomicity, not rollback of GPU execution.
-Next run fresh KINGSTON build, fault fixtures, full CTest and GPU validation.
+Next run fresh BUILD_VOLUME build, fault fixtures, full CTest and GPU validation.
 
 
 ### Contact rollback and fault-fixture correction — 2026-11-20
@@ -3284,7 +3284,7 @@ so both the injected allocation and old fog-sheet assertions are meaningful.
 10 failed checks in that fixture; remaining lens_ run in progress. This is not
 a passing report. Build-5 still finishing; corrected fixture NOT RUN yet.
 No save/API changes; git diff --check PASS. Next rebuild core and run corrected
-fault/retry + native Metal fixture, then consolidated CTest on KINGSTON.
+fault/retry + native Metal fixture, then consolidated CTest on BUILD_VOLUME.
 
 
 ## Full-suite merge regressions — 2026-11-20

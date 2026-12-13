@@ -1,4 +1,4 @@
-// Shared bounded triangle reservation arithmetic. No device or genre dependency.
+// Shared bounded triangle reservation arithmetic. No device or game-specific dependency.
 #pragma once
 #include <cstddef>
 

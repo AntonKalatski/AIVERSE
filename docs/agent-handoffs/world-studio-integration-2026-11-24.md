@@ -24,4 +24,4 @@
 
 ## Remaining gates
 
-The full native Studio build, linked tests, macOS Metal/WebView interaction, gameplay regression, and world-process native acceptance were **NOT RUN**. Do not infer main-merge readiness from the passing syntax and web checks. Run the consolidated native gate on KINGSTON, inspect the failing static contracts against both source branches, and exercise Studio game restart, world diagnostics, Caverns brush, runtime edits, history, and planetary forest views before any `main` integration.
+The full native Studio build, linked tests, macOS Metal/WebView interaction, gameplay regression, and world-process native acceptance were **NOT RUN**. Do not infer main-merge readiness from the passing syntax and web checks. Run the consolidated native gate on BUILD_VOLUME, inspect the failing static contracts against both source branches, and exercise Studio game restart, world diagnostics, Caverns brush, runtime edits, history, and planetary forest views before any `main` integration.

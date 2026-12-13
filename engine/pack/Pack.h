@@ -39,6 +39,8 @@
 #include <string_view>
 #include <vector>
 
+#include "PackCrypto.h"
+
 namespace aiverse::pack {
 
 constexpr uint32_t kPackVersion = 1;       // written when nothing is split
@@ -53,6 +55,15 @@ constexpr uint32_t kFlagTocZstd = 1u << 0;
 // Pack contains content imported from third-party archives (e.g. the user's own copy of a
 // commercial game). Such packs must never be committed or redistributed.
 constexpr uint32_t kFlagExternal = 1u << 1;
+// Protected build: every entry's stored payload is AEAD-sealed (engine/pack/PackCrypto.h). The
+// pack holds no key; opening it needs the build's key. storedSize counts the sealed bytes (inner
+// stored size + kPackMacSize). Without kFlagTocEncrypted the TOC stays in the clear (paths are
+// visible, file bytes are not).
+constexpr uint32_t kFlagEncrypted = 1u << 2;
+// Protected build, TOC too: the stored TOC (after optional zstd) is AEAD-sealed with the same key and
+// tocNonce(contentHash), so file names, sizes and the chunk table are not readable without the key.
+// header tocStored counts the sealed bytes. Only together with kFlagEncrypted.
+constexpr uint32_t kFlagTocEncrypted = 1u << 3;
 
 // Random-access byte source behind a pack (file, Android asset, memory).
 class Source {
@@ -92,6 +103,11 @@ public:
     // Returns nullptr and fills `error` with a readable reason on failure (corrupt/truncated file).
     static std::unique_ptr<Pack> open(std::unique_ptr<Source> src, std::string* error = nullptr);
     static std::unique_ptr<Pack> openFile(const std::string& path, std::string* error = nullptr);
+    // Same, with the key for a protected (encrypted) pack. A null key opens only an unencrypted
+    // pack; an encrypted pack opened without a key reads its TOC but fails every read() with a clear
+    // error. The key is copied; keep it alive only as long as you must.
+    static std::unique_ptr<Pack> open(std::unique_ptr<Source> src, const Key* key, std::string* error = nullptr);
+    static std::unique_ptr<Pack> openFile(const std::string& path, const Key* key, std::string* error = nullptr);
     ~Pack();
 
     const std::string& name() const { return name_; }
@@ -99,6 +115,14 @@ public:
     uint64_t contentHash() const { return contentHash_; }
     uint32_t flags() const { return flags_; }
     bool external() const { return (flags_ & kFlagExternal) != 0; }
+    bool encrypted() const { return (flags_ & kFlagEncrypted) != 0; }
+    bool hasKey() const { return hasKey_; }
+    // Protected builds (docs/protected-build.md): BLAKE2b-256 over the header and the raw TOC (entries with
+    // their hashes, chunk table with chunk SHA-256s) of an encrypted pack — what a protected binary pins.
+    // All zero for an unencrypted pack.
+    const std::array<uint8_t, 32>& tocDigest() const { return tocDigest_; }
+    // Check every read against the entry hash, whatever `verify` says (protected builds turn it on).
+    void setVerifyReads(bool on) { verifyAll_ = on; }
     size_t size() const { return entries_.size(); }
     const Entry& entry(size_t i) const { return entries_[i]; }
     const Entry* find(std::string_view normalizedPath) const;
@@ -127,6 +151,11 @@ private:
     std::vector<Entry> entries_;
     uint64_t contentHash_ = 0;
     uint32_t flags_ = 0;
+    Key key_{};        // the key XOR keyMask_: never kept in the clear between reads
+    Key keyMask_{};
+    bool hasKey_ = false;
+    bool verifyAll_ = false;
+    std::array<uint8_t, 32> tocDigest_{};
     std::string name_, error_;
     std::mutex mutex_;           // guards the decoder context and staging buffer
     void* dctx_ = nullptr;

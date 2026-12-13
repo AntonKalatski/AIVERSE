@@ -10,7 +10,8 @@ Use for presentation-only cloth. It never changes RTS/FPS simulation, checksums 
 the host (a native module or app) creates and steps it.
 
 Authority: `docs/cloth.md`. Code: `engine/cloth/Cloth.h` (solver), `engine/cloth/ClothRender.h` (view),
-`engine/cloth/ClothGpu.h` (GPU path).
+`engine/cloth/ClothGpu.h` (GPU path: one kernel on Metal, Vulkan and GLES 3.1; checked against the CPU solver by
+`cloth_gpu_parity_*`).
 
 1. Configure with `-DAIVERSE_ENABLE_CLOTH=ON` in your own build tree (never the shared `build/`).
 2. Link `AIVERSE::cloth` (+ `AIVERSE::cloth_render` for drawing); create cloths with pins and plane / sphere /
@@ -20,6 +21,7 @@ Authority: `docs/cloth.md`. Code: `engine/cloth/Cloth.h` (solver), `engine/cloth
 4. Check: `ctest -R '^cloth_'` (pins, no penetration, no drift at rest, wind, stretch limit, thread equality),
    the demo `aiverse_cloth_demo --objects 256 --cells 16 --workers 8`, `examples/cloth/run_bench.py`.
 
-Verified: macOS arm64 CPU and GPU. Not verified: Windows, Linux/GL, Android, iOS, web runtime.
+Verified: macOS arm64 CPU and GPU (previous Metal kernel); Linux GPU path on lavapipe (Vulkan) and llvmpipe (GLES).
+Not verified: Windows, Android, iOS, web runtime (WebGL2 has no compute: CPU path).
 
 Workflow recipe over an existing engine module; no new library.

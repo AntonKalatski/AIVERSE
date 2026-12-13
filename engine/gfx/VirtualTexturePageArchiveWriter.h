@@ -1,13 +1,14 @@
 // AIVERSE virtual-texture RGBA8 page archive writer (runtime/offline).
 // Creates the SAME m<MIP>/l<LAYER>/x<X>_y<Y>.rgba layout as the Python
 // tools/virtual_texture_pack.py and gfx::VirtualTextureDiskQueue.
-// Genre independent. No GPU calls. Call on a job worker with immutable
+// Game-independent. No GPU calls. Call on a job worker with immutable
 // source images, then initialize the disk streamer on the render thread.
 // Archives are versioned and atomically published: never mutate an archive
 // while another worker/streamer is reading it.
 #pragma once
 
 #include "VirtualTextureFileStreamer.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -124,7 +125,7 @@ public:
             if (pixels > cfg.maxSourceBytes/4u/layers.size())
                 return fail(error,"VT source exceeds cumulative source byte budget");
             const size_t bytes = pixels*4u;
-            uint64_t hash = uint64_t(14695981039346656037ULL);
+            uint64_t hash = kFnv64Offset;
             hashWord(hash,uint64_t(width));
             hashWord(hash,uint64_t(height));
             hashWord(hash,uint64_t(cfg.pageSize));
@@ -303,11 +304,7 @@ private:
         dst=message;
         return false;
     }
-    static void hashWord(uint64_t& hash,uint64_t v) {
-        for(int i=0;i<8;++i) {
-            hash=(hash^((v>>(8*i))&255u))*1099511628211ULL;
-        }
-    }
+    static void hashWord(uint64_t& hash,uint64_t v) { hash=fnv1a64Le(hash,v); }
     static std::string hex(uint64_t value) {
         std::ostringstream output;
         output<<std::hex<<std::setfill('0')<<std::setw(16)<<value;

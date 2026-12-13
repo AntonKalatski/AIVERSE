@@ -1,5 +1,5 @@
 #pragma once
-// Procedural enterable buildings made of axis-aligned boxes, for any game whose collision is boxes (FPS
+// Procedural enterable buildings made of axis-aligned boxes, for any game whose collision is boxes (character
 // module, AABB navmesh, top-down cover, voxel-free shooters): a rectangular footprint with 1..10 floors,
 // outer walls with a door on a seeded side and windows per floor, an interior partition with a doorway,
 // a switchback stairwell (two lanes: flights alternate +Z / -Z so no flight blocks the one below) with

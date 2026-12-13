@@ -1,4 +1,4 @@
-// Shared appearance-choice policy for scene/model authoring in any genre.
+// Shared appearance-choice policy for scene/model authoring in any game.
 // The plan contains CPU-only authored data; the host resolves GPU textures.
 #pragma once
 #include "AppearanceAuthoringService.h"

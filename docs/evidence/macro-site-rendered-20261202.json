@@ -5,11 +5,11 @@
     "tools/site/build.py",
     "build",
     "--out",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr276-site/preview",
+    "$BUILD_VOLUME/AIVERSE-builds/pr276-site/preview",
     "--demo-root",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr276-site/web-demos"
+    "$BUILD_VOLUME/AIVERSE-builds/pr276-site/web-demos"
   ],
   "exit_code": 0,
   "log": "docs/evidence/macro-site-rendered-20261202.log.txt",
-  "sha256": "e335dd3984c5c098ad8fa07a1a89e7410da3fcbcddb0d7a1384afe0ee6a1c245"
+  "sha256": "05a32748557b8ab9bcf556ea4e23ffe5f843aaa111388a95d2d1a8aa89aaa53e"
 }

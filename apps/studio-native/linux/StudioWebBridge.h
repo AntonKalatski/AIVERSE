@@ -73,6 +73,9 @@ private:
             auto* nav=webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision));
             const char* uri=webkit_uri_request_get_uri(webkit_navigation_action_get_request(nav));
             if (uri && std::string_view(uri).substr(0,std::strcspn(uri,"?#"))=="aiverse-studio://shell/index.html") return FALSE;
+            // Sandboxed plugin frames: a top-level navigation to about:srcdoc is impossible, so this admits only
+            // the inline document of a child frame (pluginSandbox.ts), never a page.
+            if (uri && std::string_view(uri)=="about:srcdoc") return FALSE;
         }
         webkit_policy_decision_ignore(decision);
         return TRUE;

@@ -1,0 +1,11 @@
+{
+  "sha": "42785202919556cf72c5c05e19013387416a1461",
+  "argv": [
+    "bash",
+    "-c",
+    "for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/xr_tools_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xtt-ev && /tmp/xtt-ev || exit 1; done && c++ -std=c++20 -fsyntax-only -I . -I apps/editor -I apps/editor/core -I libraries/include $(grep 'INCLUDES = ' /tmp/b/build.ninja | tr ' ' '\\n' | grep -E '^-I|^-isystem' | sort -u | tr '\\n' ' ') apps/editor/core/XrOps.cpp 2>&1 | grep -c ' error' ; echo syntax-check-done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-inspectors-x10c-linux.log.txt",
+  "sha256": "d5bb549963006f2050a997d05c5fc57b597ac185c0f060707b41117c7ed88680"
+}

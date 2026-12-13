@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -197,7 +198,7 @@ static bool hzbHidden(float4x4 m,float3 low,float3 high,uint2 size,uint levels H
 // MSL: READ_DEPTH selects the depth2d source with sanitising; block = 1<<shift.
 inline std::string hzbReduceTextureMsl(uint32_t shift){
     const std::string block=std::to_string(1u<<shift);
-    return R"MSL(
+    return AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 kernel void cs_main(texture2d<float,access::write> dst [[texture(0)]],
@@ -210,7 +211,7 @@ kernel void cs_main(texture2d<float,access::write> dst [[texture(0)]],
     if(any(p>=uint2(dst.get_width(),dst.get_height()))) return;
     uint2 size(src.get_width(),src.get_height());
     float farthest=0;
-    for(uint y=0;y<)MSL"+block+";++y)for(uint x=0;x<"+block+R"MSL(;++x){
+    for(uint y=0;y<)MSL")+block+";++y)for(uint x=0;x<"+block+R"MSL(;++x){
         uint2 q=p*)MSL"+block+R"MSL(+uint2(x,y);
         if(any(q>=size))continue;
 #if defined(READ_DEPTH)

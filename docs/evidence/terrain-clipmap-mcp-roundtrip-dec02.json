@@ -3,7 +3,7 @@
   "argv": [
     "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3",
     "tools/mcp/test_clipmap_stdio.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr276-caverns-publication/aiversemcp"
+    "$BUILD_VOLUME/AIVERSE-builds/pr276-caverns-publication/aiversemcp"
   ],
   "exit_code": 0,
   "log": "docs/evidence/terrain-clipmap-mcp-roundtrip-dec02.log.txt",

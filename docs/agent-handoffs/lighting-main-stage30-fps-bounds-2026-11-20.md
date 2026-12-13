@@ -11,7 +11,7 @@ bounds, excludes the RTS grid, and reports material preview GI as off.
 RTS behavior and renderLighting v1 save/public API remain unchanged.
 No full game-asset parity is claimed for this terrain/proxy preview.
 
-Actually executed, all artifacts/builds on KINGSTON under
+Actually executed, all artifacts/builds on BUILD_VOLUME under
 AIVERSE/Builds/.temp/lighting-completion-20261120:
 - Debug aiverse_studio + aiverse_studio_metal_lighting_tests build PASS.
 - Debug studio_metal_lighting/render_lighting/authored_lights/document_visuals:

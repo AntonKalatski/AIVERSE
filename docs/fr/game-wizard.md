@@ -62,7 +62,7 @@ Code : `apps/editor/core/GameWizard*.cpp` (sans UI), `apps/editor/core/WizardOps
 Le modèle est un point de départ, pas le jeu. Avec `agent` activé (par défaut), l’assistant écrit `WIZARD_TASK.md` dans le
 projet — la description / le GDD mot pour mot, plus la façon de garder cohérentes les parties de l’assistant (étapes du
 tutoriel, conseils, configuration de la méta, fichiers de langue) — et la confie à un agent IA connecté, qui reconstruit le
-projet via les outils MCP de l’éditeur (en direct dans l’éditeur) : types, statistiques, factions, mécaniques (règles ou Lua),
+projet via les outils MCP de l’éditeur (en direct dans l’éditeur) : types, statistiques, factions, mécaniques (d’abord un bloc de données prêt de `rules_schema`, cherché avec `skill_intent` / `skill_search` en cas de doute ; Lua seulement s’il n’existe pas ; les boss de `encounters` ne pilotent que les unités des joueurs monstres et les creeps),
 cartes, conditions de victoire, textes ; puis il vérifie avec `rules_lint`, `map_validate`, `match_run` et écrit
 « ## Агент: что сделано » dans WIZARD.md.
 

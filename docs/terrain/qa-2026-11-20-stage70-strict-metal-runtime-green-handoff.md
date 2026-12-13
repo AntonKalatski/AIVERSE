@@ -10,7 +10,7 @@ Draft PR: https://github.com/chromealex/AIVERSE/pull/53
 
 The user ran the committed focused runner `tools/terraweave-stage70-gpu-runtime-acceptance.sh`
 in the existing isolated checkout:
-`/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa`.
+`$HOME/Projects/AIVERSE-terraweave-stage70-local-qa`.
 The terminal footer explicitly identifies `sha=b1bb27c8f1e9f803ff49af29ea7dc0769b9cb264`
 and the report directory:
 `build/terraweave-main-acceptance/stage70-focused-qa/b1bb27c8f1e9/`.

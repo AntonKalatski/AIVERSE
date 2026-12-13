@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-12-modeling-image-text",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Моделирование: модель по картинке, объёмный текст и логотипы",
+  "summary": "Агент строит модель по фотографии, рисунку или скетчу и сверяет её с картинкой с того же ракурса, а текст из шрифта и логотип из SVG становятся объёмной геометрией с фаской или скруглением.",
+  "body": [
+    "Новая операция modeling_reference читает силуэт картинки (прозрачный PNG или ровный фон): пропорции, ширину по высоте и сразу готовую геометрию — выдавленный силуэт и профиль тела вращения в метрах. Агент собирает модель обычными деталями и скриптами, а modeling_view рендерит её на CPU с нужного ракурса (спереди, сбоку, сверху или в перспективе), накладывает на картинку и отвечает IoU, масштабом и подсказками вроде «на высоте 1.2–1.4 м картинка на 18% шире». Красным на наложении то, что есть только на картинке, синим то, что есть только в модели. Порядок работы описан в навыке моделирования; пример — ваза, построенная по картинке с совпадением 0.989.",
+    "Геометрия text делает объёмный текст из встроенного шрифта Inter или шрифта проекта (TTF/OTF): кернинг, строки, выравнивание, высота заглавной буквы в метрах. Геометрия svg берёт логотип из SVG: пути с дугами, фигуры, трансформации; вложенные контуры становятся дырками. Фаска или скругление строятся у каждой буквы, а там, где штрих тоньше фаски, она уменьшается с предупреждением. Проверить надпись до добавления можно через modeling_outline.",
+    "В Studio это два блока во вкладке Workbench панели «Моделирование»: «Model from a picture» и «3D text and logos». Растеризация вида и сравнение силуэтов, а также расстановка колец фаски имеют GPU-двойников (Vulkan, GLES, Metal из одного шейдера)."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты modeling_image_text (62 проверки: шрифты, кернинг, дырки, фаска и скругление, SVG, рендер видов, силуэты, сравнение, контуры, профиль вращения) и modeling_image_text_mcp (10 проверок через операции MCP, шрифт проекта, отказ при выходе пути из проекта), все тесты моделирования (18) зелёные. GPU-двойники совпали на lavapipe (Vulkan) и llvmpipe (GLES): растеризация без расхождений, силуэты побитово. Панель снята в Chromium поверх настоящих операций движка.",
+  "limits": "Сравнение идёт по контурам, без цвета и внутренних деталей; одна вещь на картинке, ракурс прямой. Самопересекающиеся контуры и обводки SVG не поддерживаются. На Mac (Metal) и в окне Studio ещё не проверено.",
+  "branch": "claude/project-thread-ebcy3f",
+  "commit": "45ac2f65",
+  "author": "studio",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-image-text/vase-from-picture.jpg",
+      "caption": "Картинка вазы, сравнение модели с ней спереди (IoU 0.989) и готовая модель в перспективе",
+      "captionEn": "A vase picture, the model compared with it from the front (IoU 0.989) and the finished model in perspective"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-image-text/text-and-logo.jpg",
+      "caption": "Вывеска с объёмными буквами со скруглением и значок с логотипом из SVG с фаской",
+      "captionEn": "A sign with rounded 3D lettering and a badge with a chamfered SVG logo"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-image-text/studio-panel.jpg",
+      "caption": "Блоки «Model from a picture» и «3D text and logos» в Studio",
+      "captionEn": "The Model from a picture and 3D text and logos blocks in Studio"
+    }
+  ],
+  "links": [
+    {
+      "title": "Modeling: 3D text and logos, models from a picture",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/modeling.md"
+    }
+  ],
+  "titleEn": "Modeling: models from a picture, 3D text and logos",
+  "summaryEn": "An agent builds a model from a photo, drawing or sketch and checks it against the picture from the same view, and text from a font and logos from SVG become 3D geometry with a chamfer or rounding.",
+  "bodyEn": [
+    "The new modeling_reference operation reads a picture's silhouette (transparent PNG or a plain background): proportions, width along the height and ready geometry, an extruded silhouette and a turned profile in metres. The agent builds the model with the usual parts and scripts, and modeling_view renders it on the CPU from the needed view (front, side, top or perspective), lays it over the picture and answers with IoU, scale and hints such as \"1.2-1.4 m from the bottom the picture is 18% wider\". Red in the overlay is only in the picture, blue only in the model. The workflow is in the modeling skill; the example is a vase built from a picture with a 0.989 match.",
+    "The text geometry makes 3D text from the built-in Inter font or a project font (TTF/OTF): kerning, lines, alignment, cap height in metres. The svg geometry takes a logo from SVG: paths with arcs, shapes, transforms; nested contours become holes. Every letter gets a chamfer or rounding, and where a stroke is thinner than the bevel it is reduced with a warning. modeling_outline checks a text before it is added.",
+    "In Studio these are two blocks on the Workbench tab of the Modeling panel: Model from a picture and 3D text and logos. View rasterization and silhouette comparison, and the bevel ring placement, have GPU twins (Vulkan, GLES, Metal from one shader)."
+  ],
+  "verifiedEn": "Linux: modeling_image_text (62 checks: fonts, kerning, holes, chamfer and rounding, SVG, view rendering, silhouettes, comparison, contours, turned profile) and modeling_image_text_mcp (10 checks through MCP operations, project font, refusal of paths leaving the project); all 18 modeling tests pass. GPU twins matched on lavapipe (Vulkan) and llvmpipe (GLES): rasterization without differences, silhouettes bit for bit. The panel was captured in Chromium on top of the engine's real operations.",
+  "limitsEn": "The comparison uses outlines, not colour or inner detail; one object per picture, straight views. Self-intersecting outlines and SVG strokes are not supported. Not yet checked on Mac (Metal) or in the Studio window."
+}

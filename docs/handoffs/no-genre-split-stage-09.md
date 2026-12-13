@@ -2,7 +2,7 @@
 
 Branch `feature/aiv20261121_no-genre`. Previous: `docs/handoffs/no-genre-split-stage-08.md`.
 
-**Built and tested on the Mac (KINGSTON):** dd20dd57e + ea5411f92 (build fixes): CTest 411/415, template
+**Built and tested on the Mac (BUILD_VOLUME):** dd20dd57e + ea5411f92 (build fixes): CTest 411/415, template
 checksums equal except `boss_arena` seed 2 (known) - the moved core is bit-identical. The 4 failures were checks that
 did not know the new paths (native tests, skills, View boundary), fixed in a7030d100 / fe0a4ba94; a7030d100: CTest
 414/415 (native_project_build, fixed in fe0a4ba94). E / G6 commits after it: see the next run.

@@ -108,14 +108,14 @@ bool Sensors::tracked(Simulation& sim, Entity e, uint8_t viewer) {
     return m_->isVisible(sim, viewer, p) || contact(sim, e, viewer);
 }
 
-bool Sensors::weaponHits(uint16_t shooter, size_t weapon, uint16_t target) const {
+bool Sensors::weaponHits(uint16_t firer, size_t weapon, uint16_t target) const {
     if (target >= types_.size() || !types_[target].underwater) return true;
-    return shooter < types_.size() && weapon < 8 && (types_[shooter].underwaterWeapons & (1u << weapon));
+    return firer < types_.size() && weapon < 8 && (types_[firer].underwaterWeapons & (1u << weapon));
 }
 
-bool Sensors::anyWeaponHits(uint16_t shooter, uint16_t target) const {
+bool Sensors::anyWeaponHits(uint16_t firer, uint16_t target) const {
     if (target >= types_.size() || !types_[target].underwater) return true;
-    return shooter < types_.size() && types_[shooter].underwaterWeapons != 0;
+    return firer < types_.size() && types_[firer].underwaterWeapons != 0;
 }
 
 } // namespace aiverse::game

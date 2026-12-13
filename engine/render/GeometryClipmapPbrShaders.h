@@ -2,6 +2,7 @@
 // and seam geometry. Both use the same material fragment implementation.
 // Shadow depth keeps the original vertex shader and atlas slot.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapGpuShaders.h"
 #include "engine/render/TerrainControlSamplingShaders.h"
 #include "engine/render/TerrainPbrShaders.h"
@@ -99,7 +100,7 @@ void main() {
 }
 )GLSL";
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kGeometryClipmapPbrFragmentMSL="";
 #else
 inline constexpr const char* kGeometryClipmapPbrFragmentMSL=R"MSL(

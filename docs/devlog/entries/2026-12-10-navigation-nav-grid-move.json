@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-10-navigation-nav-grid-move",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: поиск пути карты-сетки переехал в библиотеку",
+  "summary": "A*, HPA* (плоский и на планетах) и поля потоков общей карты-сетки теперь живут в NAV. Результаты не изменились ни на бит.",
+  "body": [
+    "Алгоритмы переехали в engine/nav: CellGridSearch.h (A* по клеткам и Дейкстра в кластере), CellHpa.h (HPA*), CellClusterHpa.h (HPA* для любых прямоугольных кластеров с соседством от вызывающего, на нём планеты), CellFlowField.h (полные и иерархические поля потоков). Карта-сетка только подключает свои правила шага, кэш полей и телеметрию.",
+    "Эталонные хеши путей карты-сетки (плоской, планетной, навигационной сетки и составного режима) не изменились."
+  ],
+  "status": "done",
+  "verified": "Linux: aiverse_tests nav_path_search_migration_golden 5/0, navmesh 875/0, hpa 191/0, flow 54/0, sphere 55/0, planet 538/0, те же числа, что до переноса.",
+  "limits": "У перенесённых версий с правилами шага от вызывающего пока нет двойника на GPU (для NavGrid он есть). Metal и Android не проверялись.",
+  "branch": "nav-stage2",
+  "commit": "0b9334cf",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: the map grid's pathfinding moved into the library",
+  "summaryEn": "The shared map grid's A*, HPA* (flat and planet) and flow fields now live in NAV. Results did not change by a single bit.",
+  "bodyEn": [
+    "The algorithms moved into engine/nav: CellGridSearch.h (cell A* and in-cluster Dijkstra), CellHpa.h (HPA*), CellClusterHpa.h (HPA* over any rectangular clusters with a caller neighbourhood, used by planets), CellFlowField.h (full and hierarchical flow fields). The map grid only binds its step rules, field cache and telemetry.",
+    "The map grid's path golden hashes (flat, planet, navigation mesh and composite mode) are unchanged."
+  ],
+  "verifiedEn": "Linux: aiverse_tests nav_path_search_migration_golden 5/0, navmesh 875/0, hpa 191/0, flow 54/0, sphere 55/0, planet 538/0, the same numbers as before the move.",
+  "limitsEn": "The moved versions with caller step rules have no GPU twin yet (NavGrid has one). Metal and Android not checked."
+}

@@ -1,21 +1,30 @@
 // GameClient LivePatch / MARKUP debug hooks (Debug builds): markup scene context, relaunch bundles,
 // material / effect / PRISMA / shader / texture patch adapters. Split from GameClient.cpp (build memory).
 #include <algorithm>
+#include <chrono>
+#include <thread>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 #include "GameClient.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "ClientFx.h"
 #include "engine/livepatch/NativeParity.h"
+#include "engine/livepatch/UiPatch.h"
+#include "engine/livepatch/LookPatch.h"
+#include "engine/livepatch/ObjectPatch.h"
+#include "engine/livepatch/SoundGenHost.h"
 #include "engine/pack/Sha256.h"
 #include "engine/data/JsonCompose.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/graph/TextureGraphGpuOwner.h"
 #include "engine/view/game/GameView.h"
+#include "engine/view/game/GameTerrainDetail.h"
+#include "engine/platform/ContentReader.h"
 #if AIVERSE_NATIVE_HOT_RELOAD
 #include "engine/game/NativeHotReload.h"
 #endif
@@ -29,7 +38,7 @@ using i18n::Args;
 
 namespace aiverse::client {
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 
 void GameClient::captureMarkupContext(const render::Camera& camera,std::uint64_t serial,
                                       float width,float height) {
@@ -186,7 +195,7 @@ bool GameClient::canAcquireStudioObjectPatch() const {
 bool GameClient::studioObjectPatchBarrier() const {
     return sim_&&studioObjectAuthority_.permits(sim_.get(),sim_->tick(),
         platform::hostedView()&&hostCanDebug()&&hostPaused_&&screen_==Screen::Playing&&
-        !topDownPaused()&&canRenderPausedPresentation()&&!runtimeTextureTask_&&!livePatchAppearanceActive_);
+        !directControlPaused()&&canRenderPausedPresentation()&&!runtimeTextureTask_&&!livePatchAppearanceActive_);
 }
 std::unique_ptr<livepatch::Adapter> GameClient::acquireStudioObjectPatch() {
     if(!canAcquireStudioObjectPatch())return {};
@@ -212,7 +221,7 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeObjectPatchAdapter(bool stud
         }});
 }
 std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(livepatch::Kind kind) {
-    if(!canRenderPausedPresentation()||runtimeTextureTask_||livePatchAppearanceActive_||studioObjectAuthority_.locked())return {};
+    if(!canRenderPausedPresentation()||runtimeTextureTask_||livePatchAppearanceActive_||livePatchTypesActive_||studioObjectAuthority_.locked())return {};
     if(kind==livepatch::Kind::Object) {
         // Existing Stage 31 entry remains standalone-only. Studio has a
         // separate explicit native owner lease, never an ambient permission.
@@ -224,7 +233,18 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
         // as object edits; the display copy of the rules follows the simulation's tuning.
         auto* const owner=sim_.get();
         if(!hostCanDebug())return {};
-        return std::make_unique<livepatch::LogicPatchAdapter>(livepatch::LogicPatchHost{owner,
+        // Stage 46: target "types" (new types from scratch) beside the Stage 33 owners.
+        std::unique_ptr<livepatch::Adapter> types=std::make_unique<livepatch::TypesPatchAdapter>(livepatch::TypesPatchHost{
+            [this](const livepatch::TypesCandidate& c,std::string* why){return prepareLivePatchTypes(c,why);}});
+        // Terrain editor on pause: target "terrain" (sculpt / paint strokes through the shared brush kernel).
+        auto terrain=std::make_unique<livepatch::TerrainPatchAdapter>(livepatch::TerrainPatchHost{
+            [this,owner]{return sim_.get()==owner&&hostCanDebug()&&hostPaused()&&pendingHostSteps_==0&&!netMatch_&&!playback_&&
+                                !pausedPresentation_&&!pausedPresentationFault_&&!hostColor_.valid();},
+            [this](livepatch::TerrainState& out,std::string* why){return currentLivePatchTerrain(out,why);},
+            [this](const livepatch::TerrainState& state){return installLivePatchTerrain(state);}});
+        types=std::make_unique<livepatch::EitherAdapter>(std::move(types),std::move(terrain));
+        return std::make_unique<livepatch::EitherAdapter>(std::move(types),
+            std::make_unique<livepatch::LogicPatchAdapter>(livepatch::LogicPatchHost{owner,
             [this,owner]{return sim_.get()==owner&&hostCanDebug()&&hostPaused()&&pendingHostSteps_==0&&
                                 !pausedPresentation_&&!pausedPresentationFault_&&!hostColor_.valid();},
             [this,owner](std::uint64_t tick,std::uint64_t checksum,const std::string& target){
@@ -244,7 +264,17 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
 #else
                 (void)target;(void)owner;
 #endif
-            }});
+            }}));
+    }
+    if(kind==livepatch::Kind::Ui) {
+        // Stage 38: UI documents, styles and UI Lua through the UiLayer file overlay; the simulation is untouched.
+        if(!hostCanDebug()||!ui_.context())return {};
+        return std::make_unique<livepatch::UiPatchAdapter>(livepatch::UiPatchHost{
+            [this]{return hostCanDebug()&&hostPaused()&&ui_.context();},
+            [this](const std::string& path){std::string text;return ui_.readFile(path,text);},
+            [this](const std::string& path){return ui_.fileOverlay(path);},
+            [this](const std::string& path,livepatch::UiPatchHost::Text text){ui_.setFileOverlay(path,std::move(text));},
+            [this]{return reloadUiForPatch();}});
     }
     if(kind==livepatch::Kind::Model) {
         // Stage 32: the uploaded file replaces one authored model source through GameView's hot-reload owner.
@@ -273,7 +303,10 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
     }
     if(kind==livepatch::Kind::Sound) {
         // Stage 32: replace the clips of one loaded sound; voices already playing keep their clip.
-        return std::make_unique<livepatch::SoundPatchAdapter>(livepatch::SoundPatchHost{
+        // Sound generation (4.1.0): sound-gen:/music-gen: render a description or synth on the device (SoundGenPatch.h).
+        return std::make_unique<livepatch::EitherAdapter>(
+            std::make_unique<livepatch::SoundGenAdapter>(livepatch::makeSoundGenHost(audio_)),
+            std::make_unique<livepatch::SoundPatchAdapter>(livepatch::SoundPatchHost{
             [this](const std::string& name){return audio_.find(name)!=audio::kNoSound;},
             [](const std::string& encoded)->std::shared_ptr<const audio::Clip>{
                 auto clip=std::make_shared<audio::Clip>();
@@ -290,14 +323,15 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
             },
             [this](const std::string& name,livepatch::SoundClips clips){
                 return audio_.replaceSoundClips(audio_.find(name),std::move(clips));
-            }});
+            }}));
     }
     if(kind==livepatch::Kind::PresentationSettings)
         return std::make_unique<livepatch::PrismaAdapter>([this](const livepatch::PrismaCandidate& candidate){
             return prepareLivePatchPrisma(candidate);
         },[this](const livepatch::PrismaOutputCandidate& candidate){return prepareLivePatchPrismaOutput(candidate);},
         [this](const livepatch::PrismaHdrCandidate& candidate){return prepareLivePatchPrismaHdr(candidate);},
-        [this](const livepatch::PrismaGraphCandidate& candidate){return prepareLivePatchPrismaGraph(candidate);});
+        [this](const livepatch::PrismaGraphCandidate& candidate){return prepareLivePatchPrismaGraph(candidate);},
+        [this](const livepatch::PrismaStackCandidate& candidate){return prepareLivePatchPrismaStack(candidate);});
     if(kind==livepatch::Kind::Texture)
         return std::make_unique<livepatch::TextureGraphAdapter>(
             [this](livepatch::MaterialAddress a,const livepatch::TextureCandidate& candidate){
@@ -310,7 +344,11 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
             });
 #if !defined(AIVERSE_CLIENT_NO_FX)
     if(kind==livepatch::Kind::Effect)
-        return std::make_unique<livepatch::EffectAdapter>(
+        return std::make_unique<livepatch::EitherAdapter>(
+            std::make_unique<livepatch::EntityEffectsAdapter>([this](const livepatch::EntityEffectsCandidate& candidate){
+                return prepareLivePatchEntityEffects(candidate);
+            }),
+            std::make_unique<livepatch::EffectAdapter>(
             [this](int id,const livepatch::EffectCandidate& candidate){
                 return prepareLivePatchEffect(id,candidate);
             },[this](uint64_t publication,const livepatch::EffectCandidate& candidate){
@@ -327,10 +365,51 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
                 return prepareLivePatchProgram(publication,candidate);
             },[this](uint64_t publication,const livepatch::GraphEffectCandidate& candidate){
                 return prepareLivePatchGraphEffect(publication,candidate);
-            });
+            }));
 #endif
     if(kind!=livepatch::Kind::Material)return {};
-    return std::make_unique<livepatch::MaterialAdapter>(
+    // Stage 40: look:<type> edits the type's view authoring block (named materials, node assignments, variant,
+    // team slots, placement) through the view's appearance hot-reload; material:... stays the scalar PBR owner.
+    auto look=std::make_unique<livepatch::LookPatchAdapter>(livepatch::LookPatchHost{
+        [this]{return hostCanDebug()&&hostPaused()&&canRenderPausedPresentation()&&!runtimeTextureTask_;},
+        [this](const std::string& id)->std::optional<Json>{
+            const int t=rules_.findType(id);
+            // A type nothing on the map uses yet (a producible unit, or any type after a types patch reopened the
+            // match) is not loaded while MARKUP owns the frames: load it now, on the pause, before editing its look.
+            if(t>=0&&!view_->typeLoaded(uint16_t(t))) {
+                const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+                while(!view_->prepareType(uint16_t(t))&&std::chrono::steady_clock::now()<deadline)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                view_->loadType(uint16_t(t));
+            }
+            if(t<0||!view_->typeLoaded(uint16_t(t))){std::fprintf(stderr,"[livepatch] look:%s: no loaded type\n",id.c_str());return {};}
+            return rules_.types[size_t(t)].view;
+        },
+        [this](const std::string& id,const Json& next){
+            const int t=rules_.findType(id);
+            if(t<0)return false;
+            Json previous=rules_.types[size_t(t)].view;
+            rules_.types[size_t(t)].view=next;
+            const size_t warned=view_->warnings().size();
+            if(view_->reloadAppearanceTypes({size_t(t)}))return true;
+            rules_.types[size_t(t)].view=std::move(previous);   // the view kept its last good look
+            const auto& w=view_->warnings();
+            std::fprintf(stderr,"[livepatch] look:%s refused by the appearance reload%s%s\n",id.c_str(),
+                         w.size()>warned?": ":"",w.size()>warned?w.back().c_str():"");
+            return false;
+        },
+        [this](const std::string& id,const Json& next){
+            // Stage the edited authoring without publishing so GPU pipelines compile while MARKUP waits.
+            const int t=rules_.findType(id);
+            if(t<0)return livepatch::Preparation::Failed;
+            Json previous=rules_.types[size_t(t)].view;
+            rules_.types[size_t(t)].view=next;
+            const auto r=view_->stageAppearanceTypes({size_t(t)});
+            rules_.types[size_t(t)].view=std::move(previous);
+            return r==GameView::AppearanceReadiness::Ready?livepatch::Preparation::Ready:
+                   r==GameView::AppearanceReadiness::Pending?livepatch::Preparation::Pending:livepatch::Preparation::Failed;
+        }});
+    auto scalar=std::make_unique<livepatch::MaterialAdapter>(
         [this](livepatch::MaterialAddress a)->std::optional<livepatch::MaterialState>{
             if(!canRenderPausedPresentation()||runtimeTextureTask_)return {};
             auto state=view_->scalarPbrState(a.type,a.choice,a.material);
@@ -342,6 +421,39 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
             return view_->publishScalarPbr(a.type,a.choice,id,values.color,values.roughness,values.metallic)
                 ?livepatch::Mutation::Done:livepatch::Mutation::Unchanged;
         });
+    // Stage 40: entity-look:INDEX:GEN shows one object with another type's model, a pinned model choice and a scale
+    // (presentation only, the view's per-entity look table; the simulation is untouched).
+    auto* const owner=sim_.get();
+    auto entityLook=std::make_unique<livepatch::EntityLookAdapter>(livepatch::EntityLookHost{
+        [this,owner]{return sim_.get()==owner&&owner&&hostCanDebug()&&hostPaused()&&canRenderPausedPresentation();},
+        [this,owner](livepatch::EntityLookHost::Address a){
+            if(sim_.get()!=owner||!owner)return false;
+            const Entity e{a.first,a.second};
+            return owner->world().alive(e)&&owner->world().has<Unit>(e);
+        },
+        [this](const std::string& id){return rules_.findType(id);},
+        [this,owner](livepatch::EntityLookHost::Address a)->std::optional<livepatch::EntityLookValue>{
+            const Entity e{a.first,a.second};
+            auto l=view_->entityLook(e.packed());
+            if(!l)return std::nullopt;
+            livepatch::EntityLookValue v;v.type=l->type;v.variant=l->variant;
+            v.scale[0]=l->scale.x;v.scale[1]=l->scale.y;v.scale[2]=l->scale.z;
+            v.materials=l->materials;
+            return v;
+        },
+        [this,owner](livepatch::EntityLookHost::Address a,const std::optional<livepatch::EntityLookValue>& v){
+            if(sim_.get()!=owner||!owner)return false;
+            const Entity e{a.first,a.second};
+            const auto* u=owner->world().tryGetConst<Unit>(e);
+            if(!u)return false;
+            std::optional<GameView::EntityLook> look;
+            if(v){look.emplace();look->type=v->type;look->variant=v->variant;look->scale={v->scale[0],v->scale[1],v->scale[2]};look->materials=v->materials;}
+            if(!view_->setEntityLook(e.packed(),u->type,look))return false;
+            livePatchObjectSceneDirty_=true;   // re-extract the paused scene with the new look
+            return true;
+        }});
+    return std::make_unique<livepatch::EitherAdapter>(std::move(look),
+        std::make_unique<livepatch::EitherAdapter>(std::move(entityLook),std::move(scalar)));
 }
 std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchEffect(
         uint64_t id,const livepatch::EffectCandidate& candidate,livepatch::EffectOwner kind) {
@@ -519,6 +631,53 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchGraphEffec
 #endif
 }
 
+// Stage 49: fx-entities replaces the live "spectraFx" layer (read after the rules and the map). Presentation only:
+// the simulation, its hash and every saved value stay as they were; rollback restores the previous layer.
+std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchEntityEffects(
+        const livepatch::EntityEffectsCandidate& candidate){
+#if defined(AIVERSE_CLIENT_NO_FX)
+    (void)candidate;return {};
+#else
+    using namespace livepatch;
+    if(!canRenderPausedPresentation()||!dev_||!dev_->gpuHealthy()||!gpuDeviceLease_.validFor(*dev_)||
+       runtimeTextureTask_||livePatchAppearanceActive_||!fx_->entityEffectsConfigured()||
+       candidate.version!=fx_->entityEffectsLayerVersion())return {};
+    // Check every name before the transaction, so a refused edit never touches the running table.
+    if(!candidate.block.isNull()){
+        fx::SpectraFxEntityTable probe;
+        if(!probe.read(candidate.block))return {};
+        for(const auto& name:probe.effectNames())
+            if(!fx_->entityEffectResolves(name)){
+                const auto& errors=fx_->particles().errors();
+                std::fprintf(stderr,"[livepatch] fx-entities: effect '%s' resolves to no valid fx/gpu or fx file%s%s\n",
+                             name.c_str(),errors.empty()?"":": ",errors.empty()?"":errors.back().c_str());
+                return {};
+            }
+    }
+    auto* const owner=sim_.get();const auto tick=owner->tick();
+    auto safe=[this,owner,tick]{
+        return livePatchAppearanceActive_&&sim_.get()==owner&&sim_->tick()==tick&&
+            canRenderPausedPresentation()&&dev_&&dev_->gpuHealthy()&&gpuDeviceLease_.validFor(*dev_);
+    };
+    auto transaction=std::make_unique<TexturePreparation>(
+        [safe]{return safe()?Preparation::Ready:Preparation::Failed;},
+        [this,candidate,safe]{
+            if(!safe())return Mutation::Unchanged;
+            std::string why;
+            if(fx_->setEntityEffectsLayer(candidate.block,&why))return Mutation::Done;
+            std::fprintf(stderr,"[livepatch] fx-entities refused: %s\n",why.c_str());
+            return Mutation::Unchanged;
+        },
+        [this,previous=fx_->entityEffectsLayer(),safe]{
+            if(!safe())return Mutation::Unchanged;
+            return fx_->setEntityEffectsLayer(previous)?Mutation::Done:Mutation::Unchanged;
+        },
+        [this]{livePatchAppearanceActive_=false;});
+    livePatchAppearanceActive_=true;
+    return transaction;
+#endif
+}
+
 std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchPrisma(const livepatch::PrismaCandidate& candidate){
     using namespace livepatch;
     if(!canRenderPausedPresentation()||!dev_||!dev_->gpuHealthy()||
@@ -574,6 +733,179 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchPrismaOutp
         },
         [this]{livePatchAppearanceActive_=false;});
     livePatchAppearanceActive_=true;
+    return transaction;
+}
+
+std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchPrismaStack(const livepatch::PrismaStackCandidate& candidate){
+    using namespace livepatch;
+    if(!canRenderPausedPresentation()||!dev_||!dev_->gpuHealthy()||
+       !gpuDeviceLease_.validFor(*dev_)||runtimeTextureTask_||livePatchAppearanceActive_)return {};
+    const auto old=prisma_->liveTuning().stackTarget();
+    if(!old||old->publication!=candidate.publication||old->version!=candidate.version||
+       old->view!=3ULL||old->version>UINT64_MAX-2||candidate.edit.empty())return {};
+    auto* const owner=sim_.get();const auto tick=owner->tick();
+    auto safe=[this,owner,tick]{
+        return livePatchAppearanceActive_&&sim_.get()==owner&&sim_->tick()==tick&&
+            canRenderPausedPresentation()&&dev_&&dev_->gpuHealthy()&&gpuDeviceLease_.validFor(*dev_);
+    };
+    auto transaction=std::make_unique<TexturePreparation>(
+        [safe]{return safe()?Preparation::Ready:Preparation::Failed;},
+        [this,candidate,safe]{
+            if(!safe())return Mutation::Unchanged;
+            return prisma_->publishLiveStack(candidate.publication,candidate.version,candidate.edit)?
+                Mutation::Done:Mutation::Unchanged;
+        },
+        [this,old=*old,safe]{
+            if(!safe())return Mutation::Unchanged;
+            return prisma_->restoreLiveStack(old.publication,old.version+1,old)?Mutation::Done:Mutation::Unchanged;
+        },
+        [this]{livePatchAppearanceActive_=false;});
+    livePatchAppearanceActive_=true;
+    return transaction;
+}
+
+bool GameClient::reopenPausedWithRules(const Json& rules,const MatchFile& paused,std::string* why){
+    // The display copy, the view and the effects follow the rules first: startMatch builds the scene from them.
+    rulesJson_=rules;
+    rules_=loadRules(rulesJson_);
+    localizeRules(rules_,loc_);
+    view_->init(*dev_,rules_);
+#if !defined(AIVERSE_CLIENT_NO_FX)
+    fx_->init(*dev_,rules_);
+#endif
+    livePatchRelaunchRestoring_=true;
+    const bool ok=startMatch(mapIndex_,Json(),&paused,false);
+    livePatchRelaunchRestoring_=false;
+    if(!ok||!sim_){if(why)*why=error_.empty()?"match reopen failed":error_;return false;}
+    hostPaused_=true;pendingHostSteps_=0;
+    // MARKUP owns the frames while paused, so the frame-by-frame loading screen would never advance: load the
+    // types now (the same calls, without the splash). Pipelines not ready yet are warmed after the first frame.
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(60);
+    while(mapLoading_&&loadingCursor_<loadingTypes_.size()) {
+        const auto type=loadingTypes_[loadingCursor_];
+        if(!view_->prepareType(type)) {
+            if(std::chrono::steady_clock::now()>deadline){if(why)*why="type assets did not load";return false;}
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            continue;
+        }
+        ++loadingCursor_;
+        view_->loadType(type);
+        if(typeAssetLoader_)typeAssetLoader_(type);
+    }
+    for(const auto type:warmingTypes_)postLoadWarmTypes_.push_back(type);
+    warmingTypes_.clear();
+    loadingPrimed_=true;
+    loadingSplash_.shutdown();
+    // Not a fresh map frame: the paused refresh renders the reopened scene at the same tick.
+    mapLoading_=false;mapJustLoaded_=false;
+    return true;
+}
+
+// Terrain editor on pause: the live detail heights and splat (the last installed patch, else the map's files, else a
+// detail surface synthesised from the cell grid the player sees, like Studio's first detail sculpt).
+bool GameClient::currentLivePatchTerrain(livepatch::TerrainState& out,std::string* why){
+    auto fail=[&](const char* r){if(why)*why=r;return false;};
+    if(!sim_||netMatch_||city_||playback_||mapLoading_||!view_.get())return fail("a local paused match is required");
+    if(view_->planetMode())return fail("terrain edits on pause work on flat maps");
+    if(livePatchTerrain_){out=*livePatchTerrain_;return true;}
+    const auto& grid=mod().state(*sim_).grid;
+    game::terrain::DetailSurface d;std::vector<uint8_t> splat;std::string err;
+    if(!game::terrain::loadMapDetail(livePatchTerrainMap_,platform::makeContentReader(platform::contentRoot()),d,splat,&err)){
+        if(grid.w<=0||grid.h<=0)return fail("this map has no terrain grid");
+        game::terrain::DetailParams p;p.scale=4;p.bevel=0.12f;p.wobble=0;p.noise=0;   // classic look: keep the cliffs, only sample them
+        d.init(grid.w,grid.h,4);
+        if(grid.hasCorners())game::terrain::synthCorners(grid,p,d);
+        else game::terrain::synthLevels(grid,float(rules_.levelHeight.toDouble()),false,p,d);
+        splat.clear();
+    }
+    out.w=d.w;out.h=d.h;out.k=d.k;out.heights=game::terrain::detailToInt16(d);out.splat=std::move(splat);
+    if(!out.valid())return fail("the map's detail surface has an unexpected size");
+    return true;
+}
+bool GameClient::installLivePatchTerrain(const livepatch::TerrainState& state){
+    if(!state.valid()||!view_.get()||!dev_)return false;
+    // Heightfield simulation: units stand on the corners, so a paused height edit would leave them floating or buried.
+    // Material paint is presentation and always allowed; heights there are authored in Studio.
+    const auto& grid=mod().state(*sim_).grid;
+    if(rules_.terrain.heightfield()&&grid.hasCorners()){
+        livepatch::TerrainState base;std::string why;
+        if(livePatchTerrain_)base=*livePatchTerrain_;
+        else if(!currentLivePatchTerrain(base,&why))return false;
+        if(base.heights!=state.heights){
+            std::fputs("[livepatch] terrain: heights on a heightfield-simulation map are edited in Studio; paint only on pause\n",stderr);
+            return false;
+        }
+    }
+    game::terrain::DetailSurface d;
+    game::terrain::detailFromInt16(state.w,state.h,state.k,state.heights,d);
+    view_->setTerrainDetail(&d,state.splat.empty()?nullptr:&state.splat);
+    view_->buildTerrain(*dev_,grid);
+    livePatchTerrain_=state;livePatchObjectSceneDirty_=true;
+    return true;
+}
+std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchTypes(const livepatch::TypesCandidate& c,std::string* why){
+    using namespace livepatch;
+    auto fail=[&](const char* r)->std::unique_ptr<PreparedPatch>{if(why)*why=r;return {};};
+    if(!sim_||netMatch_||city_||playback_||mapLoading_||mapIndex_>=maps_.size())return fail("a local paused match is required");
+    if(!hostCanDebug()||!hostPaused()||pendingHostSteps_||!canRenderPausedPresentation()||runtimeTextureTask_||
+       livePatchAppearanceActive_)return fail("not at the paused barrier");
+    Json next;
+    if(netMatch_){   // Stage 50: a types patch reopens the match, which a lockstep session cannot do on one client
+        if(why)*why="new types reopen the match: not in a network match yet (edit objects, rules and modules instead)";
+        return {};
+    }
+    if(!appendTypes(rulesJson_,c,next,why))return {};
+    try{
+        const Rules check=loadRules(next);
+        if(check.types.size()!=rules_.types.size()+c.add.size())return fail("the rules parser did not add the types");
+        for(std::size_t i=0;i<rules_.types.size();++i)
+            if(check.types[i].id!=rules_.types[i].id)return fail("existing type order changed");
+    }catch(const std::exception& ex){if(why)*why=ex.what();return {};}
+    // The paused state, kept for the publish and the exact rollback.
+    MatchFile paused;
+    paused.map=maps_[mapIndex_].file;paused.setup=matchSetup_.dump();paused.contentHash=matchContentHash_;
+    paused.seed=sim_->config().seed;paused.simulation=sim_->serialize();
+    for(const auto& bot:bots_)paused.bots.emplace_back(bot.player(),bot.saveState());
+    if(paused.simulation.empty())return fail("this match cannot be saved");
+    const auto tick=sim_->tick();
+    const auto state=sim_->stateChecksum();
+    auto previous=std::make_shared<Json>(rulesJson_);
+    auto safe=[this,tick]{
+        return livePatchTypesActive_&&sim_&&sim_->tick()==tick&&hostPaused()&&!mapLoading_&&
+            canRenderPausedPresentation()&&dev_&&dev_->gpuHealthy();
+    };
+    auto transaction=std::make_unique<TexturePreparation>(
+        [safe]{return safe()?Preparation::Ready:Preparation::Failed;},
+        [this,c,next,paused,state,previous,safe]{
+            if(!safe()){std::fprintf(stderr,"[livepatch] types: not at the paused barrier\n");return Mutation::Unchanged;}
+            std::string why;
+            if(!reopenPausedWithRules(next,paused,&why)||sim_->stateChecksum()!=state) {
+                std::fprintf(stderr,"[livepatch] types: reopen refused (%s); restoring the paused match\n",
+                    why.empty()?"state differs after reopen":why.c_str());
+                return reopenPausedWithRules(*previous,paused,&why)?Mutation::Unchanged:Mutation::Indeterminate;
+            }
+            for(const auto& s:c.spawn) {
+                LiveEdit e;e.op=LiveEditOp::Spawn;e.component=s.type;e.value={int64_t(s.owner)};
+                e.point=Vec3{Fixed::fromRatio(int64_t(std::llround(s.x*256.0)),256),Fixed{},Fixed::fromRatio(int64_t(std::llround(s.z*256.0)),256)};
+                Entity made=kNullEntity;
+                const auto r=sim_->applyLiveEdit(e,&made);
+                if(made==kNullEntity)std::fprintf(stderr,"[livepatch] types: spawn of %s refused (%d)\n",s.type.c_str(),int(r));
+            }
+            std::fprintf(stderr,"[livepatch] types: match reopened at tick %llu with %zu types, %zu spawned\n",
+                (unsigned long long)sim_->tick(),rules_.types.size(),c.spawn.size());
+            livePatchObjectExpected_.emplace(sim_->tick(),sim_->checksum());livePatchObjectSceneDirty_=true;
+            return Mutation::Done;
+        },
+        [this,paused,previous,safe]{
+            if(!safe())return Mutation::Unchanged;
+            std::string why;
+            if(!reopenPausedWithRules(*previous,paused,&why))return Mutation::Indeterminate;
+            livePatchObjectExpected_.emplace(sim_->tick(),sim_->checksum());livePatchObjectSceneDirty_=true;
+            return Mutation::Done;
+        },
+        [this]{livePatchTypesActive_=false;});
+    livePatchTypesActive_=true;
+    (void)tick;
     return transaction;
 }
 
@@ -834,12 +1166,15 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchTexture(
 std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,const markup::SceneContext* scene) const {
     if(!canRenderPausedPresentation()||runtimeTextureTask_)return {};
     std::vector<std::uint32_t> types;
+    std::vector<std::uint64_t> entities;
     if(scene&&markup::validSceneContext(*scene,a.frame))for(const auto& stroke:a.strokes) {
         const auto box=markup::bounds(stroke);
         if(!box)continue;
         for(const auto& entity:scene->candidates) {
             if(entity.screen.x<box->left||entity.screen.x>box->right||
                entity.screen.y<box->top||entity.screen.y>box->bottom)continue;
+            if(std::find(entities.begin(),entities.end(),entity.entity)==entities.end()&&entities.size()<8)
+                entities.push_back(entity.entity);
             if(std::find(types.begin(),types.end(),entity.type)==types.end()&&types.size()<8)
                 types.push_back(entity.type);
         }
@@ -864,6 +1199,24 @@ std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,con
         // Current graph only when small; the authored source stays the reference.
         if(t->shaderGraph&&t->graph.dump(-1).size()<=4096)row.set("graph",t->graph);
         out+="\nPRISMA post graph: prisma-graph:"+std::to_string(t->publication)+" "+row.dump(-1)+"\n";++count;
+    }
+    if(const auto& t=prisma_->liveTuning().stackTarget();t){
+        Json row=Json::object();row.set("publication",Json::string(std::to_string(t->publication)));
+        row.set("version",Json::string(std::to_string(t->version)));row.set("active",Json::fromBool(t->active));
+        Json current=Json::array();
+        for(const auto& e:t->effects){
+            Json fx=Json::object();fx.set("effect",Json::string(render::prismaType(e.type).id));
+            fx.set("enabled",Json::fromBool(e.enabled));fx.set("encoded",Json::fromBool(e.encoded));
+            current.push(std::move(fx));
+        }
+        row.set("effects",std::move(current));
+        out+="\nPRISMA stack (add/enable/disable/remove effects; payload {publication,version,effects:{\"<id>\":true|false|null|{values}}}; "
+             "order is the fixed pipeline order): prisma-stack:"+std::to_string(t->publication)+" "+row.dump(-1)+"\n";
+        std::string addable;
+        for(const auto& d:render::prismaCatalog())if(render::prismaStackAddable(d.type)){
+            if(!addable.empty())addable+=",";addable+=d.id;
+        }
+        out+="PRISMA effects that can be added: "+addable+"\n";++count;
     }
     if(const auto& t=prisma_->liveTuning().outputTarget();t){
         Json row=Json::object();row.set("publication",Json::string(std::to_string(t->publication)));
@@ -974,6 +1327,17 @@ std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,con
         out+="program-effect:"+std::to_string(target.publication)+" "+row.dump(-1)+"\n";
         ++count;
     }
+    if(fx_->entityEffectsConfigured()){
+        // Stage 49: the live entity-effects layer (add/replace/remove effects carried by objects on this pause).
+        Json row=Json::object();
+        row.set("version",Json::string(std::to_string(fx_->entityEffectsLayerVersion())));
+        row.set("spectraFx",fx_->entityEffectsLayer());
+        Json names=Json::array();
+        for(const auto& name:fx_->entityEffectNames())if(names.size()<64)names.push(Json::string(name.substr(0,128)));
+        out+="\nLivePatch entity effects layer (selector rules read after rules and map; effects in use: "+names.dump(-1)+"):\n";
+        out+=std::string(livepatch::kEntityEffectsTarget)+" "+row.dump(-1)+"\n";
+        ++count;
+    }
     const auto graphs=fx_->liveGraphTargets();
     if(!graphs.empty())out+="\nLivePatch compatible full graph replacement targets (future births only):\n";
     for(const auto& target:graphs){
@@ -986,8 +1350,106 @@ std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,con
         ++count;
     }
 #endif
+    {
+        // Stage 40: look:<type> authoring edits for the marked types; named materials come from materials.json.
+        std::string rows;
+        for(auto type:types){
+            if(type>=rules_.types.size()||!view_->typeLoaded(uint16_t(type)))continue;
+            Json row=Json::object();
+            const Json& v=rules_.types[type].view;
+            for(const char* key:{"materials","assign","variant","team"})if(v.has(key))row.set(key,v[key]);
+            std::string dump=row.dump(-1);if(dump.size()>2048)dump=dump.substr(0,2048)+"...";
+            rows+="look:"+rules_.types[type].id+" "+dump+"\n";++count;
+        }
+        if(!rows.empty()){
+            out+="\nLivePatch Look targets (Kind Material, type appearance authoring; current materials/assign/variant/team):\n"+rows;
+            const auto names=view_->materialLibraryNames();
+            if(!names.empty()){
+                out+="Project materials (materials.json):";
+                for(size_t i=0;i<names.size()&&i<64;++i)out+=(i?", ":" ")+names[i];
+                out+="\n";
+            }
+        }
+    }
+    if(sim_){
+        // Stage 41: object fields and registered persistent components of the marked entities (Kind Object).
+        std::string rows;
+        for(auto packed:entities){
+            const Entity e{std::uint32_t(packed),std::uint32_t(packed>>32)};
+            if(!sim_->world().alive(e))continue;
+            Json row=Json::object();
+            row.set("fields",livepatch::objectFieldValues(*sim_,e));
+            row.set("components",livepatch::objectComponentValues(*sim_,e));
+            std::string dump=row.dump(-1);if(dump.size()>4096)dump=dump.substr(0,4096)+"...";
+            rows+=livepatch::entityAddress(e)+" "+dump+"\n";++count;
+        }
+        if(!rows.empty()){
+            out+="\nLivePatch Object targets (Kind Object; fields = registered set fields, components = persistent ECS slots):\n"+rows;
+            const auto ids=sim_->persistentEcs().componentIds();
+            if(!ids.empty()){
+                out+="Addable persistent components:";
+                for(size_t i=0;i<ids.size()&&i<96;++i)out+=(i?", ":" ")+ids[i];
+                out+="\n";
+            }
+        }
+    }
+    if(ui_.context()){
+        // Stage 38: UI content files the open documents read; the payload is the whole new text of one file.
+        std::string rows;
+        for(const char* name:{"hud.rml","menu.rml","lobby.rml","howto.rml","skin.rcss","theme.rcss","screens.rcss"}){
+            std::string text;
+            if(!ui_.readFile(std::string("ui/")+name,text))continue;
+            rows+=std::string("ui:")+name+" {\"bytes\":"+std::to_string(text.size())+"}\n";++count;
+        }
+        if(!rows.empty())out+="\nLivePatch Ui targets (whole UTF-8 text of one UI file: RML, RCSS or Lua a document loads; "
+            "ui:a:b.rml = ui/a/b.rml, also ui:screens:<name>.rml and ui:hud:<name>.rml):\n"+rows;
+    }
     if(!count)return {};
     return out;
+}
+#endif
+
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)   // declared with the other MARKUP hooks (GameClient.h)
+std::string GameClient::livePatchLogicContext() const {
+    if(!sim_)return {};
+    auto* core=dynamic_cast<game::GameCore*>(&sim_->module());
+    if(!core)return {};
+    const auto ids=core->native().ids();
+#if AIVERSE_NATIVE_HOT_RELOAD
+    std::string out="This build loads code (desktop Debug hot reload): code:ID is available.";
+#else
+    std::string out="This build cannot load code: logic edits use rules, native:ID or lua:ID.";
+#endif
+    out+=" Logic owners:";
+    if(sim_->liveDataOwner("rules"))out+=" rules";
+    for(const auto& id:ids) {
+        out+=" "+id+"(";
+        out+=sim_->liveDataOwner("native:"+id)?"native:"+id+" ":"";
+        if(sim_->liveDataOwner("lua:"+id))out+=std::string("lua:")+id+(core->native().luaTwinActive(id)?" twin active":"");
+        out+=")";
+        if(out.size()>4000){out+=" ...";break;}
+    }
+    if(ids.empty())out+=" (no native modules)";
+    for(const auto& id:ids) {
+        std::string last;
+        if(const auto n=core->native().luaTwinErrors(id,&last))
+            out+="\nLua twin "+id+": "+std::to_string(n)+" runtime error(s), last: "+last.substr(0,300);
+    }
+    // Stage 46: new types from scratch (appended after these ids, which stay as they are).
+    if(!netMatch_&&!city_&&!playback_) {
+        out+="\nNew types: Kind Logic target types. Existing type ids:";
+        std::size_t n=0;
+        for(const auto& t:rules_.types){if(++n>64){out+=" ...";break;}out+=" "+t.id;}
+    }
+    // Terrain editor on pause: sculpt / paint strokes (engine/livepatch/TerrainPatch.h payload).
+    if(!netMatch_&&!city_&&!playback_&&view_.get()&&!view_->planetMode()&&sim_) {
+        const auto& grid=core->state(*sim_).grid;
+        out+="\nTerrain: Kind Logic target terrain, {\"strokes\":[{\"tool\":\"sculpt\",\"op\":\"raise|lower|smooth|flatten|noise|set|erode|stamp\","
+             "\"points\":[[x,z],...],\"radius\":R,\"strength\":S,\"hardness\":0..1},{\"tool\":\"paint\",\"layer\":0..3,...}]}; map "+
+             std::to_string(grid.w)+" x "+std::to_string(grid.h)+" cells (x, z in cells)";
+        if(rules_.terrain.heightfield()&&grid.hasCorners())out+="; heightfield simulation: paint only on pause, heights in Studio";
+    }
+    return out+"\n";
 }
 #endif
 

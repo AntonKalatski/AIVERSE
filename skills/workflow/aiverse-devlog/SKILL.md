@@ -47,12 +47,13 @@ own development diary on the site (`devblog-<system>.html`, newest first) and th
    `verified` (only commands and captures that really ran), `limits` (what is unverified),
    `commit`, a caption for each frame, `links` to the handoff or doc. Then add the English
    twins the site needs (`titleEn`, `summaryEn`, `bodyEn`, `verifiedEn`, `limitsEn`, `captionEn`).
-5. `python3 tools/site/build.py check` must print `0 errors`. Optionally
+5. `python3 tools/site/build.py feed` (regenerates `docs/devlog/live/`, which the site reads live
+   from `main`), then `python3 tools/site/build.py check` must print `0 errors`. Optionally
    `python3 tools/site/build.py build && python3 -m http.server -d build/site 8000`.
 6. Commit the entry and media with the feature (or as the stage's handoff commit). Never commit
-   `build/site`. Publishing is a separate step after the push to `main`:
-   `python3 tools/site/build.py publish` on a clean `origin/main` checkout. Nothing publishes
-   automatically. Steps, and which other site data a change touches:
+   `build/site`. After the push to `main` the devlog, roadmap and "next release" follow it within
+   minutes, and the `Site` workflow publishes the rest of the site; if that run failed,
+   `python3 tools/site/build.py publish` on a clean `origin/main` checkout. Steps, and which other site data a change touches:
    [aiverse-site-publish](../aiverse-site-publish/SKILL.md).
 
 ## System page and roadmap

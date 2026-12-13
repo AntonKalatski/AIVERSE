@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
     Start 585: studio_terrain_geometry
 1/2 Test #585: studio_terrain_geometry ..........   Passed    1.61 sec
     Start 589: studio_session

@@ -1,5 +1,5 @@
 #pragma once
-#include "engine/bots/Fps.h"
+#include "engine/bots/Combatant.h"
 #include "engine/core/NativeBytes.h"
 #include <string>
 namespace aiverse::lib::bots {

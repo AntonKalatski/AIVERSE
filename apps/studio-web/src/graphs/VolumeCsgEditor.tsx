@@ -5,8 +5,14 @@ import GraphCanvas from './GraphCanvas';
 import type {PortRef} from './graphGeometry';
 import {object,type GraphObject} from './nativeGraphAdapters';
 
-const operations=['sphere','box','cylinder','noise','densityTexture','union','subtract','intersect'];
-const operands=(op:string)=>['union','subtract','intersect'].includes(op)?['a','b']:op==='noise'?['input']:[];
+const operations=['sphere','box','cylinder','roundedBox','capsule','torus','cone','ellipsoid','plane','mesh','noise','densityTexture',
+ 'union','subtract','intersect','smoothUnion','smoothSubtract','smoothIntersect','shell','offset'];
+const binaryOps=['union','subtract','intersect','smoothUnion','smoothSubtract','smoothIntersect'],unaryOps=['noise','shell','offset'];
+const operands=(op:string)=>binaryOps.includes(op)?['a','b']:unaryOps.includes(op)?['input']:[];
+// Starting parameters of new fields (edit them in the parameter box).
+const defaults:Record<string,GraphObject>={smoothUnion:{k:0.1},smoothSubtract:{k:0.1},smoothIntersect:{k:0.1},shell:{thickness:0.05},
+ offset:{amount:0.05},roundedBox:{size:[0.8,0.8,0.8],radius:0.08},capsule:{radius:0.25,size:[1,0.8,1]},torus:{radius:0.5,tube:0.15},
+ cone:{radius:0.5,topRadius:0.1,size:[1,1,1]},mesh:{geometry:{kind:'box',size:[0.8,0.8,0.8]},dimension:48}};
 export const initialVolume=()=>({kind:'volumeCsg',fields:[{id:'sphere',op:'sphere',radius:0.65}],root:'sphere'});
 
 export default function VolumeCsgEditor({geometry,disabled,onEdit}:{geometry:GraphObject;disabled:boolean;onEdit:(g:GraphObject)=>void}) {
@@ -49,13 +55,13 @@ export default function VolumeCsgEditor({geometry,disabled,onEdit}:{geometry:Gra
   const unique=(prefix:string)=>{while(fields.some(n=>n.id===prefix+i))i++;return prefix+i++;};
   const id=unique(operation);
   const root=String(geometry.root);
-  const n:GraphObject={id,op:operation};
+  const n:GraphObject={id,op:operation,...(defaults[operation]??{})};
   const binary=operands(operation).includes('a');
   if(binary){n.a=root;n.b=selected||root;}
-  if(operation==='noise')n.input=root;
+  if(unaryOps.includes(operation))n.input=root;
   if(operation==='densityTexture'){n.dimension=3;n.texels=Array.from({length:27},(_,j)=>j===13?255:0);}
   const next=[...fields,n];
-  if(!binary&&operation!=='noise')next.push({id:unique('union'),op:'union',a:root,b:id});
+  if(!binary&&!unaryOps.includes(operation))next.push({id:unique('union'),op:'union',a:root,b:id});
   onEdit({...geometry,fields:next,root:next[next.length-1].id});select(id);
  }
  return <StudioSection title="Volume CSG">

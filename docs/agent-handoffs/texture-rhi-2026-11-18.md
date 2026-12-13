@@ -8766,7 +8766,7 @@ and append a new handoff after each bounded stage.
 **Branch/PR:** `feature/texture-rhi-unification` / Draft #21.
 **Source tested:** `ddd09697901bb69a4a874a6f54ec337a0759160a`.
 **User machine:** Mac Studio, isolated worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`;
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`;
 separate from the primary AIVERSE worktree, which remains mid-rebase.
 **User-executed command:** `bash tools/verify-texture-rhi.sh --editor --jobs 4`,
 after worktree `git pull --ff-only`, which reported already up to date.
@@ -8834,7 +8834,7 @@ native/GPU acceptance passes.
 `aiverse-texture-logs.tar.gz` collected for source HEAD
 `ddd09697901bb69a4a874a6f54ec337a0759160a`.
 Separate worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`;
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`;
 the main AIVERSE checkout still has an unrelated unresolved rebase.
 
 **Code commits:**
@@ -8928,7 +8928,7 @@ or image parity. Do not mark test PASS or change PR Draft
 without the Mac Studio rerun.
 
 **Next exact action:** in the isolated verification worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`
 (which tracks `origin/feature/texture-rhi-unification` through
 local `verify-texture-rhi-20261119-150819` branch), run
 `git pull --ff-only origin feature/texture-rhi-unification`,
@@ -8943,7 +8943,7 @@ Do NOT use the original primary worktree with unresolved rebase.
 
 **Branch/PR:** `feature/texture-rhi-unification` / Draft #21.
 **Working copy:** isolated macOS worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`
 tracking `origin/feature/texture-rhi-unification`. User reported
 `git pull --ff-only` returned "Already up to date" before running
 `bash tools/verify-texture-rhi.sh --editor --jobs 4`. Last confirmed
@@ -8996,7 +8996,7 @@ original primary AIVERSE worktree with its unrelated unfinished rebase.
 
 **Working branch/PR:** `feature/texture-rhi-unification`, Draft PR #21.
 **Observed baseline:** user ran `bash tools/verify-texture-rhi.sh --editor --jobs 4`
-in isolated worktree `/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`.
+in isolated worktree `$HOME/Projects/AIVERSE-texture-verify-20261119-150819`.
 CMake configuration and all 20 texture test target builds PASSED; editor
 build FAILED (Clang `Renderer3DModels.cpp:2137:26: use of undeclared identifier
 'pipelineMaterialCompatible'`). CTest executed 23 tests: 20 PASS, 3 FAIL:
@@ -9061,7 +9061,7 @@ does not verify the new commits. Keep PR #21 Draft.
 **Next exact step:** in the **separate** texture-verify worktree,
 execute:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/verify-texture-rhi.sh
 bash tools/verify-texture-rhi.sh --editor --jobs 4
@@ -9076,7 +9076,7 @@ during its unrelated interrupted rebase.
 **Branch/PR:** `feature/texture-rhi-unification`, Draft PR #21.
 **Known remote code HEAD preceding verification:** `3b922c015f63f768e1c2a72e106c7d78adcaf6e9`.
 **Actual user environment:** isolated Mac Studio worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`.
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`.
 The pasted terminal output shows updated files and a rerun of
 `bash tools/verify-texture-rhi.sh --editor --jobs 4`, but does NOT print
 the tested `git rev-parse HEAD` or complete individual CTest results.
@@ -9114,7 +9114,7 @@ No post-commit native execution is performed from the assistant runtime.
 **Next exact step:** in the isolated texture worktree, **do not**
 rerun all 20 texture test builds. Inspect the latest compiler diagnostics:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 LOG=build/texture-rhi/verify-logs/build.log
 sed -n '/===== aiverse_editor =====/,$p' "$LOG" |
   grep -nE -B 6 -A 12 'error:|fatal error:|Undefined symbols|ld:|FAILED:' |
@@ -9142,7 +9142,7 @@ unfinished rebase and must be left untouched.
 
 **Observed real macOS result at prior HEAD:** user supplied the end of
 `build/texture-rhi/verify-logs/build.log` from isolated Mac Studio worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`.
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`.
 `aiverse_editor` failed building `engine/gfx/metal/GfxMetal.mm.o`
 on Clang errors at lines 654 and 723:
 `no known instance method for selector
@@ -9178,7 +9178,7 @@ this environment. No fabricated GPU or CI acceptance.
 **Next exact step:** in the existing separate Mac Studio worktree
 (not the primary repository, which is in an unrelated rebase):
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-rhi --target aiverse_editor --parallel 4
 # If it passes, rerun the focused verifier:
@@ -9197,7 +9197,7 @@ GL/Vulkan, Windows/mobile/WebGL2 support before marking PR ready.
 **Documentation commit:** `f07a31faddfbe58074169ffa358ef526d7c7bcaa`
 (`docs/texture-rhi.md`).
 **Worktree:** isolated Mac Studio checkout
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`;
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`;
 the original AIVERSE checkout remains in unrelated incomplete rebase.
 
 **Actual user-executed commands and output:**
@@ -9319,7 +9319,7 @@ WebGL2) remain independently unverified by this test.
 
 **Next exact action, in the isolated Mac Studio texture worktree:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/verify-texture-rhi.sh
 bash tools/verify-texture-rhi.sh --editor --metal --jobs 4
@@ -9396,7 +9396,7 @@ the next result.
 
 **Working branch/PR:** `feature/texture-rhi-unification` / Draft PR #21.
 **User test worktree:**
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`.
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`.
 The separate primary AIVERSE worktree has an unrelated interrupted
 rebase; no attempt to mutate it.
 
@@ -9465,7 +9465,7 @@ were added but CI jobs are not claimed passing.
 
 **Next concrete step:** in the Mac Studio isolated worktree:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/verify-texture-rhi.sh
 # The test target was already built in the old malformed-script run.
@@ -9528,7 +9528,7 @@ decomposed without a fresh instrumented run.
 
 **Next step:** Mac Studio isolated worktree:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-rhi --target aiverse_metal_texture_gpu_test --parallel 4
 ctest --test-dir build/texture-rhi --verbose --output-on-failure --no-tests=error -R '^metal_texture_gpu$'
@@ -9599,7 +9599,7 @@ validation for either new stage.
 
 **Next exact Mac Studio step:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-rhi --target aiverse_metal_texture_gpu_test --parallel 4
 ctest --test-dir build/texture-rhi --verbose --output-on-failure --no-tests=error -R '^metal_texture_gpu$'
@@ -9621,7 +9621,7 @@ This is the previously confirmed acceptance for **older uninstrumented**
 
 **Source checkpoint:** `5ade89b546ec861c54377c7fb1c110e4db9136c3`,
 Draft PR #21; user used Mac Studio isolated worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`.
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`.
 **Real user-reported native CTest result:**
 ```text
 1/1 Test #122: metal_texture_gpu ... Passed 1.53 sec
@@ -9777,7 +9777,7 @@ based on the earlier 10BH device results.
 **Next step in isolated Mac Studio worktree (original main
 worktree still has unrelated incomplete rebase):**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-rhi --target aiverse_metal_texture_gpu_test --parallel 4
 ctest --test-dir build/texture-rhi --verbose --output-on-failure --no-tests=error -R '^metal_texture_gpu$'
@@ -9908,7 +9908,7 @@ fixture that did not contain this code.
 
 **Next on Mac Studio, isolated worktree only:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-rhi --target aiverse_metal_texture_gpu_test --parallel 4
 ctest --test-dir build/texture-rhi --verbose --output-on-failure --no-tests=error -R '^metal_texture_gpu$'
@@ -10061,7 +10061,7 @@ claim this new stage passes based on Stage 10BL.
 
 **Next exact user-run command in isolated Mac Studio worktree:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-rhi -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_TEXTURE_METAL_GPU_TESTS=ON
 cmake --build build/texture-rhi --target aiverse_metal_texture_gpu_test --parallel 4
@@ -10212,7 +10212,7 @@ PR until the new on-device gate passes.
 
 **Next action, isolated Mac Studio texture worktree only:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-rhi --target aiverse_metal_texture_gpu_test --parallel 4
 ctest --test-dir build/texture-rhi --verbose --output-on-failure --no-tests=error -R '^metal_texture_gpu$'
@@ -10364,7 +10364,7 @@ Do not reuse the previous Stage 10BP PASS as 10BQ success.
 
 **Next exact command in isolated Mac Studio worktree:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-rhi -DAIVERSE_BUILD_TESTS=ON \
   -DAIVERSE_TEXTURE_METAL_GPU_TESTS=ON \
@@ -10394,7 +10394,7 @@ registered in the already-passing ordinary
 (also updated in `docs/texture-rhi.md`, commit
 `c6994149aa3729dbe11cf2553f40c4fff2118672`) are:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-icb-gpu -DAIVERSE_BUILD_TESTS=ON \
   -DAIVERSE_TEXTURE_METAL_GPU_TESTS=OFF \
@@ -10411,9 +10411,9 @@ recommendation; native compile/GPU test remains NOT RUN.
 ## Stage 10BR — 1/4-source GPU ICB Shader Graph resource ABI (2026-11-19)
 
 **Branch:** `feature/texture-rhi-unification`; **PR #21 remains Draft**.
-Primary `/Users/aleksandrfeer/Projects/AIVERSE` worktree has
+Primary `$HOME/Projects/AIVERSE` worktree has
 an unrelated unfinished rebase; do not operate there. Use isolated
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`.
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`.
 
 **Source commit:** `50969517f9fdd4a15b38103c378232459520d2a5`
 (`tests/render/metal_icb_graph_gpu.mm`).
@@ -10465,7 +10465,7 @@ Apple M3 Ultra virtual-texture fragment page-table 8/8 PASS
 **Next action — actual Mac Studio isolated test, NOT primary tree:**
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-icb-gpu -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_TEXTURE_METAL_GPU_TESTS=OFF -DAIVERSE_TEXTURE_METAL_ICB_GPU_TESTS=ON
@@ -10525,7 +10525,7 @@ build and both per-source-case pixel markers are observed.
 not primary AIVERSE checkout (unrelated unfinished rebase):
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-icb-gpu --target aiverse_metal_texture_icb_graph_gpu_test --parallel 4
@@ -10547,7 +10547,7 @@ Do not merge PR #21 until all required gates succeed.
 **Branch/PR:** `feature/texture-rhi-unification`, Draft PR #21.
 **Native user verification:** the user ran the repaired Stage 10BS
 source on Apple M3 Ultra in the isolated Mac Studio worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`.
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`.
 The verbose CTest reported
 `Test #122 metal_texture_icb_graph_gpu: Passed 1.06 sec`,
 **1/1 PASS, zero failures; total CTest real elapsed 1.07 sec**.
@@ -10635,7 +10635,7 @@ checkout with unrelated unfinished rebase):
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-renderer-graph-icb \
@@ -10830,7 +10830,7 @@ texture worktree ONLY, never primary AIVERSE with unfinished rebase):
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-graph-vt-icb \
@@ -11073,7 +11073,7 @@ was not modified by this stage.
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-graph-vt-seam \
@@ -11161,7 +11161,7 @@ not primary AIVERSE with unrelated unfinished rebase:**
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 cmake --build build/texture-graph-vt-seam \
@@ -11413,12 +11413,12 @@ Do not report Stage 10CB hardware PASS until the user
 supplies the actual successful Mac Studio log.
 
 **Exact next step on isolated Mac Studio texture worktree**
-(`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`,
+(`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`,
 NOT primary checkout with unrelated incomplete rebase):
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 cmake -S . -B build/texture-vt-bilinear-gpu \
@@ -11531,13 +11531,13 @@ changes after the 10CB fix or GPU PASS):
   the next concrete agent action.
 
 **Next exact agent step** (Mac Studio's isolated
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`
 worktree only; never touch unrelated in-progress rebase
 in the primary AIVERSE checkout):
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 
@@ -11725,7 +11725,7 @@ new native verification log.**
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash tools/texture-rhi-final-verify.sh --jobs 4
@@ -11828,7 +11828,7 @@ has an unrelated unresolved rebase):
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/texture-rhi-final-verify.sh
@@ -11930,7 +11930,7 @@ per-feature Metal GPU tests.
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/texture-rhi-final-verify.sh
@@ -11964,7 +11964,7 @@ Keep Draft PR #21 and GPU ICB default OFF.
 **Actual user's Mac Studio failure:** after fetching the latest
 feature branch and fast-forwarding local checkout
 `67cd9a421..954ed5a8d` in
-`/Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819`,
+`$HOME/Projects/AIVERSE-texture-verify-20261119-150819`,
 `bash -n tools/texture-rhi-final-verify.sh` returned successfully.
 The one-shot suite exited **before configure/build/CTest** with
 `FAIL: refusing another local branch: verify-texture-rhi-20261119-150819`.
@@ -12020,7 +12020,7 @@ this bounded runner repair.
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/texture-rhi-final-verify.sh
@@ -12185,7 +12185,7 @@ primary checkout):
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/texture-rhi-final-verify.sh
@@ -12240,7 +12240,7 @@ native_metal_gpu_tests=7
 full_engine=0
 result=PASS
 PASS: all 21 portable texture/graph and 7 native Metal GPU tests
-Logs: /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819/build/texture-final-logs
+Logs: $HOME/Projects/AIVERSE-texture-verify-20261119-150819/build/texture-final-logs
 ```
 
 **What ran:** `tools/texture-rhi-final-verify.sh
@@ -12482,7 +12482,7 @@ the primary unfinished-rebase AIVERSE checkout):
 
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/verify-texture-rhi.sh
@@ -12533,7 +12533,7 @@ remains Draft until intentionally approved.
 **Reproduce from the user's Mac Studio without disturbing the primary unfinished rebase:**
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/texture-rhi-final-verify.sh
@@ -12692,7 +12692,7 @@ bash tools/texture-rhi-final-verify.sh --jobs 4 --full-engine
 **Next exact action:** finish remaining source fixes and validate CMake registration, compiler-backed canonical shaders, model material permutations and system package dependencies. Run the one-shot Mac Studio command in isolated worktree:
 ```bash
 set -euo pipefail
-cd /Users/aleksandrfeer/Projects/AIVERSE-texture-verify-20261119-150819
+cd $HOME/Projects/AIVERSE-texture-verify-20261119-150819
 git fetch origin feature/texture-rhi-unification
 git pull --ff-only origin feature/texture-rhi-unification
 bash -n tools/verify-texture-rhi.sh
@@ -12742,7 +12742,7 @@ Vulkan/GLES/WebGL/indexed-anisotropic GPU validation from these tests.
 Code `ed1a427a61960b02a658e1c46f29dc1ac4261ee7`, branch
 `codex/texture-completion`: 18 indexed mip/anisotropic GPU color probes
 plus 136 preserved bilinear probes PASS (7.28 s) through the unified runner,
-Debug build entirely on KINGSTON. Runtime/API/save formats unchanged.
+Debug build entirely on BUILD_VOLUME. Runtime/API/save formats unchanged.
 [Exact commands, limitations and next step](texture-rhi-indexed-metal-2026-11-20.md).
 Prior focused Linux/GLES/Vulkan CI remains queued; no CI PASS claimed.
 
@@ -12751,7 +12751,7 @@ Prior focused Linux/GLES/Vulkan CI remains queued; no CI PASS claimed.
 Code `a6d32f7b8eb02302eb0242ba656c1c7b52defe8b`: 1330 low-level GPU
 color probes and six shader/packer tests pass. New indexed Renderer3D
 fixture fails because unsupported ICB submission is attempted every frame;
-pixels still match direct rendering. Full build is in progress on KINGSTON.
+pixels still match direct rendering. Full build is in progress on BUILD_VOLUME.
 [Failure evidence and exact next action](texture-rhi-final-gates-2026-11-20.md).
 
 ## 2026-11-20 — indexed VT early admission fix
@@ -12768,7 +12768,7 @@ Runtime code `b17dba1a02066fd23d9764a5e07fbc16b9e27e63`: full Debug
 editor/test build and **300/300 registered CTests PASS**, 0 skipped/failures,
 949.78 s, including all eight serial Metal texture tests and 1330 canonical
 GPU color probes. Indexed ICB admission bug fixed; legacy ICB remains intact.
-All local build/cache/report output is on KINGSTON. PR #96 targets main.
+All local build/cache/report output is on BUILD_VOLUME. PR #96 targets main.
 [Final evidence, hashes and external CI/release boundary](texture-rhi-indexed-admission-fix-2026-11-20.md).
 Cross-backend runtime CI remains queued; Windows/macOS republish is due
 from the integrator per AGENTS §8. No unsupported parity/performance claims.

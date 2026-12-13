@@ -23,6 +23,7 @@
 // Presentation only: never feed into authoritative simulation.
 #pragma once
 #include "engine/data/Json.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -244,12 +245,7 @@ struct WindRig {
     float unitMetres() const { return std::ldexp(1.f, unitExponent - 20); }
 };
 
-inline uint64_t windHash(uint64_t v) {
-    v += 0x9e3779b97f4a7c15ull;
-    v = (v ^ (v >> 30)) * 0xbf58476d1ce4e5b9ull;
-    v = (v ^ (v >> 27)) * 0x94d049bb133111ebull;
-    return v ^ (v >> 31);
-}
+inline uint64_t windHash(uint64_t v) { return splitMix64(v); }
 
 // Resolve descriptors against a profile and library. Nodes must be listed
 // parents first. Depth >= kMaxLevels is clamped: deeper parts inherit the

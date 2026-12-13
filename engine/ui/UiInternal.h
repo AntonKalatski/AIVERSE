@@ -2,7 +2,7 @@
 #pragma once
 #include <RmlUi/Core/FontEngineInterface.h>
 #include <RmlUi/Core/RenderInterface.h>
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiCoverage.h"
 #endif
 
@@ -15,6 +15,7 @@
 
 #include "engine/gfx/Gfx.h"
 #include "engine/ui/UiSpareBuffers.h"
+#include "engine/ui/UiLayer.h"
 
 namespace aiverse::ui {
 
@@ -30,7 +31,7 @@ public:
     bool setLinear(bool on);
     bool linear() const { return linear_; }
     uint32_t draws() const { return draws_; }   // geometry drawn since beginFrame
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     void setMarkupCoverage(markup::UiCoverage* coverage) noexcept { markupCoverage_=coverage; }
 #endif
     using ImageSource = std::function<bool(const std::string& path, int& w, int& h, std::vector<unsigned char>& rgba)>;
@@ -70,7 +71,7 @@ private:
     gfx::ShaderHandle linShader_;
     gfx::PipelineHandle linPipeline_;
     bool linear_ = false;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markup::UiCoverage* markupCoverage_=nullptr; // synchronous render only
 #endif
     uint32_t draws_ = 0;
@@ -98,6 +99,15 @@ public:
     UiFontEngine();
     ~UiFontEngine() override;
     bool addFont(std::string data, const std::string& family, Rml::Style::FontStyle style, Rml::Style::FontWeight weight);
+    // A font used only for code points the requested face lacks (per-glyph fallback). `source`
+    // de-duplicates; adding drops cached faces so text re-measures with the new glyphs.
+    bool addFallbackFont(std::string data, const std::string& source);
+    bool hasFallbackFont(const std::string& source) const;
+    // A fallback font read only when some text needs a code point no loaded font has: the fonts of
+    // the game's other languages, so the language picker draws every language's own name without
+    // keeping every CJK font in memory on screens that never show it.
+    void addLazyFallbackFont(const std::string& source, std::function<bool(std::string&)> load);
+    bool loadPendingFonts();   // true when a font was loaded
 
     bool LoadFontFace(const Rml::String& file_name, int face_index, bool fallback_face, Rml::Style::FontWeight weight) override;
     bool LoadFontFace(Rml::Span<const Rml::byte> data, int face_index, const Rml::String& family, Rml::Style::FontStyle style,
@@ -118,6 +128,10 @@ public:
 private:
     std::vector<std::unique_ptr<File>> files_;
     std::vector<std::unique_ptr<Face>> faces_;
+    std::vector<std::pair<std::string, std::function<bool(std::string&)>>> pendingFonts_;
 };
+
+// Text that overflows its box or is clipped, for every visible document (UiTextFit.cpp).
+std::vector<UiLayer::TextOverflow> collectTextOverflows(Rml::Context& context);
 
 } // namespace aiverse::ui

@@ -12,7 +12,7 @@ void Driving::setup(Simulation&,GameHost& m,const Json& rulesJson){
         throw std::runtime_error("rules.driving: add driving (or auto) to packaging.engineModules");
 }
 void Driving::loadMap(Simulation&,const Json&,const Json&){}
-bool Driving::command(Simulation&,const Command& cmd){return cmd.type==kCmdTopDownEnter;}
+bool Driving::command(Simulation&,const Command& cmd){return cmd.type==kCmdDirectControlEnter;}
 void Driving::tick(Simulation&){}
 void Driving::hash(Simulation&,Hasher&) const{}
 void Driving::io(Simulation&,Archive&){}

@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
     Start 556: studio_metal_lighting
 1/2 Test #556: studio_metal_lighting ............   Passed    9.44 sec
     Start 567: studio_fps_lighting_document

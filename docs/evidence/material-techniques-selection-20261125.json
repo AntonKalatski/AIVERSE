@@ -3,12 +3,12 @@
   "argv": [
     "/usr/local/bin/ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125",
+    "$BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125",
     "-R",
     "^model_batching_policy$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/material-techniques-selection-20261125.log.txt",
-  "sha256": "2ea6841fed321d0f686b6ba9d4f59f0b3cdad375174af871889c09f4475c6570"
+  "sha256": "b09882768c1489207efe24b5c6ffac82dcfccb9c56bca1fc8120de878472296b"
 }

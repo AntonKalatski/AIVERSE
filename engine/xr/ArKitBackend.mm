@@ -1,0 +1,187 @@
+// AIVERSE XR · ARKit backend for iOS (roadmap xr-ar, stage X8). Built only with CMake AIVERSE_ARKIT=ON (iOS; links
+// ARKit.framework). The app's Info.plist needs NSCameraUsageDescription; keep "arkit" out of
+// UIRequiredDeviceCapabilities so devices without ARKit still install (makeNativeArBackend then returns nullptr).
+//
+// Poses, plane outlines and light go through engine/xr/ArNativeMapping.h (tested on Linux); here only the SDK calls.
+// The session is polled (ARSession.currentFrame), no delegate. The camera image is render-stage work.
+//
+// GPU-TWIN: exempt — SDK glue: a handful of planes and anchors per frame, no bulk computation.
+#include "engine/xr/ArNativeBackend.h"
+#include "engine/xr/ArNativeMapping.h"
+
+#import <ARKit/ARKit.h>
+#import <UIKit/UIKit.h>
+
+#include <map>
+#include <string>
+#include <vector>
+
+#if !__has_feature(objc_arc)
+#error "ArKitBackend.mm needs ARC (-fobjc-arc)"
+#endif
+
+namespace aiverse::xr {
+namespace {
+
+XrPose poseOf(const simd_float4x4& t) {
+    float m[16];
+    for (int c = 0; c < 4; ++c)
+        for (int r = 0; r < 4; ++r) m[c * 4 + r] = t.columns[c][r];
+    return arPoseFromColumnMajor(m);
+}
+simd_float4x4 transformOf(const XrPose& p) {
+    float m[16];
+    arPoseToColumnMajor(p, m);
+    simd_float4x4 t;
+    for (int c = 0; c < 4; ++c) t.columns[c] = simd_make_float4(m[c * 4], m[c * 4 + 1], m[c * 4 + 2], m[c * 4 + 3]);
+    return t;
+}
+
+// Quarter turns counter-clockwise from ARKit's sensor frame (landscape right) to the interface orientation.
+int interfaceQuarterTurns() {
+    UIInterfaceOrientation o = UIInterfaceOrientationPortrait;
+    for (UIScene* scene in UIApplication.sharedApplication.connectedScenes)
+        if ([scene isKindOfClass:[UIWindowScene class]]) { o = ((UIWindowScene*)scene).interfaceOrientation; break; }
+    switch (o) {
+    case UIInterfaceOrientationLandscapeRight: return 0;
+    case UIInterfaceOrientationLandscapeLeft: return 2;
+    case UIInterfaceOrientationPortraitUpsideDown: return 3;
+    default: return 1;
+    }
+}
+
+ArTracking trackingOf(ARTrackingState s) {
+    switch (s) {
+    case ARTrackingStateNormal: return ArTracking::Tracking;
+    case ARTrackingStateLimited: return ArTracking::Limited;
+    default: return ArTracking::NotTracking;
+    }
+}
+
+class ArKitBackend final : public ArBackend {
+public:
+    ~ArKitBackend() override { stop(); }
+    const char* name() const override { return "arkit"; }
+
+    bool start(const ArSessionConfig& config) override {
+        stop();
+        if (!ARWorldTrackingConfiguration.isSupported) return false;
+        ARWorldTrackingConfiguration* cfg = [ARWorldTrackingConfiguration new];
+        ARPlaneDetection planes = ARPlaneDetectionNone;
+        if (config.planesHorizontal) planes |= ARPlaneDetectionHorizontal;
+        if (config.planesVertical) planes |= ARPlaneDetectionVertical;
+        cfg.planeDetection = planes;
+        cfg.lightEstimationEnabled = config.lightEstimate;
+        if (config.depth && [ARWorldTrackingConfiguration supportsFrameSemantics:ARFrameSemanticSceneDepth])
+            cfg.frameSemantics = ARFrameSemanticSceneDepth;
+        session_ = [ARSession new];
+        [session_ runWithConfiguration:cfg options:ARSessionRunOptionResetTracking | ARSessionRunOptionRemoveExistingAnchors];
+        return true;
+    }
+
+    void stop() override {
+        if (!session_) return;
+        [session_ pause];
+        session_ = nil;
+        planeIds_.clear();
+        anchors_.clear();
+        lastTimestamp_ = -1;
+    }
+
+    bool poll(double time, ArFrame& out) override {
+        if (!session_) return false;
+        ARFrame* frame = session_.currentFrame;
+        if (!frame || frame.timestamp == lastTimestamp_) return false;
+        lastTimestamp_ = frame.timestamp;
+
+        out = {};
+        out.time = time;
+        ARCamera* camera = frame.camera;
+        out.tracking = trackingOf(camera.trackingState);
+        out.camera = arDisplayOrientedCamera(poseOf(camera.transform), interfaceQuarterTurns());
+        out.camera.valid = camera.trackingState == ARTrackingStateNormal;
+
+        for (ARAnchor* anchor in frame.anchors) {
+            if ([anchor isKindOfClass:[ARPlaneAnchor class]]) {
+                out.planes.push_back(planeOf((ARPlaneAnchor*)anchor));
+                continue;
+            }
+            for (const auto& [anchorId, ours] : anchors_) {
+                if (![ours.identifier isEqual:anchor.identifier]) continue;
+                ArAnchorState a;
+                a.id = anchorId;
+                a.pose = poseOf(anchor.transform);
+                a.tracking = out.tracking;
+                if ([anchor conformsToProtocol:@protocol(ARTrackable)] && !((id<ARTrackable>)anchor).isTracked)
+                    a.tracking = ArTracking::Limited;
+                out.anchors.push_back(a);
+            }
+        }
+
+        if (ARLightEstimate* light = frame.lightEstimate)
+            out.light = arLightFromArKit(float(light.ambientIntensity), float(light.ambientColorTemperature));
+        return true;
+    }
+
+    std::uint64_t createAnchor(const XrPose& pose, std::uint64_t) override {
+        if (!session_) return 0;
+        ARAnchor* anchor = [[ARAnchor alloc] initWithTransform:transformOf(pose)];
+        [session_ addAnchor:anchor];
+        const std::uint64_t id = nextAnchorId_++;
+        anchors_[id] = anchor;
+        return id;
+    }
+
+    void destroyAnchor(std::uint64_t id) override {
+        auto it = anchors_.find(id);
+        if (it == anchors_.end()) return;
+        if (session_) [session_ removeAnchor:it->second];
+        anchors_.erase(it);
+    }
+
+private:
+    ArPlaneState planeOf(ARPlaneAnchor* plane) {
+        std::string key = plane.identifier.UUIDString.UTF8String;
+        auto [it, added] = planeIds_.try_emplace(key, nextPlaneId_);
+        if (added) ++nextPlaneId_;
+        ArPlaneKind kind = plane.alignment == ARPlaneAnchorAlignmentVertical ? ArPlaneKind::Vertical : ArPlaneKind::HorizontalUp;
+        if (@available(iOS 12.0, *))
+            if (plane.classification == ARPlaneClassificationCeiling) kind = ArPlaneKind::HorizontalDown;
+        float ex = 0, ez = 0;
+        if (@available(iOS 16.0, *)) { ex = plane.planeExtent.width; ez = plane.planeExtent.height; }
+        else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            ex = plane.extent.x; ez = plane.extent.z;
+#pragma clang diagnostic pop
+        }
+        ARPlaneGeometry* g = plane.geometry;
+        const int n = std::min<int>(int(g.boundaryVertexCount), 64);
+        xz_.resize(std::size_t(n) * 2);
+        for (int i = 0; i < n; ++i) { xz_[2 * i] = g.boundaryVertices[i][0]; xz_[2 * i + 1] = g.boundaryVertices[i][2]; }
+        const simd_float3 c = plane.center;
+        return arPlaneFromNative(it->second, kind, poseOf(plane.transform), xz_.data(), n, ex, ez, {c[0], c[1], c[2]},
+                                 ArTracking::Tracking);
+    }
+
+    ARSession* session_ = nil;
+    NSTimeInterval lastTimestamp_ = -1;
+    std::map<std::string, std::uint64_t> planeIds_;
+    std::map<std::uint64_t, ARAnchor*> anchors_;
+    std::vector<float> xz_;
+    std::uint64_t nextPlaneId_ = 1, nextAnchorId_ = 1;
+};
+
+} // namespace
+
+std::unique_ptr<ArBackend> makeNativeArBackend(std::string* why) {
+    if (!ARWorldTrackingConfiguration.isSupported) {
+        if (why) *why = "this device does not support ARKit world tracking";
+        return nullptr;
+    }
+    return std::make_unique<ArKitBackend>();
+}
+
+void nativeArSetDisplay(ArBackend&, int, int, int) {}   // ARKit: the interface orientation is read every frame
+
+} // namespace aiverse::xr

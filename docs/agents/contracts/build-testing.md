@@ -29,9 +29,18 @@ Environment knobs: `AIVERSE_CONTENT` (content root), `AIVERSE_GFX=vulkan|gl` (RH
 (null: real audio thread without hardware), `AIVERSE_AUDIO_CAPTURE=mix.wav` (record what was played),
 `AIVERSE_SCREENSHOT`, `AIVERSE_EXIT_AFTER_FRAMES`, `AIVERSE_SPLASH=off|full` (loading screen; default: full splash, only the loading time with `--map`), `AIVERSE_FAST_FORWARD=seconds`
 (bots play that long before the first frame), `AIVERSE_SCRIPT_LOG=1` (client: script log lines `[script] t=<tick> ...` on stdout, as
-`aiverse_headless` prints them), `AIVERSE_BACKGROUND=1` (macOS: the client runs without a Dock icon, never activates or
-takes focus, and its window renders off every screen; `AIVERSE_SCREENSHOT` works, there is no mouse / keyboard input;
-use it for agent and CI runs on a Mac someone is working at).
+`aiverse_headless` prints them), `AIVERSE_NO_FOCUS=1` (macOS, Windows, Linux: the client / Studio window opens and
+stays visible but never activates itself, so the person at the computer keeps keyboard focus; a click on it activates
+it as usual; window modes maximized / fullscreen are not applied), `AIVERSE_BACKGROUND=1` (stricter: never activates,
+not even on a click; macOS: no Dock icon and the window renders off every screen; `AIVERSE_SCREENSHOT` works, there is
+no mouse / keyboard input).
+
+**Agent runs never take focus (owner rule 2026-12-12, 4.1.0).** Every game, client, tool or Studio window an agent
+starts on a Mac or a Windows PC (tests, smoke runs, screenshots, MARKUP, play tests) runs with `AIVERSE_NO_FOCUS=1` or
+`AIVERSE_BACKGROUND=1`. CTest registrations (the end of `CMakeLists.txt`), `run-tests.sh`, `tools/renderbench/run.py`
+and the Studio that `aiversemcp` starts set it by default; Studio `--no-focus` / `--background` set it for Studio and
+every game it runs. On macOS start bundles with `open -g`, never plain `open -a`. A new launcher sets it as well. Code:
+`engine/platform/WindowPresence.h`; docs: [game format](../../game-format.md#gamejson).
 
 A change is done when: it builds without warnings on gcc/clang (`-Wall -Wextra`), tests pass, the
 headless matches still finish, visual changes were checked on a screenshot, Metal code paths that
@@ -97,6 +106,9 @@ Resolve the owner-designated external build volume privately from local configur
 Use `$BUILD_VOLUME` for its mount point and `$BUILD_ROOT` for the build directory on it.
 Keep actual values out of tracked files, shared commands and logs. Use compiler path mapping
 and relative output names to keep local paths out of distributable builds.
+Repository scripts resolve the volume with `tools/env/build_volume.sh` (`.py` for Python):
+`$BUILD_VOLUME`, then the first line of `~/.config/aiverse/build-volume`, then the only mounted
+volume under `/Volumes` that holds `AIVERSE-builds/`. Never hard-code a drive name in a script.
 
 - Use `$BUILD_ROOT/<worktree-or-task>/<configuration>` for
   CMake build trees, compiler intermediates, test reports, logs, packages and archives.
@@ -210,8 +222,13 @@ Ambient fill stays separate. Keep zero-default compatibility, HDR depth clipping
   сборке, а вызовы только из скриптов, динамические пути, `city-client`,
   `strata` и `runtime-autolod` требуют явного имени. Не утверждайте, что
   автоматический анализ доказывает полное отсутствие использования модуля.
+- С 4.1.0 проект без `packaging.engineModules` собирается как `["auto"]`
+  (решение пользователя 2026-12-12, `docs/build-size.md`), `["all"]` — все
+  модули. Поэтому новый необязательный модуль обязан распознаваться `auto`
+  консервативно (данные, которые его требуют, включают его), иначе проекты
+  без списка потеряют его молча.
 - Для нового необязательного модуля оставляйте историческое поведение по
-  умолчанию, проводите выбор через `tools/aiversebuild/main.cpp` на все
+  умолчанию в CMake, проводите выбор через `tools/aiversebuild/main.cpp` на все
   целевые платформы, включая Android, удаляйте из сборки его исходники и
   зависимости, и обеспечивайте понятную ошибку или безопасный fallback при
   попытке использовать отключённую возможность. Не ломайте hosted client
@@ -239,10 +256,13 @@ Ambient fill stays separate. Keep zero-default compatibility, HDR depth clipping
 - Web Release собирается с `-Oz` и LTO (`AIVERSE_WEB_OPTIMIZE_SIZE`, ON по
   умолчанию). Сравнивайте размеры только между сборками с одинаковым
   значением этой опции.
-- Проверено с Emscripten 3.1.50 (LLVM 18, binaryen 116): `wasm-opt -O3`
-  падал по переполнению стека в рабочих потоках binaryen; линковка проходит
-  с `BINARYEN_CORES=1` и `ulimit -s 8000000`. С emsdk-сборкой binaryen не
-  проверялось.
+- Версия Emscripten одна: `platform/web/emscripten-version.txt` (сейчас
+  6.0.13, её же ставят все workflow). `platform/cmake/WebToolchain.cmake`
+  при конфигурации останавливает сборку с другой мажорной версией и
+  печатает команду установки; другая минорная версия даёт предупреждение.
+  С 3.1.x линковка падает на `_emscripten_run_callback_on_thread`, а
+  страница — на `timeout_high is not defined`. Меняя версию, меняйте файл
+  и все `setup-emsdk` в `.github/workflows/` одним коммитом.
 
 Текущий контракт, список модулей и ограничения `auto`: `docs/overview.md`
 и `docs/agent-handoffs/client-binary-module-selection-2026-11-21.md`.

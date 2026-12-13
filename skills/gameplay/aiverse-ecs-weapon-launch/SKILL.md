@@ -41,7 +41,7 @@ Read `AGENTS.md`, `docs/ecs-mechanic-composition.md`,
 6. Public link target: `AIVERSE::lib_ecs_weapon_launch` from the native
    project. This depends on `AIVERSE::lib_ecs_impact_damage`, the shared
    projectile flight policy and collision-world APIs.
-7. Verification: `ecs_cross_genre_weapon_pipeline_test` must pass for
+7. Verification: `ecs_cross_host_weapon_pipeline_test` must pass for
    shooter/artillery hosts with identical checksum, ammo, spawn ID, impact,
    hitpoints, COW snapshot and replay. Also run the individual projectile
    flight/damage tests and relevant legacy RTS/FPS tests.

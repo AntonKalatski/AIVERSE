@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Real native GPU regression: river bend, camera invariance, current advection.
-Usage: python3 verify_nereid_flow.py /absolute/renderbench /KINGSTON/output
+Usage: python3 verify_nereid_flow.py /absolute/renderbench $BUILD_VOLUME/output
 Run separately for Metal and desktop GL; requires an unlocked native GPU session.
 No engine/save mutation and no claim of whole-scene GPU performance.
 """

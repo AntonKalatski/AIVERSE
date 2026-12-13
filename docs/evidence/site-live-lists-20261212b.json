@@ -1,0 +1,11 @@
+{
+  "sha": "7402ee9226f46e557ac2a16499e68e2fe2f9c8f3",
+  "argv": [
+    "bash",
+    "-c",
+    "set -o pipefail; python3 tools/site/build.py check && python3 tools/site/build.py build --out build/site-live | sed \"s#^$PWD/##\" && node tests/site_live_parity.mjs build/site-live"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-live-lists-20261212b.log.txt",
+  "sha256": "896b21d299275d01751b50eeff8da3f9b70774fcb460198891c05de2cf9d82dc"
+}

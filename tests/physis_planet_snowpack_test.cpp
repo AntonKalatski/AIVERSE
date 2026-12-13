@@ -1,4 +1,4 @@
-// Native canonical CubeSphere / ECS / persistence fixture.
+// Native canonical spatial::CubeSphere / ECS / persistence fixture.
 #include "engine/world/PhysisPlanetSnowIntegration.h"
 #include "engine/world/TerraWeavePlanetSnowBridge.h"
 #include "engine/world/TerraWeavePlanetSnowSurface.h"
@@ -52,8 +52,8 @@ static void transportCase(const game::Surface& surface,int donorCell,int receive
     const World snapshot=world;
     auto weather=[&](const World&,const PlanetSnowSite& site,uint64_t tick,PlanetSnowWeather& out){
         out.key=site.key;out.climateTick=tick;out.temperature=Fixed::fromInt(-5);
-        if(site.key==donor)out.wind=game::sphereTangentToward(site.up,surface.cellDir(receiverCell))*25_fx;
-        if(site.key==receiver)out.wind=game::sphereTangentToward(site.up,surface.cellDir(thirdCell))*25_fx;
+        if(site.key==donor)out.wind=spatial::sphereTangentToward(site.up,surface.cellDir(receiverCell))*25_fx;
+        if(site.key==receiver)out.wind=spatial::sphereTangentToward(site.up,surface.cellDir(thirdCell))*25_fx;
         return true;
     };
     auto bad=[&](const World& w,const PlanetSnowSite& site,uint64_t tick,PlanetSnowWeather& out){

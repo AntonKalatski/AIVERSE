@@ -15,5 +15,5 @@
     "No Windows/Vulkan acceptance"
   ],
   "pinned_files": 16,
-  "publish_copy": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/site-demos/material-effects"
+  "publish_copy": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/site-demos/material-effects"
 }

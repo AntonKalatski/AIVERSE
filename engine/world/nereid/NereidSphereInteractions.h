@@ -1,4 +1,4 @@
-// AIVERSE NEREID -- entry / exit / switch / surface-wake events for sphere water (planet seas), any genre.
+// AIVERSE NEREID -- entry / exit / switch / surface-wake events for sphere water (planet seas), any game.
 // The same WaterInteraction components and output as plane water (NereidInteractions.h); positions are on the
 // sphere surface, wakes measure the 3D distance moved. Schedule after addSphereWaterSamplingSystem.
 #pragma once

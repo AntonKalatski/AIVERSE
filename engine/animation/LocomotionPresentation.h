@@ -1,4 +1,4 @@
-// Presentation locomotion helpers for any rigged character (no genre, no gameplay authority):
+// Presentation locomotion helpers for any rigged character (no game-specific, no gameplay authority):
 //  * RootMotionRoute: a looping script of graph states ("walk 2 s", "stop", "idle", "turn")
 //    whose host transform advances by the ROOT MOTION of the matching clip (extractClipRootDelta),
 //    while the AnimationGraph plays the in-place variants and crossfades between them.

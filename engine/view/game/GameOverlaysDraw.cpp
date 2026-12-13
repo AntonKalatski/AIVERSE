@@ -855,7 +855,7 @@ void GameOverlays::flush(Renderer3D& r) {
     const gfx::BufferHandle buffer=vb_;
     const bool prepared=preparingFrame_;
     if(prepared)dev_->updateBuffer(buffer,snapshot->data(),bytes);
-    r.drawCustom([snapshot,commands=std::move(commands),vp,buffer,bytes,prepared](gfx::Device& dev) {
+    r.queueSunVsmGameplayOverlay([snapshot,commands=std::move(commands),vp,buffer,bytes,prepared](gfx::Device& dev) {
         if(!prepared)dev.updateBuffer(buffer,snapshot->data(),bytes);
         for(const auto& cmd:commands) {
             dev.setPipeline(cmd.pipe);

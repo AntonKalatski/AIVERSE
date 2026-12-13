@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-12-studio-plugin-slots",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Плагины Studio меняют встроенные окна",
+  "summary": "Плагины теперь добавляют свои разделы в Inspector, Hierarchy, Assets, панель Scene и строку состояния, а также оборачивают, заменяют или скрывают встроенные части и целые окна.",
+  "body": [
+    "У встроенных окон появились именованные места для плагинов: под именем объекта и после компонентов в Inspector, в панели инструментов и строках Hierarchy, в панели Assets и Scene, слева и справа в строке состояния. Список мест и их данных опубликован как часть API плагинов.",
+    "Доверенный плагин может обернуть, заменить или скрыть карточку компонента, кнопку добавления компонента, панель Hierarchy, строку состояния или любое встроенное окно целиком. Ошибка в коде плагина возвращает исходное содержимое, а Plugin Manager изменить нельзя, чтобы плагин всегда можно было отключить. Плагин в песочнице показывает свой фрейм в Inspector и строке состояния и может скрывать встроенные части."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты порядка обёрток, правил замены и скрытия, защищённых частей, размещения каждого места в окнах и ограничений песочницы; Chromium: строка состояния показала раздел доверенного плагина и фрейм плагина в песочнице, окно Hierarchy было заменено плагином, сломанная обёртка вернула исходное окно, после отключения всё вернулось.",
+  "limits": "На Mac ещё не проверено. Подписанный каталог — следующий этап.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": null,
+  "media": [],
+  "links": [{"title": "Plugins", "href": "docs/plugins.md"}],
+  "author": "studio",
+  "titleEn": "Studio plugins change built-in windows",
+  "summaryEn": "Plugins now add their own sections to the Inspector, Hierarchy, Assets, the Scene toolbar and the status bar, and wrap, replace or hide built-in parts and whole windows.",
+  "bodyEn": [
+    "Built-in windows have named places for plugins: under the entity name and after the components in the Inspector, in the Hierarchy toolbar and rows, in the Assets and Scene toolbars, and on both sides of the status bar. The list of places and their data is published as part of the plugin API.",
+    "A trusted plugin can wrap, replace or hide a component card, the Add component control, the Hierarchy toolbar, the status bar or any built-in window. An error in plugin code brings back the original content, and Plugin Manager cannot be changed, so a plugin can always be turned off. A sandboxed plugin shows its own frame in the Inspector and the status bar and can hide built-in parts."
+  ],
+  "verifiedEn": "Linux: tests of wrap order, replace and hide rules, protected parts, placement of every place in the windows and sandbox limits; Chromium: the status bar showed a trusted plugin's section and a sandboxed plugin's frame, the Hierarchy window was replaced by a plugin, a broken wrap fell back to the original window, and everything came back after the plugins stopped.",
+  "limitsEn": "Not yet checked on Mac. The signed catalog is next."
+}

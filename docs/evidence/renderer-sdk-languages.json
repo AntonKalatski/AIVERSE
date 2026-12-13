@@ -3,9 +3,9 @@
   "argv": [
     "/usr/bin/python3",
     "tests/render_sdk/languages.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/renderer-sdk-20261125/sdk/render/libaiverse_render.dylib",
+    "$BUILD_VOLUME/AIVERSE-builds/renderer-sdk-20261125/sdk/render/libaiverse_render.dylib",
     "--work",
-    "/Volumes/KINGSTON/AIVERSE-builds/renderer-sdk-20261125/tmp"
+    "$BUILD_VOLUME/AIVERSE-builds/renderer-sdk-20261125/tmp"
   ],
   "exit_code": 0,
   "log": "docs/evidence/renderer-sdk-languages.log.txt",

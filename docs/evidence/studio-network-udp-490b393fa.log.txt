@@ -4,9 +4,9 @@
 2026-11-25 22:58:45.084 AiverseStudioHTML5[7478:81490855] [studio-web] JS: CROSS networkplayproof HOST_STARTED
 2026-11-25 22:58:53.269 AiverseStudioHTML5[7478:81490855] [studio-web] JS: CROSS networkplayproof READY_FOR_CAPTURE
 COMMAND    PID          USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-AiverseGa 7955 aleksandrfeer    3u  IPv6 0x3d41e73c123585da      0t0  UDP *:27100
+AiverseGa 7955 user             3u  IPv6 0x3d41e73c123585da      0t0  UDP *:27100
 COMMAND    PID          USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-AiverseGa 8091 aleksandrfeer    3u  IPv4 0xd8ad973ad48e7507      0t0  UDP *:58606
+AiverseGa 8091 user             3u  IPv4 0xd8ad973ad48e7507      0t0  UDP *:58606
 AIVERSE FPS
 Health: 100 Ammo: 30 / 120 Server tick: 849
 Assault rifle

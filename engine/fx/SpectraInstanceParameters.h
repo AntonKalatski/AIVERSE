@@ -1,6 +1,6 @@
 // SpectraFX graph-v2 named live instance scalar parameters.
 // Pure metadata: slot bindings are validated once and never interpreted in
-// the per-particle hot path. No ECS ownership, RHI, or genre assumptions.
+// the per-particle hot path. No ECS ownership, RHI, or game assumptions.
 #pragma once
 #include "engine/data/Json.h"
 #include <array>

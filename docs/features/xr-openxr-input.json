@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "id": "xr-openxr-input",
+  "owner": "xr",
+  "changed_paths": [
+    "AGENTS.md",
+    "CMakeLists.txt",
+    "docs/agents/xr.md",
+    "docs/enhanced-input.md",
+    "engine/render/OpenXrStereo.cpp",
+    "engine/render/OpenXrStereo.h",
+    "engine/xr/OpenXrBindings.h",
+    "engine/xr/OpenXrInput.cpp",
+    "engine/xr/OpenXrInput.h",
+    "tests/xr/openxr_input_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage X2: OpenXR action set, profile bindings, hand joints, vibration, OpenXrStereo integration. Android host is X2b.",
+      "evidence": [
+        "engine/xr/OpenXrInput.cpp",
+        "engine/render/OpenXrStereo.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Host samples and submits to the canonical XrInput; one bindings table; poses stay presentation; stereo survives an input failure. GPU-TWIN exempt (runtime queries).",
+      "evidence": [
+        "docs/agents/xr.md",
+        "engine/xr/OpenXrBindings.h"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "OpenXrInput and OpenXrStereo::attachInput/input public; no shipped app consumer yet.",
+      "evidence": [
+        "engine/xr/OpenXrInput.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-input skill covers XR controls; XR skill aiverse-xr comes with stage X10.",
+      "evidence": [
+        "skills/ui/aiverse-input/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Runtime input host; nothing to author in this stage (XR MCP tools in X10).",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio surface for the runtime host; Studio XR panels in X10.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No ECS components.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Bindings are static data; user rebinding stays in InputFlow assets.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Per frame ~20 action state queries per hand, 4 space locates, 2 joint locates; no headset measurement.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux + Monado headless live run; Windows only MinGW syntax check; Android host pending; no headset.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Khronos OpenXR loader, only behind AIVERSE_OPENXR (OFF) and the optional test target.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Presentation input; servers do not open XR sessions.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs snippet; sample scene in X11.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_openxr_input at 6fa2c570 on Linux GCC -Werror -pedantic against Monado 21 headless: table checks, 5 core profiles accepted by the runtime, lifecycle to READY. Focused sync path and real devices NOT RUN.",
+      "evidence": [
+        "docs/evidence/xr-openxr-input-x2-linux-monado.json",
+        "tests/xr/openxr_input_tests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X2 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md XR section and docs/agents/xr.md.",
+      "evidence": [
+        "docs/enhanced-input.md",
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-openxr-input-x2-linux-monado.json"
+  ]
+}

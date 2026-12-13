@@ -12,6 +12,7 @@
 // Vertex / index buffers addressed by the instance records are made resident with
 // Device::useComputeBuffers before the dispatch.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "RtTraversalShaders.h"
 #include "RtGeometryShaders.h"
 
@@ -31,7 +32,7 @@ namespace aiverse::render::rtrefl {
 // LumaWeave lights at hits: AIVERSE_MSL_LUMAWEAVE_COMMON (struct LumaLight, lumaLightPoint, directUnshadowed) and
 // the PBR-reflected lumaPbrReflected of the LumaWeave Metal PBR kernel (its text, without buffers / kernel).
 // WebGL2 cannot execute hardware ray-query compute. Keep source APIs empty.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline std::string rtLumaMsl() { return {}; }
 inline std::string mslKernel(uint32_t) { return {}; }
 #else

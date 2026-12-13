@@ -11,6 +11,7 @@
 #include "engine/atlas/AtlasFormat.h"
 #include "tools/atlas/AtlasBuild.h"
 #include "engine/render/Animation.h"
+#include "engine/render/PrismaData.h"
 #include "engine/fx/ParticleSystem.h"
 #include "engine/fx/FxModelMesh.h"
 #include "engine/game/ScriptInternal.h"
@@ -1521,6 +1522,63 @@ TEST(lighting_quality_governor_no_gain_and_recovery_hysteresis) {
     weak.reset(2,2,1);
     run(weak,180,constant(68));
     CHECK(weak.netStepsDown()==3); // preserve the absolute FPS ladder
+
+    // A 90 Hz phone whose frames are quantized to two vsync intervals: 45 % at 22.2 ms, the rest at 33.3 ms. Each 2 s
+    // window's mean and slow share move at random (with a 16.5 ms best frame about half the windows are not "slow"),
+    // and the ladder gains nothing. The steps come back within 200 s and stay back; a lone bad window changes nothing.
+    // floorGain: frame times x (1 - gain) at the floor tiers; a raw LCG gives the same frames on every standard library.
+    auto quantized=[](unsigned seed, double fastMs, double slowMs, double floorGain=0) {
+        return [state=seed, fastMs, slowMs, floorGain](const QualityGovernor& g) mutable {
+            state=state*1664525u+1013904223u;
+            const double ms=(state>>8)%100<45 ? fastMs : slowMs;
+            return g.netStepsDown()==3 ? ms*(1-floorGain) : ms;
+        };
+    };
+    for (double best : {12.0, 16.5})
+        for (unsigned seed=1; seed<=4; ++seed) {
+            QualityGovernor noisy;
+            noisy.reset(2,2,1);
+            run(noisy,3,constant(best));
+            run(noisy,200,quantized(seed,22.2,33.3));
+            CHECK(noisy.stepsDown()==3 && noisy.stepsUp()==3 && noisy.netStepsDown()==0);
+            run(noisy,1.5,constant(45));
+            run(noisy,200,quantized(seed+10,22.2,33.3));
+            CHECK(noisy.stepsDown()==3 && noisy.netStepsDown()==0); // held: noise and one bad window are no change
+            // the same phone under the minimum after the restore (mean ~39 ms): steps down again within 8 s (+ a frame)
+            run(noisy,9,quantized(seed,33.3,44.4));
+            CHECK(noisy.stepsDown()==4);
+        }
+    // a real gain at the floor (20 % faster) keeps the steps on the same noisy phone
+    QualityGovernor gain;
+    gain.reset(2,2,1);
+    run(gain,3,constant(16.5));
+    run(gain,300,quantized(7,22.2,33.3,0.2));
+    CHECK(gain.stepsDown()==3 && gain.netStepsDown()==3);
+    // and a 15 % gain after an abrupt load onset, where the slow run's first window is half light frames
+    for (double warm : {4.9, 6.9}) {
+        QualityGovernor onset;
+        onset.reset(2,2,1);
+        run(onset,warm,constant(12));
+        run(onset,200,[](const QualityGovernor& g) { return g.netStepsDown()==3 ? 27*0.85 : 27.0; });
+        CHECK(onset.stepsDown()==3 && onset.netStepsDown()==3);
+    }
+    // a sustained workload change (18 % lighter, minimum still met) ends the hold after three windows
+    QualityGovernor lighter;
+    lighter.reset(2,2,1);
+    run(lighter,3,constant(12));
+    run(lighter,160,constant(27));
+    CHECK(lighter.stepsDown()==3 && lighter.netStepsDown()==0);
+    run(lighter,4.5,constant(22));
+    CHECK(lighter.stepsDown()==3);
+    run(lighter,4,constant(22));
+    CHECK(lighter.stepsDown()==4);
+    // no configured minimum: no no-gain restore, the relative ladder stays down
+    QualityGovernor noMin;
+    noMin.setMinFps(0.0f);
+    noMin.reset(2,2,1);
+    run(noMin,3,constant(12));
+    run(noMin,200,constant(27));
+    CHECK(noMin.stepsDown()==3 && noMin.netStepsDown()==3);
 }
 
 // #312: an absolute slow-frame bound (minimum 30 fps by default: a device slow from its first frame) and the
@@ -1669,6 +1727,70 @@ TEST(lighting_quality_governor_resolution) {
         g.setResolutionSteps(-1);
         CHECK(g.resolutionSteps() == 0);
     }
+}
+
+// The same frame-time governor manages VSM page work only when an actual
+// certified VSM host opts in. No default activation or separate timing controller.
+TEST(prisma_sun_shafts_offscreen_fade) {
+    // #477: on screen and near it full strength; far outside the frustum to the side it fades out; behind the camera
+    // near the view axis (top-down cameras, sun above and behind) it stays; continuous through 90 degrees (w -> 0).
+    CHECK(shaftsOffscreenFade(0.2f, -0.5f, 1.0f) == 1.0f);
+    CHECK(shaftsOffscreenFade(1.3f, 0.0f, 1.0f) == 1.0f);
+    CHECK(shaftsOffscreenFade(0.0f, 0.0f, 0.0f) == 1.0f);
+    const float mid = shaftsOffscreenFade(3.4f, 0.4f, 1.0f);
+    CHECK(mid > 0.05f && mid < 0.35f);
+    CHECK(shaftsOffscreenFade(5.2f, 0.0f, 1.0f) == 0.0f);
+    CHECK(shaftsOffscreenFade(0.4f, 0.3f, -0.9f) == 1.0f);
+    CHECK(shaftsOffscreenFade(1.0f, 0.0f, 1e-4f) == 0.0f && shaftsOffscreenFade(1.0f, 0.0f, -1e-4f) == 0.0f);
+    float last = 1.0f;
+    for (int i = 0; i <= 40; ++i) {   // monotone as the sun moves outward
+        const float v = shaftsOffscreenFade(1.0f + 0.15f * float(i), 0.0f, 1.0f);
+        CHECK(v <= last); last = v;
+    }
+}
+
+TEST(lighting_quality_governor_sun_vsm_budget) {
+    using render::QualityGovernor;
+    auto next = [](QualityGovernor& g,double ms,double limit) {
+        for(double t=0;t<limit;t+=ms/1000.0) if(g.update(ms/1000.0))return true;
+        return false;
+    };
+    QualityGovernor g;g.reset(3,3,2,32);
+    CHECK(g.managesSunVsmPageJobs()&&g.sunVsmPageJobs()==32);
+    CHECK(next(g,60,15)&&g.lights()==2&&g.shadows()==3&&g.sunVsmPageJobs()==32);
+    CHECK(next(g,60,15)&&g.shadows()==3&&g.sunVsmPageJobs()==16);
+    CHECK(g.sunVsmPageStepsDown()==1&&g.netNonVsmStepsDown()==1);
+    CHECK(next(g,60,15)&&g.shadows()==3&&g.sunVsmPageJobs()==8);
+    CHECK(g.sunVsmPageStepsDown()==2&&g.netNonVsmStepsDown()==1);
+    CHECK(next(g,60,15)&&g.shadows()==2&&g.sunVsmPageJobs()==8);
+    CHECK(next(g,16.7,100)&&g.shadows()==3&&g.sunVsmPageJobs()==8);
+    CHECK(next(g,16.7,150)&&g.sunVsmPageJobs()==16);
+    CHECK(next(g,16.7,200)&&g.sunVsmPageJobs()==32);
+    CHECK(next(g,16.7,350)&&g.lights()==3&&g.netStepsDown()==0);
+    CHECK(g.sunVsmPageStepsDown()==0&&g.netNonVsmStepsDown()==0);
+
+    // Nonstandard authored ceilings recover exactly, never above the host cap.
+    for(int cap:{9,12,16,17,25,32}){
+        QualityGovernor q;q.reset(3,2,-1,cap);
+        CHECK(next(q,60,15)&&q.sunVsmPageJobs()==(cap>16?16:8));
+        CHECK(next(q,16.7,100)&&q.sunVsmPageJobs()==cap&&q.netStepsDown()==0);
+    }
+    for(int cap:{0,1,7,8}){
+        QualityGovernor q;q.reset(3,2,-1,cap);
+        CHECK(next(q,60,15)&&q.shadows()==2&&q.sunVsmPageJobs()==cap);
+    }
+    QualityGovernor locked;locked.reset(3,2,-1,32);locked.lock();
+    CHECK(!next(locked,60,60)&&locked.sunVsmPageJobs()==32);
+    QualityGovernor medium;medium.reset(2,2,-1,32);
+    CHECK(next(medium,60,15)&&medium.shadows()==1&&medium.sunVsmPageJobs()==32);
+    QualityGovernor legacy;legacy.reset(3,2);
+    CHECK(!legacy.managesSunVsmPageJobs()&&legacy.sunVsmPageJobs()==32);
+    CHECK(next(legacy,60,15)&&legacy.shadows()==2&&legacy.sunVsmPageStepsDown()==0);
+    g.reset(3,2,-1,999);
+    CHECK(g.sunVsmPageJobs()==32&&g.netStepsDown()==0);
+    g.reset(3,2);
+    CHECK(!g.managesSunVsmPageJobs()&&g.sunVsmPageJobs()==32);
+    CHECK(render::clampSunVsmPageJobs(-1)==0&&render::clampSunVsmPageJobs(999)==32);
 }
 
 // ---------------- Native plugins bridge, store and ads services (platforms agent) ----------------
@@ -2150,7 +2272,7 @@ TEST(fx_modules_simulate_bursts_limits_subs_collision_lights) {
 
 TEST(fx_unity_importer_output_is_valid) {
     // Runs tools/importers/unity_vfx on the synthetic Unity project and loads every effect it wrote.
-    if (std::system("python3 -c \"import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)\" > /dev/null 2>&1") != 0) {
+    if (!havePython38()) {
         std::printf("    (skipped: python3 not found)\n");
         return;
     }
@@ -2467,7 +2589,7 @@ TEST(fx_mesh_particles_from_model_files) {
 
 TEST(fx_unity_importer_all_modules_play) {
     // The synthetic project exercising every ParticleSystem module: imported effects parse and play.
-    if (std::system("python3 -c \"import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)\" > /dev/null 2>&1") != 0) {
+    if (!havePython38()) {
         std::printf("    (skipped: python3 not found)\n");
         return;
     }
@@ -2518,10 +2640,10 @@ TEST(fx_unity_importer_all_modules_play) {
 TEST(sphere_cells_and_dirs_round_trip) {
     using namespace aiverse::game;
     for (int N : {1, 4, 7, 16}) {
-        CubeSphere s(N);
+        spatial::CubeSphere s(N);
         int bad = 0;
         for (int id = 0; id < s.cellCount(); ++id) {
-            const SphereCell c = s.cell(id);
+            const spatial::SphereCell c = s.cell(id);
             if (s.cellId(c.face, c.x, c.y) != id) ++bad;
             const Vec3 d = s.cellCenterDir(id);
             if (fxAbs(d.length() - Fixed::fromInt(1)) > Fixed::fromRaw(8)) ++bad;
@@ -2538,7 +2660,7 @@ TEST(sphere_cells_and_dirs_round_trip) {
 TEST(sphere_neighbors_symmetric_and_adjacent) {
     using namespace aiverse::game;
     for (int N : {1, 2, 5, 8}) {
-        CubeSphere s(N);
+        spatial::CubeSphere s(N);
         int asym = 0, far = 0, cornerCells = 0, total = 0;
         const Fixed cellTurns = Fixed::fromRatio(1, 4 * N);
         for (int id = 0; id < s.cellCount(); ++id) {
@@ -2552,7 +2674,7 @@ TEST(sphere_neighbors_symmetric_and_adjacent) {
                 bool found = false;
                 for (int j = 0; j < kb; ++j) found |= back[j] == id;
                 if (!found || nb[i] == id) ++asym;
-                const Fixed arc = sphereArcTurns(s.cellCenterDir(id), s.cellCenterDir(nb[i]));
+                const Fixed arc = spatial::sphereArcTurns(s.cellCenterDir(id), s.cellCenterDir(nb[i]));
                 if (arc.raw <= 0 || arc > cellTurns * 2) ++far;
             }
             for (int i = 0; i < k; ++i) for (int j = i + 1; j < k; ++j) if (nb[i] == nb[j] && N > 1) ++asym;
@@ -2575,7 +2697,7 @@ TEST(sphere_neighbors_symmetric_and_adjacent) {
 TEST(sphere_corner_duplicates_and_seams) {
     using namespace aiverse::game;
     for (int N : {1, 3, 8}) {
-        CubeSphere s(N);
+        spatial::CubeSphere s(N);
         int bad = 0, dup2 = 0, dup3 = 0;
         for (int f = 0; f < 6; ++f) for (int j = 0; j <= N; ++j) for (int i = 0; i <= N; ++i) {
             int ids[3];
@@ -2606,9 +2728,9 @@ TEST(sphere_corner_duplicates_and_seams) {
 
 TEST(sphere_great_circle_steps) {
     using namespace aiverse::game;
-    CubeSphere s(16);
+    spatial::CubeSphere s(16);
     const Vec3 a = s.cellCenterDir(s.cellId(0, 3, 4)), b = s.cellCenterDir(s.cellId(5, 12, 9));
-    const Fixed arc0 = sphereArcTurns(a, b);
+    const Fixed arc0 = spatial::sphereArcTurns(a, b);
     CHECK(arc0 > Fixed::fromRatio(1, 8) && arc0 < Fixed::fromRatio(1, 2));
     Vec3 p = a;
     bool reached = false;
@@ -2616,8 +2738,8 @@ TEST(sphere_great_circle_steps) {
     Fixed prev = arc0;
     bool monotonic = true;
     while (!reached && steps < 1000) {
-        p = sphereRotateToward(p, b, Fixed::fromRatio(1, 200), &reached);
-        const Fixed arc = sphereArcTurns(p, b);
+        p = spatial::sphereRotateToward(p, b, Fixed::fromRatio(1, 200), &reached);
+        const Fixed arc = spatial::sphereArcTurns(p, b);
         if (!reached && arc >= prev) monotonic = false;
         prev = arc;
         ++steps;
@@ -2626,11 +2748,11 @@ TEST(sphere_great_circle_steps) {
     CHECK(steps >= arc0.raw * 200 / Fixed::kOne && steps <= arc0.raw * 200 / Fixed::kOne + 3);
     CHECK(fxAbs(p.length() - Fixed::fromInt(1)) <= Fixed::fromRaw(8));
     // antipodal start still moves deterministically
-    Vec3 q = sphereRotateToward(a, a * Fixed::fromInt(-1), Fixed::fromRatio(1, 100));
-    CHECK(sphereArcTurns(q, a) > Fixed::fromRatio(1, 200));
+    Vec3 q = spatial::sphereRotateToward(a, a * Fixed::fromInt(-1), Fixed::fromRatio(1, 100));
+    CHECK(spatial::sphereArcTurns(q, a) > Fixed::fromRatio(1, 200));
     // tangents are unit and orthogonal to the direction
     Vec3 e, so;
-    CubeSphere::faceTangents(2, s.cellCenterDir(s.cellId(2, 5, 5)), e, so);
+    spatial::CubeSphere::faceTangents(2, s.cellCenterDir(s.cellId(2, 5, 5)), e, so);
     CHECK(fxAbs(e.dot(s.cellCenterDir(s.cellId(2, 5, 5)))) < Fixed::fromRatio(1, 100));
     CHECK(fxAbs(e.length() - Fixed::fromInt(1)) < Fixed::fromRatio(1, 100));
 }
@@ -2641,7 +2763,7 @@ TEST(sphere_great_circle_steps) {
 #include "engine/game/gen/MapGen.h"
 #include "engine/game/gen/GenNoise.h"
 #include "engine/game/gen/GenField.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 
 static const char* kGenRules = R"({
   "resources": {"gold": {"start": 500}, "wood": {"start": 200}, "ore": {"field": true, "cellMax": 100}},
@@ -2802,7 +2924,7 @@ TEST(gen_planet_seams) {
     const Json& cs = body["terrain"]["corners"];
     CHECK(cs.size() == size_t(6 * 13 * 13));
     CHECK(body["terrain"]["faces"].size() == 6);
-    game::CubeSphere S(12);
+    spatial::CubeSphere S(12);
     bool seams = true;
     for (int f = 0; f < 6; ++f)
         for (int j = 0; j <= 12; ++j)
@@ -2831,7 +2953,7 @@ TEST(planet_view_surface_seams_and_picking) {
     b.radius = 40; b.faceSize = 16;
     const int N = 16, S = (N + 1) * (N + 1);
     b.corners.assign(size_t(6 * S), 0);
-    aiverse::game::CubeSphere cs(N);
+    aiverse::spatial::CubeSphere cs(N);
     // heights as a function of the corner direction: duplicates on seams get equal values
     for (int f = 0; f < 6; ++f)
         for (int j = 0; j <= N; ++j)
@@ -3377,3 +3499,14 @@ TEST(models_pack_step_ships_sidecars_not_sources) {
 }
 #endif
 #include <array>
+#include "engine/view/game/GameFieldView.h"
+#include <cstring>
+// A field "view.colors" list with no usable entry keeps the preset colours and does not read before the table.
+TEST(field_view_unusable_colors_keep_preset) {
+    game::GridFieldDef plain, unusable;
+    plain.view = Json::parse(R"({"preset": "fire"})");
+    unusable.view = Json::parse(R"({"preset": "fire", "colors": [5, [0.5]]})");
+    const auto a = game::GameFieldView::parseLook(plain), b = game::GameFieldView::parseLook(unusable);
+    CHECK(std::memcmp(a.stops, b.stops, sizeof a.stops) == 0);
+    CHECK(std::memcmp(a.color, b.color, sizeof a.color) == 0);
+}

@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -40,6 +41,9 @@ struct Fixture {
     Model source, fine, coarse;
     strata::ModelAsset asset;
     strata::PortableSource portable;
+    std::unique_ptr<strata::ResidentViewPacketPool> auxiliaryPool;
+    uint64_t activeAuxiliaryTicket=0;
+    size_t auxiliarySubmitted=0,auxiliaryCollected=0;
     Mesh floor{};
     uint32_t firstIndex = 0;
     int frame = 0;
@@ -188,6 +192,9 @@ struct Fixture {
 
         bool initialize(gfx::Device& d) {
         device = &d;
+        if(const char* auxiliary=std::getenv("AIVERSE_STRATA_AUX_PACKET");
+           auxiliary&&std::string(auxiliary)=="1")
+            auxiliaryPool=std::make_unique<strata::ResidentViewPacketPool>(d);
         if (d.info().backend != gfx::Backend::Metal ||
             !d.supportsMultiDrawIndirect() ||
             !renderer.init(d)) {
@@ -357,6 +364,7 @@ struct Fixture {
 
     void runFrame(gfx::Device& d) {
         ++frame;
+        if(auxiliaryPool)auxiliaryCollected+=auxiliaryPool->collect();
         if (failed) { platform::requestQuit(); return; }
         if (frame > 90) { fail("GPU screenshot capture timeout"); platform::requestQuit(); return; }
         if (frame > 43) {
@@ -385,6 +393,40 @@ struct Fixture {
                 if (!checkSelectedRanges(cam,mode==Mode::Fine)) {
                     platform::requestQuit(); return;
                 }
+            if(auxiliaryPool&&(mode==Mode::Fine||mode==Mode::Coarse)){
+                const bool leaves=mode==Mode::Fine;
+                const float errorPixels=leaves?.01f:10000.f;
+                const std::vector<strata::PortablePassView> views{
+                    {renderer.viewProj(),kWidth,kHeight,true,errorPixels},
+                    {renderer.lightViewProj(),renderer.shadowMapSize(),renderer.shadowMapSize(),true,errorPixels}};
+                const uint64_t cameraId=leaves?2:3;
+                std::string error;
+                auto packet=portable.prepareResidentViewPacket(cameraId,mat4::identity(),views,false,&error);
+                if(!packet||!(activeAuxiliaryTicket=auxiliaryPool->adopt(packet))){
+                    fail("auxiliary resident packet preparation/admission failed: "+error);
+                    platform::requestQuit();return;
+                }
+                const auto* current=auxiliaryPool->current(activeAuxiliaryTicket);
+                if(!current||!current->matches(d,cameraId,mat4::identity(),views,false)||
+                   current->model().vb!=drawn->vb||current->model().ib!=drawn->ib||
+                   current->model().gpuFirstIndex!=drawn->gpuFirstIndex||
+                   current->model().gpuBaseVertex!=drawn->gpuBaseVertex||
+                   current->model().meshes.size()!=1||
+                   current->model().meshes[0].primitives.size()!=drawn->meshes[0].primitives.size()){
+                    fail("auxiliary packet mismatched the ordinary resident frontier");
+                    platform::requestQuit();return;
+                }
+                const auto& expected=drawn->meshes[0].primitives;
+                const auto& selected=current->model().meshes[0].primitives;
+                for(size_t i=0;i<expected.size();++i)
+                    if(expected[i].firstIndex!=selected[i].firstIndex||
+                       expected[i].indexCount!=selected[i].indexCount){
+                        fail("auxiliary packet selected a different index range");
+                        platform::requestQuit();return;
+                    }
+                drawn=&current->model();
+                ++auxiliarySubmitted;
+            }
             ModelDraw draw{};
             draw.model = drawn;
             renderer.drawModel(draw);
@@ -404,13 +446,50 @@ struct Fixture {
         if (frame == 37) capture(d,Mode::Coarse);
         if (!renderer.modelError().empty()) fail(renderer.modelError());
         d.endPass();
+        if(activeAuxiliaryTicket){
+            // This fixture has no external snapshot/replay consumers. All
+            // capture commands are already encoded; callbacks only own bytes.
+            // Remove renderer CPU references and pointer-keyed caches before
+            // acknowledging detachment. Keep the alias until GPU completion.
+            if(!renderer.detachCompletedGraphImageReplay()){
+                fail("auxiliary packet renderer detachment failed");
+                platform::requestQuit();return;
+            }
+            renderer.invalidateModelCachesFor(drawn);
+            if(!auxiliaryPool->markCpuDetached(activeAuxiliaryTicket)){
+                fail("auxiliary packet CPU retirement failed");
+                platform::requestQuit();return;
+            }
+            activeAuxiliaryTicket=0;
+        }
     }
 
     void shutdown() {
         if (!device) return;
+        if(auxiliaryPool&&!device->waitForResourceIdle()){
+            fail("auxiliary packet native idle barrier failed");return;
+        }
         device->destroyBuffer(floor.vb);
         device->destroyBuffer(floor.ib);
         renderer.shutdown();
+        if(auxiliaryPool){
+            // On an aborted frame renderer shutdown is the final CPU
+            // detachment barrier. The source remains alive until drain.
+            if(activeAuxiliaryTicket){
+                if(!auxiliaryPool->markCpuDetached(activeAuxiliaryTicket)){
+                    fail("auxiliary packet final detachment failed");return;
+                }
+                activeAuxiliaryTicket=0;
+            }
+            auxiliaryCollected+=auxiliaryPool->collect();
+            if(!auxiliaryPool->empty()||auxiliaryPool->retainsSource(source)||
+               (!failed&&(!auxiliarySubmitted||auxiliaryCollected!=auxiliarySubmitted))){
+                fail("auxiliary packet native retirement did not drain");return;
+            }
+            std::printf("[strata-portable] auxiliary submitted=%zu collected=%zu\n",
+                        auxiliarySubmitted,auxiliaryCollected);
+            auxiliaryPool.reset();
+        }
         device->setScreenReadable(false);
         // Only the original Model owns GPU vertices. Drop all borrowed
         // alias page references before releasing the portable sidecar.

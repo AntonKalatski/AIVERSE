@@ -119,13 +119,14 @@ def build_server(store, *, local_token=None, public_url=None, issuer=None, token
 
     @server.tool()
     def livepatch_record_project_patch(patch_id: str, files: list[dict], diff_base64: str) -> dict:
-        """After the device ACCEPTED a live patch: record the source change (repo-relative files with sha256/bytes and a unified diff) that carries it into the project. Refused for rolled-back/rejected patches, path escapes, binaries and gameplay Lua (gameplay logic is C++ under native/; Lua only under ui/)."""
+        """After the device ACCEPTED a live patch: record the source change (repo-relative files with sha256/bytes and a unified diff) that carries it into the project. Refused for rolled-back/rejected patches, path escapes, binaries and gameplay Lua (gameplay logic is C++ under native/; Lua only under ui/). For an accepted lua:<id> twin edit this is its C++ port: include native/<module>/<id>.twin.lua with exactly the accepted bytes AND the same change in that module's C++."""
         return store.record_project_patch(credential(),patch_id,files,diff_base64)
 
     @server.tool()
-    def livepatch_mark_project_patch(patch_id: str, status: str, commit_sha: str = "", build: str = "") -> dict:
-        """Mark a project patch applied (commit SHA), carried_over (same commit, next build and its tests passed, build id) or refused."""
-        return store.mark_project_patch(credential(),patch_id,status,commit_sha,build)
+    def livepatch_mark_project_patch(patch_id: str, status: str, commit_sha: str = "", build: str = "",
+                                     parity: dict | None = None) -> dict:
+        """Mark a project patch applied (commit SHA), carried_over (same commit, next build and its tests passed, build id) or refused. For an accepted lua:<id> twin edit, carried_over also needs `parity`: the LUA TWIN PARITY JSON that aiverse_headless --lua-twin-parity printed for that build (ok, >=300 ticks, the module twinned)."""
+        return store.mark_project_patch(credential(),patch_id,status,commit_sha,build,parity)
 
     @server.tool()
     def livepatch_patch_state(patch_id: str) -> dict:

@@ -38,6 +38,12 @@ struct LumaGpuGridUniforms {
 };
 static_assert(sizeof(LumaGpuGridUniforms)==64);
 
+// CPU-only provenance of the unchanged 80-byte GPU light entries.
+struct LumaShadowSourcePolicy {
+    uint64_t key=0,lifetime=0;
+    ShadowVisibilityMode mode=ShadowVisibilityMode::Auto;
+    bool operator==(const LumaShadowSourcePolicy&)const=default;
+};
 struct LumaGpuInputPacket {
     uint64_t sourceRevision=0;
     uint64_t clusterGeneration=0; // view/camera origin may change with sources unchanged
@@ -45,6 +51,7 @@ struct LumaGpuInputPacket {
     std::vector<LumaGpuClusterEntry> cells;        // 16-byte entries
     std::vector<uint32_t> candidateIndices;       // sorted registry indices
     LumaGpuGridUniforms uniforms{};
+    std::vector<LumaShadowSourcePolicy> shadowSources; // same ordinal; not part of legacy GPU upload
     size_t totalBytes() const {
         return lights.size()*sizeof(LumaGpuLight)+
                cells.size()*sizeof(LumaGpuClusterEntry)+
@@ -52,6 +59,19 @@ struct LumaGpuInputPacket {
     }
 };
 
+inline LumaGpuLight packLumaGpuLight(const LumaLight& light){
+    return {
+            {light.position.x,light.position.y,light.position.z,light.radius},
+            {light.color.x,light.color.y,light.color.z,light.intensity},
+            {light.direction.x,light.direction.y,light.direction.z,
+             light.kind==LumaLightKind::Spot ? light.cosOuter :
+             light.kind==LumaLightKind::Tube ? light.halfLength : -2.0f},
+            {light.cosInner,light.importanceBias,light.castsShadows&&light.shadowMode!=ShadowVisibilityMode::Off?1.0f:0.0f,
+             light.kind>=LumaLightKind::Sphere ? light.sourceRadius : 0.0f},
+            {uint32_t(light.key),uint32_t(light.key>>32),
+             uint32_t(light.kind),light.contributesToGi?1u:0u}
+        };
+}
 inline LumaGpuInputPacket packLumaSources(const LumaWeaveRegistry& registry,
                                          const LumaWeaveClusters& clusters) {
     const auto csr=clusters.exportCsr(registry); // validates snapshot revision
@@ -61,20 +81,12 @@ inline LumaGpuInputPacket packLumaSources(const LumaWeaveRegistry& registry,
     packet.cells=csr.cells;
     packet.candidateIndices=csr.indices;
     packet.lights.reserve(registry.lights().size());
+    packet.shadowSources.reserve(registry.lights().size());
     for(const auto& light:registry.lights()) {
         if(!lumaValidLight(light))
             throw std::invalid_argument("invalid published LumaWeave light");
-        packet.lights.push_back({
-            {light.position.x,light.position.y,light.position.z,light.radius},
-            {light.color.x,light.color.y,light.color.z,light.intensity},
-            {light.direction.x,light.direction.y,light.direction.z,
-             light.kind==LumaLightKind::Spot ? light.cosOuter :
-             light.kind==LumaLightKind::Tube ? light.halfLength : -2.0f},
-            {light.cosInner,light.importanceBias,light.castsShadows?1.0f:0.0f,
-             light.kind>=LumaLightKind::Sphere ? light.sourceRadius : 0.0f},
-            {uint32_t(light.key),uint32_t(light.key>>32),
-             uint32_t(light.kind),light.contributesToGi?1u:0u}
-        });
+        packet.lights.push_back(packLumaGpuLight(light));
+        packet.shadowSources.push_back({light.key,light.virtualShadowLifetime,light.shadowMode});
     }
     const auto& c=csr.config;
     packet.uniforms.origin={c.origin.x,c.origin.y,c.origin.z,0};

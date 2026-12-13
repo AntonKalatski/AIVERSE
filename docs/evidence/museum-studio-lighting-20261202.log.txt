@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration
-Test project /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/museum-final-integration
+Test project $BUILD_VOLUME/AIVERSE-builds/museum-final-integration
     Start 664: studio_metal_lighting
 1/2 Test #664: studio_metal_lighting ............   Passed   14.09 sec
     Start 667: studio_render_lighting

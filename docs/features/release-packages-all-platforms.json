@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "id": "release-packages-all-platforms",
+  "owner": "build",
+  "changed_paths": [
+    ".github/workflows/release.yml",
+    ".github/workflows/game-release.yml",
+    "tools/release/package_engine.py",
+    "tools/release/release_assets.py",
+    "tools/release/build_engine_mac.sh",
+    "tools/release/test_release.py",
+    "tools/aiversebuild/main.cpp",
+    "docs/agents/contracts/release-site.md",
+    "docs/overview.md",
+    "docs/ru/overview.md",
+    "docs/ja/overview.md",
+    "docs/de/overview.md",
+    "docs/ko/overview.md",
+    "docs/pt-BR/overview.md",
+    "docs/fr/overview.md",
+    "docs/es/overview.md",
+    "docs/zh-CN/overview.md",
+    "docs/devlog/systems.json",
+    "docs/agents/feature-policy.json",
+    "docs/features/release-packages-all-platforms.json",
+    "docs/agent-handoffs/release-packages-all-platforms-stage1.md",
+    "platform/web/smoke.mjs",
+    "docs/agent-handoffs/release-packages-all-platforms-stage2.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "release.yml builds engine zips (Windows MSVC, macOS universal on the own Mac, Linux tools) and the skirmish sample for Android, iOS Simulator and web, then creates the release and republishes builds; package_engine.py checks Mach-O slices; aiversebuild --portable-paths.",
+      "evidence": [
+        ".github/workflows/release.yml",
+        "tools/release/package_engine.py",
+        "tools/release/build_engine_mac.sh",
+        "tools/release/release_assets.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses package_engine.py, publish_builds.py, aiversebuild and PortablePaths.cmake; the old game release workflow stays as game-release.yml (manual in the engine repo).",
+      "evidence": [
+        "tools/release/package_engine.py",
+        "platform/cmake/PortablePaths.cmake"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Packaging only; the universal macOS build itself is the performance change for Apple Silicon users and is measured by the engine's own benchmarks, not here.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Release dry runs (workflow_dispatch, publish=false): run 49035413313 (Windows MSVC, macOS universal on the own Mac, Linux, Android, web) and run 49056894320 (Linux, macOS universal, Android APK+AAB, iOS Simulator app, web). Windows in run 49056894320 failed in main code (ModelingOps.cpp, MSVC), not in the workflow.",
+      "evidence": [
+        "docs/agent-handoffs/release-packages-all-platforms-stage2.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies; Actions already used by ci.yml (checkout, setup-node, setup-java, setup-gradle, setup-emsdk, upload/download-artifact) and the gh CLI preinstalled on hosted runners.",
+      "evidence": [
+        ".github/workflows/release.yml"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Release tooling and CI workflow; no engine runtime, editor or content capability.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The sample game is the existing skirmish template package.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "python3 tools/release/test_release.py (CTest release_tools without the aiversemcp argument): index.json, Mach-O slice check (universal/arm64/x86_64-only refused, Java class not Mach-O), tag/version match, release notes from releases.json, local path scan. aiversebuild --portable-paths checked with a cmake shim at 66b55e79 (flag ON, default OFF, env ON). Re-run at 12acb96e: exit 0.",
+      "evidence": [
+        "tools/release/test_release.py",
+        "docs/evidence/release-packages-test-release-12acb96e.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHA and evidence.",
+      "evidence": [
+        "docs/agent-handoffs/release-packages-all-platforms-stage1.md",
+        "docs/agent-handoffs/release-packages-all-platforms-stage2.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "release-site §8 describes the tag release, the Mac script and the arch check; overview Releases section points to game-release.yml.",
+      "evidence": [
+        "docs/agents/contracts/release-site.md",
+        "docs/overview.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible in the engine; the release page links the packages.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/release-packages-test-release-12acb96e.json"
+  ]
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds a top-down city game project from a folder of source art (agent-gta2).
 
-    python3 tools/citygen/make_city.py --assets /Volumes/KINGSTON/GTA2 --out /Volumes/KINGSTON/GTA2/project [--seed 7]
+    python3 tools/citygen/make_city.py --assets $BUILD_VOLUME/GTA2 --out $BUILD_VOLUME/GTA2/project [--seed 7]
 
 Reads (the user's own art, nothing is taken from another game):
   <assets>/detailed-buildings/{buildings/*.glb, layouts/*.json}   buildings on a 4 x 4 x 3 m grid
@@ -565,7 +565,7 @@ def game_manifest():
                     'buttons': [{'weapon': 'prev', 'anchor': [1, 0.3], 'offset': [-126, -40], 'radius': 30},
                                 # weapon switch on phones, above the aim stick (keys: Z / X, 1..9)
                                 {'weapon': 'next', 'anchor': [1, 0.3], 'offset': [-50, -40], 'radius': 30}],
-                    # phones: the aim stick bends to the nearest target, a tap on it shoots (docs/topdown.md)
+                    # phones: the aim stick bends to the nearest target, a tap on it shoots (docs/direct-control.md)
                     'aimAssist': {'touch': True, 'pad': False, 'mouse': False, 'cone': 30, 'tapFire': True},
                     # GTA camera: close on foot, pulled back and shifted ahead at speed (world units = cells of 4 m)
                     'camera': {'pitch': 90, 'yaw': 0, 'distance': 14, 'minDistance': 8, 'maxDistance': 30, 'smoothing': 6,

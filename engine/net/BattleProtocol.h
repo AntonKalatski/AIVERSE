@@ -1,6 +1,6 @@
 // Messages of hosted battles (dedicated battle server mode, docs/battle-net.md). Additive to
 // Protocol.h: older servers never send MatchPayload and ignore ResultReport / Away, so
-// kProtocolVersion stays the same and lobby / RTS matches are unchanged.
+// kProtocolVersion stays the same and lobby / unit matches are unchanged.
 #pragma once
 #include <string>
 #include <vector>
@@ -8,8 +8,8 @@
 
 namespace aiverse::net {
 
-// One player as the orchestrator allocated them. loadout is game-defined bytes (Drone Fall:
-// SpawnWanderData-like units / weapons / quest progress); the engine only carries it.
+// One player as the orchestrator allocated them. loadout is game-defined bytes (for example
+// units / weapons / quest progress); the engine only carries it.
 struct BattlePlayer {
     uint8_t slot = 0, team = 0;
     SlotKind kind = SlotKind::Human;

@@ -17,6 +17,12 @@
 #include "CameraHdrResolve.h"
 #include "CameraFrameRecorder.h"
 #include <cstdint>
+#include <functional>
+#include <map>
+#include <cmath>
+#include <chrono>
+#include <array>
+#include <bit>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -37,6 +43,10 @@ struct CameraExecutionResult {
     size_t submitted=0, skipped=0;
 };
 
+// Optional CPU-owner barrier after all view/post encoders close. The
+// callback may detach consumed CPU references, but must not issue draws.
+using CameraCompletedView=std::function<void(const EcsCameraView&,Renderer3D&)>;
+
 class CameraRenderPipeline {
 public:
     CameraRenderPipeline(gfx::Device& device, Renderer3D& renderer,
@@ -47,6 +57,52 @@ public:
     }
     CameraRenderTargetPool& targets() { return targets_; }
     const CameraRenderTargetPool& targets() const { return targets_; }
+    // Immutable context belongs to the submitted view, not the camera
+    // currently being rendered when an asynchronous timestamp arrives.
+    struct ViewTimingContext {
+        uint64_t geometryRevision=0,worldEpoch=0,visualEpoch=0;
+        uint64_t cameraTriangles=0,shadowTriangles=0;
+        size_t retainedPackets=0,retainedRecords=0,pageWrites=0,dynamicPageWrites=0;
+        uint32_t mode=0;
+        float requestedErrorPixels=0;
+        bool matched=false,admitted=false,clean=false;
+    };
+    struct ViewTiming {
+        ViewTimingContext context{};
+        Renderer3D::ResidentMemoryStats rendererMemory{};
+        // Exact submitted matrix bits, not an asserted whole-workload proof.
+        std::array<uint32_t,16> viewProjectionBits{};
+        uint32_t visibilityMask=0;
+        uint64_t targetAssetKey=0;
+        bool hdr=false,depth=false,ownerDetached=false,memoryObserved=false;
+        uint64_t view=0,frame=0,fence=0,tag=0;
+        int width=0,height=0;
+        uint32_t mode=0;
+        double cpuMs=0,gpuMs=0;
+        bool gpuValid=false;
+    };
+    void setViewTimingEnabled(bool enabled){
+        timingEnabled_=enabled;
+        if(!enabled)clearViewTimings();
+    }
+    void setCurrentViewTimingContext(const ViewTimingContext& context)noexcept{timingContext_=context;}
+    void invalidateCurrentViewTiming()noexcept{timingContext_.clean=false;timingOwnerDetached_=false;}
+    std::vector<ViewTiming> takeViewTimings(){
+        auto& router=device_.gpuScopeTimingRouter();
+        router.poll(device_);
+        std::vector<ViewTiming> out;
+        const auto completed=device_.gpuCompletedFence();
+        for(auto it=timings_.begin();it!=timings_.end();){
+            auto& timing=it->second;
+            auto sample=router.take(it->first);
+            if(sample){
+                timing.gpuValid=sample->valid&&std::isfinite(sample->milliseconds)&&sample->milliseconds>0;
+                if(timing.gpuValid)timing.gpuMs=sample->milliseconds;
+            }else if(!(completed>timing.fence&&completed-timing.fence>240)){++it;continue;}
+            out.push_back(timing);router.cancel(it->first);it=timings_.erase(it);
+        }
+        return out;
+    }
     // Once at the host frame boundary, never from a camera draw callback.
     void collectRetiredTargets() {
         targets_.collectCompleted();
@@ -54,6 +110,7 @@ public:
     }
     // Requires a host-confirmed GPU idle point (or final device teardown).
     void shutdownAfterGpuIdle() {
+        clearViewTimings();
         hdrResolve_.shutdownAfterGpuIdle();panorama_.shutdownAfterGpuIdle();compositor_.shutdownAfterGpuIdle();screenTargets_.shutdownAfterGpuIdle();
         targets_.shutdownAfterGpuIdle(); scheduler_.reset();
     }
@@ -85,7 +142,7 @@ public:
              double seconds,Submit&& submit,PostProvider&& postFor,
              Modifier&& modify,Vec3 renderOrigin={},
              AfterScene&& afterScene=nullptr,CameraPostFxPool* managedAo=nullptr,
-             bool aoCoverageReady=false) {
+             bool aoCoverageReady=false,const CameraCompletedView& completedView={}) {
         CameraExecutionResult result;
         result.plan=scheduler_.buildPlan(world,frame,seconds,renderOrigin);
         // A full-screen view plus explicit viewports/overlays uses isolated
@@ -173,7 +230,28 @@ public:
             }
             // This renderer revision has no adaptive CPU-MDI policy owner.
             // Camera LOD state remains scoped by the prepared-frame adapter.
+            timingContext_={};timingOwnerDetached_=true;
+            const auto timingStart=timingEnabled_?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
+            uint64_t timingTag=0;
+            if(timingEnabled_&&timings_.size()<64)
+                timingTag=device_.gpuScopeTimingRouter().begin(device_);
+            // Close even if a host callback throws; abandon that sample.
+            struct TimingGuard {
+                gfx::Device& device;uint64_t tag;bool open;
+                ~TimingGuard(){
+                    if(open)device.endGpuScope();
+                    if(tag)device.gpuScopeTimingRouter().cancel(tag);
+                }
+            } timingGuard{device_,timingTag,timingTag!=0};
             renderer_.beginScene(view.camera,width,height);
+            ViewTiming timing;
+            if(timingTag){
+                for(size_t n=0;n<timing.viewProjectionBits.size();++n)
+                    timing.viewProjectionBits[n]=std::bit_cast<uint32_t>(renderer_.viewProj().m[n]);
+                timing.targetAssetKey=view.output.targetAssetKey;
+                timing.visibilityMask=view.visibilityMask;
+                timing.hdr=view.output.hdr;timing.depth=view.output.depth;
+            }
             renderer_.setVisibilityMask(view.visibilityMask);
             if(managedAo)post=managedAo->beginHybridAo(view,renderer_,post,width,height,frame,aoCoverageReady);
             submit(view,renderer_); // renderer must be initialized by the host
@@ -185,6 +263,29 @@ public:
             renderer_.resolvePostFx(); // no-op without an active post chain
             if(managedAo)managedAo->finishHybridAo(view.entity,renderer_);
             device_.endPass();
+            if(timingTag){
+                device_.endGpuScope();timingGuard.open=false;
+                timing.view=view.entity.packed();timing.frame=frame;
+                timing.fence=device_.gpuSubmissionFence();timing.tag=timingTag;
+                timing.width=width;timing.height=height;
+                timing.cpuMs=std::chrono::duration<double,std::milli>(
+                    std::chrono::steady_clock::now()-timingStart).count();
+                // Snapshot after the timed interval: resource accounting
+                // itself is not part of the measured CPU submission time.
+                if(device_.gpuHealthy())try{
+                    timing.rendererMemory=renderer_.residentMemoryStats();
+                    timing.memoryObserved=true;
+                }catch(...){/* diagnostics must not abort the view */}
+            }
+            if(completedView)completedView(view,renderer_);
+            if(timingTag&&device_.gpuHealthy()){
+                timing.context=timingContext_;timing.mode=timingContext_.mode;
+                timing.ownerDetached=timingOwnerDetached_;
+                if(!timing.memoryObserved)timing.context.clean=false;
+                try{
+                    if(timings_.emplace(timingTag,timing).second)timingGuard.tag=0;
+                }catch(...){/* guard cancels unretained tag */}
+            }
             if (!device_.gpuHealthy()) {
                 ++result.skipped;
                 result.diagnostics.push_back({view.entity,CameraExecutionIssue::DeviceLost,
@@ -231,7 +332,8 @@ public:
     CameraExecutionResult executeManaged(const World& world,uint64_t frame,
              double seconds,float dt,Submit&& submit,
              CameraRigEvaluator& rigs,CameraPostFxPool& post,
-             Vec3 renderOrigin={},AfterScene&& afterScene=nullptr,bool aoCoverageReady=false) {
+             Vec3 renderOrigin={},AfterScene&& afterScene=nullptr,bool aoCoverageReady=false,
+             const CameraCompletedView& completedView={}) {
         post.bindWorld(world);
         return executeWithPostAndModifier(world,frame,seconds,
             std::forward<Submit>(submit),
@@ -245,7 +347,7 @@ public:
             [&](EcsCameraView& camera,int width,int height) {
                 rigs.apply(world,camera,seconds,dt,renderOrigin);
                 camera.camera=post.prepare(camera,width,height);
-            },renderOrigin,std::forward<AfterScene>(afterScene),&post,aoCoverageReady);
+            },renderOrigin,std::forward<AfterScene>(afterScene),&post,aoCoverageReady,completedView);
     }
     // Explicit non-ECS captures for cubemap faces, stereo eyes, portals,
     // mirrors and one-shot scene previews. The host supplies distinct keys
@@ -340,6 +442,14 @@ public:
         return encoded;
     }
 private:
+    bool timingEnabled_=false;
+    ViewTimingContext timingContext_{};
+    bool timingOwnerDetached_=true;
+    std::map<uint64_t,ViewTiming> timings_;
+    void clearViewTimings(){
+        for(const auto& entry:timings_)device_.gpuScopeTimingRouter().cancel(entry.first);
+        timings_.clear();
+    }
     gfx::Device& device_;
     Renderer3D& renderer_;
     CameraRenderScheduler& scheduler_;

@@ -44,7 +44,7 @@ Branch `feature/aiv20261122_prisma_effects`; code `3d381e09`, docs `7b8b2808`, m
   streaks halation haze fsr histogram), plus `aiverse_prisma_new_effects_tests` and
   `aiverse_shader_graph_tests` PASS.
 - macOS Mac Studio (M3 Ultra), Release, Unix Makefiles, build on
-  `/Volumes/KINGSTON/AIVERSE-builds/prisma-effects/release`, source `b7bf96e9`
+  `$BUILD_VOLUME/AIVERSE-builds/prisma-effects/release`, source `b7bf96e9`
   (`_tmp/prisma-effects/run.command`, 2026-11-22 10:48 MSK):
   `ctest -R "prisma|shader_graph" -E "_gl$"` 18/18 PASS (Metal `prisma_*_gpu` for all 12
   effects, prisma_graph, prisma_lens_water, prisma_volume, prisma_new_effects,

@@ -66,7 +66,7 @@ Observed branch divergence at stage start:
   It was **queued** when checked. No job compiler output or
   CTest test result had been delivered at handoff time.
 - GitHub-hosted runner is **not** the user's Mac
-  `/Volumes/KINGSTON` environment, so even a later successful
+  `$BUILD_VOLUME` environment, so even a later successful
   hosted run will not prove full merged Mac acceptance.
 
 **Actually executed:** GitHub API run/job status queries and
@@ -75,7 +75,7 @@ The existence of a queued run is real, but it is not a
 completed build.
 
 **NOT executed:** CMake build, native CTest, complete
-`./run-tests.sh --quick`, merged-tree Mac/KINGSTON regression,
+`./run-tests.sh --quick`, merged-tree Mac/BUILD_VOLUME regression,
 GPU capture or performance benchmark. Do not report passing tests.
 
 ## Practical next actions for the next agent
@@ -92,7 +92,7 @@ GPU capture or performance benchmark. Do not report passing tests.
 3. Resolve the 41+ incoming `main` commits in a separate
    integration worktree, without overwriting concurrent agents.
    Run all W1 tests and full quick suite on the owner's Mac,
-   with build artifacts on `/Volumes/KINGSTON/AIVERSE-builds/...`.
+   with build artifacts on `$BUILD_VOLUME/AIVERSE-builds/...`.
 4. Fix any other compilation incompatibilities in the W1.1–18
    sources exposed by actual macOS compiler results.
 5. Only after reliable tests, finish dormant gameplay owner

@@ -3,7 +3,7 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests",
+    "$BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests",
     "--output-on-failure",
     "--no-tests=error",
     "-R",
@@ -11,5 +11,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/museum-shared-api-mac-20261202.log.txt",
-  "sha256": "47c0a24cd0b3d70b29c3ee969e3fbb8418b3b11e516b99ce3d0f5b2dba4cc2c0"
+  "sha256": "b869d0ca6508375e4e0fe4eaaa7876ba0d81faa5881414e6dcac93ffa6a03c08"
 }

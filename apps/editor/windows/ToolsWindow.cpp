@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include "../Editor.h"
-#include "../EditorGenreUi.h"
+#include "../EditorEngineText.h"
 #include "../EditorUtil.h"
 
 namespace aiverse::editor {

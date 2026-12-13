@@ -1,4 +1,5 @@
 #include "Scene.h"
+#include "JointJson.h"
 #include "Character.h"
 #include <algorithm>
 #include <cmath>
@@ -168,20 +169,8 @@ void Scene::load(const Json& scene, Load load) {
                 std::string where = "joints[" + std::to_string(i) + "]: ";
                 auto a = native(find(j.getStr("a"))), b = native(find(j.getStr("b")));
                 check(b3Body_IsValid(a) && b3Body_IsValid(b) && !B3_ID_EQUALS(a, b), where + "a and b must name two different bodies");
-                auto kind = j.getStr("kind", "distance");
-                auto aa = vec(j["anchorA"], {0, 0, 0}, kMaxCoord, where + "anchorA"), ab = vec(j["anchorB"], {0, 0, 0}, kMaxCoord, where + "anchorB");
-                if (kind == "distance") {
-                    auto d = b3DefaultDistanceJointDef();
-                    d.base.bodyIdA = a; d.base.bodyIdB = b; d.base.localFrameA.p = aa; d.base.localFrameB.p = ab;
-                    d.length = number(j, "length", 1, 0.01f, 1000, where);
-                    b3CreateDistanceJoint(world_, &d);
-                } else if (kind == "hinge") {
-                    auto d = b3DefaultRevoluteJointDef();
-                    d.base.bodyIdA = a; d.base.bodyIdB = b; d.base.localFrameA.p = aa; d.base.localFrameB.p = ab;
-                    b3CreateRevoluteJoint(world_, &d);
-                } else {
-                    fail(where + "unsupported joint kind '" + kind + "'");
-                }
+                JointInfo info;
+                createJsonJoint(world_, j, a, b, info, [&](const std::string& m) { fail(where + m); });
             }
         }
     } catch (...) {

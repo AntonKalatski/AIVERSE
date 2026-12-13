@@ -22,13 +22,13 @@ the museum app. The previous packager refused them; that refusal is gone. Raw fi
   (`fps_pistol_animations.glb`, `t77_handgun.glb`, `akm.glb`) into `<scene>/weapons`. Prints
   `export AIVERSE_MUSEUM_METAHUMANS=...` / `export AIVERSE_MUSEUM_WEAPONS=weapons`. Missing zips are logged.
 - `tools/renderbench/museum_assets_release.sh` (new, owner side): zips the decoded MetaHumans from
-  KINGSTON and the weapons from `demos/museum/assets-incoming`, writes the manifests, creates the draft
+  BUILD_VOLUME and the weapons from `demos/museum/assets-incoming`, writes the manifests, creates the draft
   release `museum-assets-2026-11-30` ("museum-assets (private build inputs)", target main) if missing and
   uploads / replaces the assets through `uploads.github.com`.
 - `museum_rooms/range__vivid.py` (VIVID agent's file, path handling only): index.json paths resolve
   against the index's folder; a package / materials / mocap file inside the scene folder is written into
   scene.json relative to the scene (`metahumans/ada/model.glb`, `mocap/07_01.bvh`), outside it stays
-  absolute (Mac run.command keeps KINGSTON paths, unchanged behaviour).
+  absolute (Mac run.command keeps BUILD_VOLUME paths, unchanged behaviour).
 - `museum_rooms/range.py`: `AIVERSE_MUSEUM_WEAPONS` = weapon folder relative to the scene (default
   `../assets-incoming`, the Mac layout).
 - `museum_package.py`: no refusal; drops `tooling/` (node decoder) if present; README section
@@ -51,7 +51,7 @@ wherever the folder lands. No C++ change was needed.
 
 ## Evidence
 
-- The four `model.glb` (KINGSTON upload): GLB v2, header length = file size, JSON + BIN chunks, no
+- The four `model.glb` (BUILD_VOLUME upload): GLB v2, header length = file size, JSON + BIN chunks, no
   Draco / meshopt, embedded images; heights 1.633 / 1.83 / 1.965 / 1.754 m.
 - Locally (Linux): museum_assets.py on the zip (SHA256SUMS, pinned per-file SHA-256 ok), museum_mocap.py
   (4 clips), museum_showcase.py with both: scene.json humans `metahumans/<name>/model.glb`, walkers
@@ -82,7 +82,7 @@ wherever the folder lands. No C++ change was needed.
 
 ## Next
 
-1. Owner: `tools/renderbench/museum_assets_release.sh` (Mac, KINGSTON mounted, weapons in
+1. Owner: `tools/renderbench/museum_assets_release.sh` (Mac, BUILD_VOLUME mounted, weapons in
    `demos/museum/assets-incoming`), then re-run "Museum Windows test build" on `museum/windows-assets`.
 2. Check the scene job log for `assets: ... SHA-256 ok`, `4 MetaHuman package(s)`, `weapons 3/3`, and the
    package size report; then the owner runs `Run Museum.bat` and sends `logs\walk.txt`.

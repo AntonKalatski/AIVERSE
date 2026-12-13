@@ -14,7 +14,7 @@
     "docs/devlog/systems.json",
     "docs/features/studio-plugin-dependencies.json",
     "docs/handoff/studio-html5/dependent-packages.md",
-    "tools/medical-sdk/manager.py",
+    "tools/studio-plugins/manager.py",
     "tools/medical-sdk/package.py",
     "skills/workflow/aiverse-editor-extension/SKILL.md",
     "docs/agent-handoffs/studio-plugin-dependencies-h01.md",

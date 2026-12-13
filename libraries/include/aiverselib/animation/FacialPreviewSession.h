@@ -1,6 +1,6 @@
 // MotionWeave — reusable host-facing facial preview/authoring session.
 // Native ModelView and future HTML5 Studio native bridges use this same
-// genre-neutral compiled rig, one parent pose and actor-local smoothing state.
+// game-independent compiled rig, one parent pose and actor-local smoothing state.
 #pragma once
 #include "engine/animation/FacialControlRig.h"
 #include <cmath>

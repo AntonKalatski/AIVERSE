@@ -6,9 +6,9 @@
     "--filter",
     "^studio_session$",
     "--build-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick"
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick"
   ],
   "exit_code": 1,
   "log": "docs/evidence/issues-project-settings-native-20261127.log.txt",
-  "sha256": "6d551678f6074e9db1846a200f5a3e608a455076b6ce65d5a4dc1235e14c69a4"
+  "sha256": "87ba0021c93472c52518aa5da77888572d3dc1d8e4cec6af3e2fd3757a984318"
 }

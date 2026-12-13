@@ -1,6 +1,7 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::render::hybrid {
-inline constexpr char screenTraceMetal[] = R"MSL(
+inline constexpr char screenTraceMetal[] = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 #define V4 float4
@@ -46,7 +47,7 @@ V4 hybridTrace(texture2d<float, access::read> atlas, constant uint4* rects, V3 a
  return V4(2,0,0,F(budget));
 }
 
-)MSL";
+)MSL");
 inline constexpr char screenTraceGLSL[] = R"GLSL(
 #define V4 vec4
 #define V3 vec3

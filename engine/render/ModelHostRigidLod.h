@@ -1,4 +1,4 @@
-// Genre-independent explicit rigid detail selection. The same selector is
+// Game-independent explicit rigid detail selection. The same selector is
 // used by Renderer3D and retained visibility/caster collectors. No mesh
 // alias, re-upload, independent shadow LOD or second GPU selector.
 #pragma once

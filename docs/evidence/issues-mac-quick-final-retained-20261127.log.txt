@@ -1,6 +1,6 @@
 Verification of actual completed Mac quick run; no tests re-executed by this capture command.
 Native run source SHA: 0a8ed3c9ef3858d539c1b38ade9036dd8391e64f
-Original argv: env TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp bash ./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Original argv: env TMPDIR=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp bash ./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
 Original evidence recorder exited 2 because its report ID already existed; native runner completed all three stages successfully. Checkout remained clean and at the same SHA.
 Counts: 587 passed, 5 skipped, 0 failed. Skips: ['material_technique_frame', 'model_triplanar_frame', 'prisma_compositor_metal', 'quake3_bsp_frame', 'lens_metal_frame']
 
@@ -8,7 +8,7 @@ RETAINED configure.log sha256 b013e6eaac37365cd9abe3cae5b4e4dd0f00b79aea0a25b419
 -- AIVERSE platform: macos
 -- Configuring done (14.5s)
 -- Generating done (21.4s)
--- Build files have been written to: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+-- Build files have been written to: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
 
 
 RETAINED build.log sha256 099b294bc2521a848a685f0f8d95a5bf5669c33285ae9298b50411ff783a5447
@@ -753,8 +753,8 @@ RETAINED build.log sha256 099b294bc2521a848a685f0f8d95a5bf5669c33285ae9298b50411
 
 
 RETAINED ctest.log sha256 39e80c1779005bc719fa44e451863ff115679760ba8698e57dd2bfccff5279c0
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
         Start 121: aiverse_tests
         Start 118: aiverse_net_tests
   1/592 Test #118: aiverse_net_tests ...............................   Passed  126.00 sec
@@ -1991,15 +1991,15 @@ The following tests did not run:
 	349 - lens_metal_frame (Skipped)
 
 
-RETAINED summary.txt sha256 38e04c0ef681b8996221d4b576602f1e85dcaf0cda5a110571756e348fb73736
-AIVERSE tests | commit=0a8ed3c9e | build=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-134227-98949
+RETAINED summary.txt sha256 20cc587a08f0841cf16cae2cd467b2f479f8fc69f153996c27a06a61020b18a8
+AIVERSE tests | commit=0a8ed3c9e | build=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-134227-98949
 PASS configure
 PASS build
 PASS ctest
 
 ========== SUMMARY ==========
 Passed stages: 3 | Failed stages: 0
-Logs: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-134227-98949
+Logs: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-134227-98949
 PASS: all selected test stages
 
-JUnit sha256: da7ba96dcf560695a16e0eaa313ea8531921572f8cfaae8bd8ab4262e752778d
+JUnit sha256: b58a331779660890270da8de4a5e249da828e5553228421bdc09c4fbdeb05759

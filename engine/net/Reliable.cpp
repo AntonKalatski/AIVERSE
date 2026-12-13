@@ -11,7 +11,7 @@ bool readPacketHeader(ByteReader& r, PacketKind& kind, uint32_t& token) {
     if (r.u16() != kPacketMagic) return false;
     uint8_t k = r.u8();
     token = r.u32();
-    if (!r.ok() || k > uint8_t(PacketKind::Latest)) return false;
+    if (!r.ok() || k > uint8_t(PacketKind::Datagram)) return false;
     kind = PacketKind(k);
     return true;
 }

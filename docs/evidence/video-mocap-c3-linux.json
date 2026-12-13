@@ -1,0 +1,11 @@
+{
+  "sha": "acc71ea4fca3c5fc36c249d8d18fc341c43126d0",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_mocap_core_tests && \"$BUILD_ROOT\"/aiverse_video_mocap_solve_tests && \"$BUILD_ROOT\"/aiverse_video_mocap_feet_tests && python3 tools/layers/check_layers.py && python3 tools/genre/check_engine_genre_free.py && python3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c3-linux.log.txt",
+  "sha256": "dc00b47be5e9833821da891c9587ba87b701844ed4e47c478ac0e50710d92473"
+}

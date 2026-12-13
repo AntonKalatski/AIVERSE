@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridNativeAoFrame.h"
 inline constexpr char unusedHybridEvidenceConvertMarker[]="";
 namespace aiverse::render::hybrid {
@@ -27,7 +28,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridEvidenceConvertBody+"}";
 }
 inline std::string hybridEvidenceConvertMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 #define uvec4 uint4
@@ -35,7 +36,7 @@ struct Evidence{float4 interval;uint4 flags;};
 struct Params{uint4 counts;float4 settings;};
 kernel void cs_main(const device Evidence* inputs [[buffer(0)]],device Evidence* outputs [[buffer(1)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts;float4 settings=p.settings;
-)S")+hybridEvidenceConvertBody+"}";
+)S"))+hybridEvidenceConvertBody+"}";
 }
 inline gfx::ComputeHandle createHybridEvidenceConvert(gfx::Device& dev){
  if(!dev.gpuHealthy()||!dev.supportsCompute()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

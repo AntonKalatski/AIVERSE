@@ -1,0 +1,12 @@
+{
+  "sha": "a2b6c5f7ed9f76d1ec1bed1f3316edce9fa97fb1",
+  "argv": [
+    "node",
+    "--experimental-strip-types",
+    "--test",
+    "apps/studio-web/tests/collabMapView.test.mjs"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c10-mapview-linux.log.txt",
+  "sha256": "56ed6af1efae86e0e12ecfda0dbfad3f1b31fe149829eccc85d75735bc5350e0"
+}

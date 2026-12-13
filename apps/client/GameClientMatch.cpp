@@ -8,7 +8,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/livepatch/NativeParity.h"
 #include "engine/pack/Sha256.h"
 #endif
@@ -21,6 +21,7 @@
 #include "engine/game/Tiles.h"
 #include "engine/platform/ContentReader.h"
 #include "engine/render/Renderer3D.h"
+#include "engine/render/SunShadowCascadeSettings.h"
 #include "engine/render/Prisma.h"
 #include "engine/view/game/GameView.h"
 #include "engine/world/WorldScene.h"
@@ -40,6 +41,15 @@ namespace aiverse::client {
 
 std::vector<std::string> GameClient::matchFileList(bool replay) const {
     return MatchFiles::list(std::filesystem::path(saveDir())/"matches", replay);
+}
+
+// Replay seeking: back from the nearest keyframe, forward by stepping; the view is rebuilt at the new tick.
+bool GameClient::seekPlayback(uint32_t tick) {
+    if (!playback_ || !sim_) return false;
+    tick = std::min(tick, playback_->endTick);
+    if (!playbackKeys_.seek(*sim_, tick)) return false;
+    sceneFromSim(*sim_, *scene_, 0, spectator_ ? 0 : human_);
+    return true;
 }
 
 bool GameClient::writeMatchFile(const std::string& slot, bool replay) {
@@ -74,7 +84,7 @@ bool GameClient::writeMatchFile(const std::string& slot, bool replay) {
     error_.clear();
     return true;
 }
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 
 std::optional<markup::ReproPoint> GameClient::markupReproPoint() {
     // Local authority only, like replay slots: never a network/city/playback session.
@@ -189,7 +199,7 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         if (!file) cityPrepare(rules, map);
         Hasher content;
         content.str(rules.dump()); content.str(map.dump());
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         // LivePatch Stage 36: a relaunch restores into the rebuilt build, whose carried-over commit may change rules
         // (a module's config); the save-state load below still checks the World it restores.
         const bool relaunchRestore = livePatchRelaunchRestoring_;
@@ -232,6 +242,8 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         if (!city_) { human_ = uint8_t(human); spectator_ = setup.getBool("spectator"); }
         difficulty_ = int(setup.getInt("difficulty",1));
         playback_ = playback ? std::optional<Replay>(file->replay) : std::nullopt;
+        playbackKeys_.clear();
+        if (playback) playbackKeys_.observe(*sim_);   // tick 0: every later tick stays reachable by seeking
         playbackSpeed_ = 1; playbackPaused_ = false;
         bots_ = std::move(restoredBots);
         matchSetup_ = std::move(setup); matchContentHash_ = content.value();
@@ -279,6 +291,19 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
                 std::printf("[view%s] t=%u %s\n", e.error ? " error" : "", unsigned(e.tick), e.text.c_str()); std::fflush(stdout); };
         if (viewScripts_.load(*sim_, rules, map, uint8_t(spectator_ ? 0 : human_))) viewScripts_.attach(*sim_);
         view_->lights().configure(manifest_["lighting"], map["lighting"], map["lights"]); // day/night, map lights
+        sunVsmSettings_ = render::parseSunVsmSettings(manifest_["lighting"], map["lighting"]);
+        sunVsmLastStatus_.clear();
+        ++sunVsmWorldEpoch_;sunVsmViewRevision_=sunVsmRigidWorldRevision_=0;
+        const auto cascade = render::parseSunShadowCascadeSettings(manifest_["lighting"], map["lighting"]);
+        // Game view submission includes camera/visibility-cropped and custom
+        // caster sources. Authoring is NOT a completeness certificate.
+        if(sunVsmSettings_.enabled())std::fprintf(stderr,"[lighting] requested VSM %s (%d jobs); checking native source owners\n",
+            render::sunVsmModeName(sunVsmSettings_.mode),sunVsmSettings_.pageJobs);
+        r3d_->setSunShadowCascadeRefresh(cascade.refresh);
+        if (!r3d_->setSunShadowCascade(cascade.radius, cascade.size)) {
+            r3d_->setSunShadowCascade(0.0f, cascade.size);
+            std::fprintf(stderr, "[lighting] sun shadow cascade unavailable; using near shadow map\n");
+        }
         if (auto pe = game::configurePlayerColors(manifest_["playerColors"]); !pe.empty()) std::fprintf(stderr, "%s\n", pe.c_str());
         configurePrisma(map);
         natureStart(map);
@@ -317,6 +342,9 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         else view_->setWorld(vm);
         view_->setTerrainMaterial(vm["terrainMaterial"], mod().state(*sim_).grid.w, mod().state(*sim_).grid.h);
         view_->setTerrainDetail(vm);
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
+        livePatchTerrainMap_=vm;livePatchTerrain_.reset();   // terrain edits on pause start from this map
+#endif
     }
     view_->buildTerrain(*dev_, mod().state(*sim_).grid);
     if (std::getenv("AIVERSE_SCRIPT_LOG") && mod().scripts())   // testing (screenshots, captures): script log lines on stdout
@@ -330,6 +358,7 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         bots_.assign(ffBots.begin(), ffBots.begin() + long(bots_.size()));
     }
     sceneFromSim(*sim_, *scene_, 0, spectator_ ? 0 : human_);
+    view_->applyEntityLooks(*scene_);
     fitCamera();
     buildMinimap(map);
     mode_ = Mode::Normal;
@@ -370,7 +399,7 @@ void GameClient::fitCamera() {
         cam_.pitch = std::clamp(v[3], 10.0f, 89.0f) / 57.2958f; cam_.yaw = v[4] / 57.2958f;
         cam_.minDistance = std::min(cam_.minDistance, cam_.distance);
     }
-    topDownConfigure();   // top-down heroes: follow camera on the own hero (ClientTopDown.cpp)
+    directControlConfigure();   // directly controlled heroes: follow camera on the own hero (ClientDirectControl.cpp)
 }
 
 } // namespace aiverse::client

@@ -1,12 +1,12 @@
 {
   "sha": "43751dda11117cb8c2866680aea36d64a64b9544",
   "argv": [
-    "/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python",
+    "$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python",
     "tools/renderbench/measure_bark_plates.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-mobile-scene",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-plates-scene",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-mobile-mac/aiverse_renderbench",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-plates-integrated-metal"
+    "$BUILD_VOLUME/AIVERSE-builds/bark-mobile-scene",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-plates-scene",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-mobile-mac/aiverse_renderbench",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-plates-integrated-metal"
   ],
   "exit_code": 0,
   "log": "docs/evidence/arbor-bark-plates-integrated-metal.log.txt",

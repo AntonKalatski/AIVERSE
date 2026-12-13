@@ -1,0 +1,3 @@
+self-hosted-runner:
+  # Own macOS runner (.github/scripts/setup-mac-runner.sh)
+  labels: [aiverse-mac]

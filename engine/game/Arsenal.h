@@ -1,10 +1,10 @@
-// Arsenal (agent-gta2): the top-down hero's weapons, ammo and money, GTA2 style. rules "arsenal" (docs/arsenal.md).
+// Arsenal: a directly controlled unit's weapons, ammo and money. rules "arsenal" (docs/arsenal.md).
 //
 // The hero carries a row of weapon slots (fists, pistol, machine gun, ...), each with its own ammo; one is in hand.
 // Slots name weapons of the hero's unit type, so damage, range, cooldown, projectile speed, splash and the projectile
 // program ("flight": radius, walls, fly-through, ricochet) stay ordinary weapon data. Holding fire (the fire bit, or
-// the aim when topDown.aim.fires) shoots the weapon in hand along the aim, else along the facing; there is no target
-// lock (a soft snap toward a hostile inside topDown.aim.snapCone). Bullets are projectile programs launched at a
+// the aim when directControl.aim.fires) shoots the weapon in hand along the aim, else along the facing; there is no target
+// lock (a soft snap toward a hostile inside directControl.aim.snapCone). Bullets are projectile programs launched at a
 // point, so they stop at walls and hit the first body in their way; "hitsNeutral" lets them hit passive neutral
 // objects too (parked cars). Projectile speed 0 is a hit-scan along the aim (fists). An empty weapon switches to the
 // next lower slot that has ammo.
@@ -31,7 +31,7 @@ namespace aiverse::game {
 
 class GameHost;
 
-// kCmdTopDownWeapon param: kWeaponNext / kWeaponPrev cycle through the slots that have ammo, kWeaponSlot + i selects
+// kCmdDirectControlWeapon param: kWeaponNext / kWeaponPrev cycle through the slots that have ammo, kWeaponSlot + i selects
 // slot i (ignored when it is empty).
 constexpr int64_t kWeaponNext = 1, kWeaponPrev = -1, kWeaponSlot = 100;
 // Projectile::layers bit: the projectile also hits passive neutral units (owner 0), not only hostile ones.
@@ -101,7 +101,7 @@ public:
     // rules "arsenal" with names resolved against the unit types / resources (throws readable errors)
     static ArsenalRules parse(const Json& j, const std::vector<std::string>& typeIds, const std::vector<std::string>& resourceIds);
     void setup(Simulation& sim, GameHost& m, const Json& rulesJson);
-    bool command(Simulation& sim, const Command& cmd);   // true: kCmdTopDownWeapon handled
+    bool command(Simulation& sim, const Command& cmd);   // true: kCmdDirectControlWeapon handled
     void tick(Simulation& sim);                          // after the vehicles: crates, loadouts, firing
     void hash(Simulation& sim, Hasher& h, bool includeCadence = true) const;
     void io(Simulation& sim, Archive& a);

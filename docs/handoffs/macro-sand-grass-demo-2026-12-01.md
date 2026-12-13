@@ -33,13 +33,13 @@ native build, GPU shader compilation, interactive review, Metal captures.
 No release readiness or measured performance claims. On Mac:
 
     git fetch origin demo/macro-sand-grass-20261201
-    git worktree add --detach /Volumes/KINGSTON/AIVERSE-macro-sand-grass origin/demo/macro-sand-grass-20261201
-    cd /Volumes/KINGSTON/AIVERSE-macro-sand-grass
+    git worktree add --detach $BUILD_VOLUME/AIVERSE-macro-sand-grass origin/demo/macro-sand-grass-20261201
+    cd $BUILD_VOLUME/AIVERSE-macro-sand-grass
     bash demos/macro-sand-grass/run.command assets
     bash demos/macro-sand-grass/run.command review
     bash demos/macro-sand-grass/run.command stills
 
-The runner places generated assets and build on KINGSTON. Review captures
+The runner places generated assets and build on BUILD_VOLUME. Review captures
 are not generated until stills. Native gate requires actual close-up
 analytical route and changed central crop, and rejects incomplete reports.
 Compare visuals, camera motion, silhouettes and depth stability on device.

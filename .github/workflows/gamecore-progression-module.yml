@@ -4,9 +4,9 @@ on:
     paths:
       - 'CMakeLists.txt'
       - 'engine/game/disabled/Progression.cpp'
-      - 'engine/game/disabled/TopDown.cpp'
+      - 'engine/game/disabled/DirectControl.cpp'
       - 'engine/game/TopDown*.cpp'
-      - 'engine/game/TopDown.h'
+      - 'engine/game/DirectControl.h'
       - 'engine/game/ScriptEngine.cpp'
       - 'engine/game/Script.h'
       - 'engine/game/UserScriptEvidence.h'
@@ -20,6 +20,11 @@ on:
       - 'engine/vehicles/*.h'
       - 'engine/roads/*.cpp'
       - 'engine/roads/*.h'
+      - 'engine/game/disabled/RoadView.cpp'
+      - 'engine/game/disabled/Rts2DView.cpp'
+      - 'engine/view/game/Game2DView.h'
+      - 'engine/view/game/GameSprites.cpp'
+      - 'engine/view/game/GameTileView.cpp'
       - 'engine/game/disabled/ComputerPlayer.cpp'
       - 'engine/game/ComputerPlayer*.cpp'
       - 'engine/game/ComputerPlayer.h'
@@ -28,7 +33,7 @@ on:
       - 'apps/client/main.cpp'
       - 'engine/game/HostSystems.cpp'
       - 'engine/actor/CMakeLists.txt'
-      - 'engine/voxel/CMakeLists.txt'
+      - 'games/voxel-sandbox/native/CMakeLists.txt'
       - 'tests/build/optional_host_factory.cpp'
       - 'tools/aiversebuild/SimModuleEvidence.h'
       - 'tools/aiversebuild/main.cpp'
@@ -42,6 +47,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to the same PR branch replaces the unfinished run (stale PR runs held the runners
+# that main's CI waited for).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   evidence:
     runs-on: ubuntu-24.04
@@ -55,7 +66,7 @@ jobs:
           c++ -std=c++20 -Wall -Wextra -Werror -I. -Ithird_party/lua -c engine/game/disabled/Progression.cpp -o "$RUNNER_TEMP/stub.o"
       - name: Native host factory rejection (both optional hosts omitted)
         run: |
-          c++ -std=c++20 -Wall -Wextra -Werror -Wno-misleading-indentation -I. -Ithird_party/lua -Ilibraries/include -DAIVERSE_GAME_NO_ACTOR_SYSTEMS=1 -DAIVERSE_GAME_NO_VOXEL_SYSTEMS=1 tests/build/optional_host_factory.cpp engine/game/HostSystems.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/hosts"
+          c++ -std=c++20 -Wall -Wextra -Werror -Wno-misleading-indentation -I. -Ithird_party/lua -Ilibraries/include -DAIVERSE_GAME_NO_ACTOR_SYSTEMS=1 -DAIVERSE_GAME_NO_VOXEL_SYSTEMS=1 tests/build/optional_host_factory.cpp engine/game/HostSystems.cpp games/voxel-sandbox/native/VoxelHostDisabled.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/hosts"
           "$RUNNER_TEMP/hosts"
   web:
     runs-on: ubuntu-24.04
@@ -67,12 +78,12 @@ jobs:
           c++ -std=c++20 -Wall -Wextra -Werror -I. tools/gamecore_human_fixture.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/gamecore-fixture-tool"
           "$RUNNER_TEMP/gamecore-fixture-tool" "$RUNNER_TEMP/templates/skirmish" "$RUNNER_TEMP/gamecore-fixture" > "$RUNNER_TEMP/human-map-index"
       - uses: mymindstorm/setup-emsdk@v14
-        with: { version: 3.1.74 }
+        with: { version: 6.0.13 }
       - name: Link full game client (same-commit baseline)
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ninja-build brotli
-          emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_TEMPLATES_DIR=$RUNNER_TEMP/templates" "-DAIVERSE_CONTENT_DIR=$RUNNER_TEMP/gamecore-fixture" -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF -DAIVERSE_GAME_WITH_PROGRESSION=ON -DAIVERSE_GAME_WITH_ACTOR_SYSTEMS=ON -DAIVERSE_GAME_WITH_VOXEL_SYSTEMS=ON -DAIVERSE_GAME_WITH_DIRECT_CONTROL=ON -DAIVERSE_GAME_WITH_RAID=ON -DAIVERSE_GAME_WITH_DRIVING=ON -DAIVERSE_GAME_WITH_USER_SCRIPTS=ON -DAIVERSE_GAME_WITH_COMPUTER_PLAYER=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_TEMPLATES_DIR=$RUNNER_TEMP/templates" "-DAIVERSE_CONTENT_DIR=$RUNNER_TEMP/gamecore-fixture" -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF -DAIVERSE_GAME_WITH_PROGRESSION=ON -DAIVERSE_GAME_WITH_ACTOR_SYSTEMS=ON -DAIVERSE_GAME_WITH_VOXEL_SYSTEMS=ON -DAIVERSE_GAME_WITH_DIRECT_CONTROL=ON -DAIVERSE_GAME_WITH_RAID=ON -DAIVERSE_GAME_WITH_DRIVING=ON -DAIVERSE_GAME_WITH_USER_SCRIPTS=ON -DAIVERSE_GAME_WITH_COMPUTER_PLAYER=ON -DAIVERSE_GAME_WITH_ROADS=ON -DAIVERSE_GAME_WITH_2D_VIEW=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build/web --target aiverse_client
           test -s build/web/index.wasm
           python3 tools/gamecore_wasm_size.py record full build/web/index.wasm wasm-sizes
@@ -137,6 +148,20 @@ jobs:
           test -s build/web/index.wasm
           python3 tools/gamecore_wasm_size.py record computer-player-off build/web/index.wasm wasm-sizes
           AIVERSE_SMOKE_REQUIRE_MATCH=1 node platform/web/smoke.mjs build/web all-eight-off-human-smoke 10 "map=$(cat "$RUNNER_TEMP/human-map-index")"
+      - name: Link and smoke with the spline road view also disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_ROADS=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record roads-off build/web/index.wasm wasm-sizes
+          AIVERSE_SMOKE_REQUIRE_MATCH=1 node platform/web/smoke.mjs build/web roads-off-human-smoke 10 "map=$(cat "$RUNNER_TEMP/human-map-index")"
+      - name: Link and smoke with the 2D view also disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_2D_VIEW=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record 2d-view-off build/web/index.wasm wasm-sizes
+          AIVERSE_SMOKE_REQUIRE_MATCH=1 node platform/web/smoke.mjs build/web all-ten-off-human-smoke 10 "map=$(cat "$RUNNER_TEMP/human-map-index")"
       - name: Report measured size (including partial results)
         if: always()
         run: python3 tools/gamecore_wasm_size.py report wasm-sizes | tee -a "$GITHUB_STEP_SUMMARY"

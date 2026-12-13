@@ -3,7 +3,7 @@
   "argv": [
     "/usr/local/bin/ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac",
     "--verbose",
     "--output-on-failure",
     "-R",
@@ -11,5 +11,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/cpu-renderer-stage3-textures.log.txt",
-  "sha256": "e3752e4fbf30c91ba955862693470851eff42b7fe1250bd70944d34c04b29d36"
+  "sha256": "4b71bbc67ff7632ca93806488816afd4cde795b49e5933d7fb07279fd42397a4"
 }

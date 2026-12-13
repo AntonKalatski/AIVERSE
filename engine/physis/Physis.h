@@ -1,8 +1,9 @@
-// PHYSIS: genre-independent, authoritative environmental simulation (stage 1).
+// PHYSIS: game-independent, authoritative environmental simulation (stage 1).
 // Uses only the common AIVERSE ECS and deterministic Q47.16 Fixed arithmetic.
 // A game or server drives advance() exactly once per committed fixed simulation tick.
 #pragma once
 #include "../core/ECS.h"
+#include "engine/core/HashPrimitives.h"
 #include "../core/Fixed.h"
 #include "PhysisParallel.h"
 #include "PhysisChunkMask.h"
@@ -14,7 +15,7 @@
 
 namespace aiverse::physis {
 
-// Grid cell coordinates are independent of any game genre, map renderer or camera.
+// Grid cell coordinates are independent of any game, map renderer or camera.
 struct Cell {
     std::int32_t x = 0;
     std::int32_t z = 0;
@@ -63,12 +64,7 @@ struct Sample {
 };
 
 // Stateless, portable 64-bit avalanche; never use std::hash for simulation.
-inline std::uint64_t mix64(std::uint64_t value) {
-    value += 0x9e3779b97f4a7c15ull;
-    value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ull;
-    value = (value ^ (value >> 27)) * 0x94d049bb133111ebull;
-    return value ^ (value >> 31);
-}
+inline std::uint64_t mix64(std::uint64_t value) { return splitMix64(value); }
 
 inline std::uint64_t cellKey(std::uint64_t seed, std::int32_t x, std::int32_t z) {
     return mix64(seed ^ (std::uint64_t(std::uint32_t(x)) << 32)
@@ -435,7 +431,7 @@ inline void advanceWith(World& world, ForcingProvider&& getForcing) {
     advanceWith(world, getForcing, [](const Cell&) { return SurfaceParameters{}; });
 }
 
-// Simple seeded environment: no forcing source or genre-specific behavior.
+// Simple seeded environment: no forcing source or game-specific behavior.
 inline void advance(World& world) {
     advanceWith(world, [](const Cell&, std::uint64_t) { return Forcing{}; });
 }

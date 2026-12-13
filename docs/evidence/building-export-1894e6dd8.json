@@ -5,11 +5,11 @@
     "tools/buildings/qa_batch_20.py",
     "--compile",
     "--exporter",
-    "/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/aiverse_building_export",
+    "$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/aiverse_building_export",
     "--out",
-    "/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/recipes"
+    "$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/recipes"
   ],
   "exit_code": 0,
   "log": "docs/evidence/building-export-1894e6dd8.log.txt",
-  "sha256": "1826c33c10529af6963fbbd9bba9aaa0eb8d4ff7ffb77d2dfb2307217fb10c48"
+  "sha256": "97b8aeabda652564b4f8d21142351cc6e01dfb32fab2cbe19493218afcf3f572"
 }

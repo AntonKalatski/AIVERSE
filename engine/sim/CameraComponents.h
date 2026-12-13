@@ -1,5 +1,5 @@
 // Universal ECS camera authoring components; no GPU handles, float transforms,
-// or genre-specific dependencies. Parent/LocalTransform/WorldTransform are owned
+// or game-specific dependencies. Parent/LocalTransform/WorldTransform are owned
 // by the existing SceneHierarchy. The renderer reads the derived WorldTransform
 // *after* the hierarchy update barrier.
 #pragma once

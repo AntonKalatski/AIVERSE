@@ -33,7 +33,7 @@ five-effect duel. Not a deck builder, collection, trigger/replacement language o
    cards+turns range) in its own NativeState key; feed `cardGameHash(state)` into the checksum and bind
    `cardLibraryHash(lib)` in the save envelope.
 7. Example: `examples/native/libraries/CardsTurnsConsumer.cpp`, executable duel in
-   `examples/libraries/mechanics/cards-turns/main.cpp`. Run `tests/libraries/genre_cards_turns_tests.cpp`
+   `examples/libraries/mechanics/cards-turns/main.cpp`. Run `tests/libraries/cards_turns_tests.cpp`
    (CTest `library_cards_turns`, `library_cards_turns_example`), `catalog.py check`, `generate_gameplay.py --check`.
 
 Build selection: `AIVERSE::lib_card_games` (depends on `lib_card_runtime`, `aiverse_engine`); native OBJECT

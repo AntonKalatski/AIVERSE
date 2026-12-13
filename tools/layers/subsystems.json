@@ -1,0 +1,137 @@
+{
+ "engine/character/vivid": {
+  "doc": "docs/vivid.md#layers-and-the-human-creator-facade",
+  "order": [
+   "core",
+   "asset",
+   "runtime",
+   "authoring"
+  ],
+  "engine_free": [
+   "core"
+  ],
+  "layers": {
+   "core": [
+    "Face.cpp",
+    "Face.h",
+    "FaceShapeBinding.cpp",
+    "FaceShapeBinding.h",
+    "SparseMorph.cpp",
+    "SparseMorph.h"
+   ],
+   "asset": [
+    "GroomSegmentCollision.h",
+    "GroomSelfCollision.h",
+    "HumanAppearance.h",
+    "HumanAppearanceBake.h",
+    "HumanDNA.cpp",
+    "HumanDNA.h",
+    "HumanFaceShape.cpp",
+    "HumanFaceShape.h",
+    "HumanGroom.cpp",
+    "HumanGroom.h",
+    "HumanHairFringe.h",
+    "HumanMaterials.cpp",
+    "HumanMaterials.h",
+    "HumanMouth.h",
+    "HumanRig.cpp",
+    "HumanRig.h",
+    "ScalpSkinning.h",
+    "VividPresentationSettings.h"
+   ],
+   "runtime": [
+    "ActorHair.h",
+    "ActorMouth.h",
+    "CpuActorStream.h",
+    "GpuActorRetirement.cpp",
+    "GpuActorRetirement.h",
+    "GpuActorStream.cpp",
+    "GpuActorStream.h",
+    "GpuMorph.cpp",
+    "GpuMorph.h",
+    "GpuMorphAssetCache.cpp",
+    "GpuMorphAssetCache.h",
+    "GpuMorphMeshShaders.h",
+    "GpuMorphMeshStream.cpp",
+    "GpuMorphMeshStream.h",
+    "GpuMorphSharedAsset.cpp",
+    "GpuMorphSharedAsset.h",
+    "HumanIdleFace.h",
+    "HumanPreviewAnimation.h",
+    "MorphBinding.cpp",
+    "MorphBinding.h",
+    "MotionWeaveBridge.cpp",
+    "MotionWeaveBridge.h",
+    "VividComputePipeline.h",
+    "VividComputeShaders.h",
+    "VividRendererQuality.h"
+   ],
+   "authoring": [
+    "BindPoseRebind.h",
+    "DeformedSculptPick.h",
+    "DeformedSculptWorkspace.h",
+    "HumanCreatorSession.cpp",
+    "HumanCreatorSession.h",
+    "HumanCreatorWorkbench.h",
+    "HumanImport.cpp",
+    "HumanImport.h",
+    "HumanLod.cpp",
+    "HumanLod.h",
+    "HumanPreview.cpp",
+    "HumanPreview.h",
+    "HumanRetirementQueue.h",
+    "HumanStudioLighting.h",
+    "HumanWalkPreview.h",
+    "HumanWardrobe.cpp",
+    "HumanWardrobe.h",
+    "MetaHumanAdapter.cpp",
+    "MetaHumanAdapter.h",
+    "MorphAuthoring.h",
+    "MorphLodGpuAuthoring.h",
+    "MorphLodMapping.h",
+    "MorphLodSurface.h",
+    "MorphLodTransfer.h",
+    "RigAuthoring.h",
+    "SculptGpuAlphaMask.h",
+    "SculptGpuColorPixelOracle.h",
+    "SculptGpuIdPass.h",
+    "SculptGpuPickContract.h",
+    "SculptGpuPickEligibility.h",
+    "SculptGpuPickShaders.h",
+    "SculptGpuRendererMaskSources.h",
+    "SculptGpuRendererView.h",
+    "SculptGpuSceneOccluders.h",
+    "SculptGpuSubmittedView.h",
+    "SculptGpuVertexSource.h",
+    "SculptPickBvh.h",
+    "SculptSkinningPlan.h",
+    "SkinLodSeamRemap.h",
+    "SkinSeamAnalysis.h",
+    "SkinSeamSplit.h",
+    "SkinWeightAuthoring.h",
+    "SkinWeightLodTransfer.h",
+    "SkinnedWeightPick.h",
+    "ViewportSculptPick.h"
+   ]
+  },
+  "facade": {
+   "layer": "authoring",
+   "scopes": [
+    "apps/studio-native/",
+    "apps/editor/core/"
+   ],
+   "files": [
+    "apps/studio-native/StudioHumanCreator.h",
+    "apps/studio-native/StudioHumanCreator.cpp",
+    "apps/studio-native/StudioFacialGpuPreview.h",
+    "apps/studio-native/StudioFacialGpuPreview.cpp",
+    "apps/studio-native/StudioFacialPreviewBinding.h",
+    "apps/studio-native/StudioHumanCharacterBuild.h",
+    "apps/editor/core/HumanCreatorOps.cpp"
+   ],
+   "exempt": [
+    "apps/studio-native/tests/"
+   ]
+  }
+ }
+}

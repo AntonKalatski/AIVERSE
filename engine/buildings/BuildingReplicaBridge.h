@@ -1,5 +1,5 @@
 #pragma once
-// Genre-independent adapter to the existing admitted net::replica session.
+// Game-independent adapter to the existing admitted net::replica session.
 // Projects reserve two message channels, call receive from Server::onMessage,
 // and send only to peers entitled to see this scene. No new socket, login,
 // actor registry, or simulation authority.

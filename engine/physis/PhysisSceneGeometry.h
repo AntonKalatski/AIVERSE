@@ -1,6 +1,6 @@
 // PHYSIS Stage 18 — pure world-space geometry for editor/diagnostic overlays.
 // All coordinates are authoritative Fixed metres. Renderers choose projection.
-// No camera, ImGui, RHI, genre, Box3D, NEREID or Terra dependency.
+// No camera, ImGui, RHI, game, Box3D, NEREID or Terra dependency.
 #pragma once
 #include "PhysisDebugPalette.h"
 #include <cstdint>

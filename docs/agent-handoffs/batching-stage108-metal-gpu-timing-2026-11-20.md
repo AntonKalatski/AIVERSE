@@ -27,8 +27,8 @@ Stage 107 established correct residual Direct fallback and 1K/2K/4K CPU wall spe
 Do not reset/switch previous rebasing worktrees. Create a new detached worktree with the branch, compile targeted native fixture and launch:
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage108
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage108
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage108" \

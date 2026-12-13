@@ -7,7 +7,7 @@ description: Reuse AIVERSE stealth senses (sight cones, hearing with occlusion a
 
 Use when a native/host owner needs per-agent perception for guards, monsters or bots: who sees/hears/smells
 whom, how suspicious they are, who gets alerted, where they search. Side-wide fog of war is a separate
-owner (`engine/game` vision, `aiverse::view::VisibilityField`); do not run both for the same question. Bounded long-term memory/threat ranking can additionally use `ai-perception`
+owner (`engine/game` vision, `aiverse::view::VisibilityField`); do not run both for the same question. Its flat line of sight is `engine/game/VisionLos.h` with a bit-identical GPU twin `engine/game/GpuVision.h` (docs/compute-gpu.md "Flat vision"). Bounded long-term memory/threat ranking can additionally use `ai-perception`
 (`systems/Perception.h`): feed it from `PerceivedTarget` records, never from omniscient queries.
 
 1. Read `docs/mechanics-packages.md` (stealth-senses section) and the catalog entry. Inspect
@@ -38,7 +38,7 @@ owner (`engine/game` vision, `aiverse::view::VisibilityField`); do not run both 
    48..52 used) and `storeBytes/loadBytes` in a dedicated NativeState key; feed `sensesHash(state)` into the
    simulation checksum and bind `sensesConfigHash(config)` plus the definition version in the save envelope.
    Call `removeSenseAgent` when an entity is destroyed.
-7. Example: `examples/native/libraries/GenreConsumer.cpp` (`librarySensesConsumerExample`). Run
+7. Example: `examples/native/libraries/ActionBotsConsumer.cpp` (`librarySensesConsumerExample`). Run
    `python3 tools/libraries/catalog.py check`, `generate_gameplay.py --check`, `tests/libraries/run.py`
    (genre tests `stealthSenses`), `native_consumer.py`. Not implied: vision cones rendering, sound propagation
    through geometry (occlusion is the owner's), navmesh search routes, NPC dialogue/barks or RTS fog.

@@ -1,4 +1,4 @@
-2026-11-26 05:10:53.252 AiverseStudioHTML5[79142:82853704] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/fx-play-ui-5VWZB9/Catalog.app/Contents/Resources/studio-web
+2026-11-26 05:10:53.252 AiverseStudioHTML5[79142:82853704] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/fx-play-ui-5VWZB9/Catalog.app/Contents/Resources/studio-web
 2026-11-26 05:10:53.379 AiverseStudioHTML5[79142:82853704] [studio-web] served index.html (6769 bytes)
 2026-11-26 05:10:53.384 AiverseStudioHTML5[79142:82853704] [studio-web] served assets/index-D1cwSbcr.js (1568067 bytes)
 2026-11-26 05:10:53.413 AiverseStudioHTML5[79142:82853704] [studio-web] JS: CROSS main boot

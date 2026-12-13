@@ -1,0 +1,12 @@
+{
+  "sha": "0cbcb3dfb5d072a0fa359aebefd361631ba117fc",
+  "argv": [
+    "node",
+    "--experimental-strip-types",
+    "--test",
+    "apps/studio-web/tests/collabLogic.test.mjs"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c8-web-linux.log.txt",
+  "sha256": "b541f41069105b2e7e593aff568b5fba89341921ea8f119e5159d15c1ee3f87e"
+}

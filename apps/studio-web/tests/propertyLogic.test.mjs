@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseFieldDraft, validateBooleanChange, isSameFieldValue} from '../src/propertyLogic.ts';
+import {propertyRows, parseFieldDraft, validateBooleanChange, isSameFieldValue} from '../src/propertyLogic.ts';
 const number = {key:'x',label:'X',type:'number',value:10,min:-100,max:100,step:0.1};
 test('empty numeric draft is never zero',()=>assert.deepEqual(parseFieldDraft(number, '  '), {ok:false,error:'Enter a number'}));
 test('invalid numeric value is rejected',()=>{
@@ -50,4 +50,31 @@ test('drag-to-scrub moves by step per pixel, fine, snap and clamps', () => {
   assert.equal(scrubValue(1, -50, { min: 0.001 }), 0.001);
   assert.equal(scrubValue(5, 3.4, { integer: true }), 8);
   assert.equal(scrubValue(0.2, 1), 0.3);
+});
+
+test('vectors group by descriptors across components without requiring position',()=>{
+  const n=(key,label)=>({...number,key,label});
+  const fields=[n('rotationY','Yaw (degrees)'),n('scaleZ','Size Z'),n('scaleX','Size X'),n('scaleY','Size Y'),
+    n('minX','Minimum X'),n('minZ','Minimum Z'),n('maxX','Maximum X'),n('maxZ','Maximum Z')];
+  const rows=propertyRows(fields);
+  assert.deepEqual(rows.map(r=>r.kind==='single'?r.field.label:r.label),['Yaw (degrees)','Size','Minimum','Maximum']);
+  assert.deepEqual(rows[1].fields.map(f=>f.field.key),['scaleX','scaleY','scaleZ']);
+  assert.deepEqual(rows[2].fields.map(f=>f.axis),['X','Z']);
+});
+test('generic fields keep units, mixed values, key identity and edit locks',()=>{
+  const x={...number,label:'Face X (cells)',mixed:true};
+  const y={...number,label:'Face Y (cells)',key:'y',editable:false};
+  const [row]=propertyRows([x,y]);
+  assert.equal(row.label,'Face (cells)');
+  assert.equal(row.fields[0].field,x);assert.equal(row.fields[1].field,y);
+  const fields=['forceX','forceY','forceZ'].map(key=>({...number,key,label:key}));
+  assert.equal(propertyRows(fields)[0].label,'force');
+});
+test('explicit vectors allow arbitrary labels, ambiguous fields and numeric menus stay separate',()=>{
+  const fields=['X','Y','Z','W'].map((axis,i)=>({...number,key:String(i),label:'Channel '+i,vector:{axis,label:'Orientation'}}));
+  assert.equal(propertyRows(fields)[0].fields.length,4);
+  const x={...number,label:'Wind X'},y={...number,key:'y',label:'Wind Y'};
+  for(const sample of [[x,x,y],[x,{...y,vector:false}],[x,{...y,options:[{label:'Y',value:1}]}],[x,{...y,type:'text'}],[number,{...number,key:'height',label:'Height'}]]){
+    assert.ok(propertyRows(sample).every(row=>row.kind==='single'));
+  }
 });

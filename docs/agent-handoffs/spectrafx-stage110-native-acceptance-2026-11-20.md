@@ -8,7 +8,7 @@
 ## Actual native verification (user-provided Mac Studio log)
 
 `Darwin`, `Apple M3 Ultra`, build at
-`/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`.
+`$HOME/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`.
 
 | Acceptance stage | Exit status |
 |---|---:|

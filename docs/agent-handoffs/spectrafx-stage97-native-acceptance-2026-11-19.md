@@ -9,7 +9,7 @@
 ## Exactly reported acceptance results
 
 The user provided the generated acceptance summary for build directory
-`/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`:
+`$HOME/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`:
 
 | Step | Exit |
 | --- | ---: |

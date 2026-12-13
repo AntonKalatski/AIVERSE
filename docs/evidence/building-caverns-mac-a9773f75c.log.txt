@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
-Test project /Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
+Test project $BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
       Start 256: terraweave_caverns_demo_portal
       Start 336: vfx_graph_ops
       Start 486: terraweave_caverns_editor_test

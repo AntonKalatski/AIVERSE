@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "id": "shatter-destruction",
+  "owner": "physics",
+  "changed_paths": [
+    "AGENTS.md",
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingOps.cpp",
+    "docs/agent-handoffs/shatter-destruction-D0-2026-12-13.md",
+    "docs/agent-handoffs/shatter-destruction-D1-2026-12-13.md",
+    "docs/agent-handoffs/shatter-destruction-D2-D3-2026-12-13.md",
+    "docs/agent-handoffs/shatter-destruction-D4-2026-12-13.md",
+    "docs/agents/destruction.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/releases.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/shatter-destruction-d1-tests-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d1-tests-2026-12-13.log.txt",
+    "docs/evidence/shatter-destruction-d3-gpu-gles-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d3-gpu-gles-2026-12-13.log.txt",
+    "docs/evidence/shatter-destruction-d3-gpu-vulkan-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d3-gpu-vulkan-2026-12-13.log.txt",
+    "docs/evidence/shatter-destruction-d3-tests-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d3-tests-2026-12-13.log.txt",
+    "docs/evidence/shatter-destruction-d4-gpu-gles-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d4-gpu-gles-2026-12-13.log.txt",
+    "docs/evidence/shatter-destruction-d4-gpu-vulkan-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d4-gpu-vulkan-2026-12-13.log.txt",
+    "docs/evidence/shatter-destruction-d4-tests-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d4-tests-2026-12-13.log.txt",
+    "docs/features/shatter-destruction.json",
+    "docs/modeling.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/destruction/Asset.h",
+    "engine/destruction/Debris.h",
+    "engine/destruction/Destruction.h",
+    "engine/destruction/GpuDestructionDebris.h",
+    "engine/destruction/GpuDestructionLoad.h",
+    "engine/destruction/Load.h",
+    "engine/physics/DestructionDebris.h",
+    "libraries/include/aiverselib/modeling/Modeling.h",
+    "libraries/modeling/Destruction.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "tests/destruction_bake.py",
+    "tests/destruction_box3d_test.cpp",
+    "tests/destruction_core_test.cpp",
+    "tests/destruction_debris_test.cpp",
+    "tests/destruction_load_test.cpp",
+    "tests/modeling/physics.cpp",
+    "tests/render/compute_gpu_destruction_fixture.h",
+    "tests/render/compute_gpu_fixture.h"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "D1-D4 done: core ECS, assets, area damage and load paths, debris (islands, deterministic integrator, Box3D bridge) with GPU twins. D5-D9 (runtime fracture, render, world, network, tools) pending.",
+      "evidence": [
+        "engine/destruction/Asset.h",
+        "engine/destruction/Debris.h",
+        "engine/destruction/Destruction.h",
+        "engine/destruction/GpuDestructionDebris.h",
+        "engine/destruction/GpuDestructionLoad.h",
+        "engine/destruction/Load.h",
+        "engine/physics/DestructionDebris.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One owner engine/destruction; FRACTURE support reused in place; ECS authority, deterministic ordering, engine only (layers check OK). Old destruction code stays as adapters (docs/agents/destruction.md).",
+      "evidence": [
+        "docs/agents/destruction.md",
+        "engine/destruction/Destruction.h"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "install/applyDamage/pending/acknowledge/dirtyRegion/stats exist; asset loader and area damage API arrive in D2/D3.",
+      "evidence": [
+        "engine/destruction/Destruction.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "destruction_bake registered in ModelingOps (shared by MCP, CLI, Studio) and exercised through the CLI (tests/destruction_bake.py); built aiversemcp registry audit not run; runtime damage/inspect ops arrive in D9.",
+      "evidence": [
+        "apps/editor/core/ModelingOps.cpp",
+        "tests/destruction_bake.py"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "All SHATTER components registered persistent (destruction.*), save/deserialize checksum and COW/rollback covered by destruction_core.",
+      "evidence": [
+        "docs/evidence/shatter-destruction-d1-tests-2026-12-13.json",
+        "tests/destruction_core_test.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Kernels bounded: 4096 chunks, 64 area requests per tick, load solve only when the structure changed. No measured workload yet (D9 on A05s).",
+      "evidence": [
+        "engine/destruction/Load.h"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux x64 gcc deterministic build: destruction_core, destruction_load, destruction_bake, modeling physics, FRACTURE, GPU twins on Vulkan (lavapipe) and GLES (llvmpipe) pass. Float build, Metal, Windows, Mac gate and later stages not run.",
+      "evidence": [
+        "docs/evidence/shatter-destruction-d3-tests-2026-12-13.json",
+        "docs/evidence/shatter-destruction-d3-gpu-vulkan-2026-12-13.json",
+        "docs/evidence/shatter-destruction-d3-gpu-gles-2026-12-13.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoffs D0, D1, D2-D3, D4.",
+      "evidence": [
+        "docs/agent-handoffs/shatter-destruction-D0-2026-12-13.md",
+        "docs/agent-handoffs/shatter-destruction-D1-2026-12-13.md",
+        "docs/agent-handoffs/shatter-destruction-D2-D3-2026-12-13.md",
+        "docs/agent-handoffs/shatter-destruction-D4-2026-12-13.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Area contract written; user guide docs/destruction.md comes with D9.",
+      "evidence": [
+        "docs/agents/destruction.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [
+      "destruction_bake"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/shatter-destruction-d4-tests-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d4-gpu-vulkan-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d4-gpu-gles-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d3-tests-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d3-gpu-vulkan-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d3-gpu-gles-2026-12-13.json",
+    "docs/evidence/shatter-destruction-d1-tests-2026-12-13.json"
+  ]
+}

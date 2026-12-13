@@ -4,6 +4,7 @@
 // injected at document creation gives it the window.webkit.messageHandlers.aiverse bridge it already uses.
 // Engine headers first: <windows.h> defines near / far / small / interface as macros.
 #include "apps/studio-native/StudioHost.h"
+#include "engine/platform/WindowPresence.h"
 #include "apps/studio-native/StudioPreviewPackagePage.h"
 #include <cstdlib>
 #include "apps/studio-native/StudioNetworkPlay.h"
@@ -292,7 +293,8 @@ public:
         if (project_.empty()) project_ = lastProject();
         core_->setPendingProject(project_);
 
-        ShowWindow(main_, SW_SHOWDEFAULT);
+        // --no-focus / AIVERSE_NO_FOCUS (agent runs, MCP launch): shown, but the person keeps the foreground
+        ShowWindow(main_, aiverse::platform::windowTakesFocus(aiverse::platform::windowPresenceFromEnv()) ? SW_SHOWDEFAULT : SW_SHOWNOACTIVATE);
         UpdateWindow(main_);
         if (!startWebView()) return 1;
         const auto association = aiverse::editor::ensureFileAssociation(narrow((exeDir() / L"AiverseStudio.exe").c_str()));
@@ -463,6 +465,15 @@ public:
         const std::wstring text = widen(message + "\n\nChoose Yes to " + discardLabel + ".");
         return MessageBoxW(main_, text.c_str(), widen(title).c_str(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
     }
+    // Up to two actions on Yes / No; Cancel is the default button.
+    int chooseAction(const std::string& title, const std::string& message, const std::vector<std::string>& actions) override {
+        if (actions.empty()) return -1;
+        if (actions.size() == 1) return confirmDiscardChanges(title, message, actions[0]) ? 0 : -1;
+        const std::wstring text = widen(message + "\n\nYes: " + actions[0] + "\nNo: " + actions[1] + "\nCancel: keep Studio open.");
+        const int r = MessageBoxW(main_, text.c_str(), widen(title).c_str(), MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON3);
+        return r == IDYES ? 0 : r == IDNO ? 1 : -1;
+    }
+    void requestClose() override { PostMessageW(main_, WM_CLOSE, 0, 0); }
     // Native dialogs run after the current bridge message returns (no re-entrant web messages during them).
     void chooseProject(std::function<void(std::string)> done) override {
         later([this, done = std::move(done)] { done(pickFolder(L"Open Project", {})); });
@@ -705,7 +716,7 @@ public:
             s->restoreFocus(h, s->focus_, s->controller_.p);
             return 0;
         case WM_CLOSE:
-            if (s->core_ && !s->core_->confirmClose()) return 0;
+            if (s->core_ && !s->core_->confirmWindowClose()) return 0;
             s->closeAllFloats(); // reparent Scene/Game back before the owned windows are destroyed
             DestroyWindow(h);
             return 0;
@@ -728,6 +739,7 @@ public:
             }
             return 0;
         case WM_DESTROY:
+            s->destroying_ = true;
             KillTimer(h, kTickTimer);
             s->stopBackgroundWork();
             if(s->sceneDrop_) {
@@ -993,6 +1005,7 @@ private:
         const std::wstring userData = (studioDataDir() / L"WebView2").wstring();
         auto* envDone = makeCallback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment*>(
             IID_ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, [this](HRESULT hr, ICoreWebView2Environment* env) -> HRESULT {
+                if (destroying_) return S_OK; // window already closed
                 if (FAILED(hr) || !env) {
                     fatal("Microsoft Edge WebView2 Runtime is not installed.\nInstall it from https://go.microsoft.com/fwlink/p/?LinkId=2124703");
                     PostQuitMessage(1);
@@ -1002,6 +1015,10 @@ private:
                 env_.reset(env);
                 auto* controllerDone = makeCallback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller*>(
                     IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, [this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
+                        if (destroying_) { // window already closed (E_ABORT), or a controller that arrived too late
+                            if (controller) controller->Close();
+                            return S_OK;
+                        }
                         if (FAILED(result) || !controller) { fatal("The WebView2 control could not be created"); PostQuitMessage(1); return S_OK; }
                         onController(controller);
                         return S_OK;
@@ -1313,14 +1330,24 @@ private:
         pane->controller->put_IsVisible(TRUE);
         pane->web->Navigate(url.c_str());
     }
+    // A floating window opened while the person works in another app (an agent call over MCP) must not take the
+    // foreground: it activates only when Studio already owns it (the person clicked in Studio).
+    static bool studioOwnsForeground() {
+        DWORD pid = 0;
+        if (HWND fg = GetForegroundWindow()) GetWindowThreadProcessId(fg, &pid);
+        return pid == GetCurrentProcessId();
+    }
+    static void showFloat(HWND hwnd) {
+        if (studioOwnsForeground()) { ShowWindow(hwnd, SW_SHOW); SetForegroundWindow(hwnd); }
+        else ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
     Json openFloating(const Json& params) {
         Json result = Json::object();
         const std::string key = params.getStr("window");
         if (!floatKeyOk(key)) throw std::runtime_error("Invalid floating window");
         if (FloatPane* existing = findFloat(key)) {
             if (existing->hwnd && IsWindow(existing->hwnd)) {
-                ShowWindow(existing->hwnd, SW_SHOW);
-                SetForegroundWindow(existing->hwnd);
+                showFloat(existing->hwnd);
                 result.set("opened", Json::fromBool(true));
                 return result;
             }
@@ -1371,8 +1398,7 @@ private:
         if (!raw->hwnd) { result.set("opened", Json::fromBool(false)); return result; }
         applyFloatChrome(raw->hwnd);
         floats_.push_back(std::move(pane));
-        ShowWindow(raw->hwnd, SW_SHOW);
-        SetForegroundWindow(raw->hwnd);
+        showFloat(raw->hwnd);
         const std::wstring url = dev_
             ? widen(std::string(kDevOrigin) + "?window=" + key + "&panels=" + panels)
             : std::wstring(L"https://") + kVirtualHost + L"/index.html?window=" + widen(key) + L"&panels=" + widen(panels);
@@ -1662,6 +1688,7 @@ private:
     bool sceneDrop_=false;
     studio::GameDeviceOverlay gameChrome_;
     HWND main_ = nullptr;
+    bool destroying_ = false; // set in WM_DESTROY; WebView2 callbacks can still run inside DestroyWindow
     HWND surfaces_[int(studio::StudioSurface::Count)] = {}; // Scene, Game, FX
     HWND focus_ = nullptr; // surface that had keyboard focus when the main window was deactivated
     Com<ICoreWebView2Controller> controller_;
@@ -1718,6 +1745,9 @@ int aiverseMain(int argc, char** argv) {
             if (!listenPort) { LocalFree(wargv); return 2; }
         }
         else if (arg == L"--project" && i + 1 < wargc) project = narrow(wargv[++i]);
+        else if (const auto p = aiverse::platform::windowPresenceArgument(narrow(wargv[i]).c_str());
+                 p != aiverse::platform::WindowPresence::Foreground)
+            _putenv_s(aiverse::platform::windowPresenceEnvName(p), "1");   // Studio and every game it starts (CRT + process env)
         else if (project.empty() && aiverse::editor::isProjectFilePath(narrow(wargv[i]))) {
             std::string error;
             project = aiverse::editor::resolveProjectDir(narrow(wargv[i]), &error);
@@ -1729,7 +1759,7 @@ int aiverseMain(int argc, char** argv) {
         }
         else {
             LocalFree(wargv);
-            MessageBoxW(nullptr, L"Usage: AiverseStudio.exe [--dev] [--listen PORT] [--project <folder> | <project file>]", L"AIVERSE Studio", MB_OK);
+            MessageBoxW(nullptr, L"Usage: AiverseStudio.exe [--dev] [--listen PORT] [--no-focus|--background] [--project <folder> | <project file>]", L"AIVERSE Studio", MB_OK);
             return 2;
         }
     }

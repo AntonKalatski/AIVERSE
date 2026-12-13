@@ -371,6 +371,12 @@ bool UnpackerRegistry::extract(const UnpackerInfo& u, const std::string& archive
         auto p = Pack::openFile(archive, &err);
         if (!p) return fail(error, err);
         attachChunksNextTo(*p, archive);   // split pack: its chunks, if they are at hand
+        // Entry paths are untrusted: "..", a root or a drive would write outside outDir. Check all first.
+        for (size_t i = 0; i < p->size(); ++i) {
+            const fs::path rel(std::string(p->entry(i).path));
+            if (rel.empty() || rel.has_root_path() || std::find(rel.begin(), rel.end(), fs::path("..")) != rel.end())
+                return fail(error, "unsafe entry path in pack: " + std::string(p->entry(i).path));
+        }
         for (size_t i = 0; i < p->size(); ++i) {
             const Entry& e = p->entry(i);
             if (!p->read(e, data, true)) return fail(error, p->lastError());

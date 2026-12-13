@@ -54,7 +54,7 @@ private:
     ::aiverse::View sceneView_;
     gfx::TextureHandle color_, depth_;
     // Fully portrait-owned generated material preview models; no borrowing
-    // and no model-map ownership through the legacy RTS View.
+    // and no model-map ownership through the legacy unit View.
     render::ModelResourceCache previewModels_;
     std::vector<render::Material> mats_;
     int size_ = 0;

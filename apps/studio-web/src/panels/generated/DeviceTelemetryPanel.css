@@ -1,0 +1,21 @@
+.device-telemetry { min-width:0; overflow-wrap:anywhere; }
+.device-telemetry-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--au-space-2); }
+.device-telemetry-server { margin-right:auto; color:var(--au-text-muted); font-variant-numeric:tabular-nums; min-width:0; }
+.device-telemetry-days { display:flex; align-items:center; gap:var(--au-space-1); white-space:nowrap; }
+.device-telemetry .au-select.device-telemetry-select { width:auto; min-width:8em; flex:0 0 auto; }
+.device-telemetry-connect { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)) auto; gap:var(--au-space-2); align-items:center; }
+.device-telemetry-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:var(--au-space-2); }
+.device-telemetry-summary div { display:flex; flex-direction:column; font-variant-numeric:tabular-nums; }
+.device-telemetry-rows { max-height:420px; overflow:auto; min-width:0; }
+.device-telemetry-row { padding:var(--au-space-2) 0; border-bottom:1px solid var(--au-line); }
+.device-telemetry-row-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--au-space-2); }
+.device-telemetry-name { font-weight:600; margin-right:auto; }
+.device-telemetry-name small { font-weight:400; color:var(--au-text-muted); margin-left:var(--au-space-1); }
+.device-telemetry-row-stats { display:flex; flex-wrap:wrap; gap:var(--au-space-3); font-variant-numeric:tabular-nums; margin-top:var(--au-space-1); }
+.device-telemetry-gpu { color:var(--au-text-muted); }
+.device-telemetry-frame, .device-telemetry-stack { font-family:var(--au-font-mono, ui-monospace, monospace); font-size:0.92em; }
+.device-telemetry-crash { margin-top:var(--au-space-2); padding:var(--au-space-2); background:var(--au-canvas); border:1px solid var(--au-line); }
+.device-telemetry-stack { margin:0 0 var(--au-space-2); padding-left:2.2em; max-height:220px; overflow:auto; }
+.device-telemetry-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.device-telemetry-table th, .device-telemetry-table td { text-align:left; padding:2px var(--au-space-2); border-bottom:1px solid var(--au-line); }
+.device-telemetry-scroll { max-width:100%; overflow-x:auto; }

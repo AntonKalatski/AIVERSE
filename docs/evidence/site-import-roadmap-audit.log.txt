@@ -1,1 +1,1 @@
-/Volumes/KINGSTON/AIVERSE-builds/roadmap-import-preview: 2 languages, 154 pages, 72 entries, 164 media files
+$BUILD_VOLUME/AIVERSE-builds/roadmap-import-preview: 2 languages, 154 pages, 72 entries, 164 media files

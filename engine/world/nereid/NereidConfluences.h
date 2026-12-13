@@ -1,4 +1,4 @@
-// NEREID Stage 41 — explicit linked confluence policy for genre-neutral water.
+// NEREID Stage 41 — explicit linked confluence policy for game-independent water.
 // This ECS state is optional and never integrates fluid mass or host physics.
 #pragma once
 #include "NereidWater.h"

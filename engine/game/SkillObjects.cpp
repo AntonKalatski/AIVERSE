@@ -1,5 +1,5 @@
 // Skill objects: things a skill turns units into or sends across the map, as generic delivery keys
-// (docs/game-format.md "Skill objects"). Bunker Wars uses them for rolling stones (spline walkers),
+// (docs/game-format.md "Skill objects"). Used for rolling stones (spline walkers),
 // jumping heads (line walkers), mines left by units (standing objects), souls flying into a structure,
 // magnets pulling groups into a structure and death traps that collect the dead.
 //
@@ -287,7 +287,7 @@ void GameCore::hashSkillObjects(Simulation& sim, Hasher& h) {
 
 } // namespace aiverse::game
 
-// ================================================================= stage 2: BW behaviours as generic keys
+// ================================================================= stage 2: behaviours as generic keys
 
 namespace aiverse::game {
 using namespace detail;
@@ -322,11 +322,11 @@ bool GameCore::routeFilterOk(Simulation& sim, uint8_t route, Entity unit, const 
     World& w = sim.world();
     auto* gt = w.tryGet<GroupTag>(unit);
     if (!gt || !w.alive(ctx.target)) return false;
-    if (route == 1) {   // walking to the target (BW Amulet: units whose route ends at the point)
+    if (route == 1) {   // walking to the target
         auto* ord = w.tryGet<Orders>(unit);
         return ord && !ord->queue.empty() && ord->queue.front().type == OrderType::Enter && ord->queue.front().target == ctx.target;
     }
-    return gt->from == ctx.target;   // left the target (BW KillLeavingUnits / OnUnitCreated)
+    return gt->from == ctx.target;   // left the target
 }
 
 void GameCore::areaOrbit(Simulation& sim, Entity a) {
@@ -334,7 +334,7 @@ void GameCore::areaOrbit(Simulation& sim, Entity a) {
     Area& ar = w.get<Area>(a);
     const DeliveryDef& dl = rules_.payloads[size_t(ar.effList)][size_t(ar.effIndex)].delivery;
     const Fixed age = Fixed::fromInt(int64_t(sim.tick() - ar.fireAt)) / int64_t(sim.tickRate());
-    const Fixed k = dl.orbitExpand.raw > 0 ? fxMin(kOne, age / dl.orbitExpand) : kOne;   // BW expandEllipseDuration
+    const Fixed k = dl.orbitExpand.raw > 0 ? fxMin(kOne, age / dl.orbitExpand) : kOne;   // expandEllipseDuration
     const Fixed ang = dl.orbitSpeed * age;
     Transform& tr = w.get<Transform>(a);
     tr.pos = Vec3{ar.dest.x + cosDeg(ang) * dl.orbitA * k, tr.pos.y, ar.dest.z + sinDeg(ang) * dl.orbitB * k};
@@ -379,7 +379,7 @@ bool GameCore::silencedFor(Simulation& sim, uint8_t player, int index) const {
     for (auto& in : gs->players[player].statuses) {
         const StatusDef& d = rules_.statuses[in.def];
         if (!(d.flags & kStSilence) || in.until <= sim.tick()) continue;
-        if (!d.slots || (slot >= 0 && (d.slots >> slot) & 1u)) return true;   // BW PlayersSilence slotIndexes
+        if (!d.slots || (slot >= 0 && (d.slots >> slot) & 1u)) return true;   // PlayersSilence slotIndexes
     }
     return false;
 }
@@ -405,21 +405,21 @@ void GameCore::onUnitReleased(Simulation& sim, Entity from, Entity unit) {
         if (d.onSpawn >= 0) spawns.push_back({d.onSpawn, in});
         if (d.commandable && d.commandCapture && in.spent && in.group && in.group == group) captor = in.owner;
     }
-    for (auto& [pl, in] : spawns) {   // BW OnUnitCreated (chicken coop, enhance weapon, kill leaving units)
+    for (auto& [pl, in] : spawns) {   // OnUnitCreated (chicken coop, enhance weapon, kill leaving units)
         EffectCtx ctx;
         ctx.caster = from; ctx.owner = in.owner; ctx.sourceType = in.sourceType; ctx.target = unit;
         ctx.point = w.get<Transform>(unit).pos; ctx.origin = ctx.point; ctx.group = group;
         ctx.budgetEnt = from; ctx.budgetDef = int16_t(in.def);
         applyPayload(sim, pl, ctx);
     }
-    if (captor && w.alive(unit) && w.get<Owner>(unit).player != captor) {   // BW Hypnosis captureHypnotisedUnits
+    if (captor && w.alive(unit) && w.get<Owner>(unit).player != captor) {   // Hypnosis captureHypnotisedUnits
         const uint8_t old = w.get<Owner>(unit).player;
         w.get<Owner>(unit).player = captor;
         sim.emit({kEvCaptured, captor, unit, from, old, w.get<Transform>(unit).pos});
     }
 }
 
-// BW Hypnosis: the caster drags units out of the hypnotised enemy point once while the skill lives.
+// the caster drags units out of the hypnotised enemy point once while the skill lives.
 bool GameCore::hypnoticSend(Simulation& sim, const Command& cmd) {
     World& w = sim.world();
     GameState& gs = state(sim);
@@ -437,7 +437,7 @@ bool GameCore::hypnoticSend(Simulation& sim, const Command& cmd) {
     auto* hp = sim.player(holder);
     if (!hp || !hp->alive) return false;
     Command c2 = cmd;
-    c2.player = holder;   // the units stay the owner's (BW group.sender = caster, owner = point owner)
+    c2.player = holder;   // the units stay the owner's
     if (d.commandPercent.raw > 0) c2.param = int32_t((d.commandPercent * 100).toInt());
     const uint32_t gid = gs.nextGroupId;
     const int before = w.get<Garrison>(e).count;
@@ -449,13 +449,13 @@ bool GameCore::hypnoticSend(Simulation& sim, const Command& cmd) {
             if (gs.nextGroupId != gid || w.get<Garrison>(e).count != before) {
                 in.group = gid;
                 if (d.commandCapture) in.until = std::max(in.until, sim.tick() + 60 * sim.tickRate());   // until the group is out
-                else in.until = sim.tick();   // BW: deactivated when the group moves
+                else in.until = sim.tick();   // deactivated when the group moves
             } else in.spent = 0;   // nothing left: still usable
         }
     return true;
 }
 
-// BW PointsTeleport.Use: the next send from a point with the skill teleports instead of walking.
+// the next send from a point with the skill teleports instead of walking.
 bool GameCore::skillSend(Simulation& sim, Entity from, Entity to, uint8_t player) {
     World& w = sim.world();
     auto* st = w.tryGet<Statuses>(from);
@@ -463,7 +463,7 @@ bool GameCore::skillSend(Simulation& sim, Entity from, Entity to, uint8_t player
     for (auto& in : st->list) {
         const StatusDef& d = rules_.statuses[in.def];
         if (!d.transfer || in.spent || in.owner != player || in.until <= sim.tick()) continue;
-        if (w.get<Owner>(to).player != player) return false;   // BW targetFilter: own points
+        if (w.get<Owner>(to).player != player) return false;   // targetFilter: own points
         Garrison& g = w.get<Garrison>(from);
         const int floorUnits = g.count;
         const int want = std::min(std::max(1, int((d.transferPercent * floorUnits).floorInt())), floorUnits);
@@ -493,7 +493,7 @@ void GameCore::tickTransfers(Simulation& sim) {
     w.each<Transfer>([&](Entity e, Transfer&) { list.push_back(e); });
     for (Entity j : list) {
         Transfer& t = w.get<Transfer>(j);
-        bool done = !w.alive(t.to) || !w.has<Garrison>(t.to) || w.get<Owner>(t.to).player != t.owner;   // BW TestPoint(destination)
+        bool done = !w.alive(t.to) || !w.has<Garrison>(t.to) || w.get<Owner>(t.to).player != t.owner;   // TestPoint(destination)
         if (!done && t.grabLeft.raw > 0) {   // grab
             if (!w.alive(t.from) || !w.has<Garrison>(t.from) || w.get<Owner>(t.from).player != t.owner) t.grabLeft = Fixed{};
             else {
@@ -533,7 +533,7 @@ Fixed GameCore::levelOfStock(int16_t res, Fixed stock) const {
     for (auto& rl : rules_.modes.levels) {
         if (rl.res != res || rl.levels.empty()) continue;
         const auto& L = rl.levels;
-        for (size_t i = 0; i < L.size(); ++i) {   // BW MoraleInfo.GetLevelIndexFromPoints: level + progress
+        for (size_t i = 0; i < L.size(); ++i) {   // level + progress
             if (stock < L[i].at) {
                 if (i == 0) return L[0].at.raw > 0 ? stock / L[0].at - kOne : Fixed{};
                 return Fixed::fromInt(int64_t(i - 1)) + kOne - (L[i].at - stock) / (L[i].at - L[i - 1].at);
@@ -548,7 +548,7 @@ Fixed GameCore::stockOfLevel(int16_t res, Fixed level) const {
     for (auto& rl : rules_.modes.levels) {
         if (rl.res != res || rl.levels.empty()) continue;
         const auto& L = rl.levels;
-        const int idx = std::max(0, int(level.floorInt()));   // BW MoraleInfo.GetMoralePointsFromLevel
+        const int idx = std::max(0, int(level.floorInt()));   // MoraleInfo.GetMoralePointsFromLevel
         if (size_t(idx) >= L.size() - 1) return L.back().at;
         const Fixed p = level - Fixed::fromInt(idx);
         return L[size_t(idx)].at + (L[size_t(idx) + 1].at - L[size_t(idx)].at) * fxMax(Fixed{}, p);
@@ -565,7 +565,7 @@ bool GameCore::everyDue(Simulation& sim, const EffectDef& e, const EffectCtx& ct
     return age % period == 0;
 }
 
-// BW PointsPanic.MoveUnits: percent of the garrison leaves as sends of its owner, split over the maxPoints nearest
+// percent of the garrison leaves as sends of its owner, split over the maxPoints nearest
 // (route length) structures that pass `runTo` relative to the owner; ceil(units / count) per destination
 void GameCore::garrisonSend(Simulation& sim, const EffectDef& e, const EffectCtx& ctx, const std::vector<Entity>& targets) {
     World& w = sim.world();
@@ -611,7 +611,7 @@ namespace detail {
 void changeUnitType(GameCore& m, Simulation& sim, Entity e, uint16_t type);   // Effects.cpp
 } // namespace detail
 
-// BW PointsSwap.Swap: the target exchanges owner, garrison and building (type / level) with a random structure of
+// the target exchanges owner, garrison and building (type / level) with a random structure of
 // `with` (tags, relation to the caster; the target itself may be drawn); `effects` run on both afterwards
 void GameCore::swapRandom(Simulation& sim, const EffectDef& e, const EffectCtx& ctx, Entity h) {
     World& w = sim.world();

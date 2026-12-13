@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuQuery.h"
 #include <initializer_list>
 #include <string>
@@ -27,7 +28,7 @@ struct GpuKernelBinding {
 };
 
 namespace gpu_kernel_detail {
-inline constexpr char kMetalPrelude[]=R"S(#include <metal_stdlib>
+inline constexpr char kMetalPrelude[]=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define uvec2 uint2
 #define uvec3 uint3
@@ -56,7 +57,7 @@ inline long i64add(long a,long b){return a+b;}
 inline long i64sub(long a,long b){return a-b;}
 inline int i64sign(long a){return a<0?-1:(a>0?1:0);}
 inline int i64cmp(long a,long b){return a<b?-1:(a>b?1:0);}
-)S";
+)S");
 inline constexpr char kGlslPrelude[]=R"S(#version 450
 layout(local_size_x=64) in;
 #define OUT(T) out T

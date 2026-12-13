@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_(model_picking|terrain_geometry|session)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-player-start-2dbbde4ee.log.txt",
-  "sha256": "5fad130907cc8199eb0048d124fd5081a4291f92342da1a51269a723e533f631"
+  "sha256": "8f7f84c969b6cc343f0b294eb435db8f5ffffaaa8ad419454ec6e4eee701ebfb"
 }

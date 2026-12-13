@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
 // Ammo feeds, charge modes and attachment stat stacking for custom weapon owners.
-// Existing FPS module ammo/reload/cadence stays authoritative for built-in FPS weapons; use these
+// Existing actor module ammo/reload/cadence stays authoritative for built-in actor weapons; use these
 // policies only for an explicit custom owner and never mirror the same magazine in both places.
 // stepFeed/stepCharge are per-tick state machines: exactly one call per weapon per simulation tick,
 // strictly increasing ticks (repeated/backwards ticks are rejected without side effects).

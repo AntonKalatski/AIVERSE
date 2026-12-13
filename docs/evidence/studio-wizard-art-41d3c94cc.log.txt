@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
     Start 577: studio_session
 1/2 Test #577: studio_session ...................   Passed    9.65 sec
     Start 579: studio_wizard_art_download

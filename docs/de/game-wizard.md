@@ -61,7 +61,7 @@ Antworten + Seed = gleiches Spiel.
 Die Vorlage ist ein Ausgangspunkt, nicht das Spiel. Mit `agent` an (Standard) schreibt der Assistent `WIZARD_TASK.md` ins
 Projekt — die Beschreibung / das GDD wörtlich und dazu, wie die Teile des Assistenten stimmig bleiben (Tutorial-Schritte,
 Hinweise, Meta-Konfiguration, Sprachdateien) — und übergibt es einem verbundenen KI-Agenten, der das Projekt über die
-MCP-Werkzeuge des Editors (live im Editor) umbaut: Typen, Werte, Fraktionen, Mechaniken (Regeln oder Lua), Karten,
+MCP-Werkzeuge des Editors (live im Editor) umbaut: Typen, Werte, Fraktionen, Mechaniken (zuerst ein fertiger Datenblock aus `rules_schema`, im Zweifel über `skill_intent` / `skill_search` gesucht; Lua nur, wenn es keinen gibt; `encounters`-Bosse steuern nur Einheiten von Monster-Spielern und Creeps), Karten,
 Siegbedingungen, Texte; danach prüft er mit `rules_lint`, `map_validate`, `match_run` und schreibt
 „## Агент: что сделано“ in WIZARD.md.
 

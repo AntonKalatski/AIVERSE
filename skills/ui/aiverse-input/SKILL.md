@@ -87,8 +87,15 @@ For new C++ games include `"engine/platform/input/InputFlowCore.h"` and use `aiv
 - Canonical `engine/platform/input/InputFlowCore.h`: `aiverse::lib::gameplay::inputflow::InputFlow`, typed Actions and Values, Mapping Contexts, Modifiers, Triggers, lifecycle events and rebind policies. `EnhancedInput.h` and `enhanced::InputSystem` are compatibility aliases.
 - `engine/platform/EnhancedInputAdapter.h`: bridge from `platform::Event` and `GamepadState` into generic Controls. Focus loss cancels pressed state. Host must not poll gamepads twice per frame.
 - `engine/platform/EnhancedInputConfig.h`: validated `Json` project mapping asset `readAsset/installAsset/writeAsset` and per-user `readProfile/applyProfile/writeProfile`. Includes engine `Json` (not standalone lib-only code).
-- FPS reference: `apps/fps/client.cpp` maps Action state/events to existing `fps::Input` network commands, without changing authoritative protocol.
+- FPS reference: `apps/actor/client.cpp` maps Action state/events to existing `fps::Input` network commands, without changing authoritative protocol.
 - For settings read `docs/gameplay-settings.md`; do not invent keys in `libraries/spec/gameplay.json`.
+- For a Studio list activation, give the widget its own viewport and send one modifier sample with
+  `widgetSelection: true` through `studio.panelInput`. Apply the returned `selection` intent in order
+  (replace, toggle, range, extend). Ignore unfocused and obsolete replies. The native host cancels that owner
+  after each activation. See `docs/enhanced-input.md` and the Assets folder list.
+- Desktop Studio tabs use `PanelInput.captureWidget` on the workspace/dock-tabs owner. Preserve
+  pointer cancellation and forward the host's resolved select, drag and cancel gestures. The
+  browser-only preview uses the platform drag-and-drop widget lifecycle.
 - 2D Studio Web panels and package panels (plans, schematics, site maps): `createPanelInput` from `studio-ui` forwards DOM samples to `studio.panelInput`; `apps/studio-native/StudioPanelInput.h` resolves select/drag/pan/zoom/hover/rotate/delete/cancel. See `docs/enhanced-input.md` § 2D Studio Web panels. Do not attach raw pointer handlers that decide actions.
 
 ## Implementation workflow
@@ -124,15 +131,15 @@ Use `Modifier::scale/negate/deadZone/swapXY/normalize`, `Trigger::down/pressed/r
 ## Mandatory validation
 
 ```sh
-cmake -S tests/libraries -B /tmp/aiverse-input-tests -DCMAKE_BUILD_TYPE=Debug
-cmake --build /tmp/aiverse-input-tests --target aiverse_enhanced_input_tests aiverse_enhanced_input_adapter_tests aiverse_enhanced_input_config_tests aiverse_enhanced_rts_input_tests
-ctest --test-dir /tmp/aiverse-input-tests --output-on-failure -R 'library_enhanced_(input|rts_input)'
+cmake -S tests/libraries -B $BUILD_ROOT/input-tests -DCMAKE_BUILD_TYPE=Debug
+cmake --build $BUILD_ROOT/input-tests --target aiverse_enhanced_input_tests aiverse_enhanced_input_adapter_tests aiverse_enhanced_input_config_tests aiverse_enhanced_units_input_tests
+ctest --test-dir $BUILD_ROOT/input-tests --output-on-failure -R 'library_enhanced_(input|rts_input)'
 python3 tools/libraries/catalog.py check
 python3 tests/libraries/run.py
 python3 tests/libraries/native_consumer.py
 ```
 
-For FPS/client integration also build `aiverse_fps_client`, run sample tests and full engine verification per `AGENTS.md`. Run GCC and Clang/MSVC/Apple CI where possible; do not claim a platform has been verified without success. Review `docs/enhanced-input-agent-handoff.md` for current stage and outstanding work.
+For FPS/client integration also build `aiverse_client` (AiverseGame), run sample tests and full engine verification per `AGENTS.md`. Run GCC and Clang/MSVC/Apple CI where possible; do not claim a platform has been verified without success. Review `docs/enhanced-input-agent-handoff.md` for current stage and outstanding work.
 
 
 In addition to the commands above, verify the workflow `.github/workflows/enhanced-input.yml` (Linux/macOS/Windows). Its green status is necessary but not sufficient: editor/FPS/client full builds and a manual hosted-focus/rebinding smoke test are mandatory before merging.
@@ -152,3 +159,16 @@ call `unavailable()` / `canceled()` on microphone failure or abort. Read slots w
 Action triggers. Never build a separate voice dispatcher, never record audio in InputFlow, and confirm risky actions
 before sending Commands. JSON: `{"device":"voice","code":8}`. Test: `library_inputflow_voice`.
 
+**Stage 69 XR:** headset controllers and tracked hands are `Device::XrButton` / `Device::XrAxis` controls (code =
+`XrButton`/`XrAxis`, deviceIndex = hand 0 left / 1 right) from `engine/platform/input/XrInput.h`. Hosts fill an
+`XrFrame` and call `XrInput::submit()` before `update()`; call `focusLost()` when XR focus goes. Bind with
+`xrButton(XrButton::Grab, XrHand::Right)`; pinch/grab/point work for hands and controllers alike. Poses come from
+`XrInput::tracking()` / `pointer()`, never as actions or ECS state. Start from `inputflow_presets::xrReference()`;
+test without a headset through `platform::XrSimulator`. JSON: `{"device":"xrButton","code":"grab","deviceIndex":1}`.
+Test: `library_inputflow_xr`.
+
+
+For Studio splitters and object reference transfers, use the existing per-owner
+`PanelInput.captureWidget` transport. Only opt into `latestPosition` for gestures where the final
+position suffices. Preserve the final held sample and release. Cancel temporary visuals on capture
+loss, focus loss and unmount. Do not send raw motion to the scene when a divider owns capture.

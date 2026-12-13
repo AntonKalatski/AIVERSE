@@ -1,0 +1,11 @@
+{
+  "sha": "45ae5e5080c11717cffb6163b0d5dc74bf901b01",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n( cd apps/studio-web && npm run test:web ) > \"$BUILD_ROOT/g-web-check.log\" 2>&1\ngrep -E \"^\u2139 (tests|pass|fail|skipped) \" \"$BUILD_ROOT/g-web-check.log\" | awk \"{a[\\$2]+=\\$3}END {for(k in a) print k,a[k]}\"\npython3 -m unittest discover -s tools/studio -p \"test_*.py\" > \"$BUILD_ROOT/g-tools-check.log\" 2>&1\ntail -4 \"$BUILD_ROOT/g-tools-check.log\"\nnode --experimental-strip-types --expose-gc apps/studio-web/tests/graphiteProfile.mjs\npython3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/graphite-integration-web-esm-1213.log.txt",
+  "sha256": "1a2032f0a1cafd8b8f058e92fe500668e19b67a40c40451602cf4d8ac50b16b9"
+}

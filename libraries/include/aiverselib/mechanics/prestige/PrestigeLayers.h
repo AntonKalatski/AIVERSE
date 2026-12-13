@@ -1,4 +1,4 @@
-// Layered prestige graph for incremental games of any genre (prestige-layers package).
+// Layered prestige graph for incremental games of any game (prestige-layers package).
 //
 // Layers are ordered: layer 0 is the ordinary run, every later layer is a prestige tier (prestige,
 // ascension, transcendence...). Each layer holds named BigFloat values (currencies, upgrade levels,

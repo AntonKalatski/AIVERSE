@@ -13,7 +13,7 @@ Deterministic policy: Fixed/integer math, ascending ids, strictly increasing tic
 ## Use
 
 1. Build a grid with `buildVolumeGrid(area, cellSize, agentRadius, obstacleBoxes)`; rebuild when obstacles change.
-2. `findVolumePath(grid, start, goal, maxExpanded)` returns smoothed waypoints; `partial` when the expansion budget ran out.
+2. `findVolumePath(grid, start, goal, maxExpanded)` (NAV `engine/nav/VolumeNavigation.h`, re-exported here; optional off-mesh links) returns smoothed waypoints; `partial` when the expansion budget ran out.
 3. `flockSteer(config, self, neighbours, goal, obstaclePush)` gives a bounded acceleration for fleets and swarms.
 4. `formationSlot3D(leader, yaw, pitch, offset)` rotates formation offsets in 3D for ships and aircraft.
 

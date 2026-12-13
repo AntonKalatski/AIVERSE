@@ -17,6 +17,7 @@
 //
 // U2 rows (Subsurface.h gpuPackSubsurface): m_sss0..m_sss4 after m_eyeOptics.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <string>
 
 namespace aiverse::render::subsurface {
@@ -257,7 +258,7 @@ inline bool injectGlsl(std::string& fs) {
 // ---------------------------------------------------------------- MSL (same expressions; rows passed explicitly)
 inline const char* kMslRows = "float4 eyeOptics; float4 sss0; float4 sss1; float4 sss2; float4 sss3; float4 sss4; };";
 
-#define AIVERSE_MSL_SUBSURFACE_CORE R"(
+#define AIVERSE_MSL_SUBSURFACE_CORE AIVERSE_MSL_SOURCE(R"(
 // ---- subsurface block (SubsurfaceShaders.h), same formulas as AIVERSE_GLSL_SUBSURFACE_CORE
 struct AiverseSss { float4 c0; float4 c1; float4 c2; float4 c3; float4 c4; };
 static float3 aiverseSssThrough(AiverseSss s, float3 L, float3 V, float ndv) {
@@ -312,8 +313,8 @@ static float3 aiverseSssSunAmbient(AiverseSss s, float3 diff, float metallic, fl
     if (thin > 0.0f && fmod(s.c4.w, 4.0f) >= 2.0f) col += diff * thin * (ambBack * through - amb) * occlusion;
     return col;
 }
-)"
-#define AIVERSE_MSL_SUBSURFACE_LOCAL R"(
+)")
+#define AIVERSE_MSL_SUBSURFACE_LOCAL AIVERSE_MSL_SOURCE(R"(
 static float3 aiverseSssLocal(AiverseSss s, constant LightU& l, texture2d<float> lm, float3 wpos, float3 n, float3 V,
                               float thin, float depth, float3 color) {
     float3 sum = float3(0.0f);
@@ -359,7 +360,7 @@ static float3 aiverseSssLocal(AiverseSss s, constant LightU& l, texture2d<float>
     }
     return sum;
 }
-)"
+)")
 
 inline const char* kMslFunctions = AIVERSE_MSL_SUBSURFACE_CORE AIVERSE_MSL_SUBSURFACE_LOCAL;
 

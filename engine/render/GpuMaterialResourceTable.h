@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ModelVirtualTextureSampling.h"
+#include "engine/core/HashPrimitives.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -147,11 +148,8 @@ public:
 
 private:
     static uint64_t hash(const GpuMaterialResourceBinding& value) {
-        uint64_t h=14695981039346656037ULL;
-        const auto mix=[&](uint64_t n) {
-            h ^= n;
-            h *= 1099511628211ULL;
-        };
+        uint64_t h=kFnv64Offset;
+        const auto mix=[&](uint64_t n) { h = fnvMix64(h, n); };
         mix(value.graphTextureCount);
         for (auto t : value.graphTextures) mix(t.id);
         mix(value.alphaCoverage.id);

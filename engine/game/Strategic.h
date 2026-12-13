@@ -1,5 +1,5 @@
-// Strategic layer (agent-mech stage 5, TB): a turn-based campaign map of provinces and armies that launches RTS
-// battles on the same game data and takes their result back (Total War, Company of Heroes 3, Empire at War).
+// Strategic layer (agent-mech stage 5, TB): a turn-based campaign map of provinces and armies that launches unit
+// battles on the same game data and takes their result back.
 //
 // Deterministic like the simulation (Fixed math, seeded RNG, fixed iteration order); the whole state is JSON
 // (toJson / fromJson) so it can be saved, shown through MCP and hashed. Battles are either auto-resolved
@@ -42,7 +42,7 @@ struct BattleReport {
 
 class StrategicGame {
 public:
-    // def: the campaign map (see docs/game-format.md "Strategic map"); rules: the RTS rules.json used for battles.
+    // def: the campaign map (see docs/game-format.md "Strategic map"); rules: the unit rules.json used for battles.
     static StrategicGame create(const Json& def, const Json& rules, uint64_t seed = 1);   // throws std::runtime_error
     static StrategicGame fromJson(const Json& state, const Json& rules);                  // a saved toJson()
     Json toJson() const;
@@ -73,7 +73,7 @@ public:
     std::string battleMode = "auto";
     int battleSeconds = 240;
     int battleW = 48, battleH = 32;
-    // builds the RTS map JSON of a battle (attacker = player 1 on the left, defender = player 2 on the right)
+    // builds the unit map JSON of a battle (attacker = player 1 on the left, defender = player 2 on the right)
     Json battleMap(const Army& attacker, const Army& defender, int province) const;
 
 private:

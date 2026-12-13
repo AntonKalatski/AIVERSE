@@ -1,6 +1,7 @@
 // Environment runtime (Environment.h): setup, weather, wind, zones, trample fields, per-unit state, auto skills on
 // splines, speed hook, hash and saves, fog options.
 #include "Environment.h"
+#include "engine/core/CurveKernels.h"
 #include "Systems.h"
 #include "../core/FixedMath.h"
 #include <algorithm>
@@ -32,7 +33,7 @@ void EnvSpline::build(const std::vector<Vec3>& pts, bool lp, int smooth) {
         for (int k = 0; k < smooth; ++k) {
             Fixed t = Fixed::fromInt(k) / smooth, t2 = t * t, t3 = t2 * t;
             auto f = [&](Fixed a, Fixed b, Fixed c, Fixed dd) {
-                return half * (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - dd) * t2 + (b * 3 - a - c * 3 + dd) * t3);
+                return half * curveCatmullRomPoly2(a, b, c, dd, t, t2, t3);
             };
             nodes.push_back({f(p0.x, p1.x, p2.x, p3.x), Fixed{}, f(p0.z, p1.z, p2.z, p3.z)});
         }

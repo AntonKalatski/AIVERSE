@@ -55,7 +55,7 @@ The external game's `project/game.json` still selects `"module": "rts"`. The ori
 ## Tests and verification **actually run**
 
 - GitHub: fetched repository metadata, directory trees, native policy and docs, current `main` commit refs, main rules script list and native module declarations.
-- Source inspection only. **No local build, no CTest, no test runner, no gameplay capture, no macOS/Metal benchmark, no KINGSTON mount.**
+- Source inspection only. **No local build, no CTest, no test runner, no gameplay capture, no macOS/Metal benchmark, no BUILD_VOLUME mount.**
 - No test pass count claimed.
 - This is a planning/ownership audit, not a completed runtime feature. Do **not** mark W1 `core` or site roadmap as `done`.
 
@@ -66,7 +66,7 @@ The external game's `project/game.json` still selects `"module": "rts"`. The ori
 3. Before implementation, add a `world` system roadmap item `in-progress` in `docs/devlog/systems.json` (first stage commit) and record ownership.
 4. Implement a small, testable ECS dynamic region-lifecycle slice (OW-01) **without external project code**. Distinguish deterministic authority from view residency.
 5. Test with a synthetic two-region/one-car/one-passenger/one-destruction fixture. Require fresh save/load parity and no double entity after repeated crossings.
-6. On Mac, build and test only with `/Volumes/KINGSTON/AIVERSE-builds/<branch>`, then run `./run-tests.sh --quick` on the merged tree. If KINGSTON is absent, stop the build.
+6. On Mac, build and test only with `$BUILD_VOLUME/AIVERSE-builds/<branch>`, then run `./run-tests.sh --quick` on the merged tree. If BUILD_VOLUME is absent, stop the build.
 7. Record exact branch SHA, changed files, actual test results, unresolved items, and next step in a new stage handoff **before** beginning any other feature.
 8. Only after generic acceptance, evaluate optional external-game compatibility with a matching separate working copy; do not migrate game data into AIVERSE.
 

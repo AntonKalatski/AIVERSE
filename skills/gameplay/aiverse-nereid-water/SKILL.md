@@ -867,7 +867,7 @@ Capture/replay must retain NereidFlowBinding leases. Do not destroy textures on
 CPU replacement or allocate them inside a draw encoder. Explicitly shutdown the
 owner before Device destruction; preserve fence retirement and revoked replay
 guards. See docs/nereid/ARCHITECTURE.md. Native GPU regression:
-`python3 tests/render/verify_nereid_flow.py <renderbench> <KINGSTON-output>`; run
+`python3 tests/render/verify_nereid_flow.py <renderbench> <BUILD_VOLUME-output>`; run
 Metal and desktop GL separately. Diagnostic flow images are technical evidence,
 not final beauty screenshots.
 

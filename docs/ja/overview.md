@@ -572,7 +572,7 @@ Info.plist/Podfile、HTML に自動で書き込みます。Google Play と RuSto
 
 ### リリース
 
-`.github/workflows/release.yml`：タグ `v1.2.3`（または任意のゲームフォルダを指定した手動実行）で、`aiversebuild` によって全プラットフォームを
+`.github/workflows/game-release.yml`：タグ `v1.2.3`（または任意のゲームフォルダを指定した手動実行）で、`aiversebuild` によって全プラットフォームを
 ビルドし GitHub Release を公開します：
 
 | プラットフォーム | 成果物 | 署名（リポジトリのシークレット） |

@@ -1,4 +1,4 @@
-// IMPRINT: persistent movement-to-trail emitters for any genre's actors.
+// IMPRINT: persistent movement-to-trail emitters for any game's actors.
 // The existing movement/NavMesh/Box3D host owns positions and calls
 // sampleMotion() at an authoritative ECS barrier. This module only
 // converts validated movement into trace deposits on canonical IMPRINT cells.

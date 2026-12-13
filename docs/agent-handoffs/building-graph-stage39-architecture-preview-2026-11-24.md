@@ -8,11 +8,11 @@ Commits:
 - 48f3eb6d1d96cf6d14a5f76657f785e87b688abe: Building panel owns separate Mac Metal offscreen Renderer3D preview; no Scene replacement or camera mutation. Demand-driven 512x512 GPU frames, orbit on drag release/buttons and zoom, token-scoped teardown. This is not a continuous native embedded viewport; Windows backend unavailable. Real GPU two-angle capture test added to incremental runner.
 - e359abcd7b0953044dfc8af000873df42fdf049b: distinct Sci-Fi Space catalog setting and explicit Underwater screenshot recipe fit test.
 
-All new code/tests NOT RUN on Mac by agent. Previous Stage 38 tests passed before these changes only. Run existing KINGSTON incremental verifier, collect full logs, and reopen the native Studio app. Inspect Underwater screenshot recipe, multiple settings/roles, floating attachments and preview alongside an unchanged main Scene. Main untouched. Live owner MCP, complete functional architecture grammar, actual visual quality, continuous preview if needed, non-Mac backend and merged-tree full gate remain open.
+All new code/tests NOT RUN on Mac by agent. Previous Stage 38 tests passed before these changes only. Run existing BUILD_VOLUME incremental verifier, collect full logs, and reopen the native Studio app. Inspect Underwater screenshot recipe, multiple settings/roles, floating attachments and preview alongside an unchanged main Scene. Main untouched. Live owner MCP, complete functional architecture grammar, actual visual quality, continuous preview if needed, non-Mac backend and merged-tree full gate remain open.
 
 Command:
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-builds/AIVERSE-building-stage36c
+cd $BUILD_VOLUME/AIVERSE-builds/AIVERSE-building-stage36c
 git pull --ff-only
 bash tools/studio/verify_building_integration_mac.sh "$PWD/all-tests-v2"
 ```

@@ -1,1 +1,1 @@
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/fx-cam-ui-bRbdtS/Catalog.app/Contents/Resources/studio-web/index.html /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/dist/index.html differ: char 636, line 14
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/fx-cam-ui-bRbdtS/Catalog.app/Contents/Resources/studio-web/index.html $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/dist/index.html differ: char 636, line 14

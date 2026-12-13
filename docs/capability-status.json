@@ -88,11 +88,11 @@
         "physics"
       ],
       "tests": [
-        "library_genre",
-        "ecs_cross_genre_locomotion_test",
+        "library_action_bots",
+        "ecs_cross_host_locomotion_test",
         "library_policy_mechanics"
       ],
-      "gameReady": "Есть Ground/Air со склонами, Ledge, Ladder, Swim, Climb, Mantle/Vault и (0.3.0) dash с зарядами в воздухе, wall slide, wall run с запретом той же стены, grapple (подтягивание и маятник со сматыванием), планирование и односторонние платформы — всё в LocomotionModes.h; движущиеся платформы (Platforms.h), ступени Box3D-персонажа. В engine/actor режимы включаются блоком rules `locomotion` с предсказанием и сверкой на клиенте (aiverse_fps_tests). Осталось: вращающиеся опоры, камера и анимации новых режимов, уступы/лестницы/вода в отчёте хоста (нет меток в формате карты).",
+      "gameReady": "Есть Ground/Air со склонами, Ledge, Ladder, Swim, Climb, Mantle/Vault и (0.3.0) dash с зарядами в воздухе, wall slide, wall run с запретом той же стены, grapple (подтягивание и маятник со сматыванием), планирование и односторонние платформы — всё в LocomotionModes.h; движущиеся платформы (Platforms.h), ступени Box3D-персонажа. В engine/actor режимы включаются блоком rules `locomotion` с предсказанием и сверкой на клиенте (aiverse_actor_tests). Осталось: вращающиеся опоры, камера и анимации новых режимов, уступы/лестницы/вода в отчёте хоста (нет меток в формате карты).",
       "code": [
         "engine/mechanics/LocomotionModes.h",
         "libraries/include/aiverselib/mechanics/Platforms.h",
@@ -115,14 +115,14 @@
         "stealth-senses"
       ],
       "tests": [
-        "library_fps_bots",
+        "library_combatant_bots",
         "library_navmesh",
-        "library_genre",
+        "library_action_bots",
         "library_policy_mechanics"
       ],
       "gameReady": "Есть off-mesh links (прыжок, спрыгивание, лестница, лазание, дверь, телепорт) в общем планировщике с любым навмешем и прохождение связей по тикам, генерация точек укрытий от коробок (nav-links), выбор укрытия ботом, роли отряда, слоистый навмеш. Осталось: автоматическое извлечение связей из геометрии, стриминг навмеша, задачи конкретного режима.",
       "code": [
-        "libraries/include/aiverselib/bots/ShooterBot.h",
+        "libraries/include/aiverselib/bots/RangedBot.h",
         "libraries/include/aiverselib/bots/SquadRoles.h",
         "engine/nav/NavMesh.h",
         "libraries/include/aiverselib/bots/NavLinks.h"
@@ -165,8 +165,8 @@
         "weapon-policies"
       ],
       "tests": [
-        "library_genre",
-        "ecs_cross_genre_weapon_pipeline_test",
+        "library_action_bots",
+        "ecs_cross_host_weapon_pipeline_test",
         "ecs_hitscan_resolution_test"
       ],
       "gameReady": "Есть подача боеприпасов, режимы заряда и стек модулей оружия (WeaponMods.h), баллистика (Ballistics.h), ECS-запуск снарядов и программы полёта. Осталось: полноценные модели и анимации оружия, звуковые события, проверка под конкретный арсенал.",
@@ -187,7 +187,7 @@
         "melee-combat"
       ],
       "tests": [
-        "library_genre"
+        "library_action_bots"
       ],
       "gameReady": "Есть кадровые hitbox/hurtbox, неуязвимость при уклонении, направленный блок с perfect parry, poise/stagger и выбор цели lock-on (CombatActions.h), удары по свипу кончика оружия в общем хосте персонажа (engine/actor/ActorMelee.cpp). Осталось: брать окна ударов из notifies клипов MotionWeave, тесты rollback и сети на быстрых взмахах по нескольким целям.",
       "code": [
@@ -235,7 +235,7 @@
         "motionweave"
       ],
       "tests": [
-        "library_genre",
+        "library_action_bots",
         "library_policy_mechanics"
       ],
       "gameReady": "Есть MotionWeave: монтажи, notifies, root motion, motion warping, retargeting, инерциализация, ragdoll; таймлайны сцен с QTE; lip-sync по записанной речи или тексту для виз VIVID (lip-sync). Осталось: подключение MotionWeave к живым игровым сценам и префабам, вьюпорт HTML5 Studio, распознавание фонем.",
@@ -267,7 +267,7 @@
         "world-calendar"
       ],
       "tests": [
-        "library_genre",
+        "library_action_bots",
         "library_policy_mechanics"
       ],
       "gameReady": "Есть квесты как данные: этапы, счётчики, ветки, требования, лимиты времени, провал и повтор, отслеживаемый квест, журнал и миграция версий (quest-journal); факты, отношения и сцены (narrative-graphs). Осталось: UI журнала и маркеры квестов на карте.",
@@ -327,7 +327,7 @@
         "wounds-disease"
       ],
       "tests": [
-        "library_genre_production_survival",
+        "library_production_survival",
         "library_policy_mechanics",
         "library_anatomy_damage",
         "ecs_cross_genre_anatomy_test"
@@ -351,7 +351,7 @@
         "survival-ecology"
       ],
       "tests": [
-        "library_genre_production_survival",
+        "library_production_survival",
         "library_production_survival_example",
         "library_policy_mechanics"
       ],
@@ -443,7 +443,7 @@
         "world-calendar"
       ],
       "tests": [
-        "library_genre_production_survival",
+        "library_production_survival",
         "library_production_survival_example",
         "library_policy_mechanics"
       ],
@@ -468,7 +468,7 @@
       ],
       "tests": [
         "strategy_libraries",
-        "library_genre_production_survival",
+        "library_production_survival",
         "library_policy_mechanics"
       ],
       "gameReady": "Есть рецепты, буферы, транспорт, электричество и простые жидкости (ColonyPower.h), трубы с давлением, насосами, клапанами и баками, теплообмен комнат с дверями и термостатами (utility-networks), поезда с блочной сигнализацией и станциями (railways). Осталось: поиск маршрутов поездов по развилкам, цепные сигналы, смешивание газов и полноценная интеграция в игру.",
@@ -604,13 +604,13 @@
       "status": "partial",
       "libraries": [
         "abilities",
-        "battle-royale",
+        "last-standing",
         "hero-match",
         "match-rules"
       ],
       "tests": [
-        "library_genre",
-        "library_royale",
+        "library_action_bots",
+        "library_last_standing",
         "library_policy_mechanics"
       ],
       "gameReady": "Есть цели матча, респаун волнами, способности, драфт с пиками и банами, магазин с рецептами, продажа, курьер, recall, ластхиты, денаи, ассисты, награды за серии и таймеры возрождения (hero-match). Осталось: командные роли ИИ, линии и крипы как данные шаблона, честная видимость.",
@@ -630,7 +630,7 @@
         "physical-interactions"
       ],
       "tests": [
-        "library_genre",
+        "library_action_bots",
         "library_policy_mechanics"
       ],
       "gameReady": "Есть движущиеся платформы, wall jump, wall-slide, dash, планирование и односторонние платформы с проваливанием вниз (LocomotionModes 0.3.0). Осталось: петли и гравитация по поверхности, авторские метрики движения, 2D-камера платформера.",
@@ -652,7 +652,7 @@
         "follow-camera"
       ],
       "tests": [
-        "library_genre",
+        "library_action_bots",
         "library_policy_mechanics"
       ],
       "gameReady": "Есть камера третьего лица: орбита, плечо со сменой стороны, обход препятствий сферическим свипом владельца, возврат за спину, стек профилей с плавными переходами (follow-camera); хват за уступ и планирование (LocomotionModes). Осталось: особые гравитации и привязка камеры к хосту engine/actor.",
@@ -688,7 +688,7 @@
       "tests": [
         "library_vehicles_sports",
         "library_vehicles_sports_example",
-        "fps"
+        "actor"
       ],
       "gameReady": "Есть детерминированная кинематическая модель (vehicle-controllers): колёсная аркадно-симуляционная (кривая момента, авто/ручная КПП, сцепление по колёсам, перенос веса, ручник, дрифт), подвеска на пружинах и амортизаторах каждого колеса (крен, клевок, приседание, стабилизатор, отбойник, приземление), покрытия дорог под каждым колесом от хоста (таблица покрытий, зоны карты, метки коллайдеров в FPS, зоны в вождении вида сверху), телеметрия тормозов, блокировки колёс, заносов и подвески, общее правило столкновения машин (FPS: actor.vehicleCollisions), гусеничная, на воздушной подушке. Проверены 30/60/120 Гц и жёсткая подвеска на 20 Гц, повтор из сохранения и откат с пересчётом. Осталось: модель мотоцикла, force feedback руля (нужно устройство), покрытия от погоды PHYSIS.",
       "code": []
@@ -800,8 +800,8 @@
         "puzzle-solvers"
       ],
       "tests": [
-        "library_genre_puzzles",
-        "library_genre_puzzles_example"
+        "library_puzzles",
+        "library_puzzles_example"
       ],
       "gameReady": "Есть Sokoban, match-3 с каскадами, особыми фишками и подсказками, заливка, пятнашки, undo/redo и поиск решения. Осталось: падающие фигуры, цепочки, инструменты авторинга и игровые интерфейсы.",
       "code": [
@@ -824,7 +824,7 @@
       ],
       "tests": [
         "strategy_libraries",
-        "library_genre_puzzles"
+        "library_puzzles"
       ],
       "gameReady": "Есть Sokoban BFS с бюджетом, bounded integer VM, общие головоломки на ограничениях (AllDifferent, Sum, Count, Runs) с проверкой единственности решения и сборщиками судоку и японских кроссвордов (PuzzleConstraints.h). Осталось: генераторы, UI подсказок, редактор программ.",
       "code": [
@@ -843,7 +843,7 @@
         "physics"
       ],
       "tests": [
-        "library_genre",
+        "library_action_bots",
         "physics_scene"
       ],
       "gameReady": "Есть подбор, перенос и бросок с превью дуги (Carry.h), толкание (Push.h), XPBD-верёвки с разрывом (Ropes.h, без столкновений с миром), двери с замками (Doors.h). Осталось: столкновения верёвок, связка с мотором персонажа в игре, правила save и сети для конкретной игры; soft bodies и жидкости отдельно.",

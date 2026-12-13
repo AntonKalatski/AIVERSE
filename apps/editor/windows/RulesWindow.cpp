@@ -1,7 +1,7 @@
 // Rules: game-wide settings (victory, heights, regions, upkeep, auto-build, wave clock, ...),
 // rules-level triggers, or the whole rules.json as text. Items (types etc.) are edited in the Inspector.
 #include "../Editor.h"
-#include "../EditorGenreUi.h"
+#include "../EditorEngineText.h"
 #include "../EditorUtil.h"
 
 namespace aiverse::editor {

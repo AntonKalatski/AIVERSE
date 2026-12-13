@@ -1,10 +1,11 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiShadowResolve.h"
 namespace aiverse::render::hybrid {
 // Two float4 records per surfel: RGB sum + known energy, then total energy.
 // One output per surfel in the current light batch, not a complete cache publication.
 inline std::string ddgiLightReductionSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V3 float3
@@ -13,7 +14,7 @@ struct Candidate {float4 origin,direction,irradiance;};
 kernel void ddgiReduce(device const Candidate* candidates [[buffer(0)]],
  device const float* visibility [[buffer(1)]],device float4* result [[buffer(2)]],
  constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V3 vec3
 #define V4 vec4
 struct Candidate {vec4 origin,direction,irradiance;};

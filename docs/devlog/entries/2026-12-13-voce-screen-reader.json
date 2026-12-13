@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-13-voce-screen-reader",
+  "date": "2026-12-13",
+  "system": "audio",
+  "title": "Экранный диктор: меню и интерфейс игр читаются вслух",
+  "summary": "Незрячий игрок включает диктор сочетанием Ctrl+Alt+R на любом экране. Голос движка читает кнопку или поле в фокусе, значение ползунка, состояние флажка, всплывающие сообщения и по запросу весь экран.",
+  "body": [
+    "Диктор работает с обычными документами интерфейса RmlUi. Кнопки, ссылки, поля, флажки, ползунки, списки и заголовки распознаются сами; для иконок и своих виджетов хватает атрибутов aria-label, role, aria-checked, aria-valuenow, а aria-hidden убирает украшения. Тексты с aria-live читаются, когда меняются, а важные перебивают текущую фразу.",
+    "Сочетания заданы через InputFlow и переназначаются: Ctrl+Alt+R включает и выключает диктор, Ctrl+Alt+Space повторяет последнюю фразу, Ctrl+Alt+A читает весь экран. Выбор игрока сохраняется, игра может включить диктор по умолчанию в game.json, а Lua в интерфейсе может озвучить сообщение через game.announce.",
+    "Пароли не читаются, набор текста не повторяется по буквам, слова ролей звучат по-русски или по-английски в зависимости от языка интерфейса.",
+    "Читать может системный голос игрока: VoiceOver-голос на Mac и iPhone, голоса Windows, Web Speech в браузере, speech-dispatcher в Linux, так что работают скорость и голос, выбранные в системе. Если VoiceOver или Экранный диктор Windows уже включены, игра сама начинает читать. В меню паузы появилась строка «Экранный диктор: выкл / вкл»."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тест диктора на настоящих документах RmlUi (фокус, наведение, значения, живые области, чтение экрана, русский язык) без ошибок, 8 проверок сочетаний InputFlow, сборка клиента. Голос speech-dispatcher в Linux проверен на подставной программе: текст уходит одним аргументом без оболочки, отмена приходит раньше следующей фразы.",
+  "limits": "Системные голоса на Mac, iPhone, Windows и в браузере написаны, но ещё не запускались на этих устройствах; на Android пока читает голос движка. Живой прогон клиента со звуком в облаке не делался. Кадров нет: диктор слышно, а не видно.",
+  "branch": "claude/project-thread-56mb4r",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Экранный диктор",
+      "href": "docs/speech.md"
+    }
+  ],
+  "author": "audio",
+  "titleEn": "Screen reader: game menus and UI read aloud",
+  "summaryEn": "A blind player turns the reader on with Ctrl+Alt+R on any screen. The engine's voice reads the focused button or field, slider values, checkbox state, pop-up messages and, on request, the whole screen.",
+  "bodyEn": [
+    "The reader works with ordinary RmlUi UI documents. Buttons, links, fields, checkboxes, sliders, lists and headings are recognised on their own; icons and custom widgets need only aria-label, role, aria-checked, aria-valuenow, and aria-hidden skips decoration. Text marked aria-live is read when it changes, and assertive text cuts in.",
+    "Shortcuts go through InputFlow and can be rebound: Ctrl+Alt+R turns the reader on and off, Ctrl+Alt+Space repeats the last phrase, Ctrl+Alt+A reads the whole screen. The player's choice is saved, a game can turn the reader on by default in game.json, and UI Lua can speak a message with game.announce.",
+    "Passwords are never read, typing is not echoed letter by letter, and role words follow the UI language (Russian or English).",
+    "Reading can use the player's system voice: the Apple voice on Mac and iPhone, Windows voices, Web Speech in browsers, speech-dispatcher on Linux, so the rate and voice chosen in the OS apply. If VoiceOver or Windows Narrator is already on, the game starts reading by itself. The pause menu got a \"Screen reader: off / on\" row."
+  ],
+  "verifiedEn": "Linux: the reader test on real RmlUi documents (focus, hover, values, live regions, read screen, Russian) with no failures, 8 InputFlow shortcut checks, client build. The Linux speech-dispatcher voice checked against a stand-in program: text goes as one argument without a shell, a cancel lands before the next phrase.",
+  "limitsEn": "System voices on Mac, iPhone, Windows and in browsers are written but not yet run on those devices; on Android the engine voice reads for now. No live client run with sound in the cloud. No frames: the reader is heard, not seen."
+}

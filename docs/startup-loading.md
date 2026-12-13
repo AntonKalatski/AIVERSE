@@ -219,6 +219,29 @@ render passes are not covered by this model warmup. Errors follow the normal ren
 nearby missing types and readiness waits. It also logs uncached shader/pipeline variants.
 These diagnostics measure content readiness, not pixel-perfect visibility or GPU residency.
 
+## Web shader warmup (build option)
+
+Browsers without `KHR_parallel_shader_compile` (Android Chrome on the tested phones, Firefox) link every
+WebGL program synchronously. The loading screen links the model programs of the starting area one per
+frame; on an ANGLE phone this can take seconds (#427). The build option chooses what links before the
+first map frame:
+
+| `packaging.targets.web.shaderWarmup` | before the first map frame | after it |
+|---|---|---|
+| `all` (default) | every required type | nothing left |
+| `visible` | types with an object within the first camera footprint, unit types, `loading.warmTypes` | the other types, one program per frame |
+| `after-first-frame` | nothing | all types, one program per frame |
+
+Set it in game.json, pass `aiversebuild --shader-warmup <mode>` (wins over game.json) or MCP
+`build_start {shaderWarmup}`. The build turns it into the CMake cache variable
+`AIVERSE_WEB_SHADER_WARMUP` (`platform/cmake/WebShaderWarmup.cmake`). A web build can be tried with
+another mode without rebuilding through the URL `?shader-warmup=<mode>` (client `--shader-warmup`). A model that draws
+before its program is linked still links at that draw (a short hitch). Browsers with the extension
+always use the deferred path and ignore the option. The default stays `all`: on a Nord 2 (#427) `after-first-frame`
+showed the map 2.8 s sooner but ran at 2-3 FPS for the next 3.3 s, and both modes became smooth at about the same
+time. A game that is happy to show a static view first sets `"shaderWarmup": "after-first-frame"`. The log prints `[loading] shader warmup after first
+frame: N types` and `... done`.
+
 ## Build-time Metal compilation (macOS)
 
 Release builds can remove runtime source compilation with `-DAIVERSE_PRECOMPILE_METAL=ON`.

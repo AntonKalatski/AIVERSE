@@ -1,0 +1,28 @@
+name: Web shader warmup build option
+on:
+  pull_request:
+    paths:
+      - 'platform/cmake/WebShaderWarmup.cmake'
+      - 'tools/aiversebuild/WebShaderWarmup.h'
+      - 'tools/aiversebuild/main.cpp'
+      - 'apps/client/ClientLoading.cpp'
+      - 'tests/build/web-shader-warmup/**'
+      - '.github/workflows/web-shader-warmup-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same PR branch replaces the unfinished run (stale PR runs held the runners
+# that main's CI waited for).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate project JSON setting and --shader-warmup override
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tests/build/web-shader-warmup/settings.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/settings"
+          "$RUNNER_TEMP/settings"

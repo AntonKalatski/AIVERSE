@@ -7,7 +7,7 @@ Stage 38AH hardware rerun PASS: user-supplied texture-graph-metal(1).log explici
 
 ## Source evidence
 
-User-uploaded texture-graph-metal(1).log: HEAD line 5; target built; CTest command invokes aiverse_texture_graph_metal_gpu_test from /Volumes/KINGSTON/AIVERSE-builds/texture-graph-stage38-arm64. The aggregate and detail JSON reports have 56 total completed samples with no invalid/rejected/pending samples. Final CTest output reports 100% (1/1), no failed tests. The region report contains groupMembers ["a","i"], demonstrating a fused group, not individual per-node timings.
+User-uploaded texture-graph-metal(1).log: HEAD line 5; target built; CTest command invokes aiverse_texture_graph_metal_gpu_test from $BUILD_VOLUME/AIVERSE-builds/texture-graph-stage38-arm64. The aggregate and detail JSON reports have 56 total completed samples with no invalid/rejected/pending samples. Final CTest output reports 100% (1/1), no failed tests. The region report contains groupMembers ["a","i"], demonstrating a fused group, not individual per-node timings.
 
 This records user hardware evidence, not a local assistant-run build. It does not replace clean-checkout test_reports or certify full feature readiness. No default-on reclamation or slot reuse policy change.
 

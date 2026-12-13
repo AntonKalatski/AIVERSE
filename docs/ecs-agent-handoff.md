@@ -658,7 +658,7 @@ record: `docs/agent-handoffs/review-fixes-ecs-scene-2026-11-21.md`.
 - Verification actually run: standalone g++ builds of the ECS/scene tests
   listed in the handoff, all PASS (plus ASan/UBSan for the two scene tests).
   Full CMake build, CTest, RTS/FPS headless matches: **NOT RUN** (builds only
-  on KINGSTON). Deterministic simulation code paths are unchanged except the
+  on BUILD_VOLUME). Deterministic simulation code paths are unchanged except the
   load-time validator, which only rejects invalid saves.
 
 ## Linux ARM64 GCC 13.3 aggregate replacement, 2026-11-25

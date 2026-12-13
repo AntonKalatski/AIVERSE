@@ -2,7 +2,7 @@
 
 Branch `feature/aiv20261121_no-genre`. Previous: `docs/handoffs/no-genre-split-stage-07.md`.
 
-**Tested on the Mac (KINGSTON, f181a67e5):** CTest 415/415; template checksums: see the audit row.
+**Tested on the Mac (BUILD_VOLUME, f181a67e5):** CTest 415/415; template checksums: see the audit row.
 
 ## Code
 - 4657a4744 merge of origin/main.

@@ -1,5 +1,5 @@
 // TerraWeave Stage62: native ECS-only ownership of automatically derived
-// NEREID flow obstructions. No Box3D, renderer or genre dependency.
+// NEREID flow obstructions. No Box3D, renderer or game-specific dependency.
 // Physics/source adapters may feed this through a structural-write barrier.
 #pragma once
 #include "engine/world/nereid/NereidFlowObstacles.h"

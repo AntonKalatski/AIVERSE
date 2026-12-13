@@ -13,7 +13,7 @@
 //   World (render) position at time t = bodyPosition(b, t) + (pos - anchor(b)).
 // - Surface point of a cell = dir * (radius + height); "up" = normalize(local).
 #pragma once
-#include "Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -44,10 +44,10 @@ struct SphereTables {                  // derived in build()
     std::vector<Vec3> dir;             // per grid cell: unit direction of the cell centre (zero: void)
     std::vector<int32_t> nb;           // per grid cell: 8 neighbours (Surface::kDx/kDy order), -1 none
     std::vector<int16_t> bodyOfRow;    // per grid row: body index
-    std::vector<CubeSphere> cs;        // per body (faceSize 1 for bodies without a surface)
+    std::vector<spatial::CubeSphere> cs;        // per body (faceSize 1 for bodies without a surface)
     std::vector<Fixed> cellSize;       // per body: mean cell edge in world units (2 pi r / 4N)
     // spatial hash buckets: a coarse cube-sphere per body (about 4 x 4 cells per bucket)
-    std::vector<CubeSphere> coarse;
+    std::vector<spatial::CubeSphere> coarse;
     std::vector<int32_t> coarseBase;   // per body, + total at the end
     std::vector<Fixed> coarseSize;     // per body: bucket edge in world units
 };
@@ -79,7 +79,7 @@ public:
     int bodyAt(Vec3 p) const;
     Vec3 local(Vec3 p) const { return p - anchor(bodyAt(p)); }
     int bodyOfCell(int c) const { return tab->bodyOfRow[size_t(c / W)]; }
-    const CubeSphere& cubeOf(int b) const { return tab->cs[size_t(b)]; }
+    const spatial::CubeSphere& cubeOf(int b) const { return tab->cs[size_t(b)]; }
 
     // cells (grid index = row * W + x)
     int gridCell(int body, int face, int x, int y) const { return (bodies[size_t(body)].rowBase + face * bodies[size_t(body)].faceSize + y) * W + x; }

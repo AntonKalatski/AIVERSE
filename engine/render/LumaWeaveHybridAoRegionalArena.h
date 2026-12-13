@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoGpuBuild.h"
 #include <array>
 #include <optional>
@@ -129,7 +130,7 @@ inline std::string hybridAoGpuTopMsl(){
  // MSL uses p.links directly (constant address space).
  std::string body=hybridAoGpuTopBody;
  const auto at=body.find("links[i]");body.replace(at,8,"p.links[i]");
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 #define uvec4 uint4
@@ -137,7 +138,7 @@ struct Node{float4 lo,hi;uint4 links;};
 struct Params{uint4 counts;uint4 links[64];};
 kernel void cs_main(device Node* nodes [[buffer(0)]],constant Params& p [[buffer(8)]],
  uint i [[thread_position_in_grid]]){uint4 counts=p.counts;
-)S")+body+"}";
+)S"))+body+"}";
 }
 inline gfx::ComputeHandle createHybridAoGpuTop(gfx::Device& d){
  const auto g=hybridAoGpuTopGlsl(),m=hybridAoGpuTopMsl();

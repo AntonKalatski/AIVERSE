@@ -31,7 +31,7 @@ std::vector<PrismaTypeDef> buildCatalog() {
         num("intensity", 0.3f, 0, 1, "fringe width", "Сила")}});
     c.push_back({T::Sharpen, "sharpen", "Резкость", "Sharpens the picture (helps on upscaled / blurry renders).", C::Medium, kMed, {
         num("amount", 0.5f, 0, 2, "sharpening strength", "Сила")}});
-    c.push_back({T::TiltShift, "tiltShift", "Тилт-шифт (миниатюра)", "Blurs the top and bottom of the screen, keeps a sharp band: the 'miniature' RTS look.", C::Medium, kMed, {
+    c.push_back({T::TiltShift, "tiltShift", "Тилт-шифт (миниатюра)", "Blurs the top and bottom of the screen, keeps a sharp band: the 'miniature' top-down look.", C::Medium, kMed, {
         num("focus", 0.45f, 0, 1, "height of the sharp band centre (0 bottom, 1 top)", "Центр резкости"),
         num("width", 0.3f, 0, 1, "height of the sharp band (screen share); 0 + falloff 0 = whole screen blurred", "Ширина полосы"),
         num("falloff", 0.25f, 0, 1, "soft transition from sharp to blurred", "Переход"),
@@ -149,7 +149,7 @@ std::vector<PrismaTypeDef> buildCatalog() {
         num("reactiveTapRejection", 0.0f, 0.0f, 1.0f, "reject blur taps with differing translucent reactive coverage; 0 preserves legacy behavior", "Защита проб на прозрачных краях")}});
     // Runs by default for HDR High when listed (AIVERSE_PRISMA_TEMPORAL=0 is a kill switch); jitter
     // and upscaling stay opt-in (AIVERSE_PRISMA_JITTER=1 / AIVERSE_PRISMA_UPSCALE=1).
-    // Native/volume users share the same data definition; no genre coupling.
+    // Native/volume users share the same data definition; no game-specific coupling.
     c.push_back({T::TemporalResolve, "temporalResolve", "Временная стабилизация",
         "HDR temporal color resolve with camera and object motion reprojection, neighborhood clipping, depth rejection and reactive coverage.",
         C::Heavy, kHigh, {
@@ -284,7 +284,8 @@ std::vector<PrismaTypeDef> buildCatalog() {
         num("distortion", 0.0f, -1, 1, "+ barrel, - pincushion", "Бочка / подушка"),
         num("panini", 0.0f, 0, 1, "Panini projection amount (0 = rectilinear, 1 = full cylindrical)", "Panini"),
         num("scale", 1.0f, 0.5f, 2, "zoom to hide the black edges", "Масштаб"),
-        num("chromatic", 0.0f, 0, 1, "colour fringe that grows with distortion", "Цветная кайма")}});
+        num("chromatic", 0.0f, 0, 1, "colour fringe that grows with distortion", "Цветная кайма"),
+        flag("autoScale", false, "barrel distortion: zoom just enough to keep the frame corners inside the image (scale is the minimum)", "Авто-масштаб без чёрных углов")}});
     c.push_back({T::AnamorphicStreaks, "anamorphicStreaks", "Анаморфные блики",
         "Long horizontal light streaks from bright pixels (anamorphic lens look).", C::Heavy, kMed, {
         num("intensity", 0.5f, 0, 4, "streak strength", "Сила"),
@@ -333,6 +334,14 @@ Json n3(double v) { return Json::number(v, 3); }
 std::string fmt(float v) { char b[32]; std::snprintf(b, sizeof b, v < 10 ? "%.1f" : "%.0f", double(v)); return b; }
 } // namespace
 
+float prismaLensAutoScale(float distortion) {
+    // pfLensDistort samples a frame corner at (1/s)(1 + k/s^2) of the half extent; it stays inside the
+    // image while s^3 - s^2 - k >= 0. Newton from s = 1 (k <= 1 gives s <= 1.47).
+    if (!(distortion > 0.0f)) return 1.0f;
+    float s = 1.0f;
+    for (int i = 0; i < 16; ++i) s -= (s * s * s - s * s - distortion) / (3.0f * s * s - 2.0f * s);
+    return std::clamp(s, 1.0f, 2.0f);
+}
 const std::vector<PrismaTypeDef>& prismaCatalog() { static const std::vector<PrismaTypeDef> c = buildCatalog(); return c; }
 const PrismaTypeDef* prismaType(const std::string& id) {
     for (auto& t : prismaCatalog()) if (id == t.id) return &t;
@@ -713,6 +722,13 @@ ShaftsPlan shaftsPlan(PrismaQuality t) {
     if (t == PrismaQuality::High) return {2, 32};
     if (t == PrismaQuality::Medium) return {4, 24};
     return {4, 16};
+}
+
+float shaftsOffscreenFade(float clipX, float clipY, float clipW) {
+    const float aw = std::fabs(clipW), m = std::max(std::fabs(clipX), std::fabs(clipY));
+    if (m <= 1.3f * aw) return 1.0f;               // also covers m == 0
+    const float r = 1.3f * aw / m;                 // 1 at NDC 1.3, 0.25 at NDC 5.2
+    return std::clamp((r - 0.25f) / 0.75f, 0.0f, 1.0f);
 }
 
 AoPlan aoPlan(PrismaQuality t) {

@@ -1,6 +1,6 @@
 # City traffic (computer-driven cars, traffic lights, pedestrians)
 
-A top-down city game (docs/topdown.md, docs/driving.md) gets living streets from data only: cars driven by the
+A top-down city game (docs/direct-control.md, docs/driving.md) gets living streets from data only: cars driven by the
 computer keep their lanes, turn at junctions and stop at red lights; traffic light props show the signals;
 pedestrians walk the sidewalks, wait at the kerb and cross at the junctions on "walk", and run away from gunfire.
 Simulation: `engine/game/Traffic.{h,cpp}`; the reusable kernels (road network, lanes, signal phases, the bot
@@ -55,7 +55,7 @@ by a game's native module without the RTS module. Tests: `aiverse_tests traffic_
 - **Long vehicles** (over 1.6 cells) take bends at 2.5 m/s at most: slower than `driving.runOver.minSpeed`, so a
   swinging tail pushes people aside instead of running them over. A car creeping past a person it stopped for does
   the same. A vehicle wedged at full throttle with nothing ahead backs off for 1.5 s and tries again.
-- **Hijacking.** When a hero gets into a traffic car (`kCmdTopDownEnter`) it stops being traffic; with
+- **Hijacking.** When a hero gets into a traffic car (`kCmdDirectControlEnter`) it stops being traffic; with
   `pedestrians.driver` its driver is thrown out on the far side and runs.
 - **Pedestrians.** People of `pedestrians.types` (placed by the map or spawned around the heroes up to `max`)
   walk breadth-first paths (`route` cells long) over the sidewalk cells (`pedestrians.walk` characters) and the

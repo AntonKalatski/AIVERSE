@@ -1,0 +1,400 @@
+PASS studio plugin manager: catalog listing, panel, native and studio-plugin-1 install, dependencies, enable/disable, update, rollback, removal
+PASS studio plugin loader: legacy and studio-plugin-1 packages, dependencies, ranges, state, digests, ops, windows, progress, UI runtime, sandbox permissions
+
+> @aiverse/studio-web@0.1.0 test:dock
+> node --experimental-strip-types --test tests/dock-layout.mjs tests/nested-dock.mjs tests/layoutPresets.test.mjs tests/workspaceTabs.test.mjs tests/pluginWindows.test.mjs tests/contributions.test.mjs tests/pluginCatalog.test.mjs tests/pluginRuntime.test.mjs tests/pluginSandbox.test.mjs
+
+TAP version 13
+# Subtest: plugins add items to menus and submenus in the requested place
+ok 1 - plugins add items to menus and submenus in the requested place
+  ---
+  duration_ms: 4.204534
+  type: 'test'
+  ...
+# Subtest: plugins rename, disable and hide built-in items but cannot enable them
+ok 2 - plugins rename, disable and hide built-in items but cannot enable them
+  ---
+  duration_ms: 0.391915
+  type: 'test'
+  ...
+# Subtest: slots keep order, and disposing an owner removes all of its contributions
+ok 3 - slots keep order, and disposing an owner removes all of its contributions
+  ---
+  duration_ms: 0.460273
+  type: 'test'
+  ...
+# Subtest: invalid owners, ids and duplicates are rejected
+ok 4 - invalid owners, ids and duplicates are rejected
+  ---
+  duration_ms: 0.410379
+  type: 'test'
+  ...
+# Subtest: defaults contain each panel once
+ok 5 - defaults contain each panel once
+  ---
+  duration_ms: 1.617992
+  type: 'test'
+  ...
+# Subtest: moving tab across zones preserves identity and updates active selection
+ok 6 - moving tab across zones preserves identity and updates active selection
+  ---
+  duration_ms: 0.319287
+  type: 'test'
+  ...
+# Subtest: reordering tabs within same area preserves other tabs
+ok 7 - reordering tabs within same area preserves other tabs
+  ---
+  duration_ms: 0.172549
+  type: 'test'
+  ...
+# Subtest: close/open and activation support empty groups
+ok 8 - close/open and activation support empty groups
+  ---
+  duration_ms: 0.29237
+  type: 'test'
+  ...
+# Subtest: invalid input ignores duplicate/unknown panel IDs and clamps dimensions
+ok 9 - invalid input ignores duplicate/unknown panel IDs and clamps dimensions
+  ---
+  duration_ms: 0.216337
+  type: 'test'
+  ...
+# Subtest: legacy v1 sidebar and tab selection migrates without game data
+ok 10 - legacy v1 sidebar and tab selection migrates without game data
+  ---
+  duration_ms: 0.130162
+  type: 'test'
+  ...
+# Subtest: unknown/missing layout returns safe defaults
+ok 11 - unknown/missing layout returns safe defaults
+  ---
+  duration_ms: 0.159842
+  type: 'test'
+  ...
+# Subtest: source layout is not mutated when dragging tabs
+ok 12 - source layout is not mutated when dragging tabs
+  ---
+  duration_ms: 0.155797
+  type: 'test'
+  ...
+# Subtest: Scene factory preset puts Assets in a full-height left column
+ok 13 - Scene factory preset puts Assets in a full-height left column
+  ---
+  duration_ms: 1.510476
+  type: 'test'
+  ...
+# Subtest: saved presets stay in this browser and can be deleted
+ok 14 - saved presets stay in this browser and can be deleted
+  ---
+  duration_ms: 0.605106
+  type: 'test'
+  ...
+# Subtest: reset puts every workspace back on its factory dock and keeps named presets
+ok 15 - reset puts every workspace back on its factory dock and keeps named presets
+  ---
+  duration_ms: 0.684425
+  type: 'test'
+  ...
+# Subtest: a layout file round-trips and rejects anything else
+ok 16 - a layout file round-trips and rejects anything else
+  ---
+  duration_ms: 4.232348
+  type: 'test'
+  ...
+# Subtest: default tree has 4 nested stacks and exactly one copy of each default panel
+ok 17 - default tree has 4 nested stacks and exactly one copy of each default panel
+  ---
+  duration_ms: 1.64443
+  type: 'test'
+  ...
+# Subtest: maximized stack stays expanded when switching sibling tabs and releases on layout changes
+ok 18 - maximized stack stays expanded when switching sibling tabs and releases on layout changes
+  ---
+  duration_ms: 0.739955
+  type: 'test'
+  ...
+# Subtest: on-demand tools reopen in their registered home exactly once
+ok 19 - on-demand tools reopen in their registered home exactly once
+  ---
+  duration_ms: 1.780148
+  type: 'test'
+  ...
+# Subtest: move reorders within a tab stack
+ok 20 - move reorders within a tab stack
+  ---
+  duration_ms: 0.15263
+  type: 'test'
+  ...
+# Subtest: dragging panels across stacks retains identity
+ok 21 - dragging panels across stacks retains identity
+  ---
+  duration_ms: 0.106222
+  type: 'test'
+  ...
+# Subtest: closing and reopening recreates a panel only once
+ok 22 - closing and reopening recreates a panel only once
+  ---
+  duration_ms: 0.258581
+  type: 'test'
+  ...
+# Subtest: nested split adds a stack to left edge and preserves panels
+ok 23 - nested split adds a stack to left edge and preserves panels
+  ---
+  duration_ms: 0.397079
+  type: 'test'
+  ...
+# Subtest: window edge dock lifts a bottom tab into a full-height column
+ok 24 - window edge dock lifts a bottom tab into a full-height column
+  ---
+  duration_ms: 0.331059
+  type: 'test'
+  ...
+# Subtest: window edge dock refuses the only remaining tab
+ok 25 - window edge dock refuses the only remaining tab
+  ---
+  duration_ms: 0.336658
+  type: 'test'
+  ...
+# Subtest: sole tab can still dock onto another stack
+ok 26 - sole tab can still dock onto another stack
+  ---
+  duration_ms: 1.296292
+  type: 'test'
+  ...
+# Subtest: cannot split away sole tab from its own stack
+ok 27 - cannot split away sole tab from its own stack
+  ---
+  duration_ms: 0.227413
+  type: 'test'
+  ...
+# Subtest: split every direction and preserve first stack
+ok 28 - split every direction and preserve first stack
+  ---
+  duration_ms: 0.832672
+  type: 'test'
+  ...
+# Subtest: resize ratio clamps and ignores nonfinite
+ok 29 - resize ratio clamps and ignores nonfinite
+  ---
+  duration_ms: 0.289527
+  type: 'test'
+  ...
+# Subtest: activate tab does not create a ghost panel
+ok 30 - activate tab does not create a ghost panel
+  ---
+  duration_ms: 0.119427
+  type: 'test'
+  ...
+# Subtest: normalization guards malformed nodes, dup tabs and invalid ratios
+ok 31 - normalization guards malformed nodes, dup tabs and invalid ratios
+  ---
+  duration_ms: 0.290746
+  type: 'test'
+  ...
+# Subtest: migration from v2 preserves tabs and active
+ok 32 - migration from v2 preserves tabs and active
+  ---
+  duration_ms: 0.229104
+  type: 'test'
+  ...
+# Subtest: AI panel registry metadata matches every registered panel
+ok 33 - AI panel registry metadata matches every registered panel
+  ---
+  duration_ms: 0.1205
+  type: 'test'
+  ...
+# Subtest: moving a last tab prunes the source split and expands its neighbor
+ok 34 - moving a last tab prunes the source split and expands its neighbor
+  ---
+  duration_ms: 0.074633
+  type: 'test'
+  ...
+# Subtest: closing last right panels removes their obsolete split
+ok 35 - closing last right panels removes their obsolete split
+  ---
+  duration_ms: 0.529718
+  type: 'test'
+  ...
+# Subtest: reopening Inspector restores pruned right-hand dock
+ok 36 - reopening Inspector restores pruned right-hand dock
+  ---
+  duration_ms: 0.679415
+  type: 'test'
+  ...
+# Subtest: reopening Assets restores pruned bottom dock
+ok 37 - reopening Assets restores pruned bottom dock
+  ---
+  duration_ms: 0.28107
+  type: 'test'
+  ...
+# Subtest: when all tabs closed a single empty center stack allows reopening
+ok 38 - when all tabs closed a single empty center stack allows reopening
+  ---
+  duration_ms: 5.419188
+  type: 'test'
+  ...
+# Subtest: old saved empty leaves are compacted upon restoration
+ok 39 - old saved empty leaves are compacted upon restoration
+  ---
+  duration_ms: 0.128668
+  type: 'test'
+  ...
+# Subtest: Add Tab drops a closed panel into the stack that was clicked
+ok 40 - Add Tab drops a closed panel into the stack that was clicked
+  ---
+  duration_ms: 0.108779
+  type: 'test'
+  ...
+# Subtest: character authoring panels share the central workspace and can be split for comparison
+ok 41 - character authoring panels share the central workspace and can be split for comparison
+  ---
+  duration_ms: 0.094274
+  type: 'test'
+  ...
+# Subtest: character studio opens Creator with embedded preview in the central stack
+ok 42 - character studio opens Creator with embedded preview in the central stack
+  ---
+  duration_ms: 0.305879
+  type: 'test'
+  ...
+# Subtest: search matches every word in title, id, summary and description, title matches first
+ok 43 - search matches every word in title, id, summary and description, title matches first
+  ---
+  duration_ms: 2.181553
+  type: 'test'
+  ...
+# Subtest: filters and their counts
+ok 44 - filters and their counts
+  ---
+  duration_ms: 0.401672
+  type: 'test'
+  ...
+# Subtest: requirements and dependents
+ok 45 - requirements and dependents
+  ---
+  duration_ms: 0.321936
+  type: 'test'
+  ...
+# Subtest: text, size, logo and progress formatting
+ok 46 - text, size, logo and progress formatting
+  ---
+  duration_ms: 0.85108
+  type: 'test'
+  ...
+# Subtest: description paragraphs and lists
+ok 47 - description paragraphs and lists
+  ---
+  duration_ms: 0.324825
+  type: 'test'
+  ...
+# Subtest: removal and disabling are blocked by installed and enabled dependents; search finds the author
+ok 48 - removal and disabling are blocked by installed and enabled dependents; search finds the author
+  ---
+  duration_ms: 0.382229
+  type: 'test'
+  ...
+# Subtest: activate, contributions, styles and disposal on disable
+ok 49 - activate, contributions, styles and disposal on disable
+  ---
+  duration_ms: 4.257413
+  type: 'test'
+  ...
+# Subtest: an update reloads the plugin; reload restarts it on request
+ok 50 - an update reloads the plugin; reload restarts it on request
+  ---
+  duration_ms: 0.781834
+  type: 'test'
+  ...
+# Subtest: a failing or hanging activate is reported and leaves nothing behind
+ok 51 - a failing or hanging activate is reported and leaves nothing behind
+  ---
+  duration_ms: 0.608067
+  type: 'test'
+  ...
+# Subtest: not ready plugins stay off with the native reason; safe mode turns everything off
+ok 52 - not ready plugins stay off with the native reason; safe mode turns everything off
+  ---
+  duration_ms: 0.833502
+  type: 'test'
+  ...
+# Subtest: a start that never finished in an earlier page skips that version until tried again
+ok 53 - a start that never finished in an earlier page skips that version until tried again
+  ---
+  duration_ms: 2.289498
+  type: 'test'
+  ...
+# Subtest: permissions: methods by permission, ops by name or prefix, everything else refused
+ok 54 - permissions: methods by permission, ops by name or prefix, everything else refused
+  ---
+  duration_ms: 1.375605
+  type: 'test'
+  ...
+# Subtest: rpc: allowed invoke reaches the bridge, refused one never does
+ok 55 - rpc: allowed invoke reaches the bridge, refused one never does
+  ---
+  duration_ms: 3.593679
+  type: 'test'
+  ...
+# Subtest: rpc: menus run back in the frame, only plain fields pass, handles dispose
+ok 56 - rpc: menus run back in the frame, only plain fields pass, handles dispose
+  ---
+  duration_ms: 1.092605
+  type: 'test'
+  ...
+# Subtest: rpc: a window frame may read and call but not add menus; storage is per plugin
+ok 57 - rpc: a window frame may read and call but not add menus; storage is per plugin
+  ---
+  duration_ms: 0.447048
+  type: 'test'
+  ...
+# Subtest: plugin window ids are strict
+ok 58 - plugin window ids are strict
+  ---
+  duration_ms: 4.682124
+  type: 'test'
+  ...
+# Subtest: installed plugin windows register titles and open in the center dock
+ok 59 - installed plugin windows register titles and open in the center dock
+  ---
+  duration_ms: 6.249301
+  type: 'test'
+  ...
+# Subtest: locale protocol messages and catalog texts
+ok 60 - locale protocol messages and catalog texts
+  ---
+  duration_ms: 0.213769
+  type: 'test'
+  ...
+# Subtest: every tab stays in the bar when the row is wide enough
+ok 61 - every tab stays in the bar when the row is wide enough
+  ---
+  duration_ms: 3.145204
+  type: 'test'
+  ...
+# Subtest: a narrow row keeps a prefix and leaves the rest for the menu
+ok 62 - a narrow row keeps a prefix and leaves the rest for the menu
+  ---
+  duration_ms: 0.331912
+  type: 'test'
+  ...
+# Subtest: the active tab stays visible when it would otherwise be clipped
+ok 63 - the active tab stays visible when it would otherwise be clipped
+  ---
+  duration_ms: 0.121899
+  type: 'test'
+  ...
+# Subtest: nothing is shown when there is no room at all
+ok 64 - nothing is shown when there is no room at all
+  ---
+  duration_ms: 0.115586
+  type: 'test'
+  ...
+1..64
+# tests 64
+# suites 0
+# pass 64
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 380.403418

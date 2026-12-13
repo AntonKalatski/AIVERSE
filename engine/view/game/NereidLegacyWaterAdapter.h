@@ -1,6 +1,6 @@
 // Read-only legacy editor waterNetwork -> NEREID import bridge.
-// This adapter is allowed to depend on RTS/editor-time RtsWater; the public
-// NEREID component and sampling library are genre-independent.
+// This adapter is allowed to depend on unit/editor-time GameWater; the public
+// NEREID component and sampling library are game-independent.
 // It does NOT edit, rebake or replace map cells, shores or waterNetwork.
 #pragma once
 #include "GameWater.h"

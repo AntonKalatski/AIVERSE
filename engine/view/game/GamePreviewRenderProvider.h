@@ -1,4 +1,4 @@
-// RTS model preview / ghost submission boundary.
+// unit model preview / ghost submission boundary.
 // Does not include GameView, Rules, MapGrid, GPU resource managers or simulation.
 // A host supplies model residency and actual model draw callbacks.
 // The provider owns the ordering and construction of presentation requests.

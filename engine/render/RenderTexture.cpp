@@ -1,3 +1,4 @@
+#include "engine/gfx/MetalShaderSource.h"
 #include "RenderTexture.h"
 #include <algorithm>
 #include <cmath>
@@ -22,7 +23,7 @@ void main(){
  outColor=vec4(color.rgb,color.a*coverage);
 }
 )";
-const char* msl = R"(
+const char* msl = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U {float4 ends,color,params;};
@@ -36,19 +37,19 @@ fragment float4 fs_main(Out i [[stage_in]],constant U& u [[buffer(1)]]){
  float coverage=1-smoothstep(u.params.x-u.params.y,u.params.x,length(p-a-d*t));
  return float4(u.color.rgb,u.color.a*coverage);
 }
-)";
+)");
 const char* blitFS=R"(
 layout(std140) uniform U0 { vec4 ends; vec4 color; vec4 params; };
 uniform sampler2D tex0;in vec2 uv;out vec4 outColor;
 void main(){outColor=texture(tex0,(uv-ends.xy)/ends.zw);}
 )";
-const char* blitMSL=R"(
+const char* blitMSL=AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U {float4 ends,color,params;};struct In {float2 pos [[attribute(0)]];};struct Out {float4 pos [[position]];float2 uv;};
 vertex Out vs_main(In i [[stage_in]],constant U& u [[buffer(1)]]){Out o;o.uv=i.pos;o.pos=float4(i.pos.x*2-1,(i.pos.y*2-1)*u.params.z,0,1);return o;}
 fragment float4 fs_main(Out i [[stage_in]],constant U& u [[buffer(1)]],texture2d<float> tex0 [[texture(0)]],sampler s [[sampler(0)]]){return tex0.sample(s,(i.uv-u.ends.xy)/u.ends.zw);}
-)";
+)");
 
 }
 bool RenderTexture::init(gfx::Device& dev,int w,int h){

@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "fixed-parse-range",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/core/Fixed.cpp",
+    "tests/tests.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Fixed::parse stops accumulating digits once the integer part leaves the 47-bit Fixed range and rejects any value whose raw sum would exceed INT64_MAX (*ok = false, saturated result) instead of overflowing a signed integer.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The fix changes the existing parser in place and keeps its error convention: callers already turn ok == false into their own error.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No signature change. Values inside the Fixed range parse to the same raw bits; values outside it now set ok to false.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes Fixed number parsing and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes Fixed number parsing and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes Fixed number parsing and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes Fixed number parsing and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes; in-range numbers load to the same values.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes Fixed number parsing and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "One comparison per integer digit and one per parsed number.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Local Windows MSVC and fork CI on Linux (gcc, clang, clang ASan+UBSan); macOS not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Parser-only change; in-range simulation data is bit-identical, so headless matches are unaffected.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes Fixed number parsing and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New aiverse_tests case fixed_parse_range fails before the fix and passes after it; existing Fixed tests unchanged; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, test runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; the 48-bit integer range of Fixed is already documented in engine/data/Json.cpp.",
+      "evidence": [
+        "docs/agent-handoffs/fixed-parse-range-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes Fixed number parsing and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

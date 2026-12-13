@@ -1,0 +1,7 @@
+  cloth wind 0.5 s: 3 cloths, 24 cells, max 7.28441e-05 rms 4.79827e-06 m, stretch CPU 1.03533 GPU 1.03533
+  cloth wind into sphere 1 s: 1 cloths, 24 cells, max 7.95899e-05 rms 1.0667e-05 m, stretch CPU 1.05111 GPU 1.05111
+  cloth wind into capsule 1 s: 2 cloths, 24 cells, max 0.00141463 rms 8.20164e-05 m, stretch CPU 1.0492 GPU 1.04921
+  cloth dense 48x48 wind into sphere 1 s: 2 cloths, 48 cells, max 0.000250931 rms 2.72525e-05 m, stretch CPU 1.07555 GPU 1.07555
+  cloth sleep on GPU: asleep after 1.5 s 1, wake one 1
+  negative check (one GPU frame at 1.5 dt): max 0.0257721 rms 0.0108122
+GPU cloth parity PASS (tolerance: max <= 5 mm and rms <= 0.5 mm per particle, stretch within 0.01; worst max 0.00141463)

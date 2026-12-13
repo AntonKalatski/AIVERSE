@@ -32,7 +32,7 @@ public:
                 for (size_t i = 0; i < presets.size(); ++i) {
                     if (ImGui::Selectable((presets[i].getStr("title") + "##" + presets[i].getStr("id")).c_str(), int(i) == preset_)) { preset_ = int(i); params_.clear(); }
                     ImGui::SameLine(ImGui::GetFontSize() * 11);
-                    ImGui::TextDisabled("%s%s", presets[i].getStr("genre").c_str(), presets[i].getStr("source") == "game" ? " · игра" : "");
+                    ImGui::TextDisabled("%s%s", presets[i].getStr("hint").c_str(), presets[i].getStr("source") == "game" ? " · игра" : "");
                 }
                 ImGui::EndCombo();
             }
@@ -60,9 +60,8 @@ public:
         (void)syms;
         if (planet) ui::hint("Пресет планеты строит всю карту-мир: тела из блока world открытой карты или солнце + планета + луна.");
         else {
-            const std::string genre = cur.getStr("genre");
-            const std::string g = genre.empty() || genre == "any" ? "Подходит любому жанру" : "Жанр: " + genre;
-            ui::hint((g + (cur.getStr("source") == "game" ? " · пресет из rules.json" : "")).c_str());
+            const std::string hint = cur.getStr("hint");
+            ui::hint((hint + (cur.getStr("source") == "game" ? " · пресет из rules.json" : "")).c_str());
         }
         if (ImGui::TreeNode("Параметры пресета (JSON)")) {
             if (params_.empty()) params_ = cur["params"].dump(-1);

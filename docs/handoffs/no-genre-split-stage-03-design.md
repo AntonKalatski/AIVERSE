@@ -2,7 +2,7 @@
 
 Owner rule (AGENTS.md "NO GENRE SPLIT"): all simulation state is ECS entities + components, no `Actor` objects, old
 paths deleted, no compatibility modes. This file is the agreed design for stage A of
-`docs/no-genre-split-audit.md`; implement it, then build and test on KINGSTON in one pass.
+`docs/no-genre-split-audit.md`; implement it, then build and test on BUILD_VOLUME in one pass.
 
 ## What exists today (origin/main 2d4a3960e)
 - `fps::State` (a World resource) owns `std::vector<Actor> actors`, `projectiles`, `loot`, `vehicles`,
@@ -71,4 +71,4 @@ record the new values in the stage handoff.
    `bots/Fps.h`, navmesh tool, examples.
 4. Tests: replace `state(*sim).actors[i]` with `module.character(sim, i+1)` (same field names), delete
    mode-parity tests, keep every gameplay assertion.
-5. Build on KINGSTON, CTest, template checksums, handoff `docs/handoffs/no-genre-split-stage-03.md`, push.
+5. Build on BUILD_VOLUME, CTest, template checksums, handoff `docs/handoffs/no-genre-split-stage-03.md`, push.

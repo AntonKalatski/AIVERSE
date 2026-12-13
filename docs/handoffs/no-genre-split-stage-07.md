@@ -2,7 +2,7 @@
 
 Branch `feature/aiv20261121_no-genre`. Previous: `docs/handoffs/no-genre-split-stage-06.md`.
 
-**Tested on the Mac (KINGSTON, 0783d0313):** CTest 409/410 (`skill_audit` only, fixed since in 7f2863442);
+**Tested on the Mac (BUILD_VOLUME, 0783d0313):** CTest 409/410 (`skill_audit` only, fixed since in 7f2863442);
 template checksums equal except `boss_arena` seed 2 (known non-determinism from main).
 
 ## Code
@@ -32,9 +32,9 @@ All saves of games with traffic (new persistent components), top-down saves (pil
 arsenal saves (hand aim fields).
 
 ## GTA2 — not migrated yet (it does not build against this branch)
-Branch `feature/aiv20261121_no-genre` in GTA2, worktree `/Volumes/KINGSTON/gta2-worktrees/no-genre`, no changes yet.
+Branch `feature/aiv20261121_no-genre` in GTA2, worktree `$BUILD_VOLUME/gta2-worktrees/no-genre`, no changes yet.
 To do: retire the five `prepare_engine.py` scripts (police, ambulance, tow-service, building-fire,
 resident-traffic) that patch engine sources at configure time; move ~30 scripts / native modules to the
 components and `services` API; data patch `_tmp/gta2-c0a-data.py` plus `bodies`, `wards`, `grace`, `attackLight`,
 `windup`, tow gate rectangle [118, 120.25, 121, 126.25] in `traffic.noParking`. Build with
-`build_city.py --no-publish --build-root <KINGSTON dir>` (never publish over `_build/KingstonCity.app`).
+`build_city.py --no-publish --build-root <BUILD_VOLUME dir>` (never publish over `_build/KingstonCity.app`).

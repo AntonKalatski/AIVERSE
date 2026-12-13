@@ -23,11 +23,11 @@ If no, build as usual (Release or Debug without bridge flags).
 
 ## 2. Build
 
-`aiversebuild --project "$PROJECT_ROOT" --target <platform> --config Debug --markup` or MCP `build_start {"target": "...", "markup": true}` (refused for Release). Explicit flags: `run_bridge.py build-args`. The build id is the engine commit at bridge start; after switching checkouts restart the bridge and rebuild. Install on the device (release-build skill step 5).
+`aiversebuild --project "$PROJECT_ROOT" --target <platform> --config Debug --markup` or MCP `build_start {"target": "...", "markup": true}` (refused for Release). Explicit flags: `run_bridge.py build-args`. Bridge started with `run_bridge.py --home DIR`: add `--bridge-home DIR` (or set `AIVERSE_BRIDGE_HOME=DIR`). The build id is the engine commit at bridge start; after switching checkouts restart the bridge and rebuild. Install on the device (release-build skill step 5).
 
 ## 3. Pair and send (user, on the device)
 
-MARKUP -> "Agent Bridge (Send to Agent)" -> check the bridge address -> type the code -> Pair. Mark the frame, write the problem, tap **Send to Agent** (primary button when paired; Copy/Save under "More"). The device shows "Waiting for the agent" and later the proposal with your note.
+Prefer pairing without typing (docs/agent-bridge.md "Pairing without typing a code"): build and install in one go with `aiversebuild ... --target android --config Debug --markup --install` (Studio Build window: MARKUP + Install and run; MCP build_start markup+install), or for an installed phone build `run_bridge.py pair --android <app id> --launch` (adb run-as; add `--origin https://127.0.0.1:8443` over adb reverse), desktop `run_bridge.py launch -- <game> [args]`; the device then keeps its session across launches until it expires or the bridge answers 401. Fallback: MARKUP -> "Agent Bridge (Send to Agent)" -> check the bridge address -> type the code -> Pair. Mark the frame, write the problem, tap **Send to Agent** (primary button when paired; Copy/Save under "More"). The device shows "Waiting for the agent" and later the proposal with your note.
 
 ## 4. Agent side (MCP `aiverse-bridge`)
 

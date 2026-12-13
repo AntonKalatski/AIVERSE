@@ -1,0 +1,11 @@
+{
+  "sha": "130c378de14ffa480a8387b08d99274135318126",
+  "argv": [
+    "sh",
+    "-c",
+    "cmake --build \"$BUILD_ROOT\" --target aiverse_voice_tests aiverse_voice_net_tests aiverse_voice_chat_tests aiversemcp aiverse_client >/dev/null && \"$BUILD_ROOT/aiverse_voice_tests\" | tail -1 && \"$BUILD_ROOT/aiverse_voice_net_tests\" | tail -1 && \"$BUILD_ROOT/aiverse_voice_chat_tests\" | tail -1 && python3 tests/voice/voice_mcp.py \"$BUILD_ROOT/aiversemcp\" . && (cd apps/studio-web && npx tsc --noEmit && npm run -s test:dock 2>&1 | grep -E \"^# (pass|fail)\")"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/voice-chat-v7-130c378d.log.txt",
+  "sha256": "ce36dbbc850dcea6c9dbf0dd4f76c819e1973a065155c45b57acb609a42774c1"
+}

@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "id": "agent-windows-no-focus",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/studio-native/linux/Main.cpp",
+    "apps/studio-native/mac/Main.mm",
+    "apps/studio-native/mac/StudioPreviewPackageWindow.h",
+    "apps/studio-native/mac/StudioWindowPresence.h",
+    "apps/studio-native/win/Main.cpp",
+    "docs/agent-handoffs/agent-windows-no-focus-2026-12-12.md",
+    "docs/agents/contracts/build-testing.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-13-agent-windows-no-focus.json",
+    "docs/devlog/live/entries.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/features/agent-windows-no-focus.json",
+    "docs/game-format.md",
+    "docs/ru/game-format.md",
+    "docs/runtime-flags.md",
+    "engine/platform/WindowPresence.h",
+    "engine/platform/linux/PlatformLinux.cpp",
+    "engine/platform/macos/PlatformMac.mm",
+    "engine/platform/windows/PlatformWin32.cpp",
+    "run-tests.sh",
+    "skills/verification/aiverse-visual-qa/SKILL.md",
+    "tests/tests_editor.cpp",
+    "tools/flags/runtime_flags.json",
+    "tools/importers/unity_ui/test_import.py",
+    "tools/mcp/main.cpp",
+    "tools/renderbench/run.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "WindowPresence.h parses AIVERSE_NO_FOCUS / AIVERSE_BACKGROUND / --no-focus; the macOS, Windows and Linux platform layers and the macOS, Windows and Linux Studio shells show their window without activation in no-focus mode.",
+      "evidence": [
+        "engine/platform/WindowPresence.h",
+        "engine/platform/macos/PlatformMac.mm",
+        "engine/platform/windows/PlatformWin32.cpp",
+        "engine/platform/linux/PlatformLinux.cpp",
+        "apps/studio-native/mac/Main.mm",
+        "apps/studio-native/win/Main.cpp",
+        "apps/studio-native/linux/Main.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One shared header owns the parsing; the existing macOS AIVERSE_BACKGROUND mode is folded into it, no second focus policy per app. Platform code only chooses OS calls.",
+      "evidence": [
+        "engine/platform/WindowPresence.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::platform::WindowPresence, windowPresenceFromEnv, windowTakesFocus, windowPresenceArgument.",
+      "evidence": [
+        "engine/platform/WindowPresence.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "The visual QA skill tells agents to run windows without focus and lists where it is already on by default.",
+      "evidence": [
+        "skills/verification/aiverse-visual-qa/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No new MCP tool or operation. aiversemcp only starts the editor with AIVERSE_NO_FOCUS=1 (opt out: --focus or an explicit AIVERSE_NO_FOCUS) in tools/mcp/main.cpp.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio panel or bridge method. The Studio shells accept --no-focus / --background (passed to the games they start) and MCP-opened Windows floating windows no longer take the foreground (apps/studio-native/*/Main.*).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No component or editable data.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "A process launch mode from the environment; nothing is saved.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain is involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Launch-time window flags only (one environment read cached per process); nothing runs per frame and nothing allocates in hot paths.",
+      "evidence": [
+        "engine/platform/WindowPresence.h",
+        "engine/platform/macos/PlatformMac.mm"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Linux compiled and configured in the cloud; Windows MSVC CI builds the engine and MCP; Mac on main 9f22461b: game and Studio keep focus in the other app in 3/3 runs each. Windows Studio (win/Main.cpp) not compiled in CI.",
+      "evidence": [
+        "docs/agent-handoffs/agent-windows-no-focus-2026-12-12.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new libraries or targets.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Headless runs open no window.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "An environment variable for launches; documented in the game format and build-testing contract.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "window_presence_no_focus_and_background unit test in aiverse_tests; see handoff for the run.",
+      "evidence": [
+        "tests/tests_editor.cpp",
+        "docs/agent-handoffs/agent-windows-no-focus-2026-12-12.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with commands and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/agent-windows-no-focus-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Game format (EN/RU) and the build-testing contract describe both modes and the agent rule.",
+      "evidence": [
+        "docs/game-format.md",
+        "docs/ru/game-format.md",
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not a visible engine feature: no frames to capture; devlog entry on landing.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-visual-qa"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

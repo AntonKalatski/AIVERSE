@@ -1,0 +1,1 @@
+PASS studio plugin manager: catalog listing, panel and native install, dependencies, update, rollback, removal

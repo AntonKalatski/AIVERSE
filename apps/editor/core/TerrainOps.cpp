@@ -269,6 +269,7 @@ bool importHeightmap(MapDoc& doc, const std::string& file, float scale, float of
 
 void registerTerrainOps(Workspace& ws) {
     registerTerrainDetailOps(ws);
+    registerTerrainScatterOps(ws);
     registerTerraWeaveOps(ws);
     registerErosionZoneOps(ws);
     Workspace* w = &ws;

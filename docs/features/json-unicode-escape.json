@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "json-unicode-escape",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/data/Json.cpp",
+    "tests/tests.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The JSON parser reads the four hex digits of a \\u escape itself and reports any other character through its own JsonError instead of letting std::stoul throw std::invalid_argument or std::out_of_range.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The fix changes the existing JSON parser in place; callers keep catching JsonError.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change. Json::parse now throws only JsonError for a malformed \\u escape, as documented for every other syntax error.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes JSON escape parsing and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes JSON escape parsing and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes JSON escape parsing and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes JSON escape parsing and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes; valid \\u escapes decode to the same bytes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes JSON escape parsing and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Four character checks replace a substring allocation and std::stoul per \\u escape.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Local Windows MSVC and fork CI on Linux (gcc, clang, clang ASan+UBSan); macOS not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Parser-only change with no headless-specific behavior.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes JSON escape parsing and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New aiverse_tests case json_unicode_escape fails before the fix and passes after it; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, test runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; malformed JSON was already specified to raise JsonError.",
+      "evidence": [
+        "docs/agent-handoffs/json-unicode-escape-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes JSON escape parsing and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

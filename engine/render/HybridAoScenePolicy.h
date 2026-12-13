@@ -6,7 +6,7 @@
 #include <cstdint>
 
 namespace aiverse::render::hybrid {
-// Presentation-only policy, independent of ECS genre, editor, JSON and RHI.
+// Presentation-only policy, independent of ECS game, editor, JSON and RHI.
 // Certification is an explicit producer/author contract, not inferred from
 // enabling an effect or from the existence of a renderer draw list.
 enum class SceneAoMode:uint8_t { Off,Auto,Software };

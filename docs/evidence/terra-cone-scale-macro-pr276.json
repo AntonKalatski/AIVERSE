@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "c++ -std=c++20 -O2 -Wall -Wextra -I . tests/terraweave_arbor_test.cpp -o \"$TMPDIR/arbor-scales-native\"\n\"$TMPDIR/arbor-scales-native\"\nfor sp in spruce pine fir larch; do /Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py \"$TMPDIR/cone-macro-final/$sp\"; done"
+    "c++ -std=c++20 -O2 -Wall -Wextra -I . tests/terraweave_arbor_test.cpp -o \"$TMPDIR/arbor-scales-native\"\n\"$TMPDIR/arbor-scales-native\"\nfor sp in spruce pine fir larch; do $BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py \"$TMPDIR/cone-macro-final/$sp\"; done"
   ],
   "exit_code": 0,
   "log": "docs/evidence/terra-cone-scale-macro-pr276.log.txt",

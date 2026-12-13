@@ -1,6 +1,6 @@
 # SpectraFX handoff 2026-11-22: one CPU/GPU path, effects declared in data
 
-Branch `agent-spectra-next` (worktree on KINGSTON `/Volumes/KINGSTON/AIVERSE-builds/worktrees/agent-spectra-next`).
+Branch `agent-spectra-next` (worktree on BUILD_VOLUME `$BUILD_VOLUME/AIVERSE-builds/worktrees/agent-spectra-next`).
 Reference: `docs/spectrafx-entity-effects.md`.
 
 ## Done

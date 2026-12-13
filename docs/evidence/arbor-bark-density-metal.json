@@ -1,12 +1,12 @@
 {
   "sha": "e45bea5c5593035dbae0618bc09e665247b6a7ef",
   "argv": [
-    "/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python",
+    "$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python",
     "tools/renderbench/measure_bark_plates.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-plates-scene",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-close-v2",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-mobile-mac/aiverse_renderbench",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-density-metal"
+    "$BUILD_VOLUME/AIVERSE-builds/bark-plates-scene",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-close-v2",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-mobile-mac/aiverse_renderbench",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-density-metal"
   ],
   "exit_code": 0,
   "log": "docs/evidence/arbor-bark-density-metal.log.txt",

@@ -39,6 +39,16 @@ inline bool havePython() {
     return std::system("python3 --version >/dev/null 2>&1") == 0;
 #endif
 }
+// python3 >= 3.8 (the Unity VFX importer needs it)
+inline bool havePython38() {
+    return std::system("python3 -c \"import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)\""
+#if defined(_WIN32)
+                       " >NUL 2>&1"
+#else
+                       " >/dev/null 2>&1"
+#endif
+                       ) == 0;
+}
 inline std::string le32(uint32_t v) { std::string s; for (int i = 0; i < 4; ++i) s += char(uint8_t(v >> (8 * i))); return s; }
 } // namespace
 static inline void setEnvVar(const char* k, const char* v) {

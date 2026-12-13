@@ -25,22 +25,22 @@ void Surface::build() {
         const BodyDef& b = bodies[bi];
         const int N = b.hasSurface() ? b.faceSize : 1;
         t->cs.emplace_back(N);
-        t->cellSize.push_back(b.radius * kFxTwoPi / (4 * N));
+        t->cellSize.push_back(b.radius * spatial::kFxTwoPi / (4 * N));
         const int M = b.hasSurface() ? std::max(1, (N + 3) / 4) : 1;
         t->coarse.emplace_back(M);
-        t->coarseSize.push_back(b.radius * kFxTwoPi / (4 * M));
+        t->coarseSize.push_back(b.radius * spatial::kFxTwoPi / (4 * M));
         t->coarseBase.push_back(t->coarseBase.back() + 6 * M * M);
         if (!b.hasSurface()) continue;
-        const CubeSphere& cs = t->cs.back();
+        const spatial::CubeSphere& cs = t->cs.back();
         for (int r = 0; r < 6 * N; ++r) t->bodyOfRow[size_t(b.rowBase + r)] = int16_t(bi);
         for (int id = 0; id < cs.cellCount(); ++id) {
-            const SphereCell c = cs.cell(id);
+            const spatial::SphereCell c = cs.cell(id);
             const size_t g = size_t((b.rowBase + c.face * N + c.y) * W + c.x);
             t->dir[g] = cs.cellCenterDir(id);
             for (int k = 0; k < 8; ++k) {
                 const int n = cs.neighbor(id, kDx[k], kDy[k]);
                 if (n < 0) continue;
-                const SphereCell d = cs.cell(n);
+                const spatial::SphereCell d = cs.cell(n);
                 t->nb[g * 8 + size_t(k)] = (b.rowBase + d.face * N + d.y) * W + d.x;
             }
         }
@@ -74,17 +74,17 @@ int Surface::cellAt(Vec3 p) const {
     const int bi = bodyAt(p);
     const BodyDef& b = bodies[size_t(bi)];
     if (!b.hasSurface()) return -1;
-    const SphereCell c = tab->cs[size_t(bi)].cell(tab->cs[size_t(bi)].cellFromDir(p - anchor(bi)));
+    const spatial::SphereCell c = tab->cs[size_t(bi)].cell(tab->cs[size_t(bi)].cellFromDir(p - anchor(bi)));
     return gridCell(bi, c.face, c.x, c.y);
 }
 
 int Surface::offset(int c, int dx, int dy) const {
     int b, f, x, y;
     if (!cellFace(c, b, f, x, y)) return -1;
-    const CubeSphere& cs = tab->cs[size_t(b)];
+    const spatial::CubeSphere& cs = tab->cs[size_t(b)];
     const int o = cs.offset(cs.cellId(f, x, y), dx, dy);
     if (o < 0) return -1;
-    const SphereCell d = cs.cell(o);
+    const spatial::SphereCell d = cs.cell(o);
     return gridCell(b, d.face, d.x, d.y);
 }
 
@@ -164,7 +164,7 @@ void Surface::frame(Vec3 p, Vec3& east, Vec3& south) const {
     const Vec3 l = p - anchor(bi);
     int face; Fixed a, b;
     tab->cs[size_t(bi)].faceFromDir(l, face, a, b);
-    CubeSphere::faceTangents(face, fxNormalize(l), east, south);
+    spatial::CubeSphere::faceTangents(face, fxNormalize(l), east, south);
 }
 
 Vec3 Surface::toPlane(Vec3 p, Vec3 v) const {
@@ -193,28 +193,13 @@ int Surface::bucketOf(Vec3 p) const {
 void Surface::bucketsAround(Vec3 p, Fixed r, std::vector<int32_t>& out) const {
     out.clear();
     const int bi = bodyAt(p);
-    const CubeSphere& cs = tab->coarse[size_t(bi)];
+    const spatial::CubeSphere& cs = tab->coarse[size_t(bi)];
     const int base = tab->coarseBase[size_t(bi)];
     const int c = cs.cellFromDir(p - anchor(bi));
     // buckets shrink to ~0.7 of the mean edge near face corners (tangent warp): pad the radius
     const Fixed edge = tab->coarseSize[size_t(bi)] * Fixed::fromRatio(7, 10);
-    int k = int((r / fxMax(edge, Fixed::fromRatio(1, 16))).floorInt()) + 1;
-    const int M = cs.faceSize();
-    if (k >= M) { // whole body
-        for (int i = 0; i < cs.cellCount(); ++i) out.push_back(base + i);
-        return;
-    }
-    for (int dy = -k; dy <= k; ++dy)
-        for (int dx = -k; dx <= k; ++dx) {
-            int o = cs.offset(c, dx, dy);
-            if (o < 0) { // past a cube corner: the walk in the other order usually gets there
-                const int mid = cs.offset(c, 0, dy);
-                o = mid < 0 ? -1 : cs.offset(mid, dx, 0);
-            }
-            if (o >= 0) out.push_back(base + o);
-        }
-    std::sort(out.begin(), out.end());
-    out.erase(std::unique(out.begin(), out.end()), out.end());
+    const int k = int((r / fxMax(edge, Fixed::fromRatio(1, 16))).floorInt()) + 1;
+    spatial::cubeSphereCellsAround(cs, c, k, base, out);
 }
 
 Vec3 Surface::facePoint(int body, int face, Fixed a, Fixed b, bool withHeight) const {

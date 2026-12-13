@@ -1,8 +1,9 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridDepthDispatch.h"
 #include "LumaWeaveHybridDepthResources.h"
 namespace aiverse::render::hybrid {
-inline constexpr char depthRhiMetal[] = R"MSL(
+inline constexpr char depthRhiMetal[] = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 kernel void hybridDepthMain(texture2d<float,access::write> dst [[texture(0)]],
@@ -23,7 +24,7 @@ kernel void hybridDepthMain(texture2d<float,access::write> dst [[texture(0)]],
  }
  dst.write(float4(r,0,0),p);
 }
-)MSL";
+)MSL");
 inline gfx::ComputeHandle createDepthPipeline(gfx::Device& dev) {
     if(!dev.supportsCompute()||!dev.gpuHealthy()) return {};
     if(dev.info().backend!=gfx::Backend::Metal &&

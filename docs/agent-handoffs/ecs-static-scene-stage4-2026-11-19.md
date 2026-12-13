@@ -144,7 +144,7 @@ again independently while other agents work.
 
 ## Native integrated verification — user log, 2026-11-19
 
-Source worktree: `/Users/aleksandrfeer/Projects/AIVERSE-static-scene`.
+Source worktree: `$HOME/Projects/AIVERSE-static-scene`.
 Build tree: `build/static-scene`.
 
 All seven selected test executables were built and linked. Compiler
@@ -215,7 +215,7 @@ Total Test time (real) = 0.61 sec
 ```
 
 Then the full seven-test integration selection was run in
-`/Users/aleksandrfeer/Projects/AIVERSE-static-scene/build/static-scene`:
+`$HOME/Projects/AIVERSE-static-scene/build/static-scene`:
 
 | Native CTest | Result | Time |
 | --- | --- | ---: |

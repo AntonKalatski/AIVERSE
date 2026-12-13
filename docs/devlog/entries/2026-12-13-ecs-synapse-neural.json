@@ -1,0 +1,49 @@
+{
+  "id": "2026-12-13-ecs-synapse-neural",
+  "date": "2026-12-13",
+  "system": "ecs",
+  "title": "SYNAPSE: нейросети на устройстве — боты, локомоция, апскейл, окно в Studio",
+  "summary": "Движок запускает обученные ONNX-модели на CPU и через GPU-двойники: политики ботов как ECS-компонент (в детерминированном режиме в целых числах, бит в бит), нейролокомоция для Motion Director, апскейл картинок, MCP и окно Neural Models.",
+  "body": [
+    "Рантайм SYNAPSE (engine/neural) читает ONNX без сторонних библиотек и выполняет около ста операторов. У каждого ядра есть GPU-двойник из одного шейдера для Vulkan, OpenGL ES и Metal. Float-модели сверяются с CPU по допуску (на lavapipe и llvmpipe расхождение не больше 4,8e-7). Целочисленные QLinearMatMul и QLinearConv совпадают бит в бит, и с onnxruntime тоже.",
+    "Компонент NeuralPolicy: игра пишет наблюдение и читает действие, а система пакетно прогоняет все сущности с одной моделью. Компонент сохраняется и входит в контрольную сумму. Матчи и реплеи можно записывать в датасет SYNDS1. Скрипт tools/neural/train_policy.py обучает по нему модель и выпускает целочисленную версию с калибровкой для lockstep. В тесте обученная политика дошла до 111 целей против 128 у скриптового учителя, контрольные суммы совпали между прогонами и после загрузки сохранения.",
+    "Провайдер neural.locomotion строит походку по скорости и пути корня. На скорости, которой не было в обучении, он отличается от эталонной походки на 0,027 рад. NeuralImageFilter увеличивает картинки любого размера по тайлам. Окно Neural Models в Studio показывает модели и датасеты игры: входы, выходы, операторы, план выполнения, готовность к детерминированному режиму. Модель можно прогнать и замерить по времени. То же доступно через MCP neural_* и скилл aiverse-neural."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64 и macOS (Metal: float-ядра в пределах 9,5e-7, целочисленная модель бит в бит): neural_tests (CPU против onnxruntime), compute_gpu_vulkan и compute_gpu_gles (все двойники, целочисленный путь бит в бит), neural_policy_test, neural_motion_test, neural_image_test, neural_mcp, аудит реестра MCP. Веб-Studio: tsc и 80 тестов дока. Кадр окна снят в веб-оболочке Studio на настоящем aiversemcp.",
+  "limits": "Android и веб ещё не запускались. Апскейл пока выигрывает у билинейного немного: на кадре с травой, которого не было в обучении, +0,6 дБ. Нет прохода в рендер-графе, при котором кадр не уходит с GPU, и нет обученного денойзера. Замер на GPU в окне доступен только в хосте с вычислительным устройством.",
+  "branch": "claude/project-thread-xz5vd8",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-ecs-synapse-neural/studio-neural-models.png",
+      "caption": "Окно Neural Models: целочисленная политика, её план, прогон, замер и датасет записанного матча",
+      "captionEn": "Neural Models window: an integer policy, its plan, a run, a benchmark and a recorded match dataset"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-ecs-synapse-neural/upscale-compare.png",
+      "caption": "Апскейл x2 на кадре, которого не было в обучении: вход, билинейный, SYNAPSE, оригинал",
+      "captionEn": "x2 upscale of a frame outside the training set: input, bilinear, SYNAPSE, original"
+    }
+  ],
+  "links": [
+    {
+      "title": "SYNAPSE: план и статус",
+      "href": "docs/neural.md"
+    },
+    {
+      "title": "Скилл aiverse-neural",
+      "href": "skills/ai/aiverse-neural/SKILL.md"
+    }
+  ],
+  "author": "ecs",
+  "titleEn": "SYNAPSE: on-device neural networks — bots, locomotion, upscale, a Studio window",
+  "summaryEn": "The engine runs trained ONNX models on the CPU and through GPU twins: bot policies as an ECS component (in integers, bit for bit, in the deterministic mode), neural locomotion for Motion Director, image upscaling, MCP tools and a Neural Models window.",
+  "bodyEn": [
+    "The SYNAPSE runtime (engine/neural) reads ONNX without third-party libraries and runs about a hundred operators. Every kernel has a GPU twin from one shader for Vulkan, OpenGL ES and Metal. Float models are checked against the CPU within a tolerance (at most 4.8e-7 apart on lavapipe and llvmpipe). Integer QLinearMatMul and QLinearConv match bit for bit, onnxruntime included.",
+    "The NeuralPolicy component: the game writes an observation and reads an action, and the system runs all entities that share a model in one batch. The component is saved and is part of the checksum. Matches and replays can be recorded into a SYNDS1 dataset. tools/neural/train_policy.py trains a model on it and also exports a calibrated integer version for lockstep. In the test the trained policy reached 111 targets against the scripted teacher's 128, and checksums matched across runs and after loading a save.",
+    "The neural.locomotion provider builds a gait from speed and the root path. At a speed it never saw in training it is 0.027 rad from the authored gait. NeuralImageFilter upscales images of any size in tiles. The Neural Models window in Studio shows the game's models and datasets: inputs, outputs, operators, the execution plan and whether the deterministic mode accepts the model. A model can be run and timed there. The same is available through the neural_* MCP tools and the aiverse-neural skill."
+  ],
+  "verifiedEn": "Linux x64 and macOS (Metal: float kernels within 9.5e-7, the integer model bit for bit): neural_tests (CPU vs onnxruntime), compute_gpu_vulkan and compute_gpu_gles (all twins, integer path bit for bit), neural_policy_test, neural_motion_test, neural_image_test, neural_mcp, MCP registry audit. Web Studio: tsc and 80 dock tests. The window frame comes from the web Studio shell backed by a real aiversemcp.",
+  "limitsEn": "Android and web have not run yet. The upscaler beats bilinear only slightly so far: +0.6 dB on a grass frame outside the training set. There is no render-graph pass that keeps the frame on the GPU and no trained denoiser yet. GPU timing in the window needs a host with a compute device."
+}

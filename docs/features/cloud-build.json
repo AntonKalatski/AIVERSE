@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "id": "cloud-build",
+  "owner": "build",
+  "changed_paths": [
+    ".github/workflows/cloud-build-selftest.yml",
+    ".github/workflows/game-build.yml",
+    "CMakeLists.txt",
+    "apps/editor/core/CloudBuildOps.cpp",
+    "apps/editor/core/CloudBuildOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/mock.ts",
+    "apps/studio-web/src/mockCloudBuild.json",
+    "apps/studio-web/src/mockCloudBuild.ts",
+    "apps/studio-web/src/panels/BuildCloud.tsx",
+    "apps/studio-web/src/panels/BuildPanel.css",
+    "apps/studio-web/src/panels/BuildPanel.tsx",
+    "apps/studio-web/src/panels/cloudBuildLogic.ts",
+    "apps/studio-web/tests/cloudBuild.test.mjs",
+    "docs/cloud-build.md",
+    "platform/cloud-build/aiverse-build.yml",
+    "skills/catalog.json",
+    "skills/workflow/aiverse-cloud-build/SKILL.md",
+    "skills/workflow/aiverse-release-build/SKILL.md",
+    "tools/cloudbuild/cloud_build.py",
+    "tools/cloudbuild/test_cloud_build.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage C1: reusable workflow + game repo stub + gh tool done; Studio/MCP pending.",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-cloud-build"
+    ],
+    "mcp_tools": [
+      "cloud_build_android_keystore",
+      "cloud_build_cancel",
+      "cloud_build_check",
+      "cloud_build_download",
+      "cloud_build_install_gh",
+      "cloud_build_login",
+      "cloud_build_push",
+      "cloud_build_runs",
+      "cloud_build_secret_set",
+      "cloud_build_secrets",
+      "cloud_build_setup",
+      "cloud_build_start",
+      "cloud_build_status"
+    ],
+    "studio_panels": [
+      "build"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": []
+}

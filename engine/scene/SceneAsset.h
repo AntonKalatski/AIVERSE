@@ -1,4 +1,4 @@
-// Typed, deterministic, genre-independent scene manifest (format v1).
+// Typed, deterministic, game-independent scene manifest (format v1).
 // Parsing happens off the simulation thread; ECS entity instantiation does not.
 #pragma once
 #include "engine/data/Json.h"
@@ -17,7 +17,7 @@ namespace aiverse::scene {
 struct SceneObjectAsset {
     uint64_t id = 0;        // Scene-local stable ID, independent of Entity allocator.
     uint64_t parent = 0;    // Zero means root; parent must be in the same SceneAsset.
-    std::string prefab;     // Passed to host's genre-independent spawner.
+    std::string prefab;     // Passed to host's game-independent spawner.
     Json properties = Json::object();
 };
 

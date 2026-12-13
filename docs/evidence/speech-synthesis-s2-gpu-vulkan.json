@@ -1,0 +1,9 @@
+{
+  "sha": "3c0026cfa89be2dac7b7dbf83363d44b18160786",
+  "argv": [
+    "/tmp/bspeech/aiverse_compute_gpu_vulkan"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/speech-synthesis-s2-gpu-vulkan.log.txt",
+  "sha256": "82274267073d164cd7e1c2349f4c61bfa24ed5225797a8877564ac030b507cd0"
+}

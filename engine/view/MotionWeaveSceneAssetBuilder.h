@@ -1,4 +1,4 @@
-// AIVERSE — concrete genre-neutral SceneAsset -> MotionWeave visual
+// AIVERSE — concrete game-independent SceneAsset -> MotionWeave visual
 // builder. Called by MotionWeaveSceneGameHost::commitReady() at the native
 // structural owner barrier. SceneObjectAsset::id is canonical visual key.
 // All Models/Graphs are cosmetic and owned by ONE new scene provider.

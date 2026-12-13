@@ -222,7 +222,7 @@ inline Fixed sweepReach(const TelegraphSet& defs,const TelegraphInstance& s,uint
     auto it=defs.find(s.attack);if(it==defs.end()||!it->second.sweep||tick<s.started+it->second.windup)return {};
     const auto& d=it->second;return d.area.length*int64_t(std::min(tick-s.started-d.windup+1,d.active))/int64_t(d.active);
 }
-// Should the caster stand still? Windup and recovery freeze the pose (Drone Fall's attack pose lock); a sweep moves.
+// Should the caster stand still? Windup and recovery freeze the pose (attack pose lock); a sweep moves.
 inline bool telegraphLocksMovement(const TelegraphSet& defs,const TelegraphInstance& s,uint32_t tick){
     auto it=defs.find(s.attack);if(it==defs.end()||!s.live||tick<s.started)return false;
     auto age=tick-s.started;const auto& d=it->second;return age<telegraphLength(d)&&!(d.sweep&&age>=d.windup&&age<d.windup+d.active);

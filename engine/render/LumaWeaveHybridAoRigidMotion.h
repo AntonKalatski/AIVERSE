@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoTemporal.h"
 #include "LumaWeaveAoMotionRaster.h"
 #include <span>
@@ -49,7 +50,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoRigidMotionBody+"}";
 }
 inline std::string hybridAoRigidMotionMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -65,7 +66,7 @@ kernel void cs_main(texture2d<float,access::read> identityTex [[texture(0)]],
  const device Receiver* receivers [[buffer(0)]],const device Row* rows [[buffer(1)]],
  device Motion* outputGuides [[buffer(2)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 extent=u.extent,counts=u.counts;
-)S")+hybridAoRigidMotionBody+"}";
+)S"))+hybridAoRigidMotionBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoRigidMotion(gfx::Device& dev){
  if(!dev.gpuHealthy()||!dev.supportsCompute()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
     Start 585: studio_terrain_geometry
 1/1 Test #585: studio_terrain_geometry ..........   Passed    2.09 sec
 
@@ -9,7 +9,7 @@ Label Time Summary:
 EDITOR    =   2.09 sec*proc (1 test)
 
 Total Test time (real) =   2.12 sec
-2026-11-26 15:07:56.942 AiverseStudioHTML5[46858:85108705] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/scene-slope-ui-Qw8apB/Catalog.app/Contents/Resources/studio-web
+2026-11-26 15:07:56.942 AiverseStudioHTML5[46858:85108705] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/scene-slope-ui-Qw8apB/Catalog.app/Contents/Resources/studio-web
 2026-11-26 15:07:57.187 AiverseStudioHTML5[46858:85108705] [studio-web] served index.html (6719 bytes)
 2026-11-26 15:07:57.194 AiverseStudioHTML5[46858:85108705] [studio-web] served assets/index-CCk_o2cQ.js (1713077 bytes)
 2026-11-26 15:07:57.229 AiverseStudioHTML5[46858:85108705] [studio-web] JS: CROSS main boot

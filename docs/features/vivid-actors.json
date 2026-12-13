@@ -347,7 +347,7 @@
       "human_look_get"
     ],
     "studio_panels": [
-      "human_creator"
+      "plugin:human-creator/creator"
     ],
     "studio_methods": [
       "studio.humanAppearanceApply",

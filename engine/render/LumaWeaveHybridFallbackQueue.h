@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <string>
 #include <cstdint>
 namespace aiverse::render::hybrid {
@@ -10,7 +11,7 @@ static_assert(sizeof(FallbackQueueUniforms)==32);
 // Counter must be reset to zero in ordered GPU work before dispatch.
 // Queue records: origin, direction, source index (uint4).
 inline std::string fallbackQueueSource(bool metal){
- if(metal)return R"S(
+ if(metal)return AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct U {uint4 extent;float4 params;};
@@ -28,7 +29,7 @@ kernel void fallbackQueue(texture2d<float,access::read> screen [[texture(4)]],
  if(slot>=u.extent.z)return;
  queue[slot]={o,d,uint4(i,0,0,0)};
 }
-)S";
+)S");
  return R"S(#version 450
 layout(local_size_x=64) in;
 layout(binding=4) uniform sampler2D screenHit;

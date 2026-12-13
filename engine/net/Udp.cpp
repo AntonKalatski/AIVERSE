@@ -50,6 +50,13 @@ public:
     void send(const Bytes& msg) override { if (state_ != ConnState::Closed) chan_.queue(msg); }
     void sendLatest(const Bytes& msg) override { if(state_!=ConnState::Closed)latest_.queue(msg); }
     bool recv(Bytes& msg) override { return chan_.recv(msg) || latest_.recv(msg); }
+    bool sendDatagram(const Bytes& d) override {
+        if (state_ != ConnState::Connected || d.empty() || d.size() > kMaxConnDatagram) return false;
+        ByteWriter w; writePacketHeader(w, PacketKind::Datagram, token_); w.buf.insert(w.buf.end(), d.begin(), d.end());
+        sendPacket(sock_, server_, w.buf);
+        return true;
+    }
+    bool recvDatagram(Bytes& d) override { return inbox_.pop(d); }
     ConnState state() const override { return state_; }
     uint32_t rttMs() const override { return chan_.rttMs(); }
     std::string describe() const override { return "udp " + server_.str(); }
@@ -73,6 +80,7 @@ public:
             if (kind == PacketKind::Accept && state_ == ConnState::Connecting) { state_ = ConnState::Connected; chan_.heard(now); }
             else if (kind == PacketKind::Data && state_ == ConnState::Connected) chan_.onData(r, now);
             else if (kind == PacketKind::Latest && state_ == ConnState::Connected) { if(latest_.receive(r))chan_.heard(now); }
+            else if (kind == PacketKind::Datagram && state_ == ConnState::Connected) { inbox_.push(buf + 7, size_t(n) - 7); chan_.heard(now); }
             else if (kind == PacketKind::Disconnect) { state_ = ConnState::Closed; return; }
         }
         if (state_ == ConnState::Connecting) {
@@ -91,6 +99,7 @@ private:
     uint32_t token_;
     ReliableChannel chan_;
     LatestChannel latest_;
+    DatagramInbox inbox_;
     ConnState state_ = ConnState::Connecting;
     uint64_t started_ = 0, lastConnect_ = 0;
 };
@@ -108,6 +117,7 @@ struct UdpListener::Peer {
     uint32_t token = 0;
     ReliableChannel chan;
     LatestChannel latest;
+    DatagramInbox inbox;
     bool closed = false;
 };
 
@@ -119,6 +129,13 @@ public:
     void send(const Bytes& msg) override { if (!p_->closed) p_->chan.queue(msg); }
     void sendLatest(const Bytes& msg) override { if(!p_->closed)p_->latest.queue(msg); }
     bool recv(Bytes& msg) override { return p_->chan.recv(msg) || p_->latest.recv(msg); }
+    bool sendDatagram(const Bytes& d) override {
+        if (p_->closed || !p_->sock || d.empty() || d.size() > kMaxConnDatagram) return false;
+        ByteWriter w; writePacketHeader(w, PacketKind::Datagram, p_->token); w.buf.insert(w.buf.end(), d.begin(), d.end());
+        sendPacket(*p_->sock, p_->addr, w.buf);
+        return true;
+    }
+    bool recvDatagram(Bytes& d) override { return p_->inbox.pop(d); }
     ConnState state() const override { return p_->closed ? ConnState::Closed : ConnState::Connected; }
     uint32_t rttMs() const override { return p_->chan.rttMs(); }
     std::string describe() const override { return "udp " + p_->addr.str(); }
@@ -172,6 +189,7 @@ std::vector<std::unique_ptr<Conn>> UdpListener::poll(uint64_t now) {
         if (!peer || peer->token != token || peer->closed) continue;
         if (kind == PacketKind::Data) peer->chan.onData(r, now);
         else if (kind == PacketKind::Latest) { if(peer->latest.receive(r))peer->chan.heard(now); }
+        else if (kind == PacketKind::Datagram) { peer->inbox.push(buf + 7, size_t(n) - 7); peer->chan.heard(now); }
         else if (kind == PacketKind::Disconnect) peer->closed = true;
     }
     return fresh;

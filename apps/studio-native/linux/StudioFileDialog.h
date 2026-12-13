@@ -24,6 +24,23 @@ inline bool confirmStudioDiscard(GtkWindow* parent, const std::string& title,
     return response == GTK_RESPONSE_ACCEPT;
 }
 
+// Modal choice: index of the chosen action, -1 for Cancel (default).
+inline int chooseStudioAction(GtkWindow* parent, const std::string& title, const std::string& message,
+                              const std::vector<std::string>& actions) {
+    auto* dialog = gtk_message_dialog_new(parent,
+        GtkDialogFlags(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
+        GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE, "%s", title.c_str());
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s", message.c_str());
+    gtk_dialog_add_button(GTK_DIALOG(dialog), "_Cancel", GTK_RESPONSE_CANCEL);
+    for (size_t i = 0; i < actions.size(); ++i) gtk_dialog_add_button(GTK_DIALOG(dialog), actions[i].c_str(), int(i));
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
+    g_object_ref_sink(dialog);
+    const int response = gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+    g_object_unref(dialog);
+    return response >= 0 && size_t(response) < actions.size() ? response : -1;
+}
+
 using StudioPathSelection = std::function<void(std::vector<std::filesystem::path>)>;
 
 inline void chooseStudioPaths(GtkWindow* parent, GtkFileChooserAction action, const std::string& title,

@@ -22,7 +22,7 @@ shadowed differently in neighbouring faces.
   (0 = old behaviour) for comparisons.
 - `tests/render/camera_capture_views.cpp`: shared box on all faces, radius 0 disables.
 
-## Verification (Mac, Metal, KINGSTON build trees)
+## Verification (Mac, Metal, BUILD_VOLUME build trees)
 - `aiverse_lens_showcase`, `aiverse_client`, and tests `camera_capture_views`,
   `camera_client_adapter`, `camera_sprite_vfx_prepared_api` built; the 3 tests passed.
 - Cube at eye (0,1.6,0.3): with `LENS_CUBE_SHADOW=0` the gallery wall under the banners

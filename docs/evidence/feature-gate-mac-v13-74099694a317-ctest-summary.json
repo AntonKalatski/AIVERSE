@@ -6,11 +6,11 @@
     "--quick",
     "--no-build",
     "--build-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/native",
+    "$BUILD_VOLUME/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/native",
     "--ctest-jobs",
     "4"
   ],
   "exit_code": 0,
   "log": "docs/evidence/feature-gate-mac-v13-74099694a317-ctest-summary.log.txt",
-  "sha256": "72014745d798877ef3a26ef7fe20717ce8d10030ef389a262f3c4ae0133b17d9"
+  "sha256": "7c69dfd4a8ad8efcf29f4bf1f05c97e690e900ab1653e21da585bea788c3fffd"
 }

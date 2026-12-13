@@ -28,6 +28,16 @@ struct FakeDevice: gfx::Device {
     void destroyPipeline(gfx::PipelineHandle)override{}
     void beginFrame(int,int)override{inFrame=true;}void endFrame()override{inFrame=false;}
     bool supportsCompute()const override{return computeEnabled;}
+    bool supportsStorageUniformCompute(uint32_t slots)const override{return computeEnabled&&slots==9;}
+    bool supportsStorageBufferTextureCopy()const override{return computeEnabled;}
+    unsigned textureCopies=0;
+    bool copyStorageBufferToTexture2D(gfx::BufferHandle b,gfx::TextureHandle t,const gfx::BufferTextureCopy2D& c)override{
+        if(!inFrame||inCompute||!buffers.count(b.id)||!textures.count(t.id))return false;
+        auto& src=buffers.at(b.id);auto& dst=textures.at(t.id);
+        if(c.width!=dst.w||c.height!=dst.h||c.sourceOffset+c.rowPitchBytes*size_t(c.height)>src.size())return false;
+        for(int y=0;y<c.height;++y)std::memcpy(dst.data.data()+size_t(y*dst.w),src.data()+c.sourceOffset+size_t(y)*c.rowPitchBytes,size_t(c.width)*16);
+        ++textureCopies;return true;
+    }
     gfx::ComputeHandle createCompute(const gfx::ComputeDesc&)override{return computeEnabled?gfx::ComputeHandle{next++}:gfx::ComputeHandle{};}
     bool beginCompute(gfx::ComputeHandle)override{inCompute=inFrame;return inCompute;}
     void dispatch(uint32_t,uint32_t)override{if(!inCompute)throw std::runtime_error("compute outside frame");++dispatchCount;}

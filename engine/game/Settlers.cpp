@@ -1,4 +1,4 @@
-// Settlers / Knights and Merchants economy: goods stored in building inventories (storehouses
+// Production-chain economy: goods stored in building inventories (storehouses
 // form the player's stock), production chains (recipes), carriers hauling goods on request,
 // construction materials delivered to sites, the player-built road network.
 #include "Internal.h"
@@ -301,7 +301,7 @@ void GameCore::sysSettlers(Simulation& sim) {
             }
             return false;
         };
-        // goods live in the building; player-wide resources (They Are Billions / Northgard: buildings gather
+        // goods live in the building; player-wide resources (buildings gather
         // straight into the stock) are taken from and credited to the player
         auto& eco = gs.players[o.player];
         if (!ws.running) {

@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/ow01-pr192-mac-f0b46a0ca",
+    "$BUILD_VOLUME/AIVERSE-builds/ow01-pr192-mac-f0b46a0ca",
     "-R",
     "^(region_gamecore_integration_test|vehicle_region_group_test)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/ow01-mixed-native.log.txt",
-  "sha256": "e382de79f6bec832f2ca40be6ab8b80b33b9fbef6b423c62b129c2de91b0334b"
+  "sha256": "9cdb0cf6240dffb7bed4febed1de4ce9d4090f04cd26c3579d2122a1e84fa6d5"
 }

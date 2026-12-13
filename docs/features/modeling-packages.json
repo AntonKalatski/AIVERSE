@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "id": "modeling-packages",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/editor/core/ModelingPackOps.cpp",
+    "apps/editor/core/ModelingPackOps.h",
+    "apps/studio-web/src/panels/ModelingPackExport.css",
+    "apps/studio-web/src/panels/ModelingPackExport.tsx",
+    "apps/studio-web/src/panels/ToolPanel.tsx",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/modeling-packages.md",
+    "docs/modeling.md",
+    "examples/modeling/packs/README.md",
+    "examples/modeling/packs/tavern-props.pack.json",
+    "libraries/include/aiverselib/modeling/AssetPack.h",
+    "libraries/modeling/AssetPack.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "skills/visuals/aiverse-modeling/references/asset-packs.md",
+    "tests/modeling/asset_pack.cpp",
+    "tools/pkg/publish_package.py",
+    "tools/pkg/test_publish_package.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "libraries/modeling/AssetPack.cpp builds a models package of AIVERSE-PACKAGES (schema 2, layout of models/terraweave-rocks): GLB per model with LOD chain (extras.aiverseLods), files/catalog.json, editable sources, thumbnails, preview.jpg contact sheet, README.md, aiverse.package.json with provides.models and viewer. apps/editor/core/ModelingPackOps.cpp: modeling_pack_* ops; tools/pkg/publish_package.py: confirmed pull request.",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json",
+        "docs/modeling-packages.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Library layer (AIVERSE::lib_modeling) writes no files; editor op writes the returned list into Builds/packages/models/<id>/. Package format is the catalog's own (no second format); catalog tools/catalog.py check stays the authority and is run before every push. GPU-TWIN: exempt (offline I/O once per pack, CPU thumbnail only as headless fallback).",
+      "evidence": [
+        "libraries/modeling/AssetPack.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "<aiverselib/modeling/AssetPack.h>: assetPackSpec, buildAssetPack, renderThumbnail, encodeJpeg, contentHash.",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json",
+        "libraries/include/aiverselib/modeling/AssetPack.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-modeling skill: references/asset-packs.md (steps, licence question, publish only after explicit user yes).",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json",
+        "skills/visuals/aiverse-modeling/references/asset-packs.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "modeling_pack_list/get/save/export/publish registered with the modeling ops; publish without confirm returns summary + token, with token publishes.",
+      "evidence": [
+        "apps/editor/core/ModelingPackOps.cpp",
+        "docs/evidence/modeling-packages-mcp-8c04ba67.json"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Modeling panel -> Package catalog (ModelingPackExport.tsx): form, model checklist, Save, Export pack with engine previews (modeling_preview), Publish to catalog with confirmation dialog. tsc and vite build pass; Chromium capture of the panel driven by the real native ops through the aiverse_modeling CLI; native Mac WebView not run.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingPackExport.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Pack definitions are inspected and edited as typed fields in the Studio Package catalog form and read back with modeling_pack_get (spec with defaults); tested by modeling_asset_pack (save, list, get). No scene entity state.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingPackExport.tsx",
+        "docs/evidence/modeling-packages-43ed69ac.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Pack definitions saved as models/packs/<id>.pack.json (modeling_pack_save, read by list/get/export); export folder replaced atomically.",
+      "evidence": [
+        "apps/editor/core/ModelingPackOps.cpp",
+        "docs/evidence/modeling-packages-43ed69ac.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph workflow: packs are a list of finished model documents.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Offline export: 4 example models (CPU thumbnails, LOD decimation, GLB, JPEG) build in about 0.35 s on the Linux container (whole asset_pack test). No per-frame cost.",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC Release container: library, ops, tests. Mac/Windows not run; publish needs git and gh on the host.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party code: stb_image_write (vendored) for JPEG, meshoptimizer decimate already used by modeling LOD; Python standard library for publication.",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Everything works without Studio (aiversemcp, aiverse_modeling CLI): previews fall back to offline thumbnails.",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json",
+        "tests/modeling/asset_pack.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/modeling/packs/tavern-props.pack.json packs the crate, barrel, chair and lamp example scripts.",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json",
+        "examples/modeling/packs/tavern-props.pack.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "ctest modeling_asset_pack (spec rules, layout, LOD counts, GLB round trip, previews, determinism, MCP ops, publish plan and refused token) and modeling_pack_publish (plan, token, catalog check, commit, push to a local catalog, refused published version and official flag).",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json",
+        "tests/modeling/asset_pack.cpp",
+        "tools/pkg/test_publish_package.py"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/modeling-packages-initial.md (stage commit 43ed69ac, evidence, NOT RUN list).",
+      "evidence": [
+        "docs/agent-handoffs/modeling-packages-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/modeling-packages.md, link from docs/modeling.md.",
+      "evidence": [
+        "docs/evidence/modeling-packages-43ed69ac.json",
+        "docs/modeling-packages.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-modeling-packages with the pack contact sheet produced by the feature and a Chromium capture of the Studio block over real native ops. Not a web runtime feature: no web demo (Studio editor workflow).",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-modeling-packages.json",
+        "docs/devlog/media/2026-12-12-modeling-packages/pack-preview.jpg"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_pack_list",
+      "modeling_pack_get",
+      "modeling_pack_save",
+      "modeling_pack_export",
+      "modeling_pack_publish"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/modeling-packages-43ed69ac.json",
+    "docs/evidence/modeling-packages-mcp-8c04ba67.json"
+  ]
+}

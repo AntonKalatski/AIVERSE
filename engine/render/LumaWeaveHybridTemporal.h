@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridLightingDispatch.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridTemporalPixel {
@@ -69,7 +70,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridTemporalBody+"}";
 }
 inline std::string hybridTemporalMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -79,7 +80,7 @@ struct History{float4 value,normalDepth,moments;uint4 identity;};
 struct Params{uint4 counts;float4 settings;};
 kernel void temporal(const device Pixel* current [[buffer(0)]],const device History* previous [[buffer(1)]],device History* outputHistory [[buffer(2)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts;float4 settings=p.settings;
-)S"+hybridTemporalBody+"}";
+)S")+hybridTemporalBody+"}";
 }
 inline gfx::ComputeHandle createHybridTemporal(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

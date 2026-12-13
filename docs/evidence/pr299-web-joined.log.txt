@@ -1,10 +1,10 @@
     иконки web + PWA manifest + заставка: 10 файл(ов)
-    Готово: /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web  (проверка: python3 -m http.server -d '/Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web')
+    Готово: $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web  (проверка: python3 -m http.server -d '$BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web')
     размер: web: web — 22.1 MB
 
 Сборка завершена.
-04cc5fa4ce2451d3ccae881f4ed8f33fe313b3233cb1c2609b2f9ae26b6e9e62  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.wasm
-cb9acf76cfa09df525720e82f92ff9988c4b9c0ae31cd88b16f426431ef9e361  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.js
+04cc5fa4ce2451d3ccae881f4ed8f33fe313b3233cb1c2609b2f9ae26b6e9e62  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.wasm
+cb9acf76cfa09df525720e82f92ff9988c4b9c0ae31cd88b16f426431ef9e361  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.js
 check299
 [loading] map=maps/valley.json types=5/12
 [loading] map assets ready in 425.9 ms (5 types)

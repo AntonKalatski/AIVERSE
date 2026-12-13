@@ -8,7 +8,7 @@
 namespace {
 namespace cn = aiverse::net::city;
 Json cityNetRules() {
-    Json rules = Json::parse(kTopDownRules);
+    Json rules = Json::parse(kDirectControlRules);
     rules.set("resources", Json::parse(R"({"cash": {"start": 1000}})"));
     rules.set("commerce", Json::parse(R"({"currency": "cash", "dayMinutes": 5, "weekDays": 7, "sellShare": 0.8, "accounts": "external",
         "bank": {"rateWeek": 0.02, "unsecured": 2000, "collateralShare": 0.5, "termWeeks": 10, "graceWeeks": 1},
@@ -16,7 +16,7 @@ Json cityNetRules() {
     return rules;
 }
 Json cityNetMap() {
-    Json map = Json::parse(topDownMap(R"({"type":"drone","owner":1,"pos":[4.5,4.5]},{"type":"drone","owner":2,"pos":[28.5,12.5]},
+    Json map = Json::parse(directControlMap(R"({"type":"drone","owner":1,"pos":[4.5,4.5]},{"type":"drone","owner":2,"pos":[28.5,12.5]},
         {"type":"mover","owner":2,"pos":[6.5,4.5]},{"type":"dummy","owner":2,"pos":[5.5,6.5]},{"type":"dummy","owner":2,"pos":[27.5,10.5]})", false));
     map.set("premises", Json::parse(R"([{"id":"kiosk","kind":"shop","at":[5,5],"price":500,"rentWeek":70},{"id":"flat","kind":"flat","at":[26,12],"price":300,"rentWeek":40}])"));
     return map;
@@ -69,7 +69,7 @@ TEST(city_server_tells_a_client_what_is_near) {
     rig.run(10);
     CHECK(a.ready() && b.ready() && a.slot() == 1 && b.slot() == 2 && a.tick() > 0 && a.tickRate() == rig.server.simulation().tickRate());
     Simulation& sim = rig.server.simulation();
-    const Entity heroA = rig.server.module().topDown()->heroOf(sim, 1), heroB = rig.server.module().topDown()->heroOf(sim, 2);
+    const Entity heroA = rig.server.module().directControl()->heroOf(sim, 1), heroB = rig.server.module().directControl()->heroOf(sim, 2);
     CHECK(a.hero() == heroA.index && b.hero() == heroB.index);
     // a sees himself, the mover and the dummy next to him; not the far hero and its dummy
     CHECK(a.entities().size() == 3 && a.entities().count(heroA.index) && !a.entities().count(heroB.index));
@@ -80,8 +80,8 @@ TEST(city_server_tells_a_client_what_is_near) {
     for (auto& [id, e] : a.entities()) standing += e.fixed;
     CHECK(standing >= 1);   // what stands was told once, reliably
     // he steers east: the server moves him, the client sees it; the command's player field is ignored
-    game::topdown::Input in;
-    in.moveAngle = game::TopDown::angleOf(kEast); in.moveMag = 1000;
+    game::direct_control::Input in;
+    in.moveAngle = game::DirectControl::angleOf(kEast); in.moveMag = 1000;
     Command c = net::heroInputCommand(2, in);
     CHECK(a.submit(c));
     const uint64_t before = rig.server.stats().snapshotBytes;
@@ -208,12 +208,12 @@ TEST(city_mirror_shows_the_server_world_in_a_local_simulation) {
     Simulation local(cfg, std::make_unique<game::GameCore>());
     local.setup(cityNetRules(), cityNetMap());
     Simulation& server = rig.server.simulation();
-    const Entity heroS = rig.server.module().topDown()->heroOf(server, 1);
+    const Entity heroS = rig.server.module().directControl()->heroOf(server, 1);
     {
         cn::Mirror mirror(local, a);
         auto frames = [&](int ticks) { for (int i = 0; i < ticks; ++i) { rig.run(1); mirror.update(0.05); } };
         frames(50);
-        CHECK(mirror.hero().valid() && mirror.hero() == mod(local).topDown()->heroOf(local, 1) && mirror.shown() == 3);
+        CHECK(mirror.hero().valid() && mirror.hero() == mod(local).directControl()->heroOf(local, 1) && mirror.shown() == 3);
         // the far hero and its dummy are not told: they are not in the local world any more
         size_t units = 0;
         local.world().each<game::Unit, Transform>([&](Entity, game::Unit&, Transform&) { ++units; });
@@ -253,7 +253,7 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     o.clock = [&] { return clock; };
     CityNetRig rig(o, &store, true);
     Simulation& sim = rig.server.simulation();
-    game::TopDown& td = *rig.server.module().topDown();
+    game::DirectControl& td = *rig.server.module().directControl();
     game::Commerce& c = *rig.server.module().commerce();
     CHECK(rig.server.seats() == std::vector<uint8_t>({1, 2}) && !td.heroOf(sim, 1).valid() && !td.heroOf(sim, 2).valid());   // nobody is in the city
     rig.run(30);
@@ -303,8 +303,8 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     for (auto& e : toBob) { bobNear += e.type == 901; bobHis += e.type == 902 && e.player == 2 && e.a == UINT32_MAX; }
     CHECK(annNear == 1 && annHis == 0 && bobNear == 0 && bobHis == 1);
     // she walks east and leaves: her hero is gone from the city; she comes back where she left
-    game::topdown::Input in;
-    in.moveAngle = game::TopDown::angleOf(kEast); in.moveMag = 1000;
+    game::direct_control::Input in;
+    in.moveAngle = game::DirectControl::angleOf(kEast); in.moveMag = 1000;
     CHECK(ann.submit(net::heroInputCommand(1, in)));
     rig.run(30);
     const Fixed left = tdPos(sim, td.heroOf(sim, 1)).x;
@@ -336,12 +336,12 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
         steer(local, a.slot(), kSouth);
         frames(8);   // 0.4 s: the command is barely there and back
         const Fixed shown = tdPos(local, mirror.hero()).z;
-        serverX = tdPos(server, rig.server.module().topDown()->heroOf(server, a.slot())).z;
+        serverX = tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z;
         frames(6);   // he keeps pushing: where the server has him once the stick's last word arrived
-        serverLater = tdPos(server, rig.server.module().topDown()->heroOf(server, a.slot())).z;
+        serverLater = tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z;
         steer(local, a.slot(), kSouth, 0);
         frames(40);
-        restGap = fxAbs(tdPos(local, mirror.hero()).z - tdPos(server, rig.server.module().topDown()->heroOf(server, a.slot())).z);
+        restGap = fxAbs(tdPos(local, mirror.hero()).z - tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z);
         return shown;
     };
     Fixed serverPlain, serverLead, laterPlain, laterLead, gapPlain, gapLead;
@@ -364,7 +364,7 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
     auto frames = [&](int ticks) { for (int i = 0; i < ticks; ++i) { rig.run(1); mirror.update(0.05); } };
     frames(60);
     Simulation& server = rig.server.simulation();
-    const Entity heroS = rig.server.module().topDown()->heroOf(server, 1);
+    const Entity heroS = rig.server.module().directControl()->heroOf(server, 1);
     bool emit = true;
     server.addSystem("test.emit", [&](Simulation& s) { if (emit) { emit = false; SimEvent e; e.type = 903; e.a = heroS; e.pos = Vec3{Fixed::fromInt(5), Fixed{}, Fixed::fromInt(5)}; s.emit(e); } });
     frames(10);

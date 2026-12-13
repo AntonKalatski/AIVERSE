@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoNativeOpaqueOwner.h"
 #include "LumaWeaveHybridNativeQuery.h"
 
@@ -41,7 +42,7 @@ void main(){
 }
 )S";
 #endif
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr char hybridAoNativeOpaqueQueryMetal[] = "";
 #else
 inline constexpr char hybridAoNativeOpaqueQueryMetal[]=R"S(#include <metal_stdlib>

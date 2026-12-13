@@ -121,7 +121,7 @@ gate, `check_feature.py --ready` (manifest is partial: MCP/Studio not implemente
 
 ## What the coordinator must check on Mac
 
-1. Build `aiverse_renderbench` (KINGSTON tree), copy the three GLBs to `demos/museum/assets-incoming/`,
+1. Build `aiverse_renderbench` (BUILD_VOLUME tree), copy the three GLBs to `demos/museum/assets-incoming/`,
    run walk mode; stderr should print `range: 3 weapon(s) resident` when approaching hall 6.
 2. Viewmodel framing: arms/pistol visible lower right, not clipped by the near plane (0.05 m), FOV
    looks right; adjust `view.offset` / `rotationDegrees` in range.py if not. Check skinning (arms
@@ -152,8 +152,8 @@ Fix (6e1d4992c):
   `BenchStreaming::reader(sceneRoot)` (the worker-safe reader all other streamed content uses);
   the error names the folder. `apps/renderbench/Bench.h` passes `content.contentRoot`.
 - `demos/museum/run.command`: finds the three GLBs (`$AIVERSE_MUSEUM_WEAPONS_SOURCE`, this checkout's
-  `assets-incoming`, any git worktree's, the KINGSTON copy), keeps a copy in
-  `$OUT/weapons` (KINGSTON), links them into `scene/weapons`, exports `AIVERSE_MUSEUM_WEAPONS=weapons`
+  `assets-incoming`, any git worktree's, the BUILD_VOLUME copy), keeps a copy in
+  `$OUT/weapons` (BUILD_VOLUME), links them into `scene/weapons`, exports `AIVERSE_MUSEUM_WEAPONS=weapons`
   (same layout as the Windows package) and regenerates a scene still naming `../assets-incoming`.
 - `tools/renderbench/museum_rooms/range.py`: comment only.
 

@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as directory:
     # Reserve a candidate UDP port; the dedicated server also needs adjacent TCP.
     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as candidate:
         candidate.bind(('127.0.0.1',0));port=candidate.getsockname()[1]
-    command=[str(args.server.resolve()),'--project',str(ROOT/'examples/fps/arena'),'--port',str(port),'--loopback','--admission-file',str(out),'--audience','acceptance']
+    command=[str(args.server.resolve()),'--project',str(ROOT/'examples/actor/arena'),'--port',str(port),'--loopback','--admission-file',str(out),'--audience','acceptance']
     with (root/'server.log').open('w+') as log:
         server=subprocess.Popen(command,stdout=log,stderr=log)
         try:
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as directory:
                 except OSError:
                     if time.monotonic()>deadline:raise RuntimeError('dedicated server did not listen')
                     time.sleep(.05)
-            probe=[str(args.probe.resolve()),str(ROOT/'examples/fps/arena'),f'udp://127.0.0.1:{port}',str(client)]
+            probe=[str(args.probe.resolve()),str(ROOT/'examples/actor/arena'),f'udp://127.0.0.1:{port}',str(client)]
             subprocess.run(probe,check=True,timeout=15)
             time.sleep(.3)
             # A second connection resumes the same authoritative slot, then loses access.

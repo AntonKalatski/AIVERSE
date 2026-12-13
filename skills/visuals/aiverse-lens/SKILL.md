@@ -81,5 +81,5 @@ For postprocessing use `skills/visuals/aiverse-prisma/SKILL.md`; input/controlle
 helpers remain in `skills/ui/aiverse-camera/SKILL.md`.
 
 Verification: build target aiverse_lens_ops_tests, run CTest lens_ops and
-camera_scene_asset; keep build, temporary files and logs on KINGSTON when
+camera_scene_asset; keep build, temporary files and logs on BUILD_VOLUME when
 requested. Workflow over existing engine APIs and MCP; no runtime library.

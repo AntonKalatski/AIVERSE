@@ -10,7 +10,7 @@
 //
 // Ownership: host-level adapter (engine/world), like PhysisSkyBridge. It only
 // READS a PHYSIS World (live Simulation or a private preview World) and never
-// installs, advances or writes PHYSIS, TerraWeave, NEREID or genre state.
+// installs, advances or writes PHYSIS, TerraWeave, NEREID or game-specific state.
 // Floats are presentation-only; nothing here may be fed back into simulation.
 // Charred ground is derived from authoritative HazardCell::fuel, so it is
 // persistent, rollback-safe and needs no extra state.

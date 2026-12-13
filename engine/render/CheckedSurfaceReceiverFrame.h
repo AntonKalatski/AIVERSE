@@ -1,5 +1,5 @@
 // CPU-only contract for one explicitly admitted opaque receiver group.
-// No resource ownership, genre, lighting algorithm or GPU allocation.
+// No resource ownership, game, lighting algorithm or GPU allocation.
 #pragma once
 #include <cstdint>
 

@@ -73,6 +73,7 @@ struct SceneRT {
     float3 sunDir, sunColor;
     float sunCos = 1;
     std::vector<float3> linearTexCache;   // unused placeholder for future texture caches
+    std::vector<BvhTri> geometry;          // the triangles given to bvh (GPU baker uploads them; id = tris index)
 
     float3 sky(float3 d) const {
         const auto& s = scene->sky;
@@ -90,6 +91,14 @@ struct SceneRT {
 };
 
 bool buildSceneRT(const BakeScene& scene, const BakeSettings& settings, SceneRT& rt, std::string& error);
+
+// Lightmap texel G-buffer entry (rasterized surface point) and one page's integration result.
+struct BakeTexel {
+    float3 pos, nrm, fn;
+    int32_t region = -1;
+};
+struct BakePageResult { std::vector<float3> moments; std::vector<float> indirect, direct; std::vector<float> mask; std::vector<uint8_t> valid; };
+// bake::BakeIntegrator (BakeScene.h) replaces the CPU integration of one page with these.
 void bakeProbes(const SceneRT& rt, LightProbeGrid& out, const ProgressFn& progress, bool& cancelled);
 // Edge-aware a-trous filter of `rgb` (w x h, 3 floats per texel) guided by normals / positions; texels with id < 0 are skipped.
 void denoiseTexels(std::vector<float>& rgb, const std::vector<float3>& nrm, const std::vector<float3>& pos, const std::vector<int32_t>& id,

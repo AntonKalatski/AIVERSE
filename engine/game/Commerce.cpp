@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include "Systems.h"
 #include "Systems.h"
-#include "TopDown.h"
+#include "DirectControl.h"
 #include "Arsenal.h"
 
 namespace aiverse::game {
@@ -445,8 +445,8 @@ const char* Commerce::refusal(Simulation& sim, uint8_t slot, CommerceOp op, int 
     }
     if (premise < 0 || premise >= int(st->premises.size())) return "no such premises";
     const Premise& p = st->premises[size_t(premise)];
-    if (rules_.range.raw > 0 && m_->topDown() && m_->topDown()->active()) {
-        const Entity hero = m_->topDown()->heroOf(sim, slot);
+    if (rules_.range.raw > 0 && m_->directControl() && m_->directControl()->active()) {
+        const Entity hero = m_->directControl()->heroOf(sim, slot);
         if (hero.valid() && sim.world().alive(hero) && flat(sim.world().get<Transform>(hero).pos - p.at).length() > rules_.range) return "too far";
     }
     if (p.isPublic && op != CommerceOp::Purchase) return "not for sale";
@@ -613,11 +613,11 @@ bool Commerce::command(Simulation& sim, const Command& cmd) {
 void Commerce::tick(Simulation& sim) {
     auto* st = store(sim);
     if (!st) return;
-    if (sim.tick() % 10 == 0 && m_->topDown() && m_->topDown()->active()) {   // who came by his business today
+    if (sim.tick() % 10 == 0 && m_->directControl() && m_->directControl()->active()) {   // who came by his business today
         for (size_t pl = 1; pl < st->slotRec.size(); ++pl) {
             const uint16_t rec = st->slotRec[pl];
             if (!rec) continue;
-            const Entity hero = m_->topDown()->heroOf(sim, uint8_t(pl));
+            const Entity hero = m_->directControl()->heroOf(sim, uint8_t(pl));
             if (!hero.valid() || !sim.world().alive(hero)) continue;
             const Vec3 hp = sim.world().get<Transform>(hero).pos;
             const Fixed reach = fxMax(rules_.range, Fixed::fromInt(2));

@@ -9,7 +9,7 @@ import { invoke } from './bridge';
  * dialogs, menus and [data-native-overlay] elements are found automatically.
  */
 export const NATIVE_OVERLAY_SELECTOR =
-  '[data-native-overlay],[role="dialog"],[role="menu"],.nested-drop-zones,.nested-root-zones,.nested-panels-list[open] .nested-panels-popover,.studio-editor-settings';
+  '[data-native-overlay],[role="dialog"],[role="menu"],.nested-panels-list[open] .nested-panels-popover,.studio-editor-settings';
 
 export function overlayBlocks(rect: { left: number; top: number; right: number; bottom: number },
   root: ParentNode = document): boolean {

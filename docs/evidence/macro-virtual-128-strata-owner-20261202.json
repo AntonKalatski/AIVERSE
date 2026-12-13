@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "base=/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance; export TMPDIR=\"$base/tmp\" CLANG_MODULE_CACHE_PATH=\"$base/clang-cache\"; for t in macro_virtual_bvh_standalone macro_strata_history_standalone; do c++ -std=c++20 -O2 -Wall -Wextra -Werror -Iengine/render \"tests/render/$t.cpp\" -o \"$base/$t\"; \"$base/$t\"; done"
+    "base=$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance; export TMPDIR=\"$base/tmp\" CLANG_MODULE_CACHE_PATH=\"$base/clang-cache\"; for t in macro_virtual_bvh_standalone macro_strata_history_standalone; do c++ -std=c++20 -O2 -Wall -Wextra -Werror -Iengine/render \"tests/render/$t.cpp\" -o \"$base/$t\"; \"$base/$t\"; done"
   ],
   "exit_code": 0,
   "log": "docs/evidence/macro-virtual-128-strata-owner-20261202.log.txt",

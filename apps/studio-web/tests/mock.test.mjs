@@ -91,3 +91,41 @@ test('agent scoped history mutations require a native session',async()=>{
   await assert.rejects(mockInvoke('studio.agentHistoryStep',{scope:'assets',historyId:'forged',expectedVersion:'stale',direction:'undo'}),/native Studio/);
   await assert.rejects(mockInvoke('studio.agentUndoAll',{expectedVersion:'stale'}),/native Studio/);
 });
+
+test('demo transforms expose nine axes, keeping Enabled on the entity', async () => {
+  const snapshot = await mockInvoke('studio.snapshot', {});
+  for (const {id} of snapshot.scene.entities) {
+    const inspector = await mockInvoke('studio.inspect', {entityId:id});
+    assert.equal(inspector.enabled,true);
+    const transform = inspector.components.find(c=>c.id==='Transform');
+    assert.equal(transform.note,undefined);
+    assert.deepEqual(transform.properties.map(p=>p.key),
+      ['x','y','z','rotationX','rotationY','rotationZ','scaleX','scaleY','scaleZ']);
+    assert.deepEqual(transform.properties.slice(3).map(p=>p.value),[0,0,0,1,1,1]);
+  }
+});
+
+test('demo inspector values survive selection and follow undo and redo',async()=>{
+  const entityId='camera';
+  const inspect=()=>mockInvoke('studio.inspect',{entityId});
+  const read=(i,key)=>i.components.find(c=>c.id==='Transform').properties.find(p=>p.key===key).value;
+  const edit=(key,value)=>mockInvoke('studio.setProperty',{entityId,key,value});
+  const camera=await mockInvoke('studio.select',{id:entityId});
+  assert.equal(read(camera.inspector,'y'),3);
+  assert.equal(read(camera.inspector,'z'),-6);
+  await edit('rotationY',45);
+  await edit('scaleX',1.25);
+  await mockInvoke('studio.select',{id:'root'});
+  const other=await edit('enabled',false);
+  assert.equal(other.inspector.enabled,true);
+  assert.equal((await inspect()).enabled,false);
+  await mockInvoke('studio.undo',{});
+  assert.equal((await inspect()).enabled,true);
+  await mockInvoke('studio.undo',{});
+  assert.equal(read(await inspect(),'scaleX'),1);
+  await mockInvoke('studio.redo',{});
+  const back=await mockInvoke('studio.select',{id:entityId});
+  assert.equal(read(back.inspector,'scaleX'),1.25);
+  assert.equal(read(back.inspector,'rotationY'),45);
+  assert.equal(back.properties.find(p=>p.key==='rotationY').value,45);
+});

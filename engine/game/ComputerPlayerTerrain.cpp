@@ -1,6 +1,6 @@
 // Terrain analysis for the computer player (see ComputerPlayerTerrain.h). Integer maths only, deterministic.
 #include "ComputerPlayerTerrain.h"
-#include "engine/spatial/BestFirstSearch.h"
+#include "engine/nav/BestFirstSearch.h"
 #include <algorithm>
 #include <queue>
 
@@ -123,13 +123,13 @@ bool AITerrain::route(const MapGrid& g, int from, int to, int climbW, int exposu
     std::vector<int32_t> dist(size_t(cells), kFar);
     std::vector<int32_t> parent(size_t(cells), -1);
     using Node = std::pair<int64_t, int>;   // (cost, cell): ties by cell index
-    spatial::SearchFrontier<Node> open;   // SPATIUM best-first search (BestFirstSearch.h)
+    nav::SearchFrontier<Node> open;   // SPATIUM best-first search (BestFirstSearch.h)
     dist[size_t(from)] = 0;
     open.push({0, from});
     int visited = 0;
-    spatial::runBestFirstSearch(open, [&](const Node& e) {
-        if (e.first != dist[size_t(e.second)]) return spatial::SearchStep::Skip;
-        return e.second == to || ++visited > maxVisit ? spatial::SearchStep::Stop : spatial::SearchStep::Expand;
+    nav::runBestFirstSearch(open, [&](const Node& e) {
+        if (e.first != dist[size_t(e.second)]) return nav::SearchStep::Skip;
+        return e.second == to || ++visited > maxVisit ? nav::SearchStep::Stop : nav::SearchStep::Expand;
     }, [&](const Node& e, auto&) {
         const auto [d, c] = e;
         neighbors(g, c, [&](int n, int step) {

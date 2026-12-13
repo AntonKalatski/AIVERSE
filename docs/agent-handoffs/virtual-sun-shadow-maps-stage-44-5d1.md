@@ -1,0 +1,11 @@
+# Stage 44.5d1 — direct instanced baked and wind VSM receivers
+
+2026-12-07. Branch feature/virtual-sun-shadow-maps. Base 76437fda3c9d24faf2141cb7d40e517f6b6f06cf; implementation 20cd4d2854f99ade8750a7d06989576940e61d2f.
+
+Renderer3DModels.cpp: retain ordinary direct CPU instance grouping, exact per-member U0 model/animation rows and hardware instance limit. Permit qualified instanced BAKED without active morph, or canonical WindRig, in directional, local and combined primary PBR permutations including certified texture alpha. Every member must share exact model, primitive, range and material identity, and satisfy its individual current-frame certificate, finite animation, pass and resource gates. Mixed certificates or incompatible bindings retain conventional batch; do not reorder or split merely to enable VSM. Joint matrices, active morph, predeformed vertex streams, GPU-authored/indirect, pooled geometry and advanced material routes remain outside this new instanced admission. Ordinary rigid directional batching remains available, guarded against mixed animated representatives. Caster pages still raster individual original caster records; no new batching algorithm or extra animation resource. Renderer3D.h adds successful animated instanced draw/member counters.
+
+tests/render/sun_vsm_renderer_casters_gpu.cpp: extend baked and wind fixtures to ordinary two-member batches, different clip rows/blends or wind phases, opaque/cutout, combined where capacity permits, mixed certificate (second receiver no-cast) refusal. Source and route assertions, not measured visual equivalence or crowd-scale performance. Feature manifest/plan updated; roadmap in-progress.
+
+Evidence: GitHub source inspections, exact edit anchors and branch-head lease verified. No local checkout, main sync, C++ compile, GLSL/MSL compile, CTest, Metal/Vulkan, Mac quick gate, pixel/depth parity, performance or skill catalog generation/check: NOT RUN. Main unchanged.
+
+Next: page-local caster batching for compatible baked/wind original records with checked per-member identity and page intersection, then production MotionWeave/VIVID and vegetation host certification. Preserve bounded animation packet cap and correct fallback; do not claim crowd scalability before native measurements. Existing Luma/STRATA/animation/wind acceptance gates remain open.

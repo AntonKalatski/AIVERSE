@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridDiffuseTransport.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridIrradianceQuery {
@@ -51,7 +52,7 @@ layout(std140,binding=8) uniform Params{uvec4 counts;};
 )S")+hybridRadianceSampleMath+"\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+hybridIrradianceBody+"}";
 }
 inline std::string hybridIrradianceMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -61,9 +62,9 @@ struct Probe{float4 radiance;uint4 identity;};
 struct Directional{Probe lobes[6];};
 struct Query{float4 normal;uint4 identity,range;};
 struct Candidate{uint index,cascade,pad0,pad1;float weight,visibility,pad2,pad3;};
-)S")+hybridRadianceSampleMath+R"S(
+)S"))+hybridRadianceSampleMath+AIVERSE_MSL_SOURCE(R"S(
 kernel void integrateIrradiance(const device Directional* probes [[buffer(0)]],const device Query* queries [[buffer(1)]],const device Candidate* candidates [[buffer(2)]],device float4* outputIrradiance [[buffer(3)]],constant uint4& counts [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S"+hybridIrradianceBody+"}";
+)S")+hybridIrradianceBody+"}";
 }
 inline gfx::ComputeHandle createHybridIrradiance(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

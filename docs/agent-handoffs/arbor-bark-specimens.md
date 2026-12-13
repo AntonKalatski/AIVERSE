@@ -7,11 +7,11 @@ The photographs and 7 mm scale in the [British Bryological Society field guide](
 Regenerate the apple maps with the existing macro_sand_grass.py OUT --tree apple workflow, or use the verified gallery texture directory. The sample requires NumPy and Pillow. Example from the worktree:
 
 ```sh
-PY=/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python
-OUT=/Volumes/KINGSTON/AIVERSE-builds/pr276-bark-specimens
-MAPS=/Volumes/KINGSTON/AIVERSE-builds/pr276-botanical-bark/authored-apple/textures
+PY=$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python
+OUT=$BUILD_VOLUME/AIVERSE-builds/pr276-bark-specimens
+MAPS=$BUILD_VOLUME/AIVERSE-builds/pr276-botanical-bark/authored-apple/textures
 "$PY" tools/renderbench/bark_specimens.py "$OUT" "$MAPS"
-BENCH=/Volumes/KINGSTON/AIVERSE-builds/pr276-macro-grass-20261202/aiverse_renderbench
+BENCH=$BUILD_VOLUME/AIVERSE-builds/pr276-macro-grass-20261202/aiverse_renderbench
 for s in moss vine; do
   for k in overview macro; do
     for m in bare "$s"; do
@@ -30,4 +30,4 @@ Integrator handoff: take the stage and its evidence commit together. The origina
 
 ## PR 276 integration on 2 December
 
-The accepted commits remain in the integration history. On 7ece654f0 the complete apple gallery was regenerated using the material and shoot changes from 124d33528. Branch 6 has a basal diameter of 107 mm and resolves to the current mature bark stage. The gallery validator checked shoot geometry, leaf attachments and substrate. Eight specimen/control runs completed on native Metal with no asset warnings. The CPU generator and gallery validator were checked again at a41c369ca after the concurrent Vulkan shader portability change. See the [integration test](../evidence/arbor-bark-specimens-pr276-integration.json), [four updated views](../evidence/arbor-bark-specimens/integration/comparison.jpg) and [paired GPU measurements](../evidence/arbor-bark-specimens/integration/measurements.json). With the refreshed bark, moss bases were embedded 0.120 mm and all vine rings overlapped the local tangent plane by 0.103–0.214 mm. The three baked samples reproduced byte for byte. Raw integrated outputs are in /Volumes/KINGSTON/AIVERSE-builds/pr276-publish-bark-specimens.
+The accepted commits remain in the integration history. On 7ece654f0 the complete apple gallery was regenerated using the material and shoot changes from 124d33528. Branch 6 has a basal diameter of 107 mm and resolves to the current mature bark stage. The gallery validator checked shoot geometry, leaf attachments and substrate. Eight specimen/control runs completed on native Metal with no asset warnings. The CPU generator and gallery validator were checked again at a41c369ca after the concurrent Vulkan shader portability change. See the [integration test](../evidence/arbor-bark-specimens-pr276-integration.json), [four updated views](../evidence/arbor-bark-specimens/integration/comparison.jpg) and [paired GPU measurements](../evidence/arbor-bark-specimens/integration/measurements.json). With the refreshed bark, moss bases were embedded 0.120 mm and all vine rings overlapped the local tangent plane by 0.103–0.214 mm. The three baked samples reproduced byte for byte. Raw integrated outputs are in $BUILD_VOLUME/AIVERSE-builds/pr276-publish-bark-specimens.

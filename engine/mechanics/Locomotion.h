@@ -37,5 +37,5 @@ inline std::optional<MotionResult> stepMotion(const MotionConfig& c,MotionState&
     state=s;return MotionResult{s.velocity,jump};
 }
 // The existing character/physics owner performs collision and reports grounded/ceiling next tick.
-// This policy never writes positions or bypasses the FPS motor/authoritative command path.
+// This policy never writes positions or bypasses the actor motor/authoritative command path.
 }

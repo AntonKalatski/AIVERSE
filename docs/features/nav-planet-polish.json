@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "id": "nav-planet-polish",
+  "owner": "ecs",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/nav-planet-lod.md",
+    "docs/agent-handoffs/nav-planet-polish.md",
+    "docs/agent-handoffs/nav-planet-route.md",
+    "docs/devlog/systems.json",
+    "docs/features/nav-planet-polish.json",
+    "docs/nav.md",
+    "engine/nav/GpuSphereNavigationLod.h",
+    "engine/nav/GpuSphereRoute.h",
+    "engine/nav/SphereNavigation.h",
+    "engine/nav/SphereNavigationLod.h",
+    "engine/nav/SphereRoute.h",
+    "skills/core/aiverse-nav/SKILL.md",
+    "tests/libraries/nav_sphere_lod.cpp",
+    "tests/libraries/nav_sphere_route.cpp",
+    "tests/render/nav_gpu_fixture.h",
+    "tests/render/nav_gpu_sphere_lod_fixture.h",
+    "tests/render/nav_gpu_sphere_route_fixture.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Planet LOD search (coarse route + fine corridor, fallback), incremental HPA* refresh, corridor flow fields, smooth great-circle routes with fillets, route sampling and following; GPU twins.",
+      "evidence": [
+        "engine/nav/SphereNavigationLod.h",
+        "engine/nav/SphereRoute.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "engine/nav on SPATIUM sphere topologies (read-only). followSphereRoute is GPU-TWIN exempt (per-agent control). Genre check exit 0; numeric gate ok.",
+      "evidence": [
+        "docs/agent-handoffs/nav-planet-polish.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::nav headers; SphereNavigation results unchanged (surfaceStep extracted).",
+      "evidence": [
+        "docs/nav.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-nav updated.",
+      "evidence": [
+        "skills/core/aiverse-nav/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Engine algorithms; no editor operation.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Stateless searches and caller-owned derived caches; nothing saved.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph editor.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "CPU timings from the stage tests in nav-planet-lod.md / nav-planet-route.md (container); no GPU timings.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 GCC, lavapipe Vulkan and llvmpipe GLES verified; Metal, Mac gate and Android pending (Mac thread).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/nav-planet-polish.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Library code; no game or headless path changed.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Tests show the API.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "ctest -L NAV 18/18 on Linux (lavapipe, llvmpipe) in the handoff; Metal and Mac gate pending.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoffs written.",
+      "evidence": [
+        "docs/agent-handoffs/nav-planet-polish.md",
+        "docs/agent-handoffs/nav-planet-lod.md",
+        "docs/agent-handoffs/nav-planet-route.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/nav.md Planets (levels of detail, incremental HPA*, smooth routes), roadmap entry.",
+      "evidence": [
+        "docs/nav.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-nav"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

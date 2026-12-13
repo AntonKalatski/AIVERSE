@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfQuantize.h"
 namespace aiverse::render::hybrid {
 // One 64-lane group per brick; each lane processes a strided subset.
@@ -34,7 +35,7 @@ void main(){uint lane=gl_LocalInvocationID.x,count=counts.x;float error=settings
 )S")+sdfReductionBody+"}";
 }
 inline std::string sdfReductionMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Params{uint4 counts;float4 settings;};
 #define SYNC threadgroup_barrier(mem_flags::mem_threadgroup)
@@ -43,7 +44,7 @@ kernel void reduceSdf(const device float* values [[buffer(0)]],device uint* meta
  constant Params& u [[buffer(8)]],uint lane [[thread_index_in_threadgroup]]){
  threadgroup float maxima[64];threadgroup uint invalid[64];
  uint count=u.counts.x;float error=u.settings.x;
-)S")+sdfReductionBody+"}";
+)S"))+sdfReductionBody+"}";
 }
 inline gfx::ComputeHandle createSdfReductionPipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy())return {};

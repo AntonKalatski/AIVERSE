@@ -475,8 +475,10 @@ int addHandler(lua_State* L, Vm& vm, Ev ev, int fnIdx, uint32_t period, int area
     return 0;
 }
 
+// The handler registrations below are referenced only when kUserScriptDispatch is true; [[maybe_unused]] keeps
+// clang -Wunneeded-internal-declaration quiet when AIVERSE_GAME_NO_USER_SCRIPTS discards that branch.
 // on("unit_died", function(e) ... end)
-int lOn(lua_State* L, Vm& vm) {
+[[maybe_unused]] int lOn(lua_State* L, Vm& vm) {
     const char* name = lua_tostring(L, 1);
     if (!name) return fail(vm, "on: event name expected");
     for (int k = 0; k < kNamedEvents; ++k)
@@ -490,7 +492,7 @@ int lOn(lua_State* L, Vm& vm) {
     return fail(vm, std::string("on: unknown event '") + name + "' (docs/scripting.md § Events)");
 }
 // every(seconds, function(tick) ... end)
-int lEvery(lua_State* L, Vm& vm) {
+[[maybe_unused]] int lEvery(lua_State* L, Vm& vm) {
     Fixed s;
     if (!argFx(L, vm, 1, s, "every: seconds")) return -1;
     if (s.raw <= 0) return fail(vm, "every: seconds must be > 0");
@@ -498,7 +500,7 @@ int lEvery(lua_State* L, Vm& vm) {
     return addHandler(L, vm, EvEvery, 2, period, -1);
 }
 // on_area("gate", "enter" | "leave", function(e) ... end)
-int lOnArea(lua_State* L, Vm& vm) {
+[[maybe_unused]] int lOnArea(lua_State* L, Vm& vm) {
     const char* area = lua_tostring(L, 1);
     const char* kind = lua_tostring(L, 2);
     if (!area || !kind) return fail(vm, "on_area(area, \"enter\"|\"leave\", fn)");
@@ -509,7 +511,7 @@ int lOnArea(lua_State* L, Vm& vm) {
     return addHandler(L, vm, k == "enter" ? EvEnterArea : EvLeaveArea, 3, 0, a);
 }
 // game.after(seconds, "function_name", arg): a timer kept in the simulation state
-int lAfter(lua_State* L, Vm& vm) {
+[[maybe_unused]] int lAfter(lua_State* L, Vm& vm) {
     Fixed s;
     if (!argFx(L, vm, 1, s, "after: seconds")) return -1;
     const char* fn = lua_tostring(L, 2);
@@ -530,7 +532,7 @@ int lAfter(lua_State* L, Vm& vm) {
 }
 // on_field_threshold("fire", 50, function(e) ... end [, "rise" | "fall"]): a grid field cell crosses the value
 // (rise: from below to >= value; fall: from >= value to below). e: field, x, z, cx, cz, value, player
-int lOnFieldThreshold(lua_State* L, Vm& vm) {
+[[maybe_unused]] int lOnFieldThreshold(lua_State* L, Vm& vm) {
     const char* id = lua_tostring(L, 1);
     GridFields* gf = implOf(vm).m.gridFields();
     const int fi = id && gf ? gf->find(id) : -1;

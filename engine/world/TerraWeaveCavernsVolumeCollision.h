@@ -2,7 +2,7 @@
 // TerraWeave Caverns Stage27: one authoritative CPU cave surface converted
 // to BOTH SpatialWorld triangles and Box3D static-mesh input.
 // Source vertices are chunk-local METRES; world authority uses integer cm.
-// No Scene::create/SpatialWorld::add here. No geometry-based game genres.
+// No Scene::create/SpatialWorld::add here. No geometry-based games.
 #include "engine/world/TerraWeaveCavernsShadowOwners.h"
 #include "engine/world/TerraWeaveCavernsMesh.h"
 #include "engine/world/TerraWeaveCavernsVolumeSnapshot.h"

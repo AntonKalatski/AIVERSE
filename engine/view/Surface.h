@@ -1,5 +1,5 @@
 // AIVERSE View — generic surface-height composition and normal sampling.
-// Genres provide their own base terrain and overlay functions; this
+// Games provide their own base terrain and overlay functions; this
 // library knows no map rules, road classes, physics or gameplay entities.
 #pragma once
 #include "engine/render/Math3D.h"

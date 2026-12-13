@@ -20,6 +20,7 @@ Reference: `docs/game-wizard.md`. Code: `apps/editor/core/GameWizard*.cpp`, `Wiz
    - screens: `ui_validate`, `ui_preview` on 2-3 `device_list` profiles (`skills/ui/aiverse-game-screens`);
    - `view_screenshot` of a match: imported art shows, no placeholder look.
 6. Fix gaps with the matching skills (map-build, unit-balance, look, localization) rather than re-running the wizard over edited files.
+7. For a missing mechanic, call `rules_schema` without a path first and configure a ready data block (for example `encounters.bosses` for a boss); write Lua only where no block exists. Unsure whether the engine has it: `skill_intent` with the Operator's words; if it returns nothing, read `skill_list` (one line per skill), choose the fitting skills yourself (or none) and open them with `skill_read`. Phase / enrage `damage` scales the boss's weapon hits too, unless the boss sets `"weaponDamage": false`. Check whom a block drives: `encounters` steers only units of monster players (`"monsters": true`) and hostile creeps (owner 255), so an enemy boss needs such a player or creep, and phases for a unit the player hires stay in Lua (docs/encounters.md). `WIZARD_TASK.md` gives the wizard agent the same rule.
 
 Report: spec used, what was generated, checks passed, what is placeholder or unverified.
 

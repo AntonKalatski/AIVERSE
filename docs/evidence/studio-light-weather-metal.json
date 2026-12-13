@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_(metal_lighting|fps_lighting_document)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-light-weather-metal.log.txt",
-  "sha256": "d30ca854c08d5299e2406368d9ec43f1efd342054b8604bd4af5f66fe53b40ef"
+  "sha256": "54f9dd914d056c2eed008faa0dd8e41ef9f2d95381f13339f964d69e7cb28ca4"
 }

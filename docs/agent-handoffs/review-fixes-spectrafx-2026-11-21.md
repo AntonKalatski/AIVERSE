@@ -156,7 +156,7 @@ No CMake lines needed.
 
 ## Next step
 
-Integrator: build + `./run-tests.sh` on the KINGSTON machine, including the
+Integrator: build + `./run-tests.sh` on the BUILD_VOLUME machine, including the
 SpectraFX label and Metal tests. Follow-ups: scatter-compute batched slot
 uploads (finding 4, GLSL + MSL, Metal-validated); `ParticleSystem` undefine
 for redefined CPU fallback effects (finding 3 remainder).

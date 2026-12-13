@@ -1,7 +1,7 @@
 -- Victory conditions (rules "victory", map overrides): who is out, who won.
 -- Engine standard library: runs as the "victory" system every tick. A game replaces it with its own
 -- scripts/std/victory.lua (same contract: define std.victory(tick)).
--- Mirrors the former C++ RtsModule::sysVictory exactly (bit-identical matches).
+-- Mirrors the former C++ GameCore::sysVictory exactly (bit-identical matches).
 
 local PRES_ANY, PRES_BUILT, PRES_UNIT, PRES_KEY, PRES_STRUCTURE, PRES_DEPLOYER =
   core.PRES_ANY, core.PRES_BUILT, core.PRES_UNIT, core.PRES_KEY, core.PRES_STRUCTURE, core.PRES_DEPLOYER
@@ -36,7 +36,7 @@ local V = core.victory_rules()     -- constant for the match (rules + map overri
 
 function std.victory(tick)
   if core.winner() >= 0 then return end
-  if raid.active() then return end  -- extraction raids decide the match themselves (RtsRaid.cpp)
+  if raid.active() then return end  -- extraction raids decide the match themselves (Raid.cpp)
   local v = V
 
   local out, teamHas = {}, {}

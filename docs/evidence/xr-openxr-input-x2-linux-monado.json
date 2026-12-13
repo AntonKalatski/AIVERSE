@@ -1,0 +1,11 @@
+{
+  "sha": "6fa2c5701dc3d1faa5e21ea3c754761adbf0a6f6",
+  "argv": [
+    "bash",
+    "-c",
+    "c++ -std=c++20 -Wall -Wextra -Werror -pedantic -I . tests/xr/openxr_input_tests.cpp engine/xr/OpenXrInput.cpp -lopenxr_loader -o /tmp/openxr_input_tests && /tmp/openxr_input_tests 2>&1 | grep -v -E 'DBUS|ble_init'"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-openxr-input-x2-linux-monado.log.txt",
+  "sha256": "fdb8425492893661c1c76059db6f04a137777489bffed3a68142f59ef335d7e1"
+}

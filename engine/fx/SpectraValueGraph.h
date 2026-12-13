@@ -1,5 +1,5 @@
 // SpectraFX graph-v2 typed value DAG.
-// Pure, bounded, genre-neutral authoring/compiler evaluator. No RHI, ECS,
+// Pure, bounded, game-independent authoring/compiler evaluator. No RHI, ECS,
 // filesystem, allocations in the particle update loop or user-defined code.
 // Runtime-per-particle values are explicitly baked as bounded FxRange curves
 // through the $curve authoring operator, never mislabeled as a GPU program.

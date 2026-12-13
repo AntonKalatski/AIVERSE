@@ -1,0 +1,11 @@
+# Stage 44.3b — plain PBR local shadow shader substage
+
+2026-12-07. Base 476b2f038a97f86ce2e7347309816b79e224767e; implementation 134061cf4b889ddb1a67f31e528c5d2bdf3566f4. Branch feature/virtual-sun-shadow-maps.
+
+Changed engine/render/VirtualShadowSurfaceShaders.h: one shared fractional visibility function for Mesh and PBR (Off, current qualified map hit, selected conventional spot on miss, otherwise unshadowed). Added world-space PBR diffuse/specular incident terms with bounded point/spot attenuation and the existing roughness-dependent specular exponent/scale. The material shader still applies diffuse color, metallic and F0; no old XZ light map added to the new direct terms. The transactional injectModel helper replaces the ordinary dynLight call and preserves interior sky, sun and material composition. The optional ABI uses U6 / Metal buffer7 and textures25..27; the caller must refuse conflicting shader features and directional VSM for now. Not a new public API or host activation.
+
+Changed tests/render/sun_vsm_receiver_feedback.cpp: added GLSL/MSL PBR injection, ABI and transactional refusal checks to the existing CPU fixture. Updated docs/features/virtual-sun-shadow-maps.json and docs/virtual-shadow-maps-lumaweave-plan.md; existing roadmap remains in-progress.
+
+Evidence: verified unique source anchors in ModelShaders.h and replacement anchors in edited files via repository source inspection. No local checkout, C++ compile, native shader compile, CTest, Metal/Vulkan, Mac quick gate or skill catalog run: NOT RUN. No runtime receiver is enabled by this substage. Main unchanged; no main sync/merge attempted in this connector-only session.
+
+Next: append a distinct local receiver bit to ModelShaderKey, qualify plain opaque rigid ModelDraws with no GI/environment/VT/MACRO/auxiliary conflicts; scope a current-fence LocalVsmSurfacePacket to the actual primary model colour pass; bind U6 and tex25..27 only for qualified checked indexed draws, preserve ordinary pipeline and retry on healthy refusal, count actual model draws. Then equivalent geometry native A/B, combined sun/local texture layout, wider host and Luma composition coverage. Do not mark Stage 44.3 complete until those gates are met.

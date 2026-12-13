@@ -27,9 +27,9 @@ Branch: `feature/macro-microgeometry-20261130`; observed parent: `aad7321f65623e
 
 ## Incremental rerun (after the current run exits)
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-macro-stage18
+cd $BUILD_VOLUME/AIVERSE-macro-stage18
 git pull --ff-only origin feature/macro-microgeometry-20261130
-python3 tools/macro/acceptance.py /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 --backend metal --jobs 8
+python3 tools/macro/acceptance.py $BUILD_VOLUME/AIVERSE-builds/macro-stage18 --backend metal --jobs 8
 ```
 
 ## Verification limitations

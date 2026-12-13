@@ -18,6 +18,7 @@ inline std::optional<uint64_t> parsePrismaAddress(std::string_view s)noexcept{re
 inline std::optional<uint64_t> parsePrismaOutputAddress(std::string_view s)noexcept{return parsePrismaPublication(s,"prisma-output:");}
 inline std::optional<uint64_t> parsePrismaHdrAddress(std::string_view s)noexcept{return parsePrismaPublication(s,"prisma-hdr:");}
 inline std::optional<uint64_t> parsePrismaGraphAddress(std::string_view s)noexcept{return parsePrismaPublication(s,"prisma-graph:");}
+inline std::optional<uint64_t> parsePrismaStackAddress(std::string_view s)noexcept{return parsePrismaPublication(s,"prisma-stack:");}
 // Exactly {publication,version,shaderGraph} or {publication,version,compositor}.
 // Compiled here by the existing postfx Shader Graph and compositor compilers.
 struct PrismaGraphCandidate {
@@ -51,6 +52,40 @@ inline std::optional<PrismaGraphCandidate> parsePrismaGraphCandidate(std::span<c
                 if(pass.getStr("op")=="shaderGraph"&&!boundedGraph(pass["graph"]))return {};
             out.compositor=render::PrismaCompositor::compile(doc);
             if(!out.compositor)return {};
+        }
+        return out;
+    }catch(...){return {};}
+}
+// {publication,version,effects:{"<effect id>": true | false | null | {values}}}
+// true = enable (add with defaults when absent), false = disable,
+// null = remove, object = add or replace with these values (strict parse).
+struct PrismaStackCandidate {uint64_t publication=0,version=0;render::PrismaStackOverride edit;};
+inline constexpr std::size_t MaxPrismaStackPayload=16u*1024u;
+inline std::optional<PrismaStackCandidate> parsePrismaStackCandidate(std::span<const uint8_t> bytes){
+    if(bytes.empty()||bytes.size()>MaxPrismaStackPayload)return {};
+    try{
+        const auto j=Json::parse(std::string(reinterpret_cast<const char*>(bytes.data()),bytes.size()));
+        if(!j.isObject()||j.size()!=3||!j["effects"].isObject())return {};
+        const auto publication=view::parseAppearanceIdentity(j.getStr("publication"));
+        const auto version=view::parseAppearanceIdentity(j.getStr("version"));
+        const auto& effects=j["effects"];
+        if(!publication||!version||version>UINT64_MAX-2||!effects.size()||
+           effects.size()>std::size_t(render::PrismaType::Count))return {};
+        PrismaStackCandidate out{publication,version,{}};
+        for(const auto& [id,v]:effects.members()){
+            const auto* def=render::prismaType(id);
+            if(!def)return {};
+            render::PrismaStackOp op;
+            if(v.isNull())op.mode=render::PrismaStackOp::Mode::Remove;
+            else if(v.boolean(false)==v.boolean(true))op.mode=v.boolean()?render::PrismaStackOp::Mode::Enable:render::PrismaStackOp::Mode::Disable;
+            else if(v.isObject()){
+                if(!render::prismaStackAddable(def->type)||(v.has("type")&&v.getStr("type")!=id))return {};
+                Json e=v;e.set("type",Json::string(id));
+                op.mode=render::PrismaStackOp::Mode::Set;
+                op.effect=render::parsePrismaEffect(e,true);
+                if(op.effect.type!=def->type)return {};
+            }else return {};
+            out.edit[def->type]=std::move(op);
         }
         return out;
     }catch(...){return {};}
@@ -104,13 +139,19 @@ public:
     using BeginOutput=std::function<std::unique_ptr<PreparedPatch>(const PrismaOutputCandidate&)>;
     using BeginHdr=std::function<std::unique_ptr<PreparedPatch>(const PrismaHdrCandidate&)>;
     using BeginGraph=std::function<std::unique_ptr<PreparedPatch>(const PrismaGraphCandidate&)>;
-    explicit PrismaAdapter(Begin begin,BeginOutput output={},BeginHdr hdr={},BeginGraph graph={}):
-        begin_(std::move(begin)),output_(std::move(output)),hdr_(std::move(hdr)),graph_(std::move(graph)){}
+    using BeginStack=std::function<std::unique_ptr<PreparedPatch>(const PrismaStackCandidate&)>;
+    explicit PrismaAdapter(Begin begin,BeginOutput output={},BeginHdr hdr={},BeginGraph graph={},BeginStack stack={}):
+        begin_(std::move(begin)),output_(std::move(output)),hdr_(std::move(hdr)),graph_(std::move(graph)),stack_(std::move(stack)){}
     bool supports(Kind kind,std::string_view target)const noexcept override{
-        return kind==Kind::PresentationSettings&&((begin_&&parsePrismaAddress(target).has_value())||(output_&&parsePrismaOutputAddress(target).has_value())||(hdr_&&parsePrismaHdrAddress(target).has_value())||(graph_&&parsePrismaGraphAddress(target).has_value()));
+        return kind==Kind::PresentationSettings&&((begin_&&parsePrismaAddress(target).has_value())||(output_&&parsePrismaOutputAddress(target).has_value())||(hdr_&&parsePrismaHdrAddress(target).has_value())||(graph_&&parsePrismaGraphAddress(target).has_value())||(stack_&&parsePrismaStackAddress(target).has_value()));
     }
     std::unique_ptr<PreparedPatch> prepare(const Envelope& e,std::span<const uint8_t> bytes)override{
         if(e.kind!=Kind::PresentationSettings)return {};
+        if(const auto id=parsePrismaStackAddress(e.target);id){
+            const auto candidate=parsePrismaStackCandidate(bytes);
+            if(!stack_||!candidate||candidate->publication!=*id)return {};
+            return stack_(*candidate);
+        }
         if(const auto id=parsePrismaGraphAddress(e.target);id){
             const auto candidate=parsePrismaGraphCandidate(bytes);
             if(!graph_||!candidate||candidate->publication!=*id)return {};
@@ -132,6 +173,6 @@ public:
         if(!candidate||candidate->publication!=*id)return {};
         return begin_(*candidate);
     }
-private:Begin begin_;BeginOutput output_;BeginHdr hdr_;BeginGraph graph_;
+private:Begin begin_;BeginOutput output_;BeginHdr hdr_;BeginGraph graph_;BeginStack stack_;
 };
 } // namespace aiverse::livepatch

@@ -91,7 +91,7 @@ packed Entity handles.
 ## Tests actually run
 
 **Not run:** neither newly authored CTest target has been compiled or executed
-in a real AIVERSE checkout; no Mac/KINGSTON build, quick suite, replay/hash
+in a real AIVERSE checkout; no Mac/BUILD_VOLUME build, quick suite, replay/hash
 baseline, GPU screenshot or throughput benchmark. Test source and registration
 were created through GitHub, not validated by running. Previous W1.0–W1.5
 native tests also still require actual Mac acceptance before this branch
@@ -128,7 +128,7 @@ was confirmed as `CharacterBody`, not an automatically persistent
 
 ## Next agent instructions — W1.7
 
-1. On the user's Mac, require writable `/Volumes/KINGSTON`. Build and run
+1. On the user's Mac, require writable `$BUILD_VOLUME`. Build and run
    `aiverse_vehicle_region_group_test` and
    `aiverse_actor_vehicle_region_group_test` plus the five prior W1 tests
    on latest merged tree. Correct actual compilation/runtime failures first.

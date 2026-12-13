@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "windows-parallel-build",
+  "owner": "build",
+  "changed_paths": [
+    "tools/aiversebuild/main.cpp",
+    "tests/tests_services_build.inc"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "aiversebuild builds a Windows game with the Visual Studio generator in parallel: MultiToolTask with EnforceProcessCountAcrossBuilds, -j, a memory-based CL_MPCount cap and MSBUILDDISABLENODEREUSE. The exported build.bat gets the same flags. Before, MSBuild ran one cl.exe at a time.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Changes the existing aiversebuild Windows step in place; the cap helper mirrors androidCompileJobs. Other targets and hosts are unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Cold Release game build (order-upgrade demo, Windows, 32 logical processors, 32 GB): 28.1 min serial before, 7.1 min with this branch's aiversebuild (default cap 15, peak 21.7 GB committed, no processes left); Debug 23.8 -> 4.7 min. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows host with Visual Studio only; MinGW, macOS, Linux, web, Android and iOS builds are unchanged. Not built or run at this commit.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency; MultiToolTask and CL_MPCount are part of the Visual Studio C++ MSBuild targets.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiversebuild_windows_build_is_parallel ran in aiverse_tests (Windows, MSVC Release) and passed; no recorded test report under docs/evidence, so the status stays not_run.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Code comments state why each flag is there and how the cap is chosen.",
+      "evidence": [
+        "docs/agent-handoffs/windows-parallel-build-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

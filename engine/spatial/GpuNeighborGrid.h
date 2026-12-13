@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuRadixSort.h"
 #include <cstdlib>
 #include <map>
@@ -198,13 +199,13 @@ inline std::string source(Pass pass,bool metal){
     const char* body=pass==Pass::Hash?kHashBody:pass==Pass::Clear?kClearBody:pass==Pass::Ranges?kRangesBody:query.c_str();
     std::string s;
     if(metal){
-        s=R"S(#include <metal_stdlib>
+        s=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define uvec2 uint2
 #define uvec4 uint4
 #define ivec4 int4
 struct Params { int4 origin; uint4 dims,info; };
-)S";
+)S");
         s+=gpu_radix_detail::replaceAll(kCell,"p.info.y","cellSize");
         s+="kernel void cs_main(";
         switch(pass){

@@ -4,7 +4,7 @@
 **Validated code SHA:** `70c9aa666f0bdaafc1f8169636b68fb7e4e437ba`
 **Branch at test time:** `integration/spectrafx-main-sync-20261120`
 **Hardware:** Apple M3 Ultra / Darwin
-**Build:** `/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-final-clean-20261120/build/spectrafx-main-clean`
+**Build:** `$HOME/Projects/AIVERSE-spectrafx-final-clean-20261120/build/spectrafx-main-clean`
 **Acceptance logs:** `build/spectrafx-main-clean/spectrafx-acceptance/`
 
 This commit descends from the genuine Stage 117 two-parent main merge:

@@ -1,5 +1,5 @@
 #pragma once
-// Tiered protective gear for any genre: helmets, vests, shields, backpacks, rings - pieces that sit in
+// Tiered protective gear for any game: helmets, vests, shields, backpacks, rings - pieces that sit in
 // equipment slots, reduce damage to the hit zones they cover by a share, lose durability with the damage
 // they absorb, break at zero and may add carry capacity. A loadout holds one piece per slot; equipping
 // returns the replaced piece so the owner can drop it as loot with its remaining durability. betterGear

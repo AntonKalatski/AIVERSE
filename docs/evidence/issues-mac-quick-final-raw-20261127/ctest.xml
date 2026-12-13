@@ -743,7 +743,7 @@ PASS: shortcut, text suppression, mouse/touch Move, structure/passive card, paus
 -- Detecting CXX compile features - done
 -- Configuring done (3.9s)
 -- Generating done (0.1s)
--- Build files have been written to: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp/rts-meta-native-fdxo4xx_/build
+-- Build files have been written to: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp/rts-meta-native-fdxo4xx_/build
 [  3%] Building CXX object meta/CMakeFiles/aiverse_meta_data.dir/tmp/aiverse-issue223/engine/data/Json.cpp.o
 [  9%] Building CXX object CMakeFiles/aiverse_native_registry.dir/engine/game/NativeRegistry.cpp.o
 [  9%] Building CXX object meta/CMakeFiles/aiverse_meta_data.dir/tmp/aiverse-issue223/engine/core/Fixed.cpp.o
@@ -1481,7 +1481,7 @@ OK
 Ran 4 tests in 0.022s
 
 OK
-[spectrafx-visual] contact_sheet=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp/tmphgqz_m_7/report.ppm report=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp/tmphgqz_m_7/report.json
+[spectrafx-visual] contact_sheet=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp/tmphgqz_m_7/report.ppm report=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/tmp/tmphgqz_m_7/report.json
 [spectrafx-visual] changed A/B/PRISMA=132/108/132
 [spectrafx-visual] PASS effect_visible_in_both_views
 [spectrafx-visual] PASS camera_changes_screen_position

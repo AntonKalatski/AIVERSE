@@ -2,7 +2,7 @@
 // ECS route intent + execution for any AI-controlled native entity.
 // Uses existing building room/nav route solver, common authoritative
 // command queues and the project's collision-checked movement owner.
-// No fake movement/teleport, genre module, or new pathfinding algorithm.
+// No fake movement/teleport, game module, or new pathfinding algorithm.
 #include "engine/buildings/BuildingWorldRuntime.h"
 #include "engine/sim/Simulation.h"
 #include <algorithm>

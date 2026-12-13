@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LIGHTING_KEYS, LIGHT_EDITABLE_KEYS, lightingProperties, lightColor, lightProperties} from '../src/panels/lightingSchema.ts';
+import {LIGHTING_KEYS, SUN_VSM_MODES, LIGHT_EDITABLE_KEYS, lightingProperties, lightColor, lightProperties} from '../src/panels/lightingSchema.ts';
 import {parseFieldDraft} from '../src/propertyLogic.ts';
 
 test('lighting schema exposes exactly the native allowlisted keys',()=>{
@@ -13,6 +13,14 @@ test('lighting defaults are safe, bounded numeric properties',()=>{
   assert.equal(data[0].max,1);
   assert.equal(parseFieldDraft(data[0],'1.01').ok,false);
   assert.equal(parseFieldDraft(data[0],'0.75').ok,true);
+});
+test('VSM authoring modes and budget are bounded',()=>{
+  assert.deepEqual(SUN_VSM_MODES,['off','auto','combined','split']);
+  const field=lightingProperties({lighting:{sunVsmMode:'combined',sunVsmPageJobs:16},lights:[]}).find(x=>x.key==='sunVsmPageJobs');
+  assert.equal(field.value,16);
+  assert.equal(parseFieldDraft(field,'2.5').ok,false);
+  assert.equal(parseFieldDraft(field,'33').ok,false);
+  assert.deepEqual(parseFieldDraft(field,'0'),{ok:true,value:0});
 });
 test('project lighting values override defaults without mutating source',()=>{
   const source={lighting:{storm:.6},lights:[]};

@@ -3,9 +3,9 @@
   "argv": [
     "/opt/homebrew/opt/python@3.10/libexec/bin/python3",
     "tools/mcp/audit_registry.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/native/aiversemcp",
+    "$BUILD_VOLUME/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/native/aiversemcp",
     "--engine",
-    "/Volumes/KINGSTON/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/source",
+    "$BUILD_VOLUME/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/source",
     "--feature-dir",
     "docs/features"
   ],

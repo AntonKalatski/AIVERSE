@@ -8,10 +8,10 @@ description: Reuse AIVERSE match rules (team score events, rounds, overtime, dra
 1. Read `docs/mechanics-packages.md` and the catalog entry. Inspect `engine/mechanics/Match.h` for exact runtime behavior.
 2. One owner per state: if the project's host already owns this state (for example a host in `engine/game` or `engine/actor` that has its own movement, ammo, damage or victory), adapt that owner to these policies instead of running a second copy; never maintain duplicate health, inventory or cooldown state. A host that cannot use the policy yet is debt in `docs/no-genre-split-audit.md`, not a genre rule.
 3. Load scalar JSON through generated readGameplaySettings, then genre/Configured.h adapters. Read narrative definitions with readStory; use stable localization/fact/choice IDs. Keep definitions immutable for a running save.
-4. Host executables link AIVERSE::mechanics. Registered native OBJECT modules call aiverse_native_use_mechanics(aiverse_native_<id>) to propagate collision dependencies without a circular game link. Follow examples/native/libraries/GenreConsumer.cpp.
+4. Host executables link AIVERSE::mechanics. Registered native OBJECT modules call aiverse_native_use_mechanics(aiverse_native_<id>) to propagate collision dependencies without a circular game link. Follow examples/native/libraries/ActionBotsConsumer.cpp.
 5. Route external actions as Commands, validate ownership/resources/targets, and consume policy outcomes in the authoritative owner. Presentation only reads committed state. Use sim.rng for spread, integer ticks and Fixed arithmetic.
 6. Persist state with genre::save/load and storeBytes/loadBytes in a separate NativeState key. Bind configuration/definition versions in the save envelope. Do not put mutable state on a NativeModule instance or keep future state after rollback.
-7. Run catalog/generator checks, tests/libraries/run.py, native_consumer.py and aiverse_library_genre_tests. Add real project replay/collision/UI checks for integration changes. Report policies separately from fully wired genre gameplay and list platform gaps.
+7. Run catalog/generator checks, tests/libraries/run.py, native_consumer.py and aiverse_library_action_bots_tests. Add real project replay/collision/UI checks for integration changes. Report policies separately from fully wired genre gameplay and list platform gaps.
 
 ## Objective modes (match-rules 0.2.0)
 
@@ -35,8 +35,8 @@ Headers: `genre/MatchObjectives.h` (policies), `genre/MatchObjectivesConfigured.
    (`examples/libraries/mechanics/objectives.json`, settings `examples/libraries/mechanics/objective-settings.json`).
 5. Persist each state with `genre::save/load` (record kinds 40..47) in its own NativeState key and fold
    `hashObjective` (states and per-tick events) into the checksum. Bind settings/layout versions in the envelope.
-6. Example: `libraryMatchObjectivesConsumerExample` in `examples/native/libraries/GenreConsumer.cpp`;
-   tests: `matchObjectives` in `tests/libraries/genre_tests.cpp`. Not implied: navigation/cart physics,
+6. Example: `libraryMatchObjectivesConsumerExample` in `examples/native/libraries/ActionBotsConsumer.cpp`;
+   tests: `matchObjectives` in `tests/libraries/action_bots_tests.cpp`. Not implied: navigation/cart physics,
    weapon/bomb presentation, HUD, camera rigs, matchmaking or network spectating.
 
 Build selection: `AIVERSE::lib_match_rules`; native OBJECT modules call

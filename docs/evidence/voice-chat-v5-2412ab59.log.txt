@@ -1,0 +1,15 @@
+budget: send chain 211.2 us/frame (1.06% of a 20 ms frame), 0.00 allocs/frame; remote speaker 14.9 us/frame (0.07%), 0.00 allocs/frame; 550 frames
+voice_core: all checks passed
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+  voice denoise default: 64 streams x 513 bins x 64 hops, max gain err 0, max rel state err 0, CPU ref 29.9871 ms
+  voice denoise strong: 16 streams x 513 bins x 48 hops, max gain err 0, max rel state err 0, CPU ref 5.31022 ms
+  voice denoise single hop: 8 streams x 513 bins x 1 hops, max gain err 0, max rel state err 0, CPU ref 0.074752 ms
+COMPUTE GPU voice denoise parity PASS (Tolerance: gain <= 1e-4, state <= 1e-3)
+COMPUTE GPU twins PASS
+  voice denoise default: 64 streams x 513 bins x 64 hops, max gain err 0, max rel state err 0, CPU ref 29.7598 ms
+  voice denoise strong: 16 streams x 513 bins x 48 hops, max gain err 0, max rel state err 0, CPU ref 5.10223 ms
+  voice denoise single hop: 8 streams x 513 bins x 1 hops, max gain err 0, max rel state err 0, CPU ref 0.058764 ms
+COMPUTE GPU voice denoise parity PASS (Tolerance: gain <= 1e-4, state <= 1e-3)
+COMPUTE GPU twins PASS
+compute_twin_catalog: OK, 85 algorithms (47 bit-exact, 26 tolerance/conservative, 12 exempt),

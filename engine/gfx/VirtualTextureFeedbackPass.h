@@ -1,7 +1,7 @@
 // AIVERSE optional virtual-texture visibility feedback render pass.
 // Owns a linear RGBA8 single-sample offscreen color attachment and routes
 // completed readbacks into the generic disk-backed virtual page scheduler.
-// Callers render their own feedback shader: no ECS, camera, terrain or genre
+// Callers render their own feedback shader: no ECS, camera, terrain or game
 // dependency, and no hidden GPU feedback work when the feature is disabled.
 #pragma once
 
@@ -166,7 +166,7 @@ public:
     }
 
     // Optional integration point for a renderer/material system. The caller
-    // supplies its genre-independent feedback draw commands; this helper
+    // supplies its game-independent feedback draw commands; this helper
     // owns pass ordering, clear, viewport, end and asynchronous capture.
     // Draw callback returns false if it cannot submit a compatible RGBA8
     // opaque feedback pipeline. In that case end the pass without capturing
@@ -224,7 +224,7 @@ public:
 
     // Entry point for any renderer with a visibility queue. Collect first,
     // then validate and render, then request asynchronous readback. No
-    // coupling to the engine's optional terrain, RTS, FPS or editor modules.
+    // coupling to the engine's optional terrain, game or editor modules.
     // The source owns visibility ordering, compatible pipelines and
     // per-material uniforms. Empty visibility is a valid cleared capture.
     bool renderVisibleAndCapture(VirtualTextureFeedbackDrawSource& source) {
@@ -286,6 +286,11 @@ public:
         result.stagedGpuPages = streamer.pump(maxNewGpuPages,completion);
         result.streamingReady = streamer.ready();
         return result;
+    }
+
+    bool takeVisibleRegions(std::vector<VirtualTextureVisibleRegion>& out,
+                            VirtualTextureFeedbackStats* stats=nullptr) {
+        return !active() && readback_.takeVisibleRegions(out,stats);
     }
 
     bool ready() const { return device_ != nullptr && targets_.color(0).valid(); }

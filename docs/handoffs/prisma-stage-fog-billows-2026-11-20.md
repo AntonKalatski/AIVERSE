@@ -4,7 +4,7 @@ Branch: `codex/structured-volumetric-fog`.
 Code: `19d2d8f1a2f2357b235dc9ef6dd08da70d243cb9`.
 Previous handoff: `prisma-stage-structured-fog-2026-11-20.md`.
 User rejected the flat-looking preview and requested completion. During work,
-user explicitly required **all builds on KINGSTON**; see storage contract below.
+user explicitly required **all builds on BUILD_VOLUME**; see storage contract below.
 
 ## What changed
 
@@ -45,30 +45,30 @@ volume geometry and lighting, not parity with the user's finished scene assets.
 
 A local patch/build attempt failed with `no space left on device` before the
 patch was applied. Retried after free space returned. No code build/test failure
-remained. User then required KINGSTON; all subsequent build/cache/compiler-temp
+remained. User then required BUILD_VOLUME; all subsequent build/cache/compiler-temp
 and shader-output operations were moved there. Do not resume local builds.
 
 ## Build storage (persistent user requirement)
 
 Source worktree stays:
-`/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/physical-sky-clouds`.
-Build root: `/Volumes/KINGSTON/AIVERSE-builds/physical-sky-clouds/sky`.
-Set `TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/physical-sky-clouds/tmp` and
-`CLANG_MODULE_CACHE_PATH=/Volumes/KINGSTON/AIVERSE-builds/physical-sky-clouds/modules`.
+`$HOME/Projects/AIVERSE/.worktrees/physical-sky-clouds`.
+Build root: `$BUILD_VOLUME/AIVERSE-builds/physical-sky-clouds/sky`.
+Set `TMPDIR=$BUILD_VOLUME/AIVERSE-builds/physical-sky-clouds/tmp` and
+`CLANG_MODULE_CACHE_PATH=$BUILD_VOLUME/AIVERSE-builds/physical-sky-clouds/modules`.
 Use the same modules directory for `xcrun metal -fmodules-cache-path=...`.
 
-Copied prior artifacts/reports to KINGSTON, excluded the old CMakeCache, then
+Copied prior artifacts/reports to BUILD_VOLUME, excluded the old CMakeCache, then
 configured fresh with source above and Debug/tests/HDR ON, editor/tools/headless/
-server/client OFF. CMake confirms AIVERSE_BINARY_DIR/CMAKE_CACHEFILE_DIR on KINGSTON.
+server/client OFF. CMake confirms AIVERSE_BINARY_DIR/CMAKE_CACHEFILE_DIR on BUILD_VOLUME.
 After successful external compilation, removed the duplicate internal build and
 replaced worktree `build/sky` with a symlink to the external build; previous
 capture links remain usable. Do not delete unrelated build directories or silently
-fall back to the internal disk if KINGSTON is absent.
+fall back to the internal disk if BUILD_VOLUME is absent.
 
 ## Executed verification
 
 All final paths below are relative to
-`/Volumes/KINGSTON/AIVERSE-builds/physical-sky-clouds/` unless absolute.
+`$BUILD_VOLUME/AIVERSE-builds/physical-sky-clouds/` unless absolute.
 
 - PASS external CMake configure (`configure.log`). PASS `cmake --build .../sky
   --target aiverse_hdr_scene aiverse_hdr_gl aiverse_local_fog_tests
@@ -79,12 +79,12 @@ All final paths below are relative to
 - PASS strict `c++ -std=c++20 -Wall -Wextra -Werror -fsyntax-only -I.
   engine/render/LocalFog.cpp tests/render/local_fog.cpp`, external TMPDIR/cache.
 - PASS exact committed-source `./run-tests.sh --quick --no-build --build-dir
-  /Volumes/KINGSTON/AIVERSE-builds/physical-sky-clouds/sky --filter
+  $BUILD_VOLUME/AIVERSE-builds/physical-sky-clouds/sky --filter
   '^(local_fog|physical_sky|physis_sky|physis_presentation|hdr_policy|prisma_graph|prisma_volume)$'`:
   **7/7**, `sky/test-reports/20261120-142116-62323/`, code SHA above.
 - PASS shader extraction via `sky/aiverse_local_fog_tests .../local-fog`,
   glslangValidator on `local-fog.vert/.frag`, and xcrun Metal compilation of
-  `local-fog.metal` to `local-fog.air`, all on KINGSTON. Only shared helper
+  `local-fog.metal` to `local-fog.air`, all on BUILD_VOLUME. Only shared helper
   unused-sunDepth warning; no shader errors.
 - PASS Metal Apple M3 Ultra: `AIVERSE_LOCAL_FOG_TEST=CASE AIVERSE_AUDIO=off
   AIVERSE_HDR_CAPTURE=.../sky/captures/final-CASE.ppm .../sky/aiverse_hdr_scene`.

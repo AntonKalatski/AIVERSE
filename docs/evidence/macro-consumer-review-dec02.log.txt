@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
-Test project /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
+Test project $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
       Start  41: quake3_bsp
  1/13 Test  #41: quake3_bsp ...........................   Passed    0.85 sec
       Start  43: static_impostor_lod

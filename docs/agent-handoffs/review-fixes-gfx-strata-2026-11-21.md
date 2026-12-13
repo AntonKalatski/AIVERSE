@@ -2,7 +2,7 @@
 
 Branch `feature/aiv20261121_fix_gfx_strata`, base `973b329` (origin main).
 Not pushed, not merged. Full CMake build / CTest were NOT run here (only allowed
-on the owner's KINGSTON disk); no GPU is available here.
+on the owner's BUILD_VOLUME disk); no GPU is available here.
 
 ## Findings
 
@@ -138,7 +138,7 @@ None: every changed test is already registered (`aiverse_tests`,
 
 ## Next step
 
-On KINGSTON: full build + CTest; run the GLES3/WebGL2/Vulkan/Metal texture GPU tests
+On BUILD_VOLUME: full build + CTest; run the GLES3/WebGL2/Vulkan/Metal texture GPU tests
 (`gles_texture_array_gpu`, `webgl2_vt_integration`, `vulkan_tests`,
 `metal_texture_gpu`, `metal_icb_graph_gpu`) to confirm 4, 5, 6, 10, 11; then decide
 on finding 3 (plan above).

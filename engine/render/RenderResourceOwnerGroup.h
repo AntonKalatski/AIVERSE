@@ -1,4 +1,4 @@
-// AIVERSE render: non-owning, genre-neutral resource owner aggregation.
+// AIVERSE render: non-owning, game-independent resource owner aggregation.
 // Count resource allocations once by owner, Model identity, and shared
 // geometry page identity across multiple native project hosts.
 //

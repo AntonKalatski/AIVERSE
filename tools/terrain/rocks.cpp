@@ -1,6 +1,6 @@
 // Offline export of the SAME native TerraWeave generator, not a second solver.
 #include "engine/render/TerraWeaveRockModel.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>

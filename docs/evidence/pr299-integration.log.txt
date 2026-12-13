@@ -1,8 +1,8 @@
 Clang Vulkan fixture compiled (syntax only)
 Terrain control map, palette and atlas mock RHI PASS
 Terrain control and GPU clipmap compile checks passed
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
     Start  43: static_impostor_lod
     Test  #43: static_impostor_lod ..............   Passed    0.68 sec
     Start  43: static_impostor_lod
@@ -37,8 +37,8 @@ Renderer3D    =  11.70 sec*proc (1 test)
 TERRAWEAVE    =  11.70 sec*proc (1 test)
 
 Total Test time (real) = 112.42 sec
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
         Start  27: macro_reference
   1/126 Test  #27: macro_reference .................................   Passed    0.36 sec
         Start  28: macro_material

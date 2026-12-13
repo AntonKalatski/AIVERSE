@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "JumpFlood.h"
 #include "GpuQuery.h"
 #include <string>
@@ -75,12 +76,12 @@ inline std::string source(Pass pass,bool metal){
     const char* body=pass==Pass::Clear?kClearBody:pass==Pass::Seed?kSeedBody:pass==Pass::Step?kStepBody:kDistBody;
     std::string s;
     if(metal){
-        s=R"S(#include <metal_stdlib>
+        s=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define uvec4 uint4
 struct Params { uint4 dims,info; };
 #define ATOMIC_MIN(at,v) atomic_fetch_min_explicit(ids+(at),(v),memory_order_relaxed)
-kernel void cs_main()S";
+kernel void cs_main()S");
         switch(pass){
         case Pass::Clear:s+="device uint* ids [[buffer(0)]],";break;
         case Pass::Seed:s+="device const uint4* seeds [[buffer(0)]],device atomic_uint* ids [[buffer(1)]],";break;

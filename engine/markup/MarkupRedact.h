@@ -83,15 +83,22 @@ inline bool iequalAt(std::string_view s,std::size_t i,std::string_view t) noexce
 inline bool tokenStart(std::string_view s,std::size_t i) noexcept {
     return i==0||tokenEnd(s[i-1])||s[i-1]=='='||s[i-1]=='('||s[i-1]=='['||s[i-1]==':';
 }
+// A local file URL carries the same private path as the bare path:
+// file:///Users/x and file:///C:/Users/x are scrubbed after the scheme.
+inline bool afterFileScheme(std::string_view s,std::size_t i) noexcept {
+    return (i>=7&&iequalAt(s,i-7,"file://")&&tokenStart(s,i-7))||
+           (i>=8&&iequalAt(s,i-8,"file:///")&&tokenStart(s,i-8));
+}
 // Absolute local path starting at i (POSIX home/volume roots, Windows drive,
 // UNC, home tilde). Logical ids such as "material:1:2" are not paths.
 inline bool pathAt(std::string_view s,std::size_t i) noexcept {
     static constexpr std::string_view roots[]={"/Users/","/home/","/Volumes/","/private/","/var/","/tmp/",
         "/mnt/","/media/","/storage/","/sdcard/","/data/","/root/","/opt/","/srv/","/run/"};
-    if(!tokenStart(s,i))return false;
+    const bool fileUrl=afterFileScheme(s,i);
+    if(!fileUrl&&!tokenStart(s,i))return false;
     for(auto r:roots)if(iequalAt(s,i,r))return true;
     if(i+2<s.size()&&std::isalpha(static_cast<unsigned char>(s[i]))&&s[i+1]==':'&&(s[i+2]=='\\'||s[i+2]=='/'))
-        return i==0||!std::isalnum(static_cast<unsigned char>(s[i-1]));
+        return fileUrl||i==0||!std::isalnum(static_cast<unsigned char>(s[i-1]));
     if(iequalAt(s,i,"\\\\")||iequalAt(s,i,"~/"))return true;
     return false;
 }
@@ -105,8 +112,9 @@ inline std::string scrubText(std::string_view s,std::span<const std::string> ter
             while(i<s.size()&&!detail::tokenEnd(s[i]))++i;
             out+="[path]";continue;
         }
-        // e-mail: token with local@domain.tld
-        if(detail::tokenStart(s,i)) {
+        // e-mail: token with local@domain.tld. A URL authority after "scheme:"
+        // ("//user@host/...") is part of a kept URL, not an address.
+        if(detail::tokenStart(s,i)&&!(i>0&&s[i-1]==':'&&detail::iequalAt(s,i,"//"))) {
             std::size_t j=i;
             while(j<s.size()&&!detail::tokenEnd(s[j]))++j;
             const auto token=s.substr(i,j-i);

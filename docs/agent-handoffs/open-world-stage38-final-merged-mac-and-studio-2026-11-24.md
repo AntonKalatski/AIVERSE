@@ -4,10 +4,10 @@ Owner branch `codex/open-world-acceptance-20261124`. Exact tested SHA `26e6d33bb
 
 ## Evidence
 
-- Mac AppleClang 17, KINGSTON: `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-acceptance-20261124/quick` PASS on exact SHA. Configure PASS, complete native build PASS, CTest 0 failed out of 465; `lens_metal_frame` skipped by its own environment check. Report `/Volumes/KINGSTON/AIVERSE-builds/open-world-acceptance-20261124/quick/test-reports/20261124-203108-85836` (`build.log`, `ctest.log`, summary).
+- Mac AppleClang 17, BUILD_VOLUME: `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-acceptance-20261124/quick` PASS on exact SHA. Configure PASS, complete native build PASS, CTest 0 failed out of 465; `lens_metal_frame` skipped by its own environment check. Report `$BUILD_VOLUME/AIVERSE-builds/open-world-acceptance-20261124/quick/test-reports/20261124-203108-85836` (`build.log`, `ctest.log`, summary).
 - All 14 World-labelled CTests passed, including `authority_world_persistence`, `world_persistence_mcp_stdio`, `world_operator_jobs` and 11 W1 region fixtures. The main `aiverse_tests`, native project build, FPS and network fixtures passed.
 - Built MCP registry audit on previous merge SHA `715b1afbc`: PASS 330 tools, required families and tools/list parity. No code in the MCP registry changed after that audit. Built end-to-end `world_persistence_mcp_stdio` passed again on exact SHA.
-- HTML5 Studio source copied to KINGSTON from the exact branch after code stage `7750dd3e2`: `npm run typecheck`, `npm run build` and full `npm run test:web` PASS. Node dependency versions were resolved from `package.json` without a lockfile; Vite 7.3.8 built 1746 modules. `python3 tools/studio/test_world_persistence_panel.py` PASS 3/3. Native WKWebView hands-on and screenshots NOT RUN.
+- HTML5 Studio source copied to BUILD_VOLUME from the exact branch after code stage `7750dd3e2`: `npm run typecheck`, `npm run build` and full `npm run test:web` PASS. Node dependency versions were resolved from `package.json` without a lockfile; Vite 7.3.8 built 1746 modules. `python3 tools/studio/test_world_persistence_panel.py` PASS 3/3. Native WKWebView hands-on and screenshots NOT RUN.
 
 ## Scope boundary and next work
 

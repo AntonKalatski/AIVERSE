@@ -6,7 +6,7 @@
 #include <map>
 #include <stdexcept>
 #include "engine/game/MapGrid.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::editor {
 
@@ -26,7 +26,7 @@ const CornerCache& cornersOf(int N) {
     auto it = cache.find(N);
     if (it != cache.end()) return it->second;
     CornerCache c;
-    game::CubeSphere cs(N);
+    spatial::CubeSphere cs(N);
     const int S = (N + 1) * (N + 1);
     c.dirs.resize(size_t(6 * S));
     c.canon.resize(size_t(6 * S));
@@ -67,9 +67,9 @@ DocBody* planetBody(MapDoc& doc, const std::string& id, std::string* err) {
 }
 
 float3 planetDir(int face, float a, float b, int N) {
-    const game::SphereFace& F = game::kSphereFaces[std::clamp(face, 0, 5)];
+    const spatial::SphereFace& F = spatial::kSphereFaces[std::clamp(face, 0, 5)];
     const float s = std::tan((2.0f * a / float(N) - 1.0f) * kQuarterPi), t = std::tan((2.0f * b / float(N) - 1.0f) * kQuarterPi);
-    auto f3 = [](game::IVec3 v) { return float3{float(v.x), float(v.y), float(v.z)}; };
+    auto f3 = [](spatial::IVec3 v) { return float3{float(v.x), float(v.y), float(v.z)}; };
     return render::normalize(f3(F.n) + f3(F.u) * s + f3(F.v) * t);
 }
 

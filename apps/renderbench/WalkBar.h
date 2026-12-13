@@ -34,7 +34,9 @@ struct WalkBar {
     std::string help;                           // one line under the controls
     std::string hint;                           // centre-screen prompt (e.g. "E — свет"), empty: none
     std::function<void()> extra;               // host widgets on their own row (e.g. the tree timeline)
+    std::function<void()> overlay;             // host window drawn even without the bar (walk stats)
     bool crosshair=true;                        // small dot in the centre while mouse-look is captured
+    bool hideWhenLocked=false;                  // recipe walk.hideBarWhenLocked: only the crosshair while looking
     render::ImGuiLayer ui;
     bool ready=false, shown=true;
     ImVec2 panelMin{}, panelMax{};
@@ -76,7 +78,7 @@ struct WalkBar {
     }
     // Inside the open screen pass, after the post-processed scene.
     void draw(double dt) {
-        if(!ready||!shown)return;
+        if(!ready||(!shown&&!overlay))return;
         ui.newFrame(dt);
         const ImGuiViewport* vp=ImGui::GetMainViewport();
         const bool locked=platform::pointerLocked();
@@ -84,7 +86,9 @@ struct WalkBar {
         ImGui::SetNextWindowBgAlpha(locked?0.35f:0.6f);
         const ImGuiWindowFlags flags=ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoMove|
             ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav|(locked?ImGuiWindowFlags_NoInputs:0);
-        if(ImGui::Begin("##walkbar",nullptr,flags)) {
+        const bool bar=shown&&!(locked&&hideWhenLocked);
+        if(!bar)panelMin=panelMax={};   // hidden: no panel area takes pointer events
+        if(bar&&ImGui::Begin("##walkbar",nullptr,flags)) {
             panelMin=ImGui::GetWindowPos();
             const auto size=ImGui::GetWindowSize();
             panelMax={panelMin.x+size.x,panelMin.y+size.y};
@@ -119,10 +123,10 @@ struct WalkBar {
             }
             if(extra&&!platform::isTouchDevice())extra();
             if(!platform::isTouchDevice()&&!help.empty())ImGui::TextDisabled("%s",help.c_str());
-        }
-        ImGui::End();
-        if(locked&&crosshair)ImGui::GetForegroundDrawList()->AddCircleFilled(ImVec2(vp->Pos.x+vp->Size.x*.5f,vp->Pos.y+vp->Size.y*.5f),2.5f,IM_COL32(255,255,255,170));
-        if(!hint.empty()) {
+            ImGui::End();
+        } else if(bar) ImGui::End();
+        if(shown&&locked&&crosshair)ImGui::GetForegroundDrawList()->AddCircleFilled(ImVec2(vp->Pos.x+vp->Size.x*.5f,vp->Pos.y+vp->Size.y*.5f),2.5f,IM_COL32(255,255,255,170));
+        if(shown&&!hint.empty()) {
             ImGui::SetNextWindowPos(ImVec2(vp->Pos.x+vp->Size.x*.5f,vp->Pos.y+vp->Size.y*.5f+28),ImGuiCond_Always,ImVec2(.5f,0));
             ImGui::SetNextWindowBgAlpha(.55f);
             if(ImGui::Begin("##walkhint",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoMove|
@@ -130,6 +134,7 @@ struct WalkBar {
                 ImGui::TextUnformatted(hint.c_str());
             ImGui::End();
         }
+        if(overlay)overlay();
         ui.render();
     }
 };

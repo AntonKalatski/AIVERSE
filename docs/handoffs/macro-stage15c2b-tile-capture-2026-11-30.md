@@ -84,6 +84,6 @@ flicker, silhouette expansion, STRATA parity or runtime speedup.
 
 Optional Mac fixture (configured with AIVERSE_MACRO_GPU_TESTS=ON):
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen_metal$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen_metal$' --output-on-failure
 ```

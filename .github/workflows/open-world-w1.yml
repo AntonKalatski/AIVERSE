@@ -1,5 +1,5 @@
 # W1 acceptance gate: compile the actual C++ feature branch on a native macOS
-# runner before merging any stage into main. This is not the owner's KINGSTON
+# runner before merging any stage into main. This is not the owner's external-drive
 # hardware acceptance; it catches compile and deterministic CTest regressions.
 name: Open world W1 native acceptance
 
@@ -78,7 +78,7 @@ jobs:
             aiverse_actor_region_admission_test \
             aiverse_race_region_respawn_gate_test \
             aiverse_region_dirty_queue_test \
-            aiverse_fps_tests aiverse_world_operator_jobs_tests aiversemcp \
+            aiverse_actor_tests aiverse_world_operator_jobs_tests aiversemcp \
             2>&1 | tee w1-build.log
       - name: Run all W1 tests with explicit no-tests-error
         shell: bash

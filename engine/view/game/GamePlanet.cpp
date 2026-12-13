@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include "../../game/MapGrid.h"
-#include "../../game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::game {
 
@@ -12,7 +12,7 @@ namespace {
 constexpr float kQuarterPi = 0.785398163f;
 constexpr float kTwoPi = 6.28318531f;
 float3 toF(const Vec3& v) { return {float(v.x.toDouble()), float(v.y.toDouble()), float(v.z.toDouble())}; }
-float3 toF(IVec3 v) { return {float(v.x), float(v.y), float(v.z)}; }
+float3 toF(spatial::IVec3 v) { return {float(v.x), float(v.y), float(v.z)}; }
 float num(const Json& j, float def) { return j.isNumber() ? float(j.toDouble(def)) : def; }
 float3 color255(const Json& j, float3 def) {
     if (!j.isArray() || j.size() < 3) return def;
@@ -213,7 +213,7 @@ void PlanetSurface::init(const PlanetBody& b) {
     n_ = std::max(1, b.faceSize);
     radius_ = b.radius;
     const int N = n_, S = (N + 1) * (N + 1);
-    CubeSphere cs(N);
+    spatial::CubeSphere cs(N);
     dirs_.assign(size_t(6 * S), {});
     heights_.assign(size_t(6 * S), 0.0f);
     canon_.assign(size_t(6 * S), 0);
@@ -241,7 +241,7 @@ void PlanetSurface::init(const PlanetBody& b) {
 void PlanetSurface::updateHeights(const PlanetBody& b, const Rect (&rect)[6]) {
     const int N = n_;
     // heights: same averaging of duplicates as init()
-    CubeSphere cs(N);
+    spatial::CubeSphere cs(N);
     for (int f = 0; f < 6; ++f) {
         const Rect& r = rect[f];
         if (r.x1 < r.x0) continue;
@@ -277,7 +277,7 @@ uint8_t PlanetSurface::cellFlags(int face, int x, int y) const {
 }
 
 float3 PlanetSurface::dirFromFace(int face, float a, float b) const {
-    const SphereFace& F = kSphereFaces[std::clamp(face, 0, 5)];
+    const spatial::SphereFace& F = spatial::kSphereFaces[std::clamp(face, 0, 5)];
     const float s = std::tan((2.0f * a / float(n_) - 1.0f) * kQuarterPi), t = std::tan((2.0f * b / float(n_) - 1.0f) * kQuarterPi);
     return normalize(toF(F.n) + toF(F.u) * s + toF(F.v) * t);
 }
@@ -287,7 +287,7 @@ void PlanetSurface::faceFromDir(float3 d, int& face, float& a, float& b) const {
     if (ax >= ay && ax >= az) face = d.x >= 0 ? 0 : 1;
     else if (ay >= az) face = d.y >= 0 ? 2 : 3;
     else face = d.z >= 0 ? 4 : 5;
-    const SphereFace& F = kSphereFaces[face];
+    const spatial::SphereFace& F = spatial::kSphereFaces[face];
     const float dn = std::max(dot(d, toF(F.n)), 1e-6f);
     auto unwarp = [&](float du) { return std::clamp((std::atan2(du, dn) / kQuarterPi + 1.0f) * 0.5f * float(n_), 0.0f, float(n_)); };
     a = unwarp(dot(d, toF(F.u)));

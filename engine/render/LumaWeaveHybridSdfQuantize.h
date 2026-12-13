@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfGpuDispatch.h"
 namespace aiverse::render::hybrid {
 // Fixed host-selected scale; reduction reports maximum and invalid count.
@@ -36,14 +37,14 @@ void main(){uint i=gl_GlobalInvocationID.x,count=counts.x,mode=counts.y;float sc
 )S")+sdfQuantizeBody+"}";
 }
 inline std::string sdfQuantizeMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Params{uint4 counts;float4 settings;};
 #define BITS(x) as_type<uint>(x)
 kernel void quantizeSdf(const device float* values [[buffer(0)]],device uint* words [[buffer(1)]],
  constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=u.counts.x,mode=u.counts.y;float scale=u.settings.x;
-)S")+sdfQuantizeBody+"}";
+)S"))+sdfQuantizeBody+"}";
 }
 inline gfx::ComputeHandle createSdfQuantizePipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy())return {};

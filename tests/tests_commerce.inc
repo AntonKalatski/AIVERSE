@@ -167,7 +167,7 @@ TEST(commerce_lua_table_and_games_without_it) {
     for (auto& e : mod(*sim).scripts()->log()) if (e.error) std::printf("  log: %s\n", e.text.c_str());
     CHECK(mod(*sim).scripts()->errorCount() == 0);
     CHECK(com(*sim).store(*sim)->accounts[1].debt == Fixed::fromInt(500) && com(*sim).store(*sim)->premises[0].business >= 0);
-    auto plain = makeSimJson(kDrivingRules, topDownMap(kDriveStart));
+    auto plain = makeSimJson(kDrivingRules, directControlMap(kDriveStart));
     CHECK(mod(*plain).commerce() && !mod(*plain).commerce()->active() && !mod(*plain).commerce()->store(*plain));
 }
 

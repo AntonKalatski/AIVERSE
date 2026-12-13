@@ -15,7 +15,7 @@ native authoring test command in `build/physis-editor-validation`:
 
 ```text
 [100%] Built target aiverse_physis_field_authoring_test
-Test project /Users/aleksandrfeer/Projects/AIVERSE/build/physis-editor-validation
+Test project $HOME/Projects/AIVERSE/build/physis-editor-validation
 Start 119: physis_authoring
 1/2 Test #119: physis_authoring ................. Passed 3.28 sec
 Start 128: physis_field_authoring

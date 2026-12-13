@@ -160,7 +160,7 @@ void Progression::adoptHeroes(Simulation& sim, ProgressionStore& st) {
     World& w = sim.world();
     // forget removed entities (ECS ids are reused with a new generation, so a dead handle never matches again)
     std::erase_if(st.units, [&](const ProgUnit& u) { return !w.alive(Entity::fromPacked(u.entity)); });
-    TopDown* td = m_->topDown();
+    DirectControl* td = m_->directControl();
     for (auto& [player, p] : st.perks.players) {
         const uint8_t slot = uint8_t(player);
         if (heroOf(sim, slot).valid()) continue;
@@ -551,8 +551,8 @@ bool Progression::botGoal(Simulation& sim, uint8_t player, Vec3& goal, Fixed& st
         if (best) { goal = best->position; stand = fxMax(best->radius - Fixed::fromRatio(1, 2), Fixed::fromRatio(1, 4)); return true; }
     }
     const lib::mechanics::XpOrb* orb = nullptr;
-    const TopDown* td = m_->topDown();
-    const bool check = td && td->active() && td->rules().bot.pathCheck;   // rules topDown.bot.pathCheck: skip orbs it cannot walk to
+    const DirectControl* td = m_->directControl();
+    const bool check = td && td->active() && td->rules().bot.pathCheck;   // rules directControl.bot.pathCheck: skip orbs it cannot walk to
     std::vector<const lib::mechanics::XpOrb*> near;
     for (auto& o : st->pickups.orbs) {   // orbs are kept in id order: ties go to the older one
         if (o.owner != 0 && o.owner != player) continue;
@@ -733,16 +733,16 @@ void Progression::afterShot(Simulation& sim, Projectile& pr) const {
     }
 }
 
-void Progression::onShot(Simulation& sim, Entity shooter) {
+void Progression::onShot(Simulation& sim, Entity firer) {
     if (!R_->anyNth) return;
     ProgressionStore* st = store(sim);
-    if (ProgUnit* pu = st ? st->find(shooter) : nullptr) ++pu->shots;
+    if (ProgUnit* pu = st ? st->find(firer) : nullptr) ++pu->shots;
 }
 
-int Progression::fireCount(Simulation& sim, Entity shooter) const {
+int Progression::fireCount(Simulation& sim, Entity firer) const {
     const ProgressionStore* st = store(sim);
-    if (!st || !st->find(shooter)) return 1;
-    const int64_t n = statOf(sim, shooter, lg::perk_stat::FireCount, 1000);   // milli bullets, like every stat
+    if (!st || !st->find(firer)) return 1;
+    const int64_t n = statOf(sim, firer, lg::perk_stat::FireCount, 1000);   // milli bullets, like every stat
     return int(std::clamp<int64_t>(n / 1000, 1, 8));
 }
 

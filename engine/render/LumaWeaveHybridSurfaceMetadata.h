@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAttributionBvh.h"
 #include "LumaWeaveHybridSurfaceMaterials.h"
 namespace aiverse::render::hybrid {
@@ -44,7 +45,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridMetadataBody+"}";
 }
 inline std::string hybridMetadataMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -54,7 +55,7 @@ struct Hit{float4 distanceBary;uint4 status;};
 struct Meta{float4 uv01,uv2,normal0,normal1,normal2;uint4 entity,geometry,material,materialIdentity;};
 struct Result{float4 uvDistance,normal;uint4 entity,geometry,address,identity;};
 kernel void resolveMetadata(const device Hit* hits [[buffer(0)]],const device Meta* metadata [[buffer(1)]],device Result* results [[buffer(2)]],constant uint4& counts [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S")+hybridMetadataBody+"}";
+)S"))+hybridMetadataBody+"}";
 }
 inline gfx::ComputeHandle createHybridMetadata(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

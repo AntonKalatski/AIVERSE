@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-12-terrain-editor",
+  "date": "2026-12-12",
+  "system": "terraweave",
+  "title": "Редактор ландшафта в Studio: кисти, растительность и правка рельефа на паузе",
+  "summary": "Кисти высоты и материалов перенесены в общее ядро движка и получили GPU-двойник. Новая кисть «Растительность» расставляет деревья, камни и любые объекты по плотности, интервалу, уклону и высоте. Рельеф теперь правится на паузе в MARKUP без пересборки.",
+  "body": [
+    "Подъём, опускание, сглаживание, выравнивание, шум, установка высоты, эрозия и штампы (кратер, плато, дюны, камни) теперь живут в движке, а не в редакторе. Studio, MCP и игра на паузе пользуются одним кодом. GPU-двойник на Vulkan, GLES и Metal из одного шейдера даёт те же высоты и веса материалов, что и процессор.",
+    "Кисть «Растительность» в Studio и операция MCP terrain_scatter ставят выбранные типы объектов с заданной плотностью и минимальным интервалом, только на подходящем уклоне и высоте, со случайным поворотом и масштабом. Shift стирает. Один мазок отменяется одним шагом.",
+    "В MARKUP агент может поднять холм, прорыть русло или перекрасить землю прямо на остановленном кадре: предпросмотр, принять или откатить, без пересборки игры."
+  ],
+  "status": "done",
+  "verified": "Linux: 320 мазков рельефа и 200 мазков материалов бит в бит совпадают со старым кодом редактора; GPU-двойник на lavapipe и llvmpipe: 0 расхождений на 100104 отсчётах; сквозной прогон MARKUP (пауза, правка рельефа агентом, предпросмотр, принятие) и проход через MCP с сохранением карты и запуском в игре.",
+  "limits": "Studio на Mac и Metal ещё не проверены вживую. В картах с симуляцией по сетке высот на паузе меняются только материалы.",
+  "branch": "claude/project-thread-pw5q8w",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-terrain-editor/markup-before-after.png",
+      "caption": "MARKUP: рельеф до и после правки агента на паузе.",
+      "captionEn": "MARKUP: terrain before and after an agent's edit on pause."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-terrain-editor/scatter-in-game.png",
+      "caption": "Холм, поднятый кистью, с дубами и валунами от кисти растительности, в игре.",
+      "captionEn": "A hill raised with the brush, with oaks and boulders from the vegetation brush, in game."
+    }
+  ],
+  "links": [
+    {
+      "title": "Редактор ландшафта",
+      "href": "docs/terrain-editor.md"
+    }
+  ],
+  "author": "terraweave",
+  "titleEn": "Studio terrain editor: brushes, vegetation and terrain edits on pause",
+  "summaryEn": "Height and material brushes moved into one engine kernel with a GPU twin. A new Vegetation brush places trees, rocks and any objects by density, spacing, slope and height. Terrain can now be edited on pause in MARKUP without a rebuild.",
+  "bodyEn": [
+    "Raise, lower, smooth, flatten, noise, set height, erode and stamps (crater, mesa, dunes, rocks) now live in the engine, not the editor. Studio, MCP and the paused game share one code path. The GPU twin for Vulkan, GLES and Metal from one shader gives the same heights and material weights as the CPU.",
+    "The Vegetation brush in Studio and the MCP operation terrain_scatter place the chosen object types at a set density and minimum spacing, only on suitable slope and height, with random rotation and scale. Shift erases. One stroke undoes in one step.",
+    "In MARKUP an agent can raise a hill, carve a channel or repaint the ground on the frozen frame: preview, accept or roll back, with no rebuild."
+  ],
+  "verifiedEn": "Linux: 320 terrain dabs and 200 material dabs bit-identical to the old editor code; GPU twin on lavapipe and llvmpipe: 0 differences in 100104 samples; MARKUP end to end (pause, agent terrain edit, preview, accept) and an MCP pass that saved the map and ran it in game.",
+  "limitsEn": "Studio on Mac and Metal not yet checked live. On maps with height-grid simulation only materials change on pause."
+}

@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "b=/Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu; cmake --build \"$b\" --parallel 6 --target aiverse_physis_snowpack_test aiverse_physis_snowpack_model_test aiverse_physis_area_snowpack_test aiverse_terraweave_snow_lattice_test aiverse_terraweave_snow_refinement_test aiverse_planet_snow_optical_weight_test; ctest --test-dir \"$b\" --output-on-failure --no-tests=error -R \"^(physis_snowpack|physis_snowpack_model|physis_area_snowpack|terraweave_snow_lattice|terraweave_snow_refinement|planet_snow_optical_weight)$\""
+    "b=$BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu; cmake --build \"$b\" --parallel 6 --target aiverse_physis_snowpack_test aiverse_physis_snowpack_model_test aiverse_physis_area_snowpack_test aiverse_terraweave_snow_lattice_test aiverse_terraweave_snow_refinement_test aiverse_planet_snow_optical_weight_test; ctest --test-dir \"$b\" --output-on-failure --no-tests=error -R \"^(physis_snowpack|physis_snowpack_model|physis_area_snowpack|terraweave_snow_lattice|terraweave_snow_refinement|planet_snow_optical_weight)$\""
   ],
   "exit_code": 0,
   "log": "docs/evidence/macro-publication-headless-20261202.log.txt",
-  "sha256": "2785eb039a935a3bfe06bb66038c9413b0a730bcaa6d0061dc2700e18bce12ea"
+  "sha256": "31d9f4bb5d3a9e805d3b6150a6b117610d35fe810b36ddf2183f1cf00e521f98"
 }

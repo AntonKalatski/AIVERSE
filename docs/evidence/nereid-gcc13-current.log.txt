@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/nereid-gcc13-main-gate/mac
-Test project /Volumes/KINGSTON/AIVERSE-builds/nereid-gcc13-main-gate/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/nereid-gcc13-main-gate/mac
+Test project $BUILD_VOLUME/AIVERSE-builds/nereid-gcc13-main-gate/mac
     Start 196: ecs_nereid_review_fixes_test
 1/2 Test #196: ecs_nereid_review_fixes_test .....   Passed    0.79 sec
     Start 215: library_policy_mechanics

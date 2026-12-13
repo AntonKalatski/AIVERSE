@@ -1,6 +1,6 @@
 // NEREID visual wind from an external weather/PHYSIS owner.
 // The host supplies an immutable sampled wind velocity each frame. This
-// presentation-only struct has no dependency on PHYSIS internals or genres.
+// presentation-only struct has no dependency on PHYSIS internals or games.
 #pragma once
 #include "engine/render/Math3D.h"
 #include "engine/world/nereid/NereidWater.h"

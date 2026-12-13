@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::cloth {
 inline constexpr const char* kVertex=R"(
 precision highp float;
@@ -34,7 +35,7 @@ void main(){
     vec3 c=tint*light*mix(0.7,1.0,check);
     frag=vec4(c,1);
 })";
-inline constexpr const char* kMetal=R"(
+inline constexpr const char* kMetal=AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct Uniforms {float4x4 vp;float4 config;};
@@ -56,5 +57,5 @@ fragment float4 fs_main(Varying in [[stage_in]]){
     float light=0.3+0.7*abs(dot(n,normalize(float3(0.4,0.8,0.6))));
     float check=fmod(floor(in.clothUV.x*12.0)+floor(in.clothUV.y*12.0),2.0);
     return float4(in.tint*light*mix(0.7,1.0,check),1);
-})";
+})");
 }

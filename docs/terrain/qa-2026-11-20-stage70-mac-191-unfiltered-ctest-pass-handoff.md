@@ -60,7 +60,7 @@ build/CTest was previously independently user-reported **1/1 PASS in
 - **Provenance now confirmed** from the user's actual
   `build/terraweave-main-acceptance/acceptance-reports/provenance.txt`:
   ```text
-  repo=/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa
+  repo=$HOME/Projects/AIVERSE-terraweave-stage70-local-qa
   git_sha=346dc66aeb0a89e1dc69ad889134fe7079ecb169
   git_branch=
   ```

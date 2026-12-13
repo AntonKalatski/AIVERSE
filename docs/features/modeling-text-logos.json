@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "id": "modeling-text-logos",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingImageOps.cpp",
+    "apps/editor/core/ModelingImageOps.h",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/ModelingReferencePanel.tsx",
+    "apps/studio-web/src/panels/ModelingWorkbench.css",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "cmake/ModelingEmbedFonts.cmake",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/systems.json",
+    "docs/modeling.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "examples/modeling/scripts/logo_badge.lua",
+    "examples/modeling/scripts/shop_sign.lua",
+    "libraries/include/aiverselib/modeling/GpuOutline.h",
+    "libraries/include/aiverselib/modeling/Outline.h",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/Geometry.cpp",
+    "libraries/modeling/Outline.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "skills/visuals/aiverse-modeling/references/text-and-logos.md",
+    "tests/modeling/image_text.cpp",
+    "tests/modeling/image_text_mcp.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_modeling_image_fixture.h"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Outline.cpp: geometry kinds text (TTF/OTF/TTC via stb_truetype, kerning, lines, align, built-in Inter), svg (paths incl. arcs, basic shapes, transforms, viewBox) and outline; even-odd nesting, hole bridging + ear clipping, extrusion with chamfer or round bevel (miter inset, collapse of inverted runs, cap re-triangulation, automatic bevel reduction with a warning).",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "docs/evidence/modeling-image-text-gpu.json",
+        "libraries/modeling/Outline.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Library layer AIVERSE::lib_modeling; float by design (authoring geometry). GPU twin GpuOutline.h of the per-vertex ring placement (modeling.outline_extrude, Tolerance); parsing, nesting and triangulation exempt (modeling.outline_triangulate). Project font/SVG paths are project-relative and cannot escape the project.",
+      "evidence": [
+        "engine/compute/ComputeTwinCatalog.h",
+        "libraries/modeling/Outline.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "<aiverselib/modeling/Outline.h>: textOutlines, svgOutlines, extrudeOutlines, outlineGeometry, outlineInfo, builtinFonts.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "libraries/include/aiverselib/modeling/Outline.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-modeling skill: references/text-and-logos.md (check spec, fonts, SVG limits, bevel rules, placement).",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "skills/visuals/aiverse-modeling/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "modeling_outline (check a text/svg/outline spec, fonts); geometry kinds through modeling_edit / modeling_script; modeling_view to check readability.",
+      "evidence": [
+        "apps/editor/core/ModelingImageOps.cpp",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Modeling -> Workbench -> 3D text and logos (text, font, size, depth, bevel, profile, SVG file; Check / Add). tsc --noEmit passes; captured in Chromium with studio.op forwarded to the real aiverse_modeling CLI; native Studio window not run.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingReferencePanel.tsx",
+        "docs/devlog/media/2026-12-12-modeling-image-text/studio-panel.jpg"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Geometry specs are ordinary node geometry JSON: edited in the Modeling node JSON editor / Geometry dependencies and through modeling_edit; the Studio Workbench section shows the checked size, regions, holes, bevel and warnings.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingReferencePanel.tsx",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Saved in the model document (geometry kinds in nodes, revisioned through modeling_edit/modeling_script); pictures are project files referenced by path or passed inline and never stored in the document.",
+      "evidence": [
+        "libraries/modeling/Geometry.cpp",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph workflow: geometry kinds of the modeling document.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Text of a sign (6 letters, round bevel) builds in about a millisecond; outline geometry is cached with other geometry definitions. Authoring only.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "docs/evidence/modeling-image-text-gpu.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC Release container: library, ops, tests, GPU twins on lavapipe (Vulkan) and llvmpipe (GLES). Mac/Metal and Windows not run (Mac quick gate before main).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "stb_truetype (vendored third_party/stb) and Inter fonts (vendored third_party/fonts/inter, SIL OFL) embedded at build time.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Everything runs without Studio or a GPU: aiversemcp and the aiverse_modeling CLI render views on the CPU.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "tests/modeling/image_text_mcp.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/modeling/scripts/shop_sign.lua (rounded lettering on a board) and logo_badge.lua (inline SVG star with a hole, chamfer).",
+      "evidence": [
+        "examples/modeling/scripts/shop_sign.lua",
+        "examples/modeling/scripts/logo_badge.lua",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "ctest modeling_image_text (62 checks), modeling_image_text_mcp (10 checks), modeling_examples (new scripts), modeling_asset_pack; GPU fixture in aiverse_compute_gpu_vulkan / aiverse_compute_gpu_gles.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "docs/evidence/modeling-image-text-gpu.json",
+        "tests/modeling/image_text.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/modeling-image-text-initial.md (stage commit, evidence, NOT RUN list).",
+      "evidence": [
+        "docs/agent-handoffs/modeling-image-text-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/modeling.md sections and geometry table, docs/compute-gpu.md twin notes.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-modeling-image-text with frames rendered by the feature and a Chromium capture of the Studio section over the real native ops. Not a web runtime feature: no web demo (authoring workflow).",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-modeling-image-text.json",
+        "docs/devlog/media/2026-12-12-modeling-image-text/text-and-logo.jpg"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_outline",
+      "modeling_view"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/modeling-image-text.json",
+    "docs/evidence/modeling-image-text-gpu.json"
+  ]
+}

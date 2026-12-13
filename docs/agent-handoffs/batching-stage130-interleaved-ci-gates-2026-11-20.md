@@ -31,7 +31,7 @@ No changes to `GfxMetal.mm`, Vulkan/GLES, shaders, CPU MDI admission/defaults, r
 Use the untouched instructions in [Stage129 handoff](batching-stage129-vertex-workload-2026-11-20.md). Fetch updated branch, create a **new** detached worktree, compile `aiverse_material_batches` from this branch, then:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage129
+cd $HOME/Projects/AIVERSE-batching-stage129
 bash -n tools/batching-stage129-trials.sh || exit 1
 python3 -m py_compile tools/batching-stage127-analyze.py tools/batching-stage129-analyze.py || exit 1
 python3 tools/batching-stage129-analyze.py --self-test || exit 1

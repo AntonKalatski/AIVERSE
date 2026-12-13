@@ -1,4 +1,4 @@
-// Genre-neutral map/Studio authoring for the seven new ECS mechanics.
+// Game-independent map/Studio authoring for the seven new ECS mechanics.
 // No editor dependency; authored fields are distinct from live outputs.
 #pragma once
 #include "WorldProcessesAuthoring.h"

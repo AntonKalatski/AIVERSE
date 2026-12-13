@@ -8,6 +8,7 @@
 //                  vec4 params2 (x emissive, y specular, z texture strength, w receive shadow); vec4 rect (u0, v0, du, dv)
 //   U1 / U2 / tex0 / tex1: as the lit shader (Renderer3D::bindLitFrame)
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../../render/Shaders.h"
 
 namespace aiverse::game::shaders {
@@ -73,7 +74,7 @@ inline const char* kGroundFxMSL =
     "#include <metal_stdlib>\nusing namespace metal;\n"
     "struct GU0 { float4 color; float4 params; float4 params2; float4 rect; };\n"
     AIVERSE_MSL_FRAME AIVERSE_MSL_SHADOW AIVERSE_MSL_LIGHTS
-    R"(
+    AIVERSE_MSL_SOURCE(R"(
 struct VIn { float3 pos [[attribute(0)]]; float3 nrm [[attribute(1)]]; float4 col [[attribute(2)]]; };
 struct VOut { float4 pos [[position]]; float3 nrm; float3 wpos; float4 col; };
 vertex VOut vs_main(VIn in [[stage_in]], constant GU0& u [[buffer(1)]], constant U1& f [[buffer(2)]]) {
@@ -115,6 +116,6 @@ fragment float4 fs_main(VOut in [[stage_in]], constant GU0& u [[buffer(1)]], con
     col = rtsToneScene(col, f.skyColor.w > 0.5);
     return float4(rtsEncodeScene(col), albedo.a);
 }
-)";
+)");
 
 } // namespace aiverse::game::shaders

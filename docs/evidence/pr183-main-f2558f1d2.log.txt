@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr183-publication-20261125/mac
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr183-publication-20261125/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr183-publication-20261125/mac
+Test project $BUILD_VOLUME/AIVERSE-builds/pr183-publication-20261125/mac
     Start 348: vfx_graph_ops
 1/2 Test #348: vfx_graph_ops ....................   Passed    0.67 sec
     Start 588: studio_session

@@ -5,6 +5,7 @@
 #include "engine/view/game/MainCameraShake.h"
 #include "engine/i18n/GameLanguage.h"
 #include "engine/pack/PackWriter.h"
+#include "engine/pack/ProtectedKey.h"
 #include "engine/audio/Audio.h"
 #include "engine/audio/AudioMixer.h"
 #include "engine/audio/GameAudio.h"
@@ -533,6 +534,198 @@ public:
 };
 } // namespace
 
+TEST(pack_encrypted_round_trip) {
+    using namespace aiverse::pack;
+    Key key{};
+    for (size_t i = 0; i < key.size(); ++i) key[i] = uint8_t(i * 7 + 1);
+
+    PackWriter w;
+    std::string big(4000, '\0');
+    for (size_t i = 0; i < big.size(); ++i) big[i] = char('a' + (i % 7));   // compressible -> Zstd codec
+    CHECK(w.addData("rules.json", R"({"name":"secret"})"));                 // small -> Stored codec
+    CHECK(w.addData("data/big.txt", big));
+    CHECK(w.addData("data/copy.txt", big));                                 // duplicate -> shared blob
+    CHECK(w.addData("tiny.bin", std::string("\x01\x02\x03", 3)));
+
+    WriteOptions opt;
+    opt.encrypt = true;
+    opt.key = key;
+    std::string bytes, bytes2;
+    CHECK(w.writeToString(bytes, opt));
+    CHECK(w.writeToString(bytes2, opt));
+    CHECK(bytes == bytes2);                                                 // still reproducible
+
+    CHECK(bytes.find("secret") == std::string::npos);                      // plaintext not on disk
+    CHECK(bytes.find(big.substr(0, 64)) == std::string::npos);
+
+    // Correct key: every file reads back exactly.
+    auto p = Pack::open(memorySource(bytes), &key);
+    CHECK(p != nullptr);
+    if (!p) return;
+    CHECK(p->encrypted() && p->hasKey());
+    std::string out;
+    CHECK(p->read("rules.json", out, true) && out == R"({"name":"secret"})");
+    CHECK(p->read("data/big.txt", out, true) && out == big);
+    CHECK(p->read("data/copy.txt", out, true) && out == big);              // de-duplicated blob decodes
+    CHECK(p->read("tiny.bin", out, true) && out == std::string("\x01\x02\x03", 3));
+
+    // No key: the sealed table of contents does not open, so not even the file names are readable.
+    CHECK(bytes.find("rules.json") == std::string::npos && bytes.find("data/big.txt") == std::string::npos);
+    std::string why;
+    CHECK(Pack::open(memorySource(bytes), &why) == nullptr && why.find("key") != std::string::npos);
+
+    // Wrong key: the TOC seal rejects it before any file is touched.
+    Key bad = key;
+    bad[0] ^= 0xff;
+    CHECK(Pack::open(memorySource(bytes), &bad) == nullptr);
+
+    // A flipped byte in the sealed TOC (the end of the file) is caught by its MAC.
+    std::string badToc = bytes;
+    badToc[badToc.size() - 3] ^= 0x01;
+    CHECK(Pack::open(memorySource(badToc), &key) == nullptr);
+
+    // encryptToc = false (older protected packs): paths visible, data not; wrong key fails on read.
+    WriteOptions openToc = opt;
+    openToc.encryptToc = false;
+    std::string visible;
+    CHECK(w.writeToString(visible, openToc));
+    auto noKey = Pack::open(memorySource(visible));
+    CHECK(noKey && noKey->encrypted() && !noKey->hasKey());
+    CHECK(noKey && noKey->contains("rules.json"));
+    CHECK(noKey && !noKey->read("rules.json", out));
+    auto wrong = Pack::open(memorySource(visible), &bad);
+    CHECK(wrong && !wrong->read("rules.json", out));
+
+    // A flipped byte in the first blob's ciphertext is caught by the MAC on that entry.
+    std::string tampered = bytes;
+    tampered[kHeaderSize + 8] ^= 0x01;   // first blob is placed right after the 64-byte header
+    auto tp = Pack::open(memorySource(tampered), &key);
+    CHECK(tp && !tp->read("data/big.txt", out));
+}
+
+TEST(protected_key_scramble) {
+    using namespace aiverse::pack;
+    Key k{};
+    for (size_t i = 0; i < k.size(); ++i) k[i] = uint8_t(i * 13 + 5);
+    Key s = scrambleKey(k);
+    CHECK(s != k);                 // not stored as a usable constant
+    CHECK(scrambleKey(s) == k);    // symmetric: the runtime unscrambles with the same call
+    // An all-zero key still scrambles to the keystream (not zero), and back.
+    Key z{};
+    CHECK(scrambleKey(z) != z && scrambleKey(scrambleKey(z)) == z);
+    // Ordinary (unprotected) build: no key is compiled in, nothing is refused.
+    Key none{};
+    CHECK(!protectedBuildKey(none) && !isProtectedBuild() && !protectedAntiDebug());
+}
+
+TEST(protected_key_layout_and_binding) {
+    using namespace aiverse::pack;
+    // Stage 5: each build wraps the key with its own random layout (share + byte order).
+    Key k{};
+    for (size_t i = 0; i < k.size(); ++i) k[i] = uint8_t(i * 13 + 5);
+    KeyLayout a = randomKeyLayout(), b = randomKeyLayout();
+    CHECK(validKeyLayout(a) && validKeyLayout(b));
+    CHECK(a.share != b.share || a.perm != b.perm);                 // two builds, two layouts
+    Key wa = wrapBuildKey(k, a), wb = wrapBuildKey(k, b);
+    CHECK(wa != k && wb != k && wa != wb);                         // same key, different bytes in each binary
+    CHECK(unwrapBuildKey(wa, a) == k && unwrapBuildKey(wb, b) == k);
+    CHECK(unwrapBuildKey(wa, b) != k);                             // another build's layout does not open it
+    KeyLayout broken = a;
+    broken.perm[1] = broken.perm[0];                               // not a permutation
+    CHECK(!validKeyLayout(broken));
+    // Other compiled-in settings (key server URL) are masked with the layout: not readable, round trip.
+    std::string url = "https://keys.example.com/activate-with-a-long-path-over-32-bytes", masked = url;
+    maskWithLayout(reinterpret_cast<uint8_t*>(masked.data()), masked.size(), a);
+    CHECK(masked != url && masked.find("example") == std::string::npos);
+    maskWithLayout(reinterpret_cast<uint8_t*>(masked.data()), masked.size(), a);
+    CHECK(masked == url);
+
+    // Encrypted pack: TOC digest pins the exact content; unencrypted packs have none.
+    PackWriter w;
+    CHECK(w.addData("game.json", R"({"name":"bound"})"));
+    CHECK(w.addData("data/a.txt", std::string(3000, 'q')));
+    WriteOptions opt;
+    opt.encrypt = true;
+    opt.key = k;
+    std::string bytes, plain;
+    CHECK(w.writeToString(bytes, opt));
+    CHECK(w.writeToString(plain, WriteOptions{}));
+    auto p = Pack::open(memorySource(bytes), &k);
+    auto u = Pack::open(memorySource(plain));
+    CHECK(p && u);
+    if (!p || !u) return;
+    const std::array<uint8_t, 32> zero{};
+    CHECK(p->tocDigest() != zero && u->tocDigest() == zero);
+    auto again = Pack::open(memorySource(bytes), &k);              // same digest on every open
+    CHECK(again && again->tocDigest() == p->tocDigest());
+    PackWriter w2;
+    CHECK(w2.addData("game.json", R"({"name":"other"})"));
+    CHECK(w2.addData("data/a.txt", std::string(3000, 'q')));
+    std::string other;
+    CHECK(w2.writeToString(other, opt));
+    auto o = Pack::open(memorySource(other), &k);
+    CHECK(o && o->tocDigest() != p->tocDigest());                  // other content, other digest
+
+    // Ordinary build: acceptProtectedPack lets any pack through; reads still work with forced verify.
+    std::string why, out;
+    CHECK(acceptProtectedPack(*u, &why) && acceptProtectedPack(*p, &why));
+    p->setVerifyReads(true);
+    CHECK(p->read("game.json", out) && out == R"({"name":"bound"})");
+    CHECK(p->read("data/a.txt", out) && out == std::string(3000, 'q'));   // key stays usable across reads (masked)
+
+    // Buffer wipe helpers.
+    std::string secret = "plaintext";
+    wipeString(secret);
+    CHECK(secret == std::string(9, '\0'));                    // zeroed in place
+}
+
+TEST(protected_server_grant) {
+    using namespace aiverse::pack;
+    // Build side: resource key K, build secret S, build id, grant nonce.
+    Key k{}, secret{};
+    BuildId build{};
+    GrantNonce nonce{};
+    for (size_t i = 0; i < 32; ++i) { k[i] = uint8_t(i * 7 + 1); secret[i] = uint8_t(200 - i); }
+    for (size_t i = 0; i < 16; ++i) build[i] = uint8_t(i + 40);
+    for (size_t i = 0; i < 24; ++i) nonce[i] = uint8_t(i * 3);
+    ServerGrant grant{nonce, wrapServerKey(secret, build, nonce, k)};
+    CHECK(grant.wrapped != k);   // the server never holds K in the clear
+
+    // Device side: compiled secret + build + key check unwrap the grant.
+    ServerConfig cfg;
+    cfg.secret = secret; cfg.build = build; cfg.check = keyCheck(k);
+    Key out{};
+    std::string why;
+    CHECK(unlockGrant(cfg, grant, out, &why) && out == k);
+
+    // Wrong secret (another build's binary), tampered grant, other build id: rejected by the key check.
+    ServerConfig other = cfg;
+    other.secret[0] ^= 1;
+    CHECK(!unlockGrant(other, grant, out, &why) && !why.empty());
+    ServerGrant bad = grant;
+    bad.wrapped[5] ^= 0x80;
+    CHECK(!unlockGrant(cfg, bad, out, &why));
+    ServerConfig moved = cfg;
+    moved.build[0] ^= 1;
+    CHECK(!unlockGrant(moved, grant, out, &why));
+
+    // Wire format round trip and refusal of malformed / foreign answers.
+    ServerGrant parsed;
+    CHECK(parseGrant(grantJson(build, grant), build, parsed, &why));
+    CHECK(parsed.nonce == grant.nonce && parsed.wrapped == grant.wrapped);
+    CHECK(!parseGrant("{\"nonce\":\"zz\"}", build, parsed, &why));
+    CHECK(!parseGrant("{\"nonce\":\"00\",\"wrapped\":\"11\"}", build, parsed, &why));
+    BuildId foreign = build;
+    foreign[3] ^= 1;
+    CHECK(!parseGrant(grantJson(foreign, grant), build, parsed, &why));
+    // Hex helpers.
+    uint8_t two[2];
+    CHECK(fromHex("a0Ff", two, 2) && two[0] == 0xa0 && two[1] == 0xff && toHex(two, 2) == "a0ff");
+    CHECK(!fromHex("a0f", two, 2) && !fromHex("g0ff", two, 2));
+    // Ordinary build: no server mode compiled in.
+    CHECK(protectedServerConfig() == nullptr);
+}
+
 TEST(atlas_texture_library_is_transparent) {
     using namespace aiverse;
     pack::PackWriter w;
@@ -752,6 +945,23 @@ TEST(pack_split_budgets) {
     total.totalBudget = 100000;                                  // whole content over the limit
     PackWriter w3 = splitInputs();
     CHECK(!w3.writeSplit(base, chunks, WriteOptions{}, total, nullptr, nullptr, &err) && err.find("whole content") != std::string::npos);
+}
+
+// A file source over 2 GiB reports its full size and reads past 2 GiB (Windows long is 32-bit).
+TEST(pack_file_source_over_2gib) {
+    tfs::path p = testDir("pack_large") / "big.bin";
+    { std::ofstream f(p, std::ios::binary); }
+    const uint64_t size = (uint64_t(1) << 31) + 4096;
+    std::error_code ec;
+    tfs::resize_file(p, size, ec);   // extends without writing data (sparse on most file systems)
+    if (ec) { std::printf("  (skipped: cannot create a %llu-byte file)\n", (unsigned long long)size); return; }
+    {
+        auto src = aiverse::pack::openFileSource(p.string());
+        CHECK(src && src->size() == size);
+        uint8_t buf[16] = {1};
+        CHECK(src && src->read(size - sizeof buf, buf, sizeof buf) && buf[0] == 0);
+    }
+    tfs::remove_all(p.parent_path(), ec);
 }
 
 TEST(pack_chunk_manager_sources_cache_and_tampering) {

@@ -20,4 +20,4 @@ Keep the experiment opt-in. Promotion requires a reproducible GPU-time benefit o
 
 ## Reproduction
 
-Build CMake targets `aiverse_terraweave_metal_forest_test` and `aiverse_terraweave_model_test` on KINGSTON. The complete invocation and build path are recorded in `docs/evidence/terraweave-contour-m3-ultra.json`. Set `AIVERSE_COMPARE_FOREST_CONTOURS=1` to run the comparison and `AIVERSE_TERRAWEAVE_FOREST_CAPTURE` to a writable capture prefix. Stage paths are listed in the feature manifest.
+Build CMake targets `aiverse_terraweave_metal_forest_test` and `aiverse_terraweave_model_test` on BUILD_VOLUME. The complete invocation and build path are recorded in `docs/evidence/terraweave-contour-m3-ultra.json`. Set `AIVERSE_COMPARE_FOREST_CONTOURS=1` to run the comparison and `AIVERSE_TERRAWEAVE_FOREST_CAPTURE` to a writable capture prefix. Stage paths are listed in the feature manifest.

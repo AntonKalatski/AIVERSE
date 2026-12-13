@@ -1,5 +1,5 @@
-// Genre-neutral authored appearance resolver for native projects.
-// No RTS/FPS/Editor rules, no animation clock, no GPU ownership. The
+// Game-independent authored appearance resolver for native projects.
+// No game-module/Editor rules, no animation clock, no GPU ownership. The
 // caller supplies a project material library, texture-loader callback,
 // animation-asset reader, and compile-time graph operations/traits.
 #pragma once

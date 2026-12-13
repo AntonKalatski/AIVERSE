@@ -32,7 +32,7 @@ Next: run the required merged-tree Mac quick gate on this branch's exact tree, t
 
 ## Current-main synchronization handoff
 
-The first `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/ci-queue-concurrency-20261125/mac --jobs 12 --ctest-jobs 2` configured and built at `ac5a185ed`, then reached 39/468 CTest passes before it was intentionally interrupted: `origin/main` had advanced by two commits, so its result could not authorize integration. Report: `/Volumes/KINGSTON/AIVERSE-builds/ci-queue-concurrency-20261125/mac/test-reports/20261125-074444-66710`.
+The first `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/ci-queue-concurrency-20261125/mac --jobs 12 --ctest-jobs 2` configured and built at `ac5a185ed`, then reached 39/468 CTest passes before it was intentionally interrupted: `origin/main` had advanced by two commits, so its result could not authorize integration. Report: `$BUILD_VOLUME/AIVERSE-builds/ci-queue-concurrency-20261125/mac/test-reports/20261125-074444-66710`.
 
 Merge commit `800f9adae` synchronized `origin/main` `a8783c55f`. `docs/devlog/systems.json` conflicted because main reformatted and expanded the file; resolution took current main's full file and inserted only this branch's completed CI queue roadmap entry. The merge also brought `.github/workflows/feature-gate.yml` into main. That new PR workflow has no concurrency, so it now joins the bounded queue scope. Next: add its group, validate, then rerun the Mac quick gate on the new combined tree.
 
@@ -42,7 +42,7 @@ Code commit `815699696` added the same per-workflow/source-branch cancellation g
 
 ## Integration gate and user-directed acceleration
 
-On current `origin/main` `a8783c55f`, macOS configure and build passed. The first CTest run reached 343/516 passes before a Codex app restart interrupted it. The resumed no-build quick run at commit `a970a41e6` passed 515/516 tests with zero reported failures; `aiverse_tests` was still running when the user explicitly directed immediate integration. Report: `/Volumes/KINGSTON/AIVERSE-builds/ci-queue-concurrency-20261125/mac/test-reports/20261125-092236-85601`. The full gate is therefore INCOMPLETE at the time of this handoff; do not claim it passed. This exception to the repository's pre-main gate follows the user's direct instruction on 2026-11-25. Follow up on the remaining test result after pushing.
+On current `origin/main` `a8783c55f`, macOS configure and build passed. The first CTest run reached 343/516 passes before a Codex app restart interrupted it. The resumed no-build quick run at commit `a970a41e6` passed 515/516 tests with zero reported failures; `aiverse_tests` was still running when the user explicitly directed immediate integration. Report: `$BUILD_VOLUME/AIVERSE-builds/ci-queue-concurrency-20261125/mac/test-reports/20261125-092236-85601`. The full gate is therefore INCOMPLETE at the time of this handoff; do not claim it passed. This exception to the repository's pre-main gate follows the user's direct instruction on 2026-11-25. Follow up on the remaining test result after pushing.
 
 GitHub queue cleanup before integration: 130 queued non-site runs identified; 129 cancellation requests succeeded, one returned HTTP 409. Pages/site runs were excluded. Repeat cleanup after push.
 

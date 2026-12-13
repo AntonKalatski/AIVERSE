@@ -3,10 +3,10 @@
   "argv": [
     "python3.12",
     "tools/renderbench/verify_museum_macro.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-desktop-web/AIVERSE Museum macOS/scene",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-desktop-web/macro-review"
+    "$BUILD_VOLUME/AIVERSE-builds/museum-desktop-web/AIVERSE Museum macOS/scene",
+    "$BUILD_VOLUME/AIVERSE-builds/museum-desktop-web/macro-review"
   ],
   "exit_code": 1,
   "log": "docs/evidence/museum-oak-density-cd63d6abd.log.txt",
-  "sha256": "e2dcf4b64f5a5681eb459d37ef732732de10ddb06f71a0b20ceb206894afac3b"
+  "sha256": "29697b6ac1645d4e6625e38f528219303aabd4da52fd8831ba74b64e4cc2d9af"
 }

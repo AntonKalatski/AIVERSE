@@ -475,7 +475,7 @@ bool Traffic::kerbFree(Simulation& sim, int32_t piece, int dir, Fixed a, Entity 
     for (const auto& r : noParking_)   // map traffic.noParking
         if (pt.x >= r[0] && pt.x <= r[2] && pt.y >= r[1] && pt.y <= r[3]) return false;
     bool clear = true;
-    w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // Kingston: current-tick occupancy
+    w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // current-tick occupancy
         auto* ou = w.tryGet<Unit>(o);
         if (o == self || !ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
         const Vec2 rel = v2(w.get<Transform>(o).pos) - pt;
@@ -569,7 +569,7 @@ bool Traffic::spawnTrip(Simulation& sim, TrafficStore& st, int32_t id, Vec2 at) 
     if (!gs.grid.passableAt(v3(pos), kLayerGround)) return false;
     const Fixed body = m_->rules().types[c.carType].radius;
     bool clear = true;
-    w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // Kingston: current-tick occupancy
+    w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // current-tick occupancy
         auto* ou = w.tryGet<Unit>(o);
         if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
         const Vec2 rel = v2(w.get<Transform>(o).pos) - pos;

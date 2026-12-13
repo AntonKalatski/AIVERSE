@@ -1,10 +1,11 @@
-// Authored routes, row groups and the multiscreen view of the RTS module (docs/game-format.md § Routes):
+// Authored routes, row groups and the multiscreen view of the unit module (docs/game-format.md § Routes):
 // - map "routes" replace the generated lanes: each route becomes `lanes.routes.lines` lanes between
 //   its two garrisons; pairs without a route cannot send; blockers close a route.
 // - rules "lanes.groups": sends become row groups: rows spawn as the row in front walks
 //   rowSpacing, the garrison pays per row, a second send on the same route merges, an owner change closes it.
 // - map "screen": garrisons off the screen do not grow, scripts move the screen.
 #include "Internal.h"
+#include "engine/core/HashPrimitives.h"
 #include "Environment.h"
 #include <algorithm>
 #include <cstdlib>
@@ -96,8 +97,8 @@ void GameCore::rebuildRoutes(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     RouteState& rs = gs.routes;
-    uint32_t h = 2166136261u;
-    auto mix = [&](uint64_t v) { for (int i = 0; i < 8; ++i) { h ^= uint32_t(v >> (8 * i)) & 0xFF; h *= 16777619u; } };
+    uint32_t h = kFnv32Offset;
+    auto mix = [&](uint64_t v) { h = fnv1a32Le(h, v); };
     for (size_t i = 0; i < rs.ends.size(); ++i) {
         Entity& e = rs.ends[i];
         if (!(w.alive(e) && w.has<Garrison>(e))) {

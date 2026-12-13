@@ -1,0 +1,11 @@
+{
+  "sha": "fa2c44f9d17cefd8345bc248ba7ae94457b3dffd",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_cloth_gpu_parity_gles"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-gpu-twins-s10-gles.log.txt",
+  "sha256": "730c1d349278affab4b6018aeaec2288eb721134ad0da91ac0e529cc743be6d5"
+}

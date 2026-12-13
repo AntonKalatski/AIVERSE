@@ -1,5 +1,5 @@
 // Semantic humanoid retargeting with model-space bind orientation alignment.
-// Native C++ policy shared by RPG/FPS/RTS; no Unity muscle curves are assumed.
+// Native C++ policy shared by every game; no Unity muscle curves are assumed.
 #pragma once
 #include "GenericRetarget.h"
 #include "engine/render/ModelClips.h"

@@ -32,8 +32,8 @@ Git worktree HEAD: `8cef7ca3e`. The monitor returned:
 AIVERSE: PASS
 Elapsed: 00:00:52
 Diagnostics: 0 warnings, 0 error lines
-Diagnostic log: /Users/aleksandrfeer/Projects/AIVERSE-physis-fracture/build/physis-fracture-validation/aiverse-reports/20261119-184654-72396/diagnostics.log
-Logs: /Users/aleksandrfeer/Projects/AIVERSE-physis-fracture/build/physis-fracture-validation/aiverse-reports/20261119-184654-72396
+Diagnostic log: $HOME/Projects/AIVERSE-physis-fracture/build/physis-fracture-validation/aiverse-reports/20261119-184654-72396/diagnostics.log
+Logs: $HOME/Projects/AIVERSE-physis-fracture/build/physis-fracture-validation/aiverse-reports/20261119-184654-72396
 ```
 
 **Evidence assessment:** `--mode all` runner reported PASS, with zero diagnostic warnings or errors. The user did not paste `summary.json` or `ctest.log`; exact individual CTest lines, count and test durations are not directly observed in this handoff. Do not claim 3/3 until the report is inspected.

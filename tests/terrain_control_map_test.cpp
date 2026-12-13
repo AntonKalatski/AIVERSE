@@ -258,7 +258,7 @@ void testMaterial(){
             require(std::abs(moved-rebased)<1e-5,"UV phase invariant under origin rebase");
         }
     }
-    require(terrainControlDetileHash(-1,2,17)==terrainControlDetileHash(-1,2,17),"stable patch hash");
+    require(terrainControlDetileHash(-1,2,17)==0xe9cbfc67u,"stable patch hash");   // golden: shaders mirror this hash
 }
 void testPhaseTable(){
     const auto p=palette();

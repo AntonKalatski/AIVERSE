@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiLightCandidates.h"
 #include "LumaWeaveDdgiLightGridLookup.h"
 namespace aiverse::render::hybrid {
@@ -11,7 +12,7 @@ inline std::string ddgiIndexedCandidatesSource(bool metal){
   if(at==std::string::npos)return {};
   lookup.insert(at,"layout(std430,binding=3) readonly buffer Cells {DdgiLightCell ddgiLightCells[];};\n");
  }
- return std::string(metal?"#include <metal_stdlib>\nusing namespace metal;\n":"#version 450\nlayout(local_size_x=64) in;\n")+ddgiGpuLightCandidateSource(metal)+lookup+(metal?R"S(
+ return std::string(metal?"#include <metal_stdlib>\nusing namespace metal;\n":"#version 450\nlayout(local_size_x=64) in;\n")+ddgiGpuLightCandidateSource(metal)+lookup+(metal?AIVERSE_MSL_SOURCE(R"S(
 struct Surface {float4 positionRadius,normal,albedo,direct,emissive;};
 struct U {uint4 tile,counts;float4 params;};
 kernel void indexedCandidates(device const Surface* surfaces [[buffer(0)]],device const DdgiLight* lights [[buffer(1)]],
@@ -20,7 +21,7 @@ kernel void indexedCandidates(device const Surface* surfaces [[buffer(0)]],devic
 #define FIND(p) ddgiFindLightCell(cells,p,u.params.x,u.counts.y)
 #define CELL(i) cells[i]
 #define ZERO float4(0.0)
-)S":R"S(
+)S"):R"S(
 struct Surface {vec4 positionRadius,normal,albedo,direct,emissive;};
 layout(std430,binding=0) readonly buffer S {Surface surfaces[];};
 layout(std430,binding=1) readonly buffer L {DdgiLight lights[];};

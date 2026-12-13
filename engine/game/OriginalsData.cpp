@@ -1,6 +1,6 @@
 // Data of the fidelity mechanics: blocks that make sample games play like their originals
-// (Warcraft III armor and heroes, StarCraft shields and pylon fields, Age of Empires armor classes and
-// bonuses, Z drivers, They Are Billions infection, Mushroom Wars 2 building levels, ...).
+// (armor models and heroes, shields and power fields, armor classes and
+// bonuses, vehicle crews, infection, building levels, ...).
 // Every block is optional; without them a game loads and plays exactly as before.
 #include "EffectsData.h"
 #include <stdexcept>
@@ -279,7 +279,7 @@ void loadOriginals(Rules& r, const Json& j, EffectParser& ep) {
             if (pm.isObject()) t.playerModsMax = int(pm.getInt("max", 0));
             for (auto& m : list.items()) {
                 t.playerMods.push_back({modTarget(r, where + " playerMods", m), statMod(where + " playerMods", m)});
-                std::vector<Fixed> table;   // Bunker Wars armories: the multiplier for 1, 2, ... owned, not mul^n
+                std::vector<Fixed> table;   // the multiplier for 1, 2, ... owned, not mul^n
                 for (auto& x : m["byCount"].items()) table.push_back(x.fx());
                 t.playerModsByCount.push_back(std::move(table));
             }

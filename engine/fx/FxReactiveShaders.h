@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../render/WebShaderSource.h"
 // PRISMA Stage 31. Extra presentation-only reactive coverage draw from the
 // particle renderer's already uploaded vertex/index buffers. Never re-runs
@@ -34,7 +35,7 @@ void main() {
     o_color = vec4(coverage,0.0,0.0,1.0);
 }
 )");
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kMSL = "";
 #else
 inline constexpr const char* kMSL = R"(

@@ -1,0 +1,33 @@
+# Self-test of the cloud build workflow (docs/cloud-build.md): packages the official skirmish template with
+# the engine at this commit through the same reusable game-build.yml a game repository calls.
+name: Cloud build self-test
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms: { description: 'windows, linux, android, macos, ios, web or all', default: 'linux,web' }
+      config: { description: Release or Debug, default: Release }
+      template: { description: Catalog template to package, default: skirmish }
+  pull_request:
+    paths: ['.github/workflows/game-build.yml', '.github/workflows/cloud-build-selftest.yml']
+
+permissions:
+  contents: write
+
+# A newer push to the same PR branch replaces the unfinished run (stale PR runs held the runners
+# that main's CI waited for).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    uses: ./.github/workflows/game-build.yml
+    with:
+      platforms: ${{ inputs.platforms || 'linux,web' }}
+      config: ${{ inputs.config || 'Release' }}
+      template: ${{ inputs.template || 'skirmish' }}
+      engine-ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      engine-repository: ${{ github.repository }}
+      retention-days: 3
+    secrets: inherit

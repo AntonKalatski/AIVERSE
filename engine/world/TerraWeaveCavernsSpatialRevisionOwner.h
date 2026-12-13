@@ -1,6 +1,6 @@
 #pragma once
 // AIVERSE generic world collision publication for authored SDF volumes.
-// No actor, character, FPS, RTS or navigation algorithm dependencies.
+// No actor, character, game or navigation algorithm dependencies.
 // Prepares one private full SpatialWorld snapshot. All live change occurs
 // under a real owner-held exclusive barrier, after optional other owners
 // have published (or with recoveryRequired set when confirmation fails).

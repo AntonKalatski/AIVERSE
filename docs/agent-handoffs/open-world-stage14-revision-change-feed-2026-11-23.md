@@ -146,16 +146,16 @@ it atomically to durable storage.
   confirmed file content was accepted by GitHub.
 - **NOT performed**: native C++ compilation, this
   `region_entity_ledger_test` CTest, full `./run-tests.sh --quick`,
-  merged Mac/KINGSTON acceptance, disk crash/recovery testing or
+  merged Mac/BUILD_VOLUME acceptance, disk crash/recovery testing or
   performance benchmarks. The owner's required
-  `/Volumes/KINGSTON` macOS environment is unavailable here.
+  `$BUILD_VOLUME` macOS environment is unavailable here.
   The new asserts have been authored, **not proven passing**.
 
 ## Remaining W1 issues / next W1.15
 
 1. **Mac acceptance first**. Fetch latest main, resolve concurrent
    changes into a temporary integration worktree and build the
-   current W1 targets on `/Volumes/KINGSTON/AIVERSE-builds/...`.
+   current W1 targets on `$BUILD_VOLUME/AIVERSE-builds/...`.
    Run `ctest --output-on-failure` and the whole
    `./run-tests.sh --quick`; record real SHA, failures and fixes.
 2. Design a **real ECS structural/movement dirty event contract**:

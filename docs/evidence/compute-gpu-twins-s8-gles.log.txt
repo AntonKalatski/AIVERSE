@@ -1,0 +1,4 @@
+  light bake shadowmask: 2743 texels, 1 pages, PSNR 48.3959 dB, mean abs 0.00130577 of peak, mask mean abs 0.114258 /255, CPU 0.00839355 s, GPU path 0.0150217 s
+  light bake subtractive directional denoised: 2743 texels, 1 pages, PSNR 49.9674 dB, mean abs 0.000306757 of peak, mask mean abs 0.144897 /255, CPU 0.00994704 s, GPU path 0.015827 s
+  light bake ao 3 bounces: 2743 texels, 1 pages, PSNR 47.148 dB, mean abs 0.00152737 of peak, mask mean abs 0.111145 /255, CPU 0.0119538 s, GPU path 0.0227236 s
+GPU light bake PASS (tolerance: PSNR >= 40 dB, mean abs <= 0.5% of peak, mask <= 1/255; worst 47.148 dB)

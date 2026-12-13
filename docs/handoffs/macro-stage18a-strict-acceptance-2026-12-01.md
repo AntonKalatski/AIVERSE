@@ -39,7 +39,7 @@ rendering or native hardware evidence.
 
 ## Run on the Mac
 ```sh
-python3 tools/macro/acceptance.py /Volumes/KINGSTON/AIVERSE-builds/macro --backend metal --jobs 4
+python3 tools/macro/acceptance.py $BUILD_VOLUME/AIVERSE-builds/macro --backend metal --jobs 4
 ```
 Default includes Studio on macOS; --no-studio for narrower runs.
 Use --backend vulkan on a configured supported Vulkan desktop;

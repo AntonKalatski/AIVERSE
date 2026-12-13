@@ -112,10 +112,10 @@ and committed source/test/docs/skill changes. Source files have
 been inspected and verified in the feature branch.
 
 **NOT performed:** Native compiler, CMake, CTest,
-`./run-tests.sh --quick`, merged-tree Mac/KINGSTON acceptance,
+`./run-tests.sh --quick`, merged-tree Mac/BUILD_VOLUME acceptance,
 performance profiling, save/load corruption runner or gameplay
 capture. This runtime has no writable user's
-`/Volumes/KINGSTON/AIVERSE-builds` macOS volume. Do not claim
+`$BUILD_VOLUME/AIVERSE-builds` macOS volume. Do not claim
 any new test PASSED, release readiness or safe merge.
 
 ## Remaining gaps / next W1.17

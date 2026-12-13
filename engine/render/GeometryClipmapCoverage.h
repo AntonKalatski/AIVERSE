@@ -42,7 +42,7 @@ struct GeometryClipmapRouteSettings {
     GeometryClipmapRouteMode mode=GeometryClipmapRouteMode::Auto;
     uint32_t maxTiles=65536;
     // In Auto both counters must fit the measured fallback draw's geometry
-    // envelope; no inferred GPU timings or genre-specific thresholds.
+    // envelope; no inferred GPU timings or game-specific thresholds.
     uint32_t maxTrianglePermille=1000;
     uint32_t maxDrawPermille=1000;
 };

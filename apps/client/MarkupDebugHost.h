@@ -1,7 +1,7 @@
 #pragma once
 // Standalone development-build adapter. The engine model is independent of
 // the game host; callers supply the existing local pause authority.
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupSession.h"
 #include "engine/livepatch/PausedFrame.h"
 #if defined(AIVERSE_BRIDGE_ORIGIN)
@@ -26,12 +26,15 @@
 #include "engine/platform/Platform.h"
 #include "apps/client/MarkupShortcutInput.h"
 #include "apps/client/MarkupDrawingInput.h"
+#include "apps/client/MarkupView.h"
 #include "engine/platform/EnhancedInputProfileIO.h"
 #include "imgui.h"
 #include <array>
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
+#include <ctime>
+#include <iterator>
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -69,6 +72,14 @@ public:
         std::function<std::optional<markup::UiCoverage>()> takeUiCoverage{};
         std::function<std::shared_ptr<markup::ReactiveCoverage>()> takeReactiveCoverage{};
         std::function<std::optional<markup::PostExecution>()> takePostExecution{};
+        // Live camera inside MARKUP (presentation only, match stays paused). The snapshot
+        // returns a restorer; navigate pans by a screen delta anchored at the focus and
+        // divides the camera distance by zoom.
+        std::function<bool()> cameraAvailable{};
+        std::function<std::function<bool()>()> cameraSnapshot{};
+        std::function<bool(float,float,float,float,float)> cameraNavigate{};
+        // LivePatch Stage 39: game logic targets of this build for the agent task text (modules, Lua twins, code).
+        std::function<std::string()> logicContext{};
     };
     void bind(Authority a) {
         authority_=std::move(a);
@@ -76,6 +87,11 @@ public:
         e2e_.on=std::getenv("AIVERSE_MARKUP_E2E")!=nullptr;
 #endif
     }
+    // Network match (docs/markup.md "Multiplayer"): the pause is asynchronous. The host asks the server, every
+    // client runs on to one stop tick, and only then does paused() turn true; MARKUP waits for it before capturing.
+    void setPauseAsync(std::function<bool()> async) {pauseAsync_=std::move(async);}
+    // Called after a LivePatch edit was accepted (a network match sends it to the other players).
+    void setPatchAccepted(std::function<void()> accepted) {patchAccepted_=std::move(accepted);}
     // Optional real renderer evidence, delivered on the UI/render owner.
     // Native opaque replay results remain explicitly limited to opaque depth.
     bool acceptPixelOwnership(markup::PixelOwnership map) {
@@ -133,6 +149,7 @@ public:
         if(!modal||showPreview_||refreshRequested_||refreshShot_||!key_.valid())
             applyDrawing(drawing_.clear());
         if(!routed.consumed)applyDrawing(drawing_.route(e));
+        if(cameraMode_)applyCameraView();
         if(routed.consumed)return true;
         if(!modal)return false;
         if (initialized_) {ContextScope scope;layer_.handleEvent(e);}
@@ -145,9 +162,18 @@ public:
     bool frame(gfx::Device& dev, double dt) {
         pollGpuTimeline(dev);
         pollClip();
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+        autoPair();
+        // Step 1 (enter + capture) has no draw yet, so e2eStep() cannot time it out: watch it here.
+        if(e2e_.on&&e2e_.step==1&&!texture_.valid()&&e2eAge()>30.) {
+            e2eFail(("no MARKUP frame within 30 s; last refusal: "+refusalOrNone()).c_str());
+        }
+#endif
         if (!gate_.blocksGameplayInput()) {
 #if defined(AIVERSE_BRIDGE_ORIGIN)
             bridge_.update({},{}); // drain terminal receipt retries after resume
+            // enter() refused or MARKUP closed again before its frame was captured: report, never hang.
+            if(e2e_.on&&e2e_.step==1)e2eFail(("MARKUP did not stay open; last refusal: "+refusalOrNone()).c_str());
             if(e2e_.on)e2eIdle();
 #endif
             if ((texture_.valid()||previewTexture_.valid()||liveTexture_.valid()) && cleanupPending_) {
@@ -158,12 +184,15 @@ public:
                     if(liveTexture_.valid())dev.destroyTexture(liveTexture_);
                     texture_={};previewTexture_={};liveTexture_={};
                 }
-                else std::fputs("[markup] GPU retirement unavailable; retry after next activation\n",stderr);
+                else refuse("GPU retirement unavailable for the previous MARKUP textures; retry after next activation");
             }
             return false;
         }
+        if (pauseWaiting_) {pollPauseWait();if(pauseWaiting_||gate_.phase()!=markup::PauseGate::Phase::AwaitFrame)return false;}
         ContextScope scope;
         if (!authority_.controllable() || !authority_.paused()) {
+            refuse(!authority_.controllable()?"game no longer controllable (match ended, map loading or screen changed); leaving MARKUP"
+                                             :"game no longer paused by MARKUP; leaving");
             leave();
             // Fail closed rather than route a refused close into gameplay.
             if(gate_.blocksGameplayInput()) {gfx::PassDesc p;dev.beginPass(p);dev.endPass();return true;}
@@ -181,16 +210,36 @@ public:
                 }
                 if (done) {
                     shot_.reset();
-                    if (!ready.valid() || pixels.size()!=std::size_t(ready.width)*ready.height*4 ||
-                        !gate_.frameReady(ready,true)) { leave(); return false; }
+                    if (!ready.valid() || pixels.size()!=std::size_t(ready.width)*ready.height*4) {
+                        // A failed readback (backend refused or lost it) is retried a few frames before giving up.
+                        char why[160];
+                        std::snprintf(why,sizeof why,"frame capture failed (%ux%u, %zu bytes, serial %llu), attempt %d/%d",
+                                      ready.width,ready.height,pixels.size(),(unsigned long long)ready.serial,captureAttempts_,kCaptureAttempts);
+                        refuse(why);
+                        if(captureAttempts_<kCaptureAttempts)return false;   // wantsCapture() asks again next frame
+                        leave(); return false;
+                    }
+                    if (!gate_.frameReady(ready,true)) {
+                        char why[160];
+                        std::snprintf(why,sizeof why,"captured frame refused by the pause gate (epoch %llu vs %llu, serial %llu, phase %d)",
+                                      (unsigned long long)ready.epoch,(unsigned long long)epoch_,(unsigned long long)ready.serial,int(gate_.phase()));
+                        refuse(why); leave(); return false;
+                    }
+                    // Recapture after camera mode: retire the previous frozen frame first.
+                    if (texture_.valid()||previewTexture_.valid()) {
+                        if (!dev.waitForResourceIdle()) { refuse("GPU retirement unavailable before recapture"); leave(); return false; }
+                        if (texture_.valid()) dev.destroyTexture(texture_);
+                        if (previewTexture_.valid()) dev.destroyTexture(previewTexture_);
+                        texture_={};previewTexture_={};previewKey_={};showPreview_=false;
+                    }
                     // Capture is straight RGBA8; screenshot alpha is not UI coverage.
                     for (std::size_t i=3;i<pixels.size();i+=4) pixels[i]=255;
                     gfx::TextureDesc desc;
                     desc.width=int(ready.width);desc.height=int(ready.height);
                     desc.data=pixels.data();desc.label="MARKUP frozen frame";
                     texture_=dev.createTexture(desc);
-                    if (!texture_.valid()) { leave(); return false; }
-                    if (!ensureLayer(dev)) { leave(); return false; }
+                    if (!texture_.valid()) { refuse("frozen frame texture could not be created"); leave(); return false; }
+                    if (!ensureLayer(dev)) { refuse("MARKUP overlay (ImGui layer) failed to initialise"); leave(); return false; }
                     key_=ready;session_.beginFrame(key_);
                     if(sceneContext_ && !markup::validSceneContext(*sceneContext_,key_)) sceneContext_.reset();
                     if(uiCoverage_&&!uiCoverage_->matches(key_))uiCoverage_.reset();
@@ -198,8 +247,14 @@ public:
                     if(postExecution_&&!postExecution_->matches(key_))postExecution_.reset();
                     original_=std::move(pixels);
                 } else if (std::chrono::steady_clock::now()-requested_>std::chrono::seconds(5)) {
+                    refuse("frame capture never completed within 5 s (backend did not deliver the readback)");
                     leave();return false;
                 }
+            } else if (std::chrono::steady_clock::now()-awaitStarted_>std::chrono::seconds(10)) {
+                // No capture could even be scheduled (game frame not reached, clip readback stuck).
+                refuse(clipShot_?"no frame capture scheduled in 10 s: clip readback still pending"
+                                :"no frame capture scheduled in 10 s: paused game frame never reached afterGameFrame");
+                clipShot_.reset();leave();return false;
             }
         }
         if (!gate_.canDraw(epoch_,authority_.paused()) || !texture_.valid()) {
@@ -209,13 +264,18 @@ public:
             return false;
         }
         if(refreshRequested_)return false;
+        // Camera mode: the paused game renders live frames; the bar is drawn after them.
+        if(cameraMode_)return false;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         if(clipIndex_<0){
             bridge_.update(key_,authority_.tick());
+            // "Next edit" pressed last frame: recapture before anything draws over the old frame.
+            if(std::exchange(nextEditRequested_,false)&&nextEdit())return false;
             processPatchAction();
             if(e2e_.on)e2eStep();
         }else bridge_.update({},{});
         if(refreshRequested_)return false;
+        if(!gate_.canDraw(epoch_,authority_.paused())||!key_.valid())return false;   // a new frame is being captured
 #endif
         pollRefresh(dev);
         if(clipSelect_){selectClipFrame(dev,*clipSelect_);clipSelect_.reset();}
@@ -246,6 +306,10 @@ public:
             requestClipFrame(dev);
             return;
         }
+        if (cameraMode_) {
+            if (gate_.canDraw(epoch_,authority_.paused())) drawCameraBar(dev);
+            return;
+        }
         if (gate_.phase()!=markup::PauseGate::Phase::AwaitFrame || shot_ || clipShot_ ||
             !authority_.paused()) return;
         tick_=authority_.tick();
@@ -263,7 +327,7 @@ public:
         postExecution_=authority_.takePostExecution?authority_.takePostExecution():std::nullopt;
         mapIndex_=authority_.mapIndex ? authority_.mapIndex() : std::nullopt;
         auto shot=std::make_shared<Shot>();shot_=shot;
-        requested_=std::chrono::steady_clock::now();
+        requested_=std::chrono::steady_clock::now();++captureAttempts_;
         const auto epoch=epoch_;
         dev.captureNextFrameTagged([shot,epoch](std::uint64_t serial,int w,int h,
                                              std::vector<std::uint8_t> rgba) {
@@ -272,6 +336,10 @@ public:
                 rgba.size()==std::size_t(w)*std::size_t(h)*4) {
                 shot->frame={epoch,serial,std::uint32_t(w),std::uint32_t(h)};
                 shot->pixels=std::move(rgba);
+            } else {
+                // What the backend actually delivered (the refusal below only sees an empty frame).
+                std::fprintf(stderr,"[markup] backend capture rejected: serial %llu, %dx%d, %zu bytes\n",
+                             (unsigned long long)serial,w,h,rgba.size());
             }
             shot->done=true;
         });
@@ -329,6 +397,16 @@ private:
         if(!gesture)return;
         using Phase=MarkupDrawingInput::Phase;
         const auto& g=*gesture;
+        if(cameraMode_) {
+            // One-finger / left drag moves the live camera; screen = normalized point x display.
+            const ImVec2 at(float(cameraRect_.x+g.point.x*cameraRect_.width),float(cameraRect_.y+g.point.y*cameraRect_.height));
+            if(g.phase==Phase::Begin)cameraDrag_=at;
+            else if(g.phase==Phase::Move&&cameraDrag_) {
+                if(authority_.cameraNavigate)(void)authority_.cameraNavigate(at.x-cameraDrag_->x,at.y-cameraDrag_->y,1.f,at.x,at.y);
+                cameraDrag_=at;
+            } else cameraDrag_.reset();
+            return;
+        }
         if(g.phase==Phase::Cancel){
             session_.cancelStroke(g.frame);redactStart_.reset();redactEnd_.reset();return;
         }
@@ -362,9 +440,11 @@ private:
             !std::getenv("AIVERSE_EXIT_AFTER_FRAMES");
     }
     static markup::ViewRect touchButtonRect() {
+        // Right edge, a little above the middle: clear of the game's top HUD (menu buttons).
         const auto insets=platform::safeAreaInsets();
-        return {std::max(0.f,platform::windowWidth()-insets.right-120.f),
-                insets.top+8.f,112,42};
+        const float d=48.f,top=insets.top,bottom=platform::windowHeight()-insets.bottom;
+        return {std::max(0.f,platform::windowWidth()-insets.right-d-10.f),
+                std::max(top+8.f,top+(bottom-top)*.42f-d*.5f),d,d};
     }
     static bool containsTouchButton(float x,float y) {
         return markup::imagePoint(touchButtonRect(),x,y).has_value();
@@ -376,10 +456,19 @@ private:
         const auto r=touchButtonRect();
         const ImVec2 a(float(r.x),float(r.y)),b(float(r.x+r.width),float(r.y+r.height));
         auto* dl=ImGui::GetForegroundDrawList();
-        dl->AddRectFilled(a,b,IM_COL32(32,32,36,225),6);
-        const auto size=ImGui::CalcTextSize("MARKUP");
-        dl->AddText(ImVec2(a.x+(float(r.width)-size.x)*.5f,
-                          a.y+(float(r.height)-size.y)*.5f),IM_COL32_WHITE,"MARKUP");
+        // Translucent round glass button with a pencil (Debug only); the game stays visible beneath it.
+        const ImVec2 m((a.x+b.x)*.5f,(a.y+b.y)*.5f);
+        const float R=float(r.width)*.5f,k=R*.56f;
+        dl->AddCircleFilled(m,R,IM_COL32(18,20,27,92),48);
+        dl->AddCircle(m,R-.5f,IM_COL32(255,255,255,46),48,1.f);
+        // Pencil, tip down-left: body, accent band, tip.
+        const ImVec2 u(.7071f,-.7071f),n(.7071f,.7071f);   // along the pencil / across it
+        const float w=k*.36f;
+        const auto at=[&](float along,float across){return ImVec2(m.x+u.x*along+n.x*across,m.y+u.y*along+n.y*across);};
+        const ImU32 body=IM_COL32(255,255,255,200),accent=IM_COL32(254,111,3,215);
+        dl->AddQuadFilled(at(-k*.45f,-w),at(k*.85f,-w),at(k*.85f,w),at(-k*.45f,w),body);
+        dl->AddQuadFilled(at(k*.85f,-w),at(k*1.15f,-w),at(k*1.15f,w),at(k*.85f,w),accent);
+        dl->AddTriangleFilled(at(-k*.45f,-w),at(-k*.45f,w),at(-k*1.15f,0),body);
         gfx::PassDesc pass;pass.clearColorEnabled=false;pass.clearDepthEnabled=false;
         dev.beginPass(pass);layer_.render();dev.endPass();
     }
@@ -389,20 +478,79 @@ private:
         markup::FrameKey frame;
         std::vector<std::uint8_t> pixels;
     };
+    // Every refusal on the enter/capture path is printed (stderr reaches logcat on Android) and kept for E2E reports.
+    void refuse(const char* why) {
+        if(lastRefusal_!=why)std::fprintf(stderr,"[markup] %s\n",why);
+        lastRefusal_=why;
+    }
+    void armCapture() {captureAttempts_=0;awaitStarted_=std::chrono::steady_clock::now();}
+    std::string refusalOrNone() const {return lastRefusal_.empty()?std::string("none logged"):lastRefusal_;}
+    static constexpr int kCaptureAttempts=3;
+    int captureAttempts_=0;
+    std::chrono::steady_clock::time_point awaitStarted_{};
+    std::string lastRefusal_;
     void enter() {
+        lastRefusal_.clear();
         // Do not compete for the single readback slot with screenshot harnesses.
-        if (texture_.valid()||previewTexture_.valid()||liveTexture_.valid()) {cleanupPending_=true;return;}
-        if (std::getenv("AIVERSE_SCREENSHOT") ||
-            std::getenv("AIVERSE_EXIT_AFTER_FRAMES") || !authority_.controllable ||
-            !authority_.controllable()) return;
+        if (texture_.valid()||previewTexture_.valid()||liveTexture_.valid()) {
+            cleanupPending_=true;
+            refuse("previous MARKUP textures not retired yet; press again after the next frame");return;
+        }
+        if (std::getenv("AIVERSE_SCREENSHOT")) {refuse("disabled: AIVERSE_SCREENSHOT is set");return;}
+        if (std::getenv("AIVERSE_EXIT_AFTER_FRAMES")) {refuse("disabled: AIVERSE_EXIT_AFTER_FRAMES is set");return;}
+        if (!authority_.controllable || !authority_.controllable()) {
+            refuse("game not controllable (loading, menu, replay, city or a network match without MARKUP pause)");return;
+        }
         ++epoch_;
         auto action=gate_.enter(epoch_,true,authority_.paused());
+        if (action==markup::PauseGate::Action::Rejected) {
+            char why[96];std::snprintf(why,sizeof why,"pause gate busy (phase %d)",int(gate_.phase()));
+            refuse(why);return;
+        }
+        armCapture();
+        std::fprintf(stderr,"[markup] entering: epoch %llu, %s\n",(unsigned long long)epoch_,
+                     action==markup::PauseGate::Action::Pause?"pausing the game":"game already paused");
         if (action==markup::PauseGate::Action::Pause) {
-            if (!authority_.setPaused(true)) {gate_.pauseRejected(epoch_);return;}
+            if (!authority_.setPaused(true)) {refuse("the game refused the pause (setPaused failed)");gate_.pauseRejected(epoch_);return;}
+            if (!authority_.paused()&&pauseAsync_&&pauseAsync_()) {
+                // Every player's match runs on to the server's stop tick; frame() finishes entering.
+                pauseWaitStarted_=std::chrono::steady_clock::now();pauseWaiting_=true;
+                authority_.clearInput();
+                return;
+            }
             if (gate_.pauseConfirmed(epoch_,authority_.paused())!=markup::PauseGate::Action::Capture) {
+                refuse("pause requested but the game did not report paused");
                 authority_.setPaused(false);gate_.runtimeReplaced();return;
             }
         }
+        armCapture();
+        finishEnter();
+    }
+    // Waiting for an asynchronous (network) pause: false while the game keeps rendering normally.
+    void pollPauseWait() {
+        if(!pauseWaiting_)return;
+        if(authority_.controllable()&&authority_.paused()) {
+            pauseWaiting_=false;
+            if(gate_.pauseConfirmed(epoch_,true)!=markup::PauseGate::Action::Capture){
+                refuse("network pause reached but the pause gate refused it");
+                authority_.setPaused(false);gate_.runtimeReplaced();return;
+            }
+            armCapture();
+            finishEnter();
+            return;
+        }
+        if(!authority_.controllable()){refuse("network pause cancelled: game no longer controllable");cancelPauseWait();}
+        else if(std::chrono::steady_clock::now()-pauseWaitStarted_>std::chrono::seconds(10)){
+            refuse("network pause cancelled: the server stop tick was not reached in 10 s");cancelPauseWait();
+        }
+    }
+    void cancelPauseWait() {
+        pauseWaiting_=false;
+        authority_.setPaused(false);
+        if(!gate_.pauseRejected(epoch_))gate_.runtimeReplaced();
+        if(authority_.restoreInput)authority_.restoreInput();
+    }
+    void finishEnter() {
         focused_=true;
         applyDrawing(drawing_.clear());
         authority_.clearInput();
@@ -415,14 +563,15 @@ private:
     }
     void leave() {
         if (!gate_.blocksGameplayInput()) return;
+        if (pauseWaiting_) {refuse("closed while waiting for the network pause");cancelPauseWait();return;}   // closed before every player reached the stop tick
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         if(!patchSession_.resumeAllowed()||patchAction_!=PatchAction::None) {
             status_="Resolve the LivePatch preview before resuming.";
-            return;
+            refuse(status_.c_str());return;
         }
         if(patchSessionOpen_) {
             if(patchSession_.close(patchBarrier())!=livepatch::Result::Ok) {
-                status_="LivePatch scope changed; recovery required.";return;
+                status_="LivePatch scope changed; recovery required.";refuse(status_.c_str());return;
             }
             patchSessionOpen_=false;patchUsed_=false;
         }
@@ -430,8 +579,13 @@ private:
         if((authority_.presentationFault&&authority_.presentationFault()) ||
            (authority_.resumeAllowed&&!authority_.resumeAllowed())) {
             status_="Resume blocked: complete recovery or resolve LivePatch transaction.";
-            return;
+            refuse(status_.c_str());return;
         }
+        std::fprintf(stderr,"[markup] leaving: epoch %llu, phase %d%s%s\n",(unsigned long long)epoch_,int(gate_.phase()),
+                     lastRefusal_.empty()?"":", after: ",lastRefusal_.c_str());
+        // The camera goes back to where it was before MARKUP, then the match resumes.
+        if (cameraHome_) {(void)cameraHome_();cameraHome_={};}
+        cameraBack_={};cameraMode_=false;cameraDrag_.reset();
         const auto action=gate_.leave(epoch_,authority_.paused());
         if (action==markup::PauseGate::Action::Resume) {
             if (!authority_.setPaused(false) || !gate_.resumeConfirmed(epoch_,authority_.paused())) {
@@ -459,7 +613,7 @@ private:
         if(localProposal_&&patchSession_.phase()==livepatch::Phase::Idle){
             (void)history_.outcome(localProposal_->envelope.patchId,markup::EditOutcome::Rejected);localProposal_.reset();
         }
-        editTarget_.clear();fieldEdits_.clear();editSchema_.reset();editRemove_=false;
+        editTarget_.clear();fieldEdits_.clear();editSchema_.reset();editRemove_=false;editsThisPause_=0;nextEditRequested_=false;
 #endif
     }
 #if defined(AIVERSE_BRIDGE_ORIGIN)
@@ -669,6 +823,7 @@ private:
                 const bool local=localProposal(patchActionId_);
                 resolveProposal(patchActionId_,"accepted");
                 status_=local?"Edit accepted in running build (recorded in the replay at this tick).":"Patch accepted in running build.";
+                if(patchAccepted_)patchAccepted_();   // network match: the edit goes to every player (Stage 50)
             } else status_="Accept refused; preview retained.";
         } else if(action==PatchAction::Rollback) {
             if(patchSession_.rollback(barrier,patchActionId_)==R::Ok) {
@@ -741,16 +896,24 @@ private:
             *text+="\nSupported live correction: Material; target material:TYPE:CHOICE:INDEX; payload UTF-8 JSON with exact publication/version strings, baseColor (linear RGB), roughness and metallic in [0,1]. Shared appearance, not a per-entity edit.\n";
             *text+="Supported texture correction: Texture; same material target; payload {publication,version,graph}. Texture Graph v1, size <=512, <=32 procedural nodes, outputs color, normal, metallicRoughness, ao, emissive. No external files or custom kernels. CPU/GPU Auto; supported procedural graphs can use CPU generation when resident GPU compute is unavailable.\n";
             *text+="Ready-made textures: Kind Texture, same target and exact publication/version; LPIMG1 binary packet via tools/agent_bridge/pack_texture.py, outer payload_base64. Opaque PBR only; PNG (JPEG for color/emissive), equal square 8..1024, 8 MiB encoded and 4 Mi texels aggregate. See docs/livepatch.md.\n";
-            *text+="ShaderGraph correction: Kind ShaderGraph; same material target and exact publication/version; payload {publication,version,graph}; material-domain Shader Graph v1, <=48 nodes, <=4 base texture samples, fragment outputs color, roughness, metallic, occlusion, emission, normal. Existing opaque PBR or compatible graph only; no external texture dependencies, vertex outputs or custom shader source. See docs/livepatch.md.\n";
-            *text+="PRISMA correction: Kind PresentationSettings; target prisma:PUBLICATION from current primary-camera encoded effects. Exact JSON {publication,version,effect,values}; values is a nonempty partial map of absolute catalog numeric/RGB fields from that effect. No enable/disable, HDR mode, resource paths, history, shader graph or camera edits. Zero AO/SSR intensity not accepted in this stage. Exposure is colorGrade exposure in stops, not automatic metering. Preview requires that the edited pass encodes.\n";
+            *text+="ShaderGraph correction: Kind ShaderGraph; same material target and exact publication/version; payload {publication,version,graph}; material-domain Shader Graph v1, <=48 nodes, <=4 base texture samples, fragment outputs color, roughness, metallic, occlusion, emission, normal. Existing opaque PBR or compatible graph only; no external texture dependencies or vertex outputs. Custom code: node {\"op\":\"expression\",\"inputs\":[up to 4 node ids],\"expr\":\"...\"} with inputs a b c d, pi, time, + - * /, swizzles .x/.rgba, functions sin cos tan abs sign floor ceil fract sqrt exp exp2 log log2 normalize saturate length dot min max step pow mod atan2 mix clamp smoothstep vec4(); compiled for every backend. See docs/livepatch.md.\n";
+            *text+="PRISMA correction: Kind PresentationSettings; target prisma:PUBLICATION from current primary-camera encoded effects. Exact JSON {publication,version,effect,values}; values is a nonempty partial map of absolute catalog numeric/RGB fields from that effect. Enable/disable/add/remove go through prisma-stack, not here; no HDR mode, resource paths, history, shader graph or camera edits. Zero AO/SSR intensity not accepted in this stage. Exposure is colorGrade exposure in stops, not automatic metering. Preview requires that the edited pass encodes.\n";
+            *text+="PRISMA stack: Kind PresentationSettings, prisma-stack:PUBLICATION, exact JSON {publication,version,effects}. effects maps a catalog effect id to true (enable; add with defaults when absent), false (disable, stays in the stack), null (remove) or an object of values (add or replace, strict catalog parse). Only ids from 'PRISMA effects that can be added' may be added; the post graph, external upscaler and ray-traced reflections can only be disabled/removed. Order is the fixed physical pipeline order; for a custom order replace the frame compositor through prisma-graph. Preview verifies a rendered frame of this view with the new stack; per-effect encoded tells whether each pass actually ran.\n";
             *text+="PRISMA HDR output: Kind PresentationSettings, prisma-output:PUBLICATION, exact JSON {publication,version,values}. Partial values: toneMapping boolean (existing ACES-like operator), manualExposure boolean and manualEV [-12,12] stops only when manualAvailable=true. manualEV requires effective manual mode. Requires encoded HDR composite and exposure pass if edited.\n";
-            *text+="PRISMA post graph: Kind PresentationSettings, prisma-graph:PUBLICATION, exact JSON {publication,version,shaderGraph} or {publication,version,compositor}, at most 64 KiB. shaderGraph replaces the listed encoded postfx Shader Graph effect (domain postfx, <=64 nodes, <=4 already resident textures, color output); compositor replaces the listed fully encoded frame compositor (existing compositor schema, <=12 passes, only cameraInputs already listed). No adding/removing effects or compositor, new texture paths or camera dependencies. Candidate pipelines are built before publish; preview verifies the exact new graph or full compositor pass count encodes.\n";
+            *text+="PRISMA post graph: Kind PresentationSettings, prisma-graph:PUBLICATION, exact JSON {publication,version,shaderGraph} or {publication,version,compositor}, at most 64 KiB. shaderGraph replaces the listed encoded postfx Shader Graph effect (domain postfx, <=64 nodes, <=4 already resident textures, color output); compositor replaces the listed fully encoded frame compositor (existing compositor schema, <=12 passes, only cameraInputs already listed). No adding/removing the compositor (effects: prisma-stack), new texture paths or camera dependencies. Candidate pipelines are built before publish; preview verifies the exact new graph or full compositor pass count encodes.\n";
             *text+="PRISMA HDR format: Kind PresentationSettings, prisma-hdr:PUBLICATION, exact JSON {publication,version,mode}; mode on/off/auto. Only listed compatible fixed-resolution views, alternate color preflight and verified actual format/composite required. HDR-only exposure is omitted in SDR. Resize/quality changes or fallback do not verify; external HDR environment override, temporal/upscale/compositor and unsupported effects excluded.\n";
             *text+="SPECTRAFX correction: Kind Effect; target effect:ID from active CPU billboard list or gpu-effect:PUBLICATION from dedicated GPU/twin or shared GPU source list; JSON {publication,version,tint,size}, exact decimal-string identity, absolute RGBA multipliers [0,1] and size [0.25,4]. Whole eligible effect, render-only, not emission or simulation; shared plain GPU billboard sources supported; graph GPU/CPU-owned procedural, expanded and compatible custom-material sources are listed with sizeFixed=true (size must equal 1, exact particle count unknown). No crystals, trails, lights or meshes. Gas volumes and eligible coupled gas/particle pairs: target volume-effect:PUBLICATION from volume list; same payload, size must equal 1, one optical tint/opacity applied to both contributions of a coupled pair; no grid, particle or coupling changes. Independent volumetric particle graphs: volume-particle-effect:PUBLICATION, same payload, size=1, optical tint/opacity only. See docs/livepatch.md.\n";
             *text+="Emission: Kind Effect, emission-effect:PUBLICATION, exact JSON {publication,version,burstsPerSecond,particleLifetime,particleSpeed}. Absolute rate [0,120], lifetime [.01,60] seconds, speed [0,500]. Future births only; unchanged paused image, no graph/VM replacement or existing particle change.\n";
             *text+="Scheduler spawn: Kind Effect, spawn-effect:PUBLICATION, exact JSON {publication,version,particlesPerSecond,particlesPerMeter,particleLifetime,particleSpeed,spread}. Both rates [0,100000] particles (not bursts), lifetime (0,3600] seconds, speed [0,10000], spread [0,1]. Future births only, same paused-frame rule. Startup burst, seed, caps and current pose unchanged.\n";
             *text+="Program migration: Kind Effect, program-effect:PUBLICATION, exact JSON {publication,version,program}. Program is bounded validated particleProgram v1 Spawn/Update only; cannot introduce parameter lanes. Up to four retained private generations per eligible CPU/GPU-owned source, no raw shader or graph resource paths. ParticleProgram expressions support bounded {curve:[[t,value],...],t:expression} with 2..8 ordered normalized keys; default input ageNormalized. Curves can drive size, velocity components and tint, within GPU VM budgets. New births only; old particles retain old VM. One source appearance applies to all retained generations; each must draw or have a published empty stream before optical preview verification. Paused program-edit image unchanged; rollback before the next normal presentation frame.\n";
             *text+="Graph migration: Kind Effect, graph-effect:PUBLICATION, exact JSON {publication,version,graph,overrides}. Full v1/v2 graph, max 16 KiB plus 4 KiB overrides; GPU-compatible single emitter only; deterministic legacy sizeOverLife/color/drag curves supported without collision or random ranges. Existing names/slots retained, bounds may widen, new declared lanes get defaults; Data Interfaces unchanged. No external resources, collision, volume or unsupported GPU modules. If graphIsBase=true the listed graph is authoring reference; currentProgram is authoritative. New births only; rollback before normal frame.\n";
+            *text+="New types from scratch: Kind Logic, target types, exact JSON {\"add\":{\"<new id>\":{<rules type block with its view block: shape or model, scale, materials...>}},\"spawn\":[{\"type\",\"owner\",\"x\",\"z\"}]} (spawn optional, <=16 types, <=64 spawns, <=256 KiB). New ids only, appended after the listed ones; existing types are edited with look:/model:/rules. The match reopens at the same paused tick with the extended rules (state hash checked), then the spawns are recorded as object edits; rollback reopens the previous rules. A new type's model can be uploaded first with Kind Model or reference a project file. See docs/livepatch.md Stage 46.\n";
+            *text+="Entity effects: Kind Effect, target fx-entities, exact JSON {version,spectraFx}: version = the listed layer version (decimal string), spectraFx = a docs/spectrafx-entity-effects.md block {entities:{SELECTOR:{attach:[...],on:{...}}}} or null to clear. The layer is read after rules and map: a selector's attach list replaces the inherited one (attach:[] removes), on cues replace or switch off (null). Selectors: *, unit, structure, projectile, type:ID, player:N, weapon:ID, ability:ID. Effect names must resolve to fx/gpu/NAME.gpu.json or fx/NAME.json (upload new files first with Kind Asset). Presentation only; attachments restart quietly (no spawned cues); particles move after Resume.\n";
+            *text+="Game logic correction: Kind Logic. Targets: rules (rules tuning JSON), native:ID (module config JSON), lua:ID (the module's Lua twin: payload = the whole native/[MODULE/]ID.twin.lua source, deterministic simulation Lua, or static for the C++ hooks again), code:ID (desktop Debug hot reload only). A lua:ID edit is the preview form and owes a C++ port once accepted: make the same change in the module's C++, record one project patch with that C++ and native/[MODULE/]ID.twin.lua holding exactly the accepted bytes, build, and mark it carried_over with the passing aiverse_headless --lua-twin-parity report of that build (carry_over.py --parity-cmd; Stage 45). On builds that cannot load code offer options preview,relaunch. Effects of logic show after Resume. See docs/livepatch.md Stage 39.\n";
+            if(authority_.logicContext)*text+=authority_.logicContext();
+            *text+="Look correction: Kind Material, target look:TYPE_ID; payload {\"set\":{KEY:VALUE},\"remove\":[KEY]} over the type view authoring keys shape (built-in procedural shape), scale, color, materials ({\"*\":NAME} or {SLOT:NAME|{...}} with NAME from materials.json), assign (node glob -> material), variant, team, offset, yaw, height, forward, fit, center. Whole type, reloaded through the appearance hot-reload; a failed stage keeps the old look. One object only: target entity-look:INDEX:GEN, payload {type,variant,scale,materials:{SLOT|\"*\":NAME|null}} (NAME from materials.json; null clears).\n";
+            *text+="Object correction: Kind Object, target entity:INDEX:GEN (or world for spawn); payload {\"ops\":[...]}, at most 16 ops, all or nothing: set {component,field,value} for listed fields (Unit.type, Owner.player, Transform.pos, Unit.hp, ...), remove (entity), spawn {type,owner,point} on world; any registered persistent ECS component: add-component {component[,value|hex]}, set-component {component, slots {INDEX:INT} | value [INT...] | hex}, remove-component {component}. Slots are the component's io(Archive) primitives in order (Fixed = raw integer, 8-byte slots signed); keep the slot shape, use hex to change container lengths. Values must re-encode identically and pass the persistent ECS validators.\n";
+            *text+="UI correction: Kind Ui, target ui:NAME (':' separates folders: ui:hud.rml, ui:screens:shop.rml, ui:hud:score.rml); payload = the whole new UTF-8 text of that RML, RCSS or document-loaded Lua file, at most 256 KiB (not ui/main.lua). Documents reload in place; rollback restores the previous text. Running instance only: record the file change with livepatch_record_project_patch.\n";
         }
 #endif
         // Scrub developer-listed terms, absolute local paths and e-mail
@@ -908,34 +1071,51 @@ private:
         }
         fs::remove_all(temp,ec);return false;
     }
-    static void stroke(ImDrawList* dl,const markup::Stroke& s,ImVec2 origin,ImVec2 size) {
+    // Overlay presentation only; exported images keep the shared rasterizer.
+    static constexpr ImU32 Accent=IM_COL32(254,111,3,255);
+    static void stroke(ImDrawList* dl,const markup::Stroke& s,ImVec2 origin,ImVec2 size,int number=0) {
         if (s.points.empty()) return;
         const auto map=[&](markup::Point p){return ImVec2(origin.x+p.x*size.x,origin.y+p.y*size.y);};
         const auto a=map(s.points.front()),b=map(s.points.back());
-        constexpr ImU32 color=IM_COL32(255,66,66,255);
-        if (s.tool==markup::Tool::Pen) {
-            for (std::size_t i=1;i<s.points.size();++i)
-                dl->AddLine(map(s.points[i-1]),map(s.points[i]),color,3.f);
-        } else if (s.tool==markup::Tool::Rectangle) {
-            dl->AddRect(ImVec2(std::min(a.x,b.x),std::min(a.y,b.y)),
-                        ImVec2(std::max(a.x,b.x),std::max(a.y,b.y)),color,0,0,3.f);
-        } else if (s.tool==markup::Tool::Ellipse) {
-            const ImVec2 center((a.x+b.x)*.5f,(a.y+b.y)*.5f);
-            const float rx=std::abs(a.x-b.x)*.5f,ry=std::abs(a.y-b.y)*.5f;
-            ImVec2 last(center.x+rx,center.y);
-            for (int i=1;i<=48;++i) {
-                const float t=6.283185307f*float(i)/48.f;
-                const ImVec2 next(center.x+rx*std::cos(t),center.y+ry*std::sin(t));
-                dl->AddLine(last,next,color,3.f);last=next;
+        const float w=ImGui::GetFontSize()*.17f;
+        // Two passes: soft glow, then the crisp accent line.
+        for (int pass=0;pass<2;++pass) {
+            const ImU32 color=pass?Accent:IM_COL32(254,111,3,70);
+            const float t=pass?w:w*3.2f;
+            if (s.tool==markup::Tool::Pen) {
+                for (std::size_t i=1;i<s.points.size();++i)
+                    dl->AddLine(map(s.points[i-1]),map(s.points[i]),color,t);
+            } else if (s.tool==markup::Tool::Rectangle) {
+                const ImVec2 lo(std::min(a.x,b.x),std::min(a.y,b.y)),hi(std::max(a.x,b.x),std::max(a.y,b.y));
+                if(!pass)dl->AddRectFilled(lo,hi,IM_COL32(254,111,3,26),w*2.5f);
+                dl->AddRect(lo,hi,color,w*2.5f,0,t);
+            } else if (s.tool==markup::Tool::Ellipse) {
+                const ImVec2 center((a.x+b.x)*.5f,(a.y+b.y)*.5f);
+                const ImVec2 r(std::abs(a.x-b.x)*.5f,std::abs(a.y-b.y)*.5f);
+                if(!pass)dl->AddEllipseFilled(center,r,IM_COL32(254,111,3,26),0,64);
+                dl->AddEllipse(center,r,color,0,64,t);
+            } else {
+                const float dx=b.x-a.x,dy=b.y-a.y,len=std::hypot(dx,dy);
+                if (len>1.f) {
+                    const float ux=dx/len,uy=dy/len,head=w*5.f;
+                    const ImVec2 base(b.x-head*ux,b.y-head*uy);
+                    dl->AddLine(a,base,color,t);
+                    dl->AddTriangleFilled(b,ImVec2(base.x+head*.45f*uy,base.y-head*.45f*ux),
+                        ImVec2(base.x-head*.45f*uy,base.y+head*.45f*ux),color);
+                }
             }
-        } else {
-            dl->AddLine(a,b,color,3.f);
-            const float dx=b.x-a.x,dy=b.y-a.y,len=std::hypot(dx,dy);
-            if (len>1.f) {
-                const float ux=dx/len,uy=dy/len;
-                dl->AddTriangleFilled(b,ImVec2(b.x-14*ux+6*uy,b.y-14*uy-6*ux),
-                    ImVec2(b.x-14*ux-6*uy,b.y-14*uy+6*ux),color);
-            }
+        }
+        if (number>0) {
+            // Numbered badge at the mark's top-left corner (the agent text numbers regions the same way).
+            const ImVec2 at=s.tool==markup::Tool::Rectangle||s.tool==markup::Tool::Ellipse?
+                ImVec2(std::min(a.x,b.x),std::min(a.y,b.y)):a;
+            const float r=ImGui::GetFontSize()*.62f;
+            dl->AddCircleFilled(ImVec2(at.x+1,at.y+2),r+1,IM_COL32(0,0,0,110));
+            dl->AddCircleFilled(at,r+1.5f,IM_COL32_WHITE);
+            dl->AddCircleFilled(at,r,Accent);
+            char label[16];std::snprintf(label,sizeof label,"%d",number);
+            const auto ts=ImGui::CalcTextSize(label);
+            dl->AddText(ImVec2(at.x-ts.x*.5f,at.y-ts.y*.5f),IM_COL32_WHITE,label);
         }
     }
 #if defined(AIVERSE_BRIDGE_ORIGIN)
@@ -1051,8 +1231,16 @@ private:
         const auto& logic=state["logic"];
         if(logic.isObject()) {
             const auto label=historyLabel(logic.getStr("state"),{"pending","live_data","live_module","live_module_static",
-                "preview_only","hot_relaunch_required","relaunched","rejected","rolled_back","failed"});
+                "live_twin","live_twin_static","preview_only","hot_relaunch_required","relaunched","rejected","rolled_back","failed"});
             ImGui::TextWrapped("Logic: %s",label.c_str());
+            if(label=="live_twin") {
+                // The Lua twin runs now; the C++ stays the source and is owed the same edit.
+                const auto port=historyLabel(logic.getStr("cpp_port"),{"required","recorded","committed","in_build","refused"});
+                ImGui::TextWrapped("C++ port: %s",port.c_str());
+                const auto& tp=logic["twin_parity"];
+                if(tp.isObject()&&tp.getBool("ok")&&tp["ticks"].isNumber())
+                    ImGui::Text("Lua twin = C++ for %lld ticks",static_cast<long long>(tp.getInt("ticks")));
+            }
             if(label=="live_module"&&logic.getInt("version",0)>0)
                 ImGui::Text("Module version: %lld",static_cast<long long>(logic.getInt("version")));
             if(logic.getBool("previous_kept"))ImGui::TextUnformatted("Previous module retained.");
@@ -1089,13 +1277,108 @@ private:
     // -> mark the frame and write a comment -> Send to Agent -> wait for the agent's proposal -> Preview
     // -> Accept after the verified refreshed frame -> wait for the receipt. Logs states only ("[markup-e2e]").
     struct E2E {
-        bool on=false;
+        bool on=false,resume=false;
         int step=0,frames=0;
         std::chrono::steady_clock::time_point t{};
     } e2e_;
     void e2eLog(const char* what,const std::string& detail={}) {
         std::fprintf(stderr,"[markup-e2e] step %d: %s%s%s\n",e2e_.step,what,detail.empty()?"":": ",detail.c_str());
     }
+    // Pairing without typing a code (docs/agent-bridge.md "Pairing without typing a code", user 2026-12-13).
+    // A launcher that installs or starts this Debug build hands over a single-use code: the environment
+    // variable AIVERSE_BRIDGE_PAIR_CODE (desktop) or <user data>/agent-bridge/pair-code (phones: written into
+    // the app's private storage by run_bridge.py pair --android; line 1 code, optional line 2 origin).
+    // The code is consumed at once. The device session is kept in <user data>/agent-bridge/device.json
+    // (private storage, Debug builds only) and restored on the next launch until it expires or the bridge
+    // answers 401; then it is forgotten. Manual Pair stays as the fallback. Nothing opens without a token.
+    static std::filesystem::path bridgeDir() {
+        const auto root=platform::userDataDir();
+        return root.empty()?std::filesystem::path{}:std::filesystem::path(root)/"agent-bridge";
+    }
+    static std::string trimLine(std::string v) {
+        while(!v.empty()&&(v.back()=='\r'||v.back()=='\n'||v.back()==' '))v.pop_back();
+        std::size_t i=0;while(i<v.size()&&v[i]==' ')++i;
+        return v.substr(i);
+    }
+    void autoPair() {
+        if(!autoPairChecked_) {
+            autoPairChecked_=true;
+            std::string code,origin;
+            if(const char* o=std::getenv("AIVERSE_BRIDGE_ORIGIN_E2E");o&&*o)origin=o;
+            if(const char* c=std::getenv("AIVERSE_BRIDGE_PAIR_CODE");c&&*c) {
+                code=c;
+#if defined(_WIN32)
+                _putenv_s("AIVERSE_BRIDGE_PAIR_CODE","");
+#else
+                unsetenv("AIVERSE_BRIDGE_PAIR_CODE");
+#endif
+            }
+            const auto dir=bridgeDir();
+            if(!dir.empty()) {
+                std::error_code ec;
+                const auto file=dir/"pair-code";
+                if(std::filesystem::exists(file,ec)) {
+                    std::ifstream in(file);std::string line;
+                    if(std::getline(in,line)&&code.empty())code=trimLine(line);
+                    if(std::getline(in,line)&&!trimLine(line).empty())origin=trimLine(line);
+                    in.close();std::filesystem::remove(file,ec);   // single use, never kept
+                }
+            }
+            if(!origin.empty()&&!bridge_.setOrigin(origin))std::fputs("[markup] launch origin refused (https://host[:port] only)\n",stderr);
+            if(!code.empty()) {
+                autoPairing_=bridge_.pair(code);
+                std::fputs(autoPairing_?"[markup] pairing with the bridge using the launch code\n"
+                                       :"[markup] launch pairing code refused (format); pair manually\n",stderr);
+            } else restoreDevice();
+        }
+        if(bridge_.takeAuthRejected()) {
+            std::fputs("[markup] the bridge no longer knows this device; saved session forgotten, pair again\n",stderr);
+            forgetDevice();bridge_.disconnect();
+        }
+        if(bridge_.paired()&&bridge_.deviceToken()!=savedToken_)saveDevice();
+    }
+    void restoreDevice() {
+        const auto dir=bridgeDir();
+        if(dir.empty())return;
+        std::error_code ec;
+        if(!std::filesystem::exists(dir/"device.json",ec))return;
+        try {
+            std::ifstream in(dir/"device.json");
+            const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+            const Json j=Json::parse(text);
+            const auto expires=j.getInt("expires",0);
+            if(j.getStr("build")!=AIVERSE_BRIDGE_BUILD||j.getStr("project")!=AIVERSE_BRIDGE_PROJECT||
+               expires<=std::int64_t(std::time(nullptr))+60){forgetDevice();return;}
+            const auto origin=j.getStr("origin");
+            if((origin!=bridge_.origin()&&!bridge_.setOrigin(origin))||
+               !bridge_.restore(j.getStr("session"),j.getStr("token"),expires)){forgetDevice();return;}
+            savedToken_=bridge_.deviceToken();
+            std::fputs("[markup] bridge session restored from the last launch\n",stderr);
+        } catch(const std::exception&) {forgetDevice();}
+    }
+    void saveDevice() {
+        savedToken_=bridge_.deviceToken();
+        const auto dir=bridgeDir();
+        if(dir.empty())return;
+        std::error_code ec;
+        std::filesystem::create_directories(dir,ec);
+        Json j=Json::object();
+        j.set("origin",Json::string(bridge_.origin()));j.set("session",Json::string(bridge_.session()));
+        j.set("token",Json::string(bridge_.deviceToken()));j.set("expires",Json::number(std::int64_t(bridge_.expires())));
+        j.set("build",Json::string(AIVERSE_BRIDGE_BUILD));j.set("project",Json::string(AIVERSE_BRIDGE_PROJECT));
+        const auto file=dir/"device.json";
+        {std::ofstream out(file,std::ios::trunc);out<<j.dump(0);}
+        std::filesystem::permissions(file,std::filesystem::perms::owner_read|std::filesystem::perms::owner_write,
+                                     std::filesystem::perm_options::replace,ec);
+    }
+    void forgetDevice() {
+        savedToken_.clear();
+        const auto dir=bridgeDir();
+        std::error_code ec;
+        if(!dir.empty())std::filesystem::remove(dir/"device.json",ec);
+    }
+    bool autoPairChecked_=false,autoPairing_=false;
+    std::string savedToken_;
     void e2eNext(int step,const char* what,const std::string& detail={}) {
         e2e_.step=step;e2e_.t=std::chrono::steady_clock::now();e2eLog(what,detail);
     }
@@ -1119,10 +1402,12 @@ private:
         const double age=e2eAge();
         const double limit=e2e_.step==6?420.:240.;
         if(e2e_.step>0&&e2e_.step<11&&age>limit){e2eFail("timeout");return;}
+        if(e2e_.step==11&&age>limit){e2e_.on=false;return;}
         switch(e2e_.step) {
         case 1:
             if(!key_.valid()||!texture_.valid())return;
             if(bridge_.paired()){e2eNext(3,"captured; already paired");return;}
+            if(autoPairing_&&bridge_.busy()){e2eNext(2,"captured frame; launch-code pairing in flight");return;}
             // Acceptance over USB (adb reverse) when the phone is not on the computer's LAN: same TLS/CA.
             if(const char* o=std::getenv("AIVERSE_BRIDGE_ORIGIN_E2E");o&&*o&&!bridge_.setOrigin(o)){e2eFail("bad origin override");return;}
             if(const char* c=std::getenv("AIVERSE_BRIDGE_PAIR_CODE");c&&*c) {
@@ -1143,7 +1428,12 @@ private:
         case 3: {
             const bool ok=session_.beginStroke(key_,markup::Tool::Rectangle,{.04f,.08f})&&
                 session_.appendPoint(key_,{.96f,.92f})&&session_.finishStroke(key_);
-            std::snprintf(comment_.data(),comment_.size(),"%s",
+            const char* comment=std::getenv("AIVERSE_MARKUP_E2E_COMMENT");   // optional task text for the agent
+            if(editsThisPause_>0) {   // AIVERSE_MARKUP_E2E_COMMENT_2, _3, ... for the next edits on the same pause
+                const std::string key="AIVERSE_MARKUP_E2E_COMMENT_"+std::to_string(editsThisPause_+1);
+                if(const char* c=std::getenv(key.c_str());c&&*c)comment=c;
+            }
+            std::snprintf(comment_.data(),comment_.size(),"%s",comment&&*comment?comment:
                 "E2E check: the marked units look too dark. Make their material brighter.");
             if(!ok){e2eFail("mark refused");return;}
             e2eNext(4,"frame marked and comment written");
@@ -1175,13 +1465,44 @@ private:
         case 9:
             if(age<8)return;
             if(!patchSession_.staged()){e2eFail("preview lost");return;}
+            if(std::getenv("AIVERSE_MARKUP_E2E_ROLLBACK")) {   // optional: check the exact rollback instead
+                patchAction_=PatchAction::Rollback;patchActionId_=patchSession_.staged()->patchId;
+                e2eNext(20,"Rollback patch pressed");
+                return;
+            }
             patchAction_=PatchAction::Accept;patchActionId_=patchSession_.staged()->patchId;
             e2eNext(10,"Accept patch pressed");
             return;
+        case 20:
+            if(patchSession_.phase()==livepatch::Phase::Idle&&!refreshRequested_&&!refreshShot_&&age>=8)
+                e2eNext(21,"rolled back; original frame refreshed","DONE");
+            return;
         case 10:
             if(patchSession_.phase()==livepatch::Phase::Idle&&!bridge_.receiptPending()&&!bridge_.busy()&&
-               bridge_.status().find("recorded on the bridge")!=std::string::npos)
+               bridge_.status().find("recorded on the bridge")!=std::string::npos) {
+                // Optional AIVERSE_MARKUP_E2E_PATCHES=N: N agent edits one after another on the same pause.
+                int patches=1;
+                if(const char* n=std::getenv("AIVERSE_MARKUP_E2E_PATCHES"))patches=std::clamp(std::atoi(n),1,32);
+                if(editsThisPause_+1<patches) {
+                    if(age<4)return;
+                    if(!nextEdit()){e2eFail("next edit refused");return;}
+                    e2eNext(13,"accepted; next edit on the same pause",std::to_string(editsThisPause_+1)+"/"+std::to_string(patches));
+                    return;
+                }
                 e2eNext(11,"accepted; receipt recorded on the bridge","DONE");
+            }
+            return;
+        case 13:
+            if(key_.valid()&&texture_.valid()&&gate_.canDraw(epoch_,authority_.paused()))
+                e2eNext(3,"new frame captured on the same pause");
+            else if(age>30)e2eFail("next frame not captured");
+            return;
+        case 11:
+            // Optional (AIVERSE_MARKUP_E2E_RESUME=1): leave MARKUP like the Resume button, so the accepted change
+            // is seen in the running game (simulation logic, future births, UI behaviour).
+            if(!std::getenv("AIVERSE_MARKUP_E2E_RESUME")||age<6)return;
+            e2e_.resume=true;   // pressed at the same point of the frame as the Resume button
+            e2eNext(12,"Resume pressed after accept");
             return;
         default:return;
         }
@@ -1221,9 +1542,9 @@ private:
             // Primary action: a full-width button above everything else.
             const bool canSend=!bridge_.busy()&&!patchUsed_&&patchSession_.resumeAllowed()&&
                                !bridge_.receiptPending()&&!bridge_.proposalReady();
-            ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.16f,.45f,.85f,1));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.22f,.52f,.92f,1));
-            ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.12f,.38f,.75f,1));
+            ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.996f,.435f,.012f,1));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(1.f,.53f,.17f,1));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.85f,.37f,0,1));
             if(!canSend)ImGui::BeginDisabled();
             const bool send=ImGui::Button(bridge_.lastFeedback().empty()?"Send to Agent":"Send again (new feedback)",
                                           ImVec2(-1,platform::isTouchDevice()?56.f:34.f));
@@ -1244,6 +1565,10 @@ private:
                     ImGui::TextWrapped("Proposal: %s",bridge_.proposalDescription().c_str());
                     const bool choice=!bridge_.proposalOptions().empty();
                     if(!choice)ImGui::TextUnformatted("Agent proposal; preview while paused before accepting.");
+                    else if(bridge_.proposalEnvelope()&&bridge_.proposalEnvelope()->target.rfind("lua:",0)==0)
+                        ImGui::TextWrapped("Logic edit through the module's Lua twin: this build cannot load code. Check it "
+                            "now on this paused frame (the effect shows after Resume; the C++ change comes with the next "
+                            "build), or rebuild with the C++ change and check from this same tick.");
                     else ImGui::TextWrapped("Logic edit: this build cannot load code. Check its data equivalent now "
                         "(preview, never saved), or rebuild with the C++ change and check from this same tick.");
                     if((!choice||bridge_.offers("preview"))&&!refreshShot_&&!refreshRequested_&&
@@ -1268,7 +1593,7 @@ private:
                 }
                 if(patchSession_.phase()==livepatch::Phase::Preview&&patchSession_.staged()) {
                     ImGui::TextUnformatted("LivePatch preview active. Game remains paused.");
-                    if(patchSession_.staged()->target.starts_with("emission-effect:")||patchSession_.staged()->target.starts_with("spawn-effect:")||patchSession_.staged()->target.starts_with("program-effect:")||patchSession_.staged()->target.starts_with("graph-effect:"))
+                    if(patchSession_.staged()->target.starts_with("emission-effect:")||patchSession_.staged()->target.starts_with("spawn-effect:")||patchSession_.staged()->target.starts_with("program-effect:")||patchSession_.staged()->target.starts_with("graph-effect:")||patchSession_.staged()->target=="fx-entities")
                         ImGui::TextWrapped("Future births only. Paused frame is unchanged; accept and resume to see emission changes.");
                     if(patchPreviewCaptured_&&!refreshRequested_&&!refreshShot_&&ImGui::Button("Accept patch")) {
                         patchAction_=PatchAction::Accept;patchActionId_=patchSession_.staged()->patchId;
@@ -1279,14 +1604,19 @@ private:
                 }
                 if(patchSession_.phase()==livepatch::Phase::RecoveryRequired)
                     ImGui::TextUnformatted("Recovery required; resume blocked.");
-                if(patchUsed_&&patchSession_.resumeAllowed())
-                    ImGui::TextUnformatted("Capture a new MARKUP frame for another patch.");
+                if(patchUsed_&&patchSession_.resumeAllowed()) {
+                    const bool can=nextEditAllowed();
+                    if(!can)ImGui::BeginDisabled();
+                    if(ImGui::Button("Next edit (stay paused)"))nextEditRequested_=true;
+                    if(!can)ImGui::EndDisabled();
+                    ImGui::TextWrapped("Edits on this pause: %d. The next one starts from the frame with them applied.",editsThisPause_+1);
+                }
                 if(bridge_.receiptPending())ImGui::TextUnformatted("Local result awaiting server receipt.");
                 if(patchSession_.phase()==livepatch::Phase::Idle&&!patchUsed_&&!bridge_.proposalReady()&&
                    !refreshShot_&&!refreshRequested_)
                     drawObjectEditor(active,textMin,textMax);
                 drawHistory();
-            if(ImGui::Button("Disconnect")&&!bridge_.busy()&&!bridge_.receiptPending()&&!patchSessionOpen_)bridge_.disconnect();
+            if(ImGui::Button("Disconnect")&&!bridge_.busy()&&!bridge_.receiptPending()&&!patchSessionOpen_){forgetDevice();bridge_.disconnect();}
         }
         ImGui::TextWrapped("%s",bridge_.status().c_str());
         if(!bridge_.hint().empty()) {
@@ -1296,161 +1626,657 @@ private:
         }
     }
 #endif
-    void draw() {
-        const auto display=ImGui::GetIO().DisplaySize;
-        ImGui::SetNextWindowPos(ImVec2(0,0));
-        ImGui::SetNextWindowSize(display);
-        ImGui::Begin("MARKUP##debug",nullptr,ImGuiWindowFlags_NoDecoration|
-            ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings);
-        ImGui::TextUnformatted("MARKUP | PAUSED");
-        ImGui::TextUnformatted(opaqueReadback_?"GPU opaque ownership: pending":
-            pixelOwnership_?"GPU opaque ownership: available (not final colour)":
-            "GPU opaque ownership: unavailable; projected candidates only");
-        ImGui::TextUnformatted(reactiveCoverage_&&reactiveCoverage_->available(key_)?
-            "PRISMA reactive mask: available (weights, not IDs)":
-            reactiveCoverage_&&reactiveCoverage_->frame==key_&&!reactiveCoverage_->done?
-            "PRISMA reactive mask: pending":"PRISMA reactive mask: unavailable");
-        ImGui::TextUnformatted(postExecution_&&postExecution_->matches(key_)?
-            "PRISMA effects: frame execution report available":"PRISMA effects: frame execution report unavailable");
-        if(uiCoverage_&&uiCoverage_->matches(key_)) {
-            ImGui::TextUnformatted(uiCoverage_->fullFrame?"RmlUi bounds: full-frame conservative fallback":"RmlUi bounds: available (possible overlap, not IDs)");
-            const auto& alpha=uiCoverage_->alphaEvidence;
-            ImGui::TextUnformatted(alpha&&alpha->available(key_)?"RmlUi linear layer alpha: available (diagnostic)":
-                alpha&&alpha->frame==key_&&!alpha->done?"RmlUi linear layer alpha: pending":
-                "RmlUi linear layer alpha: unavailable (bounds only)");
+    // ---- Presentation (variant B: full-bleed frame, floating glass controls) ----
+    struct Glass {
+        // Floating translucent panel; its rectangle blocks stroke admission under it.
+        Glass(const char* id,ImVec2 pos,ImVec2 pivot,std::vector<markup::ViewRect>& occluders,
+              ImVec2 size={0,0},float alpha=.86f,ImGuiWindowFlags extra=0):occ(occluders) {
+            ImGui::SetNextWindowPos(pos,ImGuiCond_Always,pivot);
+            if(size.x>0||size.y>0)ImGui::SetNextWindowSize(size);
+            ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(.07f,.08f,.105f,alpha));
+            ImGui::PushStyleColor(ImGuiCol_Border,ImVec4(1,1,1,.09f));
+            ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(1,1,1,.08f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(1,1,1,.16f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(1,1,1,.24f));
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,ImGui::GetFontSize()*.5f);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,ImGui::GetFontSize()*.9f);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.f);
+            const float p=ImGui::GetFontSize()*.45f;
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(p,p));
+            ImGui::Begin(id,nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|
+                ImGuiWindowFlags_NoFocusOnAppearing|(size.x>0||size.y>0?0:ImGuiWindowFlags_AlwaysAutoResize)|extra);
         }
-        const auto avail=ImGui::GetContentRegionAvail();
-        float controls=platform::isTouchDevice()?325.f:265.f;
-#if defined(AIVERSE_BRIDGE_ORIGIN)
-        controls+=160.f;
-#endif
-        const float h=std::max(1.f,avail.y-controls-platform::softKeyboardHeight());
-        const float scale=std::max(0.001f,std::min(avail.x/float(key_.width),h/float(key_.height)));
-        const ImVec2 size(float(key_.width)*scale,float(key_.height)*scale);
-        const auto cursor=ImGui::GetCursorScreenPos();
-        const ImVec2 origin(cursor.x+std::max(0.f,(avail.x-size.x)*.5f),cursor.y);
-        ImGui::SetCursorScreenPos(origin);
+        ~Glass() {
+            const auto p=ImGui::GetWindowPos(),s=ImGui::GetWindowSize();
+            occ.push_back({p.x,p.y,s.x,s.y});
+            ImGui::End();ImGui::PopStyleVar(4);ImGui::PopStyleColor(5);
+        }
+        std::vector<markup::ViewRect>& occ;
+    };
+    static bool accentButton(const char* label,ImVec2 size={0,0}) {
+        ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.996f,.435f,.012f,1));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(1.f,.53f,.17f,1));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.85f,.37f,0,1));
+        ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(1,1,1,1));
+        const bool hit=ImGui::Button(label,size);
+        ImGui::PopStyleColor(4);
+        return hit;
+    }
+    enum class Icon { Pen, Box, Oval, Arrow, Redact, Undo, Clip, Refresh, Camera };
+    // Tool button with a vector icon (no icon font dependency).
+    static bool iconButton(const char* id,Icon icon,bool on,const char* tip,float side=0) {
+        if(side<=0)side=ImGui::GetFrameHeight()*1.35f;
+        const bool hit=ImGui::InvisibleButton(id,ImVec2(side,side));
+        const auto lo=ImGui::GetItemRectMin(),hi=ImGui::GetItemRectMax();
         auto* dl=ImGui::GetWindowDrawList();
-        dl->AddImage(ImTextureID((showPreview_&&previewTexture_.valid()?previewTexture_:texture_).id),origin,ImVec2(origin.x+size.x,origin.y+size.y));
-        ImGui::Dummy(size);
-        applyDrawing(drawing_.surface(key_,{origin.x,origin.y,size.x,size.y},
-            !showPreview_&&!refreshRequested_&&!refreshShot_&&ImGui::IsItemVisible()));
-        // Redacted regions shown exactly as exported (opaque black).
+        const float rr=side*.26f;
+        if(on)dl->AddRectFilled(lo,hi,Accent,rr);
+        else if(ImGui::IsItemHovered())dl->AddRectFilled(lo,hi,IM_COL32(255,255,255,24),rr);
+        const ImU32 c=on?IM_COL32_WHITE:IM_COL32(214,220,230,255);
+        const float t=std::max(1.5f,side*.055f);
+        const ImVec2 m((lo.x+hi.x)*.5f,(lo.y+hi.y)*.5f);
+        const float k=side*.22f;
+        switch(icon) {
+        case Icon::Pen:
+            dl->AddLine(ImVec2(m.x-k,m.y+k),ImVec2(m.x+k*.75f,m.y-k*.75f),c,t*1.6f);
+            dl->AddTriangleFilled(ImVec2(m.x-k*1.15f,m.y+k*1.15f),ImVec2(m.x-k*.55f,m.y+k*.95f),ImVec2(m.x-k*.95f,m.y+k*.55f),c);break;
+        case Icon::Box: dl->AddRect(ImVec2(m.x-k,m.y-k*.8f),ImVec2(m.x+k,m.y+k*.8f),c,k*.25f,0,t);break;
+        case Icon::Oval: dl->AddEllipse(m,ImVec2(k*1.05f,k*.8f),c,0,32,t);break;
+        case Icon::Arrow:
+            dl->AddLine(ImVec2(m.x-k,m.y+k),ImVec2(m.x+k*.55f,m.y-k*.55f),c,t);
+            dl->AddTriangleFilled(ImVec2(m.x+k,m.y-k),ImVec2(m.x+k*.15f,m.y-k*.85f),ImVec2(m.x+k*.85f,m.y-k*.15f),c);break;
+        case Icon::Redact:
+            dl->AddRectFilled(ImVec2(m.x-k,m.y-k*.55f),ImVec2(m.x+k,m.y+k*.55f),c,k*.15f);
+            dl->AddRectFilled(ImVec2(m.x-k*.7f,m.y-k*.2f),ImVec2(m.x+k*.7f,m.y+k*.2f),on?Accent:IM_COL32(18,21,27,255));break;
+        case Icon::Undo:
+            dl->PathArcTo(m,k*.85f,3.1416f*1.05f,3.1416f*2.35f,16);dl->PathStroke(c,0,t);
+            dl->AddTriangleFilled(ImVec2(m.x-k*1.25f,m.y-k*.05f),ImVec2(m.x-k*.45f,m.y-k*.05f),ImVec2(m.x-k*.85f,m.y+k*.55f),c);break;
+        case Icon::Clip:
+            dl->AddRect(ImVec2(m.x-k,m.y-k*.7f),ImVec2(m.x+k,m.y+k*.7f),c,k*.15f,0,t);
+            dl->AddCircleFilled(m,k*.32f,on?IM_COL32_WHITE:IM_COL32(255,80,80,255));break;
+        case Icon::Refresh:
+            dl->PathArcTo(m,k*.85f,-0.4f,4.6f,18);dl->PathStroke(c,0,t);
+            dl->AddTriangleFilled(ImVec2(m.x+k*.85f,m.y-k*.05f),ImVec2(m.x+k*.4f,m.y-k*.55f),ImVec2(m.x+k*1.3f,m.y-k*.55f),c);break;
+        case Icon::Camera:
+            // Four-way move glyph: the map camera.
+            dl->AddLine(ImVec2(m.x-k,m.y),ImVec2(m.x+k,m.y),c,t);dl->AddLine(ImVec2(m.x,m.y-k),ImVec2(m.x,m.y+k),c,t);
+            for(int d=0;d<4;++d){const float sx=d==0?1.f:d==1?-1.f:0.f,sy=d==2?1.f:d==3?-1.f:0.f;
+                const ImVec2 tip(m.x+sx*k*1.1f,m.y+sy*k*1.1f);
+                dl->AddTriangleFilled(tip,ImVec2(tip.x-sx*k*.45f+sy*k*.35f,tip.y-sy*k*.45f+sx*k*.35f),
+                    ImVec2(tip.x-sx*k*.45f-sy*k*.35f,tip.y-sy*k*.45f-sx*k*.35f),c);}
+            break;
+        }
+        if(tip&&ImGui::IsItemHovered()&&!platform::isTouchDevice())ImGui::SetTooltip("%s",tip);
+        return hit;
+    }
+    // Evidence attached to this frame: honest per-source availability, collapsed into one chip.
+    std::vector<std::pair<std::string,bool>> evidence() const {
+        std::vector<std::pair<std::string,bool>> e;
+        e.push_back({sceneContext_?"Scene objects: projected candidates":"Scene objects: unavailable",bool(sceneContext_)});
+        e.push_back({opaqueReadback_?"GPU opaque ownership: pending":
+            pixelOwnership_?"GPU opaque ownership: available (not final colour)":
+            "GPU opaque ownership: unavailable; projected candidates only",bool(pixelOwnership_)});
+        const bool reactive=reactiveCoverage_&&reactiveCoverage_->available(key_);
+        e.push_back({reactive?"PRISMA reactive mask: available (weights, not IDs)":
+            reactiveCoverage_&&reactiveCoverage_->frame==key_&&!reactiveCoverage_->done?
+            "PRISMA reactive mask: pending":"PRISMA reactive mask: unavailable",reactive});
+        const bool post=postExecution_&&postExecution_->matches(key_);
+        e.push_back({post?"PRISMA effects: frame execution report available":"PRISMA effects: frame execution report unavailable",post});
+        if(uiCoverage_&&uiCoverage_->matches(key_)) {
+            e.push_back({uiCoverage_->fullFrame?"RmlUi bounds: full-frame conservative fallback":"RmlUi bounds: available (possible overlap, not IDs)",true});
+            const auto& alpha=uiCoverage_->alphaEvidence;
+            const bool ok=alpha&&alpha->available(key_);
+            e.push_back({ok?"RmlUi linear layer alpha: available (diagnostic)":
+                alpha&&alpha->frame==key_&&!alpha->done?"RmlUi linear layer alpha: pending":
+                "RmlUi linear layer alpha: unavailable (bounds only)",ok});
+        } else e.push_back({"RmlUi bounds: unavailable",false});
+        e.push_back({perf_?"Frame performance: captured":"Frame performance: unavailable",bool(perf_)});
+        return e;
+    }
+    static void dot(ImU32 color) {
+        const float r=ImGui::GetFontSize()*.24f;
+        const auto p=ImGui::GetCursorScreenPos();
+        const float h=ImGui::GetTextLineHeight();
+        ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x+r,p.y+h*.5f),r,color);
+        ImGui::Dummy(ImVec2(r*2.4f,h));ImGui::SameLine(0,ImGui::GetFontSize()*.3f);
+    }
+    // Phone landscape (touch, wider than tall): the whole MARKUP UI is drawn smaller so the bars stay
+    // thin and leave the frame visible (user 2026-12-13: "нужно компактнее").
+    void draw() {
+        const auto d=ImGui::GetIO().DisplaySize;
+        const bool phoneLandscape=platform::isTouchDevice()&&!(d.y>d.x*1.1f);
+        if(phoneLandscape)ImGui::PushFont(nullptr,ImGui::GetStyle().FontSizeBase*.8f);
+        drawLayout();
+        if(phoneLandscape)ImGui::PopFont();
+    }
+    void drawLayout() {
+        const auto display=ImGui::GetIO().DisplaySize;
+        const bool touch=platform::isTouchDevice();
+        const auto in=platform::safeAreaInsets();
+        const float kb=platform::softKeyboardHeight();
+        const bool portrait=display.y>display.x*1.1f;
+        const float em=ImGui::GetFontSize(),pad=em*(touch&&!portrait?.45f:.8f);
+        std::vector<markup::ViewRect> occluders;
+        bool active=false;ImVec2 textMin{},textMax{};
+        const auto trackText=[&]{if(ImGui::IsItemActive()){active=true;textMin=ImGui::GetItemRectMin();textMax=ImGui::GetItemRectMax();}};
+        // Narrow screens (phone portrait) stack the composer and shorten labels.
+        const bool narrow=display.x<em*34;
+        const bool sideTools=touch&&!portrait;
+        // Tool buttons shrink to fit one row on a narrow screen (8 buttons with spacing).
+        const float topH=ImGui::GetFrameHeight()*(sideTools?1.1f:1.35f)+em*(sideTools?.9f:1.2f)+pad;
+        // Phone landscape: tools become a right rail spanning below the top bar to the bottom.
+        const float toolSide=sideTools?
+            std::min(ImGui::GetFrameHeight()*1.1f,(display.y-in.top-in.bottom-topH-pad-kb-em*1.2f)/8.f-ImGui::GetStyle().ItemSpacing.y):
+            std::min(ImGui::GetFrameHeight()*1.35f,(display.x-in.left-in.right-2*pad-em*1.2f)/8.f-ImGui::GetStyle().ItemSpacing.x);
+        const float bar=toolSide+em*1.2f;
+        const bool shortScreen=display.y<em*22;
+        const float composerH=narrow?ImGui::GetFrameHeight()*3.4f+em*1.4f:
+            sideTools?ImGui::GetFrameHeight()*1.25f+em*.9f:
+            shortScreen?ImGui::GetFrameHeight()*1.6f+em:ImGui::GetFrameHeight()*(touch?2.2f:2.f)+em;
+        // Portrait lists mark notes under the frame. A fixed reservation keeps the frame from
+        // moving while the user draws (the list scrolls past three marks).
+        // Phone landscape (touch, tools on the right rail): short labels in the top bar so the status pill
+        // and the frame actions never meet, and the Agent panel starts closed (it opens over the frame).
+        const bool compact=narrow||sideTools;
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+        if(!agentPanelChosen_)agentPanel_=!touch;
+#endif
+        const std::size_t noteRows=portrait?3:0;
+        const float notesH=noteRows?float(noteRows)*(ImGui::GetFrameHeight()+ImGui::GetStyle().ItemSpacing.y)+em+pad:0;
+        // 1) Canvas: frozen frame, accent border, redactions and marks.
+        ImGui::SetNextWindowPos(ImVec2(0,0));ImGui::SetNextWindowSize(display);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(.05f,.06f,.07f,1));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,0);
+        ImGui::Begin("MARKUP##debug",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
+            ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBringToFrontOnFocus|ImGuiWindowFlags_NoScrollWithMouse);
+        ImVec2 areaMin(in.left,in.top),areaMax(display.x-in.right,display.y-in.bottom);
+        if(portrait) {
+            areaMin.y+=ImGui::GetFrameHeight()+pad*2.5f;
+            areaMax.y-=bar+composerH+pad*3+kb+notesH;
+        } else if(sideTools) {
+            // Phone landscape: the frame sits between the top bar, the composer and the tool rail,
+            // so no panel covers the picture of the game.
+            areaMin.y+=topH;
+            areaMax.y-=composerH+pad*2+kb;
+            areaMax.x-=bar+pad;
+        }
+        const ImVec2 area(std::max(1.f,areaMax.x-areaMin.x),std::max(1.f,areaMax.y-areaMin.y));
+        const float scale=std::max(0.001f,std::min(area.x/float(key_.width),area.y/float(key_.height)));
+        const ImVec2 size(float(key_.width)*scale,float(key_.height)*scale);
+        const ImVec2 fitOrigin(areaMin.x+(area.x-size.x)*.5f,portrait?areaMin.y:areaMin.y+(area.y-size.y)*.5f);
+        // Frame zoom (wheel, pinch, middle/right or two-finger drag) magnifies the
+        // frozen image inside the same frame box; the game camera never moves.
+        const markup::ViewRect fit{fitOrigin.x,fitOrigin.y,size.x,size.y};
+        if(!(viewKey_==key_)){view_.reset();viewKey_=key_;}
+        if(auto v=drawing_.takeView()) {
+            if(v->zoom!=1.f)view_.zoomAt(fit,v->zoom,v->focusX,v->focusY);
+            if(v->panX!=0||v->panY!=0)view_.pan(fit,v->panX,v->panY);
+        }
+        const auto shown=view_.apply(fit);
+        const ImVec2 origin(float(shown.x),float(shown.y));
+        const ImVec2 fitSize=size;
+        const ImVec2 viewSize(float(shown.width),float(shown.height));
+        auto* dl=ImGui::GetWindowDrawList();
+        dl->PushClipRect(fitOrigin,ImVec2(fitOrigin.x+fitSize.x,fitOrigin.y+fitSize.y),true);
+        dl->AddImage(ImTextureID((showPreview_&&previewTexture_.valid()?previewTexture_:texture_).id),origin,ImVec2(origin.x+viewSize.x,origin.y+viewSize.y));
+        ImGui::SetCursorScreenPos(fitOrigin);
+        ImGui::Dummy(fitSize);
+        const bool surfaceVisible=ImGui::IsItemVisible();
         const auto rectOf=[&](markup::Point a,markup::Point b) {
-            dl->AddRectFilled(ImVec2(origin.x+std::min(a.x,b.x)*size.x,origin.y+std::min(a.y,b.y)*size.y),
-                              ImVec2(origin.x+std::max(a.x,b.x)*size.x,origin.y+std::max(a.y,b.y)*size.y),IM_COL32(0,0,0,255));
+            dl->AddRectFilled(ImVec2(origin.x+std::min(a.x,b.x)*viewSize.x,origin.y+std::min(a.y,b.y)*viewSize.y),
+                              ImVec2(origin.x+std::max(a.x,b.x)*viewSize.x,origin.y+std::max(a.y,b.y)*viewSize.y),IM_COL32(0,0,0,255));
         };
         for(const auto& r:redactions_.rects())rectOf(r.a,r.b);
         if(redactStart_&&redactEnd_)rectOf(*redactStart_,*redactEnd_);
         if(!showPreview_) {
-            for (const auto& s:session_.strokes()) stroke(dl,s,origin,size);
-            if (session_.activeStroke()) stroke(dl,*session_.activeStroke(),origin,size);
+            int n=0;
+            for (const auto& s:session_.strokes()) stroke(dl,s,origin,viewSize,++n);
+            if (session_.activeStroke()) stroke(dl,*session_.activeStroke(),origin,viewSize,n+1);
         }
+        dl->PopClipRect();
+        dl->AddRect(ImVec2(fitOrigin.x-1.5f,fitOrigin.y-1.5f),ImVec2(fitOrigin.x+fitSize.x+1.5f,fitOrigin.y+fitSize.y+1.5f),
+            showPreview_?IM_COL32(130,181,255,255):Accent,0,0,3.f);
+        ImGui::End();
+        ImGui::PopStyleVar(2);ImGui::PopStyleColor();
+
+        // 1b) A text field per mark: floating tags beside marks, or a list under the frame in portrait.
+        if(!showPreview_) {
+            const auto& strokes=session_.strokes();
+            noteBuf_.resize(strokes.size());
+            // x beside each mark's note deletes that one mark (desktop and touch alike); applied after the loop.
+            std::optional<std::size_t> removeMark;
+            const auto noteField=[&](std::size_t i,float width) {
+                char del[40];std::snprintf(del,sizeof del,"\xC3\x97##markup-del%zu",i);
+                if(ImGui::Button(del,ImVec2(ImGui::GetFrameHeight(),ImGui::GetFrameHeight())))removeMark=i;
+                if(ImGui::IsItemHovered())ImGui::SetTooltip("Delete mark %zu",i+1);
+                ImGui::SameLine(0,em*.25f);
+                if(width>0)width=std::max(em*4,width-ImGui::GetFrameHeight()-em*.25f);
+                auto& buf=noteBuf_[i];
+                char id[40];std::snprintf(id,sizeof id,"##note%zu",i);
+                char hint[40];std::snprintf(hint,sizeof hint,"What to change at %zu?",i+1);
+                ImGui::SetNextItemWidth(width);
+                // The session owns the text: undo or a new frame resets the field.
+                if(std::string_view(buf.data())!=strokes[i].note)
+                    std::snprintf(buf.data(),buf.size(),"%s",strokes[i].note.c_str());
+                ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(0,0,0,.25f));
+                if(ImGui::InputTextWithHint(id,hint,buf.data(),buf.size())&&!session_.setNote(key_,i,buf.data()))
+                    status_="Mark note: one line, up to 512 bytes.";
+                ImGui::PopStyleColor();
+                trackText();
+            };
+            const auto badge=[&](std::size_t i) {
+                const float r=em*.62f;
+                const auto p=ImGui::GetCursorScreenPos();
+                const float h=ImGui::GetFrameHeight();
+                auto* wdl=ImGui::GetWindowDrawList();
+                wdl->AddCircleFilled(ImVec2(p.x+r,p.y+h*.5f),r,Accent);
+                char label[24];std::snprintf(label,sizeof label,"%zu",i+1);
+                const auto ts=ImGui::CalcTextSize(label);
+                wdl->AddText(ImVec2(p.x+r-ts.x*.5f,p.y+(h-ts.y)*.5f),IM_COL32_WHITE,label);
+                ImGui::Dummy(ImVec2(r*2,h));ImGui::SameLine();
+            };
+            if(portrait) {
+                Glass g("##markup-notes",ImVec2(in.left+pad,fitOrigin.y+fitSize.y+pad*.6f),ImVec2(0,0),occluders,
+                        ImVec2(display.x-in.left-in.right-2*pad,notesH-pad));
+                // Newest mark first, so the field for the mark just drawn is always visible.
+                for(std::size_t k=strokes.size();k-->0;){badge(k);noteField(k,-1);}
+                if(strokes.empty())ImGui::TextDisabled("Draw a mark: each one gets its own note here.");
+            } else {
+                const float w=std::min(em*13,display.x*.3f);
+                for(std::size_t i=0;i<strokes.size();++i) {
+                    const auto b=markup::bounds(strokes[i]);
+                    if(!b)continue;
+                    const auto& s=strokes[i];
+                    const bool corner=s.tool==markup::Tool::Rectangle||s.tool==markup::Tool::Ellipse;
+                    const ImVec2 at=corner?ImVec2(origin.x+float(b->left)*viewSize.x,origin.y+float(b->top)*viewSize.y):
+                        ImVec2(origin.x+s.points.front().x*viewSize.x,origin.y+s.points.front().y*viewSize.y);
+                    // A mark zoomed out of view hides its tag until it is visible again.
+                    if(at.x<fitOrigin.x-1||at.y<fitOrigin.y-1||at.x>fitOrigin.x+fitSize.x+1||at.y>fitOrigin.y+fitSize.y+1)continue;
+                    const float x=std::clamp(at.x+em*.9f,in.left+pad,display.x-in.right-pad-w-em);
+                    const float y=std::max(in.top+ImGui::GetFrameHeight()*2+pad*2,at.y-em*.3f);
+                    char id[40];std::snprintf(id,sizeof id,"##markup-note%zu",i);
+                    Glass g(id,ImVec2(x,y),ImVec2(0,1),occluders,ImVec2(0,0),.82f);
+                    noteField(i,w);
+                }
+            }
+            if(removeMark&&session_.removeStroke(key_,*removeMark)) {
+                noteBuf_.erase(noteBuf_.begin()+std::ptrdiff_t(*removeMark));
+                status_="Mark "+std::to_string(*removeMark+1)+" deleted.";
+            }
+        }
+        // Frame zoom level; tapping it fits the frame again. Narrow screens show it on the frame corner.
+        const auto zoomChip=[&] {
+            char zoom[40];std::snprintf(zoom,sizeof zoom,"%d%% \xC3\x97##markup-zoom",int(view_.zoom*100.f+.5f));
+            if(ImGui::SmallButton(zoom))view_.reset();
+            if(ImGui::IsItemHovered())ImGui::SetTooltip("Frame zoom only; the game camera is unchanged. Click to fit.");
+        };
+        if(view_.zoomed()&&narrow) {
+            Glass g("##markup-zoom-chip",ImVec2(fitOrigin.x+pad*.5f,fitOrigin.y+pad*.5f),ImVec2(0,0),occluders);
+            zoomChip();
+        }
+        // 2) Status pill (top-left): mode, pause, tick, evidence chip.
+        bool close=false;
+        {
+            Glass g("##markup-status",ImVec2(in.left+pad,in.top+pad),ImVec2(0,0),occluders);
+            dot(Accent);
+            if(compact)ImGui::TextUnformatted("MARKUP");
+            else if(tick_)ImGui::Text("MARKUP \xC2\xB7 paused \xC2\xB7 tick %llu",static_cast<unsigned long long>(*tick_));
+            else ImGui::TextUnformatted("MARKUP \xC2\xB7 paused");
+            const auto ev=evidence();
+            const auto ok=std::count_if(ev.begin(),ev.end(),[](const auto& v){return v.second;});
+            ImGui::SameLine(0,em);
+            dot(ok?IM_COL32(111,220,154,255):IM_COL32(107,115,128,255));
+            ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(.67f,.71f,.76f,1));
+            char chip[48];std::snprintf(chip,sizeof chip,compact?"%d/%zu":"%d/%zu evidence",int(ok),ev.size());
+            ImGui::TextUnformatted(chip);
+            ImGui::PopStyleColor();
+            const bool hovered=ImGui::IsItemHovered();
+            if((touch&&ImGui::IsItemClicked())||(!touch&&ImGui::IsItemClicked()))showEvidence_=!showEvidence_;
+            if(hovered||showEvidence_) {
+                ImGui::BeginTooltip();
+                for(const auto& [text,on]:ev){dot(on?IM_COL32(111,220,154,255):IM_COL32(107,115,128,255));ImGui::TextUnformatted(text.c_str());}
+                ImGui::EndTooltip();
+            }
+            if(view_.zoomed()&&!narrow){ImGui::SameLine(0,em);zoomChip();}
+            if(showPreview_)ImGui::TextUnformatted("After image (read-only; marks and copy refer to before)");
+        }
+        // 3) Frame actions (top-right): refresh, before/after, agent panel, close.
+        {
+            Glass g("##markup-frame",ImVec2(display.x-in.right-pad,in.top+pad),ImVec2(1,0),occluders);
+            // Narrow screens: smaller actions so they clear the status pill.
+            const float h=ImGui::GetFrameHeight()*(compact?1.1f:1.35f);
+            if(clipIndex_<0&&iconButton("##refresh",Icon::Refresh,false,"Refresh paused frame",h)&&!refreshShot_&&!session_.activeStroke()
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+               &&patchSession_.phase()!=livepatch::Phase::Staged&&patchAction_==PatchAction::None
+#endif
+              ) {
+                if(authority_.canRefreshPresentation&&authority_.canRefreshPresentation())refreshRequested_=true;
+                else status_="Paused presentation refresh unavailable in this session.";
+            }
+            ImGui::SameLine();
+            if(previewTexture_.valid()) {
+                if(ImGui::Button(showPreview_?"Before":"After",ImVec2(0,h))){applyDrawing(drawing_.clear());showPreview_=!showPreview_;}
+                ImGui::SameLine();
+            }
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+            // The font has no arrow glyphs (a box with "?" on phones): draw the open/closed triangle.
+            if(ImGui::Button("Agent    ##agent",ImVec2(0,h))){agentPanel_=!agentPanel_;agentPanelChosen_=true;}
+            {
+                const auto mn=ImGui::GetItemRectMin(),mx=ImGui::GetItemRectMax();
+                const float t=em*.28f,cx=mx.x-ImGui::GetStyle().FramePadding.x-t,cy=(mn.y+mx.y)*.5f;
+                const ImU32 c=ImGui::GetColorU32(ImGuiCol_Text);
+                if(agentPanel_)ImGui::GetWindowDrawList()->AddTriangleFilled(ImVec2(cx-t,cy+t*.5f),ImVec2(cx+t,cy+t*.5f),ImVec2(cx,cy-t*.6f),c);
+                else ImGui::GetWindowDrawList()->AddTriangleFilled(ImVec2(cx-t,cy-t*.5f),ImVec2(cx+t,cy-t*.5f),ImVec2(cx,cy+t*.6f),c);
+            }
+            ImGui::SameLine();
+#endif
+            if(cameraAllowed()) {
+                if(compact?iconButton("##camera",Icon::Camera,false,"Move the map camera",h):ImGui::Button("Camera",ImVec2(0,h)))startCamera();
+                if(!compact&&ImGui::IsItemHovered())ImGui::SetTooltip("Move the map camera (match stays paused), then capture a new frame. Resume puts the camera back.");
+                ImGui::SameLine();
+            }
+            close=ImGui::Button(compact?"Resume":"Close & resume",ImVec2(0,h));
+        }
+        // 4) Clip scrubber (only when frames were recorded).
+        const float composerBottom=display.y-in.bottom-pad-kb;
+        const float toolbarBottom=composerBottom-composerH-pad;
         if(clip_.size()) {
+            Glass g("##markup-clip",ImVec2(display.x*.5f,(sideTools?toolbarBottom+composerH*0:toolbarBottom-bar-pad)),ImVec2(.5f,1),occluders,
+                    ImVec2(std::min(display.x-2*pad,em*30),0));
             int pick=clipIndex_<0?int(clip_.size()):clipIndex_;
-            if(ImGui::SliderInt("Clip frame (right end = live)",&pick,0,int(clip_.size())))
+            ImGui::SetNextItemWidth(-1);
+            if(ImGui::SliderInt("##clip",&pick,0,int(clip_.size()),pick>=int(clip_.size())?"live":"clip frame %d"))
                 clipSelect_=pick>=int(clip_.size())?-1:pick;
             if(const auto* f=clipIndex_>=0?clip_.at(std::size_t(clipIndex_)):nullptr)
                 ImGui::Text("serial %llu, tick %s, %.2f s before live",static_cast<unsigned long long>(f->serial),
                     f->tick?std::to_string(*f->tick).c_str():"unknown",clip_.at(clip_.size()-1)->seconds-f->seconds);
         }
-        if(ImGui::Checkbox("Record clip##markup-clip",&clipOn_)&&!clipOn_)clipClearPending_=true;
-        if(clip_.size()||clipPerf_.requested){
-            constexpr double MiB=1024.0*1024.0;
-            ImGui::Text("Clip RGBA payload: %.2f / %.2f MiB (peak %.2f), %zu frames",
-                clip_.bytes()/MiB,clip_.limits().maxBytes/MiB,clipPerf_.peakRingBytes/MiB,clip_.size());
-            ImGui::Text("Clip requests %llu, stored %llu, discarded %llu, timeout %llu",
-                static_cast<unsigned long long>(clipPerf_.requested),static_cast<unsigned long long>(clipPerf_.accepted),
-                static_cast<unsigned long long>(clipPerf_.rejected),static_cast<unsigned long long>(clipPerf_.timedOut));
-            ImGui::Text("Readback observed %.2f ms (peak input %.2f MiB); CPU downscale %.2f ms (peak %.2f)",
-                clipPerf_.lastReadbackMs,clipPerf_.peakReadbackBytes/MiB,clipPerf_.lastDownscaleMs,clipPerf_.peakDownscaleMs);
-            ImGui::TextUnformatted("Host wall time and RGBA payload only; not GPU time or process memory.");
-        }
-        if(clipIndex_<0&&ImGui::Button("Refresh paused frame")&&!refreshShot_&&!session_.activeStroke()
-#if defined(AIVERSE_BRIDGE_ORIGIN)
-           &&patchSession_.phase()!=livepatch::Phase::Staged&&patchAction_==PatchAction::None
-#endif
-          ) {
-            if(authority_.canRefreshPresentation&&authority_.canRefreshPresentation())refreshRequested_=true;
-            else status_="Paused presentation refresh unavailable in this session.";
-        }
-        if(previewTexture_.valid()) {
-            ImGui::SameLine();if(ImGui::Button(showPreview_?"Show before":"Show after")){
-                applyDrawing(drawing_.clear());showPreview_=!showPreview_;
+        // 5) Tools: bottom-centre bar (desktop, portrait) or right rail (touch landscape).
+        {
+            const ImVec2 pos=sideTools?ImVec2(display.x-in.right-pad,in.top+topH):ImVec2(display.x*.5f,toolbarBottom);
+            Glass g("##markup-tools",pos,sideTools?ImVec2(1,0):ImVec2(.5f,1),occluders);
+            const auto next=[&]{if(!sideTools)ImGui::SameLine();};
+            const auto tool=[&](const char* id,Icon icon,markup::Tool t,const char* tip) {
+                if(iconButton(id,icon,!redactMode_&&tool_==t,tip,toolSide)){tool_=t;redactMode_=false;}
+                next();
+            };
+            tool("##pen",Icon::Pen,markup::Tool::Pen,"Pen");
+            tool("##box",Icon::Box,markup::Tool::Rectangle,"Box");
+            tool("##oval",Icon::Oval,markup::Tool::Ellipse,"Oval");
+            tool("##arrow",Icon::Arrow,markup::Tool::Arrow,"Arrow");
+            if(iconButton("##redact",Icon::Redact,redactMode_,"Redact (paint over private pixels)",toolSide))redactMode_=!redactMode_;
+            next();
+            if(iconButton("##undo",Icon::Undo,false,redactMode_?"Undo redaction":"Undo",toolSide)) {
+                if(redactMode_)redactions_.undoRect();else session_.undo(key_);
+            }
+            next();
+            bool clip=clipOn_;
+            if(iconButton("##clip",Icon::Clip,clip,clipOn_?"Stop clip recording":"Record clip",toolSide)) {
+                clipOn_=!clipOn_;if(!clipOn_)clipClearPending_=true;
             }
         }
-        if(showPreview_)ImGui::TextUnformatted("After image (read-only; marks and copy refer to before)");
-        const auto toolButton=[&](const char* label,markup::Tool tool) {
-            if (ImGui::RadioButton(label,tool_==tool)) tool_=tool;
-            ImGui::SameLine();
-        };
-        toolButton("Pen",markup::Tool::Pen);toolButton("Box",markup::Tool::Rectangle);
-        toolButton("Oval",markup::Tool::Ellipse);toolButton("Arrow",markup::Tool::Arrow);
-        if (ImGui::Button("Undo")) session_.undo(key_);
-        ImGui::SameLine();ImGui::Checkbox("Redact",&redactMode_);
-        if(!redactions_.rects().empty()){ImGui::SameLine();if(ImGui::Button("Undo redaction"))redactions_.undoRect();}
-        const bool scrubEdited=ImGui::InputText("Scrub words (comma separated)",scrubTerms_.data(),scrubTerms_.size());
-        const bool scrubActive=ImGui::IsItemActive();
-        const auto scrubMin=ImGui::GetItemRectMin(),scrubMax=ImGui::GetItemRectMax();
-        if(scrubEdited&&!redactions_.setTerms(scrubTerms_.data()))
-            status_="Scrub words: up to 16, each 2..128 characters.";
-        ImGui::InputTextMultiline("##comment",comment_.data(),comment_.size(),ImVec2(-1,55));
-        bool active=ImGui::IsItemActive();
-        auto textMin=ImGui::GetItemRectMin(),textMax=ImGui::GetItemRectMax();
-        if(scrubActive){active=true;textMin=scrubMin;textMax=scrubMax;}
-        session_.setComment(key_,comment_.data());
+        // 6) Composer: the comment and the primary action.
+        {
+            const float railW=sideTools?bar+pad:0;
+            const float w=sideTools?display.x-in.left-in.right-2*pad-railW:
+                std::min(display.x-in.left-in.right-2*pad,portrait?1e9f:std::max(em*28,display.x*.55f));
+            Glass g("##markup-composer",sideTools?ImVec2(in.left+pad,composerBottom):ImVec2(display.x*.5f,composerBottom),
+                    sideTools?ImVec2(0,1):ImVec2(.5f,1),occluders,ImVec2(w,composerH));
+            const float bh=ImGui::GetFrameHeight()*(sideTools?1.1f:shortScreen?1.15f:touch?1.6f:1.45f);
+            const char* primary=
 #if defined(AIVERSE_BRIDGE_ORIGIN)
-        if(clipIndex_<0)drawBridge(active,textMin,textMax);
-        else ImGui::TextUnformatted("Historical clip: local copy/save only; return to live frame for Agent Bridge and edits.");
+                bridge_.paired()&&clipIndex_<0?nullptr:
 #endif
-        if (platform::isTouchDevice() && active!=textInput_) {
+                "Copy for agent";
+            const float primaryW=primary?ImGui::CalcTextSize(primary).x+em*2.2f:0;
+            const float moreW=bh;
+            const float spacing=ImGui::GetStyle().ItemSpacing.x;
+            // Wide: [comment][...][primary] in one row. Narrow: comment above, buttons below.
+            const float inputW=narrow?ImGui::GetContentRegionAvail().x:
+                std::max(em*4,ImGui::GetContentRegionAvail().x-primaryW-moreW-spacing*2);
+            const float inputH=narrow?ImGui::GetContentRegionAvail().y-bh-ImGui::GetStyle().ItemSpacing.y:ImGui::GetContentRegionAvail().y;
+            const auto start=ImGui::GetCursorScreenPos();
+            ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(0,0,0,0));
+            ImGui::InputTextMultiline("##comment",comment_.data(),comment_.size(),ImVec2(inputW,inputH));
+            ImGui::PopStyleColor();
+            trackText();
+            if(!comment_[0]&&!ImGui::IsItemActive()) {
+                const char* hint=narrow?"Overall comment (optional)":"Overall comment for the agent (each mark also has its own note)";
+                ImGui::GetWindowDrawList()->AddText(ImVec2(start.x+ImGui::GetStyle().FramePadding.x,start.y+ImGui::GetStyle().FramePadding.y),
+                    IM_COL32(143,153,168,255),hint);
+            }
+            session_.setComment(key_,comment_.data());
+            float y;
+            if(narrow) {
+                y=ImGui::GetCursorPosY();
+                const float pw=primary?ImGui::GetContentRegionAvail().x-moreW-spacing:0;
+                if(ImGui::Button("...##more",ImVec2(moreW,bh)))ImGui::OpenPopup("##markup-more");
+                if(primary){ImGui::SameLine();if(accentButton(primary,ImVec2(pw,bh)))copyForAgent();}
+            } else {
+                ImGui::SameLine();
+                y=ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-bh)*.5f;
+                ImGui::SetCursorPosY(y);
+                if(ImGui::Button("...##more",ImVec2(moreW,bh)))ImGui::OpenPopup("##markup-more");
+                if(primary){ImGui::SameLine();ImGui::SetCursorPosY(y);if(accentButton(primary,ImVec2(primaryW,bh)))copyForAgent();}
+            }
+            (void)y;
+            if(ImGui::BeginPopup("##markup-more")) {
+                const bool scrubEdited=ImGui::InputTextWithHint("##scrub","Scrub words (comma separated)",scrubTerms_.data(),scrubTerms_.size());
+                trackText();
+                if(scrubEdited&&!redactions_.setTerms(scrubTerms_.data()))
+                    status_="Scrub words: up to 16, each 2..128 characters.";
+                if(ImGui::Selectable("Copy for agent (text)",false,ImGuiSelectableFlags_NoAutoClosePopups))copyForAgent();
+                if(ImGui::Selectable("Copy image",false,ImGuiSelectableFlags_NoAutoClosePopups))copyImage();
+                if(reproPoint_&&clipIndex_<0)ImGui::Checkbox("Include repro (replay to this frame)",&includeRepro_);
+                if(ImGui::Selectable("Save bundle",false,ImGuiSelectableFlags_NoAutoClosePopups)) {
+                    auto a=session_.snapshot(key_);
+                    if (!a) status_="Draw a mark and describe the change (mark note or comment) first.";
+                    else if (!saveBundle(*a)) status_="Bundle export failed.";
+                }
+                if(clip_.size()||clipPerf_.requested){
+                    ImGui::Separator();
+                    constexpr double MiB=1024.0*1024.0;
+                    ImGui::TextDisabled("Clip RGBA payload: %.2f / %.2f MiB (peak %.2f), %zu frames",
+                        clip_.bytes()/MiB,clip_.limits().maxBytes/MiB,clipPerf_.peakRingBytes/MiB,clip_.size());
+                    ImGui::TextDisabled("Clip requests %llu, stored %llu, discarded %llu, timeout %llu",
+                        static_cast<unsigned long long>(clipPerf_.requested),static_cast<unsigned long long>(clipPerf_.accepted),
+                        static_cast<unsigned long long>(clipPerf_.rejected),static_cast<unsigned long long>(clipPerf_.timedOut));
+                    ImGui::TextDisabled("Readback observed %.2f ms (peak input %.2f MiB); CPU downscale %.2f ms (peak %.2f)",
+                        clipPerf_.lastReadbackMs,clipPerf_.peakReadbackBytes/MiB,clipPerf_.lastDownscaleMs,clipPerf_.peakDownscaleMs);
+                    ImGui::TextDisabled("Host wall time and RGBA payload only; not GPU time or process memory.");
+                }
+                const auto p=ImGui::GetWindowPos(),s=ImGui::GetWindowSize();
+                occluders.push_back({p.x,p.y,s.x,s.y});
+                ImGui::EndPopup();
+            }
+        }
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+        // 7) Agent panel: pairing, Send to Agent, proposals, developer edits and history.
+        if(agentPanel_) {
+            const float top=sideTools?in.top+topH:in.top+pad*2+ImGui::GetFrameHeight()*1.35f+em;
+            const ImVec2 sz=portrait?ImVec2(display.x-in.left-in.right-2*pad,std::max(em*8,toolbarBottom-bar-pad-top)):
+                ImVec2(std::min(em*24,display.x*.4f),std::max(em*8,(sideTools?composerBottom-composerH:toolbarBottom-bar)-pad-top));
+            // Phone landscape: left of the tool rail, never over it.
+            Glass g("##markup-agent",ImVec2(display.x-in.right-pad-(sideTools?bar+pad:0.f),top),ImVec2(1,0),occluders,sz,.92f);
+            if(clipIndex_<0)drawBridge(active,textMin,textMax);
+            else ImGui::TextWrapped("Historical clip: local copy/save only; return to live frame for Agent Bridge and edits.");
+        }
+#endif
+        // 8) Status toast under the top bar; it fades out after a few seconds (status_ is kept).
+        if(status_!=toastText_){toastText_=status_;toastAt_=std::chrono::steady_clock::now();}
+        if(!status_.empty()&&std::chrono::steady_clock::now()-toastAt_<std::chrono::seconds(5)) {
+            Glass g("##markup-toast",ImVec2(display.x*.5f,in.top+topH),ImVec2(.5f,0),occluders,ImVec2(0,0),.92f);
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+std::min(display.x-4*pad,em*30));
+            ImGui::TextUnformatted(status_.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        if (touch && active!=textInput_) {
             if (active) platform::startTextInput({textMin.x,textMin.y,textMax.x-textMin.x,textMax.y-textMin.y});
             else platform::stopTextInput();
             textInput_=active;
         }
+        drawing_.setOccluders(std::move(occluders));
+        applyDrawing(drawing_.surface(key_,shown,
+            !showPreview_&&!refreshRequested_&&!refreshShot_&&surfaceVisible,fit));
 #if defined(AIVERSE_BRIDGE_ORIGIN)
-        // With a paired bridge "Send to Agent" (above) is the primary action; manual copy/save move here.
-        const bool more=clipIndex_>=0||!bridge_.paired()||ImGui::CollapsingHeader("More (copy text / image, save bundle)");
-#else
-        const bool more=true;
+        if(e2e_.resume){e2e_.resume=false;close=true;}
 #endif
-        if (more) {
-        if (ImGui::Button("Copy for agent")) {
-            auto a=session_.snapshot(key_);
-            if (a) {
-                const auto text=taskText(*a);
-                if (text) {platform::setClipboardText(*text);status_=std::string(platform::name())=="linux" ? "Linux clipboard may be process-local; external paste is not verified." : "Text copy requested. Paste in your chat."; }
-            } else status_="Draw a region and enter a comment first.";
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Copy image")) {
-            std::vector<std::uint8_t> png;
-            if (session_.strokes().empty() || session_.activeStroke()) status_="Finish a mark first.";
-            else if (!encodeImage(session_.strokes(),png)) status_="Image encoding failed.";
-            else if (platform::setClipboardPng(png)) status_="Image clipboard requested. Paste as an attachment.";
-            else status_="Image clipboard unavailable; use Save bundle.";
-        }
-        if(reproPoint_&&clipIndex_<0)ImGui::Checkbox("Include repro (replay to this frame)",&includeRepro_);
-        if (ImGui::Button("Save bundle")) {
-            auto a=session_.snapshot(key_);
-            if (!a) status_="Draw a region and enter a comment first.";
-            else if (!saveBundle(*a)) status_="Bundle export failed.";
-        }
-        ImGui::SameLine();
-        }
-        const bool close=ImGui::Button("Close / resume");
-        ImGui::TextWrapped("%s",status_.c_str());
-        ImGui::End();
         if (close) leave();
+    }
+    // Live camera mode (presentation only; the match stays paused, the tick never advances).
+    bool cameraAllowed() const {
+        return authority_.cameraAvailable&&authority_.cameraSnapshot&&authority_.cameraNavigate&&
+            authority_.cameraAvailable()&&gate_.canDraw(epoch_,authority_.paused())&&
+            clipIndex_<0&&!refreshRequested_&&!refreshShot_&&!session_.activeStroke()
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+            &&!patchSessionOpen_&&patchAction_==PatchAction::None&&!localProposal_
+#endif
+            ;
+    }
+    void startCamera() {
+        if(!cameraAllowed())return;
+        auto back=authority_.cameraSnapshot();
+        if(!back){status_="Camera unavailable for this map.";return;}
+        if(!cameraHome_)cameraHome_=authority_.cameraSnapshot();
+        cameraBack_=std::move(back);
+        applyDrawing(drawing_.clear());
+        if(textInput_){platform::stopTextInput();textInput_=false;}
+        showPreview_=false;redactStart_.reset();redactEnd_.reset();
+        cameraMode_=true;cameraDrag_.reset();
+    }
+    // Back: the camera returns to where this visit started; the frozen frame and marks stay.
+    void cancelCamera() {
+        applyDrawing(drawing_.clear());
+        cameraMode_=false;cameraDrag_.reset();
+        if(cameraBack_){(void)cameraBack_();cameraBack_={};}
+    }
+    // Capture: a new frozen frame of the paused match from the moved camera.
+    void captureCamera() {
+        applyDrawing(drawing_.clear());
+        if(!gate_.requestRefresh(key_,authority_.paused())){status_="New frame unavailable; camera kept.";return;}
+        armCapture();
+        cameraMode_=false;cameraDrag_.reset();cameraBack_={};
+        forgetFrameState();
+        status_="Captured a new frame from the moved camera.";toastAt_=std::chrono::steady_clock::now();
+    }
+    // Frame-local state belongs to the old image; the comment and scrub words stay.
+    void forgetFrameState() {
+        session_.invalidate();key_={};
+        redactions_.clear();redactStart_.reset();redactEnd_.reset();
+        pixelOwnership_.reset();opaqueReadback_.reset();sceneContext_.reset();
+        uiCoverage_.reset();reactiveCoverage_.reset();postExecution_.reset();reproPoint_.reset();perf_.reset();
+        refreshShot_.reset();
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+        bridge_.forgetFrame();
+        editTarget_.clear();fieldEdits_.clear();editSchema_.reset();editRemove_=false;
+#endif
+    }
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+    // Next edit on the same pause (4.1.0 "a whole new game in this mode"): after a patch was accepted, rolled
+    // back, rejected or failed, close that LivePatch session (as Resume does, without a tick), capture the current
+    // paused frame again (it shows the accepted edits) and start a new mark + comment + Send to Agent on it.
+    bool nextEditAllowed() const {
+        return patchUsed_&&patchSession_.phase()==livepatch::Phase::Idle&&!bridge_.busy()&&!bridge_.receiptPending()&&
+            !refreshRequested_&&!refreshShot_&&patchAction_==PatchAction::None&&!localProposal_&&clipIndex_<0&&
+            !cameraMode_&&gate_.canDraw(epoch_,authority_.paused());
+    }
+    bool nextEdit() {
+        if(!nextEditAllowed())return false;
+        if(patchSessionOpen_) {
+            if(patchSession_.close(patchBarrier())!=livepatch::Result::Ok){status_="LivePatch scope changed; recovery required.";return false;}
+            patchSessionOpen_=false;
+        }
+        applyDrawing(drawing_.clear());
+        if(!gate_.requestRefresh(key_,authority_.paused())){status_="New frame unavailable.";return false;}
+        armCapture();
+        patchUsed_=false;patchPreviewCaptured_=false;showPreview_=false;
+        forgetFrameState();
+        comment_.fill(0);
+        ++editsThisPause_;
+        status_="Next edit: mark the new frame and send it to the agent (the game stays paused).";
+        toastAt_=std::chrono::steady_clock::now();
+        return true;
+    }
+#endif
+    void applyCameraView() {
+        auto v=drawing_.takeView();
+        if(!v||!authority_.cameraNavigate)return;
+        const float cx=float(cameraRect_.x+cameraRect_.width*.5),cy=float(cameraRect_.y+cameraRect_.height*.5);
+        const bool focus=v->zoom!=1.f;
+        (void)authority_.cameraNavigate(v->panX,v->panY,v->zoom,focus?v->focusX:cx,focus?v->focusY:cy);
+    }
+    void drawCameraBar(gfx::Device& dev) {
+        ContextScope scope;
+        if(!ensureLayer(dev))return;
+        layer_.newFrame(1./60.);
+        const auto display=ImGui::GetIO().DisplaySize;
+        const auto in=platform::safeAreaInsets();
+        const float em=ImGui::GetFontSize(),pad=em*.8f;
+        const bool touch=platform::isTouchDevice();
+        std::vector<markup::ViewRect> occluders;
+        bool resume=false;
+        auto* fg=ImGui::GetForegroundDrawList();
+        fg->AddRect(ImVec2(1.5f,1.5f),ImVec2(display.x-1.5f,display.y-1.5f),IM_COL32(130,181,255,255),0,0,3.f);
+        {
+            Glass g("##markup-camera",ImVec2(display.x*.5f,display.y-in.bottom-pad),ImVec2(.5f,1),occluders);
+            dot(IM_COL32(130,181,255,255));
+            ImGui::TextUnformatted(touch?"Camera \xC2\xB7 drag, pinch to zoom":"Camera \xC2\xB7 drag, wheel to zoom");
+            const float h=ImGui::GetFrameHeight()*1.35f;
+            const auto marks=session_.strokes().size();
+            if(marks){
+                ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(.67f,.71f,.76f,1));
+                ImGui::Text("Capture replaces this frame and its %zu mark%s.",marks,marks==1?"":"s");
+                ImGui::PopStyleColor();
+            }
+            ImGui::PushStyleColor(ImGuiCol_Button,ImGui::ColorConvertU32ToFloat4(Accent));
+            if(ImGui::Button("Capture frame",ImVec2(0,h)))captureCamera();
+            ImGui::PopStyleColor();
+            ImGui::SameLine();
+            if(ImGui::Button("Back",ImVec2(0,h)))cancelCamera();
+            if(ImGui::IsItemHovered())ImGui::SetTooltip("Return to the frozen frame; the camera goes back.");
+            ImGui::SameLine();
+            resume=ImGui::Button("Resume",ImVec2(0,h));
+        }
+        cameraRect_={0,0,display.x,display.y};
+        drawing_.setOccluders(std::move(occluders));
+        if(cameraMode_)applyDrawing(drawing_.surface(key_,cameraRect_,true,cameraRect_));
+        gfx::PassDesc pass;pass.clearColorEnabled=false;pass.clearDepthEnabled=false;
+        dev.beginPass(pass);layer_.render();dev.endPass();
+        if(resume)leave();
+    }
+    void copyForAgent() {
+        auto a=session_.snapshot(key_);
+        if (a) {
+            const auto text=taskText(*a);
+            if (text) {platform::setClipboardText(*text);status_=std::string(platform::name())=="linux" ? "Linux clipboard may be process-local; external paste is not verified." : "Text copy requested. Paste in your chat."; }
+        } else status_="Draw a mark and describe the change (mark note or comment) first.";
+    }
+    void copyImage() {
+        std::vector<std::uint8_t> png;
+        if (session_.strokes().empty() || session_.activeStroke()) status_="Finish a mark first.";
+        else if (!encodeImage(session_.strokes(),png)) status_="Image encoding failed.";
+        else if (platform::setClipboardPng(png)) status_="Image clipboard requested. Paste as an attachment.";
+        else status_="Image clipboard unavailable; use Save bundle.";
     }
     Authority authority_;
     MarkupShortcutInput shortcuts_;
     MarkupDrawingInput drawing_;
+    // Zoom/pan of the frozen image only; reset for every new frame.
+    MarkupView view_;
+    markup::FrameKey viewKey_{};
+    // Live camera mode: restorers for the camera before MARKUP (Resume) and before this camera visit (Back).
+    bool cameraMode_=false;
+    std::function<bool()> cameraHome_,cameraBack_;
+    std::optional<ImVec2> cameraDrag_;
+    markup::ViewRect cameraRect_{};
     bool shortcutProfileLoaded_=false;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
     agent_bridge::DeviceClient bridge_;
     livepatch::Session patchSession_;
     bool patchSessionOpen_=false,patchUsed_=false,patchPreviewCaptured_=false;
+    int editsThisPause_=0;
+    bool nextEditRequested_=false;
     PatchAction patchAction_=PatchAction::None;
     std::string patchActionId_;
     std::array<char,33> pairingCode_{};
@@ -1508,9 +2334,19 @@ private:
     std::chrono::steady_clock::time_point refreshStarted_;
     bool refreshRequested_=false,showPreview_=false;
     render::ImGuiLayer layer_;
-    bool initialized_=false,layerCreated_=false,textInput_=false,cleanupPending_=false,focused_=true;
+    bool initialized_=false,layerCreated_=false,textInput_=false,cleanupPending_=false,focused_=true,showEvidence_=false;
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+    bool agentPanel_=true;
+    bool agentPanelChosen_=false;   // until the user toggles it: open on desktop, closed on touch screens
+#endif
     std::array<char,markup::Session::MaxCommentBytes+1> comment_{};
-    std::string status_;
+    std::vector<std::array<char,markup::MaxNoteBytes+1>> noteBuf_;
+    std::string status_,toastText_;
+    std::function<bool()> pauseAsync_;
+    std::function<void()> patchAccepted_;
+    bool pauseWaiting_=false;
+    std::chrono::steady_clock::time_point pauseWaitStarted_{};
+    std::chrono::steady_clock::time_point toastAt_{};
 };
 } // namespace aiverse::client
 #endif

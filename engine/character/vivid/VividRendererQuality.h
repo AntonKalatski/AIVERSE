@@ -1,5 +1,5 @@
 // Bridge from project-level VIVID appearance policy to the existing
-// genre-independent Renderer3D material tier. No additional render quality
+// game-independent Renderer3D material tier. No additional render quality
 // owner, no texture-residency state and no gameplay ECS dependencies.
 #pragma once
 #include "VividPresentationSettings.h"

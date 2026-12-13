@@ -75,7 +75,7 @@ public:
 
 private:
     bool allowed() const {
-        return host_.sim && host_.editable && host_.editable() && !host_.sim->hasCommandSink() &&
+        return host_.sim && host_.editable && host_.editable() && host_.sim->liveEditsAllowed() &&
                host_.sim->tick() == tick_;
     }
     LogicPatchHost host_;
@@ -97,9 +97,13 @@ public:
     }
     std::unique_ptr<PreparedPatch> prepare(const Envelope& e, std::span<const uint8_t> payload) override {
         lastError_.clear();
-        if (!host_.sim || !host_.editable || !host_.editable() || host_.sim->hasCommandSink() ||
+        if (!host_.sim || !host_.editable || !host_.editable() || !host_.sim->liveEditsAllowed() ||
             e.tick != host_.sim->tick() || !supports(e.kind, e.target))
             return nullptr;
+        if (host_.sim->hasCommandSink() && e.target.starts_with("code:")) {   // a network match (Stage 50)
+            lastError_ = "a code: module is loaded on this machine only; in a network match use lua:<id> or native:<id>";
+            return nullptr;
+        }
         if (host_.beforePrepare) host_.beforePrepare(e.target);
         const std::string bytes(reinterpret_cast<const char*>(payload.data()), payload.size());
         if (!host_.sim->checkLiveData(e.target, bytes, &lastError_)) return nullptr;   // pure: no mutation

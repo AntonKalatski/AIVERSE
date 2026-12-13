@@ -7,7 +7,7 @@
 #include <cmath>
 #include "../Devices.h"
 #include "../Editor.h"
-#include "../EditorGenreUi.h"
+#include "../EditorEngineText.h"
 #include "../EditorUtil.h"
 #include "../GameHud.h"
 #include "engine/view/game/RegionSwipe.h"
@@ -206,7 +206,7 @@ private:
         cameraProject_=dir;
         cameraAssetExists_=exists;
         cameraAssetTime_=exists?lastWrite:std::filesystem::file_time_type{};
-        auto asset=platform::inputflow_presets::rtsReference();
+        auto asset=platform::inputflow_presets::unitsReference();
         if(exists) {
             try {
                 platform::inputflow_config::Asset authored;
@@ -224,8 +224,8 @@ private:
     }
 
     ImGuiMouseButton boundButton(std::string_view action,ImGuiMouseButton fallback) const {
-        const auto* context=cameraActions_.context("RTS.Pointer");
-        if(!context||!cameraActions_.isContextActive("RTS.Pointer"))return fallback;
+        const auto* context=cameraActions_.context("Units.Pointer");
+        if(!context||!cameraActions_.isContextActive("Units.Pointer"))return fallback;
         for(const auto& mapping:context->mappings)
             if(mapping.action==action &&
                mapping.control.device==InputDevice::MouseButton &&
@@ -251,7 +251,7 @@ private:
         };
         if(const auto* definition=cameraActions_.actionDefinition(std::string(action)))
             if(eventTrigger(definition->triggers))return true;
-        if(const auto* context=cameraActions_.context("RTS.Pointer"))
+        if(const auto* context=cameraActions_.context("Units.Pointer"))
             for(const auto& mapping:context->mappings)
                 if(mapping.action==action && mapping.control.device==InputDevice::MouseButton &&
                    eventTrigger(mapping.triggers))return true;
@@ -260,8 +260,8 @@ private:
     bool actionMouseClicked(std::string_view action,ImGuiMouseButton fallback) const {
         const auto bound=boundButton(action,fallback);
         if(bound==ImGuiMouseButton_COUNT)return false;
-        if(!cameraActions_.context("RTS.Pointer") ||
-           !cameraActions_.isContextActive("RTS.Pointer"))
+        if(!cameraActions_.context("Units.Pointer") ||
+           !cameraActions_.isContextActive("Units.Pointer"))
             return ImGui::IsMouseClicked(bound); // legacy project fallback
         const auto* state=cameraActions_.state(std::string(action));
         if(!state)return false;
@@ -277,14 +277,14 @@ private:
     bool actionMouseDown(std::string_view action,ImGuiMouseButton fallback) const {
         const auto bound=boundButton(action,fallback);
         if(bound==ImGuiMouseButton_COUNT || !ImGui::IsMouseDown(bound))return false;
-        if(!cameraActions_.context("RTS.Pointer") ||
-           !cameraActions_.isContextActive("RTS.Pointer"))return true;
+        if(!cameraActions_.context("Units.Pointer") ||
+           !cameraActions_.isContextActive("Units.Pointer"))return true;
         const auto* state=cameraActions_.state(std::string(action));
         return state && state->active;
     }
     float cameraWheel() const {
-        if(!cameraActions_.context("RTS.Pointer") ||
-           !cameraActions_.isContextActive("RTS.Pointer"))
+        if(!cameraActions_.context("Units.Pointer") ||
+           !cameraActions_.isContextActive("Units.Pointer"))
             return ImGui::GetIO().MouseWheel;
         const auto* zoom=cameraActions_.state("CameraZoom");
         return zoom?zoom->value.x:0.0f;

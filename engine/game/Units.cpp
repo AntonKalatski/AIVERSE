@@ -128,9 +128,8 @@ void GameCore::sysFlowFields(Simulation& sim) {
         std::vector<Vec3> wp;
         if (!g.flowSteer(fi, tr.pos, m.goal, wp, arrived)) { // off the field (pushed into a pocket): A* from here
             m.flow = false;
-            g.findPath(tr.pos, m.goal, t.pathLayer, m.path, 40000, MapGrid::clearanceFor(t.radius));
-            m.pathPos = 0;
-            m.moving = !m.path.empty();
+            unitPath(sim, e, m, t, tr.pos, 40000, MapGrid::clearanceFor(t.radius), false, 0);
+            m.moving = !m.path.empty() || m.pathWait;
             return;
         }
         m.path = wp;
@@ -139,6 +138,66 @@ void GameCore::sysFlowFields(Simulation& sim) {
         m.pathPos = 0;
     });
     g.flowHousekeeping();
+}
+
+void GameCore::unitPath(Simulation& sim, Entity, Mobile& m, const UnitType& t, Vec3 from, int maxNodes, int clearance, bool soft, int8_t priority) {
+    m.pathPos = 0;
+    if (!rules_.movement.asyncPaths) {
+        state(sim).grid.findPath(from, m.goal, t.pathLayer, m.path, maxNodes, clearance, soft);
+        return;
+    }
+    m.path.clear();
+    if (!m.pathWait) {   // a new request; an order while waiting keeps its place (and age) in the queue
+        m.pathWait = ++state(sim).pathSeq;
+        if (!m.pathWait) m.pathWait = ++state(sim).pathSeq;   // wrapped: 0 means none
+        m.pathWaitTick = uint32_t(sim.tick());
+        m.pathWaitPriority = priority;
+    } else m.pathWaitPriority = std::max(m.pathWaitPriority, priority);
+    m.pathWaitNodes = maxNodes;
+    m.pathWaitClear = uint8_t(std::clamp(clearance, 0, 255));
+    m.pathWaitSoft = soft ? 1 : 0;
+}
+
+// Asynchronous unit paths: the waiting requests (all in ECS, so saves and replays restore them exactly) go through
+// NAV's PathRequestQueue each tick: effective priority (priority + waited ticks / pathAging), then submit tick, then
+// request order; pathBudget searches per tick, each run whole from the unit's current position (findPath, the same
+// search as the synchronous mode). Units that stopped meanwhile drop their request.
+void GameCore::servePathWaits(Simulation& sim) {
+    if (!rules_.movement.asyncPaths) return;
+    World& w = sim.world();
+    struct Wait { uint32_t seq; Entity e; };
+    std::vector<Wait> waits;
+    w.each<Mobile>([&](Entity e, Mobile& m) {
+        if (!m.pathWait) return;
+        if (!m.moving) { m.pathWait = 0; return; }   // stopped / re-ordered to stand: nothing to search for
+        waits.push_back({m.pathWait, e});
+    });
+    if (waits.empty()) return;
+    std::sort(waits.begin(), waits.end(), [](const Wait& a, const Wait& b) { return a.seq < b.seq; });
+    nav::PathQueueConfig cfg;
+    cfg.budgetPerTick = uint32_t(rules_.movement.pathBudget);
+    cfg.agingTicks = uint32_t(rules_.movement.pathAging);
+    cfg.cacheEntries = 0;   // every request searches from its own unit's position
+    nav::PathRequestQueue<uint32_t, std::vector<Vec3>> queue(cfg);
+    for (size_t i = 0; i < waits.size(); ++i) {   // key = index into waits; ids follow the same order
+        const Mobile& m = w.get<Mobile>(waits[i].e);
+        queue.submit(uint32_t(i), m.pathWaitPriority, m.pathWaitTick, false);
+    }
+    MapGrid& g = state(sim).grid;
+    const auto done = queue.tick(sim.tick(), 0, [&](uint32_t key, std::vector<Vec3>& out, uint32_t& work) {
+        const Entity e = waits[key].e;
+        const Mobile& m = w.get<Mobile>(e);
+        const UnitType& t = rules_.types[w.get<Unit>(e).type];
+        work = 1;
+        return g.findPath(w.get<Transform>(e).pos, m.goal, t.pathLayer, out, m.pathWaitNodes, m.pathWaitClear, m.pathWaitSoft != 0);
+    });
+    for (const auto& c : done) {
+        Mobile& m = w.get<Mobile>(waits[c.id - 1].e);   // ids are 1.. in submit order
+        m.path = c.result;
+        m.pathPos = 0;
+        m.pathWait = 0;
+        m.moving = !m.path.empty();
+    }
 }
 
 void GameCore::moveTo(Simulation& sim, Entity e, Vec3 goal, Fixed radius) { moveToVia(sim, e, goal, radius, false); }
@@ -155,8 +214,8 @@ void GameCore::moveToVia(Simulation& sim, Entity e, Vec3 goal, Fixed radius, boo
     m->flow = false;
     m->flowArrived = -1;
     m->flowGoalCell = -1;
-    state(sim).grid.findPath(w.get<Transform>(e).pos, goal, t.pathLayer, m->path, 40000, MapGrid::clearanceFor(t.radius), aroundAllies);
-    m->moving = !m->path.empty();
+    unitPath(sim, e, *m, t, w.get<Transform>(e).pos, 40000, MapGrid::clearanceFor(t.radius), aroundAllies, 1);
+    m->moving = !m->path.empty() || m->pathWait;
 }
 
 // ================================================================= melee surround
@@ -312,7 +371,7 @@ bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
             if (full) {
                 if (once) return false; // exact lease: never switch to an unreserved node
                 if ((sim.tick() + e.index) % 8 != 0) return false;   // wait; look for another node a few times a second
-                // node full (WC3 mine: 5 inside, SC patch: one at a time): try a free node close by, else wait
+                // node full (e.g. 5 inside, or one at a time): try a free node close by, else wait
                 Vec3 at = w.get<Transform>(e).pos;
                 Entity alt;
                 Fixed bd = Fixed::fromInt(7);
@@ -553,7 +612,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
             return false;
         }
         if (m && m->moving) stopMoving(sim, e);
-        // repairing costs a share of the build cost (Warcraft/StarCraft style): 30% of the cost for a full repair
+        // repairing costs a share of the build cost : 30% of the cost for a full repair
         Fixed step = t.buildPower * sim.dt() / fxMax(tt.buildTime, kOne);
         const uint8_t owner = w.get<Owner>(e).player;
         std::vector<Amount> cost = tt.cost;
@@ -747,6 +806,7 @@ void GameCore::sysMovement(Simulation& sim) {
 #else
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& t) { t.prevPos = t.pos; if (!(u.flags & kUnitOffMap)) gs.hash.insert(e, t.pos); });
 #endif
+    servePathWaits(sim);   // async unit paths (rules movement.pathRequests)
     sysFlowFields(sim);
 
     if (gs.surface) { moveSphere(sim); return; }   // planets (Planets.cpp)
@@ -754,7 +814,7 @@ void GameCore::sysMovement(Simulation& sim) {
     // 1) desired movement along paths
     if (rules_.movement.rvo) moveAgents(sim);
     else w.each<Mobile, Unit, Transform>([&](Entity e, Mobile& m, Unit& u, Transform& tr) {
-        if (!m.moving || (u.flags & (kUnitOffMap | kUnitPossessed))) return;
+        if (!m.moving || m.pathWait || (u.flags & (kUnitOffMap | kUnitPossessed))) return;
         auto* b = w.tryGet<Buffs>(e);
         if (b && b->stunUntil > sim.tick()) return;
         if (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot))) return;
@@ -787,13 +847,13 @@ void GameCore::sysMovement(Simulation& sim) {
         if (m.stuck > kOne) { // blocked by a new structure: re-path
             m.stuck = Fixed{};
             m.flow = false;
-            g.findPath(tr.pos, m.goal, t.pathLayer, m.path);
-            m.pathPos = 0;
+            unitPath(sim, e, m, t, tr.pos, 40000, 0, false, 0);
+            if (m.pathWait) m.moving = true;
         }
     });
 
     if (rules_.dungeon) movePossessed(sim);
-    if (topDown_ && topDown_->active()) topDown_->tick(sim);   // top-down heroes: stick movement, aim, auto-fire (TopDown.cpp)
+    if (directControl_ && directControl_->active()) directControl_->tick(sim);   // directly controlled heroes: stick movement, aim, auto-fire (DirectControl.cpp)
     if (traffic_ && traffic_->active()) traffic_->tick(sim);   // traffic cars plan their pedals, pedestrians walk (Traffic.cpp)
     if (driving_ && driving_->active()) driving_->tick(sim);   // vehicles: controller step, collisions, damage (Driving.cpp)
     if (arsenal_ && arsenal_->active()) arsenal_->tick(sim);   // the hero's weapons: crates, free fire along the aim (Arsenal.cpp)

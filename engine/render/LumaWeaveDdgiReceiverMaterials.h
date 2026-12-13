@@ -1,10 +1,11 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiGBufferQueries.h"
 namespace aiverse::render::hybrid {
 // Inputs are linear HDR, same extent: baseColor/metallic, diffuse energy
 // fraction (excluding metallic), exact existing diffuse indirect lobe.
 inline std::string ddgiReceiverMaterialsSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V4 float4
@@ -18,7 +19,7 @@ kernel void ddgiReceiver(texture2d<float,access::read> mat [[texture(4)]],
  device const Query* queries [[buffer(0)]],device float4* material [[buffer(1)]],
  device float4* weight [[buffer(2)]],device float4* baseline [[buffer(3)]],
  constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V4 vec4
 #define V3 vec3
 #define U2 uvec2

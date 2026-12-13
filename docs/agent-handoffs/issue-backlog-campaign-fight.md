@@ -18,6 +18,6 @@ GameClient keeps locked pointer buttons out of the RmlUi element beneath the sta
 85d50c2a7affd779630fc7bf86edeb66451b649d
 GameClient uses platform MouseWheel and consumes wheel zoom during pointer lock. Recompile pending.
 77cbd5e0e02b91e5f7d2548e5da7f8aa53b133ec
-Emscripten 7.0.1 installed on KINGSTON with Python 3.12. First web packaging attempt rejected a hyphen in the application identifier. Changed demos/campaign-encounter/game.json to org.aiverse.demos.campaign_encounter and restarted packaging.
+Emscripten 7.0.1 installed on BUILD_VOLUME with Python 3.12. First web packaging attempt rejected a hyphen in the application identifier. Changed demos/campaign-encounter/game.json to org.aiverse.demos.campaign_encounter and restarted packaging.
 7c678a3a249be236cddc419e1e1f6c71e520c8b2
 Headless acceptance found immediate Patrol victory at tick 1 because the other team was authored as a wave player. Removed the exemption and used the scripted AI policy to retain ordinary combat without the generic strategic bot. Recheck save/restore, then repackage browser content.

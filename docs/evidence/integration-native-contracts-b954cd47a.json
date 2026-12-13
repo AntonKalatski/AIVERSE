@@ -3,7 +3,7 @@
   "argv": [
     "bash",
     "-ec",
-    "b=/Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b\n\"$b/aiverse_vfx_ops_tests\"\n\"$b/aiverse_simulation_profile_test\"\n\"$b/aiverse_runtime_vitals_test\""
+    "b=$BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b\n\"$b/aiverse_vfx_ops_tests\"\n\"$b/aiverse_simulation_profile_test\"\n\"$b/aiverse_runtime_vitals_test\""
   ],
   "exit_code": 0,
   "log": "docs/evidence/integration-native-contracts-b954cd47a.log.txt",

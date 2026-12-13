@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "msvc-test-asserts",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "engine/actor/CMakeLists.txt",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The eight aiverse_terraweave_*_test targets in CMakeLists.txt and aiverse_fps_animation_actions_tests in engine/actor/CMakeLists.txt use the existing aiverse_keep_test_asserts() helper instead of a gcc/clang-only -UNDEBUG.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Build configuration of test targets only; reuses the existing helper.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction keeps asserts live in existing test targets and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction keeps asserts live in existing test targets and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction keeps asserts live in existing test targets and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction keeps asserts live in existing test targets and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction keeps asserts live in existing test targets and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: test build configuration only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC Release (local): 7 of the 8 TerraWeave targets and fps_animation_actions run with live asserts and pass. Fork CI Linux gcc and Windows MinGW pass. macOS and clang not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change affects test build flags only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction keeps asserts live in existing test targets and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Local MSVC Release: a temporary assert probe fires only after the change; the targets pass with live asserts. Fork CI linux-gcc and MinGW pass; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/msvc-test-asserts-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction keeps asserts live in existing test targets and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

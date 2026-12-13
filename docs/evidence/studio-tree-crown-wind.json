@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-c",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-treewind-ui.sh"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-treewind-ui.sh"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-tree-crown-wind.log.txt",
-  "sha256": "6473f91c0bb03e69184c841519702cb3d57bb056a5184792b45e2f1b41526796"
+  "sha256": "879221c2b1c403f05564390b52e59eb430d44246cd93b561ba31bfb232cf332c"
 }

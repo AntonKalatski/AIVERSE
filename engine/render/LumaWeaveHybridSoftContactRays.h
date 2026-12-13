@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoWeighted.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridSoftContactReceiver {
@@ -49,7 +50,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridSoftContactBody+"}";
 }
 inline std::string hybridSoftContactMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -57,7 +58,7 @@ struct Receiver{float4 positionRange,normalBias,light,settings;uint4 mode;};
 struct Ray{float4 originMax,directionEpsilon;};
 kernel void contactRays(const device Receiver* receivers [[buffer(0)]],device Ray* rays [[buffer(1)]],constant uint4& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=p.x,perReceiver=p.y,frame=p.z;
-)S"+hybridSoftContactBody+"}";
+)S")+hybridSoftContactBody+"}";
 }
 inline gfx::ComputeHandle createHybridSoftContactRays(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

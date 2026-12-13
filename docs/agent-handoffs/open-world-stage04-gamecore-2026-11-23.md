@@ -68,7 +68,7 @@ Test source `tests/world/region_gamecore_integration_test.cpp` includes:
 
 **Source verification actually performed:** fetched real `GameCore::setup`, `NativeModules::load/command/tick`, `Simulation::setup/step/serialize` interfaces, connected current W1 sources, CMake pattern from existing `ecs_native_rts_integration_test`, and the current W1 branch ancestry. Created the new header/test/CMake/docs and verified GitHub accepted those commits.
 
-**NOT executed:** C++ compile, CTest or the Mac/KINGSTON quick suite; no native runtime execution, no screen capture, no p95 benchmarks. This environment cannot build in required `/Volumes/KINGSTON`, and user policy forbids alternate build trees. Test descriptions here are what test code *asserts*, not a passed-results report. Do not claim a PASS.
+**NOT executed:** C++ compile, CTest or the Mac/BUILD_VOLUME quick suite; no native runtime execution, no screen capture, no p95 benchmarks. This environment cannot build in required `$BUILD_VOLUME`, and user policy forbids alternate build trees. Test descriptions here are what test code *asserts*, not a passed-results report. Do not claim a PASS.
 
 ## Explicit limitations
 
@@ -83,9 +83,9 @@ Test source `tests/world/region_gamecore_integration_test.cpp` includes:
 
 ## Next agent steps (W1.5)
 
-1. On Mac with writable KINGSTON volume, compile the four W1 test targets on latest merged tree:
+1. On Mac with writable BUILD_VOLUME volume, compile the four W1 test targets on latest merged tree:
    `aiverse_region_entity_ledger_test`, `aiverse_region_ecs_bridge_test`, `aiverse_region_cold_store_test`, `aiverse_region_gamecore_integration_test`.
-2. Run `ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug -R '^(region_entity_ledger_test|region_ecs_bridge_test|region_cold_store_test|region_gamecore_integration_test)$' --output-on-failure` and then `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug`. Diagnose and fix actual compiler/test failures before touching another subsystem.
+2. Run `ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug -R '^(region_entity_ledger_test|region_ecs_bridge_test|region_cold_store_test|region_gamecore_integration_test)$' --output-on-failure` and then `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug`. Diagnose and fix actual compiler/test failures before touching another subsystem.
 3. Implement collision/NavMesh region readiness barrier via the `GameModule::readyToStep` host hook, ensuring failed destination loads do not advance tick, commands or RNG. Keep deterministic authority decisions separate from the wall-clock duration of GPU/asset streaming. Test teleport and two observers with failed loads.
 4. Integrate actual `engine/vehicles` occupant lifecycle **only** after its owning systems explicitly skip dormant components and atomic cross-region groups are enforced.
 5. Add disk-backed per-region durable snapshot/checkpoint and derived navigation invalidation with restart/replay tests. Store large-world dynamic payloads without retaining all ECS entities indefinitely; define stable ID-to-Entity remapping and outside references.

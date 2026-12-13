@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <array>
 #include "engine/game/MapGrid.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::gen {
 
@@ -99,10 +99,10 @@ std::vector<int> repairPath(const Ctx& c, const game::MapGrid& g, int ax, int ay
 Json materialRows(const Ctx& c);          // terrainMaterial rows (Null when no layer matches)
 Json heightsOut(const Ctx& c);            // levels model: fine visual heights per cell (Null when flat)
 
-// GenPlanet.cpp: one cube-sphere body (corners in kHU relative to the sea level, cells per CubeSphere cell id)
+// GenPlanet.cpp: one cube-sphere body (corners in kHU relative to the sea level, cells per spatial::CubeSphere cell id)
 struct PlanetGen {
     int N = 0;
-    game::CubeSphere S{1};
+    spatial::CubeSphere S{1};
     std::vector<int32_t> hc;              // 6 * (N+1)^2 corners
     std::vector<Vec3> dirs;               // corner directions
     std::vector<char> cell;               // per cell id: row character

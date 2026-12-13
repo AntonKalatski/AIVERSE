@@ -1,4 +1,4 @@
-// agent-mech stage 4, L: logistics (Mindustry, Factorio). Conveyor pieces carry one packet per cell in their
+// agent-mech stage 4, L: logistics. Conveyor pieces carry one packet per cell in their
 // direction; producers put packets on adjacent belts, crafters turn belt inputs into outputs, structures with
 // "beltInput" take packets into the owner's stock. Belts are ordinary 1x1 structures (built, attacked, sold);
 // their direction comes from build_line, the map entity "dir" or kCmdRotate.
@@ -44,7 +44,7 @@ void GameCore::mechLogisticsSetup(Simulation& sim, const Json& map) {
 
 bool GameCore::applyMechLogisticsCommand(Simulation& sim, const Command& cmd) {
     World& w = sim.world();
-    if (cmd.type == kCmdLock) {   // doors with a lock (Dungeon Keeper, Stronghold): a locked gate is a wall for everyone
+    if (cmd.type == kCmdLock) {   // doors with a lock: a locked gate is a wall for everyone
         MapGrid& g = state(sim).grid;
         for (Entity e : cmd.units) {
             if (!w.alive(e) || w.get<Owner>(e).player != cmd.player || !rules_.types[w.get<Unit>(e).type].mech.gate) continue;

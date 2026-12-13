@@ -529,7 +529,7 @@ Web 构建中的命令行参数通过 URL 传入：`index.html?map=0&spectate` =
 
 ### 发布
 
-`.github/workflows/release.yml`：打标签 `v1.2.3`（或手动运行并选择游戏文件夹）会用 `aiversebuild` 构建所有平台并发布 GitHub Release：
+`.github/workflows/game-release.yml`：打标签 `v1.2.3`（或手动运行并选择游戏文件夹）会用 `aiversebuild` 构建所有平台并发布 GitHub Release：
 
 | 平台 | 产物 | 签名（仓库 secrets） |
 |---|---|---|

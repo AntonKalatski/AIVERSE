@@ -12,7 +12,7 @@ namespace aiverse::game {
 
 enum class StanceMode : uint8_t { Aggressive = 0, Defensive = 1, Hold = 2, Passive = 3 };
 
-// "transport": units (or a structure) carrying other units: dropships, APCs, bunkers, AoE town centres.
+// "transport": units (or a structure) carrying other units: dropships, APCs, bunkers, town centres.
 struct TransportDef {
     int slots = 0;                         // >0: is a transport; passengers take `cargoSize` slots each
     uint64_t acceptTags = 0;               // 0: any tag
@@ -23,7 +23,7 @@ struct TransportDef {
     Fixed killOnDeath = Fixed::fromInt(1); // share of passengers dying with it (default: all for units, none for structures)
     bool killOnDeathSet = false;
     Fixed heal{};                          // hp per second healed inside
-    Fixed damagePerCargo{};                // its own weapons: +x damage multiplier per passenger (AoE arrows)
+    Fixed damagePerCargo{};                // its own weapons: +x damage multiplier per passenger (arrows)
     bool weaponFromCargo = false;          // shoots with the first passenger's weapons (IFV)
 };
 
@@ -98,12 +98,12 @@ struct MechType {
     Fixed moraleMax{};                     // 0: rules morale.max
     Fixed chargeBonus{}, chargeRun{}, chargeShock{}, chargeCooldown{};   // charge: run-up (cells), first-hit damage multiplier
     Fixed supplyRadius{};                  // depot: supplies own units within this radius
-    // logistics (Mindustry, Factorio): belts, producers, crafters, belt inputs
+    // logistics: belts, producers, crafters, belt inputs
     Fixed beltSpeed{};                     // conveyor piece: cells per second
     uint64_t beltAccepts = 0;              // resources taken from belts into the owner's stock (bit per resource)
     int16_t outRes = -1; Fixed outAmount{}, outInterval{};   // producer: puts packets on adjacent belts
     std::vector<Amount> craftIn, craftOut; Fixed craftTime{};  // crafter: inputs from belts -> outputs to belts
-    // free 3D flight (Homeworld): altitude band, climb rate, start altitude; ranges are measured in 3D
+    // free 3D flight: altitude band, climb rate, start altitude; ranges are measured in 3D
     Fixed altMin{}, altMax{}, altClimb{}, altStart{};
 };
 
@@ -111,7 +111,7 @@ struct MechRules {
     bool any = false;                      // any agent-mech block present: the mech system runs
     // stances
     Fixed defendRadius = Fixed::fromInt(6);    // defensive stance: chase at most this far from home
-    // retreat (Company of Heroes / Dawn of War II)
+    // retreat
     bool retreat = false;
     Fixed retreatSpeed = Fixed::fromRatio(5, 4);
     Fixed retreatDamageTaken = Fixed::fromRatio(3, 4);
@@ -126,7 +126,7 @@ struct MechRules {
     // stage 2
     bool walls = false, gates = false, bridges = false, tunnels = false, ammo = false, merge = false;
     std::vector<std::string> tunnelNets;   // tunnel network names (MechType::tunnel indexes this)
-    // market (Age of Empires): buy / sell resources for `currency` at prices that move with every trade
+    // market: buy / sell resources for `currency` at prices that move with every trade
     bool market = false;
     int16_t currency = -1;
     std::vector<Fixed> basePrice;          // per resource (0: not traded)
@@ -139,7 +139,7 @@ struct MechRules {
     bool hasItems = false;
     std::vector<CycleDef> cycles;
     std::vector<HazardDef> hazards;
-    // card deck (Clash Royale): player abilities are cards; only the `hand` first cards of a player's deck can be cast
+    // card deck: player abilities are cards; only the `hand` first cards of a player's deck can be cast
     bool deck = false;
     int hand = 4;
     Fixed deployNear{};                    // >0: point player abilities only within this distance of own structures
@@ -160,7 +160,7 @@ struct MechRules {
     int16_t livesRes = -1;
     Fixed damagePerUnit = Fixed::fromInt(1);
     std::vector<Amount> roundIncome;
-    // stage 4: morale and rout (Total War), fatigue, charge, supply lines (Rise of Nations, Hearts of Iron)
+    // stage 4: morale and rout, fatigue, charge, supply lines
     bool morale = false;
     Fixed moraleMax = Fixed::fromInt(100), moraleRegen = Fixed::fromInt(2), hitLoss = Fixed::fromInt(100);
     Fixed allyDeath = Fixed::fromInt(6), allyRadius = Fixed::fromInt(6), flankSide = Fixed::fromRatio(3, 2), flankRear = Fixed::fromInt(2);
@@ -178,7 +178,7 @@ struct MechRules {
     bool battle() const { return morale || fatigue || charge || supply; }
     bool armyBlock = false;                // rules "flowFields": attack-move groups of more than 24 form a block of rows
     bool conveyors = false;
-    // turn-based mode (TB): players act in turns on the same simulation (Heroes / XCOM style battles)
+    // turn-based mode (TB): players act in turns on the same simulation
     bool altitude = false;   // some type flies in 3D (SP)
     bool turns = false;
     Fixed turnMoveSeconds = Fixed::fromInt(4);   // move budget per turn = type speed x this

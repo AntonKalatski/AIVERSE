@@ -1,6 +1,10 @@
 // Audio-thread side of the engine: voices, music streams, buses, 3D spatialization, distance
-// effects (air absorption, reverb send, near/far crossfade). The main thread only pushes MixCmds;
-// render() applies them and mixes.
+// effects (air absorption, reverb send, near/far crossfade), binaural cues and Doppler. The main thread only pushes
+// MixCmds; render() applies them and mixes.
+//
+// GPU-TWIN: exempt — real-time control: at most a few dozen voices per ~5 ms block, each with running filter, fade
+// and resampling state on the audio thread; a GPU round trip is longer than the audio period. Bulk offline audio
+// (generated music) is rendered by gen/NoteRender.h, which has a GPU twin.
 #pragma once
 #include <atomic>
 #include <cstdint>
@@ -9,6 +13,7 @@
 #include <string>
 #include <vector>
 #include "Audio.h"
+#include "AudioFeed.h"
 #include "AudioReverb.h"
 
 namespace aiverse::audio {
@@ -62,6 +67,10 @@ struct Spatial {
     float cutoff = 0;    // low-pass Hz (air absorption, rear); 0 = open
     float send = 0;      // reverb send 0..1
     float distance = 0;  // world units
+    // binaural (Environment::binaural): interaural time difference in seconds (> 0: source on the right, the left
+    // ear hears it later) and an extra low-pass per ear (head shadow on the far ear); 0 = none
+    float itd = 0;
+    float cutoffL = 0, cutoffR = 0;
 };
 Spatial spatialize(const ListenerPose& l, const Environment& env, const DistanceDef& d, float x, float y, float z);
 float distanceGain(const DistanceDef& d, float distance, float hearing);
@@ -75,6 +84,7 @@ struct MixCmd {
     VoiceId id = kNoVoice;
     SoundId sound = kNoSound;
     std::shared_ptr<const Clip> clip;
+    std::shared_ptr<PcmFeed> feed;          // Play: a live stream instead of a clip (AudioEngine::playFeed)
     std::shared_ptr<const Playlist> playlist;
     float volume = 1, pitch = 1, x = 0, y = 0, z = 0, fade = 0;
     Bus bus = Bus::Sfx;
@@ -128,6 +138,8 @@ private:
         int priority = 0;
         uint64_t serial = 0;
         std::shared_ptr<const Clip> clip;
+        std::shared_ptr<PcmFeed> feed;      // live stream: read sample by sample, never ends by itself
+        float feedPrev = 0, feedCur = 0;    // interpolation pair of a feed voice
         double pos = 0, step = 1;
         float volume = 1, x = 0, y = 0, z = 0;
         DistanceDef distance, pairDistance;
@@ -137,7 +149,12 @@ private:
         int8_t groups[kMaxSoundGroups] = {-1, -1, -1, -1};
         float duck = 0;
         float gl = 0, gr = 0;          // gains applied at the end of the last block
-        float lp = 1, send = 0;        // low-pass coefficient and reverb send at the end of the last block
+        float lp = 1, send = 0;        // low-pass coefficient (left ear) and reverb send at the end of the last block
+        float lpR = 1;                 // low-pass coefficient of the right ear (equal to lp unless binaural)
+        float itd = 0;                 // interaural time difference at the end of the last block (seconds)
+        float lastDist = -1;           // Doppler: distance at the last change, frames since then, current pitch factor
+        uint32_t dopFrames = 0;
+        float dop = 1, dopTarget = 1;
         float f1l = 0, f2l = 0, f1r = 0, f2r = 0;  // two-pole low-pass state per channel
         float fade = 1, fadeStep = 0;  // per frame
         bool fresh = true;             // first block starts at its targets (no ramp from zero)
@@ -162,6 +179,7 @@ private:
 
     void apply(MixCmd& c);
     void startVoice(MixCmd& c);
+    void startFeed(MixCmd& c);
     // Makes room among the playing voices that `match` (a limit of `max`), or returns false: the
     // new sound must be dropped. Counts logical sounds: the far half of a near/far pair is ignored
     // and stopped together with its near half.

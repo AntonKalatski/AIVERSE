@@ -66,7 +66,7 @@ This stage does **not** move any `RegionStableIdentity` ledger records, park liv
 
 **Actually done**: fetched and inspected current GitHub source of `GameCore`, `ActorHost`, `ActorStreaming`, `CollisionStream`, `WorldAssets`, bot navigation, and the existing `tests/world/async.cpp` gate and template fixture. GitHub accepted code, test and docs commits. CTest source includes assertions for the scenarios listed above.
 
-**NOT DONE**: compilation of new files, CTest execution, full `./run-tests.sh --quick`, testing on macOS/KINGSTON, GPU frames and performance recording. The owner's required writable `/Volumes/KINGSTON` build volume is not accessible in this runtime. Do NOT claim the new test passed. W1 remains **partial** and PR remains Draft.
+**NOT DONE**: compilation of new files, CTest execution, full `./run-tests.sh --quick`, testing on macOS/BUILD_VOLUME, GPU frames and performance recording. The owner's required writable `$BUILD_VOLUME` build volume is not accessible in this runtime. Do NOT claim the new test passed. W1 remains **partial** and PR remains Draft.
 
 ## Remaining limitations and next steps
 
@@ -78,12 +78,12 @@ This stage does **not** move any `RegionStableIdentity` ledger records, park liv
 
 ### Next agent: testing first
 
-On the user's Mac with KINGSTON writable, on the latest merged tree:
+On the user's Mac with BUILD_VOLUME writable, on the latest merged tree:
 ```bash
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug --target aiverse_region_entity_ledger_test aiverse_region_ecs_bridge_test aiverse_region_cold_store_test aiverse_region_gamecore_integration_test aiverse_actor_navigation_stream_gate_test -j 6
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug -R '^(region_entity_ledger_test|region_ecs_bridge_test|region_cold_store_test|region_gamecore_integration_test|actor_navigation_stream_gate_test|world_async)$' --output-on-failure
-./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON
+cmake --build $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug --target aiverse_region_entity_ledger_test aiverse_region_ecs_bridge_test aiverse_region_cold_store_test aiverse_region_gamecore_integration_test aiverse_actor_navigation_stream_gate_test -j 6
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug -R '^(region_entity_ledger_test|region_ecs_bridge_test|region_cold_store_test|region_gamecore_integration_test|actor_navigation_stream_gate_test|world_async)$' --output-on-failure
+./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug
 ```
 Record actual branch/SHA, exact failures and pass counts. Do not merge into main until green. Then implement W1.6: real world-space ECS hot/cold activation, supported component owners, cross-region vehicle/occupant admission and navmesh dirty tile policy. Keep independent stage handoff and document what content/template version was tested.
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridLightingDispatch.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridReflectionCompositeInput {
@@ -30,14 +31,14 @@ void main(){uint i=gl_GlobalInvocationID.x,count=counts.x;float strength=setting
 )S")+hybridReflectionCompositeBody+"}";
 }
 inline std::string hybridReflectionCompositeMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 struct Input{float4 scene,existingSpecular,hybridSpecular;uint4 validity;};
 struct Params{uint4 counts;float4 settings;};
 kernel void reflectionComposite(const device Input* inputs [[buffer(0)]],device float4* outputs [[buffer(1)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=p.counts.x;float strength=p.settings.x;
-)S")+hybridReflectionCompositeBody+"}";
+)S"))+hybridReflectionCompositeBody+"}";
 }
 struct alignas(16) HybridReflectionCompositeParams{uint32_t counts[4];float settings[4];};
 inline gfx::ComputeHandle createHybridReflectionComposite(gfx::Device& dev){

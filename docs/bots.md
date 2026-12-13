@@ -5,7 +5,7 @@
 | Package | Coverage | Target |
 |---|---|---|
 | bots-commander | Full existing ComputerPlayer through a project-local configuration/restore adapter | AIVERSE::aiverse_bots |
-| bots-combatant | Perception, remembered target, reaction, bounded aim, firing/reload, retreat, patrol, safe-zone movement | AIVERSE::fps_bots |
+| bots-combatant | Perception, remembered target, reaction, bounded aim, firing/reload, retreat, patrol, safe-zone movement | AIVERSE::combatant_bots |
 | navmesh | Automatic layered polygon mesh from static AABB collision; agent clearance/erosion, step links, connected regions, bounded routes | AIVERSE::navmesh |
 | bot-matches | Headless actual-engine match runner and deterministic restoration scenarios | aiverse_bot_match |
 | action-bots | Genre-independent melee/shooter bot policies, squad roles + formations, objective choice over owner-supplied perception ([mechanics-packages.md](mechanics-packages.md#action-bots-action-bots-010)) | AIVERSE::lib_action_bots |
@@ -25,7 +25,7 @@ the parallel FPS engine work; pin that engine revision together with this packag
 ## Host ownership and commands
 
 Run bot controllers on the authoritative host **before** `sim.step()`. RTS bots call `sim.submit`
-internally. FPS `fpsCommand` returns an ordinary `fps::command` for the host to submit via its existing
+internally. FPS `combatantCommand` returns an ordinary `fps::command` for the host to submit via its existing
 command/network route. Do not write Actor positions, health or weapon fields to drive a bot.
 Do not run the same controller on every network client. Replay recorded commands without re-running
 host AI. Bot difficulty never changes damage, health, resource balances or weapon fire rate.
@@ -38,7 +38,7 @@ not an automatic FPS NativeModule lifecycle. Connect FPS controllers in the proj
 
 ## RTS profiles and knowledge
 
-Use `RtsBot(player, seed, settings)` with a project-owned JSON object:
+Use `CommanderBot(player, seed, settings)` with a project-owned JSON object:
 
 ```json
 {"preset":"rush","thinkTicks":6,"firstAttackArmy":4,"maxAttackArmy":16}
@@ -58,7 +58,7 @@ competitive behavior. FPS LOS/FOV guarantees below do not apply to ComputerPlaye
 command production and restoration rather than claiming human-level play or competitive strength.
 ComputerPlayer retains its existing seeded host RNG, saved by its own serializer; the adapter adds no RNG.
 
-`RtsBot::save/load` binds player, seed and exact settings JSON. Load is transactional through a
+`CommanderBot::save/load` binds player, seed and exact settings JSON. Load is transactional through a
 candidate AI object. Save/restore the simulation and every bot together. The terrain-cache snapshot
 fix preserves its saved walkability mask if a loaded bot is immediately saved before thinking.
 
@@ -73,7 +73,7 @@ and **turns** (one turn = 360 degrees). Reaction and sensor cadence therefore de
  "preferredRange":15,"retreatHealth":25,"strafe":250,"navigationBudget":2048}
 ```
 
-`fpsConfig` validates all fields. `fpsCommand(sim,module,slot,config,waypoints,state,objective,mesh)`
+`combatantConfig` validates all fields. `combatantCommand(sim,module,slot,config,waypoints,state,objective,mesh)`
 returns at most one command per increasing tick. Target selection is stable by distance then slot.
 Targets must be alive enemies within FOV/range and unobstructed by collision. Current stance height,
 weapon range and temporary blindness are read from the expanded FPS module. Lost targets retain
@@ -107,7 +107,7 @@ and rebuilt mesh in the host save envelope. Do not reuse future state after simu
 ## Automatic navmesh
 
 `buildNavMesh(collision, config)` samples the FPS world's authoritative AABB colliders into walkable floor spans and
-hands them to the genre-independent engine navigation mesh (`engine/nav`, docs/navmesh.md), which merges them into
+hands them to the genre-independent engine navigation mesh (`engine/nav`, docs/nav.md), which merges them into
 rectangular polygons with portals, adjacency and connected components; stacked floors stay separate layers. Floors
 and roofs supply horizontal surface candidates. The configured radius erodes edges and narrow passages; height
 rejects ceilings; stepHeight controls traversal between neighbouring levels. Exact rectangle-union support checks
@@ -124,7 +124,7 @@ config.height = module.config().motor.height;
 config.stepHeight = module.config().motor.stepHeight;
 auto built = buildNavMesh(module.collision(), config);
 // Handle built.error if !built.mesh; keep the mesh immutable for this collision revision.
-auto command = fpsCommand(sim, module, slot, fpsConfig(settings), {}, botState, {}, &*built.mesh);
+auto command = combatantCommand(sim, module, slot, combatantConfig(settings), {}, botState, {}, &*built.mesh);
 if (command) sim.submit(*command);
 ```
 
@@ -136,7 +136,7 @@ silently using stale geometry. Meshes are derived immutable data, so saves rebui
 rather than retaining pointers. Host tools may export polygons with `navMeshJson` for inspection.
 
 This is a conservative raster polygon mesh for **horizontal AABB surfaces**, not a Recast triangle
-importer. The RTS module uses the same engine mesh over map cells (docs/pathfinding.md). Cell size controls accuracy; narrow legal passages may disappear if the resolution is too
+importer. The game map grid (`engine/game/MapGrid`) uses the same engine mesh over map cells (docs/nav.md). Cell size controls accuracy; narrow legal passages may disappear if the resolution is too
 coarse. Boundary strips smaller than one full cell are omitted. Slopes, triangle collision, jumping,
 climbing, off-mesh links and streaming connections between independently baked regions are not yet
 implemented. Do not claim those capabilities based on the word navmesh.
@@ -153,16 +153,16 @@ and steps actual simulation/commands. FPS uses automatic navmesh; no hand-author
 With no navmesh settings it infers a bounded region around the spawns. For large worlds specify a region.
 
 ```sh
-aiverse_bot_match templates/skirmish examples/libraries/bots/rts-rush.json 36000
-aiverse_bot_match templates/fps_arena examples/libraries/bots/fps-normal.json 7200
-aiverse_navmesh templates/fps_arena examples/libraries/bots/fps-normal.json /tmp/arena-navmesh.json
+aiverse_bot_match templates/skirmish examples/libraries/bots/commander-rush.json 36000
+aiverse_bot_match templates/fps_arena examples/libraries/bots/combatant-normal.json 7200
+aiverse_navmesh templates/fps_arena examples/libraries/bots/combatant-normal.json arena-navmesh.json
 ```
 
 The navmesh exporter refuses to overwrite an existing output. Example FPS regions target the arena;
 edit bounds for training/survival/custom maps instead of silently using those bounds everywhere.
 
 Run catalog checks, tests/libraries/run.py, external native/export consumer checks, root
-aiverse_library_aiverse_bot_tests, aiverse_library_fps_bot_tests and aiverse_library_navmesh_tests. Engine integration
+aiverse_library_aiverse_bot_tests, aiverse_library_combatant_bot_tests and aiverse_library_navmesh_tests. Engine integration
 covers command-only control, firing/reloading, no-shoot through allies, occlusion/memory, actual motor
 navigation around a wall and fresh restore comparisons. The RTS save fix also requires full engine
 checks and every template match. No rendered UI changed. Windows, Metal rendering, mobile and web

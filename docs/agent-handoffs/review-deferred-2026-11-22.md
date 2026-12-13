@@ -17,5 +17,5 @@ Branch `feature/aiv20261122_review_deferred` (from main `d677f8a2f`). Follows th
 | editor-input 12: per-frame allocations | NOT DONE | Restructure only with benchmarks (reviewer's call stands). |
 | ci-lens: MinGW full CTest | NOT DONE | Python drivers call .exe without Wine; needs CI access to iterate. |
 
-Verification: Mac `./run-tests.sh` (KINGSTON queue) and the phone job `android_deferred`
+Verification: Mac `./run-tests.sh` (BUILD_VOLUME queue) and the phone job `android_deferred`
 (`aiverse_vulkan_tests`, HDR Vulkan cases); results are recorded in the merge commit / project notes.

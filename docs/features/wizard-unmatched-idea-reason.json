@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "wizard-unmatched-idea-reason",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/editor/core/GameWizard.cpp",
+    "tests/tests_editor.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "chooseTemplate keeps its template choice and only changes the reason text when the idea is given but matches no template word.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-unmatched-idea-reason-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The fix changes the existing platform, tool or engine owner in place.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-session-end-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "The fix changes a reason string of the existing planGame result; no API is added.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The plan reason is not persisted.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "One string check on an editor-only path.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Platform-neutral string logic; verified on Linux CI only.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-unmatched-idea-reason-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-unmatched-idea-reason-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Editor-only planning code.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No docs/evidence test report recorded. Linux gcc CI at e4fba48221 passed aiverse_tests, which holds game_wizard_plan_picks_a_template_by_the_idea; see the handoff. Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-unmatched-idea-reason-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Changed paths, checks run and limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-unmatched-idea-reason-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/game-wizard.md does not quote the reason text, so it needs no change; the handoff describes the new reason.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-unmatched-idea-reason-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

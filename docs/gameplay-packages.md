@@ -67,10 +67,10 @@ target_link_libraries(aiverse_native_my_game PRIVATE AIVERSE::gameplay_native)
 ```sh
 python3 tools/libraries/generate_gameplay.py
 python3 tools/libraries/generate_gameplay.py --check
-python3 tools/libraries/gameplay.py validate --config libraries/presets/mobile-rts.json
+python3 tools/libraries/gameplay.py validate --config libraries/presets/mobile-touch.json
 ```
 
-Preset `desktop-rts`, `mobile-rts`, `colony` задаёт только отличия от defaults.
+Preset `desktop-mouse`, `mobile-touch`, `colony` задаёт только отличия от defaults.
 JSON размещается в `rules.json` → `nativeModules` → `config` соответствующего модуля:
 
 ```json
@@ -137,7 +137,7 @@ Plan сохраняет hash исходных rules.json. Apply запускае
 ## Контент и проверка результата
 
 ```sh
-python3 tools/libraries/gameplay.py audit --project /path/game --config libraries/presets/mobile-rts.json --output audit.json
+python3 tools/libraries/gameplay.py audit --project /path/game --config libraries/presets/mobile-touch.json --output audit.json
 python3 tools/libraries/gameplay.py pipeline --project /path/game --modelconv /path/modelconv --audiopack /path/aiverse_audiopack --profile mobile --output /path/converted-audio
 python3 tools/libraries/gameplay.py verify --project /path/game --headless /path/aiverse_headless --output verification.json
 ```

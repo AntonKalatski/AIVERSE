@@ -5,9 +5,9 @@
     "-ec",
     "b=\"$1\"; python3 /private/tmp/museum-studio-qa/run.py \"$b/apps/studio-native/AiverseStudioHTML5.app\" \"$b\"; ctest --test-dir \"$b/all-tests\" -R \"^(render_cpu_device|additive_blend_frame)$\" --no-tests=error --output-on-failure",
     "verify",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-final-integration"
+    "$BUILD_VOLUME/AIVERSE-builds/museum-final-integration"
   ],
   "exit_code": 0,
   "log": "docs/evidence/museum-native-panels-and-blend-20261202.log.txt",
-  "sha256": "9fca9505671ec106df8402e2aa54c9ca9a22bcf9aa7816cf7898fe2fe4114de7"
+  "sha256": "6807471e2d7ceb89489b98b803f80cbb1bb03b63a82569a0091fe5012e58e4ae"
 }

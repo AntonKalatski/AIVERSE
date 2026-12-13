@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-12-studio-plugin-ops",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Операции MCP из плагинов Studio",
+  "summary": "Плагин Studio, в том числе работающий в песочнице, теперь объявляет свои операции, и агент вызывает их как инструменты MCP, пока плагин запущен в Studio.",
+  "body": [
+    "Плагин перечисляет операции в своём манифесте с именами под своим префиксом и регистрирует обработчики на JavaScript при запуске. Эти операции видны агенту в списке инструментов. Вызов через связь агента со Studio доходит до окна Studio, где работает плагин; ответ возвращается агенту. Обработчик плагина в песочнице выполняется в его изолированном фрейме и обращается к проекту только в рамках принятых прав.",
+    "Если плагин не запущен, агент получает понятную ошибку, а неотвеченный вызов завершается через минуту. Новая операция studio_plugin_runtime показывает, какие плагины работают и какие операции они объявили."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты загрузчика (объявленные операции и правило префикса), очереди вызовов (единственный захват, ответы, истечение срока), реестра операций в Studio, операций во фрейме песочницы и проверки манифеста; проверка синтаксиса нативных файлов Studio.",
+  "limits": "Сборка Studio и проверка на Mac ещё не выполнены. Новая операция появляется в списке инструментов MCP после перезапуска сервера MCP.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": null,
+  "media": [],
+  "links": [{"title": "Plugins", "href": "docs/plugins.md"}],
+  "author": "studio",
+  "titleEn": "MCP operations from Studio plugins",
+  "summaryEn": "A Studio plugin, sandboxed ones included, now declares its own operations, and an agent calls them as MCP tools while the plugin runs in Studio.",
+  "bodyEn": [
+    "A plugin lists operations in its manifest under its own name prefix and registers JavaScript handlers when it starts. Agents see these operations in the tool list. A call through the agent link reaches the Studio window where the plugin runs, and the answer goes back to the agent. A sandboxed plugin's handler runs in its isolated frame and reaches the project only within the accepted permissions.",
+    "If the plugin is not running, the agent gets a clear error, and an unanswered call ends after a minute. The new studio_plugin_runtime operation shows which plugins run and the operations they declare."
+  ],
+  "verifiedEn": "Linux: tests of the loader (declared operations and the prefix rule), the call queue (single claim, replies, expiry), the Studio operation registry, operations in the sandbox frame and the manifest check; syntax check of the native Studio files.",
+  "limitsEn": "Studio build and Mac check not run yet. A new operation appears in the MCP tool list after the MCP server restarts."
+}

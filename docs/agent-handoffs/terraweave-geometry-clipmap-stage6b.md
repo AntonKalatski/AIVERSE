@@ -84,9 +84,9 @@ Suggested Mac verification (not executed here):
 git fetch origin
 git switch integration/terraweave-macro-20261130
 git pull --ff-only
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/terraweave-macro
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/terraweave-macro --target aiverse_geometry_clipmap_gpu_test aiverse_terrain_control_map_test aiverse_macro_screen_tests -j 8
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/terraweave-macro -R '^(geometry_clipmap_gpu_contract|terrain_control_map|macro_screen|macro_material|macro_appearance|macro_analytic)$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/terraweave-macro
+cmake --build $BUILD_VOLUME/AIVERSE-builds/terraweave-macro --target aiverse_geometry_clipmap_gpu_test aiverse_terrain_control_map_test aiverse_macro_screen_tests -j 8
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/terraweave-macro -R '^(geometry_clipmap_gpu_contract|terrain_control_map|macro_screen|macro_material|macro_appearance|macro_analytic)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

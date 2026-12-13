@@ -1,7 +1,7 @@
-AIVERSE tests | commit=d569f6c6c | build=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-112244-77762
+AIVERSE tests | commit=d569f6c6c | build=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-112244-77762
 PASS ctest
 
 ========== SUMMARY ==========
 Passed stages: 1 | Failed stages: 0
-Logs: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-112244-77762
+Logs: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-112244-77762
 PASS: all selected test stages

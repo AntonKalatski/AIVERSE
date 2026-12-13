@@ -1,6 +1,7 @@
 #pragma once
 #include "spatium_gpu45_common.h"
 #include "engine/spatial/GpuShapeCast.h"
+#include <algorithm>
 #include <cmath>
 
 namespace aiverse::spatial::test45 {
@@ -31,10 +32,20 @@ inline void shapeCase(gfx::Device& d,GpuShapeCast& cast,uint32_t n,uint32_t cast
         require(h.index==want[i].index&&(h.index==~0u||h.t==want[i].t),"CPU packet shape cast equals brute force, cast "+std::to_string(i),d);
     }
     Buffers b(d);
-    const auto nodes=b.upload(pk.nodes),entries=b.upload(pk.entries),sh=b.upload(shapes),hits=b.make(size_t(casts)*8);
-    GpuShapeCastParams p{};p.info={casts,uint32_t(pk.entries.size()),uint32_t(pk.nodes.size()),pk.roots};
-    submit(d,[&]{return !cast.dispatch(d,nodes,entries,sh,sh,p)&&cast.dispatch(d,nodes,entries,sh,hits,p);});
-    const auto got=b.read<GpuShapeHit>(hits,casts);
+    const auto nodes=b.upload(pk.nodes),entries=b.upload(pk.entries);
+    // Mobile GPUs reset a queue whose submission runs for seconds: 8000 rounded-box
+    // casts over 20000 boxes take ~3 s on a Galaxy A05s (Adreno), so submit in batches.
+    constexpr uint32_t kBatch=1000;
+    std::vector<GpuShapeHit> got;got.reserve(casts);
+    for(uint32_t first=0;first<casts;first+=kBatch){
+        const uint32_t count=std::min(kBatch,casts-first);
+        const std::vector<GpuShape> part(shapes.begin()+first,shapes.begin()+first+count);
+        const auto sh=b.upload(part),hits=b.make(size_t(count)*8);
+        GpuShapeCastParams p{};p.info={count,uint32_t(pk.entries.size()),uint32_t(pk.nodes.size()),pk.roots};
+        submit(d,[&]{return !cast.dispatch(d,nodes,entries,sh,sh,p)&&cast.dispatch(d,nodes,entries,sh,hits,p);});
+        const auto chunk=b.read<GpuShapeHit>(hits,count);
+        got.insert(got.end(),chunk.begin(),chunk.end());
+    }
     uint32_t exact=0,nearTie=0;
     for(uint32_t i=0;i<casts;++i){
         const auto& g=got[i];const auto& w=want[i];

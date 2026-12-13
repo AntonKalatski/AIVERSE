@@ -1,0 +1,2 @@
+XR teleport: arc, slope, water, range, nav snap, physics adapter, validated jumps, cooldown, persistence, driver and fade passed
+XR teleport: arc, slope, water, range, nav snap, physics adapter, validated jumps, cooldown, persistence, driver and fade passed

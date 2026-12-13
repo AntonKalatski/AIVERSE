@@ -1,0 +1,11 @@
+{
+  "sha": "fde618af5c1d29e12010120d5257339f025314ba",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_compute_gpu_vulkan"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-gpu-twins-s7-vulkan.log.txt",
+  "sha256": "e86af5d073d9a214aeeafe487819a348f67d09362a521676e9ad023c2d0fe6cb"
+}

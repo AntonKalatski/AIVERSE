@@ -27,9 +27,9 @@ User-reported targeted Stage 18B3a Mac run on requested d15273ba: macro_material
 
 ## Targeted Mac run
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-macro-stage18
+cd $BUILD_VOLUME/AIVERSE-macro-stage18
 git pull --ff-only origin feature/macro-microgeometry-20261130
-BUILD=/Volumes/KINGSTON/AIVERSE-builds/macro-stage18
+BUILD=$BUILD_VOLUME/AIVERSE-builds/macro-stage18
 cmake --build "$BUILD" --config Release --parallel 8 --target aiverse_macro_renderer_materials_metal
 ctest --test-dir "$BUILD" -C Release -R '^macro_renderer_materials(_pooled)?_metal$' -V --output-on-failure --no-tests=error
 python3 tools/macro/test_verify_ctest.py
@@ -65,7 +65,7 @@ release_ready=false; no main merge.
 
 ## User-reported clean Metal run — PASS
 
-User-reported clean detached worktree Stage 18B3b run targeting a490db567af5: macro_renderer_materials_metal and macro_renderer_materials_pooled_metal PASS 2/2; 14.04 s wall, 14.01 s aggregate GPU-labelled test time (not GPU execution timing), pooled 4.39 s. The mandatory 31-pose matched zoom and exact retreat oracle is exercised by both successful tests. Pooled automatic STRATA height replay: 4096 encoded samples / 1024 pixels, six draws, 661 changed HDR pixels, 1280 outside preserved; granular parent/leaf: 16384 samples, 455/440 changed, 8192 outside preserved. No replay failures, scratch failures or unsupported cases in supplied excerpt. Archive creation succeeded at /Volumes/KINGSTON/AIVERSE-builds/macro-stage18b3b-clean/macro-zoom-review.tar.gz. Exact zoom error maxima, archive bytes/PNGs/CSV, raw JUnit and independently captured revision stamp not supplied. Human visual review, full focused rerun at current code, and Vulkan remain pending.
+User-reported clean detached worktree Stage 18B3b run targeting a490db567af5: macro_renderer_materials_metal and macro_renderer_materials_pooled_metal PASS 2/2; 14.04 s wall, 14.01 s aggregate GPU-labelled test time (not GPU execution timing), pooled 4.39 s. The mandatory 31-pose matched zoom and exact retreat oracle is exercised by both successful tests. Pooled automatic STRATA height replay: 4096 encoded samples / 1024 pixels, six draws, 661 changed HDR pixels, 1280 outside preserved; granular parent/leaf: 16384 samples, 455/440 changed, 8192 outside preserved. No replay failures, scratch failures or unsupported cases in supplied excerpt. Archive creation succeeded at $BUILD_VOLUME/AIVERSE-builds/macro-stage18b3b-clean/macro-zoom-review.tar.gz. Exact zoom error maxima, archive bytes/PNGs/CSV, raw JUnit and independently captured revision stamp not supplied. Human visual review, full focused rerun at current code, and Vulkan remain pending.
 
 The original local checkout had an unresolved merge. A separate detached clean worktree was used; no destructive reset or merge resolution was required. The exact revision check was part of the provided fail-fast build script. Do not equate this targeted result with release readiness.
 

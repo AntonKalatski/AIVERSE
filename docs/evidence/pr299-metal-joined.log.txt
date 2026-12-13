@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
     Start 365: macro_gpu_screen_metal
 1/9 Test #365: macro_gpu_screen_metal ..................   Passed    5.56 sec
     Start 366: macro_renderer_metal

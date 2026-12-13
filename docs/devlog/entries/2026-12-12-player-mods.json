@@ -1,0 +1,43 @@
+{
+  "id": "2026-12-12-player-mods",
+  "date": "2026-12-12",
+  "system": "gameplay",
+  "title": "Игры принимают моды игроков",
+  "summary": "Игра на AIVERSE может принимать моды: модели, текстуры и звуки, патчи правил и карт, интерфейс и игровую логику. Доверие как у плагинов Studio: подписанный мод работает полностью, остальные в песочнице.",
+  "body": [
+    "Мод — это папка с mod.json, своими файлами и необязательной подписью Ed25519. files/ заменяет или добавляет файлы игры, patches/ накладывает JSON-патчи на правила и карты, logic/ подменяет хуки нативного модуля его Lua-двойником — той же детерминированной Lua, что уже работает в LivePatch. Нативный код в модах не поставляется: выпущенные игры не загружают код ни на одной платформе.",
+    "Игра сама решает в game.json, принимает ли она моды, что можно доверенным и что открыто песочнице, и чьим ключам верит. Мод с подписью автора из этого списка получает всё разрешённое, остальные работают в песочнице (по умолчанию ассеты и данные), а мод, который просит больше, отклоняется с понятной причиной. Порядок задаёт игрок; зависимости, конфликты, совпадения файлов и ключей видны в отчёте, у набора модов есть идентификатор для мультиплеера. В защищённой сборке моды не подменяют зашифрованный контент игры. Для авторов есть утилита подписи, проверки и упаковки, MCP-инструменты mods_*, панель Player mods в Studio и skill aiverse-mods."
+  ],
+  "status": "done",
+  "verified": "Linux x64: тест модов (75 проверок: векторы RFC 8032, подпись из Python-утилиты, порядок, конфликты, оверлей), логика мода через Lua-двойник совпадает с пересобранным C++ 300 тиков, MCP-тест mods_mcp, тесты утилиты автора, тесты веб-Studio; игра на Vulkan с неподписанным модом данных (кадр).",
+  "limits": "Mac, Windows, Android, iOS и веб не проверялись; защищённая сборка с модами проверена только по коду. Потоковая подгрузка мира пока читает файлы без модов, готового экрана выбора модов в игре нет (данные дают mods.list и mods.setOrder в UI Lua).",
+  "branch": "claude/project-thread-5are4q",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-player-mods/01.jpg",
+      "caption": "Слева игра без модов, справа с неподписанным модом данных: деревни крупнее, свет оранжевый",
+      "captionEn": "Left: the game without mods; right: with an unsigned data mod, bigger villages with orange light"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-player-mods/02.jpg",
+      "caption": "Кадр игры с модом giant-villages, запущенным в песочнице",
+      "captionEn": "The game with the giant-villages mod running sandboxed"
+    }
+  ],
+  "links": [
+    {
+      "title": "Player mods",
+      "href": "docs/mods.md"
+    }
+  ],
+  "author": "gameplay",
+  "titleEn": "Games accept their players' mods",
+  "summaryEn": "An AIVERSE game can accept mods: models, textures and sounds, patches of rules and maps, UI and gameplay logic. Trust works like Studio plugins: a signed mod runs fully, others run sandboxed.",
+  "bodyEn": [
+    "A mod is a folder with mod.json, its files and an optional Ed25519 signature. files/ replaces or adds game files, patches/ applies JSON patches to rules and maps, logic/ swaps a native module's hooks for its Lua twin, the same deterministic Lua LivePatch already runs. Mods never ship native code: shipped games load no code on any platform.",
+    "The game decides in game.json whether it accepts mods, what trusted mods may do and what the sandbox gets, and whose keys it trusts. A mod signed by a listed author gets everything allowed, others run sandboxed (assets and data by default), and a mod that asks for more is refused with a clear reason. The player sets the order; requirements, conflicts and overlapping files and keys are reported, and the mod set has an identity for multiplayer. In a protected build mods never replace the game's encrypted content. Authors get a sign / verify / pack tool, the mods_* MCP tools, the Studio Player mods panel and the aiverse-mods skill."
+  ],
+  "verifiedEn": "Linux x64: mods test (75 checks: RFC 8032 vectors, a signature from the Python tool, order, conflicts, overlay), mod logic through a Lua twin matches the rebuilt C++ for 300 ticks, the mods_mcp MCP test, author tool tests, Studio web tests; the game on Vulkan with an unsigned data mod (frame).",
+  "limitsEn": "Mac, Windows, Android, iOS and web not checked; a protected build with mods is checked by code review only. Streamed world loading still reads files without mods, and there is no ready in-game mod picker yet (UI Lua gets mods.list and mods.setOrder)."
+}

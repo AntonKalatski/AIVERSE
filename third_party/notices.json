@@ -46,6 +46,10 @@
       "path": "third_party/miniaudio/LICENSE-stb_vorbis.txt"
     },
     {
+      "name": "third_party/opus",
+      "path": "third_party/opus/COPYING"
+    },
+    {
       "name": "third_party/rmlui/Include/RmlUi/Core/Containers",
       "path": "third_party/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt"
     },

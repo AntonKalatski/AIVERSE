@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "aimSolver": {"maxIterations": 6, "toleranceMilli": 5},
-  "genreBots": {
+  "actionBots": {
     "reactionTicks": 6,
     "decisionTicks": 3,
     "aimErrorMicro": 2000,
@@ -10,7 +10,7 @@
     "meleeMaxRangeMilli": 2200,
     "meleeAttackRangeMilli": 1900,
     "dodgeMilli": 700,
-    "shooterPreferredRangeMilli": 18000,
+    "rangedPreferredRangeMilli": 18000,
     "projectileSpeedMilli": 80000,
     "projectileGravityMilli": 9800,
     "heatStopMilli": 850,

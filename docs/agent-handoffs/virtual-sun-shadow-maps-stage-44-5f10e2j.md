@@ -1,0 +1,5 @@
+# Stage 44.5f10e2j — transparent NEREID directional receiver
+
+2026-12-07. Base 8bd656ffd9bb4723ce35fb894a7f50f468a4c37e.
+
+Reuse full ordinary lit water shader with existing directional combined/split VSM injection and dedicated Alpha/depthWrite=false PSO. Requalify current primary binding after refraction capture, scope extended U1 to water draw and restore ordinary blend state. Existing range batching, per-water data and optics bindings retained. Checked draw failure retries ordinary path only on healthy GPU. No water caster, new atlas or simulation. Dual reflection, mobile/compact ripple, cascade, forward SSR, G-buffer and incompatible views remain conventional. Opaque capture itself remains conventional; this stage does not claim matching virtual shadows in refracted scene or transparent receiver feedback discovery. Counters report encoded draws, not page hits. Native route fixture added for combined/split. Native build, CTest, Metal/Vulkan, visual parity, performance and skill catalog NOT RUN. Main unchanged.

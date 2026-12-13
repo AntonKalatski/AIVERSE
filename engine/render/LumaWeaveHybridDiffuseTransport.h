@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridProbeFeedback.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridDiffuseSurface {
@@ -39,16 +40,16 @@ layout(std140,binding=8) uniform Params{uvec4 counts;vec4 settings;};
 )S")+hybridDiffuseValidity+"\nvoid main(){uint i=gl_GlobalInvocationID.x,count=counts.x;float gain=settings.x,cap=settings.y;\n"+hybridDiffuseTransportBody+"}";
 }
 inline std::string hybridDiffuseTransportMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
 struct Surface{float4 baseMetal,emission,directIrradiance,previousIrradiance;uint4 validity;};
 struct Params{uint4 counts;float4 settings;};
-)S")+hybridDiffuseValidity+R"S(
+)S"))+hybridDiffuseValidity+AIVERSE_MSL_SOURCE(R"S(
 kernel void diffuseTransport(const device Surface* surfaces [[buffer(0)]],device float4* outputRadiance [[buffer(1)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=p.counts.x;float gain=p.settings.x,cap=p.settings.y;
-)S"+hybridDiffuseTransportBody+"}";
+)S")+hybridDiffuseTransportBody+"}";
 }
 struct alignas(16) HybridDiffuseParams{uint32_t counts[4];float settings[4];};
 inline gfx::ComputeHandle createHybridDiffuseTransport(gfx::Device& dev){

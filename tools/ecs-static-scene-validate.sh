@@ -62,8 +62,8 @@ if [[ "$mode" == "extended" ]]; then
         ecs_guarded_parallel_test
         ecs_guarded_failure_test
         ecs_native_persistence_test
-        ecs_native_rts_integration_test
-        ecs_real_genre_replay_test
+        ecs_native_unit_integration_test
+        ecs_real_host_replay_test
     )
 fi
 

@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-c",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-slope-ui.sh"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-slope-ui.sh"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-terrain-slope-verified.log.txt",
-  "sha256": "088110c9f90780b43988334999c789a90f29bcba4d1c2cacb4234f63cf0fdf29"
+  "sha256": "92973ec786d77151c569af4bd16a700884f2e31a98672b6ac0f47a2b37c73d82"
 }

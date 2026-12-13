@@ -141,9 +141,12 @@ def main():
     if args.studio and host != "Darwin":
         parser.error("this Studio fixture set requires macOS")
     if args.build_dir is None:
-        if host != "Darwin" or not os.path.ismount("/Volumes/KINGSTON"):
-            parser.error("specify an external build_dir (default on mounted KINGSTON only)")
-        args.build_dir = Path("/Volumes/KINGSTON/AIVERSE-builds/macro")
+        sys.path.insert(0, str(ROOT / "tools" / "env"))
+        from build_volume import build_volume
+        volume = build_volume() if host == "Darwin" else None
+        if volume is None or not os.path.ismount(volume):
+            parser.error("specify an external build_dir (default only on the mounted build volume, BUILD_VOLUME)")
+        args.build_dir = volume / "AIVERSE-builds" / "macro"
     build = args.build_dir.expanduser().resolve()
     if build == ROOT or ROOT in build.parents:
         parser.error("build_dir must be outside the source checkout")

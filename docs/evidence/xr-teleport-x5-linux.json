@@ -1,0 +1,11 @@
+{
+  "sha": "407381aeedda290e4905581be57911958b1abc01",
+  "argv": [
+    "bash",
+    "-c",
+    "for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/xr_teleport_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xr_tp && /tmp/xr_tp || exit 1; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-teleport-x5-linux.log.txt",
+  "sha256": "253082377150d9c2dde41475ed56d95c85ae6715264a4b37e943fc6851d9a7e5"
+}

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "StrataGpuCulling.h"
 #include <limits>
 
@@ -23,7 +24,7 @@ struct MetalIcbArgumentParams {
 };
 static_assert(sizeof(MetalIcbArgumentParams)==40);
 
-inline constexpr char kMetalIcbArgumentsMsl[]=R"MSL(
+inline constexpr char kMetalIcbArgumentsMsl[]=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Selected {
@@ -73,7 +74,7 @@ kernel void cs_main(device const Selected* ranges [[buffer(0)]],
     }
     status[0]=failed?1u:0u;
 }
-)MSL";
+)MSL");
 
 // Borrowed output buffers; caller retains all leases through the last GPU
 // consumer fence. The status word is diagnostic, not a draw admission gate.

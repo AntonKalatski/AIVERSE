@@ -1,7 +1,7 @@
 {
   "sha": "7aaf3bf9a5f115e707cbcf19fe396960bfd3753e",
   "argv": [
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-make/aiverse_tests",
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-make/aiverse_tests",
     "atlas_preserves_raw_minimap_backgrounds"
   ],
   "exit_code": 0,

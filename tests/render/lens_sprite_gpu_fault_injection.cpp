@@ -1,6 +1,8 @@
 // AIVERSE LENS Stage 20: GPU allocation fault injection without a native GPU.
 #include "engine/render/SpriteBatch.h"
 #include "engine/view/game/Game2DView.h"
+#include "engine/view/game/GameView.h"
+#include "engine/render/SunShadowProjection.h"
 #include "tests/cloth/FakeDevice.h"
 #include <stdexcept>
 #include <string>
@@ -143,6 +145,26 @@ int aiverseMain(int,char**) {
         owner.idleAllowed=true;
         require(view.shutdownAfterGpuIdle(owner),"correct-device retry failed");
         require(view.shutdownAfterGpuIdle(owner),"repeated cleanup was not idempotent");
+    }
+    // An uninitialized native view has no authored publication. A geometry
+    // benchmark switch alone is not a completeness certificate.
+    {
+        aiverse::game::GameView view;
+        aiverse::game::GameScene scene;
+        aiverse::render::Renderer3D renderer;
+        view.setGeometryOnly(true);
+        require(!view.sunVsmGeometryPublished()&&view.sunVsmGeometryRevision()==0,
+                "unpublished geometry owner must remain unavailable");
+        aiverse::render::SunVsmEnvelopeBuilder proof;
+        require(proof.append({{-1,-1,-1},{1,1,1}}),"fixture envelope");
+        require(!view.appendSunVsmGeometryBounds(proof),"uninitialized geometry admitted");
+        aiverse::render::SunVsmWorldBounds bounds;
+        require(!proof.finish(bounds),"failed owner proof must poison envelope");
+        aiverse::render::SunVsmEnvelopeBuilder staticProof;
+        require(!view.appendSunVsmStaticViewBounds(staticProof,scene,nullptr,renderer),
+                "geometry-only switch admitted uninitialized view");
+        aiverse::game::Rts2DView sprites;
+        require(sprites.sunVsmEmptySource(),"default sprite owner unexpectedly has sources");
     }
     return 0;
 }

@@ -1,5 +1,5 @@
 // AIVERSE LENS: owned per-ECS-camera PostFx and ScreenLighting.
-// No genre dependencies. Each camera has separate TAA/SSR history, exposure,
+// No game dependencies. Each camera has separate TAA/SSR history, exposure,
 // jitter and intermediate textures. The host supplies settings and shaders.
 // Call shutdownAfterGpuIdle() only after queue completion, before Device dies.
 // A CameraLensComponent with driveExposure / driveDepthOfField sets that

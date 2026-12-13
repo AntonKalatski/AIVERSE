@@ -1,0 +1,11 @@
+tests 497
+fail 0
+skipped 5
+pass 492
+----------------------------------------------------------------------
+Ran 77 tests in 0.156s
+
+OK
+1000 nodes and 999 wires median ms 0.89 p95 ms 1.55 peak sampled heap growth MiB 6.67
+10000 files in 100 folders median ms 4.13 p95 ms 16.88 peak sampled heap growth MiB 7.98
+236 entries, 0 errors

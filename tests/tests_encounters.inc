@@ -83,7 +83,7 @@ TEST(encounters_rules_parse_and_errors) {
     auto* en = mod(*sim).encounters();
     CHECK(en && en->active() && en->store(*sim));
     const auto& R = en->rules();
-    CHECK(R.attacks.size() == 5 && R.bosses.size() == 1 && R.mobs.size() == 1 && R.speedMods);
+    CHECK(R.attacks.size() == 5 && R.bosses.size() == 1 && R.mobs.size() == 1 && R.speedMods && R.damageMods && R.bosses[0].weaponDamage);
     const auto& slam = R.telegraphs.at(R.findAttack("slam") + 1);
     CHECK(slam.anchor == game::lg::AreaAnchor::Aim && slam.windup == 12 && slam.damage == 50000 && slam.statuses.size() == 2);
     const auto& cone = R.telegraphs.at(R.findAttack("swipe") + 1);
@@ -114,6 +114,16 @@ TEST(encounters_rules_parse_and_errors) {
     auto plain = makeSimJson(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", encMap(R"({"type":"u","owner":1,"pos":[3.5,3.5]})"));
     CHECK(mod(*plain).encounters() && !mod(*plain).encounters()->active() && !mod(*plain).encounters()->store(*plain));
     run(*plain, 0.5);
+    // "encounters": null is no block; a block that is not an object (an agent's rules_set with the JSON as a string) is an error,
+    // not a silently inactive boss
+    auto nulled = makeSimJson(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}, "encounters": null})", encMap(""));
+    CHECK(!mod(*nulled).encounters()->active());
+    for (const char* bad : {R"("{\"bosses\": {}}")", "true", "[]", "3"}) {
+        const std::string r = std::string(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}, "encounters": )") + bad + "}";
+        bool threw = false;
+        try { makeSimJson(r, encMap("")); } catch (const std::exception& e) { threw = std::string(e.what()).find("encounters: expected an object") != std::string::npos; }
+        CHECK(threw);
+    }
 }
 
 TEST(encounters_boss_phases_attacks_adds_and_defeat) {
@@ -136,6 +146,8 @@ TEST(encounters_boss_phases_attacks_adds_and_defeat) {
     b = encStore(*sim).boss(golem.packed());
     CHECK(b->brain.phase == 1 && b->damageMilli == 1500 && b->speedMilli == 1200);
     CHECK(mod(*sim).stat(*sim, golem, game::Stat::Speed) == Fixed::fromRatio(24, 10));
+    CHECK(mod(*sim).stat(*sim, golem, game::Stat::Damage) == Fixed::fromRatio(3, 2));   // weapon hits scale too (#443)
+    CHECK(mod(*sim).stat(*sim, dummy, game::Stat::Damage) == Fixed::fromInt(1));
     run(*sim, 0.6);
     CHECK(countType(*sim, "crawler", 2) == 3 && encStore(*sim).adds.size() == 3 && encStore(*sim).mobs.size() == 3);
     run(*sim, 5.2);
@@ -148,6 +160,25 @@ TEST(encounters_boss_phases_attacks_adds_and_defeat) {
     sim->world().get<game::Unit>(golem).hp = Fixed{};
     CHECK(countEvents(*sim, 0.2, game::kEvBossDefeated) == 1);
     CHECK(!encStore(*sim).boss(golem.packed()));
+}
+
+// "weaponDamage": false keeps phase / enrage damage on the telegraphed attacks only (weapon hits unchanged).
+TEST(encounters_boss_weapon_damage_opt_out) {
+    std::string r = kEncRules;
+    const std::string from = R"("engageRange": 12, "loseRange": 40,)";
+    const size_t at = r.find(from);
+    CHECK(at != std::string::npos);
+    r.replace(at, from.size(), R"("engageRange": 12, "loseRange": 40, "weaponDamage": false,)");
+    auto sim = makeSimJson(r, encMap(R"({"type":"dummy","owner":1,"pos":[20.5,6.5]},{"type":"golem","owner":2,"pos":[20.5,14.5]})"));
+    CHECK(!mod(*sim).encounters()->rules().damageMods && !mod(*sim).encounters()->rules().bosses[0].weaponDamage);
+    const Entity golem = findType(*sim, "golem", 2);
+    run(*sim, 0.2);
+    sim->world().get<game::Unit>(golem).hp = Fixed::fromInt(1100);
+    run(*sim, 0.2);
+    const game::EncBossState* b = encStore(*sim).boss(golem.packed());
+    CHECK(b && b->damageMilli == 1500);
+    CHECK(mod(*sim).stat(*sim, golem, game::Stat::Damage) == Fixed::fromInt(1));
+    CHECK(mod(*sim).stat(*sim, golem, game::Stat::Speed) == Fixed::fromRatio(24, 10));
 }
 
 // A phase transition can grow the Unit pool while the boss is still processing its movement.
@@ -347,12 +378,12 @@ TEST(encounters_hostile_creeps_are_monsters) {
     CHECK(!sim->world().alive(crawler) || sim->world().get<game::Unit>(crawler).hp == Fixed::fromInt(80));
 }
 
-// A computer-steered top-down hero (agent-df-hero-net) steps out of a hostile telegraph in its windup.
+// A computer-steered directly controlled hero (agent-df-hero-net) steps out of a hostile telegraph in its windup.
 TEST(encounters_bot_hero_dodges_a_telegraph) {
     std::string rules = kEncRules;
     rules.replace(rules.find("\"victory\": \"noUnits\","), 21, "\"victory\": \"noUnits\", \"topDown\": {\"heroes\": [\"hero\"], \"move\": {\"accel\": 0, \"decel\": 0}},");
     auto sim = makeSimJson(rules, encMap(R"({"type":"hero","owner":1,"pos":[10.5,10.5]},{"type":"mage","owner":2,"pos":[16.5,10.5]})"));
-    auto* td = mod(*sim).topDown();
+    auto* td = mod(*sim).directControl();
     auto* en = mod(*sim).encounters();
     Entity hero = td->heroOf(*sim, 1);
     CHECK(hero.valid());

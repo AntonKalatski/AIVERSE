@@ -1,0 +1,11 @@
+{
+  "sha": "bdedd4c519347c5f3b3bba11c34ee8478a5aa1c4",
+  "argv": [
+    "bash",
+    "-c",
+    "set -o pipefail; ctest --test-dir \"$AIVERSE_BUILD\" --output-on-failure -R \"^(compute_profile|compute_policy|compute_twin_catalog|twin_bench_vulkan|twin_bench_gles|game_orca_gpu_vulkan|game_orca_gpu_gles)$\" 2>&1 | sed \"s#$AIVERSE_BUILD#\\$BUILD_ROOT#g\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-profiler-linux-gpu.log.txt",
+  "sha256": "7a14f54d9b3eeb275e02558632fe4b0d40826846bddd441bdd8d870a4158445d"
+}

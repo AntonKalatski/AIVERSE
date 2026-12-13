@@ -6,6 +6,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 
 struct lua_State;
 
@@ -17,6 +18,36 @@ struct ScriptSoundPlay {
     int loop = -1;                                // -1 = the sound's own setting
     bool positional = false;
     float x = 0, y = 0, z = 0;
+};
+
+// sound.say: a speech line (VOCE, engine/audio/SpeechPlayer.h) in a named voice from audio.json "speech".
+struct ScriptSpeech {
+    std::string voice;      // "" = the default voice
+    uint32_t seed = 0;      // per-character variation (e.g. the entity id)
+    ScriptSoundPlay play;   // gain, pan, pitch, position
+    uint64_t speaker = 0;   // a speaking character: one line at a time, the rest queued (0 = plays at once)
+    std::string label;      // name in subtitles
+    int priority = 0;       // goes before queued lines of lower priority
+    bool interrupt = false; // cuts the speaker's current line and queue
+};
+// sound.captions: one playing speaker line.
+struct ScriptCaption {
+    uint64_t speaker = 0;
+    uint32_t voice = 0;
+    std::string label, text;
+    int word = -1;
+    uint32_t wordBegin = 0, wordEnd = 0;
+    float time = 0, seconds = 0;
+};
+// sound.speaking: where a line is now, for lips and subtitles.
+struct ScriptSpeechState {
+    bool playing = false;
+    float time = 0;
+    int word = -1;          // 0-based word index, -1 between words
+    std::string wordText;
+    std::string lineText;   // the whole line as written
+    uint32_t wordBegin = 0, wordEnd = 0;     // byte range of the current word in lineText
+    float visemes[6] = {1, 0, 0, 0, 0, 0};   // silence, aa, ee, oh, fv, mbp
 };
 
 struct ScriptSoundSettings {
@@ -41,6 +72,11 @@ public:
     virtual void musicGain(float gain) = 0;
     virtual std::string currentMusic() const = 0;
     virtual ScriptSoundSettings settings() const = 0;
+    virtual uint32_t say(const std::string&, const ScriptSpeech&) { return 0; }                    // 0 = not started
+    virtual bool speaking(uint32_t, ScriptSpeechState&) const { return false; }                   // false = unknown line
+    virtual uint32_t speakerVoice(uint64_t, size_t* queued = nullptr) const { if (queued) *queued = 0; return 0; }
+    virtual void silence(uint64_t, float) {}
+    virtual std::vector<ScriptCaption> captions() const { return {}; }
 };
 
 // Registers the global `sound` table. *host may change or be null later (read on every call).

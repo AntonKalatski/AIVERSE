@@ -1,11 +1,11 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
 // Mob behaviour states (boss-encounters): wander (random legs in a ring around an anchor with delays, a
-// walkability callback like Drone Fall's grid raycast), hunt (committed target > priority target such as the
+// walkability callback such as a grid raycast), hunt (committed target > priority target such as the
 // personal boss's hero > keep the current one within loseRange > nearest within aggroRange), flee at low HP,
-// leash return home, and swarm pressure (crowd separation + look-ahead side-stepping of Drone Fall's
-// MobAvoidanceJob, in fixed point). Output is a desired XZ direction (length <= 1) and a goal point: feed it to
-// the owner's steering, flow field (RTS move orders) or navmesh; this never moves bodies itself.
+// leash return home, and swarm pressure (crowd separation + look-ahead side-stepping,
+// in fixed point). Output is a desired XZ direction (length <= 1) and a goal point: feed it to
+// the owner's steering, flow field (unit move orders) or navmesh; this never moves bodies itself.
 #include "engine/mechanics/Telegraphs.h"
 #include "engine/core/Random.h"
 #include <algorithm>
@@ -52,7 +52,7 @@ inline bool mobInputsValid(const MobSelf& self,std::span<const MobCandidate> c,s
     return true;
 }
 }
-// Crowd correction for a desired direction (Drone Fall MobAvoidanceJob): neighbours nearest first (ties by id),
+// Crowd correction for a desired direction : neighbours nearest first (ties by id),
 // at most maxNeighbours; coincident pairs split by id without RNG. Returns the correction to add.
 inline Vec2 swarmCorrection(const MobBehaviourConfig& c,const MobSelf& self,Vec2 desired,std::span<const MobNeighbour> neighbours){
     auto magnitude=desired.length();if(magnitude.raw==0||c.maxNeighbours==0)return {};
@@ -85,7 +85,7 @@ std::optional<MobDecision> stepMob(const MobBehaviourConfig& c,MobState& state,u
     auto s=state;s.initialized=true;s.lastTick=tick;MobDecision out;auto previous=s.target;
     auto find=[&](int64_t id)->const MobCandidate*{if(!id)return nullptr;for(const auto& x:candidates)if(x.id==id&&x.hostile&&x.targetable)return &x;return nullptr;};
     auto distSq=[&](Vec2 p){return (p-self.position).lengthSq();};
-    // Leash: return home first; targets are ignored until the mob is back (Drone Fall MobHomeArea.returning).
+    // Leash: return home first; targets are ignored until the mob is back .
     if(c.leashRadius>Fixed{}&&(s.mode==MobMode::Return||distSq(self.home)>c.leashRadius*c.leashRadius)&&!find(self.committed)){
         if(distSq(self.home)<=c.arriveRadius*c.arriveRadius){s.mode=MobMode::Idle;s.until=tick+c.wanderDelay;}
         else{s.mode=MobMode::Return;s.target=0;s.goal=self.home;}

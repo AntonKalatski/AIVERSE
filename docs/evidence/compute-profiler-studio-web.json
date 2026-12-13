@@ -1,0 +1,11 @@
+{
+  "sha": "7f6442b6790d6e400f69d7d76d38ae649ee8172b",
+  "argv": [
+    "bash",
+    "-c",
+    "cd apps/studio-web && npx tsc --noEmit && npm run -s test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-profiler-studio-web.log.txt",
+  "sha256": "d4b130f1b21b027198acacab5f67de34ce5812e0698d8e11bf7ea999605c701b"
+}

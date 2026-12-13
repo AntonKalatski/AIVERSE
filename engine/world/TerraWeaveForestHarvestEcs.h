@@ -1,4 +1,4 @@
-// TerraWeave Stage66 — rollback-safe, genre-independent native harvesting.
+// TerraWeave Stage66 — rollback-safe, game-independent native harvesting.
 // Harvest hides stable procedural identities AND removes interactable roots
 // from the canonical ECS resource. No Box3D, GPU or inventory side effects.
 // Only a host structural/authoritative barrier may call these operations.

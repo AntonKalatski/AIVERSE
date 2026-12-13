@@ -3,6 +3,7 @@
 #include "engine/render/GiMainCpuBridge.h"
 #include "engine/render/GiMainGpuBridge.h"
 #include "engine/render/Renderer3D.h"
+#include <cstdio>
 #include <functional>
 #include <algorithm>
 #include <chrono>
@@ -24,6 +25,21 @@ struct DynamicGiHost {
     render::GiEnvironmentLight environment;
     std::chrono::steady_clock::time_point started;
     double convergenceMs=0;
+    // Recipe "indirectIntensity" (0..16, default 1): scales every GI source (sun, sky, lights) as published,
+    // so bounce light can be balanced against direct light without touching the direct sun (#486).
+    float indirectScale=1;
+    // Recipe "showWhileConverging": present the CPU atlas while probes are still being traced instead of
+    // holding GI back until every probe has converged (WebGL2 / software rates take minutes, #485).
+    bool showWhileConverging=false;
+    size_t totalProbes=0, pendingProbes=0, probesPerFrameCap=0; int reportedDecile=-1;   // CPU progress (log + report)
+    render::GiEnvironmentLight scaledEnvironment() const {
+        auto e=environment;e.sunIntensity*=indirectScale;e.skyIntensity*=indirectScale;return e;
+    }
+    std::vector<render::GiMovingLight> scaledLights() const {
+        auto l=lights;for(auto& x:l)x.intensity*=indirectScale;return l;
+    }
+    // 0..1 share of CPU probes traced since the last (re)publication; 1 on the GPU once presentable.
+    double progress() const { return totalProbes?1.0-double(pendingProbes)/double(totalProbes):converged?1.0:0.0; }
     uint64_t geometryRevision=1;
     static render::float3 vector(const Json& j) {
         if(!j.isArray() || j.size()!=3)throw std::runtime_error("dynamicGI requires xyz vectors");
@@ -43,6 +59,19 @@ struct DynamicGiHost {
         if(!std::isfinite(samples)||samples<8||samples>128||samples!=std::floor(samples))throw std::runtime_error("dynamicGI samples must be integer 8..128");
         cfg.samples=int(samples);cfg.traceDistance=float(settings["distance"].toDouble(12));
         cfg.cpuBudgetMs=settings["cpuBudgetMs"].toDouble(2);
+        // CPU probes traced per frame at most (the time budget still caps it). Default: 4, raised with the
+        // grid so a large lattice converges in roughly 240 frames when the time budget allows.
+        const size_t probes=size_t(cfg.nx)*size_t(cfg.ny)*size_t(cfg.nz);
+        cfg.maxProbesPerFrame=std::clamp<size_t>((probes+239)/240,GiCpuTraceBudget::kDefaultMaxProbes,64);
+        if(settings.has("maxProbesPerFrame")){
+            const double m=settings["maxProbesPerFrame"].toDouble(-1);
+            if(!std::isfinite(m)||m<1||m>1024||m!=std::floor(m))throw std::runtime_error("dynamicGI maxProbesPerFrame must be integer 1..1024");
+            cfg.maxProbesPerFrame=size_t(m);
+        }
+        probesPerFrameCap=cfg.maxProbesPerFrame;
+        indirectScale=float(settings["indirectIntensity"].toDouble(1));
+        if(!std::isfinite(indirectScale)||indirectScale<0||indirectScale>16)throw std::runtime_error("dynamicGI indirectIntensity must be 0..16");
+        showWhileConverging=settings.getBool("showWhileConverging",false);
         const double cascades=settings["cascades"].toDouble(1);
         if(!std::isfinite(cascades)||cascades<1||cascades>GiMainGpuBridge::kMaxCascades||cascades!=std::floor(cascades))
             throw std::runtime_error("dynamicGI cascades must be integer 1..3");
@@ -118,7 +147,7 @@ struct DynamicGiHost {
         environment=next;
         if(!published)return true;                                  // the first publication takes it
         if(useGpu){if(!d.waitForSubmittedGpuWork())return false;gpu.poll();}
-        if(!(useGpu?gpu.publishEnvironment(environment):cpu.publishEnvironment(environment)))return false;
+        if(!(useGpu?gpu.publishEnvironment(scaledEnvironment()):cpu.publishEnvironment(scaledEnvironment())))return false;
         relighting=relighting||converged;converged=false;
         return true;
     }
@@ -135,7 +164,7 @@ struct DynamicGiHost {
         }
         if(same||!published)return true;
         if(useGpu){if(!d.waitForSubmittedGpuWork())return false;gpu.poll();}
-        if(!(useGpu?gpu.publishLights(lights):cpu.publishLights(lights)))return false;
+        if(!(useGpu?gpu.publishLights(scaledLights()):cpu.publishLights(scaledLights())))return false;
         relighting=relighting||converged;converged=false;
         return true;
     }
@@ -147,13 +176,28 @@ struct DynamicGiHost {
         if(!d.gpuHealthy())throw std::runtime_error("dynamicGI device lost");
         if(!published) {
             started=std::chrono::steady_clock::now();
-            const bool ok=useGpu?(gpu.publishGeometry(scene,geometryRevision)&&gpu.publishLights(lights)&&gpu.publishEnvironment(environment)):
-                (cpu.publishGeometry(scene,geometryRevision)&&cpu.publishLights(lights)&&cpu.publishEnvironment(environment));
+            const bool ok=useGpu?(gpu.publishGeometry(scene,geometryRevision)&&gpu.publishLights(scaledLights())&&gpu.publishEnvironment(scaledEnvironment())):
+                (cpu.publishGeometry(scene,geometryRevision)&&cpu.publishLights(scaledLights())&&cpu.publishEnvironment(scaledEnvironment()));
             if(!ok)throw std::runtime_error("dynamicGI source publication failed");
             published=true;
         }
         if(useGpu){gpu.updateFrame(focus,32,attention_);converged=gpu.canPresent();}
-        else {const auto stats=cpu.updateFrame(focus,attention_);if(!stats.canPresent)throw std::runtime_error("dynamicGI CPU update failed");converged=stats.pending==0;}
+        else {
+            const auto stats=cpu.updateFrame(focus,attention_);if(!stats.canPresent)throw std::runtime_error("dynamicGI CPU update failed");
+            converged=stats.pending==0;
+            // Progress since the last (re)publication: logged every 10 % so a slow CPU GI is visibly working.
+            if(stats.pending>pendingProbes){totalProbes=stats.pending+stats.traced;reportedDecile=0;}   // new work (publication)
+            pendingProbes=stats.pending;
+            const int decile=int(progress()*10.0);
+            if(reportedDecile>=0&&decile>reportedDecile){
+                reportedDecile=decile;
+                std::fprintf(stderr,"[gi] CPU probes %zu/%zu traced (%d%%) at %.1f s, %zu per frame at most%s\n",
+                    totalProbes-pendingProbes,totalProbes,decile*10,
+                    std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count(),
+                    probesPerFrameCap,showWhileConverging?"":"; GI shows once converged (dynamicGI.showWhileConverging)");
+                if(converged)reportedDecile=-1;
+            }
+        }
         if(relighting){if(converged)relighting=false;return true;}
         if(requireConvergence && !converged && std::chrono::steady_clock::now()-started>std::chrono::seconds(60))throw std::runtime_error("dynamicGI convergence timeout");
         if(converged && !convergenceMs)convergenceMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
@@ -166,6 +210,7 @@ struct DynamicGiHost {
             if(gpu.canPresent())return r.setDynamicGiOverlay(gpu);
             r.clearDynamicGiOverlay();return true;
         }
+        if(!converged && showWhileConverging && !useGpu && published)return r.setDynamicGiOverlay(cpu);
         return converged && (useGpu?r.setDynamicGiOverlay(gpu):r.setDynamicGiOverlay(cpu));
     }
     bool shutdownAfterGpuIdle(gfx::Device& d,render::Renderer3D& r) {

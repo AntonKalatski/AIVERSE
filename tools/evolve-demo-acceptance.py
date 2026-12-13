@@ -17,7 +17,7 @@ def main():
         p.error("ticks must be 1..500000")
     binary, fixture = args.binary.resolve(), args.map.resolve()
     def run(ticks, *extra):
-        result = subprocess.run([str(binary), str(fixture), str(ticks), *map(str, extra)],
+        result = subprocess.run([str(binary), str(fixture), str(ticks), "--acceptance", *map(str, extra)],
                                 check=True, capture_output=True, text=True, timeout=300)
         print(result.stdout, end="")
         match = re.search(r"tick=(\d+) checksum=(\d+)", result.stdout)
@@ -28,6 +28,8 @@ def main():
         save = pathlib.Path(temp) / "world.bin"
         svg = pathlib.Path(temp) / "ecology.svg"
         first, report = run(args.ticks, "--replay", "--save", save, "--svg", svg)
+        if not re.search(r"spatium parity: evolve \d+ probes, physis \d+ probes, nereid \d+ probes", report):
+            raise RuntimeError("Missing SPATIUM index parity evidence")
         if "rollback replay checksum matched" not in report:
             raise RuntimeError("Missing rollback evidence")
         if not save.stat().st_size:
@@ -41,6 +43,6 @@ def main():
         direct, _ = run(args.ticks * 2)
         if resumed != direct:
             raise RuntimeError("Resumed simulation diverged")
-    print("PASS EVOLVE rollback, disk roundtrip, continuation and SVG")
+    print("PASS EVOLVE rollback, disk roundtrip, continuation and SVG; SPATIUM EVOLVE / PHYSIS / NEREID index parity")
 if __name__ == "__main__":
     main()

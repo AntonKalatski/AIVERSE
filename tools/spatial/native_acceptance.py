@@ -25,7 +25,7 @@ CPU.update({
     "spatium_collision": "aiverse_spatium_collision_tests",
     "spatium_gpu_contract": "aiverse_spatium_gpu_contract",
     "aiverse_tests": "aiverse_tests",
-    "library_genre": "aiverse_library_genre_tests",
+    "library_action_bots": "aiverse_library_action_bots_tests",
     "library_navmesh": "aiverse_library_navmesh_tests",
     "aiverse_replica_tests": "aiverse_replica_tests",
     "ecs_scene_streaming_cells_test": "aiverse_ecs_scene_streaming_cells_test",

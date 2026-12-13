@@ -1,4 +1,4 @@
-// TerraWeave Stage65 — genre-independent authoritative rooted forest ecology.
+// TerraWeave Stage65 — game-independent authoritative rooted forest ecology.
 // Uses existing NEREID WaterQueryIndex + TerraWeave ground as immutable inputs.
 // No new water/physics/forest renderer and no ECS entity per cosmetic tree.
 // Stable updates are persisted through the current World COW resource path.

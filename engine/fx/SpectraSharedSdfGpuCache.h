@@ -2,6 +2,7 @@
 // Device must outlive all leases, as for ComputeParticles.
 #pragma once
 #include "engine/gfx/Gfx.h"
+#include "engine/core/HashPrimitives.h"
 #include "SpectraStaticSdfVolume.h"
 #include <algorithm>
 #include <memory>
@@ -148,8 +149,8 @@ public:
            words.size()<9||words[4]<3||words[4]>fx::kStaticSdfMaxDimension||
            words.size()!=9+size_t(words[4])*words[4]*words[4])return {};
         if(device.acquireGpuAllocationBudget(budget)!=budget)return {};
-        uint64_t hash=14695981039346656037ull;
-        for(uint32_t word:words)hash=(hash^word)*1099511628211ull;
+        uint64_t hash=kFnv64Offset;
+        for(uint32_t word:words)hash=fnvMix64(hash,word);
         entries_.erase(std::remove_if(entries_.begin(),entries_.end(),
                        [](const auto& e){return e.expired();}),entries_.end());
         for(const auto& weak:entries_)if(auto item=weak.lock()){

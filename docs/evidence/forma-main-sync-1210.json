@@ -1,0 +1,13 @@
+{
+  "sha": "055f33c5f52baa679277c3e66789b209a9ae7962",
+  "argv": [
+    "python3.12",
+    "-B",
+    "tests/modeling/forma_import.py",
+    "aiverse_modeling",
+    "aiversemcp"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/forma-main-sync-1210.log.txt",
+  "sha256": "ced68bebda971ef185fc761eabc3664c2e06b216a1e12827d2087af99bc83e53"
+}

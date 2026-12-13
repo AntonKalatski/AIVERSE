@@ -106,6 +106,15 @@ struct BakeStats { int instances = 0, regions = 0, pages = 0, texels = 0, probes
 bool bakeLighting(const BakeScene& scene, const BakeSettings& settings, LightmapData& out, std::string& error,
                   const ProgressFn& progress = {}, BakeStats* stats = nullptr);
 
+// Same bake with the per-texel integration of every page replaced (GPU baker: engine/bake/GpuBaker.h).
+// Scene build, regions, rasterization, denoise, dilation, encoding and probes are unchanged. The integrator gets
+// R sized and cleared exactly as the CPU path leaves it before integrating, and the clamped settings.
+namespace detail { struct SceneRT; struct BakeTexel; struct BakePageResult; }
+using BakeIntegrator = std::function<bool(const detail::SceneRT& rt, const BakeSettings& st, size_t page, int W, int H,
+                                          const std::vector<detail::BakeTexel>& texels, detail::BakePageResult& R, std::string& error)>;
+bool bakeLightingWith(const BakeScene& scene, const BakeSettings& settings, LightmapData& out, std::string& error,
+                      const ProgressFn& progress, BakeStats* stats, const BakeIntegrator& integrate);
+
 // Settings <-> JSON (editor, MCP, the bake header). Unknown keys are ignored; values are clamped.
 std::string settingsToJson(const BakeSettings& s);
 bool settingsFromJson(const std::string& json, BakeSettings& s, std::string& error);

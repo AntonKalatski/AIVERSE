@@ -31,14 +31,14 @@ No other worktree or user project modified.
 
 macOS Apple Silicon, Debug x86_64/Rosetta, AppleClang17; Metal GPU test.
 All build/compiler temp/module cache/shader/capture outputs under
-/Volumes/KINGSTON/AIVERSE-builds/physis-system-qa.
+$BUILD_VOLUME/AIVERSE-builds/physis-system-qa.
 
 - CMake configure with AIVERSE_BUILD_HDR_TESTS=ON: PASS (sky-merge-configure.log).
 - Built aiverse_local_fog_tests, aiverse_physical_sky_tests,
   aiverse_physis_sky_tests, aiverse_physis_presentation_test, aiverse_hdr_policy,
   aiverse_prisma_graph_tests, aiverse_prisma_volume_tests and aiverse_hdr_scene
   with --parallel4: PASS (sky-merge-build.log).
-- `./run-tests.sh --quick --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build --filter '^(local_fog|physical_sky|physis_sky|physis_presentation|hdr_policy|prisma_graph|prisma_volume)$'`:
+- `./run-tests.sh --quick --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build --filter '^(local_fog|physical_sky|physis_sky|physis_presentation|hdr_policy|prisma_graph|prisma_volume)$'`:
   7/7 PASS,1.92s. sky-merge-tests.log and
   build/test-reports/20261120-184003-79252.
 - Extracted GLSL/MSL with aiverse_local_fog_tests merged-fog output prefix:

@@ -1,4 +1,5 @@
 #include "StrataCooked.h"
+#include "engine/core/HashPrimitives.h"
 #include <cstdio>
 #include <algorithm>
 #include <array>
@@ -160,8 +161,7 @@ const char* cookRejectName(CookReject r) {
 }
 
 std::string cookedFilename(const std::string& sourceKey) {
-    uint64_t h = 14695981039346656037ull;
-    for (unsigned char ch : sourceKey) { h ^= ch; h *= 1099511628211ull; }
+    const uint64_t h = fnv1a64(sourceKey);
     std::ostringstream r;
     r << "strata-" << std::hex << std::setw(16) << std::setfill('0') << h << ".stratack";
     return r.str();

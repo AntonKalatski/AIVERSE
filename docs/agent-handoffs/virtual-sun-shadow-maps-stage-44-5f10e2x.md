@@ -1,0 +1,4 @@
+# Stage 44.5f10e2x — shared WorldScene vegetation ownership publication
+
+Base 3fc58d21aa0d873e862d96aff1944ef37260c794.
+WorldScene owner-thread setter validates all Forest rectangles against the finite scatter lattice, rejects incompatible recruits through Forest setter, clears prior VSM preparations, and marks publication dirty. Next ordinary update publishes the same immutable ownership pointer to Horizon and refreshes the finite Forest catalog with the coherent landscape sources. Joint VSM admission checks shared owner publication if configured; dirty landscape rejects Forest admission. Explicit null preserves legacy behavior. This is shared publication, not automatic catalog generation or proof of Horizon geometry group membership. Forest groups must align to finite scatter chunks. Dedicated integration tests, native build, CTest, GPU acceptance and skill catalog not run. Main unchanged.

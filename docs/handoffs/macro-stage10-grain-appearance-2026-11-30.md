@@ -42,10 +42,10 @@ source fragment; separate tiled compute visibility/resolve and multiple
 sample coverage/depth integration are not wired. No silhouette/auxiliary
 pass or verified STRATA parity. No main merge.
 
-For the configured KINGSTON build:
+For the configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_tests aiverse_macro_analytic_tests aiverse_macro_material_tests aiverse_macro_appearance_shaders_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(appearance|appearance_shaders|analytic|material)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_tests aiverse_macro_analytic_tests aiverse_macro_material_tests aiverse_macro_appearance_shaders_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(appearance|appearance_shaders|analytic|material)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 Next: normal-driven continuous relief and true screen-sample coverage/

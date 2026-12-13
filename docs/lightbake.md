@@ -80,6 +80,19 @@ cost one RGBM fetch (+ one mask fetch in shadowmask mode) per pixel on every tie
 
 Presets: `preview` (16 samples, 1 bounce, 2 texels/m), `medium` (64, 2, 4), `high` (256, 3, 8).
 
+### GPU path
+
+`engine/bake/GpuBaker.h`: `bakeLightingGpu(scene, settings, out, error, device, baker)` runs the per-texel
+integration of every page on a `gfx::Device` (Vulkan, OpenGL ES 3.1 or Metal, one kernel body). Everything else
+(scene build, regions, rasterization, denoise, dilation, RGBM, probes) is the CPU code via
+`bakeLightingWith(..., integrator)`. Same algorithm and random streams as the CPU; the GPU traces its own
+`spatial::FloatBoxHierarchy` instead of the SAH tree, so grazing rays can pick another triangle and the result is
+close, not identical. Checked against the CPU bake by tolerance (decoded PSNR >= 40 dB, mean abs <= 0.5 % of the
+peak, sun mask <= 1/255; measured 47-50 dB): tests `bake_gpu_vulkan`, `bake_gpu_gles`, `bake_gpu_metal`. Marked
+`GPU-TWIN: exempt — baked output, not sim state; tolerance-verified`. The baker submits its own frames, so pass a
+device the baking thread owns (offline / headless), not a renderer's device. The CPU baker stays the default for
+the editor and MCP (`lightbake_bake`).
+
 ## Files (`maps/<map>.bake/`)
 
 `lightmap.json` (version, hash, mode, RGBM range, pages, regions `key -> [page, scale.xy, offset.xy]`,

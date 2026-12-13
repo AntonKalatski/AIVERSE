@@ -1360,7 +1360,10 @@ def recipe(tris_arch, lights, cameras, with_strata, switches=(), halls=(), extra
         ] + list(extra_models),
         # Per-pixel point lights with baked cube shadows (static museum): full resolution, no temporal
         # noise. Luma's screen-space light buffer is capped at 32-64 k pixels (1/8 of 1080p).
+        # "fast": 4x4 tent receiver filter. The 6x6 B-spline + PCSS filter of the six atrium lights
+        # around the planter cost ~8 ms at the 40 mm soil camera with no visible difference.
         "staticPointLightGrid": True, "staticPointShadows": True, "pointShadowResolution": 128,
+        "pointShadowFilter": "fast",
         "staticLightCellSize": 1.5,
         # The top probe centres stay below the slab, while the GI volume covers its underside.
         "dynamicGI": {"backend": "cpu", "origin": [-22, -2.3, -22], "dimensions": [19, 7, 19], "spacing": 2.5,

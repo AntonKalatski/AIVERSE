@@ -1,5 +1,5 @@
 // PHYSIS Stage 11: generic environmental force policy.
-// No Box3D, renderer, water service, or gameplay genre dependency.
+// No Box3D, renderer, water service, or gameplay game dependency.
 // Units: positions metres, velocities metres/second, acceleration m/s^2,
 // area m^2, mass kg, force Newtons; Y is up.
 #pragma once

@@ -31,8 +31,8 @@ bool libraryCardsTurnsConsumerExample(aiverse::game::NativeState& state,const ai
     auto unit=tacticsActiveUnit(*tactics);auto team=tactics->units.at(unit).team;auto view=tacticsViewFor(skirmish.scenario,*tactics,team);
     auto plan=view?bots::tacticsBotChoose(skirmish.scenario,*view,tacticsIndex(skirmish.scenario.grid,{2,2}),bots::tacticsBotConfig(settings)):std::nullopt;
     if(!plan||!stepTactics(skirmish.scenario,*tactics,{1,team,unit,plan->action},rng))return false;
-    state.values["genre.cards.library"]=int64_t(cardLibraryHash(lib)&0x7fffffffffffffffull);
-    state.values["genre.tactics.scenario"]=int64_t(tacticsScenarioHash(skirmish.scenario)&0x7fffffffffffffffull);
-    state.values["genre.cards_turns_hash"]=int64_t((cardGameHash(game)^tacticsHash(*tactics))&0x7fffffffffffffffull);
-    return storeBytes(state,"genre.cards.state",save(game))&&storeBytes(state,"genre.tactics.state",save(*tactics));
+    state.values["mechanics.cards.library"]=int64_t(cardLibraryHash(lib)&0x7fffffffffffffffull);
+    state.values["mechanics.tactics.scenario"]=int64_t(tacticsScenarioHash(skirmish.scenario)&0x7fffffffffffffffull);
+    state.values["mechanics.cards_turns_hash"]=int64_t((cardGameHash(game)^tacticsHash(*tactics))&0x7fffffffffffffffull);
+    return storeBytes(state,"mechanics.cards.state",save(game))&&storeBytes(state,"mechanics.tactics.state",save(*tactics));
 }

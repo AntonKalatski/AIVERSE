@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
     Start  29: quake3_bsp
 1/7 Test  #29: quake3_bsp .......................   Passed    0.65 sec
     Start 116: render_cpu_device
@@ -27,7 +27,7 @@ Total Test time (real) =   6.72 sec
 -- AIVERSE platform: macos
 -- Configuring done (13.3s)
 -- Generating done (4.5s)
--- Build files have been written to: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/sdk-arm64
+-- Build files have been written to: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/sdk-arm64
 [  0%] Built target aiverse_ufbx
 [  0%] Built target aiverse_gfx_cpu
 [  0%] Built target aiverse_engine

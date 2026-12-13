@@ -4,7 +4,7 @@ Native verification of corrected Bruce closed-outfit fixture, following user
 request to continue MetaHuman-like idle/poses/clothing quality work. Platform:
 macOS15.6, Apple M3 Ultra, arm64 Metal. Detailed case/status report and exact
 binary/asset/source SHA256 snapshots:
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/wardrobe-regression/report.md
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/wardrobe-regression/report.md
 and run-metadata.json in that directory. Base source HEAD5d9855acf plus this stage.
 
 Found/fixed: cyclorama cast shadows on itself, producing a thin seam under cool
@@ -21,7 +21,7 @@ anchors and sample count. Measurements are model-space endpoints, not physical
 sole collision/contact or cloth simulation. Normal interactive rendering is not
 sampled; diagnostics run only on offline sequence frame advances.
 
-Executed on KINGSTON:
+Executed on BUILD_VOLUME:
 - cmake --build <native> --target aiverse_vivid_creator aiverse_studio -j 8 PASS,
   build-metrics.log/build-receiver-background.log. No new unit suite for these
   reversible host/diagnostic changes; existing unit tests not re-run this stage.

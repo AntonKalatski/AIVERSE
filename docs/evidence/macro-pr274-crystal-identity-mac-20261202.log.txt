@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr274-crystals-20261202-make
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr274-crystals-20261202-make
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr274-crystals-20261202-make
+Test project $BUILD_VOLUME/AIVERSE-builds/pr274-crystals-20261202-make
     Start  33: macro_appearance_shaders
 1/4 Test  #33: macro_appearance_shaders .........   Passed    0.74 sec
     Start  34: macro_analytic

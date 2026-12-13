@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridTemporal.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridAtrousParams {uint32_t counts[4];float settings[4];};
@@ -45,7 +46,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAtrousBody+"}";
 }
 inline std::string hybridAtrousMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -53,7 +54,7 @@ struct History{float4 value,normalDepth,moments;uint4 identity;};
 struct Params{uint4 counts;float4 settings;};
 kernel void atrous(const device History* guides [[buffer(0)]],const device float4* values [[buffer(1)]],device float4* outputs [[buffer(2)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts;float4 settings=p.settings;
-)S"+hybridAtrousBody+"}";
+)S")+hybridAtrousBody+"}";
 }
 inline gfx::ComputeHandle createHybridAtrous(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

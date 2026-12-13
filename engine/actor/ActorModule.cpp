@@ -24,7 +24,7 @@ Vec3 vector(const Json& j) {
     Vec3 v;Fixed* p[]={&v.x,&v.y,&v.z};
     for(int i=0;i<3;++i){if(!j[size_t(i)].isNumber())throw JsonError("actor: non-numeric coordinate");*p[i]=j[size_t(i)].fx();if(fxAbs(*p[i])>100000_fx)throw JsonError("actor: coordinate exceeds 100 km");}return v;
 }
-void royaleIo(Archive& a,RoyaleRun& r) {
+void lastStandingIo(Archive& a,LastStandingRun& r) {
     using lib::mechanics::io;
     a(r.enabled);if(!r.enabled)return;
     io(a,r.zone);io(a,r.bombardment);io(a,r.drops);io(a,r.flight);
@@ -55,17 +55,26 @@ void io(Archive& a,State& s) {
             if(!a.ok()||character.slot!=i+1){a.fail();return;}
         }
     }
-    royaleIo(a,s.royale);
+    lastStandingIo(a,s.lastStanding);
+}
+// Moves a block written under its legacy name to the current one; both names at once is an error.
+void legacyKey(Json& o,const char* legacy,const char* key,const std::string& where){
+    if(!o.has(legacy))return;
+    if(o.has(key))throw JsonError(where+legacy+" and "+where+key+": keep one of them");
+    o.set(key,o[legacy]);o.erase(legacy);
 }
 Config readConfig(const Json& root) {
     if(!root["actor"].isObject())throw JsonError("rules.actor: expected object");
     // Capability blocks that are not specific to this host may sit at the top level of the rules (shared names,
     // docs/no-genre-split-audit.md G6); the legacy place rules.actor.<key> still loads. One place per block.
     Json j=root["actor"];
-    for(const char* key:{"royale","gear","crate","vehicleTypes","bots","weapons","weapon","locomotion"}){
-        if(!root.has(key))continue;
+    Json top=root;
+    // "royale" is the legacy name of the lastStanding block, in either place.
+    legacyKey(top,"royale","lastStanding","rules.");legacyKey(j,"royale","lastStanding","rules.actor.");
+    for(const char* key:{"lastStanding","gear","crate","vehicleTypes","bots","weapons","weapon","locomotion"}){
+        if(!top.has(key))continue;
         if(j.has(key))throw JsonError(std::string("rules.")+key+" and rules.actor."+key+": keep one of them");
-        j.set(key,root[key]);
+        j.set(key,top[key]);
     }
     Config c;
     c.simulationLod=world::readSimulationLod(root["simulationLod"]);
@@ -77,7 +86,8 @@ Config readConfig(const Json& root) {
     c.interestRadius=number(j,"interestRadius",250_fx,10_fx,10000_fx);
     c.worldLimit=number(j,"worldLimit",100000_fx,10_fx,100000_fx);
     c.mode=j.getStr("mode","deathmatch");
-    if(c.mode!="deathmatch"&&c.mode!="elimination"&&c.mode!="battleRoyale"&&c.mode!="bomb")throw JsonError("actor.mode: unknown mode");
+    if(c.mode=="battleRoyale")c.mode="lastStanding";   // legacy name of the mode
+    if(c.mode!="deathmatch"&&c.mode!="elimination"&&c.mode!="lastStanding"&&c.mode!="bomb")throw JsonError("actor.mode: unknown mode");
     c.friendlyFire=j.getBool("friendlyFire",false);
     c.roundTicks=uint32_t(integer(j,"roundTicks",7200,1,10000000));
     c.respawnTicks=uint32_t(integer(j,"respawnTicks",180,1,100000));
@@ -143,9 +153,9 @@ Config readConfig(const Json& root) {
     c.zoneStart=uint32_t(integer(z,"startTick",1800,0,10000000));
     c.zoneDuration=uint32_t(integer(z,"durationTicks",7200,1,10000000));
     c.zoneDamage=int32_t(integer(z,"damagePerSecond",5,1,100));
-    if(j.has("royale")){
-        if(c.mode!="battleRoyale")throw JsonError("actor.royale: requires fps.mode \"battleRoyale\"");
-        c.royale=lib::mechanics::readRoyale(j["royale"],"actor.royale");
+    if(j.has("lastStanding")){
+        if(c.mode!="lastStanding")throw JsonError("actor.lastStanding: requires actor.mode \"lastStanding\"");
+        c.lastStanding=lib::mechanics::readLastStanding(j["lastStanding"],"actor.lastStanding");
     }
     if(j.has("crate")){
         if(!j["crate"].isArray()||j["crate"].size()>16)throw JsonError("actor.crate: expected at most 16 items");
@@ -154,7 +164,7 @@ Config readConfig(const Json& root) {
             if(!((type>=1&&type<=9)||(type>=100&&type<100+int64_t(c.weapons.size()))||type>=200))throw JsonError("actor.crate: invalid item type "+std::to_string(type));
             c.crate.push_back({int32_t(type),int32_t(count)});
         }
-    }else if(c.royale)c.crate={{2,1},{1,2},{8,1},{9,3}};
+    }else if(c.lastStanding)c.crate={{2,1},{1,2},{8,1},{9,3}};
     const auto& systems=j["mechanics"];auto& mcfg=c.systems;
     mcfg.enabled=systems.getBool("enabled",false);mcfg.knockdown=systems.getBool("knockdown",false);
     mcfg.startArmor=int32_t(integer(systems,"startArmor",0,0,100));
@@ -293,7 +303,7 @@ Entity ActorHost::vehicleEntity(const Simulation& sim,uint32_t id) const {
 }
 void ActorHost::spawnProjectile(Simulation& sim,Projectile projectile) {
     World& w=sim.world();
-    if(w.countExisting<Projectile>()>=kMaxProjectiles)throw std::logic_error("FPS projectile limit exceeded at spawn");
+    if(w.countExisting<Projectile>()>=kMaxProjectiles)throw std::logic_error("Actor projectile limit exceeded at spawn");
     const Entity e=w.create();w.add<Projectile>(e,std::move(projectile));
 }
 void ActorHost::spawnLoot(Simulation& sim,Loot loot) {
@@ -381,10 +391,10 @@ void ActorHost::setup(Simulation& sim,const Json& rules,const Json& map) {
     auto& s=state(sim);
     setupSystems(sim,map);
     if(config_.systems.enabled)for(auto l:buildingLoot)if(world.countExisting<Loot>()<kMaxLoot){l.id=s.nextObject++;spawnLoot(sim,l);}
-    setupRoyale(sim,map);
+    setupLastStanding(sim,map);
     if(!config_.gear.empty())for(const Entity e:world.resourceConst<CharacterIndex>()->bySlot)world.add<lib::systems::GearLoadout>(e);
     setupVehicles(sim,map);
-    // Explicit, genre-independent world capability. No change in the ECS
+    // Explicit, game-independent world capability. No change in the ECS
     // schema or save checksum unless rules.regionOwnership is present.
     // World-space characters and vehicles retain their canonical positions
     // in CharacterBody/Vehicle rather than duplicating them in Transform.
@@ -431,7 +441,7 @@ void ActorHost::setup(Simulation& sim,const Json& rules,const Json& map) {
             applyRegionMoves(s);
         });
     // Stage order: programmed projectiles, ordinary projectiles (bullets, grenades, smoke), then the
-    // match / royale / character tick. Immediate hits of the projectile stages precede everything else.
+    // match / lastStanding / character tick. Immediate hits of the projectile stages precede everything else.
     sim.addSystem("actor.projectilePrograms",[this](Simulation& s) {
         if(state(s).winner)return;
         tickProjectilePrograms(s);
@@ -498,7 +508,7 @@ void ActorHost::tick(Simulation& sim) {
     auto& s=state(sim);if(s.winner)return;
     // Programmed and ordinary projectiles have already advanced in the preceding stages.
     if(config_.systems.enabled)tickSystems(sim);
-    tickRoyale(sim);
+    tickLastStanding(sim);
     if(s.winner)return;
     s.history.push_back({sim.tick(),snapshots(sim)});
     while(s.history.size()>size_t(config_.rewindTicks)+1)s.history.pop_front();
@@ -515,7 +525,7 @@ void ActorHost::tick(Simulation& sim) {
                 assign(a,fresh);
                 if(!reportRegionMoveIfCrossed(sim,a.entity))
                     throw std::logic_error("regionOwnership: deathmatch respawn boundary dirty report failed");
-            } else {skydive(sim,a);continue;}   // a body in the air keeps falling (battle royale)
+            } else {skydive(sim,a);continue;}   // a body in the air keeps falling (last-standing match)
         }
         if(skydive(sim,a))continue;
         // Race bots drive through the race session (tickRace); they never run the on-foot bot.
@@ -543,7 +553,7 @@ void ActorHost::tick(Simulation& sim) {
                 a.input.forward=nearest>100_fx?700:0;a.input.right=((sim.tick()/90+a.slot)%2)?350:-350;
                 a.input.buttons=a.ammo?((config_.weapons[a.weaponIndex].automatic||(!a.fireHeld&&sim.tick()>=a.nextFire))?Fire:0u):Reload;
             }
-            steerRoyaleBot(sim,a);
+            steerLastStandingBot(sim,a);
         }
         Input input=a.input;
         if(sim.tick()-a.lastInputTick>config_.inputTimeout){input.forward=input.right=0;input.buttons=0;input.action=Action::None;}
@@ -569,7 +579,7 @@ void ActorHost::tick(Simulation& sim) {
         a.input.buttons&=~uint32_t(WeaponMask);
         const auto& weapon=config_.weapons[a.weaponIndex];
         const int capacity=weapon.magazine+((a.attachments[a.weaponIndex]&4)?weapon.magazine/2:0);
-        // Generic ECS hosts and the FPS host share the same reload algorithm.
+        // Generic ECS hosts and the actor host share the same reload algorithm.
         lib::mechanics::WeaponStateComponent reloadWeapon{a.ammo,a.nextFire};
         lib::mechanics::WeaponReloadComponent reloadState{a.reserve,capacity,weapon.reloadTicks,a.reloadUntil};
         lib::mechanics::stepWeaponReload(reloadWeapon,reloadState,sim.tick(),(input.buttons&Reload)!=0);
@@ -580,7 +590,7 @@ void ActorHost::tick(Simulation& sim) {
         if(trigger&&!a.downed&&(!a.vehicle||canFireFromVehicle(sim,a))&&a.activeAction==Action::None&&!a.blockHeld&&sim.tick()>=a.staggerUntil&&(a.owned&(1u<<a.weaponIndex))&&(weapon.automatic||!a.fireHeld)&&!a.reloadUntil&&a.ammo>0&&sim.tick()>=a.nextFire&&sim.tick()>=a.switchUntil)shoot(sim,a);
         a.fireHeld=trigger;
         if(a.pos.y< -100_fx){a.health=0;a.respawnAt=sim.tick()+config_.respawnTicks;}
-        if(config_.mode=="battleRoyale"&&!config_.royale&&sim.tick()>=config_.zoneStart&&sim.tick()%config_.tickRate==0) {
+        if(config_.mode=="lastStanding"&&!config_.lastStanding&&sim.tick()>=config_.zoneStart&&sim.tick()%config_.tickRate==0) {
             auto t=Fixed::fromRatio(std::min(sim.tick()-config_.zoneStart,config_.zoneDuration),config_.zoneDuration);
             auto radius=config_.zoneRadius+(config_.zoneEndRadius-config_.zoneRadius)*t;
             if((a.pos-config_.zoneCenter).xz().lengthSq()>radius*radius)a.health=std::max(0,a.health-config_.zoneDamage);
@@ -589,7 +599,7 @@ void ActorHost::tick(Simulation& sim) {
     if(race_){tickRace(sim);return;}
     tickVehicles(sim);
     if(config_.mode=="bomb")return;
-    if(config_.royale){settleRoyale(sim);if(s.winner)return;}
+    if(config_.lastStanding){settleLastStanding(sim);if(s.winner)return;}
     else if(config_.mode!="deathmatch") {
         std::set<uint8_t> teams;forEachCharacter(sim,[&](CharacterRef a){if(a.health>0&&!a.downed)teams.insert(a.team);});
         if(teams.size()<=1)s.winner=teams.empty()?-1:*teams.begin();
@@ -605,11 +615,11 @@ void ActorHost::tick(Simulation& sim) {
 // ---------------------------------------------------------------- checksum and save
 void ActorHost::hashState(Simulation& sim,Hasher& hash) {
     // Read-only: const World access never detaches copy-on-write snapshot pools. The byte layout is the one of
-    // the former FPS state stream (characters / projectiles / loot / vehicles in slot / id order), so match
+    // the former actor state stream (characters / projectiles / loot / vehicles in slot / id order), so match
     // checksums do not depend on the storage.
     const Simulation& view=sim;const World& w=view.world();
     const State* stored=w.resourceConst<State>();
-    if(!stored)throw std::logic_error("FPS State missing during checksum");
+    if(!stored)throw std::logic_error("Actor state missing during checksum");
     State& s=const_cast<State&>(*stored);   // Archive writes only read their arguments
     auto characters=snapshots(view);auto shots=projectiles(view);auto items=loot(view);auto cars=vehicles(view);
     hash.u64(contentHash_);
@@ -622,14 +632,14 @@ void ActorHost::hashState(Simulation& sim,Hasher& hash) {
     }
     if(config_.melee.enabled){std::string extra;Archive m(&extra);for(auto& c:characters)ioMelee(m,c);hash.str(extra);}
     for(auto& p:shots)if(p.program.enabled){std::string extra;Archive e(&extra);if(p.program.origin==projectile::FlightOrigin::Unknown)e.formatVersion=12;e(p.id,p.program,p.programSpeed,p.programTarget);hash.str(extra);}
-    if(s.royale.enabled){std::string extra;Archive r(&extra);royaleIo(r,s.royale);hash.str(extra);}
+    if(s.lastStanding.enabled){std::string extra;Archive r(&extra);lastStandingIo(r,s.lastStanding);hash.str(extra);}
     for(size_t slot=1;slot<=characters.size();++slot)if(const auto* g=gear(view,uint8_t(slot)))hash.u64(lib::systems::gearHash(*g));
     if(w.countExisting<vehicles::VehicleDrive>())vehicles::hashVehicles(w,hash,false);   // typed vehicles (the shared vehicle system)
     if(race_)race_->hash(w,hash);
     if(botHost_)for(const Entity e:w.resourceConst<CharacterIndex>()->bySlot)if(const auto* m=w.tryGetConst<BotMemory>(e))hash.str(m->bytes);
     if(config_.locomotion)for(const Entity e:w.resourceConst<CharacterIndex>()->bySlot)if(const auto* l=w.tryGetConst<LocomotionBody>(e))hashLocomotionBody(hash,*l);
 }
-// FPS save version 10: written from the components (characters in slot order, dynamic objects in id order,
+// Actor save version 10: written from the components (characters in slot order, dynamic objects in id order,
 // each with its entity handle); older versions are not readable. Typed vehicles write the shared VehicleDrive record
 // (engine/vehicles); maps with a race (map "race") append the shared RaceState; other maps write no race bytes.
 // Validate the content-specific invariants before a reconstructed ECS world
@@ -640,7 +650,7 @@ bool ActorHost::validatePortableWorld(const World& w,uint32_t tick)const{
     const auto* state=w.resourceConst<State>();
     const size_t n=spawns_.size();
     if(!index||!state||index->bySlot.size()!=n||!state->round||!state->nextObject||
-       state->royale.enabled!=bool(config_.royale)||state->history.size()>121)return false;
+       state->lastStanding.enabled!=bool(config_.lastStanding)||state->history.size()>121)return false;
     auto position=[&](Vec3 p){
         return fxAbs(p.x)<=config_.worldLimit&&fxAbs(p.y)<=config_.worldLimit&&fxAbs(p.z)<=config_.worldLimit;
     };
@@ -673,12 +683,12 @@ bool ActorHost::validatePortableWorld(const World& w,uint32_t tick)const{
         for(size_t i=0;i<n;++i)
             if(frame.characters[i].slot!=i+1||!characterValid(frame.characters[i]))return false;
     }
-    if(state->royale.enabled){
+    if(state->lastStanding.enabled){
         using lib::mechanics::valid;
-        const auto& v=state->royale;
+        const auto& v=state->lastStanding;
         if(!valid(v.zone)||!valid(v.bombardment)||!valid(v.drops)||!valid(v.flight)||!valid(v.standings)||
            v.lastAttacker.size()!=n||v.lastWeapon.size()!=n||v.standings.players.size()!=n||
-           (v.divers.size()!=n&&!(v.divers.empty()&&!config_.royale->flight)))return false;
+           (v.divers.size()!=n&&!(v.divers.empty()&&!config_.lastStanding->flight)))return false;
         for(const auto& d:v.divers)if(!valid(d))return false;
         for(auto attacker:v.lastAttacker)if(attacker>n)return false;
     }
@@ -768,7 +778,7 @@ bool ActorHost::serializeState(Simulation& sim,Archive& archive) {
         if(!sized(frame.characters,256))return false;
         for(auto& c:frame.characters){io(archive,c);ioMelee(archive,c);}
     }
-    royaleIo(archive,s.royale);
+    lastStandingIo(archive,s.lastStanding);
     if(!sized(gears,256))return false;
     for(auto& g:gears)lib::systems::io(archive,g);
     archive(bots);
@@ -780,15 +790,15 @@ bool ActorHost::serializeState(Simulation& sim,Archive& archive) {
     if(characters.size()!=n||bots.size()!=(botHost_?n:0)||gears.size()!=(config_.gear.empty()?0:n)||locos.size()!=(config_.locomotion?n:0))return false;
     for(const auto& l:locos)if(!valid(l))return false;
     for(const auto& g:gears)if(!lib::systems::valid(config_.gear,g))return false;
-    if(s.royale.enabled!=bool(config_.royale))return false;
+    if(s.lastStanding.enabled!=bool(config_.lastStanding))return false;
     if(race_){
         std::vector<Entity> typed;for(const auto& c:cars)if(c.typed)typed.push_back(c.entity);
         if(!validRace(race,typed))return false;
     }
-    if(s.royale.enabled){
-        using namespace lib::mechanics;const auto& r=s.royale;
+    if(s.lastStanding.enabled){
+        using namespace lib::mechanics;const auto& r=s.lastStanding;
         if(!valid(r.zone)||!valid(r.bombardment)||!valid(r.drops)||!valid(r.flight)||!valid(r.standings)||r.lastAttacker.size()!=n||r.lastWeapon.size()!=n||
-           (r.divers.size()!=n&&!(r.divers.empty()&&!config_.royale->flight))||r.standings.players.size()!=n)return false;
+           (r.divers.size()!=n&&!(r.divers.empty()&&!config_.lastStanding->flight))||r.standings.players.size()!=n)return false;
         for(const auto& d:r.divers)if(!valid(d))return false;
         for(auto x:r.lastAttacker)if(x>n)return false;
     }
@@ -830,7 +840,7 @@ bool ActorHost::serializeState(Simulation& sim,Archive& archive) {
     std::sort(handles.begin(),handles.end(),[](Entity a,Entity b){return a.index<b.index;});
     if(std::adjacent_find(handles.begin(),handles.end(),[](Entity a,Entity b){return a.index==b.index;})!=handles.end())return false;
     if(archive.writing())return true;
-    // Load: replace every FPS component pool with the saved contents.
+    // Load: replace every actor component pool with the saved contents.
     world.pool<CharacterId>().clear();world.pool<CharacterBody>().clear();world.pool<CharacterHealth>().clear();
     world.pool<CharacterWeapons>().clear();world.pool<CharacterInventory>().clear();world.pool<CharacterControl>().clear();
     world.pool<CharacterAction>().clear();world.pool<CharacterMelee>().clear();world.pool<lib::systems::GearLoadout>().clear();

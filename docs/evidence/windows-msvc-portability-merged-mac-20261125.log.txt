@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr203-msvc-integration-20261125/mac
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr203-msvc-integration-20261125/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr203-msvc-integration-20261125/mac
+Test project $BUILD_VOLUME/AIVERSE-builds/pr203-msvc-integration-20261125/mac
     Start 328: spectrafx_metal_gpu
     Start 327: spectrafx_contract
 1/2 Test #327: spectrafx_contract ...............   Passed    0.04 sec

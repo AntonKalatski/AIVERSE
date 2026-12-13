@@ -349,7 +349,7 @@ int main() {
         AIVERSE_TEST_CHECK(uv.y*2>face/3 && uv.y*2<face/3+1);
     }
     // Exact vertices and shared cube seams must pick the front hemisphere.
-    const game::CubeSphere sphere(body.faceSize);
+    const spatial::CubeSphere sphere(body.faceSize);
     for(int face=0;face<6;++face)for(int x=0;x<=body.faceSize;++x)for(int y=0;y<=body.faceSize;++y){
         const auto dir=normalize(StudioPlanetPreview::f3(sphere.dirFromFace(face,Fixed::fromInt(x),Fixed::fromInt(y))));
         AIVERSE_TEST_CHECK(std::abs(preview->terrainHit({},dir)-64.f)<.02f);
@@ -436,7 +436,7 @@ int main() {
     PlanetRegionChart chart;chart.owner="entity:@front";chart.body="terra";
     chart.radius=Fixed::fromInt(64);
     chart.up=sphere.dirFromFace(0,Fixed::fromInt(7),Fixed::fromInt(3));
-    game::CubeSphere::faceTangents(0,chart.up,chart.east,chart.south);
+    spatial::CubeSphere::faceTangents(0,chart.up,chart.east,chart.south);
     chart.area={100,-200,300,200,true};
     const auto direction=planet_overlay_detail::regionDirection(chart.up,chart.east,chart.south,
         chart.radius,Fixed::fromInt(12),Fixed::fromInt(3));

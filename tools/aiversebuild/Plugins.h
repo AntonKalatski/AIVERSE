@@ -38,7 +38,14 @@ struct PluginSet {
     std::vector<std::filesystem::path> dirs;  // their folders
     std::vector<std::string> notes;           // human-readable report lines
     bool mocks = false;                       // game lists mock-store / mock-ads → compile them in
+    // game.json "voice" (voice chat, docs/voice-chat.md): microphone permission in the app manifest / Info.plist.
+    // "voice": true or {"enabled": true, "microphoneReason": "..."}; off when absent or enabled is false.
+    bool voice = false;
+    std::string microphoneReason;
 };
+
+// Default text of the iOS/macOS microphone prompt when game.json "voice" gives none.
+inline constexpr const char* kDefaultMicrophoneReason = "Talk to other players with voice chat.";
 
 // gameJsonText: game.json; override: comma list from --plugins ("" = game.json "plugins").
 PluginSet loadPlugins(const std::filesystem::path& engine, const std::filesystem::path& project,

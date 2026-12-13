@@ -956,7 +956,7 @@ void GameCore::sysDungeon(Simulation& sim) {
                         claimCell = c;
                         if (t.digRate.raw <= 0) return true;
                     }
-                    // reinforce plain rock next to own floor (Dungeon Keeper walls); dig and claim come first
+                    // reinforce plain rock next to own floor (walls); dig and claim come first
                     if (fortifier && wallCell < 0 && g.territory[size_t(c)] == owner && !g.blocked[size_t(c)])
                         for (int k = 0; k < 4; ++k) {
                             const int nc = nb4(g, c, k);

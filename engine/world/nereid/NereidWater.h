@@ -1,6 +1,6 @@
 // AIVERSE NEREID -- shared deterministic water body definitions and sampling.
-// The legacy RTS waterNetwork/baked map cells stay authoritative for old maps;
-// this capability is opt-in and has no genre-module or renderer dependency.
+// The legacy unit waterNetwork/baked map cells stay authoritative for old maps;
+// this capability is opt-in and has no game-specific-module or renderer dependency.
 #pragma once
 #include "engine/core/Archive.h"
 #include <cstdint>

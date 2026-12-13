@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/windows-cross
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/windows-cross
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/windows-cross
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/windows-cross
 Could not find executable wine
 Looked in the following places:
 wine

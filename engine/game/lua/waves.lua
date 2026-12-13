@@ -1,4 +1,4 @@
--- Waves: scripted map waves (map "waves": They Are Billions, tower defense, survival) and lane waves
+-- Waves: scripted map waves (map "waves") and lane waves
 -- (types with "wave" spawners on the shared rules "waveClock"); everything a wave spawns attack-moves
 -- on the nearest hostile key structure / structure / unit.
 -- Engine standard library: the "waves" system (std.waves). Mirrors the former C++ sysWaves exactly.

@@ -1,0 +1,22 @@
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+    Start 420: numeric_mode_debt
+1/5 Test #420: numeric_mode_debt ................   Passed    1.92 sec
+    Start 562: terrain_brush
+2/5 Test #562: terrain_brush ....................   Passed    0.03 sec
+    Start 712: compute_gpu_vulkan
+3/5 Test #712: compute_gpu_vulkan ...............   Passed   32.36 sec
+    Start 720: compute_gpu_gles
+4/5 Test #720: compute_gpu_gles .................   Passed   22.52 sec
+    Start 811: livepatch_terrain
+5/5 Test #811: livepatch_terrain ................   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Label Time Summary:
+GLES         =  22.52 sec*proc (1 test)
+GPU          =  54.88 sec*proc (2 tests)
+LIVEPATCH    =   0.00 sec*proc (1 test)
+Vulkan       =  32.36 sec*proc (1 test)
+
+Total Test time (real) =  56.86 sec

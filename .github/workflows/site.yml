@@ -1,0 +1,45 @@
+# Website: check site sources on every PR; on every push to main, publish the site to gh-pages.
+# "Next release", the roadmap and the devlog also follow main without a publish: site/live.js reads
+# docs/devlog/live/*.json from main. This workflow refreshes everything else (system pages, gallery, docs).
+# Source: site/, docs/devlog/, docs/*.md, tools/site/build.py. See docs/devlog/README.md.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'docs/**', 'tools/site/**', 'README.md', '.github/workflows/site.yml']
+  pull_request:
+    paths: ['site/**', 'docs/devlog/**', 'tools/site/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # One publish at a time; a newer push to main waits and publishes the newer tree.
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # release tags: "next release" lists entries added after the latest tag
+      - name: Check
+        run: python3 tools/site/build.py check
+      - name: Build (pull request)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch -q origin gh-pages:refs/remotes/origin/gh-pages
+          python3 tools/site/build.py build --out "$RUNNER_TEMP/site"
+      - name: Publish gh-pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/site/build.py publish && exit 0
+          # main moved on while this run built: the run of the newer push publishes it.
+          git fetch -q origin main
+          test "$(git rev-parse origin/main)" != "$GITHUB_SHA"

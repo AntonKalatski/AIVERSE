@@ -737,7 +737,7 @@ int rCastPlayerAbility(lua_State* L, Vm& vm) {
     m.applyPayload(sim, m.playerAbilityFor(sim, p, idx).payload, ctx);
     return 0;
 }
-// agent-bw-ai: bot trigger actions
+// bot trigger actions
 int rResetCooldowns(lua_State* L, Vm& vm) {   // (player): every player ability ready now
     auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1));
@@ -753,7 +753,11 @@ int rSetProduction(lua_State* L, Vm& vm) {    // (e, coefficient): replaces the 
     return 0;
 }
 int rHostile(lua_State* L, Vm& vm) { lua_pushboolean(L, vm.module->hostile(*vm.sim, uint8_t(intArg(L, 1)), uint8_t(intArg(L, 2)))); return 1; }
-int rRatio(lua_State* L, Vm&) { pushFx(L, Fixed::fromRatio(intArg(L, 1), intArg(L, 2))); return 1; }
+int rRatio(lua_State* L, Vm&) {
+    const int64_t den = intArg(L, 2);
+    if (den == 0) return luaL_argerror(L, 2, "non-zero integer expected");   // integer division by zero would crash
+    pushFx(L, Fixed::fromRatio(intArg(L, 1), den)); return 1;
+}
 
 // ---------------------------------------------------------------- commands (lua/commands.lua)
 void pushCost(lua_State* L, const std::vector<Amount>& cost) {

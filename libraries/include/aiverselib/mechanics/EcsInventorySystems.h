@@ -1,6 +1,6 @@
 // Transactional, deterministic ECS inventory for any game type.
 // Reuses the existing native inventory algorithms (stacks, weight, transfer)
-// instead of re-implementing inventory for RTS, FPS or RPG.
+// instead of re-implementing inventory for each game.
 #pragma once
 #include "engine/mechanics/Namespace.h"
 #include "engine/mechanics/EcsMechanicSystems.h"

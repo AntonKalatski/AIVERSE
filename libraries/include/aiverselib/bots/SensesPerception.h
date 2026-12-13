@@ -1,9 +1,9 @@
 #pragma once
-// Bridge stealth-senses perception (genre/Senses.h) into genre-bot input (bots/GenreCommon.h).
+// Bridge stealth-senses perception (mechanics/Senses.h) into action-bot input (bots/ActionBotCommon.h).
 // Senses decides WHAT an observer knows (awareness, last known position, visible this tick); the owner adds
 // only what the observer can actually see of a visible target (team, velocity, facing, guard, telegraphed attack).
 // Pure function: no state, deterministic order (ascending target id), no RNG.
-#include "GenreCommon.h"
+#include "ActionBotCommon.h"
 #include "engine/mechanics/Senses.h"
 #include <optional>
 #include <span>
@@ -46,7 +46,7 @@ std::vector<PerceivedTarget> perceivedFromSenses(std::span<const mechanics::Perc
             t.position=f->position;t.velocity=f->velocity;t.yaw=f->yaw;
             t.guarding=f->guarding;t.vulnerable=f->vulnerable;t.healthMilli=f->healthMilli;t.threat=f->threat;
         }else{
-            t.position=p.lastKnown; // remembered: never shot at or locked (GenreCommon contract)
+            t.position=p.lastKnown; // remembered: never shot at or locked (ActionBotCommon contract)
         }
         out.push_back(t);
     }

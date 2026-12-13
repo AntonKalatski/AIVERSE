@@ -48,7 +48,7 @@ authoring, TerraWeave and earthworks, overlays, FX preview, map creation, rules 
 `StudioGameLaunch.h:13` "FPS Play requires the FPS host".
 
 ### G3. Capabilities hosted only by `modules/rts` (data-enabled, unavailable to other hosts)
-Direct-control heroes (`RtsTopDown`, rules `topDown`), driving (`RtsDriving`), road traffic and population
+Direct-control heroes (`RtsDirectControl`, rules `topDown`), driving (`RtsDriving`), road traffic and population
 (`RtsTraffic*`), spline roads model + view (moved to `engine/roads` by main; forwarders deleted in stage B), raids
 (`RtsRaid*`), commerce, careers, arsenal, encounters, in-match progression, campaigns (`RtsCampaign`),
 side commander bot (`ComputerPlayer*`, `RtsBwAI*`), sensors / flow economy (`RtsSensors`, `RtsFieldOps`), grid fields,
@@ -133,13 +133,13 @@ F. **Names (G7 rest).** Package ids `bots-rts` -> `bots-commander`, `bots-fps` -
 
 ## Stage C, revised order (2026-11-21, owner: "full refactoring")
 
-Reading `RtsTopDown` showed that no `modules/rts` system can move alone: every one stands on the RTS data model
+Reading `RtsDirectControl` showed that no `modules/rts` system can move alone: every one stands on the RTS data model
 (`UnitType` / `WeaponDef` / `AbilityDef` / `Rules`, components `Unit` / `Combat` / `Mobile` / `Buffs` / `Orders` /
 `Projectile`, `Stat`, status flags, `Progression` shot perks, `MapGrid` paths). And the shared core calls code of two
 concrete games: Kingston (`KingstonPolicePolicy.h`, `KingstonAmbulance.inc`, `KingstonPoliceResponse.inc`,
 `KingstonPedestrianVehicles.inc`, `KingstonPedestrianCrossingPolicy.h`, `KingstonRocketCollision.h` 816 lines,
 `kingston/{CityTrafficAreas,DeckBroadphase,FireResponseDetour,FireResponseRoute,TrafficPriorityPolicy}.h`; trigger vars
-`police_custody_*`, `drive_*_phase` in `RtsTopDown`) and Bunker Wars (`RtsBwAI*`: rules `ai.controller "bw"` parsed in
+`police_custody_*`, `drive_*_phase` in `RtsDirectControl`) and Bunker Wars (`RtsBwAI*`: rules `ai.controller "bw"` parsed in
 `GameData.cpp`, `BwAIHolder` in `ComputerPlayer`, `RtsBwAISim.cpp` compiled into every game, `RtsModes` garrison hook).
 Moving the core into `engine/` with that code would put games into the engine. Order:
 
@@ -153,7 +153,7 @@ Moving the core into `engine/` with that code would put games into the engine. O
   commerce / careers / arsenal, encounters / progression, sensors / flow economy, map generator / city planner,
   campaign, side commander bot) - each now a move onto `engine/game` types plus ECS state, module copy deleted.
 - Then D (one simulation), E (one scene document), F (names).
-Each step: merge origin/main, KINGSTON build, CTest, template checksums, handoff, audit row, commit, push.
+Each step: merge origin/main, BUILD_VOLUME build, CTest, template checksums, handoff, audit row, commit, push.
 
 ## Stage G, one presentation (2026-11-21, owner: "fix everything")
 
@@ -161,8 +161,8 @@ Audit of origin/main: the shared render layers (`engine/render`, `gfx`, `view`, 
 include nothing from `modules/` or `apps/`, and genre words there are comments only. The split is one level up:
 - `modules/rts/view` (87 files, ~28k lines, 40 drawing directly): `GameView` is the presentation of grid maps;
   `engine/view/View.h` itself calls it a compatibility adapter;
-- `apps/fps/client.cpp` and `apps/voxel/client.cpp` are separate game executables with their own render loops;
-  `modules/fps/view` holds `FirstPersonCamera`, `FpsAnimationEvents`;
+- `apps/actor/client.cpp` and `apps/voxel/client.cpp` are separate game executables with their own render loops;
+  `engine/actor/view` holds `FirstPersonCamera`, `FpsAnimationEvents`;
 - the editor picks render paths by `isFps()` (play-test render, field preview, planets, overlays) over two scene
   documents (`data.fps` / `data.extra`); `apps/client` + `ClientFx` are built on `game::GameView`.
 Steps:
@@ -182,3 +182,32 @@ Steps:
 
 A skill or plan that needs a capability from one legacy host includes its extraction (AGENTS.md). Do not add
 new `isFps()`, `module ==`, `dynamic_cast<GameCore*>`, `fps.*` blocks or genre-named modes.
+
+## Stage H, no genre in the engine at all (2026-12-10, owner: "genres only in Studio project templates")
+
+Owner rule, stricter than "no genre split": the engine has no concept of genre and no code for a specific genre or
+game. A genre is only a Studio project template chosen when a project is created.
+
+Audit of origin/main 68786e76. The old `genre_free_engine` check looked only for `Rts*` / `Fps*` names and reported 0.
+It now also counts genre identifiers, concrete game names and the word "genre" in `engine/` and
+`libraries/include|adapters`; the baseline is 411 files, ident 1553, game 188, word 599, recorded in
+`tools/genre/engine_genre_debt.json` (the limits only shrink, `--lower` after a cleanup).
+
+Remaining debt, grouped:
+1. Genre lists outside Studio: `libraries/include/aiverselib/app/Genre.h` (`enum Genre`, kits),
+   `engine/assets/lang/*.json` `hub.genre.*`, `engine/game/gen/MapGen.cpp` presets with `genre` and game-titled
+   presets, `libraries/presets/*-rts.json`. Move to Studio templates.
+2. Concrete games in the engine: Bunker Wars computer player (`engine/game/BwAI*`, `disabled/BwAI.cpp`), Kingston
+   special cases (`engine/game/Traffic*`, `engine/render/Renderer3DModels.cpp`, `Renderer3DReflect.cpp`),
+   `Originals*` / `Fidelity*` mechanics documented as copies of named games. Games move to their `native/`; the
+   mechanics stay with capability names, enabled by data.
+3. Genre-named mechanics: `engine/mechanics/royale`, `RaceSession` / `RaceCourse` / `RaceBot`, `DirectControl*` (direct
+   control), `Raid*`, `ShooterBot` / `SportsBot` / `CardBot` / `PuzzleBot`, `bots/Rts.h`, config sections
+   `genreBots`, `cardGame`, `sports`, `colony`, `survival`, `engine/strategy`. Rename by capability, results bit-identical.
+4. Ex-RTS simulation core `engine/game` (66k lines on `UnitType` / `MapGrid` / `ComputerPlayer`), `engine/view/game`,
+   `engine/net/city`, `apps/battle`, `apps/fps`. `MapGrid` pathing is moved to `engine/nav` by the NAV work.
+5. Tests, CMake, docs and site names: `ecs_cross_genre_*`, `rts_*`, `tests/fps`, `tests_bwai.inc`, `docs/fps.md`,
+   `topdown.md`, `races.md`, `raid.md`, `kingston-integrated.md`, `bunkerwars-skills.md`, `genre-mechanics-roadmap.md`.
+
+Order: H0 guard (this stage), H1 genres to Studio, H2 games out, H3 renames, H4 core; each stage one PR, merged to
+main first and tested after (Mac quick gate on the merged tree).

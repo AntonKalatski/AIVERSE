@@ -39,7 +39,7 @@ void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
     applyRulesConfig(*m);   // before the interval: map players[i].ai may set thinkTicks (same after a load)
     uint32_t think = cfg_.thinkTicks;
     if (Raid* raid = m->raid(); raid && raid->active())   // a raid hero dodges: it re-steers every few ticks
-        if (TopDown* td = m->topDown(); td && td->active() && td->heroOf(sim, player_).valid()) think = std::min<uint32_t>(think, 3);
+        if (DirectControl* td = m->directControl(); td && td->active() && td->heroOf(sim, player_).valid()) think = std::min<uint32_t>(think, 3);
     next_ = sim.tick() + think + rng_.below(think / 2 + 1);
     auto* gs = sim.world().resource<GameState>();
     if (m->rules().mech.turns && !mechTurnAI(sim, *m)) return;   // agent-mech TB: act only on its own turn
@@ -58,11 +58,11 @@ void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
     if (m->rules().fidelity && hasOther) fidelity(sim, *m);
     if (hasGarrisons) garrisonPlay(sim, *m);
     if (hasOther) {
-        if (auto* td = m->topDown(); td && td->active()) {   // hero stick (TopDown.cpp); opt-in: progression goals first
+        if (auto* td = m->directControl(); td && td->active()) {   // hero stick (DirectControl.cpp); opt-in: progression goals first
             Command c;
             Vec3 g; Fixed s;
-            Progression* pg = td->rules().botProgression ? m->progression() : nullptr;   // rules topDown.bot.progression
-            if (td->botPickupGoal(sim, player_, g, s)) { if (td->steerCommand(sim, player_, g, s, c)) send(sim, c); }   // hurt: heal pickups (topDown.bot.pickups)
+            Progression* pg = td->rules().botProgression ? m->progression() : nullptr;   // rules directControl.bot.progression
+            if (td->botPickupGoal(sim, player_, g, s)) { if (td->steerCommand(sim, player_, g, s, c)) send(sim, c); }   // hurt: heal pickups (directControl.bot.pickups)
             else if (pg && pg->active() && td->heroOf(sim, player_).valid() && pg->botGoal(sim, player_, g, s, td->botOrbRange(sim, player_))) { if (td->steerCommand(sim, player_, g, s, c)) send(sim, c); }
             else if (td->botCommand(sim, player_, c)) send(sim, c);
         }
@@ -252,7 +252,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
                 break;
             }
     }
-    // regions (Northgard): claim the cheapest neighbouring region we can afford
+    // regions: claim the cheapest neighbouring region we can afford
     if (R.regions.enabled && gs.regionCount > 0) {
         for (int ri = 0; ri < gs.regionCount; ++ri) {
             if (!m.canClaim(sim, player_, ri)) continue;
@@ -533,7 +533,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         bool any = false;
         for (auto& g : t.gathers) {
             Fixed have = eco.stock[g.res];
-            // short of workers: what workers cost comes first (AoE: food for villagers, not the gold we have least of)
+            // short of workers: what workers cost comes first (the workers' own cost resource, not the one we have least of)
             if (workers < cfg_.workersPerBase)
                 for (auto& c : t.cost) if (c.res == g.res && c.value.raw > 0) have -= Fixed::fromInt(400);
             if (R.resources[g.res].field) {
@@ -641,7 +641,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         if (armyProducer(true)) return;
         holdForArmy = waitForArmyProducer(sim, m, count, workers);
     }
-    // 1c) upkeep: a stock resource the population eats (Northgard food) runs dry with a negative net income ->
+    // 1c) upkeep: a stock resource the population eats (food) runs dry with a negative net income ->
     //     no more housing (every new mouth makes it worse), a producer of it instead
     bool starving = false;
     for (size_t r = 0; r < R.resources.size() && canBuildNow; ++r) {
@@ -963,7 +963,7 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
             if (!endless) ++marked;
         }
         if (marked < 4) {
-            // tunnel to a portal nobody owns first; the enemy keep only once the dungeon can fight (a Dungeon Keeper
+            // tunnel to a portal nobody owns first; the enemy keep only once the dungeon can fight (a
             // computer player digs for gold and rooms early, and breaks into the enemy later)
             const auto& eco = gs.players[player_];
             const bool aggressive = sim.tick() >= uint32_t(8 * 60 * sim.tickRate()) || eco.supplyUsed >= Fixed::fromInt(10);

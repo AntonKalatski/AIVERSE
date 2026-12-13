@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
-#include "engine/spatial/BestFirstSearch.h"
+#include "engine/nav/BestFirstSearch.h"
 // tactics-grid: square and hex boards for turn strategy. Weighted movement with a deterministic reachable set and
 // paths, half/full cover from the owner grid with a flank angle, integer line of fire and shot previews (hit chance
 // in integer milli). Hex boards use axial coordinates (q = x, r = y) stored as a width x height parallelogram.
@@ -86,10 +86,10 @@ inline std::optional<TacticsReach> tacticsReachable(const TacticsGrid& g,int32_t
     if(!valid(g)||!tacticsInside(g,start)||budget<0||occupancy.size()!=g.cells.size())return std::nullopt;
     TacticsReach r;r.start=start;r.cost.assign(g.cells.size(),-1);r.parent.assign(g.cells.size(),-1);
     // SPATIUM best-first search (BestFirstSearch.h), (cost, cell) order.
-    using Node=std::pair<int32_t,int32_t>;::aiverse::spatial::SearchFrontier<Node> open;
+    using Node=std::pair<int32_t,int32_t>;::aiverse::nav::SearchFrontier<Node> open;
     r.cost[std::size_t(start)]=0;open.push({0,start});std::vector<uint8_t> done(g.cells.size(),0);
-    ::aiverse::spatial::runBestFirstSearch(open,
-        [&](const Node& n){if(done[std::size_t(n.second)])return ::aiverse::spatial::SearchStep::Skip;done[std::size_t(n.second)]=1;return ::aiverse::spatial::SearchStep::Expand;},
+    ::aiverse::nav::runBestFirstSearch(open,
+        [&](const Node& n){if(done[std::size_t(n.second)])return ::aiverse::nav::SearchStep::Skip;done[std::size_t(n.second)]=1;return ::aiverse::nav::SearchStep::Expand;},
         [&](const Node& n,auto& frontier){
             const auto [c,u]=n;
             for(auto v:tacticsNeighbors(g,u)){

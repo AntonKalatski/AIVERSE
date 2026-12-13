@@ -178,6 +178,44 @@ bool decode(ByteReader& r, ChecksumMsg& m) { m.tick = r.u32(); m.hash = r.u64();
 Bytes encode(const ClockRateMsg& m, bool fromServer) { Writer w(fromServer ? Msg::ClockRateSet : Msg::ClockRate); w.u32(m.tick); w.u32(m.rate); return w.buf; }
 bool decode(ByteReader& r, ClockRateMsg& m) { m.tick = r.u32(); m.rate = r.u32(); return r.ok() && m.rate >= kClockRateMin && m.rate <= kClockRateMax; }
 
+Bytes encode(const VoiceControlMsg& m) {
+    Writer w(Msg::VoiceControl); w.u8(uint8_t(m.op)); w.u32(m.target); w.u8(m.on ? 1 : 0);
+    if (m.op == VoiceOp::Pose) { w.u32(uint32_t(m.xCm)); w.u32(uint32_t(m.yCm)); w.u32(uint32_t(m.zCm)); }
+    return w.buf;
+}
+bool decode(ByteReader& r, VoiceControlMsg& m) {
+    const uint8_t op = r.u8();
+    if (op < uint8_t(VoiceOp::Mute) || op > uint8_t(VoiceOp::Welcome)) return false;
+    m.op = VoiceOp(op); m.target = r.u32(); m.on = r.u8();
+    if (m.op == VoiceOp::Pose) { m.xCm = int32_t(r.u32()); m.yCm = int32_t(r.u32()); m.zCm = int32_t(r.u32()); }
+    return r.ok() && m.on <= 1 && r.atEnd();
+}
+Bytes encodeVoiceMessage(Msg type, const uint8_t* packet, size_t n) {
+    Bytes b; b.reserve(1 + n); b.push_back(uint8_t(type)); b.insert(b.end(), packet, packet + n); return b;
+}
+Bytes encode(const MarkupPauseMsg& m) { Writer w(Msg::MarkupPause); w.u8(m.on ? 1 : 0); return w.buf; }
+bool decode(ByteReader& r, MarkupPauseMsg& m) { m.on = r.u8(); return r.ok() && m.on <= 1; }
+Bytes encode(const MatchPauseMsg& m) {
+    Writer w(Msg::MatchPause); w.u8(m.paused); w.u8(m.bySlot); w.u8(m.orphaned); w.u32(m.tick); w.u32(m.byClient); w.str(m.byName);
+    return w.buf;
+}
+bool decode(ByteReader& r, MatchPauseMsg& m) {
+    m.paused = r.u8(); m.bySlot = r.u8(); m.orphaned = r.u8(); m.tick = r.u32(); m.byClient = r.u32(); m.byName = r.str();
+    return r.ok() && m.paused <= 1 && m.orphaned <= 1 && m.byName.size() <= 64;
+}
+
+Bytes encode(const LivePatchMsg& m, bool fromServer) {
+    Writer w(fromServer ? Msg::LivePatchApply : Msg::LivePatchCommit); w.u32(m.tick); w.u32(m.byClient); w.u32(m.first); writeCommands(w, m.commands);
+    return w.buf;
+}
+bool decode(ByteReader& r, LivePatchMsg& m) {
+    m.tick = r.u32(); m.byClient = r.u32(); m.first = r.u32();
+    if (m.first > 8 * kLivePatchMaxCommands) return false;
+    if (!readCommands(r, m.commands) || m.commands.empty() || m.commands.size() > kLivePatchMaxCommands) return false;
+    for (auto& c : m.commands) if (c.player != 0 || c.type != kLiveEditCommand) return false;
+    return true;
+}
+
 Bytes encode(const MatchResultMsg& m) { Writer w(Msg::MatchResult); w.u32(m.tick); w.u32(uint32_t(m.result)); w.u64(m.hash); return w.buf; }
 bool decode(ByteReader& r, MatchResultMsg& m) { m.tick = r.u32(); m.result = int32_t(r.u32()); m.hash = r.u64(); return r.ok(); }
 

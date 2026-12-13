@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfCavernProvider.h"
 #include "LumaWeaveHybridSdfHeightDispatch.h"
 namespace aiverse::render::hybrid {
@@ -47,7 +48,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+sdfGpuCsgBody+"}";
 }
 inline std::string sdfGpuCsgMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -55,7 +56,7 @@ struct Volume{float4 a,b;uint4 mode;};
 struct Params{float4 originVoxel;uint4 counts;float4 settings;};
 kernel void generateCsg(const device float2* base [[buffer(0)]],const device Volume* volumes [[buffer(1)]],device float2* outputValues [[buffer(2)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  float4 originVoxel=u.originVoxel,settings=u.settings;uint4 counts=u.counts;
-)S")+sdfGpuCsgBody+"}";
+)S"))+sdfGpuCsgBody+"}";
 }
 inline gfx::ComputeHandle createSdfGpuCsgPipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

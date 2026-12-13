@@ -2,9 +2,10 @@
 # Dedicated Mac gate; never fall back to internal storage.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-drive="/Volumes/KINGSTON"
-if [[ ! -d "$drive" || ! -w "$drive" ]] || ! mount | grep -F " on $drive (" >/dev/null; then
-    echo "ERROR: KINGSTON not mounted/writable; no build attempted" >&2
+. "$root/tools/env/build_volume.sh"
+drive="$(aiverse_build_volume || true)"
+if [[ -z "$drive" || ! -d "$drive" || ! -w "$drive" ]] || ! mount | grep -F " on $drive (" >/dev/null; then
+    echo "ERROR: build volume (BUILD_VOLUME) not mounted/writable; no build attempted" >&2
     exit 2
 fi
 sha="$(git -C "$root" rev-parse HEAD)"

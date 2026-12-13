@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,8 +11,8 @@ Checking test dependency graph end
 test 346
     Start 346: lens_metal_frame
 
-346: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/aiverse_lens_metal_frame
-346: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests
+346: Test command: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/aiverse_lens_metal_frame
+346: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests
 346: Test timeout computed to be: 90
 346: [metal-assets] libraries=0 sourceMisses=18 pipelines=46 pipelineFailures=0 archive=0 strict=0
 346: LENS Metal pixels: primary/replay mismatch=0 other-camera changes=12146 nonuniform=25262

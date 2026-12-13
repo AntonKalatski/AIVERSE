@@ -563,7 +563,7 @@ void placeContent(Ctx& c) {
         }
     c.info.set("objects", counts);
 
-    // ---- resource fields (Red Alert ore, Dune spice): around spawners, plus the template's fields (near ones keep
+    // ---- resource fields (ore, spice): around spawners, plus the template's fields (near ones keep
     // their offset from the base, far ones go to reachable random spots); without a template: patches near + far
     auto addField = [&](const std::string& rid, P2 p, int radius, const Json& amount) {
         Json f = Json::object();
@@ -635,7 +635,7 @@ void placeContent(Ctx& c) {
         }
     }
 
-    // ---- roads between garrison buildings (Mushroom Wars): each building to its 2 nearest others
+    // ---- roads between garrison buildings: each building to its 2 nearest others
     if (tmpl["roads"].isArray() || c.pbool("roads", false)) {
         std::vector<std::pair<P2, size_t>> nodes;
         for (size_t i = 0; i < c.entities.size(); ++i) {
@@ -732,7 +732,7 @@ void unblockStarts(Ctx& c) {
     }
 }
 
-// ---------------------------------------------------------------- regions (Northgard / Z / State.io)
+// ---------------------------------------------------------------- regions
 
 void genRegions(Ctx& c) {
     const bool want = c.tmpl["regions"].isObject() || c.pbool("regions", false);

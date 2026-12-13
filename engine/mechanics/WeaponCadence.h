@@ -1,4 +1,4 @@
-// Fixed-point sub-tick cadence policy. No genre or ECS ownership dependency.
+// Fixed-point sub-tick cadence policy. No game or ECS ownership dependency.
 #pragma once
 #include "engine/core/Fixed.h"
 #include <cstdint>

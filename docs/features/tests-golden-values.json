@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "tests-golden-values",
+  "owner": "build",
+  "changed_paths": [
+    "tests/spectrafx_functional_volume_test.cpp",
+    "tests/terrain_control_map_test.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "tests/terrain_control_map_test.cpp and tests/spectrafx_functional_volume_test.cpp compare with golden values instead of a second call of the same function.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Test code only.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction replaces two test checks that could not fail and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction replaces two test checks that could not fail and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction replaces two test checks that could not fail and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction replaces two test checks that could not fail and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction replaces two test checks that could not fail and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Test code only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI passes on Linux x64 gcc, Linux x64 clang and Windows MinGW (Wine). Linux arm64, Windows MSVC and macOS not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Test code only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction replaces two test checks that could not fail and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No red run is possible (the old check could not fail). Passes in fork CI on Linux x64 gcc, Linux x64 clang and Windows MinGW; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/tests-golden-values-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction replaces two test checks that could not fail and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

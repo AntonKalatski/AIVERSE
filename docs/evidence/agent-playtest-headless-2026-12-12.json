@@ -1,0 +1,12 @@
+{
+  "sha": "8dcaec1caa2241df995bf04d4bd7f07e48ac2dab",
+  "argv": [
+    "python3",
+    "tests/playtest_headless.py",
+    "build/rel/aiverse_headless",
+    "."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/agent-playtest-headless-2026-12-12.log.txt",
+  "sha256": "5517bb2effe11016e9362068eff25b748cc5db8f7578204537694378433c792f"
+}

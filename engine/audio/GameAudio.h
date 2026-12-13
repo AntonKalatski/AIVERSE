@@ -1,4 +1,4 @@
-// Sound for the generic RTS module: turns simulation events into sounds from the game's
+// Sound for the generic unit module: turns simulation events into sounds from the game's
 // `audio.json`. Presentation only — it reads the sim and never writes into it.
 //
 // Besides "sounds" and "music" (see engine/audio/Audio.h) the bank maps gameplay to sounds:
@@ -58,7 +58,7 @@ public:
     void onMatchEnd(bool won);
     void onMissingResource(int64_t resource);
 
-    // Listener for an RTS camera (eye looking at a ground target). The ear hangs on the view ray
+    // Listener for a top-down camera (eye looking at a ground target). The ear hangs on the view ray
     // above the target: zooming out raises it, so the battle sounds farther (quieter, duller,
     // roomier), while hearing widens with the square root of the zoom so the visible
     // battlefield never goes silent. `referenceDistance` = camera distance of "normal" zoom.

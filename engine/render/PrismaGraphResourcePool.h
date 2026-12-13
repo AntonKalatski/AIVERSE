@@ -1,7 +1,7 @@
 #pragma once
 // PRISMA Stage 12: GPU-handle-agnostic physical target pool and temporal history
 // lifetime policy. The host owns creation/destruction and all RHI transitions.
-// One pool instance per camera/view; no gameplay/genre dependencies.
+// One pool instance per camera/view; no gameplay/game dependencies.
 #include "PrismaRenderGraph.h"
 #include "PrismaGraphDispatch.h"
 #include <algorithm>

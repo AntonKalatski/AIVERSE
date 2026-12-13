@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_session$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-hierarchy-builtins-5dcfca4d7.log.txt",
-  "sha256": "b4c5cfdf26b1c0aea7840f3d69067fe84ba568ec3f8a1e5fa79d28a07048d34e"
+  "sha256": "5a2fd7090d76cb77f2e2281ff113f1f0eee622ba60e32eae1b8eff5dc8f46f1b"
 }

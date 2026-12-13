@@ -108,7 +108,7 @@ void GameCore::sysTargeting(Simulation& sim) {
 
 // ================================================================= damage
 
-// Damage from genre-neutral engine hazards (PHYSIS tornadoes call it through GameModule::environmentDamage).
+// Damage from game-independent engine hazards (PHYSIS tornadoes call it through GameModule::environmentDamage).
 // Units off the map (carried, in cargo) are not reached; invulnerable types (trees) are skipped by dealDamage.
 void GameCore::environmentDamage(Simulation& sim, Entity target, Fixed amount, Entity /*source*/) {
     if (systems_) return;
@@ -227,7 +227,7 @@ void GameCore::sysWeapons(Simulation& sim) {
             if (!m->moving || (sim.tick() + e.index) % 20 == 0) moveTo(sim, e, tp, range);
             return;
         }
-        // in range: stop and shoot; top-down squad followers keep walking to their slot while they fire (TopDown.cpp)
+        // in range: stop and shoot; top-down squad followers keep walking to their slot while they fire (DirectControl.cpp)
         if (c.autoTarget && ord && ord->queue.empty() && m && m->moving && dist <= range && !(u.flags & kUnitFollower)) stopMoving(sim, e);
         Vec3 face = flat(tp - tr.pos);
         if (face.length().raw > 0) u.facing = face / face.length();
@@ -346,7 +346,7 @@ void GameCore::sysWeapons(Simulation& sim) {
             }
             auto fireAt = [&](Entity victim, Vec3 victimPos, Fixed victimAdv, Fixed victimMult,
                               Vec3 victimFace, int bulletCount) {
-            // shooting uphill can miss (StarCraft); the roll uses the shared deterministic RNG
+            // shooting uphill can miss; the roll uses the shared deterministic RNG
             // (a full level or more below: the whole chance; less on a heightfield slope: proportionally less)
             if (victimAdv.raw < 0 && rules_.heights.missUphill.raw > 0 && sim.rng().unit() < rules_.heights.missUphill * fxMin(kOne, -victimAdv)) {
                 sim.emit({kEvMiss, o.player, e, victim, 0, victimPos});
@@ -354,7 +354,7 @@ void GameCore::sysWeapons(Simulation& sim) {
             }
             Fixed dmg = wd.damage * victimMult;
             uint16_t dtype = wd.damageType;
-            if (rules_.armor.model == ArmorModel::Classes) classDamage(sim, e, i, victim, dmg, dtype);   // AoE II class attacks
+            if (rules_.armor.model == ArmorModel::Classes) classDamage(sim, e, i, victim, dmg, dtype);   // class attacks
             const int16_t enchant = statusOnHit(e);
             const bool proc = wd.onHit >= 0 && (wd.onHitChance >= kOne || sim.rng().unit() < wd.onHitChance);
             if (wd.projectileSpeed.raw <= 0) {
@@ -481,7 +481,7 @@ void GameCore::sysProjectiles(Simulation& sim) {
         const WeaponDef* pwd = projectileWeapon(pr);
         // Shared ECS impact dispatch retains the old per-projectile ordering:
         // direct damage, queued on-hit payload, then in-order splash damage.
-        // RTS-specific armor, shields, factions and callbacks remain policies.
+        // unit-specific armor, shields, factions and callbacks remain policies.
         lib::mechanics::resolveOrderedProjectileImpact(
             {p, pr.source, pr.target, pr.aim, pr.damage, pr.splash},
             [&](Entity target) {
@@ -823,7 +823,8 @@ void GameCore::sysDeath(Simulation& sim) {
     std::vector<Leftover> leftovers;
     const int wreckType = rules_.findType("wreck");
     for (Entity e : dead) {
-        Unit& u = w.get<Unit>(e);
+        // Death handlers below can spawn units and move the Unit pool: never keep a Unit& across them.
+        const Unit& u = w.get<Unit>(e);
         const UnitType& t = rules_.types[u.type];
         const uint8_t owner = w.get<Owner>(e).player;
         const Vec3 pos = w.get<Transform>(e).pos;
@@ -831,8 +832,9 @@ void GameCore::sysDeath(Simulation& sim) {
         if (auto* f = w.tryGet<Footprint>(e)) gs.grid.block(f->x, f->y, f->w, f->h, -1);
         if (mechOn(sim)) mechOnDeath(sim, e);   // agent-mech: passengers, veterancy
         if (native_.has(kHookDeath)) native_.unitDied(*this, sim, e, owner, pos, silent);
-        if (owner < gs.players.size() && !gs.players[owner].typeCountAll.empty() && gs.players[owner].typeCountAll[u.type] > 0)
-            gs.players[owner].typeCountAll[u.type]--;
+        const uint16_t type = w.get<Unit>(e).type;
+        if (owner < gs.players.size() && !gs.players[owner].typeCountAll.empty() && gs.players[owner].typeCountAll[type] > 0)
+            gs.players[owner].typeCountAll[type]--;
         if (auto* ex = w.tryGet<Extractor>(e)) {
             // a destroyed refinery gives the geyser back with what was left in it
             auto* rs = w.tryGet<ResourceStock>(e);
@@ -848,10 +850,11 @@ void GameCore::sysDeath(Simulation& sim) {
             }
             if (rules_.advancedEffects) noteDeathInAreas(sim, e, pos);   // onDeath areas (SkillObjects.cpp)
             if (rules_.anyDeathGain) payDeathGain(sim, e, owner);
-            grantKill(sim, e, u.lastAttacker);
+            grantKill(sim, e, w.get<Unit>(e).lastAttacker);
             if (!t.wreck.empty() && wreckType >= 0) leftovers.push_back({uint16_t(wreckType), pos, int16_t(t.wreck[0].res), t.wreck[0].value});
-            SimEvent death{kEvDied, owner, e, u.lastHitBy, u.type, pos};
-            death.subjectType = u.type; death.subjectOwner = owner; death.subjectKey = e.packed();
+            const Unit& now = w.get<Unit>(e);
+            SimEvent death{kEvDied, owner, e, now.lastHitBy, now.type, pos};
+            death.subjectType = now.type; death.subjectOwner = owner; death.subjectKey = e.packed();
             sim.emit(death);
         }
         if (rules_.originals) onDeathOriginals(sim, e, owner, pos, silent);   // explosions, infection, dead heroes

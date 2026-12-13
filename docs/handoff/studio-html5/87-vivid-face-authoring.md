@@ -20,7 +20,7 @@ async build status. Optional face field is additive, old appearance/wardrobe cal
 remain valid; wardrobe independentRig defaults false. No renderer core changes,
 no automatic binary DNA compatibility expansion, no browser project writes.
 
-All outputs on `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid`.
+All outputs on `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid`.
 Executed verification:
 - CMake targets aiverse_studio_human_appearance_session_tests,
   aiverse_vivid_human_wardrobe_tests, aiverse_vivid_assemble, aiverse_studio,
@@ -30,16 +30,16 @@ Executed verification:
   target dependency. Initial wardrobe test fixture declared morph name without
   channels; fixed fixture. Logs build-face-integration.log/build-face-studio.log
   retain these failures, later build-face-final-tests.log PASS.
-- run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+- run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
   '^(vivid_face_shape|vivid_human_wardrobe|studio_human_appearance_session|studio_facial_preview_binding|studio_facial_gpu)$'
   --ctest-jobs 1 PASS 5/5; report 20261120-164640-3967.
   Additional translated/nonuniform-scaled socket fixture PASS, report
   20261120-164734-4623. Session tests execute real async face bake/scan/parts import.
 - npm run typecheck, npm run test:web (75 tests), npx tsc --incremental
-  --tsBuildInfoFile <KINGSTON>/web-face.tsbuildinfo, npx vite build PASS.
+  --tsBuildInfoFile <BUILD_VOLUME>/web-face.tsbuildinfo, npx vite build PASS.
   After final recipe restoration UI, typecheck + vite repeated PASS.
   One initial npm invocation at repo root failed ENOENT; reran in studio-web.
-- PYTHONPYCACHEPREFIX=<KINGSTON>/python-cache python3 -m unittest discover
+- PYTHONPYCACHEPREFIX=<BUILD_VOLUME>/python-cache python3 -m unittest discover
   -s tools/studio -p 'test_*.py' -v PASS 29/29.
 - Actual Ada build using optional assembly CLI FACE_JSON: Ada-Face-Edited,
   159396 vertices, 7 meshes, 17 materials, 95831620 bytes, self-contained GLB.
@@ -49,7 +49,7 @@ Executed verification:
   full-character/ada-face-edited.png and control ada-face-baseline.png.
   Eye/eyelash edge artifacts exist in BOTH old undeformed wardrobe and new face
   preview; NOT clean portrait visual acceptance. No shadows disabled to hide them.
-- Latest web dist copied into KINGSTON AiverseStudioHTML5.app Resources/studio-web.
+- Latest web dist copied into BUILD_VOLUME AiverseStudioHTML5.app Resources/studio-web.
   git diff --check PASS. No CI/push. User authorized tests without locked Mac UI;
   manual WKWebView/narrow panel interaction NOT RUN. Creator image is NOT a Studio
   panel screenshot. Full animated-pose/foreign head asset acceptance NOT RUN.

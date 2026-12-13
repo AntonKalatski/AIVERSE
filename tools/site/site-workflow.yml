@@ -1,10 +1,14 @@
-# Website: validate devlog entries on every push / PR; rebuild and publish gh-pages from main.
-# Source: site/, docs/devlog/ (entries, showcase), tools/site/build.py. See docs/devlog/README.md.
+# Website: check site sources on every PR; on every push to main, publish the site to gh-pages.
+# Install: copy to .github/workflows/site.yml (a token with the "workflow" scope is needed to push it).
+# "Next release", the roadmap and the devlog also follow main without a publish: site/live.js reads
+# docs/devlog/live/*.json from main. This workflow refreshes everything else (system pages, gallery, docs).
+# Source: site/, docs/devlog/, docs/*.md, tools/site/build.py. See docs/devlog/README.md.
 name: Site
 
 on:
   push:
-    paths: ['site/**', 'docs/devlog/**', 'tools/site/**', 'docs/images/readme/**', '.github/workflows/site.yml']
+    branches: [main]
+    paths: ['site/**', 'docs/**', 'tools/site/**', 'README.md', '.github/workflows/site.yml']
   pull_request:
     paths: ['site/**', 'docs/devlog/**', 'tools/site/**', '.github/workflows/site.yml']
   workflow_dispatch:
@@ -13,28 +17,30 @@ permissions:
   contents: write
 
 concurrency:
+  # One publish at a time; a newer push to main waits and publishes the newer tree.
   group: site-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   site:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Check devlog
+        with:
+          fetch-depth: 0  # release tags: "next release" lists entries added after the latest tag
+      - name: Check
         run: python3 tools/site/build.py check
-      - name: Build
-        run: python3 tools/site/build.py build --out "$RUNNER_TEMP/site"
-      - name: Publish gh-pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - name: Build (pull request)
+        if: github.event_name == 'pull_request'
         run: |
-          cd "$RUNNER_TEMP/site"
-          git init -q -b gh-pages
+          git fetch -q origin gh-pages:refs/remotes/origin/gh-pages
+          python3 tools/site/build.py build --out "$RUNNER_TEMP/site"
+      - name: Publish gh-pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          git fetch -q --depth 1 origin gh-pages || true
-          git reset -q --soft FETCH_HEAD 2>/dev/null || true
-          git add -A
-          git commit -q -m "site: publish ${GITHUB_SHA::9}" || { echo "no changes"; exit 0; }
-          git push -q origin gh-pages
+          python3 tools/site/build.py publish && exit 0
+          # main moved on while this run built: the run of the newer push publishes it.
+          git fetch -q origin main
+          test "$(git rev-parse origin/main)" != "$GITHUB_SHA"

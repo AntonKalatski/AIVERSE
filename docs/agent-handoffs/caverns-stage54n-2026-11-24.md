@@ -17,4 +17,4 @@ One immutable chart per body, bounded by existing Surface::kMaxBodies. Surface l
 
 ## Next Stage54o
 
-Implement planetary authoring in Studio using stable region recipe, actual PlanetRenderer selection/picking and local centimetre brush, with explicit visual-only owner lifecycle and no gameplay physics mutations. Then generalize arbitrary-up PHYSIS-aware navigation and multiple charts/streaming with boundary certification, concrete native GameModule ownership and recovery. Mandatory KINGSTON QA before main. Feature incomplete.
+Implement planetary authoring in Studio using stable region recipe, actual PlanetRenderer selection/picking and local centimetre brush, with explicit visual-only owner lifecycle and no gameplay physics mutations. Then generalize arbitrary-up PHYSIS-aware navigation and multiple charts/streaming with boundary certification, concrete native GameModule ownership and recovery. Mandatory BUILD_VOLUME QA before main. Feature incomplete.

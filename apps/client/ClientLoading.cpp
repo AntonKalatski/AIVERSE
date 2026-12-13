@@ -2,6 +2,10 @@
 #include "GameClient.h"
 #include "engine/view/game/GameView.h"
 #include <algorithm>
+// Build option packaging.targets.web.shaderWarmup (aiversebuild): 0 all, 1 visible, 2 after-first-frame (default all, #427).
+#if !defined(AIVERSE_WEB_SHADER_WARMUP)
+#define AIVERSE_WEB_SHADER_WARMUP 0
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -21,8 +25,8 @@ bool warmDuringLoad(float radius) {
 }
 uint16_t appearanceType(const game::SceneObject& o,const game::Rules& rules) {
     if(!o.isProjectile)return o.modelType();
-    return o.shooterType<rules.types.size() && rules.types[o.shooterType].view.has("projectiles") ?
-        o.shooterType : game::kNoType;
+    return o.firerType<rules.types.size() && rules.types[o.firerType].view.has("projectiles") ?
+        o.firerType : game::kNoType;
 }
 float visibleRadius(const render::Camera& camera) {
     const float w = float(platform::windowWidth()), h = float(platform::windowHeight());
@@ -117,7 +121,7 @@ void GameClient::updateBackgroundLoading() {
 }
 
 float GameClient::assetDistance(const SceneObject& o) const {
-    const auto& type = rules_.types[o.isProjectile ? o.shooterType : o.modelType()];
+    const auto& type = rules_.types[o.isProjectile ? o.firerType : o.modelType()];
     // Include large objects whose centres lie outside the loading ring.
     const float extent = std::max({8.0f, float(type.view["streamingRadius"].toDouble()), .5f * std::hypot(float(type.footprintW), float(type.footprintH))});
     return std::max(0.0f, std::hypot(o.pos.x - cam_.target.x, o.pos.z - cam_.target.z) - extent);
@@ -141,6 +145,14 @@ bool GameClient::ensureLocalAssets() {
 
 void GameClient::beginMapLoading() {
     loadingTypes_.clear(); warmingTypes_.clear(); loadingCursor_ = 0;
+    firstViewTypes_.assign(rules_.types.size(), false);
+    { // read per map load: the client --shader-warmup argument is parsed after init
+        const char* env=std::getenv("AIVERSE_SHADER_WARMUP");
+        const std::string mode=env?env:"";
+        int m=AIVERSE_WEB_SHADER_WARMUP;
+        if(mode=="all")m=0;else if(mode=="visible")m=1;else if(mode=="after-first-frame")m=2;
+        shaderWarmup_=m==1?ShaderWarmup::Visible:m==2?ShaderWarmup::AfterFirstFrame:ShaderWarmup::All;
+    }
     // Include hidden units too. Fog visibility must not decide what is ready for the map.
     backgroundTypes_.clear(); backgroundType_ = -1;
     view_->setStreamingTypes(initialAssetRadius_ > 0 && !planet());
@@ -150,11 +162,12 @@ void GameClient::beginMapLoading() {
         if(type>=near.size())continue;
         present[type] = true;
         if (initialAssetRadius_ <= 0 || planet() || assetDistance(o) <= assetRadius()) near[type] = true;
+        if (planet() || assetDistance(o) <= visibleRadius(cam_)) firstViewTypes_[type] = true;
     }
-    sim_->world().each<Unit>([&](Entity, Unit& u) { if (u.type < present.size()) present[u.type] = true; });
+    sim_->world().each<Unit>([&](Entity, Unit& u) { if (u.type < present.size()) present[u.type] = firstViewTypes_[u.type] = true; });
     // Types from nearby dynamic spawners must be ready before their first simulation tick.
     for (const auto& id : manifest_["loading"]["warmTypes"].items()) for(size_t type=0;type<rules_.types.size();++type)
-        if(rules_.types[type].id==id.str()) near[type]=present[type]=true;
+        if(rules_.types[type].id==id.str()) near[type]=present[type]=firstViewTypes_[type]=true;
     for (size_t type = 0; type < present.size(); ++type) if (present[type]) {
         const bool required=initialAssetRadius_ <= 0 || planet() || near[type];
         if (!view_->typeLoaded(uint16_t(type))) {
@@ -162,7 +175,7 @@ void GameClient::beginMapLoading() {
             else backgroundTypes_.push_back(uint16_t(type));
         } else if (required && warmDuringLoad(initialAssetRadius_)) {
             // A cancelled loading screen may leave models uploaded but compilation pending.
-            warmingTypes_.push_back(uint16_t(type));
+            queueLoadingWarm(uint16_t(type));
         }
     }
     std::sort(loadingTypes_.begin(), loadingTypes_.end());
@@ -181,6 +194,35 @@ void GameClient::beginMapLoading() {
     mapSplashOff_ = choice.off;
     if (!mapSplashOff_) loadingSplash_.init(*dev_, choice.block, [](const std::string& path, std::string& out) { return platform::readContentFile(path, out); });
     std::printf("[loading] map=%s types=%zu/%zu\n", maps_[mapIndex_].file.c_str(), loadingTypes_.size(), rules_.types.size());
+}
+
+void GameClient::queueLoadingWarm(uint16_t type) {
+    const bool sliced=dev_&&dev_->needsSlicedLoadingShaderWarmup();
+    const bool now=!sliced||shaderWarmup_==ShaderWarmup::All||
+        (shaderWarmup_==ShaderWarmup::Visible&&type<firstViewTypes_.size()&&firstViewTypes_[type]);
+    auto& queue=now?warmingTypes_:postLoadWarmTypes_;
+    if(std::find(queue.begin(),queue.end(),type)==queue.end())queue.push_back(type);
+}
+
+// After the first map frame: the types queued by queueLoadingWarm, then their pending programs, one link per frame.
+void GameClient::framePostLoadWarm(gfx::Device& dev) {
+    if(mapLoading_)return;
+    if(!postLoadWarming_){
+        if(postLoadWarmTypes_.empty())return;
+        postLoadWarming_=true;
+        std::printf("[loading] shader warmup after first frame: %zu types\n",postLoadWarmTypes_.size());
+    }
+    dev.beginLoadingShaderWarmup(1);
+    if(!postLoadWarmTypes_.empty()){
+        view_->warmPipelines(*r3d_,postLoadWarmTypes_.back());
+        postLoadWarmTypes_.pop_back();
+    }
+    if(r3d_->hasPendingModelPipelineJobs())r3d_->pollPendingModelPipelineJobs();
+    dev.endLoadingShaderWarmup();
+    if(postLoadWarmTypes_.empty()&&!r3d_->hasPendingModelPipelineJobs()){
+        postLoadWarming_=false;
+        std::printf("[loading] shader warmup after first frame done\n");
+    }
 }
 
 void GameClient::frameMapLoading(gfx::Device& dev, double dt) {
@@ -206,7 +248,7 @@ void GameClient::frameMapLoading(gfx::Device& dev, double dt) {
             ++loadingCursor_;
             const auto started = std::chrono::steady_clock::now();
             view_->loadType(type);
-            if (warmDuringLoad(initialAssetRadius_)) warmingTypes_.push_back(type);
+            if (warmDuringLoad(initialAssetRadius_)) queueLoadingWarm(type);
             if (typeAssetLoader_) typeAssetLoader_(type);
             if (std::getenv("AIVERSE_LOAD_TRACE")) {
                 const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();

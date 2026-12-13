@@ -6,6 +6,7 @@
 // U0 (per draw): mat4 viewProj
 // Vertex: a_pos (float3), a_uv (float2), a_col (ubyte4 normalized)
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 namespace aiverse::game::shaders {
 
@@ -32,7 +33,7 @@ out lowp vec4 o_color;
 void main() { o_color = rtsDisplay(texture(tex0, v_uv) * v_col); }
 )";
 
-inline const char* kOverlayMSL = R"(
+inline const char* kOverlayMSL = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 { float4x4 viewProj; };
@@ -48,6 +49,6 @@ vertex VOut vs_main(VIn in [[stage_in]], constant U0& u [[buffer(1)]]) {
 fragment half4 fs_main(VOut in [[stage_in]], texture2d<half> tex0 [[texture(0)]], sampler s0 [[sampler(0)]]) {
     return half4(rtsDisplay(float4(tex0.sample(s0, in.uv) * in.col)));
 }
-)";
+)");
 
 } // namespace aiverse::game::shaders

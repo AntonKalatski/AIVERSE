@@ -33,7 +33,7 @@ inline Json sampleStudioPlanetTerrain(const game::Surface& surface,uint32_t tick
     // Native-only caller supplies the Scene camera and its independent budget.
     // Choose a bounded set of coarse tiles and sample their exact fine corners.
     if(step>1&&camera&&camera->valid()&&camera->body==bodyId){
-        game::CubeSphere cube(n);
+        spatial::CubeSphere cube(n);
         const auto clip=camera->viewProjection();
         struct Candidate { int f,x,y,group; float distance,target; };
         std::vector<Candidate> candidates;
@@ -85,7 +85,7 @@ inline std::optional<render::MeshBuilder> buildStudioLivePlanetTerrain(const Jso
        !grid["corners"].isArray()||grid["corners"].size()!=size_t(6)*side*side)return {};
     const auto& values=grid["corners"].items();
     for(const auto& v:values)if(!v.isNumber()||v.integer()<-32768||v.integer()>32767||v.fx()!=Fixed::fromInt(v.integer())||radius+double(v.integer())/16.<=.01)return {};
-    game::CubeSphere cube(n);render::MeshBuilder mesh;
+    spatial::CubeSphere cube(n);render::MeshBuilder mesh;
     const auto point=[&](int f,int x,int y){
         const float height=float(values[(size_t(f)*side+y)*side+x].integer())/16.f;
         const auto dir=StudioPlanetPreview::f3(cube.dirFromFace(f,Fixed::fromInt(std::min<int64_t>(n,x*step)),Fixed::fromInt(std::min<int64_t>(n,y*step))));

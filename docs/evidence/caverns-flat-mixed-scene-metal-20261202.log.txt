@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,8 +11,8 @@ Checking test dependency graph end
 test 554
     Start 554: terraweave_flat_caverns_luma_metal
 
-554: Test command: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_terraweave_mixed_luma_scene_metal_test "--flat-cave"
-554: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+554: Test command: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_terraweave_mixed_luma_scene_metal_test "--flat-cave"
+554: Working Directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 554: Test timeout computed to be: 100
 554: [gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
 554: [metal-assets] libraries=0 sourceMisses=23 pipelines=27 pipelineFailures=0 archive=0 strict=0
@@ -105,8 +105,8 @@ test 554
 test 555
     Start 555: terraweave_mixed_luma_scene_metal
 
-555: Test command: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_terraweave_mixed_luma_scene_metal_test
-555: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+555: Test command: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_terraweave_mixed_luma_scene_metal_test
+555: Working Directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 555: Test timeout computed to be: 240
 555: [gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
 555: receiver pixels terrain=0 model=1 hits=13386 depthMismatch=0 maxD32=0 signedNegative=13119 authoredTerrain=13261 authoredModel=63 pigmentSpan=0

@@ -5,7 +5,7 @@
  * what they hold and where, so they come back on the next launch.
  */
 import {
-  STUDIO_PANELS, closeTab, dockStacks, moveTab, normalizeDockTree, type DockTree, type StudioPanel
+  isStudioPanel, closeTab, dockStacks, moveTab, normalizeDockTree, type DockTree, type StudioPanel
 } from './nestedDock.ts';
 
 export const FLOATING_KEY = 'aiverse.studio.floating.v2';
@@ -16,8 +16,7 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'> & Partial<Pick<gl
 function storage(): Storage | null {
   try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
 }
-export const knownPanel = (value: unknown): value is StudioPanel =>
-  typeof value === 'string' && (STUDIO_PANELS as readonly string[]).includes(value);
+export const knownPanel = (value: unknown): value is StudioPanel => isStudioPanel(value);
 export const validFloatKey = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value);
 const finite = (value: unknown): number | undefined =>

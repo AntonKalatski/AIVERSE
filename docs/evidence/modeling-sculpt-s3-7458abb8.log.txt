@@ -1,0 +1,52 @@
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+      Start 439: modeling_texture_bake
+      Start 433: modeling_volume_fields
+      Start 443: modeling_sculpt
+      Start 436: modeling_generators
+ 1/23 Test #436: modeling_generators ..............   Passed    1.35 sec
+      Start 456: modeling_pack_publish
+ 2/23 Test #456: modeling_pack_publish ............   Passed    1.40 sec
+      Start 455: modeling_asset_pack
+ 3/23 Test #455: modeling_asset_pack ..............   Passed    0.44 sec
+      Start 450: modeling_volume_csg
+ 4/23 Test #450: modeling_volume_csg ..............   Passed    0.55 sec
+      Start 447: modeling_image_text_mcp
+ 5/23 Test #447: modeling_image_text_mcp ..........   Passed    0.10 sec
+      Start 454: surface_proxy
+ 6/23 Test #454: surface_proxy ....................   Passed    0.11 sec
+      Start 437: modeling_script
+ 7/23 Test #437: modeling_script ..................   Passed    0.89 sec
+      Start 434: modeling_mesh_ops
+ 8/23 Test #434: modeling_mesh_ops ................   Passed    0.82 sec
+      Start 429: model_inspector_mcp
+ 9/23 Test #429: model_inspector_mcp ..............   Passed    0.30 sec
+      Start 448: modeling_authoring
+10/23 Test #448: modeling_authoring ...............   Passed    0.48 sec
+      Start 444: modeling_physics
+11/23 Test #444: modeling_physics .................   Passed    0.22 sec
+      Start 446: modeling_surface
+12/23 Test #446: modeling_surface .................   Passed    0.12 sec
+      Start 451: modeling_forma
+13/23 Test #451: modeling_forma ...................   Passed    0.30 sec
+      Start 441: modeling_curves
+14/23 Test #441: modeling_curves ..................   Passed    0.03 sec
+      Start 440: modeling_image_text
+15/23 Test #440: modeling_image_text ..............   Passed    0.09 sec
+      Start 427: model_inspector
+16/23 Test #427: model_inspector ..................   Passed    0.10 sec
+      Start 445: modeling_examples
+17/23 Test #445: modeling_examples ................   Passed    0.04 sec
+      Start 435: modeling_parts
+18/23 Test #435: modeling_parts ...................   Passed    0.01 sec
+      Start 442: modeling_edges
+19/23 Test #442: modeling_edges ...................   Passed    0.01 sec
+      Start 438: modeling_viewport
+20/23 Test #438: modeling_viewport ................   Passed    0.00 sec
+21/23 Test #439: modeling_texture_bake ............   Passed    9.65 sec
+22/23 Test #433: modeling_volume_fields ...........   Passed   11.77 sec
+23/23 Test #443: modeling_sculpt ..................   Passed   11.98 sec
+
+100% tests passed, 0 tests failed out of 23
+
+Total Test time (real) =  12.00 sec

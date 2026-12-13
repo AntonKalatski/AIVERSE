@@ -182,6 +182,11 @@ void loadFlowFieldRules(const Json& ff, FlowFieldRules& fr, const std::string& w
 Rules loadRules(const Json& j) {
     if (needsExtends(j)) return loadRules(resolveExtends(j));   // "extends" / "abstract" entries (engine/data/JsonCompose.h)
     if (j.has("designs")) return loadRules(expandDesigns(j));   // agent-mech UD
+    // Module blocks whose parsers treat a non-object as "no block": a JSON text stored as a string (an agent's rules_set)
+    // would otherwise switch the whole module off without an error. null still means no block.
+    for (const char* block : {"encounters", "topDown", "arsenal", "careers", "commerce"})
+        if (j.has(block) && !j[block].isNull() && !j[block].isObject())
+            throw std::runtime_error(std::string(block) + ": expected an object");
     Rules r;
     if (j.has("minUnitSpeed")) {
         if (!j["minUnitSpeed"].isNumber() || j["minUnitSpeed"].fx().raw < 0)
@@ -839,7 +844,7 @@ Rules loadRules(const Json& j) {
         ep.playerAbility("playerAbility", pj, a);
         r.playerAbilities.push_back(std::move(a));
     }
-    if (r.playerAbilities.size() > 256) fail("playerAbilities", "at most 256");   // per-player state is a vector (Bunker Wars: 119 skills)
+    if (r.playerAbilities.size() > 256) fail("playerAbilities", "at most 256");   // per-player state is a vector
     std::string storage = j.getStr("storage", "player");
     if (storage != "player" && storage != "buildings") fail("storage", "expected 'player' or 'buildings', got '" + storage + "'");
     r.buildingStorage = storage == "buildings";
@@ -875,10 +880,25 @@ Rules loadRules(const Json& j) {
             if (bg != "nearest" && bg != "search") fail("movement.blockedGoals", "expected 'nearest' or 'search', got '" + bg + "'");
             r.movement.blockedGoalNearest = bg == "nearest";
         }
+        if (mv.has("pathRequests")) {
+            const std::string pr = mv.getStr("pathRequests");
+            if (pr != "sync" && pr != "async") fail("movement.pathRequests", "expected 'sync' or 'async', got '" + pr + "'");
+            r.movement.asyncPaths = pr == "async";
+        }
+        if (mv.has("pathBudget")) {
+            const int64_t b = mv.getInt("pathBudget", r.movement.pathBudget);
+            if (b < 1 || b > 100000) fail("movement.pathBudget", "expected searches per tick in 1..100000");
+            r.movement.pathBudget = int(std::clamp<int64_t>(b, 1, 100000));
+        }
+        if (mv.has("pathAging")) {
+            const int64_t g = mv.getInt("pathAging", r.movement.pathAging);
+            if (g < 0 || g > 1000000) fail("movement.pathAging", "expected ticks in 0..1000000 (0: no aging)");
+            r.movement.pathAging = int(std::clamp<int64_t>(g, 0, 1000000));
+        }
         if (mv.has("pathfinding")) {
             const std::string pf = mv.getStr("pathfinding");
-            if (pf != "grid" && pf != "navmesh" && pf != "hybrid") fail("movement.pathfinding", "expected 'grid', 'navmesh' or 'hybrid', got '" + pf + "'");
-            r.movement.pathMode = uint8_t(pf == "navmesh" ? 1 : pf == "hybrid" ? 2 : 0);
+            if (pf != "grid" && pf != "navmesh" && pf != "composite" && pf != "hybrid") fail("movement.pathfinding", "expected 'grid', 'navmesh' or 'composite' ('hybrid' is its deprecated name), got '" + pf + "'");
+            r.movement.pathMode = uint8_t(pf == "navmesh" ? 1 : (pf == "composite" || pf == "hybrid") ? 2 : 0);
         }
         if (const Json& hy = mv["hybrid"]; hy.isObject()) {
             r.movement.hybridMazeRatio = fxClamp(hy.getFx("mazeRatio", r.movement.hybridMazeRatio), Fixed::fromRatio(1, 100), Fixed::fromInt(1));

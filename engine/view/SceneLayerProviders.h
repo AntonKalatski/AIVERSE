@@ -1,5 +1,5 @@
 // Generic View layer providers: host-owned render pass sources.
-// No game, RTS, FPS, physics or network dependencies.
+// No game, physics or network dependencies.
 #pragma once
 #include "SceneLayers.h"
 #include <algorithm>

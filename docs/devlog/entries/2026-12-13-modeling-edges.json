@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-13-modeling-edges",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "Моделирование: фаски, скругления, симметрия и привязки",
+  "summary": "Острые рёбра любой замкнутой модели теперь можно срезать фаской или скруглить, половину модели отразить на другую сторону, деталь поставить на поверхность другой детали, а точку привязать к вершине, ребру, грани или сетке.",
+  "body": [
+    "Модификатор bevelEdges срезает острые рёбра фаской, а fillet скругляет их по дуге окружности. Работают и выпуклые, и вогнутые рёбра, углы, где сходятся три ребра, закрываются отдельной заплаткой. Рёбра можно выбрать по углу между гранями, по стороне (выпуклые или вогнутые) и по области.",
+    "Модификатор symmetrize разрезает модель плоскостью и отражает оставшуюся половину, шов получается гладким. Операция modeling_mirror и функция mirror() в Lua делают зеркальную копию детали. Узор деталей вдоль кривой ставит копии на равном расстоянии и поворачивает их по касательной. Кривые получили смещение (параллельную кривую).",
+    "Привязки: modeling_snap находит ближайшую вершину, точку ребра или грани либо округляет точку до сетки. Перемещение и поворот в Studio можно делать шагами, а в панели появились кнопки фаски, скругления, симметрии и зеркальной копии. modeling_place и place() в Lua ставят деталь на поверхность другой детали по лучу или в ближайшую точку и поворачивают её по нормали. В сценариях Lua есть функции поворотов euler, axisAngle, lookAt и qmul. Пример: письменный стол examples/modeling/scripts/desk.lua."
+  ],
+  "status": "done",
+  "verified": "Linux: 76 проверок рёбер, симметрии, привязок и размещения (замкнутость и ориентация поверхностей после фаски и скругления, дуга скругления с ошибкой меньше 0,001, симметрия, отражённая копия совпадает с исходной деталью), проверки MCP и все примеры моделирования; кадры сняты CPU-рендером моделей движка.",
+  "limits": "Ребро, выбранное без соседних рёбер, на концах сходит на нет. Фаска ограничена 45% ширины самой узкой соседней грани. Зеркальная копия не копирует дочерние детали.",
+  "branch": "claude/project-thread-c1zkqs",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-modeling-edges/edges.png",
+      "caption": "Слева направо: куб без обработки, фаска, скругление, скругление вогнутого и выпуклых рёбер буквы L, симметризованная форма.",
+      "captionEn": "Left to right: a plain cube, a chamfer, a fillet, a fillet of the concave and convex edges of an L, a symmetrized shape."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-modeling-edges/desk.png",
+      "caption": "Стол из примера desk.lua: скруглённая столешница, ножки отражены от одной, ручка ящика симметризована, заклёпки стоят узором вдоль кромки, лампа поставлена на столешницу через place().",
+      "captionEn": "The desk from desk.lua: rounded top, legs mirrored from one, a symmetrized drawer handle, studs patterned along the edge, the lamp put on the top with place()."
+    }
+  ],
+  "links": [
+    {
+      "title": "Моделирование",
+      "href": "docs/modeling.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Modeling: bevels, fillets, symmetry and snapping",
+  "summaryEn": "Sharp edges of any closed model can now be chamfered or rounded, one half of a model mirrored onto the other, a part put on another part's surface, and a point snapped to a vertex, edge, face or grid.",
+  "bodyEn": [
+    "The bevelEdges modifier chamfers sharp edges and fillet rounds them along a circular arc. Convex and concave edges both work, and corners where three edges meet get their own patch. Edges are chosen by the angle between faces, by side (convex or concave) and by region.",
+    "The symmetrize modifier cuts a model with a plane and mirrors the remaining half with a smooth seam. The modeling_mirror operation and mirror() in Lua make a mirrored copy of a part. A curve pattern places copies at equal spacing along a curve, turned along its tangent. Curves gained an offset (a parallel curve).",
+    "Snapping: modeling_snap finds the nearest vertex, edge or face point, or rounds a point to a grid. Moves and turns in Studio can go in steps, and the panel has chamfer, round, symmetrize and mirrored copy buttons. modeling_place and place() in Lua put a part on another part's surface along a ray or at the nearest point and turn it to the normal. Lua scripts have rotation helpers euler, axisAngle, lookAt and qmul. Example: a writing desk, examples/modeling/scripts/desk.lua."
+  ],
+  "verifiedEn": "Linux: 76 checks of edges, symmetry, snapping and placement (surfaces stay closed and consistently wound after chamfers and fillets, fillet arcs within 0.001, symmetry, a mirrored copy matches its source), MCP checks and all modeling examples; frames captured with the engine's CPU model renderer.",
+  "limitsEn": "A selected edge with no selected neighbours tapers to nothing at its ends. A chamfer is limited to 45% of the narrowest neighbouring face. A mirrored copy does not copy child parts."
+}

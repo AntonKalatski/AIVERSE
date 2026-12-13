@@ -1,0 +1,11 @@
+{
+  "sha": "6ddb6aa1e18c3c8d51b3025d20ba258452f5826f",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT/aiverse_i18n_text_tests\" engine/assets/fonts/ui.ttf && \"$BUILD_ROOT/aiverse_i18n\" check --engine engine/assets && python3 tools/layers/check_layers.py && python3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/game-localization-linux-i18n.log.txt",
+  "sha256": "8e3329ad5838bedbda6dab68e637778385f9177fbc873aa35ab7dab965cd0a8d"
+}

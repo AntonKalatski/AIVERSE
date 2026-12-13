@@ -50,14 +50,14 @@ struct MethodInfo {
 };
 
 struct RetryPolicy {
-    int maxAttempts = 1; // 1 = no retries (Drone Fall's Unity client never retries)
+    int maxAttempts = 1; // 1 = no retries (like clients that never retry)
     uint32_t initialBackoffMs = 200;
     uint32_t maxBackoffMs = 5000;
     uint32_t multiplierPercent = 200;
     std::vector<StatusCode> retryOn{StatusCode::Unavailable};
 };
 
-// Serializes unary calls like Drone Fall's CallsThrottle interceptor: at most `limit` unary RPCs
+// Serializes unary calls like a client-side call throttle: at most `limit` unary RPCs
 // run at once (FIFO), shared by every channel holding the same gate. Streams are not gated.
 // A call cancelled while it waits never starts and completes with CANCELLED.
 class CallGate {

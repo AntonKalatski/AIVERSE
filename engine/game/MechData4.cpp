@@ -1,4 +1,4 @@
-// agent-mech stage 4 data: morale / rout / fatigue / charge (Total War), supply lines.
+// agent-mech stage 4 data: morale / rout / fatigue / charge, supply lines.
 #include "GameData.h"
 #include <algorithm>
 #include <stdexcept>

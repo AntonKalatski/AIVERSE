@@ -1,0 +1,11 @@
+{
+  "sha": "04fb22c0b89ab06fd2dea2a6e9b84f5cec3a1f42",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tests/studio_plugin_manager.py && bash tests/studio_plugins/run_standalone.sh && node tests/studio_plugins/sandbox_frame_chromium.cjs apps/studio-web/src/pluginSandbox.ts && mkdir -p build && sed 's/await (await fetch(url)).text();/throw 0;/' apps/studio-web/src/pluginSandbox.ts > build/fallback.ts && node tests/studio_plugins/sandbox_frame_chromium.cjs build/fallback.ts && rm build/fallback.ts && cd apps/studio-web && npx tsc --noEmit -p . && npm run -s test:dock 2>&1 | grep -E '^# (pass|fail)'"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-extensions-p3-mac-fix-linux.log.txt",
+  "sha256": "19ec4fc364624bd5ce3ed3ede093eede025032846d92bfaca53d8836774a5bef"
+}

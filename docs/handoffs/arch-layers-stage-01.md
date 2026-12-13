@@ -39,8 +39,8 @@ Then: split `engine/render` into CMake sub-targets; shrink AGENTS.md after no-ge
   `SnapshotDelta.h` -> `engine/net/` (4 L1 edges); meta package pin hashes the moved files.
 - Old `aiverselib/...` paths are forwarding headers; namespaces, CMake targets, catalogs unchanged.
 - Checks: g++ -fsyntax-only of moved headers, forwarders and engine users: PASS (Linux VM).
-  Mac build `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/arch-layers`: NOT RUN yet
-  (launcher `_tmp/build_arch_layers.command`, log `/Volumes/KINGSTON/AIVERSE-builds/arch-layers-tests.log`).
+  Mac build `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/arch-layers`: NOT RUN yet
+  (launcher `_tmp/build_arch_layers.command`, log `$BUILD_VOLUME/AIVERSE-builds/arch-layers-tests.log`).
 - Worktree note: a worktree created from the VM is registered with a VM path and gets removed by
   `git worktree prune` on the Mac. This worktree now uses a relative `.git` file and the Mac path in
   `.git/worktrees/arch-layers/gitdir`.
@@ -74,7 +74,7 @@ Then: split `engine/render` into CMake sub-targets; shrink AGENTS.md after no-ge
   render targets) before a shared render library.
 
 ## Stage 05 (2026-11-21) — tests and registry
-- Mac `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/arch-layers` on a3556ed01:
+- Mac `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/arch-layers` on a3556ed01:
   configure PASS, build PASS, CTest 362/364 PASS (aiverse_tests 967 s). FAIL, both from main:
   `skill_audit` (missing `docs/handoff/studio-html5/NN-*.md`, same on main) and `rts_authored_pose_test`
   (e128dfd38 feature: "authored entities not spawned"; on main the test did not even build — fixed link here,
@@ -87,7 +87,7 @@ Then: split `engine/render` into CMake sub-targets; shrink AGENTS.md after no-ge
   `AIVERSE::libraries` exports the repository root because library headers include `engine/...` (9be615a03).
 - Merged origin/main (3a0d3564c): BwAI fix taken from main; V1-V3 from the racing merge, V3 -> core; 2 new
   engine -> libraries edges from the racing merge recorded as L2 (racing owner).
-- Mac `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/arch-layers` on 9be615a03:
+- Mac `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/arch-layers` on 9be615a03:
   configure PASS, build PASS, CTest **372/374 PASS** (aiverse_tests 950 s; the 10 new tests strategy_libraries,
   library_genre_puzzles(+example), library_cards_turns(+example), library_vehicles_sports(+example),
   library_genre_production_survival, library_production_survival_example, genre_registry all PASS).

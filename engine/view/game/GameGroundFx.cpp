@@ -1,5 +1,6 @@
 #include "GameGroundFx.h"
 #include "../../render/NativeMeshBatch.h"
+#include "../../render/SunShadowCasterPages.h"
 #include "../../data/JsonCompose.h"
 #include "GameGroundFxShaders.h"
 #include "GameView.h"
@@ -385,6 +386,7 @@ void GameGroundFx::shutdown(gfx::Device& dev) {
     textures_.shutdown();
     dev_ = nullptr;
     invalid_ = true;
+    sunVsmReceipt_.reset();
     ++publicationRevision_;
 }
 
@@ -716,6 +718,7 @@ void GameGroundFx::buildDig(Chunk& c, int cx, int cy, const MapGrid& g, const Ga
     setMesh(c.rock, rb);
     setMesh(c.veins, vb);
     setMesh(c.gems, gb);
+    c.sunVsmRockGeneration=nextSunVsmGroundMeshGeneration();
     c.dD = false;
 }
 
@@ -901,7 +904,7 @@ void GameGroundFx::buildLanes(const GameScene& s, const MapGrid& g, const GameVi
             const UnitType& t = rules_->types[o.type];
             obst.push_back({o.pos.x, o.pos.z, std::max(0.8f, float(std::max(t.footprintW, t.footprintH)) * 0.5f), o.entity});
         }
-    // Mushroom Wars 2 shows paths between neighbouring buildings only: keep a pair a-b unless some
+    // show paths between neighbouring buildings only: keep a pair a-b unless some
     // building c is closer to both ends than they are to each other (relative neighbourhood graph)
     auto neighbours = [&](const Lane& l, const std::vector<float3>& pts) {
         if (lane_.all || pts.size() < 2) return true;
@@ -960,7 +963,7 @@ void GameGroundFx::buildLanes(const GameScene& s, const MapGrid& g, const GameVi
             }
         }
     }
-    // hand-made map roads between buildings (Mushroom Wars): straight ribbons
+    // hand-made map roads between buildings: straight ribbons
     for (auto& [a, bb] : s.roads) {
         std::vector<float3> pts;
         float3 d = bb - a; d.y = 0;
@@ -1133,8 +1136,9 @@ std::shared_ptr<GameGroundFx::PreparedFrame> GameGroundFx::prepareSceneIntoCandi
         for(Chunk& c:next.chunks_)c.dT=c.dD=c.dM=c.dR=c.dC=true;
         next.laneCount_=~size_t(0);
     }
+    const bool completeGround=v.geometryGroundBenchmark()&&(!vision||vision->empty());
     if((next.useT_ || next.useD_ || next.useR_ || next.useC_) &&
-       (time>=next.nextScan_ || next.nextScan_<0)) {
+       (completeGround||time>=next.nextScan_ || next.nextScan_<0)) {
         next.scan(g,vision,next.viewer_);
         next.nextScan_=time+(next.terr_.smooth?0.05:0.2);
     }
@@ -1192,6 +1196,23 @@ std::shared_ptr<GameGroundFx::PreparedFrame> GameGroundFx::prepareSceneIntoCandi
                     next.buildConcrete(c,cx,cy,g,v);
                 ++builtChunks;
             }
+        // Spend only remaining ordinary preparation budget on off-camera
+        // dirty rock geometry. Visible colour priority stays unchanged.
+        if(completeGround&&next.useD_&&next.dig_.on){
+            for(int cy=0;cy<next.chunksY_&&builtChunks<kBatchChunkLimit;++cy)
+                for(int cx=0;cx<next.chunksX_&&builtChunks<kBatchChunkLimit;++cx){
+                    if(batch.stagedBytes()>=kBatchBytes)break;
+                    const size_t index=size_t(cy*next.chunksX_+cx);
+                    Chunk& c=next.chunks_[index];
+                    if(!c.dD)continue;
+                    bool occupied=false;
+                    for(int y=cy*kChunk;y<std::min(g.h,(cy+1)*kChunk);++y)
+                        for(int x=cx*kChunk;x<std::min(g.w,(cx+1)*kChunk);++x)
+                            occupied|=next.memD_[size_t(y)*size_t(g.w)+size_t(x)]!=0;
+                    if(!occupied&&!c.rock.indexCount&&!c.veins.indexCount&&!c.gems.indexCount)continue;
+                    next.buildDig(c,cx,cy,g,v);++builtChunks;
+                }
+        }
         next.activeMeshBatch_=nullptr;
         // Publish only into the PRIVATE staging clone. All public old buffers
         // are retired separately by commitFrame() after the shared cohort
@@ -1281,6 +1302,7 @@ void GameGroundFx::drawCandidate(const std::shared_ptr<PreparedFrame>& frame,
         Renderer3D& r,const GameScene& s,double time,
         const std::vector<uint8_t>* vision,const MapGrid& g,const GameView& v) {
     if(!frame){drawPrepared(r,s,time,vision,g,v);return;}
+    if(r.wantsSunVsmCasterSources())r.rejectSunVsmCasterSource();
     if(frame->owner_!=this || frame->revision_!=publicationRevision_ || frame->committed_)
         throw std::logic_error("GroundFX: stale candidate draw");
     auto& next=*frame->staged_;
@@ -1311,15 +1333,146 @@ void GameGroundFx::drawCandidate(const std::shared_ptr<PreparedFrame>& frame,
     exchange();
 }
 
+struct GameGroundFx::SunVsmGroundReceipt {
+    const Renderer3D* renderer=nullptr;
+    const gfx::Device* device=nullptr;
+    uint64_t revision=0,fence=0;
+    std::vector<SunVsmCasterDraw> rocks;
+    // Noncasting vein/gem draws are tracked separately for receiver bounds.
+    std::vector<SunVsmCasterDraw> companions,overlays;
+    std::vector<int> visible;
+};
+
+std::shared_ptr<GameGroundFx::SunVsmGroundReceipt>
+GameGroundFx::captureSunVsmGround(const Renderer3D& r,const MapGrid& g,uint64_t expectedRevision)const{
+    if(!dev_||!r.modelPacketDeviceMatches(*dev_)||!dev_->gpuHealthy()||
+       !rules_||invalid_||geomDirty_||!mapMatches(g.w,g.h)||g.w<=0||g.h<=0||
+       chunksX_!=(int64_t(g.w)+kChunk-1)/kChunk||
+       chunksY_!=(int64_t(g.h)+kChunk-1)/kChunk||
+       uint64_t(chunksX_)*uint64_t(chunksY_)!=chunks_.size()||
+       chunks_.size()>=kSunVsmMaxCasters)return {};
+    const size_t count=size_t(g.w)*size_t(g.h);
+    const bool dig=useD_&&dig_.on;
+    if(dig&&!sunVsmGroundMemoryMatches(g.dig,memD_,count))return {};
+    if(dig){
+        if(memW_.size()!=count)return {};
+        for(size_t i=0;i<count;++i)
+            if(memW_[i]!=(g.dig[i]&&i<g.wall.size()?g.wall[i]:0))return {};
+    }
+    auto proof=std::make_shared<SunVsmGroundReceipt>();
+    proof->renderer=&r;proof->device=dev_;proof->revision=expectedRevision;
+    proof->fence=dev_->gpuSubmissionFence();proof->visible=visible_;
+    if(!proof->fence)return {};
+    std::vector<uint8_t> seen(chunks_.size(),0);
+    for(int i:visible_){
+        if(i<0||size_t(i)>=chunks_.size()||seen[size_t(i)]++)return {};
+    }
+    const auto add=[&](const Mesh& mesh,uint64_t generation,uint64_t instance,
+            std::vector<SunVsmCasterDraw>& out){
+        if(!mesh.indexCount)return !mesh.vb.valid()&&!mesh.ib.valid();
+        if(!generation||out.size()>=kSunVsmMaxCasters)return false;
+        gfx::BufferInfo vb{},ib{};
+        if(!dev_->bufferInfo(mesh.vb,vb)||!dev_->bufferInfo(mesh.ib,ib)||
+           vb.logicalBytes<sizeof(MeshVertex)||
+           uint64_t(mesh.indexCount)*sizeof(uint32_t)>ib.logicalBytes)return false;
+        SunVsmCasterDraw d;
+        d.vertex=mesh.vb;d.index=mesh.ib;d.indexCount=mesh.indexCount;
+        d.geometryRevision=d.sourceGeneration=generation;d.materialRevision=1;
+        d.instance=instance;
+        if(!sunVsmSetCasterTransform(d,mat4{},mesh.boundsMin,mesh.boundsMax))return false;
+        out.push_back(std::move(d));return true;
+    };
+    // Match the exact ordinary overlay packet order. The frame revision
+    // is provenance for these colour-only meshes, not a caster cache key.
+    uint64_t ordinal=0;
+    const auto overlay=[&](const Mesh& mesh){
+        return add(mesh,expectedRevision,++ordinal,proof->overlays);
+    };
+    for(int i:visible_)if(useT_&&terr_.on){
+        const auto& c=chunks_[size_t(i)];
+        if(!overlay(c.fill)||!overlay(c.border))return {};
+    }
+    for(int i:visible_)if(useC_&&conc_.on&&!overlay(chunks_[size_t(i)].concrete))return {};
+    for(int i:visible_)if(useR_&&road_.on&&!overlay(chunks_[size_t(i)].road))return {};
+    if(lane_.on&&!overlay(lanes_))return {};
+    for(int i:visible_)if(dig&&!overlay(chunks_[size_t(i)].marks))return {};
+    if(!dig)return proof;
+    for(size_t i=0;i<chunks_.size();++i){
+        const auto& c=chunks_[i];
+        const int cx=int(i%size_t(chunksX_))*kChunk,cy=int(i/size_t(chunksX_))*kChunk;
+        bool occupied=false;
+        for(int y=cy;y<std::min(g.h,cy+kChunk);++y)
+            for(int x=cx;x<std::min(g.w,cx+kChunk);++x)
+                occupied|=g.dig[size_t(y)*size_t(g.w)+size_t(x)]!=0;
+        if(!sunVsmGroundChunkComplete(occupied,c.dD,c.rock.indexCount!=0,
+            c.veins.indexCount||c.gems.indexCount,c.sunVsmRockGeneration))return {};
+        if(!add(c.rock,c.sunVsmRockGeneration,uint64_t(i)+1,proof->rocks)||
+           !add(c.veins,c.sunVsmRockGeneration,uint64_t(i)*2+1,proof->companions)||
+           !add(c.gems,c.sunVsmRockGeneration,uint64_t(i)*2+2,proof->companions))return {};
+    }
+    return proof;
+}
+
+bool GameGroundFx::appendSunVsmBounds(SunVsmEnvelopeBuilder& envelope,const Renderer3D& r,
+        const MapGrid& g,const std::shared_ptr<PreparedFrame>& candidate)const{
+    sunVsmReceipt_.reset();
+    try{
+        const GameGroundFx* source=this;
+        uint64_t expected=publicationRevision_;
+        if(candidate){
+            if(candidate->owner_!=this||candidate->device_!=dev_||candidate->committed_||
+               candidate->revision_!=publicationRevision_||!candidate->staged_||
+               expected==std::numeric_limits<uint64_t>::max())return envelope.reject();
+            source=candidate->staged_.get();++expected;
+        }
+        auto proof=source->captureSunVsmGround(r,g,expected);
+        if(!proof)return envelope.reject();
+        for(const auto* domain:{&proof->rocks,&proof->companions,&proof->overlays})
+            for(const auto& d:*domain)if(!envelope.append(d.bounds()))return envelope.reject();
+        sunVsmReceipt_=std::move(proof);return true;
+    }catch(...){return envelope.reject();}
+}
+
+bool GameGroundFx::submitSunVsmGround(Renderer3D& r,const MapGrid& g){
+    const auto proof=std::exchange(sunVsmReceipt_,{});
+    if(!r.wantsSunVsmCasterSources())return false;
+    const auto reject=[&](){r.rejectSunVsmCasterSource();return false;};
+    if(!proof||proof->renderer!=&r||proof->device!=dev_||!dev_||
+       proof->revision!=publicationRevision_||proof->fence!=dev_->gpuSubmissionFence())return reject();
+    try{
+        auto current=captureSunVsmGround(r,g,publicationRevision_);
+        if(!current||current->visible!=proof->visible||current->fence!=proof->fence)return reject();
+        const auto same=[](const auto& a,const auto& b){
+            if(a.size()!=b.size())return false;
+            for(size_t i=0;i<a.size();++i)if(a[i]<b[i]||b[i]<a[i])return false;
+            return true;
+        };
+        if(!same(current->rocks,proof->rocks)||!same(current->companions,proof->companions)||
+           !same(current->overlays,proof->overlays))return reject();
+        for(const auto& record:current->rocks)
+            if(!r.addSunVsmGroundMesh(record))return reject();
+        return true;
+    }catch(...){return reject();}
+}
+
 void GameGroundFx::drawPrepared(Renderer3D& r,const GameScene& /*s*/,double /*time*/,
                                const std::vector<uint8_t>* vision,
                                const MapGrid& g,const GameView& v) {
-    if(!dev_ || !rules_ || g.w<=0 || g.h<=0)return;
+    if(!dev_ || !rules_ || g.w<=0 || g.h<=0){
+        if(r.wantsSunVsmCasterSources())r.rejectSunVsmCasterSource();
+        return;
+    }
+    bool qualified=false;
+    if(!vision||vision->empty())qualified=submitSunVsmGround(r,g);
+    else if(r.wantsSunVsmCasterSources())r.rejectSunVsmCasterSource();
     // rock blocks: ordinary lit opaque meshes (cast and receive sun shadows, point lights)
     if (useD_ && dig_.on)
         for (int ci : visible_) {
             Chunk& c = chunks_[size_t(ci)];
-            if (c.rock.indexCount) r.drawMeshSnapshot(c.rock, mat4{}, {1, 1, 1, 1}, 0, 0.12f);
+            if(c.rock.indexCount){
+                if(qualified)r.drawSunVsmGroundRock(c.rock);
+                else r.drawMeshSnapshot(c.rock,mat4{},{1,1,1,1},0,.12f);
+            }
             if (c.veins.indexCount) r.drawMeshSnapshot(c.veins, mat4{}, {1, 1, 1, 1}, kDrawNoCastShadow, 0.9f, 0.25f);
             if (c.gems.indexCount) {
                 float glow = 0.0f;
@@ -1329,7 +1482,7 @@ void GameGroundFx::drawPrepared(Renderer3D& r,const GameScene& /*s*/,double /*ti
         }
     if (useD_ && dig_.on) drawProgress(r, g, v, vision);
 
-    if (!pipe_.valid()) return;
+    if (!pipe_.valid()){if(qualified)r.rejectSunVsmCasterSource();return;}
     // Frame-local immutable presentation packet: no callback can traverse
     // chunks_, visible_, look settings or the TextureCache after submission.
     // Mesh GPU handles are kept alive by NativePresentationRetirement.
@@ -1392,8 +1545,23 @@ void GameGroundFx::drawPrepared(Renderer3D& r,const GameScene& /*s*/,double /*ti
         if(useD_ && dig_.on)
             append(chunks_[size_t(ci)].marks,nullptr,{},0.6f,
                    hi_?0.4f:0.0f,0.1f);
+    if(qualified){
+        if(packets.empty())return;
+        // The colour-only pass has depthWrite=false. Still verify actual
+        // bound resources and finite uniforms, not only the mesh inventory.
+        for(const auto& packet:packets){
+            gfx::TextureInfo info{};
+            if(!packet.texture.valid()||!dev_->textureInfo(packet.texture,info)||info.sampleCount!=1){
+                qualified=false;break;
+            }
+            const auto& u=packet.uniforms;
+            for(const auto* row:{u.color,u.params,u.params2,u.rect})
+                for(int i=0;i<4;++i)if(!std::isfinite(row[i]))qualified=false;
+        }
+        if(!qualified)r.rejectSunVsmCasterSource();
+    }
     const gfx::PipelineHandle pipeline=pipe_;
-    r.drawCustom([&r,pipeline,packets=std::move(packets)](gfx::Device& dev) {
+    auto colour=[&r,pipeline,packets=std::move(packets)](gfx::Device& dev) {
         dev.setPipeline(pipeline);
         r.bindLitFrame();
         for(const Packet& packet:packets) {
@@ -1403,7 +1571,11 @@ void GameGroundFx::drawPrepared(Renderer3D& r,const GameScene& /*s*/,double /*ti
             dev.setIndexBuffer(packet.mesh.ib);
             dev.drawIndexed(packet.mesh.indexCount);
         }
-    });
+    };
+    if(!qualified||!r.queueSunVsmGroundOverlay(colour)){
+        if(qualified)r.rejectSunVsmCasterSource();
+        r.drawCustom(std::move(colour));
+    }
 }
 
 } // namespace aiverse::game

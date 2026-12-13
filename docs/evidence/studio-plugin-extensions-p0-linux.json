@@ -1,0 +1,11 @@
+{
+  "sha": "30a408c042f55f756cf5eec909eadaad26c4b402",
+  "argv": [
+    "bash",
+    "-c",
+    "cd apps/studio-web && npx tsc --noEmit && npm run test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-extensions-p0-linux.log.txt",
+  "sha256": "bd57a4a488c687ff52d3f49cca3e7715a679b9e31bced2c5b8d1a14f23ff3cbe"
+}

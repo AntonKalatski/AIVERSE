@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/tests298
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/tests298
     Start  43: static_impostor_lod
     Test  #43: static_impostor_lod ..............   Passed    0.65 sec
     Start  43: static_impostor_lod
@@ -34,8 +34,8 @@ Renderer3D    =  12.27 sec*proc (1 test)
 TERRAWEAVE    =  12.27 sec*proc (1 test)
 
 Total Test time (real) = 113.83 sec
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/tests298
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/tests298
         Start  27: macro_reference
   1/112 Test  #27: macro_reference .................................   Passed    0.40 sec
         Start  28: macro_material

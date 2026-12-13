@@ -3,12 +3,12 @@
 Base: `museum/integration` 7e2c00298 (merged again: 2734d480b, fd99be810 line). A/B branch `museum/shine-ab`
 (= integration + renderbench A/B knobs + the Metal subsurface/graph fix) is the "before" binary.
 Worktree `/home/claude/wt-shine`. All builds and renders on the owner's Mac (M3 Ultra, Metal) through
-`/Volumes/KINGSTON/aiverse-buildq` (jobs shine-1..6, scripts `/Volumes/KINGSTON/aiverse-buildq/shine/prep.py`).
+`$BUILD_VOLUME/aiverse-buildq` (jobs shine-1..6, scripts `$BUILD_VOLUME/aiverse-buildq/shine/prep.py`).
 No C++ was built in the cloud container (single-TU `clang++ -fsyntax-only` checks only).
 
 ## Root causes (Metal A/B, renderbench stills, 1280x720, AE on, 90 warm-up frames)
 
-Frames: before/A-B `/Volumes/KINGSTON/AIVERSE-builds/buildq/shine-run/shots` (shine-2, museum/shine-ab 7b4d56fb7),
+Frames: before/A-B `$BUILD_VOLUME/AIVERSE-builds/buildq/shine-run/shots` (shine-2, museum/shine-ab 7b4d56fb7),
 before set `.../shineab-runB/shots` (shine-4), after sets `.../shine-run3`, `-run5`, `-run6` (shine-3/5/6).
 
 | Symptom | A/B that removes it | Cause (shared engine) |

@@ -1,5 +1,5 @@
 #pragma once
-// Genre-neutral world-owned dual leaf scene session. This is the FIXED TICK
+// Game-independent world-owned dual leaf scene session. This is the FIXED TICK
 // entry point for a game application's existing scheduler; it does not
 // create a second ECS, network transport, physics world or render device.
 #include "engine/buildings/BuildingDualLeafOwner.h"

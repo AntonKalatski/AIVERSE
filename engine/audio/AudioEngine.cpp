@@ -1,5 +1,6 @@
 // Main-thread side: bank loading, cooldowns, volumes, the audio device.
 #include "MiniaudioConfig.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -9,6 +10,7 @@
 #include "../data/Json.h"
 #include "AudioMixer.h"
 #include "Synth.h"
+#include "gen/ProceduralSound.h"
 
 namespace aiverse::audio {
 
@@ -20,9 +22,7 @@ constexpr int kSynthRate = 44100;
 float num(const Json& j, float def) { return j.isNumber() ? float(j.fx().toDouble()) : def; }
 
 uint32_t nameSeed(const std::string& s) {
-    uint32_t h = 2166136261u;
-    for (unsigned char c : s) { h ^= c; h *= 16777619u; }
-    return h;
+    return fnv1a32(s);
 }
 
 bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) {
@@ -146,11 +146,13 @@ struct AudioEngine::Impl {
         c.groupDefs = std::make_shared<const std::vector<SoundGroupDef>>(groups);
         mixer.push(std::move(c));
     }
+    int headphones = -1;   // user override of env.binaural (-1 = bank)
     void sendEnv() {
         if (!mixing()) return;
         MixCmd c;
         c.kind = MixCmd::SetEnv;
         c.env = env;
+        if (headphones >= 0) c.env.binaural = headphones == 1;
         mixer.push(std::move(c));
     }
     void sendListener() {
@@ -276,6 +278,89 @@ void AudioEngine::clearBank() {
     m.sendEnv();
 }
 
+namespace {
+// One "music" entry -> playlist (shared by loadBank and buildMusic). Warnings are appended; false with `error`.
+bool parseMusicEntry(const std::string& name, const Json& j, const FileReader& read, std::shared_ptr<Playlist>& out,
+                     std::vector<std::string>& warnings, std::string& error) {
+    auto fail = [&](const std::string& msg) { error = msg; return false; };
+    // music: "name": file | [entries] | {"files"|"layers": [...], options}; an entry is a file name or
+    // {"file", "loopStart", "loopEnd", "intensity"}
+    static const std::set<std::string> kMusicKeys = {"files", "layers", "shuffle", "loop", "volume", "bpm", "beatsPerBar",
+                                                     "offset", "transition", "loopStart", "loopEnd", "compress", "quality", "generate"};
+    const std::string who = "music '" + name + "'";
+    auto pl = std::make_shared<Playlist>();
+    pl->name = name;
+    auto entry = [&](const Json& e, MusicTrack& t, std::string& file) -> bool {
+        if (e.isString()) { file = e.str(); return true; }
+        if (!e.isObject() || !e["file"].isString()) return false;
+        file = e.getStr("file");
+        t.loopStart = e.has("loopStart") ? std::max(0.0f, num(e["loopStart"], 0)) : -1.0f;
+        t.loopEnd = std::max(0.0f, num(e["loopEnd"], 0));
+        t.intensity = std::clamp(num(e["intensity"], 0), 0.0f, 1.0f);
+        if (t.loopEnd > 0 && t.loopStart >= t.loopEnd) { warnings.push_back(who + ": loopStart must be before loopEnd"); t.loopStart = -1; }
+        return true;
+    };
+    auto load = [&](const Json& list, std::vector<MusicTrack>& out) -> bool {
+        std::vector<const Json*> items;
+        if (list.isArray()) for (auto& e : list.items()) items.push_back(&e);
+        else items.push_back(&list);
+        for (auto* e : items) {
+            MusicTrack t;
+            std::string file, bytes;
+            if (!entry(*e, t, file)) return false;
+            if (file.empty() || !read || !read(file, bytes)) { warnings.push_back(who + ": file not found '" + file + "'"); continue; }
+            t.bytes = std::make_shared<const std::string>(std::move(bytes));
+            out.push_back(std::move(t));
+        }
+        return true;
+    };
+    const char* shape = ": needs a file, an array of files, or {\"files\": [...]} / {\"layers\": [...]}";
+    if (j.isObject()) {
+        for (auto& [k, unused] : j.members())
+            if (!kMusicKeys.count(k)) warnings.push_back(who + ": unknown key '" + k + "'");
+        pl->shuffle = j.getBool("shuffle", false);
+        pl->loop = j.getBool("loop", true);
+        pl->volume = std::clamp(num(j["volume"], 1), 0.0f, 4.0f);
+        pl->bpm = std::clamp(num(j["bpm"], 0), 0.0f, 400.0f);
+        pl->beatsPerBar = int(std::clamp<int64_t>(j.getInt("beatsPerBar", 4), 1, 16));
+        pl->offset = std::max(0.0f, num(j["offset"], 0));
+        const std::string tr = j.getStr("transition", pl->bpm > 0 ? "bar" : "now");
+        if (tr == "now") pl->transition = Quantize::Now;
+        else if (tr == "beat") pl->transition = Quantize::Beat;
+        else if (tr == "bar") pl->transition = Quantize::Bar;
+        else return fail(who + ": unknown transition '" + tr + "' (now, beat, bar)");
+        if (j.has("generate")) {   // sound generation: adaptive stems with their beat grid (gen/ProceduralSound.h)
+            if (j.has("files") || j.has("layers")) return fail(who + ": \"generate\" replaces \"files\" / \"layers\"");
+            std::string why;
+            const gen::SoundResult res = gen::generateForBank(j["generate"], gen::SoundKind::Music, name, why);
+            if (!res.ok) return fail(who + ": " + why);
+            for (const auto& st : res.stems) {
+                MusicTrack t;
+                t.intensity = st.intensity;
+                t.bytes = std::make_shared<const std::string>(gen::encodeWav(st.clip->pcm, st.clip->channels, st.clip->sampleRate));
+                pl->layers.push_back(std::move(t));
+            }
+            if (!j.has("bpm")) pl->bpm = res.bpm;
+            if (!j.has("beatsPerBar")) pl->beatsPerBar = res.beatsPerBar;
+            if (!j.has("transition")) pl->transition = Quantize::Bar;
+            pl->layerLoopStart = 0;
+            pl->layerLoopEnd = res.loopSeconds;
+        } else if (j.has("layers")) {
+            if (j.has("files")) return fail(who + ": either \"files\" or \"layers\"");
+            if (!j["layers"].isArray() || !load(j["layers"], pl->layers)) return fail(who + shape);
+            pl->layerLoopStart = std::max(0.0f, num(j["loopStart"], 0));
+            pl->layerLoopEnd = std::max(0.0f, num(j["loopEnd"], 0));
+        } else if (j["files"].isNull() || !load(j["files"], pl->tracks)) {
+            return fail(who + shape);
+        }
+    } else if (j.isNull() || !load(j, pl->tracks)) {
+        return fail(who + shape);
+    }
+    out = std::move(pl);
+    return true;
+}
+} // namespace
+
 bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string* error) {
     auto fail = [&](const std::string& msg) { if (error) *error = "audio: " + msg; return false; };
     if (!bank.isObject()) return fail("bank must be a JSON object");
@@ -295,16 +380,16 @@ bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string
     }
 
     // GameAudio reads the gameplay mapping sections; anything else is most likely a typo
-    static const std::set<std::string> kTopKeys = {"volume", "spatial", "groups", "sounds", "music", "events", "types", "weapons", "abilities", "build", "scripted"};
+    static const std::set<std::string> kTopKeys = {"volume", "spatial", "groups", "sounds", "music", "events", "types", "weapons", "abilities", "build", "scripted", "speech"};
     for (auto& [k, unused] : bank.members())
-        if (!kTopKeys.count(k)) warnings.push_back("unknown section '" + k + "' (volume, spatial, groups, sounds, music, events, types, weapons, abilities, build, scripted)");
+        if (!kTopKeys.count(k)) warnings.push_back("unknown section '" + k + "' (volume, spatial, groups, sounds, music, events, types, weapons, abilities, build, scripted, speech)");
     const bool scripted = bank.getBool("scripted");
 
     Environment env;
     if (const Json& sp = bank["spatial"]; !sp.isNull()) {
         if (!sp.isObject()) return fail("\"spatial\" must be an object");
         static const std::set<std::string> kSpatialKeys = {"model", "minDistance", "maxDistance", "rolloff", "air", "reverb",
-                                                           "airAbsorption", "rear", "speedOfSound"};
+                                                           "airAbsorption", "rear", "speedOfSound", "binaural", "doppler"};
         for (auto& [k, unused] : sp.members())
             if (!kSpatialKeys.count(k)) warnings.push_back("spatial: unknown key '" + k + "'");
         std::string why;
@@ -315,6 +400,8 @@ bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string
         else if (!air.isNull()) env.airCutoff = std::clamp(num(air, env.airCutoff), 0.0f, 20000.0f);
         env.rear = std::clamp(num(sp["rear"], env.rear), 0.0f, 1.0f);
         env.speedOfSound = std::max(0.0f, num(sp["speedOfSound"], 0));
+        env.binaural = sp.getBool("binaural", false);
+        env.doppler = std::clamp(num(sp["doppler"], 0), 0.0f, 2.0f);
         const Json& rv = sp["reverb"];
         if (rv.type() == Json::Type::Bool) env.reverb = rv.boolean();
         else if (rv.isObject()) {
@@ -369,7 +456,7 @@ bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string
         return res;
     };
 
-    static const std::set<std::string> kSoundKeys = {"file", "files", "synth", "volume", "pitch", "bus", "maxInstances", "model",
+    static const std::set<std::string> kSoundKeys = {"file", "files", "synth", "generate", "volume", "pitch", "bus", "maxInstances", "model",
                                                       "minDistance", "maxDistance", "rolloff", "air", "reverb", "far", "compress", "quality", "duckMusic", "sync", "group", "steal",
                                                       "cooldown", "priority", "loop", "spatial", "chance"};
     for (auto& [name, j] : bank["sounds"].members()) {
@@ -427,9 +514,15 @@ bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string
             farNames.push_back({SoundId(sounds.size()), fs.str()});
         }
 
-        int sources = (j.has("file") ? 1 : 0) + (j.has("files") ? 1 : 0) + (j.has("synth") ? 1 : 0);
-        if (sources != 1) return fail(who + ": needs exactly one of \"file\", \"files\", \"synth\"");
-        if (j.has("synth")) {
+        int sources = (j.has("file") ? 1 : 0) + (j.has("files") ? 1 : 0) + (j.has("synth") ? 1 : 0) + (j.has("generate") ? 1 : 0);
+        if (sources != 1) return fail(who + ": needs exactly one of \"file\", \"files\", \"synth\", \"generate\"");
+        if (j.has("generate")) {   // sound generation (gen/ProceduralSound.h): takes are the variations
+            std::string why;
+            const gen::SoundKind kind = d.bus == Bus::Ambient || d.loop ? gen::SoundKind::Ambient : gen::SoundKind::Effect;
+            const gen::SoundResult res = gen::generateForBank(j["generate"], kind, name, why);
+            if (!res.ok) return fail(who + ": " + why);
+            for (const auto& st : res.stems) d.clips.push_back(st.clip);
+        } else if (j.has("synth")) {
             std::vector<SynthLayer> layers;
             std::string why;
             if (!parseSynth(j["synth"], layers, why)) return fail(who + ": " + why);
@@ -461,64 +554,25 @@ bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string
         else d.far = it->second;
     }
 
-    // music: "name": file | [entries] | {"files"|"layers": [...], options}; an entry is a file name or
-    // {"file", "loopStart", "loopEnd", "intensity"}
-    static const std::set<std::string> kMusicKeys = {"files", "layers", "shuffle", "loop", "volume", "bpm", "beatsPerBar",
-                                                     "offset", "transition", "loopStart", "loopEnd", "compress", "quality"};
+    // built-in "speech": the voice-bus sound generated speech lines play through (engine/audio/SpeechPlayer.h) when the
+    // bank has a "speech" section and defines no sound of that name itself
+    if (bank.has("speech") && !byName.count("speech")) {
+        SoundDef d;
+        d.name = "speech";
+        d.bus = Bus::Voice;
+        d.maxInstances = 8;
+        d.steal = Steal::Oldest;
+        d.priority = 5;
+        d.duckMusic = 0.4f;
+        d.distance = env.defaults;
+        byName[d.name] = SoundId(sounds.size());
+        sounds.push_back(std::move(d));
+    }
+
     for (auto& [name, j] : bank["music"].members()) {
-        const std::string who = "music '" + name + "'";
-        auto pl = std::make_shared<Playlist>();
-        pl->name = name;
-        auto entry = [&](const Json& e, MusicTrack& t, std::string& file) -> bool {
-            if (e.isString()) { file = e.str(); return true; }
-            if (!e.isObject() || !e["file"].isString()) return false;
-            file = e.getStr("file");
-            t.loopStart = e.has("loopStart") ? std::max(0.0f, num(e["loopStart"], 0)) : -1.0f;
-            t.loopEnd = std::max(0.0f, num(e["loopEnd"], 0));
-            t.intensity = std::clamp(num(e["intensity"], 0), 0.0f, 1.0f);
-            if (t.loopEnd > 0 && t.loopStart >= t.loopEnd) { warnings.push_back(who + ": loopStart must be before loopEnd"); t.loopStart = -1; }
-            return true;
-        };
-        auto load = [&](const Json& list, std::vector<MusicTrack>& out) -> bool {
-            std::vector<const Json*> items;
-            if (list.isArray()) for (auto& e : list.items()) items.push_back(&e);
-            else items.push_back(&list);
-            for (auto* e : items) {
-                MusicTrack t;
-                std::string file, bytes;
-                if (!entry(*e, t, file)) return false;
-                if (file.empty() || !read || !read(file, bytes)) { warnings.push_back(who + ": file not found '" + file + "'"); continue; }
-                t.bytes = std::make_shared<const std::string>(std::move(bytes));
-                out.push_back(std::move(t));
-            }
-            return true;
-        };
-        const char* shape = ": needs a file, an array of files, or {\"files\": [...]} / {\"layers\": [...]}";
-        if (j.isObject()) {
-            for (auto& [k, unused] : j.members())
-                if (!kMusicKeys.count(k)) warnings.push_back(who + ": unknown key '" + k + "'");
-            pl->shuffle = j.getBool("shuffle", false);
-            pl->loop = j.getBool("loop", true);
-            pl->volume = std::clamp(num(j["volume"], 1), 0.0f, 4.0f);
-            pl->bpm = std::clamp(num(j["bpm"], 0), 0.0f, 400.0f);
-            pl->beatsPerBar = int(std::clamp<int64_t>(j.getInt("beatsPerBar", 4), 1, 16));
-            pl->offset = std::max(0.0f, num(j["offset"], 0));
-            const std::string tr = j.getStr("transition", pl->bpm > 0 ? "bar" : "now");
-            if (tr == "now") pl->transition = Quantize::Now;
-            else if (tr == "beat") pl->transition = Quantize::Beat;
-            else if (tr == "bar") pl->transition = Quantize::Bar;
-            else return fail(who + ": unknown transition '" + tr + "' (now, beat, bar)");
-            if (j.has("layers")) {
-                if (j.has("files")) return fail(who + ": either \"files\" or \"layers\"");
-                if (!j["layers"].isArray() || !load(j["layers"], pl->layers)) return fail(who + shape);
-                pl->layerLoopStart = std::max(0.0f, num(j["loopStart"], 0));
-                pl->layerLoopEnd = std::max(0.0f, num(j["loopEnd"], 0));
-            } else if (j["files"].isNull() || !load(j["files"], pl->tracks)) {
-                return fail(who + shape);
-            }
-        } else if (j.isNull() || !load(j, pl->tracks)) {
-            return fail(who + shape);
-        }
+        std::shared_ptr<Playlist> pl;
+        std::string why;
+        if (!parseMusicEntry(name, j, read, pl, warnings, why)) return fail(why);
         music[name] = pl;
     }
 
@@ -574,10 +628,39 @@ bool AudioEngine::hasMusic(std::string_view name) const { return impl_->music.co
 
 // ------------------------------------------------------------------ playback
 
+VoiceId AudioEngine::playClip(std::shared_ptr<const Clip> clip, const PlayParams& p, Bus bus, const DistanceDef& distance) {
+    Impl& m = *impl_;
+    if (!clip || clip->frames() == 0 || !m.mixing()) return kNoVoice;
+    const VoiceId vid = m.nextId++;
+    if (m.nextId == kNoVoice) m.nextId = 1;
+    MixCmd c;
+    c.kind = MixCmd::Play;
+    c.id = vid;
+    c.sound = kNoSound;
+    c.clip = std::move(clip);
+    c.volume = p.volume;
+    c.soundVolume = 1.0f;
+    c.pan = p.pan;
+    c.startAt = std::max(0.0f, p.startAt);
+    c.pitch = p.pitch;
+    c.bus = bus;
+    c.loop = p.loop > 0;
+    c.spatial = p.positional;
+    c.x = p.x; c.y = p.y; c.z = p.z;
+    c.distance = distance;
+    c.pairDistance = distance;
+    c.steal = Steal::None;
+    c.priority = 100;   // never stolen by effects
+    const uint64_t seq = m.mixer.push(std::move(c));
+    m.pendingStarts[vid] = {seq, std::max(0.0f, p.startAt)};
+    return vid;
+}
+
 VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
     Impl& m = *impl_;
     const SoundDef* d = sound(id);
-    if (!d || d->clips.empty() || !m.mixing()) return kNoVoice;
+    const bool own = p.clip && !p.clip->pcm.empty() && p.clip->channels >= 1 && p.clip->channels <= 2 && p.clip->sampleRate > 0;
+    if (!d || (d->clips.empty() && !own) || !m.mixing()) return kNoVoice;
     double& last = m.lastPlay[size_t(id)];
     if (m.time - last < double(d->cooldown)) return kNoVoice;
     for (int g : d->groups) if (m.time - m.lastGroupPlay[size_t(g)] < double(m.groups[size_t(g)].cooldown)) return kNoVoice;
@@ -598,9 +681,12 @@ VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
 
     auto pushVoice = [&](SoundId sid, MixCmd::Role role) {
         const SoundDef& s = *sound(sid);
-        if (s.clips.empty()) return;
+        const bool generated = own && sid == id;
+        if (s.clips.empty() && !generated) return;
         int variant = 0;
-        if (p.variant >= 0 && sid == id) variant = std::min(p.variant, int(s.clips.size()) - 1);
+        if (generated) {
+            // the generated clip replaces the variations
+        } else if (p.variant >= 0 && sid == id) variant = std::min(p.variant, int(s.clips.size()) - 1);
         else if (s.clips.size() > 1) { // random, but never the same variation twice in a row
             int& prev = m.lastVariant[size_t(sid)];
             variant = int(m.frand() * float(s.clips.size())) % int(s.clips.size());
@@ -611,7 +697,7 @@ VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
         c.kind = MixCmd::Play;
         c.id = vid;   // both halves of a near/far pair answer to the same voice id
         c.sound = sid;
-        c.clip = s.clips[size_t(variant)];
+        c.clip = generated ? p.clip : s.clips[size_t(variant)];
         c.volume = s.volume * p.volume;
         c.soundVolume = s.volume;
         c.pan = p.pan;
@@ -635,9 +721,32 @@ VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
         const uint64_t seq = m.mixer.push(std::move(c));
         if (role != MixCmd::Far) m.pendingStarts[vid] = {seq, std::max(0.0f, p.startAt)};
     };
-    const bool pair = spatial && d->far != kNoSound;
+    const bool pair = spatial && d->far != kNoSound && !own;
     pushVoice(id, pair ? MixCmd::Near : MixCmd::Single);
     if (pair) pushVoice(d->far, MixCmd::Far);
+    return vid;
+}
+
+VoiceId AudioEngine::playFeed(std::shared_ptr<PcmFeed> feed, Bus bus, const PlayParams& p, const DistanceDef* distance,
+                              int priority, float duckMusic) {
+    Impl& m = *impl_;
+    if (!feed || !m.mixing()) return kNoVoice;
+    const VoiceId vid = m.nextId++;
+    if (m.nextId == kNoVoice) m.nextId = 1;
+    MixCmd c;
+    c.kind = MixCmd::Play;
+    c.id = vid;
+    c.feed = std::move(feed);
+    c.volume = p.volume;
+    c.pan = p.pan;
+    c.bus = bus;
+    c.priority = priority;
+    c.spatial = p.positional;
+    c.x = p.x; c.y = p.y; c.z = p.z;
+    c.distance = distance ? *distance : m.env.defaults;
+    c.duck = duckMusic;
+    c.fade = 0.01f;
+    m.mixer.push(std::move(c));
     return vid;
 }
 
@@ -747,6 +856,33 @@ float AudioEngine::audibility(SoundId id, float x, float y, float z) const {
 
 // ------------------------------------------------------------------ music
 
+AudioEngine::MusicHandle AudioEngine::buildMusic(std::string_view name, const Json& def, const FileReader& read, std::string* error) const {
+    std::shared_ptr<Playlist> pl;
+    std::vector<std::string> warnings;
+    std::string why;
+    if (!parseMusicEntry(std::string(name), def, read, pl, warnings, why)) { if (error) *error = "audio: " + why; return nullptr; }
+    if (pl->tracks.empty() && pl->layers.empty()) { if (error) *error = "audio: music '" + std::string(name) + "' has nothing to play"; return nullptr; }
+    if (error && !warnings.empty()) *error = warnings.front();
+    return pl;
+}
+
+AudioEngine::MusicHandle AudioEngine::musicPlaylist(std::string_view name) const {
+    auto it = impl_->music.find(name);
+    return it == impl_->music.end() ? nullptr : it->second;
+}
+
+bool AudioEngine::replaceMusic(std::string_view name, MusicHandle playlist, float fade) {
+    Impl& m = *impl_;
+    auto it = m.music.find(name);
+    if (it == m.music.end() || !playlist || playlist->name != name) return false;
+    it->second = std::move(playlist);
+    if (m.currentMusic == name) {
+        if (m.mixing()) m.startMusic(m.currentMusic, fade);
+        else { m.pendingMusic = m.currentMusic; m.pendingFade = fade; }
+    }
+    return true;
+}
+
 bool AudioEngine::playMusic(std::string_view name, float fade) {
     Impl& m = *impl_;
     auto it = m.music.find(name);
@@ -844,6 +980,13 @@ void AudioEngine::setPaused(bool p) {
     }
 }
 
+void AudioEngine::setHeadphones(int mode) {
+    impl_->headphones = mode < 0 ? -1 : mode > 0 ? 1 : 0;
+    impl_->sendEnv();
+}
+
+int AudioEngine::headphones() const { return impl_->headphones; }
+
 std::string AudioEngine::saveSettings() const {
     const Impl& m = *impl_;
     std::ostringstream s;
@@ -851,6 +994,7 @@ std::string AudioEngine::saveSettings() const {
     for (size_t i = 0; i < size_t(Bus::Count); ++i) s << kBusNames[i] << " " << m.user[i] << "\n";
     s << "muted " << (m.muted ? 1 : 0) << "\n";
     for (size_t i = 0; i < size_t(Bus::Count); ++i) if (!m.busOn[i]) s << "off." << kBusNames[i] << " 1\n";
+    if (m.headphones >= 0) s << "headphones " << m.headphones << "\n";
     return s.str();
 }
 
@@ -865,9 +1009,11 @@ void AudioEngine::loadSettings(const std::string& text) {
         if (key == "master") m.userMaster = std::clamp(v, 0.0f, 1.0f);
         else if (key == "muted") m.muted = v != 0;
         else if (key.rfind("off.", 0) == 0 && busFromName(key.substr(4), b)) m.busOn[size_t(b)] = v == 0;
+        else if (key == "headphones") m.headphones = v < 0 ? -1 : v > 0 ? 1 : 0;
         else if (busFromName(key, b)) m.user[size_t(b)] = std::clamp(v, 0.0f, 1.0f);
     }
     m.sendGains();
+    m.sendEnv();
 }
 
 void AudioEngine::update(double dt) {

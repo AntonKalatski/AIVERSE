@@ -20,9 +20,9 @@ Docs and Texture RHI skill describe this supported fallback.
 
 ## Actual targeted validation
 
-All builds, reports, temp files and module/Python caches are on KINGSTON.
-Build root: `/Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug`.
-Source: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/texture-completion`.
+All builds, reports, temp files and module/Python caches are on BUILD_VOLUME.
+Build root: `$BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug`.
+Source: `$HOME/Projects/AIVERSE/.worktrees/texture-completion`.
 Environment: `TMPDIR=<build>/tmp`,
 `CLANG_MODULE_CACHE_PATH=<build>/module-cache`,
 `PYTHONPYCACHEPREFIX=<build>/python-cache`.
@@ -70,7 +70,7 @@ Actual command, from the source worktree with the external cache/temp
 environment recorded above:
 
 ```
-bash run-tests.sh --quick --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug --ctest-jobs 4
+bash run-tests.sh --quick --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug --ctest-jobs 4
 ```
 
 PASS: **300/300 CTests, 0 failures, 0 skipped, 0 disabled**, 949.78 s wall
@@ -89,7 +89,7 @@ Renderer3D: zero eligible ICB items asserted, commands=0/errors=0 at all five
 UV probes, exact direct/opt-in image parity and independent scene oracle.
 Legacy graph/VT ICB still executes actual commands with correct pixels.
 
-Evidence root remains on KINGSTON. SHA-256:
+Evidence root remains on BUILD_VOLUME. SHA-256:
 
 - `test-reports/20261120-143715-97790/ctest.xml`:
   `0704ee18ec32cbe827e6ea13adfd6f82b881d481e2ae44b8cdd62a71e5f4f0eb`

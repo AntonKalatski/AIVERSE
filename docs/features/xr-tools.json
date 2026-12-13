@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "id": "xr-tools",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/Workspace.cpp",
+    "apps/editor/core/XrOps.cpp",
+    "apps/editor/core/XrOps.h",
+    "apps/studio-native/StudioTools.h",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/xr/XrTools.h",
+    "tests/xr/xr_tools_tests.cpp",
+    "tools/mcp/audit_registry.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage X10b: tool helpers and xr_* MCP ops (bindings, AR recording info and hit test).",
+      "evidence": [
+        "engine/xr/XrTools.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Holds and throws are ECS state changed only by validated commands; physics owner applies velocities; presentation queries supplied by the game; Real throughout the simulation.",
+      "evidence": [
+        "engine/xr/XrTools.h",
+        "docs/agents/xr.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "arRecordingInfo, arRecordingHit, xrReferenceBindings public.",
+      "evidence": [
+        "engine/xr/XrTools.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/ui/aiverse-xr/SKILL.md (X10a).",
+      "evidence": [
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "xr_bindings, xr_ar_recording_info, xr_ar_recording_hit registered (XrOps.cpp compiled -fsyntax-only -Werror); built aiversemcp and audit_registry xr family not run in the cloud container.",
+      "evidence": [
+        "apps/editor/core/XrOps.cpp",
+        "tools/mcp/audit_registry.py"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "No Studio surface (runtime transport).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No inspector fields.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Read-only tools, nothing saved.",
+      "evidence": [
+        "engine/xr/XrTools.h",
+        "tests/xr/xr_tools_tests.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "O(commands + held) per tick; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC/Clang, both numeric modes.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
+      "evidence": [
+        "engine/xr/XrTools.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Helpers run without a window, device or files.",
+      "evidence": [
+        "tests/xr/xr_tools_tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs; sample scene in X11.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_tools: GCC -Werror -pedantic in Fixed and float modes; root ctest xr_ 9/9.",
+      "evidence": [
+        "tests/xr/xr_tools_tests.cpp",
+        "docs/evidence/xr-tools-x10b-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X4 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md XR section, docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Captures with the sample scene in X11.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-tools-x10b-linux.json"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-12-studio-plugin-sandbox-mac",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Плагины в песочнице запускаются на Mac",
+  "summary": "Плагин Studio в песочнице на Mac больше не зависает при запуске; выключенный плагин и его вкладка показаны понятнее, а выключение срабатывает сразу.",
+  "body": [
+    "Окно Studio на Mac и Linux пропускало только свою главную страницу и отменяло загрузку изолированного фрейма плагина, поэтому плагин в песочнице ждал 10 секунд и падал. Теперь дочерним фреймам разрешён только встроенный документ песочницы, а всё остальное по-прежнему запрещено.",
+    "Вкладка выключенного плагина пишет, что плагин выключен, а не удалён. Карточка версии не показывает работающую версию, если плагин выключен, пропущен в безопасном режиме или не запустился. Проверка каталога больше не блокирует кнопки и папку плагинов, так что «Выключить» срабатывает сразу.",
+    "После второй проверки на Mac: фрейм песочницы следует теме Studio, вкладка выключенного плагина сохраняет название окна, агент видит, что activate плагина завершился ошибкой, а вкладки окон из плагинов и встроенных окон, заменённых плагином, отмечены значком с названием и версией плагина."
+  ],
+  "status": "in-progress",
+  "verified": "Mac (Studio с e64fab28): плагины в песочнице, слоты, выключение, операции через MCP — пройдено. Linux: правило фреймов, фрейм песочницы и тема в Chromium, тесты менеджера, загрузчика и веб-панелей.",
+  "limits": "Доработки после второй проверки на Mac ещё не перепроверены на Mac.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Plugins",
+      "href": "docs/plugins.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Sandboxed plugins start on Mac",
+  "summaryEn": "A sandboxed Studio plugin no longer hangs on start on Mac; a disabled plugin and its tab read clearly, and disabling applies at once.",
+  "bodyEn": [
+    "Studio's web view on Mac and Linux allowed only its main page and cancelled the plugin's isolated frame, so a sandboxed plugin waited 10 seconds and failed. Child frames may now load only the inline sandbox document; everything else stays refused.",
+    "A disabled plugin's tab says the plugin is off, not removed. The version card shows no running version when the plugin is off, skipped in safe mode or failed. The catalog check no longer locks the buttons or the plugin folder, so Disable applies at once.",
+    "After the second Mac check: the sandbox frame follows Studio's theme, a disabled plugin's tab keeps its window title, agents see when a plugin's activate failed, and tabs of plugin windows and of built-in windows a plugin replaced carry a mark with the plugin's name and version."
+  ],
+  "verifiedEn": "Mac (Studio at e64fab28): sandboxed plugins, slots, disabling, MCP operations passed. Linux: frame rule, sandbox frame and theme in Chromium, manager, loader and web panel tests.",
+  "limitsEn": "The follow-ups after the second Mac check are not re-checked on Mac yet."
+}

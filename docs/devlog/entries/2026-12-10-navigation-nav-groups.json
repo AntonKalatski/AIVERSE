@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-groups",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: строй, стаи и пути для многих агентов",
+  "summary": "Строй и flocking переехали в NAV, а для групп появились пути без столкновений: кооперативный A* и CBS, с оффмеш-связями и двойниками на GPU.",
+  "body": [
+    "Строй (линия, коробка, клин, свободный, слоты в 3D) и flocking (разделение, выравнивание, сплочённость, цель, отталкивание от препятствий) перенесены в NAV без изменения результатов: из приказов групп карты-сетки и из библиотеки ботов.",
+    "MultiAgentPaths.h ищет пути для нескольких агентов на сетке так, чтобы они не встречались в одной клетке и не менялись местами. Кооперативный A* планирует агентов по очереди с таблицей резерваций; CBS находит решение с минимальной суммой стоимостей. Оффмеш-связи занимают GridLink::ticks тактов.",
+    "На GPU считаются flocking, слоты строя и все пары конфликтов между путями; дерево CBS остаётся на CPU."
+  ],
+  "status": "done",
+  "verified": "Linux: aiverse_nav_groups_tests: 541800 смещений строя совпадают со старым кодом, flocking совпадает; 40 случайных сцен, CBS решил все без конфликтов и никогда не дороже кооперативного A*; сцена с телепортом. GPU (lavapipe Vulkan и llvmpipe GLES): 700 агентов flocking в двух настройках, 780 слотов строя с 3D, 1173 пары путей с 76 конфликтами совпадают бит в бит.",
+  "limits": "Metal и Android не проверялись. Агент в пути по связи не занимает клеток. Конфликты при срезании угла по диагонали не учитываются. CBS ограничен числом узлов дерева.",
+  "branch": "nav-stage2",
+  "commit": "1926ac2f",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: formations, flocking and paths for many agents",
+  "summaryEn": "Formations and flocking moved into NAV, and groups got collision-free paths: cooperative A* and CBS, with off-mesh links and GPU twins.",
+  "bodyEn": [
+    "Formations (line, box, wedge, loose, 3D slots) and flocking (separation, alignment, cohesion, goal, obstacle push) moved into NAV with unchanged results, from the map grid's group orders and the bots library.",
+    "MultiAgentPaths.h finds paths for several agents on a grid so that no two share a cell or swap places. Cooperative A* plans agents in turn against a reservation table; CBS finds the solution with the least sum of costs. Off-mesh links take GridLink::ticks ticks.",
+    "The GPU computes flocking, formation slots and every pair of path conflicts; the CBS tree stays on the CPU."
+  ],
+  "verifiedEn": "Linux: aiverse_nav_groups_tests: 541800 formation offsets equal the former code, flocking equal; 40 random scenes, CBS solved all without conflicts and never costlier than cooperative A*; a teleport scene. GPU (lavapipe Vulkan and llvmpipe GLES): 700 flocking agents in two settings, 780 formation slots incl. 3D, 1173 path pairs with 76 conflicts equal bit for bit.",
+  "limitsEn": "Metal and Android not checked. An agent on a link occupies no cell. Diagonal corner-cutting conflicts are not modelled. CBS is bounded by its tree node budget."
+}

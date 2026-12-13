@@ -388,11 +388,11 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 ## Stage 29 — top-down combat/movement migration (2026-11-18)
 
-**New preset context:** `RTS.TopDown` (priority 100, inactive until a top-down hero is controlled) supplies semantic Actions `TopDownMove` Axis2D (WASD/arrows), `TopDownFire` (Space/right mouse), `TopDownAim` (left mouse), `TopDownEnter` (F/Enter), `TopDownWeaponNext` (X/Tab), `TopDownWeaponPrev` (Z), and `TopDownWeapon1..9` (number keys). Existing RTS.Gameplay/RTS.Camera/RTS.Pointer mapping IDs are unchanged. `ClientInputRouting::setTopDownEnabled` activates/deactivates this context without mixing genres into the core library.
+**New preset context:** `RTS.DirectControl` (priority 100, inactive until a top-down hero is controlled) supplies semantic Actions `DirectControlMove` Axis2D (WASD/arrows), `DirectControlFire` (Space/right mouse), `DirectControlAim` (left mouse), `DirectControlEnter` (F/Enter), `DirectControlWeaponNext` (X/Tab), `DirectControlWeaponPrev` (Z), and `DirectControlWeapon1..9` (number keys). Existing RTS.Gameplay/RTS.Camera/RTS.Pointer mapping IDs are unchanged. `ClientInputRouting::setDirectControlEnabled` activates/deactivates this context without mixing genres into the core library.
 
-**Client:** `GameClient::event` updates that context before normal event routing. `GameClient::topDownEvent` now consumes semantic one-shot Actions for weapon cycling, weapon slots and entering vehicles (legacy key fallback if a project-supplied scheme lacks RTS.TopDown). `topDownFrame` samples semantic `TopDownMove`, `TopDownFire`, `TopDownAim` from existing input state, preserving keyboard fallback for older action schemas. It still sends existing `kCmdTopDown` / arsenal Commands and continues using touch-stick/aim assistance/prediction calculations and project-specific ability buttons from `TopDownControls`.
+**Client:** `GameClient::event` updates that context before normal event routing. `GameClient::topDownEvent` now consumes semantic one-shot Actions for weapon cycling, weapon slots and entering vehicles (legacy key fallback if a project-supplied scheme lacks RTS.DirectControl). `topDownFrame` samples semantic `DirectControlMove`, `DirectControlFire`, `DirectControlAim` from existing input state, preserving keyboard fallback for older action schemas. It still sends existing `kCmdDirectControl` / arsenal Commands and continues using touch-stick/aim assistance/prediction calculations and project-specific ability buttons from `DirectControls`.
 
-**Scope limits:** project-authored `input/actions.json` is a full replacement: rebind named TopDown Actions there to customize the hero. Dynamic game-specific ability button keys and commerce script keys still use their explicit game.json/script mapping rules; these are not interchangeable generic camera/weapon actions. Keyboard is captured after UI filtering. Run top-down regression after user-requested implementation phase.
+**Scope limits:** project-authored `input/actions.json` is a full replacement: rebind named DirectControl Actions there to customize the hero. Dynamic game-specific ability button keys and commerce script keys still use their explicit game.json/script mapping rules; these are not interchangeable generic camera/weapon actions. Keyboard is captured after UI filtering. Run top-down regression after user-requested implementation phase.
 
 **Next:** expose conflicts and policies in editor FPS settings, improve per-player profiles, map RTS touch gesture deltas through Actions, then perform static review and defer actual CTest/CI until requested.
 
@@ -414,7 +414,7 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 **FPS integration:** `apps/fps/client.cpp` now uses `UserProfiles` for load/rebind instead of duplicating per-profile storage logic; project-authored defaults are cached before applying player 0 overrides. F10 UI includes `Restore project defaults`, which resets the user's profile without changing `input/actions.json`, and uses the shared transactional persistence. Still a single network/local player in FPS sample; the multi-user service is available for native split-screen projects.
 
-**Tests authored and obvious stale assumptions fixed (execution deferred):** `enhanced_input_config_tests.cpp` no longer assumes RTS has exactly one context (it grew Gameplay/Camera/Pointer/TopDown); checks all contexts' stable IDs. New profile tests cover two isolated player paths, swapping two FPS keys, restart/restore and reset to defaults. `enhanced_rts_input_tests.cpp` expects four default RTS contexts. Catalog and agent skill updated.
+**Tests authored and obvious stale assumptions fixed (execution deferred):** `enhanced_input_config_tests.cpp` no longer assumes RTS has exactly one context (it grew Gameplay/Camera/Pointer/DirectControl); checks all contexts' stable IDs. New profile tests cover two isolated player paths, swapping two FPS keys, restart/restore and reset to defaults. `enhanced_rts_input_tests.cpp` expects four default RTS contexts. Catalog and agent skill updated.
 
 **Next:** close remaining RTS touch/gesture routing and player UI input focus; inspect source/CI only, no tests until user requests test phase.
 
@@ -424,7 +424,7 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 **RTS client:** `GameClient::event` keeps world-ground projection, touch selection/drag logic and camera distance clamping, but uses the Action values for single-finger pan, two-finger centroid pan and relative pinch zoom. `CameraPinch` modifiers can tune sensitivity without changing raw contact baseline. If a custom project's full `input/actions.json` lacks these actions, it falls back to legacy world-space touch deltas for compatibility.
 
-**Tests authored (deferred):** `enhanced_rts_input_tests.cpp` expects five default RTS contexts and verifies TopDown context toggling, `RTS.Gestures` active. Existing platform adapter test covers raw two-finger motion. No CI/CTest run requested now.
+**Tests authored (deferred):** `enhanced_rts_input_tests.cpp` expects five default RTS contexts and verifies DirectControl context toggling, `RTS.Gestures` active. Existing platform adapter test covers raw two-finger motion. No CI/CTest run requested now.
 
 **Next:** source audit, remove unnecessary duplicate legacy state where safe, document what project-owned touch HUD/Script abilities intentionally remain specialized. Do not move gesture projection or network Commands into the platform input library.
 
@@ -440,11 +440,11 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 ## Stage 34 — top-down project-configured ability keys through Actions (2026-11-18)
 
-**Problem:** top-down movement/weapons used `RTS.TopDown` Actions but custom `game.json.topDown.buttons[*].key` still bypassed Enhanced Input, so generated game-specific ability buttons could not be remapped through the shared API.
+**Problem:** top-down movement/weapons used `RTS.DirectControl` Actions but custom `game.json.topDown.buttons[*].key` still bypassed Enhanced Input, so generated game-specific ability buttons could not be remapped through the shared API.
 
-**Fix:** when a top-down hero is configured, `GameClient::topDownConfigure` synthesizes `TopDownAbility0..N` Boolean Actions and `RTS.TopDownAbilities` Mapping Context from the game's configured button keys if the project hasn't authored that context already. The context uses Pressed triggers and stable binding IDs. Project-authored `RTS.TopDownAbilities` can override this, preserving full user control. `ClientInputRouting::setTopDownEnabled` toggles the optional ability context together with `RTS.TopDown`. `topDownEvent` now dispatches buttonDown based on semantic Triggered Action names; per-key held state releases the corresponding button when its Action becomes inactive, even if the author changed its physical key. On focus loss all held ability flags and virtual controls are canceled.
+**Fix:** when a top-down hero is configured, `GameClient::topDownConfigure` synthesizes `DirectControlAbility0..N` Boolean Actions and `RTS.DirectControlAbilities` Mapping Context from the game's configured button keys if the project hasn't authored that context already. The context uses Pressed triggers and stable binding IDs. Project-authored `RTS.DirectControlAbilities` can override this, preserving full user control. `ClientInputRouting::setDirectControlEnabled` toggles the optional ability context together with `RTS.DirectControl`. `topDownEvent` now dispatches buttonDown based on semantic Triggered Action names; per-key held state releases the corresponding button when its Action becomes inactive, even if the author changed its physical key. On focus loss all held ability flags and virtual controls are canceled.
 
-**Compatibility:** touch HUD pointer buttons and the ability execution rules remain in `TopDownControls`/native Commands, not generic input. Game commerce scripts and vehicle authority remain specific mechanics. The generated context is runtime-only; for authoring custom controls, include `RTS.TopDownAbilities` and `TopDownAbilityN` Actions in the project's full input asset.
+**Compatibility:** touch HUD pointer buttons and the ability execution rules remain in `DirectControls`/native Commands, not generic input. Game commerce scripts and vehicle authority remain specific mechanics. The generated context is runtime-only; for authoring custom controls, include `RTS.DirectControlAbilities` and `DirectControlAbilityN` Actions in the project's full input asset.
 
 **Source audit fix:** corrected the `in::Device` typo in `enhanced_rts_input_tests.cpp` to the declared `ei::Device` namespace. Tests are authored but not executed per user request.
 
@@ -456,7 +456,7 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 **Fix:** `ClientInputRouting::advance(dt)` advances Action lifetimes once each presentation frame and returns semantic Triggered names. `GameClient::frame` invokes it after the existing gamepad injection step while playing and without a text field/modal how-to; otherwise it cancels held state. `GameClient::applyRtsActions` centralizes high-level RTS orders/FocusCamera for both physical event and timer-triggered events, producing the same existing Commands. Custom script-command hotkeys still win: `ClientInputRouting::suppressKey` releases the physical Action control on script override so delayed Hold/Pulse cannot later steal it. `topDownTimedActions` dispatches timed custom ability Actions into the existing module button state; `topDownFrame` releases held abilities when their Action becomes inactive, including canceled contexts.
 
-**Files:** `apps/client/ClientInputRouting.h`, `GameClient.cpp/.h`, `ClientTopDown.cpp`, docs and this handoff. No changes to deterministic sim / ECS command formats.
+**Files:** `apps/client/ClientInputRouting.h`, `GameClient.cpp/.h`, `ClientDirectControl.cpp`, docs and this handoff. No changes to deterministic sim / ECS command formats.
 
 **Validation deferred:** tests and gameplay smoke pass after implementation phase, per user. Verify script override, UI text capture, 0-dt event press, frame hold trigger, topdown button release and FPS parity later.
 
@@ -496,7 +496,7 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 ## Stage 39 — code-only integration audit / top-down project switches (2026-11-18)
 
-**Source correction:** `GameClient` now tracks whether `RTS.TopDownAbilities` was synthesized by the engine. A later `topDownConfigure` re-registers an engine-generated ability mapping when the map/hero changes, preventing stale ability keys/indices from a previous level. A full authored `RTS.TopDownAbilities` context is never overwritten. Existing preset IDs remain unchanged.
+**Source correction:** `GameClient` now tracks whether `RTS.DirectControlAbilities` was synthesized by the engine. A later `topDownConfigure` re-registers an engine-generated ability mapping when the map/hero changes, preventing stale ability keys/indices from a previous level. A full authored `RTS.DirectControlAbilities` context is never overwritten. Existing preset IDs remain unchanged.
 
 **Editor correction:** `GameWindow` no longer refreshes project input twice per frame (once before script-card click processing, again in its input path); the earlier load remains, which is necessary so all direct-play pointer/camera actions use the same current authored scheme.
 
@@ -723,7 +723,7 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 **Tests AUTHORED / NOT EXECUTED:** RTS unit now presses W for IdleCameraPan, captures an unrelated MouseMove through RmlUi (gameplayAllowed=false), verifies the keyboard Action stays active, then releases W. Existing script override, RTS controls, pointer rebinding, contexts, focus loss tests remain. There is no CI-green or native GUI claim.
 
-**Static audit scope:** read FPS InputFlow project/profile F10 code, RTS GameClient event/frame, TopDown, Planet, InputRouting, ClientHost focus bridge, direct editor GameWindow and editor InputWindow. Project-owned dynamic ability rules and UI text must remain presentation/genre rules, not deterministic input library logic. **Remaining source-level gap:** direct editor GameWindow uses `boundButton` + ImGui physical `IsMouseClicked/Released/Down`, so advanced InputFlow pointer Mapping triggers and Chord/NotChord gates are not evaluated for direct RTS play; hosted-client path is separate and already forwards to InputFlow. Further review needed before claiming full parity.
+**Static audit scope:** read FPS InputFlow project/profile F10 code, RTS GameClient event/frame, DirectControl, Planet, InputRouting, ClientHost focus bridge, direct editor GameWindow and editor InputWindow. Project-owned dynamic ability rules and UI text must remain presentation/genre rules, not deterministic input library logic. **Remaining source-level gap:** direct editor GameWindow uses `boundButton` + ImGui physical `IsMouseClicked/Released/Down`, so advanced InputFlow pointer Mapping triggers and Chord/NotChord gates are not evaluated for direct RTS play; hosted-client path is separate and already forwards to InputFlow. Further review needed before claiming full parity.
 
 **Next agent — Stage 53:** align direct `apps/editor/windows/GameWindow.cpp` pointer sampling with InputFlow's Action values/triggers and preserve click/box/drag semantics, especially script-card input before `input(ed)`. Add focused native/automated tests where practical; do NOT regress the hosted ClientHost path. Document API, tests NOT RUN and next release gate. Later stage: test full target builds and CTest, repair failures, rebase/merge inspector integration changes only after verification.
 
@@ -773,7 +773,7 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 
 **Documentation correction:** `docs/enhanced-input.md` canonical C++ quickstart now includes `<aiverselib/gameplay/InputFlow.h>`, uses `inputflow::InputFlow` and `platform::InputFlowAdapter` instead of the historical aliases. Backwards compatibility remains supported. Change commit `f75408d08ae2222a3d4167386ec482f77227b55e`.
 
-**Implementation summary:** Stages 1–46 assembled device adapters/contexts/actions/modifiers/triggers/presets/JSON/profiles, FPS/RTS/TopDown/Planet/Possession/editor clients, canonical InputFlow naming and CMake target. Stages 47–54 addressed transitive/cyclic Chord/NotChord, gated control priority and Action-level consumption, canceled lifetimes/timer resets, capture and preactivation edges, multi-user device ownership, RTS RmlUi/legacy key leaks, and direct editor GameWindow semantic pointer/wheel handling. Each implementation stage has its preceding documented commits and authored tests. No direct ECS sim/serialized gameplay Command changes were introduced in these stages.
+**Implementation summary:** Stages 1–46 assembled device adapters/contexts/actions/modifiers/triggers/presets/JSON/profiles, FPS/RTS/DirectControl/Planet/Possession/editor clients, canonical InputFlow naming and CMake target. Stages 47–54 addressed transitive/cyclic Chord/NotChord, gated control priority and Action-level consumption, canceled lifetimes/timer resets, capture and preactivation edges, multi-user device ownership, RTS RmlUi/legacy key leaks, and direct editor GameWindow semantic pointer/wheel handling. Each implementation stage has its preceding documented commits and authored tests. No direct ECS sim/serialized gameplay Command changes were introduced in these stages.
 
 **Explicit release verification to perform later when user requests tests:**
 1. Use a clean checkout of the exact branch head, or a dedicated worktree; inspect and safely merge current `feature/universal-entity-inspector-fps` upstream before integration. Avoid overwriting concurrent changes from animation/VFX/texture/water agents.
@@ -781,7 +781,7 @@ New cross-genre Trigger types: `DoubleTap(seconds)` (second press after a preced
 3. Build the desktop editor, RTS and FPS clients and run `./run-tests.sh` for full deterministic ECS/RTS/FPS regression parity. Do not assume the focused suite covers platform renderer or integration.
 4. Manually test FPS F10 input settings: rebind Allow/Reject/Swap, restart persistence, two-sided swap, profile reset, invalid profile/assets, per-player ownership and hotplug. Verify input/actions.json schema v1 and old `AIVERSE::lib_input` includes still work.
 5. Editor direct-play GUI: Select/Command bound LMB/RMB/X1/X2, Hold/Tap/DoubleTap/chord mapping, click/box/drag release, script cards, wheel remapping, text focus/modal capture and hosted-client focus transfer. Verify actionMouseClicked semantics under a blocked UI and no duplicate input updates.
-6. Check RTS semantic command actions, script-owned hotkeys, TopDown abilities/vehicles, Planet pinch/pan/twist, possession, iOS/Android/Web touch and pad; respect one backend poll and tick-quantized Commands. Run the `.github/workflows/enhanced-input.yml` macOS/Linux/Windows job and inspect artifacts/logs.
+6. Check RTS semantic command actions, script-owned hotkeys, DirectControl abilities/vehicles, Planet pinch/pan/twist, possession, iOS/Android/Web touch and pad; respect one backend poll and tick-quantized Commands. Run the `.github/workflows/enhanced-input.yml` macOS/Linux/Windows job and inspect artifacts/logs.
 7. Document every actual PASS/FAIL and fixed compiler/runtime issue in a new Stage 56. Keep PR #20 Draft until all required checks pass. Only then consider marking ready/merging.
 
 **Known unverified risks:** C++ alias/header ordering across toolchains; ImGui symbols and editor event ordering; transient gesture lifetime; profile disk I/O; long conditional-chord graphs and feedback fallback performance; local multi-user hotplug; platform-specific focus/IME behavior. These require real test evidence, not assumptions.
@@ -840,7 +840,7 @@ ctest --test-dir build/enhanced-input --output-on-failure -R '^library_enhanced_
 
 ### Stage 57 — local macOS verification reported by user (2026-11-18)
 
-**Actual user-provided evidence:** After the Clang range-for correction, the user pasted the result of `ctest --test-dir build/enhanced-input --output-on-failure -R '^library_enhanced_(input|rts_input)'` from `/Users/aleksandrfeer/Projects/AIVERSE/build/enhanced-input`:
+**Actual user-provided evidence:** After the Clang range-for correction, the user pasted the result of `ctest --test-dir build/enhanced-input --output-on-failure -R '^library_enhanced_(input|rts_input)'` from `$HOME/Projects/AIVERSE/build/enhanced-input`:
 
 | Test | Result | Duration |
 | --- | --- | --- |
@@ -982,7 +982,7 @@ de00861f91bae4579a1f2b698f798661877812fb updates docs/studio-html5-parity.md and
 
 ### Integrated native bounded conflict report
 
-b6e6f3b57a5f7151137574117e17a61a938c8eb9 adds docs/handoff/studio-html5/captures/mac-input-bounded-conflicts.png. The completed native rebuild is recorded in studio-input-conflicts-refresh.log on KINGSTON. The detached WKWebView queried 30 mappings over the native bridge and independently created 30 mappings via panel controls. Both checks verified 435 total conflicts with 256 returned/displayed rows. The visible table indicated truncation, and input/actions.json remained absent. Evidence: stats-mac-k2snfe2u/live.log. Continue remaining window acceptance and the integrated Mac quick gate.
+b6e6f3b57a5f7151137574117e17a61a938c8eb9 adds docs/handoff/studio-html5/captures/mac-input-bounded-conflicts.png. The completed native rebuild is recorded in studio-input-conflicts-refresh.log on BUILD_VOLUME. The detached WKWebView queried 30 mappings over the native bridge and independently created 30 mappings via panel controls. Both checks verified 435 total conflicts with 256 returned/displayed rows. The visible table indicated truncation, and input/actions.json remained absent. Evidence: stats-mac-k2snfe2u/live.log. Continue remaining window acceptance and the integrated Mac quick gate.
 
 ### Studio 2D panel InputFlow (studio-panel-input, Stage 1, 2026-12-05) — implemented, tests NOT RUN
 
@@ -1131,3 +1131,97 @@ Next: CTest voice cases in apps/studio-native/tests/StudioPanelInputTests.cpp (g
 cancel/unavailable, profile re-apply keeps voice); Mac job; Hospital SDK switches «Склад и очередь» voice to
 `createPanelVoice`.
 
+
+## Stage 68 — preset context names without genres (2026-12-11, no-genre H4a)
+
+Goal: the engine has no genre names (owner rule). Status: implemented.
+
+- `engine/platform/EnhancedInputPresets.h`: `rtsReference()` -> `unitsReference()`, `fpsReference()` ->
+  `characterReference()`; contexts `RTS.Gameplay / Camera / Pointer / Gestures / Planet / Possession` ->
+  `Units.*`, `RTS.TopDown` -> `Units.DirectControl`, `RTS.TopDownAbilities` -> `Units.DirectControlAbilities`,
+  `FPS` -> `Character`. Mapping ids, actions and order unchanged.
+- `engine/platform/EnhancedInputConfig.h`: `canonicalContextName()`; `readAsset` and the rebind profile reader
+  map the old names to the new ones, so existing project assets and user profiles keep working (saved again under
+  the new names).
+- Callers: `apps/client/ClientDirectControl.cpp`, `ClientInputRouting.h`, `ClientPlanet.cpp`,
+  `apps/editor/windows/GameWindow.cpp`, `InputWindow.cpp`, `apps/fps/client.cpp`, `apps/studio-native/StudioSession.cpp`;
+  `docs/enhanced-input.md` updated.
+
+Checks (Linux): `library_enhanced_input`, `library_enhanced_input_adapter`, `library_enhanced_input_config` (new legacy
+name case) and `library_enhanced_rts_input` PASS. NOT RUN: client / editor / Studio builds, Mac quick gate.
+
+Next: none for this rename; rename `tests/libraries/enhanced_rts_input_tests.cpp` with the remaining test names.
+
+
+## Stage 69 — XR controllers and tracked hands as InputFlow controls (2026-12-12, roadmap xr-ar stage X1)
+
+Goal: full XR input for 4.2.0 starts in the canonical InputFlow, not a second resolver. Status: implemented.
+
+- `engine/platform/input/XrInput.h` (new): `Device::XrButton` / `Device::XrAxis` codes (`XrButton`, `XrAxis`,
+  `kXrButtonNames`, `kXrAxisNames`), deviceIndex = hand. Tracking types `XrPose`, `XrHandSkeleton` (26 joints in
+  `XR_EXT_hand_tracking` order), `XrControllerSample`, `XrFrame`. `evaluateHandGestures()` (pinch, grab, point,
+  per-finger curl, hysteresis; fist is grab not pinch, point is not grab). `XrInput` bridge: `submit()` writes every
+  XR control of both hands each frame, hands drive trigger/grip when no controller is active (option), controllers
+  mirror trigger/grip into pinch/grab; `focusLost()` cancels; `tracking()`, `gesture()`, `pointer()`.
+  `GPU-TWIN: exempt` — control code over ≤ 52 joints per frame.
+- `engine/platform/input/EnhancedInputCore.h`: enum `Device` gains `XrButton, XrAxis` after `Voice` (ordinals of
+  older devices unchanged). `InputFlowCore.h` exports the XR names.
+- `engine/platform/EnhancedInputConfig.h`: device names `xrButton` / `xrAxis`, string codes, code range, deviceIndex
+  0..1, writer emits names.
+- `engine/platform/EnhancedInputPresets.h`: `xrReference()` (contexts `XR.Locomotion`, `XR.Interaction`, inactive
+  `XR.UI` priority 10).
+- `engine/platform/XrSimulator.h` (new, exported by `engine/platform/InputFlow.h`): keyboard/mouse headset,
+  controllers and synthetic hands through its own rebindable `XR.Simulator` context; `syntheticHand()` for tests.
+- Editor `InputWindow.cpp` and Studio (`StudioTools.h` names `xrButtons`/`xrAxes`, `StudioSession.cpp` preset `xr`,
+  Studio Web Input panel codes, hand selector, "Use XR defaults").
+- Tests: `tests/libraries/inputflow_xr_tests.cpp`, CTest `library_inputflow_xr`.
+- Docs: `docs/enhanced-input.md` section "XR controllers and hands", `skills/ui/aiverse-input/SKILL.md`.
+- Feature manifest `docs/features/inputflow-xr.json`, policy entry `inputflow-xr` → roadmap `inputflow/xr-ar`.
+
+Checks (Linux container): standalone `tests/libraries` CMake + Ninja, `ctest -R "library_enhanced|library_inputflow"`
+— 6/6 PASS (enhanced_input, adapter, config, voice, xr, units_input). `inputflow_xr_tests.cpp` also built and run
+with Clang 18 `-Wall -Wextra -Werror -pedantic` and GCC ASan/UBSan: PASS. Studio Web `tsc --noEmit` PASS.
+`StudioTools.h` `-fsyntax-only` with GCC clean. NOT RUN: editor and native Studio builds, macOS quick gate,
+any headset or OpenXR runtime.
+
+Risks: gesture thresholds are tuned on synthetic skeletons only; tune on a real hand-tracking runtime in X2.
+Next (X2): `engine/xr/OpenXrInput.{h,cpp}` — action set with suggested bindings for khr/simple, oculus/touch,
+valve/index, htc/vive, microsoft/motion, bytedance/pico4, ext/hand_interaction; `XR_EXT_hand_tracking` joints into
+`XrFrame::hands`; `XrInput::submit` from `OpenXrStereo::frame`; session focus state → `focusLost()`; vibration
+through `XrHapticVibration`; Android GLES host. Acceptance: a fake OpenXR runtime test (or loader-less unit test of
+the binding table) plus a headset run by the user.
+## Stage 70 — voice chat actions (consumer, 2026-12-12)
+
+Status: implemented on `claude/project-thread-lou7fx` (PR #500, feature `voice-chat`). InputFlow core unchanged.
+`engine/voice/VoiceChatInput.h` defines `Voice.PushToTalk` (Boolean, held; V + gamepad D-pad down, `consume = false`),
+`Voice.ToggleMute` and `Voice.CycleChannel` (Pressed; F7 / F9, F8 stays the client UI debugger) in the owner-scoped context `VoiceChat`
+(`installVoiceChatInput`, `activateVoiceChatInput`), and `VoiceChatInput::apply(flow, events, chat)` maps action state
+to `voice::VoiceChat`. No raw device reads: push-to-talk is the action's `active` state, so `cancelAll()` on focus loss
+releases it (the transmitter then sends its end-of-talk packet). Regression: CTest `voice_chat`
+(`tests/voice/voice_chat_test.cpp`, `testInputFlowPushToTalk`: keyboard and gamepad bindings, focus-loss cancel,
+mute toggle, channel cycle) — PASS on Linux; see `docs/agent-handoffs/voice-chat-v3.md`.
+Next: Studio/settings rebinding UI for the `VoiceChat` context in V7.
+
+## Stage 71 · Studio list selection, 2026-12-13
+
+Local implementation `86c8634357137fa63a3b99d11767df587bff15eb` on `feature/studio_graphite`.
+`apps/studio-native/StudioPanelInput.h` resolves effective Command and Shift actions.
+`apps/studio-native/StudioPanelInputHost.h` handles optional `widgetSelection` on a dedicated viewport
+of `studio.panelInput` and cancels that owner after the reply. Unfocused views return no intent.
+Existing requests and saved key profiles remain compatible. Web types live in `apps/studio-web/src/types.ts`
+and `apps/studio-web/src/ui/panelInput.ts`. The client in `apps/studio-web/src/components/AssetsPanel.tsx`
+orders replies and invalidates on blur. See `apps/studio-native/tests/StudioPanelInputTests.cpp`.
+PASS `cmake --build "$BUILD_ROOT/native" --target aiverse_studio_panel_input_tests -j 4`,
+`ctest --test-dir "$BUILD_ROOT/native" -R studio_panel_input --output-on-failure` (1/1),
+`npm run test:web` (461/461). Three Python baseline failures and remaining work are listed in
+[the Studio handoff](handoff/studio-html5/graphite-workspace.md). Full host and Mac quick gate NOT RUN.
+Next check that `chooseFolder` fires exactly once per Ctrl-click in WKWebView and no pending activation
+crosses a focus change. Verify both Meta and Shift against a real nested catalog.
+
+## 2026-12-13 · Studio dock tabs
+
+Branch `feature/studio_graphite` at `697b8f3e305ecb71e3cf6293617b4b96997cb85c`. The workspace dock-tabs owner forwards normalized widget samples through the existing per-view panel host. Preserve the pressed button when WebKit reports a zero mask, flush the final move before release and cancel pending replies on lost capture. Native desktop tab moves and layout undo verified on macOS. Web transport regression and studio_panel_input passed. Next check cancellation on the other desktop hosts. See [stage files and verification](handoff/studio-html5/graphite-workspace.md) and [test report](evidence/studio-graphite-dock-1213.json).
+
+## 2026-12-13 · Captured dividers and reference widgets
+
+Branch `feature/studio_graphite` at `e382dcadf938e26cf389f4b8844d3738c3a790f2`. Use `latestPosition` only for absolute-position gestures. The window transport keeps the first press and last held position across a slow native reply. Studio tracks folder and workspace splitters and uses a separate transfer owner per source panel. The macOS fixture verified captures across Metal, field assignment and ground placement. See the [complete stage](handoff/studio-html5/graphite-workspace.md) and [automated results](evidence/studio-graphite-fields-1213.json). Check Windows and Linux next.

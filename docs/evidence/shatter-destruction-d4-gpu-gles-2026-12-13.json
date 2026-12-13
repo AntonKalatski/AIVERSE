@@ -1,0 +1,9 @@
+{
+  "sha": "84228a154b829abd1633a0ba3aacbc7f42aceaed",
+  "argv": [
+    "build/linux-release/aiverse_compute_gpu_gles"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/shatter-destruction-d4-gpu-gles-2026-12-13.log.txt",
+  "sha256": "a60cc83de54f1cfe3d19439ae22b2f0f335572948fb4ed73bcb8f3dd1844d394"
+}

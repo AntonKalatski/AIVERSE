@@ -5,11 +5,11 @@
     "-ec",
     "ctest --test-dir \"$1\" -R \"^(physical_sky|physis_sky|physis_presentation|hdr_policy)$\" --output-on-failure && \"$2\" tools/mcp/test_night_sky_stdio.py \"$3\" && \"$2\" tools/site/build.py check",
     "sh",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build",
+    "$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build",
     "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr276-site/night/aiversemcp"
+    "$BUILD_VOLUME/AIVERSE-builds/pr276-site/night/aiversemcp"
   ],
   "exit_code": 0,
   "log": "docs/evidence/night-sky-native-and-authoring-20261202.log.txt",
-  "sha256": "f7dc3a9b437c4a8009f25fb9478fdb83c19b4a4512c7d9d5ea7c0337f7bce97a"
+  "sha256": "432fb90c4bbcdefe8aa5e2ec247978839c24300b810066b47e3e315dc843600a"
 }

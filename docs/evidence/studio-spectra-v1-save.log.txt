@@ -1,4 +1,4 @@
-2026-11-26 08:59:36.880 AiverseStudioHTML5[25045:83573602] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/studio-graph-migrate-h1Xk3I/Catalog.app/Contents/Resources/studio-web
+2026-11-26 08:59:36.880 AiverseStudioHTML5[25045:83573602] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/studio-graph-migrate-h1Xk3I/Catalog.app/Contents/Resources/studio-web
 2026-11-26 08:59:37.006 AiverseStudioHTML5[25045:83573602] [studio-web] served index.html (7263 bytes)
 2026-11-26 08:59:37.012 AiverseStudioHTML5[25045:83573602] [studio-web] served assets/index-D3mw5dgq.js (1665900 bytes)
 2026-11-26 08:59:37.042 AiverseStudioHTML5[25045:83573602] [studio-web] JS: CROSS main boot

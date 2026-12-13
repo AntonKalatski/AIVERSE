@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "id": "game-localization",
+  "owner": "ui",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientUi.cpp",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/editor/core/LocalizationOps.cpp",
+    "apps/editor/core/LocalizationOps.h",
+    "apps/editor/core/UiOps.cpp",
+    "apps/editor/core/UiOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/generated/LocalizationPanel.css",
+    "apps/studio-web/src/panels/generated/LocalizationPanel.tsx",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "docs/agent-handoffs/game-localization-s1.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-12-game-localization.json",
+    "docs/devlog/media/2026-12-12-game-localization/fit-report-de.png",
+    "docs/devlog/media/2026-12-12-game-localization/live-switch-ja.png",
+    "docs/devlog/media/2026-12-12-game-localization/menu-en-ja-ar.png",
+    "docs/devlog/systems.json",
+    "docs/evidence/game-localization-linux-i18n.json",
+    "docs/evidence/game-localization-linux-i18n.log.txt",
+    "docs/evidence/localization/fit-report-de.json",
+    "docs/evidence/localization/fit-report-de.png",
+    "docs/evidence/localization/live-switch-ja.png",
+    "docs/evidence/localization/menu-ar-rtl.png",
+    "docs/evidence/localization/menu-en-ja-ar.png",
+    "docs/evidence/localization/menu-en-picker.png",
+    "docs/evidence/localization/menu-ja.png",
+    "docs/features/game-localization.json",
+    "docs/localization.md",
+    "engine/assets/lang/de.json",
+    "engine/assets/lang/es.json",
+    "engine/assets/lang/fr.json",
+    "engine/assets/lang/ja.json",
+    "engine/assets/lang/ko.json",
+    "engine/assets/lang/pt-BR.json",
+    "engine/assets/lang/zh-CN.json",
+    "engine/assets/ui/theme.rcss",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/i18n/FontSet.cpp",
+    "engine/i18n/FontSet.h",
+    "engine/i18n/GameLanguage.cpp",
+    "engine/i18n/GameLanguage.h",
+    "engine/i18n/ProjectLocalization.cpp",
+    "engine/i18n/ProjectLocalization.h",
+    "engine/i18n/README.md",
+    "engine/i18n/TextDirection.cpp",
+    "engine/i18n/TextDirection.h",
+    "engine/i18n/Translation.cpp",
+    "engine/i18n/Translation.h",
+    "engine/ui/UiFont.cpp",
+    "engine/ui/UiInternal.h",
+    "engine/ui/UiLanguage.h",
+    "engine/ui/UiLayer.cpp",
+    "engine/ui/UiLayer.h",
+    "engine/ui/UiTextFit.cpp",
+    "skills/ui/aiverse-localization/SKILL.md",
+    "tests/i18n/i18n_text_tests.cpp",
+    "tools/i18n/main.cpp"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-localization"
+    ],
+    "mcp_tools": [
+      "i18n_status",
+      "i18n_languages_add",
+      "i18n_pending",
+      "i18n_apply",
+      "i18n_fonts",
+      "i18n_fit_estimate",
+      "i18n_fit_check"
+    ],
+    "studio_panels": [
+      "localization"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/game-localization-linux-i18n.json"
+  ],
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Agent translation (pending batch + validated in-place apply), project tables (game/engine scope, add languages, extract incl. UI keys), per-glyph fallback fonts incl. lazy picker fonts, Arabic shaping + simplified UAX#9 reordering in the UI font engine, rtl document class, text overflow report, live switch hooks; engine tables in the 9 site languages (571 keys each).",
+      "evidence": [
+        "engine/i18n/Translation.cpp",
+        "engine/i18n/ProjectLocalization.cpp",
+        "engine/i18n/TextDirection.cpp",
+        "engine/i18n/FontSet.cpp",
+        "engine/ui/UiFont.cpp",
+        "engine/ui/UiTextFit.cpp",
+        "engine/ui/UiLanguage.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation only: nothing reaches simulation state. Reuses engine/i18n (Localization, GameLanguage, Localize key scheme), RmlUi tr transform and GameClient::applyLanguage; no second string system. engine/ does not include libraries/; check_layers OK. Text algorithms carry GPU-TWIN exempt comments (per-string control/I-O work).",
+      "evidence": [
+        "engine/i18n/README.md",
+        "docs/localization.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "i18n::pendingBatch/applyTranslations/languageStatus, loadProjectTables/openTable/addLanguages/checkFonts/estimateFit, i18n::toVisual/shapeArabic/languageDirection, FontSet, UiLayer::addFallbackFont/addLazyFallbackFont/setTextDirection/textOverflows; exercised by aiverse_i18n_text_tests.",
+      "evidence": [
+        "engine/i18n/Translation.h",
+        "engine/i18n/ProjectLocalization.h",
+        "engine/i18n/TextDirection.h",
+        "engine/i18n/FontSet.h",
+        "tests/i18n/i18n_text_tests.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/ui/aiverse-localization rewritten: add languages, agent translation step, fonts, RTL, fit checks, live switch.",
+      "evidence": [
+        "skills/ui/aiverse-localization/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Seven i18n_* Workspace ops registered in aiversemcp (tools/list shows all seven on the Linux build).",
+      "evidence": [
+        "apps/editor/core/LocalizationOps.cpp"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "HTML5 Studio panel Localization (scope tabs, language cards, add languages, translate list + copy task for agent, fonts, text fit); ops allowlisted in StudioTools.h; tsc clean, dock tests 80/80. Native Studio run not done here.",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/LocalizationPanel.tsx",
+        "apps/studio-native/StudioTools.h"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Tables are project data, not entity components: their inspector is the Localization panel (language cards, translate list). No ECS inspector change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Tables are the project's lang/<tag>.json (comments and layout kept, TODO marks); languages in game.json via saveManifest; player choice already saved by GameLanguage.",
+      "evidence": [
+        "engine/i18n/Translation.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph data: string tables only.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No measurements. Text shaping/reordering runs only for strings containing RTL characters (lead-byte pre-check); picker fonts load lazily on first missing glyph.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 (Vulkan lavapipe under Xvfb) only. Mac, Windows, Android, iOS and web runs pending via the coordinator.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party dependency: stb_truetype already in third_party/stb.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "CLI aiverse_i18n and the Workspace ops run headless; the fit check needs a display (client run).",
+      "evidence": [
+        "tools/i18n/main.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/localization.md walks a game through all steps; evidence screenshots from a demo project copy.",
+      "evidence": [
+        "docs/localization.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Recorded on 6ddb6aa1: aiverse_i18n_text_tests (UTF-8, direction, Hebrew reorder, Arabic shaping, FontSet with ui.ttf, translation round trip incl. refusals), aiverse_i18n check of the 9 engine tables (0 errors), check_layers, site check. Studio web: tsc clean, dock tests 80/80 (not in the recorded report). Client runs under Xvfb/Vulkan: see docs/evidence/localization.",
+      "evidence": [
+        "docs/evidence/game-localization-linux-i18n.json",
+        "tests/i18n/i18n_text_tests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHA and test evidence.",
+      "evidence": [
+        "docs/agent-handoffs/game-localization-s1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/localization.md (workflow), engine/i18n/README.md (runtime), skill.",
+      "evidence": [
+        "docs/localization.md",
+        "engine/i18n/README.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-game-localization with real client frames; roadmap ui/game-localization done; feed regenerated.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-game-localization.json",
+        "docs/evidence/localization/menu-en-ja-ar.png"
+      ]
+    }
+  }
+}

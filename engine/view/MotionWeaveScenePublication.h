@@ -1,5 +1,5 @@
 // AIVERSE MotionWeave — scene publication transaction for cosmetic ECS.
-// Genre-neutral: no SceneOwner, gameplay World, simulation or network writes.
+// Game-independent: no SceneOwner, gameplay World, simulation or network writes.
 // A native scene loader calls replaceScene() ONLY after its commit succeeds
 // at the presentation owner barrier, and unload() at its unload barrier.
 #pragma once

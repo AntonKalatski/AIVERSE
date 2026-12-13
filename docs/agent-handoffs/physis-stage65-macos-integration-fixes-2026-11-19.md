@@ -70,7 +70,7 @@ PHYSIS validation PASS
 ```
 
 Report:
-`/Users/aleksandrfeer/Projects/AIVERSE/build/physis-validation-integration/physis-reports/20261119-102507-474`
+`$HOME/Projects/AIVERSE/build/physis-validation-integration/physis-reports/20261119-102507-474`
 
 This is a **real user-run macOS native integration build and CTest
 PASS** after implementation commit e628ba35, not a mock test and not

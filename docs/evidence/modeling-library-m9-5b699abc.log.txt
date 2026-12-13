@@ -1,0 +1,35 @@
+Test project $BUILD_ROOT
+      Start 372: model_inspector
+ 1/15 Test #372: model_inspector ..................   Passed    0.05 sec
+      Start 374: model_inspector_mcp
+ 2/15 Test #374: model_inspector_mcp ..............   Passed    0.16 sec
+      Start 378: modeling_volume_fields
+ 3/15 Test #378: modeling_volume_fields ...........   Passed    7.03 sec
+      Start 379: modeling_mesh_ops
+ 4/15 Test #379: modeling_mesh_ops ................   Passed    0.41 sec
+      Start 380: modeling_parts
+ 5/15 Test #380: modeling_parts ...................   Passed    0.01 sec
+      Start 381: modeling_script
+ 6/15 Test #381: modeling_script ..................   Passed    0.37 sec
+      Start 382: modeling_viewport
+ 7/15 Test #382: modeling_viewport ................   Passed    0.00 sec
+      Start 383: modeling_curves
+ 8/15 Test #383: modeling_curves ..................   Passed    0.02 sec
+      Start 384: modeling_physics
+ 9/15 Test #384: modeling_physics .................   Passed    0.09 sec
+      Start 385: modeling_examples
+10/15 Test #385: modeling_examples ................   Passed    0.03 sec
+      Start 386: modeling_surface
+11/15 Test #386: modeling_surface .................   Passed    0.05 sec
+      Start 387: modeling_authoring
+12/15 Test #387: modeling_authoring ...............   Passed    0.13 sec
+      Start 388: modeling_volume_csg
+13/15 Test #388: modeling_volume_csg ..............   Passed    0.23 sec
+      Start 389: modeling_forma
+14/15 Test #389: modeling_forma ...................   Passed    0.12 sec
+      Start 407: surface_proxy
+15/15 Test #407: surface_proxy ....................   Passed    0.06 sec
+
+100% tests passed, 0 tests failed out of 15
+
+Total Test time (real) =   8.77 sec

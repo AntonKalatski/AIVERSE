@@ -95,10 +95,10 @@ Stage 17: optimize bounded tile throughput/adaptive GPU budgets and
 memory. Stage 18: full native QA and merge. Keep delegated TerraWeave
 out of these changes.
 
-Focused configured Studio build (Mac, KINGSTON):
+Focused configured Studio build (Mac, BUILD_VOLUME):
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_studio aiverse_studio_pbr_adapter_tests aiverse_studio_session_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^studio_(material_schema|pbr_adapter|session)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_studio aiverse_studio_pbr_adapter_tests aiverse_studio_session_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^studio_(material_schema|pbr_adapter|session)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 Use a build configured with Studio HTML5 and tests enabled.

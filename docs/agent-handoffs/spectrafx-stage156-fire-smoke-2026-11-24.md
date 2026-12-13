@@ -10,8 +10,8 @@ The native Studio Metal preview loaded the exact example file and captured two r
 
 ## Verification actually run
 
-- `cmake --build /Volumes/KINGSTON/AIVERSE-builds/spectrafx-volumetric-scene --target aiverse_studio_spectrafx_preview_tests -j 4`: PASS.
-- `ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/spectrafx-volumetric-scene --output-on-failure -R '^studio_spectrafx_(preview|fire_smoke)$'`: PASS 2/2 on macOS Metal.
+- `cmake --build $BUILD_VOLUME/AIVERSE-builds/spectrafx-volumetric-scene --target aiverse_studio_spectrafx_preview_tests -j 4`: PASS.
+- `ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/spectrafx-volumetric-scene --output-on-failure -R '^studio_spectrafx_(preview|fire_smoke)$'`: PASS 2/2 on macOS Metal.
 - The same dedicated fire/smoke test with `AIVERSE_SPECTRA_FIRE_CAPTURE=/private/tmp/spectrafx-fire-smoke.ppm`: PASS; output converted to PNG and inspected visually.
 - `/usr/local/bin/python3.12 tools/site/build.py check`: 50 entries, 0 errors.
 - `git diff --check`: PASS.

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfSignedSampling.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) SdfVolumeGpuRay {float originMax[4],directionEpsilon[4];};
@@ -64,19 +65,19 @@ layout(std140,binding=8) uniform Params{vec4 originVoxel,settings;uvec4 counts,l
 )S")+sdfUnifiedSampleGLSL()+"\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+sdfVolumeGpuTraceBody+"}";
 }
 inline std::string sdfVolumeGpuTraceMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Ray{float4 originMax,directionEpsilon;};
 struct Hit{float4 distanceValue;uint4 status;};
 struct Params{float4 originVoxel,settings;uint4 counts,limits;};
-)S")+sdfUnifiedSampleMetal()+R"S(
+)S"))+sdfUnifiedSampleMetal()+AIVERSE_MSL_SOURCE(R"S(
 #define vec3 float3
 #define vec4 float4
 #define uvec3 uint3
 #define uvec4 uint4
 kernel void traceVolume(const device uint* words [[buffer(0)]],const device Ray* rays [[buffer(1)]],device Hit* hits [[buffer(2)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  float4 originVoxel=u.originVoxel,settings=u.settings;uint4 counts=u.counts,limits=u.limits;
-)S"+sdfVolumeGpuTraceBody+"}";
+)S")+sdfVolumeGpuTraceBody+"}";
 }
 // Reference single-brick kernel. Host validates page identity, parameters,
 // sample range, conservative errors and ray budget before dispatch.

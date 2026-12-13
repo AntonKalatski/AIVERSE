@@ -512,7 +512,7 @@ vec3 lumaPbrReflected(LumaLight l,vec3 q,vec3 n,vec3 v,vec3 base,float metallic,
     float k=(alpha+1.0)*(alpha+1.0)*0.125;
     float G=(ndl/(ndl*(1.0-k)+k))*(ndv/(ndv*(1.0-k)+k));
     vec3 F0=mix(vec3(0.04),base,metallic);
-    vec3 F=F0+(1.0-F0)*pow(1.0-vdh,5.0);
+    vec3 F=F0+(1.0-F0)*pow(max(1.0-vdh,0.0),5.0); // GLSL pow is undefined for x<0 (vdh can round above 1)
     vec3 diffuse=base*(1.0-metallic)*(1.0-F)*(1.0/3.141592653589793);
     vec3 specular=(D*G*F)/max(4.0*ndl*ndv,1e-5);
     return cosineRadiance*(diffuse+specular);

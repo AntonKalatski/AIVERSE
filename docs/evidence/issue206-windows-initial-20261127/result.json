@@ -10,5 +10,5 @@
   "architecture": "x64",
   "configuration": "Release",
   "build_log_sha256": "e727b5527314c5bce64654004fc685a91ab47318167513c0cc1e432427c71eb0",
-  "build_log_retained": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/issue206-windows-46018209732/evidence/build.log"
+  "build_log_retained": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/issue206-windows-46018209732/evidence/build.log"
 }

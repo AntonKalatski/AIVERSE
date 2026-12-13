@@ -1,4 +1,4 @@
-2026-11-26 06:08:11.287 AiverseStudioHTML5[16163:83037805] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/physis-live-ui-3kbUaF/Catalog.app/Contents/Resources/studio-web
+2026-11-26 06:08:11.287 AiverseStudioHTML5[16163:83037805] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/physis-live-ui-3kbUaF/Catalog.app/Contents/Resources/studio-web
 2026-11-26 06:08:11.435 AiverseStudioHTML5[16163:83037805] [studio-web] served index.html (7729 bytes)
 2026-11-26 06:08:11.440 AiverseStudioHTML5[16163:83037805] [studio-web] served assets/index-_r6lL8g6.js (1619637 bytes)
 2026-11-26 06:08:11.471 AiverseStudioHTML5[16163:83037805] [studio-web] JS: CROSS main boot

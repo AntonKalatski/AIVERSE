@@ -1,6 +1,7 @@
 #pragma once
 #include "engine/spatial/GpuPlocBuild.h"
 #include "engine/spatial/GpuRayQuery.h"
+#include "spatium_gpu_ray_tolerance.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -34,18 +35,14 @@ inline std::vector<GpuBounds> plocScene(uint32_t count,uint32_t seed) {
     rows[6]={{1e-40f,0,0,0},{2e-40f,1e-41f,1e-39f,0}};          // subnormal coordinates
     return rows;
 }
+// Vulkan lets drivers flush subnormals to zero (Adreno does): a subnormal and
+// a zero of either sign compare equal; everything else must be bit-equal.
+inline float plocFlushSubnormal(float v){return std::fabs(v)<std::numeric_limits<float>::min()?0.f:v;}
 inline bool plocSameXyz(const GpuBounds& a,const GpuBounds& b) {
-    for(size_t k=0;k<3;++k)if(!(a.lo[k]==b.lo[k]&&a.hi[k]==b.hi[k]))return false;
+    for(size_t k=0;k<3;++k)
+        if(!(plocFlushSubnormal(a.lo[k])==plocFlushSubnormal(b.lo[k])&&plocFlushSubnormal(a.hi[k])==plocFlushSubnormal(b.hi[k])))
+            return false;
     return true;
-}
-// GPU division may differ from the CPU by a few ulp: accept exact results,
-// equal-distance ties or grazing hits within tolerance (as the ray fixture).
-inline bool plocRayClose(const GpuRayHit& a,const GpuRayHit& e,const GpuRay& r,size_t& exact) {
-    if(a.index==e.index&&(e.index==0xffffffffu||a.t==e.t)){++exact;return true;}
-    const float tol=1e-4f*(1.f+std::fabs(e.t));
-    return (a.index!=0xffffffffu&&e.index!=0xffffffffu&&std::fabs(a.t-e.t)<=tol)||
-           (a.index==0xffffffffu&&e.index!=0xffffffffu&&std::fabs(e.t-r.dir[3])<=tol)||
-           (e.index==0xffffffffu&&a.index!=0xffffffffu&&std::fabs(a.t-r.dir[3])<=tol);
 }
 inline void runPlocVariant(gfx::Device& d,uint32_t count,uint32_t iterations,bool queries) {
     GpuPlocBuilder builder;
@@ -150,9 +147,9 @@ inline void runPlocVariant(gfx::Device& d,uint32_t count,uint32_t iterations,boo
         size_t exact=0,hitCount=0;
         for(size_t i=0;i<list.size();++i){
             hitCount+=expected[i].index!=0xffffffffu;
-            if(!plocRayClose(actual[i],expected[i],list[i],exact))
-                std::cerr<<"ray "<<i<<" gpu="<<actual[i].index<<"@"<<actual[i].t<<" cpu="<<expected[i].index<<"@"<<expected[i].t<<'\n';
-            plocRequire(plocRayClose(actual[i],expected[i],list[i],exact),"GPU PLOC forest rays equal brute force",d);
+            const bool ok=gpuRayHitAgrees(actual[i],expected[i],list[i],source,exact);
+            if(!ok)std::cerr<<"ray "<<i<<" gpu="<<actual[i].index<<"@"<<actual[i].t<<" cpu="<<expected[i].index<<"@"<<expected[i].t<<'\n';
+            plocRequire(ok,"GPU PLOC forest rays equal brute force",d);
         }
         GpuQueryCounters stats{};
         plocRequire(d.readBuffer(counters,&stats,sizeof stats),"read AABB counters",d);

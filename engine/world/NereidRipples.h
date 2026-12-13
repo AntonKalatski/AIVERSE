@@ -1,6 +1,6 @@
 // NEREID — bounded presentation-only expanding ripple rings.
 // Consumes deterministic ECS interaction snapshots, but owns no simulation
-// state, GPU buffer, or genre-specific VFX implementation.
+// state, GPU buffer, or game-specific VFX implementation.
 #pragma once
 #include "engine/render/Renderer3D.h"
 #include "engine/world/NereidWindPresentation.h"

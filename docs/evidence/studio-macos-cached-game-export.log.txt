@@ -1,7 +1,7 @@
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/mac-export-current-Z2kjP6/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/mac-export-current-Z2kjP6/Catalog.app: replacing existing signature
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/mac-export-launch.sh: line 16: 94264 Terminated: 15          "$app/Contents/MacOS/$exe" > "$r/exported-game.log" 2>&1
-error: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo: unknown architecture specification flag: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/mac-export-current-Z2kjP6/Harbor's study/Builds/macos/Watchtower_orders.app/Contents/MacOS/Watchtower_orders in specifying -verify_arch operation
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/mac-export-current-Z2kjP6/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/mac-export-current-Z2kjP6/Catalog.app: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/mac-export-launch.sh: line 16: 94264 Terminated: 15          "$app/Contents/MacOS/$exe" > "$r/exported-game.log" 2>&1
+error: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo: unknown architecture specification flag: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/mac-export-current-Z2kjP6/Harbor's study/Builds/macos/Watchtower_orders.app/Contents/MacOS/Watchtower_orders in specifying -verify_arch operation
 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo: known architecture flags are: any little big ppc64 x86_64 x86_64h arm64 ppc970-64 arm64_32 arm64e ppc i386 m68k hppa sparc m88k i860 veo arm ppc601 ppc603 ppc603e ppc603ev ppc604 ppc604e ppc750 ppc7400 ppc7450 ppc970 i486 i486SX pentium i586 pentpro i686 pentIIm3 pentIIm5 pentium4 m68030 m68040 hppa7100LC veo1 veo2 veo3 veo4 armv4t armv5 xscale armv6 armv6m armv7 armv7f armv7s armv7k armv7m armv7em armv8m.main armv8m.base armv8.1m.main arm64v8
 usage: lipo <input_file> <command> [<options> ...]
   command is one of:

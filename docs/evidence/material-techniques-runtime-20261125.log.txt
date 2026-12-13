@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,16 +11,16 @@ Checking test dependency graph end
 test 30
     Start  30: model_batching_policy
 
-30: Test command: /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125/aiverse_model_batching_policy_tests
-30: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
+30: Test command: $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125/aiverse_model_batching_policy_tests
+30: Working Directory: $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
 30: Test timeout computed to be: 10000000
 30: engine model batching policy: PASS
 1/2 Test  #30: model_batching_policy ............   Passed    0.80 sec
 test 336
     Start 336: material_technique_frame
 
-336: Test command: /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125/aiverse_material_technique_frame "/Volumes/KINGSTON/aiverse-worktrees/material-techniques-20261125/demos/material-techniques"
-336: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
+336: Test command: $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125/aiverse_material_technique_frame "$BUILD_VOLUME/aiverse-worktrees/material-techniques-20261125/demos/material-techniques"
+336: Working Directory: $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
 336: Test timeout computed to be: 90
 336: [metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0
 336: near: 7716 selected-material pixels

@@ -414,7 +414,7 @@ not these GPU emission assets.
 
 ## FPS reference client: local weapon fire cue
 
-The **actual** native `apps/fps/client.cpp` now uses the generic
+The **actual** native `apps/actor/client.cpp` now uses the generic
 `SpectraFxSceneHost`; no genre logic is added to the core FX library.
 A project must explicitly provide `fx/gpu/routes.json`. Without it,
 there are no new FX resources or behavior.

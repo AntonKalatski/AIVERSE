@@ -1,0 +1,11 @@
+{
+  "sha": "6ce8b7a707c7b05351aa7d0e6a9cbf6bdabf3ae2",
+  "argv": [
+    "python3",
+    "-B",
+    "tests/studio_plugin_manager.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-windows-linux.log.txt",
+  "sha256": "f4c2efe5c3944f5ca25c26ee6665708cc882e59949e097ffeaa2f91efe17e7d5"
+}

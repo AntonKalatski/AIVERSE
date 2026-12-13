@@ -1,0 +1,28 @@
+/* Sound Generator: layout only; colours, type and controls come from the Studio UI tokens. */
+.sg__form { display: flex; flex-direction: column; gap: var(--au-space-2, 8px); margin-top: var(--au-space-2, 8px); }
+.sg__form textarea { width: 100%; resize: vertical; }
+.sg__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.sg__chip { border: 1px solid var(--au-border); background: var(--au-surface-2); color: var(--au-text-muted); border-radius: 999px;
+  padding: 2px 8px; font: inherit; font-size: var(--au-font-size-sm, 12px); cursor: pointer; }
+.sg__chip:hover, .sg__chip:focus-visible { color: var(--au-text); border-color: var(--au-accent); }
+.sg__row { display: flex; flex-wrap: wrap; gap: var(--au-space-2, 8px); align-items: flex-end; }
+.sg__row label { display: flex; flex-direction: column; gap: 2px; font-size: var(--au-font-size-sm, 12px); color: var(--au-text-muted); min-width: 64px; }
+.sg__row label input { width: 72px; }
+.sg__result { display: flex; flex-direction: column; gap: var(--au-space-2, 8px); margin-top: var(--au-space-3, 12px); }
+.sg__summary { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sg__words { display: flex; flex-wrap: wrap; gap: 4px; }
+.sg__word { font-size: var(--au-font-size-sm, 12px); padding: 1px 6px; border-radius: var(--au-radius-sm, 4px); color: var(--au-text-muted);
+  border: 1px dashed var(--au-border); }
+.sg__word--used { color: var(--au-text); border-style: solid; border-color: var(--au-accent); }
+.sg__mix { display: flex; flex-wrap: wrap; gap: var(--au-space-2, 8px); align-items: center; }
+.sg__intensity { display: flex; align-items: center; gap: 6px; font-size: var(--au-font-size-sm, 12px); }
+.sg__meta { color: var(--au-text-muted); font-size: var(--au-font-size-sm, 12px); }
+.sg__stems { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sg__stem { border: 1px solid var(--au-border); border-radius: var(--au-radius-md, 6px); padding: 6px 8px; background: var(--au-surface-2);
+  display: flex; flex-direction: column; gap: 4px; transition: opacity 0.3s; }
+.sg__stem--off { opacity: 0.45; }
+.sg__stem-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.sg__stem audio { width: 100%; height: 28px; }
+.sg__wave { width: 100%; height: 40px; fill: var(--au-accent); }
+.sg__save { display: flex; flex-wrap: wrap; gap: var(--au-space-2, 8px); align-items: center; }
+.sg__save input { flex: 1 1 140px; min-width: 0; }

@@ -1,0 +1,37 @@
+{
+  "id": "2026-12-12-build-web-walk-regression",
+  "date": "2026-12-12",
+  "system": "build",
+  "title": "Регрессионные снимки веб-прогулки по именованным позам",
+  "summary": "walk_regress.mjs снимает именованные позы до и после правки и сравнивает картинку и темп кадров; запечённый свет пересчитывается, если поменялось содержимое геометрии.",
+  "body": [
+    "Позы задаются в walk.poses, ?start=имя открывает сцену с нужной точки. Скрипт сравнивает кадры по PSNR и доле изменённых пикселей, а темп кадров по p50 и p95. Отчёт доступен странице как window.aiverseReport.",
+    "Кэш запечённого света теперь учитывает всё содержимое файлов геометрии: перестановка вершин без изменения размера файла запекает свет заново, а консоль и отчёт называют изменённые файлы."
+  ],
+  "status": "done",
+  "verified": "walk_regress.mjs в Chromium на тестовой сцене: четыре позы до и после правки.",
+  "branch": "claude/project-thread-mm3bcr-assets",
+  "commit": "bf992a2a",
+  "author": "build",
+  "media": [
+    {
+      "src": "docs/evidence/web-walk-iteration/regress-poses.png",
+      "caption": "Четыре именованные позы, снятые скриптом регрессии",
+      "captionEn": "Four named poses captured by the regression script"
+    }
+  ],
+  "links": [
+    {
+      "title": "Веб-прогулка renderbench",
+      "titleEn": "renderbench web walk",
+      "href": "docs/renderbench-walk-web.md"
+    }
+  ],
+  "titleEn": "Web walk regression captures from named poses",
+  "summaryEn": "walk_regress.mjs captures named poses before and after an edit and compares images and frame pacing; baked light is rebaked when geometry content changes.",
+  "bodyEn": [
+    "Poses live in walk.poses, and ?start=name opens the scene at one. The script compares frames by PSNR and changed pixels and frame pacing by p50 and p95. The report reaches the page as window.aiverseReport.",
+    "The baked light cache now covers the whole content of geometry files: a vertex reorder that keeps the file size bakes again, and the console and report name the changed files."
+  ],
+  "verifiedEn": "walk_regress.mjs in Chromium on the test scene: four poses before and after an edit."
+}

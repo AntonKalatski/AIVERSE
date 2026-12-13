@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiRays.h"
 #include "LumaWeaveSdfGpuDispatch.h"
 namespace aiverse::render::hybrid {
@@ -8,7 +9,7 @@ struct alignas(16) DdgiRayUniforms {
 };
 static_assert(sizeof(DdgiRayUniforms)==48);
 inline std::string ddgiRayKernel(bool metal){
- if(metal)return std::string("#include <metal_stdlib>\nusing namespace metal;\n")+ddgiRaySource(true)+R"S(
+ if(metal)return std::string("#include <metal_stdlib>\nusing namespace metal;\n")+ddgiRaySource(true)+AIVERSE_MSL_SOURCE(R"S(
 struct U {uint4 dims,batch;float4 originSpacing;};
 struct Probe {float4 offset;uint4 metadata;};
 kernel void ddgiRays(device float4* rays [[buffer(0)]],device const Probe* probes [[buffer(1)]],constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
@@ -17,7 +18,7 @@ kernel void ddgiRays(device float4* rays [[buffer(0)]],device const Probe* probe
  rays[i*2u]=float4(ddgiProbePosition(p,u.dims.xyz,u.originSpacing.xyz,u.originSpacing.w,probes[p].offset.xyz),1);
  rays[i*2u+1u]=float4(ddgiDirection(i%u.batch.z,u.batch.z,p,u.batch.w),0);
 }
-)S";
+)S");
  return std::string("#version 450\n")+ddgiRaySource(false)+R"S(
 layout(local_size_x=64) in;
 layout(std430,binding=12) writeonly buffer Rays {vec4 rays[];};

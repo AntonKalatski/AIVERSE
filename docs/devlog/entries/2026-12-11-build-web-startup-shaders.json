@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-11-build-web-startup-shaders",
+  "date": "2026-12-11",
+  "system": "build",
+  "title": "Веб-сборка: выбор прогрева шейдеров и быстрее старт на телефонах",
+  "summary": "В веб-сборке можно выбрать, какие шейдеры моделей готовить до первого кадра: все, только видимые или после первого кадра. На телефонах, где браузер компилирует шейдеры по очереди, игра показывает первый кадр раньше.",
+  "body": [
+    "Настройка packaging.targets.web.shaderWarmup в game.json (all, visible, after-first-frame), флаг aiversebuild --shader-warmup и параметр shaderWarmup у build_start в MCP. В браузерах без KHR_parallel_shader_compile (например, Chrome на Android) модели вне выбранного набора линкуются уже после первого кадра. По умолчанию — all, как раньше.",
+    "Веб-сборка больше не несёт текст Metal-шейдеров, а водные программы NEREID на телефонах собираются после старта и при ошибке переходят на запасной вариант, не задерживая первый кадр."
+  ],
+  "status": "done",
+  "verified": "Linux: проверки настройки, переопределения и неверных значений; веб-клиент собирается с новой настройкой.",
+  "limits": "Время до первого кадра на реальных телефонах с каждым режимом ещё не измерено.",
+  "branch": "main",
+  "commit": "eb1f8dff7",
+  "media": [],
+  "links": [
+    {
+      "title": "Startup loading",
+      "href": "docs/startup-loading.md"
+    }
+  ],
+  "author": "build",
+  "titleEn": "Web build: choose shader warmup and a faster start on phones",
+  "summaryEn": "A web build can choose which model shaders to prepare before the first frame: all, only visible ones, or after the first frame. On phones whose browser compiles shaders one by one, the game shows its first frame sooner.",
+  "bodyEn": [
+    "Setting packaging.targets.web.shaderWarmup in game.json (all, visible, after-first-frame), aiversebuild --shader-warmup and the shaderWarmup parameter of MCP build_start. In browsers without KHR_parallel_shader_compile (such as Chrome on Android) models outside the chosen set link after the first frame. The default is all, as before.",
+    "Web builds no longer carry Metal shader text, and NEREID water programs on phones build after startup and fall back on failure instead of holding the first frame."
+  ],
+  "verifiedEn": "Linux: checks for the setting, the override and invalid values; the web client builds with the new setting.",
+  "limitsEn": "Time to first frame on real phones in each mode is not measured yet."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-generation",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: навигационная сетка строится из геометрии уровня",
+  "summary": "NAV сам строит навигационную сетку из треугольников уровня: вокселизация, фильтры, отступ по размеру агента, регионы и контуры. Двигающиеся препятствия перестраивают только свои тайлы. Весь конвейер повторён на GPU.",
+  "body": [
+    "Уровень разбивается на столбики, в каждом точно вычисляется, где проходит геометрия. Потом убираются места, куда агент не встанет: слишком крутые склоны, низкие потолки, края обрывов и полоса у стен шириной в радиус агента. Под мостом можно ходить, если хватает высоты.",
+    "Из оставшегося собираются регионы и их контуры, а поверх строится обычная навигационная сетка NAV с поиском пути, связями и типами зон. Для агентов разного размера строится своя сетка.",
+    "Ящик, дверь или машина становятся препятствием одной строкой. При его появлении, переносе или удалении пересчитываются только затронутые тайлы, а результат всегда совпадает с полной пересборкой."
+  ],
+  "status": "done",
+  "verified": "Linux: высоты столбиков сверены с перебором на 885 треугольниках; сцена со зданием, пандусом, платформой, мостом и низким потолком даёт ожидаемые проходимые места и пути; 24 случайных изменения препятствий и правка геометрии совпадают с полной пересборкой. GPU-двойник совпадает с CPU слово в слово на Vulkan (lavapipe) и OpenGL ES (llvmpipe): три радиуса агента и четыре частичные перестройки.",
+  "limits": "Metal и Android ещё не проверены. Склейка прямоугольников сетки идёт на CPU. Пустота внутри закрытого ящика считается проходимой, но недостижимой (как в Recast).",
+  "branch": "nav-stage2",
+  "commit": "7ef205e8",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: the navigation mesh is built from level geometry",
+  "summaryEn": "NAV now builds its navigation mesh from level triangles: voxelisation, filters, clearance per agent size, regions and contours. Moving obstacles rebuild only their tiles. The whole pipeline is repeated on the GPU.",
+  "bodyEn": [
+    "The level is split into columns and each column records exactly where geometry is. Places an agent cannot stand are removed: slopes that are too steep, low ceilings, ledge edges and a band along walls as wide as the agent radius. Walking under a bridge works when there is enough headroom.",
+    "The rest is grouped into regions with contours, and the regular NAV navigation mesh is built on top with path search, links and area types. Agents of different sizes get their own mesh.",
+    "A crate, a door or a vehicle becomes an obstacle in one line. Adding, moving or removing it recomputes only the affected tiles, and the result always equals a full rebuild."
+  ],
+  "verifiedEn": "Linux: column heights checked against brute force on 885 triangles; a scene with a building, ramp, platform, bridge and low ceiling gives the expected walkable places and paths; 24 random obstacle changes and a geometry edit equal a full rebuild. The GPU twin equals the CPU word for word on Vulkan (lavapipe) and OpenGL ES (llvmpipe): three agent radii and four partial rebuilds.",
+  "limitsEn": "Metal and Android not checked yet. Rectangle merging runs on the CPU. The hollow inside of a closed box is walkable but unreachable (as in Recast)."
+}

@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "id": "numeric-mode",
+  "owner": "core",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json",
+    "docs/numeric-mode.md",
+    "engine/core/Archive.h",
+    "engine/core/Fixed.cpp",
+    "engine/core/Fixed.h",
+    "engine/core/FixedMath.cpp",
+    "engine/core/FixedMath.h",
+    "engine/core/Hash.h",
+    "engine/core/NumericMode.h",
+    "engine/sim/PersistentEcs.h",
+    "engine/sim/Simulation.cpp",
+    "skills/workflow/aiverse-release-build/SKILL.md",
+    "tests/numeric_mode_test.cpp",
+    "tests/tests.cpp",
+    "tools/numeric/check_numeric_mode.py",
+    "tools/numeric/migrate_to_real.py",
+    "tools/numeric/numeric_mode_debt.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage 1 of a staged migration: engine/core Real/FloatReal/BasicVec2/3, float overloads of core math, CMake AIVERSE_NUMERIC_MODE, debt guard. Protocols, areas, Studio/MCP and aiversebuild plumbing are later stages; the feature is not complete.",
+      "evidence": [
+        "engine/core/Fixed.h",
+        "engine/core/NumericMode.h",
+        "docs/numeric-mode.md"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Owner chose build-time mode per project, float default (2026-12-12). One source, Real = Fixed | FloatReal; Fixed stays available by name for always-deterministic values. No genre code.",
+      "evidence": [
+        "docs/numeric-mode.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Public headers engine/core/Fixed.h (Real, FloatReal, Vec2/Vec3, FxVec*, FloatVec*), engine/core/NumericMode.h, engine/core/FixedMath.h.",
+      "evidence": [
+        "engine/core/NumericMode.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Build skill step 3e asks for the project's mode (owner request). Core math skill update pending.",
+      "evidence": [
+        "skills/workflow/aiverse-release-build/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Planned stage 7: project numeric mode get/set and build_start numericMode.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Planned stage 7: project setting in the Studio Build panel.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No per-entity editable data: the mode is a project build setting.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Save version 15 records the numeric mode (float builds), deterministic builds keep <= 14 and refuse float saves; nested ECS archives inherit the mode; FloatReal codec converts deterministic streams exactly. Test save_numeric_mode_header + Archive round trips in numeric_mode(_float).",
+      "evidence": [
+        "docs/evidence/numeric-mode-stage2b-unit-tests.json",
+        "docs/evidence/numeric-mode-stage2a-linux.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain is involved; graphs consume Real through existing nodes.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No measurement yet; float-mode speedup is to be measured on a migrated area with a stated workload.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC/Clang build of the both-mode test ran in the cloud; Mac quick gate, Windows MSVC, Android, iOS, web not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "No new third-party dependencies; C++20 <bit>/<cmath>.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Headless runner unaffected in the deterministic default; float headless after area migration.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "tests/numeric_mode_test.cpp is the mode-agnostic usage example; docs/numeric-mode.md shows the rules.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Stage 1 at eb811853: both-mode test (GCC det+float with -Werror, Clang portable-mul det), debt guard, and the full aiverse_tests suite in the deterministic build (279625 checks, 0 failed; replays and golden determinism tests unchanged). Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/evidence/numeric-mode-stage1-linux.json",
+        "docs/evidence/numeric-mode-stage1-unit-tests.json",
+        "docs/evidence/numeric-mode-stage1-linux-merged.json",
+        "docs/evidence/numeric-mode-stage2b-unit-tests.json"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "docs/agent-handoffs/numeric-mode-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/numeric-mode-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "docs/numeric-mode.md, rule in docs/agents/contracts/architecture-common.md.",
+      "evidence": [
+        "docs/numeric-mode.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible: no screenshots or web demo.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-release-build"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/numeric-mode-stage1-linux.json",
+    "docs/evidence/numeric-mode-stage1-unit-tests.json",
+    "docs/evidence/numeric-mode-stage1-linux-merged.json",
+    "docs/evidence/numeric-mode-stage2a-linux.json",
+    "docs/evidence/numeric-mode-stage2b-unit-tests.json"
+  ]
+}

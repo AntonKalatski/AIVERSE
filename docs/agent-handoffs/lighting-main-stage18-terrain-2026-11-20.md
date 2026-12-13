@@ -12,9 +12,9 @@ lights removed, lights restored. CPU reference expected radiance is nonzero for
 positive controls. Texture lifetime is drained only after proven GPU idle.
 No renderer/shader/save/default changes in this stage; fixture/CMake only.
 
-Actually executed on KINGSTON (same build/TMPDIR as Stage15):
+Actually executed on BUILD_VOLUME (same build/TMPDIR as Stage15):
 - Built aiverse_hdr_scene and aiverse_hdr_gl, PASS.
-- run-tests.sh --no-build --build-dir <KINGSTON root>/build --filter '^lighting_terrain_gi_'
+- run-tests.sh --no-build --build-dir <BUILD_VOLUME root>/build --filter '^lighting_terrain_gi_'
   2/2 tests PASS, 6/6 RGB on each backend. Report `20261120-143538-92696`.
 - git diff --check PASS. No CI/push/main merge. Mobile/Vulkan GPU NOT RUN.
 

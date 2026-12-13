@@ -116,7 +116,7 @@ No new warnings in any test compile.
 ## UNVERIFIED
 
 - Full CMake build, CTest suite, `aiverse_tests`, headless RTS/FPS matches
-  (owner rule: builds only on KINGSTON).
+  (owner rule: builds only on BUILD_VOLUME).
 - `WorldSceneResourceBridge` runtime behaviour (needs gfx::Device + WorldScene).
 - `tests/render/material_batches.cpp` (real GPU backend) — CPU checks added, NOT RUN.
 - Renderer3D behaviour for findings 7/8 on Metal/Vulkan/GL; GPU-fence
@@ -146,6 +146,6 @@ start); optional follow-up: a separate small test target for it.
 
 ## Next step
 
-Integrator: merge the branch, run on KINGSTON the full build, CTest (labels
+Integrator: merge the branch, run on BUILD_VOLUME the full build, CTest (labels
 for ECS/scene/render policy), and headless matches; optionally add a separate
 test target for default-mode tail reclamation.

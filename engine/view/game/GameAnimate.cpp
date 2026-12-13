@@ -3,6 +3,7 @@
 // and procedural envelopes, clip events, foot IK, animation LOD, corpses that outlive their
 // entity. Presentation only; reads the scene, never the simulation.
 #include "GameView.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/render/AnimationLod.h"
 #include "engine/view/View.h"
 #include "engine/view/AppearanceAuthoringService.h"
@@ -54,12 +55,7 @@ float wrap(float a) {
     return a;
 }
 float yawOf(float3 f) { return std::atan2(-f.z, f.x); }
-uint64_t mix64(uint64_t x) { // splitmix: stable per-object variety (variant, phase, clip pick)
-    x += 0x9e3779b97f4a7c15ull;
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
-    return x ^ (x >> 31);
-}
+uint64_t mix64(uint64_t x) { return splitMix64(x); }   // stable per-object variety (variant, phase, clip pick)
 bool fresh(float age, float dt) { return age <= dt + 1e-4f; }
 } // namespace
 
@@ -137,7 +133,10 @@ void GameView::handleEvents(const GameScene& s) {
 
 GameView::EntityAnim& GameView::stateFor(uint64_t key, const SceneObject& o) {
     EntityAnim& st = anims_[key];
-    if (!st.initialized || st.type != o.modelType()) {
+    int pinned = -1;
+    if (!entityLooks_.empty()) if (auto it = entityLooks_.find(key); it != entityLooks_.end()) pinned = it->second.variant;
+    if (pinned >= 0 && (o.modelType() >= looks_.size() || size_t(pinned) >= looks_[o.modelType()].models.size())) pinned = -1;
+    if (!st.initialized || st.type != o.modelType() || st.forcedChoice != pinned) {
         const TypeLook& L = looks_[o.modelType()];
         const uint64_t h = mix64(key);
         auto resumed=reloadPlayback_.find(key);
@@ -157,6 +156,8 @@ GameView::EntityAnim& GameView::stateFor(uint64_t key, const SceneObject& o) {
         if(compatibleReload && resumed->second.choice>=0 &&
            size_t(resumed->second.choice)<L.models.size())
             st.choice=resumed->second.choice;
+        if(pinned>=0)st.choice=pinned;   // LivePatch entity look
+        st.forcedChoice=pinned;
         st.anim.setModel(L.models[size_t(st.choice)].model);
         st.graph.reset(L.models[size_t(st.choice)].graph);
         st.yaw = yawOf(o.facing);
@@ -336,13 +337,13 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
         if (found != fx_->animations.end()) control = &found->second;
     }
     float locomotionSpeed = -1.f;
-    float kingstonStride = 1.f;
+    float strideScale = 1.f;
     if (control) {
         const auto& values = control->parameters.values;
         auto locomotion = values.find("locomotionSpeed");
         if (locomotion != values.end()) locomotionSpeed = locomotion->second;
         auto stride = values.find("strideScale");
-        if (stride != values.end()) kingstonStride = std::clamp(stride->second, .7f, 1.f);
+        if (stride != values.end()) strideScale = std::clamp(stride->second, .7f, 1.f);
     }
     if (locomotionSpeed >= 0.f) st.speed = locomotionSpeed;
     const bool moving = !st.dead && (locomotionSpeed >= 0.f ? st.speed > .015f : (o.moving || st.speed > .15f));
@@ -520,9 +521,9 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
                     if (A.clip(0) != a.clip) { Animator::Play p; p.fade = cs.fade; A.play(0, a.clip, p); }
                     A.setBlend(0, b.clip, w);
                     const float ref = a.speed + (b.speed - a.speed) * w;
-                    A.setSpeed(0, cs.speed / kingstonStride * (locomotionSpeed >= 0.f ? std::max(0.f, st.speed / std::max(ref, 1e-3f)) : std::clamp(st.speed / std::max(ref, 1e-3f), 0.3f, 2.5f)));
+                    A.setSpeed(0, cs.speed / strideScale * (locomotionSpeed >= 0.f ? std::max(0.f, st.speed / std::max(ref, 1e-3f)) : std::clamp(st.speed / std::max(ref, 1e-3f), 0.3f, 2.5f)));
                 } else if (cs.speedRef > 0) {
-                    A.setSpeed(0, cs.speed / kingstonStride * (locomotionSpeed >= 0.f ? std::max(0.f, st.speed / cs.speedRef) : std::clamp(st.speed / cs.speedRef, 0.3f, 2.5f)));
+                    A.setSpeed(0, cs.speed / strideScale * (locomotionSpeed >= 0.f ? std::max(0.f, st.speed / cs.speedRef) : std::clamp(st.speed / cs.speedRef, 0.3f, 2.5f)));
                 }
             } else {
                 A.setBlend(0, -1, 0);
@@ -532,15 +533,15 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
             const AdditiveSpec& ad = ch.additive[i];
             A.setAdditive(int(i), ad.clip, (ad.when == 0 || (state & ad.when)) ? ad.weight : 0.0f);
         }
-        // Game-provided weapon intent is read-only presentation, before pose evaluation.
-        if(control&&!st.dead){
+        // Game-provided weapon intent is read-only presentation, before pose evaluation: the "weaponClipSet"
+        // parameter picks a suffix of the look's "weaponClipSets"; clips are Hold<suffix>, Aim<suffix>, Shoot<suffix>.
+        if(control&&!st.dead&&!ch.weaponClipSets.empty()){
             auto parameter=[&](const char* name,float fallback){auto it=control->parameters.values.find(name);return it==control->parameters.values.end()?fallback:it->second;};
-            int weapon=int(parameter("kingstonWeapon",-1));
-            if(weapon>=0&&weapon<4){
-                const char* suffix[]={"Pistol","Smg","Shotgun","Rocket"};
-                const bool aiming=parameter("kingstonAiming",0)>0;
+            int weapon=int(parameter("weaponClipSet",-1));
+            if(weapon>=0&&size_t(weapon)<ch.weaponClipSets.size()){
+                const bool aiming=parameter("weaponAiming",0)>0;
                 const bool shooting=st.eventAge[kProcEvAttack]<.22f;
-                std::string clipName=std::string(shooting?"Shoot":aiming?"Aim":"Hold")+suffix[weapon];
+                std::string clipName=std::string(shooting?"Shoot":aiming?"Aim":"Hold")+ch.weaponClipSets[size_t(weapon)];
                 int clip=m.findClip(clipName);
                 if(clip>=0){Animator::Play spec;spec.loop=!shooting;spec.fade=.12f;spec.restart=shooting&&fresh(st.eventAge[kProcEvAttack],dt);
                     A.play(1,clip,spec);A.setMask(1,m.findNode("Spine"));}
@@ -553,7 +554,7 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
         bindPose(m, st.pose);
     }
 
-    // Kingston weapon overlay follows the selected arsenal item, including fists.
+    // weapon overlay follows the selected arsenal item, including fists.
     if(!st.dead&&!st.pose.empty())for(const auto&wp:ch.weaponPoses)if(wp.weapon==o.heldWeapon){
         int clip=o.weaponAim&&wp.aim>=0?wp.aim:wp.hold;float age=0;
         if(wp.attack>=0&&st.eventAge[kProcEvAttack]<m.clips[wp.attack].duration){clip=wp.attack;age=st.eventAge[kProcEvAttack];}
@@ -601,10 +602,10 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
         applyProcedural(ch.procs, in, st.rt, ch.needsPose && updatePose ? st.pose : none, st.objXf);
     }
     if (ch.needsPose && updatePose) {
-        // Kingston corner stride: shorten leg excursion without slowing the actor.
+        // corner stride: shorten leg excursion without slowing the actor.
         // The animation entry was already resolved above; reuse the same
         // stride override for pose correction rather than searching again.
-        const float stride = kingstonStride;
+        const float stride = strideScale;
         if(moving&&stride<1.f)for(const auto&leg:ch.legs)for(int node:{leg.hip,leg.knee})st.pose[node].r=slerp(m.nodes[node].r,st.pose[node].r,stride);
         if(!st.genericViewPose)
             worldMatrices(m, st.pose, st.world);
@@ -634,4 +635,42 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
     }
 }
 
+} // namespace aiverse::game
+
+namespace aiverse::game {
+// LivePatch entity look (Stage 40): GameView.h.
+bool GameView::setEntityLook(uint64_t entity, uint16_t entityType, const std::optional<EntityLook>& look) {
+    if (!look) { entityLooks_.erase(entity); entityMaterials_.erase(entity); return true; }
+    if (!look->materials.empty()) {
+        const auto names = materialLibraryNames();
+        for (const auto& [slot, name] : look->materials) {
+            (void)slot;
+            if (std::find(names.begin(), names.end(), name) == names.end()) return false;
+        }
+    }
+    const int shown = look->type >= 0 ? look->type : int(entityType);
+    if (!rules_ || shown < 0 || size_t(shown) >= rules_->types.size() || !typeLoaded(uint16_t(shown))) return false;
+    if (size_t(shown) >= looks_.size()) return false;
+    if (look->variant >= 0 && size_t(look->variant) >= looks_[size_t(shown)].models.size()) return false;
+    for (float s : {look->scale.x, look->scale.y, look->scale.z}) if (!(s >= 0.05f && s <= 20.f)) return false;
+    if (look->type >= 0 && rules_->types[size_t(shown)].structure != rules_->types[entityType].structure) return false;
+    entityLooks_[entity] = *look;
+    entityMaterials_.erase(entity);   // rebuilt for the drawn choice on the next draw
+    return true;
+}
+
+void GameView::applyEntityLooks(GameScene& scene) const {
+    if (entityLooks_.empty()) return;
+    for (auto& o : scene.objects) {
+        if (!o.entity.valid()) continue;
+        auto it = entityLooks_.find(o.entity.packed());
+        if (it == entityLooks_.end()) continue;
+        const EntityLook& l = it->second;
+        if (l.type >= 0 && size_t(l.type) < looks_.size() && typeLoaded(uint16_t(l.type))) o.upgradeType = uint16_t(l.type);
+        if (l.scale.x != 1.f || l.scale.y != 1.f || l.scale.z != 1.f) {
+            if (!o.posed) { o.posed = true; o.poseScale = {1, 1, 1}; }
+            o.poseScale = {o.poseScale.x * l.scale.x, o.poseScale.y * l.scale.y, o.poseScale.z * l.scale.z};
+        }
+    }
+}
 } // namespace aiverse::game

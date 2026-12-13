@@ -1,0 +1,30 @@
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+      Start 368: model_inspector
+ 1/12 Test #368: model_inspector ..................   Passed    0.07 sec
+      Start 370: model_inspector_mcp
+ 2/12 Test #370: model_inspector_mcp ..............   Passed    0.28 sec
+      Start 374: modeling_volume_fields
+ 3/12 Test #374: modeling_volume_fields ...........   Passed    9.30 sec
+      Start 375: modeling_mesh_ops
+ 4/12 Test #375: modeling_mesh_ops ................   Passed    0.52 sec
+      Start 376: modeling_parts
+ 5/12 Test #376: modeling_parts ...................   Passed    0.02 sec
+      Start 377: modeling_script
+ 6/12 Test #377: modeling_script ..................   Passed    0.59 sec
+      Start 378: modeling_surface
+ 7/12 Test #378: modeling_surface .................   Passed    0.11 sec
+      Start 379: modeling_authoring
+ 8/12 Test #379: modeling_authoring ...............   Passed    0.19 sec
+      Start 380: modeling_volume_csg
+ 9/12 Test #380: modeling_volume_csg ..............   Passed    0.26 sec
+      Start 381: modeling_forma
+10/12 Test #381: modeling_forma ...................   Passed    0.16 sec
+      Start 383: surface_proxy
+11/12 Test #383: surface_proxy ....................   Passed    0.11 sec
+      Start 410: compute_twin_catalog
+12/12 Test #410: compute_twin_catalog .............   Passed    0.30 sec
+
+100% tests passed, 0 tests failed out of 12
+
+Total Test time (real) =  11.94 sec

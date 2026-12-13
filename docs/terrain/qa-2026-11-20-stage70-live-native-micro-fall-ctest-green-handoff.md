@@ -18,7 +18,7 @@ and pasted the following unabridged relevant result:
 
 ```text
 [100%] Built target aiverse_physis_terraweave_fall_bridge_test
-Test project /Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa/build/terraweave-main-acceptance
+Test project $HOME/Projects/AIVERSE-terraweave-stage70-local-qa/build/terraweave-main-acceptance
 Start 148: physis_terraweave_fall_bridge
 1/1 Test #148: physis_terraweave_fall_bridge .... Passed 0.83 sec
 100% tests passed, 0 tests failed out of 1

@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "a=/Volumes/KINGSTON/AIVERSE-builds/terra-clipmap-activation-dec02; cmake --build \"$a/build\" --target aiverse_terraweave_mixed_luma_scene_metal_test --parallel 8; \"$a/build/aiverse_terraweave_mixed_luma_scene_metal_test\" --require-device"
+    "a=$BUILD_VOLUME/AIVERSE-builds/terra-clipmap-activation-dec02; cmake --build \"$a/build\" --target aiverse_terraweave_mixed_luma_scene_metal_test --parallel 8; \"$a/build/aiverse_terraweave_mixed_luma_scene_metal_test\" --require-device"
   ],
   "exit_code": 0,
   "log": "docs/evidence/terrain-clipmap-native-scene-activation-dec02.log.txt",

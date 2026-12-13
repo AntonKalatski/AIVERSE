@@ -1,0 +1,44 @@
+frame transparent=0 resize, UVs, coverage, one cached draw PASS
+frame transparent=1 resize, UVs, coverage, one cached draw PASS
+button transparent=0 resize, UVs, coverage, one cached draw PASS
+candy 1x: 19 RmlUi decorator draws
+candy 2x: 19 RmlUi decorator draws
+pixel 1x: 19 RmlUi decorator draws
+pixel 2x: 19 RmlUi decorator draws
+relic 1x: 19 RmlUi decorator draws
+relic 2x: 19 RmlUi decorator draws
+neon 1x: 19 RmlUi decorator draws
+neon 2x: 19 RmlUi decorator draws
+Auto: 9 distinct alpha masks at one accent, exact seed replay and scale stability
+auto expanded: 59 distinct RmlUi draws, basic cells preserved
+candy expanded: 59 distinct RmlUi draws, basic cells preserved
+neon expanded: 59 distinct RmlUi draws, basic cells preserved
+relic expanded: 59 distinct RmlUi draws, basic cells preserved
+pixel expanded: 59 distinct RmlUi draws, basic cells preserved
+modern expanded: 59 distinct RmlUi draws, basic cells preserved
+flat expanded: 59 distinct RmlUi draws, basic cells preserved
+illustrated expanded: 59 distinct RmlUi draws, basic cells preserved
+100 unique designs, gallery matches atlas across 20 families
+PASS automatic preview and exact seed replay across independent MCP processes
+PASS illustrated 50-resource export and expanded option type checks
+PASS modular frame preview, 17 part PNGs, exact export and option validation
+PASS mixed button modes, 9 part PNGs, patch export and checkbox exclusion
+PASS sprite preview, saved bytes, reopen, duplicate and invalid input checks
+Studio UI sprites PASS
+0 error(s), 0 warning(s)
+PASS ten UI previews, unique accents, selection and overwrite protection
+PASS ten UI previews, unique accents, selection and overwrite protection
+0 error(s), 0 warning(s)
+Validated 331 skills, 25 intents and isolated library mappings
+239 entries, 0 errors
+compute_twin_catalog: OK, 173 algorithms (55 bit-exact, 53 tolerance/conservative, 65 exempt), 39 support headers
+100% tests passed, 0 tests failed out of 3
+PASS live MCP registry for ui-sprites
+PASS constructor links in generated system page and devblog
+Agent contract routing: 0 error(s)
+layer edges by debt id: {}
+engine tier inversions: 72 (debt 72)
+layers: OK
+genre registry: 49 areas, {'core': 13, 'partial': 35, 'planned': 1}
+[metal-assets] libraries=0 sourceMisses=21 pipelines=59 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+PASS Metal four modes, pixel-identical full client capture from comparison screen

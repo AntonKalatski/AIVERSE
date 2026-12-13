@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfGpuGenerate.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) SdfGpuPlanetParams {
@@ -45,7 +46,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+sdfPlanetBody+"}";
 }
 inline std::string sdfPlanetMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -54,6 +55,6 @@ kernel void generateSdfPlanet(const device float* heights [[buffer(0)]],
  device float2* outputValues [[buffer(1)]],constant Params& u [[buffer(8)]],
  uint i [[thread_position_in_grid]]){
  float4 originVoxel=u.originVoxel,settings=u.settings;uint4 counts=u.counts;
-)S")+sdfPlanetBody+"}";
+)S"))+sdfPlanetBody+"}";
 }
 }

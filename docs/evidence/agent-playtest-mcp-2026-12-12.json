@@ -1,0 +1,12 @@
+{
+  "sha": "8dcaec1caa2241df995bf04d4bd7f07e48ac2dab",
+  "argv": [
+    "python3",
+    "tests/playtest_mcp.py",
+    "build/rel/aiversemcp",
+    "."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/agent-playtest-mcp-2026-12-12.log.txt",
+  "sha256": "d1cd44378c145c8be21706e3c9c027751478738d2e563cc84efc433d5e08b98b"
+}

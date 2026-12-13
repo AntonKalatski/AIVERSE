@@ -1,9 +1,10 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiScroll.h"
 #include "LumaWeaveDdgiIrradianceDispatch.h"
 namespace aiverse::render::hybrid {
 inline std::string ddgiScrollSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct U {uint4 extent,tile;};
@@ -14,7 +15,7 @@ kernel void ddgiScroll(texture2d<float,access::write> dst [[texture(0)]],
 #define V4 float4
 #define LOAD(p) src.read(p)
 #define STORE(p,v) dst.write(v,p)
-)S":R"S(#version 450
+)S"):R"S(#version 450
 layout(local_size_x=64) in;
 layout(binding=0,rgba16f) writeonly uniform image2D dst;
 layout(binding=4) uniform sampler2D src;

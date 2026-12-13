@@ -1,5 +1,5 @@
 #pragma once
-// Genre-neutral ECS stair route motor. All displacement is explicitly
+// Game-independent ECS stair route motor. All displacement is explicitly
 // authorized by the EXISTING game physics/motor collision sweep callback.
 // No invented physics world, NavMesh portal, or automatic teleport.
 #include "engine/buildings/BuildingNavMeshBridge.h"

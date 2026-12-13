@@ -1,5 +1,5 @@
 // AIVERSE LENS: CPU-only camera scheduling, stable ECS entity identities and
-// render-target dependency ordering. No RHI resources, GPU state or genre logic.
+// render-target dependency ordering. No RHI resources, GPU state or game-specific logic.
 // One scheduler instance is owned by one presentation World; call reset() when
 // replacing a World at the same address, after load, or after rollback.
 #pragma once

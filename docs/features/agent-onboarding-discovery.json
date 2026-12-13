@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "id": "agent-onboarding-discovery",
+  "owner": "agents",
+  "changed_paths": [
+    "AGENTS.md",
+    "README.de.md",
+    "README.es.md",
+    "README.fr.md",
+    "README.ja.md",
+    "README.ko.md",
+    "README.md",
+    "README.pt-BR.md",
+    "README.ru.md",
+    "README.zh-CN.md",
+    "apps/editor/core/PackageOps.cpp",
+    "docs/agent-handoffs/agent-onboarding-discovery-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/templates/project-AGENTS.md",
+    "docs/agents/using-aiverse.md",
+    "docs/devlog/systems.json",
+    "docs/features/agent-onboarding-discovery.json",
+    "docs/wall-authoring.md",
+    "skills/visuals/aiverse-macro/SKILL.md",
+    "skills/visuals/aiverse-prisma/SKILL.md",
+    "skills/visuals/aiverse-prisma/references/shadows-ao-webgl2.md",
+    "skills/workflow/aiverse-orchestrator/SKILL.md",
+    "skills/world/aiverse-building-gen/SKILL.md",
+    "tests/skills/catalog_test.py",
+    "tools/agents/consumer_check.py",
+    "tools/skills/catalog.py",
+    "tools/skills/intents.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Consumer entry doc, project AGENTS template, consumer_check.py, intent glossary in catalog search, MCP skill_intent/skill_search/skill_read, PRISMA shadows/AO/WebGL2 reference, close-up wall guide.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No second skill index: intents.json only maps wordings to existing catalog ids and docs; MCP ops reuse catalog.py and skills/catalog.json.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "MCP-facing only; catalog.py intent / --json.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Orchestrator, PRISMA, building-gen and MACRO skills link the new guides.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "skill_intent, skill_search, skill_read in apps/editor/core/PackageOps.cpp.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "The change introduces no new performance surface.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "The change introduces no new platforms surface.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Routing example in using-aiverse.md; worked wall examples.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "catalog_test.py passes with the intent block; aiversemcp end-to-end stdio calls of skill_intent, skill_search and skill_read succeed (see the handoff). No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "using-aiverse.md, wall-authoring.md, PRISMA reference, README entries.",
+      "evidence": [
+        "docs/agent-handoffs/agent-onboarding-discovery-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-orchestrator",
+      "aiverse-prisma",
+      "aiverse-macro",
+      "aiverse-building-gen"
+    ],
+    "mcp_tools": [
+      "skill_intent",
+      "skill_search",
+      "skill_read"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

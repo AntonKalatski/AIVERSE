@@ -1,4 +1,4 @@
-// agent-mech stage 4, field battles (Total War, Close Combat): morale with flank / rear hits, deaths nearby and
+// agent-mech stage 4, field battles: morale with flank / rear hits, deaths nearby and
 // generals; wavering and rout (routing units flee and do not fight until they rally); fatigue from running and
 // fighting; charge bonus after a run-up; supply lines (units away from own depots lose hp and are slower).
 #include "Internal.h"

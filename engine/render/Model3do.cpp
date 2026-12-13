@@ -5,7 +5,7 @@
 // node-local space, so the engine's procedural animation (aim, recoil, spin) moves the pieces the
 // way TA's COB scripts did. There is no skeletal animation in the format: no clips.
 //
-// Axes: TA is Y up with Z mirrored relative to the engine (Spring RTS reads it the same way), so
+// Axes: TA is Y up with Z mirrored relative to the engine (Spring reads it the same way), so
 // positions are (x, y, -z) / 65536 (16.16 fixed point, native TA scale). The mirror makes TA's
 // clockwise polygons counter-clockwise; polygons are fan-triangulated, flat shaded and one-sided.
 // Skipped: the root's selection primitive, points and lines (< 3 vertices), and duplicate faces

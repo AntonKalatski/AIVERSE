@@ -1,0 +1,9 @@
+voice_core: all checks passed
+voice_net: all checks passed
+through the server (5% datagram loss, 20+-10 ms): B decoded 133 frames from client 1 (A is 1); relay forwarded 131
+standalone relay (wifi preset): team channel: bob 118 frames (from 1, alice is 1), dave (other team) 0, carol (other room) 0
+standalone relay: all channel: bob 75, dave 71, carol 0
+lua error: [string "voice.setChannel(3 + 4)"]:1: bad argument #1 to 'setChannel' (expected "all", "team", "proximity", "direct" or a custom channel 16..255)
+lua error: [string "voice.setMode('loud')"]:1: bad argument #1 to 'setMode' (expected "open", "ptt" or "muted")
+lua: voice.* table OK
+voice_chat: all checks passed

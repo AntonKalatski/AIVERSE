@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^physis_mcp$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-physis-mcp.log.txt",
-  "sha256": "11be3268b92b677d4fdc1cd4234526bfb8e461845f2ed33405d9929b085ed134"
+  "sha256": "320d0abf7e933301c47203e65b6ef4ddb0ebfba8bd172a5619412f9628316668"
 }

@@ -1,0 +1,4 @@
+motion_director_core: OK
+numeric mode debt: ok (421 files, 3584 uses of the fixed-point representation left)
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+Agent contract routing: 0 error(s)

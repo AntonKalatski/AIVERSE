@@ -1,4 +1,4 @@
-AIVERSE tests | commit=697e3c0e2 | build=/Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests | report=/Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/all-tests/test-reports/20261125-133453-21917
+AIVERSE tests | commit=697e3c0e2 | build=$BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests | report=$BUILD_VOLUME/AIVERSE-builds/render-seven-integration/all-tests/test-reports/20261125-133453-21917
   1/587 Test #574: studio_bridge ...................................   Passed    0.19 sec
   2/587 Test #575: studio_material_schema ..........................   Passed    0.20 sec
  21/587 Test #585: studio_session ..................................   Passed    7.13 sec

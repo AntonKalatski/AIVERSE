@@ -10,7 +10,7 @@ namespace aiverse::platform::enhanced_presets {
 namespace ei = aiverse::lib::gameplay::inputflow;
 namespace ecfg = aiverse::platform::enhanced_config;
 
-inline ecfg::Asset fpsReference() {
+inline ecfg::Asset characterReference() {
     ecfg::Asset result;
         using namespace ei;
         using K=platform::Key;
@@ -27,7 +27,7 @@ inline ecfg::Asset fpsReference() {
                                  "LockOn","Prone","ShowInventory","Frag","Smoke","Flash","Heal",
                                  "Interact","Drop","Plant","Vault","Buy","Weapon1","Weapon2",
                                  "Weapon3","Weapon4","Attach1","Attach2","Attach3","Dash","Grapple","Glide"}) define(name);
-        MappingContext fpsContext{"FPS"};
+        MappingContext fpsContext{"Character"};
         fpsContext.bind("Move",key(K::W),{Modifier::swapXY()});
         fpsContext.bind("Move",key(K::S),{Modifier::swapXY(),Modifier::negate()});
         fpsContext.bind("Move",key(K::A),{Modifier::negate()});
@@ -77,11 +77,11 @@ inline ecfg::Asset fpsReference() {
     return result;
 }
 
-inline ecfg::Asset rtsReference() {
+inline ecfg::Asset unitsReference() {
     ecfg::Asset result;
     for(const char* action: {"AttackMove","Patrol","Repair","Reclaim","Stop","Hold","FocusCamera","Move"})
         result.actions.push_back({action,ei::ValueType::Boolean});
-    ei::MappingContext gameplay{"RTS.Gameplay"};
+    ei::MappingContext gameplay{"Units.Gameplay"};
     const auto bind=[&](const char* action,Key key) {
         gameplay.bind(action,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
     };
@@ -96,12 +96,12 @@ inline ecfg::Asset rtsReference() {
     std::uint64_t id=1;
     for(auto& mapping:gameplay.mappings) mapping.id=id++;
     result.contexts.push_back({std::move(gameplay),0,true});
-    // Keep published RTS.Gameplay mapping IDs unchanged. Non-consuming camera
+    // Keep published Units.Gameplay mapping IDs unchanged. Non-consuming camera
     // bindings live in their own higher-ordered context so A/P/R/E/S/H hotkeys
     // still fire, while WASD/arrows can be rebound independently.
     result.actions.push_back({"CameraPan",ei::ValueType::Axis2D});
     result.actions.push_back({"IdleCameraPan",ei::ValueType::Axis2D});
-    ei::MappingContext camera{"RTS.Camera"};
+    ei::MappingContext camera{"Units.Camera"};
     const auto cameraBind=[&](const char* action,Key key,
                               std::vector<ei::Modifier> mods={}) {
         camera.bind(action,{ei::Device::Keyboard,int(key)},std::move(mods),{},false);
@@ -120,7 +120,7 @@ inline ecfg::Asset rtsReference() {
     result.actions.push_back({"Select",ei::ValueType::Boolean});
     result.actions.push_back({"Command",ei::ValueType::Boolean});
     result.actions.push_back({"CameraZoom",ei::ValueType::Axis1D});
-    ei::MappingContext pointer{"RTS.Pointer"};
+    ei::MappingContext pointer{"Units.Pointer"};
     pointer.bind("Select",{ei::Device::MouseButton,0},{},{ei::Trigger::pressed()},false);
     pointer.bind("Command",{ei::Device::MouseButton,1},{},{ei::Trigger::pressed()},false);
     pointer.bind("CameraZoom",{ei::Device::MouseWheel,1},{},{},false);
@@ -128,8 +128,8 @@ inline ecfg::Asset rtsReference() {
     for(auto& mapping:pointer.mappings) mapping.id=id++;
     result.contexts.push_back({std::move(pointer),0,true});
 
-    // Disabled in regular RTS. The client enables this context only for
-    // top-down possession, keeping every existing RTS mapping ID stable.
+    // Disabled in regular unit control. The client enables this context only for
+    // top-down possession, keeping every existing mapping ID stable.
     result.actions.push_back({"TopDownMove",ei::ValueType::Axis2D});
     result.actions.push_back({"TopDownFire",ei::ValueType::Boolean});
     result.actions.push_back({"TopDownAim",ei::ValueType::Boolean});
@@ -138,7 +138,7 @@ inline ecfg::Asset rtsReference() {
     result.actions.push_back({"TopDownWeaponPrev",ei::ValueType::Boolean});
     for(int slot=1;slot<=9;++slot)
         result.actions.push_back({"TopDownWeapon"+std::to_string(slot),ei::ValueType::Boolean});
-    ei::MappingContext topdown{"RTS.TopDown"};
+    ei::MappingContext topdown{"Units.DirectControl"};
     const auto move=[&](Key key,std::vector<ei::Modifier> mods) {
         topdown.bind("TopDownMove",{ei::Device::Keyboard,int(key)},std::move(mods),{},false);
     };
@@ -171,7 +171,7 @@ inline ecfg::Asset rtsReference() {
     result.actions.push_back({"CameraTouchPan",ei::ValueType::Axis2D});
     result.actions.push_back({"CameraPinch",ei::ValueType::Axis1D});
     result.actions.push_back({"CameraTwist",ei::ValueType::Axis1D});
-    ei::MappingContext gestures{"RTS.Gestures"};
+    ei::MappingContext gestures{"Units.Gestures"};
     gestures.bind("CameraTouchDrag",{ei::Device::Touch,1,0},{},{},false);
     gestures.bind("CameraTouchDrag",{ei::Device::Touch,2,0},
                   {ei::Modifier::swapXY()},{},false);
@@ -184,12 +184,12 @@ inline ecfg::Asset rtsReference() {
     for(auto& mapping:gestures.mappings)mapping.id=id++;
     result.contexts.push_back({std::move(gestures),0,true});
 
-    // The orbital camera and direct-control RTS hero need distinct contexts,
-    // not genre-dependent branches in the Enhanced Input core.
+    // The orbital camera and directly controlled hero need distinct contexts,
+    // not game-dependent branches in the Enhanced Input core.
     result.actions.push_back({"PlanetRotate",ei::ValueType::Axis1D});
     result.actions.push_back({"PlanetPitch",ei::ValueType::Axis1D});
     result.actions.push_back({"PlanetNextBody",ei::ValueType::Boolean});
-    ei::MappingContext planet{"RTS.Planet"};
+    ei::MappingContext planet{"Units.Planet"};
     planet.bind("PlanetRotate",{ei::Device::Keyboard,int(Key::Q)},{},{},false);
     planet.bind("PlanetRotate",{ei::Device::Keyboard,int(Key::E)},
                 {ei::Modifier::negate()},{},false);
@@ -205,7 +205,7 @@ inline ecfg::Asset rtsReference() {
     result.actions.push_back({"PossessedMove",ei::ValueType::Axis2D});
     result.actions.push_back({"PossessedFire",ei::ValueType::Boolean});
     result.actions.push_back({"PossessedWalk",ei::ValueType::Boolean});
-    ei::MappingContext possessed{"RTS.Possession"};
+    ei::MappingContext possessed{"Units.Possession"};
     const auto steer=[&](Key key,std::vector<ei::Modifier> modifiers) {
         possessed.bind("PossessedMove",{ei::Device::Keyboard,int(key)},
                        std::move(modifiers),{},false);
@@ -222,4 +222,57 @@ inline ecfg::Asset rtsReference() {
     result.contexts.push_back({std::move(possessed),100,false});
     return result;
 }
+// XR reference layout (InputFlow Stage 68): controller and bare-hand bindings share the same actions. Pinch and
+// grab come from tracked hands or from trigger/grip, so every binding works with both.
+inline ecfg::Asset xrReference() {
+    ecfg::Asset result;
+    using namespace ei;
+    const auto button=[](XrButton b,XrHand h){return xrButton(b,h);};
+    const auto axis=[](XrAxis a,XrHand h){return xrAxis(a,h);};
+    constexpr XrHand L=XrHand::Left, R=XrHand::Right;
+    result.actions.push_back({"Move",ValueType::Axis2D});
+    result.actions.push_back({"Turn",ValueType::Axis1D});
+    result.actions.push_back({"TeleportAim",ValueType::Boolean});
+    MappingContext locomotion{"XR.Locomotion"};
+    locomotion.bind("Move",axis(XrAxis::ThumbstickX,L),{Modifier::deadZone(0.15f)});
+    locomotion.bind("Move",axis(XrAxis::ThumbstickY,L),{Modifier::deadZone(0.15f),Modifier::swapXY()});
+    locomotion.bind("Turn",axis(XrAxis::ThumbstickX,R),{Modifier::deadZone(0.5f)});
+    locomotion.bind("TeleportAim",axis(XrAxis::ThumbstickY,R),{Modifier::deadZone(0.6f)});
+    locomotion.bind("TeleportAim",button(XrButton::Point,R));
+    std::uint64_t id=1;
+    for(auto& mapping:locomotion.mappings) mapping.id=id++;
+    result.contexts.push_back({std::move(locomotion),0,true});
+
+    for(const char* name : {"GrabLeft","GrabRight","UseLeft","UseRight","Menu","PrimaryRight","SecondaryRight","PrimaryLeft","SecondaryLeft"})
+        result.actions.push_back({name,ValueType::Boolean});
+    result.actions.push_back({"UseLeftAmount",ValueType::Axis1D});
+    result.actions.push_back({"UseRightAmount",ValueType::Axis1D});
+    MappingContext interaction{"XR.Interaction"};
+    interaction.bind("GrabLeft",button(XrButton::Grab,L));
+    interaction.bind("GrabRight",button(XrButton::Grab,R));
+    interaction.bind("UseLeft",button(XrButton::Trigger,L),{},{Trigger::pressed()});
+    interaction.bind("UseRight",button(XrButton::Trigger,R),{},{Trigger::pressed()});
+    interaction.bind("UseLeftAmount",axis(XrAxis::Trigger,L),{},{},false);
+    interaction.bind("UseRightAmount",axis(XrAxis::Trigger,R),{},{},false);
+    interaction.bind("Menu",button(XrButton::Menu,L),{},{Trigger::pressed()});
+    interaction.bind("PrimaryRight",button(XrButton::Primary,R),{},{Trigger::pressed()});
+    interaction.bind("SecondaryRight",button(XrButton::Secondary,R),{},{Trigger::pressed()});
+    interaction.bind("PrimaryLeft",button(XrButton::Primary,L),{},{Trigger::pressed()});
+    interaction.bind("SecondaryLeft",button(XrButton::Secondary,L),{},{Trigger::pressed()});
+    id=1;
+    for(auto& mapping:interaction.mappings) mapping.id=id++;
+    result.contexts.push_back({std::move(interaction),0,true});
+
+    // In-world UI: higher priority while a panel is pointed at; non-consuming pinch keeps grab/use readable.
+    result.actions.push_back({"UiSelectLeft",ValueType::Boolean});
+    result.actions.push_back({"UiSelectRight",ValueType::Boolean});
+    MappingContext ui{"XR.UI"};
+    ui.bind("UiSelectLeft",button(XrButton::Pinch,L),{},{},false);
+    ui.bind("UiSelectRight",button(XrButton::Pinch,R),{},{},false);
+    id=1;
+    for(auto& mapping:ui.mappings) mapping.id=id++;
+    result.contexts.push_back({std::move(ui),10,false});
+    return result;
+}
+
 } // namespace aiverse::platform::enhanced_presets

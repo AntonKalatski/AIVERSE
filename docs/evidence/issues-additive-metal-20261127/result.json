@@ -3,8 +3,8 @@
   "tested_tree": "66844e3db",
   "backend": "Metal",
   "host": "macOS 15.6; x86-64 translated (Rosetta)",
-  "command": "AIVERSE_ADDITIVE_CAPTURE=<KINGSTON>/captures/additive-geometry2 ./run-tests.sh --quick --no-build --build-dir <KINGSTON> --filter ^additive_blend_frame$",
-  "report": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-095645-22511",
+  "command": "AIVERSE_ADDITIVE_CAPTURE=<BUILD_VOLUME>/captures/additive-geometry2 ./run-tests.sh --quick --no-build --build-dir <BUILD_VOLUME> --filter ^additive_blend_frame$",
+  "report": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-095645-22511",
   "pipeline_failures": 0,
   "cases": [
     {

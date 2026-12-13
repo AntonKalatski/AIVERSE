@@ -129,7 +129,7 @@ void GameCore::mechTacticsDeath(Simulation& sim, Entity e) {
     for (uint16_t x : km.infect) if (x != kNoType) { into = x; break; }
     if (into == kNoType) return;
     const uint8_t owner = w.get<Owner>(killer).player;
-    if (t.structure) {   // an overrun building spawns infected (They Are Billions)
+    if (t.structure) {   // an overrun building spawns infected
         for (int k = 0; k < t.mech.infectCount; ++k)
             spawn(sim, t.mech.infectSpawn, owner, p + Vec3{Fixed::fromRatio(k % 3 - 1, 2), Fixed{}, Fixed::fromRatio(k / 3 - 1, 2)});
     } else {

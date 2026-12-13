@@ -1,7 +1,7 @@
 {
   "source": "32c2c3e04",
   "backend": "native WKWebView",
-  "project": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/project-data-ui-20261127",
+  "project": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/project-data-ui-20261127",
   "observed": [
     "Command palette opens Project Data",
     "Loaded audio.json; changed repeatSelect.count from 3 to 4",

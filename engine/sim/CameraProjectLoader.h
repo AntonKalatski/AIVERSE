@@ -1,4 +1,4 @@
-// AIVERSE LENS: reusable, genre-independent startup loader for cameras.json.
+// AIVERSE LENS: reusable, game-independent startup loader for cameras.json.
 // The application owns World and SceneHierarchy and explicitly calls this at
 // a safe initialization point. No implicit mutation of gameplay camera state.
 #pragma once

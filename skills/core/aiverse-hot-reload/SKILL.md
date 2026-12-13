@@ -95,6 +95,10 @@ Keep original shared group plus at most four private generations. Route births t
 Treat original plus retained private program groups as one source appearance owner. Preflight each published group and its bounded tint table before changing the source revision. Apply the same generation-safe token and RGBA to all groups, acknowledge every required draw (or explicitly published empty stream) in the same frame, never accumulate receipts across frames. Accepted tint follows future compatible program successors. Keep size=1, no particle/VM mutation. See LivePatch Stage 21; native acceptance/catalog verification pending.
 
 
+### Entity effects layer (fx-entities)
+Use Kind Effect target fx-entities with {version, spectraFx} to add, replace or remove data-declared effects of objects on a pause (layer read after rules and map). Version must equal the listed layer version; names must already resolve. Presentation only; quiet re-adopt (no spawned cues, old particles fade). See docs/livepatch.md Stage 49.
+
+
 ### Compatible full graph migration
 Use graph-effect:PUBLICATION with bounded graph v1/v2 and explicit overrides. Compile with no resource reader, preserve existing data bindings and parameter names/slots (widen only), initialize new named lanes. Store compiled recipe per private generation and use current schema for future births and subsequent program edits. Preserve source values on rollback, original definitions and old particles. Never bypass GPU eligibility or silently approximate unsupported curves/modules. See LivePatch Stage 22; native acceptance/catalog verification pending.
 
@@ -124,7 +128,7 @@ Use prisma-graph:PUBLICATION with exactly {publication,version,shaderGraph} (pos
 
 
 ### Carry-over and gameplay-Lua policy
-The running build is never the source of truth. After the device reports accepted, record the source change with livepatch_record_project_patch (repo-relative files + diff), apply it to the project branch, build and test, then livepatch_mark_project_patch applied → carried_over. Gameplay logic is C++ under native/ (docs/native-modules.md); Lua only for UI under ui/. Run tools/agent_bridge/lua_policy.py on the project. Mobile logic edits may use a preview-only Lua/data equivalent, never persisted. See LivePatch Stage 30.
+The running build is never the source of truth. After the device reports accepted, record the source change with livepatch_record_project_patch (repo-relative files + diff), apply it to the project branch, build and test, then livepatch_mark_project_patch applied → carried_over. Gameplay logic is C++ under native/ (docs/native-modules.md); Lua only for UI under ui/. Run tools/agent_bridge/lua_policy.py on the project. Mobile logic edits may use a preview-only data equivalent, or the module's Lua twin: send the edited native/<module>/<id>.twin.lua as Kind Logic target lua:<id> (payload = whole source, "static" = C++ again; docs/livepatch.md Stage 39), make the same edit in the C++ and carry both files over together. An accepted lua:<id> edit owes that C++ port (LivePatch Stage 45): the project patch must carry the twin with exactly the accepted bytes plus the module's C++ change, and carry_over.py needs --parity-cmd "aiverse_headless --project . --lua-twin-parity" so carried_over records a passing parity report. See LivePatch Stage 30.
 
 
 ### LivePatch object edits

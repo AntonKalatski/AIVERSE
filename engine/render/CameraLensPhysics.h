@@ -1,5 +1,5 @@
 // AIVERSE LENS: thin-lens exposure and depth-of-field maths for physical cameras.
-// Pure CPU functions, no GPU, no ECS writes, no genre types. World units are
+// Pure CPU functions, no GPU, no ECS writes, no game-specific types. World units are
 // treated as metres (focusDistance); lens lengths are millimetres.
 #pragma once
 #include "../sim/CameraRigComponents.h"

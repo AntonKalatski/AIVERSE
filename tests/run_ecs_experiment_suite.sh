@@ -38,7 +38,7 @@ compile_run() {
 compile_run ecs-experiments tests/ecs_experiments_test.cpp
 # Public AIVERSE::libraries headers; unrelated shooter/strategy hosts must
 # compile without linking the genre modules.
-compile_run ecs-cross-genre -Ilibraries/include tests/ecs_cross_genre_mechanics_test.cpp \
+compile_run ecs-cross-genre -Ilibraries/include tests/ecs_cross_host_mechanics_test.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-projectile-composition -Ilibraries/include \
@@ -47,12 +47,12 @@ compile_run ecs-projectile-composition -Ilibraries/include \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-cross-genre-projectile -Ilibraries/include \
-    tests/ecs_cross_genre_projectile_test.cpp \
+    tests/ecs_cross_host_projectile_test.cpp \
     engine/world/SpatialWorld.cpp engine/world/TriangleCollision.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-cross-genre-weapon-pipeline -Ilibraries/include \
-    tests/ecs_cross_genre_weapon_pipeline_test.cpp \
+    tests/ecs_cross_host_weapon_pipeline_test.cpp \
     engine/world/SpatialWorld.cpp engine/world/TriangleCollision.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
@@ -62,7 +62,7 @@ compile_run ecs-kinematic-projectile -Ilibraries/include \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-impact-queue -Ilibraries/include \
-    tests/ecs_cross_genre_impact_queue_test.cpp \
+    tests/ecs_cross_host_impact_queue_test.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-integer-health -Ilibraries/include \
@@ -111,16 +111,16 @@ compile_run ecs-native-persistence tests/ecs_native_persistence_test.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp engine/core/FixedMath.cpp \
     engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-cross-genre-timed-mechanics -Ilibraries/include \
-    tests/ecs_cross_genre_timed_mechanics_test.cpp \
+    tests/ecs_cross_host_timed_mechanics_test.cpp \
     engine/world/SpatialWorld.cpp engine/world/TriangleCollision.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-cross-genre-locomotion -Ilibraries/include \
-    tests/ecs_cross_genre_locomotion_test.cpp \
+    tests/ecs_cross_host_locomotion_test.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-cross-genre-inventory -Ilibraries/include \
-    tests/ecs_cross_genre_inventory_test.cpp \
+    tests/ecs_cross_host_inventory_test.cpp \
     engine/sim/Simulation.cpp engine/core/Fixed.cpp \
     engine/core/FixedMath.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp
 compile_run ecs-fixed-regeneration-policy -Ilibraries/include \

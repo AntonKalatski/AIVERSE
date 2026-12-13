@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "id": "modeling-texture-bake",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/ModelingBakePanel.tsx",
+    "apps/studio-web/src/panels/ModelingWorkbench.css",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "docs/agent-handoffs/modeling-texture-bake-stage1.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/systems.json",
+    "docs/features/modeling-texture-bake.json",
+    "docs/modeling.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "examples/modeling/texture-bake.json",
+    "libraries/include/aiverselib/modeling/GpuTextureBake.h",
+    "libraries/include/aiverselib/modeling/Modeling.h",
+    "libraries/include/aiverselib/modeling/TextureBake.h",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/TextureBake.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "tests/modeling/modeling.cpp",
+    "tests/modeling/texture_bake.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_modeling_bake_fixture.h"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Document key \"bake\" (TextureBake.cpp): cage-ray normal, occlusion, curvature and wear (edge, dirt, chips; presets paintedMetal/oldMetal/dustyStone) from a source node into the node's UVs and, with lods:true, each LOD level; material copies per level; build report textureBakes.",
+      "evidence": [
+        "libraries/modeling/TextureBake.cpp",
+        "libraries/include/aiverselib/modeling/TextureBake.h",
+        "docs/evidence/modeling-texture-bake-0c0b3439.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Library layer (AIVERSE::lib_modeling); engine untouched except the shared compute twin catalog rows. Kernels header-only and shared by CPU and GPU; per-texel work twinned, linear setup passes exempt.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/TextureBake.h",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Modeling.h: applyTextureBakes, textureBakeCatalog; TextureBake.h: makeBakeSource, bakeTraceTexel, bakeWearTexel, weldedCurvature; GpuTextureBake.h: GpuTextureBake.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Modeling.h",
+        "libraries/include/aiverselib/modeling/GpuTextureBake.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-modeling skill: bake key, modeling_texture_bake, hitRatio guidance, example.",
+      "evidence": [
+        "skills/visuals/aiverse-modeling/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "modeling_texture_bake (preview with PNG thumbnails, set/remove node bake, save with expectedRevision); tested headless in modeling_authoring (645 checks) incl. discovery.",
+      "evidence": [
+        "apps/editor/core/ModelingOps.cpp",
+        "tests/modeling/modeling.cpp",
+        "docs/evidence/modeling-texture-bake-0c0b3439.json"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Modeling workbench section Texture baking (ModelingBakePanel.tsx): node, source, resolution, wear preset, maps, LOD levels, Bake / Bake and save, thumbnails. tsc --noEmit and vite build pass on Linux; no WebView/Mac screenshot.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingBakePanel.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Baked textures appear as ordinary material maps of the built model (3D Inspector reads models); not separately verified in the Inspector. Studio shows thumbnails and per-level stats in the bake section.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Bake settings persist in the model document (node key, revisions/undo via modeling_texture_bake save); textures persist in exported GLB.",
+      "evidence": [
+        "tests/modeling/modeling.cpp",
+        "tests/modeling/texture_bake.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring graph: bake is a document node key; no node editor workflow applies.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Example crate (493,598 source triangles, 1024^2, 32 occlusion rays, base + LOD) bakes in about 5.5 s on 4 container cores (CPU, all threads). GPU twins on lavapipe and llvmpipe match the CPU with 0 error on 24,000 texels. No GPU timing (software rasterizers). Hot path allocates only per bake (texel arrays), none per texel.",
+      "evidence": [
+        "docs/evidence/modeling-texture-bake-0c0b3439.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC: CPU and Vulkan (lavapipe), GLES 3.1 (llvmpipe) pass. Mac (merged-tree quick gate via coordinator): modeling ctests 16/16 and compute_gpu_metal texture bake PASS. Windows/Android/web not run.",
+      "evidence": [
+        "docs/evidence/modeling-texture-bake-0c0b3439.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party code; reuses FloatBoxHierarchy, MeshOps topology/noise, GpuNoise, stb_image_write via existing export.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/TextureBake.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Runs inside build() and the headless MCP server; no device needed.",
+      "evidence": [
+        "docs/evidence/modeling-texture-bake-0c0b3439.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/modeling/texture-bake.json (volume CSG crate with grooves, bolts, dents baked onto a chamfered box and its LOD), built by the modeling_texture_bake test.",
+      "evidence": [
+        "examples/modeling/texture-bake.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "modeling_texture_bake (848 checks: analytic sphere normals, cup occlusion/curvature, wear masks, document maps/materials/LOD/GLB/determinism/errors, example), modeling_authoring (MCP), compute_gpu_vulkan + compute_gpu_gles texture bake fixture, compute_twin_catalog; 16/16 modeling ctests.",
+      "evidence": [
+        "docs/evidence/modeling-texture-bake-0c0b3439.json",
+        "tests/modeling/texture_bake.cpp",
+        "tests/render/compute_gpu_modeling_bake_fixture.h"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHAs, tests and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-texture-bake-stage1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/modeling.md Texture baking section (keys, method, results, MCP, Studio, limits, GPU twins); docs/compute-gpu.md bounds.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/compute-gpu.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Real Vulkan engine frames (aiverse_modelview, lavapipe): plain low / baked low / detail source, close-up, maps. Devlog entry added on landing; no web demo for this authoring feature yet.",
+      "evidence": [
+        "docs/devlog/media/2026-12-12-modeling-texture-bake/low-baked-detail.png",
+        "docs/devlog/media/2026-12-12-modeling-texture-bake/baked-close.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_texture_bake"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/modeling-texture-bake-0c0b3439.json"
+  ]
+}

@@ -36,7 +36,7 @@ inline bool visitSnowNestedTrianglesLimited(uint32_t base,uint32_t fine,uint8_t 
     uint32_t count=0;
     const auto emit=[&](uint32_t a,uint32_t b,uint32_t c){
         const int ax=int(a%fine),az=int(a/fine),bx=int(b%fine),bz=int(b/fine),cx=int(c%fine),cz=int(c/fine);
-        const int cross=(bz-az)*(cx-ax)-(bx-ax)*(cz-az); // +Y winding, outward on CubeSphere
+        const int cross=(bz-az)*(cx-ax)-(bx-ax)*(cz-az); // +Y winding, outward on spatial::CubeSphere
         if(cross<0)return false;
         if(cross){visit(SnowGridTriangle{a,b,c});++count;}
         return true;

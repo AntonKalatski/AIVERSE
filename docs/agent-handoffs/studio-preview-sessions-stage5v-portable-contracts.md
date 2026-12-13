@@ -27,4 +27,4 @@
 - Full headless suite, complete React/Studio build, integrated CTest, skill catalog runtime, actual WebView/device/Undo/Hospital/Metal acceptance NOT RUN. No runtime, SDK or GPU waiver changes; no main merge.
 
 ## Remaining
-Review actual hosted CI outcomes, then run `bash tools/studio/verify_mac.sh` on KINGSTON and the manual Stage 5s matrix. Portable helper contracts do not prove linked Studio runtime behavior.
+Review actual hosted CI outcomes, then run `bash tools/studio/verify_mac.sh` on BUILD_VOLUME and the manual Stage 5s matrix. Portable helper contracts do not prove linked Studio runtime behavior.

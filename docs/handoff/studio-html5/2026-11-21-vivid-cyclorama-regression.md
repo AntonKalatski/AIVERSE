@@ -12,7 +12,7 @@ Creator --preview-light-sweep cycles eight presets every48 offline sequence fram
 invalid prerequisites reject exit2. Offline sequence logs ankle/ball bone origin
 max drift/sample count; no per-frame sampling in normal interactive mode.
 
-PASS Creator+Studio KINGSTON builds (build-metrics.log,
+PASS Creator+Studio BUILD_VOLUME builds (build-metrics.log,
 build-receiver-background.log), invalid CLI test, final frame counts/log checks.
 Native macOS15.6 Apple M3 Ultra Metal: final-transitions360frames/15s and
 final-lights384frames/16s,24fps,1500x920; pipelineFailures0. Selected A/T/return
@@ -24,7 +24,7 @@ contact/cloth simulation or locomotion acceptance.
 
 Videos encoded: bruce-pose-transitions.mp4 and bruce-eight-lights.mp4. All
 artifacts, binary/asset/source hashes, detailed report and logs:
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/wardrobe-regression/.
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/wardrobe-regression/.
 QA docs/qa/vivid-wardrobe-regression-2026-11-21.md. Initial light-sweep images
 retain found seam; use final-lights/final-*.png for delivery. No new unit suite
 or unchanged-suite repetition; actual native captures cover this host fix.

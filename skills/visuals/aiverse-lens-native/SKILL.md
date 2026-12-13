@@ -54,7 +54,7 @@ For actual Metal acceptance build aiverse_lens_metal_frame and run:
 AIVERSE_LENS_METAL_VALIDATE=1 ctest --test-dir "$LENS_BUILD" -R '^lens_metal_frame$' --output-on-failure
 ```
 
-Set LENS_BUILD to the build on KINGSTON and put TMPDIR/module caches there too
+Set LENS_BUILD to the build on BUILD_VOLUME and put TMPDIR/module caches there too
 when required. A skipped GPU fixture is not acceptance. Check replay parity,
 a changed second-camera image, unchanged source epoch, allocation failure/retry
 and capture errors. Preserve `tests/render/lens_sprite_gpu_fault_injection.cpp`.

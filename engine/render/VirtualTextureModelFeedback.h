@@ -1,5 +1,5 @@
 // Ready-to-bind rigid ModelVertex VT feedback material adapter.
-// Entirely engine-side: no RTS/FPS/Terra dependencies. A material resolver
+// Entirely engine-side: no game-module/Terra dependencies. A material resolver
 // maps models to virtual page ranges, while non-VT materials write zero IDs
 // and still populate feedback depth for correct occlusion.
 #pragma once

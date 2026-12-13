@@ -1,0 +1,2 @@
+x2 upscale of a held-out frame: network 28.10 dB, bilinear 27.49 dB (+0.61 dB); tiled vs one tile 99.0 dB
+SYNAPSE neural image test PASS

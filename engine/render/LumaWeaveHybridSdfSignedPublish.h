@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfGpuPublish.h"
 namespace aiverse::render::hybrid {
 // Destination is an inactive snapshot. Host reserves unique page and sample slots.
@@ -40,7 +41,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+sdfSignedPublishBody+"}";
 }
 inline std::string sdfSignedPublishMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Params{uint4 a,b,c;};
 #define FLOAT(x) as_type<float>(x)
@@ -48,7 +49,7 @@ struct Params{uint4 a,b,c;};
 kernel void publishSignedSdf(const device uint* words [[buffer(0)]],const device uint* metadata [[buffer(1)]],
  device uint* pages [[buffer(2)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 a=u.a,b=u.b,c=u.c;
-)S")+sdfSignedPublishBody+"}";
+)S"))+sdfSignedPublishBody+"}";
 }
 inline gfx::ComputeHandle createSdfSignedPublishPipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy())return {};

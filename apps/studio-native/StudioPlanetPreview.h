@@ -1,8 +1,8 @@
-// Bounded authoring preview using the canonical CubeSphere and MapDoc.
+// Bounded authoring preview using the canonical spatial::CubeSphere and MapDoc.
 // Body-local coordinates (not simulation anchors or orbital render space).
 #pragma once
 #include "apps/studio-native/StudioVisualPicking.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include "engine/view/game/GamePlanet.h"
 #include "engine/view/game/GameTerrainRender.h"
 #include "apps/studio-native/StudioModelPicking.h"
@@ -63,11 +63,11 @@ struct StudioPlanetPreview {
     }
     // Surface yaw about radial up. The model basis must be orthonormal:
     // projected cube face tangents themselves are not orthogonal at corners.
-    static render::mat4 modelFrame(const game::CubeSphere& cube,int face,
+    static render::mat4 modelFrame(const spatial::CubeSphere& cube,int face,
             Fixed a,Fixed b,render::float3 ground,const editor::DocEntity& entity){
         const auto direction=cube.dirFromFace(face,a,b);
         int canonical;Fixed ca,cb;cube.faceFromDir(direction,canonical,ca,cb);
-        Vec3 east,south;game::CubeSphere::faceTangents(canonical,direction,east,south);
+        Vec3 east,south;spatial::CubeSphere::faceTangents(canonical,direction,east,south);
         const auto up=render::normalize(f3(direction));
         const auto right=render::normalize(f3(east));
         const auto forward=render::normalize(render::cross(right,up));
@@ -96,7 +96,7 @@ struct StudioPlanetPreview {
         if(n<1||n>512||!std::isfinite(r)||r<=0||r>2048||
            body.corners.size()!=size_t(6)*(n+1)*(n+1))return {};
         StudioPlanetPreview out;out.bodyId=body.id;out.faceSize=n;out.radius=float(r);out.extent=out.radius;
-        game::CubeSphere cube(n);
+        spatial::CubeSphere cube(n);
         // Coarse authoring preview, same face boundaries on all sides.
         const int detail=baseGrid?0:detailScale(body);
         const int scale=std::max(1,detail),side=n*scale;
@@ -197,7 +197,7 @@ struct StudioPlanetPreview {
         const auto p=origin+direction*t;
         if(render::dot(p,p)<1e-6f)return {};
         const auto unit=render::normalize(p);
-        game::CubeSphere cube(faceSize);int face;Fixed a,b;
+        spatial::CubeSphere cube(faceSize);int face;Fixed a,b;
         cube.faceFromDir({fixed(unit.x),fixed(unit.y),fixed(unit.z)},face,a,b);
         Json at=Json::object();at.set("body",Json::string(bodyId));at.set("face",Json::number(int64_t(face)));
         at.set("x",Json::number(std::clamp(a.toDouble(),0.,double(faceSize)),4));

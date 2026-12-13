@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "parameters": {"groove": 0.012},
+  "materials": [
+    {"id": "paint", "color": [0.2, 0.33, 0.18, 1], "roughness": 0.55, "metallic": 0.1}
+  ],
+  "lod": {"levels": [{"ratio": 0.5, "maxPixels": 220}]},
+  "nodes": [
+    {
+      "id": "detail",
+      "construction": true,
+      "geometry": {
+        "kind": "volumeCsg",
+        "resolution": 128,
+        "min": [-0.6, -0.42, -0.42],
+        "max": [0.6, 0.42, 0.42],
+        "fields": [
+          {"id": "body", "op": "roundedBox", "center": [0, 0, 0], "size": [1, 0.66, 0.66], "radius": 0.06},
+          {"id": "skin", "op": "shell", "input": "body", "thickness": {"param": "groove"}},
+          {"id": "rings", "op": "box", "center": [0, 0, 0], "size": [0.03, 1, 1], "repeat": {"spacing": [0.3, 0, 0], "count": [3, 1, 1]}},
+          {"id": "grooves", "op": "intersect", "a": "skin", "b": "rings"},
+          {"id": "cut", "op": "smoothSubtract", "a": "body", "b": "grooves", "k": 0.006},
+          {"id": "bolts", "op": "sphere", "center": [0.42, 0.24, 0.33], "radius": 0.028, "mirror": "xyz"},
+          {"id": "bolted", "op": "smoothUnion", "a": "cut", "b": "bolts", "k": 0.01},
+          {"id": "dents", "op": "noise", "input": "bolted", "frequency": 9, "amplitude": 0.003, "seed": 4}
+        ],
+        "root": "dents"
+      }
+    },
+    {
+      "id": "crate",
+      "material": "paint",
+      "geometry": {
+        "kind": "bevelBox",
+        "size": [1, 0.66, 0.66],
+        "bevel": 0.05,
+        "steps": 4,
+        "modifiers": [{"kind": "unwrap", "resolution": 1024, "padding": 6}]
+      },
+      "bake": {
+        "source": "detail",
+        "resolution": 1024,
+        "distance": 0.04,
+        "aoSamples": 32,
+        "aoDistance": 0.12,
+        "maps": ["normal", "occlusion", "curvature"],
+        "lods": true,
+        "wear": {"preset": "paintedMetal", "seed": 7}
+      }
+    }
+  ],
+  "clips": [],
+  "skins": [],
+  "graph": null
+}

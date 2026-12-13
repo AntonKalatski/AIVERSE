@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "id": "ranged-bot-naming",
+  "owner": "no-genre",
+  "changed_paths": [
+    "docs/agent-handoffs/ranged-bot-naming-initial.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/feature-policy.json",
+    "docs/capability-status.json",
+    "docs/devlog/systems.json",
+    "docs/features/ranged-bot-naming.json",
+    "docs/gameplay-settings.md",
+    "docs/mechanics-packages.md",
+    "docs/ru/mechanics-packages.md",
+    "engine/game/Mech.cpp",
+    "engine/gameplay/Configuration.h",
+    "examples/libraries/mechanics/bot-settings.json",
+    "examples/native/libraries/ActionBotsConsumer.cpp",
+    "libraries/catalog.json",
+    "libraries/include/aiverselib/bots/ActionBotConfig.h",
+    "libraries/include/aiverselib/bots/ActionBotPersistence.h",
+    "libraries/include/aiverselib/bots/ActionBots.h",
+    "libraries/include/aiverselib/bots/NavLinks.h",
+    "libraries/include/aiverselib/bots/RangedBot.h",
+    "libraries/include/aiverselib/bots/ShooterBot.h",
+    "libraries/spec/gameplay.json",
+    "libraries/spec/gameplay.schema.json",
+    "skills/ai/aiverse-action-bots/SKILL.md",
+    "skills/ai/aiverse-nav-links/SKILL.md",
+    "skills/catalog.json",
+    "tests/libraries/action_bots_tests.cpp",
+    "tools/genre/engine_genre_debt.json",
+    "tools/skills/policy_packages.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "ShooterBot family renamed RangedBot (header, types, step function, settings keys); Mech gunner refresh renamed.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Names only; behaviour unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverselib/bots/RangedBot.h, RangedBot*/RangedDecision/RangedInput, stepRangedBot; no forwarders.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Skills/docs updated; catalog regenerated.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Gameplay settings keys actionBots.shooter* -> actionBots.ranged*; no installed template uses them. ActionBot save layout unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Names only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Templates keep the topDown rules key.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "library_action_bots, library_fps_bots, aiverse_tests bot/mech/transport pass on Linux. Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records renames and tests.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Docs updated.",
+      "evidence": [
+        "docs/agent-handoffs/ranged-bot-naming-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-action-bots"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

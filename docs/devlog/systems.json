@@ -403,6 +403,26 @@
           "text": "Толщина упавшего ствола зависит от остатка древесины. Видимая модель следует за физическим телом именно этого падения.",
           "textEn": "A fallen trunk narrows as its remaining wood decreases. Its visible model follows the physics body for that specific fall.",
           "date": "2026-11-25"
+        },
+        {
+          "id": "caverns-gpu-mobile",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "GPU-пещеры на мобильных GPU (Adreno), релиз 4.1.0",
+          "titleEn": "GPU caves on mobile GPUs (Adreno), release 4.1.0",
+          "text": "На Adreno 610 сетка и треугольники пещер пока строятся на CPU: длинные вычислительные проходы упираются в сторожевой таймер GPU. Новые ядра считают каждую вершину ребра в своём потоке, удешевляют расчёт плотности и дают меш, бит в бит совпадающий с CPU.",
+          "textEn": "On Adreno 610 the cave grid and triangles are still built on the CPU: long compute dispatches hit the GPU watchdog. New kernels compute each edge vertex in its own thread, make the density cheaper and give a mesh bit-identical to the CPU."
+        },
+        {
+          "id": "terrain-editor",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Редактор ландшафта в Studio: кисти высоты, материалы, растительность, правка на паузе",
+          "titleEn": "Studio terrain editor: height brushes, materials, vegetation, edits on pause",
+          "text": "Общее ядро кистей рельефа и материалов в движке с GPU-двойником, кисть растительности и объектов (плотность, интервал, уклон, высота, поворот и масштаб, стирание), те же операции для агента через MCP и правка рельефа на паузе в MARKUP без пересборки.",
+          "textEn": "One terrain and material brush kernel in the engine with a GPU twin, a vegetation and objects brush (density, spacing, slope, height, rotation and scale, erase), the same operations for agents through MCP, and terrain edits on pause in MARKUP without a rebuild."
         }
       ],
       "taglineEn": "Procedural terrain and nature",
@@ -1139,6 +1159,16 @@
           "text": "В Studio на Mac можно редактировать камеры, просматривать выбранный ракурс и сохранять кадр в PNG.",
           "textEn": "On Mac, Studio supports camera editing, a live preview and PNG capture.",
           "date": "2026-12-10"
+        },
+        {
+          "id": "reel-clip-recording",
+          "status": "planned",
+          "target": "4.2.0",
+          "title": "Запись геймплея в MP4 одной кнопкой",
+          "titleEn": "One-button gameplay recording to MP4",
+          "text": "Одна кнопка в игре или в Studio пишет кадр и звук игры в MP4 через аппаратный кодер платформы. Можно сохранить последние секунды игры задним числом.",
+          "textEn": "One button in the game or in Studio records the picture and game sound to MP4 with the platform's hardware encoder. The last seconds of play can also be saved after the fact.",
+          "date": "2026-12-12"
         }
       ],
       "taglineEn": "Cameras and cinematic frames",
@@ -1519,6 +1549,25 @@
           "titleEn": "Natural hair and eyebrows in VIVID Creator",
           "text": "Учитывать возраст при генерации седины, отдельно настраивать брови, улучшить блики, прозрачность прядей и линию роста волос. Сохранять причёску и цвет в пресете.",
           "textEn": "Use age when generating gray hair, adjust eyebrows independently, refine highlights, strand transparency and the hairline, and retain hairstyle and color in presets."
+        },
+        {
+          "id": "vivid-layers-facade",
+          "status": "done",
+          "date": "2026-12-12",
+          "title": "Слои VIVID и фасад редактора персонажей",
+          "titleEn": "VIVID layers and Human Creator facade",
+          "text": "Разделить VIVID на ядро, данные, рантайм и авторинг с проверкой границ. Подключить окна редактора персонажей к Studio через один фасад, чтобы позже вынести их в плагин из каталога.",
+          "textEn": "Split VIVID into core, asset data, runtime and authoring with checked boundaries. Route the Human Creator windows through one Studio facade so they can later move to a catalog plugin.",
+          "target": null
+        },
+        {
+          "id": "human-creator-plugin",
+          "status": "in-progress",
+          "title": "Редактор персонажей как плагин Studio",
+          "titleEn": "Human Creator as a Studio plugin",
+          "text": "Редактор персонажей ставится из каталога как доверенный плагин, а его окна живут только в репозитории плагина; рантайм VIVID, MCP и нативный фасад остаются в движке.",
+          "textEn": "Human Creator installs from the catalog as a trusted plugin, and its windows live only in the plugin repository; the VIVID runtime, MCP and the native facade stay in the engine.",
+          "target": "4.1.0"
         }
       ],
       "taglineEn": "Digital humans",
@@ -1672,6 +1721,16 @@
           "id": "reflection-probes",
           "text": "Снимок комнаты добавляет в отражение объекты за пределами кадра. При смене освещения его можно обновить. Эффект проверен на Metal, а также с программным рендерингом OpenGL ES и Vulkan.",
           "textEn": "A room capture adds off-screen objects to reflections. Refresh it after lighting changes. Verified on Metal and with software rendering on OpenGL ES and Vulkan."
+        },
+        {
+          "id": "renderbench-gi-webgl2",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Динамический GI на WebGL2: прогресс, лимит проб, множитель",
+          "titleEn": "Dynamic GI on WebGL2: progress, probe cap, indirect multiplier",
+          "text": "CPU-GI пишет прогресс сходимости каждые 10 %, лимит проб за кадр задаётся в рецепте и по умолчанию растёт с сеткой, showWhileConverging показывает GI до сходимости, indirectIntensity масштабирует отражённый свет без изменения прямого солнца.",
+          "textEn": "CPU GI logs convergence progress every 10 %, the per-frame probe cap is a recipe key whose default grows with the grid, showWhileConverging presents GI before convergence, and indirectIntensity scales bounce light without changing the direct sun."
         }
       ],
       "taglineEn": "Lighting and global illumination",
@@ -1883,6 +1942,26 @@
           "textEn": "Stars, the Milky Way and lunar phases have been checked on Linux. Other GPUs and Studio controls remain open."
         },
         {
+          "id": "prisma-sun-shafts-offscreen",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Лучи солнца без ступенек при солнце за кадром",
+          "titleEn": "Sun shafts without steps when the sun is off screen",
+          "text": "sunShafts: каждый пиксель начинает радиальный путь со своей доли шага, поэтому вместо копий яркой маски остаётся мелкий шум. Лучи гаснут, когда солнце уходит далеко в сторону от кадра (issue #477).",
+          "textEn": "sunShafts: each pixel starts the radial path at its own fraction of a step, so copies of a bright mask become fine noise; the shafts fade when the sun moves far to the side of the frame (issue #477)."
+        },
+        {
+          "id": "prisma-bright-sun-defaults",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Яркое солнце: autoScale линзы и подсказки для бликов",
+          "titleEn": "Bright sun: lens autoScale and flare hints",
+          "text": "lensDistortion autoScale подбирает минимальный зум без чёрных углов; проверка рецепта предупреждает о пороге lensFlare в HDR, гайд даёт стартовые значения бликов, автоэкспозиции у окон и баланса отражённого света.",
+          "textEn": "lensDistortion autoScale picks the smallest zoom without black corners; the recipe check warns about the lensFlare threshold in HDR, and a guide gives starting values for flares, auto exposure next to windows and bounce balance."
+        },
+        {
           "status": "in-progress",
           "target": null,
           "title": "Сократить время GPU на облачные тени в объёмных солнечных лучах",
@@ -2071,6 +2150,16 @@
           "text": "Модельный эффект может отключить отбрасывание тени, сохранив материал.",
           "textEn": "A model effect can disable shadow casting while preserving its material.",
           "date": "2026-11-27"
+        },
+        {
+          "id": "vfx-editor-gpu-twin-markup",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Редактор VFX: GPU-двойник частиц на всех GPU и эффекты объектов на паузе, релиз 4.1.0",
+          "titleEn": "VFX editor: particle GPU twin on every GPU and object effects on pause, release 4.1.0",
+          "text": "Ядро движения частиц теперь одно для Metal, Vulkan и GLES и сверяется с CPU по допуску. В MARKUP на паузе можно дать объекту новый эффект или убрать старый без пересборки.",
+          "textEn": "The particle motion kernel is now one body for Metal, Vulkan and GLES and is checked against the CPU within a tolerance. On a MARKUP pause an object can get a new effect or lose one without a rebuild."
         }
       ],
       "taglineEn": "Particle effects",
@@ -2205,6 +2294,34 @@
           "date": "2026-11-25",
           "text": "Тест MotionWeave на Mac, 1 000 акторов без IK, 120 кадров в сборке Debug. Среднее время обновления — 2,57 мс последовательно и 0,82 мс при семи рабочих потоках.",
           "textEn": "Mac Debug benchmark with 1,000 actors, no IK and 120 frames. Mean update time was 2.57 ms serially and 0.82 ms with seven workers."
+        },
+        {
+          "id": "motionweave-review-metrics-open",
+          "status": "done",
+          "date": "2026-12-09",
+          "target": null,
+          "title": "Инструмент обзора локомоции MotionWeave проверяет открытие metrics.json",
+          "titleEn": "The MotionWeave locomotion review tool checks that metrics.json opened",
+          "text": "aiverse_motionweave_locomotion_review не проверял результат fopen для metrics.json и передавал нулевой FILE* в fprintf и fclose. Теперь инструмент пишет ошибку в stderr и завершается с кодом 1.",
+          "textEn": "aiverse_motionweave_locomotion_review did not check the fopen result for metrics.json and passed a null FILE* to fprintf and fclose. The tool now prints an error to stderr and exits with code 1."
+        },
+        {
+          "id": "motion-director",
+          "status": "in-progress",
+          "target": "4.1.0",
+          "title": "Управляемая анимация: таймлайн, целевые точки, траектории",
+          "titleEn": "Guided animation: timeline, target points, root paths",
+          "text": "Редактор движений для релиза 4.1.0: дорожки таймлайна, целевые точки для рук и ног, сплайн-траектория корня, ключевые позы, ретаргет на скелет проекта и интерфейс провайдера движения, к которому позже подключится генеративная модель. Готовы документ последовательности и траектория с параметризацией по длине дуги.",
+          "textEn": "A motion editor for release 4.1.0: timeline tracks, target points for hands and feet, a spline root path, key poses, retargeting to the project skeleton and a motion provider interface that a generative model will plug into later. The sequence document and the arc-length parameterised root path are done."
+        },
+        {
+          "id": "video-mocap",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Мокап по обычному видео и веб-камере",
+          "titleEn": "Motion capture from ordinary video and a webcam",
+          "text": "Анимация из ролика с телефона или с веб-камеры без костюма и маркеров: позы тела, кистей и лица по кадрам, сглаживание без дрожания, стопы без скольжения, перенос на любой скелет проекта и правка результата в Motion Director. Работает с готовыми ключевыми точками, внешним распознавателем или нейросетью на устройстве; у каждого вычислительного шага есть GPU-двойник.",
+          "textEn": "Animation from a phone clip or a webcam with no suit or markers: body, hand and face poses per frame, jitter-free smoothing, feet that do not slide, retargeting to any project skeleton and editing the result in Motion Director. Works from ready keypoints, an external estimator or an on-device neural network; every computational step has a GPU twin."
         }
       ],
       "taglineEn": "Character animation",
@@ -2297,6 +2414,36 @@
           "date": "2026-12-10"
         },
         {
+          "id": "macro-museum-soil",
+          "status": "done",
+          "target": null,
+          "title": "Грунт в музее: подсветка в тени и мягкие тени",
+          "titleEn": "Museum soil: fill light in shade and soft shadows",
+          "text": "Подсветка грунта в тени, мягкие тени растений, карты грунта 256 × 256 без линии на стыке; шейдеры тайлов MACRO работают на Adreno.",
+          "textEn": "Fill light on shaded soil, soft plant shadows, 256 × 256 soil maps with no seam line; MACRO tile shaders work on Adreno.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "macro-blade-shadows",
+          "status": "done",
+          "target": null,
+          "title": "Чистые тени травинок",
+          "titleEn": "Clean grass blade shadows",
+          "text": "Поиск блокеров мягких теней ограничен шестью текселями: тёмные ступенчатые многоугольники на травинках исчезли, полутень та же.",
+          "textEn": "The soft-shadow blocker search is bounded to six texels: dark stepped polygons on blades are gone, the penumbra is unchanged.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "macro-gi-probes",
+          "status": "done",
+          "target": null,
+          "title": "MACRO вместе с динамическим GI и пробами",
+          "titleEn": "MACRO with dynamic GI and probes",
+          "text": "MACRO больше не выключается в сценах с динамическим непрямым светом и пробами отражений; отчёт renderbench объясняет отказы.",
+          "textEn": "MACRO no longer turns off in scenes with dynamic indirect light and reflection probes; the renderbench report explains refusals.",
+          "date": "2026-12-11"
+        },
+        {
           "id": "macro-final",
           "status": "planned",
           "title": "Микрорельеф в Studio и браузере",
@@ -2317,13 +2464,13 @@
       "id": "navigation",
       "name": "Навигация и толпы",
       "nameEn": "Navigation and crowds",
-      "doc": "docs/pathfinding.md",
+      "doc": "docs/nav.md",
       "core": true,
-      "article": "docs/pathfinding.md",
-      "tagline": "Пути для одного юнита и для армии",
-      "taglineEn": "Paths for one unit and for an army",
-      "essence": "A*, HPA*, навигационная сетка и поля потоков на целых числах: один и тот же результат на каждой машине матча.",
-      "essenceEn": "A*, HPA*, a navigation mesh and flow fields in integer maths: the same result on every machine in a match.",
+      "article": "docs/nav.md",
+      "tagline": "Пути для одного агента и для целой толпы",
+      "taglineEn": "Paths for one agent and for a whole crowd",
+      "essence": "Библиотека NAV: A*, HPA*, JPS, Theta*, навигационная сетка, поля потоков, круги и многое другое на целых числах, без привязки к жанру, с двойниками на GPU: один и тот же результат на каждой машине.",
+      "essenceEn": "The NAV library: A*, HPA*, JPS, Theta*, a navigation mesh, flow fields, circles and more in integer maths, independent of any genre, with GPU twins: the same result on every machine.",
       "includes": [
         {
           "name": "A* и HPA*",
@@ -2333,55 +2480,235 @@
         },
         {
           "name": "Навигационная сетка",
-          "text": "Клетки сливаются в прямоугольники с порталами, путь идёт под любым углом. После постройки здания пересобираются только затронутые тайлы.",
+          "text": "Клетки сливаются в прямоугольники с порталами, путь идёт под любым углом. После изменения мира пересобираются только затронутые тайлы.",
           "nameEn": "Navigation mesh",
-          "textEn": "Cells merge into rectangles with portals, paths run at any angle. A new building rebuilds only the tiles it touches."
+          "textEn": "Cells merge into rectangles with portals, paths run at any angle. A change in the world rebuilds only the tiles it touches."
         },
         {
-          "name": "Гибридный режим",
-          "text": "Один граф на всю карту: открытые участки идут по сетке, лабиринты по клеткам.",
-          "nameEn": "Hybrid mode",
-          "textEn": "One graph for the whole map: open areas go over the mesh, mazes over cells."
+          "name": "Составной планировщик",
+          "text": "Свой алгоритм для каждой части карты: открытые участки по навигационной сетке, лабиринты по клеткам, круги, любой свой.",
+          "nameEn": "Composite planner",
+          "textEn": "An algorithm per part of the map: open areas over the mesh, mazes over cells, circles or your own."
         },
         {
           "name": "Поля потоков",
-          "text": "Одно общее поле на группу: тысяча юнитов идёт к цели без тысячи поисков пути.",
+          "text": "Одно общее поле на группу: тысяча агентов идёт к цели без тысячи поисков пути.",
           "nameEn": "Flow fields",
-          "textEn": "One shared field per group: a thousand units walk to a goal without a thousand path searches."
+          "textEn": "One shared field per group: a thousand agents walk to a goal without a thousand path searches."
         },
         {
           "name": "Толпы",
-          "text": "ORCA-уклонение, расталкивание и правило уступать дорогу; пришедшие юниты стоят, не мешая проходу.",
+          "text": "ORCA-уклонение, расталкивание и правило уступать дорогу; пришедшие агенты стоят, не мешая проходу.",
           "nameEn": "Crowds",
-          "textEn": "ORCA avoidance, separation and a yield rule; units that arrived stand aside instead of blocking the way."
+          "textEn": "ORCA avoidance, separation and a yield rule; agents that arrived stand aside instead of blocking the way."
         },
         {
-          "name": "Боты FPS",
+          "name": "Сетка из коллизий уровня",
           "text": "Та же сетка строится из коллизий уровня: этажи, лестницы, проходы под ростом агента.",
-          "nameEn": "FPS bots",
+          "nameEn": "Mesh from level collision",
           "textEn": "The same mesh is built from level collision: floors, stairs and passages sized to the agent."
         }
       ],
       "enables": [
-        "Водить армии из тысяч юнитов по картам до 2048².",
-        "Выбрать решатель на игру или карту одним ключом movement.pathfinding.",
-        "Строить и копать посреди матча: пути обновляются сами."
+        "Водить тысячи агентов по картам до 2048².",
+        "Выбрать алгоритм на игру или карту одним ключом movement.pathfinding.",
+        "Менять мир на ходу: пути обновляются сами."
       ],
       "enablesEn": [
-        "Move armies of thousands of units over maps up to 2048².",
-        "Pick the solver per game or map with one key, movement.pathfinding.",
-        "Build and dig mid-match: paths update by themselves."
+        "Move thousands of agents over maps up to 2048².",
+        "Pick the algorithm per game or map with one key, movement.pathfinding.",
+        "Change the world at runtime: paths update by themselves."
       ],
       "cover": {
         "src": "docs/devlog/media/systems/navigation-flow-field.jpg",
         "caption": "Поле потоков: волна обходит озеро с двух сторон и сходится за ним",
         "captionEn": "Flow field: a wave splits around a lake and joins again behind it",
         "approved": false
-      }
+      },
+      "roadmap": [
+        {
+          "id": "nav-library",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "NAV: отдельная библиотека поиска пути",
+          "titleEn": "NAV: a separate pathfinding library",
+          "text": "Весь поиск пути и навигация собраны в одной библиотеке NAV поверх SPATIUM: общий цикл поиска, графы, навигационная сетка с воронкой, A*, HPA* и поля потоков, а также новые JPS, Theta*, двунаправленный A*, LPA* и D* Lite и перенесённое уклонение ORCA. У каждого алгоритма есть двойник на GPU, совпадающий с CPU бит в бит. Пути и повторы матчей не изменились. Проверено на Linux, Vulkan и OpenGL ES; Metal и Android впереди.",
+          "textEn": "All path search and navigation now live in one NAV library on top of SPATIUM: the shared search loop, graphs, the navigation mesh and its funnel, A*, HPA* and flow fields, plus new JPS, Theta*, bidirectional A*, LPA* and D* Lite, and the moved ORCA avoidance. Every algorithm has a GPU twin that matches the CPU bit for bit. Paths and match replays are unchanged. Verified on Linux, Vulkan and OpenGL ES; Metal and Android are still ahead."
+        },
+        {
+          "id": "nav-offmesh-links",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Оффмеш-связи во всех поисках",
+          "titleEn": "Off-mesh links in every search",
+          "text": "Прыжки, лестницы, двери и телепорты понимают A*, HPA*, JPS, Theta*, двунаправленный A*, LPA* и D* Lite, поля потоков, графы и навигационная сетка, с двойниками на GPU. Без связей пути не изменились.",
+          "textEn": "Jumps, ladders, doors and teleports are understood by A*, HPA*, JPS, Theta*, bidirectional A*, LPA* and D* Lite, flow fields, graphs and the navigation mesh, with GPU twins. Without links paths are unchanged."
+        },
+        {
+          "id": "nav-generation",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Генерация навигационной сетки из геометрии",
+          "titleEn": "Navigation mesh generation from geometry",
+          "text": "Вокселизация треугольников уровня, фильтры, клиренс по размеру агента, регионы и контуры; тайлы перестраиваются при динамических препятствиях.",
+          "textEn": "Voxelising level triangles, filters, clearance per agent size, regions and contours; tiles rebuild around dynamic obstacles."
+        },
+        {
+          "id": "nav-corridor",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Следование по пути",
+          "titleEn": "Path following",
+          "text": "Коридор пути с локальной коррекцией, рулёжка и сглаживание.",
+          "textEn": "A path corridor with local correction, steering and smoothing."
+        },
+        {
+          "id": "nav-circles",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Алгоритм кругов",
+          "titleEn": "Circles algorithm",
+          "text": "Кратчайший путь среди круглых препятствий: касательные и дуги, радиус агента, оффмеш-связи, двойник на GPU.",
+          "textEn": "Shortest paths among circular obstacles: tangents and arcs, agent radius, off-mesh links, GPU twin."
+        },
+        {
+          "id": "nav-composite",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Составной планировщик",
+          "titleEn": "Composite planner",
+          "text": "Разные алгоритмы NAV для разных частей карты, сшитые переходами и оффмеш-связями; режим карты hybrid теперь composite на нём.",
+          "textEn": "Different NAV algorithms for different parts of a map, stitched by transitions and off-mesh links; the map's hybrid mode is now composite on top of it."
+        },
+        {
+          "id": "nav-grid-move",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Поиск пути карты-сетки в NAV",
+          "titleEn": "Map grid pathfinding into NAV",
+          "text": "A*, HPA* и поля потоков общей карты-сетки переезжают в библиотеку NAV без изменения результатов.",
+          "textEn": "The shared map grid's A*, HPA* and flow fields move into the NAV library with unchanged results."
+        },
+        {
+          "id": "nav-crowds",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Строй, стаи и кооперативный поиск",
+          "titleEn": "Formations, flocking and cooperative search",
+          "text": "Строй и flocking перенесены в NAV, новые пути для многих агентов без столкновений (кооперативный A*, CBS) с оффмеш-связями, двойники на GPU.",
+          "textEn": "Formations and flocking moved into NAV, new collision-free paths for many agents (cooperative A*, CBS) with off-mesh links, GPU twins."
+        },
+        {
+          "id": "nav-scheduler",
+          "status": "done",
+          "date": "2026-12-10",
+          "title": "Асинхронные запросы путей",
+          "titleEn": "Asynchronous path requests",
+          "text": "Очередь запросов с приоритетами, бюджет поиска на кадр и кэш путей.",
+          "textEn": "A request queue with priorities, a search budget per frame and a path cache."
+        },
+        {
+          "id": "nav-raycast-corner-exit",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "NAV raycast проходит через углы прямоугольников",
+          "titleEn": "NAV raycast passes rectangle corners",
+          "text": "Mesh::raycast округлял точку, где луч покидает прямоугольник. Если луч проходил точно через угол прямоугольника, округлённая точка могла оказаться на несколько единиц младшего разряда за концом портала, и луч останавливался, хотя путь лежит на навмеше. Теперь точка выхода прижимается к стороне, через которую луч выходит (CPU и GPU-версия). nav_corridor брал случайную стартовую точку в порядке, зависящем от компилятора; теперь порядок фиксирован.",
+          "textEn": "Mesh::raycast rounds the point where the walk leaves a rectangle. When a ray passes exactly through a rectangle corner, the rounded point could lie a few raw units past the portal end, and the walk stopped there although the ray stays on the mesh. The exit point is now clamped to the side it leaves through (CPU and GPU twin). nav_corridor drew its random start point in a compiler-dependent order; the order is now fixed."
+        },
+        {
+          "id": "nav-werror-vialink",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "NAV снова собирается с -Werror в gcc и clang",
+          "titleEn": "NAV builds again with gcc and clang -Werror",
+          "text": "BidirectionalSearch.h создавал BidirectionalPath без нового поля viaLink, а nav_search.cpp считал счётчик, который нигде не выводился. С -Werror задачи CI для Linux и MinGW падали на тестах NAV; оба места исправлены.",
+          "textEn": "BidirectionalSearch.h built a BidirectionalPath without the new viaLink member, and nav_search.cpp kept a counter it never printed. With -Werror the Linux and MinGW CI jobs failed on the NAV tests; both are fixed."
+        },
+        {
+          "id": "nav-circles-msvc-pi",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Тест NAV circles собирается в MSVC",
+          "titleEn": "NAV circles test builds with MSVC",
+          "text": "tests/libraries/nav_circles.cpp использовал M_PI, который MSVC определяет только с _USE_MATH_DEFINES, поэтому сборка Windows MSVC останавливалась на aiverse_nav_circles_tests. Теперь тест использует std::numbers::pi.",
+          "textEn": "tests/libraries/nav_circles.cpp used M_PI, which MSVC defines only with _USE_MATH_DEFINES, so the Windows MSVC build stopped at aiverse_nav_circles_tests. The test now uses std::numbers::pi."
+        },
+        {
+          "id": "nav-map-grid-async",
+          "status": "done",
+          "target": null,
+          "title": "Асинхронный поиск пути на карте-сетке",
+          "titleEn": "Async path search on the map grid",
+          "text": "Карта-сетка ищет пути через очередь NAV с бюджетом на такт, приоритетами, отменой и кэшем; на GPU проверено и на Metal.",
+          "textEn": "The map grid searches paths through the NAV queue with a per-tick budget, priorities, cancel and a cache; on the GPU also checked on Metal.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "nav-unit-paths-scheduler",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Пути юнитов через планировщик запросов",
+          "titleEn": "Unit paths through the request scheduler",
+          "text": "Опция проекта movement.pathRequests: \"async\": поиски путей юнитов идут через очередь NAV с бюджетом на такт и приоритетами; сохранения и реплеи точные. По умолчанию поведение прежнее.",
+          "textEn": "Project option movement.pathRequests: \"async\": unit path searches go through the NAV queue with a per-tick budget and priorities; saves and replays stay exact. The default behaviour is unchanged."
+        },
+        {
+          "id": "nav-sparse-volume",
+          "status": "done",
+          "date": "2026-12-12",
+          "title": "Поиск пути в больших разреженных 3D-объёмах",
+          "titleEn": "Path search in large sparse 3D volumes",
+          "text": "Иерархический поиск по брикам SPATIUM, объёмные поля потоков для групп и Theta* под любым углом в 3D, у каждого алгоритма двойник на GPU. Проверено на Linux, Vulkan и OpenGL ES; Metal и Android впереди.",
+          "textEn": "Hierarchical search over SPATIUM bricks, 3D flow fields for groups and any-angle Theta* in 3D, each with a GPU twin. Verified on Linux, Vulkan and OpenGL ES; Metal and Android are still ahead."
+        },
+        {
+          "id": "nav-planet",
+          "status": "done",
+          "date": "2026-12-12",
+          "title": "Поиск пути на планетах",
+          "titleEn": "Path search on planets",
+          "text": "A*, HPA* и поля потоков на кубосфере и геодезической сфере без игровой сетки карты, сглаживание пути по дуге большого круга, двойники на GPU. Проверено на Linux, Vulkan и OpenGL ES; Metal и Android впереди.",
+          "textEn": "A*, HPA* and flow fields on cube-sphere and geodesic cells without the game map grid, great-circle path smoothing, GPU twins. Verified on Linux, Vulkan and OpenGL ES; Metal and Android are still ahead."
+        },
+        {
+          "id": "nav-planet-polish",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Планетная навигация: уровни детализации и плавные маршруты",
+          "titleEn": "Planet navigation: levels of detail and smooth routes",
+          "text": "Поиск по грубому уровню сферы с уточнением на мелком, обновление только изменённых кластеров, плавное движение по дугам большого круга с поворотами, всё с двойниками на GPU. Проверено на Linux, Vulkan и OpenGL ES; Metal и Android впереди.",
+          "textEn": "Search on a coarse sphere level refined on the fine one, refresh of changed clusters only, smooth motion along great-circle arcs with turns, all with GPU twins. Verified on Linux, Vulkan and OpenGL ES; Metal and Android are still ahead."
+        }
+      ]
     },
     {
       "id": "network",
       "roadmap": [
+        {
+          "id": "voxel-admit-null-conn",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Хост voxel не падает, когда отказывает подключающемуся клиенту",
+          "titleEn": "Voxel host no longer crashes when it refuses a joining client",
+          "text": "Лямбда admit в выделенном сервере и в хосте-слушателе вызывала c->close() после того, как Server::attach уже забрал соединение и отказал: разыменование нулевого указателя. Так происходило на карте с числом игроков меньше maxPlayers, когда места карты заняты. Теперь соединение закрывается только когда свободного слота нет, как в apps/fps/server.cpp.",
+          "textEn": "The admit lambda of the dedicated server and of the listen host called c->close() after Server::attach had taken the connection and refused it: a null dereference. It happened on a map with fewer players than maxPlayers once the map's slots were full. The connection is now closed only when no slot is free, as in apps/fps/server.cpp."
+        },
+        {
+          "id": "http-dechunk-overflow",
+          "status": "done",
+          "date": "2026-12-09",
+          "title": "HTTP-клиент: огромный размер chunk больше не зацикливает разбор",
+          "titleEn": "HTTP client: a huge chunk size no longer hangs the parser",
+          "text": "Декодер chunked в простом HTTP-клиенте сравнивает размер куска с оставшимися байтами, а не считает pos + n + 2. Размер около SIZE_MAX (например ffffffffffffffec или -1 там, где unsigned long 64-битный: Linux, macOS, Android) больше не переполняет сумму: ответ отклоняется вместо бесконечного цикла или неограниченного роста памяти.",
+          "textEn": "The plain HTTP client's chunked decoder compares a chunk size with the bytes left instead of computing pos + n + 2. A size near SIZE_MAX (for example ffffffffffffffec or -1 where unsigned long is 64 bits: Linux, macOS, Android) no longer wraps the sum: the reply is rejected instead of looping forever or growing memory without bound."
+        },
         {
           "id": "battle-load-bot-member-order",
           "status": "done",
@@ -2399,6 +2726,46 @@
           "text": "Метки, браслеты, датчики и шлюзы любых производителей подключаются через профили JSON: стандартные форматы iBeacon, Eddystone и BTHome встроены, комната устройства определяется по силе сигнала с защитой от дрожания.",
           "textEn": "Tags, wristbands, sensors and gateways from any vendor connect through JSON profiles: iBeacon, Eddystone and BTHome are built in, and a device's room comes from signal strength with hysteresis.",
           "date": "2026-12-06"
+        },
+        {
+          "id": "server-dockerfile-templates",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Docker-образ сервера снова собирается",
+          "titleEn": "Server Docker image builds again",
+          "text": "apps/server/Dockerfile копировал папку templates/, которой нет в репозитории с тех пор, как образцовые игры перешли в каталог пакетов, поэтому docker build останавливался с ошибкой \"/templates\": not found. Теперь стадия сборки устанавливает skirmish и mushrooms через tools/pkg/fetch_templates.py, и образ берёт их оттуда с правами на чтение для пользователя сервера.",
+          "textEn": "apps/server/Dockerfile copied the templates/ folder, which left the repository when the sample games moved to the package catalog, so docker build stopped with \"/templates\": not found. The build stage now installs skirmish and mushrooms with tools/pkg/fetch_templates.py and the image takes them from there, readable by the server user."
+        },
+        {
+          "id": "lockstep-module",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Lockstep-мультиплеер как готовый модуль",
+          "titleEn": "Lockstep multiplayer as a ready module",
+          "text": "Для релиза 4.1.0: существующие откат по вводу, сверка чексумм, детектор рассинхрона и реплеи собираются в один модуль. Он работает только в детерминированном числовом режиме и отказывается стартовать во float-сборке; рассинхрон показывает, какая часть мира разошлась; клиент записывает свои реплеи с перемоткой; есть настройка проекта, MCP, панель Studio и skill.",
+          "textEn": "For release 4.1.0: the existing input rollback, checksum comparison, desync detector and replays become one module. It runs only in the deterministic numeric mode and refuses to start in a float build; a desync shows which part of the world diverged; the client records its own replays with seeking; there is a project setting, MCP, a Studio panel and a skill."
+        },
+        {
+          "id": "voice-chat",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.2.0",
+          "title": "Голосовой чат в мультиплеере",
+          "titleEn": "Voice chat in multiplayer",
+          "text": "Командный, общий и позиционный голос: голос ближнего игрока звучит от его персонажа в 3D. Кодек Opus, шумоподавление, определение речи, push-to-talk и мут через InputFlow, блокировки на сервере. Голос идёт отдельными датаграммами и не задерживает ввод симуляции. Работает на macOS, Windows, Linux, Android, iOS и в вебе; у шумоподавления есть GPU-двойник.",
+          "textEn": "Team, all and proximity voice: a nearby player's voice comes from their character in 3D. Opus codec, noise suppression, voice activity detection, push-to-talk and mute through InputFlow, server-enforced blocking. Voice travels as separate datagrams and never delays simulation input. Works on macOS, Windows, Linux, Android, iOS and the web; noise suppression has a GPU twin."
+        },
+        {
+          "id": "time-travel-debugger",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Отладчик с перемоткой времени в Studio",
+          "titleEn": "Time-travel debugger in Studio",
+          "text": "Реплей открывается на любом тике: перемотка назад и вперёд, состояние симуляции на тике с компонентами и значениями, входы игроков. Для двух прогонов одного матча (или двух машин по трассе чексумм) показывается первый расходящийся тик, сущность, компонент и значение. Проверка, что откат снапшота и сохранение воспроизводят прогон. Окно Studio, MCP-операции и skill.",
+          "textEn": "A replay opens at any tick: rewind and step, the simulation state there with components and values, player inputs. For two runs of one match (or two machines via a checksum trace) it shows the first divergent tick, entity, component and value. A check that snapshot restores and saves reproduce the run. Studio window, MCP operations and a skill."
         }
       ],
       "name": "Сеть и сервер",
@@ -2607,6 +2974,35 @@
           "title": "Привязанные заметки",
           "titleEn": "Anchored annotations",
           "date": "2026-12-03"
+        },
+        {
+          "id": "shatter-destruction",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Полная разрушаемость: отдельная система SHATTER",
+          "titleEn": "Full destructibility: the SHATTER system",
+          "text": "Любой объект, конструкция или кусок рельефа разрушается по одному пути: урон, расчёт нагрузки, разлом на заранее нарезанные или созданные на лету куски, потеря опоры и обломки. Коллизии, навигация, рендер и сеть обновляются сами. Работает во float и в детерминированном режиме для lockstep; у каждого вычислительного шага есть GPU-двойник.",
+          "textEn": "Any object, structure or piece of terrain breaks along one path: damage, load, fracture into pre-cut or runtime pieces, loss of support and debris. Collision, navigation, rendering and networking update on their own. Works in float and in deterministic mode for lockstep; every computational step has a GPU twin."
+        },
+        {
+          "id": "liqua-volumetric-liquids",
+          "status": "done",
+          "target": "4.2.0",
+          "title": "Объёмные жидкости: система LIQUA",
+          "titleEn": "Volumetric liquids: the LIQUA system",
+          "text": "Частичная жидкость, которая течёт по любой геометрии: вода в сосудах, струи и фонтаны, вязкая лава, которая остывает и застывает, грязь и мёд. Жидкость толкает физические тела, держит их на плаву и переходит в реки и океан NEREID. Работает во float и в детерминированном режиме для lockstep; у шага решателя есть GPU-двойник на Vulkan, GLES и Metal. Рендер поверхности, панель в Studio, MCP и навык агентов.",
+          "textEn": "Particle liquid that flows over any geometry: water in vessels, jets and fountains, viscous lava that cools and solidifies, mud and honey. The liquid pushes physics bodies, keeps them afloat and hands over to NEREID rivers and oceans. Works in float and in deterministic mode for lockstep; the solver step has a GPU twin on Vulkan, GLES and Metal. Surface rendering, a Studio panel, MCP and an agent skill.",
+          "date": "2026-12-13"
+        },
+        {
+          "id": "liqua-heatpass-unused-pi",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "LIQUA: без неиспользуемой переменной в heatPass",
+          "titleEn": "LIQUA: drop the unused particle position in heatPass",
+          "text": "Из Liqua::heatPass убрана неиспользуемая переменная, из-за которой сборка под Linux с -Werror падала.",
+          "textEn": "Liqua::heatPass kept an unused copy of the particle position, so every Linux gcc and clang build with -Werror failed on targets that include Liqua.h. The line is removed; behaviour is unchanged."
         }
       ],
       "name": "Физика и ткань",
@@ -2722,6 +3118,16 @@
       ],
       "roadmap": [
         {
+          "id": "fixed-parse-range",
+          "status": "done",
+          "date": "2026-12-09",
+          "target": null,
+          "title": "Числа вне диапазона Fixed отклоняются",
+          "titleEn": "Numbers outside the Fixed range are rejected",
+          "text": "Fixed::parse переполнял знаковое целое на числах с более чем 19 цифрами или с целой частью от 2^47 (неопределённое поведение, на практике мусорное значение). Теперь такое число отклоняется (ok = false), и загрузчик данных сообщает ошибку; числа в диапазоне читаются бит в бит как раньше.",
+          "textEn": "Fixed::parse overflowed a signed integer for numbers with more than 19 digits or an integer part of 2^47 or more (undefined behavior, a garbage value in practice). Such a number is now rejected (ok = false) and the data loader reports an error; numbers in range parse bit for bit as before."
+        },
+        {
           "id": "process-simulation",
           "status": "done",
           "title": "Дискретно-событийная симуляция процессов",
@@ -2733,11 +3139,11 @@
         {
           "id": "spatium-adaptive-queries",
           "status": "done",
-          "date": "2026-12-10",
+          "date": "2026-12-12",
           "title": "SPATIUM: новые пространственные алгоритмы",
           "titleEn": "SPATIUM: new spatial algorithms",
-          "text": "Новые алгоритмы: построение и перестройка BVH методом PLOC на видеокарте, сжатый широкий BVH, кластерное отсечение источников света, jump flooding, LOD на квадродереве, OBB, PVS, пакеты лучей, BVH с движением, инкрементальный sweep-and-prune, разреженные объёмы, тетраэдризация Делоне, k-d-дерево и ограничивающие сферы; затем kNN, заметание формой, GJK/EPA, растеризатор окклюдеров, порталы, каскадные тени, HPA* и поля потоков, SDF из меша, SVO, BVH над SDF, повороты BVH, выпуклая оболочка и декомпозиция, Делоне и Вороной — у каждого есть двойник на GPU. GPU-запросы оставляют результаты в видеопамяти. Совпадение с CPU-эталоном проверено на Linux, Vulkan и OpenGL ES; проверка на Metal и Android впереди.",
-          "textEn": "New algorithms: GPU PLOC BVH building and refit, a compressed wide BVH, clustered light culling, jump flooding, quadtree LOD, OBBs, PVS, ray packets, motion BVHs, incremental sweep-and-prune, sparse brick volumes, Delaunay tetrahedralization, k-d trees and bounding spheres; then kNN, shape casts, GJK/EPA, an occluder rasterizer, portals, cascaded shadow culling, HPA* and flow fields, mesh SDFs, an SVO, a BVH over SDFs, BVH rotations, convex hulls and decomposition, Delaunay and Voronoi, each with a GPU twin. GPU queries keep their results in video memory. Parity with the CPU reference is verified on Linux, Vulkan and OpenGL ES; Metal and Android checks are still ahead."
+          "text": "Новые алгоритмы: построение и перестройка BVH методом PLOC на видеокарте, сжатый широкий BVH, кластерное отсечение источников света, jump flooding, LOD на квадродереве, OBB, PVS, пакеты лучей, BVH с движением, инкрементальный sweep-and-prune, разреженные объёмы, тетраэдризация Делоне, k-d-дерево и ограничивающие сферы; затем kNN, заметание формой, GJK/EPA, растеризатор окклюдеров, порталы, каскадные тени, SDF из меша, SVO, BVH над SDF, повороты BVH, выпуклая оболочка и декомпозиция, Делоне и Вороной; затем R-tree, многоуровневая хэш-сетка и непрерывные столкновения (CCD) на GPU; затем общая математика кубосферы, поиск точек на сфере (шапка и k ближайших) и общий интерфейс сеток на сфере с геодезической сеткой — у каждого есть двойник на GPU. GPU-запросы оставляют результаты в видеопамяти. Совпадение с CPU-эталоном проверено на Linux, Vulkan, OpenGL ES, Metal и Android; для стадий 47–49 Metal и Android впереди.",
+          "textEn": "New algorithms: GPU PLOC BVH building and refit, a compressed wide BVH, clustered light culling, jump flooding, quadtree LOD, OBBs, PVS, ray packets, motion BVHs, incremental sweep-and-prune, sparse brick volumes, Delaunay tetrahedralization, k-d trees and bounding spheres; then kNN, shape casts, GJK/EPA, an occluder rasterizer, portals, cascaded shadow culling, mesh SDFs, an SVO, a BVH over SDFs, BVH rotations, convex hulls and decomposition, Delaunay and Voronoi; then an R-tree, the multi-level hash grid and continuous collision (CCD) on the GPU; then shared cube-sphere maths, point search on a sphere (caps and k nearest) and a common sphere grid interface with a geodesic grid, each with a GPU twin. GPU queries keep their results in video memory. Parity with the CPU reference is verified on Linux, Vulkan, OpenGL ES, Metal and Android; Metal and Android checks for stages 47-49 are still ahead."
         },
         {
           "id": "spatium-private-copies",
@@ -2765,6 +3171,85 @@
           "title": "Математика симуляции",
           "titleEn": "Simulation math",
           "date": "2026-11-25"
+        },
+        {
+          "id": "json-unicode-escape",
+          "status": "done",
+          "date": "2026-12-09",
+          "target": null,
+          "title": "Ошибка JSON вместо аварийного выхода на плохом \\u",
+          "titleEn": "A JSON error instead of a crash on a bad \\u escape",
+          "text": "Парсер JSON читал escape \\u через std::stoul: строка вроде \"\\u;000\" выбрасывала std::invalid_argument мимо JsonError, и вызывающий код, ловящий только JsonError (например, разбор ответа LLM-провайдера), завершал процесс. Теперь парсер сам проверяет четыре шестнадцатеричные цифры и сообщает JsonError.",
+          "textEn": "The JSON parser read a \\u escape with std::stoul: a string such as \"\\u;000\" threw std::invalid_argument past JsonError, and callers that catch only JsonError (for example, parsing an LLM provider reply) ended the process. The parser now checks the four hex digits itself and reports a JsonError."
+        },
+        {
+          "id": "fixed-point-optional",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Fixed point по выбору",
+          "titleEn": "Optional fixed point",
+          "text": "Числовой режим проекта выбирается при сборке: float по умолчанию для одиночных игр и мультиплеера с авторитарным сервером, детерминированный fixed point только для lockstep, rollback и реплеев по вводу. В 4.0.0: ядро (общий тип скаляра, опция сборки, тест в обоих режимах, счётчик долга), сейвы и хэши, которые записывают режим. Ломающее изменение.",
+          "textEn": "The project's numeric mode is chosen at build time: float by default for single-player games and multiplayer with an authoritative server, deterministic fixed point only for lockstep, rollback and input replays. In 4.0.0: the core (shared scalar type, build option, a test in both modes, a debt counter) and saves and hashes that record the mode. A breaking change."
+        },
+        {
+          "id": "fixed-point-float-engine",
+          "status": "planned",
+          "date": null,
+          "target": "4.1.0",
+          "title": "Весь движок во float-режиме",
+          "titleEn": "The whole engine in float mode",
+          "text": "Все системы движка, включая навигацию и пространственные структуры, собираются и проходят тесты во float-режиме. Битовые эталоны проверяются только в детерминированном режиме.",
+          "textEn": "Every engine system, navigation and spatial structures included, builds and passes its tests in float mode. Bit-exact goldens are checked in the deterministic mode only."
+        },
+        {
+          "id": "spatium-spherical",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "SPATIUM: сферические структуры и икосфера",
+          "titleEn": "SPATIUM: spherical structures and icosphere",
+          "text": "Пространственные структуры на сфере, включая разбиение на икосфере, для запросов по поверхности планет; у каждой будет версия для видеокарты.",
+          "textEn": "Spatial structures on a sphere, including icosphere subdivision, for queries over planet surfaces; each with a GPU version."
+        },
+        {
+          "id": "compute-gpu-twins",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "GPU-двойники вычислительных алгоритмов вне SPATIUM и NAV",
+          "titleEn": "GPU twins of compute algorithms outside SPATIUM and NAV",
+          "text": "Целочисленный шум, точные сеточные поля, BC-сжатие текстур, генерация карт, туман войны и плотность пещер считаются на GPU (Vulkan, OpenGL ES, Metal) с результатом бит-в-бит как на CPU. Меш пещер, запекание лайтмапов и ткань (теперь и на Vulkan и OpenGL ES) сверяются с CPU по допуску.",
+          "textEn": "Integer noise, exact grid fields, BC texture encoding, map generation, fog of war and cave density run on the GPU (Vulkan, OpenGL ES, Metal) with results bit-identical to the CPU. Cave meshes, lightmap baking and cloth (now also on Vulkan and OpenGL ES) are checked against the CPU within a tolerance."
+        },
+        {
+          "id": "compute-profiler",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Профайлер GPU-двойников и автоматический выбор CPU/GPU",
+          "titleEn": "GPU twin profiler and automatic CPU/GPU selection",
+          "text": "Окно Studio показывает, где каждый вычислительный алгоритм выполнился, на CPU или через GPU-двойник, и сколько это стоило по времени, а также сравнивает оба пути на одних данных. В режиме Auto движок сам переключает алгоритм между CPU и GPU по текущей нагрузке устройства.",
+          "textEn": "A Studio window shows where each compute algorithm ran, on the CPU or through its GPU twin, and what it cost in time, and compares both paths on the same data. In Auto mode the engine moves an algorithm between CPU and GPU by the device's current load."
+        },
+        {
+          "id": "neural-inference",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Нейросети на устройстве: рантайм SYNAPSE",
+          "titleEn": "On-device neural networks: the SYNAPSE runtime",
+          "text": "Движок сам запускает обученные модели ONNX на CPU и на GPU (Vulkan, OpenGL ES, Metal) без сторонних библиотек: ботов, обученных на записях матчей, нейро-локомоцию персонажей, апскейл и шумоподавление кадров, распознавание поз на видео и синтез речи. В детерминированном режиме политики считаются в целых числах и дают один результат бит в бит на всех машинах; у каждого оператора есть GPU-двойник.",
+          "textEn": "The engine runs trained ONNX models on the CPU and the GPU (Vulkan, OpenGL ES, Metal) with no third-party libraries: bots trained on recorded matches, neural character locomotion, frame upscaling and denoising, pose detection in video and speech synthesis. In deterministic mode policies run in integers and give bit-identical results on every machine; every operator has a GPU twin."
+        },
+        {
+          "id": "spatial-tree-loose-region-overflow",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "SPATIUM: свободное дерево без знакового переполнения у границ int64",
+          "titleEn": "SPATIUM: loose tree regions without signed overflow at the int64 limits",
+          "text": "Расстояния до границ int64 в SpatialTree::region() считаются без знакового переполнения.",
+          "textEn": "SpatialTree::region() (loose octree and quadtree) computed b.min - INT64_MIN and INT64_MAX - b.max in signed int64, which overflows for most coordinates (undefined behaviour; gcc UBSan stops spatium_trees_lists). The distances are now computed in uint64, the result is unchanged, and the test covers boxes at the int64 limits."
         }
       ]
     },
@@ -3094,7 +3579,8 @@
         "caption": "Запечённый свет: отражения на стенах и земле",
         "captionEn": "Baked light: bounces on the walls and the ground",
         "approved": false
-      }
+      },
+      "roadmap": []
     },
     {
       "id": "world",
@@ -3677,7 +4163,8 @@
         "Make a Minecraft-like game on the ready module and the voxel_sandbox template.",
         "Dig and build in a networked game.",
         "Save big mutable worlds by region."
-      ]
+      ],
+      "roadmap": []
     },
     {
       "id": "inputflow",
@@ -3715,6 +4202,15 @@
           "text": "Планы и схемы в панелях Studio и пакетов получают выбор, перетаскивание, панорамирование, масштаб, поворот, удаление и отмену через общий InputFlow с переназначением клавиш.",
           "textEn": "Plans and schematics in Studio and package panels get select, drag, pan, zoom, rotate, delete and cancel through the shared InputFlow with rebindable keys.",
           "date": "2026-12-06"
+        },
+        {
+          "id": "xr-ar",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Полноценное XR и AR на телефонах",
+          "titleEn": "Full XR and phone AR",
+          "text": "Ввод контроллерами и руками через InputFlow, захват и бросок предметов, телепорт и интерфейс в пространстве для шлемов OpenXR и WebXR. На телефонах AR с плоскостями, якорями и перекрытием реальной глубиной через ARKit и ARCore. Симулятор XR позволяет проверять всё без шлема.",
+          "textEn": "Controller and hand input through InputFlow, grabbing and throwing objects, teleport and in-world UI for OpenXR and WebXR headsets. Phones get AR with planes, anchors and real-depth occlusion through ARKit and ARCore. An XR simulator lets you test everything without a headset."
         }
       ],
       "name": "InputFlow",
@@ -3776,11 +4272,30 @@
       "doc": "docs/ui-scripting.md",
       "core": true,
       "article": "docs/ui-scripting.md",
+      "webDemo": "ui-sprites",
+      "demoTitle": "Открыть конструктор",
+      "demoTitleEn": "Open the sprite builder",
       "tagline": "Меню и HUD на HTML и CSS",
       "taglineEn": "Menus and HUD in HTML and CSS",
       "essence": "Меню, HUD, миникарта и пауза — документы RmlUi в разметке и стилях, а не код.",
       "essenceEn": "Menus, the HUD, the minimap and pause are RmlUi documents in markup and styles, not code.",
       "includes": [
+        {
+          "name": "Конструктор спрайтов",
+          "text": "Рамки, кнопки, переключатели и значки ресурсов в едином стиле. Цвета деталей настраиваются отдельно.",
+          "nameEn": "Sprite builder",
+          "textEn": "Matching frames, buttons, switches and resource icons with independent colors for each part."
+        },
+        {
+          "id": "rmlui-document-destruction",
+          "status": "in-progress",
+          "date": "2026-12-09",
+          "target": null,
+          "title": "Закрытие документа интерфейса без неопределённого поведения",
+          "titleEn": "Closing a UI document without undefined behavior",
+          "text": "При уничтожении документа RmlUi деструктор Element вызывал ElementDocument::GetContext у уже разрушенного документа; UBSan сообщал об ошибке vptr в тестах viewport. Перенесено исправление из RmlUi (b744eb855b): документ отсоединяет потомков до выхода из своего деструктора.",
+          "textEn": "When an RmlUi document was destroyed, ~Element called ElementDocument::GetContext on the already destroyed document; UBSan reported a vptr error in the viewport tests. Backported the RmlUi fix (b744eb855b): the document detaches its descendants before its own destructor returns."
+        },
         {
           "name": "HTML и CSS",
           "text": "Разметка .rml и стили .rcss; игра заменяет любой файл своим.",
@@ -3813,11 +4328,13 @@
         }
       ],
       "enables": [
+        "Собрать из одной рамки и карточку предмета, и широкую панель инвентаря.",
         "Сменить весь интерфейс игры одним файлом стилей.",
         "Перевести игру на любой язык без правки разметки.",
         "Дать агенту верстать экраны как веб-страницы."
       ],
       "enablesEn": [
+        "Use one frame for both an item card and a wide inventory panel.",
         "Restyle a whole game with one stylesheet.",
         "Translate a game into any language without touching markup.",
         "Let an agent lay out screens like web pages."
@@ -3827,7 +4344,28 @@
         "caption": "HUD шаблона «Грибная битва»: счёт, таймер, миникарта и кнопки на RmlUi",
         "captionEn": "The HUD of the Mushroom Battle template: score, timer, minimap and buttons in RmlUi",
         "approved": false
-      }
+      },
+      "roadmap": [
+        {
+          "id": "ui-sprites",
+          "status": "done",
+          "date": "2026-12-13",
+          "title": "Генератор спрайтов интерфейса",
+          "titleEn": "UI sprite generator",
+          "text": "Получите готовый набор в автоматически подобранном стиле, в одном из 100 рисованных вариантов, в стиле Modern или Flat. Для меню доступны 16 кнопок в четырёх состояниях, для инвентаря — до 50 значков ресурсов. При изменении размера рамки или кнопки края и центр можно растягивать или заполнять повторяющимся узором независимо друг от друга.",
+          "textEn": "Generate a style or choose from 100 illustrated designs, Modern and Flat. Use 16 buttons in four states for menus and up to 50 resource icons for inventories. When a frame or button changes size, its edges and center can stretch or repeat a pattern independently."
+        },
+        {
+          "id": "game-localization",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Локализация игр: 9 языков, перевод агентом, CJK и RTL, проверка, что текст влезает",
+          "titleEn": "Game localization: 9 languages, agent translation, CJK and RTL, text fit check",
+          "text": "Строки движка переведены на все 9 языков сайта. Агент переводит таблицы игры пакетами (i18n_pending / i18n_apply) с проверкой плейсхолдеров и форм множественного числа. Интерфейс берёт шрифты для китайского, японского, корейского и арабского из таблицы языка, соединяет арабские буквы и выводит строки справа налево. Клиент сообщает о тексте, который не влез в свой блок на экране телефона. Язык переключается на лету.",
+          "textEn": "Engine strings are translated into all 9 site languages. An agent translates a game's tables in batches (i18n_pending / i18n_apply) with placeholder and plural-form checks. The UI takes fonts for Chinese, Japanese, Korean and Arabic from the language's table, joins Arabic letters and lays lines out right to left. The client reports text that does not fit its box on a phone screen. The language switches on the fly."
+        }
+      ]
     },
     {
       "id": "audio",
@@ -3881,6 +4419,35 @@
         "Give a game sound with one audio.json file.",
         "Make music that builds up with the battle.",
         "Shrink the build with per-platform compression."
+      ],
+      "roadmap": [
+        {
+          "id": "speech-synthesis",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Синтез речи: голоса персонажей с синхронными губами",
+          "titleEn": "Speech synthesis: character voices with synced lips",
+          "text": "Любой персонаж говорит из текста прямо в движке, без сети и без записей: русский и английский, голоса с пресетами и сидом на каждого NPC, реплики из диалогов и LLM. Губы VIVID двигаются точно по фонемам, субтитры подсвечивают слова вовремя. У синтеза есть GPU-двойник, а для главных героев можно запечь голос внешней моделью.",
+          "textEn": "Any character speaks from text right in the engine, with no network and no recordings: Russian and English, voice presets plus a per-NPC seed, lines from dialogues and LLMs. VIVID lips follow the phonemes exactly and subtitles highlight each word on time. The synthesizer has a GPU twin, and lead characters can bake a voice from an external model."
+        },
+        {
+          "id": "screen-reader",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Озвучка интерфейса для незрячих игроков",
+          "titleEn": "Screen reader for blind players",
+          "text": "Экранный диктор читает элемент меню в фокусе, переходы и значения, повторяет последнюю фразу и читает экран целиком. Управление через действия InputFlow, голос встроенный или системный (VoiceOver, TalkBack, Web Speech, SAPI), настройки в разделе доступности.",
+          "textEn": "A screen reader speaks the focused menu element, transitions and values, repeats the last phrase and reads the whole screen. It is driven by InputFlow actions, uses the built-in or the system voice (VoiceOver, TalkBack, Web Speech, SAPI), and its settings live in the accessibility options."
+        },
+        {
+          "id": "sound-generation",
+          "status": "in-progress",
+          "target": "4.1.0",
+          "title": "Генерация звука и музыки по описанию",
+          "titleEn": "Sound and music generated from a description",
+          "text": "Эффекты, эмбиент и адаптивная музыка по словам на русском или английском: встроенные провайдеры работают в любой сборке без сети, внешние модели подключаются через провайдер и запекаются в файлы. Звук для наушников с задержкой между ушами и эффектом Доплера, правка звука в MARKUP на паузе, панель Sound Generator в Studio.",
+          "textEn": "Effects, ambience and adaptive music from words in English or Russian: built-in providers run in any build without a network, external models plug in as providers and are baked into files. Headphone 3D sound with a per-ear delay and Doppler, sound edits in MARKUP on pause, a Sound Generator panel in Studio."
+        }
       ]
     },
     {
@@ -3892,14 +4459,14 @@
       "article": "docs/editor-windows.md",
       "tagline": "Редактор, где работают человек и агент",
       "taglineEn": "An editor for a person and an agent",
-      "essence": "Редактор в стиле Unity со сценой, инспектором и тестовой игрой. Агент правит тот же проект, и каждое его действие можно отменить.",
-      "essenceEn": "A Unity-style editor with a scene, an inspector and play testing. An agent edits the same project, and every action can be undone.",
+      "essence": "Редактор со сценой, инспектором, выдвижной панелью ресурсов и тестовой игрой. Агент правит тот же проект, и каждое его действие можно отменить.",
+      "essenceEn": "A scene editor with an inspector, an asset drawer and play testing. An agent edits the same project, and every action can be undone.",
       "includes": [
         {
           "name": "Окна",
-          "text": "Сцена, иерархия, инспектор, рельеф, эффекты, свет, интерфейс; свободная стыковка.",
+          "text": "При переносе вкладки видно, где появится окно. Панель ресурсов выдвигается снизу и закрепляется по кнопке.",
           "nameEn": "Windows",
-          "textEn": "Scene, hierarchy, inspector, terrain, effects, lighting, UI; free docking."
+          "textEn": "A preview shows where a dragged tab will land. The asset drawer slides up from the bottom and can be pinned."
         },
         {
           "name": "Игра и симулятор устройств",
@@ -3928,10 +4495,50 @@
       ],
       "enables": [
         "Сделать и проверить игру, не выходя из редактора.",
+        "Найти модель или материал из инспектора и заменить ресурс перетаскиванием.",
         "Работать вместе с агентом в одном проекте.",
         "Проверить вёрстку на экранах разных телефонов."
       ],
       "roadmap": [
+        {
+          "id": "studio-graphite",
+          "status": "done",
+          "title": "Рабочее пространство Studio и браузер ресурсов",
+          "titleEn": "Studio workspace and asset browser",
+          "text": "Выдвижная панель ресурсов, выбор нескольких папок, миниатюры с подписями, сворачивание при выборе в сцене, компактная иерархия, положение, поворот и масштаб в инспекторе, общие поля векторов, перенос панелей и изменение их размеров, превью моделей и материалов с переходом к ресурсу, локальные оси объектов, закрытие окон на Mac и больше места для графов.",
+          "textEn": "A dockable asset drawer, multi-folder selection, captioned thumbnails, dismissal on scene selection, compact Hierarchy, responsive position, rotation and scale fields, shared vector fields, panel placement and resizing, model and material previews with resource location, local object axes, Mac window cleanup and larger graph canvases.",
+          "date": "2026-12-13"
+        },
+        {
+          "id": "project-history-utf8-label",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Подписи истории проекта обрезаются по целым символам UTF-8",
+          "titleEn": "Project history labels are cut at whole UTF-8 characters",
+          "text": "Подписи истории проекта обрезаются по целым символам UTF-8.",
+          "textEn": "ProjectHistory kept the first 256 bytes of a step label with substr. Labels carry asset paths (\"Delete asset: <path>\"), so a long Cyrillic path could be cut inside a character, and the broken byte went into the undo list and the saved history. The label is now cut at a UTF-8 character start, at most 256 bytes as before."
+        },
+        {
+          "id": "studio-surface-tests-actor-client",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Тесты Studio на Windows снова конфигурируются",
+          "titleEn": "Studio tests configure on Windows again",
+          "text": "После переименования apps/fps/client.cpp в apps/actor/client.cpp цель aiverse_studio_game_surface_tests в StudioWindows.cmake ссылалась на старый файл, и CMake на Windows с AIVERSE_BUILD_TESTS=ON падал. Цель теперь берёт apps/actor/client.cpp, как и основная цель aiverse_studio.",
+          "textEn": "After apps/fps/client.cpp was renamed to apps/actor/client.cpp, the aiverse_studio_game_surface_tests target in StudioWindows.cmake still listed the old file, so CMake configure on Windows with AIVERSE_BUILD_TESTS=ON failed. The target now uses apps/actor/client.cpp, like the main aiverse_studio target."
+        },
+        {
+          "id": "ui-font-weight-range",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "UI не падает при font-weight вне диапазона в RCSS",
+          "titleEn": "UI no longer crashes on an out-of-range font-weight in RCSS",
+          "text": "RmlUi не проверяет диапазон font-weight, поэтому при font-weight: 9000 (или -1, то есть 65535) все оценки шрифтов были отрицательными, лучший шрифт не выбирался, и обращение к нему падало. Теперь первый шрифт всегда становится кандидатом.",
+          "textEn": "RmlUi does not range-check font-weight, so with font-weight: 9000 (or -1, read as 65535) every font score was negative, no face was picked and the access to it crashed. The first face is now always a candidate."
+        },
         {
           "id": "aiverse-agent-bridge",
           "title": "Agent Bridge — связь Debug-билдов с AI-агентами",
@@ -3983,6 +4590,76 @@
           "date": "2026-12-10"
         },
         {
+          "id": "markup-change-everything",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP: на паузе меняется абсолютно всё, вплоть до новой игры (4.1.0)",
+          "titleEn": "MARKUP: on pause everything can change, up to a whole new game (4.1.0)",
+          "text": "В режиме MARKUP на паузе можно заливать новые меши, текстуры, материалы и шейдеры и как угодно менять логику игры, без пересборки, на всех платформах. Условно в этом режиме можно написать новую игру целиком.",
+          "textEn": "In MARKUP, while paused, you can upload new meshes, textures, materials and shaders and change the game logic in any way, without a rebuild, on every platform. In principle you could write a whole new game in this mode.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "markup-lua-to-cpp",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP: правка логики в Lua сама переносится в C++ (4.1.0)",
+          "titleEn": "MARKUP: a Lua logic edit is carried over to C++ (4.1.0)",
+          "text": "После того как агент исправил логику в Lua-близнеце на паузе, он переносит те же правки в C++-модуль, и тест сверяет их по тикам.",
+          "textEn": "After the agent fixes the logic in the Lua twin on pause, it ports the same change to the C++ module, and a test compares them tick by tick.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "markup-multiplayer-pause",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP в сетевой игре: пауза у всех игроков (4.1.0)",
+          "titleEn": "MARKUP in multiplayer: everyone pauses (4.1.0)",
+          "text": "Когда любой игрок открывает MARKUP, игра встаёт на паузу у всех, и на экране у остальных написано, кто поставил паузу. Снять паузу может только тот, кто открыл MARKUP.",
+          "textEn": "When any player opens MARKUP, the game pauses for everyone and the others see on screen who paused it. Only the player who opened MARKUP can resume.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "markup-in-release",
+          "status": "done",
+          "target": "4.1.0",
+          "title": "MARKUP в Release-сборке для тестеров (галка с красным предупреждением)",
+          "titleEn": "MARKUP in a Release build for testers (checkbox with a red warning)",
+          "text": "Галка в окне сборки Studio включает MARKUP, LivePatch и Agent Bridge в Release-сборке; рядом красный знак и риски; вместе с защищённой сборкой запрещено.",
+          "textEn": "A Studio Build window checkbox puts MARKUP, LivePatch and the Agent Bridge into the Release build; a red sign and the risks next to it; refused together with the protected build.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "markup-auto-pair",
+          "status": "done",
+          "target": "4.1.0",
+          "title": "MARKUP сам подключается к агенту без ввода кода",
+          "titleEn": "MARKUP connects to the agent by itself, no code to type",
+          "text": "Код сопряжения передаёт тот, кто ставит или запускает Debug-сборку (run_bridge.py pair --android или launch); сессия сохраняется между запусками; ручной Pair остаётся запасным.",
+          "textEn": "Whoever installs or starts the Debug build hands over the pairing code (run_bridge.py pair --android or launch); the session survives relaunches; manual Pair stays as the fallback.",
+          "date": "2026-12-13"
+        },
+        {
+          "id": "markup-multiplayer-edits",
+          "status": "done",
+          "target": "4.1.0",
+          "title": "MARKUP в сетевой игре: правки доходят до всех игроков",
+          "titleEn": "MARKUP in multiplayer: edits reach every player",
+          "text": "Игрок, поставивший паузу, меняет игру в MARKUP, и правка применяется у всех клиентов на одном тике с одинаковой контрольной суммой.",
+          "textEn": "The player who paused changes the game in MARKUP, and the edit applies on every client at one tick with the same checksum.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "livepatch-lua-twins",
+          "status": "in-progress",
+          "target": "4.1.0",
+          "title": "LivePatch: Lua-близнецы C++-модулей для правки логики на телефоне",
+          "titleEn": "LivePatch: Lua twins of C++ modules to change logic on a phone",
+          "text": "У каждого C++-модуля игры может быть Lua-близнец с той же логикой. На Android, iOS и в вебе, где код не загружается, правка логики применяется на паузе через близнеца с предпросмотром, принятием и откатом, а та же правка уходит в C++ для следующей сборки. Тест сверяет близнеца с C++ на каждом тике, чтобы копии не расходились.",
+          "textEn": "Every game C++ module can have a Lua twin with the same logic. On Android, iOS and Web, which never load code, a logic edit applies while paused through the twin with preview, accept and rollback, and the same edit goes into the C++ for the next build. A test compares the twin with the C++ on every tick so the copies cannot drift apart.",
+          "date": "2026-12-12"
+        },
+        {
           "id": "livepatch-carry-over",
           "status": "done",
           "target": null,
@@ -4005,7 +4682,7 @@
         {
           "id": "livepatch-web-wasm",
           "status": "in-progress",
-          "target": null,
+          "target": "4.1.0",
           "title": "LivePatch: правки логики в веб-сборке через WebAssembly",
           "titleEn": "LivePatch: logic edits in web builds through WebAssembly",
           "text": "Подключение обновлённого кода в веб-сборке как модуля WebAssembly. Пока решено использовать в браузере тот же путь, что на телефонах: пересборка и продолжение с того же тика. Замер подключаемых модулей WebAssembly ещё впереди.",
@@ -4191,6 +4868,56 @@
           "date": "2026-12-10"
         },
         {
+          "id": "markup-redaction-file-urls",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP: скрытие локальных ссылок file://",
+          "titleEn": "MARKUP: local file:// links redacted",
+          "text": "Перед отправкой из текста замечания убираются локальные ссылки file://.",
+          "textEn": "Local file:// links are removed from the note text before sending.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "markup-touch-button",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP: круглая кнопка на телефоне",
+          "titleEn": "MARKUP: round button on phones",
+          "text": "MARKUP открывается круглой полупрозрачной кнопкой с карандашом, которая не закрывает верхний интерфейс игры.",
+          "textEn": "MARKUP opens from a round translucent pencil button that stays clear of the game's top HUD.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "markup-live-camera",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP: живая камера на паузе",
+          "titleEn": "MARKUP: live camera while paused",
+          "text": "Кнопка «Камера»: повернуть вид, снять новый кадр и отметить его; после «Продолжить» камера возвращается на место.",
+          "textEn": "Camera button: turn the view, capture a new frame and mark it; after Resume the camera returns to where it was.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "markup-frame-zoom",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP: зум замороженного кадра",
+          "titleEn": "MARKUP: zoom the frozen frame",
+          "text": "Колесо, щипок и перетаскивание приближают и двигают кадр; рисовать можно в приближении, камера игры не сдвигается.",
+          "textEn": "Wheel, pinch and drag zoom and pan the frame; you can draw while zoomed and the game camera does not move.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "markup-overlay-notes",
+          "status": "done",
+          "target": null,
+          "title": "MARKUP: новый вид и заметка к каждой отметке",
+          "titleEn": "MARKUP: new look and a note on every mark",
+          "text": "Кадр на весь экран, плавающие панели, раскладки для телефона; у каждой отметки номер и своё поле заметки, в Studio тоже.",
+          "textEn": "Full-bleed frame, floating panels, phone layouts; every mark has a number and its own note field, in Studio too.",
+          "date": "2026-12-11"
+        },
+        {
           "id": "studio-preview-sessions",
           "title": "Независимые нативные preview-сессии",
           "titleEn": "Independent native preview sessions",
@@ -4237,12 +4964,42 @@
           "textEn": "Windows Explorer shows the project file type and the application that registered it."
         },
         {
+          "id": "studio-windows-early-close-exit",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "Закрытие Studio до готовности WebView2 завершается с кодом 0",
+          "titleEn": "Closing Studio before WebView2 is ready exits with code 0",
+          "text": "Если закрыть окно Studio на Windows до готовности WebView2, процесс писал в журнал ошибку создания WebView2 и завершался с кодом 1. Теперь такое закрытие считается обычным: без ошибки в журнале, код выхода 0.",
+          "textEn": "Closing the Studio window on Windows before WebView2 was ready logged a WebView2 creation error and exited with code 1. Such a close now counts as a normal close: no error in the log, exit code 0."
+        },
+        {
           "status": "in-progress",
           "target": null,
           "title": "Studio на Windows",
           "titleEn": "Studio on Windows",
           "text": "Studio собирается с MSVC. На Windows проверены интерфейс WebView2 и повторное открытие плавающего окна. Проверка отображения сцены и игры через Vulkan остаётся отдельным этапом.",
           "textEn": "Studio builds with MSVC. The WebView2 interface and floating-window restoration have been exercised on Windows. Scene and Game rendering through Vulkan still needs verification."
+        },
+        {
+          "id": "wizard-utf8-idea-cut",
+          "status": "in-progress",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Мастер режет идею по целым символам UTF-8",
+          "titleEn": "The wizard cuts the idea at whole UTF-8 characters",
+          "text": "Мастер «Сделать игру» обрезал идею до 300 байт для описания в game.json и до 400 байт для WIZARD.md прямо посреди русской буквы, и файлы получали неверный UTF-8. Теперь обрезка отступает к началу символа.",
+          "textEn": "The Make a game wizard cut the idea to 300 bytes for the game.json description and to 400 bytes for WIZARD.md in the middle of a Cyrillic letter, so the files held invalid UTF-8. The cut now steps back to a character start."
+        },
+        {
+          "id": "wizard-unmatched-idea-reason",
+          "status": "in-progress",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Мастер не пишет «идея не задана», когда идея есть",
+          "titleEn": "Wizard no longer says the idea is missing when it is given",
+          "text": "Если ни одно слово идеи не совпало с шаблоном, мастер сам выбирает сбалансированный шаблон и так и пишет, а не «идея не задана».",
+          "textEn": "When no word of the idea matches a template, the wizard still picks a well-rounded one, and now says so instead of reporting that no idea was given."
         },
         {
           "status": "done",
@@ -4413,10 +5170,160 @@
           "text": "Построение поверхности объекта из примитивов, текстур плотности и шума.",
           "textEn": "Build an object surface from primitives, density textures and noise.",
           "id": "modeling-volume-csg"
+        },
+        {
+          "id": "studio-close-during-build",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Studio: закрытие во время сборки спрашивает, что делать со сборкой",
+          "titleEn": "Studio: closing during a build asks what to do with it",
+          "text": "Если идёт сборка, закрытие окна Studio предлагает «Дождаться и закрыть», «Остановить сборку и закрыть» или «Отмена». Раньше Studio молча висело до конца сборки (issue #372).",
+          "textEn": "While a build is running, closing the Studio window offers Wait and Close, Stop Build and Close, or Cancel. Before, Studio silently stayed alive until the build ended (issue #372)."
+        },
+        {
+          "id": "wizard-agent-utf8-clip",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Строки агента мастера обрезаются по целым символам UTF-8",
+          "titleEn": "Wizard agent lines are cut at whole UTF-8 characters",
+          "text": "Строки агента мастера обрезаются по целым символам UTF-8.",
+          "textEn": "AgentRun shortened agent texts, tool inputs and errors to 120-400 bytes with substr, which can cut a Cyrillic (or any multi-byte) character in half and show a broken character before the ellipsis. clip() now uses utf8Prefix, the helper the wizard idea cut uses since #436."
+        },
+        {
+          "status": "in-progress",
+          "title": "Импорт моделей Forma",
+          "titleEn": "Forma model import",
+          "text": "Перенос деталей и материалов из Forma в редактируемый документ модели.",
+          "textEn": "Import Forma parts and materials into an editable model document.",
+          "id": "forma-modeling",
+          "target": "4.1.0"
+        },
+        {
+          "id": "modeling-library",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Библиотека моделирования: от простых предметов до сложных объектов",
+          "titleEn": "Modeling library: from simple props to complex objects",
+          "text": "Ядро моделирования переехало в слой библиотек (AIVERSE::lib_modeling): SDF-объёмы с гладкими булевыми операциями и GPU-двойниками, операции над сеткой, параметрические детали и узоры, развёртка UV, пресеты материалов и LOD, Lua-скрипты моделей и правка на паузе через LivePatch, рабочая панель в Studio с выбором грани и гизмо, модели по описанию с проверкой размеров и коллизии и заготовки разрушений для физики.",
+          "textEn": "The modeling core moved into the libraries layer (AIVERSE::lib_modeling): SDF volumes with smooth booleans and GPU twins, mesh operations, parametric parts and patterns, UV unwrap, material presets and LODs, Lua model scripts and live edits on pause through LivePatch, a Studio workbench with face picking and gizmos, models from a description with size checks, and collision shapes and pre-fractured pieces for physics."
+        },
+        {
+          "id": "modeling-curves",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Моделирование: кривые, лофт и протяжка по сплайну",
+          "titleEn": "Modeling: curves, loft and spline sweeps",
+          "text": "Сплайны в документе модели, протяжка профиля по кривой, лофт между сечениями и тело вращения по кривой.",
+          "textEn": "Splines in the model document, profile sweeps along a curve, lofts between sections and lathes from a curve."
+        },
+        {
+          "id": "modeling-edges",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Моделирование: фаски, скругления, симметрия и привязки",
+          "titleEn": "Modeling: bevels, fillets, symmetry and snapping",
+          "text": "Фаски и скругления выбранных рёбер, симметричное редактирование и привязки к сетке, граням и деталям.",
+          "textEn": "Bevels and fillets on selected edges, symmetric editing and snapping to a grid, faces and parts."
+        },
+        {
+          "id": "modeling-bake",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Моделирование: запекание нормалей, AO и износа",
+          "titleEn": "Modeling: baking normals, AO and wear",
+          "text": "Запекание карт нормалей и AO с детальной модели на упрощённую, маски износа и грязи по кривизне.",
+          "textEn": "Normal and AO maps baked from a detailed model onto a simplified one, wear and dirt masks from curvature."
+        },
+        {
+          "id": "modeling-joints",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Моделирование: подвижные части и шарниры",
+          "titleEn": "Modeling: moving parts and joints",
+          "text": "Шарниры, ползуны, шаровые и жёсткие соединения между деталями модели: пределы, значения от параметров, клипы анимации, сцена Box3D и проверка хода на столкновения.",
+          "textEn": "Hinges, sliders, ball and fixed joints between model parts: limits, values from parameters, animation clips, a Box3D scene and a range check for collisions."
+        },
+        {
+          "id": "modeling-generators",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Моделирование: генераторы и варианты по seed",
+          "titleEn": "Modeling: generators and seeded variants",
+          "text": "Генераторы зданий и комнат, лестниц, заборов, растительности и камней с вариантами по seed.",
+          "textEn": "Generators for buildings and rooms, stairs, fences, plants and rocks with seeded variants."
+        },
+        {
+          "id": "modeling-sculpt",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Моделирование: скульптинг кистями в Studio",
+          "titleEn": "Modeling: brush sculpting in Studio",
+          "text": "Кисти скульптинга по модели в Studio через InputFlow.",
+          "textEn": "Sculpting brushes on a model in Studio through InputFlow."
+        },
+        {
+          "id": "modeling-from-image",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Моделирование: модель по картинке или скетчу",
+          "titleEn": "Modeling: models from an image or sketch",
+          "text": "Модель по фотографии, рисунку или скетчу: силуэты, пропорции и детали.",
+          "textEn": "A model from a photo, drawing or sketch: silhouettes, proportions and parts."
+        },
+        {
+          "id": "modeling-text-logos",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Моделирование: объёмный текст и логотипы",
+          "titleEn": "Modeling: 3D text and logos",
+          "text": "Объёмный текст из шрифта и логотипы из SVG.",
+          "textEn": "3D text from a font and logos from SVG."
+        },
+        {
+          "id": "modeling-packages",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Моделирование: экспорт наборами в AIVERSE-PACKAGES",
+          "titleEn": "Modeling: exporting sets to AIVERSE-PACKAGES",
+          "text": "Экспорт моделей наборами в пакеты AIVERSE-PACKAGES.",
+          "textEn": "Exporting models as sets into AIVERSE-PACKAGES packages."
+        },
+        {
+          "id": "studio-collab",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.2.0",
+          "title": "Совместное редактирование в Studio",
+          "titleEn": "Collaborative editing in Studio",
+          "text": "Несколько людей и агентов правят одну сцену и один проект одновременно. Видны курсоры, выделение и камеры друг друга, у агента своя метка и статус. Правки сливаются сами по объектам, полям и тайлам рельефа, Ctrl+Z отменяет только свои правки, а разрыв сети не теряет работу.",
+          "textEn": "Several people and agents edit one scene and one project at the same time. Everyone sees each other's cursors, selections and cameras; an agent has its own badge and status. Edits merge by object, field and terrain tile, Ctrl+Z undoes only your own edits, and a dropped connection loses no work."
+        },
+        {
+          "id": "rules-edit-load-error",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Правка правил сообщает ошибку загрузки, а не «непрочитанные» ключи",
+          "titleEn": "Rules edits report the loader error instead of every later key as unread",
+          "text": "Если полная загрузка останавливается на открытой карте, rules_set и rules_merge возвращают ошибку загрузчика, а не список «непрочитанных» ключей.",
+          "textEn": "When the full load stopped early on the open map (for example, the map still places a unit type the rules no longer have), rules_set and rules_merge reported every block after that point as an unknown key the loader never reads. They now return loadError with the loader message and no unknownKeys; map_validate already lists the loader error itself."
         }
       ],
       "enablesEn": [
         "Make and test a game without leaving the editor.",
+        "Find a mesh or material from the Inspector and replace it by dragging a resource into the field.",
         "Work together with an agent on one project.",
         "Check layouts on the screens of different phones."
       ]
@@ -4495,6 +5402,56 @@
           "text": "Навыки QA-прогона версии и состязательного ревью фичи, правила замеров в балансе и визуальной проверке, модель экономики до билда и сборка стор-скриншотов с настоящим кадром игры.",
           "textEn": "Skills for a version QA pass and adversarial feature review, measurement rules in balance and visual QA, a design-time economy model and store screenshots with a real game capture.",
           "date": "2026-11-29"
+        },
+        {
+          "id": "agent-feature-reach",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Агент находит готовые фичи движка",
+          "titleEn": "Agent reaches ready engine features",
+          "text": "Поиск по каталогу скиллов больше не учитывает служебные слова (по, не, можно, of, add) ни в алиасах, ни в запросе. Задание агента мастера велит сначала проверить rules_schema и настроить готовый блок данных, а Lua писать только если его нет (#443).",
+          "textEn": "Skill catalog search ignores function words (по, не, можно, of, add) in aliases and queries. The wizard agent task tells the agent to check rules_schema and configure a ready data block before writing Lua (#443)."
+        },
+        {
+          "id": "agent-onboarding-discovery",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Агенты из других проектов находят правила и готовые фичи",
+          "titleEn": "Agents from other projects find the rules and ready features",
+          "text": "Страница docs/agents/using-aiverse.md и шаблон правил для проекта, проверка consumer_check.py; глоссарий намерений (тени под предметами, затенение углов, мокрый пол, золотой час, HDR в браузере...) в поиске скиллов, catalog.py intent и MCP skill_intent / skill_search / skill_read; сравнение теней, контактных теней и AO с таблицей WebGL2 в скилле PRISMA; гайд по стенам вблизи (#443, #479, #482, #483).",
+          "textEn": "docs/agents/using-aiverse.md and a project rules template, consumer_check.py; an intent glossary (contact shadows, darken corners, wet floor, golden hour, HDR in browser...) in skill search, catalog.py intent and MCP skill_intent / skill_search / skill_read; sun shadows vs contact shadows vs AO with a WebGL2 table in the PRISMA skill; a close-up wall guide (#443, #479, #482, #483)."
+        },
+        {
+          "id": "skill-search-gameplay",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Поиск навыков по словам игрока для геймплея",
+          "titleEn": "Skill search for gameplay wordings",
+          "text": "Глоссарий намерений покрывает геймплей: сохранения, лут, инвентарь и крафт, строительство, боты, магазин, боссы, лидерборды, квесты, звук. Поиск учитывает слова из названия навыка и при равенстве ставит выше совпадение по большему числу слов; plan по свободному тексту больше не строит план для того, чего нет. Мастер «Сделать игру» предупреждает, когда шаблон не подходит к описанию, а правило агента уточняет, кем управляют боссы encounters.",
+          "textEn": "The intent glossary covers gameplay: saves, loot, inventory and crafting, construction, bots, shop, bosses, leaderboards, quests, sound. Search counts words inside skill ids and breaks ties by the number of matched words; plan from free text no longer plans features the engine lacks. The Make a game wizard warns when no template fits the idea, and the agent rule says whom encounters bosses steer."
+        },
+        {
+          "id": "agent-playtest",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Автоплейтест агентами",
+          "titleEn": "Agent playtest",
+          "text": "Боты сами играют в проект по всем картам и сидам через обычный ввод игрока и ищут падения, ошибки скриптов, застрявших юнитов, тупики, простой, замёрзший мир, матчи без победителя и расхождение реплея. Каждая находка с кадром сверху и реплеем, вместе со статистикой баланса по слотам; отчёт HTML/Markdown, aiverse_headless --playtest, tools/playtest/playtest.py, MCP playtest_run, панель Studio и skill.",
+          "textEn": "Bots play the project on every map and seed through ordinary player input and look for crashes, script errors, stuck units, dead ends, idle players, a frozen world, matches nobody wins and replays that diverge. Every finding has a top-down frame and a replay, plus balance numbers per slot; an HTML/Markdown report, aiverse_headless --playtest, tools/playtest/playtest.py, MCP playtest_run, a Studio panel and a skill."
+        },
+        {
+          "id": "agent-windows-no-focus",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Окна тестов агентов не забирают фокус",
+          "titleEn": "Agent test windows do not steal focus",
+          "text": "Когда агент запускает игру или Studio на Mac или ПК для тестов, скриншотов или проверки, окно открывается и видно, но фокус клавиатуры остаётся у человека за компьютером. AIVERSE_NO_FOCUS=1 (macOS без активации и значка в Dock, Windows SW_SHOWNOACTIVATE, Linux без фокуса при показе), Studio --no-focus передаёт режим запускаемым играм. Включено по умолчанию во всех тестах ctest, run-tests.sh и в Studio, которую запускает MCP-сервер.",
+          "textEn": "When an agent starts a game or Studio on a Mac or PC for tests, screenshots or checks, the window opens and is visible, but keyboard focus stays with the person at the computer. AIVERSE_NO_FOCUS=1 (macOS: no activation and no Dock icon, Windows: SW_SHOWNOACTIVATE, Linux: no focus on map); Studio --no-focus passes the mode to the games it runs. On by default for every ctest test, run-tests.sh and the Studio the MCP server starts."
         }
       ]
     },
@@ -4513,7 +5470,7 @@
         {
           "id": "forma-modeling",
           "status": "in-progress",
-          "target": null,
+          "target": "4.1.0",
           "title": "Импорт сцен Forma в редактируемые модели",
           "titleEn": "Importing Forma scenes as editable models",
           "text": "Сцены Forma открываются в рабочем пространстве моделирования Studio как именованные части с PBR-материалами, повторный импорт сохраняет ручные правки, модель экспортируется в GLB. В игре новой зависимости нет. Проверено на Mac; общий тестовый прогон перед слиянием ещё впереди.",
@@ -4669,6 +5626,196 @@
       ],
       "roadmap": [
         {
+          "id": "release-packages-all-platforms",
+          "status": "in-progress",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Релиз по тегу: движок под Apple Silicon, примеры для Android, iOS и веба",
+          "titleEn": "Release from a tag: the engine for Apple Silicon, samples for Android, iOS and the web",
+          "text": "Тег v4.1.0 сам собирает релиз: движок для Windows, Linux и macOS одним универсальным пакетом (arm64 и x86_64, без Rosetta на M-чипах) и пример игры для Android, симулятора iOS и веба. Релиз на GitHub создаётся с описанием из списка релизов, ветка builds обновляется. Упаковщик отказывается собирать пакет macOS только под x86_64.",
+          "textEn": "A v4.1.0 tag builds the release by itself: the engine for Windows, Linux and macOS as one universal package (arm64 and x86_64, no Rosetta on M chips) and the sample game for Android, the iOS Simulator and the web. The GitHub release is created with the notes from the release list and the builds branch is updated. The packager refuses an x86_64-only macOS package."
+        },
+        {
+          "id": "ci-perf-regress",
+          "status": "in-progress",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Регрессии производительности и картинки в CI",
+          "titleEn": "Performance and image regressions in CI",
+          "text": "На каждый пуш в main собственный Mac снимает именованные позы прогулки из рецептов сцен и сравнивает время кадра и картинку с эталоном. Заметная просадка или изменение картинки валят проверку, эталон обновляется только явно.",
+          "textEn": "On every push to main the own Mac captures the named walk poses of scene recipes and compares frame time and the image with a baseline. A noticeable slowdown or image change fails the check; the baseline changes only on request."
+        },
+        {
+          "id": "export-sources-configure",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Экспорт игры снова конфигурируется на всех платформах",
+          "titleEn": "Game exports configure again on every platform",
+          "text": "Сборка игры копирует только часть движка, а корневой CMakeLists.txt ссылался на инструменты и тесты вне неё, и экспорт не конфигурировался. Такие цели теперь подключаются, только если их файлы есть, клиент actor-проектов входит в экспорт, а тест export_configure проверяет конфигурацию экспорта в CI.",
+          "textEn": "A game build copies only part of the engine, and the root CMakeLists.txt referenced tools and tests outside it, so exports failed to configure. Such targets are now added only when their files exist, the actor client is part of the export, and the export_configure test checks the export configure in CI."
+        },
+        {
+          "id": "ci-main-stable",
+          "status": "in-progress",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Стабильный CI на main и свой macOS-раннер",
+          "titleEn": "Stable CI on main and an own macOS runner",
+          "text": "Прогоны CI на main больше не отменяют друг друга: идёт один прогон и ждёт самый свежий. PR только с документацией не запускают сборку, кеш компилятора ускоряет повторные сборки, macOS-джобы для main идут на собственном раннере.",
+          "textEn": "CI runs on main no longer cancel each other: one run proceeds and the newest push waits. Documentation-only PRs skip the build, a compiler cache speeds up repeat builds, and macOS jobs for main run on an own runner."
+        },
+        {
+          "id": "build-size",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Меньший размер собранных игр",
+          "titleEn": "Smaller shipped games",
+          "text": "Для релиза 4.1.0 Release-сборки на всех платформах становятся меньше: линкер выбрасывает недостижимый код, таблица символов срезается, шейдеры Metal не попадают в сборки для Android, Windows и Linux, APK для Android содержит только arm64, а текстуры огня PHYSIS попадают в пак только проектам с блоком physis. Сборщик сам отбирает модули движка, если проект их не перечислил (Vulkan только тем, кто его просит), а старый полный набор включается настройкой engineModules: [\"all\"]. Всё это настраивается в карточке «Размер» в Studio. Клиент демо для Linux стал меньше на 44 %.",
+          "textEn": "For release 4.1.0 Release builds get smaller on every platform: the linker drops unreached code, the symbol table is stripped, Metal shaders stay out of Android, Windows and Linux builds, the Android APK carries arm64 only, and the PHYSIS fire textures go into the pack only for projects with a physis block. The packager selects engine modules itself when a project lists none (Vulkan only for projects that ask for it), and engineModules: [\"all\"] restores the full set. All of it is set in the Studio Size card. The demo Linux client is 44 % smaller."
+        },
+        {
+          "id": "gamecore-view-modules",
+          "status": "in-progress",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Сборка клиента: вид дорог и 2D-вид только при данных",
+          "titleEn": "Client build: road view and 2D view only when the data uses them",
+          "text": "aiversebuild подключает вид сплайновых дорог (карта roadNetwork) и 2D-вид (типы со sprite, слой карты tiles) только когда данные проекта их используют, как остальные модули #330. Без модуля клиент пишет понятное сообщение.",
+          "textEn": "aiversebuild links the spline road view (map roadNetwork) and the 2D view (types with sprite, map tiles layer) only when the project data uses them, like the other #330 modules. Without the module the client prints a readable message."
+        },
+        {
+          "id": "pack-bcrypt-link",
+          "status": "in-progress",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Windows: aiversebuild снова линкуется (bcrypt для aiverse_pack)",
+          "titleEn": "Windows: aiversebuild links again (bcrypt for aiverse_pack)",
+          "text": "Windows: aiversebuild снова линкуется (bcrypt для aiverse_pack).",
+          "textEn": "PackCrypto.cpp calls BCryptGenRandom on Windows since protected build Stage 2, but only aiverse_net linked bcrypt. Targets with aiverse_pack and without aiverse_net, such as aiversebuild, failed with an unresolved external symbol. aiverse_pack now links bcrypt itself on Windows."
+        },
+        {
+          "id": "protected-build",
+          "status": "done",
+          "target": "4.1.0",
+          "date": "2026-12-13",
+          "title": "Защищённая сборка",
+          "titleEn": "Protected build",
+          "text": "Опциональный защищённый билд поднимает стоимость ИИ-распаковки и копирования игры: шифрованный пак с запечатанным оглавлением, офлайн-ключ или онлайн-ключ с сервера (и в вебе), привязка ключа к своему паку, удаление символов, обфускация строк и констант с новым зерном на каждую сборку, отказ работать под отладчиком. Все настройки и описание режимов в окне сборки Studio. По умолчанию выключено.",
+          "textEn": "An optional protected build raises the cost of AI-assisted unpacking and copying of a game: an encrypted pack with a sealed table of contents, an offline key or an online server key (web too), a key bound to its own pack, symbol stripping, string and constant obfuscation with a new seed per build, and a refusal to run under a debugger. All settings and mode descriptions live in Studio's build window. Off by default."
+        },
+        {
+          "id": "protected-build-rpak",
+          "status": "done",
+          "target": null,
+          "title": "Защищённая сборка: шифрованные ресурсы в .rpak",
+          "titleEn": "Protected build: encrypted assets in .rpak",
+          "text": "Ресурсы шифруются при упаковке (XChaCha20-Poly1305) и расшифровываются в память при чтении; пак не хранит ключ, сборка воспроизводима.",
+          "textEn": "Assets are sealed at pack time (XChaCha20-Poly1305) and decrypted into memory when read; the pack holds no key and the build stays reproducible.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "protected-build-offline-key",
+          "status": "done",
+          "target": null,
+          "title": "Защищённая сборка: --protect и ключ без сервера",
+          "titleEn": "Protected build: --protect and an offline key",
+          "text": "aiversebuild --protect или блок protection в game.json: случайный ключ на каждую сборку, замаскированный внутри программы и восстанавливаемый при запуске. Только Release.",
+          "textEn": "aiversebuild --protect or a protection block in game.json: a random key per build, masked inside the program and rebuilt at startup. Release only.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "protected-build-strip",
+          "status": "done",
+          "target": null,
+          "title": "Защищённая сборка: без имён функций",
+          "titleEn": "Protected build: no function names",
+          "text": "В защищённом режиме скрываются внутренние символы и удаляется таблица символов: имена функций WebAssembly в вебе, локальные символы на macOS и iOS, таблица символов на Linux и Android (JNI остаётся).",
+          "textEn": "In protected mode internal symbols are hidden and the symbol table is removed: WebAssembly function names on the web, local symbols on macOS and iOS, the symbol table on Linux and Android (JNI stays).",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "protected-build-online-key",
+          "status": "done",
+          "target": null,
+          "title": "Защищённая сборка: онлайн-ключ и настройки в Studio",
+          "titleEn": "Protected build: online key and Studio settings",
+          "text": "Ключ выдаёт сервер при активации, поэтому голая копия игры не запустится; переключатели защиты и описание режимов в окне сборки Studio.",
+          "textEn": "A server hands out the key on activation, so a bare copy of the game does not run; protection toggles and mode descriptions in Studio's build window.",
+          "date": "2026-12-13"
+        },
+        {
+          "id": "client-markup-camera-release",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Клиент снова собирается в Release: камера MARKUP только в Debug",
+          "titleEn": "The game client builds in Release again: MARKUP camera hooks are Debug-only",
+          "text": "Клиент снова собирается в Release: камера MARKUP только в Debug.",
+          "textEn": "The three MARKUP camera methods of GameClient are declared only in Debug builds; their definitions are now under the same `#if !defined(NDEBUG)`, so Release clients compile again on every platform."
+        },
+        {
+          "id": "msvc-interest-iterator",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "MSVC: SPATIUM InterestManagement.h снова собирается",
+          "titleEn": "MSVC: SPATIUM InterestManagement.h builds again",
+          "text": "Заголовок использовал std::back_inserter без #include <iterator>. GCC и Clang получали его через другие заголовки, MSVC нет, поэтому Windows MSVC в CI падал на aiverse_spatium_interest_tests.",
+          "textEn": "The header used std::back_inserter without #include <iterator>. GCC and Clang got it through other headers, MSVC did not, so the Windows MSVC CI job failed on aiverse_spatium_interest_tests."
+        },
+        {
+          "id": "msvc-pcg32-c4146",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "MSVC: сборка с предупреждениями как ошибками снова проходит (Pcg32)",
+          "titleEn": "MSVC: targets with warnings as errors build again (Pcg32)",
+          "text": "Pcg32::next в общем Random.h применял унарный минус к беззнаковому числу (C4146). Три теста process-библиотек собираются с /WX, поэтому Windows MSVC в CI падал. Выражение заменено эквивалентным, последовательность чисел не меняется.",
+          "textEn": "Pcg32::next in the shared Random.h applied unary minus to an unsigned value (C4146). Three process library tests build with /WX, so the Windows MSVC CI job failed. The expression is replaced by an equivalent one; the number sequence is unchanged."
+        },
+        {
+          "id": "web-exceptions-test-err-aborted",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "Тест исключений web: ложное ERR_ABORTED на index.data больше не валит CI",
+          "titleEn": "Web exception test: a spurious ERR_ABORTED on index.data no longer fails CI",
+          "text": "Chromium иногда помечает уже прочитанный index.data как net::ERR_ABORTED, хотя игра загружает из него карту. Тест browser-client считал это ошибкой и падал. Теперь это событие пишется в лог, остальные ошибки запросов остаются фатальными.",
+          "textEn": "Chromium sometimes reports an index.data fetch the page has already read as net::ERR_ABORTED while the game loads the map from it. The browser-client test treated it as fatal. It is now logged; every other request failure stays fatal."
+        },
+        {
+          "id": "windows-parallel-build",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "Сборка Windows: параллельная компиляция в Visual Studio",
+          "titleEn": "Windows build: parallel compilation with Visual Studio",
+          "text": "aiversebuild собирал игру под Windows по одному файлу (один cl.exe). Теперь MultiToolTask, -j и предел cl.exe по объёму памяти; рабочие процессы MSBuild после сборки не остаются. То же в build.bat.",
+          "textEn": "aiversebuild built a Windows game one file at a time (one cl.exe). Now MultiToolTask, -j and a memory-based cl.exe cap; no MSBuild worker nodes stay after the build. The same in build.bat."
+        },
+        {
+          "id": "windows-build-pdb-server-idle",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "Сборка Windows: сервер PDB не остаётся после сборки",
+          "titleEn": "Windows build: the PDB server does not linger after the build",
+          "text": "Debug-сборка игры под Windows запускает сервер PDB mspdbsrv.exe, который оставался ещё 10 минут после сборки и занимал около 290 МБ памяти. Теперь aiversebuild и build.bat задают ему выход через 30 секунд простоя.",
+          "textEn": "A Debug Windows game build starts the PDB server mspdbsrv.exe, which stayed for 10 minutes after the build and held about 290 MB of memory. aiversebuild and build.bat now make it exit after 30 idle seconds."
+        },
+        {
+          "id": "windows-output-runtime-only",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "Сборка Windows: в папку игры только то, с чем она запускается",
+          "titleEn": "Windows build: only runtime files in the game folder",
+          "text": "Сборка Visual Studio копировала в Builds/windows/<игра> всю папку build/<Config>: около 260 МБ .lib движка и exe прежних имён игры. Теперь, как в MinGW и Linux: exe, рантайм плагинов, THIRD_PARTY_NOTICES.txt и content.",
+          "textEn": "The Visual Studio build copied the whole build/<Config> folder into Builds/windows/<game>: about 260 MB of engine .lib files and the exes of earlier game names. Now, as in the MinGW and Linux paths: the exe, plugin runtime files, THIRD_PARTY_NOTICES.txt and content."
+        },
+        {
           "id": "web-payload-startup",
           "status": "done",
           "target": null,
@@ -4677,6 +5824,245 @@
           "text": "Из wasm убраны исходники Metal-шейдеров, шейдеры для браузера собираются без комментариев: сборка стала меньше на 377 КБ (2,7 %). Необязательные системы GameCore отключаются по данным проекта, исключения C++ в веб-сборке можно выключить. Без расширения параллельной компиляции шейдеров прогрев идёт по одной программе за кадр, чтобы экран загрузки не замирал.",
           "textEn": "Metal shader sources are gone from the wasm and browser shaders are built without comments: the build is 377 KB (2.7 %) smaller. Optional GameCore systems are left out according to project data, and C++ exceptions can be turned off in web builds. Without the parallel shader compile extension the warm-up links one program per frame so the loading screen keeps responding.",
           "date": "2026-12-10"
+        },
+        {
+          "id": "msvc-test-asserts",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Тесты TerraWeave и fps_animation_actions проверяют assert в Release на всех компиляторах",
+          "titleEn": "TerraWeave and fps_animation_actions tests keep their asserts in Release on every compiler",
+          "text": "Восемь тестов TerraWeave снимали NDEBUG только для gcc и clang, поэтому в Release на MSVC их assert были пустыми, и тесты проходили без проверок. aiverse_fps_animation_actions_tests не снимал NDEBUG нигде. Все девять целей теперь вызывают aiverse_keep_test_asserts.",
+          "textEn": "Eight TerraWeave tests undefined NDEBUG only for gcc and clang, so in a Release MSVC build their asserts were empty and the tests passed without checking anything. aiverse_fps_animation_actions_tests did not undefine NDEBUG on any compiler. All nine targets now call aiverse_keep_test_asserts."
+        },
+        {
+          "id": "pack-large-files-windows",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Паки больше 2 ГиБ читаются на Windows",
+          "titleEn": "Pack files over 2 GiB are read on Windows",
+          "text": "FileSource в engine/pack/Pack.cpp брал размер и позицию через fseek/ftell с long. На Windows (MSVC и MinGW) long 32-битный, поэтому пак от 2 ГиБ получал размер 0 и любое чтение падало. Теперь на Windows используются _fseeki64/_ftelli64.",
+          "textEn": "FileSource in engine/pack/Pack.cpp took size and position through fseek/ftell with long. On Windows (MSVC and MinGW) long is 32-bit, so a pack of 2 GiB or more got size 0 and every read failed. Windows now uses _fseeki64/_ftelli64."
+        },
+        {
+          "id": "build-msvc-shared-pch",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Сборка MSVC: общие предкомпилированные стандартные заголовки",
+          "titleEn": "MSVC build: shared precompiled standard headers",
+          "text": "Цель aiverse_pch один раз компилирует 48 стандартных заголовков; все C++-цели репозитория с совпадающими флагами переиспользуют её (REUSE_FROM). Только MSVC (генераторы Visual Studio и Ninja); GCC, Clang, Xcode, web и Android собираются как раньше. Компиляция Debug всех 1913 объектов: 600-626 с -> 504-512 с (около -17%). Отключается опцией AIVERSE_PCH=OFF.",
+          "textEn": "The aiverse_pch target compiles 48 standard headers once; every in-repository C++ target with matching flags reuses it (REUSE_FROM). MSVC only (Visual Studio and Ninja generators); GCC, Clang, Xcode, web and Android build as before. Debug compile of all 1913 objects: 600-626 s -> 504-512 s (about -17%). AIVERSE_PCH=OFF turns it off."
+        },
+        {
+          "id": "http-resume-large-files-windows",
+          "status": "done",
+          "date": "2026-12-09",
+          "target": null,
+          "title": "Докачка файлов от 2 ГиБ по HTTP на Windows",
+          "titleEn": "HTTP resume of files over 2 GiB on Windows",
+          "text": "Загрузчик чанков в engine/pack/http/HttpWin.cpp брал размер недокачанного файла через fseek/ftell с long. На Windows long 32-битный, поэтому для файла от 2 ГиБ ftell возвращал -1, запрос уходил с Range: bytes=18446744073709551615-, сервер отвечал 416, и это считалось завершённой загрузкой. Теперь используются _fseeki64/_ftelli64, а ошибка означает загрузку с нуля.",
+          "textEn": "The chunk fetcher in engine/pack/http/HttpWin.cpp took the size of a partial file through fseek/ftell with long. On Windows long is 32-bit, so for a file of 2 GiB or more ftell returned -1, the request went out with Range: bytes=18446744073709551615-, the server answered 416 and that counted as a finished download. It now uses _fseeki64/_ftelli64, and a failure means a download from the start."
+        },
+        {
+          "id": "livepatch-test-dangling-schema",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Тест livepatch_object не читает освобождённую память",
+          "titleEn": "The livepatch_object test no longer reads freed memory",
+          "text": "Цикл range-for в tests/livepatch/object_patch.cpp обходил поля временного Json, который уничтожался до начала цикла. TSan сообщал heap-use-after-free. Схема теперь хранится в локальной переменной.",
+          "textEn": "A range-for loop in tests/livepatch/object_patch.cpp walked the fields of a temporary Json that was destroyed before the loop started. TSan reported heap-use-after-free. The schema is now kept in a local variable."
+        },
+        {
+          "id": "unity-vfx-tests-windows",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Тесты импорта Unity VFX выполняются на Windows",
+          "titleEn": "Unity VFX importer tests run on Windows",
+          "text": "Проверка python3 в двух тестах импорта Unity VFX перенаправляла вывод в /dev/null; под cmd.exe такого пути нет, проверка не проходила, и оба теста пропускались на Windows. Новая функция havePython38() в tests/UnitTestsFiles.h использует NUL на Windows и /dev/null на других системах.",
+          "textEn": "The python3 probe of two Unity VFX importer tests redirected to /dev/null; cmd.exe has no such path, the probe failed and both tests were skipped on Windows. A new havePython38() in tests/UnitTestsFiles.h uses NUL on Windows and /dev/null elsewhere."
+        },
+        {
+          "id": "no-genre-unit-battle",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Битва юнитов UnitBattle, пресеты ботов и свет проекта персонажей",
+          "titleEn": "UnitBattle, bot presets and actor-project lighting",
+          "text": "apps/battle/RtsBattle стал UnitBattle (библиотека aiverse_battle_units), EditorGenreUi.h — EditorEngineText.h, StudioFpsLighting* — StudioActorLighting*. Тесты rts_* стали unit_*, enhanced_rts_input — enhanced_units_input, bots/fps_tests — combatant_tests. Пресеты ботов fps-* и rts-* стали combatant-* и commander-*.",
+          "textEn": "apps/battle/RtsBattle became UnitBattle (library aiverse_battle_units), EditorGenreUi.h became EditorEngineText.h, StudioFpsLighting* became StudioActorLighting*. Tests rts_* became unit_*, enhanced_rts_input became enhanced_units_input, bots/fps_tests became combatant_tests. Bot presets fps-* and rts-* became combatant-* and commander-*."
+        },
+        {
+          "id": "no-genre-actor-target",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Цель сборки aiverse_actor и папки actor",
+          "titleEn": "aiverse_actor build target and actor folders",
+          "text": "Библиотека персонажей собирается как aiverse_actor (старые имена aiverse_fps и AIVERSE::fps остаются псевдонимами). apps/fps, tests/fps, examples/fps переименованы в actor; сервер aiverse_actor_server, тесты actor, actor_transport, actor_animation_actions; боты AIVERSE::combatant_bots.",
+          "textEn": "The character library builds as aiverse_actor (aiverse_fps and AIVERSE::fps stay as aliases). apps/fps, tests/fps and examples/fps became actor; server aiverse_actor_server, CTest actor, actor_transport, actor_animation_actions; bots AIVERSE::combatant_bots."
+        },
+        {
+          "id": "input-contexts-firer",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Контексты ввода и роли без жанровых имён",
+          "titleEn": "Input contexts and roles without genre names",
+          "text": "Контексты ввода RTS.* и FPS стали Units.* и Character, пресеты unitsReference и characterReference. Старые имена в проектах и профилях игроков загружаются под новыми. Роль shooter в движке стала firer.",
+          "textEn": "Input contexts RTS.* and FPS became Units.* and Character, presets unitsReference and characterReference. Old names in projects and player profiles load under the new ones. The shooter role in the engine became firer."
+        },
+        {
+          "id": "rts-fps-words",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Аббревиатуры RTS, FPS, MOBA и RPG убраны из движка",
+          "titleEn": "RTS, FPS, MOBA and RPG are gone from the engine",
+          "text": "RtsBot стал CommanderBot, bots/Fps.h стал bots/Combatant.h, старые ссылки на файлы Rts*.cpp заменены текущими. Около 200 комментариев и сообщений говорят о модуле юнитов и хосте акторов вместо RTS и FPS. Страж genre_free_engine теперь ловит и эти аббревиатуры (кроме FPS в смысле кадров в секунду).",
+          "textEn": "RtsBot became CommanderBot, bots/Fps.h became bots/Combatant.h, stale Rts*.cpp file references point at current files. About 200 comments and messages say unit module and actor host instead of RTS and FPS. The genre_free_engine guard now also catches these acronyms (except FPS as frames per second)."
+        },
+        {
+          "id": "genre-word-scrub",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Слово «жанр» убрано из движка",
+          "titleEn": "The word genre is gone from the engine",
+          "text": "Около 320 комментариев и описаний в engine/ и libraries/ больше не упоминают жанры: вместо «genre-neutral» и «any genre» говорится о независимости от игры.",
+          "textEn": "About 320 comments and descriptions in engine/ and libraries/ no longer mention genres: they say game-independent instead of genre-neutral or any genre."
+        },
+        {
+          "id": "ranged-bot-naming",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Бот дальнего боя назван по возможности",
+          "titleEn": "The ranged-combat bot is named by capability",
+          "text": "ShooterBot стал RangedBot, ключи actionBots.shooter* стали actionBots.ranged*.",
+          "textEn": "ShooterBot became RangedBot; the actionBots.shooter* keys became actionBots.ranged*."
+        },
+        {
+          "id": "direct-control-naming",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Прямое управление героем названо по возможности, а не по виду сверху",
+          "titleEn": "Direct hero control is named by capability, not by the top-down view",
+          "text": "TopDown в движке стал DirectControl: файлы, типы, пространство имён direct_control и команды. Ключ правил topDown и команды topdown для Lua и MCP не изменились.",
+          "textEn": "TopDown in the engine became DirectControl: files, types, the direct_control namespace and commands. The topDown rules key and the topdown Lua / MCP commands are unchanged."
+        },
+        {
+          "id": "game-view-host-queries",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Вид игры больше не знает о конкретной игре",
+          "titleEn": "The game view no longer knows a specific game",
+          "text": "Из GameView убраны friend-классы одной игры и зашитые в движок имена оружейных клипов. Нативные модули игр читают вид через открытые методы lookModel, heldAttachmentWorld, muzzleWorld и entityFx, а наборы клипов оружия задаются ключом weaponClipSets в данных модели.",
+          "textEn": "GameView drops the friend classes of one game and the weapon clip names hard-coded in the engine. Game native modules read the view through the public lookModel, heldAttachmentWorld, muzzleWorld and entityFx queries; weapon clip sets come from the weaponClipSets key of the model look."
+        },
+        {
+          "id": "last-standing-naming",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Механика «последний выживший» названа по возможности, а не по жанру",
+          "titleEn": "The last-standing mechanic is named by capability, not genre",
+          "text": "Пакет battle-royale стал last-standing (engine/mechanics/laststanding): сужающаяся зона, высадка, бомбардировка, сброс припасов и таблица мест. Блок правил и режим называются lastStanding; старые имена royale и battleRoyale по-прежнему загружаются.",
+          "textEn": "The battle-royale package became last-standing (engine/mechanics/laststanding): shrinking zone, insertion, bombardment, supply drops and standings. The rules block and mode are named lastStanding; the old names royale and battleRoyale still load."
+        },
+        {
+          "id": "action-bots-naming",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Боты и тесты механик названы по возможностям, а не по жанрам",
+          "titleEn": "Mechanic bots and tests are named by capability, not genre",
+          "text": "GenreBots и раздел настроек genreBots стали ActionBots / actionBots; тесты genre_* и ecs_cross_genre_* переименованы по возможностям.",
+          "textEn": "GenreBots and the genreBots settings section became ActionBots / actionBots; genre_* and ecs_cross_genre_* tests are renamed by capability."
+        },
+        {
+          "id": "games-bunker-wars-ai",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "ИИ Bunker Wars вынесен из движка в games/bunker-wars",
+          "titleEn": "Bunker Wars computer player moved out of the engine into games/bunker-wars",
+          "text": "Код ИИ Bunker Wars стал нативным модулем игры (games/bunker-wars/native/bw-ai) и регистрирует контроллер bw сам; движок больше не знает этот контроллер. Тесты переехали вместе с кодом.",
+          "textEn": "The Bunker Wars computer player is now the game's native module (games/bunker-wars/native/bw-ai) and registers the bw controller itself; the engine no longer knows that controller. Its tests moved with the code."
+        },
+        {
+          "id": "engine-game-names-scrub",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "В коде движка больше нет названий игр",
+          "titleEn": "Engine code no longer names concrete games",
+          "text": "Около 180 комментариев описывали механики через конкретные игры (Warcraft, StarCraft, Mushroom Wars, Drone Fall, Kingston и др.). Теперь механики описаны по тому, что они делают; поведение не изменилось.",
+          "textEn": "About 180 comments described mechanics through concrete games (Warcraft, StarCraft, Mushroom Wars, Drone Fall, Kingston and others). The mechanics are now described by what they do; behaviour is unchanged."
+        },
+        {
+          "id": "studio-template-kits",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Жанры только в студии: наборы шаблонов стали данными студии",
+          "titleEn": "Genres only in Studio: template kits are Studio data",
+          "text": "Заголовок aiverselib/app/Genre.h и пакет template-kits удалены; шестнадцать наборов теперь apps/studio-native/template-kits.json. Пресеты генератора карт описаны нейтральной подсказкой без жанров и названий игр.",
+          "textEn": "The aiverselib/app/Genre.h header and the template-kits package are removed; the sixteen kits are now apps/studio-native/template-kits.json. Map generator presets carry a neutral hint without genres or game names."
+        },
+        {
+          "id": "genre-free-engine-guard",
+          "status": "done",
+          "date": "2026-12-10",
+          "target": null,
+          "title": "Проверка genre_free_engine ловит жанры и названия игр во всём движке",
+          "titleEn": "genre_free_engine catches genres and game names across the engine",
+          "text": "Старая проверка искала только имена Rts*/Fps* и показывала 0. Теперь она ищет жанровые идентификаторы (genreBots, Royale, TopDown, BwAI...), названия конкретных игр и слово genre в engine/ и libraries/; текущий долг записан в tools/genre/engine_genre_debt.json и может только уменьшаться.",
+          "textEn": "The old check looked only for Rts*/Fps* names and reported 0. It now finds genre identifiers (genreBots, Royale, TopDown, BwAI...), concrete game names and the word genre in engine/ and libraries/; the current debt is recorded in tools/genre/engine_genre_debt.json and can only shrink."
+        },
+        {
+          "id": "tests-golden-values",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Две проверки стабильного хэша и шума сравнивают с эталонными значениями",
+          "titleEn": "Two stable hash and noise checks compare with golden values",
+          "text": "terrain_control_map_test и spectrafx_functional_volume_test сравнивали вызов чистой функции с ним же, и такая проверка не могла упасть. Теперь terrainControlDetileHash(-1,2,17) сравнивается с 0xe9cbfc67, а sheetNoise(-1.25,2.7,3.8) с 0.649325 (допуск 1e-4).",
+          "textEn": "terrain_control_map_test and spectrafx_functional_volume_test compared a pure function call with itself, so the check could not fail. terrainControlDetileHash(-1,2,17) is now compared with 0xe9cbfc67 and sheetNoise(-1.25,2.7,3.8) with 0.649325 (tolerance 1e-4)."
+        },
+        {
+          "id": "unpack-path-traversal",
+          "status": "done",
+          "date": "2026-12-09",
+          "title": "assetpipe extract не пишет файлы за пределы папки",
+          "titleEn": "assetpipe extract no longer writes outside the output folder",
+          "text": "Распаковка .rpak (UnpackerRegistry::extract, assetpipe extract) отклоняет запись, путь которой содержит '..', корень или диск, и завершается ошибкой. Раньше такая запись в чужом паке попадала за пределы выходной папки (path traversal).",
+          "textEn": "Extracting a .rpak (UnpackerRegistry::extract, assetpipe extract) refuses an entry whose path has a '..' segment, a root or a drive, and fails. Before, such an entry in a third-party pack was written outside the output folder (path traversal)."
+        },
+        {
+          "id": "emscripten-6-ci-release",
+          "status": "done",
+          "date": "2026-12-07",
+          "target": null,
+          "title": "CI и релиз: веб собирается Emscripten 6.0.13 вместо 3.1.74",
+          "titleEn": "CI and release: the web target builds with Emscripten 6.0.13 instead of 3.1.74",
+          "text": "CI и релиз: веб собирается Emscripten 6.0.13 вместо 3.1.74.",
+          "textEn": "The CI, PHYSIS and release workflows install Emscripten 6.0.13, the version aiversebuild installs for new users; 3.1.74 builds of the same source run slower on weak Android browsers and are larger."
+        },
+        {
+          "id": "gamecore-no-user-scripts-unneeded",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Веб-клиент без модуля user-scripts снова собирается с -Werror",
+          "titleEn": "The web client without the user-scripts module builds again with -Werror",
+          "text": "С AIVERSE_GAME_WITH_USER_SCRIPTS=OFF функции регистрации обработчиков в ScriptEngine.cpp (on, every, on_area, game.after, on_field_threshold) не используются, и clang выдаёт -Wunneeded-internal-declaration. Задача web в workflow «GameCore packaged optional modules» падала; функции помечены [[maybe_unused]].",
+          "textEn": "With AIVERSE_GAME_WITH_USER_SCRIPTS=OFF the handler registration functions in ScriptEngine.cpp (on, every, on_area, game.after, on_field_threshold) are not used, and clang reports -Wunneeded-internal-declaration. The web job of the \"GameCore packaged optional modules\" workflow failed; the functions are marked [[maybe_unused]]."
         },
         {
           "id": "livepatch-hot-test-windows",
@@ -4731,6 +6117,24 @@
           "titleEn": "macOS CI build: editDecimal without std::to_chars for double",
           "text": "MarkupEdits.h editDecimal форматирует четыре знака после точки через snprintf %.4f и сам ставит точку. std::to_chars для double недоступен до macOS 13.3 / iOS 16.3 и останавливал сборку macOS в CI. Результат тот же.",
           "textEn": "MarkupEdits.h editDecimal formats the four fractional digits with snprintf %.4f and writes the decimal point itself. std::to_chars for double is unavailable before macOS 13.3 / iOS 16.3 and stopped the macOS CI build. The output is the same."
+        },
+        {
+          "id": "pack-untrusted-sizes",
+          "status": "done",
+          "date": "2026-12-09",
+          "title": "Pack: размеры из заголовка .rpak проверяются до выделения памяти",
+          "titleEn": "Pack: .rpak header sizes are checked before allocating",
+          "text": "Pack::open сверяет заявленные размеры zstd-TOC и zstd-записей с тем, во что могут распаковаться их сжатые байты, до выделения памяти. Раньше пак в 400 байт заставлял выделить 1,5 ГиБ под TOC или до 1 ТиБ при чтении записи. Такие паки теперь не открываются с ошибкой размера.",
+          "textEn": "Pack::open checks the declared sizes of the zstd TOC and of zstd entries against what their compressed bytes can decode to, before allocating. Before, a 400-byte pack could force a 1.5 GiB TOC allocation or up to 1 TiB when reading an entry. Such packs now fail to open with a size error."
+        },
+        {
+          "id": "pack-v2-toc-bounds",
+          "status": "done",
+          "date": "2026-12-09",
+          "title": "Pack: смещение таблицы чанков v2 не переполняет проверку границ",
+          "titleEn": "Pack: a v2 chunk table offset cannot wrap the bounds check",
+          "text": "Pack::open проверяет смещение таблицы чанков без сложения, которое переполнялось при смещении около 2^64. Раньше число чанков читалось из 1-4 байт перед буфером TOC. Такие паки теперь не открываются с ошибкой corrupt chunk table.",
+          "textEn": "Pack::open checks the chunk table offset without a sum that wrapped for offsets near 2^64. Before, the chunk count was read from 1-4 bytes before the TOC buffer. Such packs now fail to open with \"corrupt chunk table\"."
         },
         {
           "id": "werror-missing-initializers",
@@ -4841,6 +6245,99 @@
           "textEn": "Static models with glass and transparent materials open in the Studio scene, with the glass drawn over the opaque parts; checked on Mac with Metal."
         },
         {
+          "id": "studio-plugin-extensions",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Плагины, которые расширяют Studio",
+          "titleEn": "Plugins that extend Studio",
+          "text": "Плагины устанавливаются в Studio и добавляют окна, пункты меню, команды и разделы во встроенные окна, а также меняют или скрывают встроенные пункты. Плагины с полным доступом ставятся только из каталога или в режиме разработчика, остальные работают в песочнице.",
+          "textEn": "Plugins install into Studio and add windows, menu items, commands and sections in built-in windows, and change or hide built-in items. Plugins with full access install only from the catalog or in developer mode; the rest run in a sandbox."
+        },
+        {
+          "id": "asset-packs",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Наборы ассетов в каталоге: персонажи VIVID и сцены",
+          "titleEn": "Asset packs in the catalog: VIVID characters and scenes",
+          "text": "Каталог AIVERSE-PACKAGES получает готовые наборы без кода: персонажи VIVID, гардероб и сцены. Набор ставится в проект только для чтения, правка создаёт локальную копию; в Studio это вкладка «Наборы» рядом с плагинами.",
+          "textEn": "The AIVERSE-PACKAGES catalog gets ready-made packs without code: VIVID characters, wardrobe and scenes. A pack installs into the project read-only and editing makes a local copy; in Studio it is a Packs tab next to plugins."
+        },
+        {
+          "id": "studio-plugin-registry",
+          "status": "done",
+          "target": null,
+          "title": "Плагины Studio: реестр расширений",
+          "titleEn": "Studio plugins: extension registry",
+          "text": "Пункты меню, замена встроенных пунктов и разделы окон регистрируются с владельцем; ошибка раздела не роняет окно, отключение убирает всё добавленное.",
+          "textEn": "Menu items, overrides of built-in items and window sections are registered with an owner; a section error does not break the window, disabling removes everything added.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "studio-plugin-package-format",
+          "status": "done",
+          "target": null,
+          "title": "Плагины Studio: формат пакета, включение и отключение",
+          "titleEn": "Studio plugins: package format, enable and disable",
+          "text": "Пакет описывает доверие, разрешения, точку входа и расширения; менеджер включает и отключает плагины и подтверждает установку с полным доступом; один загрузчик для всех плагинов.",
+          "textEn": "A package declares trust, permissions, entry point and extensions; the manager enables and disables plugins and confirms full-access installs; one loader for every plugin.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "studio-plugin-browse",
+          "status": "done",
+          "title": "Менеджер плагинов: поиск, страница плагина, прогресс, подтверждённые авторы",
+          "titleEn": "Plugin Manager: search, plugin page, progress, verified authors",
+          "text": "Поиск и фильтры, страница плагина с галереей, описанием и карточками версии и зависимостей, прогресс скачивания, галочка подтверждённого автора.",
+          "textEn": "Search and filters, a plugin page with a gallery, description and version and dependency cards, download progress and a verified author mark.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "studio-plugin-runtime",
+          "status": "done",
+          "title": "Плагины Studio: доверенные плагины внутри Studio",
+          "titleEn": "Studio plugins: trusted plugins inside Studio",
+          "text": "activate(studio) добавляет меню, окна и разделы на React Studio; изменения применяются без перезапуска; пропуск зависших плагинов и безопасный режим.",
+          "textEn": "activate(studio) adds menus, windows and sections with Studio's React; changes apply without a restart; hung plugins are skipped and there is a safe mode.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "studio-plugin-sandbox",
+          "status": "done",
+          "title": "Плагины Studio в песочнице с правами",
+          "titleEn": "Sandboxed Studio plugins with permissions",
+          "text": "Плагины без полного доступа работают в изолированном фрейме и обращаются к проекту только в рамках принятых прав.",
+          "textEn": "Plugins without full access run in an isolated frame and reach the project only within the accepted permissions.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "studio-plugin-slots",
+          "status": "done",
+          "title": "Плагины Studio меняют встроенные окна",
+          "titleEn": "Studio plugins change built-in windows",
+          "text": "Разделы плагинов в Inspector, Hierarchy, Assets, Scene и строке состояния; обёртка, замена и скрытие встроенных частей и окон.",
+          "textEn": "Plugin sections in the Inspector, Hierarchy, Assets, Scene and status bar; wrap, replace and hide built-in parts and windows.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "studio-plugin-signed-catalog",
+          "status": "done",
+          "title": "Подписанный каталог плагинов Studio",
+          "titleEn": "Signed Studio plugin catalog",
+          "text": "Подпись Ed25519 у каталога и сборок; полный доступ только из подписанного каталога; подтверждённый автор по подписи.",
+          "textEn": "Ed25519 signatures on the catalog and builds; full access only from the signed catalog; verified author by signature.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "studio-plugin-ops",
+          "status": "done",
+          "title": "Операции MCP из плагинов Studio",
+          "titleEn": "MCP operations from Studio plugins",
+          "text": "Плагины объявляют операции, которые агент вызывает как инструменты MCP, пока плагин работает в Studio.",
+          "textEn": "Plugins declare operations that agents call as MCP tools while the plugin runs in Studio.",
+          "date": "2026-12-12"
+        },
+        {
           "id": "studio-plugin-dependencies",
           "status": "done",
           "title": "Зависимости и панели плагинов Studio",
@@ -4864,8 +6361,17 @@
           "target": null,
           "title": "Hospital SDK — отдельный плагин",
           "titleEn": "Hospital SDK as a separate plugin",
-          "text": "Код, панели и сценарии Hospital SDK живут в отдельном репозитории AIVERSE-SDK-Hospital и подключаются к Studio как плагин, зависящий от Medical SDK. Готовится пакет с окном предпросмотра больницы на нативных preview-сессиях Studio; в каталог плагинов он ещё не выложен.",
-          "textEn": "Hospital SDK code, panels and scenarios live in the separate AIVERSE-SDK-Hospital repository and load into Studio as a plugin that depends on Medical SDK. A package with a hospital preview window built on native Studio preview sessions is in preparation; it is not in the plugin catalog yet."
+          "text": "Код, панели и сценарии Hospital SDK живут в отдельном репозитории AIVERSE-SDK-Hospital и подключаются к Studio как плагин, зависящий от Medical SDK. Версия 0.2.0 с окном предпросмотра больницы на нативных preview-сессиях Studio есть в каталоге плагинов (macOS).",
+          "textEn": "Hospital SDK code, panels and scenarios live in the separate AIVERSE-SDK-Hospital repository and plug into Studio as a plugin that depends on the Medical SDK. Version 0.2.0 with a hospital preview window on Studio's native preview sessions is in the plugin catalog (macOS)."
+        },
+        {
+          "id": "simulation-sdk-plugin",
+          "status": "in-progress",
+          "target": "4.1.0",
+          "title": "Simulation SDK как плагин Studio",
+          "titleEn": "Simulation SDK as a Studio plugin",
+          "text": "Решатель процессов AIVERSE собран в WebAssembly и работает в изолированной панели Studio; операции simulation_sdk_run, simulation_sdk_compare и simulation_sdk_examples доступны агентам. Плагин ставится из каталога как переносимый ZIP.",
+          "textEn": "The AIVERSE process solver is built to WebAssembly and runs in a sandboxed Studio panel; the simulation_sdk_run, simulation_sdk_compare and simulation_sdk_examples ops are available to agents. The plugin installs from the catalog as a portable ZIP."
         },
         {
           "id": "studio-plugin-manager",
@@ -4887,6 +6393,13 @@
           "date": "2026-12-03",
           "title": "Версия 3.2.0 в системе сборки",
           "titleEn": "Version 3.2.0 in the build system"
+        },
+        {
+          "id": "engine-release-400",
+          "status": "done",
+          "date": "2026-12-12",
+          "title": "Версия 4.0.0 в системе сборки",
+          "titleEn": "Version 4.0.0 in the build system"
         },
         {
           "id": "linux-release-validation",
@@ -5037,6 +6550,155 @@
           "titleEn": "Less memory to compile the engine",
           "text": "Тяжёлые части клиента и игрового вида больше не тянутся в каждый файл через заголовки, а отладочная информация в тестовых сборках по умолчанию только построчная. На Mac в отладочной сборке 72 затронутых файла требуют на 28% меньше пиковой памяти (135 → 98 ГиБ в сумме) и на 37% меньше времени процессора; часть файлов клиента требует 1,0 ГиБ вместо 2,9, остальные 1,6–1,9 ГиБ. Число параллельных задач не ограничивается. Полный прогон тестов на Mac проходит.",
           "textEn": "Heavy client and game view parts no longer reach every file through headers, and test builds default to line-only debug info. In a Mac Debug build the 72 affected files need 28% less peak memory (135 → 98 GiB in total) and 37% less CPU time; some client files take 1.0 GiB instead of 2.9, the rest 1.6–1.9 GiB. Build parallelism is not throttled. The full Mac test run passes."
+        },
+        {
+          "id": "web-shader-warmup-option",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Web: выбор, какие шейдеры линковать до первого кадра",
+          "titleEn": "Web: build option for which shaders link before the first frame",
+          "text": "Опция сборки packaging.targets.web.shaderWarmup (all, visible, after-first-frame), aiversebuild --shader-warmup и build_start shaderWarmup. В браузерах без KHR_parallel_shader_compile (Android Chrome) модели вне выбранного набора линкуются после первого кадра по одной программе за кадр (issue #427).",
+          "textEn": "Build option packaging.targets.web.shaderWarmup (all, visible, after-first-frame), aiversebuild --shader-warmup and build_start shaderWarmup. In browsers without KHR_parallel_shader_compile (Android Chrome) models outside the chosen set link after the first frame, one program per frame (issue #427)."
+        },
+        {
+          "id": "site-live-lists",
+          "status": "done",
+          "target": null,
+          "date": "2026-12-12",
+          "title": "Сайт: живые списки из main",
+          "titleEn": "Site: live lists from main",
+          "text": "«В следующем релизе», роадмап и ход разработки подгружаются из main без перепубликации; остальной сайт публикуется автоматически при пуше в main.",
+          "textEn": "Next release, the roadmap and the devlog load from main without a republish; the rest of the site publishes automatically on every push to main."
+        },
+        {
+          "id": "site-devlog-paging",
+          "status": "done",
+          "target": "4.1.0",
+          "date": "2026-12-13",
+          "title": "Сайт: ход разработки подгружается по 20 записей",
+          "titleEn": "Site: devlog loads 20 entries at a time",
+          "text": "Сначала 20 последних записей, остальные по «Показать ещё» и при прокрутке; записи лежат по файлам по дням.",
+          "textEn": "The latest 20 entries first, the rest with Show more and on scroll; entries are stored in one file per day."
+        },
+        {
+          "id": "web-shader-warmup-settings-test",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Тест настройки shaderWarmup попал в репозиторий",
+          "titleEn": "The shaderWarmup settings test is in the repository",
+          "text": "Проверка web-shader-warmup-contract собирала tests/build/web-shader-warmup/settings.cpp, но файла не было в репозитории: правило build/ в .gitignore скрывает и tests/build/. Тест добавлен (значение по умолчанию, три режима, приоритет --shader-warmup, отказ на неверных значениях), а .gitignore больше не скрывает tests/build/.",
+          "textEn": "The web-shader-warmup-contract check compiled tests/build/web-shader-warmup/settings.cpp, but the file was not in the repository: the build/ rule in .gitignore also hides tests/build/. The test is added (default, the three modes, --shader-warmup wins, invalid values rejected), and .gitignore no longer hides tests/build/."
+        },
+        {
+          "id": "web-shader-warmup-default-all",
+          "status": "done",
+          "target": "4.0.0",
+          "title": "Web: по умолчанию все шейдеры линкуются на экране загрузки",
+          "titleEn": "Web: all shaders link on the loading screen by default",
+          "text": "Режим after-first-frame недолго был умолчанием для 4.1.0, но замеры на Nord 2 (issue #427) показали: карта видна на 2,8 с раньше, зато следующие 3,3 с идёт на 2–3 FPS, а плавной становится тогда же, что и с all. Умолчание снова all; after-first-frame остаётся настройкой проекта shaderWarmup.",
+          "textEn": "after-first-frame was briefly the 4.1.0 default, but Nord 2 measurements (issue #427) showed the map 2.8 s sooner followed by 3.3 s at 2-3 FPS, smooth at about the same time as all. The default is all again; after-first-frame stays a project shaderWarmup setting.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "web-walk-iteration",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Веб-итерации walk-сцен: URL-параметры, снимки, предупреждения",
+          "titleEn": "Web walk iteration: URL parameters, stills, warnings",
+          "text": "Одна версия Emscripten с ранней проверкой, контент сцены как зависимость линковки, URL-параметры start/tier/profile/capture, ключи walk.graphicsTier, webProfile и autoExposureEnabled, предупреждения о проигнорированных настройках рецепта и снимок с фиксированной точки.",
+          "textEn": "One Emscripten version checked at configure time, scene content as a link dependency, start/tier/profile/capture URL parameters, walk.graphicsTier, webProfile and autoExposureEnabled recipe keys, warnings for ignored recipe settings and fixed-view stills."
+        },
+        {
+          "id": "renderbench-scene-check",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Справочник scene.json и офлайн-проверка рецепта",
+          "titleEn": "scene.json reference and offline recipe check",
+          "text": "aiverse_scene_check сообщает все ошибки рецепта renderbench за один проход теми же диапазонами, что и движок (PRISMA, physicalSky и interiorVolumes проверяют их собственные парсеры), подсказывает опечатки в ключах; справочник ключей генерируется из той же таблицы, renderbench печатает тот же список при загрузке.",
+          "textEn": "aiverse_scene_check reports every renderbench recipe problem in one pass with the engine's own ranges (PRISMA, physicalSky and interiorVolumes use their own parsers) and suggests the intended key for typos; the key reference is generated from the same table, and renderbench prints the same list at load."
+        },
+        {
+          "id": "walk-bodycam-bar",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Walk: body-cam и настраиваемая панель",
+          "titleEn": "Walk: body cam and configurable control bar",
+          "text": "walk.bodyCam даёт движение носимой камеры (шаг, покачивание, крен, приземление, дыхание), panel/help/crosshair настраиваются из рецепта, ?still и снимки остаются неподвижными.",
+          "textEn": "walk.bodyCam adds worn-camera motion (footfalls, sway, roll, landing, breathing), the control bar, help text and crosshair are recipe keys, and ?still and stills stay steady."
+        },
+        {
+          "id": "web-walk-starter",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Шаблон внешнего веб-проекта и статический хостинг",
+          "titleEn": "External web project template and static hosting",
+          "text": "Пример examples/web-walk-project: движок как подмодуль, проверка consumer_check, пресет web-walk, сцена и сборка в браузере. tools/web/stage_static.py готовит сборку для GitHub Pages и любого статического хостинга: изоляция через service worker, загрузка данных частями с проверкой целостности. tools/web/serve.py — локальный сервер с нужными заголовками.",
+          "textEn": "Example examples/web-walk-project: engine as a submodule, consumer_check, the web-walk preset, a scene and a browser build. tools/web/stage_static.py stages the build for GitHub Pages and any static host: isolation through a service worker, data loaded in integrity-checked parts. tools/web/serve.py is a local server with the right headers."
+        },
+        {
+          "id": "walk-regression-poses",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Регрессионные снимки веб-прогулки и устаревшая геометрия",
+          "titleEn": "Web walk regression captures and stale geometry",
+          "text": "Именованные позы walk.poses и ?start=имя; tools/web/walk_regress.mjs снимает позы в браузере до и после правки и сравнивает картинку (PSNR, доля изменённых пикселей) и темп кадров p50/p95. Отчёт прогона доступен странице как window.aiverseReport. Кэш запечённого света учитывает всё содержимое файлов геометрии: перестановка вершин без изменения размера запекает свет заново, а консоль и отчёт называют изменённые файлы. Таблица неполадок освещения для веба.",
+          "textEn": "Named poses walk.poses and ?start=name; tools/web/walk_regress.mjs captures the poses in the browser before and after an edit and compares images (PSNR, changed pixels) and frame pacing p50/p95. The run report reaches the page as window.aiverseReport. The baked light cache covers the whole content of geometry files: a same-size vertex reorder bakes again, and the console and report name the changed files. Web lighting troubleshooting table."
+        },
+        {
+          "id": "web-walk-stats-textures",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Оверлей производительности, бюджет текстур и проверка запуска в браузере",
+          "titleEn": "Performance overlay, texture budget and browser startup check",
+          "text": "?stats в веб-прогулке показывает темп кадров p50/p95, CPU-секции кадра и время GPU по проходам там, где устройство его даёт (на WebGL2 оверлей честно пишет, что нет). Бюджет памяти текстур (?texture-mib=, textureBudgetMiB) уменьшает крупные текстуры до первой загрузки и пишет в отчёт исходный и итоговый размер. tools/web/smoke.mjs проверяет холодный и повторный запуск в браузере и для известных сбоев (кучи Emscripten, изоляция, MIME wasm, шейдеры) сразу предлагает исправление.",
+          "textEn": "?stats in the web walk shows frame pacing p50/p95, the CPU sections of the frame and GPU time per pass where the device has it (on WebGL2 the overlay says it is unavailable). A texture memory budget (?texture-mib=, textureBudgetMiB) reduces large textures before the first upload and reports source and resident sizes. tools/web/smoke.mjs checks a cold and a repeat browser start and gives the fix for known failures (Emscripten heap views, isolation, wasm MIME type, shaders)."
+        },
+        {
+          "id": "web-texture-budget-shared",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Общий бюджет текстур и автоопределение памяти в браузере",
+          "titleEn": "Shared texture budget and browser memory detection",
+          "text": "Один бюджет памяти текстур на основную, дополнительные и подгружаемые модели; каждая модель уменьшается до первой загрузки, ничего уже загруженного не подменяется. Без явного бюджета веб-сборка берёт его из navigator.deviceMemory: до 2 ГБ 128 MiB, до 4 ГБ 256 MiB. Отчёт textureBudget показывает источник и размеры по моделям.",
+          "textEn": "One texture memory budget for the main, additional and streamed models; each model is reduced before its first upload and nothing already resident is replaced. Without an explicit budget the web build derives one from navigator.deviceMemory: up to 2 GiB 128 MiB, up to 4 GiB 256 MiB. The textureBudget report shows the source and per-model sizes."
+        },
+        {
+          "id": "cloud-build",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Облачная сборка из Studio без своего Mac и SDK",
+          "titleEn": "Cloud builds from Studio without your own Mac or SDKs",
+          "text": "Кнопка «Собрать в облаке» в Studio собирает игру под iOS, Android, Windows, macOS, Linux и веб на GitHub Actions в репозитории самого разработчика или на его раннере, показывает прогресс по платформам и скачивает готовые .ipa, .apk, .aab, .exe, .app и веб-билд. Движок даёт общий workflow, заготовку для репозитория игры и мастер секретов подписи; своих серверов у AIVERSE нет, минуты идут из аккаунта разработчика.",
+          "textEn": "A Build in the cloud button in Studio builds the game for iOS, Android, Windows, macOS, Linux and web on GitHub Actions in the developer's own repository or on their own runner, shows progress per platform and downloads the finished .ipa, .apk, .aab, .exe, .app and web build. The engine ships a shared workflow, a starter file for the game repository and a signing secrets wizard; AIVERSE runs no servers, the minutes come from the developer's account."
+        },
+        {
+          "id": "device-telemetry",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Телеметрия с устройств игроков",
+          "titleEn": "Telemetry from players' devices",
+          "text": "С согласия игрока игра собирает темп кадров p50/p95, память, падения со стеками, нагрев и троттлинг на реальных телефонах и компьютерах. Без личных данных и путей файловой системы. Эталонный сервер сбора, панель «Телеметрия устройств» в Studio и MCP-операция, чтобы агент видел самые частые падения и устройства, где игра тормозит.",
+          "textEn": "With the player's consent the game collects frame pacing p50/p95, memory, crashes with stacks, heat and throttling on real phones and computers. No personal data and no file system paths. A reference collection server, a Device Telemetry window in Studio and an MCP operation so an agent sees the most frequent crashes and the devices where the game is slow."
+        },
+        {
+          "id": "engine-refactor-4-1",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Рефакторинг движка: одна копия общих алгоритмов и проверки слоёв",
+          "titleEn": "Engine refactor: one copy of shared algorithms and layer checks",
+          "text": "Воксельная песочница вынесена из движка в games/; одна копия хэшей, CRC-32/PNG/base64/SHA-256, сплайнов Catmull-Rom и пула потоков; ярусы папок движка и каталог флагов AIVERSE_* проверяются в CI; одна таблица имён клавиш для InputFlow.",
+          "textEn": "The voxel sandbox moved out of the engine into games/; one copy of the hashes, CRC-32/PNG/base64/SHA-256, Catmull-Rom splines and the worker pool; engine folder tiers and the AIVERSE_* flag catalog are checked in CI; one key-name table for InputFlow."
         }
       ]
     },
@@ -5092,7 +6754,8 @@
         "Assemble the meta of a mobile game from ready blocks.",
         "Run scheduled events without a client update.",
         "Connect your own backend to ready logic."
-      ]
+      ],
+      "roadmap": []
     },
     {
       "id": "render",
@@ -5164,6 +6827,16 @@
           "titleEn": "The quality governor steps down on a device that is slow from its first frame and manages the material tier",
           "text": "Кадр медленнее 30 fps (длиннее 36,7 мс) считается медленным на любом устройстве (ровные 30 fps не трогаются), уровень материалов вошёл в ступени после верхних уровней теней и света. Issue #312.",
           "textEn": "A frame slower than 30 fps (over 36.7 ms) counts as slow on any device (a steady 30 fps cap is left alone), and the material tier (also the terrain shader tier) joined the ladder after the top shadow and light tiers. Issue #312."
+        },
+        {
+          "id": "quality-governor-noisy-no-gain",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Регулятор качества возвращает бесполезно сниженные уровни и на телефоне с квантованными кадрами",
+          "titleEn": "The quality governor gives back useless steps on a phone with quantized frames too",
+          "text": "На телефоне 90 Гц кадры идут по 22 и 33 мс, и среднее окна в 2 с прыгает примерно на 5 %. Правило #319 (вернуть лестницу, если она ничего не дала за 70 с) почти никогда не срабатывало: каждое отдельное окно сбрасывало ожидание. Теперь решает среднее за 70 с, а промах по минимуму, явный выигрыш или смена нагрузки учитываются только после трёх окон подряд.",
+          "textEn": "On a 90 Hz phone frames come at 22 and 33 ms, so the 2 s window mean moves by about 5%. The #319 rule (give the ladder back when 70 s at the floor gained nothing) almost never fired: single windows restarted the wait. The 70 s mean now decides, and a missed minimum, a clear gain or a workload change counts only after three windows in a row."
         },
         {
           "id": "gles-light-grid-out-of-programs",
@@ -5463,6 +7136,85 @@
           "text": "В инспекторе материалов Studio можно настроить просвечивание тонких поверхностей и рассеяние света в объёме. Есть пресеты для листьев, кожи, воска и снега. Отрисовку проверили на Metal, в WebGL 2 и в программных реализациях GLES 3 и Vulkan.",
           "textEn": "The Studio Materials inspector controls transmission through thin surfaces and scattering inside solid materials. Presets cover leaves, skin, wax and snow. Rendering was checked on Metal, WebGL 2 and software implementations of GLES 3 and Vulkan.",
           "date": "2026-12-04"
+        },
+        {
+          "id": "web-msl-exclusion",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Веб-сборка больше не несёт текст Metal-шейдеров",
+          "titleEn": "Web builds no longer carry Metal shader text",
+          "text": "Макрос AIVERSE_MSL_SOURCE (engine/gfx/MetalShaderSource.h) заменяет MSL-исходники пустой строкой в веб-сборке. Обёрнуты все оставшиеся MSL-строки и макросы AIVERSE_MSL_*, около 235 КБ текста (issue #332).",
+          "textEn": "AIVERSE_MSL_SOURCE (engine/gfx/MetalShaderSource.h) replaces MSL sources with an empty literal in web builds. All remaining MSL strings and AIVERSE_MSL_* macros are wrapped, about 235 KB of text (issue #332)."
+        },
+        {
+          "id": "nereid-mobile-deferred-build",
+          "status": "done",
+          "date": "2026-12-11",
+          "target": null,
+          "title": "Веб: водные программы NEREID больше не блокируют старт",
+          "titleEn": "Web: NEREID water programs no longer block startup",
+          "text": "Мобильные программы воды NEREID в WebGL собираются отложенно, а не с блокирующей линковкой в Renderer3D::init; при ошибке сборки рендер откатывается на программу без LOD и затем на обычный blend (issue #329).",
+          "textEn": "On WebGL the NEREID mobile water programs use the deferred build instead of a blocking link in Renderer3D::init; a failed build falls back to the program without LOD defines, then to the ordinary blend pipeline (issue #329)."
+        },
+        {
+          "id": "virtual-sun-shadow-maps",
+          "status": "in-progress",
+          "title": "Виртуальные карты солнечных теней",
+          "titleEn": "Virtual sun shadow maps",
+          "target": null,
+          "text": "Страничные клипмапы солнечных теней с адаптивным разрешением, ограниченным пулом памяти и кешированием неизменной геометрии. В работе: проверяемый межкамерный benchmark с исходной резидентной геометрией GeometryScene/STRATA, восстановление LOD при отказе, повторное использование кеша неизменных трансформаций, независимый выбор резидентной геометрии с проверкой камеры и GPU fence, ограниченное хранение пакетов, проверка отрисовки и освобождения на Metal, проверка точного покрытия исходных треугольников, экспериментальный индексированный VSM-приёмник, владение пакетами GeometryScene и освобождение камеры без сброса атласа и экспериментальная интеграция LENS, проверка упрощённой геометрии и изолированное разделение геометрии камеры и теней, диагностика индексированных проходов, экспериментальная выборка виртуальных теней упрощённой геометрией, сравнение текстур отражений и дальних/точечных карт глубины, диагностика проб и зеркал, ограниченное владение упрощёнными пакетами GeometryScene, детерминированная проверка упрощения и переполнения пула, изолированная диагностика упрощения в LENS, измерения с неизменяемым контекстом камеры, диагностика известных аллокаций, консервативная рекомендация по стоимости и нативная приёмка.",
+          "textEn": "Paged sun-shadow clipmaps with adaptive resolution, bounded memory and cached unchanged geometry. In progress: checked multi-view benchmark with original resident GeometryScene/STRATA geometry, LOD restoration on refusal, reuse of immutable transform caches, independent resident geometry selection with camera and GPU fence identity, bounded packet retention, Metal raster and retirement verification, exact original triangle coverage proof, experimental indexed VSM receiver, bounded GeometryScene ownership and atlas-preserving view detachment and opt-in LENS host integration, bounded coarse frontier proof and isolated camera/caster raster split, per-pass indexed diagnostics, opt-in approximate directional receiver, reflection and auxiliary shadow depth A/B, probe/mirror routing diagnostics, bounded GeometryScene coarse packet ownership, deterministic reduced-cut and backpressure fixture, gated checked LENS coarse diagnostics, routed timing, immutable view context and owned allocation diagnostics, conservative cost recommendation, and native acceptance."
+        },
+        {
+          "id": "vsm-main-macro",
+          "status": "done",
+          "target": null,
+          "title": "Виртуальные тени солнца в основной ветке, поверхности MACRO",
+          "titleEn": "Virtual sun shadows in main, MACRO surfaces",
+          "text": "Виртуальные карты солнечных теней перенесены в основную ветку и принимают поверхности с MACRO; проверены на Metal.",
+          "textEn": "Virtual sun shadow maps are in main and accept MACRO surfaces; checked on Metal.",
+          "date": "2026-12-11"
+        },
+        {
+          "id": "macro-shadow-artefacts",
+          "status": "done",
+          "target": null,
+          "title": "Тени без ступенек на MACRO-поверхностях крупным планом",
+          "titleEn": "Close-up MACRO shadows without stair steps",
+          "text": "Для релиза 4.1.0: убрать оставшиеся ступенчатые края теней травинок и почвы на крупных планах MACRO в музейной сцене.",
+          "textEn": "For release 4.1.0: remove the remaining stair-stepped shadow edges of grass blades and soil in MACRO close-ups of the museum scene.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "gaussian-splat-scenes",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Сцены из сканов: Gaussian splatting",
+          "titleEn": "Scenes from scans: Gaussian splatting",
+          "text": "Снимите место на телефон и поставьте фотореалистичный скан в Studio. Импорт .ply, .splat, .spz и glTF KHR_gaussian_splatting, сортировка сплатов на GPU (Vulkan, Metal, GLES) с запасным путём для WebGL2, LOD и стриминг больших сканов. Персонажи, модели, свет и тени работают поверх скана, а прокси-меш даёт коллизии и навигацию.",
+          "textEn": "Capture a place on your phone and drop a photoreal scan into Studio. Import of .ply, .splat, .spz and glTF KHR_gaussian_splatting, GPU splat sorting (Vulkan, Metal, GLES) with a WebGL2 fallback, LOD and streaming for large scans. Characters, models, lights and shadows work on top of the scan, and a proxy mesh provides collision and navigation.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "reel-video-playback",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Видео в движке: видеотекстуры, экраны в мире и ролики",
+          "titleEn": "Video in the engine: video textures, in-world screens and clips",
+          "text": "Видео играет на любой поверхности, на экранах в мире и во весь экран, звук синхронизирован с кадром. Декодирует системный кодек платформы: VideoToolbox, MediaCodec, Media Foundation, WebCodecs. Перевод цвета YUV в RGB идёт на GPU с проверкой по CPU.",
+          "textEn": "Video plays on any surface, on in-world screens and full screen, with sound in sync with the picture. Each platform's system codec decodes it: VideoToolbox, MediaCodec, Media Foundation, WebCodecs. YUV to RGB conversion runs on the GPU and is checked against the CPU.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "webgpu-web",
+          "status": "in-progress",
+          "date": null,
+          "target": "4.1.0",
+          "title": "WebGPU в вебе с откатом на WebGL2",
+          "titleEn": "WebGPU on the web with a WebGL2 fallback",
+          "text": "Веб-сборка рисует через WebGPU, а где браузер его не даёт, остаётся на WebGL2. Шейдеры переводятся в WGSL при сборке из тех же GLSL-тел, поэтому GPU-двойники (compute), таймеры GPU по проходам, GI и тени через compute работают и в браузере.",
+          "textEn": "The web build renders through WebGPU and stays on WebGL2 where the browser lacks it. Shaders are translated to WGSL at build time from the same GLSL bodies, so GPU twins (compute), per-pass GPU timers, and compute GI and shadows also work in the browser."
         }
       ]
     },
@@ -5532,6 +7284,36 @@
         "Save and replay matches bit for bit: everything runs on fixed point and ticks."
       ],
       "roadmap": [
+        {
+          "id": "core-ratio-zero-denominator",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "core.ratio с нулевым знаменателем даёт ошибку Lua, а не падение процесса",
+          "titleEn": "core.ratio with a zero denominator raises a Lua error instead of crashing the process",
+          "text": "core.ratio(x, 0) делил целое на ноль в Fixed::fromRatio; это аппаратное исключение, pcall его не ловит, и процесс падал. Теперь функция вызывает luaL_argerror для нулевого знаменателя.",
+          "textEn": "core.ratio(x, 0) divided an integer by zero in Fixed::fromRatio; that is a hardware exception, pcall cannot catch it, and the process died. The function now raises luaL_argerror for a zero denominator."
+        },
+        {
+          "id": "game-death-unit-use-after-free",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Обработка смерти юнита больше не читает освобождённую память",
+          "titleEn": "Unit death handling no longer reads freed memory",
+          "text": "GameCore::sysDeath держал ссылку на Unit во время обработчиков смерти; mechOnDeath может создать юнита, пул Unit перераспределяется, и цикл читал тип, последнего атакующего и последний удар из освобождённой памяти (неверные счётчики, зачёт убийства или событие смерти, либо падение). Теперь эти поля читаются из мира в тех же местах, что и раньше.",
+          "textEn": "GameCore::sysDeath held a Unit reference across the death handlers; mechOnDeath can spawn a unit, the Unit pool reallocates, and the loop read the type, last attacker and last hit from freed memory (wrong unit counts, kill credit or death event, or a crash). These fields are now read from the world at the same points as before."
+        },
+        {
+          "id": "field-view-colors-bounds",
+          "status": "done",
+          "date": "2026-12-08",
+          "target": null,
+          "title": "Цвета вида поля не читаются перед таблицей цветов",
+          "titleEn": "Field view colors are not read before the color table",
+          "text": "Если view.colors поля — непустой список без пригодных записей (например [5]), parseLook копировал L.color[-1], и вместо цветов пресета получался мусор. Теперь дополнение идёт только когда заполнена хотя бы одна запись, иначе остаётся пресет.",
+          "textEn": "When a field's view.colors is a non-empty list with no usable entry (for example [5]), parseLook copied L.color[-1] and the preset colors became garbage. Padding now runs only when at least one entry was filled; otherwise the preset stays."
+        },
         {
           "status": "done",
           "title": "Точная перезарядка оружия",
@@ -5785,6 +7567,36 @@
           "text": "Игровая логика одиннадцати примеров и демо (idle, city-builder, colony, survival, tower defense, MOBA, action RPG, survivors, приказы и улучшение башни, выбор целей, сценарий кампании) теперь — C++-модули проектов. Команда из правил может вызвать обработчик модуля; общие игровые действия одни и те же для C++ и Lua. Lua остаётся только для логики интерфейса.",
           "textEn": "Gameplay logic of eleven examples and demos (idle, city-builder, colony, survival, tower defense, MOBA, action RPG, survivors, orders and tower upgrade, target selection, a campaign encounter) is now C++ project modules. A rules command can call a module handler; the shared gameplay actions are the same for C++ and Lua. Lua stays only for UI logic.",
           "date": "2026-12-05"
+        },
+        {
+          "id": "lua-mobile-twins",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.0.0",
+          "title": "Lua-версия игровой логики для мобильных",
+          "titleEn": "Lua version of game logic for mobile",
+          "text": "У игровой логики на C++ появится равноценный двойник на Lua, чтобы её можно было менять на телефонах без пересборки.",
+          "textEn": "Game logic written in C++ gets an equivalent Lua twin so it can be changed on phones without a rebuild."
+        },
+        {
+          "id": "player-mods",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Моды для игроков",
+          "titleEn": "Player mods",
+          "text": "Игра принимает моды игроков: замену и добавление моделей, текстур и звуков, патчи правил и карт, интерфейс и игровую логику через Lua-двойники нативных модулей. Доверие как у плагинов Studio: мод с подписью Ed25519 автора, которого перечислила игра, работает с полными правами, остальные в песочнице с правами, которые открыла игра. Порядок загрузки задаёт игрок, конфликты файлов, ключей и логики видны в отчёте. В защищённой сборке моды не подменяют зашифрованный контент. Есть утилита автора (подпись, проверка, упаковка), MCP, панель Studio и skill.",
+          "textEn": "A game accepts its players' mods: new and replaced models, textures and sounds, patches of rules and maps, UI, and gameplay logic through Lua twins of native modules. Trust works like Studio plugins: a mod signed (Ed25519) by an author the game lists runs with full permissions, others run sandboxed with the permissions the game opens. The player sets the load order; file, key and logic conflicts are reported. In a protected build mods never replace the encrypted content. Comes with an author tool (sign, verify, pack), MCP, a Studio panel and a skill."
+        },
+        {
+          "id": "rules-module-block-not-object",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Правила: блок модуля, который не объект, — ошибка загрузки, а не тихо выключенный модуль",
+          "titleEn": "Rules: a module block that is not an object is a loader error, not silently off",
+          "text": "Блоки encounters, topDown, arsenal, careers и commerce, которые не объект и не null, теперь дают ошибку загрузки правил.",
+          "textEn": "The parsers of the rules blocks encounters, topDown, arsenal, careers and commerce treated a value that is not an object as no block, so a block that rules_set stored as a JSON string switched the whole module off without an error. game::loadRules now throws \"<block>: expected an object\" for such a value; null still means no block. rules_set rolls back and reports the error, and match start fails with the same message."
         },
         {
           "id": "anatomy-damage",

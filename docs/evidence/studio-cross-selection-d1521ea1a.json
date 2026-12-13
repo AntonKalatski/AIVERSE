@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_session$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-cross-selection-d1521ea1a.log.txt",
-  "sha256": "9d698f17c6e637c41b2c0a3a6e92ec32a66c00556523c0c9fe0cd10914f18dde"
+  "sha256": "24cba3d107f523b2a21107f21db8b8811f164d893ab391436d09ba2c74e4b5b0"
 }

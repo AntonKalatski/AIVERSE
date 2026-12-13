@@ -18,6 +18,7 @@
 #include "../Conn.h"
 #include "../MatchTicket.h"
 #include "../Protocol.h"
+#include "../../voice/VoiceRelay.h"   // pure routing logic, also on the web build
 #ifndef __EMSCRIPTEN__
 #include "../SecureUdp.h"
 #endif
@@ -37,7 +38,7 @@ struct QueueConfig {
 
 // Deciding a match the players did not settle (everyone left, results disagree): the server
 // re-simulates the confirmed input on its own copy of the game data. The server library itself
-// knows no game; the application provides this (apps/server links the RTS module).
+// knows no game; the application provides this (apps/server links the unit module).
 struct ArbiterJob {
     std::string gameId, mapFile;
     uint64_t dataHash = 0, seed = 0;
@@ -189,7 +190,7 @@ struct ServerConfig {
     std::vector<QueueConfig> queues;
     uint32_t maxClients = 5000;
     uint32_t reconnectGraceSec = 120;     // a dropped player keeps the slot this long
-    // Command type that makes the issuing player give up (kCmdSurrender of the RTS module). A player
+    // Command type that makes the issuing player give up (kCmdSurrender of the unit module). A player
     // who leaves (or does not come back in time) surrenders through the normal input stream, so the
     // simulation decides the match and the replay shows it. 0 = the server decides by itself.
     uint16_t surrenderCommand = 0;
@@ -203,6 +204,11 @@ struct ServerConfig {
     TicketCheck ticketCheck;
     std::function<void(const std::string& externalId)> onExternalMatchStarted;
     std::function<void(const ExternalMatchEnd&)> onExternalMatchEnd;
+    // Voice chat relay (docs/voice-chat.md): room members talk on All / Team / Proximity / Direct / custom channels.
+    // Off by default; config key "voice": {"enabled": true, "proximityRadius": 30, "maxPacketsPerSec": 60,
+    // "spectatorsTalkToPlayers": false, "spectatorsHearPlayers": true}.
+    bool voice = false;
+    voice::RelaySettings voiceRelay;
     std::uint16_t systemInputType=0; // reserved, never admitted from client frames
     ConfirmedSystemInputFactory systemInputFactory;
 };
@@ -246,6 +252,7 @@ public:
     void addSecureConnection(std::unique_ptr<Conn> c, const TicketClaims& claims);
     std::vector<HostedMatchInfo> hostedMatches() const;
     std::vector<MatchReport> takeReports();                    // finished hosted matches since the last call
+    const voice::VoiceRelay& voiceRelay() const;               // routing state and counters (tests, MCP)
 #ifndef __EMSCRIPTEN__
     // Secure battle transport: ticket holders connect here; tickets are admitted by admits().
     bool listenSecure(uint16_t port, const Key& serverKey, bool loopbackOnly = false, std::string* error = nullptr);

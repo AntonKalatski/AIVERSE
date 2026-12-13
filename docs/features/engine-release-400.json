@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "engine-release-400",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/engine-release-400.json",
+    "docs/agent-handoffs/release-4.0.0-integration.md",
+    "docs/devlog/releases.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The CMake project declares 4.0.0.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Only existing project version metadata changes.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies or targets.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Full CI and the merged-tree Mac quick gate run on the release candidate commit before tagging.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Recorded the version commit and next validation steps.",
+      "evidence": [
+        "docs/agent-handoffs/release-4.0.0-integration.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Release scope and exclusions are documented.",
+      "evidence": [
+        "docs/agent-handoffs/release-4.0.0-integration.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Version metadata only. No new runtime, editor or content capability.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

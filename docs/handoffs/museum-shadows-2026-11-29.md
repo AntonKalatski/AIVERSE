@@ -43,7 +43,7 @@ texel (6 cm along a vertical wall at the 10.7° sun). No cascade work was done (
   new `tests/render/light_shaders_glsl_test.cpp` + CTest `light_shaders_glsl` (glslang: GL 3.3, ES 3.00, 4.50).
 - `demos/museum/README.md` limits updated.
 
-## Tests really run (Linux x86_64, gcc, build tree `/home/claude/build-shadows`, Release, Ninja; KINGSTON is a Mac volume, not available here)
+## Tests really run (Linux x86_64, gcc, build tree `/home/claude/build-shadows`, Release, Ninja; BUILD_VOLUME is a Mac volume, not available here)
 
 All at source SHA ca6c44eba (working tree identical before commit):
 

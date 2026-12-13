@@ -1,0 +1,57 @@
+{
+  "id": "2026-12-11-macro-soil-gi-shadows",
+  "date": "2026-12-11",
+  "system": "macro",
+  "title": "MACRO: грунт с динамическим GI, чистые тени на травинках",
+  "summary": "Микрорельеф MACRO теперь работает вместе с динамическим непрямым светом и пробами отражений, а тени от травинок больше не ложатся тёмными ступенчатыми многоугольниками.",
+  "body": [
+    "Раньше в сцене с динамическим GI и пробами отражений MACRO полностью выключался: они делили одни и те же слоты текстур. Теперь атлас проб стоит после слотов MACRO и GI, и грунт в кадре получает зерно, цвет и детализацию MACRO вместе с непрямым светом. Если MACRO всё же отказывается от материала, отчёт renderbench объясняет почему.",
+    "Тёмный ступенчатый многоугольник поверх освещённых травинок давал поиск блокеров мягких теней (PCSS): он брал радиус в мировых единицах, около 32 текселей на мелкой локальной карте солнца, всего девятью отсчётами. Теперь поиск ограничен шестью текселями и 16 отсчётами; ширина полутени не изменилась, контактные тени грунта остались.",
+    "Виртуальные карты солнечных теней (VSM) перенесены в основную ветку и принимают поверхности с MACRO. Для крупных планов грунта без каскада добавлен запасной дальний каскад, чтобы за краем локальной карты не появлялись светлые параллелограммы. Вычислительные шейдеры тайлов MACRO больше не ломаются на строгих GLSL-компиляторах Adreno.",
+    "В сцене с грунтом музея тени от растений в кашпо мягче, у грунта в тени есть подсветка, карты грунта стали 256 × 256 без линии на стыке."
+  ],
+  "status": "done",
+  "verified": "Mac Studio (M3 Ultra, Metal): renderbench, две сцены грунта музея, четыре камеры, кадры до и после; время GPU в пределах разброса между прогонами (около 120 мс на кадр). Тесты виртуальных теней на Metal и Linux.",
+  "limits": "Полная сцена музея (стриминг, VIVID, зеркала, вода) пока не допущена к VSM. Тонкая трава с подповерхностным рассеянием остаётся без MACRO: с ним время GPU росло втрое. На одной травинке в одном ракурсе остался короткий ступенчатый край тени.",
+  "branch": "claude/project-thread-xccao3",
+  "commit": "32749c803",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-11-macro-soil-gi-shadows/soil-grass.jpg",
+      "caption": "Грунт и трава в музее крупным планом после исправлений (Metal)",
+      "captionEn": "Museum soil and grass close-up after the fixes (Metal)"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-11-macro-soil-gi-shadows/blade-before.jpg",
+      "caption": "До: тёмный ступенчатый многоугольник на освещённых травинках",
+      "captionEn": "Before: a dark stepped polygon over lit blades"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-11-macro-soil-gi-shadows/blade-after.jpg",
+      "caption": "После: тени травинок повторяют их форму",
+      "captionEn": "After: blade shadows follow the blades"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-11-macro-soil-gi-shadows/gi-after.jpg",
+      "caption": "MACRO вместе с динамическим GI и пробами: грунт с цветом и зерном в тени",
+      "captionEn": "MACRO with dynamic GI and probes: soil keeps its colour and grain in shade"
+    }
+  ],
+  "links": [
+    {
+      "title": "MACRO",
+      "href": "docs/macro.md"
+    }
+  ],
+  "author": "render",
+  "titleEn": "MACRO: soil with dynamic GI, clean shadows on grass blades",
+  "summaryEn": "MACRO micro-relief now works together with dynamic indirect light and reflection probes, and grass blade shadows no longer fall as dark stepped polygons.",
+  "bodyEn": [
+    "Before, a scene with dynamic GI and reflection probes turned MACRO off entirely: they shared texture slots. The probe atlas now sits after the MACRO and GI slots, so soil in the frame gets MACRO grain, colour and detail together with indirect light. When MACRO still refuses a material, the renderbench report says why.",
+    "The dark stepped polygon over lit blades came from the soft-shadow (PCSS) blocker search: it used a world-space radius, about 32 texels on the fine local sun map, with only nine taps. The search is now bounded to six texels and 16 taps; the penumbra width is unchanged and soil contact shadows stay.",
+    "Virtual sun shadow maps (VSM) are now in main and accept MACRO surfaces. Close soil views without a cascade get a fallback far cascade, so no bright parallelograms appear past the local map edge. MACRO tile compute shaders no longer fail on strict Adreno GLSL compilers.",
+    "In the museum soil scene, planter shadows are softer, shaded soil gets fill light, and soil maps are 256 × 256 with no line at the seam."
+  ],
+  "verifiedEn": "Mac Studio (M3 Ultra, Metal): renderbench, two museum soil scenes, four cameras, before/after frames; GPU time within run-to-run noise (about 120 ms per frame). Virtual shadow tests on Metal and Linux.",
+  "limitsEn": "The full museum scene (streaming, VIVID, mirrors, water) is not admitted to VSM yet. Thin subsurface grass stays without MACRO: with it GPU time tripled. One short stepped shadow edge remains on one blade in one view."
+}

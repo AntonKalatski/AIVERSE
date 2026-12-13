@@ -7,13 +7,25 @@ namespace aiverse::actor { class ActorHost; }
 #else
 #include "../actor/ActorModule.h"
 #endif
-#if defined(AIVERSE_GAME_NO_VOXEL_SYSTEMS)
-namespace aiverse::voxelgame { class VoxelHost; }
-#else
-#include "../voxel/VoxelGame.h"
-#endif
 
 namespace aiverse::game {
+namespace {
+std::vector<HostSystemsKind>& hostKinds() { static std::vector<HostSystemsKind> k; return k; }
+}
+
+void registerHostSystems(HostSystemsKind kind) {
+    auto& k = hostKinds();
+    for (auto& existing : k)
+        if (existing.name == kind.name) { existing = std::move(kind); return; }
+    k.push_back(std::move(kind));
+}
+
+std::vector<std::string> hostSystemsNames() {
+    std::vector<std::string> names;
+    for (const auto& k : hostKinds()) names.push_back(k.name);
+    return names;
+}
+
 std::shared_ptr<HostSystems> GameCore::makeHostSystems(const Json& rules, const Json& map) {
     if (worldSpaceMap(map)) {
 #if defined(AIVERSE_GAME_NO_ACTOR_SYSTEMS)
@@ -22,13 +34,8 @@ std::shared_ptr<HostSystems> GameCore::makeHostSystems(const Json& rules, const 
         return std::make_shared<actor::ActorHost>();
 #endif
     }
-    if (rules["voxelGame"].isObject()) {
-#if defined(AIVERSE_GAME_NO_VOXEL_SYSTEMS)
-        throw std::runtime_error("Voxel systems are not in this build; add voxel-systems to packaging.engineModules");
-#else
-        return std::make_shared<voxelgame::VoxelHost>();
-#endif
-    }
+    for (const auto& k : hostKinds())
+        if (k.wants && k.create && k.wants(rules, map)) return k.create();
     return nullptr;
 }
 }
@@ -48,20 +55,4 @@ ActorHost& host(Simulation& sim) {
     throw std::logic_error("actor::host: the simulation does not run a world-space map");
 }
 const ActorHost& host(const Simulation& sim) { return host(const_cast<Simulation&>(sim)); }
-}
-
-namespace aiverse::voxelgame {
-VoxelHost* tryHost(Simulation& sim) {
-#if defined(AIVERSE_GAME_NO_VOXEL_SYSTEMS)
-    (void)sim;
-    return nullptr;
-#else
-    auto* core = dynamic_cast<game::GameCore*>(&sim.module());
-    return core ? dynamic_cast<VoxelHost*>(core->systems()) : nullptr;
-#endif
-}
-VoxelHost& host(Simulation& sim) {
-    if (auto* v = tryHost(sim)) return *v;
-    throw std::logic_error("voxelgame::host: the simulation does not run a voxel world");
-}
 }

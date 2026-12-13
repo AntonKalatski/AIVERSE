@@ -14,9 +14,9 @@ Base: `origin/feature/spectrafx-html5-data-interfaces-20261123` at `f75e8c170`, 
 ## Checks actually run on macOS
 
 - `npm run typecheck && npm run build` in `apps/studio-web`: PASS. Dependencies came from the existing local `node_modules` because this branch has no package lock and offline npm install could not resolve uncached packages.
-- `cmake --build /Volumes/KINGSTON/AIVERSE-builds/spectrafx-volumetric-scene --target aiverse_client -j 4`: PASS, including final link, after hybrid routing.
+- `cmake --build $BUILD_VOLUME/AIVERSE-builds/spectrafx-volumetric-scene --target aiverse_client -j 4`: PASS, including final link, after hybrid routing.
 - Same CMake build for `aiverse_studio`: PASS, including final link.
-- `ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/spectrafx-volumetric-scene --output-on-failure -R '^vfx_graph_runtime$'`: PASS 1/1.
+- `ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/spectrafx-volumetric-scene --output-on-failure -R '^vfx_graph_runtime$'`: PASS 1/1.
 - Same CTest command with `-R '^spectrafx_metal_volumetric_scene$'`: PASS 1/1. It admits a pure and a hybrid graph, advances the GPU runtime, composes depth-aware HDR passes and waits for GPU completion.
 - Same CTest command with `-R '^studio_spectrafx_preview$'`: PASS 1/1 after adding volumetric load and real frame capture.
 - `/usr/local/bin/python3.12 tools/site/build.py check`: 49 entries, 0 errors. System `python3` is 3.8 and cannot parse the existing site's Python 3.12 f-string syntax.

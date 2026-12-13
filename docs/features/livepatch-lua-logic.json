@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "id": "livepatch-lua-logic",
+  "owner": "livepatch",
+  "changed_paths": [
+    "engine/game/NativeLua.h",
+    "engine/game/NativeLua.cpp",
+    "engine/game/Native.h",
+    "engine/game/Native.cpp",
+    "engine/game/native/Build.cmake",
+    "tests/livepatch/lua_twin.cpp",
+    "tests/livepatch/twins",
+    "tools/agent_bridge/store.py",
+    "tools/agent_bridge/carry_over.py",
+    "tools/agent_bridge/lua_policy.py",
+    "tests/agent_bridge/test_carry_over.py",
+    "docs/livepatch.md",
+    "docs/native-modules.md",
+    "aiverse-lua-gameplay",
+    "skills/core/aiverse-hot-reload/SKILL.md",
+    "CMakeLists.txt",
+    "engine/livepatch/LuaTwinParity.h",
+    "apps/headless/main.cpp",
+    "tools/agent_bridge/native_module.py",
+    "tests/agent_bridge/test_native_module.py",
+    "examples/native/income/income.twin.lua",
+    "docs/devlog/systems.json",
+    "apps/client/MarkupDebugHost.h",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientLivePatch.cpp",
+    "apps/client/main.cpp",
+    "docs/markup.md"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage 1: Lua twin runtime (makeLuaTwin) and live data target lua:<id> in NativeModules.",
+      "evidence": [
+        "engine/game/NativeLua.cpp",
+        "engine/game/Native.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses Stage 33 live data reload (one authority, recorded commands), the sim Lua sandbox (script::Vm) and the game table; no second solver.",
+      "evidence": [
+        "docs/livepatch.md",
+        "engine/game/NativeLua.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "makeLuaTwin, luaTwinStatus, NativeModules::luaTwinActive / luaTwinErrors.",
+      "evidence": [
+        "engine/game/NativeLua.h",
+        "engine/game/Native.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-lua-gameplay and aiverse-hot-reload describe twins and lua:<id>.",
+      "evidence": [
+        "skills/workflow/aiverse-lua-gameplay/SKILL.md",
+        "skills/core/aiverse-hot-reload/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "lua:<id> goes through the existing Kind Logic proposal tools; no new MCP tool yet. A twin parity MCP/headless runner is Stage 2.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "MARKUP (device UI) shows lua: proposals and lists logic owners in the task text (Linux E2E passed); no Studio editor panel for twins yet.",
+      "evidence": [
+        "apps/client/MarkupDebugHost.h"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Module fields stay C++ (delegated); MARKUP display of twin state/errors is Stage 3.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "The twin source travels in reload commands: replay and save state carry it (lua_twin test).",
+      "evidence": [
+        "tests/livepatch/lua_twin.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Debug preview only; per-call budget and 64 MiB cap. Not measured on a device.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux desktop Debug (no code loading) E2E through MARKUP + bridge passed; Mac quick gate, Android and iOS devices not run.",
+      "evidence": [
+        "docs/livepatch.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies (bundled Lua, existing script sandbox).",
+      "evidence": [
+        "engine/game/NativeLua.cpp"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "aiverse_headless --lua-twin-parity: skirmish + income twin equal for 6000 ticks (seeds 1, 3, 7) on Linux Debug; a wrong twin diverges at tick 1.",
+      "evidence": [
+        "apps/headless/main.cpp",
+        "engine/livepatch/LuaTwinParity.h"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "tests/livepatch/twins/pulse.twin.lua and docs/native-modules.md example.",
+      "evidence": [
+        "tests/livepatch/twins/pulse.twin.lua",
+        "examples/native/income/income.twin.lua"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Run on Linux Debug clang (not a recorded report): livepatch_lua_twin (incl. the parity runner), livepatch_native, livepatch_relaunch, livepatch_logic ok; tests/agent_bridge 43 passed; headless --lua-twin-parity on skirmish+income ok. Mac quick gate and recorded report pending.",
+      "evidence": [
+        "tests/livepatch/lua_twin.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-lua-logic-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/livepatch.md Stage 39, docs/native-modules.md Lua twins and owner rule.",
+      "evidence": [
+        "docs/livepatch.md",
+        "docs/native-modules.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Debug-only developer feature; no site page.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-lua-gameplay",
+      "aiverse-hot-reload"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

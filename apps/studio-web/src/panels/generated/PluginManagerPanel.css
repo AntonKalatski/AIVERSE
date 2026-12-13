@@ -6,12 +6,68 @@
     padding-top: 44px;
   }
 }
-.plugin-manager .pm-stack { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; max-width: 640px; overflow-wrap: anywhere; }
-.plugin-manager .pm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plugin-manager .pm-stack { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--au-space-3); overflow-wrap: anywhere; }
+.plugin-manager .pm-row { display: flex; align-items: center; gap: var(--au-space-2) 10px; flex-wrap: wrap; }
 .plugin-manager .pm-row .au-button { min-height: 32px; height: auto; white-space: normal; }
-.plugin-manager .pm-confirm { margin-top: 12px; }
-.plugin-manager .pm-icon { color: var(--au-accent); }
-.plugin-manager p, .plugin-manager dl { margin: 0; line-height: 1.5; }
-.plugin-manager dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px 16px; padding: 12px; background: var(--au-canvas); border-radius: 6px; }
-.plugin-manager dd { margin: 0; font-variant-numeric: tabular-nums; }
-.plugin-manager dt, .plugin-manager small, .plugin-manager .pm-row > span:not(.au-badge) { color: var(--au-text-muted); }
+.plugin-manager .pm-confirm { margin-top: var(--au-space-3); }
+.plugin-manager p, .plugin-manager dl { margin: 0; line-height: var(--au-line-height); }
+.plugin-manager small, .plugin-manager .pm-status, .plugin-manager .pm-row > span:not(.au-badge) { color: var(--au-text-muted); }
+.plugin-manager .pm-status:empty { display: none; }
+.plugin-manager .pm-link { display: inline-flex; align-items: center; gap: 6px; color: var(--au-accent); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.plugin-manager .pm-windows { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Toolbar: search grows, refresh stays. */
+.plugin-manager .pm-toolbar { display: flex; gap: var(--au-space-2); flex-wrap: wrap; }
+.plugin-manager .pm-search { flex: 1 1 180px; display: flex; align-items: center; gap: 6px; position: relative; }
+.plugin-manager .pm-search > svg { position: absolute; left: 10px; color: var(--au-text-muted); pointer-events: none; }
+.plugin-manager .pm-search .au-input { width: 100%; padding-left: 30px; }
+.plugin-manager .pm-dev { display: flex; gap: var(--au-space-2); flex-wrap: wrap; align-items: center; }
+.plugin-manager .pm-dev .au-input { flex: 1 1 220px; font-family: var(--au-font-mono, monospace); }
+.plugin-manager .pm-dev small { flex-basis: 100%; color: var(--au-text-muted); }
+
+/* Master/detail: two columns when wide, one view at a time when narrow. */
+.plugin-manager .pm-browser { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--au-space-4); align-items: start; }
+@container plugin-manager (max-width: 620px) {
+  .plugin-manager .pm-browser { grid-template-columns: minmax(0, 1fr); }
+  .plugin-manager .pm-browser.has-detail > .pm-list, .plugin-manager .pm-browser:not(.has-detail) > .pm-placeholder { display: none; }
+}
+
+.plugin-manager .pm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--au-space-1); }
+.plugin-manager .pm-item { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start;
+  padding: var(--au-space-2); border: 1px solid transparent; border-radius: var(--au-radius-md); background: none; color: inherit;
+  text-align: left; font: inherit; cursor: pointer; transition: background var(--au-transition-fast); }
+.plugin-manager .pm-item:hover { background: var(--au-hover); }
+.plugin-manager .pm-item[aria-current] { background: var(--au-active); border-color: var(--au-line-strong); }
+.plugin-manager .pm-item:focus-visible { outline: none; box-shadow: var(--au-focus); }
+.plugin-manager .pm-item__text { display: grid; gap: 2px; min-width: 0; }
+.plugin-manager .pm-item__title { font-weight: 600; }
+.plugin-manager .pm-item__summary { color: var(--au-text-muted); font-size: var(--au-font-sm);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.plugin-manager .pm-item > .pm-logo { grid-row: span 2; }
+/* Status and version sit under the summary so a long badge never squeezes the title. */
+.plugin-manager .pm-item__meta { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  font-size: var(--au-font-sm); color: var(--au-text-muted); font-variant-numeric: tabular-nums; }
+
+
+.plugin-manager .pm-placeholder { min-height: 220px; display: grid; place-items: center; }
+
+/* Plugin page */
+.plugin-manager .pm-page { display: grid; gap: var(--au-space-4); min-width: 0; }
+.plugin-manager .pm-back { justify-self: start; display: inline-flex; gap: 6px; align-items: center; background: none; border: 0;
+  color: var(--au-accent); font: inherit; cursor: pointer; padding: 0; }
+/* Declared after .pm-back so the wide layout hides it (the list stays visible beside the page). */
+@container plugin-manager (min-width: 621px) { .plugin-manager .pm-back { display: none; } }
+.plugin-manager .pm-page__header { display: flex; gap: var(--au-space-3); align-items: flex-start; }
+.plugin-manager .pm-page__title { display: grid; gap: 6px; min-width: 0; }
+.plugin-manager .pm-page__title h2 { margin: 0; font-size: var(--au-font-xl); }
+.plugin-manager .pm-actions { gap: var(--au-space-2); }
+.plugin-manager .pm-list .pm-progress { padding: 0 var(--au-space-2) var(--au-space-2); }
+
+
+.plugin-manager .pm-description { display: grid; gap: var(--au-space-2); color: var(--au-text-soft); }
+.plugin-manager .pm-description ul { margin: 0; padding-left: 18px; }
+
+
+/* Verified author: a check after the title in the list and on the page. */
+.plugin-manager .pm-page__title h2 .pm-verified svg { width: 18px; height: 18px; }
+.plugin-manager .pm-blocked { flex-basis: 100%; }

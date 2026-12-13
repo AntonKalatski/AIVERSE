@@ -10,6 +10,7 @@
 //    0..3 with the same importance sampling and gutters as EnvironmentIblGpu.h. Fragment shader, so
 //    it runs on every backend (no compute needed: GL 3.3, GLES 3, WebGL 2, Metal, Vulkan).
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "Shaders.h"
 #include <string>
 
@@ -25,14 +26,14 @@ namespace aiverse::render::reflection_probe {
     "#else\n" \
     AIVERSE_GLSL_FRAME \
     "#endif\n"
-#define AIVERSE_MSL_MODEL_FRAME \
+#define AIVERSE_MSL_MODEL_FRAME AIVERSE_MSL_SOURCE( \
     "#if defined(AIVERSE_REFLECTION_PROBES)\n" \
     "struct U1 { float4x4 viewProj; float4x4 lightViewProj; float4x4 invViewProj; float4 sunDir; float4 sunColor;\n" \
     "  float4 skyColor; float4 groundColor; float4 fog; float4 camPos; float4 shadow; float4 quality;\n" \
     "  float4 trace0; float4 trace1; float4 trace2; float4 trace3; float4x4 sunFarViewProj; float4 sunFar; float4 reflectionProbe[25]; };\n" \
     "#else\n" \
     AIVERSE_MSL_FRAME \
-    "#endif\n"
+    "#endif\n")
 
 // Model fragment functions. [0] = (count, atlas columns, 1/width, 1/height); probe k:
 // [1+3k] boxMin + intensity, [2+3k] boxMax + blend distance, [3+3k] capture position + tile.
@@ -77,7 +78,7 @@ namespace aiverse::render::reflection_probe {
     "}\n" \
     "#endif\n"
 
-#define AIVERSE_MSL_REFLECTION_PROBES \
+#define AIVERSE_MSL_REFLECTION_PROBES AIVERSE_MSL_SOURCE( \
     "#if defined(AIVERSE_REFLECTION_PROBES) && !defined(AIVERSE_ICB_PBR)\n" \
     "static float3 reflectionProbeBand(constant U1& f,texture2d<float> atlas,float3 d,float band,float tile){\n" \
     "    constexpr sampler smp(coord::normalized,address::clamp_to_edge,filter::linear);\n" \
@@ -117,7 +118,7 @@ namespace aiverse::render::reflection_probe {
     "    }\n" \
     "    return total>0.0f?sum/total:float3(0.0f);\n" \
     "}\n" \
-    "#endif\n"
+    "#endif\n")
 
 // GLSL sampler declaration of the atlas at `slot`, prepended to the model fragment source: the RHI
 // (GL binding by name, Vulkan source translator) needs the literal name "tex<slot>".
@@ -206,7 +207,7 @@ inline const char* kPrefilterFS =
     "void main(){ o_color=vec4(tileTexel(v_uv),1.0); }\n";
 
 inline const char* kPrefilterMSL =
-    "#include <metal_stdlib>\nusing namespace metal;\n"
+    AIVERSE_MSL_SOURCE("#include <metal_stdlib>\nusing namespace metal;\n"
     "#define V3 float3\n#define V2 float2\n#define PARAMS params\n"
     "#define FACE_ARGS texture2d<float> tex0,texture2d<float> tex1,texture2d<float> tex2,texture2d<float> tex3,texture2d<float> tex4,texture2d<float> tex5,sampler smp,float4 params,\n"
     "#define FACE_PASS tex0,tex1,tex2,tex3,tex4,tex5,smp,params,\n"
@@ -221,6 +222,6 @@ inline const char* kPrefilterMSL =
     "    texture2d<float> tex3 [[texture(3)]], texture2d<float> tex4 [[texture(4)]], texture2d<float> tex5 [[texture(5)]]) {\n"
     "    constexpr sampler smp(coord::normalized,address::clamp_to_edge,filter::linear);\n"
     "    return float4(tileTexel(FACE_PASS in.uv),1.0);\n"
-    "}\n";
+    "}\n");
 
 } // namespace aiverse::render::reflection_probe

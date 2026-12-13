@@ -1,7 +1,7 @@
 #pragma once
 // Explicit adapter to the existing shared GameCore order capability.
 // Projects with another command owner use dispatchAiIntent directly. No
-// navigation solver, transform write, genre switch or external input injection.
+// navigation solver, transform write, game switch or external input injection.
 #include <aiverselib/BehaviorDecisionEcs.h>
 #include "engine/game/GameCore.h"
 

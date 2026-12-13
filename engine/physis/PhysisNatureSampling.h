@@ -1,4 +1,4 @@
-// PHYSIS Stage 78 — optional genre-neutral ECS environmental contacts.
+// PHYSIS Stage 78 — optional game-independent ECS environmental contacts.
 // The authoritative inputs are PHYSIS climate/wind/gravity/storm ECS fields.
 // Contact values are derived, tick-stamped outputs; no water or motion solver.
 // Consumers (AI, physics, vegetation, VFX, water presentation) read these

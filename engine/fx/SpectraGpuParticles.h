@@ -216,7 +216,7 @@ struct GraphLiveAppearanceTable {
 // Caller owns the Device and must release this class before destroying it.
 // For Metal, step() must run between beginFrame/endFrame and OUTSIDE passes;
 // draw() runs inside the scene's still-open depth-tested pass.
-// Legacy ParticleSystem and existing RTS/FPS VFX are untouched.
+// Legacy ParticleSystem and existing game-module VFX are untouched.
 class ComputeParticles final {
 public:
     uint32_t allocatedCapacity() const {return physicalCapacity_?physicalCapacity_:desc_.capacity;}

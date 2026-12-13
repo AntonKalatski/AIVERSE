@@ -23,7 +23,7 @@ struct HitPointsComponent {
 };
 
 // Shared immediate integer HP commit for ECS damage resolution and legacy
-// genre adapters. Do NOT call before the host has resolved armor, factions,
+// game adapters. Do NOT call before the host has resolved armor, factions,
 // shields and knockdown. No integer subtraction overflow on large damage.
 inline int32_t applyIntegerHitPointDamage(int32_t& current,int32_t incoming) {
     if(current<=0 || incoming<=0)return 0;

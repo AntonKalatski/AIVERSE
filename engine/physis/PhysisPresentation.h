@@ -1,4 +1,4 @@
-// PHYSIS Stage 13: one read-only, genre-neutral 3D environmental sampling API.
+// PHYSIS Stage 13: one read-only, game-independent 3D environmental sampling API.
 // Future Terra/NEREID/VFX/Physics adapters may consume copied Fixed values;
 // no dependency on their engines or on a render/graphics backend.
 #pragma once

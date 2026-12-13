@@ -7,9 +7,9 @@ Failed: ctest
 PASS build
 
 ========== ctest ==========
-Command: ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests --build-config Debug --no-tests=error --output-on-failure --parallel 4 --output-junit /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-180518-85169/ctest.xml
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
+Command: ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests --build-config Debug --no-tests=error --output-on-failure --parallel 4 --output-junit $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-180518-85169/ctest.xml
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
         Start 142: aiverse_tests
         Start 139: aiverse_net_tests
         Start 331: skill_library_isolation
@@ -18,5 +18,5 @@ FAIL ctest (exit 130)
 
 ========== SUMMARY ==========
 Passed stages: 2 | Failed stages: 1
-Logs: /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-180518-85169
+Logs: $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-180518-85169
 Failed: ctest

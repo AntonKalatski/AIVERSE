@@ -1,5 +1,5 @@
 #pragma once
-// AIVERSE Stage 37: genre-independent fence-backed retirement of GPU resource
+// AIVERSE Stage 37: game-independent fence-backed retirement of GPU resource
 // handles and complete owner bundles. This is a PRESENTATION/RENDER lifetime
 // facility only; it never updates ECS or treats a CPU frame number as a fence.
 //

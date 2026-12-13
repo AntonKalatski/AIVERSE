@@ -1,4 +1,4 @@
-// Headless battle load / soak run: one battle server process with N hosted matches (HeroDuel or an RTS game),
+// Headless battle load / soak run: one battle server process with N hosted matches (HeroDuel or a unit project),
 // every player a bot client with its own simulation, secure transport over the simulated mobile
 // network (loss, bursts, latency, jitter, NAT rebinding, app suspend), all on a virtual clock.
 // Used by the tests (small), the aiverse_battle tool (`aiverse_battle load ...`) and the MCP op.

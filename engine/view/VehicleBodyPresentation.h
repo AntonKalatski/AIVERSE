@@ -2,7 +2,7 @@
 // Vehicle body presentation (capability V1, visible part): turns the authoritative sprung-body motion of a wheeled
 // vehicle (lib::mechanics::vehicleBody: heave, pitch, roll; VehicleTelemetry wheel compressions) into a draw
 // transform for the body and a vertical offset per wheel. Presentation only: it reads VehicleState / telemetry and
-// never writes simulation state. Genre-independent: the grid-map host view (GameView), the actor host client
+// never writes simulation state. Game-independent: the grid-map host view (GameView), the actor host client
 // (apps/fps) and the capture fixture (tests/view/vehicle_body_capture.cpp) all use it.
 //
 // Conventions (VehicleControllers.h): pitch + = nose up, roll + = the library's right side down, heave + = body

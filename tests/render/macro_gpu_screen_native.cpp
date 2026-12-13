@@ -732,8 +732,15 @@ int main(){
         runResolveBatch(*dev,evaluator,rate,4); // 32x32 interior, row stride != width
         runResolveBatch(*dev,evaluator,rate,8); // clipped 1x3 edge
     }
-    AIVERSE_TEST_CHECK(evaluator.initTileCapture(*dev,life.lease()));
-    AIVERSE_TEST_CHECK(evaluator.initTileComposition(*dev,life.lease())&&evaluator.initTileFeather(*dev,life.lease()));
+    // Name the failing stage and the backend's reason (pipeline compile, layout
+    // or device limit) instead of a bare CHECK, so a device-only failure is diagnosable.
+    const auto initStage=[&](const char* stage,bool ok){
+        if(!ok)std::fprintf(stderr,"[macro-gpu] %s init failed: %s\n",stage,dev->lastError().c_str());
+        AIVERSE_TEST_CHECK(ok);
+    };
+    initStage("tile capture",evaluator.initTileCapture(*dev,life.lease()));
+    initStage("tile composition",evaluator.initTileComposition(*dev,life.lease()));
+    initStage("tile feather",evaluator.initTileFeather(*dev,life.lease()));
     for(uint32_t rate:{2u,4u})for(bool top:{false,true}){
         runCaptureBatch(*dev,evaluator,rate,4,top);
         runCaptureBatch(*dev,evaluator,rate,8,top);

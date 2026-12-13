@@ -1,7 +1,7 @@
 {
   "sha": "99f71adcf8873f2743903ff40c53184d630c3a7d",
   "argv": [
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests",
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests",
     "audio_repeated_selection"
   ],
   "exit_code": 0,

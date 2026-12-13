@@ -2,9 +2,19 @@
 #include <atomic>
 #include "LodDebugPalette.h"
 #include "Renderer3D.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupReactiveReadback.h"
 #endif
+#include "SunShadowReceiverFeedback.h"
+#include "VirtualShadowLightRegistry.h"
+#include "VirtualShadowLocalFeedback.h"
+#include "VirtualShadowLocalCasterPages.h"
+#include "VirtualShadowSurfaceShaders.h"
+#include "LumaWeaveShadowGpuPacket.h"
+#include "SunShadowCasterPages.h"
+#include "SunShadowTerrainShaders.h"
+#include "SunShadowSamplingShaders.h"
+#include <cstddef>
 #include "RtScene.h"
 #include "../gfx/GpuTier.h"
 #include "Shaders.h"
@@ -46,6 +56,13 @@ struct FrameUniforms {
     // Read only by model shaders built with AIVERSE_REFLECTION_PROBES (ReflectionProbeShaders.h).
     float reflectionProbe[reflection_probe::kUniformVec4 * 4];
 };
+struct SunVsmExtendedFrameUniforms {
+    FrameUniforms base;
+    SunVsmSamplingUniforms vsm;
+};
+static_assert(reflection_probe::kUniformVec4==25);
+static_assert(offsetof(SunVsmExtendedFrameUniforms,vsm)==sizeof(FrameUniforms));
+static_assert(sizeof(SunVsmExtendedFrameUniforms)<=4096);
 void put3(float* d, float3 v, float w) { d[0] = v.x; d[1] = v.y; d[2] = v.z; d[3] = w; }
 } // namespace
 
@@ -53,7 +70,10 @@ void put3(float* d, float3 v, float w) { d[0] = v.x; d[1] = v.y; d[2] = v.z; d[3
 
 bool Renderer3D::mobileGlslBackend(const gfx::Device& dev) {
     const gfx::Backend b = dev.info().backend;
-    return b == gfx::Backend::GLES3 || (b == gfx::Backend::Vulkan && gfx::isMobileGpu(dev.info().name));
+    // WebGPU on the web takes the WebGL2 tiers (16 fragment samplers, web budgets) until the WebGPU-only
+    // tiers of docs/webgpu.md stage W6 exist.
+    return b == gfx::Backend::GLES3 || b == gfx::Backend::WebGPU ||
+           (b == gfx::Backend::Vulkan && gfx::isMobileGpu(dev.info().name));
 }
 
 ShadowQuality Renderer3D::defaultQualityFor(const gfx::Device& dev, bool mobile) {
@@ -144,13 +164,17 @@ bool Renderer3D::init(gfx::Device& dev) {
                 mobileGlslBackend(dev),diagnosticMode!=0,dev.info().name);
             if (mobileGlslBackend(dev) && !diagnosticMode) {
                 // Optional sibling of the ordinary transparent mesh pipeline (GLES and Vulkan on mobile GPUs).
+                // With deferred GL builds the candidates are not linked here: a blocking link of each one cost
+                // the boot frame most of a second on weak phones (#329). resolveNereidMobilePrograms checks them.
+                const bool lazyMobile=dev.deferredShaderBuild();
+                nereidMobileBaseShader_=ls;nereidMobilePipeDesc_=mp;
                 const auto tryMobile=[&](bool waveLod,bool opticsLod) {
                     const std::string fs=std::string("#define AIVERSE_MOBILE_SINGLE_COMPARE 1\n")+
                         (waveLod?"#define AIVERSE_NEREID_WAVE_LOD 1\n":"")+
                         (opticsLod?"#define AIVERSE_NEREID_OPTICS_LOD 1\n":"")+ls.glslFragment;
                     auto desc=ls;
                     desc.glslFragment=fs.c_str();
-                    desc.requireLinkedProgram=true;
+                    desc.requireLinkedProgram=!lazyMobile;
                     mobileBlendShader_=dev.createShader(desc);
                     if(mobileBlendShader_.valid()){
                         mp.shader=mobileBlendShader_;
@@ -179,7 +203,7 @@ bool Renderer3D::init(gfx::Device& dev) {
                         (mobileOpticsLod_?"#define AIVERSE_NEREID_OPTICS_LOD 1\n":"")+ls.glslFragment;
                     auto desc=ls;
                     desc.glslFragment=fs.c_str();
-                    desc.requireLinkedProgram=true;
+                    desc.requireLinkedProgram=!lazyMobile;
                     desc.label="NEREID mobile lite";
                     mobileLiteShader_=dev.createShader(desc);
                     if(mobileLiteShader_.valid()){
@@ -187,9 +211,11 @@ bool Renderer3D::init(gfx::Device& dev) {
                         mobileLitePipe_=dev.createPipeline(litePipe);
                     }
                     if(!mobileLitePipe_.valid()&&mobileLiteShader_.valid()){dev.destroyShader(mobileLiteShader_);mobileLiteShader_={};}
-                    std::fprintf(stderr,mobileLitePipe_.valid()?"[nereid] mobile lite program ready (wave LOD %d, optics LOD %d)\n":
+                    std::fprintf(stderr,mobileLitePipe_.valid()?(lazyMobile?"[nereid] mobile lite program queued (wave LOD %d, optics LOD %d)\n":"[nereid] mobile lite program ready (wave LOD %d, optics LOD %d)\n"):
                                  "[nereid] mobile lite program unavailable; using the mobile program\n",int(mobileWaveLod_),int(mobileOpticsLod_));
                 }
+                nereidMobilePending_=lazyMobile&&mobileBlendPipe_.valid();
+                nereidLitePending_=lazyMobile&&mobileLitePipe_.valid();
                 const char* atlasMode=std::getenv("AIVERSE_NEREID_RIPPLE_ATLAS");
                 rippleAtlasRequested_=atlasMode&&std::strcmp(atlasMode,"1")==0;
 #ifndef __EMSCRIPTEN__
@@ -338,6 +364,15 @@ bool Renderer3D::requestSunShadowDepthReadback(
            dev_->readDepthTextureAsync(shadowMap_, std::move(callback));
 }
 
+bool Renderer3D::requestFarSunShadowDepthReadback(
+    gfx::Device::DepthReadFn callback) const {
+    return dev_&&dev_->gpuHealthy()&&modelSubmissionMainEncoded_&&
+        farShadowActive_&&farRenderThisFrame_&&farSampleValid_&&
+        quality_!=ShadowQuality::Off&&quality_!=ShadowQuality::Low&&
+        farShadowMap_.valid()&&farShadowSize_>0&&
+        dev_->readDepthTextureAsync(farShadowMap_,std::move(callback));
+}
+
 bool Renderer3D::requestPlanarReflectionColorReadback(
     gfx::Device::ColorReadFn callback) const {
     return dev_ && reflectionPlaneValid_ &&
@@ -356,6 +391,37 @@ void Renderer3D::shutdown() {
     // Live renderer shaders and buffers also require a completed GPU frame.
     if(!dev_->waitForResourceIdle())
         throw std::runtime_error("Renderer3D shutdown: GPU idle barrier failed");
+    if(localVsmFeedback_){localVsmFeedback_->releaseAfterIdle();localVsmFeedback_.reset();}
+    localVsmRegistry_.reset();
+    if(localVsmCasterPages_){localVsmCasterPages_->releaseAfterIdle();localVsmCasterPages_.reset();}
+    if(sunVsmReceiverFeedback_) {
+        sunVsmReceiverFeedback_->releaseAfterIdle();
+        sunVsmReceiverFeedback_.reset();
+    }
+    localVsmFeedbackEpoch_=0;localVsmFeedbackPrepared_=false;localVsmGroundPrepared_=false;localVsmFaceBudget_=16;
+    localVsmCasterRequested_=localVsmOnly_=false;localVsmLumaSources_.reset();localVsmLumaGeometryRevision_=0;
+    localVsmSurfaceRequested_=false;localVsmSurfaceStats_={};
+    if(localVsmCasterPages_)localVsmCasterPages_->begin();
+    sunVsmFeedbackEpoch_=0;sunVsmFeedbackPrepared_=false;sunVsmSourceBounds_={};sunVsmAudience_={};sunVsmAudienceChanged_=false;
+    sunVsmSecondaryDemand_.reset();
+    sunVsmSecondaryFeedback_.reset();sunVsmSecondaryFeedbackBounds_={};
+    sunVsmSecondaryFeedbackAudience_={};sunVsmSecondaryFeedbackEpoch_=0;sunVsmSecondaryFeedbackPrepared_=false;
+    sunVsmBorrowRequested_=false;sunVsmBorrowed_.reset();sunVsmBorrowOwner_=sunVsmBorrowEpoch_=0;
+    sunVsmBorrowChecked_=sunVsmBorrowMatched_=false;
+    if(sunVsmCasterPages_){sunVsmCasterPages_->releaseAfterIdle();sunVsmCasterPages_.reset();}
+    for(auto& pipe:sunVsmRigidModelPipes_){if(pipe.valid())dev_->destroyPipeline(pipe);pipe={};}
+    if(sunVsmTerrainPipe_.valid())dev_->destroyPipeline(sunVsmTerrainPipe_);
+    if(sunVsmTerrainShader_.valid())dev_->destroyShader(sunVsmTerrainShader_);
+    sunVsmTerrainPipe_={};sunVsmTerrainShader_={};sunVsmTerrainAttempted_=false;
+    sunVsmCasterRequested_=sunVsmCasterCollecting_=sunVsmCasterPipesAttempted_=false;sunVsmCasterEpoch_=sunVsmAlphaEpoch_=0;sunVsmSplitRequested_=false;sunVsmPageJobs_=kSunVsmMaxPageJobs;
+    for(auto pipe:sunVsmLitPipe_)if(pipe.valid())dev_->destroyPipeline(pipe);
+    if(localVsmSurfacePipe_.valid())dev_->destroyPipeline(localVsmSurfacePipe_);
+    if(localVsmSurfaceShader_.valid())dev_->destroyShader(localVsmSurfaceShader_);
+    localVsmSurfacePipe_={};localVsmSurfaceShader_={};localVsmSurfaceAttempted_=false;
+    for(auto shader:sunVsmLitShader_)if(shader.valid())dev_->destroyShader(shader);
+    sunVsmLitPipe_={};sunVsmLitShader_={};sunVsmLitAttempted_={};
+    sunVsmColourRequested_=sunVsmColourPass_=false;sunVsmLightingStats_={};
+    sunVsmFixedTerrainBase_=false;
     if(!macroTileScratch_.shutdown(*dev_))
         throw std::runtime_error("Renderer3D shutdown: MACRO tile scratch completion failed");
     macroReplayViewScheduler_.clear();
@@ -434,7 +500,7 @@ void Renderer3D::shutdown() {
     objectMotionReactiveBakedPipeline_ = {}; objectMotionReactiveBakedShader_ = {};
     // Release per-view custom leases after the confirmed idle barrier.
     // Leave unrelated model submission teardown to its existing owner.
-    custom_.clear();customOpaque_.clear();customShadow_.clear();customFeedback_.clear();
+    custom_.clear();sunVsmRoadOverlayCount_=sunVsmGroundOverlayCount_=sunVsmGameplayOverlayCount_=0;customOpaque_.clear();customShadow_.clear();customFeedback_.clear();
     customMaterialReceiver_.clear();customSurfaceReceiver_.clear();
     customSpotShadow_.clear();customPlanarMirror_.clear();customAuxiliaryStats_={};
     staticSurfaceFrame_.clear();staticSurfacePost_=nullptr;
@@ -491,6 +557,7 @@ void Renderer3D::shutdown() {
     nereidDualReflectionShader_={};nereidDualReflectionPipe_={};nereidDualReflectionAttempted_=nereidDualReflectionPipelineReady_=false;
     nereidTaggedReflectionSeen_=nereidDualReflectionWarm_=false;
     mobileWaveLod_=mobileOpticsLod_=false;
+    nereidMobilePending_=nereidLitePending_=false;
     waveLodDecision_={};opticsLodDecision_={};captureDecision_={};captureTransferStats_={};
     shadowSize_=0;
     if(targetRetirement_ && !targetRetirement_->drain())
@@ -591,13 +658,30 @@ bool Renderer3D::detachCompletedGraphImageReplay()noexcept{
     // This discards CPU replay/diagnostic references, not submitted GPU work.
     // The existing image retirement queue still fences all previous use.
     discardSceneSubmission();
+    detachSceneCpuReplayReferences();
+    return true;
+}
+
+bool Renderer3D::detachCompletedSunVsmViewReplay()noexcept{
+    if(!dev_||!dev_->gpuHealthy()||!canDetachCompletedGraphImageReplay()||
+       !modelSubmissionMainEncoded_||post_||sunVsmColourPass_||sunVsmCasterCollecting_||
+       !geometryMainView_||auxiliaryModelPass_||probeBakePass_||rayTracingSceneEnabled())return false;
+    // The host certifies all external readers and post encoders are done.
+    // Clear the same CPU submission roots as broad detachment without
+    // suspending the page owner or revoking the primary publication.
+    discardSceneCpuSubmission();
+    detachSceneCpuReplayReferences();
+    resetAoReplay();
+    return true;
+}
+
+void Renderer3D::detachSceneCpuReplayReferences()noexcept{
     customMaterialReceiver_.clear();customSurfaceReceiver_.clear();
     modelSubmitted_.clear();trackedModels_.fill(nullptr);trackedModelCount_=0;
     modelSubmissionTruncated_=true;modelSubmissionMainEncoded_=false;
     gpuMaterialResources_.reset();gpuEncodedBatches_.clear();gpuEncodedCovered_.clear();
     gpuModelCommandsReady_=false;gpuBatchPlan_.signature.clear();gpuBatchPlan_.groups.clear();
     lastItem_=nullptr;
-    return true;
 }
 
 void Renderer3D::setPresentationTime(float seconds) {
@@ -607,6 +691,20 @@ void Renderer3D::setPresentationTime(float seconds) {
 
 void Renderer3D::beginScene(const Camera& cam, int fbW, int fbH) {
     strataMetalIcbRequests_.clear();
+    sunVsmColourRequested_=sunVsmColourPass_=false;sunVsmLightingStats_={};
+    sunVsmFixedTerrainBase_=false;
+    localVsmFeedbackEpoch_=0;localVsmFeedbackPrepared_=false;localVsmGroundPrepared_=false;localVsmFaceBudget_=16;
+    localVsmCasterRequested_=localVsmOnly_=false;localVsmLumaSources_.reset();localVsmLumaGeometryRevision_=0;
+    localVsmSurfaceRequested_=false;localVsmSurfaceStats_={};
+    if(localVsmCasterPages_)localVsmCasterPages_->begin();
+    sunVsmFeedbackEpoch_=0;sunVsmFeedbackPrepared_=false;sunVsmSourceBounds_={};sunVsmAudience_={};sunVsmAudienceChanged_=false;
+    sunVsmSecondaryDemand_.reset();
+    sunVsmSecondaryFeedback_.reset();sunVsmSecondaryFeedbackBounds_={};
+    sunVsmSecondaryFeedbackAudience_={};sunVsmSecondaryFeedbackEpoch_=0;sunVsmSecondaryFeedbackPrepared_=false;
+    sunVsmBorrowRequested_=false;sunVsmBorrowed_.reset();sunVsmBorrowOwner_=sunVsmBorrowEpoch_=0;
+    sunVsmBorrowChecked_=sunVsmBorrowMatched_=false;
+    sunVsmCasterRequested_=sunVsmCasterCollecting_=false;sunVsmCasterEpoch_=sunVsmAlphaEpoch_=0;sunVsmSplitRequested_=false;sunVsmPageJobs_=kSunVsmMaxPageJobs;
+    if(sunVsmCasterPages_)sunVsmCasterPages_->begin();
     rippleSchedulerLoad_={};waterGovernorBudget_={};
     customMaterialReceiver_.clear();customSurfaceReceiver_.clear();
     customSpotShadow_.clear();customPlanarMirror_.clear();customAuxiliaryStats_={};
@@ -779,7 +877,7 @@ void Renderer3D::beginScene(const Camera& cam, int fbW, int fbH) {
     reflectionPlaneY_ = 0.f;
     opaqueAoGeometryProvider_={};opaqueAoGpuGeometryProvider_={};
     resetAutomaticOpaqueAoGeometry();automaticAoCaptureAllowed_=true;
-    items_.clear(); meshSnapshots_.clear(); lines_.clear(); tris_.clear(); custom_.clear(); customOpaque_.clear(); customShadow_.clear(); customFeedback_.clear();
+    items_.clear(); meshSnapshots_.clear(); lines_.clear(); tris_.clear(); custom_.clear(); sunVsmRoadOverlayCount_=sunVsmGroundOverlayCount_=sunVsmGameplayOverlayCount_=0; customOpaque_.clear(); customShadow_.clear(); customFeedback_.clear();
     customAoReplays_.clear();customAoCertifiedOpaque_=0;customAoReplayFailed_=false;
     motionReactiveDraws_.clear();
     displayDraws_.clear(); // per-scene extensions register after beginScene
@@ -797,10 +895,10 @@ void Renderer3D::beginScene(const Camera& cam, int fbW, int fbH) {
     setMacroSurfaceRayHistory(historyRay&&std::strcmp(historyRay,"1")==0);
     macroSurfaceRayMainPass_=false;macroSurfaceRayWidth_=macroSurfaceRayHeight_=0;
     std::fill(macroInspectedTiers_.begin(),macroInspectedTiers_.end(),std::array<uint64_t,4>{});
-    macroDetailDraws_={};macroThinDetailDraws_={};macroGranularDetailDraws_={};macroWindDetailDraws_={};macroTemporalStamp_={};macroTemporalIdentityStamp_={};macroRigidMotion_={};macroTemporalTracking_=false;macroPortableReplaySeen_=false;
+    macroRefusals_.clear();macroDetailDraws_={};macroThinDetailDraws_={};macroGranularDetailDraws_={};macroWindDetailDraws_={};macroTemporalStamp_={};macroTemporalIdentityStamp_={};macroRigidMotion_={};macroTemporalTracking_=false;macroPortableReplaySeen_=false;
     macroReceiverFrame_={};macroReceiverSources_.clear();macroReceiverMrtPass_=nullptr;
     macroSelectedCommands_.clear();macroTileActiveViewEpoch_=0;macroLocalTileStats_={};
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markupOpaqueRequest_={};markupOpaqueResult_.reset();
     markupReactiveRequest_={};markupReactiveResult_.reset();
 #endif
@@ -854,12 +952,30 @@ void Renderer3D::beginScene(const Camera& cam, int fbW, int fbH) {
 void Renderer3D::discardSceneSubmission() noexcept {
     strataMetalIcbRequests_.clear();
     strataDiagnosticViewFrame_=0;
+    sunVsmColourRequested_=sunVsmColourPass_=false;sunVsmLightingStats_={};
+    sunVsmFixedTerrainBase_=false;
+    sunVsmCasterRequested_=sunVsmCasterCollecting_=false;sunVsmCasterEpoch_=sunVsmAlphaEpoch_=0;sunVsmSplitRequested_=false;sunVsmPageJobs_=kSunVsmMaxPageJobs;
+    localVsmFeedbackEpoch_=0;localVsmFeedbackPrepared_=false;localVsmGroundPrepared_=false;localVsmFaceBudget_=16;
+    localVsmCasterRequested_=localVsmOnly_=false;localVsmLumaSources_.reset();localVsmLumaGeometryRevision_=0;
+    localVsmSurfaceRequested_=false;localVsmSurfaceStats_={};
+    if(localVsmCasterPages_)localVsmCasterPages_->suspend();
+    sunVsmFeedbackEpoch_=0;sunVsmFeedbackPrepared_=false;sunVsmSourceBounds_={};sunVsmAudience_={};sunVsmAudienceChanged_=false;
+    sunVsmSecondaryDemand_.reset();
+    sunVsmSecondaryFeedback_.reset();sunVsmSecondaryFeedbackBounds_={};
+    sunVsmSecondaryFeedbackAudience_={};sunVsmSecondaryFeedbackEpoch_=0;sunVsmSecondaryFeedbackPrepared_=false;
+    sunVsmBorrowRequested_=false;sunVsmBorrowed_.reset();sunVsmBorrowOwner_=sunVsmBorrowEpoch_=0;
+    sunVsmBorrowChecked_=sunVsmBorrowMatched_=false;
+    if(sunVsmCasterPages_)sunVsmCasterPages_->suspend();
+    discardSceneCpuSubmission();
+}
+
+void Renderer3D::discardSceneCpuSubmission() noexcept {
     opaqueAoGeometryProvider_={};opaqueAoGpuGeometryProvider_={};
     resetAutomaticOpaqueAoGeometry();
     dynamicGiAtlas_={};
     heightField_={};
     items_.clear(); meshSnapshots_.clear();lines_.clear();tris_.clear();
-    custom_.clear();customOpaque_.clear();customShadow_.clear();customFeedback_.clear();
+    custom_.clear();sunVsmRoadOverlayCount_=sunVsmGroundOverlayCount_=sunVsmGameplayOverlayCount_=0;customOpaque_.clear();customShadow_.clear();customFeedback_.clear();
     customAoReplays_.clear();customAoCertifiedOpaque_=0;customAoReplayFailed_=false;
     customMaterialReceiver_.clear();customSurfaceReceiver_.clear();
     customSpotShadow_.clear();customPlanarMirror_.clear();customAuxiliaryStats_={};
@@ -869,13 +985,13 @@ void Renderer3D::discardSceneSubmission() noexcept {
     displayDraws_.clear();
     modelItems_.clear();jointData_.clear();morphData_.clear();
     std::fill(macroInspectedTiers_.begin(),macroInspectedTiers_.end(),std::array<uint64_t,4>{});
-    macroTileDemandCollector_.clear();macroAutoDetail_=false;macroDetailDraws_={};macroThinDetailDraws_={};macroGranularDetailDraws_={};macroWindDetailDraws_={};
+    macroTileDemandCollector_.clear();macroAutoDetail_=false;macroRefusals_.clear();macroDetailDraws_={};macroThinDetailDraws_={};macroGranularDetailDraws_={};macroWindDetailDraws_={};
     macroTemporalStamp_={};macroTemporalIdentityStamp_={};macroRigidMotion_={};macroTemporalTracking_=false;macroPortableReplaySeen_=false;
     setMacroSurfaceRay(false);setMacroSurfaceRayAdaptive(false);setMacroSurfaceRayTemporal(false);setMacroSurfaceRayHistory(false);
     macroSurfaceRayMainPass_=false;macroSurfaceRayWidth_=macroSurfaceRayHeight_=0;
     macroReceiverFrame_={};macroReceiverSources_.clear();macroReceiverMrtPass_=nullptr;
     macroSelectedCommands_.clear();macroTileActiveViewEpoch_=0;macroLocalTileStats_={};
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markupOpaqueRequest_={};markupOpaqueResult_.reset();
     markupReactiveRequest_={};markupReactiveResult_.reset();
 #endif
@@ -934,9 +1050,14 @@ void Renderer3D::computeShadowMatrix(const Camera& cam, float aspect) {
 bool Renderer3D::setSunShadowCascade(float farRadius, int size) {
     if (!std::isfinite(farRadius) || farRadius <= 0.0f) {
         farShadowRadius_ = 0.0f; farShadowActive_ = farRenderThisFrame_ = farSampleValid_ = false;
+        if (dev_ && farShadowMap_.valid()) retireRenderTargets(farShadowMap_);
+        farShadowMap_ = {};
+        farShadowSize_ = 0;
         return true;
     }
     if (!dev_ || dev_->maxFragmentTextureSlots() <= kSunFarShadowSlot) return false;
+    const auto backend = dev_->info().backend;
+    if (backend != gfx::Backend::Metal && backend != gfx::Backend::Vulkan) return false;
     size = std::clamp(size, 512, 8192);
     if (!farShadowMap_.valid() || farShadowSize_ != size) {
         gfx::TextureDesc td;
@@ -962,8 +1083,13 @@ bool Renderer3D::setSunShadowCascade(float farRadius, int size) {
 // (flattened view direction), so the map spends its texels where the camera looks.
 void Renderer3D::computeFarShadowMatrix(const Camera& cam) {
     farShadowActive_ = farRenderThisFrame_ = false;
+    if (quality_ == ShadowQuality::Off || quality_ == ShadowQuality::Low) {
+        // Keep the allocation across governor transitions but refresh before sampling again.
+        farSampleValid_ = false;
+        return;
+    }
     if (farShadowRadius_ <= 0.0f || !farShadowMap_.valid() || farShadowSize_ <= 0 || !dev_ ||
-        quality_ == ShadowQuality::Off || cam.ortho) return;   // independent of setShadowBounds (the near map)
+        cam.ortho) return;   // independent of setShadowBounds (the near map)
     const float R = farShadowRadius_;
     const float3 eye = cam.eye();
     float3 fwd = cam.target - eye;
@@ -997,8 +1123,720 @@ void Renderer3D::computeFarShadowMatrix(const Camera& cam) {
                           ++farFramesSince_ >= farRefreshFrames_;
 }
 
+bool Renderer3D::setSunVsmAudience(const SunVsmAudience& scope){
+    if(!scope.unrestricted()||scope.layers!=visibilityMask_||sunVsmBorrowRequested_||sunVsmCasterRequested_||
+       sunVsmFeedbackEpoch_||localVsmFeedbackEpoch_||modelDrawInvocation_||
+       !modelItems_.empty()||!items_.empty()||modelSubmissionMainEncoded_)return false;
+    sunVsmAudience_=scope;return true;
+}
+
+std::weak_ptr<const SunVsmPagePublication> Renderer3D::publishSunVsmForViews(uint64_t ownerPublication){
+    if(!dev_||!sunVsmLightingStats_.admitted||sunVsmBorrowRequested_||sunVsmAudienceChanged_||
+       !sunVsmCasterPages_||!sunVsmReceiverFeedback_||!dev_->gpuHealthy())return {};
+    const auto& projection=sunVsmReceiverFeedback_->projection();
+    if(projection.audience!=sunVsmAudience_||projection.worldEpoch!=sunVsmCasterEpoch_)return {};
+    return sunVsmCasterPages_->publishForViews(*dev_,projection,ownerPublication);
+}
+
+bool Renderer3D::requestBorrowedSunVsmLighting(std::weak_ptr<const SunVsmPagePublication> source,
+        const SunVsmAudience& audience,uint64_t ownerPublication,uint64_t worldEpoch){
+    auto publication=source.lock();
+    if(!dev_||!publication||!publication->readable(*dev_,audience,ownerPublication,worldEpoch)||
+       !dev_->gpuHealthy()||!geometryMainView_||auxiliaryModelPass_||quality_!=ShadowQuality::High||
+       sunVsmColourRequested_||sunVsmCasterRequested_||localVsmCasterRequested_||
+       hwShadowCompare_||mobileGlslBackend(*dev_)||modelMultiDrawEnabled_||gpuAuthoredDrawEnabled_||
+       dev_->maxUniformBytes()<sizeof(SunVsmExtendedFrameUniforms)||
+       dev_->maxFragmentTextureSlots()<=(publication->binding.split()?kSunVsmDynamicTableSlot:kSunVsmPageTableSlot)||
+       (dev_->info().backend!=gfx::Backend::Metal&&dev_->info().backend!=gfx::Backend::Vulkan)||
+       !setSunVsmAudience(audience))return false;
+    sunVsmBorrowed_=std::move(source);sunVsmBorrowRequested_=true;
+    sunVsmBorrowOwner_=ownerPublication;sunVsmBorrowEpoch_=worldEpoch;
+    sunVsmSplitRequested_=publication->binding.split();
+    sunVsmColourRequested_=true;sunVsmLightingStats_.requested=true;
+    return true;
+}
+
+bool Renderer3D::requestCheckedBorrowedSunVsmLighting(std::weak_ptr<const SunVsmPagePublication> source,
+        const SunVsmAudience& audience,uint64_t ownerPublication,uint64_t worldEpoch,uint64_t alphaEpoch){
+    auto publication=source.lock();
+    if(!dev_||!publication||!publication->cohort.valid()||!sunVsmCasterPages_||
+       !sunVsmCasterPages_->sameFenceOwner(*dev_)||!sunVsmCasterPages_->ownsPublication(*publication)||modelLodEnabled_)return false;
+    const bool fixedTerrain=publication->cohort.hasFixedTerrain();
+    if(fixedTerrain&&!sunVsmFixedTerrainEye(cam_.eye()))return false;
+    if(!requestBorrowedSunVsmLighting(source,audience,ownerPublication,worldEpoch))return false;
+    sunVsmFixedTerrainBase_=fixedTerrain;
+    sunVsmBorrowChecked_=true;sunVsmBorrowMatched_=false;
+    sunVsmCasterEpoch_=worldEpoch;sunVsmAlphaEpoch_=alphaEpoch;
+    // Reuse the reset write-side CPU roster, but never update/allocate atlas.
+    sunVsmCasterCollecting_=true;return true;
+}
+
+std::shared_ptr<const SunVsmPagePublication> Renderer3D::currentBorrowedSunVsm()const{
+    if(!sunVsmBorrowRequested_||(sunVsmBorrowChecked_&&!sunVsmBorrowMatched_)||!dev_||sunVsmAudienceChanged_||
+       sunVsmAudience_.layers!=visibilityMask_||!dev_->gpuHealthy())return {};
+    auto source=sunVsmBorrowed_.lock();
+    if(!source||!source->readable(*dev_,sunVsmAudience_,sunVsmBorrowOwner_,sunVsmBorrowEpoch_)||
+       !sunVsmFinitePoint(lighting.sunDir)||length(lighting.sunDir)<1e-6f||
+       !std::isfinite(length(lighting.sunDir))||
+       !sunVsmSamePoint(normalize(lighting.sunDir),source->projection.towardsSun))return {};
+    return source;
+}
+
+bool Renderer3D::setSunVsmSecondaryDemand(const SunVsmSecondaryDemand& demand){
+    if(!sunVsmCasterRequested_||!sunVsmCasterCollecting_||sunVsmBorrowRequested_||localVsmOnly_||
+       sunVsmAudienceChanged_||!sunVsmAudience_.unrestricted()||!sunVsmAudience_.audience||
+       modelDrawInvocation_||!modelItems_.empty()||!items_.empty()||!customShadow_.empty()||
+       !customOpaque_.empty()||modelSubmissionMainEncoded_||!demand.bounded())return false;
+    for(const auto& view:demand.views)if(view.sourceDevice!=dev_)return false;
+    if(demand.views.empty()){sunVsmSecondaryDemand_.reset();return true;}
+    try{sunVsmSecondaryDemand_=std::make_shared<const SunVsmSecondaryDemand>(demand);}
+    catch(...){return false;}
+    return true;
+}
+
+bool Renderer3D::requestSecondarySunVsmFeedback(std::shared_ptr<SunShadowReceiverFeedback> producer,
+        const SunVsmAudience& audience,const SunVsmWorldBounds& bounds,uint64_t epoch){
+    if(!dev_||!producer||!producer->ready()||!producer->belongsTo(*dev_)||
+       producer==sunVsmReceiverFeedback_||!epoch||!bounds.valid()||!audience.audience||
+       !audience.unrestricted()||audience.layers!=visibilityMask_||!geometryMainView_||
+       auxiliaryModelPass_||sunVsmCasterRequested_||sunVsmFeedbackEpoch_||
+       sunVsmSecondaryFeedback_||modelDrawInvocation_||!items_.empty()||!modelItems_.empty()||
+       !customShadow_.empty()||!customOpaque_.empty()||modelSubmissionMainEncoded_)return false;
+    sunVsmSecondaryFeedback_=std::move(producer);sunVsmSecondaryFeedbackBounds_={true,bounds.lo,bounds.hi};
+    sunVsmSecondaryFeedbackAudience_=audience;sunVsmSecondaryFeedbackEpoch_=epoch;return true;
+}
+
+bool Renderer3D::setSunVsmSourceBounds(float3 lo,float3 hi){
+    if(!SunVsmWorldBounds{lo,hi}.valid())return false;
+    if(sunVsmCasterRequested_||sunVsmFeedbackEpoch_)
+        return sunVsmCasterRequested_&&sunVsmCasterCollecting_&&sunVsmSourceBounds_.set&&
+            !modelDrawInvocation_&&modelItems_.empty()&&items_.empty()&&
+            customShadow_.empty()&&customOpaque_.empty()&&!modelSubmissionMainEncoded_&&
+            sunVsmSamePoint(lo,sunVsmSourceBounds_.lo)&&sunVsmSamePoint(hi,sunVsmSourceBounds_.hi);
+    sunVsmSourceBounds_={true,lo,hi};return true;
+}
+
+bool Renderer3D::requestSunVsmCasterPages(uint64_t epoch,uint64_t alphaEpoch,bool split,int pageJobs) {
+    if(!epoch||!dev_||!dev_->supportsPersistentDepthAtlas()||
+       sunVsmBorrowRequested_||!sunVsmAudience_.unrestricted()||sunVsmAudienceChanged_||sunVsmAudience_.layers!=visibilityMask_||
+       !geometryMainView_||auxiliaryModelPass_||(!hasShadowBounds_&&!sunVsmSourceBounds_.set)||
+       quality_!=ShadowQuality::High||modelDrawInvocation_||!modelItems_.empty()||
+       !items_.empty()||!customShadow_.empty()||!customOpaque_.empty()||modelSubmissionMainEncoded_||
+       sunVsmCasterRequested_)return false;
+    const auto source=sunVsmSourceBounds_.set?sunVsmSourceBounds_:shadowBoundsState();
+    const SunVsmWorldBounds envelope{source.lo,source.hi};
+    if(!envelope.valid())return false;
+    sunVsmSourceBounds_=source;
+    if(!sunVsmCasterPages_)sunVsmCasterPages_=std::make_shared<SunVsmCasterPages>(vsmDirectionalPhysicalPages_);
+    sunVsmCasterPages_->begin();
+    sunVsmCasterRequested_=sunVsmCasterCollecting_=true;sunVsmCasterEpoch_=epoch;sunVsmAlphaEpoch_=alphaEpoch;sunVsmSplitRequested_=split;
+    sunVsmPageJobs_=clampSunVsmPageJobs(pageJobs);
+    requestSunVsmReceiverFeedback(epoch);
+    return true;
+}
+
+bool Renderer3D::configureVirtualShadowPagePools(int totalPages,int directionalPerDomain,int localPages){
+    if(sunVsmCasterPages_||localVsmCasterPages_)return false;
+    const VirtualShadowPoolBudget budget{totalPages,directionalPerDomain,localPages};
+    if(!budget.valid())return false;
+    vsmDirectionalPhysicalPages_=directionalPerDomain;vsmLocalPhysicalPages_=localPages;
+    return true;
+}
+bool Renderer3D::requestLocalVsmCasterPages(uint64_t epoch,uint64_t alphaEpoch,
+        size_t faceBudget,int totalPageJobs){
+    if(!epoch||!faceBudget||localVsmCasterRequested_||modelDrawInvocation_||
+       !modelItems_.empty()||!items_.empty()||modelSubmissionMainEncoded_)return false;
+    const int jobs=clampSunVsmPageJobs(totalPageJobs);
+    if(sunVsmCasterRequested_){
+        if(!sunVsmCasterCollecting_||sunVsmCasterEpoch_!=epoch||
+           sunVsmAlphaEpoch_!=alphaEpoch||sunVsmPageJobs_!=jobs)return false;
+    }else{
+        if(!requestSunVsmCasterPages(epoch,alphaEpoch,false,jobs))return false;
+        localVsmOnly_=true;sunVsmFeedbackEpoch_=0;
+    }
+    localVsmCasterRequested_=true;
+    requestLocalVsmReceiverFeedback(epoch,faceBudget);
+    return true;
+}
+bool Renderer3D::requestLocalVsmSurfaceLighting(uint64_t epoch,uint64_t alphaEpoch,
+        size_t faceBudget,int totalPageJobs){
+    if(!dev_||!localVsmSurfaceSlotsFit(dev_->maxFragmentTextureSlots(),sunVsmColourRequested_)||
+       dev_->maxUniformBytes()<sizeof(LocalVsmSurfaceUniforms)||
+       (dev_->info().backend!=gfx::Backend::Metal&&dev_->info().backend!=gfx::Backend::Vulkan))return false;
+    if(!requestLocalVsmCasterPages(epoch,alphaEpoch,faceBudget,totalPageJobs))return false;
+    localVsmSurfaceRequested_=true;localVsmSurfaceStats_.requested=true;return true;
+}
+bool Renderer3D::requestLocalVsmLumaCasterPages(const LumaWeaveRegistry& sources,
+        uint64_t epoch,uint64_t alphaEpoch,size_t faceBudget,int totalPageJobs,uint64_t geometryRevision){
+    // Snapshot the authoritative Luma registry, never enqueue into legacy.
+    std::shared_ptr<const LumaWeaveRegistry> snapshot;
+    try{snapshot=std::make_shared<const LumaWeaveRegistry>(sources);}catch(...){return false;}
+    if(!requestLocalVsmCasterPages(epoch,alphaEpoch,faceBudget,totalPageJobs))return false;
+    localVsmLumaSources_=std::move(snapshot);localVsmLumaGeometryRevision_=geometryRevision;return true;
+}
+
+bool Renderer3D::buildLumaVsmGpuPacket(const LumaGpuInputPacket& sources,uint64_t geometryRevision,
+        LumaVsmGpuPacket& out)const{
+    out={};
+    if(!dev_||!dev_->gpuHealthy()||!geometryMainView_||auxiliaryModelPass_||
+       lights.count()!=0||!localVsmLumaSources_||!localVsmCasterPages_||!geometryRevision||
+       geometryRevision!=localVsmLumaGeometryRevision_||!sunVsmCasterEpoch_||
+       !localVsmCasterPages_->stats().complete)return false;
+    const auto fence=dev_->gpuSubmissionFence();
+    const auto binding=localVsmCasterPages_->bindingForFrame(fence);
+    return packLumaVsmGpuPacket(*localVsmLumaSources_,sources,binding,
+        localVsmCasterPages_->projections(),
+        {sunVsmCasterEpoch_,geometryRevision,sources.sourceRevision,fence},out);
+}
+const SunShadowReceiverFeedback* Renderer3D::sunVsmStreamingFeedback()const {
+    // Advisory previous completed feedback, before any new residency
+    // mutation. Do not initialize, capture or consume GPU feedback here.
+    if(localVsmOnly_||!sunVsmCasterCollecting_||!sunVsmCasterRequested_||!sunVsmPageJobs_||
+       !dev_||!geometryMainView_||auxiliaryModelPass_||!sunVsmReceiverFeedback_||
+       !sunVsmSourceBounds_.set||quality_!=ShadowQuality::High)return nullptr;
+    const auto& feedback=*sunVsmReceiverFeedback_;
+    const auto& p=feedback.projection();
+    const auto& stats=feedback.stats();
+    if(!feedback.ready()||!p.valid()||p.worldEpoch!=sunVsmCasterEpoch_||
+       p.audience!=sunVsmAudience_||sunVsmAudienceChanged_||
+       stats.expired||!stats.validFrame||feedback.requests().empty()||
+       !sunVsmFeedbackFresh(stats.consumedFence,dev_->gpuSubmissionFence()))return nullptr;
+    // The light basis and depth interval must still describe this view.
+    SunVsmProjectionTracker current;
+    if(!current.update(lighting.sunDir,{sunVsmSourceBounds_.lo,sunVsmSourceBounds_.hi},
+                       sunVsmCasterEpoch_,sunVsmAudience_))return nullptr;
+    const auto& q=current.projection();
+    if(!sunVsmSamePoint(p.towardsSun,q.towardsSun)||!sunVsmSamePoint(p.right,q.right)||
+       !sunVsmSamePoint(p.up,q.up)||p.minLightZ!=q.minLightZ||p.maxLightZ!=q.maxLightZ||
+       !sunVsmSameFeedbackFrame(feedback.frame(),p.frameAt(cam_.target)))return nullptr;
+    return &feedback;
+}
+
+bool Renderer3D::sunVsmContainsSourceBounds(float3 lo,float3 hi)const noexcept {
+    return sunVsmCasterCollecting_&&sunVsmSourceBounds_.set&&
+        sunVsmContainsBounds({sunVsmSourceBounds_.lo,sunVsmSourceBounds_.hi},{lo,hi});
+}
+
+void Renderer3D::rejectSunVsmCasterSource() noexcept {
+    if(sunVsmCasterCollecting_&&sunVsmCasterPages_)
+        sunVsmCasterPages_->roster().refuse(SunVsmCasterRefusal::Incomplete);
+}
+
+bool Renderer3D::setSunVsmFixedTerrainBase(bool enabled){
+    if(sunVsmCasterRequested_||sunVsmCasterCollecting_||sunVsmBorrowRequested_||
+       !items_.empty()||!modelItems_.empty()||!customOpaque_.empty()||!customShadow_.empty()||
+       modelDrawInvocation_||modelSubmissionMainEncoded_)return false;
+    if(enabled&&(!dev_||!geometryMainView_||auxiliaryModelPass_||!sunVsmFixedTerrainEye(cam_.eye())))return false;
+    sunVsmFixedTerrainBase_=enabled;return true;
+}
+bool Renderer3D::addSunVsmTerrainCasterSource(const SunVsmCasterDraw& record){
+    if(!sunVsmCasterCollecting_||!sunVsmCasterPages_)return false;
+    const auto eye=cam_.eye();
+    if(!dev_||!geometryMainView_||auxiliaryModelPass_||
+       record.layout!=SunVsmCasterLayout::Terrain||!record.valid()||
+       record.terrainFence!=dev_->gpuSubmissionFence()||
+       record.terrainFixedBase!=sunVsmFixedTerrainBase_||
+       (record.terrainFixedBase?!sunVsmFixedTerrainEye(eye):
+        !sunVsmSamePoint(eye,{record.terrainMorph[0],record.terrainMorph[1],record.terrainMorph[2]}))){
+        rejectSunVsmCasterSource();return false;
+    }
+    return sunVsmCasterPages_->roster().add(record);
+}
+
+bool Renderer3D::excludeSunVsmCasterSource(float3 lo,float3 hi) {
+    if(!sunVsmCasterCollecting_||!sunVsmCasterPages_)return false;
+    return sunVsmCasterPages_->roster().exclude({lo,hi});
+}
+
+bool Renderer3D::requestSunVsmLighting(uint64_t epoch,uint64_t alphaEpoch,bool split,int pageJobs) {
+    if(!dev_||dev_->maxFragmentTextureSlots()<=(split?kSunVsmDynamicTableSlot:kSunVsmPageTableSlot)||
+       dev_->maxUniformBytes()<sizeof(SunVsmExtendedFrameUniforms)||
+       hwShadowCompare_||mobileGlslBackend(*dev_)||modelMultiDrawEnabled_||gpuAuthoredDrawEnabled_)
+        return false;
+    if(dev_->info().backend!=gfx::Backend::Metal&&dev_->info().backend!=gfx::Backend::Vulkan)return false;
+    if(!requestSunVsmCasterPages(epoch,alphaEpoch,split,pageJobs))return false;
+    sunVsmColourRequested_=true;sunVsmLightingStats_.requested=true;
+    return true;
+}
+
+bool Renderer3D::queueSunVsmRoadOverlay(CustomDraw fn){
+    if(!fn||!sunVsmCasterCollecting_||!sunVsmCasterPages_||
+       sunVsmRoadOverlayCount_||modelSubmissionMainEncoded_||
+       sunVsmCasterPages_->roster().stats().refusal!=SunVsmCasterRefusal::None)return false;
+    custom_.push_back(std::move(fn));++sunVsmRoadOverlayCount_;return true;
+}
+bool Renderer3D::queueSunVsmGroundOverlay(CustomDraw fn){
+    if(!fn||!sunVsmCasterCollecting_||!sunVsmCasterPages_||
+       sunVsmGroundOverlayCount_||modelSubmissionMainEncoded_||
+       sunVsmCasterPages_->roster().stats().refusal!=SunVsmCasterRefusal::None)return false;
+    custom_.push_back(std::move(fn));++sunVsmGroundOverlayCount_;return true;
+}
+void Renderer3D::queueSunVsmGameplayOverlay(CustomDraw fn){
+    if(!fn)return;
+    if(sunVsmCasterCollecting_&&!modelSubmissionMainEncoded_)++sunVsmGameplayOverlayCount_;
+    custom_.push_back(std::move(fn));
+}
+bool Renderer3D::hasUnqualifiedSunVsmOpaque()const{
+    return !customOpaque_.empty()&&(customOpaque_.size()!=1||
+        !customOpaque_.front().sunVsmTerrain||!customOpaque_.front().ordinary||
+        customOpaque_.front().selected||customOpaque_.front().bind);
+}
+bool Renderer3D::queueSunVsmTerrainOpaque(CustomDraw fn){
+    if(!fn||!sunVsmCasterCollecting_||!sunVsmCasterPages_||
+       !customOpaque_.empty()||modelSubmissionMainEncoded_)return false;
+    const auto& roster=sunVsmCasterPages_->roster();
+    if(roster.stats().refusal!=SunVsmCasterRefusal::None||
+       std::none_of(roster.draws().begin(),roster.draws().end(),[](const auto& d){
+           return d.layout==SunVsmCasterLayout::Terrain;
+       }))return false;
+    customOpaque_.push_back({std::move(fn),{},{},true});return true;
+}
+
+bool Renderer3D::sunVsmColourResourcesCurrent()const {
+    if(!sunVsmColourPass_||sunVsmAudienceChanged_||sunVsmAudience_.layers!=visibilityMask_||
+       !dev_||!dev_->gpuHealthy()||!geometryMainView_||auxiliaryModelPass_||probeBakePass_||
+       quality_!=ShadowQuality::High||!shadowMap_.valid())return false;
+    const auto borrowed=currentBorrowedSunVsm();
+    if(sunVsmBorrowRequested_?!borrowed:(!sunVsmCasterPages_||!sunVsmReceiverFeedback_))return false;
+    const auto b=borrowed?borrowed->binding:sunVsmCasterPages_->bindingForFrame(dev_->gpuSubmissionFence());
+    const auto& projection=borrowed?borrowed->projection:sunVsmReceiverFeedback_->projection();
+    return b.valid()&&b.split()==sunVsmSplitRequested_&&b.frame.spaceRevision==projection.spaceRevision&&
+           b.frameFence==sunVsmLightingStats_.bindingFence;
+}
+
+bool Renderer3D::prepareSunVsmColour(const gfx::PassDesc& pass,int w,int h) {
+    sunVsmColourPass_=false;
+    const auto borrowed=currentBorrowedSunVsm();
+    if(!sunVsmColourRequested_||(sunVsmBorrowRequested_?!borrowed:(!sunVsmCasterPages_||!sunVsmReceiverFeedback_))||
+       !dev_||!post_||quality_!=ShadowQuality::High||!geometryMainView_||auxiliaryModelPass_||
+       probeBakePass_||hwShadowCompare_||gpuModelCommandsReady_||!gpuEncodedBatches_.empty()||
+       gpuAuthoredDrawEnabled_||modelMultiDrawEnabled_||drawCallDebug_||studioDebugMode_||
+       sceneSelectionOutline_||custom_.size()!=sunVsmRoadOverlayCount_+sunVsmGroundOverlayCount_+sunVsmGameplayOverlayCount_||hasUnqualifiedSunVsmOpaque()||!customShadow_.empty()||
+       surfaceGBufferRequested_||post_->wantsSurfaceGBuffer()||post_->wantsSpecularGBuffer()||
+       post_->opaqueIndirectDiffuseTargetBudget()||
+       ((post_->wantsMaterialReceiverPass()||post_->wantsSurfaceReceiverPass())&&!post_->allowsSunVsmMaterialReceivers())||
+       post_->temporalShadowResolve()||post_->temporalColorResolve()||
+       macroSurfaceRayEnabled_||macroSelectedCommands_.active()||macroOpaqueTilePass_||rtReflectionsFrame_||
+       rippleAtlasBinding_||!pass.clearColorEnabled||!pass.clearDepthEnabled||pass.clearDepth!=1.f||
+       !pass.colorTarget.valid()||!pass.depthTarget.valid()||w<1||h<1)return false;
+    // The existing colour ABI remains unchanged on any failed preflight.
+    if(const char* noSample=std::getenv("AIVERSE_SHADOW_SAMPLE");noSample&&*noSample=='0')return false;
+    if(const char* waterDebug=std::getenv("AIVERSE_NEREID_DIAGNOSTIC");waterDebug&&*waterDebug)return false;
+    gfx::TextureInfo colour{},depth{},atlas{},table{};
+    const auto fence=dev_->gpuSubmissionFence();
+    const auto b=borrowed?borrowed->binding:sunVsmCasterPages_->bindingForFrame(fence);
+    if(!b.valid()||!dev_->textureInfo(pass.colorTarget,colour)||!dev_->textureInfo(pass.depthTarget,depth)||
+       colour.width!=w||colour.height!=h||depth.width!=w||depth.height!=h||
+       colour.sampleCount!=1||depth.sampleCount!=1||depth.format!=gfx::PixelFormat::Depth||
+       !depth.depthReplay||(colour.format!=gfx::PixelFormat::RGBA8&&colour.format!=gfx::PixelFormat::RGBA16F)||
+       !dev_->textureInfo(b.atlas,atlas)||!dev_->textureInfo(b.table,table)||
+       atlas.format!=gfx::PixelFormat::Depth||atlas.width!=b.layout.width()||atlas.height!=b.layout.height()||
+       table.format!=gfx::PixelFormat::RGBA8||table.width!=kSunVsmPagesPerLevel||table.height!=kSunVsmPagesPerLevel)
+        return false;
+    if(b.split()!=sunVsmSplitRequested_)return false;
+    if(b.split()){
+        if(dev_->maxFragmentTextureSlots()<=kSunVsmDynamicTableSlot||
+           !dev_->textureInfo(b.dynamicAtlas,atlas)||!dev_->textureInfo(b.dynamicTable,table)||
+           atlas.format!=gfx::PixelFormat::Depth||atlas.width!=b.layout.width()||atlas.height!=b.layout.height()||
+           table.format!=gfx::PixelFormat::RGBA8||table.width!=kSunVsmPagesPerLevel||table.height!=kSunVsmPagesPerLevel)
+            return false;
+    }
+    SunVsmSamplingUniforms check;
+    const auto& projection=borrowed?borrowed->projection:sunVsmReceiverFeedback_->projection();
+    if(!sunVsmPackSampling(b,projection,fence,w,h,
+                           clipDepthZeroToOne(),shadowNormalBiasTexels_,check))return false;
+    sunVsmLightingStats_.bindingFence=fence;sunVsmLightingStats_.admitted=true;
+    sunVsmLightingStats_.borrowedPages=bool(borrowed);
+    sunVsmColourPass_=true;return true;
+}
+
+bool Renderer3D::bindSunVsmReceiverTextures() {
+    if(!sunVsmColourResourcesCurrent())return false;
+    const auto borrowed=currentBorrowedSunVsm();
+    if(sunVsmBorrowRequested_&&!borrowed)return false;
+    const auto b=borrowed?borrowed->binding:sunVsmCasterPages_->bindingForFrame(dev_->gpuSubmissionFence());
+    dev_->setTexture(kSunVsmAtlasSlot,b.atlas);
+    dev_->setTexture(kSunVsmPageTableSlot,b.table);
+    if(b.split()){
+        dev_->setTexture(kSunVsmDynamicAtlasSlot,b.dynamicAtlas);
+        dev_->setTexture(kSunVsmDynamicTableSlot,b.dynamicTable);
+    }
+    return dev_->gpuHealthy();
+}
+
+gfx::PipelineHandle Renderer3D::sunVsmLitPipeline(bool combined,bool waterBlend) {
+    if(combined&&waterBlend)return {};
+    if(!sunVsmColourResourcesCurrent()||(combined&&!localVsmSurfaceSlotsFit(dev_->maxFragmentTextureSlots(),true)))return {};
+    const size_t mode=(sunVsmSplitRequested_?1:0)+(waterBlend?4:(combined?2:0));
+    if(!sunVsmLitAttempted_[mode]){
+        sunVsmLitAttempted_[mode]=true;
+        std::string vs=shaders::kLitVS,fs=shaders::kLitFS,msl=shaders::kLitMSL;
+        if(!(combined?local_vsm_surface_shader::injectCombined(vs,fs,msl,false,sunVsmSplitRequested_):
+             sun_vsm_sampling_shader::injectReceiverVariant(vs,fs,msl,false,sunVsmSplitRequested_)))return {};
+        gfx::ShaderDesc s;s.glslVertex=vs.c_str();s.glslFragment=fs.c_str();s.msl=msl.c_str();
+        s.uniformSlots=combined?4:3;s.textureSlots=(combined?kCombinedVsmLocalSpotSlot:(sunVsmSplitRequested_?kSunVsmDynamicTableSlot:kSunVsmPageTableSlot))+1;
+        s.requireLinkedProgram=true;s.label=combined?"combined sun/local VSM lit receiver":"sun VSM lit receiver";
+        sunVsmLitShader_[mode]=dev_->createShader(s);
+        if(!sunVsmLitShader_[mode].valid())return {};
+        gfx::PipelineDesc p;p.shader=sunVsmLitShader_[mode];
+        p.attrs[0]={0,gfx::VertexFormat::Float3,0};p.attrs[1]={1,gfx::VertexFormat::Float3,12};
+        p.attrs[2]={2,gfx::VertexFormat::UByte4N,24};p.attrCount=3;
+        p.stride=sizeof(MeshVertex);p.indexType=gfx::IndexType::UInt32;
+        if(waterBlend){p.blend=gfx::BlendMode::Alpha;p.depthWrite=false;}
+        p.label=waterBlend?"sun VSM water blend receiver":"sun VSM lit receiver";
+        sunVsmLitPipe_[mode]=dev_->createPipeline(p);
+    }
+    return sunVsmLitPipe_[mode];
+}
+
+gfx::PipelineHandle Renderer3D::localVsmSurfaceLitPipeline(){
+    if(localVsmSurfaceAttempted_)return localVsmSurfacePipe_;
+    localVsmSurfaceAttempted_=true;
+    std::string fs=shaders::kLitFS,msl=shaders::kLitMSL;
+    if(!local_vsm_surface_shader::injectMesh(fs,msl))return {};
+    gfx::ShaderDesc s;s.glslVertex=shaders::kLitVS;s.glslFragment=fs.c_str();s.msl=msl.c_str();
+    s.uniformSlots=4;s.textureSlots=kLocalVsmSurfaceSpotSlot+1;
+    s.requireLinkedProgram=true;s.label="local VSM 3D mesh receiver";
+    localVsmSurfaceShader_=dev_->createShader(s);
+    if(!localVsmSurfaceShader_.valid())return {};
+    gfx::PipelineDesc p;p.shader=localVsmSurfaceShader_;
+    p.attrs[0]={0,gfx::VertexFormat::Float3,0};p.attrs[1]={1,gfx::VertexFormat::Float3,12};
+    p.attrs[2]={2,gfx::VertexFormat::UByte4N,24};p.attrCount=3;
+    p.stride=sizeof(MeshVertex);p.indexType=gfx::IndexType::UInt32;
+    p.label="local VSM 3D mesh receiver";
+    localVsmSurfacePipe_=dev_->createPipeline(p);return localVsmSurfacePipe_;
+}
+void Renderer3D::collectSunVsmImmediateCasters(SunVsmCasterRoster& roster){
+    // The unversioned custom shadow callbacks can submit arbitrary depth;
+    // never publish a partial shadow map if they are present.
+    if(!customShadow_.empty()||hasUnqualifiedSunVsmOpaque())
+        roster.refuse(SunVsmCasterRefusal::UnsupportedGeometry);
+    for(const auto& it:items_){
+        if(roster.stats().refusal!=SunVsmCasterRefusal::None)break;
+        if(it.sunVsmExplicitGroundCaster||it.flags&(kDrawNoCastShadow|kDrawUnlit))continue;
+        if(!std::isfinite(it.color.w)){roster.refuse(SunVsmCasterRefusal::UnsupportedMaterial);break;}
+        if(it.color.w<.99f)continue;
+        if(!it.mesh||it.flags&(kDrawWaterSurface|kDrawNereidCascade)){
+            roster.refuse(SunVsmCasterRefusal::UnsupportedGeometry);break;
+        }
+        if(!it.mesh->indexCount)continue;
+        SunVsmCasterDraw record;
+        record.vertex=it.mesh->vb;record.index=it.mesh->ib;record.indexCount=it.mesh->indexCount;
+        record.layout=SunVsmCasterLayout::Mesh;
+        record.geometryRevision=record.materialRevision=sunVsmCasterEpoch_;
+        record.staticCaster=(it.flags&kDrawStatic)!=0;
+        gfx::BufferInfo ib{},vb{};
+        if(!dev_->bufferInfo(record.index,ib)||!dev_->bufferInfo(record.vertex,vb)||
+           uint64_t(record.indexCount)*sizeof(uint32_t)>ib.logicalBytes||vb.logicalBytes<sizeof(MeshVertex)||
+           !sunVsmSetCasterTransform(record,it.model,it.mesh->boundsMin,it.mesh->boundsMax)){
+            roster.refuse(SunVsmCasterRefusal::InvalidRange);break;
+        }
+        if(!roster.add(std::move(record)))break;
+    }
+}
+void Renderer3D::renderSunVsmCasterPages() {
+    // No writes/suspension of the primary owner during read-only camera
+    // replay. A rejected lease simply leaves conventional receivers active.
+    if(sunVsmBorrowRequested_){
+        if(localVsmCasterPages_)localVsmCasterPages_->suspend();
+        if(sunVsmBorrowChecked_){
+            sunVsmLightingStats_.borrowCohortChecked=true;
+            const auto publication=sunVsmBorrowed_.lock();
+            if(dev_&&publication&&sunVsmCasterPages_&&!sunVsmAudienceChanged_&&
+               !modelLodEnabled_&&!modelMultiDrawEnabled_&&!gpuAuthoredDrawEnabled_&&
+               publication->readable(*dev_,sunVsmAudience_,sunVsmBorrowOwner_,sunVsmBorrowEpoch_)){
+                auto& roster=sunVsmCasterPages_->roster();
+                collectSunVsmImmediateCasters(roster);
+                const auto started=std::chrono::steady_clock::now();
+                const auto result=publication->cohort.compare(roster,dev_->gpuSubmissionFence());
+                sunVsmLightingStats_.borrowCohortCompareUs=
+                    std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-started).count();
+                sunVsmLightingStats_.borrowCohortResult=uint8_t(result);
+                sunVsmLightingStats_.borrowCohortRecords=publication->cohort.drawCount();
+                sunVsmLightingStats_.borrowCohortExclusions=publication->cohort.exclusionCount();
+                sunVsmLightingStats_.borrowCohortCpuBytes=publication->cohort.recordStorageBytes();
+                sunVsmBorrowMatched_=result==SunVsmCohortComparison::Match;
+            }
+            sunVsmLightingStats_.borrowCohortMatched=sunVsmBorrowMatched_;
+        }
+        return;
+    }
+    if(!sunVsmCasterPages_)return;
+    if(sunVsmSecondaryFeedbackPrepared_&&!sunVsmCasterRequested_&&!localVsmCasterRequested_&&
+       dev_&&sunVsmCasterPages_->sameFenceOwner(*dev_)){
+        if(localVsmCasterPages_)localVsmCasterPages_->suspend();
+        sunVsmLightingStats_.secondaryFeedbackPreservedPrimary=true;
+        return;
+    }
+    const bool common=sunVsmCasterRequested_&&geometryMainView_&&!auxiliaryModelPass_&&
+        !sunVsmAudienceChanged_&&sunVsmAudience_.unrestricted()&&sunVsmAudience_.layers==visibilityMask_&&
+        quality_==ShadowQuality::High;
+    const bool directional=common&&!localVsmOnly_&&sunVsmFeedbackPrepared_&&sunVsmReceiverFeedback_&&
+        sunVsmFeedbackEpoch_==sunVsmCasterEpoch_&&
+        sunVsmReceiverFeedback_->projection().worldEpoch==sunVsmCasterEpoch_&&
+        sunVsmReceiverFeedback_->projection().audience==sunVsmAudience_;
+    const bool local=common&&localVsmCasterRequested_&&localVsmRegistry_&&
+        localVsmFeedbackEpoch_==sunVsmCasterEpoch_&&
+        ((localVsmLumaSources_||localVsmSurfaceRequested_)?(localVsmFeedbackPrepared_&&localVsmFeedback_):localVsmGroundPrepared_);
+    if(!local&&localVsmCasterPages_)localVsmCasterPages_->suspend();
+    if(!directional&&!local){sunVsmCasterPages_->suspend();return;}
+    sunVsmCasterRequested_=false;localVsmCasterRequested_=false;
+    auto& roster=sunVsmCasterPages_->roster();
+    collectSunVsmImmediateCasters(roster);
+    // Same production opaque sun-shadow VS and depth bias, specialized
+    // only for the existing ModelVertex layout and double-sided material.
+    // Do not call ordinary renderModels(0): that queue is camera/LOD culled.
+    if(roster.stats().refusal==SunVsmCasterRefusal::None&&!sunVsmCasterPipesAttempted_){
+        sunVsmCasterPipesAttempted_=true;
+        for(size_t i=0;i<sunVsmRigidModelPipes_.size();++i){
+            gfx::PipelineDesc sp;
+            sp.shader=shadowShader_;sp.attrs[0]={0,gfx::VertexFormat::Float3,0};
+            sp.attrCount=1;sp.stride=sizeof(ModelVertex);sp.indexType=gfx::IndexType::UInt32;
+            sp.depthOnly=true;sp.cull=i?gfx::CullMode::None:gfx::CullMode::Back;
+            sp.depthBiasConstant=2.f;sp.depthBiasSlope=2.5f;
+            sp.label="sun VSM rigid caster";
+            sunVsmRigidModelPipes_[i]=dev_->createPipeline(sp);
+        }
+    }
+    if(!shadowPipe_.valid()||!sunVsmRigidModelPipes_[0].valid()||!sunVsmRigidModelPipes_[1].valid())
+        roster.refuse(SunVsmCasterRefusal::Pipeline);
+    // Even when every requested page is already resident, validate the
+    // current certified coverage handles before exposing the old depth.
+    for(const auto& record:roster.draws()){
+        if(record.layout==SunVsmCasterLayout::Terrain){
+            gfx::BufferInfo vb{},ib{};
+            if(record.terrainFence!=dev_->gpuSubmissionFence()||
+               record.terrainFixedBase!=sunVsmFixedTerrainBase_||
+               (record.terrainFixedBase?!sunVsmFixedTerrainEye(cam_.eye()):
+                !sunVsmSamePoint(cam_.eye(),{record.terrainMorph[0],record.terrainMorph[1],record.terrainMorph[2]}))||
+               !dev_->bufferInfo(record.vertex,vb)||!dev_->bufferInfo(record.index,ib)||
+               uint64_t(record.terrainVertexCount)*kSunVsmTerrainVertexStride>vb.logicalBytes||
+               uint64_t(record.indexCount)*sizeof(uint32_t)>ib.logicalBytes){
+                roster.refuse(SunVsmCasterRefusal::InvalidRange);break;
+            }
+            if(!sunVsmTerrainAttempted_){
+                sunVsmTerrainAttempted_=true;
+                gfx::ShaderDesc sd;
+                sd.glslVertex=sun_vsm_terrain_shader::vs;sd.glslFragment=sun_vsm_terrain_shader::fs;
+                sd.msl=sun_vsm_terrain_shader::msl;sd.uniformSlots=1;sd.label="VSM terrain CDLOD depth";
+                sunVsmTerrainShader_=dev_->createShader(sd);
+                if(sunVsmTerrainShader_.valid()){
+                    gfx::PipelineDesc p;
+                    p.shader=sunVsmTerrainShader_;
+                    p.attrs[0]={0,gfx::VertexFormat::Float3,0};
+                    p.attrs[1]={1,gfx::VertexFormat::Float2,kSunVsmTerrainMorphOffset};
+                    p.attrCount=2;p.stride=kSunVsmTerrainVertexStride;p.indexType=gfx::IndexType::UInt32;
+                    p.depthOnly=true;p.cull=gfx::CullMode::None;
+                    p.depthBiasConstant=2.f;p.depthBiasSlope=2.5f;p.label="VSM terrain CDLOD depth";
+                    sunVsmTerrainPipe_=dev_->createPipeline(p);
+                }
+            }
+            if(!sunVsmTerrainPipe_.valid()){roster.refuse(SunVsmCasterRefusal::Pipeline);break;}
+        }
+        if(record.vertexStreamRevision){
+            gfx::BufferInfo vb{},ib{};
+            if(!dev_->bufferInfo(record.vertex,vb)||!dev_->bufferInfo(record.index,ib)||
+               uint64_t(record.vertexStreamCount)*sizeof(ModelVertex)>vb.logicalBytes||
+               (uint64_t(record.firstIndex)+record.indexCount)*sizeof(uint32_t)>ib.logicalBytes){
+                roster.refuse(SunVsmCasterRefusal::InvalidRange);break;
+            }
+        }
+        if(record.animation&&record.animation->windRig){
+            const auto& a=*record.animation;
+            for(size_t i=0;i<2;++i){
+                gfx::TextureInfo info{};
+                if(!dev_->textureInfo(a.windTextures[i],info)||info.format!=gfx::PixelFormat::RGBA8||
+                   info.sampleCount!=1||info.width!=wind::kTextureWidth||info.height!=a.windHeights[i]){
+                    roster.refuse(SunVsmCasterRefusal::InvalidRange);break;
+                }
+            }
+        }
+        if(record.animation&&record.animation->baked){
+            gfx::TextureInfo info{};const auto& a=*record.animation;
+            if(!dev_->textureInfo(a.bakedTexture,info)||info.format!=gfx::PixelFormat::RGBA32F||
+               info.sampleCount!=1||info.width!=int(a.bakedJoints*3)||info.height!=int(a.bakedRows)){
+                roster.refuse(SunVsmCasterRefusal::InvalidRange);break;
+            }
+        }
+        if(record.animation&&record.animation->morph){
+            gfx::TextureInfo info{};const auto& a=*record.animation;
+            if(!dev_->textureInfo(a.morphTexture,info)||info.format!=gfx::PixelFormat::RGBA32F||
+               info.sampleCount!=1||info.width!=int(a.weights[132])||info.height<=0||
+               uint64_t(a.weights[128])+uint64_t(a.weights[130])*uint64_t(a.weights[131])*2>
+                    uint64_t(info.width)*uint64_t(info.height)){
+                roster.refuse(SunVsmCasterRefusal::InvalidRange);break;
+            }
+        }
+        if(!record.alphaEpoch)continue;
+        gfx::TextureInfo info{};
+        if(record.alphaEpoch!=sunVsmAlphaEpoch_||!dev_->textureInfo(record.alphaBase,info)||
+           info.sampleCount!=1||info.format==gfx::PixelFormat::Depth||(record.alphaCoverage.valid()&&
+           (!dev_->textureInfo(record.alphaCoverage,info)||info.sampleCount!=1||info.format!=gfx::PixelFormat::R8))){
+            roster.refuse(SunVsmCasterRefusal::UnsupportedMaterial);break;
+        }
+    }
+    if(!(diagnosticModelPassMask_&1u))roster.refuse(SunVsmCasterRefusal::Incomplete);
+    const auto encode=[&](const SunVsmCasterDraw& record,const mat4& pageMatrix){
+            if(record.layout==SunVsmCasterLayout::Terrain){
+                if(!dev_->setPipelineChecked(sunVsmTerrainPipe_))return false;
+                std::array<float,24> u{};
+                std::copy(pageMatrix.m,pageMatrix.m+16,u.begin());
+                std::copy_n(record.terrainMorph.begin(),3,u.begin()+16);
+                u[20]=record.terrainMorph[3];u[21]=record.terrainMorph[4];
+                dev_->setUniforms(0,u.data(),sizeof u);
+                dev_->setVertexBuffer(record.vertex);dev_->setIndexBuffer(record.index);
+                return dev_->drawIndexedChecked(record.indexCount,0,0,1,true)&&dev_->gpuHealthy();
+            }
+            const auto pipe=record.animation?record.animationPipeline:record.alphaEpoch?record.alphaPipeline:
+                record.layout==SunVsmCasterLayout::Mesh?shadowPipe_:
+                sunVsmRigidModelPipes_[record.doubleSided?1:0];
+            if(!dev_->setPipelineChecked(pipe))return false;
+            // Bind the existing shadow shader ABI without changing the
+            // renderer's conventional near/far matrices or render counters.
+            FrameUniforms frame{};
+            std::memcpy(frame.lightViewProj,pageMatrix.m,sizeof frame.lightViewProj);
+            dev_->setUniforms(1,&frame,sizeof frame);
+            if(record.animation){
+                // Existing animated model shadow vertex shader, plus the
+                // same certified material coverage used by rigid masks.
+                // Opaque draws retain a zero U2 for unused UV output.
+                std::array<float,36> instance{};
+                std::copy(record.world.begin(),record.world.end(),instance.begin());
+                instance[16]=instance[17]=instance[18]=instance[19]=instance[32]=1.f;
+                const std::array<float,40> material{};
+                const auto& a=*record.animation;
+                if(a.baked)std::copy(a.bakedSample.begin(),a.bakedSample.end(),instance.begin()+28);
+                if(a.windRig||a.canopyWind)
+                    std::copy(a.windParameters.begin(),a.windParameters.end(),instance.begin()+28);
+                if(a.windRig){
+                    dev_->setTexture(13,a.windTextures[0]);dev_->setTexture(14,a.windTextures[1]);
+                }
+                dev_->setUniforms(0,instance.data(),sizeof instance);
+                dev_->setUniforms(2,record.alphaEpoch?record.alphaU2.data():material.data(),sizeof material);
+                if(record.alphaEpoch){
+                    dev_->setTexture(1,record.alphaBase);
+                    if(record.alphaCoverage.valid())dev_->setTexture(15,record.alphaCoverage);
+                }
+                if(a.skin)dev_->setUniforms(3,a.joints.data(),sizeof a.joints);
+                if(a.baked){
+                    dev_->setUniforms(3,a.bakedPalette.data(),sizeof a.bakedPalette);
+                    dev_->setTexture(7,a.bakedTexture);
+                }
+                if(a.morph){
+                    dev_->setUniforms(4,a.weights.data(),sizeof a.weights);
+                    dev_->setTexture(8,a.morphTexture);
+                }
+            }else if(record.alphaEpoch){
+                // Ordinary single-instance model shadow ABI: MU0, MU2,
+                // base alpha and optional R8 coverage. No camera/LOD replay.
+                gfx::TextureInfo info{};
+                if(record.alphaEpoch!=sunVsmAlphaEpoch_||!dev_->textureInfo(record.alphaBase,info)||
+                   (record.alphaCoverage.valid()&&!dev_->textureInfo(record.alphaCoverage,info)))return false;
+                std::array<float,36> instance{};
+                std::copy(record.world.begin(),record.world.end(),instance.begin());
+                instance[16]=instance[17]=instance[18]=instance[19]=instance[32]=1.f;
+                dev_->setUniforms(0,instance.data(),sizeof instance);
+                dev_->setUniforms(2,record.alphaU2.data(),sizeof record.alphaU2);
+                dev_->setTexture(1,record.alphaBase);
+                if(record.alphaCoverage.valid())dev_->setTexture(15,record.alphaCoverage);
+            }else{
+                DrawUniforms u{};
+                std::copy(record.world.begin(),record.world.end(),u.model);
+                dev_->setUniforms(0,&u,sizeof u);
+            }
+            dev_->setVertexBuffer(record.vertex);dev_->setIndexBuffer(record.index);
+            return dev_->drawIndexedChecked(record.indexCount,record.firstIndex,
+                       int32_t(record.baseVertex),1,true)&&dev_->gpuHealthy();
+        };
+    const SunVsmInstanceDraw encodeInstances=[&](std::span<const SunVsmCasterDraw* const> members,
+            const mat4& pageMatrix){
+        if(members.size()<2||members.size()>instanceLimit_||
+           instanceLimit_>SunVsmPageAnimationBatch::capacity||!members.front())return false;
+        const auto& first=*members.front();
+        if(!sunVsmBatchableAnimation(first))return false;
+        for(const auto* member:members)
+            if(!member||!sunVsmCompatibleAnimationBatch(first,*member))return false;
+        // A missing optional PSO was already routed to singles by the
+        // page batcher. A checked binding/encode failure refuses this tile;
+        // never retry an attempted GPU submission into the same page.
+        if(!dev_->setPipelineChecked(first.animationInstancedPipeline))return false;
+        FrameUniforms frame{};
+        std::memcpy(frame.lightViewProj,pageMatrix.m,sizeof frame.lightViewProj);
+        dev_->setUniforms(1,&frame,sizeof frame);
+        std::array<float,SunVsmPageAnimationBatch::capacity*36> rows{};
+        for(size_t i=0;i<members.size();++i){
+            const auto& record=*members[i];const auto& a=*record.animation;
+            auto* row=rows.data()+i*36;
+            std::copy(record.world.begin(),record.world.end(),row);
+            row[16]=row[17]=row[18]=row[19]=row[32]=1.f;
+            const auto& anim=a.baked?a.bakedSample:a.windParameters;
+            std::copy(anim.begin(),anim.end(),row+28);
+        }
+        dev_->setUniforms(0,rows.data(),size_t(instanceLimit_)*36*sizeof(float));
+        const std::array<float,40> material{};
+        dev_->setUniforms(2,first.alphaEpoch?first.alphaU2.data():material.data(),sizeof material);
+        if(first.alphaEpoch){
+            dev_->setTexture(1,first.alphaBase);
+            if(first.alphaCoverage.valid())dev_->setTexture(15,first.alphaCoverage);
+        }
+        const auto& a=*first.animation;
+        if(a.baked){
+            dev_->setUniforms(3,a.bakedPalette.data(),sizeof a.bakedPalette);
+            dev_->setTexture(7,a.bakedTexture);
+        }else{
+            dev_->setTexture(13,a.windTextures[0]);dev_->setTexture(14,a.windTextures[1]);
+        }
+        dev_->setVertexBuffer(first.vertex);dev_->setIndexBuffer(first.index);
+        return dev_->drawIndexedChecked(first.indexCount,first.firstIndex,int32_t(first.baseVertex),
+            uint32_t(members.size()),true)&&dev_->gpuHealthy();
+    };
+    const auto fence=dev_->gpuSubmissionFence();
+    const auto total=size_t(sunVsmPageJobs_);
+    std::vector<LocalShadowRequest> groundRequests;
+    std::span<const LocalShadowRequest> localRequests;
+    if(local){
+        if(localVsmLumaSources_||localVsmSurfaceRequested_)localRequests=localVsmFeedback_->requests();
+        else if(lights.localVsmGroundRequests(localVsmRegistry_->projections(),groundRequests))
+            localRequests=groundRequests;
+    }
+    const bool localDemand=local&&!localRequests.empty();
+    const auto directionalBudget=virtualShadowDirectionalQuota(total,directional,localDemand,fence);
+    size_t spent=0;
+    if(directional){
+        const auto& feedback=*sunVsmReceiverFeedback_;
+        auto requests=feedback.requests();
+        std::vector<SunVsmRequest> merged;
+        if(sunVsmSecondaryDemand_){
+            SunVsmMultiViewStats demandStats;
+            if(sunVsmMergeViewDemand(feedback.projection(),feedback.frame(),requests,
+                    *sunVsmSecondaryDemand_,fence,merged,demandStats))requests=merged;
+            sunVsmLightingStats_.secondaryDemandViews=demandStats.acceptedViews;
+            sunVsmLightingStats_.secondaryDemandRejected=demandStats.rejectedViews;
+            sunVsmLightingStats_.secondaryDemandOutside=demandStats.outsideRequests;
+            sunVsmLightingStats_.secondaryDemandDuplicates=demandStats.duplicateRequests;
+            sunVsmLightingStats_.secondaryDemandOmitted=demandStats.omittedRequests;
+        }
+        sunVsmCasterPages_->update(*dev_,feedback.projection(),feedback.frame(),
+            {sunVsmSourceBounds_.lo,sunVsmSourceBounds_.hi},requests,true,
+            encode,sunVsmSplitRequested_,int(directionalBudget),encodeInstances,instanceLimit_);
+        const auto& st=sunVsmCasterPages_->stats();
+        if(st.depth.frameFence==fence)spent+=st.depth.jobsScheduled;
+        if(sunVsmSplitRequested_&&st.dynamicDepth.frameFence==fence)spent+=st.dynamicDepth.jobsScheduled;
+    }
+    if(local){
+        if(!localVsmCasterPages_)localVsmCasterPages_=std::make_shared<LocalVsmCasterPages>(vsmLocalPhysicalPages_);
+        localVsmCasterPages_->update(*dev_,localVsmRegistry_->projections(),
+            roster.draws(),roster.excludedWorldBounds(),
+            {sunVsmSourceBounds_.lo,sunVsmSourceBounds_.hi},sunVsmCasterEpoch_,
+            localRequests,sunVsmRemainingPageBudget(total,spent),
+            roster.stats().refusal==SunVsmCasterRefusal::None&&(!directional||roster.stats().complete),encode,encodeInstances,instanceLimit_);
+    }
+    if(!directional)sunVsmCasterPages_->suspend();
+}
+
 void Renderer3D::renderFarSunShadow() {
-    if (!farShadowActive_ || !farRenderThisFrame_ || !farShadowMap_.valid() || quality_ == ShadowQuality::Off) return;
+    if (!farShadowActive_ || !farRenderThisFrame_ || !farShadowMap_.valid() ||
+        quality_ == ShadowQuality::Off || quality_ == ShadowQuality::Low) return;
     const mat4 savedLVP = lightViewProj_;
     const bool savedAux = auxiliaryModelPass_;
     lightViewProj_ = farLightViewProj_;
@@ -1035,6 +1873,26 @@ void Renderer3D::renderFarSunShadow() {
     farSampleSunDir_ = normalize(lighting.sunDir);
     farSampleValid_ = true;
     farFramesSince_ = 0;
+}
+
+bool Renderer3D::addSunVsmGroundMesh(const SunVsmCasterDraw& record){
+    if(!sunVsmCasterCollecting_||!sunVsmCasterPages_)return false;
+    gfx::BufferInfo vb{},ib{};
+    if(!dev_||!geometryMainView_||auxiliaryModelPass_||!record.valid()||
+       record.layout!=SunVsmCasterLayout::Mesh||record.staticCaster||
+       !record.sourceGeneration||record.firstIndex||record.baseVertex||
+       !dev_->bufferInfo(record.vertex,vb)||!dev_->bufferInfo(record.index,ib)||
+       vb.logicalBytes<sizeof(MeshVertex)||
+       uint64_t(record.indexCount)*sizeof(uint32_t)>ib.logicalBytes){
+        rejectSunVsmCasterSource();return false;
+    }
+    return sunVsmCasterPages_->roster().add(record);
+}
+void Renderer3D::drawSunVsmGroundRock(const Mesh& mesh){
+    // Retain original conventional caster flags, colour and camera tap.
+    // Only the VSM roster skips this duplicate of the all-chunk record.
+    drawMeshSnapshot(mesh,mat4{},{1,1,1,1},0,.12f);
+    items_.back().sunVsmExplicitGroundCaster=true;
 }
 
 void Renderer3D::drawMeshSnapshot(const Mesh& mesh,const mat4& model,float4 color,
@@ -1206,9 +2064,14 @@ void Renderer3D::uploadFrameUniforms(bool forShadow,CustomSunFrame* snapshot) {
     // More PCF samples preserve fine shadow silhouettes in wide penumbrae.
     // Low stays at four taps; medium/high retain the nine-sample blocker search.
     f.quality[0] = quality_ == ShadowQuality::High ? 24.0f : quality_ == ShadowQuality::Medium ? 12.0f : 4.0f;
+    bool filterCapped = false;
     {
         // Maximum search/filter radius; PCSS can narrow contacts to half a texel.
         float radiusWorld = std::max(lighting.shadowSoftness, shadowTexelWorld_ * 1.5f);
+        if (shadowMaxFilterTexels_ > 0.0f && radiusWorld > shadowTexelWorld_ * shadowMaxFilterTexels_) {
+            radiusWorld = shadowTexelWorld_ * shadowMaxFilterTexels_;
+            filterCapped = true;
+        }
         // Low (4 fixed taps): a wide radius would show 4 offset copies, keep it around two texels
         if (quality_ == ShadowQuality::Low) radiusWorld = std::min(radiusWorld, shadowTexelWorld_ * 2.0f);
         f.quality[2] = radiusWorld / std::max(shadowExtent_, .01f);
@@ -1225,13 +2088,18 @@ void Renderer3D::uploadFrameUniforms(bool forShadow,CustomSunFrame* snapshot) {
         f.quality[0] = 1.0f;   // one bilinear compare: Adreno 610 at 720p 65 -> 50 ms a frame against 4 taps
     const float tapsOverride = shadowTapOverride();
     if (tapsOverride > 0) f.quality[0] = tapsOverride;   // testing: 1 = one bilinear compare, 4 = fixed 4 taps, 8.75 = fixed 8-tap disk
+    // A capped few-texel radius is covered by 12 taps (rotated under TAA): 24 cost ~4.5 ms at a soil close-up.
+    else if (filterCapped && f.quality[0] > 12.0f) f.quality[0] = 12.0f + (f.quality[0] - std::floor(f.quality[0]));
     f.quality[1] = quality_ == ShadowQuality::Off || forShadow ? 0.0f : lighting.shadowContactHardening ? 2.0f : 1.0f;
+    // A capped radius of a few texels leaves PCSS nothing to vary: skip its 9-tap blocker search
+    // (36 raw depth fetches on a magnified receiver) and filter the fixed disk.
+    if (filterCapped && f.quality[1] > 1.5f) f.quality[1] = 1.0f;
     // Active reflection probes (count 0 while the probes themselves are captured: one bounce, no feedback).
     if (!forShadow && !probeBakePass_) std::memcpy(f.reflectionProbe, probeUniforms_.data(), sizeof f.reflectionProbe);
     {   // far sun cascade: x on, y depth bias, z filter radius (far uv), w normal offset (world)
         std::memcpy(f.sunFarViewProj, farSampleViewProj_.m, sizeof f.sunFarViewProj);
         const bool far = farShadowActive_ && farSampleValid_ && !forShadow && !probeBakePass_ &&
-                         quality_ != ShadowQuality::Off && f.quality[1] > 0.0f;
+                         quality_ != ShadowQuality::Off && quality_ != ShadowQuality::Low && f.quality[1] > 0.0f;
         const float texel = farSampleTexel_, extent = texel * float(std::max(farShadowSize_, 1));
         f.sunFar[0] = far ? 1.0f : 0.0f;
         f.sunFar[1] = 1.5f * texel / farSampleDepthRange_;
@@ -1240,7 +2108,20 @@ void Renderer3D::uploadFrameUniforms(bool forShadow,CustomSunFrame* snapshot) {
     }
     static const bool noSample = [] { const char* e = std::getenv("AIVERSE_SHADOW_SAMPLE"); return e && *e == '0'; }();
     if (noSample) f.quality[1] = 0.0f;   // testing: the shadow pass runs, the lit shaders do not read it
-    dev_->setUniforms(1, &f, sizeof f);
+    bool extended=false;
+    if(!forShadow&&!snapshot&&sunVsmColourResourcesCurrent()){
+        SunVsmExtendedFrameUniforms packet{};
+        packet.base=f;
+        const auto borrowed=currentBorrowedSunVsm();
+        const auto binding=borrowed?borrowed->binding:sunVsmCasterPages_->bindingForFrame(dev_->gpuSubmissionFence());
+        const auto& projection=borrowed?borrowed->projection:sunVsmReceiverFeedback_->projection();
+        if(sunVsmPackSampling(binding,projection,binding.frameFence,
+                              sceneW_,sceneH_,zeroToOne,shadowNormalBiasTexels_,packet.vsm)){
+            if(noSample)packet.vsm.depthRange.w=0;
+            dev_->setUniforms(1,&packet,sizeof packet);extended=true;
+        }else closeSunVsmColour();
+    }
+    if(!extended)dev_->setUniforms(1, &f, sizeof f);
     if(snapshot) {
         static_assert(sizeof f<=4096);
         std::memcpy(snapshot->bytes.data(),&f,sizeof f);
@@ -1527,7 +2408,7 @@ void Renderer3D::renderCurrentFrameReactiveMask(
     PostProcess& post, ObjectMotionHistory& history,
     gfx::TextureHandle sceneDepth, int w, int h) {
     if (!dev_ || !sceneDepth.valid()) return;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     std::uint32_t markupWaterDraws=0;
 #endif
     struct MotionU { float current[16], previous[16], params[4]; };
@@ -1890,7 +2771,7 @@ void Renderer3D::renderCurrentFrameReactiveMask(
         }
 
         // Actual water/transparent immediate mesh submissions. This
-        // includes RTS TerrainRenderer water surfaces, which queue
+        // includes unit TerrainRenderer water surfaces, which queue
         // Renderer3D::drawMesh(water_, ..., waterColor) before render.
         // We reuse exactly the submitted mesh GPU geometry and matrix.
         if (objectMotionReactiveMeshPipeline_.valid()) {
@@ -1913,7 +2794,7 @@ void Renderer3D::renderCurrentFrameReactiveMask(
                 dev_->drawIndexed(ranged?item.waterIndexCount:item.mesh->indexCount,
                                   ranged?item.waterFirstIndex:0);
                 ++objectMotionStats_.reactiveMeshDraws;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
                 if(markupReactiveRequest_.valid()&&(item.flags&kDrawWaterSurface))++markupWaterDraws;
 #endif
             }
@@ -2044,7 +2925,7 @@ void Renderer3D::renderCurrentFrameReactiveMask(
             ++objectMotionStats_.reactiveCallbacks;
         }
         dev_->endPass();
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         if(markupReactiveRequest_.valid()&&w>0&&h>0&&
            markupReactiveRequest_.width==std::uint32_t(w)&&markupReactiveRequest_.height==std::uint32_t(h)) {
             const markup::ReactiveDrawCounts counts{
@@ -2616,12 +3497,14 @@ void Renderer3D::renderObjectMotionVectors(PostProcess& post) {
 }
 
 void Renderer3D::resolvePrisma() {
+    closeSunVsmColour();
     if(dev_)checkGpuDevice(*dev_);
     if (!post_) {
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         markupReactiveRequest_={};
 #endif
         sceneDepthConsumer_={};resolvedDepthSource_={};
+        sunVsmSecondaryFeedback_.reset();sunVsmSecondaryFeedbackPrepared_=false;
         objectMotionStats_ = {};
         objectMotionStats_.reactiveCallbacksDropped =
             static_cast<uint32_t>(motionReactiveDraws_.size());
@@ -2638,6 +3521,25 @@ void Renderer3D::resolvePrisma() {
     const auto displayDepth=resolvedDepthSource_;
     post_ = nullptr;
     dev_->endPass();
+    if(sunVsmFeedbackPrepared_&&sunVsmReceiverFeedback_&&resolvedDepthSource_.valid()){
+        section("shadow.vsmReceiverFeedback");
+        sunVsmReceiverFeedback_->capture(resolvedDepthSource_,viewProj_,camPos_);
+        section("post.motion");
+    }
+    if(sunVsmSecondaryFeedbackPrepared_&&sunVsmSecondaryFeedback_&&resolvedDepthSource_.valid()&&
+       sunVsmSecondaryFeedbackAudience_.layers==visibilityMask_){
+        section("shadow.vsmSecondaryFeedback");
+        sunVsmSecondaryFeedback_->capture(resolvedDepthSource_,viewProj_,camPos_);
+        section("post.motion");
+    }
+    sunVsmSecondaryFeedback_.reset();sunVsmSecondaryFeedbackPrepared_=false;
+    if(localVsmFeedbackPrepared_&&localVsmFeedback_&&resolvedDepthSource_.valid()){
+        section("shadow.localVsmReceiverFeedback");
+        localVsmFeedback_->capture(resolvedDepthSource_,viewProj_);
+        section("post.motion");
+    }
+    localVsmFeedbackPrepared_=false;localVsmGroundPrepared_=false;localVsmFeedbackEpoch_=0;
+    sunVsmFeedbackPrepared_=false;sunVsmFeedbackEpoch_=0;
     auto depthConsumer=std::move(sceneDepthConsumer_);
     sceneDepthConsumer_={};
     if(depthConsumer&&resolvedDepthSource_.valid())depthConsumer(*dev_,resolvedDepthSource_,viewProj_,camPos_);
@@ -2652,7 +3554,7 @@ void Renderer3D::resolvePrisma() {
         !checkedPlan.valid()||(checkedReceiverFrame_.complete()&&checkedReceiverPost_==post&&checkedModelMacroReceiversComplete()));
     checkedReceiverFrame_.clear();checkedReceiverPost_=nullptr;cancelCheckedModelMacroReceivers();
     renderObjectMotionVectors(*post);
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markupReactiveRequest_={};
 #endif
     PostFrame f{viewProj_, camPos_, lighting,
@@ -2837,6 +3739,52 @@ bool Renderer3D::prepareNereidDualReflectionPipeline(gfx::PixelFormat format){
         dev_->warmPipelineColorStatus(nereidDualReflectionPipe_,format)==gfx::Device::PipelineColorWarmStatus::Ready;
     return wanted&&nereidDualReflectionWarm_;
 }
+void Renderer3D::resolveNereidMobilePrograms(gfx::PixelFormat format){
+    if(!nereidMobilePending_&&!nereidLitePending_)return;
+    using S=gfx::Device::PipelineColorWarmStatus;
+    const auto dropLite=[&]{
+        if(mobileLitePipe_.valid())dev_->destroyPipeline(mobileLitePipe_);
+        if(mobileLiteShader_.valid())dev_->destroyShader(mobileLiteShader_);
+        mobileLitePipe_={};mobileLiteShader_={};nereidLitePending_=false;
+    };
+    if(nereidMobilePending_){
+        const S status=dev_->warmPipelineColorStatus(mobileBlendPipe_,format);
+        if(status==S::Pending)return; // draws of a pending program are skipped; the lite check waits too
+        nereidMobilePending_=false;
+        if(status==S::Failed){
+            // Same order as the eager selection: drop the LOD experiments first, then the mobile program.
+            dev_->destroyPipeline(mobileBlendPipe_);dev_->destroyShader(mobileBlendShader_);
+            mobileBlendPipe_={};mobileBlendShader_={};
+            dropLite();
+            if(mobileWaveLod_||mobileOpticsLod_){
+                std::fprintf(stderr,"[nereid] wave/optics LOD program failed to build; using full waves and optics\n");
+                mobileWaveLod_=mobileOpticsLod_=false;
+                const std::string fs=std::string("#define AIVERSE_MOBILE_SINGLE_COMPARE 1\n")+nereidMobileBaseShader_.glslFragment;
+                auto desc=nereidMobileBaseShader_;desc.glslFragment=fs.c_str();
+                desc.requireLinkedProgram=true; // failure path only: one blocking build
+                mobileBlendShader_=dev_->createShader(desc);
+                if(mobileBlendShader_.valid()){
+                    auto mp=nereidMobilePipeDesc_;mp.shader=mobileBlendShader_;
+                    mobileBlendPipe_=dev_->createPipeline(mp);
+                    if(!mobileBlendPipe_.valid()){dev_->destroyShader(mobileBlendShader_);mobileBlendShader_={};}
+                }
+            }
+            if(!mobileBlendPipe_.valid())
+                std::fprintf(stderr,"[nereid] mobile water program failed to build; using the ordinary blend pipeline\n");
+            return;
+        }
+    }
+    if(nereidLitePending_){
+        const S status=dev_->warmPipelineColorStatus(mobileLitePipe_,format);
+        if(status==S::Pending)return;
+        nereidLitePending_=false;
+        if(status==S::Failed){
+            std::fprintf(stderr,"[nereid] mobile lite program failed to build; using the mobile program\n");
+            dropLite();
+        }
+    }
+}
+
 void Renderer3D::prepareRippleAtlas(gfx::PixelFormat targetFormat){
     retireRippleAtlas();
     rippleAtlasStats_={};rippleAtlasStats_.requested=rippleAtlasRequested_;
@@ -3359,7 +4307,7 @@ void Renderer3D::runMacroLocalTiles(const MacroOpaqueTileContext& ctx){
     macroLocalTileStats_.drawAttempts=macro::maxSelectedOpaqueReplayDraws-draws.remainingDraws;
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 void Renderer3D::captureMarkupOpaque(const gfx::PassDesc& mainPass,int w,int h) {
     const auto request=std::exchange(markupOpaqueRequest_,{});
     if(!dev_||!targetRetirement_||!request.epoch||!request.world||
@@ -3465,6 +4413,9 @@ void Renderer3D::captureMarkupOpaque(const gfx::PassDesc& mainPass,int w,int h) 
 #endif
 
 void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
+    // The primary roster is sealed against later auxiliary-pass submissions.
+    closeSunVsmColour();
+    sunVsmCasterCollecting_=false;
     automaticAoCaptureAllowed_=false;
     renderSections_.clear(); sectionName_ = nullptr;
     nereidCaptureControlStats_={};
@@ -3478,6 +4429,47 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     // Synchronize persistent scene staging before any rendering passes.
     // Model shader bindings and GPU culling remain on the legacy path.
     section("scene.prepare");
+    if(sunVsmFeedbackEpoch_ && !sunVsmBorrowRequested_&&!sunVsmAudienceChanged_&&sunVsmAudience_.unrestricted()&&
+       sunVsmAudience_.layers==visibilityMask_&&geometryMainView_ && (hasShadowBounds_||sunVsmSourceBounds_.set) &&
+       quality_==ShadowQuality::High && post && post->active() &&
+       dev_->supportsPersistentDepthAtlas()) {
+        if(!sunVsmReceiverFeedback_) {
+            sunVsmReceiverFeedback_=std::make_shared<SunShadowReceiverFeedback>();
+            sunVsmReceiverFeedback_->initialize(*dev_);
+        }
+        const auto source=sunVsmSourceBounds_.set?sunVsmSourceBounds_:shadowBoundsState();
+        sunVsmFeedbackPrepared_=sunVsmReceiverFeedback_->prepare(lighting.sunDir,
+            {source.lo,source.hi},cam_.target,sunVsmFeedbackEpoch_,sunVsmAudience_);
+    }
+    sunVsmSecondaryFeedbackPrepared_=false;
+    if(sunVsmSecondaryFeedback_&&sunVsmSecondaryFeedbackEpoch_&&!sunVsmCasterRequested_&&
+       !sunVsmFeedbackEpoch_&&geometryMainView_&&!auxiliaryModelPass_&&
+       sunVsmSecondaryFeedbackAudience_.layers==visibilityMask_&&
+       post&&post->active()&&dev_->gpuHealthy()){
+        const auto& b=sunVsmSecondaryFeedbackBounds_;
+        sunVsmSecondaryFeedbackPrepared_=sunVsmSecondaryFeedback_->prepare(lighting.sunDir,
+            {b.lo,b.hi},cam_.target,sunVsmSecondaryFeedbackEpoch_,sunVsmSecondaryFeedbackAudience_);
+    }
+    const bool legacyGround=localVsmCasterRequested_&&!localVsmLumaSources_&&!localVsmSurfaceRequested_;
+    const bool legacyVirtualDirectAllowed=!post||!post->active()||post->allowsLegacyLocalVsmDirect();
+    const bool localOwnerAllowed=localVsmLumaSources_?lights.count()==0:legacyVirtualDirectAllowed;
+    if(localOwnerAllowed&&localVsmFeedbackEpoch_&&geometryMainView_&&!auxiliaryModelPass_&&
+       (localVsmLumaSources_||lights.quality()==LightQuality::High)&&(legacyGround||(post&&post->active()))&&
+       (!localVsmSurfaceRequested_||(lights.count()<=kLocalVsmSurfaceLights&&!lights.staticPointLightsActive()))&&
+       dev_->supportsPersistentDepthAtlas()){
+        if(!localVsmRegistry_)localVsmRegistry_=std::make_shared<VirtualShadowLightRegistry>();
+        const bool registered=localVsmLumaSources_?
+            localVsmRegistry_->prepare(*localVsmLumaSources_,cam_.target,localVsmFeedbackEpoch_,localVsmFaceBudget_):
+            localVsmRegistry_->prepare(lights.submittedLights(),cam_.target,localVsmFeedbackEpoch_,localVsmFaceBudget_);
+        if(registered&&legacyGround)localVsmGroundPrepared_=true;
+        else if(registered){
+            if(!localVsmFeedback_){
+                localVsmFeedback_=std::make_shared<LocalShadowReceiverFeedback>();
+                localVsmFeedback_->initialize(*dev_);
+            }
+            localVsmFeedbackPrepared_=localVsmFeedback_->prepare(localVsmRegistry_->projections());
+        }
+    }
     syncPersistentModels();
     // GPU command generation must complete encoding before render passes.
     // Metal guarantees command order between compute and render encoders.
@@ -3529,10 +4521,20 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     }
     section("shadow.sunFar");
     renderFarSunShadow();
+    if(sunVsmCasterPages_){
+        section("shadow.vsmPages");
+        renderSunVsmCasterPages();
+    }
 
+    if(post&&post->active())post->acceptLocalVsmShadowPacket(*this);
     section("shadow.spot");
     renderSpotShadow();   // High: the main spot light's shadow map (Renderer3DReflect.cpp)
     section("lights.map");
+    // Legacy direct light owner only. Luma's maps belong to its own
+    // sidecar and must not also attenuate or duplicate legacy sources.
+    lights.clearLocalVsmLightMap();
+    if(legacyVirtualDirectAllowed&&localVsmCasterPages_&&!localVsmLumaSources_&&!localVsmSurfaceRequested_&&geometryMainView_&&!auxiliaryModelPass_)
+        lights.acceptLocalVsmLightMap(*localVsmCasterPages_);
     lights.renderMap();
     section("vt.feedback");
 
@@ -3584,6 +4586,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     auto rippleTargetFormat=hdrFrame_?gfx::PixelFormat::RGBA16F:gfx::PixelFormat::RGBA8;
     if(mainPass.colorTarget.valid()&&dev_->textureInfo(mainPass.colorTarget,rippleTargetInfo))
         rippleTargetFormat=rippleTargetInfo.format;
+    resolveNereidMobilePrograms(rippleTargetFormat); // deferred mobile water builds: fall back on failure
     prepareRippleAtlas(rippleTargetFormat); // before any main-view encoder opens
     nereidDualReflectionPipelineReady_=prepareNereidDualReflectionPipeline(rippleTargetFormat);
     macroTemporalTracking_=hdrFrame_&&post_->temporalColorResolve();
@@ -3724,7 +4727,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         tris_.empty()&&lines_.empty()&&planarMirrors_.empty()&&
         macro::temporalReceiverBudget(sw,sh,modelItems_.size());
     bool markupInventory=false;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Refuse when arming the shared receipt could change native HiZ/LOD
     // selection or interfere with another opaque replay consumer.
     markupInventory=markupOpaqueRequest_.epoch&&markupOpaqueRequest_.world&&
@@ -3802,6 +4805,41 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     }
     cpuSection("main.opaqueMeshes");
     if(capture)macroSelectedCommands_.block(macro::SelectedOpaqueBlocker::SceneCapture);
+    // Optional source construction outside the colour encoder; actual
+    // native pipeline selection is checked in the encoder below.
+    gfx::PipelineHandle virtualLit{};
+    if(!capture&&sunVsmColourRequested_&&prepareSunVsmColour(mainPass,sw,sh))
+        virtualLit=sunVsmLitPipeline();
+    // The original light map remains bound for every unsupported receiver.
+    // The alternate shader evaluates ALL submitted lights, not a second
+    // contribution added to the already accumulated map.
+    LocalVsmSurfacePacket surfaceLights;
+    gfx::PipelineHandle surfaceLit{};
+    if(!capture&&legacyVirtualDirectAllowed&&localVsmSurfaceRequested_&&!localVsmLumaSources_&&localVsmCasterPages_&&post_&&post_->active()&&
+       geometryMainView_&&!auxiliaryModelPass_&&!probeBakePass_&&!hwShadowCompare_&&
+       !drawCallDebug_&&!studioDebugMode_&&!sceneSelectionOutline_&&!rippleAtlasBinding_&&
+       !surfaceGBufferRequested_&&!post_->wantsSurfaceGBuffer()&&!post_->wantsSpecularGBuffer()&&
+       !post_->wantsMaterialReceiverPass()&&!post_->wantsSurfaceReceiverPass()&&
+       !post_->temporalShadowResolve()&&!post_->temporalColorResolve()&&
+       !macroSurfaceRayEnabled_&&!macroSelectedCommands_.active()&&!macroOpaqueTilePass_&&
+       !rtReflectionsFrame_&&mainPass.colorTarget.valid()&&mainPass.depthTarget.valid()){
+        gfx::TextureInfo colour{},depth{};
+        if(dev_->textureInfo(mainPass.colorTarget,colour)&&dev_->textureInfo(mainPass.depthTarget,depth)&&
+           colour.sampleCount==1&&depth.sampleCount==1&&depth.format==gfx::PixelFormat::Depth&&
+           colour.width==sw&&colour.height==sh&&depth.width==sw&&depth.height==sh&&
+           (colour.format==gfx::PixelFormat::RGBA8||colour.format==gfx::PixelFormat::RGBA16F)&&
+           lights.buildLocalVsmSurfacePacket(*localVsmCasterPages_,surfaceLights)){
+            surfaceLit=sunVsmColourResourcesCurrent()?sunVsmLitPipeline(true):localVsmSurfaceLitPipeline();
+            // Model admission depends on the packet, not on mesh shader success.
+            if(surfaceLights.valid()){
+                localVsmSurfaceStats_.admitted=true;
+                localVsmSurfaceStats_.bindingFence=surfaceLights.fence;
+                localVsmSurfaceStats_.lights=size_t(surfaceLights.uniforms.info.x);
+                localVsmSurfaceStats_.mapLights=size_t(surfaceLights.uniforms.info.y);
+            }
+        }
+    }
+    const bool surfaceLitCombined=sunVsmColourPass_;
     if (!capture) dev_->beginPass(mainPass);
     dev_->setViewport({0, 0, sw, sh});
     for(uint32_t source=0;source<customOpaque_.size();++source) {
@@ -3825,13 +4863,75 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     bindShadowMap(0);
     lights.bind(2, 1, 2);
     bindTraceTextures();
+    gfx::PipelineHandle opaqueMeshPipe=litPipe_;
     auto drawItem = [&](const DrawItem& it,uint32_t mergedIndexCount=0) {
+        bool virtualReceiver=false,surfaceReceiver=false;
+        // Untagged glossy puddles can also select the water branch in the
+        // ordinary lit shader. Keep them on that established path.
+        const bool combinedSurface=sunVsmColourPass_;
+        if(surfaceLit.valid()&&combinedSurface==surfaceLitCombined&&it.color.w>=.99f&&it.specular<.85f&&
+           !(it.flags&(kDrawWaterSurface|kDrawNereidCascade|kDrawUnlit|kDrawNoReceiveShadow))&&
+           surfaceLights.fence==dev_->gpuSubmissionFence()){
+            if(dev_->setPipelineChecked(surfaceLit)&&(!combinedSurface||bindSunVsmReceiverTextures())){
+                dev_->setUniforms(3,&surfaceLights.uniforms,sizeof(surfaceLights.uniforms));
+                dev_->setTexture(localVsmSurfaceAtlasSlot(combinedSurface),surfaceLights.atlas);
+                dev_->setTexture(localVsmSurfaceTableSlot(combinedSurface),surfaceLights.table);
+                dev_->setTexture(localVsmSurfaceSpotSlot(combinedSurface),surfaceLights.spot);
+                opaqueMeshPipe=surfaceLit;surfaceReceiver=true;virtualReceiver=combinedSurface;
+            }else ++localVsmSurfaceStats_.pipelineFallbacks;
+        }
+        if(surfaceLit.valid()&&!surfaceReceiver){
+            dev_->setPipeline(litPipe_);opaqueMeshPipe=litPipe_;
+        }
+        // The transparent path later owns its own blend pipeline. Never
+        // change it here, and keep water/no-receive/unlit on the legacy PSO.
+        if(!surfaceReceiver&&sunVsmColourPass_&&it.color.w>=.99f){
+            const bool wants=!(it.flags&(kDrawWaterSurface|kDrawNereidCascade|kDrawUnlit|kDrawNoReceiveShadow));
+            if(wants&&virtualLit.valid()&&sunVsmColourResourcesCurrent()){
+                if(opaqueMeshPipe==virtualLit||dev_->setPipelineChecked(virtualLit)){
+                    virtualReceiver=bindSunVsmReceiverTextures();
+                    if(virtualReceiver)opaqueMeshPipe=virtualLit;
+                }
+            }
+            if(!virtualReceiver){
+                if(wants)++sunVsmLightingStats_.pipelineFallbacks;
+                // A failed checked bind may have changed native state even
+                // though it returned false; always restore the ordinary PSO.
+                dev_->setPipeline(litPipe_);opaqueMeshPipe=litPipe_;
+            }
+        }
         if(!bindMeshDrawState(it))return;
         dev_->setVertexBuffer(it.mesh->vb);
         dev_->setIndexBuffer(it.mesh->ib);
         const uint32_t drawCount=mergedIndexCount?mergedIndexCount:
             (it.waterIndexCount?it.waterIndexCount:it.mesh->indexCount);
-        dev_->drawIndexed(drawCount,it.waterFirstIndex);
+        if(surfaceReceiver){
+            if(dev_->drawIndexedChecked(drawCount,it.waterFirstIndex,0,1,true)){
+                ++localVsmSurfaceStats_.meshDraws;
+                if(virtualReceiver)++localVsmSurfaceStats_.combinedMeshDraws;
+            }else{
+                if(!dev_->gpuHealthy())return;
+                ++localVsmSurfaceStats_.pipelineFallbacks;
+                if(virtualReceiver)++sunVsmLightingStats_.pipelineFallbacks;
+                surfaceReceiver=false;virtualReceiver=false;opaqueMeshPipe=litPipe_;
+                if(!dev_->setPipelineChecked(litPipe_))return;
+                dev_->drawIndexed(drawCount,it.waterFirstIndex);
+            }
+        }else if(virtualReceiver){
+            if(!dev_->drawIndexedChecked(drawCount,it.waterFirstIndex,0,1,true)){
+                // Native checked draw refuses before encoding on a healthy
+                // device. Do not retry after device loss.
+                if(!dev_->gpuHealthy())return;
+                ++sunVsmLightingStats_.pipelineFallbacks;
+                virtualReceiver=false;opaqueMeshPipe=litPipe_;
+                if(!dev_->setPipelineChecked(litPipe_))return;
+                dev_->drawIndexed(drawCount,it.waterFirstIndex);
+            }
+        }else dev_->drawIndexed(drawCount,it.waterFirstIndex);
+        if(sunVsmColourPass_&&it.color.w>=.99f){
+            if(virtualReceiver)++sunVsmLightingStats_.meshDraws;
+            else ++sunVsmLightingStats_.conventionalMeshDraws;
+        }
         if(macroSelectedCommands_.active()&&it.color.w>=.99f){
             macro::SelectedOpaqueCommand cmd;
             cmd.kind=macro::SelectedOpaqueKind::Mesh;
@@ -3846,6 +4946,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         profile_.cameraMeshTriangles += uint64_t(drawCount) / 3;
     };
     for (auto& it : items_) if (it.color.w >= 0.99f) drawItem(it);
+    if(opaqueMeshPipe!=litPipe_)dev_->setPipeline(litPipe_);
     // The per-phase profile also includes reflection/SSR replay. Snapshot
     // only the *first* main-camera opaque pass so a triangle is not counted
     // twice when the same visible surface is drawn for another target.
@@ -3860,6 +4961,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     const bool forwardSsrShade = capture && modelReflections() && hdrFrame_ && traceActive();
     section("main.gbufferModels");
     const bool gbufferPass = !forwardSsrShade && beginSurfaceGBufferPass(opaqueColor, opaqueDepth, sw, sh);
+    if(gbufferPass||surfaceGBufferStatus_.requested)closeSunVsmColour();
     if(gbufferPass)macroSelectedCommands_.block(macro::SelectedOpaqueBlocker::SurfaceMrt);
     // First temporal graph route: canonical post owner, CPU-selected
     // rigid graphs only. Native MRT has no direct graph receipt yet;
@@ -3911,7 +5013,23 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         gpuHiZEarly_=gpuHiZ_.early();
         if(gpuHiZEarly_.valid())gpuHiZReplay_.reserve(gpuModelRecords_.size());
     }
-    renderModels(1);
+    {
+        // Restrict the borrow to this synchronous ordinary colour pass.
+        // Auxiliary capture and Hi-Z replays must not inherit it.
+        struct ResetLocalSurface { const LocalVsmSurfacePacket*& packet;
+            ~ResetLocalSurface(){packet=nullptr;}
+        } resetLocalSurface{localVsmSurfaceModelPacket_};
+        if(surfaceLights.valid()&&!gbufferPass&&
+           !surfaceGBufferStatus_.requested&&!hiZPass)
+            localVsmSurfaceModelPacket_=&surfaceLights;
+        const char* prepassEnv=std::getenv("AIVERSE_DEPTH_PREPASS");
+        const bool prepass=prepassEnv&&(prepassEnv[0]=='0'||prepassEnv[0]=='1')?prepassEnv[0]=='1':depthPrepassEnabled_;
+        if(prepass&&geometryMainView_&&!auxiliaryModelPass_){
+            depthPrepass_=true;renderModels(1);depthPrepass_=false;
+            currentPipe_={};lastItem_=nullptr;
+        }
+        renderModels(1);
+    }
     gpuHiZEarly_={};
     if(hiZPass){
         dev_->endPass();
@@ -3992,6 +5110,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
             }
         }
     }
+    closeSunVsmColour();
     macroSurfaceRayMainPass_=false;
     macroReceiverMrtPass_=nullptr;
     const uint32_t opaqueEnd=profile_.triangles[1];
@@ -4039,7 +5158,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         macroSelectedCommands_.block(macro::SelectedOpaqueBlocker::Mirror);
     drawPlanarMirrorSurface();   // opaque: before translucent meshes, so glass in front stays on top
     const bool macroCommandsComplete=macroSelectedCommands_.seal();
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     if(markupInventory&&macroCommandsComplete)captureMarkupOpaque(mainPass,sw,sh);
     markupOpaqueRequest_={};
 #endif
@@ -4204,10 +5323,47 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     };
     const bool liteRoute=mobileLitePipe_.valid()&&mobileSingleCompare()&&!drawCallDebug_&&studioDebugMode_==0;
     const bool liteInterior=!lights.interiorVolumes().empty();
+    // The refraction capture has finished. Requalify the same primary
+    // directional binding for water only; never expose it during replay.
+    gfx::PipelineHandle waterVsmPipe{};
+    if(!forwardSsrShade&&!gbufferPass&&!macroSlabCaptureReady_&&
+       !nereidDualReflectionPipelineReady_&&!rippleAtlasTexture_.valid()&&
+       !mobileSingleCompare()&&sunVsmColourRequested_&&
+       std::any_of(items_.begin(),items_.end(),[](const DrawItem& it){
+           return (it.flags&kDrawWaterSurface)&&it.color.w<.99f&&
+               !(it.flags&(kDrawNoReceiveShadow|kDrawUnlit|kDrawNereidCascade));
+       })&&prepareSunVsmColour(mainPass,sw,sh)){
+        waterVsmPipe=sunVsmLitPipeline(false,true);
+    }
+    closeSunVsmColour();
     const auto encodeWater=[&](const DrawItem& item,uint32_t count,uint32_t sourceRanges) {
         prepareBlend();
         const auto before=drawCalls_;
+        bool encodedVirtual=false;
+        if(waterVsmPipe.valid()&&blendPipe==litBlendPipe_&&
+           !(item.flags&(kDrawNoReceiveShadow|kDrawUnlit|kDrawNereidCascade))){
+            // U1 is extended only for this draw. Preserve the existing
+            // optics textures, current range and all per-water parameters.
+            sunVsmColourPass_=true;
+            const auto seed=ssrFrameSeed_;
+            uploadFrameUniforms(false);ssrFrameSeed_=seed;
+            const uint32_t drawCount=count?count:(item.waterIndexCount?item.waterIndexCount:item.mesh->indexCount);
+            if(sunVsmColourResourcesCurrent()&&dev_->setPipelineChecked(waterVsmPipe)&&
+               bindSunVsmReceiverTextures()&&bindMeshDrawState(item)){
+                dev_->setVertexBuffer(item.mesh->vb);dev_->setIndexBuffer(item.mesh->ib);
+                encodedVirtual=dev_->drawIndexedChecked(drawCount,item.waterFirstIndex,0,1,true);
+            }
+            closeSunVsmColour();
+            if(!dev_->gpuHealthy())return;
+            dev_->setPipeline(blendPipe);boundBlendPipe=blendPipe;
+            uploadFrameUniforms(false);ssrFrameSeed_=seed;
+            if(encodedVirtual){
+                ++sunVsmLightingStats_.waterDraws;++drawCalls_;
+                profile_.cameraMeshTriangles+=uint64_t(drawCount)/3;
+            }else ++sunVsmLightingStats_.pipelineFallbacks;
+        }
         bool lite=false;
+        if(!encodedVirtual){
         if(liteRoute&&blendPipe.id==mobileBlendPipe_.id){
             NereidMobileLitePacket packet;
             packet.markedWater=(item.flags&kDrawWaterSurface)!=0;
@@ -4224,6 +5380,8 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         packLiteRipples_=lite;
         drawItem(item,count);
         packLiteRipples_=false;
+        if(sunVsmColourRequested_&&drawCalls_!=before)++sunVsmLightingStats_.conventionalWaterDraws;
+        }
         if(drawCalls_!=before) {
             nereidCaptureControlStats_.drawn+=sourceRanges;
             ++nereidCaptureControlStats_.encodedDraws;

@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-c",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_(owner_history|terrain_geometry)$\" && bash /tmp/scene-gizmo-ui.sh"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_(owner_history|terrain_geometry)$\" && bash /tmp/scene-gizmo-ui.sh"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-linked-view-gizmos.log.txt",
-  "sha256": "8ffa8ba8c33c1ef95395bf374a5f39b59747c435ed9236a00dcbacaa36bd636b"
+  "sha256": "7ac5135d920e26d309767330f77d36ca465df09e7e7531c40d4b91ec67d0e9dd"
 }

@@ -12,8 +12,8 @@ The actual Metal Studio frame is `docs/devlog/media/2026-11-24-spectrafx-fire-sm
 
 ## Checks actually run
 
-- `cmake --build /Volumes/KINGSTON/AIVERSE-builds/spectrafx-volumetric-scene --target aiverse_studio -j 4`: PASS including final native Studio link.
-- `ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/spectrafx-volumetric-scene --output-on-failure -R '^(studio_spectrafx_preview|studio_spectrafx_fire_smoke|vfx_graph_runtime)$'`: PASS 3/3 after the shader and asset changes. The final stronger fire/smoke pixel assertion was then rebuilt and its dedicated Metal test rerun: PASS 1/1.
+- `cmake --build $BUILD_VOLUME/AIVERSE-builds/spectrafx-volumetric-scene --target aiverse_studio -j 4`: PASS including final native Studio link.
+- `ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/spectrafx-volumetric-scene --output-on-failure -R '^(studio_spectrafx_preview|studio_spectrafx_fire_smoke|vfx_graph_runtime)$'`: PASS 3/3 after the shader and asset changes. The final stronger fire/smoke pixel assertion was then rebuilt and its dedicated Metal test rerun: PASS 1/1.
 - `npm run typecheck && npm run build` in `apps/studio-web`: PASS.
 - Extracted the actual shared GLSL render body and compiled it with `glslangValidator -V -S comp`: PASS, SPIR-V emitted. No Vulkan device rendering claim.
 - `/usr/local/bin/python3.12 tools/site/build.py check`: 51 entries, 0 errors.

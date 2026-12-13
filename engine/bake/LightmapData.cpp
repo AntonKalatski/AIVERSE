@@ -1,4 +1,5 @@
 #include "LightmapData.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -28,11 +29,8 @@ bool parseBakedMode(const std::string& s, BakedMode& out) {
     return true;
 }
 
-uint64_t fnv1a(const void* data, size_t n, uint64_t h) {
-    const auto* b = static_cast<const uint8_t*>(data);
-    for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ull; }
-    return h;
-}
+// FNV-1a with this file's historical basis (one digit short of the standard offset): baked keys stay stable.
+uint64_t fnv1a(const void* data, size_t n, uint64_t h) { return fnv1a64(static_cast<const uint8_t*>(data), n, h); }
 
 uint64_t lightmapRegionKey(const std::string& modelPath, int node, const mat4& world) {
     uint64_t h = fnv1a(modelPath.data(), modelPath.size());

@@ -1,6 +1,7 @@
 // VIVID versioned, non-destructive facial LOD surface mapping sidecar.
 #pragma once
 #include "MorphLodSurface.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/data/Json.h"
 #include <cmath>
 #include <cstdint>
@@ -26,13 +27,8 @@ struct MorphLodMapping {
                                    std::span<const std::uint32_t> indices) {
         if(points.empty()||indices.empty()||indices.size()%3)
             throw std::invalid_argument("VIVID LOD mapping: invalid source fingerprint input");
-        std::uint64_t hash=14695981039346656037ull;
-        auto add=[&](std::uint32_t value) {
-            for(int i=0;i<4;++i) {
-                hash^=(value>>(8*i))&0xffu;
-                hash*=1099511628211ull;
-            }
-        };
+        std::uint64_t hash=kFnv64Offset;
+        auto add=[&](std::uint32_t value) { hash=fnv1a64Le(hash,value,4); };
         add(std::uint32_t(points.size()));
         add(std::uint32_t(indices.size()));
         for(const auto& p:points) {

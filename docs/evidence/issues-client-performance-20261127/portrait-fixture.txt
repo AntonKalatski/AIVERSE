@@ -1,1 +1,1 @@
-/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/portrait-perf-n08idg5s
+$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/portrait-perf-n08idg5s

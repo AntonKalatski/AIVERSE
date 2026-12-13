@@ -1,0 +1,11 @@
+{
+  "sha": "c71bffc085d155abbd86304082d9f0f4412ed00c",
+  "argv": [
+    "sh",
+    "-c",
+    "d=$(mktemp -d) && g++ -std=c++20 -O1 -I. apps/studio-native/tests/StudioPanelInputTests.cpp engine/data/Json.cpp engine/core/Fixed.cpp apps/editor/EditorSpeech.cpp -o \"$d/studio_panel_input\" && \"$d/studio_panel_input\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-sculpt-s2-panel-input-c71bffc0.log.txt",
+  "sha256": "5664d782694a1f9d8bd1996461bbcfff62bdd9d1b30655596e4e8e2fca5388b0"
+}

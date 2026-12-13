@@ -256,11 +256,11 @@ conflicts prevent composition. Fences cover compute and graphics texture readers
 Validated BVH before upload and checked actual dispatch encoding. HDR composition
 uses premultiplied RGB/zero alpha, because generic Additive uses source alpha.
 
-Build aiverse_hdr_scene/aiverse_hdr_gl on KINGSTON: PASS. Initial compilation
+Build aiverse_hdr_scene/aiverse_hdr_gl on BUILD_VOLUME: PASS. Initial compilation
 failed missing GiGpuBvhMetalShader, nested default initialization and assigning
 C arrays; fixed. First actual pixel run found black output from alpha-zero
-Additive: fixed and retested. Stage21 logs under KINGSTON build logs directory.
-run-tests.sh --no-build --build-dir /Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_(luma|graph_gi|dynamic_gi|terrain_gi|compute_gi)':
+Additive: fixed and retested. Stage21 logs under BUILD_VOLUME build logs directory.
+run-tests.sh --no-build --build-dir $BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_(luma|graph_gi|dynamic_gi|terrain_gi|compute_gi)':
 11/11 PASS, report 20261120-150547-51961. Luma nine analytic RGB cases passed:
 128 sources/cluster overflow, off, deletion, metallic diffuse suppression, legacy
 conflict, dielectric GGX, actual BVH shadow, geometry restoration, metallic GGX.
@@ -273,7 +273,7 @@ Read docs/luma-native-lighting.md for host contract. Busy changed views can miss
 Luma contribution; native host must address this before continuous lighting claims.
 Luma host/editor adoption, animation GI, ICB GI, Release and platform acceptance
 remain. Next: native Luma host/source ownership, followed by the remaining user
-scope. Do not stop after this intermediate stage. All builds on KINGSTON.
+scope. Do not stop after this intermediate stage. All builds on BUILD_VOLUME.
 
 
 ## 2026-11-20 native Luma host
@@ -288,20 +288,20 @@ geometry captured before upload. Native host synchronizes previously committed
 GPU work so moving cameras never silently omit Luma. Each view requires actual
 composition or reports failure. Synchronization cost is included, not a speedup.
 
-Built aiverse_renderbench/aiverse_renderbench_gl on KINGSTON, PASS.
-run-tests.sh --no-build --build-dir /Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_(luma_host|native_host)':
+Built aiverse_renderbench/aiverse_renderbench_gl on BUILD_VOLUME, PASS.
+run-tests.sh --no-build --build-dir $BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_(luma_host|native_host)':
 4/4 PASS, report 20261120-150855-58200. Real glTF, source on/off, moving camera,
 legacy conflict rejection, Metal GPU and desktop GL fallback; existing GI host
 regression PASS. git diff --check PASS. No CI/push.
 
-Release arm64 configured successfully in KINGSTON root/release-arm64; first
+Release arm64 configured successfully in BUILD_VOLUME root/release-arm64; first
 renderbench/hdr_scene build RUNNING, not yet validated. Native session72016,
 logs/release-arm64-build.log. Preserve this build; do not spawn a duplicate.
 No editor/client/mobile/Vulkan hardware or production performance PASS implied.
 Current static native host excludes animated casters; next stage: generic
 animated pose geometry snapshots and automatic host publication. Then editor
 settings/UI, ICB and remaining platform/performance gates. User asked finish ALL,
-not just this stage; continue. All build/temp/artifacts on KINGSTON.
+not just this stage; continue. All build/temp/artifacts on BUILD_VOLUME.
 
 
 ## 2026-11-20 animated native Luma/GI host
@@ -319,8 +319,8 @@ lightingCadence, lightingGeometryRevision, lightingSnapshotTriangles. Existing
 submitted-frame measurements exclude convergence-only attempts. Save format
 unchanged except additive report fields; existing static scenes unchanged.
 
-KINGSTON build both renderbenches PASS. run-tests.sh --no-build --build-dir
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter
+BUILD_VOLUME build both renderbenches PASS. run-tests.sh --no-build --build-dir
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter
 '^lighting_(animated_host|native_host|luma_host)': 6/6 PASS, report
 20261120-151917-68506. Real animated glTF caster blocks/restores Luma and CPU/GPU
 GI advances revisions for live poses; desktop GL fallback/native regression PASS.
@@ -344,7 +344,7 @@ validate before mutation, participate in Save/Undo/Redo. Typed bridge controls
 use Studio UI v1. Existing maps default off/legacy; additive optional root
 renderLighting block, no gameplay authority or GPU state serialized.
 
-Actual checks with TMPDIR/build/bundle/logs on KINGSTON:
+Actual checks with TMPDIR/build/bundle/logs on BUILD_VOLUME:
 - cmake configure and build aiverse_studio + aiverse_studio_render_lighting_tests PASS.
 - ctest -R '^studio_render_lighting$' PASS: real RTS/FPS invalid-patch atomicity,
   undo/redo/save/reopen/disk serialization. Initial fixtures lacked RTS types,
@@ -375,7 +375,7 @@ assets/animation). Direct capacity fallback is explicit, forced GPU GI rejects.
 Authored source adapter optional limit avoids truncating Luma to legacy1024;
 standard LightSystem capacity unchanged. No ECS authority or save ABI changes.
 
-All builds, temp, captures and logs under KINGSTON lighting-completion-20261120.
+All builds, temp, captures and logs under BUILD_VOLUME lighting-completion-20261120.
 - Debug aiverse_studio, aiverse_renderbench/gl, aiverse_studio_metal_lighting_tests
   and authored-light test build PASS. Initial pointer API and test entrypoint
   compile/link errors fixed (Model*, aiverseMain).
@@ -411,10 +411,10 @@ baked-GI eligibility checks remain. Ordinary PBR/graph sampler ABI unchanged.
 All experimental ICB flags stay OFF by default. No performance claim or general
 Metal ICB production acceptance implied by this lighting fixture.
 
-Actual validation on KINGSTON:
+Actual validation on BUILD_VOLUME:
 - Debug aiverse_hdr_scene/gl built PASS (initial test used wrong ModelDraw field
   transform; corrected to world).
-- run-tests --no-build --build-dir <KINGSTON>/lighting-completion-20261120/build
+- run-tests --no-build --build-dir <BUILD_VOLUME>/lighting-completion-20261120/build
   --filter '^lighting_(icb.*|dynamic_gi_gpu|dynamic_gi_gl|compute_gi_gpu|graph_gi_gpu|graph_gi_gl|terrain_gi_gpu|terrain_gi_gl|luma_gpu)$':
   10/10 PASS, report20261120-154538-96530.
 - Both new ICB tests assert actual gpuEncodedSubmissions>0 and commands>=2,
@@ -441,7 +441,7 @@ Release arm64 OFF/ON/OFF lighting acceptance runner and updated lighting docs
 and AGENTS checkpoint. No save-format or public rendering API changes.
 
 All builds, dependencies, temporary data and logs reside at
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120.
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120.
 Actual checks:
 - Release arm64 aiverse_renderbench, aiverse_hdr_scene, aiverse_studio,
   aiverse_studio_metal_lighting_tests and aiverse_client builds PASS.
@@ -484,7 +484,7 @@ bounds, excludes the RTS grid, and reports material preview GI as off.
 RTS behavior and renderLighting v1 save/public API remain unchanged.
 No full game-asset parity is claimed for this terrain/proxy preview.
 
-Actually executed, all artifacts/builds on KINGSTON under
+Actually executed, all artifacts/builds on BUILD_VOLUME under
 AIVERSE/Builds/.temp/lighting-completion-20261120:
 - Debug aiverse_studio + aiverse_studio_metal_lighting_tests build PASS.
 - Debug studio_metal_lighting/render_lighting/authored_lights/document_visuals:
@@ -517,7 +517,7 @@ See docs/lighting-acceptance-2026-11-20.md for the complete delivered scope,
 exact build/test evidence, timing tables, artifact locations and remaining
 external acceptance. No renderer/public API/save changes in this stage.
 
-Actually executed on KINGSTON:
+Actually executed on BUILD_VOLUME:
 - tools/renderbench/lighting_release_acceptance.py --binary
   <root>/release-arm64/aiverse_renderbench --scene
   <root>/build/sponza-dynamic-gi/scene-on.json --output
@@ -527,7 +527,7 @@ Actually executed on KINGSTON:
 - Same runner --scene <root>/release-luma-720p.json --feature luma --output
   <root>/release-luma-aba: PASS, 128-source GPU Luma, 720p, three complete
   120-frame reports. A four-triangle fixture, not a production scene.
-- root=/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120.
+- root=$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120.
   Logs stage31-sponza-aba.log and stage31-luma-aba.log, summary.json and
   measurement-context.json in each output directory.
 - A concurrent lens-completion build was detected during measurements. Left
@@ -553,7 +553,7 @@ CPU/GPU measurements before production defaults. No merge/push requested.
 Evidence update commit: ad6ba1e9d2819d27b9040ba15ed790e0bb7bd3a7.
 No code/API/save-format changes. Existing Release arm64 app from Stage30 used.
 
-User confirmed Mac unlocked. CUA successfully opened the KINGSTON Release
+User confirmed Mac unlocked. CUA successfully opened the BUILD_VOLUME Release
 AiverseStudioHTML5.app and native system Open Project dialog. Opened isolated
 build/apps/studio-native/render-lighting-fixture/templates/rts fixture. No user
 production project edited. Browser native pipe remains unavailable, but native
@@ -599,7 +599,7 @@ inspector, viewport selection, transform, history and persistence. Legacy adapte
 must retain one canonical owner and cannot be described as a completed migration
 merely because they display hierarchy rows. Presentation stays outside authority.
 
-Same block inserted into /Users/aleksandrfeer/Projects/AIVERSE/AGENTS.md for agents
+Same block inserted into $HOME/Projects/AIVERSE/AGENTS.md for agents
 working in the main workspace; existing additional instructions preserved. Root
 copy deliberately left uncommitted on its unrelated branch. Lighting branch copy
 committed here. No renderer/save format changes; tests NOT RUN (instructions only).
@@ -636,8 +636,8 @@ Compatibility and ownership:
 - Global all-object mandate committed in Stage33 and copied to root AGENTS.md;
   root copy remains uncommitted on its unrelated branch, other changes preserved.
 
-Actually executed (all builds/temp/artifacts on KINGSTON root
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120):
+Actually executed (all builds/temp/artifacts on BUILD_VOLUME root
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120):
 - Debug and Release arm64 aiverse_studio, aiverse_studio_render_lighting_tests,
   aiverse_studio_metal_lighting_tests builds PASS. Final component changes rebuilt
   Studio/session/render-lighting targets. Legacy aiverse_editor final build PASS.
@@ -666,7 +666,7 @@ Actual CUA Release WKWebView verification on unlocked Mac:
 - Component Light intensity 7→6 and Transform X 4→6 edited successfully; Undo
   restored X4, Redo restored X6; Save disabled after native commit. Native
   viewport source moved and lighting followed. Disk JSON confirmed X6/intensity6
-  with unchanged entityId. Fixture remains saved on KINGSTON, no user map edited.
+  with unchanged entityId. Fixture remains saved on BUILD_VOLUME, no user map edited.
 - Actual screenshots inspected in CUA conversation, not exported files.
 
 Limits: this is the authoring document compatibility adapter, not a claim that
@@ -698,8 +698,8 @@ No new renderer behavior, GPU flags or simulation components. Sources are
 apps/editor/core/SceneEntityOps.h, LightOps registration and tools/mcp/main.cpp
 server instructions. Generic component attach/remove is still not implemented.
 
-Actually executed, all artifacts/builds/temp on KINGSTON under
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120:
+Actually executed, all artifacts/builds/temp on BUILD_VOLUME under
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120:
 - Debug aiversemcp, aiverse_studio_render_lighting_tests and aiverse_editor
   built PASS (stage35-validated-build.log, stage35-editor-build.log).
 - python3 tests/editor/scene_entity_mcp.py --binary <root>/build/aiversemcp
@@ -747,7 +747,7 @@ This is an opt-in extension of the existing PRISMA fog pass, not a new owner.
 bounded sun self-shadowing in the existing PRISMA pass. PASS 7 targeted CTests,
 Metal/GL fixtures and GLSL/MSL compilers. Full details and failures/limits:
 [fog billows handoff](prisma-stage-fog-billows-2026-11-20.md).
-User requires **all further builds on KINGSTON**, including compiler temp/cache;
+User requires **all further builds on BUILD_VOLUME**, including compiler temp/cache;
 use the paths/env recorded there. No new CI/full-suite/backend parity claim.
 
 

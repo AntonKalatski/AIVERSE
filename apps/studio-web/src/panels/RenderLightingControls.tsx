@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { invoke, nativeConnected, onNativeEvent } from '../bridge';
 import { StudioSection, StudioField, StudioSelect, StudioInput, StudioAlert } from '../ui';
-import type { RenderLightingSettings, RenderLightingPatch, HybridAoSceneSettings } from '../types';
+import type { RenderLightingSettings, RenderLightingPatch, HybridAoSceneSettings, LocalShadowSettings } from '../types';
 import { hybridAoEdit } from './hybridAoPatch';
 
 export default function RenderLightingControls({ projectPath }: { projectPath: string }) {
@@ -32,6 +32,8 @@ export default function RenderLightingControls({ projectPath }: { projectPath: s
     finally { setBusy(false); }
   };
   const ao = settings?.hybridAo;
+  const shadows = settings?.localShadows;
+  const updateShadows = (patch: Partial<LocalShadowSettings>) => void update({localShadows:patch});
   const updateAo = (patch: Partial<HybridAoSceneSettings>) => {
     if (ao) void update(hybridAoEdit(patch));
   };
@@ -68,6 +70,39 @@ export default function RenderLightingControls({ projectPath }: { projectPath: s
               if (Number.isFinite(value) && value !== settings[key]) void update({ [key]: value });
             }} onKeyDown={event => { if(event.key === 'Enter') event.currentTarget.blur(); }}/>
         </StudioField>)}
+      {shadows && <StudioSection title="Luma local shadows">
+        <StudioField label="Default shadow mode" htmlFor="local-shadow-mode">
+          <StudioSelect id="local-shadow-mode" value={shadows.mode} disabled={busy || settings.direct!=='luma'}
+            onChange={event=>updateShadows({mode:event.target.value as LocalShadowSettings['mode']})}>
+            <option value="rayTraced">Ray traced (default)</option><option value="auto">Auto</option>
+            <option value="hybrid">Hybrid VSM / BVH</option><option value="vsm">VSM with BVH fallback</option>
+            <option value="off">Off</option>
+          </StudioSelect>
+        </StudioField>
+        {settings.direct==='luma' && <>
+          <StudioAlert>Experimental: only a complete matching opaque preview caster domain can use virtual maps. Other scenes and missing pages keep BVH shadows. Individual lights can override the default.</StudioAlert>
+          <StudioField label="Caster coverage" htmlFor="local-shadow-certified">
+            <StudioSelect id="local-shadow-certified" value={shadows.certified?'yes':'no'} disabled={busy || settings.direct!=='luma'}
+              onChange={event=>updateShadows({certified:event.target.value==='yes'})}>
+              <option value="no">Not certified (ray fallback)</option>
+              <option value="yes">Author certifies matching raster and BVH domains</option>
+            </StudioSelect>
+          </StudioField>
+          <StudioField label="GPU shadow counters (debug)" htmlFor="local-shadow-diagnostics">
+            <StudioSelect id="local-shadow-diagnostics" value={shadows.diagnostics?'on':'off'} disabled={busy || settings.direct!=='luma'}
+              onChange={event=>updateShadows({diagnostics:event.target.value==='on'})}>
+              <option value="off">Off (normal rendering)</option><option value="on">On (atomic instrumentation)</option>
+            </StudioSelect>
+          </StudioField>
+          {([['faceBudget','Projection faces',1,16],['pageJobs','Page jobs per frame',0,32]] as const).map(([key,label,min,max])=>
+            <StudioField key={key} label={label} htmlFor={'local-shadow-'+key}>
+              <StudioInput key={String(shadows[key])} id={'local-shadow-'+key} type="number" defaultValue={shadows[key]}
+                min={min} max={max} step={1} disabled={busy || settings.direct!=='luma'}
+                onBlur={event=>{const n=event.target.valueAsNumber;if(Number.isInteger(n)&&n>=min&&n<=max&&n!==shadows[key])updateShadows({[key]:n});}}
+                onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/>
+            </StudioField>)}
+        </>}
+      </StudioSection>}
       {ao && <StudioSection title="LumaWeave Hybrid AO">
         <StudioField label="Tracing" htmlFor="hybrid-ao-mode">
           <StudioSelect id="hybrid-ao-mode" value={ao.mode} disabled={busy}

@@ -5,6 +5,7 @@
 //   U0:     vec4 target (x = width, y = height in pixels)
 //   tex0:   RGBA image (straight alpha)
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 namespace aiverse::splash::shaders {
 
@@ -29,7 +30,7 @@ out vec4 o_color;
 void main() { o_color = texture(tex0, v_uv) * v_col; }
 )";
 
-inline const char* kSplashMSL = R"(
+inline const char* kSplashMSL = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 { float4 target; };
@@ -43,6 +44,6 @@ vertex VOut vs_main(VIn in [[stage_in]], constant U0& u [[buffer(1)]]) {
 fragment float4 fs_main(VOut in [[stage_in]], texture2d<float> tex0 [[texture(0)]], sampler s0 [[sampler(0)]]) {
     return tex0.sample(s0, in.uv) * in.col;
 }
-)";
+)");
 
 } // namespace aiverse::splash::shaders

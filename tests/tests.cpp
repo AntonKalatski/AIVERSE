@@ -47,7 +47,7 @@ extern "C" {
 #include "../engine/roads/RoadNet.h"   // agent-roads
 #include "engine/game/ScriptIeee.h"
 #include "engine/game/Tiles.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include <algorithm>
 
 
@@ -104,6 +104,30 @@ TEST(fixed_parse_is_float_free) {
     CHECK(Fixed::parse("-0.25", &ok) == Fixed::fromRatio(-1, 4) && ok);
     CHECK(Fixed::parse("42", &ok) == Fixed::fromInt(42) && ok);
     Fixed::parse("1e5", &ok); CHECK(!ok);
+}
+
+TEST(fixed_parse_range) {
+    // The integer part has 47 bits: the largest values still parse exactly.
+    bool ok = false;
+    CHECK(Fixed::parse("140737488355327", &ok).raw == (INT64_MAX >> 16) << 16 && ok);
+    CHECK(Fixed::parse("-140737488355327", &ok).raw == -((INT64_MAX >> 16) << 16) && ok);
+    CHECK(Fixed::parse("140737488355327.99999", &ok).raw == INT64_MAX && ok);
+    CHECK(Fixed::parse("0.0000001", &ok).raw == 0 && ok);
+    CHECK(Fixed::parse("1.99999999999", &ok).raw == 2 * Fixed::kOne && ok);
+    CHECK(Fixed::parse("-3.0000076", &ok).raw == -(3 * Fixed::kOne) && ok);
+    // Out of range: rejected (callers turn !ok into their own error), never wrapped.
+    for (const char* big : {"12345678901234567890", "140737488355328", "140737488355328.", "-140737488355328",
+                            "140737488355327.9999924", "99999999999999999999999999999.5"}) {
+        ok = true;
+        const Fixed f = Fixed::parse(big, &ok);
+        CHECK(!ok && (f.raw == INT64_MAX || f.raw == -INT64_MAX));
+    }
+    bool threw = false;
+    try { (void)Json::parse("[12345678901234567890]")[0].integer(); } catch (const JsonError&) { threw = true; }
+    CHECK(threw);
+    threw = false;
+    try { (void)Json::parse(R"({"": 140737488355328})")[""].fx(); } catch (const JsonError&) { threw = true; }
+    CHECK(threw);
 }
 
 TEST(fixed_sqrt) {
@@ -176,6 +200,16 @@ TEST(json_parse) {
     CHECK(threw);
 }
 
+TEST(json_unicode_escape) {
+    CHECK(Json::parse(R"("Aé€€")").str() == "A\xC3\xA9\xE2\x82\xAC\xE2\x82\xAC");
+    // Every \u escape needs exactly four hex digits; anything else is a JsonError, never another exception.
+    for (const char* bad : {R"("\u;000)", R"("\u;000")", R"("\u1;00")", R"("\u 041")", R"("\u+041")", R"("\u0x41")", R"("\u12")"}) {
+        bool threw = false;
+        try { Json::parse(bad); } catch (const JsonError&) { threw = true; }
+        CHECK(threw);
+    }
+}
+
 // ---------------- Commands / replays ----------------
 TEST(command_serialization_roundtrip) {
     Command c;
@@ -202,6 +236,15 @@ TEST(aiverse_rules_load) {
     bool threw = false;
     try { game::loadRules(Json::parse(R"({"types":{"a":{"produces":["nope"]}}})")); } catch (const std::exception&) { threw = true; }
     CHECK(threw);
+    // module blocks: null is no block; anything else that is not an object (e.g. the JSON stored as a string) is an error
+    for (const char* block : {"encounters", "topDown", "arsenal", "careers", "commerce"}) {
+        game::loadRules(Json::parse(std::string(R"({"types": {"u": {"health": {"max": 10}}}, ")") + block + R"(": null})"));
+        for (const char* bad : {R"("{\"bosses\": {}}")", "false", "[]", "3"}) {
+            std::string what;
+            try { game::loadRules(Json::parse(std::string(R"({"types": {"u": {"health": {"max": 10}}}, ")") + block + "\": " + bad + "}")); } catch (const std::exception& e) { what = e.what(); }
+            CHECK(what == std::string(block) + ": expected an object");
+        }
+    }
 }
 
 TEST(aiverse_pathfinding_avoids_water) {
@@ -214,6 +257,67 @@ TEST(aiverse_pathfinding_avoids_water) {
     bool usedGap = false;
     for (auto& p : path) if (p.z.floorInt() >= 8) usedGap = true;
     CHECK(usedGap);
+}
+
+// The map grid's path request queue (NAV PathRequestQueue): completions in priority order within the per-tick
+// budget, aging, repeats from the cache, and every completion equal to a direct findPath at that tick (also after
+// a block drops the cache). Flat small, flat HPA* (>= 256 cells wide) maps.
+TEST(map_path_requests) {
+    for (int big = 0; big < 2; ++big) {
+        game::MapGrid g;
+        const int W = big ? 260 : 64, H = big ? 120 : 48;
+        g.init(W, H);
+        uint32_t s = 77u + uint32_t(big);
+        auto rnd = [&](uint32_t n) { s = s * 1664525u + 1013904223u; return (s >> 8) % n; };
+        for (int k = 0; k < W * H / 40; ++k) g.flags[size_t(g.index(int(rnd(uint32_t(W))), int(rnd(uint32_t(H)))))] = game::kCellWater;
+        for (int x = 4; x < W - 4; ++x) if (x % 23) g.flags[size_t(g.index(x, H / 2))] = game::kCellWater;
+        const uint32_t budget = 150;
+        g.pathRequests().configure({budget, 4, 64, 2});
+        struct Q { Vec3 a, b; int32_t pr; bool soft; int clear; };
+        std::vector<Q> qs;
+        for (int k = 0; k < 30; ++k) {
+            const Vec3 a = g.cellCenter(int(rnd(uint32_t(W))), int(rnd(uint32_t(H)))), b = g.cellCenter(int(rnd(uint32_t(W))), int(rnd(uint32_t(H))));
+            qs.push_back({a, b, int32_t(rnd(3)), k % 9 == 4, k % 3});
+            if (k % 5 == 2) qs.push_back({a, b, int32_t(rnd(3)), false, k % 3});   // repeat of the same request
+        }
+        std::map<uint32_t, size_t> idOf;
+        for (size_t i = 0; i < qs.size(); ++i) idOf[g.requestPath(qs[i].a, qs[i].b, game::kLayerGround, qs[i].pr, 0, 40000, qs[i].clear, qs[i].soft)] = i;
+        size_t done = 0, cached = 0, blocked = 0, spread = 0, running = 0;
+        for (uint64_t tick = 1; done < qs.size() && tick < 5000; ++tick) {
+            if (tick == 4) { g.block(W / 2 - 3, H / 2 - 6, 6, 12, 1); ++blocked; }
+            const auto out = g.servePathRequests(tick);
+            for (const auto& [id, i] : idOf) running += g.pathRequests().status(id) == nav::PathRequestStatus::Running;
+            for (const auto& c : out) {
+                const auto& q = qs[idOf.at(c.id)];
+                std::vector<Vec3> want;
+                const bool found = g.findPath(q.a, q.b, game::kLayerGround, want, 40000, q.clear, q.soft);
+                CHECK(c.found == found && c.result == want);
+                cached += c.cached;
+                spread += c.work > budget && !q.soft;   // a search spread over several ticks
+                CHECK(!(c.cached && q.soft));
+                CHECK(g.pathRequests().status(c.id) == nav::PathRequestStatus::Unknown);
+            }
+            done += out.size();
+        }
+        CHECK(done == qs.size() && g.pathRequests().pending() == 0 && g.pathRequests().active() == 0);
+        CHECK(cached > 0 && blocked == 1 && spread > 0 && running > 0);
+        // priority order within a tick and aging across ticks (one search in flight, unlimited budget)
+        g.pathRequests().configure({1u << 30, 2, 0, 1});
+        const uint32_t lo = g.requestPath(qs[0].a, qs[0].b, game::kLayerGround, 0, 1000);
+        const uint32_t hi = g.requestPath(qs[1].a, qs[1].b, game::kLayerGround, 1, 1000);
+        auto first = g.servePathRequests(1000);
+        CHECK(first.size() == 2 && first[0].id == hi && first[1].id == lo);
+        const uint32_t young = g.requestPath(qs[2].a, qs[2].b, game::kLayerGround, 1, 1004);
+        const uint32_t old = g.requestPath(qs[3].a, qs[3].b, game::kLayerGround, 0, 1000);   // 0 + 4 / 2 = 2 > 1
+        auto second = g.servePathRequests(1004);
+        CHECK(second.size() == 2 && second[0].id == old && second[1].id == young);
+        // cancel a running search
+        g.pathRequests().configure({5, 2, 0, 1});
+        const uint32_t far = g.requestPath(g.cellCenter(1, 1), g.cellCenter(W - 2, H - 2), game::kLayerGround, 0, 2000);
+        g.servePathRequests(2000);
+        CHECK(g.pathRequests().status(far) == nav::PathRequestStatus::Running);
+        CHECK(g.pathRequests().cancel(far) && g.pathRequests().status(far) == nav::PathRequestStatus::Unknown);
+    }
 }
 
 TEST(aiverse_train_and_gather) {
@@ -969,6 +1073,63 @@ TEST(pack_rejects_corruption) {
     CHECK(p && !p->read("data.json", out));                         // zstd checksum catches it
 }
 
+// Sizes from the header and TOC are checked against what the zstd bytes can decode to before
+// anything is allocated (fuzzing found 1.5 GiB and 1 TiB allocations from 400-byte packs).
+TEST(pack_rejects_sizes_its_data_cannot_hold) {
+    using namespace aiverse::pack;
+    auto put64 = [](std::string& s, size_t at, uint64_t v) { for (int i = 0; i < 8; ++i) s[at + i] = char(uint8_t(v >> (8 * i))); };
+    auto get64 = [](const std::string& s, size_t at) { uint64_t v = 0; for (int i = 7; i >= 0; --i) v = v << 8 | uint8_t(s[at + i]); return v; };
+    std::string err;
+
+    // Header claims a 1.5 GiB raw TOC for a zstd TOC of a few hundred bytes.
+    PackWriter many;
+    for (int i = 0; i < 20; ++i) many.addData("units/unit" + std::to_string(i) + ".json", std::string(100, char('a' + i)));
+    std::string toc;
+    CHECK(many.writeToString(toc, WriteOptions{}));
+    CHECK(uint8_t(toc[8]) & kFlagTocZstd);
+    put64(toc, 32, 0x5e0000c7);
+    CHECK(!openPackBytes(toc, &err) && err == "corrupt TOC size");
+
+    // A zstd entry claims a 1 TiB raw size; the TOC hash is fixed up so only the size is wrong.
+    PackWriter one;
+    one.addData("data.json", std::string(20000, 'x'));
+    std::string entry;
+    CHECK(one.writeToString(entry, WriteOptions{}));
+    CHECK(!(uint8_t(entry[8]) & kFlagTocZstd));
+    const size_t tocOff = size_t(get64(entry, 16)), tocRaw = size_t(get64(entry, 32));
+    CHECK(uint8_t(entry[tocOff + 38]) == uint8_t(Codec::Zstd));
+    put64(entry, tocOff + 16, uint64_t(1) << 40);
+    put64(entry, 40, hashBytes(entry.data() + tocOff, tocRaw));
+    CHECK(!openPackBytes(entry, &err) && err == "corrupt entry size");
+
+    // Real data near zstd's best ratio still opens and reads.
+    PackWriter zeros;
+    const std::string big(size_t(16) << 20, '\0');
+    zeros.addData("zeros.bin", big);
+    std::string good;
+    CHECK(zeros.writeToString(good, WriteOptions{}));
+    auto p = openPackBytes(good, &err);
+    std::string out;
+    CHECK(p && p->find("zeros.bin")->codec == Codec::Zstd && p->read("zeros.bin", out, true) && out == big);
+}
+
+// A v2 chunk table offset near 2^64 must not wrap the bounds check. The TOC holds no entries,
+// 3 zero bytes and 255 valid chunk records, so a wrapped check that reads the chunk count from
+// the byte before the TOC buffer would accept the pack instead of failing.
+TEST(pack_v2_chunk_table_offset_cannot_wrap) {
+    using namespace aiverse::pack;
+    std::string toc(3, '\0');
+    for (int i = 0; i < 255; ++i) toc += std::string(8 + 32, '\0') + "\x01" + std::string(1, '\0') + "c";
+    std::string bytes = "RPAK" + std::string(kHeaderSize - 4, '\0');
+    auto put = [&](size_t at, uint64_t v, int n) { for (int i = 0; i < n; ++i) bytes[at + i] = char(uint8_t(v >> (8 * i))); };
+    put(4, kPackVersionSplit, 4);
+    put(16, kHeaderSize, 8); put(24, toc.size(), 8); put(32, toc.size(), 8); put(40, hashBytes(toc.data(), toc.size()), 8);
+    put(56, ~uint64_t(0), 8);                                       // chunk table offset 2^64 - 1
+    bytes += toc;
+    std::string err;
+    CHECK(!openPackBytes(bytes, &err) && err == "corrupt chunk table");
+}
+
 TEST(pack_paths_and_ignore_rules) {
     using namespace aiverse::pack;
     CHECK(normalizePath("./maps//a.json") == "maps/a.json");
@@ -1536,6 +1697,43 @@ TEST(unpacker_manifests_are_validated) {
     tfs::remove_all(d, ec);
 }
 
+TEST(unpacker_extract_refuses_paths_outside_the_output) {
+    // A third-party .rpak is untrusted: an entry path with "..", a root or a drive must not be
+    // written outside the output folder, and extract must fail before it writes anything.
+    using namespace aiverse::pack;
+    tfs::path d = testDir("extract_traversal");
+    UnpackerRegistry reg;
+    const UnpackerInfo* u = reg.byName("rpak");
+    CHECK(u && u->builtin);
+    std::vector<std::pair<std::string, tfs::path>> cases = {
+        {"../escape1.txt", d / "escape1.txt"},
+        {"sub/../../escape2.txt", d / "escape2.txt"},
+    };
+#if defined(_WIN32)
+    cases.push_back({(d / "escape3.txt").string(), d / "escape3.txt"});   // drive-absolute replaces the base
+#endif
+    for (size_t i = 0; u && i < cases.size(); ++i) {
+        PackWriter w;
+        std::string err;
+        CHECK(w.addData("ok.txt", "ok", &err) && w.addData(cases[i].first, "evil", &err));
+        const tfs::path archive = d / ("evil" + std::to_string(i) + ".rpak");
+        CHECK(w.write(archive.string(), WriteOptions{}, nullptr, &err));
+        CHECK(!reg.extract(*u, archive.string(), (d / "out").string(), &err));
+        CHECK(err.find("unsafe entry path") != std::string::npos);
+        CHECK(!tfs::exists(cases[i].second));
+        CHECK(!tfs::exists(d / "out" / "ok.txt"));   // nothing written at all
+        std::error_code rec;
+        tfs::remove_all(d / "out", rec);
+    }
+    PackWriter w;
+    std::string err;
+    CHECK(w.addData("a/b..c.txt", "ok", &err) && w.write((d / "good.rpak").string(), WriteOptions{}, nullptr, &err));
+    CHECK(u && reg.extract(*u, (d / "good.rpak").string(), (d / "out").string(), &err));
+    CHECK(tfs::exists(d / "out" / "a" / "b..c.txt"));
+    std::error_code ec;
+    tfs::remove_all(d, ec);
+}
+
 TEST(unpacker_plugins_import_synthetic_archives) {
     using namespace aiverse::pack;
     if (!havePython()) { std::printf("  (python3 not found: plugin tests skipped)\n"); return; }
@@ -1930,6 +2128,32 @@ TEST(campaign_fight_wounds_survive_retreat_and_save) {
     }
     CHECK(returned && !w.has<game::Possessed>(fighter));
     CHECK(w.get<game::CampaignFight>(fighter).penaltyMilli > 0);
+}
+
+// Numeric mode (docs/numeric-mode.md): save version 15 records the mode after the tick rate. A deterministic build
+// writes its usual <= 14 layout (unchanged bytes) and refuses a float save before reading its body.
+TEST(save_numeric_mode_header) {
+    auto sim = makeSimJson(std::string(kDungeonRules), dungeonMap(""));
+    run(*sim, 0.2);
+    const std::string save = sim->serialize();
+    CHECK(save.size() > 20);
+    auto u32At = [&](size_t at) { uint32_t v = 0; for (int i = 0; i < 4; ++i) v |= uint32_t(uint8_t(save[at + i])) << (8 * i); return v; };
+    if (kDeterministicSimulation) CHECK(u32At(4) <= 14);
+    auto tagged = [&](uint8_t mode) {
+        std::string s = save;
+        if (u32At(4) < 15) { s[4] = 15; s[5] = s[6] = s[7] = 0; s.insert(s.begin() + 20, char(mode)); }
+        else s[20] = char(mode);
+        return s;
+    };
+    // The body of a v15 save carries every newer field, so only the header checks are exercised on a rewritten
+    // older save: an unknown mode byte is not a save, a float tag is refused before the body is read.
+    std::string err;
+    CHECK(!sim->deserialize(tagged(7), &err) && err == "not a save state");
+    if (kDeterministicSimulation) {
+        CHECK(!sim->deserialize(tagged(uint8_t(NumericMode::Float)), &err));
+        CHECK(err.find("float-mode build") != std::string::npos);
+    }
+    CHECK(sim->deserialize(save, &err));
 }
 
 // ------------------------------------------------------------------ territory war (State.io style)

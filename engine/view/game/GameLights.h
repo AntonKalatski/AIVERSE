@@ -1,4 +1,4 @@
-// Dynamic lights of the RTS presentation: glowing types, projectiles, combat flashes, day/night.
+// Dynamic lights of the unit presentation: glowing types, projectiles, combat flashes, day/night.
 //
 // Per type (all optional, in the type's "view" block of rules.json):
 //   "light":      { "color": [1, 0.6, 0.3], "radius": 4, "intensity": 1.5, "height": 1.2,

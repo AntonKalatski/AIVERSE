@@ -1,6 +1,6 @@
 # Stage 36D — opt-in Metal acceptance
 
-Branch: integration/building-graph-stage36b-20261124. User Mac console explicitly prints e93b9639f1078b3fd1e3627a893f5075ce8e8b19 after pulling the two documentation-only commits following the previous full quick run. Existing build directory: /Volumes/KINGSTON/AIVERSE-builds/AIVERSE-building-stage36c/all-tests-v2.
+Branch: integration/building-graph-stage36b-20261124. User Mac console explicitly prints e93b9639f1078b3fd1e3627a893f5075ce8e8b19 after pulling the two documentation-only commits following the previous full quick run. Existing build directory: $BUILD_VOLUME/AIVERSE-builds/AIVERSE-building-stage36c/all-tests-v2.
 
 Executed via previous command:
 ```sh

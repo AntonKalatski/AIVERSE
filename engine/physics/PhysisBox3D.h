@@ -1,5 +1,5 @@
 // Optional PHYSIS -> AIVERSE Box3D Scene bridge. Physics owns integration.
-// PHYSIS engine/physis core has NO dependency on physics or a game genre.
+// PHYSIS engine/physis core has NO dependency on physics or a game.
 #pragma once
 #include "Scene.h"
 #include "../physis/PhysisForces.h"

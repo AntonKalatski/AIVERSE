@@ -91,6 +91,14 @@ public:
         else grids_[level].upsert(id,b);
         levels_.emplace(id,level);
     }
+    // f(level, cellSize, id, bounds) for every member in ascending id order;
+    // level == levelCount() (cellSize 0) is the oversized fallback.
+    template<class F> void visitEntries(F&& f)const{
+        for(const auto& [id,level]:levels_){
+            if(level==grids_.size())f(level,int64_t(0),id,overflow_.at(id));
+            else f(level,sizes_[level],id,*grids_[level].boundsOf(id));
+        }
+    }
     // AABB results are sorted, exact and unique. Each populated level is
     // queried once; the shared grid bounds very large query enumeration.
     void query(const Bounds& b,std::vector<Id>& out)const {

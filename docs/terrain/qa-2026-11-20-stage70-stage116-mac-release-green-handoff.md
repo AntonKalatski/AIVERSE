@@ -9,7 +9,7 @@ Draft PR: https://github.com/chromealex/AIVERSE/pull/53
 
 The user provided output of the targeted post-main-sync Release build and
 CTest from the isolated worktree
-`/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa`,
+`$HOME/Projects/AIVERSE-terraweave-stage70-local-qa`,
 build directory `build/terraweave-retirement-release`.
 
 The output confirms successful build and link of

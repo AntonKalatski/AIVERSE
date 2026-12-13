@@ -13,8 +13,8 @@ static light grid texels: 4164286 of 4194304 (grid cells, light lists, point sha
 interior volumes: 9, sky visibility at open cameras min 1.000, dark room 0.000, hall 3 centre 0.020
 RESULT: OK
 Traceback (most recent call last):
-  File "/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_museum_macro.py", line 394, in <module>
+  File "$HOME/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_museum_macro.py", line 394, in <module>
     verify(args.scene, args.captures)
-  File "/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_museum_macro.py", line 108, in verify
+  File "$HOME/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_museum_macro.py", line 108, in verify
     assert all(m.get("id") != "macro-meadow-blade" for m in recipe["models"])
 AssertionError

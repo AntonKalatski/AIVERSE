@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "id": "nav-library",
+  "owner": "ecs",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/nav-library.md",
+    "docs/devlog/entries/2026-12-10-navigation-nav-library.json",
+    "docs/devlog/systems.json",
+    "docs/features/nav-library.json",
+    "docs/nav.md",
+    "engine/bots/voxelnav/VoxelNav.h",
+    "engine/core/Graphs.h",
+    "engine/game/Avoidance.cpp",
+    "engine/game/ComputerPlayerTerrain.cpp",
+    "engine/game/FlowField.cpp",
+    "engine/game/MapGrid.cpp",
+    "engine/game/MapGrid.h",
+    "engine/game/MapGridSphere.cpp",
+    "engine/game/MapHpa.cpp",
+    "engine/game/MapHpaSphere.cpp",
+    "engine/game/ScriptGrid.cpp",
+    "engine/game/gen/GenTerrain.cpp",
+    "engine/game/gen/GenWorld.cpp",
+    "engine/mechanics/Traffic.h",
+    "engine/nav/BestFirstSearch.h",
+    "engine/nav/BidirectionalSearch.h",
+    "engine/nav/GpuGraphSearch.h",
+    "engine/nav/GpuGridNavigation.h",
+    "engine/nav/GpuGridPathQueries.h",
+    "engine/nav/GpuNavFunnel.h",
+    "engine/nav/GpuOrca.h",
+    "engine/nav/GraphHierarchy.h",
+    "engine/nav/GraphRegionCache.h",
+    "engine/nav/GraphSearch.h",
+    "engine/nav/GridAnyAngle.h",
+    "engine/nav/GridJumpPoint.h",
+    "engine/nav/GridLineOfSight.h",
+    "engine/nav/GridPathfinding.h",
+    "engine/nav/IncrementalPath.h",
+    "engine/nav/NavMesh.h",
+    "engine/nav/Orca.h",
+    "engine/spatial/GpuFixedPoint.h",
+    "engine/spatial/GraphHierarchy.h",
+    "engine/spatial/GraphRegionCache.h",
+    "engine/spatial/GraphSearch.h",
+    "engine/spatial/NavMesh.h",
+    "libraries/include/aiverselib/bots/VolumeNav.h",
+    "libraries/include/aiverselib/mechanics/TacticsGrid.h",
+    "libraries/include/aiverselib/mechanics/TacticsLevels.h",
+    "skills/catalog.json",
+    "skills/core/aiverse-nav/SKILL.md",
+    "skills/core/aiverse-spatial/SKILL.md",
+    "skills/world/aiverse-pathfinding/SKILL.md",
+    "tests/UnitTests.h",
+    "tests/libraries/nav_path_migration.cpp",
+    "tests/libraries/nav_search.cpp",
+    "tests/libraries/nav_search_legacy.h",
+    "tests/libraries/spatium_queries45.cpp",
+    "tests/render/nav_gpu_fixture.h",
+    "tests/render/nav_gpu_funnel_fixture.h",
+    "tests/render/nav_gpu_gles.cpp",
+    "tests/render/nav_gpu_graph_fixture.h",
+    "tests/render/nav_gpu_grid_fixture.h",
+    "tests/render/nav_gpu_metal.mm",
+    "tests/render/nav_gpu_orca_fixture.h",
+    "tests/render/nav_gpu_paths_fixture.h",
+    "tests/render/nav_gpu_vulkan.cpp",
+    "tests/render/spatium_gpu45_fixture.h",
+    "tests/tests_world.cpp",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Path search, graphs, navmesh with funnel, grid A*/HPA*/flow fields, JPS, Theta*, bidirectional A*, LPA*/D* Lite and ORCA in engine/nav with GPU twins.",
+      "evidence": [
+        "engine/nav/BestFirstSearch.h",
+        "engine/nav/GpuNavFunnel.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "NAV is engine-layer, on top of engine/spatial; SPATIUM keeps spatial code only. Layer check OK.",
+      "evidence": [
+        "docs/agent-handoffs/nav-library.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::nav headers in engine/nav; callers switched with bit-identical results.",
+      "evidence": [
+        "skills/core/aiverse-nav/SKILL.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "New aiverse-nav skill registered in the catalog; aiverse-spatial and aiverse-pathfinding updated.",
+      "evidence": [
+        "skills/core/aiverse-nav/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No editor operation; engine algorithms only.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Stateless algorithms; replays and path golden hashes unchanged, so saved games and replays stay valid.",
+      "evidence": [
+        "tests/tests_world.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph editor.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No timing claims; LPA* repair uses 5028 pops vs 48681 from scratch in tests (work count, not time).",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 GCC, lavapipe and llvmpipe verified; Metal, Mac gate and Android pending.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/nav-library.md"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Headless game searches covered by aiverse_tests golden; dedicated headless run not done.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Existing pathfinding examples unchanged.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux evidence in the handoff; Metal and Mac gate pending.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/nav-library.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/nav.md, devlog entry and roadmap updated.",
+      "evidence": [
+        "docs/nav.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-nav",
+      "aiverse-pathfinding"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

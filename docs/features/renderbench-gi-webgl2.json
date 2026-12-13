@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "id": "renderbench-gi-webgl2",
+  "owner": "lighting",
+  "changed_paths": [
+    "engine/render/DynamicGiHost.h",
+    "apps/renderbench/Bench.h",
+    "apps/renderbench/RecipeCheck.h",
+    "docs/renderbench-scene-reference.md",
+    "docs/renderbench-walk-web.md",
+    "docs/agents/lighting.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/renderbench-gi-webgl2.json",
+    "docs/agent-handoffs/renderbench-gi-webgl2-initial.md",
+    "docs/evidence/web-walk-iteration/gi-indirect-x2.png",
+    "docs/evidence/web-walk-iteration/gi-indirect-x0.png"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "DynamicGiHost: maxProbesPerFrame key and grid-scaled default, indirectIntensity applied to published sources, showWhileConverging, CPU progress log and progress(); Bench honours showWhileConverging in walk and warm-up and reports progress; RecipeCheck rules.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Host-level only: GiMainCpuBridge / GiMainGpuBridge unchanged, so the CPU reference and its GPU twin stay bit-identical; scaling happens on the published copies.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "DynamicGiHost::indirectScale, showWhileConverging, progress().",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Default probe cap rises only for grids above 960 probes; the cpuBudgetMs time budget still bounds each frame. Museum frame time not re-measured.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web only here. Native GPU GI path untouched except scaled publication. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "None.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md Dynamic GI on WebGL2 section.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Web renderbench in headless Chromium SwiftShader: [gi] progress lines 10..100 % on an 8x3x8 grid, still after convergence; indirectIntensity 2 vs 0 brighter (mean RGB 87/106/144 vs 79/98/138, auto exposure on). showWhileConverging not checked visually. renderbench_scene_check passes. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/renderbench-gi-webgl2-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md, docs/renderbench-scene-reference.md, docs/agents/lighting.md stage note.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap target 4.1.0; captures in docs/evidence/web-walk-iteration/.",
+      "evidence": [
+        "docs/agent-handoffs/renderbench-gi-webgl2-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

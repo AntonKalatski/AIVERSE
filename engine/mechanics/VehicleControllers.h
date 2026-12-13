@@ -400,7 +400,7 @@ inline void wheeled(const VehicleWheeledConfig& c,VehicleState& s,uint32_t tick,
     auto rollingScale=k.wheels.empty()?k.rolling:k.rolling*(grounded?rollingSum/int64_t(grounded):1_fx);
     force=force-v*(speed*c.drag)-(grounded?v*(c.rolling*rollingScale):Vec2{});
     if(grounded)force+=Vec2{k.groundNormal.x,k.groundNormal.z}*(c.mass*c.gravity*k.groundNormal.y);
-    // Kingston: finite coast-down on grounded wheels, without selecting reverse.
+    // finite coast-down on grounded wheels, without selecting reverse.
     // Mass-scaled 0.8 m/s^2 engine/rolling resistance; preserve airborne motion.
     if(grounded && drive==Fixed{} && speed>Fixed{})
         force=force-v/speed*fxMin(c.mass*Fixed::fromRatio(4,5),c.mass*speed/dt);

@@ -19,7 +19,7 @@ Source Ada geometry/materials untouched. Creator --camera-distance .5..120
 and shadow diagnostics allow reproducible acceptance; default High now adaptive.
 This is a single-map policy, NOT VSM/cascades/per-pixel demand/temporal denoising.
 
-PASS Creator/Studio builds on KINGSTON (build-distance.log/build-studio-final.log);
+PASS Creator/Studio builds on BUILD_VOLUME (build-distance.log/build-studio-final.log);
 standalone policy test and CTest adaptive_shadow_resolution1/1 with assertions
 active in Release. First combined make regenerated CMake but missed the new
 second target; initial CTest NOT RUN. Separate build + tests-assertions.log PASS.
@@ -28,7 +28,7 @@ for this asset. soft-motion168frames1500x92024fps, pipelineFailures0; reviewed
 open/turn/blink/opposite turn. Broad nose patch removed and neck softer.
 Final adaptive-soft-shadows.mp4 encoded168frames. Earlier adaptive-shadows.mp4
 is pre-softness diagnostic, do not deliver as latest. All artifacts/logs:
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/shadow-review/.
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/shadow-review/.
 QA docs/qa/vivid-adaptive-shadows-2026-11-21.md records exact commands/limits.
 
 No GUI/live zoom-tier-boundary visual check, Vulkan/mobile GPU, CI or frame-time

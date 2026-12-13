@@ -1,5 +1,5 @@
 #pragma once
-// Structures: a whole building as one armoured hull (RTS bases, outposts, depots, landing platforms) rather
+// Structures: a whole building as one armoured hull (unit bases, outposts, depots, landing platforms) rather
 // than floors with windows. The style file's `structures` block describes kinds (size, hull height and taper,
 // side modules, a superstructure tower, gates, landing legs, thrusters, roof props); `structure` names the
 // materials (hull, plates, team-coloured plates, dark parts, pad, glow, beacons, exhaust, slit windows).

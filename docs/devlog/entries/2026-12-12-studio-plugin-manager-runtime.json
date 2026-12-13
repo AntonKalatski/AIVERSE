@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-12-studio-plugin-manager-runtime",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Менеджер плагинов: страница плагина, прогресс, подтверждённые авторы и плагины внутри Studio",
+  "summary": "Менеджер плагинов стал каталогом с поиском и страницей плагина, показывает прогресс скачивания и подтверждённых авторов, а доверенные плагины теперь запускаются внутри Studio и подхватываются без перезапуска.",
+  "body": [
+    "Поиск, вкладки «Все / Установленные / Обновления / Не установленные» и список; клик открывает страницу плагина с галереей скриншотов и видео, полным описанием и карточками версии и зависимостей. Удалить или отключить плагин, который нужен другому, нельзя заранее, с подсказкой. Установка показывает подключение, скачивание с мегабайтами и процентами и распаковку.",
+    "Галочка «подтверждённый автор»: автор — владелец GitHub-репозитория плагина, список подтверждённых авторов встроен в Studio, каталог не может объявить автора подтверждённым сам. Все плагины AIVERSE подтверждены.",
+    "Доверенный плагин — модуль с функцией activate(studio): добавляет пункты меню, меняет или скрывает встроенные, регистрирует свои окна и разделы, рисует их на React и компонентах Studio. Установка, обновление, включение и отключение применяются сразу во всех окнах Studio; всё, что плагин добавил, убирается при остановке. Ошибка запуска показывается на странице плагина, зависший или уронивший Studio плагин пропускается до «Попробовать снова», есть безопасный режим без кода плагинов."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты менеджера, загрузчика (список доверенных плагинов, проверка файлов, безопасный режим) и среды запуска плагинов в Studio; Chromium: модуль плагина добавил пункт меню и окно и убрал их в безопасном режиме. Mac: каталог, поиск, страница плагина, установка с прогрессом, блокировка удаления и галочка автора проверены в настоящей Studio.",
+  "limits": "Запуск доверенных плагинов внутри Studio на Mac ещё не проверен. Песочница для остальных плагинов, разделы во встроенных окнах и подписанный каталог — следующие этапы. Описания и скриншоты плагинов пока берутся из встроенного каталога Studio.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": "3421fe7d0",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-studio-plugin-manager-runtime/01.jpg",
+      "caption": "Страница Medical SDK: подтверждённый автор, удаление заблокировано, пока установлен Hospital SDK",
+      "captionEn": "Medical SDK page: verified author, removal blocked while Hospital SDK is installed"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-studio-plugin-manager-runtime/02.jpg",
+      "caption": "Установка с прогрессом скачивания, карточки версии и зависимостей (тестовые данные)",
+      "captionEn": "Installing with download progress, version and dependency cards (test data)"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-studio-plugin-manager-runtime/03.jpg",
+      "caption": "Узкая панель: страница вместо списка, кнопка «назад»",
+      "captionEn": "Narrow panel: the page replaces the list, with a back button"
+    }
+  ],
+  "links": [
+    {
+      "title": "Plugins",
+      "href": "docs/plugins.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Plugin Manager: plugin pages, progress, verified authors and plugins inside Studio",
+  "summaryEn": "The Plugin Manager is now a catalog with search and a page per plugin, shows download progress and verified authors, and trusted plugins now run inside Studio and apply without a restart.",
+  "bodyEn": [
+    "Search, All / Installed / Updates / Not installed tabs and a list; a click opens the plugin page with a screenshot and video gallery, the full description and version and dependency cards. A plugin another one needs cannot be removed or disabled, with a hint. Installing shows connecting, downloading with megabytes and percent, and unpacking.",
+    "Verified author mark: the author is the GitHub owner of the plugin's repository, the list of verified authors ships with Studio, and a catalog cannot declare an author verified. All AIVERSE plugins are verified.",
+    "A trusted plugin is a module with activate(studio): it adds menu items, changes or hides built-in ones, registers its windows and sections and draws them with React and Studio components. Install, update, enable and disable apply at once in every Studio window; everything a plugin added is removed when it stops. A start error shows on the plugin page, a plugin that froze or crashed Studio is skipped until Try again, and safe mode runs no plugin code."
+  ],
+  "verifiedEn": "Linux: tests of the manager, the loader (trusted plugin list, file checks, safe mode) and the Studio plugin runtime; Chromium: a plugin module added a menu item and a window and removed them in safe mode. Mac: catalog, search, plugin page, install with progress, blocked removal and the author mark checked in the real Studio.",
+  "limitsEn": "Running trusted plugins inside Studio is not yet checked on Mac. The sandbox for other plugins, sections in built-in windows and the signed catalog are next. Plugin descriptions and screenshots still come from Studio's bundled catalog."
+}

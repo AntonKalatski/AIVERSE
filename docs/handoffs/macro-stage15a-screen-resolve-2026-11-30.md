@@ -74,10 +74,10 @@ resolve core (5120 bytes, FNV-1a 1259839004) and GLSL compute source
   Main synchronization/merged-tree gate could not be verified here;
   no main merge or release publishing. No synthetic screenshots.
 
-Focused verification in a compatible configured KINGSTON build:
+Focused verification in a compatible configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 For the optional native target configure with AIVERSE_MACRO_GPU_TESTS=ON;

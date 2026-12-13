@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "id": "genre-free-engine-guard",
+  "owner": "no-genre",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/genre-free-engine-guard-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/genre-free-engine-guard.json",
+    "docs/no-genre-split-audit.md",
+    "tools/genre/check_engine_genre_free.py",
+    "tools/genre/engine_genre_debt.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "tools/genre/check_engine_genre_free.py now checks genre identifiers, concrete game names and the word genre in engine/ and libraries/include|adapters against a ratchet debt file tools/genre/engine_genre_debt.json (411 files, ident 1553, game 188, word 599 on main 68786e76).",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Tooling only: one checker, one debt file; CTest genre_free_engine invocation unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Repository guard only; no skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Repository guard only; no mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Repository guard only; no studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Repository guard only; no inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk project contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Repository guard only; no graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Tooling only; scan takes under two seconds.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Checker run on Linux (cloud). Mac quick gate on the merged tree not run yet.",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Python standard library only.",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Tooling only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Repository guard only; no examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "python3 tools/genre/check_engine_genre_free.py: rc 0 on the debt baseline; injected new genre name fails (see handoff). CTest not run on Mac yet.",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Initial handoff records audit, commands and limits.",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/no-genre-split-audit.md stage H section records the 2026-12-10 audit and plan.",
+      "evidence": [
+        "docs/agent-handoffs/genre-free-engine-guard-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Repository guard only; no publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

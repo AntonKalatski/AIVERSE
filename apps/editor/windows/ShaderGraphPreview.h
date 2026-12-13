@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/view/game/GamePortrait.h"
 #include "engine/render/Prisma.h"
 #include "engine/fx/ParticleSystem.h"
@@ -100,11 +101,11 @@ private:
         gfx::ShaderDesc sd;sd.textureSlots=1;
         sd.glslVertex="layout(location=0) in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}";
         sd.glslFragment="layout(std140) uniform U0{vec4 p;};uniform sampler2D tex0;in vec2 uv;out vec4 c;void main(){c=texture(tex0,vec2(uv.x,p.x>0.5?1.-uv.y:uv.y));}";
-        sd.msl=R"(#include <metal_stdlib>
+        sd.msl=AIVERSE_MSL_SOURCE(R"(#include <metal_stdlib>
 using namespace metal;
 struct V{float2 p [[attribute(0)]];};struct O{float4 p [[position]];float2 uv;};
 vertex O vs_main(V v [[stage_in]]){O o;o.p=float4(v.p,0,1);o.uv=v.p*.5+.5;return o;}
-fragment float4 fs_main(O o [[stage_in]],constant float4& p [[buffer(1)]],texture2d<float> tex0 [[texture(0)]],sampler s [[sampler(0)]]){return tex0.sample(s,float2(o.uv.x,p.x>0.5?1.-o.uv.y:o.uv.y));})";
+fragment float4 fs_main(O o [[stage_in]],constant float4& p [[buffer(1)]],texture2d<float> tex0 [[texture(0)]],sampler s [[sampler(0)]]){return tex0.sample(s,float2(o.uv.x,p.x>0.5?1.-o.uv.y:o.uv.y));})");
         shader_=dev.createShader(sd);gfx::PipelineDesc pd;pd.shader=shader_;pd.attrs[0]={0,gfx::VertexFormat::Float2,0};pd.attrCount=1;pd.stride=8;pd.indexType=gfx::IndexType::None;pd.depthTest=pd.depthWrite=false;pd.cull=gfx::CullMode::None;pipe_=dev.createPipeline(pd);
         if(!pipe_.valid()){error=dev.lastError();shutdown();return false;}return true;
     }

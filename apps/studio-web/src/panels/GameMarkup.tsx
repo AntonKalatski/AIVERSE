@@ -5,6 +5,7 @@ import { StudioAlert, StudioButton, StudioField, StudioInput, StudioTextarea, St
 import type { PanelInputEvent } from '../ui';
 import { gameMarkupPoint } from './gameMarkupGeometry';
 import { MarkupPollFence, markupFrameKey } from './markupFrameLifecycle';
+import { MARKUP_NOTE_MAX_BYTES, markupBadgePoint, markupHasInstruction, markupNoteValid, markupWireStrokes } from './markupNotes';
 import './GameMarkup.css';
 
 type Tool=StudioMarkupTool|'redact';
@@ -183,11 +184,13 @@ export default function GameMarkup({scope,surface='game',onReady,onClosed,onErro
       drawingPendingRef.current=false;if(live.current){setActive(null);setDrawingPending(false);}
     };
   },[scope,method,surface,frame,drawingEnabled]);
+  const notesValid=strokes.every(s=>markupNoteValid(s.note??''));
+  const setNote=(index:number,note:string)=>{invalidate();setStrokes(v=>v.map((s,i)=>i===index?{...s,note}:s));};
   const review=async()=>{
-    if(!frame||work.current||drawingPendingRef.current||drag.current||!comment.trim()||!strokes.length)return;
+    if(!frame||work.current||drawingPendingRef.current||drag.current||!markupHasInstruction(strokes,comment)||!notesValid||!strokes.length)return;
     beginWork();invalidate();
     try{
-      const r=await invoke(method,{...scope,action:'preview',draft:{epoch:frame.epoch,serial:frame.serial,strokes,comment,redactions,terms}});
+      const r=await invoke(method,{...scope,action:'preview',draft:{epoch:frame.epoch,serial:frame.serial,strokes:markupWireStrokes(strokes),comment,redactions,terms}});
       if(!r.previewId||typeof r.text!=='string'||!r.image?.startsWith('data:image/png;base64,'))throw Error('Invalid native export preview');
       const inspectCandidates=surface==='game'&&Array.isArray(r.inspectCandidates)?r.inspectCandidates.filter(v=>typeof v==='string'&&/^[0-9]{1,20}$/.test(v)).slice(0,32):[];
       if(live.current)setPreview({previewId:r.previewId,text:r.text,image:r.image,inspectCandidates});
@@ -374,22 +377,37 @@ export default function GameMarkup({scope,surface='game',onReady,onClosed,onErro
         <image href={frame.image} width={frame.width} height={frame.height} preserveAspectRatio="none"/>
         <g className="game-markup__marks">
           {strokes.map((s,i)=>markGraphic(s,frame,i,arrowId))}
+        </g>
+        <g className="game-markup__badges" aria-hidden="true">
+          {strokes.map((s,i)=>{const [u,v]=markupBadgePoint(s.points);const r=Math.max(8,Math.min(frame.width,frame.height)*0.022);
+            const cx=Math.max(r,Math.min(frame.width-r,u*frame.width)),cy=Math.max(r,Math.min(frame.height-r,v*frame.height));
+            return <g key={i}><circle cx={cx} cy={cy} r={r}/><text x={cx} y={cy} fontSize={r*1.15} textAnchor="middle" dominantBaseline="central">{i+1}</text></g>;})}
+        </g>
+        <g className="game-markup__marks">
           {redactions.map((p,i)=>markGraphic({tool:'redact',points:p},frame,128+i,arrowId))}
           {active&&markGraphic(active,frame,200,arrowId)}
         </g>
       </svg>
     </div>
     <div className="game-markup__details au-stack">
+      {strokes.length>0&&<div className="game-markup__notes au-stack" role="group" aria-label="Mark notes">
+        {strokes.map((s,i)=>{const note=s.note??'';const bad=!markupNoteValid(note);
+          return <div key={i} className="game-markup__note au-row">
+            <span className="game-markup__note-badge" aria-hidden="true">{i+1}</span>
+            <StudioInput id={id+'-note-'+i} aria-label={'Note for mark '+(i+1)} aria-invalid={bad||undefined} value={note} disabled={working}
+              maxLength={MARKUP_NOTE_MAX_BYTES} onChange={e=>setNote(i,e.target.value)} placeholder={'What to do at mark '+(i+1)+'?'}/>
+          </div>;})}
+      </div>}
       <StudioField label="Comment" htmlFor={id+'-comment'}>
         <StudioTextarea id={id+'-comment'} value={comment} disabled={working} maxLength={8192} rows={2}
-          onChange={e=>{invalidate();setComment(e.target.value);}} placeholder="What should the agent investigate?"/>
+          onChange={e=>{invalidate();setComment(e.target.value);}} placeholder="Overall comment (optional when marks have notes)"/>
       </StudioField>
       <StudioField label="Scrub words (comma-separated)" htmlFor={id+'-terms'}>
         <StudioInput id={id+'-terms'} value={terms} disabled={working} maxLength={4096}
           onChange={e=>{invalidate();setTerms(e.target.value);}} placeholder="Names or project terms to redact"/>
       </StudioField>
       <div className="au-row">
-        <StudioButton variant="primary" loading={working} disabled={working||!!active||!strokes.length||!comment.trim()||new TextEncoder().encode(comment).length>8192} onClick={()=>void review()}>Review export</StudioButton>
+        <StudioButton variant="primary" loading={working} disabled={working||!!active||!strokes.length||!markupHasInstruction(strokes,comment)||!notesValid||new TextEncoder().encode(comment).length>8192} onClick={()=>void review()}>Review export</StudioButton>
         <span>{strokes.length}/128 marks · {redactions.length}/32 redactions</span>
       </div>
       {error&&<StudioAlert tone="danger">{error}</StudioAlert>}

@@ -44,8 +44,8 @@ The fixture also records substantially lower synchronous CPU render wall time fo
 Avoid resetting or switching any worktree with a pending rebase/merge. Build in a new detached checkout, then run the 10-case experiment:
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage121
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage121
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage121" \

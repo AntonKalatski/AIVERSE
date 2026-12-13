@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "id": "project-history-utf8-label",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/editor/core/ProjectHistory.h",
+    "apps/studio-native/tests/StudioOwnerHistoryTests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "ProjectHistory::labelPrefix in apps/editor/core/ProjectHistory.h, used by record() and recordMove().",
+      "evidence": [
+        "docs/agent-handoffs/project-history-utf8-label-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Same rule as wiz::utf8Prefix (#436); kept in the header because ProjectHistory.h does not include the wizard helpers.",
+      "evidence": [
+        "docs/agent-handoffs/project-history-utf8-label-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "One short string per recorded step.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC test run; Linux gcc compiles the header (fork verify, aiverse_tests passed), see the handoff. macOS not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/project-history-utf8-label-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_studio_owner_history_tests: new check 'labels cut at whole UTF-8 characters' fails on the old header and passes with the fix (Windows MSVC), see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/project-history-utf8-label-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/project-history-utf8-label-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The code comment at the helper states the rule.",
+      "evidence": [
+        "docs/agent-handoffs/project-history-utf8-label-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

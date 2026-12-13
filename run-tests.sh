@@ -6,13 +6,36 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd -P)"
 BUILD_DIR="$ROOT/build/all-tests"
-KINGSTON="/Volumes/KINGSTON"
 LOCAL_MAC=0
+# The external build volume is never named in the repository (AGENTS.md path privacy).
+# Same order as tools/env/build_volume.sh (kept inline: tests copy this file alone):
+# $BUILD_VOLUME, the first line of ~/.config/aiverse/build-volume, else the only mounted
+# volume under /Volumes that holds AIVERSE-builds/.
+resolve_build_volume() {
+    local v cfg found="" count=0 root="${AIVERSE_VOLUMES_ROOT:-/Volumes}"
+    if [[ -n "${BUILD_VOLUME:-}" ]]; then printf '%s\n' "$BUILD_VOLUME"; return 0; fi
+    cfg="${XDG_CONFIG_HOME:-$HOME/.config}/aiverse/build-volume"
+    if [[ -f "$cfg" ]]; then
+        IFS= read -r v < "$cfg" || true
+        v="${v/#\~/$HOME}"
+        if [[ -n "$v" ]]; then printf '%s\n' "$v"; return 0; fi
+    fi
+    [[ -d "$root" ]] || return 1
+    for v in "$root"/*; do
+        [[ -d "$v/AIVERSE-builds" ]] || continue
+        mount | grep -F " on $v (" >/dev/null 2>&1 || continue
+        found="$v"; count=$((count + 1))
+    done
+    [[ $count -eq 1 ]] || return 1
+    printf '%s\n' "$found"
+}
+VOLUME=""
 # Hosted CI has no user's external drive. Local macOS must never silently
 # fall back to internal storage, including an explicit --build-dir.
 if [[ "$(uname -s)" == Darwin && "${GITHUB_ACTIONS:-}" != true ]]; then
     LOCAL_MAC=1
-    BUILD_DIR="$KINGSTON/AIVERSE-builds/$(basename "$ROOT")/all-tests"
+    VOLUME="$(resolve_build_volume || true)"
+    BUILD_DIR="${VOLUME:-/nonexistent-build-volume}/AIVERSE-builds/$(basename "$ROOT")/all-tests"
 fi
 JOBS=4
 CTEST_JOBS=2
@@ -31,7 +54,7 @@ AIVERSE complete test runner (from any directory)
   ./run-tests.sh --quick          Configure, build and run all CTest only
   ./run-tests.sh --no-build       Reuse previously configured/built binaries
   ./run-tests.sh --filter REGEX   Only matching CTest (extra suites skipped)
-  ./run-tests.sh --build-dir DIR  Choose build directory (local Mac: KINGSTON/AIVERSE-builds/<worktree>/all-tests; otherwise build/all-tests)
+  ./run-tests.sh --build-dir DIR  Choose build directory (local Mac: $BUILD_VOLUME/AIVERSE-builds/<worktree>/all-tests; otherwise build/all-tests)
   ./run-tests.sh --jobs N         Build parallelism (default: 4)
   ./run-tests.sh --debug-info L   lines (default) | full | limited | none: debug info of the test build
   ./run-tests.sh --ctest-jobs N   CTest parallelism (default: 2)
@@ -83,11 +106,11 @@ case "$BUILD_DIR" in
 esac
 
 if (( LOCAL_MAC )); then
-    # A leftover /Volumes/KINGSTON directory is not a mounted external disk.
-    [[ -d "$KINGSTON" && -w "$KINGSTON" ]] &&
-        mount | grep -F " on $KINGSTON (" >/dev/null ||
-        die "KINGSTON is not mounted and writable: $KINGSTON"
-    kingston_real="$(cd "$KINGSTON" && pwd -P)"
+    # A leftover directory under /Volumes is not a mounted external disk.
+    [[ -n "$VOLUME" && -d "$VOLUME" && -w "$VOLUME" ]] &&
+        mount | grep -F " on $VOLUME (" >/dev/null ||
+        die "Build volume is not mounted and writable (set BUILD_VOLUME or ~/.config/aiverse/build-volume)"
+    volume_real="$(cd "$VOLUME" && pwd -P)"
     case "$BUILD_DIR/" in
         */../*|*/./*) die "Use a normalized Mac build path: $BUILD_DIR" ;;
     esac
@@ -100,21 +123,25 @@ if (( LOCAL_MAC )); then
     parent_real="$(cd "$parent" && pwd -P)" ||
         die "Cannot resolve build directory: $parent"
     case "$parent_real/" in
-        "$kingston_real/"*) ;;
-        *) die "Mac build directory must be on KINGSTON: $BUILD_DIR" ;;
+        "$volume_real/"*) ;;
+        *) die "Mac build directory must be on the build volume: $BUILD_DIR" ;;
     esac
     mkdir -p "$BUILD_DIR" || die "Cannot create build directory: $BUILD_DIR"
     build_real="$(cd "$BUILD_DIR" && pwd -P)"
     case "$build_real/" in
-        "$kingston_real/"*) ;;
-        *) die "Mac build directory resolves outside KINGSTON: $BUILD_DIR" ;;
+        "$volume_real/"*) ;;
+        *) die "Mac build directory resolves outside the build volume: $BUILD_DIR" ;;
     esac
     # Keep the caller's path for CMake cache compatibility.
     tmp="$build_real/tmp"
     [[ ! -L "$tmp" ]] || die "Build temporary directory must not be a symlink: $tmp"
-    mkdir -p "$tmp" || die "Cannot create KINGSTON temporary directory"
+    mkdir -p "$tmp" || die "Cannot create the build-volume temporary directory"
     export TMPDIR="$tmp/"
 fi
+
+# Test windows open without taking keyboard focus from the person at this computer (engine/platform/WindowPresence.h);
+# the CMake test registrations set it for every test as well; direct launches here honour AIVERSE_NO_FOCUS=0.
+export AIVERSE_NO_FOCUS="${AIVERSE_NO_FOCUS:-1}"
 
 command -v ctest >/dev/null 2>&1 || die "ctest is missing: install CMake"
 if (( ! SKIP_BUILD )); then

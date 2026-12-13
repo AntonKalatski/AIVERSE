@@ -1,6 +1,6 @@
 // AIVERSE World Processes: document authoring contract for self-contained ECS components.
 // Project native setup explicitly applies validated map data to real ECS entities;
-// this header has no Studio/Editor/genre dependencies and performs no runtime writes
+// this header has no Studio/Editor/game dependencies and performs no runtime writes
 // on behalf of the UI. Persistent map changes remain owned by MapDoc.
 #pragma once
 #include "EchoEcs.h"

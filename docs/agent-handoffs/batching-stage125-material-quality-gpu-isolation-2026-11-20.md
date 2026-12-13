@@ -34,7 +34,7 @@ Thus eight independent processes: 2 Direct and 2 MDI for each shader quality, wi
 Run without changing the worktree HEAD or touching any other agent branch:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage121 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage121 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage125-trials.sh \
   > tools/batching-stage125-trials-local.sh || exit 1

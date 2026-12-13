@@ -10,6 +10,7 @@ inline bool validLightingScalar(std::string_view key, double value) {
     if (key == "time" || key == "clouds" || key == "storm" || key == "nightLevel")
         return value >= 0 && value <= 1;
     if (key == "dayLength") return value >= 0 && value <= 100000000;
+    if (key == "sunVsmPageJobs") return value >= 0 && value <= 32 && std::floor(value)==value;
     return false;
 }
 inline bool validLightScalar(std::string_view key, double value) {
@@ -33,6 +34,7 @@ inline bool validLightText(std::string_view key, std::string_view value) {
     if (key == "name") return value.size() <= 128;
     if (key == "type") return value == "point" || value == "spot";
     if (key == "bake") return value == "realtime" || value == "mixed" || value == "baked";
+    if (key == "shadowMode") return value=="auto"||value=="vsm"||value=="rayTraced"||value=="hybrid"||value=="off";
     return false;
 }
 inline bool validLightBoolean(std::string_view key) {

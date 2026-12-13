@@ -52,7 +52,7 @@ Local checks (cloud container, no build per the session rules): `clang++ -fsynta
 clean. `tools/msvc/check_string_limits.py`: 0 oversized pieces.
 
 Tests: Mac build + `splash_boot_steps` / `splash_choice` + walk runs queued as `splash-1`
-(`/Volumes/KINGSTON/aiverse-buildq/done/splash-1.{status,log}`): **NOT RUN yet at this commit.**
+(`$BUILD_VOLUME/aiverse-buildq/done/splash-1.{status,log}`): **NOT RUN yet at this commit.**
 Windows CI: push to `museum/windows-splash` (run 46398176834): **result pending.**
 
 Known limit (not this branch's area): the hall-strata STRATA publish is one 4.1 s owner-thread call
@@ -63,7 +63,7 @@ Next: read `splash-1`, look at the frames, fix what they show, record evidence i
 
 ## Stage 1 — Mac evidence (queue job `splash-1`, tested SHA `3af2ea7107c06be6cb50c68e7944728914f1bf16`)
 
-`/Volumes/KINGSTON/aiverse-buildq/done/splash-1.log` (status 0), outputs `/Volumes/KINGSTON/aiverse-buildq/out/splash-1/`.
+`$BUILD_VOLUME/aiverse-buildq/done/splash-1.log` (status 0), outputs `$BUILD_VOLUME/aiverse-buildq/out/splash-1/`.
 Mac Studio M3 Ultra, Metal, museum scene of `.worktrees/buildq-integ`, `--profile full`, walk autopilot.
 
 - Build `aiverse_renderbench` + tests: exit 0 (158 s). `ctest -R splash_(boot_steps|choice)`: 2/2 passed.
@@ -94,7 +94,7 @@ Tests: syntax check only at this SHA; Mac job `splash-2` queued: NOT RUN yet.
 
 ## Stage 2 — Mac evidence (queue job `a-splash-2`, tested SHA `62afc043bad6e14f6da181da7556297c9e56f4ed`)
 
-`/Volumes/KINGSTON/aiverse-buildq/done/a-splash-2.log` (status 0), outputs `out/splash-2/`. Build 130 s, `splash_boot_steps`
+`$BUILD_VOLUME/aiverse-buildq/done/a-splash-2.log` (status 0), outputs `out/splash-2/`. Build 130 s, `splash_boot_steps`
 passed. Three launches of the same binary (autopilot walk, `--profile full`): 1 = first after the build (with
 `--splash-frames`), 2 = second, 3 = `--splash off`.
 

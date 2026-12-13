@@ -13,7 +13,7 @@ Public engine API, shader ABI, save/network/ECS data and production opt-ins unch
 
 ## Actual verification
 
-Evidence `/Volumes/KINGSTON/AIVERSE-builds/strata-qa-fixes-20261120`; builds/temp/module/Python caches on KINGSTON. Existing build `/Volumes/KINGSTON/AIVERSE-builds/strata-batching-20261120/debug`, Debug/assertions enabled, x86_64 on Apple M3 Ultra/macOS15.6.
+Evidence `$BUILD_VOLUME/AIVERSE-builds/strata-qa-fixes-20261120`; builds/temp/module/Python caches on BUILD_VOLUME. Existing build `$BUILD_VOLUME/AIVERSE-builds/strata-batching-20261120/debug`, Debug/assertions enabled, x86_64 on Apple M3 Ultra/macOS15.6.
 
 1. `cmake --build <build> --target aiverse_ktx2_transcode_test aiverse_strata_lod_benchmark aiverse_strata_vulkan_kernel_tests --parallel 8`: PASS, no compiler errors/warnings.
 2. `ctest --test-dir <build> --verbose --output-on-failure --no-tests=error --parallel 4 -R '^(strata_|ktx2_transcode$)' --output-junit <evidence>/ctest.xml`: **17 registered,16 PASS,1 correctly SKIPPED,0 failures**,2.24s. Explicitly inspected JUnit: strata_vulkan_compile PASS, strata_vulkan_kernel has skipped element.

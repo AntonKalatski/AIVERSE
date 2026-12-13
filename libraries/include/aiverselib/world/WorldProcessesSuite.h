@@ -1,5 +1,5 @@
 // Opt-in installation of the seven universal World Processes ECS systems.
-// No per-genre branches or second authoritative simulation state.
+// No per-game branches or second authoritative simulation state.
 #pragma once
 #include "engine/world/MorphEcs.h"
 #include "CrowdEcs.h"

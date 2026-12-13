@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr274-crystals-20261202-make",
+    "$BUILD_VOLUME/AIVERSE-builds/pr274-crystals-20261202-make",
     "-R",
     "^(spectrafx_contract|spectrafx_metal_rhi|macro_analytic|macro_appearance_shaders)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/macro-pr274-crystal-identity-mac-20261202.log.txt",
-  "sha256": "9de52f7be3b969069c1671ebc1286c1136a04b037a582966dfe9a46eaa7c6ab3"
+  "sha256": "291fcd03f06e25c445637e9ca1178dd1b2771114fb1ba50d68d1dd878c6e5bc7"
 }

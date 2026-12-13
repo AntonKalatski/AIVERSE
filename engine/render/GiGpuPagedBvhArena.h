@@ -14,6 +14,7 @@
 #pragma once
 #include "GiGpuChunkBvhCache.h"
 #include "GiGpuSparsePatch.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,7 @@
 #include <map>
 #include <memory>
 #include <stdexcept>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -215,35 +217,36 @@ private:
         const auto coordinate=[](float3 v,int axis) {
             return axis==0?v.x:axis==1?v.y:v.z;
         };
-        const auto addNode=[&](auto&& self,size_t first,size_t count)->uint32_t {
-            GiBounds bounds=refs[first].bounds;
-            for(size_t j=1;j<count;++j) {
-                bounds.min=min3(bounds.min,refs[first+j].bounds.min);
-                bounds.max=max3(bounds.max,refs[first+j].bounds.max);
-            }
-            const uint32_t index=uint32_t(tlas.size());
-            tlas.push_back({{bounds.min.x,bounds.min.y,bounds.min.z,0},
-                            {bounds.max.x,bounds.max.y,bounds.max.z,0},{}});
-            if(count==1) {
-                tlas[index].meta={refs[first].node,UINT32_MAX,0,0};
+        // Object-median split on SPATIUM's shared builder (preorder nodes, stable_sort, split at count / 2).
+        std::vector<int> axes;
+        if(!refs.empty()) spatial::buildMedianSplitHierarchy(std::span<Ref>(refs),spatial::MedianPartition::StableSort,
+            [&](uint32_t first,uint32_t count,uint32_t) {
+                GiBounds bounds=refs[first].bounds;
+                for(size_t j=1;j<count;++j) {
+                    bounds.min=min3(bounds.min,refs[first+j].bounds.min);
+                    bounds.max=max3(bounds.max,refs[first+j].bounds.max);
+                }
+                const uint32_t index=uint32_t(tlas.size());
+                tlas.push_back({{bounds.min.x,bounds.min.y,bounds.min.z,0},
+                                {bounds.max.x,bounds.max.y,bounds.max.z,0},{}});
+                const float3 ext=bounds.max-bounds.min;
+                axes.push_back(ext.z>std::max(ext.x,ext.y) ? 2 : ext.x>=ext.y ? 0 : 1);
                 return index;
-            }
-            const float3 ext=bounds.max-bounds.min;
-            const int axis=ext.z>std::max(ext.x,ext.y) ? 2 :
-                           ext.x>=ext.y ? 0 : 1;
-            std::stable_sort(refs.begin()+first,refs.begin()+first+count,
-                [&](const Ref& a,const Ref& b) {
+            },
+            [&](uint32_t node,uint32_t first,uint32_t count) {
+                if(count!=1)return false;
+                tlas[node].meta={refs[first].node,UINT32_MAX,0,0};
+                return true;
+            },
+            [&](uint32_t node,uint32_t,uint32_t) {
+                const int axis=axes[node];
+                return [&coordinate,axis](const Ref& a,const Ref& b) {
                     const float ca=coordinate(a.bounds.min,axis)+coordinate(a.bounds.max,axis);
                     const float cb=coordinate(b.bounds.min,axis)+coordinate(b.bounds.max,axis);
                     return ca==cb?a.id<b.id:ca<cb;
-                });
-            const size_t half=count/2;
-            const auto left=self(self,first,half);
-            const auto right=self(self,first+half,count-half);
-            tlas[index].meta={left,right,0,0};
-            return index;
-        };
-        if(!refs.empty())addNode(addNode,0,refs.size());
+                };
+            },
+            [&](uint32_t node,uint32_t left,uint32_t right) { tlas[node].meta={left,right,0,0}; });
         if(tlas.size()>kTlasCapacity)
             throw std::invalid_argument("GI GPU TLAS reserve exhausted");
         std::copy(tlas.begin(),tlas.end(),next.nodes.begin());

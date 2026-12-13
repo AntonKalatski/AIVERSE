@@ -1,5 +1,5 @@
 #pragma once
-// PRISMA volume/profile resolver. No RHI, no game genre, no ECS dependency.
+// PRISMA volume/profile resolver. No RHI, no games, no ECS dependency.
 // Coordinates use the rendering world's float3 (never simulation Fixed).
 #include "PrismaData.h"
 #include "Math3D.h"
@@ -16,7 +16,7 @@ namespace aiverse::render {
 enum class PrismaVolumeShape { Global, Sphere, Box };
 
 // ECS/native projects may store these values in their own components.
-// No genre-specific entity, actor or camera class is required.
+// No game-specific entity, actor or camera class is required.
 struct PrismaVolumeEffectMask {
     PrismaType type = PrismaType::ColorGrade;
     std::vector<uint8_t> numeric; // flattened catalog params, 1 = explicitly authored

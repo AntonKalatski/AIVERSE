@@ -35,7 +35,7 @@ See docs/dynamic-gi.md for the combined public resource contract.
 ## Actually executed
 
 All native builds, artifacts, logs, fixtures and temp:
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-main-merge-20261120
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-main-merge-20261120
 (build/ and logs/). Debug, macOS; no new Release run in this merge stage.
 
 - cmake -S . -B <root>/build -DCMAKE_BUILD_TYPE=Debug
@@ -66,7 +66,7 @@ All native builds, artifacts, logs, fixtures and temp:
 - npm run test:web: 57/57 PASS; npm run typecheck PASS;
   npm run build -- --outDir <root>/studio-web-dist PASS.
 - python3 -m unittest discover -s tools/studio -p 'test_*.py': 19/19 PASS,
-  AIVERSE_STUDIO_WEB_DIST set to previously built bundle. TMPDIR on KINGSTON.
+  AIVERSE_STUDIO_WEB_DIST set to previously built bundle. TMPDIR on BUILD_VOLUME.
 - tools/skills/catalog.py generate/check: 234 skills PASS; audit.py 0 errors/
   warnings; tests/skills/catalog_test.py PASS; git diff --check PASS.
 

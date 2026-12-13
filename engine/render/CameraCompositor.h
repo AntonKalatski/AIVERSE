@@ -1,7 +1,8 @@
 // AIVERSE LENS screen compositor: split-screen, overlays and picture-in-picture.
 // All sources are previously finished offscreen color targets. One screen pass,
-// one clear, ordered sub-viewport rasterization. No RTS/FPS/editor dependencies.
+// one clear, ordered sub-viewport rasterization. No game-module/editor dependencies.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../gfx/Gfx.h"
 #include "../sim/CameraViewportComponents.h"
 #include <algorithm>
@@ -59,7 +60,7 @@ in vec2 uv;out vec4 outColor;
 void main(){vec2 p=vec2(uv.x,params.x>.5?1.-uv.y:uv.y);
 vec4 color=texture(tex0,p);outColor=vec4(color.rgb,color.a*params.y);}
 )";
-        shader.msl=R"(
+        shader.msl=AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct In{float2 pos [[attribute(0)]];};
@@ -70,7 +71,7 @@ texture2d<float> source [[texture(0)]],sampler smp [[sampler(0)]]) {
 float2 p=float2(v.uv.x,params.x>.5?1.-v.uv.y:v.uv.y);
 float4 color=source.sample(smp,p);return float4(color.rgb,color.a*params.y);
 }
-)";
+)");
         shader_=device.createShader(shader);
         if(!shader_.valid()){shutdownAfterGpuIdle();return false;}
         gfx::PipelineDesc pd;

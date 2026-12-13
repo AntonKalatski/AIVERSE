@@ -109,8 +109,8 @@ adapter**, preserving that existing authoritative owner.
   registered and must still be executed for real.
 - The source was inspected through GitHub after commits.
 
-**Actually run**: No compiled C++ or CTest on the user's Mac/KINGSTON
-volume. Current runtime has no mounted `/Volumes/KINGSTON` and cannot
+**Actually run**: No compiled C++ or CTest on the user's Mac/BUILD_VOLUME
+volume. Current runtime has no mounted `$BUILD_VOLUME` and cannot
 execute the required macOS test environment. Do not claim these written
 assertions passed. No performance, frame-capture or replays were run.
 
@@ -123,7 +123,7 @@ PR #116 is intentionally Draft.
 ## Remaining W1
 
 1. **Mac acceptance first**: on latest merged branch and writable
-   `/Volumes/KINGSTON/AIVERSE-builds/.../`, configure/build all eight W1
+   `$BUILD_VOLUME/AIVERSE-builds/.../`, configure/build all eight W1
    test targets and run them; capture exact errors/pass counts. In
    particular check interaction of v10 persistent ECS and the ActorHost
    module's own v10 save with `regionOwnership` enabled.

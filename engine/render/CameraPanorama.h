@@ -2,6 +2,7 @@
 // Expects face order +X,-X,+Y,-Y,+Z,-Z, each authored with a 90-degree FOV.
 // No CPU readback or compression; use completed capture + optional exporter.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../gfx/Gfx.h"
 #include <array>
 #include <cstdint>
@@ -51,7 +52,7 @@ else if(f==2)outColor=texture(tex2,t);else if(f==3)outColor=texture(tex3,t);
 else if(f==4)outColor=texture(tex4,t);else outColor=texture(tex5,t);
 }
 )";
-        shader.msl=R"(
+        shader.msl=AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct In{float2 p [[attribute(0)]];};
@@ -80,7 +81,7 @@ if(face==0)return tex0.sample(smp,t);if(face==1)return tex1.sample(smp,t);
 if(face==2)return tex2.sample(smp,t);if(face==3)return tex3.sample(smp,t);
 if(face==4)return tex4.sample(smp,t);return tex5.sample(smp,t);
 }
-)";
+)");
         shader_=device.createShader(shader);
         if(!shader_.valid()){shutdownAfterGpuIdle();return false;}
         gfx::PipelineDesc pd;pd.shader=shader_;

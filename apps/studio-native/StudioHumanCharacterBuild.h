@@ -10,7 +10,7 @@
 #include <optional>
 #include "engine/character/vivid/HumanWardrobe.h"
 #include "engine/character/vivid/HumanLod.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include <sys/stat.h>
 namespace aiverse::studio {
 inline render::FileReader humanCharacterReader(const std::filesystem::path& content) {

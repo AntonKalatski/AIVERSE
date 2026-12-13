@@ -1,0 +1,2 @@
+AR session: record, playback, changes, filtering, hit tests, anchors, light, ECS mirror, attached entities, triangulation passed
+AR session: record, playback, changes, filtering, hit tests, anchors, light, ECS mirror, attached entities, triangulation passed

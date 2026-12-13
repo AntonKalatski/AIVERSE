@@ -204,7 +204,7 @@ def verify(scene, captures):
     assert bark["normalTexture"]["index"] != wood["heightTexture"]["index"]
     for channel in ("albedo", "normal", "height", "orm", "transition_normal"):
         with Image.open(scene / f"specimens/soil_{channel}.png") as image:
-            assert image.size == (512, 512)
+            assert image.size == (256, 256)   # shipped soil maps are 256 x 256 (museum_soil.SOIL_TEXTURE_SIZE)
     near = soil["meshes"][0]["primitives"][0]
     assert soil["accessors"][near["attributes"]["POSITION"]]["count"] <= 193**2
     verify_crumbs(soil, scene / "specimens/soil-relief.gltf")

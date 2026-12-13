@@ -3,7 +3,7 @@
   "argv": [
     "python3",
     "tools/mcp/audit_registry.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiversemcp",
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiversemcp",
     "--engine",
     ".",
     "--feature-manifest",

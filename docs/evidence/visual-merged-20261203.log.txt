@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 250: building_native_world_replica
 1/2 Test #250: building_native_world_replica ....   Passed    5.62 sec
     Start 251: building_native_world_lockstep

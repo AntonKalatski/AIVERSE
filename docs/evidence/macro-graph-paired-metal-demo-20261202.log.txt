@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,22 +11,22 @@ Checking test dependency graph end
 test 28
     Start  28: macro_material
 
-28: Test command: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_material_tests
-28: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+28: Test command: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_material_tests
+28: Working Directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 28: Test timeout computed to be: 10000000
 1/4 Test  #28: macro_material ..........................   Passed    0.38 sec
 test 31
     Start  31: macro_scene
 
-31: Test command: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_scene_tests
-31: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+31: Test command: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_scene_tests
+31: Working Directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 31: Test timeout computed to be: 10000000
 2/4 Test  #31: macro_scene .............................   Passed    0.16 sec
 test 369
     Start 369: macro_renderer_materials_metal
 
-369: Test command: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_renderer_materials_metal "/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/macro-renderer-materials-metal-captures" "dedicated"
-369: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+369: Test command: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_renderer_materials_metal "$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/macro-renderer-materials-metal-captures" "dedicated"
+369: Working Directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 369: Environment variables: 
 369:  AIVERSE_MACRO_LOCAL_TILES=0
 369:  AIVERSE_METAL_CPU_MDI=0
@@ -693,8 +693,8 @@ test 369
 test 372
     Start 372: macro_renderer_materials_pooled_metal
 
-372: Test command: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_renderer_materials_metal "/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build/macro-renderer-materials-pooled-metal-captures" "pooled"
-372: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+372: Test command: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/aiverse_macro_renderer_materials_metal "$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build/macro-renderer-materials-pooled-metal-captures" "pooled"
+372: Working Directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
 372: Environment variables: 
 372:  AIVERSE_MACRO_LOCAL_TILES=0
 372:  AIVERSE_METAL_CPU_MDI=1

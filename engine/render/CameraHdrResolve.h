@@ -2,6 +2,7 @@
 // RGBA8 UNORM via GPU. The caller provides the source/output formats.
 // No implicit reinterpretation of half-float readback bytes.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../gfx/Gfx.h"
 #include <algorithm>
 #include <cmath>
@@ -66,7 +67,7 @@ void main() {
     outColor=vec4(clamp(toSrgb(mapped),0.,1.),clamp(hdr.a,0.,1.));
 }
 )";
-        shader.msl=R"(
+        shader.msl=AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct In{float2 p [[attribute(0)]];};
@@ -84,7 +85,7 @@ fragment float4 fs_main(Out v [[stage_in]],constant float4& params [[buffer(1)]]
                       12.92f*mapped,mapped<=float3(.0031308f));
     return float4(clamp(srgb,0.f,1.f),clamp(hdr.a,0.f,1.f));
 }
-)";
+)");
         shader_=device.createShader(shader);
         if(!shader_.valid()){shutdownAfterGpuIdle();return false;}
         gfx::PipelineDesc pd;

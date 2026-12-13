@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuMortonMaintenanceTypes.h"
 #include "GpuMortonBvhBuild.h"
 
@@ -151,7 +152,7 @@ inline constexpr const char* kMslBindings[]={
 inline constexpr uint32_t kMasks[]={3,1,15,15,3,3};
 inline std::string source(Pass pass,bool metal){
     const auto n=uint32_t(pass);
-    std::string s=metal?R"S(#include <metal_stdlib>
+    std::string s=metal?AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -160,7 +161,7 @@ using namespace metal;
 #define uvec4 uint4
 #define floatBitsToUint as_type<uint>
 #define MARK_FLAG(n) atomic_fetch_or_explicit(flags+(n),1u,memory_order_relaxed)
-)S":R"S(#version 450
+)S"):R"S(#version 450
 layout(local_size_x=64) in;
 )S";
     s+=gpu_morton_detail::kTypes;s+=gpu_query_detail::kPredicate;

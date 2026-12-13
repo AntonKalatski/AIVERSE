@@ -12,10 +12,10 @@ added inherited shadowDiffusion parsing and regression test to the shared API.
 Other shared renderer changes merged additively and passed actual GI pixels.
 New AIVERSE_STUDIO_WEB_DIST cache path allows external bundle packaging. npm
 build uses tsc --noEmit rather than generating source-tree tsbuildinfo. Worktree
-node_modules symlinks to copied existing dependencies on KINGSTON (ignored).
+node_modules symlinks to copied existing dependencies on BUILD_VOLUME (ignored).
 Bundle checker supports an external path and Python3.8 relative_to containment.
 
-Actual validation, all outputs/TMPDIR on KINGSTON lighting-completion-20261120:
+Actual validation, all outputs/TMPDIR on BUILD_VOLUME lighting-completion-20261120:
 - npm --prefix apps/studio-web run typecheck: PASS.
 - npm run build -- --outDir <root>/studio-web-dist: PASS; test:web 57/57 PASS.
 - Python Studio contracts with AIVERSE_STUDIO_WEB_DIST: 19/19 PASS. Initial

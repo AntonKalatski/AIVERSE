@@ -15,7 +15,7 @@
 namespace aiverse::game {
 
 class Arsenal; class Career; class Commerce; class Driving; class Encounters; class Environment; class FieldOps;
-class GridFields; class Progression; class Prompts; class Raid; class Sensors; class TopDown; class Traffic;
+class GridFields; class Progression; class Prompts; class Raid; class Sensors; class DirectControl; class Traffic;
 
 class GameHost {
 public:
@@ -37,7 +37,7 @@ public:
     virtual Prompts* prompts() const = 0;
     virtual Raid* raid() const = 0;
     virtual Sensors* sensors() const = 0;
-    virtual TopDown* topDown() const = 0;
+    virtual DirectControl* directControl() const = 0;
     virtual Traffic* traffic() const = 0;
 
     // queries

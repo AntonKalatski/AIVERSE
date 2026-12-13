@@ -1,4 +1,4 @@
-// NEREID -> SpectraFX: optional, genre-independent presentation adapter.
+// NEREID -> SpectraFX: optional, game-independent presentation adapter.
 // SpectraFX owns particle simulation; NEREID owns only effect event mapping.
 // The caller supplies graph names already defined/loaded in the particle system.
 #pragma once

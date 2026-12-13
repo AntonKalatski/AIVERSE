@@ -19,7 +19,7 @@ struct Snapshot {
     uint32_t tick=0,ack=0;uint8_t localSlot=0;int32_t winner=0;
     std::vector<actor::CharacterSnapshot> characters;
     std::vector<actor::Projectile> projectiles;std::vector<actor::Loot> loot;std::vector<actor::Vehicle> vehicles;actor::RoundState match;uint32_t round=1;
-    actor::RoyaleView royale;
+    actor::LastStandingView lastStanding;
     lib::systems::GearLoadout gear;   // own gear (fps.gear)
     lib::mechanics::RaceView race;        // own race standing (map "race")
     std::array<TraversalPose,201> traversal{}; // indexed by visible character slot

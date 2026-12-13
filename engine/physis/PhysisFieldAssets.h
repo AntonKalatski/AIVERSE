@@ -1,5 +1,5 @@
 // PHYSIS Stage 19: typed, deterministic field assets from a generic map JSON.
-// No editor, renderer, Box3D, NEREID, TerraWeave or genre dependencies.
+// No editor, renderer, Box3D, NEREID, TerraWeave or game-specific dependencies.
 #pragma once
 #include "PhysisIntegration.h"
 #include "engine/data/Json.h"

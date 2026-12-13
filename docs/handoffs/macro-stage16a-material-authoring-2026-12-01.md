@@ -88,7 +88,7 @@ full QA/merge. Do not edit terrain-owned implementation.
 Focused Mac build (existing configured build must enable Studio/tests):
 
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_studio_macro_material_patch_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^(studio_macro_material_patch|studio_material_schema|appearance_authoring)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_studio_macro_material_patch_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^(studio_macro_material_patch|studio_material_schema|appearance_authoring)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```

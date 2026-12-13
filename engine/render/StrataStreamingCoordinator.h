@@ -1,5 +1,5 @@
 #pragma once
-// STRATA Stage 15.4: cross-world, genre-independent streaming coordination.
+// STRATA Stage 15.4: cross-world, game-independent streaming coordination.
 // GPU reservations count staged STRATA INDEX allocations (not source VB/IB,
 // Vulkan internal versions or GPU in-flight versions). Device identity is
 // borrowed; callers must release leases before Device teardown.

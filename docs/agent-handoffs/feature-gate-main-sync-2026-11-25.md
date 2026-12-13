@@ -10,6 +10,6 @@ Checks on macOS at the integration stage:
 - Studio typecheck passed. The web suite passed 250 cases and the graphs suite passed 92. Python tools/studio discovery ran 51 cases with one skip.
 - The strict two-manifest readiness command reported 32 diagnostics, including historical test reports from older source trees. The earlier Mac full CTest does not cover this integration.
 - A focused C++ syntax check detected the old assertion helper name in the incoming SpectraFX fixture. The follow-up uses the shared fixture helper and runs the read-only SDF assertions before any test creates the FX directory.
-- First Mac quick run configured successfully. Build and full CTest results belong in a subsequent handoff. KINGSTON build directory is AIVERSE-builds/feature-gate-nov25/all-tests.
+- First Mac quick run configured successfully. Build and full CTest results belong in a subsequent handoff. BUILD_VOLUME build directory is AIVERSE-builds/feature-gate-nov25/all-tests.
 
 The graph owner acceptance described in Stage 50 and the dependent draft PRs #140, #180 and #182 remains open. Studio native interaction, owner integration, platforms, performance and publishing need their own acceptance evidence before strict release sign-off.

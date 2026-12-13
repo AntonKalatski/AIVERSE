@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick",
+    "$BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick",
     "-R",
     "^(region_cold_store_test|region_gamecore_integration_test|vehicle_region_group_test)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/w1-cold-20261203.log.txt",
-  "sha256": "56a25925f1e5711b349139dcfd9669b3d7e64fe7cc7e126146d61f12aab97084"
+  "sha256": "445ff6c502ac129bae0a99dd1c148f429b693e862780bf3a7d2598213ef3fa40"
 }

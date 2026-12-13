@@ -1,0 +1,11 @@
+{
+  "sha": "c71bffc085d155abbd86304082d9f0f4412ed00c",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy|compute_gpu_vulkan|compute_gpu_gles\" --output-on-failure > /tmp/scev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/scev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-sculpt-s2-c71bffc0.log.txt",
+  "sha256": "0d57eff8c4f2b41631da6fb8b882c2f6815002ce85c6425dd4bf3b5e27c0de86"
+}

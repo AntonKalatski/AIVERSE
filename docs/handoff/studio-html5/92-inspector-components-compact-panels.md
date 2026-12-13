@@ -49,7 +49,7 @@ Assets; content over decoration.
 ## Checks
 - tsc OK; `npm run test:web` 97/97; Python contracts 41/41 (pin contract updated).
 - clang++ 18 `-fsyntax-only` on StudioSession.cpp, StudioMetalScene.cpp, session tests.
-- macOS (`build/claude/studio-rebuild-run.command`, KINGSTON): vite build, `aiverse_studio`
+- macOS (`build/claude/studio-rebuild-run.command`, BUILD_VOLUME): vite build, `aiverse_studio`
   + `aiverse_studio_session_tests` built, **session contract PASS** (new checks:
   inspect components, Mesh Renderer validation/undo, reorder remaps roads, legacy
   full Transform + facing write/undo).

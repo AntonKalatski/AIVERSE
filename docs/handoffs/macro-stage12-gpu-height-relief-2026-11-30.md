@@ -66,10 +66,10 @@ Full CMake/CTest, integrated PBR shader compilation, native Metal/Vulkan,
 skill catalog check, feature audit, visual captures, performance, CI and
 Mac merged-tree gate NOT RUN. No main merge.
 
-Suggested focused verification in the existing compatible KINGSTON build:
+Suggested focused verification in the existing compatible BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_scene_tests aiverse_macro_analytic_tests aiverse_macro_material_tests aiverse_macro_appearance_shaders_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(scene|analytic|material|appearance_shaders)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_scene_tests aiverse_macro_analytic_tests aiverse_macro_material_tests aiverse_macro_appearance_shaders_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(scene|analytic|material|appearance_shaders)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

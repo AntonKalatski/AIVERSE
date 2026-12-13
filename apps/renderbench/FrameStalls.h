@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -51,6 +52,8 @@ struct FrameStalls {
     // AIVERSE_FRAME_TRACE=<file>: one JSON line per frame (interval, body, scopes, the host's context such as
     // the camera pose, the device frame serial) for offline analysis; GPU pass lines are added by the host.
     FILE* trace = nullptr;
+    // Every finished non-startup frame: interval and merged scopes (walk stats overlay, WalkStats.h).
+    std::function<void(double, const std::vector<std::pair<std::string, double>>&)> onFrame;
     std::string context;                          // JSON object text set by the host for the frame being drawn
     uint64_t serial = 0;                          // device frame serial of the frame being drawn
     ~FrameStalls() { if(trace) std::fclose(trace); }
@@ -115,6 +118,8 @@ struct FrameStalls {
             if(m.name.find('/') == std::string::npos) attributed += m.ms;
         }
         if(!startupFrame) maxOwnerStreamMs = std::max(maxOwnerStreamMs, stream);
+        if(onFrame && !startupFrame) { std::vector<std::pair<std::string, double>> cpu; cpu.reserve(merged.size());
+            for(const auto& m : merged) cpu.emplace_back(m.name, m.ms); onFrame(interval, cpu); }
         if(trace) {
             std::string line;
             char buf[160];

@@ -44,8 +44,8 @@ Run with argument `2048` (default), `4096`, or `both`. Creates a unique UTC/PID 
 Use a **new detached** worktree to avoid disturbing other branches/rebases:
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage114
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage114
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage114" \

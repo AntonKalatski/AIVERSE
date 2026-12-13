@@ -1,5 +1,5 @@
 // NEREID Stage 41 — local deterministic confluence current mixing.
-// Reused by both reference and indexed water query paths. No genre/renderer
+// Reused by both reference and indexed water query paths. No game/renderer
 // dependencies; analytical read-only flow, not conservative hydraulics.
 #pragma once
 #include "NereidConfluences.h"

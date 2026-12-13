@@ -8,7 +8,7 @@ focused native verification complete; broader release validation remains.
 - Branch: `feature/physical-sky-clouds`.
 - Base: `2f9c1b01ca07140dfecba2cf7d994881f1b5b5cf` (`feature/studio-html5`).
 - Implementation: `64bb182bab3d485ddc3988d0fa7eca6ad53dbbf7`.
-- Worktree: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/physical-sky-clouds`.
+- Worktree: `$HOME/Projects/AIVERSE/.worktrees/physical-sky-clouds`.
 - Source checkout's untracked Studio node_modules/lock/build-info preserved.
 - No push, PR, CI run or merge performed. CI URL/status: none / NOT RUN.
 
@@ -211,7 +211,7 @@ this stage's deterministic simulation and transient-render ownership boundary.
 
 Implementation commit: `ed9d9a6b0a7d6fc4458a41e3bae01400851f36cf`.
 Branch: `feature/physical-sky-clouds`; isolated worktree
-`/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/physical-sky-clouds`.
+`$HOME/Projects/AIVERSE/.worktrees/physical-sky-clouds`.
 User requested volumetric fog authored by radius or OBB and revealed at runtime.
 
 ### Changes and contracts
@@ -329,6 +329,6 @@ reveal volumes. Zero defaults preserve compatibility. Native fixtures now expose
 bank surfaces at low/elevated angles and A/B self-shadowing. PASS 7/7 CTests,
 GLSL/MSL, Metal/GL, full reveal exact-pixel and shadow/wind difference checks.
 See `docs/handoffs/prisma-stage-fog-billows-2026-11-20.md` for evidence/limits.
-**All future builds/caches/compiler temporary files on KINGSTON**, per user:
-`/Volumes/KINGSTON/AIVERSE-builds/physical-sky-clouds/sky`; local build/sky is only
+**All future builds/caches/compiler temporary files on BUILD_VOLUME**, per user:
+`$BUILD_VOLUME/AIVERSE-builds/physical-sky-clouds/sky`; local build/sky is only
 an alias. Internal duplicate removed after external compilation. No main merge.

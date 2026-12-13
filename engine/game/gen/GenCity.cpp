@@ -6,6 +6,7 @@
 // Everything stands on one level: bridges cross water, junctions are at grade (crossroads, T-junctions,
 // roundabouts). The "city" block of the result carries the road graph for traffic and for tools.
 #include "GenInternal.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/core/FixedMath.h"
 #include <cstdlib>
 #include <algorithm>
@@ -15,7 +16,7 @@ namespace {
 
 struct Rng {
     uint64_t s;
-    uint32_t next() { s += 0x9e3779b97f4a7c15ull; uint64_t z = s; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull; z = (z ^ (z >> 27)) * 0x94d049bb133111ebull; return uint32_t((z ^ (z >> 31)) >> 16); }
+    uint32_t next() { return uint32_t(splitMix64Next(s) >> 16); }
     int range(int a, int b) { return b <= a ? a : a + int(next() % uint32_t(b - a + 1)); }
     bool chance(int permille) { return int(next() % 1000) < permille; }
 };

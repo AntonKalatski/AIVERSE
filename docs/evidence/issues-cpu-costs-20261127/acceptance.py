@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,json,re,time
-r=Path('/private/tmp/aiverse-issue223');b=Path('/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick');out=r/'docs/evidence/issues-cpu-costs-20261127';out.mkdir(exist_ok=True)
+r=Path('/private/tmp/aiverse-issue223');b=Path('$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick');out=r/'docs/evidence/issues-cpu-costs-20261127';out.mkdir(exist_ok=True)
 cases=['atlas_pack_integration_and_runtime_lookup','audio_repeated_selection','precise_windup'];runs=[]
 for case in cases:
  for iteration in range(3):

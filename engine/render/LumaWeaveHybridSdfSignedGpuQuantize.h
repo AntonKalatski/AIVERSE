@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfReduction.h"
 namespace aiverse::render::hybrid {
 // One workgroup per brick. Each lane owns complete packed words.
@@ -57,7 +58,7 @@ void main(){uint lane=gl_LocalInvocationID.x,count=counts.x;float extraError=set
 )S")+sdfSignedGpuQuantizeBody+"}";
 }
 inline std::string sdfSignedGpuQuantizeMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define SYNC threadgroup_barrier(mem_flags::mem_threadgroup)
@@ -66,7 +67,7 @@ struct Params{uint4 counts;float4 settings;};
 kernel void quantizeSigned(const device float2* intervals [[buffer(0)]],device uint* packed [[buffer(1)]],device uint* metadata [[buffer(2)]],constant Params& u [[buffer(8)]],uint lane [[thread_index_in_threadgroup]]){
  threadgroup float maxima[64],errors[64];threadgroup uint invalid[64];
  uint count=u.counts.x;float extraError=u.settings.x;
-)S")+sdfSignedGpuQuantizeBody+"}";
+)S"))+sdfSignedGpuQuantizeBody+"}";
 }
 inline gfx::ComputeHandle createSdfSignedGpuQuantize(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

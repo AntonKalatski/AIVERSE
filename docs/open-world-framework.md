@@ -62,7 +62,7 @@ Work on a separate branch and take **one** area at a time. Start with an ECS reg
 
 ### Grounding
 
-- AIVERSE: `docs/large-worlds.md`, `docs/navmesh.md`, `docs/traffic.md`, `docs/driving.md`, `docs/capability-status.json`, `docs/no-genre-split-audit.md`.
+- AIVERSE: `docs/large-worlds.md`, `docs/nav.md`, `docs/traffic.md`, `docs/driving.md`, `docs/capability-status.json`, `docs/no-genre-split-audit.md`.
 - Existing external project-native modules and legacy scripts were examined during the 2026-11-23 source audit. The source-specific inventory and risks are recorded in that stage's handoff, not as runtime dependencies.
 
 No compilation or integration tests were executed in this planning checkpoint. The acceptance criteria above are requirements, not results.

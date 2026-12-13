@@ -429,6 +429,10 @@ private:
 
 namespace aiverse::render::legacy43_chunked {
 
+// Declared here so the friend below names this namespace's builder: MSVC otherwise binds it to
+// aiverse::render::GiChunkedGeometryBuilder from the enclosing namespace (C2248 on chunks_/rebuild).
+class GiChunkedGeometryBuilder;
+
 class GiChunkedGeometrySnapshot {
 public:
     struct Chunk {

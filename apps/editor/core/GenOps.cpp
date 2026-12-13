@@ -103,7 +103,7 @@ void registerGenOps(Workspace& ws) {
     auto add = [&ws](const char* name, const char* desc, const char* sch, Workspace::OpFn fn) { ws.registerOp({name, desc, Json::parse(sch), std::move(fn)}); };
 
     add("gen_presets",
-        "List the map generator presets (built into the engine + the game's rules 'mapgen.presets'): id, title, genre, default params. "
+        "List the map generator presets (built into the engine + the game's rules 'mapgen.presets'): id, title, hint, default params. "
         "Planet presets (rocky, ocean, moon) build a whole planet map (map_generate) or one body's terrain (world.bodies[].generate).",
         R"({"properties": {}})",
         [w](const Json&) {

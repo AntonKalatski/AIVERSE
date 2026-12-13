@@ -1,4 +1,4 @@
-// Universal deterministic scene hierarchy for ECS entities (RTS/FPS/native games).
+// Universal deterministic scene hierarchy for ECS entities (game-module/native games).
 // Standalone, no render matrices or floating point in the simulation.
 // Existing Transform remains an independent world-space legacy component.
 #pragma once

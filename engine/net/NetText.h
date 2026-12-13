@@ -29,12 +29,13 @@ inline const std::vector<std::string>& netTextKeys() {
     static const std::vector<std::string> keys = {
         "net.connected", "net.disconnected", "net.reconnecting", "net.chat_line", "net.desync", "net.rating_up", "net.rating_down",
         "net.player.back", "net.player.dropped", "net.player.left", "net.player.unnamed", "net.bot",
+        "net.markup.paused", "net.markup.paused_orphaned", "net.markup.resumed", "net.markup.patch_applied", "net.markup.patch_refused", "net.markup.patch_unsent",   // MARKUP pause in multiplayer
         "net.end.opponents_left", "net.end.everyone_left", "net.end.result_mismatch",
         "net.end.no_show", "net.end.released", "net.end.time_limit", "net.error.ticket_required",   // hosted battles
         "net.error.version", "net.error.bad_request", "net.error.no_such_room", "net.error.data_mismatch",
         "net.error.in_game", "net.error.no_spectators", "net.error.not_host", "net.error.slot_taken",
         "net.error.not_ready", "net.error.no_such_queue", "net.error.no_maps_for_queue",
-        "net.queue.default",
+        "net.error.numeric_mode", "net.queue.default",
     };
     return keys;
 }

@@ -10,6 +10,7 @@
 #include "engine/platform/Platform.h"
 #include "engine/data/Json.h"
 #include "WalkTree.h"
+#include "WalkBodyCam.h"
 #ifdef AIVERSE_BENCH_WALK
 #include "engine/physics/Character.h"
 #include "engine/physics/Scene.h"
@@ -25,7 +26,7 @@
 #include <vector>
 
 #ifdef AIVERSE_MUSEUM_IOS
-#include "engine/view/game/TopDownControls.h"
+#include "engine/view/game/DirectControls.h"
 #endif
 namespace aiverse::bench {
 struct WalkHost {
@@ -67,6 +68,9 @@ struct WalkHost {
     std::vector<render::float3> waypoints; size_t waypoint=0; bool autopilot=false, autopilotDone=false;
     double sweepLeft=0,sweepTotal=1;float sweepYaw0=0;uint64_t sweepFrames=0;   // AIVERSE_WALK_AUTOPILOT_SWEEP
     float maxHeight=0; int stuckSteps=0; size_t lastWaypoint=0;
+    WalkBodyCam body;   // walk.bodyCam: worn-camera motion (WalkBodyCam.h); presentation only
+    float lastMoveX=0;
+    bool stillCamera=false;   // host: --capture / --still keep the plain eye (pixel-identical stills)
     WalkTree tree; // growing/dying tree (WalkTree.h); its controls go into the shared bar (WalkBar.h)
     std::function<void(platform::Key)> onKeyDown;   // host hook: extra keys (e.g. L = LOD levels view)
 #ifdef AIVERSE_BENCH_WALK
@@ -134,6 +138,7 @@ struct WalkHost {
         state.position={start.x,start.y,start.z};
         self=world->createCharacter(params,state.position);
         flyEye={start.x,start.y+eyeHeight,start.z};previousEye=flyEye;
+        body.configure(settings.has("bodyCam")?settings["bodyCam"]:settings["bodycam"],params.walkSpeed);
         for(const auto& w:settings["autopilot"]["waypoints"].items())waypoints.push_back(v3(w,{0,0,0}));
         enabled=true;
 #endif
@@ -207,6 +212,7 @@ struct WalkHost {
                 look.yaw=std::atan2(w.x-state.position.x,w.z-state.position.z)/kTau;look.pitch=0;mx=0;mz=1;
             } else {mz=0;autopilotDone=true;}
         }
+        lastMoveX=mx;
         const bool run=key(Key::LeftShift)||key(Key::RightShift);
         accumulator=std::min(accumulator+std::max(0.0,dt),0.25);
         const float step=1.0f/60.0f;
@@ -232,6 +238,8 @@ struct WalkHost {
         const render::float3 current=stepEye();
         eye=autopilot?current:previousEye+(current-previousEye)*float(std::clamp(accumulator/step,0.0,1.0));
         maxHeight=std::max(maxHeight,state.position.y);
+        if(body.enabled&&!stillCamera&&!autopilot)
+            return body.apply(look,eye,dt,{state.velocity.x,state.velocity.y,state.velocity.z},lastMoveX,state.grounded,flying);
 #else
         (void)dt;
 #endif

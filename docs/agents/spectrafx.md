@@ -1193,3 +1193,27 @@ A graph of functional fire plus a gas smoke branch validated as `hybrid: true` b
 ## Error surface 2026-12-05 — SpectraFX runtime errors are never silent in Studio
 
 After the hybrid Metal fix, every Scene SpectraFX failure is attributed and shown. `SceneVolumeWorld::effectErrors()` keeps the latest admission, tick or HDR draw failure per authored effect (the functional batch uses `(functional batch)`); a successful draw clears it. `GpuVolumeRenderer` now reports `Volume render pipeline unavailable (<variant>): <backend compiler message>` instead of a generic admission failure. `StudioSpectraSources::status()` merges definition/parameter errors with those; the Studio host passes it with each Scene frame to `StudioSpectraErrorReport` (`apps/studio-native/StudioSpectraErrorReport.h`), which writes one Console line per new/changed/recovered error (source `spectrafx`), adds a read-only "Runtime error" field to the VFX Renderer inspector and annotates every `fx_graph_*` result (`sceneErrors`, `sceneError`, `effectSceneError`) on both the Studio UI and agent-link routes. Tests: `studio_spectra_error_report` (CPU) and `spectrafx_metal_scene_effect_errors` (Metal).
+
+## Compute GPU twins stage 5 (2026-12-12) — GPU path of the static SDF bake
+
+`engine/bake/GpuMeshDistanceGrid.h` bakes the same lattice as `bakeMeshDistanceGrid` on Vulkan, GLES 3.1 and Metal by
+reusing SPATIUM's `GpuMeshSdf` kernel. `GPU-TWIN: exempt — baked output, not sim state; tolerance-verified`: the CPU
+bake is double precision with solid-angle winding, the GPU is float with pseudonormal sign, so the check is a
+tolerance (2e-6 of the lattice extent; measured <= 2.9e-7). Validation and lattice moved into
+`prepareMeshDistanceGrid`, shared by both paths; CPU results, errors and work statistics are unchanged. The editor
+bake still calls the CPU path. Details: docs/compute-gpu.md "Offline mesh SDF bake"; tests `compute_gpu_*`.
+
+## 4.1.0 — single-body evolution twin and live entity effects (2026-12-12)
+
+The evolution kernel (`SpectraFxComputeShaders.h`) is now ONE body (`AIVERSE_SPFX_EVOLUTION_BODY`) with Metal, Vulkan
+and new GLES 3.1 preludes; the Metal and Vulkan strings keep their names and bindings. `SpectraFxGpuEvolution` runs
+it on GLES through a storage buffer copied into the position texture; `chooseSpectraFxBackend` admits GLES only with
+an explicit GPU preference (like Vulkan); `SpectraFxHybridPlayback` does not share a program on GLES. Catalog row
+`fx.particle_evolution` (Tolerance). Test: the `compute_gpu_vulkan` / `compute_gpu_gles` / `compute_gpu_metal`
+fixture `compute_gpu_fx_fixture.h` (3000 particles x 90 steps, closes the S-1 identical-seed CPU vs Vulkan item of
+spectrafx-evolution-parity). Linux lavapipe and llvmpipe: max error 0. Metal and Android not run yet.
+
+LivePatch Stage 49 `fx-entities` (docs/livepatch.md): a live `"spectraFx"` layer in `ClientFx` read after rules and
+map; `SpectraFxEntityEffects::configure(table, backend, liveEdit)` re-adopts entities quietly (no `spawned` cue,
+fade instead of kill). Test `livepatch_entity_effects`.
+

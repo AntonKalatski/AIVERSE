@@ -1,5 +1,5 @@
 // PHYSIS Stage 5: generic Simulation integration, persistent ECS and render-neutral snapshots.
-// No dependency on any genre module or rendering backend.
+// No dependency on any game module or rendering backend.
 #pragma once
 #include <memory>
 #include "PhysisDisasters.h"

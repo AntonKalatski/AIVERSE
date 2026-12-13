@@ -46,7 +46,7 @@ reference.
 Run here (g++ 14, single files, not a build tree): all 7 CPU fixtures and the
 existing `lighting_gpu_bridge` pass; `tests/render/hdr_scene.cpp` and
 `DynamicGiHost.h` pass `-fsyntax-only`. Full CMake/CTest and Metal: on the Mac
-(KINGSTON) run.
+(BUILD_VOLUME) run.
 
 ## Next
 

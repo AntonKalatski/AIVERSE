@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuQueryTypes.h"
 #include "engine/gfx/Gfx.h"
 #include <string>
@@ -36,13 +37,13 @@ bool queryVisible(Bounds b, Params p) {
 )S";
 
 inline std::string metalSource() {
-    return std::string(R"S(#include <metal_stdlib>
+    return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 #define floatBitsToUint as_type<uint>
 struct Bounds { float4 lo,hi; };
 struct Params { float4 lo,hi; float4 planes[6]; uint4 info; };
-)S")+kPredicate+R"S(
+)S"))+kPredicate+AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(device const Bounds* bounds [[buffer(0)]],
                     device uint* indices [[buffer(1)]],
                     device atomic_uint* counters [[buffer(2)]],
@@ -72,7 +73,7 @@ kernel void cs_main(device const Bounds* bounds [[buffer(0)]],
     // Capacity is guaranteed >= input count by checked host binding.
     if(emit&&localBase+slot<p.info.x)indices[localBase+slot]=i;
 }
-)S";
+)S");
 }
 
 inline std::string glslSource() {
@@ -109,14 +110,14 @@ void main() {
 }
 )S";
 }
-inline constexpr char kResetMsl[]=R"S(#include <metal_stdlib>
+inline constexpr char kResetMsl[]=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 kernel void cs_main(device uint* counters [[buffer(0)]],
                     constant uint4& info [[buffer(8)]],
                     uint i [[thread_position_in_grid]]) {
     if(i<info.x)counters[i]=0u;
 }
-)S";
+)S");
 inline constexpr char kResetGlsl[]=R"S(#version 450
 layout(local_size_x=64) in;
 layout(std430,binding=0) writeonly buffer Counters { uint counters[]; };
@@ -159,6 +160,8 @@ public:
         switch(d.info().backend) {
         case gfx::Backend::Metal: return true;
         case gfx::Backend::Vulkan: return d.supportsStorageUniformCompute(9);
+        // Vulkan GLSL translated offline to WGSL (docs/webgpu.md, W4); same StorageUniforms ABI.
+        case gfx::Backend::WebGPU: return d.supportsStorageUniformCompute(9);
         case gfx::Backend::GLES3: return d.supportsGlesComputeResources(3,0);
         default: return false;
         }

@@ -188,7 +188,7 @@ static void gridHostScene() {
           near(so->vehicleBody.roll, mid.roll, 1e-6f), "pose interpolated between ticks");
 }
 
-// aiverse_runtime (renderer, platform) supplies main() and calls aiverseMain, like tests/rts_authored_pose_test.cpp.
+// aiverse_runtime (renderer, platform) supplies main() and calls aiverseMain, like tests/unit_authored_pose_test.cpp.
 int aiverseMain(int, char**) {
     try {
         helperPose();

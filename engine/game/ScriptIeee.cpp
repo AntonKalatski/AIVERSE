@@ -50,10 +50,10 @@ inline float ieeeInff() { return std::numeric_limits<float>::infinity(); }
 } // namespace
 
 #if !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0
-#error "RtsScriptIeee needs FLT_EVAL_METHOD 0 (no extended-precision intermediates)"
+#error "ScriptIeee needs FLT_EVAL_METHOD 0 (no extended-precision intermediates)"
 #endif
 #if defined(__FAST_MATH__)
-#error "RtsScriptIeee must not be built with -ffast-math"
+#error "ScriptIeee must not be built with -ffast-math"
 #endif
 
 namespace aiverse::game::script {

@@ -392,6 +392,22 @@ local function leave(name)
     game._emit("close", {screen = name})
 end
 
+-- LivePatch Kind::Ui (docs/livepatch.md): the client reloads every loaded screen after a UI file changed. The
+-- stack, popups and params stay; the open hook of the visible screen runs again on its new document.
+function ui._reload()
+    local names = {}
+    for name in pairs(docs) do names[#names + 1] = name end
+    for _, name in ipairs(names) do
+        docs[name]:Close()
+        docs[name], shown[name] = nil, nil
+        local d = ctx:LoadDocument("engine/ui/screens/" .. name .. ".rml")
+        if d then docs[name] = d else print("ui: reload failed for ui/screens/" .. name .. ".rml") end
+    end
+    apply()
+    local top = current()
+    if top and docs[top] then call(hooks[top] and hooks[top].open, params[top] or {}, docs[top]) end
+end
+
 -- ui.screen(name, {open = fn(params, doc), close = fn(doc), back = fn() -> true when handled})
 function ui.screen(name, h) hooks[name] = h; return h end
 

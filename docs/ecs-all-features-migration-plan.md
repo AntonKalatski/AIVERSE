@@ -63,7 +63,7 @@ Work from command dispatch, queues and phase ordering toward small neutral syste
 |---|---|---|---|
 | `spatial` | `engine/game/GameCore.h` | POLICY + ECS adapter | Inspect existing implementation; do not duplicate |
 | `grid` | `libraries/include/aiverselib/Grid.h` | POLICY + ECS adapter | Extract state+systems; preserve and reuse existing policy |
-| `navigation` | `docs/pathfinding.md` | POLICY + ECS adapter | Inspect existing implementation; do not duplicate |
+| `navigation` | `docs/nav.md` | POLICY + ECS adapter | Inspect existing implementation; do not duplicate |
 | `navmesh` | `engine/bots/NavMesh.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `character-locomotion` | `engine/mechanics/Locomotion.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `zone-graph` | `engine/strategy/ZoneGraph.h` | ECS | Extract state+systems; preserve and reuse existing policy |
@@ -99,7 +99,7 @@ Work from command dispatch, queues and phase ordering toward small neutral syste
 | `tag-conditions` | `engine/systems/Tags.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `progression-curves` | `engine/systems/Curves.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `ai-perception` | `libraries/include/aiverselib/systems/Perception.h` | ECS | Extract state+systems; preserve and reuse existing policy |
-| `bots-commander` | `libraries/include/aiverselib/bots/Rts.h` | ECS | Extract state+systems; preserve and reuse existing policy |
+| `bots-commander` | `libraries/include/aiverselib/bots/Commander.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `bots-combatant` | `libraries/include/aiverselib/bots/Fps.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `building-gen` | `libraries/include/aiverselib/systems/BuildingGen.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `stealth-senses` | `engine/mechanics/Senses.h` | ECS | Extract state+systems; preserve and reuse existing policy |
@@ -107,9 +107,9 @@ Work from command dispatch, queues and phase ordering toward small neutral syste
 | `card-games` | `libraries/include/aiverselib/mechanics/CardGame.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `tactics-grid` | `libraries/include/aiverselib/mechanics/TacticsTurns.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `cards-turns-bots` | `libraries/include/aiverselib/bots/CardBot.h` | ECS | Extract state+systems; preserve and reuse existing policy |
-| `action-bots` | `libraries/include/aiverselib/bots/GenreBots.h` | ECS | Extract state+systems; preserve and reuse existing policy |
+| `action-bots` | `libraries/include/aiverselib/bots/ActionBots.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `match-rules` | `libraries/include/aiverselib/mechanics/Match.h` | ECS | Extract state+systems; preserve and reuse existing policy |
-| `battle-royale` | `libraries/include/aiverselib/mechanics/royale/BattleRoyale.h` | ECS | Extract state+systems; preserve and reuse existing policy |
+| `last-standing` | `engine/mechanics/laststanding/LastStanding.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `narrative-graphs` | `libraries/include/aiverselib/mechanics/Narrative.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `turn-scheduler` | `libraries/include/aiverselib/strategy/Turns.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `card-runtime` | `libraries/include/aiverselib/strategy/Cards.h` | ECS | Extract state+systems; preserve and reuse existing policy |
@@ -159,7 +159,7 @@ Work from command dispatch, queues and phase ordering toward small neutral syste
 | `balance-lab` | `libraries/include/aiverselib/app/Balance.h` | KEEP | Extract state+systems; preserve and reuse existing policy |
 | `play-scenarios` | `libraries/include/aiverselib/app/Scenario.h` | KEEP | Extract state+systems; preserve and reuse existing policy |
 | `performance-budgets` | `libraries/include/aiverselib/app/Performance.h` | KEEP | Extract state+systems; preserve and reuse existing policy |
-| `template-kits` | `libraries/include/aiverselib/app/Genre.h` | KEEP | Extract state+systems; preserve and reuse existing policy |
+| `template-kits` | `apps/studio-native/template-kits.json` | STUDIO | Studio project-creation data; no engine state |
 | `change-planner` | `libraries/include/aiverselib/app/Planner.h` | KEEP | Extract state+systems; preserve and reuse existing policy |
 | `native-scaffold` | `tools/libraries/native_codegen.py` | KEEP | Extract state+systems; preserve and reuse existing policy |
 | `typed-state` | `tools/libraries/native_codegen.py` | KEEP | Extract state+systems; preserve and reuse existing policy |
@@ -214,8 +214,8 @@ splash candidates in stable enqueue order, using injected faction/armor/
 spatial callbacks rather than hardcoded genre branches. Callback-generated
 requests wait for the next barrier; sequence ownership is in ECS World.
 
-**Tests:** `tests/ecs_cross_genre_impact_queue_test.cpp` and CTest
-`ecs_cross_genre_impact_queue_test` exercise shooter/strategy hosts,
+**Tests:** `tests/ecs_cross_host_impact_queue_test.cpp` and CTest
+`ecs_cross_host_impact_queue_test` exercise shooter/strategy hosts,
 callback ordering, friendly-fire filtering, nested submission and COW
 rollback. The standalone experiment suite also references the fixture.
 These fixtures exist in source; their native compilation, execution and
@@ -280,7 +280,7 @@ impacts to `addOrderedImpactResolutionSystem` is **not** equivalent without
 proving same-tick order.
 
 **Acceptance fixture:** `ecsProjectileProgramStageParity` in
-`tests/fps/projectiles.inc`, called by `aiverse_fps_tests`, exercises a
+`tests/actor/projectiles.inc`, called by `aiverse_actor_tests`, exercises a
 real programmed fly-through shot, compares default/ECS authority checksums
 and health after every tick, cross-loads v9 byte saves in both directions,
 restores a pre-flight `SimSnapshot` and replays, both with deep and COW
@@ -327,9 +327,9 @@ converting these remaining consumers and spawn paths next. Do not remove
 `actor.ecsHydrate`/`actor.ecsMirror` until that work, v9 binary save
 compatibility, network prediction, replay and Editor tests all pass.
 
-**Verification source:** `tests/fps/projectiles.inc` adds live FPS
+**Verification source:** `tests/actor/projectiles.inc` adds live FPS
 `ecsProjectileProgramStageParity` and
-`ecsProjectileBranchAuthorityParity`, called by `aiverse_fps_tests`.
+`ecsProjectileBranchAuthorityParity`, called by `aiverse_actor_tests`.
 These tests compare deep/COW World snapshots and tick checksums, real
 fly-through/branch damage, the in-place `ProjectileRuntime` owner,
 stale legacy projections, `DynamicEntityIndex` mapping, child creation
@@ -374,8 +374,8 @@ through existing FPS compatibility adapters. No save v9 or wire schema
 change was made. Reordering World Entity creation/deletion can alter
 allocator reuse; verify generation-safe lookups and rollback.
 
-**Added built-in FPS test fixtures:** `tests/fps/projectile_spawn.inc`,
-included in `aiverse_fps_tests`, drives actual shooting plus
+**Added built-in FPS test fixtures:** `tests/actor/projectile_spawn.inc`,
+included in `aiverse_actor_tests`, drives actual shooting plus
 Frag/Smoke/Flash Commands in legacy and ECS modes and checks every
 source projectile's ECS Runtime/entity ID/order, save v9 cross-loading
 and replay. `ecsProjectileRoundResetParity` drives real bomb-round
@@ -422,7 +422,7 @@ remain in place. Code must not introduce a new direct
 `State::projectiles` write that expects the mirror to publish it into
 ECS; use a native Runtime command/producer instead.
 
-**Regression source:** `tests/fps/projectile_spawn.inc` deliberately
+**Regression source:** `tests/actor/projectile_spawn.inc` deliberately
 sets `ProjectileRuntime.value.damage=17` while poisoning the
 State compatibility vector with damage 777, invokes the new ECS mirror
 mode, and verifies that Runtime remains authoritative and that the State

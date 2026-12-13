@@ -49,6 +49,11 @@ int main() {
     check(out.find("material:1:2:3")!=std::string::npos&&out.find("maps/valley.json")!=std::string::npos&&
           out.find("https://example.com/home/page")!=std::string::npos,"logical ids, content paths and URLs kept");
     check(scrubText("/home/x",{})=="[path]","path at start");
+    check(scrubText("see file:///Users/alice/Games/x.json now",{})=="see file://[path] now","file URL path scrubbed");
+    check(scrubText("FILE:///C:/Users/alice/x.json",{})=="FILE:///[path]","file URL drive path scrubbed");
+    check(scrubText("<file:///home/alice/x>",{})=="<file://[path]>","file URL in brackets scrubbed");
+    check(scrubText("url https://bot@example.com/repo",{})=="url https://bot@example.com/repo","URL authority is not an e-mail");
+    check(scrubText("https://example.com/Users/alice",{})=="https://example.com/Users/alice","path inside a web URL kept");
     // Stage 8A performance frame: aggregation, caps, unavailable GPU.
     PerfFrame pf;pf.serial=77;pf.backend="Metal";pf.drawCalls=12;
     pf.cpu=perfAggregate({{"main.opaque",1.5},{"main.opaque",.5},{"post",2.0},{"bad\"label",-1}});

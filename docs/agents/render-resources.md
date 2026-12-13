@@ -1394,3 +1394,25 @@ GPU upload and retirement stay on the owner thread. What moved:
   `VkPipelineCache` (`pipelines-<vendor>-<device>.bin`, header checked against the GPU and driver,
   saved at teardown).
 Handoff: `docs/handoffs/museum-strata-stream-stalls-2026-11-30.md`.
+
+## GPU BC encoder twin (compute-gpu-twins stage 3, 2026-12-12)
+
+`engine/render/TextureBcGpu.h` `GpuBcEncoder` is the all-backend GPU twin of `bc_encode::encodeLevel` and `nextMip`
+(Vulkan, GLES 3.1, Metal via `engine/spatial/GpuComputeKernel.h`). The block encoder functions are one string
+(`kGpuBcFunctions`) shared with the texture graph's Metal/Vulkan `gpuBcSource`, so there is still one GPU encoder.
+Blocks are bit-identical to the CPU. `nextMip` is `GPU-TWIN: exempt — baked texture output, not sim state;
+tolerance-verified`: it filters in float with `pow`, which GPUs do not round like the CPU; the fixture requires each
+channel within 2 units and PSNR >= 50 dB of the CPU mip. Tests: `compute_gpu_*` (docs/compute-gpu.md).
+
+### Model texture budget before upload (2026-12-12, issue #484, target 4.1.0)
+
+`engine/render/ModelTextureBudget.h` `applyModelTextureBudget(models, budgetBytes)` estimates GPU bytes of
+loaded Models (RGBA8 + mips, compressed blocks as stored) and, over budget, halves the largest reducible RGBA8
+images (2x2 box, same as the VT coarse fallback) in the CPU Model before `uploadModel`. It never touches images
+that already have a GPU texture, borrowed textures, `ModelTextureCache` leases, VT fallbacks, HDR or compressed
+images (reported as kept / not reducible). Renderbench applies it to the main model (`textureBudgetMiB`,
+`--texture-mib`, `?texture-mib=`; report `textureBudget`). `GPU-TWIN: exempt — load-time asset preparation`.
+CTest `model_texture_budget`.
+Update (same day): `ModelTextureBudgetLedger` (thread-safe; the size limit only goes down) shares one budget across the
+main model, additions (`SceneAssets::beforeUpload`) and streamed models (`BenchStreaming::textureBudget` on the
+prepare worker); `autoTextureBudgetMiB(deviceMemoryGiB, touch)` picks the web default when the project sets none.

@@ -13,19 +13,19 @@
 
 macOS 15.6 / 24G84, arm64 host. HEAD `3dda6836662c01a11110f9b62d3c5a1a5180d6fe`;
 реализация света `77e23959c1dcf7157f635c5d9b432c8ed65d7bd6`.
-Использована ранее собранная программа KINGSTON/native/aiverse_vivid_creator,
+Использована ранее собранная программа $BUILD_VOLUME/native/aiverse_vivid_creator,
 новой сборки не было. Фактический SHA256 бинарника:
 `6ec3b625f2d2217d7c1f690bef39388852e74c3335d5889dbe1bce96a9abac20`.
 Ассет Ada-Face-Edited/model.glb, SHA256:
 `f07336e0c0b19b6c03aa976a5a456d93efe5c989e5d4e7166f1c4a0acae0cd3c`.
 Начало 2026-11-20 16:57 UTC. Аккаунты/серверы не используются.
 
-Артефакты: `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/hair-lashes-qa-20261120/`.
+Артефакты: `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/hair-lashes-qa-20261120/`.
 Там environment.json, materials.json, alpha-analysis.json, source-alpha.json,
 три пары PNG/PPM и логи. Источник модели — внешний тестовый Ada, не файл репозитория.
 Команда для каждого пресета: `aiverse_vivid_creator --smoke --still --portrait
 --studio-lighting catalog|neutral|rim --asset .../Ada-Face-Edited/manifest.json`;
-AIVERSE_VIVID_CREATOR_CAPTURE указывает соответствующий PPM на KINGSTON.
+AIVERSE_VIVID_CREATOR_CAPTURE указывает соответствующий PPM на BUILD_VOLUME.
 PPM преобразован в PNG через sips без изменения сцены/ретуши.
 
 ## Сценарии
@@ -70,5 +70,5 @@ ada_facemesh_eyelashes_shader_shader имеет BLEND, но его baseColorText
 Инструментальное ограничение: Pillow отсутствует в системных Python3.8/3.12;
 для анализа PNG использован read-only stdlib zlib/PNG unfilter RGBA8, без установки
 зависимостей и без редактирования изображений. Побочные изменения: только новые
-QA-артефакты на KINGSTON и этот отчёт. CI, автотесты движка, другие платформы
+QA-артефакты на BUILD_VOLUME и этот отчёт. CI, автотесты движка, другие платформы
 не запускались; сообщения/задачи во внешние сервисы не отправлялись.

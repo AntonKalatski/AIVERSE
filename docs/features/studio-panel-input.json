@@ -9,9 +9,15 @@
     "apps/studio-native/StudioPanelInput.h",
     "apps/studio-native/StudioPanelInputHost.h",
     "apps/studio-native/tests/StudioPanelInputTests.cpp",
+    "apps/studio-web/src/components/AssetsPanel.tsx",
+    "apps/studio-web/src/components/useDockDrag.tsx",
     "apps/studio-web/src/types.ts",
     "apps/studio-web/src/ui/index.ts",
     "apps/studio-web/src/ui/panelInput.ts",
+    "apps/studio-web/src/ui/useReferenceDrag.ts",
+    "apps/studio-web/src/ui/useSplitter.ts",
+    "apps/studio-web/tests/markupPanelInput.test.mjs",
+    "docs/agent-handoffs/studio-graphite-initial.md",
     "docs/agent-handoffs/studio-panel-input-initial.md",
     "docs/agent-handoffs/studio-panel-input-stage1.md",
     "docs/agent-handoffs/studio-panel-input-stage2.md",
@@ -19,6 +25,8 @@
     "docs/devlog/systems.json",
     "docs/enhanced-input-agent-handoff.md",
     "docs/enhanced-input.md",
+    "docs/evidence/graphite-input-1213.json",
+    "docs/evidence/graphite-input-1213.log.txt",
     "docs/features/studio-panel-input.json",
     "skills/ui/aiverse-input/SKILL.md"
   ],
@@ -30,32 +38,38 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Source complete: StudioPanelInput (InputFlow owner), StudioPanelInputOwners (host protocol, owners, profile), studio.panelInput host route, Studio UI createPanelInput transport. Mac build and test pending.",
+      "status": "pass",
+      "note": "The host returns one-shot widget selection intent. The web adapter captures dividers through release or cancellation.",
       "evidence": [
         "apps/studio-native/StudioPanelInput.h",
         "apps/studio-native/StudioPanelInputHost.h",
-        "apps/studio-web/src/ui/panelInput.ts"
+        "apps/studio-web/src/ui/panelInput.ts",
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "apps/studio-web/tests/markupPanelInput.test.mjs"
       ]
     },
     "architecture": {
-      "status": "not_run",
-      "note": "Reuses canonical InputFlow, InputFlowAdapter focus cancellation and enhanced_config profiles like StudioPreviewInput; DOM only normalises samples. One owner per (WebView, panel, viewport).",
+      "status": "pass",
+      "note": "InputFlow resolves modifiers for each panel owner. The adapter forwards motion and releases capture on blur. Host tests cover independent views and focus loss.",
       "evidence": [
-        "apps/studio-native/StudioPanelInput.h"
+        "apps/studio-native/StudioPanelInput.h",
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "apps/studio-web/tests/markupPanelInput.test.mjs"
       ]
     },
     "native_api": {
-      "status": "not_run",
-      "note": "aiverse::studio::StudioPanelInput and StudioPanelInputOwners, header-only.",
+      "status": "pass",
+      "note": "StudioPanelInput::selectionIntent and StudioPanelInputOwners::handle cover replace, toggle, range and extend with a neutral reset.",
       "evidence": [
         "apps/studio-native/StudioPanelInput.h",
-        "apps/studio-native/StudioPanelInputHost.h"
+        "apps/studio-native/StudioPanelInputHost.h",
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "docs/evidence/graphite-studio-accepted-1213.json"
       ]
     },
     "skill": {
-      "status": "not_run",
-      "note": "aiverse-input skill lists the 2D panel mechanism.",
+      "status": "pass",
+      "note": "The shared input instructions cover widgetSelection and cancellation for captured widgets.",
       "evidence": [
         "skills/ui/aiverse-input/SKILL.md"
       ]
@@ -66,9 +80,14 @@
       "evidence": []
     },
     "studio": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Verified folder selection and divider movement through the workspace and the shared adapter.",
+      "evidence": [
+        "apps/studio-web/src/components/AssetsPanel.tsx",
+        "apps/studio-web/src/ui/useSplitter.ts",
+        "apps/studio-web/tests/markupPanelInput.test.mjs",
+        "docs/agent-handoffs/studio-graphite-initial.md"
+      ]
     },
     "inspector": {
       "status": "not_applicable",
@@ -76,10 +95,13 @@
       "evidence": []
     },
     "persistence": {
-      "status": "not_run",
-      "note": "User profile studio-panel-input.json via studio.panelInput.get/set (keyboard mapping IDs 101-104).",
+      "status": "pass",
+      "note": "Widget selections are transient. The profile format is unchanged. Tested key rebinding in open owners and file save and reload in the shared configuration library.",
       "evidence": [
-        "apps/studio-native/StudioHost.cpp"
+        "apps/studio-native/StudioHost.cpp",
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "tests/libraries/enhanced_input_config_tests.cpp",
+        "docs/evidence/graphite-studio-accepted-1213.json"
       ]
     },
     "graphs": {
@@ -88,19 +110,28 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Under a blocked reply, 500 moves produced two requests including the reset. The final batch retained press, last held position and release.",
+      "evidence": [
+        "apps/studio-web/tests/markupPanelInput.test.mjs",
+        "docs/evidence/graphite-studio-accepted-1213.json"
+      ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Verified the native macOS host and the browser adapter. Windows and Linux hosts were not tested.",
+      "evidence": [
+        "docs/evidence/graphite-studio-accepted-1213.json",
+        "docs/agent-handoffs/studio-graphite-initial.md"
+      ]
     },
     "dependencies": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Uses existing InputFlow and the Studio bridge. No additional libraries. Both native test targets built on macOS.",
+      "evidence": [
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "docs/evidence/graphite-studio-accepted-1213.json"
+      ]
     },
     "headless": {
       "status": "not_applicable",
@@ -108,28 +139,35 @@
       "evidence": []
     },
     "examples": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Asset folder activation and workspace dividers exercise the two widget modes.",
+      "evidence": [
+        "apps/studio-web/src/components/AssetsPanel.tsx",
+        "apps/studio-web/src/ui/useSplitter.ts"
+      ]
     },
     "tests": {
-      "status": "not_run",
-      "note": "aiverse_studio_panel_input_tests (CTest studio_panel_input) covers select, drag, cancel, pan, zoom, hover, keys, focus, rebinding and host owners. NOT RUN yet.",
+      "status": "pass",
+      "note": "Passed native panel input, InputFlow profile round trip and eight browser adapter tests.",
       "evidence": [
-        "apps/studio-native/tests/StudioPanelInputTests.cpp"
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "apps/studio-web/tests/markupPanelInput.test.mjs",
+        "docs/evidence/graphite-studio-accepted-1213.json"
       ]
     },
     "handoff": {
-      "status": "not_run",
-      "note": "Stage 1 handoff.",
+      "status": "pass",
+      "note": "Studio workspace integration and the input owner record document modifier and capture handling.",
       "evidence": [
         "docs/agent-handoffs/studio-panel-input-stage1.md",
-        "docs/agent-handoffs/studio-panel-input-stage2.md"
+        "docs/agent-handoffs/studio-panel-input-stage2.md",
+        "docs/agent-handoffs/studio-graphite-initial.md",
+        "docs/enhanced-input-agent-handoff.md"
       ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "docs/enhanced-input.md section 2D Studio Web panels.",
+      "status": "pass",
+      "note": "The 2D panels section documents one-shot widget selection and the existing profile API.",
       "evidence": [
         "docs/enhanced-input.md"
       ]
@@ -145,12 +183,16 @@
       "aiverse-input"
     ],
     "mcp_tools": [],
-    "studio_panels": [],
+    "studio_panels": [
+      "assets"
+    ],
     "studio_methods": [
       "studio.panelInput",
       "studio.panelInput.get",
       "studio.panelInput.set"
     ]
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/graphite-studio-accepted-1213.json"
+  ]
 }

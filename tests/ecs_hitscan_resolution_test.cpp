@@ -75,14 +75,14 @@ public:
                 require(hit.point.z==10_fx*expectedFraction,
                         "wrong instant impact position");
                 log->shots.push_back(hit.shotId);
-                log->sources.push_back(hit.shooter.packed());
+                log->sources.push_back(hit.firer.packed());
                 log->targets.push_back(hit.target.packed());
                 // Hitscan is instant, but its events are staged before a
                 // separate ordered ECS damage barrier.
                 auto* queue=current.world().resource<lg::DamageQueue>();
                 require(queue!=nullptr,"missing shared ECS damage queue");
                 queue->pending.push_back(
-                    {hit.target,hit.shooter,hit.shotId,25});
+                    {hit.target,hit.firer,hit.shotId,25});
             });
         lg::addDamageResolutionSystem(sim,"hitscan.damage",
             [](Simulation& current,const lg::DamageApplied& applied) {

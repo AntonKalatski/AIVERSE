@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 135: bake_metal_variants
 1/3 Test #135: bake_metal_variants ..............   Passed   13.10 sec
     Start 217: ecs_nereid_sphere_water_test

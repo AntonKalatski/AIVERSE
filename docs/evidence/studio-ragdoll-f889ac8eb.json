@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^(animation_ragdoll_asset|studio_session|studio_mcp_registry)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-ragdoll-f889ac8eb.log.txt",
-  "sha256": "c2f6b609c8fe3724baec57890dc6bcd581856b01cb29dc0d834ec087e4a0c322"
+  "sha256": "9a5b1912bdf4accba4270abd261e1781d5d865882b52f096e67fad79d66a15b8"
 }

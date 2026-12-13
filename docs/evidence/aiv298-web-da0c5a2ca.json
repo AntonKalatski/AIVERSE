@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "\nset -o pipefail\nexport EMSDK=/Volumes/KINGSTON/AIVERSE/Building-Caverns-Demo/work/sdk\nexport PATH=\"$EMSDK/upstream/emscripten:$EMSDK/node/24.19.0_64bit/bin:$PATH\" EM_CONFIG=\"$EMSDK/.emscripten\"\ngit diff --exit-code ef18e0400 HEAD -- . \":(exclude)docs/**\"\necho \"All non-docs paths match the branded ef18e0400 build.\"\ngrep -E \"^[0-9a-f]{64} +/\" docs/evidence/aiv298-web-ef18e0400.log.txt | shasum -a 256 -c -\nexport NODE_PATH=\"$HOME/.npm/_npx/31e32ef8478fbf80/node_modules\"\nshasum -a 256 \"$B/skirmish298/web/index.wasm\" \"$B/skirmish298/web/index.js\"\n: > \"$B/brand-server.log\"\npython3 \"$B/serve298.py\" >\"$B/brand-server.log\" 2>&1 & server=$!\ntrap \"kill -TERM $server 2>/dev/null || true\" EXIT\nwhile [ ! -s \"$B/brand-server.log\" ]; do sleep 1; done\nport=$(head -1 \"$B/brand-server.log\")\ntest -n \"$port\"\nfor p in check298 desktop298; do echo \"$p\";node \"$B/$p.cjs\" \"http://127.0.0.1:$port/\" 2>&1|tee \"$B/brand-$p.log\";done\n"
+    "\nset -o pipefail\nexport EMSDK=$BUILD_VOLUME/AIVERSE/Building-Caverns-Demo/work/sdk\nexport PATH=\"$EMSDK/upstream/emscripten:$EMSDK/node/24.19.0_64bit/bin:$PATH\" EM_CONFIG=\"$EMSDK/.emscripten\"\ngit diff --exit-code ef18e0400 HEAD -- . \":(exclude)docs/**\"\necho \"All non-docs paths match the branded ef18e0400 build.\"\ngrep -E \"^[0-9a-f]{64} +/\" docs/evidence/aiv298-web-ef18e0400.log.txt | shasum -a 256 -c -\nexport NODE_PATH=\"$HOME/.npm/_npx/31e32ef8478fbf80/node_modules\"\nshasum -a 256 \"$B/skirmish298/web/index.wasm\" \"$B/skirmish298/web/index.js\"\n: > \"$B/brand-server.log\"\npython3 \"$B/serve298.py\" >\"$B/brand-server.log\" 2>&1 & server=$!\ntrap \"kill -TERM $server 2>/dev/null || true\" EXIT\nwhile [ ! -s \"$B/brand-server.log\" ]; do sleep 1; done\nport=$(head -1 \"$B/brand-server.log\")\ntest -n \"$port\"\nfor p in check298 desktop298; do echo \"$p\";node \"$B/$p.cjs\" \"http://127.0.0.1:$port/\" 2>&1|tee \"$B/brand-$p.log\";done\n"
   ],
   "exit_code": 0,
   "log": "docs/evidence/aiv298-web-da0c5a2ca.log.txt",
-  "sha256": "5e15c59a23d2784565703150181c2c444d1313623b4b42ef929e91805a96d4be"
+  "sha256": "ef5d9b030219f77fbea3d7b2939b834a8f477c602a7aabe3abaa3bee4ce3e23f"
 }

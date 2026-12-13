@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_session$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-wizard-settings-89304fe20.log.txt",
-  "sha256": "357a4a13f342a3e3315c66697f329ffc9d73e52211f1978e933f058af15f0f87"
+  "sha256": "8c8b41f48f8ac9c9365b20cd3910dce19b754ca2164dfb5e4dc5ac4a70d992fd"
 }

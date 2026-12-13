@@ -139,8 +139,8 @@ void GameLights::draw(Renderer3D& r, const GameScene& s, double time, const std:
         const SceneObject& o = s.objects[oi];
         if (!o.visible) continue;
         if (o.isProjectile) {
-            if (o.shooterType >= types_.size()) continue;
-            const Flash& f = types_[o.shooterType].projectile;
+            if (o.firerType >= types_.size()) continue;
+            const Flash& f = types_[o.firerType].projectile;
             if (!f.on) continue;
             float3 point = o.pos;
             view.projectileDrawPoint(o.entity, point);

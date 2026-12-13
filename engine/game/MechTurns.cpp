@@ -1,5 +1,5 @@
-// agent-mech stage 5, TB: turn-based mode on the same simulation (Heroes of Might and Magic / XCOM battles,
-// Advance Wars). Players act one after another; during a turn only the active player's units move (up to their
+// agent-mech stage 5, TB: turn-based mode on the same simulation.
+// Players act one after another; during a turn only the active player's units move (up to their
 // move budget = type speed x turns.moveSeconds) and shoot (turns.attacks per weapon); the others stand still and
 // don't return fire. kCmdEndTurn (or turns.timeLimit) passes the turn to the next living player.
 #include "Internal.h"

@@ -20,7 +20,7 @@ bool libraryPuzzlesConsumerExample(aiverse::game::NativeState& state){
     auto unique=puzzleCspUnique(sudoku,{20000,0});if(!unique.unique)return false;
     auto grid=puzzleCspBegin(sudoku);auto hint=puzzleCspHint(sudoku,grid);if(!hint||!puzzleCspApply(sudoku,grid,*hint))return false;
     const uint64_t checksum=puzzleHash(*board)^(puzzleHash(session)<<1)^(puzzleHash(grid)<<2);
-    state.values["genre.puzzles_hash"]=int64_t(checksum&0x7fffffffffffffffull);
-    return storeBytes(state,"genre.puzzles.match3",save(*board))&&storeBytes(state,"genre.puzzles.sokoban",save(session))
-        &&storeBytes(state,"genre.puzzles.sudoku",save(grid));
+    state.values["mechanics.puzzles_hash"]=int64_t(checksum&0x7fffffffffffffffull);
+    return storeBytes(state,"mechanics.puzzles.match3",save(*board))&&storeBytes(state,"mechanics.puzzles.sokoban",save(session))
+        &&storeBytes(state,"mechanics.puzzles.sudoku",save(grid));
 }

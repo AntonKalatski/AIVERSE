@@ -1,5 +1,5 @@
 // PHYSIS Stage 26: bounded, checksummed, write-ahead receipt journal.
-// One authoritative server process owns the path. No editor/genre dependency.
+// One authoritative server process owns the path. No editor/game dependency.
 // The World checkpoint and this sidecar are NOT one cross-file transaction:
 // when replay cannot prove outcome, report Unknown/Conflict, never fake Applied.
 #pragma once

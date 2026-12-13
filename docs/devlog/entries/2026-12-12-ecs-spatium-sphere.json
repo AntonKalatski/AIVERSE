@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-12-ecs-spatium-sphere",
+  "date": "2026-12-12",
+  "system": "ecs",
+  "title": "SPATIUM: кубосфера и поиск точек на сфере",
+  "summary": "Математика кубосферы, на которой стоят планеты, переехала в SPATIUM и стала общей для всего движка. Рядом появился индекс точек на сфере: все точки в круге вокруг направления и k ближайших. У обоих есть двойники на GPU, совпадающие с CPU бит в бит.",
+  "body": [
+    "Кубосфера делит сферу на шесть граней по N на N ячеек. Раньше её код жил в игровом слое, теперь он в SPATIUM, и мир, рендер, редакторы и Studio вызывают его оттуда. Код перенесён без изменений, поэтому планеты, их генерация и повторы матчей дают те же результаты.",
+    "Индекс точек раскладывает направления по ячейкам кубосферы и обходит только ячейки, которые могут пересечь запрос. Расстояние считается как квадрат хорды в целых числах, поэтому ответ одинаков на всех платформах и на видеокарте. GPU также умеет находить ячейку кубосферы по направлению для миллионов точек сразу."
+  ],
+  "status": "done",
+  "verified": "На Linux индекс сверен с полным перебором на гранях 1, 4, 8 и 16, со швами, углами куба и совпадающими направлениями. GPU-поиск ячейки (34512 направлений) и запросы к индексу (4,6 млн попаданий) совпадают с CPU бит в бит на Vulkan (lavapipe) и OpenGL ES (llvmpipe). После переноса основной набор тестов движка (279625 проверок) и тесты планет, снега и пещер на планетах проходят без изменений.",
+  "limits": "Metal и Android для новых GPU-путей ещё не проверены. Индекс точек строится на CPU, видеокарта только отвечает на запросы.",
+  "branch": "spatium-stage48",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Планеты",
+      "href": "docs/planets.md"
+    }
+  ],
+  "author": "spatium",
+  "titleEn": "SPATIUM: the cube-sphere and point search on a sphere",
+  "summaryEn": "The cube-sphere maths behind planets moved into SPATIUM and is now shared by the whole engine. Next to it is an index of points on a sphere: every point within a cap around a direction, and the k nearest. Both have GPU twins that match the CPU bit for bit.",
+  "bodyEn": [
+    "The cube-sphere splits the sphere into six faces of N by N cells. Its code used to live in the game layer; it is now in SPATIUM, and the world, rendering, editors and Studio call it from there. The code moved unchanged, so planets, their generation and match replays give the same results.",
+    "The point index buckets directions by cube-sphere cells and visits only the cells that can meet a query. Distance is the squared chord in integers, so the answer is the same on every platform and on the GPU. The GPU can also find the cube-sphere cell of a direction for millions of points at once."
+  ],
+  "verifiedEn": "On Linux the index matches full brute force on face sizes 1, 4, 8 and 16, with seams, cube corners and equal directions. GPU cell lookup (34512 directions) and index queries (4.6 million hits) match the CPU bit for bit on Vulkan (lavapipe) and OpenGL ES (llvmpipe). After the move the engine's main test suite (279625 checks) and the planet, snow and planet cave tests pass unchanged.",
+  "limitsEn": "Metal and Android are not yet checked for the new GPU paths. The point index is built on the CPU; the GPU only answers queries."
+}

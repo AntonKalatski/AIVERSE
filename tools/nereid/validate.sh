@@ -75,10 +75,10 @@ else
         aiverse_vfx_graph_tests \
         aiverse_vfx_ecs_tests \
         aiverse_vfx_assets_tests \
-        aiverse_ecs_native_rts_integration_test
+        aiverse_ecs_native_unit_integration_test
 fi
 
-FOCUSED='^(ecs_nereid_.*_test|ecs_native_rts_integration_test|vfx_(graph_compiler|ecs_presentation|graph_assets)|skill_(catalog|routing|audit))$'
+FOCUSED='^(ecs_nereid_.*_test|ecs_native_unit_integration_test|vfx_(graph_compiler|ecs_presentation|graph_assets)|skill_(catalog|routing|audit))$'
 run_stage ctest-focused ctest --test-dir "$BUILD_DIR" \
     --output-on-failure --parallel "$JOBS" -R "$FOCUSED"
 if [[ "$MODE" == "--full" ]]; then

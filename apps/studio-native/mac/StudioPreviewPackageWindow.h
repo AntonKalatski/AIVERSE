@@ -3,6 +3,7 @@
 #pragma once
 #import <AppKit/AppKit.h>
 #import <WebKit/WebKit.h>
+#import "StudioWindowPresence.h"
 #include "apps/studio-native/StudioHost.h"
 #include "apps/studio-native/StudioPreviewPackagePage.h"
 
@@ -64,7 +65,7 @@
 - (BOOL)closed{return closed_;}
 - (void)show {
     if(closed_)return;
-    [window_ center];[window_ makeKeyAndOrderFront:nil];
+    [window_ center];studioPresentWindow(window_);
     [web_ loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"aiverse-preview-package://panel/index.html"]]];
 }
 - (void)detach {

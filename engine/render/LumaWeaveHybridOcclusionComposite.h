@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoWeighted.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridOcclusionCompositeInput {
@@ -35,14 +36,14 @@ void main(){uint i=gl_GlobalInvocationID.x,count=counts.x;
 )S")+hybridOcclusionCompositeBody+"}";
 }
 inline std::string hybridOcclusionCompositeMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Input{float4 indirectDiffuse,directLight,existing,ao,contact;uint4 validity;};
 struct Output{float4 indirectDiffuse,directLight;};
 struct Params{uint4 counts;float4 strength;};
 kernel void occlusionComposite(const device Input* inputs [[buffer(0)]],device Output* outputs [[buffer(1)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=p.counts.x;float4 strength=p.strength;
-)S")+hybridOcclusionCompositeBody+"}";
+)S"))+hybridOcclusionCompositeBody+"}";
 }
 struct alignas(16) HybridOcclusionCompositeParams{uint32_t counts[4];float strength[4];};
 inline gfx::ComputeHandle createHybridOcclusionComposite(gfx::Device& dev){

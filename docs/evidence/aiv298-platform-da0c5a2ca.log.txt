@@ -1,7 +1,7 @@
 arm64 Android API 26 -DAIVERSE_WITH_VULKAN syntax OK
 arm64 Android API 26 -UAIVERSE_WITH_VULKAN syntax OK
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/tests298
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/tests298
     Start  28: macro_material
 1/7 Test  #28: macro_material ...................   Passed    2.05 sec
     Start 230: geometry_clipmap
@@ -30,7 +30,7 @@ Total Test time (real) =  18.92 sec
   CMAKE_OSX_DEPLOYMENT_TARGET="15.0"
 -- Generating done (0.1s)
 iOS 15 Xcode deployment target verified
-    Проект: /Volumes/KINGSTON/AIVERSE-builds/aiv292/android298road/android/Iron_and_Gold  (можно открыть в Android Studio)
+    Проект: $BUILD_VOLUME/AIVERSE-builds/aiv292/android298road/android/Iron_and_Gold  (можно открыть в Android Studio)
 
 Сборка завершена.
 Android explicit compile pool and link limit verified
@@ -39,8 +39,8 @@ Validated 310 skills and isolated library mappings
 layer edges by debt id: {}
 layers: OK
 genre registry: 49 areas, {'core': 9, 'partial': 39, 'planned': 1}
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/release298
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/release298
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/release298
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/release298
     Start  30: macro_frustum_estimate
 1/5 Test  #30: macro_frustum_estimate ...........   Passed    0.18 sec
     Start 167: splash_boot_steps

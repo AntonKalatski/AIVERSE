@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/spatial/GpuRayQuery.h"
+#include "spatium_gpu_ray_tolerance.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -54,13 +55,10 @@ inline void runRays(gfx::Device& d){
     for(size_t i=0;i<rays.size();++i){
         const auto& a=actual[i];const auto& e=expected[i];
         hitCount+=e.index!=0xffffffffu;
-        if(a.index==e.index&&a.t==e.t){++exact;continue;}
-        // GPU division may differ by a few ulp: accept only equal-distance ties
-        // or grazing hits within tolerance.
-        const float tol=1e-4f*(1.f+std::fabs(e.t));
-        const bool ok=(a.index!=0xffffffffu&&e.index!=0xffffffffu&&std::fabs(a.t-e.t)<=tol)||
-                      (a.index==0xffffffffu&&e.index!=0xffffffffu&&std::fabs(e.t-rays[i].dir[3])<=tol)||
-                      (e.index==0xffffffffu&&a.index!=0xffffffffu&&std::fabs(a.t-rays[i].dir[3])<=tol);
+        // GPU division may differ by a few ulp (Vulkan allows 2.5): exact, ties,
+        // or disagreements caused only by grazing boxes (spatium_gpu_ray_tolerance.h).
+        const bool ok=gpuRayHitAgrees(a,e,rays[i],boxes,exact);
+        if(ok)continue;
         if(!ok)std::cerr<<"ray "<<i<<" gpu="<<a.index<<"@"<<a.t<<" cpu="<<e.index<<"@"<<e.t<<'\n';
         rayRequire(ok,"GPU ray hits equal CPU reference",d);
     }

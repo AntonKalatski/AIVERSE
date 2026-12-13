@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-11-studio-plugin-extensions",
+  "date": "2026-12-11",
+  "system": "studio",
+  "title": "Плагины Studio: общий формат пакета, включение и отключение",
+  "summary": "Плагины Studio получили общий формат пакета и общий загрузчик: их можно включать и отключать, видно, какой доступ им нужен, а пункты меню и разделы окон плагин добавляет через реестр Studio.",
+  "body": [
+    "Реестр расширений Studio принимает пункты меню, замену встроенных пунктов и содержимое разделов окон с указанием владельца; ошибка в разделе одного плагина не роняет окно, а отключённый плагин убирает всё, что добавил.",
+    "Пакет плагина описывает уровень доверия, разрешения, точку входа и что он расширяет. Менеджер плагинов включает и отключает их с проверкой зависимостей, показывает доступ, разрешения и ошибки загрузки и спрашивает подтверждение перед установкой плагина с полным доступом. Загрузчик один для всех плагинов и не знает их по именам; старые форматы Medical и Hospital SDK продолжают работать.",
+    "В каталоге весь список плагинов, их окна открываются из меню Window, у плагинов есть английский и русский язык; Hospital SDK 0.2.0 в каталоге. Закрытие Studio во время сборки теперь спрашивает: дождаться, остановить сборку или отменить."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты менеджера плагинов, загрузчика с поддельными старыми и новыми модулями и реестра расширений Studio.",
+  "limits": "Запуск доверенных плагинов внутри Studio, песочница, разделы во встроенных окнах, режим разработчика и подписанный каталог — следующие этапы. Проверка с настоящими Medical и Hospital SDK на Mac ещё идёт.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": "e03fb9640",
+  "media": [],
+  "links": [
+    {
+      "title": "Plugins",
+      "href": "docs/plugins.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Studio plugins: one package format, enable and disable",
+  "summaryEn": "Studio plugins now share one package format and one loader: they can be enabled and disabled, show what access they need, and add menu items and window sections through the Studio registry.",
+  "bodyEn": [
+    "The Studio extension registry takes menu items, overrides of built-in items and window section content, each with an owner; an error in one plugin's section does not break the window, and a disabled plugin removes everything it added.",
+    "A plugin package declares its trust level, permissions, entry point and what it extends. The Plugin Manager enables and disables plugins with dependency checks, shows access, permissions and load errors, and asks before installing a full-access plugin. One loader serves every plugin and knows none by name; the old Medical and Hospital SDK formats keep working.",
+    "The catalog lists every plugin, their windows open from the Window menu, plugins have English and Russian text; Hospital SDK 0.2.0 is in the catalog. Closing Studio during a build now asks whether to wait, stop the build or cancel."
+  ],
+  "verifiedEn": "Linux: tests of the plugin manager, the loader with fake old and new modules, and the Studio extension registry.",
+  "limitsEn": "Running trusted plugins inside Studio, the sandbox, sections in built-in windows, developer mode and a signed catalog are next. A check with the real Medical and Hospital SDKs on Mac is in progress."
+}

@@ -1,0 +1,11 @@
+{
+  "sha": "79b006a14225425799164990d5a2f458514adfe1",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e\n\"$B/mac/aiverse_ui_sprite_tests\"\npython3 tests/editor/ui_sprites_mcp.py \"$B/mac/aiversemcp\" .\nAIVERSE_AGENT_LINK_DIR=\"$B/session-link\" \"$B/mac/apps/studio-native/aiverse_studio_session_tests\" --ui-sprites\npython3 tools/skills/audit.py --skills aiverse-game-screens --strict\npython3 tests/ui_constructor.py \"$B/mac/aiverse_ui_sprites\"\npython3 tests/ui_constructor.py \"$B/arm-ui/aiverse_ui_sprites\"\npython3 tools/skills/audit.py --skills aiverse-ui-constructor --strict\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check\ngrep -q \"demos/ui-sprites/\" \"$B/demo-site/ru/system-ui.html\"\ngrep -q \"demos/ui-sprites/\" \"$B/demo-site/devblog-ui.html\"\necho \"PASS constructor links in generated system page and devblog\"\npython3 tools/agents/check_contracts.py\npython3 tools/layers/check_layers.py\npython3 tools/genre/check_registry.py\ncmp examples/ui-sprites/patches.rml \"$B/proof/project/ui/screens/patches.rml\"\ncd \"$B/proof\"\nexport AIVERSE_CONTENT=\"$B/proof/project\" AIVERSE_AUDIO=off AIVERSE_UI_SAVE_DIR=\"$B/proof/save\" AIVERSE_SPLASH=off AIVERSE_BACKGROUND=1 AIVERSE_EXIT_AFTER_FRAMES=20\nAIVERSE_SCREENSHOT=\"$B/proof/sync.ppm\" \"$B/mac/AiverseGame.app/Contents/MacOS/AiverseGame\" --size 1440x854 --ui-screen patches >\"$B/gpu-patch-sync.log\" 2>&1\ngrep \"pipelineFailures=0\" \"$B/gpu-patch-sync.log\"\ncmp frame.ppm sync.ppm\necho \"PASS Metal four modes, pixel-identical full client capture from comparison screen\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/ui-sprites-web-mac-1213.log.txt",
+  "sha256": "72fc53320b5b26f1c833ef2de5500e8d633e10a80798a77e20e1ba57fc2dad67"
+}

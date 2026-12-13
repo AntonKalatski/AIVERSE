@@ -1,7 +1,7 @@
 // AIVERSE opt-in virtual texture GPU feedback runtime coordinator.
 // Requests a completed RGBA8 feedback render target through the existing
 // async Device readback contract and forwards decoded tile visibility into
-// the genre-agnostic file-backed prefetch planner. Render-thread only.
+// the game-independent file-backed prefetch planner. Render-thread only.
 #pragma once
 
 #include "VirtualTextureFeedback.h"
@@ -114,6 +114,21 @@ public:
             dispatch.refusedRequests==0;
         if (complete || !remainingDeferredFrames_) deferredViews_.clear();
         return dispatch;
+    }
+
+    // Alternative consumer for render-produced virtual pages (e.g. depth
+    // atlases). Consume exactly one completed sample without dispatching
+    // file-backed uploads. Never mix this route with submit() on an owner.
+    bool takeVisibleRegions(std::vector<VirtualTextureVisibleRegion>& out,
+                            VirtualTextureFeedbackStats* stats=nullptr) {
+        if (!state_ || !state_->ready || state_->pending) return false;
+        out.swap(state_->views);
+        state_->views.clear();
+        state_->ready=false;
+        if(stats)*stats=state_->decoder.stats();
+        deferredViews_.clear();
+        remainingDeferredFrames_=0;
+        return true;
     }
 
     bool pending() const {return state_ && state_->pending;}

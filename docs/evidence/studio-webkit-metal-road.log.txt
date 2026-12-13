@@ -1,7 +1,7 @@
 2026-11-26 00:23:44.399 AiverseStudioHTML5[81871:81878220] [studio-web] JS: CROSS main DONE_1
 2026-11-26 00:23:44.399 AiverseStudioHTML5[81871:81878220] [studio-web] JS: CROSS main VERIFIED HTML pointer drag cancellation, A, Shift-B, C, Escape, undo, redo, save
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/road-html-qa-DADLF7/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/road-html-qa-DADLF7/Catalog.app: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/road-html-qa-DADLF7/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/road-html-qa-DADLF7/Catalog.app: replacing existing signature
 2026-11-26 00:23:49.407 AiverseStudioHTML5[82344:81880689] [studio-web] JS: CROSS main DONE_2
 2026-11-26 00:23:49.407 AiverseStudioHTML5[82344:81880689] [studio-web] JS: CROSS main VERIFIED reopened map
 Saved and reopened chain [['outpost_1', 'scout_1'], ['scout_1', 'outpost_2']]

@@ -5,7 +5,7 @@
 // abilities). They spawn with an entity, follow it, react to its cues and die
 // with it. Hosts only enumerate their presented entities each frame with a
 // list of selector strings and forward named cues; the presenter owns every
-// effect instance. No genre knowledge here: RTS clients, FPS clients and any
+// effect instance. No game knowledge here: every client and any
 // other host use the same table and presenter (docs/spectrafx-entity-effects.md).
 //
 //   "spectraFx": {
@@ -257,8 +257,11 @@ public:
     };
     static constexpr uint32_t kRouteBase = 0x5F000000u;
 
-    void configure(SpectraFxEntityTable table, Backend backend) {
-        reset(true);
+    // liveEdit (LivePatch fx-entities on a paused frame): live particles fade instead of vanishing, and the
+    // entities re-adopted at the next frame keep their one-shot "spawned" cue silent (they did not just appear).
+    void configure(SpectraFxEntityTable table, Backend backend, bool liveEdit = false) {
+        reset(!liveEdit);
+        quietPending_ = liveEdit;
         table_ = std::move(table);
         backend_ = std::move(backend);
         kinds_.clear();
@@ -266,11 +269,14 @@ public:
     }
     bool enabled() const { return !table_.empty() && backend_.cpu; }
     SpectraFxEntityTable& table() { return table_; }
+    const SpectraFxEntityTable& table() const { return table_; }
     int rule(const std::vector<std::string>& selectors) { return table_.resolve(selectors); }
 
     void beginFrame(float dt) {
         dt_ = std::isfinite(dt) && dt > 0 ? std::min(dt, 0.25f) : 0.0f;
         ++frame_;
+        quiet_ = quietPending_;
+        quietPending_ = false;
     }
     // health: 0..1, negative = unknown. alive=false keeps the entity known
     // (corpse) but stops its attachments and fires "died" once.
@@ -288,7 +294,7 @@ public:
             e.alive = alive;
             e.speed = 0;
             e.pose = pose;
-            if (inserted && alive) { play(resolved, "spawned", pose); ++stats_.spawned; }
+            if (inserted && alive && !quiet_) { play(resolved, "spawned", pose); ++stats_.spawned; }
         } else if (dt_ > 0) {
             const render::float3 d = pose.position - e.pose.position;
             const float v = render::length(d) / dt_;
@@ -518,6 +524,7 @@ private:
     std::unordered_map<std::string, uint32_t> routes_;
     std::vector<SpectraFxCue> pendingGpu_;
     uint64_t frame_ = 0, nextKey_ = 0x5F00000000000000ull;
+    bool quiet_ = false, quietPending_ = false;
     float dt_ = 0;
     Stats stats_{};
 };

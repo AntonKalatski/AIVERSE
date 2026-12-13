@@ -1,5 +1,5 @@
 // Headless library consumer. This is also a recipe for a project-owned authoritative bot host.
-#include <aiverselib/bots/Rts.h>
+#include <aiverselib/bots/Commander.h>
 #include "engine/game/GameCore.h"
 #include "engine/bots/Persistence.h"
 #include <aiverselib/bots/Waypoints.h>
@@ -24,10 +24,10 @@ int main(int argc,char** argv){try{
     SimConfig cfg;cfg.seed=3;cfg.inputDelayTicks=0;if(genre=="fps")cfg.tickRate=actor::readConfig(rules).tickRate;
     std::unique_ptr<GameModule> module;if(genre=="fps")module=std::make_unique<game::GameCore>();else module=std::make_unique<game::GameCore>();
     Simulation sim(cfg,std::move(module));sim.setup(rules,map);
-    std::vector<RtsBot> rtsBots;std::vector<ActorState> fpsBots(sim.players().size());ActorConfig fc;Waypoints waypoints;std::optional<NavMesh> navigation;
-    if(genre=="rts")for(const auto& p:sim.players())rtsBots.emplace_back(p.slot,cfg.seed,spec["settings"]);
+    std::vector<CommanderBot> commanderBots;std::vector<ActorState> combatantBots(sim.players().size());ActorConfig fc;Waypoints waypoints;std::optional<NavMesh> navigation;
+    if(genre=="rts")for(const auto& p:sim.players())commanderBots.emplace_back(p.slot,cfg.seed,spec["settings"]);
     else {
-        fc=fpsConfig(spec["settings"]);if(spec.has("waypoints"))waypoints=readWaypoints(spec["waypoints"]);
+        fc=combatantConfig(spec["settings"]);if(spec.has("waypoints"))waypoints=readWaypoints(spec["waypoints"]);
         const auto& m=actor::host(sim);NavBuildConfig nc;
         nc.radius=m.config().motor.radius;nc.height=m.config().motor.height;nc.stepHeight=m.config().motor.stepHeight;
         if(spec.has("navmesh"))nc=readNavConfig(spec["navmesh"],nc.radius,nc.height,nc.stepHeight);
@@ -43,8 +43,8 @@ int main(int argc,char** argv){try{
     if(maxTicks==0||maxTicks>10000000)throw std::runtime_error("maxTicks outside 1..10000000");
     uint64_t shots=0,deaths=0;std::map<int,uint64_t> decisions;
     for(uint64_t tick=0;tick<maxTicks&&!sim.result();++tick){
-        if(genre=="rts")for(auto& bot:rtsBots)bot.update(sim);
-        else for(size_t i=0;i<fpsBots.size();++i){auto cmd=fpsCommand(sim,actor::host(sim),uint8_t(i+1),fc,waypoints,fpsBots[i],{},navigation?&*navigation:nullptr);if(cmd)sim.submit(*cmd);++decisions[int(fpsBots[i].decision)];}
+        if(genre=="rts")for(auto& bot:commanderBots)bot.update(sim);
+        else for(size_t i=0;i<combatantBots.size();++i){auto cmd=combatantCommand(sim,actor::host(sim),uint8_t(i+1),fc,waypoints,combatantBots[i],{},navigation?&*navigation:nullptr);if(cmd)sim.submit(*cmd);++decisions[int(combatantBots[i].decision)];}
         sim.step();if(genre=="fps")for(const auto& event:sim.events()){shots+=event.type==1;deaths+=event.type==2;}
     }
     Json result=Json::object();result.set("genre",Json::string(genre));result.set("ticks",Json::number(int64_t(sim.tick())));result.set("winner",Json::number(int64_t(sim.result())));

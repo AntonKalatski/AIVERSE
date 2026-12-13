@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "id": "web-walk-iteration",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/renderbench/Bench.h",
+    "apps/renderbench/BenchSplash.h",
+    "apps/renderbench/WalkStart.h",
+    "apps/renderbench/main.cpp",
+    "platform/cmake/WebToolchain.cmake",
+    "platform/web/emscripten-version.txt",
+    "tests/render/WalkStart.cpp",
+    "docs/renderbench-walk-web.md",
+    "docs/render-benchmarks.md",
+    "docs/agents/contracts/build-testing.md",
+    "skills/workflow/aiverse-release-build/SKILL.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/web-walk-iteration.json",
+    "docs/agent-handoffs/web-walk-iteration-initial.md",
+    "docs/evidence/web-walk-iteration/fixed-pose-still.png"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "CMake Emscripten version check (platform/web/emscripten-version.txt, platform/cmake/WebToolchain.cmake); web content as LINK_DEPENDS; renderbench web entry takes profile/start/tier/capture/capture-frames/freeze-time from the URL; recipe webProfile, walk.graphicsTier, autoExposureEnabled; [recipe] warnings and report ignoredSettings; walk --capture still after N frames and GI convergence, published to the page as window.aiverseCapture.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Host-only changes in apps/renderbench and build files; no engine owner changed. Auto exposure stays behind the existing PRISMA switch; the recipe only sets it.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Native renderbench gets the same --start, --tier, --capture-frames options.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-release-build notes the single Emscripten version and the configure stop.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No frame-time change expected: the still waits frames, the warnings run once at load. Not measured on a real GPU.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (Emscripten 6.0.13, Chromium SwiftShader) run; native Linux configure checked; Windows (_putenv_s branch), macOS and iOS not built here. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md: configure line, URL table, recipe keys, Playwright still example.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New CTest walk_start (tests/render/WalkStart.cpp) passes when compiled directly; web build of aiverse_renderbench (Emscripten 6.0.13) run in headless Chromium with SwiftShader: URL overrides, warnings, recipe tier/profile and two identical stills at one pose (see handoff). No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/web-walk-iteration-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md, docs/render-benchmarks.md link, build-testing contract Emscripten line.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap item target 4.1.0; devlog entry and site feed when squashed into main.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-iteration-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-release-build"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

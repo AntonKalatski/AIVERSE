@@ -17,7 +17,7 @@ void Renderer3D::renderReflection() {
     if (!lights.reflectionsWanted()){lights.releaseNereidSecondaryReflection();return;}
     const auto t0 = std::chrono::steady_clock::now();
     // Prefer explicit NEREID water over unrelated translucent glossy surfaces
-    // (glass can also have specular > 0.85). For old RTS maps, preserve the
+    // (glass can also have specular > 0.85). For old unit maps, preserve the
     // original first-glossy-water fallback when no tagged NEREID water exists.
     const DrawItem* water = nullptr;
     for (const auto& it : items_) {
@@ -75,7 +75,7 @@ void Renderer3D::renderReflection() {
         dev_->setTexture(6,white_);
         for (const auto& it : items_) {
             if (it.color.w < 0.99f) continue;
-            // Kingston: ground decals are visible through water, never mirrored.
+            // ground decals are visible through water, never mirrored.
             const auto center=(it.mesh->boundsMin+it.mesh->boundsMax)*.5f;
             const auto extent=(it.mesh->boundsMax-it.mesh->boundsMin)*.5f;
             const float top=it.model.transformPoint(center).y + std::abs(it.model.at(1,0))*extent.x + std::abs(it.model.at(1,1))*extent.y + std::abs(it.model.at(1,2))*extent.z;

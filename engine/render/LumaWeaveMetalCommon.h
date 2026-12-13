@@ -2,7 +2,8 @@
 // explicit-receiver and future screen-space LumaWeave compute shaders.
 // The GI BVH is defined once by GiGpuBvhMetalShader.h, not here.
 #pragma once
-#if defined(__EMSCRIPTEN__)
+#include "engine/gfx/MetalShaderSource.h"
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 #define AIVERSE_MSL_LUMAWEAVE_COMMON ""
 #else
 #define AIVERSE_MSL_LUMAWEAVE_COMMON \

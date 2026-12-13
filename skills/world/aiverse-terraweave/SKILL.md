@@ -1258,7 +1258,7 @@ no Horizon or disabled adaptation causes no GPU timers or feedback.
 
 Existing integrations: `apps/client/GameClient.h` and `apps/client/GameClient.cpp` uses the bridge
 around streamed-world RTS render within the platform-owned frame; native
-`apps/fps/client.cpp` begins/ends a graphics frame itself and brackets its
+`apps/actor/client.cpp` begins/ends a graphics frame itself and brackets its
 FPS client callback. It uses `std::chrono::steady_clock` *measured CPU
 work*, not `dt`, and `gfx::Device::timeGpuFrame(tag)` +
 `takeGpuTimings()` only when available. GPU results are asynchronous

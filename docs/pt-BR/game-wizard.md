@@ -62,7 +62,7 @@ mesmo jogo.
 O template é um ponto de partida, não o jogo. Com `agent` ligado (padrão), o assistente escreve `WIZARD_TASK.md` no projeto — a
 descrição / GDD literal, mais como manter coerentes as partes do assistente (etapas do tutorial, dicas, configuração da meta,
 arquivos de idioma) — e entrega a um agente de IA conectado, que reconstrói o projeto pelas ferramentas MCP do editor (ao vivo
-no editor): tipos, atributos, facções, mecânicas (regras ou Lua), mapas, condições de vitória, textos; depois verifica com
+no editor): tipos, atributos, facções, mecânicas (primeiro um bloco de dados pronto de `rules_schema`, procurado com `skill_intent` / `skill_search` em caso de dúvida; Lua só se não existir; chefes de `encounters` só controlam unidades de jogadores monstro e creeps), mapas, condições de vitória, textos; depois verifica com
 `rules_lint`, `map_validate`, `match_run` e escreve «## Агент: что сделано» no WIZARD.md.
 
 - Conexão: o assistente mostra o mesmo painel «conectar um agente de IA» que a janela Agent (`EditorMcpConnect.*`,

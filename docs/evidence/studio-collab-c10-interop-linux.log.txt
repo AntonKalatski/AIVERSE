@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: frames: lines split over 1 MiB and reassemble; a wrong key is refused
+ok 1 - frames: lines split over 1 MiB and reassemble; a wrong key is refused
+  ---
+  duration_ms: 203.300629
+  type: 'test'
+  ...
+# Subtest: addresses: direct, relay and TLS relay for HTTPS pages
+ok 2 - addresses: direct, relay and TLS relay for HTTPS pages
+  ---
+  duration_ms: 0.549655
+  type: 'test'
+  ...
+# Subtest: crypto matches native Monocypher
+ok 3 - crypto matches native Monocypher
+  ---
+  duration_ms: 47.358939
+  type: 'test'
+  ...
+# Subtest: browser participant joins a native session (direct)
+ok 4 - browser participant joins a native session (direct)
+  ---
+  duration_ms: 64.685476
+  type: 'test'
+  ...
+# Subtest: browser participant joins a native session (relay)
+ok 5 - browser participant joins a native session (relay)
+  ---
+  duration_ms: 68.818534
+  type: 'test'
+  ...
+# Subtest: a wrong invite key never joins
+ok 6 - a wrong invite key never joins
+  ---
+  duration_ms: 21.640919
+  type: 'test'
+  ...
+# Subtest: browser Studio (mock routing) joins and edits the shared map
+ok 7 - browser Studio (mock routing) joins and edits the shared map
+  ---
+  duration_ms: 45.077762
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 538.327586

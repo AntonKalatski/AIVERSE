@@ -1,0 +1,11 @@
+{
+  "sha": "bb68f38e5127f6aa552b1aaa7716100ebda5103c",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; for t in lockstep replay_v2 desync net_room_match_with_rollback net_matchmaking_lockstep_reconnect net_server_verdict snapshot protocol; do \"$BUILD_ROOT\"/aiverse_net_tests \"$t\"; done; \"$BUILD_ROOT\"/aiverse_ecs_cow_rollback_session_test"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/lockstep-module-net-2026-12-12.log.txt",
+  "sha256": "d34715a6061d6087d0939e2af56c885df99f3a3f58b389f2fd027f89ba0dcd26"
+}

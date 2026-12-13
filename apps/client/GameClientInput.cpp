@@ -1,6 +1,7 @@
 // GameClient input: platform events, picking, selection, commands and their acknowledgements, notices
 // and simulation event processing. Split from GameClient.cpp (build memory).
 #include <algorithm>
+#include "engine/ui/UiScreenReader.h"
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -66,6 +67,33 @@ bool GameClient::groundAt(float sx, float sy, float3& out) const {
     }
     return cam_.screenToGround(sx, sy, platform::windowWidth(), platform::windowHeight(), out);
 }
+
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)   // declared only in Debug builds (GameClient.h), like the other MARKUP hooks
+bool GameClient::markupCameraAvailable() const {
+    return !planet() && !directControlActive() && !campaignCamera_;
+}
+std::function<bool()> GameClient::markupCameraSnapshot() {
+    if (!markupCameraAvailable()) return {};
+    const float3 target=cam_.target;
+    const float distance=cam_.distance,pitch=cam_.pitch,yaw=cam_.yaw;
+    return [this,target,distance,pitch,yaw] {
+        if (!markupCameraAvailable()) return false;
+        cam_.target=target;cam_.distance=distance;cam_.pitch=pitch;cam_.yaw=yaw;
+        return true;
+    };
+}
+bool GameClient::markupCameraNavigate(float panX,float panY,float zoom,float focusX,float focusY) {
+    if (!markupCameraAvailable() || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(zoom) ||
+        zoom <= 0 || !std::isfinite(focusX) || !std::isfinite(focusY)) return false;
+    // Same ground-anchored drag and distance zoom as ordinary camera input.
+    if (panX != 0 || panY != 0) {
+        float3 a, b;
+        if (groundAt(focusX - panX, focusY - panY, a) && groundAt(focusX, focusY, b)) cam_.target += a - b;
+    }
+    if (zoom != 1.0f) cam_.distance = std::clamp(cam_.distance / zoom, cam_.minDistance, cam_.maxDistance);
+    return true;
+}
+#endif
 
 Entity GameClient::pick(float sx, float sy) const {
     float3 g;
@@ -197,8 +225,14 @@ void GameClient::event(const Event& incoming) {
         (e.type == EventType::MouseMove || e.type == EventType::MouseDown || e.type == EventType::MouseUp ||
          e.type == EventType::MouseWheel) && platform::pointerLocked();
     if (encounterPointer && e.type == EventType::MouseWheel) return;
+    for (const std::string& a : readerInput_.onEvent(e)) {   // screen reader shortcuts work on every screen
+        if (a == "Accessibility.ToggleReader") setScreenReader(!ui_.screenReader().enabled(), true);
+        else if (a == "Accessibility.ReadScreen") ui_.screenReader().readScreen(ui_.context());
+        else ui_.screenReader().readAgain();
+    }
     bool uiWants = !encounterPointer && ui_.handleEvent(e);
     if (e.type == EventType::FocusLost) {
+        telemetry_.flush();   // the OS may kill a backgrounded app: send / store what was measured
         std::fill_n(keys_,int(platform::Key::Count),false);
         mouseX_ = mouseY_ = -1;
         edgePointer_.reset();
@@ -210,11 +244,14 @@ void GameClient::event(const Event& incoming) {
     if (e.type == EventType::MouseDown || e.type == EventType::TouchBegin) uiOwnsPointer_ = uiWants;
     if (e.type == EventType::MouseMove || e.type == EventType::TouchMove) uiWants = uiWants && !boxing_ && !sendDrag_ && !panning_;
     if (e.type == EventType::MouseUp || e.type == EventType::TouchEnd || e.type == EventType::TouchCancel) uiWants = uiOwnsPointer_;
-    inputShortcuts_.setTopDownEnabled(screen_==Screen::Playing && topDownActive());
+    inputShortcuts_.setDirectControlEnabled(screen_==Screen::Playing && directControlActive());
     inputShortcuts_.setPlanetEnabled(screen_==Screen::Playing && planet());
     inputShortcuts_.setPossessionEnabled(screen_==Screen::Playing && possessedUnit().valid());
     const auto inputActions=inputShortcuts_.onEvent(e,screen_==Screen::Playing && !uiWants && !howtoOpen_ && sim_);
-    if(!uiWants && screen_==Screen::Playing && !topDownActive() &&
+    voice_.onEvent(e, !ui_.textInputFocused());   // Voice.* actions work in menus too, never while typing
+    if (platform::isTouchDevice() && (e.type == EventType::FocusLost || e.type == EventType::FocusGained))
+        voice_.setPaused(e.type == EventType::FocusLost);   // mobile app in the background: microphone and voices off
+    if(!uiWants && screen_==Screen::Playing && !directControlActive() &&
        !regionSwipe_->enabled && !planet() && !possessedUnit().valid() &&
        (e.type==EventType::MouseDown||e.type==EventType::MouseUp)) {
         mapped.button=inputShortcuts_.logicalMouseButton(incoming.button);
@@ -313,7 +350,7 @@ void GameClient::event(const Event& incoming) {
     }
     if (planet() && planetCameraEvent(e, uiWants, inputActions)) return;   // orbit camera (ClientPlanet.cpp)
     if (regionEvent(e, uiWants)) return;
-    if (topDownEvent(e, uiWants, inputActions)) return;   // top-down heroes: sticks, buttons, WASD + mouse aim (ClientTopDown.cpp)
+    if (directControlEvent(e, uiWants, inputActions)) return;   // directly controlled heroes: sticks, buttons, WASD + mouse aim (ClientDirectControl.cpp)
     World& w = sim_->world();
     switch (e.type) {
     case EventType::MouseDown:
@@ -592,7 +629,7 @@ void GameClient::event(const Event& incoming) {
 // Hold/Pulse interval. Both paths must send the same validated Commands.
 void GameClient::applyRtsActions(const std::vector<std::string>& actions,bool allowOrders) {
     if(actions.empty() || !sim_ || screen_!=Screen::Playing ||
-       topDownActive() || possessedUnit().valid())return;
+       directControlActive() || possessedUnit().valid())return;
     const auto fired=[&](const char* name){
         return std::find(actions.begin(),actions.end(),name)!=actions.end();
     };

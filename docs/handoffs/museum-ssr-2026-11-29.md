@@ -190,7 +190,7 @@ Two SSR paths run in the museum (`--profile full`):
   (`run-tests.sh --quick`), Windows/Vulkan, Web, mobile.
 
 ## Check on the Mac (coordinator)
-1. Build `aiverse_renderbench` (KINGSTON tree from the museum handoff) and regenerate the scene
+1. Build `aiverse_renderbench` (BUILD_VOLUME tree from the museum handoff) and regenerate the scene
    (`demos/museum/run.command stills`, which re-runs `museum_showcase.py`).
 2. Log: no shader errors; report `settings.ssr` true.
 3. Stills, compare with `docs/evidence/museum-20261129/`:

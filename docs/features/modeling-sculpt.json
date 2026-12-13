@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "id": "modeling-sculpt",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/studio-native/StudioPanelInput.h",
+    "apps/studio-native/StudioPanelInputHost.h",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioPanelInputTests.cpp",
+    "apps/studio-web/src/panels/ModelingSculpt.tsx",
+    "apps/studio-web/src/panels/ModelingWorkbench.css",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/ui/panelInput.ts",
+    "docs/agent-handoffs/modeling-sculpt.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/evidence/modeling-sculpt-s1-ecd32b2c.json",
+    "docs/evidence/modeling-sculpt-s1-ecd32b2c.log.txt",
+    "docs/evidence/modeling-sculpt-s1-mcp-0f85efab.json",
+    "docs/evidence/modeling-sculpt-s1-mcp-0f85efab.log.txt",
+    "docs/evidence/modeling-sculpt-s1-mcp-ecd32b2c.json",
+    "docs/evidence/modeling-sculpt-s1-mcp-ecd32b2c.log.txt",
+    "docs/evidence/modeling-sculpt-s1-merged-0f85efab.json",
+    "docs/evidence/modeling-sculpt-s1-merged-0f85efab.log.txt",
+    "docs/evidence/modeling-sculpt-s1-panel-input-0f85efab.json",
+    "docs/evidence/modeling-sculpt-s1-panel-input-0f85efab.log.txt",
+    "docs/evidence/modeling-sculpt-s1-panel-input-ecd32b2c.json",
+    "docs/evidence/modeling-sculpt-s1-panel-input-ecd32b2c.log.txt",
+    "docs/features/modeling-sculpt.json",
+    "docs/modeling.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "libraries/include/aiverselib/modeling/GpuSculpt.h",
+    "libraries/include/aiverselib/modeling/Sculpt.h",
+    "libraries/include/aiverselib/modeling/SculptDocument.h",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/Geometry.cpp",
+    "libraries/modeling/Sculpt.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "tests/modeling/modeling.cpp",
+    "tests/modeling/sculpt.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_sculpt_fixture.h"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Brushes push/pull/smooth/flatten/mask/unmask/maskInvert/maskClear, x/y/z symmetry, pen pressure; strokes stored as the sculpt modifier and replayed on build.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Sculpt.h",
+        "libraries/modeling/Sculpt.cpp",
+        "docs/evidence/modeling-sculpt-s5-web-e7ad58f1.json",
+        "docs/evidence/modeling-sculpt-s4-panel-input-52e8fd6e.json",
+        "docs/evidence/modeling-sculpt-s3-7458abb8.json",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Library layer (AIVERSE::lib_modeling) only; engine untouched except the twin catalog entry. Studio input through InputFlow panel input (Pressure action). Authoring geometry, not simulation state: float with a tolerance-checked GPU twin.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/SculptDocument.h",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Sculpt.h (sculptDabs, sculptDab, sculptApply), GpuSculpt.h, SculptDocument.h (sculptStroke, sculptDocument, sculptScreenStroke, sculptOperation).",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/SculptDocument.h",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-modeling skill lists modeling_sculpt and the remesh-first rule.",
+      "evidence": [
+        "skills/visuals/aiverse-modeling/SKILL.md",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "modeling_sculpt (preview points or node-local stroke; one revision per stroke), allowlisted in the Studio modeling panel. Built aiversemcp registry audit: registered. MCP stroke/undo/stale-revision checks in modeling_authoring.",
+      "evidence": [
+        "apps/editor/core/ModelingOps.cpp",
+        "docs/evidence/modeling-sculpt-s2-mcp-c71bffc0.json",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Mac Studio (Metal) recheck on main 816566bc, 6da56009 and 66d390a3: node list, prepare mesh, all brushes, mask show/protect/clear/invert, Mirror X, Cmd+Z/Cmd+Shift+Z (r15 push, r16 undo, r17 redo), Orbit face pick incl. instant clicks. Frames in the devlog entry.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingSculpt.tsx",
+        "docs/devlog/media/2026-12-13-modeling-sculpt/mask.jpg",
+        "docs/devlog/media/2026-12-13-modeling-sculpt/sculpted.jpg"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "The sculpt modifier and its strokes appear in the model document shown by the Modeling panel and modeling_get; no separate inspector widget.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingSculpt.tsx",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Strokes persist in the model document (sculpt modifier) with model revisions, undo and redo.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring graph: sculpting is a mesh modifier in the existing model document.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "CPU O(vertices) per dab with budgets (65536 dabs, vertices x dabs <= 5e8 per modifier). GPU twin one dispatch per dab; fixture 6050 vertices x 475 dabs.",
+      "evidence": [
+        "tests/render/compute_gpu_sculpt_fixture.h"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux: CPU tests, Vulkan (lavapipe) and GLES (llvmpipe) twin fixture. Metal, Windows and the Mac Studio WebView not run here.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party dependencies: uses MeshOps.h topology, the existing pick/preview camera and GpuComputeKernel.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Sculpt.h",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "modeling_sculpt and the library run headless (aiversemcp, tests).",
+      "evidence": [
+        "tests/modeling/sculpt.cpp",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/modeling.md Sculpting section shows the stroke and MCP formats.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Linux ctest modeling|model_inspector|surface_proxy|compute_gpu_vulkan|compute_gpu_gles 25/25 PASS on the tree merged with main (c71bffc0), incl. modeling_sculpt (41 checks), modeling_authoring MCP sculpt/undo, GPU sculpt fixture max error 0 on lavapipe and llvmpipe; studio_panel_input sources incl. pen case PASS.",
+      "evidence": [
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json",
+        "docs/evidence/modeling-sculpt-s2-mcp-c71bffc0.json",
+        "docs/evidence/modeling-sculpt-s2-panel-input-c71bffc0.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/modeling-sculpt.md",
+      "evidence": [
+        "docs/agent-handoffs/modeling-sculpt.md",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/modeling.md Sculpting, docs/compute-gpu.md modeling.sculpt.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/compute-gpu.md",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-13-modeling-sculpt with Mac Studio frames; roadmap modeling-sculpt done.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-modeling-sculpt.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_sculpt"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.panelInput",
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/modeling-sculpt-s2-c71bffc0.json",
+    "docs/evidence/modeling-sculpt-s2-mcp-c71bffc0.json",
+    "docs/evidence/modeling-sculpt-s2-panel-input-c71bffc0.json"
+  ]
+}

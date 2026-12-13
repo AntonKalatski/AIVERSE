@@ -1,11 +1,11 @@
-// Extraction raids (rules "raid", map "raid"): the match loop of extraction shooters (Drone Fall, Tarkov-likes).
+// Extraction raids (rules "raid", map "raid"): enter, loot, extract or lose the loadout.
 // Raiders enter the map, open containers and interactables (hold to use), carry loot in their item bags
 // (rules "items" + type "inventory", MechData.h), complete objectives and leave through extraction points
 // (zones with open / sleep cycles, called helicopters with an arrival phase, channel timers, contest and
 // interrupt rules). The match ends when every raider is resolved (extracted, dead, timed out, abandoned)
 // or the clock runs out; each player gets a receipt (a deterministic JSON payload with a stable operation id)
 // that the meta layer consumes once (engine/meta Economy::transact(receipt.id, ...)).
-// Runtime: RtsRaid.{h,cpp} (store, system, bot), Lua `raid` table: RaidApi.cpp. Reference: docs/raid.md.
+// Runtime: Raid.{h,cpp} (store, system, bot), Lua `raid` table: RaidApi.cpp. Reference: docs/raid.md.
 // A game without a "raid" block loads, plays and hashes exactly as before.
 #pragma once
 #include <cstdint>
@@ -49,7 +49,7 @@ struct RaidInteractDef {
     int uses = 1;                        // completions before it is spent (0: unlimited)
     Fixed cooldown{};                    // seconds between uses
     bool consume = true;                 // removed (silently) when spent
-    bool single = true;                  // two players in range: nobody progresses (Drone Fall crates)
+    bool single = true;                  // two players in range: nobody progresses
     bool interruptOnDamage = false;      // the user takes damage: progress resets
     RaidLeave leave = RaidLeave::Reset;
 };

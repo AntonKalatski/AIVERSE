@@ -75,7 +75,8 @@
     monitorRunDependencies: function (left) { if (!left) Module.setStatus(''); },
     onRuntimeInitialized: function () { Module.setStatus(''); hideSplash(); Module.canvas.focus(); }
   };
-  window.onerror = function () { Module.setStatus('Error: see the browser console'); };
+  // A protected build that could not activate leaves its reason in Module.aiverseFatal (PlatformCommon.cpp).
+  window.onerror = function () { Module.setStatus(Module.aiverseFatal || 'Error: see the browser console'); };
 </script>
 {{{ SCRIPT }}}
 </body>

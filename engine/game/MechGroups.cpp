@@ -1,35 +1,13 @@
 // agent-mech stage 2, groups: formations (line, box, wedge, loose; marching at the pace of the slowest),
 // walls built in a line, merging two units into one (archon) and splitting one into several.
 #include "Internal.h"
+#include "engine/nav/Formations.h"
 #include <algorithm>
 #include <cmath>
 
 namespace aiverse::game {
 using namespace detail;
 
-namespace {
-// Offsets in formation space: x to the right of the march direction, z behind the front rank.
-std::vector<Vec3> shapeOffsets(int shape, int n, Fixed spacing) {
-    std::vector<Vec3> out;
-    if (shape == 2) {   // wedge: 1, 3, 5, ... per rank
-        int row = 0, inRow = 0;
-        for (int i = 0; i < n; ++i) {
-            const int width = 2 * row + 1;
-            out.push_back({spacing * (inRow - row), Fixed{}, spacing * row});
-            if (++inRow == width) { ++row; inRow = 0; }
-        }
-        return out;
-    }
-    int cols = shape == 0 ? n : std::max(1, int(std::ceil(std::sqrt(double(n)))));   // tools-free: n is small, deterministic
-    if (shape == 3) spacing = spacing * 2;
-    for (int i = 0; i < n; ++i) {
-        const int r = i / cols, c = i % cols;
-        const int inRow = std::min(cols, n - r * cols);
-        out.push_back({spacing * (2 * c - (inRow - 1)) / 2, Fixed{}, spacing * r});
-    }
-    return out;
-}
-} // namespace
 
 bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
     World& w = sim.world();
@@ -45,7 +23,7 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
         std::sort(us.begin(), us.end(), [](Entity a, Entity b) { return a.index < b.index; });
         Fixed maxR{};
         for (Entity e : us) maxR = fxMax(maxR, rules_.types[w.get<Unit>(e).type].radius);
-        const auto offs = shapeOffsets(int(std::clamp<int64_t>(cmd.param, 0, 3)), int(us.size()), maxR * 2 + Fixed::fromRatio(2, 5));
+        const auto offs = nav::formationOffsets(int(std::clamp<int64_t>(cmd.param, 0, 3)), int(us.size()), maxR * 2 + Fixed::fromRatio(2, 5));
         const uint32_t group = gs.mech.nextGroup++;
         for (size_t i = 0; i < us.size(); ++i) {
             if (!w.has<Formation>(us[i])) w.add<Formation>(us[i], Formation{});
@@ -67,15 +45,12 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
             c += w.get<Transform>(e).pos;
         }
         c = c / Fixed::fromInt(int64_t(cmd.units.size()));
-        Vec3 dir = flat(cmd.point - c);
-        Fixed dl = dir.length();
-        dir = dl.raw > 0 ? dir / dl : Vec3{Fixed{}, Fixed{}, kOne};
-        const Vec3 right{-dir.z, Fixed{}, dir.x};
+        const nav::FormationFrame frame = nav::formationMarchFrame(flat(cmd.point - c));   // NAV (Formations.h)
         for (Entity e : cmd.units) {
             const Vec3 off = w.get<Formation>(e).offset;
             Order o;
             o.type = cmd.type == kCmdMove ? OrderType::Move : cmd.type == kCmdAttack ? OrderType::AttackMove : OrderType::Patrol;
-            o.point = flat(cmd.point + right * off.x - dir * off.z);
+            o.point = flat(nav::formationSlot(cmd.point, frame, off));
             o.point2 = w.get<Transform>(e).pos;
             o.param = 1;
             issue(sim, e, o, cmd.flags & kCmdQueue);

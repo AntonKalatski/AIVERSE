@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_metal_lighting$",
     "-V"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-baked-scene-metal.log.txt",
-  "sha256": "b7d37ea68259cca0a31472e7a7e0464a5fe53b618d6c0299561687149c3ad7b9"
+  "sha256": "3904117257b3fdc05cf131da7d7452b96df6230151dd035b18bfc60065407397"
 }

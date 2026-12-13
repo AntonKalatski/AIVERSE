@@ -23,7 +23,7 @@
 #include "engine/game/GameCore.h"
 #include "engine/game/Script.h"
 #include "engine/game/Tiles.h"
-#include "engine/game/TopDown.h"
+#include "engine/game/DirectControl.h"
 #include "engine/game/Traffic.h"
 
 using namespace aiverse;
@@ -79,13 +79,13 @@ double rssMb() {
     while (std::getline(f, line)) if (line.rfind("VmRSS:", 0) == 0) return std::atof(line.c_str() + 6) / 1024.0;
     return 0;
 }
-struct Thumbs { uint64_t next = 0; uint32_t rng = 1; topdown::Input in; };
+struct Thumbs { uint64_t next = 0; uint32_t rng = 1; direct_control::Input in; };
 uint32_t roll(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 // A wandering player: a new direction every 0.5-2.5 s, stands a fifth of the time, shoots now and then.
 bool wander(Thumbs& t, uint64_t now, uint8_t slot, Command& out) {
     if (now < t.next) return false;
     t.next = now + 500 + roll(t.rng) % 2000;
-    topdown::Input in;
+    direct_control::Input in;
     in.moveAngle = int32_t(roll(t.rng) & 0xFFFF);
     in.moveMag = roll(t.rng) % 5 ? 1000 : 0;
     in.aimAngle = in.moveAngle;

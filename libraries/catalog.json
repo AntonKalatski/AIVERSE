@@ -101,13 +101,13 @@
     },
     {
       "id": "grid",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "layer": "simulation",
       "status": "cpp-foundation",
       "source": "libraries/include/aiverselib/Grid.h",
       "skill": "skills/core/aiverse-grid/SKILL.md",
       "summary": "2D/3D grid traversal, components, morphology, distance fields and seeded watershed",
-      "notes": "Use row-major IDs. Zero cells are blocked. Bound work and cache under NativeState. Test borders and unreachable cells.",
+      "notes": "Use row-major IDs. Zero cells are blocked. Bound work and cache under NativeState. Test borders and unreachable cells. algorithms/GpuGridFields.h is a bit-identical GPU twin of the distance fields, propagation, volume distance/flood/components and gridComponents (includes engine/spatial/GpuComputeKernel.h, see docs/compute-gpu.md); gridWatershed stays CPU-only.",
       "verifiedPlatforms": [],
       "cmakeTarget": "AIVERSE::lib_grid",
       "runtime": "header",
@@ -124,10 +124,10 @@
       "version": "0.1.0",
       "layer": "simulation",
       "status": "engine-reference",
-      "source": "docs/pathfinding.md",
+      "source": "docs/nav.md",
       "skill": "skills/world/aiverse-pathfinding/SKILL.md",
       "summary": "Existing pathfinding, navigation mesh and flow fields",
-      "notes": "Reuse movement commands; do not move entities from view scripts. Grid A*/HPA* by default; movement.pathfinding navmesh uses the engine/nav mesh on flat maps (docs/navmesh.md). Test blocked goals, arrival and planets separately.",
+      "notes": "Reuse movement commands; do not move entities from view scripts. Grid A*/HPA* by default; movement.pathfinding navmesh uses the engine/nav mesh on flat maps (docs/nav.md). Test blocked goals, arrival and planets separately.",
       "verifiedPlatforms": [],
       "runtime": "none",
       "cmakeTarget": null
@@ -303,13 +303,13 @@
     },
     {
       "id": "generation",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "layer": "simulation",
       "status": "engine-reference",
       "source": "engine/game/gen/MapGen.h",
       "skill": "skills/world/aiverse-map-generation/SKILL.md",
       "summary": "Existing deterministic map generator",
-      "notes": "Reuse generation presets and engine seeds. Validate fair starts and connectivity. New Poisson/WFC adapters remain planned.",
+      "notes": "Reuse generation presets and engine seeds. Validate fair starts and connectivity. New Poisson/WFC adapters remain planned. GpuGen.h is a bit-identical GPU twin of GenNoise (valueNoise2, gradNoise2, gradNoise3, fbm2, fbm3) and the capped water distance (GenDistance.h), see docs/compute-gpu.md.",
       "verifiedPlatforms": [],
       "runtime": "none",
       "cmakeTarget": null
@@ -818,21 +818,6 @@
       "packageDependencies": []
     },
     {
-      "id": "template-kits",
-      "version": "0.2.0",
-      "layer": "tools",
-      "status": "cpp-subsystem",
-      "source": "libraries/include/aiverselib/app/Genre.h",
-      "skill": "skills/gameplay/aiverse-template-kits/SKILL.md",
-      "summary": "Reusable capability and acceptance recipes for sixteen genres",
-      "notes": "Use genreKit to select existing library packages and acceptance scenarios. Configure engine rules and templates before adding code. Kits are composition recipes, not complete generated games. Implement the named acceptance scenarios for the actual project and verify them.",
-      "verifiedPlatforms": [],
-      "cmakeTarget": "AIVERSE::lib_template_kits",
-      "runtime": "header",
-      "linkDependencies": [],
-      "packageDependencies": []
-    },
-    {
       "id": "change-planner",
       "version": "0.1.1",
       "layer": "tools",
@@ -1184,7 +1169,7 @@
       "version": "0.1.1",
       "layer": "simulation",
       "status": "cpp-subsystem",
-      "source": "libraries/include/aiverselib/bots/Rts.h",
+      "source": "libraries/include/aiverselib/bots/Commander.h",
       "skill": "skills/ai/aiverse-bots-commander/SKILL.md",
       "summary": "RTS bot profiles and transactional checkpoints over the existing ComputerPlayer",
       "notes": "Use existing ComputerPlayer for economy, build/research, combat, garrisons and terrain/planet play. Host calls update before sim.step. rules.ai may override profiles. Preserve the legacy knowledge policy; do not claim fog-fairness. Save bot state with simulation; exact player/seed/settings must match.",
@@ -1205,10 +1190,10 @@
       "version": "0.1.4",
       "layer": "simulation",
       "status": "cpp-subsystem",
-      "source": "engine/bots/Fps.h",
+      "source": "engine/bots/Combatant.h",
       "skill": "skills/ai/aiverse-bots-combatant/SKILL.md",
       "summary": "Command-driven FPS bots with perception, reaction, aiming, reload, retreat, zone and patrol",
-      "notes": "Run on one authoritative host with map bot:false for owned slots. Use fpsCommand then sim.submit; never mutate character components. Persist FpsState with the simulation. Supply generated navmesh or authored waypoint graph; no bomb, loot or vehicle mechanics are implied. 0.1.4: with fps.royale the zone goal is the announced battle-royale circle (Module::royaleView); FPS rules fps.bots host this controller inside the module for map bots (docs/fps.md § Library bots).",
+      "notes": "Run on one authoritative host with map bot:false for owned slots. Use combatantCommand then sim.submit; never mutate character components. Persist FpsState with the simulation. Supply generated navmesh or authored waypoint graph; no bomb, loot or vehicle mechanics are implied. 0.1.4: with fps.royale the zone goal is the announced battle-royale circle (Module::lastStandingView); FPS rules fps.bots host this controller inside the module for map bots (docs/fps.md § Library bots).",
       "verifiedPlatforms": [],
       "cmakeTarget": "AIVERSE::lib_bots_combatant",
       "dependencies": [
@@ -1219,7 +1204,7 @@
       ],
       "runtime": "header",
       "linkDependencies": [
-        "aiverse_fps",
+        "aiverse_actor",
         "aiverse_world"
       ],
       "packageDependencies": [
@@ -1234,7 +1219,7 @@
       "source": "engine/bots/NavMesh.h",
       "skill": "skills/world/aiverse-navmesh/SKILL.md",
       "summary": "Automatic deterministic layered AABB navigation mesh with clearance, erosion and any-angle routing on the engine navmesh",
-      "notes": "FPS adapter over the genre-independent engine/nav mesh (docs/navmesh.md): collision spans merge into rectangles, A* + funnel give any-angle routes. Build immutable regional meshes from current collision and motor dimensions. Rebuild on geometry changes. Bound cell/polygon/candidate/search budgets. No triangle/slope importer or cross-region streaming links. Use navPath/navStep, real motor tests and aiverse_navmesh exporter.",
+      "notes": "FPS adapter over the genre-independent engine/nav mesh (docs/nav.md): collision spans merge into rectangles, A* + funnel give any-angle routes. Build immutable regional meshes from current collision and motor dimensions. Rebuild on geometry changes. Bound cell/polygon/candidate/search budgets. No triangle/slope importer or cross-region streaming links. Use navPath/navStep, real motor tests and aiverse_navmesh exporter.",
       "verifiedPlatforms": [],
       "cmakeTarget": "AIVERSE::lib_navmesh",
       "dependencies": [
@@ -1243,7 +1228,7 @@
         "tools/libraries/navmesh_main.cpp",
         "engine/world/SpatialWorld.h",
         "engine/nav/NavMesh.h",
-        "docs/navmesh.md"
+        "docs/nav.md"
       ],
       "runtime": "header",
       "linkDependencies": [
@@ -1266,7 +1251,7 @@
       "cmakeTarget": "AIVERSE::lib_building_gen",
       "dependencies": [
         "tests/libraries/building_tests.cpp",
-        "tests/fps/buildings.inc"
+        "tests/actor/buildings.inc"
       ],
       "runtime": "header",
       "linkDependencies": [
@@ -1572,20 +1557,20 @@
       "version": "0.1.1",
       "layer": "simulation",
       "status": "cpp-subsystem",
-      "source": "libraries/include/aiverselib/bots/GenreBots.h",
+      "source": "libraries/include/aiverselib/bots/ActionBots.h",
       "skill": "skills/ai/aiverse-action-bots/SKILL.md",
-      "summary": "Deterministic genre bot policies: melee spacing/attack timing/dodge-parry/lock-on, shooter aim/lead/burst/reload/overheat/cover, squad roles with formations and an objective choice hook",
-      "notes": "Read docs/mechanics-packages.md (action-bots) for exact coverage. Bots return player-equivalent inputs (MeleeInput, ShooterInput, role orders, objective choice) for the owner's ordinary command path and never write state. Perception is owner-supplied and must be visibility-authorized. Owner RNG only; repeated/backwards ticks rejected. Persist MeleeBotState/ShooterBotState/SquadState via genre::save/load (record kinds 56-58, 59-63 reserved) and hash them with genreBotHash. bots/SensesPerception.h (perceivedFromSenses) turns stealth-senses PerceivedTarget records into bot input: visible+Alert targets are engageable with owner facts, Searching targets are remembered at lastKnown.",
+      "summary": "Deterministic bot policies: melee spacing/attack timing/dodge-parry/lock-on, shooter aim/lead/burst/reload/overheat/cover, squad roles with formations and an objective choice hook",
+      "notes": "Read docs/mechanics-packages.md (action-bots) for exact coverage. Bots return player-equivalent inputs (MeleeInput, RangedInput, role orders, objective choice) for the owner's ordinary command path and never write state. Perception is owner-supplied and must be visibility-authorized. Owner RNG only; repeated/backwards ticks rejected. Persist MeleeBotState/RangedBotState/SquadState via genre::save/load (record kinds 56-58, 59-63 reserved) and hash them with actionBotHash. bots/SensesPerception.h (perceivedFromSenses) turns stealth-senses PerceivedTarget records into bot input: visible+Alert targets are engageable with owner facts, Searching targets are remembered at lastKnown.",
       "verifiedPlatforms": [],
       "cmakeTarget": "AIVERSE::lib_action_bots",
       "dependencies": [
-        "libraries/include/aiverselib/bots/GenreCommon.h",
+        "libraries/include/aiverselib/bots/ActionBotCommon.h",
         "libraries/include/aiverselib/bots/MeleeBot.h",
-        "libraries/include/aiverselib/bots/ShooterBot.h",
+        "libraries/include/aiverselib/bots/RangedBot.h",
         "libraries/include/aiverselib/bots/SquadRoles.h",
         "libraries/include/aiverselib/bots/ObjectivePolicy.h",
-        "libraries/include/aiverselib/bots/GenreBotPersistence.h",
-        "libraries/include/aiverselib/bots/GenreBotConfig.h",
+        "libraries/include/aiverselib/bots/ActionBotPersistence.h",
+        "libraries/include/aiverselib/bots/ActionBotConfig.h",
         "libraries/include/aiverselib/bots/SensesPerception.h",
         "examples/libraries/mechanics/bot-settings.json",
         "docs/mechanics-packages.md"
@@ -1634,28 +1619,28 @@
       "packageDependencies": []
     },
     {
-      "id": "battle-royale",
+      "id": "last-standing",
       "version": "0.1.0",
       "layer": "simulation",
       "status": "cpp-subsystem",
-      "source": "engine/mechanics/royale/BattleRoyale.h",
-      "skill": "skills/gameplay/aiverse-battle-royale/SKILL.md",
-      "summary": "Battle-royale / last-team-standing policies for any genre: phased safe zone with seeded nested circles, wait/shrink timers and per-phase damage; bombardment (red zone) strikes; supply drops; air insertion (seeded carrier path, door, forced eject) with free fall, dive, manual/auto parachute and landing; standings with knockdowns, revives, finishing knocked teammates on a wipe, kill credit, damage, shared same-tick placements, winner or draw and kill-feed events; pre-match lobby with countdown and bot fill",
-      "notes": "Read skills/gameplay/aiverse-battle-royale/SKILL.md. Every stepper is Fixed/integer, keeps its own PCG32 stream in its state, rejects repeated/backward ticks and invalid input with std::nullopt without mutation and returns events for the authoritative owner. The owner reports downs/outs/revives/damage, ground height under skydivers and which actors a shell or the zone hits; the package never reads health or collision. Persist with royaleSave/royaleLoad (record kinds 120..126) and hash with hashRoyale; bind royaleDataHash of the JSON (genre/royale/Data.h). Example: examples/libraries/mechanics/royale/royale.json. No rendering, HUD, loot sampling or bot behaviour.",
+      "source": "engine/mechanics/laststanding/LastStanding.h",
+      "skill": "skills/gameplay/aiverse-last-standing/SKILL.md",
+      "summary": "Elimination match / last-team-standing policies: phased safe zone with seeded nested circles, wait/shrink timers and per-phase damage; bombardment (red zone) strikes; supply drops; air insertion (seeded carrier path, door, forced eject) with free fall, dive, manual/auto parachute and landing; standings with knockdowns, revives, finishing knocked teammates on a wipe, kill credit, damage, shared same-tick placements, winner or draw and kill-feed events; pre-match lobby with countdown and bot fill",
+      "notes": "Read skills/gameplay/aiverse-last-standing/SKILL.md. Every stepper is Fixed/integer, keeps its own PCG32 stream in its state, rejects repeated/backward ticks and invalid input with std::nullopt without mutation and returns events for the authoritative owner. The owner reports downs/outs/revives/damage, ground height under skydivers and which actors a shell or the zone hits; the package never reads health or collision. Persist with lastStandingSave/lastStandingLoad (record kinds 120..126) and hash with hashLastStanding; bind lastStandingDataHash of the JSON (engine/mechanics/laststanding/Data.h). Example: examples/libraries/mechanics/last-standing/last-standing.json. No rendering, HUD, loot sampling or bot behaviour.",
       "verifiedPlatforms": [],
-      "cmakeTarget": "AIVERSE::lib_battle_royale",
+      "cmakeTarget": "AIVERSE::lib_last_standing",
       "dependencies": [
-        "engine/mechanics/royale/Common.h",
-        "engine/mechanics/royale/SafeZone.h",
-        "engine/mechanics/royale/Bombardment.h",
-        "engine/mechanics/royale/SupplyDrops.h",
-        "engine/mechanics/royale/Insertion.h",
-        "engine/mechanics/royale/Standings.h",
-        "engine/mechanics/royale/Lobby.h",
-        "engine/mechanics/royale/Persistence.h",
-        "engine/mechanics/royale/Data.h",
-        "examples/libraries/mechanics/royale/royale.json",
-        "tests/libraries/royale_tests.cpp"
+        "engine/mechanics/laststanding/Common.h",
+        "engine/mechanics/laststanding/SafeZone.h",
+        "engine/mechanics/laststanding/Bombardment.h",
+        "engine/mechanics/laststanding/SupplyDrops.h",
+        "engine/mechanics/laststanding/Insertion.h",
+        "engine/mechanics/laststanding/Standings.h",
+        "engine/mechanics/laststanding/Lobby.h",
+        "engine/mechanics/laststanding/Persistence.h",
+        "engine/mechanics/laststanding/Data.h",
+        "examples/libraries/mechanics/last-standing/last-standing.json",
+        "tests/libraries/last_standing_tests.cpp"
       ],
       "runtime": "header",
       "linkDependencies": [
@@ -2737,7 +2722,7 @@
       "cmakeTarget": "AIVERSE::lib_ecs_impact_damage",
       "dependencies": [
         "docs/ecs-mechanic-composition.md",
-        "tests/ecs_cross_genre_projectile_test.cpp",
+        "tests/ecs_cross_host_projectile_test.cpp",
         "engine/mechanics/EcsProjectileSystems.h"
       ],
       "runtime": "header",
@@ -2759,7 +2744,7 @@
       "cmakeTarget": "AIVERSE::lib_ecs_weapon_launch",
       "dependencies": [
         "docs/ecs-mechanic-composition.md",
-        "tests/ecs_cross_genre_weapon_pipeline_test.cpp",
+        "tests/ecs_cross_host_weapon_pipeline_test.cpp",
         "engine/mechanics/EcsDamageSystems.h"
       ],
       "runtime": "header",
@@ -2781,7 +2766,7 @@
       "cmakeTarget": "AIVERSE::lib_ecs_timed_mechanics",
       "dependencies": [
         "docs/ecs-all-features-migration-plan.md",
-        "tests/ecs_cross_genre_timed_mechanics_test.cpp",
+        "tests/ecs_cross_host_timed_mechanics_test.cpp",
         "engine/mechanics/FixedRegeneration.h",
         "tests/ecs_fixed_regeneration_policy_test.cpp"
       ],
@@ -2804,7 +2789,7 @@
       "cmakeTarget": "AIVERSE::lib_ecs_locomotion",
       "dependencies": [
         "docs/ecs-all-features-migration-plan.md",
-        "tests/ecs_cross_genre_locomotion_test.cpp",
+        "tests/ecs_cross_host_locomotion_test.cpp",
         "engine/mechanics/Locomotion.h"
       ],
       "runtime": "header",
@@ -2826,7 +2811,7 @@
       "cmakeTarget": "AIVERSE::lib_ecs_inventory",
       "dependencies": [
         "docs/ecs-all-features-migration-plan.md",
-        "tests/ecs_cross_genre_inventory_test.cpp"
+        "tests/ecs_cross_host_inventory_test.cpp"
       ],
       "runtime": "header",
       "linkDependencies": [],
@@ -2846,7 +2831,7 @@
       "verifiedPlatforms": [],
       "cmakeTarget": "AIVERSE::lib_ecs_impact_queue",
       "dependencies": [
-        "tests/ecs_cross_genre_impact_queue_test.cpp",
+        "tests/ecs_cross_host_impact_queue_test.cpp",
         "docs/ecs-all-features-migration-plan.md",
         "engine/mechanics/EcsOrderedImpactSystems.h"
       ],
@@ -3397,13 +3382,13 @@
     },
     {
       "id": "noise",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "layer": "simulation",
       "status": "cpp-foundation",
       "source": "libraries/include/aiverselib/algorithms/Noise.h",
       "skill": "skills/core/aiverse-noise/SKILL.md",
       "summary": "Deterministic scalar, simplex, cellular, fractal, vector, warp, curl and SIMD batch noise",
-      "notes": "Fixed-point scalar kernels and allocation-free AoS/SoA batch sampling; NoiseSimd.h adds SSE2/AVX2/NEON interpolation for Value batch values, scalar fallback. Other kernels remain scalar. Legacy GenNoise unchanged.",
+      "notes": "Fixed-point scalar kernels and allocation-free AoS/SoA batch sampling; NoiseSimd.h adds SSE2/AVX2/NEON interpolation for Value batch values, scalar fallback. Other kernels remain scalar. GpuNoise.h is a bit-identical GPU twin of every kernel (Vulkan, GLES 3.1, Metal; includes engine/spatial/GpuComputeKernel.h, see docs/compute-gpu.md). Legacy GenNoise unchanged.",
       "verifiedPlatforms": [],
       "cmakeTarget": "AIVERSE::lib_noise",
       "runtime": "header",

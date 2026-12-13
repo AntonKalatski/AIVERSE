@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuQueryTypes.h"
 #include <span>
 #include <string>
@@ -43,7 +44,7 @@ inline constexpr char kMarkBody[]=R"S(
     if(MASK_SET(id+1u)!=0u)MASK_BAD();
 )S";
 inline std::string markSource(bool metal){
-    std::string s=metal?R"S(#include <metal_stdlib>
+    std::string s=metal?AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define MASK_BAD() atomic_fetch_or_explicit(mask,1u,memory_order_relaxed)
 #define MASK_SET(i) atomic_exchange_explicit(mask+(i),1u,memory_order_relaxed)
@@ -52,7 +53,7 @@ kernel void cs_main(device const uint* indices [[buffer(0)]],
                     device atomic_uint* mask [[buffer(2)]],
                     constant uint4& info [[buffer(8)]],
                     uint i [[thread_position_in_grid]]){
-)S":R"S(#version 450
+)S"):R"S(#version 450
 layout(local_size_x=64) in;
 layout(std430,binding=0) readonly buffer Indices {uint indices[];};
 layout(std430,binding=1) readonly buffer Counters {uint counters[];};

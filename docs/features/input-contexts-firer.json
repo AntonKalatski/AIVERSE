@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "id": "input-contexts-firer",
+  "owner": "no-genre",
+  "changed_paths": [
+    "apps/client/ClientDirectControl.cpp",
+    "apps/client/ClientFx.cpp",
+    "apps/client/ClientInputRouting.h",
+    "apps/client/ClientLoading.cpp",
+    "apps/client/ClientPlanet.cpp",
+    "apps/editor/windows/GameWindow.cpp",
+    "apps/editor/windows/InputWindow.cpp",
+    "apps/fps/client.cpp",
+    "apps/renderbench/WalkRange.h",
+    "apps/studio-native/StudioSession.cpp",
+    "docs/agent-handoffs/input-contexts-firer-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/enhanced-input-agent-handoff.md",
+    "docs/enhanced-input.md",
+    "docs/features/input-contexts-firer.json",
+    "engine/game/Progression.cpp",
+    "engine/game/Progression.h",
+    "engine/game/Sensors.cpp",
+    "engine/game/Sensors.h",
+    "engine/mechanics/EcsHitscanResolutionSystems.h",
+    "engine/mechanics/EcsReactiveTargets.h",
+    "engine/platform/EnhancedInputConfig.h",
+    "engine/platform/EnhancedInputPresets.h",
+    "engine/view/game/GameLights.cpp",
+    "engine/view/game/GamePlanetView.cpp",
+    "engine/view/game/GameView.cpp",
+    "engine/view/game/GameView.h",
+    "engine/view/game/GameViewDraw.cpp",
+    "skills/gameplay/aiverse-ecs-reactive-targets/SKILL.md",
+    "tests/ecs_hitscan_resolution_test.cpp",
+    "tests/ecs_reactive_targets_test.cpp",
+    "tests/libraries/enhanced_input_config_tests.cpp",
+    "tests/libraries/enhanced_rts_input_tests.cpp",
+    "tools/genre/engine_genre_debt.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Input preset contexts and functions renamed with legacy-name mapping on load; shooter role identifiers renamed firer; RangeShooterInputComponent renamed RangeStationInputComponent.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Names only; behaviour unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "unitsReference / characterReference, canonicalContextName; HitscanResolvedEvent::firer, SceneObject::firerType, RangeStationInputComponent; no forwarders.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Skills/docs updated; catalog regenerated.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Input assets and rebind profiles with RTS.* / FPS context names load under Units.* / Character (tested); save writes new names. ECS component rename does not change pool layout or hashes.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Names only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Templates keep the topDown rules key.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "See handoff. Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records renames and tests.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Docs updated.",
+      "evidence": [
+        "docs/agent-handoffs/input-contexts-firer-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-action-bots"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

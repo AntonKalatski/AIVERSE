@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-c",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-zone-caption-ui.sh"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-zone-caption-ui.sh"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-erosion-cyrillic-captions.log.txt",
-  "sha256": "0a9d8d63d189954c9bee85a8690abac41244c20f21cfe402e88650b2a29b0e30"
+  "sha256": "bc23ca32e0d91a7af0acb9ecced76fbe70c13a82662ac6bfaf1cb65933232248"
 }

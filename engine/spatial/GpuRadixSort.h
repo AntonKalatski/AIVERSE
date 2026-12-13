@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuQuery.h"
 #include <array>
 #include <string>
@@ -108,12 +109,12 @@ inline std::string source(Pass pass,bool metal){
     const char* body=pass==Pass::Count?kCountBody:pass==Pass::Scan?kScanBody:pass==Pass::Add?kAddBody:kScatterBody;
     std::string s;
     if(metal){
-        s=R"S(#include <metal_stdlib>
+        s=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define uvec2 uint2
 #define uvec4 uint4
 struct Params { uint4 a,b; };
-kernel void cs_main()S";
+kernel void cs_main()S");
         switch(pass){
         case Pass::Count:s+="device const uint2* keys [[buffer(0)]],device uint* scan [[buffer(1)]],";break;
         case Pass::Scan:case Pass::Add:s+="device uint* scan [[buffer(0)]],";break;

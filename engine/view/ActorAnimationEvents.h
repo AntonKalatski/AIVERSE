@@ -1,4 +1,4 @@
-// FPS-only translation of authoritative actor counters to animation cues.
+// Actor-only translation of authoritative actor counters to animation cues.
 // This header belongs to the host, never to the MotionWeave library.
 #pragma once
 #include "engine/animation/AnimationActionEdges.h"

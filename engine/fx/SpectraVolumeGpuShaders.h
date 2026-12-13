@@ -1,5 +1,6 @@
 // Shared dense gas kernel body with thin Metal/GLSL resource wrappers.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <string>
 namespace aiverse::spectra::volume::shaders {
 // WebGL has no compute backend; do not materialize GPU-only sources.
@@ -107,7 +108,7 @@ KERNEL_BEGIN
     }
 }
 )VOL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline const std::string kMetalSource{};
 #else
 inline const std::string kMetalSource=std::string(R"MSL(#include <metal_stdlib>

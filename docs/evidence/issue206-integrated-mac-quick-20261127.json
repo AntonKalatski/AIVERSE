@@ -5,9 +5,9 @@
     "./run-tests.sh",
     "--quick",
     "--build-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick"
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick"
   ],
   "exit_code": 0,
   "log": "docs/evidence/issue206-integrated-mac-quick-20261127.log.txt",
-  "sha256": "1ffea9c0dc8a605dab5f7deb29ee071510f5c7f54c388a381181c3a0981849cb"
+  "sha256": "64995368755c8081c347d24a70192cd63599a0ac0b4a5d4b87e1b310427ca70d"
 }

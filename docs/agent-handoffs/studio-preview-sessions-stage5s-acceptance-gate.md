@@ -18,4 +18,4 @@
 - Full Mac/React/native build, CTest engine tests, skill catalog execution, real Studio/Hospital devices, Metal and merged-tree quick gate: NOT RUN in this Linux environment.
 
 ## Remaining
-Run the existing unified Mac entrypoint on KINGSTON. Resolve any build or mandatory test failures, then execute the documented manual acceptance matrix and merged-tree quick gate before merge. This stage changes QA only, not runtime input, SDK permissions or persisted schemas. No release or main merge.
+Run the existing unified Mac entrypoint on BUILD_VOLUME. Resolve any build or mandatory test failures, then execute the documented manual acceptance matrix and merged-tree quick gate before merge. This stage changes QA only, not runtime input, SDK permissions or persisted schemas. No release or main merge.

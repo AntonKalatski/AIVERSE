@@ -1,0 +1,12 @@
+# SPATIUM arm64 parity fix (FP contraction)
+
+- Commit: b71d2c2d on claude/spatium-arm64-fp-contract-1796923101, base main 5050a77e.
+- Path: CMakeLists.txt (aiverse_spatium_migrations_render_tests, aiverse_spatium_lod_obb44_tests get -ffp-contract=off on non-MSVC).
+- Cause: Linux arm64 GCC CI (PR 388) failed spatium_migrations_render:149-150 (hybrid SDF BVH export) and spatium_lod_obb44:868 (local fog weight). GCC contracts a*b+c into FMA per inlined call site, so the moved code and its verbatim legacy copy round differently. Production code is unchanged.
+- Evidence (x86-64 GCC, -O3): with -mfma the two tests fail (10 and 19 FAIL lines, same lines as arm64 CI); with -mfma -ffp-contract=off both pass. Default build after the change: both pass. spatium_migrations, spatium_migrations_voxel and spatium_path_migration45 pass under -mfma too.
+- Not run: real arm64 runner (pending PR CI), Mac quick gate.
+- Next: confirm Linux arm64 gcc job on the PR, then squash into main.
+- Follow-up 1b3ce948: the PR's "Layer dependencies" job failed on an existing main edge, engine/spatial/GpuConvexQuery.h -> aiverselib GeometryEPA.h (stage 45). gpuConvexReference moved to libraries/include/aiverselib/algorithms/GpuConvexReference.h; GpuConvexQuery.h now includes GpuRadixSort.h directly. Evidence: check_layers.py OK; header-alone compile OK; convex GJK/EPA parity PASS on lavapipe and llvmpipe (18/18 stage-45 PASS lines each).
+- Mac gate follow-up (main 5050a77e, 778/782): spatium_path_migration45 (traffic, volume) and spatium_path_search_migration_golden differed on Mac. Root cause is in the tests, not the engine: random start/goal were drawn inside one call's argument list (`route(g, rng(), rng(), ...)`, `findVolumePath(g, pick(), pick(), ...)`, `gridCell(body, rng(), rng(), rng())`), whose evaluation order is unspecified (GCC right to left, Clang left to right), so Mac searched different queries. Draws are now separate statements in GCC's order, keeping the recorded hashes. Evidence: Linux clang++ reproduced the Mac failure (traffic 0x02aba504dec0412f, volume 0x61e75ad1a95bfc5e) and passes after the fix; GCC spatium_path_migration45 and aiverse_tests spatium_path_search_migration_golden pass (5 checks).
+- Timeouts: spatium_gpu_{metal,vulkan,gles} 90 -> 600 s (Metal Debug 229 s), spatium_structures44/45 and queries44/45 60 -> 240 s (structures44 Debug 53 s).
+- Not run: Mac quick gate on this branch (requested via coordinator).

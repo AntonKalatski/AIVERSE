@@ -3,8 +3,8 @@
   "argv": [
     "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
     "apps/studio-native/tests/overlay-plan/run.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/AiverseStudioHTML5.app",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/tmp"
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/AiverseStudioHTML5.app",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/tmp"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-ground-overlay-plan.log.txt",

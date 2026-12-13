@@ -1,4 +1,4 @@
-AIVERSE tests | commit=ef18e0400 | build=/Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298 | report=/Volumes/KINGSTON/AIVERSE-builds/aiv292/tests298/test-reports/20261203-164727-88707
+AIVERSE tests | commit=ef18e0400 | build=$BUILD_VOLUME/AIVERSE-builds/aiv292/tests298 | report=$BUILD_VOLUME/AIVERSE-builds/aiv292/tests298/test-reports/20261203-164727-88707
 PASS configure
 PASS build
   1/629 Test  #28: macro_material ..................................   Passed    1.15 sec

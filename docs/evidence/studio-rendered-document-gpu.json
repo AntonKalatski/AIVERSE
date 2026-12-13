@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-V",
     "-R",
     "^studio_(metal_lighting|terrain_geometry|session|owner_history)$"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-rendered-document-gpu.log.txt",
-  "sha256": "200f3b7c6f62924409d1476b57dee3021c80dbddabfc6458d78886753531fb40"
+  "sha256": "f27a8498dfc7fbcdc4b396d7f0498f41900f6d661f59e1cc4ec927943f924a07"
 }

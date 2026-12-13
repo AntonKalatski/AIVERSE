@@ -2,7 +2,7 @@
 #include "engine/mechanics/Namespace.h"
 // Boss encounter schedule (boss-encounters): timed windows that pick one boss variant per window (weighted,
 // optional "not the previous one" or an archetype rotation that shows every archetype once before repeating and
-// never the last one twice), personal requests (one per participant per window, as Drone Fall's personal bosses)
+// never the last one twice), personal requests (one per participant per window)
 // or one shared request, at most one successful spawn per request, breathers after a win, and the "may this
 // participant get ordinary waves now" gate. The owner places the boss and reports spawn / defeat / cancel.
 #include "engine/core/Random.h"

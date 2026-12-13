@@ -5,12 +5,14 @@ root="$(cd "$(dirname "$0")/.." && pwd -P)"
 platform="$(uname -s)"
 case "$platform" in
   Darwin)
+    . "$root/tools/env/build_volume.sh"
+    volume="$(aiverse_build_volume || true)"
     if [[ $# -eq 0 ]]; then
-      [[ -d /Volumes/KINGSTON/AIVERSE-builds ]] || {
-        echo "Mount KINGSTON or supply an explicit build directory" >&2; exit 2;
+      [[ -n "$volume" && -d "$volume/AIVERSE-builds" ]] || {
+        echo "Mount the build volume (BUILD_VOLUME) or supply an explicit build directory" >&2; exit 2;
       }
     fi
-    build_default="/Volumes/KINGSTON/AIVERSE-builds/lumaweave-scene-host"
+    build_default="$volume/AIVERSE-builds/lumaweave-scene-host"
     ;;
   Linux) build_default="$HOME/AIVERSE-builds/lumaweave-scene-host" ;;
   *) echo "Use a macOS Metal or Linux EGL host" >&2; exit 2 ;;

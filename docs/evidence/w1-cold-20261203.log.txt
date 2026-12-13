@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 499: region_cold_store_test
 1/3 Test #499: region_cold_store_test .............   Passed    0.06 sec
     Start 501: region_gamecore_integration_test

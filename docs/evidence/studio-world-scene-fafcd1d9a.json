@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_(session|move_journal)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-world-scene-fafcd1d9a.log.txt",
-  "sha256": "cd53098156632d5c3a65236b0b00248337e76e239df3b66d51a930957702fd70"
+  "sha256": "de58005867c6d6bdbd15e49b33211c6a0c993534f290d185e975c3d31a23a225"
 }

@@ -23,7 +23,12 @@
 
     { "name": "web", "inherits": "base", "generator": "Ninja",
       "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+    { "name": "web-walk", "inherits": "web",
+      "displayName": "Web walk-through: renderbench --walk with the content folder in $env{AIVERSE_WALK_CONTENT}",
+      "cacheVariables": { "AIVERSE_BUILD_RENDERBENCH": "ON", "AIVERSE_ENABLE_PHYSICS": "ON", "AIVERSE_BUILD_CLIENT": "OFF",
+        "AIVERSE_BUILD_EDITOR": "OFF", "AIVERSE_BUILD_TOOLS": "OFF", "AIVERSE_BUILD_TESTS": "OFF",
+        "AIVERSE_CONTENT_DIR": "$env{AIVERSE_WALK_CONTENT}" } }
   ],
   "buildPresets": [
     { "name": "linux-debug", "configurePreset": "linux-debug" },

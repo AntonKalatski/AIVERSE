@@ -12,7 +12,7 @@
 // hosts can blend vertex keys or evaluate the view per frame: growth and death
 // are continuous, never a swap between differently branched trees.
 //
-// Presentation only (genre independent): live ForestScene/ForestEcology keep
+// Presentation only (game-independent): live ForestScene/ForestEcology keep
 // their own policies. Pure function of (preset profile, seed, state):
 // deterministic, no clocks, no global state.
 #pragma once

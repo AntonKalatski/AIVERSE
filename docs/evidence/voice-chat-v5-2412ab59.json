@@ -1,0 +1,11 @@
+{
+  "sha": "2412ab59d5614f8c572ec02a8235ecd605a756a3",
+  "argv": [
+    "sh",
+    "-c",
+    "cmake --build \"$BUILD_ROOT\" --target aiverse_voice_tests aiverse_compute_gpu_vulkan aiverse_compute_gpu_gles >/dev/null && \"$BUILD_ROOT/aiverse_voice_tests\" | tail -2 && VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json \"$BUILD_ROOT/aiverse_compute_gpu_vulkan\" | grep -E \"voice|twins PASS\" && EGL_PLATFORM=surfaceless \"$BUILD_ROOT/aiverse_compute_gpu_gles\" | grep -E \"voice|twins PASS\" && python3 tools/compute/check_twin_catalog.py . | sed \"s/ [0-9]* support headers//\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/voice-chat-v5-2412ab59.log.txt",
+  "sha256": "5e0517cce087cb9f7f7a9581347acf831a89b5418b6c69f2c5e1188f76a38d01"
+}

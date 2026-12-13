@@ -28,7 +28,6 @@ For gameplay command creation use the existing `AIVERSE::gameplay_native` adapte
 | balance-lab | Balance.h / roundRobin, addSample | Mirrored starts/seeds, per-faction win/loss/draw counts |
 | play-scenarios | Scenario.h / ScenarioRunner | Exact tick actions + inclusive metric bounds; missing metric/rejected action/skipped tick fails |
 | performance-budgets | Performance.h | Median, nearest-rank p95, peak, minimum sample count, absolute and relative baseline gates |
-| template-kits | Genre.h / genreKit | Sixteen capability/acceptance recipes; Tower Defense and lane battlers belong to RTS |
 | change-planner | Planner.h / planChanges | Explicit recipe dependency closure, topological order, deduplicated touched files and checks |
 
 Configuration lives in typed public structs; the host can populate them from its validated project
@@ -96,7 +95,6 @@ build/.temp/app-tests/aiverse_app_tools balance examples/libraries/app/balance.j
 build/.temp/app-tests/aiverse_app_tools performance examples/libraries/app/performance.json
 build/.temp/app-tests/aiverse_app_tools content examples/libraries/app/content.json
 build/.temp/app-tests/aiverse_app_tools scenario examples/libraries/app/scenario.json
-build/.temp/app-tests/aiverse_app_tools genre examples/libraries/app/genre.json
 build/.temp/app-tests/aiverse_app_tools screens examples/libraries/app/screens.json
 ```
 
@@ -132,12 +130,10 @@ dependency cycles, scenario missed ticks, p95 boundaries and CLI failure exits. 
 simulation still requires engine determinism/restore and sample matches. Windows, mobile and web
 SDK builds and actual RmlUi screenshots remain separate platform/integration checks.
 
-### Expanded genre recipes
+### Template kits are Studio data
 
-`template-kits` 0.2.0 provides sixteen recipes via `allGenres`, `parseGenre` and
-`genreInFamily`. Existing enum values remain stable; `rts` and `rpg` are aliases.
-Each recipe names catalog packages, acceptance checks, a family and required host
-integration. The application CLI reports `coverage: "recipe"`; it does not install
-client/editor bindings. Tower Defense and lane battlers remain RTS subgenres.
+Genres exist only in Studio, as templates chosen at project creation. The sixteen kits (packages, acceptance
+checks, display family, host integration) are `apps/studio-native/template-kits.json`, checked by CTest
+`studio_template_kits`; see `skills/editor/aiverse-template-kits/SKILL.md`. No library or engine package names a genre.
 The card, match-3, platformer and racing prototypes that once lived in `modules/genres` are removed;
 their mechanics are library packages (`aiverselib/mechanics`) on the one host.

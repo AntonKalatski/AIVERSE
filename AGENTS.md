@@ -1,5 +1,7 @@
 # AGENTS.md — mandatory AIVERSE agent entry point
 
+**Using AIVERSE from another project, not changing the engine?** Start with [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md); it says which of these rules apply to you.
+
 Read this file completely before changing anything. The linked contracts are binding. Load the common contracts first and the relevant area contracts before touching their code. Do not treat a shorter entry point as a relaxation of any owner rule.
 
 ## Universal rules
@@ -10,6 +12,7 @@ Read this file completely before changing anything. The linked contracts are bin
 - NO GENRE SPLIT — EVER. All capabilities are shared engine/library code; legacy modules are adapters only. Simulation state is ECS, with one authority, deterministic ticks and explicit dependencies. Every scene object is an Entity.
 - **InputFlow is mandatory for all interactive engine, game, SDK, plugin, tool and Studio controls.** Use the canonical [InputFlow API](docs/enhanced-input.md) and [input skill](skills/ui/aiverse-input/SKILL.md) for all user-driven actions, including camera Pan/Orbit/Zoom/Fly, picking, gizmos and gestures. Platform/DOM events may only capture, normalize and forward input; never implement a second action resolver, hardcoded device-to-camera/gameplay dispatch or local binding system. Keep separate owner-scoped contexts for each viewport, gameplay and modal/UI capture; cancel on focus/capture loss, preserve rebinding and never feed raw input to authoritative ECS. Programmatic camera setters and ordinary widget/text editing are not physical action mappings. If the required shared API is missing, extend InputFlow/its host adapter first; do not bypass it. Review and migrate existing bypasses when touching their code; add regression evidence before acceptance.
 - Reuse existing owners, libraries, skills and native APIs before implementing. Never introduce a competing solver or game-specific code into the engine.
+- **GPU twin for every computational algorithm.** Each new or moved computationally significant engine algorithm (spatial, navigation, physics, world simulation and similar bulk work) ships with a GPU twin (Vulkan / GLES / Metal from one shader body) checked against the CPU reference. Fixed point is optional: only projects in the deterministic numeric mode (lockstep MP, input replays/rollback, cross-machine checksums) use it, and there simulation results are compared bit for bit; in the float mode (default: single-player, authoritative-server MP) and for anything the simulation does not depend on (baked data, rendering, VFX) compare by a stated tolerance (max error / PSNR). Shared algorithms must not hard-wire fixed point. Port before rewriting; control, I/O and rare code are out of scope; any exemption is explicit with a `GPU-TWIN: exempt — <reason>` comment and its reason in the area doc. See [Architecture](docs/agents/contracts/architecture-common.md#gpu-twin-for-every-computational-algorithm-owner-rule-2026-12-12).
 - Own branch/worktree, sync main, preserve other agents' work; no force push or pruning another worktree. At most five active capability areas; finish or hand back before starting another.
 - Integrate each completed feature or integration branch into `main` with a squash: one final commit per branch, including its code, tests, docs and handoffs. Keep the branch's stage commits and handoff history intact; do not rewrite or force-push it. Never use a regular merge commit or fast-forward that brings the branch's individual commits into `main`.
 - Before implementation update roadmap, feature delivery record and feature manifest. After every stage commit a separate handoff with exact SHA, paths, real test evidence and next step, including failed stages.
@@ -17,7 +20,8 @@ Read this file completely before changing anything. The linked contracts are bin
 - For local verification, build the smallest targets that exercise the changed code, then run the relevant tests. Reuse a compatible build tree on the designated external drive so unchanged objects and libraries stay compiled. Follow the target-selection and cache rules in [Build and testing](docs/agents/contracts/build-testing.md); focused checks do not replace the merged-tree Mac quick gate.
 - Default HTML5 builds to [fast startup](docs/agents/contracts/build-testing.md#html5-fast-startup). Verify the first interactive screen on a cold and a repeat visit.
 - Every applicable feature exposes native API, skill, MCP and Studio, with appropriate persistence, tests and examples. Visible features require real captures and web demos subject to the publishing contract.
-- Current release: 3.2.0 released; next 3.3.0. MAIN integrator owns release tags and publication.
+- **Merged to `main` — update the site.** The agent that squashes user-visible work (a feature, a noticeable fix, a roadmap item) into `main` adds or updates its devlog entry with frames, flips the roadmap items to `done`, regenerates `docs/devlog/live/` with `python3 tools/site/build.py feed`, then checks that the `Site` workflow published the pushed `main` (if that run failed: `python3 tools/site/build.py check` and `python3 tools/site/build.py publish` from clean `origin/main`). Purely internal changes (refactoring, tests, infrastructure, agent rules) need no site update. See [Release and site](docs/agents/contracts/release-site.md#ход-разработки-на-сайте--обязательная-запись-2026-11-21-указание-пользователя).
+- Current release: 4.0.0 released; next 4.1.0. MAIN integrator owns release tags and publication.
 
 ## Contract routing
 
@@ -59,6 +63,9 @@ back into AGENTS.md: this file holds only rules that apply to every agent.
 | terrain, foliage, shoreline, erosion, ecology | [docs/agents/terraweave.md](docs/agents/terraweave.md) — TerraWeave terrain/foliage/ecology stages 53-65, cosmetic rocks |
 | animation, VIVID digital humans, View model lifetime, LOD retarget | [docs/agents/motionweave.md](docs/agents/motionweave.md) — MotionWeave / Universal View stages 117-161, VIVID digital humans, animation reporting rule |
 | climbing, legged locomotion | [docs/agents/surface-locomotion.md](docs/agents/surface-locomotion.md) — Procedural climbing, spider gaits and surface locomotion |
+| destruction, fracture, debris, breakables | [docs/agents/destruction.md](docs/agents/destruction.md) — SHATTER destruction owner: ownership, determinism, GPU twins, stage log |
+| XR headsets and phone AR: OpenXR/WebXR input, XR rig, grab, teleport, in-world UI, ARKit/ARCore | [docs/agents/xr.md](docs/agents/xr.md) — XR and AR owner rules, GPU-twin exemptions, stage log (roadmap xr-ar) |
+| volumetric liquids, particle fluids, lava, mud | [docs/agents/liqua.md](docs/agents/liqua.md) — LIQUA particle liquids: ownership, solver and GPU twin contract, stages |
 
 
 ## World Processes skill routing

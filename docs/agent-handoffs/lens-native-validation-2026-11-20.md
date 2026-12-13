@@ -1,20 +1,20 @@
 # LENS native validation — 2026-11-20
 
 Branch `codex/lens-completion`; source worktree `.worktrees/lens-completion`.
-All build products, compiler temporary files and caches are on KINGSTON.
+All build products, compiler temporary files and caches are on BUILD_VOLUME.
 
 ## Pass 1 — integration compile failures
 
 Tested source `f51914352`. Command (from worktree):
 
 ```sh
-env TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/lens-completion/tmp CLANG_MODULE_CACHE_PATH=/Volumes/KINGSTON/AIVERSE-builds/lens-completion/clang-cache bash ./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug --jobs 4
+env TMPDIR=$BUILD_VOLUME/AIVERSE-builds/lens-completion/tmp CLANG_MODULE_CACHE_PATH=$BUILD_VOLUME/AIVERSE-builds/lens-completion/clang-cache bash ./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/lens-completion/debug --jobs 4
 ```
 
 CMake configure PASS (AppleClang 17, macOS). Build FAIL. CTest NOT RUN.
 The runner lacks executable permission; direct execution failed with exit 126,
 then explicit bash succeeded in starting configure/build.
-Logs: `/Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug/test-reports/20261120-141529-48810/`.
+Logs: `$BUILD_VOLUME/AIVERSE-builds/lens-completion/debug/test-reports/20261120-141529-48810/`.
 
 Actual failures:
 - `tests/render/camera_rt_pool.cpp`: missing `engine/render/RenderTargetPool.h`.
@@ -36,7 +36,7 @@ open as recorded in the Stage 48B.3B.3 handoff. No main merge or push.
 ## Pass 2 — confirmed GPU completion API integration
 
 Tested `77ca1a7f6` using the same command: configure PASS, build FAIL, CTest
-NOT RUN. Logs: `/Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug/test-reports/20261120-142039-60482/`.
+NOT RUN. Logs: `$BUILD_VOLUME/AIVERSE-builds/lens-completion/debug/test-reports/20261120-142039-60482/`.
 Scheduler now compiled. Restored pool revealed the original branch's absent
 `Device::completedFrameSerial` dependency. Fix `54c70331b6a5102d6e20f0ab1d36797acb230230` reuses the existing
 `OffscreenTargetRetirement` completion-token owner, rather than inventing
@@ -56,7 +56,7 @@ NOT RUN for the fix; CI NOT RUN/no URL. Next: repeat native build/CTest.
 ## Pass 3 — incompatible optional batching API
 
 Tested `149dcd8f7`: configure PASS, build FAIL, CTest NOT RUN.
-Report `20261120-142337-65530` in the same KINGSTON reports directory.
+Report `20261120-142337-65530` in the same BUILD_VOLUME reports directory.
 Camera pool, scheduler, layout, rig, temporal, capture views/graph, scene asset,
 oblique, PNG, frustum and HDR-resolve executables now compile/link (not test
 execution). CameraRenderPipeline referenced CPU-MDI policy APIs absent from
@@ -76,11 +76,11 @@ PostFx/ScreenLighting vtables proved this fixture was not header-only. Fix
 CMakeLists.txt and uses the runtime-provided platform entrypoint (`aiverseMain`)
 in tests/render/camera_client_adapter.cpp, matching existing native fixtures.
 No production source/API changes. Subsequent build/CTest NOT RUN at checkpoint.
-Next: rerun the same KINGSTON command. CI NOT RUN/no URL.
+Next: rerun the same BUILD_VOLUME command. CI NOT RUN/no URL.
 
 ## Focused camera execution — 12 PASS, 1 FAIL
 
-Ran the unified runner with `--no-build --filter '^(ecs_camera|camera_(scheduler|rt_pool|rig|temporal|layout|scene_asset|capture_views|capture_graph|oblique|png|frustum|hdr_resolve))$'` and the same KINGSTON build dir/env. Report `20261120-142751-75133`. Source HEAD `0a552ea5f`; selected binaries compiled during prior passes and unchanged at this HEAD. 12/13 PASS; camera_rig FAIL (`blend on camera switch`).
+Ran the unified runner with `--no-build --filter '^(ecs_camera|camera_(scheduler|rt_pool|rig|temporal|layout|scene_asset|capture_views|capture_graph|oblique|png|frustum|hdr_resolve))$'` and the same BUILD_VOLUME build dir/env. Report `20261120-142751-75133`. Source HEAD `0a552ea5f`; selected binaries compiled during prior passes and unchanged at this HEAD. 12/13 PASS; camera_rig FAIL (`blend on camera switch`).
 
 The fixture changed local `second.priority` after copying it into `candidates`;
 CameraDirector correctly continued selecting the unchanged high-priority entry.
@@ -94,55 +94,55 @@ pass claim. Next: complete build and rerun this fixture.
 
 Full quick runner at `0a552ea5f` configured successfully but failed to build
 AnimationBudgetPolicy's private World::poolIfExists call; CTest NOT RUN.
-KINGSTON report `20261120-142736-74339`. Fix `bc7c34f7d2054a0a3e8d686a13c6368d8a5fb8a0` uses
+BUILD_VOLUME report `20261120-142736-74339`. Fix `bc7c34f7d2054a0a3e8d686a13c6368d8a5fb8a0` uses
 countExisting and eachExistingConst instead, preserving read-only significance
 queries and prepared budget writes. Only AnimationBudgetPolicy.h changed; no
 save format or public API change. Branch codex/lens-completion. CI NOT RUN.
-Next: repeat full quick runner on KINGSTON, including rebuilt camera_rig.
+Next: repeat full quick runner on BUILD_VOLUME, including rebuilt camera_rig.
 Terrain GPU parity, transient budget and complete owner rollback remain open.
 
 ## Pass 6 — MotionWeave queries and epoch contracts
 
 Quick runner at `05741cdac`: configure PASS, build FAIL, CTest NOT RUN.
-KINGSTON report `20261120-143539-92785`. Commit `f0c227f4e866a9dddb4c8c6ded7f115314794d7e` fixes
+BUILD_VOLUME report `20261120-143539-92785`. Commit `f0c227f4e866a9dddb4c8c6ded7f115314794d7e` fixes
 remaining private pool queries in MotionWeaveScheduler and AnimationEventDispatch
 using public const queries, and updates terrain/sprite compile-only API fixtures
 for the existing expectedEpoch argument. No production signature/save change.
 Branch codex/lens-completion; CI NOT RUN. Camera rig binary rebuilt this pass,
-retest pending. Next: repeat full build on KINGSTON; same feature gaps remain.
+retest pending. Next: repeat full build on BUILD_VOLUME; same feature gaps remain.
 
 ## Pass 7 — public animation headers
 
 At `a8e3cb6e9`, focused camera runner with the same 13-test filter: **13/13 PASS**,
-KINGSTON report `20261120-143716-97866`, including rebuilt camera_rig.
+BUILD_VOLUME report `20261120-143716-97866`, including rebuilt camera_rig.
 Full quick runner report `20261120-143706-97258`: configure PASS, build FAIL
 in HumanoidRetarget's missing findNodePath declaration; full CTest NOT RUN.
 Commit `daff707930b69d0e2eb2329b09eb75f8752c49f9` explicitly includes ModelClips.h in HumanoidRetarget.h
 and AnimationAssetLoader.h (same dependency), without API/format changes.
-Branch codex/lens-completion, CI NOT RUN. Next: rerun native build on KINGSTON;
+Branch codex/lens-completion, CI NOT RUN. Next: rerun native build on BUILD_VOLUME;
 new terrain tests and real GPU checks remain pending.
 
 ## Pass 8 — root motion tool header
 
-Quick runner `6f15a0e59`, KINGSTON report `20261120-143832-1521`:
+Quick runner `6f15a0e59`, BUILD_VOLUME report `20261120-143832-1521`:
 configure PASS, build FAIL at tools/animation/root_motion_bake.cpp missing
 findNodePath declaration. Humanoid/ragdoll targets now compile. Full CTest
 NOT RUN. Commit `8aec846519fa902f5e1932493fa57f84ca13ed99` includes ModelClips.h in that tool; no
 API/format change. Branch codex/lens-completion; CI NOT RUN. Next: repeat
-native build on KINGSTON. Feature and GPU validation gaps remain as above.
+native build on BUILD_VOLUME. Feature and GPU validation gaps remain as above.
 
 ## Pass 9 — View shader graph linkage
 
-Quick runner at `4403028dc`, report `20261120-144000-4957` on KINGSTON:
+Quick runner at `4403028dc`, report `20261120-144000-4957` on BUILD_VOLUME:
 configure PASS, build FAIL linking three appearance fixtures (graph::compile).
 Full CTest NOT RUN. Commit `5effe65ed6dd2f2f90e15a90f45c700ded2b8c61` adds aiverse_shader_graph to
 the public aiverse_view INTERFACE because its inline appearance authoring API
 requires it. CMakeLists.txt only; no runtime/save change. Branch codex/lens-completion;
-CI NOT RUN. Next: repeat native build on KINGSTON; retain all open feature gates.
+CI NOT RUN. Next: repeat native build on BUILD_VOLUME; retain all open feature gates.
 
 ## Pass 10 — fixture contracts
 
-At `c7241947d`, KINGSTON report `20261120-144146-9957`: three camera
+At `c7241947d`, BUILD_VOLUME report `20261120-144146-9957`: three camera
 model-snapshot/terrain/sprite prepared API tests PASS. Report
 `20261120-144208-11202`: animation_budget_policy and animation_humanoid_retarget
 PASS, animation_ragdoll_asset FAIL (fixture omitted Neck but expected Chest body).
@@ -150,20 +150,20 @@ Full quick runner `20261120-144131-9314`: configure PASS, build FAIL at
 model_image_transaction stub's obsolete setIndexBuffer signature; CTest NOT RUN.
 Commit `0dc0b409b3611f97a48540b469f17e1e73dd4686` updates that stub and gives ragdoll fixture an explicit Neck,
 plus sparse-avatar checks (2 bodies, no invalid joints). Production unchanged;
-branch codex/lens-completion; CI NOT RUN. Next: rebuild/retest on KINGSTON.
+branch codex/lens-completion; CI NOT RUN. Next: rebuild/retest on BUILD_VOLUME.
 
 ## Pass 11 — hybrid fixture syntax
 
-Quick runner at `773ef2ea9`, KINGSTON report `20261120-144337-14469`:
+Quick runner at `773ef2ea9`, BUILD_VOLUME report `20261120-144337-14469`:
 configure PASS, build FAIL at motionweave_hybrid.cpp missing Json::parse close
 parenthesis; CTest NOT RUN. Commit `7b376345c82ac078a2f107f8500ef629ee93f7de` fixes only that syntax.
 Branch codex/lens-completion; no API/save change; CI NOT RUN. Next: repeat
 full quick runner with MAKEFLAGS=-k to collect independent compiler failures
-in one pass; outputs still exclusively on KINGSTON.
+in one pass; outputs still exclusively on BUILD_VOLUME.
 
 ## Pass 12 — keep-going native owner audit
 
-Quick runner with MAKEFLAGS=-k at `139584fc8`, KINGSTON report
+Quick runner with MAKEFLAGS=-k at `139584fc8`, BUILD_VOLUME report
 `20261120-144503-17388`: configure PASS, build FAIL, full CTest NOT RUN.
 Commit `71a85246955f65892bbc136dcb59b2a4f6f6104f` fixes all emitted failures: qualified kNullEntity in packet
 fixture; GameView polls void Road/Shore collection then checks pending count,
@@ -188,7 +188,7 @@ diagnostic build only. Next: rerun from this fixed HEAD for reproducible results
 
 ## Pass 13 — native editor owner integration
 
-Mixed-source diagnostic build report `20261120-144953-27551` on KINGSTON:
+Mixed-source diagnostic build report `20261120-144953-27551` on BUILD_VOLUME:
 configure PASS, build FAIL, CTest NOT RUN. It compiled the terrain implementation,
 but core tests lacked Road/Shore includes and used heterogeneous auto; editor
 mutated a const model-cache accessor; camera window used absent completedFrameSerial.
@@ -203,7 +203,7 @@ CI/GPU screenshots NOT RUN. Next: reproducible full quick runner from this HEAD.
 ## Native build PASS; regression repair
 
 Source `74f076f42`: full quick configure/build **PASS**, including native editor,
-KINGSTON report `20261120-145546-38984`; its 214-test CTest run still in progress
+BUILD_VOLUME report `20261120-145546-38984`; its 214-test CTest run still in progress
 at this checkpoint (do not call it passing). Focused 57-test MotionWeave/View
 run `20261120-145558-39850`: 54 PASS, 3 FAIL. Commit `1df2a8edda2875df228c5cad6e99015254a73cf8` fixes:
 - ModelSourceDependencies falsely treated material texture/shader strings as
@@ -215,7 +215,7 @@ Affected three paths above; branch codex/lens-completion; no save/API changes.
 Fixes not rebuilt yet. Existing topology tests at 74f076f42: **19 checks PASS**,
 log `test-reports/lens-topology-74f076f42.log` via aiverse_tests lens_topology.
 Camera client adapter and sprite GPU fault tests **2/2 PASS**, report
-`20261120-145907-44577`. All paths under KINGSTON build root. CI and real GPU
+`20261120-145907-44577`. All paths under BUILD_VOLUME build root. CI and real GPU
 visual validation NOT RUN. Next: finish full CTest, rebuild affected targets,
 retest; transient topology budget and complete frame-owner rollback still open.
 
@@ -254,7 +254,7 @@ First full run at 74f076f42 ended **206/214 PASS, 8 FAIL**, 543.88 seconds
 reruns: six fixes report 20261120-150848-57940, deferred loading report
 20261120-151141-61050. At 6a5d3bf6d, direct lens_ filter: **380 checks PASS**
 (log lens-core-6a5d3bf6d.log); epoch filter: **11 checks PASS**
-(log lens-epoch-6a5d3bf6d.log), both under KINGSTON test-reports.
+(log lens-epoch-6a5d3bf6d.log), both under BUILD_VOLUME test-reports.
 Second full core run 20261120-151300-62204 aborted after 445.75s at
 selection_outline_mask_pipeline_preserves_scene_depth: synchronous RecordingDevice
 did not implement waitForResourceIdle. Commit `1a106642b0a2a360fd3584dd4caa6e1e235510a0` adds true only to that
@@ -272,7 +272,7 @@ Full core report 20261120-152514-77511 completed in 901.75s: **274351 checks,
 Renderer3D shutdown because its CPU-only ShaderRecorder lacked idle proof.
 Commit `4a065c85b2088773b516e948dde82ad08d59c52f` adds idle=true to that fake only (tests/bake/tests_baked_render.inc).
 No production/API change. Native binary is macOS Debug x86_64 (verified with file);
-no ARM64/GPU parity claim. All artifacts/cache/temp files under KINGSTON.
+no ARM64/GPU parity claim. All artifacts/cache/temp files under BUILD_VOLUME.
 New budget and all LENS-named core fixtures at 42b7fe2e0: **408 checks PASS**,
 log lens-budget-42b7fe2e0.log; selection outline fixture **7 PASS**, log
 lens-selection-42b7fe2e0.log. CI/GPU visuals NOT RUN. Next: rebuild core once,
@@ -284,14 +284,14 @@ do not represent earlier full runs as all-green.
 
 Branch `codex/lens-completion`; final code commit
 `4a065c85b2088773b516e948dde82ad08d59c52f`, tested at documentation HEAD
-`21d1617b1`. All builds, compiler cache, TMPDIR and reports are on KINGSTON.
+`21d1617b1`. All builds, compiler cache, TMPDIR and reports are on BUILD_VOLUME.
 Actually executed after the final repair:
-- `cmake --build /Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug --target aiverse_tests --parallel 4`: PASS; log `test-reports/final-core-rebuild.log`.
+- `cmake --build $BUILD_VOLUME/AIVERSE-builds/lens-completion/debug --target aiverse_tests --parallel 4`: PASS; log `test-reports/final-core-rebuild.log`.
 - `aiverse_tests baked_lighting_lightmap_and_probe_variants`: PASS, 13 checks, 0 failed; log `test-reports/baked-lighting-final.log`.
-- `bash ./run-tests.sh --quick --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug --filter '^(camera_|lens_|motionweave_|animation_|view_|skill_catalog$|skill_routing$|skill_audit$)' --jobs 4`: PASS, 77/77, 14.33s; report `test-reports/20261120-154324-94687`.
+- `bash ./run-tests.sh --quick --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/lens-completion/debug --filter '^(camera_|lens_|motionweave_|animation_|view_|skill_catalog$|skill_routing$|skill_audit$)' --jobs 4`: PASS, 77/77, 14.33s; report `test-reports/20261120-154324-94687`.
 - `git diff --check`: PASS.
-Commands used KINGSTON TMPDIR and CLANG_MODULE_CACHE_PATH as above. Paths for
-logs are relative to the KINGSTON debug build directory. The prior all-target
+Commands used BUILD_VOLUME TMPDIR and CLANG_MODULE_CACHE_PATH as above. Paths for
+logs are relative to the BUILD_VOLUME debug build directory. The prior all-target
 build including editor passed; the last change affects only a core test fake.
 
 The complete core execution before that final fake repair had 274351 checks
@@ -321,10 +321,10 @@ texture diagnostics, always-enabled test assertions and LENS retirement,
 frame publication and camera replay. Terrain draw captures the normal atlas
 by value, and its unpublished map borrows the immutable atlas shader kit.
 No intentional save-format change. Catalog regenerated after removing duplicate
-workflow registrations. Native all-target build RUNNING on KINGSTON with
-`cmake --build /Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug --parallel 4`
-(TMPDIR and CLANG_MODULE_CACHE_PATH also on KINGSTON); log
-`/Volumes/KINGSTON/AIVERSE-builds/lens-completion/main-integration-build.log`.
+workflow registrations. Native all-target build RUNNING on BUILD_VOLUME with
+`cmake --build $BUILD_VOLUME/AIVERSE-builds/lens-completion/debug --parallel 4`
+(TMPDIR and CLANG_MODULE_CACHE_PATH also on BUILD_VOLUME); log
+`$BUILD_VOLUME/AIVERSE-builds/lens-completion/main-integration-build.log`.
 No native/Metal/Vulkan pass claimed at this merge. Diff whitespace checks found
 existing main handoff trailing spaces and one preexisting LENS blank EOF;
 resolved source edits have no conflict markers. Merge committed locally,
@@ -344,7 +344,7 @@ hot reload or simulation rollback. Public API additive; save/JSON unchanged.
 Paths: engine/render/AnimationGraph.h/.cpp, tests/animation/graphs.cpp. Added
 native-state retry/isolation and interrupted-fade continuity tests.
 `git diff --check` PASS. Integrated native all-target build still RUNNING on
-KINGSTON; tests/Metal/Vulkan NOT RUN for this stage. Full LENS owner transaction
+BUILD_VOLUME; tests/Metal/Vulkan NOT RUN for this stage. Full LENS owner transaction
 remains partial; this primitive alone does not make GameView atomic. Next:
 connect detached graph state to presentation/legacy owner staging, preserve
 single evaluation and commit only after all owners prepare.
@@ -367,7 +367,7 @@ unique_ptr swap. Immutable asset lifetime remains host-owned; custom external
 mutable callback/component state is outside the contract. No simulation/save
 format changes. Tests exercise native graph isolation, discard/retry and invalid
 source rejection. Paths engine/view/View.h and tests/view/packets.cpp.
-`git diff --check` PASS; integrated native build still RUNNING on KINGSTON,
+`git diff --check` PASS; integrated native build still RUNNING on BUILD_VOLUME,
 new tests/GPU tests NOT RUN yet. No full GameView atomicity claim: connect the
 candidate at the host along with legacy animation, Sprite/light/overlay staging.
 
@@ -392,7 +392,7 @@ Ordinary noncapture frames retain the established fast path. This is NOT yet
 full Surface/Sprite/Overlay rollback. Added late overlay allocation failure/retry
 fixture with frame sequence and empty-capture checks. No save/JSON change.
 `git diff --check` PASS. Native all-target build stopped at root_motion_bake.cpp:32,
-ambiguous findNodePath after merging main; tests for this stage NOT RUN. KINGSTON
+ambiguous findNodePath after merging main; tests for this stage NOT RUN. BUILD_VOLUME
 log main-integration-build.log. Metal/Vulkan runtime NOT RUN. Next repair build
 ambiguity, test this rollback, then stage remaining owners before final publish.
 
@@ -407,7 +407,7 @@ ambiguity, test this rollback, then stage remaining owners before final publish.
 Code `e1dad14eaa22b059008f312fca9303fbaa33c06e` on codex/lens-completion
 qualifies the generic full bone-path lookup in root_motion_bake.cpp, preserving
 main semantics when ModelClips.h is also visible. Previous all-target build
-FAIL at ambiguous findNodePath. Retest pending on KINGSTON; no GPU/API/save
+FAIL at ambiguous findNodePath. Retest pending on BUILD_VOLUME; no GPU/API/save
 change. Next: rebuild focused animation/View/core targets and run new fixtures.
 
 
@@ -416,7 +416,7 @@ Code `83e142cd01a85800c997657b1ff71a07e697b61a` on codex/lens-completion
 removes the duplicate Model retirement observer created by the clean textual
 merge, and makes CameraPostFxPool explicitly include/use canonical Prisma.
 Public pool name remains compatible. Previous all-target build FAIL for these
-two API mismatches; third all-target build RUNNING on KINGSTON, log
+two API mismatches; third all-target build RUNNING on BUILD_VOLUME, log
 main-integration-build-3.log (MAKEFLAGS=-k, --parallel 6).
 `ctest -R '^(animation_graphs|view_packets)$' --output-on-failure` ran ONE
 registered test, animation_graphs PASS (1.61s); view_packets was not a registered
@@ -436,7 +436,7 @@ Noncapture legacy path unchanged; actual GPU draw/update failures during later
 Renderer3D::render remain outside this preparation-stage transaction.
 Tests add popup cancellation and same-tick retry/commit to existing overlay
 fixture. `git diff --check` PASS. Current full build still RUNNING with -k on
-KINGSTON; observed next error AnimationAssetLoader.h ambiguous findNodePath.
+BUILD_VOLUME; observed next error AnimationAssetLoader.h ambiguous findNodePath.
 New overlay/core tests NOT RUN, GPU tests NOT RUN. Next repair integration,
 complete Sprite and surface owner barrier, run final native/GPU gates.
 
@@ -463,7 +463,7 @@ fault fixture: fail second candidate allocation, compare all previous GPU
 bytes/CPU count, retry and teardown with no leaks.
 Paths SpriteBatch.h/.cpp, tests/render/lens_sprite_gpu_fault_injection.cpp.
 No save/asset format change. `git diff --check` PASS; native test NOT RUN yet.
-Build-3 continues on KINGSTON with known duplicate fake idle methods and
+Build-3 continues on BUILD_VOLUME with known duplicate fake idle methods and
 previously repaired montage ambiguity. Real GPU NOT RUN. Next integrate the
 SpriteBatch candidate with Rts2D CPU/tile state and host frame guard, poll its
 retirements at the owner boundary, then complete surface publication barrier.
@@ -474,7 +474,7 @@ Code `2a0c44f9633ef2ba57f7070e4d6f522d43ff781c`, codex/lens-completion,
 removes duplicate waitForResourceIdle overrides in core RecordingDevice, baked
 lighting ShaderRecorder and deferred-loading fake. Main already added equivalent
 true responses; preserve one each. Build-3 reported these three redeclarations.
-Rebuild/retests pending on KINGSTON; no production/API change. Next finish
+Rebuild/retests pending on BUILD_VOLUME; no production/API change. Next finish
 remaining build diagnostics and rerun the actual integrated binaries.
 
 
@@ -494,7 +494,7 @@ without a later write; ordinary path remains snapshotUpdates-backed.
 No asset/save format change. `git diff --check` PASS. Native build-3 is finishing
 with previously identified/repaired compile errors; this stage and GPU tests
 NOT RUN yet. Main not pushed. Next: defer surface cohort publication until all
-other owners prepare, retain staged height queries, then rebuild on KINGSTON
+other owners prepare, retain staged height queries, then rebuild on BUILD_VOLUME
 and execute fault/retry, full native and actual GPU checks.
 
 
@@ -514,7 +514,7 @@ by value, Models retain heap identity. Renderer drawMeshSnapshot retains Mesh
 values for the current submission; CameraModelSnapshot independently owns copied
 mesh metadata across renderer beginScene. GPU ownership stays with existing
 fenced retirement owners. discardSceneSubmission also clears heightfield binding.
-No save-format changes. git diff --check PASS. Build-4 still running on KINGSTON;
+No save-format changes. git diff --check PASS. Build-4 still running on BUILD_VOLUME;
 these edits NOT YET built/tested. Next wire host final publication barrier, add
 late failure/retry fixtures and run fresh build. Real GPU/CI NOT RUN.
 
@@ -532,7 +532,7 @@ No asset/save changes. git diff --check PASS; new checks NOT RUN yet.
 Build-4 nearly complete but predates this stage; fresh rebuild required.
 Paint layers/field visual caches remain legacy host providers outside the declared
 surface cohort; this is preparation atomicity, not rollback of GPU execution.
-Next run fresh KINGSTON build, fault fixtures, full CTest and GPU validation.
+Next run fresh BUILD_VOLUME build, fault fixtures, full CTest and GPU validation.
 
 
 ## Native Metal acceptance fixture — 2026-11-20
@@ -544,7 +544,7 @@ checks secondary replay never advances publication/source frame. Explicit
 AIVERSE_LENS_METAL_VALIDATE opt-in; default CTest SKIP 77. Snapshot CPU fixture
 checks temporary Mesh metadata and copied snapshot lifetime. No production/save
 change. git diff --check PASS. Build-5 running; new fixtures NOT RUN yet.
-Next rebuild added target, run native acceptance on KINGSTON, then full CTest.
+Next rebuild added target, run native acceptance on BUILD_VOLUME, then full CTest.
 
 
 ### Contact rollback and fault-fixture correction — 2026-11-20
@@ -556,7 +556,7 @@ so both the injected allocation and old fog-sheet assertions are meaningful.
 10 failed checks in that fixture; remaining lens_ run in progress. This is not
 a passing report. Build-5 still finishing; corrected fixture NOT RUN yet.
 No save/API changes; git diff --check PASS. Next rebuild core and run corrected
-fault/retry + native Metal fixture, then consolidated CTest on KINGSTON.
+fault/retry + native Metal fixture, then consolidated CTest on BUILD_VOLUME.
 
 
 ### Primary water packet preservation — 2026-11-20
@@ -584,17 +584,17 @@ these two fixtures, run corrected acceptance and full CTest.
 Documentation code `bdc8494cc366d34ec54dde6f707c767f959ac409`, branch codex/lens-completion. docs/camera-system.md
 now distinguishes implemented native frame integration from historical P2
 roadmap and preserves explicit paint/field and cross-platform limits.
-Build-7 PASS on KINGSTON. Corrected late-overlay fixture: 18 checks, 0 failed.
+Build-7 PASS on BUILD_VOLUME. Corrected late-overlay fixture: 18 checks, 0 failed.
 Native Metal corrected fixture: PASS including teardown/status propagation;
 primary/replay mismatched channels=0, alternate camera changes=12146,
 nonuniform=25262; 46 pipelines, 0 pipeline failures. Logs lens-late-overlay-final.log
-and lens-metal-validated.log in KINGSTON lens-completion root.
+and lens-metal-validated.log in BUILD_VOLUME lens-completion root.
 Editor automatic launch/screenshot PASS: QA copy of skirmish, authored cameras.json,
 valley map and LENS camera window loaded, 73 pipelines/0 failures. Screenshot
 lens-editor.png shows project scene and loaded LENS camera row. Expanded
 interactive preview inspection NOT RUN: CUA reported Mac locked and automatic
 unlock unavailable; no lock bypass attempted, temporary QA process terminated.
-Full CTest 326 tests is RUNNING (not passing yet), full-ctest.log/xml on KINGSTON.
+Full CTest 326 tests is RUNNING (not passing yet), full-ctest.log/xml on BUILD_VOLUME.
 No CI run and no main push yet. Next inspect full results, repair actual failures,
 then recheck remote main and publish authorized integration.
 
@@ -617,7 +617,7 @@ fixtures, retain the complete consolidated results.
 Documentation stage `275ff1cabb05d1a0444b7255d2d8a3f3bdc01331`, codex/lens-completion: AGENTS now points to the
 current LENS contract; removed one inherited trailing blank line from Stage 47
 handoff. git diff --check origin/main...HEAD now PASS. Build-8 PASS with client
-enabled, all configured targets compiled on KINGSTON. Fixed ragdoll and model
+enabled, all configured targets compiled on BUILD_VOLUME. Fixed ragdoll and model
 dependency native executables each exit 0 (ragdoll-retry.log, dependencies-retry.log).
 Client QA copy with lens.enabled=true, cameras.json and copied engine/assets
 ran 120 frames on Metal, exited 0, 76 pipelines/0 failures. Screenshot
@@ -675,7 +675,7 @@ Vulkan/GLES/ARM64 acceptance or P2 features are separate explicitly scoped work.
 Branch: `codex/lens-completion`. Base main: `505d7b62f` (PHYSIS documentation
 fast-forward only). Implementation: `cc96364c96f7ce4e8ac91500071859a9d01ecb42`.
 User explicitly requested skills inside the engine, alongside MCP support;
-all native builds, temporary test projects and build logs remain on KINGSTON.
+all native builds, temporary test projects and build logs remain on BUILD_VOLUME.
 The primary Studio checkout and its uncommitted changes were not touched.
 
 ### Delivered scope and compatibility
@@ -706,9 +706,9 @@ The primary Studio checkout and its uncommitted changes were not touched.
 
 ### Executed validation
 
-Build root: `/Volumes/KINGSTON/AIVERSE-builds/lens-completion/debug`.
+Build root: `$BUILD_VOLUME/AIVERSE-builds/lens-completion/debug`.
 TMPDIR, CLANG_MODULE_CACHE_PATH, PYTHONPYCACHEPREFIX are sibling directories
-under `/Volumes/KINGSTON/AIVERSE-builds/lens-completion`.
+under `$BUILD_VOLUME/AIVERSE-builds/lens-completion`.
 
 - `cmake -S . -B <build-root>`: PASS.
 - `cmake --build <build-root> --target aiverse_lens_ops_tests aiversemcp --parallel 4`:
@@ -726,13 +726,13 @@ under `/Volumes/KINGSTON/AIVERSE-builds/lens-completion`.
 - `python3 tools/skills/audit.py --strict`: PASS, 0 errors/warnings.
 - `python3 tools/readme/check.py`: PASS, nine files.
 - skill-creator `scripts/quick_validate.py` on both new skill directories: PASS.
-  Initial invocation lacked PyYAML. Installed PyYAML 6.0.3 only under KINGSTON
+  Initial invocation lacked PyYAML. Installed PyYAML 6.0.3 only under BUILD_VOLUME
   python-tools (pip-cache there), then reran with PYTHONPATH pointing there.
 - `git diff --check`: PASS (Git emitted normal CRLF conversion notices).
 
 Investigations/failures retained for reproducibility: the first build-log write
 was denied by the filesystem sandbox before starting a build, then succeeded
-with the authorized KINGSTON access. Initial stdio fixture used empty rules;
+with the authorized BUILD_VOLUME access. Initial stdio fixture used empty rules;
 open_game correctly rejected it with "rules: no types defined". The fixture
 now provides one minimal type and the real protocol test passes.
 `python3 tools/libraries/catalog.py check` still FAILS on its existing status
@@ -761,11 +761,11 @@ removed or rewritten. Regenerated skills/catalog.json: 231 entries; README
 counts updated in all nine languages, preserving PHYSIS text and LENS links.
 Camera v1 format/public runtime API unchanged.
 
-Actual final verification on KINGSTON:
+Actual final verification on BUILD_VOLUME:
 - CMake configure PASS; build targets aiverse_lens_ops_tests, aiversemcp,
   aiverse_editor, aiverse_physis_authoring_test and aiverse_strata_editor_test
   PASS, `--parallel 4`. logs: lens-merge-configure.log, lens-merge-build.log in
-  `/Volumes/KINGSTON/AIVERSE-builds/lens-completion`. No compiler warnings found.
+  `$BUILD_VOLUME/AIVERSE-builds/lens-completion`. No compiler warnings found.
 - CTest selection
   `^(lens_ops|lens_mcp_stdio|camera_scene_asset|camera_scheduler|camera_model_snapshot|physis_authoring|physis_mcp|strata_editor)$`:
   PASS 8/8, no skips, 14.95 seconds; lens-merge-ctest.log. This verifies actual
@@ -783,4 +783,4 @@ newer main requires another merge. No primary checkout changes.
 
 ## 2026-11-21 captured NEREID flow texture lease
 
-Codeff84b6648bd3825eea62471614611fced9f196fc adds optional NereidFlowBinding to CameraGeometryCommand/DrawItem; CameraModelSnapshot forwards the field and rejects revoked water packets BEFORE mesh dereference. Cache pins old texture for CPU replay leases, then GPU fence retirement; shutdown revokes before idle drain/quarantine. Native aiverse_tests rebuildPASS and lens_440checks0failed (KINGSTONflow-lens-build/tests.log); signed-half/lease/fence/revocation/version-cap CPU testsPASS. Actual Metal+GL primary water pixelsPASS, retained-camera GPU capture parity NOTRUN this stage. Full bounds/API/source/evidence/risks in docs/nereid/HANDOFF.md latest entry. No gameplay/save schema or renderer batching flag changes.
+Codeff84b6648bd3825eea62471614611fced9f196fc adds optional NereidFlowBinding to CameraGeometryCommand/DrawItem; CameraModelSnapshot forwards the field and rejects revoked water packets BEFORE mesh dereference. Cache pins old texture for CPU replay leases, then GPU fence retirement; shutdown revokes before idle drain/quarantine. Native aiverse_tests rebuildPASS and lens_440checks0failed (BUILD_VOLUMEflow-lens-build/tests.log); signed-half/lease/fence/revocation/version-cap CPU testsPASS. Actual Metal+GL primary water pixelsPASS, retained-camera GPU capture parity NOTRUN this stage. Full bounds/API/source/evidence/risks in docs/nereid/HANDOFF.md latest entry. No gameplay/save schema or renderer batching flag changes.

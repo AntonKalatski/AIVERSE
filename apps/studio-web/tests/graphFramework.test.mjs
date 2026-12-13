@@ -150,3 +150,21 @@ test('standalone function assets link pinned snapshots and refresh compatible re
  assert.throws(()=>linkTextureFunctionAsset(linked.graph,'scale_asset',asset,catalog),/alias/);
  const detached=detachTextureFunctionAsset(updated,linked.alias);assert.deepEqual(detached.functionLinks,{});assert.deepEqual(detached.functions,updated.functions);
 });
+
+import {graphBranch} from '../src/graphs/graphGeometry.ts';
+test('graph trace follows both directions and terminates on state loops without sibling branches',()=>{
+ const links=[edge('1','a','b'),edge('2','a','c'),edge('3','b','d'),edge('4','d','b'),edge('5','x','d')];
+ const traced=graphBranch(links,['b']);
+ assert.deepEqual([...traced.nodes].sort(),['a','b','d','x']);
+ assert.deepEqual([...traced.wires].sort(),['1','3','4','5']);
+ assert.equal(graphBranch(links,[]).wires.size,0);
+});
+test('compact nodes remove thumbnail space and keep port and link coordinates',()=>{
+ const view={nodes:[{...node('a'),thumbnail:'preview'},node('b')],links:[edge('ab','a','b')]};
+ const full=graphGeometry(view),compact=graphGeometry(view,[],true);
+ for(const n of view.nodes)assert.deepEqual(compact.portsByNode.get(n.id),compact.ports.filter(p=>p.node===n.id));
+ assert.equal(full.nodes[0].height-compact.nodes[0].height,72);
+ assert.deepEqual(full.wires,compact.wires);
+ assert.deepEqual(full.ports,compact.ports);
+ assert.equal(view.nodes[0].thumbnail,'preview');
+});

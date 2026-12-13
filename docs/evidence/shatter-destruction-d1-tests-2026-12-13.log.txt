@@ -1,0 +1,3 @@
+PASS SHATTER D1 core: damage inbox, hierarchy, pending bonds, cascade, events, dirty region, save, rollback, COW
+PASS FRACTURE ECS, native hosts, graph cascade, ack, overflow, COW, save and rollback
+PHYSIS fracture outbox: stable identity, pending, ack, native persistence and rollback PASS

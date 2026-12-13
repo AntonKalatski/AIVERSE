@@ -9,6 +9,7 @@
 //   ui_preview        renders one screen (or the game's start) in the real client on a device size -> PNG
 // Everything stays inside the open game's folder; engine files are only read.
 #include "UiOps.h"
+#include "tools/art2d/UiSprites.h"
 #include "ShellCommand.h"
 #include "BrandingOps.h"            // base64Encode
 #include "apps/editor/Devices.h"
@@ -264,6 +265,97 @@ void registerUiOps(Workspace& ws) {
             return r;
         }});
 
+    const auto spriteSchema = Json::parse(R"({
+        "type":"object","additionalProperties":false,
+        "properties":{
+            "style":{"type":"string","enum":["auto","illustrated","modern","flat","candy","pixel","relic","neon"]},
+            "variant":{"type":"integer","minimum":1,"maximum":100,"description":"Illustrated design. Omit to derive from seed."},
+            "component":{"type":"object","additionalProperties":false,"required":["kind"],"properties":{
+                "kind":{"enum":["frame","button","buttons","checkbox","radio","switch","slider","progress"]},
+                "width":{"type":"integer","minimum":1,"maximum":4096},
+                "height":{"type":"integer","minimum":1,"maximum":4096},
+                "state":{"enum":["normal","hover","pressed","disabled"]},
+                "value":{"type":"integer","minimum":0,"maximum":100},
+                "horizontal":{"type":"string","enum":["stretch","repeat","round","mirror"]},
+                "vertical":{"type":"string","enum":["stretch","repeat","round","mirror"]},
+                "centerMode":{"type":"string","enum":["stretch","repeat","round","mirror"]},
+                "checked":{"type":"boolean"},"transparent":{"type":"boolean"},
+                "border":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+                "ornament":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+                "surface":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+                "mark":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}
+            }},
+            "expanded":{"type":"boolean","description":"Include all 50 resource icons. Default is 10."},
+            "seed":{"type":"integer","minimum":0,"maximum":4294967295,"description":"Auto or illustrated. Omit for a new style."},
+            "scale":{"type":"integer","enum":[1,2]},
+            "accent":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}
+        },"required":["style"]})");
+    auto bake = [](const Json& args) {
+        art2d::UiRecipe recipe;
+        recipe.style = args.getStr("style");
+        if (args.has("expanded") && args["expanded"].type()!=Json::Type::Bool)
+            throw std::invalid_argument("expanded must be a boolean");
+        recipe.expanded = args.getBool("expanded");
+        if (args.has("component")) {
+            if (!args["component"].isObject()) throw std::invalid_argument("Expected a control object");
+            recipe.component=args["component"];
+        }
+        if (args.has("variant")) {
+            double n = args["variant"].toDouble(-1);
+            if (!(n>=1 && n<=100) || n!=int(n)) throw std::invalid_argument("Variant must be 1..100");
+            recipe.variant = int(n);
+        }
+        if (args.has("seed")) {
+            const double n = args["seed"].toDouble(-1);
+            if (!(n>=0 && n<=UINT32_MAX) || n!=uint32_t(n))
+                throw std::invalid_argument("Seed must be an unsigned 32-bit integer");
+            recipe.seed = uint32_t(n);
+        }
+        if (args.has("scale")) {
+            const auto& scale = args["scale"];
+            if (!scale.isNumber() || (scale.toDouble()!=1 && scale.toDouble()!=2))
+                throw std::invalid_argument("Scale must be 1 or 2");
+            recipe.scale = int(scale.toDouble());
+        }
+        if (args.has("accent")) {
+            recipe.accent = args.getStr("accent");
+            if (recipe.accent.empty()) throw std::invalid_argument("Accent must be #RRGGBB");
+        }
+        return art2d::bakeUiSprites(recipe);
+    };
+    ws.registerOp({"ui_sprites_preview",
+        "Preview a UI atlas. Optional component selects a modular widget or a 16-role button set. Reuse the seed and options for creation.",
+        spriteSchema, [bake](const Json& args) {
+            auto sheet = bake(args);
+            Json reply = sheet.manifest;
+            reply.set("png_base64",str(base64Encode(branding::encodePng(sheet.image))));
+            return reply;
+        }});
+    Json createSchema = spriteSchema;
+    createSchema.member("properties").set("name",Json::parse(R"({"type":"string","pattern":"^[a-zA-Z0-9_-]{1,48}$"})"));
+    createSchema.member("required").push(str("name"));
+    ws.registerOp({"ui_sprites_create",
+        "Create ui/sprites/<name>/sprites.png, sprites.rcss, sprites.json and optional control parts. Requires a new name. No screen edits.",
+        createSchema, [&ws,bake](const Json& args) {
+            fs::path game;
+            requireGame(ws,game);
+            const auto name = args.getStr("name");
+            if (!screenName(name)) throw std::invalid_argument("Invalid sprite pack name");
+            auto sheet = bake(args);
+            auto dir = game;
+            for (auto part : {"ui","sprites"}) {
+                dir /= part;
+                std::error_code ec;
+                if (fs::is_symlink(fs::symlink_status(dir,ec)) ||
+                    (!fs::create_directory(dir,ec) && ec) || !fs::is_directory(fs::symlink_status(dir,ec)))
+                    throw std::runtime_error("Sprite export needs ordinary project directories");
+            }
+            art2d::exportUiSprites(sheet,dir/name);
+            Json reply = sheet.manifest;
+            reply.set("stylesheet",str("ui/sprites/"+name+"/sprites.rcss"));
+            return reply;
+        }});
+
     ws.registerOp({"ui_screen_list",
         "The game's own screens: ui/screens/*.rml (name, title, size), ui/screens.json (start, afterMatch, popups), "
         "whether ui/profile.json, ui/shop.json, ui/main.lua exist, and the templates ui_screen_create can use.",
@@ -481,102 +573,108 @@ void registerUiOps(Workspace& ws) {
             "device": {"type": "string"}, "landscape": {"type": "boolean"}, "width": {"type": "integer"}, "height": {"type": "integer"},
             "lang": {"type": "string"}, "lua": {"type": "string"}, "frames": {"type": "integer"},
             "frame": {"type": "boolean", "description": "draw the device cut-out and home indicator, default true"}}})"),
-        [&ws](const Json& p) {
-            fs::path g; requireGame(ws, g);
-            if (ws.gameExe.empty() || !fs::exists(ws.gameExe)) throw std::runtime_error("game client (AiverseGame) not found next to the editor / aiversemcp");
-            int w = int(p["width"].integer(0)), h = int(p["height"].integer(0));
-            std::string devName;
-            if (p.has("device")) {
-                const DeviceProfile* d = findDevice(p.getStr("device"));
-                if (!d || d->w <= 0) throw std::runtime_error("unknown device '" + p.getStr("device") + "' (device_list)");
-                w = d->w; h = d->h; devName = d->name;
-                const bool portraitNative = d->w < d->h;
-                if (p.getBool("landscape") == portraitNative) std::swap(w, h);
-            }
-            if (w <= 0 || h <= 0) {
-                const bool portrait = ws.project.manifest.getStr("orientation") == "portrait";
-                w = portrait ? 390 : 1280; h = portrait ? 844 : 720;
-            }
-            w = std::clamp(w, 200, 3000); h = std::clamp(h, 200, 3000);
-            const fs::path tmp = fs::temp_directory_path() / ("rts-ui-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-            fs::create_directories(tmp / "save");
-            const fs::path shot = tmp / "shot.ppm";
-            std::string args = " --size " + std::to_string(w) + "x" + std::to_string(h);
-            if (p.has("lang")) args += " --lang " + shellArg(p.getStr("lang"));
-            if (p.has("screen")) {
-                if (!screenName(p.getStr("screen"))) throw std::runtime_error("bad screen name");
-                if (!fs::exists(g / "ui" / "screens" / (p.getStr("screen") + ".rml"))) throw std::runtime_error("no screen '" + p.getStr("screen") + "' (ui_screen_list)");
-                args += " --ui-screen " + shellArg(p.getStr("screen"));
-                if (p.has("params")) args += " --ui-params " + shellArg(p["params"].dump(-1));
-                if (p.has("profile")) args += " --ui-profile " + shellArg(p["profile"].dump(-1));
-                if (p.has("lua")) args += " --ui-lua " + shellArg(p.getStr("lua"));
-            }
-            // the device's safe area (notch, home indicator) reaches the screens as game.safeArea()
-            Insets4 safe{};
-            const DeviceProfile* dev = p.has("device") ? findDevice(p.getStr("device")) : nullptr;
-            if (dev) safe = (w > h) == (dev->w < dev->h) ? dev->landscape : dev->portrait;
-            char safeEnv[96];
-            std::snprintf(safeEnv, sizeof safeEnv, "%g,%g,%g,%g", safe.left, safe.top, safe.right, safe.bottom);
-            const int frames = int(std::clamp<int64_t>(p["frames"].integer(30), 5, 600));
-            const fs::path cwd = engineAssetsRoot(ws, ws.gameExe);
-            std::string cmd;
+        [&ws](const Json& p) { return runUiPreview(ws, p, std::string()); }});
+}
+
+// ui_preview's client run, shared with the localization fit check (i18n_fit_check): `textReport` set
+// makes the client write UiLayer::textOverflows() of its last frames there (AIVERSE_UI_TEXT_REPORT).
+Json runUiPreview(Workspace& ws, const Json& p, const std::string& textReport) {
+    fs::path g; requireGame(ws, g);
+    if (ws.gameExe.empty() || !fs::exists(ws.gameExe)) throw std::runtime_error("game client (AiverseGame) not found next to the editor / aiversemcp");
+    int w = int(p["width"].integer(0)), h = int(p["height"].integer(0));
+    std::string devName;
+    if (p.has("device")) {
+        const DeviceProfile* d = findDevice(p.getStr("device"));
+        if (!d || d->w <= 0) throw std::runtime_error("unknown device '" + p.getStr("device") + "' (device_list)");
+        w = d->w; h = d->h; devName = d->name;
+        const bool portraitNative = d->w < d->h;
+        if (p.getBool("landscape") == portraitNative) std::swap(w, h);
+    }
+    if (w <= 0 || h <= 0) {
+        const bool portrait = ws.project.manifest.getStr("orientation") == "portrait";
+        w = portrait ? 390 : 1280; h = portrait ? 844 : 720;
+    }
+    w = std::clamp(w, 200, 3000); h = std::clamp(h, 200, 3000);
+    const fs::path tmp = fs::temp_directory_path() / ("rts-ui-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(tmp / "save");
+    const fs::path shot = tmp / "shot.ppm";
+    std::string args = " --size " + std::to_string(w) + "x" + std::to_string(h);
+    if (p.has("lang")) args += " --lang " + shellArg(p.getStr("lang"));
+    if (p.has("screen")) {
+        if (!screenName(p.getStr("screen"))) throw std::runtime_error("bad screen name");
+        if (!fs::exists(g / "ui" / "screens" / (p.getStr("screen") + ".rml"))) throw std::runtime_error("no screen '" + p.getStr("screen") + "' (ui_screen_list)");
+        args += " --ui-screen " + shellArg(p.getStr("screen"));
+        if (p.has("params")) args += " --ui-params " + shellArg(p["params"].dump(-1));
+        if (p.has("profile")) args += " --ui-profile " + shellArg(p["profile"].dump(-1));
+        if (p.has("lua")) args += " --ui-lua " + shellArg(p.getStr("lua"));
+    }
+    // the device's safe area (notch, home indicator) reaches the screens as game.safeArea()
+    Insets4 safe{};
+    const DeviceProfile* dev = p.has("device") ? findDevice(p.getStr("device")) : nullptr;
+    if (dev) safe = (w > h) == (dev->w < dev->h) ? dev->landscape : dev->portrait;
+    char safeEnv[96];
+    std::snprintf(safeEnv, sizeof safeEnv, "%g,%g,%g,%g", safe.left, safe.top, safe.right, safe.bottom);
+    const int frames = int(std::clamp<int64_t>(p["frames"].integer(30), 5, 600));
+    const fs::path cwd = engineAssetsRoot(ws, ws.gameExe);
+    std::string cmd;
 #if defined(_WIN32)
-            _putenv_s("AIVERSE_CONTENT", g.string().c_str());
-            _putenv_s("AIVERSE_UI_SAVE_DIR", (tmp / "save").string().c_str());
-            _putenv_s("AIVERSE_SCREENSHOT", shot.string().c_str());
-            _putenv_s("AIVERSE_EXIT_AFTER_FRAMES", std::to_string(frames).c_str());
-            _putenv_s("AIVERSE_SPLASH", "off");
-            _putenv_s("AIVERSE_AUDIO", "off");
-            _putenv_s("AIVERSE_UI_SAFE_AREA", safeEnv);
-            cmd = "cd /d " + shellArg(cwd.string()) + " && " + shellArg(ws.gameExe) + args + " 2>&1";
+    _putenv_s("AIVERSE_CONTENT", g.string().c_str());
+    _putenv_s("AIVERSE_UI_SAVE_DIR", (tmp / "save").string().c_str());
+    _putenv_s("AIVERSE_SCREENSHOT", shot.string().c_str());
+    _putenv_s("AIVERSE_EXIT_AFTER_FRAMES", std::to_string(frames).c_str());
+    _putenv_s("AIVERSE_SPLASH", "off");
+    _putenv_s("AIVERSE_AUDIO", "off");
+    _putenv_s("AIVERSE_UI_SAFE_AREA", safeEnv);
+    _putenv_s("AIVERSE_UI_TEXT_REPORT", textReport.c_str());
+    cmd = "cd /d " + shellArg(cwd.string()) + " && " + shellArg(ws.gameExe) + args + " 2>&1";
 #else
-            cmd = "cd " + shellArg(cwd.string()) + " && AIVERSE_CONTENT=" + shellArg(g.string()) + " AIVERSE_UI_SAVE_DIR=" + shellArg((tmp / "save").string()) +
-                  " AIVERSE_SCREENSHOT=" + shellArg(shot.string()) + " AIVERSE_EXIT_AFTER_FRAMES=" + std::to_string(frames) +
-                  " AIVERSE_SPLASH=off AIVERSE_AUDIO=off AIVERSE_UI_SAFE_AREA=" + shellArg(safeEnv) + " " + shellArg(ws.gameExe) + args + " 2>&1";
+    cmd = "cd " + shellArg(cwd.string()) + " && AIVERSE_CONTENT=" + shellArg(g.string()) + " AIVERSE_UI_SAVE_DIR=" + shellArg((tmp / "save").string()) +
+          " AIVERSE_SCREENSHOT=" + shellArg(shot.string()) + " AIVERSE_EXIT_AFTER_FRAMES=" + std::to_string(frames) +
+          " AIVERSE_SPLASH=off AIVERSE_AUDIO=off AIVERSE_UI_SAFE_AREA=" + shellArg(safeEnv) +
+          (textReport.empty() ? std::string() : " AIVERSE_UI_TEXT_REPORT=" + shellArg(textReport)) + " " + shellArg(ws.gameExe) + args + " 2>&1";
 #endif
-            int rc = 0;
-            const std::string out = runCapture(cmd, rc);
-            Json log = Json::array();
-            std::istringstream ls(out);
-            for (std::string line; std::getline(ls, line);)
-                if (line.find("[lua]") != std::string::npos || line.find("[ui warning]") != std::string::npos || line.find("[ui error]") != std::string::npos ||
-                    line.rfind("error", 0) == 0 || line.rfind("Error", 0) == 0)
-                    if (log.items().size() < 60) log.push(str(line));
-            branding::Image img;
-            const bool ok = readPpm(shot, img);
-            std::error_code ec;
-            fs::remove_all(tmp, ec);
-            if (!ok) throw std::runtime_error("the client did not produce a screenshot (exit " + std::to_string(rc) + "):\n" + out.substr(out.size() > 3000 ? out.size() - 3000 : 0));
-            if (dev && p.getBool("frame", true)) {   // the cut-out and home indicator over the picture: what covers the UI
-                const splash::Color black{0, 0, 0, 255}, bar{235, 235, 235, 255};
-                const bool landscape = w > h;
-                const float k = float(img.width) / float(w);   // points -> screenshot pixels (Retina: 2)
-                auto rect = [&](float x, float y, float rw, float rh, splash::Color c) {
-                    branding::fillRect(img, int(x * k), int(y * k), std::max(1, int(rw * k)), std::max(1, int(rh * k)), c);
-                };
-                if (dev->cutout != Cutout::None && dev->cutW > 0) {
-                    const float cw = dev->cutW, ch = std::max(dev->cutH, 8.0f), cy = dev->cutY;
-                    if (!landscape) rect((float(w) - cw) / 2, cy, cw, ch, black);
-                    else rect(cy, (float(h) - cw) / 2, ch, cw, black);
-                }
-                if (dev->touch && (landscape ? dev->landscape.bottom : dev->portrait.bottom) > 0) {
-                    const float bw = std::min(134.0f, float(w) / 3);
-                    rect((float(w) - bw) / 2, float(h) - 9, bw, 5, bar);
-                }
-            }
-            if (std::max(img.width, img.height) > 1600) {   // a reasonable MCP payload
-                const float k = 1600.0f / float(std::max(img.width, img.height));
-                img = branding::resize(img, std::max(1, int(img.width * k)), std::max(1, int(img.height * k)));
-            }
-            Json r = Json::object();
-            r.set("png_base64", str(base64Encode(branding::encodePng(img))));
-            r.set("width", Json::number(int64_t(w)));
-            r.set("height", Json::number(int64_t(h)));
-            r.set("log", log);
-            r.set("summary", str("Превью " + (p.has("screen") ? "экрана " + p.getStr("screen") : std::string("стартового экрана")) +
-                                 (devName.empty() ? "" : " на " + devName) + " " + std::to_string(w) + "×" + std::to_string(h)));
-            return r;
-        }});
+    int rc = 0;
+    const std::string out = runCapture(cmd, rc);
+    Json log = Json::array();
+    std::istringstream ls(out);
+    for (std::string line; std::getline(ls, line);)
+        if (line.find("[lua]") != std::string::npos || line.find("[ui warning]") != std::string::npos || line.find("[ui error]") != std::string::npos ||
+            line.rfind("error", 0) == 0 || line.rfind("Error", 0) == 0)
+            if (log.items().size() < 60) log.push(str(line));
+    branding::Image img;
+    const bool ok = readPpm(shot, img);
+    std::error_code ec;
+    fs::remove_all(tmp, ec);
+    if (!ok) throw std::runtime_error("the client did not produce a screenshot (exit " + std::to_string(rc) + "):\n" + out.substr(out.size() > 3000 ? out.size() - 3000 : 0));
+    if (dev && p.getBool("frame", true)) {   // the cut-out and home indicator over the picture: what covers the UI
+        const splash::Color black{0, 0, 0, 255}, bar{235, 235, 235, 255};
+        const bool landscape = w > h;
+        const float k = float(img.width) / float(w);   // points -> screenshot pixels (Retina: 2)
+        auto rect = [&](float x, float y, float rw, float rh, splash::Color c) {
+            branding::fillRect(img, int(x * k), int(y * k), std::max(1, int(rw * k)), std::max(1, int(rh * k)), c);
+        };
+        if (dev->cutout != Cutout::None && dev->cutW > 0) {
+            const float cw = dev->cutW, ch = std::max(dev->cutH, 8.0f), cy = dev->cutY;
+            if (!landscape) rect((float(w) - cw) / 2, cy, cw, ch, black);
+            else rect(cy, (float(h) - cw) / 2, ch, cw, black);
+        }
+        if (dev->touch && (landscape ? dev->landscape.bottom : dev->portrait.bottom) > 0) {
+            const float bw = std::min(134.0f, float(w) / 3);
+            rect((float(w) - bw) / 2, float(h) - 9, bw, 5, bar);
+        }
+    }
+    if (std::max(img.width, img.height) > 1600) {   // a reasonable MCP payload
+        const float k = 1600.0f / float(std::max(img.width, img.height));
+        img = branding::resize(img, std::max(1, int(img.width * k)), std::max(1, int(img.height * k)));
+    }
+    Json r = Json::object();
+    r.set("png_base64", str(base64Encode(branding::encodePng(img))));
+    r.set("width", Json::number(int64_t(w)));
+    r.set("height", Json::number(int64_t(h)));
+    r.set("log", log);
+    r.set("summary", str("Превью " + (p.has("screen") ? "экрана " + p.getStr("screen") : std::string("стартового экрана")) +
+                         (devName.empty() ? "" : " на " + devName) + " " + std::to_string(w) + "×" + std::to_string(h)));
+    return r;
 }
 
 } // namespace aiverse::editor

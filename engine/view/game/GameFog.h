@@ -1,5 +1,5 @@
 // Compatibility header: the visual fog effect is now an independent
-// engine-level View feature, not an RTS-specific algorithm.
+// engine-level View feature, not an unit-specific algorithm.
 #pragma once
 #include "engine/view/VisibilityField.h"
 

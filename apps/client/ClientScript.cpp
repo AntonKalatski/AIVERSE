@@ -23,10 +23,13 @@ extern "C" {
 #include <cmath>
 #include <sstream>
 
+#include "engine/ui/UiScreenReader.h"
+#include "ClientMods.h"
 #include "GameClient.h"
 #include "engine/game/InitialVars.h"
 #include "engine/services/Ads.h"
 #include "engine/services/ServicesLua.h"
+#include "engine/voice/VoiceChatLua.h"
 #include "engine/services/Store.h"
 #include "engine/ui/UiLua.h"
 
@@ -216,6 +219,18 @@ struct LuaApi {
     static int screen(lua_State* L) { lua_pushstring(L, client(L).screenName()); return 1; }
     static int pause(lua_State* L) { auto& c = client(L); if (c.screen_ == GameClient::Screen::Playing) c.setScreen(GameClient::Screen::Paused); return 0; }
     static int resume(lua_State* L) { auto& c = client(L); if (c.screen_ == GameClient::Screen::Paused) c.setScreen(GameClient::Screen::Playing); return 0; }
+    // game.announce(text[, interrupt]): read a message aloud when the screen reader is on -> true when read
+    static int announce(lua_State* L) {
+        lua_pushboolean(L, client(L).ui_.screenReader().announce(luaL_checkstring(L, 1), lua_toboolean(L, 2)));
+        return 1;
+    }
+    // game.screenReader([on]) -> on: the player's screen reader setting (saved when changed)
+    static int screenReader(lua_State* L) {
+        auto& c = client(L);
+        if (!lua_isnoneornil(L, 1)) c.setScreenReader(lua_toboolean(L, 1), true);
+        lua_pushboolean(L, c.ui_.screenReader().enabled());
+        return 1;
+    }
     static int menu(lua_State* L) {
         auto& c = client(L);
         if (c.netMatch_) c.leaveNetMatch(); else c.toMenu();
@@ -336,6 +351,14 @@ struct LuaApi {
         }
         if (!lua_isnoneornil(L,1)) c.playbackPaused_ = lua_toboolean(L,1);
         lua_pushboolean(L,true);
+        return 1;
+    }
+
+    // match_files.seek(tick): jump in the replay being watched; returns false when no replay is playing.
+    static int replaySeek(lua_State* L) {
+        auto& c = client(L);
+        const lua_Integer tick = luaL_checkinteger(L,1);
+        lua_pushboolean(L, tick >= 0 && tick <= lua_Integer(UINT32_MAX) && c.seekPlayback(uint32_t(tick)));
         return 1;
     }
 
@@ -513,17 +536,21 @@ void GameClient::initLua() {
         {"menu", LuaApi::menu}, {"online", LuaApi::online}, {"connect", LuaApi::connect}, {"joinBattle", LuaApi::joinBattle}, {"howto", LuaApi::howto}, {"engineMenu", LuaApi::engineMenu},
         {"notice", LuaApi::notice}, {"safeArea", LuaApi::safeArea}, {"lastResult", LuaApi::lastResult}, {"touch", LuaApi::touch}, {"openUrl", LuaApi::openUrl},
         {"platform", LuaApi::platformName}, {"preview", LuaApi::preview}, {"time", LuaApi::time}, {"json", LuaApi::json}, {"decode", LuaApi::decode}, {"encode", LuaApi::encode},
-        {"log", LuaApi::log}});
+        {"log", LuaApi::log}, {"announce", LuaApi::announce}, {"screenReader", LuaApi::screenReader}});
     table("match_files", {{"saves",LuaApi::matchFiles<false>},{"replays",LuaApi::matchFiles<true>},
         {"save",LuaApi::matchFile<false,true>},{"load",LuaApi::matchFile<false,false>},
         {"record",LuaApi::matchFile<true,true>},{"watch",LuaApi::matchFile<true,false>},
-        {"control",LuaApi::replayControl}});
+        {"control",LuaApi::replayControl},{"seek",LuaApi::replaySeek}});
     table("storage", {{"load", LuaApi::load}, {"save", LuaApi::save}, {"erase", LuaApi::erase}});
     table("store", {{"available", LuaApi::storeAvailable}, {"provider", LuaApi::storeProvider}, {"products", LuaApi::storeProducts},
                     {"buy", LuaApi::storeBuy}, {"finish", LuaApi::storeFinish}, {"restore", LuaApi::storeRestore}});
     table("ads", {{"available", LuaApi::adsAvailable}, {"ready", LuaApi::adsReady}, {"preload", LuaApi::adsPreload},
                   {"show", LuaApi::adsShow}, {"banner", LuaApi::adsBanner}, {"enabled", LuaApi::adsEnabled}});
     services::openServicesLua(lua_, luaAlive_);   // analytics.* / privacy.* (engine/services/ServicesLua.h)
+#ifndef AIVERSE_CLIENT_NO_VOICE
+    voice::openVoiceLua(lua_, [this] { return voice_.session(); });   // voice.* (engine/voice/VoiceChatLua.h)
+#endif
+    openPlayerModsLua(lua_);                      // mods.* (player mods, docs/mods.md)
     lua_pushlightuserdata(lua_, this);
     lua_pushcclosure(lua_, LuaApi::log, 1);
     lua_setglobal(lua_, "print");   // print -> the client log

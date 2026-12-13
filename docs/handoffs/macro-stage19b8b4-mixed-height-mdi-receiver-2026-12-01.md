@@ -24,8 +24,8 @@ Stage 19B8b4: native compact receiver MRT consumes a bounded ordered sequence of
 ## Mac targeted acceptance (after feature work)
 ```sh
 set -euo pipefail
-SRC=/Volumes/KINGSTON/AIVERSE-macro-stage18b3b-clean
-BUILD=/Volumes/KINGSTON/AIVERSE-builds/macro-stage18b3b-clean
+SRC=$BUILD_VOLUME/AIVERSE-macro-stage18b3b-clean
+BUILD=$BUILD_VOLUME/AIVERSE-builds/macro-stage18b3b-clean
 cd "$SRC"
 test -z "$(git status --porcelain)"
 git fetch origin feature/macro-microgeometry-20261130

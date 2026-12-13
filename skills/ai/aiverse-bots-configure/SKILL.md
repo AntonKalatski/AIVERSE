@@ -5,7 +5,7 @@ description: Configure the computer player of an AIVERSE game through MCP - rule
 
 # Configure bots
 
-Game-data work through the engine MCP; no engine code. Native host integration of `RtsBot` presets is `skills/ai/aiverse-bots-commander`.
+Game-data work through the engine MCP; no engine code. Native host integration of `CommanderBot` presets is `skills/ai/aiverse-bots-commander`.
 
 ## 0. Pick the controller
 
@@ -38,7 +38,7 @@ Edit with `rules_merge {"ai": {...}}`, read the `rules_lint` part of the answer.
 
 Engine code: `parseAIPlayerRules` (`engine/game/GameData.cpp`), `applyAIPreset` and the slot step of `ComputerPlayer::applyRulesConfig` (`engine/game/ComputerPlayerTactics.cpp`); test `ai_map_player_presets` in `tests/tests.cpp`.
 - `player_set {player: 2, ai: {"preset": "rush", "firstAttackArmy": 3}}` (or edit the map JSON). `ai: {}` clears it.
-- Presets: `easy`, `normal`, `hard`, `rush`, `defender`, `economist` - the same table as the native `RtsBot` (`docs/bots.md`).
+- Presets: `easy`, `normal`, `hard`, `rush`, `defender`, `economist` - the same table as the native `CommanderBot` (`docs/bots.md`).
 - Keys after the preset: every rules `ai` knob above, `thinkTicks` (1..3600, reaction time), `aggression` (0.1..4).
 - Order: bot defaults -> rules `ai` -> slot preset -> slot keys. Errors name `map players[i].ai.<key>`.
 - Difficulty changes decisions only, never damage, health, resources or fire rate.

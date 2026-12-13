@@ -1,0 +1,222 @@
+{
+  "schema": 1,
+  "id": "reel-video",
+  "owner": "render",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientVideo.cpp",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/editor/core/VideoOps.cpp",
+    "apps/editor/core/VideoOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/VideoPanel.css",
+    "apps/studio-web/src/panels/VideoPanel.tsx",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "demos/video-screen/README.md",
+    "demos/video-screen/game.json",
+    "demos/video-screen/maps/screens.json",
+    "demos/video-screen/models/screen.gltf",
+    "demos/video-screen/rules.json",
+    "demos/video-screen/videos/reel-demo.mov",
+    "docs/agent-handoffs/reel-video-initial.md",
+    "docs/agent-handoffs/reel-video-v1.md",
+    "docs/agent-handoffs/reel-video-v2a.md",
+    "docs/agent-handoffs/reel-video-v2b.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/releases.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/reel-video-v2b-demo-linux.json",
+    "docs/evidence/reel-video-v2b-demo-linux.log.txt",
+    "docs/evidence/reel-video-v2b-linux.json",
+    "docs/evidence/reel-video-v2b-linux.log.txt",
+    "docs/features/reel-video.json",
+    "docs/video.md",
+    "engine/audio/Audio.h",
+    "engine/audio/AudioEngine.cpp",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/game/GameCore.cpp",
+    "engine/video/GpuVideoColor.h",
+    "engine/video/Mp4.cpp",
+    "engine/video/Mp4.h",
+    "engine/video/VideoAudio.h",
+    "engine/video/VideoClock.h",
+    "engine/video/VideoCodec.cpp",
+    "engine/video/VideoCodec.h",
+    "engine/video/VideoColor.h",
+    "engine/video/VideoComponents.h",
+    "engine/video/VideoFrameReader.cpp",
+    "engine/video/VideoFrameReader.h",
+    "engine/video/VideoPlayer.cpp",
+    "engine/video/VideoPlayer.h",
+    "engine/video/VideoScreen.h",
+    "engine/video/VideoSourceDocument.h",
+    "engine/video/VideoSystem.cpp",
+    "engine/video/VideoSystem.h",
+    "engine/video/VideoTexture.h",
+    "engine/view/game/GameView.h",
+    "engine/view/game/GameViewDraw.cpp",
+    "skills/catalog.json",
+    "skills/visuals/aiverse-video/SKILL.md",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_video_fixture.h",
+    "tests/video/video_core_test.cpp",
+    "tests/video/video_demo_frames.py",
+    "tests/video/video_ffmpeg_interop.py",
+    "tests/video/video_ops.py",
+    "tests/video/video_player_test.cpp",
+    "tools/mcp/workspace_stdio.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "V1 core and V2 playback (VideoPlayer, VideoTexture, sound voice, ECS VideoSystem, per-entity in-world screens in the game client, map components.VideoSource, MCP video_*, Studio window Video, skill, demo demos/video-screen) implemented and run on Linux. Platform codecs (V3), recording (V4), instant replay (V5), Mac/Android/web runs pending.",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Shared engine code under engine/video (library aiverse_video, no engine deps, no genre code); presentation only, no simulation state. GPU twins video.yuv_to_rgb / video.rgb_to_nv12 BitExact; container, clock and built-in codec exempt with reasons in docs/video.md. Reviewed at V1; full acceptance after V2.",
+      "evidence": [
+        "docs/video.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Public headers engine/video/*.h exercised by tests/video/video_core_test.cpp and video_player_test.cpp (player, system with audio, stalled mixer, persistence v2, VideoSource document, host.open).",
+      "evidence": []
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/visuals/aiverse-video documents the headers, components, MCP ops and rules; skills audit --strict and catalog check pass.",
+      "evidence": [
+        "skills/visuals/aiverse-video/SKILL.md",
+        "docs/evidence/reel-video-v2a-linux.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "video_codecs, video_info, video_frame, video_preview, video_list registered in aiversemcp (audit_registry --feature-manifest) and exercised end to end by tests/video/video_ops.py.",
+      "evidence": [
+        "docs/evidence/reel-video-v2a-linux.json",
+        "tests/video/video_ops.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Studio window Video (apps/studio-web/src/panels/VideoPanel.tsx) captured against real aiversemcp ops (list, info, preview scrub, save frame); typecheck and test:web pass. Native macOS WKWebView run pending (Mac via coordinator).",
+      "evidence": [
+        "docs/evidence/reel-video-v2b-linux.json"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "VideoSource v2 / VideoPlayback v1 Archive round trip and PersistentEcs registration tested (video_player); map components.VideoSource read/write (VideoSourceDocument.h) tested and loaded by the game in demos/video-screen. Studio scene save of the component through the inspector pending.",
+      "evidence": [
+        "docs/evidence/reel-video-v2a-linux.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No measurements yet; GPU color conversion budget and recording overhead are measured in V2/V4.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux: built-in codec + Vulkan (lavapipe) twin verified. Metal/GLES twin and VideoToolbox/MediaCodec/Media Foundation/WebCodecs backends untested (V3/V4, Mac/Android via the coordinator).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "No new third-party code: stb_image (JPEG only) and stb_image_write already vendored; platform codecs are system frameworks (V3/V4).",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "VideoFrameReader, VideoPlayer (threaded=false) and VideoSystem without a device run headless in tests; MCP ops headless.",
+      "evidence": [
+        "docs/evidence/reel-video-v1-linux.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "demos/video-screen: two in-world screens from map components.VideoSource, one positional with sound, one muted at half speed; run in AiverseGame on Linux (Vulkan lavapipe), frames in docs/devlog/media.",
+      "evidence": [
+        "docs/evidence/reel-video-v2b-demo-linux.json"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "video_core, video_ffmpeg_interop, compute_gpu_vulkan video twins, video_player (incl. stalled mixer, VideoSource document, host.open), video_ops (MCP incl. preview/list), studio-web typecheck + test:web pass on Linux; device runs pending.",
+      "evidence": [
+        "docs/evidence/reel-video-v2b-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Stage handoffs: initial, V1, V2a, V2b.",
+      "evidence": [
+        "docs/agent-handoffs/reel-video-v1.md",
+        "docs/agent-handoffs/reel-video-v2a.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "docs/video.md (design, codecs, twins, stages, using it in code / maps / Studio), skill aiverse-video, demos/video-screen README.",
+      "evidence": [
+        "docs/video.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-video"
+    ],
+    "mcp_tools": [
+      "video_codecs",
+      "video_frame",
+      "video_info",
+      "video_list",
+      "video_preview"
+    ],
+    "studio_panels": [
+      "video"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/reel-video-v1-linux.json",
+    "docs/evidence/reel-video-v2a-linux.json",
+    "docs/evidence/reel-video-v2b-demo-linux.json",
+    "docs/evidence/reel-video-v2b-linux.json"
+  ]
+}

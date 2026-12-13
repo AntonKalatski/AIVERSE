@@ -1,4 +1,5 @@
 #include "StrataDiskPages.h"
+#include "engine/core/HashPrimitives.h"
 #include "StrataStreamingCoordinator.h"
 #include <algorithm>
 #include <atomic>
@@ -55,19 +56,14 @@ bool get32(std::istream& in,uint32_t& value) {
     }
     return true;
 }
-void mix(uint64_t& hash,uint32_t value) {
-    for(unsigned k=0;k<4;++k){
-        hash^=uint8_t(value>>(8*k));
-        hash*=1099511628211ull;
-    }
-}
+void mix(uint64_t& hash,uint32_t value) { hash=fnv1a64Le(hash,value,4); }
 uint64_t hashIndices(const uint32_t* data,size_t count) {
-    uint64_t hash=14695981039346656037ull;
+    uint64_t hash=kFnv64Offset;
     for(size_t i=0;i<count;++i)mix(hash,data[i]);
     return hash;
 }
 uint64_t signature(const ModelAsset& asset) {
-    uint64_t hash=14695981039346656037ull;
+    uint64_t hash=kFnv64Offset;
     mix(hash,uint32_t(asset.primitives.size()));
     for(const auto& entry:asset.primitives){
         mix(hash,entry.mesh);mix(hash,entry.primitive);mix(hash,entry.material);
@@ -258,11 +254,7 @@ DiskIndexPages::DiskIndexPages()=default;
 DiskIndexPages::~DiskIndexPages(){close();}
 
 std::string DiskIndexPages::archiveFilename(const std::string& sourceKey) {
-    uint64_t h=14695981039346656037ull;
-    for(unsigned char ch:sourceKey){
-        h^=ch;
-        h*=1099511628211ull;
-    }
+    const uint64_t h=fnv1a64(sourceKey);
     std::ostringstream result;
     result<<"strata-"<<std::hex<<std::setw(16)<<std::setfill('0')<<h<<".strataidx";
     return result.str();

@@ -1,5 +1,5 @@
 #pragma once
-// Shared GPU geometry pool eligibility for rigid models; usable by any genre
+// Shared GPU geometry pool eligibility for rigid models; usable by any game
 // or asset importer before upload. Never caches camera/LOD/material decisions.
 #include "Model.h"
 #include <cmath>

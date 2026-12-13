@@ -55,7 +55,7 @@ public:
             const bool stop = b.rng.below(5) == 0;
             b.mx = stop ? 0 : std::cos(a); b.mz = stop ? 0 : std::sin(a);
             b.nextTurn = now + 300 + b.rng.below(1200);
-            if (b.rng.below(6) == 0) out.push_back(net::heroAbilityCommand(slot, topdown::Ability{}));
+            if (b.rng.below(6) == 0) out.push_back(net::heroAbilityCommand(slot, direct_control::Ability{}));
         }
         if (now < b.nextInput) return;
         b.nextInput = now + 50;

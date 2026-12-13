@@ -8,6 +8,8 @@ namespace aiverse::lib {
 struct WatershedSeed {size_t cell;uint32_t label;};
 // Seeded priority flood: minimize maximum elevation along a path, then
 // hop count, then label. Seed cells remain fixed; blocked cells label zero.
+// GPU-TWIN: exempt — the key is not monotone under extension, so only this
+// priority order defines the result (docs/compute-gpu.md, Grid fields).
 inline std::optional<std::vector<uint32_t>> gridWatershed(size_t w,size_t h,std::span<const int32_t> elevation,std::span<const uint8_t> passable,std::span<const WatershedSeed> seeds,GridConnectivity mode=GridConnectivity::Four){
     if(!validGrid(w,h,elevation.size())||passable.size()!=elevation.size())return {};
     using Key=std::tuple<int64_t,size_t,uint32_t>;

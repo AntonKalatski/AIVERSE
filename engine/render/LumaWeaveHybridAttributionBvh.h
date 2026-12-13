@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridLightingDispatch.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridAttributionHit {float distanceBary[4];uint32_t status[4];};
@@ -52,7 +53,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAttributionBvhBody+"}";
 }
 inline std::string hybridAttributionBvhMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -60,7 +61,7 @@ using namespace metal;
 struct Triangle{float4 a,b,c;};struct Node{float4 lo,hi;uint4 links;};
 struct Ray{float4 originMax,directionEpsilon;};struct Hit{float4 distanceBary;uint4 status;};
 kernel void attributeBvh(const device Triangle* triangles [[buffer(0)]],const device Node* nodes [[buffer(1)]],const device Ray* rays [[buffer(2)]],device Hit* hits [[buffer(3)]],constant uint4& counts [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S")+hybridAttributionBvhBody+"}";
+)S"))+hybridAttributionBvhBody+"}";
 }
 inline gfx::ComputeHandle createHybridAttributionBvh(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

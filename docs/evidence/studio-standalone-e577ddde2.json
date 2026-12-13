@@ -4,7 +4,7 @@
     "python3",
     "-B",
     "apps/studio-native/tests/standalone_bundle.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/standalone-acceptance/AiverseStudioHTML5.app"
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/standalone-acceptance/AiverseStudioHTML5.app"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-standalone-e577ddde2.log.txt",

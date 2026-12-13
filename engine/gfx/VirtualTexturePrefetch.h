@@ -1,4 +1,4 @@
-// AIVERSE genre-agnostic virtual texture visibility and prefetch planning.
+// AIVERSE game-independent virtual texture visibility and prefetch planning.
 // CPU-only. No camera geometry, ECS, filesystem or gfx::Device dependency:
 // a caller projects visible surfaces to normalized virtual UV rectangles.
 #pragma once
@@ -52,7 +52,7 @@ struct VirtualTexturePrefetchStats {
 };
 
 // The caller owns the mapping from 3D visibility, camera, landscape, UI etc.
-// to UV coverage. This planner has no FPS/RTS or engine-world dependencies.
+// to UV coverage. This planner has no game-module or engine-world dependencies.
 // Request plans are stable for identical input, independent of hash order.
 class VirtualTexturePrefetchPlanner {
 public:

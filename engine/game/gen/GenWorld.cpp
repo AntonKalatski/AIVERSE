@@ -5,7 +5,7 @@
 // planet of its own). Moons carry extra resources (moonResources). Starts are flattened, connected by graded
 // causeways when needed, and validated with the engine's own pathfinder on the generated map. Integer only.
 #include "GenInternal.h"
-#include "engine/spatial/BestFirstSearch.h"
+#include "engine/nav/BestFirstSearch.h"
 #include "engine/core/FixedMath.h"
 #include "engine/sim/Simulation.h"
 #include "engine/game/GameCore.h"
@@ -36,10 +36,10 @@ int64_t lonSector(Vec3 d, int n) {             // which of n longitude sectors (
 }
 
 // direction `dx`, `dy` cells east / south of `d` on face `face` (great-circle step, smooth across seams)
-Vec3 stepDir(const game::CubeSphere& S, int face, Vec3 d, int64_t dxQ, int64_t dyQ) {
+Vec3 stepDir(const spatial::CubeSphere& S, int face, Vec3 d, int64_t dxQ, int64_t dyQ) {
     if (dxQ == 0 && dyQ == 0) return d;
     Vec3 e, s;
-    game::CubeSphere::faceTangents(face, d, e, s);
+    spatial::CubeSphere::faceTangents(face, d, e, s);
     const int64_t N = S.faceSize();
     Vec3 v = e * Fixed::fromRaw(dxQ) + s * Fixed::fromRaw(dyQ);          // in cells
     const Fixed len = v.length();
@@ -48,8 +48,8 @@ Vec3 stepDir(const game::CubeSphere& S, int face, Vec3 d, int64_t dxQ, int64_t d
     return fxNormalize(d * fxCosTurns(turns) + (v / len) * fxSinTurns(turns));
 }
 
-int64_t arcCells(const game::CubeSphere& S, Vec3 a, Vec3 b) {          // Q16 cells along the great circle
-    return game::sphereArcTurns(a, b).raw * 4 * S.faceSize();
+int64_t arcCells(const spatial::CubeSphere& S, Vec3 a, Vec3 b) {          // Q16 cells along the great circle
+    return spatial::sphereArcTurns(a, b).raw * 4 * S.faceSize();
 }
 
 struct Body {
@@ -104,7 +104,7 @@ struct World {
         pg.evenSeams();
     }
     int32_t cornerRange(const PlanetGen& pg, int id) const {
-        const game::SphereCell s = pg.S.cell(id);
+        const spatial::SphereCell s = pg.S.cell(id);
         int32_t lo = INT32_MAX, hi = INT32_MIN;
         for (auto [dx, dy] : {std::pair{0, 0}, std::pair{1, 0}, std::pair{0, 1}, std::pair{1, 1}}) {
             const int32_t v = pg.hc[size_t(pg.cid(s.face, s.x + dx, s.y + dy))];
@@ -295,7 +295,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             B.pg.init(N);
             B.occ.assign(size_t(B.pg.S.cellCount()), 0);
             const Fixed radius = B.def.getFx("radius", Fixed::fromInt(std::max(4, N * 2 / 3)));
-            B.cellSizeRaw = (radius * game::kFxTwoPi / (4 * N)).raw;
+            B.cellSizeRaw = (radius * spatial::kFxTwoPi / (4 * N)).raw;
             if (c.model == game::TerrainModel::Heightfield) {   // rise per cell edge in kHU, with a margin under the rules' limits
                 B.buildRise = int32_t((((c.R.terrain.buildSlope.raw * B.cellSizeRaw) >> 16) * kHU >> 16) * 7 / 10);
                 B.walkRise = int32_t((((c.R.terrain.maxSlopeGround.raw * B.cellSizeRaw) >> 16) * kHU >> 16) * 7 / 10);
@@ -350,7 +350,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
                 if (hi >= lo) score -= int64_t(hi - lo) * kOne / std::max(1, kHU);
             }
             {   // structures can't straddle face seams: keep the base away from face edges
-                const game::SphereCell sc = B.pg.S.cell(id);
+                const spatial::SphereCell sc = B.pg.S.cell(id);
                 const int edge = std::min(std::min(sc.x, B.pg.N - 1 - sc.x), std::min(sc.y, B.pg.N - 1 - sc.y));
                 const int want = std::min(baseR, B.pg.N / 2 - 1);
                 if (edge < want) score -= int64_t(want - edge) * kOne / 2;
@@ -381,7 +381,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
                     const Vec3 d = M.pg.S.cellCenterDir(id);
                     if (M.pg.hasSea && M.pg.cellH(id) < 0) continue;
                     int64_t mn = INT64_MAX;
-                    for (auto& s : W.starts) mn = std::min<int64_t>(mn, game::sphereArcTurns(d, s.second).raw);
+                    for (auto& s : W.starts) mn = std::min<int64_t>(mn, spatial::sphereArcTurns(d, s.second).raw);
                     if (mn > bd) { bd = mn; bp = d; }
                 }
                 W.starts.push_back({W.mainB, bp});
@@ -415,7 +415,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
     const std::string connect = c.pstr("connect", "ground");
     if (W.layout == "shared" && np >= 2 && connect != "none") {
         Body& M = W.bodies[size_t(W.mainB)];
-        const game::CubeSphere& S = M.pg.S;
+        const spatial::CubeSphere& S = M.pg.S;
         const int cells = S.cellCount();
         for (int round = 0; round < 8; ++round) {
             const int s0 = S.cellFromDir(W.starts[0].second);
@@ -435,11 +435,11 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             const int t = S.cellFromDir(W.starts[size_t(bad)].second);
             std::vector<int32_t> dist(static_cast<size_t>(cells), INT32_MAX), par(static_cast<size_t>(cells), -1);
             using It = std::pair<int32_t, int32_t>;
-            spatial::SearchFrontier<It> pq;   // SPATIUM best-first search (BestFirstSearch.h)
+            nav::SearchFrontier<It> pq;   // SPATIUM best-first search (BestFirstSearch.h)
             dist[size_t(s0)] = 0; pq.push({0, s0});
-            spatial::runBestFirstSearch(pq, [&](const It& e) {
-                if (e.first != dist[size_t(e.second)]) return spatial::SearchStep::Skip;
-                return e.second == t ? spatial::SearchStep::Stop : spatial::SearchStep::Expand;
+            nav::runBestFirstSearch(pq, [&](const It& e) {
+                if (e.first != dist[size_t(e.second)]) return nav::SearchStep::Skip;
+                return e.second == t ? nav::SearchStep::Stop : nav::SearchStep::Expand;
             }, [&](const It& e, auto&) {
                 const auto [dd, i] = e;
                 for (auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
@@ -466,7 +466,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             for (size_t k = 1; k < h.size(); ++k) h[k] = std::clamp(h[k], h[k - 1] - step, h[k - 1] + step);
             for (size_t k = h.size() - 1; k-- > 0;) h[k] = std::clamp(h[k], h[k + 1] - step, h[k + 1] + step);
             for (size_t k = 0; k < path.size(); ++k) {
-                const game::SphereCell sc = S.cell(path[k]);
+                const spatial::SphereCell sc = S.cell(path[k]);
                 for (int r = 0; r < W.symN; ++r)
                     for (int dj = -1; dj <= 2; ++dj)
                         for (int di = -1; di <= 2; ++di) {
@@ -512,12 +512,12 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
         const int N = tBodyN(a.body);
         if (N <= 0) return false;
         if (p.face == a.face) { dx = p.x - a.x; dy = p.y - a.y; return true; }
-        const game::CubeSphere S(N);
+        const spatial::CubeSphere S(N);
         const Vec3 da = S.dirFromFace(a.face, Fixed::fromRaw(a.x), Fixed::fromRaw(a.y)), dp = S.dirFromFace(p.face, Fixed::fromRaw(p.x), Fixed::fromRaw(p.y));
         Vec3 e, s;
-        game::CubeSphere::faceTangents(a.face, da, e, s);
+        spatial::CubeSphere::faceTangents(a.face, da, e, s);
         const Vec3 v = dp - da;
-        const int64_t cellRad = (game::kFxTwoPi / (4 * N)).raw;   // radians per cell on the unit sphere
+        const int64_t cellRad = (spatial::kFxTwoPi / (4 * N)).raw;   // radians per cell on the unit sphere
         dx = v.dot(e).raw * kOne / cellRad; dy = v.dot(s).raw * kOne / cellRad;
         return true;
     };

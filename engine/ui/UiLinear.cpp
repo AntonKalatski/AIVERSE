@@ -1,5 +1,6 @@
+#include "engine/gfx/MetalShaderSource.h"
 #include "UiLinear.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiAlphaReadback.h"
 #endif
 
@@ -42,7 +43,7 @@ void main() {
     }
 }
 )";
-const char* kMSL = R"(
+const char* kMSL = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 { float4 p; };
@@ -70,7 +71,7 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]],
     }
     return ui.a > 0.0 ? float4(toSrgb(ui.rgb / ui.a) * ui.a, ui.a) : float4(0.0);
 }
-)";
+)");
 
 } // namespace
 
@@ -146,7 +147,7 @@ bool UiLinearComposite::beginLayer(int w, int h) {
     return true;
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 std::shared_ptr<markup::UiAlphaEvidence> UiLinearComposite::captureMarkupAlpha(markup::FrameKey frame) {
     if(!dev_||w_!=int(frame.width)||h_!=int(frame.height))return {};
     return markup::scheduleUiAlphaReadback(*dev_,frame,layer_);

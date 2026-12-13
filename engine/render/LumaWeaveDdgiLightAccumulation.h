@@ -1,11 +1,12 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiLightReduction.h"
 namespace aiverse::render::hybrid {
 inline std::string ddgiLightAccumulationSource(bool metal,bool publish){
  std::string s=metal?"#include <metal_stdlib>\nusing namespace metal;\n#define V4 float4\n":"#version 450\nlayout(local_size_x=64) in;\n#define V4 vec4\n";
- if(!publish)return s+(metal?R"S(
+ if(!publish)return s+(metal?AIVERSE_MSL_SOURCE(R"S(
 kernel void accumulate(device const float4* batch [[buffer(0)]],device float4* accum [[buffer(1)]],constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(
+)S"):R"S(
 layout(std430,binding=12) readonly buffer B {vec4 batch[];};
 layout(std430,binding=13) buffer A {vec4 accum[];};
 layout(std140,binding=16) uniform U {uvec4 u;};
@@ -17,10 +18,10 @@ void main(){uint i=gl_GlobalInvocationID.x;
  accum[k+1u]=(u.z!=0u?V4(0.0):accum[k+1u])+batch[j+1u];
 }
 )S";
- return s+(metal?R"S(
+ return s+(metal?AIVERSE_MSL_SOURCE(R"S(
 struct Surface {float4 positionRadius,normal,albedo,direct,emissive;};
 kernel void publishLighting(device const float4* accum [[buffer(0)]],device const Surface* source [[buffer(1)]],device Surface* dst [[buffer(2)]],constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(
+)S"):R"S(
 struct Surface {vec4 positionRadius,normal,albedo,direct,emissive;};
 layout(std430,binding=12) readonly buffer A {vec4 accum[];};
 layout(std430,binding=13) readonly buffer S {Surface source[];};

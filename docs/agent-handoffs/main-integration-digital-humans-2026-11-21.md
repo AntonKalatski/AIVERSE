@@ -33,7 +33,7 @@ Per-file rationale is in the merge commit message. Summary:
 - Studio web: union of panels/methods (`runtime`, `nereid_flow`, `human_appearance`); main's dock-layout fixtures.
 - Root CMake: main's lighting tests + VIVID Vulkan/GLES sculpt-ID, wardrobe, face-shape tests.
 - AGENTS.md / metal-batching handoff: ours text kept, theirs-only sections appended (VIVID section at the end; VIVID's
-  older build-output paragraph kept under §4 marked as superseded by the KINGSTON rule).
+  older build-output paragraph kept under §4 marked as superseded by the BUILD_VOLUME rule).
 
 ## Verified here (Linux container; no CMake/Ninja builds allowed)
 - `g++ -std=c++20 -fsyntax-only -Wall -Wextra` (+ `-DAIVERSE_WITH_VULKAN=1`, includes per CMake) on all 69 C++ sources
@@ -47,7 +47,7 @@ Per-file rationale is in the merge commit message. Summary:
 - `tools/skills/catalog.py check`: OK. `tools/readme/check.py`: 0 problems. `tools/skills/audit.py --strict`: 1 error
   (`skills/editor/studio-ui/SKILL.md` NN-* path) — pre-existing on both parents.
 
-## UNVERIFIED (must be covered on the KINGSTON Mac)
+## UNVERIFIED (must be covered on the BUILD_VOLUME Mac)
 - Any CMake configure/build, link (StudioSession tests now link vivid_human+modeling), ctest.
 - All Metal / Objective-C++: GfxMetal.mm readbacks, Studio `Main.mm`, `StudioMetalScene.cpp` facial+map switching, MSL shaders
   (eye parallax + Luma discard change + 10-row MU2), ICB per-command U2 with the 10-row MU2 struct.
@@ -58,7 +58,7 @@ Per-file rationale is in the merge commit message. Summary:
   `tools/vivid-creator/main.cpp`, `tests/vivid/human_creator.cpp`, `docs/vivid.md` — needs the VIVID owner to reconcile.
 
 ## Mac verification
-Build on KINGSTON (`/Volumes/KINGSTON/AIVERSE-builds/main-digital-humans/...`), targets at least `aiverse_studio`,
+Build on BUILD_VOLUME (`$BUILD_VOLUME/AIVERSE-builds/main-digital-humans/...`), targets at least `aiverse_studio`,
 `aiverse_vivid_creator`, `aiverse_vivid_renderer_preview`, all test targets, then:
 
 ```

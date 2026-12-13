@@ -38,7 +38,7 @@ renewable nodes are `survival-ecology`.
    `colonyDefsHash(defs)` in the save envelope. Kinds 104..111 are shared with survival-ecology.
 7. Examples: `examples/libraries/mechanics/production-survival` (10 colonists, 20 days, CTest
    `library_production_survival_example`), `examples/native/libraries/ProductionSurvivalConsumer.cpp`.
-   Run `tests/libraries/genre_production_survival_tests.cpp` (CTest `library_genre_production_survival`),
+   Run `tests/libraries/production_survival_tests.cpp` (CTest `library_production_survival`),
    `python3 tools/libraries/catalog.py check`, `generate_gameplay.py --check`.
 
 Build selection: `AIVERSE::lib_settlement_production` (depends on tasks, reservations, graphs, configuration and

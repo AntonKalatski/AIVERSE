@@ -1,7 +1,7 @@
 // TerraWeave Horizon runtime presentation/memory presets.
 // Independent of HorizonSettings geometry quality and the TWH8 bake archive.
 // Native game projects may apply a complete policy and override individual
-// properties afterward without any genre, PHYSIS or renderer backend includes.
+// properties afterward without any game, PHYSIS or renderer backend includes.
 #pragma once
 #include "engine/world/TerraWeaveWindUploadPolicy.h"
 #include "engine/world/TerraWeaveWindShadowCachePolicy.h"

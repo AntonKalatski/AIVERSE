@@ -1,5 +1,5 @@
 #pragma once
-// Genre-independent native host frame; all mutable gameplay density stays
+// Game-independent native host frame; all mutable gameplay density stays
 // in ECS. This owner coordinates derived resources on the host's existing
 // graphics/physics thread, never inside a draw pass or simulation worker.
 #include "engine/world/TerraWeaveCavernsPlanetRuntimeBuild.h"

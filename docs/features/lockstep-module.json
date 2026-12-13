@@ -1,0 +1,257 @@
+{
+  "schema": 1,
+  "id": "lockstep-module",
+  "owner": "network",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientScript.cpp",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientMatch.cpp",
+    "apps/client/Lobby.cpp",
+    "apps/editor/core/LockstepOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/headless/CommunityLlmHost.cpp",
+    "apps/headless/main.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/toolPanels.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "docs/agent-handoffs/lockstep-module-L1-2026-12-12.md",
+    "docs/agent-handoffs/lockstep-module-L2-2026-12-12.md",
+    "docs/agent-handoffs/lockstep-module-L3-2026-12-12.md",
+    "docs/agent-handoffs/lockstep-module-L4-L5-2026-12-12.md",
+    "docs/agents/feature-policy.json",
+    "docs/battle-net.md",
+    "docs/devlog/systems.json",
+    "docs/evidence/lockstep-module-aiverse-tests-2026-12-12.json",
+    "docs/evidence/lockstep-module-aiverse-tests-2026-12-12.log.txt",
+    "docs/evidence/lockstep-module-guards-2026-12-12.json",
+    "docs/evidence/lockstep-module-guards-2026-12-12.log.txt",
+    "docs/evidence/lockstep-module-mcp-2026-12-12.json",
+    "docs/evidence/lockstep-module-mcp-2026-12-12.log.txt",
+    "docs/evidence/lockstep-module-net-2026-12-12.json",
+    "docs/evidence/lockstep-module-net-2026-12-12.log.txt",
+    "docs/evidence/lockstep-module-studio-web-2026-12-12.json",
+    "docs/evidence/lockstep-module-studio-web-2026-12-12.log.txt",
+    "docs/features/lockstep-module.json",
+    "docs/lockstep.md",
+    "docs/numeric-mode.md",
+    "docs/ui-scripting.md",
+    "engine/assets/lang/en.json",
+    "engine/assets/lang/ru.json",
+    "engine/core/Hash.h",
+    "engine/game/GameCore.cpp",
+    "engine/net/LockstepMode.h",
+    "engine/net/MatchTicket.cpp",
+    "engine/net/MatchTicket.h",
+    "engine/net/NetClient.cpp",
+    "engine/net/NetText.h",
+    "engine/net/Protocol.h",
+    "engine/net/Rollback.cpp",
+    "engine/net/Rollback.h",
+    "engine/net/lockstep/Desync.cpp",
+    "engine/net/lockstep/Desync.h",
+    "engine/net/lockstep/Lockstep.h",
+    "engine/net/lockstep/MatchRecord.cpp",
+    "engine/net/lockstep/MatchRecord.h",
+    "engine/net/lockstep/ProjectMultiplayer.h",
+    "engine/net/server/Server.cpp",
+    "engine/sim/PersistentEcs.h",
+    "engine/sim/Replay.cpp",
+    "engine/sim/Replay.h",
+    "engine/sim/ReplayKeyframes.cpp",
+    "engine/sim/ReplayKeyframes.h",
+    "engine/sim/Simulation.cpp",
+    "engine/sim/Simulation.h",
+    "skills/catalog.json",
+    "skills/network/aiverse-lockstep/SKILL.md",
+    "tests/lockstep_mcp.py",
+    "tests/net_tests.cpp",
+    "tools/aiversebuild/main.cpp",
+    "tools/mcp/audit_registry.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "L1-L5: numeric-mode guard (RollbackSession/NetClient/Server refuse a float build, compatibility key, Replay v2), per-section state hashes and desync reports, client match recording, replay keyframes, in-client desync diagnosis, Lockstep.h facade, AIVERSE::lockstep, game.json multiplayer.mode check, MCP, Studio panel. Existing session/server/replay code reused, not rewritten.",
+      "evidence": [
+        "engine/net/lockstep/Lockstep.h",
+        "engine/net/LockstepMode.h",
+        "engine/net/lockstep/Desync.h",
+        "engine/net/lockstep/MatchRecord.h",
+        "engine/sim/ReplayKeyframes.h",
+        "docs/evidence/lockstep-module-net-2026-12-12.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No genre code (guard unchanged: ident 0, game 0, word 5). One authority: the existing RollbackSession and room server; diagnosis reads state through hashState marks that do not change checksums. GPU-TWIN: exempt (control/IO) recorded in Desync.h, ReplayKeyframes.h and docs/lockstep.md. Fixed point stays optional: only lockstep requires the deterministic mode.",
+      "evidence": [
+        "docs/lockstep.md",
+        "docs/evidence/lockstep-module-guards-2026-12-12.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "engine/net/lockstep/Lockstep.h (facade), ProjectMultiplayer.h, Desync.h, MatchRecord.h, engine/net/LockstepMode.h, engine/sim/ReplayKeyframes.h, Hasher::section, Simulation::checksumSections, RollbackSession::confirmedChecksums, Replay v2.",
+      "evidence": [
+        "engine/net/lockstep/Lockstep.h",
+        "engine/core/Hash.h",
+        "engine/sim/Replay.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/network/aiverse-lockstep registered in the generated catalog; catalog check and strict skill audit pass.",
+      "evidence": [
+        "skills/network/aiverse-lockstep/SKILL.md",
+        "docs/evidence/lockstep-module-guards-2026-12-12.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Five lockstep_* ops in Workspace; CTest lockstep_mcp drives the built aiversemcp on a copied project with a real recorded replay (refusal without explicit deterministic mode, setDeterministic, read-back, verify, reports, diff, path confinement); audit_registry family PASS.",
+      "evidence": [
+        "tests/lockstep_mcp.py",
+        "docs/evidence/lockstep-module-mcp-2026-12-12.json"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Lockstep tool panel (gameplay group) over the ops; tsc and Studio web unit tests pass. NOT RUN: native Studio on macOS (real window capture) - requested through the coordinator's Mac gate.",
+      "evidence": [
+        "apps/studio-web/src/panels/toolPanels.ts",
+        "docs/evidence/lockstep-module-studio-web-2026-12-12.json"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "The setting is project data, not per-entity data: game.json multiplayer.mode / simulation.numericMode are edited in Studio Project settings (set_manifest) and in the Lockstep panel (lockstep_project_set over set_manifest, with validation). lockstep_mcp checks set/get round trip and the explicit-deterministic rule.",
+      "evidence": [
+        "apps/studio-web/src/panels/ProjectSettingsEditor.tsx",
+        "apps/editor/core/LockstepOps.cpp",
+        "docs/evidence/lockstep-module-mcp-2026-12-12.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "game.json multiplayer.mode via set_manifest (undoable, read back in lockstep_mcp); Replay v2 with numeric mode and build id, v1 files decode and re-encode byte for byte; DesyncReport file format with round-trip test. Save-state mode marks belong to numeric-mode.",
+      "evidence": [
+        "docs/evidence/lockstep-module-net-2026-12-12.json",
+        "docs/evidence/lockstep-module-mcp-2026-12-12.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain: networking and diagnosis have no authored graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Normal checksums unchanged: section() returns before any work and dynamic names are built only in a sectioned pass (no allocation). Sectioned passes and desync replays run only on demand. Measured: skirmish desync report at tick 4000 (612 sections) and full replay run in well under a second on Linux x64; keyframes bounded (11 of max 16 in the test). No per-tick cost added to RollbackSession except appending sent checksums (one pair per checksumInterval).",
+      "evidence": [
+        "docs/agent-handoffs/lockstep-module-L2-2026-12-12.md",
+        "docs/evidence/lockstep-module-net-2026-12-12.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 clang Release deterministic: pass. NOT RUN: macOS (Mac quick gate through the coordinator), Windows, Android, iOS, web. Float build cannot be compiled engine-wide yet (numeric-mode stages); refusal tested through lockstepSupported(NumericMode::Float).",
+      "evidence": [
+        "docs/evidence/lockstep-module-aiverse-tests-2026-12-12.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party dependency. aiverse_headless and aiverse_editor_core now link aiverse_net; AIVERSE::lockstep is an INTERFACE over aiverse_net and aiverse_net_server.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "aiverse_headless --replay (refuses unplayable replays), --desync-report, --desync-diff; lockstep_mcp uses a headless-recorded replay.",
+      "evidence": [
+        "apps/headless/main.cpp",
+        "docs/evidence/lockstep-module-mcp-2026-12-12.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/lockstep.md shows the project setting and the headless commands; tests/lockstep_mcp.py is an end-to-end usage example of the ops.",
+      "evidence": [
+        "docs/lockstep.md",
+        "tests/lockstep_mcp.py"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "aiverse_net_tests new/affected cases, ecs_cow_rollback_session_test, aiverse_tests 279648 checks 0 failed, lockstep_mcp, Studio web tests. Full aiverse_net_tests has one container-only failure (transport_udp_survives_packet_loss IPv6 echo; no IPv6 in the cloud container), unrelated and unchanged.",
+      "evidence": [
+        "docs/evidence/lockstep-module-net-2026-12-12.json",
+        "docs/evidence/lockstep-module-mcp-2026-12-12.json",
+        "docs/evidence/lockstep-module-studio-web-2026-12-12.json",
+        "docs/evidence/lockstep-module-guards-2026-12-12.json",
+        "docs/evidence/lockstep-module-aiverse-tests-2026-12-12.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoffs L1, L2, L3 and final.",
+      "evidence": [
+        "docs/agent-handoffs/lockstep-module-L1-2026-12-12.md",
+        "docs/agent-handoffs/lockstep-module-L2-2026-12-12.md",
+        "docs/agent-handoffs/lockstep-module-L3-2026-12-12.md",
+        "docs/agent-handoffs/lockstep-module-L4-L5-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/lockstep.md (module guide), docs/ui-scripting.md (match_files.seek), links from docs/battle-net.md and docs/numeric-mode.md.",
+      "evidence": [
+        "docs/lockstep.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Devlog entry and roadmap done after the squash into main (site update rule); Studio panel capture from the Mac gate.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-lockstep"
+    ],
+    "mcp_tools": [
+      "lockstep_project_get",
+      "lockstep_project_set",
+      "lockstep_replay_verify",
+      "lockstep_desync_report",
+      "lockstep_desync_diff"
+    ],
+    "studio_panels": [
+      "lockstep"
+    ],
+    "studio_methods": [
+      "studio.ops",
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/lockstep-module-net-2026-12-12.json",
+    "docs/evidence/lockstep-module-mcp-2026-12-12.json",
+    "docs/evidence/lockstep-module-studio-web-2026-12-12.json",
+    "docs/evidence/lockstep-module-guards-2026-12-12.json",
+    "docs/evidence/lockstep-module-aiverse-tests-2026-12-12.json"
+  ]
+}

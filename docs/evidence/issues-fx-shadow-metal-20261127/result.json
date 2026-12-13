@@ -7,7 +7,7 @@
     0,
     0
   ],
-  "command": "AIVERSE_CONTENT=<fixture> AIVERSE_BACKGROUND=1 AIVERSE_AUDIO=off AIVERSE_SHADOWS=high AIVERSE_SCREENSHOT=<capture>.ppm AIVERSE_EXIT_AFTER_FRAMES=120 <KINGSTON>/AiverseGame.app/Contents/MacOS/AiverseGame --map 0 --size 1280x720",
+  "command": "AIVERSE_CONTENT=<fixture> AIVERSE_BACKGROUND=1 AIVERSE_AUDIO=off AIVERSE_SHADOWS=high AIVERSE_SCREENSHOT=<capture>.ppm AIVERSE_EXIT_AFTER_FRAMES=120 <BUILD_VOLUME>/AiverseGame.app/Contents/MacOS/AiverseGame --map 0 --size 1280x720",
   "observed": [
     "Original: left effect model casts shadow; right effect model does not; both visible",
     "Swapped only the two model.castShadow values: shadow now visible right and absent left",

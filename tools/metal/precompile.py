@@ -49,7 +49,7 @@ def main():
         else:
             (overlay/item.name).symlink_to(item, target_is_directory=item.is_dir())
     libraries = overlay/'engine/metal'; libraries.mkdir(parents=True)
-    env = {k:v for k,v in os.environ.items() if not k.startswith(('AIVERSE_', 'KINGSTON_'))}
+    env = {k:v for k,v in os.environ.items() if not k.startswith(('AIVERSE_', 'BUILD_VOLUME'))}
     env.update(AIVERSE_CONTENT=str(content), AIVERSE_SEED='7', AIVERSE_SPLASH='off', AIVERSE_BENCH_STARTUP='1')
     command = [str(executable)] + (shlex.split(args.client_args) if args.client_args else ['--map', args.map, '--size', '1280x800'])
     capture_env = dict(env, AIVERSE_METAL_SOURCE_CAPTURE=str(sources), AIVERSE_METAL_PRECOMPILED='off')

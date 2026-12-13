@@ -15,9 +15,10 @@
 // Use: `vec3 bl; if (bakedTerrain(wpos, amb, sh, bl)) amb = bl;` before the colour sum; subtractive mode
 // returns the full light in `bl` and sets sh = 0 (the sun is already in the lightmap).
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 #define AIVERSE_GLSL_GI_BLOCK "layout(std140) uniform U4 { vec4 u_gi[4]; };\n"
-#define AIVERSE_MSL_GI_BLOCK "struct MU4G { float4 gi[4]; };\n"
+#define AIVERSE_MSL_GI_BLOCK AIVERSE_MSL_SOURCE("struct MU4G { float4 gi[4]; };\n")
 
 // Light probes in a vertex shader (tex8): ambient a and gradient rows of the trilinear (or nearest) probe mix.
 #define AIVERSE_GLSL_PROBES \
@@ -46,7 +47,7 @@
     "#endif\n" \
     "}\n"
 
-#define AIVERSE_MSL_PROBES \
+#define AIVERSE_MSL_PROBES AIVERSE_MSL_SOURCE( \
     "static float4 probeTexel(constant MU4G& g, texture2d<float> pt, int i) { int w = int(g.gi[3].w); return pt.read(uint2(uint(i % w), uint(i / w))); }\n" \
     "static void probeAdd(constant MU4G& g, texture2d<float> pt, int3 c, float wt, thread float3& a, thread float3& bx, thread float3& by, thread float3& bz) {\n" \
     "    int3 d = int3(g.gi[2].xyz);\n" \
@@ -69,7 +70,7 @@
     "#else\n" \
     "    probeAdd(g, pt, int3(f + 0.5), 1.0, a, bx, by, bz);\n" \
     "#endif\n" \
-    "}\n"
+    "}\n")
 
 #define AIVERSE_GLSL_BAKED_TERRAIN(BLOCK, LMTEX, MASKTEX) \
     "layout(std140) uniform " BLOCK " { vec4 u_bt[3]; };\n" \
@@ -87,7 +88,7 @@
     "    return true;\n" \
     "}\n"
 
-#define AIVERSE_MSL_BAKED_TERRAIN \
+#define AIVERSE_MSL_BAKED_TERRAIN AIVERSE_MSL_SOURCE( \
     "struct BakedTerrainU { float4 bt[3]; };\n" \
     "static bool bakedTerrain(constant BakedTerrainU& b, texture2d<float> lm, sampler ls, texture2d<float> mk, sampler ms,\n" \
     "                         float3 wp, float3 sunNdl, thread float& sh, thread float3& light) {\n" \
@@ -100,4 +101,4 @@
     "    if (mode == 2) sh = min(sh, mk.sample(ms, uv).r);\n" \
     "    if (mode == 3) { light = max(light - sunNdl * (1.0 - sh), min(light, b.bt[2].rgb)); sh = 0.0; }\n" \
     "    return true;\n" \
-    "}\n"
+    "}\n")

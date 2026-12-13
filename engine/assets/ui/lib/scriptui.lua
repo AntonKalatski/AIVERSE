@@ -46,6 +46,19 @@ function scriptui._close(name)
     if docs[name] then docs[name]:Hide() end
 end
 
+-- LivePatch Kind::Ui: reload every loaded document after a UI file changed; values and visibility stay
+function scriptui._reload()
+    local names = {}
+    for name in pairs(docs) do names[#names + 1] = name end
+    for _, name in ipairs(names) do
+        docs[name]:Close()
+        docs[name] = ctx:LoadDocument("engine/ui/hud/" .. name .. ".rml")
+        if docs[name] then
+            if wanted[name] and shown(docs[name]) then docs[name]:Show() else docs[name]:Hide() end
+        else print("scriptui: reload failed for ui/hud/" .. name .. ".rml") end
+    end
+end
+
 -- a new match: forget the previous game's documents and values
 function scriptui._reset()
     for _, d in pairs(docs) do d:Close() end

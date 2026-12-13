@@ -1,0 +1,13 @@
+studio-web typecheck OK
+# tests 75
+# pass 75
+# fail 0
+# tests 30
+# pass 30
+# fail 0
+AIVERSE_ROOT matches engine.lock.json (37 files)
+built build/plugin/main.js from 34 engine files at 1e987fe19780
+# tests 3
+# pass 3
+# fail 0
+Studio plugin manager accepts HumanCreator-0.1.0.zip: kind plugin, 2 files, Studio >=4.1.0 <5.0.0

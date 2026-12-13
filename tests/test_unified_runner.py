@@ -60,14 +60,61 @@ class UnifiedRunnerTests(unittest.TestCase):
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
         )
 
-    def test_local_mac_missing_kingston_stops_before_tools(self):
+    def local_mac_extras(self, **extra):
+        # No real volume: empty BUILD_VOLUME, an empty config home and an empty volumes root.
+        (self.root / "config").mkdir(exist_ok=True)
+        (self.root / "volumes").mkdir(exist_ok=True)
+        env = {"GITHUB_ACTIONS": "", "BUILD_VOLUME": "",
+               "XDG_CONFIG_HOME": str(self.root / "config"),
+               "AIVERSE_VOLUMES_ROOT": str(self.root / "volumes")}
+        env.update(extra)
+        return env
+
+    def test_local_mac_missing_build_volume_stops_before_tools(self):
         self.write_tool("uname", "#!/usr/bin/env bash\necho Darwin\n")
         self.write_tool("mount", "#!/usr/bin/env bash\nexit 0\n")
-        result = self.invoke("--quick", extras={"GITHUB_ACTIONS": ""})
+        result = self.invoke("--quick", extras=self.local_mac_extras())
         self.assertEqual(result.returncode, 2, result.stdout)
-        self.assertIn("KINGSTON is not mounted and writable", result.stdout)
+        self.assertIn("Build volume is not mounted and writable", result.stdout)
         self.assertNotIn("FAKE_CMAKE_ARGS", result.stdout)
         self.assertNotIn("FAKE_CTEST_ARGS", result.stdout)
+
+    def test_local_mac_unmounted_build_volume_directory_is_rejected(self):
+        # A leftover directory with AIVERSE-builds/ that is not a mount point is not the external disk.
+        self.write_tool("uname", "#!/usr/bin/env bash\necho Darwin\n")
+        self.write_tool("mount", "#!/usr/bin/env bash\nexit 0\n")
+        (self.root / "volumes" / "Disk" / "AIVERSE-builds").mkdir(parents=True)
+        result = self.invoke("--quick", extras=self.local_mac_extras())
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("Build volume is not mounted and writable", result.stdout)
+        self.assertNotIn("FAKE_CMAKE_ARGS", result.stdout)
+
+    def test_local_mac_detects_single_mounted_build_volume(self):
+        volume = self.root / "volumes" / "Disk"
+        (volume / "AIVERSE-builds").mkdir(parents=True)
+        self.write_tool("uname", "#!/usr/bin/env bash\necho Darwin\n")
+        self.write_tool("mount", f"#!/usr/bin/env bash\necho '/dev/disk9 on {volume} (apfs)'\n")
+        build = volume / "AIVERSE-builds" / "fixture"
+        build.mkdir()
+        (build / "CMakeCache.txt").write_text("CMAKE_BUILD_TYPE:STRING=Debug\nAIVERSE_BUILD_TESTS:BOOL=ON\n")
+        env = dict(os.environ)
+        env["PATH"] = str(self.bin_dir) + os.pathsep + env.get("PATH", "")
+        env.update({"FAKE_CTEST_EXIT": "0", "FAKE_BUILD_FAIL": "0"})
+        env.update(self.local_mac_extras())
+        result = subprocess.run(
+            ["bash", str(self.root / "run-tests.sh"), "--build-dir", str(build), "--quick", "--no-build"],
+            cwd=self.root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("PASS ctest", result.stdout)
+
+    def test_local_mac_build_dir_outside_volume_is_rejected(self):
+        volume = self.root / "volumes" / "Disk"
+        (volume / "AIVERSE-builds").mkdir(parents=True)
+        self.write_tool("uname", "#!/usr/bin/env bash\necho Darwin\n")
+        self.write_tool("mount", f"#!/usr/bin/env bash\necho '/dev/disk9 on {volume} (apfs)'\n")
+        result = self.invoke("--quick", "--no-build", extras=self.local_mac_extras())
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("must be on the build volume", result.stdout)
 
     def test_bash_syntax(self):
         subprocess.run(["bash", "-n", str(self.root / "run-tests.sh")], check=True)

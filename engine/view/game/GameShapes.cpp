@@ -57,7 +57,7 @@ std::vector<std::pair<std::string, std::unique_ptr<Model>>> buildRtsShapeModels(
         b.color(cream).cone({0.95f, 0.66f, 0.18f}, 0.04f, 0.14f, 5).cone({0.95f, 0.66f, -0.18f}, 0.04f, 0.14f, 5)
                       .cone({1.13f, 0.66f, 0}, 0.04f, 0.14f, 5).cone({0.77f, 0.66f, 0}, 0.04f, 0.14f, 5); });
 
-    // dungeon creatures (Dungeon Keeper-like games): imp, goblin, mage, troll, bat
+    // dungeon creatures : imp, goblin, mage, troll, bat
     add("imp", "body", true, [&](MeshBuilder& b) { b.transform(mat4::scale({1, 0.75f, 1})).sphere({0, 0.26f, 0}, 0.2f, 6, 10); b.transform(mat4{}); });
     add("imp", "head", false, [&](MeshBuilder& b) {
         const uint32_t hide = rgba(176, 92, 70);

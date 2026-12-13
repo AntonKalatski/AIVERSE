@@ -24,4 +24,4 @@ Initial Studio check run 45360664987 was cancelled after the fixes push. Run 453
 
 ## Next
 
-Wait for actual CI results (do not treat pending as PASS). Fix compiler/test failures from logs. On macOS run tools/studio/verify_mac.sh using KINGSTON, including native UI/Metal and history workflows. No main merge.
+Wait for actual CI results (do not treat pending as PASS). Fix compiler/test failures from logs. On macOS run tools/studio/verify_mac.sh using BUILD_VOLUME, including native UI/Metal and history workflows. No main merge.

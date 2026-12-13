@@ -3,7 +3,7 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/native",
+    "$BUILD_VOLUME/AIVERSE-builds/feature-gate-qa/3929953e2bc9-20261124T074254Z-5856/native",
     "--config",
     "Debug",
     "--no-tests=error",
@@ -13,5 +13,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/feature-gate-mac-v10-be64591b1087-ctest-focused.log.txt",
-  "sha256": "c1e4655bdc66e4242e7c3afae1940413bec44cbba1ffe2a816a3988c091092fc"
+  "sha256": "46cf43c5025500bac9a896d62d87079c7979d7740e872460c304731f6f2004da"
 }

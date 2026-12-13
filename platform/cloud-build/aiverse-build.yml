@@ -1,0 +1,34 @@
+# AIVERSE cloud build (docs/cloud-build.md). Studio's "Build in the cloud" button puts this file into the game
+# repository as .github/workflows/aiverse-build.yml and starts it; it runs on this repository's GitHub Actions
+# minutes (free on public repositories) or on your own runners. Signing secrets: Studio → Build → Cloud build →
+# Signing, or the list at the top of the engine's .github/workflows/game-build.yml.
+name: AIVERSE build
+run-name: AIVERSE build ${{ inputs.platforms || github.ref_name }} ${{ inputs.request-id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms: { description: 'windows, linux, android, macos, ios, web or all', default: all }
+      config: { description: Release or Debug, default: Release }
+      engine-ref: { description: 'Engine tag or commit (empty = the version in the .aiverse file)', default: '' }
+      protect: { description: Protected build, type: boolean, default: false }
+      testflight: { description: 'iOS: upload to TestFlight', type: boolean, default: false }
+      request-id: { description: Set by Studio to find its run, default: '' }
+  push:
+    tags: ['v*']   # a tag "v1.2.3" builds every platform and attaches them to a GitHub Release
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: chromealex/AIVERSE/.github/workflows/game-build.yml@__ENGINE_REF__
+    with:
+      platforms: ${{ inputs.platforms || 'all' }}
+      config: ${{ inputs.config || 'Release' }}
+      engine-ref: ${{ inputs.engine-ref }}
+      protect: ${{ inputs.protect || false }}
+      testflight: ${{ inputs.testflight || false }}
+      project-path: __PROJECT_PATH__
+      runners: '__RUNNERS__'
+    secrets: inherit

@@ -21,7 +21,7 @@ const char* kDrivingRules = R"J({
   }
 })J";
 
-void enterKey(Simulation& sim, uint8_t p) { Command c; c.player = p; c.type = game::kCmdTopDownEnter; sim.submit(c); }
+void enterKey(Simulation& sim, uint8_t p) { Command c; c.player = p; c.type = game::kCmdDirectControlEnter; sim.submit(c); }
 game::Driving& drv(Simulation& sim) { return *mod(sim).driving(); }
 Entity firstOf(Simulation& sim, const char* id) {
     Entity out = kNullEntity;
@@ -50,15 +50,15 @@ TEST(driving_rules_parse_and_errors) {
     CHECK(fails(R"({"metersPerCell": 0, "vehicles": {"sedan": {}}})", "metersPerCell: must be positive"));
     // the block needs a hero to drive
     bool threw = false;
-    try { makeSimJson(R"({"driving": {"vehicles": {"u": {}}}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 0}}}})", topDownMap("")); }
+    try { makeSimJson(R"({"driving": {"vehicles": {"u": {}}}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 0}}}})", directControlMap("")); }
     catch (const std::exception& e) { threw = std::string(e.what()).find("needs the 'topDown' block") != std::string::npos; }
     CHECK(threw);
 }
 
 TEST(driving_enter_drive_crash_into_a_wall_and_get_out) {
-    auto sim = makeSimJson(kDrivingRules, topDownMap(kDriveStart));
+    auto sim = makeSimJson(kDrivingRules, directControlMap(kDriveStart));
     auto& w = sim->world();
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
     CHECK(hero.valid() && car.valid() && drv(*sim).active() && drv(*sim).car(*sim, car) && !drv(*sim).isDriving(*sim, hero));
     CHECK(w.get<game::Unit>(car).flags & game::kUnitPossessed);
     // a parked car stays where it is
@@ -99,7 +99,7 @@ TEST(driving_enter_drive_crash_into_a_wall_and_get_out) {
 }
 
 TEST(driving_steering_turns_the_way_the_screen_shows) {
-    auto sim = makeSimJson(kDrivingRules, topDownMap(kDriveStart, false));
+    auto sim = makeSimJson(kDrivingRules, directControlMap(kDriveStart, false));
     Entity car = firstOf(*sim, "sedan");
     enterKey(*sim, 1);
     run(*sim, 0.3);
@@ -113,7 +113,7 @@ TEST(driving_steering_turns_the_way_the_screen_shows) {
 }
 
 TEST(driving_runs_people_over_and_shoves_parked_cars) {
-    auto sim = makeSimJson(kDrivingRules, topDownMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
+    auto sim = makeSimJson(kDrivingRules, directControlMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
         {"type":"ped","owner":2,"pos":[11.5,8.5]},{"type":"sedan","owner":0,"pos":[20.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})", false));
     auto& w = sim->world();
     Entity car = firstOf(*sim, "sedan"), ped = firstOf(*sim, "ped");
@@ -134,7 +134,7 @@ TEST(driving_runs_people_over_and_shoves_parked_cars) {
 
 TEST(driving_immobile_units_are_solid) {
     // a dummy (speed 0) on the road: the car stops against it instead of pushing it or running it over
-    auto sim = makeSimJson(kDrivingRules, topDownMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
+    auto sim = makeSimJson(kDrivingRules, directControlMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
         {"type":"dummy","owner":2,"pos":[10.5,8.5]})", false));
     Entity car = firstOf(*sim, "sedan"), post = firstOf(*sim, "dummy");
     const Vec3 at = tdPos(*sim, post);
@@ -148,8 +148,8 @@ TEST(driving_immobile_units_are_solid) {
 }
 
 TEST(driving_autopilot_drives_a_car_nobody_sits_in) {
-    auto sim = makeSimJson(kDrivingRules, topDownMap(kDriveStart, false));
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
+    auto sim = makeSimJson(kDrivingRules, directControlMap(kDriveStart, false));
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
     run(*sim, 0.5);
     const Vec3 parked = tdPos(*sim, car);
     aiverse::lib::mechanics::VehicleInput in;
@@ -161,7 +161,7 @@ TEST(driving_autopilot_drives_a_car_nobody_sits_in) {
     CHECK(tdPos(*sim, car).x > parked.x + Fixed::fromInt(1) && drv(*sim).speed(*sim, car) > Fixed::fromInt(3));
     // saved and restored with the autopilot on: both copies drive on identically
     std::string save = sim->serialize();
-    auto copy = makeSimJson(kDrivingRules, topDownMap(kDriveStart, false));
+    auto copy = makeSimJson(kDrivingRules, directControlMap(kDriveStart, false));
     std::string err;
     CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum());
     run(*sim, 1.0); run(*copy, 1.0);
@@ -180,13 +180,13 @@ TEST(driving_decks_tunnel_through_a_wall_and_bridge_over_a_parked_car) {
     // the map has a wall at x = 12; a tunnel crosses it
     const std::string cars = kDriveStart;
     auto withDecks = [&](const std::string& entities, const char* decks, bool wall) {
-        std::string map = topDownMap(entities, wall);
+        std::string map = directControlMap(entities, wall);
         map.pop_back();
         return map + ",\"decks\":" + decks + "}";
     };
     const char* tunnel = R"([{"id":"tunnel","width":1.2,"path":[[9.5,8.5,0],[11.5,8.5,-4],[13.5,8.5,-4],[15.5,8.5,0]]}])";
     {
-        auto blocked = makeSimJson(kDrivingRules, topDownMap(cars));
+        auto blocked = makeSimJson(kDrivingRules, directControlMap(cars));
         Entity car = firstOf(*blocked, "sedan");
         CHECK(drv(*blocked).setAutopilot(*blocked, car, go));
         run(*blocked, 6.0);
@@ -194,7 +194,7 @@ TEST(driving_decks_tunnel_through_a_wall_and_bridge_over_a_parked_car) {
     }
     auto sim = makeSimJson(kDrivingRules, withDecks(cars, tunnel, true));
     auto& d = drv(*sim);
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
     CHECK(d.deckIndex(*sim, "tunnel") == 0 && d.deckIndex(*sim, "nope") == -1 && d.deckOf(*sim, car) == -1);
     CHECK(d.setAutopilot(*sim, car, go));
     bool inside = false, low = false;
@@ -270,13 +270,13 @@ TEST(driving_decks_tunnel_through_a_wall_and_bridge_over_a_parked_car) {
 }
 
 TEST(driving_locked_cars_stay_shut) {
-    auto sim = makeSimJson(kDrivingRules, topDownMap(kDriveStart));
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
+    auto sim = makeSimJson(kDrivingRules, directControlMap(kDriveStart));
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
     run(*sim, 0.2);
     CHECK(drv(*sim).enterTarget(*sim, hero) == car && !drv(*sim).locked(*sim, car));
     CHECK(drv(*sim).setLocked(*sim, car, true) && !drv(*sim).setLocked(*sim, hero, true) && drv(*sim).locked(*sim, car));
     std::string save = sim->serialize(), err;
-    auto copy = makeSimJson(kDrivingRules, topDownMap(kDriveStart));
+    auto copy = makeSimJson(kDrivingRules, directControlMap(kDriveStart));
     CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum() && drv(*copy).locked(*copy, firstOf(*copy, "sedan")));
     enterKey(*sim, 1);
     run(*sim, 0.3);
@@ -288,9 +288,9 @@ TEST(driving_locked_cars_stay_shut) {
 }
 
 TEST(driving_wreck_throws_the_driver_out) {
-    auto sim = makeSimJson(kDrivingRules, topDownMap(kDriveStart));
+    auto sim = makeSimJson(kDrivingRules, directControlMap(kDriveStart));
     auto& w = sim->world();
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1), car = firstOf(*sim, "sedan");
     enterKey(*sim, 1);
     run(*sim, 0.3);
     CHECK(drv(*sim).isDriving(*sim, hero));
@@ -302,7 +302,7 @@ TEST(driving_wreck_throws_the_driver_out) {
 }
 
 TEST(driving_determinism_save_and_rollback) {
-    const std::string map = topDownMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
+    const std::string map = directControlMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
         {"type":"ped","owner":2,"pos":[9.5,8.7]},{"type":"sedan","owner":0,"pos":[8.5,4.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})");
     auto play = [&](Simulation& sim, std::vector<uint64_t>* sums) {
         enterKey(sim, 1);
@@ -340,11 +340,11 @@ TEST(driving_determinism_save_and_rollback) {
 }
 
 TEST(driving_games_without_the_block_are_untouched) {
-    auto sim = makeSimJson(kTopDownRules, topDownMap(R"({"type":"drone","owner":1,"pos":[6.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
+    auto sim = makeSimJson(kDirectControlRules, directControlMap(R"({"type":"drone","owner":1,"pos":[6.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
     CHECK(mod(*sim).driving() && !mod(*sim).driving()->active() && !mod(*sim).driving()->decks(*sim));
     enterKey(*sim, 1);   // ignored
     run(*sim, 0.2);
-    CHECK(sim->world().alive(mod(*sim).topDown()->heroOf(*sim, 1)));
+    CHECK(sim->world().alive(mod(*sim).directControl()->heroOf(*sim, 1)));
 }
 
 TEST(driving_steer_procedural_turns_front_wheels) {
@@ -426,7 +426,7 @@ TEST(driving_race_shared_format_bots_finish_and_restore) {
 TEST(driving_race_seats_the_hero_and_holds_the_doors) {
     auto sim = makeSimJson(kRaceRules, raceMap(false));
     sim->step();
-    const Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    const Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     const vehicles::VehicleDrive* car = drv(*sim).carOf(*sim, hero);
     CHECK(car != nullptr);
     enterKey(*sim, 1); sim->step();

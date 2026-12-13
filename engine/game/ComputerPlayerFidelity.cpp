@@ -1,5 +1,5 @@
 // Computer player for foundations and traps (Fidelity.cpp): keeps a few concrete cells paved ahead of the
-// next building (Dune II) and sets traps at the front of the base. Like the rest of the AI it only submits
+// next building and sets traps at the front of the base. Like the rest of the AI it only submits
 // Commands; where things go is decided by findAutoSpot (GameCore::spotScoreFidelity).
 #include "ComputerPlayer.h"
 #include <algorithm>

@@ -15,15 +15,20 @@ namespace strata { struct ModelAsset; struct CookRecord; struct PortableCompactB
     struct GpuSceneInstance; struct GpuPassConfig; struct GpuSelectionSubmission;
     struct GpuSelectionReadback; class GpuClusterCulling; class StrataSpatialAdaptive; class StrataSpatialBatchMask; class StrataSpatialBatchCalibration; class StrataSceneMetalProbes; struct MetalFrameCostKey; class MetalFrameCostPolicy; struct SpatialParityReport;
     class PortableSource;
+    class ResidentViewPacketPool;
     struct PortableLodHistory;
     struct RenderCandidate; enum class RenderPass : uint8_t; }
 class Renderer3D;
 class LumaMixedCasterRoster;
+class SunVsmEnvelopeBuilder;
 // Static presentation geometry, never collision or simulation objects. HLOD proxies merge
 // compatible materials and use bounded-error cluster simplification. Sources stay available.
 class GeometryScene {
 public:
     struct Stats { uint32_t instances=0, groups=0, proxies=0, submitted=0, surfaceProxiesSubmitted=0;
+        size_t sunVsmStreamingDemandRecords=0,sunVsmStreamingDemandTests=0;
+        uint64_t sunVsmDiskReferenceBytes=0; // retained existing CPU index capacity
+        uint32_t sunVsmOriginalInstances=0; // original source capture attempts, not GPU acceptance
         uint32_t strataSources=0, strataPrimitives=0, strataSkippedSources=0,
                  strataSkippedPrimitives=0, strataFailures=0;
         uint64_t strataNodes=0, strataMeshlets=0, strataIndexBytes=0;
@@ -210,6 +215,41 @@ public:
     // Exact one-primitive resident sources for generated immutable geometry.
     // Read-only proof; no STRATA/HLOD/proxy or dropped-model substitution.
     bool completeRigidAoSources(size_t expected)const;
+    // Exact resident original model owners only; portable STRATA may use
+    // its original resident source independent of the selected camera cut.
+    // No HLOD, surface proxy, GPU-only frontier or legacy geometry clusters.
+    // Caller supplies complete other domains
+    // and source lifetime/revision proof. No draws or allocations here.
+    bool appendSunVsmResidentBounds(SunVsmEnvelopeBuilder& envelope,size_t expectedInstances)const;
+    // Checked secondary benchmark lane: re-enumerate original resident
+    // sources and submit original colour geometry once. No per-camera
+    // STRATA alias rebuild, streaming mutation or borrowed compact indices.
+    // Reuse only owner-prepared, revision-current rigid CPU transforms.
+    bool submitCheckedSunVsmReplay(Renderer3D&,size_t expectedInstances)const;
+    // Explicit native experiment: attempt exact resident packets per
+    // instance, otherwise submit the original once. Never reuse primary
+    // alias storage. Finish after all post/replay consumers are complete.
+    using SunVsmResidentSelection=render::SunVsmResidentSelection;
+    struct SunVsmResidentReplayStats {
+        size_t coarsePackets=0,exactPackets=0,originalFallbacks=0,coarseRefusals=0;
+        size_t poolExhaustedInstances=0; // packet capacity, not logical record budget
+        uint64_t coarseOriginalTriangles=0,coarseSelectedTriangles=0;
+    };
+    // Per-call explicit diagnostic policy, no stored production setting.
+    // Prefer coarse only for a complete certified current resident cut
+    // with strictly fewer triangles; otherwise try exact, then original.
+    // The error threshold is in camera pixels, finite in (0, 64].
+    bool submitCheckedSunVsmResidentReplay(Renderer3D&,size_t expectedInstances,uint64_t view,
+        SunVsmResidentSelection selection=SunVsmResidentSelection::ExactOnly,float errorPixels=1.f);
+    SunVsmResidentReplayStats sunVsmResidentReplayStats()const noexcept{return sunVsmResidentReplayStats_;}
+    // Native diagnostic only; lower the existing bounded pool before it is
+    // created. Never replace a live pool or change an outstanding ticket.
+    bool setSunVsmResidentPacketLimit(size_t maxPackets)noexcept;
+    // Explicit host boundary after all render/post/replay readers. Keeps
+    // the primary atlas publication alive; no replay before beginScene.
+    bool finishCheckedSunVsmResidentReplay(Renderer3D&);
+    size_t pendingCheckedSunVsmResidentPackets()const noexcept;
+    size_t pendingCheckedSunVsmResidentRecords()const noexcept;
     void setRuntimeOptions(bool hlod,bool geometry,bool surfaces,bool cache) { hlod_=hlod;geometryEnabled_=geometry;surfacesEnabled_=surfaces;cacheEnabled_=cache; }
     // Opt-in staging only: prepare auxiliary CPU Strata assets at load time,
     // but keep the existing GeometryScene/Renderer3D draw path authoritative.
@@ -237,6 +277,8 @@ public:
     // is pooled when supported, dedicated on GLES3. Default OFF.
     // Scene must be reloaded after changing this option.
     void setStrataPortableRenderingEnabled(bool on) { strataPortableRenderingEnabled_=on; }
+    // Opt-in before load; no extra GPU allocation or CPU geometry retention.
+    void setSunVsmStrataLeafSelectionEnabled(bool on){sunVsmStrataLeafSelectionEnabled_=on;}
     // strata.select auto: "<model>: strata|lod (<reason>)" per source of the last load.
     const std::vector<std::string>& strataSelectDecisions() const { return strataSelectDecisions_; }
     bool strataPortableRenderingEnabled() const { return strataPortableRenderingEnabled_; }
@@ -540,7 +582,8 @@ private:
         // Instance "strata": 1 force STRATA, -1 force the LOD path, 0 auto (the
         // per-model decision). strataRoute: this instance draws through STRATA.
         int8_t strataForce=0; bool strataRoute=true; std::string id;
-        uint64_t macroReceiverId=0; };
+        uint64_t macroReceiverId=0;
+        uint64_t cacheGeometryRevision=0,cacheMaterialRevision=0; };
     struct Group {
         std::vector<size_t> instances;
         int left=-1,right=-1;
@@ -582,6 +625,11 @@ private:
     // Sources live until scene shutdown; aliases live until the following
     // draw epoch, after Renderer3D has consumed all ModelDraw pointers.
     std::map<const Model*, std::shared_ptr<strata::PortableSource>> strataPortableSources_;
+    std::shared_ptr<strata::ResidentViewPacketPool> sunVsmResidentPacketPool_;
+    std::vector<uint64_t> sunVsmResidentTickets_;
+    Renderer3D* sunVsmResidentRenderer_=nullptr; // identity, explicit finish required
+    SunVsmResidentReplayStats sunVsmResidentReplayStats_{}; // last explicit replay call only
+    size_t sunVsmResidentPacketLimit_=0; // zero uses the canonical default
     // Reservation tokens are released AFTER GPU sidecars are destroyed.
     std::map<const Model*,uint64_t> strataGlobalIndexLeases_;
     std::map<const Instance*, std::unique_ptr<Model>> strataPortableDrawModels_;
@@ -620,6 +668,7 @@ private:
     // Planar water reflections: true = finest frontier (safe default);
     // false = reuse the main-camera frontier (mirror sees similar distances).
     bool strataReflectionFinest_=true;
+    bool sunVsmStrataLeafSelectionEnabled_=false;
     bool strataMergeClusters_=false; // scene "strata" block turns it on
     // Sun shadow pass error tolerance multiplier (the shadow map covers the
     // whole map; per-branch detail there forces the finest frontier).

@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr124-current-studio-8511
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr124-current-studio-8511
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr124-current-studio-8511
+Test project $BUILD_VOLUME/AIVERSE-builds/pr124-current-studio-8511
       Start 205: world_processes_inspector_test
  1/11 Test #205: world_processes_inspector_test .........   Passed    0.28 sec
       Start 206: world_processes_authoring_test
@@ -32,8 +32,8 @@ PHYSIS            =   0.44 sec*proc (1 test)
 WorldProcesses    =   3.06 sec*proc (1 test)
 
 Total Test time (real) =  28.09 sec
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr124-current-mac-8511
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr124-current-mac-8511
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr124-current-mac-8511
+Test project $BUILD_VOLUME/AIVERSE-builds/pr124-current-mac-8511
     Start 163: library_noise
 1/1 Test #163: library_noise ....................   Passed    0.43 sec
 

@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build",
+    "$BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build",
     "-R",
     "^macro_(material|scene|renderer_materials(_pooled)?_metal)$",
     "-V"
   ],
   "exit_code": 0,
   "log": "docs/evidence/macro-graph-paired-metal-demo-20261202.log.txt",
-  "sha256": "6e435e3ccf9af989f91478a46b4d83fab17e5641e35df7d0faebf92d827b7355"
+  "sha256": "cc1d4dc05a28760a35698c54153fd957a7f5dd967045cc2269bfa6dba6ac5c14"
 }

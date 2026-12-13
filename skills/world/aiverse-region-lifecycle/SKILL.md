@@ -93,7 +93,7 @@ for the pre-tick `requestRegionMoveByStableId` admission boundary.
 
 `region_dirty_queue_test` and `actor_region_lifecycle_test` contain
 authored regression assertions for the API but have not been executed
-on the required Mac/KINGSTON checkout.
+on the required Mac/BUILD_VOLUME checkout.
 
 ## W1.16 report only real cell crossings
 
@@ -127,7 +127,7 @@ Keep the old full tracked-pool reconciliation until every
 direct field writer has been covered and tests demonstrate
 save/replay/COW parity. The extended
 `actor_region_lifecycle_test` source checks boundary-only
-coalescing and rollback; **it has not run on Mac/KINGSTON**.
+coalescing and rollback; **it has not run on Mac/BUILD_VOLUME**.
 
 ## W1.17 complete grouped dirty mark preflight
 
@@ -190,7 +190,7 @@ byte layout remains identical. The
 to guard this contract.
 
 A hosted runner is not the owner's writable
-`/Volumes/KINGSTON` Mac installation. Real acceptance must
+`$BUILD_VOLUME` Mac installation. Real acceptance must
 also reconcile current main, run the merged-tree quick suite
 and record exact platform and build SHAs.
 
@@ -204,7 +204,7 @@ Relevant source targets include `region_entity_ledger_test`,
 but not executed** during W1 stages 01–14 from this environment.
 
 Compile and run on the owner's macOS worktree with build outputs on
-`/Volumes/KINGSTON/AIVERSE-builds/...`, then the merged-tree
+`$BUILD_VOLUME/AIVERSE-builds/...`, then the merged-tree
 `./run-tests.sh --quick` before proposing merge into main.
 Report exact test results, failures, branch/commit and limitations.
 Every completed stage requires its own handoff document with changed

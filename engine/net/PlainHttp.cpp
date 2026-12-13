@@ -65,10 +65,12 @@ bool dechunk(const std::string& body, std::string& out) {
     for (;;) {
         const size_t e = body.find("\r\n", pos);
         if (e == std::string::npos) return false;
+        if (e == pos || !std::isxdigit(uint8_t(body[pos]))) return false;   // strtoul would accept "-1", " 1" or ""
         const size_t n = size_t(std::strtoul(body.substr(pos, e - pos).c_str(), nullptr, 16));
         pos = e + 2;
         if (n == 0) return true;
-        if (pos + n + 2 > body.size()) return false;
+        // Compare against what is left: a size near 2^64 (64-bit unsigned long) would wrap pos + n + 2.
+        if (n > body.size() - pos || body.size() - pos - n < 2) return false;
         out.append(body, pos, n);
         pos += n + 2;
     }

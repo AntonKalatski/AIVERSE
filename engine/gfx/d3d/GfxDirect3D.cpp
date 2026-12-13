@@ -223,6 +223,7 @@ public:
     }
     void destroyShader(ShaderHandle h) override {shaders.erase(h.id);}
     PipelineHandle createPipeline(const PipelineDesc& d) override {
+        if (d.depthAlwaysWrite) { error="depth atlas overwrite unsupported"; return {}; }
         auto shader=shaders.find(d.shader.id);
         if(shader==shaders.end() || d.attrCount<1 || d.attrCount>8 || !d.stride || d.stride>2048 ||
            d.colorFormat!=PixelFormat::RGBA8 || d.colorAttachmentCount!=1 || d.sampleCount!=1 ||

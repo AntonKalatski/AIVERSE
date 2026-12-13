@@ -9,7 +9,7 @@
 
 namespace aiverse::lib::worldprocess {
 struct PlanetTerrainCorner {
-    int canonical=-1; // body-local CubeSphere corner ID
+    int canonical=-1; // body-local spatial::CubeSphere corner ID
     std::array<int,3> aliases{{-1,-1,-1}};
     int aliasCount=0;
     int16_t beforeHeight16=0; // exact Surface corner units (1/16 metre)
@@ -25,7 +25,7 @@ struct PlanetTerrainFootprint {
 };
 
 // Requires an already-built canonical Surface snapshot. Aliases are resolved
-// by CubeSphere, not by floating-point positions or world-space proximity.
+// by spatial::CubeSphere, not by floating-point positions or world-space proximity.
 // Reject inconsistent seam heights rather than silently choosing an authority.
 inline std::optional<PlanetTerrainFootprint> planetTerrainFootprint(
         const game::Surface& surface,int body,int cell){

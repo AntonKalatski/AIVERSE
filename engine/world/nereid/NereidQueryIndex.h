@@ -1,6 +1,6 @@
 // AIVERSE NEREID stage 4 -- transient, deterministic X/Z water broadphase.
 // Construct per read phase / simulation tick. Never persist this derived index.
-// This header depends on the generic NEREID ECS policy, not on any game genre.
+// This header depends on the generic NEREID ECS policy, not on any game.
 #pragma once
 #include "NereidWaterSystems.h"
 #include "engine/spatial/Bvh.h"

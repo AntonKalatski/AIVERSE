@@ -1,7 +1,7 @@
 {
   "source_sha": "4d6f08f19eeba81d52c1d69d7ea81db54cc8fea1",
   "checkout_sha": "4973556a9943deda8b466336c602bf8baf939e89",
-  "binary": "KINGSTON task cache/aiversemcp",
+  "binary": "BUILD_VOLUME task cache/aiversemcp",
   "transport": "stdio JSON-RPC, --no-editor --port 0 --engine /private/tmp/aiverse-issue223",
   "process_result": "23981 exit 0",
   "cases": [

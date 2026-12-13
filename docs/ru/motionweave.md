@@ -211,7 +211,7 @@ Host rendering, audio/VFX and host-owned gameplay motor
 после проецирования всех входов и необязательной настройки бюджета view.
 
 Исходный адаптер событий FPS вынесен из библиотеки анимации
-в `modules/fps/view/FpsAnimationEvents.h`.
+в `engine/actor/view/FpsAnimationEvents.h`.
 Общий `"engine/animation/AnimationActionEdges.h"` теперь
 обрабатывает только непрозрачные именованные счётчики и переходы булевых состояний, без
 семантики FPS/RTS или типов действий. `playAnimationSlot` находится рядом с

@@ -66,6 +66,7 @@ public:
             s.hasPointer=item.has("x")||item.has("y");
             if(s.hasPointer&&(!item["x"].isNumber()||!item["y"].isNumber()))throw std::invalid_argument("Invalid panel pointer");
             s.x=number("x",0);s.y=number("y",0);s.wheel=number("wheel",0);s.seconds=number("seconds",0);
+            s.pressure=number("pressure",-1);
             const auto& keys=item["keys"];
             if(item.has("keys")&&(!keys.isArray()||keys.size()>32))throw std::invalid_argument("Invalid panel input keys");
             for(const auto& key:keys.items()){
@@ -109,6 +110,10 @@ public:
             return result;
         }
         result.set("events",eventsJson(owner.input.apply(samples)));
+        if(p.getBool("widgetSelection")){
+            result.set("selection",Json::string(owner.input.selectionIntent()));
+            owner.input.cancel(); // one-shot owner, no held keys across widgets
+        }
         return result;
     }
     // studio.panelInput.voice: grammar registration and one push-to-talk session at a time through the OS recognizer

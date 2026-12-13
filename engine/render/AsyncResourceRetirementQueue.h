@@ -1,4 +1,4 @@
-// Genre-neutral GPU retirement batches. Each batch has its own ordered
+// Game-independent GPU retirement batches. Each batch has its own ordered
 // completion token: a newer eviction can never be released by an older fence.
 // No polling operation blocks unless the backend lacks async tokens and the
 // explicit synchronous fallback is used.

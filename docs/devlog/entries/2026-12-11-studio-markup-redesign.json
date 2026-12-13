@@ -1,0 +1,62 @@
+{
+  "id": "2026-12-11-studio-markup-redesign",
+  "date": "2026-12-11",
+  "system": "studio",
+  "title": "MARKUP: новый вид, заметка к каждой отметке, зум и живая камера",
+  "summary": "Разметка кадра стала проще и удобнее на телефоне: у каждой отметки своё поле для заметки, замороженный кадр можно приблизить, а камерой — снять новый кадр, не теряя исходный вид игры.",
+  "body": [
+    "Оверлей MARKUP переделан: кадр на весь экран, плавающие панели инструментов, отдельные раскладки для телефона в портретной и альбомной ориентации. У каждой отметки номер и своё поле «что здесь поменять»; заметки попадают в задачу под своими областями, общий комментарий необязателен. Те же номера и заметки есть в окнах Game и Scene в Studio.",
+    "Замороженный кадр приближается колесом или щипком и двигается перетаскиванием; рисовать можно и в приближении, кнопка масштаба возвращает кадр целиком. Кнопка «Камера» включает живую камеру на паузе: можно повернуть вид, снять новый кадр и отметить на нём, а после «Продолжить» камера игры возвращается туда, где была.",
+    "На телефоне MARKUP открывается круглой полупрозрачной кнопкой с карандашом, которая не закрывает верхний интерфейс игры. Перед отправкой из текста убираются и локальные ссылки file://.",
+    "MARKUP остаётся инструментом Debug-сборок: в Release его нет, и навык сборки спрашивает, нужен ли локальный MARKUP или отправка агенту."
+  ],
+  "status": "done",
+  "verified": "Linux: Debug-клиент в демо-проекте, программный Vulkan, окна 1280 × 760, телефон 430 × 900 и 900 × 420 с эмуляцией касаний; заметки, зум, живая камера и возврат камеры проверены на кадрах. Сборка MARKUP на Mac проверена.",
+  "limits": "Щипок на реальном телефоне, Android и Metal для живой камеры пока не проверялись.",
+  "branch": "claude/markup-live-camera",
+  "commit": "d6517e933",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-11-studio-markup-redesign/notes-on-marks.png",
+      "caption": "Три отметки, у каждой своя заметка",
+      "captionEn": "Three marks, each with its own note"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-11-studio-markup-redesign/phone-portrait.png",
+      "caption": "Раскладка для телефона: кадр сверху, заметки списком",
+      "captionEn": "Phone layout: the frame on top, notes listed below"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-11-studio-markup-redesign/live-camera.png",
+      "caption": "Живая камера на паузе: снять новый кадр, вернуться или продолжить",
+      "captionEn": "Live camera while paused: capture a new frame, go back or resume"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-11-studio-markup-redesign/phone-button.png",
+      "caption": "Круглая полупрозрачная кнопка MARKUP на телефоне",
+      "captionEn": "The round translucent MARKUP button on a phone"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-11-studio-markup-redesign/zoom.png",
+      "caption": "Замороженный кадр приближен до 266 %, отметки рисуются поверх",
+      "captionEn": "The frozen frame zoomed to 266 %, marks drawn on top"
+    }
+  ],
+  "links": [
+    {
+      "title": "MARKUP",
+      "href": "docs/markup.md"
+    }
+  ],
+  "author": "markup",
+  "titleEn": "MARKUP: new look, a note on every mark, zoom and live camera",
+  "summaryEn": "Frame markup is simpler and works better on phones: every mark has its own note field, the frozen frame zooms, and the camera can take a new frame without losing the game's own view.",
+  "bodyEn": [
+    "The MARKUP overlay is redesigned: a full-bleed frame, floating tool panels and separate phone layouts for portrait and landscape. Every mark has a number and its own 'what to change here' field; notes go into the task under their regions and the overall comment is optional. Studio's Game and Scene windows show the same numbers and notes.",
+    "The frozen frame zooms with the wheel or a pinch and pans by dragging; you can draw while zoomed, and the zoom chip fits the frame again. The Camera button turns on a live camera while paused: turn the view, capture a new frame and mark it; after Resume the game camera returns to where it was.",
+    "On a phone MARKUP opens from a round translucent button with a pencil that stays clear of the game's top HUD. Local file:// links are now scrubbed from the text before sending.",
+    "MARKUP stays a Debug-build tool: Release builds leave it out, and the build skill asks whether you want local MARKUP or sending to an agent."
+  ],
+  "verifiedEn": "Linux: Debug client in a demo project, software Vulkan, 1280 × 760 windows, 430 × 900 and 900 × 420 phone sizes with touch emulation; notes, zoom, live camera and camera restore checked in frames. The MARKUP build is checked on Mac.",
+  "limitsEn": "Pinch on a real phone, Android and Metal for the live camera are not checked yet."
+}

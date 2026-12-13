@@ -26,7 +26,7 @@ the complete initial log also contains these two warnings. Corrected that record
 
 ## Actual checks on the combined source
 
-All output under `/Volumes/KINGSTON/AIVERSE-builds/perf-inspector-integration` (B),
+All output under `$BUILD_VOLUME/AIVERSE-builds/perf-inspector-integration` (B),
 Debug / AppleClang 17 / Apple M3 Ultra, TMPDIR=$B/tmp.
 
 - `cmake --build $B/debug --target aiverse_editor aiverse_spectrafx_header_smoke aiverse_spectrafx_contract_tests aiverse_spectrafx_retirement_tests aiverse_spectrafx_preview_policy_tests aiverse_vfx_ecs_tests aiverse_vfx_assets_tests aiverse_vfx_ops_tests aiverse_vfx_graph_tests aiverse_vfx_gpu_tests aiverse_vfx_graph_runtime_tests aiverse_vfx_shared_batch_tests aiverse_vfx_cue_scheduler_tests aiverse_vfx_spfx_diagnostics_test aiverse_vfx_metal_smoke aiverse_spectrafx_metal_gpu_test aiverse_spectrafx_metal_billboard_test aiverse_spectrafx_metal_rhi_test aiverse_spectrafx_metal_scene_test --parallel 8` — PASS (`lighting-sync-build.log`). CMake regenerated successfully after combining target blocks.

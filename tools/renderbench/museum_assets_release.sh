@@ -2,7 +2,7 @@
 # Upload the museum's licensed third-party build inputs to the PRIVATE draft release that
 # .github/workflows/museum-windows.yml reads (never committed; the draft is never published).
 #   tools/renderbench/museum_assets_release.sh [metahumans-dir] [weapons-dir]
-# defaults: /Volumes/KINGSTON/AIVERSE-builds/material-showcase/metahumans (decoded by museum_metahumans.py)
+# defaults: $BUILD_VOLUME/AIVERSE-builds/material-showcase/metahumans (decoded by museum_metahumans.py)
 #           demos/museum/assets-incoming (fps_pistol_animations.glb, t77_handgun.glb, akm.glb)
 # Needs gh logged in with write access to the repository. Safe to re-run: assets are replaced.
 # Licences (owner decision 2026-11-30): MetaHuman (c) Epic Games, Inc.; Sketchfab weapons CC BY 4.0.
@@ -10,7 +10,8 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 REPO="${AIVERSE_ASSETS_REPO:-chromealex/AIVERSE}"
 TAG="${AIVERSE_ASSETS_TAG:-museum-assets-2026-11-30}"
-MH="${1:-/Volumes/KINGSTON/AIVERSE-builds/material-showcase/metahumans}"
+. "$SRC/tools/env/build_volume.sh"
+MH="${1:-$(aiverse_build_volume || echo /nonexistent-build-volume)/AIVERSE-builds/material-showcase/metahumans}"
 WP="${2:-$SRC/demos/museum/assets-incoming}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/museum-assets.XXXXXX")"
 FILES=()

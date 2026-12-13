@@ -43,7 +43,7 @@ this package only references their IDs. Music-synced judgement belongs to `rhyth
    72..79 reserved, 72..75 used) in dedicated NativeState keys; feed `cinematicHash` into the checksum and bind
    `sceneLibraryHash(lib)` (scene versions included) in the save envelope; a state saved against another scene
    version is rejected.
-8. Example: `examples/native/libraries/GenreConsumer.cpp` (`libraryCinematicConsumerExample`). Run
+8. Example: `examples/native/libraries/ActionBotsConsumer.cpp` (`libraryCinematicConsumerExample`). Run
    `python3 tools/libraries/catalog.py check`, `generate_gameplay.py --check`, genre tests (`cinematicGameplay`)
    and `native_consumer.py`. Not implied: cutscene editor, camera rigs, lip sync, audio timing, root motion.
 

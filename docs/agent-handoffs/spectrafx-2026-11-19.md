@@ -21,7 +21,7 @@
 ### Commands including pull (macOS)
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -47,7 +47,7 @@ ctest --test-dir build/spectrafx-validation --output-on-failure -R 'fx|particle|
 ### Pull / build commands
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -73,7 +73,7 @@ ctest --test-dir build/spectrafx-validation --output-on-failure -R 'fx|particle|
 ### Pull / verification
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -109,7 +109,7 @@ ctest --test-dir build/spectrafx-validation --output-on-failure -R 'fx|particle|
 ### Commands — always pull branch before testing
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -133,7 +133,7 @@ ctest --test-dir build/spectrafx-validation --output-on-failure -R 'fx|particle|
 - **Next:** implement configurable graph asset interchange (explicit versioned authored data, parser/serializer), and a graph registry dispatching cues to graphs before ParticleSystem; then editor integration and GPU runtime. Only after feature implementation: focused tests, native build and cross-game integration.
 - **Pull-first command:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -156,7 +156,7 @@ git merge origin/main
 ### Pull-first commands
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -176,7 +176,7 @@ git merge origin/main
 
 Pull-first:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -195,7 +195,7 @@ git fetch origin main && git merge origin/main
 - **Next:** add an emitter asset codec and configurable effect-stage rendering backend contract; then authoring/editor integrations. After feature phase, compile/test all headers and verify real host integrations.
 - **Pull commands:**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -215,7 +215,7 @@ git fetch origin main && git merge origin/main
 
 Pull-first:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -280,7 +280,7 @@ git fetch origin main && git merge origin/main
 ### Pull branch (always fetch first)
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -302,7 +302,7 @@ git merge origin/main
 
 Pull newest branch:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -321,7 +321,7 @@ git fetch origin main && git merge origin/main
 
 Pull-first command:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -340,7 +340,7 @@ git fetch origin main && git merge origin/main
 
 Pull-first:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -360,7 +360,7 @@ git fetch origin main && git merge origin/main
 
 Pull-first:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -378,7 +378,7 @@ git fetch origin main && git merge origin/main
 
 Pull-first:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -398,7 +398,7 @@ git fetch origin main && git merge origin/main
 
 Pull latest branch:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -417,7 +417,7 @@ git fetch origin main && git merge origin/main
 
 Pull-first commands:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -475,7 +475,7 @@ git fetch origin main && git merge origin/main
 
 ### Pull newest branch before local work
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -494,7 +494,7 @@ git fetch origin main && git merge origin/main
 
 ### Pull-first
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -522,7 +522,7 @@ git fetch origin main && git merge origin/main
 
 Pull-first:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -551,7 +551,7 @@ git fetch origin main && git merge origin/main
 - **Next** implement opt-in scene/game host frame integration and authored cue-to-GPU asset mappings, scene placement, further GPU effect modules and GPU render-pass integration. After all functional stages, run native build/CTest and GPU/UI validation and fix failures.
 - **Pull before continuation**
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -580,7 +580,7 @@ git fetch origin main && git merge origin/main
 
 ### Pull and sync (macOS)
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -609,7 +609,7 @@ git merge origin/main
 
 Pull:
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -1107,7 +1107,7 @@ git merge origin/main
 
 ## 2026-11-19 — Stage 87: user-confirmed native SpectraFX contract run on Mac Studio
 - **Branch:** `feature/spectrafx-generic-cue-queue` (documentation updated from the user's latest native validation output). Previous stage's CI run 44568834923 was queued at the time of the last poll; do not conflate that with local results.
-- **Actual user-reported environment:** `/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`, macOS Mac Studio, separate AIVERSE SpectraFX validation worktree. This is a user-supplied build/test log, not an independently executed remote runner.
+- **Actual user-reported environment:** `$HOME/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`, macOS Mac Studio, separate AIVERSE SpectraFX validation worktree. This is a user-supplied build/test log, not an independently executed remote runner.
 - **Actual build/test evidence:** `[100%] Built target aiverse_spectrafx_contract_tests`; CTest `Start 110: spectrafx_contract`, `1/1 Test #110: spectrafx_contract ... Passed 0.32 sec`; `100% tests passed, 0 tests failed out of 1`; total elapsed 0.33 s. The extracted log **does not separately show** the compile-smoke target output, Editor/FPS/RTS builds, the existing SpectraFX CTest label suite, Metal GPU shader compilation, editor offscreen preview or frame-lifetime runs, so those remain **not verified by this log**.
 - **Verification status:** PASS for **one** native GPU-free `spectrafx_contract` test, and successful build/link of its binary on the user's Mac. No claim for other targets or graphics.
 - **Next:** run all existing SpectraFX-labeled CTests and build `aiverse_editor`, `aiverse_fps_client`, RTS client and source header smoke from an up-to-date feature ref; collect full configure/build/test logs, repair actual compilation/link errors, and then test Metal GPU paths separately. Keep results and per-stage handoffs factual. Do not merge to main until these checks pass.
@@ -1115,7 +1115,7 @@ git merge origin/main
 
 ## 2026-11-19 — Stage 88: Mac Studio native SpectraFX suite 4/4 passed and RTS client linked
 - **Branch** `feature/spectrafx-generic-cue-queue`. This is a documentation-only checkpoint based on **actual user-supplied native logs**, not a run executed remotely by this agent.
-- **Environment/log path:** `/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation` (macOS, Mac Studio). The supplied terminal excerpt ends with `[100%] Built target aiverse_client` after compiling `apps/client/ClientServices.cpp`, `ClientGamepad.cpp`, `ClientGamepadHost.cpp` and linking `AiverseGame.app/Contents/MacOS/AiverseGame` successfully.
+- **Environment/log path:** `$HOME/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation` (macOS, Mac Studio). The supplied terminal excerpt ends with `[100%] Built target aiverse_client` after compiling `apps/client/ClientServices.cpp`, `ClientGamepad.cpp`, `ClientGamepadHost.cpp` and linking `AiverseGame.app/Contents/MacOS/AiverseGame` successfully.
 - **Actual native tests:** `ctest --test-dir build/spectrafx-validation -L SpectraFX --output-on-failure` yielded **4/4 PASS**, **0 failed**, total real 1.51 sec, aggregate label CPU/process time 1.50 sec. Test names and individual times:
   - `vfx_graph_compiler` — Passed 0.53 s (test #108)
   - `vfx_ecs_presentation` — Passed 0.40 s (test #109)
@@ -1127,7 +1127,7 @@ git merge origin/main
 
 
 ## 2026-11-19 — Stage 89: Mac Studio native editor/FPS/header build succeeded
-- **Branch** `feature/spectrafx-generic-cue-queue`. These are **user-provided** terminal results from the detached worktree at `/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-validation`; no remote agent pretends to have executed the native build.
+- **Branch** `feature/spectrafx-generic-cue-queue`. These are **user-provided** terminal results from the detached worktree at `$HOME/Projects/AIVERSE-spectrafx-validation`; no remote agent pretends to have executed the native build.
 - **Command:** `cmake --build build/spectrafx-validation --parallel 4 --target aiverse_spectrafx_header_smoke aiverse_editor aiverse_fps_client 2>&1 | tee build/spectrafx-validation/spectrafx-hosts.log`.
 - **Actual result:** full command returned to the shell prompt without an error. Target `aiverse_spectrafx_header_smoke` built successfully; full Editor build reached `[100%] Built target aiverse_editor`; FPS reference client reached `[100%] Built target aiverse_fps_client`. Its dependency builds also showed the engine/runtime/fx linked successfully. The earlier separate RTS native client build reached `[100%] Built target aiverse_client`; and `ctest --test-dir build/spectrafx-validation -L SpectraFX --output-on-failure` passed **4/4** (`vfx_graph_compiler`, `vfx_ecs_presentation`, `spectrafx_contract`, `vfx_graph_assets`), 0 failed, 1.51 s total.
 - **Scope proven:** compilation of the public SpectraFX header-smoke translation unit, and build/link of Editor, FPS, RTS host binaries; four GPU-free SpectraFX CTests pass on the user's Mac Studio. These are stronger evidence than prior source-only stages.

@@ -1,4 +1,4 @@
-// TerraWeave: genre-independent canopy appearance policy.
+// TerraWeave: game-independent canopy appearance policy.
 // Presentation-only. Caller owns seasons, climate and authoritative simulation.
 // Integer permille inputs permit deterministic CPU atlas thinning across hosts.
 #pragma once

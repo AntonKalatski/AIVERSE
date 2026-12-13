@@ -17,9 +17,9 @@ Limits: no proof yet of visual elimination of every detached part or art quality
 
 Next when test cycle approved:
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-builds/AIVERSE-building-stage36c
+cd $BUILD_VOLUME/AIVERSE-builds/AIVERSE-building-stage36c
 git pull --ff-only
 git rev-parse HEAD
 bash tools/studio/verify_building_integration_mac.sh "$PWD/all-tests-v2"
 ```
-Reuse external KINGSTON cache; inspect multiple styles, roles, functional roof caps, actual door/roof clearance, attachment geometry, PBR quality and viewport responsiveness. Then full merged-tree gate and live MCP acceptance. Do not mark unrun checks PASS.
+Reuse external BUILD_VOLUME cache; inspect multiple styles, roles, functional roof caps, actual door/roof clearance, attachment geometry, PBR quality and viewport responsiveness. Then full merged-tree gate and live MCP acceptance. Do not mark unrun checks PASS.

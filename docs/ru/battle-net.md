@@ -13,13 +13,13 @@
 | Защищённый транспорт | `engine/net/SecureUdp.*`, `Datagram.h` | шифрованный UDP с рукопожатием, окном защиты от повторов, сменой NAT-адреса, пингом боя |
 | Симулятор мобильной связи | `engine/net/SimNet.*` | потери, пачки потерь, задержка, джиттер, дубликаты, смена адреса, приостановка приложения на виртуальных часах |
 | Устойчивость к потерям | `ReliableChannel::setRedundancy` (`engine/net/Reliable.*`) | повторяет маленькие неподтверждённые сообщения с растущим интервалом |
-| Ввод героя | `engine/net/HeroInput.h` | единый сетевой формат героя: `kCmdHeroInput` = RTS `kCmdTopDown`, `kCmdHeroAbility` = `kCmdTopDownAbility` |
+| Ввод героя | `engine/net/HeroInput.h` | единый сетевой формат героя: `kCmdHeroInput` = RTS `kCmdDirectControl`, `kCmdHeroAbility` = `kCmdDirectControlAbility` |
 | Сглаживание коррекций | `engine/net/Smoothing.h`, `RollbackSession::setRollbackHook` | плавно смешивает rollback-коррекции в отображении |
 | Hosted-бои | `engine/net/server/ServerHosted.cpp`, `BattleProtocol.*` | выделение, рассадка по билету, стартовые данные, консенсус результата, отчёты |
 | Плоскость управления | `engine/net/server/BattleControl.*` | подписанный JSON по TCP: allocate / release / status / reports |
 | Жизненный цикл клиента | `NetClient::suspend / resume / matchPayload / setResultReporter` | фон / передний план, стартовые данные, блоб результата |
 | Инструменты | `apps/battle` (`aiverse_battle`), `aiverse_server --battle-port ...` | ключи, билеты, клиент управления, пинг, headless нагрузочный тест |
-| RTS-бои | `apps/battle/RtsBattle.*` | top-down проект на RtsModule (topdown_arena, extraction, Drone Fall) в нагрузочном стенде |
+| RTS-бои | `apps/battle/UnitBattle.*` | top-down проект на RtsModule (topdown_arena, extraction, Drone Fall) в нагрузочном стенде |
 | Тесты | `tests/net_mobile/battle_tests.cpp` (`aiverse_battle_tests`) | всё перечисленное |
 
 ## Ход одного боя
@@ -95,22 +95,22 @@
 
 Существующий `RollbackSession` (ввод, подтверждённый сервером, предсказание на клиенте, снимки, пересимуляция)
 ведёт бой. Ввод героя передаётся как **залипающее состояние** (`HeroInput.h`). Схема одна: top-down герои
-RTS-модуля (docs/topdown.md) используют зарезервированные движком id, поэтому на ней говорят игры, фильтр команд сервера,
+RTS-модуля (docs/direct-control.md) используют зарезервированные движком id, поэтому на ней говорят игры, фильтр команд сервера,
 нагрузочный тест и инструменты.
 
-- `kCmdHeroInput` (0xF100) = `kCmdTopDown`: `topdown::pack(Input)` в `Command::param`: угол движения в двоичных
+- `kCmdHeroInput` (0xF100) = `kCmdDirectControl`: `direct_control::pack(Input)` в `Command::param`: угол движения в двоичных
   оборотах (0 = +z, 16384 = +x) и величина (в промилле), угол прицела и биты прицеливания / стрельбы. Симуляция хранит его
   до следующего и переквантует по своим правилам (Drone Fall: 45 секторов, полная скорость или ничего).
-  `HeroInputQuantizer` (или клиентский `TopDownControls`) отправляет команду только при изменении квантованного
+  `HeroInputQuantizer` (или клиентский `DirectControls`) отправляет команду только при изменении квантованного
   состояния, как это делает `HandleMovement` в Drone Fall.
 - Когда удалённый игрок ничего не присылает, сессия предсказывает «нет команды». При залипающем состоянии это
   означает «тот же ввод, что и раньше», поэтому удалённые герои продолжают двигаться и стрелять. Ошибка предсказания
   возникает только когда удалённый игрок меняет ввод, и обходится коротким rollback.
-- `kCmdHeroAbility` (0xF101) = `kCmdTopDownAbility`: одно событие кнопки, `topdown::abilityParam(Ability)`: индекс
+- `kCmdHeroAbility` (0xF101) = `kCmdDirectControlAbility`: одно событие кнопки, `direct_control::abilityParam(Ability)`: индекс
   способности (255 = побег), фаза (tap, press, release, cancel), по желанию направление и расстояние стика кнопки;
   `Command::point` для точки курсора / предпросмотра. Голый индекс (клиенты этапа 1) означает tap. `net::kCmdHeroAction`
   сохранён как псевдоним `kCmdHeroAbility`.
-- Симуляция декодирует через `topdown::unpack` / `unpackAbility` и fixed-point `moveVector`, `aimVector`,
+- Симуляция декодирует через `direct_control::unpack` / `unpackAbility` и fixed-point `moveVector`, `aimVector`,
   `directionXZ`. Враждебные битовые шаблоны обрезаются или отклоняются.
 - Hosted-выделения ограничивают матч этими типами (`allowedCommands = {kCmdHeroInput, kCmdHeroAbility}`) и
   `maxCommandsPerTick` на игрока. Всё остальное отбрасывается на сервере и учитывается в отчёте.
@@ -122,17 +122,17 @@ RTS-модуля (docs/topdown.md) используют зарезервиров
   `fn(false)` после пересимуляции, оба раза на одном тике. Прочитайте позиции героев в обоих вызовах и
   передайте разницу в `CorrectionSmoother::correct()`. Рисуйте в интерполированной позиции симуляции плюс
   `offset()` и вызывайте `advance(dtMs)` раз в кадр. Смещение уменьшается вдвое каждые 50 мс. Коррекции
-  больше 4 единиц применяются скачком. Игровой клиент делает это для героев и членов отряда (`TopDownPrediction`,
-  `ClientTopDown.cpp`), а нагрузочный тест — для каждого клиента-бота, сообщая число коррекций и наибольший
+  больше 4 единиц применяются скачком. Игровой клиент делает это для героев и членов отряда (`DirectControlPrediction`,
+  `ClientDirectControl.cpp`), а нагрузочный тест — для каждого клиента-бота, сообщая число коррекций и наибольший
   скачок за кадр между позицией симуляции и отрисованной позицией.
 - Локальное визуальное предсказание: клиент рисует своего героя там, куда его приведёт уже отправленный ввод (задержка ввода
-  плюс отставание интерполяции), только в отрисовке (docs/topdown.md § Network).
+  плюс отставание интерполяции), только в отрисовке (docs/direct-control.md § Network).
 - Рассинхрон: контрольные суммы каждые `checksumInterval` тиков сравниваются на сервере. `Desync` доходит
   до каждого клиента (`NetEvent::Kind::Desync`), а в отчёте `desync = true` и нет консенсуса.
 - Игра должна замораживать состояние исхода, как только `result()` становится ненулевым, как это делает HeroDuel. Тогда блоб
   результата у всех клиентов одинаков, как бы далеко за тик результата они ни предсказали. `RtsModule` делает это для
   каждой RTS-игры: система `outcome` фиксирует первый результат и его блоб (`outcomeBlob()`); см.
-  docs/topdown.md § Outcome.
+  docs/direct-control.md § Outcome.
 
 ### Переподключение, поздний вход и приостановка приложения
 
@@ -221,7 +221,7 @@ aiverse_battle load --matches 50 --players 2 --seconds 30 --profile bad [--suspe
 
 Он запускает один hosted-сервер боёв с N матчами HeroDuel (`apps/battle/HeroDuel.h`, временный
 top-down шутер с героями, снарядами, рывками и снаряжением, говорящий на тех же командах героя) или с
-`--project DIR [--map FILE] [--rules-patch JSON]` N матчей top-down RTS-проекта (`apps/battle/RtsBattle.h`:
+`--project DIR [--map FILE] [--rules-patch JSON]` N матчей top-down RTS-проекта (`apps/battle/UnitBattle.h`:
 симуляции RtsModule, герои под управлением компьютерного пилота, нажатия способностей, замороженный блоб исхода в качестве отчёта). Каждый игрок — клиент-бот
 со своей симуляцией, подключённый по защищённому транспорту через симулированную мобильную сеть, всё
 на виртуальных часах в одном процессе. Он сообщает о завершённых матчах, согласованных результатах, рассинхронах, rollback,

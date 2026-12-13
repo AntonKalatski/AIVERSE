@@ -1,7 +1,7 @@
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.wasm: OK
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.js: OK
-a24b5f4cd503c108f8d8a8e95fc26b2549ad9c872b6faadaf82ea69aa6bea7b1  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.wasm
-ff617ab53ea25cb0e644e63a3235d08e1aca08dea30f99aed07ed2e44af4ae6d  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.js
+$BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.wasm: OK
+$BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.js: OK
+a24b5f4cd503c108f8d8a8e95fc26b2549ad9c872b6faadaf82ea69aa6bea7b1  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.wasm
+ff617ab53ea25cb0e644e63a3235d08e1aca08dea30f99aed07ed2e44af4ae6d  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.js
 check298
 WebGL: CONTEXT_LOST_WEBGL: loseContext: context lost
 AIVERSE WebGL2 context lost; frames suspended
@@ -10,7 +10,7 @@ AIVERSE WebGL2 context restored; rebuilding GPU resources
 [loading] map assets ready in 396.5 ms (5 types)
 [loading] first map frame in 3673.9 ms
 page.waitForFunction: Timeout 360000ms exceeded.
-    at /Volumes/KINGSTON/AIVERSE-builds/aiv292/check298.cjs:32:15 {
+    at $BUILD_VOLUME/AIVERSE-builds/aiv292/check298.cjs:32:15 {
   log: [],
   name: 'TimeoutError'
 }

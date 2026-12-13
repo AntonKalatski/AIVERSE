@@ -101,7 +101,7 @@
   },
   "platforms": {
    "status": "not_run",
-   "note": "Mac Metal renders queued via the KINGSTON build queue; see handoff for what actually ran.",
+   "note": "Mac Metal renders queued via the BUILD_VOLUME build queue; see handoff for what actually ran.",
    "evidence": [
     "docs/handoffs/museum-mh-full-2026-11-30.md"
    ]

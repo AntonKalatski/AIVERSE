@@ -34,7 +34,7 @@ enqueuing actions. Never accept raw network IDs as authorized transfers.
 Do not route account money/store receipts through this World: account
 meta remains a transactional server-side service.
 
-Run `ecs_cross_genre_inventory_test`: RTS store + FPS bag with
+Run `ecs_cross_host_inventory_test`: RTS store + FPS bag with
 identical results, capacity rejection, ordered action IDs, snapshots
 and COW rollback. Extend with mixed gameplay (pickup, loot drop,
 equipment, crafting, shop) and parity with built-in FPS/RTS saves,

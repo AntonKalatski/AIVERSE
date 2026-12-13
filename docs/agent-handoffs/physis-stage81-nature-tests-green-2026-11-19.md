@@ -32,7 +32,7 @@ Results:
 - Build Monitor aggregate PASS in 20.71 seconds, 0 warning
   lines and 0 error lines.
 - Report folder:
-  `/Users/aleksandrfeer/Projects/AIVERSE/build/physis-nereid-validation/aiverse-reports/20261119-181448-67558`.
+  `$HOME/Projects/AIVERSE/build/physis-nereid-validation/aiverse-reports/20261119-181448-67558`.
 
 The earlier Stage80 record marked individual CTest names as not
 yet available; this user-provided primary evidence resolves it.

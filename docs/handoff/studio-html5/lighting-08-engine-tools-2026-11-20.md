@@ -19,8 +19,8 @@ No new renderer behavior, GPU flags or simulation components. Sources are
 apps/editor/core/SceneEntityOps.h, LightOps registration and tools/mcp/main.cpp
 server instructions. Generic component attach/remove is still not implemented.
 
-Actually executed, all artifacts/builds/temp on KINGSTON under
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120:
+Actually executed, all artifacts/builds/temp on BUILD_VOLUME under
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120:
 - Debug aiversemcp, aiverse_studio_render_lighting_tests and aiverse_editor
   built PASS (stage35-validated-build.log, stage35-editor-build.log).
 - python3 tests/editor/scene_entity_mcp.py --binary <root>/build/aiversemcp

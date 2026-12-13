@@ -1,0 +1,12 @@
+{
+  "sha": "6d3a0911aa01ea3676102145d88346803666f604",
+  "argv": [
+    "node",
+    "--experimental-strip-types",
+    "--test",
+    "apps/studio-web/tests/cloudBuild.test.mjs"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/cloud-build-studio-logic.log.txt",
+  "sha256": "195e49909c2d2ed4535b40b57f8f6b2cfa4f3f0c6719bf520f49520e0d18800c"
+}

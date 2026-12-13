@@ -125,7 +125,7 @@ JSON object).
 
 - Game client (`apps/client/GameClient.cpp`): loads `game.json` `haptics` and `haptics.cfg`, routes sim
   events by name through the rules, updates every frame, stops on leaving a match.
-- Actor / FPS client (`apps/fps/client.cpp`): local character damage and shots, the driven vehicle's
+- Actor / FPS client (`apps/actor/client.cpp`): local character damage and shots, the driven vehicle's
   telemetry with a local authority (a remote client has no telemetry), settings in the InputFlow window.
 
 ## Device acceptance probe

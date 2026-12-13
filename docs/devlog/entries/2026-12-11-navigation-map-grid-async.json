@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-11-navigation-map-grid-async",
+  "date": "2026-12-11",
+  "system": "navigation",
+  "title": "NAV: карта-сетка ищет пути асинхронно",
+  "summary": "Поиск пути по карте-сетке движка теперь идёт через очередь запросов NAV: длинный поиск растягивается на несколько тактов в пределах бюджета, срочные запросы отвечаются первыми, повторы берутся из кэша.",
+  "body": [
+    "Поиск пути карты-сетки разделён на начало и шаги, поэтому он продолжается со следующего такта с того же места. За такт по умолчанию обрабатывается до 4096 клеток и до четырёх поисков одновременно; если карта изменилась, поиск начинается заново. Ответ совпадает с прямым поиском в тот же такт.",
+    "Запросы можно отменять и менять им приоритет на ходу. На GPU шаги поиска для карты-сетки считаются тем же ядром A*, что и в NAV; теперь это проверяется и на Metal. Луч поиска больше не застревает в углах прямоугольных препятствий."
+  ],
+  "status": "done",
+  "verified": "Linux: каждый асинхронный ответ совпадает с прямым поиском на обычной и иерархической карте, с перекрытием пути посреди поиска, кэшем, приоритетами и отменой; на GPU (lavapipe Vulkan и llvmpipe GLES) результат совпадает бит в бит.",
+  "limits": "Движение юнитов в играх пока вызывает прямой поиск; Android не проверялся.",
+  "branch": "claude/project-thread-dlh3x5",
+  "commit": "4a854ee8c",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: the map grid finds paths asynchronously",
+  "summaryEn": "Path search on the engine's map grid now goes through the NAV request queue: a long search spreads over several ticks within a budget, urgent requests are answered first and repeats come from a cache.",
+  "bodyEn": [
+    "Map grid path search is split into a start and steps, so it continues next tick where it stopped. By default a tick processes up to 4096 cells and up to four searches at once; when the map changes, a search restarts. The answer equals a direct search at the same tick.",
+    "Requests can be cancelled and reprioritised on the fly. On the GPU the map grid search steps run in the same NAV A* kernel, now also checked on Metal. The search ray no longer gets stuck at corners of rectangular obstacles."
+  ],
+  "verifiedEn": "Linux: every async answer equals a direct search on a plain and a hierarchical map, with the path blocked mid-search, the cache, priorities and cancel; on the GPU (lavapipe Vulkan and llvmpipe GLES) results match bit for bit.",
+  "limitsEn": "Unit movement in games still calls the direct search; Android not checked."
+}

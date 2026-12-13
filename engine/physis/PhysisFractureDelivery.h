@@ -1,5 +1,5 @@
 // PHYSIS Stage 84 — bounded authoritative host delivery of nature fractures.
-// This is a genre-neutral control-flow helper, not a physics or terrain adapter.
+// This is a game-independent control-flow helper, not a physics or terrain adapter.
 // The host sink MUST durably stage/deduplicate external effects before reporting
 // DurablyCommitted; a transient Box3D spawn by itself does not qualify.
 #pragma once

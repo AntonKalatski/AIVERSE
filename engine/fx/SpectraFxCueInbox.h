@@ -1,4 +1,4 @@
-// SpectraFX: bounded, genre-independent presentation cue inbox.
+// SpectraFX: bounded, game-independent presentation cue inbox.
 // Game modules may translate authoritative events into transient cues, but
 // this queue never reads ECS state, changes simulation, or touches gfx::Device.
 // All calls are on the presentation owner thread. Merge worker/agent streams

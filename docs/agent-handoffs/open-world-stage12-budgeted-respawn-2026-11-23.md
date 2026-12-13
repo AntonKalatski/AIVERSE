@@ -66,7 +66,7 @@ Inspected and reused:
 - Pure shared race candidate test exercises current respawn, unreachable next, reachable next, stale/missing controller fallback and no state mutation.
 - World-space real GameCore stream admission test exercises impossible simultaneous chunk budget and existing request retention, as well as due-only bomb round reset.
 
-**Actually executed**: Source inspections via GitHub and commits. NO CMake build, NO CTest PASS, NO `./run-tests.sh --quick` and no real Mac/KINGSTON integration or GPU gameplay capture. This environment cannot access the owner's writable `/Volumes/KINGSTON/AIVERSE-builds` volume. Do not claim test cases passed.
+**Actually executed**: Source inspections via GitHub and commits. NO CMake build, NO CTest PASS, NO `./run-tests.sh --quick` and no real Mac/BUILD_VOLUME integration or GPU gameplay capture. This environment cannot access the owner's writable `$BUILD_VOLUME/AIVERSE-builds` volume. Do not claim test cases passed.
 
 ## Known limits
 
@@ -79,8 +79,8 @@ Inspected and reused:
 
 ## Next agent W1.13 — test and general motion boundary
 
-1. On the user's macOS machine with writable KINGSTON, reconcile this feature branch with current `main` in a separate integration worktree. Build and run all W1 test targets, especially `race_region_respawn_gate_test`, `actor_region_admission_test`, `actor_region_lifecycle_test`, and `world_async`. Capture actual compiler errors, test status, HEAD and performance.
-2. Run the merged-tree `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug`. Correct API/test errors before further feature work.
+1. On the user's macOS machine with writable BUILD_VOLUME, reconcile this feature branch with current `main` in a separate integration worktree. Build and run all W1 test targets, especially `race_region_respawn_gate_test`, `actor_region_admission_test`, `actor_region_lifecycle_test`, and `world_async`. Capture actual compiler errors, test status, HEAD and performance.
+2. Run the merged-tree `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug`. Correct API/test errors before further feature work.
 3. Build a shared authoritative *motion admission contract* for script/native/gameplay teleport writers and race respawns; preserve the existing shared VehicleDrive controller and canonical ActorHost component positions, no dual physics.
 4. Replace full-scan region ownership with event-driven indexed lifecycle and bounded disk journal, retaining deterministic save/replay semantics.
 5. Implement actual dormancy-safe NPC and vehicle component ownership (AI and transport must skip dormant), disk snapshots, cold clocks and crash recovery; demonstrate with real gameplay and benchmark p95.

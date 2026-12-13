@@ -1,0 +1,9 @@
+{
+  "sha": "2598fce143a26f40f66a259e96e4bc52ee983cc4",
+  "argv": [
+    "build/aiverse_splat_gpu_vulkan"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g3-gpu-vulkan.log.txt",
+  "sha256": "059c1c7d20e427dc7d4a8edfed9cd01419df8cff6b1bb66a641f07e1620e369e"
+}

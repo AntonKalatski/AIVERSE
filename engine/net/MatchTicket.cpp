@@ -1,4 +1,5 @@
 #include "MatchTicket.h"
+#include "LockstepMode.h"
 #include <chrono>
 #include <cstring>
 #include "../core/Hash.h"
@@ -99,7 +100,9 @@ std::optional<ClientTicket> ClientTicket::decode(const std::string& text) {
 }
 
 std::string compatibilityKey(const std::string& appVersion, uint32_t protocol, const std::string& mapId) {
-    return appVersion + "|protocol:" + std::to_string(protocol) + "|map:" + mapId;
+    // A float build adds its mode, so it never meets deterministic players (LockstepMode.h); the deterministic
+    // key keeps the original format.
+    return appVersion + "|protocol:" + std::to_string(protocol) + "|map:" + mapId + (lockstepSupported() ? "" : "|numeric:float");
 }
 
 uint64_t compatibilityHash(const std::string& key) {

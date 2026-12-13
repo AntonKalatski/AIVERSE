@@ -1,12 +1,15 @@
 import { useLuaMenu } from './panels/useLuaMenu';
 import { extensionWindowFor } from './panels/agentLogic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {AssetShelf,useBottomShelf} from './components/AssetShelf';
+import {windowPanelGroups} from './windowGroups';
+import { ReferenceProvider } from './components/ReferenceProvider';
 import { revealProjectAsset } from './assetNavigation';
 import { menuShortcut, shortcutKey } from './keyboard';
 import { ChevronDown, Search, Settings2 } from 'lucide-react';
 import { invoke, nativeConnected, nativeWindowAction, nativeWindowResize, onNativeEvent } from './bridge';
 import {
-  STUDIO_PANELS, STUDIO_PANEL_TITLES, STUDIO_PANEL_HOME, DOCK_PRESET_EVENT, closeTab, dockStacks, panelStack, reopenTab
+  STUDIO_PANEL_TITLES, STUDIO_PANEL_HOME, isStudioPanel, availableStudioPanels, gatedPanels, setPanelAvailable, pluginPanels, DOCK_PRESET_EVENT, closeTab, dockStacks, panelStack, reopenTab
 } from './nestedDock';
 import {
   WORKSPACES, WORKSPACE_INFO, readActiveWorkspace, readWorkspaceDock, saveActiveWorkspace,
@@ -51,8 +54,7 @@ const broadcast = (event: string, payload: unknown) =>
   void invoke('studio.windowBroadcast', { event, payload }).catch(console.warn);
 /** Tell every other Studio window that this one now shows `panel`. */
 const announceTaken = (panel: StudioPanel) => broadcast('ui.panelTaken', { panel, by: WINDOW_KEY });
-const knownPanel = (value: unknown): value is StudioPanel =>
-  typeof value === 'string' && (STUDIO_PANELS as readonly string[]).includes(value);
+const knownPanel = (value: unknown): value is StudioPanel => isStudioPanel(value);
 const showPanelEvent = (panel: StudioPanel) =>
   window.dispatchEvent(new CustomEvent('studio:show-panel', { detail: panel }));
 
@@ -60,6 +62,20 @@ function hierarchyRows(nodes: StudioEntity[], parentId?: string, depth = 0):
   Array<{ node: StudioEntity; depth: number }> {
   return nodes.filter(node => node.parentId === parentId)
     .flatMap(node => [{ node, depth }, ...hierarchyRows(nodes, node.id, depth + 1)]);
+}
+
+import { STUDIO_LOCALES, saveLocale, tr, useLocale, type StudioLocale } from './locale';
+import { setPluginWindowLocale, usePluginWindows } from './panels/pluginWindows';
+import { startPluginRuntime } from './pluginHost';
+import type { StudioMenuItem } from './ui';
+import { applyMenuContributions } from './contributions';
+import { useContributionRevision } from './components/ExtensionSlot';
+
+/** Menu labels in the Studio language; labels without a translation stay in English. */
+function localizeMenus(menus: StudioMenu[], locale: StudioLocale): StudioMenu[] {
+  const item = (entry: StudioMenuItem): StudioMenuItem =>
+    ({ ...entry, label: tr(locale, entry.label), children: entry.children?.map(item) });
+  return menus.map(menu => ({ ...menu, label: tr(locale, menu.label), items: () => menu.items().map(item) }));
 }
 
 import { modes, accents, readAppearance, applyAppearance, saveAppearance, observeAppearance, type Appearance } from './theme/appearance';
@@ -70,6 +86,13 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [appearance, setAppearance] = useState(readAppearance);
+  const locale = useLocale();
+  // Menus and the palette rebuild when a plugin adds, changes or removes a contribution.
+  const contributions = useContributionRevision();
+  const pluginWindows = usePluginWindows();
+  useEffect(() => { document.documentElement.lang = locale; setPluginWindowLocale(locale); }, [locale]);
+  // Trusted plugins run in every Studio page (activate(studio)); see pluginHost.ts.
+  useEffect(() => { startPluginRuntime(); }, []);
   const changeAppearance = (patch: Partial<Appearance>) => {
     const next = {...readAppearance(), ...patch};
     saveAppearance(next);
@@ -85,6 +108,11 @@ export default function App() {
   }), []);
   const [workspace, setWorkspace] = useState<StudioWorkspace>(readActiveWorkspace);
   const [dock, setDock] = useState(() => FLOAT ? readFloatTree(FLOAT.key, FLOAT.panels) : readWorkspaceDock(readActiveWorkspace()));
+  const shelf=useBottomShelf(dock,workspace);
+  // A move can only be reverted while its result is still the current layout.
+  // Never apply it to another workspace, or after a close, resize or float.
+  const [dockUndo,setDockUndo]=useState<{previous:typeof dock;next:typeof dock}|null>(null);
+  const [assetHost,setAssetHost]=useState<HTMLDivElement|null>(null);
   const [floating, setFloating] = useState<FloatingWindow[]>(() => FLOAT ? [] : readFloating());
   const [palette, setPalette] = useState<string | null>(null); // null = closed, else initial query
   const [paletteAssets, setPaletteAssets] = useState<StudioAsset[]>([]);
@@ -121,9 +149,20 @@ export default function App() {
   }),[dock,floating,snapshot?.graphDocument?.epoch]);
   const [scriptLocation,setScriptLocation] = useState<{project:string; path:string; line:number} | null>(null);
   const [connected] = useState(nativeConnected);
+  // Panels whose operations depend on a build option appear once the host reports those operations.
+  const [panelGate,setPanelGate] = useState(0);
+  const projectPath = snapshot?.project.path ?? '';
+  useEffect(() => {
+    if (!connected) return;
+    let live = true;
+    void Promise.all(gatedPanels().map(panel => invoke('studio.ops', { panel })
+      .then(r => setPanelAvailable(panel, (r.ops ?? []).length > 0)).catch(() => setPanelAvailable(panel, false))))
+      .then(() => { if (live) setPanelGate(n => n + 1); });
+    return () => { live = false; };
+  }, [connected, projectPath]);
   useEffect(() => {
     if (!connected || FLOAT) return;
-    const windows=STUDIO_PANELS.map(id=>{
+    const windows=availableStudioPanels().map(id=>{
       const group=WORKSPACES.find(key=>{
         const {left,center,right,bottom}=WORKSPACE_INFO[key];
         return [...left,...center,...right,...bottom].includes(id);
@@ -131,7 +170,7 @@ export default function App() {
       return {id,title:STUDIO_PANEL_TITLES[id],group,open:!!(panelStack(dock,id)||floatOwner(floating,id))};
     });
     void invoke('studio.panelInventory',{windows}).catch(console.warn);
-  },[connected,dock,floating]);
+  },[connected,dock,floating,panelGate]);
   const panelIds = useMemo(() => treePanels(dock), [dock]);
   const watchPlay = !FLOAT || panelIds.some(id => ['hierarchy','inspector','scripts','console'].includes(id));
   const [game,setGame] = useStudioGameState(connected && !!snapshot?.project.path && watchPlay,
@@ -453,7 +492,7 @@ export default function App() {
     consumeScriptLocation: () => setScriptLocation(null),
     liveSelection: game?.epoch && game.selectedLiveRef ? {epoch:game.epoch,ref:game.selectedLiveRef,refs:game.selectedLiveRefs,names:game.selectedLiveNames} : null,
     onLiveSelection: setGame, scriptErrors: game?.scriptErrors, playing: !!game?.active
-  })}</PanelErrorBoundary>;
+  })}{panel==='inspector'&&!FLOAT&&!inspectorPin&&!game?.active&&<div className="asset-inspector-slot" ref={setAssetHost}/>}</PanelErrorBoundary>;
 
   const project = connected && !!snapshot?.project.path;
   const selectedEntity = snapshot?.selectedId ?? null;
@@ -537,12 +576,18 @@ export default function App() {
       setDock(t => closeTab(t, panel));
     }).catch(e => setError(e instanceof Error ? e.message : String(e)));
   };
+  const showMaps=()=>{
+    showPanel('project');
+    // New panels open on Maps. Existing panels retain the unsaved draft guard.
+    window.dispatchEvent(new Event('studio:project-maps'));
+  };
   const showPanel = (panel: StudioPanel) => {
     if (FLOAT) {
       if (panelStack(dock, panel) !== null) setDock(t => reopenTab(t, panel));
       else broadcast('ui.showPanel', { panel }); // the main window owns everything else
       return;
     }
+    if(panel==='assets'&&shelf.bottom&&shelf.mode==='closed')shelf.setMode('temporary');
     const owner = floatOwner(floating, panel);
     if (owner) { // bring its window forward instead of docking a copy
       void invoke('studio.windowOpen', { window: owner }).catch(console.warn);
@@ -575,11 +620,11 @@ export default function App() {
     else if (floatOwner(floating, panel)) broadcast('ui.closePanel', { panel });
     else setDock(tree => panelStack(tree, panel) !== null ? closeTab(tree, panel) : tree);
   }), [workspace, switchWorkspace, floating]);
-  const menus: StudioMenu[] = [
+  const menus: StudioMenu[] = localizeMenus(applyMenuContributions([
     { id: 'file', label: 'File', items: () => [
       { id: 'hub', label: 'Project Hub…', disabled: !connected || busy, onSelect: () => setHubOpen(true) },
       { id: 'open', label: 'Open Project…', shortcut: menuShortcut('O'), disabled: !connected || busy, onSelect: () => void openProject() },
-      { id: 'maps', label: 'New / Open Map…', separator: true, disabled: !project, onSelect: () => showPanel('project') },
+      { id: 'maps', label: 'New / Open Map…', separator: true, disabled: !project, onSelect: showMaps },
       { id: 'save', label: 'Save', shortcut: menuShortcut('S'), disabled: !project || busy || !snapshot?.project.dirty,
         onSelect: () => void historyAction('studio.save') },
       { id: 'saveas', label: 'Save As…', shortcut: menuShortcut('S', true), disabled: !project || busy,
@@ -609,15 +654,25 @@ export default function App() {
     ] },
     { id: 'window', label: 'Window', items: () => {
       const isOpen = (panel: StudioPanel) => panelStack(dock, panel) !== null || !!floatOwner(floating, panel);
-      const byTitle = (a: StudioPanel, b: StudioPanel) => STUDIO_PANEL_TITLES[a].localeCompare(STUDIO_PANEL_TITLES[b]);
-      const openPanels = STUDIO_PANELS.filter(isOpen).sort(byTitle);
+      const available=new Set(availableStudioPanels());
+      const entry=(panel:StudioPanel)=>({id:'panel-'+panel,label:STUDIO_PANEL_TITLES[panel],
+        checked:isOpen(panel)&&!(panel==='assets'&&shelf.enabled&&shelf.mode==='closed'),onSelect:()=>showPanel(panel)});
       return [
       { id: 'find-window', label: 'Find Window…', onSelect: () => setPalette('/ ') },
+      ...(['hierarchy','inspector','assets','console','agent'] as const).map(entry),
+      { id:'maps', label:'Maps', onSelect:showMaps },
+      ...windowPanelGroups().map(group=>({id:'group-'+group.id,label:group.title,separator:group.id==='scene',
+        onSelect:()=>{},children:group.panels.filter(id=>available.has(id)).map(entry)})).filter(item=>item.children.length),
       { id: 'panel-plugin_manager', label: STUDIO_PANEL_TITLES.plugin_manager, onSelect: () => showPanel('plugin_manager') },
-      ...openPanels.filter(panel => panel !== 'plugin_manager').map(panel => ({ id: 'panel-' + panel, label: STUDIO_PANEL_TITLES[panel],
-        onSelect: () => showPanel(panel) })),
+      // Every window of every installed plugin, open or not: installing a plugin is how it reaches this menu.
+      ...(pluginPanels().length ? [{ id: 'plugins-caption', label: 'Plugins', caption: true, separator: true, onSelect: () => {} },
+        ...pluginPanels().map(panel => {
+          const info = pluginWindows?.find(w => w.panel === panel);
+          return { id: 'panel-' + panel, label: STUDIO_PANEL_TITLES[panel], checked: isOpen(panel),
+            disabled: !!info && !info.ready, onSelect: () => showPanel(panel) };
+        })] : []),
       { id: 'appearance', label: 'Appearance', onSelect: () => {}, children: [
-        ...modes.map(mode => ({id: mode, label: mode === 'light' ? 'Light theme' : 'Dark theme',
+        ...modes.map(mode => ({id: mode, label: mode === 'graphite' ? 'Graphite' : mode === 'light' ? 'Light theme' : 'Dark theme',
           checked: appearance.mode === mode, onSelect: () => changeAppearance({mode})})),
         ...accents.map((accent, i) => ({id: accent, label: accent[0].toUpperCase() + accent.slice(1) + ' accent',
           separator: i === 0, checked: appearance.accent === accent, onSelect: () => changeAppearance({accent})})),
@@ -630,8 +685,10 @@ export default function App() {
         onSelect: () => { for (const item of floating) void invoke('studio.windowClose', { window: item.key }).catch(console.warn); } }] : []),
       { id: 'palette', label: 'Command Palette…', shortcut: menuShortcut('K'), onSelect: () => setPalette('') },
       { id: 'tour', label: 'Welcome Tour…', onSelect: () => setTourOpen(true) },
+      { id: 'language', label: 'Language', separator: true, onSelect: () => {}, children:
+        STUDIO_LOCALES.map(({ id, label }) => ({ id: 'lang-' + id, label, checked: locale === id, onSelect: () => saveLocale(id) })) },
     ]; } },
-  ];
+  ]), locale);
 
   useEffect(() => {
     if (palette === null || !project) return;
@@ -651,7 +708,7 @@ export default function App() {
     for (const id of WORKSPACES) out.push({ id: 'ws:' + id, kind: 'workspace', title: WORKSPACE_INFO[id].title + ' workspace',
       hint: WORKSPACE_INFO[id].purpose, shortcut: menuShortcut(WORKSPACE_INFO[id].key), run: () => switchWorkspace(id) });
     // Same order as the Window menu (by title): an empty palette query keeps entry order for ties.
-    for (const panel of [...STUDIO_PANELS].sort((x, y) => STUDIO_PANEL_TITLES[x].localeCompare(STUDIO_PANEL_TITLES[y]))) out.push({ id: 'panel:' + panel, kind: 'window', title: STUDIO_PANEL_TITLES[panel],
+    for (const panel of [...availableStudioPanels(), ...pluginPanels()].sort((x, y) => STUDIO_PANEL_TITLES[x].localeCompare(STUDIO_PANEL_TITLES[y]))) out.push({ id: 'panel:' + panel, kind: 'window', title: STUDIO_PANEL_TITLES[panel],
       hint: floatOwner(floating, panel) ? 'Floating window · focus' : panelStack(dock, panel) ? 'Open · focus' : 'Open in ' + WORKSPACE_INFO[workspace].title, run: () => showPanel(panel) });
     if (connected) for (const stack of dockStacks(dock)) if (stack.active) {
       const panel = stack.active;
@@ -668,7 +725,7 @@ export default function App() {
     return out;
     // menus are rebuilt each render from the same state listed here
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot, paletteAssets, dock, floating, workspace, busy, connected, switchWorkspace]);
+  }, [snapshot, paletteAssets, dock, floating, workspace, busy, connected, switchWorkspace, locale, pluginWindows, contributions, panelGate]);
 
   const [projectMenuStatus,setProjectMenuStatus]=useState('');
   const projectMenu=useLuaMenu(setSnapshot,showPanel,setProjectMenuStatus,setError);
@@ -719,7 +776,7 @@ export default function App() {
       <div className="header-drag-space"/>
       <WorkspaceTabs value={workspace} onChange={switchWorkspace}/>
       <button type="button" className="command-search-button" onClick={() => setPalette('')} aria-label={'Search or run a command (' + menuShortcut('K') + ')'}>
-        <Search size={13}/><span>Search or run…</span><kbd>{menuShortcut('K')}</kbd>
+        <Search size={13}/><span>{tr(locale, 'Search or run…')}</span><kbd>{menuShortcut('K')}</kbd>
       </button>
       <SceneLoadingStrip state={loading}/>
       <div className="title-actions">
@@ -735,26 +792,40 @@ export default function App() {
       </div>
     </header>
     {settingsOpen && <section ref={settingsRef} className="studio-editor-settings" aria-label="Editor settings">
-      <strong>Editor settings</strong>
-      <label>UI scale <output>{Math.round(uiScale * 100)}%</output>
+      <strong>{tr(locale, 'Editor settings')}</strong>
+      <label>{tr(locale, 'Language')}
+        <select value={locale} onChange={e => saveLocale(e.target.value as StudioLocale)}>
+          {STUDIO_LOCALES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      <label>{tr(locale, 'UI scale')} <output>{Math.round(uiScale * 100)}%</output>
         <input type="range" min="75" max="200" step="5" value={Math.round(uiScale * 100)}
           onChange={e => setUiScale(Number(e.target.value) / 100)}/>
       </label>
-      <button type="button" onClick={() => setUiScale(1)}>Reset scale to 100%</button>
+      <button type="button" onClick={() => setUiScale(1)}>{tr(locale, 'Reset scale to 100%')}</button>
     </section>}
     {!connected && <div className="demo-banner"><span>Preview mode:</span> interface and edits
       are demonstrated locally. Native C++ Workspace and GPU renderer are not connected yet.</div>}
     {projectMenuFeedback}
     {error && <div role="alert" className="error-banner">{error}
       <button onClick={() => setError('')} aria-label="Dismiss">×</button></div>}
+    <ReferenceProvider project={projectPath}>
+    <AssetShelf.Provider value={shelf.bottom?{mode:shelf.mode,setMode:shelf.setMode,
+      inspector:shelf.enabled&&shelf.mode!=='closed'?assetHost:null,entityId:snapshot?.selectedId??null}:null}>
     <NestedDockWorkspace tree={dock} setTree={setDock} renderPanel={renderPanel}
-      onFloat={connected ? floatOut : undefined} onAdopt={adopt}/>
+      onFloat={connected ? floatOut : undefined} onAdopt={adopt}
+      onMoved={(previous,next)=>setDockUndo({previous,next})}/>
+    </AssetShelf.Provider>
+    </ReferenceProvider>
     {FLOAT ? <ProjectLoadingDialog state={loading} onClose={clearLoading}/> : <ProjectSplash state={loading} onClose={clearLoading} onHub={() => setHubOpen(true)}/>}
     {dockHover && <div className="dock-drop-hint" data-native-overlay role="status">Release to dock the window's tabs here</div>}
     {tourOpen && !FLOAT && <WelcomeTour onClose={() => setTourOpen(false)}/>}
     {hubOpen && !FLOAT && <StudioDialog className="hub-modal" label="Project hub" onDismiss={() => setHubOpen(false)}>
       <ProjectHub onOpened={(next, openAgent, warning) => { setHubOpen(false); setInspectorPin(null); setSnapshot(next); if (openAgent) showPanel('agent'); if (warning) setError(warning); }} openOther={() => { setHubOpen(false); void openProject(); }}/></StudioDialog>}
-    <StudioStatusBar snapshot={snapshot} connected={connected} game={game} action={sceneAction || sceneLoadingText(loading)}
+    <StudioStatusBar undoMove={dockUndo?.next===dock?()=>{
+      setDock(current=>current===dockUndo.next?dockUndo.previous:current);
+      setDockUndo(null);
+    }:undefined} onMaps={showMaps} mapsLabel={tr(locale,'Maps')} snapshot={snapshot} connected={connected} game={game} action={sceneAction || sceneLoadingText(loading)}
       onOpenConsole={() => { showPanel('console');
         window.setTimeout(() => window.dispatchEvent(new CustomEvent('studio:console-filter', { detail: 'error' })), 0); }}
       onOpenBuild={() => showPanel('build')}/>

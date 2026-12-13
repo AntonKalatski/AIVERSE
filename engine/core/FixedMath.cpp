@@ -161,12 +161,12 @@ Fixed fxAcosTurns(Fixed v) {
     return fxAtan2Turns(s, v);
 }
 
-Vec3 fxNormalize(Vec3 v) {
+FxVec3 fxNormalize(FxVec3 v) {
     const Fixed l = v.length();
-    if (l.raw == 0) return Vec3{};
+    if (l.raw == 0) return FxVec3{};
     return v / l;
 }
 
-Vec3 fxCross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+FxVec3 fxCross(FxVec3 a, FxVec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 
 } // namespace aiverse

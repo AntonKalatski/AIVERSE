@@ -1,4 +1,4 @@
-// Genre-neutral, host-owned retirement queue. It never infers GPU completion
+// Game-independent, host-owned retirement queue. It never infers GPU completion
 // from frame number, wall time, or guessed frames in flight.
 // Fence and dispose callbacks execute on the owner thread.
 #pragma once

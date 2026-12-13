@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "WebShaderSource.h"
 // PRISMA Stage 32: reactive coverage for SpriteBatch::drawWater.
 // Replays the same SpriteVertex GPU mesh, base alpha texture and tint alpha.
@@ -35,7 +36,7 @@ void main() {
     o_color = vec4(alpha,0.0,0.0,1.0);
 }
 )");
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kMSL = "";
 #else
 inline constexpr const char* kMSL = R"(

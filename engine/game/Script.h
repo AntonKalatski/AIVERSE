@@ -43,7 +43,7 @@ namespace aiverse { class Simulation; class Hasher; struct Command; }
 
 namespace aiverse::game {
 
-namespace script { int simEventType(const std::string& name); }
+namespace script { int simEventType(const std::string& name); const char* simEventName(uint16_t type); }   // Lua on() names; nullptr / -1 when unknown
 
 class GameCore;
 struct Rules;

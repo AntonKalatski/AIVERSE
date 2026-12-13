@@ -1,6 +1,6 @@
 #pragma once
 // Opt-in authoritative PHYSIS adapter. Reuses the game's actual Box3D Scene
-// and exact SpatialWorld collider IDs. No second world/step or genre host.
+// and exact SpatialWorld collider IDs. No second world/step or game-specific host.
 // All calls run on the existing physics owner's structural barrier.
 #include "engine/buildings/BuildingWorldRuntime.h"
 #include "engine/physics/Scene.h"

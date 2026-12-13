@@ -509,6 +509,13 @@ int main() {
         CHECK(plan.graph && !plan.virtualTexture && plan.graphSlot==14);
         plan = modelSamplingPlan(16,size_t(-1),true,true,true,true,false,true);
         CHECK(!plan.graph && plan.graphBudgetFallback && plan.virtualTexture);
+        // MACRO permutations: the reflection probe atlas follows tex13, the
+        // moved wind graph and the moved GI atlas, never aliasing them.
+        CHECK(modelMacroUsedTextureSlots(0,true,true,2)==0);
+        CHECK(modelMacroUsedTextureSlots(1,false,false,0)==14);
+        CHECK(modelMacroUsedTextureSlots(3,true,false,0)==15);
+        CHECK(modelMacroUsedTextureSlots(1,false,true,2)==16);
+        CHECK(modelMacroUsedTextureSlots(2,true,true,2)==17);
         // Every combination keeps admitted bindings inside its advertised budget.
         for (int slots : {16,32}) for(size_t sources=0;sources<=5;++sources)
         for(int flags=0;flags<64;++flags) {

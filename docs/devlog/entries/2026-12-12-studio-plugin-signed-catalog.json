@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-12-studio-plugin-signed-catalog",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Подписанные сборки плагинов Studio",
+  "summary": "Plugin Manager проверяет подпись автора у каждой сборки: плагины с полным доступом ставятся только с подписью подтверждённого автора, а подписи лежат в каталоге рядом с каждым плагином.",
+  "body": [
+    "Каждая сборка плагина несёт подпись Ed25519 своего автора. Подпись покрывает архив целиком, а значит и манифест плагина с уровнем доступа и разрешениями. Открытые ключи поставляются вместе со Studio, и каталог не может их подменить. Когда ключи опубликованы, плагины с полным доступом устанавливаются только с подписью своего подтверждённого автора; плагины в песочнице ставятся как раньше. Если архив просит разрешение, которого каталог не показал, установка отклоняется.",
+    "Подписи хранятся в репозитории каталога в папке каждого плагина, а при сборке индекса копируются в него, поэтому перегенерация индекса их не ломает (раньше подписывался весь индекс целиком). Страница плагина показывает «Подписано автором». Для издателя есть инструмент, который создаёт ключ, подписывает сборки в папки плагинов и переносит подписи в индекс."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: векторы RFC 8032 для Ed25519; тесты менеджера: без ключей ничего не требуется, неподписанные сборки и подписи чужим ключом не получают полного доступа, подписи из папок плагинов переживают перегенерацию индекса, устаревшие подписи не переносятся, скрытые разрешения отклоняются.",
+  "limits": "Ключ автора ещё не добавлен в Studio: сначала подписи должны появиться в каталоге AIVERSE-PACKAGES. На Mac ещё не проверено.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Plugins",
+      "href": "docs/plugins.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Signed Studio plugin builds",
+  "summaryEn": "Plugin Manager checks the author's signature on each build: full-access plugins install only with their verified author's signature, and signatures sit in the catalog next to each plugin.",
+  "bodyEn": [
+    "Each plugin build carries an Ed25519 signature by its author. The signature covers the whole archive, so also the plugin manifest with its access level and permissions. The public keys ship with Studio, and a catalog cannot replace them. Once keys are published, full-access plugins install only with their verified author's signature; sandboxed plugins install as before. An archive that asks for a permission the catalog did not show is refused.",
+    "Signatures are kept in the catalog repository in each plugin's folder and copied into the index when it is built, so regenerating the index never breaks them (earlier the whole index was signed). The plugin page shows Signed by the author. Publishers get a tool that creates a key, signs builds into the plugin folders and copies signatures into the index."
+  ],
+  "verifiedEn": "Linux: RFC 8032 vectors for Ed25519; manager tests: nothing required without keys, unsigned builds and foreign-key signatures get no full access, per-plugin signatures survive index regeneration, stale signatures are not applied, hidden permissions are refused.",
+  "limitsEn": "The author key is not in Studio yet: signatures must appear in the AIVERSE-PACKAGES catalog first. Not checked on Mac yet."
+}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# macOS: build HTML5 Studio from this worktree on KINGSTON, run wind tests,
+# macOS: build HTML5 Studio from this worktree on the build volume, run wind tests,
 # then capture scene-only wind-mask screenshots of a generated fixture.
 # Output: .wind-qa/shots/*.ppm, log .wind-qa/run.log (worktree-local, untracked).
 set -uo pipefail
@@ -8,8 +8,10 @@ mkdir -p "$ROOT/.wind-qa"
 LOG="$ROOT/.wind-qa/run.log"
 exec > >(tee "$LOG") 2>&1
 echo "== $(date) $ROOT"
-OUT=/Volumes/KINGSTON/AIVERSE-builds/wind-masks
-if [[ ! -d /Volumes/KINGSTON || ! -w /Volumes/KINGSTON ]]; then echo "KINGSTON must be mounted (no internal-disk fallback)"; echo "== FAILED"; exit 2; fi
+. "$ROOT/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+V="$(aiverse_build_volume || true)"
+OUT="$V/AIVERSE-builds/wind-masks"
+if [[ -z "$V" || ! -d "$V" || ! -w "$V" ]]; then echo "The build volume (BUILD_VOLUME) must be mounted (no internal-disk fallback)"; echo "== FAILED"; exit 2; fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p "$OUT/tmp"; export TMPDIR="$OUT/tmp"
 GEN=""; command -v ninja >/dev/null && GEN="-G Ninja"

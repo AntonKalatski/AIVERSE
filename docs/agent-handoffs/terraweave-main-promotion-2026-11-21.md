@@ -20,10 +20,10 @@ latest docs/nereid/HANDOFF.md entry. No code modifications or conflict resolutio
 were necessary for this promotion. Existing build artifacts correspond to that
 code; no redundant full rebuild or new GPU acceptance run claimed this stage.
 
-Actually repeated before publication, KINGSTON terraweave-unified/native:
+Actually repeated before publication, BUILD_VOLUME terraweave-unified/native:
 - `ctest --test-dir <native> -R '^(nereid_flow_map|ecs_nereid_renderer_contract_test|ecs_nereid_river_grade_test|ecs_nereid_surface_mesh_test)$' --output-on-failure`:4/4PASS .03s.
 - `<native>/aiverse_tests lens_`:440checks0failed; log
-  /Volumes/KINGSTON/AIVERSE-builds/terraweave-unified/main-publish-lens-tests.log.
+  $BUILD_VOLUME/AIVERSE-builds/terraweave-unified/main-publish-lens-tests.log.
 - git diff --check PASS; worktree clean before publication.
 
 Previous-stage Editor/Studio builds,22Metal/GL captures and14linked GLES/GLSL

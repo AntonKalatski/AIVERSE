@@ -20,7 +20,7 @@ Their pasted `ctest` output reports:
 - The copied output ends at `========== SUMMARY ==========`, without the final overall Bash runner summary or an explicit git HEAD. Do not invent the final script exit or an exact new source SHA. The prior Stage89 native targeted command definitively ran commit `0bdd4bbe2`; the full-suite run followed instructions to fetch and detach the then-current integration-host branch. The precise full-suite tested SHA should be verified via its report or `git rev-parse HEAD`.
 
 Native report:
-`/Users/aleksandrfeer/Projects/AIVERSE-physis87/build/physis87-full/test-reports/20261119-163928-85824`.
+`$HOME/Projects/AIVERSE-physis87/build/physis87-full/test-reports/20261119-163928-85824`.
 
 ## GitHub state and integration blocker
 

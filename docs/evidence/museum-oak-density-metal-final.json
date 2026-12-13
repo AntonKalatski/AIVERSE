@@ -3,8 +3,8 @@
   "argv": [
     "python3.12",
     "tools/renderbench/verify_museum_macro.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-desktop-web/AIVERSE Museum macOS/scene",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-desktop-web/macro-review"
+    "$BUILD_VOLUME/AIVERSE-builds/museum-desktop-web/AIVERSE Museum macOS/scene",
+    "$BUILD_VOLUME/AIVERSE-builds/museum-desktop-web/macro-review"
   ],
   "exit_code": 0,
   "log": "docs/evidence/museum-oak-density-metal-final.log.txt",

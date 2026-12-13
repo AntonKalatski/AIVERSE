@@ -1,0 +1,2 @@
+speech 3D: near 0.0715, far 0.0122
+speech audio tests: 29 passed, 0 failed

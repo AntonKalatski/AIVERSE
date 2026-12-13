@@ -32,10 +32,10 @@ Tests NOT RUN. The connector can read/write the repository but the execution
 environment cannot resolve github.com (Stage 04 check), so there is no full
 checkout or Metal/Vulkan build. No claimed visual result.
 
-On a compatible configured KINGSTON build:
+On a compatible configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests aiverse_macro_scene_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(reference|material|scene)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests aiverse_macro_scene_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(reference|material|scene)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

@@ -1,4 +1,4 @@
-// AIVERSE — scene/prefab lifecycle adapter for genre-neutral cosmetic
+// AIVERSE — scene/prefab lifecycle adapter for game-independent cosmetic
 // presentation ECS attachment instances.
 //
 // This header deliberately does NOT include SceneLoadCoordinator: the

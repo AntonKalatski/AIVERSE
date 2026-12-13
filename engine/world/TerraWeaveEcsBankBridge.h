@@ -1,7 +1,7 @@
 // TerraWeave <-> NEREID ECS: one authoritative bank entity -> one Earthworks
 // grid vertex. NEREID computes erosion ONCE in its existing ECS system.
 // This writer consumes the output after that system's read/write barrier.
-// Genre-neutral: no RTS/FPS module, client, graphics or second water solver.
+// Game-independent: no game-module module, client, graphics or second water solver.
 #pragma once
 #include "engine/world/TerraWeaveNereidSoilBridge.h"
 #include "engine/world/TerraWeaveRootEvents.h"

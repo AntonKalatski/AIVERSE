@@ -6,4 +6,4 @@ studio.openProject no longer expires after eight seconds while a person browses 
 
 Files: apps/studio-web/src/bridge.ts, package.json, tests/bridge.test.mjs; apps/studio-native/CMakeLists.txt registers studio_bridge so root run-tests.sh can discover it. Tests execute actual transport source with native message/timer doubles.
 
-Executed npm run typecheck PASS, npm run test:bridge PASS 3/3, git diff --check PASS. Native integration build still running; root run-tests.sh NOT RUN yet. CI not dispatched (N/A); native interactive picker check NOT RUN (Mac locked). Next: rebuild frontend bundle on KINGSTON, finish native build and root runner; confirm delayed selection/cancellation in WKWebView once Mac is unlocked.
+Executed npm run typecheck PASS, npm run test:bridge PASS 3/3, git diff --check PASS. Native integration build still running; root run-tests.sh NOT RUN yet. CI not dispatched (N/A); native interactive picker check NOT RUN (Mac locked). Next: rebuild frontend bundle on BUILD_VOLUME, finish native build and root runner; confirm delayed selection/cancellation in WKWebView once Mac is unlocked.

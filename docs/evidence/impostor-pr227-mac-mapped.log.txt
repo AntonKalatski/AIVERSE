@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,24 +11,24 @@ Checking test dependency graph end
 test 31
     Start  31: static_impostor_lod
 
-31: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_static_impostor_lod_tests
-31: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+31: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_static_impostor_lod_tests
+31: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 31: Test timeout computed to be: 10000000
 31: static impostor lod: ok
 1/4 Test  #31: static_impostor_lod ..............   Passed    0.73 sec
 test 267
     Start 267: surface_proxy
 
-267: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_surface_proxy_tests
-267: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+267: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_surface_proxy_tests
+267: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 267: Test timeout computed to be: 10000000
 267: 1331 surface proxy checks passed
 2/4 Test #267: surface_proxy ....................   Passed    6.44 sec
 test 340
     Start 340: terraweave_metal_forest
 
-340: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
-340: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+340: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
+340: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 340: Test timeout computed to be: 10000000
 340: [metal-assets] libraries=0 sourceMisses=13 pipelines=19 pipelineFailures=0 archive=0 strict=0
 340: [terraweave-metal-forest] near=6490 far=5831 holes=6433 resized=1504 azimuthA=0.00012 azimuthB=0.12512
@@ -47,8 +47,8 @@ test 340
 test 400
     Start 400: terraweave_model
 
-400: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
-400: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+400: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
+400: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 400: Test timeout computed to be: 10000000
 4/4 Test #400: terraweave_model .................   Passed   19.36 sec
 

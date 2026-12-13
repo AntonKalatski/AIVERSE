@@ -35,7 +35,7 @@ API: additive virtual on `gfx::Device`. No save / data format change.
   - deferred: 4 programs before the main menu, 30 at the battle start, `getProgramParameter` total 126 ms;
   - eager (`AIVERSE_EAGER_SHADERS=1`): 32 before the menu, 39 at the battle start, 201 ms.
   Frames look the same.
-- NOT RUN: native tests / `./run-tests.sh --quick` (KINGSTON not mounted on this Mac), Android APK on GL,
+- NOT RUN: native tests / `./run-tests.sh --quick` (BUILD_VOLUME not mounted on this Mac), Android APK on GL,
   desktop GL 3.3, Vulkan / Metal untouched. The `Pending` path is only reached when a renderer warms
   pipelines (`Renderer3D::warmModelPipelinesChecked`); that path was not exercised on a phone.
 

@@ -1,0 +1,13 @@
+# Stage 44.5c2 — certified animated alpha masks
+
+2026-12-07. Branch feature/virtual-sun-shadow-maps. Base fc3b5ed23c0f4ae770ef3bd4a463d87f176f9f78; implementation 40bfebd4786c9b59a4177db5e4424fb541334962.
+
+SunShadowCasterPages.h: animated and dedicated predeformed caster identities may carry exact existing alpha coverage certificate. If both animation and alpha exist, require the same compiled phase-0 pipeline. Both animation values/revisions and alpha epoch, texture identity and U2 participate in dynamic invalidation. Static animation and STRATA leaf substitution remain excluded.
+
+Renderer3DModels.cpp: admit texture alpha and R8 coverage for qualified dedicated animation/predeformed model draws, with explicit nonzero alpha epoch. Restrict new cutout route to PBR without vertex colors, team-alpha remap, procedural hair/eye/graph, fringe or transparent effects so the ordinary shadow cutoff expression is equivalent to colour. Reuse animation ALPHAMASK permutation rather than a second rigid pipeline. Existing rigid mask path unchanged. Qualified primary directional/local PBR receivers admit the same certified animation mask; new animatedMaskModelDraws counters. Renderer3D.cpp binds alpha U2/base/R8 alongside baked or palette/morph state; revalidate live texture type/sample count before publishing cached depth. No changes to ordinary material shaders or simulation.
+
+tests/render/sun_vsm_caster_roster.cpp: exact alpha cutoff and epoch invalidation with unchanged pose, separate static history, mismatched pipeline/missing certificate refusal. tests/render/sun_vsm_renderer_casters_gpu.cpp: extend existing GPU skin/morph/baked route fixture with borrowed texture alpha mask, cutoff edit and zero epoch refusal. Route counters establish encoded draws only; fixture does not establish exact visible silhouette, nonzero coverage or native R8 pixel equivalence. Feature manifest/plan updated; roadmap remains in-progress.
+
+Evidence: GitHub source inspections, exact edit anchors, branch-head lease verified. No local checkout, main sync, C++ compile, GLSL/MSL compile, CTest, Metal/Vulkan, Mac quick gate, pixel/depth comparisons, performance or skill catalog generation/check: NOT RUN. Main unchanged. Wind/graph vertex deformation, procedural alpha and vertex-alpha parity, crowd instancing, production host certification and native visual acceptance remain open.
+
+Next: certified wind/vertex graph snapshot using existing shader and exact time/parameter ownership; then baked crowd receiver admission and MotionWeave/VIVID host integration. Validate alpha, animation and local STRATA depth/colour parity before main merge.

@@ -148,6 +148,9 @@ PluginSet loadPlugins(const fs::path& engine, const fs::path& project, const std
     out.clear();
     json::Value game = json::parseOr(json::stripComments(gameJsonText), json::Value::object());
     const json::Value& cfg = game["plugins"];
+    if (const json::Value& v = game["voice"]; v.type == json::Value::Type::Bool) set.voice = v.b;
+    else if (v.isObject()) { set.voice = v["enabled"].boolean(true); set.microphoneReason = v["microphoneReason"].str(); }
+    if (set.voice && set.microphoneReason.empty()) set.microphoneReason = kDefaultMicrophoneReason;
     std::vector<std::string> names;
     if (!override.empty()) {
         std::stringstream ss(override);
@@ -264,6 +267,9 @@ fs::path writePluginsCMake(const PluginSet& set, const fs::path& dir) {
             }
         }
     }
+    // Voice chat: the engine's microphone prompt comes first, so a plugin cannot replace its text.
+    if (set.voice && (set.platform == "ios" || set.platform == "macos"))
+        plist.insert(plist.begin(), "<key>NSMicrophoneUsageDescription</key><string>" + xmlEscape(set.microphoneReason) + "</string>");
     // Top-level Info.plist keys must be unique: the first plugin wins, the others are reported.
     std::string plistXml;
     std::set<std::string> keys;
@@ -316,6 +322,10 @@ std::vector<fs::path> runtimeFiles(const PluginSet& set) {
 std::map<std::string, std::string> androidPlaceholders(const PluginSet& set) {
     std::string deps, repos, root, app, activity;
     std::set<std::string> seenRepo;
+    if (set.voice) {   // voice chat: RECORD_AUDIO is a runtime permission (engine/platform/Microphone.h asks for it)
+        root += "    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n";
+        root += "    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n";
+    }
     for (const Loaded& l : loaded(set)) {
         const json::Value a = section(l, "android");
         for (auto& d : strings(a["platformDependencies"])) deps += "    implementation platform('" + expand(d, l) + "')\n";

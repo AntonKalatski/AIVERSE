@@ -146,7 +146,7 @@
     "tests/studio_plugin_manager.py",
     "tests/studio_plugin_site.py",
     "tools/medical-sdk/catalog.json",
-    "tools/medical-sdk/manager.py",
+    "tools/studio-plugins/manager.py",
     "tools/medical-sdk/package.py",
     "tools/site/build.py",
     "tools/site/render.py"
@@ -163,7 +163,7 @@
       "note": "Allowlisted plugin lifecycle and multilingual catalog backed by the shipped release metadata.",
       "evidence": [
         "apps/editor/core/StudioPlugin.cpp",
-        "tools/medical-sdk/manager.py",
+        "tools/studio-plugins/manager.py",
         "tools/site/render.py",
         "tools/site/build.py",
         "docs/evidence/studio-plugin-manager-mac.log.txt"
@@ -175,7 +175,7 @@
       "evidence": [
         "apps/editor/core/StudioPlugin.h",
         "apps/editor/core/StudioPlugin.cpp",
-        "tools/medical-sdk/manager.py",
+        "tools/studio-plugins/manager.py",
         "apps/studio-native/StudioHost.cpp"
       ]
     },
@@ -226,7 +226,7 @@
       "status": "pass",
       "note": "Plugin files and cached release metadata survive restart independently of the project.",
       "evidence": [
-        "tools/medical-sdk/manager.py",
+        "tools/studio-plugins/manager.py",
         "tools/medical-sdk/package.py",
         "tests/studio_plugin_manager.py",
         "docs/evidence/studio-plugin-manager-host.txt"
@@ -243,7 +243,7 @@
       "evidence": [
         "docs/evidence/studio-plugin-manager-mac.log.txt",
         "docs/evidence/studio-plugin-manager-host.txt",
-        "tools/medical-sdk/manager.py"
+        "tools/studio-plugins/manager.py"
       ]
     },
     "platforms": {
@@ -259,7 +259,7 @@
       "note": "Standard library Python and existing package tool. Bundled by desktop CMake.",
       "evidence": [
         "apps/studio-native/CMakeLists.txt",
-        "tools/medical-sdk/manager.py"
+        "tools/studio-plugins/manager.py"
       ]
     },
     "headless": {

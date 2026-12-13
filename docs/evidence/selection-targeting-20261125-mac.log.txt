@@ -48,7 +48,7 @@ Player: slot=1 name=Scouts team=1 alive=1 commands=0
 Player: slot=2 name=Targets team=2 alive=1 commands=0
 Events: spawned=0 died=0 attacks=4 trained=0 built=0 gathered=0 captured=0
 Checksum: 404b231ce719cfcc
-Replay saved: /Volumes/KINGSTON/AIVERSE-builds/selection-aiv198-mac/recorded-range.rpl
+Replay saved: $BUILD_VOLUME/AIVERSE-builds/selection-aiv198-mac/recorded-range.rpl
 Replay OK: 240 ticks, 0 commands, 12 checkpoints
 63 entries, 0 errors
 studio session contract PASS

@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
 // vehicle-controllers: the driver's controls -> pedals, one mapping for every host and client (docs/races.md § Hosts,
-// AGENTS.md "no genre split"). A host never invents its own mapping: it reads the player's input in one of these
+// AGENTS.md "no game-specific split"). A host never invents its own mapping: it reads the player's input in one of these
 // shapes and hands the VehicleInput to stepVehicle.
 //
 //  * Axes (keyboard / gamepad sticks, first or third person): forward / back = throttle / brake (the automatic

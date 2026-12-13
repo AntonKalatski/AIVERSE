@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "studio-windows-early-close-exit",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/studio-native/win/Main.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "apps/studio-native/win/Main.cpp sets destroying_ in WM_DESTROY; both WebView2 creation handlers return without an error or exit code 1 once it is set.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Windows Studio host only; no shared editor or engine code changes.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host handles WebView2 callbacks during close and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host handles WebView2 callbacks during close and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host handles WebView2 callbacks during close and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host handles WebView2 callbacks during close and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host handles WebView2 callbacks during close and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "One bool check per WebView2 creation callback.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC Release run locally (see the handoff). MinGW not built locally; macOS and Linux do not compile this file.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Studio host window code, not part of the headless simulation.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host handles WebView2 callbacks during close and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No repository test covers this path: the Studio host window procedure has no harness. A manual Windows scenario is recorded in the handoff: closing 100 ms after the window appears gave exit code 1 in 10 of 10 runs on main and exit code 0 in 10 of 10 with the fix (also 10 of 10 at 0 ms; controls at 3000 ms exit 0). No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/studio-windows-early-close-exit-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host handles WebView2 callbacks during close and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

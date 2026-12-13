@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: Hierarchy rows and Inspector fields come from the shared map
+ok 1 - Hierarchy rows and Inspector fields come from the shared map
+  ---
+  duration_ms: 2.584884
+  type: 'test'
+  ...
+# Subtest: Inspector edits become id-addressed operations
+ok 2 - Inspector edits become id-addressed operations
+  ---
+  duration_ms: 0.855986
+  type: 'test'
+  ...
+# Subtest: reorder and delete
+ok 3 - reorder and delete
+  ---
+  duration_ms: 0.18848
+  type: 'test'
+  ...
+# Subtest: document ops: paths, encode/decode, inverse, diff
+ok 4 - document ops: paths, encode/decode, inverse, diff
+  ---
+  duration_ms: 0.644894
+  type: 'test'
+  ...
+# Subtest: presence keeps only known keys; names are cut on code points
+ok 5 - presence keeps only known keys; names are cut on code points
+  ---
+  duration_ms: 0.278194
+  type: 'test'
+  ...
+# Subtest: client: own change is rebased under a remote one
+ok 6 - client: own change is rebased under a remote one
+  ---
+  duration_ms: 0.927523
+  type: 'test'
+  ...
+# Subtest: typed addresses for the browser
+ok 7 - typed addresses for the browser
+  ---
+  duration_ms: 0.288523
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 94.207868

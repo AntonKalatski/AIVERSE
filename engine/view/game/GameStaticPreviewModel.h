@@ -1,6 +1,6 @@
 // Static model-preview bridge: emit a complete, borrowed View model packet
 // without constructing a legacy GameView or an animation player.
-// RTS host selects resource/variant and supplies presentation appearance.
+// unit host selects resource/variant and supplies presentation appearance.
 // The renderer owns actual model drawing and GPU state.
 #pragma once
 #include "engine/view/AppearancePacket.h"
@@ -36,7 +36,7 @@ inline bool buildStaticPreviewPacket(const StaticPreviewModel& spec,
         base=render::mat4::translate(p)*render::mat4::rotateY(yaw)*
              render::mat4::scale({k,k,k});
     // RTS owns *selection* of appearance and the authored object frame;
-    // generic View owns packet field composition shared by all genres.
+    // generic View owns packet field composition shared by all games.
     view::AppearanceSpec appearance;
     appearance.model=spec.model;
     appearance.geometry=spec.geometry;

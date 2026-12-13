@@ -10,11 +10,11 @@ Changed paths: tests/render/texture_graph_gpu_acceptance.h, tests/render/texture
 
 Verification performed in this turn: Linux GCC 14.2.0 isolated scratch policy rerun; local files verified with git hash-object against the fetched GitHub blobs at cbf7b0ecb31ab4dddc4f1abb9799f3f1dae0fcb8 (header cc16e2ebfde4c045a0750cb11db02da4f88b64d4; fixture 68db32fa455258b908babb5aef8a8cd2244f6d77). Command: c++ -std=c++20 -Wall -Wextra -Werror -I. tests/render/texture_graph_shared_scratch.cpp -o scratch_test && ./scratch_test. Actual output: PASS: scratch identity, acceptance and invalidation. This rerun independently confirms the isolated 33A policy fixture; it is not integrated evidence or a test of the newly authored fixture. No clean full checkout, no /dev/dri or Vulkan ICD manifest, no glslangValidator, no Mac/Metal. git ls-remote https://github.com/chromealex/AIVERSE.git HEAD failed: Could not resolve host: github.com. The GitHub connector writes succeeded. Native acceptance CMake configure/build/CTest, GPU execution, feature gate, Studio and Mac merged-tree quick gate NOT RUN.
 
-Suggested Mac runner (use the repository-prescribed /Volumes/KINGSTON volume; do not fall back to internal disk):
+Suggested Mac runner (use the repository-prescribed $BUILD_VOLUME volume; do not fall back to internal disk):
 ```sh
-cmake -S . -B /Volumes/KINGSTON/aiverse/texture-graph-gpu -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_TEXTURE_GRAPH_GPU_TESTS=ON
-cmake --build /Volumes/KINGSTON/aiverse/texture-graph-gpu --target aiverse_texture_graph_metal_gpu_test --parallel
-ctest --test-dir /Volumes/KINGSTON/aiverse/texture-graph-gpu -R '^texture_graph_metal_gpu$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/aiverse/texture-graph-gpu -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_TEXTURE_GRAPH_GPU_TESTS=ON
+cmake --build $BUILD_VOLUME/aiverse/texture-graph-gpu --target aiverse_texture_graph_metal_gpu_test --parallel
+ctest --test-dir $BUILD_VOLUME/aiverse/texture-graph-gpu -R '^texture_graph_metal_gpu$' --output-on-failure
 ```
 Vulkan: native configured Vulkan build with AIVERSE_VULKAN=ON and the same opt-in, build aiverse_texture_graph_vulkan_gpu_test and run ctest -R '^texture_graph_vulkan_gpu$' --output-on-failure. Record driver and exact SHA, output and provenance. Capture real hardware acceptance separately from software Vulkan. No main merge or release.
 

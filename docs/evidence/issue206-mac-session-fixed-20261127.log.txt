@@ -39,12 +39,12 @@
 [100%] Building CXX object apps/studio-native/CMakeFiles/aiverse_studio_session_tests.dir/tests/StudioSessionTests.cpp.o
 [100%] Linking CXX executable aiverse_studio_session_tests
 [100%] Built target aiverse_studio_session_tests
-AIVERSE tests | commit=1a5758dfd | build=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-152424-81577
+AIVERSE tests | commit=1a5758dfd | build=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-152424-81577
 
 ========== ctest ==========
-Command: ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick --config Debug --no-tests=error --output-on-failure --parallel 2 --output-junit /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-152424-81577/ctest.xml -R \^studio_session\$
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Command: ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick --config Debug --no-tests=error --output-on-failure --parallel 2 --output-junit $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-152424-81577/ctest.xml -R \^studio_session\$
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
     Start 590: studio_session
 1/1 Test #590: studio_session ...................   Passed   18.41 sec
 
@@ -58,5 +58,5 @@ PASS ctest
 
 ========== SUMMARY ==========
 Passed stages: 1 | Failed stages: 0
-Logs: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-152424-81577
+Logs: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-152424-81577
 PASS: all selected test stages

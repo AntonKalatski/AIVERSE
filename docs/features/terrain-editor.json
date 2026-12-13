@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "id": "terrain-editor",
+  "owner": "world",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientLivePatch.cpp",
+    "apps/client/GameClientMatch.cpp",
+    "apps/editor/core/TerrainDetailOps.cpp",
+    "apps/editor/core/TerrainOps.cpp",
+    "apps/editor/core/TerrainOps.h",
+    "apps/editor/core/TerrainScatterOps.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioSession.h",
+    "apps/studio-web/src/panels/SceneBrushBar.tsx",
+    "apps/studio-web/src/panels/ToolPanel.tsx",
+    "apps/studio-web/src/types.ts",
+    "docs/agent-handoffs/terrain-editor-initial.md",
+    "docs/agent-handoffs/terrain-editor-s1.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/terraweave.md",
+    "docs/compute-gpu.md",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/terrain-editor-bf063964.json",
+    "docs/evidence/terrain-editor-bf063964.log.txt",
+    "docs/evidence/terrain-editor-markup-before-after.png",
+    "docs/evidence/terrain-editor-scatter-in-game.png",
+    "docs/features/terrain-editor.json",
+    "docs/terrain-editor.md",
+    "docs/terrain.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/livepatch/TerrainPatch.h",
+    "engine/world/GpuTerrainBrush.h",
+    "engine/world/TerrainBrush.h",
+    "engine/world/TerrainScatter.h",
+    "skills/world/aiverse-terrain/SKILL.md",
+    "tests/livepatch/terrain_patch.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_terrain_brush_fixture.h",
+    "tests/world/terrain_brush_legacy.h",
+    "tests/world/terrain_brush_test.cpp"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Brush kernel engine/world/TerrainBrush.h (moved from the editor), GPU twin GpuTerrainBrush.h, scatter TerrainScatter.h + op terrain_scatter, Studio Vegetation brush, LivePatch target terrain in GameClient.",
+      "evidence": [
+        "docs/evidence/terrain-editor-bf063964.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One kernel for Studio, MCP and LivePatch; engine headers genre-free (check_engine_genre_free), layers OK (check_layers), numeric_mode_debt passes; heightfield-simulation corners are never moved on pause.",
+      "evidence": [
+        "docs/evidence/terrain-editor-bf063964.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::world::terrain_brush (applyDab, paintSplat, builtinStamp), terrain_scatter::scatter, livepatch::TerrainPatchAdapter.",
+      "evidence": [
+        "docs/evidence/terrain-editor-bf063964.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/world/aiverse-terrain/SKILL.md: Studio terrain editor, terrain_scatter, LivePatch target terrain.",
+      "evidence": [
+        "skills/world/aiverse-terrain/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "terrain_scatter registered in aiversemcp (560 tools listed); driven over stdio MCP: sculpt, paint, scatter add/erase, map_save; result rendered in AiverseGame.",
+      "evidence": [
+        "docs/evidence/terrain-editor-scatter-in-game.png"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Studio Scene brush tool Vegetation (StudioSession scatter kind, SceneBrushBar ScatterControls); web tsc clean, StudioSession.cpp g++ -fsyntax-only clean. Studio host not buildable on Linux: Mac visual check pending.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Scene brush state is shown and edited in the Terrain panel (studio.sceneBrush); placed objects appear in the existing entity inspector as ordinary map entities.",
+      "evidence": [
+        "apps/studio-web/src/panels/SceneBrushBar.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Scattered objects save as map entities with components.Transform; sculpt/paint save in terrain.detail files; saved map loaded by AiverseGame.",
+      "evidence": [
+        "docs/evidence/terrain-editor-scatter-in-game.png"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "GPU twin measured only on software rasterizers (lavapipe/llvmpipe) for parity; no device timing.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux Vulkan (lavapipe) and GLES (llvmpipe) parity pass; Metal and phones not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Editor ops run in aiversemcp --no-editor (headless workspace).",
+      "evidence": [
+        "docs/evidence/terrain-editor-scatter-in-game.png"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/terrain-editor.md MCP and LivePatch payload examples; E2E payload used in the MARKUP check.",
+      "evidence": [
+        "docs/terrain-editor.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "terrain_brush (520 dabs bit-identical to frozen editor kernel, scatter rules, payloads), livepatch_terrain (Session preview/rollback/accept), compute_gpu_vulkan + compute_gpu_gles terrain fixtures (0 differing samples). aiverse_tests does not compile on main (tests/geometry/runtime.inc includes old tools/modeling path); compute_twin_catalog fails on main for AssetPack (not this feature).",
+      "evidence": [
+        "docs/evidence/terrain-editor-bf063964.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/terrain-editor-s1.md",
+      "evidence": [
+        "docs/agent-handoffs/terrain-editor-s1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/terrain-editor.md, docs/compute-gpu.md section, docs/terrain.md pointer, docs/agents/terraweave.md note.",
+      "evidence": [
+        "docs/terrain-editor.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Devlog entry and site publish after squash into main.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-terrain"
+    ],
+    "mcp_tools": [
+      "terrain_scatter",
+      "terrain_sculpt",
+      "terrain_paint_material"
+    ],
+    "studio_panels": [
+      "terrain"
+    ],
+    "studio_methods": [
+      "studio.sceneBrush"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/terrain-editor-bf063964.json"
+  ]
+}

@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/feature-gate-nov25/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/feature-gate-nov25/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/feature-gate-nov25/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/feature-gate-nov25/all-tests
     Start 553: studio_session
 1/1 Test #553: studio_session ...................   Passed   16.14 sec
 

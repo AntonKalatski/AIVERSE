@@ -1,0 +1,11 @@
+{
+  "model": "room.gltf",
+  "cameras": [{"eye": [0, 1.6, 3]}],
+  "volumetricLigth": {"density": 0.1},
+  "volumetricLight": {"steps": 64, "density": 2},
+  "dynamicGI": {"dimensions": [24, 4, 0], "samples": 4, "backend": "webgl"},
+  "pointLights": [{"position": [0, 2, 0], "color": [2, 1, 1], "radius": 0}],
+  "walk": {"graphicsTier": 3, "start": [0, 0], "poses": {"door": [1, 2], "2nd": [0, 0, 0]}},
+  "postfx": {"hdr": "yes", "effects": [{"type": "bloom", "intensty": 1}, {"type": "lensFlair"}, {"type": "vignette", "intensity": 50}]},
+  "webProfile": "ultra"
+}

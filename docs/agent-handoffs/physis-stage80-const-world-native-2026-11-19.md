@@ -49,7 +49,7 @@ tests/physis_nereid_nature_contacts_test.cpp | 7 +++++--
 AIVERSE: PASS
 Elapsed: 00:00:20
 Diagnostics: 0 warnings, 0 error lines
-Logs: /Users/aleksandrfeer/Projects/AIVERSE/build/physis-nereid-validation/aiverse-reports/20261119-181448-67558
+Logs: $HOME/Projects/AIVERSE/build/physis-nereid-validation/aiverse-reports/20261119-181448-67558
 ```
 
 This confirms successful completion of the monitored command after

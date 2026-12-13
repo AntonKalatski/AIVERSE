@@ -1,0 +1,11 @@
+{
+  "sha": "2dbe87efbc53ce7073a0867db552054740401fd9",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 tools/layers/check_layers.py | tail -1; python3 tools/numeric/check_numeric_mode.py; python3 tools/skills/catalog.py check; python3 tools/agents/check_contracts.py | tail -2; python3 tools/site/build.py check | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/time-travel-guards-2026-12-12.log.txt",
+  "sha256": "73df96d61fc0ba4fc414556b02d5d5dddaa9dfb909903adb040427d561af827e"
+}

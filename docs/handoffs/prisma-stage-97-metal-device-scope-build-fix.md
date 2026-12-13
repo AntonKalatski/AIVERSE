@@ -10,7 +10,7 @@ This branch is intentionally not merged into main.
 ## Incoming real Mac Studio build error
 
 User submitted a native macOS Release build excerpt from:
-`/Users/aleksandrfeer/Projects/AIVERSE-prisma-stage97`.
+`$HOME/Projects/AIVERSE-prisma-stage97`.
 
 - `aiverse_runtime` failed compiling `engine/gfx/metal/GfxMetal.mm`.
 - First diagnostic around line 85:

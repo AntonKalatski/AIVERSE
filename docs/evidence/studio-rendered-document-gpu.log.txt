@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,8 +11,8 @@ Checking test dependency graph end
 test 556
     Start 556: studio_metal_lighting
 
-556: Test command: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_metal_lighting_tests "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/metal-lighting-captures"
-556: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native
+556: Test command: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_metal_lighting_tests "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/metal-lighting-captures"
+556: Working Directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native
 556: Test timeout computed to be: 90
 556: [metal-assets] libraries=0 sourceMisses=14 pipelines=18 pipelineFailures=0 archive=0 strict=0
 556: [metal-assets] libraries=0 sourceMisses=40 pipelines=74 pipelineFailures=0 archive=0 strict=0
@@ -36,24 +36,24 @@ test 556
 test 585
     Start 585: studio_terrain_geometry
 
-585: Test command: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_terrain_tests
-585: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native
+585: Test command: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_terrain_tests
+585: Working Directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native
 585: Test timeout computed to be: 10000000
 585: StudioTerrainGeometry PASS
 2/4 Test #585: studio_terrain_geometry ..........   Passed    0.11 sec
 test 589
     Start 589: studio_session
 
-589: Test command: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_session_tests
-589: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native
+589: Test command: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_session_tests
+589: Working Directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native
 589: Test timeout computed to be: 10000000
 589: studio session contract PASS
 3/4 Test #589: studio_session ...................   Passed   10.45 sec
 test 591
     Start 591: studio_owner_history
 
-591: Test command: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_owner_history_tests
-591: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native/apps/studio-native
+591: Test command: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native/aiverse_studio_owner_history_tests
+591: Working Directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native/apps/studio-native
 591: Test timeout computed to be: 10000000
 591: PASS distinct owner epochs
 591: PASS stable step IDs across undo/redo

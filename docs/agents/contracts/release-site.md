@@ -2,16 +2,16 @@
 
 Extracted verbatim from the previous root AGENTS.md; original section numbering and repository-root-relative paths remain intentional. Follow cross-references via the root routing table. These rules are binding, not optional guidance.
 
-## Current release: 3.2.0 released, 3.3.0 in preparation (2026-12-03)
+## Current release: 4.0.0 released, 4.1.0 in preparation (2026-12-12)
 
-- **3.2.0** is out (tag `v3.2.0`, GitHub release, site `releases.html`); **3.1.0** before it. Do not
+- **4.0.0** is out (tag `v4.0.0`, GitHub release, site `releases.html`); **3.2.0** before it. Do not
   change their entries in `docs/devlog/releases.json` and do not move the tags.
-- **The next release is 3.3.0.** Everything merged into `main` from now on goes into 3.3.0:
-  `next.version` in `docs/devlog/releases.json` is `3.3.0`. A flagship system that reaches
-  `main` gets `"release": "3.3.0"` in `docs/devlog/systems.json` (site: «появится в 3.3.0»).
+- **The next release is 4.1.0.** Everything merged into `main` from now on goes into 4.1.0:
+  `next.version` in `docs/devlog/releases.json` is `4.1.0`. A flagship system that reaches
+  `main` gets `"release": "4.1.0"` in `docs/devlog/systems.json` (site: «появится в 4.1.0»).
 - Do not bump `project(AIVERSE VERSION ...)` in `CMakeLists.txt` and do not tag or publish
   builds yourself: the integrator (MAIN agent) does it at release time (§8). Write in your
-  handoff what of your work should be mentioned in the 3.3.0 notes, including breaking changes
+  handoff what of your work should be mentioned in the 4.1.0 notes, including breaking changes
   (save/format changes, renamed paths or APIs).
 
 ## Ход разработки на сайте — обязательная запись (2026-11-21, указание пользователя)
@@ -28,10 +28,18 @@ Extracted verbatim from the previous root AGENTS.md; original section numbering 
   описание формата — [docs/devlog/README.md](docs/devlog/README.md).
 - **Как выложить на сайт и что обновить** (указание пользователя 2026-11-22): навык
   [skills/workflow/aiverse-site-publish/SKILL.md](skills/workflow/aiverse-site-publish/SKILL.md).
-  Автопубликации нет: после пуша в `main` интегратор выполняет
-  `python3 tools/site/build.py publish` на чистом `origin/main` (проверка, сборка, один коммит в
-  `gh-pages`). Изменение системы затрагивает не только дневник: карточку на главной, страницу
+  С 2026-12-12 сайт публикует workflow `Site` при каждом пуше в `main` (`build.py publish`: проверка,
+  сборка, один коммит в `gh-pages`); интегратор проверяет, что запуск прошёл, и при сбое запускает
+  `publish` сам на чистом `origin/main`. Изменение системы затрагивает не только дневник: карточку на главной, страницу
   `system-<id>.html`, роадмап, «Что входит», документацию и релизы — обнови всё, что устарело.
+- **Влил в `main` — обнови сайт** (указание пользователя 2026-12-12). «Интегратор» здесь — любой агент,
+  который сам вливает (squash) свою работу в `main`. Если влитое изменение видно пользователю (фича,
+  заметная правка, пункт роадмапа), этот агент в той же работе: добавляет или обновляет запись
+  `docs/devlog/entries/*.json` с кадрами, переводит пункты роадмапа в `done` с датой, затем с чистого
+  `origin/main` запускает `python3 tools/site/build.py check` (0 ошибок) и убеждается, что сайт
+  опубликован (запуск workflow `Site` успешен, иначе `python3 tools/site/build.py publish`). Нельзя закончить работу на «сайт обновят потом»: если публикация
+  не удалась, это записывается в handoff и в отчёт пользователю. Чисто внутренние правки (рефакторинг,
+  тесты, инфраструктура, правила для агентов) сайт обновлять не обязаны.
 - **Роадмап — до начала работы** (указание пользователя 2026-11-22): прежде чем взять расширение
   фичи, агент добавляет пункт в `roadmap` её системы в `systems.json` со статусом `in-progress`
   (флагманской или `core`; у `core`-системы без роадмапа его заводят) и коммитит это первым
@@ -87,9 +95,12 @@ Extracted verbatim from the previous root AGENTS.md; original section numbering 
   (`[{src, caption, captionEn}]`, PNG/JPG). Тогда карточка ведёт на `system-<система>-<id>.html`,
   первый кадр — её миниатюра. Картинки статьи — относительные пути от `.md`, ссылки на документы
   репозитория тоже. Только реальные кадры и проверенные факты, как в записях хода разработки.
-- Не редактировать `gh-pages` вручную и не коммитить `build/site`. Workflow `site.yml` не
-  установлен (только шаблон `tools/site/site-workflow.yml`): сайт публикует
-  `python3 tools/site/build.py publish` после пуша в `main`, иначе он не обновится.
+- Не редактировать `gh-pages` вручную и не коммитить `build/site`. Workflow `Site`
+  (`.github/workflows/site.yml`, копия `tools/site/site-workflow.yml`) публикует сайт при каждом пуше
+  в `main`; `python3 tools/site/build.py publish` вручную — только если этот запуск упал.
+  «В следующем релизе», роадмап и ход разработки сайт подгружает из `docs/devlog/live/*.json` в `main`
+  сам: после правок записей, `systems.json` или `releases.json` выполнить `build.py feed` и закоммитить
+  результат (`check` падает, пока он устарел; при конфликте — перегенерировать).
 - Языки сайта — те же девять, что у README (`SITE_LANGS` в `tools/site/render.py`): английский в корне,
   остальные в папках `ru/`, `zh-CN/`, `ja/`, `ko/`, `es/`, `pt-BR/`, `de/`, `fr/`; в шапке — выпадающий
   список языков, он ведёт на ту же страницу в другом языке. Данные пишутся по-русски, у каждого текстового
@@ -112,6 +123,11 @@ Extracted verbatim from the previous root AGENTS.md; original section numbering 
   записей хода разработки; `verified` — только реально проверенное. Все кадры записей сами
   попадают в «Галерея: скрины из хода разработки» (`gallery.html`).
   «В следующем релизе» собирается само из записей хода разработки после даты последнего релиза.
+  Будущие релизы (указание пользователя 2026-12-12): на `releases.html` у каждого будущего релиза
+  своя карточка «Что войдёт» — `next.version` и версии из списка `later` в `releases.json`. В неё
+  попадают пункты роадмапа с `"target": "<версия>"`. Когда известно, что войдёт в релиз, агент
+  ставит своим пунктам эту версию в `target` (а версию после ближайшей — в `later`); формат —
+  [docs/devlog/README.md](../../devlog/README.md#releases-docsdevlogreleasesjson).
   У флагманской системы в `systems.json` поле `release` — версия, в которой она вышла, или
   `next.version` из `releases.json`, если она уже в `main`, но ещё не в теге (карточка: «с версии
   2.0.0» / «появится в 2.2.0»). Система в ветке поле не получает до слияния в `main`.
@@ -132,7 +148,7 @@ Extracted verbatim from the previous root AGENTS.md; original section numbering 
   в `limits` записи.
 ## 8. Published builds (`builds` branch)
 
-Ready-to-run editor packages for Windows and macOS live on the orphan branch **`builds`** on GitHub
+Ready-to-run editor packages for Windows, macOS and Linux live on the orphan branch **`builds`** on GitHub
 (never on `main`): `<platform>/AIVERSE-<version>-<commit>-<platform>.zip` + a README index. Each zip is
 the engine sources at that commit plus `bin/` with the editor and tools; they find the engine next to
 themselves (`engine/platform/EngineDir.h`), so the unpacked folder runs anywhere.
@@ -143,13 +159,20 @@ themselves (`engine/platform/EngineDir.h`), so the unpacked folder runs anywhere
 1. Windows — build the HTML5 frontend in `apps/studio-web` with `npm install --no-audit --no-fund`
    and `npm run build`. From the repository root, configure the Windows x64 build with the Visual
    Studio 2022 generator used by the staged Studio launch check:
-   `cmake -S . -B build/.temp/windows -G "Visual Studio 17 2022" -A x64 -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=ON -DAIVERSE_BUILD_TOOLS=ON`.
+   `cmake -S . -B build/.temp/windows -G "Visual Studio 17 2022" -A x64 -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=ON -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_PORTABLE_PATHS=ON`.
    For the mingw-w64 cross-build on Linux or macOS, use the Ninja generator with
    `-DCMAKE_TOOLCHAIN_FILE=<mingw toolchain> -DCMAKE_BUILD_TYPE=Release` in place of the Visual Studio generator and architecture.
    Build the Release configuration:
    `cmake --build build/.temp/windows --config Release --target aiverse_studio aiversemcp aiversebuild aiverse_headless aiverse_client assetpipe`.
    The Windows package contains `AiverseStudio.exe`, `WebView2Loader.dll` and the built `studio-web` assets.
-2. macOS — the Mac build (`build/mac`, BuildMac) of the same commit.
+2. macOS — `tools/release/build_engine_mac.sh` (universal arm64 + x86_64 by default, `--arch arm64` for Apple
+   Silicon only; build tree on `$BUILD_VOLUME`). It passes `CMAKE_OSX_ARCHITECTURES` explicitly: a cmake running
+   under Rosetta otherwise configures an x86_64-only build (the 4.0.0 package), and `package_engine.py --platform
+   macos` now refuses binaries without the arm64 slice (`--mac-arch universal|arm64`). The build uses
+   `-DAIVERSE_PORTABLE_PATHS=ON`.
+   Package builds always use that option: it keeps the source tree, build tree and home folder out of the
+   binaries (no baked `AIVERSE_SOURCE_DIR` / `AIVERSE_TEMPLATES_DIR`, `-ffile-prefix-map` / `/d1trimfile` for
+   `__FILE__`), and `package_engine.py` refuses a build without it or with any such path left in `bin/`.
 3. `python3 tools/release/package_engine.py --platform windows|macos --bin <build dir>` → `build/dist/*.zip`.
 4. `python3 tools/release/publish_builds.py <zips>` — replaces the branch with one commit holding the newest
    5 versions per platform (force-push), so the repository does not grow with every build.
@@ -158,6 +181,18 @@ themselves (`engine/platform/EngineDir.h`), so the unpacked folder runs anywhere
    A zip over 95 MB (GitHub refuses files over 100 MB in a branch) is not committed: pass `--release v<x.y.z>`,
    attach the zip to that GitHub release under the same name, and index.json points to the release asset.
    Linux is optional: `package_engine.py --platform linux --bin build/linux-release` (tools only is fine).
+
+**Tag release (4.1.0+).** Pushing a tag `v<x.y.z>` runs `.github/workflows/release.yml`: the engine for Windows
+(MSVC), macOS (universal, own Mac runner `aiverse-mac` when `AIVERSE_MAC_RUNNER=1`, else hosted macos-15) and Linux
+(tools), plus the skirmish sample game for Android (APK + AAB), the iOS Simulator and the web. The tag must equal
+`project(AIVERSE VERSION)` (bump it first). `publish` creates the GitHub release with the English notes of the
+version's `releases.json` entry (write that entry before tagging, or the notes fall back to `next.summaryEn`;
+a release made by hand keeps its notes and only gets the files), uploads every file and republishes the `builds`
+branch with the engine zips (steps 3-4 above, `--release <tag>`). A failed platform is listed in the run summary and
+fails `publish` after the rest is uploaded: re-run the failed jobs. Before tagging, a manual run of the workflow on
+`main` (input `ref`, publish off) builds every package as a dry run. Sample games built on the own Mac use
+`aiversebuild --portable-paths` and are scanned with `tools/release/release_assets.py scan-paths`. The game
+release workflow for a game's own repository is `.github/workflows/game-release.yml` (manual here).
 
 When a version is tagged as a GitHub release, also add it to the top of `docs/devlog/releases.json`
 (website page `releases.html`, rules in the site section at the top of this file).

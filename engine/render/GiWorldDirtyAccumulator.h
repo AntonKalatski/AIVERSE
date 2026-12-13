@@ -1,6 +1,6 @@
-// Genre-independent bridge from read-only world-change events to GI dirty probes.
+// Game-independent bridge from read-only world-change events to GI dirty probes.
 // Emit after ECS/world structural barriers, using the same world metres as the renderer.
-// No ECS ownership, no simulation mutation and no references to RTS/FPS/TerraWeave types.
+// No ECS ownership, no simulation mutation and no references to game-module/TerraWeave types.
 #pragma once
 #include "GiUpdateScheduler.h"
 #include <algorithm>

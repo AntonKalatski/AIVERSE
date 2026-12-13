@@ -85,10 +85,10 @@ native zoom/pan acceptance, adaptive scratch throughput and broader
 material/Studio integration. Unsupported scene paths remain native.
 Continue MACRO independently of the delegated TerraWeave integration.
 
-Focused existing KINGSTON build:
+Focused existing BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen|gpu_screen_metal)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen|gpu_screen_metal)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 Metal target requires AIVERSE_MACRO_GPU_TESTS=ON.

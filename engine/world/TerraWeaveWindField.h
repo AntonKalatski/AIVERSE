@@ -1,6 +1,6 @@
 // TerraWeave: bounded, immutable spatial wind snapshot for presentation.
 // A PHYSIS/game/weather host owns simulation and publishes an entire snapshot.
-// No genre, renderer, wall-clock or ECS dependency. Coordinates are world cm.
+// No game, renderer, wall-clock or ECS dependency. Coordinates are world cm.
 #pragma once
 #include "engine/world/TerraWeaveWind.h"
 #include <algorithm>

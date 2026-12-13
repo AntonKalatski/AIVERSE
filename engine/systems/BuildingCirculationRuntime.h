@@ -1,5 +1,5 @@
 #pragma once
-// Genre-neutral room routing and authoritative integer-time lift state.
+// Game-independent room routing and authoritative integer-time lift state.
 // Consumes BuildingStructureGraph room/connection/socket data; does NOT own
 // gameplay ECS, PHYSIS, NavMesh GPU state, or platform collider handles.
 // Publish output transitions on the existing physics/navigation owner phase.

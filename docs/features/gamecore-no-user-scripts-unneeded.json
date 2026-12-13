@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "gamecore-no-user-scripts-unneeded",
+  "owner": "build",
+  "changed_paths": [
+    "engine/game/ScriptEngine.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/game/ScriptEngine.cpp: lOn, lEvery, lOnArea, lAfter and lOnFieldThreshold are marked [[maybe_unused]]; they are registered only when kUserScriptDispatch is true.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No behaviour change: the attribute only silences clang -Wunneeded-internal-declaration when AIVERSE_GAME_NO_USER_SCRIPTS discards the registration branch.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime behaviour change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (Emscripten 6.0.13) in local syntax check and fork run of the GameCore packaged optional modules workflow; see the handoff. Native builds not run for this change.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build fix; simulation results unchanged.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Fork run of the GameCore packaged optional modules workflow, recorded in the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-no-user-scripts-unneeded-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -29,8 +29,8 @@ Use clean detached worktree from Stage 18B3b, not the conflicted checkout.
 ```sh
 bash <<'BASH'
 set -euo pipefail
-SRC=/Volumes/KINGSTON/AIVERSE-macro-stage18b3b-clean
-BUILD=/Volumes/KINGSTON/AIVERSE-builds/macro-stage18b3b-clean
+SRC=$BUILD_VOLUME/AIVERSE-macro-stage18b3b-clean
+BUILD=$BUILD_VOLUME/AIVERSE-builds/macro-stage18b3b-clean
 BRANCH=feature/macro-microgeometry-20261130
 cd "$SRC"
 test -z "$(git status --porcelain)"

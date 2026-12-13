@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridLightingDispatch.h"
 #include "LumaWeaveHybridTextureFootprint.h"
 namespace aiverse::render::hybrid {
@@ -28,16 +29,16 @@ layout(std140,binding=16) uniform Params{uint count;uint p0,p1,p2;};
 )S")+hybridTextureFootprintGLSL()+"\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+hybridTextureSampleBody+"}";
 }
 inline std::string hybridTextureSampleMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 struct Query{float4 uvWidthSlope,distanceStretchGrazingExtent,mipBiasRange;uint4 validity;};
 #define SAMPLE(uv,mip) sourceTexture.sample(s,uv,level(mip))
-)S")+hybridTextureFootprintMetal()+R"S(
+)S"))+hybridTextureFootprintMetal()+AIVERSE_MSL_SOURCE(R"S(
 kernel void sampleSurface(const device Query* queries [[buffer(0)]],device float4* outputs [[buffer(1)]],constant uint4& p [[buffer(8)]],texture2d<float> sourceTexture [[texture(0)]],uint i [[thread_position_in_grid]]){
  constexpr sampler s(coord::normalized,address::repeat,filter::linear,mip_filter::linear);
  uint count=p.x;
-)S"+hybridTextureSampleBody+"}";
+)S")+hybridTextureSampleBody+"}";
 }
 inline gfx::ComputeHandle createHybridTextureSample(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

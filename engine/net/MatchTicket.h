@@ -47,8 +47,8 @@ ClientTicket issueTicket(const Key& serverKey, TicketClaims claims, const std::s
 // Server side: open a sealed ticket. Fails if forged, altered, for another key, or expired at nowUnixMs.
 std::optional<TicketClaims> openTicket(const Key& serverKey, const Bytes& sealed, uint64_t nowUnixMs);
 
-// Compatibility key in Drone Fall's format "<appVersion>|protocol:<n>|map:<mapId>": players meet only
-// on identical builds/rules. The server rejects tickets whose hash differs from the allocated match.
+// Compatibility key in the format "<appVersion>|protocol:<n>|map:<mapId>": players meet only
+// on identical builds/rules (a float numeric-mode build appends "|numeric:float"). The server rejects tickets whose hash differs from the allocated match.
 std::string compatibilityKey(const std::string& appVersion, uint32_t protocol, const std::string& mapId);
 uint64_t compatibilityHash(const std::string& key);
 

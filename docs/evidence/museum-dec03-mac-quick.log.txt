@@ -1,15 +1,15 @@
-AIVERSE tests | commit=fe7818848 | build=/Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests | report=/Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests/test-reports/20261203-201930-75914
+AIVERSE tests | commit=fe7818848 | build=$BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests | report=$BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests/test-reports/20261203-201930-75914
 
 ========== configure ==========
-Command: cmake -S /Volumes/KINGSTON/aiverse-worktrees/museum-site-dec03 -B /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_BUILD_HEADLESS=ON -DAIVERSE_BUILD_SERVER=ON -DAIVERSE_BUILD_CLIENT=OFF
+Command: cmake -S $BUILD_VOLUME/aiverse-worktrees/museum-site-dec03 -B $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_BUILD_HEADLESS=ON -DAIVERSE_BUILD_SERVER=ON -DAIVERSE_BUILD_CLIENT=OFF
 -- AIVERSE platform: macos
 -- Configuring done (21.7s)
 -- Generating done (28.2s)
--- Build files have been written to: /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests
+-- Build files have been written to: $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests
 PASS configure
 
 ========== build ==========
-Command: cmake --build /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests --config Debug --parallel 8
+Command: cmake --build $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests --config Debug --parallel 8
 [  0%] Built target aiverse_ufbx
 [  0%] Built target aiverse_meshoptimizer_lod
 [  0%] Built target aiverse_zstd
@@ -736,9 +736,9 @@ Command: cmake --build /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-te
 PASS build
 
 ========== ctest ==========
-Command: ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests --build-config Debug --no-tests=error --output-on-failure --parallel 4 --output-junit /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests/test-reports/20261203-201930-75914/ctest.xml
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests
+Command: ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests --build-config Debug --no-tests=error --output-on-failure --parallel 4 --output-junit $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests/test-reports/20261203-201930-75914/ctest.xml
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests
         Start 142: aiverse_tests
         Start 331: skill_library_isolation
         Start 139: aiverse_net_tests
@@ -2057,5 +2057,5 @@ PASS ctest
 
 ========== SUMMARY ==========
 Passed stages: 3 | Failed stages: 0
-Logs: /Volumes/KINGSTON/AIVERSE-builds/museum-site-dec03/all-tests/test-reports/20261203-201930-75914
+Logs: $BUILD_VOLUME/AIVERSE-builds/museum-site-dec03/all-tests/test-reports/20261203-201930-75914
 PASS: all selected test stages

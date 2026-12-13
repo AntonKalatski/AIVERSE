@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridNativeEvidence.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridTraceEvidence {
@@ -38,14 +39,14 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridEvidenceFusionBody+"}";
 }
 inline std::string hybridEvidenceFusionMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 #define uvec4 uint4
 struct Evidence{float4 interval;uint4 flags;};
 kernel void fuseEvidence(const device Evidence* inputs [[buffer(0)]],device Evidence* outputs [[buffer(1)]],constant uint4& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=p.x;
-)S")+hybridEvidenceFusionBody+"}";
+)S"))+hybridEvidenceFusionBody+"}";
 }
 inline gfx::ComputeHandle createHybridEvidenceFusion(gfx::Device& dev){
  if(!dev.gpuHealthy()||!dev.supportsCompute()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

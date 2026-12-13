@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "emscripten-6-ci-release",
+  "owner": "build",
+  "changed_paths": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/physis.yml",
+    ".github/workflows/release.yml"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The setup-emsdk version in three workflows; no source change.",
+      "evidence": [
+        "docs/agent-handoffs/emscripten-6-ci-release-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Workflow configuration only; aiversebuild already installs the latest emsdk.",
+      "evidence": [
+        "docs/agent-handoffs/emscripten-6-ci-release-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Same source and flags on real devices: Galaxy S7 +8%, OnePlus Nord 2 +12%, Lenovo Tab M10 +5% fps; J5, iPhone 8, iPad unchanged; wasm -67 KB and JS -26 KB after brotli/raw. Table in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/emscripten-6-ci-release-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web only. The fork verify workflow built the web target with 6.0.13 and ran the Chromium smoke; see the PR body.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/emscripten-6-ci-release-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No test changes; the web smoke test of the CI web job covers the toolchain.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/emscripten-6-ci-release-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The code comment at the change states the rule.",
+      "evidence": [
+        "docs/agent-handoffs/emscripten-6-ci-release-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

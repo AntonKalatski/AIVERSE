@@ -137,7 +137,7 @@ inline Region create(const MapData& map,CavePlanetAnchor anchor){
     canonicalizeCaveSnapshot(r.volume);validateCavePlanetBounds(r.anchor,r.volume);return r;
 }
 // Editor-only body-local frame. Use actual authored coarse corners and the
-// existing CubeSphere direction math. No simulation body-index claims or
+// existing spatial::CubeSphere direction math. No simulation body-index claims or
 // orbit state; never hand this temporary Surface to a gameplay owner.
 inline CavePlanetFrame frameForDocument(const MapData& map,const CavePlanetAnchor& a){
     validateAnchor(map,a);

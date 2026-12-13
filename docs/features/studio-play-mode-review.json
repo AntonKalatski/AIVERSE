@@ -43,7 +43,7 @@
     },
     "architecture": {
       "status": "pass",
-      "note": "The native host validates and consumes a single-use preview, then writes through the existing map document history. The live test applied once, rejected replay and verified exact maps after one undo and one redo.",
+      "note": "The native host validates and consumes a single-use preview, then writes through the existing map document history. The live test applied once, rejected replay and verified exact maps after one undo and one redo. 2026-12-12: StudioSession.h moved the Human Creator state behind StudioHumanCreatorState (vivid-layers-facade); play-mode API unchanged.",
       "evidence": [
         "docs/evidence/studio-actor-g1/verified-native-results.json",
         "apps/studio-native/StudioHost.cpp"

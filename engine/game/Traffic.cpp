@@ -706,7 +706,7 @@ void Traffic::scaleLimits(int percent) {
 
 void Traffic::focus(Simulation& sim, std::vector<Vec2>& out) const {
     out.clear();
-    TopDown* td = m_->topDown();
+    DirectControl* td = m_->directControl();
     auto* ts = td && td->active() ? td->store(sim) : nullptr;
     if (!ts) return;
     World& w = sim.world();
@@ -1164,7 +1164,7 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
         const uint16_t type = pick(sim, fleet);
         if (type == UINT16_MAX) return false;
         const Fixed body = m_->rules().types[type].radius;
-        w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // Kingston: current-tick occupancy
+        w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // current-tick occupancy
             auto* ou = w.tryGet<Unit>(o);
             if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
             const Vec2 rel = v2(w.get<Transform>(o).pos) - pos;

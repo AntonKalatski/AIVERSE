@@ -4,6 +4,7 @@
 #pragma once
 
 #include "SpectraGpuCheckpoint.h"
+#include "../data/Checksums.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -42,17 +43,10 @@ inline constexpr size_t kGpuCheckpointExportMaxBytes=
     size_t(kGpuCheckpointExportMaxSlots)*
     (sizeof(GpuCheckpointParticle)+sizeof(float))+sizeof(GpuCheckpointRngTrailer);
 
-// Table-free CRC32 (IEEE 802.3 polynomial) over the exact payload bytes.
-// Implemented without platform-specific dependencies so a headless log
+// CRC32 (IEEE 802.3 polynomial, engine/data/Checksums.h) over the exact payload bytes, so a headless log
 // reader can reject truncation/corruption before inspecting slot data.
-inline uint32_t gpuCheckpointPayloadCrc32(const uint8_t* data,size_t size) {
-    uint32_t crc=0xffffffffu;
-    for(size_t i=0;i<size;++i) {
-        crc^=uint32_t(data[i]);
-        for(int bit=0;bit<8;++bit)
-            crc=(crc>>1)^(crc&1u?0xedb88320u:0u);
-    }
-    return ~crc;
+inline uint32_t gpuCheckpointPayloadCrc32(const uint8_t* bytes,size_t size) {
+    return data::crc32(bytes,size);
 }
 
 inline bool validateGpuCheckpointDiagnostic(

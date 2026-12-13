@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoWeighted.h"
 #include "LumaWeaveHybridAoTemporal.h"
 #include "LumaWeaveHybridAoRigidMotion.h"
@@ -168,7 +169,7 @@ layout(std140,binding=16) uniform Params{mat4 inverseViewProjection;uvec4 extent
 )S")+hybridAoCompositeGuide+"\nvoid main(){uvec2 p=gl_GlobalInvocationID.xy;\n"+hybridAoCompositeBody+"}";
 }
 inline std::string hybridAoCompositeMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -186,7 +187,7 @@ using namespace metal;
 #define MATCH_SURFACE(a,b) all((a)==(b))
 #define STORE(v) dst.write(v,p)
 struct Params{float4x4 inverseViewProjection;uint4 extent;float4 settings;uint4 flags;float4 depthSettings;float4 receiverBounds;float4 receiverYBounds;};
-)S")+hybridAoCompositeGuide+R"S(
+)S"))+hybridAoCompositeGuide+AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(texture2d<float,access::write> dst [[texture(0)]],
  texture2d<float,access::read> sceneTex [[texture(4)]],
  texture2d<float,access::read> lobeTex [[texture(5)]],
@@ -195,7 +196,7 @@ kernel void cs_main(texture2d<float,access::write> dst [[texture(0)]],
  texture2d<float,access::read> referenceTex [[texture(8)]],
  const device float4* values [[buffer(0)]],constant Params& u [[buffer(8)]],uint2 p [[thread_position_in_grid]]){
  auto inverseViewProjection=u.inverseViewProjection;uint4 extent=u.extent,flags=u.flags;float4 settings=u.settings,depthSettings=u.depthSettings,receiverBounds=u.receiverBounds,receiverYBounds=u.receiverYBounds;
-)S"+hybridAoCompositeBody+"}";
+)S")+hybridAoCompositeBody+"}";
 }
 // GLES uses the original same-pass diffuse sideband, native imageStore and
 // an exact same-format HDR blit. Do not equate compute support with MRT/HDR.

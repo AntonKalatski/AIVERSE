@@ -1,0 +1,301 @@
+{
+  "schema": 1,
+  "id": "studio-graphite",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/editor/core/LightOps.cpp",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioPanelInput.h",
+    "apps/studio-native/StudioPanelInputHost.h",
+    "apps/studio-native/StudioScene.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/mac/Main.mm",
+    "apps/studio-native/tests/StudioBuildingTopologyTests.cpp",
+    "apps/studio-native/tests/StudioPanelInputTests.cpp",
+    "apps/studio-native/tests/StudioSessionTests.cpp",
+    "apps/studio-web/src/App.tsx",
+    "apps/studio-web/src/assetNavigation.ts",
+    "apps/studio-web/src/assetTree.ts",
+    "apps/studio-web/src/components/AssetReferencePicker.css",
+    "apps/studio-web/src/components/AssetReferencePicker.tsx",
+    "apps/studio-web/src/components/AssetShelf.ts",
+    "apps/studio-web/src/components/AssetThumb.tsx",
+    "apps/studio-web/src/components/AssetsPanel.css",
+    "apps/studio-web/src/components/AssetsPanel.tsx",
+    "apps/studio-web/src/components/EntityReferencePicker.tsx",
+    "apps/studio-web/src/components/NestedDockWorkspace.css",
+    "apps/studio-web/src/components/NestedDockWorkspace.tsx",
+    "apps/studio-web/src/components/ProjectDirectory.tsx",
+    "apps/studio-web/src/components/PropertyField.tsx",
+    "apps/studio-web/src/components/PropertyVector.tsx",
+    "apps/studio-web/src/components/ReferencePreview.tsx",
+    "apps/studio-web/src/components/ReferenceProvider.tsx",
+    "apps/studio-web/src/components/SceneToolbar.tsx",
+    "apps/studio-web/src/components/StudioStatusBar.tsx",
+    "apps/studio-web/src/components/thumbnailCache.ts",
+    "apps/studio-web/src/components/useDockDrag.tsx",
+    "apps/studio-web/src/dockPlacement.ts",
+    "apps/studio-web/src/graphs/GraphCanvas.tsx",
+    "apps/studio-web/src/graphs/graphGeometry.ts",
+    "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/main.tsx",
+    "apps/studio-web/src/mock.ts",
+    "apps/studio-web/src/mockCloudBuild.ts",
+    "apps/studio-web/src/nativeOverlay.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/HierarchyPanel.css",
+    "apps/studio-web/src/panels/HierarchyPanel.tsx",
+    "apps/studio-web/src/panels/InspectorPanel.css",
+    "apps/studio-web/src/panels/InspectorPanel.tsx",
+    "apps/studio-web/src/panels/MaterialsPanel.tsx",
+    "apps/studio-web/src/panels/generated/ProjectPanel.tsx",
+    "apps/studio-web/src/panels/inspectorActions.ts",
+    "apps/studio-web/src/propertyLogic.ts",
+    "apps/studio-web/src/referenceLogic.ts",
+    "apps/studio-web/src/styles.css",
+    "apps/studio-web/src/theme/appearance.ts",
+    "apps/studio-web/src/theme/tokens.css",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/ui/compact-shell.css",
+    "apps/studio-web/src/ui/first-concept.css",
+    "apps/studio-web/src/ui/graphite.css",
+    "apps/studio-web/src/ui/panelInput.ts",
+    "apps/studio-web/src/ui/useReferenceDrag.ts",
+    "apps/studio-web/src/ui/useSplitter.ts",
+    "apps/studio-web/tests/assetTree.test.mjs",
+    "apps/studio-web/tests/graphFramework.test.mjs",
+    "apps/studio-web/tests/graphiteProfile.mjs",
+    "apps/studio-web/tests/markupPanelInput.test.mjs",
+    "apps/studio-web/tests/mock.test.mjs",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/studio-web/tests/propertyLogic.test.mjs",
+    "docs/agents/feature-policy.json",
+    "skills/editor/studio-ui/SKILL.md",
+    "skills/ui/aiverse-input/SKILL.md",
+    "tests/remote_tests.cpp",
+    "tests/skills/audit_test.py",
+    "tools/skills/audit.py",
+    "tools/studio/graphite_mcp.py",
+    "tools/studio/test_reference_pin_zoom.py",
+    "tools/studio/test_scene_tools.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Shared asset fields now display effective resources and locate them in project panels.",
+      "evidence": [
+        "apps/studio-web/src/App.tsx",
+        "apps/studio-web/src/ui/graphite.css",
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "apps/studio-web/src/dockPlacement.ts",
+        "apps/studio-web/src/components/useDockDrag.tsx",
+        "apps/studio-web/src/ui/useSplitter.ts",
+        "apps/studio-web/src/ui/useReferenceDrag.ts",
+        "apps/studio-native/StudioScene.cpp",
+        "apps/editor/core/LightOps.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Studio uses existing document, asset, material, InputFlow and camera owners. No new simulation or bulk computation.",
+      "evidence": [
+        "apps/studio-web/src/components/AssetShelf.ts",
+        "apps/studio-web/src/graphs/graphGeometry.ts",
+        "docs/handoff/studio-html5/graphite-workspace.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Existing thumbnail service accepts type meshes under models with the shared project file resolver.",
+      "evidence": [
+        "apps/studio-native/StudioPanelInputHost.h",
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "apps/studio-native/StudioHost.cpp",
+        "apps/studio-native/StudioSession.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Documented the shared absolute-position widget transport and reference editing.",
+      "evidence": [
+        "skills/ui/aiverse-input/SKILL.md",
+        "skills/editor/studio-ui/SKILL.md",
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "tools/skills/audit.py",
+        "tests/skills/audit_test.py"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Combined server registration and live stdio model/material round trip with undo, redo, save and fresh-process reopen. Picker behavior checked separately in Studio.",
+      "evidence": [
+        "tools/studio/graphite_mcp.py",
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "docs/evidence/graphite-studio-accepted-1213.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Tested model and material location in a temporary and pinned shelf in native Mac Studio.",
+      "evidence": [
+        "apps/studio-web/src/components/NestedDockWorkspace.tsx",
+        "docs/handoff/studio-html5/graphite-workspace.md"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Tested native thumbnails, texture-backed swatches, inherited material slots, resource replacement and built-in handling.",
+      "evidence": [
+        "apps/studio-web/src/components/AssetsPanel.tsx",
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "apps/studio-web/src/propertyLogic.ts",
+        "apps/studio-web/src/components/PropertyVector.tsx",
+        "apps/studio-web/src/components/AssetReferencePicker.tsx",
+        "apps/studio-web/src/referenceLogic.ts",
+        "apps/studio-web/src/components/ReferencePreview.tsx",
+        "apps/studio-web/src/components/ReferenceProvider.tsx",
+        "apps/studio-web/src/components/thumbnailCache.ts"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Saved and reopened a disposable map with two objects and verified the model and material. Undo restored the prior named slot.",
+      "evidence": [
+        "apps/studio-web/src/components/AssetShelf.ts",
+        "docs/handoff/studio-html5/graphite-workspace.md"
+      ]
+    },
+    "graphs": {
+      "status": "pass",
+      "note": "Trace, compact geometry and cycle coverage. Browser fixture checked focus and restore.",
+      "evidence": [
+        "apps/studio-web/src/graphs/GraphCanvas.tsx",
+        "apps/studio-web/tests/graphFramework.test.mjs"
+      ]
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Measured graph geometry and traversal for 1,000 nodes plus three-folder selection over 10,000 files. Timing and heap observations in the handoff exclude rendering.",
+      "evidence": [
+        "apps/studio-web/tests/graphiteProfile.mjs",
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "docs/evidence/graphite-studio-accepted-1213.json"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Verified the macOS desktop scope with WKWebView and Metal. Windows WebView2 and Linux native runtime validation remains open. No parity claim for these hosts.",
+      "evidence": [
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "docs/devlog/media/2026-12-13-studio-graphite/inspector.png"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No changes to package dependencies. The build reuses declared packages, including jsonc-parser.",
+      "evidence": [
+        "apps/studio-web/package.json"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Only local Studio UI is affected.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Interaction examples cover folder selection, graph controls and maps.",
+      "evidence": [
+        "docs/studio-design-system.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Combined build passed. 497 web checks with the collaboration host and 77 Python Studio checks passed.",
+      "evidence": [
+        "apps/studio-web/tests/assetTree.test.mjs",
+        "apps/studio-web/tests/graphFramework.test.mjs",
+        "apps/studio-native/tests/StudioPanelInputTests.cpp",
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "apps/studio-web/tests/nested-dock.mjs",
+        "apps/studio-web/tests/propertyLogic.test.mjs",
+        "apps/studio-web/tests/markupPanelInput.test.mjs",
+        "apps/studio-native/tests/StudioSessionTests.cpp",
+        "tools/studio/test_scene_tools.py",
+        "tools/studio/test_reference_pin_zoom.py",
+        "apps/studio-web/tests/graphiteProfile.mjs",
+        "tools/studio/graphite_mcp.py",
+        "apps/studio-native/tests/StudioBuildingTopologyTests.cpp",
+        "apps/studio-native/tests/StudioRenderLightingTests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage record includes exact implementation, test outcomes and remaining work.",
+      "evidence": [
+        "docs/handoff/studio-html5/graphite-workspace.md",
+        "docs/enhanced-input-agent-handoff.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Shared controls and panel input protocol documented.",
+      "evidence": [
+        "docs/studio-design-system.md",
+        "docs/enhanced-input.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Studio editor-only exception to the playable web demo requirement. Bilingual entry with native window captures and drawer states.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-studio-graphite.json",
+        "docs/devlog/media/2026-12-13-studio-graphite/scene.png",
+        "docs/devlog/media/2026-12-13-studio-graphite/inspector.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "studio-ui",
+      "aiverse-input"
+    ],
+    "mcp_tools": [
+      "material_list",
+      "map_open",
+      "map_get",
+      "entity_update",
+      "undo",
+      "redo",
+      "map_save"
+    ],
+    "studio_panels": [
+      "hierarchy",
+      "assets",
+      "project",
+      "inspector"
+    ],
+    "studio_methods": [
+      "studio.panelInput",
+      "studio.assets",
+      "studio.assetByGuid",
+      "studio.project",
+      "studio.inspect",
+      "studio.setProperty",
+      "studio.materials",
+      "studio.viewportInput",
+      "studio.assetThumbnail",
+      "studio.projectDirectory"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/graphite-studio-accepted-1213.json"
+  ]
+}

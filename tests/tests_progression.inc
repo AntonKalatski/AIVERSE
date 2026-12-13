@@ -355,14 +355,14 @@ TEST(progression_offers_at_summon_circles) {
     CHECK(!pp(*sim, 1).offer.open && pp(*sim, 1).xp == 3 && pp(*sim, 1).level == 0);   // walking away keeps the xp
 }
 
-// A computer-steered top-down hero (agent-df-hero-net) walks over xp orbs nearby and, with a level banked, to a summon
+// A computer-steered directly controlled hero (agent-df-hero-net) walks over xp orbs nearby and, with a level banked, to a summon
 // circle (offerAt "summonPoints"), where the cards open and the bot picks one.
 TEST(progression_bot_hero_collects_orbs_and_walks_to_a_circle) {
     std::string rules = kProgRules;
     rules.replace(rules.find("\"players\": [1],"), 15, "\"players\": [1], \"offerAt\": \"summonPoints\",");
     rules.replace(rules.find("\"victory\": \"noStructures\","), 26, "\"victory\": \"noStructures\", \"topDown\": {\"heroes\": [\"drone\"], \"bot\": {\"progression\": true}},");
     auto sim = makeSimJson(rules, progMap(R"({"type":"drone","owner":1,"pos":[4.5,8.5]})"));
-    CHECK(mod(*sim).topDown()->active() && mod(*sim).topDown()->heroOf(*sim, 1).valid());
+    CHECK(mod(*sim).directControl()->active() && mod(*sim).directControl()->heroOf(*sim, 1).valid());
     game::ComputerPlayer bot(1, 3);
     auto play = [&](double s) { for (int i = 0; i < int(s * 20); ++i) { bot.update(*sim); sim->step(); } };
     // an orb 6 units away: the hero walks over it

@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "id": "xr-webxr-host",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "engine/gfx/gl/GfxGL.cpp",
+    "engine/gfx/gl/GlExternalBlit.h",
+    "engine/platform/web/PlatformWeb.cpp",
+    "engine/xr/WebXrHost.cpp",
+    "engine/xr/WebXrHost.h",
+    "engine/platform/web/webxr.js",
+    "engine/xr/WebXrProtocol.h",
+    "tests/xr/web/build.sh",
+    "tests/xr/web/run.mjs",
+    "tests/xr/web/shell.html",
+    "tests/xr/web/test.sh",
+    "tests/xr/web/webxr_host_test.cpp",
+    "tests/xr/webxr_protocol_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage X9b: WebXR session host (opt-in AIVERSE_WEB_XR), JS session loop, views and present into the XR layer.",
+      "evidence": [
+        "engine/xr/WebXrHost.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Holds and throws are ECS state changed only by validated commands; physics owner applies velocities; presentation queries supplied by the game; Real throughout the simulation.",
+      "evidence": [
+        "engine/xr/WebXrHost.h",
+        "docs/agents/xr.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "platform::webxr available/supported/start/end/active/views/present/attachInput/attachAr public; gfx::blitGlColorToFramebuffer.",
+      "evidence": [
+        "engine/xr/WebXrHost.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/ui/aiverse-xr/SKILL.md (X10a).",
+      "evidence": [
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Platform session host; agents use xr_* ops (X10b).",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "No Studio surface (runtime transport).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No inspector fields.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Session runtime, nothing saved.",
+      "evidence": [
+        "engine/xr/WebXrHost.h",
+        "tests/xr/web/webxr_host_test.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "O(commands + held) per tick; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web only (Emscripten). Real headset/phone browsers not run; mocked navigator.xr in headless Chromium passes.",
+      "evidence": [
+        "tests/xr/web/run.mjs"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
+      "evidence": [
+        "engine/xr/WebXrHost.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Browser test with mocked navigator.xr in headless Chromium.",
+      "evidence": [
+        "tests/xr/web/webxr_host_test.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs; sample scene in X11.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "tests/xr/web/test.sh (Emscripten 6.0.13 + headless Chromium, mocked navigator.xr) PASS; root ctest xr_ 9/9.",
+      "evidence": [
+        "tests/xr/web/webxr_host_test.cpp",
+        "docs/evidence/xr-webxr-host-x9b-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X4 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md XR section, docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Captures with the sample scene in X11.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-webxr-host-x9b-linux.json"
+  ]
+}

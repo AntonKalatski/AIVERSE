@@ -20,6 +20,9 @@ PARAMS=["period:int=20:1","amount:fixed=1.5:0","unit:type=mushroom"]
 LOGIC={"SETUP":'state.values["pulse"] = 0;\n',
        "TICK":'const int64_t period = state.values.at("cfg.period");\n'
               'if (int64_t(sim.tick()) % period == 0) state.values["pulse"] += state.values.at("cfg.amount");\n'}
+TWIN_TICK=('if game.tick() % s.v["cfg.period"] == 0 then\n'
+           '  s.v.pulse = s.v.pulse + s.v["cfg.amount"]\n'
+           'end\n')
 
 
 def project(tmp,rules='// demo\n{\n  "types": {}\n}\n'):
@@ -54,6 +57,25 @@ class NativeModuleTests(unittest.TestCase):
                           {rel:new for rel,_,new in changes}["native/pulse/CMakeLists.txt"])
             rules={rel:new for rel,_,new in changes}["rules.json"]
             self.assertTrue(rules.startswith("// demo\n{\n  \"nativeModules\": [{\"id\": \"pulse\""))
+
+    def test_golden_twin_matches_generator(self):
+        # LivePatch Stage 39: the generator writes the Lua twin next to the C++; the goldens are the files that
+        # tests/livepatch/lua_twin.cpp runs against the C++ v1 and v2 modules.
+        with tempfile.TemporaryDirectory() as tmp:
+            params=[native_module.parse_param(x) for x in PARAMS]
+            p=project(tmp)
+            twin={rel:new for rel,_,new in native_module.generate(p,"pulse",params,"Pulse (LivePatch Stage 34 golden)",
+                                                                 LOGIC,TWIN_TICK)}["native/pulse/pulse.twin.lua"]
+            self.assertEqual(twin,(ROOT/"tests/livepatch/twins/pulse.twin.lua").read_text())
+            q=project(pathlib.Path(tmp)/"v2")
+            v2={rel:new for rel,_,new in native_module.generate(q,"pulse",params,"Pulse (LivePatch Stage 34 golden)",LOGIC,
+                                                               TWIN_TICK.replace("+ s.v","+ 2 * s.v"))}
+            self.assertEqual(v2["native/pulse/pulse.twin.lua"],(ROOT/"tests/livepatch/twins/pulse_v2.twin.lua").read_text())
+            write(p,native_module.generate(p,"pulse",params,None,LOGIC,TWIN_TICK))
+            again={rel:new for rel,_,new in native_module.generate(p,"pulse",[native_module.parse_param("period:int=10:1")])}
+            self.assertIn('s.v.pulse = s.v.pulse + s.v["cfg.amount"]',again["native/pulse/pulse.twin.lua"])  # kept
+            with self.assertRaises(native_module.GenError):
+                native_module.generate(p,"pulse",params,None,None,"-- LOGIC-TICK-END")
 
     def test_regeneration_keeps_logic_and_rules_entry(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -110,8 +132,18 @@ class CarryOverTests(unittest.TestCase):
             agent,pid=self.accepted(store,bundle)
             got=store.get_project_patch(agent,pid)
             self.assertEqual((got["files"],got["status"]),(bundle["files"],"proposed"))
-            rc=carry_over.main(["--project",str(p),"--patch-id",pid,"--store",str(pathlib.Path(tmp)/"bridge.sqlite"),
-                                "--token",agent,"--build-cmd",f"{sys.executable} -c pass","--build-id","build-7"])
+            db=str(pathlib.Path(tmp)/"bridge.sqlite")
+            # The bundle carries the module's Lua twin: without a parity command the build is not "carried".
+            with self.assertRaisesRegex(carry_over.CarryError,"parity-cmd"):
+                carry_over.carry(p,"9"*32,bundle,[sys.executable,"-c","pass"])
+            subprocess.run(["git","checkout","-q","work"],cwd=p,check=True)
+            subprocess.run(["git","branch","-q","-D","livepatch/"+"9"*32],cwd=p,check=True)
+            subprocess.run(["git","reset","-q","--hard"],cwd=p,check=True)
+            subprocess.run(["git","clean","-qfd"],cwd=p,check=True)
+            parity='print("LUA TWIN PARITY "+__import__("json").dumps({"ok":True,"ticks":1200,"twinned":["pulse"],"firstDivergence":-1}))'
+            rc=carry_over.main(["--project",str(p),"--patch-id",pid,"--store",db,
+                                "--token",agent,"--build-cmd",f"{sys.executable} -c pass","--build-id","build-7",
+                                "--parity-cmd",f"{sys.executable} -c '{parity}'"])
             self.assertEqual(rc,0)
             self.assertTrue((p/"native/pulse/PulseModule.cpp").is_file())
             item=store.history(agent,"1"*32)["patches"][0]["project_patch"]
@@ -120,6 +152,16 @@ class CarryOverTests(unittest.TestCase):
             self.assertIn("LivePatch carry-over "+pid,log)
             branch=subprocess.run(["git","branch","--show-current"],cwd=p,capture_output=True,text=True).stdout.strip()
             self.assertEqual(branch,"livepatch/"+pid)
+
+    def test_twin_parity_failure_stays_applied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=self.repo(tmp)
+            bundle=native_module.bundle(native_module.generate(p,"pulse",[],None,LOGIC))
+            fail='print("LUA TWIN PARITY "+__import__("json").dumps({"ok":False,"ticks":3,"twinned":["pulse"],"firstDivergence":3})); raise SystemExit(1)'
+            r=carry_over.carry(p,"8"*32,bundle,[sys.executable,"-c","pass"],parity_cmd=[sys.executable,"-c",fail])
+            self.assertEqual((r["status"],r["build"],r["parity"]["firstDivergence"]),("applied","",3))
+            self.assertEqual(carry_over.parse_parity("x\nLUA TWIN PARITY {\"ok\":true}\n"),{"ok":True})
+            self.assertIsNone(carry_over.parse_parity("LUA TWIN PARITY nope"))
 
     def test_failed_build_stays_applied_and_refusals(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,6 +214,7 @@ class CarryOverTests(unittest.TestCase):
                 result = carry_over.carry(p, "4"*32, bundle)
                 self.assertEqual(result["status"], "applied")
                 self.assertTrue((p / "native/pulse/CMakeLists.txt").is_file())
+                self.assertIn("add_subdirectory(pulse)", (p / "native/CMakeLists.txt").read_text())
                 for entry in bundle["files"]:
                     name = (p / entry["path"]).relative_to(root).as_posix()
                     blob = subprocess.check_output(["git", "show", "HEAD:" + name], cwd=root)

@@ -23,7 +23,7 @@ Studio key uses existing fixed soft PCF at .012*height instead of the general
 PCSS small-angular-emitter setting; general gameplay lighting/shaders unchanged.
 This artistic portrait filter is not a physically exact area-light model.
 
-Evidence root: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/shadow-review/.
+Evidence root: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/shadow-review/.
 
 | Check | Actual result / artifact |
 |---|---|

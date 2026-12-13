@@ -46,7 +46,7 @@ Fixed previous stage `region_entity_ledger_test`: after `saveState(snapshot)`, a
 
 **Actually run this stage:** GitHub connected source inspection of CMake + header + test source, and two Linux clang++ C++20 syntax smoke tests for implicit vector→`std::span<const uint64_t>` and array→`std::span<const Entity>` conversion (both passed). These small compiler checks only confirm the chosen standard-library conversion APIs. The new AIVERSE test target was **NOT BUILT OR RUN** and no integration/p95 performance data was obtained; do not report PASS for the new CTest.
 
-**Unavailable here:** user's macOS + `/Volumes/KINGSTON` build volume. No fallback build directory is allowed by the user's AGENTS.md instructions. `./run-tests.sh --quick` on the merged tree has not been performed.
+**Unavailable here:** user's macOS + `$BUILD_VOLUME` build volume. No fallback build directory is allowed by the user's AGENTS.md instructions. `./run-tests.sh --quick` on the merged tree has not been performed.
 
 ## Limitations and remaining debt
 
@@ -60,7 +60,7 @@ Fixed previous stage `region_entity_ledger_test`: after `saveState(snapshot)`, a
 
 ## Next agent entry point — stage 03
 
-1. **Before more runtime features**, compile both W1 targets on a current Mac merged tree using `/Volumes/KINGSTON/AIVERSE-builds/<branch>`, run CTests `region_entity_ledger_test` and `region_ecs_bridge_test`, then `./run-tests.sh --quick`. Record actual SHA, results, count and failures. Fix any compiler/API errors first.
+1. **Before more runtime features**, compile both W1 targets on a current Mac merged tree using `$BUILD_VOLUME/AIVERSE-builds/<branch>`, run CTests `region_entity_ledger_test` and `region_ecs_bridge_test`, then `./run-tests.sh --quick`. Record actual SHA, results, count and failures. Fix any compiler/API errors first.
 2. Integrate a simple real `GameCore` ECS actor and `engine/vehicles` vehicle host behind an opt-in rule block, reusing the shared `RegionEcsBridge`. Never add a genre-specific simulation path.
 3. Define a versioned persistent dynamic payload store for region-parked ECS entities (including entity generations/references, transformation, vehicle occupant state and cross-region links). Need atomic hot↔cold transitions without loss or entity duplication. A `World::destroy` on visual unload alone is forbidden.
 4. Add `readyToStep` collision/navmesh residency fence and a two-region gate fixture. Load failures/teleport must block a step without advancing RNG, tick or commands.

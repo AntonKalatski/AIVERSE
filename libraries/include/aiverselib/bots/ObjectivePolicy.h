@@ -3,7 +3,7 @@
 // ObjectiveInfo is deliberately small so a match/objective owner (capture points, hold zones, payloads, ...)
 // can fill it from its own authoritative state; the policy only scores and chooses. Integer scores, stable
 // tie-break by smaller id, optional stickiness for the current choice to avoid flip-flopping.
-#include "GenreCommon.h"
+#include "ActionBotCommon.h"
 namespace aiverse::lib::bots {
 enum class ObjectiveKind:uint8_t {Capture,Hold,Escort,Attack,Defend};
 enum class SquadStance:uint8_t {Offense,Defense};

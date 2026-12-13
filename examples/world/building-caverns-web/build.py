@@ -16,9 +16,12 @@ def main():
     source = Path(__file__).resolve().parent
     root = source.parents[2]
     build = args.build_directory.resolve()
-    drive = Path("/Volumes/KINGSTON")
-    if sys.platform == "darwin" and not (drive.is_mount() and drive in build.parents):
-        parser.error("On macOS choose a build directory on the mounted KINGSTON volume.")
+    if sys.platform == "darwin":
+        sys.path.insert(0, str(root / "tools" / "env"))
+        from build_volume import build_volume
+        drive = build_volume()
+        if drive is None or not (drive.is_mount() and drive.resolve() in build.parents):
+            parser.error("On macOS choose a build directory on the mounted build volume (BUILD_VOLUME).")
     deps = build / "dependencies"
     deps.mkdir(parents=True, exist_ok=True)
     dependency_files = ("package.json", "package-lock.json")

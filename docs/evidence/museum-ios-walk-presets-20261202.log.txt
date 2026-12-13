@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/museum-ios/mac
-Test project /Volumes/KINGSTON/AIVERSE-builds/museum-ios/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/museum-ios/mac
+Test project $BUILD_VOLUME/AIVERSE-builds/museum-ios/mac
     Start 311: walk_controls
 1/1 Test #311: walk_controls ....................   Passed    0.70 sec
 

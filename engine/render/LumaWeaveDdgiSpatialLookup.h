@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiSpatialIndex.h"
 #include "LumaWeaveHybridRadianceQuery.h"
 namespace aiverse::render::hybrid {
@@ -9,7 +10,7 @@ struct alignas(16) DdgiSpatialLookupUniforms {
 };
 static_assert(sizeof(DdgiSpatialLookupUniforms)==48);
 inline std::string ddgiSpatialLookupSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V3 float3
@@ -27,7 +28,7 @@ kernel void ddgiLookup(device const Query* queries [[buffer(0)]],
  device const Cell* cells [[buffer(1)]],device const uint* indices [[buffer(2)]],
  device const Surface* surfaces [[buffer(3)]],device Lighting* output [[buffer(4)]],
  constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V3 vec3
 #define V4 vec4
 #define I3 ivec3

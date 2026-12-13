@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv20261203-brandbook/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv20261203-brandbook/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv20261203-brandbook/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv20261203-brandbook/all-tests
     Start 163: splash_choice
 1/3 Test #163: splash_choice ....................   Passed    0.16 sec
     Start 164: splash_boot_steps

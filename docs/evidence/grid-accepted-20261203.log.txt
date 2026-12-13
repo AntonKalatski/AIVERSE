@@ -10,16 +10,16 @@
 [ OK ] aiverse_build_structure
 
 2 checks, 0 failed
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 185: aiverse_gameplay_tests
 1/1 Test #185: aiverse_gameplay_tests ...........   Passed    0.03 sec
 
 100% tests passed, 0 tests failed out of 1
 
 Total Test time (real) =   0.06 sec
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
     Start 630: studio_session
 1/1 Test #630: studio_session ...................   Passed   66.04 sec
 

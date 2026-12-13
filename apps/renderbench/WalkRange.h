@@ -84,7 +84,7 @@ public:
             ids.targets.push_back(e);
         }
         ids.shooter = w.create();
-        w.add<lg::RangeShooterInputComponent>(ids.shooter);
+        w.add<lg::RangeStationInputComponent>(ids.shooter);
         lg::StationItemComponent item;
         item.stand = spec_.stand; item.pickupRadius = spec_.pickupRadius; item.zoneMin = spec_.zoneMin; item.zoneMax = spec_.zoneMax;
         w.add<lg::StationItemComponent>(ids.shooter, item);
@@ -489,7 +489,7 @@ struct WalkRange {
         World& w = sim->world();
         while (accumulator >= 1.0 / 60.0) {
             accumulator -= 1.0 / 60.0;
-            auto* in = w.tryGet<lg::RangeShooterInputComponent>(ids.shooter);
+            auto* in = w.tryGet<lg::RangeStationInputComponent>(ids.shooter);
             const auto* session = w.resourceConst<lg::ReactiveRangeSession>();
             // Deterministic spread for the shot id this tick would take.
             const Vec2 s = lg::reactiveShotSpread(session->nextShotId, 0x6d757365756dull);
@@ -582,7 +582,7 @@ struct WalkRange {
     void present(render::float3 eye, render::float3 dir, float wallFraction, render::float3 wallNormal, int32_t ammoBefore) {
         using namespace range_detail;
         World& w = sim->world();
-        const auto& in = *w.tryGetConst<lg::RangeShooterInputComponent>(ids.shooter);
+        const auto& in = *w.tryGetConst<lg::RangeStationInputComponent>(ids.shooter);
         const bool nowHeld = w.tryGetConst<lg::StationItemComponent>(ids.shooter)->held;
         if (in.lastAction != lg::StationItemAction::None) {
             ++pickups;

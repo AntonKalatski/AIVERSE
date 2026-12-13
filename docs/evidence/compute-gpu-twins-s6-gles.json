@@ -1,0 +1,11 @@
+{
+  "sha": "d7b6fa397c8353e9b90c75fe21863cb6682ef342",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_compute_gpu_gles"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-gpu-twins-s6-gles.log.txt",
+  "sha256": "f8caee8c98c6017e5b596787fdf9d290a5bd9c3f467cba2dab3d1dfc35997ba5"
+}

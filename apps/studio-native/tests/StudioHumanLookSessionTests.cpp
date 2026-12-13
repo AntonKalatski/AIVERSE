@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <unistd.h>
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include <thread>
 using namespace aiverse;
 namespace fs=std::filesystem;

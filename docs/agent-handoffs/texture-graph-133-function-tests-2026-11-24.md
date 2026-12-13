@@ -6,6 +6,6 @@ The current Studio web graph suite failed 2/44. Selecting an unconnected functio
 
 Changed: `apps/studio-web/src/graphs/textureGraphAuthoring.ts`, `apps/studio-web/tests/graphFramework.test.mjs`.
 
-Verification on macOS: `npm run test:graphs` PASS 44/44; `npm run typecheck` PASS; `npm run test:web` PASS (all script groups); `git diff --check` PASS. Studio web dependencies were linked from the existing KINGSTON build, without changing that build. No native build, GPU execution, live Studio, MCP mutation or merged-tree Mac gate was run for this fix. PR #133 still requires its Stage 38CF acceptance; this handoff is not a claim of feature completion.
+Verification on macOS: `npm run test:graphs` PASS 44/44; `npm run typecheck` PASS; `npm run test:web` PASS (all script groups); `git diff --check` PASS. Studio web dependencies were linked from the existing BUILD_VOLUME build, without changing that build. No native build, GPU execution, live Studio, MCP mutation or merged-tree Mac gate was run for this fix. PR #133 still requires its Stage 38CF acceptance; this handoff is not a claim of feature completion.
 
 Next: integrate this small fix into the current PR branch after checking its latest head, then run the Stage 38CF native and Studio acceptance on the exact integrated commit.

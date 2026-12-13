@@ -1,0 +1,7 @@
+splat parity n=1 view=0: visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1: visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0: visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1: visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0: visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1: visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat GPU projection + sort parity PASS

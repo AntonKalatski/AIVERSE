@@ -4,6 +4,49 @@ Status: DESIGN / staged implementation; created 2026-11-19.
 Owner / branch: VIVID agent, `feature/vivid-digital-humans`.
 Handoff log: [docs/agent-handoffs/vivid.md](agent-handoffs/vivid.md).
 
+## Layers and the Human Creator facade
+
+VIVID stays one engine subsystem (`engine/character/vivid`), split into four layers. A layer includes only its
+own or a lower one; `tools/layers/check_layers.py` checks it in CI from the file list in
+`tools/layers/subsystems.json`, so every new VIVID file has to be assigned to a layer there.
+
+| Layer | CMake | Contents | May include |
+|---|---|---|---|
+| core | `AIVERSE::vivid_core` (`aiverse_vivid`) | 52 face channels (`Face.h`), sparse morphs, shape binding | std only, nothing else from the repository |
+| asset | `AIVERSE::vivid_asset` | versioned data contract: `HumanDNA`, rig, materials, appearance, face shape, groom and its collisions, hair fringe, mouth, scalp skinning, presentation settings | core, engine render data (`Model`, `Json`, ShaderGraph) |
+| runtime | `AIVERSE::vivid_runtime` (INTERFACE over `vivid_gpu`, `vivid_mesh`, `vivid_actor`, `vivid_render`, `vivid_motionweave`, `vivid_asset`) | GPU/CPU actor streams, sparse-morph compute, `MorphBinding`, MotionWeave bridge, actor hair/mouth, idle face, preview animation settings, renderer quality | core, asset, engine render/gfx/animation |
+| authoring | `AIVERSE::vivid_authoring` (= `aiverse_vivid_human`) | procedural preview figure, Creator session and workbench, import, wardrobe, LOD build, MetaHuman adapter, sculpt picking, skin/morph LOD transfer, retirement of preview characters | everything below |
+
+A game that only plays VIVID characters links `AIVERSE::vivid_runtime`; Studio, `aiversemcp` and the tools link
+`AIVERSE::vivid_authoring`. `aiverse_vivid_human` keeps its name so existing links stay valid.
+
+**Human Creator facade.** Studio reaches the authoring layer through one seam on each side:
+- native: every `studio.human*` request goes from `StudioSession::dispatchImplCore` to
+  `StudioSession::dispatchHuman` in `apps/studio-native/StudioHumanCreator.cpp`, which owns the Creator state
+  (`StudioHumanCreatorState`: workbench, wardrobe cache, character build and MetaHuman jobs). `StudioSession.h/.cpp`
+  include no VIVID header. In `apps/studio-native` and `apps/editor/core` only the facade files listed in
+  `tools/layers/subsystems.json` may include authoring headers (tests are exempt);
+- web: Studio keeps the typed `studio.human*` methods (`apps/studio-web/src/types.ts`); the windows that call them live
+  in the plugin below. `apps/studio-web/tests/humanCreatorNative.test.mjs` checks that every typed method has a native
+  handler and that StudioSession routes them only to the facade.
+
+The MCP `human_*` tools (`apps/editor/core/HumanCreatorOps.cpp`) and the runtime stay in the engine.
+
+**Human Creator plugin.** Since 4.1.0 the Character Creator and VIVID Appearance windows live only in the catalog
+plugin [AIVERSE-SDK-HumanCreator](https://github.com/chromealex/AIVERSE-SDK-HumanCreator) (trusted, Studio
+`>=4.1.0 <5.0.0`, sources in its `src/web`). It contributes the windows `plugin:human-creator/creator` and
+`plugin:human-creator/appearance`; the Character workspace opens them, and saved layouts that named the old built-in
+`human_creator` / `human_appearance` open them in their place (`HUMAN_CREATOR_PANELS` in `nestedDock.ts`). Without the
+plugin those tabs say the plugin is missing; install it from Plugins. The plugin takes React, the UI kit, the bridge
+and `studio.components` (`NativeViewport`, `AssetReferencePicker`) from Studio, and pins one engine revision in its
+`engine.lock.json` for the few Studio helpers it bundles and for the contract files its tests check (plugin API, typed
+methods, native facade). When you add or change a `studio.human*` method, change the window code in the plugin, then
+re-lock it (`AIVERSE_ROOT=<checkout> python3 tools/engine.py lock`) and release.
+
+**GPU twin and numeric mode.** The layer split moves no algorithm. Sparse-morph evaluation keeps its GPU path
+(`GpuMorph`, Metal/Vulkan/GLES from one shader body) and CPU reference (`CpuActorStream`). VIVID is presentation in the
+float mode: it never feeds simulation state, so fixed point and `numeric_mode_debt` do not apply.
+
 ## Museum gallery: full-body figure, idle performance, shared human_edit — 2026-11-29
 
 Branch `museum/vivid`, handoff [museum-vivid](handoffs/museum-vivid-2026-11-29.md).
@@ -2022,7 +2065,7 @@ The `tools/vivid-creator` authoring sections are available in the HTML5 Studio a
   every accepted edit rebinds with a new revision. `StudioFacialGpuPreview` regenerates on the Metal owner thread,
   publishes head + hair under fresh generation keys (last-good stays drawable until publication), applies rig
   corrections to node world matrices at submit and draws the hair cards with the head framing.
-- Studio web: `apps/studio-web/src/panels/generated/HumanCreatorPanel.tsx`, helpers `panels/humanCreatorSchema.ts`.
+- Studio web: Human Creator plugin (AIVERSE-SDK-HumanCreator) `src/web/panels/generated/HumanCreatorPanel.tsx`, helpers `src/web/panels/humanCreatorSchema.ts`.
 - MCP: `human_schema`, `human_list`, `human_get`, `human_create`, `human_edit`, `human_validate`
   (`apps/editor/core/HumanCreatorOps.cpp`, GPU-free). Recipe: `skills/editor/aiverse-human-creator`.
 
@@ -2196,3 +2239,15 @@ Textured headRecipe presets use the editable eye graph. Shared VividHead eye UVs
 ### Portrait refinement
 
 VividHead materials Eyes and Brows support eyes.lidShadow and brows.fibreDetail in [0,1], both defaulting to zero. The first attenuates diffuse colour beneath a UV-space lid arch before optical highlights. The second uses coverage and texture brightness together so alpha-only and coloured brow cards both retain detail. Other imports keep their original look. Hair generation staggers roots, varies tip taper and overlaps locks at an off-centre part. Regenerate both libraries together. The existing texture layout and joint semantics remain unchanged.
+
+## VSM integration — Stage 44.5e1 (lighting integration branch)
+
+GpuMorphSharedAsset retains a conservative all-weights position interval derived from the exact immutable sparse CSR upload. GpuActorStream automatically fills the existing VSM vertex-stream certificate for final node-local morph-only output, with unique actor publication generation, matching model geometry revision and current successful submission fence/frame. No GPU readback, second deformation solver or change to ordinary attachment. Pre-skin streams, pooled geometry and unsupported source routes are not certified. Full scene VSM activation and native depth/colour parity remain pending; tests NOT RUN. See [stage handoff](agent-handoffs/virtual-sun-shadow-maps-stage-44-5e1.md).
+
+## VSM integration — Stage 44.5e2 (lighting integration branch)
+
+The immutable packed upload records its maximum nonzero-weight joint slot. A skinned actor certifies both the current morph stream and final model-space palette envelope only with the explicit current nodeWorld source. The whole morph interval is enclosed under each actual joint matrix with origin for zero weights and conservative shader rounding slack. No extra GPU buffer or skeletal evaluation. Ordinary attach survives refusal; unsupported slots, stale provenance, invalid pose or out-of-range bounds withhold the certificate. VSM uses the existing palette-only shader once, with exact stream and joint identity; legacy shader morphs are disabled for the override. Mixed rigid primitives retain their node-local bounds. Native tests NOT RUN; see stage handoff.
+
+## VSM integration — Stage 44.5e3 (lighting integration branch)
+
+Actor publication now retains a content revision for identical successful weights and normalization mode, independent from current frame/fence attachment checks. Exact bounded CPU snapshot (up to 256 KiB, larger assets retain per-dispatch invalidation); palette values remain part of the exact VSM roster. Real native renderer fixture consumes VIVID compute output and checks receiver routing and colour parity with ordinary shader deformation. Tests NOT RUN.

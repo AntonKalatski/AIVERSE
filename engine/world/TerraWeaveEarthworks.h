@@ -5,6 +5,8 @@
 #pragma once
 #include "engine/world/TerraWeave.h"
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -61,6 +63,23 @@ public:
     }
     int32_t spacingCm()const{return spacingCm_;}
     uint64_t revision()const{return revision_;}
+    // Transient process-wide mutation identity; not serialized or replayed.
+    // Copies may share a cursor until they diverge. Every actual mutation
+    // receives a fresh identity, including same-revision snapshot restores.
+    uint64_t mutationCursor()const noexcept{return mutationCursor_;}
+    template<class Visit>
+    bool visitMutationRegionsSince(uint64_t cursor,Visit&& visit)const{
+        if(!cursor||!mutationCursor_)return false;
+        if(cursor==mutationCursor_)return true;
+        for(size_t n=0;n<mutationCount_;++n){
+            const auto& entry=mutationRegions_[(mutationHead_+mutationRegions_.size()-1-n)%mutationRegions_.size()];
+            if(entry.after!=mutationCursor_&&n==0)return false;
+            if(entry.full)return false;
+            visit(entry.dirty);
+            if(entry.before==cursor)return true;
+        }
+        return false;
+    }
     size_t overrideCount()const{return heights_.size();}
     int32_t bedrockCm()const{return bedrockCm_;}
     // Prevalidated swap for atomic multi-registry game-save restoration.
@@ -70,6 +89,7 @@ public:
             throw std::invalid_argument("TerraWeave Earthworks incompatible state swap");
         heights_.swap(other.heights_);
         std::swap(revision_,other.revision_);
+        recordMutation({},true);other.recordMutation({},true);
     }
     EarthworksSnapshot snapshot()const {
         EarthworksSnapshot out;
@@ -97,6 +117,7 @@ public:
         }
         heights_.swap(next);
         revision_=snapshot.revision;
+        recordMutation({},true);
     }
     const std::map<EarthVertex,int32_t>& overrides()const{return heights_;}
 
@@ -256,9 +277,29 @@ private:
         }
         heights_.swap(next);
         change.revision=++revision_;
+        recordMutation(change.dirty,false);
         return change;
     }
 
+    struct MutationRegion {uint64_t before=0,after=0;RectCm dirty{};bool full=false;};
+    static uint64_t nextMutationCursor()noexcept{
+        static std::atomic<uint64_t> next{1};
+        auto value=next.load(std::memory_order_relaxed);
+        while(value&&value!=std::numeric_limits<uint64_t>::max()){
+            if(next.compare_exchange_weak(value,value+1,std::memory_order_relaxed))return value;
+        }
+        return 0; // exhausted: readers must refuse reuse
+    }
+    void recordMutation(RectCm dirty,bool full)noexcept{
+        const auto next=nextMutationCursor();
+        mutationRegions_[mutationHead_]={mutationCursor_,next,dirty,full};
+        mutationHead_=(mutationHead_+1)%mutationRegions_.size();
+        mutationCount_=std::min(mutationCount_+1,mutationRegions_.size());
+        mutationCursor_=next;
+    }
+    uint64_t mutationCursor_=nextMutationCursor();
+    std::array<MutationRegion,64> mutationRegions_{};
+    size_t mutationHead_=0,mutationCount_=0;
     int32_t spacingCm_;
     BaseSampler base_;
     int32_t bedrockCm_;

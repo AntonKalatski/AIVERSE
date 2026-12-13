@@ -11,11 +11,11 @@ conflicts prevent composition. Fences cover compute and graphics texture readers
 Validated BVH before upload and checked actual dispatch encoding. HDR composition
 uses premultiplied RGB/zero alpha, because generic Additive uses source alpha.
 
-Build aiverse_hdr_scene/aiverse_hdr_gl on KINGSTON: PASS. Initial compilation
+Build aiverse_hdr_scene/aiverse_hdr_gl on BUILD_VOLUME: PASS. Initial compilation
 failed missing GiGpuBvhMetalShader, nested default initialization and assigning
 C arrays; fixed. First actual pixel run found black output from alpha-zero
-Additive: fixed and retested. Stage21 logs under KINGSTON build logs directory.
-run-tests.sh --no-build --build-dir /Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_(luma|graph_gi|dynamic_gi|terrain_gi|compute_gi)':
+Additive: fixed and retested. Stage21 logs under BUILD_VOLUME build logs directory.
+run-tests.sh --no-build --build-dir $BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_(luma|graph_gi|dynamic_gi|terrain_gi|compute_gi)':
 11/11 PASS, report 20261120-150547-51961. Luma nine analytic RGB cases passed:
 128 sources/cluster overflow, off, deletion, metallic diffuse suppression, legacy
 conflict, dielectric GGX, actual BVH shadow, geometry restoration, metallic GGX.
@@ -28,4 +28,4 @@ Read docs/luma-native-lighting.md for host contract. Busy changed views can miss
 Luma contribution; native host must address this before continuous lighting claims.
 Luma host/editor adoption, animation GI, ICB GI, Release and platform acceptance
 remain. Next: native Luma host/source ownership, followed by the remaining user
-scope. Do not stop after this intermediate stage. All builds on KINGSTON.
+scope. Do not stop after this intermediate stage. All builds on BUILD_VOLUME.

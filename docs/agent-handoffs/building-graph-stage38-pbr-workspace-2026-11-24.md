@@ -6,9 +6,9 @@ User supplied two real Studio screenshots: Building Generator opened in Iron and
 - 0fea047cbfbdb09a76e5de867134c5e619551a34: native read-only studio.buildingSurfacePreview validates style ID and slot, returns three actual 128x128 PNG maps via existing CPU generator/PNG encoder/base64. Materials tab displays these raw style maps; preview tint comes from existing factors and imported textures override channels. No browser-generated fake textures, no file writes or separate texture Asset GUIDs; GLB embeds generated maps and native 3D preview uses the same CPU generator. Remove duplicate action bar; add serializer regression inspecting embedded PNG signatures and glTF map references.
 - ff97becf30af2c1fb0ebb4557d6bb3409e1ca49c: dock-local focus/scroll handling, catalog and native PNG determinism/validation checks in studio_building_topology, include library_building_style in the incremental Stage 37/38 verification runner.
 
-Run on Mac using existing KINGSTON checkout and all-tests-v2:
+Run on Mac using existing BUILD_VOLUME checkout and all-tests-v2:
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-builds/AIVERSE-building-stage36c
+cd $BUILD_VOLUME/AIVERSE-builds/AIVERSE-building-stage36c
 git pull --ff-only
 bash tools/studio/verify_building_integration_mac.sh "$PWD/all-tests-v2"
 open "$PWD/all-tests-v2/apps/studio-native/AiverseStudioHTML5.app"

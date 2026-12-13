@@ -19,6 +19,13 @@ struct WriteOptions {
     // Per-file overrides (build window / game.json packaging.files): the first glob matching a
     // pack path sets its zstd level; level 0 = store uncompressed. Deterministic like the rest.
     std::vector<std::pair<std::string, int>> levelRules;
+    // Protected build: when set, every entry's stored payload is AEAD-sealed with `key` (sets
+    // kFlagEncrypted). Output stays reproducible — the nonce is derived from the content hash and
+    // the blob's location, so no randomness enters the file. The pack never stores the key.
+    bool encrypt = false;
+    Key key{};
+    // With encrypt: also seal the table of contents (kFlagTocEncrypted), hiding file names and sizes.
+    bool encryptToc = true;
 };
 
 struct WriteStats {

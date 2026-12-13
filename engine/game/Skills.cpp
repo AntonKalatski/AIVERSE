@@ -1,4 +1,4 @@
-// Skill primitives for garrison games (Mushroom Wars / Bunker Wars style) and player-level skills:
+// Skill primitives for garrisons and player-level skills:
 // garrison kill/add/convert/panic, temporary capture, swap, transform, level change, equalise,
 // links and production redirects; group effects (send back, clone, formation, convert); player
 // effects (resources, statuses, equalise, steal skill, cooldowns); player skill casting with
@@ -252,7 +252,7 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
             if (p >= gs.players.size() || e.resource < 0) continue;
             Fixed& stock = gs.players[p].stock[size_t(e.resource)];
             Fixed v = rollAmount(sim, e) * ctx.scale + e.percent * stock;
-            if (e.levels.raw != 0 || e.levelsMax)   // resource levels (BW morale stars, MoraleInfo.GetMoralePointsFromLevel)
+            if (e.levels.raw != 0 || e.levelsMax)   // resource levels
                 v += stockOfLevel(e.resource, e.levelsMax ? Fixed::fromInt(1000) : levelOfStock(e.resource, stock) + e.levels) - stock;
             if (v.raw >= 0) { addResource(sim, p, uint16_t(e.resource), v); continue; }
             Fixed take = fxMin(stock, -v);
@@ -260,7 +260,7 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
             stock -= take;
             if (isGood(uint16_t(e.resource))) withdrawGoods(sim, p, uint16_t(e.resource), take);
             if (e.transfer && ctx.owner != p && ctx.owner < gs.players.size()) {
-                if (e.levels.raw != 0) {   // BW MoraleThief: the caster gains the stars actually taken, on its own level scale
+                if (e.levels.raw != 0) {   // the caster gains the stars actually taken, on its own level scale
                     const Fixed got = lvBefore - levelOfStock(e.resource, stock);
                     const Fixed mine = gs.players[ctx.owner].stock[size_t(e.resource)];
                     addResource(sim, ctx.owner, uint16_t(e.resource), stockOfLevel(e.resource, levelOfStock(e.resource, mine) + got) - mine);
@@ -599,7 +599,7 @@ void GameCore::enterGarrison(Simulation& sim, Entity e, Entity s) {
         std::vector<StatusInst> carry;
         for (auto& in : st->list) if (rules_.statuses[in.def].flags & kStSpreads) carry.push_back(in);
         for (auto& in : carry) {
-            const Fixed ch = rules_.statuses[in.def].spreadChance;   // BW plague infectionChancePercent
+            const Fixed ch = rules_.statuses[in.def].spreadChance;   // plague infectionChancePercent
             if (ch < kOne && sim.rng().unit() >= ch) continue;
             EffectCtx ctx; ctx.owner = in.owner; ctx.caster = in.source; ctx.sourceType = in.sourceType;
             Fixed left = in.until == UINT32_MAX ? Fixed{} : Fixed::fromInt(int64_t(in.until - sim.tick())) / int64_t(sim.tickRate());
@@ -607,7 +607,7 @@ void GameCore::enterGarrison(Simulation& sim, Entity e, Entity s) {
         }
     }
     if (owner == me || (owner != 0 && owner != kHostileNeutral && sim.allied(owner, me))) { ++g->count; die(); return; }
-    if (rules_.anyDeathGain) payDeathGain(sim, e, me);   // BW BaseModule.Attack: unitsSacrifice.Sacrifice(attacker, count)
+    if (rules_.anyDeathGain) payDeathGain(sim, e, me);   // unitsSacrifice.Sacrifice(attacker, count)
     const uint32_t sf = statusFlags(sim, s);
     if (sf & kStInvulnerable) { die(); return; }
     if (auto* st = w.tryGet<Statuses>(s))

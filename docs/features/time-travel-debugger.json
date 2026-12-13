@@ -1,0 +1,235 @@
+{
+  "schema": 1,
+  "id": "time-travel-debugger",
+  "owner": "network",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/LockstepOps.cpp",
+    "apps/editor/core/ReplayProject.h",
+    "apps/editor/core/TimeTravelOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/generated/TimeTravelPanel.css",
+    "apps/studio-web/src/panels/generated/TimeTravelPanel.tsx",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "docs/agent-handoffs/time-travel-debugger-2026-12-12.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-12-time-travel-debugger.json",
+    "docs/devlog/live/entries.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-12-time-travel-debugger/divergence.jpg",
+    "docs/devlog/media/2026-12-12-time-travel-debugger/restore-check.jpg",
+    "docs/devlog/media/2026-12-12-time-travel-debugger/state.jpg",
+    "docs/devlog/systems.json",
+    "docs/evidence/time-travel-aiverse-tests-2026-12-12.json",
+    "docs/evidence/time-travel-aiverse-tests-2026-12-12.log.txt",
+    "docs/evidence/time-travel-guards-2026-12-12.json",
+    "docs/evidence/time-travel-guards-2026-12-12.log.txt",
+    "docs/evidence/time-travel-mcp-2026-12-12.json",
+    "docs/evidence/time-travel-mcp-2026-12-12.log.txt",
+    "docs/evidence/time-travel-net-2026-12-12.json",
+    "docs/evidence/time-travel-net-2026-12-12.log.txt",
+    "docs/evidence/time-travel-studio-web-2026-12-12.json",
+    "docs/evidence/time-travel-studio-web-2026-12-12.log.txt",
+    "docs/features/time-travel-debugger.json",
+    "docs/time-travel.md",
+    "engine/core/Hash.h",
+    "engine/game/GameCore.cpp",
+    "engine/net/lockstep/Desync.cpp",
+    "engine/net/lockstep/Desync.h",
+    "engine/net/lockstep/TimeTravel.cpp",
+    "engine/net/lockstep/TimeTravel.h",
+    "engine/sim/Simulation.cpp",
+    "engine/sim/Simulation.h",
+    "skills/catalog.json",
+    "skills/network/aiverse-time-travel/SKILL.md",
+    "tests/net_tests.cpp",
+    "tests/timetravel_mcp.py",
+    "tools/mcp/audit_registry.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Hasher value capture and component labels (no checksum change), DesyncReport v2 (mark levels, values; v1 still reads), ReplaySession (open, seek, step, state, commands), findFirstDivergence (stride + narrowing through keyframes, section/component/value diff), ChecksumTrace + compareTrace (exact tick across machines), checkRestore (snapshot / save round trip). Reuses Replay, ReplayKeyframes, checksumSections, Desync diff.",
+      "evidence": [
+        "engine/net/lockstep/TimeTravel.h",
+        "engine/core/Hash.h",
+        "docs/evidence/time-travel-net-2026-12-12.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No genre code: engine/net/lockstep is generic over Simulation; component labels are added in the game module's own hashState (GameCore). Diagnosis only, never gameplay input; one authority (the replayed Simulation). check_layers OK, numeric_mode_debt ok (hashing uses bits()). GPU-TWIN: exempt — control/IO (TimeTravel.h, docs/time-travel.md).",
+      "evidence": [
+        "docs/time-travel.md",
+        "docs/evidence/time-travel-guards-2026-12-12.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "engine/net/lockstep/TimeTravel.h (ReplaySession, findFirstDivergence, ChecksumTrace, traceReplay, compareTrace, checkRestore), Hasher::label, HashSections::captureValues, Simulation::checksumSections(detail, captureValues), captureDesync(..., withValues), formatHashValue.",
+      "evidence": [
+        "engine/net/lockstep/TimeTravel.h",
+        "engine/net/lockstep/Desync.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/network/aiverse-time-travel registered in the generated catalog; catalog check passes.",
+      "evidence": [
+        "skills/network/aiverse-time-travel/SKILL.md",
+        "docs/evidence/time-travel-guards-2026-12-12.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Ten timetravel_* ops; CTest timetravel_mcp drives the built aiversemcp on a copied project with a headless-recorded replay and a copy with one input dropped: seek back/forward matches recorded checksums, state with component labels, inputs, first divergence (tick, last equal tick, component, values), trace write/compare, snapshot and save restore checks, path confinement. audit_registry family timetravel PASS; lockstep_mcp still passes.",
+      "evidence": [
+        "tests/timetravel_mcp.py",
+        "docs/evidence/time-travel-mcp-2026-12-12.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Time Travel panel (runtime group, on demand) over studio.op with the ops allowlisted and read-only. tsc and Studio web dock/shell tests pass; captures in the Studio web shell driven by real aiversemcp replies (900 and 380 px). Native Studio on macOS (Metal, main d43e1377, 2026-12-13): two showcase replays (seed 7 and 8, 11171 ticks) open and compare (recording matches, compared replay differs), steps +-100 and Go to tick 5000 (250.00 s, checksum 8c098b5e0edcf06c, 51 keyframes), Find first divergence reports different match seeds. Not run natively: same-seed divergence between builds, Restore check (both covered by timetravel_mcp on Linux).",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/TimeTravelPanel.tsx",
+        "docs/evidence/time-travel-studio-web-2026-12-12.json",
+        "docs/devlog/media/2026-12-12-time-travel-debugger/divergence.jpg",
+        "docs/devlog/media/2026-12-12-time-travel-debugger/mac-native-tick5000.jpg",
+        "docs/devlog/media/2026-12-12-time-travel-debugger/mac-native-divergence.jpg"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Read-only inspector of replayed state: the Time Travel State tab lists per-entity sections with values grouped by component at any tick (filter, paging); editing replayed state is deliberately not offered (diagnosis only).",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/TimeTravelPanel.tsx",
+        "docs/devlog/media/2026-12-12-time-travel-debugger/state.jpg",
+        "docs/evidence/time-travel-mcp-2026-12-12.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Files: checksum trace (.trace, TTRC v1, round trip tested), desync report v2 with levels and values (round trip and v1 decode tested). No project or map change (ops read-only).",
+      "evidence": [
+        "docs/evidence/time-travel-net-2026-12-12.json",
+        "docs/evidence/time-travel-mcp-2026-12-12.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain: replay debugging has no authored graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Normal checksums: one predictable branch per primitive (sections_ null), label() returns at once; aiverse_tests and net replays unchanged. Divergence search costs end/stride checksums plus one keyframe interval of stepping; keyframes bounded (64, thinned). Measured: 400-tick bot replay tests (3 cases) 1.1 s total; timetravel_mcp (2400-tick replay ops) ~1 s. Value capture allocates per call (diagnosis only).",
+      "evidence": [
+        "docs/evidence/time-travel-net-2026-12-12.json",
+        "docs/evidence/time-travel-mcp-2026-12-12.json"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Linux x64 GCC Release deterministic: pass. macOS merged-tree Mac quick gate r419 on main b0bf2013 (contains f83977e6): aiverse_net_tests (137 s), timetravel_mcp, lockstep_mcp, building_native_world_lockstep and aiverse_tests pass; later gates r420-r424 quick set green. Native Studio on macOS Metal checked (see studio). Not run: Windows, Android, iOS, web, float build (debugger is a desktop Studio/MCP tool over deterministic replays).",
+      "evidence": [
+        "docs/evidence/time-travel-aiverse-tests-2026-12-12.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency. TimeTravel.cpp joins aiverse_net (AIVERSE::lockstep); TimeTravelOps.cpp joins aiverse_editor_core (already links aiverse_net).",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Everything runs headless through aiversemcp --no-editor (timetravel_mcp); replays from aiverse_headless --record.",
+      "evidence": [
+        "docs/evidence/time-travel-mcp-2026-12-12.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/time-travel.md workflows; tests/timetravel_mcp.py is an end-to-end usage example (including making a replay with a lost input).",
+      "evidence": [
+        "docs/time-travel.md",
+        "tests/timetravel_mcp.py"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "aiverse_net_tests time_travel_* (3 new), desync, replay; aiverse_tests 279743 checks 0 failed on the tree merged with main; timetravel_mcp, lockstep_mcp; Studio web tsc + dock/shell tests. Full aiverse_net_tests: only transport_udp_survives_packet_loss fails (no IPv6 loopback in the container, pre-existing).",
+      "evidence": [
+        "docs/evidence/time-travel-net-2026-12-12.json",
+        "docs/evidence/time-travel-mcp-2026-12-12.json",
+        "docs/evidence/time-travel-studio-web-2026-12-12.json",
+        "docs/evidence/time-travel-aiverse-tests-2026-12-12.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHAs, tests and limits.",
+      "evidence": [
+        "docs/agent-handoffs/time-travel-debugger-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/time-travel.md (guide, MCP table, limits); skill.",
+      "evidence": [
+        "docs/time-travel.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-time-travel-debugger with three real panel frames (web shell, real engine data), roadmap network/time-travel-debugger done, live feed regenerated, site check 0 errors. Site publish after the squash.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-time-travel-debugger.json",
+        "docs/evidence/time-travel-guards-2026-12-12.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-time-travel"
+    ],
+    "mcp_tools": [
+      "timetravel_open",
+      "timetravel_status",
+      "timetravel_seek",
+      "timetravel_state",
+      "timetravel_commands",
+      "timetravel_find_divergence",
+      "timetravel_trace_write",
+      "timetravel_trace_compare",
+      "timetravel_restore_check",
+      "timetravel_close"
+    ],
+    "studio_panels": [
+      "time_travel"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/time-travel-net-2026-12-12.json",
+    "docs/evidence/time-travel-mcp-2026-12-12.json",
+    "docs/evidence/time-travel-studio-web-2026-12-12.json",
+    "docs/evidence/time-travel-guards-2026-12-12.json",
+    "docs/evidence/time-travel-aiverse-tests-2026-12-12.json"
+  ]
+}

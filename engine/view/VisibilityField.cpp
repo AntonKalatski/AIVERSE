@@ -1,3 +1,4 @@
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/view/VisibilityField.h"
 #include <algorithm>
 #include <cmath>
@@ -62,7 +63,7 @@ void main() {
     o_color = rtsDisplay(vec4(col, alpha));
 }
 )";
-const char* kFogMSL = R"(
+const char* kFogMSL = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 { float4x4 viewProj; float4 color; float4 p0; float4 grid; float4 p1; };
@@ -109,7 +110,7 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], text
     if (alpha < 0.003) discard_fragment();
     return rtsDisplay(float4(col, alpha));
 }
-)";
+)");
 
 struct Uniforms { float viewProj[16]; float color[4]; float p0[4]; float grid[4]; float p1[4]; };
 

@@ -31,6 +31,12 @@ public:
         std::vector<ProjectFileEdit> resourceEdits; // original project-relative model documents
     };
     struct Step { std::string label; std::vector<ProjectFileEdit> files; size_t bytes=0; std::optional<MovePlan> move; std::string id; };
+    // At most 256 bytes, cut at a UTF-8 character start: labels carry asset paths, often Cyrillic.
+    static std::string labelPrefix(const std::string& label){
+        size_t n=std::min<size_t>(label.size(),256);
+        while(n>0&&n<label.size()&&(static_cast<unsigned char>(label[n])&0xC0)==0x80)--n;
+        return label.substr(0,n);
+    }
     const std::vector<Step>& steps() const noexcept {return steps_;}
     size_t position() const noexcept {return position_;}
     size_t bytes() const noexcept {return bytes_;}
@@ -58,7 +64,7 @@ public:
             while(!steps_.empty()&&(steps_.size()>=MaxSteps||n>MaxBytes-bytes_)){
                 bytes_-=steps_.front().bytes;steps_.erase(steps_.begin());--position_;
             }
-            steps_.push_back({label.substr(0,256),std::move(files),n,{},nextId()});
+            steps_.push_back({labelPrefix(label),std::move(files),n,{},nextId()});
             bytes_+=n;position_=steps_.size();++version_;
         }catch(...){reset();}
     }
@@ -75,7 +81,7 @@ public:
             while(!steps_.empty()&&(steps_.size()>=MaxSteps||n>MaxBytes-bytes_)){
                 bytes_-=steps_.front().bytes;steps_.erase(steps_.begin());--position_;
             }
-            steps_.push_back({label.substr(0,256),{},n,std::move(move),nextId()});
+            steps_.push_back({labelPrefix(label),{},n,std::move(move),nextId()});
             bytes_+=n;position_=steps_.size();++version_;
         }catch(...){reset();}
     }

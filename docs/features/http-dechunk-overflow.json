@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "http-dechunk-overflow",
+  "owner": "network",
+  "changed_paths": [
+    "engine/net/PlainHttp.cpp",
+    "tests/remote_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The plain HTTP client's chunked decoder compares a chunk size with the bytes left in the body instead of computing pos + n + 2, and refuses a size line that does not start with a hex digit (strtoul accepted \"\", \"-1\" and leading blanks). A size near 2^64 (for example ffffffffffffffec where unsigned long is 64 bits) no longer wraps the sum, so parseHttpResponse fails instead of looping forever or growing the body without bound.",
+      "evidence": [
+        "docs/agent-handoffs/http-dechunk-overflow-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One bounds check in the existing decoder; no new code path.",
+      "evidence": [
+        "docs/agent-handoffs/http-dechunk-overflow-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change: parseHttpResponse returns false for the malformed reply, as for any other incomplete one.",
+      "evidence": [
+        "docs/agent-handoffs/http-dechunk-overflow-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured; one comparison per chunk.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC locally and fork CI on Linux gcc and clang: see the handoff. Not run: macOS, Android.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/http-dechunk-overflow-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Results in the handoff; the owner's Mac gate has not run. aiverse_remote_tests plain_http_chunk_size_overflow_is_rejected feeds chunk sizes that wrap on 64-bit unsigned long, non-hex size lines and truncated chunks; each reply must fail.",
+      "evidence": [
+        "docs/agent-handoffs/http-dechunk-overflow-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/http-dechunk-overflow-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment at the check states why it compares with the remaining bytes.",
+      "evidence": [
+        "docs/agent-handoffs/http-dechunk-overflow-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "id": "modeling-from-image",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingImageOps.cpp",
+    "apps/editor/core/ModelingImageOps.h",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/ModelingReferencePanel.tsx",
+    "apps/studio-web/src/panels/ModelingWorkbench.css",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/systems.json",
+    "docs/modeling.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "examples/modeling/reference/vase.png",
+    "examples/modeling/scripts/vase_from_picture.lua",
+    "libraries/include/aiverselib/modeling/GpuImageMatch.h",
+    "libraries/include/aiverselib/modeling/ImageMatch.h",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/Geometry.cpp",
+    "libraries/modeling/ImageMatch.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "skills/visuals/aiverse-modeling/references/image-to-model.md",
+    "tests/modeling/image_text.cpp",
+    "tests/modeling/image_text_mcp.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_modeling_image_fixture.h"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "ImageMatch.cpp: CPU view renderer (ortho side views, iso/custom perspective, camera axes, metres per pixel), picture silhouettes (alpha or background colour, specks, holes), silhouette comparison (IoU, scale, bands in metres, hints, overlay), contours and lathe profiles from pictures.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "docs/evidence/modeling-image-text-gpu.json",
+        "libraries/modeling/ImageMatch.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Library layer AIVERSE::lib_modeling, authoring only (never simulation state); float by design (presentation). GPU twins GpuImageMatch.h: modeling.view_raster (Tolerance) and modeling.silhouette_match (BitExact); contour tracing exempt (modeling.image_contour, sequential, once per picture).",
+      "evidence": [
+        "engine/compute/ComputeTwinCatalog.h",
+        "libraries/modeling/ImageMatch.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "<aiverselib/modeling/ImageMatch.h>: renderView, viewSpec, extractSilhouette, matchSilhouettes, silhouetteContours, latheProfile, silhouetteSummary, encodeRgbaPng.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "libraries/include/aiverselib/modeling/ImageMatch.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-modeling skill: references/image-to-model.md (read picture, build, compare per view, fix by hints, IoU targets).",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "skills/visuals/aiverse-modeling/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "modeling_view (render a view, compare with a picture) and modeling_reference (silhouette, proportions, ready outline and lathe geometry).",
+      "evidence": [
+        "apps/editor/core/ModelingImageOps.cpp",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Modeling -> Workbench -> Model from a picture (load picture, view, fit, Compare, Add extruded silhouette, Add turned shape, overlay and hints). tsc --noEmit passes; captured in Chromium with studio.op forwarded to the real aiverse_modeling CLI; native Studio window not run.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingReferencePanel.tsx",
+        "docs/devlog/media/2026-12-12-modeling-image-text/studio-panel.jpg"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Geometry specs are ordinary node geometry JSON: edited in the Modeling node JSON editor / Geometry dependencies and through modeling_edit; the Studio Workbench section shows the checked size, regions, holes, bevel and warnings.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingReferencePanel.tsx",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Saved in the model document (geometry kinds in nodes, revisioned through modeling_edit/modeling_script); pictures are project files referenced by path or passed inline and never stored in the document.",
+      "evidence": [
+        "libraries/modeling/Geometry.cpp",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph workflow: geometry kinds of the modeling document.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "512x512 CPU view of ~2k triangles plus comparison in a few ms; whole modeling_image_text test (dozens of renders) about 0.2 s on the container. Authoring only, no per-frame cost.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "docs/evidence/modeling-image-text-gpu.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC Release container: library, ops, tests, GPU twins on lavapipe (Vulkan) and llvmpipe (GLES). Mac/Metal and Windows not run (Mac quick gate before main).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party code: render::decodeTextureGraphRaster (PNG/JPEG decode) and vendored stb_image_write.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Everything runs without Studio or a GPU: aiversemcp and the aiverse_modeling CLI render views on the CPU.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "tests/modeling/image_text_mcp.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/modeling/reference/vase.png -> examples/modeling/scripts/vase_from_picture.lua (profile from modeling_reference, front view IoU 0.989).",
+      "evidence": [
+        "examples/modeling/scripts/vase_from_picture.lua",
+        "examples/modeling/reference/vase.png",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "ctest modeling_image_text (62 checks), modeling_image_text_mcp (10 checks), modeling_examples (new scripts), modeling_asset_pack; GPU fixture in aiverse_compute_gpu_vulkan / aiverse_compute_gpu_gles.",
+      "evidence": [
+        "docs/evidence/modeling-image-text.json",
+        "docs/evidence/modeling-image-text-gpu.json",
+        "tests/modeling/image_text.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/modeling-image-text-initial.md (stage commit, evidence, NOT RUN list).",
+      "evidence": [
+        "docs/agent-handoffs/modeling-image-text-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/modeling.md sections and geometry table, docs/compute-gpu.md twin notes.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/evidence/modeling-image-text.json"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-modeling-image-text with frames rendered by the feature and a Chromium capture of the Studio section over the real native ops. Not a web runtime feature: no web demo (authoring workflow).",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-modeling-image-text.json",
+        "docs/devlog/media/2026-12-12-modeling-image-text/vase-from-picture.jpg"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_view",
+      "modeling_reference"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/modeling-image-text.json",
+    "docs/evidence/modeling-image-text-gpu.json"
+  ]
+}

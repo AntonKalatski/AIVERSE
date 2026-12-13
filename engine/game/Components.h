@@ -32,7 +32,7 @@ enum CommandType : uint16_t {
     kCmdDeploy,       // units with deploysTo
     kCmdAbility,      // units, param = ability index, target or point
     kCmdReinforce,    // squads
-    kCmdClaim,        // point inside a region (Northgard)
+    kCmdClaim,        // point inside a region
     kCmdAutoBuild,    // no units; param = type or -1 (random from rules.autoBuild pool); spot chosen by the sim
     kCmdUpgrade,      // structures, param = target type from `upgrades`
     kCmdSurrender,    // no units: the issuing player is defeated (kEvPlayerDefeated with value kDefeatSurrendered)
@@ -48,7 +48,7 @@ enum CommandType : uint16_t {
     kCmdBuildRoad,    // no units; rect (extra 0 build, 1 remove), cost per cell from rules.roadNetwork
     kCmdConnectRoad,  // units: own structures; the sim lays the shortest road from each to the own road network
     kCmdTransit,      // planets: orbit units, param = target body index; timed transfer to that body's orbit shell
-    // agent-mech (RtsMech*.cpp)
+    // agent-mech (Mech*.cpp)
     kCmdStance,       // units; param = StanceMode (0 aggressive, 1 defensive, 2 hold, 3 passive)
     kCmdRetreat,      // units: run to the nearest own retreatPoint (rules "retreat")
     kCmdLoad,         // units = passengers, target = transport (or units = transports, target = a passenger)
@@ -76,9 +76,9 @@ enum CommandType : uint16_t {
     kCmdRaid,         // extraction raids (Raid.h): param = RaidOp | point index << 8 (call: -1 = nearest)
     // in-match progression (rules "progression", Progression.h)
     kCmdProgression,  // no units; param = ProgressionOp | card index << 8 | offer revision << 16 (choose / reroll / close / open)
-    kCmdTopDownEnter,   // no units (rules "driving", Driving.h): the hero gets into the nearest free vehicle / out of his car
+    kCmdDirectControlEnter,   // no units (rules "driving", Driving.h): the hero gets into the nearest free vehicle / out of his car
     kCmdCommerce,       // no units (rules "commerce", Commerce.h): param = commercePack(op, premises, value)
-    kCmdTopDownWeapon,  // no units (rules "arsenal", Arsenal.h): param kWeaponNext / kWeaponPrev, or kWeaponSlot + slot
+    kCmdDirectControlWeapon,  // no units (rules "arsenal", Arsenal.h): param kWeaponNext / kWeaponPrev, or kWeaponSlot + slot
     kCmdCareer,         // no units (rules "careers", Career.h): param = careerPack(op, career); open careers only
     kCmdPrompt,         // no units (rules "prompts", Prompts.h): param = option picked (0-based), -1 = the interact key
     // field operations (FieldOps.h)
@@ -86,10 +86,10 @@ enum CommandType : uint16_t {
     kCmdReclaim,        // builders; target = resource node (gather) or a unit to take apart (rules "reclaim")
     kCmdSelfDestruct,   // units: arm the countdown (rules "selfDestruct"); again: disarm
     kCmdChat,         // param = UTF-8 byte count; args = little-endian packed text
-    // top-down heroes (rules "topDown", TopDown.h). Engine-reserved hero ids (engine/net/HeroInput.h: net::kCmdHeroInput / kCmdHeroAbility), so hosted battles,
+    // directly controlled heroes (rules "topDown", DirectControl.h). Engine-reserved hero ids (engine/net/HeroInput.h: net::kCmdHeroInput / kCmdHeroAbility), so hosted battles,
     // the battle load test and every top-down game share one command scheme.
-    kCmdTopDown = 0xF100, // no units; param = topdown::pack(Input): sticky move vector / aim / fire of the player's hero
-    kCmdTopDownAbility,   // no units; param = topdown::abilityParam(Ability) (old clients: the ability index = tap);
+    kCmdDirectControl = 0xF100, // no units; param = direct_control::pack(Input): sticky move vector / aim / fire of the player's hero
+    kCmdDirectControlAbility,   // no units; param = direct_control::abilityParam(Ability) (old clients: the ability index = tap);
                           // target / point optional (default: along the button's stick, else the aim); index 255 = escape
 };
 
@@ -223,7 +223,7 @@ enum UnitFlags : uint16_t { kUnitHold = 1, kUnitUnderConstruction = 2, kUnitDisa
                           kUnitInTransit = 64 /*between bodies (set together with kUnitInHand: off every surface)*/,
                           kUnitInCargo = 128 /*inside a transport: off the map (agent-mech)*/,
                           kUnitInfected = 256 /*killed by an infecting unit: rises as the infect type (originals)*/,
-                          kUnitFollower = 512 /*top-down squad member: follows its hero, not RTS orders / AI (TopDown.cpp)*/ };
+                          kUnitFollower = 512 /*top-down squad member: follows its hero, not unit orders / AI (DirectControl.cpp)*/ };
 constexpr uint16_t kUnitOffMap = kUnitInHand | kUnitInCargo;
 // Mask for clearing unit flags. Clearing used to go through uint8_t masks, which also dropped kUnitInfected; that
 // stays exactly as it was (checksums), while kUnitFollower (and later high flags) survive.
@@ -288,6 +288,14 @@ struct Mobile {
     uint16_t flowNear = 0;       // ticks spent near the settled crowd without settling (lets it settle farther out)
     int32_t flowArrived = -1;    // goal cell this unit arrived at (stopped there): followers of the same goal that
                                  // touch it arrive too ("arrival contagion"), so a crowd settles instead of jamming
+    // asynchronous paths (rules movement.pathRequests "async"): a search waiting in the path scheduler. pathWait is
+    // the request's sequence number (0: none); the search runs from the unit's position to goal when its turn comes.
+    uint32_t pathWait = 0;
+    uint32_t pathWaitTick = 0;   // submit tick (aging)
+    int32_t pathWaitNodes = 40000;
+    int8_t pathWaitPriority = 0; // orders 1, re-paths 0
+    uint8_t pathWaitSoft = 0;    // around allies (soft cells)
+    uint8_t pathWaitClear = 0;   // clearance of the search
 };
 
 struct Orders { std::vector<Order> queue; };
@@ -370,9 +378,9 @@ struct Projectile {
 };
 
 struct Hero { int level = 1; Fixed xp{}; uint8_t skill[8] = {}; uint8_t points = 0; };   // skill / points: rules heroes.skills
-struct Shield { Fixed value{}; uint32_t lastHit = 0; };       // StarCraft shields (health.shields)
+struct Shield { Fixed value{}; uint32_t lastHit = 0; };       // regenerating shields (health.shields)
 struct Eater { int kills = 0; };                              // neutral eats (sandworm)
-struct Weathering { Fixed bare{}; };                          // share of the footprint off the owner's foundation (Dune II)
+struct Weathering { Fixed bare{}; };                          // share of the footprint off the owner's foundation
 struct TrapState { int charges = 0; uint32_t readyAt = 0; };  // traps (Fidelity.cpp)
 struct TeleportBack { Vec3 home{}; uint32_t at = 0; Entity caster = kNullEntity; }; // group teleport with a return trip
 // Interplanetary transfer (kCmdTransit): leaves the shell of `from` at depart, arrives on the shell of `to`.
@@ -435,7 +443,7 @@ struct Area {
     int spent = 0;                        // targets used of an effect `budget`
 };
 // A unit pulled straight into a structure by a magnet (`pull` effect, SkillObjects.cpp).
-// A garrison teleport in progress (BW PointsTeleport): grab from `from`, travel, fill `to`.
+// A garrison teleport in progress: grab from `from`, travel, fill `to`.
 struct Transfer {
     Entity from = kNullEntity, to = kNullEntity;
     uint8_t owner = 0;
@@ -471,7 +479,7 @@ struct Inventory { std::vector<Fixed> have, incoming, reserved; };   // per reso
 struct Workshop { Fixed progress{}; bool running = false; };
 struct Carrier { Entity from = kNullEntity, to = kNullEntity; int16_t res = -1; Fixed amount{}, loaded{}; };
 
-// Mushroom Wars 2 lanes
+// generated lanes between garrison buildings
 struct Lane { Entity a = kNullEntity, b = kNullEntity; int offset = 0; std::vector<Vec3> points; }; // offset: <0 left, >0 right
 // Per-entity Lua data (game.data(h)): canonical serialization of the entity's table, written when the
 // table changed (flush), hashed through `hash`, saved with the world, gone with the entity.

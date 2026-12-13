@@ -1,6 +1,6 @@
 # PHYSIS fire whirls, water / waterspouts, ground scour (2026-11-22)
 
-**Branch:** `agent-physis-firestorm` (worktree `/Volumes/KINGSTON/AIVERSE-builds/worktrees/agent-physis-firestorm`,
+**Branch:** `agent-physis-firestorm` (worktree `$BUILD_VOLUME/AIVERSE-builds/worktrees/agent-physis-firestorm`,
 locked), from `origin/main`, origin/main merged before the build stage. Not merged into main.
 
 ## Commits
@@ -21,7 +21,7 @@ locked), from `origin/main`, origin/main merged before the build stage. Not merg
 - Presentation: `NatureTornado::{fireness, spray, soil, waterspout, overWater}`, `frame.embers`, `frame.scour`;
   `TornadoFxLayer::{FireFunnel, Spray, Ember, Scar}`, `TornadoSound::FireRoar`, `tornadoFireSoundName()`.
 
-## Verified (user's Mac, AppleClang, arm64 Release, Unix Makefiles, build `/Volumes/KINGSTON/AIVERSE-builds/physis-firestorm/mac`)
+## Verified (user's Mac, AppleClang, arm64 Release, Unix Makefiles, build `$BUILD_VOLUME/AIVERSE-builds/physis-firestorm/mac`)
 
 - `ctest -R '^(aiverse_tests|physis_)'`: 41/41 PASS (incl. new `physis_firestorm`, extended `physis_tornado_cues`), twice
   (before and after the last fix). Logs `physis-firestorm/logs/ctest-physis.log`.
@@ -31,7 +31,7 @@ locked), from `origin/main`, origin/main merged before the build stage. Not merg
   fresh-serialized restore OK. Default skirmish seeds 1–3 equal `tests/checksums/baseline.txt`. Tornado Valley
   (a map with a tornado, now with TornadoNature) runs; its checksum changed by design (new hashed component).
 - `tools/genre/check_engine_genre_free.py`: rc 0 (same pre-existing debt: 5 files, 52 names).
-- Client `AiverseGame --map 3 --spectate`, screenshots `/Volumes/KINGSTON/AIVERSE-builds/physis-firestorm/shots/`:
+- Client `AiverseGame --map 3 --spectate`, screenshots `$BUILD_VOLUME/AIVERSE-builds/physis-firestorm/shots/`:
   `01_dust_before.png` (tick ~119, fireness 0), `03_firewhirl.png` / `04_firewhirl_close.png` (fireness 0.90),
   `05_river.png` (over the river fireness drops to 0.01, then 0.14 back on land), `02_spout.png` (waterspout, spray 1.0,
   rings), `06_lake.png`, `07_scour_track.png`. `AIVERSE_PHYSIS_DEBUG` lines in `logs/shot-*.log`.
@@ -65,9 +65,9 @@ locked), from `origin/main`, origin/main merged before the build stage. Not merg
   (`flame_16x4.png` <- SmallFlame01, `flame_tall_16x4.png` <- Flame02, `fireball_8x8.png` <- FireBall01,
   `smoke_8x8.png` <- WispySmoke01; 1024/512 px, frame-edge alpha fade, `LICENSE-fx.txt`). Built-in
   `physis_flame` / `physis_smoke` / `physis_tornado_fire` use them. Originals (zip/tga/exr) stay outside the
-  repo in `kingston/AIVERSE-builds/assets/fire-textures/`.
-- `50eec4069` merge origin/main (f36403a2d). Build `kingston/AIVERSE-builds/physis-firestorm/mac2` (arm64 Release).
+  repo in `$BUILD_VOLUME/AIVERSE-builds/assets/fire-textures/`.
+- `50eec4069` merge origin/main (f36403a2d). Build `$BUILD_VOLUME/AIVERSE-builds/physis-firestorm/mac2` (arm64 Release).
   Full ctest: 466/466 PASS (1 skipped). The run before it had one `aiverse_tests` SEGFAULT after
   `mech_campaign` under `-j 6`; the same code passed alone (41/41) and in the next full run — flaky, not in PHYSIS.
 - Firestorm Valley checksum unchanged (`fa942ca6b8d975ad`), default skirmish seeds = baseline.
-- Frames before/after: `kingston/AIVERSE-builds/physis-firestorm/shots/{before,after}_{ground_fire,firewhirl,wide}.png`.
+- Frames before/after: `$BUILD_VOLUME/AIVERSE-builds/physis-firestorm/shots/{before,after}_{ground_fire,firewhirl,wide}.png`.

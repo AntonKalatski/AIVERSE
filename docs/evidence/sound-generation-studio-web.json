@@ -1,0 +1,11 @@
+{
+  "sha": "980faa68e5dcccc397b35e788caa4b29e863ceb9",
+  "argv": [
+    "bash",
+    "-c",
+    "cd apps/studio-web && npx tsc --noEmit && npm run -s test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/sound-generation-studio-web.log.txt",
+  "sha256": "d8fdcc710d0728f23ec18850d954d80fa0e2cac6b764facfb43e2c1a952f7772"
+}

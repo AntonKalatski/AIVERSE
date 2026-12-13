@@ -92,7 +92,7 @@ base `origin/main` 973b32970. Not pushed, not merged.
     (`aiverse_studio_render_lighting_tests` added to the build list), `--no-tests=error`.
     `studio_metal_lighting` stays out: opens an NSWindow and needs a Metal device.
 12. **NOT CHANGED** (as instructed): `apps/studio-native/CMakeLists.txt` FATAL_ERROR
-    "HTML5 bundle missing: build on KINGSTON" enforces the owner's build-location rule.
+    "HTML5 bundle missing: build on BUILD_VOLUME" enforces the owner's build-location rule.
 13. Other agents' CMake registrations: not done here (integrator).
 
 ## Verification actually run (this Linux sandbox, no full build)

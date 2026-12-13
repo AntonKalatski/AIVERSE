@@ -1,8 +1,9 @@
 // TerraWeave Caverns: pure, deterministic 3D cave volumes in integer centimetres.
-// No ECS, renderer, voxel storage, global RNG, mutable caches, or genre dependencies.
+// No ECS, renderer, voxel storage, global RNG, mutable caches, or game-specific dependencies.
 #pragma once
 
 #include <algorithm>
+#include "engine/core/HashPrimitives.h"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -23,11 +24,7 @@ struct Settings {
     int64_t maxYcm=-300;          // half-open underground cave band
 };
 inline constexpr int64_t kLimitCm=1000000000LL;
-inline uint64_t mix(uint64_t n) {
-    n ^= n >> 30; n *= 0xbf58476d1ce4e5b9ULL;
-    n ^= n >> 27; n *= 0x94d049bb133111ebULL;
-    return n ^ (n >> 31);
-}
+inline uint64_t mix(uint64_t n) { return splitMix64Finalize(n); }
 inline uint64_t hash(uint64_t seed,int64_t x,int64_t y,int64_t z,uint64_t salt=0) {
     return mix(seed ^ mix(uint64_t(x)+0x9e3779b97f4a7c15ULL) ^
         mix(uint64_t(y)+0xd1b54a32d192ed03ULL) ^

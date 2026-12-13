@@ -136,14 +136,14 @@ ok 15 - MACRO mode changes remove only incompatible pending height reference
 Coast export, shoreline, island extent and forest budget OK
 Moss geometry, grounding, determinism and tier budgets [81806, 17330, 1064]
 Traceback (most recent call last):
-  File "/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_arbor_moss.py", line 85, in <module>
+  File "$HOME/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_arbor_moss.py", line 85, in <module>
     check_cook(args.oak)
-  File "/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_arbor_moss.py", line 57, in check_cook
+  File "$HOME/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/verify_arbor_moss.py", line 57, in check_cook
     report = export_oak(folder)
-  File "/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/museum_oak.py", line 50, in export_oak
+  File "$HOME/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/museum_oak.py", line 50, in export_oak
     return export_tree(directory, "oak")
-  File "/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/museum_oak.py", line 62, in export_tree
+  File "$HOME/Projects/AIVERSE/.worktrees/feature/aiv292_mobile_museum/tools/renderbench/museum_oak.py", line 62, in export_tree
     directory.mkdir(parents=True, exist_ok=True)
   File "/Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/pathlib.py", line 1175, in mkdir
     self._accessor.mkdir(self, mode)
-FileExistsError: [Errno 17] File exists: '/Volumes/KINGSTON/AIVERSE-builds/aiv292/scene299/oak/oak.gltf'
+FileExistsError: [Errno 17] File exists: '$BUILD_VOLUME/AIVERSE-builds/aiv292/scene299/oak/oak.gltf'

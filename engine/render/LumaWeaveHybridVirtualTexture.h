@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridTextureSample.h"
 #include "../gfx/VirtualTextureSampling.h"
 namespace aiverse::render::hybrid {
@@ -24,17 +25,17 @@ layout(std140,binding=16) uniform Params{uvec4 counts;vec4 settings;};
 )S")+gfx::kVirtualTextureGLSL+hybridTextureFootprintGLSL()+"\nvoid main(){uint i=gl_GlobalInvocationID.x,count=counts.x,layers=counts.y,levels=counts.z;\n"+hybridVirtualBody+"}";
 }
 inline std::string hybridVirtualMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 struct Query{float4 uvWidthSlope,distanceStretchGrazingExtent,mipBiasRange;uint4 validity;};
 struct Params{uint4 counts;float4 settings;};
 #define SAMPLE(uv,layer,mip) aiverse_sample_virtual_trilinear(atlas,table,s,uv,layer,p.settings.x,float4(0.0),float2(0.0),float2(0.0),mip,levels,0u,0u)
-)S")+gfx::kVirtualTextureMSL+hybridTextureFootprintMetal()+R"S(
+)S"))+gfx::kVirtualTextureMSL+hybridTextureFootprintMetal()+AIVERSE_MSL_SOURCE(R"S(
 kernel void sampleVirtual(const device Query* queries [[buffer(0)]],device float4* outputs [[buffer(1)]],constant Params& p [[buffer(8)]],texture2d_array<float,access::sample> atlas [[texture(0)]],texture2d_array<float,access::read> table [[texture(1)]],uint i [[thread_position_in_grid]]){
  constexpr sampler s(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear);
  uint count=p.counts.x,layers=p.counts.y,levels=p.counts.z;
-)S"+hybridVirtualBody+"}";
+)S")+hybridVirtualBody+"}";
 }
 struct alignas(16) HybridVirtualParams{uint32_t counts[4];float settings[4];};
 inline gfx::ComputeHandle createHybridVirtual(gfx::Device& dev){

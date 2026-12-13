@@ -4,6 +4,7 @@
 #include "engine/spatial/NeighborList.h"
 #include "engine/spatial/ParallelQueryBatch.h"
 #include "engine/spatial/SpatialTree.h"
+#include <limits>
 #include <cstdlib>
 #include <iostream>
 #include <random>
@@ -105,6 +106,19 @@ static void looseTree(){
     const Box all{{0,0,0},{(1<<20)-1,(1<<20)-1,(1<<20)-1}};
     loose.query(all,a);
     check(a==brute(rows,all)&&loose.size()==2500,"loose octree erase");
+
+    // Whole int64 range: node regions are padded towards both limits (signed overflow before the fix, UBSan).
+    constexpr auto lo=std::numeric_limits<int64_t>::min(),hi=std::numeric_limits<int64_t>::max();
+    LooseOctree<uint32_t> wide(Box{{lo,lo,lo},{hi,hi,hi}},12);
+    std::vector<Row> edge;
+    const std::array<int64_t,5> at{lo,lo/2,0,hi/2,hi-64};
+    uint32_t id=0;
+    for(auto x:at)for(auto y:at){const Box e{{x,y,-8},{x+63,y+63,8}};wide.upsert(id,e);edge.push_back({id++,e});}
+    for(auto x:at){
+        const Box q{{x,lo,lo},{x+63,hi,hi}};
+        wide.query(q,a);
+        check(a==brute(edge,q),"loose octree parity at the int64 limits");
+    }
 }
 
 static void verlet(){

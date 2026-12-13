@@ -12,7 +12,7 @@
 #include "../Editor.h"
 #include "StudioContextMenus.h"
 #include "StudioLuaExtensions.h"
-#include "../EditorGenreUi.h"
+#include "../EditorEngineText.h"
 #include "../core/PlanetOps.h"
 #include "../EditorUtil.h"
 #include "../EditorWorldEdit.h"

@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "\nc++ -std=c++20 -O2 -Wall -Wextra -I . tests/terraweave_arbor_test.cpp -o /Volumes/KINGSTON/AIVERSE-builds/pr276-cone-platform/arbor-test\n/Volumes/KINGSTON/AIVERSE-builds/pr276-cone-platform/arbor-test\nfor species in spruce pine fir larch; do\n echo \"$species\"\n /Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py \"/Volumes/KINGSTON/AIVERSE-builds/pr276-cone-platform/gallery-accepted/$species\"\ndone\n"
+    "\nc++ -std=c++20 -O2 -Wall -Wextra -I . tests/terraweave_arbor_test.cpp -o $BUILD_VOLUME/AIVERSE-builds/pr276-cone-platform/arbor-test\n$BUILD_VOLUME/AIVERSE-builds/pr276-cone-platform/arbor-test\nfor species in spruce pine fir larch; do\n echo \"$species\"\n $BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python tools/renderbench/verify_macro_sand_grass.py \"$BUILD_VOLUME/AIVERSE-builds/pr276-cone-platform/gallery-accepted/$species\"\ndone\n"
   ],
   "exit_code": 0,
   "log": "docs/evidence/terra-cone-reference-native.log.txt",

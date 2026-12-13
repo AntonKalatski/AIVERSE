@@ -26,7 +26,7 @@ PHYSIS validation PASS
 ```
 
 Report directory:
-`/Users/aleksandrfeer/Projects/AIVERSE/build/physis-validation-full/physis-reports/20261119-105206-10283`
+`$HOME/Projects/AIVERSE/build/physis-validation-full/physis-reports/20261119-105206-10283`
 
 This supersedes the previous 23/24 run. The only prior failure,
 `physis_forces`, was an over-strict comparison of independently

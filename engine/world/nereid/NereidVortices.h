@@ -1,5 +1,5 @@
 // NEREID Stage 34 — optional deterministic vortex and eddy currents.
-// Same fixed-point water-body ECS source; no GPU, PHYSIS or genre coupling.
+// Same fixed-point water-body ECS source; no GPU, PHYSIS or game coupling.
 #pragma once
 #include "NereidCurrentField.h"
 #include <algorithm>

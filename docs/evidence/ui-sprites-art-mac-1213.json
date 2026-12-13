@@ -1,0 +1,11 @@
+{
+  "sha": "9f7e7b06a999b9e1ee05b2abec2ce072886d23f2",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e\n\"$B/mac/aiverse_ui_sprite_tests\"\npython3 tests/editor/ui_sprites_mcp.py \"$B/mac/aiversemcp\" .\nAIVERSE_AGENT_LINK_DIR=\"$B/session-link\" \"$B/mac/apps/studio-native/aiverse_studio_session_tests\" --ui-sprites\npython3 tools/skills/audit.py --skills aiverse-game-screens --strict"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/ui-sprites-art-mac-1213.log.txt",
+  "sha256": "43e17a5fd2f4c9f6d25408d5c52c5ba6c9b29cbf26bcac79720585003ed2129d"
+}

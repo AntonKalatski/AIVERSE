@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "windows-output-runtime-only",
+  "owner": "build",
+  "changed_paths": [
+    "tools/aiversebuild/main.cpp",
+    "tests/tests_services_build.inc"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The Visual Studio path of buildWindows copies only the game exe, plugin runtime files, THIRD_PARTY_NOTICES.txt and content into Builds/windows/<game>, as the MinGW and Linux paths already do, instead of the whole build/<Config> folder.",
+      "evidence": [
+        "docs/agent-handoffs/windows-output-runtime-only-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses the existing copyPluginRuntime and placeContent helpers of the MinGW path; no new helper. Other targets and hosts are unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/windows-output-runtime-only-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No build time change; the shipped folder shrinks from 331 MB to 35 MB.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Windows host with Visual Studio: incremental Release build of the order-upgrade demo with this aiversebuild, game folder 331 MB -> 35 MB, the game starts from it. MinGW, macOS, Linux, web, Android and iOS are unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/windows-output-runtime-only-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/windows-output-runtime-only-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiversebuild_windows_output_is_runtime_only ran in aiverse_tests (Windows, MSVC Release) and passed; no recorded test report under docs/evidence, so the status stays not_run.",
+      "evidence": [
+        "docs/agent-handoffs/windows-output-runtime-only-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/windows-output-runtime-only-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A code comment states why only runtime files are copied.",
+      "evidence": [
+        "docs/agent-handoffs/windows-output-runtime-only-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

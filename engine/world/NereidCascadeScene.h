@@ -1,5 +1,5 @@
 // NEREID waterfalls and stepped cascades, presentation-only GPU residency.
-// ECS owns WaterCascadeComponent; this view owns uploaded meshes. No FPS/RTS
+// ECS owns WaterCascadeComponent; this view owns uploaded meshes. No game-module
 // coupling, no independent fluid simulation and no new RHI backend.
 #pragma once
 #include "engine/render/NereidWaterRenderer.h"

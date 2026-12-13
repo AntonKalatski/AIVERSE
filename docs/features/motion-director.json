@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "id": "motion-director",
+  "owner": "motionweave",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/MotionDirectorOps.cpp",
+    "apps/editor/core/MotionDirectorOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "docs/agent-handoffs/motion-director-g1.md",
+    "docs/agent-handoffs/motion-director-g2.md",
+    "docs/agent-handoffs/motion-director-g3.md",
+    "docs/agent-handoffs/motion-director-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/motionweave.md",
+    "docs/devlog/systems.json",
+    "docs/features/motion-director.json",
+    "engine/animation/director/ClipBake.h",
+    "engine/animation/director/MotionPath.h",
+    "engine/animation/director/MotionProvider.h",
+    "engine/animation/director/MotionSequence.h",
+    "engine/animation/director/StubMotionProvider.h",
+    "engine/core/CurveKernels.h",
+    "engine/core/FixedCurves.h",
+    "skills/gameplay/aiverse-motionweave/SKILL.md",
+    "tests/animation/motion_director_core.cpp",
+    "tests/animation/motion_director_flag_off.py",
+    "tests/animation/motion_director_ops.py",
+    "tests/animation/motion_director_stub.cpp"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stages G0-G3 implemented: curve kernels, root path, sequence document, MotionProvider + registry + director.stub, ClipBake, motion_* editor/MCP operations with retarget. Studio panel, gizmos, GPU twin, external provider example are later stages (G4-G7).",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Header-only MotionWeave extension under engine/animation/director; float presentation data, no simulation state; curve formulas shared with FixedCurves through CurveKernels (no second copy); genre-free and numeric-mode guards pass.",
+      "evidence": [
+        "docs/agents/motionweave.md",
+        "docs/evidence/motion-director-g2-merged-linux.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Public headers MotionSequence.h, MotionPath.h, MotionProvider.h, StubMotionProvider.h, ClipBake.h, CurveKernels.h; exercised by the core/stub tests and by the editor operations.",
+      "evidence": [
+        "docs/evidence/motion-director-g3-on-linux.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-motionweave skill documents the Motion Director headers, operations, workflow and rules; skills audit --strict passes.",
+      "evidence": [
+        "skills/gameplay/aiverse-motionweave/SKILL.md",
+        "docs/evidence/motion-director-g3-on-linux.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "With AIVERSE_MOTION_DIRECTOR=ON the built aiversemcp lists all 11 motion_* tools (audit_registry --feature-manifest: registered, tools/list == mcp_registry) and motion_director_ops.py runs every operation end to end through the headless Workspace with native reopen, revision conflicts, undo/redo, model writes and error paths. With the flag OFF the tools are absent by design.",
+      "evidence": [
+        "docs/evidence/motion-director-g3-on-linux.json",
+        "tests/animation/motion_director_ops.py"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "*.motion.json round trip is byte-stable; the editor stores versioned sequence state with undo/redo and reopens it across processes; generated clips persist in the authoring model.",
+      "evidence": [
+        "docs/evidence/motion-director-g2-merged-linux.json",
+        "tests/animation/motion_director_core.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "A sequence is a timeline of constraints, not a graph; it bakes to ordinary clips that the existing AnimationGraph plays. No new graph family.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "pass",
+      "note": "The only simulation-side change is FixedCurves.h delegating to CurveKernels.h; the headless test pins its fixed-point results bit for bit against the previous formulas. Motion Director itself adds no simulation state.",
+      "evidence": [
+        "docs/evidence/motion-director-g2-merged-linux.json"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Flag ON: core, stub and motion_director_ops (headless Workspace) tests, MCP registry audit. Flag OFF (default): aiversemcp lists no motion_* tools, core/stub tests pass. Plus numeric/genre/contract/skill guards on Linux.",
+      "evidence": [
+        "docs/evidence/motion-director-g3-on-linux.json",
+        "docs/evidence/motion-director-g3-flag-off-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff committed separately.",
+      "evidence": [
+        "docs/agent-handoffs/motion-director-g1.md",
+        "docs/agent-handoffs/motion-director-g2.md",
+        "docs/agent-handoffs/motion-director-g3.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-motionweave"
+    ],
+    "mcp_tools": [
+      "motion_create",
+      "motion_generate",
+      "motion_get",
+      "motion_list",
+      "motion_providers",
+      "motion_redo",
+      "motion_retarget",
+      "motion_sample",
+      "motion_set",
+      "motion_undo",
+      "motion_validate"
+    ],
+    "studio_panels": [
+      "motion_director"
+    ],
+    "studio_methods": [
+      "studio.op",
+      "studio.ops"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/motion-director-g3-on-linux.json",
+    "docs/evidence/motion-director-g3-flag-off-linux.json",
+    "docs/evidence/motion-director-g4-web-linux.json"
+  ]
+}

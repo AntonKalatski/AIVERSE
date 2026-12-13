@@ -88,10 +88,10 @@ Mesh occlusion, not MACRO detail on Mesh or terrain. Mixed-owner edges,
 temporal stability, broad renderer combinations and real-device
 acceptance remain pending. The experimental env flag remains opt-in.
 
-Focused verification in a configured KINGSTON build:
+Focused verification in a configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_appearance_shaders_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(screen|appearance_shaders|gpu_screen|gpu_screen_metal)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_appearance_shaders_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(screen|appearance_shaders|gpu_screen|gpu_screen_metal)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 Metal target requires AIVERSE_MACRO_GPU_TESTS=ON.

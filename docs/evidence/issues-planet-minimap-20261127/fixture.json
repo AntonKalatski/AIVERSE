@@ -1,5 +1,5 @@
 {
-  "path": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/planet-minimap-yjk7f_k2",
+  "path": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/planet-minimap-yjk7f_k2",
   "rules": {
     "victory": {
       "mode": "survive",

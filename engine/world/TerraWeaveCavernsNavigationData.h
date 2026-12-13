@@ -1,7 +1,7 @@
 #pragma once
 // TerraWeave Caverns Stage41: shared navigation DATA provider, NOT a pathfinder.
 // A*/HPA*/FlowField/Hybrid, nav::Mesh and custom solvers consume the same
-// revisioned source and deterministic topology. No RTS/FPS or renderer deps.
+// revisioned source and deterministic topology. No game-module or renderer deps.
 // Coordinates in signed centimetres; no floating-point gameplay decisions.
 #include "engine/world/TerraWeaveCavernsSdfSpatialIndex.h"
 #include "engine/world/TerraWeaveCavernsRaycast.h"

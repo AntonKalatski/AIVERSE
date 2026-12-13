@@ -74,10 +74,10 @@ the GitHub content.
   audit, hardware captures, measured frame cost, merged-tree Mac quick
   gate NOT RUN. No synthetic scene captures.
 
-Focused configured KINGSTON verification:
+Focused configured BUILD_VOLUME verification:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_screen$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_screen$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 For a full scene acceptance use compatible High/HDR with canonical
@@ -122,8 +122,8 @@ PRISMA temporal pipeline for future temporal integration.
 
 Run the optional native acceptance in the configured Mac build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_prisma_compositor_metal
-AIVERSE_MACRO_SSAA_GPU=1 AIVERSE_HDR=on ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^prisma_compositor_metal$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_prisma_compositor_metal
+AIVERSE_MACRO_SSAA_GPU=1 AIVERSE_HDR=on ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^prisma_compositor_metal$' --output-on-failure
 ```
 This verifies the raster/PRISMA target and resolve route when executed,
 not a scene containing actual MACRO grains or STRATA. Full integration

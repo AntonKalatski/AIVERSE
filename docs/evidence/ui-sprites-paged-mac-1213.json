@@ -1,0 +1,11 @@
+{
+  "sha": "12688a46c40452bb697cde8ddbb7287f5509294f",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e\n\"$B/mac/aiverse_ui_sprite_tests\"\npython3 tests/editor/ui_sprites_mcp.py \"$B/mac/aiversemcp\" .\nAIVERSE_AGENT_LINK_DIR=\"$B/session-link\" \"$B/mac/apps/studio-native/aiverse_studio_session_tests\" --ui-sprites\npython3 tools/skills/audit.py --skills aiverse-game-screens --strict\npython3 tests/ui_constructor.py \"$B/mac/aiverse_ui_sprites\"\npython3 tests/ui_constructor.py \"$B/arm-ui/aiverse_ui_sprites\"\npython3 tools/skills/audit.py --skills aiverse-ui-constructor --strict\npython3 tools/skills/catalog.py check\npython3 tests/skills/catalog_test.py >\"$B/catalog-skill-test.log\" 2>&1\necho \"PASS skill catalog tests\"\npython3 tools/site/build.py check\npython3 tools/compute/check_twin_catalog.py .\nctest --test-dir \"$B/mac\" -R \"^compute_(twin_catalog|profile|policy)$\" --output-on-failure >\"$B/catalog-confirm.log\"\ngrep \"tests passed\" \"$B/catalog-confirm.log\"\npython3 tools/mcp/audit_registry.py \"$B/mac/aiversemcp\" --engine . --feature-manifest docs/features/ui-sprites.json >\"$B/mcp-recheck.log\" 2>&1\necho \"PASS live MCP registry for ui-sprites\"\ngrep -q \"demos/ui-sprites/\" \"$B/site9/ru/system-ui.html\"\ngrep -q \"demos/ui-sprites/\" \"$B/site9/devblog-ui.html\"\ngrep -q \"2026-12-13-ui-sprite-constructor\" docs/devlog/live/entries/2026-12-13.json\necho \"PASS constructor links in generated system page and devblog\"\npython3 tools/agents/check_contracts.py\npython3 tools/layers/check_layers.py\npython3 tools/genre/check_registry.py\ncmp examples/ui-sprites/patches.rml \"$B/proof/project/ui/screens/patches.rml\"\ncd \"$B/proof\"\nexport AIVERSE_CONTENT=\"$B/proof/project\" AIVERSE_AUDIO=off AIVERSE_UI_SAVE_DIR=\"$B/proof/save\" AIVERSE_SPLASH=off AIVERSE_BACKGROUND=1 AIVERSE_EXIT_AFTER_FRAMES=20\nAIVERSE_SCREENSHOT=\"$B/proof/sync.ppm\" \"$B/mac/AiverseGame.app/Contents/MacOS/AiverseGame\" --size 1440x854 --ui-screen patches >\"$B/gpu-patch-sync.log\" 2>&1\ngrep \"pipelineFailures=0\" \"$B/gpu-patch-sync.log\"\ncmp frame.ppm sync.ppm\necho \"PASS Metal four modes, pixel-identical full client capture from comparison screen\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/ui-sprites-paged-mac-1213.log.txt",
+  "sha256": "605c0f684fd1451578293e145fe50a30884ef4869445d0694280b9daca747304"
+}

@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^physis_(diagnostics|editor_view|authoring)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-physis-diagnostic-checks.log.txt",
-  "sha256": "e867b8d1b25c3ce2c35ea7079aa566c4db07614650f91cf29d6039dbe41a1385"
+  "sha256": "532ec19d0ff2dc345d53c96ec62861ef72c5eda4f2f6b94059c3c8972c9c93ca"
 }

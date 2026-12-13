@@ -13,3 +13,4 @@ studio_windows.cmd text eol=crlf
 docs/evidence/physical-units-mac.log.txt text eol=lf
 docs/evidence/coordinate-frames-mac.log.txt text eol=lf
 docs/evidence/time-series-mac.log.txt text eol=lf
+tests/xr/fixtures/*.json text eol=lf

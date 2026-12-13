@@ -1,7 +1,8 @@
 // MapGrid on cube-sphere surfaces (planet maps): pathing, clearance, slopes and the spatial hash over the
 // stacked face rows (Surface.h). Flat maps never reach this file.
 #include "MapGrid.h"
-#include "engine/spatial/BestFirstSearch.h"
+#include "engine/nav/BestFirstSearch.h"
+#include "engine/nav/GridLineOfSight.h"
 #include "engine/core/FixedMath.h"
 #include <algorithm>
 #include <cstdlib>
@@ -78,16 +79,16 @@ bool MapGrid::lineWalkableSphere(int a, int b, uint8_t layer) const {
     if (!passable(a % w, a / w, layer)) return false;
     const int body = surf->bodyOfCell(a);
     if (surf->bodyOfCell(b) != body) return false;
-    const CubeSphere& cs = surf->cubeOf(body);
+    const spatial::CubeSphere& cs = surf->cubeOf(body);
     const Vec3 da = surf->cellDir(a), db = surf->cellDir(b);
     // samples every third of a cell along the chord (cellFromDir takes any non-zero vector)
     const Fixed cellTurn = Fixed::fromRatio(1, 4 * cs.faceSize());
-    const Fixed arc = sphereArcTurns(da, db);
+    const Fixed arc = spatial::sphereArcTurns(da, db);
     const int n = int((arc * 3 / cellTurn).floorInt()) + 2;
     int cur = a;
     for (int i = 1; i <= n; ++i) {
         const Vec3 p = da + (db - da) * Fixed::fromRatio(i, n);
-        const SphereCell sc = cs.cell(cs.cellFromDir(p));
+        const spatial::SphereCell sc = cs.cell(cs.cellFromDir(p));
         const int c = surf->gridCell(body, sc.face, sc.x, sc.y);
         if (c == cur) continue;
         if (!lineOk(c % w, c / w) || !canMoveCells(cur, c, layer)) return false;
@@ -97,49 +98,25 @@ bool MapGrid::lineWalkableSphere(int a, int b, uint8_t layer) const {
 }
 
 bool MapGrid::astarSphere(int start, int goal, uint8_t layer, int maxNodes, std::vector<int>& cells) {
-    bool found = false;
-    const size_t n = size_t(w * h);
-    if (gCost_.size() != n) { gCost_.assign(n, 0); stamp_.assign(n, 0); parent_.assign(n, -1); }
-    ++search_;
-    struct Node { uint32_t f, hh; int32_t idx; };
-    auto cmp = [](const Node& a, const Node& b) {
-        if (a.f != b.f) return a.f > b.f;
-        if (a.hh != b.hh) return a.hh > b.hh;
-        return a.idx > b.idx;
-    };
-    spatial::SearchFrontier<Node, decltype(cmp)> open(cmp);   // SPATIUM best-first search (BestFirstSearch.h)
+    // NAV cellAStar (CellGridSearch.h) over the surface's neighbour table.
     // heuristic: chord to the goal in cells, x9 (cells near face corners are ~0.8 of the mean: keeps it
     // close to admissible), integer
     const int body = surf->bodyOfCell(start);
     const int N = surf->cubeOf(body).faceSize();
     const Vec3 gd = surf->cellDir(goal);
-    const Fixed hk = Fixed::fromInt(9 * 4 * N) / kFxTwoPi;
+    const Fixed hk = Fixed::fromInt(9 * 4 * N) / spatial::kFxTwoPi;
     auto heur = [&](int c) { return uint32_t((((surf->cellDir(c) - gd).length()) * hk).floorInt()); };
-    stamp_[size_t(start)] = search_; gCost_[size_t(start)] = 0; parent_[size_t(start)] = -1;
-    open.push({heur(start), heur(start), start});
-    int best = start; uint32_t bestH = heur(start);
-    spatial::runBestFirstSearch(open, size_t(std::max(maxNodes, 0)), [&](const Node& cur) {
-        if (cur.f != gCost_[size_t(cur.idx)] + cur.hh) return spatial::SearchStep::Skip;
-        if (cur.idx == goal) { best = cur.idx; found = true; return spatial::SearchStep::Stop; }
-        if (cur.hh < bestH) { bestH = cur.hh; best = cur.idx; }
-        return spatial::SearchStep::Expand;
-    }, [&](const Node& cur, auto&) {
-        const uint32_t g = gCost_[size_t(cur.idx)];
+    auto steps = [&](int cur, auto&& relax) {
         for (int k = 0; k < 8; ++k) {
-            const int ni = surf->neighbor(cur.idx, k);
-            if (ni < 0 || !canMoveDir(cur.idx, k, layer)) continue;
-            uint32_t ng = g + (k >= 4 ? 14u : 10u);
-            if (pathClear_ > 0 && clearance[size_t(ni)] < pathClear_) ng += 30u * uint32_t(pathClear_ - clearance[size_t(ni)]);
-            if (pathSoft_ && soft[size_t(ni)] && ni != pathEndB_) ng += 25u;
-            if (stamp_[size_t(ni)] == search_ && gCost_[size_t(ni)] <= ng) continue;
-            stamp_[size_t(ni)] = search_; gCost_[size_t(ni)] = ng; parent_[size_t(ni)] = cur.idx;
-            const uint32_t hh = heur(ni);
-            open.push({ng + hh, hh, ni});
+            const int ni = surf->neighbor(cur, k);
+            if (ni < 0 || !canMoveDir(cur, k, layer)) continue;
+            uint32_t c = k >= 4 ? 14u : 10u;
+            if (pathClear_ > 0 && clearance[size_t(ni)] < pathClear_) c += 30u * uint32_t(pathClear_ - clearance[size_t(ni)]);
+            if (pathSoft_ && soft[size_t(ni)] && ni != pathEndB_) c += 25u;
+            relax(ni, c);
         }
-    });
-    for (int c = best; c != -1; c = parent_[size_t(c)]) cells.push_back(c);
-    std::reverse(cells.begin(), cells.end());
-    return found;
+    };
+    return nav::cellAStar(cellSearch_, size_t(w * h), start, goal, maxNodes, heur, steps, cells);
 }
 
 bool MapGrid::findPathSphere(Vec3 from, Vec3 to, uint8_t layer, std::vector<Vec3>& out, int maxNodes, int clear, bool useSoft) {
@@ -184,7 +161,7 @@ bool MapGrid::findPathSphere(Vec3 from, Vec3 to, uint8_t layer, std::vector<Vec3
                     }
         }
         const int N = surf->cubeOf(body).faceSize();
-        const Fixed cellsApart = target < 0 ? Fixed{} : (surf->cellDir(s) - surf->cellDir(target)).length() * Fixed::fromInt(4 * N) / kFxTwoPi;
+        const Fixed cellsApart = target < 0 ? Fixed{} : (surf->cellDir(s) - surf->cellDir(target)).length() * Fixed::fromInt(4 * N) / spatial::kFxTwoPi;
         if (target >= 0 && cellsApart > Fixed::fromInt(2 * SphereHpaTopo::kC)) {
             routed = hpaPathSphere(s, target, layer, cells);
             found = routed && goalOk;
@@ -197,14 +174,8 @@ bool MapGrid::findPathSphere(Vec3 from, Vec3 to, uint8_t layer, std::vector<Vec3
     }
     if (!routed) { cells.clear(); found = astarSphere(s, gl, layer, maxNodes, cells); }
     std::vector<int> pts;
-    size_t i = 0;
-    const size_t window = 48;
-    while (i + 1 < cells.size()) {
-        size_t j = std::min(cells.size() - 1, i + window);
-        while (j > i + 1 && !lineWalkableSphere(cells[i], cells[j], layer)) --j;
+    for (size_t j : nav::stringPullIndices(cells.size(), 48, [&](size_t i, size_t j) { return lineWalkableSphere(cells[i], cells[j], layer); }))
         pts.push_back(cells[j]);
-        i = j;
-    }
     for (size_t k = 0; k < pts.size(); ++k) {
         const bool last = k + 1 == pts.size();
         if (last && found && goalOk) out.push_back(to);

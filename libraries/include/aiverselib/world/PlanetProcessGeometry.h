@@ -42,7 +42,7 @@ inline std::optional<std::vector<PlanetProcessQuad>> planetGranularTops(
     const auto frame=surfaceFrame(&surface,placement.origin);
     if(!sampled||!frame)return {};
     const auto radius=surface.bodies[size_t(frame->body)].radius;
-    const auto circumference=radius*game::kFxTwoPi;
+    const auto circumference=radius*spatial::kFxTwoPi;
     if(circumference.raw<=0||
        Fixed::fromRatio(int64_t(field->width)*placement.cellSizeCm,200)>=circumference/4||
        Fixed::fromRatio(depthCm,200)>=circumference/4)return {};

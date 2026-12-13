@@ -1,4 +1,4 @@
-// AIVERSE — genre-neutral native scene visual owner.
+// AIVERSE — game-independent native scene visual owner.
 // Combines transactional cosmetic scene publication with REAL per-scene
 // ModelAssetProvider ownership and the GPU-fenced provider retirement queue.
 // No authoritative ECS/SceneOwner or gameplay components are imported.

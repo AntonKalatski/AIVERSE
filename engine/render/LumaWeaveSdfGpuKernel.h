@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveSdfGpuNormals.h"
 #include <array>
 #include <cstdint>
@@ -13,11 +14,11 @@ struct alignas(16) SdfGpuTraceUniforms {
 };
 static_assert(sizeof(SdfGpuRay)==32&&sizeof(SdfGpuHit)==32&&sizeof(SdfGpuTraceUniforms)==304);
 inline std::string sdfGpuKernelSource(bool metal){
- if(metal)return std::string(R"S(
+ if(metal)return std::string(AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct SdfU { float4 levels[16];float4 params;uint4 counts;uint4 limits; };
-)S")+sdfGpuNormalSource(true)+R"S(
+)S"))+sdfGpuNormalSource(true)+AIVERSE_MSL_SOURCE(R"S(
 kernel void sdfBatch(device const uint4* pages [[buffer(0)]],
  device const uint* bricks [[buffer(1)]],device const float4* rays [[buffer(2)]],
  device float4* hits [[buffer(3)]],constant SdfU& u [[buffer(8)]],
@@ -29,7 +30,7 @@ kernel void sdfBatch(device const uint4* pages [[buffer(0)]],
  if(t.y==1.0){uint l=uint(t.z);n=sdfNormal(pages,bricks,o+normalize(d)*t.x,d,u.levels[l].xyz,l,u.counts.z,u.counts.w,u.levels[l].w,u.params.z,u.params.w);}
  hits[i*2u]=t;hits[i*2u+1u]=n;
 }
-)S";
+)S");
  return std::string(R"S(#version 450
 layout(local_size_x=64) in;
 layout(std430,binding=12) readonly buffer Pages {uvec4 pages[];};

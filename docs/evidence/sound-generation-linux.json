@@ -1,0 +1,11 @@
+{
+  "sha": "5462470ec7e8cb117d55ddbbad3378f1d7b23b6b",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_sound_gen_core_tests && \"$BUILD_ROOT\"/aiverse_livepatch_sound_gen_tests && python3 -B tests/livepatch/pack_sound_gen_test.py && python3 -B tests/audio/sound_gen_mcp.py \"$BUILD_ROOT\"/aiversemcp . && \"$BUILD_ROOT\"/aiverse_compute_gpu_vulkan | grep -E \"audio note render|COMPUTE GPU\" && python3 tools/compute/check_twin_catalog.py && python3 tools/layers/check_layers.py | tail -1 && python3 tools/genre/check_engine_genre_free.py && python3 tools/numeric/check_numeric_mode.py && python3 tools/skills/audit.py --strict | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/sound-generation-linux.log.txt",
+  "sha256": "dd9183ebf87bf5aebb7791ff5dbbd24b387fdc5315bb67197d06651d94efa31d"
+}

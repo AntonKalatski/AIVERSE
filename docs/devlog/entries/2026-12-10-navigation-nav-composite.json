@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-composite",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: составной планировщик — свой алгоритм для каждой части карты",
+  "summary": "Карту можно разбить на регионы и в каждом использовать свой алгоритм NAV: A* по клеткам, JPS, Theta*, навигационную сетку, круги или любой свой. Планировщик сшивает их переходами и оффмеш-связями. Старый гибрид теперь работает на нём.",
+  "body": [
+    "Регион отвечает за пути внутри себя своим алгоритмом. Между регионами есть переходы, а прыжки и телепорты соединяют любые два региона. Планировщик ищет маршрут по графу переходов, участки внутри регионов считаются один раз и кешируются; после изменения региона пересчитываются только его участки.",
+    "Готовые регионы: сетка клеток с A*, JPS или Theta*, навигационная сетка, круги; любой другой алгоритм подключается функцией. Переходы между регионами клеточной карты строятся автоматически, как входы HPA*.",
+    "Режим карты-сетки movement.pathfinding \"hybrid\" переименован в \"composite\" и работает на составном планировщике: открытые кластеры идут по навигационной сетке, лабиринты по клеткам. Старое имя по-прежнему принимается."
+  ],
+  "status": "done",
+  "verified": "Linux: карта из четырёх регионов (A*, JPS, Theta*, навигационная сетка) достижима ровно там же, где A* по всей сетке, все отрезки проходимы, A* по графу равен Дейкстре; сетка рядом с полем кругов; связи и выключенные связи; пересчёт изменённого региона совпадает с новым планировщиком. GPU-поиск по графу планировщика даёт ту же стоимость на Vulkan (lavapipe) и OpenGL ES (llvmpipe). Тесты карты-сетки в режиме composite проходят, эталонный хеш путей режима обновлён.",
+  "limits": "Metal и Android ещё не проверены. Участки считаются симметричными; стоимость участка не ниже его длины. Пути режима composite отличаются от старого гибрида.",
+  "branch": "nav-stage2",
+  "commit": "0ce1389f",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: composite planner, its own algorithm for every part of a map",
+  "summaryEn": "A map can be split into regions, each using its own NAV algorithm: grid A*, JPS, Theta*, the navigation mesh, circles or your own. The planner stitches them with transitions and off-mesh links. The old hybrid now runs on it.",
+  "bodyEn": [
+    "A region answers paths inside itself with its algorithm. Transitions join regions, and jumps and teleports connect any two regions. The planner searches the transition graph; legs inside regions are computed once and cached, and after a region changes only its legs are recomputed.",
+    "Ready-made regions: a cell grid with A*, JPS or Theta*, the navigation mesh, circles; any other algorithm plugs in as a function. Transitions between regions of a cell map are derived automatically, like HPA* entrances.",
+    "The map grid mode movement.pathfinding \"hybrid\" is renamed \"composite\" and runs on the composite planner: open clusters use the navigation mesh, mazes use cells. The old name is still accepted."
+  ],
+  "verifiedEn": "Linux: a map of four regions (A*, JPS, Theta*, navigation mesh) is reachable exactly where whole-grid A* is, every segment is walkable, A* over the graph equals Dijkstra; a grid next to a field of circles; links and disabled links; recomputing an edited region equals a fresh planner. The GPU search over the planner graph gives the same cost on Vulkan (lavapipe) and OpenGL ES (llvmpipe). Map grid tests in composite mode pass; the mode's path golden hash was re-recorded.",
+  "limitsEn": "Metal and Android not checked yet. Legs are taken as symmetric; a leg costs at least its length. Composite mode paths differ from the old hybrid."
+}

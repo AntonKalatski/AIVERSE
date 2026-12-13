@@ -1,8 +1,9 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridCompactAtlas.h"
 #include "LumaWeaveHybridDepthResources.h"
 namespace aiverse::render::hybrid {
-inline constexpr char packMetal[]=R"MSL(
+inline constexpr char packMetal[]=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 kernel void packDepth(texture2d<float,access::write> dst [[texture(0)]],
@@ -11,7 +12,7 @@ kernel void packDepth(texture2d<float,access::write> dst [[texture(0)]],
  if(any(p>=rect.zw)) return;
  dst.write(src.read(p),p+rect.xy);
 }
-)MSL";
+)MSL");
 inline constexpr char packGLSL[]=R"GLSL(
 #version 450
 layout(local_size_x=8,local_size_y=8) in;

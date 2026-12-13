@@ -5,9 +5,11 @@
 #define XR_USE_GRAPHICS_API_OPENGL
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
+#include "engine/xr/OpenXrInput.h"
 #include <algorithm>
 #include <cstring>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace aiverse::render {
@@ -36,8 +38,13 @@ struct OpenXrStereo::State {
         std::vector<XrSwapchainImageOpenGLKHR> images;
     };
     std::array<Eye,2> eyes{};
+    std::unique_ptr<xr::OpenXrInput> input;
+    lib::gameplay::enhanced::XrInput* sink=nullptr;
+    bool inputFocused=false;
     ~State() {
         if(context)gfx::activateWglDevice(device);
+        input.reset();
+        if(viewSpace)xrDestroySpace(viewSpace);
         for (auto& eye:eyes) if(eye.chain)xrDestroySwapchain(eye.chain);
         if(space)xrDestroySpace(space);
         if(session)xrDestroySession(session);
@@ -46,13 +53,15 @@ struct OpenXrStereo::State {
     void open() {
         if(!gfx::activateWglDevice(device))throw std::runtime_error("OpenXR requires the current GL33 device");
         context=wglGetCurrentContext();
-        const char* extension=XR_KHR_OPENGL_ENABLE_EXTENSION_NAME;
+        const std::vector<std::string> inputExtensions=xr::OpenXrInput::availableExtensions();
+        std::vector<const char*> extensions{XR_KHR_OPENGL_ENABLE_EXTENSION_NAME};
+        for(const auto& name:inputExtensions)extensions.push_back(name.c_str());
         XrInstanceCreateInfo create{XR_TYPE_INSTANCE_CREATE_INFO};
         std::memcpy(create.applicationInfo.applicationName,"AIVERSE LENS",sizeof("AIVERSE LENS"));
         std::memcpy(create.applicationInfo.engineName,"AIVERSE",sizeof("AIVERSE"));
         create.applicationInfo.apiVersion=XR_MAKE_VERSION(1,0,0);
-        create.enabledExtensionCount=1;
-        create.enabledExtensionNames=&extension;
+        create.enabledExtensionCount=uint32_t(extensions.size());
+        create.enabledExtensionNames=extensions.data();
         requireXr(xrCreateInstance(&create,&instance),"create instance");
         XrSystemGetInfo systemInfo{XR_TYPE_SYSTEM_GET_INFO};
         systemInfo.formFactor=XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
@@ -72,6 +81,11 @@ struct OpenXrStereo::State {
         XrSessionCreateInfo info{XR_TYPE_SESSION_CREATE_INFO};
         info.next=&binding;info.systemId=system;
         requireXr(xrCreateSession(instance,&info,&session),"create session");
+        try {
+            input=std::make_unique<xr::OpenXrInput>(instance,system,session,inputExtensions);
+        } catch(const std::exception&) {
+            input.reset();  // stereo output keeps working without input
+        }
         XrReferenceSpaceCreateInfo ref{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
         ref.referenceSpaceType=XR_REFERENCE_SPACE_TYPE_LOCAL;
         ref.poseInReferenceSpace.orientation.w=1.f;
@@ -115,9 +129,11 @@ struct OpenXrStereo::State {
             if(status==XR_EVENT_UNAVAILABLE)return;
             requireXr(status,"poll");
             if(event.type==XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING){exit=true;return;}
+            if(event.type==XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED && input){input->interactionProfileChanged();continue;}
             if(event.type!=XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED)continue;
             const auto& change=reinterpret_cast<const XrEventDataSessionStateChanged&>(event);
             if(change.session!=session)continue;
+            if(input)input->sessionStateChanged(change.state);
             if(change.state==XR_SESSION_STATE_READY && !running) {
                 XrSessionBeginInfo begin{XR_TYPE_SESSION_BEGIN_INFO};
                 begin.primaryViewConfigurationType=stereo;
@@ -131,6 +147,34 @@ struct OpenXrStereo::State {
             }
         }
     }
+
+    void syncInput(XrTime time) {
+        if(!sink)return;
+        lib::gameplay::enhanced::XrFrame sample;
+        if(input && input->sync(space,time,sample)) {
+            // Head pose for the rig: the LOCAL view space at the same predicted time.
+            sample.head=viewPose(time);
+            sink->submit(sample);
+            inputFocused=true;
+        } else if(inputFocused) {
+            sink->focusLost();
+            inputFocused=false;
+        }
+    }
+    lib::gameplay::enhanced::XrPose viewPose(XrTime time) {
+        if(!viewSpace) {
+            XrReferenceSpaceCreateInfo ref{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
+            ref.referenceSpaceType=XR_REFERENCE_SPACE_TYPE_VIEW;
+            ref.poseInReferenceSpace.orientation.w=1.f;
+            if(XR_FAILED(xrCreateReferenceSpace(session,&ref,&viewSpace)))return {};
+        }
+        XrSpaceLocation loc{XR_TYPE_SPACE_LOCATION};
+        constexpr XrSpaceLocationFlags need=XR_SPACE_LOCATION_POSITION_VALID_BIT|XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
+        if(XR_FAILED(xrLocateSpace(viewSpace,space,time,&loc)) || (loc.locationFlags&need)!=need)return {};
+        const auto& p=loc.pose.position; const auto& q=loc.pose.orientation;
+        return {{p.x,p.y,p.z},{q.x,q.y,q.z,q.w},true};
+    }
+    XrSpace viewSpace=XR_NULL_HANDLE;
 
     bool renderPair(const XrFrameState& frame,const Camera& camera,const std::array<uint64_t,2>& keys,
                     const Render& render,std::array<XrCompositionLayerProjectionView,2>& layers) {
@@ -195,6 +239,12 @@ OpenXrStereo::OpenXrStereo(gfx::Device& device):state_(std::make_unique<State>(d
     state_->open();
 }
 OpenXrStereo::~OpenXrStereo()=default;
+void OpenXrStereo::attachInput(lib::gameplay::enhanced::XrInput* input) {
+    if(state_->sink && state_->inputFocused)state_->sink->focusLost();
+    state_->sink=input;
+    state_->inputFocused=false;
+}
+xr::OpenXrInput* OpenXrStereo::input() { return state_->input.get(); }
 void OpenXrStereo::requestExit() {
     if(state_->running)requireXr(xrRequestExitSession(state_->session),"request exit");
     else state_->exit=true;
@@ -211,6 +261,7 @@ OpenXrStereo::Result OpenXrStereo::frame(const Camera& camera,const std::array<u
     XrFrameWaitInfo wait{XR_TYPE_FRAME_WAIT_INFO};
     XrFrameState frame{XR_TYPE_FRAME_STATE};
     requireXr(xrWaitFrame(s.session,&wait,&frame),"wait frame");
+    s.syncInput(frame.predictedDisplayTime);
     XrFrameBeginInfo begin{XR_TYPE_FRAME_BEGIN_INFO};
     const auto started=xrBeginFrame(s.session,&begin);
     requireXr(started,"begin frame");

@@ -1,4 +1,4 @@
-// Swept projectile-vs-dynamic-target collision selection for all genres.
+// Swept projectile-vs-dynamic-target collision selection for all games.
 // This is the physical / collision-query path, separate from no-physics
 // KinematicProjectileSystem and instantaneous HitscanResolutionSystem.
 #pragma once

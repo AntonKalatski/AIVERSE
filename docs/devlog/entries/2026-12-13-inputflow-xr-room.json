@@ -1,0 +1,51 @@
+{
+  "id": "2026-12-13-inputflow-xr-room",
+  "date": "2026-12-13",
+  "status": "done",
+  "branch": "main",
+  "system": "inputflow",
+  "author": null,
+  "title": "XR-комната в браузере: взять кубик и прицелиться телепортом",
+  "titleEn": "An XR room in the browser: pick up a cube and aim a teleport",
+  "summary": "Первое демо XR в движке. В браузере с WebXR кнопка «Войти в VR» запускает сессию на шлеме, без шлема страница проигрывает записанный контроллер.",
+  "summaryEn": "The engine's first XR demo. In a browser with WebXR, Enter VR starts a headset session. Without a headset the page replays a scripted controller.",
+  "body": [
+    "Демо собрано только из общих частей движка: XR-привязки InputFlow, риг игрока, захват и бросок, телепорт по дуге. Для каждого глаза кадр рисуется в свою текстуру и передаётся в слой WebXR.",
+    "Без шлема правый контроллер тянется к среднему кубику, сжимает хват и поднимает его. Потом стик наклоняется вперёд, и появляется дуга телепорта с меткой приземления на полу."
+  ],
+  "bodyEn": [
+    "The demo uses only shared engine parts: InputFlow XR bindings, the player rig, grab and throw, and an arc teleport. Each eye is drawn into its own texture and handed to the WebXR layer.",
+    "Without a headset the right controller reaches for the middle cube, closes its grip and lifts it. Then the stick tilts forward and the teleport arc appears with a landing mark on the floor."
+  ],
+  "verified": "Проигрывание без шлема проверено в Chromium (WebGL 2): кубик удерживается, кадры меняются. Хост WebXR проверен с имитацией navigator.xr: сессия, два вида, вывод в слой, ввод контроллера.",
+  "verifiedEn": "Checked the replay without a headset in Chromium (WebGL 2): the cube stays held and the frames change. The WebXR host was checked against a mocked navigator.xr: session, two views, output to the layer, controller input.",
+  "limits": "На настоящем шлеме и в браузере телефона демо ещё не запускалось. В комнате нет физики: отпущенный кубик остаётся в воздухе. Панели интерфейса в мире пока не рисуются.",
+  "limitsEn": "Not yet run on a real headset or a phone browser. The room has no physics, so a released cube stays where it was let go. In-world UI panels are not drawn yet.",
+  "links": [
+    {
+      "title": "Play Web",
+      "href": "https://chromealex.github.io/AIVERSE/demos/xr-room/"
+    },
+    {
+      "title": "Source",
+      "href": "demos/xr-room/README.md"
+    }
+  ],
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-inputflow-xr-room/reach.jpg",
+      "caption": "Правый контроллер (синий) тянется к среднему кубику.",
+      "captionEn": "The right controller (blue) reaches for the middle cube."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-inputflow-xr-room/lift.jpg",
+      "caption": "Хват сжат, кубик поднят над столом.",
+      "captionEn": "The grip is closed and the cube is lifted above the table."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-inputflow-xr-room/teleport-aim.jpg",
+      "caption": "Дуга телепорта и метка приземления справа от стола.",
+      "captionEn": "The teleport arc and its landing mark to the right of the table."
+    }
+  ]
+}

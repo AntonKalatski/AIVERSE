@@ -1,6 +1,6 @@
 // AIVERSE NEREID: generic, opt-in import of legacy water-cell rasters.
 // Conversion is an editor/load-time operation, NEVER a simulation-tick system.
-// Its input is a row-major binary raster, independent of game genre and renderer.
+// Its input is a row-major binary raster, independent of games and renderer.
 #pragma once
 #include "NereidWater.h"
 #include <cstddef>

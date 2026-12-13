@@ -1,9 +1,10 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiSpatialGpu.h"
 #include "LumaWeaveDdgiUpdatePass.h"
 namespace aiverse::render::hybrid {
 inline std::string ddgiHitQuerySource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V4 float4
@@ -13,7 +14,7 @@ using namespace metal;
 struct Query {float4 position,normal,outgoing;uint4 metadata;};
 kernel void ddgiHitQuery(device const float4* rays [[buffer(0)]],device const float4* hits [[buffer(1)]],
  device Query* queries [[buffer(2)]],constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V4 vec4
 #define V3 vec3
 #define U4 uvec4

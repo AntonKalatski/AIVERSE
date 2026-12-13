@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiSampleDispatch.h"
 namespace aiverse::render::hybrid {
 // Material: linear base color RGB, metallic A.
@@ -6,7 +7,7 @@ namespace aiverse::render::hybrid {
 // Baseline: existing diffuse indirect contribution, already BRDF weighted.
 // Output: signed HDR delta, confidence. Add once to scene, never as specular.
 inline std::string ddgiPbrResolveSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V3 float3
@@ -16,7 +17,7 @@ kernel void ddgiPbr(device const float4* irradiance [[buffer(0)]],
  device const float4* baseline [[buffer(3)]],texture2d<float,access::write> dst [[texture(0)]],
  constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
 #define STORE(v) dst.write(v,uint2(i%u.x,i/u.x))
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V3 vec3
 #define V4 vec4
 layout(local_size_x=64) in;

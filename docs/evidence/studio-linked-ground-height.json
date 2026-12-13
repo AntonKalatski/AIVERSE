@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-c",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_(terrain_geometry|owner_history)$\" && bash /tmp/scene-ground-ui.sh"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_(terrain_geometry|owner_history)$\" && bash /tmp/scene-ground-ui.sh"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-linked-ground-height.log.txt",
-  "sha256": "c8c92cfcdd3394dec0799a0ce792186b6aaa4486400c4e016826279ae55c6cbc"
+  "sha256": "03cd79f71f91a9123ea614795df6131e8405d0ab47563918d55d1be0fb6a132e"
 }

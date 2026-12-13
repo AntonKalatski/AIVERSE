@@ -4,7 +4,7 @@ Branch: codex/strata-batching-integration. Tested main base: `076139d12d9ea2380a
 
 ## Executed
 
-All builds/cache/temp/logs on KINGSTON. Evidence root `/Volumes/KINGSTON/AIVERSE-builds/strata-system-qa-20261120`; report.md, cases.json, sha256.json. Build root `/Volumes/KINGSTON/AIVERSE-builds/strata-batching-20261120/debug`. macOS15.6/Apple M3 Ultra; actual executable is x86_64 under Rosetta, not native arm64. Assertions enabled Debug -g0.
+All builds/cache/temp/logs on BUILD_VOLUME. Evidence root `$BUILD_VOLUME/AIVERSE-builds/strata-system-qa-20261120`; report.md, cases.json, sha256.json. Build root `$BUILD_VOLUME/AIVERSE-builds/strata-batching-20261120/debug`. macOS15.6/Apple M3 Ultra; actual executable is x86_64 under Rosetta, not native arm64. Assertions enabled Debug -g0.
 
 - CMake build all 21 existing aiverse_strata_* executable targets: PASS, no warnings/errors. Target list saved build-targets.json.
 - `ctest --test-dir <build> --verbose --output-on-failure --no-tests=error --parallel 4 -R '^strata_' --output-junit <evidence>/ctest.xml`: 15/15 CTest Passed, 1.34s. IMPORTANT: Vulkan GPU portion printed loader-missing SKIP and returned0. Only its GLSL compiler portion ran. JUnit skipped=0 is misleading; not Vulkan runtime acceptance.
@@ -18,7 +18,7 @@ All builds/cache/temp/logs on KINGSTON. Evidence root `/Volumes/KINGSTON/AIVERSE
 
 Report has23 cases:12PASS/4FAIL/2BLOCKED/3NOT RUN/2OBSERVED. Four reproducible findings: Linux GCC ARM64 build blocker at tests/render/ktx2_transcode.cpp:120 (-Werror=address), Vulkan runtime skip reported Passed, malformed benchmark CSV, outdated Current public contract in strata.md. First issue is adjacent Texture RHI, not a proven STRATA rendering bug. Actual logs of jobs136370758504 and136378899190 retained; both fail at identical KTX2 assertion. Current-main CI https://github.com/chromealex/AIVERSE/actions/runs/44762599366/job/136378899190 . Focused Vulkan remains queued, not green.
 
-NOT RUN / BLOCKED: real Vulkan/GLES/GL/WebGL visuals, spot-shadow depth, lossy mixed-depth seam ROI, hardware residency-pressure orbit and240-frame hardware popping, native arm64 binary coverage, sanitizers, production assets/performance budget. Recording backend names do not establish hardware parity. No editor UI end-to-end claim. No global test settings changed, fixture processes exited; own artifacts remain on KINGSTON.
+NOT RUN / BLOCKED: real Vulkan/GLES/GL/WebGL visuals, spot-shadow depth, lossy mixed-depth seam ROI, hardware residency-pressure orbit and240-frame hardware popping, native arm64 binary coverage, sanitizers, production assets/performance budget. Recording backend names do not establish hardware parity. No editor UI end-to-end claim. No global test settings changed, fixture processes exited; own artifacts remain on BUILD_VOLUME.
 
 ## Next
 

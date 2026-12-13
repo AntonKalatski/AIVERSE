@@ -1,3 +1,4 @@
+#include <limits>
 // VIVID actor GPU retirement contract. Fake RHI verifies token ordering,
 // batch completion, failure retention and fallback WITHOUT actual GPU stalls.
 // Real Metal device parity is covered by the vivid_metal_rhi fixture.
@@ -41,6 +42,7 @@ public:
     bool gpuHealthy() const override{return healthy;}
     bool supportsCompute() const override{return true;}
     std::uint64_t frameSerial() const override{return currentFrame;}
+    std::uint64_t gpuSubmissionFence() const override{return inFrame?currentFrame:0;}
 
     gfx::BufferHandle createBuffer(const gfx::BufferDesc& d) override {
         if(!d.size)return {};
@@ -196,6 +198,94 @@ void completePendingBatch() {
     const auto stats=retirement.stats();
     require(stats.completedResources==2 && stats.completedBatches==1,
             "multi-actor retirement stats wrong");
+}
+
+void shadowStreamCertificate() {
+    FakeMetal dev;Fixture fixture;
+    auto& model=fixture.model;
+    model.geometryRevision=1;
+    model.nodes.resize(1);model.nodes[0].mesh=0;
+    auto& prim=model.meshes[0].primitives[0];
+    prim.boundsMin={0,0,0};prim.boundsMax={1,0,0};
+    auto first=createActor(dev,fixture);auto second=createActor(dev,fixture);
+    FaceFrame face{};face.values[static_cast<size_t>(Channel::JawOpen)]=.5f;
+    dev.beginFrame(16,16);
+    require(first->dispatch(face,fixture.mapping)&&second->dispatch(face,fixture.mapping),"shadow stream dispatch");
+    render::ModelDraw a,b;a.model=b.model=&model;
+    require(first->attach(a)&&second->attach(b),"shadow stream attach");
+    require(a.sunVsmSourceGeneration&&b.sunVsmSourceGeneration&&a.sunVsmSourceGeneration!=b.sunVsmSourceGeneration&&
+        a.sunVsmVertexStreamRevision==dev.currentFrame&&a.sunVsmVertexStreamLocalOffset>=.001f,
+        "missing exact actor stream certificate");
+    require(a.sunVsmVertexStreamFrame==dev.frameSerial()&&a.sunVsmVertexStreamFence==dev.gpuSubmissionFence(),
+        "missing current stream owner provenance");
+    const auto generation=a.sunVsmSourceGeneration,revision=a.sunVsmVertexStreamRevision;
+    render::float3 lo{},hi{};
+    require(first->sharedAsset()->positionEnvelope(lo,hi)&&lo.x<=0&&hi.x>=1&&lo.y<=0&&hi.y>=0,
+        "immutable morph interval missing");
+    dev.endFrame();
+    dev.beginFrame(16,16);
+    render::ModelDraw stale;stale.model=&model;
+    require(!first->attach(stale),"stale actor stream accepted");
+    require(first->dispatch(face,fixture.mapping),"next stream dispatch");
+    render::ModelDraw next;next.model=&model;
+    require(first->attach(next)&&next.sunVsmSourceGeneration==generation&&next.sunVsmVertexStreamRevision==revision,
+        "unchanged stream revision churned");
+    require(next.sunVsmVertexStreamFrame==dev.frameSerial()&&
+        next.sunVsmVertexStreamFence==dev.gpuSubmissionFence()&&
+        next.sunVsmVertexStreamFrame!=a.sunVsmVertexStreamFrame,
+        "unchanged content retained expired frame provenance");
+    dev.endFrame();dev.beginFrame(16,16);
+    face.values[static_cast<size_t>(Channel::JawOpen)]=.75f;
+    require(first->dispatch(face,fixture.mapping),"changed stream dispatch");
+    render::ModelDraw changed;changed.model=&model;
+    require(first->attach(changed)&&changed.sunVsmVertexStreamRevision!=revision,"changed stream kept stale revision");
+    const auto changedRevision=changed.sunVsmVertexStreamRevision;
+    dev.endFrame();dev.beginFrame(16,16);
+    require(first->dispatch(face,fixture.mapping,1.f,false),"normalization mode dispatch");
+    render::ModelDraw normalized;normalized.model=&model;
+    require(first->attach(normalized)&&normalized.sunVsmVertexStreamRevision!=changedRevision,"normalization mode revision stale");
+    ++model.geometryRevision;
+    render::ModelDraw edited;edited.model=&model;
+    require(first->attach(edited)&&!edited.sunVsmVertexStreamRevision,"stale model certificate reused");
+    dev.endFrame();
+    require(first->shutdownAfterIdle()&&second->shutdownAfterIdle(),"shadow stream cleanup");
+    model.nodes[0].skin=0;
+    auto skinned=createActor(dev,fixture);
+    dev.beginFrame(16,16);require(skinned->dispatch(face,fixture.mapping),"skinned stream dispatch");
+    render::ModelDraw draw;draw.model=&model;
+    require(skinned->attach(draw)&&!draw.sunVsmVertexStreamRevision,"pre-skin stream falsely certified");
+    dev.endFrame();require(skinned->shutdownAfterIdle(),"skinned stream cleanup");
+}
+
+void shadowCombinedStreamCertificate(){
+    FakeMetal dev;Fixture fixture;auto& m=fixture.model;
+    m.geometryRevision=1;m.nodes.resize(2);m.nodes[0].mesh=0;m.nodes[0].skin=0;
+    auto& p=m.meshes[0].primitives[0];p.boundsMin={0,0,0};p.boundsMax={1,0,0};
+    p.jointPalette={0,1};m.skins.resize(1);m.skins[0].joints={0,1};m.skins[0].inverseBind.resize(2);
+    fixture.original[0].weights[0]=128;fixture.original[0].weights[1]=127;
+    fixture.original[0].joints[1]=1; // second vertex has zero total weight
+    m.vertices=fixture.original;
+    auto actor=createActor(dev,fixture);FaceFrame face{};
+    std::vector<render::mat4> pose(2);pose[0].m[12]=2;pose[1].m[12]=-3;
+    dev.beginFrame(16,16);require(actor->dispatch(face,fixture.mapping),"combined dispatch");
+    render::ModelDraw missing;missing.model=&m;
+    require(actor->attach(missing)&&!missing.sunVsmVertexStreamRevision,"missing pose certified");
+    render::ModelDraw draw;draw.model=&m;draw.nodeWorld=&pose;
+    require(actor->attach(draw)&&draw.sunVsmSourceGeneration&&draw.sunVsmVertexStreamRevision==dev.currentFrame&&
+        draw.sunVsmAnimationRevision==dev.currentFrame,"combined certificate missing");
+    require(draw.sunVsmAnimationBoundsMin.x<=-3.f&&draw.sunVsmAnimationBoundsMax.x>=3.f&&
+        draw.sunVsmAnimationBoundsMin.y<=0.f&&draw.sunVsmAnimationBoundsMax.y>=0.f,"combined envelope not conservative");
+    pose[1].m[12]=100000.f;render::ModelDraw far;far.model=&m;far.nodeWorld=&pose;
+    require(actor->attach(far)&&!far.sunVsmVertexStreamRevision&&!far.sunVsmAnimationRevision,"unbounded palette certified");
+    pose[1].m[12]=std::numeric_limits<float>::quiet_NaN();render::ModelDraw bad;bad.model=&m;bad.nodeWorld=&pose;
+    require(actor->attach(bad)&&!bad.sunVsmVertexStreamRevision,"nonfinite palette certified");
+    dev.endFrame();require(actor->shutdownAfterIdle(),"combined cleanup");
+    fixture.original[0].joints[1]=2;m.vertices=fixture.original;pose[1].m[12]=0;
+    actor=createActor(dev,fixture);dev.beginFrame(16,16);
+    require(actor->dispatch(face,fixture.mapping),"invalid-slot dispatch");
+    render::ModelDraw invalid;invalid.model=&m;invalid.nodeWorld=&pose;
+    require(actor->attach(invalid)&&!invalid.sunVsmVertexStreamRevision,"out-of-palette slot certified");
+    dev.endFrame();require(actor->shutdownAfterIdle(),"invalid-slot cleanup");
 }
 
 void sharedImmutableGpuAsset() {
@@ -357,6 +447,8 @@ int main() {
     try {
         completePendingBatch();
         sharedImmutableGpuAsset();
+        shadowStreamCertificate();
+        shadowCombinedStreamCertificate();
         manyActorStress();
         failedTokenAndRecovery();
         unsupportedMarkersAndWrongDevice();

@@ -1004,7 +1004,12 @@ void Prisma::applyCameraVolumes(const PrismaVolumeStack& stack, float3 eye, uint
     liveTuning_.apply(viewId_,settings_);
 }
 
-void Prisma::clearCameraVolumes() { liveTuning_.endView(); settings_ = baseSettings_; }
+void Prisma::clearCameraVolumes() {
+    // An overlay that leaves no active effect (or quality Off) skips the
+    // post chain: still close the stack receipt for this view.
+    if (!active()) liveTuning_.completeInactive(viewId_, settings_);
+    liveTuning_.endView(); settings_ = baseSettings_;
+}
 
 void Prisma::setViewExposureFreeze(uint64_t id, bool freeze) {
     viewExposureFreeze_[id] = freeze;
@@ -4692,7 +4697,7 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
     }
 
     dev.setGpuPassLabel("post.sunShafts");
-    // ---- sun shafts: from the sun on screen, or (top-down RTS cameras rarely see the sun) from a point
+    // ---- sun shafts: from the sun on screen, or (top-down cameras rarely see the sun) from a point
     // just past the screen edge in the direction the sunlight comes from
     gfx::TextureHandle shaftTex;
     float shaftColor[3] = {0, 0, 0};
@@ -4717,7 +4722,9 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
                 }
             }
         }
-        const float vis = placed ? std::clamp(f.lighting.sunIntensity, 0.0f, 1.0f) * std::clamp(sd.y * 4.0f + 0.2f, 0.0f, 1.0f) : 0.0f;
+        // a sun far outside the frustum to the side fades out instead of streaking from the screen edge (#477)
+        const float vis = placed ? std::clamp(f.lighting.sunIntensity, 0.0f, 1.0f) * std::clamp(sd.y * 4.0f + 0.2f, 0.0f, 1.0f) *
+                                   shaftsOffscreenFade(c.x, c.y, c.w) : 0.0f;
         {
             if (vis > 0.01f) {
                 const ShaftsPlan plan = shaftsPlan(quality_);
@@ -5036,7 +5043,9 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
                 if (cx > 0.05f && cx < 0.99999f) tanX = std::tan(std::acos(cx));
                 if (cy > 0.05f && cy < 0.99999f) tanY = std::tan(std::acos(cy));
             }
-            put(u.distort0, e->get("distortion"), e->get("panini"), e->get("scale"), float(compW) / float(compH));
+            float lensScale = e->get("scale");
+            if (e->get("autoScale") > 0.5f) lensScale = std::clamp(std::max(lensScale, prismaLensAutoScale(e->get("distortion"))), 0.5f, 2.0f);
+            put(u.distort0, e->get("distortion"), e->get("panini"), lensScale, float(compW) / float(compH));
             put(u.distort1, tanX, tanY, e->get("chromatic"), 0);
             break;
         }

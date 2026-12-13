@@ -1,6 +1,6 @@
 # Command cards, combat presentation and audio acceptance
 
-Tested during the backlog integration from the feature series through cd80cd8c7. The model texture-frame correction at 0e4a94635 has its own acceptance record. Evidence files below are in /Volumes/KINGSTON/AIVERSE-builds/issue-backlog-demo/qa.
+Tested during the backlog integration from the feature series through cd80cd8c7. The model texture-frame correction at 0e4a94635 has its own acceptance record. Evidence files below are in $BUILD_VOLUME/AIVERSE-builds/issue-backlog-demo/qa.
 
 - #160: Metal command card retained the root sections and configured column. Orders opened Combat, Combat opened Attack, and Escape twice restored the selected unit's root card. See card-root.png, card-orders.png, card-combat.png, card-return.png.
 - #167, #172: the card displayed the configured W build hotkey. At 5 gold, W on the 50-gold watchtower displayed the insufficient-gold notice and kept the original selection. See build-key.png.

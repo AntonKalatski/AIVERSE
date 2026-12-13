@@ -3,14 +3,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUTPUT_ROOT="${AIVERSE_STUDIO_VERIFY_ROOT:-/Volumes/KINGSTON/AIVERSE-builds/studio-html5-verify}"
-if [[ ! -d /Volumes/KINGSTON || ! -w /Volumes/KINGSTON ]]; then
-  echo "KINGSTON must be mounted and writable; no internal-disk fallback." >&2
+. "$ROOT/tools/env/build_volume.sh"
+VOLUME="$(aiverse_build_volume || true)"
+if [[ -z "$VOLUME" || ! -d "$VOLUME" || ! -w "$VOLUME" ]]; then
+  echo "The build volume (BUILD_VOLUME) must be mounted and writable; no internal-disk fallback." >&2
   exit 2
 fi
+OUTPUT_ROOT="${AIVERSE_STUDIO_VERIFY_ROOT:-$VOLUME/AIVERSE-builds/studio-html5-verify}"
 case "$OUTPUT_ROOT" in
-  /Volumes/KINGSTON/AIVERSE-builds/*) ;;
-  *) echo "Studio QA output must remain on KINGSTON." >&2; exit 2 ;;
+  "$VOLUME"/AIVERSE-builds/*) ;;
+  *) echo "Studio QA output must remain on the build volume." >&2; exit 2 ;;
 esac
 BUILD_DIR="$OUTPUT_ROOT/native"
 # The app launched from this folder is the working Studio, so it is optimized by

@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "id": "game-death-unit-use-after-free",
+  "owner": "gameplay",
+  "changed_paths": [
+    "engine/game/Combat.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/game/Combat.cpp GameCore::sysDeath reads type, last attacker and last hit from the world at the same points as before, so no Unit reference is held across death handlers that can grow the Unit pool.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Local fix inside the existing death system; no new owner, component or system order change.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No C++ or Lua API change.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction removes a use-after-free in unit death handling and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction removes a use-after-free in unit death handling and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction removes a use-after-free in unit death handling and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction removes a use-after-free in unit death handling and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction removes a use-after-free in unit death handling and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "A few world lookups per dying unit; no new loops or allocations.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI: AddressSanitizer red on main and green with the fix; full Linux x64 gcc CTest and bot matches green with the fix. Windows MSVC and macOS were not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "The death system runs in the simulation; the existing test mech_tactics runs it without a window.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction removes a use-after-free in unit death handling and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No new test: the existing test mech_tactics under AddressSanitizer is the regression check (heap-use-after-free at Combat.cpp:834 on main, clean with the fix); without a sanitizer the freed read cannot be asserted reliably. See the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/game-death-unit-use-after-free-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction removes a use-after-free in unit death handling and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

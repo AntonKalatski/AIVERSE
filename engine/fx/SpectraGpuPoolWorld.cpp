@@ -1,4 +1,5 @@
 #include <cstring>
+#include "engine/core/HashPrimitives.h"
 #include "SpectraGpuPoolWorld.h"
 #include "SpectraParticleProgram.h"
 #include "SpectraGpuProgram.h"
@@ -95,11 +96,11 @@ std::string GpuPoolWorld::groupKey(const fx::EffectDef& effect,
     const std::string serialized=fx::effectToJson(effect,false).dump(-1);
     // A short identity avoids large JSON/CPU key storage. Exact sample
     // equality is checked before accepting any matching group key.
-    uint64_t sdfHash=14695981039346656037ull;
+    uint64_t sdfHash=kFnv64Offset;
     if(effect.emitters.size()==1){
         const auto& sdf=effect.emitters[0].collision.staticSdf;
-        const auto mix=[&](float value){uint32_t word;std::memcpy(&word,&value,sizeof(word));sdfHash=(sdfHash^word)*1099511628211ull;};
-        sdfHash=(sdfHash^sdf.dimension)*1099511628211ull;
+        const auto mix=[&](float value){uint32_t word;std::memcpy(&word,&value,sizeof(word));sdfHash=fnvMix64(sdfHash,word);};
+        sdfHash=fnvMix64(sdfHash,sdf.dimension);
         mix(sdf.origin.x);mix(sdf.origin.y);mix(sdf.origin.z);mix(sdf.spacing);
         for(float value:sdf.samples)mix(value);
     }

@@ -1,6 +1,6 @@
 # Museum on iPhone 15 Pro
 
-Tested code 0cfe6f7ac on Apple A17 Pro, Metal, in landscape. The signed release package and full traces are in /Volumes/KINGSTON/AIVERSE-builds/museum-ios. The worktree is /Volumes/KINGSTON/aiverse-worktrees/museum-iphone-quality.
+Tested code 0cfe6f7ac on Apple A17 Pro, Metal, in landscape. The signed release package and full traces are in $BUILD_VOLUME/AIVERSE-builds/museum-ios. The worktree is $BUILD_VOLUME/aiverse-worktrees/museum-iphone-quality.
 
 ## Daylight and controls
 
@@ -22,4 +22,4 @@ The previous Low comparison skipped fixture lighting. Medium and High startup pr
 
 ## Reproduction and limits
 
-Build and install using demos/museum/README.md. Full physical XCTest results are stored on KINGSTON under quality-qa. The native Metal device build and touch controls use the iOS UIKit host. The web target does not run this host. Shared walk controls have a recorded native CTest receipt in docs/evidence/museum-ios-linear-walk-20261202.json.
+Build and install using demos/museum/README.md. Full physical XCTest results are stored on BUILD_VOLUME under quality-qa. The native Metal device build and touch controls use the iOS UIKit host. The web target does not run this host. Shared walk controls have a recorded native CTest receipt in docs/evidence/museum-ios-linear-walk-20261202.json.

@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "unpack-path-traversal",
+  "owner": "build",
+  "changed_paths": [
+    "engine/pack/Unpacker.cpp",
+    "tests/tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "UnpackerRegistry::extract for .rpak packs (assetpipe extract) refuses an entry whose path has a '..' segment, a root or a drive, and fails with 'unsafe entry path in pack'. Before, outDir / entry path wrote such entries outside the output folder (path traversal); a drive-absolute path on Windows replaced the base.",
+      "evidence": [
+        "docs/agent-handoffs/unpack-path-traversal-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The check sits where entry paths become file paths. Pack::open keeps accepting such names, since a pack only uses them as lookup keys.",
+      "evidence": [
+        "docs/agent-handoffs/unpack-path-traversal-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change: extract returns false with an error message, as for an unreadable entry.",
+      "evidence": [
+        "docs/agent-handoffs/unpack-path-traversal-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured; one path check per extracted entry.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC locally and fork CI on Linux gcc and clang: see the handoff. Not run: macOS, Android.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/unpack-path-traversal-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Results in the handoff; the owner's Mac gate has not run. aiverse_tests unpacker_extract_refuses_paths_outside_the_output writes packs with '..' entries (and a drive-absolute entry on Windows), extracts them and checks that extract fails and writes nothing; a clean pack still extracts.",
+      "evidence": [
+        "docs/agent-handoffs/unpack-path-traversal-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/unpack-path-traversal-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment at the check states why entry paths are validated.",
+      "evidence": [
+        "docs/agent-handoffs/unpack-path-traversal-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

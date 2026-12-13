@@ -1,4 +1,4 @@
-// Shared, genre-neutral GPU shader/pipeline retirement owner.
+// Shared, game-independent GPU shader/pipeline retirement owner.
 // Pipeline cache invalidation must not destroy programs referenced by
 // submitted Metal/Vulkan/GL work. No frame-count retirement shortcuts.
 #pragma once

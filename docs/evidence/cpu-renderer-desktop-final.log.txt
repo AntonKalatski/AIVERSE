@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac
-Test project /Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac
+Test project $BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac
     Start 116: render_cpu_device
 1/2 Test #116: render_cpu_device ................   Passed    0.31 sec
     Start 117: render_cpu_textured_model

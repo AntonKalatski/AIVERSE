@@ -1,0 +1,11 @@
+{
+  "sha": "2497d96a278b2cc4773f1a7b6bd3e38e07e8c724",
+  "argv": [
+    "sh",
+    "-c",
+    "build/linux-release/aiverse_destruction_core_test && build/linux-release/aiverse_ecs_fracture_structure_test && build/linux-release/aiverse_physis_fracture_outbox_test"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/shatter-destruction-d1-tests-2026-12-13.log.txt",
+  "sha256": "58344290eeaa2e8cc8cea50061db88a31a01611eb9446312e9a68dc15258f682"
+}

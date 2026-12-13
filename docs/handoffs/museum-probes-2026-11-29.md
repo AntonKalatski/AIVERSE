@@ -105,7 +105,7 @@ frosted glass lit from the sky.
   model HLSL is not touched), WebGL, mobile, `aiverse_client` link/run, Studio/MCP (none exist),
   the full CTest suite.
 
-## Check on the Mac (coordinator, KINGSTON)
+## Check on the Mac (coordinator, BUILD_VOLUME)
 1. `git pull`, double-click `demos/museum/run.command` (stills): the generator is newer than
    scene.json, so the scene is regenerated with `reflectionProbes`.
 2. Log: no `model shader` / `reflection probe prefilter shader` errors; capture JSON rows

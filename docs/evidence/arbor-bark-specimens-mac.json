@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "\n/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python tools/renderbench/bark_specimens.py /Volumes/KINGSTON/AIVERSE-builds/pr276-bark-specimens/repeat /Volumes/KINGSTON/AIVERSE-builds/pr276-botanical-bark/authored-apple/textures\nfor model in bare moss vine; do\n for ext in bin gltf; do\n  cmp /Volumes/KINGSTON/AIVERSE-builds/pr276-bark-specimens/\"$model.$ext\" /Volumes/KINGSTON/AIVERSE-builds/pr276-bark-specimens/repeat/\"$model.$ext\"\n done\ndone\necho \"All three glTF manifests and geometry buffers reproduced byte for byte.\"\n"
+    "\n$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python tools/renderbench/bark_specimens.py $BUILD_VOLUME/AIVERSE-builds/pr276-bark-specimens/repeat $BUILD_VOLUME/AIVERSE-builds/pr276-botanical-bark/authored-apple/textures\nfor model in bare moss vine; do\n for ext in bin gltf; do\n  cmp $BUILD_VOLUME/AIVERSE-builds/pr276-bark-specimens/\"$model.$ext\" $BUILD_VOLUME/AIVERSE-builds/pr276-bark-specimens/repeat/\"$model.$ext\"\n done\ndone\necho \"All three glTF manifests and geometry buffers reproduced byte for byte.\"\n"
   ],
   "exit_code": 0,
   "log": "docs/evidence/arbor-bark-specimens-mac.log.txt",

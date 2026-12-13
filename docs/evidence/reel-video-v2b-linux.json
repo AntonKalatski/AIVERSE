@@ -1,0 +1,11 @@
+{
+  "sha": "5c10a64feed523b8d981f3d72d24b2290a6d74d8",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_core_test && \"$BUILD_ROOT\"/aiverse_video_player_test && python3 -B tests/video/video_ops.py \"$BUILD_ROOT\"/aiversemcp \"$BUILD_ROOT\"/aiverse_video_core_test && python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . --feature-manifest docs/features/reel-video.json | tail -3 && python3 tools/skills/audit.py --strict && python3 tools/skills/catalog.py check && python3 tools/genre/check_engine_genre_free.py && python3 tools/compute/check_twin_catalog.py | tail -1 && (cd apps/studio-web && npx tsc --noEmit && echo \"studio-web typecheck: PASS\" && npm run -s test:dock 2>&1 | grep -E \"^# (pass|fail)\") && python3 tools/site/build.py check | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v2b-linux.log.txt",
+  "sha256": "02defdbfaba638402f23d66acb2e8ae1c8c5f60005561908a93e79117d60a16f"
+}

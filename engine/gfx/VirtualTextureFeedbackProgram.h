@@ -1,7 +1,8 @@
 // Self-contained cross-backend VT feedback pipeline for position/UV indexed meshes.
 // GLSL ES 3.0 / GL 3.3 and Metal share the same U0 std140/constant-buffer
-// layout and the same fragment page codec. No renderer/genre dependencies.
+// layout and the same fragment page codec. No renderer/game dependencies.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "Gfx.h"
 #include "VirtualTextureFeedback.h"
 #include <cstddef>
@@ -107,7 +108,7 @@ layout(location=0) out vec4 outFeedback;
         "int(uPage.z),ivec2(uPage.xy),"
         "int(uAddressModes.x),int(uAddressModes.y));\n}\n";
 
-    src.msl = R"MSL(
+    src.msl = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct FeedbackU0 {
@@ -132,7 +133,7 @@ vertex FeedbackOut vs_main(FeedbackIn in [[stage_in]],
     out.alphaUv=in.uv;
     return out;
 }
-)MSL";
+)MSL");
     src.msl += kVirtualTextureFeedbackMSL;
     src.msl += kVirtualTextureFeedbackMaterialMSL;
     if (automaticMip) src.msl += kVirtualTextureFeedbackAutoMipMSL;

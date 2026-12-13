@@ -3,7 +3,7 @@
 // The index changes WHERE we look, never HOW the integer SDF is evaluated.
 // Integer max/min reduction and carve-then-fill precedence are preserved exactly.
 // Large influence volumes go into a bounded overflow list, not millions of cells.
-// No global caches, GPU, ECS, mutable reader state, or genre dependencies.
+// No global caches, GPU, ECS, mutable reader state, or game-specific dependencies.
 #include "engine/world/TerraWeaveCavernsVolumeSnapshot.h"
 #include "engine/spatial/BudgetedPointBvh.h"
 #include <algorithm>

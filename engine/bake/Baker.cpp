@@ -198,6 +198,7 @@ bool buildSceneRT(const BakeScene& scene, const BakeSettings& settings, SceneRT&
         }
     }
     if (rt.tris.empty()) { error = "nothing to bake: the scene has no static geometry"; return false; }
+    rt.geometry = bt;
     rt.bvh.build(std::move(bt));
     rt.bvh.setAlphaTest(std::move(masked), [&rt](uint32_t id, float u, float v) {
         const Tri& t = rt.tris[id];
@@ -255,15 +256,17 @@ bool packRegions(std::vector<Region>& regs, int pageSize, int pad, std::vector<s
 
 float triArea2(float2 a, float2 b, float2 c) { return std::fabs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)); }
 
-struct Texel {
-    float3 pos, nrm, fn;
-    int32_t region = -1;
-};
+using Texel = BakeTexel;
 
 } // namespace
 
 bool bakeLighting(const BakeScene& scene, const BakeSettings& settingsIn, LightmapData& out, std::string& error,
                   const ProgressFn& progress, BakeStats* stats) {
+    return bakeLightingWith(scene, settingsIn, out, error, progress, stats, {});
+}
+
+bool bakeLightingWith(const BakeScene& scene, const BakeSettings& settingsIn, LightmapData& out, std::string& error,
+                      const ProgressFn& progress, BakeStats* stats, const BakeIntegrator& integrate) {
     const auto started = std::chrono::steady_clock::now();
     BakeSettings st = settingsIn;
     st.samples = std::clamp(st.samples, 1, 16384);
@@ -378,8 +381,7 @@ bool bakeLighting(const BakeScene& scene, const BakeSettings& settingsIn, Lightm
     for (auto& g : gbuf) for (auto& t : g) texels += t.region >= 0;
     const bool subtractive = st.mode == BakedMode::Subtractive;
     const float texelWorld = 1.0f / std::max(st.texelsPerUnit, 0.01f);
-    struct Result { std::vector<float3> moments; std::vector<float> indirect, direct; std::vector<float> mask; std::vector<uint8_t> valid; };
-    std::vector<Result> res(pageDims.size());
+    std::vector<BakePageResult> res(pageDims.size());
     for (size_t p = 0; p < pageDims.size(); ++p) {
         const int W = pageDims[p].first, H = pageDims[p].second;
         auto& R = res[p];
@@ -388,6 +390,11 @@ bool bakeLighting(const BakeScene& scene, const BakeSettings& settingsIn, Lightm
         R.mask.assign(size_t(W) * size_t(H), 1.0f); R.valid.assign(size_t(W) * size_t(H), 0);
         const auto& g = gbuf[p];
         const std::string stage = "lightmap " + std::to_string(p + 1) + "/" + std::to_string(pageDims.size());
+        if (integrate) {
+            if (!integrate(rt, st, p, W, H, g, R, error)) { if (error.empty()) error = "lightmap integration failed"; return false; }
+            if (progress && !progress(stage, 1.0f)) { error = "cancelled"; return false; }
+            continue;
+        }
         const bool ok = parallelFor(H, threads, [&](int y) {
             for (int x = 0; x < W; ++x) {
                 const size_t at = size_t(y) * size_t(W) + size_t(x);

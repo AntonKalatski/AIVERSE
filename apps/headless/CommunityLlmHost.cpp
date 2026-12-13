@@ -54,7 +54,7 @@ std::optional<std::string> describe(std::uint64_t catalog,bool option,std::uint3
 }
 int replay(const std::string& path){
     Replay rep;std::string error;
-    if(!rep.load(path,&error)||rep.module!="game"||rep.endTick>100000||
+    if(!rep.load(path,&error)||!rep.playableHere(&error)||rep.module!="game"||rep.endTick>100000||
        rep.dataHash!=hashGameData(rep.rulesPath,rep.mapPath)){
         std::cerr<<"Replay input refused: "<<error<<"\n";return 2;
     }

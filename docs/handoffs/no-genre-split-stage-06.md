@@ -3,7 +3,7 @@
 Branch `feature/aiv20261121_no-genre`. Plan: `docs/no-genre-split-audit.md` ("Stage C, revised order").
 Design of the direct-control step that follows: `docs/handoffs/no-genre-split-stage-05-design.md`.
 
-**Status: built and tested on the Mac (KINGSTON, 74c8e98cc + link fix):** CTest 397/398 (only `skill_audit`, known
+**Status: built and tested on the Mac (BUILD_VOLUME, 74c8e98cc + link fix):** CTest 397/398 (only `skill_audit`, known
 from main); template checksums all equal except `boss_arena` seed 2 (known non-determinism from main).
 Link fix: `aiverse_terraweave_preview_test` now compiles `engine/world/AsyncChunkStream.cpp` and `ChunkStreamer.cpp`
 (TerraWeaveHorizonScene from main uses them; main has the same missing link).
@@ -29,7 +29,7 @@ Link fix: `aiverse_terraweave_preview_test` now compiles `engine/world/AsyncChun
 - `trafficWideExit` measures the carriageway from the kerbs: same as before on straight pieces, lane-based on
   curved pieces (the copy used `width()`).
 - A game without the new data loses the Kingston behaviour (fire engine on wide roads, no-parking zones,
-  rocket walls, `cop` as an officer). GTA2: run `_tmp/gta2-c0a-data.py /Volumes/KINGSTON/GTA2` once
+  rocket walls, `cop` as an officer). GTA2: run `_tmp/gta2-c0a-data.py $BUILD_VOLUME/GTA2` once
   (walls table in `_tmp/gta2-walls.json`); not run yet, the GTA2 tree has someone's uncommitted work.
 - The GTA2 patch scripts that insert `Kingston*.inc` includes / swap `kingston/` headers now fail: retire them.
 

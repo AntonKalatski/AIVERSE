@@ -7,6 +7,6 @@ breathing, subtle resting arms, gaze and asymmetric smooth blink envelopes.
 
 See docs/qa/vivid-motion-review-2026-11-20.md for actual checks, initial test failure,
 final2/2 pass, videos and remaining hair/eyes/T-pose shirt defects. UI parity NOT RUN.
-All builds/captures on KINGSTON. Exact code SHA is recorded in the separately
+All builds/captures on BUILD_VOLUME. Exact code SHA is recorded in the separately
 committed VIVID and integration handoffs. Existing source texture repaired with
 backup; older assembled packages remain unchanged. No main merge or push.

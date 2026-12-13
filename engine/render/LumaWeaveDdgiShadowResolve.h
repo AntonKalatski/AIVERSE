@@ -1,13 +1,14 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiShadowTrace.h"
 namespace aiverse::render::hybrid {
 inline std::string ddgiShadowResolveSource(bool metal,bool scatter){
  std::string s=metal?"#include <metal_stdlib>\nusing namespace metal;\n":"#version 450\nlayout(local_size_x=64) in;\n";
  s+=metal?"struct Candidate {float4 origin,direction,irradiance;}; struct Hit {float4 trace,normal;uint4 source;};\n":"struct Candidate {vec4 origin,direction,irradiance;}; struct Hit {vec4 trace,normal;uvec4 source;};\n";
- if(!scatter)return s+(metal?R"S(
+ if(!scatter)return s+(metal?AIVERSE_MSL_SOURCE(R"S(
 kernel void shadowInit(device const Candidate* candidates [[buffer(0)]],device float* visibility [[buffer(1)]],constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  if(i>=u.x)return;
-)S":R"S(
+)S"):R"S(
 layout(std430,binding=12) readonly buffer C {Candidate candidates[];};
 layout(std430,binding=13) writeonly buffer V {float visibility[];};
 layout(std140,binding=16) uniform U {uvec4 u;};
@@ -17,12 +18,12 @@ void main(){uint i=gl_GlobalInvocationID.x;if(i>=u.x)return;
  visibility[i]=(c.origin.w<=0.0||c.irradiance.w<=0.0||dot(c.irradiance.xyz,c.irradiance.xyz)<=0.0)?1.0:-1.0;
 }
 )S";
- return s+ddgiShadowVisibilitySource(metal)+(metal?R"S(
+ return s+ddgiShadowVisibilitySource(metal)+(metal?AIVERSE_MSL_SOURCE(R"S(
 struct U {uint4 counts;float4 params;};
 kernel void shadowScatter(device const Candidate* candidates [[buffer(0)]],device const Hit* hits [[buffer(1)]],
  device const uint* counter [[buffer(2)]],device float* visibility [[buffer(3)]],constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  if(i>=min(counter[0],u.counts.y))return;
-)S":R"S(
+)S"):R"S(
 layout(std430,binding=12) readonly buffer C {Candidate candidates[];};
 layout(std430,binding=13) readonly buffer H {Hit hits[];};
 layout(std430,binding=14) readonly buffer N {uint counter;};

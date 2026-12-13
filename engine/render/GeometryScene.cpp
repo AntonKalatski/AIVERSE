@@ -1,5 +1,7 @@
 #include <cstdlib>
+#include "engine/core/HashPrimitives.h"
 #include "GeometryScene.h"
+#include "SunShadowRigidPose.h"
 #include "StrataAutoSelect.h"
 #include "Renderer3D.h"
 #include "LumaRigidModelCasterSource.h"
@@ -17,6 +19,7 @@
 #include "StrataMetalFrameCost.h"
 #include "StrataRenderRouting.h"
 #include "StrataPortableRender.h"
+#include "SunShadowReceiverFeedback.h"
 #include "LumaStrataCasterSource.h"
 #include "StrataGpuCasterFrontier.h"
 #include "MacroSurfaceRayStrataProof.h"
@@ -542,6 +545,8 @@ bool GeometryScene::planStrataView(const std::string& sourceKey,
 }
 
 void GeometryScene::retireResident(gfx::Device& dev,[[maybe_unused]] bool completedSubmission) {
+    if(!sunVsmResidentTickets_.empty())
+        throw std::runtime_error("geometry scene: finish resident VSM packet CPU consumers before reload");
     // Without a covering completed-submission fence, STRATA sidecars
     // require the existing idle barrier before destruction.
 #if defined(AIVERSE_STRATA_STAGING_ENABLED)
@@ -566,6 +571,12 @@ void GeometryScene::retireResident(gfx::Device& dev,[[maybe_unused]] bool comple
     if(strataSpatialBatchCalibration_&&!strataSpatialBatchCalibration_->shutdown(dev))
         throw std::runtime_error("geometry scene: SPATIUM calibration fence incomplete");
     strataSpatialBatchCalibration_.reset();
+    if(sunVsmResidentPacketPool_){
+        sunVsmResidentPacketPool_->collect();
+        if(!sunVsmResidentPacketPool_->empty())
+            throw std::runtime_error("geometry scene: resident VSM packet fence not completed");
+        sunVsmResidentPacketPool_.reset();sunVsmResidentRenderer_=nullptr;
+    }
     // Renderer3D has consumed the previous draw epoch before scene unload.
     // Release alias borrowers BEFORE their index sidecars / source Models.
     strataPortableDrawModels_.clear();
@@ -609,6 +620,7 @@ void GeometryScene::retireResident(gfx::Device& dev,[[maybe_unused]] bool comple
     models_.clear();
     warnings_.clear();
     stats_={};
+    sunVsmResidentReplayStats_={};
     proxyVertices_=0;
 }
 size_t GeometryScene::pendingGpuRetirements() const noexcept {
@@ -620,6 +632,10 @@ size_t GeometryScene::pendingGpuRetirements() const noexcept {
 bool GeometryScene::collectRetired(gfx::Device& dev) {
     // Called at the render-owner frame boundary, never inside a draw pass.
     bool ok=retirement_.collect(dev);
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(sunVsmResidentPacketPool_&&strataPortableDevice_==&dev)
+        sunVsmResidentPacketPool_->collect();
+#endif
     for(auto it=failedStages_.begin();it!=failedStages_.end();) {
         auto& stage=**it;
         const bool complete=stage.retirement_.collect(dev);
@@ -652,7 +668,8 @@ bool GeometryScene::deferredShutdownEligible()const noexcept {
            failedStages_.empty() && !strataGpuMetadata_ &&
            !strataGpuCulling_ && !strataSpatialAdaptive_ && !strataSpatialBatch_ &&
            !strataSpatialBatchCalibration_ && !strataSceneMetalProbes_ && strataPortableSources_.empty() &&
-           strataCompactBuffers_.empty() && strataGlobalIndexLeases_.empty();
+           strataCompactBuffers_.empty() && strataGlobalIndexLeases_.empty() &&
+           !pendingCheckedSunVsmResidentPackets();
 }
 bool GeometryScene::beginDeferredShutdown(gfx::Device& dev) {
     if(deferredShutdownStarted_)return true;
@@ -671,7 +688,13 @@ bool GeometryScene::beginDeferredShutdownAfterFence(gfx::Device& dev,uint64_t la
     if(deferredShutdownStarted_)return true;
     if(!failedStages_.empty()||strataGpuMetadata_||strataGpuCulling_||strataSpatialAdaptive_||strataSpatialBatch_||
        strataSpatialBatchCalibration_||strataSceneMetalProbes_||
-       strataGpuMetadataEnabled_||strataGpuCullingEnabled_)return false;
+       strataGpuMetadataEnabled_||strataGpuCullingEnabled_||!sunVsmResidentTickets_.empty())return false;
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(sunVsmResidentPacketPool_){
+        sunVsmResidentPacketPool_->collect();
+        if(!sunVsmResidentPacketPool_->empty())return false;
+    }
+#endif
     // The owner has detached all draws and aliases before the covering
     // fence. Release sidecars, page reservations and borrowed aliases in
     // the existing order; source Models still use the retirement queue.
@@ -698,6 +721,8 @@ void GeometryScene::shutdown(gfx::Device& dev) {
 static constexpr size_t kSceneSourceVertexBudget=12000000;
 void GeometryScene::load(gfx::Device& dev,const Json& json,const FileReader& read){loadImpl(dev,json,read,{},kSceneSourceVertexBudget);}
 void GeometryScene::loadTransactional(gfx::Device& dev,const Json& json,const FileReader& read) {
+    if(!sunVsmResidentTickets_.empty())
+        throw std::runtime_error("geometry scene: resident VSM packet CPU detachment pending");
     // The host may call recoverFailedStagesAfterGpuIdle() explicitly when
     // the device becomes responsive. Do not block here or create more GPU
     // work while the retained failure budget is exhausted.
@@ -769,6 +794,7 @@ void GeometryScene::loadTransactional(gfx::Device& dev,const Json& json,const Fi
     strataPortableRenderingEnabled_=staged->strataPortableRenderingEnabled_;
     strataLodHysteresisFraction_=staged->strataLodHysteresisFraction_;
     strataReflectionFinest_=staged->strataReflectionFinest_;
+    sunVsmStrataLeafSelectionEnabled_=staged->sunVsmStrataLeafSelectionEnabled_;
     strataMergeClusters_=staged->strataMergeClusters_;
     strataShadowErrorScale_=staged->strataShadowErrorScale_;
     strataAutoSelect_=staged->strataAutoSelect_;
@@ -799,6 +825,7 @@ void GeometryScene::copyStrataConfigFrom(const GeometryScene& o) {
     strataPortableRenderingEnabled_=o.strataPortableRenderingEnabled_;
     strataLodHysteresisFraction_=o.strataLodHysteresisFraction_;
     strataReflectionFinest_=o.strataReflectionFinest_;
+    sunVsmStrataLeafSelectionEnabled_=o.sunVsmStrataLeafSelectionEnabled_;
     strataMergeClusters_=o.strataMergeClusters_;
     strataShadowErrorScale_=o.strataShadowErrorScale_;
     strataAutoSelect_=o.strataAutoSelect_;
@@ -1161,6 +1188,21 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
         }
 #endif
         if(hlod_&&!instances_.empty()){std::vector<size_t> ids(instances_.size());std::iota(ids.begin(),ids.end(),0);buildGroup(dev,std::move(ids));}
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+        std::map<const Model*,std::shared_ptr<strata::PortableSource>> sunVsmPreparedSources;
+        if(sunVsmStrataLeafSelectionEnabled_&&strataPortableRenderingEnabled_&&strataStaging_&&
+           (!strataMergeClusters_||strataStreamingIndexBudgetBytes_||strataStreamingSceneBudgetBytes_||
+            strataGlobalIndexBudgetBytes_)){
+            for(const auto& [key,model]:models_){
+                if(!model)continue;
+                const auto* asset=strataStaging_->find(key);
+                if(!asset)continue;
+                auto source=std::make_shared<strata::PortableSource>();
+                source->prepareSunVsmLeafProof(*model,*asset);
+                sunVsmPreparedSources.emplace(model.get(),std::move(source));
+            }
+        }
+#endif
         const auto uploadStart=std::chrono::steady_clock::now();
         for (auto& [key, model] : models_) {
             bool fetchOnly = false;
@@ -1181,6 +1223,7 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
             // Root reservations are admitted BEFORE any GPU index upload:
             // models that cannot fit their roots stay intact on Legacy.
             std::map<std::string,size_t> streamingBudgets;
+            size_t sunVsmDiskReferenceBudget=64u*1024u*1024u;
             const bool streamingRequested = strataStreamingIndexBudgetBytes_ ||
                                             strataStreamingSceneBudgetBytes_ ||
                                             strataGlobalIndexBudgetBytes_;
@@ -1307,7 +1350,9 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
                         continue; // original Model remains Legacy
                     }
                 }
-                auto source=std::make_shared<strata::PortableSource>();
+                auto prepared=sunVsmPreparedSources.find(model.get());
+                auto source=prepared==sunVsmPreparedSources.end()?std::make_shared<strata::PortableSource>():
+                    std::move(prepared->second);
                 // Scene-authored STRATA draws adjacent clusters as one primitive.
                 source->setMergeAdjacentClusters(strataMergeClusters_);
                 // One draw per material instead of one per cluster.
@@ -1341,6 +1386,9 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
                         }
                     }
                 }
+                const size_t vsmDiskReferenceBytes=source->retainSunVsmDiskReference(sunVsmDiskReferenceBudget);
+                sunVsmDiskReferenceBudget-=vsmDiskReferenceBytes;
+                stats_.sunVsmDiskReferenceBytes+=vsmDiskReferenceBytes;
                 source->setDebugCaptureEnabled(strataDebugView_.enabled);
                 strataPortableSources_.emplace(model.get(), std::move(source));
                 ++stats_.strataPortableSources;
@@ -1349,7 +1397,7 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
                 // Only the portable disk path is allowed to drop its
                 // redundant STRATA CPU index arrays. Diagnostic/metadata
                 // paths still require raw indices and must retain them.
-                const bool canReleaseCpu = !retainLumaCasterGeometry_&&diskApplicable &&
+                const bool canReleaseCpu = !vsmDiskReferenceBytes && !retainLumaCasterGeometry_&&diskApplicable &&
                     strataDropArchivedCpuIndicesEnabled_ &&
                     !strataStagingEnabled_ && !strataGpuMetadataEnabled_ &&
                     !strataGpuCullingEnabled_ && !strataRenderPreviewEnabled_;
@@ -1358,7 +1406,7 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
                         discardArchivedCpuIndices(key);
                     stats_.strataArchivedCpuIndexBytesFreed+=freed;
                     stats_.strataArchivedCpuIndexSources+=freed!=0;
-                }else if(diskApplicable && strataDropArchivedCpuIndicesEnabled_){
+                }else if(!vsmDiskReferenceBytes && diskApplicable && strataDropArchivedCpuIndicesEnabled_){
                     warnings_.push_back("STRATA kept CPU index payload for diagnostic source "+key);
                 }
                 // Compacted submission keeps its own compressed index copy,
@@ -1428,6 +1476,8 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
 #endif
         for(auto& in:instances_){
             in.cache.prepare(*in.model,in.world);
+            in.cacheGeometryRevision=in.model->geometryRevision;
+            in.cacheMaterialRevision=in.model->materialRevision;
             if(in.surfaceProxy)in.proxyCache.prepare(*in.surfaceProxy,in.world);
             in.min={1e30f,1e30f,1e30f};in.max={-1e30f,-1e30f,-1e30f};
             for(int c=0;c<8;++c){auto a=in.model->boundsMin,b=in.model->boundsMax;auto p=in.world.transformPoint({c&1?b.x:a.x,c&2?b.y:a.y,c&4?b.z:a.z});in.min=min3(in.min,p);in.max=max3(in.max,p);}
@@ -1541,6 +1591,10 @@ void GeometryScene::updateStrataStreamingBeforeDraw(Renderer3D& r,const mat4* pa
     const bool forceFinest=r.lights.reflectionsWanted()&&strataReflectionFinest_;
     std::map<const Model*,std::vector<strata::IndexDemand>> requests;
     std::set<const Model*> failed;
+    std::map<const Model*,std::vector<strata::IndexDemand>> vsmRequests;
+    const auto* vsm=sunVsmStrataLeafSelectionEnabled_&&!parent?r.sunVsmStreamingFeedback():nullptr;
+    size_t vsmTests=262144,vsmLeaves=16384,vsmRecords=4096;
+    stats_.sunVsmStreamingDemandRecords=0;stats_.sunVsmStreamingDemandTests=0;
     // Preflight ALL instances before submitting ANY Renderer3D ModelDraw.
     // One shared source buffer generation covers the complete draw epoch,
     // including independent main, shadow and reflection passes.
@@ -1567,8 +1621,30 @@ void GeometryScene::updateStrataStreamingBeforeDraw(Renderer3D& r,const mat4* pa
                strataLodHysteresisFraction_)){
             failed.insert(instance.model);
             list.clear(); // keep roots; don't promote a partial view plan
+        }else if(vsm&&instance.strataRoute&&(instance.layers&r.visibilityMask())&&
+                  vsmRecords&&vsmTests&&vsmLeaves){
+            it->second->collectSunVsmResidencyDemands(instance.world,vsm->projection(),
+                vsm->frame(),vsm->requests(),vsmTests,vsmLeaves,vsmRecords,
+                vsmRequests[instance.model]);
         }
     }
+    // Merge advisory hints only after ordinary view plans succeed. Existing
+    // residency arbitration and shared transfer accounting stay authoritative.
+    for(auto& [model,hints]:vsmRequests){
+        if(failed.count(model))continue;
+        std::sort(hints.begin(),hints.end(),[](const auto& a,const auto& b){
+            if(a.primitive!=b.primitive)return a.primitive<b.primitive;
+            if(a.node!=b.node)return a.node<b.node;
+            return a.priority>b.priority;
+        });
+        hints.erase(std::unique(hints.begin(),hints.end(),[](const auto& a,const auto& b){
+            return a.primitive==b.primitive&&a.node==b.node;
+        }),hints.end());
+        auto& list=requests[model];
+        list.insert(list.end(),hints.begin(),hints.end());
+        stats_.sunVsmStreamingDemandRecords+=hints.size();
+    }
+    stats_.sunVsmStreamingDemandTests=262144-vsmTests;
     stats_.strataStreamingIndexBytes=0;
     stats_.strataStreamingEvictions=0;
     stats_.strataStreamingArenaBytes=0;
@@ -1717,7 +1793,218 @@ bool GeometryScene::completeRigidAoSources(size_t expected)const{
     }
     return true;
 }
+bool GeometryScene::appendSunVsmResidentBounds(SunVsmEnvelopeBuilder& envelope,size_t expected)const{
+    if(hlod_||strataRenderPreviewEnabled_||strataVulkanGpuIndirectEnabled_||strataGpuCullingEnabled_||
+       strataInsetPass_||!warnings_.empty()||instances_.size()!=expected||expected>65536)
+        return envelope.reject();
+    for(const auto& instance:instances_){
+        const auto* model=instance.model;
+        if(!model||instance.surfaceProxy||instance.policy.clusters||instance.policy.shadowClusters||
+           instance.policy.occlusion||instance.policy.occluder||model->geometry||model->bspVisibility||
+           model->hasPortableImageAlias()||!model->vb.valid()||!model->ib.valid()||
+           !model->skins.empty()||!model->clips.empty())
+            return envelope.reject();
+        // Portable aliases may change their compacted index buffer every
+        // camera frame. Only the original immutable full source qualifies.
+        SunVsmWorldBounds actual;
+        if(!sunVsmRigidPoseBounds(*model,instance.world,model->bindWorld,actual)||
+           !envelope.append(actual))return envelope.reject();
+    }
+    return true;
+}
+bool GeometryScene::submitCheckedSunVsmReplay(Renderer3D& r,size_t expected)const{
+    if(!r.sunVsmCheckedBorrowing()||!r.wantsSunVsmCasterSources())return false;
+    SunVsmEnvelopeBuilder proof;
+    if(!appendSunVsmResidentBounds(proof,expected)||
+       (expected&&(!strataPortableDevice_||!r.modelPacketDeviceMatches(*strataPortableDevice_)))){
+        r.rejectSunVsmCasterSource();return false;
+    }
+    const auto policy=r.modelRenderPolicyOverrides();
+    if(policy.lod||policy.multiDraw||policy.gpuAuthored){
+        r.rejectSunVsmCasterSource();return false;
+    }
+    // Same exact original source as drawInstance(), not its selected alias.
+    // The full resident Model is already owned by this GeometryScene.
+    for(const auto& instance:instances_){
+        ModelDraw source;source.model=instance.model;source.world=instance.world;
+        source.layers=instance.layers;source.sunVsmStaticCaster=true;
+        r.captureSunVsmModel(source);
+        // Only the colour submission may borrow the existing rigid CPU
+        // cache; the caster certificate always uses the original source.
+        // Never reuse a prepared cache after an in-place source revision.
+        if(cacheEnabled_&&instance.cacheGeometryRevision&&instance.cacheMaterialRevision&&
+           instance.cacheGeometryRevision==instance.model->geometryRevision&&
+           instance.cacheMaterialRevision==instance.model->materialRevision)
+            source.staticCache=&instance.cache;
+        r.drawModelImpl(source,false);
+    }
+    return true;
+}
+size_t GeometryScene::pendingCheckedSunVsmResidentPackets()const noexcept{
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    return sunVsmResidentPacketPool_?sunVsmResidentPacketPool_->size():0;
+#else
+    return 0;
+#endif
+}
+
+size_t GeometryScene::pendingCheckedSunVsmResidentRecords()const noexcept{
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    return sunVsmResidentPacketPool_?sunVsmResidentPacketPool_->records():0;
+#else
+    return 0;
+#endif
+}
+
+bool GeometryScene::setSunVsmResidentPacketLimit(size_t maxPackets)noexcept{
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(!maxPackets||maxPackets>strata::ResidentViewPacketPool::kMaxPackets||
+       sunVsmResidentPacketPool_||!sunVsmResidentTickets_.empty())return false;
+    sunVsmResidentPacketLimit_=maxPackets;
+    return true;
+#else
+    (void)maxPackets;return false;
+#endif
+}
+
+bool GeometryScene::submitCheckedSunVsmResidentReplay(Renderer3D& r,size_t expected,uint64_t view,
+        SunVsmResidentSelection selection,float errorPixels){
+    sunVsmResidentReplayStats_={};
+    const bool coarse=selection==SunVsmResidentSelection::PreferCoarseConventional||
+        selection==SunVsmResidentSelection::PreferCoarseDirectional;
+    if((!coarse&&selection!=SunVsmResidentSelection::ExactOnly)||
+       (coarse&&(!std::isfinite(errorPixels)||errorPixels<=0.f||errorPixels>64.f)))return false;
+    const auto originalOnly=[&](){
+        const bool ok=submitCheckedSunVsmReplay(r,expected);
+        if(ok){
+            sunVsmResidentReplayStats_.originalFallbacks=expected;
+            if(coarse)sunVsmResidentReplayStats_.coarseRefusals=expected;
+        }
+        return ok;
+    };
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(!view||!r.sunVsmCheckedBorrowing()||!r.wantsSunVsmCasterSources())return false;
+    SunVsmEnvelopeBuilder proof;
+    if(!appendSunVsmResidentBounds(proof,expected)||
+       (expected&&(!strataPortableDevice_||!r.modelPacketDeviceMatches(*strataPortableDevice_)))){
+        r.rejectSunVsmCasterSource();return false;
+    }
+    const auto policy=r.modelRenderPolicyOverrides();
+    if(policy.lod||policy.multiDraw||policy.gpuAuthored){
+        r.rejectSunVsmCasterSource();return false;
+    }
+    // The host may choose the old original-only route. Never switch
+    // renderer owners while any previous CPU consumer remains attached.
+    if(!expected||!sunVsmStrataLeafSelectionEnabled_||!strataPortableRenderingEnabled_||
+       policy.instancing||(sunVsmResidentRenderer_&&sunVsmResidentRenderer_!=&r))
+        return originalOnly();
+    auto& dev=*strataPortableDevice_;
+    try{
+        if(!sunVsmResidentPacketPool_)
+            sunVsmResidentPacketPool_=std::make_shared<strata::ResidentViewPacketPool>(dev,
+                sunVsmResidentPacketLimit_?sunVsmResidentPacketLimit_:strata::ResidentViewPacketPool::kMaxPackets);
+        sunVsmResidentTickets_.reserve(sunVsmResidentPacketPool_->packetCapacity());
+    }catch(...){return originalOnly();}
+    auto& pool=*sunVsmResidentPacketPool_;
+    pool.collect();
+    const std::vector<strata::PortablePassView> passes{{r.viewProj(),r.sceneWidth(),
+        r.sceneHeight(),r.clipDepthZeroToOne(),coarse?errorPixels:1.f}};
+    for(const auto& instance:instances_){
+        bool submitted=false,coarseSubmitted=false;
+        const bool full=pool.size()>=pool.packetCapacity();
+        if(instance.strataRoute&&full)++sunVsmResidentReplayStats_.poolExhaustedInstances;
+        if(instance.strataRoute&&!full){
+            const auto staged=strataPortableSources_.find(instance.model);
+            if(staged!=strataPortableSources_.end()&&staged->second){
+                const auto attempt=[&](bool simplified){
+                    if(pool.size()>=pool.packetCapacity())return false;
+                    auto packet=staged->second->prepareResidentViewPacket(view,instance.world,passes,!simplified);
+                    if(!packet)return false;
+                    const bool certified=simplified?
+                        packet->matchesCoarseReceiver(dev,*instance.model,view,instance.world,
+                            r.viewProj(),r.sceneWidth(),r.sceneHeight(),r.clipDepthZeroToOne()):
+                        packet->matchesExactReceiver(dev,*instance.model,view,instance.world,
+                            r.viewProj(),r.sceneWidth(),r.sceneHeight(),r.clipDepthZeroToOne());
+                    if(!certified)return false;
+                    const auto ticket=pool.adopt(packet);
+                    if(!ticket)return false;
+                    const auto* current=pool.current(ticket);
+                    // Register before handing raw pointers to the renderer;
+                    // a throw retains all CPU roots for explicit detachment.
+                    sunVsmResidentTickets_.push_back(ticket);
+                    sunVsmResidentRenderer_=&r;
+                    bool ok=false;
+                    if(current){
+                        if(simplified)ok=r.submitDiagnosticSunVsmCoarseResidentPacket(*current,
+                            *instance.model,instance.world,instance.layers,
+                            selection==SunVsmResidentSelection::PreferCoarseDirectional?
+                                SunVsmCoarseReceiverMode::DiagnosticDirectional:SunVsmCoarseReceiverMode::Conventional);
+                        else ok=r.submitCheckedSunVsmResidentPacket(*current,
+                            *instance.model,instance.world,instance.layers);
+                    }
+                    if(!ok){
+                        // Refused admission did not expose a draw packet.
+                        pool.markCpuDetached(ticket);
+                        sunVsmResidentTickets_.pop_back();
+                        if(sunVsmResidentTickets_.empty())sunVsmResidentRenderer_=nullptr;
+                        return false;
+                    }
+                    if(simplified){
+                        ++sunVsmResidentReplayStats_.coarsePackets;
+                        sunVsmResidentReplayStats_.coarseOriginalTriangles+=current->originalTriangles();
+                        sunVsmResidentReplayStats_.coarseSelectedTriangles+=current->selectedTriangles();
+                    }else ++sunVsmResidentReplayStats_.exactPackets;
+                    return true;
+                };
+                if(coarse)submitted=coarseSubmitted=attempt(true);
+                if(!submitted)submitted=attempt(false);
+            }
+        }
+        // Every instance is accounted for, including non-STRATA sources,
+        // full packet capacity and missing sidecars (not just attempted cuts).
+        if(coarse&&!coarseSubmitted)++sunVsmResidentReplayStats_.coarseRefusals;
+        if(!submitted){
+            ++sunVsmResidentReplayStats_.originalFallbacks;
+            ModelDraw source;source.model=instance.model;source.world=instance.world;
+            source.layers=instance.layers;source.sunVsmStaticCaster=true;
+            r.captureSunVsmModel(source);
+            if(cacheEnabled_&&instance.cacheGeometryRevision&&instance.cacheMaterialRevision&&
+               instance.cacheGeometryRevision==instance.model->geometryRevision&&
+               instance.cacheMaterialRevision==instance.model->materialRevision)
+                source.staticCache=&instance.cache;
+            r.drawModelImpl(source,false);
+        }
+    }
+    return true;
+#else
+    (void)view;return originalOnly();
+#endif
+}
+
+bool GeometryScene::finishCheckedSunVsmResidentReplay(Renderer3D& r){
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(sunVsmResidentTickets_.empty())return true;
+    if(sunVsmResidentRenderer_!=&r||!sunVsmResidentPacketPool_||
+       !r.canDetachCompletedGraphImageReplay())return false;
+    auto& pool=*sunVsmResidentPacketPool_;
+    for(auto ticket:sunVsmResidentTickets_)if(!pool.retainedModel(ticket))return false;
+    // Caller certifies all post passes and external CPU readers finished.
+    // Retire only CPU view references, not the primary atlas publication.
+    if(!r.detachCompletedSunVsmViewReplay())return false;
+    for(auto ticket:sunVsmResidentTickets_){
+        r.invalidateModelCachesFor(pool.retainedModel(ticket));
+        pool.markCpuDetached(ticket);
+    }
+    sunVsmResidentTickets_.clear();sunVsmResidentRenderer_=nullptr;
+    pool.collect();
+    return true;
+#else
+    (void)r;return true;
+#endif
+}
+
 void GeometryScene::drawExactPlaced(Renderer3D& r,const mat4& parent){
+    if(r.wantsSunVsmCasterSources())r.rejectSunVsmCasterSource(); // placed domain not yet certified
     if(hlod_||strataStagingEnabled_||strataPortableRenderingEnabled_)
         throw std::logic_error("GeometryScene exact placement requires unsimplified sources");
     stats_.submitted=0;stats_.surfaceProxiesSubmitted=0;
@@ -1830,6 +2117,12 @@ void GeometryScene::drawTranslated(Renderer3D& r,float3 translation){
     drawInternal(r,&parent);
 }
 void GeometryScene::drawInternal(Renderer3D& r,const mat4* parent){
+    stats_.sunVsmOriginalInstances=0;
+    if(r.wantsSunVsmCasterSources()){
+        SunVsmEnvelopeBuilder proof;
+        if(parent||!appendSunVsmResidentBounds(proof,instances_.size()))
+            r.rejectSunVsmCasterSource();
+    }
     // STRATA triangle budget: steer the pixel-error threshold so the STRATA
     // triangles of a frame stay near the budget. Triangle count falls roughly
     // with the square of the threshold, so step by the square root of the
@@ -1955,11 +2248,8 @@ bool GeometryScene::tryStrataVulkanGpuDraw(
         // A new source revision/policy creates a new camera history
         // identity. Never borrow temporal data from a different model
         // upload or an earlier hysteresis setting.
-        uint64_t temporalRevision=0xcbf29ce484222325ull;
-        const auto mixRevision=[&](uint64_t value) {
-            temporalRevision^=value;
-            temporalRevision*=1099511628211ull;
-        };
+        uint64_t temporalRevision=kFnv64Offset;
+        const auto mixRevision=[&](uint64_t value) { temporalRevision=fnvMix64(temporalRevision,value); };
         mixRevision(instance.model->geometryRevision);
         mixRevision(instance.model->materialRevision);
         mixRevision(strataGpuLodPolicyEpoch_);
@@ -2256,6 +2546,27 @@ static uint64_t strataAliasSignature(const Model& alias){
 #endif
 void GeometryScene::drawInstance(Renderer3D& r,const Instance& i,const mat4* parent){
     ModelDraw d;d.model=i.model;d.world=parent?(*parent)*i.world:i.world;d.geometry=geometryEnabled_?i.policy:GeometryPolicy{};d.staticCache=cacheEnabled_?&i.cache:nullptr;d.layers=i.layers;
+    // Classification only for a certified VSM request; ordinary draw policy
+    // remains unchanged on all other frames.
+    const bool captureOriginal=r.wantsSunVsmCasterSources();
+    if(captureOriginal){
+        // drawInternal already checked the complete resident source set.
+        // Capture the original once, before any camera frontier/alias or
+        // partial material fallback. Do not submit a second ordinary draw.
+        ModelDraw source;source.model=i.model;source.world=d.world;source.layers=i.layers;
+        source.sunVsmStaticCaster=true;
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+        const auto portable=strataPortableSources_.find(i.model);
+        r.captureSunVsmModel(source,sunVsmStrataLeafSelectionEnabled_&&i.strataRoute&&
+            portable!=strataPortableSources_.end()?portable->second.get():nullptr);
+#else
+        r.captureSunVsmModel(source);
+#endif
+        ++stats_.sunVsmOriginalInstances;
+    }
+    const auto submit=[&](const ModelDraw& selected){
+        r.drawModelImpl(selected,!captureOriginal);
+    };
     if(i.surfaceProxy&&surfacesEnabled_){
         const auto mn=i.min,mx=i.max;
         if(geometryErrorPixels(r.viewProj(),mn,mx,length(mx-mn),r.sceneWidth(),r.sceneHeight(),r.clipDepthZeroToOne())<=i.proxyPixels){
@@ -2376,7 +2687,7 @@ void GeometryScene::drawInstance(Renderer3D& r,const Instance& i,const mat4* par
                     rest.materialMask=&staged->second->legacyMaterialMask();
                     rest.staticCache=nullptr;
                     rest.persistentId=0;
-                    r.drawModel(rest);++stats_.submitted;
+                    submit(rest);++stats_.submitted;
                 }
                 stats_.strataLodHysteresisTransitions+=
                     staged->second->stats().hysteresisTransitions-
@@ -2528,7 +2839,7 @@ void GeometryScene::drawInstance(Renderer3D& r,const Instance& i,const mat4* par
         }catch(const std::exception&){ok=false;}
         lumaCasterComplete_=ok;
     }
-    r.drawModel(d);++stats_.submitted;
+    submit(d);++stats_.submitted;
 }
 
 #if defined(AIVERSE_STRATA_STAGING_ENABLED)

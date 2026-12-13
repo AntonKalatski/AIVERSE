@@ -1,5 +1,5 @@
 // NEREID: immutable water presentation snapshots with stable per-body GPU residency.
-// No gameplay mutation, native genre dependencies, or legacy RTS ownership.
+// No gameplay mutation, native game dependencies, or legacy unit ownership.
 #pragma once
 #include "engine/render/NereidSurfaceResident.h"
 #include "engine/render/NereidFlowTexture.h"

@@ -9,7 +9,7 @@ Branch `feature/material-showcase-20261129`, worktree `.worktrees/material-showc
 - `tools/renderbench/museum_showcase.py` (new generator), `demos/museum/` (README, run.command, .gitignore), evidence `docs/evidence/museum-20261129/`.
 
 ## Evidence (real runs, Metal, Apple M3 Ultra)
-- Build: `cmake -S <worktree> -B /Volumes/KINGSTON/AIVERSE-builds/material-showcase/renderbench-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON -DAIVERSE_ENABLE_PHYSICS=ON`; targets `aiverse_renderbench aiverse_terraweave_vegetation`.
+- Build: `cmake -S <worktree> -B $BUILD_VOLUME/AIVERSE-builds/material-showcase/renderbench-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON -DAIVERSE_ENABLE_PHYSICS=ON`; targets `aiverse_renderbench aiverse_terraweave_vegetation`.
 - Stills: 8 cameras `complete: true` at `--profile full`.
 - STRATA: first load without cook 404 s for 1.4 M triangles; cooked via `AIVERSE_STRATA_COOK_OUT`, later loads 0.37–0.40 s.
 - Temporal noise (frozen camera, 16 frames, 960×540): hall 1 0.61, atrium 1.52 mean RGB8.

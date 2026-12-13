@@ -1,9 +1,9 @@
-// Genre-independent render-owner transaction coordinator.
+// Game-independent render-owner transaction coordinator.
 // Participants stage private CPU/GPU resources during prepare(); prepare may
 // throw. commit() and rollback() MUST be noexcept. This ensures that a late
 // prepare failure never partially commits earlier participants.
 // The host supplies one participant per resource owner; the coordinator is
-// deliberately unaware of materials, cameras, RTS, or RHI device types.
+// deliberately unaware of materials, cameras, games or RHI device types.
 #pragma once
 #include <cstddef>
 #include <stdexcept>

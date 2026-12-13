@@ -1,6 +1,6 @@
 // VIVID pre-upload palette seam separation with full-model morph replication.
 // Source vertex IDs never move. Clones append at the end of the model stream.
-// This bounded authoring operation is intentionally independent of all genres.
+// This bounded authoring operation is intentionally independent of all games.
 #pragma once
 #include "SkinSeamAnalysis.h"
 #include "SparseMorph.h"

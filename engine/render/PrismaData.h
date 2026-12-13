@@ -73,6 +73,8 @@ struct PrismaTypeDef {
 };
 
 const std::vector<PrismaTypeDef>& prismaCatalog();
+// lensDistortion autoScale: smallest zoom that keeps the frame corners inside the image for barrel k > 0.
+float prismaLensAutoScale(float distortion);
 const PrismaTypeDef* prismaType(const std::string& id);
 const PrismaTypeDef& prismaType(PrismaType t);
 const char* prismaQualityName(PrismaQuality q);
@@ -152,6 +154,10 @@ struct BlurPlan { int div = 2; int passes = 2; };               // tilt-shift bl
 BlurPlan tiltBlurPlan(PrismaQuality tier);
 struct ShaftsPlan { int div = 4; int samples = 16; };
 ShaftsPlan shaftsPlan(PrismaQuality tier);
+// Sun shafts strength for a sun direction projected to clip space (viewProj * (sunDir, 0)): 1 while the sun is on or
+// near the screen (NDC within 1.3, or behind the camera close to the view axis, as top-down cameras see it), falling
+// to 0 as the sun moves far outside the frustum to the side (NDC 5.2). |w| keeps it continuous through 90 degrees (#477).
+float shaftsOffscreenFade(float clipX, float clipY, float clipW);
 // Screen-space ambient occlusion: AO buffer at size / div, directions x steps per pixel.
 struct AoPlan { int div = 2; int directions = 2; int steps = 4; };
 AoPlan aoPlan(PrismaQuality tier);

@@ -8,7 +8,7 @@ inspector, viewport selection, transform, history and persistence. Legacy adapte
 must retain one canonical owner and cannot be described as a completed migration
 merely because they display hierarchy rows. Presentation stays outside authority.
 
-Same block inserted into /Users/aleksandrfeer/Projects/AIVERSE/AGENTS.md for agents
+Same block inserted into $HOME/Projects/AIVERSE/AGENTS.md for agents
 working in the main workspace; existing additional instructions preserved. Root
 copy deliberately left uncommitted on its unrelated branch. Lighting branch copy
 committed here. No renderer/save format changes; tests NOT RUN (instructions only).

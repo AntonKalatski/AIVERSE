@@ -1,12 +1,12 @@
 {
   "sha": "91a945ed0f6ac78f95530b004db76b4a991047be",
   "argv": [
-    "/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python",
+    "$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python",
     "tools/renderbench/measure_bark_cpu.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-close-v2",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-cpu-scale/baseline-renderbench",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-mobile-mac/aiverse_renderbench",
-    "/Volumes/KINGSTON/AIVERSE-builds/bark-cpu-scale/final"
+    "$BUILD_VOLUME/AIVERSE-builds/bark-close-v2",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-cpu-scale/baseline-renderbench",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-mobile-mac/aiverse_renderbench",
+    "$BUILD_VOLUME/AIVERSE-builds/bark-cpu-scale/final"
   ],
   "exit_code": 0,
   "log": "docs/evidence/arbor-bark-cpu-scale-metal.log.txt",

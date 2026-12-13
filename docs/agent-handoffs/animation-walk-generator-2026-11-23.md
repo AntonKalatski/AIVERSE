@@ -25,8 +25,8 @@ Roadmap commit: `373fe330f`. Implementation commit: `7ee169375`.
 - Native target `aiverse_motionweave_walk_generator_tests`: built PASS.
 - `ctest -R '^motionweave_walk_generator$'`: 1/1 PASS.
 - `python3.12 tools/site/build.py check`: 37 entries, 0 errors.
-- Build directory: `/Volumes/KINGSTON 1/AIVERSE-builds/motionweave-walk`.
-  This is the mounted KINGSTON volume's current macOS path.
+- Build directory: `$BUILD_VOLUME/AIVERSE-builds/motionweave-walk`.
+  This is the mounted BUILD_VOLUME volume's current macOS path.
 
 ## Limits and next step
 
@@ -50,7 +50,7 @@ actual generated clip through `bindPose`, `sampleClip` and `worldMatrices`.
 `tools/animation/walk_preview.py` converts this CSV into a standalone HTML
 player and an eight-phase PNG contact sheet using only the Python standard
 library. The artifacts are under
-`/Volumes/KINGSTON 1/AIVERSE-builds/motionweave-walk/preview/`.
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-walk/preview/`.
 The PNG was visually inspected. It confirms leg alternation but also makes
 the mechanical motion and absent foot planting clear. The HTML browser player
 was generated but could not be opened through the current computer-use bridge;
@@ -69,7 +69,7 @@ visualizations, not native Metal viewport frames, so they are not site media.
   root Z is 0, 1.2 and 2.4 at frames 0, 60 and 120 respectively.
 - `tools/animation/walk_preview_3d.py` converts actual evaluated joints to a
   standalone 3D-projected canvas player with camera orbit and a PNG four-pose
-  sheet. Output is under the same KINGSTON preview directory. PNG inspected;
+  sheet. Output is under the same BUILD_VOLUME preview directory. PNG inspected;
   JavaScript syntax checked with Node. Browser interaction itself was not run.
 - Rebuilt targeted native test and reran CTest: 1/1 PASS. `git diff --check`
   passed. This is still a stylized skeletal visualization, not a skinned
@@ -95,7 +95,7 @@ from the external `Ada-Groom-Bound` manifest, with `actor=MODEL_MORPH`,
 `pipelineFailures=0`, 43 colour and 43 shadow submissions per frame. System
 AVFoundation encoded the frames to a 2-second, 1500x920 H.264 MP4. Frames 6
 and 36 were inspected. Artifacts:
-`/Volumes/KINGSTON 1/AIVERSE-builds/motionweave-walk/ada-groom-bound-preview/`
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-walk/ada-groom-bound-preview/`
 including `ada-generated-walk.mp4` and `frame-0006.png` / `frame-0036.png`.
 
 The initial capture used the older `Ada-Motion-Review` package. Its groom
@@ -132,7 +132,7 @@ clip seam. `python3.12 tools/site/build.py check`: 37 entries, 0 errors;
 `git diff --check` PASS. The corrected external `Ada-Groom-Bound` was captured
 on Metal: 48/48 frames, `pipelineFailures=0`, 43 colour and 43 shadow
 submissions per frame. System AVFoundation encoded 1500x920 H.264 at 24 fps
-to `/Volumes/KINGSTON 1/AIVERSE-builds/motionweave-walk/ada-pose-head-final/ada-walk-arms-head.mp4`.
+to `$BUILD_VOLUME/AIVERSE-builds/motionweave-walk/ada-pose-head-final/ada-walk-arms-head.mp4`.
 Frames 0 and 6 were inspected. A final one-frame diagnostic capture from the
 same asset and build reported `rigs=4`, `arms relaxed=0 A=8 T=0 unknown=0`,
 `headChannels=9`, showing Ada is recognized as an A-pose across the four
@@ -162,7 +162,7 @@ under 5 cm between 0.0625 and 0.25 seconds. Metal Creator captured 48/48 frames
 from the corrected external Ada-Groom-Bound manifest, with zero pipeline
 failures and 43 colour plus 43 shadow submissions per frame. Inspected frames
 0, 12 and 24. AVFoundation encoded 48 frames at 24 fps, 1500x920 to
-`/Volumes/KINGSTON 1/AIVERSE-builds/motionweave-walk/ada-grounded-v2/ada-walk-grounded.mp4`.
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-walk/ada-grounded-v2/ada-walk-grounded.mp4`.
 The new screenshot is in `docs/devlog/media/2026-11-23-motionweave-ada/01.png`.
 The `footEndpointMaxDrift` Creator diagnostic compares against the bind pose
 across root travel and is not a stance-slide measurement.
@@ -194,7 +194,7 @@ stance-ankle and pelvis-shift assertions. The corrected external Ada-Groom-Bound
 asset rendered 48/48 Metal frames with `pipelineFailures=0`, 43 colour and
 43 shadow submissions per frame. Frames 0, 12, 24 and 36 were inspected.
 AVFoundation encoded the frames at 24 fps, 1500x920 into
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-walk-natural/ada-natural-v1/ada-walk-natural.mp4`.
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-walk-natural/ada-natural-v1/ada-walk-natural.mp4`.
 A real frame is in the MotionWeave development log entry
 `2026-11-23-motionweave-ada-natural-walk`.
 
@@ -226,7 +226,7 @@ from `https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/002
 SHA-256 `cf56db43157acc3d200b3d4215523f54d354a8926bea67e1f6c8031bd335ba7e`.
 CMU's site states product use is allowed and direct data resale, including
 converted data, is prohibited. The BVH remains outside the repository at
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-walk-natural/mocap-source/02_01.bvh`.
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-walk-natural/mocap-source/02_01.bvh`.
 The repo contains the importer and a tiny synthetic test fixture, not CMU
 motion frames. Attribution: “The data used in this project was obtained from
 mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.”
@@ -237,7 +237,7 @@ truncated-file rejection, root travel and target ankle-height assertions.
 Creator captured 48/48 real Metal frames from external Ada-Groom-Bound, with
 `pipelineFailures=0`, 43 colour and 43 shadow submissions per frame. Frames
 0, 12, 24 and 36 inspected. AVFoundation encoded 1500x920/24 fps video at
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-walk-natural/ada-cmu-0201-v3/ada-cmu-walk.mp4`.
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-walk-natural/ada-cmu-0201-v3/ada-cmu-walk.mp4`.
 `footEndpointMaxDrift` remains a bind-relative root-travel metric, not a
 stance-slide acceptance metric.
 

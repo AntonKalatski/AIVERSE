@@ -1,9 +1,9 @@
-AIVERSE tests | commit=d1871901b | build=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494
+AIVERSE tests | commit=d1871901b | build=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick | report=$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494
 
 ========== ctest ==========
-Command: ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick --config Debug --no-tests=error --output-on-failure --parallel 6 --output-junit /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.xml
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Command: ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick --config Debug --no-tests=error --output-on-failure --parallel 6 --output-junit $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.xml
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
         Start 121: aiverse_tests
         Start 118: aiverse_net_tests
         Start 293: skill_library_isolation
@@ -1183,9 +1183,9 @@ Test project /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
 587/592 Test #565: studio_move_journal .............................   Passed   19.60 sec
 588/592 Test #590: studio_session ..................................   Passed   27.89 sec
 589/592 Test #564: studio_asset_transfers ..........................   Passed   61.63 sec
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
-590/592 Test #121: aiverse_tests ...................................tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
-Bus errortee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+590/592 Test #121: aiverse_tests ...................................tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Bus errortee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 ***Exception: 441.82 sec
 [ OK ] fixed_basic_arithmetic
 [ OK ] fixed_trig_turns
@@ -1389,7 +1389,7 @@ audio: sound 'x': unknown far sound 'nope'
 [ OK ] fx_curves_prewarm_bursts_ring_buffer
 [ OK ] fx_shapes_donut_box_mesh_cone_arc
 [ OK ] fx_velocity_force_limit_fields_noise
-[ OK ] fx_collision_planes_tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+[ OK ] fx_collision_planes_tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 triggers_subemitters_inherit
 [ OK ] fx_ribbons_orphan_trails_and_meshes_simulate
 [ OK ] fx_mesh_particles_from_model_files
@@ -1580,7 +1580,7 @@ audio: sound 'x': unknown group 'nope'
 [ OK ] local_order_feedback_is_delivered_once_without_a_tick
 [ OK ] structure_upgrade_appearance_projects_only_active_production
 [ OK ] script_view_scripts
-[ OK ] script_std_sell_reftee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+[ OK ] script_std_sell_reftee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 und
 [ OK ] terrain_detail_synthesis_is_deterministic_and_keeps_corners
 [ OK ] terrain_detail_levels_bevels_cliffs_and_samples_like_the_mesh
@@ -1632,31 +1632,31 @@ und
 [ OK ] script_g1_commands
 [ OK ] script_g1_view_send
 
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
     Start 166: client_controls_frame
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
-Failed to change working directory to /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick : No such file or directory
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Failed to change working directory to $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick : No such file or directory
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 591/592 Test #166: client_controls_frame ...........................***Not Run   0.00 sec
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
     Start 344: additive_blend_frame
-Failed to change working directory to /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick : No such file or directory
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Failed to change working directory to $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick : No such file or directory
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 592/592 Test #344: additive_blend_frame ............................***Not Run   0.00 sec
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 99% tests passed, 3 tests failed out of 592
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
-Label Time Summary:tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Label Time Summary:tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
-AUDIO             =   2.20 sec*proc (2 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+AUDIO             =   2.20 sec*proc (2 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
-Architecture      =   1.10 sec*proc (5 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Architecture      =   1.10 sec*proc (5 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 BSP               =   1.98 sec*proc (1 test)
 CPU               =  18.18 sec*proc (30 tests)
-Caverns           =  22.96 sec*proc (31 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Caverns           =  22.96 sec*proc (31 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 ECS               =  39.73 sec*proc (24 tests)
 EDITOR            = 242.54 sec*proc (49 tests)
@@ -1666,75 +1666,75 @@ LENS              =   9.05 sec*proc (2 tests)
 LIGHTING          =  11.60 sec*proc (1 test)
 Lighting          =   5.71 sec*proc (30 tests)
 MCP               =  14.89 sec*proc (8 tests)
-Material          =   2.18 sec*proc (3 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Material          =   2.18 sec*proc (3 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 Metal             =  16.53 sec*proc (8 tests)
-MetalGPU          =  46.57 sec*proc (8 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+MetalGPU          =  46.57 sec*proc (8 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 NEREID            =   0.78 sec*proc (2 tests)
-NETWORK           =  21.19 sec*proc (7 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+NETWORK           =  21.19 sec*proc (7 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 PERSISTENCE       =  30.65 sec*proc (14 tests)
-PHYSIS            =  63.93 sec*proc (39 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+PHYSIS            =  63.93 sec*proc (39 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 PRISMA            =   1.72 sec*proc (1 test)
 Prisma            =   0.49 sec*proc (2 tests)
 RENDER            =   7.85 sec*proc (1 test)
-RHI               =  48.54 sec*proc (10 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+RHI               =  48.54 sec*proc (10 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 Renderer3D        =  20.42 sec*proc (12 tests)
-SECURITY          =   0.68 sec*proc (3 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+SECURITY          =   0.68 sec*proc (3 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
-SpectraFX         =  74.83 sec*proc (28 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+SpectraFX         =  74.83 sec*proc (28 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 TERRAWEAVE        =  24.02 sec*proc (7 tests)
-TEXTURE_GRAPH     =   2.64 sec*proc (5 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+TEXTURE_GRAPH     =   2.64 sec*proc (5 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 TOOLS             =  15.86 sec*proc (4 tests)
-TerraWeave        =  22.96 sec*proc (31 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+TerraWeave        =  22.96 sec*proc (31 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 VFX               =   7.06 sec*proc (3 tests)
 Vehicles          =   8.61 sec*proc (5 tests)
-Volumetrics       =  12.52 sec*proc (2 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Volumetrics       =  12.52 sec*proc (2 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 WIND              =   7.85 sec*proc (1 test)
-World             =  23.04 sec*proc (15 tests)tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+World             =  23.04 sec*proc (15 tests)tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 WorldProcesses    =   2.22 sec*proc (1 test)
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 Total Test time (real) = 441.87 sec
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 The following tests did not run:
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
-Cannot create directory /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/Testing/Temporary
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Cannot create directory $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/Testing/Temporary
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 Cannot create log file: LastTestsDisabled.log
 	345 - material_technique_frame (Skipped)
 	346 - model_triplanar_frame (Skipped)
 	347 - prisma_compositor_metal (Skipped)
 	348 - quake3_bsp_frame (Skipped)
 	349 - lens_metal_frame (Skipped)
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 
 The following tests FAILED:
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
-Cannot create directory /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/Testing/Temporary
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+Cannot create directory $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/Testing/Temporary
 Cannot create log file: LastTestsFailed.log
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 	121 - aiverse_tests (Bus error)
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 	166 - client_controls_frame (Not Run)
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 	344 - additive_blend_frame (Not Run)
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
-CMake Error: Cannot open file for write: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.xml.tmp
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
+CMake Error: Cannot open file for write: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.xml.tmp
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.log: Input/output error
 CMake Error: : System Error: No such file or directory
-Problem opening file: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.xml
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/summary.txt: No such file or directory
+Problem opening file: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/ctest.xml
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/summary.txt: No such file or directory
 FAIL ctest (exit 1)
-tee: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/summary.txt: No such file or directory
+tee: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-113804-91494/summary.txt: No such file or directory
 
 ========== SUMMARY ==========

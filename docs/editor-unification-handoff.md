@@ -575,7 +575,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Tests remain **unverified by native compilation/CI**. If they fail, fix within PR #7 and document exact failure/commit before considering main merge.
 
 ### 2026-11-18 — Cross-genre audit: stage 2, executable contract
-- Commit `6dc7a89`: added `tests/ecs_cross_genre_mechanics_test.cpp`. It runs **identical** reusable `stepMotion`, `stepRecoil`, `stepCapture` policies through `addEcsMechanicSystem<Component>` in two independent GameModule types with distinct ECS components (`ShooterCharacter`, `StrategySoldier`). Checks matching deterministic checksums, rollback replay, and optional page COW state.
+- Commit `6dc7a89`: added `tests/ecs_cross_host_mechanics_test.cpp`. It runs **identical** reusable `stepMotion`, `stepRecoil`, `stepCapture` policies through `addEcsMechanicSystem<Component>` in two independent GameModule types with distinct ECS components (`ShooterCharacter`, `StrategySoldier`). Checks matching deterministic checksums, rollback replay, and optional page COW state.
 - Scope: this proves generic C++ policies can be bound by independently authored game modules **once compiled and executed**. It does **not** prove that every existing RTS/FPS gameplay function can be moved to a new genre unchanged; those still refer to `GameCore&`, `fps::Actor`, domain-specific state and configuration.
 - New test is not yet wired into build/test runners; no native compilation or passing CI observed.
 
@@ -584,7 +584,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Build and execution still pending. Next action: register the test in root CMake and standalone ECS runner.
 
 ### 2026-11-18 — Cross-genre audit: stage 4, CMake consumer target
-- Commit `620920b`: root `CMakeLists.txt` now adds `aiverse_ecs_cross_genre_mechanics_test` after `add_subdirectory(libraries)`. Links only `aiverse_engine` and public `AIVERSE::libraries`, deliberately **not** `aiverse_fps` or `aiverse_game`. Registered as `ecs_cross_genre_mechanics_test` in CTest. This verifies that gameplay policies and ECS adapter do not require either genre module.
+- Commit `620920b`: root `CMakeLists.txt` now adds `aiverse_ecs_cross_host_mechanics_test` after `add_subdirectory(libraries)`. Links only `aiverse_engine` and public `AIVERSE::libraries`, deliberately **not** `aiverse_fps` or `aiverse_game`. Registered as `ecs_cross_host_mechanics_test` in CTest. This verifies that gameplay policies and ECS adapter do not require either genre module.
 - Build/CTest has not been run on native toolchain. The absence of genre linkage is a source/CMake check, not proof of runtime correctness until CI passes.
 
 ### 2026-11-18 — FPS ECS authority migration: stage T (agent instructions)
@@ -594,7 +594,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Cross-genre audit: stage 5, standalone regression runner
 - Commit `835c24b`: `tests/run_ecs_experiment_suite.sh` runs a public-include cross-genre consumer alongside existing ECS correctness checks; compiles with `-Ilibraries/include` and Simulation sources, independent of RTS/FPS link libraries.
-- **Verification:** not yet executed. Next: create an explicit reuse matrix/definition of done; review GitHub CI outcomes and any build errors. Run `bash tests/run_ecs_experiment_suite.sh` and `ctest -R '^ecs_cross_genre_mechanics_test$'` once a native toolchain is available.
+- **Verification:** not yet executed. Next: create an explicit reuse matrix/definition of done; review GitHub CI outcomes and any build errors. Run `bash tests/run_ecs_experiment_suite.sh` and `ctest -R '^ecs_cross_host_mechanics_test$'` once a native toolchain is available.
 
 ### 2026-11-18 — Cross-genre mechanic contract and PR #17 integration
 
@@ -626,7 +626,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Next: executable shooter/strategy host test using the SAME flight/damage systems, rollback/COW checks, CMake and standalone runner wiring, then measure parity before adapting actual RTS/FPS gameplay.
 
 ### 2026-11-18 — Universal ECS projectile + damage resolution, stage B
-- Commit `d58435d`: `tests/ecs_cross_genre_projectile_test.cpp` defines two unrelated native `GameModule` types using `ShooterTag` and `ArtilleryTag`. Both install identical shared `addProjectileFlightSystem` + `addDamageResolutionSystem` to simulate an ECS projectile against the same collision AABB, convert impact to `DamageQueue`, and apply 35 damage to a `HitPointsComponent` in a deterministic order. Checks impact count, projectile lifetime/despawn, checksum parity, and full `SimSnapshot` rollback/replay with and without COW.
+- Commit `d58435d`: `tests/ecs_cross_host_projectile_test.cpp` defines two unrelated native `GameModule` types using `ShooterTag` and `ArtilleryTag`. Both install identical shared `addProjectileFlightSystem` + `addDamageResolutionSystem` to simulate an ECS projectile against the same collision AABB, convert impact to `DamageQueue`, and apply 35 damage to a `HitPointsComponent` in a deterministic order. Checks impact count, projectile lifetime/despawn, checksum parity, and full `SimSnapshot` rollback/replay with and without COW.
 - This test deliberately links no FPS or RTS gameplay modules: it proves one mechanic combination can work for different genres once compiled.
 - **Status:** source committed, not compiled or run yet. Next action: CMake/standalone ECS test runner integration and native build verification.
 
@@ -647,7 +647,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Still unverified: actual Metal/GLES shader compilation, HDR TAA render captures, no-TAA stability, GPU performance. See `tests/render/temporal-pcss.md`.
 
 ### Immediate next actions
-1. Run `bash tests/run_ecs_experiment_suite.sh` and CTest for `ecs_projectile_composition_test`, `ecs_cross_genre_mechanics_test`, FPS/RTS parity and page-COW rollback. Fix compiler or runtime failures without changing default genre behavior.
+1. Run `bash tests/run_ecs_experiment_suite.sh` and CTest for `ecs_projectile_composition_test`, `ecs_cross_host_mechanics_test`, FPS/RTS parity and page-COW rollback. Fix compiler or runtime failures without changing default genre behavior.
 2. Run `python3 tools/libraries/catalog.py check` and public native consumer tests; validate new library and skill/catalog packaging.
 3. Compile renderer/shaders on macOS Metal and GLES and inspect PCSS penumbra ghosting with/without HDR TAA.
 4. Incrementally migrate RTS + FPS launch, projectile, hit/damage and weapon states to the same ECS systems. Document which exact adapters remain; do not claim all mechanics universal until cross-genre acceptance gates pass.
@@ -655,7 +655,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 
 ### 2026-11-18 — Universal ECS projectile + damage resolution, stage C
-- Commit `c957986`: registered `aiverse_ecs_cross_genre_projectile_test` in root `CMakeLists.txt` (after `modules/fps` creates `aiverse_world`), with public `AIVERSE::libraries`, `aiverse_engine` and **collision-only** `aiverse_world` linkage. No `aiverse_fps` or `aiverse_game`. This complements the existing flight-only `ecs_projectile_composition_test` with health/damage queue coverage.
+- Commit `c957986`: registered `aiverse_ecs_cross_host_projectile_test` in root `CMakeLists.txt` (after `modules/fps` creates `aiverse_world`), with public `AIVERSE::libraries`, `aiverse_engine` and **collision-only** `aiverse_world` linkage. No `aiverse_fps` or `aiverse_game`. This complements the existing flight-only `ecs_projectile_composition_test` with health/damage queue coverage.
 - **Verification:** no compiler/CTest result has yet been obtained. Next register standalone suite and add an explicit documented mechanics-composition recipe.
 
 ### 2026-11-18 — Universal ECS projectile + damage resolution, stage D
@@ -677,7 +677,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Explicit limits: default only implements direct hits; armor, AoE, penetration and status require new composable systems/policies. Existing RTS/FPS damage systems have **not** been migrated or equivalence-tested. No native compilation/visual checks passed yet.
 
 ### 2026-11-18 — Universal ECS projectile + damage resolution, stage H
-- Commit `0f3c4d8`: replaced `assert`-only checks in `tests/ecs_cross_genre_projectile_test.cpp` with throwing `require` runtime assertions. C++ `NDEBUG` must not disable collider setup or make Release CTest silently pass if impact, damage, rollback, COW or cross-genre checks fail.
+- Commit `0f3c4d8`: replaced `assert`-only checks in `tests/ecs_cross_host_projectile_test.cpp` with throwing `require` runtime assertions. C++ `NDEBUG` must not disable collider setup or make Release CTest silently pass if impact, damage, rollback, COW or cross-genre checks fail.
 - **Verification:** source-level inspection only; native test builds still pending. Keep both CTest and standalone suite as required gates.
 
 ### 2026-11-18 — Universal ECS weapon launch, stage A
@@ -686,12 +686,12 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - **Status:** initial implementation only, not compiled/run or integrated with legacy RTS/FPS gameplay. Next: full cross-genre weapon→spawn→flight→damage test, CMake/standalone registration, catalog, skill and documentation. Keep existing host combat untouched until equivalence is proven.
 
 ### 2026-11-18 — Universal ECS weapon launch, stage B (full pipeline proof)
-- Commit `95c4a08`: `tests/ecs_cross_genre_weapon_pipeline_test.cpp` installs identical **WeaponLaunch → ProjectileSpawn → ProjectileFlight → ImpactQueue → DamageResolution** ECS systems into unrelated ShooterTag/ArtilleryTag `GameModule` hosts. Checks one request consumes exactly one ammo, stable generated shot ID, 35 damage, projectile despawn, identical checksums and snapshot rollback with/without COW.
+- Commit `95c4a08`: `tests/ecs_cross_host_weapon_pipeline_test.cpp` installs identical **WeaponLaunch → ProjectileSpawn → ProjectileFlight → ImpactQueue → DamageResolution** ECS systems into unrelated ShooterTag/ArtilleryTag `GameModule` hosts. Checks one request consumes exactly one ammo, stable generated shot ID, 35 damage, projectile despawn, identical checksums and snapshot rollback with/without COW.
 - The test depends on no FPS/RTS game module header or linkage, only `AIVERSE::libraries` + shared `aiverse_world` collision. It complements existing flight-only and flight-to-damage cross-genre tests.
 - **Status:** new test not yet built/executed. Next wire CMake/standalone runner, register public package and skill, and preserve deterministic event barriers.
 
 ### 2026-11-18 — Universal ECS weapon launch, stage C (CMake)
-- Commit `282a299`: registers `aiverse_ecs_cross_genre_weapon_pipeline_test` after `modules/fps` creates `aiverse_world`, linking only `aiverse_engine`, `aiverse_world` and `AIVERSE::libraries` (not `aiverse_fps` or `aiverse_game`). CTest case `ecs_cross_genre_weapon_pipeline_test` covers full shared shooting and damage composition.
+- Commit `282a299`: registers `aiverse_ecs_cross_host_weapon_pipeline_test` after `modules/fps` creates `aiverse_world`, linking only `aiverse_engine`, `aiverse_world` and `AIVERSE::libraries` (not `aiverse_fps` or `aiverse_game`). CTest case `ecs_cross_host_weapon_pipeline_test` covers full shared shooting and damage composition.
 - Not compiled on Mac/Linux yet; CI must confirm.
 
 ### 2026-11-18 — Universal ECS weapon launch, stage D (standalone suite)
@@ -709,7 +709,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Next: update composition spec + agent rules and inspect CI results.
 
 ### 2026-11-18 — Universal ECS weapon launch, stage G (normative composition doc)
-- Commit `c458af0`: `docs/ecs-mechanic-composition.md` documents the complete public ECS `WeaponLaunch → ProjectileSpawn → Flight → Damage` component/system chain, order/barriers and native registration example. A single shared implementation works with any shooting Entity regardless of genre, with `AIVERSE::lib_ecs_weapon_launch` and `ecs_cross_genre_weapon_pipeline_test` as proof points.
+- Commit `c458af0`: `docs/ecs-mechanic-composition.md` documents the complete public ECS `WeaponLaunch → ProjectileSpawn → Flight → Damage` component/system chain, order/barriers and native registration example. A single shared implementation works with any shooting Entity regardless of genre, with `AIVERSE::lib_ecs_weapon_launch` and `ecs_cross_host_weapon_pipeline_test` as proof points.
 - **Explicit non-completeness:** published FPS/RTS gameplay still has original combat implementations. The generic pipeline is reusable in independent hosts but requires migration of existing engines, tuning and legacy save/network parity tests. No native test success reported yet.
 
 ### 2026-11-18 — Universal ECS weapon launch, stage H (agent policy)
@@ -722,7 +722,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 
 ### 2026-11-18 — Shared weapon dry-fire regression checkpoint
-- Commits `51d53d4553c5034f2a124b5511f107b97d377df2` and `a302652200d196b69b0f4057ae4071a52aa5653d`: extended `tests/ecs_cross_genre_weapon_pipeline_test.cpp` to request another shot after ammo reaches zero and after the initial 8-tick snapshot replay checksum parity checkpoint. It checks request consumption, unchanged ammo, unchanged nextShotId and empty pending spawn queue for both shooter and artillery hosts, including COW runs.
+- Commits `51d53d4553c5034f2a124b5511f107b97d377df2` and `a302652200d196b69b0f4057ae4071a52aa5653d`: extended `tests/ecs_cross_host_weapon_pipeline_test.cpp` to request another shot after ammo reaches zero and after the initial 8-tick snapshot replay checksum parity checkpoint. It checks request consumption, unchanged ammo, unchanged nextShotId and empty pending spawn queue for both shooter and artillery hosts, including COW runs.
 - The second commit places the dry-fire scenario **after** the original replay checksum assertion to avoid comparing different tick counts.
 - Verification: GitHub source commits only; native compile, CTest, sanitizer and real FPS/RTS gameplay integration **not executed**. Next: compile and run the suite, address failures, then migrate real FPS/RTS launch paths to the shared weapon systems one at a time with save/network parity.
 
@@ -736,14 +736,14 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Universal weapon dry-fire rollback replay (next checkpoint)
 - Implementation SHA: `3c30e16a89897fb9f77c196dfa796686fb86de0c`.
-- Changed: `tests/ecs_cross_genre_weapon_pipeline_test.cpp`. Saves a snapshot after the first shot and successful 8-tick replay, requests a dry fire with empty ammo, checks no projectile ID allocation or pending spawn and that the request is consumed; restores the post-shot snapshot, repeats the request and checks byte-stable simulation checksum. The template runs both ShooterTag and ArtilleryTag, with and without COW.
+- Changed: `tests/ecs_cross_host_weapon_pipeline_test.cpp`. Saves a snapshot after the first shot and successful 8-tick replay, requests a dry fire with empty ammo, checks no projectile ID allocation or pending spawn and that the request is consumed; restores the post-shot snapshot, repeats the request and checks byte-stable simulation checksum. The template runs both ShooterTag and ArtilleryTag, with and without COW.
 - Verification: GitHub file update succeeded. **No native compilation, CTest, sanitizer or gameplay runtime verification executed**. Do not mark test passed.
 - Next action: run `bash tests/run_ecs_experiment_suite.sh`, targeted CTest and native consumer/catalog checks. Diagnose any failures before connecting real FPS/RTS weapon paths to the shared ECS systems.
 
 
 ### 2026-11-18 — Cross-host dry-fire damage and checksum regression
 - Implementation SHA: `c75ff4e4f71da11f0bb8af2e55cb65e4797140c4`.
-- Changed: `tests/ecs_cross_genre_weapon_pipeline_test.cpp`. After snapshot restore and dry-fire replay, assert target health remains 65 and damage event summary remains exactly one 35-point hit. Return post-dry-fire checksum from each template host so ShooterTag vs ArtilleryTag and deep vs COW paths compare the **full** scenario, not only the first firing checkpoint. Original first-shot replay checksum equality is still asserted within each host.
+- Changed: `tests/ecs_cross_host_weapon_pipeline_test.cpp`. After snapshot restore and dry-fire replay, assert target health remains 65 and damage event summary remains exactly one 35-point hit. Return post-dry-fire checksum from each template host so ShooterTag vs ArtilleryTag and deep vs COW paths compare the **full** scenario, not only the first firing checkpoint. Original first-shot replay checksum equality is still asserted within each host.
 - Verification: GitHub source commit confirmed; C++ compilation and runtime test still **not verified**.
 - CI observation for prior documentation commit `a07dc450d875f1438d707bf2dd211a463dea9e42`: four GitHub Actions runs were queued (ECS 2.0 experimental checks #318, CI #1168, AIVERSE Studio validation #835, GPU batching focused regression #439), with no conclusions at time of inspection. This is not a passing test report.
 - Next: inspect the workflow outcomes and logs; run native suite/CTest, fix failures, and migrate FPS/RTS weapon adapters in isolated parity-checked increments.
@@ -796,16 +796,16 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Shared timed mechanics cross-genre regression fixture
 - Implementation SHA: `337cd0e9faea659b5ddedb75c6eb7eeecf0ce77a`.
-- Added `tests/ecs_cross_genre_timed_mechanics_test.cpp`: shooter + strategy hosts exercise the identical reload/fire-gate, health/energy regeneration and timed expiry systems; verifies ammo/reserve, stable ticks, suppression/consumption, full reload, TTL and snapshot replay with/without COW.
+- Added `tests/ecs_cross_host_timed_mechanics_test.cpp`: shooter + strategy hosts exercise the identical reload/fire-gate, health/energy regeneration and timed expiry systems; verifies ammo/reserve, stable ticks, suppression/consumption, full reload, TTL and snapshot replay with/without COW.
 - Verification: fixture committed through GitHub; **not compiled nor run** (no checked-out native toolchain in this environment). Assertions reflect expected semantics, not observed pass results.
 - Next: register this test in CMake and package in catalog, add agent skill; then run compiler/CTest before integrating RTS/FPS gameplay.
 
 
 ### 2026-11-18 — Timed ECS package, skill and CTest wiring
 - Commits: `939f8e89d039c443bb802ce66cd2cc93f60eb17c` (new agent skill), `9cb1be3ca61432eb98b60b9c8fd1b95764e643bf` (`libraries/catalog.json`, package #121), `a6aac3026dfc058de780baaaaab34a8708a5570c` (CTest registration in `CMakeLists.txt`).
-- New public target `AIVERSE::lib_ecs_timed_mechanics` depends on `ecs-weapon-launch`; native registration example and compatibility requirements in `skills/gameplay/aiverse-ecs-timed-mechanics/SKILL.md`. Test executable `aiverse_ecs_cross_genre_timed_mechanics_test` added to CTest; test source already added in prior checkpoint.
+- New public target `AIVERSE::lib_ecs_timed_mechanics` depends on `ecs-weapon-launch`; native registration example and compatibility requirements in `skills/gameplay/aiverse-ecs-timed-mechanics/SKILL.md`. Test executable `aiverse_ecs_cross_host_timed_mechanics_test` added to CTest; test source already added in prior checkpoint.
 - Verification: programmatically parsed `libraries/catalog.json` as 121 valid JSON entries at the catalog edit point. **No CMake configure/build, no CTest execution, no package catalog filesystem check, no FPS/RTS runtime parity**; avoid claims of readiness.
-- Next: run `python3 tools/libraries/catalog.py check`, configure native CMake, build `aiverse_ecs_cross_genre_timed_mechanics_test` and run `ctest -R ecs_cross_genre_timed_mechanics_test --output-on-failure`. Investigate compile errors and cross-genre replay. Then integrate one legacy host (FPS or RTS) behind an explicit gate and compare tick/order/checksum/save/network before enabling.
+- Next: run `python3 tools/libraries/catalog.py check`, configure native CMake, build `aiverse_ecs_cross_host_timed_mechanics_test` and run `ctest -R ecs_cross_host_timed_mechanics_test --output-on-failure`. Investigate compile errors and cross-genre replay. Then integrate one legacy host (FPS or RTS) behind an explicit gate and compare tick/order/checksum/save/network before enabling.
 
 
 ### 2026-11-18 — Standalone ECS experiment suite wired
@@ -824,7 +824,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Locomotion ECS two-host regression
 - Implementation SHA: `9c7b593dad3755b89fec0186e2e03dfd2a92466e`.
-- Added `tests/ecs_cross_genre_locomotion_test.cpp`: shooter and strategy modules use the exact same ECS locomotion system, verify jump edge, deterministic ground/air acceleration, output publishing, rollback/replay checksums and COW equivalence.
+- Added `tests/ecs_cross_host_locomotion_test.cpp`: shooter and strategy modules use the exact same ECS locomotion system, verify jump edge, deterministic ground/air acceleration, output publishing, rollback/replay checksums and COW equivalence.
 - Verification: source committed; **no native C++ compilation or runtime assertions executed**. Tests do not cover collision, ladders, mantling, swimming or legacy FPS/RTS integration.
 - Next: publish native package target, skill, CMake/standalone test runner; add separate collider/transform integration and nontrivial locomotion mode tests before changing default games.
 
@@ -845,14 +845,14 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Cross-genre ECS inventory transaction fixture
 - Implementation SHA: `b52131d3db13dc61c9a1c4ab23dc30454b4a3a25`.
-- Added `tests/ecs_cross_genre_inventory_test.cpp`: same ECS inventory queue and transaction system in an RTS store and an FPS bag host; transfer, stack expansion, weight-cap rejection without partial mutation, ordered results, id sequence and COW snapshot rollback parity.
+- Added `tests/ecs_cross_host_inventory_test.cpp`: same ECS inventory queue and transaction system in an RTS store and an FPS bag host; transfer, stack expansion, weight-cap rejection without partial mutation, ordered results, id sequence and COW snapshot rollback parity.
 - Verification: source committed through GitHub. **No compiler execution or CTest results**. Built-in FPS and RTS gameplay still use their legacy inventory paths; test does not assert they have been migrated.
 - Next: skill/catalog/CMake/standalone runner, then parity-checked native and built-in host adoption.
 
 
 ### 2026-11-18 — ECS inventory native package, skill and test registration
 - Commits: `f59e7c888dd690ca4e76a9169f5556b89511e558` (agent skill), `30828e37f64e1d0f5d9794b8ec50ae9d77ee2fc3` (catalog #123), `0a311f24c98e9d63f212ccd4f380c1cd0d866ef3` (CTest), `513bffd59e84c4331a4399eb112fa2df18218343` (standalone experiment script).
-- Published public native target `AIVERSE::lib_ecs_inventory` and `skills/gameplay/aiverse-ecs-inventory/SKILL.md`, reusing existing Inventory algorithms. Registered `ecs_cross_genre_inventory_test` on two unrelated game hosts, stable ordered commands, weight rejection, rollback and COW.
+- Published public native target `AIVERSE::lib_ecs_inventory` and `skills/gameplay/aiverse-ecs-inventory/SKILL.md`, reusing existing Inventory algorithms. Registered `ecs_cross_host_inventory_test` on two unrelated game hosts, stable ordered commands, weight rejection, rollback and COW.
 - Verification: catalog JSON parsed to 123 records in editor operation. **No compiler/CTest/CI success yet**. FPS/RTS built-in inventories are not migrated; authorization remains host responsibility.
 - Next: run native CI, resolve issues, then migrate FPS loot/inventory and RTS gather/storehouses via explicit ECS owners and full save/network/checksum regression gates.
 
@@ -872,7 +872,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Shared ECS weapon cooldown snapshot regression
 - Implementation SHA: `b703c3937a7397a1fe71987b29e7e90a5bf5e602`.
-- Changed: `tests/ecs_cross_genre_weapon_pipeline_test.cpp`. New `exerciseCooldown<Tag>(cow)` fixture initializes two rounds, fires once, snapshots, requests another shot one tick later (inside the six-tick fire interval), and checks ammo remains 1, nextShotId remains 2, no pending spawn and fire intent is consumed. Restores the snapshot and compares deterministic checksum after replay. Compares ShooterTag/ArtilleryTag and deep/COW snapshot modes.
+- Changed: `tests/ecs_cross_host_weapon_pipeline_test.cpp`. New `exerciseCooldown<Tag>(cow)` fixture initializes two rounds, fires once, snapshots, requests another shot one tick later (inside the six-tick fire interval), and checks ammo remains 1, nextShotId remains 2, no pending spawn and fire intent is consumed. Restores the snapshot and compares deterministic checksum after replay. Compares ShooterTag/ArtilleryTag and deep/COW snapshot modes.
 - Verification: GitHub commit succeeded. C++ compilation and test execution not performed; expected outcome is an assertion, not an observed pass.
 - CI status observed for previous handoff SHA `4de1319dfad9589975ed885fdd7565ba1e8d2bf1`: CI #1178 was **cancelled**, while Studio #845, GPU batching #449 and ECS experimental #328 were queued. Cancelled is not a pass.
 - Next: run the new fixture in native CTest, inspect Actions outcomes, then wire real FPS/RTS launch and projectile paths to shared systems behind opt-in gates with byte-compatible saves and rollback. Keep Editor regression testing on the acceptance checklist.
@@ -880,9 +880,9 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Shared ECS weapon cooldown expiry and replay
 - Implementation SHA: `fbda37412977436a639c26230c1661f16478a008`.
-- Changed: `tests/ecs_cross_genre_weapon_pipeline_test.cpp`, `exerciseCooldown<Tag>(cow)`. Following rejected early fire and snapshot replay, advances to tick 6 (six-tick fire interval), snapshots, requests the next shot, and checks the final ammo is consumed, nextShotId advances to 3, spawn queue is drained, and fire intent is consumed. Restores the ready snapshot, repeats the shot and compares checksum. All existing ShooterTag/ArtilleryTag and deep/COW variants exercise this path.
+- Changed: `tests/ecs_cross_host_weapon_pipeline_test.cpp`, `exerciseCooldown<Tag>(cow)`. Following rejected early fire and snapshot replay, advances to tick 6 (six-tick fire interval), snapshots, requests the next shot, and checks the final ammo is consumed, nextShotId advances to 3, spawn queue is drained, and fire intent is consumed. Restores the ready snapshot, repeats the shot and compares checksum. All existing ShooterTag/ArtilleryTag and deep/COW variants exercise this path.
 - Verification: GitHub source commit succeeded. **No native compilation or execution yet**; tick boundary semantics and test success must be confirmed by the native runner. This is a shared library test extension, not proof of actual FPS/RTS combat migration.
-- Next: run `aiverse_ecs_cross_genre_weapon_pipeline_test`, inspect failures, then integrate real genre adapters with save v9, transport rollback and Editor regression gates. Preserve existing deterministic gameplay until parity proven.
+- Next: run `aiverse_ecs_cross_host_weapon_pipeline_test`, inspect failures, then integrate real genre adapters with save v9, transport rollback and Editor regression gates. Preserve existing deterministic gameplay until parity proven.
 
 
 ### 2026-11-18 — First live FPS Editor projection read from ECS authority
@@ -966,7 +966,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 ### 2026-11-18 — ECS energy regeneration policy deduplication
 - Implementation SHA: `9f1fd207014a4b223e47ab3df885b769da95d550`.
 - Changed `engine/mechanics/EcsTimedMechanics.h` to call the shared pure `stepFixedResourceRegeneration` rather than maintaining independent Fixed arithmetic. Its existing zero floor, valid rate gate and maximum cap are unchanged, and authoritative EnergyRegenerationComponent continues to live in ECS.
-- Verification: static source reasoning/edit only; **not compiled/tested**. Existing `ecs_cross_genre_timed_mechanics_test` is the validation gate.
+- Verification: static source reasoning/edit only; **not compiled/tested**. Existing `ecs_cross_host_timed_mechanics_test` is the validation gate.
 - Next: port direct RTS Unit health/energy policy calls without moving their existing authoritative component storage.
 
 
@@ -1185,7 +1185,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Cross-genre ordered-impact ECS queue regression fixture
 - **Code SHA:** `1f9d2c3235a960bd4203a3eb2007f13a6ab6b198`.
-- Added `tests/ecs_cross_genre_impact_queue_test.cpp`, independently hosted by `ShooterTag` and `StrategyTag`. It constructs actual ECS entity health/team values and an `OrderedImpactQueue`, queues two impacts, checks synchronous direct -> on-hit -> area query -> eligible splash -> next direct order, prevents friendly/primary duplicate splash, and verifies a third impact enqueued from the on-hit callback remains pending until the next system barrier. Compares snapshot restore checksums for deep and COW World.
+- Added `tests/ecs_cross_host_impact_queue_test.cpp`, independently hosted by `ShooterTag` and `StrategyTag`. It constructs actual ECS entity health/team values and an `OrderedImpactQueue`, queues two impacts, checks synchronous direct -> on-hit -> area query -> eligible splash -> next direct order, prevents friendly/primary duplicate splash, and verifies a third impact enqueued from the on-hit callback remains pending until the next system barrier. Compares snapshot restore checksums for deep and COW World.
 - **Verification:** GitHub file creation only. Test is not yet registered, C++ compilation/CTest/real FPS/RTS integration **not executed**. Need real native execution to establish these expected sequences.
 - **Next:** publish skill/catalog/CMake target, run standalone and CTest, then separately integrate only compatible legacy motion/impact stages preserving exact live same-tick effects.
 
@@ -1219,7 +1219,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Impact queue CTest native target
 - **Implementation SHA:** `24ccbc7db168a2fcbc2985b1a7e87b6db252b527`.
-- Added `aiverse_ecs_cross_genre_impact_queue_test` CMake executable and CTest case, linking only the generic engine and public `AIVERSE::lib_ecs_impact_queue` target. Built-in RTS/FPS modules are deliberately absent from this test's link dependencies.
+- Added `aiverse_ecs_cross_host_impact_queue_test` CMake executable and CTest case, linking only the generic engine and public `AIVERSE::lib_ecs_impact_queue` target. Built-in RTS/FPS modules are deliberately absent from this test's link dependencies.
 - **Verification:** GitHub CMake edit committed, **native configure/compile/CTest not executed**. CI and static checks are separate gates.
 - **Next:** register standalone experiment-runner command, then inspect native workflow output.
 
@@ -1251,7 +1251,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — Impact queue overflow and capacity regression fixture
 - **Implementation SHA:** `bef1f346551233b6bda0d352906bb94229892b11`.
-- Extended `tests/ecs_cross_genre_impact_queue_test.cpp` with `exerciseQueueBoundaries`: rejects zero/overflowed sequence IDs and full (8192-event) queue submissions without allocating new IDs or changing existing pending events. Existing two-host ordering/COW regression remains.
+- Extended `tests/ecs_cross_host_impact_queue_test.cpp` with `exerciseQueueBoundaries`: rejects zero/overflowed sequence IDs and full (8192-event) queue submissions without allocating new IDs or changing existing pending events. Existing two-host ordering/COW regression remains.
 - **Verification:** source committed only, assertions **not executed**. A native build must check both C++ compilation and full execution.
 
 
@@ -1295,7 +1295,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 
 ### 2026-11-18 — ECS impact queue format/load/hash regression expansion
 - **Implementation SHA:** `0349c8b7017c7ac4e5bbedd05cd3c6059f19792c`.
-- `tests/ecs_cross_genre_impact_queue_test.cpp` now hashes every authoritative queue field using `hashOrderedImpactQueue` instead of a partial manual subset, and checks an in-flight pending queue's binary save/read exact round-trip, truncated input and invalid format rejection without replacing an already-good destination.
+- `tests/ecs_cross_host_impact_queue_test.cpp` now hashes every authoritative queue field using `hashOrderedImpactQueue` instead of a partial manual subset, and checks an in-flight pending queue's binary save/read exact round-trip, truncated input and invalid format rejection without replacing an already-good destination.
 - **Verification:** GitHub edit committed, **actual native CTest and binary-format tests not executed**. Both unrelated host fixtures and COW snapshot assertions remain in this test.
 - **Next:** update agent skill/schema documentation, then audit catalog/CTest/script registration and obtain native CI results.
 
@@ -1325,7 +1325,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Inspected the working branch after package registration. **13 of 13 static wiring checks passed:** catalog IDs unique; `ecs-impact-queue` source/skill/target/dependency match; CMake CTest and standalone ECS runner reference the test; AGENTS and full migration plan reference package; the header exposes full versioned save/load/hash and bounded queue; the test exercises two unrelated hosts with COW and malformed-input cases.
 - Catalog count at audit: 127 (other agents may add packages later; re-read before relying on this figure). Latest branch CI, Studio, ECS experiments and GPU batching workflow statuses were **queued**, not green.
 - **Verification limitation:** static/source checks only; no successful native C++ compile, sanitizer, network rollback or gameplay parity evidence. **Do not enable as default in FPS/RTS or delete immediate-hit paths.**
-- Next for a native-capable agent: `python3 tools/libraries/catalog.py check`, configure CMake, build `aiverse_ecs_cross_genre_impact_queue_test`, `ctest --output-on-failure -R ecs_cross_genre_impact_queue_test`, `bash tests/run_ecs_experiment_suite.sh`, then existing FPS/RTS regression and editor suite. Only adopt the queue in a live genre with proof of same-tick event-order parity.
+- Next for a native-capable agent: `python3 tools/libraries/catalog.py check`, configure CMake, build `aiverse_ecs_cross_host_impact_queue_test`, `ctest --output-on-failure -R ecs_cross_host_impact_queue_test`, `bash tests/run_ecs_experiment_suite.sh`, then existing FPS/RTS regression and editor suite. Only adopt the queue in a live genre with proof of same-tick event-order parity.
 
 ### 2026-11-18 — Published native schedulable ECS hitscan resolution package
 - Implementation SHA: `b12a198a090be09e11a90f8bc739dc00291c106a`.
@@ -1934,7 +1934,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - Shared branch `feature/universal-entity-inspector-fps`; code commits
   `d5a719fddc3f71d1b61f0518bf1b62cdf7b9c9d9` and
   `8c4fdf733a57d8b6413df4587abf6a367796ea31`.
-- Registered `ecs_real_genre_replay_test` that runs real `GameCore` and
+- Registered `ecs_real_host_replay_test` that runs real `GameCore` and
   `fps::Module`: canonical commands with reversed peer arrival, v9 disk
   save/load at tick 20, COW/deep snapshots, corrupted-load recovery, replay
   comparison per tick, FPS default and `ecsAuthority` parity.
@@ -1945,8 +1945,8 @@ After EVERY stage or substantial commit, update the sections above **and append*
   no local checkout). The user's older 4/4 CTest success predates this test.
 - Full handoff and commands:
   `docs/agent-handoffs/ecs-real-genre-replay-2026-11-18.md`.
-- Next: build `aiverse_ecs_real_genre_replay_test` on Mac Studio,
-  run `ctest -R ecs_real_genre_replay_test`, fix any real save/replay
+- Next: build `aiverse_ecs_real_host_replay_test` on Mac Studio,
+  run `ctest -R ecs_real_host_replay_test`, fix any real save/replay
   regressions in this branch, record exact results in next handoff.
 
 ### 2026-11-18 — Single-command AIVERSE test runner
@@ -2012,7 +2012,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 - **Next:** remove `GamepadApple.mm` GNU ternary extension and unnecessary `[this]` in impact queue fixture, then test on Mac Studio and append separate stage handoff.
 
 ### 2026-11-18 — GameController and impact queue warning fixes; failed CTest names pending
-- **Code SHA:** `effcc8f65d2d30370f07c35ac53a077778d14264`, files `engine/platform/gamepad/GamepadApple.mm`, `tests/ecs_cross_genre_impact_queue_test.cpp`. Replaced GNU-only elided `?:` with explicit standard pointer fallback; removed unused lambda `[this]` test capture. Code-only source verification, native post-fix build/CTest **NOT RUN**.
+- **Code SHA:** `effcc8f65d2d30370f07c35ac53a077778d14264`, files `engine/platform/gamepad/GamepadApple.mm`, `tests/ecs_cross_host_impact_queue_test.cpp`. Replaced GNU-only elided `?:` with explicit standard pointer fallback; removed unused lambda `[this]` test capture. Code-only source verification, native post-fix build/CTest **NOT RUN**.
 - User reports some tests failed during ongoing full suite, but no failing test log yet. Do **not** label full CTest green. Next agent needs `build/all-tests/test-reports/<latest>/ctest.log` or `build/all-tests/Testing/Temporary/LastTestsFailed.log`, then fix tests and record actual outcomes.
 
 ### 2026-11-18 — Extra standalone suites read CRLF registry erroneously
@@ -2029,7 +2029,7 @@ After EVERY stage or substantial commit, update the sections above **and append*
 ### 2026-11-18 — ECS failure fixes after full 99/106 CTest run
 - **Code SHA:** `8a936fa116c1b3c984b4ada3fba6197ba1ea3562` on PR #7. Four remaining ECS/inspector regressions addressed: cycle rebuild now canonicalizes parent links by Entity index; generic kinematic projectile arrival callbacks stable-sort by Entity index; locomotion test uses Fixed-quantized dt rather than ideal floating fractions; inspector full-suite test accounts for 3 opt-in hierarchy pools excluded from legacy RTS v9.
 - **No new save/network schema or ECS authority changes.** Changes committed but **post-fix tests NOT RUN**. Pre-fix Mac Studio CTest was 99/106 PASS and 7 FAIL; release/skills and CRLF extras fixes are in earlier commits.
-- **Next:** run targeted CTest `ecs_scene_hierarchy_test|ecs_kinematic_projectile_test|ecs_cross_genre_locomotion_test`, then `aiverse_tests` and full `./run-tests.sh`. See `docs/agent-handoffs/unified-test-runner.md`.
+- **Next:** run targeted CTest `ecs_scene_hierarchy_test|ecs_kinematic_projectile_test|ecs_cross_host_locomotion_test`, then `aiverse_tests` and full `./run-tests.sh`. See `docs/agent-handoffs/unified-test-runner.md`.
 
 ### 2026-11-18 — Correct CRLF script edit (source replacement quoting issue)
 - **Code SHA:** `1e98755c81db330781c5e619c5b760746cb3ba97` restored correct `run-tests.sh` after its earlier CRLF patch accidentally duplicated the file suffix because JS `String.replace` interpreted `$'` in the replacement string. This was discovered through source verification and corrected with callback replacement from last good version; no user test ran the malformed version.
@@ -2127,7 +2127,7 @@ Implementation 4c93fb123cb8acb43e3bcccf744fe0123f601e2e. [Changed paths, verific
 
 Roadmap update f82b75b4735942141728f52372c230ff10113bf1 in docs/devlog/systems.json on codex/locomotion-map-contacts-dec04. Runtime and editor files unchanged since 4c93fb123cb8acb43e3bcccf744fe0123f601e2e. No save, map default or protocol changes in this stage.
 
-- Debug ASan and UBSan CTest 7/7 passed: fps, authority_world_persistence, library_genre, ecs_nereid_river_grade_test, ecs_nereid_water_test, ecs_cross_genre_locomotion_test and locomotion_map_mcp. An initial direct library test invocation missed its required root argument. Reran with the correct CTest command successfully.
+- Debug ASan and UBSan CTest 7/7 passed: fps, authority_world_persistence, library_action_bots, ecs_nereid_river_grade_test, ecs_nereid_water_test, ecs_cross_host_locomotion_test and locomotion_map_mcp. An initial direct library test invocation missed its required root argument. Reran with the correct CTest command successfully.
 - Real tools/list and mcp_registry audit matched all 502 tools in 20 required families. actor_get and actor_set tested with rollback on invalid input, Undo/Redo, save and reopen. Native aiverse_studio_session_tests --scene-contacts passed. Both tests/libraries/run.py and tests/libraries/native_consumer.py passed.
 - Built aiverse_studio. In the real macOS WebView and Metal scene (1440 × 900), Hierarchy selection showed Allow ledge grab off for the ground and on for the marked box. Unchecked it, observed unsaved state, pressed Cmd-Z, reselected, verified checked, Cmd-S saved with zero errors. Verified true on disk. Narrow dock and other operating systems not exercised.
 

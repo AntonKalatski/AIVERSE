@@ -1,9 +1,9 @@
 // AIVERSE NEREID -- water bodies on spheres (planet seas): deterministic ECS sampling and buoyancy.
 // A sphere body is a sea shell around a centre: points closer to the centre than the surface radius (and
 // farther than the floor) are in the water. "Up" is the radial direction; the current is a rotation about
-// an axis (metres per second at the surface). Fixed-point only; no renderer, genre or planet-module types.
+// an axis (metres per second at the surface). Fixed-point only; no renderer, game or planet-module types.
 // Plane bodies stay in NereidWater.h; a project may use both (separate contact components).
-// Genre-independent: any native host (shooter, strategy, sim, editor tool) creates the bodies itself or with
+// Game-independent: any native host (shooter, strategy, sim, editor tool) creates the bodies itself or with
 // waterSphereFromJson / spawnWaterSpheres, then registers the systems (or NativeWaterPipelineConfig::enableSphereWater).
 #pragma once
 #include "engine/world/nereid/NereidBuoyancySystems.h"

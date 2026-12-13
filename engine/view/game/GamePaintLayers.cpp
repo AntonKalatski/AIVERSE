@@ -1,3 +1,5 @@
+#include "engine/gfx/MetalShaderSource.h"
+#include "engine/core/HashPrimitives.h"
 #include "GamePaintLayers.h"
 #include "GameView.h"
 #include <algorithm>
@@ -23,7 +25,7 @@ void main(){
  outColor=rtsDisplay(vec4(mix(color.rgb,vec3(1),edge*0.55),fill*style.x));
 }
 )";
-const char* msl=R"(
+const char* msl=AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U {float4x4 vp;float4 bounds,color,style;};struct In {float3 pos [[attribute(0)]];};struct Out {float4 pos [[position]];float2 uv;};
@@ -34,7 +36,7 @@ fragment float4 fs_main(Out i [[stage_in]],constant U& u [[buffer(1)]],texture2d
  float fill=smoothstep(0.5f-aa,0.5f+aa,v);float edge=1-smoothstep(u.style.y,u.style.y+aa,abs(v-0.5f));
  return rtsDisplay(float4(mix(u.color.rgb,float3(1),edge*0.55f),fill*u.style.x));
 }
-)";
+)");
 // Categorical cell raster: port of the ownership look of OpenWar's ArmyMapWorld.shader (desktop 5x5 smoothstep
 // coverage of each candidate id, border where the coverage crosses 1/2) with its mobile 2x2 bilinear variant on low
 // material quality. tex0: RGBA8, rgb = palette colour, a = id. U0: vp; bounds (x, z, w, h); size (cells w, h, smooth,
@@ -157,7 +159,7 @@ void main(){
  outColor=rtsDisplay(vec4(color,abs(fid-style.w)<0.5?0.0:style.x));   // style.w: the transparent id (-1: none)
 }
 )";
-const char* cellMsl=R"(
+const char* cellMsl=AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U {float4x4 vp;float4 bounds,size,borderColor,style,outside,groundA,groundB,coastA,beach,shallow,earthNear,earthFar,foam;};struct In {float3 pos [[attribute(0)]];};struct Out {float4 pos [[position]];float2 uv;};
@@ -267,7 +269,7 @@ fragment float4 fs_main(Out i [[stage_in]],constant U& u [[buffer(1)]],texture2d
  color=mix(color,u.borderColor.rgb,edge*u.borderColor.a);
  return rtsDisplay(float4(color,abs(fid-u.style.w)<0.5?0.0:u.style.x));
 }
-)";
+)");
 }
 namespace {
 // ArmyUnitModelLayer.BuildCoastDistance: chamfer distance (1, 1.414214) to the sea / land edge in texels, negative on
@@ -318,8 +320,8 @@ void GamePaintLayers::drawCells(render::Renderer3D& r,gfx::Device& dev,render::P
   if(!l.canvas.upload(0,0,tw,th,l.bytes.data(),tw*4))
    return; // retain palette/cell dirty flags until GPU upload succeeds
   if(p.coast&&p.cellsDirty){   // the shoreline is static: rebuilt only when the sea mask changes
-   std::vector<uint8_t> sea(size_t(tw)*th);uint64_t key=14695981039346656037ull;
-   for(size_t i=0;i<sea.size();++i){sea[i]=l.bytes[i*4+3]==p.seaId;key=(key^sea[i])*1099511628211ull;}
+   std::vector<uint8_t> sea(size_t(tw)*th);uint64_t key=kFnv64Offset;
+   for(size_t i=0;i<sea.size();++i){sea[i]=l.bytes[i*4+3]==p.seaId;key=fnvMix64(key,sea[i]);}
    if(key!=l.seaKey||!l.coast.valid()){
     std::vector<uint8_t> coast;coastDistance(sea,tw,th,coast);
     if(!l.coast.valid()){gfx::TextureDesc td;td.width=tw;td.height=th;td.filter=gfx::Filter::Linear;td.data=coast.data();td.label="paint coast";l.coast=dev.createTexture(td);}
@@ -351,7 +353,7 @@ void GamePaintLayers::drawCells(render::Renderer3D& r,gfx::Device& dev,render::P
      {p.groundScale,p.groundStrength,p.ground?1.f:0.f,p.flipHeight},{float(p.teamMin),float(p.teamMax),float(p.contextMin),float(p.contextMax)},
      {float(p.seaId),coast?1.f:0.f,float(std::fmod(time,3600.0)),p.coastDrop},c3(p.beach),c3(p.shallow),c3(p.earthNear),c3(p.earthFar),{p.foam[0],p.foam[1],p.foam[2],float(p.groundRelief)}};
  auto mesh=l.mesh;auto texture=l.canvas.handle();auto pipe=cellPipe_;auto coastTex=coast?l.coast:texture;
- r.drawCustom([u,mesh,texture,coastTex,pipe](gfx::Device& d){d.setPipeline(pipe);d.setUniforms(0,&u,sizeof(u));d.setTexture(0,texture);d.setTexture(1,coastTex);d.setVertexBuffer(mesh.vb);d.setIndexBuffer(mesh.ib);d.drawIndexed(mesh.indexCount);});
+ r.queueSunVsmGameplayOverlay([u,mesh,texture,coastTex,pipe](gfx::Device& d){d.setPipeline(pipe);d.setUniforms(0,&u,sizeof(u));d.setTexture(0,texture);d.setTexture(1,coastTex);d.setVertexBuffer(mesh.vb);d.setIndexBuffer(mesh.ib);d.drawIndexed(mesh.indexCount);});
 }
 void GamePaintLayers::resetLayers(){
  if(dev_){
@@ -468,8 +470,8 @@ void GamePaintLayers::draw(render::Renderer3D& r,gfx::Device& dev,const std::sha
   if(!sample.valid())continue;
   // Rebuild only if the visibility/land mask changes; terrain geometry itself is stable.
   // Small flat maps share a single surface draw per layer.
-  uint64_t key=14695981039346656037ull;
-  for(size_t i=0;i<g.flags.size();++i){key^=uint64_t(g.flags[i]) | (uint64_t(!vision||(i<vision->size()&&(*vision)[i]>0))<<8);key*=1099511628211ull;}
+  uint64_t key=kFnv64Offset;
+  for(size_t i=0;i<g.flags.size();++i)key=fnvMix64(key,uint64_t(g.flags[i]) | (uint64_t(!vision||(i<vision->size()&&(*vision)[i]>0))<<8));
   if(key!=l.meshKey||!l.mesh.vb.valid()){
   render::MeshBuilder mb;
   for(int y=0;y<h_;++y)for(int x=0;x<w_;++x){
@@ -498,7 +500,7 @@ void GamePaintLayers::draw(render::Renderer3D& r,gfx::Device& dev,const std::sha
   struct U{render::mat4 vp;render::float4 bounds,color,style;};
   U u{r.viewProj(),{p.x,p.z,p.w,p.h},{p.color[0],p.color[1],p.color[2],p.color[3]},{p.opacity,p.border,0,0}};
   auto mesh=l.mesh;auto texture=sample;auto pipe=pipe_;
-  r.drawCustom([u,mesh,texture,pipe](gfx::Device& d){d.setPipeline(pipe);d.setUniforms(0,&u,sizeof(u));d.setTexture(0,texture);d.setVertexBuffer(mesh.vb);d.setIndexBuffer(mesh.ib);d.drawIndexed(mesh.indexCount);});
+  r.queueSunVsmGameplayOverlay([u,mesh,texture,pipe](gfx::Device& d){d.setPipeline(pipe);d.setUniforms(0,&u,sizeof(u));d.setTexture(0,texture);d.setVertexBuffer(mesh.vb);d.setIndexBuffer(mesh.ib);d.drawIndexed(mesh.indexCount);});
  }
 }
 }

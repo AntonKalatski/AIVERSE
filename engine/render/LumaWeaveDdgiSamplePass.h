@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiSampling.h"
 #include "LumaWeaveDdgiAtlasSampling.h"
 #include "LumaWeaveHybridRadianceQuery.h"
@@ -15,7 +16,7 @@ inline std::string ddgiSamplePassSource(bool metal){
   auto p=helper.find("ddgiSample(");
   helper.insert(p+11,"texture2d<float,access::read> irr,texture2d<float,access::read> vis,device const Probe* probes,uint4 it,uint4 vt,");
  }
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct Probe {float4 offset;uint4 metadata;};
@@ -25,7 +26,7 @@ struct U {uint4 dims,irrTile,visTile,identity;float4 originSpacing,params;};
 #define LOAD_VIS(p,uv) ddgiAtlasSample(vis,vt,p,uv)
 #define PROBE_OFFSET(p) probes[p].offset.xyz
 #define PROBE_ENABLED(p) (probes[p].metadata.x!=2u)
-)S":R"S(#version 450
+)S"):R"S(#version 450
 struct Probe {vec4 offset;uvec4 metadata;};
 struct Query {vec4 position,normal,outgoing;uvec4 metadata;};
 layout(binding=4) uniform sampler2D irr;
@@ -38,7 +39,7 @@ layout(std140,binding=16) uniform U {uvec4 dims,irrTile,visTile,identity;vec4 or
 #define LOAD_VIS(p,uv) ddgiAtlasSample(vis,u.visTile,p,uv)
 #define PROBE_OFFSET(p) probes[p].offset.xyz
 #define PROBE_ENABLED(p) (probes[p].metadata.x!=2u)
-)S")+ddgiAtlasSamplingSource(metal)+helper+(metal?R"S(
+)S")+ddgiAtlasSamplingSource(metal)+helper+(metal?AIVERSE_MSL_SOURCE(R"S(
 kernel void ddgiSamplePass(texture2d<float,access::read> irr [[texture(4)]],
  texture2d<float,access::read> vis [[texture(5)]],device const Probe* probes [[buffer(0)]],
  device const Query* queries [[buffer(1)]],device float4* outputIrr [[buffer(2)]],
@@ -49,7 +50,7 @@ kernel void ddgiSamplePass(texture2d<float,access::read> irr [[texture(4)]],
  result=ddgiSample(irr,vis,probes,u.irrTile,u.visTile,q.position.xyz,normalize(q.normal.xyz),u.originSpacing.xyz,u.dims.xyz,u.originSpacing.w,u.params.x,u.params.y,u.params.z,u.params.w);
  outputIrr[i]=result;
 }
-)S":R"S(
+)S"):R"S(
 layout(local_size_x=64) in;
 void main(){
  uint i=gl_GlobalInvocationID.x;if(i>=u.dims.w)return;

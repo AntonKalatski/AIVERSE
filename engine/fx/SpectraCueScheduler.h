@@ -1,4 +1,4 @@
-// AIVERSE SpectraFX: genre-neutral, presentation-only VFX cue scheduler.
+// AIVERSE SpectraFX: game-independent, presentation-only VFX cue scheduler.
 // No gameplay ownership, event enums, render handles in ECS, or background work.
 // Uses one existing BatchWorld for all CPU graph/effect instances.
 // The host controls when BatchWorld::update()/draw() run, exactly once per frame.
@@ -25,7 +25,7 @@ struct CueBudgets {
 };
 
 struct CueEvent {
-    uint32_t type = 0;               // caller's semantic event ID, no genre enum
+    uint32_t type = 0;               // caller's semantic event ID, no game-specific enum
     fx::float3 position{};
     fx::float3 direction{0,1,0};
     float scale = 1.0f;
@@ -71,7 +71,7 @@ public:
     CueScheduler& operator=(const CueScheduler&) = delete;
 
     // Fully compiled definitions avoid per-event parsing and are shareable
-    // among different names/genres. Replacing a name affects future cues;
+    // among different names/games. Replacing a name affects future cues;
     // attached sources automatically restart on their next sync.
     bool registerEffect(const std::string& name, const fx::EffectDef& definition);
     bool registerGraph(const std::string& name, const Json& graph,

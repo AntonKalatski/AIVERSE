@@ -1,0 +1,10 @@
+{
+  "sha": "7ffa14400a5c6b002d2e9360e89ffd5c719e2f1f",
+  "argv": [
+    "bash",
+    "tests/build/build-size/run.sh"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/build-size-stage3-contract.log.txt",
+  "sha256": "123cbef6c677aedb319eeeb2f90acd144042afb43781ff08218372145e3294e5"
+}

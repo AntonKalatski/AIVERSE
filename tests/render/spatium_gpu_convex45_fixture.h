@@ -1,6 +1,7 @@
 #pragma once
 #include "spatium_gpu45_common.h"
 #include "engine/spatial/GpuConvexQuery.h"
+#include "libraries/include/aiverselib/algorithms/GpuConvexReference.h"
 #include <cmath>
 
 namespace aiverse::spatial::test45 {

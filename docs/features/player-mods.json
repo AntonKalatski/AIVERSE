@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "id": "player-mods",
+  "owner": "gameplay",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientMods.cpp",
+    "apps/client/ClientMods.h",
+    "apps/client/ClientScript.cpp",
+    "apps/client/main.cpp",
+    "apps/editor/core/ModsOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/toolPanels.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "docs/agent-handoffs/player-mods-2026-12-12.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/player-mods-guards-2026-12-12.json",
+    "docs/evidence/player-mods-guards-2026-12-12.log.txt",
+    "docs/evidence/player-mods-logic-2026-12-12.json",
+    "docs/evidence/player-mods-logic-2026-12-12.log.txt",
+    "docs/evidence/player-mods-mcp-2026-12-12.json",
+    "docs/evidence/player-mods-mcp-2026-12-12.log.txt",
+    "docs/evidence/player-mods-studio-web-2026-12-12.json",
+    "docs/evidence/player-mods-studio-web-2026-12-12.log.txt",
+    "docs/evidence/player-mods-tool-2026-12-12.json",
+    "docs/evidence/player-mods-tool-2026-12-12.log.txt",
+    "docs/evidence/player-mods-unit-2026-12-12.json",
+    "docs/evidence/player-mods-unit-2026-12-12.log.txt",
+    "docs/features/player-mods.json",
+    "docs/mods.md",
+    "engine/game/Native.cpp",
+    "engine/mods/Ed25519.cpp",
+    "engine/mods/Ed25519.h",
+    "engine/mods/Mods.cpp",
+    "engine/mods/Mods.h",
+    "engine/platform/Platform.h",
+    "engine/platform/PlatformCommon.cpp",
+    "engine/platform/PlatformCommon.h",
+    "engine/platform/android/PlatformAndroid.cpp",
+    "skills/catalog.json",
+    "skills/gameplay/aiverse-mods/SKILL.md",
+    "skills/workflow/aiverse-content-mods/SKILL.md",
+    "tests/mods/mods_logic.cpp",
+    "tests/mods/mods_test.cpp",
+    "tests/mods_mcp.py",
+    "tools/aiversebuild/main.cpp",
+    "tools/mcp/audit_registry.py",
+    "tools/mods/aiverse_mod.py",
+    "tools/mods/test_aiverse_mod.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/mods (AIVERSE::mods): aiverse-game-mod-1 manifests with per-file SHA-256, Ed25519 trust compatible with tools/pkg/aiverse_signing.py (SHA-512 + Monocypher curve equation), game.json mods policy (assets/data/ui/logic for trusted and sandboxed mods, allowUnsigned, authors/trust file), player order + requires/conflicts/loadAfter/loadBefore ordered by the engine graph core (lib::topological), file/key/logic conflicts, setHash, RFC 7386 patches; platform::setContentOverlay with the protected-build rule; client activation and UI Lua mods table; nativeModules modTwin run by NativeModules::load through the existing Lua twin path.",
+      "evidence": [
+        "engine/mods/Mods.h",
+        "engine/mods/Ed25519.h",
+        "engine/platform/Platform.h",
+        "apps/client/ClientMods.cpp",
+        "docs/evidence/player-mods-unit-2026-12-12.json",
+        "docs/evidence/player-mods-logic-2026-12-12.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No genre code (guard unchanged: ident 0, game 0, word 5); check_layers OK. Reuses: Studio plugin trust (same Ed25519 keys and verified-authors schema), LivePatch Lua twins for logic (no new script runtime), pack Sha256/normalizePath, engine graph core for ordering, existing content reader (overlay hook, no second file system). Mods never ship native code. lib_content_mods stays the header library for host tools; its skill now points in-game mods to engine/mods. GPU-TWIN: exempt (start-up control/I/O) recorded in Mods.h and Ed25519.h.",
+      "evidence": [
+        "docs/mods.md",
+        "docs/evidence/player-mods-guards-2026-12-12.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "engine/mods/Mods.h (parseManifest, policyFromGame, resolve, ModSet::read/report/logic, mergePatch, injectLogic, versionInRange), engine/mods/Ed25519.h, platform::setContentOverlay/hasContentOverlay.",
+      "evidence": [
+        "engine/mods/Mods.h",
+        "engine/mods/Ed25519.h",
+        "engine/platform/Platform.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/gameplay/aiverse-mods registered in the generated catalog (catalog check passes); search 'моды для игроков' / 'player mods' ranks it first.",
+      "evidence": [
+        "skills/gameplay/aiverse-mods/SKILL.md",
+        "docs/evidence/player-mods-guards-2026-12-12.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Six mods_* Workspace ops; CTest mods_mcp drives the built aiversemcp on a copied template (policy set/refuse/read-back, scaffold, manifest update, sandboxed vs signed-trusted resolution, JSON key conflict and winner, preview of merged rules, path confinement, tampering refused); audit_registry family 'mods'.",
+      "evidence": [
+        "tests/mods_mcp.py",
+        "docs/evidence/player-mods-mcp-2026-12-12.json"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Player mods tool panel (gameplay group) over the mods_* ops; tsc and Studio web tests pass. NOT RUN: native Studio window capture (Mac gate).",
+      "evidence": [
+        "apps/studio-web/src/panels/toolPanels.ts",
+        "docs/evidence/player-mods-studio-web-2026-12-12.json"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "The policy is project data, not per-entity data: game.json mods edited through mods_policy_set (set_manifest, undoable) in the Player mods panel and Project settings; mods_mcp checks the round trip and refusal of invalid values.",
+      "evidence": [
+        "apps/editor/core/ModsOps.cpp",
+        "docs/evidence/player-mods-mcp-2026-12-12.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "game.json mods (set_manifest), mod.json / mod.sig / order.json formats with round-trip tests; mod logic is written into the composed rules (modTwin), so replays, saves and peers carry it; net map identity hashes rules and maps read through the overlay.",
+      "evidence": [
+        "docs/evidence/player-mods-unit-2026-12-12.json",
+        "docs/evidence/player-mods-logic-2026-12-12.json",
+        "docs/evidence/player-mods-mcp-2026-12-12.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authored graph domain: mods are files, patches and Lua twins.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Work happens once at start (manifest, digests, signature per mod; bounded by maxMods 64, 512 MiB total, 64 MiB per file). Per read: one map lookup; JSON files are re-parsed only when a mod patches them or mod logic is active. No per-frame or per-tick cost; the twin runs on the existing Lua twin path. No measurement beyond tests on Linux x64.",
+      "evidence": [
+        "engine/mods/Mods.cpp",
+        "docs/evidence/player-mods-unit-2026-12-12.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 clang Release: tests and AiverseGame with Vulkan (lavapipe) pass. NOT RUN: macOS (Mac gate), Windows, Android (PlatformAndroid reader changed), iOS, web; protected build with mods (code review only).",
+      "evidence": [
+        "docs/evidence/player-mods-unit-2026-12-12.json",
+        "docs/evidence/player-mods-logic-2026-12-12.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party dependency: Monocypher already vendored (aiverse_crypto); SHA-512 added in engine/mods/Ed25519.cpp. New static library aiverse_mods (alias AIVERSE::mods) linked by the client, hosted client and editor core.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Resolution and the overlay are headless (CTest mods, mods_mcp through aiversemcp --no-editor); mods_logic runs the simulation headless with a mod twin from the overlay.",
+      "evidence": [
+        "docs/evidence/player-mods-logic-2026-12-12.json",
+        "docs/evidence/player-mods-mcp-2026-12-12.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/mods.md walks through policy, a mod folder, signing and order; tests/mods_mcp.py and tools/mods/test_aiverse_mod.py are end-to-end usage examples.",
+      "evidence": [
+        "docs/mods.md",
+        "tests/mods_mcp.py"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "CTest mods (75 checks), mods_logic, mods_mcp, tools/mods/test_aiverse_mod.py (4), Studio web test:dock 80 / test:shell 68, guards. aiverse_tests does not compile on this main for an unrelated missing header (tools/modeling/Modeling.h).",
+      "evidence": [
+        "docs/evidence/player-mods-unit-2026-12-12.json",
+        "docs/evidence/player-mods-logic-2026-12-12.json",
+        "docs/evidence/player-mods-tool-2026-12-12.json",
+        "docs/evidence/player-mods-mcp-2026-12-12.json",
+        "docs/evidence/player-mods-studio-web-2026-12-12.json",
+        "docs/evidence/player-mods-guards-2026-12-12.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHAs, evidence, limits and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/player-mods-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/mods.md (guide), docs/protected-build.md unchanged rule restated in mods.md, skill.",
+      "evidence": [
+        "docs/mods.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry with real game frames (Vulkan, Linux) and roadmap gameplay/player-mods done with the squash into main; no separate web demo: a mod needs the game's user data folder (documented exception: runtime feature without its own scene).",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-player-mods.json",
+        "docs/devlog/media/2026-12-12-player-mods/01.jpg"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-mods"
+    ],
+    "mcp_tools": [
+      "mods_policy_get",
+      "mods_policy_set",
+      "mods_resolve",
+      "mods_preview_file",
+      "mods_new",
+      "mods_manifest_update"
+    ],
+    "studio_panels": [
+      "mods"
+    ],
+    "studio_methods": [
+      "studio.ops",
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/player-mods-unit-2026-12-12.json",
+    "docs/evidence/player-mods-logic-2026-12-12.json",
+    "docs/evidence/player-mods-tool-2026-12-12.json",
+    "docs/evidence/player-mods-mcp-2026-12-12.json",
+    "docs/evidence/player-mods-studio-web-2026-12-12.json",
+    "docs/evidence/player-mods-guards-2026-12-12.json"
+  ]
+}

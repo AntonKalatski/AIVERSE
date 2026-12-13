@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/aiv20261203-brandbook/all-tests",
+    "$BUILD_VOLUME/AIVERSE-builds/aiv20261203-brandbook/all-tests",
     "--output-on-failure",
     "-R",
     "^(splash_choice|splash_boot_steps|branding_loader)$"
   ],
   "exit_code": 0,
   "log": "docs/evidence/engine-brand-splash-20261203.log.txt",
-  "sha256": "3f38e32920cb275437a73f9f1b7b014e16430cdcef6f7b834e7071ef6fc32603"
+  "sha256": "ade3682dc5bacd70c4c0d5c04063937fa0c510dd1b917a9fe05a1ff1136a11b6"
 }

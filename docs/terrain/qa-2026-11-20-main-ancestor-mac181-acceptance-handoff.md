@@ -55,7 +55,7 @@ failures in that native Mac build. It does not prove GPU correctness.
 
 **Provenance resolved (user-supplied `provenance.txt`, 2026-11-20):**
 The complete 181/181 native Mac test run was performed from
-`/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa`
+`$HOME/Projects/AIVERSE-terraweave-stage70-local-qa`
 at exact source SHA
 `f55d8d4e8622d297c4c27266f9289f82cc59baed`.
 `git_branch=` was empty because the isolated worktree was in

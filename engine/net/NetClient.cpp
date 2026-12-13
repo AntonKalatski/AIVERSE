@@ -1,4 +1,5 @@
 #include "NetClient.h"
+#include "LockstepMode.h"
 #include <algorithm>
 #include "../data/Json.h"
 #include "../sim/Replay.h"
@@ -52,6 +53,12 @@ std::vector<NetEvent> NetClient::takeEvents() {
 void NetClient::update(uint64_t now) {
     now_ = now;
     if (phase_ == Phase::Disconnected) return;
+    // The server never acknowledged our MARKUP edits (refused them): resume anyway; the desync check reports it.
+    if (resumeWanted_ && phase_ == Phase::Online && conn_ && conn_->state() == ConnState::Connected && now - resumeSince_ > 15000) {
+        liveAcked_ = liveAll_.size(); resumeWanted_ = false;
+        event(NetEvent::Kind::LivePatchApplied, NetText("net.markup.patch_unsent"), 0);
+        requestMarkupPause(false);
+    }
     if (conn_) conn_->update(now);
     if (!conn_ || conn_->state() == ConnState::Closed) {
         // Lost (or a retry failed): keep the session and try again while the server keeps our slot.
@@ -127,6 +134,8 @@ void NetClient::handle(const Bytes& b) {
         session_.reset();
         sim_ = nullptr;
         early_.clear();
+        pause_.reset();   // a paused match sends its pause right after MatchStart
+        liveTick_ = UINT32_MAX; liveAll_.clear(); liveApplied_ = 0; liveAcked_ = 0; resumeWanted_ = false;
         haveEarlyRate_ = false;
         resultSent_ = false;
         match_ = std::move(m);
@@ -190,9 +199,109 @@ void NetClient::handle(const Bytes& b) {
         else { earlyRate_ = m; haveEarlyRate_ = true; }   // before the session exists (resume / late spectator)
         break;
     }
+    case Msg::VoiceRelayed:
+        if (b.size() > 1 && b.size() <= kMaxConnDatagram + 1) {
+            if (voiceIn_.size() >= 256) voiceIn_.pop_front();
+            voiceIn_.emplace_back(b.begin() + 1, b.end());
+        }
+        break;
+    case Msg::MatchPause: {   // a player's MARKUP paused the match (or it resumed)
+        MatchPauseMsg m;
+        if (!decode(r, m) || !match_) break;
+        const bool was = bool(pause_);
+        if (m.paused) pause_ = m; else pause_.reset();
+        refreshStop();
+        if (pausedByMe()) resendLivePatch();   // after a reconnect: edits the server may not have
+        std::string name = m.byName.empty() ? std::string("@net.player.unnamed") : m.byName;
+        if (m.paused)
+            event(NetEvent::Kind::MatchPaused, NetText(m.orphaned ? "net.markup.paused_orphaned" : "net.markup.paused").str("name", name).num("slot", m.bySlot), 1);
+        else if (was)
+            event(NetEvent::Kind::MatchPaused, NetText("net.markup.resumed").str("name", name).num("slot", m.bySlot), 0);
+        break;
+    }
+    case Msg::LivePatchApply: {   // another player's accepted MARKUP edits, for the stop tick
+        LivePatchMsg m;
+        if (!decode(r, m) || !match_) break;
+        if (m.tick != liveTick_) { liveTick_ = m.tick; liveAll_.clear(); liveApplied_ = 0; liveAcked_ = 0; }
+        if (m.byClient == clientId_ && pausedByMe()) {   // our own commit, acknowledged by the server
+            liveAcked_ = std::max(liveAcked_, size_t(m.first) + m.commands.size());
+            if (resumeWanted_ && liveAcked_ >= liveAll_.size()) { resumeWanted_ = false; requestMarkupPause(false); }
+            break;
+        }
+        if (m.first > liveAll_.size()) break;   // a gap: the server resends everything on a resume
+        if (liveAll_.size() < m.first + m.commands.size()) liveAll_.resize(m.first + m.commands.size());
+        for (size_t i = 0; i < m.commands.size(); ++i) if (m.first + i >= liveApplied_) liveAll_[m.first + i] = m.commands[i];
+        refreshStop();
+        applyLivePatch();
+        break;
+    }
     case Msg::Pong: break;
     default: break;
     }
+}
+
+// The session stops at the pause tick, and stays at the live patch tick until its commands ran here.
+void NetClient::refreshStop() {
+    if (!session_) return;
+    uint32_t stop = pause_ ? pause_->tick : UINT32_MAX;
+    if (liveApplied_ < liveAll_.size() && liveTick_ < stop) stop = liveTick_;
+    session_->setStopTick(stop);
+}
+
+void NetClient::applyLivePatch() {
+    if (!session_ || !sim_ || liveApplied_ >= liveAll_.size()) return;
+    if (sim_->tick() > liveTick_) { liveApplied_ = liveAll_.size(); refreshStop(); return; }   // past it: the input carries them
+    if (sim_->tick() != liveTick_ || session_->confirmedNext() < liveTick_) return;   // not there yet
+    std::vector<Command> cmds(liveAll_.begin() + std::ptrdiff_t(liveApplied_), liveAll_.end());
+    const bool ok = sim_->applyAgreedLiveCommands(cmds) == LiveEditResult::Ok;
+    liveApplied_ = liveAll_.size();
+    std::string name = pause_ && !pause_->byName.empty() ? pause_->byName : std::string("@net.player.unnamed");
+    event(NetEvent::Kind::LivePatchApplied, NetText(ok ? "net.markup.patch_applied" : "net.markup.patch_refused")
+          .str("name", name).num("slot", pause_ ? pause_->bySlot : 0), ok ? 1 : 0);
+    refreshStop();
+}
+
+bool NetClient::commitLivePatch(const std::vector<Command>& commands) {
+    if (!pausedByMe() || !pauseReached() || commands.empty() || commands.size() > kLivePatchMaxCommands) return false;
+    for (auto& c : commands) if (c.player || c.type != kLiveEditCommand) return false;
+    if (pause_->tick != liveTick_) { liveTick_ = pause_->tick; liveAll_.clear(); liveApplied_ = 0; liveAcked_ = 0; }
+    LivePatchMsg m; m.tick = pause_->tick; m.byClient = clientId_; m.first = uint32_t(liveAll_.size()); m.commands = commands;
+    liveAll_.insert(liveAll_.end(), commands.begin(), commands.end());
+    liveApplied_ = liveAll_.size();   // already run here
+    send(encode(m, false));
+    return true;
+}
+
+void NetClient::resendLivePatch() {
+    if (!pause_ || liveTick_ != pause_->tick || liveAcked_ >= liveAll_.size()) return;
+    LivePatchMsg m; m.tick = liveTick_; m.byClient = clientId_; m.first = 0; m.commands = liveAll_;
+    send(encode(m, false));
+}
+
+bool NetClient::sendVoice(const Bytes& packet) {
+    if (!conn_ || phase_ != Phase::Online || packet.empty() || packet.size() > kMaxConnDatagram) return false;
+    if (conn_->sendDatagram(packet)) return true;
+    conn_->send(encodeVoiceMessage(Msg::Voice, packet.data(), packet.size()));
+    return true;
+}
+
+bool NetClient::recvVoice(Bytes& packet) {
+    if (!voiceIn_.empty()) { packet = std::move(voiceIn_.front()); voiceIn_.pop_front(); return true; }
+    return conn_ && conn_->recvDatagram(packet);
+}
+
+void NetClient::requestMarkupPause(bool on) {
+    if (!match_ || !match_->localSlot) return;     // spectators never pause
+    if (!on && !canResumePause()) return;          // only the pausing client (or anyone once it is gone)
+    if (on && pause_ && (!pause_->orphaned || pausedByMe())) return;   // already paused (an orphaned pause can be taken over)
+    // Our edits of the stop tick must reach the server before the match runs on: resume once it acknowledged them.
+    if (!on && pausedByMe() && liveTick_ == pause_->tick && liveAcked_ < liveAll_.size()) {
+        if (!resumeWanted_) resumeSince_ = now_;
+        resumeWanted_ = true;
+        return;
+    }
+    MarkupPauseMsg m; m.on = on ? 1 : 0;
+    send(encode(m));
 }
 
 void NetClient::refreshRooms() { Writer w(Msg::ListRooms); w.str(id_.gameId); send(w.buf); }
@@ -226,6 +335,11 @@ SimConfig NetClient::simConfig() const {
 
 void NetClient::attach(Simulation& sim) {
     if (!match_) return;
+    if (!lockstepSupported()) {   // float build: no session, a clear error instead of a later desync
+        event(NetEvent::Kind::Error, NetText("net.error.numeric_mode"), int32_t(ErrorCode::NumericMode));
+        pendingMatch_ = false;
+        return;
+    }
     // Humans' own names replace the map's; bots ("@net.bot") and unnamed players keep the map's names.
     for (auto& p : match_->players)
         if (auto* pi = sim.player(p.slot); pi && !p.name.empty() && p.name != "@net.bot") pi->name = p.name.rfind("@@", 0) == 0 ? p.name.substr(1) : p.name;
@@ -245,12 +359,16 @@ void NetClient::attach(Simulation& sim) {
     }
     early_.clear();
     if (haveEarlyRate_) { session_->clockRate(earlyRate_.tick, earlyRate_.rate, conn_ ? conn_->rttMs() : 0, now_); haveEarlyRate_ = false; }
+    sim.setNetworkLiveEdits(true);   // agreed live commands (Stage 50) run in this session
+    refreshStop();
     pendingMatch_ = false;
 }
 
 int NetClient::advance(double seconds) {
     if (!session_) return 0;
+    applyLivePatch();
     int n = session_->update(seconds, now_);
+    applyLivePatch();
     if (!resultSent_ && session_->confirmedResult() && match_ && match_->localSlot) {
         if (reporter_) { ResultReportMsg rr; rr.tick = session_->resultTick(); rr.blob = reporter_(); send(encode(rr)); }
         MatchResultMsg m; m.tick = session_->resultTick(); m.result = session_->confirmedResult(); m.hash = session_->resultHash();
@@ -285,6 +403,8 @@ void NetClient::resume(uint64_t now, uint32_t reconnectAfterMs) {
 
 void NetClient::leaveMatch() {
     payload_.reset();
+    pause_.reset();
+    liveTick_ = UINT32_MAX; liveAll_.clear(); liveApplied_ = 0; liveAcked_ = 0; resumeWanted_ = false;
     session_.reset();
     sim_ = nullptr;
     match_.reset();

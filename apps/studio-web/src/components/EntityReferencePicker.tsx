@@ -1,3 +1,4 @@
+import {referenceTarget} from '../ui/useReferenceDrag';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Link2, Search, X } from 'lucide-react';
 import type { FieldOption } from '../propertyLogic';
@@ -62,20 +63,29 @@ export default function EntityReferencePicker({
       event.dataTransfer.dropEffect = 'copy';
     }
   };
+  const assign=(raw:string)=>{
+    if(!raw.startsWith('entity:@')){setError('Choose an object with a stable document ID.');return}
+    choose(raw.slice('entity:@'.length));
+  };
   const drop = (event: DragEvent<HTMLDivElement>) => {
     if (disabled || !event.dataTransfer.types.includes(ENTITY_DRAG_MIME)) return;
     event.preventDefault();
     event.stopPropagation();
-    const raw = event.dataTransfer.getData(ENTITY_DRAG_MIME);
-    if (!raw.startsWith('entity:@')) {
-      setError('Choose a stable authored map entity, not a temporary index.');
-      return;
-    }
-    choose(raw.slice('entity:@'.length));
+    assign(event.dataTransfer.getData(ENTITY_DRAG_MIME));
   };
-  return <div ref={root} className="studio-entity-ref" onDragOver={dragOver} onDrop={drop}>
+  return <div data-reference-target="" ref={element=>{
+    root.current=element;
+    referenceTarget({accepts:type=>!disabled&&type===ENTITY_DRAG_MIME,assign})(element);
+  }} className="studio-entity-ref" onDragOver={dragOver} onDrop={drop}>
     <div className="studio-entity-ref__control">
-      <input className="au-input" readOnly disabled={disabled}
+      <input className="au-input" disabled={disabled} onChange={()=>{}}
+        onFocus={event=>event.currentTarget.select()}
+        onCopy={event=>{if(value){event.preventDefault();event.clipboardData.setData('text/plain','entity:@'+value)}}}
+        onPaste={event=>{
+          event.preventDefault();
+          const text=event.clipboardData.getData('text/plain').trim();
+          if(text)choose(text.replace(/^entity:@/,''));
+        }}
         value={selected?.label ?? (value || '')}
         placeholder="Drop or choose an object" aria-label={label}
         title={value ? 'Stable map ID: ' + value : 'No object linked'} />

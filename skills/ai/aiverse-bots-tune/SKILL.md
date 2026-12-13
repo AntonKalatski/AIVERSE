@@ -26,7 +26,7 @@ One or two knobs per iteration.
 ## C. Loop
 
 edit -> same `balance_batch`, same seeds -> compare -> keep or `undo`. Stop at the target or after 3 iterations without gain, then report the built-in AI's limit.
-Difficulty ladder (native `RtsBot` presets only): each level beats the previous > 60% on the same seeds.
+Difficulty ladder (native `CommanderBot` presets only): each level beats the previous > 60% on the same seeds.
 
 ## D. Sweep all maps (`tools/bots/sweep.py`)
 

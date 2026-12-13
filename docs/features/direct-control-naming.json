@@ -1,0 +1,256 @@
+{
+  "schema": 1,
+  "id": "direct-control-naming",
+  "owner": "no-genre",
+  "changed_paths": [
+    ".github/workflows/gamecore-progression-module.yml",
+    "CMakeLists.txt",
+    "README.de.md",
+    "README.es.md",
+    "README.fr.md",
+    "README.ja.md",
+    "README.ko.md",
+    "README.md",
+    "README.pt-BR.md",
+    "README.ru.md",
+    "README.zh-CN.md",
+    "apps/battle/BattleLoad.cpp",
+    "apps/battle/HeroDuel.h",
+    "apps/battle/RtsBattle.cpp",
+    "apps/battle/RtsBattle.h",
+    "apps/city/main.cpp",
+    "apps/client/ClientCommerce.cpp",
+    "apps/client/ClientDirectControl.cpp",
+    "apps/client/ClientInputRouting.h",
+    "apps/client/ClientTopDown.cpp",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/client/GameClientLivePatch.cpp",
+    "apps/client/GameClientMatch.cpp",
+    "apps/client/Lobby.cpp",
+    "apps/editor/core/SimTools.cpp",
+    "apps/renderbench/WalkHost.h",
+    "docs/agent-handoffs/direct-control-naming-initial.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/feature-policy.json",
+    "docs/arsenal.md",
+    "docs/battle-net.md",
+    "docs/devlog/systems.json",
+    "docs/direct-control.md",
+    "docs/driving.md",
+    "docs/enhanced-input-agent-handoff.md",
+    "docs/enhanced-input.md",
+    "docs/features/direct-control-naming.json",
+    "docs/game-format.md",
+    "docs/no-genre-split-audit.md",
+    "docs/progression.md",
+    "docs/ru/battle-net.md",
+    "docs/ru/game-format.md",
+    "docs/topdown.md",
+    "docs/traffic.md",
+    "engine/fx/SpectraDepthCollision.h",
+    "engine/fx/SpectraGpuParticles.cpp",
+    "engine/game/Arsenal.cpp",
+    "engine/game/Arsenal.h",
+    "engine/game/Avoidance.cpp",
+    "engine/game/Colliders.h",
+    "engine/game/Combat.cpp",
+    "engine/game/Commerce.cpp",
+    "engine/game/Components.h",
+    "engine/game/ComputerPlayer.cpp",
+    "engine/game/DirectControl.cpp",
+    "engine/game/DirectControl.h",
+    "engine/game/DirectControlInput.cpp",
+    "engine/game/Driving.cpp",
+    "engine/game/Driving.h",
+    "engine/game/DrivingApi.cpp",
+    "engine/game/Encounters.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameCore.h",
+    "engine/game/GameHost.h",
+    "engine/game/Native.cpp",
+    "engine/game/Progression.cpp",
+    "engine/game/Progression.h",
+    "engine/game/RaidBot.cpp",
+    "engine/game/Save.cpp",
+    "engine/game/ScriptApi.cpp",
+    "engine/game/ServiceCustody.h",
+    "engine/game/ServiceCustody.inc",
+    "engine/game/ServicesApi.cpp",
+    "engine/game/Systems.h",
+    "engine/game/TopDown.cpp",
+    "engine/game/TopDown.h",
+    "engine/game/TopDownInput.cpp",
+    "engine/game/Traffic.cpp",
+    "engine/game/TrafficCity.cpp",
+    "engine/game/Units.cpp",
+    "engine/game/disabled/DirectControl.cpp",
+    "engine/game/disabled/Driving.cpp",
+    "engine/game/disabled/TopDown.cpp",
+    "engine/net/HeroInput.h",
+    "engine/net/city/CityMirror.cpp",
+    "engine/net/city/CityNet.cpp",
+    "engine/net/city/CityNet.h",
+    "engine/render/CameraBehavior.h",
+    "engine/render/CameraPresets.h",
+    "engine/view/game/DirectControlPrediction.h",
+    "engine/view/game/DirectControls.cpp",
+    "engine/view/game/DirectControls.h",
+    "engine/view/game/GameView.cpp",
+    "engine/view/game/TopDownControls.cpp",
+    "engine/view/game/TopDownControls.h",
+    "engine/view/game/TopDownPrediction.h",
+    "skills/catalog.json",
+    "skills/gameplay/aiverse-driving/SKILL.md",
+    "skills/gameplay/aiverse-special-modes/SKILL.md",
+    "skills/workflow/aiverse-capability-audit/SKILL.md",
+    "tests/libraries/enhanced_rts_input_tests.cpp",
+    "tests/net_mobile/battle_tests.cpp",
+    "tests/tests_arsenal.inc",
+    "tests/tests_city.inc",
+    "tests/tests_city_net.inc",
+    "tests/tests_colliders.inc",
+    "tests/tests_commerce.inc",
+    "tests/tests_direct_control.inc",
+    "tests/tests_driving.inc",
+    "tests/tests_encounters.inc",
+    "tests/tests_gameplay_kits.cpp",
+    "tests/tests_maprules.inc",
+    "tests/tests_progression.inc",
+    "tests/tests_raid.inc",
+    "tests/tests_topdown.inc",
+    "tests/tests_traffic.inc",
+    "tools/agents/feature_automation.py",
+    "tools/citygen/make_city.py",
+    "tools/genre/engine_genre_debt.json",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "TopDown hero control renamed DirectControl (files, types, namespace direct_control, commands kCmdDirectControl*).",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Names only; behaviour, wire format and hashes unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Headers engine/game/DirectControl.h, engine/view/game/DirectControls.h, DirectControlPrediction.h; namespace direct_control; no forwarders.",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Docs/skills renamed; catalog regenerated.",
+      "evidence": [
+        "docs/direct-control.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Rules key \"topDown\", MCP/Lua command names topdown / topdown_ability and save layout unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Names only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Templates keep the topDown rules key.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_tests direct_control (28 tests, 256 checks), hero, raid and aiverse_battle_tests pass on Linux; Mac not run.",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records renames and tests.",
+      "evidence": [
+        "docs/agent-handoffs/direct-control-naming-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/topdown.md -> docs/direct-control.md; references updated.",
+      "evidence": [
+        "docs/direct-control.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-action-bots"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

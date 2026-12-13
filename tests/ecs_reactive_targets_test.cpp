@@ -32,7 +32,7 @@ public:
         ids.second = w.create();
         w.add<lg::ReactiveTargetComponent>(ids.second, plate);
         ids.shooter = w.create();
-        w.add<lg::RangeShooterInputComponent>(ids.shooter);
+        w.add<lg::RangeStationInputComponent>(ids.shooter);
         lg::StationItemComponent item;
         item.stand = {0_fx, 1_fx, 0_fx};
         item.zoneMin = {-5_fx, -2_fx}; item.zoneMax = {5_fx, 1_fx};
@@ -61,7 +61,7 @@ struct Rig {
     Simulation sim{SimConfig{11, 60, 0, false}, std::make_unique<RangeHost>()};
     RangeIds ids;
     Rig() { sim.setup(Json::object(), Json::object()); ids = *sim.world().resource<RangeIds>(); }
-    lg::RangeShooterInputComponent& input() { return *sim.world().tryGet<lg::RangeShooterInputComponent>(ids.shooter); }
+    lg::RangeStationInputComponent& input() { return *sim.world().tryGet<lg::RangeStationInputComponent>(ids.shooter); }
     lg::ReactiveTargetComponent& plate(Entity e) { return *sim.world().tryGet<lg::ReactiveTargetComponent>(e); }
     lg::ReactiveRangeSession& session() { return *sim.world().resource<lg::ReactiveRangeSession>(); }
     lg::WeaponStateComponent& weapon() { return *sim.world().tryGet<lg::WeaponStateComponent>(ids.shooter); }

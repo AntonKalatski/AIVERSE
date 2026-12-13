@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-c",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-erosion-ui.sh"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-erosion-ui.sh"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-erosion-zone-overlays.log.txt",
-  "sha256": "e0788414f594bd2f50d06b643e78e1bc35d23d6ee6af0d358cb65686a676a1df"
+  "sha256": "5c0419cf4413c11b4ef452251e9f1ef9b53e818c88fe2ca6ed09514f74586821"
 }

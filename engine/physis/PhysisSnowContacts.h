@@ -1,6 +1,6 @@
 #pragma once
 // Shared ECS pressure sample and sparse, persistent local snow imprints.
-// No genre, movement, renderer, or physics-scene dependency. Host supplies
+// No game, movement, renderer, or physics-scene dependency. Host supplies
 // real contact normal loads and sampled covered areas at a completed tick.
 #include "PhysisSnowContactKernel.h"
 #include "../core/Archive.h"

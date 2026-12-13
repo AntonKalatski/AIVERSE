@@ -5,7 +5,7 @@
 #include <filesystem>
 #include "Editor.h"
 #include "tools/branding/BrandImage.h"
-#include "EditorGenreUi.h"
+#include "EditorEngineText.h"
 #include "core/Projects.h"
 #include "EditorUtil.h"
 #include "imgui.h"

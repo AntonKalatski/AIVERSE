@@ -246,7 +246,9 @@ int main(int argc, char** argv) {
     const Model model = fx::makeHumanoid(&b);
     std::vector<std::string> variants{"blend", "blend-sync", "motion-matching"};
     if (argc > 2) variants.assign(argv + 2, argv + argc);
-    std::FILE* j = std::fopen((dir + "/metrics.json").c_str(), "w");
+    const std::string metricsPath = dir + "/metrics.json";
+    std::FILE* j = std::fopen(metricsPath.c_str(), "w");
+    if (!j) { std::fprintf(stderr, "%s: cannot open for writing\n", metricsPath.c_str()); return 1; }
     std::fprintf(j, "{");
     bool firstVariant = true;
     for (const auto& v : variants) {

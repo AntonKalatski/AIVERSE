@@ -71,13 +71,13 @@ CTest name: `region_cold_store_test`, source `tests/world/region_cold_store_test
 
 **Actually executed during this stage:** source inspection through connected GitHub, checks for registration/presence of header/test/CMake/docs, and inspection of `PersistentEcsRegistry::serialize` verifying that load validators are applied to a staged World before world replacement. **The new C++ code has not been built or run** against the current AIVERSE root CMake, and no CTest PASS can be claimed. No game capture or platform benchmark was performed.
 
-**Reason:** this runtime does not have the owner's macOS machine or required writable `/Volumes/KINGSTON` build volume; owner policy forbids silently building elsewhere. No `./run-tests.sh --quick` pass is claimed.
+**Reason:** this runtime does not have the owner's macOS machine or required writable `$BUILD_VOLUME` build volume; owner policy forbids silently building elsewhere. No `./run-tests.sh --quick` pass is claimed.
 
 ## Next agent steps — W1.4
 
-1. Refresh branch vs main and other W1 work; keep WIP limit. On Mac with KINGSTON, build three W1 test targets:
+1. Refresh branch vs main and other W1 work; keep WIP limit. On Mac with BUILD_VOLUME, build three W1 test targets:
    `aiverse_region_entity_ledger_test`, `aiverse_region_ecs_bridge_test`, `aiverse_region_cold_store_test`; run CTest regex `^(region_entity_ledger_test|region_ecs_bridge_test|region_cold_store_test)$`. Fix compiler/API and failing assertions first.
-2. Run `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug` **on merged tree**; record commit SHA, pass count, failure list and ownership.
+2. Run `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug` **on merged tree**; record commit SHA, pass count, failure list and ownership.
 3. Add real `GameCore` capability-enabled host integration and a no-genre sample that moves a car with occupants. Import *no* GTA2 game assets or logic into the engine.
 4. Define the **authoritative** hot/cold scheduling and offscreen progression policy, unrelated to renderer camera/asset chunk residency. Plan backpressure, memory/disk budget and stable references.
 5. Add collision/NavMesh readiness fence using `GameModule::readyToStep`, with blocked destination and failure/teleport tests (tick, RNG and commands unchanged on refusal).

@@ -1,4 +1,4 @@
-// SpectraFX — AIVERSE's genre-independent visual effects system.
+// SpectraFX — AIVERSE's game-independent visual effects system.
 // Public entry for graph compilation, asset variants and CPU effect rendering.
 // This is the supported public name; prior Vfx* symbols are compatibility APIs.
 // A basic v1 node canvas exists in the AIVERSE Editor; full graph dataflow and

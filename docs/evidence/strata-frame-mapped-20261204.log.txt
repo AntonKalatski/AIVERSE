@@ -1,16 +1,16 @@
 off ['0.00', '574.30', '585.95', '584.38'] mean of last 900 frames 581.54
 on ['0.00', '618.87', '613.10', '617.16'] mean of last 900 frames 616.38
 flight ['677.58', '681.40', '624.51', '592.90'] mean of last 900 frames 632.94
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
     Start 313: strata_debug_view
 1/1 Test #313: strata_debug_view ................   Passed    0.04 sec
 
 100% tests passed, 0 tests failed out of 1
 
 Total Test time (real) =   0.08 sec
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
       Start  44: strata_auto_select
  1/18 Test  #44: strata_auto_select ...............   Passed    0.04 sec
       Start 302: strata_builder

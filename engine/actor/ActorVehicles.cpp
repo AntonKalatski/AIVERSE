@@ -1,4 +1,4 @@
-// Typed vehicles and races on a metre map: the FPS host of the one vehicle system (engine/vehicles/Vehicles.h,
+// Typed vehicles and races on a metre map: the actor host of the one vehicle system (engine/vehicles/Vehicles.h,
 // VehicleRace.h). Map vehicles with a `type` from `fps.vehicleTypes` are Vehicle entities with the shared VehicleDrive
 // component; the package controller (wheeled / tracked / hover / flight) steps through vehicles::stepVehicles. This
 // file is only what the metre map knows: the ground height under a vehicle (collision_ casts, groundBelow), the body

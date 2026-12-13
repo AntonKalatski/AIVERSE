@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "id": "nereid-mobile-deferred-build",
+  "owner": "render",
+  "changed_paths": [
+    "engine/gfx/Gfx.h",
+    "engine/gfx/gl/GfxGL.cpp",
+    "engine/render/Renderer3D.cpp",
+    "engine/render/Renderer3D.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Renderer3D::init creates the NEREID mobile water programs (mobile blend and lite) without requireLinkedProgram when Device::deferredShaderBuild() is true; Renderer3D::resolveNereidMobilePrograms checks warmPipelineColorStatus once per frame before the ripple atlas and falls back on Failed: LOD defines dropped (one blocking rebuild), then the ordinary blend pipeline; lite is dropped.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Uses the existing deferred GL build path and the Device status API; adds Device::deferredShaderBuild() (default false, GL override). Non-GL backends and eager GL keep the blocking selection.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "gfx::Device::deferredShaderBuild() const.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Removes the blocking link of up to two water programs from the boot frame on WebGL with KHR_parallel_shader_compile (issue #329: 752 ms of glGetProgramiv in Renderer3D::init on a Galaxy S7). Without the extension the build moves to the first water frame.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "GL/WebGL with deferred builds take the new path; Metal, Vulkan and native GL without deferral unchanged. Syntax check with em++ -Wall -Wextra -Werror (GfxGL.cpp) and g++ (Renderer3D.cpp, with and without __EMSCRIPTEN__).",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Web smoke (with and without KHR_parallel_shader_compile) runs in CI on main; device timing not re-measured here.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Comments in Gfx.h and Renderer3D.h.",
+      "evidence": [
+        "docs/agent-handoffs/nereid-mobile-deferred-build-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

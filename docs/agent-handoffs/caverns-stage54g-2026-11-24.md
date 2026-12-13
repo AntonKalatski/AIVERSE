@@ -19,4 +19,4 @@ Date: 2026-11-24. Continue in integration/caverns-studio-stage54c-20261124. No m
 
 ## Next Stage54h
 
-Implement actual constrained native cave-volume remeshing or nonoverlapping transition collar using the extracted exact rim, then integrate the group planner into existing sparse preview. Add real staged all-owner transaction and recovery/rollback, including Box3D, GI and navigation. Preserve shared libraries. Then address planet-local geometry and arbitrary terrain owner support. Mandatory KINGSTON native gate before merge to main.
+Implement actual constrained native cave-volume remeshing or nonoverlapping transition collar using the extracted exact rim, then integrate the group planner into existing sparse preview. Add real staged all-owner transaction and recovery/rollback, including Box3D, GI and navigation. Preserve shared libraries. Then address planet-local geometry and arbitrary terrain owner support. Mandatory BUILD_VOLUME native gate before merge to main.

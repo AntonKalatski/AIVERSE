@@ -1,5 +1,5 @@
 // PHYSIS Stage 23: opt-in authored-field ECS reconciliation at authoritative
-// Simulation command/tick boundaries. No editor/genre/Box3D/NEREID/Terra types.
+// Simulation command/tick boundaries. No editor/game/Box3D/NEREID/Terra types.
 // Existing installFromMap and save manifests are unchanged.
 #pragma once
 #include "PhysisFieldChangePlan.h"

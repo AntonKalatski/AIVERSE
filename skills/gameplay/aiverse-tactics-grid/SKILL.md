@@ -34,7 +34,7 @@ Not a navmesh, campaign layer, animation or UI.
 7. Persist `TacticsState` (record kind 98) and pending `TacticsOrders` (99) via `genre::save/load`
    (`genre/TacticsPersistence.h`); hash with `tacticsHash`, bind `tacticsScenarioHash`.
 8. Example: `examples/native/libraries/CardsTurnsConsumer.cpp`, executable skirmish in
-   `examples/libraries/mechanics/cards-turns/main.cpp`; tests `tests/libraries/genre_cards_turns_tests.cpp`.
+   `examples/libraries/mechanics/cards-turns/main.cpp`; tests `tests/libraries/cards_turns_tests.cpp`.
 
 Build selection: `AIVERSE::lib_tactics_grid` (depends on `aiverse_engine`); native OBJECT modules call
 `aiverse_native_use_libraries(target tactics-grid)`. Bots: `aiverse-cards-turns-bots`.

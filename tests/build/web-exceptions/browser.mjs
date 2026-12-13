@@ -36,7 +36,14 @@ async function scenario(map,broken){
         if(broken&&firstFrame.test(msg))errors.push("invalid map rendered as a match");
     });
     page.on("pageerror",e=>errors.push(String(e)));
-    page.on("requestfailed",r=>errors.push("request failed: "+r.url()));
+    // Chromium can report a fetch whose body the page has already read as net::ERR_ABORTED: seen on
+    // index.data while the game went on to load the map from it. A real load failure still fails the
+    // scenario (no map milestone, no draw calls); every other request error stays fatal.
+    page.on("requestfailed",r=>{
+        const reason=r.failure()?.errorText??"";
+        if(reason==="net::ERR_ABORTED"){log.push("[requestfailed ignored] "+r.url()+" "+reason);return;}
+        errors.push("request failed: "+r.url()+" "+reason);
+    });
     await page.addInitScript(()=>{
         globalThis.__exceptionDraws=0;
         const proto=globalThis.WebGL2RenderingContext?.prototype;

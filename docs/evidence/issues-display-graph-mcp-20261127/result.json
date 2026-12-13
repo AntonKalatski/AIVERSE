@@ -40,7 +40,7 @@
       "params": {
         "name": "open_game",
         "arguments": {
-          "game": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6"
+          "game": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6"
         }
       },
       "response": {
@@ -50,7 +50,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"ok\": true,\n  \"dir\": \"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6\",\n  \"file\": \"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/Shared client controls.aiverse\",\n  \"summary\": \"\u041e\u0442\u043a\u0440\u044b\u0442 \u043f\u0440\u043e\u0435\u043a\u0442 Shared client controls\"\n}"
+              "text": "{\n  \"ok\": true,\n  \"dir\": \"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6\",\n  \"file\": \"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/Shared client controls.aiverse\",\n  \"summary\": \"\u041e\u0442\u043a\u0440\u044b\u0442 \u043f\u0440\u043e\u0435\u043a\u0442 Shared client controls\"\n}"
             }
           ]
         }
@@ -177,7 +177,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"ok\": true,\n  \"errors\": [],\n  \"emitters\": 1,\n  \"looping\": false,\n  \"lifetime\": 0.8,\n  \"textures\": [\"builtin:soft\"],\n  \"metalGpuEligible\": false,\n  \"gpuEligible\": false,\n  \"gpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalGpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalVmEligible\": false,\n  \"gpuVmEligible\": false,\n  \"gpuVmReason\": \"effect has no per-particle VM program\",\n  \"metalVmReason\": \"effect has no per-particle VM program\",\n  \"name\": \"display_v1\",\n  \"summary\": \"Created /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/fx/graphs/display_v1.vfx.json\"\n}"
+              "text": "{\n  \"ok\": true,\n  \"errors\": [],\n  \"emitters\": 1,\n  \"looping\": false,\n  \"lifetime\": 0.8,\n  \"textures\": [\"builtin:soft\"],\n  \"metalGpuEligible\": false,\n  \"gpuEligible\": false,\n  \"gpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalGpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalVmEligible\": false,\n  \"gpuVmEligible\": false,\n  \"gpuVmReason\": \"effect has no per-particle VM program\",\n  \"metalVmReason\": \"effect has no per-particle VM program\",\n  \"name\": \"display_v1\",\n  \"summary\": \"Created $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/fx/graphs/display_v1.vfx.json\"\n}"
             }
           ]
         }
@@ -359,7 +359,7 @@
       "params": {
         "name": "open_game",
         "arguments": {
-          "game": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6"
+          "game": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6"
         }
       },
       "response": {
@@ -369,7 +369,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"ok\": true,\n  \"dir\": \"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6\",\n  \"file\": \"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/Shared client controls.aiverse\",\n  \"summary\": \"\u041e\u0442\u043a\u0440\u044b\u0442 \u043f\u0440\u043e\u0435\u043a\u0442 Shared client controls\"\n}"
+              "text": "{\n  \"ok\": true,\n  \"dir\": \"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6\",\n  \"file\": \"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/Shared client controls.aiverse\",\n  \"summary\": \"\u041e\u0442\u043a\u0440\u044b\u0442 \u043f\u0440\u043e\u0435\u043a\u0442 Shared client controls\"\n}"
             }
           ]
         }
@@ -517,7 +517,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"ok\": true,\n  \"errors\": [],\n  \"emitters\": 1,\n  \"looping\": false,\n  \"lifetime\": 0.8,\n  \"textures\": [\"builtin:soft\"],\n  \"metalGpuEligible\": false,\n  \"gpuEligible\": false,\n  \"gpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalGpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalVmEligible\": false,\n  \"gpuVmEligible\": false,\n  \"gpuVmReason\": \"effect has no per-particle VM program\",\n  \"metalVmReason\": \"effect has no per-particle VM program\",\n  \"name\": \"display_v2\",\n  \"summary\": \"Created /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/fx/graphs/display_v2.vfx.json\"\n}"
+              "text": "{\n  \"ok\": true,\n  \"errors\": [],\n  \"emitters\": 1,\n  \"looping\": false,\n  \"lifetime\": 0.8,\n  \"textures\": [\"builtin:soft\"],\n  \"metalGpuEligible\": false,\n  \"gpuEligible\": false,\n  \"gpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalGpuReason\": \"display-space blending uses the CPU presentation path\",\n  \"metalVmEligible\": false,\n  \"gpuVmEligible\": false,\n  \"gpuVmReason\": \"effect has no per-particle VM program\",\n  \"metalVmReason\": \"effect has no per-particle VM program\",\n  \"name\": \"display_v2\",\n  \"summary\": \"Created $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/fx/graphs/display_v2.vfx.json\"\n}"
             }
           ]
         }
@@ -699,7 +699,7 @@
       "params": {
         "name": "open_game",
         "arguments": {
-          "game": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6"
+          "game": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6"
         }
       },
       "response": {
@@ -709,7 +709,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"ok\": true,\n  \"dir\": \"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6\",\n  \"file\": \"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/Shared client controls.aiverse\",\n  \"summary\": \"\u041e\u0442\u043a\u0440\u044b\u0442 \u043f\u0440\u043e\u0435\u043a\u0442 Shared client controls\"\n}"
+              "text": "{\n  \"ok\": true,\n  \"dir\": \"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6\",\n  \"file\": \"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/settings-mcp-vm5y_kx6/Shared client controls.aiverse\",\n  \"summary\": \"\u041e\u0442\u043a\u0440\u044b\u0442 \u043f\u0440\u043e\u0435\u043a\u0442 Shared client controls\"\n}"
             }
           ]
         }

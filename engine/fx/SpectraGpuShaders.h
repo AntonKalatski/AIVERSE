@@ -2,12 +2,13 @@
 // Paired MSL/GLSL sources have identical 64-byte particle / 40-byte vertex layouts.
 // The Vulkan/GL RHI currently does not expose compute. Never invoke on those backends.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::spectra::shaders {
 
 // Dedicated migration kernel: old allocator is read-only, candidate is
 // unpublished. A completed occupancy proof and unchanged birth epoch
 // guarantee the current alive count cannot exceed candidate capacity.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kCompactAllocationMetal = "";
 #else
 inline constexpr const char* kCompactAllocationMetal=R"MSL(
@@ -51,7 +52,7 @@ kernel void cs_main(uint id [[thread_position_in_grid]],
 )MSL";
 #endif
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kMetal = "";
 #else
 inline constexpr const char* kMetal = R"MSL(
@@ -813,7 +814,7 @@ kernel void cs_main(uint2 gid [[thread_position_in_grid]],
 
 // Metal indexed-instanced billboard expansion. Buffer 0 is the compact
 // compute-written record stream, not a vertex descriptor attribute stream.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kProceduralBillboardMetal = "";
 #else
 inline constexpr const char* kProceduralBillboardMetal=R"MSL(

@@ -1,6 +1,6 @@
 // SpectraFX graph routing and per-instance parameter overrides.
 // Presentation only; authored graph contents can be replaced in a live editor.
-// No genre-specific event IDs or gameplay authority state.
+// No game-specific event IDs or gameplay authority state.
 #pragma once
 
 #include <cstddef>
@@ -14,7 +14,7 @@
 namespace aiverse::fx {
 
 // A graph asset is referenced by an opaque, host-defined stable ID. Native
-// games can register effects without requiring a particular game genre.
+// games can register effects without requiring a particular games.
 class SpectraFxGraphRegistry {
 public:
     struct Entry {

@@ -1,6 +1,10 @@
 #include "Lights.h"
 #include "../gfx/GpuTier.h"
 #include "LightShaders.h"
+#include "VirtualShadowLightMapShader.h"
+#include "VirtualShadowSurfaceLights.h"
+#include "VirtualShadowLegacyGroundDemand.h"
+#include "VirtualShadowLocalCasterPages.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -12,6 +16,15 @@
 #include <stdexcept>
 
 namespace aiverse::render {
+struct LocalVsmLegacyLightMapState {
+    LocalShadowRasterBank::Binding binding{};
+    struct Entry {size_t ordinal=0;uint32_t key=0;uint64_t lifetime=0;LocalShadowSampleUniforms uniforms{};};
+    std::vector<Entry> entries;
+    const Entry* find(size_t ordinal,const PointLight& light)const{
+        for(const auto& e:entries)if(e.ordinal==ordinal&&e.key==light.key&&e.lifetime==light.virtualShadowLifetime)return &e;
+        return nullptr;
+    }
+};
 
 LightQuality LightSystem::defaultQualityFor(const gfx::Device& dev, bool mobile) {
     if (const char* q = std::getenv("AIVERSE_LIGHTS")) { // testing override: off|low|medium|high
@@ -316,6 +329,9 @@ void LightSystem::shutdown() {
     if(beamVB_.valid())dev_->destroyBuffer(beamVB_);
     if(decalPipe_.valid())dev_->destroyPipeline(decalPipe_);
     if(beamPipe_.valid())dev_->destroyPipeline(beamPipe_);
+    if(localVsmMapPipe_.valid())dev_->destroyPipeline(localVsmMapPipe_);
+    if(localVsmMapShader_.valid())dev_->destroyShader(localVsmMapShader_);
+    localVsmMapPipe_={};localVsmMapShader_={};localVsmMapAttempted_=false;clearLocalVsmLightMap();
     if(pipe_.valid())dev_->destroyPipeline(pipe_);
     if(haloPipe_.valid())dev_->destroyPipeline(haloPipe_);
     if(decalShader_.valid())dev_->destroyShader(decalShader_);
@@ -335,6 +351,7 @@ void LightSystem::shutdown() {
 }
 
 void LightSystem::begin(const Camera& cam, float aspect) {
+    clearLocalVsmLightMap();
     rasterSurfaceMapFence_=0;rasterSurfaceMapGrid_=false;
     contacts_.clear();
     lights_.clear();
@@ -387,6 +404,7 @@ LightSystem::PreparedFrame LightSystem::capturePrepared() const {
 }
 
 void LightSystem::swapPrepared(PreparedFrame& frame) noexcept {
+    clearLocalVsmLightMap();
     lights_.swap(frame.lights);contacts_.swap(frame.contacts);
     using std::swap;
     swap(nightGlow_,frame.nightGlow);swap(unlitTint_,frame.unlitTint);
@@ -426,7 +444,7 @@ bool LightSystem::prepareSpotShadow() {
     float best = 0;
     for (int i = 0; i < int(lights_.size()); ++i) {
         const PointLight& l = lights_[size_t(i)];
-        if (!l.spot() || l.intensity < 0.2f) continue;
+        if (l.shadowMode==ShadowVisibilityMode::Off || !l.spot() || l.intensity < 0.2f) continue;
         const float dx = l.pos.x - focus_.x, dz = l.pos.z - focus_.z;
         float sc = (l.rank >= 0 ? l.rank : l.intensity) * l.radius / (1.0f + std::sqrt(dx * dx + dz * dz) * 0.08f);
         if (l.key && l.key == shadowKey_) sc *= 1.6f;   // keep the same spot while it is close to the best
@@ -449,6 +467,84 @@ gfx::PassDesc LightSystem::spotShadowPass() const {
     return p;
 }
 
+bool LightSystem::requestSpotShadowDepthReadback(gfx::Device::DepthReadFn callback) const {
+    return dev_&&dev_->gpuHealthy()&&quality_==LightQuality::High&&
+        shadowLight_>=0&&size_t(shadowLight_)<lights_.size()&&
+        spotShadow_.valid()&&spotShadowSize_>=64&&
+        dev_->readDepthTextureAsync(spotShadow_,std::move(callback));
+}
+
+bool LightSystem::ensureLocalVsmMapPipeline(){
+    if(localVsmMapAttempted_)return localVsmMapPipe_.valid();
+    localVsmMapAttempted_=true;
+    const auto glsl=local_vsm_light_map_shader::glsl(),msl=local_vsm_light_map_shader::metal();
+    if(glsl.empty()||msl.empty())return false;
+    gfx::ShaderDesc sd;
+    sd.glslVertex=shaders::kLightMapVS;sd.glslFragment=glsl.c_str();sd.msl=msl.c_str();
+    sd.uniformSlots=1;sd.textureSlots=3;sd.requireLinkedProgram=true;sd.label="legacy local VSM ground light map";
+    localVsmMapShader_=dev_->createShader(sd);
+    if(!localVsmMapShader_.valid())return false;
+    gfx::PipelineDesc pd;
+    pd.shader=localVsmMapShader_;
+    pd.attrs[0]={0,gfx::VertexFormat::Float2,0};pd.attrs[1]={1,gfx::VertexFormat::Float2,8};
+    for(int i=2;i<6;++i)pd.attrs[i]={uint32_t(i),gfx::VertexFormat::Float4,uint32_t(16+(i-2)*16)};
+    pd.attrCount=6;pd.stride=sizeof(MapVertex);pd.indexType=gfx::IndexType::None;
+    pd.cull=gfx::CullMode::None;pd.blend=gfx::BlendMode::Additive;
+    pd.depthTest=pd.depthWrite=false;pd.label="legacy local VSM ground light map";
+    localVsmMapPipe_=dev_->createPipeline(pd);return localVsmMapPipe_.valid();
+}
+bool LightSystem::localVsmGroundRequests(const LocalShadowProjectionSet& set,
+        std::vector<LocalShadowRequest>& out)const{
+    out.clear();
+    return dev_&&quality_==LightQuality::High&&!staticPointLightsActive()&&map_.valid()&&
+        legacyLocalShadowGroundRequests(lights_,set,originX_,originZ_,extent_,mapSize_,out);
+}
+bool LightSystem::buildLocalVsmSurfacePacket(const LocalVsmCasterPages& owner,LocalVsmSurfacePacket& out)const{
+    out={};
+    if(!dev_||!dev_->gpuHealthy()||quality_!=LightQuality::High||staticPointLightsActive()||
+       dev_->maxFragmentTextureSlots()<=kLocalVsmSurfaceSpotSlot||
+       dev_->maxUniformBytes()<sizeof(LocalVsmSurfaceUniforms)||!owner.stats().complete||
+       !owner.stats().sampleBindingReady)return false;
+    const auto fence=dev_->gpuSubmissionFence();
+    return packLocalVsmSurfaceLights(lights_,owner.bindingForFrame(fence),owner.projections(),fence,
+        shadowLight_,spotVP_,spotShadowSize_,dev_->info().clipDepthZeroToOne,dev_->info().renderTargetFlipY,
+        spotShadow_,out);
+}
+bool LightSystem::acceptLocalVsmLightMap(const LocalVsmCasterPages& owner){
+    clearLocalVsmLightMap();
+    if(!dev_||!dev_->gpuHealthy()||quality_!=LightQuality::High||staticPointLightsActive()||
+       !spotShadow_.valid()||dev_->maxFragmentTextureSlots()<3||dev_->maxUniformBytes()<sizeof(LocalVsmLightMapUniforms)||
+       (dev_->info().backend!=gfx::Backend::Metal&&dev_->info().backend!=gfx::Backend::Vulkan)||
+       !owner.stats().complete||!owner.stats().sampleBindingReady)return false;
+    const auto fence=dev_->gpuSubmissionFence();
+    const auto binding=owner.bindingForFrame(fence);
+    const auto& set=owner.projections();
+    if(!binding.valid()||!set.valid())return false;
+    try{
+        auto state=std::make_shared<LocalVsmLegacyLightMapState>();state->binding=binding;
+        for(size_t i=0;i<lights_.size();++i){
+            const auto& l=lights_[i];
+            if(!l.key||!l.virtualShadowLifetime||!shadowModeWantsMap(l.shadowMode)||
+               l.sourceRadius!=0||l.halfLength!=0)continue;
+            if(std::count_if(lights_.begin(),lights_.end(),[&](const PointLight& other){return other.key==l.key;})!=1)continue;
+            LocalShadowSampleUniforms u;
+            if(!localShadowPackSampling(binding,set,l.key,l.virtualShadowLifetime,fence,u,ShadowSourceOwner::Legacy))continue;
+            bool same=true;
+            for(size_t layer=0;layer<set.frame.maps.size();++layer){
+                const auto& id=set.frame.maps[layer];
+                if(!id.valid()||id.owner!=ShadowSourceOwner::Legacy||id.light!=l.key||id.lifetime!=l.virtualShadowLifetime)continue;
+                LocalShadowProjection expected;
+                const float nearPlane=std::clamp(l.radius*.001f,.001f,.05f);
+                const bool ok=l.spot()?localShadowSpotProjection(id,l.pos,l.dir,l.cosOuter,nearPlane,l.radius,expected):
+                    localShadowPointProjection(id,l.pos,nearPlane,l.radius,expected);
+                same&=ok&&localShadowSameProjection(expected,set.projections[layer]);
+            }
+            if(same)state->entries.push_back({i,l.key,l.virtualShadowLifetime,u});
+        }
+        if(state->entries.empty()||!ensureLocalVsmMapPipeline())return false;
+        localVsmMap_=std::move(state);return true;
+    }catch(...){return false;}
+}
 void LightSystem::pickPixelLights() {
     perPixel_.assign(lights_.size(), 0);
     int n = 0;
@@ -463,7 +559,7 @@ void LightSystem::pickPixelLights() {
             const float spotK = l.spot() ? 1.5f : 1.0f;   // beams show their cone best on the precise path
             const float keep = l.key && std::binary_search(prevKeys_.begin(), prevKeys_.end(), l.key) ? 1.6f : 1.0f;
             const float in = l.rank >= 0 ? l.rank : l.intensity;
-            if (int(i) == shadowLight_) continue;   // the shadowed spot lives in the map only (its shadow is there)
+            if (int(i) == shadowLight_ || (localVsmMap_&&localVsmMap_->find(i,l))) continue; // shadowed sources live in the map only
             score.push_back({lum * in * l.radius * spotK * keep * (1.0f + l.priority) / (1.0f + std::sqrt(dx * dx + dz * dz) * 0.08f), i});
         }
         n = std::min<int>(kMaxPixelLights, int(score.size()));
@@ -491,6 +587,8 @@ void LightSystem::renderMap() {
     rasterSurfaceMapFence_=dev_?dev_->gpuSubmissionFence():0;
     rasterSurfaceMapGrid_=staticPointLightsActive();
     if(rasterSurfaceMapGrid_){mapReady_=false;u_.info[0]=0;return;}
+    if(localVsmMap_&&(!dev_||localVsmMap_->binding.frameFence!=dev_->gpuSubmissionFence()||
+       quality_!=LightQuality::High))clearLocalVsmLightMap();
     pickPixelLights();
     stats_.lights = int(lights_.size());
     stats_.perPixel = int(u_.info[0]);
@@ -502,6 +600,8 @@ void LightSystem::renderMap() {
                           std::fabs(extent_ - mapExtent_) < texel * 0.5f;
     if (quality_ == LightQuality::Low && (++mapFrame_ & 1u) && mapReady_ && sameArea) return;
     verts_.clear();
+    std::vector<const LocalVsmLegacyLightMapState::Entry*> routes;
+    if(localVsmMap_)routes.reserve(lights_.size());
     const float inv = 2.0f / extent_, k = 1.0f / kMapRange;
     for (size_t i = 0; i < lights_.size(); ++i) {
         const PointLight& l = lights_[i];   // every light, per-pixel ones too (they only add detail)
@@ -517,6 +617,7 @@ void LightSystem::renderMap() {
                         c{cx + r, cy + r, 1, 1, cr, cg, cb, 1, l.dir.x, l.dir.y, l.dir.z, h, co, l.cosInner, l.radius, 0, l.pos.x, l.pos.z, gy, sh},
                         d{cx - r, cy + r, -1, 1, cr, cg, cb, 1, l.dir.x, l.dir.y, l.dir.z, h, co, l.cosInner, l.radius, 0, l.pos.x, l.pos.z, gy, sh};
         verts_.insert(verts_.end(), {a, b, c, a, c, d});
+        if(localVsmMap_)routes.push_back(localVsmMap_->find(i,l));
     }
     mapReady_ = true;
     mapX_ = originX_; mapZ_ = originZ_; mapExtent_ = extent_;
@@ -532,19 +633,46 @@ void LightSystem::renderMap() {
     p.clearDepthEnabled = true;
     dev_->beginPass(p);
     dev_->setViewport({0, 0, mapSize_, mapSize_});
-    dev_->setPipeline(pipe_);
-    {   // spot shadow: matrix + depth conventions of this backend (same as the sun shadow)
-        struct { float vp[16]; float info[4]; } mu{};
-        std::memcpy(mu.vp, spotVP_.m, sizeof mu.vp);
-        const bool z01 = dev_->info().clipDepthZeroToOne;
-        mu.info[0] = z01 ? 1.0f : 0.5f; mu.info[1] = z01 ? 0.0f : 0.5f;
-        mu.info[2] = dev_->info().renderTargetFlipY ? 1.0f : 0.0f;
-        mu.info[3] = 1.0f / float(std::max(spotShadowSize_, 1));
-        dev_->setUniforms(0, &mu, sizeof mu);
-        dev_->setTexture(0, spotShadow_);
+    LocalVsmLightMapUniforms mu{};
+    std::memcpy(mu.spotVP,spotVP_.m,sizeof mu.spotVP);
+    const bool z01=dev_->info().clipDepthZeroToOne;
+    mu.spotInfo[0]=z01?1.f:.5f;mu.spotInfo[1]=z01?0.f:.5f;
+    mu.spotInfo[2]=dev_->info().renderTargetFlipY?1.f:0.f;
+    mu.spotInfo[3]=1.f/float(std::max(spotShadowSize_,1));
+    const auto base=stream(vb_,vbCursor_,vbCap_,verts_.data(),verts_.size()*sizeof(MapVertex));
+    auto ordinary=[&](size_t first,size_t count){
+        dev_->setPipeline(pipe_);
+        dev_->setUniforms(0,&mu,80);dev_->setTexture(0,spotShadow_);
+        dev_->setVertexBuffer(vb_,base+first*6*sizeof(MapVertex));
+        dev_->draw(uint32_t(count*6));
+    };
+    if(!localVsmMap_||routes.size()!=verts_.size()/6||
+       !dev_->setPipelineChecked(localVsmMapPipe_)){
+        if(localVsmMap_){clearLocalVsmLightMap();pickPixelLights();stats_.perPixel=int(u_.info[0]);}
+        ordinary(0,verts_.size()/6);
+    }else{
+        // One splat per source, in original order. Only selected shadow
+        // maps add a draw; all other consecutive splats remain batched.
+        size_t first=0;
+        while(first<routes.size()){
+            const auto* entry=routes[first];
+            if(!entry){
+                size_t end=first+1;while(end<routes.size()&&!routes[end])++end;
+                ordinary(first,end-first);first=end;continue;
+            }
+            if(dev_->setPipelineChecked(localVsmMapPipe_)){
+                mu.local=entry->uniforms;
+                dev_->setUniforms(0,&mu,sizeof mu);
+                dev_->setTexture(0,spotShadow_);
+                dev_->setTexture(1,localVsmMap_->binding.atlas);
+                dev_->setTexture(2,localVsmMap_->binding.table);
+                dev_->setVertexBuffer(vb_,base+first*6*sizeof(MapVertex));
+                dev_->draw(6);
+                ++stats_.localVsmMapDraws;++stats_.localVsmMapLights;
+            }else ordinary(first,1);
+            ++first;
+        }
     }
-    dev_->setVertexBuffer(vb_, stream(vb_, vbCursor_, vbCap_, verts_.data(), verts_.size() * sizeof(MapVertex)));
-    dev_->draw(uint32_t(verts_.size()));
     dev_->endPass();
 }
 

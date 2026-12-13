@@ -1,4 +1,4 @@
-// VIVID genre-independent skin weight authoring.
+// VIVID game-independent skin weight authoring.
 // Edits refer to model-global vertex IDs and *named* joints, never transient
 // palette slots. Validate all owning primitive palettes before publication.
 #pragma once

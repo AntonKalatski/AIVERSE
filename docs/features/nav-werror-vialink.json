@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "nav-werror-vialink",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/nav/BidirectionalSearch.h",
+    "tests/libraries/nav_search.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/nav/BidirectionalSearch.h:87 passes an empty viaLink ({}) in the not-found return; tests/libraries/nav_search.cpp drops the unused astarCells counter.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No behaviour change: viaLink was already value-initialized empty; the removed counter was never read.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime behaviour change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux gcc, clang and arm64 in fork CI. Windows MSVC, MinGW and macOS not run for this change; see the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build fix; simulation results unchanged.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Fork CI (Linux x64 gcc, x64 clang, arm64 gcc): all seven NAV test targets build with -Werror; x64 gcc 7/7 pass; clang and arm64 6/7, nav_corridor fails on a scene chosen by unspecified argument order (see handoff), not from this change. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/nav-werror-vialink-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

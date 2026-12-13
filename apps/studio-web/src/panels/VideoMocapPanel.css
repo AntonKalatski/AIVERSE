@@ -1,0 +1,38 @@
+/* Video mocap panel: layout only; colours, type and controls come from --au-* tokens and the Studio UI kit. */
+.vm-panel{height:100%;min-height:0}
+.vm{overflow:auto}
+.vm__head{flex-wrap:wrap}
+.vm__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--au-space-1) var(--au-space-3);align-items:end}
+.vm__row{display:flex;flex-direction:column;gap:2px;font-size:var(--au-font-xs);color:var(--au-text-muted);min-width:0}
+.vm__row .au-input,.vm__row .au-select{min-width:0;width:100%}
+.vm__row--inline{flex-direction:row;align-items:center;gap:var(--au-space-1)}
+.vm__row--inline .au-input,.vm__row--inline .au-select{width:auto;flex:1}
+.vm__btns{display:flex;flex-wrap:wrap;gap:var(--au-space-1);align-items:center}
+.vm__hint{margin:var(--au-space-1) 0 0;font-size:var(--au-font-xs);color:var(--au-text-muted)}
+.vm__body{display:grid;grid-template-columns:minmax(200px,1.4fr) minmax(180px,1fr);gap:var(--au-space-3);padding:var(--au-space-2) var(--au-space-3)}
+@container (max-width:520px){.vm__body{grid-template-columns:1fr}}
+@media (max-width:640px){.vm__body{grid-template-columns:1fr}}
+.vm__overlay{margin:0;display:flex;flex-direction:column;gap:var(--au-space-1);min-width:0}
+.vm__overlay svg{width:100%;height:auto;background:var(--au-panel);border:1px solid var(--au-line);border-radius:var(--au-radius-md)}
+.vm__bone{stroke-width:2;stroke-linecap:round}
+.vm__bone--hi,.vm__pt--hi{stroke:var(--au-success);fill:var(--au-success)}
+.vm__bone--mid,.vm__pt--mid{stroke:var(--au-warning);fill:var(--au-warning)}
+.vm__bone--lo,.vm__pt--lo{stroke:var(--au-danger);fill:var(--au-danger)}
+.vm__side{display:flex;flex-direction:column;gap:var(--au-space-1);min-width:0}
+.vm__facts{display:grid;grid-template-columns:auto 1fr;gap:2px var(--au-space-2);margin:0;font-size:var(--au-font-xs)}
+.vm__facts dt{color:var(--au-text-muted)}
+.vm__facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.vm__joints{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;max-height:220px;overflow:auto;font-size:var(--au-font-xs)}
+.vm__joint{display:grid;grid-template-columns:1fr 3.5em 3.5em;gap:var(--au-space-1);padding:1px var(--au-space-1);border-left:3px solid var(--au-line)}
+.vm__joint b,.vm__joint i{font-style:normal;font-weight:normal;text-align:right;font-variant-numeric:tabular-nums}
+.vm__joint i{color:var(--au-text-muted)}
+.vm__joint--hi{border-left-color:var(--au-success)}
+.vm__joint--mid{border-left-color:var(--au-warning)}
+.vm__joint--lo,.vm__joint--none{border-left-color:var(--au-danger)}
+.vm__transport{display:flex;gap:var(--au-space-1);padding:var(--au-space-1) var(--au-space-3)}
+.vm__genrow{display:flex;flex-wrap:wrap;gap:var(--au-space-2);align-items:center}
+.vm__steps{margin:var(--au-space-1) 0 0;padding-left:var(--au-space-4);font-size:var(--au-font-xs)}
+.vm__report{margin:var(--au-space-1) 0 0;font-size:var(--au-font-xs)}
+.vm__cam{display:flex;flex-direction:column;gap:var(--au-space-1)}
+.vm__camview{position:relative;width:100%;max-width:420px;border:1px solid var(--au-line);border-radius:var(--au-radius-md);overflow:hidden}
+.vm__camview video,.vm__camview svg{position:absolute;inset:0;width:100%;height:100%}

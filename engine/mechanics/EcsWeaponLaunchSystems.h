@@ -1,6 +1,6 @@
 // Shared ECS weapon fire -> deferred projectile spawn.
-// Compose with EcsProjectileSystems.h and EcsDamageSystems.h. Genre modules
-// provide input and configuration; no RTS/FPS dependency in this pipeline.
+// Compose with EcsProjectileSystems.h and EcsDamageSystems.h. Game modules
+// provide input and configuration; no game-module dependency in this pipeline.
 #pragma once
 #include "engine/mechanics/Namespace.h"
 #include "engine/mechanics/EcsDamageSystems.h"
@@ -58,8 +58,8 @@ inline bool validWeaponParameters(const WeaponParametersComponent& p) {
 }
 
 // Shared post-acceptance weapon accounting. Call only after the host has
-// validated its own firing rules (FPS hitscan/rewind, RTS target policy, etc.).
-// This pure policy has no genre dependency, RNG use or structural ECS writes.
+// validated its own firing rules (hitscan with rewind, unit target policy, etc.).
+// This pure policy has no game-specific dependency, RNG use or structural ECS writes.
 inline void commitAcceptedShot(int32_t& ammo,uint32_t& nextFireTick,
                                uint32_t now,uint32_t interval,
                                uint32_t* shots=nullptr) {

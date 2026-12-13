@@ -82,7 +82,7 @@ void EffectParser::filter(const std::string& where, const Json& j, EffectDef& e)
     std::string aff = j.getStr("affects", "");
     if (aff == "self") { f.self = true; f.enemies = f.allies = false; }
     if (aff == "own") { f.allies = true; f.enemies = false; }
-    if (aff == "neutral") { f.allies = f.enemies = false; }   // neutral objects only (BW PlayersFilter.Neutral)
+    if (aff == "neutral") { f.allies = f.enemies = false; }   // neutral objects only
     f.neutral = j.getBool("neutral", aff == "all" || aff == "any" || aff == "neutral");
     if (aff == "any") f.self = true;
     std::string sh = j.getStr("shape", "");
@@ -220,7 +220,7 @@ void EffectParser::skillObjects(const std::string& where, const Json& j, Deliver
     if (st == "point") d.fromPoint = true;
     else if (!st.empty() && st != "caster") fail(where, "start must be caster or point");
     d.grow = j.getFx("grow");
-    if (const Json& o = j["orbit"]; o.isObject()) {   // BW UnitsTornado: an ellipse around the point, growing to full size
+    if (const Json& o = j["orbit"]; o.isObject()) {   // an ellipse around the point, growing to full size
         d.orbitA = o.getFx("a"); d.orbitB = o.getFx("b", d.orbitA);
         d.orbitSpeed = o.getFx("speed"); d.orbitExpand = o.getFx("expand");
     }
@@ -277,7 +277,7 @@ void EffectParser::statusBody(const std::string& where, const Json& j, int idx) 
     if (j.has("onHit")) s.onHit = int16_t(payload(where + " onHit", j["onHit"]));
     for (auto& [res, v] : j["incomeMult"].members()) s.incomeMult.push_back({resRef(where + " incomeMult", res), v.fx()});
     s.garrisonPerSecond = j.getFx("garrisonPerSecond");
-    s.sendShare = j.getFx("sendShare", s.sendShare);   // hypnotised (agent-bw-ai)
+    s.sendShare = j.getFx("sendShare", s.sendShare);   // hypnotised
     if (s.sendShare.raw < 0 || s.sendShare > Fixed::fromInt(1)) fail(where, "sendShare must be 0..1");
     s.captureSent = j.getBool("captureSent", s.captureSent);
     s.view = j["view"];

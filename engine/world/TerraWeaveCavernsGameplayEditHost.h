@@ -1,5 +1,5 @@
 #pragma once
-// TerraWeave Caverns Stage34: genre-independent live edit preparation host.
+// TerraWeave Caverns Stage34: game-independent live edit preparation host.
 // A brush edit -> versioned SDF -> worker meshes -> native collision/nav
 // shadow sources -> GPU shard staging. A separate EXCLUSIVE owner barrier
 // remains mandatory for gameplay publication; Box3D Scene::create is live.

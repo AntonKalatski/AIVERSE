@@ -1,4 +1,5 @@
 #include "ServerInternal.h"
+#include "../LockstepMode.h"
 #include <algorithm>
 #include <set>
 #include "../../data/Json.h"
@@ -32,6 +33,13 @@ ServerConfig loadServerConfig(const Json& j) {
     c.log = j.getBool("log", true);
     c.surrenderCommand = uint16_t(j.getInt("surrenderCommand", 0));
     for (auto& [id, dir] : j["games"].members()) c.gameDirs[id] = dir.str();
+    if (const Json& v = j["voice"]; v.isObject()) {
+        c.voice = v.getBool("enabled", true);
+        c.voiceRelay.proximityRadius = float(v.getInt("proximityRadius", int64_t(c.voiceRelay.proximityRadius)));
+        c.voiceRelay.maxPacketsPerSec = uint32_t(std::clamp<int64_t>(v.getInt("maxPacketsPerSec", c.voiceRelay.maxPacketsPerSec), 10, 200));
+        c.voiceRelay.spectatorsTalkToPlayers = v.getBool("spectatorsTalkToPlayers", false);
+        c.voiceRelay.spectatorsHearPlayers = v.getBool("spectatorsHearPlayers", true);
+    }
     const RoomSettings defaults = settingsFrom(j["defaults"]);
     const Json& qs = j["queues"];
     for (size_t i = 0; i < qs.size(); ++i) {
@@ -139,6 +147,10 @@ void Server::update(uint64_t now) {
         // handle() may delete the client (a resume moves the connection to the old record): look it up each time.
         for (int n = 0; n < 512 && (c = i.client(id)) && c->conn && c->conn->recv(msg); ++n) i.handle(*c, msg);
         if (!(c = i.client(id)) || !c->conn) continue;
+        if (i.cfg.voice) {
+            if (ids.front() == id) i.syncVoice();
+            for (int n = 0; n < 256 && c->conn->recvDatagram(msg); ++n) i.onVoice(*c, msg.data(), msg.size());
+        }
         if (c->conn->state() == ConnState::Closed) i.onDisconnect(*c);
         else if (!c->hello && now - c->connectedAt > 10000) { c->conn->close(); i.onDisconnect(*c); }
     }
@@ -274,6 +286,16 @@ void Server::Impl::handle(Client& c, const Bytes& msg) {
         if (Member* m = member(*room, c.id); m && m->slot) m->clockRate = cr.rate;
         break;
     }
+    case Msg::MarkupPause: {   // a player's MARKUP pauses / resumes the match for everyone (Stage 47)
+        MarkupPauseMsg mp;
+        if (room && room->match && decode(r, mp)) onMarkupPause(c, *room, mp.on != 0);
+        break;
+    }
+    case Msg::LivePatchCommit: {   // the pausing client's accepted LivePatch edits at the stop tick (Stage 50)
+        LivePatchMsg lp;
+        if (room && room->match && decode(r, lp)) onLivePatchCommit(c, *room, lp);
+        break;
+    }
     case Msg::Away: {   // the app went to the background: stop waiting for its input (frames resume it)
         const bool away = r.u8() != 0;
         if (Member* m = room && room->match ? member(*room, c.id) : nullptr; m && m->slot && away) m->synced = false;
@@ -285,6 +307,8 @@ void Server::Impl::handle(Client& c, const Bytes& msg) {
         if (Member* m = member(*room, c.id); m && m->slot) m->report = std::move(rr.blob);
         break;
     }
+    case Msg::Voice: if (cfg.voice && msg.size() > 1) onVoice(c, msg.data() + 1, msg.size() - 1); break;
+    case Msg::VoiceControl: if (cfg.voice) onVoiceControl(c, r); break;
     case Msg::Ping: {
         Writer w(Msg::Pong); w.u64(r.u64());
         w.u32(room && room->match ? room->match->nominal(now, room->settings.tickRate) : 0);
@@ -299,6 +323,12 @@ void Server::Impl::onHello(Client& c, ByteReader& r) {
     HelloMsg h;
     if (!decode(r, h) || h.protocol != kProtocolVersion) {
         sendError(c, ErrorCode::Version, NetText("net.error.version"));
+        c.conn->update(now);
+        c.conn->close();
+        return;
+    }
+    if (!lockstepSupported()) {   // a float-built server cannot confirm or verify lockstep input (LockstepMode.h)
+        sendError(c, ErrorCode::NumericMode, NetText("net.error.numeric_mode"));
         c.conn->update(now);
         c.conn->close();
         return;

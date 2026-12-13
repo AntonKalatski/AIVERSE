@@ -3,7 +3,7 @@
 #include <algorithm>
 #include "aiverse_type_blocks.h"
 #include "../Editor.h"
-#include "../EditorGenreUi.h"
+#include "../EditorEngineText.h"
 #include "../EditorUtil.h"
 #include "../PhysisAuthoring.h"
 #include "../PhysisFieldEditor.h"

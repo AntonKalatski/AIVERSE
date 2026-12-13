@@ -1,5 +1,5 @@
 // Priority-based budget allocation for presentation ECS AnimationGraph poses.
-// Assignment is frame-local, deterministic under equal scores, genre-agnostic.
+// Assignment is frame-local, deterministic under equal scores, game-independent.
 #pragma once
 #include "EcsAnimationSystems.h"
 #include <algorithm>

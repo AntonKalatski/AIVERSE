@@ -1,6 +1,7 @@
 // Array adapter for the canonical MACRO continuous height ray. Keep the
 // existing grain, PBR, tile crop and depth/metadata ABI. No second solver.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapMacroGrainShaders.h"
 #include "engine/render/GeometryClipmapMacroCombinedReliefShaders.h"
 #include "engine/render/GeometryClipmapMacroCompositeShaders.h"
@@ -75,7 +76,7 @@ bool terrainMacroReliefEligible(TerrainControlDecoded c,ivec2 cell,vec2 p,vec2 d
         all(greaterThan(f,vec2(margin)))&&all(lessThan(f,vec2(1.0-margin)));
 }
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainMacroReliefGuardMSL="";
 #else
 inline constexpr const char* kTerrainMacroReliefGuardMSL=R"MSL(

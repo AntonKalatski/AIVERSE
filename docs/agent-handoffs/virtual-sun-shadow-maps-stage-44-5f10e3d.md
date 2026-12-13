@@ -1,0 +1,4 @@
+# Stage 44.5f10e3d — ordinary primary GameView reference admission
+
+Base 882a254875aebd54af858c74ac6423a06b55c41b.
+Extend the existing exact surface/actor preflight with an explicit ordinary-primary receipt variant. Reuse prepared terrain/ground/road/shore owners, current actor roster and actual draw checks, without forcing geometry-only rendering. Native no-FX GameClient spectator route may request this when geometry-only is off, no LENS, no vision filtering, no paint or gameplay overlays, no unsupported actor/events/fields/links, and all prior whole-world/render guards pass. Ordinary draw is unchanged; refusal remains conventional. This is intentionally a narrow ordinary-frame reference, not normal player gameplay, FX, or full production support. Native compilation, integration fixture, CTest, GPU parity, performance and skill catalog not run. Main unchanged.

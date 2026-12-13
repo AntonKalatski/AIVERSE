@@ -1,23 +1,23 @@
-# Lighting Stage 15 — coherent recovery and KINGSTON builds
+# Lighting Stage 15 — coherent recovery and BUILD_VOLUME builds
 
 Date 2026-11-20. Branch `integration/lighting-main-stage1-20261120`.
 Source commit `117e017dbda16d66e5464b2bee87e388e40e852c`.
 Paths: `engine/render/GiMainCpuBridge.h`, `tests/render/lighting_cpu_gi_bridge.cpp`.
 
-## Owner instruction: all builds on KINGSTON
+## Owner instruction: all builds on BUILD_VOLUME
 
-The owner explicitly requested ALL builds on KINGSTON during this stage.
-Continue using `/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build`.
+The owner explicitly requested ALL builds on BUILD_VOLUME during this stage.
+Continue using `$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build`.
 Set TMPDIR to the sibling `tmp` directory for compiler scratch. Logs live in
 the sibling `logs` directory. Do not create subsequent builds on the internal disk.
-Worktree/source remains `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/lighting-completion`.
+Worktree/source remains `$HOME/Projects/AIVERSE/.worktrees/lighting-completion`.
 
 The earlier `/private/tmp/aiverse-lighting-completion` build was moved to
-`/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/previous-internal-build`
+`$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/previous-internal-build`
 with historical reports intact; old logs/scripts moved into `logs`. Its generated
 CMake files retain old absolute paths: it is an evidence archive, NOT the active
 build. The internal build directory no longer exists. New build was configured
-from scratch on KINGSTON, not a relabeled old CMake cache.
+from scratch on BUILD_VOLUME, not a relabeled old CMake cache.
 
 ## Reproduced bug / fix
 
@@ -41,17 +41,17 @@ after rejection, and flush a full coherent atlas after interrupted uploads.
 
 - Regression before fix: compiled, FAILED with CHECK `!bridge.borrowedAtlas().valid()`.
 - Focused CPU regression after fix: PASS. Additional accepted-geometry/upload-failure
-  control added and compiled in the clean KINGSTON build.
+  control added and compiled in the clean BUILD_VOLUME build.
 - Temporary ENOSPC blocked two write attempts; working tree was checked intact.
   Removed only this task's rebuildable model object files (56,998,328 bytes).
-  Subsequent internal rebuild was interrupted for the owner's KINGSTON instruction;
+  Subsequent internal rebuild was interrupted for the owner's BUILD_VOLUME instruction;
   it is not reported as a completed build.
 - Clean Debug configure/build of all 14 CPU/contract executables and both
-  `aiverse_hdr_scene`, `aiverse_hdr_gl` on KINGSTON: PASS, no warning/error matches
-  in `logs/kingston-build.log`.
-- Exact source SHA above: `./run-tests.sh --no-build --build-dir /Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_'`:
+  `aiverse_hdr_scene`, `aiverse_hdr_gl` on BUILD_VOLUME: PASS, no warning/error matches
+  in `logs/build-volume-build.log`.
+- Exact source SHA above: `./run-tests.sh --no-build --build-dir $BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_'`:
   **16/16 PASS**, including 6 RGB controls on each actual Metal and desktop GL backend.
-  Report `build/test-reports/20261120-141514-48329/summary.txt` under the KINGSTON root.
+  Report `build/test-reports/20261120-141514-48329/summary.txt` under the BUILD_VOLUME root.
   Earlier focused CPU-only run: 14/14 PASS, `20261120-141436-46612`.
 - `git diff --check`: PASS. No push, main merge or CI dispatch; CI URL/status N/A.
 

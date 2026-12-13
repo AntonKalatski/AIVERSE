@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125
-Test project /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125
+Test project $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125
     Start 565: studio_session
 1/1 Test #565: studio_session ...................   Passed    8.03 sec
 

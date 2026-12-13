@@ -47,7 +47,7 @@ has not been split into new genre modes.
 - No-opt-in GameCore has no W1 ledger and remains legacy v9.
 - Previous W1.1–W1.7 tests remain registered; stage07 car fixture now matches actual ActorHost mechanics requirements.
 
-**Actual tests executed:** NONE. GitHub connector successfully committed files and the code was source-inspected, but no native target was compiled and no CTest binary was run on the owner's required Mac/ `/Volumes/KINGSTON` volume. Do not claim these authored assertions passed. No screenshot, performance or memory result was collected.
+**Actual tests executed:** NONE. GitHub connector successfully committed files and the code was source-inspected, but no native target was compiled and no CTest binary was run on the owner's required Mac/ `$BUILD_VOLUME` volume. Do not claim these authored assertions passed. No screenshot, performance or memory result was collected.
 
 ## Important remaining blockers
 
@@ -79,8 +79,8 @@ has not been split into new genre modes.
 
 ## Next agent: acceptance then W1.9
 
-1. Fetch latest main and audit conflicts with `feature/aiv20261123_open_world_audit`. On Mac with `/Volumes/KINGSTON`, build all nine W1 test targets and run CTest, especially the new `actor_region_lifecycle_test` and corrected `actor_region_position_test`; fix actual compiler errors and failed assertions first.
-2. Run `./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-w1/Debug` on a merged test worktree, preserving the original main until acceptance. Record exact SHA and results.
+1. Fetch latest main and audit conflicts with `feature/aiv20261123_open_world_audit`. On Mac with `$BUILD_VOLUME`, build all nine W1 test targets and run CTest, especially the new `actor_region_lifecycle_test` and corrected `actor_region_position_test`; fix actual compiler errors and failed assertions first.
+2. Run `./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-w1/Debug` on a merged test worktree, preserving the original main until acceptance. Record exact SHA and results.
 3. Move movement-region admission **ahead** of authoritative gameplay state mutation so failed async collision/teleport is a pure refused tick (no command/RNG/checksum changes). Add real failure/retry and two-observer tests.
 4. Replace per-tick full scans with world-owned indexed lifecycle events and bounded region journals; record deterministic background region work without a new genre host.
 5. Add real safe hot/cold lifecycle for NPC, vehicles and occupants only after all ECS owners explicitly exclude dormant components and preserve cross-region references.

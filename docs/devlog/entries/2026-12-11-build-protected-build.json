@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-11-build-protected-build",
+  "date": "2026-12-11",
+  "system": "build",
+  "title": "Защищённая сборка: шифрованные ресурсы, ключ без сервера, без символов",
+  "summary": "Игру можно собрать в защищённом режиме: ресурсы в паке зашифрованы, ключ собирается внутри программы, а из исполняемого файла убраны имена функций. Это заметно усложняет автоматическую распаковку и копирование игры.",
+  "body": [
+    "Пак ресурсов .rpak умеет хранить данные зашифрованными (XChaCha20-Poly1305). Ресурсы шифруются при упаковке и расшифровываются в память, когда игра их читает; сам пак ключа не хранит, а сборка остаётся воспроизводимой.",
+    "Включается флагом aiversebuild --protect или блоком protection в game.json. Для каждой сборки генерируется случайный ключ, пак запечатывается им, а ключ в замаскированном виде встраивается в программу и восстанавливается при запуске, без сервера. Защищённая сборка бывает только Release.",
+    "В защищённом режиме внутренние символы скрываются, а таблица символов удаляется: в веб-сборке пропадают имена функций WebAssembly, на macOS и iOS — локальные символы, на Linux и Android — таблица символов (точки входа JNI остаются). По умолчанию защита выключена, обычные сборки не меняются."
+  ],
+  "status": "in-progress",
+  "verified": "Mac: полный набор тестов движка, включая шифрование пака и маскировку ключа. Защищённая сборка демо-проекта на Linux запускается и читает зашифрованный пак. Библиотека Android без таблицы символов загружается на Galaxy A05s.",
+  "limits": "Ключ хранится в программе, поэтому целенаправленный взлом его достанет: это защита от автоматической распаковки и простого копирования. Онлайн-ключ с сервера, шифрование оглавления пака, проверка целостности и настройки в окне сборки Studio — следующие этапы. Веб-сборка без имён функций и полный запуск APK ещё не проверялись.",
+  "branch": "claude/project-thread-jrjsg0",
+  "commit": "847280caf",
+  "media": [],
+  "links": [
+    {
+      "title": "Release build",
+      "href": "skills/workflow/aiverse-release-build/SKILL.md"
+    }
+  ],
+  "author": "build",
+  "titleEn": "Protected build: encrypted assets, offline key, stripped symbols",
+  "summaryEn": "A game can now be built in protected mode: assets in the pack are encrypted, the key is rebuilt inside the program, and function names are stripped from the executable. This makes automatic unpacking and copying of the game much harder.",
+  "bodyEn": [
+    "The .rpak pack can store data encrypted (XChaCha20-Poly1305). Assets are sealed at pack time and decrypted into memory when the game reads them; the pack holds no key and the build stays reproducible.",
+    "Turn it on with aiversebuild --protect or a protection block in game.json. Each build gets a random key, the pack is sealed with it, and the key is embedded in the program in masked form and rebuilt at startup, with no server. Protected builds are Release only.",
+    "In protected mode internal symbols are hidden and the symbol table is removed: web builds lose WebAssembly function names, macOS and iOS local symbols, Linux and Android the symbol table (JNI entry points stay). Protection is off by default and ordinary builds do not change."
+  ],
+  "verifiedEn": "Mac: the full engine test suite, including pack encryption and key masking. A protected Linux build of a demo project runs and reads its encrypted pack. An Android library without a symbol table loads on a Galaxy A05s.",
+  "limitsEn": "The key lives in the program, so a targeted attack can recover it: this guards against automatic unpacking and plain copying. An online server key, pack table encryption, integrity checks and settings in Studio's build window are the next stages. A web build without function names and a full APK launch are not checked yet."
+}

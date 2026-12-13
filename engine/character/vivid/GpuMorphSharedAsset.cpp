@@ -17,6 +17,44 @@ bool addBytes(std::size_t count,std::size_t stride,std::size_t& total) noexcept 
     total+=count*stride;
     return true;
 }
+// Conservative interval over the exact uploaded CSR gather. For each
+// vertex/axis, positive and negative contributions are bounded separately
+// for weights in [0,1]. Allow for float products/additions (including
+// reassociation/FMA) and round outward on conversion. Refusal disables only
+// the optional certificate, not the existing morph asset.
+bool positionEnvelope(const SparseMorphLibrary& lib,
+        std::span<const render::ModelVertex> vertices,render::float3& lo,render::float3& hi) noexcept {
+    const auto offsets=lib.gpuVertexOffsets();const auto links=lib.gpuVertexLinks();
+    const auto deltas=lib.gpuDeltas();
+    if(vertices.empty()||offsets.size()!=vertices.size()+1||offsets.front()!=0||offsets.back()!=links.size())return false;
+    std::array<double,3> lower{1e100,1e100,1e100},upper{-1e100,-1e100,-1e100};
+    for(size_t v=0;v<vertices.size();++v){
+        const size_t begin=offsets[v],end=offsets[v+1];
+        if(end<begin||end>links.size()||end-begin>65536)return false;
+        const auto p=vertices[v].pos;
+        std::array<double,3> low{p.x,p.y,p.z},high=low,absolute{std::abs(double(p.x)),std::abs(double(p.y)),std::abs(double(p.z))};
+        for(size_t i=begin;i<end;++i){
+            const auto link=links[i];
+            if(link.target>=lib.targets()||link.delta>=deltas.size()||deltas[link.delta].vertex!=v)return false;
+            for(size_t axis=0;axis<3;++axis){
+                const double d=deltas[link.delta].position[axis];
+                if(!std::isfinite(d))return false;
+                low[axis]+=std::min(d,0.);high[axis]+=std::max(d,0.);absolute[axis]+=std::abs(d);
+            }
+        }
+        for(size_t axis=0;axis<3;++axis){
+            const double slack=2e-6*double(end-begin+1)*(absolute[axis]+1.);
+            if(!std::isfinite(low[axis]-slack)||!std::isfinite(high[axis]+slack)||
+                std::abs(low[axis]-slack)>1e8||std::abs(high[axis]+slack)>1e8)return false;
+            lower[axis]=std::min(lower[axis],low[axis]-slack);
+            upper[axis]=std::max(upper[axis],high[axis]+slack);
+        }
+    }
+    const float inf=std::numeric_limits<float>::infinity();
+    lo={std::nextafter(float(lower[0]),-inf),std::nextafter(float(lower[1]),-inf),std::nextafter(float(lower[2]),-inf)};
+    hi={std::nextafter(float(upper[0]),inf),std::nextafter(float(upper[1]),inf),std::nextafter(float(upper[2]),inf)};
+    return true;
+}
 bool finiteVertex(const render::ModelVertex& vertex) noexcept {
     for(float value : {vertex.pos.x,vertex.pos.y,vertex.pos.z,
                        vertex.nrm.x,vertex.nrm.y,vertex.nrm.z,
@@ -70,6 +108,11 @@ bool GpuMorphSharedAsset::initialize(gfx::Device& device,
         return false;
     }
 
+    positionEnvelopeValid_=::aiverse::vivid::positionEnvelope(library,vertices,positionLo_,positionHi_);
+    // Packing preserves joint/weight bytes; both shaders skip zero weights.
+    requiredPaletteSlots_=0;
+    for(const auto& v:vertices)for(size_t k=0;k<4;++k)
+        if(v.weights[k])requiredPaletteSlots_=std::max(requiredPaletteSlots_,std::uint32_t(v.joints[k])+1u);
     device_=&device;
     morphKernel_=createVividCompute(device,kVividMorphMSL,kVividMorphGLSL,
                                         "VIVID shared morph CSR gather",6);
@@ -160,6 +203,6 @@ void GpuMorphSharedAsset::release() noexcept {
     morphKernel_={};
     packKernel_={};
     vertexCount_=targetCount_=gpuBytes_=0;
-    params_={};
+    params_={};positionEnvelopeValid_=false;positionLo_=positionHi_={};requiredPaletteSlots_=0;
 }
 } // namespace aiverse::vivid

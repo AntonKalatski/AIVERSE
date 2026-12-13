@@ -37,10 +37,10 @@ Tests: NOT RUN. The execution environment has a C++ compiler, but
 "Could not resolve host: github.com". The connector can commit/read source, not
 run a repository build. No Metal/Vulkan device evidence. Do not mark ready.
 
-Focused verification on a compatible configured KINGSTON build:
+Focused verification on a compatible configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(reference|material)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(reference|material)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

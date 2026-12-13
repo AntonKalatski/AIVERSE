@@ -11,7 +11,7 @@
 #include <utility>
 #include <tuple>
 #include <numeric>
-#include "engine/spatial/BestFirstSearch.h"
+#include "engine/nav/BestFirstSearch.h"
 
 namespace aiverse::lib {
 using Graph = std::vector<std::vector<std::size_t>>;
@@ -58,9 +58,9 @@ inline std::optional<WeightedPaths> dijkstra(const WeightedGraph& g,std::size_t 
     WeightedPaths out{std::vector<std::uint64_t>(g.size(),kInfiniteCost),std::vector<std::size_t>(g.size(),kUnreachable)};
     // SPATIUM owns the search loop (BestFirstSearch.h); same (distance, vertex) order.
     using Item=std::pair<std::uint64_t,std::size_t>;
-    ::aiverse::spatial::SearchFrontier<Item> q;
+    ::aiverse::nav::SearchFrontier<Item> q;
     out.distance[start]=0;q.push({0,start});
-    ::aiverse::spatial::runBestFirstSearch(q,[&](const Item& i){return i.first==out.distance[i.second] ? ::aiverse::spatial::SearchStep::Expand : ::aiverse::spatial::SearchStep::Skip;},
+    ::aiverse::nav::runBestFirstSearch(q,[&](const Item& i){return i.first==out.distance[i.second] ? ::aiverse::nav::SearchStep::Expand : ::aiverse::nav::SearchStep::Skip;},
         [&](const Item& i,auto& open){
             const auto [d,u]=i;
             for(auto e:g[u]){
@@ -89,15 +89,15 @@ inline std::optional<MultiSourcePaths> multiSourceDijkstra(
     MultiSourcePaths out{std::vector<std::uint64_t>(g.size(),kInfiniteCost),
                          std::vector<std::uint64_t>(g.size(),0)};
     using Item=std::tuple<std::uint64_t,std::uint64_t,std::size_t>;
-    ::aiverse::spatial::SearchFrontier<Item> q;
+    ::aiverse::nav::SearchFrontier<Item> q;
     auto offer=[&](auto& open,std::size_t v,std::uint64_t cost,std::uint64_t source){
         if(cost<out.distance[v]||(cost==out.distance[v]&&source<out.sourceId[v])){
             out.distance[v]=cost;out.sourceId[v]=source;open.push({cost,source,v});
         }
     };
     for(auto seed:seeds)offer(q,seed.vertex,seed.cost,seed.sourceId);
-    ::aiverse::spatial::runBestFirstSearch(q,
-        [&](const Item& i){const auto& [cost,source,u]=i;return cost==out.distance[u]&&source==out.sourceId[u] ? ::aiverse::spatial::SearchStep::Expand : ::aiverse::spatial::SearchStep::Skip;},
+    ::aiverse::nav::runBestFirstSearch(q,
+        [&](const Item& i){const auto& [cost,source,u]=i;return cost==out.distance[u]&&source==out.sourceId[u] ? ::aiverse::nav::SearchStep::Expand : ::aiverse::nav::SearchStep::Skip;},
         [&](const Item& i,auto& open){
             const auto [cost,source,u]=i;
             for(auto e:g[u])if(e.cost<=maxCost-cost)offer(open,e.to,cost+e.cost,source);

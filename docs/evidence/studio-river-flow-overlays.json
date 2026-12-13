@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-c",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-river-ui.sh"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native --output-on-failure -R \"^studio_terrain_geometry$\" && bash /tmp/scene-river-ui.sh"
   ],
   "exit_code": 8,
   "log": "docs/evidence/studio-river-flow-overlays.log.txt",
-  "sha256": "0418cb2355a78fb4ad8e6cc5dee3bfd1d5da33fcc1c30781aa7be5ee09bda37f"
+  "sha256": "e66437ed9794ffb6446e99c8b798f4b2b5b41c80dc241196618ef729279216de"
 }

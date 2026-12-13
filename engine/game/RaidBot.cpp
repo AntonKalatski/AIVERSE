@@ -17,8 +17,8 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
     RaidStore* st = raid->store(sim);
     RaidPlayer* p = st ? st->find(player) : nullptr;
     World& w = sim.world();
-    // a top-down hero ignores move / attack orders: steer its stick instead (kCmdTopDown, TopDown.cpp)
-    TopDown* td = m.topDown();
+    // a directly controlled hero ignores move / attack orders: steer its stick instead (kCmdDirectControl, DirectControl.cpp)
+    DirectControl* td = m.directControl();
     const Entity myHero = td && td->active() ? td->heroOf(sim, player) : kNullEntity;
     auto steer = [&](Vec3 goal, Fixed stand) {
         Command c;
@@ -33,7 +33,7 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
     if (raiders.empty()) return;
     const Vec3 at = w.get<Transform>(raiders[0]).pos;
     const bool hero = myHero.valid() && td->isHero(sim, raiders[0]);
-    // hurt: heal / magnet pickups first (rules topDown.bot.pickups)
+    // hurt: heal / magnet pickups first (rules directControl.bot.pickups)
     if (hero) { Vec3 g; Fixed s; if (td->botPickupGoal(sim, player, g, s)) { steer(g, s); return; } }
     // progression first (rules "progression"): a banked level -> a summon circle, else xp orbs close by
     if (Progression* pg = m.progression(); hero && pg && pg->active()) {
@@ -43,7 +43,7 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
     bool have = false;
     Vec3 goal{};
     Fixed stand = Fixed::fromRatio(1, 2);   // close enough
-    // A hero with topDown.bot.pathCheck skips goals it cannot walk to (the nearest reachable one of a group wins);
+    // A hero with directControl.bot.pathCheck skips goals it cannot walk to (the nearest reachable one of a group wins);
     // everyone else takes the nearest goal as before.
     const bool checkPaths = hero && td->rules().bot.pathCheck;
     struct Cand { Vec3 pos; Fixed radius; };

@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-12-cloud-build",
+  "date": "2026-12-12",
+  "system": "build",
+  "title": "Облачная сборка из Studio на GitHub Actions разработчика",
+  "summary": "Карточка «Собрать в облаке» на панели Build собирает игру под iOS, Android, Windows, macOS, Linux и веб на GitHub Actions в репозитории разработчика или на его раннере. Своих серверов у AIVERSE нет: общий workflow, заготовка, мастер секретов подписи, MCP и скилл.",
+  "body": [
+    "В репозитории движка лежит общий workflow .github/workflows/game-build.yml (workflow_call). В репозиторий игры кладётся заготовка aiverse-build.yml на десяток строк: она вызывает общий workflow той версии движка, что указана в .aiverse, наследует секреты и запускается кнопкой или тегом v*. Задачи по платформам: windows, linux, android, apple (macOS и iOS) и web; готовые файлы приходят артефактами aiverse-<платформа>, по тегу ещё и в GitHub Release.",
+    "Studio делает всё через gh: проверка (gh установлен, вход выполнен, репозиторий на GitHub, заготовка запушена, какие секреты подписи есть), установка gh и вход, создание и пуш заготовки, запуск с выбранными платформами, прогресс по платформам каждые 10 секунд, отмена, скачивание артефактов. Секреты подписи (Android keystore, сертификаты Apple и Windows) записываются через gh secret set и не попадают в командную строку. Карточка показывает, сколько минут ушло по ОС и сколько это в оплачиваемых минутах GitHub.",
+    "Те же 13 операций доступны агентам как MCP cloud_build_*; скилл aiverse-cloud-build и руководство docs/cloud-build.md описывают настройку, секреты и свой раннер."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64: actionlint для общего workflow, самопроверки и заготовки; 14 тестов tools/cloudbuild (поддельный gh и настоящие git-репозитории); сборка aiversemcp, все 13 cloud_build_* в tools/list, audit_registry; живой cloud_build_check и cloud_build_setup против настоящего GitHub на копии skirmish; тесты Studio web (73) и tsc; карточка в браузере на записанном ответе настоящей проверки.",
+  "limits": "Настоящая облачная сборка ещё не прошла: самопроверка cloud-build-selftest стоит в общей очереди CI. Подпись Android/Apple/Windows в облаке и скачивание артефактов на живом прогоне не проверялись. Карточка снята в браузере на мок-данных, нативная Studio на macOS/Windows не запускалась; Mac quick gate после вливания.",
+  "branch": "claude/project-thread-exj8fi",
+  "commit": "16be4b31",
+  "author": "agents",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-cloud-build/studio-card.jpg",
+      "caption": "Карточка «Собрать в облаке» на панели Build: шаги настройки, платформы и состояние секретов подписи",
+      "captionEn": "The Build in the cloud card on the Build panel: setup steps, platforms and signing secrets state"
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/cloud-build.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/cloud-build.md"
+    }
+  ],
+  "titleEn": "Cloud builds from Studio on the developer's own GitHub Actions",
+  "summaryEn": "The Build in the cloud card on the Build panel builds the game for iOS, Android, Windows, macOS, Linux and web on GitHub Actions in the developer's own repository or runner. AIVERSE runs no servers: a shared workflow, a starter file, a signing secrets wizard, MCP and a skill.",
+  "bodyEn": [
+    "The engine repository holds the shared workflow .github/workflows/game-build.yml (workflow_call). The game repository gets a ten-line aiverse-build.yml starter: it calls the shared workflow of the engine version named in .aiverse, inherits secrets and runs from the button or a v* tag. Jobs per platform: windows, linux, android, apple (macOS and iOS) and web; finished files arrive as aiverse-<platform> artifacts, and on a tag also in a GitHub Release.",
+    "Studio does everything through gh: a check (gh installed, signed in, repository on GitHub, starter pushed, which signing secrets exist), gh install and sign-in, creating and pushing the starter, starting with the chosen platforms, progress per platform every 10 seconds, cancel and artifact download. Signing secrets (Android keystore, Apple and Windows certificates) are written with gh secret set and never appear on a command line. The card shows the minutes used per OS and what they come to in billed GitHub minutes.",
+    "The same 13 operations are available to agents as MCP cloud_build_*; the aiverse-cloud-build skill and the docs/cloud-build.md guide cover setup, secrets and your own runner."
+  ],
+  "verifiedEn": "Linux x64: actionlint for the shared workflow, the self-test and the starter; 14 tools/cloudbuild tests (fake gh and real git repositories); aiversemcp build, all 13 cloud_build_* in tools/list, audit_registry; live cloud_build_check and cloud_build_setup against real GitHub on a copy of skirmish; Studio web tests (73) and tsc; the card in a browser on a recorded real check response.",
+  "limitsEn": "No real cloud build has completed yet: the cloud-build-selftest run is waiting in the shared CI queue. Android/Apple/Windows signing in the cloud and artifact download on a live run are not verified. The card was captured in a browser on mock data; native Studio on macOS/Windows was not run; Mac quick gate after landing."
+}

@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "id": "nav-stage3-volume",
+  "owner": "ecs",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/nav-stage3-volume-initial.md",
+    "docs/agent-handoffs/nav-stage3.md",
+    "docs/agent-handoffs/nav-stage3a.md",
+    "docs/agent-handoffs/nav-stage3b.md",
+    "docs/agent-handoffs/nav-stage3c.md",
+    "docs/agent-handoffs/nav-stage3e-planet.md",
+    "docs/devlog/systems.json",
+    "docs/features/nav-stage3-volume.json",
+    "docs/nav.md",
+    "engine/nav/CellRouteGraph.h",
+    "engine/nav/GpuCellSearch.h",
+    "engine/nav/GpuSparseVolumeAnyAngle.h",
+    "engine/nav/GpuSparseVolumeFlowField.h",
+    "engine/nav/GpuSparseVolumeHierarchy.h",
+    "engine/nav/GpuSphereNavigation.h",
+    "engine/nav/SparseNavVolume.h",
+    "engine/nav/SparseVolumeAnyAngle.h",
+    "engine/nav/SparseVolumeFlowField.h",
+    "engine/nav/SparseVolumeHierarchy.h",
+    "engine/nav/SphereNavigation.h",
+    "skills/core/aiverse-nav/SKILL.md",
+    "tests/libraries/nav_sparse_anyangle.cpp",
+    "tests/libraries/nav_sparse_flow.cpp",
+    "tests/libraries/nav_sparse_hierarchy.cpp",
+    "tests/libraries/nav_sphere.cpp",
+    "tests/render/nav_gpu_fixture.h",
+    "tests/render/nav_gpu_sparse_anyangle_fixture.h",
+    "tests/render/nav_gpu_sparse_flow_fixture.h",
+    "tests/render/nav_gpu_sparse_hierarchy_fixture.h",
+    "tests/render/nav_gpu_sphere_fixture.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Sparse brick walkability source (bricks / SVO / dense), hierarchical volume search, 3D flow fields, volume Theta* and Lazy Theta*, planet A* / HPA* / flow fields on cube-sphere and geodesic topologies with great-circle smoothing; each with a GPU twin.",
+      "evidence": [
+        "engine/nav/SparseNavVolume.h",
+        "engine/nav/SparseVolumeHierarchy.h",
+        "engine/nav/SparseVolumeFlowField.h",
+        "engine/nav/SparseVolumeAnyAngle.h",
+        "engine/nav/SphereNavigation.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "engine/nav on SPATIUM (engine/spatial read-only: SparseBrickVolume, SparseVoxelOctree, SphereTopology, CubeSphere). Route baker moved unchanged from GpuCellSearch.h into CellRouteGraph.h. No genre framing (check_engine_genre_free exit 0).",
+      "evidence": [
+        "docs/agent-handoffs/nav-stage3.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::nav headers; existing APIs unchanged (bakeClusterHpaRoute old signature keeps cost 10).",
+      "evidence": [
+        "docs/nav.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-nav updated.",
+      "evidence": [
+        "skills/core/aiverse-nav/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Engine algorithms; no editor operation.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Stateless searches and caller-owned derived caches; nothing saved.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph editor.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "CPU timings from the stage tests are in the handoff (container, -O2); no GPU timings (software renderers).",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 GCC, lavapipe Vulkan and llvmpipe GLES verified; Metal, Mac gate and Android pending (Mac thread).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/nav-stage3.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Library code; no game or headless path changed.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Tests show the API.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "ctest -L NAV 16/16 on Linux in the handoff; Metal and Mac gate pending.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoffs written.",
+      "evidence": [
+        "docs/agent-handoffs/nav-stage3.md",
+        "docs/agent-handoffs/nav-stage3a.md",
+        "docs/agent-handoffs/nav-stage3b.md",
+        "docs/agent-handoffs/nav-stage3c.md",
+        "docs/agent-handoffs/nav-stage3e-planet.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/nav.md sections \"Large sparse 3D volumes\" and \"Planets\", roadmap entries.",
+      "evidence": [
+        "docs/nav.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-nav"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

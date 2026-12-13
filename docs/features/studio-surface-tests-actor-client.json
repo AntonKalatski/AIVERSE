@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "studio-surface-tests-actor-client",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/studio-native/win/StudioWindows.cmake",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "aiverse_studio_game_surface_tests in apps/studio-native/win/StudioWindows.cmake now lists ../actor/client.cpp instead of the removed ../fps/client.cpp.",
+      "evidence": [
+        "docs/agent-handoffs/studio-surface-tests-actor-client-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One-line path fix in the existing test target; it matches the main aiverse_studio target.",
+      "evidence": [
+        "docs/agent-handoffs/studio-surface-tests-actor-client-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes a stale source path in a Windows test target and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes a stale source path in a Windows test target and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes a stale source path in a Windows test target and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes a stale source path in a Windows test target and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes a stale source path in a Windows test target and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Build script change only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC: configure with tests on succeeds after the fix; Release build and run of the test target pass. The file is Windows-only; Linux and macOS do not read it and were not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/studio-surface-tests-actor-client-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/studio-surface-tests-actor-client-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change does not touch the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes a stale source path in a Windows test target and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Windows MSVC Release: studio_game_surface (aiverse_studio_game_surface_tests) passes, see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/studio-surface-tests-actor-client-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Base, changed paths, commands, results and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/studio-surface-tests-actor-client-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/studio-surface-tests-actor-client-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes a stale source path in a Windows test target and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

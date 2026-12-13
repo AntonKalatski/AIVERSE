@@ -1,5 +1,5 @@
 // Editor-facing VIVID DNA transaction/session. Pure C++20, undoable,
-// versioned, no dependency on a particular UI toolkit or game genre.
+// versioned, no dependency on a particular UI toolkit or games.
 #pragma once
 #include "HumanDNA.h"
 #include <functional>

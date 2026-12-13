@@ -68,7 +68,7 @@ struct PlayerAbilityState {
     uint32_t pendingAt = 0;            // activation delay: fires at this tick
     Vec3 pendingPoint{}; Entity pendingTarget = kNullEntity;
     uint32_t nextAuto = 0;
-    int8_t slot = -1;                  // loadout slot (BW skill slot; per-slot silence)
+    int8_t slot = -1;                  // loadout slot
 };
 
 // Who / where an effect payload is applied (see Effects.cpp).
@@ -129,10 +129,11 @@ struct GameState {
     std::vector<Entity> possessed;           // per player
     std::vector<std::vector<PlayerAbilityState>> playerAbilities; // [player][ability]
     uint32_t nextGroupId = 1;                // ids of groups of units sent together
+    uint32_t pathSeq = 0;                    // last asynchronous path request (Mobile::pathWait)
     // settlers economy
     std::vector<int32_t> roadComp;           // per cell: road network component (-1 none)
     bool roadsDirty = true;
-    // lanes (Mushroom Wars 2): every lane from a to b (offset lanes around the main spline), for the view
+    // lanes: every lane from a to b (offset lanes around the main spline), for the view
     std::vector<Lane> lanes;
     bool lanesDirty = true;
     uint32_t laneSignature = 0;              // garrisons/obstacles the lanes were built for

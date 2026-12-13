@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "id": "forma-modeling",
+  "owner": "modeling",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/forma-modeling-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-04-studio-forma.json",
+    "docs/devlog/media/2026-12-04-studio-forma/stand.png",
+    "docs/devlog/systems.json",
+    "docs/evidence/forma-inspector.png",
+    "docs/evidence/forma-main-sync-1210.json",
+    "docs/evidence/forma-main-sync-1210.log.txt",
+    "docs/evidence/forma-modeling-fresh-1204.json",
+    "docs/evidence/forma-modeling-fresh-1204.log.txt",
+    "docs/evidence/forma-modeling-live-1204.json",
+    "docs/evidence/forma-modeling-live-1204.log.txt",
+    "docs/evidence/forma-reopened.png",
+    "docs/features/forma-modeling.json",
+    "docs/modeling.md",
+    "examples/modeling/stand.forma",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "tests/modeling/forma_import.py",
+    "tests/modeling/stand.glb",
+    "tools/models/forma.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "External strict scene evaluation followed by native source and GLB output.",
+      "evidence": [
+        "tools/models/forma.py",
+        "docs/evidence/forma-main-sync-1210.log.txt"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Host adapter reuses AutoLOD accessors, Workspace history and the Modeling exporter.",
+      "evidence": [
+        "tools/models/forma.py"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Native modeling_create, modeling_edit and modeling_export called via aiverse_modeling.",
+      "evidence": [
+        "tools/models/forma.py",
+        "docs/evidence/forma-main-sync-1210.log.txt"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Updated the registered modeling workflow and verified the skill audit.",
+      "evidence": [
+        "skills/visuals/aiverse-modeling/SKILL.md",
+        "docs/agent-handoffs/forma-modeling-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Fresh registry lists all six tools. MCP reopened the imported source, undid a replacement and exported the original bytes.",
+      "evidence": [
+        "docs/agent-handoffs/forma-modeling-initial.md",
+        "docs/evidence/forma-main-sync-1210.log.txt"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Production React Modeling panel with a browser test bridge to native CLI saved revision 2. Desktop WKWebView interaction remains untested.",
+      "evidence": [
+        "docs/agent-handoffs/forma-modeling-initial.md",
+        "docs/evidence/forma-reopened.png"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Selected the post, changed its source material, undid the change and saved a second edit.",
+      "evidence": [
+        "docs/evidence/forma-inspector.png",
+        "docs/evidence/forma-reopened.png"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Native versioned model source, stale edit refusal and byte-identical GLB after undo.",
+      "evidence": [
+        "docs/evidence/forma-main-sync-1210.log.txt"
+      ]
+    },
+    "graphs": {
+      "status": "pass",
+      "note": "Existing geometry graph showed independent base and post mesh nodes. No new graph schema.",
+      "evidence": [
+        "docs/evidence/forma-inspector.png"
+      ]
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Offline subprocess only. No simulation or rendering hot path. Host limits documented. No throughput claim.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "macOS arm64 CLI and MCP tested. Windows and Linux tools not verified. Game targets unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/forma-modeling-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Pinned optional GPL Forma CLI invoked separately. No vendoring, linking or distribution.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/agent-handoffs/forma-modeling-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Both fixture and live import ran without a display.",
+      "evidence": [
+        "docs/evidence/forma-main-sync-1210.log.txt",
+        "docs/agent-handoffs/forma-modeling-initial.md"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Two-part millimetre example exercised via real Forma CLI.",
+      "evidence": [
+        "examples/modeling/stand.forma",
+        "docs/evidence/forma-main-sync-1210.log.txt"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Live Pipe regeneration, invalid input, stale revisions, MCP undo and offline CTest.",
+      "evidence": [
+        "docs/evidence/forma-main-sync-1210.log.txt",
+        "tests/modeling/forma_import.py"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Includes implementation and tested commits, limits and next step.",
+      "evidence": [
+        "docs/agent-handoffs/forma-modeling-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Setup, source retention, replacement and limitations documented.",
+      "evidence": [
+        "docs/modeling.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Host import workflow recorded with a CPU model capture. No new runtime visuals. Publication belongs to the integrator.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-04-studio-forma.json",
+        "docs/devlog/media/2026-12-04-studio-forma/stand.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ],
+    "mcp_tools": [
+      "modeling_list",
+      "modeling_create",
+      "modeling_get",
+      "modeling_edit",
+      "modeling_export",
+      "modeling_undo"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/forma-main-sync-1210.json"
+  ]
+}

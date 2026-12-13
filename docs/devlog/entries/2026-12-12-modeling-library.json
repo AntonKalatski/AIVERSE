@@ -1,0 +1,33 @@
+{
+  "id": "2026-12-12-modeling-library",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Библиотека моделирования: от формы до физики",
+  "summary": "Моделирование стало библиотекой движка: поля расстояний с мягкими булевыми операциями, операции над сеткой, детали, развёртка и LOD, сценарии на Lua, рабочее место в Studio, модель по описанию, коллизии и разрушение. Тяжёлые шаги считаются и на GPU.",
+  "body": [
+    "Ядро моделирования переехало из инструментов в библиотеку движка. Объём теперь описывается программой полей расстояний: точные примитивы, мягкое объединение, вычитание и пересечение, повторения и разреженные блоки до 512 ячеек. Поверхность извлекается тем же мешером, что и пещеры. Над готовой сеткой работают сварка, сглаживание, смещение шумом, толщина, упрощение и перестройка сетки.",
+    "Документ модели собирается из деталей: шесть встроенных деталей, свои детали документа, экземпляры с параметрами и материалами, узоры. Есть автоматическая развёртка UV, наборы материалов и цепочка LOD в экспорте GLB.",
+    "Модель можно написать сценарием на Lua в песочнице и отправить в запущенную игру на паузе через LivePatch. В Studio появилось рабочее место моделирования с выбором граней, гизмо перемещения, поворота и масштаба на InputFlow. Для генерации по тексту есть описание модели с предупреждениями о висящих и слишком мелких частях и девять примеров: стул, стол, лампа, ящик, бочка, книжный шкаф, ракета, кружка, тележка.",
+    "Из модели строятся формы коллизий и тела физики, а разрушение режет её на куски Вороного со связями между ними. Поля расстояний, извлечение поверхности, сглаживание и смещение имеют GPU-двойников для Vulkan, GLES и Metal."
+  ],
+  "status": "done",
+  "verified": "Linux: 15 тестов моделирования (поля, сетка, детали, сценарии, вид, примеры, физика с Box3D, MCP), GPU-двойники на lavapipe (Vulkan) и llvmpipe (GLES): отсчёты и сетка совпадают с CPU. Кадры примеров сняты CPU-рендером моделей движка.",
+  "limits": "Metal и Android ещё не проверены. Булевы операции над сетками ограничены примерно 250 гранями на выпуклый операнд.",
+  "branch": "claude/project-thread-c1zkqs",
+  "commit": null,
+  "media": [
+    {"src": "docs/devlog/media/2026-12-12-modeling-library/examples.png", "caption": "Девять примеров из сценариев на Lua, снятые CPU-рендером движка.", "captionEn": "Nine examples built from Lua scripts, captured with the engine's CPU renderer."}
+  ],
+  "links": [{"title": "Моделирование", "href": "docs/modeling.md"}],
+  "author": "studio",
+  "titleEn": "Modeling library: from shape to physics",
+  "summaryEn": "Modeling is now an engine library: signed distance fields with smooth booleans, mesh operations, parts, UV unwrap and LODs, Lua scripts, a Studio workbench, models from a description, collisions and fracture. The heavy steps also run on the GPU.",
+  "bodyEn": [
+    "The modeling core moved from the tools into an engine library. A volume is now a signed distance field program: exact primitives, smooth union, subtraction and intersection, repeats and sparse bricks up to 512 cells. The surface is extracted with the same mesher as caves. Weld, smooth, noise displacement, solidify, decimate and remesh work on the finished mesh.",
+    "A model document is built from parts: six built-in parts, the document's own parts, instances with parameters and materials, and patterns. UV unwrap, material presets and a LOD chain in GLB export are included.",
+    "A model can be written as a sandboxed Lua script and sent to a running game on pause through LivePatch. Studio has a modeling workbench with face picking and move, rotate and scale gizmos on InputFlow. For text-to-model work there is a model description that warns about floating and tiny parts, and nine examples: chair, table, lamp, crate, barrel, bookshelf, rocket, mug and cart.",
+    "A model gives collision shapes and physics bodies, and fracture cuts it into Voronoi pieces with bonds between them. Distance fields, surface extraction, smoothing and displacement have GPU twins for Vulkan, GLES and Metal."
+  ],
+  "verifiedEn": "Linux: 15 modeling tests (fields, mesh, parts, scripts, viewport, examples, physics with Box3D, MCP); GPU twins on lavapipe (Vulkan) and llvmpipe (GLES): samples and mesh match the CPU. Example frames were captured with the engine's CPU model renderer.",
+  "limitsEn": "Metal and Android are not checked yet. Mesh booleans are limited to about 250 faces per convex operand."
+}

@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "id": "walk-bodycam-bar",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/renderbench/Bench.h",
+    "apps/renderbench/RecipeCheck.h",
+    "apps/renderbench/WalkBar.h",
+    "apps/renderbench/WalkHost.h",
+    "apps/renderbench/WalkBodyCam.h",
+    "apps/renderbench/main.cpp",
+    "tests/render/WalkBodyCam.cpp",
+    "docs/renderbench-scene-reference.md",
+    "docs/renderbench-walk-web.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/walk-bodycam-bar.json",
+    "docs/agent-handoffs/walk-bodycam-bar-initial.md",
+    "docs/evidence/web-walk-iteration/walk-no-bar-still.png"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "WalkBodyCam.h and WalkHost hook; WalkBar hideWhenLocked; Bench reads walk.help, controlBar, hideBarWhenLocked, crosshair; ?still / --still.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation-only camera layer in the renderbench walk host; no simulation or ECS state; physics character unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "bench::WalkBodyCam configure/apply; --still option.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "A few trig calls per frame; not measured.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web checked; native walk not run here. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "None.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md recipe table.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New CTest walk_body_cam passes when compiled by hand; web capture checks in the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/walk-bodycam-bar-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md, docs/renderbench-scene-reference.md.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap target 4.1.0; capture docs/evidence/web-walk-iteration/walk-no-bar-still.png.",
+      "evidence": [
+        "docs/agent-handoffs/walk-bodycam-bar-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -30,7 +30,7 @@ const AbilityDef& GameCore::abilityFor(Simulation& sim, Entity e, int index) con
     World& w = sim.world();
     const AbilityDef& base = rules_.types[w.get<Unit>(e).type].abilities[size_t(index)];
     int level = 1;
-    if (auto* h = w.tryGet<Hero>(e)) level = rules_.heroes.skills ? std::max<int>(1, h->skill[index & 7]) : h->level;   // learned skill level (WC3)
+    if (auto* h = w.tryGet<Hero>(e)) level = rules_.heroes.skills ? std::max<int>(1, h->skill[index & 7]) : h->level;   // learned skill level
     if (level >= 2 && !base.levels.empty()) return base.levels[size_t(std::min<int>(level - 2, int(base.levels.size()) - 1))];
     return base;
 }
@@ -80,7 +80,7 @@ bool GameCore::filterOk(Simulation& sim, const TargetFilter& f, Entity e, uint8_
         uint32_t fl = statusFlags(sim, e);
         if ((fl & kStInvisible) && !(fl & kStRevealed) && !(rules_.mech.detection && detected(sim, e, owner))) return false;
     }
-    if (rules_.advancedEffects && !self && !t.structure && (statusFlags(sim, e) & kStSkillImmune)) return false;   // BW ignoreSkillUnitsFilter
+    if (rules_.advancedEffects && !self && !t.structure && (statusFlags(sim, e) & kStSkillImmune)) return false;   // ignoreSkillUnitsFilter
     if (!f.area.empty()) {
         int a = triggers_.findArea(f.area);
         if (a < 0 || !triggers_.areas[size_t(a)].contains(w.get<Transform>(e).pos)) return false;
@@ -105,7 +105,7 @@ std::vector<Entity> GameCore::effectTargets(Simulation& sim, const EffectDef& e,
     auto consider = [&](Entity c) {
         if (filterOk(sim, f, c, ctx.owner, ctx.caster) && (!f.route || routeFilterOk(sim, f.route, c, ctx))) out.push_back(c);
     };
-    // BW skill filters are ellipses: z distances count 1 / aspect (filter "aspect", default 1 = circle)
+    // skill filters are ellipses: z distances count 1 / aspect (filter "aspect", default 1 = circle)
     auto fdist = [&](Vec3 p) { if (f.aspect == kOne) return dist2D(p, center); Vec3 d = flat(p - center); d.z = d.z / f.aspect; return d.length(); };
     switch (f.shape) {
     case Shape::Target:
@@ -299,7 +299,7 @@ void GameCore::tickStatuses(Simulation& sim) {
             const StatusDef& d = rules_.statuses[in.def];
             // a tick that falls on the last tick still happens (duration 3, interval 1 = 3 ticks)
             bool broke = false;
-            if (d.endWhenEmpty && in.nextTick <= tick && in.nextTick <= in.until)   // BW Invulnerability upkeep: no unit left to pay
+            if (d.endWhenEmpty && in.nextTick <= tick && in.nextTick <= in.until)   // no unit left to pay
                 if (auto* g = w.tryGet<Garrison>(e); g && g->count < 1) { in.until = tick; broke = true; }
             if (!broke && in.nextTick <= tick && in.nextTick <= in.until && (d.tickAmount.raw != 0 || d.tickPayload >= 0 || d.garrisonPerSecond.raw != 0 || in.def == uint16_t(rules_.stLink))) {
                 in.nextTick = tick + std::max<uint32_t>(1, fxTicks(d.tickInterval, sim.tickRate()));
@@ -420,7 +420,7 @@ void GameCore::applyEffect(Simulation& sim, const EffectDef& e, int list, int in
                 if (t.size() > left) t.resize(left);
                 *used += int(t.size());
             }
-        if (e.targetChance < kOne) {   // per target (BW betrayal: each unit beyond the max dies with chanceToKill)
+        if (e.targetChance < kOne) {   // per target
             std::vector<Entity> kept;
             for (Entity h : t) if (sim.rng().unit() < e.targetChance) kept.push_back(h);
             t.swap(kept);
@@ -501,7 +501,7 @@ void GameCore::applyEffect(Simulation& sim, const EffectDef& e, int list, int in
         break;
     }
     case EffectKind::Status:
-        for (Entity h : targets())   // duration [min, max]: rolled per target (BW UnitsFreeze min / maxFreezeDuration)
+        for (Entity h : targets())   // duration [min, max]: rolled per target
             addStatus(sim, h, e.status, e.durationMax > e.duration ? e.duration + (e.durationMax - e.duration) * sim.rng().unit() : e.duration, ctx);
         break;
     case EffectKind::Dispel:
@@ -650,10 +650,10 @@ void GameCore::applyEffect(Simulation& sim, const EffectDef& e, int list, int in
         break;
     }
     case EffectKind::Cast: {
-        if (!e.delivery.offsets.empty() && list >= 0) {   // fixed points around the click, staggered (BW blizzard)
+        if (!e.delivery.offsets.empty() && list >= 0) {   // fixed points around the click, staggered
             std::vector<size_t> order(e.delivery.offsets.size());
             for (size_t i = 0; i < order.size(); ++i) order[i] = i;
-            if (e.delivery.shuffle)   // BW: pick a random remaining position each time
+            if (e.delivery.shuffle)   // pick a random remaining position each time
                 for (size_t i = 0; i + 1 < order.size(); ++i) std::swap(order[i], order[i + sim.rng().below(uint32_t(order.size() - i))]);
             const size_t shots = e.delivery.shots > 0 ? size_t(e.delivery.shots) : order.size();
             for (size_t k = 0; k < shots; ++k) {
@@ -738,7 +738,7 @@ void GameCore::tickAreas(Simulation& sim) {
             case AreaMotion::Orbit: areaOrbit(sim, a); break;   // skill objects (tornado)
             default: break;
             }
-            if (e.delivery.grow.raw > 0)   // BW units filter: range = inRange + rangeVelocity * time
+            if (e.delivery.grow.raw > 0)   // units filter: range = inRange + rangeVelocity * time
                 ar.radius = e.radius + e.delivery.grow * int64_t(tick - ar.fireAt) / int64_t(sim.tickRate());
         }
         EffectCtx ctx;
@@ -751,7 +751,7 @@ void GameCore::tickAreas(Simulation& sim) {
                 gs.hash.query(tr.pos, ar.radius + kOne, [&](Entity c) {
                     if (!w.has<Unit>(c)) return;
                     Vec3 dd = flat(w.get<Transform>(c).pos - tr.pos);
-                    if (e.filter.aspect != kOne) dd.z = dd.z / e.filter.aspect;   // BW ellipses
+                    if (e.filter.aspect != kOne) dd.z = dd.z / e.filter.aspect;   // ellipses
                     if (dd.length() > ar.radius) return;
                     if (std::find(ar.touched.begin(), ar.touched.end(), c.packed()) != ar.touched.end()) return;
                     if (filterOk(sim, e.filter, c, owner, ar.caster)) touch.push_back(c);

@@ -1,6 +1,6 @@
 // NEREID — optional deterministic wake motion metadata.
 // Separate persisted component: preserves v1 WaterInteractionOutput schema.
-// Renderer/SpectraFX consume snapshots; no genre or physics integration.
+// Renderer/SpectraFX consume snapshots; no game-specific or physics integration.
 #pragma once
 #include "NereidWater.h"
 

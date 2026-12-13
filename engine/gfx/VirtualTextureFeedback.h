@@ -1,7 +1,7 @@
 // AIVERSE virtual texture feedback color-buffer contract.
 // A separate app shader writes lossless packed IDs into an RGBA8 UNORM
 // offscreen target; Device::readTextureAsync returns the pixels later.
-// CPU-only decoding is genre-independent and never calls gfx::Device.
+// CPU-only decoding is game-independent and never calls gfx::Device.
 #pragma once
 
 #include "VirtualTexturePrefetch.h"
@@ -330,7 +330,7 @@ inline float4 aiverse_encode_feedback(int4 page) {
 // Production-ready fragment source assembly for the generic feedback pass.
 // Callers provide a vertex shader that outputs vVirtualUV at location 0,
 // and bind the uniforms below with their existing material binding path.
-// The fragment shader is deliberately standalone and contains no genre,
+// The fragment shader is deliberately standalone and contains no game-specific,
 // terrain, camera or ECS dependency. It computes derivatives before any
 // conditional page rejection. Render with depth testing matching the
 // camera visibility pass, opaque blending and linear RGBA8 output.

@@ -1,7 +1,7 @@
-// Ordered, genre-independent impact dispatch over ECS entity identities.
+// Ordered, game-independent impact dispatch over ECS entity identities.
 // A motion system (kinematic, ballistic or hitscan) decides WHEN a hit occurs;
 // the game's damage policy decides HOW armor, shields and effects are applied.
-// No physics world or genre-specific Unit/Actor representation is required.
+// No physics world or game-specific Unit/Actor representation is required.
 #pragma once
 #include "engine/mechanics/Namespace.h"
 #include "engine/sim/Simulation.h"
@@ -28,7 +28,7 @@ struct OrderedProjectileImpact {
 //
 // Deliberately resolves direct damage, on-hit staging, then area candidates
 // for EACH projectile in the caller's ECS traversal order. Do not batch all
-// direct hits before all area hits: doing so changes legacy RTS callbacks,
+// direct hits before all area hits: doing so changes legacy unit callbacks,
 // status/shield absorption, and same-tick damage ordering.
 template<class DirectHit,class AfterDirect,class QueryArea,
          class CanSplash,class SplashHit>

@@ -12,6 +12,7 @@
 #include "../../render/Model.h"
 #include "../../render/NativePresentationRetirement.h"
 #include "../../render/Renderer3D.h"
+#include "engine/render/SunShadowSurfaceSource.h"
 #include "GameWater.h"
 
 namespace aiverse::game {
@@ -42,6 +43,10 @@ public:
         float waterY,int w,int h,bool forceGround=false);
     void drawCandidate(const std::shared_ptr<PreparedRebuild>&,render::Renderer3D&);
     void drawPrepared(render::Renderer3D&);
+    // Preflight exact committed or pending opaque surface. No draw or
+    // publication here. The next committed draw consumes the receipt.
+    bool appendSunVsmBounds(render::SunVsmEnvelopeBuilder&,const render::Renderer3D&,
+        const std::shared_ptr<PreparedRebuild>& candidate={})const;
     void commitRebuild(std::shared_ptr<PreparedRebuild> candidate) noexcept;
     bool active() const { return !net_.empty(); }
     const water::ShoreTypes& types() const { return types_; }
@@ -77,6 +82,10 @@ private:
 
     gfx::Device* dev_ = nullptr;
     uint64_t stateRevision_=1; // invalidates unpublished multi-owner frame leases
+    bool sunVsmBuildComplete_=false;
+    mutable std::optional<render::SunVsmSurfaceReceipt> sunVsmReceipt_;
+    bool captureSunVsmSurface(render::SunVsmSurfaceReceipt&,const render::Renderer3D&,
+        uint64_t expectedRevision)const;
     // GPU kit uploads may throw before images_ receives ownership. Preserve
     // this unpublished kit for an idle-gated shutdown or recovery retry.
     std::unique_ptr<render::Model> buildingKit_;

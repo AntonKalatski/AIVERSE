@@ -28,9 +28,9 @@ User-reported revision-stamped full Metal focused acceptance PASS at e5f88fa272f
 
 ## Targeted Mac run
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-macro-stage18
+cd $BUILD_VOLUME/AIVERSE-macro-stage18
 git pull --ff-only origin feature/macro-microgeometry-20261130
-BUILD=/Volumes/KINGSTON/AIVERSE-builds/macro-stage18
+BUILD=$BUILD_VOLUME/AIVERSE-builds/macro-stage18
 cmake -S . -B "$BUILD" -DAIVERSE_MACRO_GPU_TESTS=ON
 cmake --build "$BUILD" --config Release --parallel 8 --target aiverse_macro_material_tests aiverse_macro_renderer_materials_metal
 ctest --test-dir "$BUILD" -C Release -R '^(macro_material|macro_renderer_materials(_pooled)?_metal)$' -V --output-on-failure --no-tests=error

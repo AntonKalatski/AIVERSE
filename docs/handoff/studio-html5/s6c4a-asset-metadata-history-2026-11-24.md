@@ -15,4 +15,4 @@ Metadata only, not asset payload identity checks beyond GUID/path/importer and e
 S6c.4b — audited internal move plans with reversible source/destination asset + sidecar and affected reference documents, exact file identities and no-overwrite conflict checks. Reuse existing transfer/journal/material owners; support only proven safe move subsets first. Then S6c.4c import/replace/deletion semantics and S6c.5 durable recovery. Preserve genre independence.
 
 ## Verification
-Remote commits read back. Added test sources, not executed. C++ build, native catalog/session tests, web typecheck/build/test:web, fault injection, Windows/macOS filesystem behavior, WKWebView screenshots and Mac/KINGSTON acceptance not run. No main merge.
+Remote commits read back. Added test sources, not executed. C++ build, native catalog/session tests, web typecheck/build/test:web, fault injection, Windows/macOS filesystem behavior, WKWebView screenshots and Mac/BUILD_VOLUME acceptance not run. No main merge.

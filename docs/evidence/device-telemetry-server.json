@@ -1,0 +1,10 @@
+{
+  "sha": "91bdf461668ca2dadf22f9f74106107045ef28a5",
+  "argv": [
+    "python3",
+    "tests/telemetry_server_test.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/device-telemetry-server.log.txt",
+  "sha256": "bfa3bf8a1e6b2fef62f363f2bcc5572d4c7df09fab8973ab943635a1d6083e07"
+}

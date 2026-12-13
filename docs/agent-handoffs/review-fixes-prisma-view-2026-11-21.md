@@ -71,7 +71,7 @@ Details:
 No new test files; nothing to register (all regression checks were added to already registered tests).
 
 ## Next step
-Integrator: merge, full build + CTest on KINGSTON (watch view_*, motionweave_*, deferred_loading, the core road
+Integrator: merge, full build + CTest on BUILD_VOLUME (watch view_*, motionweave_*, deferred_loading, the core road
 tests in tests/tests.cpp). Follow-ups: revision counters for MapGrid/GameScene to drop capture-mode fingerprints (#3);
 shader-graph revision for the composite key (#8); prop borrowing in GameShoreView (#6); pre-existing
 motionweave_backend_phase_transfer failure.

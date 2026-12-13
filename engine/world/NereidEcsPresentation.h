@@ -1,5 +1,5 @@
 // Read-only ECS -> NEREID presentation bridge. No ECS mutation or
-// genre-specific state; the caller chooses when to publish the snapshot.
+// game-specific state; the caller chooses when to publish the snapshot.
 #pragma once
 #include "engine/world/NereidWaterScene.h"
 #include "engine/world/nereid/NereidWaterSystems.h"

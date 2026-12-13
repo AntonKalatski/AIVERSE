@@ -1,5 +1,5 @@
 // Native-project model provider: read, own, upload and retire ordinary
-// authored model files without RTS/FPS/editor classes. GPU publication and
+// authored model files without game-module/editor classes. GPU publication and
 // retirement are always performed on the device owner thread.
 #pragma once
 #include "Model.h"

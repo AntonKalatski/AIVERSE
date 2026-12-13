@@ -1,5 +1,5 @@
 #!/bin/bash
-# AIVERSE museum: build renderbench (+ walking) and the TerraWeave exporter on KINGSTON, export the
+# AIVERSE museum: build renderbench (+ walking) and the TerraWeave exporter on the build volume, export the
 # atrium tree and grass, render every camera with Metal, then open the museum to walk around.
 #   ./run.command          build if needed, then walk
 #   ./run.command walk     only walk        ./run.command stills   only stills
@@ -14,10 +14,10 @@ MODE="${1:-walk}"
 [ $# -eq 0 ] && [ -f "$HERE/.mode" ] && MODE="$(cat "$HERE/.mode")"
 
 K=""
-for v in "/Volumes/KINGSTON" "/Volumes/KINGSTON 1"; do
-  if [ -d "$v" ] && [ -w "$v" ]; then K="$v"; break; fi
-done
-if [ -z "$K" ]; then echo "KINGSTON is not mounted or not writable - stopping (no internal-disk fallback)."; read -r -p "Enter to close"; exit 1; fi
+. "$SRC/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+v="$(aiverse_build_volume || true)"
+if [ -n "$v" ] && [ -d "$v" ] && [ -w "$v" ]; then K="$v"; fi
+if [ -z "$K" ]; then echo "The build volume is not mounted or not writable (set BUILD_VOLUME) - stopping (no internal-disk fallback)."; read -r -p "Enter to close"; exit 1; fi
 OUT="$K/AIVERSE-builds/material-showcase"
 BUILD="$OUT/renderbench-release"
 # One build tree per source checkout: a tree configured from another worktree would "build" that other
@@ -28,7 +28,7 @@ fi
 CAP="$OUT/museum-captures"
 mkdir -p "$OUT" "$CAP" "$OUT/tmp"
 export TMPDIR="$OUT/tmp"
-# Python for the generators: the system python3 when it has numpy and Pillow, else a venv on KINGSTON.
+# Python for the generators: the system python3 when it has numpy and Pillow, else a venv on the build volume.
 PY=python3
 if ! python3 -c "import numpy, PIL" >/dev/null 2>&1; then
   VENV="$OUT/pyenv"
@@ -42,7 +42,7 @@ if [ "$(git -C "$SRC" config --get core.sparseCheckout)" = true ]; then git -C "
 echo "=== $(date) source $(git -C "$SRC" rev-parse --short HEAD) mode $MODE"
 
 # Local MetaHuman exports for hall 6 (VIVID gallery; gitignored, never committed): Studio's package step
-# (pinned companion source maps fetched from metahuman-to-glb, SHA-256 checked; baked into the KINGSTON
+# (pinned companion source maps fetched from metahuman-to-glb, SHA-256 checked; baked into the build-volume
 # build folder); the generator reads $AIVERSE_MUSEUM_METAHUMANS/index.json. Without them (or without node)
 # the gallery uses VIVID's procedural humans and says so.
 MH_IN="$HERE/assets-incoming/metahumans"; MH_OUT="$OUT/metahumans"
@@ -51,14 +51,14 @@ if [ -d "$MH_IN" ]; then
     || echo "MetaHumans not prepared: the VIVID gallery uses procedural humans"
 fi
 export AIVERSE_MUSEUM_METAHUMANS="$MH_OUT"
-# Captured walks for the hall 6 walkers (CMU mocap, BVH; downloaded into the KINGSTON build folder, never
+# Captured walks for the hall 6 walkers (CMU mocap, BVH; downloaded into the build-volume build folder, never
 # committed). Without them the walkers use MotionWeave's generated walk.
 "$PY" "$SRC/tools/renderbench/museum_mocap.py" "$OUT/mocap" || echo "mocap not prepared: generated walk"
 export AIVERSE_MUSEUM_MOCAP="$OUT/mocap"
 # Hall 6 weapons (Sketchfab, CC BY 4.0; gitignored, never committed). The scene carries them in scene/weapons,
 # the same layout as the Windows package (museum_assets.py). Source, first complete one wins:
-# $AIVERSE_MUSEUM_WEAPONS_SOURCE, this checkout's assets-incoming, any other worktree's, the KINGSTON copy
-# of an earlier run. The KINGSTON copy is what scene/weapons links to, so any worktree / queue checkout finds it.
+# $AIVERSE_MUSEUM_WEAPONS_SOURCE, this checkout's assets-incoming, any other worktree's, the build-volume copy
+# of an earlier run. The build-volume copy is what scene/weapons links to, so any worktree / queue checkout finds it.
 WEAPON_FILES=(fps_pistol_animations.glb t77_handgun.glb akm.glb)
 has_weapons() { [ -n "$1" ] || return 1; for f in "${WEAPON_FILES[@]}"; do [ -s "$1/$f" ] || return 1; done; }
 WSRC=""

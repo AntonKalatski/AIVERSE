@@ -4,7 +4,7 @@
 
 ## Goal and local reproduction
 
-Owner builds AIVERSE Editor on Apple Silicon/macOS at `~/Projects/AIVERSE`. A separate GTA project is at `/Volumes/KINGSTON/GTA2`, but **the measured scene and draw-call diagnostic are inside AIVERSE Editor**; do not redirect this investigation to the GTA executable.
+Owner builds AIVERSE Editor on Apple Silicon/macOS at `~/Projects/AIVERSE`. A separate GTA project is at `$BUILD_VOLUME/GTA2`, but **the measured scene and draw-call diagnostic are inside AIVERSE Editor**; do not redirect this investigation to the GTA executable.
 
 ```sh
 cd ~/Projects/AIVERSE
@@ -502,10 +502,10 @@ baked-GI eligibility checks remain. Ordinary PBR/graph sampler ABI unchanged.
 All experimental ICB flags stay OFF by default. No performance claim or general
 Metal ICB production acceptance implied by this lighting fixture.
 
-Actual validation on KINGSTON:
+Actual validation on BUILD_VOLUME:
 - Debug aiverse_hdr_scene/gl built PASS (initial test used wrong ModelDraw field
   transform; corrected to world).
-- run-tests --no-build --build-dir <KINGSTON>/lighting-completion-20261120/build
+- run-tests --no-build --build-dir <BUILD_VOLUME>/lighting-completion-20261120/build
   --filter '^lighting_(icb.*|dynamic_gi_gpu|dynamic_gi_gl|compute_gi_gpu|graph_gi_gpu|graph_gi_gl|terrain_gi_gpu|terrain_gi_gl|luma_gpu)$':
   10/10 PASS, report20261120-154538-96530.
 - Both new ICB tests assert actual gpuEncodedSubmissions>0 and commands>=2,

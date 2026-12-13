@@ -111,7 +111,7 @@ rt/reflections:
 
 ## How to run on the Mac M3
 
-1. `git fetch && git checkout integration/rt-20261129`, KINGSTON mounted.
+1. `git fetch && git checkout integration/rt-20261129`, BUILD_VOLUME mounted.
 2. Museum with RT (off by default): `AIVERSE_MUSEUM_RT=1 python3 tools/renderbench/museum_showcase.py <scene dir>`.
    Use the `<scene dir>` that `demos/museum/run.command` uses (it prints it); `--rt` as the second argument works too.
    Then `demos/museum/run.command stills` or `walk`. run.command regenerates the scene only when the generator is
@@ -119,7 +119,7 @@ rt/reflections:
    generator again without the variable.
    Without regeneration, on any museum scene:
    `RT_PROFILE=full RT_CAMERA=3 tools/renderbench/rt_reflections.command <scene dir>/scene.json`.
-   This gives off / ssr / hybrid / full for camera 3 (Hall4-Glass) in `/Volumes/KINGSTON/AIVERSE-builds/rt-reflections/captures`.
+   This gives off / ssr / hybrid / full for camera 3 (Hall4-Glass) in `$BUILD_VOLUME/AIVERSE-builds/rt-reflections/captures`.
 3. Built-in RT scene: `tools/renderbench/rt_reflections.command`. Live window:
    `RT_PREVIEW=30 RT_PROFILE=full tools/renderbench/rt_reflections.command <scene.json> hybrid`.
 4. In the log, expect `[gfx] Metal ray tracing: Apple M3 ... (hardware, Apple9+)` and `rtReflections.traced: true`

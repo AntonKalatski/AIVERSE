@@ -1,0 +1,43 @@
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+  modeling field legacy booleans: 65231 nodes within tolerance
+  modeling field exact primitives + smooth: 65231 nodes within tolerance
+  modeling field frames: 65231 nodes within tolerance
+  modeling field density + mesh + noise: 65231 nodes within tolerance
+  modeling volume mesh dense 48 smooth key (0,0,0): 117649 samples bit-identical, 17980 triangles, position error 0 cells (0 ties), normal error 0; whole GPU volume area error 0
+  modeling volume mesh dense 64 frames key (0,0,0): 274625 samples bit-identical, 44012 triangles, position error 0 cells (5 ties), normal error 0; whole GPU volume area error 0
+  modeling volume mesh dense 40 density+mesh+noise key (0,0,0): 68921 samples bit-identical, 296905 triangles, position error 0 cells (186 ties), normal error 0; whole GPU volume area error 1.76322e-06
+  modeling volume mesh brick (2,3,2) of 96 key (1,1,3): 4913 samples bit-identical, 1544 triangles, position error 0 cells (0 ties), normal error 0; whole GPU volume area error 0
+  modeling volume mesh brick (3,4,4) of 128 key (3,4,4): 4913 samples bit-identical, 1472 triangles, position error 0 cells (0 ties), normal error 0; whole GPU volume area error 0
+COMPUTE GPU modeling volume mesh PASS
+  modeling mesh displace noise: 6050 vertices, max error 0
+  modeling mesh displace 1 octave: 6050 vertices, max error 0
+  modeling mesh solidify offset: 6050 vertices, max error 0
+  modeling mesh Taubin smooth: 6050 vertices, max error 0
+COMPUTE GPU modeling mesh ops PASS
+COMPUTE GPU modeling field parity PASS (260924 nodes, max error 1.22096e-06)
+  modeling view raster: 1314 triangles, 18989 covered pixels, 0 edge ids differ, depth error 0
+  modeling silhouette match: classify x3 and compare (3383 both, 1778 model only, 3489 picture only) bit-identical
+  modeling outline rings: 64 vertices x 9 rings, position error 0, normal error 0
+COMPUTE GPU modeling image/text PASS
+COMPUTE GPU twins PASS
+  modeling field legacy booleans: 65231 nodes within tolerance
+  modeling field exact primitives + smooth: 65231 nodes within tolerance
+  modeling field frames: 65231 nodes within tolerance
+  modeling field density + mesh + noise: 65231 nodes within tolerance
+  modeling volume mesh dense 48 smooth key (0,0,0): 117649 samples bit-identical, 17980 triangles, position error 0 cells (0 ties), normal error 0; whole GPU volume area error 0
+  modeling volume mesh dense 64 frames key (0,0,0): 274625 samples bit-identical, 44012 triangles, position error 0 cells (5 ties), normal error 0; whole GPU volume area error 0
+  modeling volume mesh dense 40 density+mesh+noise key (0,0,0): 68921 samples bit-identical, 296905 triangles, position error 0 cells (186 ties), normal error 0; whole GPU volume area error 1.76322e-06
+  modeling volume mesh brick (2,3,2) of 96 key (1,1,3): 4913 samples bit-identical, 1544 triangles, position error 0 cells (0 ties), normal error 0; whole GPU volume area error 0
+  modeling volume mesh brick (3,4,4) of 128 key (3,4,4): 4913 samples bit-identical, 1472 triangles, position error 0 cells (0 ties), normal error 0; whole GPU volume area error 0
+COMPUTE GPU modeling volume mesh PASS
+  modeling mesh displace noise: 6050 vertices, max error 0
+  modeling mesh displace 1 octave: 6050 vertices, max error 0
+  modeling mesh solidify offset: 6050 vertices, max error 0
+  modeling mesh Taubin smooth: 6050 vertices, max error 0
+COMPUTE GPU modeling mesh ops PASS
+COMPUTE GPU modeling field parity PASS (260924 nodes, max error 1.22096e-06)
+  modeling view raster: 1314 triangles, 18989 covered pixels, 0 edge ids differ, depth error 0
+  modeling silhouette match: classify x3 and compare (3383 both, 1778 model only, 3489 picture only) bit-identical
+  modeling outline rings: 64 vertices x 9 rings, position error 0, normal error 0
+COMPUTE GPU modeling image/text PASS
+COMPUTE GPU twins PASS

@@ -1,0 +1,10 @@
+{
+  "sha": "d0f62956a16ac0bcf92219a6ec36633ee6199940",
+  "argv": [
+    "/tmp/bn/aiverse_neural_motion_test",
+    "tests/neural/fixtures"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/neural-inference-n5-motion.log.txt",
+  "sha256": "787d4d9e2bb545581575b7fe880b7184a93a3ec5f05e75c8208d8bf5581c49fd"
+}

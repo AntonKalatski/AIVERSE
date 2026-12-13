@@ -1,0 +1,10 @@
+{
+  "sha": "8dcaec1caa2241df995bf04d4bd7f07e48ac2dab",
+  "argv": [
+    "python3",
+    "tools/layers/check_layers.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/agent-playtest-guards-2026-12-12.log.txt",
+  "sha256": "ed012e91eaf97a0bfc2d2b271efd42c1f3c9c70df784a4b91a4a6c0d304bff33"
+}

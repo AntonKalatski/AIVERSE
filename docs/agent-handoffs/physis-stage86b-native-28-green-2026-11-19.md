@@ -28,7 +28,7 @@ PASS: all selected test stages
 ```
 
 Report directory:
-`/Users/aleksandrfeer/Projects/AIVERSE-physis-suite/build/physis-fracture-full/test-reports/20261119-155302-73163`.
+`$HOME/Projects/AIVERSE-physis-suite/build/physis-fracture-full/test-reports/20261119-155302-73163`.
 
 All 28 named CTests were observed as Passed:
 

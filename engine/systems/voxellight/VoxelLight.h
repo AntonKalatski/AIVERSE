@@ -1,5 +1,5 @@
 #pragma once
-// voxel-light: Minecraft-style sky and block light (0..15 each) in VoxelChunk::light, by breadth-first flood fill.
+// voxel-light: sky and block light (0..15 each) in VoxelChunk::light, by breadth-first flood fill.
 // Sky light enters at full strength from the top of the world (or from the top of the highest resident chunk of a
 // column when the chunk above is not resident: stream whole columns), falls straight down through opacity-0 blocks
 // without loss and spreads sideways losing max(1, opacity) per block. Block light starts at emission and loses the

@@ -1973,7 +1973,7 @@ rejection is not an acceptable steady-state fallback. Preserve this
 guard, legacy ICB execution checks and serial native GPU tests.
 The final verifier requires an absolute `--build-root`, supports
 `--expected-ref` (default HEAD), and builds Debug. On the owner's machine
-all builds, logs, module cache and temporary fixtures belong on KINGSTON.
+all builds, logs, module cache and temporary fixtures belong on BUILD_VOLUME.
 Focused CI triggers for main as well as the historical feature branch.
 
 ## Custom texture compute (Stage 38BF, source implementation)
@@ -2050,3 +2050,5 @@ Material fragment `sampleRadiance(uv)` / `sampleRadianceLod(uv,lod)` nodes accep
 
 ### Final HDR and compression exports (38CE/CF)
 GPU BC1/3/4/5 now optionally builds all mip levels with ordered GPU box reduction and per-mip block encoding into one buffer; only compressed blocks read back, validated per level. `gpuBcMipmaps:true` enables full chain. CPU and GPU graph outputs can also export ASTC 4x4/6x6 KTX2 via existing `astcenc` and BC7 DDS / unsigned or signed BC6H via explicit trusted `AIVERSE_COMPRESSONATOR` absolute executable. External codecs run without shell expansion and with per-process timeout; result container dimensions, format, color metadata and mip count are validated before publication. BC6H has no alpha; nonopaque sources are rejected, unsigned rejects negatives. BC6H library variants preserve linear provenance; hardware support required. Full native and web acceptance script `tools/texture-graph-hdr-final-mac.sh`, real Metal/Vulkan validation and external executable availability are release gates.
+
+GPU BC twin on every backend: `GpuBcEncoder` in `engine/render/TextureBcGpu.h` runs `encodeLevel` (BC1/BC3/BC4/BC5, any w x h up to 1024) and `nextMip` on Vulkan, GLES 3.1 and Metal through the shared compute kernel scaffolding. Pack pixels with `gpuBcPackPixels`, call `encode` / `downsample` inside a GPU frame. Blocks are bit-identical to the CPU encoder (same `kGpuBcFunctions` as the texture graph's `gpuBcSource`); mips filter in float with pow and are tolerance-verified (`GPU-TWIN: exempt — baked texture output`). Tests `compute_gpu_vulkan`, `compute_gpu_gles`, `compute_gpu_metal`; see docs/compute-gpu.md.

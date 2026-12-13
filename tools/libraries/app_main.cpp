@@ -5,7 +5,6 @@
 #include <aiverselib/app/Performance.h>
 #include <aiverselib/app/Planner.h>
 #include <aiverselib/app/Scenario.h>
-#include <aiverselib/app/Genre.h>
 #include <aiverselib/app/Screens.h>
 #include <aiverselib/app/Theme.h>
 #include <charconv>
@@ -34,7 +33,7 @@ std::vector<std::uint64_t> samples(const Json& j){std::vector<std::uint64_t> out
 std::uint32_t version(const Json& j){auto v=positive(j);if(v>UINT32_MAX)throw std::runtime_error("version out of range");return static_cast<std::uint32_t>(v);}
 }
 int main(int argc,char** argv){
-    if(argc!=3){std::cerr<<"usage: aiverse_app_tools balance|performance|plan|content|scenario|genre|screens|curve input.json\n";return 2;}
+    if(argc!=3){std::cerr<<"usage: aiverse_app_tools balance|performance|plan|content|scenario|screens|curve input.json\n";return 2;}
     try {
         auto input=Json::parseFile(argv[2]);std::string command=argv[1];auto out=Json::object();bool ok=true;
         if(command=="balance"){
@@ -87,12 +86,6 @@ int main(int argc,char** argv){
             }
             if(points.empty())throw std::runtime_error("empty curve");
             out.set("values",std::move(values));
-        }else if(command=="genre"){
-            object(input,{"genre"});auto genre=parseGenre(string(input["genre"]));
-            if(!genre)throw std::runtime_error("unknown genre");
-            auto kit=genreKit(*genre);out.set("packages",stringArray(kit.packages));out.set("acceptance",stringArray(kit.acceptance));
-            out.set("id",Json::string(kit.id));out.set("family",Json::string(kit.family));
-            out.set("integration",stringArray(kit.integration));out.set("coverage",Json::string("recipe"));
         }else if(command=="screens"){
             object(input,{"id","titleKey","rows","translations"});Screen screen;screen.id=string(input["id"]);screen.titleKey=string(input["titleKey"]);
             for(const auto& j:array(input["rows"])){object(j,{"id","labelKey","value","action","reasonKey","enabled"});if(j["enabled"].type()!=Json::Type::Bool||!j["value"].isString()||!j["action"].isString()||!j["reasonKey"].isString())throw std::runtime_error("invalid row fields");screen.rows.push_back({string(j["id"]),string(j["labelKey"]),j["value"].str(),j["action"].str(),j["reasonKey"].str(),j["enabled"].boolean()});}

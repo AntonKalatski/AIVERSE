@@ -1,4 +1,4 @@
-// Genre-independent value-only telemetry storage. Owner thread publishes after commit.
+// Game-independent value-only telemetry storage. Owner thread publishes after commit.
 #pragma once
 #include "engine/data/Json.h"
 #include <deque>

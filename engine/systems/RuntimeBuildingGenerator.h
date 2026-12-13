@@ -1,7 +1,7 @@
 #pragma once
 // Build-time-independent procedural building generation. The same CPU code
 // runs in native game clients, dedicated runtimes, mobile and Web builds.
-// No Studio/editor, disk, Metal/Vulkan/GL or gameplay-genre dependency.
+// No Studio/editor, disk, Metal/Vulkan/GL or game-specific dependency.
 // Register a bundled style JSON at load, call generate() per seed/size, then
 // hand mesh/collision/gates to the game's presentation and physics owners.
 //
@@ -27,7 +27,7 @@ struct RuntimeBuildingRequest {
     StructureSize size{};                 // metres; all-zero = authored style size
     Vec3 origin{};                        // position of visible minimum corner
     uint32_t yaw=0;                       // quarter turns: 0,1,2,3
-    // New genre-free functionality. When composed, 'function' is not needed.
+    // New game-independent functionality. When composed, 'function' is not needed.
     bool composeFeatures=false;
     std::vector<BuildingFeature> features;
     FunctionalRoofProfile roofProfile=FunctionalRoofProfile::Flat;
@@ -208,7 +208,7 @@ public:
 
 // A recipe has no required role and can be reused with any registered
     // architectural style. Mesh/colliders and semantic anchors share the
-    // same shape features, independent of appearance and genre.
+    // same shape features, independent of appearance and game.
     RuntimeBuildingResult generateRecipe(const std::string& styleId,
                                          const FunctionalBuildingRecipe& recipe,
                                          Vec3 origin={},uint32_t yaw=0,bool visualLods=false) const {

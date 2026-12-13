@@ -1,3 +1,4 @@
+#include "engine/gfx/MetalShaderSource.h"
 #include "UiInternal.h"
 
 #include <RmlUi/Core/FileInterface.h>
@@ -38,7 +39,7 @@ void main() {
     o_color = c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
 }
 )";
-const char* kMSL = R"(
+const char* kMSL = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 { float4x4 mvp; float4 tr; };
@@ -51,7 +52,7 @@ fragment float4 fs_main(VOut in [[stage_in]], texture2d<float> tex0 [[texture(0)
     float4 c = in.col * tex0.sample(s0, in.uv);
     return c.a > 0.0 ? float4(c.rgb / c.a, c.a) : float4(0.0);
 }
-)";
+)");
 
 // Linear blending (UiLayer::setLinearBlending): output premultiplied LINEAR colour into an sRGB layer
 // (BlendMode::Premultiplied; the GPU blends in linear). Vertex colours are decoded per vertex (as Unity's
@@ -89,7 +90,7 @@ void main() {
     o_color = v_col * t;
 }
 )";
-const char* kLinMSL = R"(
+const char* kLinMSL = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 { float4x4 mvp; float4 tr; };
@@ -112,7 +113,7 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], text
     }
     return in.col * t;
 }
-)";
+)");
 
 void mul(const float* a, const float* b, float* out) { // column-major a * b
     for (int c = 0; c < 4; ++c)
@@ -213,7 +214,7 @@ void UiRenderer::beginFrame(int fbW, int fbH) {
     hasTransform_ = false;
     ++frame_;
     draws_ = 0;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     if(markupCoverage_) {
         markupCoverage_->recorded=fbW>0&&fbH>0&&markupCoverage_->frame.width==std::uint32_t(fbW)&&
             markupCoverage_->frame.height==std::uint32_t(fbH)&&markupCoverage_->frame.serial==dev_->frameSerial();
@@ -291,7 +292,7 @@ void UiRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vector2
     u.tr[2] = linear_ && decode ? 1.0f : 0.0f;
     u.tr[3] = texture && texture <= texs_.size() && texs_[texture-1].flipY ? 1.f : 0.f;
     ++draws_;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     if(markupCoverage_&&markupCoverage_->recorded) {
         // Match shader's float addition before expanding raster bounds.
         markupCoverage_->add(g.lo[0]+translation.x,g.lo[1]+translation.y,

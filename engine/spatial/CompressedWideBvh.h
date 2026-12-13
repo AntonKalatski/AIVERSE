@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuPlocTypes.h"
 #include "GpuRayQuery.h"
 #include <bit>
@@ -375,7 +376,7 @@ inline constexpr char kBody[]=R"S(
 inline std::string source(bool metal){
     std::string s;
     if(metal){
-        s=R"S(#include <metal_stdlib>
+        s=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define uvec2 uint2
 #define uvec4 uint4
@@ -390,7 +391,7 @@ struct Box { float4 lo,hi; };
 struct Entry { Box bounds; uint4 info; };
 struct Ray { float4 origin,dir; };
 struct Params { uint4 info; };
-)S";
+)S");
         s+=gpu_ray_detail::kSlab;s+=kChildBox;
         s+="kernel void cs_main(device const uint* cw [[buffer(0)]],device const Entry* entries [[buffer(1)]],device const Ray* rays [[buffer(2)]],device uint2* hits [[buffer(3)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){\n";
     }else{

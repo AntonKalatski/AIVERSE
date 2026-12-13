@@ -3,7 +3,7 @@
   "argv": [
     "/usr/bin/time",
     "-l",
-    "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests",
+    "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests",
     "fx_motion_finished_without_rendered_entity"
   ],
   "exit_code": 0,

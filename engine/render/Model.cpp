@@ -1,10 +1,12 @@
 #include "engine/render/StaticImpostorLod.h"
 #include "engine/render/WindRigModel.h"
 #include "ModelTextureCache.h"
+#include "engine/pack/ProtectedKey.h"
 #include "ModelVertexPlanes.h"
 #include "AlphaCoverageMips.h"
 #include <filesystem>
 #include "Model.h"
+#include "SunShadowSkinSource.h"
 #include "MacroSurfaceRayPlanarModel.h"
 #include "ExrTexture.h"
 #include "DdsTexture.h"
@@ -1003,6 +1005,8 @@ void ModelTextureCache::upload(gfx::Device& dev, Image& image) {
                 gpu_.erase(it);
                 return;
             }
+            // Protected build: zero the cache owner's plaintext copy before freeing it.
+            if (!it->second.rgba.empty() && pack::isProtectedBuild()) pack::wipeBytes(it->second.rgba.data(), it->second.rgba.size());
             it->second.rgba.clear();
             it->second.sharedRgba.reset();
             it->second.sharedRadiance16f.reset();
@@ -1264,6 +1268,7 @@ bool uploadModel(gfx::Device& dev, Model& m, bool keepCpu,
                 return false;
         }
     const bool newGraphGeometryUpload=hasCpuVertices&&!m.vb.valid();
+    const bool hadMorphTexture=m.morphTex.valid();
     if (hasCpuVertices && !m.vb.valid()) {
         if (!uploadModelToGeometryPool(dev, m)) {
             gfx::BufferDesc vb; vb.type = gfx::BufferType::Vertex; vb.size = m.vertices.size() * sizeof(ModelVertex); vb.data = m.vertices.data(); vb.label = m.path.c_str();
@@ -1405,6 +1410,9 @@ bool uploadModel(gfx::Device& dev, Model& m, bool keepCpu,
         if (!keepCpu && !pickAlpha[imageIndex]) {
             // Release CPU pixels only after successful upload. swap cannot
             // throw like shrink_to_fit, keeping rollback deterministic.
+            // Protected build (docs/protected-build.md): zero the decoded pixels first, so the
+            // freed heap block holds no plaintext copy of encrypted content.
+            if (!img.rgba.empty() && pack::isProtectedBuild()) pack::wipeBytes(img.rgba.data(), img.rgba.size());
             std::vector<uint8_t>{}.swap(img.rgba);
             img.compressed.reset();
             img.sharedRgba.reset();
@@ -1467,6 +1475,11 @@ bool uploadModel(gfx::Device& dev, Model& m, bool keepCpu,
             if(p.morphAliasMesh>=0)
                 p.morphTexel=m.meshes[size_t(p.morphAliasMesh)]
                     .primitives[size_t(p.morphAliasPrimitive)].morphTexel;
+    // The certificate must match the actual newly assigned morph texture
+    // offsets, not a pre-upload layout. A pre-existing morph texture has
+    // no new-content proof here, so do not certify its morph data.
+    if(newGraphGeometryUpload&&!hadMorphTexture)
+        m.sunVsmSkinCatalog=captureSunVsmSkinCatalog(m);
     if (!keepCpu && !keepPickingGeometry) {
         // Never discard morph deltas before a successful GPU morph texture
         // allocation. Failed uploads retain their CPU source for diagnostics

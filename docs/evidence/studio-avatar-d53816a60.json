@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^(studio_session|studio_mcp_registry)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-avatar-d53816a60.log.txt",
-  "sha256": "25edd1f94f3df3ba78b6fab26117e23dbb90de3b7c2c69a4ff20434a50381e8f"
+  "sha256": "6d66d8f41a571fc8810f732c7d4e41ee1d4b3f9375ee24f3928d72825903fa38"
 }

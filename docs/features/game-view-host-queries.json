@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "id": "game-view-host-queries",
+  "owner": "no-genre",
+  "changed_paths": [
+    "docs/agent-handoffs/game-view-host-queries-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/arsenal.md",
+    "docs/devlog/systems.json",
+    "docs/features/game-view-host-queries.json",
+    "engine/view/game/GameAnimate.cpp",
+    "engine/view/game/GameLook.cpp",
+    "engine/view/game/GameView.h",
+    "engine/view/game/GameViewDraw.cpp",
+    "tools/genre/engine_genre_debt.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "GameView friend classes of one game removed; public read-only queries lookModel/heldAttachmentWorld/muzzleWorld/entityFx; weapon clip overlay driven by look data weaponClipSets and parameters weaponClipSet/weaponAiming.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No game names or game-specific clip names left in engine/view; behaviour comes from look data.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "New public GameView queries for native hosts; kingstonWeapon/kingstonAiming parameters replaced by weaponClipSet/weaponAiming.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "No skill covers these view internals; docs/arsenal.md documents the data key and queries.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Presentation only; new optional look key weaponClipSets. No save change.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Names only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The only user is the external GTA2 project (pinned to an older engine).",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_game_view builds and genre_free_engine passes on Linux; no automated check of the clip overlay, not looked at on screen; Mac not run.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records renames and tests.",
+      "evidence": [
+        "docs/agent-handoffs/game-view-host-queries-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/arsenal.md: weaponClipSets and the host queries.",
+      "evidence": [
+        "docs/arsenal.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-action-bots"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

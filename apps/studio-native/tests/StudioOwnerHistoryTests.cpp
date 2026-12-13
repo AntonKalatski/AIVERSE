@@ -29,6 +29,13 @@ int main(){
     a.record({{"f.json",std::string(ProjectHistory::MaxBytes,'x'),"b"}},"oversize");
     AIVERSE_TEST_CHECK(a.steps().empty()&&a.bytes()==0);
     std::cout<<"PASS oversized history barrier\n";
+    {
+        std::string label;for(int i=0;i<200;++i)label+="\xD1\x8F"; // Cyrillic letter, 2 bytes
+        ProjectHistory c;c.record({{"f.json","a","b"}},"x"+label);ProjectHistory::MovePlan move;move.files.push_back({"a","b","","digest",false});c.recordMove(std::move(move),label);
+        AIVERSE_TEST_CHECK(c.steps().size()==2&&c.steps()[0].label=="x"+label.substr(0,254));
+        AIVERSE_TEST_CHECK(c.steps()[1].label==label.substr(0,256));
+    }
+    std::cout<<"PASS labels cut at whole UTF-8 characters\n";
     using aiverse::studio::studioAgentHistoryPolicy;
     AIVERSE_TEST_CHECK(std::string(studioAgentHistoryPolicy("fake_get"))=="unverified");
     AIVERSE_TEST_CHECK(std::string(studioAgentHistoryPolicy("heightmap_export"))=="unverified");

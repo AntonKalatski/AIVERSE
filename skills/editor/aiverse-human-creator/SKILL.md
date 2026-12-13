@@ -18,6 +18,12 @@ One document, two editors:
 - Both read and write `<project>/humans/<name>.json` (version 1: `dna`, `rigCorrections`, `skinWeights`, `routes`)
   through `engine/character/vivid/HumanCreatorWorkbench.h` (`aiverse::vivid::HumanCreatorWorkbench`, target `aiverse_vivid_human`).
   Saves are atomic and never truncate the last-good file.
+- Code layout (docs/vivid.md § Layers and the Human Creator facade): VIVID layers core < asset < runtime < authoring,
+  files listed in `tools/layers/subsystems.json`. In Studio, native `studio.human*` handling lives only in
+  `apps/studio-native/StudioHumanCreator.cpp`.
+- Studio windows: since 4.1.0 only in the catalog plugin chromealex/AIVERSE-SDK-HumanCreator (windows
+  `plugin:human-creator/creator` and `/appearance`; its `src/web` calls `invokeHuman` from `humanCreatorApi.ts`). After
+  changing a `studio.human*` method, update the plugin, re-lock and release it (docs/vivid.md § Human Creator plugin).
 
 ## Workflow (MCP)
 1. `human_schema` once: section ids, field `key`s (DNA paths), `min`/`max`, presets, 52 channel names,
@@ -106,7 +112,7 @@ renderbench recipe `"vivid"` (`apps/renderbench/VividHumans.h`, museum hall 6).
 - Imported characters (scans, wardrobes, appearance looks) use the "VIVID Appearance" window and `studio.humanAppearance*`.
 
 ## Validation
-- `ctest -R '^studio_human_(creator|appearance_session)$'` (native, Mac/KINGSTON build).
+- `ctest -R '^studio_human_(creator|appearance_session)$'` (native, Mac/BUILD_VOLUME build).
 - `cd apps/studio-web && npm run test:human && npx tsc --noEmit`.
 - After a change: `python3 tools/skills/catalog.py generate` and `python3 tools/skills/audit.py --strict`.
 

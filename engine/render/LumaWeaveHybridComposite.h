@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/gfx/Gfx.h"
 #include <string>
 namespace aiverse::render::hybrid {
@@ -88,7 +89,7 @@ void main(){uvec2 p=gl_GlobalInvocationID.xy;
  return source;
 }
 inline std::string compositeMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define ivec2 int2
@@ -102,7 +103,7 @@ using namespace metal;
 #define READ(t,p) t.read(uint2(p))
 #define SIZE(t) int2(t.get_width(),t.get_height())
 #define LOW(k,p) ((u.w!=0u)?guided(t##k,t8,t9,int2(p),int2(u.xy),k==4):NEAREST(k,p))
-)S")+guidedCompositeBody+R"S(
+)S"))+guidedCompositeBody+AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(texture2d<float,access::write> dst [[texture(0)]],
  texture2d<float,access::read> t0 [[texture(4)]],
  texture2d<float,access::read> t1 [[texture(5)]],
@@ -115,7 +116,7 @@ kernel void cs_main(texture2d<float,access::write> dst [[texture(0)]],
  texture2d<float,access::read> t8 [[texture(12)]],
  texture2d<float,access::read> t9 [[texture(13)]],
  constant uint4& u [[buffer(8)]],uint2 p [[thread_position_in_grid]]){
-)S"+compositeBody+"}";
+)S")+compositeBody+"}";
 }
 inline gfx::ComputeHandle createCompositePipeline(gfx::Device& dev,bool extended=false){
  if(!dev.supportsCompute()||!dev.gpuHealthy())return {};

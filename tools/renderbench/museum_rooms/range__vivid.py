@@ -119,7 +119,7 @@ def _scene_path(path, base, scene):
     """A package / clip path from an index.json: relative paths are relative to the index's folder.
     Returns (absolute path, path written into scene.json): relative to the scene folder when the file lies
     inside it (a packaged scene finds it after unzip; VividHumans.h resolves relative paths against the
-    scene folder), else absolute (local runs that keep the assets outside the scene, e.g. on KINGSTON)."""
+    scene folder), else absolute (local runs that keep the assets outside the scene, e.g. on the build volume)."""
     if not path:
         return "", ""
     full = os.path.abspath(path if os.path.isabs(path) else os.path.join(base, path))

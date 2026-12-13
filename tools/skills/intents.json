@@ -1,0 +1,670 @@
+{
+  "schema": 1,
+  "about": "Intent glossary for tools/skills/catalog.py: the words people use for a feature, in Russian and English, mapped to the owning skills and the supported way to use it. Each phrase is a list of word stems; a query matches when every stem starts some word of the query. Source of the answers: the linked docs; keep them short and update them with the owner doc. Issues #443, #482, #483.",
+  "intents": [
+    {
+      "id": "contact-shadows",
+      "phrases": [
+        "contact shadow",
+        "shadow under",
+        "ground shadow",
+        "blob shadow",
+        "тен под",
+        "контактн тен",
+        "пятн тени"
+      ],
+      "skills": [
+        "aiverse-look",
+        "aiverse-lighting",
+        "aiverse-prisma"
+      ],
+      "owner": "render::LightSystem (engine/render/Lights.h)",
+      "use": "Data: rules type \"contactShadow\" 0..1 and \"contactShape\" box|round (engine/view/game/GameLights.h). C++ host: LightSystem::addContactShadow(center, halfX, halfZ, strength, box, softness) per object, setContactShadows(true).",
+      "webgl2": "All quality tiers, including WebGL2 and Low.",
+      "fallback": "Is the fallback for sun shadows on weak devices; do not also darken the same spot with a custom pass.",
+      "docs": [
+        "docs/overview.md",
+        "engine/view/game/GameLights.h"
+      ]
+    },
+    {
+      "id": "ambient-occlusion",
+      "phrases": [
+        "ambient occlusion",
+        "ssao",
+        "darken corner",
+        "corner darkening",
+        "затенен угл",
+        "затемн угл",
+        "затенен в угл",
+        "ao"
+      ],
+      "skills": [
+        "aiverse-prisma",
+        "aiverse-look"
+      ],
+      "owner": "PRISMA effect ambientOcclusion (engine/render/PrismaData.cpp)",
+      "use": "postfx effects: {\"type\":\"ambientOcclusion\",\"intensity\":1,\"radius\":1}. MCP postfx_add / postfx_set. PRISMA applies it in the scene-lighting stage, before lens effects such as lensDistortion; do not write a second AO pass after distortion.",
+      "webgl2": "Medium and High quality tiers; Low skips it.",
+      "fallback": "Contact shadows (contactShadow) on Low; baked lightmaps carry static occlusion.",
+      "docs": [
+        "docs/prisma.md",
+        "skills/visuals/aiverse-prisma/SKILL.md"
+      ]
+    },
+    {
+      "id": "sun-shadows",
+      "phrases": [
+        "sun shadow",
+        "shadow map",
+        "cast shadow",
+        "тен от солнц",
+        "солнечн тен",
+        "отбрасыва тен"
+      ],
+      "skills": [
+        "aiverse-lighting",
+        "aiverse-look"
+      ],
+      "owner": "Renderer3D sun shadow pass (engine/render/Renderer3D.h)",
+      "use": "Renderer3D::lighting.sunDir / sun colour and intensity; meshes and models drawn through drawMesh / drawModel cast and receive by default. Game data: the lighting block in game.json or the map (lighting_set).",
+      "webgl2": "Yes (Renderer3D runs on every backend through the RHI).",
+      "fallback": "contactShadow under objects when shadows are off.",
+      "docs": [
+        "docs/overview.md",
+        "skills/visuals/aiverse-lighting/SKILL.md"
+      ]
+    },
+    {
+      "id": "reflections-wet-floor",
+      "phrases": [
+        "wet floor",
+        "wet road",
+        "puddle",
+        "reflection",
+        "ssr",
+        "мокр пол",
+        "мокр дорог",
+        "лужи",
+        "лужа",
+        "отражени"
+      ],
+      "skills": [
+        "aiverse-prisma",
+        "aiverse-look"
+      ],
+      "owner": "PRISMA screenSpaceReflections; rayTracedReflections on ray tracing devices",
+      "use": "postfx effects: {\"type\":\"screenSpaceReflections\",\"intensity\":0.5} plus a low-roughness floor material (material_set). SSR picks surfaces by normal (minNormalY), so floors and wet roads reflect.",
+      "webgl2": "SSR needs the High tier. Ray-traced reflections are not available on WebGL2 and report why they are inactive.",
+      "fallback": "Without SSR the floor keeps its environment specular; planar mirrors (PlanarMirror) for a single flat plane.",
+      "docs": [
+        "docs/prisma.md"
+      ]
+    },
+    {
+      "id": "golden-hour-sky",
+      "phrases": [
+        "golden hour",
+        "sunset",
+        "sunrise",
+        "time of day",
+        "physical sky",
+        "золот час",
+        "закат",
+        "рассвет",
+        "время суток",
+        "небо"
+      ],
+      "skills": [
+        "aiverse-physical-sky",
+        "aiverse-look",
+        "aiverse-prisma"
+      ],
+      "owner": "PRISMA Physical Sky + the scene sun (Renderer3D::lighting)",
+      "use": "Low sun: set lighting time (lighting_set) or Renderer3D::lighting.sunDir a few degrees above the horizon. Sky: postfx.hdr \"on\" and postfx.physicalSky.enabled true (examples/render/physical-sky.json). Warm grade: postfx_preset sunset.",
+      "webgl2": "Physical Sky runs only on Medium/High with HDR; docs/physical-sky.md lists Low/WebGL2 as keeping their own background.",
+      "fallback": "Sun colour and the sunset colour grade alone; check the background visually.",
+      "docs": [
+        "docs/physical-sky.md",
+        "skills/visuals/aiverse-physical-sky/SKILL.md"
+      ]
+    },
+    {
+      "id": "hdr-browser",
+      "phrases": [
+        "hdr",
+        "tone mapping",
+        "tonemap",
+        "exposure",
+        "тональн",
+        "экспозици"
+      ],
+      "skills": [
+        "aiverse-prisma",
+        "aiverse-look"
+      ],
+      "owner": "PRISMA HDR resolve (docs/hdr.md)",
+      "use": "postfx.hdr auto|on|off in game.json or the map; AIVERSE_HDR overrides for comparisons. Bloom, exposure and ACES apply in the single resolve.",
+      "webgl2": "Needs half-float colour rendering (EXT_color_buffer_float); auto uses it on High, on also on Medium. This is HDR rendering resolved to SDR, not HDR10 output.",
+      "fallback": "Unavailable format or failed allocation falls back to the RGBA8 path automatically.",
+      "docs": [
+        "docs/hdr.md",
+        "skills/visuals/aiverse-prisma/references/bright-sun-and-interiors.md"
+      ]
+    },
+    {
+      "id": "global-illumination",
+      "phrases": [
+        "global illumination",
+        "gi",
+        "bounce light",
+        "indirect light",
+        "lightmap",
+        "light probe",
+        "глобальн освещ",
+        "отражен свет",
+        "непрям свет",
+        "запекан свет",
+        "лайтмап"
+      ],
+      "skills": [
+        "aiverse-lighting",
+        "aiverse-shader-graph",
+        "aiverse-prisma"
+      ],
+      "owner": "Light baker (engine/bake), probe GI and LumaWeave (aiverse-lighting)",
+      "use": "Static scenes: bake lightmaps and probes (lights \"bake\": mixed|baked, MCP lightbake_set / lightbake_bake); the bake hash skips unchanged rebakes. Dynamic: probe GI and Luma through aiverse-lighting.",
+      "webgl2": "Baked lightmaps and probes load on every backend. Dynamic probe GI and ray-traced paths are not verified on WebGL2.",
+      "fallback": "Baked lighting for the browser; keep dynamic GI for native targets.",
+      "docs": [
+        "docs/lightbake.md",
+        "docs/probe-gi.md",
+        "docs/web-lighting-troubleshooting.md"
+      ]
+    },
+    {
+      "id": "fog-god-rays",
+      "phrases": [
+        "fog",
+        "volumetric",
+        "god ray",
+        "light shaft",
+        "sun shaft",
+        "туман",
+        "объемн свет",
+        "лучи солнц"
+      ],
+      "skills": [
+        "aiverse-prisma",
+        "aiverse-physical-sky"
+      ],
+      "owner": "PRISMA atmosphere: local fog volumes, sunShafts, Physical Sky clouds",
+      "use": "Local sphere/OBB fog and god rays: skills/visuals/aiverse-prisma/references/atmosphere.md. Screen shafts: {\"type\":\"sunShafts\"} (High tier).",
+      "webgl2": "sunShafts needs the High tier; volumetric clouds need HDR.",
+      "fallback": "Distance fog in the lighting block.",
+      "docs": [
+        "skills/visuals/aiverse-prisma/references/atmosphere.md"
+      ]
+    },
+    {
+      "id": "post-effects",
+      "phrases": [
+        "bloom",
+        "glow",
+        "depth of field",
+        "motion blur",
+        "lens distortion",
+        "color grad",
+        "vignette",
+        "свечени",
+        "размыт",
+        "виньетк",
+        "цветокоррекц"
+      ],
+      "skills": [
+        "aiverse-prisma",
+        "aiverse-look"
+      ],
+      "owner": "PRISMA effect catalog",
+      "use": "MCP postfx_catalog lists every effect with parameters, cost and minimum tier; postfx_preset, postfx_add, postfx_set. C++: Prisma::configure(game[\"postfx\"], map[\"postfx\"]) takes the postfx OBJECTS, not the enclosing document.",
+      "webgl2": "Each effect has a minimum tier; heavy ones report ms per frame in warnings.",
+      "fallback": "postfx_estimate for the budget, view_postfx {quality: low} for weak devices.",
+      "docs": [
+        "docs/prisma.md",
+        "docs/postfx.md",
+        "skills/visuals/aiverse-prisma/references/bright-sun-and-interiors.md"
+      ]
+    },
+    {
+      "id": "procedural-mesh",
+      "phrases": [
+        "procedural mesh",
+        "procedural geometry",
+        "mesh builder",
+        "generate mesh",
+        "процедурн сетк",
+        "процедурн геометр",
+        "процедурн меш",
+        "сгенерир меш"
+      ],
+      "skills": [
+        "aiverse-modeling",
+        "aiverse-building-gen",
+        "aiverse-geometry"
+      ],
+      "owner": "render::MeshBuilder / Renderer3D::drawMesh; models (render::Model) for textured meshes",
+      "use": "MeshBuilder box/cylinder/cone/sphere/disc/quad -> upload(device) -> Renderer3D::drawMesh (position, normal, vertex colour; casts and receives sun shadows). Textured, UV-mapped procedural geometry goes through a model (in-engine modeling via aiverse-modeling) or building generation.",
+      "webgl2": "Yes.",
+      "fallback": "MeshVertex has no UVs: use a model for textured surfaces.",
+      "docs": [
+        "engine/render/Renderer3D.h",
+        "docs/models.md"
+      ]
+    },
+    {
+      "id": "wall-surface-detail",
+      "phrases": [
+        "brick",
+        "wall detail",
+        "surface relief",
+        "displacement",
+        "parallax",
+        "close-up wall",
+        "кирпич",
+        "кладк",
+        "рельеф поверхн",
+        "стен вблизи",
+        "откос"
+      ],
+      "skills": [
+        "aiverse-macro",
+        "aiverse-building-gen",
+        "aiverse-look"
+      ],
+      "owner": "MACRO surface relief; building generation for structure",
+      "use": "docs/wall-authoring.md: keep structural boxes for collision and navigation (aiverse-building-gen), add a visible shell on top with metric UVs, materials through material_set, millimetre relief through MACRO (macro_surface_validate -> surfaceRay or bakedOnly).",
+      "webgl2": "Baked MACRO relief and normal maps; the direct SurfaceRay route is opt-in on Metal/Vulkan. Silhouettes need geometry.",
+      "fallback": "Normal maps plus bevelled or displaced geometry with a closed backing for silhouettes.",
+      "docs": [
+        "docs/wall-authoring.md",
+        "skills/visuals/aiverse-macro/SKILL.md",
+        "skills/world/aiverse-building-gen/SKILL.md"
+      ]
+    },
+    {
+      "id": "first-person-camera",
+      "phrases": [
+        "first person",
+        "fps camera",
+        "camera movement",
+        "wasd",
+        "от перв лиц",
+        "управлен камер",
+        "ходить от перв",
+        "walk first person",
+        "walkable level",
+        "walk around the level",
+        "walk around the scene"
+      ],
+      "skills": [
+        "aiverse-input",
+        "aiverse-view",
+        "aiverse-scene-entities"
+      ],
+      "owner": "InputFlow (mandatory for all controls) + the FPS module",
+      "use": "Bind Move/Look actions in an InputFlow mapping context (docs/enhanced-input.md); never map DOM keys to the camera directly. FPS games: docs/fps.md.",
+      "webgl2": "Yes; the platform layer only captures and forwards input to InputFlow.",
+      "fallback": "",
+      "docs": [
+        "docs/enhanced-input.md",
+        "skills/ui/aiverse-input/SKILL.md",
+        "docs/fps.md"
+      ]
+    },
+    {
+      "id": "web-build",
+      "phrases": [
+        "web build",
+        "browser",
+        "webgl",
+        "wasm",
+        "html5",
+        "emscripten",
+        "в браузер",
+        "веб сборк",
+        "веб-сборк"
+      ],
+      "skills": [
+        "aiverse-release-build",
+        "aiverse-qa-pass"
+      ],
+      "owner": "aiversebuild --target web",
+      "use": "aiversebuild --check-toolchain web, then aiversebuild --project <game> --target web. The output is a static folder; serve it under any URL subpath.",
+      "webgl2": "WebGL2 only; HDR and heavy effects depend on the device tier.",
+      "fallback": "",
+      "docs": [
+        "docs/overview.md",
+        "skills/workflow/aiverse-release-build/SKILL.md",
+        "examples/web-walk-project/README.md",
+        "docs/renderbench-walk-web.md"
+      ]
+    },
+    {
+      "id": "visual-regression",
+      "phrases": [
+        "regression capture",
+        "before after",
+        "screenshot compar",
+        "frame time",
+        "p95",
+        "visual regress",
+        "регресс",
+        "до и после",
+        "сравн снимк",
+        "время кадр"
+      ],
+      "skills": [
+        "aiverse-qa-pass"
+      ],
+      "owner": "Renderbench walk (apps/renderbench) and tools/web/walk_regress.mjs",
+      "use": "Name poses in walk.poses, then node tools/web/walk_regress.mjs --poses a,b --out before; edit, rebuild, rerun with --out after --compare before. Prints PSNR, changed pixels and frame pacing p50/p95 per pose; summary.json for agents.",
+      "webgl2": "Runs in Chromium against a served web build; GPU pass timings only where the browser exposes timer queries (report says gpuTimingSupported).",
+      "fallback": "Native: --walk --start <pose> --capture still.ppm --output report.json.",
+      "docs": [
+        "docs/renderbench-walk-web.md",
+        "docs/web-lighting-troubleshooting.md"
+      ]
+    },
+    {
+      "id": "use-from-another-project",
+      "phrases": [
+        "another project",
+        "external project",
+        "outside the engine",
+        "empty project",
+        "консьюмер",
+        "друг проект",
+        "внешн проект",
+        "пуст проект"
+      ],
+      "skills": [
+        "aiverse-orchestrator"
+      ],
+      "owner": "docs/agents/using-aiverse.md",
+      "use": "Start with docs/agents/using-aiverse.md: full checkout at a pinned revision (no sparse checkout), tools/agents/consumer_check.py, then intent search here.",
+      "webgl2": "",
+      "fallback": "",
+      "docs": [
+        "docs/agents/using-aiverse.md",
+        "examples/web-walk-project/README.md",
+        "docs/renderbench-walk-web.md"
+      ]
+    },
+    {
+      "id": "save-game",
+      "phrases": [
+        "save game",
+        "savegame",
+        "autosave",
+        "save progress",
+        "checkpoint",
+        "сохранен",
+        "сохранить игр",
+        "автосохранен",
+        "автосейв",
+        "сохранять прогресс",
+        "запомина прогресс",
+        "чекпоинт"
+      ],
+      "skills": [
+        "aiverse-save-migrations",
+        "aiverse-persistent-world"
+      ],
+      "owner": "Saves (aiverse-save-migrations); durable world ledger (aiverse-persistent-world)",
+      "use": "Versioned save state with migrations and checksummed backups; long-running worlds use the persistent world ledger. Simulation state is ECS and saved with the world.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": [
+        "docs/native-ecs-persistence.md"
+      ]
+    },
+    {
+      "id": "loot-drops",
+      "phrases": [
+        "loot",
+        "drops",
+        "treasure",
+        "chest",
+        "potion",
+        "лут",
+        "дроп",
+        "выпада",
+        "сундук",
+        "монетк",
+        "зель",
+        "хилк",
+        "сокровищ",
+        "coins",
+        "drops loot",
+        "item drop",
+        "выпадение"
+      ],
+      "skills": [
+        "aiverse-loot-tables",
+        "meta-loot",
+        "aiverse-inventory"
+      ],
+      "owner": "Loot tables (aiverse-loot-tables); meta chests (meta-loot)",
+      "use": "Weighted loot with exclusions and a guaranteed rare threshold; chests with pity and duplicate protection on the meta side. Studio games: call rules_schema without a path and configure the data block before writing Lua.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "inventory-crafting",
+      "phrases": [
+        "inventory",
+        "craft",
+        "crafting",
+        "trade",
+        "trading",
+        "item slot",
+        "инвентар",
+        "крафт",
+        "обмен",
+        "торгов",
+        "ячейк",
+        "стак",
+        "stack items",
+        "stacks",
+        "стаки"
+      ],
+      "skills": [
+        "aiverse-inventory",
+        "aiverse-ecs-inventory",
+        "meta-economy"
+      ],
+      "owner": "Inventory (aiverse-inventory, ECS transactions in aiverse-ecs-inventory)",
+      "use": "Stacked inventory with weight / slot limits, atomic transfer, equipment and crafting; shop and currencies on the meta side (meta-economy). Studio games: call rules_schema without a path and configure the data block before writing Lua.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "building-placement",
+      "phrases": [
+        "construction",
+        "build on grid",
+        "place building",
+        "furniture",
+        "строительств",
+        "строить",
+        "постро",
+        "мебел",
+        "building placement",
+        "размещение построек"
+      ],
+      "skills": [
+        "aiverse-construction",
+        "aiverse-building-gen"
+      ],
+      "owner": "Construction grids (aiverse-construction); procedural buildings (aiverse-building-gen)",
+      "use": "Grid placement checks, resource explanations, refunds and native construction commands; enterable procedural buildings for level geometry.",
+      "webgl2": "Placement is data; generated buildings render on every backend.",
+      "fallback": "",
+      "docs": [
+        "docs/wall-authoring.md"
+      ]
+    },
+    {
+      "id": "bots-ai-opponents",
+      "phrases": [
+        "bots",
+        "ai opponent",
+        "computer player",
+        "flank",
+        "enemy ai",
+        "противник ии",
+        "компьютерн игрок",
+        "обход с фланг",
+        "сбоку",
+        "фланг",
+        "боты",
+        "ботов",
+        "бота",
+        "ботам"
+      ],
+      "skills": [
+        "aiverse-bots-configure",
+        "aiverse-action-bots",
+        "aiverse-behavior"
+      ],
+      "owner": "Computer players (aiverse-bots-configure, docs/bots.md); action bots; behaviour AI",
+      "use": "Configure rules.ai and play styles first; action bots for melee / shooter tactics; GOAP / HTN / BT behaviour for NPCs.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": [
+        "docs/bots.md"
+      ]
+    },
+    {
+      "id": "economy-shop",
+      "phrases": [
+        "shop",
+        "store",
+        "currency",
+        "purchase",
+        "in-app",
+        "donate",
+        "skins",
+        "money",
+        "магазин",
+        "валют",
+        "покупк",
+        "донат",
+        "задонат",
+        "скин",
+        "деньг"
+      ],
+      "skills": [
+        "meta-economy",
+        "aiverse-economy-model"
+      ],
+      "owner": "Meta economy (meta-economy); design-time model (aiverse-economy-model)",
+      "use": "Shop offers, currencies, crafting rewards and payments on the meta server; tune prices and pacing with the economy model.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "boss-fight",
+      "phrases": [
+        "boss",
+        "enrage",
+        "boss phase",
+        "босс",
+        "ярост",
+        "фаз босс"
+      ],
+      "skills": [
+        "aiverse-boss-encounters"
+      ],
+      "owner": "rules encounters (docs/encounters.md); telegraphed attacks (aiverse-boss-encounters)",
+      "use": "rules \"encounters.bosses\" gives phases and enrage. It steers only units of monster players (\"monsters\": true) and hostile creeps (owner 255): an enemy boss needs such a player or creep; phases for a unit the player hires stay in Lua.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "Lua for a boss on the player's own side.",
+      "docs": [
+        "docs/encounters.md"
+      ]
+    },
+    {
+      "id": "leaderboard-social",
+      "phrases": [
+        "leaderboard",
+        "ranking",
+        "clan",
+        "guild",
+        "chat",
+        "лидерборд",
+        "таблиц лидер",
+        "рейтинг",
+        "клан",
+        "гильди",
+        "чат"
+      ],
+      "skills": [
+        "meta-social"
+      ],
+      "owner": "Meta social (meta-social)",
+      "use": "Leaderboards, ranking, chat and moderation on the meta server (not a catalog package: package_search will not list it).",
+      "webgl2": "Client calls the meta protocol from the browser.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "quests",
+      "phrases": [
+        "quest",
+        "mission",
+        "objective",
+        "квест",
+        "задани",
+        "миссия"
+      ],
+      "skills": [
+        "aiverse-quest-journal",
+        "meta-quests"
+      ],
+      "owner": "Quest journal (aiverse-quest-journal); meta quests (meta-quests)",
+      "use": "Quests as data: stages, counted and optional objectives, branches, prerequisites, time limits; daily / compound quests on the meta side.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "sound-music",
+      "phrases": [
+        "sound",
+        "music",
+        "soundtrack",
+        "footstep",
+        "sfx",
+        "звук",
+        "музык",
+        "саундтрек",
+        "топот",
+        "шаги звук"
+      ],
+      "skills": [
+        "aiverse-audio"
+      ],
+      "owner": "audio.json (aiverse-audio)",
+      "use": "Sounds, buses, music and event bindings in audio.json, verified by recording the mix.",
+      "webgl2": "Web Audio in the browser.",
+      "fallback": "",
+      "docs": [
+        "docs/uiwindows-audio-import.md"
+      ]
+    }
+  ]
+}

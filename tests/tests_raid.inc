@@ -1,7 +1,7 @@
 // Extraction raids (Raid.h, docs/raid.md): the sample's bot extracts, points / channels / contest / interrupts,
 // interactables and loot, death drops, Lua API and veto, receipts, saves and rollback, rule errors.
 #include "engine/game/Raid.h"
-#include "engine/game/TopDown.h"
+#include "engine/game/DirectControl.h"
 
 #include "UnitTestsRaid.h"   // helpers shared with other aiverse_tests units
 
@@ -183,8 +183,8 @@ TEST(raid_rules_errors_and_untouched_games) {
     CHECK(!hasRaidSystem);
 }
 
-// A top-down hero as the raider (agent-df-hero-net): it ignores move orders, so the raid bot steers its stick
-// (TopDown::steerCommand -> kCmdTopDown) around the wall to the extraction point and channels there.
+// A directly controlled hero as the raider (agent-df-hero-net): it ignores move orders, so the raid bot steers its stick
+// (DirectControl::steerCommand -> kCmdDirectControl) around the wall to the extraction point and channels there.
 TEST(raid_bot_steers_a_topdown_hero_to_extraction) {
     const std::string rules = R"J({
       "resources": {"coins": {"start": 0}},
@@ -208,12 +208,12 @@ TEST(raid_bot_steers_a_topdown_hero_to_extraction) {
     const std::string map = R"({"size":[32,16],"players":[{"name":"A","team":1}],"terrain":{"rows":[)" + rows +
                             R"(]},"entities":[{"type":"runner","owner":1,"pos":[4.5,8.5]}]})";
     auto sim = makeSimJson(rules, map, 2);
-    auto* td = mod(*sim).topDown();
+    auto* td = mod(*sim).directControl();
     CHECK(td && td->active() && td->heroOf(*sim, 1).valid());
     runBots(*sim, 60);
     auto& st = raidStore(*sim);
     CHECK(!st.players.empty() && st.players[0].status == uint8_t(game::RaidStatus::Extracted));
-    // it walked (stick input), not teleported: the hero's pilot saw kCmdTopDown commands
+    // it walked (stick input), not teleported: the hero's pilot saw kCmdDirectControl commands
     CHECK(td->store(*sim)->pilots[1].inputTick > 0);
 }
 

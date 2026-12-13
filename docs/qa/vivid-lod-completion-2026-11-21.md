@@ -13,7 +13,7 @@ Implemented:
 - Creator reports actual level counts/chains/blocked state. configure_lods now
   registers standard extensions, including KHR_mesh_quantization.
 
-Actual verification (all outputs/builds under KINGSTON motionweave-vivid):
+Actual verification (all outputs/builds under BUILD_VOLUME motionweave-vivid):
 - Creator + Studio builds: elder-skin/build-lod-complete.log, build-lod-final.log.
 - Wardrobe regression includes base skinned/morphed chain and appended accessory
   chain, hidden clothing, masks, body bake and GLB reload: CTest PASS.
@@ -39,7 +39,7 @@ selection/deformation plumbing, NOT production threshold tuning or VRAM savings.
 - Earlier elder shadow artifacts remain; this stage does not repair them.
 
 Source production Ada left intact. Capture paths, configs and scripts:
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/.
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/.
 No Vulkan/mobile, performance benchmark, CI or push. Automatic geometry generation
 for production skin/hair is not promised; author levels and tune thresholds per
 part. Live zoom transition visual QA remains unverified; selector fade assertions

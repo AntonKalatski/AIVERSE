@@ -5,6 +5,8 @@
 #include "PackageTool.h"
 #include "StudioPlugin.h"
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 
 namespace aiverse::editor {
@@ -25,9 +27,28 @@ std::string projectDir(Workspace& ws, const Json& p) {
 
 void registerPackageOps(Workspace& ws) {
     ws.registerOp({"studio_plugins_status",
-        "Read local Medical SDK versions, availability and download status without changing installed plugins.",
+        "List every Studio plugin from the package catalog with installed, running and available versions and the windows installed plugins add, without changing anything.",
         Json::parse(R"({"properties":{}})"),
         [&ws](const Json&) { return manageStudioPlugins(ws.engineDir, "status"); }});
+    ws.registerOp({"studio_plugin_dev",
+        "Dev mode loop for a plugin you are writing: action install puts the aiverse-studio-plugin-1 folder at path "
+        "(absolute; plugin.json digests from tools/studio-plugins/sdk.py digest) into Studio, action reload re-copies a "
+        "plugin installed that way by id. Works only while the user has Dev mode on in Plugin Manager; agents cannot "
+        "turn it on. Studio pages pick the change up at once.",
+        Json::parse(R"({"properties":{"action":{"type":"string","enum":["install","reload"]},"path":{"type":"string"},"id":{"type":"string"}},"required":["action"]})"),
+        [&ws](const Json& p) {
+            const auto action = p.getStr("action");
+            if (action == "install") return manageStudioPlugins(ws.engineDir, "install_local", p.getStr("path"));
+            if (action == "reload") return manageStudioPlugins(ws.engineDir, "reload_local", p.getStr("id"));
+            throw std::runtime_error("action must be install or reload");
+        }});
+    ws.registerOp({"studio_plugin_runtime",
+        "List the UI plugins Studio runs now (read from disk): ready (the package can load) or the reason it is off, trust, "
+        "accepted permissions and the JS operations each declares. Through the Studio agent link each plugin also has page "
+        "{state: running|failed|skipped|off, error}: what its activate(studio) did in Studio. JS operations are MCP tools that answer only through the Studio agent "
+        "link while their plugin runs in Studio; safeMode true means plugins are off for this session.",
+        Json::parse(R"({"properties":{}})"),
+        [](const Json&) { return studioPluginRuntime(); }});
     const Json idSchema = Json::parse(R"({"properties":{"id":{"type":"string"},"project":{"type":"string"},"force":{"type":"boolean"}},"required":["id"]})");
     const Json projSchema = Json::parse(R"({"properties":{"project":{"type":"string"}}})");
     ws.registerOp({"package_search",
@@ -48,6 +69,61 @@ void registerPackageOps(Workspace& ws) {
                 i = j + 1;
             }
             return runPackageTool(ws.engineDir, args);
+        }, false});
+    // Engine feature discovery for agents that only see MCP (Studio agent, external clients): the same answers as
+    // tools/skills/catalog.py intent / search (#443, #482).
+    ws.registerOp({"skill_intent",
+        "Find the engine feature for a request in the user's own words (Russian or English), e.g. \"тени под предметами\", "
+        "\"darken corners\", \"golden hour\", \"HDR in browser\". Returns [{intent, owner, use, webgl2, fallback, docs, "
+        "skills:[{id, path}]}] from tools/skills/intents.json; [] when no known wording matches (then try skill_search). "
+        "Use the feature it names before writing Lua, a shader or a custom pass.",
+        Json::parse(R"({"properties":{"query":{"type":"string"}},"required":["query"]})"),
+        [&ws](const Json& p) { return runPythonJsonTool(ws.engineDir, "tools/skills/catalog.py", {"intent", p.getStr("query")}); }, false});
+    ws.registerOp({"skill_search",
+        "Search the engine skill catalog (skills/catalog.json) over all domains: [{score, id, summary, side, path, target, "
+        "contentPackages}], best first, at most 12. Known feature wordings rank their owners first. Optional domain "
+        "(meta, gameplay, workflow). Read a result with skill_read {id}.",
+        Json::parse(R"({"properties":{"query":{"type":"string"},"domain":{"type":"string","enum":["all","meta","gameplay","workflow"]}},"required":["query"]})"),
+        [&ws](const Json& p) {
+            std::vector<std::string> args{"search", p.getStr("query")};
+            if (p.has("domain")) { args.push_back("--domain"); args.push_back(p.getStr("domain")); }
+            return runPythonJsonTool(ws.engineDir, "tools/skills/catalog.py", args);
+        }, false});
+    ws.registerOp({"skill_list",
+        "Every engine skill as one line \"id: what it is\" (first clause of its catalog summary), ~330 lines, optional domain "
+        "(meta, gameplay, workflow). The way to find a feature when the user's words match nothing in skill_intent / skill_search: "
+        "read the list, choose the skills that fit the request (or none), then skill_read {id}.",
+        Json::parse(R"({"properties":{"domain":{"type":"string","enum":["all","meta","gameplay","workflow"]}}})"),
+        [&ws](const Json& p) {
+            std::vector<std::string> args{"list", "--short"};
+            if (p.has("domain")) { args.push_back("--domain"); args.push_back(p.getStr("domain")); }
+            return runPythonJsonTool(ws.engineDir, "tools/skills/catalog.py", args);
+        }, false});
+    ws.registerOp({"skill_read",
+        "Text of one engine skill (its SKILL.md) by catalog id, e.g. aiverse-prisma: {id, path, text}. Engine skills are "
+        "not project files, so game_file_read cannot open them.",
+        Json::parse(R"({"properties":{"id":{"type":"string"}},"required":["id"]})"),
+        [&ws](const Json& p) {
+            namespace fs = std::filesystem;
+            const std::string id = p.getStr("id");
+            const fs::path root = fs::path(ws.engineDir);
+            std::ifstream catalog(root / "skills/catalog.json", std::ios::binary);
+            if (!catalog) throw std::runtime_error("skills/catalog.json not found in the engine directory");
+            const Json data = Json::parse(std::string(std::istreambuf_iterator<char>(catalog), {}));
+            for (const auto& e : data["skills"].items()) {
+                if (e.getStr("id") != id) continue;
+                const std::string rel = e.getStr("path");
+                // catalog paths are skills/<category>/<id>/SKILL.md (validated by catalog.py); refuse anything else
+                if (rel.rfind("skills/", 0) != 0 || rel.find("..") != std::string::npos) throw std::runtime_error("bad skill path");
+                std::ifstream f(root / rel, std::ios::binary);
+                if (!f) throw std::runtime_error(rel + " not found in the engine directory");
+                Json r = Json::object();
+                r.set("id", Json::string(id));
+                r.set("path", Json::string(rel));
+                r.set("text", Json::string(std::string(std::istreambuf_iterator<char>(f), {})));
+                return r;
+            }
+            throw std::runtime_error("unknown skill: " + id + " (use skill_list or skill_search)");
         }, false});
     ws.registerOp({"package_info",
         "Full catalog entry of a package: manifest (title, summary, description and their -<lang> translations, licence, "

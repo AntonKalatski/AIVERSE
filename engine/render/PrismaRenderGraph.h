@@ -1,7 +1,7 @@
 #pragma once
 // PRISMA render graph: deterministic, GPU-free render-pass dependency and lifetime planner.
 // This is a *planner*, not an RHI executor. Call compile() before allocating GPU targets.
-// No FPS, RTS, world state, gfx::Device or gameplay ECS dependencies.
+// No game, world state, gfx::Device or gameplay ECS dependencies.
 #include <algorithm>
 #include <cstdint>
 #include <functional>

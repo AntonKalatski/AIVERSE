@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/pr183-publication-20261125/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/pr183-publication-20261125/mac",
     "-R",
     "^(vfx_graph_ops|studio_session)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/pr183-publication-native-630793aca.log.txt",
-  "sha256": "14d7bceb749c2163729bb5a079c2ee82937fa7c8155e36067db29a79cd5a61d4"
+  "sha256": "13059cebb1b66c1f49e415b9de30419bc8a02cc9e14d8d693462ba8f517cc5ee"
 }

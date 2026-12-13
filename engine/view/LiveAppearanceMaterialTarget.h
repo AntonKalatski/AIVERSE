@@ -1,4 +1,4 @@
-// Genre-independent optimistic identity for a live material edit.
+// Game-independent optimistic identity for a live material edit.
 // No Model or GPU ownership; hosts resolve the actual target at commit time.
 #pragma once
 #include <charconv>

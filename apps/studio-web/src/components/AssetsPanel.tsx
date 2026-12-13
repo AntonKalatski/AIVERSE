@@ -1,8 +1,13 @@
+import {useReferenceDrag} from '../ui/useReferenceDrag';
+import {useSplitter} from '../ui/useSplitter';
 import { MaterialRecipeFields, useMaterialRecipe } from './MaterialRecipeFields';
-import { revealProjectAsset } from '../assetNavigation';
+import { readAssetReveal, revealProjectAsset } from '../assetNavigation';
 import { StudioDialog } from '../ui';
 import { copyText } from '../clipboard';
 import type React from 'react';
+import { createPortal } from 'react-dom';
+import { useAssetShelf } from './AssetShelf';
+import {useLocale,tr} from '../locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import {
@@ -15,14 +20,17 @@ import type {
   StudioAssetConflictAction, StudioAssetTransferItem, StudioDependencyPage
 } from '../types';
 import AssetThumb from './AssetThumb';
+import {ReferencePreview} from './ReferencePreview';
+import {useMaterialFiles} from './ReferenceProvider';
 import ProjectDirectory, {absoluteChildPath} from './ProjectDirectory';
 import { assetKind, assetFolders, assetDisplayName, matchesAssetSearch, assetFileName, assetBreadcrumbs,
-  childFolders, visibleAssetFiles, safeAssetPath } from '../assetTree';
+  assetParent, selectFolders, folderUnion, type FolderSelection, childFolders, visibleAssetFiles, safeAssetPath } from '../assetTree';
 import type { AssetFolder, AssetKind } from '../assetTree';
 import './AssetsPanel.css';
 import AssetImportSettings from './AssetImportSettings';
 import AssetTrashDialog from './AssetTrashDialog';
 import { StudioContextMenu, type StudioMenuItem } from '../ui';
+import { ExtensionSlot } from './ExtensionSlot';
 
 const ASSET_DRAG_MIME='application/x-aiverse-content-path';
 const EMPTY:StudioAssetList={root:'content',files:[],folders:[]};
@@ -137,8 +145,23 @@ function allFolders(catalog:StudioAssetList):AssetFolder[]{
 export default function AssetsPanel({projectPath}:{projectPath:string}){
   const [projectFiles,setProjectFiles]=useState(false);
   const [catalog,setCatalog]=useState<StudioAssetList>(EMPTY);
-  const [folder,setFolder]=useState('');
-  const [selected,setSelected]=useState<string|null>(null);
+  const shelf=useAssetShelf();
+  const locale=useLocale();
+  const [selection,setSelection]=useState<FolderSelection>({paths:[],anchor:''});
+  const folder=selection.paths.at(-1)??'';
+  const multiple=selection.paths.length>1;
+  const activation=useRef(0);
+  const setFolder=(path:string)=>{
+    ++activation.current;
+    setSelection({paths:path?[path]:[],anchor:path});
+  };
+  const [tileSize,setTileSize]=useState(104);
+  // Location highlights a resource without replacing the object in Inspector.
+  const [selected,setSelectedPath]=useState<string|null>(null);
+  const [reveal,setReveal]=useState<ReturnType<typeof readAssetReveal>>();
+  const setSelected=(path:string|null)=>{setReveal(undefined);setSelectedPath(path)};
+  const activeFile=useRef<HTMLButtonElement>(null);
+  const activeFolder=useRef<HTMLButtonElement>(null);
   const [pinnedAssetGuid,setPinnedAssetGuid]=useState<string|null>(null);
   const [search,setSearch]=useState('');
   // Usage: files no project data names (filter) and "Find References" for one asset.
@@ -207,22 +230,25 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     try{const v=Number(window.localStorage.getItem('aiverse.studio.assets.treeWidth'));return Number.isFinite(v)&&v>=110&&v<=900?v:170;}catch{return 170;}
   });
   useEffect(()=>{try{window.localStorage.setItem('aiverse.studio.assets.treeWidth',String(Math.round(treeWidth)));}catch{/* optional */}},[treeWidth]);
-  const startTreeResize=(event:React.PointerEvent<HTMLDivElement>)=>{
-    if(event.button!==0)return;
-    event.preventDefault();
-    const handle=event.currentTarget;handle.setPointerCapture(event.pointerId);
-    const layout=handle.parentElement?.getBoundingClientRect();
-    const startX=event.clientX,start=treeWidth;
-    const move=(e:PointerEvent)=>{
-      const max=Math.max(160,(layout?.width??800)-160);
-      setTreeWidth(Math.min(max,Math.max(110,start+e.clientX-startX)));
+  const startTreeResize=useSplitter('asset-folders','x',handle=>{
+    const tree=handle.previousElementSibling as HTMLElement;
+    const start=tree.getBoundingClientRect().width;
+    const max=Math.min(900,Math.max(110,handle.parentElement!.clientWidth*.48));
+    const width=(delta:number)=>Math.min(max,Math.max(110,start+delta));
+    return {
+      preview:delta=>tree.style.setProperty('--folder-width',width(delta)+'px'),
+      finish:delta=>{
+        tree.style.removeProperty('--folder-width');
+        if(delta)setTreeWidth(width(delta));
+      }
     };
-    const up=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);};
-    handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
-  };
+  });
   const native=nativeConnected();
   const reload=useCallback(()=>setRefreshToken(t=>t+1),[]);
   useEffect(()=>onNativeEvent((event,payload)=>{
+    // A pick may reselect the same entity. Explicitly return the unlocked
+    // Inspector to the scene and retire outstanding folder activations.
+    if(event==='selection.changed'){++activation.current;setSelected(null)}
     if(event==='workspace.changed'||event==='assets.changed'||event==='ui.assetsChanged')reload();
     if(event==='assets.importPreview' && payload &&
        typeof payload==='object' && 'token' in payload && 'items' in payload){
@@ -241,19 +267,25 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     return ()=>window.removeEventListener('studio:assets-changed',reload);
   },[reload]);
   useEffect(()=>{setProjectFiles(false);setFolder('');setSelected(null);setPinnedAssetGuid(null);clearAssetFilters();setPlan(null);setRenameTarget(null);setDeleteTarget(null);setTrashOpen(false);setMentions(null);setReferenceLoading(false);++referenceRequest.current;},[projectPath,clearAssetFilters]);
-  // Command palette (# assets) reveals a file: open its folder and select it.
+  useEffect(()=>{setSelected(null)},[shelf?.entityId]);
+  // A palette result opens Import Settings. A field lookup keeps the object editable.
   useEffect(()=>{
     if(!projectPath)return;
     const key='studio.assetToReveal:'+projectPath;
-    const selectPath=(path:unknown)=>{
-      if(typeof path!=='string'||!safeAssetPath(path))return;
-      if(localStorage.getItem(key)===path)localStorage.removeItem(key);
-      const cut=path.lastIndexOf('/');
-      setProjectFiles(false);clearAssetFilters();setFolder(cut>0?path.slice(0,cut):'');setSelected(path);
+    const selectPath=(raw:unknown)=>{
+      const next=readAssetReveal(raw);
+      if(!next)return;
+      if(localStorage.getItem(key)===raw)localStorage.removeItem(key);
+      const {mode,path}=next;
+      setProjectFiles(mode==='project');
+      clearAssetFilters();
+      setFolder(mode==='folder'?path:assetParent(path));
+      setSelectedPath(mode==='folder'||mode==='project'?null:path);
+      setReveal(next);
     };
     const reveal=(event:Event)=>{
-      const request=(event as CustomEvent<{project?:string;path?:unknown}>).detail;
-      if(!request?.project || request.project===projectPath)selectPath(request?.path ?? localStorage.getItem(key));
+      const request=(event as CustomEvent<{project?:string;raw?:unknown;path?:unknown}>).detail;
+      if(!request?.project || request.project===projectPath)selectPath(request?.raw??request?.path??localStorage.getItem(key));
     };
     const onStorage=(event:StorageEvent)=>{if(event.key===key)selectPath(event.newValue);};
     selectPath(localStorage.getItem(key));
@@ -277,20 +309,84 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
   },[projectPath,refreshToken,native]);
 
   const folders=useMemo(()=>allFolders(catalog),[catalog]);
-  const shownFolders=useMemo(()=>search.trim()?[]:childFolders(folders,folder),[folders,folder,search]);
+  const order=useMemo(()=>folders.map(f=>f.path),[folders]);
+  const selectedPaths=useMemo(()=>new Set(selection.paths),[selection.paths]);
+  const shownFolders=useMemo(()=>multiple||unusedOnly||search.trim()?[]:childFolders(folders,folder),[folders,folder,search,unusedOnly,multiple]);
+  useEffect(()=>{
+    if(loading||error)return;
+    const known=new Set(order);
+    setSelection(previous=>{
+      const paths=previous.paths.filter(path=>known.has(path));
+      return paths.length===previous.paths.length?previous:{paths,anchor:paths.at(-1)??''};
+    });
+  },[order,loading,error]);
+  useEffect(()=>{
+    const invalidate=()=>{++activation.current};
+    window.addEventListener('blur',invalidate);
+    return ()=>{invalidate();window.removeEventListener('blur',invalidate)};
+  },[projectPath]);
+  // Browser preview has no project catalog. Native list activation asks the
+  // shared UI owner for selection intent, including Ctrl on macOS.
+  const activations=useRef(Promise.resolve());
+  const chooseFolder= (event:React.MouseEvent,path:string)=>{
+    const generation=activation.current;
+    const keys:string[]=[];
+    if(event.shiftKey)keys.push('ShiftLeft');
+    if(event.ctrlKey)keys.push('ControlLeft');
+    if(event.metaKey)keys.push('MetaLeft');
+    activations.current=activations.current.then(async()=>{
+      if(generation!==activation.current)return;
+      const answer=native?await invoke('studio.panelInput',{panel:'assets',viewport:'folders',
+        widgetSelection:true,samples:[{cancel:false,keys}]}):undefined;
+      if(generation!==activation.current||answer?.focused===false)return;
+      setSelection(prev=>selectFolders(prev,path,order,answer?.selection??'replace'));
+      clearAssetFilters();setSelected(null);setAddingFolder(false);
+    }).catch(cause=>{if(generation===activation.current)setError(String(cause))});
+  };
+  // WebKit can report a Control-click as a secondary contextmenu, or
+  // deliver both contextmenu and click. Forward one activation to InputFlow.
+  const contextFolder=useRef<string|null>(null);
+  const folderEvents=(path:string)=>({
+    onPointerDown:()=>{contextFolder.current=null},
+    onClick:(e:React.MouseEvent)=>{
+      if(e.detail!==0&&contextFolder.current===path){contextFolder.current=null;return}
+      chooseFolder(e,path);
+    },
+    onContextMenu:(e:React.MouseEvent)=>{
+      if(!e.ctrlKey){openMenu(e,path,true);return}
+      e.preventDefault();e.stopPropagation();
+      contextFolder.current=path;
+      chooseFolder(e,path);
+    }
+  });
   const shownFiles=useMemo(()=>{
+    if(multiple){
+      const files=folderUnion(catalog.files,selection.paths,search);
+      return unusedOnly&&unused?files.filter(f=>unused.has(f.path)):files;
+    }
     // "Unused" lists matching files of the whole project, wherever the folder is.
     if(unusedOnly&&unused)return catalog.files.filter(f=>unused.has(f.path)&&(!search||matchesAssetSearch(f.path,search.trim().toLowerCase())));
     return visibleAssetFiles(catalog.files,folder,search);
-  },[catalog.files,folder,search,unusedOnly,unused]);
+  },[catalog.files,folder,search,unusedOnly,unused,selection,multiple]);
+  useEffect(()=>{
+    if(!reveal||loading||projectFiles||shelf?.mode==='closed')return;
+    const frame=requestAnimationFrame(()=>{
+      activeFolder.current?.scrollIntoView({block:'nearest',inline:'nearest'});
+      activeFile.current?.scrollIntoView({block:'center',inline:'nearest'});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[reveal,loading,projectFiles,shelf?.mode]);
+  const showMaterials=useMemo(()=>mode==='grid'&&!projectFiles&&shownFiles.some(file=>assetKind(file.path)==='material'),
+    [mode,projectFiles,shownFiles]);
+  const materialFiles=useMaterialFiles(showMaterials);
   const filtering=Boolean(search.trim()) || unusedOnly;
   const crumbs=useMemo(()=>assetBreadcrumbs(folder),[folder]);
   // Asset identities survive renames/moves; a pinned Import Settings panel
   // must follow GUID, never a stale path or a new external selection.
   const selectedAsset=useMemo(()=>pinnedAssetGuid
     ? catalog.files.find(a=>a.guid===pinnedAssetGuid)
-    : catalog.files.find(a=>a.path===selected),
-    [catalog,pinnedAssetGuid,selected]);
+    : reveal?.mode==='asset'?undefined:catalog.files.find(a=>a.path===selected),
+    [catalog,pinnedAssetGuid,selected,reveal]);
   const toggleAssetPin=()=>setPinnedAssetGuid(current=>current ? null : selectedAsset?.guid ?? null);
   useEffect(()=>{
     if (pinnedAssetGuid && !loading && !catalog.files.some(a=>a.guid===pinnedAssetGuid))
@@ -308,11 +404,11 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     }catch(e){setError(String(e instanceof Error?e.message:e))}
     finally{setBusy(false)}
   };
-  const externalImport=async()=>{
+  const externalImport=async(destination=folder)=>{
     if(!native||!projectPath||busy)return;
     setBusy(true);setError('');setMessage('');
     try{
-      const result=await invoke('studio.assetImportPreview',{destination:folder});
+      const result=await invoke('studio.assetImportPreview',{destination});
       if(!('cancelled' in result))setPlan(result);
     }catch(e){setError(String(e instanceof Error?e.message:e))}
     finally{setBusy(false)}
@@ -375,7 +471,32 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     }catch(e){setError(String(e instanceof Error?e.message:e))}
     finally{setBusy(false)}
   };
+  const referenceDrag=useReferenceDrag('assets',projectPath);
+  const startReference=(event:React.PointerEvent<HTMLElement>,path:string)=>{
+    referenceDrag(event,{
+      source:ASSET_DRAG_MIME,value:path,select:()=>setSelected(path),
+      start:()=>{if(shelf?.entityId&&!pinnedAssetGuid)setSelected(null)},
+      over:(element,x,y,end)=>{
+        if(!end)return;
+        const folder=element?.closest<HTMLElement>('[data-content-drop-target]');
+        if(folder){
+          const destination=folder.dataset.contentDropTarget!;
+          if(destination!==assetParent(path))void moveAssets([path],destination);
+          return;
+        }
+        const scene=element?.closest<HTMLElement>('[data-scene-input="true"].viewport');
+        if(!scene||assetKind(path)!=='model')return;
+        const rect=scene.getBoundingClientRect();
+        void invoke('studio.viewportInput',{kind:'placeAsset',asset:'content/'+path,projectPath,
+          x:x-rect.left,y:y-rect.top,width:rect.width,height:rect.height})
+          .then(result=>{if(!result.ok)setError('Could not place this model on the ground.')})
+          .catch(error=>setError(String(error)));
+      }
+    });
+  };
   const dragStart=(event:DragEvent<HTMLElement>,path:string)=>{
+    // Reveal the target object's fields during a drag from the asset drawer.
+    if(shelf?.entityId&&!pinnedAssetGuid)setSelected(null);
     event.dataTransfer.setData(ASSET_DRAG_MIME,path);
     // The native Scene view accepts plain text "aiverse-asset:<path>" (models → new entity).
     if(assetKind(path)==='model')event.dataTransfer.setData('text/plain','aiverse-asset:'+path);
@@ -418,7 +539,7 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     finally{setBusy(false)}
   };
   // Right-click on empty space: create/import into the current folder.
-  const backgroundItems=():StudioMenuItem[]=>[
+  const backgroundItems=():StudioMenuItem[]=>multiple?[{id:'reload',label:'Reload',onSelect:reload}]:[
     {id:'folder',label:'Create Folder',icon:<FolderPlus size={13}/>,disabled:!native||!projectPath||busy,onSelect:()=>setAddingFolder(true)},
     {id:'material',label:'Create Material…',icon:<Library size={13}/>,disabled:!native||!projectPath||busy,
       onSelect:startMaterial},
@@ -445,9 +566,9 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     {id:'refs',label:'Find References',icon:<Link2 size={13}/>,disabled:!native||!projectPath,
       onSelect:()=>void findReferences(target.path)},
     {id:'folder',label:'New Folder Here',icon:<FolderPlus size={13}/>,separator:true,disabled:!native||!projectPath||busy,
-      onSelect:()=>{if(target.directory)goTo(target.path);setAddingFolder(true)}},
+      onSelect:()=>{goTo(target.directory?target.path:assetParent(target.path));setAddingFolder(true)}},
     {id:'import',label:'Import Into Here…',icon:<Upload size={13}/>,disabled:!native||!projectPath||busy,
-      onSelect:()=>{if(target.directory)goTo(target.path);void externalImport()}},
+      onSelect:()=>{void externalImport(target.directory?target.path:assetParent(target.path))}},
     {id:'reload',label:'Reload',icon:<RefreshCw size={13}/>,separator:true,onSelect:reload},
   ];
   const openMenu=(event:React.MouseEvent,path:string,directory:boolean)=>{
@@ -456,16 +577,21 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     setMenu({x:event.clientX,y:event.clientY,path,directory});
   };
 
-  if(projectFiles && projectPath)return <ProjectDirectory key={projectPath} project={projectPath} onContent={()=>{goTo('');setProjectFiles(false);}}/>;
+  const details=selectedAsset&&native?<AssetImportSettings key={selectedAsset.guid||selectedAsset.path}
+    asset={selectedAsset} refreshToken={refreshToken} locked={pinnedAssetGuid!==null}
+    onToggleLock={toggleAssetPin} onClose={()=>{setSelected(null);setPinnedAssetGuid(null)}}
+    onSaved={reload} onError={setError} onOpenMaterial={openMaterial}/>:null;
+  if(projectFiles && projectPath)return <ProjectDirectory key={projectPath} project={projectPath} reveal={reveal?.mode==='project'?reveal:undefined} onContent={()=>{goTo('');setProjectFiles(false);}}/>;
   return <section className="studio-assets" aria-label="Project Assets"
-      data-content-drop-root="true" data-content-drop-target={folder}>
+      data-multiple={multiple||undefined} data-content-drop-root={multiple?undefined:'true'} data-content-drop-target={multiple?undefined:folder}>
     <div className="studio-assets-toolbar">
       <div className="studio-assets-breadcrumb" aria-label="Asset location">
         {native&&projectPath&&<span className="studio-assets-crumb">
-          <button type="button" aria-label="Browse project files" disabled={busy||!!plan} onClick={()=>setProjectFiles(true)}>Project</button>
+          <button type="button" aria-label="Browse project files" disabled={busy||!!plan} onClick={()=>{setReveal(undefined);setProjectFiles(true)}}>Project</button>
           <ChevronRight size={13} aria-hidden="true"/>
         </span>}
-        {crumbs.map((part,index)=><span className="studio-assets-crumb" key={part.path}>
+        {multiple?<button type="button" className="studio-assets-selection" title={selection.paths.join(' · ')}
+          onClick={()=>goTo('')}>{selection.paths.length} folders · {shownFiles.length} files ×</button>:crumbs.map((part,index)=><span className="studio-assets-crumb" key={part.path}>
           {index>0&&<ChevronRight size={13} aria-hidden="true"/>}
           <button type="button" title={part.path?'content/'+part.path:'content/ root'}
             aria-current={part.path===folder?'location':undefined}
@@ -482,10 +608,10 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
         title="Show only files no rules, map, material, script or UI file names (paths built in scripts are not followed)"
         aria-label="Show unused assets"><Unlink size={16}/></button>
       <button type="button" className="studio-assets-tool-action"
-        disabled={!native||!projectPath||busy} onClick={()=>setAddingFolder(true)}
+        disabled={multiple||!native||!projectPath||busy} onClick={()=>setAddingFolder(true)}
         title="New folder in content" aria-label="Create content folder"><FolderPlus size={16}/></button>
       <button type="button" className="studio-assets-tool-action"
-        disabled={!native||!projectPath||busy} onClick={()=>void externalImport()}
+        disabled={multiple||!native||!projectPath||busy} onClick={()=>void externalImport()}
         title="Import into the current folder" aria-label="Import into content"><Upload size={16}/></button>
       <button type="button" className="studio-assets-tool-action" disabled={!native||!projectPath||busy}
         onClick={()=>setTrashOpen(true)} title="Recover deleted assets and previous versions" aria-label="Open asset Trash"><Trash2 size={16}/></button>
@@ -495,6 +621,7 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
         <button type="button" aria-label="List view" title="List view"
           aria-pressed={mode==='list'} onClick={()=>setMode('list')}><List size={15}/></button>
       </div>
+      <ExtensionSlot slot="assets.toolbar" props={{projectPath: projectPath ?? '', folder}}/>
       <button className="studio-assets-reload" onClick={reload} disabled={loading||busy}
         type="button" aria-label="Reload project assets" title="Reload project assets">
         <RefreshCw size={15}/>
@@ -541,20 +668,19 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
     {message&&<div className="studio-assets-status" role="status">{message}</div>}
     {error&&<div className="studio-assets-status studio-assets-error" role="alert">{error}</div>}
     <div className="studio-assets-layout">
-      <nav className="studio-assets-folders" aria-label="Project asset folders" style={{width:treeWidth,maxWidth:'none',minWidth:0}}>
-        <button type="button" className={'studio-assets-folder'+(folder===''?' active':'')}
+      <nav className="studio-assets-folders" aria-label="Project asset folders" style={{width:`var(--folder-width, ${treeWidth}px)`,maxWidth:'none',minWidth:0}}>
+        <button type="button" ref={!folder?activeFolder:undefined} className={'studio-assets-folder'+(folder===''?' active':'')}
           {...folderDropProps('')} onClick={()=>goTo('')}>
           <Library size={13}/><span>content</span>
           <small>{catalog.files.length}</small>
         </button>
-        {folders.slice(0,300).map(entry=>
-          <button type="button" key={entry.path} title={entry.path}
+        {folders.map(entry=>
+          <button type="button" key={entry.path} ref={folder===entry.path?activeFolder:undefined} title={entry.path}
             draggable onDragStart={e=>dragStart(e,entry.path)}
             {...folderDropProps(entry.path)}
-            className={'studio-assets-folder'+(folder===entry.path?' active':'')}
+            className={'studio-assets-folder'+(selectedPaths.has(entry.path)?' active':'')} aria-pressed={selectedPaths.has(entry.path)}
             style={{paddingLeft:6+entry.depth*12}}
-            onContextMenu={event=>openMenu(event,entry.path,true)}
-            onClick={()=>goTo(entry.path)}>
+            {...folderEvents(entry.path)}>
             {folder===entry.path?<FolderOpen size={13}/>:<Folder size={13}/>}
             <span>{entry.name}</span><small>{entry.count}</small>
           </button>)}
@@ -563,7 +689,7 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
         aria-valuenow={Math.round(treeWidth)} tabIndex={0} title="Drag to resize · double-click to reset"
         onPointerDown={startTreeResize} onDoubleClick={()=>setTreeWidth(170)}
         onKeyDown={event=>{if(event.key==='ArrowLeft')setTreeWidth(w=>Math.max(110,w-16));if(event.key==='ArrowRight')setTreeWidth(w=>Math.min(900,w+16));}}/>
-      <div className="studio-assets-content" {...folderDropProps(folder)}
+      <div className="studio-assets-content" {...(multiple?{}:folderDropProps(folder))}
         onContextMenu={event=>{event.preventDefault();setMenu({x:event.clientX,y:event.clientY,path:folder,directory:true,background:true})}}>
         {loading?<div className="studio-assets-state">Loading content/…</div>:
           shownFiles.length===0&&shownFolders.length===0?
@@ -573,60 +699,65 @@ export default function AssetsPanel({projectPath}:{projectPath:string}){
               {!projectPath ? <p>Assets appear here when an AIVERSE project is open.</p>
                 : filtering ? <button type="button" className="studio-assets-empty-action"
                     onClick={clearAssetFilters}>Clear filters</button>
-                : native ? <div className="studio-assets-empty-actions">
+                : multiple ? <p>Select one folder to import assets.</p> : native ? <div className="studio-assets-empty-actions">
                     {!folder&&<button type="button" className="studio-assets-empty-action" disabled={busy||!!plan||creatingMaterial}
                       onClick={startMaterial}>Create material…</button>}
                     <button type="button" className="studio-assets-empty-action" disabled={busy||!!plan}
                     onClick={()=>void externalImport()}>Import assets…</button></div>
                 : <p>Open a project in Studio to import assets.</p>}
             </div>:
-            <div className={'studio-assets-items studio-assets-items--'+mode} role="list">
+            <div className={'studio-assets-items studio-assets-items--'+mode} style={{'--asset-tile':tileSize+'px'} as React.CSSProperties} role="list">
               {shownFolders.map(entry=>
                 <button key={entry.path} type="button" className="studio-assets-item studio-assets-item--folder"
                   title={entry.path} role="listitem" draggable
                   onDragStart={e=>dragStart(e,entry.path)}
                   {...folderDropProps(entry.path)}
-                  onContextMenu={event=>openMenu(event,entry.path,true)}
-                  onClick={()=>goTo(entry.path)}>
+                  {...folderEvents(entry.path)}>
                   <span className="studio-assets-icon"><Folder size={mode==='grid'?28:14}/></span>
                   <span className="studio-assets-name">{entry.name}</span>
-                  <span className="studio-assets-meta">{entry.count} files</span>
+                  <span className="studio-assets-meta">{entry.count} {entry.count===1?'file':'files'}</span>
                 </button>)}
               {shownFiles.map((asset:StudioAsset)=>{
                 const kind=assetKind(asset.path);
-                return <button key={asset.path} type="button" role="listitem" draggable
+                const swatch=kind==='material'&&mode==='grid'?materialFiles?.get('content/'+asset.path):undefined;
+                const captured=native&&(kind==='material'||kind==='model');
+                return <button key={asset.path} type="button" role="listitem" draggable={!captured}
+                  onPointerDown={captured?event=>startReference(event,asset.path):undefined}
                   onDragStart={e=>dragStart(e,asset.path)}
                   className={'studio-assets-item'+(selected===asset.path?' active':'')}
-                  data-kind={kind} aria-selected={selected===asset.path}
+                  ref={selected===asset.path?activeFile:undefined} data-kind={kind} aria-selected={selected===asset.path}
                   onDoubleClick={()=>{if(asset.path.endsWith('.material.json'))openMaterial(asset.path);}}
                   onKeyDown={event=>{
                     if(event.key==='Enter' && !event.repeat && asset.path.endsWith('.material.json')){
                       event.preventDefault();event.stopPropagation();openMaterial(asset.path);
                     }
                   }}
-                  title={'content/'+asset.path} onClick={()=>setSelected(asset.path)}
+                  title={'content/'+asset.path} onClick={event=>{if(!captured||!event.detail)setSelected(asset.path)}}
                   onContextMenu={event=>openMenu(event,asset.path,false)}>
-                  <span className="studio-assets-icon">{mode==='grid' && (kind==='model'||kind==='image')
+                  <span className="studio-assets-icon">{swatch
+                    ? <ReferencePreview value={asset.path} material={swatch} fallback={null}/>
+                    : mode==='grid' && (kind==='model'||kind==='image')
                     ? <AssetThumb path={'content/'+asset.path} fallback={<AssetIcon kind={kind} size={24}/>}/>
                     : <AssetIcon kind={kind} size={mode==='grid'?24:14}/>}</span>
                   <span className="studio-assets-name">{kind==='material' && mode==='grid'
                     ? assetDisplayName(asset.path).slice(0,-'.material.json'.length) : assetDisplayName(asset.path)}</span>
                   {kind==='material' && mode==='grid' && <small className="studio-assets-type">Material</small>}
-                  <span className="studio-assets-meta">{formatBytes(asset.bytes)}</span>
+                  <span className="studio-assets-meta">{multiple?assetParent(asset.path):formatBytes(asset.bytes)}</span>
                 </button>;
               })}
             </div>}
       </div>
-      {selectedAsset&&native&&<AssetImportSettings key={selectedAsset.guid||selectedAsset.path}
-        asset={selectedAsset} refreshToken={refreshToken} locked={pinnedAssetGuid!==null}
-        onToggleLock={toggleAssetPin} onClose={()=>{setSelected(null);setPinnedAssetGuid(null)}}
-        onSaved={reload} onError={setError} onOpenMaterial={openMaterial}/>}
+      {details&&shelf?.inspector
+        ? createPortal(<div className="asset-inspection">{details}</div>,shelf.inspector)
+        : details}
     </div>
     <footer className="studio-assets-footer">
       {selected?.endsWith('.material.json')&&(!native||selectedAsset?.path!==selected)&&<button onClick={()=>openMaterial(selected)}>Edit material</button>}
-      <span>{catalog.files.length} {catalog.files.length===1?'asset':'assets'}</span>
+      <span>{shownFiles.length} / {catalog.files.length} {catalog.files.length===1?'asset':'assets'}</span>
+      {mode==='grid'&&<input type="range" min={80} max={204} step={4} value={tileSize} className="asset-tile-size"
+        aria-label={tr(locale,'Asset thumbnail size')} onChange={event=>setTileSize(event.currentTarget.valueAsNumber)}/>}
       <span className="studio-assets-current">{selected?
-        'content/'+selected:search?'Search in content/':folder?'content/'+folder:'content/'}</span>
+        'content/'+selected:multiple?selection.paths.join(' · '):search?'Search in content/':folder?'content/'+folder:'content/'}</span>
     </footer>
     {mentions&&mentions.project===projectPath&&<div className="studio-assets-refs" role="dialog" aria-label={'References to '+mentions.path} data-native-overlay>
       <header><Link2 size={13}/><b>content/{mentions.path}</b><span>Asset dependencies</span>

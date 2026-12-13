@@ -1,4 +1,4 @@
-// Bounded graph-based residency on the canonical CubeSphere. No planar
+// Bounded graph-based residency on the canonical spatial::CubeSphere. No planar
 // rectangles or duplicate spatial index; neighbors cross face seams.
 #pragma once
 #include "engine/game/Surface.h"

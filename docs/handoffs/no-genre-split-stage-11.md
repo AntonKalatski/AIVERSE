@@ -12,7 +12,7 @@ Branch `feature/aiv20261121_no-genre`, on top of main `f3fc4fc88`.
 - `modules/genres` (Board / Motion prototypes, built by no target), `tests/genres` and the four
   `examples/genres/{cards,platformer,puzzle,racing}` projects are deleted. Their mechanics live in
   `aiverselib/mechanics`.
-- The KINGSTON drive came back as `/Volumes/KINGSTON 1`; the worktree record was recreated by hand.
+- The BUILD_VOLUME drive came back as `$BUILD_VOLUME`; the worktree record was recreated by hand.
 
 ## Left
 
@@ -23,4 +23,4 @@ Branch `feature/aiv20261121_no-genre`, on top of main `f3fc4fc88`.
 
 | Commit | Result |
 |---|---|
-| d0c73cb85 (Mac, KINGSTON, clean build dir `no-genre-k1`) | build PASS; CTest 434/434 (voxel_game, voxel_server, fps, ta_importer included); checksums equal except the known boss_arena seed 2 |
+| d0c73cb85 (Mac, BUILD_VOLUME, clean build dir `no-genre-k1`) | build PASS; CTest 434/434 (voxel_game, voxel_server, fps, ta_importer included); checksums equal except the known boss_arena seed 2 |

@@ -16,4 +16,4 @@
 - Full hosted workflow, real native Studio/React build, skills catalog runtime, devices, Hospital, GPU and merged-tree quick gate NOT RUN in this environment.
 
 ## Remaining
-Review actual CI runs on the repaired commit. Run workstation `bash tools/studio/verify_mac.sh` on KINGSTON and manual Stage 5s acceptance. No runtime, SDK or GPU waiver changes; no main merge.
+Review actual CI runs on the repaired commit. Run workstation `bash tools/studio/verify_mac.sh` on BUILD_VOLUME and manual Stage 5s acceptance. No runtime, SDK or GPU waiver changes; no main merge.

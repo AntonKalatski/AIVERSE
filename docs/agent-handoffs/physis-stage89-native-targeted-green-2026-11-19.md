@@ -30,8 +30,8 @@ HEAD is now at 0bdd4bbe2 docs(physis): Stage 88 native include failure and recov
 AIVERSE: PASS
 Elapsed: 00:00:19
 Diagnostics: 0 warnings, 0 error lines
-Diagnostic log: /Users/aleksandrfeer/Projects/AIVERSE-physis87/build/physis87-validation/aiverse-reports/20261119-193642-85342/diagnostics.log
-Logs: /Users/aleksandrfeer/Projects/AIVERSE-physis87/build/physis87-validation/aiverse-reports/20261119-193642-85342
+Diagnostic log: $HOME/Projects/AIVERSE-physis87/build/physis87-validation/aiverse-reports/20261119-193642-85342/diagnostics.log
+Logs: $HOME/Projects/AIVERSE-physis87/build/physis87-validation/aiverse-reports/20261119-193642-85342
 ```
 
 Interpretation: `--mode all` reports an overall zero exit for configure/build/CTest with the selected filter, and zero compiler/test diagnostic lines. The pasted output did **not** include the report's individual `ctest.log` lines, so do not assert a specific CTest count until inspecting the report. Stage88's missing PHYSIS integration include is now evidently resolved in a native build.

@@ -14,8 +14,8 @@ CPU stable lookup with renumbered tokens, local revision mismatch and quota test
 ## Mac targeted acceptance
 ```sh
 set -euo pipefail
-SRC=/Volumes/KINGSTON/AIVERSE-macro-stage18b3b-clean
-BUILD=/Volumes/KINGSTON/AIVERSE-builds/macro-stage18b3b-clean
+SRC=$BUILD_VOLUME/AIVERSE-macro-stage18b3b-clean
+BUILD=$BUILD_VOLUME/AIVERSE-builds/macro-stage18b3b-clean
 cd "$SRC"
 test -z "$(git status --porcelain)"
 git fetch origin feature/macro-microgeometry-20261130

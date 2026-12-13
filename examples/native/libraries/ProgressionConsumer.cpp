@@ -20,7 +20,7 @@ bool libraryProgressionConsumerExample(aiverse::game::NativeState& state,const a
     for(auto [player,xp]:got->collected)if(!grantXp(defs,perk,perks,player,xp,true))return false;
     if(!openOffer(defs,perk,perks,1))return false;const auto& p=perks.players.at(1);
     auto choice=botOfferChoice(defs,perk,p,false);if(!choice||!selectOffer(defs,perk,perks,1,p.offer.revision,*choice,2))return false;
-    state.values["genre.progression.config"]=int64_t((perkDefinitionsHash(defs)^progressionConfigHash(perk,pick,summon))&0x7FFFFFFFFFFFFFFFull);
-    state.values["genre.progression_hash"]=int64_t((progressionHash(perks)^progressionHash(orbs)^progressionHash(allies))&0x7FFFFFFFFFFFFFFFull);
-    return storeBytes(state,"genre.perks",save(perks))&&storeBytes(state,"genre.pickups",save(orbs))&&storeBytes(state,"genre.summons",save(allies));
+    state.values["mechanics.progression.config"]=int64_t((perkDefinitionsHash(defs)^progressionConfigHash(perk,pick,summon))&0x7FFFFFFFFFFFFFFFull);
+    state.values["mechanics.progression_hash"]=int64_t((progressionHash(perks)^progressionHash(orbs)^progressionHash(allies))&0x7FFFFFFFFFFFFFFFull);
+    return storeBytes(state,"mechanics.perks",save(perks))&&storeBytes(state,"mechanics.pickups",save(orbs))&&storeBytes(state,"mechanics.summons",save(allies));
 }

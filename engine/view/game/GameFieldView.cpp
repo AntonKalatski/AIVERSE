@@ -1,3 +1,4 @@
+#include "engine/gfx/MetalShaderSource.h"
 #include "GameFieldView.h"
 #include "GameView.h"
 #include "../../game/MapGrid.h"
@@ -68,7 +69,7 @@ void main() {
     else o_color = vec4(c.rgb, a);
 }
 )";
-const char* kFieldMSL = R"(
+const char* kFieldMSL = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 { float4x4 viewProj; float4 p0; float4 p1; float4 c0; float4 c1; float4 c2; float4 c3; float4 stops; float4 p2; };
@@ -120,7 +121,7 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], text
     if (u.p2.z > 0.5) return float4(c.rgb * a, a);
     return float4(c.rgb, a);
 }
-)";
+)");
 
 struct Uniforms { float viewProj[16]; float p0[4], p1[4], c[4][4], stops[4], p2[4]; };
 
@@ -193,7 +194,8 @@ GameFieldView::Look GameFieldView::parseLook(const GridFieldDef& d) {
             L.color[i][3] = c.size() > 2 ? float(c[size_t(2)].toDouble(0.7)) : 0.7f;
             ++i;
         }
-        for (; i < 4; ++i) { L.stops[i] = 1; std::memcpy(L.color[i], L.color[i - 1], sizeof L.color[i]); }
+        if (i > 0)   // no usable entry: keep the preset stops
+            for (; i < 4; ++i) { L.stops[i] = 1; std::memcpy(L.color[i], L.color[i - 1], sizeof L.color[i]); }
     }
     if (v.has("blend")) L.additive = v.getStr("blend") == "add";
     if (v.has("animate")) {

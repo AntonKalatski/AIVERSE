@@ -1,0 +1,6 @@
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a)
+a5cdbf947aab8144a439c1ad05483086ba9696de88bf520f8ba51c44d243510e  index.html
+316626b1db74de3c3dda65d8571a8b48e278865e2ff060d96589480caa919cf2  index.js
+108ce38a3276c93dc302778f70706dd44d2401333997ee787f83146905ca8225  index.wasm
+xr room: replay, held cube, spectator view, captures passed
+webxr host: install, support query, VR session (loop pause, views, present, InputFlow), end/resume, AR session (screen pointer, planes) passed

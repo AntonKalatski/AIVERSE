@@ -10,7 +10,6 @@
 #include "apps/editor/core/GraphAssetTransaction.h"
 #include <fstream>
 #include "apps/editor/AuthoringWater.h"
-#include "StudioHumanCharacterBuild.h"
 #include "StudioSession.h"
 #include "apps/editor/core/StudioPlugin.h"
 #include "engine/platform/WindowSettings.h"
@@ -43,6 +42,7 @@
 #include "apps/studio-native/StudioAgentHistoryPolicy.h"
 #include "apps/studio-native/StudioHistoryCoordinator.h"
 #include "apps/editor/core/ProjectHistoryPersistence.h"
+#include "engine/pack/ProtectedKey.h"
 #include "engine/pack/Sha256.h"
 #include "engine/view/AttachmentLayout.h"
 #include "apps/studio-native/StudioMoveJournal.h"
@@ -52,16 +52,13 @@
 #include "apps/studio-native/StudioDocumentVisuals.h"
 #include "apps/studio-native/StudioLightingValidation.h"
 #include "engine/render/RenderLightingSettings.h"
-#include "apps/studio-native/StudioFpsLightingDocument.h"
+#include "apps/studio-native/StudioActorLightingDocument.h"
 #include "apps/studio-native/StudioMaterialValidation.h"
 #include "apps/studio-native/StudioMacroMaterialPatch.h"
 #include "engine/view/AppearanceAuthoringService.h"
 #include "apps/studio-native/StudioShaderGraphValidation.h"
 #include "apps/studio-native/StudioShaderGraphDraft.h"
 #include "apps/studio-native/StudioFacialRigDocument.h"
-#include "apps/studio-native/StudioHumanLookDocument.h"
-#include "apps/studio-native/StudioHumanPackage.h"
-#include "engine/character/vivid/MetaHumanAdapter.h"
 #include <algorithm>
 #include "apps/editor/core/MaterialOps.h"
 #include "apps/editor/core/DocumentWorldPreview.h"
@@ -155,6 +152,41 @@ void prepareProjectMaterials(editor::Workspace& ws) {
 }
 StudioSession::StudioSession(const std::string& engineRoot, const std::string& project) {
     ws_.engineDir = engineRoot;
+    {   // Collaborative session tools for the agent link (placeholders in Workspace.cpp advertise them headless).
+        const auto linked=[this](const char* name){
+            for(const auto& op:ws_.ops())if(op.name==name){auto copy=op;return copy;}
+            throw std::logic_error("collab op not advertised");
+        };
+        auto bind=[&](const char* name,editor::Workspace::OpFn fn){auto op=linked(name);op.fn=std::move(fn);op.studioLinkOnly=true;ws_.registerOp(std::move(op));};
+        bind("collab_status",[this](const Json&){return collab_.status();});
+        bind("collab_host",[this](const Json& p){
+            Json q=p;if(!q.has("name"))q.set("name",str("Studio"));
+            return collabRequest("studio.collabHost",q);
+        });
+        bind("collab_join",[this](const Json& p){
+            Json q=p;if(!q.has("name"))q.set("name",str("Agent"));
+            q.set("kind",str("agent"));
+            return collabRequest("studio.collabJoin",q);
+        });
+        bind("collab_leave",[this](const Json&){collab_.leave();return collab_.status();});
+        bind("collab_presence",[this](const Json& p){
+            if(!collab_.active())throw std::runtime_error("Not in a collaborative session");
+            collab_.setAgentPresence(p.getStr("name","Agent"),p.getStr("status"));
+            Json state=Json::object();
+            // Selection is not taken here: Studio publishes its own selection (select through the Studio tools).
+            for(const char* k:{"cursor","lease"})if(p.has(k))state.set(k,p[k]);
+            if(state.size())collab_.mergePresence(state);
+            return collab_.status();
+        });
+        for(const bool redo:{false,true})bind(redo?"collab_redo":"collab_undo",[this,redo](const Json&){
+            if(!collab_.active())throw std::runtime_error("Not in a collaborative session");
+            if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
+            Json r=redo?collab_.redo(ws_.map,aiverse::net::nowMs(),1):collab_.undo(ws_.map,aiverse::net::nowMs(),1);
+            dropOrdinalFlags();
+            if(!selected_.empty()&&!documentHas(selected_))clearSelection();
+            return r;
+        });
+    }
     ws_.aiGraphReplacementPublisher=[this](const editor::ProjectFileEdit& edit){
         if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
         if(!assetHistoryPersistenceWarning_.empty())throw std::runtime_error("Resolve asset history warning before saving AI graph");
@@ -341,6 +373,13 @@ spectra::InstanceParameterTable studioSpectraParameterSchema(const Json& graph){
     return schema;
 }
 double studioFacingToYaw(double facing){double y=std::fmod(360.0-std::fmod(facing,360.0),360.0);return y<0?y+360.0:y;}
+std::string typeMeshPath(const Json& view) {
+    const auto& model=view["model"];
+    if(model.isString())return model.str();
+    if(!model.isArray() || !model.size())return {};
+    const auto& first=model[size_t(0)];
+    return first.isString()?first.str():first.getStr("file");
+}
 bool studioModelAssetPath(const std::string& path) {
     if(path.rfind("content/",0)!=0 || path.size()>512 || path.find("..")!=std::string::npos || path.find('\\')!=std::string::npos)
         return false;
@@ -520,52 +559,49 @@ Json StudioSession::inspectorFor(const std::string& entityId) const {
                 if(fields.size())components.push(component("PlanetForestMarker","Planet forest marker",fields,
                     "Read-only placement links. Edit the forest document in Rules > Planet forest."));
             }
-            // Mesh Renderer: authored StaticModel (editable) or the type's view (read-only).
+            // Editing a type view creates an instance override in the same undo step.
             const Json& view=ws_.project.rulesJson["types"][e.type]["view"];
+            const bool inherited=!comps.has("StaticModel");
+            const auto& model=inherited?view:comps["StaticModel"];
+            const auto& overrides=model["materials"];
+            std::string asset=editor::authoredModelAsset(e);
+            if(asset.empty())asset=typeMeshPath(view);
+            const bool procedural=inherited && asset.empty();
+            if(procedural) {
+                const auto& type=ws_.project.rulesJson["types"][e.type];
+                const bool structure=type.has("structure") && !type["structure"].isNull() && type["structure"].boolean(true);
+                if(type.isObject())asset="Shape · "+view.getStr("shape",structure?(type.has("resourceNode")?"mine":"structure"):"generic")+" (built-in)";
+            }
             Json mesh=Json::array();
+            Json field=prop("asset","Mesh","asset",str(asset.empty()?"builtin:cube":asset),!water);
+            Json kinds=Json::array();kinds.push(str("model"));field.set("assetKinds",kinds);
+            field.set("reference",str("mesh"));
+            if(inherited)field.set("inherited",Json::fromBool(true));
+            mesh.push(field);
             const Json library=editor::loadMaterialLibrary(ws_);
             Json options=Json::array();
             {Json none=Json::object();none.set("label",str("Default (owner colour)"));none.set("value",str(""));options.push(none);}
             for(const auto& [name,value]:library.members()){(void)value;Json o=Json::object();o.set("label",str(name));o.set("value",str(name));options.push(o);}
-            // A Transform alone (authored pose) keeps the type's look: only StaticModel overrides it.
-            if(comps.has("StaticModel")) {
-                const std::string asset=editor::authoredModelAsset(e);
-                // No mesh = the built-in cube the Scene actually draws.
-                Json field=prop("asset","Mesh","asset",str(asset.empty()?"builtin:cube":asset),authored);
-                Json kinds=Json::array();kinds.push(str("model"));field.set("assetKinds",kinds);
-                mesh.push(field);
-                const Json& overrides=comps["StaticModel"]["materials"];
-                std::vector<std::string> slots;
-                if(materialSlots_ && asset.rfind("content/",0)==0)slots=materialSlots_(asset);
-                if(slots.empty())slots.push_back("*");
-                for(const auto& [name,value]:overrides.members())
-                    if(std::find(slots.begin(),slots.end(),name)==slots.end())slots.push_back(name);
-                for(const auto& slot:slots) {
-                    const std::string key="material:"+slot;
-                    const std::string label=slot=="*"?"Material (all slots)":"Material · "+slot;
-                    Json f=prop(key.c_str(),label.c_str(),"text",str(overrides[slot].isString()?overrides[slot].str():""),authored);
-                    f.set("options",options);mesh.push(f);
+            std::vector<std::string> slots;
+            if(materialSlots_ && asset.rfind("content/",0)==0)slots=materialSlots_(asset);
+            if(slots.empty())slots.push_back("*");
+            for(const auto& [name,value]:overrides.members())
+                if(std::find(slots.begin(),slots.end(),name)==slots.end())slots.push_back(name);
+            for(const auto& slot:slots) {
+                const std::string key="material:"+slot;
+                const std::string label=slot=="*"?"Material (all slots)":"Material · "+slot;
+                const auto& current=overrides[slot];
+                const bool simple=current.isNull()||current.isString();
+                Json f=prop(key.c_str(),label.c_str(),"text",str(simple?(current.isString()?current.str():""):current.dump(-1)),!water && !procedural && simple);
+                if(simple) {
+                    f.set("options",options);f.set("reference",str("material"));
+                    if(inherited)f.set("inherited",Json::fromBool(true));
+                    if(procedural)f.set("description",str("Choose a mesh before assigning a material."));
                 }
-                components.push(component("MeshRenderer","Mesh Renderer",mesh));
-            } else {
-                const Json& model=view["model"];
-                std::string path=model.isString()?model.str():model.isArray()&&model.size()?
-                    (model[size_t(0)].isString()?model[size_t(0)].str():model[size_t(0)].getStr("file")):"";
-                std::string look=path;
-                if(look.empty()) {
-                    // RTS types without a model are drawn as built-in procedural shapes (game and Scene).
-                    const Json& type=ws_.project.rulesJson["types"][e.type];
-                    const bool structure=type.has("structure") && !type["structure"].isNull() && type["structure"].boolean(true);
-                    look=type.isObject() ? "Shape · "+view.getStr("shape",structure?(type.has("resourceNode")?"mine":"structure"):"generic")+" (built-in)"
-                                         : std::string("Cube (built-in)");
-                }
-                mesh.push(readOnly(prop("asset","Mesh","text",str(look))));
-                for(const auto& [slot,ref]:view["materials"].members())
-                    mesh.push(readOnly(prop(("material:"+slot).c_str(),(slot=="*"?std::string("Material (all slots)"):"Material · "+slot).c_str(),
-                        "text",str(ref.isString()?ref.str():ref.dump(-1)))));
-                components.push(component("MeshRenderer","Mesh Renderer",mesh,
-                    ("Defined by entity type '"+e.type+"' in rules.json.").c_str()));
+                mesh.push(f);
             }
+            components.push(component("MeshRenderer","Mesh Renderer",mesh,
+                inherited?"Changing a reference overrides this object only.":""));
             Json unit=Json::array();
             unit.push(readOnly(prop("type","Type","text",str(e.type))));
             unit.push(numericProp("owner","Owner",num(int64_t(e.owner)),true));
@@ -786,16 +822,22 @@ Json StudioSession::inspectorFor(const std::string& entityId) const {
 Json StudioSession::setMeshRenderer(int index,const std::string& key,const Json& value) {
     if(index<0)throw std::runtime_error("Unknown document object");
     const auto& source=ws_.map.data.entities[size_t(index)];
-    if(!editor::authoredEntity(source))
-        throw std::runtime_error("This entity's mesh is defined by its type in rules.json");
+    if(source.extra["components"].has("NereidWater"))throw std::runtime_error("Water entities are drawn by NEREID");
     if(!value.isString())throw std::runtime_error("Mesh Renderer values are text");
-    auto candidate=source;
+    const auto& view=ws_.project.rulesJson["types"][source.type]["view"];
+    auto candidate=promotedAuthored(index);
     Json components=candidate.extra["components"];
     Json model=components["StaticModel"].isObject()?components["StaticModel"]:Json::object();
+    if(!components.has("StaticModel")) {
+        // An omitted asset keeps the type mesh. Do not copy arbitrary type paths
+        // into the document or lose sibling slots on the first instance edit.
+        if(key!="asset" && typeMeshPath(view).empty())throw std::runtime_error("Choose a mesh before assigning a material");
+        if(view["materials"].isObject())model.set("materials",view["materials"]);
+    }
     if(key=="asset") {
         std::string path=value.str();
-        if(path=="builtin:cube")path.clear(); // default primitive: no explicit asset
-        if(!path.empty() && path!="builtin:sphere" && path.rfind("content/",0)!=0) {
+        if(path=="builtin:cube" && typeMeshPath(view).empty())path.clear();
+        if(!path.empty() && path!="builtin:cube" && path!="builtin:sphere" && path.rfind("content/",0)!=0) {
             // The shared asset picker returns stable GUIDs; documents keep content paths.
             if(!studioValidGuid(path))throw std::runtime_error("Mesh must be a content/ path or asset GUID");
             StudioAssetCatalog catalog(ws_.project.dir);
@@ -803,7 +845,7 @@ Json StudioSession::setMeshRenderer(int index,const std::string& key,const Json&
             if(!entry || entry->directory)throw std::runtime_error("Asset GUID not found; refresh Assets");
             path="content/"+entry->path;
         }
-        if(path=="builtin:sphere") model.set("asset",str(path));
+        if(path=="builtin:sphere" || path=="builtin:cube") model.set("asset",str(path));
         else if(!path.empty()) {
             if(!studioModelAssetPath(path))throw std::runtime_error("Mesh must be a .glb, .gltf or .obj file in content/");
             if(!std::filesystem::is_regular_file(std::filesystem::path(ws_.project.dir)/path))
@@ -1721,6 +1763,84 @@ Json StudioSession::agentLinkedCall(const std::string& name,const Json& args){
 // Agent link, protocol 2 (docs/mcp-agent-link.md): hello + token, then {"method":"call"} lines from
 // aiversemcp. Every call runs through ws_.call with source "agent": validated, logged, undoable; each
 // MapDoc snapshot it adds becomes a History step "Agent · <op>" and an entry of the panel's change list.
+Json StudioSession::collabRequest(const std::string& method,const Json& params){
+    // Session-wide changes of the shared map would reach every participant: refused while in a session.
+    if(method!="studio.collabStatus"&&method!="studio.collabPresence"&&method!="studio.collabLeave"&&
+       method!="studio.undo"&&method!="studio.redo"&&method.rfind("studio.collab",0)!=0)
+        throw std::runtime_error("Leave the collaborative session first (map history and map switching are shared)");
+    const auto identity=[&]{
+        editor::MapCollabSession::Identity who;
+        who.name=params.getStr("name","Studio");
+        who.kind=params.getStr("kind")=="agent"?"agent":"human";
+        who.color=params.getStr("color");
+        return who;
+    };
+    if(method=="studio.collabStatus"){
+        Json st=collab_.status();
+        if(!collab_.active()&&!ws_.project.dir.empty()){
+            collab_.setProjectDir(ws_.project.dir);
+            Json r=collab_.recovery();
+            if(r.size())st.set("recovery",std::move(r));
+        }
+        return st;
+    }
+    if(method=="studio.collabHistory"){
+        const int64_t limit=params.getInt("limit",200);
+        Json out=Json::object();
+        out.set("entries",collab_.history(size_t(std::clamp<int64_t>(limit,1,1000))));
+        return out;
+    }
+    if(method=="studio.collabDiscardRecovery"){
+        if(collab_.active())throw std::runtime_error("Leave the session first");
+        collab_.setProjectDir(ws_.project.dir);collab_.discardRecovery();return collab_.status();
+    }
+    if(method=="studio.collabHost"){
+        if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
+        if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
+        const int64_t port=params.getInt("port",0);
+        if(port<0||port>65535)throw std::runtime_error("Invalid port");
+        collab_.setProjectDir(ws_.project.dir);
+        collab_.setRelay(params.getStr("relay"));
+        if(params.getBool("recover")){
+            Json st=collab_.hostRecovered(ws_.map,params.getStr("address"),uint16_t(port),params.getBool("loopbackOnly",false),identity());
+            dropOrdinalFlags();
+            if(!selected_.empty()&&!documentHas(selected_))clearSelection();
+            return st;
+        }
+        return collab_.host(ws_.map,params.getStr("address"),uint16_t(port),params.getBool("loopbackOnly",false),identity());
+    }
+    if(method=="studio.collabJoin"){
+        if(ws_.project.dir.empty())throw std::runtime_error("Open the same project as the host first");
+        if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
+        collab_.setProjectDir(ws_.project.dir);
+        return collab_.join(params.getStr("invite"),identity());
+    }
+    if(method=="studio.collabLeave"){collab_.leave();return collab_.status();}
+    if(method=="studio.collabPresence"){collab_.mergePresence(params["state"]);return Json::object();}   // keeps camera/selection
+    if(method=="studio.undo"||method=="studio.redo"){
+        if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
+        Json r=method=="studio.redo"?collab_.redo(ws_.map,aiverse::net::nowMs()):collab_.undo(ws_.map,aiverse::net::nowMs());
+        dropOrdinalFlags();
+        if(!selected_.empty()&&!documentHas(selected_))clearSelection();
+        Json out=snapshot();out.set("collab",std::move(r));
+        return out;
+    }
+    throw std::runtime_error("Unknown collaborative session request");
+}
+
+bool StudioSession::publishCollabView(const float eye[3], const float target[3]) {
+    if(!collab_.active())return false;
+    return collab_.mergePresence(editor::collabViewPresence(eye,target,selectedObjectIds()));
+}
+
+bool StudioSession::pollCollab() {
+    if(!collab_.active())return false;
+    if(!collab_.sync(ws_.map,!stroking_,"Scene edit",aiverse::net::nowMs()))return false;
+    dropOrdinalFlags();
+    if(!selected_.empty()&&!documentHas(selected_))clearSelection();
+    return true;
+}
+
 bool StudioSession::pollAgentLink() {
     pollMarkupAgentOutcome();
     const auto reapPreviewClients=[&]{
@@ -1737,6 +1857,8 @@ bool StudioSession::pollAgentLink() {
     std::vector<int> dropped;
     auto messages=agentServer_.poll();
     reapPreviewClients();
+    for(const auto& late:pluginOps_.expire())
+        agentServer_.send(late.client,reply(late.id,error(late.name+": the "+late.plugin+" plugin did not answer in time")).dump(-1));
     for(auto& m:messages){
         if(std::find(dropped.begin(),dropped.end(),m.client)!=dropped.end())continue;
         Json msg;
@@ -1824,6 +1946,20 @@ bool StudioSession::pollAgentLink() {
             }catch(const std::exception& e){result=error(e.what());}
             agentServer_.send(m.client,reply(id,result).dump(-1));continue;
         }
+        // A JS plugin operation runs in the plugin's Studio page: forward it and answer when the page replies.
+        if(pluginOpForward_){
+            const auto known=std::find_if(ws_.ops().begin(),ws_.ops().end(),[&](const auto& o){return o.name==name;});
+            const auto plugin=(known==ws_.ops().end()||editor::studioPluginUiOpRegistered(name))?editor::studioPluginUiOp(name):std::string();
+            if(!plugin.empty()){
+                if(pluginOps_.full()){agentServer_.send(m.client,reply(id,error("Too many plugin operations are running; retry shortly")).dump(-1));continue;}
+                Json call=Json::object();
+                call.set("ticket",str(pluginOps_.begin(m.client,id,plugin,name)));
+                call.set("plugin",str(plugin));call.set("op",str(name));call.set("args",args);
+                agentLines_.push_back("→ "+name);
+                pluginOpForward_(call);
+                continue;
+            }
+        }
         if(stroking_&&brush_.kind=="caverns"){
             agentServer_.send(m.client,reply(id,error("Finish the active Caverns stroke before MCP operations")).dump(-1));continue;
         }
@@ -1835,7 +1971,14 @@ bool StudioSession::pollAgentLink() {
         if(name=="open_game"||name=="open_project"||name=="create_game"||name=="create_project")assetHistory_.reset();
         const auto assetProjectBefore=ws_.project.dir;
         if(!agentBatchOwnerVersion_.empty()&&agentBatchOwnerVersion_!=batchOwnerVersion())agentBatchFenced_=true;
+        static const std::set<std::string> switchingTools={"open_game","open_project","create_game","create_project","open_map","new_map"};
+        if(collab_.active()&&switchingTools.count(name)){
+            agentServer_.send(m.client,reply(id,error("Leave the collaborative session first (collab_leave): the map is shared")).dump(-1));continue;
+        }
         const Json result=agentLinkedCall(name,args);
+        // In a session the agent's map edits go out as its own changes (own undo stack, its name on them).
+        if(collab_.active()&&name.rfind("collab_",0)!=0)
+            changed|=collab_.sync(ws_.map,!stroking_,"Agent · "+studioToolLabel(name),aiverse::net::nowMs(),1);
         agentBatchOwnerVersion_=batchOwnerVersion();
         if(name=="studio_agent_history_step"||name=="studio_agent_batch_apply"||name=="studio_owner_history_step"){
             const bool ownerChanged=ws_.map.historyMark()!=before||ws_.project.documentHistory.version()!=projectBefore||
@@ -1914,7 +2057,7 @@ namespace {
 bool brushPathKind(const std::string& k){return k=="road"||k=="river";}
 const char* brushLabel(const std::string& k){
     return k=="sparse"?"Sparse terrain brush":k=="terrain"?"Terrain brush":k=="paint"?"Paint terrain":k=="region"?"Paint region":k=="tiles"?"Paint tiles":k=="field"?"Paint field":
-           k=="objects"?"Scatter objects":k=="road"?"Draw road":k=="river"?"Draw river":k=="caverns"?"Caverns brush":"Brush";
+           k=="objects"?"Scatter objects":k=="scatter"?"Vegetation & objects":k=="road"?"Draw road":k=="river"?"Draw river":k=="caverns"?"Caverns brush":"Brush";
 }
 }
 StudioLuaContext StudioSession::luaContext() const {
@@ -2048,6 +2191,11 @@ Json StudioSession::sceneBrushJson() const {
     o.set("value",Json::number(b.value,3));o.set("type",str(b.type));o.set("owner",num(int64_t(b.owner)));
     o.set("count",num(int64_t(b.count)));o.set("spread",Json::number(b.spread,3));
     o.set("roadType",str(b.roadType));o.set("width",Json::number(b.width,3));
+    {Json types=Json::array();for(const auto& t:b.scatterTypes)types.push(str(t));o.set("scatterTypes",std::move(types));}
+    o.set("density",Json::number(b.density,3));o.set("spacing",Json::number(b.spacing,3));o.set("maxSlope",Json::number(b.maxSlope,2));
+    o.set("minHeight",Json::number(b.minHeight,3));o.set("maxHeight",Json::number(b.maxHeight,3));
+    o.set("scaleMin",Json::number(b.scaleMin,3));o.set("scaleMax",Json::number(b.scaleMax,3));
+    o.set("randomYaw",Json::fromBool(b.randomYaw));o.set("scatterErase",Json::fromBool(b.scatterErase));
     o.set("caveMode",str(b.caveMode));o.set("caveY",Json::number(b.caveY,3));o.set("caveSurface",Json::fromBool(b.caveSurface));o.set("caveDepth",Json::number(b.caveDepth,3));
     return o;
 }
@@ -2125,7 +2273,7 @@ bool StudioSession::strokeDabImpl(double x, double z, std::string* error,double 
         return true;
     }
     // Dabs closer than about a third of the radius add little but cost a full map snapshot each.
-    const double spacing=b.kind=="objects"?std::max(1.0,b.radius):b.kind=="tiles"||b.kind=="field"?std::max(1.0,b.radius*0.5):b.radius*0.33;
+    const double spacing=b.kind=="objects"?std::max(1.0,b.radius):b.kind=="scatter"?std::max(0.5,b.radius*0.5):b.kind=="tiles"||b.kind=="field"?std::max(1.0,b.radius*0.5):b.radius*0.33;
     if(strokeDabs_>0 && (d<spacing || (b.kind=="terrain" && b.op=="stamp")))return true;
     Json p=Json::object();std::string op;
     if(b.kind=="terrain"){
@@ -2191,6 +2339,19 @@ bool StudioSession::strokeDabImpl(double x, double z, std::string* error,double 
         p.set("xCm",num(std::llround(x*100)));p.set("yCm",num(std::llround(y*100)));
         p.set("zCm",num(std::llround(z*100)));p.set("radiusCm",num(std::llround(b.radius*100)));
     }
+    else if(b.kind=="scatter"){
+        // Vegetation & objects: one terrain_scatter per dab (seed advances per dab so neighbouring dabs differ).
+        op="terrain_scatter";
+        const bool erase=shift!=b.scatterErase;
+        Json types=Json::array();for(const auto& t:b.scatterTypes)types.push(str(t));
+        p.set("types",std::move(types));p.set("mode",str(erase?"erase":"add"));
+        p.set("x",Json::number(x,3));p.set("z",Json::number(z,3));p.set("radius",Json::number(b.radius,3));
+        p.set("density",Json::number(b.density,3));p.set("spacing",Json::number(b.spacing,3));p.set("maxSlope",Json::number(b.maxSlope,2));
+        p.set("minHeight",Json::number(b.minHeight,3));p.set("maxHeight",Json::number(b.maxHeight,3));
+        p.set("scaleMin",Json::number(b.scaleMin,3));p.set("scaleMax",Json::number(b.scaleMax,3));
+        p.set("randomYaw",Json::fromBool(b.randomYaw));p.set("owner",num(int64_t(b.owner)));
+        p.set("seed",num(int64_t(uint32_t(b.seed+uint32_t(strokeDabs_)*7919u+uint32_t(ws_.map.historyMark())*104729u))));
+    }
     else if(b.kind=="objects"){op="entity_place";p.set("type",str(b.type));p.set("owner",num(int64_t(b.owner)));
         p.set("x",Json::number(x,3));p.set("z",Json::number(z,3));
         if(b.count>1){p.set("count",num(int64_t(b.count)));p.set("spread",Json::number(b.spread,3));}}
@@ -2207,8 +2368,9 @@ bool StudioSession::strokeDabImpl(double x, double z, std::string* error,double 
 bool StudioSession::strokeBegin(double x, double z, std::string* error,double y,bool shift,const std::string& body) {
     if(!brush_.armed||brush_.pickHeight||ws_.project.dir.empty()||stroking_)return false;
     const auto& b=brush_;
-    if((b.kind=="tiles"&&b.tile.empty())||(b.kind=="field"&&b.field.empty())||(b.kind=="objects"&&b.type.empty())||(b.kind=="road"&&b.roadType.empty())){
-        if(error)*error=std::string("choose a ")+(b.kind=="tiles"?"tile terrain":b.kind=="field"?"field":b.kind=="objects"?"type":"road type")+" first";
+    if((b.kind=="tiles"&&b.tile.empty())||(b.kind=="field"&&b.field.empty())||(b.kind=="objects"&&b.type.empty())||(b.kind=="road"&&b.roadType.empty())||
+       (b.kind=="scatter"&&b.scatterTypes.empty()&&!b.scatterErase&&!shift)){
+        if(error)*error=std::string("choose a ")+(b.kind=="tiles"?"tile terrain":b.kind=="field"?"field":b.kind=="objects"||b.kind=="scatter"?"type":"road type")+" first";
         return false;
     }
     syncHistoryLabels();
@@ -2888,6 +3050,99 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
         }
         return snapshot();
     }
+    // MARKUP in Release (game.json "markup.release", docs/markup.md "MARKUP in a Release build"): MARKUP,
+    // LivePatch and the Agent Bridge client in Release builds for testers. Refused while protection is on.
+    if (method == "studio.buildMarkup") {
+        const Json& original=manifest["markup"];
+        if (ws_.building() || params.getStr("project")!=ws_.project.dir || params.getStr("revision")!=original.dump())
+            throw std::runtime_error("MARKUP settings changed or a build is running. Reload the Build window.");
+        if (!params.has("release") || params["release"].type()!=Json::Type::Bool) throw std::runtime_error("Expected release: true or false.");
+        const bool release=params.getBool("release",false);
+        if (release && manifest["protection"].getBool("encryptAssets",false))
+            throw std::runtime_error("Turn protection off first: a protected build cannot carry MARKUP, LivePatch and the Agent Bridge.");
+        Json next=original.isObject()?original:Json::object();
+        next.set("release",Json::fromBool(release));
+        if (next!=original) {
+            Json patch=Json::object();patch.set("path",str("markup"));patch.set("value",next);
+            const Json result=ws_.call("set_manifest",patch);
+            if (result.has("error")) throw std::runtime_error(result.getStr("error"));
+        }
+        return snapshot();
+    }
+    // Protected build settings (game.json "protection", docs/protected-build.md): mode, symbol strip,
+    // offline / online key and the key server. Same optimistic revision check as the game window.
+    if (method == "studio.buildProtection") {
+        const Json& original=manifest["protection"];
+        if (ws_.building() || params.getStr("project")!=ws_.project.dir || params.getStr("revision")!=original.dump())
+            throw std::runtime_error("Protection settings changed or a build is running. Reload the Build window.");
+        const Json& changes=params["changes"];
+        if (!changes.isObject()) throw std::runtime_error("Expected protection settings.");
+        Json next=original.isObject()?original:Json::object();
+        for (const auto& [key,value]:changes.members()) {
+            if (key=="encryptAssets" || key=="stripSymbols" || key=="offlineAfterActivation" || key=="antiDebug" || key=="obfuscateCode") {
+                if (value.type()!=Json::Type::Bool) throw std::runtime_error("Expected a boolean protection setting: "+key);
+            } else if (key=="keySource") {
+                if (!value.isString() || (value.str()!="derived" && value.str()!="server"))
+                    throw std::runtime_error("Key source must be derived (offline) or server (online).");
+            } else if (key=="keyServer") {
+                if (!value.isString() || value.str().size()>2048) throw std::runtime_error("Expected a key server address.");
+            } else throw std::runtime_error("Unknown protection setting: "+key);
+            next.set(key,value);
+        }
+        if (next.getBool("encryptAssets",false) && manifest["markup"].getBool("release",false))
+            throw std::runtime_error("Turn off MARKUP in Release first: a protected build cannot carry MARKUP, LivePatch and the Agent Bridge.");
+        if (next.getBool("encryptAssets",false) && next.getStr("keySource","derived")=="server" &&
+            !pack::validKeyServerUrl(next.getStr("keyServer","")))
+            throw std::runtime_error("The online key needs a key server address: https://… (plain http only for localhost).");
+        if (next!=original) {
+            Json patch=Json::object();patch.set("path",str("protection"));patch.set("value",next);
+            const Json result=ws_.call("set_manifest",patch);
+            if (result.has("error")) throw std::runtime_error(result.getStr("error"));
+        }
+        return snapshot();
+    }
+    // Shipped build size (game.json "packaging", docs/build-size.md): Release size optimisation, automatic
+    // engine module selection and the Android emulator ABI. Same optimistic revision check as protection.
+    if (method == "studio.buildSize") {
+        const Json& packaging=manifest["packaging"];
+        auto sizeRevision=[](const Json& pk){
+            Json r=Json::object();
+            r.set("optimizeSize",pk["optimizeSize"]);r.set("engineModules",pk["engineModules"]);
+            r.set("abis",pk["targets"]["android"]["abis"]);
+            return r.dump();
+        };
+        if (ws_.building() || params.getStr("project")!=ws_.project.dir || params.getStr("revision")!=sizeRevision(packaging))
+            throw std::runtime_error("Size settings changed or a build is running. Reload the Build window.");
+        const Json& changes=params["changes"];
+        if (!changes.isObject()) throw std::runtime_error("Expected size settings.");
+        Json next=packaging.isObject()?packaging:Json::object();
+        for (const auto& [key,value]:changes.members()) {
+            if (value.type()!=Json::Type::Bool) throw std::runtime_error("Expected a boolean size setting: "+key);
+            if (key=="optimizeSize") {
+                if (value.boolean(true)) next.erase("optimizeSize"); else next.set("optimizeSize",value);
+            } else if (key=="autoModules") {
+                // Since 4.1.0 a missing list means ["auto"]; ["all"] links every optional module (docs/build-size.md).
+                const Json& cur=next["engineModules"];
+                auto only=[&](const char* n){return cur.isArray() && cur.size()==1 && cur[size_t(0)].isString() && cur[size_t(0)].str()==n;};
+                if (!cur.isNull() && !only("auto") && !only("all")) throw std::runtime_error("The project lists its engine modules itself; edit packaging.engineModules.");
+                if (value.boolean(true)) next.erase("engineModules");
+                else { Json a=Json::array(); a.push(str("all")); next.set("engineModules",a); }
+            } else if (key=="androidEmulatorAbi") {
+                Json targets=next["targets"].isObject()?next["targets"]:Json::object();
+                Json android=targets["android"].isObject()?targets["android"]:Json::object();
+                if (value.boolean(false)) { Json a=Json::array(); a.push(str("arm64-v8a")); a.push(str("x86_64")); android.set("abis",a); }
+                else android.erase("abis");
+                if (android.size()) targets.set("android",android); else targets.erase("android");
+                if (targets.size()) next.set("targets",targets); else next.erase("targets");
+            } else throw std::runtime_error("Unknown size setting: "+key);
+        }
+        if (next!=packaging) {
+            Json patch=Json::object();patch.set("path",str("packaging"));patch.set("value",next);
+            const Json result=ws_.call("set_manifest",patch);
+            if (result.has("error")) throw std::runtime_error(result.getStr("error"));
+        }
+        return snapshot();
+    }
     if (method == "studio.buildAtlasEnabled") {
         if (params.getStr("project") != ws_.project.dir || ws_.building() ||
             params["original"].type()!=Json::Type::Bool || params.getBool("original")!=atlasEnabled)
@@ -2931,6 +3186,22 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
         Json out = Json::object(), targets = Json::array();
         out.set("gameWindow",manifest["window"]);
         out.set("windowRevision",str(manifest["window"].dump()));
+        out.set("protection",manifest["protection"]);
+        out.set("protectionRevision",str(manifest["protection"].dump()));
+        {   // shipped build size card (studio.buildSize)
+            const Json& pk=manifest["packaging"];
+            Json size=Json::object(), rev=Json::object();
+            size.set("optimizeSize",Json::fromBool(pk["optimizeSize"].boolean(true)));
+            const Json& mods=pk["engineModules"];
+            auto only=[&](const char* n){return mods.isArray() && mods.size()==1 && mods[size_t(0)].isString() && mods[size_t(0)].str()==n;};
+            size.set("engineModules",str(mods.isNull()||only("auto")?"auto":only("all")?"all":"custom"));
+            size.set("androidAbis",pk["targets"]["android"]["abis"]);
+            rev.set("optimizeSize",pk["optimizeSize"]);rev.set("engineModules",mods);rev.set("abis",pk["targets"]["android"]["abis"]);
+            out.set("size",size);
+            out.set("sizeRevision",str(rev.dump()));
+        }
+        out.set("markup",manifest["markup"]);
+        out.set("markupRevision",str(manifest["markup"].dump()));
         auto fileRules = [](const Json& rules) {
             Json rows = Json::array();
             for (const auto& rule : rules.items()) {
@@ -3010,7 +3281,19 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
             const int completed = ws_.runCount() + 1;
             ws_.startBuild(target, config, "--estimate " + flags, (builds / ".temp" / "estimate").string());
             estimateRun_=completed;estimateProject_=ws_.project.dir;estimateTarget_=target;estimateManifest_=manifest.dump();
-        } else ws_.startBuild(target, config, flags + (params.getBool("installMissing") ? " --install-missing" : ""));
+        } else {
+            // MARKUP + Agent Bridge (Debug) and "install and run on the connected phone": with both, the
+            // phone pairs with the agent by itself (docs/agent-bridge.md "Pairing without typing a code").
+            if (params.getBool("markup")) {
+                if (config != "Debug") throw std::runtime_error("MARKUP (Send to Agent) builds Debug only");
+                flags += " --markup";
+            }
+            if (params.getBool("install")) {
+                if (target != "android") throw std::runtime_error("Install and run is for the Android target");
+                flags += " --install";
+            }
+            ws_.startBuild(target, config, flags + (params.getBool("installMissing") ? " --install-missing" : ""));
+        }
         Json out = Json::object(); out.set("started", Json::fromBool(true));
         return out;
     }
@@ -3187,9 +3470,36 @@ Json StudioSession::assetHistoryJson() const {
     out.set("canRedo",Json::fromBool(!stroking_&&assetHistory_.canRedo()));
     return out;
 }
+Json StudioSession::pluginOpRequest(const std::string& method,const Json& params){
+    const auto ticket=params.getStr("ticket");
+    Json out=Json::object();
+    if(method=="studio.pluginOpClaim"){out.set("granted",Json::fromBool(pluginOps_.claim(ticket)));return out;}
+    if(method=="studio.pluginRuntimeReport"){editor::setStudioPluginPageStates(params["plugins"]);out.set("ok",Json::fromBool(true));return out;}
+    auto call=pluginOps_.finish(ticket);
+    if(!call)throw std::runtime_error("Unknown or unclaimed plugin operation");
+    Json answer=Json::object();answer.set("id",call->id);
+    if(params.has("error")){Json e=Json::object();e.set("error",str(params.getStr("error").substr(0,4096)));answer.set("result",std::move(e));}
+    else answer.set("result",params["result"]);
+    agentServer_.send(call->client,answer.dump(-1));
+    out.set("ok",Json::fromBool(true));
+    return out;
+}
 Json StudioSession::dispatch(const Json& request) {
     const std::string method=request.getStr("method");
+    if(method=="studio.pluginOpClaim"||method=="studio.pluginOpReply"||method=="studio.pluginRuntimeReport"){
+        // Plugin pages answer agent calls; never blocked by a Scene stroke (the call itself already ran outside it).
+        Json reply=Json::object();reply.set("id",request["id"]);
+        try{reply.set("result",pluginOpRequest(method,request["params"]));}
+        catch(const std::exception& e){reply.set("error",str(e.what()));}
+        return reply;
+    }
     const bool switching=method=="studio.openProject"||method=="studio.openMap"||method=="studio.newMap"||method=="studio.hubOpen"||method=="studio.hubCreate";
+    if(method.rfind("studio.collab",0)==0||(collab_.active()&&(switching||method=="studio.undo"||method=="studio.redo"||method=="studio.historyJump"))){
+        Json reply=Json::object();reply.set("id",request["id"]);
+        try{reply.set("result",collabRequest(method,request["params"]));}
+        catch(const std::exception& e){reply.set("error",str(e.what()));}
+        return reply;
+    }
     if(switching){strokeCancel();brush_.fixedTile=-1;brush_.armed=false;brush_.pickHeight=false;brush_.regionBorders=false;agentHistoryUnsafe_=true;agentBatchFenced_=true;}
     if(stroking_){
         // The stroke owns the MapDoc transaction across frames. Only explicit
@@ -3382,6 +3692,7 @@ Json StudioSession::dispatch(const Json& request) {
     const auto before=ws_.map.historyMark();
     const auto beforeEpoch=ws_.map.historyEpoch();
     Json reply=dispatchImpl(request);
+    if(collab_.active()&&!reply.has("error"))collab_.sync(ws_.map,!stroking_,historyLabel(method,request["params"]),aiverse::net::nowMs());
     if(!reply.has("error")&&beforeEpoch==ws_.map.historyEpoch()&&method!="studio.undo"&&method!="studio.redo"&&
        method!="studio.openMap"&&method!="studio.newMap"&&method!="studio.openProject")
         labelNewHistory(before,historyLabel(method,request["params"]));
@@ -3537,354 +3848,8 @@ Json StudioSession::dispatchImplCore(const Json& request) {
         }
         if (method == "studio.snapshot") {
             reply.set("result", snapshot());
-        } else if(method=="studio.humanPreviewAnimation") {
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            if(params.has("settings"))facialPreview_.previewAnimation=vivid::HumanPreviewAnimation::fromJson(params["settings"]);
-            reply.set("result",facialPreview_.previewAnimation.toJson());
-        } else if(method=="studio.humanStudioLighting") {
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            if(params.has("settings"))facialPreview_.studioLighting=vivid::HumanStudioLighting::fromJson(params["settings"]);
-            reply.set("result",facialPreview_.studioLighting.describe());
-        } else if(method=="studio.humanFaceFitScan" || method=="studio.humanHeadBodyImport" || method=="studio.humanWardrobeInfo" || method=="studio.humanWardrobeFromAsset" || method=="studio.humanCharacterBuild" || method=="studio.humanCharacterBuildStatus") {
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            if(method=="studio.humanCharacterBuildStatus") {
-                if(humanBuild_.valid()&&humanBuild_.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
-                    try{humanBuildResult_=humanBuild_.get();}catch(const std::exception& e){humanBuildResult_=Json::object();humanBuildResult_.set("error",Json::string(e.what()));}
-                }
-                auto result=humanBuildProject_==ws_.project.dir?humanBuildResult_:Json::object();
-                result.set("running",Json::fromBool(humanBuild_.valid()));
-                if(!humanBuild_.valid()&&result.has("path")) {StudioAssetCatalog catalog(ws_.project.dir);catalog.rebuild();const auto asset=catalog.byPath(result.getStr("path"));if(asset)result.set("guid",Json::string(asset->guid));}
-                reply.set("result",result);
-            } else {
-                StudioAssetCatalog catalog(ws_.project.dir);catalog.rebuild();const auto source=StudioFacialPreviewBinding::checkedModelPath(catalog,params.getStr("guid"));
-                if(method=="studio.humanFaceFitScan" || method=="studio.humanHeadBodyImport") {
-                    if(humanBuild_.valid())throw std::runtime_error("A character operation is already running");
-                    const auto root=ws_.project.dir;humanBuildProject_=root;humanBuildResult_=Json::object();
-                    if(method=="studio.humanFaceFitScan") {
-                        const auto scan=StudioFacialPreviewBinding::checkedModelPath(catalog,params.getStr("scanGuid"));
-                        const auto face=vivid::HumanFaceShape::fromJson(params["face"]);
-                        if(!params["distance"].isNumber()||!params["strength"].isNumber())throw std::invalid_argument("Scan fit requires numeric limits");
-                        const float distance=float(params["distance"].toDouble()),strength=float(params["strength"].toDouble());
-                        humanBuild_=std::async(std::launch::async,[root,source,scan,face,distance,strength]{auto reader=humanCharacterReader(studioContentRoot(root));auto head=render::loadModel(source,reader),target=render::loadModel(scan,reader);if(!head||!target)throw std::runtime_error("Cannot import scan/template");auto result=Json::object();result.set("face",vivid::faceShapeFromScan(*head,*target,face,distance,strength).toJson());return result;});
-                    } else {
-                        const auto head=StudioFacialPreviewBinding::checkedModelPath(catalog,params.getStr("headGuid"));
-                        auto wardrobe=Json::parse(R"({"version":1,"hiddenMeshes":[],"items":[]})");wardrobe.set("hiddenMeshes",params["hiddenMeshes"]);
-                        auto item=Json::parse(R"({"id":"head","asset":"","slot":"head","enabled":true,"bone":"","translation":[0,0,0],"rotation":[0,0,0],"scale":[1,1,1],"finish":"source","hideMeshes":[],"masks":[],"independentRig":true})");
-                        item.set("asset",Json::string(head));item.set("bone",params["bone"]);wardrobe.member("items").push(item);vivid::validateHumanWardrobe(wardrobe);
-                        const auto name=params.getStr("name");if(!validStudioHumanLookName(name))throw std::invalid_argument("Invalid imported character name");const Json editable=params;
-                        humanBuild_=std::async(std::launch::async,[root,source,wardrobe,name,editable]{return buildStudioHumanCharacter(root,source,wardrobe,vivid::HumanAppearance{},name,512,editable);});
-                    }
-                    auto result=Json::object();result.set("running",Json::fromBool(true));reply.set("result",result);
-                } else if(method=="studio.humanWardrobeFromAsset") {
-                    std::string bytes;const auto reader=humanCharacterReader(studioContentRoot(ws_.project.dir));
-                    const auto path=(std::filesystem::path(source).parent_path()/"wardrobe.json").generic_string();
-                    if(!reader(path,bytes)||bytes.size()>128*1024)throw std::runtime_error("No valid wardrobe.json beside this model");
-                    auto recipe=Json::parse(bytes);vivid::validateHumanWardrobe(recipe);
-                    if(recipe.has("sockets"))for(size_t i=0;i<recipe["sockets"].size();++i){auto& socket=recipe.member("sockets").at(i);for(const auto* field:{"translation","rotation","scale"})if(!socket.has(field))socket.set(field,Json::parse(std::string(field)=="scale"?"[1,1,1]":"[0,0,0]"));}
-                    for(size_t i=0;i<recipe["items"].size();++i){auto& item=recipe.member("items").at(i);for(const auto* field:{"translation","rotation","scale"})if(!item.has(field))item.set(field,Json::parse(std::string(field)=="scale"?"[1,1,1]":"[0,0,0]"));if(!item.has("finish"))item.set("finish",Json::string("source"));auto asset=catalog.byPath(item.getStr("asset"));if(!asset||asset->importer!="model")throw std::runtime_error("Wardrobe model not found in project");item.set("asset",Json::string(asset->guid));for(size_t j=0;j<item["masks"].size();++j){auto& mask=item.member("masks").at(j);auto texture=catalog.byPath(mask.getStr("texture"));if(!texture||texture->importer!="texture")throw std::runtime_error("Wardrobe mask not found in project");mask.set("texture",Json::string(texture->guid));}}
-                    reply.set("result",recipe);
-                } else if(method=="studio.humanWardrobeInfo") {
-                    // Importing a full character takes seconds: answer repeat
-                    // questions from a cache keyed by path + file time.
-                    std::error_code ec;const auto file=studioContentRoot(ws_.project.dir)/source;
-                    const auto stamp=std::to_string(static_cast<long long>(std::filesystem::last_write_time(file,ec).time_since_epoch().count()));
-                    const auto key=ws_.project.dir+"|"+source+"|"+stamp;
-                    auto cached=wardrobeInfoCache_.find(key);
-                    if(cached==wardrobeInfoCache_.end()) {
-                        auto model=render::loadModel(source,humanCharacterReader(studioContentRoot(ws_.project.dir)));
-                        if(!model)throw std::runtime_error("Cannot inspect character model");
-                        if(wardrobeInfoCache_.size()>16)wardrobeInfoCache_.clear();
-                        cached=wardrobeInfoCache_.emplace(key,vivid::inspectHumanWardrobe(*model)).first;
-                    }
-                    reply.set("result",cached->second);
-                } else {
-                    if(humanBuild_.valid())throw std::runtime_error("A character build is already running; check its status");
-                    const auto look=vivid::HumanAppearance::fromJson(params["look"]);auto wardrobe=params["wardrobe"];vivid::validateHumanWardrobe(wardrobe);
-                    const std::string name=params.getStr("name");if(!validStudioHumanLookName(name))throw std::invalid_argument("Invalid character name");
-                    for(size_t wi=0;wi<wardrobe["items"].size();++wi) {
-                        auto& item=wardrobe.member("items").at(wi);
-                        if(!item.getBool("enabled"))continue;
-                        item.set("asset",Json::string(StudioFacialPreviewBinding::checkedModelPath(catalog,item.getStr("asset"))));
-                        for(size_t mi=0;mi<item["masks"].size();++mi) {
-                            auto& mask=item.member("masks").at(mi);
-                            const auto asset=catalog.byGuid(mask.getStr("texture"));if(!asset||asset->directory||asset->importer!="texture")throw std::runtime_error("Body mask must be a project texture");
-                            mask.set("texture",Json::string(asset->path));
-                        }
-                    }
-                    if(!params["textureSize"].isNumber()||params["textureSize"].toDouble()!=double(params.getInt("textureSize")))throw std::invalid_argument("Invalid texture resolution");
-                    const auto root=ws_.project.dir;const int size=int(params.getInt("textureSize"));const Json editable=params;
-                    humanBuildProject_=root;humanBuildResult_=Json::object();
-                    humanBuild_=std::async(std::launch::async,[root,source,wardrobe,look,name,size,editable]{return buildStudioHumanCharacter(root,source,wardrobe,look,name,size,editable);});
-                    auto result=Json::object();result.set("running",Json::fromBool(true));reply.set("result",result);
-                }
-            }
-        } else if(method=="studio.humanFacePick") {
-            // Face-region picking in the viewport (Face → Blend): the next
-            // clicks report the head point instead of sculpting.
-            const bool on=params.getBool("enabled");
-            if(on && (!facialPreview_.face() || facialPreview_.face()->meshes.empty()))
-                throw std::runtime_error("Сначала выберите меши лица: «Лицо → Пропорции и импорт»");
-            sculpt_.regionPick=on;if(on)sculpt_.armed=false;
-            auto result=Json::object();result.set("enabled",Json::fromBool(on));reply.set("result",std::move(result));
-        } else if(method=="studio.humanPackageList" || method=="studio.humanPackageExport" || method=="studio.humanPackageImport") {
-            // Portable character package (look + picture + built character).
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            if(method=="studio.humanPackageList")reply.set("result",listStudioHumanPackages(ws_.project.dir));
-            else if(method=="studio.humanPackageExport")reply.set("result",exportStudioHumanPackage(ws_.project.dir,params.getStr("look"),params.getStr("character")));
-            else reply.set("result",importStudioHumanPackage(ws_.project.dir,params.getStr("name")));
-        } else if(method=="studio.humanMetaHuman") {
-            // MetaHuman adapter: inspect a project model (permitted MetaHuman
-            // export), return its report plus the VIVID look roles and face meshes.
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            StudioAssetCatalog catalog(ws_.project.dir);catalog.rebuild();
-            const auto relative=StudioFacialPreviewBinding::checkedModelPath(catalog,params.getStr("guid"));
-            const auto key=ws_.project.dir+"|"+relative;
-            if(metaHumanKey_!=key){metaHumanKey_=key;metaHumanResult_=Json();
-                const auto content=studioContentRoot(ws_.project.dir);
-                metaHumanJob_=std::async(std::launch::async,[content,relative]{
-                    auto model=render::loadModel(relative,humanCharacterReader(content));
-                    if(!model)throw std::runtime_error("Не удалось загрузить модель "+relative);
-                    const auto report=vivid::adaptMetaHuman(*model);
-                    auto result=report.toJson();result.set("look",report.look());result.set("face",report.face());
-                    result.set("rig",vivid::buildMetaHumanRig(*model).toJson());
-                    return result;});}
-            if(metaHumanResult_.isNull()&&metaHumanJob_.valid()&&metaHumanJob_.wait_for(std::chrono::seconds(0))==std::future_status::ready){
-                try{metaHumanResult_=metaHumanJob_.get();}catch(...){metaHumanKey_.clear();throw;}}
-            if(metaHumanResult_.isNull()){auto pending=Json::object();pending.set("pending",Json::fromBool(true));reply.set("result",std::move(pending));}
-            else reply.set("result",metaHumanResult_);
-        } else if(method=="studio.humanPlaceInGame") {
-            // "To the game": the built character becomes an RTS unit type
-            // (view.model) and, when a map is open, one unit is placed.
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            const std::string type=params.getStr("type");
-            if(type.empty()||type.size()>48||!std::all_of(type.begin(),type.end(),[](unsigned char c){return std::isalnum(c)||c=='_';})||std::isdigit((unsigned char)type[0]))
-                throw std::invalid_argument("Имя типа: латиница, цифры и _ (до 48 символов)");
-            const std::string asset=params.getStr("path");
-            namespace fs=std::filesystem;
-            const fs::path relative(asset);
-            if(asset.empty()||relative.is_absolute()||asset.find("..")!=std::string::npos||(relative.extension()!=".glb"&&relative.extension()!=".gltf"))
-                throw std::invalid_argument("Нужна модель персонажа .glb из content");
-            const fs::path file=studioContentRoot(ws_.project.dir)/relative;
-            if(!fs::is_regular_file(file))throw std::runtime_error("Модель персонажа не найдена: "+asset);
-            const auto viewPath=fs::relative(file,fs::path(ws_.project.dir)).generic_string();
-            auto view=Json::object();view.set("model",Json::string(viewPath));view.set("height",Json::number(1.8));
-            auto def=Json::object();def.set("view",view);
-            if(ws_.project.rules.findType(type)<0){
-                def.set("name",Json::string(params.getStr("name").empty()?type:params.getStr("name")));
-                auto move=Json::object();move.set("speed",Json::number(3.));def.set("move",move);
-                auto health=Json::object();health.set("max",Json::number(100.));def.set("health",health);
-            }
-            auto value=Json::object();value.set(type,def);
-            auto args=Json::object();args.set("path",Json::string("types"));args.set("value",value);
-            const Json merged=ws_.call("rules_merge",args,"studio");
-            if(merged.has("error"))throw std::runtime_error(merged.getStr("error"));
-            bool placed=false;
-            if(!ws_.map.data.worldSpace && ws_.map.data.w>0) {
-                auto at=Json::object();at.set("type",Json::string(type));
-                at.set("x",Json::number(double(ws_.map.data.w)/2));at.set("z",Json::number(double(ws_.map.data.h)/2));at.set("owner",Json::number(1.));
-                const Json put=ws_.call("entity_place",at,"studio");
-                placed=!put.has("error");
-                if(placed)selectOnly("entity:"+std::to_string(ws_.map.data.entities.size()-1));
-            }
-            auto result=Json::object();result.set("type",Json::string(type));result.set("model",Json::string(viewPath));result.set("placed",Json::fromBool(placed));
-            reply.set("result",std::move(result));
-        } else if(method=="studio.humanTryOn") {
-            // Live wardrobe try-on in the preview; null takes everything off.
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            reply.set("result",facialPreview_.setWardrobe(params["wardrobe"]));
-        } else if(method=="studio.humanClipList" || method=="studio.humanClipAdd" || method=="studio.humanClipRemove") {
-            // External animation clips of the shown character, kept in the
-            // engine's clip sidecar "<model>.clips.json" (bound by bone path).
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            if(!facialPreview_.bound()||facialPreview_.creatorMode())throw std::runtime_error("Покажите персонажа во вьюпорте");
-            namespace fs=std::filesystem;
-            const fs::path content=studioContentRoot(ws_.project.dir);
-            const fs::path model=content/facialPreview_.path();
-            const fs::path sidecar=model.string()+".clips.json";
-            if(fs::is_symlink(fs::symlink_status(sidecar)))throw std::runtime_error("Clip sidecar cannot be a symlink");
-            Json doc=Json::object();
-            if(fs::is_regular_file(sidecar)){std::ifstream in(sidecar,std::ios::binary);std::string b((std::istreambuf_iterator<char>(in)),{});if(b.size()>256*1024)throw std::runtime_error("Clip sidecar too large");doc=Json::parse(b);}
-            if(!doc.has("format")){doc.set("format",Json::string("aiverse-clips"));doc.set("version",Json::number(int64_t(1)));doc.set("keepSource",Json::fromBool(true));doc.set("clips",Json::array());}
-            auto write=[&]{{std::ofstream out(sidecar.string()+".pending",std::ios::binary|std::ios::trunc);out<<doc.dump(2)<<"\n";if(!out)throw std::runtime_error("Cannot write clip sidecar");}fs::rename(sidecar.string()+".pending",sidecar);facialPreview_.reload();};
-            if(method=="studio.humanClipAdd") {
-                std::string file=params.getStr("file");const std::string name=params.getStr("name");
-                if(!file.empty()&&file.find('/')==std::string::npos&&!fs::is_regular_file(content/file)){ // a GUID from the asset picker
-                    StudioAssetCatalog catalog(ws_.project.dir);catalog.rebuild();file=StudioFacialPreviewBinding::checkedModelPath(catalog,file);}
-                const fs::path rel(file);
-                if(file.empty()||rel.is_absolute()||file.find("..")!=std::string::npos||!fs::is_regular_file(content/rel))throw std::invalid_argument("Выберите файл анимации из content");
-                if(name.empty()||name.size()>64)throw std::invalid_argument("Имя клипа: 1..64 символа");
-                if(doc["clips"].size()>=64)throw std::runtime_error("Не больше 64 клипов");
-                for(const auto& c:doc["clips"].items())if(c.getStr("name")==name)throw std::runtime_error("Клип «"+name+"» уже есть");
-                auto c=Json::object();c.set("name",Json::string(name));
-                c.set("file",Json::string(fs::relative(content/rel,model.parent_path()).generic_string()));
-                if(!params.getStr("clip").empty())c.set("clip",Json::string(params.getStr("clip")));
-                doc.member("clips").push(c);write();
-            } else if(method=="studio.humanClipRemove") {
-                auto& list=doc.member("clips").itemsMut();const auto before=list.size();
-                std::erase_if(list,[&](const Json& c){return c.getStr("name")==params.getStr("name")&&c.has("file");});
-                if(list.size()==before)throw std::runtime_error("Нет такого внешнего клипа");
-                write();
-            }
-            auto result=Json::object();auto ext=Json::array();
-            for(const auto& c:doc["clips"].items())if(c.has("file")){auto e=Json::object();e.set("name",c["name"]);e.set("file",c["file"]);ext.push(e);}
-            result.set("external",ext);reply.set("result",std::move(result));
-        } else if(method=="studio.humanRuler") {
-            facialPreview_.showRuler=params.getBool("enabled");
-            auto result=Json::object();result.set("enabled",Json::fromBool(facialPreview_.showRuler));reply.set("result",std::move(result));
-        } else if(method=="studio.humanCompare") {
-            // Before/after: show the untouched source model while held.
-            reply.set("result",facialPreview_.setCompareOriginal(params.getBool("original")));
-        } else if(method=="studio.humanCamera") {
-            const auto view=params.getStr("view");
-            if(view!="face"&&view!="torso"&&view!="full")throw std::invalid_argument("Camera view is face, torso or full");
-            facialPreview_.cameraView=view;++facialPreview_.cameraSerial;
-            auto result=Json::object();result.set("view",Json::string(view));reply.set("result",std::move(result));
-        } else if(method=="studio.humanSculpt" || method=="studio.humanSculptStroke" || method=="studio.humanSculptUndo") {
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            if(method=="studio.humanSculpt") {
-                auto next=sculpt_;
-                if(params.has("enabled"))next.armed=params.getBool("enabled");
-                if(params.has("radius")){const double r=params["radius"].toDouble(-1);if(!(r>=.01&&r<=1))throw std::invalid_argument("Brush radius must be 0.01..1");next.radius=float(r);}
-                if(params.has("strength")){const double v=params["strength"].toDouble(-1);if(!(v>0&&v<=.25))throw std::invalid_argument("Brush strength must be 0..0.25");next.strength=float(v);}
-                if(params.has("mode")){const auto m=params.getStr("mode");if(m!="push"&&m!="pull")throw std::invalid_argument("Brush mode is push or pull");next.pull=m=="pull";}
-                if(params.has("symmetry"))next.symmetry=params.getBool("symmetry");
-                if(next.armed && (!facialPreview_.face() || facialPreview_.face()->meshes.empty()))
-                    throw std::runtime_error("Сначала выберите меши лица: «Лицо → Пропорции и импорт»");
-                if(next.armed)next.regionPick=false;
-                sculpt_=next;
-            } else if(method=="studio.humanSculptStroke") {
-                // Sent by the native viewport after a hit test on the face meshes.
-                auto vec=[&](const char* key){const auto& a=params[key];
-                    if(!a.isArray()||a.size()!=3||!a[0].isNumber()||!a[1].isNumber()||!a[2].isNumber())throw std::invalid_argument(std::string("Sculpt ")+key+" must be [x,y,z]");
-                    return render::float3{float(a[0].toDouble()),float(a[1].toDouble()),float(a[2].toDouble())};};
-                vivid::HumanFaceHit hit;hit.point=vec("point");hit.normal=vec("normal");
-                const auto stroke=vivid::humanSculptLandmark(hit,sculpt_.radius,sculpt_.pull?-sculpt_.strength:sculpt_.strength);
-                facialPreview_.sculptStroke(stroke);
-                // Symmetric sculpt: the mirrored stroke lands on the other half
-                // (skipped on the centre line, where it would double the push).
-                if(sculpt_.symmetry && std::abs(stroke.from.x-.5f)>.02f)
-                    facialPreview_.sculptStroke(StudioFacialPreviewBinding::mirrored(stroke));
-            } else if(params.getBool("all")) facialPreview_.sculptClear();
-            else facialPreview_.sculptUndo();
-            auto result=Json::object();
-            result.set("armed",Json::fromBool(sculpt_.armed));result.set("radius",Json::number(double(sculpt_.radius),4));
-            result.set("strength",Json::number(double(sculpt_.strength),4));result.set("mode",Json::string(sculpt_.pull?"pull":"push"));
-            result.set("symmetry",Json::fromBool(sculpt_.symmetry));
-            result.set("strokes",Json::number(int64_t(facialPreview_.face()?facialPreview_.face()->landmarks.size():0)));
-            result.set("preview",facialPreview_.describe());
-            reply.set("result",std::move(result));
-        } else if(method.rfind("studio.humanCreator",0)==0) {
-            // Digital Human Creator window (docs/vivid.md § Studio Human Creator).
-            // Every mutation is validated all-or-nothing; the result is always
-            // the full creator state so the window can redraw from one reply.
-            std::string error;bool ok=true;
-            auto creatorNum=[&](const char* key,double lo,double hi)->double {
-                const auto& v=params[key];
-                if(!v.isNumber()||!std::isfinite(v.toDouble())||v.toDouble()<lo||v.toDouble()>hi)
-                    throw std::invalid_argument(std::string("Human Creator: invalid ")+key);
-                return v.toDouble();
-            };
-            const std::string which=params.getStr("target","dna");
-            if(method=="studio.humanCreatorInfo") {
-            } else if(method=="studio.humanCreatorSet") {
-                ok=humanCreator_.set(params.getStr("key"),params["value"],&error);
-            } else if(method=="studio.humanCreatorPreset") {
-                ok=humanCreator_.preset(params.getStr("id"),&error);
-            } else if(method=="studio.humanCreatorUndo" || method=="studio.humanCreatorRedo") {
-                const bool undo=method=="studio.humanCreatorUndo";
-                if(which=="dna")ok=undo?humanCreator_.undo():humanCreator_.redo();
-                else if(which=="rig")ok=undo?humanCreator_.rigUndo():humanCreator_.rigRedo();
-                else if(which=="skin")ok=undo?humanCreator_.skinUndo():humanCreator_.skinRedo();
-                else throw std::invalid_argument("Human Creator: undo target must be dna, rig or skin");
-                if(!ok)error="Nothing to "+std::string(undo?"undo":"redo");
-            } else if(method=="studio.humanCreatorRoute") {
-                const auto index=std::size_t(creatorNum("index",0,256));
-                if(params.getBool("remove"))ok=humanCreator_.removeRoute(index),error=ok?"":"Route index out of range";
-                else ok=humanCreator_.setRoute(index,params.getStr("channel"),params.getStr("target"),creatorNum("gain",0,4),&error);
-            } else if(method=="studio.humanCreatorRig") {
-                const auto& t=params["translation"];
-                if(!t.isArray()||t.size()!=3||!t[0].isNumber()||!t[1].isNumber()||!t[2].isNumber())
-                    throw std::invalid_argument("Human Creator: translation must be [x,y,z]");
-                ok=humanCreator_.setRig(params.getStr("node"),{float(t[0].toDouble()),float(t[1].toDouble()),float(t[2].toDouble())},&error);
-            } else if(method=="studio.humanCreatorSkin") {
-                const auto vertex=std::uint32_t(creatorNum("vertex",0,double(std::numeric_limits<std::uint32_t>::max())));
-                if(params.getBool("erase"))ok=humanCreator_.eraseSkin(vertex),error=ok?"":"No weight edit on that vertex";
-                else ok=humanCreator_.setSkin(vertex,params.getStr("joint"),creatorNum("weight",0,1),&error);
-            } else if(method=="studio.humanCreatorNew") {
-                vivid::HumanCreatorWorkbench fresh;humanCreator_=std::move(fresh);
-            } else if(method=="studio.humanCreatorSave") {
-                if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-                vivid::saveHumanCreator(ws_.project.dir,params.getStr("name"),humanCreator_.toDocument());
-            } else if(method=="studio.humanCreatorLoad") {
-                if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-                ok=humanCreator_.loadDocument(vivid::readHumanCreator(ws_.project.dir,params.getStr("name")),&error);
-            } else if(method=="studio.humanCreatorList") {
-                if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-                reply.set("result",vivid::listHumanCreators(ws_.project.dir));
-                return reply;
-            } else if(method=="studio.humanCreatorPreview") {
-                if(params.getBool("enabled",true)) {
-                    facialPreview_.bindCreator(humanCreator_.toDocument());
-                } else if(facialPreview_.creatorMode()) facialPreview_.reset();
-            } else throw std::invalid_argument("Unknown Human Creator method");
-            if(!ok)throw std::invalid_argument(error.empty()?"Human Creator edit rejected":error);
-            // Live preview follows the document after every accepted edit.
-            if(facialPreview_.creatorMode() && method!="studio.humanCreatorPreview" && method!="studio.humanCreatorInfo")
-                facialPreview_.bindCreator(humanCreator_.toDocument());
-            auto info=humanCreator_.info();
-            info.set("preview",facialPreview_.describe());
-            reply.set("result",std::move(info));
-        } else if(method=="studio.humanAppearanceInfo" || method=="studio.humanAppearanceApply" ||
-                  method=="studio.humanAppearanceSave" || method=="studio.humanAppearanceLoad" ||
-                  method=="studio.humanAppearanceList" || method=="studio.humanAppearanceFromAsset" ||
-                  method=="studio.humanAppearanceThumbnails") {
-            if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
-            if(method=="studio.humanAppearanceFromAsset") {
-                StudioAssetCatalog catalog(ws_.project.dir);catalog.rebuild();
-                const auto relative=StudioFacialPreviewBinding::checkedModelPath(catalog,params.getStr("guid"));
-                const auto path=studioContentRoot(ws_.project.dir)/std::filesystem::path(relative).parent_path()/"appearance.json";
-                if(std::filesystem::is_symlink(std::filesystem::symlink_status(path)) ||
-                   !std::filesystem::is_regular_file(path) || std::filesystem::file_size(path)>128*1024)
-                    throw std::runtime_error("No appearance.json beside this model; import a profile");
-                std::ifstream in(path,std::ios::binary);
-                if(!in)throw std::runtime_error("Cannot read model appearance");
-                std::string bytes((std::istreambuf_iterator<char>(in)),{});
-                const auto look=vivid::HumanAppearance::fromJson(Json::parse(bytes));
-                auto result=Json::object();result.set("name",Json::string("model profile"));result.set("look",look.toJson());reply.set("result",std::move(result));
-            } else if(method=="studio.humanAppearanceThumbnails") {
-                reply.set("result",readStudioHumanLookThumbnails(ws_.project.dir));
-            } else if(method=="studio.humanAppearanceSave") {
-                auto preset=vivid::HumanLookPreset{params["look"],{},Json()};
-                if(params.has("modelGuid") || params.has("face")) {
-                    preset.modelGuid=params.getStr("modelGuid");
-                    if(preset.modelGuid.empty() || !params.has("face"))
-                        throw std::invalid_argument("Supply both modelGuid and face");
-                    preset.face=params["face"];
-                }
-                (void)vivid::HumanAppearance::fromJson(preset.look);
-                const auto name=params.getStr("name");
-                if(std::filesystem::exists(studioHumanLookFile(ws_.project.dir,name))) {
-                    const auto previous=readStudioHumanLook(ws_.project.dir,name);
-                    if(previous.has("modelGuid") && previous.getStr("modelGuid")!=preset.modelGuid)
-                        throw std::invalid_argument("Preset belongs to a different model. Choose a new name.");
-                }
-                reply.set("result",saveStudioHumanLook(ws_.project.dir,params.getStr("name"),preset.document()));
-            } else if(method=="studio.humanAppearanceLoad") {
-                reply.set("result",readStudioHumanLook(ws_.project.dir,params.getStr("name")));
-            } else if(method=="studio.humanAppearanceList" || method=="studio.humanAppearanceFromAsset") {
-                reply.set("result",listStudioHumanLooks(ws_.project.dir));
-            } else {
-                if(method=="studio.humanAppearanceApply") {
-                    const auto& rev=params["revision"];
-                    if(!rev.isNumber() || rev.toDouble()<0 || rev.toDouble()!=double(rev.integer()))
-                        throw std::invalid_argument("Invalid appearance revision");
-                    StudioAssetCatalog catalog(ws_.project.dir);catalog.rebuild();
-                    facialPreview_.bindAppearance(catalog,params.getStr("guid"),uint64_t(rev.integer()),params["look"],params.has("face")?&params["face"]:nullptr);
-                }
-                auto info=Json::object();info.set("schema",vivid::HumanAppearance::schema());info.set("faceSchema",vivid::HumanFaceShape::schema());info.set("face",facialPreview_.face()?facialPreview_.face()->toJson():Json());
-                info.set("look",facialPreview_.appearance()?facialPreview_.appearance()->toJson():vivid::HumanAppearance{}.toJson());
-                info.set("preview",facialPreview_.describe());reply.set("result",std::move(info));
-            }
+        } else if(method.rfind("studio.human",0)==0) {
+            dispatchHuman(method,params,reply);   // StudioHumanCreator.cpp: the Human Creator facade
         } else if(method=="studio.facialPreviewBind" ||
                   method=="studio.facialPreviewControls" ||
                   method=="studio.facialPreviewInfo") {
@@ -4304,7 +4269,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
                 // then validate/commit the full candidate through actor_set.
                 const Json currentDocument = ws_.map.toJson();
                 if (method != "studio.lighting") {
-                    const Json proposed = editFpsLighting(currentDocument,method,params);
+                    const Json proposed = editActorLighting(currentDocument,method,params);
                     if (!(proposed == currentDocument)) {
                         Json input=Json::object();
                         input.set("map",proposed);
@@ -4312,7 +4277,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
                         if (updated.has("error")) throw std::runtime_error(updated.getStr("error"));
                     }
                 }
-                reply.set("result",fpsLightingView(ws_.map.toJson()));
+                reply.set("result",actorLightingView(ws_.map.toJson()));
                 return reply;
             }
             if (method == "studio.lightingSet") {
@@ -4403,13 +4368,8 @@ Json StudioSession::dispatchImplCore(const Json& request) {
                         ops.push(std::move(o));
                     }
             Json out=Json::object();out.set("panel",str(group->panel));out.set("ops",ops);
-            if (params.getBool("includeExtension") && !editor::studioPluginScript().empty() &&
-                (params.getStr("panel")=="modeling" || params.getStr("panel")=="simulation_profiler")) {
-                auto web=Json::object();
-                web.set("script",str(editor::studioPluginScript()));
-                web.set("style",str(editor::studioPluginStyle()));
-                out.set("extension",std::move(web));
-            }
+            if (params.getBool("includeExtension"))
+                if (auto web=editor::studioPluginExtension(params.getStr("panel")); web.isObject()) out.set("extension",std::move(web));
             reply.set("result",std::move(out));
         } } else if (method == "studio.op") {
             const std::string op=params.getStr("op");
@@ -4463,7 +4423,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             if(op=="terraweave_caverns_paint"&&!result.has("error"))result.set("mapRevisionText",str(std::to_string(ws_.map.revision)));
             if (result.has("error")) throw std::runtime_error(result.getStr("error"));
             const bool dirty=ws_.map.dirty||ws_.project.rulesDirty||ws_.project.manifestDirty;
-            const bool readOnly=extensionOp||studioToolReadOnly(op)||(op=="terraweave_caverns_paint"&&(input.getStr("mode")=="get"||!result.getBool("changed",true)));
+            const bool readOnly=extensionOp||studioToolReadOnly(op)||(op=="motion_generate"&&input.getBool("dryRun",false))||(op=="terraweave_caverns_paint"&&(input.getStr("mode")=="get"||!result.getBool("changed",true)));
             const bool changed=!readOnly||ws_.map.undoDepth()!=depth||dirty!=wasDirty;
             if (ws_.map.data.entities.size()!=entityCount) { clearSelection(); dropOrdinalFlags(); }
             Json out=Json::object();
@@ -4503,8 +4463,9 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             }
             Json out=studioInputNames();
             Json presets=Json::object();
-            presets.set("fps",ecfg::writeAsset(platform::enhanced_presets::fpsReference()));
-            presets.set("rts",ecfg::writeAsset(platform::enhanced_presets::rtsReference()));
+            presets.set("fps",ecfg::writeAsset(platform::enhanced_presets::characterReference()));
+            presets.set("rts",ecfg::writeAsset(platform::enhanced_presets::unitsReference()));
+            presets.set("xr",ecfg::writeAsset(platform::enhanced_presets::xrReference()));
             out.set("presets",std::move(presets));
             std::error_code ec;
             const bool exists=std::filesystem::exists(file,ec);
@@ -5711,7 +5672,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             if(params.has("scope") && !sameDocumentScope(params["scope"],graphDocumentScope()))
                 throw std::runtime_error("Map changed. Reload the region before painting.");
             auto next=brush_;auto& b=next;
-            static const std::set<std::string> kinds={"sparse","terrain","paint","tiles","region","field","objects","road","river","caverns"};
+            static const std::set<std::string> kinds={"sparse","terrain","paint","tiles","region","field","objects","scatter","road","river","caverns"};
             static const std::set<std::string> ops={"set","raise","lower","smooth","flatten","noise","erode","stamp"};
             static const std::set<std::string> modes={"set","add","max","erase"};
             auto number=[&](const char* k,double lo,double hi){const double v=params[k].toDouble();
@@ -5793,6 +5754,27 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             if (params.has("spread")) b.spread=number("spread",0,32);
             if (params.has("roadType")) b.roadType=text("roadType");
             if (params.has("width")) b.width=number("width",1,200);
+            if(params.has("scatterTypes")){
+                const auto& list=params["scatterTypes"];
+                if(!list.isArray()||list.size()>32)throw std::runtime_error("scatterTypes: at most 32 object types");
+                b.scatterTypes.clear();
+                for(const auto& t:list.items()){
+                    if(!t.isString()||t.str().empty()||t.str().size()>128)throw std::runtime_error("scatterTypes: type names");
+                    if(ws_.project.rules.findType(t.str())<0)throw std::runtime_error("Unknown type '"+t.str()+"'");
+                    b.scatterTypes.push_back(t.str());
+                }
+            }
+            if(params.has("density"))b.density=number("density",0,400);
+            if(params.has("spacing"))b.spacing=number("spacing",0,100);
+            if(params.has("maxSlope"))b.maxSlope=number("maxSlope",0,90);
+            if(params.has("minHeight"))b.minHeight=number("minHeight",-100000,100000);
+            if(params.has("maxHeight"))b.maxHeight=number("maxHeight",-100000,100000);
+            if(params.has("scaleMin"))b.scaleMin=number("scaleMin",.01,100);
+            if(params.has("scaleMax"))b.scaleMax=number("scaleMax",.01,100);
+            if(params.has("randomYaw")){if(params["randomYaw"].type()!=Json::Type::Bool)throw std::runtime_error("randomYaw is a flag");b.randomYaw=params.getBool("randomYaw");}
+            if(params.has("scatterErase")){if(params["scatterErase"].type()!=Json::Type::Bool)throw std::runtime_error("scatterErase is a flag");b.scatterErase=params.getBool("scatterErase");}
+            if(b.armed&&b.kind=="scatter"&&(ws_.map.data.worldSpace||ws_.map.data.planet()))
+                throw std::runtime_error("The vegetation & objects brush requires a flat map");
             if(params.has("caveMode")){const auto mode=params.getStr("caveMode");if(mode!="carve"&&mode!="fill"&&mode!="shaft")throw std::runtime_error("Unknown cave brush mode");b.caveMode=mode;}
             if(params.has("caveY"))b.caveY=number("caveY",-10000000,10000000);
             if(params.has("caveSurface"))b.caveSurface=params.getBool("caveSurface");
@@ -5825,7 +5807,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             reply.set("result",sceneBrushJson());
         } else if (method == "studio.agentInfo" || method == "studio.agentStart" || method == "studio.agentStop" || method == "studio.agentReset") {
             reply.set("result", agentRequest(method, params));
-        } else if (method == "studio.buildGameWindow" || method == "studio.buildNativeProject" || method == "studio.buildInfo" || method == "studio.buildFileTextureSize" || method == "studio.buildFileExclusion" || method == "studio.buildFileCompression" || method == "studio.buildRemoveFileRule" || method == "studio.buildSplitLimit" || method == "studio.buildSplitMode" || method == "studio.buildCompression" || method == "studio.buildAtlasFixSizes" || method == "studio.buildAtlasPage" || method == "studio.buildAtlasEnabled" || method == "studio.installBuildTools" || method == "studio.buildToolchain" || method == "studio.buildStart" ||
+        } else if (method == "studio.buildGameWindow" || method == "studio.buildProtection" || method == "studio.buildSize" || method == "studio.buildMarkup" || method == "studio.buildNativeProject" || method == "studio.buildInfo" || method == "studio.buildFileTextureSize" || method == "studio.buildFileExclusion" || method == "studio.buildFileCompression" || method == "studio.buildRemoveFileRule" || method == "studio.buildSplitLimit" || method == "studio.buildSplitMode" || method == "studio.buildCompression" || method == "studio.buildAtlasFixSizes" || method == "studio.buildAtlasPage" || method == "studio.buildAtlasEnabled" || method == "studio.installBuildTools" || method == "studio.buildToolchain" || method == "studio.buildStart" ||
                    method == "studio.buildLog" || method == "studio.buildEstimate" || method == "studio.buildCancel") {
             reply.set("result", buildRequest(method, params));
         } else if(method=="studio.worldProcessAreaBatchResize"){

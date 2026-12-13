@@ -15,7 +15,7 @@ Branch: demo/macro-sand-grass-20261201. Previous stage: 52aa1196. Implementation
 See branch comparison against 52aa1196. Core changes: engine/render/{MacroAnalyticShaders.h,Renderer3DModels.cpp,Renderer3D.h,Renderer3D.cpp,Prisma.h,Prisma.cpp}; apps/renderbench/{Bench.h,ModelWindRigHost.h}; tools/renderbench/{macro_sand_grass.py,verify_macro_sand_grass.py}; tests/render/{macro_material.cpp,macro_renderer_materials_metal.cpp}; demos/macro-sand-grass/{run.command,README.md}.
 
 ## Mac Studio acceptance
-Run from the demo worktree with a clean working directory. All generated assets, build output and captures remain on KINGSTON.
+Run from the demo worktree with a clean working directory. All generated assets, build output and captures remain on BUILD_VOLUME.
 
 ```bash
 git fetch origin demo/macro-sand-grass-20261201

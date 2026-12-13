@@ -163,6 +163,7 @@ public:
     }
     void destroyShader(ShaderHandle h) override {shaders.erase(h.id);}
     PipelineHandle createPipeline(const PipelineDesc& d) override {
+        if (d.depthAlwaysWrite) { error="depth atlas overwrite unsupported"; return {}; }
         auto shader=shaders.find(d.shader.id);
         const bool textured=shader!=shaders.end() && shader->second==CpuShader::ClipColorTexture;
         if(shader==shaders.end() || d.primitive!=Primitive::Triangles || d.attrCount!=(textured?3:2) ||

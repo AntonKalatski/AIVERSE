@@ -1,0 +1,194 @@
+# Agent rules: LIQUA volumetric liquids
+
+Mandatory reading before changing `engine/fluid/` or anything that feeds it. Newest stage notes at the end.
+
+## Ownership
+
+- LIQUA owns particle liquids: water in vessels, jets, viscous lava, mud. Module `engine/fluid`, CMake target
+  `aiverse_fluid` (`AIVERSE::fluid`), namespace `aiverse::fluid`. Roadmap: system `physics`, item
+  `liqua-volumetric-liquids` (target 4.2.0). Feature manifest `docs/features/liqua-fluids.json`.
+- NEREID keeps surface water (rivers, ocean, height-field buoyancy). LIQUA never re-implements it; liquid that
+  reaches a NEREID body is handed over (`engine/fluid/LiquaNereid.h`, stage F6).
+- AETHER (gas) and GRANULAR (2D cellular solids) are separate mechanics. Do not merge them into LIQUA.
+- Neighbour search is SPATIUM's (`engine/spatial/GpuNeighborGrid.h`: `gpuNeighborReference` on the CPU,
+  `GpuNeighborGrid` on the GPU). Do not write a second neighbour grid and do not modify `engine/spatial` from this
+  area without the SPATIUM owner.
+- Engine code only: no `libraries/` includes, no genre terms.
+
+## Solver contract
+
+- Position Based Fluids in kernel units (length / h). Positions are relative to the container's low corner.
+- Scalar is a template parameter (`BasicLiquaSolver<S>`); simulation uses `LiquaSolver` (`Real`). Hash with
+  `bits()`; never `Fixed::raw`.
+- Each substep: predict (gravity, clamp), neighbour lists on quantised points (`kLiquaGridScale` units per h,
+  query radius `kLiquaGridRadius`, a superset of r < 1), `iterations` x (lambda, delta, apply), velocity, XSPH.
+  Every pass is per particle and reads only the previous pass's buffers (Jacobi), so the GPU twin maps one pass to
+  one dispatch.
+- GPU twin rule: the twin must follow each pass's operation order exactly. In the deterministic mode results are
+  compared bit for bit; in the float mode by tolerance per step (the flow is chaotic, so never compare long runs).
+
+## Stages
+
+Plan F0-F8: project file `liqua/plan.md` (shared folder) and the roadmap item. F0 roadmap + manifest, F1 CPU
+solver, F2 GPU twin, F3 colliders and bodies, F4 materials and emitters, F5 ECS and persistence, F6 rendering and
+NEREID hand-over, F7 Studio/MCP/skill/examples, F8 performance.
+
+### F1 (2026-12-12) CPU reference solver
+
+`engine/fluid/Liqua.h`, test `tests/fluid/liqua_test.cpp` (CTest `liqua_cpu`): kernels, parameter validation,
+resting block, dam break, jet, determinism, Fixed and FloatReal. Known limit: no wall density contribution yet, so
+fluid next to walls compresses (a resting block's mean height drops by about a quarter of a spacing); fixed in F3
+with boundary terms.
+
+### F2 (2026-12-12) GPU twin
+
+`engine/fluid/GpuLiqua.h` (`GpuLiquaSolver`, six passes plus SPATIUM's neighbour grid) over the new shared shader
+scalar `engine/compute/GpuReal.h` (support header, both numeric modes). Catalog row `fluid.liqua_substep`
+(BitExact in the deterministic mode; the float mode is tolerance-checked, so switch CPU/GPU only at safe points
+there). Fixture `tests/render/compute_gpu_liqua_fixture.h` in the compute GPU runners. Linux lavapipe (Vulkan) and
+llvmpipe (GLES 3.1): fixed 504 particles x 40 substeps bit-identical; float one substep max error 8e-7 / 1e-4.
+Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
+
+### F3 (2026-12-12) walls, static geometry, bodies, buoyancy
+
+- Boundary density: `liquaBoundaryTable` (poly6 sum over a half-space of wall particles, first layer half a spacing
+  past the surface, 17 samples) adds the density solids give to nearby particles; walls and SDF use it, so a resting
+  block keeps its height (test: mean height 1.000 -> 0.989 kernel units, density 0.999).
+- Static geometry: `BasicLiquaSdf` (world-unit grid, negative inside) via `setSdf`; trilinear distance and analytic
+  gradient (`sampleSdf`), particles kept `particleRadius` outside. Test cup: no particle leaves the cavity or enters
+  the solid.
+- Bodies: up to `kLiquaMaxBodies` spheres / oriented boxes per substep (`setBodies`), collision projection in the
+  apply pass, per-particle contact (first body touched), per-body reduction (`bodyPush`, `bodyTorquePush`,
+  `bodyImpulse`, `bodyAngularImpulse`, world N*s). Buoyancy emerges from the contacts: a 400 kg/m^3 box floats at the
+  surface, a 3000 kg/m^3 box sinks (one particle layer can stay under it).
+- GPU twin: boundary, SDF, body collision and body reduction passes; deterministic run with the SDF bowl, a moving
+  sphere and a tilted box is bit-identical (positions, velocities, body impulses) on Vulkan and GLES; float within
+  tolerance. The physics engine bridge (Box3D bodies <-> LiquaBody, impulses back) is part of F5 (ECS host).
+
+### F4 (2026-12-12) materials, emitters, drains
+
+- `BasicLiquaMaterial` (up to `kLiquaMaxMaterials` = 8 in `params.materials`, index 0 default water) and
+  `liquaPreset` (Water, Oil, Honey, Mud, Lava). Per-particle material index and temperature.
+- Viscosity follows temperature (hot -> cold), walls are resting neighbours in XSPH (no-slip drag, scaled by the
+  boundary density), cohesion lowers the density constraint's bound, yield speed stops slow mud, solidifying
+  materials freeze below `solidTemp` (frozen particles do not move and drag their neighbours), heat diffuses
+  between neighbours and cools toward `ambientTemp`.
+- `BasicLiquaEmitter` + `emit` (a disc layer every spacing of travel), `drainBox`, `removeParticle` (swap with last).
+  On the GPU path the host re-uploads state after emitting or draining (F8 makes that incremental).
+- GPU layout changed: one `state` buffer (x, v, temperature, material), `lam` 7 reals (cohesion slot packed by the
+  host via `gpuLiquaPackLam`), `vtmp` 5 reals; new Heat and Material passes. Fixture adds mud and fast-cooling lava:
+  fixed bit-identical including temperatures and 36 frozen particles; float temperature error 7e-5 C.
+- Tests (CPU): honey and mud mean x after 1 s 3.7 vs water 4.6 kernel units; lava all frozen after fast cooling and
+  the crust stays still; emitter/drain counts consistent.
+
+### F5 (2026-12-12) ECS, persistence, Box3D bridge
+
+- `engine/fluid/LiquaEcs.h`: components `LiquaVolume` (solver with params, SDF, particles), `LiquaEmitterLink`,
+  `LiquaDrainLink`, `LiquaBodyLink` (pose from the entity's `WorldTransform`, impulse outputs per tick);
+  `stepVolumes(World&)`; portable `io` for all of them. `engine/fluid/LiquaInstall.h`: `install(Simulation&)`
+  registers `liqua.volume`, `liqua.emitter`, `liqua.drain`, `liqua.body` (v1) and the `liqua.step` system.
+  LIQUA never moves bodies: their owner applies `LiquaBodyLink::impulse`.
+- `engine/fluid/LiquaBox3D.h`: float-mode bridge to Box3D bodies (`liquaSyncBox3DBodies`,
+  `liquaApplyBox3DImpulses`). Deterministic projects drive bodies from their own fixed-point integrator.
+- Tests: `liqua_ecs` (save mid-run, load into a fresh Simulation, 20 more ticks with identical checksums; emitter,
+  drain, buoyant impulse) and `liqua_box3d` (real Box3D boxes: 400 kg/m^3 floats at 0.245 m, 3000 kg/m^3 sinks).
+  Header compiles in the float numeric mode (`-DAIVERSE_NUMERIC_FLOAT=1`).
+
+### F6 (2026-12-12) surface rendering, NEREID hand-over
+
+- `engine/fluid/LiquaRender.{h,cpp}` + `LiquaShaders.h`, target `aiverse_fluid_render` (`AIVERSE::fluid_render`).
+  Presentation only (float): render code, outside the compute twin catalog, checked by captured frames. One GLSL ES 3.00 body
+  per stage plus MSL (entry points chosen by `#define` per shader). Passes: sphere-impostor depth splat into an
+  RGBA16F target with a real depth buffer (linear depth, temperature, material, per-particle seed), additive
+  thickness, separable bilateral smoothing (radius from the projected particle size; the seed is smoothed too),
+  composite into the caller's pass (normals from the smoothed depth, Fresnel sky, specular, absorption by
+  thickness, refraction of an optional scene colour texture, opaque materials, blackbody glow; lava crust is the
+  smoothed seed field, so dark plates and glowing veins move with the flow).
+- Own targets are read with `texelFetch` at the fragment coordinate and view rays come from the interpolated clip
+  position plus its derivatives: no screen-origin or render-target flip convention is assumed.
+- `LiquaRenderMaterial` + `liquaRenderPreset` per solver preset (water, oil, honey, mud, lava);
+  `liquaRenderParticles(solver, out)` converts solver state to world floats. The composite accepts an RGBA16F
+  target, so it runs in the HDR scene before PRISMA (bloom on lava is PRISMA's). Spray and foam stay SpectraFX's.
+  Not yet: occlusion by scene depth and the Renderer3D hook (F7), GPU-resident upload from the twin's buffers (F8).
+- `engine/fluid/LiquaNereid.h`: `LiquaNereidLink` (`liqua.nereid` v1) + system `liqua.nereid` after `liqua.step`
+  (`installNereidHandover`). Particles below a NEREID body's surface inside its footprint leave the solver;
+  `handed` and `handedVolume` (m^3) are kept for the body's owner. `BasicLiquaSolver::drainIf(pred)` added
+  (`drainBox` uses it).
+- Tests: `liqua_render_vulkan` (lavapipe), `liqua_render_gles` (llvmpipe), `liqua_render_metal` (Mac, not run here):
+  4500-particle water, mud and lava dam breaks rendered at 640x400 and read back; coverage, speckle, colour and
+  glow checks. Vulkan and GLES frames differ by 0.0006/255 on average. Frames: `docs/evidence/liqua-f6-*.png`.
+  `liqua_nereid`: 248 of 384 particles handed over in 60 ticks, volume balance, save/load continuity.
+
+### F7a (2026-12-13) scene data, MCP, skill, Studio panel, GameCore
+
+- `engine/fluid/LiquaData.h`: the map's `"liqua"` section (format in `docs/liqua.md`): `liquaParseSection` /
+  `liquaParseVolume` (errors name the field; ids unique; limits 32 volumes, 64 fills/emitters/drains),
+  `liquaVolumeJson` (stable round trip, only preset overrides written), `liquaBuildVolume`, `liquaSpawn` (volume +
+  emitter/drain/NEREID link entities), `liquaRun` (headless deterministic preview with stats and hash). Numbers
+  come from the JSON literal (`Json::fx`) in the deterministic mode.
+- GameCore loads a map's `liqua` section (`GameCore::setupLiquids`): installs LIQUA only when the map has
+  volumes, registers NEREID water persistence if no one did and installs the hand-over when a volume asks for it.
+- MCP (`apps/editor/core/LiquaOps.cpp`): `liqua_presets`, `liqua_list`, `liqua_get`, `liqua_set`, `liqua_delete`
+  (map history, undoable), `liqua_preview` (read-only). Registry baseline in `tools/mcp/audit_registry.py`.
+- Studio: tool panel `liqua` ("Liquids", World group and workspace) over the same ops (`toolPanels.ts`,
+  `StudioTools.h`). Skill `skills/world/aiverse-liqua/SKILL.md`; user guide `docs/liqua.md`.
+- Tests: `liqua_data`, `liqua_gamecore` (mushrooms template: 672 -> 737 particles in 40 ticks, 20 ticks identical
+  after load, invalid section rejected), `liqua_mcp` (built aiversemcp end to end: set/list/get, validation with no
+  change, preview hash stable and equal after save/reload, undo/redo, delete). Render tests gained an occlusion
+  case (the composite writes the surface depth; 0 px leaked through an occluder on Vulkan and GLES).
+
+### F7b (2026-12-13) game view, demo project
+
+- `engine/view/game/GameLiquids.{h,cpp}` (in `aiverse_game_view`, links `aiverse_fluid_render`):
+  `liquidsFromWorld` (const world read: particles of every enabled volume, look per material slot, largest splat
+  radius, between-tick placement along the velocity) and `GameLiquidsView` (lazy `LiquaRenderer`, upload + prepare
+  during `GameView::draw`, composite registered with `Renderer3D::drawCustom`, RGBA8 pipeline, depth tested).
+  `GameScene::liquids` is filled by `sceneFromSim` before the planet early return; GameView draws it as layer
+  "liquids" (Effects phase).
+- `LiquaLook` (`liqua.look` v1, presentation only, integers): preset per material slot (255 = guess from the
+  solver material, `liquidLookGuess`) and splat radius in mm; written by `liquaSpawn`.
+- GameCore: liquid time follows the tick (`dt = 1/(tickRate * substeps)`; substeps default `round(120/tickRate)`).
+- Renderer: the targets store view depth minus a per-frame reference (nearest particle less two radii, `ref.x`
+  uniform), which removed centimetre depth bands at 10+ m in RGBA16F; two rounds of separable bilateral smoothing.
+- `fxSqrt` (engine/core/Fixed.cpp): `isqrt64` now starts from the double square root and corrects to the exact
+  floor, identical results (checked against the old bit loop on 25M inputs incl. all perfect squares +-3 up to
+  2^32 and the edges); it was 37% of the deterministic solver's time.
+- Float-mode build fix: `liquaRealJson` is a template (Json::number has no FloatReal overload).
+- Demo `demos/liqua-pools` (map data only). Frame: `docs/evidence/liqua-f7b-game-vulkan.png` (AiverseGame, Vulkan
+  lavapipe, 14 s of game time).
+- Tests: `liqua_game_view` (sceneFromSim frame: all 1968 particles, look water/lava/mud per slot, authored radius,
+  half-tick shift 2 cm, no frame without the section; guesses for all five presets), `liqua_gamecore` updated
+  (6 substeps of 1/120 s at 20 ticks/s, look recorded).
+- Not yet: GPU-resident stepping in the game (F8), terrain as a liquid boundary, drawn container walls, a web build
+  of the demo (no Emscripten in the cloud container).
+
+### F8a (2026-12-13) GPU stepping of live volumes in games
+
+- `engine/fluid/LiquaGpuStep.h`: `LiquaGpuStepper::substep(device, profiler, key, solver)` - per-volume device
+  buffers (grow 1.5x, reused), state/lam/SDF+bodies upload, `GpuLiquaSolver::step`, synchronous readback of state and
+  body pushes, `BasicLiquaSolver::adoptSubstep` (new: takes x, v, T and push/moment sums; contacts read empty).
+  All buffers default usage (state and lam are written by the GPU and read back; no Dynamic rings).
+- `stepVolumes(world, LiquaSubstep)` and `install(sim, provider)`: a host-supplied substep runner per tick.
+  GameCore passes one that asks its compute policy per substep (`fluid.liqua_substep`, feedsSimulation), runs the
+  stepper on the GPU path (refusal: CPU and twin unavailable) and times the CPU path (`ComputeScope`). `setCompute`
+  drops the stepper with the device and reports availability (`setLiquaCompute`).
+- Tests: live stepper case in the LIQUA compute fixture (Vulkan lavapipe + GLES llvmpipe: 48 substeps, 367..564
+  particles with a jet and a drain, hash and body impulses bit-identical). AiverseGame on demos/liqua-pools with
+  `AIVERSE_COMPUTE=gpu` (lavapipe): stepper called from liqua.step (gdb backtrace), liquids move and render.
+- Not yet: batching substeps without emitters/drains into one GPU frame, GPU-resident render upload from the twin's
+  state buffer, Metal run.
+
+### F8b (2026-12-13) Web demo performance
+
+- User report: liquids very slow in the web demo. Measured: the deterministic CPU step in wasm took ~63 ms per tick at
+  start (budget 50 ms at 20 ticks/s, growing with the lava), headless Chromium 1.3-1.8 FPS in game vs 7.5 for a demo
+  without liquids (software GL).
+- `BasicLiquaSolver`: per neighbour slot caches (`pairW_`, `pairG_`): `deltaPass` reuses poly6 and spiky/r from
+  `lambdaPass` of the same iteration, `heatPass` reuses poly6 from `viscosityPass`. Same operations on the same
+  positions, so results are bit-identical (hashes of the demo map equal before/after); ~20% faster natively. The GPU
+  twin is unchanged.
+- `demos/liqua-pools`: h 0.35, 2 substeps, render radius 0.154, wider emitters, smaller mud fill, closer lava drain and
+  coolRate 0.03 (lava no longer piles up): ~1500 particles at 60 s, ~5 ms per tick natively, ~15 ms in wasm.
+- Evidence: liqua ctests 9/9, compute_gpu_vulkan / compute_gpu_gles (lavapipe / llvmpipe) passed; headless Chromium
+  (lavapipe Vulkan ANGLE, 960x600) 5.1 FPS in game vs 1.8 before (7.5 baseline demo).
+- Not yet: half-resolution liquid targets for low-end GPUs, GPU step on the web (no compute device in WebGL2).

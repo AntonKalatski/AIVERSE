@@ -1,0 +1,32 @@
+# Copy to .github/workflows/pages.yml in YOUR project (not the engine). Builds the walk-through with the
+# pinned engine in third_party/aiverse and publishes the staged player to GitHub Pages.
+name: Pages
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: mymindstorm/setup-emsdk@v14
+        with: { version: 6.0.13 }   # = third_party/aiverse/platform/web/emscripten-version.txt
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: python3 scene/make_room.py
+      - run: |
+          export AIVERSE_WALK_CONTENT="$PWD/scene"
+          cmake -S third_party/aiverse --preset web-walk -B build/web
+          cmake --build build/web --target aiverse_renderbench
+          python3 third_party/aiverse/tools/web/stage_static.py build/web site
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

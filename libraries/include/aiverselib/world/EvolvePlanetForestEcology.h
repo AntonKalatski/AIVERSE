@@ -138,8 +138,8 @@ inline std::optional<PlanetForestEcologyOutcome> advancePlanetForestEcology(
         const auto radius=surface.bodies[size_t(frame->body)].radius;
         const auto tangent=frame->east*Fixed::fromRatio(dx,100)+frame->south*Fixed::fromRatio(dz,100);
         const auto length=tangent.length();
-        if(length<=Fixed{}||radius<=Fixed{}||length>=radius*game::kFxTwoPi/4)return {};
-        const auto turns=length/(radius*game::kFxTwoPi);
+        if(length<=Fixed{}||radius<=Fixed{}||length>=radius*spatial::kFxTwoPi/4)return {};
+        const auto turns=length/(radius*spatial::kFxTwoPi);
         const auto dir=fxNormalize(frame->up*fxCosTurns(turns)+(tangent/length)*fxSinTurns(turns));
         const auto point=surface.project(game::Surface::anchor(frame->body)+dir*radius);
         const auto resolved=wp::surfaceFrame(&surface,point);

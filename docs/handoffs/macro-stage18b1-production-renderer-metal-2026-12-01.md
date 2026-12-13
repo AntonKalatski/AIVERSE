@@ -33,11 +33,11 @@ handoff. This stage adds a new native gate, not evidence that it passed.
 
 ## Targeted Mac run
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-macro-stage18
+cd $BUILD_VOLUME/AIVERSE-macro-stage18
 git pull --ff-only origin feature/macro-microgeometry-20261130
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 -DAIVERSE_MACRO_GPU_TESTS=ON
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 --config Release --parallel 8 --target aiverse_macro_renderer_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 -C Release -R '^macro_renderer_metal$' -V --output-on-failure --no-tests=error
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/macro-stage18 -DAIVERSE_MACRO_GPU_TESTS=ON
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro-stage18 --config Release --parallel 8 --target aiverse_macro_renderer_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro-stage18 -C Release -R '^macro_renderer_metal$' -V --output-on-failure --no-tests=error
 ```
 
 ## Verification and limitations

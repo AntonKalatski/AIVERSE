@@ -16,8 +16,8 @@ No public runtime API or save-format changes in this commit.
 ## Actual results (stage intentionally not accepted)
 
 All outputs and temp/module/Python caches are under
-`/Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug`.
-Source: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/texture-completion`.
+`$BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug`.
+Source: `$HOME/Projects/AIVERSE/.worktrees/texture-completion`.
 - CMake Debug configuration with all seven Texture Metal GPU flags ON,
   editor/tools/headless/server ON, client OFF: PASS.
 - `cmake --build <external Debug> --target aiverse_runtime -j 8`: PASS.

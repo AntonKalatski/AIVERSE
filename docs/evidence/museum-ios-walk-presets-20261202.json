@@ -3,7 +3,7 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-ios/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/museum-ios/mac",
     "-R",
     "^walk_controls$",
     "--no-tests=error",
@@ -11,5 +11,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/museum-ios-walk-presets-20261202.log.txt",
-  "sha256": "f5d233e59a5a6ea4171244c28ab865e3cb7ec7cbd3d92e61bbe347fe32765cfd"
+  "sha256": "6fe3d3fb32fc3f12d9558207c7e7cd7194bab38deb491a4e062e643a6d5b0390"
 }

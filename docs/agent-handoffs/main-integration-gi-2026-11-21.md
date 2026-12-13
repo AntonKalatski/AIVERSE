@@ -56,16 +56,16 @@ reactive-stage21 29).
   the fix).
 - **NOT RUN:** CMake configure/ninja/ctest in this container — the configure
   step was refused by the session's permission policy (AGENTS.md requires
-  KINGSTON build trees; `/Volumes/KINGSTON` absent here). So
+  BUILD_VOLUME build trees; `$BUILD_VOLUME` absent here). So
   `ctest -R 'gi_|luma|lighting'` was not executed, and CMake registration of
   the new fixture is unverified by a real configure (one-line addition to an
   existing `foreach` list).
 - Metal/Vulkan: nothing compiled; the header change is CPU-only C++.
 
-## Mac / KINGSTON verification required
+## Mac / BUILD_VOLUME verification required
 
 ```
-cmake -S <wt> -B /Volumes/KINGSTON/AIVERSE-builds/main-gi/release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S <wt> -B $BUILD_VOLUME/AIVERSE-builds/main-gi/release -G Ninja -DCMAKE_BUILD_TYPE=Release
 ninja -C ... aiverse_lighting_gi_gpu_bvh_validator_test <all aiverse_lighting_*_test> aiverse_hdr_scene
 ctest --test-dir ... -R 'gi_|luma|lighting' --output-on-failure
 ```
@@ -147,7 +147,7 @@ S23 = `feature/gi-lumaweave-main-clipmap-stage23-20261120@46fbd0fee`.
    SpectraFX emissive particles stay SpectraFX-owned. Acceptance: CPU tests +
    Studio light-entity round trip.
 8. **Stress / benchmarks** — `LumaWeaveStress.h`, renderbench scenes; only
-   after 1–7; performance claims need KINGSTON Mac A/B/A.
+   after 1–7; performance claims need BUILD_VOLUME Mac A/B/A.
 
 Not to port: `LumaWeaveNativeDriver/NativeCoordinator/MetalDirect/MetalShader`
 (replaced by main `LumaHost` + Luma Metal shaders), S22/S23 `Renderer3D*`,

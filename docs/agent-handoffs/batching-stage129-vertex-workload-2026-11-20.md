@@ -41,8 +41,8 @@ Commits before handoff: `57f68c9` fixture, `cc376bf` trial script, `9ea1f04` ana
 Do **not** reset the primary checkout, interrupt a merge/rebase, or modify the Stage127 capture. Use a fresh worktree and **rebuild** the benchmark: the new fixture does not exist in the Stage127 binary.
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage129
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage129
 git -C "$ROOT" fetch origin perf/batching-stage129-vertex-workload-20261120 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/batching-stage129-vertex-workload-20261120 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage129" \

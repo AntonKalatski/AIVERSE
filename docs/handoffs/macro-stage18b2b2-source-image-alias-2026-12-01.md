@@ -46,11 +46,11 @@ Default dedicated source plus dedicated auxiliary index buffer is valid.
 
 ## Targeted Mac run
 ```sh
-cd /Volumes/KINGSTON/AIVERSE-macro-stage18
+cd $BUILD_VOLUME/AIVERSE-macro-stage18
 git pull --ff-only origin feature/macro-microgeometry-20261130
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 -DAIVERSE_MACRO_GPU_TESTS=ON
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 --config Release --parallel 8 --target aiverse_macro_renderer_materials_metal aiverse_strata_portable_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro-stage18 -C Release -R '^(macro_renderer_materials(_pooled)?_metal|strata_portable)$' -V --output-on-failure --no-tests=error
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/macro-stage18 -DAIVERSE_MACRO_GPU_TESTS=ON
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro-stage18 --config Release --parallel 8 --target aiverse_macro_renderer_materials_metal aiverse_strata_portable_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro-stage18 -C Release -R '^(macro_renderer_materials(_pooled)?_metal|strata_portable)$' -V --output-on-failure --no-tests=error
 ```
 
 ## Verification and limitations

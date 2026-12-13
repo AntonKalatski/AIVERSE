@@ -1,5 +1,5 @@
 // Pure admission policy for an exclusive ModelDraw caster source.
-// No genre, renderer, ECS, or GPU allocation dependency.
+// No game, renderer, ECS, or GPU allocation dependency.
 #pragma once
 #include <cstddef>
 #include <cstdint>

@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-04-studio-forma",
+  "date": "2026-12-04",
+  "system": "studio",
+  "branch": "feature/aiv20261204_forma_modeling",
+  "status": "in-progress",
+  "title": "Из Forma в редактор моделей",
+  "titleEn": "From Forma to the model editor",
+  "summary": "Сцену Forma можно перенести в Studio и менять материалы отдельных деталей.",
+  "summaryEn": "Bring a Forma scene into Studio and change materials on individual parts.",
+  "body": ["Импортёр запускает Forma отдельно и сохраняет детали в проекте. В примере основание и стойка остаются отдельными узлами. Материал стойки можно сменить в панели Geometry dependencies. Игра получает готовый GLB."],
+  "bodyEn": ["The importer runs Forma separately and saves parts in the project. In the example, the base and post remain separate nodes. Select the post in Geometry dependencies to change its material. The game loads the exported GLB."],
+  "media": [{"src":"docs/devlog/media/2026-12-04-studio-forma/stand.png","caption":"Основание с вырезом и медная стойка в AIVERSE Model Viewer.","captionEn":"Base with a cutout and a copper post in AIVERSE Model Viewer."}],
+  "verified": "На macOS модель открыта в Model Viewer с программным рендерингом. В браузерной панели Studio правка материала сохранилась после повторного открытия.",
+  "verifiedEn": "The CPU Model Viewer rendered the model on macOS. A material edit persisted after reopening the source in the browser-based Studio panel.",
+  "limits": "В Studio передаётся сетка. Для изменения параметров исходной формы нужен файл Forma-Pipe и повторный импорт.",
+  "limitsEn": "Studio receives meshes. Edit the original Forma-Pipe file and reimport to change procedural parameters.",
+  "links": [{"title":"Пример подставки","titleEn":"Stand example","href":"examples/modeling/stand.forma"}]
+}

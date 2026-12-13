@@ -3,7 +3,7 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build",
+    "$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build",
     "--config",
     "Debug",
     "--no-tests=error",
@@ -13,5 +13,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/building-studio-b954cd47a.log.txt",
-  "sha256": "c110b8053bd89b486a3686bc4f113e948c2303a1b136c0cf9ee7b988d748d066"
+  "sha256": "41d47f4416101ff3d80a0be5be116a127137a593af924360969c7ef477849fb1"
 }

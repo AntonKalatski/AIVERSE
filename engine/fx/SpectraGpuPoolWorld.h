@@ -1,7 +1,7 @@
 // AIVERSE SpectraFX Stage 28 — shared visual FX emitter resource groups.
 // One persistent ComputeParticles per UNIQUE compatible graph+GPU policy,
 // not per game object. All fallback effects share one existing CPU BatchWorld.
-// Genre-neutral, presentation-only; no gameplay ECS handles or authority.
+// Game-independent, presentation-only; no gameplay ECS handles or authority.
 // This is NOT one monolithic GPU particle allocation across all materials.
 #pragma once
 #include "SpectraGraphRuntime.h"

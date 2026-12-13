@@ -10,4 +10,4 @@ Verification on the merged code SHA: `python3.12 tools/site/build.py check` — 
 
 Not run: full native CMake build/CTest, built MCP registry audit, real macOS WKWebView/Metal session, screenshots, and end-to-end Building Graph/Feature Gate/Studio behavior. No runtime or visual parity claim follows from syntax and web tests.
 
-Next: run the merged native Mac gate on KINGSTON, inspect real Studio panels and Building Graph diagnostics in a project, then verify MCP operations against the built server. Keep this branch separate from `main` until those gates are reviewed.
+Next: run the merged native Mac gate on BUILD_VOLUME, inspect real Studio panels and Building Graph diagnostics in a project, then verify MCP operations against the built server. Keep this branch separate from `main` until those gates are reviewed.

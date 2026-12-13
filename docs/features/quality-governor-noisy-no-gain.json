@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "id": "quality-governor-noisy-no-gain",
+  "owner": "render",
+  "changed_paths": [
+    "engine/render/QualityGovernor.cpp",
+    "engine/render/QualityGovernor.h",
+    "tests/tests_view.cpp",
+    "docs/agents/lighting.md",
+    "skills/visuals/aiverse-lighting/SKILL.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "QualityGovernor::update: the #319 no-gain wait counts every floor window and the settle mean decides; a missed minimum, a clear 10% gain or a 15% workload change counts only after kSustainedWindows (3) windows in a row; ladder baseline from the slow run's later windows; hold reference is the settle mean.",
+      "evidence": [
+        "docs/agent-handoffs/quality-governor-noisy-no-gain-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Stays inside the one frame-time governor (render::QualityGovernor); no new governor, no new API.",
+      "evidence": [
+        "docs/agent-handoffs/quality-governor-noisy-no-gain-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "render::QualityGovernor public API unchanged (reset, update, tier getters); only update() behaviour and three private members change.",
+      "evidence": [
+        "docs/agent-handoffs/quality-governor-noisy-no-gain-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/visuals/aiverse-lighting/SKILL.md describes the sustained-window rule.",
+      "evidence": [
+        "skills/visuals/aiverse-lighting/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction changes runtime timing rules without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction changes runtime timing rules without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction changes runtime timing rules without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction changes runtime timing rules without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Per 2 s window: a few counters and a 3-entry ring. The device effect (OnePlus Nord 2, 90 Hz web) is not measured yet; the gain is shown in a 100-seed simulation, see the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/quality-governor-noisy-no-gain-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC only. Devices, Linux and the Mac quick gate are pending.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/quality-governor-noisy-no-gain-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The governor runs in the client frame loop, outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction changes runtime timing rules without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_tests lighting_quality_governor (Windows MSVC Release): 5 tests, 120 checks, 0 failed. The new checks fail on the previous code (21 of 120 on the branch before the fix, 22 on main). No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/quality-governor-noisy-no-gain-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revisions, changed paths, simulation numbers and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/quality-governor-noisy-no-gain-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/agents/lighting.md (#319 paragraph) states the final rules and the step-down bound.",
+      "evidence": [
+        "docs/agents/lighting.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction changes runtime timing rules without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-lighting"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -3,7 +3,7 @@
   "argv": [
     "python3",
     "tests/site_brandbook.py",
-    "/Volumes/KINGSTON/AIVERSE-builds/aiv20261203-brandbook/site"
+    "$BUILD_VOLUME/AIVERSE-builds/aiv20261203-brandbook/site"
   ],
   "exit_code": 0,
   "log": "docs/evidence/site-brandbook-museum-20261203.log.txt",

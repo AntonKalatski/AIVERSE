@@ -1,7 +1,7 @@
 #pragma once
 // Stage43: shared authored NavMesh cache keyed by immutable SDF and
 // NEREID/PHYSIS environment epochs. Built once per active epoch/profile,
-// not once per route query. No genre or legacy MapGrid nav duplication.
+// not once per route query. No game or legacy MapGrid nav duplication.
 #include "engine/world/TerraWeaveCavernsNavigationAdapters.h"
 #include "engine/world/TerraWeaveCavernsPathRouter.h"
 #include <algorithm>

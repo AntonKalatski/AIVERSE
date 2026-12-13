@@ -1,1 +1,1 @@
-/Volumes/KINGSTON/AIVERSE-builds/pr276-site/preview: 9 languages, 702 pages, 105 entries, 223 media files
+$BUILD_VOLUME/AIVERSE-builds/pr276-site/preview: 9 languages, 702 pages, 105 entries, 223 media files

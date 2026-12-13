@@ -8,6 +8,7 @@
 // A point inside cascade k uses it; at its edge it fades into cascade k+1.
 // Shader variants opt in with DYNAMIC_GI; this header adds no default shader cost.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 #define AIVERSE_GLSL_DYNAMIC_GI_AT(TEX) \
     "\n" \
@@ -82,7 +83,7 @@
 
 #define AIVERSE_GLSL_DYNAMIC_GI AIVERSE_GLSL_DYNAMIC_GI_AT("tex13")
 
-#define AIVERSE_MSL_DYNAMIC_GI \
+#define AIVERSE_MSL_DYNAMIC_GI AIVERSE_MSL_SOURCE( \
     "\n" \
     "#if defined(DYNAMIC_GI)\n" \
     "#ifndef DYNAMIC_GI_TEXTURE\n" \
@@ -159,4 +160,4 @@
     "    }\n" \
     "    return result;\n" \
     "}\n" \
-    "#endif\n"
+    "#endif\n")

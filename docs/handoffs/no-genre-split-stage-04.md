@@ -28,8 +28,8 @@ Plan and progress table: `docs/no-genre-split-audit.md`. Previous: `docs/handoff
 - a008c6e16 docs (driving.md, races.md, fps.md), skills (aiverse-driving, aiverse-vehicle-controllers,
   aiverse-racing, aiverse-city-traffic), AGENTS.md, audit table.
 
-## Verification (Mac Studio, worktree `/Volumes/KINGSTON/aiverse-worktrees/no-genre`, build dir
-`/Volumes/KINGSTON/aiverse-build/no-genre-k`, commit a008c6e16)
+## Verification (Mac Studio, worktree `$BUILD_VOLUME/aiverse-worktrees/no-genre`, build dir
+`$BUILD_VOLUME/aiverse-build/no-genre-k`, commit a008c6e16)
 - Build: PASS, all targets incl. editor.
 - CTest: 365/367 PASS (`aiverse_tests` 1213 s incl. `driving_*`, `traffic_*`, `city_*`; `fps` incl. `typedVehicles`
   and `raceMode`; `fps_transport`, `world_async`, `skill_library_isolation`). Failures, both from main:

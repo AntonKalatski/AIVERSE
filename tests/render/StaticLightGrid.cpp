@@ -89,6 +89,15 @@ int main(){
             found=true;
         }
         assert(found);
+        // Fast receiver filter rides in the sign of the packed bias; the magnitude stays the bias.
+        mixed[1].fastFilter=true;StaticLightGrid fast;fast.build(two,2,&mixed);int signs=0;
+        for(int cell=0;cell<int(fast.size.x*fast.size.y*fast.size.z)&&!signs;++cell)if(fast.texels[size_t(cell)].y==2)for(int i=0;i<2;++i){
+            const auto& energy=fast.texels[size_t(int(fast.texels[size_t(cell)].x)+2*i+1)];const auto& meta=fast.texels[size_t(int(energy.w))];
+            const bool second=fast.texels[size_t(int(fast.texels[size_t(cell)].x)+2*i)].x==.5f;
+            assert(second?meta.y<0&&std::abs(-meta.y-mixed[1].bias)<1e-5f:meta.y==mixed[0].bias);
+            ++signs;
+        }
+        assert(signs==2);
     }
     maps[0].distances.pop_back();rejected=false;try{g.build(one,2,&maps);}catch(const std::runtime_error&){rejected=true;}assert(rejected);
     StaticShadowGeometry room;

@@ -1,1 +1,1 @@
-/Volumes/KINGSTON/AIVERSE-builds/site-devlog-roadmap-preview: 2 languages, 152 pages, 72 entries, 164 media files
+$BUILD_VOLUME/AIVERSE-builds/site-devlog-roadmap-preview: 2 languages, 152 pages, 72 entries, 164 media files

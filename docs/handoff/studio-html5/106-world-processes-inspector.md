@@ -69,7 +69,7 @@ This file commit: `git log -1 -- docs/handoff/studio-html5/106-world-processes-i
 1. Inspect latest focused 5-test GitHub CI (GCC, Clang and ASan/UBSan);
    fix any regression on the committed source.
 2. Run `npm run typecheck && npm run build` in `apps/studio-web`, and
-   build the actual `aiverse_studio` native macOS host with correct KINGSTON
+   build the actual `aiverse_studio` native macOS host with correct BUILD_VOLUME
    build directory, then inspect real game entities through Live Inspector.
 3. Verify component content matches World, missing pools aren't shown,
    read-only fields cannot mutate game state, undo is unchanged, and

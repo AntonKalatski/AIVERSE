@@ -1,0 +1,4 @@
+# Stage 44.5f10e2y — authored finite vegetation partition generation
+
+Base fd04a41bb6a608c92c190381ddc2da578a376caf.
+Opt-in world.vegetationOwnership.domainCm=[minX,minZ,maxX,maxZ] (signed integer centimetres). Automatically build a deterministic rectangular partition from existing authored finite Forest scatter cells, assigning their complement inside the domain to Horizon; coalesce equal horizontal and vertical runs and reject over 256 groups, duplicate/outside cells, invalid coordinates. No change to legacy manifests. Constructor passes the catalog to the existing shared publication route. CPU tests for nonrectangular signed cells, boundary, duplicates and invalid domain added. This is a fixed authored membership policy, not moving camera LOD ownership; no automatic Horizon caster bounds or resident membership certificate, GameClient activation or GPU parity claim. Native build, tests and skill catalog not run. Main unchanged.

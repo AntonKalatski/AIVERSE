@@ -1,5 +1,5 @@
 #include "ModelingUi.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include "engine/render/AnimationGraph.h"
 #include "engine/render/FailedModelUpload.h"
 #include <stdexcept>

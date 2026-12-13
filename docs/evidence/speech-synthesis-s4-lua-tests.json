@@ -1,0 +1,9 @@
+{
+  "sha": "94eca68dd31e945919720af62035ddf1aa0e4046",
+  "argv": [
+    "/tmp/bspeech/aiverse_speech_lua_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/speech-synthesis-s4-lua-tests.log.txt",
+  "sha256": "e00c97658a1f19dd3ac97481a2929b00019d6569b054915e1949717c8df012d3"
+}

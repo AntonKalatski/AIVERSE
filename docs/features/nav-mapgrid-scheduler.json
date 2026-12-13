@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "id": "nav-mapgrid-scheduler",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/game/Units.cpp",
+    "engine/game/Avoidance.cpp",
+    "engine/game/Planets.cpp",
+    "engine/game/Components.h",
+    "engine/game/GameCore.h",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameData.h",
+    "engine/game/GameData.cpp",
+    "engine/game/GameState.h",
+    "engine/game/Save.cpp",
+    "engine/sim/Simulation.cpp",
+    "tests/tests_world.cpp",
+    "docs/game-format.md",
+    "docs/ru/game-format.md",
+    "docs/nav.md",
+    "skills/core/aiverse-nav/SKILL.md",
+    "docs/agent-handoffs/nav-mapgrid-scheduler.md",
+    "docs/features/nav-mapgrid-scheduler.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Rules movement.pathRequests sync|async, pathBudget, pathAging. GameCore::unitPath queues (async) or runs findPath (sync) for orders and re-paths; servePathWaits runs waiting requests through nav::PathRequestQueue each tick.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses NAV PathRequestQueue (no second scheduler). Queue state lives in ECS (Mobile) and GameState::pathSeq, rebuilt each tick, so the simulation stays deterministic with one authority.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Rules keys documented in docs/game-format.md; GameCore::unitPath / servePathWaits.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/core/aiverse-nav/SKILL.md describes the option.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Rules JSON option; edited through existing rules editing, no new MCP surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Rules JSON option; no new Studio panel.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Mobile::pathWait* and GameState::pathSeq saved from save version 14 (written only for async games via minimumSaveVersion); save/load round trip tested.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "pathBudget bounds whole searches per tick; test checks at most 4 per tick with budget 4.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Integer, ordered CPU code; same on every platform. Checked on Linux x64.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Runs in the headless simulation (aiverse_tests).",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Opt-in rules key; documented with defaults.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux evidence in the handoff (aiverse_tests async_unit_paths, full suite 279655 checks 0 failed); Mac quick gate pending.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/game-format.md (EN, RU), docs/nav.md.",
+      "evidence": [
+        "docs/agent-handoffs/nav-mapgrid-scheduler.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No visible output.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-nav"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

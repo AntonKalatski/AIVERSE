@@ -1,0 +1,227 @@
+{
+  "schema": 1,
+  "id": "neural-inference",
+  "owner": "ecs",
+  "changed_paths": [
+    "docs/neural.md",
+    "docs/devlog/systems.json",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/live/entries.json",
+    "docs/agent-handoffs/neural-inference-initial.md",
+    "engine/neural/NeuralModel.h",
+    "engine/neural/OnnxReader.h",
+    "engine/neural/OnnxReader.cpp",
+    "engine/neural/NeuralOps.h",
+    "engine/neural/NeuralSession.h",
+    "engine/neural/NeuralSession.cpp",
+    "tests/neural/neural_tests.cpp",
+    "tools/neural/make_fixtures.py",
+    "CMakeLists.txt",
+    "docs/agent-handoffs/neural-inference-n1.md",
+    "tests/neural/fixtures/mlp_policy.onnx",
+    "tests/neural/fixtures/mlp_policy.ref",
+    "tests/neural/fixtures/cnn_pose.onnx",
+    "tests/neural/fixtures/cnn_pose.ref",
+    "tests/neural/fixtures/conv1d_vocoder.onnx",
+    "tests/neural/fixtures/conv1d_vocoder.ref",
+    "tests/neural/fixtures/attention_block.onnx",
+    "tests/neural/fixtures/attention_block.ref",
+    "tests/neural/fixtures/image_ops.onnx",
+    "tests/neural/fixtures/image_ops.ref",
+    "tests/neural/fixtures/reduce_pointwise.onnx",
+    "tests/neural/fixtures/reduce_pointwise.ref",
+    "tests/neural/fixtures/recurrent.onnx",
+    "tests/neural/fixtures/recurrent.ref",
+    "tests/neural/fixtures/legacy_fp16.onnx",
+    "tests/neural/fixtures/legacy_fp16.ref",
+    "engine/neural/GpuNeural.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "tests/render/compute_gpu_neural_fixture.h",
+    "tests/render/compute_gpu_fixture.h",
+    "docs/compute-gpu.md",
+    "docs/agent-handoffs/neural-inference-n2.md",
+    "engine/neural/NeuralQuant.h",
+    "tests/neural/fixtures/quant_policy.onnx",
+    "tests/neural/fixtures/quant_policy.ref",
+    "docs/agent-handoffs/neural-inference-n3.md",
+    "engine/neural/NeuralPolicy.h",
+    "engine/neural/NeuralPolicy.cpp",
+    "tests/neural/neural_policy_test.cpp",
+    "tools/neural/train_policy.py",
+    "tests/neural/fixtures/seek_policy.onnx",
+    "tests/neural/fixtures/seek_policy_q.onnx",
+    "docs/agent-handoffs/neural-inference-n4.md",
+    "engine/animation/director/NeuralLocomotionProvider.h",
+    "engine/animation/director/NeuralLocomotionProvider.cpp",
+    "engine/neural/NeuralImage.h",
+    "engine/neural/NeuralImage.cpp",
+    "engine/neural/NeuralDataset.h",
+    "engine/neural/NeuralDataset.cpp",
+    "tests/neural/neural_motion_test.cpp",
+    "tests/neural/neural_image_test.cpp",
+    "tools/neural/train_upscaler.py",
+    "tests/neural/fixtures/humanoid_locomotion.onnx",
+    "tests/neural/fixtures/humanoid_locomotion.onnx.json",
+    "tests/neural/fixtures/upscale_x2.onnx",
+    "tests/neural/fixtures/meadow_192x128.ppm",
+    "docs/agent-handoffs/neural-inference-n5.md",
+    "apps/editor/core/NeuralModelOps.cpp",
+    "apps/editor/core/NeuralModelOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "tests/neural_mcp.py",
+    "tools/mcp/audit_registry.py",
+    "apps/studio-web/src/panels/NeuralModelsPanel.tsx",
+    "apps/studio-web/src/panels/NeuralModelsPanel.css",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "skills/ai/aiverse-neural/SKILL.md",
+    "skills/catalog.json",
+    "tools/skills/catalog.py",
+    "tools/neural/capture_studio_panel.mjs",
+    "docs/devlog/entries/2026-12-13-ecs-synapse-neural.json",
+    "docs/agent-handoffs/neural-inference-n6.md"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "N1 CPU runtime done (ONNX reader, planner, ~100 operators, CPU reference). GPU twins (N2), integer path (N3), ECS policies (N4) pending.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n1.md"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "engine/neural/NeuralSession.h, OnnxReader.h (loadOnnx, saveOnnx, NeuralSession::create/input/run/output).",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n1.md"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "GPU twins: one thread per output element, inner reductions sequential (Tolerance 1e-4 + 1e-3|cpu|, measured 4.8e-7 on lavapipe / llvmpipe). No device timings yet; profiler integration and benchmarks in N6.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n2.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "CPU: Linux x64 PASS. Vulkan (lavapipe) and GLES 3.1 (llvmpipe) PASS. Metal, Android, web NOT RUN.",
+      "evidence": [
+        "docs/evidence/neural-inference-n2-vulkan.json",
+        "docs/evidence/neural-inference-n2-gles.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No third-party runtime; own protobuf decoder. onnx/onnxruntime are only used by tools/neural/make_fixtures.py to make fixtures.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n1.md"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "neural_tests (CPU vs onnxruntime) PASS; compute_gpu_vulkan and compute_gpu_gles neural fixtures PASS. Metal and device runs pending; integer path (N3) pending.",
+      "evidence": [
+        "docs/evidence/neural-inference-n2-cpu.json",
+        "docs/evidence/neural-inference-n2-vulkan.json",
+        "docs/evidence/neural-inference-n2-gles.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "N0 and N1 handoffs.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-initial.md",
+        "docs/agent-handoffs/neural-inference-n1.md",
+        "docs/agent-handoffs/neural-inference-n2.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "docs/neural.md: plan, operator table with CPU/GPU headers, stages N0-N7.",
+      "evidence": [
+        "docs/neural.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/neural-inference-n2-cpu.json",
+    "docs/evidence/neural-inference-n2-vulkan.json",
+    "docs/evidence/neural-inference-n2-gles.json",
+    "docs/evidence/neural-inference-n3-cpu.json",
+    "docs/evidence/neural-inference-n3-vulkan.json",
+    "docs/evidence/neural-inference-n3-gles.json",
+    "docs/evidence/neural-inference-n4-cpu.json",
+    "docs/evidence/neural-inference-n4-policy.json",
+    "docs/evidence/neural-inference-n5-motion.json",
+    "docs/evidence/neural-inference-n5-image.json",
+    "docs/evidence/neural-inference-n5-policy.json",
+    "docs/evidence/neural-inference-n6-mcp.json",
+    "docs/evidence/neural-inference-n6-studio-web.json"
+  ]
+}

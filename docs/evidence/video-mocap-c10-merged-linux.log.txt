@@ -1,0 +1,249 @@
+video_mocap_core: rms 0.0236 -> 0.0138 m, jitter 0.0455 -> 0.0090, rejected 16 filled 264 missing 42
+video_mocap_core: OK
+video_mocap_solve: Walk source rig: max joint error 0.0099 m, root 0.0018 m
+video_mocap_solve: Walk variant rig: max limb direction error 0.040 deg, knee plane 0.028 deg, foot 0.0000 m
+video_mocap_solve: TurnLeft source rig: max joint error 0.0099 m, root 0.0000 m
+video_mocap_solve: TurnLeft variant rig: max limb direction error 0.034 deg, knee plane 0.034 deg, foot 0.0000 m
+video_mocap_solve: noisy end to end: mean hand/foot error 0.0177 m, max 0.0982 m
+video_mocap_solve: OK
+video_mocap_feet: clean clip: 7 contact segments, slide 0.000 m/s
+video_mocap_feet: tilt 1.22 deg, contacts agree 98.4 %, 7 segments, slide 0.217 -> 0.000 m/s, penetration 0.0000 m
+video_mocap_feet: hip-centred root: travelled 3.578 m (truth 3.600), direction error 0.44 deg, slide 0.000 m/s
+video_mocap_feet: OK
+video_mocap_lift: side, exact lengths: MPJPE 0.0181 m, root error 0.2 % of distance, depth 6.00 m, mirror 0
+video_mocap_lift: angled, exact lengths: MPJPE 0.0364 m, root error 1.1 % of distance, depth 6.02 m, mirror 0
+video_mocap_lift: angled, template lengths, 1.5 px noise: MPJPE 0.1200 m, root error 11.8 % of distance, depth 5.47 m, mirror 0
+video_mocap_lift: angled, template lengths: MPJPE 0.0823 m, root error 9.7 % of distance, depth 5.50 m, mirror 0
+video_mocap_lift: OK
+video_mocap_face: landmarks68 mean abs error blinkL 0.016 blinkR 0.021 jaw 0.005 smile 0.002 brow 0.010, blink peak 1.00
+video_mocap_face: OK
+video_mocap_fingers: max finger bone direction error 0.040 deg
+video_mocap_fingers: OK
+video_mocap_estimate: SimCC whole 1.23 px, tracked 0.54 px, rotated 1.23 px; heatmap whole 3.40 px, tracked 0.73 px; MJPEG video 1.23 px
+video_mocap_estimate: OK
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+  video mocap cleanup: 162216 frames, loess 1.13e-05 m / 4.44e-03 px, bones 7.15e-07 m, lift scale rel 0.00e+00
+  video mocap solve: 240 frames x 53 bones x 3 root modes, body 3.55e-05 deg, fingers 4.42e-05 deg, hips 0.00e+00 m
+  video mocap face: 600 frames, channels 0.00e+00, smoothing 1.19e-07
+  video mocap feet: 300 frames, foot lock + knee IK 1.29e-06 m
+  video mocap pose image: 36 crops (4 rotations, RGB/BGR, edge boxes) tensor 0.00e+00; heatmap + SimCC decode 0.00e+00 px, scores equal
+VIDEO MOCAP GPU twins PASS
+  video mocap cleanup: 162216 frames, loess 1.13e-05 m / 4.44e-03 px, bones 7.15e-07 m, lift scale rel 0.00e+00
+  video mocap solve: 240 frames x 53 bones x 3 root modes, body 3.55e-05 deg, fingers 4.46e-05 deg, hips 0.00e+00 m
+  video mocap face: 600 frames, channels 0.00e+00, smoothing 1.19e-07
+  video mocap feet: 300 frames, foot lock + knee IK 1.29e-06 m
+  video mocap pose image: 36 crops (4 rotations, RGB/BGR, edge boxes) tensor 0.00e+00; heatmap + SimCC decode 0.00e+00 px, scores equal
+VIDEO MOCAP GPU twins PASS
+mocap ops: 90 frames; clean jitter 0.0158 -> 0.0048, filled 26; feet slide 0.4367 -> 0.0033 m/s, 6 contacts; lift depth 3.61 m; solve scale 0.999, missing ['Chest', 'LeftToes', 'RightToes']
+TAP version 13
+# Subtest: default tree has 4 nested stacks and exactly one copy of each default panel
+ok 1 - default tree has 4 nested stacks and exactly one copy of each default panel
+  ---
+  duration_ms: 1.799039
+  type: 'test'
+  ...
+# Subtest: maximized stack stays expanded when switching sibling tabs and releases on layout changes
+ok 2 - maximized stack stays expanded when switching sibling tabs and releases on layout changes
+  ---
+  duration_ms: 0.957394
+  type: 'test'
+  ...
+# Subtest: on-demand tools reopen in their registered home exactly once
+ok 3 - on-demand tools reopen in their registered home exactly once
+  ---
+  duration_ms: 3.859848
+  type: 'test'
+  ...
+# Subtest: move reorders within a tab stack
+ok 4 - move reorders within a tab stack
+  ---
+  duration_ms: 0.229104
+  type: 'test'
+  ...
+# Subtest: dragging panels across stacks retains identity
+ok 5 - dragging panels across stacks retains identity
+  ---
+  duration_ms: 0.152668
+  type: 'test'
+  ...
+# Subtest: closing and reopening recreates a panel only once
+ok 6 - closing and reopening recreates a panel only once
+  ---
+  duration_ms: 0.170329
+  type: 'test'
+  ...
+# Subtest: nested split adds a stack to left edge and preserves panels
+ok 7 - nested split adds a stack to left edge and preserves panels
+  ---
+  duration_ms: 0.32777
+  type: 'test'
+  ...
+# Subtest: window edge dock lifts a bottom tab into a full-height column
+ok 8 - window edge dock lifts a bottom tab into a full-height column
+  ---
+  duration_ms: 0.314761
+  type: 'test'
+  ...
+# Subtest: window edge dock refuses the only remaining tab
+ok 9 - window edge dock refuses the only remaining tab
+  ---
+  duration_ms: 0.248682
+  type: 'test'
+  ...
+# Subtest: sole tab can still dock onto another stack
+ok 10 - sole tab can still dock onto another stack
+  ---
+  duration_ms: 0.377271
+  type: 'test'
+  ...
+# Subtest: cannot split away sole tab from its own stack
+ok 11 - cannot split away sole tab from its own stack
+  ---
+  duration_ms: 0.260408
+  type: 'test'
+  ...
+# Subtest: split every direction and preserve first stack
+ok 12 - split every direction and preserve first stack
+  ---
+  duration_ms: 0.237203
+  type: 'test'
+  ...
+# Subtest: resize ratio clamps and ignores nonfinite
+ok 13 - resize ratio clamps and ignores nonfinite
+  ---
+  duration_ms: 0.142525
+  type: 'test'
+  ...
+# Subtest: activate tab does not create a ghost panel
+ok 14 - activate tab does not create a ghost panel
+  ---
+  duration_ms: 0.102047
+  type: 'test'
+  ...
+# Subtest: normalization guards malformed nodes, dup tabs and invalid ratios
+ok 15 - normalization guards malformed nodes, dup tabs and invalid ratios
+  ---
+  duration_ms: 0.177661
+  type: 'test'
+  ...
+# Subtest: migration from v2 preserves tabs and active
+ok 16 - migration from v2 preserves tabs and active
+  ---
+  duration_ms: 0.313776
+  type: 'test'
+  ...
+# Subtest: AI panel registry metadata matches every registered panel
+ok 17 - AI panel registry metadata matches every registered panel
+  ---
+  duration_ms: 0.178573
+  type: 'test'
+  ...
+# Subtest: moving a last tab prunes the source split and expands its neighbor
+ok 18 - moving a last tab prunes the source split and expands its neighbor
+  ---
+  duration_ms: 0.090192
+  type: 'test'
+  ...
+# Subtest: closing last right panels removes their obsolete split
+ok 19 - closing last right panels removes their obsolete split
+  ---
+  duration_ms: 1.354235
+  type: 'test'
+  ...
+# Subtest: reopening Inspector restores pruned right-hand dock
+ok 20 - reopening Inspector restores pruned right-hand dock
+  ---
+  duration_ms: 1.45235
+  type: 'test'
+  ...
+# Subtest: reopening Assets restores pruned bottom dock
+ok 21 - reopening Assets restores pruned bottom dock
+  ---
+  duration_ms: 0.228557
+  type: 'test'
+  ...
+# Subtest: when all tabs closed a single empty center stack allows reopening
+ok 22 - when all tabs closed a single empty center stack allows reopening
+  ---
+  duration_ms: 1.809211
+  type: 'test'
+  ...
+# Subtest: old saved empty leaves are compacted upon restoration
+ok 23 - old saved empty leaves are compacted upon restoration
+  ---
+  duration_ms: 0.368188
+  type: 'test'
+  ...
+# Subtest: Add Tab drops a closed panel into the stack that was clicked
+ok 24 - Add Tab drops a closed panel into the stack that was clicked
+  ---
+  duration_ms: 0.186719
+  type: 'test'
+  ...
+# Subtest: saved layouts with the old built-in Human Creator windows open the plugin windows
+ok 25 - saved layouts with the old built-in Human Creator windows open the plugin windows
+  ---
+  duration_ms: 0.163538
+  type: 'test'
+  ...
+# Subtest: character studio opens Creator with embedded preview in the central stack
+ok 26 - character studio opens Creator with embedded preview in the central stack
+  ---
+  duration_ms: 0.24097
+  type: 'test'
+  ...
+# Subtest: planted-flag strings become timeline ranges in seconds
+ok 27 - planted-flag strings become timeline ranges in seconds
+  ---
+  duration_ms: 1.167963
+  type: 'test'
+  ...
+# Subtest: lanes: feet from the engine, frames without a person and with few joints
+ok 28 - lanes: feet from the engine, frames without a person and with few joints
+  ---
+  duration_ms: 0.336017
+  type: 'test'
+  ...
+# Subtest: image captures map back onto the picture (Y up -> rows down); world fits the frames
+ok 29 - image captures map back onto the picture (Y up -> rows down); world fits the frames
+  ---
+  duration_ms: 1.835247
+  type: 'test'
+  ...
+# Subtest: skeleton bones, frame lookup, confidence bands, names
+ok 30 - skeleton bones, frame lookup, confidence bands, names
+  ---
+  duration_ms: 0.448878
+  type: 'test'
+  ...
+# Subtest: webcam recordings become raw-set image documents for mocap_import
+ok 31 - webcam recordings become raw-set image documents for mocap_import
+  ---
+  duration_ms: 0.236617
+  type: 'test'
+  ...
+# Subtest: video mocap panel is hidden until the host reports its operations
+ok 32 - video mocap panel is hidden until the host reports its operations
+  ---
+  duration_ms: 0.159286
+  type: 'test'
+  ...
+# Subtest: world view follows a subject that crosses several metres
+ok 33 - world view follows a subject that crosses several metres
+  ---
+  duration_ms: 0.157828
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 125.52073
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+234 entries, 0 errors

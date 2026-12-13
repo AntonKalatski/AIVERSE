@@ -19,7 +19,7 @@ The 18 cm fixed baseline retained identical temporal differences when only sun-s
 
 ## Reproduce
 
-From the checkout, generate the scene and run the asset verifier. Build aiverse_renderbench on KINGSTON. In the demo launcher environment, invoke the binary as follows with separate directory and report paths for each run.
+From the checkout, generate the scene and run the asset verifier. Build aiverse_renderbench on BUILD_VOLUME. In the demo launcher environment, invoke the binary as follows with separate directory and report paths for each run.
 
     aiverse_renderbench --scene scene/scene.json --profile hdr --camera 2 --freeze-time 0 --motion-yaw 0 --warmup 65 --samples 80 --sequence frames --output frames.json
 

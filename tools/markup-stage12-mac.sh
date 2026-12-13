@@ -47,7 +47,7 @@ cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_OSX_ARCHITECTURES="$(una
     -DAIVERSE_STUDIO_WEB_DIST="$web/dist"
 # These are the existing CMake targets; a missing target fails the run.
 tests=(session ui_coverage alpha_stats reactive_stats post_execution studio_capture
-       agent_journal fresh_recheck shortcut_input drawing_input agent_review history frame_delivery native_identity
+       agent_journal fresh_recheck shortcut_input drawing_input view agent_review history frame_delivery native_identity
        reviewed_draft object_authority object_outcome object_transaction refresh scene_capture
        edits redact clip perf repro)
 targets=(aiverse_client aiverse_studio aiversemcp aiverse_markup_opaque_metal aiverse_studio_scene_capture_generation_tests aiverse_studio_panel_input_tests)

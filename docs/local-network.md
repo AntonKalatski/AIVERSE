@@ -89,8 +89,8 @@ python3 tools/meta/local_match.py --db build/.temp/meta-local-20261112/meta.sqli
   --player-token-file build/.temp/meta-local-20261112/player-token.txt \
   --client-token-file build/.temp/meta-local-20261112/match-token.txt \
   --audience local-arena --slots 2 --ttl 900
-build/.temp/genre-checks-make/modules/fps/aiverse_fps_server \
-  --project examples/fps/arena --port 27100 --loopback \
+build/.temp/genre-checks-make/engine/actor/aiverse_actor_server \
+  --project examples/actor/arena --port 27100 --loopback \
   --admission-file build/.temp/meta-local-20261112/match-tickets.json --audience local-arena
 ```
 
@@ -108,7 +108,7 @@ This local trusted-files adapter is not distributed matchmaking or a public auth
 
 Verified with the real dedicated executable: profile ticket admission, acknowledged inputs,
 reconnection to the same slot and live revocation of an active connection. Reproduce with
-`tests/meta/local_match_listener.py --server <aiverse_fps_server> --probe <aiverse_session_native_probe>`.
+`tests/meta/local_match_listener.py --server <aiverse_actor_server> --probe <aiverse_session_native_probe>`.
 The issuer boundary tests are `python3 tests/meta/local_match.py`. Socket inspection
 confirmed both dedicated endpoints bind only 127.0.0.1 with `--loopback`.
 

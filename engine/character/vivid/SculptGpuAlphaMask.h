@@ -4,6 +4,7 @@
 // representable. Unknown/custom material graphs remain conservative opaque
 // zero-ID occluders; this never guesses texture alpha on the CPU.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "SculptGpuSceneOccluders.h"
 #include <array>
 #include <cmath>
@@ -99,7 +100,7 @@ void main() {
     outColor=v_id;
 }
 )GLSL";
-inline constexpr const char* kSculptGpuMaskMSL=R"MSL(
+inline constexpr const char* kSculptGpuMaskMSL=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct MaskInput {
@@ -141,7 +142,7 @@ fragment float4 fs_main(
     if(coverage<m.alpha.y)discard_fragment();
     return v.identifier;
 }
-)MSL";
+)MSL");
 
 inline gfx::ShaderDesc sculptGpuMaskShaderDesc() noexcept {
     gfx::ShaderDesc desc;

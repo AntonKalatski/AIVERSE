@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_session$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-nesting-39a838109.log.txt",
-  "sha256": "35945938654c4e062010c132f96232042855aaf317a7102600b4cba6427a6bc0"
+  "sha256": "8c17e430d2c8460b918a0528f118964eda636ae1480c81963f860b220f728145"
 }

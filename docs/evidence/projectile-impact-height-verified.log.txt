@@ -27,8 +27,8 @@ ok 3 - projectile impact height is editable on a new type, including zero
 # todo 0
 # duration_ms 115.932834
 PASS studio.rulesSet 0.5 -> 1.25; undo, redo, reopen and read 1.25
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/projectile-197-mac
-Test project /Volumes/KINGSTON/AIVERSE-builds/projectile-197-mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/projectile-197-mac
+Test project $BUILD_VOLUME/AIVERSE-builds/projectile-197-mac
     Start 26: aiverse_deferred_loading_tests
 1/1 Test #26: aiverse_deferred_loading_tests ...   Passed   34.42 sec
 

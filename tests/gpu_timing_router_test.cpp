@@ -1,6 +1,8 @@
 // RHI GPU timing router: deterministic tests with a fake tagged backend.
 // No graphics device, GPU driver, network, or TerraWeave world is required.
 #include "engine/gfx/GpuTimingRouter.h"
+#include "engine/render/SunVsmResidentCostPolicy.h"
+#include "tests/AlwaysCheck.h"
 #include <cassert>
 #include <cstdint>
 #include <utility>
@@ -167,9 +169,62 @@ void testMailboxOverflowAndDeviceIsolation() {
     assert(other[0].milliseconds==5.0);
     assert(router.take(a).empty());
 }
+void testResidentCostPolicy(){
+    using namespace aiverse::render;
+    using M=SunVsmCostMode;
+    const auto fill=[](uint64_t workload,uint64_t serial,uint64_t start,double coarseGpu,bool valid=true){
+        SunVsmCostWindow w(workload,serial);
+        for(size_t n=0;n<SunVsmCostWindow::kSamples;++n){
+            SunVsmCostSample exact{workload,start+n,M::Exact,2,4,100,10,true,true,true,true,true};
+            SunVsmCostSample coarse{workload,start+n,M::CoarseDirectional,2,coarseGpu,50,12,true,true,true,true,valid};
+            AIVERSE_TEST_CHECK(w.add(exact));
+            AIVERSE_TEST_CHECK(!w.add(exact)); // duplicate frame
+            AIVERSE_TEST_CHECK(w.add(coarse)==valid);
+        }
+        return w;
+    };
+    SunVsmCostPolicy policy;
+    auto first=fill(1,1,1,2.5);
+    AIVERSE_TEST_CHECK(policy.evaluate(first,false,8)==M::Exact);
+    AIVERSE_TEST_CHECK(policy.evaluate(first,true,8)==M::Exact);
+    AIVERSE_TEST_CHECK(policy.evaluate(first,true,8)==M::Exact);
+    auto overlap=fill(1,2,2,2.5);
+    AIVERSE_TEST_CHECK(policy.evaluate(overlap,true,9)==M::Exact);
+    auto second=fill(1,2,9,2.5);
+    AIVERSE_TEST_CHECK(policy.evaluate(second,true,16)==M::Exact);
+    auto third=fill(1,3,17,2.5);
+    AIVERSE_TEST_CHECK(policy.evaluate(third,true,24)==M::CoarseDirectional);
+    // Two windows hold the new mode, then three independent windows
+    // with an actually faster exact lane are required to switch back.
+    for(uint64_t i=4;i<=7;++i){
+        auto w=fill(1,i,(i-1)*8+1,6);
+        // Coarse is slower here, but exact CPU is unchanged and GPU faster.
+        AIVERSE_TEST_CHECK(policy.evaluate(w,true,i*8)==M::CoarseDirectional);
+    }
+    auto eighth=fill(1,8,57,6);
+    AIVERSE_TEST_CHECK(policy.evaluate(eighth,true,64)==M::Exact);
+    // New workload or stale samples cannot authorize coarse.
+    auto other=fill(2,1,65,2.5);
+    AIVERSE_TEST_CHECK(policy.evaluate(other,true,72)==M::Exact);
+    AIVERSE_TEST_CHECK(policy.evaluate(other,true,400)==M::Exact);
+    auto refused=fill(2,2,73,2.5,false);
+    AIVERSE_TEST_CHECK(!refused.summary(M::CoarseDirectional).ready);
+    AIVERSE_TEST_CHECK(policy.evaluate(refused,true,80)==M::Exact);
+    SunVsmCostWindow invalid(3,1);
+    SunVsmCostSample s{3,1,M::Exact,2,4,100,10,true,true,true,true,true};
+    auto bad=s;bad.gpuMs=0;AIVERSE_TEST_CHECK(!invalid.add(bad));
+    bad=s;bad.workload=4;AIVERSE_TEST_CHECK(!invalid.add(bad));
+    bad=s;bad.mode=static_cast<M>(5);AIVERSE_TEST_CHECK(!invalid.add(bad));
+    bad=s;bad.clean=false;AIVERSE_TEST_CHECK(!invalid.add(bad));
+    bad=s;bad.matched=false;AIVERSE_TEST_CHECK(!invalid.add(bad));
+    bad=s;bad.gpuValid=false;AIVERSE_TEST_CHECK(!invalid.add(bad));
+    AIVERSE_TEST_CHECK(invalid.add(s));
+    AIVERSE_TEST_CHECK(!invalid.summary(M::Exact).ready);
+}
 } // namespace
 
 int main() {
+    testResidentCostPolicy();
     testInterleavedSubscribersAndOriginalTags();
     testCancellationUnsubscribeAndLateCompletion();
     testBackendRejectionAndBusyGpu();

@@ -2,12 +2,12 @@
   "sha": "d050984baf6d47c6d143a00585cff659c72aeb55",
   "argv": [
     "env",
-    "TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/tmp",
+    "TMPDIR=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/tmp",
     "AIVERSE_COMPARE_FOREST_CONTOURS=1",
-    "AIVERSE_TERRAWEAVE_FOREST_CAPTURE=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/final",
+    "AIVERSE_TERRAWEAVE_FOREST_CAPTURE=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/final",
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac",
     "-R",
     "^terraweave_(model|metal_forest)$",
     "--repeat",
@@ -16,5 +16,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/terraweave-contour-m3-ultra.log.txt",
-  "sha256": "02b1758cf59bde7f2a9f46daea7bae51cff858fe799767eef946373c1bd57128"
+  "sha256": "4bd9fa1dd16d6d99183eb5f06ed2034f7507e3ade8b60a3718caa697c288a947"
 }

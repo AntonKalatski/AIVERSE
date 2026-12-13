@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "engine-tiers-voice-fluid",
+  "owner": "build",
+  "changed_paths": [
+    "engine/compute/GpuFixedPoint.h",
+    "engine/spatial/GpuFixedPoint.h",
+    "engine/compute/GpuReal.h",
+    "tools/layers/engine_tiers.json",
+    "docs/agents/feature-policy.json",
+    "docs/features/engine-tiers-voice-fluid.json",
+    "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/voice assigned to the host tier, engine/fluid to presentation; GpuFixedPoint.h (GLSL string, no includes) moved to engine/compute, engine/spatial/GpuFixedPoint.h forwards to it.",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Removes the device -> simulation-core include engine/compute/GpuReal.h -> engine/spatial/GpuFixedPoint.h; tiers follow each folder's includes (voice uses net; fluid uses render/world).",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Header-only change checked with g++ -std=c++20 -Wall -Wextra -Werror -fsyntax-only on Linux; other platforms run in main CI.",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build/layer fix; simulation unchanged.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "python3 tools/layers/check_layers.py: layers OK, 72 inversions (debt 72); before: two tier problems and one new inversion (73).",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Cause and checks recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/engine-tiers-voice-fluid-2026-12-13.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

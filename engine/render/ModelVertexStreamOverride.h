@@ -1,5 +1,5 @@
 // Render-side compatibility gate for opt-in compute-generated ModelVertex
-// streams (e.g. VIVID). No dependency on character animation or any genre.
+// streams (e.g. VIVID). No dependency on character animation or any game.
 #pragma once
 
 #include "Model.h"

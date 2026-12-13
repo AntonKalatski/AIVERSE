@@ -54,6 +54,9 @@ void ensurePacks(const PackOpener& open);
 bool mountPackWith(const PackOpener& open, const std::string& path);
 // Queues the download of the pack chunk holding `rel`, if it isn't here yet.
 void requestChunkFor(const std::string& rel);
+// The content overlay's answer for `rel` (player mods); false when there is no overlay, it does not provide the file,
+// or the file belongs to a protected build's own encrypted pack. Call after ensurePacks.
+bool overlayRead(const std::string& rel, std::string& out, const ContentBaseReader& base);
 // Once per frame on the game thread: delivers plugin replies/events, tells plugins the game is ready.
 void pluginFrame();
 // Per-platform on-screen keyboard (PlatformCommon.cpp has the no-op for desktops).

@@ -32,7 +32,7 @@ current main recheck, squash integration, push and remote SHA verification; only
 then close resolved issues and publish/update applicable site records. Document
 unsupported platforms explicitly. No automated Actions cleanup/schedule is in scope.
 
-Build log: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/issues-final-671cea51f-build.log.
+Build log: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/issues-final-671cea51f-build.log.
 The running unified-exec handle at this stage is 80539; re-poll it before starting
 another build. A slow or quiet log does not establish process termination.
 
@@ -51,14 +51,14 @@ its log was the stale exact member-pointer signature in
 The API test now checks the renderer-aware signature and retains a compile-time
 check that the original five-argument LDR invocation is valid.
 `git diff --check` passed; build and runtime tests remain pending.
-Next: resume the same KINGSTON build cache, then run the quick gate.
+Next: resume the same BUILD_VOLUME build cache, then run the quick gate.
 
 ## API regression verification
 
 At tree `2f7a16276`, `./run-tests.sh --quick --no-build --build-dir
-/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
 --filter '^(camera_sprite_vfx_prepared_api|view_portrait_appearance_api)$'`
-passed 2/2 tests. Report: `/Volumes/KINGSTON/AIVERSE-builds/
+passed 2/2 tests. Report: `$BUILD_VOLUME/AIVERSE-builds/
 codex-issue223-minimap-atlas-quick/test-reports/20261127-085438-71582/summary.txt`.
 This establishes only native API compilation, not visual or runtime acceptance.
 The full incremental build remains live under handle 75542; log
@@ -68,7 +68,7 @@ The full incremental build remains live under handle 75542; log
 
 Build handle 75542 finished with exit 0: all targets, including AiverseGame,
 AiverseEditor and aiverse_tests, compiled and linked. Log:
-`/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/issues-final-2cd2d9ee6-build.log`.
+`$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/issues-final-2cd2d9ee6-build.log`.
 Source is 2cd2d9ee6 plus documentation-only commits through 8ea1b7a06.
 Warnings are not zero: unchanged ModelShaders.h reports an overlength string;
 the preceding build log also has a new Batch initializer warning in ParticleSystem.cpp
@@ -76,10 +76,10 @@ that still needs correction. No runtime or visual acceptance follows from compil
 
 CTest inventory verified 551 registered tests with no missing executables.
 `./run-tests.sh --quick --no-build --build-dir
-/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick` started
+$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick` started
 on tree 8ea1b7a06 after test binaries were built, while the editor finished.
 Handle 50170 is still active; do not restart without checking it. Report directory:
-`/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-092323-99352`.
+`$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/test-reports/20261127-092323-99352`.
 Runner log: `issues-final-8ea1b7a06-tests.log` in the build directory.
 The quick gate has not completed; no full-test-pass claim yet.
 
@@ -88,7 +88,7 @@ The quick gate has not completed; no full-test-pass claim yet.
 On the unchanged compiled source (2cd2d9ee6; current docs tree 5b9c8b96b),
 ran `aiverse_material_technique_frame /private/tmp/aiverse-issue223/demos/material-techniques`
 with `AIVERSE_BACKGROUND=1` and `AIVERSE_MATERIAL_TECHNIQUE_CAPTURE` set to
-`/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/captures/material-techniques`.
+`$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/captures/material-techniques`.
 Exit 0; near/far/inspection each had 7716 selected-material pixels; 0 pipeline failures.
 Ran `aiverse_model_triplanar_frame` with `AIVERSE_BACKGROUND=1` and
 `AIVERSE_TRIPLANAR_CAPTURE` set to the sibling `captures/triplanar` directory.
@@ -136,11 +136,11 @@ No warnings/errors in this incremental build. Direct aiverse_tests filters:
 (123 checks), `particle_blend_space_roundtrip_and_trail_override` PASS.
 All three exited 0 (handle 45951); logs `fix-<filter>.log` in the build directory.
 `./run-tests.sh --quick --no-build --build-dir
-/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick
+$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick
 --filter '^world_processes_gamecore_native_test$'` passed (1/1 CTest),
 including existing v12/legacy-v11 edited-planet compatibility.
 Report: `test-reports/20261127-094721-16998`, runner log
-`fix-planet-compatibility.log`; all paths relative to the same KINGSTON build.
+`fix-planet-compatibility.log`; all paths relative to the same BUILD_VOLUME build.
 No live process remains from these checks. This does not replace the pending
 full integrated quick gate or additive GPU acceptance.
 
@@ -154,7 +154,7 @@ Expected blend arithmetic is computed independently from the render implementati
 Optional AIVERSE_ADDITIVE_CAPTURE writes PNGs; the test runs without requiring
 that environment (no opt-in skip). Registration sets background mode.
 Native compile and runtime NOT RUN yet. Next: build only the new target in the
-existing KINGSTON cache, run it with captures, inspect failures and pixels.
+existing BUILD_VOLUME cache, run it with captures, inspect failures and pixels.
 
 ## Additive GPU first run — depth defect
 
@@ -212,7 +212,7 @@ No process remains live. Other host/UI and backend acceptance remains pending.
 At branch tree 697733390, refreshed origin/main from GitHub: still
 fde390cac79d98fe7a643043984fb11d7c966b14. Re-read issue requirements
 #210, #212–215 and #217 directly from GitHub; all remain open.
-Executed existing rebuilt aiverse_tests binary from the KINGSTON cache
+Executed existing rebuilt aiverse_tests binary from the BUILD_VOLUME cache
 (source correction b7ee98358; later changes only affect the separate GPU fixture
 and display shader) against eight filters. All exited 0:
 
@@ -227,7 +227,7 @@ and display shader) against eight filters. All exited 0:
 | map_projection_crop | 11 |
 | portrait_options | 6 |
 
-Logs: /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/acceptance-<filter>.log.
+Logs: $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/acceptance-<filter>.log.
 These 88 assertions validate shared/native behavior only. They do not prove
 client hotkey dispatch, touch targeting, command card layout, rendered portrait
 or packaged minimap acceptance. No issue closed and no integrated-gate pass.
@@ -252,7 +252,7 @@ Corrected source 7e69a4ef2 / tested tree 315fbbb32: cached aiverse_tests
 build completed exit 0 (handle 52839), log attack-acceptance-corrected-build.log.
 The new precise_windup_subtick_recovery_and_cancellation filter reports
 33 checks, 0 failures, [ OK ]. Log attack-acceptance-subtick.log in the same
-KINGSTON build directory. This proves multiple releases inside a tick,
+BUILD_VOLUME build directory. This proves multiple releases inside a tick,
 concurrent cooldown/recovery arithmetic, range cancellation event/no release,
 and a fresh full windup on reacquisition. No new shared source correction was
 needed. Final integrated quick gate is still pending.
@@ -265,7 +265,7 @@ GameClient::event, inspect simulation commands and capture real Metal output.
 
 ## Real hosted client input acceptance
 
-Source 83c2a4e58f48322d47ee6714a720826c6a6d9f1f adds tests/render/client_controls_frame.cpp, a macOS CTest target and demos/client-command-controls. Uses actual GameClient, native key/pointer input, stock HUD and RmlUi inspection. Exercises F6 shortcut/key label, Move mouse order, public view.select into armed structure card and pause Quit; optional Metal captures. No production test switches or private access. Build/runtime NOT RUN yet. Next: build aiverse_client_controls_frame in existing KINGSTON cache, run with capture directory and inspect results.
+Source 83c2a4e58f48322d47ee6714a720826c6a6d9f1f adds tests/render/client_controls_frame.cpp, a macOS CTest target and demos/client-command-controls. Uses actual GameClient, native key/pointer input, stock HUD and RmlUi inspection. Exercises F6 shortcut/key label, Move mouse order, public view.select into armed structure card and pause Quit; optional Metal captures. No production test switches or private access. Build/runtime NOT RUN yet. Next: build aiverse_client_controls_frame in existing BUILD_VOLUME cache, run with capture directory and inspect results.
 
 First real client run at source 83c2a4e58 reached pause Quit but failed its host-quit assertion; process exit was misleadingly zero because AppKit terminates after shutdown. Captures scout/move/tower/pause exist; pause inspected. Fixture query included hidden documents, allowing main-menu Quit to shadow visible pause Quit. Correction 184e9a868ef7d6b3d016ccb443a070a1c6836a64 skips hidden documents and explicitly exits 1 on failure during shutdown. No production bug claimed from this fixture failure. Focused initial build required CMake regeneration for newly added target, then passed. Next rebuild/run corrected fixture.
 
@@ -276,7 +276,7 @@ Source a23e90b4ea239d92584af7794dc755f0843332b3 completes fixture visibility fil
 Source a23e90b4e / tested tree ce7a7a1e3: cached target build and direct
 client_controls_frame run passed (handle 7178 exit 0), explicit PASS marker,
 0 Metal pipeline failures (73 pipelines). Logs client-controls-build4.log and
-client-controls-run2.log under the KINGSTON build. Four captures retained in
+client-controls-run2.log under the BUILD_VOLUME build. Four captures retained in
 docs/evidence/issues-client-controls-metal-20261127 with scope/result.json.
 First run scout/move/tower/pause were visually inspected; corrected run pause
 was re-inspected. F6/key label, M target mode, actual mouse movement,
@@ -315,14 +315,14 @@ Windows #206, manifests/publishing and final integrated gate before squash/push.
 
 ## Portrait real-client acceptance data
 
-Source 5b72690ba enables HUD portraits in shared controls demo: orange animated Idle diamond / owner background for scout, green static diamond / authored RGBA background for tower, distinct from both world models. Uses existing binary at 530764e8e; data-only stage needs no C++ rebuild. Capture NOT RUN. Next run full client scenario, inspect portraits across source switch, then missing/empty-source fallback using isolated project copies on KINGSTON.
+Source 5b72690ba enables HUD portraits in shared controls demo: orange animated Idle diamond / owner background for scout, green static diamond / authored RGBA background for tower, distinct from both world models. Uses existing binary at 530764e8e; data-only stage needs no C++ rebuild. Capture NOT RUN. Next run full client scenario, inspect portraits across source switch, then missing/empty-source fallback using isolated project copies on BUILD_VOLUME.
 
 ## Portrait real-client acceptance passed
 
 Source 5b72690ba / tested tree 9737d664f, existing binary source 530764e8e:
 three actual Metal client runs passed (handles 76523, 94321, 41436 all exit 0).
 Logs portrait-controls-run.log, portrait-fallback-run.log,
-portrait-defaults-run.log under the same KINGSTON cache. 0 pipeline failures
+portrait-defaults-run.log under the same BUILD_VOLUME cache. 0 pipeline failures
 in all runs. Missing-file case reports the expected absent asset once and
 renders the world model. Empty source resets inherited model. Seven captures
 inspected and retained in docs/evidence/issues-portrait-metal-20261127, along
@@ -338,7 +338,7 @@ projectile visual checks, Windows #206, final gate/manifests/publishing/integrat
 
 ## Minimap runtime acceptance data
 
-Source d3a60f824c6be1fdd893f4d3713d6f91a8eec484 adds deterministic RGBA gradient to ordinary ui path, authored bounds [4,2,20,14], rectangle camera frame and hidden tower types to existing real-client demo. Both minimap manifests updated first. Capture/pack NOT RUN. Next run loose client, pack via existing aiversebuild --estimate with KINGSTON output, run packed-only project and compare minimap pixels.
+Source d3a60f824c6be1fdd893f4d3713d6f91a8eec484 adds deterministic RGBA gradient to ordinary ui path, authored bounds [4,2,20,14], rectangle camera frame and hidden tower types to existing real-client demo. Both minimap manifests updated first. Capture/pack NOT RUN. Next run loose client, pack via existing aiversebuild --estimate with BUILD_VOLUME output, run packed-only project and compare minimap pixels.
 
 Loose minimap run passed behavior (33026 exit 0), but capture found full-grid HUD aspect stretching cropped texture. Source 65d8137fcadd2e5fa6fc7f7d85390c323849f137 derives shared panel aspect from actual minimap dimensions, including planet textures. Added ordinary shortcut image so atlas UI group has two distinct resources; first pack legitimately excluded lone minimap image. First pack completed (94358 exit 0), no atlas-only claim. Next cached client fixture rebuild, rebuild pack and rerun loose/packed with AIVERSE_CAM=12,8,14 to expose rectangular camera footprint.
 
@@ -384,9 +384,9 @@ Stage cab370dd2a1f7b8a8b60e0bc1e4d88d1058d9717 adds 12 previously uncovered path
 
 Evidence commit 93f6acd1fe6c274ca12a6e67f57f4109e6dc25ec. Full all-target build from f3569b289 passed (6249 exit 0). Full quick gate on d88e869011662ae5621a0338d5da3b77461e18cc passed (80212 exit 0): 548 passed, 5 skipped, 0 failures of 553. aiverse_tests 1036.72s; additive_blend_frame 5.47s and client_controls_frame 15.89s passed. Total 1616.50s. Skips: material_technique_frame, model_triplanar_frame, prisma_compositor_metal, quake3_bsp_frame, lens_metal_frame. Report docs/evidence/issues-final-mac-quick-20261127.json includes exact argv/SHA/log digest.
 
-Current client imported-model captures passed: straight, arc (120 frames), ricochet and timed split (210 frames), all inspected, 0 pipeline failures. Retained custom-* data in projectile evidence directory. MCP verified new portrait/minimap/audio/FX field roundtrips. material_set rejected additive alpha, confirming unfinished authoring validation. Prepared /private/tmp/aiverse-additive-authoring.patch (6 files) is NOT applied yet. Its Studio frontend subset passed 11 material tests, TypeScript and Vite in isolated KINGSTON studio-source/apps/studio-web; native StudioMaterialValidation test passed in that staging tree. Initial Vite failure was staging-relative branding path, fixed by retaining apps/engine layout.
+Current client imported-model captures passed: straight, arc (120 frames), ricochet and timed split (210 frames), all inspected, 0 pipeline failures. Retained custom-* data in projectile evidence directory. MCP verified new portrait/minimap/audio/FX field roundtrips. material_set rejected additive alpha, confirming unfinished authoring validation. Prepared /private/tmp/aiverse-additive-authoring.patch (6 files) is NOT applied yet. Its Studio frontend subset passed 11 material tests, TypeScript and Vite in isolated BUILD_VOLUME studio-source/apps/studio-web; native StudioMaterialValidation test passed in that staging tree. Initial Vite failure was staging-relative branding path, fixed by retaining apps/engine layout.
 
-Current native cache has AIVERSE_BUILD_STUDIO_HTML5=OFF; this gate does NOT prove Studio runtime. Enable it after applying the patch, with AIVERSE_STUDIO_WEB_DIST pointing to KINGSTON studio-source/apps/studio-web/dist; preserve other cache settings. Emscripten 7.0.1 installed in this task's toolchains/emsdk on KINGSTON; web-controls build handle 7239 is running, source d88e86901 (no relevant source changes). Mac gate terminal, SDK install terminal.
+Current native cache has AIVERSE_BUILD_STUDIO_HTML5=OFF; this gate does NOT prove Studio runtime. Enable it after applying the patch, with AIVERSE_STUDIO_WEB_DIST pointing to BUILD_VOLUME studio-source/apps/studio-web/dist; preserve other cache settings. Emscripten 7.0.1 installed in this task's toolchains/emsdk on BUILD_VOLUME; web-controls build handle 7239 is running, source d88e86901 (no relevant source changes). Mac gate terminal, SDK install terminal.
 
 Remote branch pushed and verified at d88e86901, PR225 title/body updated, still draft. Only Pages workflow active; no CI enabled. #206 still lacks Windows evidence. Next apply prepared authoring patch after manifest/roadmap update, append prepared /private/tmp/aiverse-game-format-ru-additions.md, build/test actual Studio and authoring ops, finish web demos and delivery records before final integration.
 
@@ -394,7 +394,7 @@ Additive authoring source 10270e8728ff899d2aa814b96b2832cc40e76c86 applied; see 
 
 Russian documentation stage e63fb4cb56a5afe979facc7d6ad153b37226851a: docs/ru/game-format.md now documents precise windup/recovery, ordered selection voices, shortcut hotkeys, atlas background loading, minimap visibility/bounds and portrait source/background. Reviewed against English changes; git diff --check passed. Site validation/publication still pending. No code changes. Next native Studio build and authoring roundtrip; web build 7239 still running.
 
-Web portability correction e77e8e1ad2be29cfdf1abc876efe26c95b51d4d0: Emscripten 7.0.1 build handle 7239 failed at engine/world/TriangleCollision.cpp:22 because std::abs lacked its explicit cstdlib include. Added only that include, algorithm/API unchanged; client-command-controls manifest covers this web integration dependency. git diff --check passed. Web build NOT yet rerun after fix. Studio CMake configure 50090 exited 0 with HTML5 enabled and KINGSTON bundle; native build not started, waiting for web compilation to expose remaining source issues before rebuilding. Next resume web via existing output/cache.
+Web portability correction e77e8e1ad2be29cfdf1abc876efe26c95b51d4d0: Emscripten 7.0.1 build handle 7239 failed at engine/world/TriangleCollision.cpp:22 because std::abs lacked its explicit cstdlib include. Added only that include, algorithm/API unchanged; client-command-controls manifest covers this web integration dependency. git diff --check passed. Web build NOT yet rerun after fix. Studio CMake configure 50090 exited 0 with HTML5 enabled and BUILD_VOLUME bundle; native build not started, waiting for web compilation to expose remaining source issues before rebuilding. Next resume web via existing output/cache.
 
 ## Shared atlas verification reconciled
 
@@ -402,11 +402,11 @@ Manifest stage e4b493c02107db798628f12c49e699d7dfca61e2 updates only docs/featur
 
 ## Additive material MCP acceptance
 
-Evidence stage 161ec6493e8c58a54107b553f022439d8196a5b2. Native aiversemcp rebuilt from 4d6f08f19 with actual MaterialOps fix. Isolated KINGSTON project, two independent stdio server processes: material_set/get for additive and additive-unweighted passed; after restart/open_game both values retained; unsupported alpha rejected and materials.json byte-identical. Handle23981 exit0. Exact returned/persisted material values retained in docs/evidence/issues-mcp-authoring-20261127/material-after.json. Initial report writer wrongly expected material names at JSON root (KeyError); corrected to the existing materials wrapper, no product change. Registry audit and native Studio runtime remain pending; MCP dimension stays not_run until complete. Builds9692 and25810 still live (StudioScene/client web respectively). Next finish these same builds without restarting, run actual Studio validation/UI and browser demo, then final gate.
+Evidence stage 161ec6493e8c58a54107b553f022439d8196a5b2. Native aiversemcp rebuilt from 4d6f08f19 with actual MaterialOps fix. Isolated BUILD_VOLUME project, two independent stdio server processes: material_set/get for additive and additive-unweighted passed; after restart/open_game both values retained; unsupported alpha rejected and materials.json byte-identical. Handle23981 exit0. Exact returned/persisted material values retained in docs/evidence/issues-mcp-authoring-20261127/material-after.json. Initial report writer wrongly expected material names at JSON root (KeyError); corrected to the existing materials wrapper, no product change. Registry audit and native Studio runtime remain pending; MCP dimension stays not_run until complete. Builds9692 and25810 still live (StudioScene/client web respectively). Next finish these same builds without restarting, run actual Studio validation/UI and browser demo, then final gate.
 
 ## Native Studio authoring acceptance
 
-Evidence commit 313dd710175dc1442e18e698f0a85e0f17cfe336. Native build9692 exited0: MCP, Studio and material validation target built from source4d6f08f19 in existing KINGSTON cache. `bash run-tests.sh --quick --no-build --filter 'studio_material_(validation|schema)' --build-dir <KINGSTON task cache>` at d569f6c6c: 2 CTests passed,0failed; report20261127-112244-77762. MCP registry audit95150 exit0:448 tools,18 required families, material_get/material_set registered.
+Evidence commit 313dd710175dc1442e18e698f0a85e0f17cfe336. Native build9692 exited0: MCP, Studio and material validation target built from source4d6f08f19 in existing BUILD_VOLUME cache. `bash run-tests.sh --quick --no-build --filter 'studio_material_(validation|schema)' --build-dir <BUILD_VOLUME task cache>` at d569f6c6c: 2 CTests passed,0failed; report20261127-112244-77762. MCP registry audit95150 exit0:448 tools,18 required families, material_get/material_set registered.
 
 Launched native Studio (82772) with bundled production frontend. Opened isolated issues-mcp-authoring project through native dialog; Materials issue219_0 switched weighted->unweighted->weighted, each Apply & save and Reload retained correct value. Two actual screenshots and test summary retained in docs/evidence/issues-studio-materials-20261127. Disk materials.json agrees. Existing UI explicitly excludes MapDoc Undo for library edits; no unsupported undo claim. These checks do not prove Windows issue206. Native UI remains open on isolated fixture, no runtime game running. Web build25810 remains live in Emscripten link/system-library generation. Next finish web and browser acceptance, delivery manifests/site, final all-target gate on final source, squash integration.
 
@@ -418,7 +418,7 @@ Stage db7273227c1f499b0fee866b384dbe103df6c167 adds docs/devlog/entries/2026-11-
 
 Stage ff9c3ecf56a7df8aa67fba3e460e878bd0ab0a32. Web build25810 completed exit0, 18.8MB, Emscripten7.0.1, runtime source4d6f08f19. Served via local http.server86101 at127.0.0.1:8765; browser exercised F6 selection, M+pointer movement, F7 view.select tower, alternate animated/static portraits/backgrounds, packed atlas minimap and hidden tower markers, structure Attack/Stop/passive/Sell, Escape pause. Actual screenshots and console retained in docs/evidence/issues-client-controls-web-20261127. Only console stderr entry is normal pack-mounted message (54files), not a runtime error. Quit clicked; frozen last paused frame alone does not prove browser host termination. No audio acceptance (audio off).
 
-site/manifest.json pins every verified output digest. Copy for publication: KINGSTON task cache/site-demos/client-command-controls; pass --demo-root <cache>/site-demos to first publish. RU/EN entry prepared at docs/devlog/entries/2026-11-27-gameplay-client-controls.json, status in-progress until main. Site check:74entries,0errors. No main merge/publication/issue closure. Browser activity completed; temporary tab may auto-close. HTTPserver86101 remains running, Studio82772 remains open on isolated fixture. Next complete remaining render/projectile/audio demo applicability and manifest integration evidence, final current all-target Mac gate, then squash/push/publish.
+site/manifest.json pins every verified output digest. Copy for publication: BUILD_VOLUME task cache/site-demos/client-command-controls; pass --demo-root <cache>/site-demos to first publish. RU/EN entry prepared at docs/devlog/entries/2026-11-27-gameplay-client-controls.json, status in-progress until main. Site check:74entries,0errors. No main merge/publication/issue closure. Browser activity completed; temporary tab may auto-close. HTTPserver86101 remains running, Studio82772 remains open on isolated fixture. Next complete remaining render/projectile/audio demo applicability and manifest integration evidence, final current all-target Mac gate, then squash/push/publish.
 
 ## Local selection delivery review
 
@@ -434,17 +434,17 @@ Evidence stage e20b79e5fe0f7210794dfdc159df0e78e6cdc7c9. Isolated 257-scout scen
 
 ## Interrupted Studio-enabled Mac gate
 
-Evidence stage 840a6a10ac6946ea14d85edd69311797f15c7d43 retains docs/evidence/issues-studio-mac-quick-20261127.json and .log.txt. Native all-target build66238 completed exit0. Quick gate23892 on d1871901bcefaf7bfb314a255dd883bc217303ce exited1 after441.87s: 592 tests, 3 failures and 5 opt-in skips. During this run KINGSTON became inaccessible with Input/output errors: aiverse_tests ended Bus error, client_controls_frame and additive_blend_frame could not start; report writes also failed. This is a FAILED gate, not acceptance. Studio-specific tests completed before the disk event, but do not substitute for the full gate. Web segments build91116 also exited1 during configuration; no successful segments Web build is claimed.
+Evidence stage 840a6a10ac6946ea14d85edd69311797f15c7d43 retains docs/evidence/issues-studio-mac-quick-20261127.json and .log.txt. Native all-target build66238 completed exit0. Quick gate23892 on d1871901bcefaf7bfb314a255dd883bc217303ce exited1 after441.87s: 592 tests, 3 failures and 5 opt-in skips. During this run BUILD_VOLUME became inaccessible with Input/output errors: aiverse_tests ended Bus error, client_controls_frame and additive_blend_frame could not start; report writes also failed. This is a FAILED gate, not acceptance. Studio-specific tests completed before the disk event, but do not substitute for the full gate. Web segments build91116 also exited1 during configuration; no successful segments Web build is claimed.
 
-On continuation KINGSTON paths are readable again; mount recovery alone does not establish sustained reliability. Preserve existing caches and verify write/read before resuming. Prepared projectile documentation and audio/controls recipe patches in /private/tmp remain unapplied; four-scene project /private/tmp/aiverse-projectile-segments remains outside the repository. Finish remaining source/docs/demo work before rerunning the final gate. No merge or issue closure.
+On continuation BUILD_VOLUME paths are readable again; mount recovery alone does not establish sustained reliability. Preserve existing caches and verify write/read before resuming. Prepared projectile documentation and audio/controls recipe patches in /private/tmp remain unapplied; four-scene project /private/tmp/aiverse-projectile-segments remains outside the repository. Finish remaining source/docs/demo work before rerunning the final gate. No merge or issue closure.
 
 ## Shared owner and authoring documentation
 
-Stage 4e4d3ce423befe26b2f25cbf5c5b9d34fc0c3c02: docs/view.md and docs/ecs-mechanic-composition.md describe the existing shared ProjectilePresentation owner, explicit segment provenance, single model/trail/light sample and terminal retirement. Reviewed against the current header; no per-consumer exception introduced. Existing audio/controls skills now describe sequential repeat voices and command-card/shortcut authoring. Three manifests cover these paths. Catalog check validated303skills; partial compliance11manifests0errors; git diff --check passed. No runtime source changed and no new runtime acceptance claimed. KINGSTON write/read/unlink probe passed after recovery. Final full gate, remaining demo/manifest acceptance and main integration still pending.
+Stage 4e4d3ce423befe26b2f25cbf5c5b9d34fc0c3c02: docs/view.md and docs/ecs-mechanic-composition.md describe the existing shared ProjectilePresentation owner, explicit segment provenance, single model/trail/light sample and terminal retirement. Reviewed against the current header; no per-consumer exception introduced. Existing audio/controls skills now describe sequential repeat voices and command-card/shortcut authoring. Three manifests cover these paths. Catalog check validated303skills; partial compliance11manifests0errors; git diff --check passed. No runtime source changed and no new runtime acceptance claimed. BUILD_VOLUME write/read/unlink probe passed after recovery. Final full gate, remaining demo/manifest acceptance and main integration still pending.
 
 ## Four-scene projectile demo retained
 
-Stage 38ef7792a7ebcf84b9be882cf2852e8caeaa458c adds demos/projectile-segments (ordinary shared weapon/rules/fx data), updates roadmap and owning manifest, and retains four inspected Metal frames under docs/evidence/issues-projectile-segments-20261127. Native runs19694 and52371 completed exit0 earlier; runtime4d6f08f19, straight/arc120frames and ricochet/split210frames, all retained logs pipelineFailures0. Companion logs use .log.txt so the repository log ignore does not hide them. Partial compliance11manifests0errors, site74entries0errors and diff check passed. Browser build88956 is currently live at link96%, using existing KINGSTON web-controls cache and /private/tmp/aiverse-projectile-segments source; only unused maps/range.json is omitted from tracked example. Do not restart a live build. Browser acceptance, final gate, strict manifest reconciliation and main integration remain pending.
+Stage 38ef7792a7ebcf84b9be882cf2852e8caeaa458c adds demos/projectile-segments (ordinary shared weapon/rules/fx data), updates roadmap and owning manifest, and retains four inspected Metal frames under docs/evidence/issues-projectile-segments-20261127. Native runs19694 and52371 completed exit0 earlier; runtime4d6f08f19, straight/arc120frames and ricochet/split210frames, all retained logs pipelineFailures0. Companion logs use .log.txt so the repository log ignore does not hide them. Partial compliance11manifests0errors, site74entries0errors and diff check passed. Browser build88956 is currently live at link96%, using existing BUILD_VOLUME web-controls cache and /private/tmp/aiverse-projectile-segments source; only unused maps/range.json is omitted from tracked example. Do not restart a live build. Browser acceptance, final gate, strict manifest reconciliation and main integration remain pending.
 
 ## Projectile ownership reconciliation
 
@@ -454,7 +454,7 @@ Stage 386294fe8333850ad3fe988bd66197ea67e2df45 records reviewed architecture/nat
 
 Stage bb64dcf08e8348f8cd53a421df7e6b8a9c940abd. Resumed web build88956 exited0: Emscripten7.0.1,18.8MB, runtime4d6f08f19, same cache. Actual IAB WebGL loaded maps0–3; straight flight observed with model at trail head; retained ricochet/split frames show continuation from target/branch. Retained straight frame is between shots and arc model is occluded near contact: do not overstate those images; native flight captures are clearer. Console only normal pack-mounted stderr and loading messages. Evidence docs/evidence/issues-projectile-segments-web-20261127 includes raw build/console logs and limits.
 
-Verified output copied to KINGSTON task cache/site-demos/projectile-segments and every file pinned in site/manifest.json. Bilingual devlog entry2026-11-27-projectile-segments remains in-progress. README now notes automatic fire. Site check75entries0errors; diff check passed. HTTPserver86101 confirmed live despite sandbox curl refusal; browser successfully used127.0.0.1:8765. Browser work completed, temporary tab unmarked. No build running, no main merge/push/publication. Next complete outstanding audio/render authoring/performance and manifest reconciliation, then final current gate and squash integration; Windows206 remains unverified.
+Verified output copied to BUILD_VOLUME task cache/site-demos/projectile-segments and every file pinned in site/manifest.json. Bilingual devlog entry2026-11-27-projectile-segments remains in-progress. README now notes automatic fire. Site check75entries0errors; diff check passed. HTTPserver86101 confirmed live despite sandbox curl refusal; browser successfully used127.0.0.1:8765. Browser work completed, temporary tab unmarked. No build running, no main merge/push/publication. Next complete outstanding audio/render authoring/performance and manifest reconciliation, then final current gate and squash integration; Windows206 remains unverified.
 
 ## Audio command reset gap fixed; mixer regression pending execution
 
@@ -464,17 +464,17 @@ NOT RUN after this source change. No build started, respecting the combined fina
 
 ## Audible selection acceptance fixture
 
-Stage a566e7ae3f944daf34d28b0ef83a47565fb4931b: demos/selection-voices adds two same-type scouts and ordinary audio.json with normal440Hz plus ordered660/880Hz files, count3/cycletrue/window0. Generated PCM sine tones with short fades; no third-party assets. README describes click cadence, long delay, command, switch and clear cases plus native null-device capture. Manifest covers all8fixturepaths. Partial compliance11manifests0errors and diff check passed. Runtime acceptance NOT RUN. Next rebuild changed audio/tests in the existing KINGSTON cache, execute mixer regression and native capture, finish authoring/publishing evidence before final gate.
+Stage a566e7ae3f944daf34d28b0ef83a47565fb4931b: demos/selection-voices adds two same-type scouts and ordinary audio.json with normal440Hz plus ordered660/880Hz files, count3/cycletrue/window0. Generated PCM sine tones with short fades; no third-party assets. README describes click cadence, long delay, command, switch and clear cases plus native null-device capture. Manifest covers all8fixturepaths. Partial compliance11manifests0errors and diff check passed. Runtime acceptance NOT RUN. Next rebuild changed audio/tests in the existing BUILD_VOLUME cache, execute mixer regression and native capture, finish authoring/publishing evidence before final gate.
 
 ## Audio ownership reconciliation and combined build
 
 Stage 83f300d42a152e19f058c13475acd3b390f8104d updates selection-voice-order architecture/API/skill/dependency/docs records after actual source review, explains graph/server nonapplicability, and aligns English documentation with the command-reset requirement already documented in Russian. Actual runtime/Studio/persistence/performance/publication remain pending. Manifest shape1/0, catalog303valid, diff check passed.
 
-Combined incremental all-target native build96536 started from8cccc49a7 in the existing KINGSTON cache; currently live, do not restart. Log issues-audio-final-build.log. Source fix e4fe0e797 and PCM regression are included. Only metadata/docs changed after build start. Next poll96536, then run audio_repeated_selection_mixer_order_and_resets and existing related tests, capture actual client audio with demos/selection-voices, finish remaining acceptance and fresh full gate.
+Combined incremental all-target native build96536 started from8cccc49a7 in the existing BUILD_VOLUME cache; currently live, do not restart. Log issues-audio-final-build.log. Source fix e4fe0e797 and PCM regression are included. Only metadata/docs changed after build start. Next poll96536, then run audio_repeated_selection_mixer_order_and_resets and existing related tests, capture actual client audio with demos/selection-voices, finish remaining acceptance and fresh full gate.
 
 ## Mixer test compile correction
 
-Build96536 terminal exit2: tests/tests.cpp3471 attempted assignment through const Json::operator[]. Product audio/client/Studio targets linked; test binary failed compilation. Stage 0ed8dddaa8b777277b05cdacd1587c3199085433 replaces that test-only mutation with member/set and Json::number(int64_t(1)), the actual repository editing API. Diff check passed; corrected test not yet run. Resume the same cache, no clean rebuild. Failure log remains KINGSTON issues-audio-final-build.log.
+Build96536 terminal exit2: tests/tests.cpp3471 attempted assignment through const Json::operator[]. Product audio/client/Studio targets linked; test binary failed compilation. Stage 0ed8dddaa8b777277b05cdacd1587c3199085433 replaces that test-only mutation with member/set and Json::number(int64_t(1)), the actual repository editing API. Diff check passed; corrected test not yet run. Resume the same cache, no clean rebuild. Failure log remains BUILD_VOLUME issues-audio-final-build.log.
 
 ## Actual mixer regression passed
 
@@ -482,13 +482,13 @@ Evidence stage9c5c11709 retains current report issues-audio-mixer-20261127: chec
 
 First native capture75303 used --project, which does not select GameClient content root; it loaded bundled valley, so its WAV is not selection acceptance. Closed both own test instances. Relaunch95371 with AIVERSE_CONTENT correctly showed Selection voices but immediately Defeat: fixture used default victory without qualifying key units. Corrected ordinary fixture data to keyUnits and added an enemy key scout, avoiding any engine exception. This native scene attempt is FAILED acceptance; rerun required, no engine rebuild for data-only correction.
 
-Fixture correction stage 14e105a097b7956b8720152a567fcb55dbaae720: keyUnits and explicit keys keep the audio scene active; the additional opponent is a passive unarmed scout. Failed scene95371 exited0 after manual Quit, not a passed acceptance. New real capture67679 running with AIVERSE_CONTENT and null device, output KINGSTON selection-voices-final.wav/.log. No rebuild required for JSON data. Next exercise repeated explicit clicks, command reset and switch, close normally to flush WAV, measure frequency sequence.
+Fixture correction stage 14e105a097b7956b8720152a567fcb55dbaae720: keyUnits and explicit keys keep the audio scene active; the additional opponent is a passive unarmed scout. Failed scene95371 exited0 after manual Quit, not a passed acceptance. New real capture67679 running with AIVERSE_CONTENT and null device, output BUILD_VOLUME selection-voices-final.wav/.log. No rebuild required for JSON data. Next exercise repeated explicit clicks, command reset and switch, close normally to flush WAV, measure frequency sequence.
 
 ## Real client audio sequence accepted
 
 Evidence stage 793830d44cbe87ab0b371216060ae3ed2540acf3: process67679 exited0 through stock Pause/Quit. Correct content root via AIVERSE_CONTENT=demos/selection-voices, null audio device with capture, native current audio source0ed8dddaa and fixture14e105a09. Actual CUA world clicks: seven on first scout, Stop card button, click first scout, click second scout. Measured nine PCM intervals440,440,660,880,440,440,660,440,440Hz; each dominant amplitude~11760PCM16 versus other tones<2. Native callback capture76.7s,48000Hz stereo; captured time differs from game wall time. >2s gaps retained sequence. No clipping (tone peak12000),0Metal pipeline failures.
 
-Retained docs/evidence/issues-selection-voices-native-20261127: screenshot, log, measured intervals/original SHA and exact PCM excerpts with100ms padding concatenated (no resampling). Original KINGSTON selection-voices-final.wav retained. Device output proven, no physical-speaker claim. Positive window/explicit reset covered by mixer119checks, not UI recording. No native build/capture still running. HTTP86101 remains previous web server; Studio82772 uncertain, revalidate before use. Next complete web audio demo and actual Studio authoring, remaining render manifests/acceptance, final592-test gate and main integration.
+Retained docs/evidence/issues-selection-voices-native-20261127: screenshot, log, measured intervals/original SHA and exact PCM excerpts with100ms padding concatenated (no resampling). Original BUILD_VOLUME selection-voices-final.wav retained. Device output proven, no physical-speaker claim. Positive window/explicit reset covered by mixer119checks, not UI recording. No native build/capture still running. HTTP86101 remains previous web server; Studio82772 uncertain, revalidate before use. Next complete web audio demo and actual Studio authoring, remaining render manifests/acceptance, final592-test gate and main integration.
 
 ## Shared Studio Project Data implementation
 
@@ -502,17 +502,17 @@ Web audio demo87181 terminal exit0 in web-controls/web (18.8MB, PCM files retain
 
 Stage 0277960571f79acc035bf84e0463d53fdf903899. Native build11492 terminal exit0 for aiversemcp,aiverse_studio,aiverse_studio_session_tests. Focused unified runner86273 completed exit0: studio_session 23.27s,1test0fail, checkout4a5e163b1. Retained summary/XML/log under docs/evidence/issues-studio-project-data-20261127. This covers shared file save/read, stale text, malformed JSON, traversal and symlink rejection; real panel UI capture remains pending.
 
-Fresh IAB tab4 loaded current Web selection-voices output; three explicit world clicks selected first scout and retained stock command card. Console only normal pack-mounted stderr54files. Evidence docs/evidence/issues-selection-voices-web-20261127/selected.png,console.json,result.json. No browser audio recording, so no audible browser-order claim. Native recorded PCM/mixer evidence remains separate. Copied exact16files to KINGSTON site-demos/selection-voices and pinned hashes in site/manifest.json. Added bilingual in-progress devlog, updated demo README with actual acceptance/limits. Site76entries0errors; diff check passed. No current build or test process. HTTP86101 was reachable via IAB; no temporary browser tab marked. Next real Project Data panel save/reload, remaining manifest acceptance, final full gate, squash main/push/publication. No issues closed and no main merge.
+Fresh IAB tab4 loaded current Web selection-voices output; three explicit world clicks selected first scout and retained stock command card. Console only normal pack-mounted stderr54files. Evidence docs/evidence/issues-selection-voices-web-20261127/selected.png,console.json,result.json. No browser audio recording, so no audible browser-order claim. Native recorded PCM/mixer evidence remains separate. Copied exact16files to BUILD_VOLUME site-demos/selection-voices and pinned hashes in site/manifest.json. Added bilingual in-progress devlog, updated demo README with actual acceptance/limits. Site76entries0errors; diff check passed. No current build or test process. HTTP86101 was reachable via IAB; no temporary browser tab marked. Next real Project Data panel save/reload, remaining manifest acceptance, final full gate, squash main/push/publication. No issues closed and no main merge.
 
 ## Native Project Data UI acceptance
 
-Stage 4baee57d29e8b360cce79565a5583af1918f298d. Actual rebuilt WKWebView Studio loaded isolated KINGSTON fixtures/project-data-ui-20261127. Command palette opened generic Project Data; loaded audio.json, changed repeatSelect.count3 to4, saved/reloaded. Invalid JSON returned error and retained dirty draft; disk stayed valid count4. Discard restored saved text. A second process reopened the project and loaded count4. Retained saved/invalid/reopened PNGs, disk JSON and explicit limits in docs/evidence/issues-studio-project-data-20261127. Audio skill documents generic UI route and immediate-save/no-Undo boundary. Catalog303valid; diff check passed. No runtime source changed.
+Stage 4baee57d29e8b360cce79565a5583af1918f298d. Actual rebuilt WKWebView Studio loaded isolated BUILD_VOLUME fixtures/project-data-ui-20261127. Command palette opened generic Project Data; loaded audio.json, changed repeatSelect.count3 to4, saved/reloaded. Invalid JSON returned error and retained dirty draft; disk stayed valid count4. Discard restored saved text. A second process reopened the project and loaded count4. Retained saved/invalid/reopened PNGs, disk JSON and explicit limits in docs/evidence/issues-studio-project-data-20261127. Audio skill documents generic UI route and immediate-save/no-Undo boundary. Catalog303valid; diff check passed. No runtime source changed.
 
 Process97714 remained live after UI quit attempt; targeted SIGTERM pid30465 produced143, not successful-shutdown acceptance. New Studio13604 remains live at isolated fixture; no build/test underway. Shutdown behavior requires checking before attributing it to product (could be UI/app binding). No stale-original GUI test claim: regression covers it. Remaining full gate, manifest reconciliation, platform gaps and main integration still pending. Browser activity completed; app left at loaded Project Data panel.
 
 ## Audio delivery reconciled against actual evidence
 
-Stage f869334ec8fad50f976c6a0ddf9937c31abbfb86. GitHub current search again returned16open issues206,210–224. Built MCP registry audit12298 exit0 at6b2b8bb49; registry has game_file_read/write. Actual standalone MCP test81031 exit0 on new isolated KINGSTON fixtures/project-data-mcp-20261127: original read, expectedText write count5, stale-original rejection, invalid-JSON rejection, exact readback and reopen/disk bytes. Saved report and actual response excerpts under issues-studio-project-data-20261127/mcp-roundtrip.json. No mutation to UI fixture or repository audio example.
+Stage f869334ec8fad50f976c6a0ddf9937c31abbfb86. GitHub current search again returned16open issues206,210–224. Built MCP registry audit12298 exit0 at6b2b8bb49; registry has game_file_read/write. Actual standalone MCP test81031 exit0 on new isolated BUILD_VOLUME fixtures/project-data-mcp-20261127: original read, expectedText write count5, stale-original rejection, invalid-JSON rejection, exact readback and reopen/disk bytes. Saved report and actual response excerpts under issues-studio-project-data-20261127/mcp-roundtrip.json. No mutation to UI fixture or repository audio example.
 
 Reviewed selection-voice-order manifest now records actual implementation/native API/MCP/Studio/inspector/persistence/example evidence; integrates project_data and studio.op. Performance measurement, platforms beyond observed scope, final fresh tests, publication and final handoff remain pending rather than fabricated pass. Structural manifest1/0 and diff checks passed, not --ready. No runtime code edit/build or issue closure. Next remaining render acceptance and manifest review, final full gate/integration. Studio13604 may still be running on UI fixture; revalidate before touching/restarting. Windows206 still requires native Windows evidence.
 
@@ -542,7 +542,7 @@ Existing weapon-policies skill now documents generic remainder API,32release cap
 
 Stage d488cf7eaa036e57a730a3b93d74975eea5f58aa documents ProjectilePresentation single-owner sampling, explicit provenance/terminal retirement and reusable MapProjection rendering/input/crop geometry in the existing aiverse-view recipe. Manifest coverage updated; four-scene example and pending publication evidence reconciled. Catalog303valid,shape2/0,diffcheck passed. No runtime source changed.
 
-Combined native all-target incremental build31372 started at58a237621 in existing KINGSTON Debug x86_64 cache with CLIENT/EDITOR/STUDIO_HTML5/TESTS enabled; write/read/unlink probe passed. Log issues-combined-current-build.log. Currently live at94% linking tests, not yet claimed successful. Only skill/manifest/handoff edits after start. Next poll same handle, run full quick --no-build on committed current checkout, retain actual failures and finish delivery acceptance before squash main. No source changes during build and no second build started.
+Combined native all-target incremental build31372 started at58a237621 in existing BUILD_VOLUME Debug x86_64 cache with CLIENT/EDITOR/STUDIO_HTML5/TESTS enabled; write/read/unlink probe passed. Log issues-combined-current-build.log. Currently live at94% linking tests, not yet claimed successful. Only skill/manifest/handoff edits after start. Next poll same handle, run full quick --no-build on committed current checkout, retain actual failures and finish delivery acceptance before squash main. No source changes during build and no second build started.
 
 ## Combined native build completed; full gate running
 
@@ -556,7 +556,7 @@ Stage 73d7362291b39b17f88eeb24d4c15bce784437fd. Native Studio13604 actual Rules 
 
 Confirmed gap: Workspace set_manifest exists but no native StudioTools allowlist entry or frontend call exposes it. Project panel currently manages maps; Project Data deliberately refuses game.json. Need general project-settings authoring through existing set_manifest/game_info owner, shared UI, expected-project fence and persistence/history semantics; no minimap/portrait/control-specific file bypass. Read actual generated/ProjectPanel.tsx and toolPanels before choosing smallest shared integration. Update roadmap/delivery manifest before implementation and wait for current gate to finish before touching compiled sources.
 
-Gate32364 still LIVE, report KINGSTON test-reports/20261127-123918-45316/ctest.log. Last inspected61/592 completed with0failures; no restart. Evidence.py report/log in repo appear only on completion. Browser activity completed, Studio left on Project+Rules with saved data; FX rejected draft remains uncommitted in its panel. Next poll same gate, prepare general manifest UI fix, retain completed gate as historical if source changes invalidate it, then targeted rebuild plus required final gate. No main/issue mutation.
+Gate32364 still LIVE, report BUILD_VOLUME test-reports/20261127-123918-45316/ctest.log. Last inspected61/592 completed with0failures; no restart. Evidence.py report/log in repo appear only on completion. Browser activity completed, Studio left on Project+Rules with saved data; FX rejected draft remains uncommitted in its panel. Next poll same gate, prepare general manifest UI fix, retain completed gate as historical if source changes invalidate it, then targeted rebuild plus required final gate. No main/issue mutation.
 
 ## Shared project settings implementation contract
 
@@ -572,21 +572,21 @@ ProjectPanel embeds ProjectSettingsEditor with the shared UI kit. Load/Save/Disc
 
 Paths: apps/editor/core/Workspace.cpp; apps/studio-native/StudioTools.h, StudioSession.cpp, tests/StudioSessionTests.cpp; apps/studio-web/src/panels/ProjectSettingsEditor.tsx and generated/ProjectPanel.tsx; docs/features/client-command-controls.json; skills/ui/aiverse-controls/SKILL.md.
 
-Verification: npm run typecheck in existing KINGSTON staging returned0 (handle40072); git diff --check passed. Native regression cases added for project fence, stale original, object root, external file conflict, undo/redo, malformed JSON and raw9007199254740993 preservation, but NOT YET COMPILED/RUN. Vite build, native UI screenshots and final readiness still pending. No semantic validation claim for arbitrary manifest fields.
+Verification: npm run typecheck in existing BUILD_VOLUME staging returned0 (handle40072); git diff --check passed. Native regression cases added for project fence, stale original, object root, external file conflict, undo/redo, malformed JSON and raw9007199254740993 preservation, but NOT YET COMPILED/RUN. Vite build, native UI screenshots and final readiness still pending. No semantic validation claim for arbitrary manifest fields.
 
-Gate32364 remains live on the previously built85414a9ca-era binaries; last observed589/592 completed,5skipped,0reported failures. Explicit sequencing adjustment: source editing proceeded while only the fixed aggregate aiverse_tests binary remained active (pid45347 verified98%CPU). No native build, binary mutation or restart occurred. Its report is historical for the tested binary/source and MUST NOT validate this new Studio code. Wait for terminal status before rebuilding the shared KINGSTON tree. Then stage frontend build, incrementally build Studio/session/MCP targets, run native conflict/history cases and actual WKWebView save/reopen/Undo acceptance; finally run current all-target gate. Main integration/publication/issues remain outstanding.
+Gate32364 remains live on the previously built85414a9ca-era binaries; last observed589/592 completed,5skipped,0reported failures. Explicit sequencing adjustment: source editing proceeded while only the fixed aggregate aiverse_tests binary remained active (pid45347 verified98%CPU). No native build, binary mutation or restart occurred. Its report is historical for the tested binary/source and MUST NOT validate this new Studio code. Wait for terminal status before rebuilding the shared BUILD_VOLUME tree. Then stage frontend build, incrementally build Studio/session/MCP targets, run native conflict/history cases and actual WKWebView save/reopen/Undo acceptance; finally run current all-target gate. Main integration/publication/issues remain outstanding.
 
 ## Shared settings frontend acceptance
 
-Evidence stage973ad92dcd37d6b5b0fced258e302b948b4cf431. Frontend build64247 exit0 at849e94ca3 using unchanged-source KINGSTON staging; TypeScript and Vite successful, existing large-chunk warning remains. Report/log issues-project-settings-web-20261127 retained with SHA/digest. Full npm test:web13626 exit0:283tests283pass0fail0skip; raw log retained issues-project-settings-web-tests-20261127.log.txt. Python UI contracts55tests,1skip,0fail. Manifest shape1/0 using Python3.12. Initial Python3.8 shape check failed unsupported Path.is_relative_to, rerun with prescribed3.12 passed; no code workaround. Attempt to wrap second test in evidence.py refused uncommitted first evidence; no test ran in that attempt; direct test result/log reported honestly.
+Evidence stage973ad92dcd37d6b5b0fced258e302b948b4cf431. Frontend build64247 exit0 at849e94ca3 using unchanged-source BUILD_VOLUME staging; TypeScript and Vite successful, existing large-chunk warning remains. Report/log issues-project-settings-web-20261127 retained with SHA/digest. Full npm test:web13626 exit0:283tests283pass0fail0skip; raw log retained issues-project-settings-web-tests-20261127.log.txt. Python UI contracts55tests,1skip,0fail. Manifest shape1/0 using Python3.12. Initial Python3.8 shape check failed unsupported Path.is_relative_to, rerun with prescribed3.12 passed; no code workaround. Attempt to wrap second test in evidence.py refused uncommitted first evidence; no test ran in that attempt; direct test result/log reported honestly.
 
-Fresh GitHub search confirms16open issues206,210–224; bodies unchanged. Windows206 requires current Windows toolchain/runtime evidence. Full native gate32364 still live with aiverse_tests process45347 at99%CPU; prior successful same aggregate took1036.72sec, so current runtime is not itself a hang signal. No restart/build or binary mutation. Native shared-settings regression has not run yet. Next poll same gate to terminal, inspect report, then reuse current KINGSTON build for updated Studio/session/MCP and live UI acceptance. No main/issue mutation.
+Fresh GitHub search confirms16open issues206,210–224; bodies unchanged. Windows206 requires current Windows toolchain/runtime evidence. Full native gate32364 still live with aiverse_tests process45347 at99%CPU; prior successful same aggregate took1036.72sec, so current runtime is not itself a hang signal. No restart/build or binary mutation. Native shared-settings regression has not run yet. Next poll same gate to terminal, inspect report, then reuse current BUILD_VOLUME build for updated Studio/session/MCP and live UI acceptance. No main/issue mutation.
 
 ## Shared material-effects example
 
-Source stage04fde3c45a008b55dab7469d4923dca916ca136b adds demos/material-effects with three ordinary maps: shadow true/false, alpha/weighted/unweighted model materials, linear/display-space emitters. Reuses actual retained native shadow fixture/model; no engine special case. Roadmap, three manifests and delivery records updated before demo creation. Native standalone MCP96365 exit0 opened isolated KINGSTON fixtures/material-effects and fx_set validated all7effect definitions with0warnings. Shape3/0 and diffcheck passed. Combined native/Web visual acceptance still NOT RUN; existing shadow A/B evidence remains historical. No claim of new backend parity.
+Source stage04fde3c45a008b55dab7469d4923dca916ca136b adds demos/material-effects with three ordinary maps: shadow true/false, alpha/weighted/unweighted model materials, linear/display-space emitters. Reuses actual retained native shadow fixture/model; no engine special case. Roadmap, three manifests and delivery records updated before demo creation. Native standalone MCP96365 exit0 opened isolated BUILD_VOLUME fixtures/material-effects and fx_set validated all7effect definitions with0warnings. Shape3/0 and diffcheck passed. Combined native/Web visual acceptance still NOT RUN; existing shadow A/B evidence remains historical. No claim of new backend parity.
 
-Mac gate32364 aggregate aiverse_tests now terminal PASS1098.09sec,590/592; client_controls_frame started. Do not restart gate. Web example build launched in separate existing web-controls/.temp/build/web Emscripten cache; log issues-material-effects-web-build.log on KINGSTON, poll returned handle. Prior controls/projectile/audio publication copies remain pinned separately under site-demos. Next finish same gate and Web build; then native Studio/session/MCP incremental build plus settings UI acceptance, material demo actual browser/native captures and manifest reconciliation. No main/issue mutation.
+Mac gate32364 aggregate aiverse_tests now terminal PASS1098.09sec,590/592; client_controls_frame started. Do not restart gate. Web example build launched in separate existing web-controls/.temp/build/web Emscripten cache; log issues-material-effects-web-build.log on BUILD_VOLUME, poll returned handle. Prior controls/projectile/audio publication copies remain pinned separately under site-demos. Next finish same gate and Web build; then native Studio/session/MCP incremental build plus settings UI acceptance, material demo actual browser/native captures and manifest reconciliation. No main/issue mutation.
 
 
 Follow-up in same stage: gate32364 terminal, raw unified summary PASS;592total587passed5skipped0failed1118.41sec. evidence.py exited2 because checkout changed, refusing fresh-SHA report. Raw XML/log/summary retained under issues-combined-native-historical-20261127 with explicit old-binary limitation; not usable as final ready evidence. First Web86410 terminalexit3 before compilation: sourced EMSDK environment was not visible to builder detection. Retried with explicit EMSDK/AIVERSE_TOOLCHAINS_DIR and same existing cache, no install/internal fallback. Native targeted build24851 now live after gate completion; log issues-project-settings-native-build.log. Poll same handles, no restart.
@@ -601,13 +601,13 @@ Focused unified studio_session test launched atclean3e72b37a4 with evidence id i
 
 ## Manifest regression assertion corrected
 
-Stage9ae0cb046754fb980cf4f5b1993861f4498f001c retains failed native report issues-project-settings-native-20261127 (66181exit1, testedfbb07d996) and fixes the assertion. The new test used Json::integer, which deliberately routes through Fixed::parse/toInt; it cannot establish64-bit literal preservation. Json itself stores/dumps number text. Assert numberLiteral()=="9007199254740993" after actual disk save instead; no production JSON/parser change or weakened requirement. Native settings behavior still awaits this corrected test result. Earlier51807 ran the same failing test but evidence recorder refused provenance because a handoff commit changed HEAD during run; raw report exists on KINGSTON. Do NOT edit or commit ANYTHING while evidence.py runs, even a handoff. Record after terminal.
+Stage9ae0cb046754fb980cf4f5b1993861f4498f001c retains failed native report issues-project-settings-native-20261127 (66181exit1, testedfbb07d996) and fixes the assertion. The new test used Json::integer, which deliberately routes through Fixed::parse/toInt; it cannot establish64-bit literal preservation. Json itself stores/dumps number text. Assert numberLiteral()=="9007199254740993" after actual disk save instead; no production JSON/parser change or weakened requirement. Native settings behavior still awaits this corrected test result. Earlier51807 ran the same failing test but evidence recorder refused provenance because a handoff commit changed HEAD during run; raw report exists on BUILD_VOLUME. Do NOT edit or commit ANYTHING while evidence.py runs, even a handoff. Record after terminal.
 
 Web17690 terminalexit0,18.8MB, current material-effects output in web-controls/web; browser acceptance pending. Targeted test-only rebuild started after source commit; poll returned handle before running corrected suite under a new evidence ID. Existing Studio/MCP binaries already built current production code. Old Studio13604 terminal143; launch fresh instance only after isolated native regression. No issue/main mutation. Async single-Windows-run permission question still pending.
 
 ## Material effects WebGL accepted and pinned
 
-Stagef30033446a83b2048fa3614f32e891965baef7a6. Web17690 exit0, actual IABtab5 loaded maps0,1,2. Captures show left-only shadow, alpha/weighted/unweighted material differences and brighter display-space emitter. Console contains only expected pack-mounted stderr entries63files. Evidence docs/evidence/issues-material-effects-web-20261127; exact output copied to KINGSTON site-demos/material-effects and hashes pinned in site/manifest.json. No actual site publication yet. Browser activity completed, temporary tab unmarked. Native test-only rebuild25546 terminalexit0. Next run corrected studio_session evidence on clean unchanged checkout, then real settings UI save/reopen/history and remaining manifests/devlog/final gate. Do not commit or write evidence until evidence.py terminal.
+Stagef30033446a83b2048fa3614f32e891965baef7a6. Web17690 exit0, actual IABtab5 loaded maps0,1,2. Captures show left-only shadow, alpha/weighted/unweighted material differences and brighter display-space emitter. Console contains only expected pack-mounted stderr entries63files. Evidence docs/evidence/issues-material-effects-web-20261127; exact output copied to BUILD_VOLUME site-demos/material-effects and hashes pinned in site/manifest.json. No actual site publication yet. Browser activity completed, temporary tab unmarked. Native test-only rebuild25546 terminalexit0. Next run corrected studio_session evidence on clean unchanged checkout, then real settings UI save/reopen/history and remaining manifests/devlog/final gate. Do not commit or write evidence until evidence.py terminal.
 
 ## Shared settings native and UI acceptance completed
 
@@ -617,7 +617,7 @@ Three manifests now record confirmed Studio/inspector/persistence and project/ga
 
 ## Shared settings standalone MCP runtime acceptance
 
-Stage 8f4c585fd9438233453489294b5a321ceaaecc4e on codex/issue223-minimap-atlas-20261126. Retained registry audit at6b47cf2b9, exit0, for six authoring manifests. Actual isolated KINGSTON fixture with current aiversemcp --no-editor --port0 passed eight acceptance groups: tools/list plus mcp_registry; guarded raw JSON save/read; stale manifest rejection; malformed/non-object root rejection; exact-byte Project Undo/Redo; reopen; external file conflict preservation; exact9007199254740993 persistence. Saved real selectionShortcut.hotkey F8, portrait background and minimap bounds together. Evidence result and executable harness in docs/evidence/issues-project-settings-mcp-20261127. Two actual executions passed; second corrects the harness to use the real nested hotkey field rather than replacing the selectionShortcut object. No production source changed.
+Stage 8f4c585fd9438233453489294b5a321ceaaecc4e on codex/issue223-minimap-atlas-20261126. Retained registry audit at6b47cf2b9, exit0, for six authoring manifests. Actual isolated BUILD_VOLUME fixture with current aiversemcp --no-editor --port0 passed eight acceptance groups: tools/list plus mcp_registry; guarded raw JSON save/read; stale manifest rejection; malformed/non-object root rejection; exact-byte Project Undo/Redo; reopen; external file conflict preservation; exact9007199254740993 persistence. Saved real selectionShortcut.hotkey F8, portrait background and minimap bounds together. Evidence result and executable harness in docs/evidence/issues-project-settings-mcp-20261127. Two actual executions passed; second corrects the harness to use the real nested hotkey field rather than replacing the selectionShortcut object. No production source changed.
 
 Updated client-command-controls and minimap-view-options MCP checks to scoped PASS; portrait still needs its declared rules_set route checked before all-MCP claim. Shape check2manifests0errors and git diff --check pass. Registration alone is not runtime parity. Final merged-tree gate, graph delivery/skills, remaining manifest reconciliation, main integration, publication and issue closures remain pending. Windows206 permission question unanswered; no workflows enabled. Next inspect graph authoring and existing look/SpectraFX recipe coverage, finish acceptance/docs, then run final gate on immutable clean checkout.
 
@@ -665,17 +665,17 @@ Reviewed platform records against actual evidence: MacMetal and WebGL rendering 
 
 Stage eb98a5c9940ccd31bb4e670bfdd08c6a52dbf514 on codex/issue223-minimap-atlas-20261126. Process46957terminal0: three repeats each of existing atlas_pack_integration_and_runtime_lookup, audio_repeated_selection and precise_windup; all checks0fail. Whole native process CPU atlas0.47-0.48s,audio0.54s,phase0.57-0.59s; peakRSS<=49860608bytes, within explicitly scoped1CPU-second/512MiB complete-scenario budget. These include fixture/startup/shutdown, NOT per-callback latency or game-frame timings. Source allocations reviewed: one cached atlas page + output image on load; sequential scalar counter / legacy deque capped2..64; fixed phase state and bounded cadence catch-up. Runtime/test sources unchanged since85414a9ca aggregate build. Three remaining performance dimensions updated with scoped notes, raw logs and harness in issues-cpu-costs-20261127.
 
-Found own untracked file1 produced by AIVERSE_VIEW_PROFILE=1 (value is output filename). Verified contents matched selection harness, moved to KINGSTON issues-client-performance-20261127/selection-view-profile.txt; fixed retained harness to explicit KINGSTON path. No user files deleted. Python3.12 shape3/0,diffcheck pass. All implementation/performance dimensions now reconciled; final tests/handoff/publication remain. Site contract explicitly publishes only after main push, so prepare checked demo/site artifacts before main and execute actual publish afterward; never claim remote publication from preparation. Next validate full compliance coverage, prepare site bundle on KINGSTON, commit final pre-gate metadata, then run immutable clean-checkout Mac gate. No main/push/site/issues mutated; Windows206 still unverified and manual-run permission unresolved.
+Found own untracked file1 produced by AIVERSE_VIEW_PROFILE=1 (value is output filename). Verified contents matched selection harness, moved to BUILD_VOLUME issues-client-performance-20261127/selection-view-profile.txt; fixed retained harness to explicit BUILD_VOLUME path. No user files deleted. Python3.12 shape3/0,diffcheck pass. All implementation/performance dimensions now reconciled; final tests/handoff/publication remain. Site contract explicitly publishes only after main push, so prepare checked demo/site artifacts before main and execute actual publish afterward; never claim remote publication from preparation. Next validate full compliance coverage, prepare site bundle on BUILD_VOLUME, commit final pre-gate metadata, then run immutable clean-checkout Mac gate. No main/push/site/issues mutated; Windows206 still unverified and manual-run permission unresolved.
 
 ## Site bundle verified; final native gate next
 
-Stage 3e6845d55c05fcad792343d0225f0907f3992a1e on codex/issue223-minimap-atlas-20261126. Site build84251terminal0:2languages156pages77entries173media. Independently rehashed112files across7demos against site/manifest.json. Initial stale site-demos projectile-impact-height and selection-targeting payloads rejected; recovered exact pinned historical artifacts from aiv197-202-publish archive into NEW KINGSTON site-demos-verified. No pin change and no remote publication. Use site-demos-verified for final publish. Retained report issues-site-preflight-20261127. Canonical/English/Russian PRISMA and Russian SpectraFX display-space descriptions updated to actual acceptance and limits.
+Stage 3e6845d55c05fcad792343d0225f0907f3992a1e on codex/issue223-minimap-atlas-20261126. Site build84251terminal0:2languages156pages77entries173media. Independently rehashed112files across7demos against site/manifest.json. Initial stale site-demos projectile-impact-height and selection-targeting payloads rejected; recovered exact pinned historical artifacts from aiv197-202-publish archive into NEW BUILD_VOLUME site-demos-verified. No pin change and no remote publication. Use site-demos-verified for final publish. Retained report issues-site-preflight-20261127. Canonical/English/Russian PRISMA and Russian SpectraFX display-space descriptions updated to actual acceptance and limits.
 
-Publishing dimension means pre-main deliverables ready: browser-verified demo bytes, real captures, bilingual data, successful site build. Release-site and aiverse-site-publish explicitly require publish AFTER clean origin/main push; remote deployment remains mandatory and uncompleted, not waived. Final visual inspection and actual publish follow integration. No new runtime edits. Diffcheck pass, prior compliance allow-partial11/0. Set handoff dimensions to this cumulative exact-SHA/test-evidence record; tests remain NOT RUN pending final fresh gate. Next stop only own isolated Studio instance to avoid MCP attachment, then run run-tests.sh --quick against existing KINGSTON cache under evidence.py. DO NOT EDIT OR COMMIT ANY FILE until its terminal result. No main/push/issue closures yet; Windows206 remains external runtime verification gap.
+Publishing dimension means pre-main deliverables ready: browser-verified demo bytes, real captures, bilingual data, successful site build. Release-site and aiverse-site-publish explicitly require publish AFTER clean origin/main push; remote deployment remains mandatory and uncompleted, not waived. Final visual inspection and actual publish follow integration. No new runtime edits. Diffcheck pass, prior compliance allow-partial11/0. Set handoff dimensions to this cumulative exact-SHA/test-evidence record; tests remain NOT RUN pending final fresh gate. Next stop only own isolated Studio instance to avoid MCP attachment, then run run-tests.sh --quick against existing BUILD_VOLUME cache under evidence.py. DO NOT EDIT OR COMMIT ANY FILE until its terminal result. No main/push/issue closures yet; Windows206 remains external runtime verification gap.
 
 ## Final immutable Mac quick gate and site visual acceptance
 
-Stage 32d321d49885b9ad18a025effe6ac59c8094d04c on codex/issue223-minimap-atlas-20261126. Full run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick completed on clean unchanged 0a8ed3c9ef3858d539c1b38ade9036dd8391e64f. Actual report test-reports/20261127-134227-98949: configure/build/ctest PASS; 592 total, 587 passed, 5 skipped, 0 failures, 1126.43 seconds. aiverse_tests PASS 1026.99s; studio_session PASS 12.47s; client_controls_frame PASS 10.08s; additive_blend_frame PASS 1.33s. Skips: material_technique_frame, model_triplanar_frame, prisma_compositor_metal, quake3_bsp_frame, lens_metal_frame. No compiler warning/error matches.
+Stage 32d321d49885b9ad18a025effe6ac59c8094d04c on codex/issue223-minimap-atlas-20261126. Full run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick completed on clean unchanged 0a8ed3c9ef3858d539c1b38ade9036dd8391e64f. Actual report test-reports/20261127-134227-98949: configure/build/ctest PASS; 592 total, 587 passed, 5 skipped, 0 failures, 1126.43 seconds. aiverse_tests PASS 1026.99s; studio_session PASS 12.47s; client_controls_frame PASS 10.08s; additive_blend_frame PASS 1.33s. Skips: material_technique_frame, model_triplanar_frame, prisma_compositor_metal, quake3_bsp_frame, lens_metal_frame. No compiler warning/error matches.
 
 Recorder session19887 exited2 solely because issues-final-mac-quick-20261127 was already occupied by an older committed report. It checked checkout integrity before rejecting the duplicate ID. Native runner summary explicitly records three passing stages and zero failures. Preserved old report. On the same clean unchanged checkout a separate evidence.py capture issues-mac-quick-final-retained-20261127 verified exact SHA, terminal summary, all592 JUnit cases, zero failures/errors and five skips, then retained the complete actual configure/build/CTest logs and SHA256 values. This capture verifies an already executed native run; it does not pretend to rerun tests. Raw JUnit/summary retained separately. Eleven manifests now cite this final report; all other evidence remains scoped to its actual platform/workload.
 
@@ -691,7 +691,7 @@ Stage 055a8fca4a153e73fb1e0bdef9350f27c2ae458c. Initial strict audit found six A
 
 PR225 squash-merged to 25d057a5195f6b6ade1a6b2c38e25a48cf9d184b, parent fde390cac79d98fe7a643043984fb11d7c966b14. Fetched main tree exactly equals verified source branch5f7da0848; source history retained. Strict17-manifest compliance and all17 individual ready checks passed before merge. No force push or workflow enablement.
 
-Publication stage 17e63d3f9b01eb4a79b405225534ef1424ad84e9 on codex/issues-site-publication-20261127 changes only docs/devlog:11 roadmap items done/date,5 bilingual entries done with exact squash SHA; removes obsolete integration-pending text while retaining real backend/audio limits. SpectraFX/gameplay includes updated to shipped behavior. Site check77entries0errors. Engine/test/config sources unchanged from verified native tree. Next run required exact-tree quick gate without rebuild, squash publication metadata into main, publish using KINGSTON site-demos-verified, verify public pages, close resolved210-224. Windows206 remains open; no permission for a separate Windows Action has been received.
+Publication stage 17e63d3f9b01eb4a79b405225534ef1424ad84e9 on codex/issues-site-publication-20261127 changes only docs/devlog:11 roadmap items done/date,5 bilingual entries done with exact squash SHA; removes obsolete integration-pending text while retaining real backend/audio limits. SpectraFX/gameplay includes updated to shipped behavior. Site check77entries0errors. Engine/test/config sources unchanged from verified native tree. Next run required exact-tree quick gate without rebuild, squash publication metadata into main, publish using BUILD_VOLUME site-demos-verified, verify public pages, close resolved210-224. Windows206 remains open; no permission for a separate Windows Action has been received.
 
 ## Publication-tree gate complete
 

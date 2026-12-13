@@ -18,21 +18,21 @@ changed. No full Renderer3D indexed sampling or performance certification.
 ## Actual verification
 
 All new build outputs, module cache, fixture temporary files and reports are
-on KINGSTON. Source worktree is local at
-`/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/texture-completion`.
+on BUILD_VOLUME. Source worktree is local at
+`$HOME/Projects/AIVERSE/.worktrees/texture-completion`.
 For both configure/build and test execution the environment was:
 
 ```
-TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug/tmp
-CLANG_MODULE_CACHE_PATH=/Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug/module-cache
+TMPDIR=$BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug/tmp
+CLANG_MODULE_CACHE_PATH=$BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug/module-cache
 ```
 
 Commands actually executed from that source worktree:
 
 ```
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_TEXTURE_METAL_VT_BILINEAR_GPU_TESTS=ON
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug --target aiverse_metal_vt_bilinear_gpu_test -j 4
-bash run-tests.sh --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/texture-completion/Debug --filter '^metal_vt_bilinear_gpu$' --ctest-jobs 1
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_TEXTURE_METAL_VT_BILINEAR_GPU_TESTS=ON
+cmake --build $BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug --target aiverse_metal_vt_bilinear_gpu_test -j 4
+bash run-tests.sh --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/texture-completion/Debug --filter '^metal_vt_bilinear_gpu$' --ctest-jobs 1
 git diff --check
 ```
 
@@ -58,5 +58,5 @@ physical mip-chain filtering and streamed fallback transitions. Then test
 indexed material sampling through Renderer3D/ICB. Current solid-color
 probes establish selection and mixing, not nonuniform filtering quality.
 GL/Vulkan runtime parity, streaming stress and GPU timing remain unverified.
-All further builds, caches, logs and temporary fixtures must stay on KINGSTON;
+All further builds, caches, logs and temporary fixtures must stay on BUILD_VOLUME;
 never silently fall back to an internal disk if it is unavailable.

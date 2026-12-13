@@ -1,5 +1,5 @@
 #pragma once
-// ECS integration for AIVERSE building circulation. No FPS/RTS split:
+// ECS integration for AIVERSE building circulation. No game-module split:
 // callers choose their existing position/body component type (it needs a
 // mutable Vec3 .pos). This bridge never creates a second actor store.
 // Requires world-owner exclusive access; do not invoke from render threads.

@@ -1,5 +1,5 @@
 // AIVERSE generic imported child-model attachment authoring.
-// Genre-neutral: real cache-resident Model assets, authored appearance
+// Game-independent: real cache-resident Model assets, authored appearance
 // snapshots, compiled sockets, and short-lived owner-thread read leases.
 // Never touches gameplay state, simulation, animation clock or GPU fences.
 #pragma once

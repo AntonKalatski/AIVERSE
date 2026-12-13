@@ -12,4 +12,4 @@ Limits: not a single unified chronological map/project timeline; no multi-step a
 
 Next S6c.3: explicit Map / Project scope in HistoryPanel, typed bridge contract, Undo/Redo buttons with expectedVersion and visible blocked/conflict state; keep map toolbar semantics unchanged and refresh all dependent panels. Then S6c.4 metadata/content operations, S6c.5 durable recovery. No main merge.
 
-Verification: remote implementation diff read back. Tests added but not executed; native build, MCP invocation, frontend build and Mac/KINGSTON acceptance not run.
+Verification: remote implementation diff read back. Tests added but not executed; native build, MCP invocation, frontend build and Mac/BUILD_VOLUME acceptance not run.

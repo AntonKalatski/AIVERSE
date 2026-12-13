@@ -81,7 +81,7 @@ Area rules: AGENTS.md, docs/agents/motionweave.md (VIVID), engine/character/vivi
   - The point-shadow atlas is at 4 124 192 of 4 194 304 texels.
   - **Any further light (e.g. from museum/range) exceeds 32: drop `range-vivid-rim` first.**
 
-## Tests really run (Linux x86_64, gcc, Release, Ninja, build tree /home/claude/build-vivid; KINGSTON is not available here)
+## Tests really run (Linux x86_64, gcc, Release, Ninja, build tree /home/claude/build-vivid; BUILD_VOLUME is not available here)
 - `ctest -R '^vivid_human_(figure|appearance|rig|creator)$'`: 4/4 passed. human_appearance now expects 12 targets.
 - After the groom change, `tests/vivid/human_figure.cpp` was rebuilt against the new HumanGroom.cpp and printed `vivid human figure PASS`. That run was a manual compile and link outside ninja; the full rebuild is reported below.
 - `tools/renderbench/museum_showcase.py <out> --no-strata`: OK. It reports 32 lights, cells hall-materials/light/gi/glass/range, and `vivid.cell = hall-range`.
@@ -119,7 +119,7 @@ Area rules: AGENTS.md, docs/agents/motionweave.md (VIVID), engine/character/vivi
 - A missing or unreadable package, or a walk rig that the generator rejects, switches that human to its procedural `fallback`, and the log says so.
 - `tools/renderbench/museum_metahumans.py`, called by run.command:
   - It reads `demos/museum/assets-incoming/metahumans/<name>/<id>.glb`, which is gitignored and never committed.
-  - It decodes Draco with `decompress_draco.cjs` into `$OUT/metahumans` on KINGSTON, using node and npm tooling pinned to @gltf-transform 4.2.1 and draco3dgltf 1.5.7. It never writes into the repository.
+  - It decodes Draco with `decompress_draco.cjs` into `$OUT/metahumans` on BUILD_VOLUME, using node and npm tooling pinned to @gltf-transform 4.2.1 and draco3dgltf 1.5.7. It never writes into the repository.
   - It writes `index.json`, and the generator reads it through `AIVERSE_MUSEUM_METAHUMANS`.
 - Gallery: 4 slots in the order Ada, Taro, Bo, Bruce, standing on 0.12 m pedestals. Walkers prefer Bruce, then Taro, then Bo, then Ada. Slots without a package keep the procedural busts.
 - **No new point lights.** Hall light `range-0` (u 6, v -3, 3 m) is moved over the arc centre (2.45 m) as the key light, and two emissive LED bars backlight the wall. The merged scene has 32 lights and a 4.07 M texel atlas, all from the integration branch.
@@ -135,7 +135,7 @@ Area rules: AGENTS.md, docs/agents/motionweave.md (VIVID), engine/character/vivi
   - Walkers: if the walk generator rejects a MetaHuman rig, the log shows "walk preview: …" followed by the procedural fallback.
 
 ## MetaHuman defect round (real packages, Linux xvfb renderbench)
-Packages tested: ada, taro, bo, bruce from `/mnt/user-data/uploads/KINGSTON/AIVERSE-builds/material-showcase/metahumans` (not committed).
+Packages tested: ada, taro, bo, bruce from `/mnt/user-data/uploads/$BUILD_VOLUME/AIVERSE-builds/material-showcase/metahumans` (not committed).
 1. **Walk**: Bruce's outfit skeleton is rooted at `Root` (capital R), and `humanBoneSemantic` did not map it, so jacket, trousers and boots stayed in bind pose while only the hidden body skeleton walked.
    - Fix: a `Root` → `root` alias (engine).
    - Walk clip channels are now: Bruce 24 → 40 (2 complete rigs + face), Taro 72 (4 rigs), Ada 72, Bo 40.

@@ -1,5 +1,5 @@
 #pragma once
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 namespace aiverse::proxytest {
 inline Json wallDocument(bool hole=false){
     auto doc=Json::parse(R"({"version":1,"materials":[{"id":"wood","color":[0.32,0.13,0.045,1],"roughness":0.75}],"nodes":[]})");

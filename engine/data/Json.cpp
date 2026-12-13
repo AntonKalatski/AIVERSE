@@ -78,7 +78,12 @@ private:
                     case 'b': out += '\b'; break; case 'f': out += '\f'; break;
                     case 'u': {
                         if (p_ + 4 > s_.size()) fail("bad \\u escape");
-                        const auto cp = std::stoul(s_.substr(p_, 4), nullptr, 16); p_ += 4;
+                        // Exactly four hex digits; from_chars takes no sign, space or 0x prefix and never throws.
+                        unsigned cp = 0;
+                        const char* first = s_.data() + p_;
+                        const auto [end, error] = std::from_chars(first, first + 4, cp, 16);
+                        if (error != std::errc() || end != first + 4) fail("bad \\u escape");
+                        p_ += 4;
                         if (cp < 0x80) out += char(cp);
                         else if (cp < 0x800) { out += char(0xC0 | (cp >> 6)); out += char(0x80 | (cp & 0x3F)); }
                         else { out += char(0xE0 | (cp >> 12)); out += char(0x80 | ((cp >> 6) & 0x3F)); out += char(0x80 | (cp & 0x3F)); }

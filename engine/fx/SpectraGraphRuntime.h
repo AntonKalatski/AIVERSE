@@ -1,7 +1,7 @@
 // AIVERSE SpectraFX — capability-based graph execution.
 // Conservative GPU eligibility gates the experimental Metal billboard subset.
 // Unsupported graphs preserve the full fx::EffectDef on the established CPU
-// ParticleSystem. No FPS/RTS dependencies or authoritative gameplay writes.
+// ParticleSystem. No game-module dependencies or authoritative gameplay writes.
 #pragma once
 
 #include "VfxGraph.h"
@@ -54,7 +54,7 @@ struct GraphGpuEligibility {
 };
 
 // Stateless, strict capability check for the *compiled* graph. Validated
-// EffectDef is the authority, never the graph node names/genre or a heuristic
+// EffectDef is the authority, never the graph node names/game or a heuristic
 // like "contains SpriteOutput". No RHI resources are touched.
 GraphGpuEligibility inspectGraphGpuEligibility(
     const fx::EffectDef& effect, const GraphRuntimeOptions& options = {});

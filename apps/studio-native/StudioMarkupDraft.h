@@ -44,11 +44,16 @@ inline StudioMarkupDraft studioMarkupDraft(const StudioMarkupFrame& frame,const 
             if(!session.appendPoint(frame.key,studioMarkupPoint(points.items()[i])))
                 throw std::runtime_error("MARKUP point refused");
         if(!session.finishStroke(frame.key))throw std::runtime_error("Empty MARKUP stroke");
+        // Optional per-mark note: the shared model validates length and bytes.
+        if(stroke.has("note")) {
+            if(!stroke["note"].isString()||!session.setNote(frame.key,session.strokes().size()-1,stroke.getStr("note")))
+                throw std::runtime_error("Invalid MARKUP note");
+        }
     }
     if(!p["comment"].isString()||!session.setComment(frame.key,p.getStr("comment")))
         throw std::runtime_error("Invalid MARKUP comment");
     auto annotation=session.snapshot(frame.key);
-    if(!annotation)throw std::runtime_error("Write a comment and finish the annotation");
+    if(!annotation)throw std::runtime_error("Write a comment or a mark note and finish the annotation");
     StudioMarkupDraft draft{std::move(*annotation),{}};
     const auto& rects=p["redactions"];
     if(!rects.isArray()||rects.size()>Redactions::MaxRects)

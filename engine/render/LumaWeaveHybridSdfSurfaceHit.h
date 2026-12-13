@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfClipTrace.h"
 #include "LumaWeaveHybridSdfGpuRefine.h"
 namespace aiverse::render::hybrid {
@@ -81,7 +82,7 @@ layout(std140,binding=8) uniform Params{uvec4 counts,limits;vec4 settings;};
 )S")+sdfUnifiedSampleGLSL()+sdfClipLookupGLSL()+sdfGpuRefineGLSL()+"\nvec2 sampleSigned(vec3 p){\n"+sdfSurfaceSampleBody+"}\n#define SAMPLE(p) sampleSigned(p)\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+sdfSurfaceHitBody+"}";
 }
 inline std::string sdfSurfaceHitMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Ray{float4 originMax,directionEpsilon;};
 struct Hit{float4 distanceValue;uint4 status;};
@@ -89,7 +90,7 @@ struct Level{float4 originVoxel;uint4 layout;};
 struct Page{uint4 identity,metadata;};
 struct Params{uint4 counts,limits;float4 settings;};
 #define FLOAT(x) as_type<float>(x)
-)S")+sdfUnifiedSampleMetal()+sdfClipLookupMetal()+sdfGpuRefineMetal()+R"S(
+)S"))+sdfUnifiedSampleMetal()+sdfClipLookupMetal()+sdfGpuRefineMetal()+R"S(
 #define vec2 float2
 #define vec3 float3
 #define vec4 float4
@@ -97,12 +98,12 @@ struct Params{uint4 counts,limits;float4 settings;};
 #define uvec3 uint3
 #define uvec4 uint4
 inline float2 sampleSigned(float3 p,const device uint* words,const device Level* levels,const device Page* pages,const device uint4* identities,const device uint* expectedRevisions,uint4 counts,uint4 limits,float4 settings){
-)S"+sdfSurfaceSampleBody+R"S(
+)S"+sdfSurfaceSampleBody+AIVERSE_MSL_SOURCE(R"S(
 }
 #define SAMPLE(p) sampleSigned(p,words,levels,pages,identities,expectedRevisions,counts,limits,settings)
 kernel void refineClip(const device uint* words [[buffer(0)]],const device Ray* rays [[buffer(1)]],device Hit* hits [[buffer(2)]],const device Level* levels [[buffer(3)]],const device Page* pages [[buffer(4)]],const device uint4* identities [[buffer(5)]],const device uint* expectedRevisions [[buffer(6)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=u.counts,limits=u.limits;float4 settings=u.settings;
-)S"+sdfSurfaceHitBody+"}";
+)S")+sdfSurfaceHitBody+"}";
 }
 // Requires globally certified distance bounds, uniform brick cell count,
 // immutable slots and independent expected identity and revision arrays. No local-only

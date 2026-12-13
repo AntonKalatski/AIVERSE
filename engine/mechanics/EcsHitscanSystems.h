@@ -1,6 +1,6 @@
 // Shared deterministic hitscan candidate selection.
 // Hitscan performs collision queries, but never integrates projectile physics.
-// Genre adapters provide rewind poses, candidate eligibility and hitboxes;
+// Game adapters provide rewind poses, candidate eligibility and hitboxes;
 // they remain responsible for environment/vehicle occlusion and damage rules.
 #pragma once
 #include "engine/mechanics/Namespace.h"
@@ -20,7 +20,7 @@ struct HitscanCandidate {
 
 // CandidateRange may be the current ECS-derived actor view or an immutable
 // lag-compensated snapshot. Candidate order is authoritative: exact ties
-// retain the first candidate, preserving deterministic legacy FPS semantics.
+// retain the first candidate, preserving deterministic legacy actor-host semantics.
 // BoundsProvider: world::Bounds(const Candidate&)
 // Eligible: bool(const Candidate&)
 // Caller handles static collider/vehicle occlusion and applies damage only

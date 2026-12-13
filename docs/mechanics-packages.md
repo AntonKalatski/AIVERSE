@@ -13,7 +13,7 @@ mechanics; they do not silently replace existing FPS movement, RTS abilities/dam
 | stealth-senses | Sight cones (near/focus/peripheral) with owner light/cover/stance/visibility multipliers and LOS callback, hearing with occlusion callback and noise/query budgets, decaying footprint/scent markers, per observer-target suspicion meters (Unaware/Suspicious/Searching/Alert), delayed ally alerts sharing last known positions, deterministic search points with give-up, disguises, hiding spots (see [Stealth and senses](#stealth-and-senses-stealth-senses-010)) | Perception records and events only. Owner supplies poses, multipliers, raycasts/occlusion and search candidates and moves agents. Not RTS fog of war. No sound propagation, navmesh routes or presentation. |
 | physical-interactions | Pick up/carry (hold point, mass limit, carry speed penalty, drop when blocked), charged throws with an arc preview from the same integrator and swept landing, push/pull (free or grid, friction/mass resistance, cooperative pushing, blocking), XPBD ropes with a fixed iteration count, attach/detach and breaking force, hinged/sliding doors (locks/keys, one-way, timing, auto-reverse), waypoint moving platforms with per-rider carry deltas, breakables (damage types, thresholds, stages, debris requests) (see [Physical interactions](#physical-interactions-physical-interactions-010)) | Authoritative kinematic policies over owner collision (engine/world). Box3D stays presentation-only (debris). No rigid-body stacking, rotation of props/platforms, rope-world collision or rendering. |
 | match-rules | Warmup/live/overtime/intermission/finished, team score events, best-of rounds, draws and capture points. MatchObjectives.h (0.2.0): capture/hold zones with contest rules and decay, king of the hill, payload, elimination with lives/respawn waves, extraction, bomb/defuse, ordered route gates, contested overtime clock, spectator transitions (see [Match objectives](#match-objectives-match-rules-020)) | Native extension policies returning events/scores for the match owner; existing built-in victory modes stay owned by their modules. Presence, deaths, pickups and gate crossings come from the authoritative owner. No cart physics, bomb/HUD presentation or network spectating. |
-| battle-royale | Phased safe zone (seeded nested circles, wait/shrink, per-phase damage, authored centres), bombardment strikes inside the safe circle, supply drops, air insertion (seeded carrier path, door, forced eject, free fall / dive, manual and automatic parachute, landing), last-team-standing standings (knockdowns, revives, wipes finish knocked mates, kill credit, damage, shared same-tick placements, winner or draw, kill feed), pre-match lobby countdown with bot fill (see [Battle royale](#battle-royale-battle-royale-010)) | Owner reports downs/outs/revives/damage and the ground height under skydivers, decides who a shell or the zone hits, spawns crate loot and hands landed actors back to its motor; health, collision, HUD and bots stay with their owners. |
+| last-standing | Phased safe zone (seeded nested circles, wait/shrink, per-phase damage, authored centres), bombardment strikes inside the safe circle, supply drops, air insertion (seeded carrier path, door, forced eject, free fall / dive, manual and automatic parachute, landing), last-team-standing standings (knockdowns, revives, wipes finish knocked mates, kill credit, damage, shared same-tick placements, winner or draw, kill feed), pre-match lobby countdown with bot fill (see [Last standing](#last-standing-last-standing-010)) | Owner reports downs/outs/revives/damage and the ground height under skydivers, decides who a shell or the zone hits, spawns crate loot and hands landed actors back to its motor; health, collision, HUD and bots stay with their owners. |
 | narrative-graphs | JSON/localization-key graphs, conditional choices, fact set/add transactions, visits, command deduplication and endings; 0.2.0 social scenes: typed facts, relationship meters, knowledge, AND/OR/NOT conditions, flags, chapters/acts, deferred consequences, speakers, cue requests, barks, VN backlog/skip-read/auto-advance (see [Narrative scenes](#narrative-scenes-narrative-graphs-020)) | Project UI/cinematics consume committed nodes, CueRequest records and bark lines. No scene playback, audio, QTE or online reward grant. |
 
 | narrative-graphs | JSON/localization-key graphs, conditional choices, fact set/add transactions, visits, command deduplication and endings | Project UI/cinematics consume committed nodes. No automatic scene playback, audio, QTE or online reward grant. |
@@ -54,7 +54,7 @@ block of eight here before using it.
 | 96..103 | card-games, tactics-grid, cards-turns-bots |
 | 104..111 | settlement-production, survival-ecology |
 | 112..119 | puzzle-solvers |
-| 120..127 | battle-royale (own `royaleSave` / `royaleLoad`, genre/royale/Persistence.h) |
+| 120..127 | last-standing (own `lastStandingSave` / `lastStandingLoad`, engine/mechanics/laststanding/Persistence.h) |
 | 128..135 | vehicle-controllers race sessions (128 `RaceSessionState`) |
 | 136..143 | anatomy-damage (136 `AnatomyBodyState`, 137 `AnatomyBodyComponent`, 138 `AnatomyCommandQueue`) |
 | 144..199 | free |
@@ -67,9 +67,9 @@ Executable hosts link `AIVERSE::mechanics`; registered OBJECT modules call
 backend dependencies on the owning aiverse_game target, avoiding object-library linkage cycles.
 For header-only policies without projectile collision, `AIVERSE::gameplay_native` is sufficient.
 
-See `examples/native/libraries/GenreConsumer.cpp` for validated settings and NativeState storage.
+See `examples/native/libraries/ActionBotsConsumer.cpp` for validated settings and NativeState storage.
 The library_demo native module now initializes these records in setup (module VERSION 7: adds the stage 1-4 genre records, including puzzles, cards/tactics, vehicles/sports and settlement/survival).
-`tests/libraries/genre_tests.cpp` runs trajectories, combos, world collision, round transitions,
+`tests/libraries/action_bots_tests.cpp` runs trajectories, combos, world collision, round transitions,
 choice transactions and restoration checks. No engine source edit is required in a consuming project.
 
 External input must arrive as validated Commands. Use these helpers inside the owning authoritative
@@ -208,7 +208,7 @@ definition versions in the project save envelope. `storeBytes/loadBytes` reuse r
 to bridge records to NativeState arrays. Bot persistence uses the same byte bridge.
 
 Run catalog.py check, generate_gameplay.py --check, tests/libraries/run.py and native_consumer.py.
-Run root `aiverse_library_genre_tests` and the standalone test under ASan/UBSan. For engine wiring, add
+Run root `aiverse_library_action_bots_tests` and the standalone test under ASan/UBSan. For engine wiring, add
 real gameplay acceptance and replay/save checks. Current tests exercise the C++ policies and real
 collision; they are not a claim that a complete platformer/fighting/story UI is shipped. No rendering
 changes in this batch. Windows, Metal presentation, mobile and web runtime paths remain unverified.
@@ -271,9 +271,9 @@ and non-ascending IDs fail with path-qualified messages.
 **State:** `CombatActorState{dodge,guard,poise,lock}` and each member are `genre::save/load` records
 (kinds 32..36 reserved for this package), canonical and validated on load. `combatHash` / `hashCombatState`
 hash the canonical bytes for the simulation checksum. All steppers reject repeated/backwards ticks.
-`GenreConsumer.cpp` runs one swing into a defender, resolves the contact, applies poise and stores
+`ActionBotsConsumer.cpp` runs one swing into a defender, resolves the contact, applies poise and stores
 `genre.combat`, `genre.combat_swing` and `genre.combat_hash` in NativeState. Verified only with g++ 11
-(Linux VM): header syntax checks, `aiverse_library_genre_tests` sources built by hand (also ASan/UBSan) and
+(Linux VM): header syntax checks, `aiverse_library_action_bots_tests` sources built by hand (also ASan/UBSan) and
 the consumer function in a standalone driver. Full engine build, aiverse_tests, CMake isolation tests,
 native module export and headless restore matches were not run for this package.
 
@@ -345,13 +345,13 @@ Tables use `readWeaponDefinitions` (`examples/libraries/mechanics/weapons.json`)
 canonical encoding, invalid records rejected). Store each in its own NativeState key and bind the
 immutable configs/definitions in the project save envelope. `hashWeapon(hasher, value)` / `weaponHash`
 fold the canonical encoding of states and of per-call outcomes (penetration, explosion hits, launch,
-feed/charge steps) into the owner's checksum. `GenreConsumer.cpp` validates settings and definitions,
+feed/charge steps) into the owner's checksum. `ActionBotsConsumer.cpp` validates settings and definitions,
 runs each policy once and stores initial feed/charge/loadout records.
 
-Verified: header syntax checks (g++ 11, `-Wall -Wextra -Werror -pedantic`), `genre_tests.cpp` with g++
+Verified: header syntax checks (g++ 11, `-Wall -Wextra -Werror -pedantic`), `action_bots_tests.cpp` with g++
 (also under ASan/UBSan) covering penetration chains, explosion ordering/falloff/occlusion, feed/reload/
 overheat sequences, charge tiers, attachment stacking, aim accuracy, save/restore and invalid data, and a
-standalone run of the GenreConsumer function. Not verified in that change: CMake/full engine build,
+standalone run of the ActionBotsConsumer function. Not verified in that change: CMake/full engine build,
 `aiverse_tests`, headless matches, MSVC/clang, platform runtimes.
 
 ## Match objectives (match-rules 0.2.0)
@@ -428,14 +428,14 @@ kinds, short/repeating paths, checkpoints outside the path, non-ascending gate I
 `RouteState` 45, `ObjectiveClockState` 46, `SpectatorState` 47 (kinds 40..47 reserved for this package;
 version 1, canonical, validated on load). Store each in its own NativeState key; bind settings and layout
 versions in the save envelope. `hashObjective(hasher, state)` / `objectiveHash` fold the kind + canonical
-bytes into the checksum; `hashObjective(hasher, events)` hashes per-tick outcomes. `GenreConsumer.cpp`
+bytes into the checksum; `hashObjective(hasher, events)` hashes per-tick outcomes. `ActionBotsConsumer.cpp`
 (`libraryMatchObjectivesConsumerExample`) validates settings and a layout, steps a zone, cart and clock
 once, awards events through the match and stores six records.
 
 Verified with g++ 11 only (Linux VM): header syntax checks (`-Wall -Wextra -Werror -pedantic`),
-`genre_tests.cpp` built by hand and run (also under ASan/UBSan) covering every mode, contest/decay/
+`action_bots_tests.cpp` built by hand and run (also under ASan/UBSan) covering every mode, contest/decay/
 interruption edge cases, a multi-mode 80-tick match restored mid-way with identical hashes, invalid
-records/settings/layouts, and the GenreConsumer chain in a standalone driver. Not verified: CMake/full engine
+records/settings/layouts, and the ActionBotsConsumer chain in a standalone driver. Not verified: CMake/full engine
 build, `aiverse_tests`, native module export, headless matches, clang/MSVC, platform runtimes.
 
 ## Stealth and senses (stealth-senses 0.1.0)
@@ -506,7 +506,7 @@ observers cannot see it (no LOS call) until their search reaches a candidate car
 
 **Outputs for bots.** `PerceivedTarget{observer, target, level, suspicion, lastKnown, lastKnownTick, lastSense,
 sensedNow, visibleNow, strengthNow, searching}` sorted by (observer, target), one per record of present
-observers. This is the contract for genre bot policies: chase/engage on `visibleNow && level==Alert`, investigate
+observers. This is the contract for action bot policies: chase/engage on `visibleNow && level==Alert`, investigate
 `lastKnown` or `searchGoal` when Searching, idle otherwise. `SenseEvent{kind, observer, target, value, extra}`
 lists transitions in tick order. Callers convert records to `ai-perception` observations if they need TTL memory.
 
@@ -522,20 +522,20 @@ empty factions, bad positions/capacities/scales throw `JsonError("senses.<path>:
 hiding; `ObserverState` 49, `SearchState` 50, `DisguiseState` 51, `HidingState` 52 are also records. Kinds 48..55
 are reserved for this package. Records are canonical and validated on load. `sensesHash` hashes states and
 reports; `sensesConfigHash` binds the config. `removeSenseAgent` drops a destroyed entity everywhere.
-`GenreConsumer.cpp` (`librarySensesConsumerExample`) runs one tick for a guard pair and an intruder and stores
+`ActionBotsConsumer.cpp` (`librarySensesConsumerExample`) runs one tick for a guard pair and an intruder and stores
 `genre.senses`, `genre.senses_hash` and `genre.senses.config`.
 
 Verified only with g++ 11 (Linux VM): header syntax checks (`-Wall -Wextra -Werror -pedantic`),
-`genre_tests.cpp` built by hand (also under ASan/UBSan) covering cones/ranges, LOS order and budget, noise
+`action_bots_tests.cpp` built by hand (also under ASan/UBSan) covering cones/ranges, LOS order and budget, noise
 occlusion/budget, suspicion thresholds/decay, alert delay/relay, search planning/give-up/re-plan, disguises,
-hiding/reveal, trails, save/restore determinism and invalid data, and the GenreConsumer chain in a standalone
+hiding/reveal, trails, save/restore determinism and invalid data, and the ActionBotsConsumer chain in a standalone
 driver. Not run: CMake/isolation, `aiverse_tests`, native module export, headless restore matches, clang/MSVC.
 
 ## Genre bots (action-bots 0.1.0)
 
-Headers under `bots/`: `GenreCommon.h` (difficulty, perception record, target pick), `MeleeBot.h`, `ShooterBot.h`,
-`ObjectivePolicy.h`, `SquadRoles.h`, `GenreBotPersistence.h`, umbrella `GenreBots.h`, settings adapters
-`GenreBotConfig.h`. Target `AIVERSE::lib_action_bots` (depends on `combat-actions`, `weapon-policies`,
+Headers under `bots/`: `ActionBotCommon.h` (difficulty, perception record, target pick), `MeleeBot.h`, `RangedBot.h`,
+`ObjectivePolicy.h`, `SquadRoles.h`, `ActionBotPersistence.h`, umbrella `ActionBots.h`, settings adapters
+`ActionBotConfig.h`. Target `AIVERSE::lib_action_bots` (depends on `combat-actions`, `weapon-policies`,
 `configuration`); native OBJECT modules call `aiverse_native_use_libraries(target action-bots)`. Skill:
 `skills/ai/aiverse-action-bots`. Namespace `aiverse::lib::bots`; the policies are independent of genre labels.
 
@@ -570,7 +570,7 @@ i-frames cover the first active frames), Guard (raise at `activeStart - parryTic
 the first active frame; hold until the swing ends), Ignore (misread) or Retreat (no dodge ready and unblockable).
 `dodgeMilli` biases dodge vs guard. Lock-on: toggles to acquire once reacted. Stagger/committed swings hold position.
 
-**Shooter bot.** `stepShooterBot(config, feed, state, tick, self, seen, cover, rng) -> ShooterInput`. View turns at
+**Shooter bot.** `stepRangedBot(config, feed, state, tick, self, seen, cover, rng) -> RangedInput`. View turns at
 most `turnPerTick` per axis towards the solution plus seeded aim error, minus `recoilCompensationMilli` of the current
 recoil. Hitscan aims at the reported position; projectile weapons (`projectileSpeed > 0`) lead through
 `genre::solveIntercept` with `aim` (AimConfig) and do not fire when no solution exists. Fire (held trigger level) only
@@ -599,28 +599,28 @@ for its own payload, contested bonus, stickiness for the current choice; ties by
 points/payloads and Defend objectives. Feed `ObjectiveInfo` from the match/objective owner (capture state, payload
 progress); the policy does not evaluate any rules itself.
 
-**Settings.** Optional `genreBots` section (configuration 0.3.3): reaction/decision ticks, `aimErrorMicro` (micro-
+**Settings.** Optional `actionBots` section (configuration 0.3.3): reaction/decision ticks, `aimErrorMicro` (micro-
 turns), misread, melee band/attack range/opener/strafe/dodge preference/use flags, shooter band, projectile speed and
 gravity (milli), turn/fire/recoil tolerances (micro-turns), recoil compensation, reload/heat/retreat thresholds,
 cover distance weight, squad interval, offense/defense role weights, formation spacing/support/flank/defend radius,
 `attackShape` (0 line, 1 wedge, 2 column, 3 ring) and objective weights. The loader enforces the relations
 `meleeMin <= meleeMax`, `shooterMin <= shooterPreferred <= shooterMax`, `heatResume <= heatStop`;
-`genreBotSettingsErrors` adds readable cross-field errors (attack range below the band, projectile speed outside
+`actionBotSettingsErrors` adds readable cross-field errors (attack range below the band, projectile speed outside
 0 or 63..1000000, gravity without speed, all-zero role weights). Example: `examples/libraries/mechanics/bot-settings.json`.
 
-**State.** `MeleeBotState`, `ShooterBotState` and `SquadState` are `genre::save/load` records (version 1, kinds 56,
-57, 58; 59..63 reserved for later bot adapters), canonical and validated on load; `genreBotHash` /
-`hashGenreBot` fold them into the simulation checksum. Store each in its own NativeState key and bind configs,
-attack sets and weapon definitions in the save envelope. `GenreConsumer.cpp` (`genreBotConsumerExample`) runs one
+**State.** `MeleeBotState`, `RangedBotState` and `SquadState` are `genre::save/load` records (version 1, kinds 56,
+57, 58; 59..63 reserved for later bot adapters), canonical and validated on load; `actionBotHash` /
+`hashActionBot` fold them into the simulation checksum. Store each in its own NativeState key and bind configs,
+attack sets and weapon definitions in the save envelope. `ActionBotsConsumer.cpp` (`actionBotConsumerExample`) runs one
 tick of each policy and stores `bots.genre.melee`, `bots.genre.shooter`, `bots.genre.squad` and `bots.genre.hash`.
 
-**Verification.** `tests/libraries/genre_tests.cpp` (`genreBots`) runs a melee bot-vs-bot duel over combat-actions
+**Verification.** `tests/libraries/action_bots_tests.cpp` (`actionBots`) runs a melee bot-vs-bot duel over combat-actions
 (hitboxes, dodge, guard/parry, poise, lock-on) and a hitscan duel over the weapon feed/recoil/spread with a small owner
 simulation inside the test: reruns give equal hashes, a mid-fight save/restore continues bit-identically, and hard
 beats easy over seeds with swapped sides. Unit checks cover spacing, reaction delay, dodge/parry timing, hit-confirmed
 combos, lead, reload, heat hysteresis, burst control, cover, role stability, formations, objective scoring,
 persistence and invalid settings/data. Verified only with g++ 11 (Linux VM): header syntax checks, the genre tests
-built by hand (also ASan/UBSan) and a standalone run of the GenreConsumer function. Not verified: CMake/full engine
+built by hand (also ASan/UBSan) and a standalone run of the ActionBotsConsumer function. Not verified: CMake/full engine
 build, `aiverse_tests`, CMake isolation, native module export, headless restore matches, MSVC/clang, platform runtimes.
 
 **Perception from stealth-senses.** `bots/SensesPerception.h` `perceivedFromSenses(records, observer, facts,
@@ -797,15 +797,15 @@ line or a choice (`SkipStopped`, extra 1 for a choice). Auto mode advances a lin
 **State.** `NarrativeState` is record kind 64 (`BarkMemory` 65); kinds 64..71 are reserved for this package. The record
 body starts with format 1 for future migrations. `genre::load` checks structure and canonical bytes; then call
 `narrativeStateError(world, config, state)` to bind it to the definitions. `narrativeHash` hashes states and reports;
-bind `narrativeWorldHash` and `narrativeConfigHash` in the save envelope. `GenreConsumer.cpp`
+bind `narrativeWorldHash` and `narrativeConfigHash` in the save envelope. `ActionBotsConsumer.cpp`
 (`narrativeSceneConsumerExample`) runs one tick of a tiny social scene and stores `genre.narrative`, `genre.narrative.legacy`,
 `genre.narrative.world`, `genre.narrative.config` and `genre.narrative.cue`.
 
-Verified only with g++ 11 (Linux VM): header syntax checks (`-Wall -Wextra -Werror -pedantic`), `genre_tests.cpp` built by
+Verified only with g++ 11 (Linux VM): header syntax checks (`-Wall -Wextra -Werror -pedantic`), `action_bots_tests.cpp` built by
 hand (the narrative-scene tests also standalone under ASan/UBSan) covering legacy loading, relationship thresholds and clamping, knowledge-gated and once choices, scene- and
 tick-delayed consequences, scene-local reset vs persistent world state, chapter/act, cue ordering and sequences, bark
 priority/cooldowns/once/tie-break, backlog limits, skip-read and auto-advance, save/restore mid-scene with identical
-continuation, rejected ticks/commands and invalid data paths, and the GenreConsumer chain in a standalone driver.
+continuation, rejected ticks/commands and invalid data paths, and the ActionBotsConsumer chain in a standalone driver.
 Not run: CMake/isolation, `aiverse_tests`, native module export, headless restore matches, clang/MSVC.
 
 ## Physical interactions (physical-interactions 0.1.0)
@@ -903,10 +903,10 @@ Definitions: `readInteractionDefinitions` (`examples/libraries/mechanics/interac
 `BreakableState` 85; kinds 80..87 are reserved for this package (narrative takes 64..71, cinematic 72..79). Load checks
 structure; each step re-checks the records against the definitions. `interactionHash` folds canonical bytes into the
 checksum, `interactionConfigHash` / `interactionDefinitionsHash` bind the immutable data in the save envelope.
-`GenreConsumer.cpp` (`physicalInteractionConsumerExample`) runs one tick of carry, door, platform and breakable steps
+`ActionBotsConsumer.cpp` (`physicalInteractionConsumerExample`) runs one tick of carry, door, platform and breakable steps
 and stores `genre.interaction.{carry,doors,platforms,breakables}` plus hashes.
 
-**Verification.** `tests/libraries/genre_tests.cpp` (`physicalInteractions`): throw preview points/landing equal the
+**Verification.** `tests/libraries/action_bots_tests.cpp` (`physicalInteractions`): throw preview points/landing equal the
 simulated flight tick by tick, mid-flight restore continues bit-identically, mass/reach refusals and carry speed
 penalty, drop when carried into a wall; cooperative push, friction refusal, blocked free push without creeping, grid
 move/arrival/blocking and restore; hanging rope tension within 10% of the weight, less stretch with more iterations,
@@ -914,7 +914,7 @@ breaking, detach/attach to a body with pull output, restore; door key/lock/scrip
 hold without auto-reverse, one-way side, hinged bounds, restore; platform rider deltas fed through `stepLocomotion`
 for 90 ticks (exact offset when idle, relative walking), ascending rider order, waits, restore; breakable thresholds,
 immunity, duplicates, stages, debris seeds; invalid JSON/settings/inputs. Verified only with g++ 11 (Linux VM): header
-syntax checks, the genre tests built by hand, the physical tests also under ASan/UBSan, and the full GenreConsumer
+syntax checks, the genre tests built by hand, the physical tests also under ASan/UBSan, and the full ActionBotsConsumer
 chain in a standalone driver. Not verified: CMake/isolation, `aiverse_tests`, native module export, headless restore
 matches, MSVC/clang, platform runtimes, any Box3D debris presentation.
 
@@ -1009,16 +1009,16 @@ paths for syntax (`cinematic.scenes[0].cues[2].kind: unknown value 'x' ...`) and
 **State.** `TimeState` kind 72, `SceneState` 73, `QteProgress` 74, `ParticipantState` 75; kinds 72..79 are reserved
 for this package (narrative uses 64..71). Records are canonical and validated on load; `stepScene` rejects a state
 whose scene id/version, cursor or stop indices do not match the library. `cinematicHash` hashes states, reports and
-definitions; bind `sceneLibraryHash(lib)` in the save envelope. `GenreConsumer.cpp`
+definitions; bind `sceneLibraryHash(lib)` in the save envelope. `ActionBotsConsumer.cpp`
 (`libraryCinematicConsumerExample`) starts a scene from narrative cue 42 through two ticks of time domains and stores
 `genre.cinematic.time`, `genre.cinematic.scene`, `genre.cinematic_hash` and `genre.cinematic.library`.
 
-Verified only with g++ 11 (Linux VM): header syntax checks (`-Wall -Wextra -Werror -pedantic`), `genre_tests.cpp`
+Verified only with g++ 11 (Linux VM): header syntax checks (`-Wall -Wextra -Werror -pedantic`), `action_bots_tests.cpp`
 built by hand covering time-scale exactness over 300000 ticks, gaps, nesting, stacked/cancelled/expiring requests,
 cue order with skip/seek, sync timeouts/pause/frozen domains, QTE judging per kind with difficulty and
 accessibility, in-scene branches, staging fallbacks and input locks, checkpoint resume, queued narrative triggers,
 save/restore mid-scene on the example library and invalid data; the cinematic tests also under ASan/UBSan, and the
-GenreConsumer function in a standalone driver. Not run: CMake/isolation, `aiverse_tests`, native module export,
+ActionBotsConsumer function in a standalone driver. Not run: CMake/isolation, `aiverse_tests`, native module export,
 headless restore matches, clang/MSVC.
 
 **Narrative cues.** `genre/NarrativeCinematicBridge.h` connects narrative-graphs to scenes. Each tick the owner passes
@@ -1034,7 +1034,7 @@ twice. Unknown cue IDs reach the runner and produce `TriggerIgnored`. `Narrative
 `genre/PuzzleSolvers.h` (headers `Puzzle{Common,Match3,Flood,Sliding,Constraints,Sokoban,Data,Persistence}.h`) and the
 bot policy `bots/PuzzleBot.h`; target `AIVERSE::lib_puzzle_solvers` (depends on `grid-puzzles`, whose
 `strategy/Puzzles.h` 0.2.0 adds `pushDeadCells`, `pushDeadlocked`, `solvePushAStar` and `pushHint`). Executable
-example: `examples/libraries/mechanics/puzzles` (CTest `library_genre_puzzles_example`).
+example: `examples/libraries/mechanics/puzzles` (CTest `library_puzzles_example`).
 
 **Determinism model.** Integer-only; cells are row-major; neighbours are visited left, right, up, down; candidate
 moves, colors, pieces and values are tried in ascending order; ties always go to the earlier candidate. Randomness
@@ -1081,7 +1081,7 @@ commands including undo/redo, sudoku unique (30 givens) and filled by the bot in
 `0b6d45dc43315a37`.
 
 Verified only with g++ 11 (Linux VM): header syntax checks, all genre/bots headers in one TU, the
-`library_genre_puzzles` and `library_genre_puzzles_example` CTests (also under ASan/UBSan), `strategy_libraries`,
+`library_puzzles` and `library_puzzles_example` CTests (also under ASan/UBSan), `strategy_libraries`,
 and the consumer in a standalone driver. Not run: the full `tests/libraries/run.py`, native module export,
 `aiverse_tests`, headless matches, clang/MSVC.
 
@@ -1187,7 +1187,7 @@ validate strictly with path-qualified `JsonError`s (`cards.cards[0]: unknown key
 duel with hidden hands, responses and guard, and a hex skirmish of two three-unit squads with AP, initiative, cover
 and overwatch, both bot-vs-bot, each played twice; CTest `library_cards_turns_example` passes only with winners and
 identical hashes. Seed 7 (g++ 11): duel won by seat 1 on turn 9, skirmish won by team 2 in round 3, final hash
-`4f6976405a5c23b1`. `tests/libraries/genre_cards_turns_tests.cpp` (CTest `library_cards_turns`) covers data errors,
+`4f6976405a5c23b1`. `tests/libraries/cards_turns_tests.cpp` (CTest `library_cards_turns`) covers data errors,
 stack order/counter/fizzle, guard, separate combat, mulligans, fatigue/burn/turn limit, effects, hidden information
 and reveal, bot games across seeds with restore, grid costs/paths/lines/cover/hit chance, initiative/delay/speed
 modifiers/AP/overwatch, rejected commands, views and event filtering, WeGo conflicts/simultaneous fire/overwatch and
@@ -1195,7 +1195,7 @@ persistence. `examples/native/libraries/CardsTurnsConsumer.cpp` stores `genre.ca
 `genre.cards_turns_hash`, `genre.cards.library` and `genre.tactics.scenario` (module VERSION unchanged).
 
 Verified only with g++ 11 (Linux VM): header syntax checks, all genre/bots headers in one TU, the test file and the
-example built by hand (tests also under ASan/UBSan), GenreConsumer/CardsTurnsConsumer syntax checks and the consumer
+example built by hand (tests also under ASan/UBSan), ActionBotsConsumer/CardsTurnsConsumer syntax checks and the consumer
 function in a standalone driver. Not run: CMake/CTest registration, isolation, native module export, headless
 restore matches, clang/MSVC.
 
@@ -1374,7 +1374,7 @@ reports; bind `sportsDefinitionsHash(field, rules, formations)`.
 car-to-car contacts, positions, respawns) and a 3v3 golden-goal football match between two bot teams, saves and reloads
 every record mid-run and prints the results and a final hash. CTest `library_vehicles_sports_example` runs it twice
 (`tests/libraries/vehicles_sports_example.cmake`) and requires a race winner, a match winner and equal hashes;
-`library_vehicles_sports` runs `tests/libraries/genre_vehicles_sports_tests.cpp`. `VehiclesSportsConsumer.cpp` is the
+`library_vehicles_sports` runs `tests/libraries/vehicles_sports_tests.cpp`. `VehiclesSportsConsumer.cpp` is the
 library_demo native consumer. Verified only with g++ (Linux): header syntax checks, all genre/bots headers in one TU,
 the tests and the example built by hand (also ASan/UBSan). Not verified: CMake/isolation, `aiverse_tests`, native
 module export, headless restore matches, MSVC/clang, platform runtimes.
@@ -1511,8 +1511,8 @@ events, deer 56 / wolves 14 (25 hunted by colonists, 9 killed by wolf agents), 1
 `examples/native/libraries/ProductionSurvivalConsumer.cpp` runs two ticks of the same owner order and stores the records.
 
 Verified only with g++ 11 (Linux VM): all headers individually (`-Wall -Wextra -Werror -pedantic`; the new headers are also
-clean without `-Wno-misleading-indentation`) and all genre/bots headers together; `genre_production_survival_tests.cpp` and the
-example built by hand and run, also under ASan/UBSan; the native consumer function in a standalone driver; GenreConsumer.cpp
+clean without `-Wno-misleading-indentation`) and all genre/bots headers together; `production_survival_tests.cpp` and the
+example built by hand and run, also under ASan/UBSan; the native consumer function in a standalone driver; ActionBotsConsumer.cpp
 syntax. Not run: CMake/ctest (no cmake in the VM), isolation tests, native module export, headless restore matches,
 clang/MSVC.
 ## Boss encounters (boss-encounters 0.1.0)
@@ -1623,12 +1623,12 @@ HUD banners and network authority (wiring into GameCore units: below).
 and the schedule on real units with rules statuses, orders, flow fields, events, saves and checksums; see
 [encounters.md](encounters.md) and `templates/boss_arena`.
 
-## Battle royale (battle-royale 0.1.0)
+## Last standing (last-standing 0.1.0)
 
-Headers in `libraries/include/aiverselib/mechanics/royale/` (the first package in its own folder, no aggregate
+Headers in `engine/mechanics/laststanding/` (the first package in its own folder, no aggregate
 includes): `SafeZone.h`, `Bombardment.h`, `SupplyDrops.h`, `Insertion.h`, `Standings.h`, `Lobby.h`, `Data.h`
-(JSON), `Persistence.h` (records), `BattleRoyale.h` (all). Target `AIVERSE::lib_battle_royale` (aiverse_engine only).
-Recipe: `skills/gameplay/aiverse-battle-royale/SKILL.md`; example data: `examples/libraries/mechanics/royale/royale.json`.
+(JSON), `Persistence.h` (records), `LastStanding.h` (all). Target `AIVERSE::lib_last_standing` (aiverse_engine only).
+Recipe: `skills/gameplay/aiverse-last-standing/SKILL.md`; example data: `examples/libraries/mechanics/last-standing/last-standing.json`.
 
 **Safe zone.** `SafeZoneDef` = playable bounds, initial circle, start tick, `centerPull` (0 concentric .. 1 anywhere
 that fits) and up to 32 phases (`wait`, `shrink`, target `radius`, `damage` every `interval` ticks, optional authored
@@ -1652,20 +1652,20 @@ toward `move * glideSpeed`; the chute opens on request above `minDeployHeight` (
 `autoDeployHeight` above the reported ground; Parachute glides at `chuteSpeed` / `chuteFallSpeed`; Landed clamps to
 the ground. Units are metres per tick.
 
-**Standings.** Competitors join teams before `startRoyaleStandings`. `reportDown` knocks a victim while a teammate
+**Standings.** Competitors join teams before `startLastStandingStandings`. `reportDown` knocks a victim while a teammate
 stands (with `knockdowns`), otherwise it is out; a knocked victim reported again is out. When no member of a team
 stands, its knocked members are finished (credited to their knocker with `finishKnocked`), the team takes placement
 `teams still in + 1`, earlier same-tick outs share the better place, and at one team left the match finishes with a
 winner. `reportOutTogether` settles several outs at once: if the last teams all go out there it is a draw
-(`winner = -1`). `reportRevive`, `reportDamage` (enemy damage only) and `royaleRanking` complete the table; every
+(`winner = -1`). `reportRevive`, `reportDamage` (enemy damage only) and `lastStandingRanking` complete the table; every
 call returns kill-feed events (Knocked, Eliminated, Revived, TeamOut, Winner, Draw).
 
-**Lobby.** `stepRoyaleLobby` starts a countdown when `fillPlayers` joined or `maxWait` passed with `minPlayers`,
+**Lobby.** `stepLastStandingLobby` starts a countdown when `fillPlayers` joined or `maxWait` passed with `minPlayers`,
 cancels it when the count drops below `minPlayers`, and reports `botFill` seats on Started.
 
 **State and checks.** Record kinds 120..126 (120 SafeZoneState, 121 BombardmentState, 122 SupplyDropState,
-123 InsertionFlight, 124 SkydiverState, 125 RoyaleStandings, 126 RoyaleLobbyState); `hashRoyale` folds canonical bytes
-into checksums; bind `royaleDataHash` of the JSON. `tests/libraries/royale_tests.cpp` (`library_royale`) covers
+123 InsertionFlight, 124 SkydiverState, 125 LastStandingStandings, 126 LastStandingLobbyState); `hashLastStanding` folds canonical bytes
+into checksums; bind `lastStandingDataHash` of the JSON. `tests/libraries/last_standing_tests.cpp` (`library_last_standing`) covers
 nesting and interpolation of circles, multi-stage steps, damage intervals, authored and concentric centres,
 bombardment and drop schedules, flight geometry, jump / dive / manual and automatic chutes / forced eject / landing,
 knock / revive / wipe / credit / tie / draw, lobby countdown and cancel, JSON errors, save/load of every state and
@@ -1703,7 +1703,7 @@ Off-mesh navigation links (jump, drop, ladder, climb, door, teleport) planned to
 - Describe links as data (`NavLink`: from, to, kind, cost, bidirectional, traverseTicks, arcHeight, enabled).
 - `planWithLinks(links, start, goal, meshCost)` - `meshCost(a, b)` returns the walking distance on your mesh (bots/NavMesh.h, engine/nav) or nullopt; the result is a list of Walk/Link legs.
 - Drive a link with `beginLink` + `stepLinkTraversal(links, traversal, tick, doorOpen)`; doors make the agent wait until open.
-- `generateCover(boxes, config, standable)` returns cover spots (half/full by box height) around box obstacles; map them to `bots::CoverCandidate` for ShooterBot.
+- `generateCover(boxes, config, standable)` returns cover spots (half/full by box height) around box obstacles; map them to `bots::CoverCandidate` for RangedBot.
 - Persist LinkTraversal with mechanics::save/load (kind 201).
 
 Limits: Links are not extracted from geometry automatically; the planner calls meshCost for node pairs (fine for hundreds of links).
@@ -1715,9 +1715,9 @@ Limits: Links are not extracted from geometry automatically; the planner calls m
 3D navigation for flyers, ships and swimmers: occupancy grid from boxes, deterministic 26-neighbour A* with smoothing, flock avoidance and 3D formation slots.
 
 - Build a grid with `buildVolumeGrid(area, cellSize, agentRadius, obstacleBoxes)`; rebuild when obstacles change.
-- `findVolumePath(grid, start, goal, maxExpanded)` returns smoothed waypoints; `partial` when the expansion budget ran out.
-- `flockSteer(config, self, neighbours, goal, obstaclePush)` gives a bounded acceleration for fleets and swarms.
-- `formationSlot3D(leader, yaw, pitch, offset)` rotates formation offsets in 3D for ships and aircraft.
+- `findVolumePath(grid, start, goal, maxExpanded)` (NAV `engine/nav/VolumeNavigation.h`, re-exported here; optional off-mesh links) returns smoothed waypoints; `partial` when the expansion budget ran out.
+- `flockSteer(config, self, neighbours, goal, obstaclePush)` gives a bounded acceleration for fleets and swarms (NAV `engine/nav/Flocking.h`, re-exported here).
+- `formationSlot3D(leader, yaw, pitch, offset)` rotates formation offsets in 3D for ships and aircraft (NAV `engine/nav/Formations.h`, re-exported here).
 
 Limits: Dense grid (up to 4M cells); no hierarchical or streamed volumes yet.
 

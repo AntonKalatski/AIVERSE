@@ -1,17 +1,19 @@
 #!/bin/bash
 # Copy of the 2026-11-22 STRATA acceptance driver (docs/strata.md, "Hardware acceptance").
-# Paths are KINGSTON defaults; run from a .command on the Mac.
+# Paths default to $BUILD_VOLUME/AIVERSE-builds (tools/env/build_volume.sh); run from a .command on the Mac.
 # STRATA acceptance on the Mac (native arm64 Release): build, CTests, Metal fixtures, castle STRATA on/off.
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
-W="${STRATA_ACCEPT_ROOT:-/Volumes/KINGSTON/AIVERSE-builds/strata-accept}"
+. "$SRC/tools/env/build_volume.sh"
+V="$(aiverse_build_volume || true)"
+[[ -n "$V" && -w "$V" ]] || { echo "FAIL build volume (BUILD_VOLUME) not writable"; exit 2; }
+W="${STRATA_ACCEPT_ROOT:-$V/AIVERSE-builds/strata-accept}"
 B="${STRATA_BUILD_DIR:-$W/arm64}"
 L=$W/logs; mkdir -p "$L" "$W/tmp"; export TMPDIR="$W/tmp"
 ST=$L/status.txt
 say(){ echo "$(date +%H:%M:%S) $*" | tee -a "$ST"; }
 STEPS="${STEPS:-build ctest metal castle}"
-[[ -w /Volumes/KINGSTON ]] || { say "FAIL KINGSTON not writable"; exit 2; }
 say "start steps=$STEPS host=$(uname -m) cpu=$(sysctl -n machdep.cpu.brand_string) load=$(sysctl -n vm.loadavg)"
 TESTS="aiverse_strata_auto_select_tests aiverse_strata_builder_tests aiverse_strata_seams_tests aiverse_strata_model_adapter_tests aiverse_strata_source_seams_tests aiverse_strata_view_tests aiverse_strata_lod_benchmark aiverse_strata_gpu_scene_tests aiverse_strata_gpu_culling_tests aiverse_strata_vulkan_kernel_tests aiverse_strata_render_routing_tests aiverse_strata_portable_tests aiverse_strata_debug_view_tests aiverse_strata_index_residency_tests aiverse_strata_index_pages_tests aiverse_strata_disk_pages_tests aiverse_strata_streaming_coordinator_tests"
 METAL="aiverse_strata_metal_parity aiverse_strata_metal_temporal aiverse_strata_metal_raster_parity aiverse_strata_metal_depth_multiview_parity aiverse_strata_metal_reflection_material_parity aiverse_strata_metal_portable_parity"

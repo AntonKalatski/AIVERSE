@@ -26,7 +26,7 @@ Cost: 24 taps + depth reads per pixel instead of up to 8, for metric DoF only.
 macOS (Metal), `aiverse_lens_showcase`, Sponza, 1920x1080, 35 mm f/1.4 focus 4 m:
 the shader compiles (`pipelineFailures=0`), and the near blue curtain and ivy now soften
 over the column and the background instead of ending on a sharp line (before/after frames in
-`/Volumes/KINGSTON/AIVERSE-builds/lens-p2/shots/h1-old.ppm`, `h1-new.ppm`).
+`$BUILD_VOLUME/AIVERSE-builds/lens-p2/shots/h1-old.ppm`, `h1-new.ppm`).
 
 ## Not verified
 

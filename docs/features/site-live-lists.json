@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "id": "site-live-lists",
+  "owner": "build",
+  "changed_paths": [
+    ".github/workflows/site.yml",
+    "AGENTS.md",
+    "docs/agents/contracts/release-site.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/README.md",
+    "docs/devlog/systems.json",
+    "docs/evidence/site-live-lists-20261212b.json",
+    "docs/evidence/site-live-lists-20261212b.log.txt",
+    "docs/features/site-live-lists.json",
+    "site/devlog.js",
+    "site/live.js",
+    "skills/workflow/aiverse-devlog/SKILL.md",
+    "skills/workflow/aiverse-site-publish/SKILL.md",
+    "tests/site_live_parity.mjs",
+    "tools/site/build.py",
+    "tools/site/render.py",
+    "tools/site/site-workflow.yml"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "build.py feed generates docs/devlog/live/{site,entries}.json; check fails while stale; site/live.js re-renders next release, roadmap page, main-page roadmap lines and devlog from main with the baked page as fallback; Site workflow publishes on push to main.",
+      "evidence": [
+        "tools/site/build.py",
+        "site/live.js",
+        "docs/agent-handoffs/site-live-lists-20261212.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses render.py markup and localization rules; the only new data path is a generated feed from the existing docs/devlog sources. No engine code.",
+      "evidence": [
+        "tools/site/render.py",
+        "docs/devlog/README.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Website tooling, no engine API.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-site-publish and aiverse-devlog document feed, live lists and the workflow.",
+      "evidence": [
+        "skills/workflow/aiverse-site-publish/SKILL.md",
+        "skills/workflow/aiverse-devlog/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No MCP surface: website tooling.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Public website, not Studio.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No saved engine data; the feed is generated from docs/devlog.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graphs.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "site.json 368 KB (113 KB gzip), entries.json 641 KB (191 KB gzip) served gzip by raw.githubusercontent.com; re-render only when the SHA-256 differs from the baked one.",
+      "evidence": [
+        "docs/agent-handoffs/site-live-lists-20261212.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Headless Chromium (Playwright) on Linux against the built site. Safari/Firefox NOT RUN.",
+      "evidence": [
+        "tests/site_live_parity.mjs",
+        "docs/agent-handoffs/site-live-lists-20261212.md",
+        "docs/evidence/site-live-lists-20261212b.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new runtime or build dependencies: stdlib Python, plain browser JS; the test reuses the preinstalled Playwright.",
+      "evidence": [
+        "docs/agent-handoffs/site-live-lists-20261212.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No engine runtime.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Website feature; the site itself is the example.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "node tests/site_live_parity.mjs build/site: 38/38 (re-render equals baked for 3 pages x 9 languages, devlog x 9 languages, unchanged feed not re-rendered, new entry appears, failure keeps baked).",
+      "evidence": [
+        "tests/site_live_parity.mjs",
+        "docs/agent-handoffs/site-live-lists-20261212.md",
+        "docs/evidence/site-live-lists-20261212b.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff with SHA, commands and limits.",
+      "evidence": [
+        "docs/agent-handoffs/site-live-lists-20261212.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/devlog/README.md, release-site contract, AGENTS.md rule updated.",
+      "evidence": [
+        "docs/devlog/README.md",
+        "docs/agents/contracts/release-site.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Squashed into main 4513f477e; build.py publish pushed gh-pages 207de0f33 from main 22cf3f39e (the first Site workflow run was still queued). The published page hashes equal sha256 of docs/devlog/live/*.json on raw main; headless Chromium with the published live.js fetched site.json/entries.json from raw main (200) and re-rendered next release (12 items) and devlog (182 entries).",
+      "evidence": [
+        "docs/agent-handoffs/site-live-lists-20261212.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-devlog",
+      "aiverse-site-publish"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/site-live-lists-20261212b.json"
+  ]
+}

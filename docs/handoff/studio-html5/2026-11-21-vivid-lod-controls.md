@@ -10,7 +10,7 @@ automaticLod (defaulttrue for old calls). Shared UI offers auto/LOD0, native fac
 renderer consumes it. Parts keep individual thresholds; no equal-level controller.
 Creator logs actual level counts; GLB chain tool registers standard extensions.
 
-PASS Creator/Studio KINGSTON builds; CTest4/4 auto_lod_runtime, vivid_human_wardrobe,
+PASS Creator/Studio BUILD_VOLUME builds; CTest4/4 auto_lod_runtime, vivid_human_wardrobe,
 vivid_face_shape, studio_human_appearance_session. Initial session test compile
 failed Json::number(3) ambiguous, fixed3.; no remaining build failure. Standalone
 ModelLodTransition assertions built with -UNDEBUG and passed (configured target

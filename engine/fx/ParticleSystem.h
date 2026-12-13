@@ -209,7 +209,7 @@ public:
     // Explicit presentation-only CPU replay seed; clears live particles and UID history.
     void resetDeterministicSeed(uint32_t seed);
 
-    // Generic camera/view packet: no dependency on an RTS or FPS camera.
+    // Generic camera/view packet: no dependency on a game camera.
     void setView(const SpectraFxView& view);
     // Source-compatible legacy path for cameras with eye/view/proj methods.
     template<class Camera>

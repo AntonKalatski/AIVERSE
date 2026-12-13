@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include "engine/core/Fixed.h"
 #include "engine/game/MapGrid.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::editor {
 
@@ -147,7 +147,7 @@ void MapDoc::validateWorld(const game::Rules& rules, std::vector<Issue>& out) co
     for (const DocBody& b : d.bodies) {
         if (!b.surface()) continue;
         if (b.corners.size() != size_t(6 * (b.faceSize + 1) * (b.faceSize + 1))) { out.push_back({true, "Тело " + b.id + ": неверное число высот углов"}); continue; }
-        const game::CubeSphere cs(b.faceSize);
+        const spatial::CubeSphere cs(b.faceSize);
         int bad = 0;
         for (int f = 0; f < 6; ++f)
             for (int j = 0; j <= b.faceSize; ++j)

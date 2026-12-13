@@ -1,5 +1,5 @@
 // Generic offscreen color/depth render-target ownership and pass submission.
-// This is a presentation-only native C++ utility, independent of game genre,
+// This is a presentation-only native C++ utility, independent of games,
 // ECS state, the built-in brush canvas and asset/file import.
 #pragma once
 

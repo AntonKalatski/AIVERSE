@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "b=/Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu; cmake -S . -B \"$b\" -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF; cmake --build \"$b\" -j 8 --target aiverse_macro_tests aiverse_macro_analytic_tests aiverse_macro_appearance_tests aiverse_macro_material_tests aiverse_macro_review_ground_tests aiverse_macro_frustum_estimate_tests aiverse_macro_scene_tests aiverse_macro_virtual_points_tests aiverse_macro_screen_tests aiverse_macro_appearance_shaders_tests aiverse_macro_gpu_screen_tests; ctest --test-dir \"$b\" --output-on-failure --no-tests=error -R \"^macro_(reference|analytic|appearance|material|review_ground|frustum_estimate|scene|virtual_points|screen|appearance_shaders|gpu_screen)$\""
+    "b=$BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu; cmake -S . -B \"$b\" -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF; cmake --build \"$b\" -j 8 --target aiverse_macro_tests aiverse_macro_analytic_tests aiverse_macro_appearance_tests aiverse_macro_material_tests aiverse_macro_review_ground_tests aiverse_macro_frustum_estimate_tests aiverse_macro_scene_tests aiverse_macro_virtual_points_tests aiverse_macro_screen_tests aiverse_macro_appearance_shaders_tests aiverse_macro_gpu_screen_tests; ctest --test-dir \"$b\" --output-on-failure --no-tests=error -R \"^macro_(reference|analytic|appearance|material|review_ground|frustum_estimate|scene|virtual_points|screen|appearance_shaders|gpu_screen)$\""
   ],
   "exit_code": 0,
   "log": "docs/evidence/macro-publication-native-cpu-20261202.log.txt",
-  "sha256": "35beb0d24e2c35590f440ffd09eb43a39178ef47118e7fb1379e61eef43e0c21"
+  "sha256": "03962c710dd3d7952f2e637bd64e05ee83c445fc0ca7e0b55a84370ef590169f"
 }

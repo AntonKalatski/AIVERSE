@@ -17,7 +17,7 @@ On owner's Mac Studio, single full acceptance execution:
 167/167 CTests passed; 0 failed
 Total wall time 898.15 sec
 Source commit 658285a6ec22054ef9d382ef324ddd01ebe9d9b8
-Full report: /Users/aleksandrfeer/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-201008-18053
+Full report: $HOME/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-201008-18053
 aiverse_tests: 273431 checks, 0 failures
 aiverse_replica_tests: 35 internal tests, 57514 checks, 0 failures
 place: 8 scenarios, 55 checks, 0 failures; 523 bodies, 16 clients + late join, 0.782ms avg / 2.291ms worst vs 5ms limit

@@ -1,13 +1,13 @@
 # Layered eyes and eyelid edges — native QA, 2026-11-20
 
 User expectation: detailed colored irises, corneal depth/live highlights, smooth
-eyelash/lid edges, movement evidence, all builds on KINGSTON.
+eyelash/lid edges, movement evidence, all builds on BUILD_VOLUME.
 Reference controls: [Epic eye material tools](https://dev.epicgames.com/documentation/metahuman/eye-material-tools).
 No downloaded Epic shader source or MetaHuman parity certification.
 
 Branch integration/motionweave-studio-facial-stage184; baseline20fda55e1.
 Native macOS Metal, Creator deterministic offline24fps,1500x920. No UI automation.
-Root for all evidence: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/eye-optics/.
+Root for all evidence: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/eye-optics/.
 
 | ID | Scenario / actions | Result | Evidence |
 |---|---|---|---|
@@ -45,9 +45,9 @@ used the actual local VIVID, renderer and native-test entry points.
 ## Final verification
 
 Native targets Studio, Creator, model_batching_policy, vivid_human_wardrobe,
-vivid_human_appearance and studio_human_appearance_session built on KINGSTON
+vivid_human_appearance and studio_human_appearance_session built on BUILD_VOLUME
 (build-complete.log; wardrobe fixture corrected/rebuilt in build-test-fixture.log).
-Final `run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+Final `run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
 '^(model_batching_policy|vivid_human_wardrobe|vivid_human_appearance|studio_human_appearance_session)$'
 --ctest-jobs1`: PASS4/4, report20261120-200027-32474 (`tests-verified.log`).
 The new reassembly fixture initially omitted required hiddenMeshes:[] and failed
@@ -95,7 +95,7 @@ The earlier final-motion.mp4 is retained as diagnostic history, not delivery.
 
 The preceding reviewed eyes were explicitly rejected as glass-like by the user.
 Do not interpret the earlier delivery as MetaHuman visual acceptance.
-New evidence root: `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/eye-natural/`.
+New evidence root: `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/eye-natural/`.
 
 Refinement: reduced/softened local cornea glints in GLSL/MSL, less bright sclera
 and iris fiber contrast, UV-faded upper-lid occlusion instead of uniform shell
@@ -127,7 +127,7 @@ final Creator diagnostic CLI build PASS (build-final-cli.log). CTest
 repair tests PASS (test-baker.log, test-normals.log); full Draco source preparation
 PASS (import-check.log). GLSL ES300/330 Q0/1/2 vertex/fragment syntax 12/12 PASS
 using check-shaders and glslangValidator. No GPU Vulkan/OpenGL/GUI/CI tests.
-Initial baker invocation failed because /Volumes/KINGSTON/tmp did not exist;
+Initial baker invocation failed because $BUILD_VOLUME/tmp did not exist;
 rerun used existing eye-natural directory. First no-shadow capture hit the smoke
 gate's mandatory shadow-draw check; CLI now permits zero shadow draws only for
 explicit --shadow-quality off. Defaults retain medium shadows.

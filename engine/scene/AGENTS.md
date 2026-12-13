@@ -25,9 +25,9 @@ before modifying scene/world lifecycle code.
   `detach` implementation repairs foreign child links before destruction.
 - Immutable render assets may be shared; no mutable gameplay World resources,
   physics bodies, hierarchy caches or RNG shared accidentally across Worlds.
-- Keep migration opt-in; preserve existing RTS/FPS map/save/network semantics
+- Keep migration opt-in; preserve existing game-module map/save/network semantics
   until native parity tests pass. Do not edit `engine/core/ECS.h`,
-  `engine/sim/Simulation.cpp` or RTS/FPS gameplay without explicit
+  `engine/sim/Simulation.cpp` or game-module gameplay without explicit
   coordination with the ongoing ECS agent.
 - Maintain COW/rollback and native binary schema versioning. Update
   `docs/scene-worlds.md` and the stage handoff after EVERY implementation
@@ -35,7 +35,7 @@ before modifying scene/world lifecycle code.
   explicitly unverified), limitations and concrete next steps.
 - Required regression checks: `ecs_scene_runtime_test`,
   `ecs_multiworld_test`, existing `ecs_scene_hierarchy_test`,
-  `ecs_scene_hierarchy_simulation_test`, plus FPS/RTS save/checksum tests
+  `ecs_scene_hierarchy_simulation_test`, plus game-module save/checksum tests
   before production integration.
 
 Do not claim asset/physics/navmesh/render scene streaming is implemented in
@@ -104,7 +104,7 @@ Stage 1; this stage supplies deterministic ECS ownership and lifecycle APIs.
 - Native opt-in CTest: `ecs_static_scene_integration_test`; run this
   plus all relevant source-branch ECS, scene, COW, save and lockstep tests
   before proposing a main merge. **Combined native targeted integration CTest passed 7/7 on Mac Studio
-  (2026-11-19). Full ECS/COW/FPS/RTS and GPU checks remain outstanding.**
+  (2026-11-19). Full ECS/COW/game-module and GPU checks remain outstanding.**
 - See `docs/ecs-static-prefab-scene-integration.md` and
   `docs/agent-handoffs/ecs-static-scene-stage4-2026-11-19.md` for the
   exact integration contract/commit history, verification and next step.
@@ -139,7 +139,7 @@ Stage 1; this stage supplies deterministic ECS ownership and lifecycle APIs.
   substitute for this new test.
 - Use `bash tools/ecs-static-scene-validate.sh build/static-scene extended 8`
   after pulling branch in an isolated worktree. It logs every CMake
-  build and selected ECS/COW/FPS/RTS CTest result. See Stage 5 handoff.
+  build and selected ECS/COW/game-module CTest result. See Stage 5 handoff.
 
 
 ## Stage 6 — editor authoring and one-shot full validation (2026-11-19)

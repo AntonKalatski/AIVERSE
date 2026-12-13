@@ -1,6 +1,6 @@
 #pragma once
 // Moved from libraries/include/aiverselib/net/SnapshotDelta.h (2026-11-21, docs/architecture-layers.md L1); the old include still works.
-// Delta compression of server snapshots for any authoritative game (FPS, top-down, vehicles, MMO-style
+// Delta compression of server snapshots for any authoritative game (characters, directly controlled heroes, vehicles, MMO-style
 // interest sets). A snapshot is a RecordSet: stable record IDs (entity slot, object id, 0 = globals) ->
 // opaque bytes. encodeDelta writes only what changed against a baseline the receiver confirmed: removed
 // IDs, new records in full, changed records as XOR runs against the old bytes (same size) or in full.

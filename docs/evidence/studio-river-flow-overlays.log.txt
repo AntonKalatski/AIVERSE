@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native
     Start 585: studio_terrain_geometry
 1/1 Test #585: studio_terrain_geometry ..........Subprocess aborted***Exception:   1.97 sec
 libc++abi: terminating due to uncaught exception of type aiverse::JsonError: JSON error at 1:155: expected ',' or '}'

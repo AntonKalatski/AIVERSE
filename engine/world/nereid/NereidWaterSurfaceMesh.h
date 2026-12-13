@@ -1,4 +1,4 @@
-// NEREID stage 7B: genre-neutral water presentation geometry.
+// NEREID stage 7B: game-independent water presentation geometry.
 // Pure CPU geometry; no renderer, GPU or gameplay mutation. All floats here
 // are PRESENTATION ONLY and must never feed deterministic ECS/physics.
 #pragma once

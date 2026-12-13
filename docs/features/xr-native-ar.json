@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "id": "xr-native-ar",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientArProbe.cpp",
+    "apps/client/GameClient.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "docs/features/xr-native-ar.json",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/xr/ArCoreBackend.cpp",
+    "engine/xr/ArKitBackend.mm",
+    "engine/xr/ArNativeBackend.h",
+    "engine/xr/ArNativeMapping.h",
+    "engine/xr/ArNativeNone.cpp",
+    "engine/xr/ArProbe.h",
+    "platform/ios/Info.plist.in",
+    "skills/ui/aiverse-xr/SKILL.md",
+    "tests/xr/ar_native_mapping_tests.cpp",
+    "tests/xr/ar_probe_tests.cpp",
+    "tools/aiversebuild/main.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage X8: ARCore (AIVERSE_ARCORE) and ARKit (AIVERSE_ARKIT) backends for ArSession behind OFF-by-default options; shared conversions in ArNativeMapping.h; stub elsewhere.",
+      "evidence": [
+        "engine/xr/ArNativeBackend.h",
+        "engine/xr/ArCoreBackend.cpp",
+        "engine/xr/ArKitBackend.mm"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Backends implement the existing xr::ArBackend; ArSession keeps hit tests, anchors and the ECS mirror. Lives in engine/xr (presentation tier); platform glue via the existing androidGameThreadEnv/androidActivity hooks. GPU-TWIN exempt, catalog rows xr.ar_native_*, xr.arcore_backend, xr.arkit_backend.",
+      "evidence": [
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "makeNativeArBackend(&why), nativeArSetDisplay(); ArNativeMapping conversions. ArProbe device check; aiversebuild --ar / --ar-probe, game.json xr.ar.",
+      "evidence": [
+        "engine/xr/ArNativeBackend.h",
+        "engine/xr/ArNativeMapping.h",
+        "engine/xr/ArProbe.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "XR skill lists makeNativeArBackend.",
+      "evidence": [
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "AR recordings already have MCP ops (X10b); a live device backend adds no new data.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Studio runs on desktop with recorded sessions; ArPlane/ArAnchor components unchanged.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No new component.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "AR state is device-local presentation.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Per frame: a handful of planes; no device benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Mapping tested on Linux. ARCore file syntax-checked on Linux against arcore_c_api.h. ARKit .mm syntax-checked clean on Mac (iPhoneOS 26.2 SDK, main b1d71bbe). A05s regression (default build, no ARCore) starts fine on main 9c211f6b. Not run: AIVERSE_ARCORE APK, ARCore device, iPhone.",
+      "evidence": [
+        "tests/xr/ar_native_mapping_tests.cpp"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "ARCore C SDK / ARKit.framework only when the opt-in options are ON; default builds compile the stub.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Mapping and stub run headless.",
+      "evidence": [
+        "tests/xr/ar_native_mapping_tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The XR room sample covers AR via recorded sessions; a phone sample needs a device.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_ar_native_mapping and xr_ar_probe PASS (Fixed and float); ctest xr_ 13/13.",
+      "evidence": [
+        "tests/xr/ar_native_mapping_tests.cpp",
+        "tests/xr/ar_probe_tests.cpp",
+        "docs/evidence/xr-native-ar-x8-linux.json",
+        "docs/evidence/xr-ar-probe-x8b-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X8 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/agents/xr.md X8 (build, manifest and plist requirements), XR skill.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No visible change without a device; devlog when an AR phone run exists.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-native-ar-x8-linux.json",
+    "docs/evidence/xr-ar-probe-x8b-linux.json"
+  ]
+}

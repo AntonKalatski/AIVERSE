@@ -1,0 +1,11 @@
+{
+  "sha": "3c3d2083702011db1ae8734cca25dbc5484af2aa",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_mocap_core_tests && python3 tools/layers/check_layers.py && python3 tools/numeric/check_numeric_mode.py && python3 tools/genre/check_engine_genre_free.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c1-linux.log.txt",
+  "sha256": "dbb8aa397b746ac914e99b1aa8e241c3d07d70145bb805e10e2f7f0a3e26c03a"
+}

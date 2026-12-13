@@ -99,7 +99,7 @@ auto status = stream.update({&observer, 1}, {}, 2,
 ## Проверка
 
 ```sh
-cmake --build <build> --target aiverse_world_tests aiverse_fps_tests
+cmake --build <build> --target aiverse_world_tests aiverse_actor_tests
 ctest --test-dir <build> -R '^(world_streaming|fps)$' --output-on-failure
 ```
 
@@ -114,8 +114,8 @@ ctest --test-dir <build> -R '^(world_streaming|fps)$' --output-on-failure
 Рабочий пример: `examples/world/streamed`. Запуск:
 
 ```sh
-<build>/modules/fps/aiverse_fps_client --project examples/world/streamed
-<build>/modules/fps/aiverse_fps_server --project examples/world/streamed --ticks 600
+<build>/AiverseGame --project examples/world/streamed
+<build>/engine/actor/aiverse_actor_server --project examples/world/streamed --ticks 600
 <build>/aiverse_headless --project examples/world/streamed --max-seconds 5 --verify-restore-at 1 --verify-restore-ticks 30
 ```
 
@@ -269,5 +269,5 @@ ctest --test-dir <build> -R '^(world_async|world_streaming|fps)$' --output-on-fa
 число резидентных участков и резерв на каждом этапе; завершается с ошибкой при сбое.
 
 ```sh
-AIVERSE_SCREENSHOT=/tmp/world.ppm AIVERSE_EXIT_AFTER_FRAMES=400 <build>/modules/fps/aiverse_world_preview examples/world/streamed
+AIVERSE_SCREENSHOT=world.ppm AIVERSE_EXIT_AFTER_FRAMES=400 <build>/engine/actor/aiverse_world_preview examples/world/streamed
 ```

@@ -1,7 +1,7 @@
 #pragma once
 // Squad/team roles (action-bots): deterministic role assignment (attacker/defender/support/flanker) from the
 // objective stance and team composition with stable tie-breaks and hysteresis, plus simple formation slots.
-// Orders are goals for each member's own controller/navigation (melee or shooter bot, RTS move command, ...);
+// Orders are goals for each member's own controller/navigation (melee or shooter bot, unit move command, ...);
 // the squad policy never moves anybody itself.
 #include "ObjectivePolicy.h"
 #include "engine/core/Hash.h"

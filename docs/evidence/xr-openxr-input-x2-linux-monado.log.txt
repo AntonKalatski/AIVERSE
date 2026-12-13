@@ -1,0 +1,21 @@
+LOG in xrCreateInstance: Instance created
+	createInfo->applicationInfo.applicationName: aiverse_openxr_input_tests
+	createInfo->applicationInfo.applicationVersion: 0
+	createInfo->applicationInfo.engineName: AIVERSE
+	createInfo->applicationInfo.engineVersion: 0
+	appinfo.detected.engine.name: (null)
+	appinfo.detected.engine.version: 0.0.0
+	quirks.disable_vulkan_format_depth_stencil: false
+LOG in xrCreateInstance: Selected devices
+	Head: 'Simulated HMD'
+	Left: '<none>'
+	Right: '<none>'
+	Hand-Tracking Left: '<none>'
+	Hand-Tracking Right: '<none>'
+OpenXR binding table: 7 profiles checked
+accepted profiles: /interaction_profiles/khr/simple_controller /interaction_profiles/oculus/touch_controller /interaction_profiles/valve/index_controller /interaction_profiles/htc/vive_controller /interaction_profiles/microsoft/motion_controller
+hand tracking: no
+session state 1
+session state 2
+session began: 1, focused: 0
+OpenXR input live run passed

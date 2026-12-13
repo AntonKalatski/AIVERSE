@@ -122,14 +122,14 @@ The user showed successful compilation and linking of
 `aiverse_ecs_prefab_static_catalog_test`, followed by CTest:
 
 ```text
-Test project /Users/aleksandrfeer/Projects/AIVERSE/build/shared-static
+Test project $HOME/Projects/AIVERSE/build/shared-static
 Start 8: ecs_prefab_static_catalog_test
 1/1 Test #8: ecs_prefab_static_catalog_test ... Passed 0.59 sec
 100% tests passed, 0 tests failed out of 1
 Total Test time (real) = 0.60 sec
 ```
 
-The build/test ran in `/Users/aleksandrfeer/Projects/AIVERSE`, not the
+The build/test ran in `$HOME/Projects/AIVERSE`, not the
 previous isolated `AIVERSE-shared-static` worktree. No current
 `git rev-parse HEAD`, `git status`, `CMAKE_BUILD_TYPE`, or compiler version
 was printed in this particular log. The target's source originates from

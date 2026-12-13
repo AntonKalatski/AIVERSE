@@ -1,6 +1,6 @@
 // AIVERSE SpectraFX Stage 26: one immutable compute-frame dispatch plan.
 // Metal VM is executed inside Spawn/Integrate phases of SpectraGpuShaders.
-// No ECS state, RHI handle, or genre dependency is owned here.
+// No ECS state, RHI handle, or game-specific dependency is owned here.
 #pragma once
 #include <array>
 #include <cstdint>

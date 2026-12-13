@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "wizard-utf8-idea-cut",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/editor/core/GameWizardImpl.h",
+    "apps/editor/core/GameWizard.cpp",
+    "apps/editor/core/GameWizardMeta.cpp",
+    "tests/tests_editor.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "One UTF-8-safe prefix helper replaces the two byte cuts of the idea in the game wizard.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-utf8-idea-cut-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The fix changes the existing wizard owner in place; the helper lives in the shared wizard header.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-utf8-idea-cut-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "This editor tool fix does not add a simulation or rendering API.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "game_make keeps its interface; it now writes valid UTF-8.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "game.json description and WIZARD.md now hold valid UTF-8 for a long Cyrillic idea.",
+      "evidence": [
+        "tests/tests_editor.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "A one-time string cut per wizard run.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Platform-independent string code; Linux gcc fork CI is recorded in the handoff.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "The source diff introduces no new external runtime dependency.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-utf8-idea-cut-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No recorded test report yet. game_wizard_makes_a_playable_project now uses a Cyrillic idea cut inside a letter; aiverse_tests passed on Linux gcc fork CI (run 48921187262), see the handoff.",
+      "evidence": [
+        "tests/tests_editor.cpp",
+        "docs/agent-handoffs/wizard-utf8-idea-cut-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-utf8-idea-cut-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The delivery record describes the corrected behavior.",
+      "evidence": [
+        "docs/agent-handoffs/wizard-utf8-idea-cut-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

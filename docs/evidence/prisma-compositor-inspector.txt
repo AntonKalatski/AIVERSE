@@ -49,7 +49,7 @@ await (async page => {
 
 mcp-checks.log
 
-2026-11-25T12:33:01.789488+00:00 | /Volumes/KINGSTON/AIVERSE-builds/render-seven-integration/prisma-qa-build/aiversemcp | PRISMA sources at checkout b4860c04145a5178ce2ce28d3bb81dde42a77f22
+2026-11-25T12:33:01.789488+00:00 | $BUILD_VOLUME/AIVERSE-builds/render-seven-integration/prisma-qa-build/aiversemcp | PRISMA sources at checkout b4860c04145a5178ce2ce28d3bb81dde42a77f22
 PASS game scope: a fresh aiversemcp process and game.json agree on the 3-pass graph saved by the Studio panel, output output
 PASS stale writer: The saved compositor changed. Reload it before saving.
 PASS invalid graph rejected before persistence: postfx.compositor: expected 1–12 targets and one producer per target

@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/renderer-sdk-20261125 -R \"^(render_cpu_device|render_cpu_textured_model)$\" --output-on-failure && python3.12 tools/site/build.py check && /usr/bin/python3 tests/render_sdk/languages.py /Volumes/KINGSTON/AIVERSE-builds/renderer-sdk-20261125/sdk/render/libaiverse_render.dylib --work /Volumes/KINGSTON/AIVERSE-builds/renderer-sdk-20261125/tmp"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/renderer-sdk-20261125 -R \"^(render_cpu_device|render_cpu_textured_model)$\" --output-on-failure && python3.12 tools/site/build.py check && /usr/bin/python3 tests/render_sdk/languages.py $BUILD_VOLUME/AIVERSE-builds/renderer-sdk-20261125/sdk/render/libaiverse_render.dylib --work $BUILD_VOLUME/AIVERSE-builds/renderer-sdk-20261125/tmp"
   ],
   "exit_code": 0,
   "log": "docs/evidence/renderer-sdk-reviewed.log.txt",
-  "sha256": "f4d96c176a92d58fa31052ddfe65daa0a5503765629cf539bb2d5fe72d6d008f"
+  "sha256": "3690e3c0314e3438be852d1bd0071c669f8c1c48e706487da1fa6cff53b71c36"
 }

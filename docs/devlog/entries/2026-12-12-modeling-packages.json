@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-12-modeling-packages",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Модели из моделирования уходят в каталог пакетов наборами",
+  "summary": "Набор моделей из библиотеки моделирования собирается в asset pack каталога AIVERSE-PACKAGES: GLB с LOD, превью, метаданные, лицензия и исходники. Публикация идёт pull request'ом и только после подтверждения.",
+  "body": [
+    "В панели «Моделирование» появился блок Package catalog, а у агентов операции modeling_pack_save, modeling_pack_export и modeling_pack_publish. Выбираете модели проекта, пишете название и описание (английский и русский), лицензию, авторов и теги. Экспорт собирает пакет категории models в формате самого каталога, как у камней TerraWeave: каждая модель в отдельном GLB с цепочкой LOD, catalog.json с треугольниками по уровням, границами и отпечатками исходников, редактируемые документы моделей, миниатюры, общее превью и README.",
+    "Превью в Studio рендерит движок. Без Studio, например у агента через aiversemcp, пакет получает офлайн-миниатюры тех же моделей. Сборка детерминирована: одни и те же модели дают побайтно тот же пакет.",
+    "Публикация меняет публичный репозиторий, поэтому сначала показывается сводка: репозиторий, папка, ветка, файлы, размер и лицензия. Только после «Publish» в диалоге (или явного согласия в разговоре с агентом) пакет проходит проверку каталога, коммитится в ветку и уходит pull request'ом. Владелец каталога принимает его меткой accept, и файлы становятся архивом релиза."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты modeling_asset_pack (137 проверок: правила, состав пакета, LOD, GLB, превью, детерминизм, операции MCP, отказ при неверном токене) и modeling_pack_publish (сводка, токен, проверка каталога, коммит и push в локальный каталог). Пакет из четырёх примеров прошёл настоящий tools/catalog.py check и accept --dry-run каталога. Панель снята в Chromium поверх реальных операций движка.",
+  "limits": "На Mac и в окне Studio ещё не проверено; там же впервые будут превью от движка. Для публикации нужны git и вошедший gh.",
+  "branch": "claude/project-thread-5j3j9z",
+  "commit": "7d99cb7b",
+  "author": "studio",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-packages/pack-preview.jpg",
+      "caption": "Превью пакета из четырёх моделей-примеров: ящик, бочка, стул и лампа",
+      "captionEn": "Preview of a pack of four example models: crate, barrel, chair and lamp"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-packages/studio-export-publish.jpg",
+      "caption": "Блок Package catalog после экспорта и диалог подтверждения публикации",
+      "captionEn": "The Package catalog block after an export and the publish confirmation dialog"
+    }
+  ],
+  "links": [
+    {
+      "title": "Modeling asset packs",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/modeling-packages.md"
+    }
+  ],
+  "titleEn": "Models from the modeling library go to the package catalog as sets",
+  "summaryEn": "A set of models from the modeling library becomes an asset pack of the AIVERSE-PACKAGES catalog: GLB with LODs, previews, metadata, licence and sources. Publishing is a pull request and happens only after confirmation.",
+  "bodyEn": [
+    "The Modeling panel has a new Package catalog block, and agents have modeling_pack_save, modeling_pack_export and modeling_pack_publish. Pick models of the project, write a title and summary (English and Russian), licence, authors and tags. Export builds a models package in the catalog's own format, like the TerraWeave rocks: every model in its own GLB with its LOD chain, catalog.json with triangles per level, bounds and source fingerprints, the editable model documents, thumbnails, a shared preview and a README.",
+    "In Studio the engine renders the previews. Without Studio, for example an agent through aiversemcp, the pack gets offline thumbnails of the same models. The build is deterministic: the same models give a byte-identical pack.",
+    "Publishing changes a public repository, so a summary comes first: repository, folder, branch, files, size and licence. Only after Publish in the dialog (or an explicit yes in a conversation with an agent) the pack passes the catalog check, is committed to a branch and sent as a pull request. The catalog owner accepts it with the label accept, and the files become the release archive."
+  ],
+  "verifiedEn": "Linux: modeling_asset_pack tests (137 checks: rules, pack layout, LODs, GLB, previews, determinism, MCP operations, refusal of a wrong token) and modeling_pack_publish (summary, token, catalog check, commit and push to a local catalog). A pack of four examples passed the catalog's real tools/catalog.py check and accept --dry-run. The panel was captured in Chromium on top of the engine's real operations.",
+  "limitsEn": "Not yet checked on Mac or in the Studio window, where engine previews will be used for the first time. Publishing needs git and a signed-in gh."
+}

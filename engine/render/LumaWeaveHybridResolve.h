@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../gfx/Gfx.h"
 #include <string>
 namespace aiverse::render::hybrid {
@@ -33,7 +34,7 @@ void main(){uvec2 p=gl_GlobalInvocationID.xy;
 )S")+resolveBody+"}";
 }
 inline std::string resolveMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -48,7 +49,7 @@ kernel void resolveMain(texture2d<float,access::write> dst [[texture(0)]],
  texture2d<float,access::read> hits [[texture(4)]],
  texture2d<float,access::read> scene [[texture(5)]],
  constant uint4& u [[buffer(8)]],uint2 p [[thread_position_in_grid]]){
-)S")+resolveBody+"}";
+)S"))+resolveBody+"}";
 }
 inline gfx::ComputeHandle createResolvePipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy())return {};

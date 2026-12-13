@@ -5,7 +5,7 @@ Shared material graph gains occlusion output; native bark data ships4families,
 2textures/6samples/73nodes. No frontend/palette/bridge allowlist changes. Legacy
 ImGui AO output selector is not added; programmatic snapshots are supported.
 
-Native aiverse_editor+aiverse_studio Release builds actually PASS on KINGSTON,
+Native aiverse_editor+aiverse_studio Release builds actually PASS on BUILD_VOLUME,
 botanical-bark-editors-build.log. Material/compiler CPU and actual Metal High,
 Low, yaw45 and macro checks pass; see latest docs/terrain/AGENT_HANDOFF.md for
 exact artifact names, corrected failed fixture attempts and geometry counts.

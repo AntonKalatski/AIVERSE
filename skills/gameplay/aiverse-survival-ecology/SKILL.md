@@ -31,7 +31,7 @@ Colony jobs, power graphs and the planner bot are `settlement-production`.
    `genre::save/load`; hash with `survivalHash`; bind `survivalConfigHash`, `ecologyDefsHash`,
    `ecologyAnimalDefsHash`. Save the RNG state with the simulation.
 7. Examples: `examples/libraries/mechanics/production-survival` and `examples/native/libraries/ProductionSurvivalConsumer.cpp`;
-   tests in `tests/libraries/genre_production_survival_tests.cpp`.
+   tests in `tests/libraries/production_survival_tests.cpp`.
 
 Build selection: `AIVERSE::lib_survival_ecology` (depends on stealth-senses, configuration and `aiverse_engine`);
 native OBJECT modules call `aiverse_native_use_libraries(target survival-ecology)`.

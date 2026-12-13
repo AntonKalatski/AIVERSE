@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
-// colonist-relations: social layer for settlement-production colonists (RimWorld / Sims style).
+// colonist-relations: social layer for settlement-production colonists.
 // - Family links (parent, child, sibling, partner) with symmetric storage and validation.
 // - Memories: data-defined events ("insulted me", "shared a meal", "used my bed") with value, duration and stack limit,
 //   about another colonist (social) or about oneself (mood). Opinion of A about B = kind bonus + sum of social memories.

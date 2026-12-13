@@ -41,8 +41,8 @@ Read `AGENTS.md`, `docs/ecs-mechanic-composition.md`,
    ordered damage, use `skills/gameplay/aiverse-ecs-impact-damage/SKILL.md`
    and `"engine/mechanics/EcsDamageSystems.h"`.
 8. Run `ecs_projectile_composition_test` (flight-only),
-   `ecs_cross_genre_projectile_test` (flight + health) and
-   `ecs_cross_genre_weapon_pipeline_test` (full launch-to-damage)
+   `ecs_cross_host_projectile_test` (flight + health) and
+   `ecs_cross_host_weapon_pipeline_test` (full launch-to-damage)
    before considering genre-neutral mechanics reusable.
 9. These tests compose the shared pipeline in independent host games; they
    do **not** imply the legacy RTS/FPS fire/damage stacks have been migrated.
@@ -130,5 +130,5 @@ component; there is no `State::projectiles` vector, mirror stage or
   proving identical same-tick effects, and do not conflate nonphysical RTS
   kinematics with FPS physical grenade motion.
 
-Verify with the FPS checksum / save / rollback tests in `aiverse_fps_tests`;
+Verify with the FPS checksum / save / rollback tests in `aiverse_actor_tests`;
 do not claim passes until they are compiled and run natively.

@@ -1,5 +1,5 @@
 // AIVERSE — concrete SceneLoadCoordinator / Simulation native MotionWeave
-// owner. No genre modules and no cosmetic animation in authoritative ECS.
+// owner. No game modules and no cosmetic animation in authoritative ECS.
 // This is the final presentation-side adapter to the canonical scene
 // headers synchronized from main, not a duplicate scene implementation.
 #pragma once

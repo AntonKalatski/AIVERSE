@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "id": "xr-inspectors",
+  "owner": "xr",
+  "changed_paths": [
+    "apps/editor/core/XrOps.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "engine/xr/XrTools.h",
+    "tests/xr/xr_tools_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage X10c: entity inspector rows for XrRig, XrGrabbable, XrHeld, XrTeleporter, XrWorldPanel (xr::xrInspectorFields + xr::xrInspect, registered as WorldInspectorExtension in XrOps.cpp).",
+      "evidence": [
+        "engine/xr/XrTools.h",
+        "apps/editor/core/XrOps.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Read-only presentation of ECS components through the existing inspector extension API; no second inspector.",
+      "evidence": [
+        "apps/editor/core/XrOps.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "xr::xrInspectorFields(component), xr::xrInspect(component) overloads.",
+      "evidence": [
+        "engine/xr/XrTools.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/ui/aiverse-xr/SKILL.md (X10a).",
+      "evidence": [
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Inspector rows are read through the existing world inspect ops; no new op.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Rows appear in the Studio entity inspector through registerWorldInspectorExtension; a built Studio was not run in the cloud container.",
+      "evidence": [
+        "apps/editor/core/XrOps.cpp"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Read-only rows (fields and kinds unit-tested). Editing stays in map entity data / persistence; the extension API has no write path. Built editor not run.",
+      "evidence": [
+        "tests/xr/xr_tools_tests.cpp"
+      ]
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Display only; components persist through XrRigPersistence (X3-X6).",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "O(commands + held) per tick; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Editor platforms (Windows/macOS) not built here.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
+      "evidence": [
+        "engine/xr/XrTools.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Unit test without editor.",
+      "evidence": [
+        "tests/xr/xr_tools_tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Inspector rows need no example scene.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_tools PASS (inspector rows: every listed field present with its kind) in Fixed and float modes; XrOps.cpp syntax-checked.",
+      "evidence": [
+        "tests/xr/xr_tools_tests.cpp",
+        "docs/evidence/xr-inspectors-x10c-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X10c entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/agents/xr.md X10c.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Editor inspector rows; no Studio capture possible without a built Studio (follow-up on Mac).",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-inspectors-x10c-linux.json"
+  ]
+}

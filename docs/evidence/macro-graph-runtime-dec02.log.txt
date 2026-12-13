@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
-Test project /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
+Test project $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
     Start 365: macro_renderer_materials_metal
 1/4 Test #365: macro_renderer_materials_metal ..........***Timeout 240.89 sec
 [gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)

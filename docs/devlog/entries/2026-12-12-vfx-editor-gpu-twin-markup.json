@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-12-vfx-editor-gpu-twin-markup",
+  "date": "2026-12-12",
+  "system": "spectrafx",
+  "title": "SpectraFX: одно ядро частиц для Metal, Vulkan и GLES и новые эффекты объектов на паузе MARKUP",
+  "summary": "Ядро движения частиц SpectraFX теперь написано один раз для трёх графических API и сверяется с CPU по допуску. В MARKUP на паузе агент или разработчик может дать объектам новый эффект или убрать старый без пересборки.",
+  "body": [
+    "Раньше ядро эволюции частиц существовало в двух копиях (Metal и Vulkan), на GLES его не было, а сравнение с CPU гонялось только на Metal. Теперь тело ядра одно, к нему добавлены короткие обёртки для Metal, Vulkan и GLES 3.1. Тест берёт 3000 частиц, 90 шагов, отскоки от земли и истёкшие частицы и сравнивает GPU с CPU-эталоном: на Vulkan и GLES расхождение нулевое. На GLES и Vulkan GPU-путь включается явно, по умолчанию остаётся CPU-двойник.",
+    "Новая цель LivePatch fx-entities принимает блок spectraFx того же формата, что в правилах и карте, и кладёт его поверх них. Так можно повесить эффект на тип объекта, на всех юнитов или убрать вложения (attach: []). Объекты, которые уже на экране, не проигрывают повторно эффект появления, старые частицы плавно гаснут, новые начинают двигаться после Resume. Откат возвращает прежний набор."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты compute_gpu_vulkan и compute_gpu_gles (ошибка 0), старый тест Vulkan 4096 частиц на новом ядре, livepatch_entity_effects. Полный прогон MARKUP: Debug-клиент, мост агента и агент через MCP повесили огоньки на разведчика и башни на паузе; принятие и откат прошли.",
+  "limits": "Metal, Android и Windows на новом ядре ещё не запускались. Правка fx-entities живёт до конца матча; чтобы сохранить её, блок переносят в карту или правила.",
+  "branch": "claude/project-thread-12i8op",
+  "commit": "bf896a77",
+  "author": "spectrafx",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-vfx-editor-gpu-twin-markup/before-after.jpg",
+      "caption": "Слева кадр MARKUP, который получил агент, справа игра после принятия правки и Resume: огоньки над разведчиком и башнями",
+      "captionEn": "Left the MARKUP frame the agent received, right the game after the edit was accepted and resumed: embers over the scout and the towers"
+    }
+  ],
+  "links": [
+    {"title": "LivePatch Stage 49", "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/livepatch.md"},
+    {"title": "GPU twins", "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/compute-gpu.md"}
+  ],
+  "titleEn": "SpectraFX: one particle kernel for Metal, Vulkan and GLES, and new object effects on a MARKUP pause",
+  "summaryEn": "The SpectraFX particle motion kernel is now written once for three graphics APIs and checked against the CPU within a tolerance. On a MARKUP pause an agent or developer can give objects a new effect or remove one without a rebuild.",
+  "bodyEn": [
+    "The particle evolution kernel used to exist in two copies (Metal and Vulkan), had no GLES version, and the CPU comparison ran only on Metal. Now there is one kernel body with short wrappers for Metal, Vulkan and GLES 3.1. The test takes 3000 particles over 90 steps with ground bounces and expired particles and compares the GPU with the CPU reference: zero difference on Vulkan and GLES. On GLES and Vulkan the GPU path is opt-in; the CPU twin stays the default.",
+    "The new LivePatch target fx-entities takes a spectraFx block in the same format as rules and maps and lays it over them. It can attach an effect to an object type or to every unit, or remove attachments (attach: []). Objects already on screen do not replay their appear effect, old particles fade out, and new ones start moving after Resume. Rollback restores the previous set."
+  ],
+  "verifiedEn": "Linux: compute_gpu_vulkan and compute_gpu_gles (error 0), the existing Vulkan 4096-particle test on the new kernel, livepatch_entity_effects. Full MARKUP run: Debug client, agent bridge and an agent over MCP attached embers to the scout and the towers on a pause; accept and rollback both passed.",
+  "limitsEn": "Metal, Android and Windows have not run the new kernel yet. An fx-entities edit lasts until the match ends; to keep it, copy the block into the map or the rules."
+}

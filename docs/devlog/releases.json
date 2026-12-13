@@ -6,10 +6,112 @@
     "branch": "https://github.com/chromealex/AIVERSE/tree/builds"
   },
   "next": {
-    "version": "3.3.0",
-    "note": "Planned number of the next tag: system cards say a feature in main 'will appear' in it. The integrator updates this when the release is tagged (then the entry moves into releases)."
+    "version": "4.1.0",
+    "summary": "Главное в 4.1.0: библиотека моделирования, управляемая анимация Motion Director, меньший размер сборок, плагины Studio из каталога (Human Creator, Simulation SDK), наборы ассетов, весь движок во float-режиме и усиленная защита сборок.",
+    "summaryEn": "Headlines of 4.1.0: the modeling library, Motion Director guided animation, smaller builds, Studio plugins from the catalog (Human Creator, Simulation SDK), asset packs, the whole engine in float mode and stronger build protection.",
+    "note": "Planned number of the next tag: system cards say a feature in main 'will appear' in it. The integrator updates this when the release is tagged (then the entry moves into releases). Optional summary/summaryEn show on the release page; versions after it go into \"later\"."
   },
+  "later": [
+    {
+      "version": "4.2.0",
+      "summary": "Главное в 4.2.0: полная разрушаемость SHATTER, видео в движке и запись геймплея в MP4.",
+      "summaryEn": "Headlines of 4.2.0: full destructibility with SHATTER, video in the engine and gameplay recording to MP4."
+    }
+  ],
   "releases": [
+    {
+      "version": "4.0.0",
+      "tag": "v4.0.0",
+      "date": "2026-12-12",
+      "commit": "76fcc9211a",
+      "title": "Навигация, сферы, fixed point по выбору и защищённая сборка",
+      "titleEn": "Navigation, spheres, optional fixed point and protected builds",
+      "summary": "Поиск пути собран в библиотеку NAV и теперь работает по планетам и в объёме, пространственные структуры — в SPATIUM, включая сетки на сфере; у алгоритмов есть версии для видеокарты. Fixed point в ядре стал выбором: детерминированный режим нужен только для нового модуля lockstep. Игру можно собрать с зашифрованными ресурсами, VIVID Creator получил возраст, кожу, причёски и мимику, а MARKUP с LivePatch меняет игру на паузе.",
+      "summaryEn": "Pathfinding lives in the NAV library and now works on planets and in volumes, spatial structures live in SPATIUM including grids on a sphere, and the algorithms have GPU versions. Fixed point in the core is now a choice: the deterministic mode is only needed for the new lockstep module. Games can ship with encrypted resources, VIVID Creator adds age, skin, hairstyles and facial articulation, and MARKUP with LivePatch changes a paused game.",
+      "highlights": [
+        {
+          "title": "NAV: навигация в одной библиотеке",
+          "titleEn": "NAV: navigation in one library",
+          "text": "A*, HPA*, JPS, Theta*, LPA*/D* Lite, поля потоков, навсетка из геометрии уровня, прыжки и телепорты во всех поисках, строй и стаи, очередь запросов с кэшем, асинхронный поиск и составной планировщик. У алгоритмов есть версии для Vulkan, GLES и Metal. Новое в 4.0: разреженные 3D-объёмы и навигация по планетам с прямой видимостью по сфере.",
+          "textEn": "A*, HPA*, JPS, Theta*, LPA*/D* Lite, flow fields, navigation meshes built from level geometry, jumps and teleports in every search, formations and flocking, a cached request queue, asynchronous search and a composite planner. The algorithms have Vulkan, GLES and Metal versions. New in 4.0: sparse 3D volumes and planet navigation with line of sight over the sphere."
+        },
+        {
+          "title": "SPATIUM: пространственные запросы",
+          "titleEn": "SPATIUM: spatial queries",
+          "text": "Все пространственные структуры движка теперь в одной библиотеке: точная метрика, HZB-окклюзия, R-tree, многоуровневая сетка, непрерывные столкновения и десятки новых алгоритмов с версиями для видеокарты. Кубосфера, геодезическая сетка и поиск точек на сфере с общим интерфейсом сеток.",
+          "textEn": "Every spatial structure in the engine now lives in one library: exact metric, HZB occlusion, R-tree, a multi-level grid, continuous collision and dozens of new algorithms with GPU versions. Cube-sphere, geodesic grid and point search on a sphere behind one grid interface."
+        },
+        {
+          "title": "Fixed point по выбору",
+          "titleEn": "Optional fixed point",
+          "text": "В ядре появился числовой тип Real, который собирается как fixed point или как float (AIVERSE_NUMERIC_MODE). Детерминированный fixed point нужен только для lockstep, повторов ввода и сверки контрольных сумм между машинами. Перевод остальных систем движка на float запланирован на 4.1.",
+          "textEn": "The core gains a Real numeric type that builds as fixed point or as float (AIVERSE_NUMERIC_MODE). Deterministic fixed point is only needed for lockstep, input replays and cross-machine checksums. Moving the rest of the engine to float is planned for 4.1."
+        },
+        {
+          "title": "Lockstep по сети",
+          "titleEn": "Lockstep multiplayer",
+          "text": "Модуль lockstep поверх сессий с откатом: детерминированный режим обязателен, хэши по разделам состояния, отчёты о рассинхроне, запись матчей и повтор с перемоткой. Есть инструменты MCP, панель Studio и навык.",
+          "textEn": "A lockstep module on top of rollback sessions: deterministic mode is required, per-section state hashes, desync reports, match recording and replay with seeking. It comes with MCP tools, a Studio panel and a skill."
+        },
+        {
+          "title": "Защищённая сборка",
+          "titleEn": "Protected builds",
+          "text": "Ресурсы игры шифруются при сборке, ключ можно выдавать сервером или вывести без сети, символы из бинарников убираются.",
+          "textEn": "Game resources are encrypted at build time, the key can come from a server or be derived offline, and symbols are stripped from binaries."
+        },
+        {
+          "title": "VIVID Creator",
+          "titleEn": "VIVID Creator",
+          "text": "Возраст и седина, форма лица и тела, генератор кожи, 14 базовых голов, причёски с движением волос, глаза, рельеф кожи и мимика.",
+          "textEn": "Age and greying, face and body shape, a skin generator, 14 base heads, hairstyles with hair motion, eyes, skin relief and facial articulation.",
+          "media": [
+            {
+              "src": "docs/devlog/media/2026-12-04-vivid-face-motion/iris.png",
+              "caption": "Ирис, улыбка",
+              "captionEn": "Iris smiling"
+            }
+          ]
+        },
+        {
+          "title": "MARKUP: отчёт об ошибке из сборки",
+          "titleEn": "MARKUP: bug reports from a build",
+          "text": "В Debug-сборке можно отметить место на кадре, оставить заметку и отправить отчёт агенту. На паузе LivePatch применяет правки C++, интерфейса, объектов, компонентов и правил без перезапуска. У игровой логики на C++ есть Lua-двойник: в Debug-сборке логику можно менять на телефоне без пересборки.",
+          "textEn": "In a Debug build you can mark a spot on the frame, add a note and send the report to an agent. While paused, LivePatch applies C++, UI, object, component and rule changes without a restart. C++ game logic has a Lua twin, so in a Debug build the logic can be changed on a phone without a rebuild.",
+          "media": [
+            {
+              "src": "docs/devlog/media/2026-12-11-studio-markup-redesign/notes-on-marks.png",
+              "caption": "Три отметки, у каждой своя заметка",
+              "captionEn": "Three marks, each with its own note"
+            }
+          ]
+        },
+        {
+          "title": "Веб, тени и вода",
+          "titleEn": "Web, shadows and water",
+          "text": "Веб-сборка на Emscripten 6. В настройках проекта можно включить прогрев шейдеров после первого кадра: в Chrome без параллельной компиляции первый кадр карты тогда появляется за 3,2 с вместо 6,6 с. Грунт MACRO освещается динамическим GI, тени травинок и грунта вблизи без ступенек. Корабли следуют за волнами океана.",
+          "textEn": "Web builds use Emscripten 6. A project setting warms shaders up after the first frame: in Chrome without parallel compilation the first map frame then appears in 3.2 s instead of 6.6 s. MACRO soil gets dynamic GI, and close-up blade and soil shadows have no stair steps. Ships follow ocean waves.",
+          "media": [
+            {
+              "src": "docs/devlog/media/2026-12-11-macro-soil-gi-shadows/soil-grass.jpg",
+              "caption": "Грунт и трава в музее крупным планом",
+              "captionEn": "Museum soil and grass close up"
+            }
+          ]
+        },
+        {
+          "title": "Что проверить при обновлении",
+          "titleEn": "What to check when upgrading",
+          "text": "Пространственные заголовки переехали в engine/spatial, поиск пути — в engine/nav. Переименованы Combatant (бывший bots/Fps.h), RangedBot, DirectControl и mechanics/laststanding; старые ключи в данных принимаются. Режим поиска пути hybrid теперь работает как composite. Шаблоны игр ставятся из каталога пакетов, веб-сборке нужен Emscripten 6.0.13. Числовой режим задаётся AIVERSE_NUMERIC_MODE; проекты с lockstep выбирают детерминированный режим. Для lockstep в game.json нужно явно указать multiplayer.mode и детерминированный numericMode; в float-режиме lockstep отключён.",
+          "textEn": "Spatial headers moved to engine/spatial and pathfinding to engine/nav. Combatant (formerly bots/Fps.h), RangedBot, DirectControl and mechanics/laststanding are renamed; old data keys are still accepted. The hybrid pathfinding mode now runs as composite. Game templates install from the package catalog, and web builds need Emscripten 6.0.13. The numeric mode is set with AIVERSE_NUMERIC_MODE; lockstep projects choose the deterministic mode. Lockstep needs multiplayer.mode and an explicit deterministic numericMode in game.json; it is refused in float mode."
+        },
+        {
+          "title": "Известные проблемы",
+          "titleEn": "Known issues",
+          "text": "На телефонах с GPU Adreno меш пещер строится на CPU: GPU-путь там пока медленный и отключён fallback'ом. SDF bake на Adreno идёт на GPU по частям. На остальных GPU пещеры целиком считаются на GPU. Исправление выйдет в 4.1.",
+          "textEn": "On phones with Adreno GPUs, cave meshes are built on the CPU: the GPU path is still slow there and a fallback turns it off. The SDF bake runs on the GPU in passes on Adreno. Other GPUs run caves fully on the GPU. The fix ships in 4.1."
+        }
+      ]
+    },
     {
       "version": "3.2.0",
       "tag": "v3.2.0",

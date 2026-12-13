@@ -1,0 +1,11 @@
+{
+  "sha": "74c6069b38e5ffc9c72f8ad0c54463cc4fd80863",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_core_test && python3 -B tests/video/video_ffmpeg_interop.py \"$BUILD_ROOT\"/aiverse_video_core_test && VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json \"$BUILD_ROOT\"/aiverse_compute_gpu_vulkan | grep -E \"video color|COMPUTE GPU twins\" && python3 tools/compute/check_twin_catalog.py && python3 tools/genre/check_engine_genre_free.py && python3 tools/numeric/check_numeric_mode.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v1-linux.log.txt",
+  "sha256": "b83563a4c394f869cb79a357635b6859587871b64cc387ad4f4c4fccd84f706f"
+}

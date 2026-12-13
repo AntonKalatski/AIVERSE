@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,15 +11,15 @@ Checking test dependency graph end
 test 29
     Start  29: quake3_bsp
 
-29: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac/aiverse_quake3_bsp_tests
-29: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac
+29: Test command: $BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac/aiverse_quake3_bsp_tests
+29: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac
 29: Test timeout computed to be: 10000000
 1/2 Test  #29: quake3_bsp .......................   Passed    1.65 sec
 test 336
     Start 336: quake3_bsp_frame
 
-336: Test command: /Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac/aiverse_bsp_metal_frame
-336: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/render-capabilities-20261125/mac
+336: Test command: $BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac/aiverse_bsp_metal_frame
+336: Working Directory: $BUILD_VOLUME/AIVERSE-builds/render-capabilities-20261125/mac
 336: Test timeout computed to be: 120
 336: [metal-assets] libraries=0 sourceMisses=11 pipelines=16 pipelineFailures=0 archive=0 strict=0
 336: BSP import 98.07 ms; PVS cluster 211 admits 1408/3073 surfaces

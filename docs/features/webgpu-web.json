@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "id": "webgpu-web",
+  "owner": "render",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientTelemetry.cpp",
+    "docs/agent-handoffs/webgpu-web-w1-w2a.md",
+    "docs/agent-handoffs/webgpu-web-w1.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/webgpu.md",
+    "engine/gfx/Gfx.h",
+    "engine/gfx/vulkan/VkGlslText.cpp",
+    "engine/gfx/vulkan/VkGlslText.h",
+    "engine/gfx/vulkan/VkShaderCompiler.cpp",
+    "engine/gfx/vulkan/VkShaderCompiler.h",
+    "engine/gfx/webgpu/GfxWebGPU.cpp",
+    "engine/gfx/webgpu/WebGPU.h",
+    "engine/gfx/webgpu/WgslPack.h",
+    "engine/platform/GraphicsSettings.h",
+    "engine/platform/web/PlatformWeb.cpp",
+    "engine/render/graph/GraphGpuProfile.h",
+    "tests/webgpu/check_webgpu_prepare.py",
+    "tests/webgpu/fixture_webgpu_prepare.comp.glsl",
+    "tests/webgpu/webgpu_smoke_app.cpp",
+    "tests/webgpu/webgpu_smoke_corpus.cpp",
+    "tests/webgpu/webgpu_smoke_shaders.h",
+    "tests/webgpu/wgsl_pack_test.cpp",
+    "tools/webgpu/glsl_webgpu_spv.cpp",
+    "tools/webgpu/smoke.mjs",
+    "tools/webgpu/validate_wgsl.mjs",
+    "tools/webgpu/wgsl_corpus.py",
+    "tools/webgpu/wgsl_pack.py",
+    "tools/webgpu/record_misses.mjs",
+    "docs/agent-handoffs/webgpu-web-w2b.md",
+    "docs/evidence/webgpu-web/w2-match-webgpu.jpg",
+    "engine/view/game/GameTerrainRender.cpp",
+    "engine/render/Renderer3D.cpp",
+    "tools/webgpu/record_pack.sh",
+    "docs/agent-handoffs/webgpu-web-w3.md",
+    "engine/splash/SplashScreen.cpp",
+    "tools/aiversebuild/main.cpp",
+    "tools/web/stage_static.py",
+    "tests/webgpu/compute_gpu_web.cpp",
+    "engine/spatial/GpuQuery.h",
+    "engine/fx/SpectraFxComputeShaders.h",
+    "docs/agent-handoffs/webgpu-web-w4.md",
+    "tests/tests_gameplay_kits.cpp",
+    "tools/web/smoke.mjs",
+    "docs/agent-handoffs/webgpu-web-w5.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

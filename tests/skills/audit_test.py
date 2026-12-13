@@ -38,6 +38,23 @@ class RegistrationTests(unittest.TestCase):
             "material_set", "forest_create", "graph_read", "sim_check",
         })
 
+    def test_only_direct_range_registrations_count(self):
+        source = """
+        for (auto name : {"modeling_undo", "modeling_redo"})
+            add(name, "Edit history", callback);
+        for (auto op : {"rig_get", "animation_get"}) { add(op, callback); }
+        for (auto name : {"unused_tool"}) add(other, callback);
+        for (auto name : {"logged_tool"}) log(name, callback);
+        // for (auto name : {"old_tool"}) add(name, callback);
+        """
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "apps").mkdir()
+            (root / "apps/Ops.cpp").write_text(source, encoding="utf-8")
+            self.assertEqual(audit.mcp_tools(root), {
+                "modeling_undo", "modeling_redo", "rig_get", "animation_get",
+            })
+
     def test_registered_tools_are_discovered(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

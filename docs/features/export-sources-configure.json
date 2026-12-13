@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "export-sources-configure",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "tools/aiversebuild/main.cpp",
+    "tests/build/export_configure_test.py",
+    "docs/features/export-sources-configure.json",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/agent-handoffs/export-sources-configure.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Targets whose files are outside a game's export (collab relay, voice relay app, WebGPU GLSL tool and smoke corpus, voxel-sandbox game) are guarded with if(EXISTS); exportSources also copies apps/actor (compiled into desktop actor clients).",
+      "evidence": [
+        "CMakeLists.txt",
+        "tools/aiversebuild/main.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Same root CMakeLists.txt for engine and exports; the test reads the export set from exportSources itself.",
+      "evidence": [
+        "tests/build/export_configure_test.py"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Configure checked on Linux (GCC, with Vulkan); the CTest runs on Linux and macOS CI, not on Windows (symlinked tree).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies; the test needs only Python 3 and CMake (Ninja when present).",
+      "evidence": [
+        "tests/build/export_configure_test.py"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Build fix: exported game sources configure; no engine capability.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "CTest export_configure (tests/build/export_configure_test.py): fails on main before the fix with the four missing files and the voxel-sandbox subdirectory, passes after.",
+      "evidence": [
+        "tests/build/export_configure_test.py",
+        "docs/evidence/export-configure-d9000102.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff with SHA and evidence.",
+      "evidence": [
+        "docs/agent-handoffs/export-sources-configure.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Comments at each guard and in the test docstring.",
+      "evidence": [
+        "tests/build/export_configure_test.py"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal build fix.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/export-configure-d9000102.json"
+  ]
+}

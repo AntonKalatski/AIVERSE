@@ -95,7 +95,7 @@ int framebufferWidth();   // pixels
 int framebufferHeight();
 float dpiScale();         // framebuffer pixels per logical point
 bool isTouchDevice();
-// Desktop FPS input; web requests must originate from a user gesture. Mobile returns false.
+// Desktop mouse-look input; web requests must originate from a user gesture. Mobile returns false.
 bool setPointerLock(bool enabled);
 bool pointerLocked();
 // Top-down straight RGBA8. Passing nullptr restores the window's default cursor.
@@ -156,6 +156,14 @@ const std::string& engineAssetsDir();
 bool mountPack(const std::string& path);
 // Content hash of the mounted packs (0 when running from loose files) — identifies the data set.
 uint64_t contentPacksHash();
+// Content overlay (player mods, engine/mods/Mods.h, docs/mods.md): readContentFile asks it first. It returns true
+// with the bytes when it provides `rel` (a mod's file, or the game's file with mod patches applied); `base` reads the
+// game's own content. In a protected build a file of the game's encrypted pack never reaches the overlay: mods can add
+// files there, never replace or patch the game's own. Pass {} to remove it. Set before content is loaded.
+using ContentBaseReader = std::function<bool(const std::string& rel, std::string& out)>;
+using ContentOverlay = std::function<bool(const std::string& rel, const ContentBaseReader& base, std::string& out)>;
+void setContentOverlay(ContentOverlay overlay);
+bool hasContentOverlay();
 
 // Split builds (aiversebuild --split): content not shipped with the app lives in pack chunks that are
 // downloaded on demand from the sources in game.json `packaging.sources` (mirrors tried in order),
@@ -175,6 +183,16 @@ struct ContentProgress {
 ContentProgress contentProgress();             // also drives downloads
 void pollContent();                            // drives downloads; called once per frame by the platform loop
 void setContentSources(const std::vector<std::string>& urls);
+// Protected build (aiversebuild --protect / game.json "protection", docs/protected-build.md): whether the
+// mounted content is encrypted, whether its key comes from a key server, and why activation failed.
+// A game shows `error` to the player instead of a generic "content missing" message.
+struct ProtectionStatus {
+    bool encrypted = false;   // the mounted content.rpak is encrypted
+    bool online = false;      // key source "server" (activation on first run)
+    bool unlocked = false;    // a key is available for the content
+    std::string error;        // activation failure, empty otherwise
+};
+ProtectionStatus protectionStatus();
 // Writable per-user directory (settings, saved replays).
 std::string userDataDir();
 // Makes recent writes to userDataDir() durable. Native platforms write through (no-op); the web
@@ -185,7 +203,7 @@ void syncUserData();
 // pasted last (Ctrl/Cmd+V is delivered after the browser handed over the pasted text).
 std::string clipboardText();
 void setClipboardText(const std::string& s);
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 // Development image clipboard. PNG is encoded by the caller; unsupported
 // hosts return false without replacing existing clipboard content.
 #if defined(__APPLE__) || defined(_WIN32) || defined(__ANDROID__)

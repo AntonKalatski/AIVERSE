@@ -62,7 +62,7 @@ inline bool validNatureStressReceiver(const NatureStressReceiverComponent& v) {
 
 // Read: ForceReceiver/ForceOutput, NatureProbe/NatureContact and immutable
 // climate State. Write: NatureStressOutput only. No movement, no geometry,
-// no fluids, no Box3D stepping and no genre-specific ownership.
+// no fluids, no Box3D stepping and no game-specific ownership.
 // Per-entity update is idempotent within the same committed climate tick.
 inline void advanceNatureStress(World& world) {
     const auto* climate = world.resourceConst<State>();

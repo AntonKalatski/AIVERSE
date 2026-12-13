@@ -2,12 +2,12 @@
 
 Scope: `engine/physis/`, `tests/physis_*.cpp`, `docs/agent-handoffs/physis-*.md`.
 
-1. **Genre independence is non-negotiable.** PHYSIS engine files must not include anything from `modules/fps`, `modules/rts`, `libraries/include/aiverselib/genre`, or any game-specific types. Native projects use the common C++ API and ECS components, not forks per genre.
+1. **Game independence is non-negotiable.** PHYSIS engine files must not include anything from `modules/fps`, `modules/rts`, `libraries/include/aiverselib/game`, or any game-specific types. Native projects use the common C++ API and ECS components, not forks per game.
 2. Long-lived state lives in `aiverse::World` components/resources, authoritative math uses `Fixed`. Renderer/FX/audio may consume snapshots and emit presentation events but must not own climate state.
 3. Preserve deterministic ordering, fixed step scheduling, seed/replay, rollback/COW. No wall clock, platform distributions or float/double in simulation.
 4. Integrate Terra, Water, Foliage, Physics, VFX via clean interfaces and opt-in adapters. No hard link to a rendering backend or platform.
 5. After **EVERY** implementation stage write an explicit handoff in `docs/agent-handoffs/` with branch, implementation SHA, changed paths, architecture/API, tests ACTUALLY RUN and their results, known gaps, and next concrete task; commit it separately from implementation. Never mark unexecuted tests as passed.
-6. Existing gameplay/genre modules must remain unaffected unless their integration is explicitly tested and reviewed. Respect concurrent branches; never force push.
+6. Existing gameplay/game modules must remain unaffected unless their integration is explicitly tested and reviewed. Respect concurrent branches; never force push.
 
 Latest Stage 13: `docs/agent-handoffs/physis-sampling-persistence-2026-11-18.md`; Stage 12: `docs/agent-handoffs/physis-numerical-ci-2026-11-18.md`. Stage 11: `docs/agent-handoffs/physis-forces-box3d-2026-11-18.md`. Stages 8–10: `docs/agent-handoffs/physis-{wind,gravity,storm}-2026-11-18.md`; Stage 7: `docs/agent-handoffs/physis-flood-authority-2026-11-18.md`. Stage 6 role/ownership contract: `docs/agent-handoffs/physis-ownership-terra-water-2026-11-18.md`. Stages 1–5 remain preserved; no stage claims passed native tests.
 
@@ -22,7 +22,7 @@ Read `docs/physis-nereid-terraweave-integration.md` (root `AGENTS.md` ownership 
 
 ## Stage 14 — diagnostics ownership (2026-11-18)
 
-- `PhysisPresentation.h` and `PhysisDiagnostics.h` are **read-only**, renderer-independent consumer APIs. They return copies/arrays for external editor/VFX/physics/Terra host code. Do not add ImGui/RHI/Box3D/genre includes here, or treat a PHYSIS heatmap as a visual renderer integration.
+- `PhysisPresentation.h` and `PhysisDiagnostics.h` are **read-only**, renderer-independent consumer APIs. They return copies/arrays for external editor/VFX/physics/Terra host code. Do not add ImGui/RHI/Box3D/game includes here, or treat a PHYSIS heatmap as a visual renderer integration.
 - `DiagnosticRaster::rawValues` are `Fixed::raw` and `valid[i]` marks active sampled cells. Do not infer real NEREID water levels from `LocalFloodMeters`. `diagnosticNormalized` is presentation-only; it must not influence authoritative simulation.
 - Add post-stage handoffs; Stage 14 `docs/agent-handoffs/physis-diagnostics-2026-11-18.md`. The tests and CI are authored but native status is **NOT RUN**.
 
@@ -42,13 +42,13 @@ Read `docs/physis-nereid-terraweave-integration.md` (root `AGENTS.md` ownership 
 ## Stage 18 — Scene/Inspector and generic map config handoff
 
 - `PhysisSceneGeometry.h` outputs reusable Fixed-position diagnostics only. The graphical projection and controls live in `apps/editor/PhysisSceneOverlay.h`, `apps/editor/windows/PhysisWindow.cpp`, and the shared `InspectorWindow.cpp`. Keep all ImGui/RHI/Box3D/editor includes OUT of PHYSIS core.
-- `PhysisProjectConfig.h` may parse a map-level `physis` JSON block and call `installFromMap` explicitly from any native `GameModule::setup`. No per-genre automatic registration or direct renderer state. Inspector authoring uses `MapDoc` snapshots and validations and must not mutate live `Simulation::world()`.
+- `PhysisProjectConfig.h` may parse a map-level `physis` JSON block and call `installFromMap` explicitly from any native `GameModule::setup`. No per-game automatic registration or direct renderer state. Inspector authoring uses `MapDoc` snapshots and validations and must not mutate live `Simulation::world()`.
 - `physis_scene_geometry`, `physis_project_config`, and (when `aiverse_editor_core` exists) `physis_authoring` CTests are authored and registered, **NOT RUN**. The Scene GUI still requires native compilation and macOS visual/click tests before calling it functional.
 - Merge prerequisite from main: `810feba70f01cdc35003ac80ea8486f39dc16049`, handoff `docs/agent-handoffs/physis-main-merge-2026-11-18.md`. Stage 18 handoff: `docs/agent-handoffs/physis-editor-scene-inspector-2026-11-18.md`. Continue to document every implementation stage in a separate commit with real test results.
 
 ## Stage 19 — field asset importer and editor owned gizmos
 
-`PhysisFieldAssets.h` is the canonical typed parser of authored `windZones`, `storms`, `gravityFields`. Validate stable IDs and fixed-point bounds before `installFromMap` modifies World; sort IDs across types before allocating entities. Keep it independent from all genres, editors, renderer, NEREID, TerraWeave, Box3D. Opt-in `enableWindZones`, `enableStorms`, `enableGravityFields` must match nonempty collections to preserve persistent component schemas.
+`PhysisFieldAssets.h` is the canonical typed parser of authored `windZones`, `storms`, `gravityFields`. Validate stable IDs and fixed-point bounds before `installFromMap` modifies World; sort IDs across types before allocating entities. Keep it independent from all games, editors, renderer, NEREID, TerraWeave, Box3D. Opt-in `enableWindZones`, `enableStorms`, `enableGravityFields` must match nonempty collections to preserve persistent component schemas.
 
 The editor `apps/editor/PhysisFieldEditor.h` owns map-authored markers, click/drag and selected properties in shared MapProps Inspector, using `PhysisAuthoring.h` (same native field parser for validation). One drag opens exactly one MapDoc Undo snapshot; never write directly into running `Simulation::world()` from Inspector/Gizmo. Authored IDs are document keys, not replicated/persisted ECS IDs.
 
@@ -74,7 +74,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
 - Duplication preserves unknown JSON properties while generating unique
   ASCII IDs under the 64-character limit. Enforce native parser shape,
   coordinates, 2048-field cap and per-category persistence enable flags.
-- Preserve the genre-independent PHYSIS/NEREID/TerraWeave/Box3D boundaries.
+- Preserve the game-independent PHYSIS/NEREID/TerraWeave/Box3D boundaries.
   Source tests are authored but NOT RUN. Stage handoff:
   docs/agent-handoffs/physis-editor-group-authoring-2026-11-18.md.
 
@@ -158,7 +158,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
   and its own ACL callback. The helper rejects untrusted player=0,
   validates revision and reencodes a new system command for submission.
   Never trust packet player or a client-provided permission boolean.
-- No public admin transport, remote ACK, default genre integration,
+- No public admin transport, remote ACK, default game integration,
   live climate migration, water/Terra/Box3D edit rights or new default
   ECS save schemas were added. A dedicated server endpoint must be
   integrated by a native project before claiming remote live editing.
@@ -188,7 +188,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
   duplicate effects but cannot guarantee old ACK after server restart.
 - EditorLink under apps/editor/PhysisRemoteEdit.h is opt-in; the host
   attaches an ALREADY AUTHENTICATED net::Conn. No anonymous default
-  PHYSIS endpoint, no FPS/RTS automatic admin permissions.
+  PHYSIS endpoint, no game-module automatic admin permissions.
 - Another agent's RuntimeFieldRegistry/TrackedFromMap is a separate
   opt-in store, NOT interchangeable with Stage 23 FieldRuntimeState.
   Do not enable both without explicit migration.
@@ -474,7 +474,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
   `ServerGateway::restoreJournal`, but delegate raw file operations
   to `engine/physis/PhysisJournalPosixIO.h`. The new
   `posix_journal::read/write` helpers are independent of ECS, net,
-  editor, Box3D and game genres.
+  editor, Box3D and games.
 - A verified directory fd remains mandatory for privileged operations.
   `read` distinguishes a genuinely absent file (fresh journal)
   from a symlink, FIFO, hardlink, unsafe file modes, wrong owner,
@@ -578,7 +578,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
   `c9c7063481b15d9e3d96fc3c8b022e86a32f30ff`.
   Full AIVERSE CMake, `physis_admin_journal` integration and
   macOS/Windows QA remain NOT RUN.
-- Changes are independent of FPS/RTS, Box3D, NEREID and TerraWeave.
+- Changes are independent of game-module, Box3D, NEREID and TerraWeave.
   Handoff:
   `docs/agent-handoffs/physis-stage52-startup-revalidation-fsync-2026-11-19.md`.
 
@@ -881,7 +881,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
   PR workflow lookup for implementation HEAD returned no runs/checks,
   NOT a PASS. Keep PR #25 Draft. The wire V1 protocol has no Query
   correlation nonce: fully formal cross-reconnect freshness remains
-  future work. No schema changes, server auth bypass, genre coupling,
+  future work. No schema changes, server auth bypass, game coupling,
   NEREID/TerraWeave/Box3D edits.
 - Full handoff:
   `docs/agent-handoffs/physis-stage64-monotonic-ack-2026-11-19.md`.
@@ -904,7 +904,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
   headless C++ build succeeded, then all six native CTests PASS
   (`0 failed out of 6`, total 2.99 seconds). Runner summary:
   `PHYSIS validation PASS`, report
-  `/Users/aleksandrfeer/Projects/AIVERSE/build/physis-validation-integration/physis-reports/20261119-102507-474`.
+  `$HOME/Projects/AIVERSE/build/physis-validation-integration/physis-reports/20261119-102507-474`.
 - This is verified test output supplied by the user, not a local
   test executed by this agent. Full PHYSIS/Box3D/Editor/Windows/CI
   suites are still **NOT RUN/NOT CONFIRMED**. PR #25 stays Draft.
@@ -952,7 +952,7 @@ Tests `physis_field_assets`, `physis_field_authoring` and extended `physis_proje
 
 - After Stage 66's Q47.16 gravity force test correction (`2dda8ccfa242b14b327a01a0cd7ea7ca16ea4d90`), the user reran the native `tools/physis-validate-native.sh --full --jobs 4` on macOS.
 - **ACTUAL USER-REPORTED PASS:** CTest **24/24 passed, 0 failed**, 10.51 seconds; PHYSIS validation PASS. The previous sole failure `physis_forces` is therefore resolved. PHYSIS/Box3D, integration, networking, persistence, security and headless editor-tagged tests passed in this runner.
-- Report: `/Users/aleksandrfeer/Projects/AIVERSE/build/physis-validation-full/physis-reports/20261119-105206-10283`.
+- Report: `$HOME/Projects/AIVERSE/build/physis-validation-full/physis-reports/20261119-105206-10283`.
 - This result does **not** include the separate `physis_authoring` and `physis_field_authoring` CTests: in CMake both require `aiverse_editor_core`, which is enabled by `AIVERSE_BUILD_EDITOR` or `AIVERSE_BUILD_TOOLS`.
 - Next validation on macOS, using a separate build directory with editor-core enabled (tools ON, GUI editor OFF):
 ```sh
@@ -1125,7 +1125,7 @@ fields, fire/quake, validation and two tick stamps), and
 `InstallOptions::enableNatureContacts` defaults to **false**;
 the optional components are persisted only when enabled and
 `physis.nature_contacts` runs AFTER the climate system. No
-historical save manifest or genre-dependent code is changed by default.
+historical save manifest or game-dependent code is changed by default.
 
 Separate `engine/world/PhysisNereidNatureBridge.h` combines
 the published PHYSIS/NEREID read-only contacts on one ECS entity,
@@ -1265,7 +1265,7 @@ Draft. Handoff:
 - Stage 82's persisted `NatureFractureOutboxComponent` v1 remains the only PHYSIS source of pending fractures. It does NOT own falling tree rigid bodies.
 - Stage 83: `rearmNatureFractureAfterRepair` only after an acknowledged event, a later climate tick and explicit gameplay repair of `NatureStressOutputComponent`. Preserve prior tick/key tombstone and never emit a second event with an identical identity.
 - Stage 84: `PhysisFractureDelivery.h::dispatchNatureFractures` is an authoritative host-barrier helper, NOT an installed tick system. `DurablyCommitted` means the host has persisted and deduplicated the external reaction; `Retry` leaves Pending. Host must reconcile physical objects with ECS rollback, handle deleted entities externally and respect callback budget.
-- Do not `#include` TerraWeave, NEREID, Box3D or genre headers inside PHYSIS core to implement the bridge; add it to game/world integration once both owners' changes are available.
+- Do not `#include` TerraWeave, NEREID, Box3D or game headers inside PHYSIS core to implement the bridge; add it to game/world integration once both owners' changes are available.
 - Stage 85 adds source regression scenarios in existing `physis_fracture_outbox` CTest; native compiler/CTest/CI not executed by the connector agent. No claims of green validation.
 - Handoffs: `docs/agent-handoffs/physis-stage83-fracture-rearm-2026-11-19.md`, `physis-stage84-fracture-dispatch-2026-11-19.md`, `physis-stage85-fracture-regression-2026-11-19.md`.
 

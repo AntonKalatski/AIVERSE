@@ -2,18 +2,18 @@
 Running building-live-owner-b954cd47a.json
 PASS two live scenes with native navigation telemetry; absent scene unavailable
 Running building-material-export-b954cd47a.json
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/medieval-fantasy.glb: style 'medieval-fantasy', 1016 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/dark-fantasy.glb: style 'dark-fantasy', 1188 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/steampunk.glb: style 'steampunk', 904 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/cyberpunk.glb: style 'cyberpunk', 1452 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/scifi-space.glb: style 'scifi-space', 1020 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/alien-civilization.glb: style 'alien-civilization', 1210 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/post-apocalypse.glb: style 'post-apocalypse', 852 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/modern.glb: style 'modern', 1092 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/ancient-civilizations.glb: style 'ancient-civilizations', 888 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/asian-historical.glb: style 'asian-historical', 1080 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/solarpunk.glb: style 'solarpunk', 1072 triangles
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/underwater.glb: style 'underwater', 1166 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/medieval-fantasy.glb: style 'medieval-fantasy', 1016 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/dark-fantasy.glb: style 'dark-fantasy', 1188 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/steampunk.glb: style 'steampunk', 904 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/cyberpunk.glb: style 'cyberpunk', 1452 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/scifi-space.glb: style 'scifi-space', 1020 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/alien-civilization.glb: style 'alien-civilization', 1210 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/post-apocalypse.glb: style 'post-apocalypse', 852 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/modern.glb: style 'modern', 1092 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/ancient-civilizations.glb: style 'ancient-civilizations', 888 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/asian-historical.glb: style 'asian-historical', 1080 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/solarpunk.glb: style 'solarpunk', 1072 triangles
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/materials/underwater.glb: style 'underwater', 1166 triangles
 PASS medieval-fantasy: {'meshes': 1, 'images': 76, 'materials': 19}
 PASS dark-fantasy: {'meshes': 1, 'images': 76, 'materials': 19}
 PASS steampunk: {'meshes': 1, 'images': 76, 'materials': 19}
@@ -28,8 +28,8 @@ PASS solarpunk: {'meshes': 1, 'images': 76, 'materials': 19}
 PASS underwater: {'meshes': 1, 'images': 76, 'materials': 19}
 ALL 12 generated PBR GLB files: PASS {'meshes': 12, 'images': 912, 'materials': 228}
 Running building-studio-b954cd47a.json
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build
-Test project /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build
+Test project $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build
     Start 218: library_building_features
 1/9 Test #218: library_building_features ...........   Passed    1.74 sec
     Start 219: library_building_surface_patterns
@@ -1853,7 +1853,7 @@ Ran 55 tests in 0.087s
 
 OK
 Running building-export-1894e6dd8.json
-Compiling real C++ exporter: clang++ -std=c++20 -O1 -Wno-misleading-indentation -I. -Ilibraries/include tools/buildings/building_style_export.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/aiverse_building_export
+Compiling real C++ exporter: clang++ -std=c++20 -O1 -Wno-misleading-indentation -I. -Ilibraries/include tools/buildings/building_style_export.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/aiverse_building_export
 [01/20] PASS barracks  12 x  8 x  11  seed  3: 2424 triangles
 [02/20] PASS barracks  16 x 10 x  14  seed  7: 2444 triangles
 [03/20] PASS barracks  24 x 13 x  18  seed 11: 2816 triangles
@@ -1876,7 +1876,7 @@ Compiling real C++ exporter: clang++ -std=c++20 -O1 -Wno-misleading-indentation 
 [20/20] PASS depot     42 x 22 x  33  seed 42: 1886 triangles
 
 RESULT: 20/20 PASS, 0/20 FAILED
-Models / reports / viewer scripts: /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/recipes
+Models / reports / viewer scripts: $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/recipes
 Running shader-merged-1e2ae0d47.json
 PASS Shader Graph native create, blind-write rejection, reordered expected graph, stale-write rejection and final readback
 Running spectrafx-caverns-merged-1e2ae0d47.json
@@ -1887,8 +1887,8 @@ Copyright (C) 2026 Free Software Foundation, Inc.
 This is free software; see the source for copying conditions.  There is NO
 warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage24-windows-cross/building-export.exe: PE32+ executable (console) x86-64, for MS Windows
-/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage24-windows-cross/caverns.exe:         PE32+ executable (console) x86-64, for MS Windows
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage24-windows-cross/building-export.exe: PE32+ executable (console) x86-64, for MS Windows
+$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage24-windows-cross/caverns.exe:         PE32+ executable (console) x86-64, for MS Windows
 Runtime package checks passed
 [ OK ] traffic_population_recurring_budget_and_restore
 

@@ -1,0 +1,11 @@
+{
+  "sha": "fa2c44f9d17cefd8345bc248ba7ae94457b3dffd",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_cloth_gpu_parity_vulkan"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-gpu-twins-s10-vulkan.log.txt",
+  "sha256": "ce6701ddcc6ed7ed887ab353ea9219873e4605f04e6f2839e8eeaff56d60046b"
+}

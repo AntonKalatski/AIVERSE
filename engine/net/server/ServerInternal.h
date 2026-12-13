@@ -60,10 +60,19 @@ struct Match {
     // every player's simulation asks for another game speed (match modes: time-limit speed-up, sudden-death preview)
     uint64_t clockMs = 0;
     uint32_t clockTick = 0, clockRate = 65536;
+    // MARKUP pause (Stage 47): input is confirmed up to pauseAt, then the clock stays at pauseAt (frozen).
+    bool paused = false, frozen = false, pauserGone = false;
+    uint32_t pauseAt = 0, pausedBy = 0;
+    uint8_t pausedSlot = 0;
+    std::string pausedName;
+    std::vector<Command> livePatch;   // Stage 50: live commands accepted at pauseAt, the first input of that tick
+    size_t livePatchArgs = 0;
     uint32_t nominal(uint64_t now, uint32_t tickRate) const {
+        if (frozen) return clockTick;
         return now > clockMs ? clockTick + uint32_t((now - clockMs) * tickRate * clockRate / 65536000ull) : clockTick;
     }
     uint64_t deadlineMs(uint32_t tick, uint32_t tickRate) const {   // real time at which `tick` is over
+        if (frozen) return tick < clockTick ? clockMs : UINT64_MAX;   // ticks before the stop were over when it froze
         const uint64_t ahead = tick + 1 > clockTick ? tick + 1 - clockTick : 0;
         return clockMs + ahead * 65536000ull / (uint64_t(tickRate) * clockRate);
     }
@@ -162,6 +171,10 @@ struct Server::Impl {
     std::map<uint64_t, uint32_t> hostedRooms;      // match id -> room id
     std::vector<MatchReport> reports;
     std::string lastReplayPath;
+    voice::VoiceRelay voice;
+    void syncVoice();                                    // relay membership follows rooms, slots and teams
+    void onVoice(Client& c, const uint8_t* packet, size_t n);
+    void onVoiceControl(Client& c, ByteReader& r);
 #ifndef __EMSCRIPTEN__
     std::unique_ptr<SecureListener> secure;
     std::function<uint64_t()> ticketClock = unixMs;
@@ -208,6 +221,10 @@ struct Server::Impl {
     void reportDesync(Room& r, uint32_t tick, const std::map<uint8_t, uint64_t>& hashes);
     void memberDropped(Room& r, uint32_t clientId, bool left);
     void memberResumed(Room& r, Client& c, uint64_t resumeSeed, uint32_t resumeTick);
+    void onMarkupPause(Client& c, Room& r, bool on);
+    void broadcastPause(Room& r);
+    void onLivePatchCommit(Client& c, Room& r, const LivePatchMsg& m);
+    void sendLivePatch(Room& r, Client& c);
     void reassignBots(Room& r);
     void endMatch(Room& r, int32_t result, const NetText& reason, uint32_t endTick, uint64_t endHash, bool verified);
     void requestVerdict(Room& r, const NetText& fallback);

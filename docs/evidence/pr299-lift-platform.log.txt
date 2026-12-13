@@ -17,7 +17,7 @@ GeometryClipmap masked coverage and block tests PASS
   CMAKE_OSX_DEPLOYMENT_TARGET="15.0"
 -- Generating done (0.0s)
 iOS 15 Xcode deployment target verified
-    Проект: /Volumes/KINGSTON/AIVERSE-builds/aiv292/android299proof/android/Iron_and_Gold  (можно открыть в Android Studio)
+    Проект: $BUILD_VOLUME/AIVERSE-builds/aiv292/android299proof/android/Iron_and_Gold  (можно открыть в Android Studio)
 
 Сборка завершена.
 Android explicit compile pool and link limit verified
@@ -26,8 +26,8 @@ Validated 310 skills and isolated library mappings
 layer edges by debt id: {}
 layers: OK
 genre registry: 49 areas, {'core': 9, 'partial': 39, 'planned': 1}
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/release299-lc
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/release299-lc
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/release299-lc
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/release299-lc
     Start  30: macro_frustum_estimate
 1/5 Test  #30: macro_frustum_estimate ...........   Passed    0.15 sec
     Start 167: splash_boot_steps
@@ -386,12 +386,12 @@ Metal Apple M3 Ultra meadow 5 median ms CPU / GPU 0.565 2.388
 Metal Apple M3 Ultra soil 5 median ms CPU / GPU 0.939 1.756
 Metal Apple M3 Ultra oak 5 median ms CPU / GPU 35.916 2.247
     иконки web + PWA manifest + заставка: 10 файл(ов)
-    Готово: /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web  (проверка: python3 -m http.server -d '/Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web')
+    Готово: $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web  (проверка: python3 -m http.server -d '$BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web')
     размер: web: web — 22.1 MB
 
 Сборка завершена.
-d0bddf16d89150816d2ed6d16ca13d1154f5e009c0f2f19e5cee3f7c1f2b83b3  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.wasm
-cb9acf76cfa09df525720e82f92ff9988c4b9c0ae31cd88b16f426431ef9e361  /Volumes/KINGSTON/AIVERSE-builds/aiv292/skirmish299/web/index.js
+d0bddf16d89150816d2ed6d16ca13d1154f5e009c0f2f19e5cee3f7c1f2b83b3  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.wasm
+cb9acf76cfa09df525720e82f92ff9988c4b9c0ae31cd88b16f426431ef9e361  $BUILD_VOLUME/AIVERSE-builds/aiv292/skirmish299/web/index.js
 check299
 [loading] map=maps/valley.json types=5/12
 [loading] map assets ready in 421.3 ms (5 types)

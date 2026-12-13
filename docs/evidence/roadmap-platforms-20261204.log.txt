@@ -3,8 +3,8 @@ Native TerraWeave receiver and Arbor acceptance success 2026-12-04T09:26:11Z
 rt2-full Metal Apple M3 Ultra True
 rt2-hybrid Metal Apple M3 Ultra True
 ['fir', 'larch', 'pine', 'spruce'] 29
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03
     Start  95: render_device_epoch
 1/7 Test  #95: render_device_epoch ..............   Passed    0.70 sec
     Start 136: rt_scene_contract
@@ -27,8 +27,8 @@ EDITOR    =   3.95 sec*proc (2 tests)
 Render    =   0.25 sec*proc (1 test)
 
 Total Test time (real) =   6.51 sec
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 467: terraweave_tree_lifecycle
 1/2 Test #467: terraweave_tree_lifecycle ........   Passed    0.49 sec
     Start 468: terraweave_tree_life
@@ -38,8 +38,8 @@ Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
 
 Total Test time (real) =  27.06 sec
 123 entries, 0 errors
-62c4281a712d3d0133c43200e5f6026b63d97064e66556bd07021d3efa04b9b6  /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/road-recovery/web/index.wasm
-c6092c317578b8bc62a820351209f7c32cb59c04b599734968bff1fbd4da279f  /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/road-recovery/web/index.js
+62c4281a712d3d0133c43200e5f6026b63d97064e66556bd07021d3efa04b9b6  $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/road-recovery/web/index.wasm
+c6092c317578b8bc62a820351209f7c32cb59c04b599734968bff1fbd4da279f  $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/road-recovery/web/index.js
 check299
 [loading] map=maps/valley.json types=5/12
 [loading] map assets ready in 424.0 ms (5 types)

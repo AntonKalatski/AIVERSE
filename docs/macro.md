@@ -1473,7 +1473,7 @@ counters. These are CPU/encoded-work metrics, not GPU timing evidence.
 ### Stage 18A — focused native acceptance and evidence
 
 Run `python3 tools/macro/acceptance.py` from the clean feature checkout on
-macOS with KINGSTON mounted (or pass an absolute external build path).
+macOS with BUILD_VOLUME mounted (or pass an absolute external build path).
 Use `--backend metal|vulkan|cpu`, `--jobs 4`, `--no-studio` for focused
 backend-only runs. The default macOS run includes Studio. Vulkan mode
 requires the Vulkan RHI; CPU mode is explicitly not native GPU acceptance.
@@ -1589,8 +1589,8 @@ release gates remain pending.
 
 Focused CPU/recording-RHI/source and shader compiler fixtures:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests aiverse_macro_scene_tests aiverse_macro_virtual_points_tests aiverse_macro_screen_tests aiverse_macro_appearance_tests aiverse_macro_appearance_shaders_tests aiverse_macro_analytic_tests aiverse_macro_gpu_screen_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(reference|material|scene|virtual_points|screen|appearance|appearance_shaders|analytic|gpu_screen)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests aiverse_macro_scene_tests aiverse_macro_virtual_points_tests aiverse_macro_screen_tests aiverse_macro_appearance_tests aiverse_macro_appearance_shaders_tests aiverse_macro_analytic_tests aiverse_macro_gpu_screen_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(reference|material|scene|virtual_points|screen|appearance|appearance_shaders|analytic|gpu_screen)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 
@@ -1601,9 +1601,9 @@ as source text, not native shader execution. The optional Stage 07B fixture
 checks actual compute parity on Metal/Vulkan:
 
 ```sh
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/macro -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_MACRO_GPU_TESTS=ON
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen_metal$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/macro -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_MACRO_GPU_TESTS=ON
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen_metal$' --output-on-failure
 ```
 
 On Vulkan use aiverse_macro_gpu_screen_vulkan / macro_gpu_screen_vulkan.
@@ -2631,4 +2631,4 @@ Executed standalone C++20 range/ownership policy test: 262144 combinations PASS,
 
 ### Verification on the graph integration candidate
 
-In the d8562909b candidate checkout the pooled Metal material fixture passed on macOS in 181.03 seconds. An earlier four-test run passed macro_material and macro_scene and aborted both Metal fixtures. The subsequent pooled result is logged in /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/focus-dither.log. Repeat both fixtures on the combined publication tree. The standalone tests exercised 32,768 virtual BVH traversals and 262,144 STRATA ownership cases. [Recorded commands and results](evidence/macro-virtual-128-strata-owner-20261202.json)
+In the d8562909b candidate checkout the pooled Metal material fixture passed on macOS in 181.03 seconds. An earlier four-test run passed macro_material and macro_scene and aborted both Metal fixtures. The subsequent pooled result is logged in $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/focus-dither.log. Repeat both fixtures on the combined publication tree. The standalone tests exercised 32,768 virtual BVH traversals and 262,144 STRATA ownership cases. [Recorded commands and results](evidence/macro-virtual-128-strata-owner-20261202.json)

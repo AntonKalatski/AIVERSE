@@ -132,7 +132,7 @@ without that flag exposure is fixed.
 
 ## What the coordinator must check on Mac (Metal)
 
-1. Build `aiverse_renderbench` (KINGSTON tree); `./run.command walk`. Bottom bar visible with readable
+1. Build `aiverse_renderbench` (BUILD_VOLUME tree); `./run.command walk`. Bottom bar visible with readable
    Cyrillic; buttons clickable after Esc, a click on the bar does not capture the mouse; keys 1–4 work
    while captured; blend ~1.5 s; night shows LEDs/point lights, moonlit sky; GI rebuilds (brief dip).
 2. Fly (F) and look at the horizon: no line wobble. Walk to the atrium meadow: grass shimmer reduced,

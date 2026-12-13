@@ -194,7 +194,7 @@ inline mat4 mat4::inverse() const {
 
 // Generic target-orbit camera: overhead, spectator, orbit,
 // editor and scene previews.
-// LENS camera extends the original orbit API without genre coupling.
+// LENS camera extends the original orbit API without game coupling.
 struct Camera {
     float3 target{0, 0, 0};
     float distance = 30.0f;
@@ -257,7 +257,7 @@ struct Camera {
         if (usePose)
             return mat4::lookAt(position, position + rotation.rotate({0, 0, -1}),
                                 rotation.rotate({0, 1, 0}));
-        // straight down (pitch 90°, Red Alert / Dune II): world up is degenerate, use the ground
+        // straight down (pitch 90°): world up is degenerate, use the ground
         // direction the camera faces as screen up
         float3 up = std::cos(pitch) < 1e-3f ? float3{-std::sin(yaw), 0, -std::cos(yaw)} : float3{0, 1, 0};
         return mat4::lookAt(eye(), target, up);
@@ -328,7 +328,7 @@ struct Camera {
         return true;
     }
 };
-// Compatibility names kept for existing MotionWeave/RTS callers.
+// Compatibility names kept for existing MotionWeave/unit callers.
 using Camera3D = Camera;
 
 } // namespace aiverse::render

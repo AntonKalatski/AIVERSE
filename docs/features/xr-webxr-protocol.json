@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "id": "xr-webxr-protocol",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "docs/enhanced-input.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/platform/web/webxr.js",
+    "engine/xr/WebXrProtocol.h",
+    "tests/xr/fixtures/webxr_frames.json",
+    "tests/xr/webxr_pack.mjs",
+    "tests/xr/webxr_protocol_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage X9a: WebXR frame packer (JS) and decoder into XrFrame/ArFrame, WebXrArBackend.",
+      "evidence": [
+        "engine/xr/WebXrProtocol.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Holds and throws are ECS state changed only by validated commands; physics owner applies velocities; presentation queries supplied by the game; Real throughout the simulation.",
+      "evidence": [
+        "engine/xr/WebXrProtocol.h",
+        "docs/agents/xr.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "decodeWebXrFrame, WebXrDecoded, WebXrArBackend public; webxr.js exposes createState/frameSize/pack.",
+      "evidence": [
+        "engine/xr/WebXrProtocol.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "aiverse-xr skill in X10.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "XR MCP tools in X10.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "No Studio surface (runtime transport).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No inspector fields.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Transport only, nothing saved.",
+      "evidence": [
+        "engine/xr/WebXrProtocol.h",
+        "tests/xr/webxr_protocol_tests.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "O(commands + held) per tick; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC/Clang, both numeric modes.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
+      "evidence": [
+        "engine/xr/WebXrProtocol.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Decoder runs on a fixture packed by Node, no browser or device.",
+      "evidence": [
+        "tests/xr/webxr_protocol_tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs; sample scene in X11.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_webxr_pack (Node) + xr_webxr_protocol: GCC -Werror -pedantic in Fixed and float modes, Clang; root ctest xr_ 8/8.",
+      "evidence": [
+        "tests/xr/webxr_protocol_tests.cpp",
+        "docs/evidence/xr-webxr-protocol-x9a-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X4 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md XR section, docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Captures with the sample scene in X11.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-webxr-protocol-x9a-linux.json"
+  ]
+}

@@ -1,6 +1,6 @@
 import os,subprocess,json,shutil,tempfile
 from pathlib import Path
-r=Path('/private/tmp/aiverse-issue223');b=Path('/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick');out=b/'issues-material-performance-20261127';p=Path(tempfile.mkdtemp(prefix='material-load-',dir=b/'fixtures'));shutil.copytree(r/'demos/material-effects',p,dirs_exist_ok=True)
+r=Path('/private/tmp/aiverse-issue223');b=Path('$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick');out=b/'issues-material-performance-20261127';p=Path(tempfile.mkdtemp(prefix='material-load-',dir=b/'fixtures'));shutil.copytree(r/'demos/material-effects',p,dirs_exist_ok=True)
 env=dict(os.environ,AIVERSE_CONTENT=str(p),AIVERSE_CLIENT_PROFILE='1',AIVERSE_FRAME_TRACE='1',AIVERSE_EXIT_AFTER_FRAMES='720',AIVERSE_SHADOWS='high',AIVERSE_BACKGROUND='1',AIVERSE_AUDIO='off',AIVERSE_SEED='7',AIVERSE_SPLASH='off',TMPDIR=str(b/'tmp'))
 for mode in ['linear','display']:
  for name in ['linear','display']:

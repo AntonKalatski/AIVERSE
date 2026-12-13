@@ -29,6 +29,18 @@ int main(int argc,char** argv) {
         if(changed.has("error"))throw std::runtime_error(changed.dump());
         const auto after=get();check(after.getStr("direct")=="luma","set missing");
         check(after["hybridAo"].getStr("mode")=="software"&&after["hybridAo"].getBool("certified")&&after["hybridAo"].getInt("samples")==4,"hybrid AO settings normalized");
+        check(before["localShadows"].getStr("mode")=="rayTraced"&&!before["localShadows"].getBool("certified"),"local shadows legacy default");
+        check(!call("studio.renderLightingSet",Json::parse(R"({"patch":{"localShadows":{"mode":"hybrid","certified":true,"diagnostics":true,"faceBudget":12,"pageJobs":8}}})")).has("error"),"local shadow settings");
+        auto hybrid=get();
+        check(hybrid["localShadows"].getStr("mode")=="hybrid"&&hybrid["localShadows"].getBool("certified")&&hybrid["localShadows"].getInt("faceBudget")==12&&hybrid["localShadows"].getBool("diagnostics"),"local shadow normalized");
+        check(!call("studio.renderLightingSet",Json::parse(R"({"patch":{"localShadows":{"certified":false}}})")).has("error"),"local certificate revoke");
+        check(!call("studio.renderLightingSet",Json::parse(R"({"patch":{"localShadows":{"pageJobs":4}}})")).has("error")&&!get()["localShadows"].getBool("certified")&&get()["localShadows"].getInt("faceBudget")==12,"partial local patch preserves revocation and budget");
+        check(!call("studio.undo").has("error")&&!get()["localShadows"].getBool("certified"),"undo page budget");
+        check(!call("studio.undo").has("error")&&get()==hybrid,"undo revoke");
+        check(!call("studio.undo").has("error")&&get()==after,"undo local settings");
+        for(const char* patch:{R"({"patch":{"localShadows":{"mode":"bad"}}})",R"({"patch":{"localShadows":{"certified":1}}})",R"({"patch":{"localShadows":{"faceBudget":17}}})",R"({"patch":{"localShadows":{"pageJobs":33}}})"}){
+            check(call("studio.renderLightingSet",Json::parse(patch)).has("error")&&get()==after,"invalid local shadow patch");
+        }
         const auto revision=session.workspace().map.revision;
         for(const char* patch:{R"({"patch":{"probes":3}})",R"({"patch":{"indirect":"bad"}})",R"({"patch":{"unknown":1}})",R"({"patch":{"samples":8.5}})",R"({"patch":{"version":2}})",R"({"patch":{"hybridAo":{"certified":1}}})",R"({"patch":{"hybridAo":{"mode":"native"}}})",R"({"patch":{"hybridAo":{"samples":0}}})",R"({"patch":{"hybridAo":{"radius":1,"bias":1}}})"}) {
             check(call("studio.renderLightingSet",Json::parse(patch)).has("error"),"invalid patch accepted");
@@ -84,6 +96,13 @@ int main(int argc,char** argv) {
         stale.set("entityId",Json::string("light:"+id1));
         check(!call("studio.lightUpdate",stale).has("error"),"stable ID resolves stale ordinal");
         check(!call("studio.undo").has("error"),"restore intensity after identity test");
+        Json shadow=Json::parse(R"({"index":0,"key":"shadowMode","value":"hybrid"})");
+        shadow.set("entityId",Json::string("light:"+id1));
+        check(!call("studio.lightUpdate",shadow).has("error"),"per-light shadow mode");
+        check(call("studio.lighting")["result"]["lights"][0].getStr("shadowMode")=="hybrid","per-light shadow mode retained");
+        shadow.set("value",Json::string("bad"));
+        check(call("studio.lightUpdate",shadow).has("error"),"invalid per-light shadow mode");
+        check(!call("studio.undo").has("error"),"undo per-light shadow mode");
         stale.set("entityId",Json::string("light:"+id0));
         check(call("studio.lightUpdate",stale).has("error"),"deleted identity must not alias surviving light");
         Json edit=Json::object();edit.set("entityId",Json::string("light:"+id1));

@@ -1,4 +1,4 @@
-// AIVERSE NEREID -- opt-in ECS sampling; no FPS/RTS or rendering coupling.
+// AIVERSE NEREID -- opt-in ECS sampling; no game-module or rendering coupling.
 #pragma once
 #include "NereidCascadeFlow.h"
 #include "NereidRiverGrade.h"

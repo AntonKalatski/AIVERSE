@@ -5,7 +5,7 @@
 // edits to the world are seen by the next query. A path is a list of feet cells from start to goal.
 #include "engine/systems/voxel/VoxelWorld.h"
 #include "engine/core/Random.h"
-#include "engine/spatial/BestFirstSearch.h"
+#include "engine/nav/BestFirstSearch.h"
 #include <optional>
 #include <tuple>
 namespace aiverse::lib::bots {
@@ -28,12 +28,12 @@ inline std::optional<VoxelPathResult> voxelPath(const VoxelWorld& w,const BlockR
     // SPATIUM best-first search (BestFirstSearch.h): pops the smallest (f, g, cell), as the former ordered set did
     // (a cell is pushed again only with a strictly smaller g, so the set never merged entries).
     using Node=std::tuple<int,int,BlockPos>;
-    ::aiverse::spatial::SearchFrontier<Node> open;std::map<BlockPos,std::pair<int,BlockPos>> best; // g, parent
+    ::aiverse::nav::SearchFrontier<Node> open;std::map<BlockPos,std::pair<int,BlockPos>> best; // g, parent
     open.push({h(start),0,start});best[start]={0,start};VoxelPathResult out;
     auto finish=[&](BlockPos p){std::vector<BlockPos> path{p};while(!(path.back()==start))path.push_back(best[path.back()].second);std::reverse(path.begin(),path.end());out.path=std::move(path);return out;};
     std::optional<BlockPos> goalCell;
-    using ::aiverse::spatial::SearchStep;
-    ::aiverse::spatial::runBestFirstSearch(open,
+    using ::aiverse::nav::SearchStep;
+    ::aiverse::nav::runBestFirstSearch(open,
         [&](const Node& e){const auto& [f,g,p]=e;(void)f;
             if(best[p].first<g)return SearchStep::Skip;
             if(reached(p)){goalCell=p;return SearchStep::Stop;}

@@ -1,0 +1,5 @@
+motion_director_core: OK
+motion_director_stub: OK
+flag OFF: 537 tools, no motion_* operations
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+NOTE: authoring and GPU validation still need dedicated per-system tests.

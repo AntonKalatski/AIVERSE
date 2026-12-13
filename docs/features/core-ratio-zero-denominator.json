@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "core-ratio-zero-denominator",
+  "owner": "gameplay",
+  "changed_paths": [
+    "engine/game/ScriptStd.cpp",
+    "tests/tests_world.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/game/ScriptStd.cpp rRatio checks the denominator and raises luaL_argerror when it is 0. Fixed::fromRatio is unchanged (constexpr core math; its other callers pass constants).",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Check at the script boundary, where untrusted game script input enters.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No C++ API change; the Lua function core.ratio now raises an argument error for a zero denominator.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction turns a process crash in core.ratio into a Lua error and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction turns a process crash in core.ratio into a Lua error and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction turns a process crash in core.ratio into a Lua error and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction turns a process crash in core.ratio into a Lua error and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction turns a process crash in core.ratio into a Lua error and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "One integer comparison per core.ratio call.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI on Linux x64 gcc: red without the fix (SIGFPE), green with the fix. Windows MSVC, Linux clang, MinGW, Linux arm64 and macOS were not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "The script library runs in the simulation; the new test runs it without a window.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction turns a process crash in core.ratio into a Lua error and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New test script_core_ratio_zero_denominator in tests/tests_world.cpp checks core.ratio(1, 2) == fx(\"0.5\") and that pcall(core.ratio, 1, 0) fails. It fails in fork CI on Linux x64 gcc without the fix (aiverse_tests ***Exception: Numerical) and passes with the fix; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/core-ratio-zero-denominator-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction turns a process crash in core.ratio into a Lua error and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

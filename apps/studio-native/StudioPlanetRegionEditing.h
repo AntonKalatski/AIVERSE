@@ -26,20 +26,20 @@ inline std::optional<PlanetRegionChart> planetRegionChart(
     chart.area={a.getInt("offsetXcm",0),a.getInt("offsetZcm",0),
         a.getInt("halfWidthCm",1000),a.getInt("halfDepthCm",1000),true};
     if(!evolve::valid(chart.area)||chart.radius.raw<=0)return {};
-    game::CubeSphere cube(body.faceSize);
+    spatial::CubeSphere cube(body.faceSize);
     chart.up=cube.dirFromFace(int(entity.at.getInt("face")),entity.at["x"].fx(),entity.at["y"].fx());
     int face;Fixed x,z;cube.faceFromDir(chart.up,face,x,z);
-    game::CubeSphere::faceTangents(face,chart.up,chart.east,chart.south);
+    spatial::CubeSphere::faceTangents(face,chart.up,chart.east,chart.south);
     return chart;
 }
 inline std::optional<Vec2> planetRegionCoordinates(const PlanetRegionChart& chart,Vec3 direction){
     direction=fxNormalize(direction);
     if(direction.lengthSq().raw<=0)return {};
-    const auto turns=game::sphereArcTurns(chart.up,direction);
+    const auto turns=spatial::sphereArcTurns(chart.up,direction);
     if(turns>=Fixed::fromRatio(499,1000))return {};
     if(turns.raw==0)return Vec2{};
-    const auto tangent=game::sphereTangentToward(chart.up,direction);
-    const auto length=turns*game::kFxTwoPi*chart.radius;
+    const auto tangent=spatial::sphereTangentToward(chart.up,direction);
+    const auto length=turns*spatial::kFxTwoPi*chart.radius;
     return Vec2{tangent.dot(chart.east)*length,tangent.dot(chart.south)*length};
 }
 inline std::pair<int64_t,int64_t> planetRegionHandleCoordinates(
@@ -56,7 +56,7 @@ inline std::optional<render::float3> planetRegionHandlePosition(
     const auto direction=planet_overlay_detail::regionDirection(chart.up,chart.east,chart.south,
         chart.radius,Fixed::fromRatio(x,100),Fixed::fromRatio(z,100));
     if(!direction)return {};
-    const game::CubeSphere cube(body.faceSize);
+    const spatial::CubeSphere cube(body.faceSize);
     return planet_overlay_detail::surfacePoint(body,cube,*direction,float(chart.radius.toDouble()),lift);
 }
 // One pure edit computation shared by preview and final RPC payload.

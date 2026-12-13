@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveSdfGpuNormals.h"
 #include <cstdint>
 namespace aiverse::render::hybrid {
@@ -11,13 +12,13 @@ struct alignas(16) FallbackTraceUniforms {
 };
 static_assert(sizeof(FallbackTraceUniforms)==352);
 inline std::string fallbackTraceSource(bool metal){
- if(metal)return std::string(R"S(
+ if(metal)return std::string(AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 struct Record {float4 origin,direction;uint4 source;};
 struct Result {float4 trace,normal;uint4 source;};
 struct U {float4 levels[16];float4 params;uint4 counts,limits;float4 rows[3];};
-)S")+sdfGpuNormalSource(true)+R"S(
+)S"))+sdfGpuNormalSource(true)+AIVERSE_MSL_SOURCE(R"S(
 kernel void fallbackTrace(device const uint4* pages [[buffer(0)]],device const uint* bricks [[buffer(1)]],
  device const Record* queue [[buffer(2)]],device const uint* counter [[buffer(3)]],
  device Result* hits [[buffer(4)]],constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
@@ -30,7 +31,7 @@ kernel void fallbackTrace(device const uint4* pages [[buffer(0)]],device const u
  if(t.y==1.0){uint l=uint(t.z);n=sdfNormal(pages,bricks,o+normalize(d)*t.x,d,u.levels[l].xyz,l,u.counts.z,u.counts.w,u.levels[l].w,u.params.z,u.params.w);}
  hits[i]={t,n,r.source};
 }
-)S";
+)S");
  return std::string(R"S(#version 450
 layout(local_size_x=64) in;
 struct Record {vec4 origin,direction;uvec4 source;};

@@ -128,17 +128,17 @@ verified GitHub commits. Source-level checks only.
 
 **NOT performed:** native C++ compile, execution of
 `region_dirty_queue_test`, `actor_region_lifecycle_test`,
-any earlier W1 tests, merged Mac/KINGSTON quick suite, native
+any earlier W1 tests, merged Mac/BUILD_VOLUME quick suite, native
 save/rollback crash test, game capture, or performance profiles.
 The required user's macOS and
-`/Volumes/KINGSTON/AIVERSE-builds` runtime is not accessible
+`$BUILD_VOLUME/AIVERSE-builds` runtime is not accessible
 in this session. Do not claim test PASS, complete W1, or merge.
 
 ## Known limitations / next agent work W1.16
 
 1. **Run Mac tests first**: reconcile this branch with current main
    on a separate test worktree, build all W1 CTest targets under
-   `/Volumes/KINGSTON/AIVERSE-builds/...`, and run
+   `$BUILD_VOLUME/AIVERSE-builds/...`, and run
    `./run-tests.sh --quick`. Fix actual compiler/test failures
    and record exact SHA/results.
 2. Dirty queue covers **only participating** owners: ActorHost

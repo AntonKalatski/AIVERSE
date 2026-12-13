@@ -17,8 +17,8 @@ Built target aiverse_terraweave_snow_refinement_test
 Building CXX object CMakeFiles/aiverse_planet_snow_optical_weight_test.dir/tests/planet_snow_optical_weight_test.cpp.o
 Linking CXX executable aiverse_planet_snow_optical_weight_test
 Built target aiverse_planet_snow_optical_weight_test
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
-Test project /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
+Test project $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
     Start 393: physis_snowpack
 1/6 Test #393: physis_snowpack ..................   Passed    1.26 sec
     Start 394: physis_snowpack_model

@@ -12,6 +12,7 @@ from pathlib import Path
 
 # Stable, already-implemented families; expand this as new universal authoring areas land.
 REQUIRED = {
+    "ui_sprites": ("ui_sprites_preview", "ui_sprites_create"),
     "macro": ("macro_material_templates", "macro_surface_validate", "macro_surface_save", "texture_graph_get", "texture_graph_bake_set", "texture_graph_material_variant", "material_apply"),
     "core": ("open_game", "map_validate"),
     "actor_map": ("actor_get", "actor_set"),
@@ -23,6 +24,14 @@ REQUIRED = {
     "lighting": ("light_list", "scene_light_create", "lightbake_get", "lightbake_set", "lightbake_bake", "lightbake_status"),
     "physis": ("physis_get", "physis_set"),
     "haptics": ("haptics_get", "haptics_validate", "haptics_set", "haptics_preview"),
+    "neural": ("neural_model_list", "neural_model_info", "neural_run", "neural_benchmark", "neural_dataset_info"),
+    "xr": ("xr_bindings", "xr_ar_recording_info", "xr_ar_recording_hit"),
+    "lockstep": ("lockstep_project_get", "lockstep_project_set", "lockstep_replay_verify", "lockstep_desync_report", "lockstep_desync_diff"),
+    "mods": ("mods_policy_get", "mods_policy_set", "mods_resolve", "mods_preview_file", "mods_new", "mods_manifest_update"),
+    "playtest": ("playtest_run", "playtest_report_get"),
+    "timetravel": ("timetravel_open", "timetravel_status", "timetravel_seek", "timetravel_state", "timetravel_commands", "timetravel_find_divergence",
+                   "timetravel_trace_write", "timetravel_trace_compare", "timetravel_restore_check", "timetravel_close"),
+    "liqua": ("liqua_presets", "liqua_list", "liqua_get", "liqua_set", "liqua_delete", "liqua_preview"),
     "spectrafx": ("fx_graph_list", "fx_graph_set"),
     "postfx": ("postfx_get",),
     "geometry": ("modeling_inspector_preview", "geometry_catalog", "strata_capabilities"),

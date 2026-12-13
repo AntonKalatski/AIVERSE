@@ -1,4 +1,4 @@
-// Arsenal (rules "arsenal", Arsenal.h): weapon slots and ammo of the top-down hero, free fire along the aim
+// Arsenal (rules "arsenal", Arsenal.h): weapon slots and ammo of the directly controlled hero, free fire along the aim
 // (projectile programs launched at a point, hit-scan for speed 0), crates on the map (ammo, money, health, gun shop),
 // money for kills and the price of dying. Fixed maths only; every loop runs in player-slot or entity-index order.
 #include "Arsenal.h"
@@ -24,7 +24,7 @@ int32_t ammoOf(const Json& j, const char* key, int32_t def, const std::string& w
     if (v < -1 || v > 1000000) throw std::runtime_error(where + "." + key + ": -1 (unlimited) or 0..1000000");
     return int32_t(v);
 }
-Vec3 dirOf(int32_t angle) { return TopDown::direction(angle); }
+Vec3 dirOf(int32_t angle) { return DirectControl::direction(angle); }
 ArsenalCrate* findCrate(ArsenalStore& st, Entity e) {
     auto it = std::lower_bound(st.crates.begin(), st.crates.end(), e.index, [](const ArsenalCrate& c, uint32_t i) { return c.e.index < i; });
     return it != st.crates.end() && it->e == e ? &*it : nullptr;
@@ -122,14 +122,14 @@ void Arsenal::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
     rules_ = parse(rulesJson["arsenal"], ids, res);
     preciseCadence_ = false;
     if (!active()) return;
-    if (!m.topDown() || !m.topDown()->active()) throw std::runtime_error("arsenal: needs the 'topDown' block (the hero carries the weapons)");
+    if (!m.directControl() || !m.directControl()->active()) throw std::runtime_error("arsenal: needs the 'topDown' block (the hero carries the weapons)");
     const auto& types = m.rules().types;
     for (auto& a : rules_.weapons) {
         a.index.assign(types.size(), -1);
         for (size_t t = 0; t < types.size(); ++t)
             for (size_t i = 0; i < types[t].weapons.size() && i < 127; ++i)
                 if (types[t].weapons[i].id == a.weapon) { a.index[t] = int16_t(i); break; }
-        for (uint16_t h : m.topDown()->rules().heroTypes) {
+        for (uint16_t h : m.directControl()->rules().heroTypes) {
             if (a.index[h] < 0) throw std::runtime_error("arsenal.weapons: hero type '" + types[h].id + "' has no weapon '" + a.weapon + "'");
             preciseCadence_ |= types[h].weapons[size_t(a.index[h])].preciseCooldown;
         }
@@ -213,7 +213,7 @@ void Arsenal::loadout(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t play
 }
 
 bool Arsenal::command(Simulation& sim, const Command& cmd) {
-    if (cmd.type != kCmdTopDownWeapon) return false;
+    if (cmd.type != kCmdDirectControlWeapon) return false;
     auto* st = store(sim);
     if (!st || cmd.player == 0 || cmd.player >= st->hands.size()) return true;
     ArsenalHand& h = st->hands[cmd.player];
@@ -271,7 +271,7 @@ bool Arsenal::take(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player,
         int32_t& have = h.ammo[size_t(p.weapon)];
         const bool fresh = have == 0;
         if (have >= 0) have = std::min(rules_.weapons[size_t(p.weapon)].max, have + p.ammo);
-        if (fresh) h.current = p.weapon;   // a weapon you did not have goes into your hand (GTA2)
+        if (fresh) h.current = p.weapon;   // a weapon you did not have goes into your hand
     }
     return true;
 }
@@ -283,7 +283,7 @@ void Arsenal::crates(Simulation& sim, ArsenalStore& st) {
     // collectors: heroes on foot, heroes at the wheel (the car body collects)
     struct Taker { uint8_t player; Entity hero; Vec3 pos; Fixed radius; };
     std::vector<Taker> takers;
-    TopDown* td = m_->topDown();
+    DirectControl* td = m_->directControl();
     for (size_t pl = 1; pl < st.hands.size(); ++pl) {
         const Entity hero = td->heroOf(sim, uint8_t(pl));
         if (!w.alive(hero) || w.get<Unit>(hero).hp.raw <= 0) continue;
@@ -321,7 +321,7 @@ void Arsenal::crates(Simulation& sim, ArsenalStore& st) {
 // ================================================================= firing
 
 Vec3 Arsenal::snap(Simulation& sim, Entity hero, uint8_t player, Vec3 dir, Fixed range) const {
-    const TopDownRules& tr = m_->topDown()->rules();
+    const DirectControlRules& tr = m_->directControl()->rules();
     if (!tr.snapOn || tr.snapCos < Fixed::fromInt(-1)) return dir;
     World& w = sim.world();
     const Vec3 pos = w.get<Transform>(hero).pos;
@@ -376,8 +376,8 @@ void Arsenal::hitscan(Simulation& sim, Entity hero, uint8_t player, size_t weapo
 
 void Arsenal::fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player) {
     World& w = sim.world();
-    TopDown* td = m_->topDown();
-    const TopDownPilot& pilot = td->store(sim)->pilots[player];
+    DirectControl* td = m_->directControl();
+    const DirectControlPilot& pilot = td->store(sim)->pilots[player];
     bool trigger = pilot.input.fire || (pilot.input.aim && td->rules().aimFires);
     if (rules_.aimWindup) {   // rule arsenal.aimWindup: a quarter second with the weapon raised before the first shot
     // Saved first-shot windup: a tap is queued, sustained fire keeps its normal cadence.
@@ -429,7 +429,7 @@ void Arsenal::fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player)
     if (h.ammo[slot] > 0) --h.ammo[slot];
     const Fixed damage = wd.damage * m_->stat(sim, hero, Stat::Damage);
     sim.emit({kEvAttack, player, hero, kNullEntity, int64_t(wi), pos + dir * (t.radius + Fixed::fromRatio(15, 100))});   // at the muzzle: the flash and the sound
-    const int32_t base = TopDown::angleOf(dir);
+    const int32_t base = DirectControl::angleOf(dir);
     for (int k = 0; k < aw.pellets; ++k) {
         int32_t angle = base;
         if (aw.pellets > 1) angle += int32_t((aw.spread * (2 * k - (aw.pellets - 1)) / (2 * (aw.pellets - 1))).raw);   // even fan
@@ -459,7 +459,7 @@ void Arsenal::tick(Simulation& sim) {
     if (!st) return;
     World& w = sim.world();
     if (sim.tick() % std::max<uint32_t>(1, sim.tickRate()) == 0) adoptCrates(sim, *st);   // crates spawned by scripts
-    TopDown* td = m_->topDown();
+    DirectControl* td = m_->directControl();
     for (size_t pl = 1; pl < st->hands.size(); ++pl) {
         ArsenalHand& h = st->hands[pl];
         const Entity hero = td->heroOf(sim, uint8_t(pl));

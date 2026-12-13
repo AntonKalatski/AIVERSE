@@ -34,7 +34,7 @@ new offline smooth_clothing_weights.cjs, mask_covered_skin.cjs and smoothing tes
 Creator --preview-bind-pose diagnostic. No new ImGui UI.
 
 Actual checks:
-- Creator+Studio+native session builds on KINGSTON: build-verified-final.log,
+- Creator+Studio+native session builds on BUILD_VOLUME: build-verified-final.log,
   build-modular-pelvis.log. CTest wardrobe/face/session3/3 PASS; modular-pelvis
   wardrobe regression rebuilt and passed separately.
 - GLSL ES300 + GL330, Q0/1/2 SKINNED/MORPH/NORMALMAP shaders:12/12 glslang PASS.
@@ -51,7 +51,7 @@ Actual checks:
   t-pose8.png inspected without the exposed shoulder/neck patches; video bruce-clothing-approved.mp4
   encoded144frames1500x920. Screenshots are native renders, never retouched.
 
-All outputs: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/cloth-review/.
+All outputs: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/cloth-review/.
 Source asset path content/Characters/Bruce-Full; manifest backup and corrected model
 retain reversible original. This package has no external sculpt CSR/LOD sidecars;
 masking can change imported vertex numbering, so do not reuse such sidecars blindly.

@@ -1,4 +1,4 @@
-2026-11-26 06:38:21.165 AiverseStudioHTML5[38814:83142959] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/volume-profile-ui-W9FDYK/Catalog.app/Contents/Resources/studio-web
+2026-11-26 06:38:21.165 AiverseStudioHTML5[38814:83142959] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/volume-profile-ui-W9FDYK/Catalog.app/Contents/Resources/studio-web
 2026-11-26 06:38:21.313 AiverseStudioHTML5[38814:83142959] [studio-web] served index.html (7914 bytes)
 2026-11-26 06:38:21.319 AiverseStudioHTML5[38814:83142959] [studio-web] served assets/index-DwproFpu.js (1641057 bytes)
 2026-11-26 06:38:21.350 AiverseStudioHTML5[38814:83142959] [studio-web] JS: CROSS main boot

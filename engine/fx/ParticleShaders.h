@@ -14,6 +14,7 @@
 // Vertex: a_pos (float3), a_uv (float2), a_col (ubyte4 normalized).
 // Graph variants append float4 age/lifetime/random data; params.w is system time.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 namespace aiverse::fx::shaders {
 
@@ -78,7 +79,7 @@ out lowp vec4 o_color;
 void main() { lowp vec4 c = texture(tex0, v_uv) * v_col; o_color = vec4(mix(vec3(1.0), rtsDisplay(c).rgb, c.a), c.a); }
 )";
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 // WebGL has no Metal backend. Shared shader descriptors keep a non-null placeholder.
 inline constexpr const char* kParticleMSL = "";
 #else
@@ -122,7 +123,7 @@ fragment half4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], textu
 #endif
 
 // Same vertex stage, multiply fragment stage (see kParticleMulFS).
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 // WebGL has no Metal backend. Shared shader descriptors keep a non-null placeholder.
 inline constexpr const char* kParticleMulMSL = "";
 #else

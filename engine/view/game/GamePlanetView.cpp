@@ -379,7 +379,7 @@ void GameView::drawPlanets(Renderer3D& r, const GameScene& s, double time, const
     planetSeconds_ = s.seconds;
     const float blend = std::max(planetCam_.planetBlend(), planetCam_.systemBlend());
     planetNoShadow_ = blend > 0.5f;
-    // fog of war per body: the viewer's vision of the stacked grid, faded by RtsFog and blurred over the
+    // fog of war per body: the viewer's vision of the stacked grid, faded by GameFog and blurred over the
     // cube-sphere neighbourhood (setSimWorld), then cut per body
     const PlanetWorld& Wd = planets_->world();
     planetVision_.resize(Wd.bodies.size());
@@ -583,9 +583,9 @@ void GameView::drawPlanets(Renderer3D& r, const GameScene& s, double time, const
         const float3 pv = place.transformPoint({0, 0, 0});
         if (o.isProjectile) {
             if (o.visible) {
-                const bool custom=o.shooterType<looks_.size() && o.shotWeapon>=0 &&
-                    size_t(o.shotWeapon)<looks_[o.shooterType].projectiles.size() &&
-                    looks_[o.shooterType].projectiles[size_t(o.shotWeapon)].model;
+                const bool custom=o.firerType<looks_.size() && o.shotWeapon>=0 &&
+                    size_t(o.shotWeapon)<looks_[o.firerType].projectiles.size() &&
+                    looks_[o.firerType].projectiles[size_t(o.shotWeapon)].model;
                 if(custom) {
                     SceneObject shot=o;
                     shot.pos=body>=0?bodyToView(body,o.pos):pv;
@@ -765,8 +765,8 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         if (!Surface::onSphere(t.pos)) return;
         SceneObject so;
         so.entity = e; so.isProjectile = true; so.source = pr.source;
-        if(pr.sourceType<R.types.size())so.shooterType=pr.sourceType;
-        else if(auto* su=w.tryGet<Unit>(pr.source))so.shooterType=su->type;
+        if(pr.sourceType<R.types.size())so.firerType=pr.sourceType;
+        else if(auto* su=w.tryGet<Unit>(pr.source))so.firerType=su->type;
         so.shotWeapon=int8_t(view_adapter::projectileAppearanceSlot(R,pr));
         const Vec3 delta=t.pos-t.prevPos;
         so.facing=toF(delta.lengthSq().raw>0?delta:pr.aim-t.pos);

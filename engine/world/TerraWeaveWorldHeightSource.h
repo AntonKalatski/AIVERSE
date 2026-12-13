@@ -39,6 +39,17 @@ public:
     }
 
     size_t tileCount() const { return tiles_.size(); }
+    // Triangle interpolation is convex; include all vertex extrema and
+    // leave interpolation rounding slack to the consuming bounds planner.
+    std::optional<std::pair<int32_t,int32_t>> heightExtremaCm()const{
+        if(tiles_.empty())return {};
+        int32_t lo=std::numeric_limits<int32_t>::max(),hi=std::numeric_limits<int32_t>::min();
+        for(const auto& [key,tile]:tiles_){
+            (void)key;
+            for(const auto h:tile.heightsCm){lo=std::min(lo,h);hi=std::max(hi,h);}
+        }
+        return std::pair<int32_t,int32_t>{lo,hi};
+    }
 
     // True ONLY if every WorldScene terrain tile touched by the half-open
     // rectangle is resident and owns rendered ground geometry. A coarse

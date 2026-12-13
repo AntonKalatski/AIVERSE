@@ -2,9 +2,9 @@
   "sha": "dd2195f5df970110729a3b624b14a89137e6a607",
   "argv": [
     "bash",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/rig-ui.sh"
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/rig-ui.sh"
   ],
   "exit_code": 1,
   "log": "docs/evidence/studio-wind-rig-frames-external.log.txt",
-  "sha256": "3240252c787925abcae3e38c1a1e38f6266d3d5922928347d717a8a0b8602828"
+  "sha256": "53878e1a4ec8d7f4536b94d859efdaa2323b77e90777da31323874585b46004d"
 }

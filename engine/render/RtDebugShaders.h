@@ -11,6 +11,7 @@
 // Modes (RtDebugView): 1 instance (userId colour), 2 hit distance, 3 visibility mask class,
 // 4 primitive. Miss: dark blue gradient. Pixel (x, y): y = 0 is the top row.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 namespace aiverse::render::rt_debug {
 
@@ -112,7 +113,7 @@ out vec4 o_color;
 void main() { o_color = vec4(texture(tex0, v_uv).rgb, 1.0); }
 )";
 #endif
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kBlitMetal = "";
 #else
 inline constexpr const char* kBlitMetal = R"(

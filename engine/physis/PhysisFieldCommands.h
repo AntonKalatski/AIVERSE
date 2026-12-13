@@ -1,5 +1,5 @@
 // PHYSIS Stage 25: host-owned, deterministic tick-boundary field command queue.
-// No editor, genre, network, or renderer dependencies. Queue is transient;
+// No editor, game, network, or renderer dependencies. Queue is transient;
 // authoritative host must journal/replay commands after rollback.
 #pragma once
 #include "PhysisRuntimeFields.h"

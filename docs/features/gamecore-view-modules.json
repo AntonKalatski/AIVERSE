@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "id": "gamecore-view-modules",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "tools/aiversebuild/main.cpp",
+    "tools/aiversebuild/SimModuleEvidence.h",
+    "engine/game/disabled/RoadView.cpp",
+    "engine/game/disabled/Rts2DView.cpp",
+    "tests/build/progression_module_evidence.cpp",
+    "tools/gamecore_wasm_size.py",
+    ".github/workflows/gamecore-progression-module.yml",
+    "docs/overview.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "AIVERSE_GAME_WITH_ROADS gates RoadView.cpp, AIVERSE_GAME_WITH_2D_VIEW gates GameSprites.cpp and GameTileView.cpp; stubs in engine/game/disabled/; aiversebuild selects them from map roadNetwork, rules type sprite blocks, map tiles and generated maps.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Same aiverse_game_module mechanism as the other #330 modules, with an optional TARGET for presentation libraries. No genre code; data decides.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change; the stubs keep the RoadView and Rts2DView signatures.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Build-time module selection of existing presentation code; no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Build-time module selection of existing presentation code; no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Build-time module selection of existing presentation code; no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Build-time module selection of existing presentation code; no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Presentation only; saves and replays are unchanged.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Build-time module selection of existing presentation code; no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Web wasm size per module still to be measured.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC only; web, macOS, Linux and Android not run yet.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Headless builds always keep every module.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Build-time module selection of existing presentation code; no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Evidence test PASS (MSVC /W4 /WX); aiverse_tests passed on Windows MSVC Debug; packaged client links with each module OFF and ON. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Scope, decisions on vehicles and TopDown, and missing verification are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/gamecore-view-modules-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/overview.md lists the roads and 2d-view modules.",
+      "evidence": [
+        "docs/overview.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Build-time module selection of existing presentation code; no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

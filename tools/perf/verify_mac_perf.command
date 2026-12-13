@@ -9,8 +9,10 @@ LOGS="$ROOT/logs/perf-verify"
 mkdir -p "$LOGS"
 exec > >(tee "$LOGS/run.log") 2>&1
 echo "== start $(date) root=$ROOT commit=$(git -C "$ROOT" log -1 --format=%h)"
-OUT=/Volumes/KINGSTON/AIVERSE-builds/perf-verify-$(basename "$ROOT")   # one build tree per source tree
-if [[ ! -d /Volumes/KINGSTON || ! -w /Volumes/KINGSTON ]]; then OUT="$ROOT/build/perf-verify"; fi
+. "$ROOT/tools/env/build_volume.sh"   # BUILD_VOLUME, ~/.config/aiverse/build-volume or the only mounted volume with AIVERSE-builds/
+V="$(aiverse_build_volume || true)"
+OUT="$V/AIVERSE-builds/perf-verify-$(basename "$ROOT")"   # one build tree per source tree
+if [[ -z "$V" || ! -d "$V" || ! -w "$V" ]]; then OUT="$ROOT/build/perf-verify"; fi
 mkdir -p "$OUT"
 JOBS=$(sysctl -n hw.ncpu)
 GEN=""; command -v ninja >/dev/null && GEN="-G Ninja"
@@ -19,7 +21,7 @@ note() { echo "$*" | tee -a "$SUMMARY"; }
 note "out=$OUT jobs=$JOBS"
 
 # ---- 1. Studio (RelWithDebInfo) and its tests
-WEB=/Volumes/KINGSTON/AIVERSE-builds/studio-html5-verify/web
+WEB="$V/AIVERSE-builds/studio-html5-verify/web"
 if [[ ! -f "$WEB/index.html" ]]; then
   WEB="$OUT/web"
   (cd "$ROOT/apps/studio-web" && npm install --no-audit --no-fund && ./node_modules/.bin/vite build --outDir "$WEB") > "$LOGS/studio-web.log" 2>&1 || note "STUDIO WEB BUILD FAILED (logs/perf-verify/studio-web.log)"
@@ -34,7 +36,7 @@ ctest --test-dir "$OUT/studio" --output-on-failure -R '^studio_(render_thread|me
 note "studio tests rc=$? $(grep -E 'tests passed|tests failed' "$LOGS/studio-tests.log" | tail -1)"
 
 # ---- 2. Game client (Release) on each project folder, like the editor's native build
-for PROJECT in /Volumes/KINGSTON/AIVERSE-builds/studio-html5-completion/qa-lua-lab /Volumes/KINGSTON/GTA2; do
+for PROJECT in "$V/AIVERSE-builds/studio-html5-completion/qa-lua-lab" "${AIVERSE_GTA2_PROJECT:-$V/GTA2}"; do
   [[ -f "$PROJECT/rules.json" && -d "$PROJECT/maps" ]] || { note "skip $PROJECT (no rules.json/maps)"; continue; }
   P=$(basename "$PROJECT")
   note "== project $PROJECT"

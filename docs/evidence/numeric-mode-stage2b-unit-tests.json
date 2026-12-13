@@ -1,0 +1,11 @@
+{
+  "sha": "62cf6ee4a15d10c9aa5f96eaec50af994a4a4b32",
+  "argv": [
+    "bash",
+    "-c",
+    "set -o pipefail; \"$BUILD_ROOT\"/aiverse_numeric_mode_test && \"$BUILD_ROOT\"/aiverse_numeric_mode_float_test && \"$BUILD_ROOT\"/aiverse_tests | grep -E \"save_numeric_mode_header|determinism|checks,\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/numeric-mode-stage2b-unit-tests.log.txt",
+  "sha256": "ab2602f29c183728299f4c920a9b864b2d9cd22ad443c43a63305f9424235b9f"
+}

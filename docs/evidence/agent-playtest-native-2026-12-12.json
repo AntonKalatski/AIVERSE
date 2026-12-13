@@ -1,0 +1,9 @@
+{
+  "sha": "8dcaec1caa2241df995bf04d4bd7f07e48ac2dab",
+  "argv": [
+    "build/rel/aiverse_playtest_test"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/agent-playtest-native-2026-12-12.log.txt",
+  "sha256": "2e73aeb03ad7ede306f21596496b24806d487cc0c25c16b320f01c10ef96fcf6"
+}

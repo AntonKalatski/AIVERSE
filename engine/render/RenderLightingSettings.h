@@ -1,6 +1,7 @@
 #pragma once
 #include "../data/Json.h"
 #include "HybridAoScenePolicy.h"
+#include "VirtualShadowHostSettings.h"
 #include <cmath>
 #include <stdexcept>
 namespace aiverse::render {
@@ -62,14 +63,16 @@ inline hybrid::SceneAoPolicy sceneAoPolicy(const Json& input) {
     return p;
 }
 // Versioned presentation settings, shared by native hosts and authoring tools.
-// No gameplay authority, GPU handles, or genre-specific serialization.
+// No gameplay authority, GPU handles, or game-specific serialization.
 inline Json renderLightingSettings(const Json& input) {
     Json result=Json::parse(R"({"version":1,"indirect":"off","direct":"legacy","quality":"high","probes":8,"layers":4,"spacing":4,"samples":32,"distance":32,"cpuBudgetMs":2})");
     result.set("hybridAo",renderHybridAoSettings({}));
+    result.set("localShadows",normalizeLocalShadowSettings({}));
     if(input.isNull())return result;
     if(!input.isObject())throw std::invalid_argument("renderLighting must be an object");
     for(const auto& [key,value]:input.members()) {
         if(!result.has(key))throw std::invalid_argument("Unknown renderLighting field: "+key);
+        if(key=="localShadows"){result.set(key,normalizeLocalShadowSettings(value));continue;}
         if(key=="hybridAo") {
             (void)sceneAoPolicy(value);result.set(key,renderHybridAoSettings(value));continue;
         }
@@ -104,8 +107,8 @@ inline Json patchRenderLightingSettings(const Json& current,const Json& patch) {
         throw std::invalid_argument("Nonempty lighting settings patch required");
     auto next=renderLightingSettings(current);
     for(const auto& [key,value]:patch.members()){
-        if(key=="hybridAo"&&value.isObject()){
-            auto ao=next["hybridAo"];
+        if((key=="hybridAo"||key=="localShadows")&&value.isObject()){
+            auto ao=next[key];
             for(const auto& [field,fieldValue]:value.members())ao.set(field,fieldValue);
             next.set(key,ao);
         }else next.set(key,value);

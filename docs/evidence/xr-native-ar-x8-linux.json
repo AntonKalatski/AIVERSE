@@ -1,0 +1,11 @@
+{
+  "sha": "496c9e8bce1f68ce233ae1269fe445f90fc1bbea",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; for m in \"\" -DAIVERSE_NUMERIC_FLOAT=1; do g++ -std=c++20 -Wall -Wextra -Werror -pedantic $m -I. -Ilibraries/include tests/xr/ar_native_mapping_tests.cpp engine/xr/ArNativeNone.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/arnm_ev && /tmp/arnm_ev; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-native-ar-x8-linux.log.txt",
+  "sha256": "f47c2745fb90b3fcf7d92f6f9d94447f80782fd774077a2a810f4b818f88b945"
+}

@@ -4,16 +4,20 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess as sp
+import sys
 
 src = Path(__file__).resolve().parent
 root = src.parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("build", type=Path, help="KINGSTON CMake directory with the native libraries")
+parser.add_argument("build", type=Path, help="CMake directory on the build volume with the native libraries")
 parser.add_argument("--frames", type=int, default=120, help="frames per chapter")
 args = parser.parse_args()
 build = args.build.resolve()
-if args.frames < 1 or not build.is_relative_to("/Volumes/KINGSTON/AIVERSE-builds"):
-    parser.error("Use a KINGSTON build and a positive frame count")
+sys.path.insert(0, str(root / "tools" / "env"))
+from build_volume import build_volume  # noqa: E402
+volume = build_volume()
+if args.frames < 1 or volume is None or not build.is_relative_to(volume.resolve() / "AIVERSE-builds"):
+    parser.error("Use a build under $BUILD_VOLUME/AIVERSE-builds and a positive frame count")
 work = build / "showcase"
 maps = work / "scans"
 maps.mkdir(parents=True, exist_ok=True)

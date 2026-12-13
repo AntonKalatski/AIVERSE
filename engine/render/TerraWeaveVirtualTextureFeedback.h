@@ -1,4 +1,4 @@
-// TerraWeave -> genre-independent Virtual Texture feedback integration.
+// TerraWeave -> game-independent Virtual Texture feedback integration.
 // Forest/Arbor, impostors and Horizon submit ordinary render::ModelDraws
 // through Renderer3D. Reuse those draws: never duplicate Terra geometry,
 // shadow, LOD or scene submission logic.

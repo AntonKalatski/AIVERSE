@@ -78,7 +78,7 @@ void ActorHost::damage(Simulation& sim,uint8_t source,CharacterRef target,int32_
         }
     }else if(config_.systems.enabled&&!head){auto absorbed=std::min(target.armor,amount/2);target.armor-=absorbed;amount-=absorbed;}
     target.lastDamage=sim.tick();target.activeAction=Action::None;target.actionUntil=0;
-    if(s.royale.enabled&&attacker&&source!=target.slot){s.royale.lastAttacker[target.slot-1]=source;s.royale.lastWeapon[target.slot-1]=uint8_t(attacker->weaponIndex+1);}
+    if(s.lastStanding.enabled&&attacker&&source!=target.slot){s.lastStanding.lastAttacker[target.slot-1]=source;s.lastStanding.lastWeapon[target.slot-1]=uint8_t(attacker->weaponIndex+1);}
     if(attacker)++attacker->hits;
     auto releaseVehicles=[&](uint8_t slot){for(const Entity e:vehicleEntities(sim)){auto& v=*w.tryGet<Vehicle>(e);if(v.driver==slot){w.notifyComponentChange<Vehicle>(e);v.driver=0;}}};
     if(config_.systems.enabled&&config_.systems.knockdown&&!target.downed&&amount>=target.health) {

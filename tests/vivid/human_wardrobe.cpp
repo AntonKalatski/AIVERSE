@@ -1,5 +1,5 @@
 #include "engine/character/vivid/HumanWardrobe.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include "engine/render/Animation.h"
 #include "engine/character/vivid/HumanPreviewAnimation.h"
 #include "tools/branding/BrandImage.h"

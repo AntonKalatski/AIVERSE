@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr124-current-mac-8511
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr124-current-mac-8511
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr124-current-mac-8511
+Test project $BUILD_VOLUME/AIVERSE-builds/pr124-current-mac-8511
     Start 163: library_noise
 1/1 Test #163: library_noise ....................   Passed    0.55 sec
 

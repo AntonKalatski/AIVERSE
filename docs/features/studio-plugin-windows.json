@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "id": "studio-plugin-windows",
+  "owner": "build",
+  "changed_paths": [
+    "apps/editor/core/PackageOps.cpp",
+    "apps/editor/core/StudioPlugin.cpp",
+    "apps/editor/core/StudioPlugin.h",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/App.tsx",
+    "apps/studio-web/src/floating.ts",
+    "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/PluginWindowPanel.css",
+    "apps/studio-web/src/panels/PluginWindowPanel.tsx",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/agentLogic.ts",
+    "apps/studio-web/src/panels/generated/PluginManagerPanel.css",
+    "apps/studio-web/src/panels/generated/PluginManagerPanel.tsx",
+    "apps/studio-web/src/panels/pluginWindows.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/pluginManager.tsx",
+    "apps/studio-web/tests/pluginWindows.test.mjs",
+    "docs/agent-handoffs/studio-plugin-windows-initial.md",
+    "docs/evidence/studio-plugin-windows-linux.json",
+    "docs/evidence/studio-plugin-windows-linux.log.txt",
+    "docs/features/studio-plugin-windows.json",
+    "docs/handoff/studio-html5/plugin-manager.md",
+    "docs/handoff/studio-html5/plugin-windows.md",
+    "skills/workflow/aiverse-editor-extension/SKILL.md",
+    "tests/studio_plugin_manager.py",
+    "tools/medical-sdk/manager.py",
+    "tools/studio-plugins/catalog.json",
+    "tools/studio-plugins/manager.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Whole catalog in Plugin Manager, generic install/update/remove with dependencies, plugin windows in Window menu, EN/RU Studio setting and plugin locale protocol.",
+      "evidence": [
+        "tools/studio-plugins/manager.py",
+        "apps/editor/core/StudioPlugin.cpp",
+        "apps/studio-web/src/panels/PluginWindowPanel.tsx",
+        "apps/studio-web/src/locale.ts"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Desktop process owns the plugin folder and file verification; the web UI sends fixed actions and catalog ids only. HTML plugin windows run in an opaque-origin sandboxed frame.",
+      "evidence": [
+        "apps/editor/core/StudioPlugin.h",
+        "apps/studio-native/StudioHost.cpp",
+        "docs/handoff/studio-html5/plugin-windows.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "manageStudioPlugins(engineDir, action, id), studioPluginWindows(), studioPluginWindow(plugin, window).",
+      "evidence": [
+        "apps/editor/core/StudioPlugin.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Editor extension skill covers catalog install and Window → Plugins.",
+      "evidence": [
+        "skills/workflow/aiverse-editor-extension/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "studio_plugins_status now returns plugins[] and windows[]; the built aiversemcp audit was not run in this Linux container.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Typecheck, Vite build and web unit tests pass on Linux; the desktop WKWebView flow was not run.",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/PluginManagerPanel.tsx",
+        "apps/studio-web/src/App.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Each plugin shows installed, running and available versions, size, requirements, windows and pending restart.",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/PluginManagerPanel.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Plugins persist per user across projects; the language is stored per user and shared by floating windows.",
+      "evidence": [
+        "tools/studio-plugins/manager.py",
+        "apps/studio-web/src/locale.ts",
+        "tests/studio_plugin_manager.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Package installation and UI language do not create or edit a graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No network at Studio start; the catalog is read when Plugin Manager opens. Not measured on Mac.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux: Python manager, C++ syntax, TypeScript and web tests. macOS and Windows desktop not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Standard library Python and the existing package tool; bundled by desktop CMake.",
+      "evidence": [
+        "apps/studio-native/CMakeLists.txt",
+        "tools/studio-plugins/manager.py"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Offline lifecycle test: catalog listing, panel and native install, dependencies, update, rollback, removal.",
+      "evidence": [
+        "tests/studio_plugin_manager.py",
+        "docs/evidence/studio-plugin-windows-linux.log.txt"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Window declarations and locale protocol examples.",
+      "evidence": [
+        "docs/handoff/studio-html5/plugin-windows.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux runs recorded in the handoff; the merged-tree Mac quick gate is still required.",
+      "evidence": [
+        "tests/studio_plugin_manager.py",
+        "apps/studio-web/tests/pluginWindows.test.mjs"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Revision, changed paths, results, limits and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/studio-plugin-windows-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Plugin windows, catalog and language.",
+      "evidence": [
+        "docs/handoff/studio-html5/plugin-windows.md",
+        "docs/handoff/studio-html5/plugin-manager.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "No Mac captures yet.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-editor-extension"
+    ],
+    "mcp_tools": [
+      "studio_plugins_status"
+    ],
+    "studio_panels": [
+      "plugin_manager"
+    ],
+    "studio_methods": [
+      "studio.pluginManager",
+      "studio.pluginWindows",
+      "studio.pluginWindow"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/studio-plugin-windows-linux.json"
+  ]
+}

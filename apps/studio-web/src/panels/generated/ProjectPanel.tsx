@@ -48,6 +48,11 @@ export default function ProjectPanel({projectRecord,snapshot,busy,connected,open
     if(next===section || !leave())return;
     ++request.current;setSection(next);setQuery('');setDraft(null);setNewMap(false);setError('');
   };
+  useEffect(()=>{
+    const maps=()=>{if(!busy)changeSection('maps')};
+    window.addEventListener('studio:project-maps',maps);
+    return ()=>window.removeEventListener('studio:project-maps',maps);
+  });
   const edit=async(group:ProjectRuleGroup,id:string)=>{
     if(!leave())return;
     const version=++request.current;

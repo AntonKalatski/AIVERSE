@@ -1,6 +1,6 @@
 // PHYSIS: process-scoped exclusive ownership of the admin receipt journal.
 // The lock is advisory: all PHYSIS writers must use the same lock path.
-// No gameplay, genre, editor, water or terrain dependency.
+// No gameplay, game, editor, water or terrain dependency.
 #pragma once
 #include <filesystem>
 #include <string>

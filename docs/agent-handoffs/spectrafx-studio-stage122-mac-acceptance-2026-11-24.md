@@ -1,6 +1,6 @@
 # SpectraFX stage 122 — Mac acceptance and full-build blocker
 
-Evidence: user-supplied spectrafx-qa-v9.tar.gz, tested revision 2722bc82dbff78e1c3164a0714e595d4326ff3f9, Darwin, Apple M3 Ultra, isolated arm64 build on KINGSTON, warnings-as-errors enabled.
+Evidence: user-supplied spectrafx-qa-v9.tar.gz, tested revision 2722bc82dbff78e1c3164a0714e595d4326ff3f9, Darwin, Apple M3 Ultra, isolated arm64 build on BUILD_VOLUME, warnings-as-errors enabled.
 
 - Configure, targeted SpectraFX build, architecture, editor/client build: PASS.
 - CTest SpectraFX: 23/23 passed, 0 failed, 28.98 s. Metal subset: 6/6 passed, 0 failed, 22.86 s. Required Metal evidence: 5/5 real PASS, zero skipped/missing/failed.

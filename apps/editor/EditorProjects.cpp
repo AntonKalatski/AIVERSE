@@ -7,7 +7,7 @@
 #include <filesystem>
 #include "Editor.h"
 #include "EditorHub.h"
-#include "EditorGenreUi.h"
+#include "EditorEngineText.h"
 #include "EditorIcons.h"
 #include "EditorUtil.h"
 #include "core/ProjectFile.h"

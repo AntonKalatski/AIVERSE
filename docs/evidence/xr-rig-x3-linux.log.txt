@@ -1,0 +1,2 @@
+XR rig: commands, limits, wrap, quantisation, head-relative move, snap/smooth turn, vignette, recenter, world poses passed
+XR rig: commands, limits, wrap, quantisation, head-relative move, snap/smooth turn, vignette, recenter, world poses passed

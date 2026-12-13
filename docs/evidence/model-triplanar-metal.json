@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125",
+    "$BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125",
     "-R",
     "^(shader_graph|model_triplanar_frame)$",
     "--verbose"
   ],
   "exit_code": 0,
   "log": "docs/evidence/model-triplanar-metal.log.txt",
-  "sha256": "aa8ad1566f63f3b3c96df23344b2b4535cf553cf848d438fedd1e7ffaec193eb"
+  "sha256": "6dcf52588c53e1e5a61c0b2b76d7cd6335977fae3440acf9716e1e0a4c5a46f5"
 }

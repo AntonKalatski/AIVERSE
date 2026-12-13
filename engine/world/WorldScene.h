@@ -26,8 +26,9 @@
 #include "engine/world/TerraWeaveHorizonPresentationQuality.h"
 #include "engine/world/TerraWeaveGeometryClipmapManifest.h"
 #include "engine/world/TerraWeaveHorizonAdaptiveQuality.h"
+#include "engine/render/TerraWeaveHorizonScene.h"
 
-namespace aiverse::render { class LumaMixedCasterRoster; }
+namespace aiverse::render { class LumaMixedCasterRoster; class SunVsmEnvelopeBuilder; }
 namespace aiverse::building { class BuildingRenderer3DScene; }
 namespace aiverse::terraweave { class TerraWeaveForestScene; class TerraWeaveHorizonScene;
     struct NativeTerrainSceneFrame; struct TerraWeaveMixedLumaSceneResult;
@@ -65,6 +66,30 @@ public:
     bool completeHybridAoCoverage(uint32_t primitiveBudget,
         const render::hybrid::HybridAoReceiverRegion& region={},
         Cell origin={},int originCellSize=1,uint32_t* primitiveCount=nullptr) const;
+    // VSM accepts only a complete all-manifest-resident rigid source in this
+    // finite reference route. The host still certifies all other domains,
+    // immutable resource epochs and the actual render origin.
+    bool appendSunVsmResidentBounds(render::SunVsmEnvelopeBuilder&,Cell origin,int originCellSize)const;
+    // Explicit finite forest route. Call before requesting VSM on the
+    // same owner thread/view; draw consumes the preparation once.
+    // The host still supplies the whole-scene envelope and epochs; forest
+    // alpha resources require a nonzero alpha epoch. A refused submission
+    // poisons the optional VSM roster rather than dropping the ordinary draw.
+    bool appendSunVsmResidentBounds(render::SunVsmEnvelopeBuilder&,Cell origin,int originCellSize,
+        gfx::Device&,const render::wind::SceneWind&)const;
+    bool sunVsmForestLandscapeReady()const;
+    // Explicit host-certified Horizon-only world route. Near Forest uses
+    // the separate joint preparation below, never implicit admission.
+    bool appendSunVsmHorizonBounds(render::SunVsmEnvelopeBuilder&,Cell,int,
+        const render::Renderer3D&,gfx::Device&,const terraweave::HorizonVsmCoverage&,uint64_t representedId)const;
+    // Host attests exact disjoint near/far authored membership for this
+    // publication. Both owners prepare before either is submitted.
+    bool appendSunVsmForestHorizonBounds(render::SunVsmEnvelopeBuilder&,Cell,int,
+        const render::Renderer3D&,gfx::Device&,const terraweave::HorizonVsmCoverage&,
+        uint64_t representedId,uint64_t forestGeneration)const;
+    // Automatic bounded ownership-aware route; no caller group IDs.
+    bool appendSunVsmForestHorizonBounds(render::SunVsmEnvelopeBuilder&,Cell,int,
+        const render::Renderer3D&,gfx::Device&)const;
     // Captures authored chunk ModelDraws and optionally actual embedded
     // building shell/aperture/lift ModelDraws. Other providers still need
     // separate host certification. Do not collect an opted-in owner twice.
@@ -219,6 +244,13 @@ public:
     // half-open. Shared across near Flora and far Horizon. Set on the
     // WorldScene update thread, not while worker/render callbacks execute.
     void setVegetationClearings(std::vector<terraweave::RectCm> clearings);
+    // One immutable partition for both vegetation owners. Publish on the
+    // owner thread; the next update installs the matching Horizon source.
+    bool setVegetationOwnership(std::shared_ptr<const terraweave::VegetationOwnershipCatalog>);
+    bool vegetationOwnershipPublished()const noexcept;
+    // Potential Horizon caster bounds from the current immutable world
+    // sources. Returned catalog does not certify resident membership.
+    std::optional<terraweave::HorizonVsmCoverage> buildSunVsmHorizonCoverage()const;
     // Native-authority terrain handoff. The host publishes an immutable
     // EarthworksLayer snapshot whose base callback also captures immutable data.
     // Only forest/Horizon read this; native game owns collision/RHI changes.
@@ -272,7 +304,7 @@ public:
     bool vegetationHorizonExactWindField() const {
         return vegetationHorizonExactWindField_;
     }
-    // Runtime tuneable, genre-independent Horizon wind RHI bandwidth.
+    // Runtime tuneable, game-independent Horizon wind RHI bandwidth.
     void setVegetationHorizonWindUploadPolicy(
         terraweave::HorizonWindUploadPolicy policy);
     terraweave::HorizonWindUploadPolicy vegetationHorizonWindUploadPolicy() const {
@@ -315,7 +347,7 @@ public:
     bool submitVegetationHorizonFrameTiming(
         terraweave::HorizonFrameTimingSample sample);
     const AsyncChunkStream::Status& status()const{return stream_->status();}
-    // Optional genre-independent presentation forest. Native hosts may feed
+    // Optional game-independent presentation forest. Native hosts may feed
     // a deterministic tick and schedule sparse harvest/regrowth without
     // touching renderer buffers or creating one entity per cosmetic tree.
     // Null when terraweaveForest is absent from the world manifest.
@@ -326,6 +358,21 @@ public:
         return terraForest_.get();
     }
 private:
+    bool completeRigidCoverage(uint32_t,const render::hybrid::HybridAoReceiverRegion&,
+        Cell,int,uint32_t*,bool allowFiniteForest,bool allowHorizon=false)const;
+    bool allSunVsmAuthoredCellsResident()const;
+    bool appendSunVsmRigidBounds(render::SunVsmEnvelopeBuilder&,Cell,int,bool allowFiniteForest,
+        render::Renderer3D* exclusions=nullptr,bool allowHorizon=false)const;
+    struct SunVsmForestPreparation {
+        gfx::Device* device=nullptr;
+        Cell origin{};
+        int size=0;
+        uint64_t authoredRevision=0,forestRevision=0;
+    };
+    mutable std::optional<SunVsmForestPreparation> sunVsmForestPreparation_;
+    mutable terraweave::TerraWeaveHorizonScene::SunVsmCoverageReceipt sunVsmHorizonPreparation_;
+    mutable uint64_t sunVsmHorizonWorldRevision_=0;
+    uint64_t sunVsmLandscapeAuthoredRevision_=0,sunVsmLandscapeForestGeneration_=0;
     void drawImpl(render::Renderer3D&,Cell,int,render::LumaMixedCasterRoster*,bool captureEmbeddedBuildings=false,
                   bool captureEmbeddedForest=false,bool captureEmbeddedHorizon=false);
     struct Instance { size_t model=0;render::mat4 transform; };
@@ -341,6 +388,15 @@ private:
         std::vector<int32_t> terrainHeightsCm;
         std::vector<Bounds> placementBoxes; // local-space collision footprints
     };
+    // Independent immutable CPU-only authored source catalog. Prepared
+    // records retain landscape metadata only; no model/texture/GPU handles.
+    using SunVsmLocalBox=std::pair<render::float3,render::float3>;
+    bool describeSunVsmChunk(const Prepared&,std::optional<SunVsmLocalBox>&,
+        size_t& primitives,size_t& nodes,bool requireGpu)const;
+    void buildSunVsmPartialCatalog(const AssetReader&);
+    bool sunVsmPartialWorld_=false;
+    std::map<Cell,std::shared_ptr<Prepared>> sunVsmAuthoredLandscape_;
+    std::map<Cell,std::optional<SunVsmLocalBox>> sunVsmAuthoredBounds_;
     struct ModelCache;
     WorldAssets assets_;
     std::shared_ptr<render::ModelTextureCache> textures_;
@@ -359,6 +415,8 @@ private:
     std::vector<terraweave::RectCm> vegetationClearings_;
     std::vector<terraweave::RectCm> previousVegetationClearings_;
     bool vegetationClearingsDirty_=false;
+    std::shared_ptr<const terraweave::VegetationOwnershipCatalog> vegetationOwnership_;
+    bool vegetationOwnershipDirty_=false;
     // Published only on owner update thread; captured const snapshot for workers.
     std::shared_ptr<const terraweave::EarthworksLayer> vegetationTerrain_;
     std::vector<terraweave::RectCm> vegetationTerrainEdited_;

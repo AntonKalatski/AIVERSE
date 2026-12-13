@@ -102,6 +102,9 @@ void VulkanDevice::destroyShader(ShaderHandle h) {
 }
 
 PipelineHandle VulkanDevice::createPipeline(const PipelineDesc& d) {
+    if (d.depthAlwaysWrite && (!depthStore_ || !d.depthOnly || !d.depthTest || !d.depthWrite || d.depthEqualOnly)) {
+        error_ = "Vulkan pipeline: invalid or unavailable depth-only overwrite state"; return {};
+    }
     if (d.colorAttachmentCount < 1 ||
         d.colorAttachmentCount > kMaxRenderTargetColors) {
         error_ = "Vulkan: color output count must be 1..4";
@@ -767,7 +770,8 @@ VkPipeline VulkanDevice::pipelineFor(
     auto ds = vkStruct<VkPipelineDepthStencilStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO);
     ds.depthTestEnable = d.depthTest && depth != VK_FORMAT_UNDEFINED;
     ds.depthWriteEnable = d.depthWrite && depth != VK_FORMAT_UNDEFINED;
-    ds.depthCompareOp = d.depthEqualOnly?VK_COMPARE_OP_EQUAL:VK_COMPARE_OP_LESS_OR_EQUAL;
+    ds.depthCompareOp = d.depthAlwaysWrite ? VK_COMPARE_OP_ALWAYS :
+        (d.depthEqualOnly ? VK_COMPARE_OP_EQUAL : VK_COMPARE_OP_LESS_OR_EQUAL);
     VkPipelineColorBlendAttachmentState ba[kMaxRenderTargetColors]{};
     for (int i = 0; i < colorCount; ++i) {
         blendState(d.blend, ba[i]);

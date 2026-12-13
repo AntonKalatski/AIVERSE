@@ -1,7 +1,7 @@
 #pragma once
 // Integrated world-owner sequence for a procedural building with existing
 // ECS World + SpatialWorld + nav::Mesh. Template Body is the game's existing
-// transform/body component with a Vec3 pos; no RTS/FPS branching, no second
+// transform/body component with a Vec3 pos; no game-module branching, no second
 // entity registry. This runs only at the authoritative simulation owner.
 #include "engine/buildings/BuildingCirculationScene.h"
 #include "engine/buildings/BuildingLiftEcsBridge.h"

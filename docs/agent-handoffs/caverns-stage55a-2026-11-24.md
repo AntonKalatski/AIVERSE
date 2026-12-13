@@ -9,14 +9,14 @@ Date: 2026-11-24. Branch `integration/caverns-studio-stage54c-20261124`. Startin
 - `docs/testing.md`: document optional physics and Mac acceptance.
 
 ## Actual evidence
-GitHub tree verified after commit: 37 Caverns source files; static registration lists cover all 37; existing Threads target declaration precedes smoke directory. GitHub Actions run [45376794047](https://github.com/chromealex/AIVERSE/actions/runs/45376794047) at code SHA `fbfb741121c53ff2d4f7d2f943f3493abf7e3ff4` reported QUEUED, conclusion null. A later handoff-only commit can supersede the run. Native configure/build/CTest, Studio web, real GPU, GI, playable traversal and performance: NOT RUN in this session. Mac KINGSTON not mounted in the Linux environment; no silent fallback or claimed Mac build. No new editable schema or runtime implementation. Existing MCP/Studio authoring fixture is now registered where editor core is built; actual test execution pending.
+GitHub tree verified after commit: 37 Caverns source files; static registration lists cover all 37; existing Threads target declaration precedes smoke directory. GitHub Actions run [45376794047](https://github.com/chromealex/AIVERSE/actions/runs/45376794047) at code SHA `fbfb741121c53ff2d4f7d2f943f3493abf7e3ff4` reported QUEUED, conclusion null. A later handoff-only commit can supersede the run. Native configure/build/CTest, Studio web, real GPU, GI, playable traversal and performance: NOT RUN in this session. Mac BUILD_VOLUME not mounted in the Linux environment; no silent fallback or claimed Mac build. No new editable schema or runtime implementation. Existing MCP/Studio authoring fixture is now registered where editor core is built; actual test execution pending.
 
 ## Local Mac gate
-Run in a separate clean checkout of this branch. Keep all build/output on KINGSTON:
+Run in a separate clean checkout of this branch. Keep all build/output on BUILD_VOLUME:
 
 ```bash
-B=/Volumes/KINGSTON/AIVERSE-builds/caverns-stage55/debug
-test -d /Volumes/KINGSTON && test -w /Volumes/KINGSTON || exit 1
+B=$BUILD_VOLUME/AIVERSE-builds/caverns-stage55/debug
+test -d $BUILD_VOLUME && test -w $BUILD_VOLUME || exit 1
 mkdir -p "$B/tmp"
 export TMPDIR="$B/tmp"
 cmake -S . -B "$B" -DCMAKE_BUILD_TYPE=Debug \

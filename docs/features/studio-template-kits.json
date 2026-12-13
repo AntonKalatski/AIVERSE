@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "id": "studio-template-kits",
+  "owner": "no-genre",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/GenOps.cpp",
+    "apps/editor/windows/GenWindow.cpp",
+    "apps/studio-native/template-kits.json",
+    "apps/studio-native/tests/template_kits_check.py",
+    "docs/agent-handoffs/studio-template-kits-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/application-packages.md",
+    "docs/devlog/systems.json",
+    "docs/ecs-all-features-migration-plan.md",
+    "docs/ecs-feature-migration-plan.md",
+    "docs/ecs-feature-migration-status.csv",
+    "docs/features/studio-template-kits.json",
+    "docs/gameplay-packages.md",
+    "engine/assets/lang/en.json",
+    "engine/assets/lang/ru.json",
+    "engine/game/gen/MapGen.cpp",
+    "examples/genres/recipes/action-rpg.json",
+    "examples/genres/recipes/cards.json",
+    "examples/genres/recipes/city-builder.json",
+    "examples/genres/recipes/classic-rts.json",
+    "examples/genres/recipes/colony.json",
+    "examples/genres/recipes/fps.json",
+    "examples/genres/recipes/idle.json",
+    "examples/genres/recipes/lane-battler.json",
+    "examples/genres/recipes/moba.json",
+    "examples/genres/recipes/platformer.json",
+    "examples/genres/recipes/puzzle.json",
+    "examples/genres/recipes/racing.json",
+    "examples/genres/recipes/survival.json",
+    "examples/genres/recipes/survivors.json",
+    "examples/genres/recipes/tower-defense.json",
+    "examples/genres/recipes/turn-based.json",
+    "examples/libraries/app/genre.json",
+    "examples/libraries/app/main.cpp",
+    "examples/native/libraries/AppConsumer.cpp",
+    "examples/native/libraries/CMakeLists.txt",
+    "libraries/catalog.json",
+    "libraries/include/aiverselib/app/Genre.h",
+    "libraries/presets/desktop-mouse.json",
+    "libraries/presets/desktop-rts.json",
+    "libraries/presets/mobile-rts.json",
+    "libraries/presets/mobile-touch.json",
+    "skills/catalog.json",
+    "skills/editor/aiverse-template-kits/SKILL.md",
+    "skills/gameplay/aiverse-template-kits/SKILL.md",
+    "tests/libraries/app_tests.cpp",
+    "tests/libraries/app_tools.py",
+    "tools/genre/check_engine_genre_free.py",
+    "tools/genre/engine_genre_debt.json",
+    "tools/libraries/app_main.cpp",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Genre kits moved from an engine library header to Studio data apps/studio-native/template-kits.json; MapGen presets and engine strings carry no genre.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Genres only in Studio project creation; no engine or library code names a genre kit.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Removed header aiverselib/app/Genre.h and package template-kits; no engine code used them.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/editor/aiverse-template-kits rewritten for the Studio data file; catalog regenerated.",
+      "evidence": [
+        "skills/editor/aiverse-template-kits/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "gen_presets returns hint instead of genre.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio panel or bridge method changes; template-kits.json is read by no Studio code yet (Studio project creation reads template game.json).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface changes.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No save or project format change; presets keep their params.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface changes.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Data and tooling only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux cloud only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface changes.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Kit fixtures removed from examples; native consumer example no longer links template-kits.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Library app tests, CLI checks, catalog checks and studio_template_kits pass on Linux; Mac CTest not run.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records changes, commands and limits.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/application-packages.md, gameplay-packages.md and migration plans updated.",
+      "evidence": [
+        "docs/agent-handoffs/studio-template-kits-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface changes.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-template-kits"
+    ],
+    "mcp_tools": [
+      "gen_presets"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

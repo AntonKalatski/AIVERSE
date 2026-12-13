@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-12-livepatch-lua-twins",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Lua-близнецы логики: правка игры на паузе без пересборки",
+  "summary": "У нативного модуля игровой логики может быть Lua-близнец. Через MARKUP его правят на паузе и применяют сразу, с предпросмотром, Accept и откатом, там, где горячая замена C++ недоступна.",
+  "body": [
+    "Рядом с модулем native/<id>/<id>.cpp лежит <id>.twin.lua — тот же код логики на детерминированном Lua. Генератор модулей пишет близнеца вместе с C++, а исходником правды остаётся C++. Близнец не хранит своего состояния: всё живёт в состоянии модуля, поэтому переключение туда и обратно ничего не теряет.",
+    "В Debug-сборке у каждого модуля есть владелец живых данных lua:<id>. Агент в MARKUP получает его в тексте задачи, присылает правленого близнеца, и он применяется на паузе. Правка попадает в реплей и сохранения, откат возвращает C++. Проверка паритета в headless (--lua-twin-parity) гоняет C++ и близнеца рядом и показывает первый тик расхождения."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты паритета близнеца с C++, правка против пересобранного C++ v2, откат, реплей, сохранения; headless-паритет skirmish + income до 6000 тиков; сквозной прогон MARKUP: агент правил lua:income на паузе, после Accept доход вырос в 10 раз (золото 6160 → 8210 за 41 игровую секунду).",
+  "limits": "Mac, Android, iOS и web ещё не проверены. CI-задача паритета и удобный интерфейс рядом с code:<id> — в 4.1.0.",
+  "branch": "claude/project-thread-mbs81z",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-livepatch-lua-twins/markup-marked-frame.png",
+      "caption": "Кадр, отмеченный в MARKUP на паузе, уходит агенту вместе с владельцем lua:income",
+      "captionEn": "A frame marked in MARKUP on pause goes to the agent together with the lua:income owner"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-livepatch-lua-twins/after-accept.png",
+      "caption": "После Accept правки близнеца lua:income золото растёт в 10 раз быстрее",
+      "captionEn": "After accepting the lua:income twin edit, gold grows 10 times faster"
+    }
+  ],
+  "links": [
+    {
+      "title": "Native modules",
+      "href": "docs/native-modules.md"
+    },
+    {
+      "title": "LivePatch",
+      "href": "docs/livepatch.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Lua twins of game logic: edit the game on pause without a rebuild",
+  "summaryEn": "A native game logic module can have a Lua twin. In MARKUP it is edited on pause and applied at once, with preview, Accept and rollback, where C++ hot reload is not available.",
+  "bodyEn": [
+    "Next to native/<id>/<id>.cpp sits <id>.twin.lua, the same logic in deterministic Lua. The module generator writes the twin together with the C++, and C++ stays the source of truth. The twin keeps no state of its own: everything lives in the module state, so switching back and forth loses nothing.",
+    "In a Debug build every module has a live data owner lua:<id>. The agent in MARKUP finds it in the task text, sends an edited twin, and it applies on pause. The edit goes into replays and saves, and rollback brings back the C++. A headless parity check (--lua-twin-parity) runs C++ and the twin side by side and reports the first tick where they differ."
+  ],
+  "verifiedEn": "Linux: tests of twin parity with C++, an edit against rebuilt C++ v2, rollback, replay and saves; headless parity on skirmish + income up to 6000 ticks; end-to-end MARKUP run: the agent edited lua:income on pause and after Accept income grew 10 times (gold 6160 to 8210 in 41 game seconds).",
+  "limitsEn": "Mac, Android, iOS and web are not checked yet. A CI parity job and a friendly UI next to code:<id> come in 4.1.0."
+}

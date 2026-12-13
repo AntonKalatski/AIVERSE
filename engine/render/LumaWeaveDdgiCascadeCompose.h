@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiSampleDispatch.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) DdgiComposeUniforms {
@@ -7,7 +8,7 @@ struct alignas(16) DdgiComposeUniforms {
 };
 static_assert(sizeof(DdgiComposeUniforms)==64);
 inline std::string ddgiComposeSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V3 float3
@@ -18,7 +19,7 @@ struct Query {float4 position,normal,outgoing;uint4 metadata;};
 struct U {float4 originSpacing,params;uint4 dims,identity;};
 kernel void ddgiCompose(device const Query* queries [[buffer(0)]],device const float4* fine [[buffer(1)]],
  device const float4* coarse [[buffer(2)]],device float4* dst [[buffer(3)]],constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V3 vec3
 #define V4 vec4
 #define U3 uvec3

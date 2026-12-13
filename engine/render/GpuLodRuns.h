@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../gfx/metal/MetalOrderedRuns.h"
 #include <vector>
 
@@ -32,7 +33,7 @@ struct GpuLodRuns {
                      gfx::BufferHandle source,uint32_t sparseCount,uint32_t slotCount,uint32_t width=1) {
         if(d.info().backend!=gfx::Backend::Metal || !args.valid() || !source.valid() ||
            (width!=1 && width!=4) || !fits(sparseCount,slotCount))return false;
-        static constexpr char msl[]=R"MSL(
+        static constexpr char msl[]=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Args { uint count, instances, first; int base; uint firstInstance; };
@@ -98,7 +99,7 @@ kernel void cs_main(device uchar* out [[buffer(0)]],device const uchar* input [[
         ((device Args*)out)[p.first+block+n]=run;
     }
 }
-)MSL";
+)MSL");
         if(!pipeline.valid())pipeline=d.createCompute({msl,nullptr,"GPU LOD ordered instance runs"});
         if(!pipeline.valid() || !d.beginCompute(pipeline))return false;
         d.setComputeBuffer(0,args);d.setComputeBuffer(1,source);

@@ -13,7 +13,7 @@ namespace ei = aiverse::lib::gameplay::inputflow;
 class ClientInputRouting {
 public:
     ClientInputRouting() {
-        const auto preset=platform::inputflow_presets::rtsReference();
+        const auto preset=platform::inputflow_presets::unitsReference();
         for(const auto& action:preset.actions) input_.defineAction(action);
         for(const auto& item:preset.contexts){
             input_.registerContext(item.context);
@@ -75,8 +75,8 @@ public:
     // Top-down possession is a higher-priority, optional context.
     // A project-specific action asset can omit it; in that case legacy buttons
     // remain usable but semantic customization requires a matching Action.
-    void setTopDownEnabled(bool enabled) {
-        for(const char* context:{"RTS.TopDown","RTS.TopDownAbilities"}) {
+    void setDirectControlEnabled(bool enabled) {
+        for(const char* context:{"Units.DirectControl","Units.DirectControlAbilities"}) {
             if(!input_.context(context))continue;
             if(enabled && !input_.isContextActive(context))
                 input_.activateContext(context,100);
@@ -84,15 +84,15 @@ public:
                 input_.deactivateContext(context);
         }
     }
-    void setPlanetEnabled(bool enabled) { setOptionalContext("RTS.Planet",enabled,80); }
-    void setPossessionEnabled(bool enabled) { setOptionalContext("RTS.Possession",enabled,100); }
+    void setPlanetEnabled(bool enabled) { setOptionalContext("Units.Planet",enabled,80); }
+    void setPossessionEnabled(bool enabled) { setOptionalContext("Units.Possession",enabled,100); }
 
     // The world may still need pointer coordinates/drag sequences, but the
     // initiating physical mouse button must respect project-owned Select and
     // Command Action mappings. Return -1 when an unassigned button is pressed.
     int logicalMouseButton(int physical) const {
-        const auto* ctx=input_.context("RTS.Pointer");
-        if(!ctx || !input_.isContextActive("RTS.Pointer"))return physical;
+        const auto* ctx=input_.context("Units.Pointer");
+        if(!ctx || !input_.isContextActive("Units.Pointer"))return physical;
         bool select=false,command=false;
         for(const auto& mapping:ctx->mappings) {
             if(mapping.control.device!=ei::Device::MouseButton ||

@@ -37,6 +37,7 @@
 //           tex7 baked joints (RGBA32F), tex8 morph deltas (RGBA32F)
 // Dynamic lights (LightShaders.h): U5 light block, tex9 light map. Traced terrain shadows: tex10 height field.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "Shaders.h"
 #include "BakedShaders.h"
 #include "GiDynamicShaders.h"
@@ -725,7 +726,7 @@ void main() {
         col += (reflected * (F0 * AB.x + AB.y) - ambSpec) * ao * hit;
     }
 #endif
-    // Rim keeps silhouettes readable from the RTS camera. Not on VIVID humans (2..5): with normal maps the
+    // Rim keeps silhouettes readable from the top-down camera. Not on VIVID humans (2..5): with normal maps the
     // shading normal turns away from the viewer at folds and silhouettes (ndv -> 0) and the rim lit those
     // pixels at full strength - bright dots along collars, seams and hems on light garments.
     if (m_uv1.y < 1.5) col += amb * ao * base.rgb * pow(1.0 - ndv, 3.0) * 0.25;
@@ -902,7 +903,7 @@ void main() {
 
 // ---------------------------------------------------------------- MSL
 
-#define AIVERSE_MSL_MODEL_BLOCKS \
+#define AIVERSE_MSL_MODEL_BLOCKS AIVERSE_MSL_SOURCE( \
     "#include <metal_stdlib>\nusing namespace metal;\n" \
     "#if !defined(AIVERSE_INST)\n#define AIVERSE_INST 1\n#endif\n" \
     "struct Inst { float4x4 model; float4 tint; float4 team; float4 draw; float4 anim; float4 lod; };\n" \
@@ -911,10 +912,10 @@ void main() {
     "struct MU2 { float4 base; float4 emissive; float4 pbr; float4 misc; float4 uv0; float4 uv1; float4 light; float4 reveal; float4 revealAxis; float4 eyeOptics; };\n" \
     "struct MU3 { float4 v[240]; };\n" \
     "struct MU4 { float4 w[16]; float4 channel[16]; float4 info; float4 info2; };\n" \
-    AIVERSE_MSL_GI_BLOCK
+    AIVERSE_MSL_GI_BLOCK)
 
 // Vertex inputs, argument list and deformation shared by the colour and shadow vertex functions.
-#define AIVERSE_MSL_MODEL_VERTEX \
+#define AIVERSE_MSL_MODEL_VERTEX AIVERSE_MSL_SOURCE( \
     "struct VIn {\n" \
     "    float3 pos [[attribute(0)]];\n" \
     "    float3 nrm [[attribute(1)]];\n" \
@@ -998,7 +999,7 @@ void main() {
     "    float2 uv = uv0 * m.uv0.zw;\n" \
     "    return float2(c * uv.x + s * uv.y, -s * uv.x + c * uv.y) + m.uv0.xy;\n" \
     "}\n" \
-    "// INSTANCE already defined in GPU_INSTANCE_BUFFER / MU0 branch above.\n"
+    "// INSTANCE already defined in GPU_INSTANCE_BUFFER / MU0 branch above.\n")
 
 // The Metal model shader is longer than 65536 bytes, the longest string literal C++ compilers must support
 // (clang -Woverlength-strings under -Wpedantic). It is written as three literals, each below that limit (and each raw

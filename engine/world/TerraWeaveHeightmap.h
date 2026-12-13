@@ -12,7 +12,7 @@ namespace aiverse::terraweave {
 struct LegacyHeightfieldOptions {
     int64_t worldOriginXcm = 0;
     int64_t worldOriginZcm = 0;
-    int32_t cellSizeCm = 100; // existing RTS terrain units: one cell = one metre
+    int32_t cellSizeCm = 100; // existing unit terrain units: one cell = one metre
 };
 
 inline std::vector<int16_t> generateLegacyCorners(

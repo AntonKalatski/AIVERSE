@@ -4,10 +4,14 @@
 #include "engine/render/Renderer3D.h"
 #include "engine/data/Json.h"
 #include "engine/render/graph/ShaderGraph.h"
+#include <functional>
 #include <map>
 #include "ShadowGeometry.h"
 #include "FocusRibbons.h"
 #include "ModelInstances.h"
+#include "engine/render/SunShadowRigidPose.h"
+#include "engine/render/VirtualShadowHostSettings.h"
+#include <optional>
 #include "engine/render/MeshOcclusionCache.h"
 #include <chrono>
 #include <fstream>
@@ -25,6 +29,9 @@ struct SceneAsset {
     DetailGrid detailGrid;
     std::vector<ModelInstance> instances;   // entry "instances": several draws of one model
     bool animated=false,lightingCaster=true;
+    // Authored world-space envelope, verified against the actual rigid
+    // node pose each frame; never used to clip ordinary model rendering.
+    std::optional<SunVsmWorldBounds> sunVsmMotionBounds;
     std::string path, id;             // recipe "path" and optional "id"
     std::vector<mat4> nodeOverride;   // static asset: per-node world matrices replacing bindWorld (e.g. a flipped switch rocker)
 };
@@ -100,6 +107,7 @@ struct SceneAssets {
     }
     // Loads config "models" [first, first + count) and, once the last model is in, the recipe point lights:
     // a loading screen calls it one model per frame (Bench::initStep), everything else in one call.
+    std::function<void(render::Model&,const std::string&)> beforeUpload;   // host hook after load, before upload
     void load(gfx::Device& d,const Json& config,Json& warnings,Json& notes,bool bakeShadows=false,size_t first=0,size_t count=size_t(-1)) {
         const size_t modelCount=config["models"].size(),stop=count>=modelCount-std::min(first,modelCount)?modelCount:first+count;
         for(size_t index=first;index<stop;++index) {
@@ -114,12 +122,25 @@ struct SceneAssets {
                 return !root.empty()&&platform::readContentFile(root+"/"+std::filesystem::path(file).filename().string(),bytes);
             };
             SceneAsset a;a.path=path;a.id=entry.getStr("id");a.model=loadModel(path,read,&problems);
+            if(a.model&&beforeUpload)beforeUpload(*a.model,path);   // texture budget (ModelTextureBudget.h), before the first upload
             // Optional uniform ("scale": 0.6) or per-axis ("scale": [x, y, z]) scale after the translation.
             const float3 scale=entry["scale"].isArray()?vector3(entry["scale"],{1,1,1}):
                 float3{float(entry["scale"].toDouble(1)),float(entry["scale"].toDouble(1)),float(entry["scale"].toDouble(1))};
             a.transform=mat4::translate(vector3(entry["translation"]))*mat4::scale(scale);
             a.instances=parseModelInstances(entry,scale);
             a.detailGrid.read(entry);
+            if(entry.has("sunVsmMotionBounds")){
+                const auto& b=entry["sunVsmMotionBounds"];
+                auto point=[](const Json& v){
+                    if(!v.isArray()||v.size()!=3||!v[0].isNumber()||!v[1].isNumber()||!v[2].isNumber())
+                        throw std::runtime_error("sunVsmMotionBounds requires min/max xyz");
+                    return float3{float(v[0].toDouble()),float(v[1].toDouble()),float(v[2].toDouble())};
+                };
+                if(!b.isObject()||b.size()!=2)throw std::runtime_error("invalid sunVsmMotionBounds");
+                const SunVsmWorldBounds box{point(b["min"]),point(b["max"])};
+                if(!box.valid())throw std::runtime_error("sunVsmMotionBounds outside finite world");
+                a.sunVsmMotionBounds=box;
+            }
             std::string source;Json gltf;
             if(std::filesystem::path(path).extension()==".gltf"&&read(path,source))gltf=Json::parse(source);
             for(const auto& problem:problems) {
@@ -238,6 +259,7 @@ struct SceneAssets {
                 throw std::runtime_error("recipe point light out of range");
             auto srgb=[](float value){return value<=.0031308f?12.92f*value:1.055f*std::pow(value,1.0f/2.4f)-.055f;};
             light.color={srgb(color.x),srgb(color.y),srgb(color.z)};light.key=uint32_t(lights.size()+1);
+            light.shadowMode=parseShadowVisibilityMode(entry.getStr("shadowMode","auto"));
             // Optional per-light baked shadow resolution: wide lights whose shadows fall on far walls need more.
             const double shadowResolution=entry["shadowResolution"].toDouble(0);
             if(shadowResolution!=0&&(!std::isfinite(shadowResolution)||shadowResolution<16||shadowResolution>256||std::floor(shadowResolution)!=shadowResolution))
@@ -265,8 +287,37 @@ struct SceneAssets {
         preparedSeconds=seconds;
     }
     int focusedRibbons=0;
+    bool appendSunVsmResidentBounds(SunVsmEnvelopeBuilder& envelope,size_t expected)const{
+        if(assets.size()!=expected||expected>65536)return envelope.reject();
+        for(const auto& a:assets){
+            const auto* m=a.model.get();
+            if(!m||a.detailGrid.step||!a.ribbons.blades.empty()||!a.nodeOverride.empty()||
+               m->geometry||m->bspVisibility||m->hasPortableImageAlias()||!m->vb.valid()||!m->ib.valid()||
+               !m->skins.empty())return envelope.reject();
+            if(a.animated){
+                SunVsmWorldBounds actual;
+                if(!a.sunVsmMotionBounds||!a.instances.empty()||
+                   !sunVsmRigidPoseBounds(*m,a.transform,a.world,actual)||
+                   !sunVsmPoseInsideEnvelope(actual,*a.sunVsmMotionBounds)||
+                   !envelope.append(*a.sunVsmMotionBounds))return envelope.reject();
+                continue;
+            }
+            if(!m->clips.empty())return envelope.reject();
+            const SunVsmWorldBounds local{m->boundsMin,m->boundsMax};
+            if(a.instances.empty()){
+                if(!envelope.append(local,a.transform))return false;
+            }else for(const auto& i:a.instances)
+                if(!envelope.append(local,i.world))return false;
+        }
+        return true;
+    }
     void draw(Renderer3D& r,float seconds,bool lightEnabled) {
         prepareAnimation(seconds);
+        const bool vsm=r.wantsSunVsmCasterSources();
+        if(vsm){
+            SunVsmEnvelopeBuilder proof;
+            if(!appendSunVsmResidentBounds(proof,assets.size()))r.rejectSunVsmCasterSource();
+        }
         FocusRibbons::Picks picks{};
         for(const auto& a:assets)a.ribbons.rank(r.camera(),picks);
         focusedRibbons=0;
@@ -274,8 +325,9 @@ struct SceneAssets {
             a.ribbons.apply(*a.model,picks);
             focusedRibbons+=a.ribbons.count;
             if(a.detailGrid.step){a.detailGrid.draw(r,*a.model);continue;}
-            if(!a.animated&&!a.instances.empty()){drawModelInstances(r,*a.model,a.transform,a.instances);continue;}
+            if(!a.animated&&!a.instances.empty()){drawModelInstances(r,*a.model,a.transform,a.instances,nullptr,vsm);continue;}
             ModelDraw md;md.model=a.model.get();md.world=a.transform;
+            if(vsm&&!a.animated)md.sunVsmStaticCaster=true;
             if(a.animated){md.nodeWorld=&a.world;md.pose=&a.pose;}
             else if(a.nodeOverride.size()==a.model->nodes.size())md.nodeWorld=&a.nodeOverride;
             r.drawModel(md);

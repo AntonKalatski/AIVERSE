@@ -15,7 +15,7 @@
 //     -> RtReflectionPass::dispatch (rays where SSR missed / everywhere in full mode)
 //     -> kRtTemporal (reprojected history, neighbourhood clamp)   -> kRtComposite (replaces the
 //        environment specular the model shader added: scene + (L_rt * W - E_spec) * w)
-// Genre-independent (NO GENRE SPLIT). Backends: Vulkan (GL_EXT_ray_query) and Metal (<metal_raytracing>);
+// Game-independent. Backends: Vulkan (GL_EXT_ray_query) and Metal (<metal_raytracing>);
 // GL / GLES / D3D / devices without ray tracing or bindless tables: unavailable with a reason.
 #pragma once
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoResolve.h"
 #include "LumaWeaveHybridAoComputeBackend.h"
 namespace aiverse::render::hybrid {
@@ -39,7 +40,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoRayBody+"}";
 }
 inline std::string hybridAoRaysMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -47,7 +48,7 @@ using namespace metal;
 struct Receiver{float4 positionRadius,normalBias,settings;};
 struct Ray{float4 originMax,directionEpsilon;};
 kernel void cs_main(const device Receiver* receivers [[buffer(0)]],device Ray* rays [[buffer(1)]],device uint4* ranges [[buffer(2)]],constant uint4& counts [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S")+hybridAoRayBody+"}";
+)S"))+hybridAoRayBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoRays(gfx::Device& dev){
  if(!hybridAoComputeBackend(dev,3))return {};

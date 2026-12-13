@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "TemporalVisibilityTypes.h"
 #include "GpuQuery.h"
 
@@ -44,14 +45,14 @@ layout(std430,binding=2) buffer Counters { uint counters[]; };
 #define ADD_COUNTER(n) atomicAdd(counters[n],1u)
 )S";
 inline std::string source(bool compact,bool metal){
-    std::string s=metal?R"S(#include <metal_stdlib>
+    std::string s=metal?AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 #define uvec2 uint2
 #define uvec4 uint4
 #define floatBitsToUint as_type<uint>
 #define ADD_COUNTER(n) atomic_fetch_add_explicit(counters+(n),1u,memory_order_relaxed)
-)S":R"S(#version 450
+)S"):R"S(#version 450
 layout(local_size_x=64) in;
 )S";
     s+=kTypes;

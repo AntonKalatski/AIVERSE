@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfHeightDispatch.h"
 namespace aiverse::render::hybrid {
 // Mesh input is unsigned nearest distance, terrain input is interval.
@@ -25,13 +26,13 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+sdfComposeBody+"}";
 }
 inline std::string sdfComposeMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 struct Params{uint4 counts;float4 settings;};
 kernel void composeSdf(const device float2* terrain [[buffer(0)]],const device float* mesh [[buffer(1)]],device float2* outputValues [[buffer(2)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=u.counts;float4 settings=u.settings;
-)S")+sdfComposeBody+"}";
+)S"))+sdfComposeBody+"}";
 }
 inline gfx::ComputeHandle createSdfComposePipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

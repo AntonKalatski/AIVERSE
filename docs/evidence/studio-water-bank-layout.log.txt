@@ -8,7 +8,7 @@
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
 299 web tests, 0 failed
-2026-11-26 04:46:50.523 AiverseStudioHTML5[65600:82781872] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/water-shore-ui-Hyl06F/Catalog.app/Contents/Resources/studio-web
+2026-11-26 04:46:50.523 AiverseStudioHTML5[65600:82781872] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/water-shore-ui-Hyl06F/Catalog.app/Contents/Resources/studio-web
 2026-11-26 04:46:50.649 AiverseStudioHTML5[65600:82781872] [studio-web] served index.html (8111 bytes)
 2026-11-26 04:46:50.654 AiverseStudioHTML5[65600:82781872] [studio-web] served assets/index-B7mc0mxR.js (1555943 bytes)
 2026-11-26 04:46:50.684 AiverseStudioHTML5[65600:82781872] [studio-web] JS: CROSS main boot

@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "rmlui-document-destruction",
+  "owner": "ui",
+  "changed_paths": [
+    "third_party/rmlui/Include/RmlUi/Core/Element.h",
+    "third_party/rmlui/Source/Core/Element.cpp",
+    "third_party/rmlui/Source/Core/ElementDocument.cpp",
+    "third_party/rmlui/README-vendor.txt",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "~ElementDocument calls SetOwnerDocument(nullptr, true), so ~Element of the document and its descendants never calls into ElementDocument; same change as RmlUi b744eb855b.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Vendored third-party change only, recorded in third_party/rmlui/README-vendor.txt; engine code unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No AIVERSE API change. Element::SetOwnerDocument is a protected RmlUi member with no callers outside RmlUi.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction backports an RmlUi destruction-order fix and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction backports an RmlUi destruction-order fix and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction backports an RmlUi destruction-order fix and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction backports an RmlUi destruction-order fix and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction backports an RmlUi destruction-order fix and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "One extra walk over a document's descendants when the document is destroyed.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI on Linux (gcc, clang ASan+UBSan), MinGW and web, local Windows MSVC; macOS and Android not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency; the vendored RmlUi version is unchanged apart from this backport.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "RmlUi documents belong to the game UI, not the headless simulation.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction backports an RmlUi destruction-order fix and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Existing aiverse_ui_viewport_tests fail under clang UBSan on main (vptr in Element.cpp) and pass with the backport; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; the local change is listed in third_party/rmlui/README-vendor.txt.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-document-destruction-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction backports an RmlUi destruction-order fix and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

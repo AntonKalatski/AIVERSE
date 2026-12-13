@@ -1,6 +1,6 @@
 // TerraWeave sparse terrain authoring and camera-adaptive visual geometry.
 // Gameplay owns ONE EarthworksLayer; the editor supplies authored occupancy.
-// All world coordinates are signed centimetres and no RTS/FPS map dimensions
+// All world coordinates are signed centimetres and no game-module map dimensions
 // are consulted. Collision remains at a stable separate resolution.
 #pragma once
 #include "engine/world/TerraWeaveTerrainPatch.h"

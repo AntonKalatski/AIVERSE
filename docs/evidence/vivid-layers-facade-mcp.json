@@ -1,0 +1,11 @@
+{
+  "sha": "b6976e8e552250849098a574993543ccd87bb659",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tools/mcp/audit_registry.py \"$MCP_BIN\" --engine . --feature-manifest docs/features/vivid-layers-facade.json"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/vivid-layers-facade-mcp.log.txt",
+  "sha256": "b3788b7ee7634016cd866d6254714dd4e34ee36821ce4c2bdb00294bd43bc3ed"
+}

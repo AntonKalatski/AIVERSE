@@ -123,6 +123,23 @@ void isolationAndPresets() {
     check(a.setViseme(Viseme::Silence), "silence");
     a.snap();
     check(near(a.frame().value(Channel::MouthClose), 0.0f), "silence left speech artifacts");
+    // blended mouth shapes from speech
+    FaceController blend;
+    check(blend.setVisemeWeights({0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.5f}), "viseme blend");
+    blend.snap();
+    check(near(blend.frame().value(Channel::JawOpen), 0.95f * 0.5f), "aa half in blend");
+    check(near(blend.frame().value(Channel::MouthClose), 0.5f), "mbp half in blend");
+    check(near(blend.frame().value(Channel::MouthPressLeft), 0.3f), "mbp press in blend");
+    FaceController single;
+    single.setViseme(Viseme::Oh, 0.7f);
+    single.snap();
+    check(blend.setVisemeWeights({0, 0, 0, 1, 0, 0}, 0.7f), "single-shape blend");
+    blend.snap();
+    check(near(blend.frame().value(Channel::MouthFunnel), single.frame().value(Channel::MouthFunnel)), "blend of one shape equals setViseme");
+    check(blend.setVisemeWeights({1, 0, 0, 0, 0, 0}), "silence blend");
+    blend.snap();
+    check(near(blend.frame().value(Channel::MouthFunnel), 0.0f), "silence blend leaves the mouth neutral");
+    check(!blend.setVisemeWeights({0, std::nanf(""), 0, 0, 0, 0}), "NaN viseme weight accepted");
 }
 } // namespace
 

@@ -8,6 +8,11 @@ simulation scripts) - always a violation. "viewScripts" are presentation Lua
 under ui/ are UI logic and allowed. Any other .lua file not referenced by UI is
 reported as unclassified.
 
+Lua twins (LivePatch Stage 39, docs/native-modules.md "Lua twins"): native/[<module>/]<id>.twin.lua is the
+Debug-only Lua duplicate of a C++ module, checked against it by the parity test and sent as a lua:<id> preview on
+devices that cannot load code. It is allowed (reported as a "twin" note) as long as no rules/map "scripts" list
+loads it; C++ stays the source of truth.
+
 Exempt projects (EXEMPT below) are reported as "exempt" notes and never fail: they are fixtures that test the
 Lua API that remains for UI logic and LivePatch previews, not shipped gameplay.
 
@@ -43,6 +48,11 @@ def safe_relative(path):
 def is_ui_lua(path):
     p = PurePosixPath(path)
     return p.suffix == ".lua" and len(p.parts) > 1 and p.parts[0] == "ui"
+
+
+def is_twin_lua(path):
+    p = PurePosixPath(path)
+    return p.name.endswith(".twin.lua") and len(p.parts) >= 2 and p.parts[0] == "native"
 
 
 def _script_lists(doc):
@@ -85,6 +95,10 @@ def audit(project):
     for path in sorted(root.rglob("*.lua")):
         rel = path.relative_to(root).as_posix()
         if rel.startswith(("build/", ".git/")) or rel in referenced or is_ui_lua(rel):
+            continue
+        if is_twin_lua(rel):
+            findings.append({"level": "note", "file": rel, "rule": "lua-twin",
+                             "detail": "Debug-only Lua twin of a C++ module (preview form, C++ is the source)"})
             continue
         findings.append({"level": "warning", "file": rel, "rule": "unclassified-lua",
                          "detail": "Lua file not referenced as UI logic"})

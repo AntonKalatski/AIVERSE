@@ -7,7 +7,7 @@ description: Reuse the AIVERSE side-commander bot (economy, build/research, wave
 
 Host: the side commander (`ComputerPlayer`) is a system of `engine/game` (GameCore, the one host for every project).
 
-1. Read `docs/bots.md` and this catalog entry. Read `libraries/include/aiverselib/bots/Rts.h` for exact APIs.
+1. Read `docs/bots.md` and this catalog entry. Read `libraries/include/aiverselib/bots/Commander.h` for exact APIs.
 2. Use existing ComputerPlayer for economy, build/research, combat, garrisons and terrain/planet play. Host calls update before sim.step. rules.ai may override profiles. Preserve the legacy knowledge policy; do not claim fog-fairness. Save bot state with simulation; exact player/seed/settings must match.
 3. Link `AIVERSE::lib_bots_commander` from an executable host target. For registered OBJECT native modules use `aiverse_native_use_bots(aiverse_native_<id> COMMANDER COMBATANT)` with only the bot backends the module uses (legacy argument names `RTS`, `FPS` still accepted) to avoid circular linkage. Use `examples/native/libraries/BotConsumer.cpp` for include/persistence access and `examples/libraries/bots/main.cpp` for actual host scheduling.
 4. Keep configurations immutable and validate JSON at load. Store dynamic state explicitly; save and restore it with simulation before producing further commands. Never retain future state after rollback.

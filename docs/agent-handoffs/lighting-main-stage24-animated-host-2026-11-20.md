@@ -13,8 +13,8 @@ lightingCadence, lightingGeometryRevision, lightingSnapshotTriangles. Existing
 submitted-frame measurements exclude convergence-only attempts. Save format
 unchanged except additive report fields; existing static scenes unchanged.
 
-KINGSTON build both renderbenches PASS. run-tests.sh --no-build --build-dir
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter
+BUILD_VOLUME build both renderbenches PASS. run-tests.sh --no-build --build-dir
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter
 '^lighting_(animated_host|native_host|luma_host)': 6/6 PASS, report
 20261120-151917-68506. Real animated glTF caster blocks/restores Luma and CPU/GPU
 GI advances revisions for live poses; desktop GL fallback/native regression PASS.

@@ -1,0 +1,11 @@
+{
+  "sha": "e7ad58f11722b4910a05e54fd1185aade8fa1eb3",
+  "argv": [
+    "sh",
+    "-c",
+    "cd apps/studio-web && npm run test:scene 2>&1 | grep -E \"^# (tests|pass|fail)|^not ok\" ; npx tsc --noEmit"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-sculpt-s5-web-e7ad58f1.log.txt",
+  "sha256": "abe3433419623d58b12316bc65eea664da432db1bf46aad8aaeb00764c7534ee"
+}

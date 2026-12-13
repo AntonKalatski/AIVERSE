@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-12-studio-plugin-sandbox",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Плагины Studio в песочнице с правами",
+  "summary": "Плагины без полного доступа теперь работают внутри Studio в изолированной песочнице: добавляют пункты меню и свои окна, а к проекту обращаются только в рамках прав, принятых при установке.",
+  "body": [
+    "Код такого плагина выполняется в изолированном фрейме без доступа к странице Studio, её хранилищу и мосту к движку. С Studio он общается сообщениями: добавляет пункты меню, регистрирует окна и рисует их в своём фрейме, читает и меняет проект только через разрешённые вызовы.",
+    "Права простые: чтение проекта, изменение проекта отменяемыми правками и вызов своих общих операций по имени. Всё остальное Studio отклоняет, а менеджер не устанавливает пакет с неизвестными правами. Горячая перезагрузка, отчёт об ошибке запуска и безопасный режим работают так же, как для доверенных плагинов."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты таблицы прав и обработчика запросов, списка плагинов в загрузчике и проверки прав в менеджере; Chromium: настоящий изолированный фрейм добавил пункт меню и окно, прочитал проект, получил отказ на удаление, не смог обратиться к странице Studio и был убран безопасным режимом.",
+  "limits": "На Mac ещё не проверено. Разделы во встроенных окнах и подписанный каталог — следующие этапы.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": null,
+  "media": [],
+  "links": [{"title": "Plugins", "href": "docs/plugins.md"}],
+  "author": "studio",
+  "titleEn": "Sandboxed Studio plugins with permissions",
+  "summaryEn": "Plugins without full access now run inside Studio in an isolated sandbox: they add menu items and their own windows and reach the project only within the permissions accepted at installation.",
+  "bodyEn": [
+    "Such a plugin runs in an isolated frame with no access to Studio's page, its storage or the bridge to the engine. It talks to Studio by messages: it adds menu items, registers windows and draws them in its own frame, and reads or changes the project only through allowed calls.",
+    "The permissions are simple: read the project, change it through undoable edits and call its own shared operations by name. Studio refuses everything else, and the manager does not install a package with unknown permissions. Hot reload, start error reports and safe mode work as for trusted plugins."
+  ],
+  "verifiedEn": "Linux: tests of the permission table and the request handler, the loader's plugin list and the manager's permission check; Chromium: a real isolated frame added a menu item and a window, read the project, was refused a delete, could not reach Studio's page and was removed by safe mode.",
+  "limitsEn": "Not yet checked on Mac. Sections in built-in windows and the signed catalog are next."
+}

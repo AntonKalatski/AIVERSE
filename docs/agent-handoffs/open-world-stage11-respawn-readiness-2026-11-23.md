@@ -90,7 +90,7 @@ than inventing a parallel loader or replacing the shared race physics.
 
 **Actually executed**: NO new native CMake build, CTest, merged-tree Mac
 quick suite or real device/game capture. This tool runtime cannot access
-the owner's required Mac and writable `/Volumes/KINGSTON`. Source
+the owner's required Mac and writable `$BUILD_VOLUME`. Source
 inspection and successful GitHub commits are NOT execution evidence.
 Do not claim the tests PASS or the streaming system is production-ready.
 
@@ -122,7 +122,7 @@ Do not claim the tests PASS or the streaming system is production-ready.
 
 ## Next agent steps — W1.12 and acceptance
 
-1. Test first: on the actual Mac/KINGSTON environment, configure and
+1. Test first: on the actual Mac/BUILD_VOLUME environment, configure and
    build W1 CTests including
    `aiverse_race_region_respawn_gate_test` and
    `aiverse_actor_region_admission_test`, run `ctest --output-on-failure`,

@@ -1,6 +1,6 @@
-// AIVERSE View — genre-independent presentation scene.
+// AIVERSE View — game-independent presentation scene.
 // View owns ONLY rendered scene state. Gameplay modules adapt their entities
-// into ViewObjects; the scene doesn't know what genre produced those objects.
+// into ViewObjects; the scene doesn't know what game produced those objects.
 #pragma once
 #include "engine/animation/MotionWeaveSourceBridge.h"
 #include "engine/animation/MotionWeaveTelemetry.h"
@@ -11,6 +11,7 @@
 #include "ModelComposition.h"
 #include <atomic>
 #include <cmath>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -53,7 +54,7 @@ inline const render::Model* animationSourceModel(const Object& obj) noexcept {
     return obj.animationModel?obj.animationModel:obj.draw.model;
 }
 // Any host may submit geometry without assuming a Model or skeleton.
-// Mesh ownership/lifetime remains external; this packet has no genre data.
+// Mesh ownership/lifetime remains external; this packet has no game-specific data.
 struct MeshObject {
     const render::Mesh* mesh=nullptr;
     render::mat4 world;
@@ -61,7 +62,7 @@ struct MeshObject {
     uint32_t flags=0;
     float specular=.25f,emissive=0.f;
     // Generic selection/hover silhouette: an opt-in visual style, never
-    // a genre-specific selection component. Uses the renderer's existing
+    // a game-specific selection component. Uses the renderer's existing
     // mask/outline pass, preserving native editor parity.
     bool selectionOutline=false;
     render::float4 selectionColor{1,1,1,1};
@@ -186,7 +187,7 @@ public:
         return next;
     }
 
-    // Canonical genre-independent camera entry. Renderer3D keeps ownership
+    // Canonical game-independent camera entry. Renderer3D keeps ownership
     // of the frame and the RHI, View forwards a camera with no game rules.
     void beginScene(render::Renderer3D& renderer,
                     const render::Camera3D& camera,int fbWidth,int fbHeight) const {
@@ -309,7 +310,7 @@ public:
         return stats_;
     }
 
-    // Native/FPS hosts with precomputed poses do not call update() here:
+    // Native/actor hosts with precomputed poses do not call update() here:
     // their own presentation World already advanced the animation graph.
     // Begin one host submission frame to prune stale LOD hysteresis IDs,
     // without invoking any ECS animation system or GPU command.
@@ -392,12 +393,19 @@ public:
     }
 
     // Call only AFTER update(), before borrowed ModelDraw storage expires.
-    // The renderer does not interpret source identity, movement or genre.
+    // The renderer does not interpret source identity, movement or game.
     // One draw packet from any host. This is the same renderer pipeline
     // used for streamed, procedural, static and animated objects.
     // Camera scope 0 retains legacy behavior; nonzero camera keys isolate LOD hysteresis.
     void submitOne(render::Renderer3D& renderer,const Object& obj,
                    uint64_t cameraScope=0) const {
+        submitOneFinal(renderer,obj,cameraScope,nullptr);
+    }
+    // Synchronous final-packet validation after selecting the already
+    // published pose. No second update and no retained scratch pointers.
+    using FinalModelCheck=std::function<void(render::ModelDraw&,bool)>;
+    void submitOneFinal(render::Renderer3D& renderer,const Object& obj,
+                        uint64_t cameraScope,const FinalModelCheck* check)const{
         if(!obj.visible)return;
         const render::Model* rig=animationSourceModel(obj);
         const lib::animation::AnimationPoseComponent* animatedPose=nullptr;
@@ -420,7 +428,7 @@ public:
                     animatedPose=pose;
             }
         }
-        // FPS, native and cinematic hosts may have evaluated this pose
+        // Actor, native and cinematic hosts may have evaluated this pose
         // already in their own presentation World. Do not step the graph
         // twice just because another visual LOD is selected here.
         const render::Pose* sourcePose=nullptr;
@@ -465,7 +473,7 @@ public:
         // Renderer3D::drawModel consumes pose/matrices synchronously and
         // copies the GPU draw items by value. Keep scratch capacity across
         // thousands of draws in the same View, without sharing buffers
-        // between Editor, FPS or native View instances.
+        // between Editor, actor or native View instances.
         //
         // A Model capture callback may reenter submitOne; its nested draw
         // must use independent stack scratch rather than overwrite pointers
@@ -576,6 +584,7 @@ public:
         }
         if(draw.model) {
             if(!draw.persistentId)draw.persistentId=obj.id;
+            if(check)(*check)(draw,!obj.graph||(animatedPose&&draw.pose&&draw.nodeWorld&&draw.model==rig));
             submitModel(renderer,draw);
         }
         if(!rig || obj.attachments.empty())return;
@@ -621,7 +630,7 @@ public:
                              std::span<const MeshObject> objects) {
         for(const auto& object:objects)submitMesh(renderer,object);
     }
-    // Immediate geometry is genre-free: editors, diagnostics, debug
+    // Immediate geometry is game-independent: editors, diagnostics, debug
     // guides and any game host pass the same line/triangle packets.
     static void submitLine(render::Renderer3D& renderer,const LineObject& line) {
         renderer.line(line.start,line.end,line.rgba);
@@ -908,6 +917,6 @@ private:
 } // namespace aiverse::view
 
 // Preferred user-facing type: aiverse::View.
-// Legacy game::GameView remains a compatibility adapter until all RTS-specific
+// Legacy game::GameView remains a compatibility adapter until all unit-specific
 // terrain/fog/unit event authoring is moved to the owning game module.
 namespace aiverse {using View=view::View;}

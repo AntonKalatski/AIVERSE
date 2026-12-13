@@ -1,5 +1,5 @@
 #pragma once
-// Universal ECS/PHYSIS swept occupancy adapter. No FPS/RTS actor types.
+// Universal ECS/PHYSIS swept occupancy adapter. No game-module actor types.
 // The authoritative simulation supplies one shared ECS World and a PHYSIS
 // Scene if it uses Box3D. The caller owns both and serializes this query
 // with the authoritative physics step.

@@ -1,5 +1,5 @@
 // VIVID async GPU actor retirement, implemented with AIVERSE's existing
-// genre-neutral AsyncResourceRetirementQueue. No second fence algorithm.
+// game-independent AsyncResourceRetirementQueue. No second fence algorithm.
 #pragma once
 
 #include "GpuActorStream.h"

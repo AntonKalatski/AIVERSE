@@ -1,4 +1,4 @@
-// Presentation resource contract for RTS model previews.
+// Presentation resource contract for unit model previews.
 // Owned by the host; models and materials are borrowed only until the
 // synchronous View submission completes. No GameView class dependency.
 #pragma once

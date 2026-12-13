@@ -7,13 +7,14 @@
       "## Mandatory feature delivery gate"
     ],
     "docs/agents/contracts/release-site.md": [
-      "## Current release: 3.2.0 released, 3.3.0 in preparation (2026-12-03)",
+      "## Current release: 4.0.0 released, 4.1.0 in preparation (2026-12-12)",
       "## Ход разработки на сайте — обязательная запись (2026-11-21, указание пользователя)",
       "## 8. Published builds (`builds` branch)",
       "## 11. README: keep it current when you ship a feature"
     ],
     "docs/agents/contracts/architecture-common.md": [
       "## NO GENRE SPLIT — EVER (owner rule, 2026-11-21, highest priority for every agent)",
+      "## GPU twin for every computational algorithm (owner rule, 2026-12-12)",
       "## Все объекты сцены — Entity (обязательное правило, 2026-11-20)",
       "## AIVERSE View — canonical scene for EVERY genre (2026-11-18)",
       "## Mandatory universal ECS mechanic contract (2026-11-18)",

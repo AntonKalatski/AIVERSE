@@ -89,7 +89,7 @@ two thousand historic tombstones, archive rebuild, invalid ID
 refusal and valid one-tick move staging.
 
 **Actually executed:** no CMake compile, no CTest, no
-`./run-tests.sh --quick`, no macOS/KINGSTON build, no native
+`./run-tests.sh --quick`, no macOS/BUILD_VOLUME build, no native
 gameplay recording, no p95 memory/performance numbers. Only
 GitHub source inspection, file updates and successful commit
 responses. Do not report PASS or merge PR #116 based on this
@@ -125,7 +125,7 @@ source work.
 
 ## Next stage W1.14
 
-1. On macOS with writable `/Volumes/KINGSTON`, sync and
+1. On macOS with writable `$BUILD_VOLUME`, sync and
    reconcile main and feature branch, compile all W1 CTest
    targets and the complete `./run-tests.sh --quick`.
    Fix actual native compile and behavior errors first.

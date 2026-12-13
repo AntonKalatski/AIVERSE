@@ -1,5 +1,5 @@
 // Attention weight for the GI probe scheduler. Presentation only: no ECS, no GPU.
-// Sources, strongest first in RTS-style play: the cursor, then units (selected or moving) and the
+// Sources, strongest first with a top-down cursor: the cursor, then units (selected or moving) and the
 // camera focus as a broad base. Each source is a Gaussian falloff; probe weight is the sum of all terms
 // plus a floor, so distant probes are never starved. Use with GiUpdateScheduler::claim(budget, focus, weight).
 #pragma once

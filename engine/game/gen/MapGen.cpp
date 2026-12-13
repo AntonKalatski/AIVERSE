@@ -10,20 +10,20 @@ namespace {
 // Built-in presets (data). "shape" picks the terrain pipeline; every other key is a param documented in
 // docs/game-format.md "Map generation". Games add or override presets with rules "mapgen": {"presets": {...}}.
 const char* kPresets = R"JSON({
-  "metropolis": {"title": "Большой город: центр, кольца, пригород, холмы", "genre": "top-down city", "params": {"shape": "city", "layout": "organic", "size": [384, 384], "arterialSpacing": 26, "blockWidth": 14, "blockDepth": 12, "downtown": 0.38, "suburbs": 0.88, "river": true, "relief": 8, "roundabouts": 0.2, "parks": 0.15, "parking": 0.08, "trees": 0.18, "props": 0.06, "people": 0.04, "cars": 0.22, "treeBudget": 1500}},
-  "city":       {"title": "Город (вид сверху)", "genre": "top-down city", "params": {"shape": "city", "size": [96, 72], "arterialSpacing": 26, "blockWidth": 14, "blockDepth": 12, "river": true, "roundabouts": 0.25, "parks": 0.15, "parking": 0.08, "trees": 0.18, "props": 0.06, "people": 0.04, "cars": 0.22}},
-  "continents": {"title": "Континенты", "genre": "any", "params": {"shape": "continents", "size": [96, 96], "water": 0.4, "rivers": 0.5, "levels": 1, "connect": "shallows", "shallows": 0.6}},
-  "islands":    {"title": "Архипелаг", "genre": "naval / any", "params": {"shape": "islands", "size": [96, 96], "water": 0.62, "islands": 4, "levels": 1, "connect": "shallows", "shallows": 0.8}},
-  "highlands":  {"title": "Нагорье", "genre": "any", "params": {"shape": "highlands", "size": [80, 80], "water": 0.08, "ridged": 0.7, "levels": 2, "peaks": 0.9, "relief": 10}},
-  "canyons":    {"title": "Каньоны", "genre": "any", "params": {"shape": "canyons", "size": [80, 80], "water": 0.0, "ridged": 1.0, "levels": 2, "plateau": 0.6, "peaks": 0.97, "scale": 30}},
-  "classic":    {"title": "Классика (Warcraft / Red Alert)", "genre": "classic land RTS", "params": {"shape": "classic", "size": [64, 64], "water": 0.1, "rivers": 0.4, "levels": 1, "plateau": 0.3, "trees": 1.0}},
-  "metal":      {"title": "Металлическая карта (TA)", "genre": "Total Annihilation, heightfield", "params": {"shape": "highlands", "size": [72, 72], "water": 0.0, "ridged": 0.5, "relief": 6, "levels": 0, "peaks": 1.0, "rivers": 0, "erosion": 4, "thermal": 10, "resources": 1.0, "baseRadius": 12, "nearRadius": 18}},
-  "caves":      {"title": "Пещеры (Dungeon Keeper)", "genre": "dungeon (diggable)", "params": {"shape": "caves", "size": [48, 32], "gold": 0.03, "gems": 0.004, "bedrock": 0.06, "caverns": 0.06, "baseRadius": 4}},
-  "lanes":      {"title": "Линии (lane battler)", "genre": "lanes / MOBA", "params": {"shape": "lanes", "size": [32, 64], "lanes": 3, "laneWidth": 4, "bend": 0.35, "baseRadius": 5}},
-  "field":      {"title": "Поле (Mushroom Wars 2)", "genre": "garrison / lanes", "params": {"shape": "lanes", "open": true, "size": [44, 28], "obstacles": 0.12, "lanes": 1, "laneWidth": 3, "baseRadius": 3}},
-  "rocky":      {"title": "Каменная планета", "genre": "planet", "params": {"shape": "planet", "faceSize": 32, "water": 0.25, "relief": 8, "ice": 0.12}},
-  "ocean":      {"title": "Океанический мир", "genre": "planet", "params": {"shape": "planet", "faceSize": 32, "water": 0.7, "relief": 6, "ice": 0.1}},
-  "moon":       {"title": "Луна", "genre": "planet", "params": {"shape": "planet", "faceSize": 16, "water": 0.0, "relief": 3, "craters": 10, "ice": 0.0, "baseRadius": 11}}
+  "metropolis": {"title": "Большой город: центр, кольца, пригород, холмы", "hint": "city: centre, rings, suburbs", "params": {"shape": "city", "layout": "organic", "size": [384, 384], "arterialSpacing": 26, "blockWidth": 14, "blockDepth": 12, "downtown": 0.38, "suburbs": 0.88, "river": true, "relief": 8, "roundabouts": 0.2, "parks": 0.15, "parking": 0.08, "trees": 0.18, "props": 0.06, "people": 0.04, "cars": 0.22, "treeBudget": 1500}},
+  "city":       {"title": "Город", "hint": "city grid", "params": {"shape": "city", "size": [96, 72], "arterialSpacing": 26, "blockWidth": 14, "blockDepth": 12, "river": true, "roundabouts": 0.25, "parks": 0.15, "parking": 0.08, "trees": 0.18, "props": 0.06, "people": 0.04, "cars": 0.22}},
+  "continents": {"title": "Континенты", "hint": "land and sea", "params": {"shape": "continents", "size": [96, 96], "water": 0.4, "rivers": 0.5, "levels": 1, "connect": "shallows", "shallows": 0.6}},
+  "islands":    {"title": "Архипелаг", "hint": "islands and shallows", "params": {"shape": "islands", "size": [96, 96], "water": 0.62, "islands": 4, "levels": 1, "connect": "shallows", "shallows": 0.8}},
+  "highlands":  {"title": "Нагорье", "hint": "relief, two levels", "params": {"shape": "highlands", "size": [80, 80], "water": 0.08, "ridged": 0.7, "levels": 2, "peaks": 0.9, "relief": 10}},
+  "canyons":    {"title": "Каньоны", "hint": "ridged plateaus", "params": {"shape": "canyons", "size": [80, 80], "water": 0.0, "ridged": 1.0, "levels": 2, "plateau": 0.6, "peaks": 0.97, "scale": 30}},
+  "classic":    {"title": "Классика: суша, реки, лес", "hint": "land, rivers, forest", "params": {"shape": "classic", "size": [64, 64], "water": 0.1, "rivers": 0.4, "levels": 1, "plateau": 0.3, "trees": 1.0}},
+  "metal":      {"title": "Металлическая карта: рельеф без воды", "hint": "heightfield, resources", "params": {"shape": "highlands", "size": [72, 72], "water": 0.0, "ridged": 0.5, "relief": 6, "levels": 0, "peaks": 1.0, "rivers": 0, "erosion": 4, "thermal": 10, "resources": 1.0, "baseRadius": 12, "nearRadius": 18}},
+  "caves":      {"title": "Пещеры", "hint": "diggable rock", "params": {"shape": "caves", "size": [48, 32], "gold": 0.03, "gems": 0.004, "bedrock": 0.06, "caverns": 0.06, "baseRadius": 4}},
+  "lanes":      {"title": "Линии", "hint": "three lanes between bases", "params": {"shape": "lanes", "size": [32, 64], "lanes": 3, "laneWidth": 4, "bend": 0.35, "baseRadius": 5}},
+  "field":      {"title": "Поле", "hint": "open field, one lane", "params": {"shape": "lanes", "open": true, "size": [44, 28], "obstacles": 0.12, "lanes": 1, "laneWidth": 3, "baseRadius": 3}},
+  "rocky":      {"title": "Каменная планета", "hint": "planet", "params": {"shape": "planet", "faceSize": 32, "water": 0.25, "relief": 8, "ice": 0.12}},
+  "ocean":      {"title": "Океанический мир", "hint": "planet", "params": {"shape": "planet", "faceSize": 32, "water": 0.7, "relief": 6, "ice": 0.1}},
+  "moon":       {"title": "Луна", "hint": "planet", "params": {"shape": "planet", "faceSize": 16, "water": 0.0, "relief": 3, "craters": 10, "ice": 0.0, "baseRadius": 11}}
 })JSON";
 
 const Json& builtin() { static const Json j = Json::parse(kPresets); return j; }
@@ -44,7 +44,7 @@ Json presetList(const Json& rulesJson) {
         Json e = Json::object();
         e.set("id", Json::string(id));
         e.set("title", Json::string(p.getStr("title", id)));
-        e.set("genre", Json::string(p.getStr("genre", "")));
+        e.set("hint", Json::string(p.getStr("hint", "")));
         e.set("source", Json::string(game ? "game" : "engine"));
         e.set("params", p["params"]);
         out.push(e);

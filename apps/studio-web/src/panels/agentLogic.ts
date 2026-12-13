@@ -17,7 +17,7 @@ const windowForPanel: Partial<Record<StudioPanel,string>> = {
   extensions: 'studio_extensions', frame_capture: 'studio_frame_capture', snapshot_diff: 'studio_snapshot_diff',
   static_geometry: 'static-geometry', fx_functions: 'spectrafx_gpu_assets', fx_graph: 'spectrafx_vfx_graph',
 };
-const panelForWindow = new Map<string,StudioPanel>([
+const panelForWindow = new Map<string|undefined,StudioPanel>([
   ...Object.entries(windowForPanel).map(([panel,id]) => [id,panel as StudioPanel] as const),
   ['spectrafx_graph','fx_graph'], ['lens_cameras','actor'], ['tools','scene'], ['studio_camera_bookmarks','scene'],
   ['FpsWindow','actor'], ['ModelingWindow','modeling'], ['AnimationWindow','model_anim'],

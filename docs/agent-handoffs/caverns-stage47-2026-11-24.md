@@ -23,4 +23,4 @@ Integrate actual stream retirement with existing native owners and generation-sa
 
 ## Verification
 
-GitHub source writes acknowledged. Native compilation, CTest, GPU, replay and runtime verification NOT RUN. Mandatory KINGSTON Mac gate remains before merge. Feature work is not complete.
+GitHub source writes acknowledged. Native compilation, CTest, GPU, replay and runtime verification NOT RUN. Mandatory BUILD_VOLUME Mac gate remains before merge. Feature work is not complete.

@@ -27,7 +27,7 @@ Working branch: `codex/spectrafx-volumetric-scene`. Implementation commit:
 ## Verification performed
 
 - macOS `aiverse_studio` and `aiverse_studio_spectrafx_preview_tests` built in
-  `/Volumes/KINGSTON/AIVERSE-builds/spectrafx-volumetric-scene`.
+  `$BUILD_VOLUME/AIVERSE-builds/spectrafx-volumetric-scene`.
 - CTest PASS (5/5): `spectrafx_metal_volumetric_scene`, `vfx_graph_assets`,
   `vfx_graph_runtime`, `studio_spectrafx_preview`, `studio_spectrafx_fire_smoke`.
 - The latter rendered a real Metal frame at 512²; a second native capture at

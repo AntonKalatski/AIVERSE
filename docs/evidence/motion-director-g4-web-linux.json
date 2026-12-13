@@ -1,0 +1,11 @@
+{
+  "sha": "ff8bf47090640ab688432f59e6ee86209cefe1fe",
+  "argv": [
+    "bash",
+    "-c",
+    "cd apps/studio-web && npm run typecheck && npm run build >/dev/null && npm run test:web 2>&1 | grep -E \"^# (pass|fail)\" && cd ../.. && python3 tools/agents/check_feature.py docs/features/motion-director.json && python3 tools/layers/check_layers.py | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/motion-director-g4-web-linux.log.txt",
+  "sha256": "49fd72e14e0f58e2655d3117f4019176035e0bef526398c6185b6a8a3539b15a"
+}

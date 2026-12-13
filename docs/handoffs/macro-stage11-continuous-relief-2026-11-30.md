@@ -58,10 +58,10 @@ no real capture or devlog publication. Existing feature roadmap remained
 in-progress; its Stage 11 note and manifest were updated after code rather
 than in a separate pre-implementation commit. Do not mark the feature ready.
 
-Focused local verification for the existing compatible KINGSTON build:
+Focused local verification for the existing compatible BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_scene_tests aiverse_macro_analytic_tests aiverse_macro_appearance_shaders_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(scene|analytic|appearance_shaders)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_scene_tests aiverse_macro_analytic_tests aiverse_macro_appearance_shaders_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(scene|analytic|appearance_shaders)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

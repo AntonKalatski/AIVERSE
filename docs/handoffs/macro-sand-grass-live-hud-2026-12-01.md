@@ -46,14 +46,14 @@ may be unsupported or delayed on a device.
 ## Mac
 
     cd "$HOME"
-    K="/Volumes/KINGSTON"
-    [ -d "$K" ] || K="/Volumes/KINGSTON 1"
+    K="$BUILD_VOLUME"
+    [ -d "$K" ] || K="$BUILD_VOLUME"
     cd "$K/AIVERSE-macro-sand-grass"
     git fetch origin demo/macro-sand-grass-20261201
     git checkout --detach FETCH_HEAD
     bash demos/macro-sand-grass/run.command review
 
-F2 toggle. Review exit report at KINGSTON/AIVERSE-builds/macro-sand-grass/review.json.
+F2 toggle. Review exit report at $BUILD_VOLUME/AIVERSE-builds/macro-sand-grass/review.json.
 For source CPU target when tests enabled:
     cmake --build <build> --target aiverse_macro_frustum_estimate_tests
     ctest --test-dir <build> -R '^macro_frustum_estimate$' --output-on-failure

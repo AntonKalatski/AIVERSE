@@ -34,9 +34,9 @@ passing result. The initial sandbox git add/commit could not write index.lock;
 the authorized retry succeeded. No build has run on the internal drive.
 
 All builds, intermediates, compiler caches, temporary compiler files and
-logs MUST be under `/Volumes/KINGSTON/AIVERSE-builds/lens-completion` per
+logs MUST be under `$BUILD_VOLUME/AIVERSE-builds/lens-completion` per
 current user instruction. Directory exists; disk had about 746 GiB free.
-Source worktree: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/lens-completion`.
+Source worktree: `$HOME/Projects/AIVERSE/.worktrees/lens-completion`.
 
 ## Remaining work
 
@@ -48,5 +48,5 @@ adversarial tests must validate private frame ownership, missing shader tiers,
 late source mutations and resized Fog before release. No merge/push performed.
 
 Next: audit remaining frame owners and topology allocation budgets, then run
-native validation on KINGSTON and repair actual failures. Do not claim GPU
+native validation on BUILD_VOLUME and repair actual failures. Do not claim GPU
 parity or frame-time improvement from source or fake-RHI counters.

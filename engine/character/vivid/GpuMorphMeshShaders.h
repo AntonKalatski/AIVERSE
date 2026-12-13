@@ -2,9 +2,10 @@
 // No skinning occurs here: MotionWeave owns the bone pose; Renderer3D uses
 // its existing skinned shader path AFTER morph deformation.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::vivid {
 
-inline constexpr const char* kVividMeshStreamMSL = R"MSL(
+inline constexpr const char* kVividMeshStreamMSL = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Params {uint vertexCount; uint reserved0; uint reserved1; uint reserved2;};
@@ -31,7 +32,7 @@ kernel void cs_main(device const uint* original [[buffer(0)]],
     result[base+9u] = as_type<uint>(tangent.y);
     result[base+10u] = as_type<uint>(tangent.z);
 }
-)MSL";
+)MSL");
 
 inline constexpr const char* kVividMeshStreamGLSL = R"GLSL(#version 430
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;

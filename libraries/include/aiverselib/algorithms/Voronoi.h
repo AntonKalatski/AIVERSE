@@ -2,6 +2,10 @@
 #include "GeometryClip.h"
 #include <map>
 namespace aiverse::lib::algorithms {
+// GPU-TWIN: exempt — double-precision planar API with no engine callers; GPUs have no portable double. GPU work
+// uses SPATIUM's exact integer Delaunay/Voronoi (engine/spatial/Delaunay2.h, GPU twin GpuDelaunay2.h; JumpFlood.h
+// for float sites on a grid). Switching these functions onto Delaunay2 would quantize the sites and change results
+// (docs/compute-gpu.md "Planar Voronoi and Delaunay").
 struct VoronoiBounds {Point2d min,max;};
 inline std::optional<std::vector<std::vector<Point2d>>> voronoiCells(std::span<const Point2d> sites,VoronoiBounds b){
     if(sites.size()>2048||!finitePoint(b.min)||!finitePoint(b.max)||b.min.x>=b.max.x||b.min.y>=b.max.y)return {};

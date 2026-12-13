@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "id": "web-shader-warmup-option",
+  "owner": "build",
+  "changed_paths": [
+    "apps/client/ClientLoading.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClient.cpp",
+    "apps/client/main.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "tools/aiversebuild/main.cpp",
+    "tools/aiversebuild/WebShaderWarmup.h",
+    "platform/cmake/WebShaderWarmup.cmake",
+    "CMakeLists.txt",
+    "tests/build/web-shader-warmup/settings.cpp",
+    ".github/workflows/web-shader-warmup-contract.yml",
+    "aiverse-release-build",
+    "docs/startup-loading.md",
+    "docs/agent-handoffs/web-shader-warmup-option-initial.md",
+    "skills/workflow/aiverse-release-build/SKILL.md",
+    "docs/devlog/systems.json",
+    "docs/agent-handoffs/web-shader-warmup-default-after-first-frame.md",
+    "docs/agent-handoffs/web-shader-warmup-default-all.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Build option packaging.targets.web.shaderWarmup (all|visible|after-first-frame): aiversebuild --shader-warmup / MCP build_start shaderWarmup -> CMake AIVERSE_WEB_SHADER_WARMUP -> ClientLoading.cpp. On sliced web loading (no KHR_parallel_shader_compile) types outside the chosen set are queued and linked after the first map frame, one program per frame (GameClient::framePostLoadWarm). Client --shader-warmup / URL ?shader-warmup= overrides at run time. Default all (kWebShaderWarmupDefault, CMake cache default, ClientLoading fallback define 0); after-first-frame was the default briefly and was returned to all after Nord 2 measurements (#427).",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md",
+        "docs/agent-handoffs/web-shader-warmup-default-after-first-frame.md",
+        "docs/agent-handoffs/web-shader-warmup-default-all.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses the existing loading link budget (beginLoadingShaderWarmup) and Renderer3D model pipeline jobs; no new renderer path. Default all keeps the previous behaviour; after-first-frame is a project setting.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiversebuild --shader-warmup; tools/aiversebuild/WebShaderWarmup.h; CMake AIVERSE_WEB_SHADER_WARMUP.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/workflow/aiverse-release-build step 3d asks the question and passes build_start {shaderWarmup}.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "build_start gains shaderWarmup (enum all, visible, after-first-frame; default all).",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "game.json packaging.targets.web.shaderWarmup.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Targets #427 (Nord 2: ~3 s of blocking model links before the first frame). Device timing not measured here.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Web only; native and browsers with KHR_parallel_shader_compile ignore it.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/build/web-shader-warmup/settings.cpp (JSON setting, override, invalid values) passes; workflow web-shader-warmup-contract. Web build and Chromium smoke without KHR_parallel_shader_compile per mode: see handoff. settings.cpp expects the all default.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md",
+        "docs/agent-handoffs/web-shader-warmup-default-after-first-frame.md",
+        "docs/agent-handoffs/web-shader-warmup-default-all.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/startup-loading.md Web shader warmup.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-release-build"
+    ],
+    "mcp_tools": [
+      "build_start"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

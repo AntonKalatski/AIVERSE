@@ -4,8 +4,8 @@
 == build
 == open
 == done: build/mac/apps/studio-native/AiverseStudioHTML5.app
-open </Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/launcher-check.vO2zZS/work/My project>
-cmake <-DAIVERSE_STUDIO_WEB_DIST=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/launcher-check.vO2zZS/repo/apps/studio-web/dist>
+open <$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/launcher-check.vO2zZS/work/My project>
+cmake <-DAIVERSE_STUDIO_WEB_DIST=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/launcher-check.vO2zZS/repo/apps/studio-web/dist>
 == Fri Nov 27 04:47:40 MSK 2026
 == web
 == configure

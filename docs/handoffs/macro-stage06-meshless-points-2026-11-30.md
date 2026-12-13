@@ -36,10 +36,10 @@ Implementation:
   status must be checked independently and is not certified by this handoff.
 
 Verification: NOT RUN. No full checkout, no real Metal/Vulkan frame.
-On a compatible configured KINGSTON build:
+On a compatible configured BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests aiverse_macro_scene_tests aiverse_macro_virtual_points_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(reference|material|scene|virtual_points)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_tests aiverse_macro_material_tests aiverse_macro_scene_tests aiverse_macro_virtual_points_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(reference|material|scene|virtual_points)$' --output-on-failure
 ```
 Run the skill catalog/feature checks after finishing remaining feature work.
 Limitations: reference shape is an ellipsoid; no real microcracks/crystal

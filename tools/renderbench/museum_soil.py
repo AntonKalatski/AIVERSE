@@ -12,6 +12,12 @@ from macro_vegetation_profiles import SOIL_RELIEF, soil_profile
 from museum_showcase import Scene
 from soil_surface import soil_surface
 
+SOIL_TEXTURE_SIZE = 256
+# Relief tiles (crumb geometry) around the eye: (2*RELIEF_HALF+1)^2 cells of 4 cm. Crumbs are full in the
+# inner (2*RELIEF_HALF-1)^2 cells and fade out across the outer ring, so the group meets the smoother
+# transition ring without a line.
+RELIEF_HALF = 1
+
 
 def bake(out):
     tile = .040
@@ -119,6 +125,10 @@ def bake(out):
         name = "soil_" + key + ".png"
         if values.ndim == 2:
             values = np.repeat(values[..., None], 3, axis=2)
+        # Shipped soil maps are 256 x 256: MACRO grains and the relief mesh carry the finer detail.
+        while values.shape[0] > SOIL_TEXTURE_SIZE:
+            n = values.shape[0] // 2
+            values = values.reshape(n, 2, n, 2, values.shape[2]).mean((1, 3))
         Image.fromarray(np.uint8(np.clip(values, 0, 1)*255 + .5)).save(out / name)
         return scene.tex(name)
 
@@ -141,14 +151,15 @@ def bake(out):
     profile["grain"].update(layoutVersion=10, cellMetres=.00012, minDiameter=.000075,
                             maxDiameter=.000218, maxHeight=.000055, minAspect=.61,
                             microShadowStrength=.68)
-    profile["appearance"].update(grainMix=.86, grainTint=.46)
+    # Darker, browner soil: less of the pale grain pigment over the dark chart, half albedo.
+    profile["appearance"].update(grainMix=.5, grainTint=.2)
     profile["appearance"].update(roughnessVariation=.015, dielectricIor=1.17, diffuseCoupling=.15)
     # Avoid applying the mesh slope twice. Leave only the residual between
     # the substrate and the 512-wide chart in tangent space.
     chart = (2*bounded-1)*SOIL_RELIEF
     normals = normal_map(.78*(chart-resample(resample(chart,129),512)), (tile,tile))
     orm = box(np.stack((occlusion, rough, np.zeros_like(rough)), axis=-1))
-    pbr = dict(baseColorTexture=texture("albedo", albedo), metallicFactor=0,
+    pbr = dict(baseColorTexture=texture("albedo", albedo), baseColorFactor=[.5, .5, .5, 1], metallicFactor=0,
                metallicRoughnessTexture=texture("orm", orm), roughnessFactor=1)
     scene.materials.append(dict(name="Planter soil relief", pbrMetallicRoughness=pbr,
                                 occlusionTexture=pbr["metallicRoughnessTexture"],
@@ -157,6 +168,7 @@ def bake(out):
     # Both LODs meet on the same piecewise linear boundary. Preserve the
     # height of the bed there instead of sinking each tile into the disc.
     intervals = 32
+    RELIEF_TILES = [(x, z) for x in range(-RELIEF_HALF, RELIEF_HALF+1) for z in range(-RELIEF_HALF, RELIEF_HALF+1)]
     coarse = resample(h, intervals+1).copy()
     coarse[:, 0] = coarse[:, -1] = .5*(coarse[:, 0] + coarse[:, -1])
     coarse[0] = coarse[-1] = .5*(coarse[0] + coarse[-1])
@@ -185,10 +197,20 @@ def bake(out):
                   n=normals.reshape(-1,3), uv=np.stack((u,v),-1).reshape(-1,2),
                   i=indices.ravel().tolist())
         if name == "soil-relief":
-            add_crumbs(mesh, y)
+            # One mesh per tile of the relief group: the crumbs flatten and thin out across the
+            # outer ring of tiles, so the group meets the smooth transition ring without a visible line.
+            # The centre tile (mesh 0) keeps every crumb; the same rng state gives every tile the same
+            # crumb layout.
+            state = rng.bit_generator.state
+            for tx, tz in RELIEF_TILES:
+                rng.bit_generator.state = state
+                variant = copy.deepcopy(mesh)
+                add_crumbs(variant, y, (tx, tz))
+                scene.add(name if (tx, tz) == (0, 0) else f"{name}-{tx}-{tz}", variant, 0)
+            return
         scene.add(name, mesh, 0)
 
-    def add_crumbs(mesh, bed):
+    def add_crumbs(mesh, bed, offset=(0, 0)):
         # Spend the difference between the 193 and 129 grids on irregular
         # shoulders and crowns. Sample the actual supporting triangle at
         # every rim vertex, including on slopes. No separate draw per chip.
@@ -204,6 +226,15 @@ def bake(out):
         offsets = np.concatenate((ring,ring*rng.uniform(.52,.84,(count,5,1)),
                                   rng.uniform(-.15,.15,(count,1,2))),1)
         uv = centres[:,None,:] + offsets*radius[:,:,None]/tile
+        # Distance of each crumb to the outer edge of the relief group, in tiles: full crumbs inside the
+        # centre tile, none at the edge. Faded crumbs shrink and flatten; the faintest are dropped.
+        edge = RELIEF_HALF + .5 - np.max(np.abs(centres - .5 + np.asarray(offset, float)), axis=1)
+        fade = np.clip(edge, 0., 1.)
+        fade = fade*fade*(3 - 2*fade)
+        keep = fade > .04
+        centres, fade = centres[keep], fade[keep]
+        radius = radius[keep]*(.45 + .55*fade[:,None])
+        uv = centres[:,None,:] + (uv[keep] - centres[:,None,:])*(.45 + .55*fade[:,None,None])
         grid = uv*(len(bed)-1)
         ix,iz = grid.astype(int).transpose(2,0,1)
         fx,fz = grid.transpose(2,0,1) - (ix,iz)
@@ -211,6 +242,8 @@ def bake(out):
                   + bed[iz,ix+1]*np.maximum(fx-fz,0) + bed[iz+1,ix]*np.maximum(fz-fx,0))
         lift = np.column_stack((np.full((count,5),-.36),rng.uniform(.21,.43,(count,5)),
                                 rng.uniform(.39,.56,count)))
+        lift = lift[keep]*fade[:,None]
+        count = int(keep.sum())
         px,pz = ((uv-.5)*tile).transpose(2,0,1)
         pos = np.stack((px,ground+lift*radius,pz),2).reshape(-1,3)
         a = np.arange(5)
@@ -246,11 +279,11 @@ def bake(out):
     middle["normalTexture"] = texture("transition_normal", normal_map(
         (2*bounded-1)*SOIL_RELIEF, (tile,tile)))
     scene.materials.append(middle)
-    half = 11*intervals//2
+    half = (2*RELIEF_HALF+9)*intervals//2
     z,x = np.mgrid[-half:half+1,-half:half+1]
     u,v = x/intervals, z/intervals
     distance = np.hypot(u,v)
-    a = np.clip((distance-2.15)/3.25, 0., 1.)
+    a = np.clip((distance-(RELIEF_HALF+1.15))/3.25, 0., 1.)
     weight = 1.-a*a*(3.-2.*a)
     level = coarse[(z+intervals//2)%intervals,(x+intervals//2)%intervals]
     y = (.00056 + 1.17*level)*weight - .00008
@@ -258,7 +291,8 @@ def bake(out):
     n = np.stack((-dx,np.ones_like(y),-dz),-1)
     side = 2*half+1
     cells = np.arange(side*side).reshape(side,side)[:-1,:-1]
-    keep = (np.maximum(abs(x[:-1,:-1]+.5),abs(z[:-1,:-1]+.5))>1.5*intervals) & (distance[:-1,:-1]<5.46)
+    keep = ((np.maximum(abs(x[:-1,:-1]+.5),abs(z[:-1,:-1]+.5))>(RELIEF_HALF+.5)*intervals)
+            & (distance[:-1,:-1]<RELIEF_HALF+4.46))
     i = cells[keep]
     idx = np.stack((i,i+side,i+side+1,i,i+side+1,i+1),-1)
     scene.add("soil-transition", SimpleNamespace(p=np.stack((u*tile,y,v*tile),-1).reshape(-1,3),
@@ -267,9 +301,21 @@ def bake(out):
     path = out / "soil-relief.gltf"
     scene.write(path)
     doc = json.loads(path.read_bytes())
-    doc["meshes"][0]["extras"] = {"aiverseLods": [{"mesh": 2, "maxPixels": 440}, {"mesh": 1, "maxPixels": 105}]}
-    doc["nodes"] = [dict(mesh=0, name=f"soil-{x}-{z}", translation=[x*tile,0,z*tile])
-                    for x in range(-1,2) for z in range(-1,2)] + [doc["nodes"][3]]
+    # Keep the centre relief tile as mesh 0 and the shared LODs (distance, middle, transition) as 1..3,
+    # then the eight faded relief tiles; each relief tile switches to the same shared LODs.
+    names = [m.get("name") for m in doc["meshes"]]
+    order = [names.index(n) for n in ("soil-relief", "soil-distance", "soil-middle", "soil-transition")]
+    order += [names.index(f"soil-relief-{x}-{z}") for x, z in RELIEF_TILES if (x, z) != (0, 0)]
+    transition = next(n for n in doc["nodes"] if n.get("mesh") == order[3])
+    transition["mesh"] = 3
+    doc["meshes"] = [doc["meshes"][i] for i in order]
+    for m in doc["meshes"][:1] + doc["meshes"][4:]:
+        m["extras"] = {"aiverseLods": [{"mesh": 2, "maxPixels": 440}, {"mesh": 1, "maxPixels": 105}]}
+    neighbours = [t for t in RELIEF_TILES if t != (0, 0)]
+    def tile_mesh(x, z):
+        return 0 if (x, z) == (0, 0) else 4 + neighbours.index((x, z))
+    doc["nodes"] = [dict(mesh=tile_mesh(x, z), name=f"soil-{x}-{z}", translation=[x*tile,0,z*tile])
+                    for x, z in RELIEF_TILES] + [transition]
     doc["scenes"][0]["nodes"] = list(range(len(doc["nodes"])))
     path.write_text(json.dumps(doc))
 

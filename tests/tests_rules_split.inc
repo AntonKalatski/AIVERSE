@@ -188,6 +188,13 @@ TEST(rules_split_editor_saves_back) {
     const bool lastInMore = Json::parse(d.get("rules/more/units.json"))["types"].has(lastType);
     CHECK(Json::parse(d.get(lastInMore ? "rules/more/units.json" : "rules/types.json"))["types"].has("scout"));
     CHECK(!Json::parse(d.get("rules.json")).has("types") && Json::parse(d.get("rules.json")).has("include"));
+    // a module block sent as a JSON string (agents do this) is refused and rolled back, not stored as a silently ignored string
+    const std::string rootBeforeBlock = d.get("rules.json");
+    p.set("path", Json::string("encounters"));
+    p.set("value", Json::string(R"({"bosses": {}})"));
+    Json bad = ws.call("rules_set", p);
+    CHECK(bad.has("error") && bad.getStr("error").find("encounters: expected an object") != std::string::npos);
+    CHECK(!ws.project.rulesJson.has("encounters") && d.get("rules.json") == rootBeforeBlock);
     // rules_get shows the files; a game file write to a rules part is refused
     Json g = ws.call("rules_get", Json::parse(R"({"path": "resources"})"));
     CHECK(g["files"].size() == 3);
@@ -198,6 +205,35 @@ TEST(rules_split_editor_saves_back) {
     ws2.engineDir = AIVERSE_SOURCE_DIR;
     CHECK(ws2.openGame(d.root.string(), &err) && ws2.project.rules.findType("scout") >= 0 &&
           ws2.project.rules.types.size() == ws.project.rules.types.size());
+}
+
+TEST(rules_edit_reports_load_error_not_unread_keys) {
+    // the open map places a type the rules lack (a rework in progress): the full load stops there, and a rules edit
+    // reports that cause instead of listing every block after it as "the loader never reads it"
+    using namespace rules_split;
+    Dir d("loaderr");
+    for (auto& e : fs::recursive_directory_iterator(kSkirmish)) {
+        const fs::path rel = fs::relative(e.path(), kSkirmish);
+        if (e.is_directory()) fs::create_directories(d.root / rel);
+        else fs::copy_file(e.path(), d.root / rel, fs::copy_options::overwrite_existing);
+    }
+    Json m = Json::parseFile(d.path("maps/valley.json"));
+    m.member("entities").push(Json::parse(R"({"type": "ghost", "owner": 1, "pos": [3, 3]})"));
+    d.put("maps/valley.json", m.dump());
+    editor::Workspace ws;
+    ws.engineDir = AIVERSE_SOURCE_DIR;
+    std::string err;
+    CHECK(ws.openGame(d.root.string(), &err));
+    CHECK(!ws.call("map_open", Json::parse(R"({"file": "maps/valley.json"})")).has("error"));
+    Json r = ws.call("rules_set", Json::parse(R"({"path": "supplyCap", "value": 150})"));
+    CHECK(!r.has("error") && r.getStr("loadError").find("ghost") != std::string::npos && !r.has("unknownKeys"));
+    Json v = ws.call("map_validate", Json::object());
+    bool named = false, unread = false;
+    for (auto& i : v["issues"].items()) {
+        named = named || i.getStr("text").find("ghost") != std::string::npos;
+        unread = unread || i.getStr("text").find("never reads") != std::string::npos;
+    }
+    CHECK(named && !unread);
 }
 
 TEST(rules_prune_drops_engine_defaults) {

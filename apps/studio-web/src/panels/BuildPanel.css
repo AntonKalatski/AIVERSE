@@ -61,3 +61,53 @@
 .build__window-preview{margin:0;color:var(--au-text-muted);font-size:var(--au-font-xs)}
 .build__window-preview svg{display:block;width:min(192px,100%);border:1px solid var(--au-line)}
 .build__game-window[open]{grid-column:1/-1;max-height:min(52vh,440px)}
+
+/* Protection card (BuildProtection.tsx): full row when open, like the game window card. */
+.build__protection summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
+.build__protection summary .au-badge{margin-left:auto}
+.build__protection{container-type:inline-size}
+.build__protection[open]{grid-column:1/-1;max-height:min(75vh,720px)}
+.build__protection-form{border:0;margin:8px 0 0;padding:0;display:grid;gap:var(--au-space-2);min-width:0}
+.build__protection-form>.au-row{flex-wrap:wrap}
+.build__protection-about{display:grid;grid-template-columns:minmax(4.5em,max-content) minmax(0,1fr);gap:4px var(--au-space-2);margin:0;font-size:var(--au-font-sm)}
+.build__protection-about dt{color:var(--au-text-faint)}
+.build__protection-about dd{margin:0;color:var(--au-text);overflow-wrap:anywhere}
+.build__protection .build__note{overflow-wrap:anywhere}
+@container (max-width:360px){.build__protection-about{grid-template-columns:minmax(0,1fr)}.build__protection-about dd{margin-bottom:4px}}
+.build__cloud summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
+.build__cloud summary .au-badge,.build__cloud summary .au-loader{margin-left:auto}
+.build__cloud[open]{grid-column:1/-1;max-height:none;display:grid;gap:var(--au-space-2);align-content:start}
+.build__cloud .build__note{overflow-wrap:anywhere;margin:0}
+.build__cloud a{color:var(--au-accent)}
+.build__cloud-steps,.build__cloud-signing,.build__cloud-jobs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.build__cloud-steps li,.build__cloud-signing li,.build__cloud-jobs li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:var(--au-font-sm);color:var(--au-text-muted)}
+.build__cloud-steps li.is-current{color:var(--au-text)}
+.build__cloud-steps li.is-done,.build__cloud-signing li.is-done{color:var(--au-text-faint)}
+.build__cloud-steps li>span{flex:1 1 220px;min-width:0}
+.build__cloud-steps .au-row{flex-wrap:wrap;flex:1 1 100%}
+.build__cloud-dot{width:13px;height:13px;border-radius:50%;border:1px solid var(--au-line-strong);flex:none}
+.build__cloud-platforms{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px var(--au-space-3)}
+.build__cloud-signing li>span{flex:1 1 200px;min-width:0}
+.build__cloud-form{border:1px solid var(--au-line);border-radius:var(--au-radius-md);margin:0;padding:var(--au-space-2);display:grid;gap:var(--au-space-2);min-width:0}
+.build__cloud-run{display:grid;gap:var(--au-space-2);border-top:1px solid var(--au-line);padding-top:var(--au-space-2)}
+.build__cloud-runhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--au-space-2)}
+.build__cloud-runhead .au-select{max-width:260px}
+.build__cloud-link{display:inline-flex;align-items:center;gap:3px;margin-left:auto;font-size:var(--au-font-sm)}
+.build__cloud-jobs li b{min-width:5.5em}
+.build__cloud-jobs progress{width:90px}
+.build__cloud-jobs small{color:var(--au-text-faint)}
+.build__cloud-jobs .build__cloud-warn{flex-basis:100%;padding-left:19px;color:var(--au-warning)}
+.build__cloud-jobs .build__cloud-err{flex-basis:100%;padding-left:19px;color:var(--au-danger)}
+.build__cloud-jobs li.is-success>svg{color:var(--au-success)}
+.build__cloud-jobs li.is-failure>svg{color:var(--au-danger)}
+
+/* MARKUP in Release: a development back door, shown in red (docs/markup.md "MARKUP in a Release build"). */
+.build__markup .build__danger-icon { color: var(--au-danger, #e5484d); flex: none; }
+.build__markup.is-danger { border-color: var(--au-danger, #e5484d); }
+.build__danger-row { align-items: center; gap: 6px; }
+.build__danger-list { margin: 4px 0 0; padding-left: 18px; }
+.build__danger-list li + li { margin-top: 4px; }
+.build__markup summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
+.build__markup summary .au-badge{margin-left:auto}
+.build__markup[open]{grid-column:1/-1;max-height:none}
+.build__markup .build__note{overflow-wrap:anywhere}

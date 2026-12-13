@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfTraceSurfacePipeline.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) SdfLightingEvidence {
@@ -29,7 +30,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+sdfLightingResolveBody+"}";
 }
 inline std::string sdfLightingResolveMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -38,7 +39,7 @@ struct Hit{float4 distanceValue;uint4 status;};
 struct Evidence{float4 distanceNormal;uint4 validity;};
 kernel void resolveLighting(const device Hit* hits [[buffer(0)]],device Evidence* evidence [[buffer(1)]],constant uint4& params [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=params.x;
-)S")+sdfLightingResolveBody+"}";
+)S"))+sdfLightingResolveBody+"}";
 }
 // Only consume completed refined hits. Unknown evidence must fall back,
 // never imply visibility. Bracket evidence is usable for binary occlusion,

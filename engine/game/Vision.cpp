@@ -17,6 +17,7 @@
 // The cache is tied to a GameState by a token: a snapshot restore, a loaded save or another simulation starts it
 // over (full rebuild), so rollback / load can never see stale entries.
 #include "Internal.h"
+#include "VisionLos.h"
 #include "engine/core/FixedMath.h"
 #include <algorithm>
 #include <atomic>
@@ -43,7 +44,7 @@ struct VisionCache {
     std::vector<int32_t> touch;                                    // cells to re-evaluate this pass
     // planets
     std::vector<Fixed> blockers, ground, groundSq;   // ground: radius of terrain + blocker (+1 raw), 0 = not yet
-    std::vector<std::vector<int64_t>> warp;            // per body: CubeSphere cell-edge table (raw)
+    std::vector<std::vector<int64_t>> warp;            // per body: spatial::CubeSphere cell-edge table (raw)
     std::vector<std::vector<Fixed>> stepFrac;          // per step count: Fixed::fromRatio(st, steps)
     std::vector<Vec3> center;
     std::vector<uint8_t> centerOk;
@@ -109,9 +110,9 @@ inline bool sqrtGreater(Fixed L, Fixed s) {
     const int64_t s1 = s.raw + 1;
     return (L.raw << Fixed::kFracBits) >= s1 * s1;
 }
-// CubeSphere::cellFromDir(d) as (face, x, y), exact: same face choice and division, the binary search over the
+// spatial::CubeSphere::cellFromDir(d) as (face, x, y), exact: same face choice and division, the binary search over the
 // cell-edge table replaced by a walk from a hint (the previous sample's cell on the same face).
-inline Fixed dotFace(Vec3 a, IVec3 b) {
+inline Fixed dotFace(Vec3 a, spatial::IVec3 b) {
     Fixed r{};
     if (b.x) r += b.x > 0 ? a.x : -a.x;
     if (b.y) r += b.y > 0 ? a.y : -a.y;
@@ -126,7 +127,7 @@ inline void cellOfDir(const std::vector<int64_t>& wp, int n, Vec3 d, DirCell& io
     if (ax >= ay && ax >= az) face = d.x.raw >= 0 ? 0 : 1;
     else if (ay >= az) face = d.y.raw >= 0 ? 2 : 3;
     else face = d.z.raw >= 0 ? 4 : 5;
-    const SphereFace& f = kSphereFaces[face];
+    const spatial::SphereFace& f = spatial::kSphereFaces[face];
     const Fixed dn = dotFace(d, f.n);
     auto cellOf = [&](Fixed du, int hint) {   // max i in [0, n-1] with warp[i] <= clamp(du / dn) (0 if none)
         int i = std::clamp(hint, 0, n - 1);
@@ -363,14 +364,8 @@ void GameCore::visionFlatFast(Simulation& sim) {
                         for (int x = std::max(0, cx - r); x <= std::min(W - 1, cx + r); ++x) {
                             int dx = x - cx, dy = y - cy;
                             if (dx * dx + dy * dy * e2 > r * r) continue;
-                            const int k = std::max(std::abs(dx), std::abs(dy));
                             const int64_t tgt = base[size_t(y * W + x)] + targetUp;
-                            bool visible = true;
-                            for (int st = 1; st < k && visible; ++st) {
-                                int sx = cx + (dx * st * 2 + (dx >= 0 ? k : -k)) / (2 * k), sy = cy + (dy * st * 2 + (dy >= 0 ? k : -k)) / (2 * k);
-                                if (occ[size_t(sy * W + sx)] * k > eye * (k - st) + tgt * st) visible = false;
-                            }
-                            if (visible) en.cells.push_back(y * W + x);
+                            if (visionFlatLineOfSight(occ.data(), W, cx, cy, x, y, eye, tgt)) en.cells.push_back(y * W + x);
                         }
                 }
             } else {
@@ -453,7 +448,7 @@ void GameCore::visionSphereFast(Simulation& sim) {
         vc.center.assign(n, Vec3{}); vc.centerOk.assign(n, 0);
         vc.warp.resize(S.bodies.size());
         for (size_t b = 0; b < S.bodies.size(); ++b) {
-            const CubeSphere& cb = S.cubeOf(int(b));
+            const spatial::CubeSphere& cb = S.cubeOf(int(b));
             vc.warp[b].resize(size_t(cb.faceSize()) + 1);
             for (int i = 0; i <= cb.faceSize(); ++i) vc.warp[b][size_t(i)] = cb.edgeWarp(i).raw;
         }
@@ -509,10 +504,10 @@ void GameCore::visionSphereFast(Simulation& sim) {
         const Vec3 o3 = Surface::anchor(body);
         const Vec3 eye = air || t.seesOver ? tr.pos : S.project(tr.pos, rules_.terrain.eyeHeight + t.eyeHeight);
         const Fixed R = S.bodies[size_t(body)].radius;
-        const CubeSphere& cube = S.cubeOf(body);
+        const spatial::CubeSphere& cube = S.cubeOf(body);
         cells.clear();
         const int M = cube.faceSize();
-        if (k >= M) { for (int i = 0; i < 6 * M * M; ++i) { const SphereCell sc = cube.cell(i); cells.push_back(S.gridCell(body, sc.face, sc.x, sc.y)); } }
+        if (k >= M) { for (int i = 0; i < 6 * M * M; ++i) { const spatial::SphereCell sc = cube.cell(i); cells.push_back(S.gridCell(body, sc.face, sc.x, sc.y)); } }
         else {
             int cb, cf, cx, cy;
             if (S.cellFace(c, cb, cf, cx, cy) && cx - k >= 0 && cy - k >= 0 && cx + k < M && cy + k < M) {
@@ -658,14 +653,8 @@ void GameCore::visionFlatRef(Simulation& sim) {
                     int dx = x - cx, dy = y - cy;
                     if (dx * dx + dy * dy * e2 > r * r) continue;
                     // march the cells between eye and target: hidden if ground or a blocker rises above the sight line
-                    const int k = std::max(std::abs(dx), std::abs(dy));
                     const int64_t tgt = base[size_t(y * W + x)] + targetUp;
-                    bool visible = true;
-                    for (int st = 1; st < k && visible; ++st) {
-                        int sx = cx + (dx * st * 2 + (dx >= 0 ? k : -k)) / (2 * k), sy = cy + (dy * st * 2 + (dy >= 0 ? k : -k)) / (2 * k);
-                        if (occ[size_t(sy * W + sx)] * k > eye * (k - st) + tgt * st) visible = false;
-                    }
-                    if (visible) see(o.player, size_t(y * W + x));
+                    if (visionFlatLineOfSight(occ.data(), W, cx, cy, x, y, eye, tgt)) see(o.player, size_t(y * W + x));
                 }
             return;
         }
@@ -746,7 +735,7 @@ void GameCore::visionSphereRef(Simulation& sim) {
         const Fixed R = S.bodies[size_t(body)].radius;
         cells.clear();
         const int M = S.cubeOf(body).faceSize();
-        if (k >= M) { for (int i = 0; i < 6 * M * M; ++i) { const SphereCell sc = S.cubeOf(body).cell(i); cells.push_back(S.gridCell(body, sc.face, sc.x, sc.y)); } }
+        if (k >= M) { for (int i = 0; i < 6 * M * M; ++i) { const spatial::SphereCell sc = S.cubeOf(body).cell(i); cells.push_back(S.gridCell(body, sc.face, sc.x, sc.y)); } }
         else
             for (int dy = -k; dy <= k; ++dy)
                 for (int dx = -k; dx <= k; ++dx) {
@@ -770,7 +759,7 @@ void GameCore::visionSphereRef(Simulation& sim) {
                 for (int st = 1; st < steps && visible; ++st) {
                     const Vec3 p = eye + (tgt - eye) * Fixed::fromRatio(st, steps);
                     const Vec3 l = p - o3;
-                    const SphereCell sc = S.cubeOf(body).cell(S.cubeOf(body).cellFromDir(l));
+                    const spatial::SphereCell sc = S.cubeOf(body).cell(S.cubeOf(body).cellFromDir(l));
                     const int gc = S.gridCell(body, sc.face, sc.x, sc.y);
                     Fixed& gr = ground[size_t(gc)];
                     if (gr.raw == 0) gr = R + occHeight(gc) + Fixed::fromRaw(1);

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiSampleDispatch.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) DdgiGBufferUniforms {
@@ -11,7 +12,7 @@ struct alignas(16) DdgiGBufferUniforms {
 };
 static_assert(sizeof(DdgiGBufferUniforms)==176);
 inline std::string ddgiGBufferSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V2 float2
@@ -26,7 +27,7 @@ struct U {float4 inv[4],grid[3],eye,depthParams;uint4 extent,revision;};
 kernel void ddgiGBuffer(texture2d<float,access::read> depth [[texture(4)]],
  texture2d<float,access::read> surface [[texture(5)]],device Query* queries [[buffer(0)]],
  constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V2 vec2
 #define V3 vec3
 #define V4 vec4

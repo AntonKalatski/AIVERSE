@@ -1,5 +1,5 @@
 {
-  "fixture": "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/material-load-7v2ail_m",
+  "fixture": "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/material-load-7v2ail_m",
   "rate_per_emitter": 256,
   "life": 2,
   "emitters": 2,

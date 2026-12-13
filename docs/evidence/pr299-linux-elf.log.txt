@@ -1,16 +1,16 @@
 0.14.1
 Linux aarch64, Clang via Zig, X11 and Khronos headers. Relocatable link, no GPU execution.
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/elf299/aarch64-rt_deform_visibility_vulkan.o.linked: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
+$BUILD_VOLUME/AIVERSE-builds/aiv292/elf299/aarch64-rt_deform_visibility_vulkan.o.linked: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
 0000000000002330 T aiverseMain(int, char**)
 0000000000001f98 T main
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/elf299/aarch64-vulkan_vertex_override.o.linked: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
+$BUILD_VOLUME/AIVERSE-builds/aiv292/elf299/aarch64-vulkan_vertex_override.o.linked: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
 0000000000002330 T aiverseMain(int, char**)
 0000000000001f98 T main
 Linux x86_64, Clang via Zig, X11 and Khronos headers. Relocatable link, no GPU execution.
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/elf299/x86_64-rt_deform_visibility_vulkan.o.linked: ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
+$BUILD_VOLUME/AIVERSE-builds/aiv292/elf299/x86_64-rt_deform_visibility_vulkan.o.linked: ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
 00000000000029e0 T aiverseMain(int, char**)
 0000000000002590 T main
-/Volumes/KINGSTON/AIVERSE-builds/aiv292/elf299/x86_64-vulkan_vertex_override.o.linked: ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
+$BUILD_VOLUME/AIVERSE-builds/aiv292/elf299/x86_64-vulkan_vertex_override.o.linked: ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
 00000000000029e0 T aiverseMain(int, char**)
 0000000000002590 T main
 CTest registration only local terraweave_vulkan_forest []

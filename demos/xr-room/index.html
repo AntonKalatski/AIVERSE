@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIVERSE · XR room</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101216;color:#eef1f5;display:grid;place-items:center;min-height:100svh;font:16px/1.4 system-ui,sans-serif}
+main{width:min(96vw,960px);padding:24px 0}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font:600 12px monospace;letter-spacing:.12em;color:#9cc6f0}
+h1{font-size:clamp(22px,5vw,32px);letter-spacing:-.04em;margin:12px 0 20px}
+section{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#1a1d24}
+canvas{display:block;width:100%;height:100%}
+nav{margin:16px 0}
+button{flex:1;background:transparent;color:inherit;border:1px solid #56606e;border-radius:30px;min-height:46px;font:600 15px system-ui;cursor:pointer}
+button:not(:disabled):hover{background:#9cc6f0;color:#101216;border-color:#9cc6f0}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+p{color:#b9c1cc;font-size:14px;margin:0}
+</style>
+<main>
+<header><span>◆ AIVERSE</span><span id="status" role="status">Loading…</span></header>
+<h1 id="heading">XR room</h1>
+<section><canvas id="canvas" width="1280" height="720" tabindex="0"></canvas></section>
+<nav><button disabled id="vr">Enter VR</button><button disabled id="ar">Enter AR</button></nav>
+<p id="hint">Without a headset the page plays a recorded controller: it picks up a cube, lifts it and aims a teleport. Both eyes are shown side by side.</p>
+</main>
+<script>
+const byId=id=>document.getElementById(id), canvas=byId("canvas");
+const ru=navigator.language.startsWith("ru"), t=(en,r)=>ru?r:en;
+document.documentElement.lang=ru?"ru":"en";
+byId("heading").textContent=t("XR room","XR-комната");
+byId("hint").textContent=t(byId("hint").textContent,"Без шлема страница проигрывает записанный контроллер: он берёт кубик, поднимает его и наводит телепорт. Оба глаза показаны рядом.");
+byId("vr").textContent=t("Enter VR","Войти в VR");
+byId("ar").textContent=t("Enter AR","Войти в AR");
+const statusLine=byId("status");
+statusLine.textContent=t("Loading…","Загрузка…");
+function poll(){
+  if(!Module._xr_room_frame){requestAnimationFrame(poll);return;}
+  const vr=Module._xr_room_supported(0), ar=Module._xr_room_supported(1);
+  byId("vr").disabled=!vr; byId("ar").disabled=!ar;
+  statusLine.textContent=(vr||ar)?t("Headset ready","Шлем готов"):t("No headset: replay","Без шлема: повтор");
+  statusLine.dataset.frame=Module._xr_room_frame(); statusLine.dataset.held=Module._xr_room_held(); statusLine.dataset.clicks=Module._xr_room_clicks();
+  setTimeout(poll,250);
+}
+byId("vr").onclick=()=>Module._xr_room_enter(0);
+byId("ar").onclick=()=>Module._xr_room_enter(1);
+var Module={canvas:canvas,onRuntimeInitialized:()=>poll(),onAbort:()=>{statusLine.textContent=t("Cannot start","Ошибка запуска")}};
+window.onerror=()=>{statusLine.textContent=t("Loading failed","Ошибка загрузки")};
+</script>
+<script src="index.js"></script>
+</html>

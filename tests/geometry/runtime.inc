@@ -210,7 +210,7 @@ TEST(geometry_offscreen_rigid_caster_is_retained) {
 }
 
 #ifdef AIVERSE_TESTS_EDITOR_CORE
-#include "tools/modeling/Modeling.h"
+#include "libraries/include/aiverselib/modeling/Modeling.h"
 TEST(geometry_mesh_lod_glb_roundtrip_rejects_cycles) {
     using namespace render;auto m=geometrytest::grid(4);m.meshes.push_back(m.meshes[0]);m.meshes[1].primitives[0].indexCount=6;m.meshes[0].lods.push_back({1,64});m.finalize();
     auto bytes=modeling::exportGlb(m);auto loaded=loadModel("lod.glb",[&](const std::string&,std::string& out){out=bytes;return true;});

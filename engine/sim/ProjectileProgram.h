@@ -13,7 +13,7 @@ struct State {
     Fixed distanceLeft{},lifetimeLeft{},age{},radius{},damageScale=1_fx;
     uint16_t cursor=0,consumed=0,splitBudget=0;
     std::vector<uint16_t> remaining;
-    std::vector<Entity> hit; // host identity + generation (FPS slot + life)
+    std::vector<Entity> hit; // host identity + generation (actor slot + life)
     Fixed gravity{},verticalSpeed{};
     bool ballistic=false;
 };

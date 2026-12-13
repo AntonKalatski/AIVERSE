@@ -12,7 +12,7 @@ Next on the existing Mac worktree (do not share CMake cache with other sources):
 
 ```bash
 git pull --ff-only
-BUILD=/Volumes/KINGSTON/AIVERSE-builds/texture-graph-stage38-arm64
+BUILD=$BUILD_VOLUME/AIVERSE-builds/texture-graph-stage38-arm64
 cmake -S . -B "$BUILD"
 set -o pipefail
 python3 tools/texture-graph-stage38-acceptance.py --build-dir "$BUILD" --backend metal --parallel 4 --material-batches 2>&1 | tee "$BUILD/texture-graph-stage38aj.log"

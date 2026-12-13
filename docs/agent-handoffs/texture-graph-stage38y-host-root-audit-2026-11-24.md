@@ -24,7 +24,7 @@ Implementation paths: engine/render/Renderer3D.h, engine/render/Renderer3D.cpp, 
 Use a configured native build with AIVERSE_BUILD_TESTS=ON, tools/Studio enabled and AIVERSE_TEXTURE_GRAPH_GPU_TESTS=ON.
 
 ```sh
-python3 tools/texture-graph-stage38-acceptance.py --build-dir /Volumes/KINGSTON/AIVERSE-builds/texture-graph-stage38 --backend metal
+python3 tools/texture-graph-stage38-acceptance.py --build-dir $BUILD_VOLUME/AIVERSE-builds/texture-graph-stage38 --backend metal
 ```
 
 Vulkan: configure a native Vulkan build with AIVERSE_VULKAN=ON and the same GPU opt-in, then pass --backend vulkan and its build directory. The runner requires all registrations, builds exact targets and rejects skipped CTest output. Run aiverse_material_batches --unit separately from its configured executable location; record exact SHA, hardware/driver and logs. Live Client/Editor/Studio/MCP, strict feature gate and merged-tree Mac quick suite remain separate mandatory gates.

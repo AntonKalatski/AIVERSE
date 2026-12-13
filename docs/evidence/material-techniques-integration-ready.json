@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125 -R \"^(model_batching_policy|material_technique_frame)$\" --output-on-failure && python3.12 tools/site/build.py check && python3.11 tools/mcp/audit_registry.py /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125/aiversemcp --engine . --feature-manifest docs/features/material-techniques.json"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125 -R \"^(model_batching_policy|material_technique_frame)$\" --output-on-failure && python3.12 tools/site/build.py check && python3.11 tools/mcp/audit_registry.py $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125/aiversemcp --engine . --feature-manifest docs/features/material-techniques.json"
   ],
   "exit_code": 0,
   "log": "docs/evidence/material-techniques-integration-ready.log.txt",
-  "sha256": "29f9fd288d21f83829ddf430b56d692c84113336c78fab8ffc596c1b8415d4e1"
+  "sha256": "f0ef3af657b8e4ac14c55ed3ea7d6ffcb0d66a85a83e88fdea9383d477ec6620"
 }

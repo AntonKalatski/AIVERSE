@@ -115,7 +115,7 @@ This stage inspected and reused the existing owner paths:
 
 - **Not a verified, production-safe typed teleport yet.** Native
   C++/CTest targets have NOT been built or run on the required
-  writable Mac/KINGSTON environment. Every test claim above refers to
+  writable Mac/BUILD_VOLUME environment. Every test claim above refers to
   authored assertions, not actual PASS output. PR remains Draft.
 - `respawnVehicle` deliberately resets motion. W1.10 does not
   preserve arbitrary high-speed physics while crossing streaming
@@ -153,7 +153,7 @@ This stage inspected and reused the existing owner paths:
   and inspected the source.
 - **No CMake build, native CTest, full `./run-tests.sh --quick`,
   merged-tree platform parity, GPU capture or performance test
-  executed.** The owner's macOS `/Volumes/KINGSTON` volume is not
+  executed.** The owner's macOS `$BUILD_VOLUME` volume is not
   available in this runtime. Leave W1 `partial`.
 
 ## Next agent handoff — W1.11
@@ -161,7 +161,7 @@ This stage inspected and reused the existing owner paths:
 1. **Test before new functionality.** On the user's Mac, fetch
    current `main`, reconcile concurrent work into a dedicated
    integration worktree with build output exclusively on
-   `/Volumes/KINGSTON/AIVERSE-builds/...`. Compile and run all
+   `$BUILD_VOLUME/AIVERSE-builds/...`. Compile and run all
    W1 test targets, particularly `actor_region_admission_test`,
    `actor_region_lifecycle_test`, and existing `world_async`.
    Fix actual build/test failures, record true SHA, pass/fail logs.

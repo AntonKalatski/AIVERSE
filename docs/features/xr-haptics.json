@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "id": "xr-haptics",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/xr/XrHaptics.h",
+    "skills/ui/aiverse-xr/SKILL.md",
+    "tests/xr/xr_haptics_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage X2b (part): XrHapticsBridge wraps the haptics backend; XR controllers become gamepads in free slots, mixed motor levels become controller pulses through a sink (OpenXrInput::vibrate).",
+      "evidence": [
+        "engine/xr/XrHaptics.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses platform::haptics::System (effects, rules, settings, mixer); no second haptics system. Presentation only. GPU-TWIN exempt, catalog row xr.haptics.",
+      "evidence": [
+        "engine/xr/XrHaptics.h",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "xr::XrHapticsBridge install/uninstall/setControllers/pulse/slot.",
+      "evidence": [
+        "engine/xr/XrHaptics.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "XR skill lists XrHapticsBridge.",
+      "evidence": [
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Existing haptics ops cover config; no new data.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Haptics config already has Studio/MCP (game.json haptics); the bridge adds devices only.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No component.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Display only; components persist through XrRigPersistence (X3-X6).",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "O(commands + held) per tick; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fake backend test on Linux. Real controllers (Quest, PC headset) not run.",
+      "evidence": [
+        "tests/xr/xr_haptics_tests.cpp"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
+      "evidence": [
+        "engine/xr/XrTools.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Fake backend, no device.",
+      "evidence": [
+        "tests/xr/xr_haptics_tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Inspector rows need no example scene.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_haptics PASS (Fixed and float); ctest xr_ 11/11.",
+      "evidence": [
+        "tests/xr/xr_haptics_tests.cpp",
+        "docs/evidence/xr-haptics-x2b-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X2b entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/agents/xr.md X2b, XR skill.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Vibration is not visible; device check pending (Quest).",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-haptics-x2b-linux.json"
+  ]
+}

@@ -4,6 +4,7 @@
 // regenerated previous base is the implicit non-destructive author layer.
 #pragma once
 #include <cstddef>
+#include "engine/core/HashPrimitives.h"
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
@@ -29,8 +30,8 @@ inline std::string legacyBaseFingerprint(
        widthCells>2048 || heightCells>2048 ||
        base.size()!=(size_t(widthCells)+1u)*(size_t(heightCells)+1u))
         throw std::invalid_argument("TerraWeave base fingerprint: dimensions");
-    uint64_t hash=14695981039346656037ull;
-    auto feed=[&](uint8_t b) {hash^=b;hash*=1099511628211ull;};
+    uint64_t hash=kFnv64Offset;
+    auto feed=[&](uint8_t b) {hash=fnv1a64(&b,1,hash);};
     for(const uint32_t v : {uint32_t(widthCells),uint32_t(heightCells)})
         for(int n=0;n<4;++n)feed(uint8_t((v>>(8*n))&255u));
     for(const int16_t sample:base) {

@@ -1,4 +1,4 @@
-// Genre-independent GPU-fenced owner for canvas, paint and transient draw resources.
+// Game-independent GPU-fenced owner for canvas, paint and transient draw resources.
 // Retire during an encoder submission; collect ONLY at the host's next safe
 // frame boundary, after the previous frame's commands have been submitted.
 // Pending/Failed completion markers never authorize GPU resource destruction.

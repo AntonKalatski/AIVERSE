@@ -1,0 +1,81 @@
+{
+ "cloud_build_check": {
+  "gh": {
+   "path": "/usr/local/bin/gh",
+   "version": "2.89.0"
+  },
+  "login": "chromealex",
+  "repository": {
+   "name": "chromealex/AIVERSE",
+   "private": false,
+   "defaultBranch": "main",
+   "url": "https://github.com/chromealex/AIVERSE",
+   "actionsMinutesNote": "public: standard GitHub-hosted runners are free"
+  },
+  "ready": false,
+  "problems": [
+   ".github/workflows/aiverse-build.yml is not on the default branch main yet (setup, then push)"
+  ],
+  "git": {
+   "git": true,
+   "root": ".",
+   "projectPath": ".",
+   "remote": "https://github.com/chromealex/AIVERSE.git",
+   "repository": "chromealex/AIVERSE",
+   "branch": "claude/project-thread-exj8fi",
+   "head": "11513459b2be39c4ca90a1d89d74442234e16174",
+   "upstream": null,
+   "unpushedCommits": null,
+   "behind": null,
+   "uncommittedFiles": 4,
+   "workflowLocal": true
+  },
+  "workflowOnDefaultBranch": false,
+  "signing": {
+   "android": {
+    "signed": false,
+    "missing": [
+     "ANDROID_KEYSTORE_BASE64",
+     "ANDROID_KEYSTORE_PASSWORD",
+     "ANDROID_KEY_ALIAS",
+     "ANDROID_KEY_PASSWORD"
+    ],
+    "withoutSecrets": "APK/AAB signed with the debug key: installs for testing, Google Play refuses it"
+   },
+   "ios": {
+    "signed": false,
+    "missing": [
+     "APPLE_TEAM_ID",
+     "ASC_KEY_ID",
+     "ASC_ISSUER_ID",
+     "ASC_KEY_P8_BASE64"
+    ],
+    "withoutSecrets": "iOS Simulator app and Xcode project only, no .ipa (needs an Apple Developer account, not a Mac)"
+   },
+   "macos": {
+    "signed": false,
+    "missing": [
+     "MACOS_CERT_P12_BASE64",
+     "MACOS_CERT_PASSWORD"
+    ],
+    "withoutSecrets": "ad-hoc signed .app: Gatekeeper asks players to confirm the first launch",
+    "notarized": false
+   },
+   "windows": {
+    "signed": false,
+    "missing": [
+     "WINDOWS_CERT_PFX_BASE64",
+     "WINDOWS_CERT_PASSWORD"
+    ],
+    "withoutSecrets": "unsigned .exe: SmartScreen warns players"
+   }
+  },
+  "warnings": [
+   "4 uncommitted change(s) will not be in the cloud build"
+  ]
+ },
+ "cloud_build_runs": {
+  "repository": "chromealex/AIVERSE",
+  "runs": []
+ }
+}

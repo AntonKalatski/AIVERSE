@@ -61,15 +61,15 @@ github.com; repository changes made through the authenticated connector.
 No measured performance claim or production acceptance.
 
 Focused Mac verification, using the existing compatible configuration
-on KINGSTON:
+on BUILD_VOLUME:
 
 ```bash
 git fetch origin
 git switch feature/terraweave-geometry-clipmap-20261130
 git pull --ff-only
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap --target aiverse_geometry_clipmap_masked_test aiverse_geometry_clipmap_gpu_test aiverse_terraweave_review_fixes_test -j 8
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap -R '^(geometry_clipmap_masked|geometry_clipmap_gpu_contract|terraweave_review_fixes)$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap
+cmake --build $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap --target aiverse_geometry_clipmap_masked_test aiverse_geometry_clipmap_gpu_test aiverse_terraweave_review_fixes_test -j 8
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap -R '^(geometry_clipmap_masked|geometry_clipmap_gpu_contract|terraweave_review_fixes)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

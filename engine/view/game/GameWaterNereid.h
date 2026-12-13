@@ -1,6 +1,6 @@
 // Legacy cell water -> NEREID surfaces (docs/nereid/legacy-water-migration.md).
 //
-// The legacy RTS water renderer (TerrainRenderer::buildWater) draws the map's
+// The legacy unit water renderer (TerrainRenderer::buildWater) draws the map's
 // baked water cells ('~', kCellWater) either as one sheet under the whole map
 // or as one surface per connected body at its lowest shore. This converter
 // reads exactly that layout (TerrainRenderer::legacyWaterLayout - the same

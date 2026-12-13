@@ -80,6 +80,200 @@ Game content is untrusted code (games are downloaded data): base (without `dofil
 `debug`, `os.execute` and friends. Every chunk is loaded as text: precompiled bytecode is refused.
 `game.json` reads only `ui/*.json`; `storage` names are `[A-Za-z0-9_-]`. Tests: `ui_lua_sandbox`, `ui_lua_meta_and_templates`.
 
+## Generated UI sprites
+
+Open **Branding → UI sprites** in Studio. **Generate a style** starts with a
+fresh seed. Click **New style** to change the palette, silhouettes, edges,
+relief, surface treatment and ornaments across the whole pack.
+Set an accent to keep it through subsequent variations. **Reset** lets the
+generator choose it again. Choose 1× or 2× and inspect the actual atlas.
+To recreate a pack, restore its **Style seed**, scale and any accent override.
+Fixed styles include Modern, Flat, Candy, Pixel, Relic and Neon.
+
+For painted art choose **Illustrated · 100 designs**. **New design** changes
+the end ornaments, button, bars and palette. Each group of five uses one of
+20 matching frames for panels and slots. **New palette** keeps the design.
+An explicit accent stays locked until Reset. The numbered designs use four
+sheets of original painted buttons, one frame sheet and one shared set of 50
+resource illustrations. Building a pack recolors artwork and generates the
+control states locally. See [artwork sources](../tools/art2d/artwork.md).
+The offline example shows all 100 buttons. Select a thumbnail to use its
+design number as both the variant and initial palette seed.
+
+**Resources** defaults to **All 50 icons** in Studio and the offline example.
+**Basic 10 icons** keeps the original 640 × 224 layout. Expanded packs append
+four 64 px rows, bringing the 1× atlas to 640 × 480. The 9 initial controls
+and 10 original icons keep their coordinates. At 2×, all measurements double.
+Native, CLI and MCP recipes default to basic for compatibility.
+
+For an atlas, **Create sprite pack** adds three files under `ui/sprites/<name>/`. Existing directories
+are refused. This is a file export outside map Undo. Link one kit per document.
+Change the stylesheet link to restyle a screen without renaming its elements.
+
+A screen in `ui/screens/` using a pack named `inventory` can include
+
+```html
+<rml>
+<head>
+  <link type="text/rcss" href="../sprites/inventory/sprites.rcss"/>
+  <style>
+    .currency { display: block; width: 40dp; height: 40dp; }
+    .play { display: block; width: 180dp; height: 64dp; background-color: transparent; }
+  </style>
+</head>
+<body>
+  <div class="kit-coin currency"></div>
+  <button class="kit-button play">@meta.play</button>
+</body>
+</rml>
+```
+
+The PNG uses straight alpha. The RCSS supplies nine-patch controls and aspect-preserving
+icons. Size each element in the screen. The default `kit-button` selector includes hover,
+active and disabled rules. The explicit `kit-hover`, `kit-pressed` and `kit-disabled`
+classes also work independently. Other controls are `kit-panel`, `kit-slot`,
+`kit-selected`, `kit-track` and `kit-fill`. Resource names use the same `kit-` prefix
+with `coin`, `gem`, `energy`, `heart`, `star`, `wood`, `stone`, `potion`, `shield` and `leaf`.
+Extra rows use the same prefix. For instance, `kit-iron-ore` selects iron ore.
+
+| Row | Resource names from left to right |
+|---|---|
+| Raw materials | coal, iron-ore, copper-ore, gold-ore, crystal, salt, clay, sand, oil, water |
+| Food | wheat, apple, carrot, berries, mushroom, fish, bread, meat, cheese, honey |
+| Crafting | planks, brick, ingot, cloth, leather, rope, gear, battery, chip, fuel |
+| Valuables | key, crown, scroll, book, pouch, ticket, pearl, rune, feather, orb |
+
+The version 1 JSON stores the resolved style, accent and scale, the image filename,
+and top-left pixel rectangles with uniform border in source pixels (zero for icons).
+At 2×, multiply physical image dimensions by two and keep the same layout in dp.
+
+For MCP, call `ui_sprites_preview` with `{"style":"auto","scale":2}`.
+Omitting the seed requests a fresh design. Copy the returned `seed` into
+`ui_sprites_create` with the original scale, any accent override and a new
+`name`. For example, if the seed was 7, send
+`{"style":"auto","scale":2,"seed":7,"name":"inventory"}`.
+The exported `sprites.json` includes the resolved accent, seed and design
+parameters for auto. Both auto and illustrated accept seeds (integers from
+0 to 4294967295). A painted preview can use
+`{"style":"illustrated","variant":26,"seed":26,"expanded":true}`.
+Use variant 1–100 to keep the drawing while changing the palette seed.
+Omitting the variant derives it from the seed. Repeat the resolved variant,
+seed, scale, expansion setting and any custom accent for export.
+Native callers can set `UiRecipe::style` to `"auto"` and leave `seed` empty.
+The default native recipe still produces Candy.
+
+For a host tool link `aiverse_ui_art` and include `tools/art2d/UiSprites.h`.
+Call `aiverse::art2d::bakeUiSprites` before `exportUiSprites`. The latter requires an
+existing parent and a vacant destination. The CLI target is `aiverse_ui_sprites`.
+
+```sh
+cmake --build "$BUILD_ROOT" --target aiverse_ui_sprites
+"$BUILD_ROOT/aiverse_ui_sprites" auto "$BUILD_ROOT/fresh"
+"$BUILD_ROOT/aiverse_ui_sprites" auto "$BUILD_ROOT/style-7" 2 - 7
+"$BUILD_ROOT/aiverse_ui_sprites" illustrated "$BUILD_ROOT/dragons" 1 - 26 26 --expanded
+"$BUILD_ROOT/aiverse_ui_sprites" neon "$BUILD_ROOT/hud" 2 '#5feacc'
+```
+
+With Emscripten active, run
+`bash examples/ui-sprites/build.sh "$BUILD_ROOT/ui-example"`. Open the resulting
+`generator.html` locally. Its embedded WebAssembly calls the same baker.
+It keeps the last six recipes for this session and downloads PNG, RCSS and
+JSON separately. It also exports an individual resource as PNG. Keep the three original filenames together for RmlUi.
+
+The [offline gallery](../examples/ui-sprites/index.html) ships all four 1× packs.
+Open it locally to compare styles and download the three matching files.
+The host baker uses the theme color validator and existing BrandImage alpha resampling and
+PNG encoder. GPU-TWIN: exempt — bounded offline authoring of a fixed sprite set, never a runtime pass.
+The largest expanded atlas is 1280 × 960 (4,915,200 bytes), plus authoring assets,
+temporary tile, resampling and encoding storage. GPU-TWIN: exempt — embedded
+image slicing, tinting and gallery assembly are bounded offline authoring work.
+Painted source components are decoded and cached on demand per host process. No simulation or model service is required.
+
+### Resizable frames, buttons and controls
+
+For a style review use the [UI constructor skill](../skills/ui/aiverse-ui-constructor/SKILL.md).
+It asks for a style if missing, generates ten numbered previews and waits for a selection.
+Modern has soft lighting. Flat uses solid fills. Fixed styles vary the accent across a review.
+
+In Studio select **Output** under **UI sprites**. In the standalone generator use the
+constructor tab. The same recipe works with MCP `ui_sprites_preview`, `ui_sprites_create`
+(add a new `name`) and native `UiRecipe::component`. The CLI accepts the component as
+its last option.
+
+```sh
+"$BUILD_ROOT/aiverse_ui_sprites" illustrated "$BUILD_ROOT/royal" 1 - 1 1 --component '{"kind":"frame","width":685,"height":300,"border":"#c48157","horizontal":"round","vertical":"repeat","centerMode":"mirror"}'
+"$BUILD_ROOT/aiverse_ui_sprites" modern "$BUILD_ROOT/actions" --component '{"kind":"buttons"}'
+```
+
+| Component | Available settings |
+|---|---|
+| `frame` | 17 parts including fixed corners, four ornaments, eight rails and a center. Set `transparent:true` to skip the center. |
+| `button` | Nine parts with independent edge and face treatment. |
+| `checkbox`, `radio`, `switch` | Set `checked` to a boolean. Default on. |
+| `slider`, `progress` | Set integer `value` from 0 to 100. Default 65. Tall controls fill from the bottom. |
+| `buttons` | 16 roles with normal, hover, pressed and disabled artwork for each. Includes primary, secondary, confirm, cancel, danger, buy, tab, compact, back, next, play, pause, plus, minus, menu and close. |
+
+Single components accept integer `width` and `height` in logical pixels and optional
+`state` (`normal`, `hover`, `pressed`, `disabled`). The output limit per side is 4096
+physical pixels, or 2048 logical at 2×. The button set uses its own sizes and states.
+Use hex colors like `#36dace` for `border`, `ornament`, `surface` or `mark` where present.
+The check, value and state options describe the visual asset. Bind actual interactions
+through the existing UI widgets. Keep labels separate for localization.
+
+The standalone ZIP includes `sprites.rcss`, `sprites.json`, the preview `sprites.png`
+and a PNG per part. The manifest gives each part's index, file, source size, destination
+rectangle, scale and mapping mode. A frame or single button also includes `patch.png`.
+Keep it beside the stylesheet. The generated `.kit-frame` and `.kit-button` classes
+use this source at runtime. For a fixed size preview use `.kit-frame-baked` or
+`.kit-button-baked`. A button set uses `.kit-primary` etc. with hover, active and
+disabled selectors. Use distinct sprite and class names if combining overlapping packs.
+
+### Runtime patch decorator
+
+The UI layer registers `patch` alongside RmlUi's original `ninepatch`. Set the
+element size as usual. For example, with the royal pack linked above, override
+its selector to change modes without rebaking.
+
+To reproduce [the comparison screen](../examples/ui-sprites/patches.rml), export two illustrated packs with seed 1 and variant 1, using component kinds `frame` and `button` and output folders `ui/frame` and `ui/button`. Copy the example to `ui/screens/patches.rml` and preview the `patches` screen. The example uses separate stylesheets and keeps the text outside the images.
+
+```css
+.kit-frame {
+  width: 70%;
+  height: 240dp;
+  decorator: patch(kit-frame-outer, kit-frame-inner, round, mirror, hidden, kit-frame-crest, kit-frame-fill);
+}
+```
+
+The first two arguments are the full sprite and its inner rectangle on one
+spritesheet. `patch(outer, inner)` defaults to stretch. Subsequent arguments
+control the top and bottom (`horizontal`), left and right (`vertical`) and the
+interior (`centerMode`, both axes). Frame recipes default to mirror on all three.
+Single button recipes default to stretch. Use `hidden` only for the RCSS center.
+
+| Mode | Result |
+|---|---|
+| `stretch` | Fit one copy. Useful for smooth gradients. |
+| `repeat` | Repeat at natural size and crop the final copy. Use seamless patterns. |
+| `round` | Adjust the period to fit a whole number of copies. |
+| `mirror` | Alternate direction with an odd number of copies, preserving both endpoints. |
+
+Optionally supply a crest rectangle strictly inside the inner rectangle. Its X
+span protects the middle ornament on horizontal edges and its Y span protects
+the ornaments on vertical edges. The remaining rails use double the natural
+period. An optional seventh sprite supplies a separate center sample, useful
+for avoiding shadows near the edges. Use integer pixel rectangles from one
+sheet. Corners shrink uniformly on small elements. Both the baker and engine
+use `engine/ui/UiPatch.h` for placement and UV mapping. Texture filtering on a
+device can differ from offline resampling.
+
+GPU-TWIN: exempt — bounded UI layout runs on decorator creation and resize.
+The existing UI renderer draws one cached textured mesh per visible patch.
+Each band is limited to 64 copies per axis (63 for mirror). Beyond that,
+repeat fits 64 copies to bound geometry. The maximum is 4,616 quads with a
+protected crest. GPU-TWIN: exempt — offline component baking and PNG export
+are host authoring operations. A 4096² RGBA preview alone occupies 64 MiB
+before source, temporary, part and encoding buffers.
+
 ## MCP tools
 
 | Tool | What |
@@ -174,6 +368,6 @@ Custom HUDs can read `cardPage` and each visible action's `positioned`, `page`, 
 
 The stock pause menu saves the current local match or its command recording in a new slot. Open a saved match or recording from the main menu. Playback controls pause the timeline and change its speed. The viewer checks the final simulation checksum when it reaches the recorded end tick.
 
-Custom UI Lua can enumerate sorted names with `match_files.saves()` and `match_files.replays()`. Use `match_files.save("campaign1")` or `match_files.record("battle1")` to write or replace a named slot. Use `match_files.load("campaign1")` and `match_files.watch("battle1")` to open it. These operations return true on success or false and an error. During playback `match_files.control(paused, speed)` accepts speeds from 0.25 to 8.
+Custom UI Lua can enumerate sorted names with `match_files.saves()` and `match_files.replays()`. Use `match_files.save("campaign1")` or `match_files.record("battle1")` to write or replace a named slot. Use `match_files.load("campaign1")` and `match_files.watch("battle1")` to open it. These operations return true on success or false and an error. During playback `match_files.control(paused, speed)` accepts speeds from 0.25 to 8, and `match_files.seek(tick)` jumps to a tick: back from the nearest keyframe (`engine/sim/ReplayKeyframes.h`), forward by simulating.
 
 The per-project user data directory contains a `matches/` folder. Native server or headless `.rpl` files placed there appear in the replay list when named with letters, digits, hyphens or underscores. Opening a recording requires the matching installed map and rules. Custom client recordings retain the original seat, loadout, initial variables and rule sets.

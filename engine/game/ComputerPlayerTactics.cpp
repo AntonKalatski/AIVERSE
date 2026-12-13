@@ -1,5 +1,5 @@
 // Computer player, agent-ai-terrain: terrain-aware army control on top of ComputerPlayer's economy.
-//   - bases: our anchor and the nearest enemy base; terrain routes between them (RtsAITerrain), recomputed
+//   - bases: our anchor and the nearest enemy base; terrain routes between them (ComputerPlayerTerrain), recomputed
 //     when the enemy base moves or every two minutes;
 //   - rally on high ground in front of the base, waves along waypoints of the route (climbing into the enemy
 //     and cells overlooked by higher ground cost extra), a siege spot on high ground before the target,
@@ -47,7 +47,7 @@ void ComputerPlayer::applyRulesConfig(GameCore& m) {
     const AIRules& a = m.rules().ai;
     if (a.workersPerBase >= 0) cfg_.workersPerBase = a.workersPerBase;
     else {
-        // slow gatherers (AoE: 10 food in 32 s) need more of them to pay for an army: about 10 resources a second
+        // slow gatherers (e.g. 10 units of a resource in 32 s) need more of them to pay for an army: about 10 resources a second
         // from the base, up to a quarter of the population cap
         Fixed rate{};
         for (auto& t : m.rules().types)

@@ -35,6 +35,7 @@
 #include "apps/studio-native/StudioPlanetProcessOverlays.h"
 #include "apps/studio-native/StudioPlanetForestOverlays.h"
 #include "apps/studio-native/StudioForestCameraFocus.h"
+#include "apps/editor/core/MapCollabPresence.h"
 #include "apps/studio-native/StudioPlanetForestTextures.h"
 #include "apps/studio-native/StudioPlanetRegionEditing.h"
 #include "apps/studio-native/StudioPlanetGravityEditing.h"
@@ -342,7 +343,7 @@ public:
     uint64_t fxSubmissionFence() const {return device_?device_->gpuSubmissionFence():0;}
     uint64_t fxCompletedFence() const {return device_?device_->gpuCompletedFence():0;}
     std::string shaderPreviewError() const;
-    const std::string& lightingStatus() const { return lightingStatus_; }
+    std::string lightingStatus() const { return sunVsmPreviewStatus_.empty()?lightingStatus_:lightingStatus_+" · VSM: "+sunVsmPreviewStatus_; }
     // Preview wind for every rigged model (<model>.wind.json) + debug view.
     void setWindPreview(const StudioWindState& state) { wind_ = state; }
     Json windStats() const;
@@ -394,6 +395,15 @@ public:
         focusBounds_=bounds;
     }
     bool hasSceneCamera() const { return cameraInitialized_; }
+    // Collaborative session (docs/collab.md, C5): other participants' selections and cameras drawn in their colours.
+    void setCollabMarks(std::vector<editor::CollabPeerMark> marks) { collabMarks_ = std::move(marks); lastFrameSignature_ = 0; }
+    // Programmatic camera move to a participant's view ("follow"); animated like the axis views.
+    void lookFromCollab(const editor::CollabOrbit& o) {
+        startTween({o.target[0], o.target[1], o.target[2]}, std::clamp(o.distance, 0.5f, 5000.0f), o.yaw,
+                   std::clamp(o.pitch, -1.5707963f, 1.5707963f));
+        cameraInitialized_ = true;
+    }
+    render::float3 cameraEye() const { return camera_.eye(); }
     CameraState cameraState() const { return {camera_.yaw, camera_.pitch, camera_.distance, camera_.ortho, camera_.target, camera_.fovY}; }
     void setPlanetOrbitCamera(const CameraState& state){
         tween_.active=false;camera_.target=state.target;camera_.distance=state.distance;
@@ -618,6 +628,9 @@ private:
     render::RenderLightingRuntime lightingRuntime_;
     std::unique_ptr<render::Model> lightingModel_;
     uint64_t lightingRevision_ = std::numeric_limits<uint64_t>::max();
+    uint64_t localShadowWorldEpoch_=0;
+    bool sunVsmPreviewGeometry_=false;
+    std::string sunVsmPreviewStatus_;
     std::string lightingStatus_ = "Preview geometry · GI: off · Direct: standard";
     render::Mesh cube_;
     render::Mesh studioCyclorama_;
@@ -848,6 +861,7 @@ private:
     render::PostFx antialiasing_;
     bool spectraDockHdr_=false;
     render::Camera camera_;
+    std::vector<editor::CollabPeerMark> collabMarks_;
     std::optional<render::Camera> lensCamera_;
     std::optional<render::Camera> pendingSceneLens_;
     std::optional<std::pair<render::float3,float>> pendingSceneFocus_;

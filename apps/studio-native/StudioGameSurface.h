@@ -9,7 +9,7 @@
 #include "apps/studio-native/StudioMarkupObjectOutcome.h"
 #endif
 #include "StudioPhysisFieldEdit.h"
-#include "apps/fps/HostedActorClient.h"
+#include "apps/actor/HostedActorClient.h"
 #include "apps/client/HostedClient.h"
 #include "apps/studio-native/StudioGameLaunch.h"
 #include "engine/data/Json.h"
@@ -44,6 +44,9 @@ public:
     std::function<Json(uint64_t)> buildingModuleReader();
     Json regions() const;
     Json profile(const std::string& action,uint32_t steps);
+    // Compute Profiler: where catalogued algorithms run (CPU / GPU twin), costs, switches; actions status, mode,
+    // capture, stop (engine/compute/ComputeReport.h). Changing modes needs a controllable local match.
+    Json computeProfile(const std::string& action,const std::string& twin,const std::string& mode,uint32_t frames);
     Json aiDataset(const std::string& epoch,uint32_t expectedTick) const;
     Json entities(int offset,int limit,const std::string& query,const StudioRuntimeInspect::GroupQuery& group);
     std::optional<render::float3> selectedEntityPosition() const;

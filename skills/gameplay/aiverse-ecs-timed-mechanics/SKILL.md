@@ -44,11 +44,11 @@ the identical systems per entity. All mutable authoritative state remains
 inside components, no authoritative per-genre mirror.
 
 ## Verification and migration
-- `ecs_cross_genre_timed_mechanics_test`: two unrelated hosts, exact tick
+- `ecs_cross_host_timed_mechanics_test`: two unrelated hosts, exact tick
   transitions, reserve transfer, reload fire gate, fixed-point regeneration,
   entity expiration and COW/rollback checksum.
-- Also run `ecs_cross_genre_weapon_pipeline_test`,
-  `ecs_cross_genre_projectile_test`, FPS/RTS parity fixtures,
+- Also run `ecs_cross_host_weapon_pipeline_test`,
+  `ecs_cross_host_projectile_test`, FPS/RTS parity fixtures,
   native linkage, save/load migration and editor lifecycle checks.
 - IMPORTANT: adding this public library does **not** switch either built-in
   `fps::Module` or `GameCore` to it. They still hold old gameplay state.

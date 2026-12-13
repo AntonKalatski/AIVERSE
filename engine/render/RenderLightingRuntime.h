@@ -33,7 +33,7 @@ struct RenderLightingRuntime {
         }
         if(settings.getStr("direct")=="luma") {
             direct=std::make_unique<LumaHost>();
-            Json cfg=Json::object();cfg.set("quality",settings["quality"]);
+            Json cfg=Json::object();cfg.set("quality",settings["quality"]);cfg.set("localShadows",settings["localShadows"]);
             direct->initialize(device,cfg,downstream,renderer.lights,geometry,sources,true);
         }
     }
@@ -43,6 +43,11 @@ struct RenderLightingRuntime {
         if(indirect && indirect->update(device,focus)) {
             if(!indirect->attach(renderer))throw std::runtime_error("GI viewport binding rejected");
         }
+    }
+    // Explicit proof from the host, after beginScene and before draws.
+    bool requestLocalShadows(Renderer3D& renderer,const SunVsmWorldBounds& envelope,
+            uint64_t worldEpoch,bool matchingCasterDomain){
+        return direct&&direct->requestLocalShadows(renderer,envelope,worldEpoch,matchingCasterDomain);
     }
     // Per-frame dynamic direct sources (particles, effects; fx/FxLumaBridge.h).
     // False when Luma is not shading: keep adding them to the LightSystem.
@@ -69,6 +74,7 @@ struct RenderLightingRuntime {
         out+=" · Direct: ";out+=direct&&direct->enabled?"Luma":"standard";
         if(indirect&&!indirect->fallback.empty())out+=" · "+indirect->fallback;
         if(direct&&!direct->fallback.empty())out+=" · "+direct->fallback;
+        if(direct&&direct->enabled&&direct->localShadowRequested())out+=" · Local shadows: "+direct->localShadowStatus();
         if(hybridAo.requested())out+=" · Hybrid AO: "+hybridAo.status();
         return out;
     }

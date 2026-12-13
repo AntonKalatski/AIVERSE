@@ -176,9 +176,9 @@ Recorded with `tools/agents/evidence.py` on `65371aea8`: `docs/evidence/rt-refle
 
 ## How to check on the Mac Studio M3
 
-1. `git fetch && git checkout rt/reflections`, KINGSTON mounted.
+1. `git fetch && git checkout rt/reflections`, BUILD_VOLUME mounted.
 2. `tools/renderbench/rt_reflections.command` — builds `aiverse_renderbench` + `aiverse_rt_reflections_params_test`
-   in `/Volumes/KINGSTON/AIVERSE-builds/rt-reflections/renderbench-release`, renders the built-in scene in
+   in `$BUILD_VOLUME/AIVERSE-builds/rt-reflections/renderbench-release`, renders the built-in scene in
    off / ssr / hybrid / full, writes `captures/rt-reflections-*.png|json` and the grid. Expect the log line
    `[gfx] Metal ray tracing: Apple M3 ... (hardware, Apple9+)`, per mode `traced: True` for hybrid/full and
    `reason: ''`. Compare with `docs/evidence/rt-reflections-20261129/lavapipe-grid-off-ssr-hybrid-full.png`

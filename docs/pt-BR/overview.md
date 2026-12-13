@@ -603,7 +603,7 @@ Info.plist/Podfile e HTML; faça builds separados para Google Play e RuStore: `-
 
 ### Versões
 
-`.github/workflows/release.yml`: uma tag `v1.2.3` (ou uma execução manual com a pasta de jogo que você escolher) compila todas as
+`.github/workflows/game-release.yml`: uma tag `v1.2.3` (ou uma execução manual com a pasta de jogo que você escolher) compila todas as
 plataformas com o `aiversebuild` e publica um GitHub Release:
 
 | Plataforma | Resultado | Assinatura (segredos do repositório) |

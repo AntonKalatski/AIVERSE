@@ -1,8 +1,8 @@
-// SpectraFX: a shared presentation particle world for ALL game genres.
+// SpectraFX: a shared presentation particle world for ALL games.
 // Multiple independent graph instances can enqueue effects here; the existing
 // ParticleSystem batches their sprites/trails across effect and instance IDs
 // whenever GPU texture, blend state, shader-graph and primitive type match.
-// No global state, no FPS/RTS dependencies, no authoritative ECS mutation.
+// No global state, no game-module dependencies, no authoritative ECS mutation.
 #pragma once
 
 #include "VfxGraph.h"

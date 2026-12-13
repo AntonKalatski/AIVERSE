@@ -24,8 +24,19 @@
 #include <cstring>
 
 #include "engine/atlas/AtlasFormat.h"
+#include "engine/pack/ProtectedKey.h"
 
 namespace aiverse::render {
+
+namespace {
+// Protected builds (docs/protected-build.md, Stage 5): the encoded file and the decoded pixels are
+// plaintext copies of encrypted content. Once the GPU texture exists (createTexture copies the data),
+// zero them, so a memory dump finds the pixels only in GPU memory, not in freed heap blocks.
+template <class Buffer>
+void wipePlain(Buffer& b) {
+    if (!b.empty() && pack::isProtectedBuild()) pack::wipeBytes(b.data(), b.size() * sizeof(b[0]));
+}
+} // namespace
 
 bool loadContentImage(const std::string& path, atlas::Image& image) {
     auto read = [](const std::string& name, std::string& bytes) {
@@ -43,6 +54,7 @@ bool decodeImage(const std::string& bytes, int& w, int& h, std::vector<uint8_t>&
     unsigned char* px = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(bytes.data()), int(bytes.size()), &w, &h, &n, 4);
     if (!px) return false;
     rgba.assign(px, px + size_t(w) * size_t(h) * 4);
+    if (pack::isProtectedBuild()) pack::wipeBytes(px, size_t(w) * size_t(h) * 4);
     stbi_image_free(px);
     return true;
 }
@@ -91,12 +103,16 @@ gfx::TextureHandle TextureCache::atlasPage(int index, bool nearest, const std::s
     if (!page.valid()) {
         std::string bytes;
         atlas::Image img;
-        if (!platform::readContentFile(base + pg.file, bytes) || !atlas::loadPageImage(bytes, [](const std::string& b, atlas::Image& i) { return decodeImage(b, i.width, i.height, i.rgba); }, img))
+        if (!platform::readContentFile(base + pg.file, bytes) || !atlas::loadPageImage(bytes, [](const std::string& b, atlas::Image& i) { return decodeImage(b, i.width, i.height, i.rgba); }, img)) {
+            wipePlain(bytes);
             return {};
+        }
+        wipePlain(bytes);
         gfx::TextureDesc td;
         td.filter = nearest ? gfx::Filter::Nearest : gfx::Filter::Linear;
         td.width = img.width; td.height = img.height; td.data = img.rgba.data(); td.label = "atlas-page";
         page = dev_->createTexture(td);
+        wipePlain(img.rgba);
     }
     return page;
 }
@@ -112,6 +128,7 @@ bool TextureCache::resolveAtlased(const std::string& path, bool nearest, const s
         td.filter = nearest ? gfx::Filter::Nearest : gfx::Filter::Linear;
         td.width = img.width; td.height = img.height; td.data = img.rgba.data(); td.label = path.c_str();
         r.tex = dev_->createTexture(td);
+        wipePlain(img.rgba);
         r.width = img.width; r.height = img.height;
         return true;
     }
@@ -191,6 +208,8 @@ TextureRef TextureCache::resolve(const std::string& path, bool nearest, const st
         r.tex = dev_->createTexture(td);
         r.width = w; r.height = h;
     }
+    wipePlain(bytes);
+    wipePlain(rgba);
     cache_[key] = r; // failures are cached too: one message, no retry every frame
     return r;
 }

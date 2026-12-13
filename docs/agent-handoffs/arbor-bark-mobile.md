@@ -31,12 +31,12 @@ Physical iPhone 15 Pro, A17 Pro, iOS 27.2.1, 960 × 540 internal scene target an
 
 The final iPhone route met the 16.7 ms GPU P95 target. Submission interval P95 exceeded 16.7 ms. Per-section draws increased CPU frame work. The fixed iPhone honeysuckle view moved from 13.80 to 13.87 ms GPU P95. The fixed Mac branch-end view regressed from 7.12 to 15.70 ms GPU P95 despite fewer triangles. The wider route improved on both devices. On the tip pose only three of 22 visible sections selected LOD0. The return pose matched the starting LOD counts, MACRO permutation counts and camera triangles. The full per-pose distributions and original sample arrays are adjacent to the contact sheets. See [measurements](../evidence/arbor-bark-mobile/summary.json), [iPhone frames](../evidence/arbor-bark-mobile/iphone-comparison.jpg) and [Mac frames](../evidence/arbor-bark-mobile/metal-comparison.jpg).
 
-## Reproduction on KINGSTON
+## Reproduction on BUILD_VOLUME
 
-The accepted original source model and gallery maps are under `/Volumes/KINGSTON/AIVERSE-builds/pr276-publish-bark-specimens`. From the worktree run:
+The accepted original source model and gallery maps are under `$BUILD_VOLUME/AIVERSE-builds/pr276-publish-bark-specimens`. From the worktree run:
 
 ```sh
-B=/Volumes/KINGSTON/AIVERSE-builds
+B=$BUILD_VOLUME/AIVERSE-builds
 PY=$B/macro-python/bin/python
 SRC=$B/pr276-publish-bark-specimens
 "$PY" tools/renderbench/bark_mobile.py "$SRC/specimens" "$SRC/gallery/textures/terra_apple_bark_height.png" "$B/material-showcase/renderbench-release/aiverse_lod_simplify" "$B/bark-mobile-scene"
@@ -64,7 +64,7 @@ To repeat, use the baseline and new cook directories as the first two arguments.
 
 ## Shared renderer integration
 
-Tested 43751dda11117cb8c2866680aea36d64a64b9544 after integrating the MACRO graph renderer at 6aa9f0f35. Reconfigured and rebuilt Release renderbench on KINGSTON. A separate fresh cook reproduced the three hero images, both mobile glTFs, scene and route byte-for-byte. The comparison images, sample archive and summary linked above now show this integrated revision. The earlier stage timings remain above for provenance.
+Tested 43751dda11117cb8c2866680aea36d64a64b9544 after integrating the MACRO graph renderer at 6aa9f0f35. Reconfigured and rebuilt Release renderbench on BUILD_VOLUME. A separate fresh cook reproduced the three hero images, both mobile glTFs, scene and route byte-for-byte. The comparison images, sample archive and summary linked above now show this integrated revision. The earlier stage timings remain above for provenance.
 
 | Integrated route | CPU median / P95 ms | GPU median / P95 ms | Callback interval median / P95 ms | Over 16.7 ms | Worst interval ms |
 |---|---:|---:|---:|---:|---:|
@@ -89,7 +89,7 @@ Reproduce with the two successive scene cooks and the command in the verificatio
 ## CPU scaling on repeated specimens
 Measure the production two-object tour and 16/64-object layouts with shared geometry, identical sun shadows and matched camera samples.
 
-Implementation and verification tree 91a945ed0f6ac78f95530b004db76b4a991047be, based on c1be1427e. The direct control used the saved pre-change Release executable. The updated executable compiled the changed translation units in the same KINGSTON Release build. Its CMake git-describe label predates the source changes. The photographed material, camera route, near budget, sun settings and 960 × 540 drawable are shared. The eager scene loads one moss and one vine asset, then adds translated instances of the vine in a grid at 19 × 22 cm spacing around the original. This measures a repeated-asset render workload. It does not cover AI, scene loading, independent material sets, per-object simulation or streaming.
+Implementation and verification tree 91a945ed0f6ac78f95530b004db76b4a991047be, based on c1be1427e. The direct control used the saved pre-change Release executable. The updated executable compiled the changed translation units in the same BUILD_VOLUME Release build. Its CMake git-describe label predates the source changes. The photographed material, camera route, near budget, sun settings and 960 × 540 drawable are shared. The eager scene loads one moss and one vine asset, then adds translated instances of the vine in a grid at 19 × 22 cm spacing around the original. This measures a repeated-asset render workload. It does not cover AI, scene loading, independent material sets, per-object simulation or streaming.
 
 The cooked recipe now allows conventional instancing and CPU-authored MDI. GPU-authored ICB stays outside this MACRO parity setup. The model owner reuses the node transform, primitive base within a mesh and per-draw fade eligibility. Metal snapshots the existing indirect-uniform opt-in once at the beginning of each frame. Control and updated paths matched camera trajectory, camera and sun-shadow triangle counts, per-tier node counts and the hero triangle budget on every frame. At 5 mm the two-object frame was pixel-identical. On the 64-object overview and tip the mean RGB-channel error stayed below 0.002 on a 0–255 scale for both updated modes. Batching uses a conservative union of projected material tiers; some distant tier-0 members can share tier 1.
 

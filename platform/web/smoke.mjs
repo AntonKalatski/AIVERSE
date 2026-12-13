@@ -51,7 +51,15 @@ try {
       };
     });
   }
-  page.on('console', (m) => { log.push(`[${m.type()}] ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
+  // Emscripten prints the engine's stderr through console.error, so tagged engine log lines
+  // ("[pack] mounted ...", "[spectrafx-entities] ...") and Emscripten's "warning: ..." notes arrive
+  // as errors. They count only when they say that something failed.
+  const failure = /error|fail|abort|exception|assert|panic|fatal|crash|invalid/i;
+  const engineLog = (t) => (/^\[[\w./:-]+\]\s/.test(t) || /^warning:\s/i.test(t)) && !failure.test(t);
+  page.on('console', (m) => {
+    log.push(`[${m.type()}] ${m.text()}`);
+    if (m.type() === 'error' && !engineLog(m.text())) errors.push(m.text());
+  });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
 

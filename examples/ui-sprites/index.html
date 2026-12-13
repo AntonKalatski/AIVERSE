@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спрайты интерфейса · AIVERSE</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11141c;color:#f6f7fa;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{width:min(712px,94%);margin:clamp(24px,6vh,72px) auto}
+header,footer,fieldset,.downloads{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,footer,legend{color:#b4bdce;font-size:14px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.08;letter-spacing:-.04em;margin:12px 0 24px}
+header b{font-size:13px;letter-spacing:.18em}
+fieldset{border:0;padding:0;margin:0;gap:6px;min-width:0}
+label{flex:1;background:#202632;text-align:center;padding:12px 8px;border-radius:10px;font-weight:600;cursor:pointer}
+input{position:absolute;opacity:0}
+label:has(:checked){background:#f0f3ff;color:#151c27}
+label:has(:focus-visible),a:focus-visible{outline:3px solid #6fa5fa;outline-offset:3px}
+section{margin:20px 0;padding:clamp(12px,4vw,36px);background:#1b202c;border-radius:18px}
+article{display:none}
+main:has(#candy:checked) .candy,main:has(#pixel:checked) .pixel,main:has(#relic:checked) .relic,main:has(#neon:checked) .neon{display:block}
+p{margin:0;color:#c7cfdf}
+img{display:block;width:100%;height:auto;margin:24px auto}
+.pixel img{image-rendering:pixelated}
+.downloads{justify-content:flex-start;border-top:1px solid #343c4d;padding-top:20px}
+a{color:inherit;text-underline-offset:4px;padding:8px}
+.png{display:grid;place-items:center;width:160px;height:64px;background:var(--sheet) 0 0/640px 224px no-repeat;font-weight:800;text-shadow:0 1px 3px #000,0 0 4px #000;text-decoration:none}
+.png:hover{background-position:-160px 0}
+.png:active{background-position:-320px 0;padding-top:14px}
+@media(max-width:520px){label{flex-basis:45%}.downloads{justify-content:center;gap:4px}.png{margin:0 18%}footer{gap:4px}}
+</style>
+<main>
+<header><b>AIVERSE / UI</b><small>19 спрайтов · 640 × 224 px</small></header>
+<h1>Спрайты интерфейса</h1>
+<fieldset aria-label="Стиль">
+<label><input type="radio" name="style" id="candy" checked>Candy</label>
+<label><input type="radio" name="style" id="pixel">Pixel</label>
+<label><input type="radio" name="style" id="relic">Relic</label>
+<label><input type="radio" name="style" id="neon">Neon</label>
+</fieldset>
+<section>
+<article class="candy" style="--sheet:url(candy/sprites.png)">
+<p>Закруглённые края, глянцевые блики и мягкие тени.</p>
+<img width="640" height="224" src="candy/sprites.png" alt="Атлас candy с кнопками, панелью, слотами, шкалами и значками">
+<div class="downloads">
+<a class="png" href="candy/sprites.png" download="sprites.png">Скачать PNG</a>
+<a href="candy/sprites.rcss" download>Стили RCSS</a>
+<a href="candy/sprites.json" download>Разметка JSON</a>
+</div>
+</article>
+<article class="pixel" style="--sheet:url(pixel/sprites.png)">
+<p>Ступенчатые контуры и четыре тона без сглаживания.</p>
+<img width="640" height="224" src="pixel/sprites.png" alt="Атлас pixel с кнопками, панелью, слотами, шкалами и значками">
+<div class="downloads">
+<a class="png" href="pixel/sprites.png" download="sprites.png">Скачать PNG</a>
+<a href="pixel/sprites.rcss" download>Стили RCSS</a>
+<a href="pixel/sprites.json" download>Разметка JSON</a>
+</div>
+</article>
+<article class="relic" style="--sheet:url(relic/sprites.png)">
+<p>Золотая окантовка, тёмная эмаль и ромбы в углах.</p>
+<img width="640" height="224" src="relic/sprites.png" alt="Атлас relic с кнопками, панелью, слотами, шкалами и значками">
+<div class="downloads">
+<a class="png" href="relic/sprites.png" download="sprites.png">Скачать PNG</a>
+<a href="relic/sprites.rcss" download>Стили RCSS</a>
+<a href="relic/sprites.json" download>Разметка JSON</a>
+</div>
+</article>
+<article class="neon" style="--sheet:url(neon/sprites.png)">
+<p>Скошенные углы, тонкие светлые линии и тёмное стекло.</p>
+<img width="640" height="224" src="neon/sprites.png" alt="Атлас neon с кнопками, панелью, слотами, шкалами и значками">
+<div class="downloads">
+<a class="png" href="neon/sprites.png" download="sprites.png">Скачать PNG</a>
+<a href="neon/sprites.rcss" download>Стили RCSS</a>
+<a href="neon/sprites.json" download>Разметка JSON</a>
+</div>
+</article>
+</section>
+<footer><span>Кнопка загрузки использует спрайт выбранного стиля.</span><span>PNG с прозрачностью</span></footer>
+</main>
+</html>

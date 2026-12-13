@@ -691,6 +691,7 @@ void Editor::drawGameWizard() {
     } else if (W.plan.isObject()) {
         ImGui::PushTextWrapPos(0);
         ImGui::TextDisabled("%s", W.plan.getStr("reason").c_str());
+        if (!W.plan.getStr("warning").empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), ICON_WARNING " %s", W.plan.getStr("warning").c_str());
         ImGui::PopTextWrapPos();
     }
     ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing();

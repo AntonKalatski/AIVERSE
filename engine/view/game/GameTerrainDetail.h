@@ -8,7 +8,7 @@
 //      levels maps get bevelled cliffs with organic (warped) outlines, rounded plateau corners and smooth
 //      ramps; heightfield maps get bicubic (Catmull-Rom) interpolation of the corners; both get fine noise
 //      per cell kind.
-// The renderer draws it (RtsTerrainRender: height texture + CDLOD patches) and GameView::heightAt samples
+// The renderer draws it (GameTerrainRender: height texture + CDLOD patches) and GameView::heightAt samples
 // it, so units and overlays stand on what is drawn. The editor core uses the same synthesis to create a
 // paintable detail layer and to compare it with the simulation surface (map_validate).
 // Library aiverse_terrain_detail (linked by the view and the editor core).

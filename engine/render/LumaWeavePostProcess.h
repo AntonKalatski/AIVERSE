@@ -225,6 +225,19 @@ public:
     bool staticGridComposition() const{return composeWithStaticGrid_;}
     void setEnabled(bool on){enabled_=on&&!aoOnly_;}
     bool enabled() const{return enabled_;}
+    bool allowsLegacyLocalVsmDirect()const override{
+        // A conflict must not transfer ownership to a different virtual
+        // lighting route. Ordinary legacy fallback remains available.
+        return (!enabled_||quality_==LumaWeaveQuality::Off)&&downstream_.allowsLegacyLocalVsmDirect();
+    }
+    bool allowsSunVsmMaterialReceivers()const override{
+        // Material/normal captures run before primary colour and contain
+        // no local direct contribution. Checked/temporal/AO paths still
+        // require their own parity contract.
+        return enabled_&&quality_!=LumaWeaveQuality::Off&&ready()&&
+            !legacyConflict()&&!checkedGeometry_.requiresChecked()&&!checkedViewDemand_.required()&&
+            !hybridRuntime_&&!nativeAoPending()&&downstream_.supportsLegacyLocalSurfaceLighting();
+    }
     void setQuality(LumaWeaveQuality q) {
         // Called by the native coordinator EVERY frame. Never reset the
         // adaptive controller merely because the requested upper tier stays
@@ -266,6 +279,21 @@ public:
     bool confirmExternalGpuCompletion(uint64_t serial,bool success) {
         return producer_.confirmExternalCompletion(serial,success);
     }
+
+    // Called after the renderer's local atlas raster, outside encoders.
+    // Upload is opt-in via the matching geometry certificate in the caster
+    // request. The ordinary opaque hybrid compute variant may consume it;
+    // unsupported checked variants retain their existing ray path.
+    void acceptLocalVsmShadowPacket(Renderer3D& renderer) override{
+        producer_.revokeVirtualShadowPacket();
+        if(!enabled_||quality_==LumaWeaveQuality::Off||!ready()||!sourcesPublished_||
+           !geometryPublished_||!rtPacket_||legacyConflict())return;
+        LumaVsmGpuPacket packet;
+        if(renderer.buildLumaVsmGpuPacket(*rtPacket_,producer_.geometryRevision(),packet))
+            producer_.stageVirtualShadowPacket(packet);
+    }
+    LumaVsmGpuBinding localVsmGpuBinding()const{return producer_.virtualShadowBinding();}
+    void setLocalShadowDiagnostics(bool enabled){producer_.setVirtualShadowDiagnostics(enabled);}
 
     bool publishSources(const LumaWeaveRegistry& sources,
                         const LumaWeaveClusters& clusters) {
@@ -914,7 +942,8 @@ public:
     // the frame carries this view's packet while LumaWeave is on and has sources.
     void acceptRayTracing(const RtFrameResources& frame) override {
         if(hybridNativeRequested_||nativeAoPending())hybridNativeScene_=frame;
-        if(!enabled_ || quality_==LumaWeaveQuality::Off || !sourcesPublished_ || !rtPacket_ || rtPacket_->lights.empty()) {
+        if(!enabled_ || quality_==LumaWeaveQuality::Off || legacyConflict() ||
+           !sourcesPublished_ || !rtPacket_ || rtPacket_->lights.empty()) {
             downstream_.acceptRayTracing(frame);
             return;
         }

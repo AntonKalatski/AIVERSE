@@ -31,6 +31,14 @@ public:
     std::size_t vertexCount() const noexcept { return vertexCount_; }
     std::size_t targetCount() const noexcept { return targetCount_; }
     std::size_t gpuBytes() const noexcept { return gpuBytes_; }
+    // All [0,1] sparse weight combinations, including accumulation slack.
+    // Immutable asset-level interval, not a readback or a sampled pose.
+    bool positionEnvelope(render::float3& lo,render::float3& hi) const noexcept {
+        if(!positionEnvelopeValid_)return false;
+        lo=positionLo_;hi=positionHi_;return true;
+    }
+    // Asset-wide upper bound on nonzero-weight packed joint indices.
+    std::uint32_t requiredPaletteSlots() const noexcept { return requiredPaletteSlots_; }
     const std::string& lastError() const noexcept { return error_; }
 
     // Internal compute handles are borrowed. Actors hold shared_ptr until
@@ -55,6 +63,9 @@ private:
     gfx::ComputeHandle morphKernel_{}, packKernel_{};
     std::size_t vertexCount_ = 0, targetCount_ = 0, gpuBytes_ = 0;
     GpuMorphUniforms params_{};
+    render::float3 positionLo_{},positionHi_{};
+    bool positionEnvelopeValid_=false;
+    std::uint32_t requiredPaletteSlots_=0;
     std::string error_;
 };
 

@@ -1,0 +1,11 @@
+{
+  "sha": "ccc90b4afd9b77d70a262873307c503034db8007",
+  "argv": [
+    "bash",
+    "-c",
+    "c++ -std=c++20 -fsyntax-only -Wall -Wextra -Werror -I . -I libraries/include -I apps/editor/core apps/editor/core/XrOps.cpp && for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/xr_tools_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xt && /tmp/xt || exit 1; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-tools-x10b-linux.log.txt",
+  "sha256": "b253a9bac98fef7fd4ca78486167e9bdae053c81dc3a8590e6817618c016e7e9"
+}

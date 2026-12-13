@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include "PlanetOps.h"
 #include "engine/game/MapGrid.h"
-#include "engine/game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include "engine/view/game/GamePlanet.h"
 
 namespace aiverse::editor {
@@ -37,7 +37,7 @@ const SampleCache& samplesOf(int N, int k) {
     if (cache.size() > 4) cache.clear();
     SampleCache c;
     const int M = N * k, S = (M + 1) * (M + 1);
-    game::CubeSphere cs(M);
+    spatial::CubeSphere cs(M);
     c.dirs.resize(size_t(6 * S));
     c.canon.resize(size_t(6 * S));
     for (int f = 0; f < 6; ++f)

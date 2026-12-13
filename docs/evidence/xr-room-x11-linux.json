@@ -1,0 +1,11 @@
+{
+  "sha": "b5b8c416e87764f6f0d487a1f7d6079728e6fec4",
+  "argv": [
+    "bash",
+    "-c",
+    "source /tmp/emsdk/emsdk_env.sh >/dev/null 2>&1 && em++ --version | head -1 && bash demos/xr-room/build.sh /tmp/webxr-build /tmp/xr-room-site/xr-ev 2>&1 | grep -v '^shared:INFO'; (cd /tmp/xr-room-site/xr-ev && sha256sum index.html index.js index.wasm) && node demos/xr-room/check.cjs http://127.0.0.1:8767/xr-ev/index.html /tmp/xr-ev-cap && bash tests/xr/web/test.sh /tmp/wxweb-ev11 2>&1 | grep -v 'GL Driver'"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-room-x11-linux.log.txt",
+  "sha256": "20dc117df1a457f9d20f20077181ce4f5ef91956a50028f42b9b4348dfb8172b"
+}

@@ -3,7 +3,7 @@
 #include "engine/net/HeroInput.h"
 #include "engine/game/Commerce.h"
 #include "engine/game/GameCore.h"
-#include "engine/game/TopDown.h"
+#include "engine/game/DirectControl.h"
 
 namespace aiverse::net::city {
 namespace {
@@ -19,10 +19,10 @@ Mirror::Mirror(Simulation& local, Client& client) : sim_(local), client_(client)
     });
     sim_.setCommandSink([this](Command&& c) {
         if (c.type == kCmdHeroInput) {   // the stick: remembered, to draw the hero ahead of the server's word
-            const topdown::Input in = topdown::unpack(c.param);
+            const direct_control::Input in = direct_control::unpack(c.param);
             double speed = 0;
             if (hero_.valid() && sim_.world().alive(hero_)) speed = mod(sim_).rules().types[sim_.world().get<game::Unit>(hero_).type].speed.toDouble();
-            const Vec3 dir = game::TopDown::direction(in.moveAngle);
+            const Vec3 dir = game::DirectControl::direction(in.moveAngle);
             const double k = speed * double(in.moveMag) / 1000.0;
             sticks_.push_back({time_, dir.x.toDouble() * k, dir.z.toDouble() * k});
         }
@@ -61,7 +61,7 @@ void Mirror::placeHero(double seconds) {
     if (predict_ && !heroInside_) {
         // The way the server will go in that time: the velocity follows the stick as the hero's does (accel / decel).
         double accel = 0, decel = 0;
-        if (game::TopDown* td = mod(sim_).topDown()) { accel = td->rules().accel.toDouble(); decel = td->rules().decel.toDouble(); }
+        if (game::DirectControl* td = mod(sim_).directControl()) { accel = td->rules().accel.toDouble(); decel = td->rules().decel.toDouble(); }
         size_t i = 0;
         double vx = 0, vz = 0;   // at the window's start: what the stick asked before it, taken as reached
         if (!sticks_.empty() && sticks_[0].at <= time_ - L) { vx = sticks_[0].vx; vz = sticks_[0].vz; }
@@ -226,7 +226,7 @@ void Mirror::apply() {
         heroKnown_ = true;
         heroInside_ = (it->second.state.flags & 2) != 0;
     } else heroKnown_ = false;
-    if (game::TopDown* td = m.topDown(); td && td->active())
+    if (game::DirectControl* td = m.directControl(); td && td->active())
         if (auto* ts = td->store(sim_); ts && client_.slot() < ts->pilots.size()) ts->pilots[client_.slot()].hero = hero_;
     // His money, as the UI reads it.
     if (game::Commerce* c = m.commerce(); c && c->active() && client_.slot() < m.state(sim_).players.size()) {

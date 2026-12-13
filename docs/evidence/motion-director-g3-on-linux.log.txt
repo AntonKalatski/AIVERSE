@@ -1,0 +1,10 @@
+motion_director_core: OK
+motion_director_stub: OK
+motion_* operations: create/get/set/undo/redo, validate, sample, providers, generate, retarget passed
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "motion-director", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["motion_create", "motion_generate", "motion_get", "motion_list", "motion_providers", "motion_redo", "motion_retarget", "motion_sample", "motion_set", "motion_undo", "motion_validate"]}
+NOTE: authoring and GPU validation still need dedicated per-system tests.
+0 error(s), 0 warning(s)
+numeric mode debt: ok (421 files, 3584 uses of the fixed-point representation left)
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+Agent contract routing: 0 error(s)

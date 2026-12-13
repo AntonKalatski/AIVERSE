@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "\nb=/Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu\nctest --output-on-failure --no-tests=error --test-dir \"$b\" -R \"^(quake3_bsp|static_impostor_lod|rt_scene_contract|render_cpu_device|render_cpu_textured_model|reflection_probes_unit|additive_blend_frame|terraweave_forest_scene|order_upgrade_mcp|lighting_model_vt_shader_injection|lighting_lumaweave_exact|rt_deform_visibility_caster|lighting_model_geometry)$\"\nclang++ -std=c++20 -Werror=tautological-constant-out-of-range-compare -I. -fsyntax-only engine/render/RtDeform.cpp\nexport PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH EM_CONFIG=/Volumes/KINGSTON/AIVERSE-builds/pr276-site/toolchains/emsdk/.emscripten EM_CACHE=/Volumes/KINGSTON/AIVERSE-builds/pr276-site/emcache\n/Volumes/KINGSTON/AIVERSE-builds/pr276-site/toolchains/emsdk/upstream/emscripten/em++ -std=c++20 -Werror=tautological-constant-out-of-range-compare -I. -fsyntax-only engine/render/RtDeform.cpp\n"
+    "\nb=$BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu\nctest --output-on-failure --no-tests=error --test-dir \"$b\" -R \"^(quake3_bsp|static_impostor_lod|rt_scene_contract|render_cpu_device|render_cpu_textured_model|reflection_probes_unit|additive_blend_frame|terraweave_forest_scene|order_upgrade_mcp|lighting_model_vt_shader_injection|lighting_lumaweave_exact|rt_deform_visibility_caster|lighting_model_geometry)$\"\nclang++ -std=c++20 -Werror=tautological-constant-out-of-range-compare -I. -fsyntax-only engine/render/RtDeform.cpp\nexport PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH EM_CONFIG=$BUILD_VOLUME/AIVERSE-builds/pr276-site/toolchains/emsdk/.emscripten EM_CACHE=$BUILD_VOLUME/AIVERSE-builds/pr276-site/emcache\n$BUILD_VOLUME/AIVERSE-builds/pr276-site/toolchains/emsdk/upstream/emscripten/em++ -std=c++20 -Werror=tautological-constant-out-of-range-compare -I. -fsyntax-only engine/render/RtDeform.cpp\n"
   ],
   "exit_code": 0,
   "log": "docs/evidence/macro-consumer-review-dec02.log.txt",
-  "sha256": "39094c2345cbdcf78ee1f843719112e193bc5f52096048d48e12be9c97b9f187"
+  "sha256": "f856d5a38c4abfc96c5942aa013f839527dc3adcf586b1534521d2bcc35b4d64"
 }

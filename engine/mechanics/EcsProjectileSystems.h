@@ -1,5 +1,5 @@
-// A shared ECS mechanic: projectile flight and impact staging for every genre.
-// The same components and system can be attached to RTS units, FPS weapons,
+// A shared ECS mechanic: projectile flight and impact staging for every game.
+// The same components and system can be attached to units, character weapons,
 // turrets on vehicles, drones, spells or user-defined native game objects.
 //
 // Flight movement/collision policy is independent from who launched the shot.
@@ -35,7 +35,7 @@ struct ProjectileImpactEvent {
 // mines, dropped objects and other physical projectiles that have their
 // OWN expiration/fuse system. Does not apply impact damage or despawn.
 // The divisor form is deliberate: it preserves fixed-point /2_fx rounding
-// of the pre-ECS FPS grenade solver, unlike multiplying by a half constant.
+// of the pre-ECS actor grenade solver, unlike multiplying by a half constant.
 struct BounceMotionConfig {
     Fixed gravity=10_fx;
     Fixed bounceDivisor=2_fx;

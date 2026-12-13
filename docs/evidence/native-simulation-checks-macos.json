@@ -3,7 +3,7 @@
   "argv": [
     "sh",
     "-ec",
-    "python3 tests/native_simulation_checks_mcp.py /Volumes/KINGSTON/AIVERSE-builds/aiv202-native-checks/aiversemcp . && python3 tools/mcp/audit_registry.py /Volumes/KINGSTON/AIVERSE-builds/aiv202-native-checks/aiversemcp --engine . --feature-manifest docs/features/native-simulation-checks.json"
+    "python3 tests/native_simulation_checks_mcp.py $BUILD_VOLUME/AIVERSE-builds/aiv202-native-checks/aiversemcp . && python3 tools/mcp/audit_registry.py $BUILD_VOLUME/AIVERSE-builds/aiv202-native-checks/aiversemcp --engine . --feature-manifest docs/features/native-simulation-checks.json"
   ],
   "exit_code": 0,
   "log": "docs/evidence/native-simulation-checks-macos.log.txt",

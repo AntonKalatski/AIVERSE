@@ -321,7 +321,7 @@ void GameView::buildLook(gfx::Device& dev, const UnitType& t, TypeLook& L) {
             lc.lodDistance = num(lj["distance"], 30);
             const Model& base = *L.models[0].model;
             for (const auto& c0 : base.clips) lc.clipMap.push_back(lc.model->findClip(c0.name));
-            // Every genre uses the same name-based authoring helper;
+            // Every game uses the same name-based authoring helper;
             // the resulting explicit source-to-visual map is compiled once.
             auto retarget=std::make_shared<view::ModelPoseRetarget>(
                 view::makeNamedModelPoseRetarget(base,*lc.model));
@@ -664,6 +664,11 @@ std::vector<std::string> GameView::modelSourcesOf(size_t type) const {
         [&](const std::string& path, const std::string&) {
             if (std::find(out.begin(), out.end(), path) == out.end()) out.push_back(path);
         });
+    // model:TYPE (index 0) is the type's own model whatever the authoring key order: a portrait, LOD or
+    // stage model listed before it in the JSON must not take index 0.
+    const std::string main = rules_->types[type].view.getStr("model");
+    if (const auto it = std::find(out.begin(), out.end(), main); !main.empty() && it != out.end())
+        std::rotate(out.begin(), it, it + 1);
     return out;
 }
 
@@ -768,6 +773,7 @@ size_t GameView::reloadModelSources(const std::vector<std::string>& sources) {
     // Rebind only previously resident appearances. Unloaded editor types
     // continue to load on demand from fresh sources.
     for(const auto type:rebuild)loadType(type);
+    if(invalidated)entityMaterials_.clear();   // per-object materials rebuild for the new models
     return invalidated;
 }
 
@@ -776,7 +782,8 @@ size_t GameView::reloadModelSources(const std::vector<std::string>& sources) {
 // unlinking any old animation state, so malformed edits preserve last-good.
 bool GameView::reloadAppearanceTypes(const std::set<size_t>& types,
                                     bool reloadMaterialLibrary,
-                                    size_t* refreshed) {
+                                    size_t* refreshed,
+                                    bool stageOnly) {
     if(refreshed)*refreshed=0;
     // Preserve last-good materials, pending shader state and CPU preparation.
     if(modelMutationBlocked())return false;
@@ -835,7 +842,7 @@ bool GameView::reloadAppearanceTypes(const std::set<size_t>& types,
                           render::ModelResourceCache::ModelMap& models)
             :enabled(flag),activeImages(targetImages),activeModels(targetModels) {
             if(enabled || activeImages || activeModels)
-                throw std::logic_error("nested RTS appearance transaction");
+                throw std::logic_error("nested unit appearance transaction");
             enabled=true;
             activeImages=&images;
             activeModels=&models;
@@ -898,7 +905,8 @@ bool GameView::reloadAppearanceTypes(const std::set<size_t>& types,
                     oldChoice.legs.size()==nextChoice.legs.size() &&
                     oldChoice.attach.size()==nextChoice.attach.size() &&
                     oldChoice.additive.size()==nextChoice.additive.size() &&
-                    oldChoice.weaponPoses.size()==nextChoice.weaponPoses.size();
+                    oldChoice.weaponPoses.size()==nextChoice.weaponPoses.size() &&
+                    oldChoice.weaponClipSets==nextChoice.weaponClipSets;
             };
             bool canPreserve=reloadMaterialLibrary &&
                 candidate.models.size()==previous.models.size() &&
@@ -956,7 +964,7 @@ bool GameView::reloadAppearanceTypes(const std::set<size_t>& types,
                 }
             }
             // The prepared snapshot publishes copies of EXACTLY the
-            // material/node/variant data already authored for the RTS choice.
+            // material/node/variant data already authored for the unit choice.
             // It performs no second texture upload or graph compilation.
             size_t packetOrdinal=0;
             const auto stageChoice=[&](ModelChoice& choice,const std::string& kind) {
@@ -990,7 +998,8 @@ bool GameView::reloadAppearanceTypes(const std::set<size_t>& types,
         warnings_.push_back(std::string("appearance reload: ")+e.what());
         return false;
     }
-    if(staged.empty())return true;
+    if(staged.empty()||stageOnly)return true;   // stageOnly: staged models and images are retired unpublished
+    entityMaterials_.clear();   // per-object materials rebuild against the published looks
     try {
         // Check all cache keys and prepare shared GPU cache map nodes
         // BEFORE the first live Model image vector is modified. This
@@ -1136,7 +1145,7 @@ bool GameView::applyGraphMaterial(size_t type,size_t choice,const view::LiveAppe
     }
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 std::optional<GameView::ScalarPbrState> GameView::scalarPbrState(
         size_t type,size_t choice,size_t material) const {
     if(activeStagedModels_||cameraPreparedCapture_)return {};
@@ -1460,14 +1469,16 @@ void GameView::configureExtras(gfx::Device& dev, const UnitType& t, const Json& 
         if (n < 0) warn(t, std::string(what) + ": node '" + j.str() + "' not found in " + m.path);
         return n;
     };
-    if (v.has("attach")) c.attach.clear();
+    if (v.has("attach")) {c.attach.clear();c.attachmentsComplete=true;}
     for (const auto& aj : v["attach"].items()) { // sockets: weapons, shields, carried cargo, banners
         Attachment at;
         at.model = loadModelCached(dev, t, aj.getStr("model"));
-        if (!at.model) continue;
+        if (!at.model) {c.attachmentsComplete=false;continue;}
+        at.modelGeneration=view::ModelPublicationEpoch::next();
         at.materials = at.model->materials;
         for (auto& mt : at.materials) if (lower(mt.name).find("team") != std::string::npos && mt.team == TeamMode::None) mt.team = TeamMode::Tint;
         at.node = node(aj["node"], "attach");
+        at.socketValid=!aj["node"].isString()||aj["node"].str().empty()||at.node>=0;
         at.weapon=aj.getStr("weapon");
         const float3 r = vec3(aj["rotate"], {0, 0, 0}) * kDeg;
         const float sc = num(aj["scale"], 1);
@@ -1486,6 +1497,11 @@ void GameView::configureExtras(gfx::Device& dev, const UnitType& t, const Json& 
         for(const auto&[name,pose]:spec.members())if(pose.isObject()){
             WeaponPose wp;wp.weapon=name;wp.hold=m.findClip(pose.getStr("hold"));wp.aim=m.findClip(pose.getStr("aim"));wp.attack=m.findClip(pose.getStr("attack"));c.weaponPoses.push_back(wp);
         }
+    }
+    if(v.has("weaponClipSets")){
+        c.weaponClipSets.clear();
+        if(!v["weaponClipSets"].isArray())warn(t,"weaponClipSets: expected an array of clip suffixes");
+        else for(const auto& suffix:v["weaponClipSets"].items())c.weaponClipSets.push_back(suffix.str());
     }
     if (v.has("muzzle")) {
         const Json& mz = v["muzzle"];
@@ -1663,9 +1679,9 @@ void GameView::configureChoice(gfx::Device& dev, const UnitType& t, const Json& 
     for (const auto& n : team.items())
         if (m.findMaterial(n.str()) < 0) warn(t, "team: material '" + n.str() + "' not found in " + m.path);
 
-    // Shared genre-independent CPU policy preserves authored "*" then
+    // Shared game-independent CPU policy preserves authored "*" then
     // named material layering, descendant node assignments and variants.
-    // GPU texture loading and warnings remain owned by this RTS host.
+    // GPU texture loading and warnings remain owned by this unit host.
     const auto appearance=view::AppearanceChoiceAuthoring::resolve(
         m,v,[this,&t](const std::string& message) {warn(t,message);});
     if(strictAppearanceReload_) {
@@ -1694,7 +1710,7 @@ void GameView::configureChoice(gfx::Device& dev, const UnitType& t, const Json& 
         Material material;
         material.name=extra.name;
         // Name/reference defaults and GPU texture side effects match the
-        // pre-existing RTS choice path; only the rule resolution moved.
+        // pre-existing unit choice path; only the rule resolution moved.
         const Json resolved=resolveMaterial(t,extra.reference);
         apply(material,resolved);
         c.materials.push_back(std::move(material));
@@ -1756,7 +1772,7 @@ void GameView::configureChoice(gfx::Device& dev, const UnitType& t, const Json& 
                 for (const char* const* cand = kAuto[k]; *cand && cs.clips.empty(); ++cand)
                     if (ln.find(*cand) != std::string::npos) cs.clips.push_back(ci);
             }
-            // numbered variants of the same action (Warcraft III "Stand", "Stand - 2", "Attack - 1",
+            // numbered variants of the same action ("Stand", "Stand - 2", "Attack - 1",
             // "Attack - 2"): all of them, one picked at random like an explicit list
             if (cs.clips.size() == 1) {
                 auto base = [](std::string n) {

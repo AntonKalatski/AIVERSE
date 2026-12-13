@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "id": "web-texture-budget-shared",
+  "owner": "build",
+  "changed_paths": [
+    "apps/renderbench/Bench.h",
+    "apps/renderbench/BenchStreaming.h",
+    "apps/renderbench/RecipeCheck.h",
+    "apps/renderbench/SceneAssets.h",
+    "docs/agents/feature-policy.json",
+    "docs/agents/render-resources.md",
+    "docs/devlog/systems.json",
+    "docs/renderbench-scene-reference.md",
+    "docs/renderbench-walk-web.md",
+    "engine/render/ModelTextureBudget.h",
+    "tests/render/ModelTextureBudget.cpp",
+    "docs/agent-handoffs/web-texture-budget-shared-initial.md",
+    "docs/evidence/web-walk-iteration/texture-budget-shared.png",
+    "docs/features/web-texture-budget-shared.json",
+    "docs/features/web-texture-budget-shared.json",
+    "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Ledger shared by main, additions, streamed; web auto budget from navigator.deviceMemory; report and overlay.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation-side CPU pass on loaded Models before upload; no ECS or simulation state; streamed hook runs on the existing prepare worker with a thread-safe ledger.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "render::ModelTextureBudgetLedger, render::autoTextureBudgetMiB, applyModelTextureBudget startCap.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Once per image at load; not measured.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web checked; streamed models and native not run here. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "None.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md Texture memory.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "CTest model_texture_budget passes when run directly; browser runs in the handoff. No test report file recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/web-texture-budget-shared-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md, docs/agents/render-resources.md.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap target 4.1.0; capture docs/evidence/web-walk-iteration/texture-budget-shared.png.",
+      "evidence": [
+        "docs/agent-handoffs/web-texture-budget-shared-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

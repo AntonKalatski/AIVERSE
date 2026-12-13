@@ -1,15 +1,16 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../gfx/Gfx.h"
 namespace aiverse::render::hybrid {
 inline gfx::ComputeHandle createFallbackArgsPipeline(gfx::Device& d){
  if(!d.supportsGpuComputeIndirect()||!d.gpuHealthy())return {};
- const char* m=R"S(
+ const char* m=AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 kernel void fallbackArgs(device const uint* count [[buffer(0)]],device uint* args [[buffer(1)]],constant uint4& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  if(i!=0)return;uint n=min(count[0],u.x);args[0]=max(1u,(n+63u)/64u);args[1]=1;args[2]=1;
 }
-)S";
+)S");
  const char* g=R"S(#version 450
 layout(local_size_x=64) in;
 layout(std430,binding=0) readonly buffer Count {uint count;};

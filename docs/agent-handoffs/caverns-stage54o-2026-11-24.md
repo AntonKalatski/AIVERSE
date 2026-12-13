@@ -18,4 +18,4 @@ Date: 2026-11-24. Continue in integration/caverns-studio-stage54c-20261124. Main
 
 ## Next Stage54p
 
-Connect planetary chart preview to the exact paired cut/collar owner (actual planet mesh source, no duplicate surface); add full chart coverage/LOD and multi-region support, explicit native game loading and gravity-oriented navigation. Review existing source/build integration before native and frontend QA. No compiler, CTest, TS build, screenshots or GPU/physics acceptance performed. Mandatory KINGSTON native validation before main. Feature incomplete.
+Connect planetary chart preview to the exact paired cut/collar owner (actual planet mesh source, no duplicate surface); add full chart coverage/LOD and multi-region support, explicit native game loading and gravity-oriented navigation. Review existing source/build integration before native and frontend QA. No compiler, CTest, TS build, screenshots or GPU/physics acceptance performed. Mandatory BUILD_VOLUME native validation before main. Feature incomplete.

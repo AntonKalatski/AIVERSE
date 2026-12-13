@@ -2,7 +2,7 @@
   "cases": [
     [
       "selection256",
-      "/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/selection-boundary",
+      "$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/fixtures/selection-boundary",
       0
     ],
     [

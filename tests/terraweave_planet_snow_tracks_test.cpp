@@ -4,7 +4,7 @@
 #include <random>
 #include <set>
 using namespace aiverse::terraweave;
-// Same basis as game::kSphereFaces. Native contact fixture exercises the
+// Same basis as spatial::kSphereFaces. Native contact fixture exercises the
 // actual engine basis; this standalone oracle does not require the engine.
 static constexpr PlanetTrackBasis basis{{
     {{1,0,0},{0,0,-1},{0,-1,0}},{{-1,0,0},{0,0,1},{0,-1,0}},

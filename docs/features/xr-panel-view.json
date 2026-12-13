@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "id": "xr-panel-view",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "demos/xr-room/build.sh",
+    "demos/xr-room/check.cjs",
+    "demos/xr-room/index.html",
+    "demos/xr-room/main.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "docs/devlog/entries/2026-12-13-inputflow-xr-panel.json",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/xr/XrPanelView.h",
+    "site/manifest.json",
+    "skills/ui/aiverse-xr/SKILL.md",
+    "tests/xr/xr_panel_view_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage X6b: XrPanelView draws the UiLayer into a panel render target and shows it on a quad in Renderer3D; xrLaser/laserWorldMatrix give laser and cursor.",
+      "evidence": [
+        "engine/xr/XrPanelView.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation only: reads XrWorldPanel/Transform and the world UI driver; no simulation state changes. GPU-TWIN exempt (presentation glue), catalog row xr.panel_view.",
+      "evidence": [
+        "engine/xr/XrPanelView.h",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "xr::XrPanelView (init/attach/detach/deliver/renderPanel/draw), panelWorldMatrix, xrLaser, laserWorldMatrix.",
+      "evidence": [
+        "engine/xr/XrPanelView.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/ui/aiverse-xr/SKILL.md lists XrPanelView and the one-live-panel limit.",
+      "evidence": [
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Presentation helper; no MCP op needed (xr_* ops cover data).",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Web sample, no Studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No inspector fields.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Panel spec persists via aiverse.xr.panel (X6); the view keeps no state.",
+      "evidence": [
+        "engine/xr/XrRigPersistence.h"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Swiftshader headless reaches the scripted frames; no benchmark on a headset.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (WebGL2) checked in headless Chromium without a headset. Real headset and phone browsers not run.",
+      "evidence": [
+        "demos/xr-room/check.cjs"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine runtime built for web with AIVERSE_WEB_XR=ON.",
+      "evidence": [
+        "demos/xr-room/build.sh"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Geometry test runs without a device; GPU half in headless Chromium.",
+      "evidence": [
+        "tests/xr/xr_panel_view_tests.cpp",
+        "demos/xr-room/check.cjs"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "demos/xr-room panel with a Reset cubes button.",
+      "evidence": [
+        "demos/xr-room/README.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_panel_view PASS (GCC -Werror -pedantic, Fixed and float); ctest xr_ 10/10; demos/xr-room/check.cjs PASS (panel button pressed once).",
+      "evidence": [
+        "tests/xr/xr_panel_view_tests.cpp",
+        "docs/evidence/xr-panel-view-x6b-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X6b entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/agents/xr.md X6b, XR skill.",
+      "evidence": [
+        "docs/agents/xr.md",
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry with two frames; web demo updated (site/manifest.json webDemos xr-room).",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-inputflow-xr-panel.json",
+        "site/manifest.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-xr",
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-panel-view-x6b-linux.json"
+  ]
+}

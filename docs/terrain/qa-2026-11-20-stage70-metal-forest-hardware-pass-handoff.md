@@ -10,7 +10,7 @@ Draft PR #53: https://github.com/chromealex/AIVERSE/pull/53
 **Tested SHA**: `0133eb21b211af62d205952db77c50589ae55a13`.
 
 The user ran `bash tools/terraweave-forest-metal-acceptance.sh` on
-Mac Studio in `/Users/aleksandrfeer/Projects/AIVERSE-terraweave-stage70-local-qa`.
+Mac Studio in `$HOME/Projects/AIVERSE-terraweave-stage70-local-qa`.
 The transcript contains a successful compiled and linked production
 `aiverse_terraweave_metal_forest_test` target and exact hardware
 CTest registration `Test #214: terraweave_metal_forest`.

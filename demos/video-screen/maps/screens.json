@@ -1,0 +1,78 @@
+{
+  "name": "Two screens, one video each",
+  "size": [
+    20,
+    14
+  ],
+  "players": [
+    {
+      "name": "Local",
+      "team": 1,
+      "start": [
+        10,
+        9
+      ]
+    },
+    {
+      "name": "Other",
+      "team": 2
+    }
+  ],
+  "terrain": {
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "entities": [
+    {
+      "type": "screen",
+      "owner": 1,
+      "pos": [
+        5,
+        6
+      ],
+      "components": {
+        "VideoSource": {
+          "path": "videos/reel-demo.mov",
+          "loop": true,
+          "positional": true,
+          "screenMaterial": 1,
+          "glow": 1.2
+        }
+      },
+      "facing": 180
+    },
+    {
+      "type": "screen",
+      "owner": 2,
+      "pos": [
+        15,
+        6
+      ],
+      "components": {
+        "VideoSource": {
+          "path": "videos/reel-demo.mov",
+          "loop": true,
+          "muted": true,
+          "rate": 0.5,
+          "screenMaterial": 1,
+          "glow": 1.2
+        }
+      },
+      "facing": 180
+    }
+  ]
+}

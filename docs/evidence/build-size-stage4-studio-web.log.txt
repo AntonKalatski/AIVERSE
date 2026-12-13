@@ -1,0 +1,434 @@
+
+> @aiverse/studio-web@0.1.0 test:shell
+> node --experimental-strip-types --test tests/workspaces.test.mjs tests/inspectorActions.test.mjs tests/hierarchyFilter.test.mjs tests/rulesSchema.test.mjs tests/planetForestSchema.test.mjs tests/floating.test.mjs tests/buildLogic.test.mjs tests/buildProtection.test.mjs tests/buildSize.test.mjs tests/consoleLogic.test.mjs tests/toolSchema.test.mjs tests/focusLoss.test.mjs
+
+TAP version 13
+# Subtest: native build progress follows the most recent valid generator output
+ok 1 - native build progress follows the most recent valid generator output
+  ---
+  duration_ms: 1.432285
+  type: 'test'
+  ...
+# Subtest: bytes
+ok 2 - bytes
+  ---
+  duration_ms: 0.183825
+  type: 'test'
+  ...
+# Subtest: steps, errors and missing toolchains from the aiversebuild log
+ok 3 - steps, errors and missing toolchains from the aiversebuild log
+  ---
+  duration_ms: 0.469422
+  type: 'test'
+  ...
+# Subtest: run label
+ok 4 - run label
+  ---
+  duration_ms: 0.145317
+  type: 'test'
+  ...
+# Subtest: buildTitle names the run and its result
+ok 5 - buildTitle names the run and its result
+  ---
+  duration_ms: 0.10953
+  type: 'test'
+  ...
+# Subtest: buildStatusShown: running and failures stay, success fades, estimates never show
+ok 6 - buildStatusShown: running and failures stay, success fades, estimates never show
+  ---
+  duration_ms: 0.091377
+  type: 'test'
+  ...
+# Subtest: lastLogLines keeps the last non-empty lines
+ok 7 - lastLogLines keeps the last non-empty lines
+  ---
+  duration_ms: 0.11318
+  type: 'test'
+  ...
+# Subtest: buildRunChange: start, end, and a short run that finished between two polls
+ok 8 - buildRunChange: start, end, and a short run that finished between two polls
+  ---
+  duration_ms: 0.096394
+  type: 'test'
+  ...
+# Subtest: protection defaults match the build tool: off, strip on, offline key, offline start allowed
+ok 9 - protection defaults match the build tool: off, strip on, offline key, offline start allowed
+  ---
+  duration_ms: 1.329599
+  type: 'test'
+  ...
+# Subtest: mode selector maps to game.json fields and back, keeping the other settings
+ok 10 - mode selector maps to game.json fields and back, keeping the other settings
+  ---
+  duration_ms: 0.289961
+  type: 'test'
+  ...
+# Subtest: key server rule mirrors validKeyServerUrl
+ok 11 - key server rule mirrors validKeyServerUrl
+  ---
+  duration_ms: 0.305372
+  type: 'test'
+  ...
+# Subtest: notes warn about Debug, Web online key and a missing server
+ok 12 - notes warn about Debug, Web online key and a missing server
+  ---
+  duration_ms: 0.15815
+  type: 'test'
+  ...
+# Subtest: only changed fields are sent
+ok 13 - only changed fields are sent
+  ---
+  duration_ms: 0.245628
+  type: 'test'
+  ...
+# Subtest: size defaults match aiversebuild: optimised, automatic modules, arm64 only
+ok 14 - size defaults match aiversebuild: optimised, automatic modules, arm64 only
+  ---
+  duration_ms: 1.891372
+  type: 'test'
+  ...
+# Subtest: only changed fields go to studio.buildSize; a custom module list is never rewritten
+ok 15 - only changed fields go to studio.buildSize; a custom module list is never rewritten
+  ---
+  duration_ms: 0.168271
+  type: 'test'
+  ...
+# Subtest: filters by level, source and text
+ok 16 - filters by level, source and text
+  ---
+  duration_ms: 0.938662
+  type: 'test'
+  ...
+# Subtest: entity ids and project files become links
+ok 17 - entity ids and project files become links
+  ---
+  duration_ms: 0.380524
+  type: 'test'
+  ...
+# Subtest: classifies native builder diagnostics in both output languages
+ok 18 - classifies native builder diagnostics in both output languages
+  ---
+  duration_ms: 0.595177
+  type: 'test'
+  ...
+# Subtest: Lua diagnostics link to the source line and retain adjacent punctuation
+ok 19 - Lua diagnostics link to the source line and retain adjacent punctuation
+  ---
+  duration_ms: 0.222362
+  type: 'test'
+  ...
+# Subtest: window query carries a key and known panels
+ok 20 - window query carries a key and known panels
+  ---
+  duration_ms: 1.221494
+  type: 'test'
+  ...
+# Subtest: floating list round-trips; junk, empty windows and duplicate panels are dropped
+ok 21 - floating list round-trips; junk, empty windows and duplicate panels are dropped
+  ---
+  duration_ms: 0.700615
+  type: 'test'
+  ...
+# Subtest: panels belong to exactly one floating window
+ok 22 - panels belong to exactly one floating window
+  ---
+  duration_ms: 0.32939
+  type: 'test'
+  ...
+# Subtest: a floating dock keeps its arrangement but holds exactly the given panels
+ok 23 - a floating dock keeps its arrangement but holds exactly the given panels
+  ---
+  duration_ms: 0.980612
+  type: 'test'
+  ...
+# Subtest: UIA Invoke order (blur, focus, click) keeps the menu item actionable (\#240)
+ok 24 - UIA Invoke order (blur, focus, click) keeps the menu item actionable (\#240)
+  ---
+  duration_ms: 1.561522
+  type: 'test'
+  ...
+# Subtest: click arriving after the grace period still runs when focus came back
+ok 25 - click arriving after the grace period still runs when focus came back
+  ---
+  duration_ms: 0.123147
+  type: 'test'
+  ...
+# Subtest: a real focus loss still closes the menu
+ok 26 - a real focus loss still closes the menu
+  ---
+  duration_ms: 0.156716
+  type: 'test'
+  ...
+# Subtest: repeated blurs keep one pending close; dispose removes listeners and the timer
+ok 27 - repeated blurs keep one pending close; dispose removes listeners and the timer
+  ---
+  duration_ms: 0.219929
+  type: 'test'
+  ...
+# Subtest: focusLossTimer: closes when focus is back on the page but not in the popover
+ok 28 - focusLossTimer: closes when focus is back on the page but not in the popover
+  ---
+  duration_ms: 0.1357
+  type: 'test'
+  ...
+# Subtest: filters by text, type, owner and flags
+ok 29 - filters by text, type, owner and flags
+  ---
+  duration_ms: 1.278124
+  type: 'test'
+  ...
+# Subtest: shift ranges keep the clicked row last
+ok 30 - shift ranges keep the clicked row last
+  ---
+  duration_ms: 0.211201
+  type: 'test'
+  ...
+# Subtest: owner and type groups retain membership and display order after collapse and filtering
+ok 31 - owner and type groups retain membership and display order after collapse and filtering
+  ---
+  duration_ms: 0.739481
+  type: 'test'
+  ...
+# Subtest: project grouping uses native paths for filtered stable ids
+ok 32 - project grouping uses native paths for filtered stable ids
+  ---
+  duration_ms: 0.220347
+  type: 'test'
+  ...
+# Subtest: one object can belong to multiple component groups under the same parent
+ok 33 - one object can belong to multiple component groups under the same parent
+  ---
+  duration_ms: 0.237826
+  type: 'test'
+  ...
+# Subtest: nesting uses document identity and promotes filtered orphans
+ok 34 - nesting uses document identity and promotes filtered orphans
+  ---
+  duration_ms: 0.414093
+  type: 'test'
+  ...
+# Subtest: authored map ID and player filters work together independently of the displayed entity name
+ok 35 - authored map ID and player filters work together independently of the displayed entity name
+  ---
+  duration_ms: 0.222983
+  type: 'test'
+  ...
+# Subtest: reset keeps position, zeroes rotation, ones scale
+ok 36 - reset keeps position, zeroes rotation, ones scale
+  ---
+  duration_ms: 1.113993
+  type: 'test'
+  ...
+# Subtest: paste only writes editable keys that differ on the same component type
+ok 37 - paste only writes editable keys that differ on the same component type
+  ---
+  duration_ms: 0.187174
+  type: 'test'
+  ...
+# Subtest: missing material option detection
+ok 38 - missing material option detection
+  ---
+  duration_ms: 0.095034
+  type: 'test'
+  ...
+# Subtest: multi-selection keeps common components and marks differing values
+ok 39 - multi-selection keeps common components and marks differing values
+  ---
+  duration_ms: 0.285649
+  type: 'test'
+  ...
+# Subtest: forest draft changes preserve unknown fields and original records
+ok 40 - forest draft changes preserve unknown fields and original records
+  ---
+  duration_ms: 1.150888
+  type: 'test'
+  ...
+# Subtest: ARBOR and manual dimensions remain mutually exclusive
+ok 41 - ARBOR and manual dimensions remain mutually exclusive
+  ---
+  duration_ms: 0.515899
+  type: 'test'
+  ...
+# Subtest: own vs inherited values and weapon paths
+ok 42 - own vs inherited values and weapon paths
+  ---
+  duration_ms: 0.816328
+  type: 'test'
+  ...
+# Subtest: inputs: blank inherits, numbers validated
+ok 43 - inputs: blank inherits, numbers validated
+  ---
+  duration_ms: 0.441951
+  type: 'test'
+  ...
+# Subtest: selection flag defaults on and preserves inherited false
+ok 44 - selection flag defaults on and preserves inherited false
+  ---
+  duration_ms: 0.22351
+  type: 'test'
+  ...
+# Subtest: projectile impact height is editable on a new type, including zero
+ok 45 - projectile impact height is editable on a new type, including zero
+  ---
+  duration_ms: 0.133467
+  type: 'test'
+  ...
+# Subtest: upgrade appearance uses inherited structure settings and writes the local type
+ok 46 - upgrade appearance uses inherited structure settings and writes the local type
+  ---
+  duration_ms: 0.179478
+  type: 'test'
+  ...
+# Subtest: body fields expose loaded defaults only for types with movement
+ok 47 - body fields expose loaded defaults only for types with movement
+  ---
+  duration_ms: 0.182382
+  type: 'test'
+  ...
+# Subtest: schema fields: required first, kinds from the JSON schema
+ok 48 - schema fields: required first, kinds from the JSON schema
+  ---
+  duration_ms: 2.081996
+  type: 'test'
+  ...
+# Subtest: params: empty optional fields are left out, values typed and checked
+ok 49 - params: empty optional fields are left out, values typed and checked
+  ---
+  duration_ms: 0.314958
+  type: 'test'
+  ...
+# Subtest: labels
+ok 50 - labels
+  ---
+  duration_ms: 0.14991
+  type: 'test'
+  ...
+# Subtest: state ops: read-only and runnable without parameters
+ok 51 - state ops: read-only and runnable without parameters
+  ---
+  duration_ms: 0.196543
+  type: 'test'
+  ...
+# Subtest: every tool panel is a registered dock panel
+ok 52 - every tool panel is a registered dock panel
+  ---
+  duration_ms: 0.087783
+  type: 'test'
+  ...
+# Subtest: choice fields start on their first option
+ok 53 - choice fields start on their first option
+  ---
+  duration_ms: 0.098953
+  type: 'test'
+  ...
+# Subtest: agent transcript line kinds
+ok 54 - agent transcript line kinds
+  ---
+  duration_ms: 0.221909
+  type: 'test'
+  ...
+# Subtest: json diff: paths, kinds, float tolerance, limit
+ok 55 - json diff: paths, kinds, float tolerance, limit
+  ---
+  duration_ms: 0.311113
+  type: 'test'
+  ...
+# Subtest: frame summary and byte formatting
+ok 56 - frame summary and byte formatting
+  ---
+  duration_ms: 0.286987
+  type: 'test'
+  ...
+# Subtest: editing a socket offset or one basis component preserves the rest of a custom affine matrix
+ok 57 - editing a socket offset or one basis component preserves the rest of a custom affine matrix
+  ---
+  duration_ms: 0.219889
+  type: 'test'
+  ...
+# Subtest: attachment transforms: TRS round trip, custom matrices flagged
+ok 58 - attachment transforms: TRS round trip, custom matrices flagged
+  ---
+  duration_ms: 0.24934
+  type: 'test'
+  ...
+# Subtest: animation timeline: duration, keys, skeleton fit
+ok 59 - animation timeline: duration, keys, skeleton fit
+  ---
+  duration_ms: 0.288206
+  type: 'test'
+  ...
+# Subtest: project splash stages
+ok 60 - project splash stages
+  ---
+  duration_ms: 0.131908
+  type: 'test'
+  ...
+# Subtest: splash sky pick is stable and in range
+ok 61 - splash sky pick is stable and in range
+  ---
+  duration_ms: 0.077103
+  type: 'test'
+  ...
+# Subtest: Lua window names round-trip through the panel registry
+ok 62 - Lua window names round-trip through the panel registry
+  ---
+  duration_ms: 0.213892
+  type: 'test'
+  ...
+# Subtest: every workspace has Inspector and a center view; panels appear once
+ok 63 - every workspace has Inspector and a center view; panels appear once
+  ---
+  duration_ms: 1.432544
+  type: 'test'
+  ...
+# Subtest: every legacy window belongs to exactly one workspace
+ok 64 - every legacy window belongs to exactly one workspace
+  ---
+  duration_ms: 0.121055
+  type: 'test'
+  ...
+# Subtest: layouts are stored per workspace; scene inherits the old layout
+ok 65 - layouts are stored per workspace; scene inherits the old layout
+  ---
+  duration_ms: 1.251208
+  type: 'test'
+  ...
+# Subtest: fuzzy search ranks prefix and word starts first
+ok 66 - fuzzy search ranks prefix and word starts first
+  ---
+  duration_ms: 0.810394
+  type: 'test'
+  ...
+# Subtest: Ctrl+K, Enter on an empty query never runs a destructive command (\#236)
+ok 67 - Ctrl+K, Enter on an empty query never runs a destructive command (\#236)
+  ---
+  duration_ms: 5.766815
+  type: 'test'
+  ...
+# Subtest: the Windows filter lists every panel while general search stays compact
+ok 68 - the Windows filter lists every panel while general search stays compact
+  ---
+  duration_ms: 0.220391
+  type: 'test'
+  ...
+# Subtest: an exact window name wins over a recently used partial match
+ok 69 - an exact window name wins over a recently used partial match
+  ---
+  duration_ms: 0.077214
+  type: 'test'
+  ...
+# Subtest: Window groups contain every registered panel exactly once and use English Wind title
+ok 70 - Window groups contain every registered panel exactly once and use English Wind title
+  ---
+  duration_ms: 0.515438
+  type: 'test'
+  ...
+1..70
+# tests 70
+# suites 0
+# pass 70
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 317.153181

@@ -1,11 +1,13 @@
 """Stage the proposed homepage, portable browser player and desktop downloads."""
 import argparse
-import base64
-import hashlib
 import json
 from pathlib import Path
 import re
 import shutil
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "web"))
+from stage_static import split_data  # noqa: E402
 
 
 def stage(player, output, mac, windows):
@@ -37,19 +39,8 @@ def stage(player, output, mac, windows):
     if count != 1:
         raise ValueError("unrecognized Emscripten script entry")
     (target / "index.html").write_text(html)
-    pieces = target / "startup"
-    pieces.mkdir(exist_ok=True)
-    parts = []
-    offset = 0
-    with (player / "index.data").open("rb") as stream:
-        while data := stream.read(8 * 1024 * 1024):
-            digest = hashlib.sha256(data)
-            path = pieces / (digest.hexdigest() + ".bin")
-            path.write_bytes(data)
-            parts.append(dict(path="startup/" + path.name, offset=offset, length=len(data),
-                              integrity="sha256-" + base64.b64encode(digest.digest()).decode()))
-            offset += len(data)
-    (target / "startup.json").write_text(json.dumps(dict(size=offset, parts=parts)))
+    # Same content-addressed parts as tools/web/stage_static.py (the museum keeps its own start.js texts).
+    (target / "startup.json").write_text(json.dumps(split_data(player / "index.data", target, 8 * 1024 * 1024)))
     (output / "_headers").write_text("/web-build/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n")
 
 

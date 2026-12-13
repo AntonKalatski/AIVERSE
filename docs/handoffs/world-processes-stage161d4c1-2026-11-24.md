@@ -8,6 +8,6 @@ Base be2f1a197a7247ca5b07a27eab171217425157b9. Delivery plan 68d56031e4c3160dbd8
 - apps/studio-web/src/types.ts and panels/PlanetForestPanel.tsx: show tangent wind in m/s, climate tick and season signal.
 - docs/devlog/systems.json: in progress.
 
-Evidence: Git source commits and source inspection only; compiler, TS build, CTest, real Metal wind rig, seasonal colors/LOD, cache lifetime, performance and MCP/feature gate NOT RUN. No KINGSTON Mac build here; no main merge. No screenshots or production-ready claim. No new runtime simulation, persisted schema, or authoring mutation.
+Evidence: Git source commits and source inspection only; compiler, TS build, CTest, real Metal wind rig, seasonal colors/LOD, cache lifetime, performance and MCP/feature gate NOT RUN. No BUILD_VOLUME Mac build here; no main merge. No screenshots or production-ready claim. No new runtime simulation, persisted schema, or authoring mutation.
 
 Next Stage 161D4c2: texture refresh without restart, improve fallen bark proxy, then current-runtime terrain preview and per-body sampling; verify native wind/season owner contracts and fixtures before main. 

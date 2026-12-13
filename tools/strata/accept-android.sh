@@ -1,11 +1,14 @@
 #!/bin/bash
 # Copy of the 2026-11-22 STRATA acceptance driver (docs/strata.md, "Hardware acceptance").
-# Paths are KINGSTON defaults; run from a .command on the Mac.
+# Paths default to $BUILD_VOLUME/AIVERSE-builds (tools/env/build_volume.sh); run from a .command on the Mac.
 # STRATA on/off on an Android device over USB: GLES and Vulkan, frame times + screencaps.
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-SRC=/Volumes/KINGSTON/AIVERSE-builds/worktrees/agent-strata-accept
-W=/Volumes/KINGSTON/AIVERSE-builds/strata-accept
+. "$(cd "$(dirname "$0")/../.." && pwd)/tools/env/build_volume.sh"
+V="$(aiverse_build_volume || true)"
+[[ -n "$V" && -w "$V" ]] || { echo "FAIL build volume (BUILD_VOLUME) not writable"; exit 2; }
+SRC="${STRATA_ACCEPT_SRC:-$V/AIVERSE-builds/worktrees/agent-strata-accept}"
+W="${STRATA_ACCEPT_ROOT:-$V/AIVERSE-builds/strata-accept}"
 B=$W/arm64; A=$W/android; L=$W/logs; mkdir -p "$A/${RUNDIR:-runs}" "$L" "$W/tmp"; export TMPDIR="$W/tmp"
 ST=$L/android-status.txt
 say(){ echo "$(date +%H:%M:%S) $*" | tee -a "$ST"; }
@@ -21,7 +24,7 @@ if [[ " $STEPS " == *" build "* ]]; then
   AB="$(find "$B" -maxdepth 4 -name aiversebuild -type f -perm -u+x | head -1)"
   rm -rf "$P"; cp -R "$SRC/templates/skirmish" "$P"
   mkdir -p "$P/content/models/castle"
-  cp /Volumes/KINGSTON/AIVERSE-builds/worktrees/agent-wind-masks/.wind-qa/castle/loarre.glb "$P/content/models/castle/"
+  cp "$V/AIVERSE-builds/worktrees/agent-wind-masks/.wind-qa/castle/loarre.glb" "$P/content/models/castle/"
   cat > "$P/strata-castle.json" <<'J'
 {"version":1,
  "strata":{"enabled":true,"select":"auto","hysteresis":0.1,"reflections":"main","mergeClusters":true,"shadowErrorScale":8},

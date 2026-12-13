@@ -25,7 +25,7 @@
   2560x1440 at 0,0); `lsappinfo` shows the app as `type="UIElement"`; polling the frontmost app every 0.5 s
   during runs never showed the client.
 - NOT RUN: foreground (no variable) path after the change (unchanged lines, only wrapped in `else`);
-  `./run-tests.sh --quick` (no KINGSTON volume on this Mac); other platforms (variable is ignored there).
+  `./run-tests.sh --quick` (no BUILD_VOLUME volume on this Mac); other platforms (variable is ignored there).
 
 ## Limits / next
 - A background window gets no mouse / keyboard input: scripted clicks still need a visible window

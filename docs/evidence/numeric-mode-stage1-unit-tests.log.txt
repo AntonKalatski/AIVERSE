@@ -1,0 +1,43 @@
+audio: sound 'boom': file not found 'sfx/boom.ogg'
+audio: sound 'beep': unknown key 'volum'
+audio: unknown section 'sound' (volume, spatial, groups, sounds, music, events, types, weapons, abilities, build, scripted)
+audio: music 'broken': file not found 'm/none.ogg'
+texture: cannot load 'nope.png'
+audio: sound 'x': unknown far sound 'nope'
+audio: group 'g': unknown key 'maxx' (max, cooldown, steal, bus)
+audio: group 'g': neither max nor cooldown: it limits nothing
+audio: sound 'x': unknown group 'nope'
+[rts-road-merge] group=2 source-chunks=3 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=3 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[terrain] staged tier 2 shader: fragment shader: ERROR: 0:1: 'patch' : Illegal use of reserved word
+[terrain] staged tier 1 shader: fragment shader: ERROR: 0:1: 'patch' : Illegal use of reserved word
+[terrain] staged tier 2 shader: fragment shader: 
+[terrain] staged tier 1 shader: fragment shader: 
+[terrain] staged tier 2 shader: fragment shader: 
+[terrain] staged tier 1 shader: fragment shader: 
+    [plugins] att: bad SKAdNetwork id "bad id" skipped
+[ OK ] determinism_same_seed_same_result
+[ OK ] determinism_replay_reproduces_match
+[ OK ] grid_fields_kernels_effects_and_determinism
+[ OK ] direct_control_respawn_bots_determinism_save_and_rollback
+[ OK ] progression_bot_choices_determinism_save_rollback_and_lua
+[ OK ] encounters_determinism_save_and_rollback
+[ OK ] skillobj_save_load_and_determinism
+[ OK ] driving_determinism_save_and_rollback
+[ OK ] arsenal_determinism_save_and_rollback
+[ OK ] traffic_determinism_save_and_rollback
+[ OK ] traffic_city_determinism_and_saves_with_services_on_call
+[ OK ] traffic_population_determinism_and_saves
+[ OK ] traffic_population_commute_determinism_and_saves
+279625 checks, 0 failed

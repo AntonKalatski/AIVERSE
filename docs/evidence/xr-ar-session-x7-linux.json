@@ -1,0 +1,11 @@
+{
+  "sha": "f2004f485df503e5080f9d1637327a4c1756bab2",
+  "argv": [
+    "bash",
+    "-c",
+    "for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/ar_session_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/ar && /tmp/ar || exit 1; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-ar-session-x7-linux.log.txt",
+  "sha256": "08789fd992385f85b1443ec6e51f20d57daa4d00276b219fe9ead380cb1efb30"
+}

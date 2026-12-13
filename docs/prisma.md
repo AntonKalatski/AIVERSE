@@ -4234,7 +4234,7 @@ Shaders of the multi-pass effects live in `engine/render/PrismaShadersExtra.h`
 | `screenSpaceReflections` | High | 1 full-size pass | depth-buffer ray march in equal screen steps with per-pixel/per-frame jitter + crossing bisection (2026-11-29, see below); surfaces chosen by reconstructed normal (`minNormalY`), Schlick fresnel, edge/distance fade, cone `roughness` |
 | `lensFlare` | Medium+ | bright pass, ghosts + halo, blur at size/4 (High: /2) | composite adds it before tone mapping; `dirt` multiplies flare **and bloom** by a dirt texture (`dirtTexture`, PNG) or procedural smudges |
 | `smaa` | Medium+ | edges, weights, blend after the composite (display-referred) | SMAA 1x (luma edges, orthogonal search, corner rounding; no diagonals), lookup textures `third_party/smaa` (MIT); replaces FXAA when both are listed |
-| `lensDistortion` | Low+ | composite | barrel (+) / pincushion (-), Panini (half-FOV from the frame's inverse view-projection), zoom `scale`, chromatic fringe; black outside |
+| `lensDistortion` | Low+ | composite | barrel (+) / pincushion (-), Panini (half-FOV from the frame's inverse view-projection), zoom `scale` (or `autoScale`: the smallest zoom that fills the corners for barrel distortion), chromatic fringe; black outside |
 | `anamorphicStreaks` | Medium+ | bright pass + 3–4 horizontal blurs at w/4 x h/8 | tinted streaks added before tone mapping |
 | `halation` | Medium+ | bright pass + separable blur at size/2 | warm glow around bright edges |
 | `heatHaze` | Low+ | composite | animated refraction (`amplitude` px, `scale`, `speed`, `screenTop`); plus up to 4 shockwave rings per view from `Prisma::setShockwaves(viewId, waves)` (world centre, radius, thickness, strength) |
@@ -4654,3 +4654,11 @@ Debug MARKUP may read the already encoded primary motion-reactive RGBA8 attachme
 ### MARKUP Stage 11D — frame-scoped execution report
 
 `Prisma::ViewEffectReport` now records the device frame serial, resolved output dimensions and the existing composite encoding flag. MARKUP copies the primary view report only after the actual resolve, checks the view ID, changed sequence and capture identity, and exports bounded catalog-ID execution states. This observes the existing owner; it neither adds GPU passes nor measures per-pixel attribution. Native integration verification pending. See `docs/markup.md`.
+
+## Sun shafts off screen (#477, 2026-12-12)
+
+`kShafts` starts each pixel's radial march at its own fraction of a step (interleaved gradient noise), so a long
+path towards a far off-screen source gives fine noise instead of discrete copies of a bright mask.
+`shaftsOffscreenFade` (PrismaData) scales shaft visibility: full within NDC 1.3, zero at NDC 5.2 for a sun in
+front of the camera but far to the side; |w| keeps it continuous, so top-down cameras with the sun above and
+behind keep full shafts. <!-- internal:start -->Handoff `docs/handoffs/prisma-stage-sun-shafts-offscreen.md`.<!-- internal:end -->

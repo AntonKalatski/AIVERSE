@@ -6,7 +6,7 @@ description: Run real AIVERSE bot matches on any project (side commanders, comba
 # Bot match verification
 
 Read `docs/bots.md` and `examples/libraries/bots/main.cpp`. Build `aiverse_bot_match`,
-`aiverse_library_aiverse_bot_tests`, `aiverse_library_fps_bot_tests`, `aiverse_library_navmesh_tests` and `aiverse_navmesh`.
+`aiverse_library_aiverse_bot_tests`, `aiverse_library_combatant_bot_tests`, `aiverse_library_navmesh_tests` and `aiverse_navmesh`.
 Run the match runner with the actual project and the matching example JSON. Adjust FPS regional
 navmesh bounds to the map and motor dimensions; do not substitute synthetic observations for a real match.
 Inspect command count, winner/timeout and FPS shot/death/decision counts. Compare repeated-seed

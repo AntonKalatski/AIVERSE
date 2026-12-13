@@ -3,7 +3,7 @@
   "argv": [
     "bash",
     "-ec",
-    "bin=/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/aiversemcp\npython3.12 tests/feature_gate_test.py\npython3.12 tools/agents/check_contracts.py\npython3.12 tools/skills/catalog.py check\npython3.12 tools/mcp/audit_registry.py \"$bin\" --engine \"$PWD\" --feature-dir docs/features\npython3.12 tests/simulation_budget_mcp_test.py \"$bin\" \"$PWD\"\npython3.12 tools/mcp/test_building_diagnostics_stdio.py \"$bin\" \"$PWD\""
+    "bin=$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/aiversemcp\npython3.12 tests/feature_gate_test.py\npython3.12 tools/agents/check_contracts.py\npython3.12 tools/skills/catalog.py check\npython3.12 tools/mcp/audit_registry.py \"$bin\" --engine \"$PWD\" --feature-dir docs/features\npython3.12 tests/simulation_budget_mcp_test.py \"$bin\" \"$PWD\"\npython3.12 tools/mcp/test_building_diagnostics_stdio.py \"$bin\" \"$PWD\""
   ],
   "exit_code": 0,
   "log": "docs/evidence/integration-tools-b954cd47a.log.txt",

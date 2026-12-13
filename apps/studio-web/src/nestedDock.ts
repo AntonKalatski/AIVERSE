@@ -1,14 +1,53 @@
 /** Persistable nested docking geometry; no React, renderer or genre dependencies. */
-export const STUDIO_PANELS = ['hierarchy','assets','scene','game','materials','texture_graph','animation','facial_rig','inspector','console','lighting','shader_graph','project','runtime','nereid_flow','rules','human_appearance','build','human_creator','wind','history','markup_history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','scripts','input','overlays','branding','asset_audit','agent','fields','physis','actor','raid','balance','haptics','fx_graph','fx_library','fx_functions','modeling','anim_assets','anim_graph','anim_rig','model_anim','project_import','stats','snapshot_diff','frame_capture','texture_resources','extensions','attachments','terraweave_generator','building_generator','catalog','feature_readiness','caverns','world_persistence','static_geometry','world_explorer','simulation_profiler','project_data','plugin_manager','ai_graph'] as const;
-export type StudioPanel = typeof STUDIO_PANELS[number];
+export const STUDIO_PANELS = ['hierarchy','assets','scene','game','materials','texture_graph','animation','facial_rig','inspector','console','lighting','shader_graph','project','runtime','nereid_flow','rules','build','wind','history','markup_history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','scripts','input','overlays','branding','asset_audit','agent','fields','physis','actor','raid','balance','haptics','lockstep','liqua','playtest','mods','fx_graph','fx_library','fx_functions','modeling','anim_assets','anim_graph','anim_rig','model_anim','project_import','stats','snapshot_diff','frame_capture','texture_resources','extensions','attachments','terraweave_generator','building_generator','catalog','feature_readiness','caverns','world_persistence','static_geometry','world_explorer','simulation_profiler','project_data','plugin_manager','ai_graph','motion_director','compute_profiler','localization','time_travel','sound_generator','device_telemetry','collab','neural_models','video_mocap','video','voice_chat'] as const;
+export type BuiltinStudioPanel = typeof STUDIO_PANELS[number];
+/** Window of an installed plugin: `plugin:<plugin id>/<window id>`. Registered at runtime from the native host. */
+export type PluginPanel = `plugin:${string}`;
+export type StudioPanel = BuiltinStudioPanel | PluginPanel;
+const PLUGIN_PANEL = /^plugin:[a-z0-9][a-z0-9-]{1,62}\/[a-z0-9][a-z0-9_-]{0,31}$/;
+/** Human Creator moved to the catalog plugin `human-creator` (AIVERSE-SDK-HumanCreator) in 4.1.0. Saved layouts and
+ *  workspaces that named the old built-in windows open the plugin's windows in their place. */
+export const HUMAN_CREATOR_PANELS = {human_creator:'plugin:human-creator/creator', human_appearance:'plugin:human-creator/appearance'} as const;
+const movedPanel=(tab: unknown)=>typeof tab==='string' && tab in HUMAN_CREATOR_PANELS ? HUMAN_CREATOR_PANELS[tab as keyof typeof HUMAN_CREATOR_PANELS] : tab;
+export function isPluginPanel(value: unknown): value is PluginPanel {
+  return typeof value === 'string' && PLUGIN_PANEL.test(value);
+}
+/** Installed plugin windows, in Window menu order. Titles live in STUDIO_PANEL_TITLES like built-in panels. */
+let pluginPanelList: PluginPanel[] = [];
+export function pluginPanels(): readonly PluginPanel[] { return pluginPanelList; }
+export function registerPluginPanels(windows: ReadonlyArray<{ panel: string; title: string }>): void {
+  pluginPanelList = [];
+  for (const w of windows) {
+    if (!isPluginPanel(w.panel)) continue;
+    pluginPanelList.push(w.panel);
+    STUDIO_PANEL_TITLES[w.panel] = w.title;
+    STUDIO_PANEL_HOME[w.panel] = 'dock-center';
+  }
+}
+/** Title of a plugin window that is not available now (plugin off or removed), so its tab keeps its name. */
+export function rememberPluginPanelTitle(panel: string, title: string): void {
+  if (isPluginPanel(panel) && title && !(panel in STUDIO_PANEL_TITLES)) STUDIO_PANEL_TITLES[panel] = title;
+}
+/** Every panel this window can show: built-in panels and installed plugin windows. */
+export function isStudioPanel(value: unknown): value is StudioPanel {
+  return typeof value === 'string' && ((STUDIO_PANELS as readonly string[]).includes(value) || isPluginPanel(value));
+}
+/** Built-in panels whose native operations depend on a build option (Motion Director: AIVERSE_MOTION_DIRECTOR).
+ *  They stay registered (saved layouts keep working) but menus, the palette and the panel inventory list them only
+ *  after the host reported their operations through studio.ops. */
+const GATED_PANELS = new Map<BuiltinStudioPanel, boolean>([['motion_director', false], ['video_mocap', false]]);
+export function panelAvailable(panel: StudioPanel): boolean { return GATED_PANELS.get(panel as BuiltinStudioPanel) ?? true; }
+export function setPanelAvailable(panel: BuiltinStudioPanel, available: boolean): void { if (GATED_PANELS.has(panel)) GATED_PANELS.set(panel, available); }
+export function gatedPanels(): BuiltinStudioPanel[] { return [...GATED_PANELS.keys()]; }
+/** STUDIO_PANELS without gated panels the current host does not provide. */
+export function availableStudioPanels(): BuiltinStudioPanel[] { return STUDIO_PANELS.filter(panelAvailable); }
 /** Single metadata source for the UI shell and AI-authored panel integrations. */
-export const STUDIO_PANEL_TITLES: Record<StudioPanel,string> = {
+const BUILTIN_TITLES: Record<StudioPanel,string> = {
   hierarchy: 'Hierarchy', assets: 'Assets', scene: 'Scene', game: 'Game',
   materials: 'Materials', texture_graph: 'Texture Graph', animation: 'Animation', facial_rig: 'Facial Rig', inspector: 'Inspector', console: 'Console', lighting: 'Lighting', shader_graph: 'Shader Graph', project: 'Project',
   runtime: "Runtime",
   nereid_flow: "NEREID Water",
   rules: "Rules",
-  human_appearance: "VIVID Appearance",
   build: "Build",
   wind: "Wind",
   history: "History",
@@ -41,6 +80,11 @@ export const STUDIO_PANEL_TITLES: Record<StudioPanel,string> = {
   raid: "Raid",
   balance: "Balance",
   haptics: "Haptics",
+  voice_chat: "Voice Chat",
+  lockstep: "Lockstep",
+  playtest: "Playtest",
+  mods: "Player mods",
+  liqua: "Liquids",
   fx_graph: "SpectraFX Graph",
   fx_library: "SpectraFX Library",
   fx_functions: "SpectraFX Functions",
@@ -48,9 +92,10 @@ export const STUDIO_PANEL_TITLES: Record<StudioPanel,string> = {
   anim_assets: "Animation Assets",
   anim_graph: "Animation Graph",
   anim_rig: "Animation Rig",
+  motion_director: "Motion Director",
+  video_mocap: "Video mocap",
   model_anim: "Model Animation",
   project_import: "Import Project",
-  human_creator: "Character Creator",
   static_geometry: "Static Geometry",
   world_explorer: "World Explorer",
   simulation_profiler: "Simulation Profiler",
@@ -62,15 +107,27 @@ export const STUDIO_PANEL_TITLES: Record<StudioPanel,string> = {
   caverns: "Caverns",
   project_data: "Project Data",
   plugin_manager: "Plugin Manager",
-  ai_graph: "AI Graph"
+  ai_graph: "AI Graph",
+  compute_profiler: "Compute Profiler",
+  localization: "Localization",
+  time_travel: "Time Travel",
+  sound_generator: "Sound Generator",
+  device_telemetry: "Device Telemetry",
+  collab: "Collaboration",
+  neural_models: "Neural Models",
+  video: "Video"
 };
+/** A plugin window not registered yet (layout restored before the plugin list arrives) shows its plugin id. */
+export const STUDIO_PANEL_TITLES: Record<StudioPanel,string> = new Proxy(BUILTIN_TITLES, {
+  get: (titles, key) => typeof key === 'string' && !(key in titles) && isPluginPanel(key)
+    ? key.slice('plugin:'.length).split('/')[0] : Reflect.get(titles, key),
+});
 export const STUDIO_PANEL_HOME: Record<StudioPanel,string> = {
   hierarchy: 'dock-left', assets: 'dock-bottom', scene: 'dock-center', game: 'dock-center',
   materials: 'dock-center', texture_graph: 'dock-center', animation: 'dock-center', facial_rig: 'dock-center', inspector: 'dock-right', console: 'dock-bottom', lighting: 'dock-right', shader_graph: 'dock-center', project: 'dock-left',
   runtime: "dock-right",
   nereid_flow: "dock-right",
   rules: "dock-center",
-  human_appearance: "dock-center",
   build: "dock-center",
   wind: "dock-right",
   history: "dock-right",
@@ -103,6 +160,11 @@ export const STUDIO_PANEL_HOME: Record<StudioPanel,string> = {
   raid: "dock-right",
   balance: "dock-right",
   haptics: "dock-right",
+  voice_chat: "dock-right",
+  lockstep: "dock-right",
+  playtest: "dock-right",
+  mods: "dock-right",
+  liqua: "dock-right",
   fx_graph: "dock-right",
   fx_library: "dock-right",
   fx_functions: "dock-right",
@@ -110,9 +172,10 @@ export const STUDIO_PANEL_HOME: Record<StudioPanel,string> = {
   anim_assets: "dock-right",
   anim_graph: "dock-center",
   anim_rig: "dock-center",
+  motion_director: "dock-center",
+  video_mocap: "dock-center",
   model_anim: "dock-right",
   project_import: "dock-right",
-  human_creator: "dock-center",
   static_geometry: "dock-right",
   world_explorer: "dock-right",
   simulation_profiler: "dock-bottom",
@@ -124,7 +187,15 @@ export const STUDIO_PANEL_HOME: Record<StudioPanel,string> = {
   caverns: "dock-right",
   project_data: "dock-center",
   plugin_manager: "dock-right",
-  ai_graph: "dock-center"
+  ai_graph: "dock-center",
+  compute_profiler: "dock-bottom",
+  localization: "dock-bottom",
+  time_travel: "dock-bottom",
+  sound_generator: "dock-right",
+  device_telemetry: "dock-bottom",
+  collab: "dock-right",
+  neural_models: "dock-right",
+  video: "dock-right"
 };
 
 export type DockAxis = 'horizontal' | 'vertical';
@@ -139,7 +210,8 @@ const STORAGE_KEY = 'aiverse.studio.dock.v3';
 const PREVIOUS_KEY = 'aiverse.studio.dock.v2';
 const MIN_RATIO = .12, MAX_RATIO = .88;
 const MAX_DEPTH = 8, MAX_NODES = 48;
-function known(value: unknown): value is StudioPanel { return typeof value === 'string' && ALL.has(value); }
+// A plugin window stays in a saved layout while the plugin is removed; its tab then explains that.
+function known(value: unknown): value is StudioPanel { return typeof value === 'string' && (ALL.has(value) || isPluginPanel(value)); }
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
@@ -160,8 +232,8 @@ export function defaultDockTree(): DockTree {
     split('split-body-left','horizontal',.19,
       stack('dock-left',['hierarchy','project'],'hierarchy'),
       split('split-body-right','horizontal',.72,
-        stack('dock-center',['scene','game','materials','animation','facial_rig','shader_graph','anim_graph','anim_rig','human_creator','human_appearance','rules','build','scripts','snapshot_diff','feature_readiness','overlays','markup_history'],'scene'),
-        stack('dock-right',['inspector','lighting','runtime','nereid_flow','wind','history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','input','branding','asset_audit','fields','physis','actor','raid','balance','haptics','fx_graph','fx_library','fx_functions','modeling','anim_assets','model_anim','project_import','stats','extensions','attachments','world_persistence','static_geometry','building_generator','caverns','world_explorer'],'inspector'))),
+        stack('dock-center',['scene','game','materials','animation','facial_rig','shader_graph','anim_graph','anim_rig','rules','build','scripts','snapshot_diff','feature_readiness','overlays','markup_history'],'scene'),
+        stack('dock-right',['inspector','lighting','runtime','nereid_flow','wind','history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','input','branding','asset_audit','fields','physis','actor','raid','balance','haptics','lockstep','liqua','playtest','mods','fx_graph','fx_library','fx_functions','modeling','anim_assets','model_anim','project_import','stats','extensions','attachments','world_persistence','static_geometry','building_generator','caverns','world_explorer'],'inspector'))),
     stack('dock-bottom',['assets','console','agent','frame_capture','texture_resources','simulation_profiler'],'assets')) };
 }
 function traverse(node: DockNode, visitor: (n: DockNode)=>void): void {
@@ -205,10 +277,12 @@ export function normalizeDockTree(input: unknown): DockTree {
     seenIds.add(id);
     if(value.kind==='stack') {
       const tabs: StudioPanel[]=[];
-      if(Array.isArray(value.tabs))for(const tab of value.tabs) {
+      if(Array.isArray(value.tabs))for(const raw of value.tabs) {
+        const tab=movedPanel(raw);
         if(known(tab) && !seenPanels.has(tab)) { tabs.push(tab);seenPanels.add(tab); }
       }
-      return stack(id,tabs,known(value.active) && tabs.includes(value.active) ? value.active : tabs[0] ?? null);
+      const active=movedPanel(value.active);
+      return stack(id,tabs,known(active) && tabs.includes(active) ? active : tabs[0] ?? null);
     }
     if(value.kind==='split') {
       const axis: DockAxis=value.axis==='vertical'?'vertical':'horizontal';
@@ -239,6 +313,7 @@ function newId(tree: DockTree, prefix: string): string {
 export function moveTab(tree: DockTree, panel: StudioPanel, stackId: string, before?: StudioPanel): DockTree {
   const t=normalizeDockTree(tree);
   if(!known(panel) || !findDockStack(t,stackId))return t;
+  if(before===panel&&panelStack(t,panel)===stackId)return tree;
   const without=remove(t.root,panel);
   const root=update(without,stackId,n=>{
     if(n.kind!=='stack')return n;
@@ -296,26 +371,32 @@ export function resizeDockSplit(tree: DockTree, id: string, ratio: number): Dock
   if(!Number.isFinite(ratio))return t;
   return {version:3,root:update(t.root,id,n=>n.kind==='split'?{...n,ratio:size(ratio,.5,MIN_RATIO,MAX_RATIO)}:n)};
 }
+// Invalid serialized input falls back to the default workspace. An interactive
+// split must instead leave the user's current layout intact at the depth limit.
+function checkedSplit(original:DockTree,root:DockNode):DockTree{
+  const compact=compactDockTree({version:3,root});
+  const fits=(node:DockNode,depth:number):boolean=>depth<=MAX_DEPTH&&
+    (node.kind==='stack'||(fits(node.first,depth+1)&&fits(node.second,depth+1)));
+  return fits(compact.root,0)&&dockStacks(compact).length<=24?compact:original;
+}
 /** Dock a panel against the whole workspace, so a bottom strip can become a full-height column. */
 export function splitDockRoot(tree: DockTree, panel: StudioPanel, side: DockEdge): DockTree {
   const t=normalizeDockTree(tree);
-  if(!known(panel) || !panelStack(t,panel))return t;
-  if(t.root.kind==='stack' && t.root.tabs.length===1 && t.root.tabs[0]===panel)return t;
-  if(dockStacks(t).length>=24)return t;
+  if(!known(panel))return tree;
+  if(t.root.kind==='stack'&&(t.root.tabs.length===0||(t.root.tabs.length===1&&t.root.tabs[0]===panel)))return tree;
   const splitId=newId(t,'split'), stackIdNew=newId(t,'dock');
   const next=compactDockTree({version:3,root:remove(t.root,panel)});
   const axis:DockAxis=side==='left'||side==='right'?'horizontal':'vertical';
   const early=side==='left'||side==='top';
   const portion=axis==='horizontal'?.22:.28;
   const fresh=stack(stackIdNew,[panel],panel);
-  return normalizeDockTree({version:3,root:split(splitId,axis,early?portion:1-portion,early?fresh:next.root,early?next.root:fresh)});
+  return checkedSplit(tree,split(splitId,axis,early?portion:1-portion,early?fresh:next.root,early?next.root:fresh));
 }
 export function splitDockStack(tree: DockTree, panel: StudioPanel, stackId: string, side: DockEdge): DockTree {
   const t=normalizeDockTree(tree),target=findDockStack(t,stackId);
   if(!target || !known(panel))return t;
   const from=panelStack(t,panel);
-  if(from===stackId && target.tabs.length===1)return t;
-  if(dockStacks(t).length>=24)return t;
+  if(from===stackId && target.tabs.length===1)return tree;
   const next=remove(t.root,panel);
   const splitId=newId(t,'split'), stackIdNew=newId(t,'dock');
   const axis:DockAxis=side==='left'||side==='right'?'horizontal':'vertical';
@@ -325,7 +406,7 @@ export function splitDockStack(tree: DockTree, panel: StudioPanel, stackId: stri
     const fresh=stack(stackIdNew,[panel],panel);
     return split(splitId,axis,.5,early?fresh:n,early?n:fresh);
   });
-  return normalizeDockTree({version:3,root});
+  return checkedSplit(tree,root);
 }
 export function migrateDockV2(input: unknown): DockTree {
   const v=object(input),areas=object(v?.areas),active=object(v?.active);
@@ -350,7 +431,7 @@ export function characterDockTree(): DockTree {
   return {version:3, root:split('root','horizontal',.15,
     stack('dock-left',['hierarchy','project'],'hierarchy'),
     split('split-body-right','horizontal',.78,
-      stack('dock-center',['human_creator','human_appearance','facial_rig','scene'],'human_creator'),
+      stack('dock-center',[HUMAN_CREATOR_PANELS.human_creator,HUMAN_CREATOR_PANELS.human_appearance,'facial_rig','scene'],HUMAN_CREATOR_PANELS.human_creator),
       stack('dock-right',['inspector','lighting'],'inspector')))};
 }
 export function readNestedDock(): DockTree {
@@ -366,3 +447,6 @@ export function saveNestedDock(tree: DockTree): void {
   if(typeof window==='undefined')return;
   try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify(normalizeDockTree(tree)));}catch{}
 }
+// Tabs of the Human Creator plugin keep their names before the plugin is installed (Character workspace, old layouts).
+rememberPluginPanelTitle(HUMAN_CREATOR_PANELS.human_creator, 'Character Creator');
+rememberPluginPanelTitle(HUMAN_CREATOR_PANELS.human_appearance, 'VIVID Appearance');

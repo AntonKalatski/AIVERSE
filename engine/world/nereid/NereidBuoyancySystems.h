@@ -31,7 +31,7 @@ inline bool validBuoyancy(const WaterBuoyancyComponent& b) {
            b.linearDrag>=Fixed{} && b.linearDrag<=1000_fx;
 }
 
-// Pure, deterministic: no fluid GPU readback, game genres or backend physics.
+// Pure, deterministic: no fluid GPU readback, games or backend physics.
 // Forces are 0 if the probe is outside or above the water surface.
 inline WaterForceComponent computeWaterForces(const WaterSample& sample,
                                               const WaterBuoyancyComponent& params,

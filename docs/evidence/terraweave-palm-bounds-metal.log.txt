@@ -1,7 +1,7 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -11,19 +11,19 @@ Checking test dependency graph end
 test 340
     Start 340: terraweave_metal_forest
 
-340: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
-340: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+340: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
+340: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 340: Test timeout computed to be: 10000000
 340: [metal-assets] libraries=0 sourceMisses=13 pipelines=19 pipelineFailures=0 archive=0 strict=0
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-lod.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-a.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-b.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline-resized.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-resized.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-lod.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-a.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-b.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline-resized.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-resized.ppm
 340: [terraweave-metal-forest] near=6490 far=5831 holes=6433 resized=1504 azimuthA=0.00012 azimuthB=0.12512
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-full.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-trim.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-full.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-trim.ppm
 340: palm distance=80 mode=full diagnosticFragments=62949533 medianMs=0.146209 samples=64 views=8
 340: palm distance=80 mode=trim diagnosticFragments=15992019 medianMs=0.100584 samples=64 views=8
 340: palm distance=80 maxMaskDelta=35 maxMaskFraction=0.000171 maxRgbDelta=46
@@ -34,11 +34,11 @@ test 340
 340: palm distance=220 mode=trim diagnosticFragments=1812461 medianMs=0.075458 samples=64 views=8
 340: palm distance=220 maxMaskDelta=13 maxMaskFraction=0.000573 maxRgbDelta=15
 340: forest mode=grove-cards trees=288 draws=6 coverageFragments=2374772 gpuMedianMs=0.123604 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-cards.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-cards.ppm
 340: forest mode=grove-three trees=288 draws=6 coverageFragments=1839665 gpuMedianMs=0.127416 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-three.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-three.ppm
 340: forest mode=grove-eight trees=288 draws=6 coverageFragments=1097941 gpuMedianMs=0.160000 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-eight.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-eight.ppm
 340: grove-three pixels with RGB difference >16: 5
 340: grove-eight pixels with RGB difference >16: 10
 340: [terraweave-metal-forest] failures=0
@@ -46,19 +46,19 @@ test 340
     Test #340: terraweave_metal_forest ..........   Passed    5.06 sec
     Start 340: terraweave_metal_forest
 
-340: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
-340: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+340: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
+340: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 340: Test timeout computed to be: 10000000
 340: [metal-assets] libraries=0 sourceMisses=13 pipelines=19 pipelineFailures=0 archive=0 strict=0
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-lod.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-a.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-b.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline-resized.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-resized.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-lod.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-a.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-b.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline-resized.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-resized.ppm
 340: [terraweave-metal-forest] near=6490 far=5831 holes=6433 resized=1504 azimuthA=0.00012 azimuthB=0.12512
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-full.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-trim.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-full.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-trim.ppm
 340: palm distance=80 mode=full diagnosticFragments=62949533 medianMs=0.146208 samples=64 views=8
 340: palm distance=80 mode=trim diagnosticFragments=15992019 medianMs=0.101896 samples=64 views=8
 340: palm distance=80 maxMaskDelta=35 maxMaskFraction=0.000171 maxRgbDelta=46
@@ -69,11 +69,11 @@ test 340
 340: palm distance=220 mode=trim diagnosticFragments=1812461 medianMs=0.073729 samples=64 views=8
 340: palm distance=220 maxMaskDelta=13 maxMaskFraction=0.000573 maxRgbDelta=15
 340: forest mode=grove-cards trees=288 draws=6 coverageFragments=2374772 gpuMedianMs=0.123541 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-cards.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-cards.ppm
 340: forest mode=grove-three trees=288 draws=6 coverageFragments=1839665 gpuMedianMs=0.121771 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-three.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-three.ppm
 340: forest mode=grove-eight trees=288 draws=6 coverageFragments=1097941 gpuMedianMs=0.161750 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-eight.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-eight.ppm
 340: grove-three pixels with RGB difference >16: 5
 340: grove-eight pixels with RGB difference >16: 10
 340: [terraweave-metal-forest] failures=0
@@ -81,19 +81,19 @@ test 340
     Test #340: terraweave_metal_forest ..........   Passed    2.57 sec
     Start 340: terraweave_metal_forest
 
-340: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
-340: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+340: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_metal_forest_test
+340: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 340: Test timeout computed to be: 10000000
 340: [metal-assets] libraries=0 sourceMisses=13 pipelines=19 pipelineFailures=0 archive=0 strict=0
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-lod.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-a.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-b.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline-resized.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-resized.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-lod.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-a.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-impostor-b.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-baseline-resized.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-branch-resized.ppm
 340: [terraweave-metal-forest] near=6490 far=5831 holes=6433 resized=1504 azimuthA=0.00012 azimuthB=0.12512
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-full.ppm
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-trim.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-full.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-palm-trim.ppm
 340: palm distance=80 mode=full diagnosticFragments=62949533 medianMs=0.148645 samples=64 views=8
 340: palm distance=80 mode=trim diagnosticFragments=15992019 medianMs=0.100250 samples=64 views=8
 340: palm distance=80 maxMaskDelta=35 maxMaskFraction=0.000171 maxRgbDelta=46
@@ -104,11 +104,11 @@ test 340
 340: palm distance=220 mode=trim diagnosticFragments=1812461 medianMs=0.075000 samples=64 views=8
 340: palm distance=220 maxMaskDelta=13 maxMaskFraction=0.000573 maxRgbDelta=15
 340: forest mode=grove-cards trees=288 draws=6 coverageFragments=2374772 gpuMedianMs=0.105667 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-cards.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-cards.ppm
 340: forest mode=grove-three trees=288 draws=6 coverageFragments=1839665 gpuMedianMs=0.105146 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-three.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-three.ppm
 340: forest mode=grove-eight trees=288 draws=6 coverageFragments=1097941 gpuMedianMs=0.142479 samples=32
-340: [terraweave-metal-forest] capture=/Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-eight.ppm
+340: [terraweave-metal-forest] capture=$BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/palm-final-grove-eight.ppm
 340: grove-three pixels with RGB difference >16: 5
 340: grove-eight pixels with RGB difference >16: 10
 340: [terraweave-metal-forest] failures=0
@@ -117,20 +117,20 @@ test 340
 test 400
     Start 400: terraweave_model
 
-400: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
-400: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+400: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
+400: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 400: Test timeout computed to be: 10000000
     Test #400: terraweave_model .................   Passed    3.48 sec
     Start 400: terraweave_model
 
-400: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
-400: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+400: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
+400: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 400: Test timeout computed to be: 10000000
     Test #400: terraweave_model .................   Passed    2.62 sec
     Start 400: terraweave_model
 
-400: Test command: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
-400: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/forest-impostor-contour/mac
+400: Test command: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac/aiverse_terraweave_model_test
+400: Working Directory: $BUILD_VOLUME/AIVERSE-builds/forest-impostor-contour/mac
 400: Test timeout computed to be: 10000000
 2/2 Test #400: terraweave_model .................   Passed    2.61 sec
 

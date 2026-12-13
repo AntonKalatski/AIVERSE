@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "ui-font-weight-range",
+  "owner": "ui",
+  "changed_paths": [
+    "engine/ui/UiFont.cpp",
+    "tests/ui_font_effects.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "engine/ui/UiFont.cpp GetFontFaceHandle takes a face when none is picked yet (!best || score > bestScore).",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Local fix in the existing face selection loop.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference in UI font face selection and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference in UI font face selection and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference in UI font face selection and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference in UI font face selection and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference in UI font face selection and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "One pointer test per candidate face.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI on Linux: the UI viewport tests fail before the fix and pass after. Other platforms not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "UI font selection is not part of the headless simulation.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference in UI font face selection and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New check in tests/ui_font_effects.cpp (aiverse_ui_viewport_tests): SEGFAULT in fork CI before the fix, passes after; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/ui-font-weight-range-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes a null dereference in UI font face selection and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

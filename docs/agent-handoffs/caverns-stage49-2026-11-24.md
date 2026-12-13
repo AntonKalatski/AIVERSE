@@ -23,4 +23,4 @@ Implement canonical authored SDF ECS resource and validated deterministic edit c
 
 ## Verification
 
-GitHub writes acknowledged. Native compiler, CTest, GPU, replay and runtime verification NOT RUN. Mandatory KINGSTON Mac gate remains before merge. Feature not complete.
+GitHub writes acknowledged. Native compiler, CTest, GPU, replay and runtime verification NOT RUN. Mandatory BUILD_VOLUME Mac gate remains before merge. Feature not complete.

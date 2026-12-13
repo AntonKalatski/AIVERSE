@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoSoftwarePublication.h"
 #include "LumaWeaveHybridAoAlphaAbi.h"
 #include "HybridAoReceiverRegion.h"
@@ -218,7 +219,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoGpuGatherBody+"}";
 }
 inline std::string hybridAoGpuGatherMsl(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define BITS(x) as_type<float>(x)
 #define vec3 float3
@@ -228,7 +229,7 @@ struct Params{uint4 ranges,counts;float4 row0,row1,row2,origin;};
 kernel void cs_main(const device uint* vertices [[buffer(0)]],const device uint* indices [[buffer(1)]],
  device Triangle* triangles [[buffer(2)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 ranges=u.ranges,counts=u.counts;float4 row0=u.row0,row1=u.row1,row2=u.row2,origin=u.origin;
-)S")+hybridAoGpuGatherBody+"}";
+)S"))+hybridAoGpuGatherBody+"}";
 }
 inline std::string hybridAoGpuBuildGlsl(){
  return std::string(R"S(#version 450
@@ -241,7 +242,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoGpuBuildBody+"}";
 }
 inline std::string hybridAoGpuBuildMsl(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -250,7 +251,7 @@ struct Triangle{float4 a,b,c;};struct Node{float4 lo,hi;uint4 links;};
 struct Params{uint4 counts,offsets;};
 kernel void cs_main(const device Triangle* triangles [[buffer(0)]],device Node* nodes [[buffer(1)]],
  constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){uint4 counts=u.counts,offsets=u.offsets;
-)S")+hybridAoGpuBuildBody+"}";
+)S"))+hybridAoGpuBuildBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoGpuBuild(gfx::Device& d,bool gather){
  auto g=gather?hybridAoGpuGatherGlsl():hybridAoGpuBuildGlsl();

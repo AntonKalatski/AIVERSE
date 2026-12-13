@@ -25,7 +25,7 @@ Use `physis_zone_group` with a revision and ordered zone IDs for a single Undo t
 
 These operations do not tick, install, or modify a live simulation, remote server, Box3D body, fog volume or game visibility. Host integration uses `skills/world/aiverse-physis/SKILL.md`. Visual clouds/god rays and local volumetric fog use `skills/visuals/aiverse-prisma/SKILL.md` and its atmosphere reference.
 
-Validate native operation behavior with the existing `physis_authoring` CTest via `run-tests.sh`; it covers rejection without mutation, stale revisions, no-op, removal, Undo/Redo and FPS document routing. Check actual MCP tools/list and tools/call too. For this workspace, builds and compiler temporary/module-cache files belong on KINGSTON as requested by the owner. A diagnostic demo or headless test does not prove host integration or visual quality.
+Validate native operation behavior with the existing `physis_authoring` CTest via `run-tests.sh`; it covers rejection without mutation, stale revisions, no-op, removal, Undo/Redo and FPS document routing. Check actual MCP tools/list and tools/call too. For this workspace, builds and compiler temporary/module-cache files belong on BUILD_VOLUME as requested by the owner. A diagnostic demo or headless test does not prove host integration or visual quality.
 
 ## Inspect the isolated diagnostic demo
 

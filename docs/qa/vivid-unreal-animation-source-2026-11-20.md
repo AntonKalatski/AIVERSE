@@ -27,7 +27,7 @@ source discovery only. Existing native preview remains unchanged, including
 known eyelash alpha defects and T-pose shirt intersections.
 
 Next: locate a usable Unreal installation or obtain a skeletal-animation export
-with its reference skeleton. Use a KINGSTON project copy and redirect caches/logs
+with its reference skeleton. Use a BUILD_VOLUME project copy and redirect caches/logs
 there before export. Validate skeleton compatibility and garment retargeting,
 then add independent body/face clip selection using the existing animation owner.
 Do not bundle sample assets into the repository or claim procedural poses are

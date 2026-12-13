@@ -1,0 +1,162 @@
+// SHATTER D3: area damage kernel, load paths (CPU references of the GPU twins) and their use in the tick.
+#include "engine/destruction/Destruction.h"
+#include "tests/AlwaysCheck.h"
+#include <iostream>
+#include <memory>
+
+using namespace aiverse;
+namespace ds = aiverse::destruction;
+namespace fr = aiverse::fracture;
+
+static ds::AreaChunk chunk(int x0, int y0, int z0, int x1, int y1, int z1, int armor = 0) {
+    ds::AreaChunk c;
+    c.lo = {x0, y0, z0, armor};
+    c.hi = {x1, y1, z1, 1};
+    return c;
+}
+static ds::AreaRequest request(int x, int y, int z, int radius, unsigned amount) {
+    ds::AreaRequest r;
+    r.centre = {x, y, z, radius};
+    r.amount = {amount, 0, 0, 0};
+    return r;
+}
+static world::Bounds box(int x0, int y0, int x1, int y1) {
+    return {{Real::fromInt(x0), Real::fromInt(y0), Real{}}, {Real::fromInt(x1), Real::fromInt(y1), Real::fromInt(1)}};
+}
+
+static void kernels() {
+    // Centre inside: full weight 65535/65536 of the amount; armor subtracts; inactive chunks take nothing.
+    AIVERSE_TEST_CHECK(ds::areaHit(chunk(0, 0, 0, 256, 256, 256), request(10, 10, 10, 512, 65536)) == 65535);
+    AIVERSE_TEST_CHECK(ds::areaHit(chunk(0, 0, 0, 256, 256, 256, 35), request(10, 10, 10, 512, 65536)) == 65500);
+    auto off = chunk(0, 0, 0, 256, 256, 256);
+    off.hi[3] = 0;
+    AIVERSE_TEST_CHECK(ds::areaHit(off, request(10, 10, 10, 512, 65536)) == 0);
+    // Falloff: farther is weaker, at or beyond the radius nothing; small and large radii both reach full weight.
+    std::uint32_t prev = 0xffffffffu;
+    for (int d = 0; d <= 600; d += 50) {
+        const auto h = ds::areaHit(chunk(d, 0, 0, d + 10, 10, 10), request(0, 5, 5, 512, 1000000));
+        AIVERSE_TEST_CHECK(h <= prev);
+        prev = h;
+        if (d >= 512) AIVERSE_TEST_CHECK(h == 0);
+    }
+    AIVERSE_TEST_CHECK(ds::areaHit(chunk(0, 0, 0, 1, 1, 1), request(0, 0, 0, 1, 1u << 30)) > (1u << 30) - (1u << 15));
+    AIVERSE_TEST_CHECK(ds::areaHit(chunk(0, 0, 0, 1, 1, 1), request(0, 0, 0, 32768, 1u << 30)) > (1u << 30) - (1u << 15));
+    // Far corners never overflow: gaps just under the radius on all three axes.
+    AIVERSE_TEST_CHECK(ds::areaHit(chunk(32767, 32767, 32767, 40000, 40000, 40000), request(0, 0, 0, 32768, 1u << 30)) == 0);
+    // Several requests add up with saturation.
+    std::vector<ds::AreaRequest> many(64, request(5, 5, 5, 300, 1u << 30));
+    const auto hits = ds::areaDamageReference({chunk(0, 0, 0, 10, 10, 10), chunk(5000, 0, 0, 5010, 10, 10)}, many);
+    AIVERSE_TEST_CHECK(hits.size() == 2 && hits[0] == 0xffffffffu && hits[1] == 0);
+
+    // Load paths: chain a(anchor) - b - c - d with masses 1..4.
+    ds::LoadGraph g;
+    g.mass = {1, 2, 3, 4};
+    g.anchor = {1, 0, 0, 0};
+    g.offsets = {0, 1, 3, 5, 6};
+    g.adjacency = {1, 0, 2, 1, 3, 2};
+    AIVERSE_TEST_CHECK(ds::validLoadGraph(g));
+    auto r = ds::loadPathsReference(g);
+    AIVERSE_TEST_CHECK(r.depth == 3 && r.level == (std::vector<std::uint32_t>{0, 1, 2, 3}));
+    AIVERSE_TEST_CHECK(r.load == (std::vector<std::uint32_t>{10, 9, 7, 4}));
+    // Diamond: 0 anchored, 1 and 2 both one step away, 3 touches both -> parent is the lower index (1).
+    ds::LoadGraph d;
+    d.mass = {1, 1, 1, 5};
+    d.anchor = {1, 0, 0, 0};
+    d.offsets = {0, 2, 4, 6, 8};
+    d.adjacency = {1, 2, 0, 3, 0, 3, 1, 2};
+    r = ds::loadPathsReference(d);
+    AIVERSE_TEST_CHECK(r.parent[3] == 1 && r.load[1] == 6 && r.load[2] == 1 && r.load[0] == 8);
+    // Unsupported island keeps kNone and its own mass.
+    ds::LoadGraph u;
+    u.mass = {3, 4};
+    u.anchor = {0, 0};
+    u.offsets = {0, 1, 2};
+    u.adjacency = {1, 0};
+    r = ds::loadPathsReference(u);
+    AIVERSE_TEST_CHECK(r.level[0] == ds::kNone && r.parent[1] == ds::kNone && r.load == (std::vector<std::uint32_t>{3, 4}));
+    // Invalid graphs.
+    auto bad = g;
+    bad.adjacency = {1, 2, 0, 1, 3, 2};  // node 1 lists 2 before 0: not ascending
+    AIVERSE_TEST_CHECK(!ds::validLoadGraph(bad));
+}
+
+// A tower: base (anchored, mass 10) - mid (10) - top (10); bonds hold 15. Mid's bond carries 20 and breaks.
+struct TowerHost final : GameModule {
+    Entity base = kNullEntity, mid = kNullEntity, top = kNullEntity, far = kNullEntity;
+    std::int64_t strength = 15;
+    std::string name() const override { return "destruction-tower-host"; }
+    void setup(Simulation& sim, const Json&, const Json&) override {
+        ds::install(sim);
+        auto& w = sim.world();
+        const Entity t = ds::createDestructible(w);
+        base = ds::addChunk(w, t, {kNullEntity, 100, 0, true, box(0, 0, 1, 1), 10});
+        mid = ds::addChunk(w, t, {kNullEntity, 100, 0, false, box(0, 1, 1, 2), 10});
+        top = ds::addChunk(w, t, {kNullEntity, 100, 0, false, box(0, 2, 1, 3), 10});
+        far = ds::addChunk(w, t, {kNullEntity, 100, 0, true, box(50, 0, 51, 1), 1});
+        ds::addBond(w, base, mid, strength);
+        ds::addBond(w, mid, top, strength);
+    }
+    void applyCommand(Simulation&, const Command&) override {}
+    void hashState(Simulation&, Hasher&) override {}
+    int result(Simulation&) override { return 0; }
+    bool serializeState(Simulation&, Archive& ar) override { return ar.ok(); }
+};
+static std::unique_ptr<Simulation> tower(std::int64_t strength) {
+    auto host = std::make_unique<TowerHost>();
+    host->strength = strength;
+    auto sim = std::make_unique<Simulation>(SimConfig{1, 20, 0, true}, std::move(host));
+    sim->setup(Json::object(), Json::object());
+    return sim;
+}
+
+static void ticks() {
+    auto weak = tower(15);
+    auto& h = static_cast<TowerHost&>(weak->module());
+    weak->step();
+    auto& w = weak->world();
+    AIVERSE_TEST_CHECK(w.tryGetConst<fr::Member>(h.mid)->detached && w.tryGetConst<fr::Member>(h.top)->detached);
+    AIVERSE_TEST_CHECK(!w.tryGetConst<fr::Member>(h.base)->detached);
+    AIVERSE_TEST_CHECK(ds::dirtyRegion(w).has_value());
+
+    auto strong = tower(25);  // carries 20: holds
+    auto& s = static_cast<TowerHost&>(strong->module());
+    strong->step();
+    auto& sw = strong->world();
+    AIVERSE_TEST_CHECK(!sw.tryGetConst<fr::Member>(s.mid)->detached && !sw.tryGetConst<fr::Member>(s.top)->detached);
+    // Load can be switched off.
+    auto off = tower(15);
+    off->world().get<ds::Settings>(ds::root(off->world())).loadPaths = false;
+    off->step();
+    AIVERSE_TEST_CHECK(!off->world().tryGetConst<fr::Member>(static_cast<TowerHost&>(off->module()).mid)->detached);
+
+    // Area damage: an explosion at the top breaks it, the far anchor is untouched; keys shared with direct damage.
+    AIVERSE_TEST_CHECK(ds::applyAreaDamage(sw, {5, {Real::fromRatio(1, 2), Real::fromInt(3), Real::fromRatio(1, 2)}, Real::fromInt(2), 110}));
+    AIVERSE_TEST_CHECK(!ds::applyDamage(sw, {5, s.mid, 1}));
+    AIVERSE_TEST_CHECK(!ds::applyAreaDamage(sw, {6, {}, Real::fromInt(200), 10}));  // radius over 128 m
+    AIVERSE_TEST_CHECK(!ds::applyAreaDamage(sw, {6, {}, Real::fromInt(2), 0}));
+    strong->step();
+    AIVERSE_TEST_CHECK(sw.alive(s.top) && sw.tryGetConst<ds::Chunk>(s.top)->health == 0);
+    AIVERSE_TEST_CHECK(sw.tryGetConst<ds::Chunk>(s.mid)->health < 100 && sw.tryGetConst<ds::Chunk>(s.mid)->health > 0);
+    AIVERSE_TEST_CHECK(sw.tryGetConst<ds::Chunk>(s.far)->health == 100);
+    AIVERSE_TEST_CHECK(!ds::applyAreaDamage(sw, {5, {}, Real::fromInt(1), 10}));  // key not above the last
+
+    // Same inputs, same state; save/load keeps queued area damage.
+    auto a = tower(25), b = tower(25);
+    for (auto* x : {a.get(), b.get()})
+        AIVERSE_TEST_CHECK(ds::applyAreaDamage(x->world(), {9, {Real{}, Real::fromInt(1), Real{}}, Real::fromInt(3), 70}));
+    const std::string saved = a->serialize();
+    auto c = tower(25);
+    std::string why;
+    AIVERSE_TEST_CHECK(c->deserialize(saved, &why) && ds::stats(c->world()).queuedDamage == 0);
+    a->step();
+    b->step();
+    c->step();
+    AIVERSE_TEST_CHECK(a->checksum() == b->checksum() && a->checksum() == c->checksum());
+}
+
+int main() {
+    kernels();
+    ticks();
+    std::cout << "PASS SHATTER D3: area damage kernel, load paths, tower collapse, area damage in the tick, determinism\n";
+    return 0;
+}

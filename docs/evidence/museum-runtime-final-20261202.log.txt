@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests
       Start 124: rt_scene_contract
  1/21 Test #124: rt_scene_contract .......................   Passed    0.30 sec
       Start 164: splash_boot_steps
@@ -51,8 +51,8 @@ Render        =   0.30 sec*proc (1 test)
 Renderer3D    =   0.21 sec*proc (1 test)
 
 Total Test time (real) =  20.00 sec
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration
-Test project /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/museum-final-integration
+Test project $BUILD_VOLUME/AIVERSE-builds/museum-final-integration
     Start 664: studio_metal_lighting
 1/2 Test #664: studio_metal_lighting ............   Passed   30.22 sec
     Start 667: studio_render_lighting
@@ -72,4 +72,4 @@ switch_off peak 0.175
 range_shot peak 0.514
 range_shot peak 0.514
 museum_range_content_test: all checks passed
-verify: /Volumes/KINGSTON/AIVERSE-builds/museum-final-integration/all-tests/aiverse_museum_range_assets_test: No such file or directory
+verify: $BUILD_VOLUME/AIVERSE-builds/museum-final-integration/all-tests/aiverse_museum_range_assets_test: No such file or directory

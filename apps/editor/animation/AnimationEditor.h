@@ -2,7 +2,7 @@
 #include "../Editor.h"
 #include "engine/view/game/GameViewScript.h"
 #include "../EditorUtil.h"
-#include "../EditorGenreUi.h"
+#include "../EditorEngineText.h"
 #include "../core/AnimationOps.h"
 #include "../core/AnimationDocument.h"
 #include "engine/view/game/GamePortrait.h"

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoOwner.h"
 #include "LumaWeaveHybridAoComputeBackend.h"
 #include "HybridAoReactiveHistory.h"
@@ -193,7 +194,7 @@ layout(std140,binding=8) uniform Params{mat4 previousViewProjection;uvec4 extent
 )S")+hybridAoTemporalFunctions+"\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+hybridAoTemporalBody+"}";
 }
 inline std::string hybridAoTemporalMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -207,12 +208,12 @@ struct Motion{float4 previousPosition,previousNormal;uint4 identity;};
 struct Params{float4x4 previousViewProjection;uint4 extent;float4 settings;uint4 control;float4 reactiveLo[8];float4 reactiveHi[8];uint4 gpuControl;};
 #define REACTIVE_LO(k) p.reactiveLo[k]
 #define REACTIVE_HI(k) p.reactiveHi[k]
-)S")+hybridAoTemporalFunctions+R"S(
+)S"))+hybridAoTemporalFunctions+AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(const device Ao* current [[buffer(0)]],const device Receiver* receivers [[buffer(1)]],
  const device History* previous [[buffer(2)]],device History* outputHistory [[buffer(3)]],
  const device Motion* motion [[buffer(4)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  auto previousViewProjection=p.previousViewProjection;uint4 extent=p.extent,control=p.control,gpuControl=p.gpuControl;float4 settings=p.settings;
-)S"+hybridAoTemporalBody+"}";
+)S")+hybridAoTemporalBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoTemporal(gfx::Device& dev){
  if(!hybridAoComputeBackend(dev,5))return {};

@@ -78,10 +78,10 @@ remains disabled without registration. No mixed-owner edge resolve,
 silhouette expansion, per-sample depth write, temporal/SSR/GI parity
 or performance claim.
 
-Focused commands in the existing KINGSTON build:
+Focused commands in the existing BUILD_VOLUME build:
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen|gpu_screen_metal)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_screen_tests aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(screen|gpu_screen|gpu_screen_metal)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 The Metal target requires AIVERSE_MACRO_GPU_TESTS=ON.

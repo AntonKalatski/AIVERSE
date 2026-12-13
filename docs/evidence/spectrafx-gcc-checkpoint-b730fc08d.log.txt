@@ -3,7 +3,7 @@ Copyright (C) 2023 Free Software Foundation, Inc.
 This is free software; see the source for copying conditions.  There is NO
 warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
-/Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/stage30-linux/SpectraGpuParticles.o: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (GNU/Linux), not stripped
+$BUILD_VOLUME/AIVERSE-builds/caverns-stage59/stage30-linux/SpectraGpuParticles.o: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (GNU/Linux), not stripped
 [  0%] Built target aiverse_ufbx
 [  0%] Built target aiverse_meshoptimizer_lod
 [  0%] Built target aiverse_imgui
@@ -29,10 +29,10 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 [ 87%] Built target aiverse_strata_portable
 [100%] Built target aiverse_runtime
 [100%] Built target aiverse_spectrafx_metal_allocator_test
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b/DartConfiguration.tcl
-UpdateCTestConfiguration  from :/Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b/DartConfiguration.tcl
-Test project /Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b/DartConfiguration.tcl
+Test project $BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
 Constructing a list of tests
 Done constructing a list of tests
 Updating test list for fixtures
@@ -42,8 +42,8 @@ Checking test dependency graph end
 test 331
     Start 331: spectrafx_metal_allocator
 
-331: Test command: /Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b/aiverse_spectrafx_metal_allocator_test
-331: Working Directory: /Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
+331: Test command: $BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b/aiverse_spectrafx_metal_allocator_test
+331: Working Directory: $BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b
 331: Test timeout computed to be: 300
 331: [metal-assets] libraries=0 sourceMisses=2 pipelines=26 pipelineFailures=0 archive=0 strict=0
 331: PASS allocator cap=256 procedural=0 growth=0 shrink=0 bytes=124004 elapsed_ms=40.19 (includes QA readbacks)

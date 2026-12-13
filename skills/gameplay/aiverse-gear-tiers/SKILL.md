@@ -24,7 +24,7 @@ in `docs/no-genre-split-audit.md`. The steps below are for native / host owners.
 6. Determinism and saves: integer math only; persist the loadout with `io(Archive&, GearLoadout&)` and fold
    `gearHash` into the checksum; validate loaded loadouts with `valid(catalog, loadout)`.
 7. Check: `tests/libraries/gear_tests.cpp` (CTest `library_gear`: zones, durability caps, breaking, swaps, ordering,
-   capacity, JSON errors, round trip) and `gear` in `tests/fps/tests.cpp` for the FPS wiring. Not implied: item
+   capacity, JSON errors, round trip) and `gear` in `tests/actor/tests.cpp` for the FPS wiring. Not implied: item
    visuals, inventory UI, loot tables, repair, set bonuses.
 
 Build selection: `AIVERSE::lib_gear_tiers` (depends on `aiverse_engine`); native OBJECT modules call

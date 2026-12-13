@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr276-grazing-20261202/build
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr276-grazing-20261202/build
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr276-grazing-20261202/build
+Test project $BUILD_VOLUME/AIVERSE-builds/pr276-grazing-20261202/build
     Start 459: terraweave_arbor
 1/1 Test #459: terraweave_arbor .................   Passed    0.04 sec
 

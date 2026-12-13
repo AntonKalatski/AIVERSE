@@ -878,7 +878,7 @@ void ComputeParticles::fillDepthUniforms(Uniforms& u) {
     if(current>depthSnapshot_.fence&&current-depthSnapshot_.fence<=2) {
         std::memcpy(u.depthViewProj,depthSnapshot_.viewProj.m,sizeof(u.depthViewProj));
         std::memcpy(u.depthInverse,depthSnapshot_.inverseViewProj.m,sizeof(u.depthInverse));
-        u.depthControl={1.f,depthSnapshot_.zeroToOne?1.f:0.f,depthSnapshot_.topDown?1.f:0.f,depthSnapshot_.maxSurfaceEdge};
+        u.depthControl={1.f,depthSnapshot_.zeroToOne?1.f:0.f,depthSnapshot_.directControl?1.f:0.f,depthSnapshot_.maxSurfaceEdge};
         u.depthEye={depthSnapshot_.eye.x,depthSnapshot_.eye.y,depthSnapshot_.eye.z,0};
     }
     depthSnapshot_={}; // explicit resubmission each step

@@ -5,7 +5,7 @@
 #include <filesystem>
 #include "../Editor.h"
 #include "StudioContextMenus.h"
-#include "../EditorGenreUi.h"
+#include "../EditorEngineText.h"
 #include "../EditorUtil.h"
 
 namespace fs = std::filesystem;

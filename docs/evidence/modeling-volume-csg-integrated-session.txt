@@ -1,6 +1,6 @@
-Project /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125/tmp/merged-native-studio/project-1795609825
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
-Test project /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
+Project $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125/tmp/merged-native-studio/project-1795609825
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
+Test project $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
     Start 585: studio_session
 1/1 Test #585: studio_session ...................   Passed   16.49 sec
 

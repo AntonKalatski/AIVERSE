@@ -35,10 +35,10 @@ inline std::optional<SurfaceGrainCell> sampleValidated(
         const lib::worldprocess::SurfaceFrame& frame,uint16_t x,uint16_t row){
     const auto radius=surface.bodies[size_t(frame.body)].radius;
     if(radius.raw<=0||Fixed::fromRatio(int64_t(field.width)*placement.cellSizeCm,200)>=
-        radius*game::kFxTwoPi/4)return {};
+        radius*spatial::kFxTwoPi/4)return {};
     const auto offset=Fixed::fromRatio(
         (int64_t(2)*x+1-field.width)*placement.cellSizeCm,200);
-    const auto turns=offset/(radius*game::kFxTwoPi);
+    const auto turns=offset/(radius*spatial::kFxTwoPi);
     // One local patch must not wrap around the body or reach its antipode.
     if(fxAbs(turns)>=Fixed::fromRatio(1,4))return {};
     const auto direction=fxNormalize(frame.up*fxCosTurns(turns)+frame.east*fxSinTurns(turns));

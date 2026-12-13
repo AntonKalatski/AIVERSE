@@ -1,6 +1,8 @@
 #pragma once
 #include "engine/data/Json.h"
 #include "engine/render/LumaWeavePostProcess.h"
+#include "engine/render/VirtualShadowHostSettings.h"
+#include "engine/render/SunShadowProjection.h"
 #include "engine/render/LumaWeaveHybridHost.h"
 #include "engine/render/LumaWeaveDdgiHost.h"
 #include "engine/render/LumaWeaveHybridAoGeometryCooker.h"
@@ -42,6 +44,8 @@ struct LumaHost {
     struct Box { render::float3 min{},max{}; };
     std::vector<Box> regions;
     float cellSize=1.0f;
+    LocalShadowHostPolicy localShadows{};
+    std::string localShadowReason="rayTraced";
     uint32_t exactShadowDownsample=1;   // config exactShadowResolution: full | half
     render::LumaClusterBuildStats clusterStats{};
     static bool parseVec(const Json& j,render::float3& out) {
@@ -64,6 +68,7 @@ struct LumaHost {
                     render::LightSystem& legacy,const render::StaticShadowGeometry& mesh,
                     const std::vector<render::PointLight>& lights,bool hdr) {
         using namespace render;
+        localShadows=localShadowHostPolicy(settings["localShadows"]);
         const auto backend=settings.getStr("backend","auto");
         if(backend!="auto"&&backend!="gpu")throw std::runtime_error("luma backend must be auto or gpu");
         const auto tier=settings.getStr("quality","high");
@@ -121,6 +126,13 @@ struct LumaHost {
                 light.kind=LumaLightKind::Sphere;
                 light.sourceRadius=std::min(point.sourceRadius,point.radius*.5f);
             }
+            light.shadowMode=point.shadowMode==ShadowVisibilityMode::Auto?localShadows.mode:point.shadowMode;
+            // Host owns a fixed immutable authored list until reinitialize.
+            // Dynamic sources must supply their own lifetime; never infer it
+            // from a particle index. World epoch distinguishes scene reloads.
+            light.virtualShadowLifetime=point.virtualShadowLifetime;
+            if(localShadows.certified&&shadowModeWantsMap(light.shadowMode)&&
+               !light.virtualShadowLifetime)light.virtualShadowLifetime=1;
             next.push_back(light);
         }
         staticLights=next;
@@ -130,7 +142,8 @@ struct LumaHost {
         pipeline=std::make_unique<LumaWeavePostProcess>(downstream,legacy);
         if(!pipeline->initialize(d))throw std::runtime_error("Luma initialization failed: "+d.lastError());
         pipeline->setEnabled(true);pipeline->setQuality(quality);pipeline->setExactShadowDownsample(exactShadowDownsample);
-        pipeline->setStaticGridComposition(composeWithStaticGrid);enabled=true;
+        pipeline->setStaticGridComposition(composeWithStaticGrid);
+        pipeline->setLocalShadowDiagnostics(localShadows.diagnostics);enabled=true;
         {   // the declared rooms bound the receivers too (shadow casters stop at them)
             std::vector<std::pair<render::float3,render::float3>> boxes;
             for(const auto& r:regions)boxes.push_back({r.min,r.max});
@@ -210,6 +223,43 @@ struct LumaHost {
                 throw std::runtime_error("Luma source publication failed");
             published=true;
         }
+    }
+    // Host calls after beginScene and before any geometry, only with a
+    // verified complete matching raster/BVH domain (author setting alone
+    // never certifies it). This runtime does not infer caster completeness.
+    bool localShadowRequested()const{
+        return localShadows.wantsMaps()||std::any_of(sources.lights().begin(),sources.lights().end(),[](const auto& light){
+            return light.castsShadows&&(light.kind==LumaLightKind::Point||light.kind==LumaLightKind::Spot)&&
+                (light.shadowMode==ShadowVisibilityMode::Hybrid||light.shadowMode==ShadowVisibilityMode::VirtualShadowMaps||
+                 (light.shadowMode==ShadowVisibilityMode::Auto&&light.virtualShadowLifetime));
+        });
+    }
+    bool requestLocalShadows(Renderer3D& renderer,const SunVsmWorldBounds& envelope,
+            uint64_t worldEpoch,bool matchingCasterDomain,int sharedPageJobs=-1){
+        localShadowReason="rayTraced";
+        if(!localShadowRequested())return false;
+        localShadowReason="uncertified";
+        if(!localShadows.certified||!matchingCasterDomain||hasRegion||!envelope.valid())return false;
+        localShadowReason="unpublished";
+        if(!enabled||!published||dynamicDirty||!pipeline||!worldEpoch||
+           pipeline->screen().sourceRevision()!=sources.revision()||
+           pipeline->screen().geometryRevision()!=geometryRevision)return false;
+        localShadowReason="direct_owner_conflict";
+        if(renderer.lights.count()!=0||
+           (renderer.lights.staticPointLightsActive()&&!composeWithStaticGrid))return false;
+        // A shared cap is explicitly supplied by a host which requested
+        // the sun first. Never exceed the authored local budget.
+        const int jobs=sharedPageJobs<0?localShadows.pageJobs:
+            std::min(sharedPageJobs,localShadows.pageJobs);
+        localShadowReason="renderer_refused";
+        if(!renderer.setSunVsmSourceBounds(envelope.lo,envelope.hi)||
+           !renderer.requestLocalVsmLumaCasterPages(sources,worldEpoch,0,
+               size_t(localShadows.faceBudget),jobs,geometryRevision))return false;
+        localShadowReason="requested";return true;
+    }
+    std::string localShadowStatus()const{
+        if(localShadowReason!="requested"||!pipeline)return localShadowReason;
+        return pipeline->stats().submission.virtualShadows?"hybrid_encoded":"ray_fallback_or_pending";
     }
     // Explicit standalone AO owner, useful on GLES where the screen direct
     // producer is unavailable. The caller must install pipeline as the view

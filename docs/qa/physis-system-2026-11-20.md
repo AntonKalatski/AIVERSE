@@ -1,9 +1,9 @@
 # PHYSIS — full subsystem QA, 2026-11-20
 
 Tested source: `1dc657128d6ae04a6e65b3e5265b1b6a1306dc59` (origin/main snapshot).
-Source worktree: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/physis-system-qa`.
+Source worktree: `$HOME/Projects/AIVERSE/.worktrees/physis-system-qa`.
 Branch: `codex/physis-system-qa`. Product source unchanged.
-Build, logs, TMPDIR and CLANG_MODULE_CACHE_PATH: `/Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/`.
+Build, logs, TMPDIR and CLANG_MODULE_CACHE_PATH: `$BUILD_VOLUME/AIVERSE-builds/physis-system-qa/`.
 Debug, AppleClang 17, macOS. Physics, tests, tools and editor enabled.
 
 Requirements: docs/physis.md; engine/physis/AGENTS.md; docs/physis-nereid-terraweave-integration.md; docs/world/physis-terraweave-fall-integration.md; existing PHYSIS test fixtures.
@@ -55,13 +55,13 @@ The production FPS/RTS source search found no calls installing PHYSIS or consumi
 
 ## Platform qualification
 
-Host is macOS 15.6 arm64; the available CMake selected x86_64 and produced x86_64 Mach-O binaries (Rosetta execution). Native arm64 and Linux/Windows are NOT RUN. KINGSTON is Journaled HFS+, ownership disabled; security fixture behavior is checked by actual tests below, not assumed from the volume type.
+Host is macOS 15.6 arm64; the available CMake selected x86_64 and produced x86_64 Mach-O binaries (Rosetta execution). Native arm64 and Linux/Windows are NOT RUN. BUILD_VOLUME is Journaled HFS+, ownership disabled; security fixture behavior is checked by actual tests below, not assumed from the volume type.
 
 ## Executed PHYSIS CTest results
 
 Configure PASS; all 32 PHYSIS targets compiled PASS (no compiler `warning:`/`error:` matches in build.log). Unified runner exit 0: **32/32 PASS**, 0 failures, 14.77 seconds. Assertions enabled (Debug).
 
-Command: `./run-tests.sh --quick --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build --filter '^physis_'`.
+Command: `./run-tests.sh --quick --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build --filter '^physis_'`.
 
 Evidence: `tests.log`, `build/test-reports/20261120-144011-5311/ctest.log`, `ctest.xml`, and `build/Testing/Temporary/LastTest.log`.
 
@@ -104,18 +104,18 @@ Core/weather, forces, persistence/admin, diagnostics/authoring, nature/fall, and
 
 ## Editor build and attempted interactive smoke
 
-`cmake --build /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build --parallel 4 --target aiverse_editor`: exit 0, built AiverseEditor.app, including PhysisWindow.cpp. Two unrelated warnings in SpectraGraphWindow.cpp (unused parameter/function); no compile errors. Evidence: editor-build.log.
+`cmake --build $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build --parallel 4 --target aiverse_editor`: exit 0, built AiverseEditor.app, including PhysisWindow.cpp. Two unrelated warnings in SpectraGraphWindow.cpp (unused parameter/function); no compile errors. Evidence: editor-build.log.
 
-Started the app with `--project /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/gui-project --window physis --listen 0` on a disposable copy of templates/skirmish. Product screenshot hook was set to 6000 frames, output physis-editor.ppm. CUA returned: **The Mac is locked and automatic unlock could not unlock it.** User was asked to unlock; no button clicks, demo advance, gizmo interaction or GUI PASS is claimed. Renderer startup or screenshot existence alone is not a GUI behavior test.
+Started the app with `--project $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/gui-project --window physis --listen 0` on a disposable copy of templates/skirmish. Product screenshot hook was set to 6000 frames, output physis-editor.ppm. CUA returned: **The Mac is locked and automatic unlock could not unlock it.** User was asked to unlock; no button clicks, demo advance, gizmo interaction or GUI PASS is claimed. Renderer startup or screenshot existence alone is not a GUI behavior test.
 
-The automatic approval reviewer rejected copying personal editor preferences/project registry onto the external drive. A safer local private backup was approved and used instead; no private preference/registry contents were exported into this report or onto KINGSTON. Build products and compiler temp/cache remain on KINGSTON.
+The automatic approval reviewer rejected copying personal editor preferences/project registry onto the external drive. A safer local private backup was approved and used instead; no private preference/registry contents were exported into this report or onto BUILD_VOLUME. Build products and compiler temp/cache remain on BUILD_VOLUME.
 
 ## Commands and reproducibility
 
 ```
-export TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/tmp
-export CLANG_MODULE_CACHE_PATH=/Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/modules
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build \
+export TMPDIR=$BUILD_VOLUME/AIVERSE-builds/physis-system-qa/tmp
+export CLANG_MODULE_CACHE_PATH=$BUILD_VOLUME/AIVERSE-builds/physis-system-qa/modules
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build \
   -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON \
   -DAIVERSE_ENABLE_PHYSICS=ON -DAIVERSE_BUILD_TOOLS=ON \
   -DAIVERSE_BUILD_EDITOR=ON -DAIVERSE_BUILD_HEADLESS=OFF \
@@ -136,11 +136,11 @@ Next actionable fixes: reject provided non-string floodMode values before instal
 
 ## Cleanup and final checkpoint
 
-No unlock response arrived during completion of independent QA work. The QA-only editor PID was verified by its exact executable path and terminated with SIGTERM (session exit 143); this is a deliberate cleanup, not a reported application crash. No screenshot was produced and no GUI interaction was performed. Personal editor layout and project registry were restored from the approved local backup, then the task-owned backup was removed. The disposable GUI project and all build/test evidence remain on KINGSTON. Product source, tests, API, save formats and main branch are unchanged by this QA stage.
+No unlock response arrived during completion of independent QA work. The QA-only editor PID was verified by its exact executable path and terminated with SIGTERM (session exit 143); this is a deliberate cleanup, not a reported application crash. No screenshot was produced and no GUI interaction was performed. Personal editor layout and project registry were restored from the approved local backup, then the task-owned backup was removed. The disposable GUI project and all build/test evidence remain on BUILD_VOLUME. Product source, tests, API, save formats and main branch are unchanged by this QA stage.
 
 Prior applicable handoff reviewed: `docs/agent-handoffs/physis-stage105-main-merge-2026-11-20.md`; its historical 178/178 acceptance is separate from this current 32/32 PHYSIS run.
 
 
 ## 2026-11-20 resolution of the two QA findings
 
-Both code findings are fixed in `07b930463f1d2c8c4a497a472d5b229f02e4a735` on `codex/physis-qa-fixes`: strict floodMode type validation with compatibility regressions, and all six missing native/CI build targets. Actual KINGSTON validation: 30/30 headless plus 2/2 editor-authoring tests PASS in separate runs; CI targets exactly match the 30 configured headless executables. GUI remains unverified as recorded above. See `docs/agent-handoffs/physis-stage107-qa-fixes-2026-11-20.md` for exact commands, source and logs.
+Both code findings are fixed in `07b930463f1d2c8c4a497a472d5b229f02e4a735` on `codex/physis-qa-fixes`: strict floodMode type validation with compatibility regressions, and all six missing native/CI build targets. Actual BUILD_VOLUME validation: 30/30 headless plus 2/2 editor-authoring tests PASS in separate runs; CI targets exactly match the 30 configured headless executables. GUI remains unverified as recorded above. See `docs/agent-handoffs/physis-stage107-qa-fixes-2026-11-20.md` for exact commands, source and logs.

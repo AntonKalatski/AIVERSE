@@ -1,6 +1,6 @@
 #pragma once
 // Server/world-owner ECS fixed-tick adapter for procedural building riders.
-// This layer is intentionally genre neutral. It does not own network peers,
+// This layer is intentionally game-independent. It does not own network peers,
 // motor movement, physics, or the global ECS World destroy queue.
 #include "engine/buildings/BuildingCirculationEcsScene.h"
 #include <cstddef>

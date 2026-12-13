@@ -38,9 +38,12 @@ struct AIControllerKind {
 void registerAIController(AIControllerKind kind);             // replaces a kind of the same name
 const AIControllerKind* findAIController(const std::string& name);
 std::vector<std::string> aiControllerNames();                  // builtin, scripted, then registered kinds
-// Defined by the code that links the core (engine/game/GameExtensions.cpp now, a game's native/ later):
-// registers its controllers. Called once, before the first lookup.
-void registerGameExtensions();
+// A game's native module registers its controllers at static initialization:
+//   namespace { const aiverse::game::AIControllerRegistrar registrar{makeKind()}; }
+// The engine core never names a controller kind.
+struct AIControllerRegistrar {
+    explicit AIControllerRegistrar(AIControllerKind kind) { registerAIController(std::move(kind)); }
+};
 
 // Copyable owner of a bot's controller: copies of a bot diverge (rollback snapshots copy ComputerPlayer).
 struct AIControllerHolder {

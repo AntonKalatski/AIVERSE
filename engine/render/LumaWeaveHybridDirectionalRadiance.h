@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridRadianceCache.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridDirectionalProbe {
@@ -53,7 +54,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridDirectionalUpdateBody+"}";
 }
 inline std::string hybridDirectionalUpdateMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -64,7 +65,7 @@ struct Update{float4 radianceWeight,direction;uint4 identity;};
 struct Params{uint4 counts;float4 settings;};
 kernel void updateDirectional(device Directional* probes [[buffer(0)]],const device Update* updates [[buffer(1)]],const device uint2* ranges [[buffer(2)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts;float4 settings=p.settings;
-)S")+hybridDirectionalUpdateBody+"}";
+)S"))+hybridDirectionalUpdateBody+"}";
 }
 // Six cosine-weighted directional means, not spherical harmonics or a
 // complete irradiance estimator. Host initializes probes and validates

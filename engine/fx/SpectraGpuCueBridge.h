@@ -1,6 +1,6 @@
 // AIVERSE SpectraFX Stage 29: presentation-only committed-tick cue adapter
 // for GpuPoolWorld. Do not confuse one-shot GPU bursts with persistent sources.
-// No gameplay ECS mutation, genre dependency, GPU readbacks or second renderer.
+// No gameplay ECS mutation, game dependency, GPU readbacks or second renderer.
 #pragma once
 #include "SpectraGpuPoolWorld.h"
 #include <array>

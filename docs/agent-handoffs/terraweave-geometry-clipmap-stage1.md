@@ -48,9 +48,9 @@ Focused verification on a Mac checkout, when QA starts:
 git fetch origin
 git switch feature/terraweave-geometry-clipmap-20261130
 git pull --ff-only
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap --target aiverse_geometry_clipmap_test -j 8
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/terraweave-geometry-clipmap -R '^geometry_clipmap$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap
+cmake --build $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap --target aiverse_geometry_clipmap_test -j 8
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/terraweave-geometry-clipmap -R '^geometry_clipmap$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

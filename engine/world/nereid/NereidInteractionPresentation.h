@@ -1,5 +1,5 @@
 // NEREID opt-in bridge: authoritative ECS interaction outputs -> presentation.
-// Read-only and genre-neutral; downstream SpectraFX/Audio chooses effects.
+// Read-only and game-independent; downstream SpectraFX/Audio chooses effects.
 // Never consumes or resets ECS output and never assumes the water's RHI.
 #pragma once
 #include "NereidInteractions.h"

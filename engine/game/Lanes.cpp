@@ -1,9 +1,11 @@
-// Mushroom Wars 2 style movement lanes: for every pair of garrison buildings an A* path around
+// Movement lanes: for every pair of garrison buildings an A* path around
 // obstacles and buildings is smoothed into a fixed-point Catmull-Rom spline and sampled into a
 // polyline; parallel lanes are offset left/right of it (pulled back where they would hit an
 // obstacle). Units sent between buildings are spread over the lanes round-robin and follow their
 // lane strictly. Lanes regenerate when buildings or obstacles change.
 #include "Internal.h"
+#include "engine/core/CurveKernels.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 
 namespace aiverse::game {
@@ -13,7 +15,7 @@ namespace {
 Vec3 catmullRom(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, Fixed t) {
     Fixed t2 = t * t, t3 = t2 * t;
     auto axis = [&](Fixed a, Fixed b, Fixed c, Fixed d) {
-        return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3) / 2;
+        return curveCatmullRomPoly2(a, b, c, d, t, t2, t3) / 2;
     };
     return {axis(p0.x, p1.x, p2.x, p3.x), Fixed{}, axis(p0.z, p1.z, p2.z, p3.z)};
 }
@@ -22,7 +24,7 @@ Vec3 catmullRom(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, Fixed t) {
 Vec3 catmullRom3(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, Fixed t) {
     Fixed t2 = t * t, t3 = t2 * t;
     auto axis = [&](Fixed a, Fixed b, Fixed c, Fixed d) {
-        return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3) / 2;
+        return curveCatmullRomPoly2(a, b, c, d, t, t2, t3) / 2;
     };
     return {axis(p0.x, p1.x, p2.x, p3.x), axis(p0.y, p1.y, p2.y, p3.y), axis(p0.z, p1.z, p2.z, p3.z)};
 }
@@ -189,8 +191,8 @@ void GameCore::sysLanes(Simulation& sim) {
     if (sim.tick() % 20 != 0) return;
     World& w = sim.world();
     GameState& gs = state(sim);
-    uint32_t h = 2166136261u;
-    auto mix = [&](uint64_t v) { for (int i = 0; i < 8; ++i) { h ^= uint32_t(v >> (8 * i)) & 0xFF; h *= 16777619u; } };
+    uint32_t h = kFnv32Offset;
+    auto mix = [&](uint64_t v) { h = fnv1a32Le(h, v); };
     w.each<Garrison, Footprint>([&](Entity e, Garrison&, Footprint& f) { mix(e.packed()); mix(uint64_t(uint32_t(f.x)) | uint64_t(uint32_t(f.y)) << 32); });
     for (size_t i = 0; i < gs.grid.blocked.size(); ++i) if (gs.grid.blocked[i] || !(gs.grid.flags[i] & kCellGround)) mix(i);
     if (h == gs.laneSignature && !gs.lanes.empty()) return;
@@ -211,7 +213,7 @@ bool GameCore::runLaneWalk(Simulation& sim, Entity e, Order&) {
     // authored routes: every line is walked at the progress of line 0
     if (size_t(lw->lane) < gs.routes.laneScale.size()) step = step * gs.routes.laneScale[size_t(lw->lane)];
     // route walkers (Routes.cpp): walk from the lane position, then add the random offset faded at the route ends
-    // (BW Unit.Move: pos += spawnOffsetRandom * GetMoraleOffsetFactor(alpha); morale level 0 -> factor = alpha)
+
     struct Offset {
         RouteWalk* rw; Transform& tr; const std::vector<Vec3>& pts; Fixed fade;
         ~Offset() {
@@ -220,7 +222,7 @@ bool GameCore::runLaneWalk(Simulation& sim, Entity e, Order&) {
             const Fixed d = fxMin(dist2D(tr.pos, pts.front()), dist2D(tr.pos, pts.back()));
             rw->alpha = fade.raw > 0 ? fxMin(kOne, d / fade) : kOne;
             tr.pos.x += rw->jitter * rw->alpha;
-            tr.pos.z -= rw->jitter * rw->alpha;   // BW (r, r) with z = -y
+            tr.pos.z -= rw->jitter * rw->alpha;   // (r, r) with z = -y
         }
     };
     auto wit = gs.routes.walks.find(e.packed());

@@ -26,7 +26,7 @@ Prior to merging, the user posted successful full AIVERSE native results for the
 - **31 / 31 PHYSIS-labelled tests PASS**.
 - Combined runner reported real PHYSIS/TerraWeave/Box3D acceptance PASS.
 - CTest wall time 897.65 sec.
-- Mac Studio logs: `/Users/aleksandrfeer/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-211328-60432`.
+- Mac Studio logs: `$HOME/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-211328-60432`.
 
 The additional Stage104 and this Stage105 documents are documentation-only. **No additional native post-merge CTest** was run, and no new source-level change or runtime implementation is claimed by this handoff.
 
@@ -41,4 +41,4 @@ Do not treat this native CTest suite as proof of untested Vulkan/GLES pixel pari
 
 ## 2026-11-20 continuation — Stage106 system QA
 
-Current-main source `1dc657128d6ae04a6e65b3e5265b1b6a1306dc59` was checked on `codex/physis-system-qa`: 32/32 PHYSIS CTests and editor build PASS on macOS x86_64/Rosetta, all builds on KINGSTON. Two findings: malformed floodMode falls back to LocalShallow, and the focused script/CI omit six current headless targets. GUI interaction BLOCKED by locked macOS. Report commit `de5549064984f16e31573905c745faa121d54f1d`; see [Stage106 exact evidence and next work](physis-stage106-system-qa-2026-11-20.md). No product source or main merge in this QA stage.
+Current-main source `1dc657128d6ae04a6e65b3e5265b1b6a1306dc59` was checked on `codex/physis-system-qa`: 32/32 PHYSIS CTests and editor build PASS on macOS x86_64/Rosetta, all builds on BUILD_VOLUME. Two findings: malformed floodMode falls back to LocalShallow, and the focused script/CI omit six current headless targets. GUI interaction BLOCKED by locked macOS. Report commit `de5549064984f16e31573905c745faa121d54f1d`; see [Stage106 exact evidence and next work](physis-stage106-system-qa-2026-11-20.md). No product source or main merge in this QA stage.

@@ -22,7 +22,7 @@ Code: `modules/rts/RtsProgressionData.*` (parsing, bullet variants), `RtsProgres
 | xp orbs, magnet, landing, lifetime, orb budget | `XpPickups.h` |
 | summon circles, restore / recruit, charges, ally lifetime | `Summons.h` |
 | battle deck, unlock flags, choice count by tech level | `BattleDeck.h`, `readBattleDeck` (match start payload format) |
-| the hero | `topDown` heroes (docs/topdown.md) when the game has them, else the first own unit of the deck's slot-0 type |
+| the hero | `topDown` heroes (docs/direct-control.md) when the game has them, else the first own unit of the deck's slot-0 type |
 | split / ricochet / fly-through bullets | the shared projectile programs (`engine/sim/ProjectileProgram.h`, docs/projectile-programs.md) |
 | burn, stun, slow, poison on hit | the effect engine's payloads / statuses (`onHit` effects, rules `statuses`) |
 | perk hooks, offer veto, UI | Lua `callAction` (perk `hook`), `allowNamed` (`progression_can_offer`), view scripts + `view.ui_call` |

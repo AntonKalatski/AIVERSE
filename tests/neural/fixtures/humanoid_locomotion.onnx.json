@@ -1,0 +1,28 @@
+{
+  "joints": [
+    "hips",
+    "spine",
+    "chest",
+    "upperChest",
+    "neck",
+    "head",
+    "thighL",
+    "shinL",
+    "footL",
+    "toeL",
+    "clavicleL",
+    "upperArmL",
+    "foreArmL",
+    "handL",
+    "thighR",
+    "shinR",
+    "footR",
+    "toeR",
+    "clavicleR",
+    "upperArmR",
+    "foreArmR",
+    "handR"
+  ],
+  "translationJoints": ["hips"],
+  "speedScale": 4
+}

@@ -14,7 +14,7 @@ compensation. Actual bind matrix error <4.4e-7. Brows retain46 morph targets and
 use named facial channels from the same pose; lashes remain inside the skinned
 face. This is rigid groom-card following, not UE strand bindings or hair physics.
 
-Updated external KINGSTON content/Ada/model.gltf by changing hierarchy only,
+Updated external BUILD_VOLUME content/Ada/model.gltf by changing hierarchy only,
 keeping original node/skin/accessor indices and buffers. Original JSON backed up
 under full-character/groom-binding/source-model-before.gltf. Separate assembled
 content/Characters/Ada-Groom-Bound/model.glb is used for capture; old assembled
@@ -26,7 +26,7 @@ Checks actually executed:
   morph ownership, idempotence, cycle/skinned rejection, GLB roundtrip.
 - Full prepare_full_character.cjs on original ada-source.glb with material/texture
   conversion PASS; output groom-binding/prepared-pipeline, prepare.log.
-- Creator CMake PASS on KINGSTON: build-groom-binding.log and final
+- Creator CMake PASS on BUILD_VOLUME: build-groom-binding.log and final
   build-groom-capture-lifetime.log. No Studio frontend changes.
 - Native head-final/:168 frames, 7s@24fps; poses-final/:360 frames, 15s@24fps.
   Both successful native captures, actor=MODEL_MORPH, pipelineFailures=0.
@@ -48,7 +48,7 @@ first7s capture succeeded before it; body-poses/ is NOT final acceptance evidenc
 LLDB retry stalled in Rosetta launch and was explicitly stopped; no unrelated
 process stopped. System crash report supplied the usable stack instead.
 
-Artifacts: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/groom-binding/
+Artifacts: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/groom-binding/
 head-final.mp4, poses-final.mp4, head-final.png, t-pose-final.png, gallery.html.
 Source frames, logs, failed capture and backups remain there. Last user request
 now prioritizes gray eyes: actual baked iris PNG contains brown iris/black pupil,

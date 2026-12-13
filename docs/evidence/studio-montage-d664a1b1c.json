@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^(animation_montage|studio_session|studio_mcp_registry)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-montage-d664a1b1c.log.txt",
-  "sha256": "bfbab39489ce7c94a97a6e7fb56672c642060db629f98a1a3ad4eff7d8e78967"
+  "sha256": "f58fdb34176a5357cd758ab70c602bd5dd01651c811c47a0bf9d30ae13293f67"
 }

@@ -1,5 +1,5 @@
 // Authored and resident visual-source dependency index for any host.
-// The index contains no GPU objects, animation players, ECS state or genre
+// The index contains no GPU objects, animation players, ECS state or game
 // decisions. The host supplies its own type collection and visual Json.
 #pragma once
 #include "GameModelStreaming.h"

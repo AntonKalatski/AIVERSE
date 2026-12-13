@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-10-ecs-spatium-rtree-ccd",
+  "date": "2026-12-10",
+  "system": "ecs",
+  "title": "SPATIUM: R-tree, многоуровневая сетка и CCD на видеокарте",
+  "summary": "В SPATIUM появился R-tree с вставкой, удалением и пакетной загрузкой. Многоуровневая хэш-сетка и непрерывные столкновения (CCD) уже были в движке, теперь у них есть двойники на GPU, совпадающие с CPU бит в бит.",
+  "body": [
+    "R-tree хранит объекты разного размера в дереве прямоугольников, которое перестраивается при вставке и удалении. Форма дерева зависит только от последовательности операций, поэтому она одинакова на всех платформах. Видеокарта отвечает на запросы к нему с теми же результатами, что и CPU.",
+    "Многоуровневая хэш-сетка и CCD уже были в SPATIUM, поэтому их не писали заново, а добавили GPU-версии. Сетка раскладывает объекты по уровням по размеру, а CCD находит первое касание движущихся боксов друг с другом и со статикой и считает время удара точной дробью."
+  ],
+  "status": "done",
+  "verified": "На Linux R-tree сверен с перебором после тысяч вставок, удалений и пакетных загрузок (GCC и Clang, плюс проверки памяти). GPU-запросы к R-tree, многоуровневой сетке и CCD (3614 касаний) совпадают с CPU бит в бит на Vulkan (lavapipe) и OpenGL ES (llvmpipe).",
+  "limits": "Metal и Android для новых GPU-путей ещё не проверены. R-tree на GPU пока только отвечает на запросы, строится дерево на CPU.",
+  "branch": "spatium-stage47",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "SPATIUM",
+      "href": "docs/spatium-migration.md"
+    }
+  ],
+  "author": "spatium",
+  "titleEn": "SPATIUM: R-tree, multi-level grid and CCD on the GPU",
+  "summaryEn": "SPATIUM gained an R-tree with insert, erase and bulk loading. The multi-level hash grid and continuous collision detection (CCD) were already in the engine; they now have GPU twins that match the CPU bit for bit.",
+  "bodyEn": [
+    "The R-tree keeps objects of different sizes in a tree of boxes that rebalances on insert and erase. The tree shape depends only on the sequence of operations, so it is the same on every platform. The GPU answers queries on it with the same results as the CPU.",
+    "The multi-level hash grid and CCD already existed in SPATIUM, so they were not rewritten; they got GPU versions instead. The grid places objects on levels by size, and CCD finds the first contact of moving boxes with each other and with static geometry, with the time of impact as an exact fraction."
+  ],
+  "verifiedEn": "On Linux the R-tree matches brute force after thousands of inserts, erases and bulk loads (GCC and Clang, plus memory checks). GPU queries on the R-tree, the multi-level grid and CCD (3614 contacts) match the CPU bit for bit on Vulkan (lavapipe) and OpenGL ES (llvmpipe).",
+  "limitsEn": "Metal and Android are not yet checked for the new GPU paths. The GPU only queries the R-tree for now; the tree is built on the CPU."
+}

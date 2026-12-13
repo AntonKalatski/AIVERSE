@@ -57,7 +57,7 @@ Code: `apps/editor/core/GameWizard*.cpp` (no UI), `apps/editor/core/WizardOps.cp
 The template is a starting point, not the game. With `agent` on (default) the wizard writes `WIZARD_TASK.md` into the
 project — the description / GDD verbatim plus how to keep the wizard's parts consistent (tutorial steps, hints, meta config,
 language files) — and hands it to a connected AI agent, which rebuilds the project through the editor's MCP tools (live in
-the editor): types, stats, factions, mechanics (rules or Lua), maps, victory, texts; then checks with `rules_lint`,
+the editor): types, stats, factions, mechanics (a ready data block from `rules_schema` first, found with `skill_intent` / `skill_search` when unsure; Lua only where none exists; `encounters` bosses steer only monster players' units and creeps), maps, victory, texts; then checks with `rules_lint`,
 `map_validate`, `match_run` and writes «## Агент: что сделано» into WIZARD.md.
 
 - Connection: the wizard shows the same "connect an AI agent" panel as the Agent window (`EditorMcpConnect.*`,

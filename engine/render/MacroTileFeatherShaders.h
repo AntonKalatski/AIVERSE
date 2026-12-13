@@ -41,7 +41,9 @@ kernel void cs_main(device const Pixel* pixels [[buffer(0)]],
     q.color=mix(nativeColor,q.color,a);feathered[id]=q;
 }
 )MSL";
-inline constexpr const char* kTileFeatherVulkan=R"GLSL(#version 450
+// TextureResources compute body: the Vulkan backend prepends #version 450
+// (VkCompute.cpp contract). A second #version fails glslang on every device.
+inline constexpr const char* kTileFeatherVulkan=R"GLSL(
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 layout(set=0,binding=4) uniform sampler2D nativeScene;
 struct Pixel { vec4 color,depthRange; uvec4 masks; };

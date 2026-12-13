@@ -3,7 +3,7 @@
   "argv": [
     "bash",
     "-ec",
-    "set -o pipefail\n\"$B/tests298/aiverse_terraweave_mixed_luma_scene_metal_test\" --require-device\npython3 tools/mcp/test_clipmap_stdio.py \"$B/tests298/aiversemcp\"\npython3 tools/mcp/test_night_sky_stdio.py \"$B/tests298/aiversemcp\"\nexport U=\"$B/inspector299\" NODE_PATH=\"/Users/aleksandrfeer/Projects/AIVERSE/apps/studio-web/node_modules:$HOME/.npm/_npx/31e32ef8478fbf80/node_modules\"\ndiff -qr apps/studio-web/src \"$U/src\"\nnode \"$U/browser.cjs\"\npython3 tools/skills/catalog.py check\npython3 tools/agents/check_contracts.py\npython3 tools/site/build.py check"
+    "set -o pipefail\n\"$B/tests298/aiverse_terraweave_mixed_luma_scene_metal_test\" --require-device\npython3 tools/mcp/test_clipmap_stdio.py \"$B/tests298/aiversemcp\"\npython3 tools/mcp/test_night_sky_stdio.py \"$B/tests298/aiversemcp\"\nexport U=\"$B/inspector299\" NODE_PATH=\"$HOME/Projects/AIVERSE/apps/studio-web/node_modules:$HOME/.npm/_npx/31e32ef8478fbf80/node_modules\"\ndiff -qr apps/studio-web/src \"$U/src\"\nnode \"$U/browser.cjs\"\npython3 tools/skills/catalog.py check\npython3 tools/agents/check_contracts.py\npython3 tools/site/build.py check"
   ],
   "exit_code": 0,
   "log": "docs/evidence/pr299-clipmap.log.txt",

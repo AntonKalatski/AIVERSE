@@ -1,5 +1,5 @@
 // SpectraFX Stage 29 — read-only conversion of committed ECS SimEvents
-// to GpuCueBridge one-shot requests. No ECS particle handles or genre rules.
+// to GpuCueBridge one-shot requests. No ECS particle handles or game-specific rules.
 #pragma once
 #include "engine/mechanics/Namespace.h"
 #include "engine/fx/SpectraGpuCueBridge.h"

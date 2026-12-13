@@ -1,7 +1,7 @@
 // NEREID -> PHYSIS (or any weather module) presentation-only adapter.
 // PHYSIS owns the weather simulation; the host passes its read-only wind
 // sample after the ECS read barrier. No dependency on PHYSIS internals or
-// a particular game genre is introduced here.
+// a particular games is introduced here.
 #pragma once
 #include "engine/world/WorldScene.h"
 #include "engine/world/NereidWindPresentation.h"

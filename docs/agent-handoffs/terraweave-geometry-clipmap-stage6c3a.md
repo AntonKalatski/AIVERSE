@@ -126,9 +126,9 @@ Suggested Mac commands (not executed here):
 git fetch origin
 git switch integration/terraweave-macro-20261130
 git pull --ff-only
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/terraweave-macro -DAIVERSE_BUILD_TESTS=ON
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/terraweave-macro --target aiverse_geometry_clipmap_gpu_test aiverse_macro_gpu_screen_tests -j 8
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/terraweave-macro -R '^(geometry_clipmap_gpu_contract|macro_gpu_screen)$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/terraweave-macro -DAIVERSE_BUILD_TESTS=ON
+cmake --build $BUILD_VOLUME/AIVERSE-builds/terraweave-macro --target aiverse_geometry_clipmap_gpu_test aiverse_macro_gpu_screen_tests -j 8
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/terraweave-macro -R '^(geometry_clipmap_gpu_contract|macro_gpu_screen)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 

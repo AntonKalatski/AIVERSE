@@ -64,4 +64,4 @@ components `vehicles::VehicleDrive` / `VehicleOccupant`, `vehicles::stepVehicles
 host's `VehicleHost` world query) and the race adapter `vehicles::VehicleRace`. Rules `driving` (grid maps,
 `skills/gameplay/aiverse-driving`) and `vehicleTypes` (top level, or legacy `actor.vehicleTypes`) + map vehicles with
 `"type"` (metre maps, `engine/actor/ActorVehicles.cpp`, docs/fps.md § Typed vehicles, test `typedVehicles` in
-`tests/fps/tests.cpp`) both become `vehicles::VehicleType`s. Extend the shared system, never add a host-side copy.
+`tests/actor/tests.cpp`) both become `vehicles::VehicleType`s. Extend the shared system, never add a host-side copy.

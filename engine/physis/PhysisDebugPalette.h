@@ -1,6 +1,6 @@
 // PHYSIS debug-view palette: pure CPU data-to-color mapping.
 // Non-authoritative; intended for editor heatmaps and external diagnostic tools.
-// No renderer, genre, Box3D, NEREID, Terra or GPU dependency.
+// No renderer, game, Box3D, NEREID, Terra or GPU dependency.
 #pragma once
 #include "PhysisDiagnostics.h"
 #include <cstdint>

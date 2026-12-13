@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-circles",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: алгоритм кругов — кратчайший путь среди круглых препятствий",
+  "summary": "Новый алгоритм прокладывает точный кратчайший путь среди круглых препятствий под любым углом: прямые по касательным и дуги вдоль кругов, с учётом радиуса агента и оффмеш-связей. Таблицы графа строятся и на GPU.",
+  "body": [
+    "Препятствия задаются кругами и раздуваются на радиус агента. Путь состоит из прямых отрезков по касательным и дуг, огибающих круги вплотную, поэтому он короче любого сеточного пути.",
+    "Прыжки и телепорты работают как в остальных алгоритмах NAV: односторонние и двусторонние, их можно выключать на ходу.",
+    "Касательные, пересечения кругов и дуги считаются в фиксированной точке с одинаковым результатом на CPU и GPU."
+  ],
+  "status": "done",
+  "verified": "Linux: без препятствий путь прямой, с одним кругом длина совпадает с формулой касательных и дуги; на 40 случайных сценах A* равен Дейкстре, все отрезки и дуги проходимы; телепорт через стену кругов, выключенная и односторонняя связь. GPU-таблицы (узлы, углы, отрезки, дуги) совпадают с CPU бит в бит на Vulkan (lavapipe) и OpenGL ES (llvmpipe), маршруты по ним и поиск на GPU дают ту же стоимость.",
+  "limits": "Metal и Android ещё не проверены. До 256 кругов и 31 связи на запрос; граф строится заново на каждый запрос.",
+  "branch": "nav-stage2",
+  "commit": "bf5793bc",
+  "media": [],
+  "links": [
+    {
+      "title": "NAV",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: circles algorithm, shortest paths among round obstacles",
+  "summaryEn": "A new algorithm finds the exact shortest path among circular obstacles at any angle: straight tangent runs and arcs around circles, with the agent radius and off-mesh links. The graph tables are built on the GPU too.",
+  "bodyEn": [
+    "Obstacles are circles grown by the agent radius. The path is made of straight tangent segments and arcs that hug the circles, so it is shorter than any grid path.",
+    "Jumps and teleports work as in the other NAV algorithms: one-way or two-way, and they can be switched at runtime.",
+    "Tangents, circle crossings and arcs are computed in fixed point with the same result on CPU and GPU."
+  ],
+  "verifiedEn": "Linux: with no obstacles the path is straight, with one circle its length equals the tangent + arc formula; on 40 random scenes A* equals Dijkstra and every segment and arc is clear; teleport through a wall of circles, disabled and one-way links. GPU tables (nodes, angles, segments, arcs) equal the CPU bit for bit on Vulkan (lavapipe) and OpenGL ES (llvmpipe), and routes over them and the GPU search give the same cost.",
+  "limitsEn": "Metal and Android not checked yet. Up to 256 circles and 31 links per query; the graph is rebuilt per query."
+}

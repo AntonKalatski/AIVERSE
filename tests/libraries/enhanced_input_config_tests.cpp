@@ -71,6 +71,16 @@ int main() {
 
     const auto bad=aiverse::Json::parse(R"({"version":2,"actions":[],"contexts":[]})");
     CHECK(!conf::readAsset(bad,duplicate,&err));
+    {   // context names published before the engine dropped genre names load under the current names
+        auto legacy=aiverse::Json::parse(R"JSON({"version":1,"actions":[{"name":"Fire","type":"bool"}],
+           "contexts":[{"name":"FPS","mappings":[{"id":1,"action":"Fire","control":{"device":"mouseButton","code":"left"}}]},
+                       {"name":"RTS.Gameplay","mappings":[]},{"name":"RTS.TopDown","mappings":[]}]})JSON");
+        conf::Asset migrated;
+        CHECK(conf::readAsset(legacy,migrated,&err));
+        CHECK(migrated.contexts.size()==3&&migrated.contexts[0].context.name=="Character"&&
+              migrated.contexts[1].context.name=="Units.Gameplay"&&migrated.contexts[2].context.name=="Units.DirectControl");
+        CHECK(conf::canonicalContextName("Gameplay")=="Gameplay");
+    }
     CHECK(!err.empty());
     // Full assets may use forward references, but a transitive chord / inverted
     // chord loop is invalid. On failure the output Asset must stay unchanged.
@@ -112,7 +122,7 @@ int main() {
     })JSON");
     CHECK(!conf::readProfile(invalidCode,profile,&err));
     // Both built-in presets can be authored, serialized and installed with stable mapping IDs.
-    for(const auto& preset:{p::inputflow_presets::fpsReference(),p::inputflow_presets::rtsReference()}){
+    for(const auto& preset:{p::inputflow_presets::characterReference(),p::inputflow_presets::unitsReference()}){
         CHECK(!preset.actions.empty()&&!preset.contexts.empty());
         conf::Asset decoded;
         CHECK(conf::readAsset(conf::writeAsset(preset),decoded,&err));
@@ -126,7 +136,7 @@ int main() {
         CHECK(conf::installAsset(runtime,decoded,&err));
         CHECK(runtime.registeredContexts().size()==preset.contexts.size());
     }
-    const auto rts=p::inputflow_presets::rtsReference();
+    const auto rts=p::inputflow_presets::unitsReference();
     const auto& orders=rts.contexts.front().context.mappings;
     CHECK(orders.size()>=8);
     CHECK(orders[0].action=="AttackMove" && orders[0].id==1);
@@ -164,30 +174,30 @@ int main() {
     const auto userRoot=std::filesystem::path(file.string()+".users");
     users.setScope(userRoot,"demo-project");
     ei::InputFlow p0,p1;
-    CHECK(conf::installAsset(p0,p::inputflow_presets::fpsReference(),&err));
+    CHECK(conf::installAsset(p0,p::inputflow_presets::characterReference(),&err));
     p1=p0;
     CHECK(users.load(0,p0,&err)&&users.load(1,p1,&err));
     CHECK(users.path(0)!=users.path(1));
-    const int originalCode=p1.context("FPS")->mappings[0].control.code;
-    const int alternateCode=p1.context("FPS")->mappings[1].control.code;
-    CHECK(users.rebind(1,p1,"FPS",1,{ei::Device::Keyboard,alternateCode},
+    const int originalCode=p1.context("Character")->mappings[0].control.code;
+    const int alternateCode=p1.context("Character")->mappings[1].control.code;
+    CHECK(users.rebind(1,p1,"Character",1,{ei::Device::Keyboard,alternateCode},
                        ei::RebindPolicy::Swap,&err));
-    CHECK(p1.context("FPS")->mappings[0].control.code==alternateCode);
-    CHECK(p1.context("FPS")->mappings[1].control.code==originalCode);
+    CHECK(p1.context("Character")->mappings[0].control.code==alternateCode);
+    CHECK(p1.context("Character")->mappings[1].control.code==originalCode);
     ei::InputFlow reloaded;
-    CHECK(conf::installAsset(reloaded,p::inputflow_presets::fpsReference(),&err));
+    CHECK(conf::installAsset(reloaded,p::inputflow_presets::characterReference(),&err));
     conf::UserProfiles nextRun;
     nextRun.setScope(userRoot,"demo-project");
     CHECK(nextRun.load(1,reloaded,&err));
-    CHECK(reloaded.context("FPS")->mappings[0].control.code==alternateCode);
-    CHECK(reloaded.context("FPS")->mappings[1].control.code==originalCode);
+    CHECK(reloaded.context("Character")->mappings[0].control.code==alternateCode);
+    CHECK(reloaded.context("Character")->mappings[1].control.code==originalCode);
     CHECK(!nextRun.profile(0));
     // Haptic preference rides in the same profile: saved, reloaded, kept by a bindings reset;
     // a profile without it is written back without it; a bad value leaves the profile untouched.
     aiverse::platform::haptics::Settings feel;feel.strength=0.4f;feel.phone=false;
     CHECK(nextRun.setHaptics(1,feel,&err));
     CHECK(nextRun.reset(1,reloaded,p0,&err));
-    CHECK(reloaded.context("FPS")->mappings[0].control.code==originalCode);
+    CHECK(reloaded.context("Character")->mappings[0].control.code==originalCode);
     CHECK(nextRun.hapticSettings(1)==feel);
     conf::UserProfiles thirdRun;
     thirdRun.setScope(userRoot,"demo-project");

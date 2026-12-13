@@ -1,0 +1,35 @@
+{
+  "id": "web-walk-starter",
+  "model": "room.gltf",
+  "width": 960, "height": 540, "fovYDegrees": 60, "near": 0.05, "far": 100,
+  "sunDirection": [0.4, -0.8, 0.3], "sunColor": [1, 0.9, 0.75], "sunIntensity": 4,
+  "skyColor": [0.4, 0.5, 0.7], "groundColor": [0.2, 0.18, 0.15], "clearColor": [0.4, 0.5, 0.7],
+  "cameras": [{"name": "entry", "eye": [0, 1.6, 3], "target": [0, 1.2, 0]}],
+  "webProfile": "full",
+  "autoExposureEnabled": true,
+  "volumetricLight": {"density": 0.05, "steps": 8},
+  "dynamicGI": {
+    "dimensions": [8, 3, 8], "spacing": 1, "origin": [-3.5, 0.5, -3.5], "samples": 16, "distance": 8,
+    "sunDirection": [0.4, -0.8, 0.3], "sunColor": [1, 0.9, 0.75], "sunIntensity": 4,
+    "skyColor": [0.4, 0.5, 0.7], "skyIntensity": 1,
+    "showWhileConverging": true, "indirectIntensity": 1
+  },
+  "postfx": {"hdr": "on", "effects": [
+    {"type": "bloom", "threshold": 1.5, "intensity": 0.2},
+    {"type": "autoExposure", "keyValue": 0.18, "minEV": -4, "maxEV": 4, "darkAdaptation": 0.35, "darkEV": 1.5},
+    {"type": "fxaa"}
+  ]},
+  "walk": {
+    "start": [0, 0.05, 3], "yawDegrees": 180, "graphicsTier": 1,
+    "title": "Web walk starter",
+    "help": "Click: mouse look · WASD · Shift run · Space jump · Esc release",
+    "hideBarWhenLocked": true,
+    "bodyCam": {},
+    "poses": {
+      "entry": [0, 0.05, 3, 180, 0],
+      "corner": [2.5, 0.05, 2.5, 225, -5],
+      "back-wall": [0, 0.05, -1, 0, 5],
+      "left-wall": [-2.5, 0.05, 0, 90, 0]
+    }
+  }
+}

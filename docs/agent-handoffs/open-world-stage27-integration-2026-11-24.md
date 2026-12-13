@@ -13,18 +13,18 @@ Area W1. Integration branch `feature/aiv20261124_open_world_integration`. Source
 
 ## Acceptance evidence / manual feature checklist
 PASS: Git merge ancestry and exact expected changed-path counts; merged JSON parsed and catalog uniqueness checked; handoff written. These are source/merge checks only.
-NOT RUN: native compile, CTest, MCP registry/calls, Studio typecheck/build/test:web, actual WebView and Mac screenshot, headless gameplay, save migration execution, performance/long-duration and cross-platform/independent host acceptance. No workflows reported for f5870d0e at the initial check; do not interpret this as green. No access to the owner's macOS/KINGSTON build environment in this session. Public APIs, ECS authority, persistence, skill/MCP/Studio, dependency and platform claims remain provisional until acceptance; graph/Inspector coverage must be reviewed per applicability, not assumed. Existing legacy actor adapter is not arbitrary game-state support. Do not mark W1 core or publish success devlog.
+NOT RUN: native compile, CTest, MCP registry/calls, Studio typecheck/build/test:web, actual WebView and Mac screenshot, headless gameplay, save migration execution, performance/long-duration and cross-platform/independent host acceptance. No workflows reported for f5870d0e at the initial check; do not interpret this as green. No access to the owner's macOS/BUILD_VOLUME build environment in this session. Public APIs, ECS authority, persistence, skill/MCP/Studio, dependency and platform claims remain provisional until acceptance; graph/Inspector coverage must be reviewed per applicability, not assumed. Existing legacy actor adapter is not arbitrary game-state support. Do not mark W1 core or publish success devlog.
 
 ## Next exact commands (Mac owner gate)
-From a clean checkout of the integration branch, ensure /Volumes/KINGSTON is mounted and writable, then run:
+From a clean checkout of the integration branch, ensure $BUILD_VOLUME is mounted and writable, then run:
 
 ```bash
 git fetch origin
 git switch feature/aiv20261124_open_world_integration
 git pull --ff-only
 git rev-parse HEAD
-test -d /Volumes/KINGSTON && test -w /Volumes/KINGSTON
-./run-tests.sh --quick --build-dir /Volumes/KINGSTON/AIVERSE-builds/open-world-integration/quick
+test -d $BUILD_VOLUME && test -w $BUILD_VOLUME
+./run-tests.sh --quick --build-dir $BUILD_VOLUME/AIVERSE-builds/open-world-integration/quick
 ```
 
-Use the actual SHA and test reports; inspect failures and retain CI URLs/logs. Separately run Studio typecheck/build/WebView acceptance with output/caches on KINGSTON, plus built MCP registry audit. Source tests alone are not acceptance. Main remains unchanged, and no merge into main before successful merged-tree Mac quick gate.
+Use the actual SHA and test reports; inspect failures and retain CI URLs/logs. Separately run Studio typecheck/build/WebView acceptance with output/caches on BUILD_VOLUME, plus built MCP registry audit. Source tests alone are not acceptance. Main remains unchanged, and no merge into main before successful merged-tree Mac quick gate.

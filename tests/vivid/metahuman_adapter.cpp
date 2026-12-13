@@ -1,6 +1,6 @@
 // MetaHuman adapter: synthetic fixture always; real exports when
 // AIVERSE_METAHUMAN_SAMPLES lists glTF/GLB paths (';'-separated) — the
-// verification run on KINGSTON uses the local Ada / Bruce exports (not vendored).
+// verification run on the build volume uses the local Ada / Bruce exports (not vendored).
 #include "engine/character/vivid/MetaHumanAdapter.h"
 #include "engine/character/vivid/HumanWalkPreview.h"
 #include "engine/data/Json.h"

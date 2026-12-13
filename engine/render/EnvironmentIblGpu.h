@@ -1,5 +1,6 @@
 // Native GPU IBL prefilter, retaining caller-owned resources through GPU fences.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "EnvironmentIbl.h"
 #include "engine/gfx/BufferTextureCopy.h"
 #include <string>
@@ -88,7 +89,7 @@ V3 atlasTexel(TEX_ARG int x,int y){
     return filtered(TEX_PASS band,sx,sy);
 }
 )SHADER";
-    src+=metal?R"SHADER(
+    src+=metal?AIVERSE_MSL_SOURCE(R"SHADER(
 kernel void cs_main(device uint* outWords [[buffer(0)]],
     texture2d<float,access::read> source [[texture(0)]],uint tid [[thread_position_in_grid]]){
     if(tid>=130u*460u)return;
@@ -96,7 +97,7 @@ kernel void cs_main(device uint* outWords [[buffer(0)]],
     uint dst=uint(y*PITCH+x*2);
     outWords[dst]=as_type<uint>(half2(rgb.xy));outWords[dst+1]=as_type<uint>(half2(rgb.z,1.0f));
 }
-)SHADER":R"SHADER(
+)SHADER"):R"SHADER(
 void main(){
     uint tid=gl_GlobalInvocationID.x;if(tid>=130u*460u)return;
     int x=int(tid%130u),y=int(tid/130u);V3 rgb=atlasTexel(x,y);

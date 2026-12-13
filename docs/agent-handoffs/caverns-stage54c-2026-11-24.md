@@ -23,4 +23,4 @@ Open the actual native Scene and Caverns panel, load document, author a stamp an
 
 ## Next
 
-Stage54d: editable generator/entrance settings via shared MapDoc operations, configurable paging limits with exact device policy validation, diagnostics/focus controls and document identity/brush isolation fixes. Continue on the integration branch, review any new upstream Studio changes before merging. Close outstanding native gameplay ownership and deterministic replay issues; mandatory KINGSTON build and runtime QA before merge to main.
+Stage54d: editable generator/entrance settings via shared MapDoc operations, configurable paging limits with exact device policy validation, diagnostics/focus controls and document identity/brush isolation fixes. Continue on the integration branch, review any new upstream Studio changes before merging. Close outstanding native gameplay ownership and deterministic replay issues; mandatory BUILD_VOLUME build and runtime QA before merge to main.

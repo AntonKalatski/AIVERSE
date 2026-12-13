@@ -1,13 +1,14 @@
 // ScriptSound (the Lua `sound` table, engine/view/game/ScriptSound.h) over the AudioEngine.
 #pragma once
 #include "Audio.h"
+#include "SpeechPlayer.h"
 #include "../view/game/ScriptSound.h"
 
 namespace aiverse::game {
 
 class AudioScriptSound final : public ScriptSound {
 public:
-    explicit AudioScriptSound(audio::AudioEngine& e) : e_(e) {}
+    explicit AudioScriptSound(audio::AudioEngine& e) : e_(e), speech_(e) {}
     bool available() const override;
     uint32_t play(const std::string& name, const ScriptSoundPlay& p) override;
     void set(uint32_t voice, float gain, float pan, float pitch) override;
@@ -22,8 +23,16 @@ public:
     void musicGain(float gain) override;
     std::string currentMusic() const override;
     ScriptSoundSettings settings() const override;
+    uint32_t say(const std::string& text, const ScriptSpeech& s) override;
+    bool speaking(uint32_t voice, ScriptSpeechState& out) const override;
+    uint32_t speakerVoice(uint64_t speaker, size_t* queued) const override;
+    void silence(uint64_t speaker, float fade) override;
+    std::vector<ScriptCaption> captions() const override;
+    // Speech voices: load(bank) after AudioEngine::loadBank; update() once per frame.
+    audio::SpeechPlayer& speech() { return speech_; }
 private:
     audio::AudioEngine& e_;
+    audio::SpeechPlayer speech_;
 };
 
 } // namespace aiverse::game

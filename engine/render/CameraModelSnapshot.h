@@ -16,11 +16,11 @@ class CameraModelSnapshot {
         std::vector<mat4> nodeWorld;
         std::vector<Material> materials;
         std::vector<int> nodeMaterial;
-        std::vector<uint8_t> materialMask;
+        std::vector<uint8_t> materialMask,nodeMask;
         std::vector<NodePose> pose;
         BakedSample baked{};
         bool hasNodeWorld=false,hasMaterials=false,hasNodeMaterial=false;
-        bool hasPose=false,hasBaked=false,hasMaterialMask=false;
+        bool hasPose=false,hasBaked=false,hasMaterialMask=false,hasNodeMask=false;
     };
     struct PreparedEntry {
         Entry source;
@@ -59,7 +59,7 @@ public:
     size_t preparedCount()const{return prepared_.size();}
     size_t geometryCount()const{return geometry_.size();}
     void reserve(size_t count){entries_.reserve(count);}
-    // RTS (or any native presentation adapter) may publish a BEFORE-LOD
+    // A unit view (or any native presentation adapter) may publish a BEFORE-LOD
     // object while its View owns the evaluated animation pose. The packet
     // itself remains borrowed only during this frame's render submissions.
     void recordPrepared(const view::View& source,const view::Object& packet) {
@@ -90,8 +90,9 @@ public:
         if(source.pose){e.pose=*source.pose;e.hasPose=true;}
         if(source.baked){e.baked=*source.baked;e.hasBaked=true;}
         if(source.materialMask){e.materialMask=*source.materialMask;e.hasMaterialMask=true;}
+        if(source.nodeMask){e.nodeMask=*source.nodeMask;e.hasNodeMask=true;}
         e.draw.nodeWorld=nullptr;e.draw.materials=nullptr;
-        e.draw.nodeMaterial=nullptr;e.draw.pose=nullptr;e.draw.baked=nullptr;e.draw.materialMask=nullptr;
+        e.draw.nodeMaterial=nullptr;e.draw.pose=nullptr;e.draw.baked=nullptr;e.draw.materialMask=nullptr;e.draw.nodeMask=nullptr;
         return e;
     }
     static ModelDraw ownedDraw(const Entry& e) {
@@ -102,6 +103,7 @@ public:
         if(e.hasPose)d.pose=&e.pose;
         if(e.hasBaked)d.baked=&e.baked;
         if(e.hasMaterialMask)d.materialMask=&e.materialMask;
+        if(e.hasNodeMask)d.nodeMask=&e.nodeMask;
         return d;
     }
     void record(const ModelDraw& source) {
@@ -190,6 +192,37 @@ public:
     // Prepared base objects select per-camera LOD, while legacy packets and
     // attachments from the main view remain in the finalized fallback stream.
     void submit(Renderer3D& renderer,uint64_t cameraScope=0)const {
+        submitGeometry(renderer);
+        forEachFallback([&](const ModelDraw& d){renderer.drawModel(d);});
+        forEachPrepared([&](const view::View& source,const view::Object& packet) {
+            source.submitOne(renderer,packet,cameraScope);
+        });
+    }
+    // Replay the actual tapped model packets rather than selecting View LOD
+    // again. The host must disable automatic renderer LOD and GPU selection
+    // and prove resource lifetime and completeness of all other caster owners.
+    // Not a certificate, and not a replacement for default colour replay.
+    bool canSubmitFinalizedModels(const Renderer3D::ModelRenderPolicyOverrides& policy,
+                                  bool replaceSceneGeometry=false)const {
+        if(dropped_||policy.lod||policy.multiDraw||policy.gpuAuthored)return false;
+        // Explicit GPU view selections are never portable to another camera.
+        for(const auto& e:entries_){
+            if(replaceSceneGeometry&&e.draw.cameraSceneGeometryPacket)continue;
+            if(e.draw.gpuIndexed.valid()||!e.draw.gpuIndexedPrimitives.empty()||
+               !e.draw.gpuShadowPrimitives.empty()||!e.draw.model||e.draw.model->hasPortableImageAlias())return false;
+        }
+        return true;
+    }
+    template<class Fn>
+    void forEachFinalizedModel(bool replaceSceneGeometry,Fn&& fn)const{
+        for(const auto& e:entries_)
+            if(!replaceSceneGeometry||!e.draw.cameraSceneGeometryPacket)fn(ownedDraw(e));
+    }
+    bool submitFinalizedModels(Renderer3D& renderer,bool replaceSceneGeometry=false)const {
+        if(!canSubmitFinalizedModels(renderer.modelRenderPolicyOverrides(),replaceSceneGeometry))return false;
+        forEachFinalizedModel(replaceSceneGeometry,[&](const ModelDraw& d){renderer.drawModel(d);});return true;
+    }
+    void submitGeometry(Renderer3D& renderer)const {
         forEachGeometry([&](const CameraGeometryCommand& packet) {
             switch(packet.kind) {
                 case CameraGeometryCommand::Kind::Mesh:
@@ -214,10 +247,6 @@ public:
                         *packet.mesh,packet.world,packet.tint,packet.selection);
                     break;
             }
-        });
-        forEachFallback([&](const ModelDraw& d){renderer.drawModel(d);});
-        forEachPrepared([&](const view::View& source,const view::Object& packet) {
-            source.submitOne(renderer,packet,cameraScope);
         });
     }
 };

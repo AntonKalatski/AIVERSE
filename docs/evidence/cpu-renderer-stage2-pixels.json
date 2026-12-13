@@ -3,12 +3,12 @@
   "argv": [
     "/usr/local/bin/ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/cpu-d3d-render-20261125/mac",
+    "$BUILD_VOLUME/AIVERSE-builds/cpu-d3d-render-20261125/mac",
     "--output-on-failure",
     "-R",
     "^render_cpu_device$"
   ],
   "exit_code": 0,
   "log": "docs/evidence/cpu-renderer-stage2-pixels.log.txt",
-  "sha256": "3fe2021511a8c01d6292d8817ef0c9fc821c51163fa18e051539ecf557ba53d5"
+  "sha256": "c3753ed533ca537643568843d864353ef071b85371052eaff935c51c278fe0ee"
 }

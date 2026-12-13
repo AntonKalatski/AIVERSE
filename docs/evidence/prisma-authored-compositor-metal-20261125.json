@@ -3,7 +3,7 @@
   "argv": [
     "env",
     "AIVERSE_PRISMA_COMPOSITOR_GPU=1",
-    "/Volumes/KINGSTON/AIVERSE-builds/prisma-authored-compositor/compositor_metal"
+    "$BUILD_VOLUME/AIVERSE-builds/prisma-authored-compositor/compositor_metal"
   ],
   "exit_code": 0,
   "log": "docs/evidence/prisma-authored-compositor-metal-20261125.log.txt",

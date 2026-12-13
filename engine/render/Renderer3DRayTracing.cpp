@@ -1,7 +1,7 @@
 // Renderer3D <-> RtScene (hardware ray tracing scene, stage 1). Opt-in: setRayTracingScene(true).
 // Collects what this renderer draws this frame (rigid model primitives + meshes + sources added
 // by custom renderers), encodes BLAS/TLAS builds before the first render pass, and optionally a
-// ray-query debug view drawn over the final image. No genre/module checks (NO GENRE SPLIT).
+// ray-query debug view drawn over the final image. No game/module checks.
 #include "Renderer3D.h"
 #include "RtScene.h"
 #include "RtDeform.h"

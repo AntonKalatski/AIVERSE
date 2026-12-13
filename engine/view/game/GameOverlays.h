@@ -1,6 +1,6 @@
-// Overlay system of the RTS view: data-driven helper elements on screen and in the world (build grids,
+// Overlay system of the unit view: data-driven helper elements on screen and in the world (build grids,
 // range rings, rally lines, damage numbers, bars, HUD labels...). Definitions come from
-// RtsOverlayData (rules.json / game.json "overlays" + the built-in defaults); this class evaluates
+// GameOverlayData (rules.json / game.json "overlays" + the built-in defaults); this class evaluates
 // their conditions against the scene, the read-only simulation and the input state the client gives
 // (OverlayContext), and draws them:
 //   world pass (GameView::draw)          hairlines / flat fills through Renderer3D, textured, additive and

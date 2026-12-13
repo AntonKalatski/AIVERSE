@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/ow01-pr192-mac-f0b46a0ca
-Test project /Volumes/KINGSTON/AIVERSE-builds/ow01-pr192-mac-f0b46a0ca
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/ow01-pr192-mac-f0b46a0ca
+Test project $BUILD_VOLUME/AIVERSE-builds/ow01-pr192-mac-f0b46a0ca
     Start 449: region_gamecore_integration_test
 1/2 Test #449: region_gamecore_integration_test ...   Passed    2.24 sec
     Start 451: vehicle_region_group_test

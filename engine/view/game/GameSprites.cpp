@@ -616,7 +616,7 @@ void Rts2DView::submit(Renderer3D& r, const MapGrid& grid, float lh) {
     // Real sprite/tile geometry has no certified triangle/alpha AO provider
     // yet, including corpse sprites after the last live sprite despawns.
     if(tileSurface||batch_.size()!=0)r.rejectAutomaticOpaqueAoSource();
-    // Kingston tile ground precedes open water.
+    // tile ground precedes open water.
     if(tileSurface)r.drawCustomOpaque([this, &r, &grid, lh, prepared](gfx::Device& dev) {
         if(!prepared)refreshTiles(dev, grid, lh);
         r.lights.bind(2,1);

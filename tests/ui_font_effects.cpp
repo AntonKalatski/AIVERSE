@@ -16,6 +16,8 @@ int testFontEffects(Rml::RenderManager& manager) {
     aiverse::ui::UiFontEngine fonts;
     if (!fonts.addFont(bytes,"test",Rml::Style::FontStyle::Normal,Rml::Style::FontWeight::Normal)) return 1;
     const auto face=fonts.GetFontFaceHandle("test",Rml::Style::FontStyle::Normal,Rml::Style::FontWeight::Normal,24);
+    // RCSS does not range-check font-weight: "font-weight: 9000" (or -1, read as 65535) must still get a face
+    check(fonts.GetFontFaceHandle("test",Rml::Style::FontStyle::Normal,Rml::Style::FontWeight(9000),24)!=0,"out-of-range weight gets a face");
     auto outline=std::make_shared<Rml::FontEffectOutline>();outline->Initialise(2);outline->SetColour({19,42,58,255});outline->SetFingerprint(1);
     auto shadow=std::make_shared<Rml::FontEffectShadow>();shadow->Initialise({3,4});shadow->SetColour({0,0,0,128});shadow->SetFingerprint(2);shadow->SetLayer(Rml::FontEffect::Layer::Front);
     const Rml::FontEffectList list{outline,shadow};

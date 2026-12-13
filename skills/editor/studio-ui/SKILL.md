@@ -20,10 +20,16 @@ Read in order:
 5. Current `docs/handoff/studio-html5/` stage before editing.
 
 ## File map
+- Studio Graphite uses the shared dock, Window categories and the existing GraphCanvas. Keep the bottom
+  Assets stack collapsible, preserve custom and floating layouts and respect pinned inspectors. See
+  `docs/studio-design-system.md` for the December 2026 workspace update.
 - Theme and spacing: `apps/studio-web/src/theme/tokens.css` (`--au-*` semantic tokens; preserve legacy `--studio-*` aliases).
 - Shared CSS components: `apps/studio-web/src/ui/studio-ui.css` (`.au-*` classes).
 - Shared React component exports: `apps/studio-web/src/ui/index.ts` and `StudioUI.tsx`.
 - Compatibility styling for current toolbar/dock/Inspector/old windows: `src/ui/editor-shell.css`.
+- Use `propertyRows` and `PropertyVector` for component fields. Supply vector metadata for arbitrary
+  keys. Preserve field identity, editability and bounds. Dock previews use `dockPlacement.ts` with
+  the same nested tree operations as release. Keep normal tab strips above any edge hit area.
 - Panel registry and docking: `src/panels/StudioPanelRenderer.tsx` and `src/nestedDock.ts`.
 - Typed native operations: `src/bridge.ts`, `src/types.ts`, and `apps/studio-native/StudioSession.cpp`.
 - New panel generator: `tools/studio/new_panel.py`; outputs registered TSX+CSS using Studio UI.
@@ -321,3 +327,9 @@ Continue on `integration/caverns-studio-stage54c-20261124`. `CavePlanetNativeOwn
 Continue in `integration/caverns-studio-stage54c-20261124`. Planet MapDoc authoring stores `terraweavePlanetCaverns` separately from flat `terraweaveCaverns`: version 1 object with immutable `anchor` (body ID, face, Q16 a/b, halfExtentCm) and existing canonical `volume`. Current editor supports one chart per map, no silent reanchor. Shared Workspace `terraweave_caverns_paint` supports `mode="planet_region"`, chart-local Carve/Fill, settings, entrance edits and `mode="planet_entrance"` which measures actual coarse cube-sphere surface Y and applies depth. `get` returns planetary/body list/anchor; `terraweave_caverns_pick` clips SDF rays to the chart, optional `planetSurface` picks actual coarse chart triangles. Scene shaft brush places one entrance per stroke using existing history merge; all edits retain MapDoc revision fences. `TerraWeavePlanetCavernsDoc` uses an editor-only selected-body surface (limited table subset, not simulation identity), existing CubeSphere and original coarse corners. Studio chart inspector renders real projected coarse surface triangles in tangent-local coordinates, suppresses unrelated flat entities/grid/lighting, uses existing CaveClientVisualHost bounded explicit 64-slot demand and local lattice (8 resolution, cap/24 spacing); the preview covers an interior subset of the chart, not the whole volume. Planetary surface remains intact until actual paired native collar publication is connected; isolate shows underground mesh. No global globe viewport picking, no chart relocation or multiple charts, no detail/LOD planetary preview parity, no gameplay authority binding from this MapDoc block, no native/TS compilation or runtime tests. Existing flat API remains separate. See docs/agent-handoffs/caverns-stage54o-2026-11-24.md.
 
 For an authenticated local Studio play session, use the typed `studio_runtime_entities`, `studio_runtime_inspect`, `studio_runtime_regions` and `studio_runtime_profile` operations. Pass the open project path. Pause before `studio_runtime_edit` and retain the inspected epoch, entity reference, tick and raw value. For authored changes, obtain a `studio_play_review_preview` token, inspect its counts and use `studio_play_review_apply` once. See docs/editor-native-ecs-inspector.md.
+
+Reuse `useSplitter` for workspace and resource dividers. Put new typed references in
+`FieldDescriptor` and use the shared picker. Resolve assets through the catalog, materials through
+the project's indexed library, and scene objects via inspection and stable document IDs. An inherited
+renderer edit affects the instance only. Test undo and incompatible assignment. For loaded models,
+verify Local with a nonzero rotation and compare actual object movement with the world axes.

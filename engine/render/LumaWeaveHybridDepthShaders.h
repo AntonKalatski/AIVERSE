@@ -1,6 +1,7 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::render::hybrid {
-inline constexpr char depthMetal[] = R"MSL(
+inline constexpr char depthMetal[] = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 kernel void hybridDepthInit(texture2d<float, access::read> src [[texture(0)]],
@@ -23,7 +24,7 @@ kernel void hybridDepthReduce(texture2d<float, access::read> src [[texture(0)]],
  }
  dst.write(float4(range,0,0),p);
 }
-)MSL";
+)MSL");
 inline constexpr char depthInitGLSL[] = R"GLSL(
 #version 450
 layout(local_size_x=8,local_size_y=8) in;

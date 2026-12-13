@@ -358,8 +358,34 @@ void gameCoreTests() {
         check(livepatch::objectFieldValues(*a, Entity{}).members().empty(), "null entity: no values");
         check(a->checksum() == before, "reading is side-effect free");
         bool readable = true;
-        for (const auto& f : livepatch::objectPatchSchema(*a)["fields"].items()) readable = readable && f.getBool("readable");
+        const Json schema = livepatch::objectPatchSchema(*a);   // a temporary in the range-for would die before the loop
+        for (const auto& f : schema["fields"].items()) readable = readable && f.getBool("readable");
         check(readable, "GameCore fields are readable");
+    }
+    {
+        // Stage 40: Owner.player and Unit.type through their gameplay owners (setUnitOwner / transformUnit).
+        LiveEdit own; own.entity = hpTarget; own.component = "Owner"; own.field = "player";
+        const uint8_t was = a->world().get<aiverse::Owner>(hpTarget).player;
+        own.value = {was == 1 ? 2 : 1};
+        check(a->applyLiveEdit(own) == LiveEditResult::Ok && a->world().get<aiverse::Owner>(hpTarget).player == uint8_t(own.value[0]),
+              "Owner.player edit");
+        own.value = {255};
+        check(a->applyLiveEdit(own) == LiveEditResult::Refused, "unknown player slot refused");
+        own.value = {was};
+        check(a->applyLiveEdit(own) == LiveEditResult::Ok, "Owner.player back");
+        LiveEdit type; type.entity = hpTarget; type.component = "Unit"; type.field = "type";
+        const uint16_t current = a->world().get<game::Unit>(hpTarget).type;
+        int other = -1;
+        for (size_t i = 0; i < core.rules().types.size(); ++i)
+            if (i != current && core.rules().types[i].structure == core.rules().types[current].structure) { other = int(i); break; }
+        if (other >= 0) {
+            type.value = {other};
+            check(a->applyLiveEdit(type) == LiveEditResult::Ok && a->world().get<game::Unit>(hpTarget).type == other, "Unit.type edit");
+            type.value = {current};
+            check(a->applyLiveEdit(type) == LiveEditResult::Ok, "Unit.type back");
+        }
+        type.value = {int64_t(core.rules().types.size())};
+        check(a->applyLiveEdit(type) == LiveEditResult::Refused, "unknown type index refused");
     }
     LiveEdit spawn; spawn.op = LiveEditOp::Spawn; spawn.component = core.rules().types[0].id; spawn.value = {0};
     spawn.point = a->world().get<Transform>(hpTarget).pos;

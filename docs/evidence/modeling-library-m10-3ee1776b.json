@@ -1,0 +1,11 @@
+{
+  "sha": "03b3df910591af33813dade79806b2c1ed8b2474",
+  "argv": [
+    "sh",
+    "-c",
+    "S=\"$PWD\"; cd \"$BUILD_ROOT\" && ctest -R \"modeling|surface_proxy|model_inspector\" > /tmp/x 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$S|.|g\" /tmp/x; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-library-m10-3ee1776b.log.txt",
+  "sha256": "cdd2ef9cef3eade2058548408402f7a5aabb7bef06b2d59df4179c66234cc700"
+}

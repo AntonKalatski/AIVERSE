@@ -3,6 +3,7 @@
 // Full GPU-only model deformation, occluder integration and async pixel
 // readback are intentionally left to the canonical renderer integration.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "SculptGpuPickContract.h"
 #include "engine/gfx/Gfx.h"
 #include <array>
@@ -122,7 +123,7 @@ void main() {
 }
 )GLSL";
 
-inline constexpr const char* kSculptGpuIdMSL = R"MSL(
+inline constexpr const char* kSculptGpuIdMSL = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct SculptGpuIdInput {
@@ -145,7 +146,7 @@ vertex SculptGpuIdOut vs_main(
 fragment float4 fs_main(SculptGpuIdOut input [[stage_in]]) {
     return input.identifier;
 }
-)MSL";
+)MSL");
 
 // Canonical RHI descriptor helpers for a future opt-in GPU pass. They only
 // describe resources: they DO NOT allocate a shader, texture, pipeline, draw,

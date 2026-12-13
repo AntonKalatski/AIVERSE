@@ -1,6 +1,7 @@
 // NEREID wave model shared by every water surface: the plane water in the lit shader (Shaders.h) and the
 // sea of cube-sphere planets (GamePlanetShaders.h, sampled triplanar on the sphere). GLSL and MSL twins.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 // Same body-local phase in both backends. Rotate the wave vector with the body.
 // Packed wave: xyz = turns along each axis, w = fractional time in turns.
@@ -108,7 +109,7 @@
     "}\n" \
     "#endif\n"
 
-#define AIVERSE_MSL_NEREID_WAVES \
+#define AIVERSE_MSL_NEREID_WAVES AIVERSE_MSL_SOURCE( \
     "static float nereidNoise(float2 p) {\n" \
     "    float2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);\n" \
     "    float a=fract(sin(dot(i,float2(127.1,311.7)))*43758.5453);\n" \
@@ -154,4 +155,4 @@
     "    float3 w = abs(up); w /= (w.x + w.y + w.z);\n" \
     "    float2 drift = float2(t * .21, -t * .17);\n" \
     "    return nereidNoise(q.zy * 2.3 + drift) * w.x + nereidNoise(q.xz * 2.3 + drift) * w.y + nereidNoise(q.xy * 2.3 + drift) * w.z;\n" \
-    "}\n"
+    "}\n")

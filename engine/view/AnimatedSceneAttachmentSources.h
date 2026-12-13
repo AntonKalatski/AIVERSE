@@ -1,4 +1,4 @@
-// AIVERSE — genre-neutral independent animated attachment sources.
+// AIVERSE — game-independent independent animated attachment sources.
 //
 // Every animated child is its OWN MotionWeave graph source. No child's graph
 // is attached to the parent View::Object or evaluated a second time by View.

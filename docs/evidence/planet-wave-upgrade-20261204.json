@@ -1,7 +1,7 @@
 {
   "sha": "a84c17bfb28f9052c8335abfaa2e1a947541e297",
   "argv": [
-    "/Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick/aiverse_tests",
+    "$BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick/aiverse_tests",
     "structure_upgrade_appearance_projects_only_active_production"
   ],
   "exit_code": 0,

@@ -637,7 +637,7 @@ const std::pair<const char*, uint16_t> kCommands[] = {
     {"merge", kCmdMerge}, {"split", kCmdSplit}, {"trade", kCmdTrade}, {"trade_route", kCmdTradeRoute}, {"tribute", kCmdTribute},
     {"diplomacy", kCmdDiplomacy}, {"buy_item", kCmdBuyItem}, {"use_item", kCmdUseItem}, {"drop_item", kCmdDropItem},
     {"pick_item", kCmdPickItem}, {"learn", kCmdLearn}, {"bounty", kCmdBounty}, {"rotate", kCmdRotate}, {"lock", kCmdLock},
-    {"end_turn", kCmdEndTurn}, {"raid", kCmdRaid}, {"topdown", kCmdTopDown}, {"topdown_ability", kCmdTopDownAbility}, {"topdown_enter", kCmdTopDownEnter}, {"commerce", kCmdCommerce}, {"career", kCmdCareer}, {"prompt", kCmdPrompt}, {"topdown_weapon", kCmdTopDownWeapon},
+    {"end_turn", kCmdEndTurn}, {"raid", kCmdRaid}, {"topdown", kCmdDirectControl}, {"topdown_ability", kCmdDirectControlAbility}, {"topdown_enter", kCmdDirectControlEnter}, {"commerce", kCmdCommerce}, {"career", kCmdCareer}, {"prompt", kCmdPrompt}, {"topdown_weapon", kCmdDirectControlWeapon},
     {"progression", kCmdProgression},
 };
 const std::pair<const char*, int> kStances[] = {{"aggressive", 0}, {"defensive", 1}, {"hold", 2}, {"passive", 3}};
@@ -684,13 +684,13 @@ bool commandParam(lua_State* L, Vm& vm, int t, Command& c) {
         ok = res(a) && num("reward", b, 0);
         if (ok && !field("param")) c.param = a | b << 8;
         break;
-    case kCmdTopDown: {   // hero stick (TopDown.h): angle / aim_angle in binary turns (0..65535, 0 = +z), magnitude per mille
+    case kCmdDirectControl: {   // hero stick (DirectControl.h): angle / aim_angle in binary turns (0..65535, 0 = +z), magnitude per mille
         ok = num("angle", a, 0) && num("magnitude", b, 0) && num("aim_angle", d, 0);
-        topdown::Input in;
-        in.moveAngle = int32_t(a & 0xFFFF); in.moveMag = int32_t(std::clamp<int64_t>(b, 0, topdown::kMagMax)); in.aimAngle = int32_t(d & 0xFFFF);
+        direct_control::Input in;
+        in.moveAngle = int32_t(a & 0xFFFF); in.moveMag = int32_t(std::clamp<int64_t>(b, 0, direct_control::kMagMax)); in.aimAngle = int32_t(d & 0xFFFF);
         field("aim"); in.aim = lua_toboolean(L, -1);
         field("fire"); in.fire = lua_toboolean(L, -1);
-        if (ok && !field("param")) c.param = topdown::pack(in);
+        if (ok && !field("param")) c.param = direct_control::pack(in);
         break;
     }
     case kCmdProgression: {   // level-up offers (Progression.h): op = "choose" | "reroll" | "close" | "open", card (1-based), revision

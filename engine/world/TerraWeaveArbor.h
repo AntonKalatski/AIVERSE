@@ -1,4 +1,4 @@
-// TerraWeave Arbor: seeded, genre-independent procedural tree skeletons.
+// TerraWeave Arbor: seeded, game-independent procedural tree skeletons.
 // The integer skeleton is authoritative for replayable world generation; GPU
 // tessellation, leaf materials and impostor atlas baking are separate stages.
 #pragma once

@@ -1,8 +1,8 @@
 // Foundations, traps, group teleports and charge effects:
 //   foundation  concrete slabs pave cells for their owner and go away; a structure not standing on its owner's
-//               concrete starts damaged and weathers down to a floor, scaled by the share of bare cells (Dune II)
+//               concrete starts damaged and weathers down to a floor, scaled by the share of bare cells
 //   traps       hidden structures that fire a payload at enemies stepping near, with charges and a rearm time
-//               (Dungeon Keeper, Stronghold, They Are Billions); visible for a moment after firing
+//               and is visible for a moment after firing
 //   teleport    teleportGroup moves the units around one end (point / caster) to the other (point / caster /
 //               the second point of a pointPair player ability), keeping their formation; units with killTags
 //               die instead, and with a duration they come back (Chronosphere, Mass Teleport, Strategic Recall)

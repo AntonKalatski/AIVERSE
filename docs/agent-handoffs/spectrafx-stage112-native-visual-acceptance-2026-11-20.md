@@ -8,7 +8,7 @@ This stage: **documentation-only** record of user-provided hardware report; no e
 ## Reported full native acceptance — Apple M3 Ultra, Darwin
 
 User supplied `tools/spectrafx/acceptance.sh` summary from:
-`/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`.
+`$HOME/Projects/AIVERSE-spectrafx-validation/build/spectrafx-validation`.
 
 | Stage | Exit |
 | --- | ---: |

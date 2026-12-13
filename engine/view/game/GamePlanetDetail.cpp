@@ -2,7 +2,7 @@
 //
 // Grid: M = N * k samples per face side, (M+1)^2 per face, indexed like the corners (face, i, j). Sample
 // (i, j) lies at face coordinates (i / k, j / k) in cells. Seam samples are the corner duplicates of a
-// CubeSphere(M): they get the canonical sample's direction (bit-identical) and one averaged height, so
+// spatial::CubeSphere(M): they get the canonical sample's direction (bit-identical) and one averaged height, so
 // the faces meet without cracks at every LOD (the renderer's morph targets are grid samples too).
 //
 // Heights: explicit (body terrain.detail, resampled bilinearly when the tier draws another k) or
@@ -11,10 +11,11 @@
 // field on moons. Everything is a function of the direction except the Catmull-Rom basis, and the seam
 // average removes that last difference.
 #include "GamePlanet.h"
+#include "engine/core/CurveKernels.h"
 #include <algorithm>
 #include <cmath>
 #include "../../game/MapGrid.h"
-#include "../../game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::game {
 
@@ -83,7 +84,7 @@ float kindRoughness(uint8_t f) {
 }
 
 float catmull(float a, float b, float c, float d, float t) {
-    return b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    return curveCatmullRomHorner(a, b, c, d, t, 0.5f);
 }
 
 } // namespace
@@ -106,7 +107,7 @@ void PlanetSurface::initDetail(const PlanetBody& b, const PlanetDetailParams& p)
     if (p.k <= 0 || heights_.empty()) return;
     dp_ = p;
     const int k = p.k, M = n_ * k, S = (M + 1) * (M + 1);
-    CubeSphere cs(M);
+    spatial::CubeSphere cs(M);
     ddirs_.assign(size_t(6 * S), {});
     dh_.assign(size_t(6 * S), 0.0f);
     dcanon_.assign(size_t(6 * S), 0);
@@ -192,7 +193,7 @@ void PlanetSurface::synthRect(const PlanetBody& b, int face, int i0, int j0, int
 
 void PlanetSurface::seamAverage(int face, int i0, int j0, int i1, int j1) {
     const int M = m_;
-    const CubeSphere cs(M);
+    const spatial::CubeSphere cs(M);
     auto fix = [&](int i, int j) {
         int dup[3];
         const int cnt = cs.cornerDuplicates(face, i, j, dup);

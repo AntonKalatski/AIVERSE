@@ -37,12 +37,12 @@ full moon is opposite it with the opposite declination.
 
 ## Not run / limits
 - Metal: the MSL is generated from the same body and was **not compiled**. Vulkan, Android, WebGL: not run.
-- No `tools/agents/evidence.py` report, no Mac quick gate (`./run-tests.sh --quick` on KINGSTON) yet.
+- No `tools/agents/evidence.py` report, no Mac quick gate (`./run-tests.sh --quick` on BUILD_VOLUME) yet.
 - No GPU timing. No MCP operation, Studio panel or inspector for the physical sky (pre-existing gap).
 - Low/WebGL2 tiers and the planet starfield (`engine/view/game/GamePlanetShaders.h`) still use their own backgrounds.
 
 ## Next step
-1. On the Mac: build `aiverse_hdr_scene` and `aiverse_hdr_gl` on KINGSTON, run the night cases on Metal and GL,
+1. On the Mac: build `aiverse_hdr_scene` and `aiverse_hdr_gl` on BUILD_VOLUME, run the night cases on Metal and GL,
    compare with `docs/evidence/night-sky/`, then the quick gate and `evidence.py` for the manifest.
 2. Typed MCP `postfx_physical_sky_get/set` + Studio sky section (time of day, moon phase, latitude).
 3. Share the star/moon helpers with the Low/WebGL2 background and the planet starfield.

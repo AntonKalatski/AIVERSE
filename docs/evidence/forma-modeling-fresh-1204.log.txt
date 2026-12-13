@@ -1,0 +1,7 @@
+..
+----------------------------------------------------------------------
+Ran 2 tests in 11.789s
+
+OK
+Evaluated stand.forma using the external CLI
+PASS 268 triangles, metre scale, PBR, revision checks, MCP reopen and undo

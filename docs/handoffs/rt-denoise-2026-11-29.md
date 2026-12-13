@@ -147,9 +147,9 @@ Recorded with `tools/agents/evidence.py` on `8ca9781f8`: `docs/evidence/rt-denoi
 
 ## How to check on the Mac Studio M3
 
-1. `git fetch && git checkout rt/denoise`, KINGSTON mounted.
+1. `git fetch && git checkout rt/denoise`, BUILD_VOLUME mounted.
 2. `tools/renderbench/rt_reflections.command "" denoise` — builds into
-   `/Volumes/KINGSTON/AIVERSE-builds/rt-reflections/renderbench-release`, renders the built-in scene with a rough
+   `$BUILD_VOLUME/AIVERSE-builds/rt-reflections/renderbench-release`, renders the built-in scene with a rough
    floor as raw / temporal-only / denoised; expect per run `traced: True` and for the third
    `denoise: True iterations: 3 passes: 5 reason: ''`; grid
    `captures/rt-reflections-grid-full-raw-full-temporal-full-denoised.png` — compare with

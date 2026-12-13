@@ -15,6 +15,7 @@
 #include "engine/render/Model.h"
 #include "engine/render/NativePresentationRetirement.h"
 #include "engine/render/Renderer3D.h"
+#include "engine/render/SunShadowSurfaceSource.h"
 #include "engine/render/SpriteBatch.h"
 #include "engine/render/TextureCache.h"
 #include "RoadNet.h"
@@ -61,6 +62,10 @@ public:
         bool forceGround=false);
     void drawCandidate(const std::shared_ptr<PreparedRebuild>&,render::Renderer3D&);
     void drawPrepared(render::Renderer3D&);
+    // Preflight exact committed or pending opaque surface. No draw or
+    // publication here. The next committed draw consumes the receipt.
+    bool appendSunVsmBounds(render::SunVsmEnvelopeBuilder&,const render::Renderer3D&,
+        const std::shared_ptr<PreparedRebuild>& candidate={})const;
     float candidateSurfaceAt(const std::shared_ptr<PreparedRebuild>&,float x,float z,float terrain) const;
     void commitRebuild(std::shared_ptr<PreparedRebuild> candidate) noexcept;
     // roadNetwork.replaces: tags or type ids (prefixes) of the objects the spline roads stand in for (a game's
@@ -175,6 +180,10 @@ private:
 
     gfx::Device* dev_ = nullptr;
     uint64_t stateRevision_=1; // invalidates unpublished multi-owner frame leases
+    bool sunVsmBuildComplete_=false;
+    mutable std::optional<render::SunVsmSurfaceReceipt> sunVsmReceipt_;
+    bool captureSunVsmSurface(render::SunVsmSurfaceReceipt&,const render::Renderer3D&,
+        uint64_t expectedRevision,const PreparedRebuild* weatherCandidate=nullptr)const;
     // GPU kit uploads may throw before images_ receives ownership. Preserve
     // this unpublished kit for an idle-gated shutdown or recovery retry.
     std::unique_ptr<render::Model> buildingKit_;

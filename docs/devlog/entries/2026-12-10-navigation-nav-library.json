@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-navigation-nav-library",
+  "date": "2026-12-10",
+  "system": "navigation",
+  "title": "NAV: поиск пути переехал в свою библиотеку",
+  "summary": "Поиск пути и навигация переехали из SPATIUM в отдельную библиотеку NAV: A*, HPA*, поля потоков, графы, навигационная сетка и ORCA. Добавлены JPS, Theta*, двунаправленный A*, LPA* и D* Lite, у каждого алгоритма есть двойник на GPU.",
+  "body": [
+    "SPATIUM теперь отвечает только за пространство: деревья, сетки, запросы и видимость. Всё, что ищет путь или ведёт юнитов, собрано в NAV (engine/nav), которая пользуется структурами SPATIUM. Игры, ИИ, Lua, трафик, тактика и воксельная навигация вызывают тот же код, что и раньше, и получают те же пути.",
+    "Новые алгоритмы: JPS ищет пути по однородной сетке в разы быстрее A* с той же стоимостью, Theta* строит пути под любым углом, двунаправленный A* идёт навстречу от старта и цели, а LPA* и D* Lite чинят путь после изменения карты, не начиная поиск заново. Уклонение ORCA, которое уже было в движке, переехало в NAV без изменений.",
+    "Каждый алгоритм работает и на видеокарте: Vulkan, OpenGL ES и Metal собираются из одного шейдера и сверяются с CPU бит в бит, включая воронку навигационной сетки."
+  ],
+  "status": "done",
+  "verified": "На Linux пути до и после переноса совпадают (золотые хэши игровых поисков и сравнение заголовков с прежним кодом); JPS, двунаправленный A*, LPA* и D* Lite дают ту же стоимость, что A*; ORCA совпадает с прежним кодом на 20 000 агентов. Все GPU-двойники совпадают с CPU бит в бит на Vulkan (lavapipe) и OpenGL ES (llvmpipe).",
+  "limits": "На Metal и Android GPU-двойники NAV ещё не проверены.",
+  "branch": "nav-library",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Pathfinding",
+      "href": "docs/nav.md"
+    }
+  ],
+  "author": "nav",
+  "titleEn": "NAV: pathfinding moved into its own library",
+  "summaryEn": "Path search and navigation moved out of SPATIUM into a separate NAV library: A*, HPA*, flow fields, graphs, the navigation mesh and ORCA. JPS, Theta*, bidirectional A*, LPA* and D* Lite were added, and every algorithm has a GPU twin.",
+  "bodyEn": [
+    "SPATIUM is now about space only: trees, grids, queries and visibility. Everything that finds paths or steers units lives in NAV (engine/nav), which uses SPATIUM's structures. Games, AI, Lua, traffic, tactics and voxel navigation call the same code as before and get the same paths.",
+    "New algorithms: JPS searches uniform grids many times faster than A* at the same cost, Theta* builds any-angle paths, bidirectional A* searches from both ends, and LPA* and D* Lite repair a path after the map changes instead of searching from scratch. The ORCA avoidance the engine already had moved into NAV unchanged.",
+    "Every algorithm also runs on the GPU: Vulkan, OpenGL ES and Metal are built from one shader and checked against the CPU bit for bit, including the navigation mesh funnel."
+  ],
+  "verifiedEn": "On Linux paths before and after the move are identical (golden hashes of game searches and header comparisons with the previous code); JPS, bidirectional A*, LPA* and D* Lite give the same cost as A*; ORCA matches the previous code on 20,000 agents. All GPU twins match the CPU bit for bit on Vulkan (lavapipe) and OpenGL ES (llvmpipe).",
+  "limitsEn": "NAV GPU twins are not yet checked on Metal or Android."
+}

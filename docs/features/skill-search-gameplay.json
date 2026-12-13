@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "id": "skill-search-gameplay",
+  "owner": "agents",
+  "changed_paths": [
+    "apps/editor/EditorGameWizard.cpp",
+    "apps/editor/core/GameWizard.cpp",
+    "apps/editor/core/GameWizardMeta.cpp",
+    "apps/editor/core/WizardAgent.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/de/game-wizard.md",
+    "docs/devlog/systems.json",
+    "docs/es/game-wizard.md",
+    "docs/fr/game-wizard.md",
+    "docs/game-wizard.md",
+    "docs/ja/game-wizard.md",
+    "docs/ko/game-wizard.md",
+    "docs/pt-BR/game-wizard.md",
+    "docs/ru/game-wizard.md",
+    "docs/zh-CN/game-wizard.md",
+    "skills/workflow/aiverse-game-wizard/SKILL.md",
+    "tests/skills/catalog_test.py",
+    "tests/tests_editor.cpp",
+    "tools/skills/catalog.py",
+    "tools/skills/intents.json",
+    "docs/agent-handoffs/skill-search-gameplay-initial.md",
+    "docs/features/skill-search-gameplay.json",
+    "engine/game/Encounters.h",
+    "engine/game/Encounters.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/disabled/Encounters.cpp",
+    "engine/game/Script.h",
+    "apps/editor/core/SimTools.cpp",
+    "apps/editor/core/PackageOps.cpp",
+    "docs/encounters.md",
+    "docs/game-format.md",
+    "docs/ru/game-format.md",
+    "skills/gameplay/aiverse-boss-encounters/SKILL.md",
+    "tests/tests_encounters.inc",
+    "docs/agent-handoffs/skill-search-gameplay-stage2.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Gameplay intents, id-part matching, tie order, plan threshold, wizard fit warning and rule text. Stage 2: boss weapon damage via Stat::Damage, boss_* events in match_run, skill_list.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Stage 1 agent tooling; stage 2 adds an Encounters stat hook in the existing GameCore stat pipeline (same as speed), no new owner.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "catalog.py search/plan/intent; planGame fit and warning.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "tools/skills/intents.json, skills/workflow/aiverse-game-wizard/SKILL.md.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "skill_intent / skill_search use the same catalog search. New skill_list (catalog.py list --short); match_run events accept boss_*.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "The change introduces no new performance surface.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "The change introduces no new platforms surface.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "None.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "catalog_test.py passes; encounters tests + event names pass in a driver against the Linux Release libs (110 checks). Full aiverse_tests not built here.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/skill-search-gameplay-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/game-wizard.md in 9 languages.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-game-wizard"
+    ],
+    "mcp_tools": [
+      "skill_intent",
+      "skill_search"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

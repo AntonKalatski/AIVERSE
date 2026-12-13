@@ -7,6 +7,7 @@
 // registry sources, never silently discards potentially contributing lights.
 #pragma once
 #include "LumaWeaveClusters.h"
+#include "engine/core/HashPrimitives.h"
 #include "GiGpuBvh.h"
 #include <algorithm>
 #include <cmath>
@@ -22,17 +23,20 @@ struct LumaDirectQuery {
     float3 position{};
     float3 normal{0,1,0};
     uint64_t randomSeed=1;      // caller should mix pixel/frame IDs to de-correlate noise
+    ShadowVisibilityStamp shadowStamp{}; // explicit current source/world/geometry/frame
 };
 
 struct LumaDirectStats {
     size_t sourcesVisited=0, candidates=0;
     size_t samples=0, shadowRays=0;
     bool fullScan=false;
+    size_t virtualMapHits=0,virtualMapMisses=0,unavailableShadows=0;
 };
 
 struct LumaDirectResult {
     float3 direct{};              // linear RGB incident cosine-weighted, BEFORE material albedo/BRDF
     LumaDirectStats stats{};
+    bool complete()const{return stats.unavailableShadows==0;}
 };
 
 class LumaWeaveDirectReference {
@@ -43,7 +47,8 @@ public:
     static LumaDirectResult exact(const LumaWeaveRegistry& registry,
                                   const LumaDirectQuery& query,
                                   const GiGpuBvh* shadowBvh=nullptr,
-                                  const LumaWeaveClusters* clusters=nullptr) {
+                                  const LumaWeaveClusters* clusters=nullptr,
+                                  const ShadowVisibilityProvider* provider=nullptr) {
         const auto candidates=prepare(registry,query,clusters);
         LumaDirectResult result;
         result.stats.sourcesVisited=candidates.visited;
@@ -52,8 +57,8 @@ public:
         const float3 n=normalize(query.normal);
         for(const auto& candidate:candidates.data) {
             const auto& light=registry.lights()[candidate.index];
-            if(shadowed(query.position,n,light,shadowBvh,result.stats))continue;
-            result.direct+=candidate.value;
+            const float visibility=shadowVisibility(registry,query,n,light,shadowBvh,provider,result.stats);
+            if(visibility>=0)result.direct+=candidate.value*visibility;
         }
         return result;
     }
@@ -65,7 +70,8 @@ public:
                                      const LumaDirectQuery& query,
                                      uint32_t sampleBudget,
                                      const GiGpuBvh* shadowBvh=nullptr,
-                                     const LumaWeaveClusters* clusters=nullptr) {
+                                     const LumaWeaveClusters* clusters=nullptr,
+                                     const ShadowVisibilityProvider* provider=nullptr) {
         if(sampleBudget<1 || sampleBudget>kMaxShadowSamples)
             throw std::invalid_argument("LumaWeave samples must be 1..64");
         const auto candidates=prepare(registry,query,clusters);
@@ -87,10 +93,11 @@ public:
                 if(threshold<cumulative) {chosen=&candidate;break;}
             }
             const auto& light=registry.lights()[chosen->index];
-            if(shadowed(query.position,n,light,shadowBvh,result.stats))continue;
+            const float visibility=shadowVisibility(registry,query,n,light,shadowBvh,provider,result.stats);
+            if(visibility<0)continue;
             const double inverseProbability=candidates.totalWeight/chosen->weight;
             const float factor=float(inverseProbability/double(sampleBudget));
-            result.direct+=chosen->value*factor;
+            result.direct+=chosen->value*(factor*visibility);
         }
         return result;
     }
@@ -108,11 +115,7 @@ private:
     }
     static uint32_t random32(uint64_t& state) {
         // Deterministic SplitMix64; no std::uniform distribution platform drift.
-        state+=0x9e3779b97f4a7c15ULL;
-        uint64_t z=state;
-        z=(z^(z>>30))*0xbf58476d1ce4e5b9ULL;
-        z=(z^(z>>27))*0x94d049bb133111ebULL;
-        return uint32_t((z^(z>>31))>>32);
+        return uint32_t(splitMix64Next(state)>>32);
     }
     // Shading point of a source as seen from `position` (shader lumaLightPoint).
     static float3 lightPoint(const LumaLight& light,float3 position) {
@@ -179,6 +182,28 @@ private:
         return out;
     }
 
+    static float shadowVisibility(const LumaWeaveRegistry& registry,const LumaDirectQuery& query,
+                         float3 normal,const LumaLight& light,const GiGpuBvh* bvh,
+                         const ShadowVisibilityProvider* provider,LumaDirectStats& stats){
+        // Preserve the historic CPU unshadowed reference when no lifetime or explicit mode is requested,
+        // even if another source in the scene uses a provider. Opted-in misses must not
+        // silently become lit if no fallback geometry is available.
+        if(light.shadowMode==ShadowVisibilityMode::Auto&&!light.virtualShadowLifetime)
+            return shadowed(query.position,normal,light,bvh,stats)?0.f:1.f;
+        ShadowVisibilityQuery request{{ShadowSourceOwner::Luma,light.key,light.virtualShadowLifetime},
+            query.shadowStamp,query.position,normal};
+        if(request.stamp.sourceRevision!=registry.revision())request.stamp={};
+        const bool mapSupported=light.kind==LumaLightKind::Point||light.kind==LumaLightKind::Spot;
+        const auto choice=resolveShadowVisibility(light.shadowMode,light.castsShadows,mapSupported,
+            request,provider,[&]()->ShadowVisibilityResult{
+                if(!bvh)return {};
+                return {shadowed(query.position,normal,light,bvh,stats)?0.f:1.f,ShadowVisibilityPath::Ray};
+            });
+        if(choice.mapMiss)++stats.virtualMapMisses;
+        if(!choice.result.valid()){++stats.unavailableShadows;return -1.f;}
+        if(choice.result.path==ShadowVisibilityPath::VirtualMap)++stats.virtualMapHits;
+        return choice.result.visibility;
+    }
     static bool shadowed(float3 position,float3 normal,
                          const LumaLight& light,const GiGpuBvh* bvh,
                          LumaDirectStats& stats) {

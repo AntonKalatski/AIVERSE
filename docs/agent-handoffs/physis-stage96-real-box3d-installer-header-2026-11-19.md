@@ -33,7 +33,7 @@ comparison of integers of different signs:
 
 The native build stopped with `make: *** [all] Error 2`.
 The report was
-`/Users/aleksandrfeer/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-183639-46473`.
+`$HOME/Projects/AIVERSE-physis-terra-final/build/physis-terraweave-onepass/onepass-reports/20261119-183639-46473`.
 **CTest did not run** on this source; no combined Box3D runtime success
 or full-repo PASS is claimed. The build reaching ~60% does not prove the
 remaining executable targets link or run.

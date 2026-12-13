@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "id": "vivid-layers-facade",
+  "owner": "vivid",
+  "changed_paths": [
+    ".github/workflows/ci.yml",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioHumanCreator.cpp",
+    "apps/studio-native/StudioHumanCreator.h",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioSession.h",
+    "apps/studio-native/win/StudioWindows.cmake",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/humanCreatorApi.ts",
+    "apps/studio-web/src/panels/HumanCrowdControls.tsx",
+    "apps/studio-web/src/panels/HumanDnaCreator.tsx",
+    "apps/studio-web/src/panels/HumanFaceBlend.tsx",
+    "apps/studio-web/src/panels/HumanFaceControls.tsx",
+    "apps/studio-web/src/panels/HumanHeadLibrary.tsx",
+    "apps/studio-web/src/panels/HumanMakeupControls.tsx",
+    "apps/studio-web/src/panels/HumanMetaHumanControls.tsx",
+    "apps/studio-web/src/panels/HumanPackageControls.tsx",
+    "apps/studio-web/src/panels/HumanPortraitLibrary.tsx",
+    "apps/studio-web/src/panels/HumanPreviewAnimationControls.tsx",
+    "apps/studio-web/src/panels/HumanSculptControls.tsx",
+    "apps/studio-web/src/panels/HumanStudioLightingControls.tsx",
+    "apps/studio-web/src/panels/HumanWardrobeControls.tsx",
+    "apps/studio-web/src/panels/generated/HumanAppearancePanel.tsx",
+    "apps/studio-web/src/panels/generated/HumanCreatorPanel.tsx",
+    "apps/studio-web/src/panels/useHumanLook.ts",
+    "apps/studio-web/src/panels/useOutfit.ts",
+    "apps/studio-web/tests/humanCreatorFacade.test.mjs",
+    "docs/agent-handoffs/vivid-layers-facade-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/vivid-layers-facade-linux-merged.json",
+    "docs/evidence/vivid-layers-facade-linux-merged.log.txt",
+    "docs/evidence/vivid-layers-facade-linux.json",
+    "docs/evidence/vivid-layers-facade-linux.log.txt",
+    "docs/evidence/vivid-layers-facade-mcp.json",
+    "docs/evidence/vivid-layers-facade-mcp.log.txt",
+    "docs/features/vivid-layers-facade.json",
+    "docs/vivid.md",
+    "engine/character/vivid/AGENTS.md",
+    "engine/character/vivid/CMakeLists.txt",
+    "skills/editor/aiverse-human-creator/SKILL.md",
+    "tests/layers_subsystems_test.py",
+    "tests/vivid/layers_facade_check.sh",
+    "tools/layers/check_layers.py",
+    "tools/layers/subsystems.json"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "VIVID files assigned to core/asset/runtime/authoring; aiverse_vivid_asset split out of aiverse_vivid_human; layer entry targets; studio.human* handling moved from StudioSession to StudioHumanCreator.cpp; web panels on invokeHuman.",
+      "evidence": [
+        "tools/layers/subsystems.json",
+        "engine/character/vivid/CMakeLists.txt",
+        "apps/studio-native/StudioHumanCreator.cpp",
+        "apps/studio-web/src/humanCreatorApi.ts"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Engine-owned subsystem with checked inner layers (no allowlist) and one Studio facade per side; no genre code, no second solver, no algorithm moved; runtime and MCP stay in the engine.",
+      "evidence": [
+        "docs/vivid.md",
+        "tools/layers/check_layers.py"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "CMake AIVERSE::vivid_core / vivid_asset / vivid_runtime / vivid_authoring; StudioSession::dispatchHuman and StudioHumanCreatorState; existing VIVID C++ API unchanged.",
+      "evidence": [
+        "engine/character/vivid/CMakeLists.txt",
+        "apps/studio-native/StudioHumanCreator.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Human Creator skill names the layers and the facade files.",
+      "evidence": [
+        "skills/editor/aiverse-human-creator/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Built aiversemcp registry audit (Linux, 2b78272a): human_schema/list/get/create/edit/validate registered, tools/list == mcp_registry. Op code unchanged; the Creator workbench behind them is covered by vivid_human_creator.",
+      "evidence": [
+        "docs/evidence/vivid-layers-facade-mcp.json",
+        "apps/editor/core/HumanCreatorOps.h"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Linux: aiverse_studio builds, web typecheck/build and facade tests pass. Desktop Studio Human Creator session tests (StudioSessionTests, StudioHumanLookSessionTests) are macOS targets and run in the Mac quick gate; not run here.",
+      "evidence": [
+        "apps/studio-native/StudioHumanCreator.cpp",
+        "apps/studio-web/tests/humanCreatorFacade.test.mjs"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No inspector field or component changed; the Human Creator inspector views are untouched and not separately checked.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No document or file format change; humans/*.json and human-looks/*.json are read and written by the same code.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph authoring or evaluation involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured. No hot path changed: one lazy heap allocation of the Creator state on the first studio.human* request; StudioSession.h no longer includes HumanCreatorWorkbench.h.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x86_64 GCC Release build and tests only; macOS, Windows, iOS, Android, HTML5 not built for this change.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency; CMake links unchanged for consumers (aiverse_vivid_human keeps its name and links aiverse_vivid_asset).",
+      "evidence": [
+        "engine/character/vivid/CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Layer checker unit test, VIVID CTests and studio_building_bridge (links StudioSession + StudioHumanCreator) run headless.",
+      "evidence": [
+        "tests/layers_subsystems_test.py",
+        "tests/vivid/layers_facade_check.sh"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Code organisation change; the Human Creator skill and docs/vivid.md show where new code goes.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "tests/vivid/layers_facade_check.sh on Linux: layer check, 6 subsystem layer unit tests, web facade/schema tests, 27 vivid + studio_building_bridge CTests (3 GPU tests skip without a device). Re-run on the tree merged with main 1b8c27dc: same results.",
+      "evidence": [
+        "tests/vivid/layers_facade_check.sh",
+        "tests/layers_subsystems_test.py"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with plugin skeleton for V1.",
+      "evidence": [
+        "docs/agent-handoffs/vivid-layers-facade-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/vivid.md \u00a7 Layers and the Human Creator facade; VIVID AGENTS.md layer rules.",
+      "evidence": [
+        "docs/vivid.md",
+        "engine/character/vivid/AGENTS.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible: no UI or render change, so no captures or web demo.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-human-creator"
+    ],
+    "mcp_tools": [
+      "human_schema",
+      "human_list",
+      "human_get",
+      "human_create",
+      "human_edit",
+      "human_validate"
+    ],
+    "studio_panels": [
+      "plugin:human-creator/creator"
+    ],
+    "studio_methods": [
+      "studio.humanCreatorInfo",
+      "studio.humanAppearanceInfo"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/vivid-layers-facade-linux-merged.json",
+    "docs/evidence/vivid-layers-facade-mcp.json"
+  ]
+}

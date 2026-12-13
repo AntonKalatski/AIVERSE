@@ -1,7 +1,7 @@
 #pragma once
 // Caverns Stage27: author-stamp-aware native nav::Source.
 // Captures exactly the SAME immutable volume snapshot used to regenerate
-// presentation/collision. No RTS/FPS dependencies or second pathfinding.
+// presentation/collision. No game-module dependencies or second pathfinding.
 #include "engine/world/TerraWeaveCavernsMultiNav.h"
 #include "engine/world/TerraWeaveCavernsSdfSpatialIndex.h"
 #include <memory>

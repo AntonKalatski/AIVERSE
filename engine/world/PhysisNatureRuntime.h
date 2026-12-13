@@ -10,7 +10,7 @@
 //                  only when the map already enabled the physical sky.
 // Each target is optional (null pointer = skipped) and each part can be
 // switched off by data ("physis.presentation", PhysisNatureRuntimeConfig.h).
-// Genre independent: no RTS/FPS types; coordinates are scene metres == PHYSIS
+// Game-independent: no game-module types; coordinates are scene metres == PHYSIS
 // metres. Never installs, advances or writes PHYSIS, TerraWeave or NEREID ECS.
 #pragma once
 #include "engine/world/PhysisNatureRuntimeConfig.h"

@@ -1,4 +1,4 @@
-// Safe, genre-independent bridge from a published immutable VT archive to
+// Safe, game-independent bridge from a published immutable VT archive to
 // the model renderer's opt-in VT material binding. Never guess archive/atlas
 // dimensions or indexed page-table ABI from raw texture handles.
 #pragma once

@@ -25,11 +25,11 @@ container (git ls-remote failed) and has no Apple Metal device. Tests
 are authored but neither compiled nor executed here. No hardware parity,
 FPS, visible raster or merged-tree readiness claim.
 
-On a compatible configured KINGSTON build:
+On a compatible configured BUILD_VOLUME build:
 ```sh
-cmake -S . -B /Volumes/KINGSTON/AIVERSE-builds/macro -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_MACRO_GPU_TESTS=ON
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen(_metal)?$' --output-on-failure
+cmake -S . -B $BUILD_VOLUME/AIVERSE-builds/macro -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_MACRO_GPU_TESTS=ON
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_gpu_screen_tests aiverse_macro_gpu_screen_metal
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_gpu_screen(_metal)?$' --output-on-failure
 ```
 
 ## Next

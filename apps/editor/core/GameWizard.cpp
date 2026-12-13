@@ -381,7 +381,8 @@ Pick chooseTemplate(const std::string& engineDir, const WizardSpec& s, const std
                                                                            : std::vector<std::string>{"skirmish", "mushrooms", "ironfront", "starfall"};
         std::vector<std::string> have;
         for (auto& id : safe) if (fs::exists(fs::path(aiverse::platform::templatesDir(engineDir)) / id / "game.json")) have.push_back(id);
-        if (!have.empty()) return {have[seed % have.size()], "идея не задана: мастер выбрал сам", 0};
+        const bool noIdea = idea.find_first_not_of(" \t\r\n") == std::string::npos;
+        if (!have.empty()) return {have[seed % have.size()], noIdea ? "идея не задана: мастер выбрал сам" : "в идее нет слов ни одного шаблона: мастер выбрал сам", 0};
     }
     if (picks[0].reason.empty()) picks[0].reason = "лучше всего подходит к ответам";
     return picks[0];
@@ -413,6 +414,19 @@ Json planGame(const std::string& engineDir, const WizardSpec& s) {
     r.set("template", Json::string(p.id));
     r.set("reason", Json::string(p.reason));
     r.set("candidates", scores);
+    // How well the template fits the idea (#443): 13 of 16 measured ideas had no fitting template. Say so, so the
+    // Operator and the agent treat the template as a skeleton and build the described mechanics from data blocks.
+    {
+        const bool noIdea = s.idea.find_first_not_of(" \t\r\n") == std::string::npos;
+        const int best = scores.size() ? int(scores[0]["score"].toDouble(0)) : 0;
+        const bool chosen = s.genre != "auto" && !s.genre.empty();
+        const std::string fit = chosen ? "chosen" : noIdea ? "no-idea" : best <= 0 ? "none" : best <= 3 ? "weak" : "good";
+        r.set("fit", Json::string(fit));
+        if (fit == "none" || fit == "weak")
+            r.set("warning", Json::string(std::string(fit == "none" ? "Ни один шаблон не совпал с описанием" : "Шаблон совпал с описанием слабо") +
+                                          ": он только каркас. Типы, механики и правила агент делает по описанию — сначала готовые блоки "
+                                          "(rules_schema, skill_intent / skill_search), Lua — где их нет."));
+    }
     const fs::path tdir = fs::path(aiverse::platform::templatesDir(engineDir)) / p.id;
     Json m = readJsonFile((tdir / "game.json").string());
     r.set("templateName", Json::string(m.getStr("name", p.id)));
@@ -537,7 +551,7 @@ GameMaker::GameMaker(Workspace& ws, WizardSpec spec) : ws_(ws), spec_(std::move(
         c.manifest.set("id", Json::string("com." + studio + "." + slug));
         c.manifest.set("version", Json::string(c.spec.version.empty() ? "0.1.0" : c.spec.version));
         c.manifest.set("build", Json::number(int64_t(1)));
-        if (!c.spec.idea.empty()) c.manifest.set("description", Json::string(c.spec.idea.substr(0, 300)));
+        if (!c.spec.idea.empty()) c.manifest.set("description", Json::string(utf8Prefix(c.spec.idea, 300)));
         c.manifest.set("orientation", Json::string(c.plan.getStr("orientation", "landscape")));
         c.manifest.set("languages", strings(c.spec.languages));
         c.manifest.set("sourceLanguage", Json::string(c.mainLang));

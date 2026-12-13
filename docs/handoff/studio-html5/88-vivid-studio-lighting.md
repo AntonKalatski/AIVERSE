@@ -25,26 +25,26 @@ backdrop toggle and reset. Settings remain until project/binding reset, not on d
 Creator CLI `--studio-lighting ID` uses the SAME rigs/geometry for captures;
 without option its legacy optical lighting/floor is retained. No new ImGui controls.
 
-Verification actually executed, all outputs on KINGSTON:
+Verification actually executed, all outputs on BUILD_VOLUME:
 - CMake targets aiverse_studio, aiverse_vivid_creator,
   aiverse_studio_human_appearance_session_tests PASS. Initial aggregate braces
   error in new header failed compile; fixed. Original build-studio-lighting.log
   retains failure; build-studio-lighting-retry.log final success.
-- run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+- run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
   '^studio_human_appearance_session$' --ctest-jobs 1 PASS. Report
   native/test-reports/20261120-165318-10617; test-studio-lighting.log.
   Checks 8 catalog entries, selection, invalid selection atomicity, cyclorama
   vertex/index counts and every triangle winding against smooth normals.
 - npm run typecheck, npm run test:web (75), npx vite build PASS.
-  dist is KINGSTON symlink; latest dist copied into native app Resources/studio-web.
-- PYTHONPYCACHEPREFIX=<KINGSTON>/python-cache python3 -m unittest discover
+  dist is BUILD_VOLUME symlink; latest dist copied into native app Resources/studio-web.
+- PYTHONPYCACHEPREFIX=<BUILD_VOLUME>/python-cache python3 -m unittest discover
   -s tools/studio -p 'test_*.py' -v PASS29; test-lighting-ui-contracts.log.
 - Actual native Creator --smoke --still --studio-lighting <ID> with the SAME
   external Ada-Face-Edited asset/camera/pose for all8: PASS8/8, each log has
   pipelineFailures=0 and pass=1. All eight PNGs visually inspected: visible
   distinct light tint/contrast, curved continuous ground/background and sun shadow.
   full-character/light-{neutral,portrait,warm,cool,dramatic,rim,gel,catalog}.{png,log,ppm}
-  under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid.
+  under $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid.
   full-character/lighting-gallery.html links all actual PNGs; no generated/fake
   character images. Left overlay is legacy Creator, NOT new Studio control UI.
 - git diff --check PASS. No CI/push. Manual WKWebView/narrow dock screenshots
@@ -58,4 +58,4 @@ lighting stage does not repair imported material anatomy. Cyclorama is oriented
 behind +Z-facing character and fixed in world; rig yaw rotates sources only.
 No scene export or persistent project light-preset file. Next: unlocked Studio
 controls QA, orbit/rotation acceptance and existing close-up eye material fix.
-Build/launch remains KINGSTON/Open-VIVID-Look-Lab.command. No source assets staged.
+Build/launch remains $BUILD_VOLUME/Open-VIVID-Look-Lab.command. No source assets staged.

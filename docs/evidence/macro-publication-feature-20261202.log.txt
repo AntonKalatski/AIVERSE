@@ -36,8 +36,8 @@
 [100%] Built target aiverse_macro
 [100%] Built target aiverse_macro_gpu
 [100%] Built target aiverse_macro_gpu_screen_tests
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
-Test project /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
+Test project $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
       Start 27: macro_reference
  1/11 Test #27: macro_reference ..................   Passed    1.14 sec
       Start 28: macro_material

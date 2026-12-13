@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "id": "web-walk-starter",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "CMakePresets.json",
+    "demos/museum/stage_website.py",
+    "docs/agents/feature-policy.json",
+    "docs/agents/using-aiverse.md",
+    "docs/devlog/systems.json",
+    "docs/renderbench-walk-web.md",
+    "tools/skills/intents.json",
+    "docs/agent-handoffs/web-walk-starter-initial.md",
+    "docs/evidence/web-walk-iteration/starter-static-host.png",
+    "docs/features/web-walk-starter.json",
+    "examples/web-walk-project/README.md",
+    "platform/web/static/start.js",
+    "platform/web/static/isolation.js",
+    "tests/web/stage_static_test.py",
+    "tools/web/stage_static.py",
+    "tools/web/serve.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Example project, web-walk preset, start.js/isolation.js loader, stage_static.py, serve.py.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Build and hosting tooling only; no engine runtime or ECS change. Museum staging reuses the shared splitter.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "tools/web/stage_static.py stage()/split_data(); tools/web/serve.py CLI; CMake preset web-walk.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Parallel part fetch; not measured.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (Chromium headless) checked; Pages workflow not run. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "None new; example workflow uses mymindstorm/setup-emsdk.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/web-walk-project/.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "CTest web_stage_static passes when run directly; staged site checked in headless Chromium without COOP/COEP. No test report file recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/web-walk-starter-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md, docs/agents/using-aiverse.md, example README.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap target 4.1.0; capture docs/evidence/web-walk-iteration/starter-static-host.png.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-starter-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

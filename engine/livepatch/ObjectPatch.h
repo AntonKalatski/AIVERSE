@@ -12,6 +12,16 @@
 //           {"op":"remove"},
 //           {"op":"spawn","type":"<rules type id>","owner":0,"point":[x,y,z]}]}
 // At most 16 ops, applied in order, all or nothing. Numbers are plain decimals (Fixed, no floating point).
+//
+// Stage 41 — any registered persistent ECS component (Simulation::registerPersistentComponent) on an entity target:
+//   {"op":"add-component","component":"<schema id>"}                     default value
+//   {"op":"add-component","component":"<schema id>","value":[slots...]}  or "hex":"<bytes>"
+//   {"op":"set-component","component":"<schema id>","slots":{"3":120}}  or "value":[...] or "hex"
+//   {"op":"remove-component","component":"<schema id>"}
+// A value is the component's own io(Archive&) field order: one integer per primitive slot (objectComponentValues
+// lists them with widths; Fixed fields are their raw integer). Slot lists keep the current shape (container
+// lengths included); "hex" sets the whole encoding for shape changes. The value must decode and re-encode to the
+// same bytes and every persistent ECS load validator must accept the result, otherwise nothing changes.
 #include "LivePatchSession.h"
 #include "engine/data/Json.h"
 #include "engine/sim/Simulation.h"
@@ -41,6 +51,63 @@ inline std::optional<Entity> parseEntityAddress(std::string_view s) noexcept {
 }
 inline std::string entityAddress(Entity e) {
     return "entity:" + std::to_string(e.index) + ":" + std::to_string(e.gen);
+}
+
+// Slot form of a component value (Stage 41). Widths 1, 2 and 4 read unsigned, 8 signed (Fixed raw, int64).
+inline std::vector<int64_t> componentSlots(const PersistentEcsRegistry::ComponentValue& v) {
+    std::vector<int64_t> out;
+    std::size_t at = 0;
+    for (uint8_t w : v.widths) {
+        uint64_t u = 0;
+        for (std::size_t k = 0; k < w && at + k < v.bytes.size(); ++k) u |= uint64_t(uint8_t(v.bytes[at + k])) << (8 * k);
+        at += w;
+        out.push_back(int64_t(u));
+    }
+    return out;
+}
+inline bool packComponentSlots(std::span<const uint8_t> widths, std::span<const int64_t> slots, std::string& out) {
+    if (widths.size() != slots.size()) return false;
+    out.clear();
+    for (std::size_t i = 0; i < widths.size(); ++i) {
+        const uint8_t w = widths[i];
+        if (w == 0 || w > 8) return false;
+        const int64_t v = slots[i];
+        if (w < 8) {
+            const int64_t lo = -(int64_t(1) << (8 * w - 1)), hi = (int64_t(1) << (8 * w)) - 1;
+            if (v < lo || v > hi) return false;
+        }
+        const uint64_t u = uint64_t(v);
+        for (uint8_t k = 0; k < w; ++k) out.push_back(char((u >> (8 * k)) & 0xff));
+    }
+    return true;
+}
+inline std::string componentHex(std::string_view bytes) {
+    static constexpr char d[] = "0123456789abcdef";
+    std::string out;
+    for (char c : bytes) { out.push_back(d[uint8_t(c) >> 4]); out.push_back(d[uint8_t(c) & 15]); }
+    return out;
+}
+inline bool parseComponentHex(std::string_view hex, std::string& out) {
+    if (hex.size() % 2 || hex.size() / 2 > kLiveEditMaxComponentBytes) return false;
+    auto nib = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; };
+    out.clear();
+    for (std::size_t i = 0; i < hex.size(); i += 2) {
+        const int a = nib(hex[i]), b = nib(hex[i + 1]);
+        if (a < 0 || b < 0) return false;
+        out.push_back(char(a * 16 + b));
+    }
+    return true;
+}
+// Exact integer literal (int64, or uint64 above INT64_MAX as its two's complement); no decimals.
+inline bool componentSlotNumber(const Json& j, int64_t& out) {
+    if (!j.isNumber()) return false;
+    const std::string t = j.dump(-1);
+    const char* first = t.data();
+    const char* last = first + t.size();
+    if (auto [end, ec] = std::from_chars(first, last, out); ec == std::errc{} && end == last) return true;
+    uint64_t u = 0;
+    if (auto [end, ec] = std::from_chars(first, last, u); ec == std::errc{} && end == last) { out = int64_t(u); return true; }
+    return false;
 }
 
 // Converts the JSON payload into typed edits against the simulation's registered writers. No mutation.
@@ -112,6 +179,55 @@ inline std::optional<std::vector<LiveEdit>> parseObjectPatch(const Simulation& s
                 std::vector<int64_t> p;
                 if (!fixedArray(op["point"], 3, p)) return fail("point");
                 e.point = {Fixed::fromRaw(p[0]), Fixed::fromRaw(p[1]), Fixed::fromRaw(p[2])};
+            } else if (kind == "add-component" || kind == "set-component" || kind == "remove-component") {
+                if (!entity) return fail("component ops need an entity target");
+                e.entity = *entity;
+                e.component = op.getStr("component");
+                if (!liveEditName(e.component)) return fail("component id");
+                PersistentEcsRegistry::ComponentValue current;
+                const auto state = sim.persistentEcs().componentValue(sim.world(), e.component, *entity, current);
+                if (state == EntityComponent::Failed) return fail("unknown persistent component");
+                if (kind == "remove-component") {
+                    if (op.size() != 2) return fail("remove-component takes only component");
+                    if (state != EntityComponent::Present) return fail("component absent");
+                    e.op = LiveEditOp::RemoveComponent;
+                } else {
+                    const bool add = kind == "add-component";
+                    if (add != (state == EntityComponent::Absent))
+                        return fail(add ? "component already present" : "component absent");
+                    e.op = add ? LiveEditOp::AddComponent : LiveEditOp::SetComponent;
+                    const bool hasValue = op.has("value"), hasSlots = op.has("slots"), hasHex = op.has("hex");
+                    if (int(hasValue) + int(hasSlots) + int(hasHex) > 1 || op.size() != 2u + (hasValue || hasSlots || hasHex))
+                        return fail("one of value, slots or hex");
+                    if (!add && !hasValue && !hasSlots && !hasHex) return fail("set-component needs value, slots or hex");
+                    if (add && hasSlots) return fail("add-component takes value or hex");
+                    if (add && (hasValue || hasSlots) && !sim.persistentEcs().componentDefault(e.component, current))
+                        return fail("component has no default value shape");
+                    if (hasHex) {
+                        if (!op["hex"].isString() || !parseComponentHex(op["hex"].str(), e.bytes)) return fail("hex");
+                    } else if (hasValue || hasSlots) {
+                        if (!current.traced) return fail("opaque component codec: use hex");
+                        std::vector<int64_t> slots = componentSlots(current);
+                        if (hasValue) {
+                            const auto& v = op["value"];
+                            if (!v.isArray() || v.size() != slots.size()) return fail("value slot count");
+                            for (std::size_t i = 0; i < slots.size(); ++i)
+                                if (!componentSlotNumber(v[i], slots[i])) return fail("slot value");
+                        } else {
+                            const auto& m = op["slots"];
+                            if (!m.isObject() || m.size() == 0) return fail("slots");
+                            for (const auto& [key, val] : m.members()) {
+                                std::size_t index = 0;
+                                const auto r = std::from_chars(key.data(), key.data() + key.size(), index);
+                                if (r.ec != std::errc{} || r.ptr != key.data() + key.size() || index >= slots.size() ||
+                                    !componentSlotNumber(val, slots[index]))
+                                    return fail("slot index or value");
+                            }
+                        }
+                        if (!packComponentSlots(current.widths, slots, e.bytes)) return fail("slot range");
+                    }
+                    if (e.bytes.size() > kLiveEditMaxComponentBytes) return fail("value too large");
+                }
             } else {
                 return fail("unknown op");
             }
@@ -189,7 +305,7 @@ public:
 
 private:
     bool allowed() const {
-        return host_.sim && host_.editable && host_.editable() && !host_.sim->hasCommandSink() &&
+        return host_.sim && host_.editable && host_.editable() && host_.sim->liveEditsAllowed() &&
                host_.sim->tick() == tick_;
     }
     ObjectPatchHost host_;
@@ -210,7 +326,7 @@ public:
         return k == Kind::Object && (target == "world" || parseEntityAddress(target).has_value());
     }
     std::unique_ptr<PreparedPatch> prepare(const Envelope& e, std::span<const uint8_t> payload) override {
-        if (!host_.sim || !host_.editable || !host_.editable() || host_.sim->hasCommandSink() ||
+        if (!host_.sim || !host_.editable || !host_.editable() || !host_.sim->liveEditsAllowed() ||
             e.tick != host_.sim->tick() || !supports(e.kind, e.target))
             return nullptr;
         auto edits = parseObjectPatch(*host_.sim, e.target, payload, &lastError_);
@@ -254,6 +370,29 @@ inline Json objectFieldValues(const Simulation& sim, Entity entity) {
     return out;
 }
 
+// Stage 41: the registered persistent components present on one entity:
+// {"<schema id>":{"slots":[...],"widths":[...]}} or {"<schema id>":{"hex":"..."}} for opaque codecs.
+inline Json objectComponentValues(const Simulation& sim, Entity entity) {
+    Json out = Json::object();
+    if (!sim.world().alive(entity)) return out;
+    for (const auto& id : sim.persistentEcs().componentsOf(sim.world(), entity)) {
+        PersistentEcsRegistry::ComponentValue v;
+        if (sim.persistentEcs().componentValue(sim.world(), id, entity, v) != EntityComponent::Present) continue;
+        Json row = Json::object();
+        if (v.traced && v.widths.size() <= 512) {
+            Json slots = Json::array(), widths = Json::array();
+            for (int64_t x : componentSlots(v)) slots.push(Json::number(x));
+            for (uint8_t w : v.widths) widths.push(Json::number(int64_t(w)));
+            row.set("slots", std::move(slots));
+            row.set("widths", std::move(widths));
+        } else {
+            row.set("hex", Json::string(componentHex(v.bytes)));
+        }
+        out.set(id, std::move(row));
+    }
+    return out;
+}
+
 // Read model for MARKUP/MCP: the writable fields of the running simulation.
 inline Json objectPatchSchema(const Simulation& sim) {
     Json fields = Json::array();
@@ -271,6 +410,10 @@ inline Json objectPatchSchema(const Simulation& sim) {
     out.set("fields", std::move(fields));
     out.set("spawn", Json::fromBool(sim.liveEditCanSpawn()));
     out.set("remove", Json::fromBool(sim.liveEditCanRemove()));
+    Json components = Json::array();
+    for (const auto& id : sim.persistentEcs().componentIds())
+        if (liveEditName(id)) components.push(Json::string(id));
+    out.set("components", std::move(components));
     return out;
 }
 

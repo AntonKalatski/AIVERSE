@@ -3,7 +3,7 @@
 #include "engine/game/Traffic.h"
 #include "engine/game/Driving.h"
 #include "engine/game/Arsenal.h"
-#include "engine/game/TopDown.h"
+#include "engine/game/DirectControl.h"
 #include "engine/game/ServiceState.h"
 namespace aiverse::game {
 // Custody (traffic.services.<id>.custody): who counts as an officer, whether an offender is armed, and the
@@ -29,7 +29,7 @@ inline bool offenderArmed(aiverse::Simulation&s,aiverse::Entity e){
  return false;
 }
 inline uint8_t victimPilot(aiverse::Simulation&s,aiverse::Entity victim){
- auto&m=hostOf(s);if(auto*t=m.topDown())if(auto*st=t->store(s))for(size_t i=1;i<st->pilots.size();++i)if(st->pilots[i].hero==victim)return uint8_t(i);return 0;
+ auto&m=hostOf(s);if(auto*t=m.directControl())if(auto*st=t->store(s))for(size_t i=1;i<st->pilots.size();++i)if(st->pilots[i].hero==victim)return uint8_t(i);return 0;
 }
 inline bool custodyVictim(aiverse::Simulation&s,aiverse::Entity victim){
  bool standIn=false;s.world().each<StandIn>([&](aiverse::Entity,const StandIn&b){standIn=standIn||b.victim==victim;});
@@ -41,7 +41,7 @@ inline aiverse::Entity custodyBody(aiverse::Simulation&s,aiverse::Entity victim,
  if(existing.valid())return existing;
  const uint16_t proxy=m.traffic()?m.traffic()->rules().incidents.patient:UINT16_MAX;auto body=m.spawn(s,proxy!=UINT16_MAX?proxy:type,owner,at);if(!body.valid())return body;
  w.add<StandIn>(body,StandIn{victim,type});w.add<ServicePassenger>(body).claim=kClaimCustody;w.get<Unit>(body).flags|=kUnitDisabled;
- if(auto*td=m.topDown())if(auto*st=td->store(s))if(owner<st->pilots.size()&&(st->pilots[owner].hero==victim||(!w.alive(st->pilots[owner].hero)&&st->pilots[owner].heroType==type))){
+ if(auto*td=m.directControl())if(auto*st=td->store(s))if(owner<st->pilots.size()&&(st->pilots[owner].hero==victim||(!w.alive(st->pilots[owner].hero)&&st->pilots[owner].heroType==type))){
   auto&p=st->pilots[owner];p.hero=body;p.respawnAt=0;p.vel={};p.input={};p.target=kNullEntity;
   serviceLedger(w).player(owner).phase=kHeldCuffed;
  }
@@ -56,7 +56,7 @@ inline void custodyGuard(aiverse::Simulation&s){
   auto&u=w.get<Unit>(e);u.flags&=~kUnitInCargo;w.remove<InCustody>(e);if(auto*sp=w.tryGet<ServicePassenger>(e)){sp->claim=0;sp->aboard=false;}
   if(w.has<StandIn>(e))continue;
   u.flags&=~kUnitDisabled;
-  if(auto*td=m.topDown())if(auto*st=td->store(s))for(size_t i=1;i<st->pilots.size();++i)if(st->pilots[i].hero==e){u.flags|=kUnitPossessed;serviceLedger(w).player(i).phase=kHeldNone;}
+  if(auto*td=m.directControl())if(auto*st=td->store(s))for(size_t i=1;i<st->pilots.size();++i)if(st->pilots[i].hero==e){u.flags|=kUnitPossessed;serviceLedger(w).player(i).phase=kHeldNone;}
  }
 }
 }

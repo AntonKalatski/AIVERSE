@@ -42,6 +42,8 @@ Animated benchmark poses wait for convergence; that is not realtime gameplay
 performance. Opaque snapshots do not model transparency or shader displacement.
 
 For static GI, use lightbake_get, lightbake_set, lightbake_bake and lightbake_status.
+Offline/headless bakes can integrate on a GPU with bake::bakeLightingGpu (engine/bake/GpuBaker.h;
+tolerance-checked against the CPU baker, see docs/lightbake.md "GPU path").
 Enable directional for normal-mapped models and followDaylight for global scaling
 outside subtractive mode. Capture fixed cutouts with bake::StaticSurface. For
 Unity-compatible full HDR exports, map each renderer as described in docs/lightbake.md.
@@ -263,6 +265,86 @@ across `reset`) plus 10 % jitter, 36.7 ms; a steady 30 fps cap never steps. Pass
 `reset(shadows, lights, materials)` to include it; a manual menu choice calls `lock()`. Testing: `AIVERSE_ADAPTIVE=off`,
 `AIVERSE_ADAPTIVE_FAKE_MS=<ms>`, `AIVERSE_ADAPTIVE_MIN_FPS=<fps>` (0 = relative bound only), `AIVERSE_MATERIALS=low|medium|high`; the client logs `[quality] down|up:` with the
 window mean and the previous step's gain. #319: above the minimum FPS, restore an exhausted ladder after 70 s
-without at least 5% overall gain; suppress relative-only reductions until a 15% workload change or minimum FPS miss.
+without at least 5% overall gain (the mean of those 70 s decides, against the mean of the slow windows that started
+the ladder, without the run's first); suppress relative-only reductions until a 15% workload change or minimum FPS miss. Every one-window
+trigger of this rule (clear 10% gain, missed minimum, workload change) must last 3 windows (6 s) in a row: on a
+vsync-quantized display one 2 s window is noise.
 After a failed recovery, require 10% extra headroom at that rung. Absolute overload keeps the ladder active.
 Tests: `aiverse_tests lighting_quality_governor` (CPU only).
+window mean and the previous step's gain. Tests: `aiverse_tests lighting_quality_governor` (CPU only).
+
+## Far sun cascade and virtual sun shadow map work
+
+For the existing conventional far cascade, author the same keys in project
+`game.json` lighting or in renderbench view/look. Example project lighting:
+`{"lighting":{"sunShadowCascade":450,"sunShadowCascadeSize":4096,"sunShadowCascadeRefresh":1}}`.
+Radius is metres (0 disables), size is 2048/4096/8192, refresh is 1..16 frames.
+Map lighting overrides project keys individually. The far cascade shader
+currently exists for Metal/Vulkan; devices without its texture binding use the
+near map. Low/Off do not render or sample the far cascade. Medium and High
+can use the authored far cascade until VSM is integrated. These project
+changes are in-progress and have not yet been compiled or captured.
+
+VSM is not yet a runtime feature: `engine/render/SunShadowClipmap.h` provides
+the CPU clipmap/residency foundation on the existing virtual texture cache.
+Do not enable or advertise a VSM project switch until the depth-atlas pass,
+shader sampling, quality/governor integration and GPU acceptance are complete.
+See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-01.md` and the feature
+manifest for remaining work.
+
+### Native VSM caster diagnostic (in progress)
+
+`Renderer3D::requestSunVsmCasterPages(certifiedWorldEpoch)` is a development-only reference path. Call after beginScene and setting complete finite scene shadow bounds, before any draw submissions. The host must submit all relevant casters, even offscreen, and guarantee exact geometry revisions and immutable immediate mesh buffers within the epoch. Do not use the legacy shadow bounds as proof of coverage. Only certified rigid opaque source geometry is admitted; unsupported source refuses the view. The atlas and feedback stats may be read natively; there is no production sampling or project VSM switch yet. Use the stage 06 handoff and native/CPU CTests for verification, not a feature-complete claim.
+
+### Native VSM reference colour path (in progress)
+
+The development-only `Renderer3D::requestSunVsmLighting(certifiedWorldEpoch)` uses the same complete source certificate as the depth-only diagnostic, with explicit High/native/direct draw policy and ordinary resolved PRISMA primary view. It must be called before submissions; do not infer coverage from a camera-filtered draw list. Optional lit/model shaders use current-fence depth/table at 25/26; unsupported or failed variants retain conventional shadows. No default activation or game.json VSM key yet. `sunVsmLightingStats()` counts checked VSM draws, not pixels. Stage 08 handoff describes admission, reference cost and unrun native tests.
+
+### VSM bounded PCF page translation (stage 09)
+
+The native reference filter caches up to four page translations per attempt; individual positive-weight taps still read actual depth and any required missing page rejects the whole level. Do not equate this static fetch bound with GPU timing. Conventional filtering is still evaluated first. Very large absolute texel coordinates fall back rather than risking inaccurate addressing. See stage 09 handoff; tests NOT RUN.
+
+### VSM certified rigid alpha casters (stage 10)
+
+Optional second argument `certifiedAlphaEpoch` to the native reference request enables rigid masked model casters only under complete world submission and stable texture contents/samplers/lifetime. Zero remains conservative whole-view refusal for masked sources. Advance the certificate for untracked/in-place updates, including R8 coverage; handle and live material U2 edits are separately tracked. Ordinary phase-0 alpha shadow shader and UV/cutoff pack are reused; masked colour receivers remain conventional. No production setting or default activation. Tests NOT RUN; see stage 10 handoff.
+
+### VSM split static/dynamic reference cache (stage 11)
+
+The optional third boolean `splitStaticDynamic` on native VSM caster/lighting requests keeps independent static and dynamic page caches. Existing calls stay combined. Use only a complete certified source; `kDrawStatic` selects the static domain but edits still invalidate it. Split colour requires 29 slots, two current-fence depth/table pairs and the same projection/windows. Filter uses min of both depths per tap, not multiplication of filtered visibility. Missing domains/pages must use coarser or conventional fallback. Reference memory doubles to two 64 MiB depth estimates plus two tables; no performance or native acceptance claim. See stage 11 handoff.
+
+### VSM bounded receiver feedback and split scheduling (stage 12)
+
+Native reference feedback reads a fixed 960x540 target (2,073,600 RGBA8 bytes per capture), with rotating sample phase only on decimated axes; actual source-pixel footprint is preserved. Demand remains advisory, not a coverage certificate. Direct/halo keys are deduplicated and ranked in the current window; completed visibility expires after eight submission fences, exact unchanged window demand is reused. Split allocation remains two equal pools, but the dynamic layer can borrow unused static page jobs under the total 32 job limit. Diagnostics expose readback bytes, sample phase, demand reuse/expiry, duplicates and per-domain budgets. No measured GPU speedup; see stage 12 handoff.
+
+### VSM optional page budget governor (stage 13)
+
+Reuse `render::QualityGovernor`; do not create a VSM-specific timing controller. Only a host that actually submits certified VSM opts into the fourth `reset` argument (0..32; -1 retains the legacy ladder). Pass `governor.sunVsmPageJobs()` as the fourth argument of the native caster/lighting request before submission. The total page-job cap applies to combined and split modes; zero stops new jobs but not invalidation or fence completion. The High->Medium shadow tier transition still disables VSM admission, and the original conventional fallback remains. VSM-only budget steps do not change PRISMA tiers. Native production host/settings integration and GPU measurements are pending; see stage 13 handoff.
+
+### VSM authored mode / page budget (stage 14)
+
+Project `game.json` or map `lighting`: `{"sunVsmMode":"auto","sunVsmPageJobs":16}`. Missing keys inherit independently; default off/32. Auto chooses combined on an eligible native reference host, split explicitly requests the two-pool mode. Unsupported device/source preserves conventional shadows. On a certified single immutable resident Renderbench model, use the same keys at recipe root or in `look`; inspect `sunVsm` report (submitted, admitted, modelDraws, jobsScheduled, requestMisses, reason). GameClient and Studio preview do not yet certify complete casters, so do not claim live VSM there. Edit map intent through existing `lighting_set` and `light_list`, or Studio Lighting, then `map_save`; validation is native and authoring does not prove runtime support. Fixed Renderbench uses authored cap, not adaptive timing. See stage 14 handoff; tests NOT RUN.
+
+### VSM complete resident source envelopes (stage 15)
+
+Before a certified native request, enumerate every source owner into `SunVsmEnvelopeBuilder`; require successful finish and use `setSunVsmSourceBounds` after beginScene before the request. This does not change ordinary cascade bounds or grant a source certificate. Use `rejectSunVsmCasterSource()` for incomplete ownership, and `ModelDraw::sunVsmStaticCaster` for VSM-only static classification. Ordinary resident GeometryScene and all-manifest-resident rigid WorldScene can append their bounds; partial/placed/STRATA/HLOD/optional world providers are not certified by these routes. Renderbench can now cover additional rigid models and instances together with the main model. The composite GameView/Studio still use conventional shadows. Native verification pending; see stage 15 handoff.
+
+### VSM rigid animation and finite terrain sources (stage 16)
+
+Use the existing pose evaluator and `sunVsmRigidPoseBounds(model,world,nodeWorld,bounds)` to check the actual rigid primitive envelope. Animated Renderbench resident models need explicit world-space `sunVsmMotionBounds` and must remain inside it; keep immutable geometry/material/alpha resources and classify motion as dynamic. No skin/morph or animated GI certificate. A complete finite Earthworks tile-only Renderbench scene may join after all authored tiles are uploaded, only while visible, without forest/Horizon/graph material routes. Missing tiles, moving outside the declared envelope or unsupported sources preserve conventional shadows. No general GameClient/Studio activation or measured GPU acceptance. See stage 16 handoff.
+
+### VSM original-source STRATA reference (stage 17)
+
+Complete finite resident GeometryScene CPU portable STRATA sources can cast into native VSM using the original immutable uploaded Model ranges, independent of camera-selected aliases. The existing GeometryScene/Renderer3D owners capture each original once; do not capture selected compacted aliases or draw original geometry twice. Preserve explicit world/alpha certificates and the ordinary fallback. Alias receivers remain conventional; GPU-selected frontiers, HLOD/proxies and nonresident original sources are not certified. Full original triangles are rasterized, not per-page cluster frontiers. Native acceptance pending.
+
+### VSM finite mutable terrain (stage 18)
+
+At the committed terrain owner barrier, provide the complete sorted authored finite cell domain to `TerrainMutationCoordinator::appendSunVsmResidentBounds`. Use a stable enclosing world AABB, immutable source/alpha epochs, and call `drawSunVsmFinite(renderer,expected,terrain.sunVsmPresentationRevision(),origin)` after a successful VSM request. Every actual terrain model replacement has its own nonreused `ModelDraw::sunVsmSourceGeneration` in the exact caster key. Do not advance the global world epoch solely for a tracked local tile change. Missing/dirty/derived/grass routes refuse rather than publish partial coverage; never infer the expected domain from residentCells(). Existing generic terrain draw and ordinary shadows remain intact. Native verification pending.
+
+**Streamed caster coverage (stage 19):** only an exhaustive authored source owner may call `Renderer3D::excludeSunVsmCasterSource(lo,hi)` for each unavailable source after requesting VSM. Use conservative full possible shadow geometry bounds in the stable world envelope. Intersecting pages at all levels are invalidated and skipped in both domains; unknown coverage must reject the entire view. Generic streamed terrain remains unqualified. Tests NOT RUN.
+
+- VSM streamed finite terrain: use the owner-bound generated certificate and stable authored scene envelope via prepareNativeTerrainSunVsm. Missing sources exclude intersecting pages; never infer complete coverage from residency. Stages 20–26 add mutation-region caching and native GPU page-table recovery fixture; native acceptance remains unrun.
+
+
+## Local virtual shadows with LumaWeave (experimental)
+
+See `docs/virtual-shadow-maps-lumaweave-plan.md` and Stage 44 handoff. Author `renderLighting.localShadows` (Renderbench: `luma.localShadows`) with `mode`, `certified`, `faceBudget`, `pageJobs`; `shadowMode` per light overrides the default (`auto` inherits). Default `rayTraced`, certificate false. The host must independently prove matching complete opaque raster and Luma BVH caster domains before `requestLocalShadows`; never enable solely from a JSON certificate. Initial native routes are limited to immutable primary model or single Studio preview model. Unsupported or missing maps retain BVH visibility; Off clears Luma's existing GPU shadow flag. Do not claim native acceptance, performance, legacy LightSystem sampling or full scene coverage from source integration alone.

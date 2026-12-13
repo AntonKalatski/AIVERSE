@@ -1,5 +1,5 @@
 // CIRCUIT -> game objects: generic switches and powered device state.
-// Genre-neutral ECS only: lights, doors, pumps and motors are external
+// Game-independent ECS only: lights, doors, pumps and motors are external
 // consumers of this state, never duplicated here.
 #pragma once
 #include "CircuitEcs.h"

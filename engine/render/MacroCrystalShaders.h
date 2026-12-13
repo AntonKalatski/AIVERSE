@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "WebShaderSource.h"
 // Shared shader implementation of the normalized 1/19-piece crystal solid.
 // Surface MACRO supplies its cell variation; SpectraFX supplies emitter variation.
@@ -77,7 +78,7 @@ bool macroCrystalShapeHit(uint grainLayout,vec3 q,vec3 d,float minRay,float maxR
 }
 )GLSL");
 // WebGL has no Metal backend; keep the source interface without its payload.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kCrystalMsl="";
 #else
 inline constexpr const char* kCrystalMsl=R"MSL(

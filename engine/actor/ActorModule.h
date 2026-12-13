@@ -14,7 +14,7 @@
 #include "engine/world/SimulationLod.h"
 #include "engine/world/RegionLifecycleRuntime.h"
 #include "engine/mechanics/Melee.h"
-#include "engine/mechanics/royale/BattleRoyale.h"
+#include "engine/mechanics/laststanding/LastStanding.h"
 #include "engine/systems/Gear.h"
 #include "engine/systems/BuildingGen.h"
 #include "engine/mechanics/VehicleData.h"
@@ -51,14 +51,14 @@ struct Config {
     Fixed interestRadius=250_fx,worldLimit=100000_fx;
     MotorConfig motor; WeaponConfig weapon;SystemsConfig systems;MeleeConfig melee;
     std::vector<WeaponConfig> weapons;
-    std::string mode="deathmatch"; // deathmatch / elimination / battleRoyale / bomb (a map "race" decides the round itself)
+    std::string mode="deathmatch"; // deathmatch / elimination / lastStanding (legacy "battleRoyale") / bomb (a map "race" decides the round itself)
     uint32_t respawnTicks=180,roundTicks=7200,zoneStart=1800,zoneDuration=7200;
     Vec3 zoneCenter{};Fixed zoneRadius=2000_fx,zoneEndRadius=10_fx;
     int32_t zoneDamage=5;
     bool friendlyFire=false;
-    // Opt-in `fps.royale` (battle-royale package; a map's own `royale` block replaces it): phased zone, air
+    // Opt-in rules `lastStanding` (legacy `royale`; last-standing package; a map's own block replaces it): phased zone, air
     // insertion, bombardment, supply drops and standings. `crate` = items of a landed supply drop.
-    std::optional<lib::mechanics::RoyaleRules> royale;
+    std::optional<lib::mechanics::LastStandingRules> lastStanding;
     // Opt-in rules `locomotion` (character-locomotion package, the locomotion.* keys of docs/gameplay-settings.md):
     // characters move through the mode machine (dash, wall slide, wall run, grapple, slopes) instead of the plain
     // motor. The motor's speed, jumpSpeed and gravity still apply; absent = the plain motor, unchanged bytes.
@@ -83,23 +83,23 @@ struct Config {
 struct RegionResidencyDiagnostics {
     uint32_t tick=0,observers=0,dormant=0,dormantCells=0,wakes=0,mixedWakes=0,parkRequests=0,cancelled=0;
 };
-// Battle-royale run (empty when fps.royale is absent). Slot i-1 indexes divers / credit.
-struct RoyaleRun {
+// Last-standing run (empty when fps.lastStanding is absent). Slot i-1 indexes divers / credit.
+struct LastStandingRun {
     bool enabled=false;
     lib::mechanics::SafeZoneState zone;lib::mechanics::BombardmentState bombardment;lib::mechanics::SupplyDropState drops;
-    lib::mechanics::InsertionFlight flight;std::vector<lib::mechanics::SkydiverState> divers;lib::mechanics::RoyaleStandings standings;
+    lib::mechanics::InsertionFlight flight;std::vector<lib::mechanics::SkydiverState> divers;lib::mechanics::LastStandingStandings standings;
     std::vector<uint8_t> lastAttacker,lastWeapon;
     std::vector<lib::mechanics::KillFeedEvent> feed;   // the last 6 kill-feed lines for the HUD
-    bool operator==(const RoyaleRun&)const=default;
+    bool operator==(const LastStandingRun&)const=default;
 };
-// What one client needs to draw the battle royale (zone ring + timer, carrier, own phase, counts, hazards).
-struct RoyaleView {
+// What one client needs to draw the last-standing match (zone ring + timer, carrier, own phase, counts, hazards).
+struct LastStandingView {
     bool enabled=false;uint8_t stage=0,phase=0,divePhase=3;uint32_t ticksLeft=0;uint16_t alive=0,teamsIn=0,placement=0,kills=0;
-    lib::mechanics::RoyaleCircle circle,target;Vec3 carrier{};bool bombardment=false;lib::mechanics::RoyaleCircle bombArea;std::vector<Vec3> crates;
+    lib::mechanics::LastStandingCircle circle,target;Vec3 carrier{};bool bombardment=false;lib::mechanics::LastStandingCircle bombArea;std::vector<Vec3> crates;
     std::vector<lib::mechanics::KillFeedEvent> feed;bool finished=false,doorOpen=false,outside=false;int32_t winner=0;uint16_t teams=0;
-    bool operator==(const RoyaleView&)const=default;
+    bool operator==(const LastStandingView&)const=default;
 };
-void io(Archive&,RoyaleView&);
+void io(Archive&,LastStandingView&);
 // One rewind frame: every character as it was at `tick` (lag-compensated hitscan).
 struct HistoryFrame { uint32_t tick=0; std::vector<CharacterSnapshot> characters; };
 // World resource with the match-level data. Characters, projectiles, loot and vehicles are entities
@@ -109,7 +109,7 @@ struct State {
     uint32_t round=1; int32_t winner=0;
     uint32_t nextObject=1;   // next id of a projectile / loot item / vehicle (ascending id = deterministic order)
     RoundState match;
-    RoyaleRun royale;
+    LastStandingRun lastStanding;
 };
 // Portable resource codec: same canonical match fields, no runtime handles.
 void io(Archive&,State&);
@@ -118,7 +118,7 @@ Command command(uint8_t slot,const Input& input);
 bool decodeInput(const Command& command,Input& input);
 Vec3 direction(Fixed yaw,Fixed pitch);
 struct BotHost;   // ActorBots.cpp: bot settings and regional navmeshes (derived from collision, never saved)
-// Actor systems (characters, weapons, projectiles, vehicles, royale, race, bots) on world-space maps.
+// Actor systems (characters, weapons, projectiles, vehicles, lastStanding, race, bots) on world-space maps.
 // game::GameCore owns one and runs it when the map is world-space (colliders + spawns).
 class ActorHost final : public game::HostSystems {
 public:
@@ -148,7 +148,7 @@ public:
     const std::string& navigationReadinessError()const{return navigationReadinessError_;}
     const std::string& collisionAdmissionError()const{return collisionAdmissionError_;}
 
-    // Match-level data (round, winner, nextObject, match, royale, history).
+    // Match-level data (round, winner, nextObject, match, lastStanding, history).
     State& state(Simulation& sim) const { return *sim.world().resource<State>(); }
     const State& state(const Simulation& sim) const { return *sim.world().resourceConst<State>(); }
     // Characters: one entity per player slot (1..characterCount), iterated in slot order.
@@ -235,7 +235,7 @@ public:
     bool residencyParkable(const World&,std::span<const Entity>)const;
 
 
-    RoyaleView royaleView(Simulation&,uint8_t slot) const;
+    LastStandingView lastStandingView(Simulation&,uint8_t slot) const;
     lib::mechanics::RaceView raceView(Simulation&,uint8_t slot) const;   // racer id = slot
     bool racing() const { return race_!=nullptr; }   // this map has a race (map "race": vehicles::RaceState resource)
 private:
@@ -273,11 +273,11 @@ private:
     void action(Simulation&,CharacterRef,Action,uint32_t);
     void tickMelee(Simulation&,CharacterRef,const Input&);
     void finishRound(Simulation&,int32_t);
-    void setupRoyale(Simulation&,const Json&);
+    void setupLastStanding(Simulation&,const Json&);
     bool skydive(Simulation&,CharacterRef);
-    void tickRoyale(Simulation&);
-    void settleRoyale(Simulation&);
-    void steerRoyaleBot(Simulation&,CharacterRef);
+    void tickLastStanding(Simulation&);
+    void settleLastStanding(Simulation&);
+    void steerLastStandingBot(Simulation&,CharacterRef);
     Fixed groundBelow(Vec3) const;
     std::vector<Loot> buildMapBuildings(const Json& map);
     void setupVehicles(Simulation&,const Json&);

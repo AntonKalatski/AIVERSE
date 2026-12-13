@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125 -R \"^(shader_graph|model_triplanar_frame|studio_session)$\" --output-on-failure && python3.12 tools/site/build.py check && python3.11 tools/mcp/audit_registry.py /Volumes/KINGSTON/AIVERSE-builds/model-triplanar-20261125/aiversemcp --engine . --feature-manifest docs/features/model-triplanar.json"
+    "ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125 -R \"^(shader_graph|model_triplanar_frame|studio_session)$\" --output-on-failure && python3.12 tools/site/build.py check && python3.11 tools/mcp/audit_registry.py $BUILD_VOLUME/AIVERSE-builds/model-triplanar-20261125/aiversemcp --engine . --feature-manifest docs/features/model-triplanar.json"
   ],
   "exit_code": 0,
   "log": "docs/evidence/model-triplanar-integration-ready.log.txt",
-  "sha256": "2b0d33bec484e6a2ebb429d5fcf6e8878993cbb9887f77f1e827b22855143520"
+  "sha256": "cd7d37ba2eca0b52a9115cf8d7c3123bc93a63e3dc09c7ecb1cf0e5116cc7e6b"
 }

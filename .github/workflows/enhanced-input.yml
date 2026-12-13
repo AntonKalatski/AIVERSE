@@ -6,7 +6,7 @@ on:
     paths:
       - "apps/client/**"
       - "apps/editor/**"
-      - "apps/fps/**"
+      - "apps/actor/**"
       - "engine/platform/EnhancedInput*"
       - "engine/platform/InputFlow.h"
       - "engine/platform/input/EnhancedInputCore.h"
@@ -18,7 +18,7 @@ on:
     paths:
       - "apps/client/**"
       - "apps/editor/**"
-      - "apps/fps/**"
+      - "apps/actor/**"
       - "engine/platform/EnhancedInput*"
       - "engine/platform/InputFlow.h"
       - "engine/platform/input/EnhancedInputCore.h"
@@ -50,6 +50,6 @@ jobs:
       - name: Configure standalone C++20 library targets
         run: cmake -S tests/libraries -B build/enhanced-input-ci -DCMAKE_BUILD_TYPE=Debug
       - name: Build core, adapter, JSON and RTS regression targets
-        run: cmake --build build/enhanced-input-ci --config Debug --parallel 2 --target aiverse_enhanced_input_tests aiverse_enhanced_input_adapter_tests aiverse_enhanced_input_config_tests aiverse_enhanced_rts_input_tests
+        run: cmake --build build/enhanced-input-ci --config Debug --parallel 2 --target aiverse_enhanced_input_tests aiverse_enhanced_input_adapter_tests aiverse_enhanced_input_config_tests aiverse_enhanced_units_input_tests
       - name: Run targeted CTest checks
         run: ctest --test-dir build/enhanced-input-ci -C Debug --output-on-failure -R "^library_enhanced_(input|rts_input)"

@@ -1,8 +1,8 @@
-// Flow fields (see FlowField in MapGrid.h and docs/pathfinding.md): one integration field per goal area shared by
-// every unit heading there. Flat maps and planets alike: neighbours, step legality and clusters come from the same
-// sources as A* / HPA* (stepOk / canMoveDir, HpaGraph / SphereHpaGraph), so a field descends exactly along legal
-// A* moves, across face seams and cube corners included.
-#include "engine/spatial/GridPathfinding.h"
+// Flow fields (see FlowField in MapGrid.h and docs/nav.md): one integration field per goal area shared by
+// every agent heading there. The field and its algorithms are NAV (engine/nav/CellFlowField.h); this file binds the
+// grid (MapFlowModel), keeps the field cache and steers. Flat maps and planets alike: neighbours, step legality and
+// clusters come from the same sources as A* / HPA* (stepOk / canMoveDir, HpaGraph / SphereHpaGraph), so a field
+// descends exactly along legal A* moves, across face seams and cube corners included.
 #include "MapGrid.h"
 #include <algorithm>
 #include <queue>
@@ -14,14 +14,27 @@ constexpr uint32_t kInf = FlowField::kInf;
 const int kDx[8] = {1, -1, 0, 0, 1, 1, -1, -1}, kDy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
 }
 
-size_t FlowField::bytes() const {
-    size_t b = sizeof(FlowField) + value.capacity() * 4 + dir.capacity() + base.capacity() * 4 + D.capacity() * 4 + settled.capacity() +
-               heap.capacity() * 8 + blockOf.capacity() * 4 + blockCluster.capacity() * 4 + seeds.capacity() * 4 + blockSeedHash.capacity() * 8 +
-               (blockStamp.capacity() + blockBuilt.capacity()) * 4;
-    for (auto& v : blockVal) b += v.capacity() * 4 + sizeof(v);
-    for (auto& d : blockDir) b += d.capacity() + sizeof(d);
-    return b;
-}
+// NAV flow-field model bound to one path layer of the grid.
+struct MapFlowModel {
+    MapGrid& g;
+    uint8_t layer;
+    int width() const { return g.w; }
+    int clusterCount() const { return g.flowClusterCount(); }
+    int clusterOf(int cell) const { return g.flowClusterOf(cell); }
+    void clusterRect(int c, int& x0, int& y0, int& cw, int& ch) const { g.flowClusterRect(c, x0, y0, cw, ch); }
+    int neighbor(int cell, int k) const { return g.flowNeighbor(cell, k); }
+    bool stepInto(int v, int u, bool& diag) const { return g.flowStepInto(v, u, layer, diag); }
+    bool stepTo(int cell, int k) const { return g.flowStepTo(cell, k, layer); }
+    uint32_t penalty(int cell, int clear) const {   // the A* clearance penalty
+        return g.clearance[size_t(cell)] < clear ? 30u * uint32_t(clear - g.clearance[size_t(cell)]) : 0u;
+    }
+    MapGrid::FlowGraphView graph() { return g.flowGraph(layer); }
+    uint32_t crossCost(int cell, int across) const { return (!g.surf && across % g.w != cell % g.w && across / g.w != cell / g.w) ? 14u : 10u; }
+    uint32_t clusterChanged(int c) const { return size_t(c) < g.flowClusterStamp_.size() ? g.flowClusterStamp_[size_t(c)] : 0u; }
+    uint32_t gridStamp() const { return g.flowStamp_; }
+    MapGrid::TelemetryClock::time_point workStart() const { return g.pathWorkStart(); }
+    void blockBuilt(MapGrid::TelemetryClock::time_point start) { g.recordPathWork(g.pathTelemetry_.flowCluster, 1, start); }
+};
 
 size_t MapGrid::flowBytes() const {
     size_t b = 0;
@@ -54,9 +67,7 @@ void MapGrid::flowClusterRect(int c, int& x0, int& y0, int& cw, int& ch) const {
 }
 
 int MapGrid::flowLocalIndex(int c, int cell) const {
-    int x0, y0, cw, ch;
-    flowClusterRect(c, x0, y0, cw, ch);
-    return (cell / w - y0) * cw + (cell % w - x0);
+    return nav::cellFlowLocalIndex(MapFlowModel{const_cast<MapGrid&>(*this), 0}, c, cell);
 }
 
 int MapGrid::flowNeighbor(int x, int k) const {
@@ -102,29 +113,8 @@ void MapGrid::flowTouch(int cell) {
 
 // ---------------------------------------------------------------- integration
 
-// Backward Dijkstra: val[cell] = cheapest cost of walking from cell to a seed (seed value + 10/14 per step, + the A*
-// clearance penalty of each entered cell when clear > 0), only through cells of cluster c (c < 0: the whole grid).
 void MapGrid::flowLocal(int c, const std::vector<std::pair<int32_t, uint32_t>>& seeds, uint8_t layer, int clear, std::vector<uint32_t>& val) const {
-    int x0, y0, cw, ch;
-    flowClusterRect(c, x0, y0, cw, ch);
-    val.assign(size_t(cw) * size_t(ch), kInf);
-    auto inR = [&](int cell) { const int x = cell % w - x0, y = cell / w - y0; return cell >= 0 && x >= 0 && y >= 0 && x < cw && y < ch; };
-    auto li = [&](int cell) { return size_t((cell / w - y0) * cw + (cell % w - x0)); };
-    // SPATIUM owns the Dijkstra (integerDijkstra); MapGrid supplies its region, neighbours and step rules.
-    std::vector<std::pair<size_t, uint32_t>> local;
-    for (auto& [cell, d] : seeds) if (inR(cell)) local.push_back({li(cell), d});
-    auto cellOf = [&](size_t l) { return int((int(l) / cw + y0) * w + (int(l) % cw + x0)); };
-    spatial::integerDijkstra<size_t>(val, local, [&](size_t lu, auto&& visit) {
-        const int u = cellOf(lu);
-        const uint32_t pen = clear > 0 && clearance[size_t(u)] < clear ? 30u * uint32_t(clear - clearance[size_t(u)]) : 0u;
-        for (int k = 0; k < 8; ++k) {
-            const int v = flowNeighbor(u, k);
-            if (v < 0 || !inR(v)) continue;
-            bool diag = false;
-            if (!flowStepInto(v, u, layer, diag)) continue;
-            visit(li(v), (diag ? 14u : 10u) + pen);
-        }
-    });
+    nav::cellFlowLocal(MapFlowModel{const_cast<MapGrid&>(*this), layer}, c, seeds, clear, val);   // const use only
 }
 
 void MapGrid::flowSeeds(FlowField& f) const {
@@ -163,142 +153,9 @@ void MapGrid::flowBuildFull(FlowField& f) {
     recordPathWork(pathTelemetry_.flowFull,1,workStart);
 }
 
-// Abstract level: D[node] = cost from an HPA* entrance to the goal area. Seeded from the goal clusters, then a
-// Dijkstra over the entrance graph that runs only as far as the clusters asked for need (resumable).
-void MapGrid::flowComputeD(FlowField& f) {
-    const FlowGraphView gv = flowGraph(f.layer);
-    const int nc = flowClusterCount();
-    f.base.assign(size_t(nc) + 1, 0);
-    for (int c = 0; c < nc; ++c) f.base[size_t(c) + 1] = f.base[size_t(c)] + int32_t((*gv.nodes)[size_t(c)].size());
-    const size_t N = size_t(f.base.back());
-    f.D.assign(N, kInf);
-    f.settled.assign(N, 0);
-    f.heap.clear();
-    if (int(f.blockOf.size()) != nc) {
-        f.blockOf.assign(size_t(nc), -1);
-        f.blockCluster.clear(); f.blockVal.clear(); f.blockDir.clear(); f.blockSeedHash.clear(); f.blockStamp.clear(); f.blockBuilt.clear();
-    }
-    std::vector<int> goalClusters;
-    for (int32_t s : f.seeds) goalClusters.push_back(flowClusterOf(s));
-    std::sort(goalClusters.begin(), goalClusters.end());
-    goalClusters.erase(std::unique(goalClusters.begin(), goalClusters.end()), goalClusters.end());
-    std::vector<uint32_t> val;
-    for (int c : goalClusters) {
-        if (c < 0) continue;
-        std::vector<std::pair<int32_t, uint32_t>> sd;
-        for (int32_t s : f.seeds) if (flowClusterOf(s) == c) sd.push_back({s, 0u});
-        flowLocal(c, sd, f.layer, 0, val);
-        const auto& nodes = (*gv.nodes)[size_t(c)];
-        for (size_t i = 0; i < nodes.size(); ++i) {
-            const uint32_t d = val[size_t(flowLocalIndex(c, nodes[i]))];
-            const int32_t id = f.base[size_t(c)] + int32_t(i);
-            if (d < f.D[size_t(id)]) { f.D[size_t(id)] = d; f.heap.push({d, id}); }
-        }
-    }
-    f.dInit = true;
-}
-
-void MapGrid::flowEnsureCluster(FlowField& f, int c) {
-    if (!f.dInit) flowComputeD(f);
-    const FlowGraphView gv = flowGraph(f.layer);
-    const auto& nodes = *gv.nodes;
-    int pending = 0;
-    for (size_t i = 0; i < nodes[size_t(c)].size(); ++i) pending += !f.settled[size_t(f.base[size_t(c)]) + i];
-    auto relax = [&](int32_t id, uint32_t d) {
-        if (d >= f.D[size_t(id)]) return;
-        f.D[size_t(id)] = d;
-        f.heap.push({d, id});
-    };
-    using QE = std::pair<uint32_t, int32_t>;
-    spatial::runBestFirstSearchWhile(f.heap, [&] { return pending > 0; }, [&](const QE& e) {
-        if (f.settled[size_t(e.second)] || e.first != f.D[size_t(e.second)]) return spatial::SearchStep::Skip;
-        f.settled[size_t(e.second)] = 1;
-        return spatial::SearchStep::Expand;
-    }, [&](const QE& e, auto&) {
-        const auto [d, id] = e;
-        const int cc = int(std::upper_bound(f.base.begin(), f.base.end(), id) - f.base.begin()) - 1;
-        const size_t li = size_t(id - f.base[size_t(cc)]), kk = nodes[size_t(cc)].size();
-        if (cc == c) --pending;
-        const auto& dist = (*gv.dist)[size_t(cc)];
-        for (size_t j = 0; j < kk; ++j) {
-            if (j == li) continue;
-            const uint32_t cost = dist[j * kk + li];   // from entrance j to this one
-            if (cost != kInf) relax(f.base[size_t(cc)] + int32_t(j), d + cost);
-        }
-        const int cell = nodes[size_t(cc)][li];
-        for (int32_t across : (*gv.partners)[size_t(cc)][li]) {
-            const int oc = flowClusterOf(across);
-            if (oc < 0) continue;
-            const auto& on = nodes[size_t(oc)];
-            auto it = std::lower_bound(on.begin(), on.end(), across);
-            if (it == on.end() || *it != across) continue;
-            const uint32_t step = (!surf && across % w != cell % w && across / w != cell / w) ? 14u : 10u;
-            relax(f.base[size_t(oc)] + int32_t(it - on.begin()), d + step);
-        }
-    });
-}
-
-// Values of cluster c: Dijkstra inside the cluster seeded with its entrances' D and the goal cells it holds.
-// Recomputed only when its seeds or its cells changed.
 int MapGrid::flowBlock(FlowField& f, int c) {
-    int b = f.blockOf.empty() ? -1 : f.blockOf[size_t(c)];
-    if (b >= 0 && f.blockStamp[size_t(b)] == f.stamp && f.dInit) return b;
-    flowEnsureCluster(f, c);
-    const FlowGraphView gv = flowGraph(f.layer);
-    const auto& nodes = (*gv.nodes)[size_t(c)];
-    std::vector<std::pair<int32_t, uint32_t>> sd;
-    for (size_t i = 0; i < nodes.size(); ++i) {
-        const uint32_t d = f.D[size_t(f.base[size_t(c)]) + i];
-        if (d != kInf) sd.push_back({nodes[i], d});
-    }
-    bool goalCluster = false;
-    for (int32_t s : f.seeds) if (flowClusterOf(s) == c) { sd.push_back({s, 0u}); goalCluster = true; }
-    // Next to the goal: entrances alone can force a detour much longer than the short straight path, so cells on
-    // the border with a goal cluster are also seeded with one legal step into it plus that cell's value there.
-    if (!goalCluster) {
-        std::vector<int> gcs;
-        for (int32_t s : f.seeds) gcs.push_back(flowClusterOf(s));
-        std::sort(gcs.begin(), gcs.end());
-        gcs.erase(std::unique(gcs.begin(), gcs.end()), gcs.end());
-        int x0, y0, cw, ch;
-        flowClusterRect(c, x0, y0, cw, ch);
-        for (int y = y0; y < y0 + ch; ++y)
-            for (int x = x0; x < x0 + cw; ++x) {
-                if (y != y0 && y != y0 + ch - 1 && x != x0 && x != x0 + cw - 1) continue;   // border cells only
-                const int u = y * w + x;
-                if (flowClusterOf(u) != c) continue;
-                for (int k = 0; k < 8; ++k) {
-                    const int v = flowNeighbor(u, k);
-                    const int vc = flowClusterOf(v);
-                    if (vc < 0 || vc == c || !std::binary_search(gcs.begin(), gcs.end(), vc)) continue;
-                    bool diag = false;
-                    if (!flowStepInto(u, v, f.layer, diag)) continue;
-                    const int gb = flowBlock(f, vc);
-                    const uint32_t gv = f.blockVal[size_t(gb)][size_t(flowLocalIndex(vc, v))];
-                    if (gv != kInf) sd.push_back({u, gv + (diag ? 14u : 10u)});
-                }
-            }
-    }
-    std::sort(sd.begin(), sd.end());
-    uint64_t hash = 1469598103934665603ull;
-    for (auto& [cell, d] : sd) { hash = (hash ^ uint64_t(uint32_t(cell))) * 1099511628211ull; hash = (hash ^ d) * 1099511628211ull; }
-    if (b >= 0) {
-        const uint32_t changed = size_t(c) < flowClusterStamp_.size() ? flowClusterStamp_[size_t(c)] : 0u;
-        if (f.blockSeedHash[size_t(b)] == hash && changed <= f.blockBuilt[size_t(b)]) { f.blockStamp[size_t(b)] = f.stamp; return b; }
-    } else {
-        b = int(f.blockCluster.size());
-        f.blockOf[size_t(c)] = b;
-        f.blockCluster.push_back(c);
-        f.blockVal.emplace_back(); f.blockDir.emplace_back(); f.blockSeedHash.push_back(0); f.blockStamp.push_back(0); f.blockBuilt.push_back(0);
-    }
-    const auto workStart=pathWorkStart();
-    flowLocal(c, sd, f.layer, 0, f.blockVal[size_t(b)]);
-    f.blockDir[size_t(b)].assign(f.blockVal[size_t(b)].size(), int8_t(-2));
-    f.blockSeedHash[size_t(b)] = hash;
-    f.blockBuilt[size_t(b)] = flowStamp_;
-    f.blockStamp[size_t(b)] = f.stamp;
-    recordPathWork(pathTelemetry_.flowCluster,1,workStart);
-    return b;
+    MapFlowModel m{*this, f.layer};
+    return nav::cellFlowBlock(m, f, c);
 }
 
 // ---------------------------------------------------------------- public API
@@ -357,17 +214,7 @@ int MapGrid::flowDir(int fi, int cell) {
     if (cache() != -2) return cache();
     const uint8_t layer = flows_[size_t(fi)].layer;
     const int clear = flows_[size_t(fi)].clear;
-    int best = -1;
-    uint64_t bestCost = UINT64_MAX;
-    for (int k = 0; k < 8; ++k) {
-        const int n = flowNeighbor(cell, k);
-        if (n < 0 || !flowStepTo(cell, k, layer)) continue;
-        const uint32_t vn = flowValue(fi, n);
-        if (vn >= v) continue;   // strictly downhill (values are integers: the descent always ends in the goal area)
-        const uint32_t pen = clear > 0 && clearance[size_t(n)] < clear ? 30u * uint32_t(clear - clearance[size_t(n)]) : 0u;
-        const uint64_t cost = uint64_t(vn) + (k >= 4 ? 14u : 10u) + pen;
-        if (cost < bestCost) { bestCost = cost; best = k; }
-    }
+    const int best = nav::cellFlowDescent(MapFlowModel{*this, layer}, cell, v, clear, [&](int n) { return flowValue(fi, n); });
     flowValue(fi, cell);   // make sure this cell's block exists again (neighbour lookups may have added blocks)
     cache() = int8_t(best);
     return best;

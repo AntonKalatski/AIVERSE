@@ -3,7 +3,7 @@
   "argv": [
     "env",
     "PYTHONPATH=tools/renderbench",
-    "/Volumes/KINGSTON/AIVERSE-builds/macro-python/bin/python",
+    "$BUILD_VOLUME/AIVERSE-builds/macro-python/bin/python",
     "/private/tmp/museum-macro-verify.py"
   ],
   "exit_code": 0,

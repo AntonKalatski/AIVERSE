@@ -49,7 +49,8 @@ def sections(data):
     return result
 
 ORDER = ["full", "progression-off", "actor-off", "voxel-off", "direct-control-off",
-         "raid-off", "driving-off", "user-scripts-off", "computer-player-off"]
+         "raid-off", "driving-off", "user-scripts-off", "computer-player-off",
+         "roads-off", "2d-view-off"]
 
 def record(label, path, out):
     if label not in ORDER:

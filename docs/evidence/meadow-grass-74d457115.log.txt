@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/meadow-gallery-193
-Test project /Volumes/KINGSTON/AIVERSE-builds/meadow-gallery-193
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/meadow-gallery-193
+Test project $BUILD_VOLUME/AIVERSE-builds/meadow-gallery-193
     Start 390: terraweave_grass_meadow
 1/1 Test #390: terraweave_grass_meadow ..........   Passed    1.81 sec
 

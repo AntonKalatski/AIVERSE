@@ -10,7 +10,7 @@
 //     enter/leave hysteresis so tiles do not thrash at a ring boundary;
 //   * a snapped grass rectangle around the primary observer that only moves
 //     when the observer leaves a dead zone (no per-frame GPU churn).
-// Genre-independent, presentation/host side only: integer centimetres, no
+// Game-independent, presentation/host side only: integer centimetres, no
 // floats, no ECS writes, no GPU calls. Result order never depends on the
 // order observers are supplied in or on std::map iteration of foreign data.
 #pragma once

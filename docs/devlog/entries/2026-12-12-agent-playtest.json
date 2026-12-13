@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-12-agent-playtest",
+  "date": "2026-12-12",
+  "system": "agents",
+  "title": "Автоплейтест: боты сами играют и пишут отчёт с кадрами",
+  "summary": "Боты играют в проект на всех картах и сидах через обычный ввод игрока и ищут падения, ошибки скриптов, застрявших юнитов, тупики, замёрзший мир и расхождение реплея. У каждой находки кадр, у прогона реплей, вместе — баланс по слотам.",
+  "body": [
+    "Запуск тремя способами: tools/playtest/playtest.py по всем картам игры (каждый прогон в своём процессе, поэтому падение или зависание процесса тоже попадает в отчёт с последним тиком и частичным реплеем), aiverse_headless --playtest для одного прогона и MCP playtest_run с панелью Playtest в Studio для открытой карты. Результат: report.html, report.md и summary.json.",
+    "Наблюдатель только читает симуляцию и не входит в контрольную сумму: тесты сравнивают её с прогоном без него. Чтобы ловить застревания, модуль геймплея сообщает, кто куда хочет идти, через диагностический источник playtest.intent; GameCore уже это делает. Каждый реплей заново прогоняется в свежей симуляции, разная контрольная сумма считается провалом.",
+    "Первый прогон по десяти шаблонным играм (2 сида, до 900 игровых секунд) падений и ошибок не нашёл. В skirmish на каждой карте и каждом сиде рабочие Red по несколько раз застревают у одной и той же точки базы; Blue выиграл 6 из 8 матчей (интервал 41–93%, перекосом пока не считается)."
+  ],
+  "status": "done",
+  "verified": "Linux x64 Release: тест наблюдателя на модуле-пробнике, тест драйвера (сигнал и зависание), headless на копии skirmish (реплей сходится, контрольная сумма та же, что без наблюдателя), MCP playtest_run / playtest_report_get, check_layers, тесты Studio web; прогон по 10 шаблонным играм.",
+  "limits": "Кадры — схема состояния сверху, а не рендер. Studio на macOS, Windows, телефоны и веб не проверялись. Проекты отдельного модуля actor пока не покрыты; причина застреваний в skirmish не разбиралась.",
+  "branch": "claude/project-thread-u6al7d",
+  "commit": "449977d6",
+  "author": "agents",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-agent-playtest/findings.jpg",
+      "caption": "Находки в отчёте: рабочие Red застревают у базы на всех картах skirmish (красный круг — где, золотая линия — куда шли)",
+      "captionEn": "Findings in the report: Red workers get stuck at their base on every skirmish map (red ring: where, gold line: where they were going)"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-agent-playtest/report.jpg",
+      "caption": "Начало report.html: прогоны с реплеями и командами повтора, баланс по слотам",
+      "captionEn": "Top of report.html: runs with replays and repro commands, balance per slot"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-agent-playtest/stuck-frame.png",
+      "caption": "Кадр одной находки",
+      "captionEn": "Frame of one finding"
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/playtest.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/playtest.md"
+    }
+  ],
+  "titleEn": "Agent playtest: bots play on their own and write a report with frames",
+  "summaryEn": "Bots play the project on every map and seed through ordinary player input and look for crashes, script errors, stuck units, dead ends, a frozen world and diverging replays. Each finding has a frame, each run a replay, together balance per slot.",
+  "bodyEn": [
+    "Three ways to run it: tools/playtest/playtest.py over every map of a game (each run in its own process, so a process crash or hang also lands in the report with the last tick and a partial replay), aiverse_headless --playtest for one run, and MCP playtest_run with the Playtest panel in Studio for the open map. Output: report.html, report.md and summary.json.",
+    "The observer only reads the simulation and is not part of the checksum: tests compare it with a run without the observer. For stuck detection a gameplay module reports who wants to go where through the playtest.intent diagnostic source; GameCore already does. Every replay is re-simulated in a fresh simulation, and a different checksum fails the run.",
+    "The first pass over ten template games (2 seeds, up to 900 game seconds) found no crashes or errors. In skirmish, on every map and seed, Red workers get stuck several times at the same spot of their base; Blue won 6 of 8 matches (interval 41–93%, not yet flagged as imbalance)."
+  ],
+  "verifiedEn": "Linux x64 Release: observer test on a probe module, driver test (signal and hang), headless on a copy of skirmish (replay verifies, same checksum as without the observer), MCP playtest_run / playtest_report_get, check_layers, Studio web tests; a pass over 10 template games.",
+  "limitsEn": "Frames are a top-down diagram of the state, not a render. Studio on macOS, Windows, phones and web not checked. Projects of the separate actor module are not covered yet; the cause of the skirmish jams was not investigated."
+}

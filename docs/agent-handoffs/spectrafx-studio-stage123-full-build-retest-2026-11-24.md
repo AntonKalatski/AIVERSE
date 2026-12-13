@@ -14,9 +14,9 @@ The remaining Mac integration gate is a full engine build with warnings as error
 No new runtime, format, authoring API, dependencies or platform claims in this handoff; no new source change. Existing feature contract and Stage 121 limitations remain in force. GitHub Actions query for the code SHA returned no runs. Native compilation, full CTest, current-SHA focused GPU verification, Vulkan and real Studio interactions are NOT RUN in this continuation. No merge to main, and no main synchronization attempted while collecting pinned QA evidence.
 
 ## Resume on Mac
-Reuse the isolated source and build on KINGSTON:
+Reuse the isolated source and build on BUILD_VOLUME:
 ```bash
-ROOT=/Volumes/KINGSTON/AIVERSE-builds
+ROOT=$BUILD_VOLUME/AIVERSE-builds
 SRC="$ROOT/spectrafx-isolated-src-20261124-131615"
 BUILD="$ROOT/spectrafx-isolated-build-20261124-131615"
 cd "$SRC"

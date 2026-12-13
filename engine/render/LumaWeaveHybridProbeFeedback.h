@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridDirectionalDispatch.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) HybridFeedbackIdentity {uint32_t revisionLo,revisionHi,frame,reserved;};
@@ -33,7 +34,7 @@ layout(std140,binding=8) uniform Params{uint count;uint p0,p1,p2;};
 )S")+hybridLightingResolveMath+"\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+hybridFeedbackBody+"}";
 }
 inline std::string hybridFeedbackMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
 #define uvec4 uint4
@@ -43,10 +44,10 @@ struct Update{float4 radianceWeight,direction;uint4 identity;};
 struct LightingInput{float4 screenRadiance,cacheRadiance,environmentRadiance;uint4 screenVisibility;};
 struct Evidence{float4 distanceNormal;uint4 validity;};
 #define OUT_RESULT thread Result&
-)S")+hybridLightingResolveMath+R"S(
+)S"))+hybridLightingResolveMath+AIVERSE_MSL_SOURCE(R"S(
 kernel void probeFeedback(const device Result* resolved [[buffer(0)]],const device Ray* rays [[buffer(1)]],const device uint4* identities [[buffer(2)]],device Update* updates [[buffer(3)]],constant uint4& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint count=p.x;
-)S"+hybridFeedbackBody+"}";
+)S")+hybridFeedbackBody+"}";
 }
 inline gfx::ComputeHandle createHybridFeedback(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy()||(dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};

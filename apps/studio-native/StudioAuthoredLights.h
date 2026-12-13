@@ -6,6 +6,7 @@
 #include "apps/studio-native/StudioTerrainGeometry.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/SunDirection.h"
+#include "engine/render/VirtualShadowHostSettings.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -75,6 +76,8 @@ inline std::vector<render::PointLight> studioAuthoredLights(
         }
         light.halo=std::clamp(lightScalar(item,"halo",0),0.f,10000.f);
         light.key=uint32_t(i+1); // stable until authoring order changes
+        try{light.shadowMode=render::parseShadowVisibilityMode(item.getStr("shadowMode","auto"));}
+        catch(const std::invalid_argument&){light.shadowMode=render::ShadowVisibilityMode::RayTraced;}
         const std::string type=item.getStr("type");
         if(type=="sphere" || type=="tube") {   // LumaWeave area sources
             light.sourceRadius=std::clamp(lightScalar(item,"sourceRadius",.25f),0.f,radius*.5f);

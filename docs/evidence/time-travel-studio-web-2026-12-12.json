@@ -1,0 +1,11 @@
+{
+  "sha": "377794477ae6baa6d221840d29fa6665e5702e08",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; cd apps/studio-web; npx tsc --noEmit -p .; npm run test:dock; npm run test:shell"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/time-travel-studio-web-2026-12-12.log.txt",
+  "sha256": "04ccb2a6fcf194a2d63b452d4f264752daf5d2d1cba85efd57446e038e34f609"
+}

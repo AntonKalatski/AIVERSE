@@ -1,0 +1,232 @@
+{
+  "schema": 1,
+  "id": "studio-collab",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/MapCollab.cpp",
+    "apps/editor/core/MapCollab.h",
+    "apps/editor/core/MapCollabSession.cpp",
+    "apps/editor/core/MapCollabSession.h",
+    "apps/editor/core/MapDoc.cpp",
+    "apps/editor/core/MapDoc.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioSession.h",
+    "docs/collab.md",
+    "engine/collab/Document.cpp",
+    "engine/collab/Document.h",
+    "engine/collab/Link.cpp",
+    "engine/collab/Link.h",
+    "engine/collab/Session.cpp",
+    "engine/collab/Session.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "skills/catalog.json",
+    "skills/editor/aiverse-collab/SKILL.md",
+    "tests/collab/collab_link_tests.cpp",
+    "tests/collab/collab_studio_map_tests.cpp",
+    "tests/collab/collab_tests.cpp",
+    "tools/skills/catalog.py",
+    "apps/editor/core/MapCollabPresence.h",
+    "apps/editor/core/MapCollabPresence.cpp",
+    "apps/studio-native/StudioScene.h",
+    "apps/studio-native/StudioScene.cpp",
+    "apps/studio-native/StudioHost.h",
+    "apps/studio-web/src/panels/generated/CollabPanel.tsx",
+    "apps/studio-web/src/panels/generated/CollabPanel.css",
+    "apps/studio-web/src/panels/collabLogic.ts",
+    "apps/studio-web/src/panels/useCollabSelection.ts",
+    "apps/studio-web/src/panels/HierarchyPanel.tsx",
+    "apps/studio-web/src/panels/HierarchyPanel.css",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/mock.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/tests/collabLogic.test.mjs",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/studio-web/package.json",
+    "apps/editor/core/MapCollabFiles.h",
+    "apps/editor/core/MapCollabFiles.cpp",
+    "apps/editor/core/MapCollabJournal.h",
+    "apps/editor/core/MapCollabJournal.cpp",
+    "engine/collab/Relay.h",
+    "engine/collab/Relay.cpp",
+    "tools/collab/relay_main.cpp",
+    "tests/collab/collab_relay_tests.cpp",
+    "apps/studio-web/src/collab/xchacha.ts",
+    "apps/studio-web/src/collab/doc.ts",
+    "apps/studio-web/src/collab/client.ts",
+    "apps/studio-web/src/collab/link.ts",
+    "apps/studio-web/src/collab/mapView.ts",
+    "apps/studio-web/src/collab/webSession.ts",
+    "apps/studio-web/src/collab/webCollabMock.ts",
+    "apps/studio-web/src/collab/webAddress.ts",
+    "apps/studio-web/tests/collabMapView.test.mjs",
+    "apps/studio-web/tests/collabWebInterop.test.mjs",
+    "tests/collab/collab_web_host.cpp"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "C1 core, C2 transport, C3 Studio map session (MapCollab codec, MapCollabSession, studio.collab* bridge, per-author undo) done; C4 project files, C5 presence UI, C6 agents/MCP pending.",
+      "evidence": [
+        "engine/collab/Session.h"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Core is genre-free, transport-agnostic, depends only on engine/data Json; GPU-TWIN exempt (control/I/O) stated in docs/collab.md. Studio wiring pending.",
+      "evidence": [
+        "docs/collab.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "AIVERSE::collab: Op/Host/Client (Session.h), HostServer/ParticipantLink/Invite (Link.h). Studio wiring pending (C3).",
+      "evidence": [
+        "engine/collab/Session.h",
+        "engine/collab/Link.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "skills/editor/aiverse-collab registered in tools/skills/catalog.py; catalog check validated 325 skills.",
+      "evidence": [
+        "skills/editor/aiverse-collab/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "collab_status/host/join/leave/presence/undo/redo registered (linked-only) in the built aiversemcp; audit_registry FEATURE registered. Live linked-Studio call not run (no Studio app on Linux cloud).",
+      "evidence": [
+        "apps/editor/core/Workspace.cpp"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Session edits land in the MapDoc and save through the normal Studio save; host journal/crash recovery is C7.",
+      "evidence": [
+        "docs/collab.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Host and participants run headless (tests drive HostServer + ParticipantLink over loopback and WebSocket).",
+      "evidence": [
+        "docs/evidence/studio-collab-c2-linux.json",
+        "docs/evidence/studio-collab-c2-core-linux.json"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux at d894e194: core (40 seeds convergence), link (loopback + WebSocket), studio map (codec round trip of every grid layer, tile-scoped diffs, hostile documents, two MapCollabSessions over WebSocket: convergence, concurrent terrain + object edits, per-author undo, remote edits outside snapshot history, presence, leave). StudioSession.cpp/StudioHost.cpp compile (syntax check) on Linux; Studio app run and Mac quick gate not run.",
+      "evidence": [
+        "docs/evidence/studio-collab-c3-core-linux.json",
+        "docs/evidence/studio-collab-c3-link-linux.json",
+        "docs/evidence/studio-collab-c3-studio-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-collab"
+    ],
+    "mcp_tools": [
+      "collab_status",
+      "collab_host",
+      "collab_join",
+      "collab_leave",
+      "collab_presence",
+      "collab_undo",
+      "collab_redo"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/studio-collab-c3-core-linux.json",
+    "docs/evidence/studio-collab-c3-link-linux.json",
+    "docs/evidence/studio-collab-c3-studio-linux.json",
+    "docs/evidence/studio-collab-c6-core-linux.json",
+    "docs/evidence/studio-collab-c6-link-linux.json",
+    "docs/evidence/studio-collab-c6-studio-linux.json",
+    "docs/evidence/studio-collab-c6-mcp-linux.json",
+    "docs/evidence/studio-collab-c5-studio-linux.json",
+    "docs/evidence/studio-collab-c5-core-linux.json",
+    "docs/evidence/studio-collab-c5-web-linux.json",
+    "docs/evidence/studio-collab-c5-typecheck-linux.json",
+    "docs/evidence/studio-collab-c4-studio-linux.json",
+    "docs/evidence/studio-collab-c4-web-linux.json",
+    "docs/evidence/studio-collab-c4-typecheck-linux.json",
+    "docs/evidence/studio-collab-c7-studio-linux.json",
+    "docs/evidence/studio-collab-c7-web-linux.json",
+    "docs/evidence/studio-collab-c7-typecheck-linux.json",
+    "docs/evidence/studio-collab-c8-relay-linux.json",
+    "docs/evidence/studio-collab-c8-studio-linux.json",
+    "docs/evidence/studio-collab-c8-web-linux.json",
+    "docs/evidence/studio-collab-c8-typecheck-linux.json",
+    "docs/evidence/studio-collab-c8-mcp-linux.json",
+    "docs/evidence/studio-collab-racy-studio-linux.json",
+    "docs/evidence/studio-collab-c10-interop-linux.json",
+    "docs/evidence/studio-collab-c10-mapview-linux.json",
+    "docs/evidence/studio-collab-c10-typecheck-linux.json"
+  ]
+}

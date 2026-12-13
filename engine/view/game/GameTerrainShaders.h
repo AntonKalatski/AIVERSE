@@ -1,4 +1,4 @@
-// Terrain shader (RtsTerrainRender): the lit shader of Shaders.h (sun + soft shadows AIVERSE_*_SHADOW +
+// Terrain shader (GameTerrainRender): the lit shader of Shaders.h (sun + soft shadows AIVERSE_*_SHADOW +
 // point lights / clouds AIVERSE_*_LIGHTS + fog + ACES) with terrain-only inputs. Three quality tiers,
 // selected by prepending "#define TERRAIN_TIER n" (GLSL after the backend's #version line, MSL
 // before the includes):
@@ -25,6 +25,7 @@
 //   tex18 height field of the drawn surface (16-bit, traced terrain shadows; Renderer3D::bindTrace)
 //   U3 + tex19 / tex20: baked terrain lightmap + shadow mask (Renderer3D::bindBakedTerrain, BakedShaders.h; agent-lightbake)
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../../render/WebShaderSource.h"
 #include "../../render/Shaders.h"
 #include "../../render/BakedShaders.h"
@@ -406,8 +407,8 @@ void main() {
     if (t_mode.w > 0.5) { // fog of war of heightfield maps (the flat fog sheet would cut the relief)
         vec2 uv = v_wpos.xz / t_lod.zw;
         if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
-            if (t_fogColor.w > 0.5) uv = (floor(v_wpos.xz) + 0.5) / t_lod.zw;   // hard cells (RtsFog style)
-            float v = texture(tex15, uv).r;  // 0 unexplored, 0.5 explored, 1 visible (faded + blurred by RtsFog)
+            if (t_fogColor.w > 0.5) uv = (floor(v_wpos.xz) + 0.5) / t_lod.zw;   // hard cells (GameFog style)
+            float v = texture(tex15, uv).r;  // 0 unexplored, 0.5 explored, 1 visible (faded + blurred by GameFog)
             float a = v < 0.5 ? mix(t_fog.y, t_fog.x, v * 2.0) : mix(t_fog.x, 0.0, (v - 0.5) * 2.0);
             vec3 fc = t_fogColor.rgb;
             if (t_fogGrid.a > 0.0 && (t_fog.z > 0.5 || a > 0.01)) {
@@ -422,7 +423,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 // WebGL has no Metal backend. Keep a non-null placeholder for shared descriptors.
 inline constexpr const char* kTerrainMSL = "";
 #else

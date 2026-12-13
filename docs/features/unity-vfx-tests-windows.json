@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "unity-vfx-tests-windows",
+  "owner": "build",
+  "changed_paths": [
+    "tests/UnitTestsFiles.h",
+    "tests/tests_view.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "tests/UnitTestsFiles.h adds havePython38() next to havePython(); fx_unity_importer_output_is_valid and fx_unity_importer_all_modules_play in tests/tests_view.cpp call it.",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Test helper only, next to the existing havePython().",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction makes two existing tests run on Windows and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction makes two existing tests run on Windows and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction makes two existing tests run on Windows and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction makes two existing tests run on Windows and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction makes two existing tests run on Windows and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Test code only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Local Windows MSVC Release: both tests now run and pass. Fork CI on Linux x64 gcc passes. macOS and MinGW not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Test code only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction makes two existing tests run on Windows and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Local MSVC Release aiverse_tests fx_unity_importer: 0 checks before (both skipped), 33 checks and 0 failed after. Passes in fork CI on Linux x64 gcc; see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/unity-vfx-tests-windows-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction makes two existing tests run on Windows and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

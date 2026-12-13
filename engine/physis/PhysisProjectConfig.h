@@ -1,5 +1,5 @@
 // PHYSIS Stage 18 — opt-in generic native GameModule map-configuration loader.
-// Authored by any genre's editor map; never depends on editor, RTS/FPS or Box3D.
+// Authored by any game's editor map; never depends on editor, game-module or Box3D.
 #pragma once
 #include "PhysisFieldAssets.h"
 #include "PhysisRuntimeFields.h"

@@ -1,4 +1,4 @@
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include "apps/editor/core/ModelingOps.h"
 #include "engine/render/AnimationGraph.h"
 #include "engine/render/AnimationRig.h"
@@ -225,8 +225,172 @@ int main() {
         auto imported = call("modeling_graph_import", p);
         check(imported.getInt("revision") == 5 && imported["document"]["graph"].isObject(),
               "graph roundtrip into model source");
+        // Stage M5: live packet for livepatch_propose and Lua model scripts through MCP.
+        auto live = Json::object();
+        live.set("name", Json::string("robot"));
+        live.set("target", Json::string("model:robot"));
+        auto packet = call("modeling_live_packet", live);
+        check(packet.getStr("kind") == "Model" && packet.getStr("target") == "model:robot" &&
+                  packet.getStr("payload_base64").rfind("TFBNREwxC", 0) == 0 && packet.getInt("revision") == 5,
+              "live packet is an LPMDL1 frame of the saved revision");
+        live.set("target", Json::string("robot"));
+        check(ws.call("modeling_live_packet", live).has("error"), "live packet needs a model: target");
+        auto script = Json::object();
+        script.set("source", Json::string("for i=0,parameter('n',3)-1 do node{id='c'..i,translation={i,0,0},"
+                                          "geometry={kind='box',size={0.5,0.5,0.5}}} end print('ok')"));
+        auto scripted = call("modeling_script", script);
+        check(scripted["document"]["nodes"].size() == 3 && scripted["log"][0].str() == "ok", "script returns document");
+        script.set("name", Json::string("crates"));
+        check(call("modeling_script", script).getInt("revision") == 1, "script creates a model source");
+        script.set("parameters", Json::parse(R"({"n":5})"));
+        check(ws.call("modeling_script", script).has("error"), "existing model needs expectedRevision");
+        script.set("expectedRevision", Json::number(int64_t(1)));
+        auto saved = call("modeling_script", script);
+        check(saved.getInt("revision") == 2 && saved["document"]["nodes"].size() == 5, "script saves next revision");
+        // Stage M6: pick and gizmo through MCP on the scripted crates (c0..c4 along X; c2 is in the view centre).
+        auto pick = Json::object();
+        pick.set("name", Json::string("crates"));
+        pick.set("yaw", Json::number(int64_t(0)));
+        pick.set("pitch", Json::number(int64_t(0)));
+        auto hit = call("modeling_pick", pick);
+        check(hit.getBool("hit") && hit.getStr("node") == "c2" && hit.getInt("revision") == 2, "pick centre crate");
+        pick.set("expectedRevision", Json::number(int64_t(2)));
+        pick.set("node", Json::string("c0"));
+        pick.set("mode", Json::string("translate"));
+        pick.set("dy", Json::number(-0.1, 3));
+        auto moved = call("modeling_gizmo", pick);
+        check(moved.getInt("revision") == 3 && moved["document"]["nodes"][0]["translation"][1].toDouble() > 0.1,
+              "gizmo saves the moved node");
+        check(ws.call("modeling_gizmo", pick).has("error"), "gizmo needs the current revision");
+        // Stage M7: describe reports bounds and flags the crates' bottom below y = 0.
+        auto describe = Json::object();
+        describe.set("name", Json::string("crates"));
+        auto described = call("modeling_describe", describe);
+        check(described["parts"].size() == 5 && described.getInt("revision") == 3 &&
+                  described["warnings"].dump(-1).find("y = ") != std::string::npos,
+              "describe lists parts and the ground warning");
+        // Stage M9: curve sampling through MCP.
+        auto curve = Json::parse(R"({"dimensions":2,"curve":{"type":"rect","size":[2,1],"radius":0.2,"samples":4}})");
+        auto sampled = call("modeling_curve", curve);
+        check(sampled.getInt("count") == 20 && sampled["closed"].boolean() && sampled["length"].toDouble() > 5.6 &&
+                  sampled["length"].toDouble() < 5.7,
+              "modeling_curve samples a rounded rect");
+        check(ws.call("modeling_curve", Json::parse(R"({"dimensions":4,"curve":[[0,0],[1,1]]})")).has("error"), "modeling_curve checks dimensions");
+        // Stage M8: colliders and fracture through MCP.
+        auto collide = Json::object();
+        collide.set("name", Json::string("crates"));
+        collide.set("motion", Json::string("static"));
+        auto colliders = call("modeling_collision", collide);
+        check(colliders["shapes"].size() == 5 && colliders["bodies"].size() == 5 &&
+                  colliders["bodies"][0].getStr("id") == "crates.c0",
+              "collision bodies per crate");
+        auto fracture = Json::object();
+        fracture.set("name", Json::string("crates"));
+        fracture.set("expectedRevision", Json::number(int64_t(3)));
+        fracture.set("node", Json::string("c4"));
+        fracture.set("pieces", Json::number(int64_t(5)));
+        auto fractured = call("modeling_fracture", fracture);
+        check(fractured.getInt("revision") == 4 && fractured["pieces"].size() >= 2 && fractured["bonds"].size() >= 1,
+              "fracture saves pieces and bonds");
+        // 4.1.0 texture baking through MCP: preview without saving, then save the bake key as the next revision.
+        auto bake = Json::object();
+        bake.set("name", Json::string("crates"));
+        bake.set("node", Json::string("c0"));
+        bake.set("bake", Json::parse(R"({"resolution":32,"maps":["normal","occlusion"],"aoSamples":8,"wear":"oldMetal"})"));
+        bake.set("thumbnail", Json::number(int64_t(16)));
+        auto bakedMaps = call("modeling_texture_bake", bake);
+        check(bakedMaps.getInt("revision") == 4 && bakedMaps["textureBakes"].size() == 1 &&
+                  bakedMaps["textureBakes"][0]["targets"][0]["images"].size() == 3 &&
+                  bakedMaps["textureBakes"][0]["targets"][0]["images"][0].getStr("thumbnail").rfind("data:image/png;base64,", 0) == 0,
+              "texture bake preview with thumbnails");
+        bake.set("save", Json::fromBool(true));
+        check(ws.call("modeling_texture_bake", bake).has("error"), "saving a bake needs the current revision");
+        bake.set("expectedRevision", Json::number(int64_t(4)));
+        auto savedBake = call("modeling_texture_bake", bake);
+        check(savedBake.getInt("revision") == 5 && savedBake["document"]["nodes"][0]["bake"]["resolution"].integer(0) == 32,
+              "texture bake saved as the next revision");
+        // Stage M10: snapping, placement and mirrored copies through MCP (crates c1..c3 of size 0.5 at x = 1..3).
+        auto snap = Json::parse(R"({"name":"crates","point":[1.24,0.27,0.26],"radius":0.1,"targets":["vertex","face"]})");
+        auto snapped = call("modeling_snap", snap);
+        check(snapped.getStr("kind") == "vertex" && snapped.getStr("node") == "c1" && snapped["position"][1].toDouble() == 0.25 &&
+                  snapped.getInt("revision") == 5,
+              "modeling_snap snaps to a crate corner");
+        auto place = Json::parse(R"({"name":"crates","node":"c3","onto":"c2","origin":[2,5,0],"direction":[0,-1,0]})");
+        check(ws.call("modeling_place", place).has("error"), "modeling_place needs the current revision");
+        place.set("expectedRevision", Json::number(int64_t(5)));
+        auto placed = call("modeling_place", place);
+        Json c3;
+        for (auto &n : placed["document"]["nodes"].items())
+            if (n.getStr("id") == "c3") c3 = n;
+        check(placed.getInt("revision") == 6 && c3["translation"][0].toDouble() == 2 && c3["translation"][1].toDouble() == 0.25,
+              "modeling_place stacks c3 on c2");
+        auto mirror = Json::parse(R"({"name":"crates","node":"c1","newId":"c1m","axis":"x","expectedRevision":6})");
+        auto mirrored = call("modeling_mirror", mirror);
+        check(mirrored.getInt("revision") == 7 && mirrored["document"]["nodes"].dump(-1).find("\"c1m\"") != std::string::npos,
+              "modeling_mirror adds the mirrored copy");
+        // Joints through MCP: add a hinge at a world pivot, pose it (saved), a clip, physics scene and range sweep.
+        auto chest = Json::parse(R"({"name":"chest","document":{"version":1,"parameters":{},"materials":[{"id":"default"}],"clips":[],"skins":[],)"
+                                 R"("graph":null,"nodes":[{"id":"base","translation":[0,0.25,0],"geometry":{"kind":"box","size":[1,0.5,0.6]}},)"
+                                 R"({"id":"lid","parent":"base","translation":[0,0.275,0],"geometry":{"kind":"box","size":[1,0.05,0.6]}}]}})");
+        check(call("modeling_create", chest).getInt("revision") == 1, "chest created");
+        auto hinged = call("modeling_joint_set", Json::parse(R"({"name":"chest","expectedRevision":1,"node":"lid",)"
+                                                             R"("joint":{"type":"hinge","axisWorld":[-1,0,0],"pivotWorld":[0,0.5,-0.3],"limits":[0,110]}})"));
+        check(hinged.getInt("revision") == 2, "modeling_joint_set saves the hinge");
+        auto joints = call("modeling_joints", Json::parse(R"({"name":"chest"})"));
+        check(joints["joints"].size() == 1 && std::abs(joints["joints"][0]["pivot"][1].toDouble() - 0.25) < 1e-5 &&
+                  std::abs(joints["joints"][0]["pivot"][2].toDouble() + 0.3) < 1e-5,
+              "world pivot converted into the parent's space");
+        auto preview = call("modeling_joint_pose", Json::parse(R"({"name":"chest","values":{"lid":200}})"));
+        check(std::abs(preview["joints"][0]["value"].toDouble() - 110) < 1e-4 && !preview.has("document"), "unsaved pose clamps");
+        auto posedSave = call("modeling_joint_pose", Json::parse(R"({"name":"chest","expectedRevision":2,"save":true,"values":{"lid":45}})"));
+        check(posedSave.getInt("revision") == 3, "saved pose is a revision");
+        auto clipped = call("modeling_joint_clip", Json::parse(R"({"name":"chest","expectedRevision":3,"clip":"Open","keys":{"lid":[[0,0],[1,90]]}})"));
+        check(clipped.getInt("revision") == 4 && clipped["document"]["clips"][0]["channels"][0]["path"].str() == "joint", "joint clip saved");
+        auto phys = call("modeling_joint_physics", Json::parse(R"({"name":"chest"})"));
+        check(phys["bodies"].size() == 2 && phys["joints"][0]["b"].str() == "chest.lid", "physics scene from joints");
+        auto sweep = call("modeling_joint_sweep", Json::parse(R"({"name":"chest","node":"lid","from":-30,"to":110,"samples":15})"));
+        check(std::abs(sweep["freeRange"][0].toDouble()) < 1e-4 && sweep.has("hitBelow"), "sweep finds the closing stop");
+        check(ws.call("modeling_joint_set", Json::parse(R"({"name":"chest","expectedRevision":1,"node":"lid","joint":null})")).has("error"),
+              "joint edit needs the current revision");
+        // Generators through MCP: catalogue, seeded variants with sizes, generate + save as versioned model source.
+        check(call("modeling_generators", Json::object())["kinds"].size() == 7, "generator catalogue");
+        auto variants = call("modeling_variants", Json::parse(R"({"kind":"rock","seed":3,"count":3,"parameters":{"resolution":16}})"));
+        check(variants["variants"].size() == 3 && variants["variants"][1]["summary"]["triangles"].integer() > 0 &&
+                  variants["variants"][0]["seed"].integer() == 3 && !variants["variants"][0].has("document"),
+              "variants report seeds and sizes");
+        auto yard = call("modeling_generate", Json::parse(R"({"kind":"fence","seed":2,"path":[[0,0],[4,0],[4,3]],"name":"yard"})"));
+        check(yard.getInt("revision") == 1 && yard["summary"]["size"][2].toDouble() > 2.9, "generate saves a new model along the path");
+        rejects([&] { call("modeling_generate", Json::parse(R"({"kind":"fence","seed":3,"name":"yard"})")); }, "replacing needs expectedRevision");
+        auto regenerated = call("modeling_generate", Json::parse(R"({"kind":"fence","seed":3,"name":"yard","expectedRevision":1})"));
+        check(regenerated.getInt("revision") == 2, "generate replaces through a revision");
+        rejects([&] { call("modeling_generate", Json::parse(R"({"kind":"castle"})")); }, "unknown generator");
+        // Sculpting through MCP: a preview stroke is one revision; undo removes it; stale revisions are refused.
+        auto ball = Json::parse(R"({"name":"ball","document":{"version":1,"parameters":{},"materials":[{"id":"default"}],"clips":[],"skins":[],)"
+                                R"("graph":null,"nodes":[{"id":"ball","geometry":{"kind":"sphere","radius":1,"segments":48,"rings":32}}]}})");
+        check(call("modeling_create", ball).getInt("revision") == 1, "sculpt model created");
+        auto stroke = Json::parse(R"({"name":"ball","expectedRevision":1,"brush":"pull","yaw":0,"pitch":0,"radiusView":0.15,)"
+                                  R"("strength":1,"symmetry":"x","points":[[0.45,0.5,1],[0.5,0.5,0.8],[0.55,0.5,1]]})");
+        auto sculpted = call("modeling_sculpt", stroke);
+        check(sculpted.getInt("revision") == 2 && sculpted.getStr("node") == "ball" && sculpted.getInt("used") == 3 &&
+                  sculpted["document"]["nodes"][0]["geometry"]["modifiers"][0]["strokes"].size() == 1,
+              "modeling_sculpt saves the stroke as a revision");
+        check(ws.call("modeling_sculpt", stroke).has("error"), "sculpt needs the current revision");
+        auto local = Json::parse(R"({"name":"ball","expectedRevision":2,"node":"ball","stroke":{"brush":"smooth","radius":0.3,)"
+                                 R"("points":[[0,0,1,0,0,1,1]]}})");
+        check(call("modeling_sculpt", local)["document"]["nodes"][0]["geometry"]["modifiers"][0]["strokes"].size() == 2,
+              "node-local stroke joins the sculpt modifier");
+        auto miss = Json::parse(R"({"name":"ball","expectedRevision":3,"brush":"pull","yaw":0,"pitch":0,"points":[[0.01,0.01]]})");
+        check(ws.call("modeling_sculpt", miss).has("error"), "a stroke that misses is refused");
+        auto undo = Json::parse(R"({"name":"ball","expectedRevision":3})");
+        check(call("modeling_undo", undo)["document"]["nodes"][0]["geometry"]["modifiers"][0]["strokes"].size() == 1,
+              "undo removes the last stroke");
         auto list = ws.toolList().dump(-1);
-        check(list.find("modeling_preview") != std::string::npos && list.find("animation_bake") != std::string::npos,
+        check(list.find("modeling_snap") != std::string::npos && list.find("modeling_place") != std::string::npos &&
+                  list.find("modeling_mirror") != std::string::npos && list.find("modeling_joint_sweep") != std::string::npos,
+              "M10 and joint tools are listed");
+        check(list.find("modeling_preview") != std::string::npos && list.find("animation_bake") != std::string::npos &&
+                  list.find("modeling_texture_bake") != std::string::npos &&
+                  list.find("modeling_variants") != std::string::npos,
               "headless MCP discovery");
         fs::remove_all(root);
         std::cout << checks << " modeling checks passed\n";

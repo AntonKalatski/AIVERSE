@@ -3,7 +3,7 @@
   "argv": [
     "python3",
     "-c",
-    "import subprocess; from pathlib import Path; binary=Path(\"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests\"); [subprocess.run([str(binary), name],check=True) for name in [\"attack_phase_fractional_time_is_conserved\",\"precise_windup\"]]"
+    "import subprocess; from pathlib import Path; binary=Path(\"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests\"); [subprocess.run([str(binary), name],check=True) for name in [\"attack_phase_fractional_time_is_conserved\",\"precise_windup\"]]"
   ],
   "exit_code": 0,
   "log": "docs/evidence/issues-attack-phases-current-20261127.log.txt",

@@ -44,6 +44,7 @@ public:
 
     // controlled: player slots whose commands this client issues (empty = spectator).
     // Installs a command sink on the sim: from now on sim.submit() goes to the network.
+    // Throws LockstepModeError in a float build (LockstepMode.h): lockstep needs the deterministic numeric mode.
     RollbackSession(Simulation& sim, SessionConfig cfg, std::vector<uint8_t> controlled, SendFrame sendFrame, SendChecksum sendChecksum);
     ~RollbackSession();
     RollbackSession(const RollbackSession&) = delete;
@@ -80,10 +81,20 @@ public:
     uint32_t resultTick() const { return resultTick_; }
     uint64_t resultHash() const { return resultHash_; }
     const SessionStats& stats() const { return stats_; }
+    // Checksums of states that can no longer change, in tick order, as sent to the server (match recording).
+    const std::vector<std::pair<uint32_t, uint64_t>>& confirmedChecksums() const { return confirmedChecksums_; }
     bool broken() const { return broken_; }    // internal invariant failed (should never happen)
+    // Match pause (MARKUP in multiplayer, Msg::MatchPause): the sim does not step past `tick`; every client
+    // stops at the same tick, so all of them show the same state. UINT32_MAX lifts the stop.
+    void setStopTick(uint32_t tick) { stopTick_ = tick; }
+    uint32_t stopTick() const { return stopTick_; }
+    // Stopped at the pause tick on confirmed state: nothing predicted is left to roll back.
+    bool atStop() const {
+        return stopTick_ != UINT32_MAX && sim_.tick() == stopTick_ && confirmedNext_ >= stopTick_ && rollbackTo_ == UINT32_MAX;
+    }
 
 private:
-    bool canStep() const { return sim_.tick() < confirmedNext_ + window_; }
+    bool canStep() const { return sim_.tick() < confirmedNext_ + window_ && sim_.tick() < stopTick_; }
     bool stepTick(bool resim);
     void rollback();
     uint32_t submitLocal(Command&& c);
@@ -100,11 +111,13 @@ private:
     std::map<uint32_t, std::vector<Command>> confirmed_; // confirmed but not yet simulated, or kept for rollback
     std::map<uint32_t, std::vector<Command>> applied_;   // what predicted ticks actually executed
     std::map<uint32_t, uint64_t> hashes_;                // checksum at tick K (state after K-1), not yet sent
+    std::vector<std::pair<uint32_t, uint64_t>> confirmedChecksums_;   // sent
     std::vector<SimSnapshot> ring_;
     std::vector<uint32_t> ringTick_;
     uint32_t confirmedNext_ = 0;
     uint32_t nextFrame_ = 0;                             // next frame tick to send
     uint32_t rollbackTo_ = UINT32_MAX;
+    uint32_t stopTick_ = UINT32_MAX;
     double acc_ = 0;
     uint32_t serverTick_ = 0, rtt_ = 0;
     uint64_t serverAt_ = 0;

@@ -3,6 +3,9 @@
 // the UI keeps submitting Commands as the local slot. Layout: engine/assets/ui/lobby.rml.
 #include "engine/net/NetLocalize.h"
 #include "engine/net/BattleJoin.h"
+#include "engine/net/lockstep/Desync.h"
+#include "engine/net/lockstep/MatchRecord.h"
+#include <filesystem>
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
@@ -13,6 +16,7 @@
 #include "engine/core/Hash.h"
 #include "engine/data/JsonCompose.h"
 #include "engine/game/Tiles.h"
+#include "engine/game/LiveRules.h"
 #include <RmlUi/Core/Input.h>
 
 namespace aiverse::client {
@@ -185,7 +189,19 @@ void GameClient::updateNet(double dt, bool& advanced) {
             if (chat_.size() > 50) chat_.erase(chat_.begin());
             if (netMatch_) notice(text);
             break;
-        case K::PlayerStatus: case K::Desync: case K::Reconnecting: case K::RatingChanged:
+        case K::Desync:
+            if (netMatch_) { notice(text); saveDesyncDiagnosis(uint32_t(e.value)); }
+            break;
+        case K::MatchPaused:
+            if (netMatch_) netPauseChanged(e.value != 0, text);
+            break;
+        case K::LivePatchApplied:   // another player's MARKUP edits ran here at the stop tick (Stage 50)
+            if (netMatch_ && sim_) {
+                game::copyRulesTuning(static_cast<GameCore&>(sim_->module()).rules(), rules_);   // display copy follows
+                notice(text);
+            }
+            break;
+        case K::PlayerStatus: case K::Reconnecting: case K::RatingChanged:
             if (netMatch_) notice(text);
             break;
         case K::MatchEnded:
@@ -209,10 +225,61 @@ void GameClient::updateNet(double dt, bool& advanced) {
         startNetMatch();
     }
     if (!netMatch_ || !sim_ || !net_ || !net_->session()) return;
+    sim_->setLiveEditHold(netLiveEditHold());   // Stage 50: only the pausing client authors live edits
     if (!net_->session()->confirmedResult())
         for (auto& b : bots_) b.update(*sim_);
     net_->advance(dt);   // instead of sim_->advance(): predicted ticks, rollbacks, confirmed input
     advanced = true;
+}
+
+// ---------------------------------------------------------- MARKUP pause in a network match
+
+bool GameClient::markupNetMatch() const {
+    return netMatch_ && net_ && net_->inMatch() && net_->session() && sim_ && !mapLoading_ && !city_ &&
+        net_->match().localSlot && (screen_ == Screen::Playing || screen_ == Screen::Paused);
+}
+bool GameClient::netLiveEditHold() const {
+    return markupNetMatch() && net_->pausedByMe() && net_->pauseReached() && !playback_;
+}
+// Accepted edits at the stop tick are the live commands this sim recorded there; the ones not sent yet go to the
+// server, which relays them to the other players and keeps them as the first input of that tick.
+void GameClient::commitNetLivePatch() {
+    if (!netMatch_ || !net_ || !sim_ || !net_->pausedByMe() || !net_->matchPause()) return;
+    const auto cmds = sim_->boundaryLiveCommands();
+    const size_t sent = net_->livePatchTick() == sim_->tick() ? net_->livePatchCommands() : 0;
+    if (sim_->tick() != net_->matchPause()->tick || cmds.size() <= sent) return;
+    if (!net_->commitLivePatch(std::vector<Command>(cmds.begin() + std::ptrdiff_t(sent), cmds.end())))
+        notice(tr("net.markup.patch_unsent"));
+}
+
+bool GameClient::markupCanControl() const { return hostCanControl() || markupNetMatch(); }
+bool GameClient::markupPaused() const {
+    if (!netMatch_) return hostPaused();
+    if (!markupNetMatch()) return false;
+    const auto& p = net_->matchPause();
+    // An orphaned pause (its client left) is nobody's: MARKUP takes it over before it draws.
+    return p && net_->pauseReached() && (!p->orphaned || net_->pausedByMe());
+}
+bool GameClient::setMarkupPaused(bool paused) {
+    if (!netMatch_) return setHostPaused(paused);
+    if (!markupNetMatch()) return false;
+    markupWantsNetPause_ = paused;
+    if (paused) net_->requestMarkupPause(true);          // or takes over an orphaned pause
+    else if (net_->pausedByMe()) { commitNetLivePatch(); net_->requestMarkupPause(false); }   // edits first, then resume
+    return true;
+}
+void GameClient::netPauseChanged(bool paused, const std::string& text) {
+    if (netPauseNotice_ < notices_.size()) notices_[netPauseNotice_].until = time_;   // replace the previous one
+    netPauseNotice_ = SIZE_MAX;
+    if (paused) {
+        notice(text, 1e9, "markup-pause");             // stays on screen until the match resumes
+        netPauseNotice_ = notices_.size() - 1;
+        // MARKUP was closed before the pause arrived: give the match back right away.
+        if (net_->pausedByMe() && !markupWantsNetPause_) net_->requestMarkupPause(false);
+    } else {
+        markupWantsNetPause_ = false;
+        notice(text);
+    }
 }
 
 // game.joinBattle: the game's matchmaker allocated a hosted battle and handed this player a sealed ticket
@@ -267,8 +334,57 @@ void GameClient::joinServer(const std::string& address, const std::string& queue
     chat_.clear();
 }
 
+// Rules and map exactly as a network match builds its simulation (startNetMatch and the desync diagnosis replay).
+bool GameClient::netMatchData(Json& rules, Json& map, std::string& mapText, std::string& error) {
+    const net::MatchStartMsg& m = net_->match();
+    if (!platform::readContentFile(m.map.file, mapText)) { error = "map missing: " + m.map.file; return false; }
+    map = Json::parse(mapText);
+    std::string terr; // 2D tile maps: same as offline, or the match desyncs from the server's replay
+    if (!applyTilesToMap(map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) { error = terr; return false; }
+    if (const net::MatchPayloadMsg* pl = net_->matchPayload()) net::applyBattlePayload(map, *pl);   // hosted: per-seat loadouts
+    rules = readComposedJson(manifest_.getStr("rules", "rules.json"), [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); });
+    if (!embedScripts(rules, map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) { error = terr; return false; }
+    return true;
+}
+
+// The server reported a desync at `tick`: keep this machine's confirmed recording and its state sections at that
+// tick (engine/net/lockstep), so the reports of two players name the part of the world that diverged
+// (aiverse_headless --desync-diff a.desync b.desync). Replays the match from the start once, on the desync only.
+void GameClient::saveDesyncDiagnosis(uint32_t tick) {
+    if (!net_ || !net_->session() || !sim_ || desyncSaved_) return;
+    desyncSaved_ = true;
+    const net::MatchStartMsg& m = net_->match();
+    net::lockstep::ReplaySource src{sim_->module().name(), manifest_.getStr("rules", "rules.json"), m.map.file, m.map.dataHash};
+    const Replay rep = net::lockstep::recordMatch(*sim_, *net_->session(), src, m.settings.checksumInterval);
+    auto make = [this](const Replay& r) {
+        Json rules, map; std::string mapText, err;
+        if (!netMatchData(rules, map, mapText, err)) throw std::runtime_error(err);
+        SimConfig cfg = net_->simConfig();
+        cfg.seed = r.seed; cfg.tickRate = r.tickRate; cfg.inputDelayTicks = r.inputDelay;
+        auto sim = std::make_unique<Simulation>(cfg, std::make_unique<GameCore>());
+        sim->setup(rules, map);
+        return sim;
+    };
+    net::lockstep::DesyncReport report;
+    std::string err;
+    const auto dir = std::filesystem::path(saveDir()) / "desync";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const std::string stem = "tick" + std::to_string(tick) + "-slot" + std::to_string(m.localSlot);
+    rep.save((dir / (stem + ".rpl")).string());
+    if (net::lockstep::captureDesyncFromReplay(rep, tick, make, report, 2, false, &err)) {
+        report.label = netName_ + " (slot " + std::to_string(m.localSlot) + ")";
+        report.save((dir / (stem + ".desync")).string());
+        std::fprintf(stderr, "[lockstep] desync at tick %u: report and replay saved in the game's desync folder\n", tick);
+    } else {
+        std::fprintf(stderr, "[lockstep] desync at tick %u: replay saved, report failed: %s\n", tick, err.c_str());
+    }
+    platform::syncUserData();
+}
+
 void GameClient::startNetMatch() {
     const net::MatchStartMsg& m = net_->match();
+    desyncSaved_ = false;
     std::string rulesText, mapText;
     if (!platform::readContentFile(manifest_.getStr("rules", "rules.json"), rulesText) || !platform::readContentFile(m.map.file, mapText)) {
         netError_ = tr("lobby.map_missing", Args().str("map", m.map.file));
@@ -280,14 +396,11 @@ void GameClient::startNetMatch() {
         selection_.clear();
         for (auto& g : groups_) g.clear();
         city_.reset(); sim_.reset(); // MatchStart already dropped the previous session
-        map = Json::parse(mapText);
-        mapCamera_ = map["camera"];   // per-map top-down framing (topDownConfigure)
-        std::string terr; // 2D tile maps: same as offline, or the match desyncs from the server's replay
-        if (!applyTilesToMap(map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) throw std::runtime_error(terr);
-        if (const net::MatchPayloadMsg* pl = net_->matchPayload()) net::applyBattlePayload(map, *pl);   // hosted: per-seat loadouts
+        Json rules;
+        std::string terr;
+        if (!netMatchData(rules, map, mapText, terr)) throw std::runtime_error(terr);   // the same data the desync replay uses
+        mapCamera_ = map["camera"];   // per-map top-down framing (directControlConfigure)
         sim_ = std::make_unique<Simulation>(net_->simConfig(), std::make_unique<GameCore>());
-        Json rules = readComposedJson(manifest_.getStr("rules", "rules.json"), [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); });
-        if (!embedScripts(rules, map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) throw std::runtime_error(terr);
         sim_->setup(rules, map);
         attachNoticeEvents(true);
         configurePrisma(map);
@@ -317,6 +430,7 @@ void GameClient::startNetMatch() {
     else view_->setWorld(gm && (*gm)["world"].isObject() ? *gm : Json());
     view_->buildTerrain(*dev_, mod().state(*sim_).grid);
     sceneFromSim(*sim_, *scene_, 0, spectator_ ? 0 : human_);
+    view_->applyEntityLooks(*scene_);
     fitCamera();
     buildMinimap(map);
     fxStartMatch();
@@ -337,6 +451,9 @@ void GameClient::leaveNetMatch() {
     bots_.clear();
     selection_.clear();
     netMatch_ = false;
+    markupWantsNetPause_ = false;
+    if (netPauseNotice_ < notices_.size()) notices_[netPauseNotice_].until = time_;
+    netPauseNotice_ = SIZE_MAX;
     spectator_ = prevSpectator_;
     human_ = 1;
     setScreen(net_ ? Screen::Lobby : Screen::Menu);

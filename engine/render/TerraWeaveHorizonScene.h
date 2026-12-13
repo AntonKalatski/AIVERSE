@@ -13,6 +13,8 @@
 #include "engine/world/TerraWeaveHorizonAdaptiveQuality.h"
 #include "engine/world/TerraWeaveHorizonArchive.h"
 #include "engine/render/Renderer3D.h"
+#include "engine/render/SunShadowRigidPose.h"
+#include "engine/render/TerraWeaveHorizonVsmCoverage.h"
 #include "engine/world/AsyncChunkStream.h"
 #include "engine/render/TerraWeaveForestAdapter.h"
 #include <atomic>
@@ -153,7 +155,7 @@ public:
                     const bool seasonalSource=surface &&
                         surface->phenology!=CanopyPhenology{};
                     const bool diskAllowed=archive && !dirtySource &&
-                        !seasonalSource &&
+                        !seasonalSource && (!surface||!surface->vegetationOwnership) &&
                         (!surface || archive->authoredContentHash!=0);
                     const uint64_t fingerprint=diskAllowed ?
                         horizonArchiveFingerprint(terrain_,biomes_,settings_,
@@ -242,6 +244,11 @@ public:
     // remains in place until a replacement is uploaded.
     void setSurfaceSources(std::shared_ptr<const HorizonSurfaceSources> source,
                            std::span<const RectCm> edited = {}) {
+        const auto nextOwnership=source?source->vegetationOwnership:nullptr;
+        const bool changedOwnership=nextOwnership!=vegetationOwnership_;
+        if(changedOwnership){vegetationOwnership_=nextOwnership;ownershipPublicationPending_=true;}
+        // Never patch an atlas baked under a different ownership partition.
+        if(ownershipPublicationPending_)edited={};
         auto generation=std::make_shared<SourceGeneration>();
         generation->revision=++sourceRevision_; // owner-thread only
         ++lumaPresentationRevision_;
@@ -300,6 +307,7 @@ public:
             "TerraWeave Horizon archive store must be set before update");
         archiveStore_=std::move(store);
     }
+    const std::shared_ptr<const VegetationOwnershipCatalog>& vegetationOwnership()const noexcept{return vegetationOwnership_;}
     const TerrainSettings& terrainSettings() const {return terrain_;}
     const BiomeSettings& biomeSettings() const {return biomes_;}
     const HorizonSettings& settings() const {return settings_;}
@@ -479,6 +487,7 @@ public:
         const world::Cell desired{
             static_cast<int32_t>(wantedX),0,static_cast<int32_t>(wantedZ)
         };
+        if(activeRevision_==sourceRevision_)ownershipPublicationPending_=false;
         requestedCell_=desired; // updated before cache, fast-return or worker paths
         // Source revisions invalidate cached geometry. Cached entries
         // can only be retired on the owning gfx::Device thread.
@@ -722,8 +731,178 @@ public:
             },[](world::Cell){});
     }
 
-    void submit(render::Renderer3D& renderer,ForestRenderOriginCm origin = {}) const {
+    // Resident-only proof: never interpret a camera-selected region as
+    // the complete authored world. A host must separately certify coverage
+    // and absence of duplicate near-forest casters.
+    uint64_t sunVsmCoverageSourceRevision()const noexcept{return sourceRevision_;}
+    // Spatial membership evidence from the actual current worker bake.
+    // Never infer membership from primitive AABBs or loaded region counts.
+    std::optional<std::vector<uint64_t>> sunVsmEvaluatedOwnershipGroups()const{
+        if(!vegetationOwnership_||!activeBake_||!activeCell_||!requestedCell_||
+           *activeCell_!=*requestedCell_||activeRevision_!=sourceRevision_||
+           sunVsmCrossfadeActive())return {};
+        return horizonVsmEvaluatedGroups(*vegetationOwnership_,*activeBake_,settings_);
+    }
+    bool sunVsmCrossfadeActive()const{
+        return transition_.model&&transitionRevision_==sourceRevision_&&
+            settings_.regionTransitionMs&&activeCell_&&transitionFraction()<1.f;
+    }
+    bool sunVsmResidentCasterBounds(ForestRenderOriginCm origin,
+            render::SunVsmWorldBounds& out) const {
+        if(!lumaForestCasterReady()||!activeBake_||!activeCell_||!requestedCell_||
+           *activeCell_!=*requestedCell_||origin.y!=0||
+           origin.x < -kWorldLimitCm||origin.x > kWorldLimitCm||
+           origin.z < -kWorldLimitCm||origin.z > kWorldLimitCm||
+           (transition_.model&&transitionRevision_==sourceRevision_&&
+            settings_.regionTransitionMs&&transitionFraction()<1.f))return false;
+        const auto macroWind=sampleForestWindField(
+            windField_.get(),lastObserver_.x,lastObserver_.z,wind_);
+        const bool gpuWind=macroWind.branchFlexPermille>0&&macroWind.maxLeanMilliDegrees>0&&
+            (macroWind.xCmPerSec||macroWind.zCmPerSec||
+             (exactSpatialWindField_&&windField_&&windFieldHasWind_));
+        if(gpuWind&&exactSpatialWindField_&&windField_&&
+           (activeWindOverlay_.appliedRevision!=windFieldRevision_||activeWindOverlay_.vertices.empty()))return false;
+        const auto& m=*model_;
+        const auto& mat=m.materials[1];
+        if((mat.shaderGraph&&mat.shaderGraph!=canopyWindGraph()&&
+            mat.shaderGraph!=horizonSpatialWindGraph()&&mat.shaderGraph!=horizonExactFieldWindGraph())||mat.shading!=render::ShadingModel::Unlit||
+           mat.alpha!=render::AlphaMode::Mask||mat.vertexColors||mat.transparent||
+           mat.baseTex!=0||mat.baseColor.w!=1.f||mat.alphaCutoff!=.5f||
+           m.batching.autoLod||m.geometryPoolPage||!m.clips.empty())return false;
+        const auto world=render::mat4::translate({
+            float(originXcm_-origin.x)*.01f,0.f,float(originZcm_-origin.z)*.01f});
+        render::SunVsmWorldBounds rigid;
+        if(!render::sunVsmRigidPoseBounds(m,world,m.bindWorld,rigid))return false;
+        render::SunVsmEnvelopeBuilder proof;
+        for(size_t n=0;n<m.nodes.size();++n){
+            const auto& node=m.nodes[n];
+            if(node.runtimeMutable)return false;
+            if(node.mesh<0)continue;
+            const auto& mesh=m.meshes[size_t(node.mesh)];
+            if(!mesh.lods.empty())return false;
+            for(const auto& p:mesh.primitives){
+                if(p.material==0)continue;
+                if(p.material!=1||!p.indexCount||p.indexCount%3||!p.vertexCount||
+                   !p.variantMaterial.empty()||
+                   !proof.append({p.boundsMin-render::float3{kCanopyGpuWindMaxOffsetMetres,kCanopyGpuWindMaxOffsetMetres,kCanopyGpuWindMaxOffsetMetres},
+                       p.boundsMax+render::float3{kCanopyGpuWindMaxOffsetMetres,kCanopyGpuWindMaxOffsetMetres,kCanopyGpuWindMaxOffsetMetres}},world*m.bindWorld[n]))return false;
+            }
+        }
+        return proof.finish(out);
+    }
+
+    // Explicit finite-host route. The caller must attest that representedId
+    // denotes precisely the entire active region's caster membership, and
+    // supply an immutable catalog for this source generation. Never infer
+    // group identity from a camera cell or from overlapping bounds.
+    struct SunVsmCoverageReceipt {
+        const TerraWeaveHorizonScene* owner=nullptr;
+        const render::Renderer3D* renderer=nullptr;
+        const gfx::Device* device=nullptr;
+        const render::Model* model=nullptr;
+        uint64_t fence=0,source=0,geometry=0,material=0,presentation=0;
+        ForestRenderOriginCm origin{};
+        render::SunVsmWorldBounds actual{};
+        std::vector<render::SunVsmWorldBounds> omitted;
+        bool crossfade=false;
+        bool automatic=false;
+        std::vector<uint64_t> represented;
+    };
+    bool prepareSunVsmCoverage(render::SunVsmEnvelopeBuilder& envelope,
+            const render::Renderer3D& renderer,const gfx::Device& device,
+            const HorizonVsmCoverage& catalog,uint64_t representedId,
+            ForestRenderOriginCm origin,SunVsmCoverageReceipt& receipt)const{
+        receipt={};
+        const std::array<int64_t,3> rebase{origin.x,origin.y,origin.z};
+        render::SunVsmWorldBounds actual;
+        if(!device.gpuSubmissionFence()||!renderer.modelPacketDeviceMatches(device))return envelope.reject();
+        // Both fading forest draws explicitly disable casting in the ordinary
+        // path. Mark ALL Horizon groups unavailable during the transition;
+        // never publish a false empty or double-caster page.
+        if(sunVsmCrossfadeActive()){
+            if(!model_||origin.y!=0)return envelope.reject();
+            std::vector<render::SunVsmWorldBounds> omitted;
+            if(!catalog.plan(sourceRevision_,rebase,std::span<const uint64_t>{},envelope,omitted))return false;
+            receipt={this,&renderer,&device,model_.get(),device.gpuSubmissionFence(),
+                sourceRevision_,model_->geometryRevision,model_->materialRevision,
+                lumaPresentationRevision_,origin,{},std::move(omitted),true,false,{}};
+            return true;
+        }
+        if(!sunVsmResidentCasterBounds(origin,actual)||
+           !catalog.containsResident(representedId,rebase,actual))return envelope.reject();
+        std::vector<render::SunVsmWorldBounds> omitted;
+        const std::array<uint64_t,1> represented{representedId};
+        if(!catalog.plan(sourceRevision_,rebase,represented,envelope,omitted))
+            return false;
+        receipt={this,&renderer,&device,model_.get(),device.gpuSubmissionFence(),
+            sourceRevision_,model_->geometryRevision,model_->materialRevision,
+            lumaPresentationRevision_,origin,actual,std::move(omitted),false,false,{}};
+        return true;
+    }
+    // The WorldScene supplies potential bounds from its coherent immutable
+    // landscape. Capture the ordinary whole model once, including partial
+    // groups; exclusions conservatively mask pages intersecting any omitted
+    // group. No per-group GPU mesh split or inference from a model AABB.
+    bool prepareSunVsmOwnershipCoverage(render::SunVsmEnvelopeBuilder& envelope,
+            const render::Renderer3D& renderer,const gfx::Device& device,
+            HorizonVsmCoverage catalog,ForestRenderOriginCm origin,
+            SunVsmCoverageReceipt& receipt)const{
+        receipt={};
+        if(!vegetationOwnership_||!catalog.matchesOwnership(*vegetationOwnership_)||
+           catalog.sourceRevision!=sourceRevision_||!device.gpuSubmissionFence()||
+           !renderer.modelPacketDeviceMatches(device)||!model_||
+           activeRevision_!=sourceRevision_||origin.y!=0)return envelope.reject();
+        const bool fading=sunVsmCrossfadeActive();
+        auto represented=fading?std::optional<std::vector<uint64_t>>(std::vector<uint64_t>{}):
+            sunVsmEvaluatedOwnershipGroups();
+        if(!represented)return envelope.reject();
+        render::SunVsmWorldBounds actual;
+        if(!fading&&(!sunVsmResidentCasterBounds(origin,actual)||!envelope.append(actual)))
+            return envelope.reject();
+        catalog.complete=catalog.disjointNearForest=true;
+        const std::array<int64_t,3> rebase{origin.x,origin.y,origin.z};
+        std::vector<render::SunVsmWorldBounds> omitted;
+        if(!catalog.plan(sourceRevision_,rebase,*represented,envelope,omitted))return false;
+        receipt={this,&renderer,&device,model_.get(),device.gpuSubmissionFence(),
+            sourceRevision_,model_->geometryRevision,model_->materialRevision,
+            lumaPresentationRevision_,origin,actual,std::move(omitted),fading,true,std::move(*represented)};
+        return true;
+    }
+    bool submitSunVsmCovered(render::Renderer3D& renderer,const gfx::Device& device,
+            ForestRenderOriginCm origin,SunVsmCoverageReceipt& receipt)const{
+        auto prepared=std::exchange(receipt,SunVsmCoverageReceipt{});
+        if(!renderer.wantsSunVsmCasterSources()){
+            submit(renderer,origin);return false;
+        }
+        render::SunVsmWorldBounds actual;
+        bool ok=prepared.owner==this&&prepared.renderer==&renderer&&
+            prepared.device==&device&&renderer.modelPacketDeviceMatches(device)&&
+            prepared.fence&&prepared.fence==device.gpuSubmissionFence()&&
+            prepared.origin.x==origin.x&&prepared.origin.y==origin.y&&prepared.origin.z==origin.z&&
+            model_&&prepared.model==model_.get()&&prepared.source==sourceRevision_&&
+            prepared.geometry==model_->geometryRevision&&prepared.material==model_->materialRevision&&
+            prepared.presentation==lumaPresentationRevision_&&
+            (prepared.crossfade?sunVsmCrossfadeActive():
+                (sunVsmResidentCasterBounds(origin,actual)&&
+                 render::sunVsmSamePoint(actual.lo,prepared.actual.lo)&&
+                 render::sunVsmSamePoint(actual.hi,prepared.actual.hi)));
+        if(ok&&prepared.automatic&&!prepared.crossfade){
+            const auto current=sunVsmEvaluatedOwnershipGroups();
+            ok=current&&*current==prepared.represented;
+        }
+        if(ok)for(const auto& box:prepared.omitted)
+            if(!renderer.excludeSunVsmCasterSource(box.lo,box.hi)){ok=false;break;}
+        if(!ok)renderer.rejectSunVsmCasterSource();
+        submit(renderer,origin,ok&&!prepared.crossfade);
+        return ok;
+    }
+
+    void submit(render::Renderer3D& renderer,ForestRenderOriginCm origin = {},bool certifiedCanopy=false) const {
         if(!model_)return;
+        // Do not display old forest cards after ownership moves to Forest.
+        // A pending partition replacement also suppresses the old terrain
+        // proxy until the coherent model is published.
+        if(ownershipPublicationPending_&&activeRevision_!=sourceRevision_)return;
         // Prevent a stale proxy drawing after a long camera teleport while
         // the worker prepares the next region. Keep small relocations visible
         // because the same 12km proxy still safely covers that observer.
@@ -817,6 +996,27 @@ public:
             if(materialFilter<0)
                 draw.persistentId=detail::hash2(xCm,zCm,
                     0x5445525241484c4fULL)|1u;
+            if(certifiedCanopy&&gpuWind&&materialFilter<0&&!blending){
+                // Only the canonical canopy graph is admitted. Ground
+                // remains noncasting and the ordinary draw is unchanged.
+                render::SunVsmEnvelopeBuilder local;
+                render::SunVsmWorldBounds bounds;
+                const render::float3 margin{kCanopyGpuWindMaxOffsetMetres,kCanopyGpuWindMaxOffsetMetres,kCanopyGpuWindMaxOffsetMetres};
+                const auto& graph=model->materials[1].shaderGraph;
+                bool valid=(graph==canopyWindGraph()||graph==horizonSpatialWindGraph()||
+                    (graph==horizonExactFieldWindGraph()&&exactReady))&&
+                    model->nodes.size()==1&&model->meshes.size()==1;
+                if(valid)for(const auto& p:model->meshes[0].primitives)
+                    if(p.material==1&&!local.append({p.boundsMin-margin,p.boundsMax+margin}))valid=false;
+                if(valid&&local.finish(bounds)){
+                    draw.flags&=~uint32_t(render::kDrawStatic);
+                    draw.sunVsmImpostorCaster=true;
+                    draw.sunVsmSourceGeneration=sourceRevision_;
+                    draw.sunVsmAnimationRevision=lumaPresentationRevision_;
+                    draw.sunVsmAnimationBoundsMin=bounds.lo;
+                    draw.sunVsmAnimationBoundsMax=bounds.hi;
+                }else renderer.rejectSunVsmCasterSource();
+            }
             renderer.drawModel(draw);
         };
         if(transition_.model && transitionRevision_==sourceRevision_ &&
@@ -1181,6 +1381,8 @@ private:
     // Worker snapshots still use acquire/release atomic shared_ptr free functions.
     std::shared_ptr<const SourceGeneration> sources_{};
     uint64_t sourceRevision_=0; // update thread only
+    std::shared_ptr<const VegetationOwnershipCatalog> vegetationOwnership_;
+    bool ownershipPublicationPending_=false;
     mutable std::mutex cacheMutex_;
     std::map<world::Cell,CacheEntry> cache_;
     uint64_t cacheTick_=0; // protected by cacheMutex_

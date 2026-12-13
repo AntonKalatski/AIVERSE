@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from museum_metahumans import gltf_json, fetch_maps, bake_package, install_tooling, tooling_ready, merge_outfit  # noqa: E402
 
 WEAPON_FILES = ("fps_pistol_animations.glb", "t77_handgun.glb", "akm.glb")
-# Pinned content of museum-metahumans.zip (decoded packages from KINGSTON material-showcase/metahumans,
+# Pinned content of museum-metahumans.zip (decoded packages from $BUILD_VOLUME material-showcase/metahumans,
 # 2026-11-29): a zip rebuilt anywhere from the same files passes; any other content stops the run.
 PINNED = {"museum-metahumans": {
     "ada/model.glb": "b5027654582a42b275dc18937441b6ace715e7ad2bee3096faa5a4128a609ff4",

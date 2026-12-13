@@ -1,4 +1,4 @@
-// Forward renderer for RTS scenes: lit meshes with real-time sun shadows, plus immediate-mode
+// Forward renderer for unit scenes: lit meshes with real-time sun shadows, plus immediate-mode
 // colored lines/triangles for overlays (selection, roads, fog). Built only on the RHI, so it runs on
 // every backend unchanged.
 //
@@ -6,6 +6,8 @@
 //         the main pass is left open so the caller can draw UI, then calls device.endPass()]
 #pragma once
 #include "Geometry.h"
+#include "SunShadowAudience.h"
+#include "SunVsmResidentRasterPolicy.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -22,6 +24,7 @@
 #include "../gfx/Gfx.h"
 #include "../gfx/VirtualTextureFeedbackPass.h"
 #include "Lights.h"
+#include "QualityGovernor.h"
 #include "PlanarMirror.h"
 #include "ReflectionProbes.h"
 #include "Math3D.h"
@@ -47,7 +50,7 @@
 #include "MacroScreenDemand.h"
 #include "MacroAnalytic.h"
 #include "MacroSelectedCommands.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupOpaqueCapture.h"
 #include "engine/markup/MarkupReactiveCoverage.h"
 #endif
@@ -75,10 +78,25 @@
 #include <array>
 #include <unordered_map>
 
+namespace aiverse::game { class TerrainRenderer; class GameGroundFx; class GameOverlays; class GamePaintLayers; }
+namespace aiverse::roads { class RoadView; }
 namespace aiverse::render {
 namespace macro { struct TileReplayContext; struct TileModelUniforms; struct SurfaceRayShaderSource; class SurfaceRaySourceCache; }
 namespace rt { struct RtDrawObject; class RtSceneTables; }
 class Renderer3D;
+class SunShadowReceiverFeedback;
+struct SunVsmSecondaryDemand;
+struct SunVsmWorldBounds;
+class VirtualShadowLightRegistry;
+class LocalShadowReceiverFeedback;
+class LocalVsmCasterPages;
+class LumaWeaveRegistry;
+struct LumaGpuInputPacket;
+struct LumaVsmGpuPacket;
+class SunVsmCasterPages;
+class SunVsmPagePublication;
+class SunVsmCasterRoster;
+struct SunVsmCasterDraw;
 namespace hybrid { struct HybridAoGeometrySnapshot; struct HybridAoGpuGeometrySnapshot;
     struct HybridAoAutomaticCaptureSettings; struct HybridAoAutomaticCaptureStats; class HybridAoRendererCapture; }
 struct RtFrameResources;                // RtReflections.h (RT reflections, stage 4)
@@ -91,6 +109,8 @@ namespace strata {
     struct GpuSceneInstance;
     struct GpuSelectionSubmission;
     struct GpuPassConfig;
+    class PortableSource;
+    class ResidentViewPacket;
 }
 
 class GiMainGpuBridge;
@@ -262,6 +282,13 @@ public:
     virtual void receiverBounds(std::vector<std::pair<float3, float3>>& boxes) const { boxes.clear(); }
     // Independent lighting owners must not silently add the same local light twice.
     virtual bool supportsLegacyLocalSurfaceLighting()const{return false;}
+    // Legacy direct ownership is independent of sun visibility. A wrapper
+    // owning local direct light can refuse the legacy virtual receiver even
+    // before negotiating this frame's auxiliary targets.
+    virtual bool allowsLegacyLocalVsmDirect()const{return true;}
+    // Only a certified material-only auxiliary producer can coexist with
+    // the primary directional virtual colour pass.
+    virtual bool allowsSunVsmMaterialReceivers()const{return false;}
     // Independent of last frame's negotiated receiver targets. A strict
     // provider certifies the current explicit scene and occluder revision.
     virtual CheckedSurfaceReceiverPlan planCheckedSurfaceReceivers(uint64_t)const{return {};}
@@ -288,6 +315,8 @@ public:
     // Zero disables. Called outside passes before mirrors/transparency/UI.
     // Outside GPU passes, after scene staging and before RT/MRT admission.
     virtual void prepareOpaqueAoGeometry(Renderer3D&) {}
+    // Current-frame opt-in local shadow sidecar handoff outside encoders.
+    virtual void acceptLocalVsmShadowPacket(Renderer3D&) {}
     virtual uint64_t opaqueIndirectDiffuseTargetBudget() const { return 0; }
     virtual hybrid::HybridAoReflectionReplayRequest opaqueAoReflectionReplayRequest() const {return {};}
     virtual void acceptOpaqueAoReplayReference(gfx::TextureHandle) {}
@@ -500,11 +529,52 @@ struct ModelDraw {
     // Stable per-instance identity ONLY for certified CPU STRATA receiver replay.
     // Does not enable ordinary motion, static packet or persistent GPU scene caches.
     uint64_t macroReceiverPersistentId = 0;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Explicit ECS identity for debug ownership; never infer from cache/attachment IDs.
     std::optional<std::uint64_t> markupEntity{};
     std::optional<std::uint32_t> markupAuthoredToken{};
 #endif
+    // VSM-only static/dynamic classification; does not opt ordinary
+    // rendering into a static cache, batching path or different LOD.
+    bool sunVsmStaticCaster=false;
+    // Optional distinct immutable publication identity, for owners that
+    // replace Models and may recycle their GPU handle IDs/revision values.
+    // Advance on every new actual source generation, never on a camera pan.
+    uint64_t sunVsmSourceGeneration=0;
+    // Explicit VSM-only certificate for the actual dedicated predeformed
+    // vertexOverride stream. Advance revision on every content change,
+    // including recycled buffers; keep bytes stable through GPU submission.
+    // Bound is a conservative maximum absolute displacement on EACH local
+    // axis from original primitive bounds, not a world-space radius.
+    // Zero revision disables admission; zero displacement is permitted.
+    uint64_t sunVsmVertexStreamRevision=0;
+    float sunVsmVertexStreamLocalOffset=0;
+    // Explicit certificate for GPU palette skinning, baked clips, morph deltas and WindRig.
+    // Bounds cover all final deformed positions BEFORE the shader's instance
+    // transform (model space for skinning, node-local for morph-only and wind).
+    // Host owns conservative bounds and advances revision on animation
+    // texture content changes/republication; exact pose values are compared.
+    // WindRig may also certify hostSelectedRigidLod with the same exact
+    // authored mesh selected in all passes, and bounds for THAT tier.
+    // Zero disables the certificate. No static or pooled source admission.
+    // With vertexOverride, both revisions certify morph-then-palette skinning.
+    // Animation bounds cover final model-space skin positions; nodeWorld must
+    // remain the same immutable current pose until synchronous capture.
+    // Unskinned primitives in a mixed model retain the stream local offset.
+    uint64_t sunVsmAnimationRevision=0;
+    float3 sunVsmAnimationBoundsMin{},sunVsmAnimationBoundsMax{};
+    // Explicit owner-issued finite alpha impostor certificate, including
+    // exact current camera-facing world/UV and optional canonical canopy.
+    bool sunVsmImpostorCaster=false;
+    // Optional strict same-submission owner provenance. Neither field is a
+    // content revision or part of the persistent VSM page cache key.
+    uint64_t sunVsmVertexStreamFrame=0,sunVsmVertexStreamFence=0;
+    uint64_t sunVsmVertexStreamGeometryRevision=0;
+    // Immutable exact pose used to certify owner-issued skin bounds.
+    std::shared_ptr<const std::vector<mat4>> sunVsmVertexStreamSkinPose;
+    // Capture-only provenance: GeometryScene already enumerated the original
+    // caster separately from this colour packet. Never a source certificate.
+    bool cameraSceneGeometryPacket=false;
 };
 
 enum DrawFlags : uint32_t {
@@ -524,7 +594,7 @@ enum DrawFlags : uint32_t {
     // the light baker captures (Renderer3D::setModelCapture). Dynamic objects get light probes instead.
     kDrawStatic = 32,
     kDrawKeepShadow = 64, // preserve opaque shadow casting while the camera image fades
-    kDrawWaterSurface = 256, // opt-in NEREID water shader at arbitrary world Y; not a genre flag
+    kDrawWaterSurface = 256, // opt-in NEREID water shader at arbitrary world Y; not a game flag
     kDrawNereidCascade = 512, // opt-in vertically flowing water; never a planar reflection source
     // Ray tracing source class Foliage (grass, flowers, dense small plants): traced only with
     // Renderer3D::setRayTracingFoliage(true). No effect on rasterization.
@@ -532,6 +602,7 @@ enum DrawFlags : uint32_t {
 };
 
 struct ModelRenderStats {
+    SunVsmResidentRasterStats sunVsmResidentRaster{};
     uint64_t rigidHeroTriangles = 0, rigidHeroDenials = 0;
     uint64_t nodes = 0, culledNodes = 0, lodNodes[4] = {};
     // Main-camera source nodes only; excludes shadow/reflection repetitions.
@@ -699,18 +770,22 @@ public:
     uint64_t programRetirementOrphanBatches() const noexcept {
         return programRetirement_?programRetirement_->orphanBatches():0;
     }
-    // Optional fixed scene bounds for interior/model viewers; clear to use RTS ground fitting.
+    // Optional fixed scene bounds for interior/model viewers; clear to use unit ground fitting.
     void setShadowBounds(float3 lo, float3 hi) { shadowBoundsMin_=lo; shadowBoundsMax_=hi; hasShadowBounds_=true; }
     void clearShadowBounds() { hasShadowBounds_=false; }
     // Optional small-world directional-shadow projection. Defaults retain
     // the historic large-world margin and receiver bias. No shader ABI change.
-    bool setShadowPrecision(float lateralMetres,float nearMetres,float farMetres,float biasTexels) {
+    // maxFilterTexels > 0 caps the sun PCF/PCSS radius (search and filter) at that many map texels.
+    // A centimetre-scale local map has sub-millimetre texels: the world-unit shadowSoftness then
+    // spans hundreds of texels, and its fixed tap disk prints offset copies of each blade shadow
+    // (blocky chevrons and dark wedges). 0 keeps the world-unit radius.
+    bool setShadowPrecision(float lateralMetres,float nearMetres,float farMetres,float biasTexels,float maxFilterTexels=0.f) {
         if(!std::isfinite(lateralMetres)||!std::isfinite(nearMetres)||!std::isfinite(farMetres)||
-           !std::isfinite(biasTexels)||lateralMetres<.01f||lateralMetres>100.f||
+           !std::isfinite(biasTexels)||!std::isfinite(maxFilterTexels)||lateralMetres<.01f||lateralMetres>100.f||
            nearMetres<.01f||nearMetres>100.f||farMetres<.01f||farMetres>100.f||
-           biasTexels<.1f||biasTexels>4.f)return false;
+           biasTexels<.1f||biasTexels>4.f||(maxFilterTexels!=0.f&&(maxFilterTexels<1.5f||maxFilterTexels>64.f)))return false;
         shadowLateralPadding_=lateralMetres;shadowNearPadding_=nearMetres;
-        shadowFarPadding_=farMetres;shadowNormalBiasTexels_=biasTexels;return true;
+        shadowFarPadding_=farMetres;shadowNormalBiasTexels_=biasTexels;shadowMaxFilterTexels_=maxFilterTexels;return true;
     }
     float shadowWorldTexelMetres()const noexcept{return shadowTexelWorld_;}
     // Scoped capture override: one shared light frustum for every face of a
@@ -718,6 +793,146 @@ public:
     struct ShadowBoundsState { bool set=false; float3 lo{}, hi{}; };
     ShadowBoundsState shadowBoundsState() const { return {hasShadowBounds_, shadowBoundsMin_, shadowBoundsMax_}; }
     void restoreShadowBounds(const ShadowBoundsState& s) { shadowBoundsMin_=s.lo; shadowBoundsMax_=s.hi; hasShadowBounds_=s.set; }
+    // Opt-in diagnostic reference only. Request after beginScene, for a
+    // primary view with explicit scene shadow bounds and resolved PRISMA depth.
+    // The host's nonzero epoch distinguishes scene replacement. Does not
+    // activate virtual shading, allocate a depth atlas or certify casters.
+    void requestSunVsmReceiverFeedback(uint64_t worldEpoch) { sunVsmFeedbackEpoch_=worldEpoch; }
+    // Set before opening a VSM request; the current reference route only
+    // admits unrestricted audiences. Feedback and pages remain per view.
+    bool setSunVsmAudience(const SunVsmAudience&);
+    const SunVsmAudience& sunVsmAudience()const noexcept{return sunVsmAudience_;}
+    // Publish only an admitted primary binding. The host token identifies
+    // its exact immutable presentation/source cohort, not a camera counter.
+    std::weak_ptr<const SunVsmPagePublication> publishSunVsmForViews(uint64_t ownerPublication);
+    // Caller certifies that the consumer submits the very same complete
+    // caster cohort (including omitted regions). Receiver-only, no writes.
+    bool requestBorrowedSunVsmLighting(std::weak_ptr<const SunVsmPagePublication>,
+        const SunVsmAudience&,uint64_t ownerPublication,uint64_t worldEpoch);
+    // Same renderer/fence only. Host certifies complete replay submission;
+    // renderer independently captures and compares exact caster identities.
+    bool requestCheckedBorrowedSunVsmLighting(std::weak_ptr<const SunVsmPagePublication>,
+        const SunVsmAudience&,uint64_t ownerPublication,uint64_t worldEpoch,uint64_t alphaEpoch=0);
+    // Optional bounded, immutable copy of host-collected secondary demand.
+    // Set after primary caster request and before submitting geometry.
+    bool setSunVsmSecondaryDemand(const SunVsmSecondaryDemand&);
+    // Independent, receiver-only producer owned by the camera host. Does
+    // not certify casters, borrow pages or alter the primary feedback owner.
+    bool requestSecondarySunVsmFeedback(std::shared_ptr<SunShadowReceiverFeedback>,
+        const SunVsmAudience&,const SunVsmWorldBounds&,uint64_t worldEpoch);
+    const SunShadowReceiverFeedback* sunVsmReceiverFeedback() const { return sunVsmReceiverFeedback_.get(); }
+    // Explicit primary-view local VSM discovery. Actual submitted opt-in
+    // lights are registered automatically at render; conventional lighting
+    // is unchanged until the local depth/receiver consumer is admitted.
+    void requestLocalVsmReceiverFeedback(uint64_t worldEpoch,size_t faceBudget=16){
+        localVsmFeedbackEpoch_=worldEpoch;localVsmFaceBudget_=std::min(faceBudget,size_t(16));
+    }
+    const VirtualShadowLightRegistry* localVsmLightRegistry()const{return localVsmRegistry_.get();}
+    const LocalShadowReceiverFeedback* localVsmReceiverFeedback()const{return localVsmFeedback_.get();}
+    // Opt in before scene draws. If directional VSM is also desired, request
+    // it first with the same world/alpha epoch and total page-job budget.
+    // Configure before either caster owner is created. Includes capacity
+    // reserved for both directional domains, even if split is inactive.
+    bool configureVirtualShadowPagePools(int totalPages,int directionalPerDomain,int localPages);
+    bool requestLocalVsmCasterPages(uint64_t worldEpoch,uint64_t alphaEpoch=0,
+        size_t faceBudget=16,int totalPageJobs=kSunVsmMaxPageJobs);
+    // Explicit alternative full 3D direct-light route for opaque Mesh
+    // and qualified ordinary rigid PBR ModelDraw receivers. At most eight submitted lights; other materials keep the
+    // ordinary light map. Requires active post depth feedback. Request sun
+    // lighting first for the combined route (32 fragment texture slots).
+    bool requestLocalVsmSurfaceLighting(uint64_t worldEpoch,uint64_t alphaEpoch=0,
+        size_t faceBudget=16,int totalPageJobs=kSunVsmMaxPageJobs);
+    struct LocalVsmSurfaceStats{
+        bool requested=false,admitted=false;
+        uint64_t bindingFence=0,meshDraws=0,pipelineFallbacks=0;
+        uint64_t modelDraws=0,combinedMeshDraws=0,combinedModelDraws=0;
+        uint64_t dynamicGiModelDraws=0,environmentModelDraws=0,predeformedModelDraws=0,animatedModelDraws=0,bakedModelDraws=0,animatedMaskModelDraws=0,windModelDraws=0;
+        uint64_t animatedInstancedDraws=0,animatedInstanceMembers=0;
+        size_t lights=0,mapLights=0;
+    };
+    const LocalVsmSurfaceStats& localVsmSurfaceStats()const{return localVsmSurfaceStats_;}
+    // geometryRevision is an explicit host certificate that raster and
+    // Luma fallback geometry represent the same complete caster domain.
+    // Zero retains diagnostic raster only, never publishes a GPU sidecar.
+    bool requestLocalVsmLumaCasterPages(const LumaWeaveRegistry& sources,
+        uint64_t worldEpoch,uint64_t alphaEpoch=0,size_t faceBudget=16,
+        int totalPageJobs=kSunVsmMaxPageJobs,uint64_t geometryRevision=0);
+    bool buildLumaVsmGpuPacket(const LumaGpuInputPacket& sources,uint64_t geometryRevision,
+        LumaVsmGpuPacket& out)const;
+    const LocalVsmCasterPages* localVsmCasterPages()const{return localVsmCasterPages_.get();}
+    // Diagnostic finite-world caster route. Call BEFORE drawModel/drawMesh,
+    // after beginScene and setting explicit complete world shadow bounds.
+    // The host certifies every relevant offscreen caster is submitted and
+    // immutable mesh contents remain unchanged within this world epoch;
+    // advance the epoch on resource replacement or untracked in-place writes.
+    // Model geometry revisions must follow Model::markGeometryChanged().
+    // Unadmitted caster domains refuse the entire VSM view.
+    // Nonzero certifiedAlphaEpoch additionally certifies the current contents,
+    // lifetime and sampler state of every submitted alpha-mask texture (including
+    // R8 coverage); advance it on in-place writes or untracked sampler changes.
+    // Zero retains the original whole-view refusal for masked casters.
+    // splitStaticDynamic opts into two equal persistent depth pools; all
+    // required texels must be resident in both. Default stays combined.
+    // pageJobs is the total per-view cap across both pools (0..32). Zero
+    // processes invalidation and pending completion but schedules no jobs.
+    // Optional view-local complete envelope, independent of conventional
+    // shadow fitting. Set after beginScene and before requesting VSM.
+    // While collecting, an exact repeat is accepted without changing the
+    // existing certificate, allowing a second shadow owner to join.
+    bool setSunVsmSourceBounds(float3 lo,float3 hi);
+    bool requestSunVsmCasterPages(uint64_t certifiedWorldEpoch,uint64_t certifiedAlphaEpoch=0,
+                                  bool splitStaticDynamic=false,int pageJobs=kSunVsmMaxPageJobs);
+    const SunVsmCasterPages* sunVsmCasterPages()const{return sunVsmCasterPages_.get();}
+    // Presentation owners must refuse an active certificate when an
+    // upstream source cannot be enumerated. Does not change normal draws.
+    bool wantsSunVsmCasterSources()const noexcept{return sunVsmCasterCollecting_;}
+    void rejectSunVsmCasterSource() noexcept;
+    // Late dynamic presentation owners must fit the already certified
+    // finite envelope; this query never changes the frame projection.
+    bool sunVsmContainsSourceBounds(float3 lo,float3 hi)const noexcept;
+    // Explicit current-frame native terrain record; does not certify all chunks
+    // or admit custom colour callbacks. Missing coverage must still refuse.
+    bool addSunVsmTerrainCasterSource(const SunVsmCasterDraw& record);
+    // Explicit per-view experiment; set before terrain preflight/draw.
+    // Requires a full resident unmorphed base cohort, otherwise no VSM proof.
+    bool setSunVsmFixedTerrainBase(bool enabled);
+    bool sunVsmFixedTerrainBase()const noexcept{return sunVsmFixedTerrainBase_;}
+    bool sunVsmCheckedBorrowing()const noexcept{return sunVsmBorrowRequested_&&sunVsmBorrowChecked_;}
+    // Explicit unavailable-source coverage, NOT a residency inference.
+    // Call after requesting VSM, for every omitted source in the complete
+    // authored domain. Bounds must cover its possible shadow geometry;
+    // the stable source envelope must include them. Every intersecting
+    // light-plane page falls back, at all levels and in both depth domains.
+    // If any omitted source has unknown bounds, reject the entire view.
+    bool excludeSunVsmCasterSource(float3 lo,float3 hi);
+    // Experimental colour consumer. Same COMPLETE finite-world source
+    // certificate as requestSunVsmCasterPages; call before any submissions.
+    // Requires explicit direct CPU draw policy (GPU-authored/MDI off) and
+    // an ordinary resolved single-sample primary scene pass. Default off.
+    bool requestSunVsmLighting(uint64_t certifiedWorldEpoch,uint64_t certifiedAlphaEpoch=0,
+                               bool splitStaticDynamic=false,int pageJobs=kSunVsmMaxPageJobs);
+    struct SunVsmLightingStats {
+        bool requested=false,admitted=false;
+        uint64_t bindingFence=0;
+        uint64_t meshDraws=0,modelDraws=0;
+        uint64_t terrainDraws=0,conventionalTerrainDraws=0;
+        uint64_t waterDraws=0,conventionalWaterDraws=0;
+        uint64_t conventionalMeshDraws=0,conventionalModelDraws=0;
+        uint64_t pipelineFallbacks=0,predeformedModelDraws=0,animatedModelDraws=0,bakedModelDraws=0,animatedMaskModelDraws=0,windModelDraws=0;
+        uint64_t animatedInstancedDraws=0,animatedInstanceMembers=0;
+        bool borrowedPages=false,secondaryFeedbackPreservedPrimary=false;
+        bool borrowCohortChecked=false,borrowCohortMatched=false;
+        uint8_t borrowCohortResult=1; // SunVsmCohortComparison::Unavailable
+        size_t borrowCohortRecords=0,borrowCohortExclusions=0,borrowCohortCpuBytes=0;
+        double borrowCohortCompareUs=0;
+        size_t secondaryDemandViews=0,secondaryDemandRejected=0,secondaryDemandOutside=0;
+        size_t secondaryDemandDuplicates=0,secondaryDemandOmitted=0;
+        uint64_t residentStrataModelDraws=0; // actual exact indexed VSM receiver draws
+        // Separate approximate directional experiment; never counted as
+        // exact parity. Conventional includes refused/disabled VSM.
+        uint64_t coarseResidentVirtualDraws=0,coarseResidentConventionalDraws=0;
+    };
+    const SunVsmLightingStats& sunVsmLightingStats()const{return sunVsmLightingStats_;}
     void setShadowQuality(ShadowQuality q);
     // Desktop/benchmark override of the High-tier map size (2048 default). Low/Medium keep their sizes.
     int shadowMapSize() const { return shadowSize_; }
@@ -727,6 +942,9 @@ public:
     // A completed GPU failure arrives as an empty byte vector.
     // Does not expose or change shadow texture ownership.
     bool requestSunShadowDepthReadback(gfx::Device::DepthReadFn callback) const;
+    // Diagnostic-only: same packed Depth32Float callback, but require the
+    // far cascade actually rendered in this view (not a reused cached map).
+    bool requestFarSunShadowDepthReadback(gfx::Device::DepthReadFn callback) const;
     // Diagnostic-only readback of the actual LDR planar water reflection
     // RTT (half-resolution). Not a main-screen screenshot or surrogate.
     // Call after render() and closing its main pass; the callback is async.
@@ -830,7 +1048,12 @@ public:
     // Camera layer mask for model draws of the current view (LENS
     // CameraComponent::visibilityMask). beginScene resets it to all layers;
     // set it after beginScene. Meshes, sprites and terrain ignore it.
-    void setVisibilityMask(uint32_t mask) { visibilityMask_ = mask; }
+    void setVisibilityMask(uint32_t mask) {
+        if(mask!=visibilityMask_&&(sunVsmCasterRequested_||sunVsmFeedbackEpoch_||sunVsmBorrowRequested_)){
+            rejectSunVsmCasterSource();sunVsmAudienceChanged_=true;
+        }
+        visibilityMask_=mask;
+    }
     uint32_t visibilityMask() const { return visibilityMask_; }
     bool modelPacketDeviceMatches(const gfx::Device& dev)const noexcept{return dev_==&dev;}
     // Conservative graph-admission proof for the checked texture-free
@@ -995,6 +1218,20 @@ public:
     GpuWarmStats gpuWarmStats() const noexcept;
     bool warmModelPipelines(const Model& model, const std::vector<Material>* materials = nullptr);
     void drawModel(const ModelDraw& d);
+    // Explicit native checked borrower route. Retain the immutable packet
+    // and its original/sidecar through all CPU consumers and the GPU fence.
+    // False means no source capture or colour submission; caller may draw
+    // the original once. Exact leaf coverage only, not a coarse LOD path.
+    bool submitCheckedSunVsmResidentPacket(const strata::ResidentViewPacket&,
+        const Model& original,const mat4& world,uint32_t layers=1);
+    // Diagnostic-only split raster route. The coarse receipt is NOT an
+    // exact receiver proof. Original owns all shadows and auxiliary colour.
+    // Conventional is the default; explicit DiagnosticDirectional samples
+    // the checked borrowed atlas at the selected approximate surface only.
+    // No automatic host; same packet/source/sidecar lifetime as exact route.
+    bool submitDiagnosticSunVsmCoarseResidentPacket(const strata::ResidentViewPacket&,
+        const Model& original,const mat4& world,uint32_t layers=1,
+        SunVsmCoarseReceiverMode mode=SunVsmCoarseReceiverMode::Conventional);
     // Diagnostic-only per-ModelDraw Strata preflight (legacy draws untouched).
     // Only GeometryScene's opt-in native static scene calls this in Stage 10.
     // No render pass, GPU commands, source cache or ECS state is mutated.
@@ -1107,6 +1344,10 @@ public:
     // participants must agree before any previous-scene state is discarded.
     bool canDetachCompletedGraphImageReplay() const noexcept;
     bool detachCompletedGraphImageReplay() noexcept;
+    // Explicit end-of-view CPU reader barrier, after render, resolvePostFx
+    // and endPass. Keeps the primary VSM page owner/publication alive.
+    // No new render or replay of this view is allowed before beginScene.
+    bool detachCompletedSunVsmViewReplay() noexcept;
     // Hierarchical wind masks (WindRigShader.h). Scene wind drives every
     // rigged draw that does not supply its own vertexParameters; the debug
     // view (editors only) recolours rigged materials by part/depth/weight.
@@ -1331,7 +1572,7 @@ public:
         uint32_t reactiveAnimatedDraws = 0;
         uint32_t reactiveCallbacks = 0; // invoked by the current-frame mask pass
         uint32_t reactiveCallbacksDropped = 0; // scene/post/depth or pipeline unavailable
-        uint32_t reactiveMeshDraws = 0; // includes RTS water sheets
+        uint32_t reactiveMeshDraws = 0; // includes unit water sheets
         uint32_t cutoutReactiveDraws = 0; // per-pixel alpha cutout on rigid/animated
         uint32_t dissolveReactiveDraws = 0; // current-deformed object-space discard
         uint32_t actorRevealReactiveDraws = 0; // camera-local aperture mask
@@ -2079,6 +2320,8 @@ public:
     // Actual encoded main-opaque MACRO-authored model members by logical
     // Base/Macro1/2/3 tier; not visibility, pixel coverage or GPU completion.
     const std::array<uint64_t,4>& macroDetailDraws()const noexcept{return macroDetailDraws_;}
+    // First admission refusal per main-pass pipeline request for authored MACRO materials.
+    const std::map<std::string,uint64_t>& macroRefusals()const noexcept{return macroRefusals_;}
     const std::array<uint64_t,4>& macroWindDetailDraws()const noexcept{return macroWindDetailDraws_;}
     const std::array<uint64_t,4>& macroThinDetailDraws()const noexcept{return macroThinDetailDraws_;}
     // Optional per-material counters for the inspected model, using the same
@@ -2091,7 +2334,7 @@ public:
     const std::array<uint64_t,4>& macroGranularDetailDraws()const noexcept{return macroGranularDetailDraws_;}
     uint64_t macroSlabDraws()const noexcept{return macroSlabDraws_;}
     uint32_t macroOpaqueReplayBlockers()const noexcept{return macroSelectedCommands_.blockers();}
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // One primary-view request, after beginScene and before render. World
     // identity is supplied by the host; local session epoch qualifies it.
     void requestMarkupOpaqueCapture(std::uint64_t epoch,std::uint64_t world,int w,int h) {
@@ -2159,7 +2402,7 @@ public:
     bool staticCrossModelBatchesEnabled() const {
         return staticCrossModelBatchesEnabled_;
     }
-    // Runtime CPU MDI policies shared by every genre/host. Environment
+    // Runtime CPU MDI policies shared by every game/host. Environment
     // preserves existing defaults and flags; Enabled/Forbid affect the
     // renderer's next beginScene only, never global process settings.
     enum class CpuMdiPolicyMode : uint8_t {
@@ -2183,7 +2426,7 @@ public:
     double cpuMdiAdaptiveBudgetOverrideUs() const {
         return cpuMdiAdaptiveBudgetOverrideUs_;
     }
-    // Reusable genre-neutral context namespace: two independent camera
+    // Reusable game-independent context namespace: two independent camera
     // hosts may share a GPU geometry page yet have different CPU costs.
     // Zero preserves legacy behavior. Used only in the per-page adaptive
     // feedback key; never in a shader or actual draw command.
@@ -2213,7 +2456,7 @@ public:
         setCpuMdiAdaptiveBudgetOverrideUs(value.adaptiveBudgetUs);
         setCpuMdiAdaptiveScope(value.adaptiveScope);
     }
-    // Scoped policy override for any native render host (RTS/FPS/editor/etc).
+    // Scoped policy override for any native render host (game-module/editor/etc).
     // Snapshot only CPU batching configuration, not transient GPU/scene state.
     // Nested scopes restore in LIFO order, including on an exception or an
     // early return. The host must not outlive the referenced Renderer3D.
@@ -2374,6 +2617,9 @@ public:
     void setModelLodEnabled(bool enabled) { modelLodEnabled_=enabled; }
     // Per-view LOD0 triangle allowance for ordinary independent-shadow rigid
     // chains. Zero preserves authored selection. Shadows use at most LOD1.
+    // Opt-in foliage depth prepass (see depthPrepassEnabled_). Changes no image, only overdraw cost.
+    void setFoliageDepthPrepass(bool on) { depthPrepassEnabled_ = on; }
+    bool foliageDepthPrepass() const { return depthPrepassEnabled_; }
     void setRigidHeroTriangleBudget(uint64_t triangles, float radiusMetres=0) {
         rigidHeroTriangleBudget_ = triangles;
         rigidHeroRadius_ = std::isfinite(radiusMetres) ? std::max(radiusMetres, 0.f) : 0.f;
@@ -2502,7 +2748,7 @@ private:
     wind::WindDebugView windDebugView_ = wind::WindDebugView::Off;
     struct WindDebugMaterials { const Model* model=nullptr; uint64_t revision = 0; size_t count = 0; std::vector<Material> materials; };
     std::unordered_map<const void*, WindDebugMaterials> windDebugMaterials_;
-    bool applyWindRig(const ModelDraw& d);
+    bool applyWindRig(const ModelDraw& d,bool captureVsm);
     struct DrawItem {
         const Mesh* mesh; mat4 model; float4 color;
         uint32_t flags; float specular, emissive;
@@ -2517,6 +2763,7 @@ private:
         NereidRangeBounds waterBounds{};
         NereidRippleSelectionQuery rippleSelection{};
         float waterDiscMorph=0.f;
+        bool sunVsmExplicitGroundCaster=false;
     };
     struct ModelItem {
         const Model* model; const Primitive* prim; const Material* mat;
@@ -2525,11 +2772,21 @@ private:
         // real renderer-selected mesh and source primitive ordinals.
         uint32_t nodeIndex=0,meshIndex=0,primitiveIndex=0;
         uint64_t drawInvocation=0;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         std::optional<std::uint64_t> markupEntity{};
         std::optional<std::uint32_t> markupAuthoredToken{};
 #endif
         uint32_t vertexOverrideCount=0;
+        bool sunVsmCertifiedVertexStream=false; // current draw's explicit content/bounds certificate
+        bool sunVsmCertifiedShaderPose=false;
+        bool sunVsmCertifiedWind=false;
+        // Set only by the explicit checked borrower entry point, never
+        // copied from a public ModelDraw or inferred from a portable alias.
+        const strata::ResidentViewPacket* sunVsmResidentPacket=nullptr;
+        // Never set the exact marker for a coarse packet. Only the explicit
+        // directional diagnostic admission may set this separate receipt.
+        const strata::ResidentViewPacket* sunVsmCoarseResidentPacket=nullptr;
+        SunVsmResidentRasterRole sunVsmResidentRasterRole=SunVsmResidentRasterRole::Ordinary;
         bool displacedVertexSource=false;
         // Full per-instance ModelVertex buffer; empty for the legacy path.
         gfx::BufferHandle vertexOverride{};
@@ -2610,7 +2867,8 @@ private:
                                       bool allowMacroAppearance = false, uint8_t* macroApplied = nullptr,
                                       bool allowMacroAnalytic = true,uint8_t tilePass=0,int forcedMacroMode=-1,
                                       uint8_t screenDetailMask=0xff,bool* slabApplied=nullptr,
-                                      std::shared_ptr<const macro::SurfaceRayShaderSource> surfaceRay={},bool checkedMacro=false);
+                                      std::shared_ptr<const macro::SurfaceRayShaderSource> surfaceRay={},bool checkedMacro=false,
+                                      bool sunVsmReceiver=false,bool localSurfaceReceiver=false);
     bool macroSlabCandidate(const ModelItem& item)const;
     void recordModelSubmission(const ModelItem& item,int phase,
                                ModelSubmissionKind kind,
@@ -2718,6 +2976,41 @@ private:
     void computeShadowMatrix(const Camera3D& cam, float aspect);
     void computeFarShadowMatrix(const Camera3D& cam);
     void renderFarSunShadow();
+    // GeometryScene alone can separate one complete original caster
+    // source from its camera-selected portable raster submissions.
+    friend class GeometryScene;
+    friend class ::aiverse::game::TerrainRenderer;
+    friend class ::aiverse::game::GameGroundFx;
+    friend class ::aiverse::game::GameOverlays;
+    friend class ::aiverse::game::GamePaintLayers;
+    bool addSunVsmGroundMesh(const SunVsmCasterDraw&);
+    void drawSunVsmGroundRock(const Mesh&);
+    friend class ::aiverse::roads::RoadView;
+    // Only the audited road owner may register its conventional colour-only overlay.
+    bool queueSunVsmRoadOverlay(CustomDraw fn);
+    bool queueSunVsmGroundOverlay(CustomDraw fn);
+    // Audited GameOverlays / GamePaintLayers: blended colour only, no depth writes.
+    void queueSunVsmGameplayOverlay(CustomDraw fn);
+    // Restricted lane: only the native terrain owner can mark its exact
+    // prepared draw after successful all-chunk submission.
+    bool queueSunVsmTerrainOpaque(CustomDraw fn);
+    bool hasUnqualifiedSunVsmOpaque()const;
+    void drawModelImpl(const ModelDraw& d,bool captureVsm);
+    void captureSunVsmModel(const ModelDraw& d,const strata::PortableSource* portable=nullptr);
+    const SunShadowReceiverFeedback* sunVsmStreamingFeedback()const;
+    void discardSceneCpuSubmission() noexcept;
+    void detachSceneCpuReplayReferences() noexcept;
+    void renderSunVsmCasterPages();
+    bool prepareSunVsmColour(const gfx::PassDesc& pass,int width,int height);
+    bool bindSunVsmReceiverTextures();
+    bool sunVsmColourResourcesCurrent()const;
+    std::shared_ptr<const SunVsmPagePublication> currentBorrowedSunVsm()const;
+    void collectSunVsmImmediateCasters(SunVsmCasterRoster&);
+    gfx::PipelineHandle sunVsmLitPipeline(bool combined=false,bool waterBlend=false);
+    gfx::PipelineHandle localVsmSurfaceLitPipeline();
+    bool localVsmSurfaceModelCurrent()const;
+    bool bindLocalVsmSurfaceModel(bool combined=false);
+    void closeSunVsmColour()noexcept{sunVsmColourPass_=false;}
     // Sun caster culling: the main map or, when active, the far cascade sees the box.
     bool sunCasterVisible(const mat4& world, float3 mn, float3 mx) const;
     void uploadFrameUniforms(bool forShadow,CustomSunFrame* snapshot=nullptr);
@@ -2783,6 +3076,13 @@ private:
     gfx::TextureHandle rippleSelectionTexture_{},rippleSelectionSource_{};
     std::vector<uint8_t> rippleSelectionRows_;
     bool mobileWaveLod_=false,mobileOpticsLod_=false;
+    // Deferred GL builds (Device::deferredShaderBuild): the mobile water programs are created without a blocking
+    // link at init (issue #329); resolveNereidMobilePrograms checks their status before the first water draw and
+    // falls back (no LOD defines, then the ordinary blend pipeline; lite is dropped) if one failed to build.
+    bool nereidMobilePending_=false,nereidLitePending_=false;
+    gfx::ShaderDesc nereidMobileBaseShader_{};
+    gfx::PipelineDesc nereidMobilePipeDesc_{};
+    void resolveNereidMobilePrograms(gfx::PixelFormat format);
     NereidWaveLodDecision waveLodDecision_{},opticsLodDecision_{};
     std::array<gfx::ShaderHandle,3> macroTileMeshShaders_{};
     std::array<gfx::PipelineHandle,3> macroTileMeshPipes_{};
@@ -2796,8 +3096,58 @@ private:
     gfx::PipelineHandle sceneSelectionPrimitiveMaskPipe_; // scene-depth-tested, ZWrite off
     gfx::BufferHandle sceneSelectionTriangle_;
     int sceneSelectionWidth_ = 0, sceneSelectionHeight_ = 0;
+    // Depth-only replay of heavy opaque foliage (two-sided / subsurface) before the colour
+    // models, so their expensive shading runs about once per pixel under heavy overdraw.
+    // Off by default; a scene opts in (modelOptimization.depthPrepass); AIVERSE_DEPTH_PREPASS=0|1
+    // overrides. depthPrepass_ is true only while the depth-only replay is being recorded.
+    bool depthPrepassEnabled_ = false;
+    bool depthPrepass_ = false;
     bool sceneSelectionOutline_ = false, selectionMaskPass_ = false;
 
+    std::shared_ptr<SunShadowReceiverFeedback> sunVsmReceiverFeedback_;
+    std::shared_ptr<const SunVsmSecondaryDemand> sunVsmSecondaryDemand_;
+    std::shared_ptr<SunShadowReceiverFeedback> sunVsmSecondaryFeedback_;
+    ShadowBoundsState sunVsmSecondaryFeedbackBounds_{};
+    SunVsmAudience sunVsmSecondaryFeedbackAudience_{};
+    uint64_t sunVsmSecondaryFeedbackEpoch_=0;
+    bool sunVsmSecondaryFeedbackPrepared_=false;
+    std::shared_ptr<VirtualShadowLightRegistry> localVsmRegistry_;
+    std::shared_ptr<LocalShadowReceiverFeedback> localVsmFeedback_;
+    std::shared_ptr<LocalVsmCasterPages> localVsmCasterPages_;
+    std::shared_ptr<const LumaWeaveRegistry> localVsmLumaSources_;
+    uint64_t localVsmLumaGeometryRevision_=0;
+    bool localVsmCasterRequested_=false,localVsmOnly_=false;
+    bool localVsmSurfaceRequested_=false,localVsmSurfaceAttempted_=false;
+    gfx::ShaderHandle localVsmSurfaceShader_{};
+    gfx::PipelineHandle localVsmSurfacePipe_{};
+    LocalVsmSurfaceStats localVsmSurfaceStats_{};
+    // Borrowed only for the synchronous primary opaque model pass.
+    const LocalVsmSurfacePacket* localVsmSurfaceModelPacket_=nullptr;
+    int vsmDirectionalPhysicalPages_=1024,vsmLocalPhysicalPages_=256;
+    uint64_t localVsmFeedbackEpoch_=0;
+    size_t localVsmFaceBudget_=16;
+    bool localVsmFeedbackPrepared_=false,localVsmGroundPrepared_=false;
+    ShadowBoundsState sunVsmSourceBounds_{};
+    SunVsmAudience sunVsmAudience_{};
+    bool sunVsmAudienceChanged_=false;
+    bool sunVsmBorrowRequested_=false,sunVsmBorrowChecked_=false,sunVsmBorrowMatched_=false;
+    std::weak_ptr<const SunVsmPagePublication> sunVsmBorrowed_;
+    uint64_t sunVsmBorrowOwner_=0,sunVsmBorrowEpoch_=0;
+    uint64_t sunVsmFeedbackEpoch_=0;
+    bool sunVsmFeedbackPrepared_=false;
+    std::shared_ptr<SunVsmCasterPages> sunVsmCasterPages_;
+    std::array<gfx::PipelineHandle,2> sunVsmRigidModelPipes_{};
+    gfx::ShaderHandle sunVsmTerrainShader_{};
+    gfx::PipelineHandle sunVsmTerrainPipe_{};
+    bool sunVsmTerrainAttempted_=false,sunVsmFixedTerrainBase_=false;
+    bool sunVsmCasterRequested_=false,sunVsmCasterCollecting_=false,sunVsmCasterPipesAttempted_=false;
+    uint64_t sunVsmCasterEpoch_=0,sunVsmAlphaEpoch_=0;
+    int sunVsmPageJobs_=kSunVsmMaxPageJobs;
+    bool sunVsmColourRequested_=false,sunVsmColourPass_=false,sunVsmSplitRequested_=false;
+    std::array<bool,6> sunVsmLitAttempted_{};
+    std::array<gfx::ShaderHandle,6> sunVsmLitShader_{};
+    std::array<gfx::PipelineHandle,6> sunVsmLitPipe_{};
+    SunVsmLightingStats sunVsmLightingStats_{};
     int shadowSize_ = 0;
     int highShadowSize_ = 2048;
     float shadowTexelWorld_ = 0.05f;   // world size of one shadow-map texel
@@ -2813,6 +3163,7 @@ private:
     float3 farSampleSunDir_{};
     float shadowLateralPadding_=2.f,shadowNearPadding_=40.f,shadowFarPadding_=10.f;
     float shadowNormalBiasTexels_=1.5f;
+    float shadowMaxFilterTexels_=0.f;   // setShadowPrecision: 0 = world-unit radius only
     bool hasShadowBounds_ = false;
     float3 shadowBoundsMin_{}, shadowBoundsMax_{};
     ShadowQuality quality_ = ShadowQuality::Medium;
@@ -2885,8 +3236,10 @@ private:
         CustomDraw ordinary;
         ReplayableCustomOpaqueDraw selected;
         ReplayableCustomOpaqueBind bind;
+        bool sunVsmTerrain=false;
     };
     std::vector<CustomDraw> custom_, customShadow_;
+    size_t sunVsmRoadOverlayCount_=0,sunVsmGroundOverlayCount_=0,sunVsmGameplayOverlayCount_=0;
     std::vector<CheckedCustomDepthDraw> customSpotShadow_;
     std::vector<CheckedCustomColourDraw> customPlanarMirror_;
     CustomAuxiliaryStats customAuxiliaryStats_{};
@@ -3308,7 +3661,7 @@ private:
     bool modelSubmissionMainEncoded_=false;
     macro::ScreenDemandCollector macroTileDemandCollector_;
     macro::SelectedOpaqueCommands macroSelectedCommands_;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     struct MarkupOpaqueRequest {
         std::uint64_t epoch=0,world=0;
         int width=0,height=0;
@@ -3333,6 +3686,7 @@ private:
     bool macroAutoDetail_=false;
     const Model* macroInspectedModel_=nullptr;
     std::vector<std::array<uint64_t,4>> macroInspectedTiers_;
+    std::map<std::string,uint64_t> macroRefusals_;
     std::array<uint64_t,4> macroDetailDraws_{},macroThinDetailDraws_{},macroGranularDetailDraws_{},macroWindDetailDraws_{};
     bool macroSlabCaptureReady_=false;
     uint64_t macroSlabDraws_=0;
@@ -3480,8 +3834,9 @@ private:
         uint16_t particleLayouts=0; // primary / coverage-owner shape families for mixed programs
         std::shared_ptr<const macro::SurfaceRayShaderSource> surfaceRay; // canonical cache entry, not material pointer
         bool mobileSingleCompare=false;
+        bool sunVsmReceiver=false,sunVsmSplit=false,localSurfaceReceiver=false;
         bool operator==(const ModelShaderKey& other) const {
-            if (mobileSingleCompare != other.mobileSingleCompare) return false;
+            if (mobileSingleCompare != other.mobileSingleCompare || sunVsmReceiver!=other.sunVsmReceiver || sunVsmSplit!=other.sunVsmSplit || localSurfaceReceiver!=other.localSurfaceReceiver) return false;
             if (variant != other.variant || blend != other.blend || gbuffer != other.gbuffer ||
                 subsurface != other.subsurface || macroAppearance != other.macroAppearance || sedimentSampling!=other.sedimentSampling || particleLayouts!=other.particleLayouts ||
                 macroTilePass != other.macroTilePass || macroSlab != other.macroSlab || particleSide!=other.particleSide || particleOwnerMode!=other.particleOwnerMode || surfaceRay!=other.surfaceRay) return false;

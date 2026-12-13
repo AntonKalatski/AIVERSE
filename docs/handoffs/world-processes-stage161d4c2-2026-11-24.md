@@ -9,5 +9,5 @@ Base 63a2000f6ee49275e60c9941ae19c8c277e6e737; scope 51b00807ca8125759f1686b7739
 - StudioPlanetForestSnapshot.h and typed inspector: expose storm contribution, cap diagnostics and physical capsule right axis.
 - docs/devlog/systems.json: in progress. No new persistence schema, mutation, or genre dependency.
 
-Evidence: Git source changes committed and source-level integration inspected. C++ compiler, TypeScript, CTest, Metal texture hot-reload, blending, UVs, physical pose, storm math, performance and MCP audit NOT RUN. No Mac KINGSTON build available here. No main merge, publication, or visual acceptance. No verified production-ready claim.
+Evidence: Git source changes committed and source-level integration inspected. C++ compiler, TypeScript, CTest, Metal texture hot-reload, blending, UVs, physical pose, storm math, performance and MCP audit NOT RUN. No Mac BUILD_VOLUME build available here. No main merge, publication, or visual acceptance. No verified production-ready claim.
 Next Stage 161D4c3: runtime terrain surface snapshot and active-body-prioritized forest sampling without conflating authored mesh and live terrain; then acceptance, MCP parity, continuous drag if needed. Geometry leaf thinning and actual spherical storm gameplay are separate from current visual implementation.

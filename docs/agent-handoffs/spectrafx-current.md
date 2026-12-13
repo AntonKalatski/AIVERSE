@@ -847,7 +847,7 @@ do not merely state that tests were scheduled.
 ## Sync source
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE
+cd $HOME/Projects/AIVERSE
 git fetch origin
 git switch feature/spectrafx-generic-cue-queue
 git pull --ff-only origin feature/spectrafx-generic-cue-queue
@@ -872,7 +872,7 @@ Release arm64 OFF/ON/OFF lighting acceptance runner and updated lighting docs
 and AGENTS checkpoint. No save-format or public rendering API changes.
 
 All builds, dependencies, temporary data and logs reside at
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120.
+$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120.
 Actual checks:
 - Release arm64 aiverse_renderbench, aiverse_hdr_scene, aiverse_studio,
   aiverse_studio_metal_lighting_tests and aiverse_client builds PASS.

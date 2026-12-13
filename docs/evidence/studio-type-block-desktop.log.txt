@@ -1,7 +1,7 @@
 2026-11-25 23:13:07.553 AiverseStudioHTML5[21275:81550554] [studio-web] JS: CROSS catalogproof DONE_1
 2026-11-25 23:13:06.853 AiverseStudioHTML5[21275:81550554] [studio-web] JS: CROSS catalogproof VERIFIED draft only, invalid draft protected, existing health protected
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/type-block-qa-iY00Nm/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/type-block-qa-iY00Nm/Catalog.app: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/type-block-qa-iY00Nm/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/type-block-qa-iY00Nm/Catalog.app: replacing existing signature
 2026-11-25 23:13:19.692 AiverseStudioHTML5[21684:81552461] [studio-web] JS: CROSS catalogproof DONE_2
 2026-11-25 23:13:13.069 AiverseStudioHTML5[21684:81552461] [studio-web] JS: CROSS catalogproof VERIFIED persisted blocks
 Only the three selected property blocks changed after restart.

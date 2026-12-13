@@ -45,8 +45,8 @@ public:
     void beginTargeting(Simulation& sim);                          // refreshes the source lists for this pass
     bool tracked(Simulation& sim, Entity e, uint8_t viewer);       // seen by the viewer's side or a contact
     bool underwater(uint16_t type) const { return type < types_.size() && types_[type].underwater; }
-    bool weaponHits(uint16_t shooter, size_t weapon, uint16_t target) const;   // false: underwater target, weapon can't
-    bool anyWeaponHits(uint16_t shooter, uint16_t target) const;
+    bool weaponHits(uint16_t firer, size_t weapon, uint16_t target) const;   // false: underwater target, weapon can't
+    bool anyWeaponHits(uint16_t firer, uint16_t target) const;
 
 private:
     struct Source { Vec3 pos; Fixed radius; uint8_t owner; };

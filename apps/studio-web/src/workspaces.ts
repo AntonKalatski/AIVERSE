@@ -33,7 +33,7 @@ export const WORKSPACE_INFO: Record<StudioWorkspace, WorkspaceInfo> = {
     left: ['hierarchy'], center: ['animation', 'anim_graph', 'anim_rig', 'facial_rig', 'scene'], right: ['inspector', 'anim_assets', 'model_anim', 'attachments'], bottom: ['assets', 'console'],
     legacy: [] },
   character: { id: 'character', title: 'Character', purpose: 'Digital humans', key: '7',
-    left: ['hierarchy'], center: ['human_creator', 'human_appearance', 'facial_rig', 'scene'], right: ['inspector'], bottom: ['assets', 'console'],
+    left: ['hierarchy'], center: ['plugin:human-creator/creator', 'plugin:human-creator/appearance', 'facial_rig', 'scene'], right: ['inspector'], bottom: ['assets', 'console'],
     leftRatio: .34, bodyRatio: .86, legacy: [] },
   logic: { id: 'logic', title: 'Logic', purpose: 'Rules, scripts, runtime', key: '5',
     left: ['hierarchy'], center: ['rules', 'scripts', 'overlays', 'game', 'scene'], right: ['runtime', 'inspector', 'input', 'actor', 'raid', 'balance', 'stats'], bottom: ['console', 'assets', 'agent'],
@@ -88,8 +88,8 @@ export function saveActiveWorkspace(id: StudioWorkspace, store: Storage | null =
   try { store?.setItem(ACTIVE_KEY, id); } catch { /* private mode */ }
 }
 const WORKSPACE_ADDED: Partial<Record<StudioWorkspace, StudioPanel[]>> = {
-  publish: ['build', 'branding', 'asset_audit', 'project_import', 'catalog', 'snapshot_diff', 'frame_capture', 'extensions'], look: ['texture_graph', 'wind', 'postfx', 'effects', 'lightbake', 'models', 'modeling', 'fx_graph', 'fx_library', 'fx_functions', 'texture_resources', 'catalog'], scene: ['history', 'agent', 'markup_history'],
-  world: ['building_generator', 'terrain', 'water', 'roads', 'tiles', 'fog', 'generate', 'fields', 'physis'], logic: ['scripts', 'input', 'overlays', 'agent', 'actor', 'raid', 'balance', 'haptics', 'stats'],
+  publish: ['build', 'branding', 'asset_audit', 'project_import', 'catalog', 'snapshot_diff', 'frame_capture', 'extensions'], look: ['texture_graph', 'wind', 'postfx', 'effects', 'lightbake', 'models', 'modeling', 'fx_graph', 'fx_library', 'fx_functions', 'texture_resources', 'video', 'catalog'], scene: ['history', 'agent', 'markup_history'],
+  world: ['building_generator', 'terrain', 'water', 'roads', 'tiles', 'fog', 'generate', 'fields', 'physis', 'liqua'], logic: ['scripts', 'input', 'overlays', 'agent', 'actor', 'raid', 'balance', 'haptics', 'voice_chat', 'sound_generator', 'lockstep', 'playtest', 'mods', 'stats'],
   animate: ['anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'attachments'],
 };
 /** Saved layout of a workspace; the Scene workspace inherits the pre-workspace layout once. */

@@ -1,10 +1,13 @@
 #include "UiLayer.h"
+#include "UiPatch.h"
+#include "UiScreenReader.h"
 
 #include <RmlUi/Core.h>
 #include <RmlUi/Debugger.h>
 #include <RmlUi/Lua.h>
 
 #include <cctype>
+#include <map>
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
@@ -90,10 +93,16 @@ public:
     size_t Length(Rml::FileHandle h) override { return reinterpret_cast<File*>(h)->data.size(); }
     bool LoadFile(const Rml::String& path, Rml::String& out) override { return read(path, out); }
 
-private:
     struct File { std::string data; size_t pos = 0; };
+    // LivePatch Kind::Ui (engine/livepatch/UiPatch.h): in-memory texts keyed by "ui/<name>", above the game's
+    // file and the engine default. Owner thread only; empty unless a UI patch is previewed or accepted.
+    std::map<std::string, std::shared_ptr<const std::string>> overlay;
     bool read(const std::string& path, std::string& out) {
         static const std::string kEngine = "engine/ui/", kGame = "ui/";
+        if (!overlay.empty()) {
+            const std::string key = path.rfind(kEngine, 0) == 0 ? kGame + path.substr(kEngine.size()) : path;
+            if (auto it = overlay.find(key); it != overlay.end() && it->second) { out = *it->second; return true; }
+        }
         if (path.rfind(kEngine, 0) == 0 && reader(kGame + path.substr(kEngine.size()), out)) return true;
         if (reader(path, out)) return true;
         if (path.rfind(kGame, 0) == 0) return reader(kEngine + path.substr(kGame.size()), out);
@@ -134,13 +143,14 @@ int toRmlMods(uint8_t m) {
 } // namespace
 
 struct UiLayer::Impl {
+    ScreenReader reader;   // VOCE S5: reads focus, hover and live regions when enabled
     UiSystem system;
     UiFiles files;
     UiRenderer renderer;
     UiFontEngine fonts;
     UiKeyboard keyboard;
     UiLinearComposite linear;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markup::UiCoverage* markupCoverage=nullptr; // synchronous render call only
 #endif
     gfx::TextureHandle targetColor, targetDepth;
@@ -150,6 +160,7 @@ struct UiLayer::Impl {
     float density = 1;
     int64_t primaryTouch = -1;
     bool debugger = false;
+    bool rtl = false;   // right-to-left UI language (class "rtl" on documents)
     Rml::Element* textField = nullptr; // field the on-screen keyboard was opened for
 };
 
@@ -167,6 +178,7 @@ bool UiLayer::init(gfx::Device& dev, const char* gameFont, FileReader reader) {
     Rml::SetRenderInterface(&m.renderer);
     Rml::SetFontEngineInterface(&m.fonts);
     if (!Rml::Initialise()) { impl_.reset(); return false; }
+    registerUiPatch();
     // Every family resolves to the first loaded font when unknown, so the game font goes first.
     std::string ttf;
     if (gameFont && m.files.reader(gameFont, ttf) && !ttf.empty())
@@ -207,6 +219,28 @@ void UiLayer::attachLua(lua_State* L) {
 
 Rml::Context* UiLayer::context() const { return impl_ ? impl_->context : nullptr; }
 
+void UiLayer::setFileOverlay(const std::string& path, std::shared_ptr<const std::string> text) {
+    if (!impl_) return;
+    if (text) impl_->files.overlay[path] = std::move(text);
+    else impl_->files.overlay.erase(path);
+}
+
+std::shared_ptr<const std::string> UiLayer::fileOverlay(const std::string& path) const {
+    if (!impl_) return nullptr;
+    auto it = impl_->files.overlay.find(path);
+    return it == impl_->files.overlay.end() ? nullptr : it->second;
+}
+
+bool UiLayer::readFile(const std::string& path, std::string& out) const {
+    return impl_ && impl_->files.read(path, out);
+}
+
+void UiLayer::clearDocumentCaches() {
+    if (!context()) return;
+    Rml::Factory::ClearStyleSheetCache();
+    Rml::Factory::ClearTemplateCache();
+}
+
 Rml::ElementDocument* UiLayer::loadDocument(const std::string& name) {
     if (!context()) return nullptr;
     Rml::ElementDocument* doc = impl_->context->LoadDocument("engine/ui/" + name);
@@ -232,6 +266,29 @@ void UiLayer::setOnScreenKeyboard(OnScreenKeyboard mode) {
     const bool on = mode == OnScreenKeyboard::Always ||
                     (mode == OnScreenKeyboard::Auto && (platform::isTouchDevice() || (env && env[0] == '1')));
     impl_->keyboard.setEnabled(on);
+}
+
+bool UiLayer::addFallbackFont(const std::string& path) {
+    if (!impl_) return false;
+    if (impl_->fonts.hasFallbackFont(path)) return true;
+    std::string ttf;
+    if (!impl_->files.reader(path, ttf) || ttf.empty()) {
+        std::fprintf(stderr, "[ui] fallback font '%s' not found in content\n", path.c_str());
+        return false;
+    }
+    return impl_->fonts.addFallbackFont(std::move(ttf), path);
+}
+
+void UiLayer::addLazyFallbackFont(const std::string& path) {
+    if (!impl_) return;
+    impl_->fonts.addLazyFallbackFont(path, [reader = impl_->files.reader, path](std::string& out) { return reader && reader(path, out); });
+}
+
+void UiLayer::setTextDirection(bool rtl) { if (impl_) impl_->rtl = rtl; }
+bool UiLayer::rightToLeft() const { return impl_ && impl_->rtl; }
+
+std::vector<UiLayer::TextOverflow> UiLayer::textOverflows() const {
+    return context() ? collectTextOverflows(*impl_->context) : std::vector<TextOverflow>{};
 }
 
 void UiLayer::setKeyboardLanguage(const std::string& tag) { if (impl_) impl_->keyboard.setLanguage(tag); }
@@ -377,9 +434,14 @@ void UiLayer::update() {
     if (c.GetDimensions() != dims) c.SetDimensions(dims);
     if (c.GetDensityIndependentPixelRatio() != density) c.SetDensityIndependentPixelRatio(density);
     impl_->keyboard.update();
+    for (int i = 0; i < c.GetNumDocuments(); ++i)   // right-to-left languages: class "rtl" on every <body>
+        if (Rml::ElementDocument* d = c.GetDocument(i); d && d->IsClassSet("rtl") != impl_->rtl) d->SetClass("rtl", impl_->rtl);
     c.Update();
     syncTextInput(); // focus changed by a script or a closed document
+    impl_->reader.update(&c);
 }
+
+ScreenReader& UiLayer::screenReader() { return impl_->reader; }
 
 bool UiLayer::setLinearBlending(bool on) {
     if (!impl_) return false;
@@ -401,7 +463,7 @@ void UiLayer::setTarget(gfx::TextureHandle color, gfx::TextureHandle depth) {
     if (impl_) { impl_->targetColor = color; impl_->targetDepth = depth; }
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 std::optional<markup::UiCoverage> UiLayer::renderMarkupCoverage(markup::FrameKey frame) {
     if(!context()||!frame.valid()) {render();return {};}
     Impl& m=*impl_;
@@ -432,7 +494,7 @@ void UiLayer::render() {
             m.dev->endPass();
         }
         const bool drew=layer && m.renderer.draws() > 0;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         if(drew&&m.markupCoverage&&m.markupCoverage->recorded)
             m.markupCoverage->alphaEvidence=m.linear.captureMarkupAlpha(m.markupCoverage->frame);
 #endif

@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-13-voice-chat",
+  "date": "2026-12-13",
+  "system": "network",
+  "title": "Голосовой чат в мультиплеере: команда, все и голос по расстоянию",
+  "summary": "Игроки говорят друг с другом в лобби, в матче и в пати: голос по команде, всем или только тем, кто рядом в мире, push-to-talk или открытый микрофон, mute и блокировка. Шумоподавление и Opus встроены в движок, игре достаточно ключа \"voice\" в game.json.",
+  "body": [
+    "Голос идёт ненадёжными датаграммами по тем же соединениям, что и игра: UDP, защищённый UDP и WebSocket. Сервер матча раздаёт голос по каналам и никогда его не декодирует и не хранит. Говорить от чужого имени нельзя, блокировка работает в обе стороны, хост комнаты может заглушить игрока.",
+    "Перед кодеком стоит своя обработка: срез низких частот, спектральное шумоподавление, детектор речи и автоусиление. Шум снижается примерно на 20 дБ, а речь остаётся без изменений. На приёме jitter-буфер восстанавливает потерянные пакеты из избыточных данных Opus и маскирует остальное. Для голоса в пати есть отдельный релей aiverse_voicerelay с подписанными билетами.",
+    "Push-to-talk, mute и смена канала работают через InputFlow, интерфейс игры получает таблицу voice.* в Lua. В Studio есть панель Voice Chat, агентам доступны операции voice_get, voice_set и voice_simulate. Шумоподавление получило GPU-двойник на Vulkan, GLES и Metal."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты voice_core (шумоподавление 18,9 дБ, детектор речи 98% без ложных срабатываний, восстановление при 20% потерь), voice_net (датаграммы, маршрутизация, сервер), voice_chat (сессия, InputFlow, сервер, отдельный релей, Lua), voice_mcp; общий набор 279 755 проверок без ошибок. GPU-двойник на lavapipe и GLES совпал с процессором без расхождения. Обработка своего голоса занимает около 1% кадра в 20 мс и не выделяет память.",
+  "limits": "Mac, Windows, Android, iOS и веб не проверены, реальные микрофоны тоже. Эхоподавление только платформенное (Android и браузеры). Онлайн-бэкенд ещё не выдаёт билеты для пати.",
+  "branch": "claude/project-thread-lou7fx",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-voice-chat/voice-pipeline.png",
+      "caption": "Голос в шуме: микрофон, что уходит после шумоподавления и Opus, и что слышит союзник при 10% потерь. Справа видно, кто из игроков слышит говорящего.",
+      "captionEn": "Voice in noise: the microphone, what is sent after noise suppression and Opus, and what a teammate hears through 10% loss. On the right: which players hear the speaker."
+    }
+  ],
+  "links": [
+    {
+      "title": "Голосовой чат",
+      "href": "docs/voice-chat.md"
+    }
+  ],
+  "author": "network",
+  "titleEn": "Voice chat in multiplayer: team, everyone and proximity voice",
+  "summaryEn": "Players talk in lobbies, matches and parties: to their team, to everyone or only to those nearby in the world, with push-to-talk or an open mic, mute and block. Noise suppression and Opus are built into the engine; a game only needs the \"voice\" key in game.json.",
+  "bodyEn": [
+    "Voice travels as unreliable datagrams over the game's own connections: UDP, secure UDP and WebSocket. The match server routes voice by channel and never decodes or stores it. Nobody can speak as someone else, blocks work both ways and the room host can mute a player.",
+    "In front of the codec sits the engine's own chain: high-pass filter, spectral noise suppression, voice activity detection and automatic gain. Noise drops by about 20 dB while speech stays unchanged. On the receiving side the jitter buffer rebuilds lost packets from Opus redundancy and conceals the rest. Party voice uses a separate relay, aiverse_voicerelay, with signed tickets.",
+    "Push-to-talk, mute and channel switching go through InputFlow, and the game UI gets a voice.* table in Lua. Studio has a Voice Chat panel, and agents get the voice_get, voice_set and voice_simulate operations. Noise suppression has a GPU twin on Vulkan, GLES and Metal."
+  ],
+  "verifiedEn": "Linux: voice_core tests (noise suppression 18.9 dB, voice detection 98% with no false alarms, recovery at 20% loss), voice_net (datagrams, routing, server), voice_chat (session, InputFlow, server, standalone relay, Lua), voice_mcp; the full suite of 279,755 checks with no failures. The GPU twin on lavapipe and GLES matched the CPU with zero difference. Processing your own voice takes about 1% of a 20 ms frame with no allocations.",
+  "limitsEn": "Mac, Windows, Android, iOS and the web are not checked, nor are real microphones. Echo cancellation is platform only (Android and browsers). The online backend does not issue party tickets yet."
+}

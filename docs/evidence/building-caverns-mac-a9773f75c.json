@@ -3,7 +3,7 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b",
+    "$BUILD_VOLUME/AIVERSE-builds/caverns-stage59/0f4394d81d798f28bfdf6b5e43991057a9e7636b",
     "-R",
     "caverns|^vfx_graph_ops$|^terraweave_native_micro|^editor_lua_inspector_sandbox$",
     "--output-on-failure",
@@ -12,5 +12,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/building-caverns-mac-a9773f75c.log.txt",
-  "sha256": "8dc99c99b0132dda957e3b449ee225cd8c7eb9ce340a2509564f10874afc8bff"
+  "sha256": "e43f956cdedd6b2b5fe2fdbb16c4f54679c32933a337542110d526f6c7c964c7"
 }

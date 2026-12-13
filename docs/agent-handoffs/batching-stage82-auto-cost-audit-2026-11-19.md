@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-19
 **Owner branch:** `perf/auto-batch-cost-metrics-20261119` (created from `main` after merged PR #34)
-**Worktree safety:** the owner's main checkout `/Users/aleksandrfeer/Projects/AIVERSE` has unresolved `UU AGENTS.md` and local changes to Vulkan/docs. Do not use `pull`, `reset --hard`, `rebase --abort`, or merge into that checkout. Use a **separate detached worktree** as directed below.
+**Worktree safety:** the owner's main checkout `$HOME/Projects/AIVERSE` has unresolved `UU AGENTS.md` and local changes to Vulkan/docs. Do not use `pull`, `reset --hard`, `rebase --abort`, or merge into that checkout. Use a **separate detached worktree** as directed below.
 **Code commits:** `695ffceae4f8be475ba1e526a0dd1ad73dbf49ad` and `cd05c38fd6efb7441a5d72b4dac0785cb0fe1176` in `engine/render/Renderer3DModels.cpp`.
 **Validation:** GitHub commit creation/source examination only; native Mac compile, raster and GPU tests **not performed** for Stage 82. Production flags/default behavior unchanged.
 
@@ -30,8 +30,8 @@ Both forced CPU MDI runs made 810 CPU MDI submissions during 81 measured batched
 ## Exact Mac commands (no modifications to conflicted checkout)
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage82
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage82
 
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
@@ -68,7 +68,7 @@ If detached-worktree path already exists, inspect it rather than overwriting it.
 
 ## Stage 83 — owner Mac Studio validates Stage 82 AUTO calibration; traced run slows down (2026-11-19)
 
-**Branch:** `perf/auto-batch-cost-metrics-20261119` (PR #39 Draft). **Source tested:** Stage 82 head `ad20f0b569064d29090f9716fedb016c02bf8b9c`. **This stage reports actual user-provided native test results; no further runtime changes are verified yet.** Target worktree was `/Users/aleksandrfeer/Projects/AIVERSE-batching-stage82`, detached at the correct head; primary checkout remained untouched.
+**Branch:** `perf/auto-batch-cost-metrics-20261119` (PR #39 Draft). **Source tested:** Stage 82 head `ad20f0b569064d29090f9716fedb016c02bf8b9c`. **This stage reports actual user-provided native test results; no further runtime changes are verified yet.** Target worktree was `$HOME/Projects/AIVERSE-batching-stage82`, detached at the correct head; primary checkout remained untouched.
 
 ### Actual owner-provided Mac Studio build/test evidence
 
@@ -101,7 +101,7 @@ At cold startup, first MDI passes were **extremely expensive** (phase0 39.80017m
 From the isolated worktree, use its retained Stage 80 rotated runner **without** `AIVERSE_BATCH_AUTO_COST_TRACE` or `AIVERSE_ICB_PROFILE`. The mode-specific runner already verifies forced CPU MDI raster parity and actual submissions. A fresh six-run log under `build/batching-stage82/stage83-clean` is needed to measure the genuinely learned AUTO after Stage 81 policy changes under balanced process order. Compare both Direct and forced MDI results before drawing conclusions; if all three modes slow simultaneously, suspect device/environment rather than AUTO alone.
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage82 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage82 || exit 1
 unset AIVERSE_BATCH_AUTO_COST_TRACE AIVERSE_ICB_PROFILE AIVERSE_BATCH_AUTO_TRACE
 bash tools/batching-stage80-ab.sh 1024 build/batching-stage82/stage83-clean
 ```
@@ -153,8 +153,8 @@ Stage 83 six-run test evidence was provided by the owner and is described above.
 ### Exact next Mac command, safe detached worktree
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage82
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage82
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$WT" status --short
 git -C "$WT" switch --detach origin/perf/auto-batch-cost-metrics-20261119 || exit 1
@@ -233,8 +233,8 @@ Stage 83 clean Mac Studio rotated 1k-primitive benchmark showed:
 ### Exact next owner Mac Studio command (isolated worktree)
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage82
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage82
 
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$WT" status --short
@@ -292,7 +292,7 @@ Without changing the original CSV input format, the analyzer now:
 Re-run the analyzer only against the already generated five CSV files — no GPU re-render or rebuild needed:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage82 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage82 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git switch --detach origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 python3 tools/batching-stage86-analyze.py \
@@ -352,7 +352,7 @@ Previous `longest_slow_backend_median_ms` used the sum of two independently comp
 Avoid changing the checkout because its worktree can have an in-progress rebase: fetch and extract the single Python file from the remote Git object to `/tmp`, preserving all worktrees:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage82 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage82 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage86-analyze.py \
   > /tmp/aiverse-stage88-analyze.py || exit 1
@@ -408,8 +408,8 @@ If total exceeds configurable `AIVERSE_ICB_SLOW_TRACE_MS` (default `0.15` ms, va
 Use the existing standalone worktree, but note it has previously been observed with an in-progress rebase. **Do not call `git switch` / `git reset --hard` / `rebase --abort` there.** Create a fresh **detached** dedicated worktree at the remote tip:
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage89
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage89
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage89" -DAIVERSE_BUILD_HDR_TESTS=ON -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DCMAKE_BUILD_TYPE=Release || exit 1
@@ -469,8 +469,8 @@ Enhances the existing `AIVERSE_ICB_SLOW_TRACE=1` diagnostic with two **optional 
 Because the owner's primary worktree and an older batching worktree have unresolved rebase conflicts, create a separate **new** worktree for Stage 90 (check its path first; do not overwrite existing work):
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage90
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage90
 
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
@@ -531,8 +531,8 @@ The existing Metal CPU ICB `alloc` metric spans:
 Prefer a new isolated worktree because previous project worktrees had unresolved rebase state. Do not remove or reset them. Clone just a detached worktree from the new branch tip, then compile a focused fixture:
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage91
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage91
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage91" -DAIVERSE_BUILD_HDR_TESTS=ON -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DCMAKE_BUILD_TYPE=Release || exit 1
@@ -632,7 +632,7 @@ The intermittent slowdown occurs in forced CPU MDI without AUTO, so further adju
 Existing `AIVERSE_ICB_SLOW_TRACE_FROM_FRAME` flag already supports beginning output after frame 175; it does not require another source commit. Use the existing Stage 91 executable and a fresh prefix; either trace just `slot=0` over 175..195 or all slots (24 messages cap can still fill in ~3 frames). Prefer slot 0 to compare same group across frames, but if full backend attribution is required use the existing per-frame CSV that accumulates both passes without the 24-line cap.
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage91 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage91 || exit 1
 mkdir -p build/batching-stage91/late175
 set -o pipefail
 AIVERSE_PALETTE_TEST_CASE=auto_stress \
@@ -732,8 +732,8 @@ When thread timing is explicitly ON, only then append two columns to the existin
 ### Safe Mac Studio steps (new isolated detached worktree)
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage95
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage95
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage95" \
@@ -793,7 +793,7 @@ GitHub source rewrite succeeded; a Bash `bash -n` syntax check of a local recons
 The owner's `AIVERSE-batching-stage95` worktree already has a successfully compiled Stage 95 executable, and some prior worktrees had unfinished rebase/merge operations. Do **not** reset or switch that worktree. Fetch and materialize **only the repaired shell runner** into a temporary file within `tools/`, because the script uses `cd "$(dirname "$0")/.."` to find project root:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage95 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage95 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage95-trials.sh \
   > tools/batching-stage95-trials-fixed.sh || exit 1
@@ -841,7 +841,7 @@ All three Stage 95 runs were relatively fast (no frames exceeding the 1.2ms slow
 Existing Stage 95 detached worktree already compiled `aiverse_material_batches`. Fetch and extract just this new file without switching branches, compile a standalone tiny diagnostic with AppleClang, then run:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage95 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage95 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-thread-clock-sanity.cpp > /tmp/aiverse-clock-sanity.cpp || exit 1
 clang++ -std=c++17 -O2 -Wall -Wextra -Werror /tmp/aiverse-clock-sanity.cpp -o /tmp/aiverse-clock-sanity || exit 1
@@ -896,8 +896,8 @@ Source inspection established that the wall start and end timestamps enclose `re
 ### Exact next Mac Studio steps — new detached worktree
 
 ```bash
-ROOT=/Users/aleksandrfeer/Projects/AIVERSE
-WT=/Users/aleksandrfeer/Projects/AIVERSE-batching-stage98
+ROOT=$HOME/Projects/AIVERSE
+WT=$HOME/Projects/AIVERSE-batching-stage98
 git -C "$ROOT" fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git -C "$ROOT" worktree add --detach "$WT" origin/perf/auto-batch-cost-metrics-20261119 || exit 1
 cmake -S "$WT" -B "$WT/build/batching-stage98" \
@@ -951,7 +951,7 @@ All three test runs fell entirely into the fast (<=1.2ms) population, with 81 me
 On existing `AIVERSE-batching-stage98` detached worktree, retrieve only the updated Python analyzer into `/tmp` and rerun on already-existing three Stage98 frame CSVs:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage98 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage98 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage95-analyze.py > /tmp/aiverse-stage99-analyze.py || exit 1
 python3 /tmp/aiverse-stage99-analyze.py \
@@ -995,7 +995,7 @@ Runner uses `set -euo pipefail` and does not switch branches, reset conflicting 
 The script resolves project root relative to its location inside `tools/`. Fetch only the runner into an untracked file with that directory, syntax-check, execute a bounded run:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage98 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage98 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage100-capture-slow.sh \
   > tools/batching-stage100-capture-slow-local.sh || exit 1
@@ -1059,7 +1059,7 @@ The most recent user-uploaded files `mdi-1-frames(2).csv`, `mdi-2-frames(2).csv`
 Use existing detached Stage98 worktree and compiled benchmark; do not switch/reset any existing branch or rebase state. Fetch the script as an untracked script under `tools/` so its path-relative `cd` resolves correctly:
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage98 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage98 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage102-repro.sh \
   > tools/batching-stage102-repro-local.sh || exit 1
@@ -1146,10 +1146,10 @@ Stage 103 extracted 8 real Mac Studio forced CPU MDI processes from archive `cap
 
 ### Exact Mac Studio invocation (without switching checkout or rebuilding engine)
 
-The old detached `/Users/aleksandrfeer/Projects/AIVERSE-batching-stage98` already contains a compiled fixture and may be used by fetching two script objects individually. Do not reset any worktree with an unresolved rebase.
+The old detached `$HOME/Projects/AIVERSE-batching-stage98` already contains a compiled fixture and may be used by fetching two script objects individually. Do not reset any worktree with an unresolved rebase.
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage98 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage98 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage104-trials.sh \
   > tools/batching-stage104-trials-local.sh || exit 1
@@ -1200,7 +1200,7 @@ The fixture authored 2048 unique primitives but the renderer actually submitted 
 ### Owner: rerun only analyzer on existing output
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage98 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage98 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage104-analyze.py \
   > /tmp/aiverse-stage105-analyze.py || exit 1

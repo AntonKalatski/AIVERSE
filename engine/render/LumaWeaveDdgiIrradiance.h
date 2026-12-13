@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiAtlas.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) DdgiIrradianceUniforms {
@@ -7,7 +8,7 @@ struct alignas(16) DdgiIrradianceUniforms {
 };
 static_assert(sizeof(DdgiIrradianceUniforms)==32);
 inline std::string ddgiIrradianceSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V2 float2
@@ -15,19 +16,19 @@ using namespace metal;
 #define V4 float4
 #define U2 uint2
 #define U4 uint4
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V2 vec2
 #define V3 vec3
 #define V4 vec4
 #define U2 uvec2
 #define U4 uvec4
-)S")+ddgiOctSource(metal)+(metal?R"S(
+)S")+ddgiOctSource(metal)+(metal?AIVERSE_MSL_SOURCE(R"S(
 struct U {uint4 layout,batch;};
 kernel void ddgiIrradiance(texture2d<float,access::write> atlas [[texture(0)]],
  device const float4* rays [[buffer(0)]],device const float4* radiance [[buffer(1)]],
  constant U& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
 #define STORE(p,v) atlas.write(v,p)
-)S":R"S(
+)S"):R"S(
 layout(local_size_x=64) in;
 layout(binding=0,rgba16f) writeonly uniform image2D atlas;
 layout(std430,binding=12) readonly buffer Rays {vec4 rays[];};

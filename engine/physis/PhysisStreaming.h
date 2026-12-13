@@ -2,7 +2,7 @@
 //
 // The grid is split into square chunks (chunkCells x chunkCells). Any entity
 // with an ActivityAnchor (a player, a camera rig, a vehicle, a scripted
-// region — the genre does not matter) keeps the chunks within its radius
+// region — the game does not matter) keeps the chunks within its radius
 // simulated; all other chunks are DORMANT: their weather, surface, fire and
 // local flood are frozen until an anchor comes near again. Dormant cells act
 // as walls for flood transfer (no water is lost or created at the border) and

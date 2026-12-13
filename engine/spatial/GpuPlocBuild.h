@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuPlocTypes.h"
 #include "GpuRadixSort.h"
 #include "GpuWideBvhQuery.h"
@@ -352,7 +353,7 @@ static_assert(std::size(kBodies)==size_t(Pass::Count)&&std::size(kGlslBindings)=
               std::size(kMslBindings)==size_t(Pass::Count)&&std::size(kBufferCounts)==size_t(Pass::Count));
 inline std::string source(Pass pass,bool metal){
     const auto n=uint32_t(pass);
-    std::string s=metal?R"S(#include <metal_stdlib>
+    std::string s=metal?AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -361,7 +362,7 @@ using namespace metal;
 #define uvec4 uint4
 #define floatBitsToUint as_type<uint>
 #define uintBitsToFloat as_type<float>
-)S":R"S(#version 450
+)S"):R"S(#version 450
 layout(local_size_x=64) in;
 )S";
     s+=kTypes;s+=kMath;

@@ -3,7 +3,7 @@
 Branch: `integration/motionweave-studio-facial-stage184`.
 Merge implementation: `1d8c76e99c924f0373067ba413fac7b5d4803018`.
 Parents: Studio/MotionWeave `04b4b3dc3` and VIVID `b5bbd3b319f67758ee0bb61c9061a78f99c00c25`.
-User explicitly requested this merge and further joint completion. ALL subsequent builds, logs and artifacts MUST live on KINGSTON: `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/`. Isolated source worktree: `/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/motionweave-completion`. Main user Studio worktree not modified.
+User explicitly requested this merge and further joint completion. ALL subsequent builds, logs and artifacts MUST live on BUILD_VOLUME: `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/`. Isolated source worktree: `$HOME/Projects/AIVERSE/.worktrees/motionweave-completion`. Main user Studio worktree not modified.
 
 ## Reconciliation
 15 conflicted files reconciled, retaining both histories and independent features: Model upload keeps 64-channel source morph bounds/aliases and transactional shared-texture publication; Renderer3D keeps Studio cache/batching and VIVID dynamic vertex override/provenance. Dynamic overrides bypass static caches, legacy morph blending and LOD. Tracked submission frames bypass packet replay to avoid stale invocation IDs; pure cache policy test added. Metal completed serial and retirement token APIs both retained; Vulkan failed fence does not collect garbage. WorldScene joins CPU workers and fences GPU before release, retaining Terra/NEREID cleanup. FPS timing/router and animation resource retirement both retained. Studio renderer receives the same GPU epoch as facial preview and polls retirements at frame boundary. Shared ModelVertex stays 60 bytes, MotionWeave remains pose owner; VIVID 52 semantic channel order and gameplay saves unchanged. MotionWeave Studio 64-channel shader ABI retained (requires hardware validation).
@@ -13,9 +13,9 @@ Fixed old web fixtures for facial_rig tab, current dock defaults and folders in 
 ## Actual verification
 - `npm --prefix apps/studio-web run build`: PASS before merge (TypeScript + Vite).
 - `npm --prefix apps/studio-web run test:facial`: PASS 4/4 before merge.
-- `TMPDIR=/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/tmp npm --prefix apps/studio-web run test:web`: PASS 73/73 after fixture fixes, log `web-tests.log` on KINGSTON.
-- CMake Debug configure with Studio HTML5/tests/tools/runtime AutoLOD ON: PASS, native directory on KINGSTON.
-- `cmake --build /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/native --target aiverse_studio aiverse_studio_facial_runtime_tests aiverse_studio_facial_preview_binding_tests aiverse_auto_lod_tests aiverse_vivid_creator aiverse_vivid_renderer_preview -j 8`: INCOMPLETE/FAIL detected in GameView.cpp:49 (void init used as bool) and :498 (ScenePacketBatch has no empty). Common models and runtime compiled; full build not successful. See `build.log`.
+- `TMPDIR=$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/tmp npm --prefix apps/studio-web run test:web`: PASS 73/73 after fixture fixes, log `web-tests.log` on BUILD_VOLUME.
+- CMake Debug configure with Studio HTML5/tests/tools/runtime AutoLOD ON: PASS, native directory on BUILD_VOLUME.
+- `cmake --build $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/native --target aiverse_studio aiverse_studio_facial_runtime_tests aiverse_studio_facial_preview_binding_tests aiverse_auto_lod_tests aiverse_vivid_creator aiverse_vivid_renderer_preview -j 8`: INCOMPLETE/FAIL detected in GameView.cpp:49 (void init used as bool) and :498 (ScenePacketBatch has no empty). Common models and runtime compiled; full build not successful. See `build.log`.
 - Native CTest, Metal pixels, GPU validation, Vulkan/GLES, performance: NOT RUN. CI not dispatched/queried. Imported historical Markdown trailing spaces/EOF blanks reported by cached diff-check; no conflict markers remain.
 
 ## Next
@@ -32,7 +32,7 @@ Fix GameView API mismatches without changing animation ownership, finish native 
 
 Implementation: `4f7d6afd60c962b7a6594aea97f8eef01acc0ce0`, same integration branch. Fixed RTS retirement result forwarding and ScenePacketBatch size query; qualified shared render::findNodePath and made retarget/loader headers self-contained; corrected VIVID groom subtraction, Creator slider helper pointer type, and portable gfx fixture namespace (also present in upstream 6064542).
 
-Actual KINGSTON builds: Studio, facial runtime/binding, AutoLOD, VIVID Creator PASS. Remaining acceptance target build still running in `build-fix4.log`. Earlier failed attempts retained as build.log/build-fix1..3.log. No animation save schema, 52 channel ordering, UI layout or gameplay ownership changes.
+Actual BUILD_VOLUME builds: Studio, facial runtime/binding, AutoLOD, VIVID Creator PASS. Remaining acceptance target build still running in `build-fix4.log`. Earlier failed attempts retained as build.log/build-fix1..3.log. No animation save schema, 52 channel ordering, UI layout or gameplay ownership changes.
 
 Unified Debug runner (tests-first.log): 12/17 PASS, 5 FAIL: auto_lod_runtime (malformed envelope throws), vivid_human_appearance (irisRadius fixture out of schema bounds), vivid_human_import (invalid fixture accepted), vivid_metal_sculpt_id (record rejected), vivid_actor_retirement (initialization rejected). Real Metal GPU and RHI tests PASS. Studio facial runtime and binding PASS. Python Studio contracts: 24/29 PASS; stale CMake/asset catalog/doc assertions and Python 3.8 Path.is_relative_to compatibility need repair. Do not report full suite passing. CI NOT RUN; GUI/pixel preview NOT RUN yet.
 
@@ -42,10 +42,10 @@ Next: finish acceptance target build, diagnose the five failures without relaxin
 
 Code: `647b7bc2e07ab1f99ca567022ac94cfed0d80dec` on this branch. Fixed reserved MSL identifiers `vertex` and `thread` in both actual-stream expansion kernels without changing CPU/GPU struct layout. GPU actor initialization now works before beginFrame; dispatch still rejects zero frame serial, covered by the original zero-frame fake RHI plus new rejection assertion. Updated malformed AutoLOD rejection, valid iris bound, real newline rejection and portable namespace fixtures. Studio source-contract assertions follow current asset catalog and documentation; bundle check supports system Python 3.8.
 
-Actual verification (KINGSTON):
+Actual verification (BUILD_VOLUME):
 - Native selected Debug tests: 24/24 PASS (`tests-second.log`). Additional owner/Metal ID/actor regression: 3/3 PASS (`tests-gpu-fixed.log`), actor overlaps previous set: 26 distinct passing tests.
 - Real Metal sculpt ID/depth/readback: PASS, `metal-id-fixed.log`.
-- Real single-actor Renderer3D + MotionWeave preview: PASS (`preview-actor-fixed.log`); 81,989 morph-changed pixels, 63,241 MotionWeave-changed pixels. Both same-frame colour/ID depth probes PASS with zero reported delta. PPM files: preview-baseline, preview-morph, preview-motionweave on KINGSTON. These verify a procedural fixture, not photoreal human quality.
+- Real single-actor Renderer3D + MotionWeave preview: PASS (`preview-actor-fixed.log`); 81,989 morph-changed pixels, 63,241 MotionWeave-changed pixels. Both same-frame colour/ID depth probes PASS with zero reported delta. PPM files: preview-baseline, preview-morph, preview-motionweave on BUILD_VOLUME. These verify a procedural fixture, not photoreal human quality.
 - Studio Python: 29/29 PASS (`studio-python-final.log`); TypeScript typecheck PASS (`web-typecheck.log`). Web suite remains 73/73 PASS from merge.
 - VIVID Creator, preview, Studio and focused targets compile. CI, Vulkan/GLES, complete regression, Studio visual parity, imported Creator and mask/crowd GUI cases NOT RUN yet.
 
@@ -55,7 +55,7 @@ Next: validate mask and crowd scenes; close 64-slot VIVID adapter coverage; cont
 
 Code `1cd6b732a100b8a01c302f2749b1d0bce2b4ee5e` on the same branch. MorphBinding documentation/diagnostic now follows shared kMaxMorphTargets, with regression covering all 52 fixed semantic channels, last palette slot and rejection just past the limit. No ABI/order changes. Renamed another reserved MSL `vertex` identifier in the preview-only mask producer.
 
-KINGSTON validation: VIVID morph binding + real MotionWeave bridge 2/2 PASS (`tests-palette.log`); both single-mask and two-mask real GPU scenes PASS (`preview-mask-fixed.log`, `preview-multi-mask-fixed.log`), alpha-hole and solid-occlusion probes report identical scene/ID depths. 12 independent actors PASS (`preview-crowd.log`: 179676 morph pixels, 183285 animated pixels). Actual Creator skin/eye/groom smoke PASS (`creator.log`, `creator.ppm`). Inspected preview-motionweave.png: procedural deformation fixture visible on shadowed floor, NOT photoreal face quality. Imported Creator/optical sweeps/full backend parity NOT RUN. Build log build-palette-mask.log. CI NOT RUN.
+BUILD_VOLUME validation: VIVID morph binding + real MotionWeave bridge 2/2 PASS (`tests-palette.log`); both single-mask and two-mask real GPU scenes PASS (`preview-mask-fixed.log`, `preview-multi-mask-fixed.log`), alpha-hole and solid-occlusion probes report identical scene/ID depths. 12 independent actors PASS (`preview-crowd.log`: 179676 morph pixels, 183285 animated pixels). Actual Creator skin/eye/groom smoke PASS (`creator.log`, `creator.ppm`). Inspected preview-motionweave.png: procedural deformation fixture visible on shadowed floor, NOT photoreal face quality. Imported Creator/optical sweeps/full backend parity NOT RUN. Build log build-palette-mask.log. CI NOT RUN.
 
 Next: finish native Studio facial preview ownership using shared ModelAssetProvider, async CPU decode, frame read leases and fenced retirement; imported Creator and broader animation tests remain.
 
@@ -63,7 +63,7 @@ Next: finish native Studio facial preview ownership using shared ModelAssetProvi
 
 Code `4a719af8c1c5a97b381c768155e28fd858877903`, branch `integration/motionweave-studio-facial-stage184`. Studio facial preview now owns one shared ModelAssetProvider instead of a direct unique Model/upload/release loop. CPU decoding/preparation uses its worker queue; takePrepared permits facial rig validation BEFORE publishPrepared performs the existing ModelStagingTransaction. Fresh publication keys retain last-good until success. Replacement invalidates renderer caches and uses the cache's fenced retirement; a ModelReadLease spans Animator evaluation through Renderer3D rendering/endFrame. CPU source cancellation is separate from generation retirement. Project changes drain the owner and texture cache. Failed epoch/fence cleanup quarantines the stopped provider, preserving GPU safety (exceptional memory retention remains intentional). One Animator remains pose owner; no browser file writes, animation schema or 52-channel order changes. Public provider additions are source-compatible; existing load/publishReady unchanged.
 
-Actual checks, all outputs on KINGSTON:
+Actual checks, all outputs on BUILD_VOLUME:
 - `cmake --build .../native --target aiverse_studio aiverse_studio_facial_gpu_tests -j 8`: PASS (`build-final-studio.log`). Also built model_asset_provider_api, async_model_cpu_queue, model_image_transaction targets. Existing unused-lambda-capture warning in ModelResourceCache.h remains.
 - `TMPDIR=.../tmp bash run-tests.sh --no-build --build-dir .../native --filter '^(studio_facial_(gpu|runtime|preview_binding)|model_asset_provider_api|render_model_image_transaction|render_async_model_cpu_queue)$' --ctest-jobs 1`: 6/6 PASS (`tests-final-studio.log`, report `native/test-reports/20261120-143957-3541`). Real Metal Studio GPU test verifies asynchronous glTF import, render read lease, bad reimport retaining last-good, superseded same-source request and safe replacement/clear.
 - `PYTHONDONTWRITEBYTECODE=1 TMPDIR=.../tmp python3 -m unittest discover -s tools/studio -p 'test_*.py'`: 29/29 PASS (`studio-python-provider.log`). git diff --check PASS (line-ending conversion notices only).
@@ -86,7 +86,7 @@ Merge `ef11263a5afec830c4522c5ed7d719af5fad01aa` includes VIVID `2b7c4f967309726
 | Studio async import, last-good and frame leases | Implemented; real Metal lifecycle PASS |
 | Complete cross-platform/photoreal/Studio UI parity | Partial; Vulkan/GLES, production artwork and WKWebView screenshot parity NOT VERIFIED |
 
-Deliverables: `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/native/apps/studio-native/AiverseStudioHTML5.app`, native `aiverse_vivid_creator`, logs and captures in the same external build root. Source remains the isolated integration worktree. Next: Windows/Linux/Vulkan/GLES builds on corresponding hosts and visual Studio acceptance; use this joint handoff rather than restarting from earlier source-only stage notes.
+Deliverables: `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/native/apps/studio-native/AiverseStudioHTML5.app`, native `aiverse_vivid_creator`, logs and captures in the same external build root. Source remains the isolated integration worktree. Next: Windows/Linux/Vulkan/GLES builds on corresponding hosts and visual Studio acceptance; use this joint handoff rather than restarting from earlier source-only stage notes.
 
 
 ## Visual acceptance repairs — 2026-11-20
@@ -121,7 +121,7 @@ second scheduler, authoritative ECS edits, renderer shader changes or default
 experimental batching/ICB changes.
 
 Actually executed (all build/log/image artifacts under
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid`):
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid`):
 - CMake builds Creator, CPU actor, human appearance and human creator tests: PASS.
   Final logs build-iris-radius.log, build-creator-contract.log, build-creator-light.log.
 - Rebuilt aiverse_vivid_renderer_preview and aiverse_studio: PASS,
@@ -177,7 +177,7 @@ Source: official Epic MetaHuman-DNA-Calibration revision
 SHA256 `e764cfab938283231bcb3e5af1c7bcbec5154bab4804aafa1b5b7dc6e400ca5e`.
 Internal DNA descriptor is "Archtype" (filename is Ada). SDK, original sample,
 converted assets, builds and captures live ONLY under
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/metahuman/`; not vendored.
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/metahuman/`; not vendored.
 SOURCE.json records source URL/revision/hash and local SDK license path.
 The official repository supports legacy UE <=5.5 DNA, not 5.6+; current general
 MetaHuman licensing and the older Calibration license are separate documents.
@@ -277,7 +277,7 @@ uses bind + bob instead of absolute zero, preserving nonzero imported head offse
 No new scheduler, authoritative gameplay, DNA schema or shared renderer edits.
 
 Actual checks (all artifacts in
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/):
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/):
 - `cmake --build .../native --target aiverse_vivid_creator -j 8`: PASS, build.log.
 - Node preparation front/quarter: PASS, prepare-final.log, prepare-quarter.log.
   node --check script and git diff --check PASS.
@@ -296,7 +296,7 @@ Actual checks (all artifacts in
   Earlier ada-front.png showed RGB clothing masks as red/green/purple colours;
   final uniform author-colour fallback fixes those diagnostic mask colours.
 - SOURCE.json records URL, hash and companion-export distinction. SDK/sample and
-  npm package-lock/dependencies remain external on KINGSTON, none vendored.
+  npm package-lock/dependencies remain external on BUILD_VOLUME, none vendored.
 
 A read attempt at sparse checkout UnrealFest.zip failed because sparse checkout
 excluded it; no asset depended on that archive. Full source and final snapshots
@@ -332,7 +332,7 @@ Read the published assets/viewer.js as a material-channel reference, did not
 execute it. Existing 16 embedded images were copied directly where applicable;
 extra maps downloaded via curl with normal certificate checking. Python urllib
 attempts failed with local CERTIFICATE_VERIFY_FAILED; no TLS verification bypass.
-External sharp@0.34.5 added to the KINGSTON tooling/package-lock.
+External sharp@0.34.5 added to the BUILD_VOLUME tooling/package-lock.
 
 Offline conversion: cloth RGB region masks now blend authored colours, available
 micro/macro detail and AO, with linear-to-sRGB output and a mip-like prefilter for
@@ -351,14 +351,14 @@ Creator adds --portrait for close inspection of the normalized full-body asset.
 README and docs/vivid.md updated. No DNA/save/API/channel ordering, gameplay,
 shared scheduler, renderer GPU ABI or default experimental settings changed.
 
-Actually executed, all under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid:
+Actually executed, all under $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid:
 - Native Creator + human appearance target build PASS: full-character/build-textures.log.
 - Studio rebuild PASS: full-character/build-studio-textures.log.
 - Unified run-tests.sh --no-build --build-dir .../native --filter
   '^vivid_human_appearance$' --ctest-jobs 1: 1/1 PASS, including material quality
   budgets. Log full-character/test-textures.log; report
   native/test-reports/20261120-152153-72698.
-- node test_bake_materials.cjs <tooling> <KINGSTON tmp>: PASS,
+- node test_bake_materials.cjs <tooling> <BUILD_VOLUME tmp>: PASS,
   full-character/test-bake-final.log. Synthetic fixtures deliberately separate R
   coverage from source A; check correct alpha, authored cloth colour/sRGB values,
   colour roundtrip and path traversal rejection. Syntax checks and diff --check PASS.
@@ -406,12 +406,12 @@ changes. Additional primitives increase native imported vertices 125302 ->159396
 interchange sharing does NOT currently imply zero additional native GPU memory.
 
 All assets/logs/captures remain external under
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/`.
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/`.
 Preferred asset supersedes ada-textured-filtered:
 `ada-soft-alpha/manifest.json` (diagnostic-*.json are opaque controls, NOT delivery).
 Actual verification:
 - node --check baker and test: PASS; git diff --check: PASS.
-- node tools/vivid-dna-import/test_bake_materials.cjs <external tooling> <KINGSTON tmp>:
+- node tools/vivid-dna-import/test_bake_materials.cjs <external tooling> <BUILD_VOLUME tmp>:
   PASS, test-alpha.log. Fractional R=128 versus A=0 preserved, transparent zero,
   BLEND lash path, shared core accessors/textures + MASK .5, cloth conversion,
   unsafe path rejection. Synthetic test updated to exercise fractional coverage.
@@ -437,7 +437,7 @@ Hair tangent-atlas anisotropy and original UE skin/eye lighting parity remain
 unfinished; this is a soft-coverage correction, not a photorealism completion.
 Next action: validate full-body clips and moving-camera/animated hair layers,
 then refine original skin/eye and strand-lighting fidelity. Keep all builds and
-artifacts on KINGSTON. Untracked web dist/node_modules symlinks left unchanged.
+artifacts on BUILD_VOLUME. Untracked web dist/node_modules symlinks left unchanged.
 
 
 ## Imported appearance profiles and matte correction — 2026-11-20
@@ -469,7 +469,7 @@ Touched engine/character/vivid/{HumanAppearance.h,HumanMaterials.cpp,HumanImport
 tools/vivid-creator/main.cpp, tools/vivid-dna-import scripts/README, tests/vivid/
 human_appearance.cpp and docs/vivid.md.
 
-Executed on KINGSTON under AIVERSE-builds/motionweave-vivid/full-character:
+Executed on BUILD_VOLUME under AIVERSE-builds/motionweave-vivid/full-character:
 - build-look-final.log: Creator, appearance/import tests build PASS.
 - test-look-final.log: run-tests.sh --no-build --filter
   '^vivid_human_(appearance|import)$' --ctest-jobs 1, 2/2 PASS. Tests cover
@@ -489,7 +489,7 @@ external companion viewer-reference.js. This is an implemented portable subset,
 not all MH controls: no original texture-index library, authored accent masks,
 geometry hair grooming, corneal refraction or complete UE scattering parity.
 Next: Studio native profile UI, final contrasting look/body frames and persistence
-checks. All build outputs/assets/logs/screens remain on KINGSTON.
+checks. All build outputs/assets/logs/screens remain on BUILD_VOLUME.
 
 
 ## Studio appearance panel and rigid-groom body follow — 2026-11-20
@@ -534,8 +534,8 @@ generated/HumanAppearancePanel TSX/CSS, humanLookSchema and tests; VIVID
 HumanMaterials.cpp, appearance test, Creator main; docs/vivid.md and new
 vivid-appearance-controls.md. See git show for exact full paths.
 
-Verification, all builds/caches/assets/logs on KINGSTON at
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/`:
+Verification, all builds/caches/assets/logs on BUILD_VOLUME at
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/`:
 - Final native app/Creator/GPU target build PASS: full-character/
   build-look-publish-final.log. Previous build-studio-look-final.log also built
   the app and new session target; build-look-session-test.log final fixture.
@@ -554,14 +554,14 @@ Verification, all builds/caches/assets/logs on KINGSTON at
 - npm run typecheck PASS; npm run test:web 75/75 PASS (including 2 profile import
   tests). web-look-checks.log records passing tests plus an initial failed
   `tsc -b --tsBuildInfoFile` attempt (TS5094). Corrected to `npx tsc --incremental
-  --tsBuildInfoFile <KINGSTON>/web-look.tsbuildinfo` and `npx vite build`: PASS.
+  --tsBuildInfoFile <BUILD_VOLUME>/web-look.tsbuildinfo` and `npx vite build`: PASS.
   Final web-look-final-build.log PASS; bundle copied into native app and verified
-  present. Existing dist symlink targets KINGSTON. First npm attempt used repo
+  present. Existing dist symlink targets BUILD_VOLUME. First npm attempt used repo
   root and failed ENOENT; corrected explicit apps/studio-web workdir. Dock tests
   initially exposed generator not adding the default right-stack entry, then
   old two-tab assumptions; registration and fixtures updated, all pass.
 - Python UI contracts: 29/29 PASS, test-studio-contracts-look-final.log, using
-  PYTHONPYCACHEPREFIX on KINGSTON. git diff --check PASS.
+  PYTHONPYCACHEPREFIX on BUILD_VOLUME. git diff --check PASS.
 - Real Creator Metal --smoke --still --asset ada-look-controls/manifest.json:
   ada-matte-final-portrait.{log,ppm,png} and --appearance look-variation.json
   ada-look-variant-fixed-full.{log,ppm,png}, ada-look-variant-portrait.*.
@@ -571,11 +571,11 @@ Verification, all builds/caches/assets/logs on KINGSTON at
 - UI tool reports Mac locked. User explicitly replied 'Пока проверяй без
   интерфейса'. WKWebView desktop/240px interaction/screenshots NOT RUN; no claim
   of manual UI acceptance. verify_mac.sh not run literally because it hardcodes
-  a repo-local build directory; relevant builds/tests performed at KINGSTON.
+  a repo-local build directory; relevant builds/tests performed at BUILD_VOLUME.
   Full engine suite, animation-wide body/clothing/culling checks and Vulkan/GLES
   NOT RUN. No CI/push/main mutation.
 
-Ready external sample: KINGSTON root `VIVID-Look-Lab/content/Ada` with source
+Ready external sample: BUILD_VOLUME root `VIVID-Look-Lab/content/Ada` with source
 companion, `human-looks/Ada-Matte.json`, `Ada-Variation.json`, and launcher
 `Open-VIVID-Look-Lab.command`. Project was prepared, not opened interactively.
 Choose Panels > VIVID Appearance, select Ada/model.gltf, Load model profile,
@@ -601,7 +601,7 @@ No save schema/runtime/renderer change. Wardrobe, body masks, baking and Studio
 assembly button are still outstanding; this is a prerequisite, not completed UI.
 Verified cmake build target aiverse_modeling_tests and run-tests.sh --no-build
 --filter '^modeling_authoring$' --ctest-jobs 1: 1/1 PASS including skinned morph
-roundtrip. All builds/logs on KINGSTON: motionweave-vivid/full-character/
+roundtrip. All builds/logs on BUILD_VOLUME: motionweave-vivid/full-character/
 {build,test}-wardrobe-export.log; report native/test-reports/20261120-155942-27803.
 git diff --check PASS. Full regression/UI/other platforms NOT RUN. No CI/push.
 Next: native wardrobe recipe, masking and bake pipeline, then typed Studio UI.
@@ -626,7 +626,7 @@ No automatic clothing fitting or physics; external skinned clothes must match ri
 No UI/button or filesystem publication yet. Next stage: safe native async build,
 Studio garment/mask controls, actual Ada package roundtrip and native captures.
 
-Verification: KINGSTON full-character/build-wardrobe-core-final.log and
+Verification: BUILD_VOLUME full-character/build-wardrobe-core-final.log and
 test-wardrobe-core.log: modeling_authoring + vivid_human_wardrobe +
 vivid_human_appearance 3/3 PASS (report 20261120-160550-42160). Final core changes
 (baseline body bounds, idempotent hides, optional cloth finish) rebuilt and
@@ -685,13 +685,13 @@ HumanImport, HumanWardrobe, their tests; tools/vivid-creator main/assemble and
 wardrobe_fixture.py; docs/vivid.md and vivid-character-assembly.md. No external
 MetaHuman/companion data is committed. Procedural fixture accessories are original.
 
-Verification: ALL builds, assets, logs, packages and captures on KINGSTON under
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/. Logs below are full-character/.
+Verification: ALL builds, assets, logs, packages and captures on BUILD_VOLUME under
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/. Logs below are full-character/.
 - cmake --build native targets aiverse_studio, aiverse_vivid_creator,
   aiverse_studio_human_appearance_session_tests, aiverse_vivid_human_wardrobe_tests,
   aiverse_vivid_human_import_tests, aiverse_vivid_assemble: PASS across scoped builds;
   final build-wardrobe-complete.log. Final app contains built web dist.
-- Unified run-tests.sh --no-build --build-dir <KINGSTON>/native --ctest-jobs 1
+- Unified run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --ctest-jobs 1
   filter '^(studio_human_appearance_session|vivid_human_import|vivid_human_wardrobe|
   vivid_human_appearance|modeling_authoring)$': 5/5 PASS, test-wardrobe-final.log,
   report 20261120-161832-58357 (before final body normalization).
@@ -702,10 +702,10 @@ Verification: ALL builds, assets, logs, packages and captures on KINGSTON under
   Session tests exercise actual async dispatch, imported defaults/GUID resolution,
   output/recipe creation, duplicate-name failure without partial output, bad GUID.
 - npm run typecheck PASS; npm run test:web 75/75 PASS; npx tsc --incremental
-  --tsBuildInfoFile <KINGSTON>/web-wardrobe.tsbuildinfo && npx vite build PASS
+  --tsBuildInfoFile <BUILD_VOLUME>/web-wardrobe.tsbuildinfo && npx vite build PASS
   (tool output, bundle index-BHaoxO61.js). Initial typecheck caught missing
   StudioField htmlFor and 'texture' instead of AssetKind 'image'; corrected.
-- PYTHONPYCACHEPREFIX=<KINGSTON>/python-cache python3 -m unittest discover
+- PYTHONPYCACHEPREFIX=<BUILD_VOLUME>/python-cache python3 -m unittest discover
   -s tools/studio -p 'test_*.py' -v: 29/29 PASS, test-wardrobe-ui-contracts.log.
 - Actual Ada builds: Characters/Ada-Wardrobe-Ready/model.glb (160971 vertices,
   9 meshes,22 materials,89316788 bytes); Characters/Ada-Baked-Body-Normalized/
@@ -732,9 +732,9 @@ Verification: ALL builds, assets, logs, packages and captures on KINGSTON under
   manual WKWebView 1440/240px and multi-pose wardrobe acceptance NOT RUN. User
   explicitly authorized checking without UI while Mac is locked; no repeated
   unlock/approval request. verify_mac.sh not run verbatim because it hardcodes
-  repo-local build output; equivalent scoped builds use KINGSTON.
+  repo-local build output; equivalent scoped builds use BUILD_VOLUME.
 
-Ready launch: KINGSTON Open-VIVID-Look-Lab.command. In VIVID Appearance select
+Ready launch: BUILD_VOLUME Open-VIVID-Look-Lab.command. In VIVID Appearance select
 Ada/model.gltf, Load model profile, Загрузить гардероб модели, choose a NEW name,
 Собрать персонажа, then Показать собранного персонажа. START-HERE.txt updated.
 Only existing untracked dist/node_modules symlinks should remain in worktree.
@@ -765,9 +765,9 @@ separate DNA/template/Identity flows; do not claim full Unreal feature parity.
 Current DNA adapter still legacy head diagnostic only; its limitations remain.
 
 Verification: cmake builds aiverse_vivid_human and aiverse_vivid_face_shape_tests
-PASS. Unified run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+PASS. Unified run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
 '^vivid_face_shape$' --ctest-jobs 1 PASS. Logs full-character/build-face-shape-
-{core,test}.log and test-face-shape-core.log on KINGSTON. Fixture verifies
+{core,test}.log and test-face-shape-core.log on BUILD_VOLUME. Fixture verifies
 recipe validation, neutral identity, width, unchanged topology, photo depth,
 scan correspondences. No UI/actual Ada visual/animated-pose acceptance yet.
 No CI/push. Next: Studio native preview/build persistence, photo landmark UI,
@@ -793,7 +793,7 @@ async build status. Optional face field is additive, old appearance/wardrobe cal
 remain valid; wardrobe independentRig defaults false. No renderer core changes,
 no automatic binary DNA compatibility expansion, no browser project writes.
 
-All outputs on `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid`.
+All outputs on `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid`.
 Executed verification:
 - CMake targets aiverse_studio_human_appearance_session_tests,
   aiverse_vivid_human_wardrobe_tests, aiverse_vivid_assemble, aiverse_studio,
@@ -803,16 +803,16 @@ Executed verification:
   target dependency. Initial wardrobe test fixture declared morph name without
   channels; fixed fixture. Logs build-face-integration.log/build-face-studio.log
   retain these failures, later build-face-final-tests.log PASS.
-- run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+- run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
   '^(vivid_face_shape|vivid_human_wardrobe|studio_human_appearance_session|studio_facial_preview_binding|studio_facial_gpu)$'
   --ctest-jobs 1 PASS 5/5; report 20261120-164640-3967.
   Additional translated/nonuniform-scaled socket fixture PASS, report
   20261120-164734-4623. Session tests execute real async face bake/scan/parts import.
 - npm run typecheck, npm run test:web (75 tests), npx tsc --incremental
-  --tsBuildInfoFile <KINGSTON>/web-face.tsbuildinfo, npx vite build PASS.
+  --tsBuildInfoFile <BUILD_VOLUME>/web-face.tsbuildinfo, npx vite build PASS.
   After final recipe restoration UI, typecheck + vite repeated PASS.
   One initial npm invocation at repo root failed ENOENT; reran in studio-web.
-- PYTHONPYCACHEPREFIX=<KINGSTON>/python-cache python3 -m unittest discover
+- PYTHONPYCACHEPREFIX=<BUILD_VOLUME>/python-cache python3 -m unittest discover
   -s tools/studio -p 'test_*.py' -v PASS 29/29.
 - Actual Ada build using optional assembly CLI FACE_JSON: Ada-Face-Edited,
   159396 vertices, 7 meshes, 17 materials, 95831620 bytes, self-contained GLB.
@@ -822,7 +822,7 @@ Executed verification:
   full-character/ada-face-edited.png and control ada-face-baseline.png.
   Eye/eyelash edge artifacts exist in BOTH old undeformed wardrobe and new face
   preview; NOT clean portrait visual acceptance. No shadows disabled to hide them.
-- Latest web dist copied into KINGSTON AiverseStudioHTML5.app Resources/studio-web.
+- Latest web dist copied into BUILD_VOLUME AiverseStudioHTML5.app Resources/studio-web.
   git diff --check PASS. No CI/push. User authorized tests without locked Mac UI;
   manual WKWebView/narrow panel interaction NOT RUN. Creator image is NOT a Studio
   panel screenshot. Full animated-pose/foreign head asset acceptance NOT RUN.
@@ -864,26 +864,26 @@ backdrop toggle and reset. Settings remain until project/binding reset, not on d
 Creator CLI `--studio-lighting ID` uses the SAME rigs/geometry for captures;
 without option its legacy optical lighting/floor is retained. No new ImGui controls.
 
-Verification actually executed, all outputs on KINGSTON:
+Verification actually executed, all outputs on BUILD_VOLUME:
 - CMake targets aiverse_studio, aiverse_vivid_creator,
   aiverse_studio_human_appearance_session_tests PASS. Initial aggregate braces
   error in new header failed compile; fixed. Original build-studio-lighting.log
   retains failure; build-studio-lighting-retry.log final success.
-- run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+- run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
   '^studio_human_appearance_session$' --ctest-jobs 1 PASS. Report
   native/test-reports/20261120-165318-10617; test-studio-lighting.log.
   Checks 8 catalog entries, selection, invalid selection atomicity, cyclorama
   vertex/index counts and every triangle winding against smooth normals.
 - npm run typecheck, npm run test:web (75), npx vite build PASS.
-  dist is KINGSTON symlink; latest dist copied into native app Resources/studio-web.
-- PYTHONPYCACHEPREFIX=<KINGSTON>/python-cache python3 -m unittest discover
+  dist is BUILD_VOLUME symlink; latest dist copied into native app Resources/studio-web.
+- PYTHONPYCACHEPREFIX=<BUILD_VOLUME>/python-cache python3 -m unittest discover
   -s tools/studio -p 'test_*.py' -v PASS29; test-lighting-ui-contracts.log.
 - Actual native Creator --smoke --still --studio-lighting <ID> with the SAME
   external Ada-Face-Edited asset/camera/pose for all8: PASS8/8, each log has
   pipelineFailures=0 and pass=1. All eight PNGs visually inspected: visible
   distinct light tint/contrast, curved continuous ground/background and sun shadow.
   full-character/light-{neutral,portrait,warm,cool,dramatic,rim,gel,catalog}.{png,log,ppm}
-  under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid.
+  under $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid.
   full-character/lighting-gallery.html links all actual PNGs; no generated/fake
   character images. Left overlay is legacy Creator, NOT new Studio control UI.
 - git diff --check PASS. No CI/push. Manual WKWebView/narrow dock screenshots
@@ -897,7 +897,7 @@ lighting stage does not repair imported material anatomy. Cyclorama is oriented
 behind +Z-facing character and fixed in world; rig yaw rotates sources only.
 No scene export or persistent project light-preset file. Next: unlocked Studio
 controls QA, orbit/rotation acceptance and existing close-up eye material fix.
-Build/launch remains KINGSTON/Open-VIVID-Look-Lab.command. No source assets staged.
+Build/launch remains $BUILD_VOLUME/Open-VIVID-Look-Lab.command. No source assets staged.
 
 
 ## 2026-11-20 — Visual QA: hair and eyelashes FAIL
@@ -906,7 +906,7 @@ Report commit `23df5d50b490d6926d5a0e0228827c12d17c475c` on
 `integration/motionweave-studio-facial-stage184`; no product/source asset changes.
 Read docs/qa/vivid-hair-lashes-2026-11-20.md before further appearance work.
 Actual existing Creator binary hash/version and asset hash captured in
-KINGSTON/full-character/hair-lashes-qa-20261120/environment.json.
+$BUILD_VOLUME/full-character/hair-lashes-qa-20261120/environment.json.
 Three new actual Metal portraits: catalog, neutral, rim; all renderer logs
 pipelineFailures=0/pass=1, but eyelashes visually FAIL3/3 (dark jagged bands),
 hair silhouette FAIL especially against light background (hard card fragments).
@@ -924,7 +924,7 @@ using standard-library PNG unfilter/zlib. No build/tests/CI/push. Pillow missing
 in default Python3.8 and3.12; no dependencies installed. Report2 PASS technical
 checks,3 FAIL,3 NOT RUN. Animation/blink/orbit/Studio UI NOT RUN (user authorized
 without locked UI). No retouching, UI simulation or fabricated screenshots.
-Evidence/report under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/
+Evidence/report under $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/
 full-character/hair-lashes-qa-20261120/. Next: investigate companion eyelash
 opacity extraction first; restore texture coverage, then isolate eyeshell/edge
 and hair core/fringe quality with matched A/B and actual blink/orbit validation.
@@ -961,13 +961,13 @@ Also corrected prior Studio light/cyclorama positioning to match character previ
 normalization (max bind extent→2), rather than raw asset units. No viewport layering
 or camera/UI geometry changes. Runtime source model/wardrobe assets unchanged.
 
-Actually executed, outputs under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid:
+Actually executed, outputs under $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid:
 - CMake aiverse_studio, aiverse_vivid_creator,
   aiverse_studio_human_appearance_session_tests, aiverse_studio_facial_gpu_tests PASS.
   build-idle-poses.log, build-idle-checks.log, build-idle-capture-fix.log.
   One Python edit invoked from web directory failed FileNotFoundError before any
   write; rerun at explicit worktree root succeeded. No failed native compile.
-- run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+- run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
   '^(studio_human_appearance_session|studio_facial_gpu)$' --ctest-jobs 1 PASS2/2;
   native/test-reports/20261120-170617-19019, full-character/test-idle-poses.log.
   Fixture tests default enabled state, invalid settings atomicity, paired blink,
@@ -975,8 +975,8 @@ Actually executed, outputs under /Volumes/KINGSTON/AIVERSE-builds/motionweave-vi
   Existing real Metal GPU fixture passes with default preview clip integration.
 - npm run typecheck && npm run test:web (75) && npx vite build PASS. After final
   clothing-intersection hint, typecheck/vite repeated PASS; latest dist copied
-  into native app Resources/studio-web on KINGSTON.
-- Python UI contracts using KINGSTON PYTHONPYCACHEPREFIX PASS29/29,
+  into native app Resources/studio-web on BUILD_VOLUME.
+- Python UI contracts using BUILD_VOLUME PYTHONPYCACHEPREFIX PASS29/29,
   full-character/test-idle-ui.log. git diff --check PASS.
 - Actual Creator fixed-time native renders visually inspected:
   full-character/idle-poses/{relaxed-native,a_pose-native,t_pose-native,
@@ -1014,7 +1014,7 @@ Executed read-only filesystem/launcher discovery and official documentation
 lookup. Builds/tests NOT RUN (investigation only); CI NOT RUN; no push.
 Next: locate usable Unreal installation or skeletal-animation export, then
 validate retargeting with garment rigs and independent face/body clips. Keep
-all project copies/builds/caches/captures on KINGSTON. Current procedural idle
+all project copies/builds/caches/captures on BUILD_VOLUME. Current procedural idle
 is not MetaHuman-quality parity; eyelash alpha and T-pose shirt defects remain.
 
 
@@ -1042,7 +1042,7 @@ unchanged. Working content/Ada/baseColor_8.png repaired with original backed up
 under full-character/motion-review/source-texture-backup. Other baked packages
 still need rebake. No third-party assets added to Git.
 
-All builds/artifacts on /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid.
+All builds/artifacts on $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid.
 CMake aiverse_studio, aiverse_vivid_creator, aiverse_studio_human_appearance_session_tests,
 aiverse_studio_facial_gpu_tests PASS (build-motion-phase-fix.log).
 First tests FAIL1/2 due seek cancelling fade (test-motion-review.log), corrected
@@ -1089,17 +1089,17 @@ Docs: vivid-skm-attachments.md, Studio stage91; vivid.md and motion QA explicitl
 WITHDRAW the previous hair-attachment conclusion after user reported hair detached.
 This stage does NOT claim Ada hair is repaired; no new character assets changed.
 
-Actual checks: all builds/caches/output KINGSTON. Native aiverse_studio,
+Actual checks: all builds/caches/output BUILD_VOLUME. Native aiverse_studio,
 aiverse_vivid_human_wardrobe_tests, aiverse_studio_human_appearance_session_tests
 PASS (build-skm-final.log). CTest2/2 PASS, final report
 native/test-reports/20261120-175028-57514, test-skm-final.log; earlier scoped run
 also2/2. Added real snap/local-offset/keep-world, parent rotation+scale, independent
 skin and exported GLB socket roundtrip, duplicate/missing socket rejection checks.
-npm typecheck + existing75 web tests + incremental tsc(KINGSTON cache) + vite PASS;
-final typecheck/vite repeated after selector adjustment; dist copied into KINGSTON
+npm typecheck + existing75 web tests + incremental tsc(BUILD_VOLUME cache) + vite PASS;
+final typecheck/vite repeated after selector adjustment; dist copied into BUILD_VOLUME
 native app. Python UI29 PASS(test-skm-ui.log); diff --check PASS.
 verify_mac.sh NOT RUN because it hardcodes internal build output contrary to user;
-used scoped KINGSTON checks instead. Native UI/screenshots and visual SKM motion
+used scoped BUILD_VOLUME checks instead. Native UI/screenshots and visual SKM motion
 NOT RUN. No CI/push/main change. No imported Unreal .uasset parsing or full parity.
 
 Next: fix Ada's actual hair attachment by locating/extracting its mesh/rig and
@@ -1117,7 +1117,7 @@ upperarm bind-world frames only (relative1e-3, reject conflicting donors). Ada h
 upperarms1052/1061 were skipped before; head includes exposed shoulder geometry.
 No mask or vertex removal. StudioHumanLookSessionTests asserts truncated joint
 follows complete arm and distant same-name joint does not. Builds aiverse_studio,
-aiverse_vivid_creator, session tests PASS on KINGSTON (build-shoulder-sync.log);
+aiverse_vivid_creator, session tests PASS on BUILD_VOLUME (build-shoulder-sync.log);
 scoped studio_human_appearance_session PASS1/1 report20261120-191116-6147.
 Actual native Metal shoulder-sync/t-pose.png inspected: large shoulder patches gone;
 minor collar-edge skin still visible. pass1/pipelineFailures0. No full outfit QA,
@@ -1133,7 +1133,7 @@ honestly: those grooms were NOT yet attached. Do not claim this shoulder fix doe
 Code `440a57d56b63b700d626b04675a95cc482f88328`, integration/motionweave-studio-facial-stage184.
 New attach_grooms.cjs bind-preserves unskinned cards using inverse TRS chains;
 prepare_full_character applies it to Hair_/Eyebrows_ nodes after framing.
-Working KINGSTON Ada/model.gltf hierarchy corrected with backup; new assembled
+Working BUILD_VOLUME Ada/model.gltf hierarchy corrected with backup; new assembled
 Ada-Groom-Bound used for testing. Both cards now descend from vivid_face_head;
 brows46 morph targets retained, eyelashes remain skinned face. Actual bind error
 <4.4e-7. No copied animation, shaders, vertex edits, binary Git assets or save API.
@@ -1150,7 +1150,7 @@ sequenceAnimator lifetime on publication/release; offline sequences omit control
 and reject unexpected model rebuilds. LLDB launch stalled under Rosetta and was
 stopped, system report provided stack. No unrelated processes stopped.
 Final head-final168 and poses-final360 native frames completed successfully;
-encoded7s/15s videos on KINGSTON, pipelineFailures0. Inspected turn/tilt/blinks/T:
+encoded7s/15s videos on BUILD_VOLUME, pipelineFailures0. Inspected turn/tilt/blinks/T:
 hair follows head; large shoulder protrusions gone; small collar intersections,
 coarse hair silhouette and GRAY EYES still fail. Not universal groom/UE parity.
 See docs/qa/vivid-head-binding-2026-11-20.md and groom-binding/gallery.html.
@@ -1179,7 +1179,7 @@ Neutral-light168frame head sweep completed, inspected turn36/blink41; eyes
 close, hair follows, contrast retained. Jagged lash/eyelid edges, bright sclera,
 coarse iris detail and no refractive cornea still limit quality. No UE parity.
 
-All artifacts full-character/eye-review on KINGSTON. New Ada-Eyes-Reviewed
+All artifacts full-character/eye-review on BUILD_VOLUME. New Ada-Eyes-Reviewed
 assembled model; working content/Ada factors/default updated with source-backup.
 Historical assembled assets unchanged. Native Studio/Creator/session targets
 built PASS. Node test_bake_materials.cjs PASS incl overlay regression. Scoped
@@ -1199,7 +1199,7 @@ assembly accepts baked Eye with portable PBR. Appearance adds3 fields(schema75).
 Baker uses original iris fibers, radial limbus and restrained sclera; cartilage
 strip material fixed white jagged edges. No geometry shrinking/deletion, lashes
 alpha and51 morphs retained. Working Ada source updated with JSON backups; new
-Ada-Eye-Optics asset, all external on KINGSTON. Creator --eye-detail .85 camera.
+Ada-Eye-Optics asset, all external on BUILD_VOLUME. Creator --eye-detail .85 camera.
 
 Native builds PASS; Node baker PASS;4/4 CTests PASS report20261120-200027-32474.
 GLSL12/12 stages syntaxPASS ES300/330,Q0/1/2; initial harness missing ColorSpace
@@ -1238,7 +1238,7 @@ pupil with small sharp highlights; previous final-catalog.png was pale and is
 DIAGNOSTIC ONLY. Final local-motion168 frames completed, inspected turn36,
 blink41,tilt110; glints move without erasing iris; cartilage white edges gone.
 pipelineFailures0. Encoded eyes-reviewed.mp4:168frames1500x92024fps (7s).
-All artifacts /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/eye-optics/.
+All artifacts $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/eye-optics/.
 gallery.html points at reviewed images/video, previous takes retained as history.
 Source content/Ada and assembled Ada-Eye-Optics retain previous stage's changes.
 
@@ -1270,9 +1270,9 @@ Smoke gate permits zero shadow submissions only for explicit off.
 PASS: Creator/Studio/appearance build (build-final.log), final CLI Creator build
 (build-final-cli.log), CTest vivid_human_appearance 1/1, Node baker + folded-plane
 normal repair/idempotence tests, full Draco companion import, GLSL syntax12/12
-ES300/330 Q0/1/2. Initial nonexistent /Volumes/KINGSTON/tmp baker path failed;
+ES300/330 Q0/1/2. Initial nonexistent $BUILD_VOLUME/tmp baker path failed;
 rerun existing directory PASS. Initial no-shadow smoke gate failed, corrected.
-All logs/media at /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/eye-natural/.
+All logs/media at $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/eye-natural/.
 No GUI/Vulkan/OpenGL GPU/CI runs; no push.
 
 Native Metal final-motion168frames/7s24fps captured; open, turn and both blinks
@@ -1309,7 +1309,7 @@ Source Ada geometry/materials untouched. Creator --camera-distance .5..120
 and shadow diagnostics allow reproducible acceptance; default High now adaptive.
 This is a single-map policy, NOT VSM/cascades/per-pixel demand/temporal denoising.
 
-PASS Creator/Studio builds on KINGSTON (build-distance.log/build-studio-final.log);
+PASS Creator/Studio builds on BUILD_VOLUME (build-distance.log/build-studio-final.log);
 standalone policy test and CTest adaptive_shadow_resolution1/1 with assertions
 active in Release. First combined make regenerated CMake but missed the new
 second target; initial CTest NOT RUN. Separate build + tests-assertions.log PASS.
@@ -1318,7 +1318,7 @@ for this asset. soft-motion168frames1500x92024fps, pipelineFailures0; reviewed
 open/turn/blink/opposite turn. Broad nose patch removed and neck softer.
 Final adaptive-soft-shadows.mp4 encoded168frames. Earlier adaptive-shadows.mp4
 is pre-softness diagnostic, do not deliver as latest. All artifacts/logs:
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/shadow-review/.
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/shadow-review/.
 QA docs/qa/vivid-adaptive-shadows-2026-11-21.md records exact commands/limits.
 
 No GUI/live zoom-tier-boundary visual check, Vulkan/mobile GPU, CI or frame-time
@@ -1335,7 +1335,7 @@ Implementation: `3d267f847a5a6500884418f9d34ec78d61ca9237`; branch
 resolve LDR FXAA through existing PostFx; retirement/shutdown included. Creator
 --no-aa supports comparison. No temporal AA, save format or ECS changes.
 Opt-in importer neck_albedo_smoothing filters only known lower MetaHuman atlas;
-face/normal maps retained. External Ada source updated with backup on KINGSTON.
+face/normal maps retained. External Ada source updated with backup on BUILD_VOLUME.
 
 PASS Creator+Studio builds (build-restored.log), filter test, existing baker
 test, optional real-import comparison; native168frame video and source reload
@@ -1345,7 +1345,7 @@ No GUI, Vulkan/mobile, performance, CI or push. Skin texture cleanup is cosmetic
 Residual hard neck shadow at blink frame41 UNRESOLVED; unoffset receiver-plane
 derivative experiment failed visually and was reverted (background seams).
 Next: test user-requested elderly wrinkled model, then isolate neck shadow edge.
-All builds/media: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/.
+All builds/media: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/.
 
 ## 2026-11-21 — older male skin QA (visual acceptance failed)
 
@@ -1353,7 +1353,7 @@ Code/QA commit `a8414da4bca3ff8f2dc14e376696692feea6de26`, same branch
 `integration/motionweave-studio-facial-stage184`. Added only fixture preparation
 tool and QA report; no renderer/schema changes. External Patchbay MakeHuman older
 male, not MetaHuman DNA or a scan. Provenance/license/SHA and exact paths in
-docs/qa/vivid-elder-skin-2026-11-21.md. Asset/media on KINGSTON elder-skin/.
+docs/qa/vivid-elder-skin-2026-11-21.md. Asset/media on BUILD_VOLUME elder-skin/.
 
 Initial native import FAILED:67 named morph targets exceed64. Tool now removes
 speech visemes retaining52 ARKit shapes, remaps weights, decodes meshopt/WebP,
@@ -1375,14 +1375,14 @@ Implementation `7b9646b83d751d23d822006c5dbb189577ee0bec`, branch
 authored meshes through existing aiverseLods metadata; rejects skin/morph/cycle
 mismatches and detaches alternative leaf nodes from visible scene. Creator
 --lod auto|highest added. No renderer/Studio UI/schema changes.
-PASS JS policy and synthetic GLB roundtrip tests; Creator KINGSTON build; CTest
+PASS JS policy and synthetic GLB roundtrip tests; Creator BUILD_VOLUME build; CTest
 auto_lod_runtime1/1. Transition executable missing, direct command FAILED;
 transition test NOT RUN (corrected QA's initial inaccurate statement).
 See docs/qa/vivid-lod-2026-11-21.md for external logs and reproduction.
 Incomplete: wardrobe assembly clears chains; no synchronized character policy,
 arbitrary manual level UI, authored real character visual acceptance or CI.
 Next preserve/remap wardrobe chains then real skinned/morphed character LOD
-near/far native capture and editor controls. All outputs on KINGSTON; no push.
+near/far native capture and editor controls. All outputs on BUILD_VOLUME; no push.
 
 ## 2026-11-21 — character LOD assembly + Studio controls
 
@@ -1394,7 +1394,7 @@ automaticLod (defaulttrue for old calls). Shared UI offers auto/LOD0, native fac
 renderer consumes it. Parts keep individual thresholds; no equal-level controller.
 Creator logs actual level counts; GLB chain tool registers standard extensions.
 
-PASS Creator/Studio KINGSTON builds; CTest4/4 auto_lod_runtime, vivid_human_wardrobe,
+PASS Creator/Studio BUILD_VOLUME builds; CTest4/4 auto_lod_runtime, vivid_human_wardrobe,
 vivid_face_shape, studio_human_appearance_session. Initial session test compile
 failed Json::number(3) ambiguous, fixed3.; no remaining build failure. Standalone
 ModelLodTransition assertions built with -UNDEBUG and passed (configured target
@@ -1431,14 +1431,14 @@ adaptations recorded externally, no binary vendoring. Repository code MIT not
 a claim about Epic character content licensing. Python download certificate failed;
 curl retry succeeded. Source content Ada untouched.
 
-PASS Creator/Studio KINGSTON builds, extended native wardrobe test (initial test
+PASS Creator/Studio BUILD_VOLUME builds, extended native wardrobe test (initial test
 found canonical spine name bug, then PASS), shared groom and morph-normal tests;
 Studio appearance session PASS. Synthetic complete-leg test samples5phases and
 checks ankle drift<.001 plus moving pelvis; loop endpoint/body channel tests PASS.
 Final bruce-continuous-idle144frames/24fps fixed relaxed pose; pipelineFailures0,
 57commands. Video bruce-continuous-body-idle.mp4 encoded144frames1500x920. Reviewed
 fullbody36/108 and closeup0/41 blink. Earlier bruce-body-idle.mp4 switches poses,
-NOT final pure idle. All files on KINGSTON full-character/elder-skin/.
+NOT final pure idle. All files on BUILD_VOLUME full-character/elder-skin/.
 
 QA: docs/qa/vivid-bruce-body-idle-2026-11-21.md. Known visual FAIL remains on
 triangular collar/cloth patches and shoulder intersections; do not claim polished
@@ -1454,7 +1454,7 @@ smoothing (final8iterations/.8 strength,top4normalized) and closed-outfit skin
 index mask (3302triangles removed,neck ancestry+hands retained) repair Bruce's
 spikes/skin protrusions. Geometry/UV/normals and texture contents unchanged.
 Original source remains model-final.glb; corrected model-clothing-fixed.glb and
-manifest published under KINGSTON content/Characters/Bruce-Full. Manifest backup
+manifest published under BUILD_VOLUME content/Characters/Bruce-Full. Manifest backup
 manifest.before-clothing-fix.json; clothing-repair.json + clothing-visibility-mask.json
 record reversible parameters. Source binaries not vendored. Mask is outfit-specific;
 rebuild from original for other clothes. Imported vertex numbering can change,
@@ -1480,7 +1480,7 @@ Native Metal approved-motion144frames24fps + torso37frames + Tpose1frame inspect
 55headcommands,50colour/shadow,pipelineFailures0. Final video
 bruce-clothing-approved.mp4 encoded144frames1500x920. Earlier reviewed/fixed videos
 are intermediate variants; final still approved-torso.png, t-pose8.png. All under
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/cloth-review/.
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/cloth-review/.
 QA docs/qa/vivid-bruce-clothing-2026-11-21.md. No GUI/Vulkan/mobile/CI/perf/push.
 Next: broader outfits/pose/material-quality checks and authored corrective poses.
 No claim of full Unreal cloth physics or universal zero-shadow-artifact behavior.
@@ -1497,7 +1497,7 @@ Creator --preview-light-sweep cycles eight presets every48 offline sequence fram
 invalid prerequisites reject exit2. Offline sequence logs ankle/ball bone origin
 max drift/sample count; no per-frame sampling in normal interactive mode.
 
-PASS Creator+Studio KINGSTON builds (build-metrics.log,
+PASS Creator+Studio BUILD_VOLUME builds (build-metrics.log,
 build-receiver-background.log), invalid CLI test, final frame counts/log checks.
 Native macOS15.6 Apple M3 Ultra Metal: final-transitions360frames/15s and
 final-lights384frames/16s,24fps,1500x920; pipelineFailures0. Selected A/T/return
@@ -1509,7 +1509,7 @@ contact/cloth simulation or locomotion acceptance.
 
 Videos encoded: bruce-pose-transitions.mp4 and bruce-eight-lights.mp4. All
 artifacts, binary/asset/source hashes, detailed report and logs:
-/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/wardrobe-regression/.
+$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/wardrobe-regression/.
 QA docs/qa/vivid-wardrobe-regression-2026-11-21.md. Initial light-sweep images
 retain found seam; use final-lights/final-*.png for delivery. No new unit suite
 or unchanged-suite repetition; actual native captures cover this host fix.

@@ -1,4 +1,4 @@
-2026-11-26 08:18:34.394 AiverseStudioHTML5[95361:83435850] [studio-web] loading from bundled scheme, root=/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/scoped-geometry-ui-au548q/Catalog.app/Contents/Resources/studio-web
+2026-11-26 08:18:34.394 AiverseStudioHTML5[95361:83435850] [studio-web] loading from bundled scheme, root=$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/scoped-geometry-ui-au548q/Catalog.app/Contents/Resources/studio-web
 2026-11-26 08:18:34.519 AiverseStudioHTML5[95361:83435850] [studio-web] served index.html (7146 bytes)
 2026-11-26 08:18:34.524 AiverseStudioHTML5[95361:83435850] [studio-web] served assets/index-B_7jaBhj.js (1651035 bytes)
 2026-11-26 08:18:34.554 AiverseStudioHTML5[95361:83435850] [studio-web] JS: CROSS main boot

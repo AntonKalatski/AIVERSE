@@ -1,5 +1,5 @@
 #pragma once
-// AIVERSE Stage43: genre-independent deterministic path result memoization.
+// AIVERSE Stage43: deterministic path result memoization for any owner.
 // Derived data ONLY. Never hashed/serialized as authoritative ECS state.
 // Exact immutable source+environment epochs and bounded LRU prevent unbounded
 // flow/HPA/native-NavMesh re-computation for repeated queries.

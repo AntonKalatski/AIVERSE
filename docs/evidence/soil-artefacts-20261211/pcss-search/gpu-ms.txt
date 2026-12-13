@@ -1,0 +1,12 @@
+soil-c0-after    median   81.3  min   60.6  max  105.6  rev v3.2.0-336-g19d94683bd
+soil-c0-before   median   81.9  min   60.1  max  102.5  rev v3.2.0-335-g47a315b2b3
+soil-c1-after    median   84.9  min   50.4  max   97.3  rev v3.2.0-336-g19d94683bd
+soil-c1-before   median   71.8  min   58.6  max   93.1  rev v3.2.0-335-g47a315b2b3
+soil-c2-after    median  101.3  min   64.5  max  104.6  rev v3.2.0-336-g19d94683bd
+soil-c2-before   median   96.8  min   58.3  max   99.2  rev v3.2.0-335-g47a315b2b3
+soil-c3-after-2  median  120.4  min   75.4  max  130.1  rev v3.2.0-336-g19d94683bd
+soil-c3-after    median  109.2  min   80.5  max  137.0  rev v3.2.0-336-g19d94683bd
+soil-c3-before-2 median  127.0  min   67.2  max  135.6  rev v3.2.0-335-g47a315b2b3
+soil-c3-before   median   89.9  min   74.1  max  122.8  rev v3.2.0-335-g47a315b2b3
+vr06-c3-after    median  121.3  min   67.5  max  143.6  rev v3.2.0-336-g19d94683bd
+vr06-c3-before   median  117.6  min   76.7  max  126.1  rev v3.2.0-335-g47a315b2b3

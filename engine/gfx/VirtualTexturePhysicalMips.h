@@ -1,4 +1,4 @@
-// AIVERSE physical virtual-page mip generation. Pure CPU, no RHI or genre coupling.
+// AIVERSE physical virtual-page mip generation. Pure CPU, no RHI or game coupling.
 // RGBA8 mipmaps are downsampled in premultiplied-alpha linear light to avoid
 // dark fringes and sRGB gamma artifacts. The input page already includes gutters;
 // consumers must ensure gutter texels correspond to neighbor/edge content.

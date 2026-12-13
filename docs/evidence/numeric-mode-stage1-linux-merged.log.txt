@@ -1,0 +1,3 @@
+numeric mode deterministic: ok
+numeric mode float: ok
+numeric mode debt: ok (421 files, 3584 uses of the fixed-point representation left)

@@ -1,4 +1,4 @@
-Compiling real C++ exporter: clang++ -std=c++20 -O1 -Wno-misleading-indentation -I. -Ilibraries/include tools/buildings/building_style_export.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/aiverse_building_export
+Compiling real C++ exporter: clang++ -std=c++20 -O1 -Wno-misleading-indentation -I. -Ilibraries/include tools/buildings/building_style_export.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/aiverse_building_export
 [01/20] PASS barracks  12 x  8 x  11  seed  3: 2424 triangles
 [02/20] PASS barracks  16 x 10 x  14  seed  7: 2444 triangles
 [03/20] PASS barracks  24 x 13 x  18  seed 11: 2816 triangles
@@ -21,4 +21,4 @@ Compiling real C++ exporter: clang++ -std=c++20 -O1 -Wno-misleading-indentation 
 [20/20] PASS depot     42 x 22 x  33  seed 42: 1886 triangles
 
 RESULT: 20/20 PASS, 0/20 FAILED
-Models / reports / viewer scripts: /Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/recipes
+Models / reports / viewer scripts: $BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage21-fixed/recipes

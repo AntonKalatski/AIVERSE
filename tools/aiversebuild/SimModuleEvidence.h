@@ -61,4 +61,26 @@ inline bool actorSystemsModuleUsed(const Json& map) {
 inline bool voxelSystemsModuleUsed(const Json& rules) {
     return !rules.isObject()||!rules["voxelGame"].isNull();
 }
+// The road view draws only a map "roadNetwork" (rules "roadNetwork" is the
+// unrelated grid road of building games). Generated maps keep it conservatively.
+inline bool roadsMapModuleUsed(const Json& map) {
+    if(!map.isObject()||!map["roadNetwork"].isNull()||!map["generate"].isNull())return true;
+    for(const auto& body:map["world"]["bodies"].items())
+        if(!body["generate"].isNull())return true;
+    return false;
+}
+// The 2D view draws types with a "sprite" block (top level or in "view")
+// and map "tiles" layers; generated maps may produce tiles.
+inline bool view2DModuleUsed(const Json& rules) {
+    if(!rules.isObject()||(!rules["types"].isNull()&&!rules["types"].isObject()))return true;
+    for(const auto& [id,type]:rules["types"].members())
+        if(!type["sprite"].isNull()||!type["view"]["sprite"].isNull())return true;
+    return false;
+}
+inline bool view2DMapModuleUsed(const Json& map) {
+    if(!map.isObject()||!map["tiles"].isNull()||!map["generate"].isNull())return true;
+    for(const auto& body:map["world"]["bodies"].items())
+        if(!body["generate"].isNull())return true;
+    return false;
+}
 }

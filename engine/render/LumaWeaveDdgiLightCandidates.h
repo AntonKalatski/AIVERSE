@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveDdgiGpuLights.h"
 #include "../gfx/Gfx.h"
 namespace aiverse::render::hybrid {
@@ -9,7 +10,7 @@ struct alignas(16) DdgiLightCandidateUniforms {
  float params[4]{}; // normal bias
 };
 inline std::string ddgiLightCandidatesSource(bool metal){
- return std::string(metal?"#include <metal_stdlib>\nusing namespace metal;\n":"#version 450\n")+ddgiGpuLightCandidateSource(metal)+(metal?R"S(
+ return std::string(metal?"#include <metal_stdlib>\nusing namespace metal;\n":"#version 450\n")+ddgiGpuLightCandidateSource(metal)+(metal?AIVERSE_MSL_SOURCE(R"S(
 struct Surface {float4 positionRadius,normal,albedo,direct,emissive;};
 struct U {uint4 counts;float4 params;};
 kernel void ddgiCandidates(device const Surface* surfaces [[buffer(0)]],device const DdgiLight* lights [[buffer(1)]],
@@ -18,7 +19,7 @@ kernel void ddgiCandidates(device const Surface* surfaces [[buffer(0)]],device c
  Surface s=surfaces[u.counts.x+i/u.counts.w];
  candidates[i]=ddgiLightCandidate(s.positionRadius.xyz,s.normal.xyz,lights[u.counts.z+i%u.counts.w],u.params.x);
 }
-)S":R"S(
+)S"):R"S(
 struct Surface {vec4 positionRadius,normal,albedo,direct,emissive;};
 layout(local_size_x=64) in;
 layout(std430,binding=12) readonly buffer S {Surface surfaces[];};

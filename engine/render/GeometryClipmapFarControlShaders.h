@@ -1,6 +1,7 @@
 // Nearest categorical far-control lookup for all existing clipmap
 // material permutations. No filtered sample of packed material IDs.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapVirtualShaders.h"
 
 namespace aiverse::render::shaders {
@@ -29,7 +30,7 @@ uint terrainControlReadFar(highp sampler2D nearMap,highp sampler2D farMap,
     return outsideWord;
 }
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainFarControlMSL="";
 #else
 inline constexpr const char* kTerrainFarControlMSL=R"MSL(

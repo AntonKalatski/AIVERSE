@@ -1,7 +1,7 @@
 #pragma once
 // Building functional modules: public runtime vocabulary shared by the
 // world owner (BuildingWorldRuntime), gameplay/AI readers, MCP and Studio.
-// Genre-neutral: a module is any operable socket of a generated building
+// Game-independent: a module is any operable socket of a generated building
 // (personnel door, small/large gate, sliding roof, operable window).
 // Canonical state lives in the persistent ECS resource BuildingEcsSceneCollection;
 // everything here is derived from it on the authoritative world thread.

@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include "engine/core/HashPrimitives.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -51,10 +52,8 @@ inline bool validAiLlmRequest(const AiLlmRequest& r){
 // Stable non-cryptographic identity of the complete request envelope.
 // The host authenticates the transport separately.
 inline std::uint64_t aiLlmFingerprint(const AiLlmRequest& r){
-    std::uint64_t hash=14695981039346656037ULL;
-    const auto mix=[&](std::uint64_t v){
-        for(unsigned i=0;i<8;++i){hash^=v&255u;hash*=1099511628211ULL;v>>=8;}
-    };
+    std::uint64_t hash=::aiverse::kFnv64Offset;
+    const auto mix=[&](std::uint64_t v){ hash=::aiverse::fnv1a64Le(hash,v); };
     mix(0x41494c4c4d000001ULL);mix(r.id);mix(r.revision);mix(r.scope);mix(r.catalog);
     mix(r.issuedTick);mix(r.expiresTick);mix(static_cast<unsigned>(r.purpose));
     mix(r.facts.size());for(const auto& f:r.facts){mix(f.key);mix(static_cast<std::uint32_t>(f.value));}

@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "id": "modeling-generators",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingGeneratorOps.cpp",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/editor/core/ModelingOps.h",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/ModelingGenerators.tsx",
+    "apps/studio-web/src/panels/ModelingWorkbench.css",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "docs/agent-handoffs/modeling-generators-g1.md",
+    "docs/compute-gpu.md",
+    "docs/devlog/entries/2026-12-12-modeling-generators.json",
+    "docs/devlog/media/2026-12-12-modeling-generators/buildings.png",
+    "docs/devlog/media/2026-12-12-modeling-generators/examples.png",
+    "docs/devlog/media/2026-12-12-modeling-generators/nature.png",
+    "docs/devlog/media/2026-12-12-modeling-generators/stairs-fences.png",
+    "docs/devlog/systems.json",
+    "docs/evidence/modeling-generators-0c25399c.json",
+    "docs/evidence/modeling-generators-0c25399c.log.txt",
+    "docs/features/modeling-generators.json",
+    "docs/modeling.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "examples/modeling/generators/garden.lua",
+    "examples/modeling/generators/house-with-stairs.lua",
+    "examples/modeling/generators/village.lua",
+    "libraries/include/aiverselib/modeling/Generators.h",
+    "libraries/include/aiverselib/modeling/GpuGenerators.h",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/Generators.cpp",
+    "libraries/modeling/Geometry.cpp",
+    "libraries/modeling/Parts.cpp",
+    "libraries/modeling/Script.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "skills/visuals/aiverse-modeling/references/text-to-model.md",
+    "tests/modeling/generators.cpp",
+    "tests/modeling/modeling.cpp",
+    "tests/render/compute_gpu_modeling_fixture.h"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Seven parametric generators (building, room, stairs, fence, tree, bush, rock) with integer SplitMix64 seeds, per-parameter vary ranges, generatorVariants (1-64), generator nodes expanded before parts with document parameter references and material maps. Uses M9 curves: fence path curves, spiral stair handrail sweep.",
+      "evidence": [
+        "libraries/modeling/Generators.cpp",
+        "libraries/include/aiverselib/modeling/Generators.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Lives in AIVERSE::lib_modeling, no genre logic in engine; authoring-only float geometry (no simulation state, so no Real/fixed point). Small hooks in Geometry/Parts/Document/Script. Layout exempt: GPU-TWIN: exempt — branching parameter layout; element mesh twin by tolerance.",
+      "evidence": [
+        "libraries/modeling/Generators.cpp",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "generatorCatalog, generateDocument, generatorVariants, expandGenerators, geometry kinds boxes/skeleton/foliage.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Generators.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-modeling skill and text-to-model reference: check generators first.",
+      "evidence": [
+        "skills/visuals/aiverse-modeling/SKILL.md",
+        "skills/visuals/aiverse-modeling/references/text-to-model.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "modeling_generators, modeling_generate (save with name, replace needs expectedRevision), modeling_variants; covered in tests/modeling/modeling.cpp.",
+      "evidence": [
+        "apps/editor/core/ModelingGeneratorOps.cpp",
+        "tests/modeling/modeling.cpp"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Modeling workbench Generators section (kind, seed, parameters, 8 variants, add to model, save as new). tsc --noEmit clean; no Studio host screenshot (host not buildable in Linux container).",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingGenerators.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Generator nodes and generated metadata are stored in model document v1 JSON; same seed gives identical output (tested).",
+      "evidence": [
+        "tests/modeling/generators.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "GPU twin GpuGenerators.h matches CPU references on lavapipe and llvmpipe: position <=1.9e-6, normal/uv <=1.8e-7 (box normals from local corners since the Metal fix). Metal: first gate failed on a zero-taper face, fixed.",
+      "evidence": [
+        "tests/render/compute_gpu_modeling_fixture.h",
+        "docs/evidence/modeling-generators-0c25399c.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC Release only. Mac quick gate, Metal, Windows, Android not run (via coordinator).",
+      "evidence": [
+        "docs/evidence/modeling-generators-0c25399c.json"
+      ]
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "pass",
+      "note": "All generators run headless via MCP, Lua and the test binary.",
+      "evidence": [
+        "docs/evidence/modeling-generators-0c25399c.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/modeling/generators/village.lua, garden.lua, house-with-stairs.lua built by modeling_generators test.",
+      "evidence": [
+        "examples/modeling/generators/village.lua"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "modeling_generators 874 checks; 21/21 ctests modeling|model_inspector|surface_proxy|compute_twin_catalog|compute_gpu_vulkan|compute_gpu_gles on merged tree. Full suite not run.",
+      "evidence": [
+        "docs/evidence/modeling-generators-0c25399c.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHAs, paths and evidence.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-generators-g1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/modeling.md Generators section, docs/compute-gpu.md generator mesh twin.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/compute-gpu.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Devlog entry with engine CPU-renderer frames ready; roadmap flips to done at landing.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-modeling-generators.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_generators",
+      "modeling_generate",
+      "modeling_variants"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/modeling-generators-0c25399c.json"
+  ]
+}

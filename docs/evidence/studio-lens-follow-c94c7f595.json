@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^(studio_session|lens_ops)$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-lens-follow-c94c7f595.log.txt",
-  "sha256": "d4431fe52c325b176c79552fe5334e8b2330b1c557e513017a62c5da20a75778"
+  "sha256": "f034a6d28221a5754ed1baa713969a5f8eb9aff44dac0cc8ef9e306b79fbac30"
 }

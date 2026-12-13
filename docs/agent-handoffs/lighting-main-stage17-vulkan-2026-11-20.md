@@ -18,11 +18,11 @@ upload cannot dispatch. GiMainGpuBridge tracks rejected geometry, lights and
 environment independently: a successful unrelated publication cannot reopen
 obsolete source data. Added mock regression coverage. No save/network changes.
 
-Actual verification (KINGSTON build/TMPDIR as Stage15):
+Actual verification (BUILD_VOLUME build/TMPDIR as Stage15):
 - Built Vulkan backend and vendored glslang successfully on macOS.
 - Real bounded GI GLSL -> SPIR-V compile PASS; invalid shader rejection PASS.
 - Rebuilt Metal/GL fixtures and fence/upload regressions, PASS.
-- `./run-tests.sh --no-build --build-dir <KINGSTON root>/build --filter '^(lighting_|vulkan_backend)'`:
+- `./run-tests.sh --no-build --build-dir <BUILD_VOLUME root>/build --filter '^(lighting_|vulkan_backend)'`:
   19 Lighting tests PASS, plus Vulkan translation test PASS.
   Report `20261120-143326-88220`; exact committed source tested before commit.
 - Vulkan hardware portion explicitly SKIPPED: `Vulkan: loader not found`, zero

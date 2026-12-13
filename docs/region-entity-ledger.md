@@ -1151,7 +1151,7 @@ the required macOS build. PR #116 remains Draft.
 
 This source stage audited canonical movement writers across
 `ActorModule.cpp`, `ActorSystems.cpp`, `ActorVehicles.cpp`,
-`ActorRoyale.cpp`, the existing pre-tick `ActorRegionAdmission`,
+`ActorLastStanding.cpp`, the existing pre-tick `ActorRegionAdmission`,
 and the generic `RegionDirtyQueue`. Two uncovered gameplay
 position writers were found and amended:
 

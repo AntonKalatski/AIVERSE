@@ -1,0 +1,11 @@
+{
+  "sha": "32753e090490ed64703f78b37d716528f0736ea4",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tests/studio_plugin_manager.py && bash tests/studio_plugins/run_standalone.sh && node tests/studio_plugins/sandbox_frame_chromium.cjs apps/studio-web/src/pluginSandbox.ts && for f in apps/studio-native/StudioSession.cpp apps/editor/core/PackageOps.cpp apps/editor/core/StudioPlugin.cpp; do g++ -std=c++20 -fsyntax-only -I. -Iengine -Ilibraries/include -Iapps/editor/core -Ithird_party/lua -Ithird_party/box3d/include $f || exit 1; echo syntax-ok $f; done && cd apps/studio-web && npx tsc --noEmit -p . && npm run -s test:dock 2>&1 | grep -E '^# (pass|fail)'"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-extensions-mac2-fix-linux.log.txt",
+  "sha256": "ce71eb080c9015115b762534f69e6829e68793982ace7c46f5bff37f56253405"
+}

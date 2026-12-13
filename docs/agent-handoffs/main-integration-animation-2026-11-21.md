@@ -57,9 +57,9 @@ ctest -R '^(lighting_lighting_model_gi_shader_contract|lighting_lighting_terrain
 - Morph LOD selection relies on `unboundedDisplacement` instead of the branch's broader `displaced`; morph-aware LOD can now be chosen for meshes with bounded vertex displacement (bounds include margin).
 - `keepPickingGeometry` keeps morph deltas on CPU as well (release gated together).
 
-## Mac / KINGSTON verification
+## Mac / BUILD_VOLUME verification
 
-Build on `/Volumes/KINGSTON/AIVERSE-builds/anim/...`, then:
+Build on `$BUILD_VOLUME/AIVERSE-builds/anim/...`, then:
 
 ```
 ctest -R '^(animation_|motionweave_|view_|model_|render_|retirement_|auto_lod|modeling|lighting_lighting_.*shader_contract|strata_)'

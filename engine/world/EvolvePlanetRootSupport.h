@@ -156,7 +156,7 @@ inline std::optional<terraweave::RootState> evaluatePlanetRootSupport(
     const auto frame=lib::worldprocess::surfaceFrame(&surface,binding.plantedPosition);
     if(!frame||surface.bodies[size_t(frame->body)].id!=binding.bodyId)return {};
     const auto radius=surface.bodies[size_t(frame->body)].radius;
-    if(radius<=Fixed{}||Fixed::fromRatio(plant.anchor.roots.radiusCm,100)>=radius*game::kFxTwoPi/4)return {};
+    if(radius<=Fixed{}||Fixed::fromRatio(plant.anchor.roots.radiusCm,100)>=radius*spatial::kFxTwoPi/4)return {};
     // Preserve the historic planting level, not current height. Use a
     // tangent-local chart only for the existing 8-point root support policy.
     auto local=plant.anchor;local.xCm=local.zCm=0;
@@ -170,7 +170,7 @@ inline std::optional<terraweave::RootState> evaluatePlanetRootSupport(
     return evaluateRootSupport(local,[&](int64_t x,int64_t z)->std::optional<int32_t>{
         const auto tangent=frame->east*Fixed::fromRatio(x,100)+frame->south*Fixed::fromRatio(z,100);
         const auto distance=tangent.length();
-        const auto turns=distance/(radius*game::kFxTwoPi);
+        const auto turns=distance/(radius*spatial::kFxTwoPi);
         if(turns>=Fixed::fromRatio(1,4))return {};
         const auto dir=distance.raw>0?fxNormalize(frame->up*fxCosTurns(turns)+
             (tangent/distance)*fxSinTurns(turns)):frame->up;

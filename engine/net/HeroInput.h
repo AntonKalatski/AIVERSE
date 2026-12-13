@@ -1,8 +1,8 @@
-// Direct-control hero input: the one wire format for top-down heroes (docs/topdown.md, docs/battle-net.md).
+// Direct-control hero input: the one wire format for directly controlled heroes (docs/direct-control.md, docs/battle-net.md).
 //
 // Two command types, reserved by the engine (modules choose ids below 0xF000):
-//   kCmdHeroInput   (0xF100) = GameCore kCmdTopDown: sticky stick / aim / fire state, topdown::pack(Input)
-//   kCmdHeroAbility (0xF101) = GameCore kCmdTopDownAbility: one ability button event, topdown::abilityParam(...)
+//   kCmdHeroInput   (0xF100) = GameCore kCmdDirectControl: sticky stick / aim / fire state, direct_control::pack(Input)
+//   kCmdHeroAbility (0xF101) = GameCore kCmdDirectControlAbility: one ability button event, direct_control::abilityParam(...)
 //
 // The rollback session predicts "no new commands" for remote players. Hero input is therefore STICKY STATE: a
 // kCmdHeroInput command carries the whole quantized stick / aim / button state and the simulation keeps it until the
@@ -12,7 +12,7 @@
 // point) are separate kCmdHeroAbility commands.
 //
 // Angles are binary turns: 0 = +Z, 16384 = +X, i.e. clockwise seen from above; the ground plane is (x, z).
-// Floats exist only on the client side (TopDownControls / HeroInputQuantizer turn a touch stick into integers);
+// Floats exist only on the client side (DirectControls / HeroInputQuantizer turn a touch stick into integers);
 // everything the simulation reads is integers / Fixed (moveVector, aimVector).
 #pragma once
 #include <cmath>
@@ -23,7 +23,7 @@
 
 namespace aiverse {
 
-namespace topdown {
+namespace direct_control {
 constexpr int64_t kAngleSteps = 65536;
 constexpr int64_t kMagMax = 1000;                  // per mille
 constexpr int64_t kAim = int64_t(1) << 42;          // aim direction present (aim stick / mouse held)
@@ -60,7 +60,7 @@ inline int32_t quantizeAngle(int64_t angle, int sectors) {
     int64_t s = (angle * sectors * 2 + kAngleSteps) / (kAngleSteps * 2);   // round to the nearest sector
     return int32_t((s % sectors) * kAngleSteps / sectors);
 }
-// Magnitude rounded up to `steps` levels (Drone Fall: ceil(m / step) * step); at or below the dead zone: 0.
+// Magnitude rounded up to `steps` levels (ceil(m / step) * step); at or below the dead zone: 0.
 inline int32_t quantizeMag(int64_t mag, int steps, int64_t deadzone) {
     if (mag <= deadzone || mag <= 0) return 0;
     if (mag > kMagMax) mag = kMagMax;
@@ -88,7 +88,7 @@ enum class Phase : uint8_t {
     Release = 2,   // button up: aimed abilities cast along the button's stick (hold abilities stop)
     Cancel = 3,    // finger dragged back onto the button: nothing is cast
 };
-constexpr int kEscapeAbility = 255;                   // hero escape mode (rules topDown.escape), not a hero type ability
+constexpr int kEscapeAbility = 255;                   // hero escape mode (rules directControl.escape), not a hero type ability
 constexpr int64_t kAbilityAngle = int64_t(1) << 10;   // bits 16..31 carry a direction (the button's stick)
 constexpr int64_t kAbilityPoint = int64_t(1) << 11;   // Command::point is meant even when it is (0, 0, 0)
 struct Ability {
@@ -118,20 +118,20 @@ inline Ability unpackAbility(int64_t p) {
     if (p < 0 || (p >> 42) != 0) a.index = -1;      // garbage in the high bits: not a valid ability event
     return a;
 }
-} // namespace topdown
+} // namespace direct_control
 
 namespace net {
 
-constexpr uint16_t kCmdHeroInput = 0xF100;     // = GameCore kCmdTopDown (sticky topdown::Input)
-constexpr uint16_t kCmdHeroAbility = 0xF101;   // = GameCore kCmdTopDownAbility (topdown::Ability)
+constexpr uint16_t kCmdHeroInput = 0xF100;     // = GameCore kCmdDirectControl (sticky direct_control::Input)
+constexpr uint16_t kCmdHeroAbility = 0xF101;   // = GameCore kCmdDirectControlAbility (direct_control::Ability)
 constexpr uint16_t kCmdHeroAction = kCmdHeroAbility;   // deprecated stage-1 name
 
-inline Command heroInputCommand(uint8_t player, const topdown::Input& in) {
-    Command c; c.player = player; c.type = kCmdHeroInput; c.param = topdown::pack(in);
+inline Command heroInputCommand(uint8_t player, const direct_control::Input& in) {
+    Command c; c.player = player; c.type = kCmdHeroInput; c.param = direct_control::pack(in);
     return c;
 }
-inline Command heroAbilityCommand(uint8_t player, const topdown::Ability& a, Vec3 point = {}) {
-    Command c; c.player = player; c.type = kCmdHeroAbility; c.param = topdown::abilityParam(a); c.point = point;
+inline Command heroAbilityCommand(uint8_t player, const direct_control::Ability& a, Vec3 point = {}) {
+    Command c; c.player = player; c.type = kCmdHeroAbility; c.param = direct_control::abilityParam(a); c.point = point;
     return c;
 }
 
@@ -139,29 +139,29 @@ inline Command heroAbilityCommand(uint8_t player, const topdown::Ability& a, Vec
 // only when it changed (send it as heroInputCommand). Hysteresis is not needed: a sector boundary costs one tiny
 // command. The simulation re-quantizes every command with its rules, so these settings only save bandwidth.
 struct HeroInputQuantizer {
-    int sectors = 45;                // Drone Fall GD_Input
+    int sectors = 45;                // input sectors
     int magnitudeSteps = 1;
     float deadzone = 0.05f;          // stick length at or below this = not moving / aim released
-    topdown::Input last;
+    direct_control::Input last;
     bool sentOnce = false;
 
     static int32_t angleOf(float x, float z) {
         double a = std::atan2(double(x), double(z)) / 6.283185307179586;   // 0 = +z, a quarter turn = +x
         if (a < 0) a += 1.0;
-        return int32_t(std::lround(a * double(topdown::kAngleSteps))) & 0xFFFF;
+        return int32_t(std::lround(a * double(direct_control::kAngleSteps))) & 0xFFFF;
     }
-    topdown::Input quantize(float mx, float mz, float ax, float az, bool fire) const {
-        topdown::Input s;
+    direct_control::Input quantize(float mx, float mz, float ax, float az, bool fire) const {
+        direct_control::Input s;
         const float len = std::sqrt(mx * mx + mz * mz);
-        const int64_t mag = int64_t(std::lround(std::fmin(1.0f, len) * float(topdown::kMagMax)));
-        s.moveMag = topdown::quantizeMag(mag, magnitudeSteps, int64_t(deadzone * float(topdown::kMagMax)));
-        if (s.moveMag > 0) s.moveAngle = topdown::quantizeAngle(angleOf(mx, mz), sectors);
+        const int64_t mag = int64_t(std::lround(std::fmin(1.0f, len) * float(direct_control::kMagMax)));
+        s.moveMag = direct_control::quantizeMag(mag, magnitudeSteps, int64_t(deadzone * float(direct_control::kMagMax)));
+        if (s.moveMag > 0) s.moveAngle = direct_control::quantizeAngle(angleOf(mx, mz), sectors);
         if (std::sqrt(ax * ax + az * az) > deadzone) { s.aim = true; s.aimAngle = angleOf(ax, az); }
         s.fire = fire;
         return s;
     }
-    std::optional<topdown::Input> update(float mx, float mz, float ax, float az, bool fire) {
-        topdown::Input s = quantize(mx, mz, ax, az, fire);
+    std::optional<direct_control::Input> update(float mx, float mz, float ax, float az, bool fire) {
+        direct_control::Input s = quantize(mx, mz, ax, az, fire);
         if (sentOnce && s == last) return std::nullopt;
         last = s; sentOnce = true;
         return s;

@@ -3,7 +3,7 @@
 //
 // Data source: loadPlanetWorld() reads the map JSON `world` block. It is the one place to switch to the
 // simulation's bodies once the sim provides them (positions, orbits, per-face corners).
-// Faces / cells / corners follow engine/game/Sphere.h; corner directions come from CubeSphere
+// Faces / cells / corners follow engine/spatial/CubeSphere.h; corner directions come from spatial::CubeSphere
 // (bit-identical on seams) converted to float once per body.
 #pragma once
 #include <cmath>
@@ -148,7 +148,7 @@ public:
     uint8_t cellFlags(int face, int x, int y) const;
     void setFlags(const std::vector<uint8_t>& flags) { flags_ = flags; }   // then resynthDetail over the changed cells
 
-    // Continuous maps (same tangent warp as RtsSphere, in float).
+    // Continuous maps (same tangent warp as Sphere, in float).
     render::float3 dirFromFace(int face, float a, float b) const;
     void faceFromDir(render::float3 d, int& face, float& a, float& b) const;
     // Surface along a direction (exactly the mesh triangles: diagonal (0,0)-(1,1) per cell).

@@ -11,6 +11,26 @@ library package (`AIVERSE::lib_*`, `AIVERSE::libraries`, `AIVERSE::MotionWeave`,
 see docs/native-modules.md). The build check has no allowlist. It fails on a **new** edge and on an
 allowlisted edge that is **gone**, so `tools/layers/allowlist.json` only shrinks.
 
+## Tiers inside the engine
+
+The top-level folders of `engine/` are ordered too (`tools/layers/engine_tiers.json`, checked by the same script):
+
+| Tier | Folders |
+|---|---|
+| foundation | core, data, strategy |
+| formats | meta, pack, i18n, mods |
+| device | gfx, platform, services, compute, atlas, splash |
+| simulation-core | spatial, sim, physis, markup, experiments, neural, playtest |
+| simulation | nav, physics, mechanics, bots, systems, actor, vehicles, gameplay, scene |
+| presentation | render, bake, fx, animation, character, audio, roads, buildings, world, cables, cloth, spine, ui, video, xr, destruction |
+| host | game, net, view, livepatch, grpc, agent_bridge, collab |
+
+A folder includes only its own tier or a lower one. A new top-level engine folder must be added to a tier. The 72
+inversions that existed when the check was added (2026-12-12) are listed under `debt` with an id (T1 into the host
+tier, T2 into presentation, T3 core forwarding NAV); the list only shrinks: a new inversion fails, and a fixed one must
+be removed with `--update` in the same commit. Fix an inversion by moving the shared type down, not by moving a folder
+to another tier to make the check pass (re-tiering a folder is a design change: agree it first).
+
 ## Debt in the allowlist
 
 | Id | What | Owner |

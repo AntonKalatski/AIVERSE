@@ -2,6 +2,7 @@
 #include "ExactIntegerMetric.h"
 #include "SortedCellGrid.h"
 #include <algorithm>
+#include <iterator>
 #include <tuple>
 #include <vector>
 

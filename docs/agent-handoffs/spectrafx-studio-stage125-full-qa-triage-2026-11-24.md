@@ -2,7 +2,7 @@
 
 Branch: `feature/spectrafx-html5-data-interfaces-20261123`
 Implementation: `6c8d5b1e1f6a91df23fdcf84bd15fda72106fe0d`
-Tested SHA: 2f0aba8fbc699b299c40da34b17de4dc17a74700 (user archive spectrafx-qa-v13.tar.gz; Darwin, isolated KINGSTON build). Not evidence for the new code SHA.
+Tested SHA: 2f0aba8fbc699b299c40da34b17de4dc17a74700 (user archive spectrafx-qa-v13.tar.gz; Darwin, isolated BUILD_VOLUME build). Not evidence for the new code SHA.
 
 ## Actual acceptance evidence
 Configure, focused build, architecture, editor/client build, full build: exit 0. Full CTest exit 8: 446 PASS, 5 FAIL, 1 SKIP of 452, elapsed 710.93 s. Focused SpectraFX 23/23 PASS, Metal 6/6 PASS, real required hardware evidence 5/5 PASS, zero missing/skipped hardware tests in that subset; CPU/GPU parity PASS. Full-suite LENS test 316 skipped because AIVERSE_LENS_METAL_VALIDATE was not set (source checks env presence). LENS must be rerun with opt-in enabled. Vulkan and Studio interaction not certified.

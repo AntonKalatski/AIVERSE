@@ -1,6 +1,6 @@
 // PHYSIS Stage 16 — read-only spatial acceleration for wind, gravity and storms.
 // Index owns a copy-on-write ECS snapshot. Never serialized; rebuild at tick
-// boundaries or after world edits/rollback. No Box3D, Terra, Water or genres.
+// boundaries or after world edits/rollback. No Box3D, Terra, Water or games.
 #pragma once
 #include "PhysisPresentation.h"
 #include "engine/spatial/BudgetedPointBuckets.h"

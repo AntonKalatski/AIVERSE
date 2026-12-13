@@ -32,7 +32,7 @@ Sun+sky transport is checked, complementing point-light model/terrain fixtures.
 ## Actually executed
 
 All build trees, logs, generated test assets/captures and compiler TMPDIR remain
-under `/Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120`.
+under `$BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120`.
 No new internal-disk build. Active source worktree is the lighting worktree.
 
 - Configured AIVERSE_BUILD_RENDERBENCH=ON, AIVERSE_VULKAN=ON, tests/HDR ON.
@@ -43,7 +43,7 @@ No new internal-disk build. Active source worktree is the lighting worktree.
   `--filter '^lighting_native_host'`: **2/2 PASS**, report
   `build/test-reports/20261120-144359-16003`. This covers final committed test source;
   C++ binaries are unchanged from the 23-test run. CPU and GPU captured RGB agree.
-- Real Sponza MAIN model (no add-on models), original glTF/textures on KINGSTON:
+- Real Sponza MAIN model (no add-on models), original glTF/textures on BUILD_VOLUME:
   `build/aiverse_renderbench --scene <root>/build/sponza-dynamic-gi/scene-on.json
   --profile hdr --camera 0 --warmup 3 --samples 2 --output .../on-report.json
   --capture .../on.ppm`, with AIVERSE_BENCH_QUICK=1, then identical scene-off recipe.

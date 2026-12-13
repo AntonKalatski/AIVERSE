@@ -5,7 +5,7 @@ Repository: chromealex/AIVERSE
 Feature branch: `feature/prisma-main-acceptance-stage96-20261120`
 Draft PR: https://github.com/chromealex/AIVERSE/pull/84
 **Exact user-tested HEAD**: `9da0dcdbbbb5179f890a2ad740e7cb27eeb1ab8d`
-Test worktree: `/Users/aleksandrfeer/Projects/AIVERSE-prisma-stage97`
+Test worktree: `$HOME/Projects/AIVERSE-prisma-stage97`
 Build directory: `build/prisma-stage97`
 Previous: `docs/handoffs/prisma-stage-97-spectrafx-preview-viewport-owner-fix-20261120.md`
 

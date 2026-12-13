@@ -243,7 +243,7 @@ walked from the spawn around the sign and planter, up the ramp and into hall 2 (
 
 Use a portable generated scene with a relative walk font, audio, models and a cooked STRATA gallery. The `museum-scene` artifact from the museum Windows workflow contains the portable scene before STRATA cooking. Run the host tool `aiverse_strata_cook --project <scene-directory> --scene strata.json` before bundling it.
 
-Configure the repository on a Mac with Xcode. Set `SCENE` to the prepared content directory, `BUILD` to a directory on KINGSTON and `TEAM` to the signing team for your device.
+Configure the repository on a Mac with Xcode. Set `SCENE` to the prepared content directory, `BUILD` to a directory on BUILD_VOLUME and `TEAM` to the signing team for your device.
 
 ```sh
 cmake -S . -B "$BUILD" -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos \

@@ -16,8 +16,8 @@ Source-level three-way merge of divergent files, explicit conflict resolution. N
 ## Mac update and launch
 ```bash
 cd "$HOME"
-K="/Volumes/KINGSTON"
-[ -d "$K" ] || K="/Volumes/KINGSTON 1"
+K="$BUILD_VOLUME"
+[ -d "$K" ] || K="$BUILD_VOLUME"
 cd "$K/AIVERSE-macro-sand-grass"
 git fetch origin demo/macro-sand-grass-20261201
 git checkout --detach FETCH_HEAD

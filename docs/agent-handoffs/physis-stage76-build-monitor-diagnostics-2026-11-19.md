@@ -17,7 +17,7 @@ previous Stage75 native macOS optimized `place` run completed:
 ```text
 AIVERSE: PASS
 Elapsed: 00:01:41
-Logs: /Users/aleksandrfeer/Projects/AIVERSE/build/place-release-validation/aiverse-reports/20261119-172509-59587
+Logs: $HOME/Projects/AIVERSE/build/place-release-validation/aiverse-reports/20261119-172509-59587
 ```
 
 The prior command used `--build-type Release`, target

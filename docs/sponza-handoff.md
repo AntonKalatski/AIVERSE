@@ -40,12 +40,12 @@ Follow-up the same day (all on `codex/sponza-full`):
   in-scattering through the sun shadow map, resolved by TAA. Tuned recipe:
   `docs/benchmarks/sponza-2026-11-12/scene-day-high-haze.json` (haze + warmer grade).
 
-New files beside the assets (copied to `/Volumes/KINGSTON/AIVERSE/Sponza`, nothing overwritten):
+New files beside the assets (copied to `$BUILD_VOLUME/AIVERSE/Sponza`, nothing overwritten):
 `day-dense-moments.avgic` (moment visibility, same transport), `day-local-ao-v2.avao`,
 `scene-day-high-haze.json`. Run on the Mac:
 
 ```sh
-aiverse_renderbench --scene /Volumes/KINGSTON/AIVERSE/Sponza/scene-day-high-haze.json \
+aiverse_renderbench --scene $BUILD_VOLUME/AIVERSE/Sponza/scene-day-high-haze.json \
   --read-light-cache day-dense-moments.avgic --profile full --camera 0 --warmup 60 --samples 120 \
   --capture /tmp/haze.ppm --output /tmp/haze.json
 AIVERSE_HDR_VERIFY=1 aiverse_hdr_scene; AIVERSE_HDR_VERIFY=1 aiverse_hdr_gl
@@ -61,7 +61,7 @@ Open items:
 ## Previous checkpoint
 
 Branch: `codex/sponza-full`. Worktree on the author's machine:
-`/Users/aleksandrfeer/Projects/AIVERSE/.worktrees/linear-hdr`.
+`$HOME/Projects/AIVERSE/.worktrees/linear-hdr`.
 The user requested that all work be pushed for another agent to continue.
 This is a continuation checkpoint, **not a claim that the visual defects are resolved**.
 
@@ -128,8 +128,8 @@ arch interior -.3%. Remaining GI bands are still visible in final screenshots.
 
 ## External files (not committed)
 
-Assets: `/Volumes/KINGSTON/AIVERSE/Sponza`.
-Build: `/Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64`.
+Assets: `$BUILD_VOLUME/AIVERSE/Sponza`.
+Build: `$BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64`.
 
 - `day-mobile-dense.avgic`: 10,710 probes, spacing 1.25 m, 128 rays, three bounces;
   17.66 MiB atlas. Used for both High and Mobile, identical lighting.
@@ -138,7 +138,7 @@ Build: `/Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64`.
 - `scene-day-high-bake-ao.json`: one-time AO writer (refuses overwrite).
 - `scene-day-mobile-dense.json`: AO-off control.
 - `diagnostic-unoccluded.avgic` / `diagnostic-dc-only.avgic`: diagnostic only, never ship.
-- Full imported glTF/textures and licenses remain on KINGSTON, not in Git.
+- Full imported glTF/textures and licenses remain on BUILD_VOLUME, not in Git.
 
 Ignored local preview launchers now use cached AO:
 `build/preview-sponza-probe-gi.command` (Mobile GI / moving preview),
@@ -149,15 +149,15 @@ Ignored local preview launchers now use cached AO:
 From the worktree above (explicit working directory):
 
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64 \
+cmake --build $BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64 \
   --target aiverse_renderbench aiverse_renderbench_gl aiverse_hdr_gl aiverse_hdr_scene aiverse_static_light_grid_test -j 6
-AIVERSE_HDR_VERIFY=1 /Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_gl
-AIVERSE_HDR_VERIFY=1 /Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_scene
-AIVERSE_TAA_VERIFY=1 /Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_gl
-AIVERSE_TAA_VERIFY=1 /Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_scene
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64/aiverse_static_light_grid_test
-/Volumes/KINGSTON/AIVERSE/Builds/.temp/sponza-arm64/aiverse_renderbench \
-  --scene /Volumes/KINGSTON/AIVERSE/Sponza/scene-day-mobile-local-ao.json \
+AIVERSE_HDR_VERIFY=1 $BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_gl
+AIVERSE_HDR_VERIFY=1 $BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_scene
+AIVERSE_TAA_VERIFY=1 $BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_gl
+AIVERSE_TAA_VERIFY=1 $BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64/aiverse_hdr_scene
+$BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64/aiverse_static_light_grid_test
+$BUILD_VOLUME/AIVERSE/Builds/.temp/sponza-arm64/aiverse_renderbench \
+  --scene $BUILD_VOLUME/AIVERSE/Sponza/scene-day-mobile-local-ao.json \
   --read-light-cache day-mobile-dense.avgic --profile full --camera 0 \
   --warmup 60 --samples 120 --capture /tmp/continue.ppm --output /tmp/continue.json
 ```

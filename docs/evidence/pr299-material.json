@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "python3 tools/macro/check_material_authoring.py \"$B/tests298/aiversemcp\" \"$PWD\" \"$HOME/.aiverse/packages/templates/showcase\" \"$B/tmp\"\nexport B=/Volumes/KINGSTON/AIVERSE-builds/aiv292 PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH PYTHONDONTWRITEBYTECODE=1; export TMPDIR=$B/tmp CLANG_MODULE_CACHE_PATH=$B/modules; export M=/Volumes/KINGSTON/AIVERSE-builds/museum-desktop-web PY=/Library/Frameworks/Python.framework/Versions/3.10/bin/python3;export S=\"$M/AIVERSE Museum macOS/scene\"; export U=\"$B/inspector299\" NODE_PATH=\"/Users/aleksandrfeer/Projects/AIVERSE/apps/studio-web/node_modules:$HOME/.npm/_npx/31e32ef8478fbf80/node_modules\"; \nnode --test apps/studio-web/tests/materialSchema.test.mjs\n\"$PY\" tests/render/museum_coast.py\n\"$PY\" tools/renderbench/verify_arbor_moss.py --oak \"$B/scene299/oak/oak.gltf\""
+    "python3 tools/macro/check_material_authoring.py \"$B/tests298/aiversemcp\" \"$PWD\" \"$HOME/.aiverse/packages/templates/showcase\" \"$B/tmp\"\nexport B=$BUILD_VOLUME/AIVERSE-builds/aiv292 PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH PYTHONDONTWRITEBYTECODE=1; export TMPDIR=$B/tmp CLANG_MODULE_CACHE_PATH=$B/modules; export M=$BUILD_VOLUME/AIVERSE-builds/museum-desktop-web PY=/Library/Frameworks/Python.framework/Versions/3.10/bin/python3;export S=\"$M/AIVERSE Museum macOS/scene\"; export U=\"$B/inspector299\" NODE_PATH=\"$HOME/Projects/AIVERSE/apps/studio-web/node_modules:$HOME/.npm/_npx/31e32ef8478fbf80/node_modules\"; \nnode --test apps/studio-web/tests/materialSchema.test.mjs\n\"$PY\" tests/render/museum_coast.py\n\"$PY\" tools/renderbench/verify_arbor_moss.py --oak \"$B/scene299/oak/oak.gltf\""
   ],
   "exit_code": 1,
   "log": "docs/evidence/pr299-material.log.txt",
-  "sha256": "1a58fd920b253e04408b4580c239d849987a8234b5343f423c8f794b0c21bbe8"
+  "sha256": "828c80421d8ce4f9549f912d070e3af3950916836e6e00ce9a3548080d335d4b"
 }

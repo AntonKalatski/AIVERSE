@@ -8,8 +8,10 @@ description: Gameplay in AIVERSE is C++ (project native modules); Lua only for U
 Owner rule (2026-12-05): **gameplay logic is C++ through the native API; Lua is allowed only for UI logic.**
 Order of preference for a mechanic: data blocks (`rules_schema`, engine and `AIVERSE::libraries` mechanics) ->
 project C++ module in `native/` (`docs/native-modules.md`). Never add new simulation Lua (`rules.json` / map
-`"scripts"`). Lua stays for `ui/` scripts, view scripts that present events, and LivePatch previews that are never
-persisted (`docs/livepatch.md`). The rule and its one exemption (`tests/checksums/games/lua_lab`, the fixture of the
+`"scripts"`). Lua stays for `ui/` scripts, view scripts that present events, LivePatch previews that are never
+persisted (`docs/livepatch.md`) and Debug-only Lua twins of C++ modules (`native/<module>/<id>.twin.lua`, LivePatch
+Stage 39): a duplicate kept equal to the C++ by a per-tick parity check, so paused phones can preview logic edits
+through `lua:<id>`. A twin is never loaded by `"scripts"` and never replaces the C++. The rule and its one exemption (`tests/checksums/games/lua_lab`, the fixture of the
 Lua API that remains): `docs/lua-coverage.md`.
 
 ## New gameplay

@@ -5,7 +5,7 @@
 //   aiverse_battle ping host:port                           unconnected battle ping (server selection)
 //   aiverse_battle load [--matches N] [--players N] [--seconds S] [--profile lan|wifi|4g|3g|bad] [--loss P]
 //                       [--rtt MS] [--jitter MS] [--tick-rate N] [--suspend] [--rebind] [--seed N] [--json]
-//                       [--project DIR [--map FILE] [--rules-patch JSON]]   RTS top-down project instead of HeroDuel
+//                       [--project DIR [--map FILE] [--rules-patch JSON]]   top-down unit project instead of HeroDuel
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -15,7 +15,7 @@
 #include <thread>
 #include <vector>
 #include "BattleLoad.h"
-#include "RtsBattle.h"
+#include "UnitBattle.h"
 #include "engine/data/Json.h"
 #include "engine/net/MatchTicket.h"
 #include "engine/net/SecureUdp.h"
@@ -156,10 +156,10 @@ int main(int argc, char** argv) {
         if (!value("--jitter").empty()) cfg.link.jitterMs = uint32_t(std::atoi(value("--jitter").c_str()));
         cfg.suspendOne = flag("--suspend");
         cfg.rebindOne = flag("--rebind");
-        if (!value("--project").empty()) {   // an RTS top-down project (rules "topDown") instead of the HeroDuel stand-in
-            battle::RtsBattleOptions o;
+        if (!value("--project").empty()) {   // a top-down unit project (rules "topDown") instead of the HeroDuel stand-in
+            battle::UnitBattleOptions o;
             o.project = value("--project"); o.map = value("--map"); o.rulesPatch = value("--rules-patch");
-            try { cfg.game = battle::rtsBattleGame(o); }
+            try { cfg.game = battle::unitBattleGame(o); }
             catch (const std::exception& e) { std::fprintf(stderr, "error: %s\n", e.what()); return 1; }
         }
         auto r = battle::runBattleLoad(cfg);

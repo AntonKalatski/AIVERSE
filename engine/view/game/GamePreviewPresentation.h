@@ -1,4 +1,4 @@
-// RTS-owned conversion of authored placement / portrait inputs to generic
+// GameView-owned conversion of authored placement / portrait inputs to generic
 // presentation descriptions. No dependency on legacy GameView or its GPU state.
 // The host maps these descriptions into a View model packet or a specialized
 // model/stage adapter until legacy material rendering is fully migrated.

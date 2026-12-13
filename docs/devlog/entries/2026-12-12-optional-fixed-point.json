@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-12-optional-fixed-point",
+  "date": "2026-12-12",
+  "system": "ecs",
+  "title": "Fixed point стал выбором проекта",
+  "summary": "Проект выбирает числовой режим при сборке: float по умолчанию для одиночных игр и мультиплеера с авторитарным сервером, детерминированный fixed point только для lockstep, отката по вводу и реплеев между машинами.",
+  "body": [
+    "В ядре появился общий тип скаляра Real: в детерминированной сборке это прежний Fixed (Q47.16), во float-сборке число двойной точности. Режим задаёт опция CMake AIVERSE_NUMERIC_MODE, а выбор проекта хранится в game.json (simulation.numericMode); skill сборки спрашивает о нём, если значение не задано. Векторы и математика ядра работают в обоих режимах, а тест ядра собирается в обоих режимах.",
+    "Сейвы записывают режим: float-сборка пишет сейв версии 15 с меткой режима, детерминированная сборка пишет прежний формат и отказывается загружать float-сейв с понятной ошибкой. Хэши и архивы умеют работать с float-значениями. Счётчик обращений к внутренностям fixed point следит, чтобы долг только уменьшался. Перевод всех систем движка на float-режим запланирован на 4.1.0."
+  ],
+  "status": "done",
+  "verified": "Linux x64: aiverse_tests 279 661 проверка без ошибок в детерминированной сборке (эталонные реплеи совпадают бит в бит); тест ядра в обоих режимах (GCC и Clang); синтаксическая проверка всех 1554 единиц движка.",
+  "limits": "Во float-режиме пока собирается только ядро; весь движок во float появится в 4.1.0. На Mac проверится общим гейтом после слияний 4.0.",
+  "branch": "claude/project-thread-89lirq",
+  "commit": "40ce8000",
+  "media": [],
+  "links": [
+    {
+      "title": "Числовой режим",
+      "href": "docs/numeric-mode.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "Fixed point became a project choice",
+  "summaryEn": "A project picks its numeric mode at build time: float by default for single-player games and multiplayer with an authoritative server, deterministic fixed point only for lockstep, input rollback and replays across machines.",
+  "bodyEn": [
+    "The core gains a shared scalar type Real: the familiar Fixed (Q47.16) in a deterministic build, a double in a float build. The CMake option AIVERSE_NUMERIC_MODE sets the mode, and the project's choice lives in game.json (simulation.numericMode); the build skill asks for it when it is missing. Core vectors and math work in both modes, and the core test builds in both.",
+    "Saves record the mode: a float build writes version 15 saves with a mode tag, a deterministic build keeps the old format and refuses a float save with a clear error. Hashes and archives handle float values. A counter of uses of the fixed-point internals keeps that debt shrinking. Moving every engine system to the float mode is planned for 4.1.0."
+  ],
+  "verifiedEn": "Linux x64: aiverse_tests 279,661 checks with no failures in the deterministic build (golden replays match bit for bit); the core test in both modes (GCC and Clang); a syntax check of all 1,554 engine translation units.",
+  "limitsEn": "Only the core builds in float mode so far; the whole engine in float arrives in 4.1.0. Mac is covered by the shared gate after the 4.0 merges."
+}

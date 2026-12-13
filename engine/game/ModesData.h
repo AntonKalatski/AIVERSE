@@ -112,7 +112,7 @@ struct ModesState {
     std::vector<std::vector<int64_t>> stats;   // [slot][MatchStat]
     std::vector<std::vector<int32_t>> abilityUses;   // [slot][player ability]
     std::vector<int8_t> outcome;  // per slot: 0 playing, 1 won, 2 lost, 3 draw
-    // agent-bw-ai: per garrison entity index (BW HouseModule.producedUnits / TowerModule.killCount; reset on capture)
+    // per garrison entity index
     std::vector<int64_t> pointProduced, pointKills;
 };
 

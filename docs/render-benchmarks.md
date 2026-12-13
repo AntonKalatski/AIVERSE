@@ -42,6 +42,8 @@ existing `aiverse_runtime`/`rtsMain` internal symbols are retained until integra
 names use AIVERSE. The base's unrelated `<cmath>`/`extern C` build issue and workaround
 are documented in [hdr.md](hdr.md).
 
+Walk mode on the web (URL parameters, recipe keys, fixed-view stills): [renderbench-walk-web.md](renderbench-walk-web.md). All `scene.json` keys: [renderbench-scene-reference.md](renderbench-scene-reference.md), checked offline by `aiverse_scene_check`.
+
 ## Workloads
 
 | Profile | Scene target | Materials | Shadows | Post |

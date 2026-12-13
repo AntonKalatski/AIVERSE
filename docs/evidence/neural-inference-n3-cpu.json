@@ -1,0 +1,9 @@
+{
+  "sha": "492651138cfdfabd27f596790b5446fff748200e",
+  "argv": [
+    "/tmp/bn/aiverse_neural_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/neural-inference-n3-cpu.log.txt",
+  "sha256": "4d1b81893f8de3dca9b13b548d47ce6fe657047e059af41b84d99278ba65f086"
+}

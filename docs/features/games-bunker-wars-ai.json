@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "id": "games-bunker-wars-ai",
+  "owner": "no-genre",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/games-bunker-wars-ai-initial.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/games-bunker-wars-ai.json",
+    "docs/overview.md",
+    "engine/game/AIControllers.cpp",
+    "engine/game/AIControllers.h",
+    "engine/game/AbilityData.h",
+    "engine/game/BwAI.cpp",
+    "engine/game/BwAI.h",
+    "engine/game/BwAIBots.cpp",
+    "engine/game/BwAIData.cpp",
+    "engine/game/BwAIInternal.h",
+    "engine/game/BwAIScript.cpp",
+    "engine/game/BwAISkills.cpp",
+    "engine/game/BwAIWorld.cpp",
+    "engine/game/Components.h",
+    "engine/game/Economy.cpp",
+    "engine/game/Effects.cpp",
+    "engine/game/EffectsData.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameData.h",
+    "engine/game/GameExtensions.cpp",
+    "engine/game/GameState.h",
+    "engine/game/Hypnosis.cpp",
+    "engine/game/Lanes.cpp",
+    "engine/game/Modes.cpp",
+    "engine/game/ModesData.h",
+    "engine/game/Save.cpp",
+    "engine/game/ScriptStd.cpp",
+    "engine/game/SkillObjects.cpp",
+    "engine/game/Skills.cpp",
+    "engine/game/disabled/BwAI.cpp",
+    "engine/sim/Simulation.cpp",
+    "games/README.md",
+    "games/bunker-wars/README.md",
+    "games/bunker-wars/native/CMakeLists.txt",
+    "games/bunker-wars/native/bw-ai/BwAI.cpp",
+    "games/bunker-wars/native/bw-ai/BwAI.h",
+    "games/bunker-wars/native/bw-ai/BwAIBots.cpp",
+    "games/bunker-wars/native/bw-ai/BwAIData.cpp",
+    "games/bunker-wars/native/bw-ai/BwAIInternal.h",
+    "games/bunker-wars/native/bw-ai/BwAIModule.cpp",
+    "games/bunker-wars/native/bw-ai/BwAIScript.cpp",
+    "games/bunker-wars/native/bw-ai/BwAISkills.cpp",
+    "games/bunker-wars/native/bw-ai/BwAIWorld.cpp",
+    "games/bunker-wars/native/bw-ai/CMakeLists.txt",
+    "games/bunker-wars/tests/BwAITests.cpp",
+    "games/bunker-wars/tests/BwAITests.inc",
+    "games/bunker-wars/tests/CMakeLists.txt",
+    "tests/tests_bwai.inc",
+    "tests/tests_gameplay_kits.cpp",
+    "tools/aiversebuild/main.cpp",
+    "tools/genre/check_engine_genre_free.py",
+    "tools/genre/engine_genre_debt.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Bunker Wars computer player moved from engine/game to games/bunker-wars/native/bw-ai; generic AIControllerRegistrar.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Engine core names no controller kind; game code is a native module of the game.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Added AIControllerRegistrar; removed registerGameExtensions and AIVERSE_GAME_WITH_BWAI.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Controller save state unchanged (same code).",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Same code, different build unit.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "games/bunker-wars/README.md shows how a project adds the module.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_bunker_wars_tests 44 checks pass on Linux; full aiverse_tests and Mac CTest not run.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records move, tests and open Kingston part.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "games/README.md, games/bunker-wars/README.md, overview and ownership docs.",
+      "evidence": [
+        "docs/agent-handoffs/games-bunker-wars-ai-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

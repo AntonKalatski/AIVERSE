@@ -9,7 +9,7 @@ canonical contract `docs/vivid.md`. Never merge into `main` from this branch; MA
   (metahuman-to-glb, pinned SHA in `tools/renderbench/museum_metahuman_maps.json`) into alpha; Bo/Bruce too.
 - White mouth: `bake_materials.cjs` attaches T_Teeth_BaseColor/Normal/mouthOcc (teeth colour forced opaque).
 - Mac queue jobs `vivid-1` (build + package + close-ups) and `vivid-2` (ctests) were queued; results are in
-  `/Volumes/KINGSTON/aiverse-buildq/done/` once the Mac is reachable. **Not read by this session.**
+  `$BUILD_VOLUME/aiverse-buildq/done/` once the Mac is reachable. **Not read by this session.**
 
 ## Stage A — 2026-11-30 (Windows PC session): UE read-only export, Bruce jacket fix
 
@@ -158,7 +158,7 @@ Loops: 35_05 frames 25..305 (2.33 s, 2 cycles, mismatch 0.46 rad), 16_15 frames 
 
 ### Next (Mac queue when reachable)
 
-1. Read `/Volumes/KINGSTON/aiverse-buildq/done/vivid-1*.log` / `vivid-2*.log` (previous agent's jobs).
+1. Read `$BUILD_VOLUME/aiverse-buildq/done/vivid-1*.log` / `vivid-2*.log` (previous agent's jobs).
 2. New job: build `aiverse_renderbench aiverse_motionweave_bvh_walk_cycle_tests` on this branch; `ctest -R
    'motionweave_bvh_walk_cycle|vivid_metahuman_adapter'`; regenerate the museum with fresh
    `museum_mocap.py` output; capture a 10 s walker sequence in hall 6 (both walkers through an ellipse end)
@@ -172,7 +172,7 @@ Loops: 35_05 frames 25..305 (2.33 s, 2 cycles, mismatch 0.46 rad), 16_15 frames 
 Code commits: `992df67e1` (core image), `474f28022` (coverage-preserving ≤ 2048 atlas). Reported on
 `museum/integration` `2734d480b` (screenshots: Bo and Bruce without hair, beard and brows).
 
-### Cause (measured on the Mac packages `/Volumes/KINGSTON/AIVERSE-builds/material-showcase/metahumans`)
+### Cause (measured on the Mac packages `$BUILD_VOLUME/AIVERSE-builds/material-showcase/metahumans`)
 
 Coverage was NOT missing: every card material had its atlas baked into alpha. The baked alpha survives
 only at mip 0. Fraction of texels ≥ 0.5 alpha (the core's MASK cutoff) per box-filtered mip level:
@@ -212,7 +212,7 @@ shared its image with the BLEND fringe — and (2) `buildAlphaCoverageMips` refu
   model shader failed to compile and renderbench never captured) as `ac844ee9d`; merged `origin/main`
   `aace64723` as `820e368ab` (renderbench/museum conflicts take main; this branch had no changes there).
 - Job `a-hair-3` (one renderbench per shot, ~7 min each; stopped early): "before" captures with the
-  integration packages in `/Volumes/KINGSTON/AIVERSE-builds/mhfull/hair3/shots/` (before-face/hair-{ada,taro,
+  integration packages in `$BUILD_VOLUME/AIVERSE-builds/mhfull/hair3/shots/` (before-face/hair-{ada,taro,
   bo,bruce}, before-portraits, before-closeup). At 0.55 m the before heads still show hair (mip 0); the loss
   is distance-dependent, as measured.
 - Job `a-hair-4` (HEAD `820e368ab`, one renderbench process, camera tour + `--video` 4 fps, ~8 min including

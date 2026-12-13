@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoGpuBuild.h"
 #include "../spatial/MortonKeyMergeShader.h"
 
@@ -123,7 +124,7 @@ layout(std430,binding=2) writeonly buffer Output{Triangle triangles[];};
  return s+"}";
 }
 inline std::string hybridAoGpuMortonMsl(HybridAoGpuMortonPass pass){
- std::string s=R"S(#include <metal_stdlib>
+ std::string s=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
@@ -132,36 +133,36 @@ using namespace metal;
 #define uvec4 uint4
 struct Triangle{float4 a,b,c;};struct Node{float4 lo,hi;uint4 links;};
 struct Params{uint4 counts,offsets;};
-)S";
+)S");
  s+=hybridAoGpuMortonMath;
- if(pass==HybridAoGpuMortonPass::Keys)s+=R"S(
+ if(pass==HybridAoGpuMortonPass::Keys)s+=AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(const device Triangle* rawTriangles [[buffer(0)]],
  const device Node* nodes [[buffer(1)]],device uint2* outputKeys [[buffer(2)]],
  constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts,offsets=p.offsets;
-)S";
- else if(pass==HybridAoGpuMortonPass::Merge)s+=R"S(
+)S");
+ else if(pass==HybridAoGpuMortonPass::Merge)s+=AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(const device uint2* inputKeys [[buffer(0)]],
  device uint2* outputKeys [[buffer(1)]],constant Params& p [[buffer(8)]],
  uint i [[thread_position_in_grid]]){uint4 counts=p.counts,offsets=p.offsets;
-)S";
- else if(pass==HybridAoGpuMortonPass::Compact)s+=R"S(
+)S");
+ else if(pass==HybridAoGpuMortonPass::Compact)s+=AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(const device uint2* inputKeys [[buffer(0)]],
  device uint* permutation [[buffer(1)]],constant Params& p [[buffer(8)]],
  uint i [[thread_position_in_grid]]){uint4 counts=p.counts,offsets=p.offsets;
-)S";
- else if(pass==HybridAoGpuMortonPass::OrdinalScatter)s+=R"S(
+)S");
+ else if(pass==HybridAoGpuMortonPass::OrdinalScatter)s+=AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(const device Triangle* rawTriangles [[buffer(0)]],
  const device uint* permutation [[buffer(1)]],device Triangle* triangles [[buffer(2)]],
  constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts,offsets=p.offsets;
-)S";
- else s+=R"S(
+)S");
+ else s+=AIVERSE_MSL_SOURCE(R"S(
 kernel void cs_main(const device Triangle* rawTriangles [[buffer(0)]],
  const device uint2* inputKeys [[buffer(1)]],device Triangle* triangles [[buffer(2)]],
  constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts,offsets=p.offsets;
-)S";
+)S");
  s+=hybridAoGpuMortonBody(pass);
  return s+"}";
 }

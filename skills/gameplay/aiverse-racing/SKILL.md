@@ -25,7 +25,7 @@ bot: `skills/gameplay/aiverse-vehicle-controllers`). Presentation: `engine/ui/Ra
    `pedals` -> `vehicles::stepVehicles` -> `after`, `view` for the HUD, `hash` / `io`. No rules of its own
    (`docs/races.md` § One adapter, two hosts).
 6. Check: `aiverse_headless --project <game> --seed 3 --verify-restore-at 30 --verify-restore-ticks 600` ends with a
-   winner; `aiverse_fps_tests` (`raceMode`), `aiverse_tests driving_race_`, the vehicle library tests (`raceSession`);
+   winner; `aiverse_actor_tests` (`raceMode`), `aiverse_tests driving_race_`, the vehicle library tests (`raceSession`);
    a screenshot at the wheel under Xvfb. Tune bot pace until bots finish without respawns.
 
 Not available yet: car-to-car collisions on metre maps, pits, penalties, flags, ghosts, a track editor.

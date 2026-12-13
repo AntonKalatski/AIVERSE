@@ -29,7 +29,7 @@ P = {
   ['Describe links as data (`NavLink`: from, to, kind, cost, bidirectional, traverseTicks, arcHeight, enabled).',
    '`planWithLinks(links, start, goal, meshCost)` - `meshCost(a, b)` returns the walking distance on your mesh (bots/NavMesh.h, engine/nav) or nullopt; the result is a list of Walk/Link legs.',
    'Drive a link with `beginLink` + `stepLinkTraversal(links, traversal, tick, doorOpen)`; doors make the agent wait until open.',
-   '`generateCover(boxes, config, standable)` returns cover spots (half/full by box height) around box obstacles; map them to `bots::CoverCandidate` for ShooterBot.',
+   '`generateCover(boxes, config, standable)` returns cover spots (half/full by box height) around box obstacles; map them to `bots::CoverCandidate` for RangedBot.',
    'Persist LinkTraversal with mechanics::save/load (kind 201).'],
   'Links are not extracted from geometry automatically; the planner calls meshCost for node pairs (fine for hundreds of links).',
   'offmesh off-mesh link navlink jump link ladder door teleport navmesh links cover generation cover points ссылки навмеш прыжок лестница дверь укрытия генерация', []),

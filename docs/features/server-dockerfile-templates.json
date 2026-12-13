@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "server-dockerfile-templates",
+  "owner": "network",
+  "changed_paths": [
+    "apps/server/Dockerfile",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Build stage: python3 and ca-certificates added; tools/pkg/fetch_templates.py --out /opt/aiverse-templates --only skirmish,mushrooms, then chmod -R a+rX; CMake gets -DAIVERSE_TEMPLATES_DIR=/opt/aiverse-templates so configure does not fetch again. Final stage: COPY --from=build /opt/aiverse-templates /srv/aiverse/templates. server.json is unchanged: its relative templates/skirmish and templates/mushrooms resolve from WORKDIR /srv/aiverse.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No code change. The image uses the same installer as CMake and CI.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime behaviour change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux container image built and run locally. No CI job builds the image.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build fix; simulation results unchanged.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "docker build on main fails with \"/templates\": not found; with the fix the image builds and the container starts (log line, WebSocket upgrade answered with 101); both games are present and readable by the aiverse user. Local Docker Desktop (Linux containers); details in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/server-dockerfile-templates-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

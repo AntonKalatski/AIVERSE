@@ -1,5 +1,5 @@
 // SpectraFX reusable opt-in scene presentation host for native games.
-// No FPS/RTS/gameplay dependencies; clients supply a file reader, optional
+// No game-module/gameplay dependencies; clients supply a file reader, optional
 // authored cue events and a camera. Graphics operations stay on the device
 // thread. Does not own gfx::Device or the authoritative game Simulation.
 #pragma once
@@ -261,7 +261,7 @@ public:
         playback_->updateGpu(std::clamp(dt,0.0f,0.1f),
                              view.eye,render::normalize(view.forward));
     }
-    // Compatibility for existing camera types, independent of their genre.
+    // Compatibility for existing camera types, independent of their game.
     template<class Camera>
     void prepareGpu(float dt,const Camera& camera) {
         prepareGpu(dt,SpectraFxView::fromCamera(
@@ -294,7 +294,7 @@ public:
         return !playback_ || playback_->prepareRenderView(
             view.eye,render::normalize(view.forward));
     }
-    // Compatibility with any host camera, no genre dependency.
+    // Compatibility with any host camera, no game-specific dependency.
     template<class Camera>
     bool prepareRenderView(const Camera& camera,
                            const render::mat4& viewProj,int width,int height) {

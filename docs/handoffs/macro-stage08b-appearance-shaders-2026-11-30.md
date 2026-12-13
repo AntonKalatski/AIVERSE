@@ -46,8 +46,8 @@ unsupported GPU ICB paths retain the base. Shader failure retries base.
 Tests NOT RUN. No full checkout, native Metal compilation or visible GPU
 acceptance in this environment. Source fixtures are not a pass claim.
 ```sh
-cmake --build /Volumes/KINGSTON/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_tests aiverse_macro_appearance_shaders_tests
-ctest --test-dir /Volumes/KINGSTON/AIVERSE-builds/macro -C Release -R '^macro_(appearance|appearance_shaders)$' --output-on-failure
+cmake --build $BUILD_VOLUME/AIVERSE-builds/macro --config Release --target aiverse_macro_appearance_tests aiverse_macro_appearance_shaders_tests
+ctest --test-dir $BUILD_VOLUME/AIVERSE-builds/macro -C Release -R '^macro_(appearance|appearance_shaders)$' --output-on-failure
 python3 tools/skills/catalog.py check
 ```
 The shader fixture compiles GLSL only when Vulkan/glslang is configured;

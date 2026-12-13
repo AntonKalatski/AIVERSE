@@ -62,6 +62,22 @@ int aiverseMain(int, char**) {
     AIVERSE_TEST_CHECK(rejects(stale));
     auto empty=request;empty.set("comment",aiverse::Json::string(""));
     AIVERSE_TEST_CHECK(rejects(empty));
+    // Per-mark notes reach the export and may stand in for a blank comment.
+    auto noted=request;noted.set("comment",aiverse::Json::string(""));
+    noted.set("strokes",aiverse::Json::parse(R"([{"tool":"arrow","points":[[0,0],[1,1]],"note":"Move secret tower"},{"tool":"rectangle","points":[[0.1,0.1],[0.4,0.4]]}])"));
+    const auto notedDraft=studioMarkupDraft(frame,noted);
+    AIVERSE_TEST_CHECK(notedDraft.annotation.strokes.size()==2&&notedDraft.annotation.strokes[0].note=="Move secret tower"&&notedDraft.annotation.strokes[1].note.empty());
+    auto notedText=aiverse::markup::agentClipboardText(notedDraft.annotation,{frame.key,frame.tick,{}});
+    AIVERSE_TEST_CHECK(notedText.has_value()&&notedText->find("note: Move secret tower")!=std::string::npos);
+    AIVERSE_TEST_CHECK(aiverse::markup::scrubText(*notedText,notedDraft.redactions.terms()).find("secret")==std::string::npos);
+    auto badNote=noted;badNote.set("strokes",aiverse::Json::parse(R"([{"tool":"arrow","points":[[0,0],[1,1]],"note":7}])"));
+    AIVERSE_TEST_CHECK(rejects(badNote));
+    auto ctrlNote=noted;ctrlNote.set("strokes",aiverse::Json::parse(R"([{"tool":"arrow","points":[[0,0],[1,1]],"note":"a\u0001b"}])"));
+    AIVERSE_TEST_CHECK(rejects(ctrlNote));
+    auto longNote=noted;longNote.set("strokes",aiverse::Json::parse(std::string(R"([{"tool":"arrow","points":[[0,0],[1,1]],"note":")")+std::string(513,'x')+R"("}])"));
+    AIVERSE_TEST_CHECK(rejects(longNote));
+    auto blankNote=noted;blankNote.set("strokes",aiverse::Json::parse(R"([{"tool":"arrow","points":[[0,0],[1,1]],"note":"   "}])"));
+    AIVERSE_TEST_CHECK(rejects(blankNote));
     auto outside=request;outside.set("strokes",aiverse::Json::parse(R"([{"tool":"pen","points":[[0,0],[1.5,1]]}])"));
     AIVERSE_TEST_CHECK(rejects(outside));
     auto invalid=request;invalid.set("redactions",aiverse::Json::parse(R"([[[0,0],[0,1]]])"));

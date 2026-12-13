@@ -1,0 +1,11 @@
+{
+  "sha": "62cffcd5198659f62f998da4af68de41bd41d0f6",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy|vivid_human_wardrobe|vivid_face_shape\" --output-on-failure 2>&1 | sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\"; exit $(ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy|vivid_human_wardrobe|vivid_face_shape\" -Q >/dev/null 2>&1; echo $?)"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-library-m0-62cffcd5.log.txt",
+  "sha256": "7a647e2590e6b3f3a5de79d7a858661505100417bdad011dca846c03622d53cc"
+}

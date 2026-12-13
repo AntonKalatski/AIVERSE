@@ -5,6 +5,7 @@
 //           z multiply: rgb + (1 - a) for dst * (src + 1 - srcA), w unused; screen is a pipeline blend); vec4 tint
 //   tex0:   atlas page
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 
 namespace aiverse::spine::shaders {
 
@@ -34,7 +35,7 @@ void main() {
 }
 )";
 
-inline const char* kSpineMSL = R"(#include <metal_stdlib>
+inline const char* kSpineMSL = AIVERSE_MSL_SOURCE(R"(#include <metal_stdlib>
 using namespace metal;
 struct U0 { float4x4 mvp; float4 params; float4 tint; };
 struct VIn { float2 pos [[attribute(0)]]; float2 uv [[attribute(1)]]; float4 col [[attribute(2)]]; };
@@ -51,6 +52,6 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]],
     if (u.params.z > 0.5) c.rgb += float3(1.0 - c.a);
     return c;
 }
-)";
+)");
 
 } // namespace aiverse::spine::shaders

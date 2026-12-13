@@ -1,13 +1,13 @@
 # VIVID motion review — 2026-11-20
 
 User expectation: MetaHuman Creator-like idle, poses and transitions; inspect hair,
-lashes and clothes in motion, deliver video/screenshots, all builds on KINGSTON.
+lashes and clothes in motion, deliver video/screenshots, all builds on BUILD_VOLUME.
 Method: feature-qa; native Creator Metal captures, shared Studio animation helper,
 CPU/session and real GPU tests. No Studio GUI interaction (user authorized testing
 without locked desktop). Source baseline edbf019e0 plus this stage's code; exact
 code SHA is in the separate handoff. No CI or cross-platform validation.
 
-Artifacts root: `/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/motion-review/`.
+Artifacts root: `$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/motion-review/`.
 - `body-poses.mp4`: 15s, 360 actual frames, 24fps; relaxed → A → T → portrait → relaxed.
 - `face-idle.mp4`: 7s, 168 actual frames, 24fps; two blink events, gaze/head/breath loop.
 - `relaxed.png`, `transition.png`, `a-pose.png`, `t-pose.png`, `relaxed-end.png`.
@@ -42,10 +42,10 @@ aiverse_studio_human_appearance_session_tests, aiverse_studio_facial_gpu_tests.
 Final build log `../build-motion-phase-fix.log`, all targets PASS.
 Initial build PASS, first test run FAIL1/2: seek after play cancels Animator fade.
 Replaced that with optional default-zero Play.startTime, preserving outgoing track.
-Final `run-tests.sh --no-build --build-dir <KINGSTON>/native --filter
+Final `run-tests.sh --no-build --build-dir <BUILD_VOLUME>/native --filter
 '^(studio_human_appearance_session|studio_facial_gpu)$' --ctest-jobs 1` PASS2/2;
 report `native/test-reports/20261120-174042-42412`, log `../test-motion-phase-fix.log`.
-Node `test_bake_materials.cjs <tooling> <KINGSTON>/tmp` PASS. No frontend changes,
+Node `test_bake_materials.cjs <tooling> <BUILD_VOLUME>/tmp` PASS. No frontend changes,
 so web tests/build NOT RUN. git diff --check PASS. Existing compiler warnings remain.
 
 First `body/` recording used the flawed seek implementation and is NOT final

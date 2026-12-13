@@ -3,12 +3,12 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/native",
+    "$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/native",
     "-R",
     "^studio_terrain_geometry$",
     "--output-on-failure"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-scene-area-d466fcd4d.log.txt",
-  "sha256": "04436934fccf164718448e587ae2e461da29d494b383e0d15954191098358a6c"
+  "sha256": "e4662034da0fb3e00c6ef9a4f9fe7cc1c43588c1a9cda2774839589b8e7ab366"
 }

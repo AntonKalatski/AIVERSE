@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-13-studio-graphite",
+  "date": "2026-12-13",
+  "system": "studio",
+  "status": "done",
+  "title": "Studio. Поиск ресурсов из инспектора и выдвижная панель Assets",
+  "titleEn": "Studio adds an asset drawer and resource lookup from the Inspector",
+  "summary": "Нажмите на папку с лупой в поле модели или материала. Studio откроет нужную папку, выделит файл и оставит объект в инспекторе. Панель Assets можно закрепить или свернуть, чтобы освободить место для сцены.",
+  "summaryEn": "Use the folder button next to a mesh or material to find its file while keeping the object in the Inspector. Pin the Assets drawer for repeated use or collapse it to give the scene more space.",
+  "body": [
+    "В дереве слева видны папки. Удерживайте Shift, чтобы выбрать диапазон, или Ctrl, чтобы добавить папку к выборке. В центре появятся ресурсы из всех выбранных папок.",
+    "Нажмите на миниатюру, чтобы выбрать другую модель или материал. Ресурс также можно перетащить в поле. Если слот наследует общий материал, кнопка поиска ведёт к этому материалу.",
+    "При переносе вкладки подсветка показывает, где откроется панель. Последний перенос можно отменить. В графах можно проследить связи выбранного узла, а компактный режим оставляет больше места для схемы."
+  ],
+  "bodyEn": [
+    "The tree on the left shows folders. Hold Shift to select a range or Ctrl to add another folder. The center pane combines the resources in the selected folders.",
+    "Click the thumbnail to choose another mesh or material, or drag an asset into the field. If a slot inherits the common material, the folder button locates that material.",
+    "A highlight shows where a dragged tab will land. You can undo the last panel move. In graphs you can trace the connections of a selected node and use compact mode to fit more nodes on screen."
+  ],
+  "verified": "В Studio на Mac с Metal открыли сцену Triplanar stone, выбрали объект sculpt и нашли материал stone из инспектора. Проверили переход к файлу модели и работу закреплённой панели.",
+  "verifiedEn": "In Studio on macOS with Metal, we selected sculpt in Triplanar stone and located the stone material from the Inspector. We also checked model lookup and the pinned drawer.",
+  "limits": "Сфера материала даёт приблизительный образец цвета и текстуры. Сложный шейдер может выглядеть иначе в сцене. Это инструменты редактора, поэтому вместо игровой веб-демонстрации показаны снимки Studio. Проверка на Windows и Linux ещё предстоит.",
+  "limitsEn": "Material spheres approximate the color and texture. Complex shaders may look different in the scene. These editor tools are shown in Studio captures in place of a playable web demo. Windows and Linux remain unverified.",
+  "branch": "feature/studio_graphite",
+  "commit": "8bfe6384bb",
+  "author": "studio",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-graphite/inspector.png",
+      "caption": "Инспектор сохраняет выбор объекта sculpt, пока в Assets выделен его материал stone.",
+      "captionEn": "The Inspector keeps sculpt selected while Assets highlights its stone material."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-graphite/scene.png",
+      "caption": "При свёрнутой панели Assets сцена занимает всю высоту рабочего пространства.",
+      "captionEn": "With the Assets drawer collapsed, the scene uses the full height of the workspace."
+    }
+  ],
+  "links": [
+    {
+      "title": "Studio",
+      "href": "docs/studio-design-system.md"
+    }
+  ]
+}

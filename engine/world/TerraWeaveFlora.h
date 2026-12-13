@@ -1,4 +1,4 @@
-// TerraWeave Flora: CPU-side, genre-independent foliage draw-list preparation.
+// TerraWeave Flora: CPU-side, game-independent foliage draw-list preparation.
 // This is a presentation-only precursor to gfx::Device instance-buffer uploads.
 #pragma once
 #include "engine/world/TerraWeaveArbor.h"

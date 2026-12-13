@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "pack-v2-toc-bounds",
+  "owner": "build",
+  "changed_paths": [
+    "engine/pack/Pack.cpp",
+    "tests/tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Pack::open checks a v2 chunk table offset with `ct > n || n - ct < 4` instead of `ct + 4 > n`. For an offset of 2^64-4 or more the old sum wrapped, and the chunk count was read from 1-4 bytes before the TOC buffer. Such packs now fail with \"corrupt chunk table\".",
+      "evidence": [
+        "docs/agent-handoffs/pack-v2-toc-bounds-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The check stays in engine/pack/Pack.cpp, the one reader of .rpak headers and TOCs; no new type or API.",
+      "evidence": [
+        "docs/agent-handoffs/pack-v2-toc-bounds-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change; Pack::open and Pack::read keep their signatures and error reporting.",
+      "evidence": [
+        "docs/agent-handoffs/pack-v2-toc-bounds-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "The .rpak format is unchanged; packs written by PackWriter open as before.",
+      "evidence": [
+        "docs/agent-handoffs/pack-v2-toc-bounds-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured; a few integer comparisons per pack open.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC Debug and fork CI linux-gcc, linux-clang and linux-clang ASan+UBSan: see the handoff. Not run: macOS, Android, web.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/pack-v2-toc-bounds-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_tests pack_v2_chunk_table_offset_cannot_wrap: a v2 pack with chunk table offset 2^64-1 fails open with \"corrupt chunk table\". Without the fix the pack opens (MSVC) and UBSan reports the pointer overflow in the read before the buffer. Evidence is in the handoff; no test report file is recorded.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, test evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/pack-v2-toc-bounds-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment at the check states why it is needed.",
+      "evidence": [
+        "docs/agent-handoffs/pack-v2-toc-bounds-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

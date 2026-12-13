@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GpuWideBvhQuery.h"
 #include "GpuRadixSort.h"
 #include <cmath>
@@ -91,7 +92,7 @@ bool slab(Ray r,Box b,float tMax,thread_t float& t){
 inline std::string source(bool metal){
     std::string s;
     if(metal){
-        s=R"S(#include <metal_stdlib>
+        s=AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define uvec2 uint2
 #define uvec4 uint4
@@ -103,7 +104,7 @@ struct WNode { Box bounds; uint4 info; };
 struct Entry { Box bounds; uint4 info; };
 struct Ray { float4 origin,dir; };
 struct Params { uint4 info; };
-)S";
+)S");
         s+=kSlab;
         s+="kernel void cs_main(device const WNode* nodes [[buffer(0)]],device const Entry* entries [[buffer(1)]],device const Ray* rays [[buffer(2)]],device uint2* hits [[buffer(3)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){\n";
     }else{

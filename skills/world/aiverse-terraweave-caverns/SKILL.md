@@ -600,7 +600,7 @@ Read `engine/world/TerraWeaveCavernsNavigationData.h`,
 `engine/world/TerraWeaveCavernsNavigationPublication.h`,
 `engine/world/TerraWeaveCavernsPathRouter.h`,
 `engine/world/TerraWeaveCavernsRuntimeFrame.h`,
-`docs/pathfinding.md`,
+`docs/nav.md`,
 `skills/world/aiverse-pathfinding/SKILL.md`,
 and `docs/agent-handoffs/caverns-stage41-2026-11-24.md`.
 
@@ -939,3 +939,13 @@ The actual native Caverns owner can opt into retained source geometry before ope
 `engine/spatial/BudgetedPointBvh.h` provides immutable build-then-read grid/BVH point candidates. Bounded small influences retain whole-cell candidates, while oversized or over-budget influences use exact inclusive AABB point traversal in shared BVH. This differs from BudgetedPointBuckets' unconditional global fallback. Build checks duplicate IDs and configuration, stages before replacing the old index, preserves input-order budget assignment and exposes cell/posting/overflow counts. No query scratch allocations. Visitor order is tree-dependent; use order-independent reductions or explicit ordering.
 Caverns CaveSnapshotSpatialIndex now uses two BudgetedPointBvh<3,uint32_t> indices for stamps and entrances, preserving separate budgets, original legal-world clamp, entrance radial tail bounds, immutable snapshot identity/revision and exact integer field policies. Carve and Fill remain separate passes; Fill wins. Existing indexed mesh/raycast/nav/stream consumers inherit the shared backend without a new owner or cache. dirtyCaveChunks uses shared boundedCellRange and visitCellRange after half-open to inclusive conversion; X-fastest output preserved, extreme over-budget ranges reject without signed overflow. No procedural lattice, sphere/chart transform, terrain heightfield, mesh interpolation, physics or navigation solver change.
 Actual isolated real Caverns headers and exact fixture verified by eleven Git blob hashes; GCC/Clang strict warnings and Clang ASan/UBSan all PASS (7040 SDF comparisons, 100 ray comparisons, eight generated mesh comparisons including vertices/normals/indices, hybrid budgets and dirty range boundaries). Full checkout/native streaming/navigation/planet/editor/GPU acceptance remains NOT RUN (DNS); no performance or memory speedup claimed. Spatial package 0.12.0.
+
+## GPU twins
+
+`engine/render/TerraWeaveCavernsGpuMesh.h` `GpuCaveMesh`: `field` / `gridValues` are bit-identical to
+`caveFieldCmUnchecked`; `countTriangles` + `edgeMasks` -> `gpuCavePrefix` + `gpuCaveEdgeTable` -> `edgeVertices`
+(thread per crossing edge) -> `emitTriangles` -> `gpuCaveCompact` rebuild `generateCaveMesh` bit for bit (normals
+from integer gradients and x.5 tie vertices are finished on the CPU with the mesher's shared helpers
+`caveMeshVertex` / `caveEdgeVertex` / `caveFacetDegenerate`). Use the `first` / `count` windows on mobile GPUs. When you
+change the field or the mesh extraction, change the kernel text in the same commit and rerun `compute_gpu_vulkan` /
+`compute_gpu_gles` / `compute_gpu_metal`.

@@ -1,7 +1,7 @@
-// Genre-independent authored appearance packet builder.
+// Game-independent authored appearance packet builder.
 // Presentation hosts own Model/Materials/AnimationGraph and choose all rules;
 // View borrows their immutable outputs only for a synchronous submission.
-// No model import, animation clock tick, GPU state or genre concept here.
+// No model import, animation clock tick, GPU state or game-specific concept here.
 #pragma once
 #include "View.h"
 #include <cstdint>

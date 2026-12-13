@@ -16,7 +16,7 @@
 //
 // Backends: Vulkan uses buffer device addresses for ordinary RT vertex buffers, or an explicit
 // storage-bindable source without RT. Metal binds the source at [[buffer(2)]] on compute devices.
-// No genre / module checks (NO GENRE SPLIT).
+// No game / module checks.
 #pragma once
 #include "../gfx/Gfx.h"
 #include "PrismaGpuRetirement.h"

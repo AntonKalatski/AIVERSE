@@ -49,8 +49,12 @@ def main():
     if args.parallel < 1:
         parser.error("--parallel must be positive")
     build = args.build_dir.resolve()
-    if sys.platform == "darwin" and Path("/Volumes/KINGSTON").resolve() not in build.parents:
-        parser.error("Mac builds must be on /Volumes/KINGSTON")
+    if sys.platform == "darwin":
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "env"))
+        from build_volume import build_volume
+        volume = build_volume()
+        if volume is None or volume.resolve() not in build.parents:
+            parser.error("Mac builds must be on the build volume (BUILD_VOLUME)")
     if not (build / "CMakeCache.txt").is_file():
         parser.error("configure the native build first with tests, tools, Studio and GPU acceptance enabled")
     source = Path(__file__).resolve().parent.parent

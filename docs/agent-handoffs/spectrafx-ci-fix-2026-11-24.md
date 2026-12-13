@@ -4,7 +4,7 @@ Branch: `fix/spectrafx-ci-20261124`, based on `feature/spectrafx-html5-data-inte
 
 `engine/fx/SpectraGpuParticles.cpp` now transfers the eight VM parameter and attribute lanes by value in both checkpoint directions. The previous `memcpy` into `ProgramParams` and `ProgramAttributes` failed Linux GCC `-Werror=class-memaccess` in PR #115. GPU buffer layout and checkpoint byte format are unchanged.
 
-Executed on macOS with all build outputs and temporary compiler files on KINGSTON:
+Executed on macOS with all build outputs and temporary compiler files on BUILD_VOLUME:
 
 - AppleClang `-std=c++20 -Wall -Wextra -Werror -fsyntax-only` on `SpectraGpuParticles.cpp`: PASS.
 - CMake Release configure using Unix Makefiles: PASS. Template package download failed due local Python certificate validation; CMake warned that sample-game tests need templates.

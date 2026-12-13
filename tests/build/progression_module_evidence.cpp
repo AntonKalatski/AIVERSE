@@ -62,5 +62,23 @@ int main(){
         if(!drivingModuleUsed(Json::parse(json))||!drivingMapModuleUsed(Json::parse(json)))return 18;
     for(const char* json:{R"({"race":null})",R"({"generate":{}})",R"({"world":{"bodies":[{"generate":{}}]}})"})
         if(!drivingMapModuleUsed(Json::parse(json)))return 19;
-    std::cout<<"PASS progression, built-in computer player, actor, voxel, direct-control, user-script, raid and driving module evidence\n";
+    using aiverse::build::roadsMapModuleUsed;
+    for(const char* json:{"{}",R"({"rules":{"roadNetwork":{}}})",R"({"roadNetwork":null,"tiles":{}})"})
+        if(roadsMapModuleUsed(Json::parse(json)))return 20;
+    for(const char* json:{"null",R"({"roadNetwork":{}})",R"({"roadNetwork":[]})",R"({"generate":{}})",
+                          R"({"world":{"bodies":[{"generate":{}}]}})"})
+        if(!roadsMapModuleUsed(Json::parse(json)))return 21;
+    using aiverse::build::view2DModuleUsed;
+    using aiverse::build::view2DMapModuleUsed;
+    for(const char* json:{"{}",R"({"types":{"tank":{"view":{"model":"tank.glb"}}}})",R"({"types":{"a":{"sprite":null}}})"})
+        if(view2DModuleUsed(Json::parse(json)))return 22;
+    for(const char* json:{"null",R"({"types":[]})",R"({"types":{"a":{"sprite":{"sheet":"a.png"}}}})",
+                          R"({"types":{"a":{"view":{"sprite":{}}}}})",R"({"types":{"a":{"sprite":false}}})"})
+        if(!view2DModuleUsed(Json::parse(json)))return 23;
+    for(const char* json:{"{}",R"({"tiles":null,"roadNetwork":{}})"})
+        if(view2DMapModuleUsed(Json::parse(json)))return 24;
+    for(const char* json:{"null",R"({"tiles":{"tileset":"t.json"}})",R"({"tiles":[]})",R"({"generate":{}})",
+                          R"({"world":{"bodies":[{"generate":{}}]}})"})
+        if(!view2DMapModuleUsed(Json::parse(json)))return 25;
+    std::cout<<"PASS progression, built-in computer player, actor, voxel, direct-control, user-script, raid, driving, roads and 2d-view module evidence\n";
 }

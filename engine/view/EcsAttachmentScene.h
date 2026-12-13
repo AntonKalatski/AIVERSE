@@ -1,7 +1,7 @@
-// AIVERSE — genre-neutral presentation-ECS prefab/scene attachment bridge.
+// AIVERSE — game-independent presentation-ECS prefab/scene attachment bridge.
 //
 // This World is cosmetic presentation only; no authoritative simulation,
-// physics, damage, network or genre mechanics. The host owns CPU Models and
+// physics, damage, network or game mechanics. The host owns CPU Models and
 // GPU fences. An animated source has exactly one pose writer; children
 // in this bridge are STATIC socket attachments, not graph players.
 #pragma once

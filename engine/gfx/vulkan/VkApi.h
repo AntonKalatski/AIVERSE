@@ -63,6 +63,6 @@ AIVERSE_VK_SWAPCHAIN_FUNCS(AIVERSE_VK_DECLARE)
 // Opens the system loader (libvulkan.so.1 / vulkan-1.dll / libvulkan.so) once; false when absent.
 bool loadLoader();
 bool loadInstanceFunctions(VkInstance instance);
-bool loadDeviceFunctions(VkDevice device);
+bool loadDeviceFunctions(VkInstance instance, VkDevice device);   // see VkApi.cpp: several devices per process
 
 } // namespace aiverse::gfx::vk

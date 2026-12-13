@@ -207,6 +207,7 @@ class ImportTests(unittest.TestCase):
         shot = os.path.join(self.tmp.name, 'shot.ppm')
         env = dict(os.environ, AIVERSE_CONTENT=game, AIVERSE_SCREENSHOT=shot, AIVERSE_EXIT_AFTER_FRAMES='20', AIVERSE_SPLASH='off',
                    AIVERSE_AUDIO='off', AIVERSE_UI_SAVE_DIR=os.path.join(self.tmp.name, 'save'))
+        env.setdefault('AIVERSE_NO_FOCUS', '1')   # the test window must not take focus (WindowPresence.h)
         r = subprocess.run([os.environ['AIVERSE_UI_IMPORT_CLIENT'], '--size', '360x640', '--ui-screen', 'shop'], env=env,
                            capture_output=True, text=True, timeout=160, cwd=os.environ.get('AIVERSE_UI_IMPORT_CWD') or None)
         log = r.stdout + r.stderr

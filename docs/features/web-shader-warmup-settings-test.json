@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "web-shader-warmup-settings-test",
+  "owner": "build",
+  "changed_paths": [
+    ".gitignore",
+    "tests/build/web-shader-warmup/settings.cpp",
+    "docs/devlog/systems.json",
+    "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "tests/build/web-shader-warmup/settings.cpp, which the web-shader-warmup-contract workflow compiles, is added; .gitignore keeps build/ ignored but no longer hides tests/build/.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Test modelled on tests/build/web-exceptions/settings.cpp; it calls the existing tools/aiversebuild/WebShaderWarmup.h unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule fix only; no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule fix only; no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule fix only; no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule fix only; no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule fix only; no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule change only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux gcc on ubuntu-24.04 through the workflow itself, see the handoff. Windows and macOS not run: the workflow runs on Linux only.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change does not touch the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule fix only; no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/build/web-shader-warmup/settings.cpp passes in the web-shader-warmup-contract workflow (g++ -Wall -Wextra -Werror), see the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Base, changed paths, commands, results and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behaviour changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/web-shader-warmup-settings-test-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Test and ignore-rule fix only; no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

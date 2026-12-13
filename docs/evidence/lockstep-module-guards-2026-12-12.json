@@ -1,0 +1,11 @@
+{
+  "sha": "279c4a1d3b7e69ae00b0ca3efb92fe5d806bf5ce",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 tools/numeric/check_numeric_mode.py; python3 tools/genre/check_engine_genre_free.py; python3 tools/skills/catalog.py check; python3 tools/skills/audit.py --strict; python3 tools/agents/check_contracts.py; \"$BUILD_ROOT\"/aiverse_headless --replay /dev/null 2>&1 | grep -q \"replay:\" "
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/lockstep-module-guards-2026-12-12.log.txt",
+  "sha256": "7c43a7425405f99adccdef25bf95e129b44397c2bbc73a1d6ec8bc870871ce54"
+}

@@ -3,7 +3,7 @@
   "argv": [
     "python3",
     "-c",
-    "import subprocess; binary=\"/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests\"; [subprocess.run([binary, name],check=True) for name in [\"projectile\", \"fx_finish_consumes_last_motion_once\"]]"
+    "import subprocess; binary=\"$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick/aiverse_tests\"; [subprocess.run([binary, name],check=True) for name in [\"projectile\", \"fx_finish_consumes_last_motion_once\"]]"
   ],
   "exit_code": 0,
   "log": "docs/evidence/issues-projectile-state-current-20261127.log.txt",

@@ -1,7 +1,7 @@
 // LivePatch object edits for the built-in components of GameCore (engine/sim/LiveEdit.h, docs/livepatch.md
 // Stage 31). Every writer validates first and leaves the World unchanged when it refuses. Only fields whose
-// direct write keeps the module's derived state consistent are registered; others stay read-only until their
-// owner provides a transfer path (Owner.player: supply and per-player bookkeeping; Unit.type: type change).
+// direct write keeps the module's derived state consistent are registered. Unit.type and Owner.player go through
+// their gameplay owners (transformUnit / setUnitOwner, the paths of game.transform and game.set_owner).
 #include "Internal.h"
 #include "engine/sim/LiveEdit.h"
 #include "LiveRules.h"
@@ -84,6 +84,35 @@ void GameCore::registerLiveEdits(Simulation& sim) {
             const auto* u = s.world().tryGetConst<Unit>(e);
             if (!u) return false;
             out = {u->facing.x.raw, u->facing.y.raw, u->facing.z.raw};
+            return true;
+        }});
+    // Unit.type: rules type index through the type-change owner (stats, abilities, look); unit <-> structure refuses.
+    sim.registerLiveEditField({"Unit", "type", "Type (rules index)", LiveEditValue::Integer,
+        [this](Simulation& s, Entity e, std::span<const int64_t> v) {
+            const auto* u = s.world().tryGetConst<Unit>(e);
+            if (!u || v[0] < 0 || v[0] >= int64_t(rules_.types.size()) || u->hp <= Fixed{}) return false;
+            if (v[0] == u->type) return true;
+            return transformUnit(s, e, uint16_t(v[0]));
+        },
+        [](const Simulation& s, Entity e, std::vector<int64_t>& out) {
+            const auto* u = s.world().tryGetConst<Unit>(e);
+            if (!u) return false;
+            out = {int64_t(u->type)};
+            return true;
+        }});
+    // Owner.player: 0 = neutral .. last player slot, through the capture owner (counts, queues, orders, event).
+    sim.registerLiveEditField({"Owner", "player", "Owner (player slot)", LiveEditValue::Integer,
+        [this](Simulation& s, Entity e, std::span<const int64_t> v) {
+            World& w = s.world();
+            if (!w.has<Owner>(e) || !w.has<Unit>(e) || !w.has<Transform>(e) || w.get<Unit>(e).hp <= Fixed{}) return false;
+            if (v[0] < 0 || v[0] >= int64_t(state(s).players.size())) return false;
+            setUnitOwner(s, e, uint8_t(v[0]));
+            return true;
+        },
+        [](const Simulation& s, Entity e, std::vector<int64_t>& out) {
+            const auto* o = s.world().tryGetConst<Owner>(e);
+            if (!o) return false;
+            out = {int64_t(o->player)};
             return true;
         }});
     // Spawn: the normal spawn owner (footprints, surface projection, starting stats) by rules type id.

@@ -105,7 +105,7 @@ local machine build or test result is claimed.
 
 **Not performed:** no native C++ compiler, no CMake configuration,
 no CTest executable, no `./run-tests.sh --quick`, no macOS or
-`/Volumes/KINGSTON` acceptance. Neither batch dirty regression nor
+`$BUILD_VOLUME` acceptance. Neither batch dirty regression nor
 deathmatch respawn test has been executed here. No gameplay capture,
 two-peer recording or throughput data was captured.
 
@@ -116,7 +116,7 @@ and runtime failures before accepting W1 or merging main.
 
 ## Remaining limitations and next W1.18
 
-1. First establish a real Mac/KINGSTON build and run all W1 targets
+1. First establish a real Mac/BUILD_VOLUME build and run all W1 targets
    (region ledger/bridge/cold store, ActorHost position/lifecycle,
    movement admission, race and dirty queue). Merge latest main into
    a disposable integration worktree and fix actual conflicts.

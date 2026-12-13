@@ -192,8 +192,8 @@ Stage 38AJ Mac targeted acceptance: user supplied final CTest lines `32/32 Test 
 - Root and standalone library CMake register `library_noise`; the root test is an ordinary CTest, so the unified runner can discover it without hard-coding its name.
 - Isolated Linux C++20 fixture (exact source blobs verified): Clang 17 Release PASS, GCC 14 Release PASS, Clang ASan+UBSan PASS. Full CMake/CTest and ./run-tests.sh NOT RUN. Details and exact commands: [stage 45 handoff](../handoffs/algorithms-stage45-noise-fractals.md).
 
-## KINGSTON local macOS storage guard — 2026-11-24
-- Implementation: cce6e0799608bdf3241f4c6940b077260142a829, integration/building-graph-stage36b-20261124. User's Stage 36C quick build stopped at 94% with ENOSPC because the prior default was worktree-local. Local Darwin now defaults to /Volumes/KINGSTON/AIVERSE-builds/<worktree>/all-tests, checks the volume is actually mounted and writable, rejects build paths whose physical parent or final directory is outside KINGSTON, and exports TMPDIR beneath the build directory. Hosted GitHub Actions and non-Darwin keep the portable default. Existing explicit external paths remain supported; no cache migration or deletion. Preserve script executable mode.
+## BUILD_VOLUME local macOS storage guard — 2026-11-24
+- Implementation: cce6e0799608bdf3241f4c6940b077260142a829, integration/building-graph-stage36b-20261124. User's Stage 36C quick build stopped at 94% with ENOSPC because the prior default was worktree-local. Local Darwin now defaults to $BUILD_VOLUME/AIVERSE-builds/<worktree>/all-tests, checks the volume is actually mounted and writable, rejects build paths whose physical parent or final directory is outside BUILD_VOLUME, and exports TMPDIR beneath the build directory. Hosted GitHub Actions and non-Darwin keep the portable default. Existing explicit external paths remain supported; no cache migration or deletion. Preserve script executable mode.
 - Tests: added fake-Darwin missing-mount rejection before invoking CMake/CTest, portable fake-tool tests simulate Linux. Actual Bash syntax, smoke, native Mac build and CTest NOT RUN in this connector session. Run bash -n run-tests.sh and python3 tests/test_unified_runner.py, then quick gate with the exact existing external cache path if compatible. If the CMake cache was physically moved and its recorded path no longer matches, configure a fresh external directory or preserve the original path via a valid external symlink. Never fall back to internal storage.
 
 ## Mac arm64 main verification, 2026-11-25
@@ -206,17 +206,17 @@ The first base runner configured and built Debug with Studio disabled before its
 
 The final repair in `73a550e1c` updates the parity target list, notice inventory, test interpreter selection and its runner regression, and initializes the detached script emitter holder explicitly. Focused tests using CMake's Python passed (5 notices, 12 runner tests, 21 feature-gate tests, zero contract routing errors). The Release client and Studio rebuilt, the client passed the 20-frame Metal smoke, and the bundled notices matched the generated file byte for byte. Seed-3 headless results were Blue in skirmish and Red in mushrooms.
 
-Reports and binaries are in `/Volumes/KINGSTON/AIVERSE-builds/main-mac-4d11ba62`. The combined Debug run uses `AIVERSE_LENS_METAL_VALIDATE=1 AIVERSE_BACKGROUND=1 ./run-tests.sh --full --jobs 6 --ctest-jobs 3 --build-dir /Volumes/KINGSTON/AIVERSE-builds/main-mac-4d11ba62/all-tests` with Studio enabled and its built bundle in `studio-web-dist`.
+Reports and binaries are in `$BUILD_VOLUME/AIVERSE-builds/main-mac-4d11ba62`. The combined Debug run uses `AIVERSE_LENS_METAL_VALIDATE=1 AIVERSE_BACKGROUND=1 ./run-tests.sh --full --jobs 6 --ctest-jobs 3 --build-dir $BUILD_VOLUME/AIVERSE-builds/main-mac-4d11ba62/all-tests` with Studio enabled and its built bundle in `studio-web-dist`.
 
 ### Final Mac results for the main recheck
 
-The complete runner on `e178a2f2f` (base `942b03ba9`) passed all 12 stages, including 578 CTests and nine extra suites. The subsequent squash candidate `889da3e24f35cbed97ab9d1939e81ca975a21af8` includes the template lookup and Studio fixture changes from main `deac0112ba98eb3dc1d05fc8152c537bde4fa944`. Its Apple Silicon Release client and Studio built, and its delivered client ran a 20-frame Metal smoke. All 578 Debug CTests passed with zero skips, all nine registered standalone suites passed on the same commit, and all 279 Studio web tests passed. The quick runner used 6 build jobs and 4 CTest jobs with real Metal validation enabled. The standalone runs used CMake's Python 3.12 and the existing ECS parity trees on KINGSTON.
+The complete runner on `e178a2f2f` (base `942b03ba9`) passed all 12 stages, including 578 CTests and nine extra suites. The subsequent squash candidate `889da3e24f35cbed97ab9d1939e81ca975a21af8` includes the template lookup and Studio fixture changes from main `deac0112ba98eb3dc1d05fc8152c537bde4fa944`. Its Apple Silicon Release client and Studio built, and its delivered client ran a 20-frame Metal smoke. All 578 Debug CTests passed with zero skips, all nine registered standalone suites passed on the same commit, and all 279 Studio web tests passed. The quick runner used 6 build jobs and 4 CTest jobs with real Metal validation enabled. The standalone runs used CMake's Python 3.12 and the existing ECS parity trees on BUILD_VOLUME.
 
-Delivered bundles, CTest XML, standalone summary, web log and the separate feature-readiness report are in `/Volumes/KINGSTON/AIVERSE-builds/main-deac0112b-mac-arm64-889da3e24/`. The project feature-readiness check produced 22 errors on both main deac0112b and the squash candidate, including missing historic logs, unreachable tested source SHAs and pending architecture/platform acceptance. The candidate is local pending integration. At the end of the run origin/main had advanced to cfb96ec8b; these results apply to 889da3e24.
+Delivered bundles, CTest XML, standalone summary, web log and the separate feature-readiness report are in `$BUILD_VOLUME/AIVERSE-builds/main-deac0112b-mac-arm64-889da3e24/`. The project feature-readiness check produced 22 errors on both main deac0112b and the squash candidate, including missing historic logs, unreachable tested source SHAs and pending architecture/platform acceptance. The candidate is local pending integration. At the end of the run origin/main had advanced to cfb96ec8b; these results apply to 889da3e24.
 
 ## Mac toolchain fixes on Xcode 27.2 and CMake 4.5.1 (2026-11-28)
 
-Branch `claude/mac-toolchain-fixes` from main `60144e734`, code commit `7d3f4ebc0`. Host: macOS 27.2.1, Apple M4 Pro (arm64), Xcode 27.2 (27B52), CMake and CTest 4.5.1, GNU Make 3.81. KINGSTON was not connected; the owner allowed building on the internal disk for this work, so the runner was started with `GITHUB_ACTIONS=true`, which only switches off its KINGSTON path check.
+Branch `claude/mac-toolchain-fixes` from main `60144e734`, code commit `7d3f4ebc0`. Host: macOS 27.2.1, Apple M4 Pro (arm64), Xcode 27.2 (27B52), CMake and CTest 4.5.1, GNU Make 3.81. BUILD_VOLUME was not connected; the owner allowed building on the internal disk for this work, so the runner was started with `GITHUB_ACTIONS=true`, which only switches off its BUILD_VOLUME path check.
 
 What failed on this host before the change, on unchanged main sources:
 
@@ -236,3 +236,75 @@ Results on `7d3f4ebc0`:
 - Full `./run-tests.sh`: NOT COMPLETED. Configure and build passed, CTest had reached 549 of 552 (544 passed, 5 skipped, none failed) when the owner asked to stop the run. The extra suites other than the two above were NOT RUN on this commit.
 
 Not run: an older Xcode that still accepts 11.0, the `ios` preset, Linux, Windows and the web build. The packager `aiversebuild macos` passes the same 11.0 and takes the same path only when it uses the Xcode generator; it was built, not run.
+
+## Virtual sun shadow maps — 2026-12-06
+
+Implementation `9cda75ab05017093f07f6a8bb8a191fdbdc8cf16` registers `sun_vsm_clipmap` (default target `aiverse_sun_vsm_clipmap_test`) in the ordinary CTest list so the unified runner can discover it. The fixture exercises CPU clipmap addresses, shared VT feedback/table/cache, budget and invalidation. Build and CTest **NOT RUN**; Mac merged-tree quick gate remains mandatory. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-01.md`.
+
+### Virtual sun shadow maps — stage 02 (2026-12-06)
+
+`sun_shadow_cascade_settings` CTest registered (label Render;Lighting;VSM) at `8d8ae38e170b84e9fc802f82bfe0b23e9fc305c4`. Verifies conventional cascade authoring defaults, map override and validation; `sun_vsm_clipmap` remains stage 01's CPU residency test. Both NOT RUN in this session; no merged-tree quick gate evidence. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-02.md`.
+
+### Virtual sun shadow maps — stage 03 (2026-12-06)
+
+`sun_vsm_depth_atlas` (default target `aiverse_sun_vsm_depth_atlas_test`) added on `89736cd5c9844e57d1258968b4408bcb89c39097`, label Render;Lighting;VSM. Mock RHI tests bounded depth storage, clear/load/tile scissor, actual fence publication, invalidation, failed table update and release. No compile or CTest was run; mock evidence cannot establish real Metal/Vulkan pixel correctness. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-03.md`.
+
+### Virtual sun shadow maps — stage 04 (2026-12-06)
+
+At `6b5f0c13c1bc066def821035817e109ced9d9cec`, register `sun_vsm_depth_atlas_metal` on macOS and `sun_vsm_depth_atlas_vulkan` with the desktop Vulkan backend. Both use the native offscreen depth oracle; Vulkan may skip 77 if no device. No compilation or execution in this API-only session; **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-04.md`.
+
+### Virtual sun shadow maps — stage 05 (2026-12-06)
+
+`sun_vsm_receiver_feedback` (target `aiverse_sun_vsm_receiver_feedback_test`) registered at `869f2bfeb078900093b25f34246975759f397f25`. CPU projection, receiver reconstruction/selection, depth conventions, epoch and request expansion fixtures. Build/CTest and native shader readbacks NOT RUN. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-05.md`.
+
+### Virtual sun shadow maps — stage 06 (2026-12-06)
+
+At `d28c818fccfa996df4b339749544e7263bfa8332`, register `sun_vsm_caster_roster` and native `sun_vsm_renderer_casters_metal` / `sun_vsm_renderer_casters_vulkan`. Exact snapshot invalidation plus real Renderer3D/PRISMA receiver feedback and atlas lifecycle fixture. No compilation or execution in this API-only session; **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-06.md`.
+
+### Virtual sun shadow maps — stage 07 (2026-12-06)
+
+At `5113b099a7d0bf19b819eb3015101130d7ec5b44`, add `sun_vsm_sampling` and extend `sun_shadow_slope_glsl` plus native `sun_vsm_depth_atlas_metal/vulkan` with actual virtual filter probe and asynchronous RGBA8 comparison. No build or execution in API-only session; **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-07.md`.
+
+### Virtual sun shadow maps — stage 08 (2026-12-06)
+
+At `76b481411dccc7e5f8ddd59946f366183e07eebc`, extend `sun_vsm_renderer_casters_metal/vulkan` with checked native lit/model VSM colour admission, output RGBA8 A/B and byte-identical unsupported-alpha conventional fallback. Small 512 reference map is fixture-only. All tests/build/Metal acceptance **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-08.md`.
+
+### Virtual sun shadow maps — stage 09 (2026-12-06)
+
+At `a8f61d01307f02653c25b1c1f5f7950bd9b055ea`, retain `sun_vsm_sampling`, `sun_shadow_slope_glsl` and native `sun_vsm_depth_atlas_metal/vulkan` with bounded per-filter translation cache, signed four-page corner CPU tests and expanded native RGBA8 probe. Repository build/CTest and native acceptance **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-09.md`.
+
+### Virtual sun shadow maps — stage 10 (2026-12-06)
+
+At `c51d99acb0c206a7cda6665ccad08ac349ac94b6`, extend `sun_vsm_caster_roster` and `sun_vsm_renderer_casters_metal/vulkan` with exact masked material/texture invalidation and actual resident depth comparison using a single textured card. Keep unqualified-mask byte-identical conventional fallback and recovery. No repository build/CTest or native acceptance, **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-10.md`.
+
+### Virtual sun shadow maps — stage 11 (2026-12-06)
+
+At `cd3547b69bac11ae063f0e870431a9e82f942a34`, extend `sun_vsm_caster_roster`, `sun_vsm_sampling`, `sun_shadow_slope_glsl`, and `sun_vsm_renderer_casters_metal/vulkan` with split-domain invalidation, per-tap depth union, current-fence pairing, independent native receiver variants, move/remove, refusal, mode switch and RGBA8 parity. Build/CTest and native acceptance **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-11.md`.
+
+### Virtual sun shadow maps — stage 12 (2026-12-06)
+
+At `defd91122e7542b7faeb1a226267cb7841693891`, extend `sun_vsm_receiver_feedback`, `sun_vsm_caster_roster`, `sun_shadow_slope_glsl` and `sun_vsm_renderer_casters_metal/vulkan` with reduced feedback grid, phase/halo/expiry/clip-frame tests, feedback GLSL compile fixture and split page job redistribution. Repository build/CTest and native acceptance **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-12.md`.
+
+### Virtual sun shadow maps — stage 13 (2026-12-06)
+
+At `44bd868a1666b059dd4bf5dd3c309be3729bad69`, extend `aiverse_tests lighting_quality_governor_sun_vsm_budget`, `sun_vsm_clipmap` and `sun_vsm_renderer_casters_metal/vulkan` with optional governor down/up rungs, authored cap/legacy/lock isolation, zero-budget invalidation, and actual governor cap feeding combined/split native requests. Repository build/CTest and native acceptance **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-13.md`.
+
+### Virtual sun shadow maps — stage 14 (2026-12-06)
+
+Extend `sun_shadow_cascade_settings`, existing Studio lighting validation/document and web lighting schema tests, and `scene_entity_mcp` for VSM mode/budget, atomic invalid-input refusal, undo/redo/save/reopen. Renderbench reports VSM admission and actual submitted receiver draws on the eligible resident-model route. Run prior VSM native suites and a fixed direct-draw scene A/B before acceptance. Build, CTest, MCP, Studio, and real GPU captures **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-14.md`.
+
+### Virtual sun shadow maps — stage 15 (2026-12-06)
+
+Extend `sun_vsm_receiver_feedback` for finite transformed source envelopes, capacity and fail-closed refusal; extend `sun_vsm_renderer_casters_metal/vulkan` with resident GeometryScene near/offscreen sources, independent conventional bounds, explicit omission refusal and recovery. Renderbench multi-resident path and WorldScene full-residency proof need native and streaming regression checks. Repository build/CTest and native acceptance **NOT RUN**. See `docs/agent-handoffs/virtual-sun-shadow-maps-stage-15.md`.
+
+### Virtual sun shadow maps — stage 16 (2026-12-06)
+
+Extend `sun_vsm_caster_roster` for current rigid pose bounds and invalid animation domains, and `sun_vsm_renderer_casters_metal/vulkan` for node-matrix movement, equivalent transform replay and static cache reuse. Run a qualified Renderbench rigid animated scene and finite TerraWeave Earthworks tile-only scene including incomplete upload fallback and recovery. No repository build/CTest, Renderbench or native GPU acceptance executed. See stage 16 handoff.
+
+### Virtual sun shadow maps — stage 17 (2026-12-06)
+
+Extend `sun_vsm_renderer_casters_metal/vulkan` with an in-memory prestaged native portable STRATA scene when AIVERSE_BUILD_STRATA is enabled: actual portable submissions, exact original source roster counts including offscreen instance, camera-change stability and GPU frontier refusal. Native build/CTest, STRATA alias receiver parity and real GPU A/B **NOT RUN**. See stage 17 handoff.
+
+### Virtual sun shadow maps — stage 18 (2026-12-06)
+
+Extend `sun_vsm_caster_roster` with reused-handle/owner-generation identity and `sun_vsm_renderer_casters_metal/vulkan` with real TerrainMutationCoordinator partial residency, two finite published patches, single-tile excavation, unchanged neighbour identity and local old/new footprint invalidation, stale publication refusal and recovery. Build and CTest NOT RUN. Include existing TerraWeave runtime and native mixed-scene regressions before acceptance. See stage 18 handoff.

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "EnhancedInputProfileIO.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -26,11 +27,10 @@ public:
     std::filesystem::path path(UserId user) const {
         // Stable FNV-1a hash of the project root, independent of std::hash and
         // without exposing raw project paths inside filenames.
-        std::uint64_t hash=14695981039346656037ULL;
-        for(unsigned char ch:projectId_){hash^=ch;hash*=1099511628211ULL;}
+        const std::uint64_t hash=fnv1a64(projectId_);
         std::string name="enhanced-input-"+std::to_string(hash);
         if(user!=0)name+="-user-"+std::to_string(user);
-        return root_/(name+".json"); // user 0 keeps the existing FPS path
+        return root_/(name+".json"); // user 0 keeps the existing path
     }
     const Profile* profile(UserId user) const {
         const auto it=profiles_.find(user);

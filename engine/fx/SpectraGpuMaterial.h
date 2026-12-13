@@ -2,6 +2,7 @@
 // It reuses render::graph::compile(), and never translates untrusted strings
 // directly into shader source. Unsupported graphs retain the complete CPU FX.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/graph/ShaderGraph.h"
 #include "engine/data/Json.h"
 #include <array>
@@ -187,7 +188,7 @@ void main(){
     if(sourceTint)s.glslFragment+="o_color*=v_liveTint;\n";
     s.glslFragment+="}\n";
 
-    s.msl=R"MSL(
+    s.msl=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct U0 {float4x4 viewProj; float4 fog; float4 camPos; float4 params;
@@ -230,7 +231,7 @@ fragment half4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]],
     float4 sg_color=float4(in.col),sg_particle=in.graph;
     float sg_time=0.0;
     float4 sg_input=float4(tex0.sample(s0,in.uv)*in.col);
-)MSL";
+)MSL");
     s.msl+=material.compiled.msl;
     s.msl+="return half4(("+material.compiled.outputs.at("color")+")"+(sourceTint?"*in.liveTint":"")+");\n}\n";
     if(sourceTint){

@@ -123,7 +123,7 @@ flags-off md5 identical, museum hall 4 (numbers below). Before the merge the sam
 
 ## How to check on the Mac M3
 
-1. `git fetch && git checkout rt/shading-complete`, KINGSTON mounted.
+1. `git fetch && git checkout rt/shading-complete`, BUILD_VOLUME mounted.
 2. `tools/renderbench/rt_reflections.command "" glass` and `"" quality`; then `RT_QUALITY=high RT_PROFILE=full
    RT_CAMERA=3 tools/renderbench/rt_reflections.command <museum scene.json> hybrid` (Hall4-Glass).
    Expect `[gfx] Metal ray tracing: Apple M3 ...`, `traced: True`, `glass: True`, `tier: full (ceiling full)`.

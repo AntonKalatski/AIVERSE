@@ -1,6 +1,6 @@
 # Driving (the top-down hero at the wheel)
 
-The hero of a top-down game (docs/topdown.md) gets into vehicles and drives them. There is **one vehicle system**
+The hero of a top-down game (docs/direct-control.md) gets into vehicles and drives them. There is **one vehicle system**
 for every host (AGENTS.md "no genre split"): `engine/vehicles/Vehicles.{h,cpp}` (target `AIVERSE::vehicles`) and the
 race adapter `engine/vehicles/VehicleRace.{h,cpp}`. The vehicle dynamics are the controllers of the
 vehicle-controllers library (`engine/mechanics/VehicleControllers.h`, docs/mechanics-packages.md
@@ -22,7 +22,7 @@ vehicle-controllers library (`engine/mechanics/VehicleControllers.h`, docs/mecha
 - **Host interface** (`vehicles::VehicleHost`): `active`, `driverPedals`, `botPedals`, `parked`, `controllable`,
   `ground` (height / normal), `sweep` (body against the host's static world and other bodies), `placed` (host pose,
   occupants), `damage`. Hosts today: the grid map (`engine/game/Driving.cpp`: cells <-> metres, three-circle sweep
-  over grid / units / colliders / decks, the hero's stick, `kCmdTopDownEnter`) and the metre map
+  over grid / units / colliders / decks, the hero's stick, `kCmdDirectControlEnter`) and the metre map
   (`engine/actor/ActorVehicles.cpp`: `collision_` casts, `groundBelow`, seat-list glue). A new host implements this
   interface; it never steps controllers itself.
 - **API for traffic and scripts**: `vehicles::setAutopilot` / `clearAutopilot` / `setLocked` / `isLocked` /
@@ -33,12 +33,12 @@ vehicle-controllers library (`engine/mechanics/VehicleControllers.h`, docs/mecha
 - **Vehicles** are ordinary units of the types listed in `driving.vehicles`, placed by the map or spawned later.
   Each gets a `VehicleState` (metres; `metersPerCell` converts) and `kUnitPossessed`, so RTS orders and the
   movement system leave it alone. A parked car holds its handbrake.
-- **Getting in / out.** `kCmdTopDownEnter` (no units, no parameters; Lua / MCP `topdown_enter`) toggles: on foot the
+- **Getting in / out.** `kCmdDirectControlEnter` (no units, no parameters; Lua / MCP `topdown_enter`) toggles: on foot the
   hero gets into the nearest free vehicle whose body is within `enterRange`; at the wheel he gets out when the car is
   slower than `exitSpeed` and a spot next to it is passable (driver's door = left side first, then right, rear,
   front). While driving the hero is off the map (`kUnitInCargo`: not hit, not targeted) and follows the car.
   The vehicle keeps its owner. `doorUntil` (tick) tells the view how long the driver's door stays open (`doorTime`).
-- **Pedals** come from the hero's sticky `kCmdTopDown` input. `"controls": "tank"`: stick up the screen = throttle,
+- **Pedals** come from the hero's sticky `kCmdDirectControl` input. `"controls": "tank"`: stick up the screen = throttle,
   down = brake, then reverse; sideways = steering (right on screen turns right). `"stick"`: the car turns toward the
   stick direction and accelerates (touch). The fire bit is the handbrake.
 - **Collisions.** The body is three circles along the car (`length`, `width` in cells). Blocked cells push it out
@@ -124,8 +124,8 @@ on the ground level (decks keep the default). Cars push each other apart through
 
 ## Client and handling data
 
-- **Camera.** At the wheel the hero is off the map, so the top-down camera follows his car (`ClientTopDown.cpp`);
-  speed zoom and velocity look-ahead are in docs/topdown.md.
+- **Camera.** At the wheel the hero is off the map, so the top-down camera follows his car (`ClientDirectControl.cpp`);
+  speed zoom and velocity look-ahead are in docs/direct-control.md.
 - **Wheels.** View `procedural` type `"steer"` turns a node about its `axis` (default y) by the vehicle's steering
   angle (`VehicleState::steer`, `SceneObject::steer`), clamped to `limit` degrees; list it before the node's `"wheel"`
   entry so the wheel rolls in its turned frame. Mirrored (left) wheel nodes need the opposite spin axis.

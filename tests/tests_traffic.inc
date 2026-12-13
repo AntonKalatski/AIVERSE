@@ -226,14 +226,14 @@ TEST(traffic_hijack_throws_the_driver_out) {
     auto sim = makeSimJson(kTrafficRules, trafficMap(kTrafficHero), 5);
     auto& w = sim->world();
     run(*sim, 2.0);
-    Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     CHECK(!tstore(*sim).cars.empty());
     const Entity car = tstore(*sim).cars.front().e;
     // stand next to the car
     const Vec3 cp = w.get<Transform>(car).pos;
     w.get<Transform>(hero).pos = cp + Vec3{Fixed{}, Fixed{}, Fixed::fromRatio(1, 2)};
     const size_t people = tstore(*sim).people.size();
-    Command c; c.player = 1; c.type = game::kCmdTopDownEnter; sim->submit(c);
+    Command c; c.player = 1; c.type = game::kCmdDirectControlEnter; sim->submit(c);
     run(*sim, 0.3);
     CHECK(mod(*sim).driving()->isDriving(*sim, hero) && mod(*sim).driving()->vehicleOf(*sim, hero) == car);
     bool still = false;
@@ -333,7 +333,7 @@ TEST(traffic_buses_call_at_stops_and_emergency_vehicles_run) {
     CHECK(stopsMade >= 2 && dwelled);
     CHECK(busDist > Fixed::fromInt(20));
     CHECK(sawEmergency && emSpeed > Fixed::fromInt(9));   // faster than any ordinary car of these rules
-    CHECK(trf(*sim).kindOf(*sim, mod(*sim).topDown()->heroOf(*sim, 1)) == -1);
+    CHECK(trf(*sim).kindOf(*sim, mod(*sim).directControl()->heroOf(*sim, 1)) == -1);
 }
 
 TEST(traffic_light_props_only_near_the_heroes_and_parked_cars_sleep) {
@@ -349,7 +349,7 @@ TEST(traffic_light_props_only_near_the_heroes_and_parked_cars_sleep) {
     // signals still answer everywhere (phases are a function of the tick, not of the props)
     CHECK(trf(*sim).junctionAt(Fixed::fromInt(14), Fixed::fromInt(14)) >= 0);
     // the hero goes to the middle of the map: the central junction lights up, the top one is cleared away
-    w.get<Transform>(mod(*sim).topDown()->heroOf(*sim, 1)).pos = Vec3{Fixed::fromRatio(21, 2), Fixed{}, Fixed::fromRatio(33, 2)};
+    w.get<Transform>(mod(*sim).directControl()->heroOf(*sim, 1)).pos = Vec3{Fixed::fromRatio(21, 2), Fixed{}, Fixed::fromRatio(33, 2)};
     run(*sim, 1.0);
     CHECK(tstore(*sim).lit.size() == 1 && tstore(*sim).lit[0] != top && tstore(*sim).lights.size() == 4);
     for (auto& l : tstore(*sim).lights) CHECK(w.alive(l.e) && l.junction == tstore(*sim).lit[0]);
@@ -528,7 +528,7 @@ TEST(traffic_city_police_come_when_somebody_saw_it_and_fight) {
     auto sim = makeSimJson(kTrafficCityRules, trafficMap(std::string(kTrafficCityStart) + R"(,{"type":"ped","owner":2,"pos":[10.5,4.6]})"), 2);
     auto& w = sim->world();
     run(*sim, 0.5);
-    const Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    const Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     // no witness within 6 cells: nobody calls
     CHECK(trf(*sim).report(*sim, game::kIncidentCrime, {Fixed::fromInt(22), Fixed::fromInt(22)}, kNullEntity, hero) == 0);
     const uint32_t id = trf(*sim).report(*sim, game::kIncidentCrime, {Fixed::fromRatio(17, 2), Fixed::fromRatio(9, 2)}, kNullEntity, hero);
@@ -549,7 +549,7 @@ TEST(traffic_city_determinism_and_saves_with_services_on_call) {
         {"type":"sedan","owner":0,"pos":[18.5,14.5],"facing":90})");
     auto play = [&](Simulation& sim, int from, int to, std::vector<uint64_t>* sums) {
         for (int i = from; i < to; ++i) {
-            if (i == 10) mod(sim).dealDamage(sim, firstOf(sim, "ped"), Fixed::fromInt(1000), 0, mod(sim).topDown()->heroOf(sim, 1), 1);
+            if (i == 10) mod(sim).dealDamage(sim, firstOf(sim, "ped"), Fixed::fromInt(1000), 0, mod(sim).directControl()->heroOf(sim, 1), 1);
             if (i == 30) mod(sim).dealDamage(sim, firstOf(sim, "sedan"), Fixed::fromInt(100000), 0, kNullEntity, 0);
             sim.step();
             if (sums && i % 50 == 0) sums->push_back(sim.checksum());
@@ -844,7 +844,7 @@ TEST(traffic_population_held_walker_reifies_after_release_and_restore) {
     const Entity first = citizens[id].e;
     CHECK(first.valid());
     if (!first.valid()) return;
-    const Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    const Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     const Vec3 near = sim->world().get<Transform>(hero).pos;
     citizens[id].held = true;
     sim->world().get<Transform>(hero).pos = {26_fx, 0_fx, 26_fx};
@@ -879,7 +879,7 @@ TEST(traffic_moving_car_with_passenger_survives_distance_retirement) {
     auto& world = sim->world();
     const Entity car = cars.front().e;
     const Vec3 pos = world.get<Transform>(car).pos;
-    const Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    const Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     world.get<Transform>(hero).pos = {pos.x < 14_fx ? 26_fx : 1_fx, 0_fx, pos.z < 14_fx ? 26_fx : 1_fx};
     world.get<vehicles::VehicleDrive>(car).seats.occupants.emplace(2, 1);
     run(*sim, 0.5);
@@ -906,7 +906,7 @@ TEST(traffic_population_occupied_parked_car_stays_live_until_last_passenger_leav
     auto& drive = world.get<vehicles::VehicleDrive>(car);
     CHECK(!drive.driver.valid());
     drive.seats.occupants.emplace(2, 1);
-    const Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    const Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     world.get<Transform>(hero).pos = {26_fx, 0_fx, 26_fx};
     run(*sim, 2.5);
     CHECK(world.alive(car) && tstore(*sim).citizens[index].car == car);
@@ -936,10 +936,10 @@ TEST(traffic_population_a_stolen_car_is_reported_and_its_owner_goes_without) {
     if (victim < 0) return;
     Entity car = tstore(*sim).citizens[size_t(victim)].car;
     const Vec3 at = sim->world().get<Transform>(car).pos;
-    const Entity hero = mod(*sim).topDown()->heroOf(*sim, 1);
+    const Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     sim->world().get<Transform>(hero).pos = at + Vec3{Fixed{}, Fixed{}, Fixed::fromRatio(1, 2)};
     sim->step();
-    Command enter; enter.player = 1; enter.type = game::kCmdTopDownEnter;
+    Command enter; enter.player = 1; enter.type = game::kCmdDirectControlEnter;
     sim->submit(enter);
     run(*sim, 2);
     CHECK(mod(*sim).driving()->carOf(*sim, hero) != nullptr);
@@ -1028,8 +1028,8 @@ TEST(traffic_people_jump_out_of_the_way_of_a_car) {
         {"type":"sedan","owner":0,"pos":[1.5,1.5]},{"type":"ped","owner":2,"pos":[2.5,20.5]})"), 4);
     auto& w = sim->world();
     run(*sim, 0.1);
-    const Entity car = firstOf(*sim, "sedan"), man = firstOf(*sim, "ped"), hero = mod(*sim).topDown()->heroOf(*sim, 1);
-    Command c; c.player = 1; c.type = game::kCmdTopDownEnter; sim->submit(c);
+    const Entity car = firstOf(*sim, "sedan"), man = firstOf(*sim, "ped"), hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Command c; c.player = 1; c.type = game::kCmdDirectControlEnter; sim->submit(c);
     run(*sim, 0.5);
     CHECK(car.valid() && man.valid() && mod(*sim).driving()->isDriving(*sim, hero));
     if (!car.valid() || !man.valid() || !mod(*sim).driving()->isDriving(*sim, hero)) return;

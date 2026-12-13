@@ -20,4 +20,4 @@ Surface adapter captures explicit coarse simulation cube-sphere cells (including
 
 ## Next Stage54m
 
-Cut actual selected planet mesh triangles in chart coordinates and map cut fragments/rims back to shared native surface owner. Preserve body/face identities and existing detail/LOD boundaries. Connect chart-specific volume and surface ownership to planet renderer, native physics and nav; ensure no duplicate old surface draw or colliders, handle chart seams and Studio authoring. Then implement arbitrary gravity-oriented ground support and actual integration; mandatory KINGSTON QA before main. Feature incomplete.
+Cut actual selected planet mesh triangles in chart coordinates and map cut fragments/rims back to shared native surface owner. Preserve body/face identities and existing detail/LOD boundaries. Connect chart-specific volume and surface ownership to planet renderer, native physics and nav; ensure no duplicate old surface draw or colliders, handle chart seams and Studio authoring. Then implement arbitrary gravity-oriented ground support and actual integration; mandatory BUILD_VOLUME QA before main. Feature incomplete.

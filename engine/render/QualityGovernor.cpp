@@ -15,19 +15,21 @@ constexpr double kNoGainSettle = 70.0; // allow delayed gains (reported up to 65
 constexpr float kMeaningfulGain = 0.05f;
 constexpr float kWorkloadChange = 0.15f;
 constexpr float kRecoveryHeadroom = 0.10f;
+constexpr int kSustainedWindows = 3;   // one 2 s window is a noisy sample on a vsync-bound display; 3 in a row is not
 } // namespace
 
-void QualityGovernor::reset(int shadows, int lights, int materials) {
+void QualityGovernor::reset(int shadows, int lights, int materials, int sunVsmPageJobs) {
     shadows_ = startShadows_ = shadows;
     lights_ = startLights_ = lights;
     materials_ = startMaterials_ = materials < 0 ? -1 : std::min(materials, 2);
+    sunVsmPageJobs_=startSunVsmPageJobs_=sunVsmPageJobs<0?-1:clampSunVsmPageJobs(sunVsmPageJobs);
     down_ = ups_ = frames_ = windowFrames_ = windowSlow_ = slowWindows_ = longRun_ = resolution_ = 0;
     windowTime_ = sinceChange_ = fastTime_ = 0;
     bestMs_ = 1e9f;
     windowMeanMs_ = beforeStepMs_ = gainPct_ = 0;
     locked_ = gainPending_ = gainMeasured_ = lastDown_ = false;
     ladderBaselineMs_ = relativeHoldMs_ = recoveryBeforeMs_ = 0;
-    noGainTime_ = 0; restoringNoGain_ = false;
+    noGainTime_ = noGainSumMs_ = 0; restoringNoGain_ = false; missWindows_ = gainWindows_ = 0;
     for (float& v : failedRecoveryMs_) v = 0;
     const char* off = std::getenv("AIVERSE_ADAPTIVE");
     disabled_ = off && (std::strcmp(off, "off") == 0 || std::strcmp(off, "0") == 0);
@@ -58,6 +60,8 @@ bool QualityGovernor::stepDown(float windowMs) {
     // each goes before any goes to low. Materials (normal maps, terrain splat tier, shader graphs) come before low
     // shadows / lights where they are managed: on a fill-rate bound phone they are what the frame waits for.
     if (lights_ == 3) lights_ = 2;
+    else if (shadows_ == 3 && sunVsmPageJobs_>kSunVsmMinAdaptivePageJobs)
+        sunVsmPageJobs_=sunVsmPageJobs_>16?16:kSunVsmMinAdaptivePageJobs;
     else if (shadows_ == 3) shadows_ = 2;
     else if (materials_ == 2) materials_ = 1;
     else if (shadows_ == 2) shadows_ = 1;
@@ -94,6 +98,8 @@ bool QualityGovernor::stepUp(bool measuredNoGain) {
     else if (shadows_ < 2 && startShadows_ >= 2) shadows_ = 2;
     else if (materials_ >= 0 && materials_ < 2 && startMaterials_ >= 2) materials_ = 2;
     else if (shadows_ < 3 && startShadows_ >= 3) shadows_ = 3;
+    else if (shadows_ == 3 && sunVsmPageJobs_<startSunVsmPageJobs_)
+        sunVsmPageJobs_=std::min(startSunVsmPageJobs_,sunVsmPageJobs_<16?16:kSunVsmMaxPageJobs);
     else if (lights_ < 3 && startLights_ >= 3) lights_ = 3;
     else return false;
     ++ups_;
@@ -130,28 +136,40 @@ bool QualityGovernor::update(double dt) {
         gainPending_ = false; gainMeasured_ = true;
     }
     slowWindows_ = slowShare > 0.5f ? slowWindows_ + 1 : 0;
+    if (slowWindows_ > 0) slowRunMs_[slowWindows_ % kSustainedWindows] = windowMeanMs_;
     fastTime_ = slowShare < 0.03f ? fastTime_ + kWindow : 0;
     const int depth = netStepsDown();
     const bool targetMet = absoluteMs_ > 0 && windowMeanMs_ <= absoluteMs_ / kFrameJitter;
-    // Do not suppress adaptation if the configured minimum is disabled or missed.
-    if (!targetMet || (relativeHoldMs_ > 0 &&
-        std::abs(windowMeanMs_ - relativeHoldMs_) >= relativeHoldMs_ * kWorkloadChange))
-        relativeHoldMs_ = 0;
+    // Do not suppress adaptation if the configured minimum is disabled or missed (or the workload changed) for
+    // kSustainedWindows windows in a row: one window is a noisy sample.
+    missWindows_ = !targetMet || (relativeHoldMs_ > 0 &&
+        std::abs(windowMeanMs_ - relativeHoldMs_) >= relativeHoldMs_ * kWorkloadChange) ? missWindows_ + 1 : 0;
+    if (missWindows_ >= kSustainedWindows) relativeHoldMs_ = 0;
     // The entire ladder, not individual rungs, is the unit of this experiment.
     // Wait at the floor long enough for shader/thermal effects to settle.
-    const bool noGain = targetMet && depth > 0 && ladderBaselineMs_ > 0 &&
-        windowMeanMs_ >= ladderBaselineMs_ * (1 - kMeaningfulGain);
-    if (!noGain) { noGainTime_ = 0; restoringNoGain_ = false; }
-    else if (!restoringNoGain_ && tiersAtFloor() && resolution_ >= resolutionSteps_ && slowWindows_ >= 2) {
+    // One 2 s window is a noisy sample: where the display quantizes frames (a mix of two vsync intervals) its mean
+    // moves by about the meaningful gain from window to window. Only a sustained clear gain or a sustained missed
+    // minimum ends the experiment; the mean of the settle period decides whether the ladder gained anything.
+    const bool judged = missWindows_ < kSustainedWindows && depth > 0 && ladderBaselineMs_ > 0;
+    gainWindows_ = windowMeanMs_ < ladderBaselineMs_ * (1 - 2 * kMeaningfulGain) ? gainWindows_ + 1 : 0;
+    const bool clearGain = gainWindows_ >= kSustainedWindows;
+    if (!judged || clearGain) { noGainTime_ = noGainSumMs_ = 0; restoringNoGain_ = false; }
+    else if (!restoringNoGain_ && tiersAtFloor() && resolution_ >= resolutionSteps_) {
         noGainTime_ += kWindow;
-        if (noGainTime_ >= kNoGainSettle) restoringNoGain_ = true;
-    } else if (!restoringNoGain_) noGainTime_ = 0;
+        noGainSumMs_ += windowMeanMs_ * kWindow;
+        if (noGainTime_ >= kNoGainSettle) {
+            const float settleMs = float(noGainSumMs_ / noGainTime_);
+            if (settleMs >= ladderBaselineMs_ * (1 - kMeaningfulGain) && settleMs <= absoluteMs_ / kFrameJitter)
+                restoringNoGain_ = true;
+            else noGainTime_ = noGainSumMs_ = 0;   // a small real gain or a missed minimum: keep the steps, judge again
+        }
+    } else if (!restoringNoGain_) noGainTime_ = noGainSumMs_ = 0;
     if (restoringNoGain_ && stepUp(true)) {
         sinceChange_ = fastTime_ = 0; slowWindows_ = 0;
         gainPending_ = false; lastDown_ = false; recoveryBeforeMs_ = 0;
         if (netStepsDown() == 0) {
-            relativeHoldMs_ = windowMeanMs_;
-            ladderBaselineMs_ = 0; restoringNoGain_ = false; noGainTime_ = 0;
+            relativeHoldMs_ = float(noGainSumMs_ / noGainTime_);   // the workload the settle period measured
+            ladderBaselineMs_ = 0; restoringNoGain_ = false; noGainTime_ = noGainSumMs_ = 0;
         }
         return true; // one rung per notification; PRISMA/host see each change
     }
@@ -160,13 +178,21 @@ bool QualityGovernor::update(double dt) {
                          windowMeanMs_ > absoluteMs_ * 1.4f;
     if (relativeHoldMs_ == 0 &&
         (slowWindows_ >= 2 || (farOver && slowWindows_ >= 1)) && stepDown(windowMeanMs_)) {
-        if (depth == 0) ladderBaselineMs_ = windowMeanMs_;
+        if (depth == 0) {
+            // the mean of the slow run's last windows (after a held restore its sustained windows), not only the one
+            // that tipped it; never the run's first window, which can straddle the load's onset
+            static_assert(sizeof(slowRunMs_) / sizeof(slowRunMs_[0]) == kSustainedWindows);
+            const int n = std::min(slowWindows_ - 1, kSustainedWindows);
+            float sum = 0;
+            for (int i = 0; i < n; ++i) sum += slowRunMs_[(slowWindows_ - i) % kSustainedWindows];
+            ladderBaselineMs_ = n > 0 ? sum / float(n) : windowMeanMs_;
+        }
         const int nextDepth = netStepsDown();
         if (!lastDown_ && recoveryBeforeMs_ > 0 && sinceChange_ <= kNoGainSettle &&
             nextDepth >= 0 && nextDepth < 9)
             failedRecoveryMs_[nextDepth] = recoveryBeforeMs_;
         recoveryBeforeMs_ = 0;
-        slowWindows_ = 0; sinceChange_ = 0; fastTime_ = 0; noGainTime_ = 0;
+        slowWindows_ = 0; sinceChange_ = 0; fastTime_ = 0; noGainTime_ = noGainSumMs_ = 0;
         beforeStepMs_ = windowMeanMs_; gainPending_ = true; lastDown_ = true;
         return true;
     }
@@ -177,7 +203,7 @@ bool QualityGovernor::update(double dt) {
         fastTime_ >= kRecover * double(1 << std::min(ups_, 4)) && stepUp()) {
         recoveryBeforeMs_ = windowMeanMs_;
         sinceChange_ = 0; fastTime_ = 0; gainPending_ = false; lastDown_ = false;
-        noGainTime_ = 0;
+        noGainTime_ = noGainSumMs_ = 0;
         if (netStepsDown() == 0) ladderBaselineMs_ = 0;
         return true;
     }

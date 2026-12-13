@@ -20,4 +20,4 @@ PlanetRenderer::installCaveSurfaceCut is an opt-in owner-boundary operation. Sta
 
 ## Next Stage54n
 
-Implement planet-scoped native volume/surface publication with real ownership and reader exclusion (shared GeometryScene, existing PHYSIS/Box3D, SpatialWorld and native nav), per-body/region slot identity and retirement, and explicitly connect PlanetRenderer cut lifecycle to actual caller. Generalize neighboring LOD and chart seam transitions, then planetary Studio authoring, arbitrary-up navigation and mandatory KINGSTON QA. Feature incomplete.
+Implement planet-scoped native volume/surface publication with real ownership and reader exclusion (shared GeometryScene, existing PHYSIS/Box3D, SpatialWorld and native nav), per-body/region slot identity and retirement, and explicitly connect PlanetRenderer cut lifecycle to actual caller. Generalize neighboring LOD and chart seam transitions, then planetary Studio authoring, arbitrary-up navigation and mandatory BUILD_VOLUME QA. Feature incomplete.

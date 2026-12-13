@@ -26,7 +26,7 @@ Branch `feature/aiv20261122_camera_presets` (based on `feature/aiv20261121_no-ge
 See the stage log appended below (Mac build, ctest, frames).
 
 ## Stage log
-- Mac (KINGSTON `AIVERSE-builds/camera-presets`, Release, tests ON) at merge with main `c09e2a5cb`: build OK;
+- Mac (BUILD_VOLUME `AIVERSE-builds/camera-presets`, Release, tests ON) at merge with main `c09e2a5cb`: build OK;
   ctest 431/434 pass. Failures were no-genre leftovers fixed in `6d58a2f33` (skill catalog regenerated,
   `modules/fps` -> `engine/actor` in skills, `gen/NativeRegistry.cpp` in `tests/native_project_build.py`);
   `native_project_build` not re-run on Mac after the fix. `camera_behavior` and `aiverse_tests` (top-down camera

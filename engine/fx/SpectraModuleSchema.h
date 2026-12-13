@@ -1,6 +1,6 @@
 // SpectraFX graph-v1 typed authoring fields.
 // Metadata only: the authoritative emitter parser remains FxEffect.cpp.
-// No renderer, editor, FPS/RTS, or gameplay dependencies.
+// No renderer, editor, game-module, or gameplay dependencies.
 #pragma once
 
 #include "engine/data/Json.h"

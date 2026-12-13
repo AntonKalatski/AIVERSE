@@ -3,9 +3,9 @@
   "argv": [
     "bash",
     "-ec",
-    "\nb=/Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu\ncmake --build \"$b\" --parallel 10 --target aiverse_macro_renderer_materials_metal aiverse_texture_graph_metal_gpu_test >/dev/null\nctest --output-on-failure --no-tests=error --test-dir \"$b\" -R \"^(macro_renderer_materials(_pooled)?_metal|texture_graph_metal_(gpu|offscreen))$\"\nnode --test apps/studio-web/tests/graphFramework.test.mjs\n"
+    "\nb=$BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu\ncmake --build \"$b\" --parallel 10 --target aiverse_macro_renderer_materials_metal aiverse_texture_graph_metal_gpu_test >/dev/null\nctest --output-on-failure --no-tests=error --test-dir \"$b\" -R \"^(macro_renderer_materials(_pooled)?_metal|texture_graph_metal_(gpu|offscreen))$\"\nnode --test apps/studio-web/tests/graphFramework.test.mjs\n"
   ],
   "exit_code": 8,
   "log": "docs/evidence/macro-graph-runtime-dec02.log.txt",
-  "sha256": "b35915c42bf6486302bb2bfb57ec4595683b0c3a973baf1b4a18de7e38b6ac3d"
+  "sha256": "120b6ca2be0ae96ae8a16fa703e07a38debffc1cc1239b743e0c6e5c9dcdd95a"
 }

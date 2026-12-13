@@ -1,5 +1,5 @@
 // PHYSIS: testable POSIX receipt journal I/O bound to an owned directory fd.
-// No ECS, editor, genre, transport, or serialization dependencies.
+// No ECS, editor, game, transport, or serialization dependencies.
 // Caller must hold the journal process lock for the entire operation.
 #pragma once
 #ifndef _WIN32

@@ -1,10 +1,10 @@
-/Volumes/KINGSTON/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-arm64: Mach-O 64-bit executable arm64
-/Volumes/KINGSTON/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-x86_64: Mach-O 64-bit executable x86_64
+$BUILD_VOLUME/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-arm64: Mach-O 64-bit executable arm64
+$BUILD_VOLUME/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-x86_64: Mach-O 64-bit executable x86_64
 Node pthread-WASM: EXIT 0
 Failed to load resource: the server responded with a status of 404 (Not Found)
 158.0.8127.89 WASM threads true Terra Arbor EXIT 0
-/Volumes/KINGSTON/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-win64.exe: PE32+ executable (console) x86-64, for MS Windows
-/Volumes/KINGSTON/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-android24: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /system/bin/linker64, not stripped
+$BUILD_VOLUME/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-win64.exe: PE32+ executable (console) x86-64, for MS Windows
+$BUILD_VOLUME/AIVERSE-builds/pr276-arbor-adapter/platform-review/arbor-android24: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /system/bin/linker64, not stripped
 Android and Windows: compile/link only
 spruce 4 registered charts
 pine 4 registered charts

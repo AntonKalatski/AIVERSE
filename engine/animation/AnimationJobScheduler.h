@@ -2,6 +2,7 @@
 // No worker may invoke Lua/native callbacks or environment contacts.
 #pragma once
 #include "EcsAnimationSystems.h"
+#include "engine/core/WorkerPool.h"
 #include "engine/render/AnimationRig.h"
 #include "engine/render/FullBodyIK.h"
 #include <algorithm>
@@ -79,13 +80,7 @@ inline bool stepAnimationPresentationParallel(World& world,float dt,size_t lanes
 #else
     return dispatchAnimationPresentation(world,dt,lanes,
         [](size_t count,const auto& worker){
-            // std::thread + join, not std::jthread: Android NDK libc++ has no jthread.
-            std::vector<std::thread> jobs;
-            jobs.reserve(count>0?count-1:0);
-            for(size_t i=1;i<count;++i)
-                jobs.emplace_back([&,i]{worker(i);});
-            worker(0);
-            for(auto& j:jobs)j.join();   // barrier before the renderer reads poses
+            ::aiverse::runOnThreads(count,worker);   // barrier before the renderer reads poses
         });
 #endif
 }

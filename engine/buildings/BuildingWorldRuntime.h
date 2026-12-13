@@ -1,7 +1,7 @@
 #pragma once
 // Shared native scene owner. Integrates the existing Simulation, generated
 // StructureGraph, SpatialWorld, namespace catalog, native graph owners and
-// Renderer3D. No FPS/RTS/ActorHost dependencies, no second ECS or transport.
+// Renderer3D. No game-module dependencies, no second ECS or transport.
 // Authoritative server/checkpoint or explicit fixed-point lockstep recovery.
 #include "engine/buildings/BuildingEcsReconcile.h"
 #include "engine/buildings/BuildingLockstepState.h"

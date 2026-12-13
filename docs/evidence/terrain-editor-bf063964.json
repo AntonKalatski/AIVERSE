@@ -1,0 +1,11 @@
+{
+  "sha": "bf06396426ca66c9fdb611d746bf8c1a963ef36b",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"^(terrain_brush|livepatch_terrain|compute_gpu_vulkan|compute_gpu_gles|numeric_mode_debt)$\" --output-on-failure > /tmp/tev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/tev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/terrain-editor-bf063964.log.txt",
+  "sha256": "b37a4b8b73c202c1484b43b36a6b0626dddfeeb21358e0a5aea03bae20c28ebb"
+}

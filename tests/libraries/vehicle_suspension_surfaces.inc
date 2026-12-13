@@ -1,7 +1,7 @@
 // V1 acceptance (vehicle-controllers): per-wheel spring/damper suspension, surfaces passed by the host, brake / skid /
 // suspension telemetry, fixed-timestep stability (30 / 60 / 120 Hz and a stiff setup at 20 Hz), save-replay and
 // rollback re-simulation, the shared car-pair collision rule and the JSON readers. Included by
-// genre_vehicles_sports_tests.cpp (same CHECK / roundtrip helpers).
+// vehicles_sports_tests.cpp (same CHECK / roundtrip helpers).
 
 VehicleControllerDef suspendedCar(Fixed antiRoll=Fixed::fromInt(8000)){
     VehicleControllerDef d;auto& s=d.wheeled.suspension;s.stiffness=Fixed::fromInt(40000);s.damping=Fixed::fromInt(4000);s.antiRoll=antiRoll;return d;

@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "web-exceptions-test-err-aborted",
+  "owner": "build",
+  "changed_paths": [
+    "tests/build/web-exceptions/browser.mjs"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The web exception browser test no longer fails on a net::ERR_ABORTED request event; it records it in the scenario log. Every other request failure stays fatal, and a real load failure still fails on the missing map milestone or draw calls.",
+      "evidence": [
+        "docs/agent-handoffs/web-exceptions-test-err-aborted-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Test-only change; no engine, build or workflow change.",
+      "evidence": [
+        "docs/agent-handoffs/web-exceptions-test-err-aborted-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "CI test harness (ubuntu, Playwright Chromium) only.",
+      "evidence": [
+        "docs/agent-handoffs/web-exceptions-test-err-aborted-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/web-exceptions-test-err-aborted-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Fork runs of the workflow (evidence in the handoff): at bc4bb5a288 the unchanged test failed 5 of 5, with the ERR_ABORTED tolerance it passed 3 of 3. This exact branch runs in the PR checks.",
+      "evidence": [
+        "docs/agent-handoffs/web-exceptions-test-err-aborted-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Bisect, diagnostics and limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-exceptions-test-err-aborted-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A code comment states why ERR_ABORTED is not fatal.",
+      "evidence": [
+        "docs/agent-handoffs/web-exceptions-test-err-aborted-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change speeds up an existing build step without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

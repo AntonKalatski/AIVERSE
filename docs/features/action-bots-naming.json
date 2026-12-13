@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "id": "action-bots-naming",
+  "owner": "no-genre",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/action-bots-naming-initial.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/ecs.md",
+    "docs/agents/feature-policy.json",
+    "docs/capability-status.json",
+    "docs/devlog/systems.json",
+    "docs/ecs-all-features-migration-plan.md",
+    "docs/ecs-feature-migration-plan.md",
+    "docs/ecs-feature-migration-status.csv",
+    "docs/ecs-mechanic-composition.md",
+    "docs/editor-unification-handoff.md",
+    "docs/features/action-bots-naming.json",
+    "docs/gameplay-settings.md",
+    "docs/handoff/studio-html5/locomotion-map-contacts-2026-12-04.md",
+    "docs/mechanics-packages.md",
+    "docs/nereid/HANDOFF.md",
+    "docs/nereid/stage-50-release-assertion-correctness.md",
+    "docs/qa/roadmap-2026-12-03.md",
+    "docs/ru/mechanics-packages.md",
+    "engine/gameplay/Configuration.h",
+    "examples/libraries/mechanics/bot-settings.json",
+    "examples/native/libraries/ActionBotsConsumer.cpp",
+    "examples/native/libraries/CMakeLists.txt",
+    "examples/native/libraries/CardsTurnsConsumer.cpp",
+    "examples/native/libraries/EncounterConsumer.cpp",
+    "examples/native/libraries/GenreConsumer.cpp",
+    "examples/native/libraries/LibraryDemo.cpp",
+    "examples/native/libraries/ProductionSurvivalConsumer.cpp",
+    "examples/native/libraries/ProgressionConsumer.cpp",
+    "examples/native/libraries/PuzzlesConsumer.cpp",
+    "examples/native/libraries/VehiclesSportsConsumer.cpp",
+    "libraries/catalog.json",
+    "libraries/include/aiverselib/bots/ActionBotCommon.h",
+    "libraries/include/aiverselib/bots/ActionBotConfig.h",
+    "libraries/include/aiverselib/bots/ActionBotPersistence.h",
+    "libraries/include/aiverselib/bots/ActionBots.h",
+    "libraries/include/aiverselib/bots/GenreBotConfig.h",
+    "libraries/include/aiverselib/bots/GenreBotPersistence.h",
+    "libraries/include/aiverselib/bots/GenreBots.h",
+    "libraries/include/aiverselib/bots/GenreCommon.h",
+    "libraries/include/aiverselib/bots/MeleeBot.h",
+    "libraries/include/aiverselib/bots/ObjectivePolicy.h",
+    "libraries/include/aiverselib/bots/SensesPerception.h",
+    "libraries/include/aiverselib/bots/ShooterBot.h",
+    "libraries/spec/gameplay.json",
+    "libraries/spec/gameplay.schema.json",
+    "skills/ai/aiverse-action-bots/SKILL.md",
+    "skills/ai/aiverse-cards-turns-bots/SKILL.md",
+    "skills/catalog.json",
+    "skills/gameplay/aiverse-card-games/SKILL.md",
+    "skills/gameplay/aiverse-character-locomotion/SKILL.md",
+    "skills/gameplay/aiverse-cinematic-gameplay/SKILL.md",
+    "skills/gameplay/aiverse-combat-actions/SKILL.md",
+    "skills/gameplay/aiverse-ecs-impact-damage/SKILL.md",
+    "skills/gameplay/aiverse-ecs-impact-queue/SKILL.md",
+    "skills/gameplay/aiverse-ecs-inventory/SKILL.md",
+    "skills/gameplay/aiverse-ecs-locomotion/SKILL.md",
+    "skills/gameplay/aiverse-ecs-projectile-systems/SKILL.md",
+    "skills/gameplay/aiverse-ecs-timed-mechanics/SKILL.md",
+    "skills/gameplay/aiverse-ecs-weapon-launch/SKILL.md",
+    "skills/gameplay/aiverse-match-rules/SKILL.md",
+    "skills/gameplay/aiverse-melee-combat/SKILL.md",
+    "skills/gameplay/aiverse-narrative-graphs/SKILL.md",
+    "skills/gameplay/aiverse-physical-interactions/SKILL.md",
+    "skills/gameplay/aiverse-puzzle-solvers/SKILL.md",
+    "skills/gameplay/aiverse-settlement-production/SKILL.md",
+    "skills/gameplay/aiverse-stealth-senses/SKILL.md",
+    "skills/gameplay/aiverse-survival-ecology/SKILL.md",
+    "skills/gameplay/aiverse-tactics-grid/SKILL.md",
+    "skills/gameplay/aiverse-weapon-policies/SKILL.md",
+    "skills/workflow/aiverse-new-mechanic/SKILL.md",
+    "tests/ecs_cross_genre_impact_queue_test.cpp",
+    "tests/ecs_cross_genre_inventory_test.cpp",
+    "tests/ecs_cross_genre_locomotion_test.cpp",
+    "tests/ecs_cross_genre_mechanics_test.cpp",
+    "tests/ecs_cross_genre_projectile_test.cpp",
+    "tests/ecs_cross_genre_timed_mechanics_test.cpp",
+    "tests/ecs_cross_genre_weapon_pipeline_test.cpp",
+    "tests/ecs_cross_host_impact_queue_test.cpp",
+    "tests/ecs_cross_host_inventory_test.cpp",
+    "tests/ecs_cross_host_locomotion_test.cpp",
+    "tests/ecs_cross_host_mechanics_test.cpp",
+    "tests/ecs_cross_host_projectile_test.cpp",
+    "tests/ecs_cross_host_timed_mechanics_test.cpp",
+    "tests/ecs_cross_host_weapon_pipeline_test.cpp",
+    "tests/ecs_real_genre_replay_test.cpp",
+    "tests/ecs_real_host_replay_test.cpp",
+    "tests/libraries/CMakeLists.txt",
+    "tests/libraries/action_bots_tests.cpp",
+    "tests/libraries/cards_turns_tests.cpp",
+    "tests/libraries/genre_cards_turns_tests.cpp",
+    "tests/libraries/genre_production_survival_tests.cpp",
+    "tests/libraries/genre_puzzles_tests.cpp",
+    "tests/libraries/genre_tests.cpp",
+    "tests/libraries/genre_vehicles_sports_tests.cpp",
+    "tests/libraries/production_survival_tests.cpp",
+    "tests/libraries/puzzles_tests.cpp",
+    "tests/libraries/vehicle_suspension_surfaces.inc",
+    "tests/libraries/vehicles_sports_tests.cpp",
+    "tests/run_ecs_experiment_suite.sh",
+    "tools/ecs-static-scene-validate.sh",
+    "tools/genre/engine_genre_debt.json",
+    "tools/spatial/native_acceptance.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Genre-named bot headers, types, settings key and tests renamed by capability.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Names only; no behaviour change.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Header and type names changed (ActionBot*); no compatibility forwarders.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Skills updated to new names; catalog regenerated.",
+      "evidence": [
+        "skills/ai/aiverse-action-bots/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Gameplay settings key genreBots -> actionBots; no installed template used it.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Names only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only; Mac quick gate not run.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Examples renamed and updated.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Renamed library and ECS tests pass on Linux; Mac CTest not run.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff records renames and tests.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Docs and skills updated.",
+      "evidence": [
+        "docs/agent-handoffs/action-bots-naming-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "No surface change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-action-bots"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

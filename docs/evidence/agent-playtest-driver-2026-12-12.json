@@ -1,0 +1,10 @@
+{
+  "sha": "8dcaec1caa2241df995bf04d4bd7f07e48ac2dab",
+  "argv": [
+    "python3",
+    "tools/playtest/test_playtest.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/agent-playtest-driver-2026-12-12.log.txt",
+  "sha256": "c2077c6353339204478331c71600a45afc86e6fbaf2794ac41d5f047833e6bb8"
+}

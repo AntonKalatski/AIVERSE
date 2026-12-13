@@ -17,7 +17,7 @@
 .compact-shell .title-actions {gap:12px;flex:none}
 .compact-shell .nested-panels-list summary {border:0;display:flex;align-items:center;gap:6px;font-size:12px}
 .compact-shell .title-actions .nested-panels-popover {left:auto;right:0;max-height:75vh;overflow:auto}
-.compact-shell .nested-toolbar:not(.nested-toolbar--actions) {display:none}
+.compact-shell .nested-toolbar {display:none}
 .compact-shell .nested-tabs {height:36px;min-height:36px;background:var(--au-panel-raised)}
 .compact-shell .nested-stack {border-radius:var(--au-radius-sm);box-shadow:none}
 .compact-shell .statusbar {height:24px;min-height:24px;font-size:11px}

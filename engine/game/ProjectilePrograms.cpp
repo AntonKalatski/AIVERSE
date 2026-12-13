@@ -247,7 +247,7 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
                 applyPayload(sim,e.payload,ctx);
             } else {
                 // Programmed weapon impacts share the same ordered resolver as
-                // standard RTS shots. Preserve the program's *immediate* on-hit
+                // standard unit shots. Preserve the program's *immediate* on-hit
                 // payload and index-sorted splash (not the ordinary shot's
                 // deferred payload or spatial-query iteration order).
                 const WeaponDef* wd=projectileWeapon(shot);
@@ -275,7 +275,7 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
                                   [](Entity a,Entity b){return a.index<b.index;});
                         for (Entity candidate:splash)visit(candidate);
                     },
-                    [](Entity) {return true;}, // query already applied RTS filters
+                    [](Entity) {return true;}, // query already applied unit filters
                     [&](Entity victim) {
                         dealDamage(sim,victim,damage,shot.damageType,shot.source,shot.owner,wd);
                     });

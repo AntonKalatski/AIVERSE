@@ -38,7 +38,7 @@ Single-process GPU median change **+47.32%** at 2K and **+40.48%** at 4K for MDI
 Use prebuilt Stage108 binary and detached Stage108 worktree. Fetch only the two Stage109 scripts from remote without changing Git checkout or any other agent's worktree/rebase state.
 
 ```bash
-cd /Users/aleksandrfeer/Projects/AIVERSE-batching-stage108 || exit 1
+cd $HOME/Projects/AIVERSE-batching-stage108 || exit 1
 git fetch origin perf/auto-batch-cost-metrics-20261119 || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage109-trials.sh > tools/batching-stage109-trials-local.sh || exit 1
 git show origin/perf/auto-batch-cost-metrics-20261119:tools/batching-stage109-analyze.py > tools/batching-stage109-analyze.py || exit 1

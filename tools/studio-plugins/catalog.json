@@ -1,0 +1,230 @@
+{
+  "schema": 2,
+  "plugins": [
+    {
+      "schema": 1,
+      "id": "medical-sdk",
+      "title": "Medical SDK",
+      "repository": "https://github.com/chromealex/AIVERSE-SDK-Medical",
+      "logo": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/brand/icon-on-light.svg",
+      "logo-dark": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/brand/icon-on-dark.svg",
+      "status": "released",
+      "summary": {
+        "de": "Erkunde die Anatomie in 3D, untersuche Volumendaten und analysiere Simulationen auf einer Zeitleiste.",
+        "en": "Explore anatomy in 3D, inspect medical volumes and review simulations on a timeline.",
+        "es": "Estudia anatomía en 3D, examina volúmenes médicos y revisa simulaciones en una línea de tiempo.",
+        "fr": "Explorez l’anatomie en 3D, examinez des volumes médicaux et suivez vos simulations sur une chronologie.",
+        "ja": "3D で人体の構造を学び、医用ボリュームデータを調べ、タイムラインでシミュレーションを振り返れます。",
+        "ko": "3D로 인체 구조를 학습하고 의료 볼륨 데이터를 살펴보며 타임라인에서 시뮬레이션을 검토하세요.",
+        "pt-BR": "Explore a anatomia em 3D, examine volumes médicos e analise simulações em uma linha do tempo.",
+        "ru": "Изучайте анатомию в 3D, просматривайте объёмные данные и разбирайте ход симуляции по временной шкале.",
+        "zh-CN": "探索三维人体解剖结构，查看医学体数据，并在时间轴上回顾模拟过程。"
+      },
+      "note": {
+        "de": "Python 3.9+ · Für Lehrzwecke. Das Mac-Paket ist nicht notarisiert.",
+        "en": "Python 3.9+ · For education. The Mac package is not notarized.",
+        "es": "Python 3.9+ · Uso educativo. El paquete para Mac no está notarizado.",
+        "fr": "Python 3.9+ · Usage pédagogique. Le paquet Mac n’est pas notarié.",
+        "ja": "Python 3.9+ · 教育用です。Mac 版は公証されていません。",
+        "ko": "Python 3.9+ · 교육용입니다. Mac 패키지는 공증을 받지 않았습니다.",
+        "pt-BR": "Python 3.9+ · Uso educacional. O pacote para Mac não foi notarizado.",
+        "ru": "Python 3.9+ · Для обучения. Пакет для Mac без нотариализации.",
+        "zh-CN": "Python 3.9+ · 仅供教学。Mac 软件包未经 Apple 公证。"
+      },
+      "credit": "BodyParts3D © The Database Center for Life Science · CC BY 4.0",
+      "requires": [],
+      "builds": [
+        {
+          "platform": "macOS · Apple Silicon",
+          "target": "darwin-arm64",
+          "version": "1.5.3",
+          "archive": "MedicalSDK-macOS-arm64.zip",
+          "size": 7965515,
+          "sha256": "83bee788e57e5f7713dddf3b3b2bb5c53443d04c62f5dab044d6e3bda607e59a",
+          "release": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/tag/v1.5.3",
+          "url": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/download/v1.5.3/MedicalSDK-macOS-arm64.zip"
+        }
+      ],
+      "description": {
+        "en": "Explore organs in 3D, segment synthetic volumes, compare movements and rehearse a patient interview in AIVERSE Studio.\n\nAnatomy Atlas shows internal organs from BodyParts3D. Medical Viewer segments synthetic volume data. Rehab Lab compares movements, Soft Body Lab shows tissue deformation, Virtual Patient branches an interview and Hospital Lab models patient flow.\n\nFor education and simulation only. Do not use for clinical decisions.",
+        "ru": "Изучайте органы в 3D, сегментируйте синтетические объёмные данные, сравнивайте движения и репетируйте беседу с пациентом в AIVERSE Studio.\n\nАнатомический атлас показывает внутренние органы по данным BodyParts3D. Medical Viewer сегментирует синтетические объёмы. Rehab Lab сравнивает движения, Soft Body Lab показывает деформацию тканей, Virtual Patient ведёт беседу по сценарию, Hospital Lab моделирует поток пациентов.\n\nТолько для обучения и симуляции. Не используйте для клинических решений."
+      },
+      "license": "MIT",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/screenshots/anatomy-atlas.png",
+          "caption": {
+            "en": "Anatomy Atlas · internal organs",
+            "ru": "Анатомический атлас · внутренние органы"
+          }
+        },
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/screenshots/medical-viewer.png",
+          "caption": {
+            "en": "Medical Viewer · volume segmentation",
+            "ru": "Medical Viewer · сегментация объёма"
+          }
+        },
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/screenshots/rehab-lab.png",
+          "caption": {
+            "en": "Rehab Lab · movement comparison",
+            "ru": "Rehab Lab · сравнение движений"
+          }
+        },
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/screenshots/soft-body-lab.png",
+          "caption": {
+            "en": "Soft Body Lab · tissue deformation",
+            "ru": "Soft Body Lab · деформация тканей"
+          }
+        },
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/screenshots/virtual-patient.png",
+          "caption": {
+            "en": "Virtual Patient · interview branches",
+            "ru": "Virtual Patient · ветки беседы"
+          }
+        },
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Medical/v1.5.3/docs/screenshots/hospital-lab.png",
+          "caption": {
+            "en": "Hospital Lab · patient flow",
+            "ru": "Hospital Lab · поток пациентов"
+          }
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "id": "hospital-sdk",
+      "title": "Hospital SDK",
+      "repository": "https://github.com/chromealex/AIVERSE-SDK-Hospital",
+      "logo": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Hospital/v0.2.0/docs/brand/icon-on-light.svg",
+      "logo-dark": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Hospital/v0.2.0/docs/brand/icon-on-dark.svg",
+      "status": "released",
+      "summary": {
+        "en": "A hospital digital twin for simulating ward calls, equipment tracking and shift handovers.",
+        "ru": "Цифровой двойник больницы для моделирования вызовов, перемещения оборудования и передачи смены.",
+        "de": "Ein digitaler Zwilling des Krankenhauses zur Simulation von Stationsrufen, Gerätebewegungen und Schichtübergaben.",
+        "es": "Gemelo digital de un hospital para simular llamadas de pacientes, movimientos de equipos y cambios de turno.",
+        "fr": "Jumeau numérique d’un hôpital pour simuler les appels, les déplacements du matériel et les relèves.",
+        "pt-BR": "Gêmeo digital de um hospital para simular chamados, movimentação de equipamentos e passagem de plantão.",
+        "ja": "病棟での呼び出し、機器の移動、勤務の引き継ぎをシミュレーションする病院のデジタルツインです。",
+        "ko": "병동 호출, 장비 이동, 근무 인수인계를 시뮬레이션하는 병원 디지털 트윈입니다.",
+        "zh-CN": "医院数字孪生，用于模拟病房呼叫、设备移动和交接班。"
+      },
+      "note": {
+        "en": "Preview 0.2.0 · Fictional data only, not a medical device. Requires Medical SDK 1.5.3 and a Studio build with the dependent plugin host. Python 3.9+. The Mac package is not notarized.",
+        "ru": "Предварительная версия 0.2.0 · Только вымышленные данные, не медицинское изделие. Нужны Medical SDK 1.5.3 и сборка Studio с поддержкой зависимых плагинов. Python 3.9+. Пакет для Mac без нотариализации.",
+        "de": "Vorschau 0.2.0 · Nur fiktive Daten, kein Medizinprodukt. Erfordert Medical SDK 1.5.3 und einen Studio-Build mit Host für abhängige Plugins. Python 3.9+. Das Mac-Paket ist nicht notarisiert.",
+        "es": "Vista previa 0.2.0 · Solo datos ficticios, no es un producto sanitario. Requiere Medical SDK 1.5.3 y una versión de Studio con soporte de plugins dependientes. Python 3.9+. El paquete para Mac no está notarizado.",
+        "fr": "Préversion 0.2.0 · Données fictives uniquement, pas un dispositif médical. Nécessite Medical SDK 1.5.3 et une version de Studio prenant en charge les plugins dépendants. Python 3.9+. Le paquet Mac n’est pas notarié.",
+        "pt-BR": "Prévia 0.2.0 · Apenas dados fictícios, não é um dispositivo médico. Requer o Medical SDK 1.5.3 e uma versão do Studio com suporte a plugins dependentes. Python 3.9+. O pacote para Mac não foi notarizado.",
+        "ja": "プレビュー 0.2.0 · 架空のデータ専用で、医療機器ではありません。Medical SDK 1.5.3 と依存プラグインに対応した Studio ビルドが必要です。Python 3.9+。Mac 版は公証されていません。",
+        "ko": "프리뷰 0.2.0 · 가상 데이터 전용이며 의료기기가 아닙니다. Medical SDK 1.5.3과 종속 플러그인을 지원하는 Studio 빌드가 필요합니다. Python 3.9+. Mac 패키지는 공증을 받지 않았습니다.",
+        "zh-CN": "预览版 0.2.0 · 仅使用虚构数据，不是医疗器械。需要 Medical SDK 1.5.3 和支持依赖插件的 Studio 版本。Python 3.9+。Mac 软件包未经 Apple 公证。"
+      },
+      "requires": [
+        "medical-sdk"
+      ],
+      "builds": [
+        {
+          "platform": "macOS · Apple Silicon",
+          "target": "darwin-arm64",
+          "version": "0.2.0",
+          "archive": "HospitalSDK-macOS-arm64.zip",
+          "size": 2802815,
+          "sha256": "e2d419e05dd0a6bcb9ebd8564b100cf64dc252a9f56a1f7ea0bdbb1615c70aba",
+          "release": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/tag/v0.2.0",
+          "url": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/download/v0.2.0/HospitalSDK-macOS-arm64.zip"
+        }
+      ],
+      "description": {
+        "en": "A hospital digital twin for simulating ward calls, equipment tracking and shift handovers.\n\nThe first scenario, H01: room 204 and the corridor have two virtual gateways. A wristband sends a call and a staff member accepts it with a badge; a tag identifies a wheelchair. A duplicate event leaves a single request open, and after 20 seconds without a reliable signal a location becomes unknown.\n\nPreview. Fictional data only, not a medical device. Requires Medical SDK 1.5.3.",
+        "ru": "Цифровой двойник больницы для моделирования вызовов, перемещения оборудования и передачи смены.\n\nПервый сценарий, H01: в палате 204 и коридоре два виртуальных шлюза. Браслет отправляет вызов, сотрудник принимает его бейджем, метка определяет кресло-каталку. Повторное событие оставляет одну открытую заявку, а через 20 секунд без надёжного сигнала местоположение становится неизвестным.\n\nПредварительная версия. Только вымышленные данные, не медицинское изделие. Нужен Medical SDK 1.5.3."
+      },
+      "license": "MIT",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Hospital/v0.2.0/docs/screenshots/h01/soft/wide.png",
+          "caption": {
+            "en": "Hospital SDK in Studio · H01 ward",
+            "ru": "Hospital SDK в Studio · отделение H01"
+          }
+        },
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Hospital/v0.2.0/docs/screenshots/h01/player.png",
+          "caption": {
+            "en": "The ward in AiverseGame",
+            "ru": "Отделение в AiverseGame"
+          }
+        },
+        {
+          "type": "image",
+          "url": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-Hospital/v0.2.0/docs/screenshots/h01/warddetail.png",
+          "caption": {
+            "en": "Ward detail",
+            "ru": "Детали отделения"
+          }
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "id": "vision-sdk",
+      "title": "Vision SDK",
+      "repository": "https://github.com/chromealex/AIVERSE-Vision-SDK",
+      "logo": "https://raw.githubusercontent.com/chromealex/AIVERSE-Vision-SDK/fa5b4363b8c07417b7fc00e369062c7d9cbb742b/docs/brand/icon-on-light.svg",
+      "logo-dark": "https://raw.githubusercontent.com/chromealex/AIVERSE-Vision-SDK/fa5b4363b8c07417b7fc00e369062c7d9cbb742b/docs/brand/icon-on-dark.svg",
+      "status": "released",
+      "summary": {
+        "en": "Vision SDK is a computer vision toolkit for video analysis, multi-camera matching and dataset annotation. Compare recordings, inspect frame rate and dropped frames, and match objects across two views.",
+        "ru": "Vision SDK — инструменты компьютерного зрения для анализа видео, сопоставления объектов с разных камер и подготовки данных. Сравнивайте записи, проверяйте FPS и пропущенные кадры, находите один объект в двух ракурсах.",
+        "de": "Vision SDK unterstützt Videoanalyse, Kameraabgleich und Datenannotation. Vergleiche Aufnahmen, prüfe Bildrate und ausgelassene Frames und ordne Objekte aus zwei Ansichten einander zu.",
+        "es": "Vision SDK permite analizar vídeos, relacionar dos cámaras y anotar datos. Compara grabaciones, comprueba los FPS y los fotogramas perdidos e identifica el mismo objeto en dos vistas.",
+        "fr": "Vision SDK permet d’analyser des vidéos, de relier deux vues et d’annoter des données. Comparez les enregistrements, la cadence et les images perdues. Repérez le même objet dans les deux vues.",
+        "pt-BR": "Vision SDK permite analisar vídeos, combinar duas câmeras e anotar dados. Compare gravações, confira FPS e quadros perdidos e associe o mesmo objeto em duas vistas.",
+        "ja": "Vision SDK は動画解析、複数カメラ間の照合、データのアノテーションに使えるツールです。録画を比較し、FPS や欠落フレームを確認して、2つの視点の物体を対応付けます。",
+        "ko": "Vision SDK는 영상 분석, 카메라 간 매칭 및 데이터 주석 도구입니다. 영상을 비교하고 FPS와 누락된 프레임을 확인하며 두 시점에서 동일한 물체를 연결하세요.",
+        "zh-CN": "Vision SDK 用于视频分析、多摄像头匹配和数据标注。对比录像、检查帧率和丢帧情况，并匹配两个视角中的相同物体。"
+      },
+      "note": {
+        "en": "Included · parcel detection, instance masks and dense counts. External models · YOLO11s, RTMO, DINOv2 Small. Import timestamped detections for any category as JSON. Draw outlines on photos, create classes and export annotations. The built-in detector covers parcels. The traffic example uses an external model. · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "ru": "В пакете · детектор посылок, отдельные маски и оценка количества. Внешние модели · YOLO11s, RTMO, DINOv2 Small. Импортируйте детекции любых категорий из JSON с отметками времени. Обводите объекты на фото, создавайте категории и экспортируйте разметку. Встроенный детектор распознаёт посылки. Для автомобилей в примере использована внешняя модель. · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "de": "Enthalten · Paketerkennung, Masken und Zählung. Externe Modelle · YOLO11s, RTMO, DINOv2 Small. Importiere zeitgestempelte Erkennungen beliebiger Klassen als JSON. Markiere Konturen in Fotos und exportiere eigene Klassen und Annotationen. Die integrierte Erkennung gilt für Pakete. Das Verkehrsbeispiel nutzt ein externes Modell. · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "es": "Incluidos · detección, máscaras y recuento de paquetes. Modelos externos · YOLO11s, RTMO, DINOv2 Small. Importa detecciones con marcas de tiempo de cualquier categoría en JSON. Delimita objetos en fotos, crea clases y exporta las anotaciones. El detector integrado reconoce paquetes. El ejemplo de tráfico usa un modelo externo. · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "fr": "Inclus · détection, masques et comptage de colis. Modèles externes · YOLO11s, RTMO, DINOv2 Small. Importez des détections horodatées de toute catégorie en JSON. Tracez les contours et exportez les annotations par classe. Le détecteur intégré reconnaît les colis. La démo routière utilise un modèle externe. · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "pt-BR": "Incluídos · detecção, máscaras e contagem de encomendas. Modelos externos · YOLO11s, RTMO, DINOv2 Small. Importe detecções de qualquer categoria com marcas de tempo em JSON. Desenhe contornos, crie classes e exporte anotações. O detector integrado reconhece encomendas. O exemplo de trânsito usa um modelo externo. · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "ja": "内蔵 · 小包検出、個別マスク、個数推定. 外部モデル · YOLO11s, RTMO, DINOv2 Small. 任意のカテゴリの時刻付き検出結果を JSON で読み込めます。写真に輪郭を描き、クラスを作成して書き出せます。内蔵検出器は小包用です。交通例は外部モデルを使用します。 · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "ko": "내장 · 소포 탐지, 개별 마스크 및 수량 추정. 외부 모델 · YOLO11s, RTMO, DINOv2 Small. 시간 정보가 있는 모든 범주의 탐지 결과를 JSON으로 가져옵니다. 사진에 윤곽선을 그리고 범주를 만들어 내보냅니다. 내장 탐지기는 소포용이며 교통 예시는 외부 모델을 사용합니다. · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame",
+        "zh-CN": "内置 · 包裹检测、实例掩码和数量估计. 外部模型 · YOLO11s, RTMO, DINOv2 Small. 可导入任意类别带时间戳的 JSON 检测结果，在照片中绘制轮廓、创建类别并导出标注。内置检测器用于包裹。交通示例使用外部模型。 · Studio aiverse-panel-1 · Motorway A40 · Kathinka Engels, Sounds of Changes · CC BY 3.0 · annotated frame"
+      },
+      "requires": [],
+      "builds": [
+        {
+          "target": "aiverse-panel-1",
+          "platform": "Studio · aiverse-panel-1 · Preview",
+          "version": "0.7.38",
+          "archive": "Vision-SDK-0.7.38.zip",
+          "sha256": "9047f8e827f18e7d84e9076bfa175331de91cd05241e7517af0b1c0b99eed2fa",
+          "size": 691433,
+          "release": "https://github.com/chromealex/AIVERSE-Vision-SDK/releases/tag/v0.7.38",
+          "url": "https://github.com/chromealex/AIVERSE-Vision-SDK/releases/download/v0.7.38/Vision-SDK-0.7.38.zip"
+        }
+      ],
+      "description": {
+        "en": "Warehouse and Media Desk tools for computer vision work inside a sandboxed Studio window.\n\nThe warehouse dashboard forecasts aisle occupancy from a CSV series and lets you trace racks over a paused overhead video. Dataset Manager marks object outlines on local images and saves a portable JSON set. The multi-camera desk combines two synchronized recordings on a common floor plane.\n\nWorks offline; no image is uploaded.",
+        "ru": "Инструменты склада и Media Desk для задач компьютерного зрения в изолированном окне Studio.\n\nПанель склада прогнозирует загрузку проходов по CSV-ряду и позволяет обвести стеллажи по кадру видео сверху. Dataset Manager размечает контуры объектов на локальных изображениях и сохраняет переносимый JSON-набор. Совмещение камер объединяет две синхронные записи на общей плоскости пола.\n\nРаботает без сети, изображения никуда не отправляются."
+      }
+    }
+  ]
+}

@@ -52,6 +52,12 @@ Json readJsonFile(const std::string& path);                // comments allowed; 
 bool writeText(const std::string& path, const std::string& text, std::string* err = nullptr);
 std::string readText(const std::string& path);
 std::string slugOf(const std::string& title);
+// At most n bytes of s, cut at a UTF-8 character start (a byte 10xxxxxx continues a character).
+inline std::string utf8Prefix(const std::string& s, size_t n) {
+    if (s.size() <= n) return s;
+    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
+    return s.substr(0, n);
+}
 
 } // namespace aiverse::editor::wiz
 

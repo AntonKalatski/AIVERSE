@@ -7,7 +7,7 @@ void check(bool b,const char* message){if(!b)throw std::runtime_error(message);}
 struct SleepDevice:FakeDevice {
     gfx::BufferHandle input;
     struct Pending {BufferReadFn fn;std::vector<uint8_t> data;};std::vector<Pending> pending;
-    void setComputeBuffer(int slot,gfx::BufferHandle h)override{if(slot==7)input=h;}
+    void setComputeBuffer(int slot,gfx::BufferHandle h)override{if(slot==4)input=h;}
     bool readBufferAsync(gfx::BufferHandle,size_t size,BufferReadFn fn)override{
         std::vector<uint8_t> data(size);auto& bytes=buffers.at(input.id);
         for(size_t i=0;i<size/32;++i){uint32_t yes=1;std::memcpy(data.data()+i*32+8,&yes,4);std::memcpy(data.data()+i*32+12,bytes.data()+i*96+80,8);}
@@ -39,6 +39,7 @@ int main(){try{
     batch.setSharing(true);step();check(batch.stats().simulatedObjects==2,"GPU lineage failed to regroup exact trajectories");
     objects[0].reset();check(objects[0].cpuStateAvailable(),"reset did not invalidate GPU state");step();
     check(gpu.healthy()&&d.dispatchCount>0,"no compute commands");
+    check(d.textureCopies>0,"render positions were not copied into the texture");
     check(gpu.download()&&objects[0].cpuStateAvailable()&&objects[0].healthy(),"readback did not restore CPU ownership");
     gpu.shutdown();check(d.buffers.empty()&&d.textures.empty(),"GPU resources leaked");batch.step(objects,1.f/60,env);check(objects[0].healthy(),"CPU solver not restored");
     SleepDevice async;async.computeEnabled=true;std::vector<cloth::Cloth> sleepers;for(int i=0;i<3;++i)sleepers.emplace_back(grid);

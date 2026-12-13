@@ -29,6 +29,14 @@ No floating-point scores or platform RNG in simulation. Supply sim.rng() through
 with the documented integer range. Resolve ties deterministically; sort entity inputs by index.
 Presentation.h is presentation only and must not drive simulation outcomes.
 
+## GPU twins
+
+`engine/game/gen/GpuGen.h`: `GpuGenNoise` (valueNoise2, gradNoise2, gradNoise3, fbm2, fbm3 for a batch of
+points) and `GpuGenDistance` (capped 8-neighbour distance, `GenDistance.h`), bit-identical on Vulkan, GLES and
+Metal. Limits and method: docs/compute-gpu.md "Map generation". Tests: `compute_gpu_vulkan` / `compute_gpu_gles` /
+`compute_gpu_metal`. When you change GenNoise.cpp or GenDistance.h, change the kernel text in GpuGen.h in the same
+commit and rerun those tests.
+
 ## Verify
 
 Run `python3 tools/libraries/catalog.py check`, `python3 tests/libraries/run.py` and

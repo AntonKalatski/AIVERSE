@@ -1,4 +1,4 @@
-// Genre-independent screen layout for ECS cameras. Viewport coordinates are
+// Game-independent screen layout for ECS cameras. Viewport coordinates are
 // normalized to the output (0..1) and do not own GPU resources.
 #pragma once
 #include "CommonComponents.h"

@@ -1,5 +1,5 @@
 // SpectraFX — camera/host significance for visual presentation cues.
-// Opt-in and read-only. No ECS, gameplay/genre, renderer, or RHI ownership.
+// Opt-in and read-only. No ECS, gameplay/game, renderer, or RHI ownership.
 #pragma once
 #include "SpectraFxCueBridge.h"
 #include "SpectraFxView.h"

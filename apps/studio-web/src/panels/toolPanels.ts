@@ -1,6 +1,6 @@
 /** Tool panels migrated from the legacy editor windows: their op group (native StudioTools.h) and what they show first. */
 export const TOOL_PANEL_IDS = ['terrain', 'water', 'roads', 'tiles', 'generate', 'postfx', 'effects', 'lightbake', 'models', 'overlays', 'branding',
-  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import'] as const;
+  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'liqua', 'playtest', 'mods', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import', 'voice_chat'] as const;
 export type ToolPanelId = typeof TOOL_PANEL_IDS[number];
 export interface ToolPanelSpec {
   /** Op name prefix dropped from card titles ("terrain_sculpt" -> "Sculpt"). */
@@ -46,6 +46,14 @@ export const TOOL_PANELS: Record<ToolPanelId, ToolPanelSpec> = {
     intro: 'Balance checks: duels, matrices, batch matches, scenario runs, huge-number formatting and prestige layer previews (headless, nothing is changed).' },
   haptics: { prefix: 'haptics', state: ['haptics_get'], open: ['haptics_preview'],
     intro: 'Haptic feedback: effects (intensity and sharpness envelopes) and the rules that play them from physics, vehicles, quakes, damage and game events. Preview shows the gamepad motor curves and the phone waveform.' },
+  lockstep: { prefix: 'lockstep', state: ['lockstep_project_get'], open: ['lockstep_project_set', 'lockstep_desync_diff'],
+    intro: 'Lockstep multiplayer: the project\'s network mode (lockstep needs the deterministic numeric mode), replay verification and desync reports that name the part of the world that diverged.' },
+  mods: { prefix: 'mods', state: ['mods_policy_get'], open: ['mods_policy_set', 'mods_resolve'],
+    intro: 'Player mods: whether the shipped game accepts mods and what signed (trusted) and unsigned (sandboxed) mods may change; test mods from the project\'s mods/ folder with their load order, conflicts and the files as the game would read them.' },
+  playtest: { prefix: 'playtest', state: ['playtest_report_get'], open: ['playtest_run'],
+    intro: 'Agent playtest: bots play the open map over several seeds and report crashes, script errors, stuck objects, dead ends, idle players, frozen worlds and nondeterminism, each with a top-down frame and a replay, plus bot-vs-bot win rates. The report is written to playtest/latest in the project.' },
+  liqua: { prefix: 'liqua', state: ['liqua_list'], open: ['liqua_set', 'liqua_preview'],
+    intro: 'Volumetric liquids of the open map: water, oil, honey, mud and lava in container boxes with fills, emitters, drains and hand-over to NEREID water. Preview runs a volume headless and reports what the liquid did.' },
   fx_graph: { prefix: 'fx_graph', state: ['fx_graph_list'], open: ['fx_graph_get'],
     intro: 'SpectraFX graphs: spawn, initialize, update and output stages; drafts and bake.' },
   fx_functions: { prefix: 'fx_function', state: ['fx_function_list'], open: ['fx_function_get'],
@@ -62,5 +70,7 @@ export const TOOL_PANELS: Record<ToolPanelId, ToolPanelSpec> = {
     intro: 'Model animation: inspect a model and edit its clips.' },
   project_import: { prefix: 'port', state: [], open: ['port_scan'],
     intro: 'Import a project from another engine: scan, report, resolve and import.' },
+  voice_chat: { prefix: 'voice', state: ['voice_get'], open: ['voice_simulate'],
+    intro: 'Voice chat: turn it on for the game (microphone permission and Opus are packaged only then), the default talk mode and channel, and an offline simulation with simulated peers: who hears whom on team / all / proximity, noise suppression, bitrate and packet loss, with a loopback of what a listener hears.' },
 };
 export function isToolPanel(id: string): id is ToolPanelId { return (TOOL_PANEL_IDS as readonly string[]).includes(id); }

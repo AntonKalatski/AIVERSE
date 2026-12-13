@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "id": "engine-refactor-4-1",
+  "owner": "architecture",
+  "changed_paths": [
+    "engine/core/HashPrimitives.h",
+    "engine/core/WorkerPool.h",
+    "engine/core/CurveKernels.h",
+    "engine/data/Checksums.h",
+    "engine/data/PngWriter.h",
+    "engine/data/Base64.h",
+    "engine/data/Sha256.h",
+    "engine/platform/KeyNames.h",
+    "engine/game/HostSystems.h",
+    "games/voxel-sandbox/native/CMakeLists.txt",
+    "tools/layers/check_layers.py",
+    "tools/layers/engine_tiers.json",
+    "tools/flags/runtime_flags.py",
+    "tools/flags/runtime_flags.json",
+    "docs/runtime-flags.md",
+    "docs/architecture-layers.md",
+    "tests/core/core_kernels_test.cpp",
+    "tests/data/byte_codecs_test.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Items 1-9 of the 4.1 refactor audit: moves onto shared owners (hashes, codecs, curves, worker pool, key names, median BVH), voxel game out of the engine, engine tier and runtime-flag checks.",
+      "evidence": [
+        "docs/agent-handoffs/engine-refactor-4-1-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Existing algorithms moved, not rewritten; callers switched with bit-identical results (core_kernels). Engine tiers checked by check_layers.py; no genre code, no new raw Fixed use.",
+      "evidence": [
+        "tools/layers/engine_tiers.json",
+        "docs/architecture-layers.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "New shared headers: engine/core/HashPrimitives.h, WorkerPool.h, CurveKernels.h additions, engine/data/{Checksums,PngWriter,Base64,Sha256}.h, engine/platform/KeyNames.h, HostSystemsRegistrar.",
+      "evidence": [
+        "engine/core/WorkerPool.h",
+        "engine/core/HashPrimitives.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Voxel game skill and capability-audit skill point at games/voxel-sandbox.",
+      "evidence": [
+        "skills/workflow/aiverse-voxel-game/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No editor operation changed.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio UI or RPC changed.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector field changed.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Hash values used in saves, caches and checksums are unchanged (core_kernels parity vs replaced bodies); PNG output byte-identical (byte_codecs goldens).",
+      "evidence": [
+        "tests/core/core_kernels_test.cpp",
+        "tests/data/byte_codecs_test.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph authoring or evaluation involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured; worker pool keeps the same fork-join scheme, spawn-and-join sites unchanged in cost.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x86_64 GCC Release only; Mac quick gate requested via the coordinator; Windows/Android/iOS/HTML5 not built.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "games/voxel-sandbox/native/CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Headless voxel server and CTest suite on Linux.",
+      "evidence": [
+        "docs/evidence/engine-refactor-4-1-linux.log.txt"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Code organisation change.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Recorded after landing (see the follow-up record commit); Linux CTest 854/860 on the branch, failures outside this change in docs/evidence/engine-refactor-4-1-linux.log.txt.",
+      "evidence": [
+        "docs/evidence/engine-refactor-4-1-linux.log.txt"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHAs, tests and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/engine-refactor-4-1-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Engine tiers in docs/architecture-layers.md, flag list docs/runtime-flags.md, voxel docs and games/README.md.",
+      "evidence": [
+        "docs/architecture-layers.md",
+        "docs/runtime-flags.md",
+        "docs/voxel.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal refactor: no visible change, no captures; roadmap item flipped to done.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-voxel-game"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

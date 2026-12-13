@@ -1,7 +1,7 @@
 Museum material bindings and texture references verified: {'Soil': 1, 'Meadow': 1, 'TerraWeave Bark': 1, 'TerraWeave Foliage': 1, 'TerraWeave Meadow Grass': 9}
 Traceback (most recent call last):
-  File "/Volumes/KINGSTON/aiverse-worktrees/museum-desktop-web/tools/renderbench/verify_museum_macro.py", line 52, in <module>
+  File "$BUILD_VOLUME/aiverse-worktrees/museum-desktop-web/tools/renderbench/verify_museum_macro.py", line 52, in <module>
     verify(args.scene, args.captures)
-  File "/Volumes/KINGSTON/aiverse-worktrees/museum-desktop-web/tools/renderbench/verify_museum_macro.py", line 40, in verify
+  File "$BUILD_VOLUME/aiverse-worktrees/museum-desktop-web/tools/renderbench/verify_museum_macro.py", line 40, in verify
     assert report["complete"] and not report["assetWarnings"] and report["frames"]
 AssertionError

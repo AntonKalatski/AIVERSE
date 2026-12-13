@@ -24,8 +24,8 @@ save/network data and experimental defaults are unchanged.
 
 ## Executed verification
 
-Build/evidence: `/Volumes/KINGSTON/AIVERSE-builds/strata-tools-20261120`.
-Build tree: `/Volumes/KINGSTON/AIVERSE-builds/strata-batching-20261120/debug`.
+Build/evidence: `$BUILD_VOLUME/AIVERSE-builds/strata-tools-20261120`.
+Build tree: `$BUILD_VOLUME/AIVERSE-builds/strata-batching-20261120/debug`.
 macOS, Debug assertions enabled, x86_64 on Apple Silicon (Rosetta).
 
 - CMake configure + build targets `aiverse_strata_editor_test aiversemcp`: PASS.
@@ -71,5 +71,5 @@ integrates main `bcb646d65736ba7aa47c90ad9b9e4599e1c29b14`.
 Resolved additive AGENTS/catalog alias conflicts by keeping both features and
 regenerating the catalog (229 entries). No semantic renderer changes.
 Rebuilt both new editor test and MCP after the merge: PASS. Focused strata_editor
-CTest: PASS, 2.79 s (`merge-build.log`, `merge-test.log` on KINGSTON).
+CTest: PASS, 2.79 s (`merge-build.log`, `merge-test.log` on BUILD_VOLUME).
 Catalog check and strict STRATA skill audit PASS. CI remains unverified.

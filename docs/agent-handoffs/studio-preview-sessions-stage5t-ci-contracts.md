@@ -16,4 +16,4 @@
 - Hosted workflow run, full Studio build, real CTest engine tests, skill catalog runtime, actual GPU/device/Hospital acceptance NOT RUN locally. No GPU waiver in workstation runner, no main merge.
 
 ## Remaining
-Review hosted macOS and frontend CI outcomes. Fix actual integration failures. Run `bash tools/studio/verify_mac.sh` on KINGSTON, then manual Stage 5s matrix and merged-tree Mac quick gate. Hosted contracts cannot prove GPU or manual device acceptance.
+Review hosted macOS and frontend CI outcomes. Fix actual integration failures. Run `bash tools/studio/verify_mac.sh` on BUILD_VOLUME, then manual Stage 5s matrix and merged-tree Mac quick gate. Hosted contracts cannot prove GPU or manual device acceptance.

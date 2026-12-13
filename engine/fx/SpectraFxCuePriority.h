@@ -1,5 +1,5 @@
 // SpectraFX — significance-aware, bounded presentation cue scheduling.
-// A genre-independent ordering policy. It never discards gameplay events,
+// A game-independent ordering policy. It never discards gameplay events,
 // mutates ECS, or issues RHI commands. Existing FIFO drain remains the default.
 #pragma once
 #include <algorithm>

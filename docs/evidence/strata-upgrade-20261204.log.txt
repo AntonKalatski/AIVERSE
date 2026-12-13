@@ -1,8 +1,8 @@
 [ OK ] structure_upgrade_appearance_projects_only_active_production
 
 6 checks, 0 failed
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
-Test project /Volumes/KINGSTON/AIVERSE-builds/lightbake-dec03/main-quick
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
+Test project $BUILD_VOLUME/AIVERSE-builds/lightbake-dec03/main-quick
     Start 482: order_upgrade_mcp
 1/1 Test #482: order_upgrade_mcp ................   Passed    8.28 sec
 

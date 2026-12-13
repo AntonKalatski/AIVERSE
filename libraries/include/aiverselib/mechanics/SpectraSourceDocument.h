@@ -1,4 +1,4 @@
-// Authored data adapter for the existing genre-neutral SpectraSourceComponent.
+// Authored data adapter for the existing game-independent SpectraSourceComponent.
 // Does not register a second ECS component or own presentation resources.
 #pragma once
 #include "libraries/include/aiverselib/mechanics/EcsVfxPresentation.h"

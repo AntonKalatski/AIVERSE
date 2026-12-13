@@ -1,7 +1,7 @@
 -- Command rules of the economy: "auto build" (rules "autoBuild": the BUILD button picks a structure
 -- from the pool and the engine places it) and selling structures (rules "sellRefund").
 -- Engine standard library: std.auto_build(tick, player, param) and std.sell(tick, player, unit) are
--- called from RtsModule::applyCommand. Mirror the former C++ code exactly (bit-identical matches).
+-- called from GameCore::applyCommand. Mirror the former C++ code exactly (bit-identical matches).
 
 local AB = core.auto_build_rules()
 local SELL = core.sell_rules()

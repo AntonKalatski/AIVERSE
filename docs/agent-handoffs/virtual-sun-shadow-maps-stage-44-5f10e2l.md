@@ -1,0 +1,5 @@
+# Stage 44.5f10e2l — finite forest in native geometry benchmark
+
+2026-12-07. Base 38e2c2c4b97c8a6678267ed8a12a2c1a29b18047.
+
+GameClient native no-FX spectator geometry benchmark now selects the existing finite WorldScene forest preparation with exact renderer wind and device, and a nonzero alpha epoch for certified forest sources. Existing rigid-only route remains. Fix gs declaration order in the preflight block (previous use before declaration in no-FX build). WorldScene propagates failed forest submission to VSM roster; ForestScene explicitly rejects stale frame/species certificates before ordinary fallback. No new forest system or second simulation. Partial world residency continues to rely on existing exclusions. WorldScene water/flood/cascades, runtime replacement terrain, Horizon and ordinary gameplay still refuse; this is not full composite production activation. Native compilation, CTest, Metal/Vulkan, visual/performance and skill catalog NOT RUN; existing finite forest native fixtures need execution, dedicated GameClient fixture pending. Main unchanged.

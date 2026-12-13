@@ -30,6 +30,11 @@ void loadGameLocalization(Localization& loc, const FileReader& read, const GameL
 // when no table names it.
 std::string languageSelfName(const FileReader& read, const std::string& tag);
 
+// Fonts a language's tables name in "@font" (content paths, ',' or ';' separated; the game's table
+// wins over the engine's). The UI loads them for that language and lazily for the language picker.
+std::vector<std::string> splitFontList(const std::string& list);
+std::vector<std::string> languageFonts(const FileReader& read, const std::string& tag);
+
 // The player's choice persists in <userDataDir>/language.txt.
 std::string readSavedLanguage(const std::string& userDir);
 bool saveLanguage(const std::string& userDir, const std::string& tag);

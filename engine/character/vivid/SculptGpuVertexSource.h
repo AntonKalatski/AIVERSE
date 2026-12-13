@@ -5,6 +5,7 @@
 // and MotionWeave joint transforms to evaluate in the GPU compute kernel.
 // Rendering still validates the source/LOD with Renderer3D provenance.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "SculptGpuAlphaMask.h"
 #include <array>
 #include <cmath>
@@ -341,7 +342,7 @@ inline bool sculptGpuMaskSourceSetValid(
 // preserved by GpuMorphMeshStream's 48B→60B packing kernel. A CPU-built
 // position stream is NOT read by the GPU expansion: only the already
 // published current-frame ModelDraw::vertexOverride is sampled.
-inline constexpr const char* kSculptGpuSourceExpandMSL=R"MSL(
+inline constexpr const char* kSculptGpuSourceExpandMSL=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Input { uint vertexIndex; uint triangleId; };
@@ -395,12 +396,12 @@ kernel void cs_main(device const uint* source [[buffer(0)]],
                                uchar((id>>16u)&255u),
                                uchar((id>>24u)&255u));
 }
-)MSL";
+)MSL");
 
 // Homogeneous standard Mask material only. The 32B output is binary
 // compatible with SculptGpuMaskVertex (12B packed position, 4B RGBA ID,
 // 16B original authoring UV and vertex alpha). Never read CPU positions.
-inline constexpr const char* kSculptGpuSourceMaskExpandMSL=R"MSL(
+inline constexpr const char* kSculptGpuSourceMaskExpandMSL=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Input { uint vertexIndex; uint triangleId; };
@@ -457,5 +458,5 @@ kernel void cs_main(device const uint* source [[buffer(0)]],
                                uchar((id>>24u)&255u));
     output[threadIndex].uvAlpha=masks[request.vertexIndex].uvAlpha;
 }
-)MSL";
+)MSL");
 } // namespace aiverse::vivid

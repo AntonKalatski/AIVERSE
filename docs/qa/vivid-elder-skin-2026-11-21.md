@@ -10,12 +10,12 @@ elder or MetaHuman DNA asset. SHA256:
 712b2eb30921332969382c9b7aa8fb19af5f61c51678519423998cf37b00d5c4.
 Original and provenance retained in external elder-skin/source/; not vendored.
 
-Reproduction (cwd this worktree; all outputs on KINGSTON):
+Reproduction (cwd this worktree; all outputs on BUILD_VOLUME):
 ```sh
 node tools/vivid-dna-import/prepare_elder_fixture.cjs \
- /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/tooling \
- /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/source/old-man.glb \
- /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/VIVID-Look-Lab/content/Characters/Elder-Skin-QA-v2
+ $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/tooling \
+ $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/source/old-man.glb \
+ $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/VIVID-Look-Lab/content/Characters/Elder-Skin-QA-v2
 ```
 Tooling: existing gltf-transform4.2.1/sharp0.34.5, meshoptimizer installed externally
 (dependencies.log; npm reports one high advisory, no runtime/editor dependency added).
@@ -33,7 +33,7 @@ Actual CLI has separate arguments `--preview-sequence 48`.
 Second run dramatic/144frames. Diagnostic catalog/shadow-quality off/1frame.
 Build is the restored-shader Creator from preceding native FXAA stage.
 
-Outputs: /Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/.
+Outputs: $BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/full-character/elder-skin/.
 - soft.log: initial import rejected67 named targets (expected limit, not PASS).
 - soft-v2.log:48frames, side.log:144frames, no-shadow.log:1frame.
 - AA enabled1, passes2; shadow map4096; pipelineFailures0.

@@ -1,0 +1,43 @@
+    Ann    slot 2: result 1 at tick 10371, rollbacks 0 (max 0, resim 0), predicted 0, stalls 25969
+    Ben    slot 1: result 1 at tick 10371, rollbacks 0 (max 0, resim 0), predicted 0, stalls 15264
+    replay 20261212-105859-room1.rpl: 10371 ticks, 251 commands, 518/518 checkpoints ok
+[ OK ] net_matchmaking_lockstep_reconnect_skirmish
+[ OK ] lockstep_refuses_the_float_numeric_mode
+[ OK ] lockstep_project_setting_requires_explicit_deterministic_mode
+
+26 checks, 0 failed
+[ OK ] replay_v2_records_numeric_mode_and_build
+
+18 checks, 0 failed
+[ OK ] net_desync_is_detected
+[ OK ] desync_sections_keep_the_checksum_and_name_the_diverged_entity
+
+24 checks, 0 failed
+    [Bob] error: net.error.data_mismatch
+    [Alice] error: net.error.not_ready
+    Alice  slot 1: result 2 at tick 1741, rollbacks 51 (max 2, resim 58), predicted 1504, stalls 0
+    Bob    slot 2: result 2 at tick 1741, rollbacks 28 (max 2, resim 34), predicted 1675, stalls 0
+    Watcher slot 0: result 2 at tick 1741, rollbacks 0 (max 0, resim 0), predicted 0, stalls 0
+    replay 20261212-105902-room1.rpl: 1741 ticks, 113 commands, 87/87 checkpoints ok
+    Alice client recording: 1740 ticks, 113 commands, 87 checkpoints, 11 keyframes (every 160)
+    Bob client recording: 1740 ticks, 113 commands, 87 checkpoints, 11 keyframes (every 160)
+[ OK ] net_room_match_with_rollback_and_spectator
+
+18 checks, 0 failed
+    Ann    slot 2: result 1 at tick 9701, rollbacks 0 (max 0, resim 0), predicted 0, stalls 24480
+    Ben    slot 1: result 1 at tick 9701, rollbacks 0 (max 0, resim 0), predicted 0, stalls 14327
+    replay 20261212-105908-room1.rpl: 9701 ticks, 238 commands, 485/485 checkpoints ok
+[ OK ] net_matchmaking_lockstep_reconnect_skirmish
+
+8 checks, 0 failed
+[ OK ] net_server_verdict_matches_offline_on_a_tile_map
+
+2 checks, 0 failed
+  snapshot maps/valley.json: 0.022 ms, 543 entities
+  snapshot maps/duel.json: 0.009 ms, 94 entities
+[ OK ] snapshot_restore_resimulates_identically
+
+12 checks, 0 failed
+
+0 checks, 0 failed
+PASS RollbackSession deep-vs-incremental COW parity including late confirmations

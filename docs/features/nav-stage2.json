@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "id": "nav-stage2",
+  "owner": "ecs",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/nav-stage2.md",
+    "docs/devlog/entries/2026-12-10-navigation-nav-circles.json",
+    "docs/devlog/entries/2026-12-10-navigation-nav-composite.json",
+    "docs/devlog/entries/2026-12-10-navigation-nav-corridor.json",
+    "docs/devlog/entries/2026-12-10-navigation-nav-generation.json",
+    "docs/devlog/entries/2026-12-10-navigation-nav-grid-move.json",
+    "docs/devlog/entries/2026-12-10-navigation-nav-groups.json",
+    "docs/devlog/entries/2026-12-10-navigation-nav-offmesh-links.json",
+    "docs/devlog/entries/2026-12-10-navigation-nav-scheduler.json",
+    "docs/devlog/systems.json",
+    "docs/features/nav-stage2.json",
+    "docs/game-format.md",
+    "docs/mechanics-packages.md",
+    "docs/nav.md",
+    "docs/ru/game-format.md",
+    "engine/game/FlowField.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameData.cpp",
+    "engine/game/GameData.h",
+    "engine/game/MapGrid.cpp",
+    "engine/game/MapGrid.h",
+    "engine/game/MapHpa.cpp",
+    "engine/game/MapHpaSphere.cpp",
+    "engine/game/MechGroups.cpp",
+    "engine/nav/BidirectionalSearch.h",
+    "engine/nav/CellClusterHpa.h",
+    "engine/nav/CellFlowField.h",
+    "engine/nav/CellGridSearch.h",
+    "engine/nav/CellHpa.h",
+    "engine/nav/CircleNavigation.h",
+    "engine/nav/CompositePlanner.h",
+    "engine/nav/CompositeRegions.h",
+    "engine/nav/Flocking.h",
+    "engine/nav/Formations.h",
+    "engine/nav/GpuCellSearch.h",
+    "engine/nav/GpuCircleNavigation.h",
+    "engine/nav/GpuGridNavigation.h",
+    "engine/nav/GpuGridPathQueries.h",
+    "engine/nav/GpuNavCorridor.h",
+    "engine/nav/GpuNavGeneration.h",
+    "engine/nav/GpuNavGroups.h",
+    "engine/nav/GpuVolumeNavigation.h",
+    "engine/nav/GridAnyAngle.h",
+    "engine/nav/GridJumpPoint.h",
+    "engine/nav/GridLinks.h",
+    "engine/nav/GridPathfinding.h",
+    "engine/nav/IncrementalPath.h",
+    "engine/nav/MultiAgentPaths.h",
+    "engine/nav/NavMesh.h",
+    "engine/nav/NavMeshGeneration.h",
+    "engine/nav/OffMeshLinks.h",
+    "engine/nav/PathCorridor.h",
+    "engine/nav/PathRequestQueue.h",
+    "engine/nav/PathScheduler.h",
+    "engine/nav/Steering.h",
+    "engine/nav/VolumeNavigation.h",
+    "libraries/include/aiverselib/bots/NavLinks.h",
+    "libraries/include/aiverselib/bots/VolumeNav.h",
+    "skills/ai/aiverse-nav-links/SKILL.md",
+    "skills/ai/aiverse-volume-nav/SKILL.md",
+    "skills/catalog.json",
+    "skills/core/aiverse-nav/SKILL.md",
+    "tests/UnitTests.h",
+    "tests/libraries/nav_circles.cpp",
+    "tests/libraries/nav_composite.cpp",
+    "tests/libraries/nav_corridor.cpp",
+    "tests/libraries/nav_generation.cpp",
+    "tests/libraries/nav_generation_scenes.h",
+    "tests/libraries/nav_groups.cpp",
+    "tests/libraries/nav_links.cpp",
+    "tests/libraries/nav_links_legacy.h",
+    "tests/libraries/nav_scheduler.cpp",
+    "tests/libraries/nav_volume.cpp",
+    "tests/render/nav_gpu_circles_fixture.h",
+    "tests/render/nav_gpu_composite_fixture.h",
+    "tests/render/nav_gpu_corridor_fixture.h",
+    "tests/render/nav_gpu_fixture.h",
+    "tests/render/nav_gpu_generation_fixture.h",
+    "tests/render/nav_gpu_groups_fixture.h",
+    "tests/render/nav_gpu_links_fixture.h",
+    "tests/render/nav_gpu_scheduler_fixture.h",
+    "tests/render/nav_gpu_cells_fixture.h",
+    "tests/render/nav_gpu_volume_fixture.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage 2a: off-mesh links in every NAV search, nav-links planner moved into NAV. Stage 2b: navigation-mesh generation from triangles (raster, filters, erosion, regions, contours) with tiled rebuild and a GPU twin. Stage 2c: path corridor following with links, steering, smoothing, GPU twins. Circles algorithm: shortest paths among circular obstacles (tangent graph) with links and a GPU twin of the graph tables. Composite planner (an algorithm per map region, stitched by transitions and links); the map grid's hybrid mode runs on it as \"composite\". Later stages (crowds, scheduler) extend this manifest.",
+      "evidence": [
+        "engine/nav/GridLinks.h",
+        "engine/nav/OffMeshLinks.h",
+        "engine/nav/NavMeshGeneration.h",
+        "engine/nav/CircleNavigation.h",
+        "engine/nav/CompositePlanner.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Engine layer in engine/nav on SPATIUM; the nav-links library header forwards to the moved code. Layer check OK.",
+      "evidence": [
+        "docs/agent-handoffs/nav-stage2.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::nav headers; optional const GridLinks* parameters keep every old call and result unchanged.",
+      "evidence": [
+        "docs/nav.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-nav and aiverse-nav-links updated.",
+      "evidence": [
+        "skills/core/aiverse-nav/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Engine algorithms; no editor operation.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Stateless searches; LinkTraversal keeps its record kind 201 (moved verbatim). Results without links unchanged.",
+      "evidence": [
+        "tests/libraries/nav_links.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph editor.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No timing claims.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 GCC, lavapipe and llvmpipe verified; Metal, Mac gate and Android pending (Mac thread).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/nav-stage2.md"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Game searches covered by aiverse_tests golden.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Tests show the API; no sample game change.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux evidence in the handoff; Metal and Mac gate pending.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/nav-stage2.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/nav.md (pathfinding and navmesh pages folded in), devlog entry and roadmap.",
+      "evidence": [
+        "docs/nav.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-nav",
+      "aiverse-nav-links"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

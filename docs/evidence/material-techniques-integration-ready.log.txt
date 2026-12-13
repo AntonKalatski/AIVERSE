@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
-Test project /Volumes/KINGSTON/AIVERSE-builds/material-techniques-20261125
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
+Test project $BUILD_VOLUME/AIVERSE-builds/material-techniques-20261125
     Start  30: model_batching_policy
 1/2 Test  #30: model_batching_policy ............   Passed    1.72 sec
     Start 336: material_technique_frame

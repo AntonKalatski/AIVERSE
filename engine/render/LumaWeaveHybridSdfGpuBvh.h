@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridSdfBvh.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) SdfGpuBvhParams {
@@ -56,19 +57,19 @@ layout(std140,binding=8) uniform Params{vec4 originVoxel;uvec4 counts;uvec4 limi
 )S")+sdfGenerateMath+sdfBvhMath+"\nvoid main(){uint i=gl_GlobalInvocationID.x;\n"+sdfBvhBody+"}";
 }
 inline std::string sdfBvhGenerateMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define FLOATBITS(x) as_type<float>(x)
 struct Triangle{float4 a,b,c;};
 struct Node{float4 lo,hi;uint4 links;};
 struct Params{float4 originVoxel;uint4 counts,limits;};
-)S")+sdfGenerateMath+sdfBvhMath+R"S(
+)S"))+sdfGenerateMath+sdfBvhMath+AIVERSE_MSL_SOURCE(R"S(
 kernel void generateSdfBvh(const device Triangle* triangles [[buffer(0)]],
  device float* outputValues [[buffer(1)]],const device Node* nodes [[buffer(2)]],
  constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  float4 originVoxel=u.originVoxel;uint4 counts=u.counts,limits=u.limits;
-)S"+sdfBvhBody+"}";
+)S")+sdfBvhBody+"}";
 }
 // Negative output is unknown, never a signed interior distance.
 // Host validates buffer extents and supplies arithmetic error bounds.

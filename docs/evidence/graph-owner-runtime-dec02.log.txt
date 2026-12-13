@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
-Test project /Volumes/KINGSTON/AIVERSE-builds/macro-feature-publication-cpu
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
+Test project $BUILD_VOLUME/AIVERSE-builds/macro-feature-publication-cpu
     Start 569: texture_graph_metal_gpu
 1/2 Test #569: texture_graph_metal_gpu ..........   Passed   11.09 sec
     Start 570: texture_graph_metal_offscreen

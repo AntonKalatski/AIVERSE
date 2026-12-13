@@ -139,10 +139,10 @@ TEST(city_tiles_follow_the_tileset_bases_and_the_simulation_starts) {
     // the generated map is an ordinary map: the simulation loads it, the hero is adopted, cars are vehicles
     map.erase("tiles");
     auto sim = makeSimJson(kCityRules, map.dump(0), 5);
-    CHECK(mod(*sim).topDown()->heroOf(*sim, 1).valid());
+    CHECK(mod(*sim).directControl()->heroOf(*sim, 1).valid());
     CHECK(mod(*sim).driving()->active() && !vehicles::vehicleEntities(sim->world()).empty());
     run(*sim, 2.0);   // the match runs on it
-    CHECK(sim->world().alive(mod(*sim).topDown()->heroOf(*sim, 1)));
+    CHECK(sim->world().alive(mod(*sim).directControl()->heroOf(*sim, 1)));
     // a rules set without buildings still gives streets, with a warning
     Json bare = Json::parse(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})");
     game::Rules rules = game::loadRules(bare);
@@ -250,7 +250,7 @@ TEST(city_organic_layout_has_curved_streets_suburbs_and_hills) {
     // an ordinary map: the simulation starts on it
     map.erase("tiles");
     auto sim = makeSimJson(kCityRules, map.dump(0), 5);
-    CHECK(mod(*sim).topDown()->heroOf(*sim, 1).valid());
+    CHECK(mod(*sim).directControl()->heroOf(*sim, 1).valid());
     run(*sim, 1.0);
     // too small for the organic layout
     game::Rules r2 = game::loadRules(rj);

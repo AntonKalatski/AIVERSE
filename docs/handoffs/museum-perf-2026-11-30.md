@@ -1,7 +1,7 @@
 # Museum walk performance and startup (branch museum/perf, 2026-11-30)
 
 Owner: perf agent. Base: origin/museum/integration fd99be810 + origin/museum/shine, then origin/museum/splash
-(loading screen) and origin/main aace64723 merged in. Mac build/run queue (KINGSTON), Apple M3 Ultra, Metal, 1920x1080.
+(loading screen) and origin/main aace64723 merged in. Mac build/run queue (BUILD_VOLUME), Apple M3 Ultra, Metal, 1920x1080.
 
 ## Stage 1 — instrumentation, Luma CPU/GPU serialisation, startup breakdown
 
@@ -34,7 +34,7 @@ Owner: perf agent. Base: origin/museum/integration fd99be810 + origin/museum/shi
   **Serialization fails on the queue Mac** (`Failed to generate machO ... cannot write ... MTLCompilerService`),
   so it currently gives nothing; kept (harmless) while the package-time path below is verified.
 
-### Evidence (Mac queue job perf-2, tested SHA 1208e3fd6, logs /Volumes/KINGSTON/aiverse-buildq/out/perf)
+### Evidence (Mac queue job perf-2, tested SHA 1208e3fd6, logs $BUILD_VOLUME/aiverse-buildq/out/perf)
 Walk autopilot, sweep 3, 5743 frames, no GPU timeline:
 
 | run | p50 | p95 | p99 | max | scene.submit mean | movingLights mean |

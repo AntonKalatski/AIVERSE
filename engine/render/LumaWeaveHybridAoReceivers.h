@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridEvidenceConvert.h"
 #include "LumaWeaveHybridAoComputeBackend.h"
 #include "HybridAoReceiverRegion.h"
@@ -48,7 +49,7 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoReceiverBody+"}";
 }
 inline std::string hybridAoReceiverMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -60,7 +61,7 @@ struct Params{float4x4 inverseViewProjection;uint4 dimensions;float4 settings;ui
 #define SURFACE(p) surfaceTex.read(p)
 kernel void cs_main(depth2d<float> depthTex [[texture(0)]],texture2d<float> surfaceTex [[texture(1)]],device Receiver* outputs [[buffer(0)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  auto inverseViewProjection=u.inverseViewProjection;uint4 dimensions=u.dimensions,flags=u.flags;float4 settings=u.settings,receiverBounds=u.receiverBounds,receiverYBounds=u.receiverYBounds;
-)S")+hybridAoReceiverBody+"}";
+)S"))+hybridAoReceiverBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoReceivers(gfx::Device& dev){
  if(!hybridAoComputeBackend(dev,1,2))return {};

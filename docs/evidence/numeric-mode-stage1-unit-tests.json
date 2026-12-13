@@ -1,0 +1,11 @@
+{
+  "sha": "eb811853422658376675eb4baf20f4b6feb2a6b4",
+  "argv": [
+    "bash",
+    "-c",
+    "set -o pipefail; \"$BUILD_ROOT\"/aiverse_tests | grep -E \"determinism|checks,\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/numeric-mode-stage1-unit-tests.log.txt",
+  "sha256": "35598ebe885cf46057dcc853cfd316ad574958ebf6d03037d65334bc443bf1b4"
+}

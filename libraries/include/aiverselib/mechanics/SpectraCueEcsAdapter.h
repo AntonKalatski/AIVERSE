@@ -1,5 +1,5 @@
 // SpectraFX: optional read-only ECS adapter for CueScheduler.
-// Native games of any genre provide one render-pose resolver. Gameplay ECS
+// Native games of any game provide one render-pose resolver. Gameplay ECS
 // never stores particle handles; all mutable VFX state stays in presentation.
 #pragma once
 #include "engine/mechanics/Namespace.h"

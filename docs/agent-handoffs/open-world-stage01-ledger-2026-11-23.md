@@ -43,7 +43,7 @@ Coverage written: invalid/duplicate ID; atomic grouped transfers with reversed i
 
 **Actually executed:** Linux clang++ C++20 `-Wall -Wextra -Werror -pedantic` stand-alone smoke using a separately transcribed ledger and minimal stand-ins for `Archive` and `Cell` declarations, without full engine checkout. Result: `PASS standalone W1 C++ ownership/transfer/archive/tombstone smoke`. This validates core algorithms and syntax under those stand-ins only; it is **not** a build or run of the checked-in test target or actual engine native ECS.
 
-**Not executed:** CMake configure/build of full AIVERSE; actual `region_entity_ledger_test` CTest; Mac `./run-tests.sh --quick`; capture; 100-boundary ECS live world; collision/navmesh and dynamic component streaming; full merged-tree integration; performance measurements. No Mac or user KINGSTON volume in current runtime (checked: `/Volumes/KINGSTON` unavailable). Do not report these as passed.
+**Not executed:** CMake configure/build of full AIVERSE; actual `region_entity_ledger_test` CTest; Mac `./run-tests.sh --quick`; capture; 100-boundary ECS live world; collision/navmesh and dynamic component streaming; full merged-tree integration; performance measurements. No Mac or user BUILD_VOLUME volume in current runtime (checked: `$BUILD_VOLUME` unavailable). Do not report these as passed.
 
 **Source verified:** After commits, fetched the branch's CMake registration, header, test source, world roadmap status and large-world docs through GitHub. Both files and CTest registration exist on the draft branch. This is source presence, not native build acceptance.
 
@@ -59,7 +59,7 @@ Coverage written: invalid/duplicate ID; atomic grouped transfers with reversed i
 
 ## W1 still missing — next stage 02
 
-1. **Mac acceptance gate first:** on a *current, merged* AIVERSE worktree run CMake target and CTest plus quick full tests on `/Volumes/KINGSTON/AIVERSE-builds/<branch>`. Fix actual compile issues, log SHA, failure owner and counts in a new handoff.
+1. **Mac acceptance gate first:** on a *current, merged* AIVERSE worktree run CMake target and CTest plus quick full tests on `$BUILD_VOLUME/AIVERSE-builds/<branch>`. Fix actual compile issues, log SHA, failure owner and counts in a new handoff.
 2. Add an ECS `RegionStableIdentity` component (persisted) and a generic adapter mapping the stable ID to a live `Entity`. Route actual Transform-based movement through this ledger; do not create a parallel host.
 3. Develop authoritative hot/cold region lifecycle: activate/evict component payloads transactionally, preserve long-range world state and restart determinism, and never despawn entities because render LOD changed.
 4. Add collision/navmesh loading fences, bounded source-of-truth region save journals and atomic group release for occupied cars. Integrate with `readyToStep`, which must refuse a step without consuming RNG/commands.

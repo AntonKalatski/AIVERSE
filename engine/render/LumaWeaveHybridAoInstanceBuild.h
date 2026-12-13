@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveHybridAoInstanceAbi.h"
 #include "LumaWeaveHybridAoRegionalArena.h"
 
@@ -54,17 +55,17 @@ void main(){uint i=gl_GlobalInvocationID.x;
 )S"+hybridAoGpuInstanceBody+"}";
 }
 inline std::string hybridAoGpuInstanceMsl(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
 #define vec4 float4
 #define uvec4 uint4
 #define ROWS(i) p.rows[i]
-)S")+hybridAoGpuInstanceTypes+R"S(
+)S"))+hybridAoGpuInstanceTypes+AIVERSE_MSL_SOURCE(R"S(
 struct Params{uint4 counts;BuildRow rows[16];};
 kernel void cs_main(device Node* nodes [[buffer(0)]],device Instance* instances [[buffer(1)]],
  constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){uint4 counts=p.counts;
-)S"+hybridAoGpuInstanceBody+"}";
+)S")+hybridAoGpuInstanceBody+"}";
 }
 inline gfx::ComputeHandle createHybridAoGpuInstanceLeaves(gfx::Device& d){
  const auto g=hybridAoGpuInstanceGlsl(),m=hybridAoGpuInstanceMsl();

@@ -1,5 +1,5 @@
-# VIVID is a pure C++20 presentation module, independent of any genre and RHI.
-# Later render/DNA adapters link to it, not the other way round.
+# VIVID core is a pure C++20 presentation module, independent of any game and RHI.
+# Higher layers (asset, runtime, authoring) link to it, not the other way round.
 add_library(aiverse_vivid STATIC Face.cpp SparseMorph.cpp FaceShapeBinding.cpp)
 add_library(AIVERSE::vivid ALIAS aiverse_vivid)
 target_include_directories(aiverse_vivid PUBLIC ${PROJECT_SOURCE_DIR})
@@ -26,14 +26,25 @@ add_library(AIVERSE::vivid_actor ALIAS aiverse_vivid_actor)
 target_link_libraries(aiverse_vivid_actor PUBLIC aiverse_vivid_mesh)
 target_compile_features(aiverse_vivid_actor PUBLIC cxx_std_20)
 
-# Versioned human DNA/appearance/rig/groom authoring, independent of
-# gameplay ECS and with the same runtime native C++20 asset contract.
+# Asset layer: the versioned human data contract (DNA, rig, materials, groom,
+# face shape) that runtime presentation and authoring both read. No GPU actor,
+# no Creator, no import; independent of gameplay ECS.
+add_library(aiverse_vivid_asset STATIC
+    HumanDNA.cpp HumanRig.cpp HumanMaterials.cpp HumanGroom.cpp HumanFaceShape.cpp)
+add_library(AIVERSE::vivid_asset ALIAS aiverse_vivid_asset)
+target_include_directories(aiverse_vivid_asset PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(aiverse_vivid_asset PUBLIC aiverse_vivid aiverse_models aiverse_shader_graph)
+target_compile_features(aiverse_vivid_asset PUBLIC cxx_std_20)
+
+# Authoring layer: procedural preview figure, Creator session, import,
+# wardrobe assembly, LOD build and the MetaHuman adapter. Studio and the MCP
+# human_* operations use it; game runtime does not need it.
 add_library(aiverse_vivid_human STATIC
-    HumanDNA.cpp HumanRig.cpp HumanMaterials.cpp HumanGroom.cpp
-    HumanPreview.cpp HumanCreatorSession.cpp HumanImport.cpp HumanWardrobe.cpp HumanFaceShape.cpp HumanLod.cpp MetaHumanAdapter.cpp)
+    HumanPreview.cpp HumanCreatorSession.cpp HumanImport.cpp HumanWardrobe.cpp HumanLod.cpp MetaHumanAdapter.cpp)
 add_library(AIVERSE::vivid_human ALIAS aiverse_vivid_human)
+add_library(AIVERSE::vivid_authoring ALIAS aiverse_vivid_human)
 target_include_directories(aiverse_vivid_human PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(aiverse_vivid_human PUBLIC aiverse_vivid aiverse_models aiverse_shader_graph)
+target_link_libraries(aiverse_vivid_human PUBLIC aiverse_vivid_asset aiverse_models aiverse_shader_graph)
 target_compile_features(aiverse_vivid_human PUBLIC cxx_std_20)
 
 # Legacy render::Pose adapter; core remains usable without aiverse_models.
@@ -48,6 +59,17 @@ add_library(aiverse_vivid_motionweave STATIC MotionWeaveBridge.cpp)
 add_library(AIVERSE::vivid_motionweave ALIAS aiverse_vivid_motionweave)
 target_link_libraries(aiverse_vivid_motionweave PUBLIC aiverse_vivid_render aiverse_motionweave_core)   # engine target: MotionWeave core only
 target_compile_features(aiverse_vivid_motionweave PUBLIC cxx_std_20)
+
+# Layer entry points (docs/vivid.md § Layers; files per layer in tools/layers/subsystems.json):
+#   core      AIVERSE::vivid_core      Face channels, sparse morphs, shape binding: no engine include
+#   asset     AIVERSE::vivid_asset     versioned human data contract
+#   runtime   AIVERSE::vivid_runtime   GPU/CPU actor streams, morph binding, MotionWeave bridge
+#   authoring AIVERSE::vivid_authoring Creator, preview, import, wardrobe, LOD, sculpt (= aiverse_vivid_human)
+# Lower layers never include higher ones; tools/layers/check_layers.py enforces it.
+add_library(AIVERSE::vivid_core ALIAS aiverse_vivid)
+add_library(aiverse_vivid_runtime INTERFACE)
+add_library(AIVERSE::vivid_runtime ALIAS aiverse_vivid_runtime)
+target_link_libraries(aiverse_vivid_runtime INTERFACE aiverse_vivid_actor aiverse_vivid_motionweave aiverse_vivid_asset)
 
 
 option(AIVERSE_VIVID_SCULPT_BENCH
@@ -203,7 +225,7 @@ if(AIVERSE_BUILD_TESTS)
         COMMAND aiverse_vivid_human_retirement_tests)
 
     # Headless token/failure/idle actor GPU retirement test. Uses the same
-    # genre-neutral AsyncResourceRetirementQueue as the renderer.
+    # game-independent AsyncResourceRetirementQueue as the renderer.
     # GLES3/WebGL2 CPU fallback: no compute shader or frame serial required.
     add_executable(aiverse_vivid_cpu_actor_tests
         ${PROJECT_SOURCE_DIR}/tests/vivid/cpu_actor.cpp)

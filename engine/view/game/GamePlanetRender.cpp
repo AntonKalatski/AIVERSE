@@ -1,5 +1,6 @@
 // Planet renderer (see GamePlanetRender.h).
 #include "GamePlanetRender.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/world/PlanetSnowFineMeshSet.h"
 #include "engine/render/MacroSnowDepthCoating.h"
 #include "engine/view/Frustum.h"
@@ -17,7 +18,7 @@
 #include <cstring>
 #include "../../platform/Platform.h"
 #include "../../game/MapGrid.h"
-#include "../../game/Sphere.h"
+#include "engine/spatial/CubeSphere.h"
 #include "GamePlanetShaders.h"
 #include "engine/render/BakedLighting.h"
 #include "engine/render/LightmapUv.h"
@@ -384,7 +385,7 @@ bool PlanetRenderer::bindFineSnowMesh(std::shared_ptr<const terraweave::PlanetSn
             const auto chartKey=[&](int face,const tw::PlanetSnowRegionVertex& v){
                 const int64_t extent=int64_t(n)*tw::planetSnowMeshOne;
                 const int64_t a=2*int64_t(v.aRaw)-extent,bb=2*int64_t(v.bRaw)-extent;
-                const auto& f=kSphereFaces[face];
+                const auto& f=spatial::kSphereFaces[face];
                 return tw::PlanetSnowPoint{f.n.x*extent+f.u.x*a+f.v.x*bb,
                     f.n.y*extent+f.u.y*a+f.v.y*bb,f.n.z*extent+f.u.z*a+f.v.z*bb};
             };
@@ -723,7 +724,7 @@ void PlanetRenderer::updateHeights(int body, const std::vector<int16_t>& corners
     b.editedSinceLoad=true;
     pb.corners = corners;
     // seams: a changed corner on a face edge changes its duplicates on the neighbour faces too
-    CubeSphere cs(N);
+    spatial::CubeSphere cs(N);
     PlanetSurface::Rect grown[6];
     for (int f = 0; f < 6; ++f) grown[f] = rect[f];
     for (int f = 0; f < 6; ++f) {
@@ -823,8 +824,7 @@ void PlanetRenderer::setupDetail(const PlanetBody& pb, Body& b) {
     p.k = k;
     p.roughness = pb.roughness >= 0 ? pb.roughness : look_.roughness * 1.5f;
     p.craters = pb.craters >= 0 ? pb.craters : pb.kind == PlanetBody::Kind::Moon ? 0.6f : 0.0f;
-    uint32_t h = 2166136261u;
-    for (char ch : pb.id) h = (h ^ uint8_t(ch)) * 16777619u;
+    const uint32_t h = fnv1a32(pb.id);
     p.seed = h | 1u;
     const auto t0 = std::chrono::steady_clock::now();
     b.surf->initDetail(pb, p);

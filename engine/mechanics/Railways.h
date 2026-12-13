@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
-// railways: trains on a track graph with block signalling (OpenTTD / Factorio style).
+// railways: trains on a track graph with block signalling.
 // Track segments have a length, a block id and optional station; a block holds at most one train. Trains follow a
 // looping route of segments, accelerate and brake with fixed rates, reserve the next block before entering it (path
 // signals: a train waits at the signal when the block is reserved), stop at stations on their route for a dwell time

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../gfx/Gfx.h"
 #include <string>
 namespace aiverse::render::hybrid {
@@ -52,7 +53,7 @@ void main(){ivec2 p=ivec2(gl_GlobalInvocationID.xy);
 )S";
 }
 inline std::string upsampleMetal(){
- return std::string(R"S(#include <metal_stdlib>
+ return std::string(AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec2 float2
 #define vec3 float3
@@ -65,7 +66,7 @@ struct Params{uint4 extent;float4 params;};
 struct Reconstruction{
  texture2d<float,access::read> low,depth,surface;
  uint4 extent;float4 params;
-)S")+upsampleBody+R"S(
+)S"))+upsampleBody+AIVERSE_MSL_SOURCE(R"S(
 };
 kernel void upsampleMain(texture2d<float,access::write> dst [[texture(0)]],
  texture2d<float,access::read> low [[texture(4)]],
@@ -76,7 +77,7 @@ kernel void upsampleMain(texture2d<float,access::write> dst [[texture(0)]],
  Reconstruction r{low,depth,surface,u.extent,u.params};
  dst.write(r.reconstruct(int2(p)),p);
 }
-)S";
+)S");
 }
 inline gfx::ComputeHandle createUpsamplePipeline(gfx::Device& dev){
  if(!dev.supportsCompute()||!dev.gpuHealthy())return {};

@@ -3,14 +3,14 @@
 // VehicleDrive component; whoever drives carries VehicleOccupant. This file is only what the grid map knows:
 // unit types <-> vehicle types, cells <-> metres, the sweep of the body (three circles along the car) over the map
 // grid, the units and the static colliders, decks (bridges / tunnels: map "decks" and spline-road spans), the hero's
-// sticky top-down input as the driver's controls, kCmdTopDownEnter wiring, damage through the RTS combat code, and the
+// sticky top-down input as the driver's controls, kCmdDirectControlEnter wiring, damage through the unit combat code, and the
 // race seats (engine/vehicles/VehicleRace.h runs the race).
 //
-// kCmdTopDownEnter toggles: on foot the hero gets into the nearest free vehicle in range, in a car it gets out (slow
+// kCmdDirectControlEnter toggles: on foot the hero gets into the nearest free vehicle in range, in a car it gets out (slow
 // enough, next to a door, on a passable spot). While driving the hero is off the map (kUnitInCargo) and follows the
-// car; the hero's kCmdTopDown input steers it ("tank" / "stick", mechanics/VehicleDrive.h), the fire bit is the handbrake.
+// car; the hero's kCmdDirectControl input steers it ("tank" / "stick", mechanics/VehicleDrive.h), the fire bit is the handbrake.
 //
-// State: VehicleDrive / VehicleOccupant components (saved with the RTS pools), the DrivingDecks and RaceState world
+// State: VehicleDrive / VehicleOccupant components (saved with the unit pools), the DrivingDecks and RaceState world
 // resources. Games without the block keep their checksums and save layout.
 #pragma once
 #include <cstdint>
@@ -58,8 +58,8 @@ public:
     void setup(Simulation& sim, GameHost& m, const Json& rulesJson);
     // map "decks" and the bridges / tunnels of its spline roads ("roadNetwork", rules "roadTypes"); throws readable errors
     void loadMap(Simulation& sim, const Json& map, const Json& roadTypes = Json());
-    bool command(Simulation& sim, const Command& cmd);   // true: kCmdTopDownEnter handled
-    void tick(Simulation& sim);                          // after the top-down heroes moved
+    bool command(Simulation& sim, const Command& cmd);   // true: kCmdDirectControlEnter handled
+    void tick(Simulation& sim);                          // after the directly controlled heroes moved
     void hash(Simulation& sim, Hasher& h) const;
     void io(Simulation& sim, Archive& a);
     const std::vector<DrivingDeck>* decks(Simulation& sim) const;                 // null without the block

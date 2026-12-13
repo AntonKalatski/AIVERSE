@@ -1,4 +1,4 @@
-// Boss encounters in the RTS simulation: rules "encounters" (docs/encounters.md, docs/game-format.md § Boss encounters).
+// Boss encounters in the unit simulation: rules "encounters" (docs/encounters.md, docs/game-format.md § Boss encounters).
 //
 // Glue between the `boss-encounters` library package (libraries/include/aiverselib/mechanics: Telegraphs, StatusEffects,
 // BossEncounter, BossSchedule, MobBehaviour) and real units: the library makes the decisions (which attack, which
@@ -8,14 +8,14 @@
 //    apply the game's own rules "statuses" (slow / root / stun / burn are ordinary statuses: mods, flags, tick damage).
 //  - bosses: unit types with phases (hp / time), patterns by range band, enrage, add waves. A boss unit of a monster
 //    player gets a brain; it walks to its target with ordinary move orders and stands still while an attack winds up.
-//  - mobs: wander / hunt / flee / return / swarm pressure per unit type; decisions become ordinary RTS orders (attack,
+//  - mobs: wander / hunt / flee / return / swarm pressure per unit type; decisions become ordinary unit orders (attack,
 //    attack-move along a shared flow field when far, move), so pathing, crowds and weapons are the engine's.
 //  - schedule: encounter windows that spawn a (personal) boss near each participant's hero, rotation, breathers.
 // Monster players are the map players with "monsters": true: the computer player leaves them alone (ComputerPlayer.cpp) and
 // this file drives their boss / mob units. Telegraph attacks themselves work for every unit.
 //
 // State: the EncounterStore world resource, present only in games with the block (rollback snapshots copy it, hashState
-// hashes it, RtsSave saves it), so other games keep their checksums and saves. Integer / Fixed maths only; every loop
+// hashes it, Save.cpp saves it), so other games keep their checksums and saves. Integer / Fixed maths only; every loop
 // runs in entity order or sorted vectors; randomness via sim.rng() in that order.
 #pragma once
 #include <cstdint>
@@ -55,6 +55,7 @@ struct EncBossDef {
     uint16_t type = 0;
     Fixed engage = Fixed::fromInt(12), lose = Fixed::fromInt(24), approach = Fixed::fromInt(2);
     std::vector<int16_t> immune;          // rules statuses this boss ignores from encounter attacks (sorted)
+    bool weaponDamage = true;             // phase / enrage "damage" also scales the boss's weapon hits (Stat::Damage)
 };
 struct EncMobDef {
     uint16_t type = 0;
@@ -77,6 +78,7 @@ struct EncounterRules {
     Fixed spawnMin = Fixed::fromInt(8), spawnMax = Fixed::fromInt(12);   // scheduled boss: ring around the participant
     std::vector<int16_t> bossOfType, mobOfType;   // per unit type: index into bosses / mobs or -1
     bool speedMods = false;                        // a phase / enrage changes speed (stat hook)
+    bool damageMods = false;                       // a phase / enrage changes weapon damage (stat hook)
     uint64_t preferAny = 0;                        // union of the mobs' preferTags (0: no mob prefers anything)
     int findAttack(const std::string& id) const { for (size_t i = 0; i < attacks.size(); ++i) if (attacks[i].id == id) return int(i); return -1; }
 };
@@ -137,6 +139,9 @@ public:
     // stat hook: phase / enrage speed multiplier of a boss (1 for everything else)
     bool hasSpeed() const { return R_.speedMods; }
     Fixed speedMul(Simulation& sim, Entity e) const;
+    // stat hook: phase / enrage damage multiplier on a boss's weapon hits (1 when the boss sets "weaponDamage": false)
+    bool hasDamage() const { return R_.damageMods; }
+    Fixed damageMul(Simulation& sim, Entity e) const;
     // GameHost::castAbility: a unit ability whose id an attack names starts that attack toward `point`
     void onAbility(Simulation& sim, Entity caster, int index, Entity target, Vec3 point);
     // starts attack `attack` of `caster` toward `aim` (Lua encounters.cast, abilities, bosses, mobs); false when invalid

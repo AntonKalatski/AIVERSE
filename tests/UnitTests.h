@@ -351,11 +351,11 @@ static inline void send(Simulation& sim, uint8_t player, Entity from, Entity to,
 }
 #define GEN_GOLD_NOISE 0xb63f6f508d85105full
 // SPATIUM stage 45 path search migration: recorded from the pre-migration searches.
-#define SPATIUM_PATH_GOLD_GRID 0x1acedd535831fff0ull
-#define SPATIUM_PATH_GOLD_NAV 0xacb06afcfe2de7b4ull
-#define SPATIUM_PATH_GOLD_HYBRID 0xece3d7ce5051b188ull
-#define SPATIUM_PATH_GOLD_SPHERE 0x0f30e8239d57de01ull
-#define SPATIUM_PATH_GOLD_PLANET_GEN 0x0915538c89aedf52ull
+#define NAV_PATH_GOLD_GRID 0x1acedd535831fff0ull
+#define NAV_PATH_GOLD_NAV 0xacb06afcfe2de7b4ull
+#define NAV_PATH_GOLD_HYBRID 0x068b95aaf7e0c9bcull   // 2026-12-10: "hybrid" runs on the NAV composite planner (was 0xece3d7ce5051b188)
+#define NAV_PATH_GOLD_SPHERE 0x0f30e8239d57de01ull
+#define NAV_PATH_GOLD_PLANET_GEN 0x0915538c89aedf52ull
 #define GEN_GOLD_CLASSIC 0xbca2c83d9c0791c8ull
 #define GEN_GOLD_CONTINENTS 0x169af2ca325ff112ull
 #define GEN_GOLD_ISLANDS 0x954d027fe4f6f9f7ull

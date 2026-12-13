@@ -1,7 +1,7 @@
 arm64 Android API 26 -DAIVERSE_WITH_VULKAN syntax OK
 arm64 Android API 26 -UAIVERSE_WITH_VULKAN syntax OK
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
-Test project /Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
+Test project $BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests
     Start  28: macro_material
 1/7 Test  #28: macro_material ...................   Passed    1.75 sec
     Start 229: geometry_clipmap
@@ -30,7 +30,7 @@ Total Test time (real) =  18.45 sec
   CMAKE_OSX_DEPLOYMENT_TARGET="15.0"
 -- Generating done (0.4s)
 iOS 15 Xcode deployment target verified
-    Проект: /Volumes/KINGSTON/AIVERSE-builds/aiv292/verify-3/android/Iron_and_Gold  (можно открыть в Android Studio)
+    Проект: $BUILD_VOLUME/AIVERSE-builds/aiv292/verify-3/android/Iron_and_Gold  (можно открыть в Android Studio)
 
 Сборка завершена.
 Android explicit compile pool and link limit verified

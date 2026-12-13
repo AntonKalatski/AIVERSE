@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/integration-verify-debug
-Test project /Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/integration-verify-debug
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/integration-verify-debug
+Test project $BUILD_VOLUME/AIVERSE-builds/studio-only-editor/integration-verify-debug
     Start 555: studio_image_codecs
 1/7 Test #555: studio_image_codecs ..............   Passed    0.31 sec
     Start 563: studio_human_creator

@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "pack-untrusted-sizes",
+  "owner": "build",
+  "changed_paths": [
+    "engine/pack/Pack.cpp",
+    "tests/tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Pack::open checks the raw sizes a .rpak declares for its zstd TOC and for each zstd entry against what the stored zstd bytes can decode to (at most ZSTD_BLOCKSIZE_MAX bytes per block of at least 3 bytes) before anything is allocated. A 400-byte pack could make Pack::open allocate 1.5 GiB for the TOC and Pack::read allocate up to 1 TiB for an entry (std::bad_alloc escaped the bool-returning read). Such packs now fail with \"corrupt TOC size\" or \"corrupt entry size\".",
+      "evidence": [
+        "docs/agent-handoffs/pack-untrusted-sizes-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The check stays in engine/pack/Pack.cpp, the one reader of .rpak headers and TOCs; no new type or API.",
+      "evidence": [
+        "docs/agent-handoffs/pack-untrusted-sizes-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change; Pack::open and Pack::read keep their signatures and error reporting.",
+      "evidence": [
+        "docs/agent-handoffs/pack-untrusted-sizes-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "The .rpak format is unchanged; packs written by PackWriter open as before.",
+      "evidence": [
+        "docs/agent-handoffs/pack-untrusted-sizes-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured; a few integer comparisons per pack open.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC Debug and fork CI linux-gcc, linux-clang and linux-clang ASan+UBSan: see the handoff. Not run: macOS, Android, web.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/pack-untrusted-sizes-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_tests pack_rejects_sizes_its_data_cannot_hold: forged TOC and entry raw sizes fail open with the size error; 16 MiB of zeros (near zstd's best ratio) still opens and reads. Fails without the fix. Evidence is in the handoff; no test report file is recorded.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, test evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/pack-untrusted-sizes-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment at the check states why it is needed.",
+      "evidence": [
+        "docs/agent-handoffs/pack-untrusted-sizes-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

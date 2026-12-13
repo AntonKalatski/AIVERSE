@@ -1,5 +1,5 @@
 // PHYSIS Stage 4: optional deterministic wildfire / shallow flood / quake layer.
-// Generic spatial ECS state. No genre, renderer, or platform dependencies.
+// Generic spatial ECS state. No game, renderer, or platform dependencies.
 #pragma once
 #include "PhysisEnvironment.h"
 #include <array>

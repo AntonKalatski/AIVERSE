@@ -1,6 +1,6 @@
 # PHYSIS next steps — CI, automatic integration, parallel update, streaming (2026-11-22)
 
-**Branch:** `agent-physis-next` (worktree `/Volumes/KINGSTON/AIVERSE-builds/worktrees/agent-physis-next`),
+**Branch:** `agent-physis-next` (worktree `$BUILD_VOLUME/AIVERSE-builds/worktrees/agent-physis-next`),
 based on `origin/main` 319807ffd, merged `origin/main` once (f4292033e). Not merged into main.
 
 ## Commits
@@ -15,14 +15,14 @@ based on `origin/main` 319807ffd, merged `origin/main` once (f4292033e). Not mer
 
 ## Results actually run
 
-- **macOS (user's Mac, AppleClang 17, Release, Ninja, build dir `/Volumes/KINGSTON/AIVERSE-builds/physis-next/mac`)**:
+- **macOS (user's Mac, AppleClang 17, Release, Ninja, build dir `$BUILD_VOLUME/AIVERSE-builds/physis-next/mac`)**:
   `aiverse_physis_tests` builds; `ctest -R ^physis_` **39/39 PASS** (incl. editor/MCP tests);
   `aiverse_client`, `aiverse_headless` build.
   - Parallel bench 1024×768, storms+disasters, 10 ticks, 3 runs (load ≈24 from other builds):
     1 lane 161.6–162.5 ms/tick; ×1.92–1.95 (2), ×3.69–3.73 (4), ×5.33–5.40 (6), ×6.62–7.00 (8).
   - Streaming bench 1024×1024, 2 % of cells active, 2 runs: full serial 116–117 ms/tick,
     streamed serial 32 ms (×3.6 — remaining O(cells) scans dominate), streamed + auto lanes 6.3 ms (×18.4–18.6).
-  - Headless, copy of `templates/skirmish` with a `physis` block (`/Volumes/KINGSTON/AIVERSE-builds/physis-next/proj`):
+  - Headless, copy of `templates/skirmish` with a `physis` block (`$BUILD_VOLUME/AIVERSE-builds/physis-next/proj`):
     match finishes (winner Blue, checksum 00e9d5adbe5f512c). The match differs from the template without the block
     (more entities change entity indices → different but deterministic AI play). Original template still finishes.
   - Client `AiverseGame --map 0 --spectate`, 300 frames, `AIVERSE_PHYSIS_DEBUG=1`: "[physis] nature presentation on",

@@ -41,7 +41,7 @@ bool applyGenerate(Json& map, const game::Rules& rules, const Json& rulesJson, u
 // of game.json terrain.layers as generate.layerIds. `read` reads content-relative files.
 bool prepareGenerate(Json& map, const std::function<bool(const std::string&, std::string&)>& read, std::string* err);
 
-// Presets: built-in + rules "mapgen.presets". Each entry: {"id", "title", "genre", "params": {...}}.
+// Presets: built-in + rules "mapgen.presets". Each entry: {"id", "title", "hint", "params": {...}}.
 Json presetList(const Json& rulesJson);
 bool presetParams(const std::string& id, const Json& rulesJson, Json& out, std::string* err);
 

@@ -21,17 +21,17 @@ fast-forwarded on the Mac worktree `~/Projects/AIVERSE-no-genre` for the build).
 - **Stage 7 / G8.** Checked: kits carry only a display `family`; audit corrected.
 
 ## Verification
-Run on Mac Studio, commit 4ac342bfc, build dir `/Volumes/KINGSTON/aiverse-build/no-genre`:
-`./run-tests.sh --quick --jobs 8 --ctest-jobs 4 --build-dir /Volumes/KINGSTON/aiverse-build/no-genre`.
+Run on Mac Studio, commit 4ac342bfc, build dir `$BUILD_VOLUME/aiverse-build/no-genre`:
+`./run-tests.sh --quick --jobs 8 --ctest-jobs 4 --build-dir $BUILD_VOLUME/aiverse-build/no-genre`.
 - Build: PASS, 454 targets (editor, editor core, fps, headless, fps server, voxel, all test executables).
 - CTest: 358/359 PASS, including `aiverse_tests` (1052 s), `fps` (top-level `gear` alias test),
   `skill_library_isolation`, `ecs_real_genre_replay_test`, `voxel_*`.
 - Only failure: `skill_audit` - `skills/editor/studio-ui/SKILL.md` names the placeholder path
   `docs/handoff/studio-html5/NN-*.md`; identical on origin/main, not touched by this branch.
-- Template checksums `sh tests/checksums/check.sh /Volumes/KINGSTON/aiverse-build/no-genre` (all rts-host
+- Template checksums `sh tests/checksums/check.sh $BUILD_VOLUME/aiverse-build/no-genre` (all rts-host
   templates, seeds 1-3): 92/93 identical to `tests/checksums/baseline.txt`. The one difference, `boss_arena` seed 2,
   is pre-existing nondeterminism on main: the branch base 7f3a9fbb4 built separately
-  (`/Volumes/KINGSTON/aiverse-build/main-ref`) printed `daa3958fae53912f` and then `a51dde24dba483be` for the same
+  (`$BUILD_VOLUME/aiverse-build/main-ref`) printed `daa3958fae53912f` and then `a51dde24dba483be` for the same
   run; this branch printed `daa3958fae53912f` twice. Report to the encounters owner.
 - origin/main e128dfd38 (newer than the base) does not compile: `modules/rts/RtsBwAI.cpp:810` binds `PS&` to
   `game::io(Archive&, AuthoredPose&)`. Not touched by this branch; MAIN agent to fix before the next merge.

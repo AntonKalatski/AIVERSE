@@ -23,26 +23,26 @@ User authorized fixes and publication to main.
 
 ## Actual verification
 
-All build output, compiler temporary files and module cache on KINGSTON:
-`/Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/`.
+All build output, compiler temporary files and module cache on BUILD_VOLUME:
+`$BUILD_VOLUME/AIVERSE-builds/physis-system-qa/`.
 TMPDIR=`.../tmp`, CLANG_MODULE_CACHE_PATH=`.../modules`.
 macOS 15.6, AppleClang 17, Debug x86_64 under Rosetta.
 Commands ran on the exact implementation working tree before committing it.
 
 1. `bash -n tools/physis-validate-native.sh`: PASS.
-2. `bash tools/physis-validate-native.sh --full --jobs 4 --build-dir /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build`:
+2. `bash tools/physis-validate-native.sh --full --jobs 4 --build-dir $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build`:
    configure/build PASS; **30/30 CTests PASS**, 8.25s.
    Log `fix-full-run.log`; detailed report
    `build/physis-reports/20261120-151559-65215/`.
 3. Compared actual `ctest --show-only=json-v1 -R '^physis_'` headless
    executable set against CI targets: **30 = 30**, no missing/extra targets.
    Evidence `fix-ci-targets.log`. Initial unprivileged enumeration could not
-   write CTest's temporary log on KINGSTON; rerun with filesystem approval
+   write CTest's temporary log on BUILD_VOLUME; rerun with filesystem approval
    succeeded. This was a permissions issue, not a product test failure.
 4. Enabled tools with `cmake -S . -B .../build -DAIVERSE_BUILD_TOOLS=ON`,
    built `aiverse_physis_authoring_test aiverse_physis_field_authoring_test`
    with `--parallel 4`, then ran
-   `./run-tests.sh --quick --no-build --build-dir /Volumes/KINGSTON/AIVERSE-builds/physis-system-qa/build --filter '^physis_(authoring|field_authoring)$'`:
+   `./run-tests.sh --quick --no-build --build-dir $BUILD_VOLUME/AIVERSE-builds/physis-system-qa/build --filter '^physis_(authoring|field_authoring)$'`:
    **2/2 PASS**, 3.26s. Logs `fix-authoring-configure.log`,
    `fix-authoring-build.log`, `fix-authoring-run.log`; XML and detailed log
    `build/test-reports/20261120-151949-68627/`.

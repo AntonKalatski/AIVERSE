@@ -48,7 +48,7 @@ as authored rules.
 
 ## Checks not run / caveats
 
-- Built and screenshotted in a Linux cloud workspace (2 cores), not on KINGSTON: no external drive there.
+- Built and screenshotted in a Linux cloud workspace (2 cores), not on BUILD_VOLUME: no external drive there.
   `aiverse_tests` (full suite incl. FPS `buildings`) not run; `BuildingLayout::openings` is additive.
 - `tools/libraries/catalog.py check` fails on `origin/main` already (nereid-* packages have status `cpp-runtime`);
   not caused by this branch. `tools/skills/catalog.py check` passes (catalog regenerated).

@@ -13,7 +13,7 @@ Implementation: [c0f582c6](https://github.com/chromealex/AIVERSE/commit/c0f582c6
 
 Added `studio_preview_gpu` (macOS Metal and Linux Vulkan Studio builds) using production StudioPreviewRenderer and StudioScene, two independent offscreen devices, a textured cube and unlit sphere, owner-scoped output and backpressure, stale camera and close-after-service checks, a planet surface, missing texture failure, and an authored-camera/map sentinel. It also links and exercises MapDoc::loadPreview with a real heightfield sidecar and a missing-sidecar case. Saves three PNGs if the test completes. Close-after-service logs whether an outstanding ticket was observed; it does not prove asynchronous GPU in-flight cancellation on every device. Forest GPU fixture and full StudioHost integration still pending.
 
-Run on a configured Studio build directory (on Mac use KINGSTON):
+Run on a configured Studio build directory (on Mac use BUILD_VOLUME):
 
 ```sh
 cmake --build "$BUILD" --target aiverse_studio_preview_gpu_tests --parallel 4

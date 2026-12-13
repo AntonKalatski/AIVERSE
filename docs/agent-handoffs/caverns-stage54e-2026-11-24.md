@@ -20,4 +20,4 @@ The existing SDF mesh is the only shaft wall source. Exact welding between the p
 
 ## Next Stage54f
 
-Integrate surface cuts into real entity/sparse TerraWeave terrain owner (including default entity-based maps), seam certification/welding, and coordinated physics/NavMesh publication using the same triangles. Preserve existing renderer and ECS terrain systems; no duplicate renderer or genre module. Review edit lifecycle and resource pressure. Then close gameplay/replay gaps and run mandatory KINGSTON native acceptance. Native compilation, TS checks, CTest, GPU or visual tests NOT RUN. Feature incomplete.
+Integrate surface cuts into real entity/sparse TerraWeave terrain owner (including default entity-based maps), seam certification/welding, and coordinated physics/NavMesh publication using the same triangles. Preserve existing renderer and ECS terrain systems; no duplicate renderer or genre module. Review edit lifecycle and resource pressure. Then close gameplay/replay gaps and run mandatory BUILD_VOLUME native acceptance. Native compilation, TS checks, CTest, GPU or visual tests NOT RUN. Feature incomplete.

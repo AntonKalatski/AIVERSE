@@ -1,5 +1,5 @@
-Internal ctest changing into directory: /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
-Test project /Volumes/KINGSTON/AIVERSE-builds/pr275-gallery-acceptance/build
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
+Test project $BUILD_VOLUME/AIVERSE-builds/pr275-gallery-acceptance/build
     Start 295: hdr_policy
 1/4 Test #295: hdr_policy .......................   Passed    0.86 sec
     Start 432: physis_presentation

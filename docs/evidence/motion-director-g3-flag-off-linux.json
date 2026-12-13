@@ -1,0 +1,11 @@
+{
+  "sha": "c5073a3c22a83882791865b7e39c1dc917c31b70",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_motion_director_core_tests && \"$BUILD_ROOT\"/aiverse_motion_director_stub_tests && python3 -B tests/animation/motion_director_flag_off.py \"$BUILD_ROOT\"/aiversemcp . && python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . | tail -2"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/motion-director-g3-flag-off-linux.log.txt",
+  "sha256": "403a90a9ad1ec2c1ce131b585626ae39d3b4b4e31eb0d158f0d57ed10cab2b4c"
+}

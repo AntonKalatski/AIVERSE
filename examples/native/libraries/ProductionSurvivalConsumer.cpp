@@ -34,9 +34,9 @@ bool libraryProductionSurvivalConsumerExample(aiverse::game::NativeState& state,
         if(!stepSurvival(survival,bodies,tick,body)||!stepEcology(eco,ecology,tick,{},rng))return false;
     }
     if(colony.workstations.at(10).recipe!=1||!colony.colonists.at(1).job)return false;
-    state.values["genre.colony.defs"]=int64_t(colonyDefsHash(defs)&0x7fffffffffffffffull);
-    state.values["genre.survival.config"]=int64_t(survivalConfigHash(survival)&0x7fffffffffffffffull);
-    state.values["genre.colony_hash"]=int64_t((colonyHash(colony)^powerHash(grid)^survivalHash(bodies)^survivalHash(ecology))&0x7fffffffffffffffull);
-    return storeBytes(state,"genre.colony",save(colony))&&storeBytes(state,"genre.colony.power",save(grid))&&storeBytes(state,"genre.survival",save(bodies))
-        &&storeBytes(state,"genre.ecology",save(ecology))&&storeBytes(state,"genre.colony.planner",save(plan));
+    state.values["mechanics.colony.defs"]=int64_t(colonyDefsHash(defs)&0x7fffffffffffffffull);
+    state.values["mechanics.survival.config"]=int64_t(survivalConfigHash(survival)&0x7fffffffffffffffull);
+    state.values["mechanics.colony_hash"]=int64_t((colonyHash(colony)^powerHash(grid)^survivalHash(bodies)^survivalHash(ecology))&0x7fffffffffffffffull);
+    return storeBytes(state,"mechanics.colony",save(colony))&&storeBytes(state,"mechanics.colony.power",save(grid))&&storeBytes(state,"mechanics.survival",save(bodies))
+        &&storeBytes(state,"mechanics.ecology",save(ecology))&&storeBytes(state,"mechanics.colony.planner",save(plan));
 }

@@ -1,6 +1,6 @@
 // Authoritative map -> ECS hydration for opt-in World Processes components.
 // Map IDs resolve through actual, generation-safe ECS Entities from the host;
-// no persistent parallel entity registry, no genre-specific physics or renderer.
+// no persistent parallel entity registry, no game-specific physics or renderer.
 #pragma once
 #include "WorldProcessesLinkedAuthoring.h"
 #include "WorldProcessesExtendedAuthoring.h"

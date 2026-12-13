@@ -1,7 +1,7 @@
 // Static colliders: map entities whose type has "collider": true do not become units. They are circles
 // (move.radius, the type's layer) in a bucket grid built once when the map is set up, so thousands of
 // bollards, benches and flower beds cost nothing until something moves next to them. Read by local
-// avoidance (static ORCA obstacles, no stepping into one), separation (push out), top-down heroes and
+// avoidance (static ORCA obstacles, no stepping into one), separation (push out), directly controlled heroes and
 // vehicles (solid like any body that never moves).
 //
 // Derived from the map: rebuilt by setup, never saved or hashed (the map's data hash covers it).

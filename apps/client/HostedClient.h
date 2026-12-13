@@ -15,12 +15,13 @@
 #include "engine/gfx/Gfx.h"
 #include "engine/render/RenderDeviceLifetime.h"
 #include "engine/platform/Platform.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiCoverage.h"
 #endif
 
 namespace aiverse { class Simulation; class Json; }
 namespace aiverse::client { class GameClient; }
+namespace aiverse::compute { class ComputeRuntime; }
 namespace aiverse::render { enum class PrismaQuality; }
 namespace aiverse::game { class ViewScripts; }
 namespace aiverse::markup { class OpaqueMetadataReadback; }
@@ -70,6 +71,7 @@ public:
     bool quitRequested() const { return view_.quitRequested; }
     bool capturing() const { return captured_; }
     Simulation* simulation();
+    compute::ComputeRuntime* computeRuntime() const;   // the match's CPU/GPU selection (GameClient), null before
     const game::ViewScripts* viewScripts() const;
     Json assetResidencyReport() const;
     Json staticGeometryReport() const;
@@ -84,7 +86,7 @@ public:
     std::string errorText() const;
     bool canControl() const;
     bool canDebug() const;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Debug-only redraw through the existing serialized-state checked presentation path.
     bool canRefreshMarkupPresentation();
     bool refreshMarkupPresentation(std::uint64_t epoch,int w,int h,float pointsW,float pointsH,bool touch,const platform::Insets& safe);
@@ -102,7 +104,7 @@ public:
 
 private:
     friend class aiverse::studio::StudioGameSurface;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     bool studioObjectPatchLocked() const noexcept;
     bool studioObjectPatchBarrier();
     bool withStudioObjectPatch(const std::function<bool()>& operation);

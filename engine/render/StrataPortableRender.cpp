@@ -95,6 +95,173 @@ macro::SurfaceRayStrataPatches buildMacroClusterPatches(const Model& source,cons
 }
 } // namespace
 
+void PortableSource::prepareSunVsmLeafProof(const Model& source,const ModelAsset& asset){
+    if(device_||source_)return; // do not mutate a published sidecar
+    sunVsmLeafProofs_.clear();sunVsmProofSource_=nullptr;sunVsmProofAsset_=nullptr;
+    sunVsmProofRevision_=0;sunVsmCoarseProofComplete_=false;
+    // CPU arrays must be the exact source of the forthcoming upload, not
+    // optional retained picking data from an already uploaded model.
+    if(source.vb.valid()||source.ib.valid()||!source.uploadPrepared)return;
+    try{
+        size_t remaining=kSunVsmMaxStrataProofIndices;
+        size_t leafBudget=16384;
+        // Bound additional parent-index inspection separately from exact
+        // leaves. A refused coarse proof must not invalidate exact leaves.
+        size_t parentBudget=kSunVsmMaxStrataProofIndices;
+        size_t coarsePrimitives=0;
+        for(const auto& entry:asset.primitives){
+            if(!safePrimitive(source,entry.mesh,entry.primitive,entry.material))continue;
+            const auto& p=source.meshes[entry.mesh].primitives[entry.primitive];
+            if(p.firstIndex>source.indices.size()||p.indexCount>source.indices.size()-p.firstIndex||
+               p.indexCount>remaining)continue;
+            remaining-=p.indexCount;
+            std::vector<SunVsmStrataLeaf> leaves;
+            if(!sunVsmBuildStrataLeaves(entry.geometry,
+                std::span<const uint32_t>(source.indices).subspan(p.firstIndex,p.indexCount),
+                source.vertices,leaves)||leaves.size()>leafBudget)continue;
+            leafBudget-=leaves.size();
+            bool parentSafe=true;
+            const auto& g=entry.geometry;
+            std::vector<uint32_t> allowed(source.indices.begin()+p.firstIndex,
+                source.indices.begin()+p.firstIndex+p.indexCount);
+            std::sort(allowed.begin(),allowed.end());
+            allowed.erase(std::unique(allowed.begin(),allowed.end()),allowed.end());
+            for(size_t n=0;n<g.nodes.size()&&parentSafe;++n){
+                const auto& node=g.nodes[n];
+                if(!node.childCount)continue;
+                if(!node.indexCount||node.indexCount%3||node.indexCount>parentBudget||
+                   node.firstIndex>g.indices.size()||node.indexCount>g.indices.size()-node.firstIndex){
+                    parentSafe=false;break;
+                }
+                parentBudget-=node.indexCount;
+                const auto& b=g.bounds[n];
+                const SunVsmWorldBounds box{{b.min[0],b.min[1],b.min[2]},
+                                            {b.max[0],b.max[1],b.max[2]}};
+                if(!box.valid()){parentSafe=false;break;}
+                for(size_t k=node.firstIndex;k<size_t(node.firstIndex)+node.indexCount;++k){
+                    const auto idx=g.indices[k];
+                    if(idx>=source.vertices.size()||!std::binary_search(allowed.begin(),allowed.end(),idx)){
+                        parentSafe=false;break;
+                    }
+                    const auto v=source.vertices[idx].pos;
+                    if(!sunVsmFinitePoint(v)||v.x<box.lo.x||v.x>box.hi.x||
+                       v.y<box.lo.y||v.y>box.hi.y||v.z<box.lo.z||v.z>box.hi.z){
+                        parentSafe=false;break;
+                    }
+                }
+            }
+            if(parentSafe)++coarsePrimitives;
+            sunVsmLeafProofs_.emplace(std::pair{entry.mesh,entry.primitive},
+                std::make_shared<const std::vector<SunVsmStrataLeaf>>(std::move(leaves)));
+        }
+        sunVsmProofSource_=&source;sunVsmProofAsset_=&asset;sunVsmProofRevision_=source.geometryRevision;
+        sunVsmCoarseProofComplete_=!asset.primitives.empty()&&coarsePrimitives==asset.primitives.size()&&
+            sunVsmLeafProofs_.size()==asset.primitives.size();
+    }catch(...){sunVsmLeafProofs_.clear();sunVsmCoarseProofComplete_=false;}
+}
+size_t PortableSource::retainSunVsmDiskReference(size_t remainingSceneBytes)noexcept{
+    sunVsmDiskReferenceBytes_=0;
+    if(!sunVsmDiskStream_||!streaming_||!asset_||sunVsmLeafProofs_.empty())return 0;
+    const size_t limit=std::min(remainingSceneBytes,size_t(16)*1024*1024);
+    size_t bytes=0;
+    // Keep the existing immutable archive reference, rather than copying
+    // individual leaf payloads. The disk owner compares every uploaded
+    // page against these exact words, not only its archive checksum.
+    for(const auto& part:asset_->primitives){
+        const auto& indices=part.geometry.indices;
+        if(indices.empty()||indices.capacity()>(limit-bytes)/sizeof(uint32_t))return 0;
+        bytes+=indices.capacity()*sizeof(uint32_t);
+    }
+    sunVsmDiskReferenceBytes_=bytes;return bytes;
+}
+void PortableSource::collectSunVsmResidencyDemands(const mat4& world,
+        const SunVsmProjection& projection,const SunVsmFrame& frame,
+        std::span<const SunVsmRequest> requests,size_t& remainingTests,
+        size_t& remainingLeaves,size_t& remainingRecords,std::vector<IndexDemand>& out)const{
+    if(!streaming_||!source_||!validFor(*source_)||
+       (sunVsmDiskStream_&&!sunVsmDiskReferenceBytes_)||
+       sunVsmProofSource_!=source_||sunVsmProofAsset_!=asset_||
+       sunVsmProofRevision_!=source_->geometryRevision||
+       !projection.valid()||frame.spaceRevision!=projection.spaceRevision||
+       requests.empty()||source_->bindWorld.size()!=source_->nodes.size())return;
+    try{
+        std::vector<SunVsmBounds> projected;
+        std::vector<SunVsmStrataDemandHit> hits;
+        for(size_t p=0;p<asset_->primitives.size();++p){
+            if(!remainingTests||!remainingLeaves||!remainingRecords)return;
+            const auto& entry=asset_->primitives[p];
+            const auto proof=sunVsmLeafProofs_.find({entry.mesh,entry.primitive});
+            if(proof==sunVsmLeafProofs_.end()||
+               !safePrimitive(*source_,entry.mesh,entry.primitive,entry.material)||
+               (sunVsmDiskStream_&&entry.geometry.indices.empty())||
+               !source_->materials[entry.material].castShadow)continue;
+            const auto& leaves=*proof->second;
+            for(size_t n=0;n<source_->nodes.size();++n){
+                if(source_->nodes[n].mesh!=int(entry.mesh))continue;
+                if(!remainingTests||!remainingRecords||leaves.size()>remainingLeaves)return;
+                remainingLeaves-=leaves.size();
+                if(!sunVsmProjectStrataLeaves(leaves,world*source_->bindWorld[n],projection,projected))continue;
+                if(!sunVsmCollectStrataDemandHits(leaves,projected,requests,frame,
+                    remainingTests,remainingRecords,hits))continue;
+                for(const auto& hit:hits){
+                    if(!remainingRecords)return;
+                    out.push_back({uint32_t(p),hit.node,hit.priority});
+                    --remainingRecords;
+                }
+            }
+        }
+    }catch(...){/* Advisory hints may be omitted; ordinary demand survives. */}
+}
+
+SunVsmStrataBinding PortableSource::sunVsmLeafBinding(const Model& source,uint32_t mesh,uint32_t primitive)const{
+    if(!validFor(source)||(sunVsmDiskStream_&&!sunVsmDiskReferenceBytes_)||sidecarSkipped_||!indexBuffer_.valid()||
+       sunVsmProofSource_!=&source||sunVsmProofAsset_!=asset_||
+       sunVsmProofRevision_!=source.geometryRevision)return {};
+    const auto proof=sunVsmLeafProofs_.find({mesh,primitive});
+    if(proof==sunVsmLeafProofs_.end()||primitiveOffsets_.size()!=asset_->primitives.size())return {};
+    for(size_t i=0;i<asset_->primitives.size();++i){
+        const auto& entry=asset_->primitives[i];
+        if(entry.mesh!=mesh||entry.primitive!=primitive)continue;
+        if(!safePrimitive(source,mesh,primitive,entry.material))return {};
+        if(streaming_){
+            if(!sunVsmResidencyEpoch_)return {};
+            // Refuse if the owner subsequently discarded the reference.
+            if(sunVsmDiskStream_&&entry.geometry.indices.empty())return {};
+            try{
+                const auto key=std::pair{mesh,primitive};
+                auto cached=sunVsmResidentRanges_.find(key);
+                if(cached==sunVsmResidentRanges_.end()){
+                    std::vector<SunVsmStrataPageRange> ranges;
+                    ranges.reserve(proof->second->size());
+                    gfx::BufferInfo ib{};
+                    if(!device_->bufferInfo(indexBuffer_,ib))return {};
+                    for(const auto& leaf:*proof->second){
+                        const auto span=streaming_->span(uint32_t(i),leaf.node);
+                        const uint64_t end=uint64_t(span.firstIndex)+span.indexCount;
+                        if(span.valid()&&span.indexCount==leaf.indexCount&&end<=UINT32_MAX&&
+                           end*sizeof(uint32_t)<=ib.logicalBytes)
+                            ranges.push_back({span.firstIndex,span.indexCount});
+                        else ranges.push_back({});
+                    }
+                    cached=sunVsmResidentRanges_.emplace(key,
+                        std::make_shared<const std::vector<SunVsmStrataPageRange>>(std::move(ranges))).first;
+                }
+                return {indexBuffer_,0,proof->second,cached->second,sunVsmResidencyEpoch_};
+            }catch(...){return {};}
+        }
+        const uint64_t start=uint64_t(firstIndex_)+primitiveOffsets_[i];
+        gfx::BufferInfo ib{};
+        if(!device_->bufferInfo(indexBuffer_,ib)||start>UINT32_MAX)return {};
+        for(const auto& leaf:*proof->second){
+            const auto end=uint64_t(leaf.firstIndex)+leaf.indexCount;
+            if(uint64_t(primitiveOffsets_[i])+end>indexCount_||
+               start+end>UINT32_MAX||(start+end)*sizeof(uint32_t)>ib.logicalBytes)return {};
+        }
+        return {indexBuffer_,uint32_t(start),proof->second,{},{}};
+    }
+    return {};
+}
+
 bool PortableSource::validFor(const Model& source) const {
     return source_==&source && imageAliasProof_ &&
            imageAliasProof_->source(device_)==&source && device_ && device_->gpuHealthy() &&
@@ -350,6 +517,7 @@ bool PortableSource::stage(gfx::Device& dev,const Model& source,
     // GLES3 normally has dedicated vertex/index buffers; allocate ONLY an
     // immutable auxiliary index stream, NEVER duplicate its vertex data.
     std::unique_ptr<IndexResidency> streaming;
+    sunVsmDiskStream_=bool(diskPages);
     if(indexBudgetBytes){
         streaming=std::make_unique<IndexResidency>();
         if(!streaming->initialize(dev,asset,indexBudgetBytes,error,
@@ -419,6 +587,9 @@ bool PortableSource::stage(gfx::Device& dev,const Model& source,
     pooledIndices_=std::move(pooled);
     dedicated_=dedicated;
     streaming_=std::move(streaming);
+    if(streaming_&&!sunVsmLeafProofs_.empty())
+        try{sunVsmResidencyEpoch_=std::make_shared<const uint8_t>(0);}catch(...){}
+
     // Compacted submission gathers from a compressed copy of the combined
     // stream; the owner may then release the asset's full 32-bit indices.
     cpuGather_=compactSelection_ && !streaming_;
@@ -504,6 +675,7 @@ bool PortableSource::updateResidency(
     // All instances of this source are preflighted before ANY drawModel()
     // submission in this epoch. Never repack a buffer mid-Renderer3D render.
     invalidateCpuCapture();
+    sunVsmResidencyEpoch_.reset();sunVsmResidentRanges_.clear();
     // In-place arenas may recycle the same handle/offset. Revoke every
     // old alias even on a failed or unchanged update; issue a new token
     // only for subsequently prepared draws. Immutable face patches survive.
@@ -512,6 +684,8 @@ bool PortableSource::updateResidency(
     if(!macroClusterPatches_.empty())try{macroClusterEpoch_=std::make_shared<const uint8_t>(0);}catch(...){}
     if(!updated)return false;
     indexBuffer_=streaming_->buffer();
+    if(!sunVsmLeafProofs_.empty())
+        try{sunVsmResidencyEpoch_=std::make_shared<const uint8_t>(0);}catch(...){}
     stats_.residentIndexBytes=streaming_->stats().activeBytes;
     return true;
 }
@@ -523,11 +697,217 @@ bool PortableSource::prepareModel(
         Model& output,std::string* error,
         PortableLodHistory* temporalHistory,float hysteresisFraction,
         PortableCompactBuffer* compact,PortableCpuIndexCapture* capture){
-    invalidateCpuCapture();
+    return prepareModelImpl(instanceWorld,passes,forceFinestForUnspecifiedPass,
+        output,error,temporalHistory,hysteresisFraction,compact,capture,false);
+}
+
+bool PortableSource::prepareResidentViewAlias(
+        const mat4& instanceWorld,const std::vector<PortablePassView>& passes,
+        bool forceFinestForUnspecifiedPass,Model& output,std::string* error){
+    if(error)error->clear();
+    if(&output==source_||streaming_||compactSelection()||sidecarSkipped_||
+       partial()||!indexBuffer_.valid())
+        return fail(error,"auxiliary Strata view requires an independent alias and complete immutable resident sidecar");
+    return prepareModelImpl(instanceWorld,passes,forceFinestForUnspecifiedPass,
+        output,error,nullptr,0.f,nullptr,nullptr,true);
+}
+
+bool ResidentViewPacket::current(const gfx::Device& device)const noexcept{
+    if(!view_||!fence_||!device.gpuHealthy()||
+       device.gpuSubmissionFence()!=fence_||device.gpuCompletedFence()>=fence_)
+        return false;
+    const auto proof=alias_.portableImageAliasProof.lock();
+    const auto* source=proof?proof->source(&device):nullptr;
+    return source&&source->vb==sourceVertex_&&source->ib==sourceIndex_&&
+        source->gpuFirstIndex==sourceFirst_&&source->gpuBaseVertex==sourceBase_&&
+        alias_.vb==sourceVertex_&&alias_.ib.valid()&&
+        alias_.geometryRevision==source->geometryRevision&&
+        alias_.materialRevision==source->materialRevision;
+}
+
+bool ResidentViewPacket::matchesExactReceiver(const gfx::Device& device,
+        const Model& original,uint64_t view,const mat4& world,const mat4& projection,
+        int width,int height,bool zeroToOne)const noexcept{
+    if(!exactOriginal_||!forceFinest_||sourceIdentity_!=&original||view_!=view||
+       passes_.empty()||!current(device)||!std::equal(world.m,world.m+16,world_.m))
+        return false;
+    const auto& main=passes_.front();
+    return main.width==width&&main.height==height&&main.clipDepthZeroToOne==zeroToOne&&
+        std::equal(projection.m,projection.m+16,main.viewProjection.m);
+}
+
+bool ResidentViewPacket::matchesCoarseReceiver(const gfx::Device& device,
+        const Model& original,uint64_t view,const mat4& world,const mat4& projection,
+        int width,int height,bool zeroToOne)const noexcept{
+    return sourceIdentity_==&original&&std::equal(world.m,world.m+16,world_.m)&&
+        matchesCoarseReceiverRaster(device,alias_,view,projection,width,height,zeroToOne);
+}
+
+bool ResidentViewPacket::matchesCoarseReceiverRaster(const gfx::Device& device,
+        const Model& alias,uint64_t view,const mat4& projection,int width,int height,
+        bool zeroToOne)const noexcept{
+    if(&alias!=&alias_||!coarseCertified_||forceFinest_||!selectedTriangles_||
+       selectedTriangles_>=originalTriangles_||view_!=view||passes_.size()!=1||!current(device))
+        return false;
+    const auto& main=passes_.front();
+    return main.width==width&&main.height==height&&main.clipDepthZeroToOne==zeroToOne&&
+        std::equal(projection.m,projection.m+16,main.viewProjection.m);
+}
+
+bool ResidentViewPacket::matches(const gfx::Device& device,uint64_t view,
+        const mat4& world,std::span<const PortablePassView> passes,bool forceFinest)const noexcept{
+    if(view!=view_||forceFinest!=forceFinest_||passes.size()!=passes_.size()||
+       !current(device)||!std::equal(world.m,world.m+16,world_.m))return false;
+    for(size_t i=0;i<passes.size();++i){
+        const auto& a=passes[i];const auto& b=passes_[i];
+        if(a.width!=b.width||a.height!=b.height||
+           a.clipDepthZeroToOne!=b.clipDepthZeroToOne||
+           a.errorThresholdPixels!=b.errorThresholdPixels||
+           !std::equal(a.viewProjection.m,a.viewProjection.m+16,b.viewProjection.m))return false;
+    }
+    return true;
+}
+
+std::unique_ptr<const ResidentViewPacket> PortableSource::prepareResidentViewPacket(
+        uint64_t view,const mat4& world,const std::vector<PortablePassView>& passes,
+        bool forceFinest,std::string* error){
+    if(error)error->clear();
+    if(!view||!device_||!device_->gpuHealthy()||!device_->gpuSubmissionFence()||
+       device_->gpuCompletedFence()>=device_->gpuSubmissionFence()||passes.size()>8){
+        fail(error,"auxiliary Strata packet needs a live view and submission fence");return {};
+    }
+    try{
+        std::unique_ptr<ResidentViewPacket> packet(new ResidentViewPacket);
+        if(!prepareResidentViewAlias(world,passes,forceFinest,packet->alias_,error))return {};
+        packet->sourceIdentity_=source_;
+        packet->world_=world;packet->passes_=passes;packet->view_=view;
+        packet->fence_=device_->gpuSubmissionFence();packet->forceFinest_=forceFinest;
+        packet->sourceVertex_=sourceVertexBuffer_;packet->sourceIndex_=sourceIndexBuffer_;
+        packet->sourceFirst_=sourceFirstIndex_;packet->sourceBase_=baseVertex_;
+        // Use the pre-upload exact triangle multiset/bounds proof, not
+        // merely equal index counts or a post-upload retained CPU copy.
+        if(!passes.empty()&&asset_&&source_&&
+           (forceFinest||(passes.size()==1&&sunVsmCoarseProofComplete_))&&
+           sunVsmProofSource_==source_&&sunVsmProofAsset_==asset_&&
+           sunVsmProofRevision_==source_->geometryRevision&&
+           sunVsmLeafProofs_.size()==asset_->primitives.size()){
+            bool allBindings=true;
+            for(const auto& entry:asset_->primitives){
+                const auto binding=sunVsmLeafBinding(*source_,entry.mesh,entry.primitive);
+                if(!binding.valid()||binding.residentRanges||
+                   binding.index!=packet->alias_.ib){
+                    allBindings=false;break;
+                }
+            }
+            if(allBindings){
+                packet->exactOriginal_=forceFinest;
+                if(!forceFinest){
+                    // Count actual referenced node instances, not unused
+                    // meshes or authored alternative LOD mesh definitions.
+                    bool countsValid=true;
+                    for(const auto& node:source_->nodes){
+                        if(node.mesh<0)continue;
+                        const size_t mesh=size_t(node.mesh);
+                        if(mesh>=source_->meshes.size()||mesh>=packet->alias_.meshes.size()){
+                            countsValid=false;break;
+                        }
+                        for(const auto& prim:source_->meshes[mesh].primitives)
+                            packet->originalTriangles_+=prim.indexCount/3;
+                        for(const auto& prim:packet->alias_.meshes[mesh].primitives)
+                            packet->selectedTriangles_+=prim.indexCount/3;
+                    }
+                    packet->coarseCertified_=countsValid&&packet->selectedTriangles_>0&&
+                        packet->selectedTriangles_<packet->originalTriangles_;
+                }
+            }
+        }
+        // Only the checked indexed stream was certified, not a separately
+        // cooked meshlet table. Receiver packets use indexed ranges.
+        if(packet->exactOriginal_||packet->coarseCertified_)
+            for(auto& mesh:packet->alias_.meshes)for(auto& prim:mesh.primitives)
+                prim.meshletRange={};
+        if(!packet->current(*device_)){
+            fail(error,"auxiliary Strata packet source or fence changed");return {};
+        }
+        return packet;
+    }catch(...){fail(error,"auxiliary Strata packet allocation failed");return {};}
+}
+
+ResidentViewPacketPool::ResidentViewPacketPool(gfx::Device& device,size_t maxPackets,size_t maxRecords)
+    :device_(device),maxPackets_(std::min(maxPackets,kMaxPackets)),
+      maxRecords_(std::min(maxRecords,kMaxRecords)){}
+
+uint64_t ResidentViewPacketPool::adopt(std::unique_ptr<const ResidentViewPacket>& packet){
+    if(!packet||!packet->current(device_)||!next_||entries_.size()>=maxPackets_)return 0;
+    // Logical CPU metadata records, not an estimate of GPU bytes or exact
+    // heap usage. Alias storage is bounded across all views and fences.
+    const auto& m=packet->model();
+    size_t count=1;
+    const auto add=[&](size_t n){
+        if(count>maxRecords_-records_||n>maxRecords_-records_-count)return false;
+        count+=n;return true;
+    };
+    if(!add(m.nodes.size())||!add(m.bindWorld.size())||!add(m.order.size())||
+       !add(m.meshes.size())||!add(m.materials.size())||!add(m.images.size()))return 0;
+    for(const auto& mesh:m.meshes)if(!add(mesh.primitives.size()))return 0;
+    try{
+        const auto id=next_;
+        auto [it,inserted]=entries_.try_emplace(id);
+        if(!inserted)return 0;
+        it->second.packet=std::move(packet);it->second.records=count;
+        records_+=count;++next_;
+        return id;
+    }catch(...){return 0;}
+}
+
+const ResidentViewPacket* ResidentViewPacketPool::current(uint64_t ticket)const noexcept{
+    const auto it=entries_.find(ticket);
+    return it!=entries_.end()&&!it->second.cpuDetached&&it->second.packet->current(device_)
+        ?it->second.packet.get():nullptr;
+}
+
+const Model* ResidentViewPacketPool::retainedModel(uint64_t ticket)const noexcept{
+    const auto it=entries_.find(ticket);
+    return it!=entries_.end()&&!it->second.cpuDetached?&it->second.packet->model():nullptr;
+}
+
+bool ResidentViewPacketPool::markCpuDetached(uint64_t ticket)noexcept{
+    const auto it=entries_.find(ticket);
+    if(it==entries_.end()||it->second.cpuDetached)return false;
+    it->second.cpuDetached=true;return true;
+}
+
+size_t ResidentViewPacketPool::collect()noexcept{
+    if(!device_.gpuHealthy())return 0;
+    const auto completed=device_.gpuCompletedFence();
+    if(!completed)return 0;
+    size_t released=0;
+    for(auto it=entries_.begin();it!=entries_.end();){
+        if(it->second.cpuDetached&&it->second.packet->fence()<=completed){
+            records_-=it->second.records;it=entries_.erase(it);++released;
+        }else ++it;
+    }
+    return released;
+}
+
+bool ResidentViewPacketPool::retainsSource(const Model& source)const noexcept{
+    for(const auto& [id,entry]:entries_){
+        (void)id;
+        if(entry.packet->sourceIdentity_==&source)return true;
+    }
+    return false;
+}
+
+bool PortableSource::prepareModelImpl(
+        const mat4& instanceWorld,const std::vector<PortablePassView>& passes,
+        bool forceFinestForUnspecifiedPass,Model& output,std::string* error,
+        PortableLodHistory* temporalHistory,float hysteresisFraction,
+        PortableCompactBuffer* compact,PortableCpuIndexCapture* capture,bool isolated){
+    if(!isolated)invalidateCpuCapture();
     if(capture)capture->reset();
     if(error)error->clear();
     const auto reject=[&](const char* reason){
-        ++stats_.fallbackPreparations;
+        if(!isolated)++stats_.fallbackPreparations;
         return fail(error,reason);
     };
     if(!source_ || !imageAliasProof_ || imageAliasProof_->source()!=source_ ||
@@ -546,6 +926,8 @@ bool PortableSource::prepareModel(
             return reject("invalid portable Strata pass");
     for(const float x:instanceWorld.m)
         if(!std::isfinite(x))return reject("invalid instance transform");
+    if(isolated)for(const auto& pass:passes)for(float x:pass.viewProjection.m)
+        if(!std::isfinite(x))return reject("invalid auxiliary Strata view projection");
 
     // Source meshes may be referenced by multiple nodes. The alias carries
     // a single primitive layout; refine to the deepest frontier requested
@@ -599,7 +981,7 @@ bool PortableSource::prepareModel(
     }
     const bool compacting=compact && compactSelection() && !streaming_;
     std::shared_ptr<macro::SurfaceRayStrataAliasCatalog> macroAlias;
-    if(!compacting&&!mergeAdjacent_&&macro::surfaceRayStrataReplayOptIn()&&
+    if(!isolated&&!compacting&&!mergeAdjacent_&&macro::surfaceRayStrataReplayOptIn()&&
        macroClusterEpoch_&&!macroClusterPatches_.empty()){
         try{
             macroAlias=std::shared_ptr<macro::SurfaceRayStrataAliasCatalog>(new macro::SurfaceRayStrataAliasCatalog());
@@ -749,7 +1131,7 @@ bool PortableSource::prepareModel(
                 lo={std::min(lo.x,b.min[0]),std::min(lo.y,b.min[1]),std::min(lo.z,b.min[2])};
                 hi={std::max(hi.x,b.max[0]),std::max(hi.y,b.max[1]),std::max(hi.z,b.max[2])};
                 compactSignature=(compactSignature^(uint64_t(i)<<32^n))*1099511628211ull;
-                if(debugCapture_)debugPicks.push_back({uint32_t(i),n});
+                if(!isolated&&debugCapture_)debugPicks.push_back({uint32_t(i),n});
                 ++selected;
                 continue;
             }
@@ -793,7 +1175,7 @@ bool PortableSource::prepareModel(
                 out.push_back(std::move(prim));
                 mergeEntry=i;
             }
-            if(debugCapture_)debugPicks.push_back({uint32_t(i),n});
+            if(!isolated&&debugCapture_)debugPicks.push_back({uint32_t(i),n});
             ++selected;
         }
     }
@@ -963,10 +1345,12 @@ bool PortableSource::prepareModel(
             capture->world_=instanceWorld;capture->count_=captureCount;
         }else capture->reset();
     }
-    if(debugCapture_)debugSelection_=std::move(debugPicks);
-    ++stats_.drawPreparations;
-    stats_.selectedClusters+=selected;
-    stats_.forcedFinest=forceFinestForUnspecifiedPass;
+    if(!isolated){
+        if(debugCapture_)debugSelection_=std::move(debugPicks);
+        ++stats_.drawPreparations;
+        stats_.selectedClusters+=selected;
+        stats_.forcedFinest=forceFinestForUnspecifiedPass;
+    }
     return true;
 }
 
@@ -996,6 +1380,9 @@ void PortableSource::shutdown(gfx::Device& dev){
     firstIndex_=indexCount_=baseVertex_=0;
     sourceGeometryRevision_=sourceMaterialRevision_=0;
     primitiveOffsets_.clear(); legacyMaterialMask_.clear();
+    sunVsmResidencyEpoch_.reset();sunVsmResidentRanges_.clear();sunVsmDiskStream_=false;sunVsmDiskReferenceBytes_=0;
+    sunVsmLeafProofs_.clear();sunVsmProofSource_=nullptr;sunVsmProofAsset_=nullptr;sunVsmProofRevision_=0;
+    sunVsmCoarseProofComplete_=false;
     cpuGather_=false;
     cpuIndices_.clear();
     sidecarSkipped_=false;

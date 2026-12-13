@@ -34,7 +34,7 @@ public:
         out.origin_=local;
         out.up_=fxNormalize(local);
         Vec3 east,south;
-        game::CubeSphere::faceTangents(anchor.face,out.up_,east,south);
+        spatial::CubeSphere::faceTangents(anchor.face,out.up_,east,south);
         // Face tangents on warped cube faces need not be orthogonal.
         // Construct a right-handed basis with +Y radial outward.
         out.east_=fxNormalize(east-out.up_*east.dot(out.up_));

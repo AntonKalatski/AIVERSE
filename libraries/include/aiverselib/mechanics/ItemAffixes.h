@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
-// item-affixes: Diablo/Path of Exile style item generation and modification as data.
+// item-affixes: item generation and modification as data.
 // - Affix pools: prefix/suffix, exclusive groups, tiers, weights, item-level gates, slot masks, value ranges (integers).
 // - rollItem: seeded generation of an item instance (rarity = number of prefixes/suffixes); the same seed and data always
 //   give the same item. rerollValues / rerollAffix / addAffix / removeAffix are crafting operations with their own seeds.

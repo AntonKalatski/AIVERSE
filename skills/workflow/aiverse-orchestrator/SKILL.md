@@ -11,8 +11,12 @@ For an outdoor map sky, daylight or clouds (небо, облака), use [the na
 This is a workflow skill with no runtime library. The machine-readable index is
 `skills/catalog.json`; do not load every SKILL.md or the whole schema.
 
-1. Run `python3 tools/skills/catalog.py search "INTENT" --domain meta|gameplay`.
+1. Run `python3 tools/skills/catalog.py intent "FEATURE IN THE USER'S WORDS"` for each feature of the request
+   (rendering, lighting, camera, build...): it returns the owner, the supported setting or API, WebGL2 limits,
+   the fallback and the docs (`tools/skills/intents.json`). Then `python3 tools/skills/catalog.py search "INTENT"`
+   over all domains; add `--domain meta|gameplay` only when you look for game or meta libraries.
    Search supports English and common Russian terms. It suggests capabilities, not game requirements.
+   Working from another project with the engine as a dependency: start with `docs/agents/using-aiverse.md`.
 2. Choose exact IDs and run `plan --skills ID,ID --side client|server|both`.
    For clear aliases, `plan "магазин чат" --domain meta --side server` also works.
    Inspect the plan; resolve an ambiguous intent from project context before adding features.

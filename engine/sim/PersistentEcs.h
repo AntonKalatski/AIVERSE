@@ -16,6 +16,7 @@
 #include <vector>
 
 namespace aiverse {
+enum class EntityComponent : uint8_t { Absent, Present, Failed };
 class PersistentEcsRegistry {
 public:
     enum class Kind : uint8_t { Component=1, Resource=2 };
@@ -42,7 +43,7 @@ public:
 
     template<class T> void registerComponent(World& world,std::string id,uint32_t version=1) {
         static_assert(std::is_copy_constructible_v<T> && std::is_default_constructible_v<T>);
-        insert({std::move(id),Kind::Component,version,detail::componentTypeId<T>(),
+        Entry e{std::move(id),Kind::Component,version,detail::componentTypeId<T>(),
             [](Archive& a,const World& w) {
                 const size_t count=w.countExisting<T>();
                 if(count>kMaxEntities){a.fail();return;}
@@ -66,8 +67,31 @@ public:
                     pool.emplace(entity,std::move(item));
                 }
             },{}
-        });
-        world.pool<T>(); // registered empty pools are part of RTS pool accounting
+        };
+        e.get=[](const World& w,Entity entity,uint32_t version,std::string& out,std::vector<uint8_t>* trace) {
+            const T* source=w.tryGetConst<T>(entity);
+            if(!source)return EntityComponent::Absent;
+            T item=*source;out.clear();
+            Archive a(&out);a.formatVersion=version;a.trace=trace;io(a,item);
+            return a.ok()&&!(trace&&a.traceBlocked)?EntityComponent::Present:EntityComponent::Failed;
+        };
+        e.put=[](World& w,Entity entity,uint32_t version,const std::string* bytes) {
+            if(!w.alive(entity))return false;
+            if(!bytes){
+                if(!w.has<T>(entity))return false;
+                w.remove<T>(entity);return true;
+            }
+            T item{};
+            if(!bytes->empty()){
+                Archive a(*bytes);a.formatVersion=version;io(a,item);
+                if(!a.ok()||a.remaining()!=0)return false;
+            }
+            if(T* current=w.tryGet<T>(entity))*current=std::move(item);
+            else w.add<T>(entity,std::move(item));
+            return true;
+        };
+        insert(std::move(e));
+        world.pool<T>(); // registered empty pools are part of unit pool accounting
     }
 
     template<class T> void registerResource(std::string id,uint32_t version=1) {
@@ -164,6 +188,71 @@ public:
         }
         world=std::move(staged);return true;
     }
+    // LivePatch component edits (docs/livepatch.md Stage 41): one entity's value of one registered component,
+    // in its own io(Archive&) form. widths lists the byte width of every primitive in write order; empty with
+    // traced=false when the codec uses Archive::block (opaque: whole-value hex edits only).
+    struct ComponentValue {std::string bytes;std::vector<uint8_t> widths;bool traced=true;};
+    EntityComponent componentValue(const World& world,const std::string& id,Entity entity,ComponentValue& out)const {
+        const Entry* e=componentEntry(id);
+        if(!e)return EntityComponent::Failed;
+        out.widths.clear();out.traced=true;
+        auto r=e->get(world,entity,e->version,out.bytes,&out.widths);
+        if(r==EntityComponent::Failed){
+            out.widths.clear();out.traced=false;
+            r=e->get(world,entity,e->version,out.bytes,nullptr);
+        }
+        return r;
+    }
+    // Default-constructed value of a component (what "add" without a value installs), for widths.
+    bool componentDefault(const std::string& id,ComponentValue& out)const {
+        const Entry* e=componentEntry(id);
+        if(!e)return false;
+        World scratch;const Entity probe=scratch.create();
+        if(!e->put(scratch,probe,e->version,&kEmpty()))return false;
+        return componentValue(scratch,id,probe,out)==EntityComponent::Present;
+    }
+    std::vector<std::string> componentIds()const {
+        std::vector<std::string> out;
+        for(const auto& e:entries_)if(e.kind==Kind::Component&&e.get)out.push_back(e.id);
+        return out;
+    }
+    std::vector<std::string> componentsOf(const World& world,Entity entity)const {
+        std::vector<std::string> out;std::string scratch;
+        for(const auto& e:entries_)
+            if(e.kind==Kind::Component&&e.get&&e.get(world,entity,e.version,scratch,nullptr)!=EntityComponent::Absent)
+                out.push_back(e.id);
+        return out;
+    }
+    enum class ComponentEdit : uint8_t {Add,Set,Remove};
+    // Stages the edit on a copy of the World, requires the value to round-trip byte for byte (canonical
+    // encoding), runs every load validator and commits only if all of that holds. Add needs the component
+    // absent, Set and Remove need it present. bytes: Add/Set value (empty = default), ignored for Remove.
+    bool editComponent(World& world,ComponentEdit op,const std::string& id,Entity entity,const std::string& bytes,
+                       std::string* why=nullptr)const {
+        auto fail=[&](std::string reason){if(why)*why=std::move(reason);return false;};
+        const Entry* e=componentEntry(id);
+        if(!e)return fail("unknown persistent component");
+        if(!world.alive(entity))return fail("stale entity");
+        if(bytes.size()>kMaxEditBytes)return fail("value too large");
+        std::string scratch;
+        const bool present=e->get(world,entity,e->version,scratch,nullptr)==EntityComponent::Present;
+        if(op==ComponentEdit::Add&&present)return fail("component already present");
+        if(op!=ComponentEdit::Add&&!present)return fail("component absent");
+        World staged=world;
+        if(!e->put(staged,entity,e->version,op==ComponentEdit::Remove?nullptr:&bytes))return fail("value does not decode");
+        if(op!=ComponentEdit::Remove&&!bytes.empty()){
+            std::string back;
+            if(e->get(staged,entity,e->version,back,nullptr)!=EntityComponent::Present||back!=bytes)
+                return fail("value is not canonical (re-encodes differently)");
+        }
+        for(const auto& [name,validate]:validators_){
+            std::string reason;
+            if(!validate(staged,reason))return fail(name+": "+(reason.empty()?"invalid state":reason));
+        }
+        world=std::move(staged);return true;
+    }
+    static constexpr size_t kMaxEditBytes=4096;
+
     size_t componentCount()const {
         return size_t(std::count_if(entries_.begin(),entries_.end(),
             [](const Entry& e){return e.kind==Kind::Component;}));
@@ -222,7 +311,7 @@ public:
             a.block(chunk.data(),len);
             if(!a.ok())return fail("truncated payload: "+e.id);
             if(!a.writing()){
-                Archive sub(chunk);sub.formatVersion=version;
+                Archive sub(chunk);sub.formatVersion=version;sub.numericMode=a.numericMode;  // mode of the enclosing save
                 e.read(sub,staged,migration);
                 if(!sub.ok() || sub.remaining()!=0)return fail("invalid payload: "+e.id);
                 if(loaded)loaded->chunks.push_back({e.id,e.kind,version,std::move(chunk)});
@@ -244,6 +333,7 @@ public:
         h.str("aiverse.native.ecs.v1");
         h.u32(uint32_t(entries_.size()));
         for(const Entry& e:entries_) {
+            if(h.sectioning())h.section("ecs.persistent."+e.id);   // desync diagnosis only (engine/core/Hash.h); no bytes
             h.str(e.id);h.u32(uint32_t(e.kind));h.u32(e.version);
             Archive a(h);a.formatVersion=e.version;
             e.write(a,world);
@@ -257,6 +347,10 @@ private:
         void (*write)(Archive&,const World&);
         void (*read)(Archive&,World&,const Decoder*);
         std::map<uint32_t,Decoder> migrations;
+        // Components only: one entity's value (LivePatch component edits). put(nullptr) removes,
+        // put(empty) installs a default value, otherwise decodes exactly the given bytes.
+        EntityComponent (*get)(const World&,Entity,uint32_t,std::string&,std::vector<uint8_t>*)=nullptr;
+        bool (*put)(World&,Entity,uint32_t,const std::string*)=nullptr;
     };
 
     template<class T,class Fn>
@@ -290,6 +384,12 @@ private:
             [](const Entry& lhs,const std::string& rhs){return lhs.id<rhs;});
         entries_.insert(at,std::move(e));
     }
+    const Entry* componentEntry(const std::string& id)const {
+        auto it=std::lower_bound(entries_.begin(),entries_.end(),id,
+            [](const Entry& lhs,const std::string& rhs){return lhs.id<rhs;});
+        return it!=entries_.end()&&it->id==id&&it->kind==Kind::Component&&it->get&&it->put?&*it:nullptr;
+    }
+    static const std::string& kEmpty(){static const std::string empty;return empty;}
     std::vector<Entry> entries_;
     std::vector<std::pair<std::string,LoadValidator>> validators_;
     bool sealed_=false;

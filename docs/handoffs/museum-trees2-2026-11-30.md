@@ -96,5 +96,5 @@ Linux cloud (clang 18, Release, `/home/claude/build-trees2`), before the build r
   (`aiverse_renderbench.exe` built with MSVC; only C4456/C4244 shadowing/conversion warnings in
   TerraWeaveArborMesh.h:398/516/527 and TerraWeaveModelAdapter.h:235). Compile check only, nothing run.
 - Next: when `get_device_info` shows mac-studio-local, copy `/mnt/user-data/outputs/trees2-1.job` to
-  `/Volumes/KINGSTON/aiverse-buildq/req/trees2-1.job`, read `done/trees2-1.{status,log}`, stage and inspect
+  `$BUILD_VOLUME/aiverse-buildq/req/trees2-1.job`, read `done/trees2-1.{status,log}`, stage and inspect
   `<BD>-run/strip-stages.png`, `strip-grow.png`, `strip-die.png`, `shots/probe-*.png`.

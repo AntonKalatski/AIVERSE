@@ -1,7 +1,7 @@
 2026-11-25 23:21:40.238 AiverseStudioHTML5[27471:81586988] [studio-web] JS: CROSS bindingproof DONE_1
 2026-11-25 23:21:40.238 AiverseStudioHTML5[27471:81586988] [studio-web] JS: CROSS bindingproof VERIFIED assign, disconnect, undo and explicit save
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/shader-bindings-qa-lGsWG9/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
-/Volumes/KINGSTON/AIVERSE-builds/studio-only-editor/shader-bindings-qa-lGsWG9/Catalog.app: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/shader-bindings-qa-lGsWG9/Catalog.app/Contents/MacOS/aiversemcp: replacing existing signature
+$BUILD_VOLUME/AIVERSE-builds/studio-only-editor/shader-bindings-qa-lGsWG9/Catalog.app: replacing existing signature
 2026-11-25 23:21:56.410 AiverseStudioHTML5[27748:81588753] [studio-web] JS: CROSS bindingproof DONE_2
 2026-11-25 23:21:50.409 AiverseStudioHTML5[27748:81588753] [studio-web] JS: CROSS bindingproof VERIFIED restored bindings
 Shader edits left game rules unchanged.

@@ -43,8 +43,8 @@ generated/HumanAppearancePanel TSX/CSS, humanLookSchema and tests; VIVID
 HumanMaterials.cpp, appearance test, Creator main; docs/vivid.md and new
 vivid-appearance-controls.md. See git show for exact full paths.
 
-Verification, all builds/caches/assets/logs on KINGSTON at
-`/Volumes/KINGSTON/AIVERSE-builds/motionweave-vivid/`:
+Verification, all builds/caches/assets/logs on BUILD_VOLUME at
+`$BUILD_VOLUME/AIVERSE-builds/motionweave-vivid/`:
 - Final native app/Creator/GPU target build PASS: full-character/
   build-look-publish-final.log. Previous build-studio-look-final.log also built
   the app and new session target; build-look-session-test.log final fixture.
@@ -63,14 +63,14 @@ Verification, all builds/caches/assets/logs on KINGSTON at
 - npm run typecheck PASS; npm run test:web 75/75 PASS (including 2 profile import
   tests). web-look-checks.log records passing tests plus an initial failed
   `tsc -b --tsBuildInfoFile` attempt (TS5094). Corrected to `npx tsc --incremental
-  --tsBuildInfoFile <KINGSTON>/web-look.tsbuildinfo` and `npx vite build`: PASS.
+  --tsBuildInfoFile <BUILD_VOLUME>/web-look.tsbuildinfo` and `npx vite build`: PASS.
   Final web-look-final-build.log PASS; bundle copied into native app and verified
-  present. Existing dist symlink targets KINGSTON. First npm attempt used repo
+  present. Existing dist symlink targets BUILD_VOLUME. First npm attempt used repo
   root and failed ENOENT; corrected explicit apps/studio-web workdir. Dock tests
   initially exposed generator not adding the default right-stack entry, then
   old two-tab assumptions; registration and fixtures updated, all pass.
 - Python UI contracts: 29/29 PASS, test-studio-contracts-look-final.log, using
-  PYTHONPYCACHEPREFIX on KINGSTON. git diff --check PASS.
+  PYTHONPYCACHEPREFIX on BUILD_VOLUME. git diff --check PASS.
 - Real Creator Metal --smoke --still --asset ada-look-controls/manifest.json:
   ada-matte-final-portrait.{log,ppm,png} and --appearance look-variation.json
   ada-look-variant-fixed-full.{log,ppm,png}, ada-look-variant-portrait.*.
@@ -80,11 +80,11 @@ Verification, all builds/caches/assets/logs on KINGSTON at
 - UI tool reports Mac locked. User explicitly replied 'Пока проверяй без
   интерфейса'. WKWebView desktop/240px interaction/screenshots NOT RUN; no claim
   of manual UI acceptance. verify_mac.sh not run literally because it hardcodes
-  a repo-local build directory; relevant builds/tests performed at KINGSTON.
+  a repo-local build directory; relevant builds/tests performed at BUILD_VOLUME.
   Full engine suite, animation-wide body/clothing/culling checks and Vulkan/GLES
   NOT RUN. No CI/push/main mutation.
 
-Ready external sample: KINGSTON root `VIVID-Look-Lab/content/Ada` with source
+Ready external sample: BUILD_VOLUME root `VIVID-Look-Lab/content/Ada` with source
 companion, `human-looks/Ada-Matte.json`, `Ada-Variation.json`, and launcher
 `Open-VIVID-Look-Lab.command`. Project was prepared, not opened interactively.
 Choose Panels > VIVID Appearance, select Ada/model.gltf, Load model profile,

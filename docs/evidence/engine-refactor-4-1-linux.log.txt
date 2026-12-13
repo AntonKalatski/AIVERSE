@@ -1,0 +1,18 @@
+engine-refactor-4-1 Linux x86_64 GCC Release, branch tip 3b370484 (before merging main), build tree $BUILD_ROOT/linux-release
+ninja: full build, 0 compile errors after installing EGL/GLES headers
+ctest -j4 --timeout 1500 (EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1):
+99% tests passed, 6 tests failed out of 860
+Failed (outside this change):
+	181 - aiverse_net_tests (Failed)
+	228 - release_tools (Failed)
+	404 - compute_policy (Failed)
+	410 - compute_twin_catalog (Failed)
+	447 - sun_vsm_renderer_casters_vulkan (Failed)
+	716 - rt_deform_visibility_vulkan (Subprocess aborted)
+  aiverse_net_tests: container has no IPv6 (known)
+  rt_deform_visibility_vulkan: lavapipe (known)
+  release_tools: build tree not configured with AIVERSE_PORTABLE_PATHS=ON
+  compute_policy: caverns.mesh twin changed in main 4d2c34d1
+  compute_twin_catalog: engine/render/ModelTextureBudget.h marker from main (this change's own markers fixed)
+  sun_vsm_renderer_casters_vulkan: modelVertexOverrideGpuReady false on lavapipe; code path untouched by this change; not rerun on base main
+Focused: byte_codecs, core_kernels, voxel_game, voxel_bot_match, voxel_server, layers_subsystems_test (8), lighting_gi_gpu_paged_bvh, physis_parallel, motionweave_workers: pass

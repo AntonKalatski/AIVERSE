@@ -4,6 +4,8 @@
     python3 tools/release/test_release.py [path/to/aiversemcp [templates-directory]]
 
 1. index.json (publish_builds.write_index): fake packages for windows / macos / linux, every field checked.
+   macOS architecture check (package_engine.check_mac_archs) and the release workflow helpers
+   (release_assets.py: tag/version match, release notes, local path scan).
 2. With an aiversemcp path: package_engine.py --platform linux from a folder holding only that aiversemcp (a
    tools-only package), unpack it to a temp folder outside the repo and drive the unpacked aiversemcp over
    MCP stdio WITHOUT --engine: tools/list, create_project from a template, map_generate, map_validate,
@@ -17,6 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import publish_builds  # noqa: E402
+import package_engine  # noqa: E402
+import release_assets  # noqa: E402
 
 
 def fake_pe(machine):
@@ -99,6 +103,89 @@ def test_index():
     print("index.json: ok")
 
 
+def fake_fat(*cpus):
+    head = struct.pack(">II", 0xCAFEBABE, len(cpus))
+    for cpu in cpus:
+        head += struct.pack(">IIIII", cpu, 0, 0x4000 * (1 + len(head)), 0x100, 14)
+    return head + bytes(64)
+
+
+def expect_exit(fn, *args):
+    try:
+        fn(*args)
+    except SystemExit as e:
+        return str(e.code)
+    raise AssertionError(f"{fn.__name__} did not refuse")
+
+
+def test_mac_archs():
+    arm, x86 = 0x0100000C, 0x01000007
+    assert package_engine.macho_archs(fake_macho(arm)) == {"arm64"}
+    assert package_engine.macho_archs(fake_macho(x86)) == {"x86_64"}
+    assert package_engine.macho_archs(fake_fat(x86, arm)) == {"arm64", "x86_64"}
+    assert package_engine.macho_archs(b"\xca\xfe\xba\xbe\x00\x00\x00\x34" + bytes(64)) is None, "a Java class is not Mach-O"
+    assert package_engine.macho_archs(fake_elf(62)) is None and package_engine.macho_archs(b"#!/bin/sh\n") is None
+    with tempfile.TemporaryDirectory(prefix="rts-macarch-") as tmp:
+        app = os.path.join(tmp, "Studio.app", "Contents", "MacOS")
+        os.makedirs(app)
+        def put(name, data):
+            with open(os.path.join(app, name), "wb") as f:
+                f.write(data)
+        put("Studio", fake_fat(x86, arm))
+        put("readme.txt", b"text")
+        put("aiversemcp", fake_fat(arm, x86))
+        root = [os.path.join(tmp, "Studio.app")]
+        assert package_engine.check_mac_archs(root, "universal") == 2
+        assert package_engine.check_mac_archs(root, "arm64") == 2
+        put("aiversemcp", fake_macho(arm))
+        assert "not universal" in expect_exit(package_engine.check_mac_archs, root, "universal")
+        assert package_engine.check_mac_archs(root, "arm64") == 2
+        put("aiversemcp", fake_macho(x86))   # the 4.0.0 case: cmake under Rosetta, no CMAKE_OSX_ARCHITECTURES
+        msg = expect_exit(package_engine.check_mac_archs, root, "arm64")
+        assert "aiversemcp: x86_64" in msg and tmp not in msg, msg
+        empty = os.path.join(tmp, "empty")
+        os.makedirs(empty)
+        assert "no Mach-O" in expect_exit(package_engine.check_mac_archs, [empty], "universal")
+    print("macOS architectures: ok")
+
+
+def test_release_assets():
+    assert release_assets.check_tag("v4.1.0", "4.1.0") == ""
+    assert release_assets.check_tag("v4.1.0-rc.1", "4.1.0") == ""
+    assert "does not match" in release_assets.check_tag("v4.0.0", "4.1.0")
+    assert "is not v" in release_assets.check_tag("4.1.0", "4.1.0")
+    assert "is not v" in release_assets.check_tag("v4.1", "4.1.0")
+    assert release_assets.engine_version().count(".") == 2
+    releases = {"next": {"version": "4.2.0", "summaryEn": "Next summary."},
+                "releases": [{"version": "4.1.0", "summaryEn": "Summary EN.", "summary": "Сводка.",
+                              "highlights": [{"title": "Т", "titleEn": "Title", "text": "Текст", "textEn": "Text."},
+                                             {"title": "Только русский", "text": "Текст"}]}]}
+    with tempfile.TemporaryDirectory(prefix="rts-notes-") as assets:
+        for name in ("AIVERSE-4.1.0-0123abcd-macos.zip", "AIVERSE-4.1.0-0123abcd-windows.zip",
+                     "AIVERSE-4.1.0-sample-Skirmish-android.apk", "AIVERSE-4.1.0-sample-Skirmish-ios-simulator.zip",
+                     "AIVERSE-4.1.0-sample-Skirmish-web.zip", "notes.txt"):
+            open(os.path.join(assets, name), "w").close()
+        body = release_assets.notes("4.1.0", releases, "0123abcdef9876", assets)
+    assert body.startswith("Summary EN.\n"), body
+    assert "**Title**\n\nText.\n" in body and "**Только русский**" in body, body
+    assert "universal (Apple Silicon and Intel)" in body and "iOS Simulator" in body and "Android (APK" in body, body
+    assert "notes.txt" not in body and "Packages are built from 0123abcdef." in body, body
+    assert body.rstrip().endswith("(" + release_assets.SITE + ")"), body
+    assert release_assets.notes("4.2.0", releases).startswith("Next summary.\n")
+    assert release_assets.notes("9.9.9", releases).startswith("AIVERSE 9.9.9.\n")
+    with tempfile.TemporaryDirectory(prefix="rts-scan-") as tmp:
+        app = os.path.join(tmp, "Game.app")
+        os.makedirs(app)
+        with open(os.path.join(app, "Game"), "wb") as f:
+            f.write(b"\0assert failed in src/engine/core/a.cpp\0")
+        release_assets.scan([app], [os.path.join(tmp, "work")])
+        with open(os.path.join(app, "Game"), "ab") as f:
+            f.write(os.path.join(tmp, "work", "dist", "a.cpp").encode())
+        msg = expect_exit(release_assets.scan, [app], [os.path.join(tmp, "work")])
+        assert "Game.app/Game: build path" in msg and tmp not in msg, msg
+    print("release workflow helpers: ok")
+
+
 def unzip_with_modes(path, dest):
     """zipfile.extractall drops the executable bits package_engine.py stored; restore them."""
     with zipfile.ZipFile(path) as z:
@@ -155,7 +242,9 @@ def test_package(aiversemcp, templates_dir):
         os.makedirs(bin_dir)
         forget_source_dir(aiversemcp, os.path.join(bin_dir, "aiversemcp"), ROOT)
         zpath = subprocess.check_output([sys.executable, os.path.join(HERE, "package_engine.py"), "--platform", "linux",
-                                         "--bin", bin_dir, "--out", os.path.join(tmp, "dist")], text=True).strip()
+                                         "--bin", bin_dir, "--out", os.path.join(tmp, "dist"),
+                                         # a test build (not AIVERSE_PORTABLE_PATHS): the zip is private and deleted below
+                                         "--allow-local-paths"], text=True).strip()
         assert os.path.basename(zpath).endswith("-linux.zip"), zpath
         unpacked = os.path.join(tmp, "unpacked")
         unzip_with_modes(zpath, unpacked)
@@ -195,6 +284,8 @@ def test_package(aiversemcp, templates_dir):
 
 if __name__ == "__main__":
     test_index()
+    test_mac_archs()
+    test_release_assets()
     if len(sys.argv) > 1:
         catalog = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("AIVERSE_TEMPLATES_DIR")
         if not catalog:

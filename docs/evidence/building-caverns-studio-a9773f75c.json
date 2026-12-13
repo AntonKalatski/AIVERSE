@@ -3,7 +3,7 @@
   "argv": [
     "ctest",
     "--test-dir",
-    "/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build",
+    "$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build",
     "-R",
     "^(studio_building_topology|studio_session|studio_bridge|studio_material_schema|library_building_style|library_building_features|library_building_runtime|library_building_surface_patterns|studio_building_preview)$",
     "--output-on-failure",
@@ -12,5 +12,5 @@
   ],
   "exit_code": 0,
   "log": "docs/evidence/building-caverns-studio-a9773f75c.log.txt",
-  "sha256": "b2f4725ce43e28a365c92096d8221413e15c71566230a16a631c7acd2713a4dc"
+  "sha256": "b949979ad27c297ceaf87fc8289a5096cd2c4096a7d70fa95f34300d699b580b"
 }

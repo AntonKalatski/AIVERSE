@@ -1,6 +1,7 @@
 // Portable immutable signed-distance lattice interchange. No GPU or filesystem ownership.
 #pragma once
 #include "SpectraStaticSdfVolume.h"
+#include "../data/Checksums.h"
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -39,13 +40,7 @@ inline uint32_t get(std::string_view s,size_t p){
 }
 inline void putFloat(std::string& out,float f){uint32_t v;std::memcpy(&v,&f,4);put(out,v);}
 inline float getFloat(std::string_view s,size_t p){uint32_t v=get(s,p);float f;std::memcpy(&f,&v,4);return f;}
-inline uint32_t checksum(std::string_view bytes){
-    uint32_t crc=0xffffffffu;
-    for(unsigned char c:bytes){
-        crc^=c;for(unsigned i=0;i<8;++i)crc=(crc>>1)^(0xedb88320u & (0u-(crc&1u)));
-    }
-    return ~crc;
-}
+inline uint32_t checksum(std::string_view bytes){ return data::crc32(bytes); }
 }
 // SDFB, version, dimension, origin.xyz, spacing, sample count; floats x-fastest;
 // trailing CRC32 of header + payload. Explicit little endian, no native struct padding.

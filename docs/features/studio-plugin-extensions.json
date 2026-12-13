@@ -1,0 +1,220 @@
+{
+  "schema": 1,
+  "id": "studio-plugin-extensions",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/PackageOps.cpp",
+    "apps/editor/core/StudioPlugin.cpp",
+    "apps/editor/core/StudioPlugin.h",
+    "apps/studio-native/StudioFramePolicy.h",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioPluginOpCalls.h",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioSession.h",
+    "apps/studio-native/linux/StudioWebBridge.h",
+    "apps/studio-native/mac/Main.mm",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/components/ExtensionSlot.tsx",
+    "apps/studio-web/src/components/NestedDockWorkspace.css",
+    "apps/studio-web/src/components/NestedDockWorkspace.tsx",
+    "apps/studio-web/src/contributions.ts",
+    "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/PluginWindowPanel.tsx",
+    "apps/studio-web/src/panels/generated/PluginManagerPanel.tsx",
+    "apps/studio-web/src/panels/pluginWindows.ts",
+    "apps/studio-web/src/pluginHost.ts",
+    "apps/studio-web/src/pluginOps.ts",
+    "apps/studio-web/src/pluginRuntime.ts",
+    "apps/studio-web/src/pluginSandbox.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/contributions.test.mjs",
+    "apps/studio-web/tests/pluginOps.test.mjs",
+    "apps/studio-web/tests/pluginSandbox.test.mjs",
+    "docs/agent-handoffs/studio-plugin-extensions-p5a.md",
+    "docs/devlog/entries/2026-12-12-studio-plugin-ops.json",
+    "docs/devlog/entries/2026-12-12-studio-plugin-sandbox-mac.json",
+    "docs/devlog/entries/2026-12-12-studio-plugin-signed-catalog.json",
+    "docs/devlog/live/entries.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/studio-plugin-extensions-p5a-linux.json",
+    "docs/evidence/studio-plugin-extensions-p5a-linux.log.txt",
+    "docs/features/studio-plugin-extensions.json",
+    "docs/handoff/studio-html5/plugin-extensions.md",
+    "docs/handoff/studio-html5/plugin-manager.md",
+    "skills/workflow/aiverse-editor-extension/SKILL.md",
+    "tests/studio_plugin_manager.py",
+    "tests/studio_plugins/frame_policy_test.cpp",
+    "tests/studio_plugins/loader_test.cpp",
+    "tests/studio_plugins/op_calls_test.cpp",
+    "tests/studio_plugins/run_standalone.sh",
+    "tests/studio_plugins/sandbox_frame_chromium.cjs",
+    "tools/studio-plugins/manager.py",
+    "tools/studio-plugins/sign.py",
+    "tools/studio-plugins/verified-authors.json",
+    "tools/studio-plugins/sdk.py",
+    "examples/studio-plugins/hello-studio/plugin.json",
+    "examples/studio-plugins/hello-studio/main.js",
+    "apps/studio-web/src/panels/generated/PluginManagerPanel.css",
+    "docs/agent-handoffs/studio-plugin-extensions-p5b.md"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "P0 contribution registry; P1 package format aiverse-studio-plugin-1, enable/disable state, permissions record, trusted-install consent and a generic native loader without plugin ids. P2 trusted runtime activate(studio) with hot reload and safe mode. P3 sandboxed plugins in isolated frames with permission-checked RPC. P4 slots in Inspector/Hierarchy/Assets/Scene/status bar and wrap/replace/hide of built-in parts and whole windows (studioSurfaces.ts). P6/P6b Ed25519 build signatures by verified authors, kept next to each plugin in the catalog repository (signatures.json, sign.py builds --into / apply) instead of a whole-index signature; with keys listed, full access needs the author's signature (verified-authors.json schema 3; keys not yet published). Mac gate fix: sandbox frames load in WKWebView/WebKitGTK (child frames limited to about:srcdoc). P5a JS operations of UI plugins (contributes.ops) callable by MCP through the Studio agent link, studio_plugin_runtime MCP op. P5b Dev mode: per-user switch with a warning, install/reload of a plugin folder (trusted included), turning it off disables folder plugins; tools/studio-plugins/sdk.py digest/check/pack; example examples/studio-plugins/hello-studio; MCP studio_plugin_dev. Plugin Manager: search, list, plugin page with media/description/version/dependency cards, download progress. Verified author mark (verified-authors.json, chromealex by default); Mac review fixes.",
+      "evidence": [
+        "apps/studio-web/src/contributions.ts",
+        "apps/editor/core/StudioPlugin.cpp",
+        "tools/studio-plugins/manager.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One registry for built-in UI and plugins; owners and stable ids; document edits stay in native ops. Design in the handoff doc.",
+      "evidence": [
+        "docs/handoff/studio-html5/plugin-extensions.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "manageStudioPlugins adds enable/disable; studioPluginExtension(panel) replaces the medical-only script getters; one loader for all plugin.json packages.",
+      "evidence": [
+        "apps/editor/core/StudioPlugin.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Editor extension skill notes the registry, slots/parts, contributes.ops and the plugin authoring loop (example, sdk.py digest, Dev mode / studio_plugin_dev, sdk.py pack).",
+      "evidence": [
+        "skills/workflow/aiverse-editor-extension/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "studio_plugins_status reports enabled, trust, permissions, extends and loadError; studio_plugin_runtime lists the runtime with declared JS operations; plugin JS operations are studioLinkOnly tools; studio_plugin_dev installs/reloads a plugin folder while the user has Dev mode on. Built aiversemcp audit not run.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Typecheck, Vite build and web tests on Linux; desktop WKWebView not run.",
+      "evidence": [
+        "apps/studio-web/src/App.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Plugin Manager shows access, permissions, enabled state and load errors; Inspector slots come in P4.",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/PluginManagerPanel.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Per-user state.json with disabled ids and accepted permissions; damaged file reads as empty.",
+      "evidence": [
+        "tools/studio-plugins/manager.py",
+        "tests/studio_plugin_manager.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Studio UI extension does not create or edit a graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Menus apply the registry lazily when opened; not measured.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux web tests only.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency; React and the existing Studio UI.",
+      "evidence": [
+        "apps/studio-web/package.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Registry under Node; manager lifecycle in Python; loader test with fake modules.",
+      "evidence": [
+        "apps/studio-web/tests/contributions.test.mjs",
+        "tests/studio_plugin_manager.py",
+        "tests/studio_plugins/loader_test.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Example plugin comes in P5.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux: Python manager test, standalone build of the loader test (also with ASan/UBSan), web tests. CTest target and Mac quick gate not run.",
+      "evidence": [
+        "tests/studio_plugin_manager.py",
+        "tests/studio_plugins/loader_test.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoffs per stage.",
+      "evidence": [
+        "docs/agent-handoffs/studio-plugin-extensions-p0.md",
+        "docs/agent-handoffs/studio-plugin-extensions-p1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Design, trust levels, stages and registry API.",
+      "evidence": [
+        "docs/handoff/studio-html5/plugin-extensions.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "No captures yet.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-editor-extension"
+    ],
+    "mcp_tools": [
+      "studio_plugins_status",
+      "studio_plugin_runtime",
+      "studio_plugin_dev"
+    ],
+    "studio_panels": [
+      "plugin_manager"
+    ],
+    "studio_methods": [
+      "studio.pluginManager",
+      "studio.pluginModule",
+      "studio.pluginOpClaim",
+      "studio.pluginOpReply",
+      "studio.pluginRuntime",
+      "studio.pluginWindows"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/studio-plugin-extensions-p5a-linux.json",
+    "docs/evidence/studio-plugin-extensions-p3-mac-fix-linux.json",
+    "docs/evidence/studio-plugin-extensions-p6b-linux.json",
+    "docs/evidence/studio-plugin-extensions-mac2-fix-linux.json",
+    "docs/evidence/studio-plugin-extensions-p5b.json"
+  ]
+}

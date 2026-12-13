@@ -1,9 +1,9 @@
-// Planet renderer of the RTS view (GameView owns one when the map has a `world` block).
+// Planet renderer of the unit view (GameView owns one when the map has a `world` block).
 //
 // Terrain: per body six faces, each a quadtree of chunks (16 x 16 quads; level k = 2^k cells per quad),
 // CDLOD selection by camera distance with geomorphing in the vertex shader (odd vertices slide onto the
 // coarser grid, diagonal (0,0)-(1,1) like the flat terrain), skirts on every chunk edge hide the cracks
-// between levels and across face seams (seam vertices are bit-identical: RtsSphere corner directions).
+// between levels and across face seams (seam vertices are bit-identical: Sphere corner directions).
 // Chunks are built lazily on first use and kept. Culling per chunk: frustum (bounding sphere) + horizon
 // (the body occludes chunks behind its limb).
 // Look: the flat terrain's materials and tiers (TerrainLook: Low = vertex colours by cell kind, Medium+ =

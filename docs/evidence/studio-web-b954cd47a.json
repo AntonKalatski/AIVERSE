@@ -3,7 +3,7 @@
   "argv": [
     "bash",
     "-ec",
-    "native=/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-source\ngit diff --exit-code HEAD \"$(git -C \"$native\" rev-parse HEAD)\" -- apps/studio-web tools/studio\nnpm --prefix \"$native/apps/studio-web\" run test:web\nexport AIVERSE_STUDIO_WEB_DIST=/Volumes/KINGSTON/AIVERSE-builds/building-caverns-gate-build/stage37-studio/web\npython3.12 -m unittest discover -s tools/studio -p \"test_*.py\" -v"
+    "native=$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-source\ngit diff --exit-code HEAD \"$(git -C \"$native\" rev-parse HEAD)\" -- apps/studio-web tools/studio\nnpm --prefix \"$native/apps/studio-web\" run test:web\nexport AIVERSE_STUDIO_WEB_DIST=$BUILD_VOLUME/AIVERSE-builds/building-caverns-gate-build/stage37-studio/web\npython3.12 -m unittest discover -s tools/studio -p \"test_*.py\" -v"
   ],
   "exit_code": 0,
   "log": "docs/evidence/studio-web-b954cd47a.log.txt",

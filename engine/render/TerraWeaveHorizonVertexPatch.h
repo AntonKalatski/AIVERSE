@@ -1,5 +1,5 @@
 // TerraWeave Horizon: conservative GPU vertex range updates for
-// unchanged index/cluster topology. Shared with all native genres.
+// unchanged index/cluster topology. Shared with all native games.
 // No GL/Metal/Vulkan code and NO writing into global pooled geometry.
 #pragma once
 #include "engine/render/TerraWeaveHorizonGpuPatch.h"

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <string>
 #include <cstdint>
 namespace aiverse::render::hybrid {
@@ -15,13 +16,13 @@ struct alignas(16) DdgiRadianceUniforms {
 };
 static_assert(sizeof(DdgiRadianceUniforms)==48);
 inline std::string ddgiRadianceSource(bool metal){
- return std::string(metal?R"S(
+ return std::string(metal?AIVERSE_MSL_SOURCE(R"S(
 #include <metal_stdlib>
 using namespace metal;
 #define V4 float4
 #define V3 float3
 #define FN static
-)S":R"S(#version 450
+)S"):R"S(#version 450
 #define V4 vec4
 #define V3 vec3
 #define FN
@@ -39,7 +40,7 @@ FN V4 evaluateRadiance(V4 trace,V4 direction,SurfaceLighting s,V4 sky,V4 ground)
       +max(s.emissive.xyz,V3(0.0));
  return V4(l*c,c);
 }
-)S"+(metal?R"S(
+)S"+(metal?AIVERSE_MSL_SOURCE(R"S(
 struct U {float4 sky,ground;uint4 counts;};
 kernel void ddgiRadiance(device const float4* rays [[buffer(0)]],
  device const float4* hits [[buffer(1)]],device const SurfaceLighting* surfaces [[buffer(2)]],
@@ -47,7 +48,7 @@ kernel void ddgiRadiance(device const float4* rays [[buffer(0)]],
  if(i>=u.counts.x)return;
  output[i]=evaluateRadiance(hits[i*2u],rays[i*2u+1u],surfaces[i],u.sky,u.ground);
 }
-)S":R"S(
+)S"):R"S(
 layout(local_size_x=64) in;
 layout(std430,binding=12) readonly buffer Rays {vec4 rays[];};
 layout(std430,binding=13) readonly buffer Hits {vec4 hits[];};

@@ -21,7 +21,7 @@ Branch `feature/aiv20261121_no-genre` (written in `feature/aiv20261121_no-genre-
   `aiverse_rts_authored_pose_test` (main e128dfd38) does not link on macOS - taken out of the default build in
   ddc7e4a80 with a comment, MAIN agent to give it the renderer sources + platform stubs of `aiverse_tests`.
 
-## Verification (Mac Studio, build dir `/Volumes/KINGSTON/aiverse-build/no-genre-a`, commit 779c5f892)
+## Verification (Mac Studio, build dir `$BUILD_VOLUME/aiverse-build/no-genre-a`, commit 779c5f892)
 - Build: PASS (all targets incl. editor, fps, fps server, headless).
 - CTest: 362/363 PASS (`aiverse_tests` 1113 s, `fps` 31 s incl. `raceMode`, `fps_transport`, `world_async`,
   `skill_library_isolation`, `ecs_real_genre_replay_test`). Only failure: `skill_audit` -

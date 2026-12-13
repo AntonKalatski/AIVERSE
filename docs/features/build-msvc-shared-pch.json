@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "id": "build-msvc-shared-pch",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "CMakeLists.txt adds option AIVERSE_PCH (default ON). With MSVC and the Visual Studio or Ninja generator, aiverse_pch precompiles 48 standard headers and every in-repository C++ target with matching meaning-relevant flags reuses it with REUSE_FROM; third-party, C and Objective-C sources and sources with own compile options skip it.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Build-system only; no source, target name or link change. Other compilers and generators get no PCH and build as before.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No C++ or Lua API change.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change speeds up the MSVC build and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change speeds up the MSVC build and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change speeds up the MSVC build and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change speeds up the MSVC build and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change speeds up the MSVC build and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "MSVC 14.44 Debug, Ninja -j12, compile only (all 1913 objects, no linking): 600-626 s without PCH -> 504-512 s with PCH (about -17%). Touching Renderer3D.h: 243-250 s -> 216-221 s (about -12%). One like-for-like full build with linking: 962 s -> 917 s (-5%). Build tree size +1.5%.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC (Ninja and Visual Studio generators) built locally with PCH; Linux gcc, MinGW, web and Android built on fork CI without PCH. macOS not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency; uses CMake target_precompile_headers and cmake_path, both within the existing cmake_minimum_required 3.22.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Build-system change; no runtime behaviour.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change speeds up the MSVC build and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No new test: existing tests are the check (aiverse_tests fixed_, json_, ecs_ and ctest physical_units, coordinate_frames, time_series on the MSVC PCH build). See the handoff. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, measurements, CI runs and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The option and its MSVC-only scope are documented in the CMakeLists.txt comment and the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/build-msvc-shared-pch-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change speeds up the MSVC build and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

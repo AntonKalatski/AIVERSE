@@ -5,9 +5,9 @@
     "-ec",
     "b=\"$1\"; ctest --test-dir \"$b/all-tests\" -R \"^(rt_scene_contract|lighting_lumaweave_exact|lighting_model_vt_shader_injection|virtual_texture|splash_boot_steps|terraweave_forest_scene|reflection_probes_unit)\" --no-tests=error --output-on-failure; ctest --test-dir \"$b\" -R \"^studio_(metal|render)_lighting$\" --no-tests=error --output-on-failure; \"$b/aiverse_museum_range_content_test\" \"$PWD/demos/museum\"; AIVERSE_MUSEUM_RANGE_ASSETS=\"$PWD/demos/museum/scene/weapons\" \"$b/all-tests/aiverse_museum_range_assets\"; python3 tests/editor/scene_entity_mcp.py --binary \"$b/all-tests/aiversemcp\" --output \"$b/current-mcp-fixtures\"",
     "verify",
-    "/Volumes/KINGSTON/AIVERSE-builds/museum-final-integration"
+    "$BUILD_VOLUME/AIVERSE-builds/museum-final-integration"
   ],
   "exit_code": 0,
   "log": "docs/evidence/museum-main-api-20261202.log.txt",
-  "sha256": "19bc8acee8ae047e3a61ab34430aec0015e0b952c35767edcd3184ab83d91b31"
+  "sha256": "7a69ece77d351d450808a68f374337ed3e3dd397bfa35465c0b8f8bad5a76a4a"
 }

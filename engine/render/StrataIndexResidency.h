@@ -1,5 +1,5 @@
 #pragma once
-// STRATA Stage 15: budgeted index-only GPU residency, shared by all genres.
+// STRATA Stage 15: budgeted index-only GPU residency, shared by all games.
 // Source Model VB remains owned by Renderer3D / GlobalGeometryPool.
 // Residency is one immutable, compact indexed RHI buffer generation; never
 // overwrite GPU indices while an earlier frame may still read them.

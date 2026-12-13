@@ -1,4 +1,4 @@
-AIVERSE tests | commit=6017efb3a | build=/Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests | report=/Volumes/KINGSTON/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-153813-91296
+AIVERSE tests | commit=6017efb3a | build=$BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests | report=$BUILD_VOLUME/AIVERSE-builds/aiv292/all-tests/test-reports/20261203-153813-91296
 PASS configure
 PASS build
 101/628 Test #229: geometry_clipmap ................................   Passed    3.75 sec

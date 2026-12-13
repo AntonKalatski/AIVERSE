@@ -8,6 +8,6 @@ Base 4b628a852d7c68da49d537ea71f1b9353f37e163; scope 5db03a537b64ce1109563325408
 - StudioPlanetForestSnapshot.h and web types/panel: focusBody/focusPlantCount, actual sampled row count, global summary distinction, clear live terrain and budget status. Root positions and consequence transforms remain from same ECS sample. No new physics, persistent schema or runtime authority. No separate per-body paging, camera-local sampling, or full forest population rendering.
 - docs/devlog/systems.json: in progress.
 
-Evidence: Git source commits and inspection only. C++/TypeScript build, CTest, real Metal upload/retirement, deformation visual acceptance, shared budget/rollback and body-switch tests, performance, MCP audit NOT RUN. Remote source edits; no Mac KINGSTON build here. No main merge or release; no verified production-ready claim.
+Evidence: Git source commits and inspection only. C++/TypeScript build, CTest, real Metal upload/retirement, deformation visual acceptance, shared budget/rollback and body-switch tests, performance, MCP audit NOT RUN. Remote source edits; no Mac BUILD_VOLUME build here. No main merge or release; no verified production-ready claim.
 
 Next: Stage 161D5 feature completion audit, address remaining UX/runtime parity gaps (body selector, continuous drag, native MCP coverage, camera-local/paged live forest sampling, authoritative terrain picking mode), then integrated native acceptance and handoff. Avoid marking feature complete before actual build and acceptance.

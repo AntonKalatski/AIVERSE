@@ -8,7 +8,7 @@ Previous stage: `docs/agent-handoffs/spectrafx-stage104-renderer3d-metal-2026-11
 
 ## Verified native hardware evidence
 
-The user provided actual command output from Mac Studio (Darwin, Metal Apple M3 Ultra), working tree `/Users/aleksandrfeer/Projects/AIVERSE-spectrafx-validation`, build `build/spectrafx-validation`.
+The user provided actual command output from Mac Studio (Darwin, Metal Apple M3 Ultra), working tree `$HOME/Projects/AIVERSE-spectrafx-validation`, build `build/spectrafx-validation`.
 
 - `ctest_full`: **126/126 PASS**, 0 failed, 860.06 s wall time.
 - `ctest_spectrafx`: **11/11 PASS**, 0 failed, 3.73 s wall time. Includes architecture, graph compiler/assets, ECS presentation, contract, Metal compute/billboard/RHI/Renderer3D scene, evidence parser and production HybridPlayback retirement test.

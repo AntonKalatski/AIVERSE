@@ -1,6 +1,6 @@
 from pathlib import Path
 import json, subprocess, shutil, tempfile
-r=Path('/private/tmp/aiverse-issue223'); b=Path('/Volumes/KINGSTON/AIVERSE-builds/codex-issue223-minimap-atlas-quick')
+r=Path('/private/tmp/aiverse-issue223'); b=Path('$BUILD_VOLUME/AIVERSE-builds/codex-issue223-minimap-atlas-quick')
 p=Path(tempfile.mkdtemp(prefix='settings-mcp-',dir=b/'fixtures'))
 shutil.copytree(r/'demos/client-command-controls',p,dirs_exist_ok=True)
 e=r/'docs/evidence/issues-material-mcp-current-20261127'; e.mkdir(exist_ok=True)

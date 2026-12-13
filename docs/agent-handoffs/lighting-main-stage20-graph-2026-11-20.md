@@ -11,12 +11,12 @@ Added actual pixel fixture with four sampled graph textures, High/Low, per-view
 GI off, AO, light removal/restoration. This replaces the previous blanket graph
 exclusion without overwriting the first graph texture with a GI atlas.
 
-Built aiverse_hdr_scene/aiverse_hdr_gl on KINGSTON with its TMPDIR; PASS.
-run-tests.sh --no-build --build-dir /Volumes/KINGSTON/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_graph_gi_':
+Built aiverse_hdr_scene/aiverse_hdr_gl on BUILD_VOLUME with its TMPDIR; PASS.
+run-tests.sh --no-build --build-dir $BUILD_VOLUME/AIVERSE/Builds/.temp/lighting-completion-20261120/build --filter '^lighting_graph_gi_':
 2/2 PASS, six RGB comparisons on each real Metal/desktop GL backend.
 Report 20261120-145548-39120. git diff --check PASS. CI/push N/A.
 Mobile/Vulkan hardware NOT RUN; no performance claim.
 
 User expanded scope to ALL remaining lighting. Next: Luma GPU direct owner,
 animation snapshots, editor/settings integration, ICB and Release arm64/platform
-acceptance. Do not stop after this intermediate stage. All builds on KINGSTON.
+acceptance. Do not stop after this intermediate stage. All builds on BUILD_VOLUME.
