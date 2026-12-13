@@ -192,9 +192,11 @@ bool isDepthFormat(wgpu::TextureFormat f) {
 
 class WebGPUDevice final : public Device {
 public:
-    WebGPUDevice(wgpu::Instance instance, wgpu::Adapter adapter, wgpu::Device device, std::string canvas)
+    WebGPUDevice(wgpu::Instance instance, wgpu::Adapter adapter, wgpu::Device device, std::string canvas,
+                 const std::string& pack, bool record)
         : instance_(std::move(instance)), adapter_(std::move(adapter)), device_(std::move(device)),
           canvas_(std::move(canvas)) {
+        record_ = record;
         queue_ = device_.GetQueue();
         info_.backend = Backend::WebGPU;
         info_.clipDepthZeroToOne = false;   // GL depth range: translateGlsl remaps clip z, as on Vulkan
@@ -218,7 +220,7 @@ public:
         surface_.GetCapabilities(adapter_, &caps);
         surfaceFormat_ = caps.formatCount ? caps.formats[0] : wgpu::TextureFormat::BGRA8Unorm;
         float32Filterable_ = device_.HasFeature(wgpu::FeatureName::Float32Filterable);
-        loadPack();
+        loadPack(pack);
         createBlit();
         std::fprintf(stderr, "[gfx] %s (surface %s, bc=%d etc2=%d astc=%d timestamps=%d)\n", info_.name.c_str(),
                      surfaceFormat_ == wgpu::TextureFormat::BGRA8Unorm ? "bgra8unorm" : "rgba8unorm",
@@ -914,14 +916,16 @@ private:
     }
 
     // ---- WGSL pack and programs ----
-    void loadPack() {
-        std::ifstream f(kWgslPackPath, std::ios::binary);
-        if (!f) { std::fprintf(stderr, "[gfx] WebGPU: no WGSL pack at %s (shaders will be missing)\n", kWgslPackPath); return; }
-        std::stringstream ss;
-        ss << f.rdbuf();
-        if (!pack_.parse(ss.str())) std::fprintf(stderr, "[gfx] WebGPU: malformed WGSL pack %s\n", kWgslPackPath);
-        else std::fprintf(stderr, "[gfx] WebGPU: WGSL pack %zu programs, %zu compute\n", pack_.programCount(), pack_.computeCount());
+    void loadPack(const std::string& data) {
+        if (data.empty()) { std::fprintf(stderr, "[gfx] WebGPU: no WGSL pack (shaders will be missing)\n"); return; }
+        if (!pack_.parse(data)) std::fprintf(stderr, "[gfx] WebGPU: malformed WGSL pack\n");
+        else std::fprintf(stderr, "[gfx] WebGPU: WGSL pack %zu programs, %zu compute, %zu modules\n",
+                          pack_.programCount(), pack_.computeCount(), pack_.moduleCount());
     }
+public:
+    size_t packPrograms() const { return pack_.programCount(); }
+    bool wantsWebGL2() const { return packMissed_ && !record_; }
+private:
     wgpu::ShaderModule module(const std::string& wgsl, const char* label) {
         wgpu::ShaderSourceWGSL src;
         src.code = wgsl.c_str();
@@ -944,14 +948,16 @@ private:
             std::snprintf(k, sizeof k, "%016llx-%016llx", static_cast<unsigned long long>(vh), static_cast<unsigned long long>(fh));
             p.key = k;
         }
-        const webgpu::WgslProgramSource* src = pack_.program(vh, fh);
+        webgpu::WgslProgramSource srcView;
+        const webgpu::WgslProgramSource* src = pack_.program(vh, fh, srcView) ? &srcView : nullptr;
         if (!src) {
             char msg[160];
             std::snprintf(msg, sizeof msg, "WebGPU: WGSL pack has no program %016llx-%016llx (record it into the shader corpus)",
                           static_cast<unsigned long long>(vh), static_cast<unsigned long long>(fh));
             p.error = msg;
             p.missing = true;
-            std::fprintf(stderr, "[gfx] %s\n", msg);
+            packMissed_ = true;
+            std::fprintf(stderr, "[gfx] %s%s\n", msg, record_ ? "" : " (switching to WebGL2)");
             // Miss record for tools/webgpu/record_misses.mjs: the exact final GLSL this page needs, written into
             // a corpus and translated on the host (the browser never compiles GLSL itself).
             char vk16[17], fk16[17];
@@ -963,13 +969,13 @@ private:
             }, vk16, fk16, vfinal.c_str(), ffinal.c_str());
             return &p;
         }
-        p.vertex = module(src->vertex, "aiverse vertex");
-        p.fragment = module(src->fragment, "aiverse fragment");
+        p.vertex = module(src->vertex(), "aiverse vertex");
+        p.fragment = module(src->fragment(), "aiverse fragment");
         // Union of both stages' declarations; each keeps the stages that declare it, so per-stage limits
         // (16 sampled textures / samplers) count only real uses.
         std::vector<std::pair<WgslBinding, uint8_t>> all;
         for (int stage = 0; stage < 2; ++stage)
-            for (const WgslBinding& b : webgpu::parseWgslBindings(stage == 0 ? src->vertex : src->fragment)) {
+            for (const WgslBinding& b : webgpu::parseWgslBindings(stage == 0 ? src->vertex() : src->fragment())) {
                 auto it = std::find_if(all.begin(), all.end(), [&](const auto& o) {
                     return o.first.group == b.group && o.first.binding == b.binding; });
                 if (it == all.end()) all.push_back({b, uint8_t(1u << stage)});
@@ -1371,6 +1377,7 @@ private:
     int passColorCount_ = 0, passSamples_ = 1, passW_ = 0, passH_ = 0;
     wgpu::TextureFormat passDepth_ = wgpu::TextureFormat::Undefined;
     bool hdrPass_ = false, passSkipped_ = false;
+    bool record_ = false, packMissed_ = false;
     int configuredW_ = 0, configuredH_ = 0;
     uint64_t frameSerial_ = 0, completed_ = 0;
     bool bc_ = false, etc_ = false, astc_ = false, timestamps_ = false, lost_ = false, float32Filterable_ = false;
@@ -1382,9 +1389,47 @@ struct Pending {
     wgpu::Adapter adapter;
     std::string canvas;
     WebGPUDeviceReady ready;
-    WebGPUDevice* created = nullptr;
+    // The pack arrives in parallel with the device; whichever finishes last calls finish().
+    bool record = false, packDone = false, deviceDone = false;
+    std::string pack;
+    wgpu::Device wdevice;
 };
 WebGPUDevice* g_live = nullptr;  // for the loss callback; one device per page
+
+void finish(const std::shared_ptr<Pending>& p) {
+    if (!p->packDone || !p->deviceDone || !p->ready) return;
+    auto ready = std::move(p->ready);
+    p->ready = nullptr;
+    if (p->pack.empty() && !p->record) { ready(nullptr, std::string("no WGSL pack (") + kWebGPUPackUrl + ")"); return; }
+    auto dev = std::make_unique<WebGPUDevice>(p->instance, p->adapter, std::move(p->wdevice), p->canvas, p->pack, p->record);
+    std::string().swap(p->pack);
+    if (dev->packPrograms() == 0 && !p->record) { ready(nullptr, "unusable WGSL pack"); return; }
+    g_live = dev.get();
+    ready(std::move(dev), {});
+}
+
+void packArrived(void* arg, void* data, int size) {
+    auto* holder = static_cast<std::shared_ptr<Pending>*>(arg);
+    std::shared_ptr<Pending> p = *holder;
+    delete holder;
+    if (data && size > 0) p->pack.assign(static_cast<const char*>(data), size_t(size));
+    p->packDone = true;
+    finish(p);
+}
+void packFailed(void* arg) { packArrived(arg, nullptr, 0); }
+
+void startPackFetch(const std::shared_ptr<Pending>& p) {
+    // A pack preloaded into index.data (CMake AIVERSE_WEBGPU_PACK) wins over the separate file.
+    std::ifstream f(kWgslPackPath, std::ios::binary);
+    if (f) {
+        std::stringstream ss;
+        ss << f.rdbuf();
+        p->pack = ss.str();
+        p->packDone = true;
+        return;
+    }
+    emscripten_async_wget_data(kWebGPUPackUrl, new std::shared_ptr<Pending>(p), packArrived, packFailed);
+}
 
 void requestDevice(std::shared_ptr<Pending> p) {
     wgpu::Limits supported;
@@ -1425,19 +1470,19 @@ void requestDevice(std::shared_ptr<Pending> p) {
     p->adapter.RequestDevice(&dd, wgpu::CallbackMode::AllowSpontaneous,
         [p](wgpu::RequestDeviceStatus status, wgpu::Device device, wgpu::StringView msg) {
             if (status != wgpu::RequestDeviceStatus::Success || !device) {
-                p->ready(nullptr, "WebGPU device request failed: " + viewString(msg));
+                if (auto ready = std::move(p->ready)) { p->ready = nullptr; ready(nullptr, "WebGPU device request failed: " + viewString(msg)); }
                 return;
             }
-            auto dev = std::make_unique<WebGPUDevice>(p->instance, p->adapter, std::move(device), p->canvas);
-            g_live = dev.get();
-            p->ready(std::move(dev), {});
+            p->deviceDone = true;
+            p->wdevice = std::move(device);
+            finish(p);
         });
 }
 
 } // namespace
 
 bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready) {
-    if (!EM_ASM_INT({ return (typeof navigator !== 'undefined' && navigator.gpu) ? 1 : 0; })) return false;
+    if (!EM_ASM_INT({ return (typeof navigator !== "undefined" && navigator.gpu) ? 1 : 0; })) return false;
     auto p = std::make_shared<Pending>();
     wgpu::InstanceDescriptor id;
     // One instance per page for the page's lifetime: emdawnwebgpu cancels pending callbacks
@@ -1447,12 +1492,14 @@ bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready) {
     if (!p->instance) return false;
     p->canvas = canvasSelector ? canvasSelector : "#canvas";
     p->ready = std::move(ready);
+    p->record = EM_ASM_INT({ return new URLSearchParams(location.search).has("wgslrecord") ? 1 : 0; }) != 0;
+    startPackFetch(p);
     wgpu::RequestAdapterOptions opts;
     opts.powerPreference = wgpu::PowerPreference::HighPerformance;
     p->instance.RequestAdapter(&opts, wgpu::CallbackMode::AllowSpontaneous,
         [p](wgpu::RequestAdapterStatus status, wgpu::Adapter adapter, wgpu::StringView msg) {
             if (status != wgpu::RequestAdapterStatus::Success || !adapter) {
-                p->ready(nullptr, "no WebGPU adapter: " + viewString(msg));
+                if (auto ready = std::move(p->ready)) { p->ready = nullptr; ready(nullptr, "no WebGPU adapter: " + viewString(msg)); }
                 return;
             }
             p->adapter = std::move(adapter);
@@ -1466,6 +1513,11 @@ bool webGPUDeviceLost(const Device& device) {
     return static_cast<const WebGPUDevice&>(device).lost();
 }
 
+bool webGPUWantsWebGL2(const Device& device) {
+    if (device.info().backend != Backend::WebGPU) return false;
+    return static_cast<const WebGPUDevice&>(device).wantsWebGL2();
+}
+
 } // namespace aiverse::gfx
 
 #else  // !AIVERSE_WITH_WEBGPU
@@ -1473,6 +1525,7 @@ bool webGPUDeviceLost(const Device& device) {
 namespace aiverse::gfx {
 bool requestWebGPUDevice(const char*, WebGPUDeviceReady) { return false; }
 bool webGPUDeviceLost(const Device&) { return false; }
+bool webGPUWantsWebGL2(const Device&) { return false; }
 } // namespace aiverse::gfx
 
 #endif

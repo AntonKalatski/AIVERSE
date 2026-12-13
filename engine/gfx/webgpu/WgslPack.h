@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -12,56 +13,83 @@
 
 namespace aiverse::gfx::webgpu {
 
-struct WgslProgramSource { std::string vertex, fragment; };
+// Views into the pack's module texts; valid while the pack lives and is not re-parsed.
+struct WgslProgramSource { const std::string* vertexText = nullptr; const std::string* fragmentText = nullptr;
+                           const std::string& vertex() const { return *vertexText; }
+                           const std::string& fragment() const { return *fragmentText; } };
 
 class WgslPack {
 public:
-    // Format: "AIVERSE-WGSL 1\n", then records "P <vfnv> <ffnv> <vbytes> <fbytes>\n<v><f>" and
-    // "C <fnv> <bytes>\n<wgsl>". Returns false (pack left empty) on a malformed file.
+    // Format 2 (written by tools/webgpu/wgsl_pack.py): "AIVERSE-WGSL 2\n", then records
+    //   "M <bytes>\n<wgsl>"              one stage module; modules are numbered from 0 in file order
+    //   "P <vfnv> <ffnv> <vmod> <fmod>\n"  a program: both stage keys and their module numbers
+    //   "C <fnv> <mod>\n"                 a compute module
+    // Programs share stage modules (most vertex stages serve many programs). Format 1 (inline texts:
+    // "P <vfnv> <ffnv> <vbytes> <fbytes>\n<v><f>", "C <fnv> <bytes>\n<c>") is still read.
+    // Returns false (pack left empty) on a malformed file.
     bool parse(std::string_view data) {
-        programs_.clear(); compute_.clear();
-        constexpr std::string_view magic = "AIVERSE-WGSL 1\n";
-        if (data.substr(0, magic.size()) != magic) return false;
-        size_t p = magic.size();
+        clear();
+        constexpr std::string_view magic1 = "AIVERSE-WGSL 1\n", magic2 = "AIVERSE-WGSL 2\n";
+        const bool v2 = data.substr(0, magic2.size()) == magic2;
+        if (!v2 && data.substr(0, magic1.size()) != magic1) return false;
+        size_t p = magic1.size();
+        auto add = [&](std::string_view text) { modules_.emplace_back(text); return modules_.size() - 1; };
         while (p < data.size()) {
             const size_t nl = data.find('\n', p);
             if (nl == std::string_view::npos) return fail();
             const std::string head(data.substr(p, nl - p));
             p = nl + 1;
-            char kind = 0;
             char a[17] = {}, b[17] = {};
             unsigned long long n1 = 0, n2 = 0;
-            if (std::sscanf(head.c_str(), "P %16s %16s %llu %llu", a, b, &n1, &n2) == 4) kind = 'P';
-            else if (std::sscanf(head.c_str(), "C %16s %llu", a, &n1) == 2) kind = 'C';
-            else return fail();
-            if (n1 + n2 > data.size() - p) return fail();
-            if (kind == 'P') {
-                programs_[pairKey(hex(a), hex(b))] = {std::string(data.substr(p, n1)), std::string(data.substr(p + n1, n2))};
-                p += n1 + n2;
-            } else {
-                compute_[hex(a)] = std::string(data.substr(p, n1));
-                p += n1;
+            if (v2) {
+                if (std::sscanf(head.c_str(), "M %llu", &n1) == 1 && head[0] == 'M') {
+                    if (n1 > data.size() - p) return fail();
+                    add(data.substr(p, n1)); p += n1;
+                } else if (std::sscanf(head.c_str(), "P %16s %16s %llu %llu", a, b, &n1, &n2) == 4) {
+                    if (n1 >= modules_.size() || n2 >= modules_.size()) return fail();
+                    programs_[pairKey(hex(a), hex(b))] = {size_t(n1), size_t(n2)};
+                } else if (std::sscanf(head.c_str(), "C %16s %llu", a, &n1) == 2) {
+                    if (n1 >= modules_.size()) return fail();
+                    compute_[hex(a)] = size_t(n1);
+                } else return fail();
+                continue;
             }
+            if (std::sscanf(head.c_str(), "P %16s %16s %llu %llu", a, b, &n1, &n2) == 4) {
+                if (n1 + n2 > data.size() - p) return fail();
+                const size_t vm = add(data.substr(p, n1)), fm = add(data.substr(p + n1, n2));
+                programs_[pairKey(hex(a), hex(b))] = {vm, fm};
+                p += n1 + n2;
+            } else if (std::sscanf(head.c_str(), "C %16s %llu", a, &n1) == 2) {
+                if (n1 > data.size() - p) return fail();
+                compute_[hex(a)] = add(data.substr(p, n1));
+                p += n1;
+            } else return fail();
         }
         return true;
     }
-    const WgslProgramSource* program(uint64_t vertexKey, uint64_t fragmentKey) const {
+    bool program(uint64_t vertexKey, uint64_t fragmentKey, WgslProgramSource& out) const {
         auto it = programs_.find(pairKey(vertexKey, fragmentKey));
-        return it == programs_.end() ? nullptr : &it->second;
+        if (it == programs_.end()) return false;
+        out.vertexText = &modules_[it->second.first];
+        out.fragmentText = &modules_[it->second.second];
+        return true;
     }
     const std::string* compute(uint64_t key) const {
         auto it = compute_.find(key);
-        return it == compute_.end() ? nullptr : &it->second;
+        return it == compute_.end() ? nullptr : &modules_[it->second];
     }
     size_t programCount() const { return programs_.size(); }
     size_t computeCount() const { return compute_.size(); }
+    size_t moduleCount() const { return modules_.size(); }
 
 private:
     static uint64_t hex(const char* s) { return std::strtoull(s, nullptr, 16); }
     static uint64_t pairKey(uint64_t v, uint64_t f) { return v * 1099511628211ull ^ (f + 0x9e3779b97f4a7c15ull); }
-    bool fail() { programs_.clear(); compute_.clear(); return false; }
-    std::unordered_map<uint64_t, WgslProgramSource> programs_;
-    std::unordered_map<uint64_t, std::string> compute_;
+    void clear() { programs_.clear(); compute_.clear(); modules_.clear(); }
+    bool fail() { clear(); return false; }
+    std::deque<std::string> modules_;   // deque: stable addresses while records are appended
+    std::unordered_map<uint64_t, std::pair<size_t, size_t>> programs_;
+    std::unordered_map<uint64_t, size_t> compute_;
 };
 
 // One `@group(G) @binding(B) var...` declaration of a WGSL module.

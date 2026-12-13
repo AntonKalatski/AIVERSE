@@ -2576,7 +2576,7 @@ elseif(AIVERSE_PLATFORM STREQUAL "web")
     # WebGPU backend (docs/webgpu.md, feature webgpu-web): compiled in with the emdawnwebgpu port; chosen at
     # run time by game.json "graphics": "webgpu" or ?gfx=webgpu, WebGL2 otherwise and as the fallback.
     option(AIVERSE_WEBGPU "Web: compile the WebGPU backend next to WebGL2 (emdawnwebgpu port)" OFF)
-    set(AIVERSE_WEBGPU_PACK "" CACHE FILEPATH "Web: WGSL pack (tools/webgpu/wgsl_pack.py) mounted into game builds")
+    set(AIVERSE_WEBGPU_PACK "" CACHE FILEPATH "Web: WGSL pack (tools/webgpu/wgsl_pack.py) copied next to index.html of game builds")
     target_sources(aiverse_runtime PRIVATE engine/gfx/webgpu/GfxWebGPU.cpp engine/gfx/vulkan/VkGlslText.cpp)   # without the option: stubs only
     if(AIVERSE_WEBGPU)
         target_compile_definitions(aiverse_runtime PUBLIC AIVERSE_WITH_WEBGPU=1)
@@ -2745,10 +2745,13 @@ function(aiverse_package_app target)
         endif()
     elseif(AIVERSE_PLATFORM STREQUAL "web")
         set_target_properties(${target} PROPERTIES OUTPUT_NAME "index" SUFFIX ".html")
-        # WebGPU: offline-translated WGSL of the game's programs (docs/webgpu.md); W3 generates it in the build.
+        # WebGPU: offline-translated WGSL of the game's programs (docs/webgpu.md, W3). A file next to
+        # index.html that the page fetches only when it runs on WebGPU, so WebGL2 visits download nothing
+        # extra and index.data (fast startup) stays as it was.
         if(AIVERSE_WEBGPU AND AIVERSE_WEBGPU_PACK)
-            target_link_options(${target} PRIVATE "--preload-file=${AIVERSE_WEBGPU_PACK}@/shaders.wgslpack")
-            set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${AIVERSE_WEBGPU_PACK}")
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${AIVERSE_WEBGPU_PACK}" "$<TARGET_FILE_DIR:${target}>/shaders.wgslpack"
+                VERBATIM)
         endif()
         if(AIVERSE_CONTENT_PACK)
             target_link_options(${target} PRIVATE "--preload-file=${AIVERSE_CONTENT_PACK}@/content/content.rpak")

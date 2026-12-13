@@ -1497,7 +1497,8 @@ void buildWeb(const Game& g, Options& o) {
     step("Web: сборка");
     mustRun("cmake --build " + quote(bdir) + " --target aiverse_client -j " + std::to_string(o.jobs));
     fs::create_directories(out);
-    for (const char* f : {"index.html", "index.js", "index.wasm", "index.data"}) {
+    // shaders.wgslpack: WebGPU programs (docs/webgpu.md), fetched by the page only when it runs on WebGPU.
+    for (const char* f : {"index.html", "index.js", "index.wasm", "index.data", "shaders.wgslpack"}) {
         if (fs::exists(bdir / f)) copyFile(bdir / f, out / f);
     }
     std::string html = readText(out / "index.html");

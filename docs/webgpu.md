@@ -170,8 +170,37 @@ the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Ch
 - **Still to do:** cube/array/3D textures and views (the engine falls back while `supportsTextureDimension`
   says no), `readTextureAsync`, `copyColor`; building the pack in the normal build (W3).
 
+## W3 result (2026-12-13): the pack ships with the build
+
+- **Format 2, smaller.** `wgsl_pack.py` stores every distinct stage module once (`M` records) and programs
+  refer to them by number (`P <vfnv> <ffnv> <vmod> <fmod>`); `wgsl_corpus.py` also writes a Tint-minified copy
+  of each module (`--minify`: entry points and binding numbers kept), which the pack prefers. The game's pack
+  went from 4.13 MB (930 KB gzip) to 1.84 MB (580 KB gzip): 107 programs, 86 modules. `WgslPack` still reads
+  format 1; CTest `webgpu_wgsl_pack` covers both.
+- **A file next to index.html, not inside index.data.** `shaders.wgslpack` is fetched only when the page asks
+  for WebGPU, in parallel with the adapter/device request (`emscripten_async_wget_data`), so WebGL2 visits
+  download nothing extra and fast startup is unchanged. CMake `AIVERSE_WEBGPU_PACK` copies it into the game's
+  build directory; `aiversebuild` web output and `tools/web/stage_static.py` carry it. A pack preloaded at
+  `/shaders.wgslpack` (the smoke app) still wins.
+- **Never draw with missing programs.** No pack, an empty or malformed pack: the device request ends with
+  WebGL2. A program the pack lacks (stale pack after a shader change): the page reloads itself with
+  `?gfx=webgl2`. A reload, not an in-place restart: the game client's init is not re-entrant after a
+  shutdown, and with exception catching off a throw aborts the page. `?wgslrecord=1` (record mode) keeps the
+  page on WebGPU and lists misses instead.
+- **Recording.** `tools/webgpu/record_pack.sh $WEB_BUILD $CORPUS $TINT $GLSL_TOOL [query ...]` records each
+  query (default: menu and `&map=0&spectate`) until a run finds nothing new, translates and writes
+  `$WEB_BUILD/shaders.wgslpack`. From an empty corpus the menu needs one pass (23 programs, about 2 minutes on
+  SwiftShader). `record_misses.mjs --play 1` opens the page as a player and prints the backend it settled on.
+- **Checked** (headless Chromium, SwiftShader): pack fetched lazily, match on WebGPU, `settled: webgpu`; pack
+  removed, `settled: webgl2`, match drawn; a third of the programs removed from the pack, the page reloads on
+  WebGL2 and the match is drawn; `smoke.mjs` PASS x3; incremental web build with
+  `-DCMAKE_COMPILE_WARNING_AS_ERROR=ON` clean.
+- **Open:** the pack is per game build and has to be recorded again after shader changes (otherwise players
+  get WebGL2). Recording in CI with a cached Tint, or translating misses in the browser, is W5 work, before
+  WebGPU becomes the default.
+
 ## Stages
 
-W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack · W4 compute and twins in
+W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
 the browser · W5 GPU timers, WebGPU by default, device checks · W6 compute GI / shadows / GPU culling ·
 W7 Studio, MCP, skill, devlog.

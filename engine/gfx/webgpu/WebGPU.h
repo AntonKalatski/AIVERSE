@@ -24,4 +24,13 @@ bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready);
 // The platform recreates the device; resources of the lost device are gone.
 bool webGPUDeviceLost(const Device& device);
 
+// True once the device met a program its WGSL pack lacks (stale or partial pack). Outside record mode
+// (?wgslrecord) the platform then reloads the page with ?gfx=webgl2 rather than draw without them.
+bool webGPUWantsWebGL2(const Device& device);
+
+// The WGSL pack (docs/webgpu.md, W3) is a file next to index.html, fetched only when WebGPU is asked for,
+// in parallel with the adapter/device request; a pack preloaded at /shaders.wgslpack wins. Without a
+// usable pack the request ends with nullptr (WebGL2), except in record mode.
+constexpr const char* kWebGPUPackUrl = "shaders.wgslpack";
+
 } // namespace aiverse::gfx

@@ -47,7 +47,7 @@ def stage(player, output, part_mib=8):
     output.mkdir(parents=True, exist_ok=True)
     for name in ("index.js", "index.wasm"):
         shutil.copy2(player / name, output / name)
-    for extra in ("THIRD_PARTY_NOTICES.txt",):
+    for extra in ("THIRD_PARTY_NOTICES.txt", "shaders.wgslpack"):   # WebGPU pack: fetched only on WebGPU
         if (player / extra).is_file():
             shutil.copy2(player / extra, output / extra)
     for path in STATIC.iterdir():

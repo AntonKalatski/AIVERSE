@@ -69,7 +69,7 @@ bool SplashScreen::init(gfx::Device& dev, const Json& block, ReadFn read) {
         elapsed_ = timeline_ = float(EM_ASM_DOUBLE({
             const start = globalThis.aiverseIntroStart;
             delete globalThis.aiverseIntroStart;
-            return typeof start === 'number' ? Math.max(0, performance.now() - start) / 1000 : 0;
+            return typeof start === "number" ? Math.max(0, performance.now() - start) / 1000 : 0;
         }));
     }
 #endif

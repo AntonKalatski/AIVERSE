@@ -85,6 +85,20 @@ def fix_samplers(wgsl):
             fh.write(fixed)
 
 
+def minify(tint_bin, wgsl):
+    # <name>.min.wgsl next to the readable module: Tint re-parses the fixed WGSL and writes it without
+    # whitespace and with short names (entry points and @group/@binding numbers are kept); wgsl_pack.py
+    # packs it when present (about a third smaller). Failing that, the readable module is packed.
+    out = wgsl[:-5] + '.min.wgsl'
+    try:
+        r = subprocess.run([tint_bin, '--format', 'wgsl', '--minify', 'true', '-o', out, wgsl],
+                           capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        r = None
+    if (r is None or r.returncode != 0) and os.path.exists(out):
+        os.remove(out)
+
+
 def tint(tint_bin, spv, wgsl):
     try:
         r = subprocess.run([tint_bin, '--format', 'wgsl', '--allow-non-uniform-derivatives', 'true',
@@ -94,6 +108,7 @@ def tint(tint_bin, spv, wgsl):
         return False, 'timeout'
     if r.returncode == 0 and os.path.exists(wgsl):
         fix_samplers(wgsl)
+        minify(tint_bin, wgsl)
         return True, ''
     msg = (r.stderr or r.stdout).strip().splitlines()
     return False, next((l for l in msg if 'error' in l.lower()), msg[0] if msg else 'tint failed')

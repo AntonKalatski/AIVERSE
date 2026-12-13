@@ -24,7 +24,7 @@ const dir = args.dir;
 if (!dir) { console.error('--dir required'); process.exit(2); }
 const reportPath = path.join(dir, 'report.json');
 const report = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : { shaders: {}, summary: {} };
-const files = fs.readdirSync(dir).filter(f => f.endsWith('.wgsl')).sort();
+const files = fs.readdirSync(dir).filter(f => f.endsWith('.wgsl') && !f.endsWith('.min.wgsl')).sort();
 
 const server = http.createServer((req, res) => {
     if (req.url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><p>wgsl</p>'); return; }

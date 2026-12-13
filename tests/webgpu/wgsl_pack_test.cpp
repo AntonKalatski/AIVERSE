@@ -45,13 +45,27 @@ int main() {
     WgslPack p;
     CHECK(p.parse(pack));
     CHECK(p.programCount() == 1 && p.computeCount() == 1);
-    const WgslProgramSource* prog = p.program(0xab, 0xcd);
-    CHECK(prog && prog->vertex == "VVV" && prog->fragment == "FFFF");
-    CHECK(!p.program(0xcd, 0xab));
+    WgslProgramSource prog;
+    CHECK(p.program(0xab, 0xcd, prog) && prog.vertex() == "VVV" && prog.fragment() == "FFFF");
+    CHECK(!p.program(0xcd, 0xab, prog));
     CHECK(p.compute(1) && *p.compute(1) == "CC");
     CHECK(!p.parse("AIVERSE-WGSL 1\nP 1 2 100 100\nshort"));   // truncated record
     CHECK(p.programCount() == 0);
     CHECK(!p.parse("not a pack"));
+    // Format 2: shared stage modules referenced by number.
+    std::string v2 = "AIVERSE-WGSL 2\n";
+    v2 += "M 3\nVVV"; v2 += "M 2\nF1"; v2 += "M 2\nF2"; v2 += "M 2\nCC";
+    v2 += "P 00000000000000ab 00000000000000c1 0 1\n";
+    v2 += "P 00000000000000ab 00000000000000c2 0 2\n";
+    v2 += "C 0000000000000007 3\n";
+    CHECK(p.parse(v2));
+    CHECK(p.programCount() == 2 && p.computeCount() == 1 && p.moduleCount() == 4);
+    WgslProgramSource pa, pb;
+    CHECK(p.program(0xab, 0xc1, pa) && p.program(0xab, 0xc2, pb));
+    CHECK(pa.vertexText == pb.vertexText && pa.fragment() == "F1" && pb.fragment() == "F2");
+    CHECK(p.compute(7) && *p.compute(7) == "CC");
+    CHECK(!p.parse("AIVERSE-WGSL 2\nM 1\nVP 1 2 0 5\n"));       // module number out of range
+    CHECK(!p.parse("AIVERSE-WGSL 2\nP 1 2 0 0\n"));           // program before any module
     if (g_fail) return 1;
     std::printf("wgsl_pack: ok\n");
     return 0;

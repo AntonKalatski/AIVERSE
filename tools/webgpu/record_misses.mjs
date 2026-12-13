@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // Records the graphics programs a web build needs on WebGPU (docs/webgpu.md). The WebGPU backend lists every
 // program missing from its WGSL pack in Module.aiverseWgslMisses (final Vulkan GLSL of both stages, keyed like
-// the pack); this script opens the page with ?gfx=webgpu in headless Chromium, waits, and writes the misses into
+// the pack); this script opens the page with ?gfx=webgpu&wgslrecord=1 (record mode: no WebGL2 switch on a miss) in headless Chromium, waits, and writes the misses into
 // a shader corpus (<fnv>.vert.glsl, <fnv>.frag.glsl, <vfnv>-<ffnv>.pair), the input of wgsl_corpus.py.
 //
 //   node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus $CORPUS [--query '&map=0&spectate'] [--seconds 90]
+//
+// --play 1: open the page as a player would (no record mode): a missing pack or a pack miss must end on WebGL2;
+// the last line then names the backend the page settled on ("settled: webgpu" / "settled: webgl2").
 //
 // Loop: record -> wgsl_corpus.py --glsl-tool -> wgsl_pack.py -> relink with AIVERSE_WEBGPU_PACK -> record again,
 // until no misses remain for the scenes you care about.
@@ -37,7 +40,7 @@ const tab = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const logs = [];
 tab.on('console', m => logs.push(m.text()));
 tab.on('pageerror', e => logs.push('pageerror: ' + e.message + (args.verbose ? '\n' + e.stack : '')));
-await tab.goto(`http://localhost:${server.address().port}/${page}?gfx=webgpu${args.query || ''}`);
+await tab.goto(`http://localhost:${server.address().port}/${page}?gfx=webgpu${args.play ? '' : '&wgslrecord=1'}${args.query || ''}`);
 // Poll: a busy page (pipeline builds on a software adapter) may not answer for a while; keep what was seen.
 const seen = new Map();
 const deadline = Date.now() + 1000 * Number(args.seconds || 90);
@@ -63,7 +66,9 @@ for (const m of misses) {
     ++written;
 }
 if (args.screenshot) await tab.screenshot({ path: args.screenshot, timeout: 90000 }).catch(e => console.log('screenshot failed:', e.message.split('\n')[0]));
-console.log(`${backend}\nmisses this run: ${misses.length}, new pairs written: ${written}`);
+const settled = logs.some(l => /using WebGL2|reloading on WebGL2/.test(l)) ? 'webgl2' :
+    logs.some(l => l.includes('[gfx] WebGPU ') && !l.includes('pack')) ? 'webgpu' : 'unknown';
+console.log(`${backend}\nmisses this run: ${misses.length}, new pairs written: ${written}\nsettled: ${settled}`);
 for (const l of logs.filter(l => /error|Error|WebGPU|abort|Abort/.test(l)).slice(0, 15)) console.log('   ', l.slice(0, 300));
 if (args.verbose) for (const l of logs.slice(-40)) console.log('  >', l.slice(0, 4000));
 await browser.close().catch(() => {});
