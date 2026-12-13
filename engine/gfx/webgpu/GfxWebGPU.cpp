@@ -191,8 +191,12 @@ bool isDepthFormat(wgpu::TextureFormat f) {
            f == wgpu::TextureFormat::Depth16Unorm || f == wgpu::TextureFormat::Depth24PlusStencil8;
 }
 
+class WebGPUDevice;
+WebGPUDevice* g_live = nullptr;  // for the loss callback; one device per page
+
 class WebGPUDevice final : public Device {
 public:
+    ~WebGPUDevice() override { if (g_live == this) g_live = nullptr; }
     WebGPUDevice(wgpu::Instance instance, wgpu::Adapter adapter, wgpu::Device device, std::string canvas,
                  const std::string& pack, bool record)
         : instance_(std::move(instance)), adapter_(std::move(adapter)), device_(std::move(device)),
@@ -600,7 +604,9 @@ public:
             }
             if (b.group < 4) entries[b.group].push_back(e);
         }
-        wgpu::ComputePassEncoder cp = encoder_.BeginComputePass();
+        wgpu::ComputePassDescriptor cpd;
+        cpd.timestampWrites = timelineSlot();
+        wgpu::ComputePassEncoder cp = encoder_.BeginComputePass(&cpd);
         cp.SetPipeline(v->pipeline);
         for (uint32_t g = 0; g < v->groups; ++g) {
             wgpu::BindGroupDescriptor bd;
@@ -823,6 +829,7 @@ public:
         rp.colorAttachmentCount = colorView ? 1 : 0;
         rp.colorAttachments = colorView ? &color : nullptr;
         rp.depthStencilAttachment = depthView ? &depth : nullptr;
+        rp.timestampWrites = timelineSlot();
         pass_ = encoder_.BeginRenderPass(&rp);
         passW_ = w; passH_ = h;
         setViewport({0, 0, w, h});
@@ -884,6 +891,7 @@ public:
         rp.colorAttachmentCount = size_t(desc.colorCount);
         rp.colorAttachments = desc.colorCount ? colors.data() : nullptr;
         rp.depthStencilAttachment = depthView ? &depth : nullptr;
+        rp.timestampWrites = timelineSlot();
         pass_ = encoder_.BeginRenderPass(&rp);
         passSamples_ = std::max(1, samples);
         hdrPass_ = allHdr;
@@ -933,6 +941,7 @@ public:
             rowBytes = (uint32_t(cw) * 4 + 255) & ~255u;
             readback = copyToReadback(back_, uint32_t(cw), uint32_t(ch), rowBytes);
         }
+        resolveTimeline();
         wgpu::CommandBuffer cmd = encoder_.Finish();
         queue_.Submit(1, &cmd);
         encoder_ = nullptr;
@@ -1167,6 +1176,94 @@ private:
         blitPipeline_ = device_.CreateRenderPipeline(&pd);
     }
 
+    // ---- Opt-in GPU pass timeline (Device::enableGpuPassTimeline) with timestamp queries: every render /
+    // compute pass of a frame writes begin/end timestamps into one query set, resolved at endFrame and mapped
+    // asynchronously; results arrive a few frames late, never a CPU stall. Browsers quantise timestamps
+    // (Chrome: 100 us unless chrome://flags "WebGPU Developer Features"), so short passes may read 0.
+    static constexpr uint32_t kTimelinePasses = 192;
+    bool timeline_ = false;
+    const char* timelineLabel_ = "frame";
+    wgpu::QuerySet timelineQueries_;
+    std::vector<const char*> timelinePasses_;
+    uint32_t timelineDropped_ = 0, timelineInFlight_ = 0;
+    std::shared_ptr<std::vector<GpuPassFrame>> timelineOut_ = std::make_shared<std::vector<GpuPassFrame>>();
+    wgpu::PassTimestampWrites timelineWrites_;
+public:
+    bool enableGpuPassTimeline(bool enabled) override {
+        timeline_ = false;
+        if (!enabled) return true;
+        if (!timestamps_ || lost_) return false;
+        if (!timelineQueries_) {
+            wgpu::QuerySetDescriptor qd;
+            qd.type = wgpu::QueryType::Timestamp;
+            qd.count = kTimelinePasses * 2;
+            timelineQueries_ = device_.CreateQuerySet(&qd);
+        }
+        timeline_ = bool(timelineQueries_);
+        return timeline_;
+    }
+    void setGpuPassLabel(const char* label) override { timelineLabel_ = label && *label ? label : "frame"; }
+    std::vector<GpuPassFrame> takeGpuPassTimeline() override {
+        deliverReadbacks();
+        std::vector<GpuPassFrame> out;
+        out.swap(*timelineOut_);
+        return out;
+    }
+private:
+    // Timestamp writes for the next pass of this frame, or null (timeline off, frame full, no frame).
+    const wgpu::PassTimestampWrites* timelineSlot() {
+        if (!timeline_ || !encoder_ || timelineInFlight_ >= 4) return nullptr;
+        if (timelinePasses_.size() >= kTimelinePasses) { ++timelineDropped_; return nullptr; }
+        const uint32_t base = uint32_t(timelinePasses_.size()) * 2;
+        timelinePasses_.push_back(timelineLabel_);
+        timelineWrites_ = {};
+        timelineWrites_.querySet = timelineQueries_;
+        timelineWrites_.beginningOfPassWriteIndex = base;
+        timelineWrites_.endOfPassWriteIndex = base + 1;
+        return &timelineWrites_;
+    }
+    // Called at endFrame before Finish: resolve this frame's queries and map them.
+    void resolveTimeline() {
+        if (timelinePasses_.empty()) { timelineDropped_ = 0; timelineLabel_ = "frame"; return; }
+        const uint32_t n = uint32_t(timelinePasses_.size()) * 2;
+        wgpu::BufferDescriptor rd;
+        rd.size = uint64_t(n) * 8;
+        rd.usage = wgpu::BufferUsage::QueryResolve | wgpu::BufferUsage::CopySrc;
+        wgpu::Buffer resolve = device_.CreateBuffer(&rd);
+        wgpu::BufferDescriptor md;
+        md.size = rd.size;
+        md.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
+        wgpu::Buffer staging = device_.CreateBuffer(&md);
+        encoder_.ResolveQuerySet(timelineQueries_, 0, n, resolve, 0);
+        encoder_.CopyBufferToBuffer(resolve, 0, staging, 0, rd.size);
+        ++timelineInFlight_;
+        std::vector<const char*> labels;
+        labels.swap(timelinePasses_);
+        const uint32_t dropped = timelineDropped_;
+        timelineDropped_ = 0;
+        timelineLabel_ = "frame";
+        queueMap(staging, [this, labels = std::move(labels), dropped, frame = frameSerial_, out = timelineOut_](const uint8_t* data) {
+            if (timelineInFlight_) --timelineInFlight_;
+            if (!data || out->size() >= 64) return;
+            GpuPassFrame f;
+            f.frame = frame;
+            f.dropped = dropped;
+            f.encoders = uint32_t(labels.size());
+            std::vector<uint64_t> ts(labels.size() * 2);
+            std::memcpy(ts.data(), data, ts.size() * 8);
+            uint64_t first = UINT64_MAX, last = 0;
+            for (size_t i = 0; i < labels.size(); ++i)
+                if (ts[i * 2 + 1] >= ts[i * 2] && ts[i * 2]) { first = std::min(first, ts[i * 2]); last = std::max(last, ts[i * 2 + 1]); }
+            if (first == UINT64_MAX) return;
+            f.frameMs = double(last - first) * 1e-6;
+            for (size_t i = 0; i < labels.size(); ++i) {
+                const uint64_t a = ts[i * 2], b = ts[i * 2 + 1];
+                if (!a || b < a) continue;
+                f.passes.push_back({labels[i], double(b - a) * 1e-6, double(a - first) * 1e-6});
+            }
+            out->push_back(std::move(f));
+        });
+    }
     // ---- readback plumbing ----
     using MapDone = std::function<void(const uint8_t*)>;   // null data on failure
     struct PendingMap { wgpu::Buffer buffer; MapDone done; };
@@ -1773,8 +1870,6 @@ struct Pending {
     std::string pack;
     wgpu::Device wdevice;
 };
-WebGPUDevice* g_live = nullptr;  // for the loss callback; one device per page
-
 void finish(const std::shared_ptr<Pending>& p) {
     if (!p->packDone || !p->deviceDone || !p->ready) return;
     auto ready = std::move(p->ready);
@@ -1839,9 +1934,11 @@ void requestDevice(std::shared_ptr<Pending> p) {
     dd.requiredFeatures = features.data();
     dd.SetDeviceLostCallback(wgpu::CallbackMode::AllowSpontaneous,
         [](const wgpu::Device&, wgpu::DeviceLostReason reason, wgpu::StringView msg) {
-            if (reason == wgpu::DeviceLostReason::Destroyed) return;
+            // Destroyed counts too: the engine never destroys a live device itself (it only drops it, and
+            // g_live is cleared first), so a destroy came from outside (browser, extension, test).
+            if (!g_live || reason == wgpu::DeviceLostReason::CallbackCancelled) return;
             std::fprintf(stderr, "[gfx] WebGPU device lost: %s\n", viewString(msg).c_str());
-            if (g_live) g_live->markLost();
+            g_live->markLost();
         });
     dd.SetUncapturedErrorCallback([](const wgpu::Device&, wgpu::ErrorType type, wgpu::StringView msg) {
         std::fprintf(stderr, "[gfx] WebGPU error %d: %s\n", int(type), viewString(msg).c_str());

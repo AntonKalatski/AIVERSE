@@ -2655,12 +2655,16 @@ elseif(AIVERSE_PLATFORM STREQUAL "web")
         target_compile_definitions(aiverse_runtime PRIVATE AIVERSE_WEBGL_CONTEXT_ACCEPTANCE=1)
     endif()
     # WebGPU backend (docs/webgpu.md, feature webgpu-web): compiled in with the emdawnwebgpu port; chosen at
-    # run time by game.json "graphics": "webgpu" or ?gfx=webgpu, WebGL2 otherwise and as the fallback.
+    # run time by ?gfx=, game.json "graphics" ({"web": "webgpu"|"webgl2"}), else WebGPU when the build ships
+    # a WGSL pack (AIVERSE_WEBGPU_PACK), WebGL2 otherwise and as the fallback.
     option(AIVERSE_WEBGPU "Web: compile the WebGPU backend next to WebGL2 (emdawnwebgpu port)" OFF)
     set(AIVERSE_WEBGPU_PACK "" CACHE FILEPATH "Web: WGSL pack (tools/webgpu/wgsl_pack.py) copied next to index.html of game builds")
     target_sources(aiverse_runtime PRIVATE engine/gfx/webgpu/GfxWebGPU.cpp engine/gfx/vulkan/VkGlslText.cpp)   # without the option: stubs only
     if(AIVERSE_WEBGPU)
         target_compile_definitions(aiverse_runtime PUBLIC AIVERSE_WITH_WEBGPU=1)
+        if(AIVERSE_WEBGPU_PACK)   # a build that ships the pack starts on WebGPU (GraphicsSettings.h wantWebGPU)
+            target_compile_definitions(aiverse_runtime PRIVATE AIVERSE_WEBGPU_DEFAULT=1)
+        endif()
         target_compile_options(aiverse_runtime PUBLIC --use-port=emdawnwebgpu)
         target_link_options(aiverse_runtime PUBLIC --use-port=emdawnwebgpu)
     endif()

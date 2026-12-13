@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <string>
 #include <cstring>
 #include <vector>
 #include <emscripten.h>
@@ -88,6 +89,22 @@ int aiverseMain(int, char**) {
         EM_ASM({ Module.aiverseSmokeBackend = UTF8ToString($0); }, backendName(d.info().backend));
     };
     cb.frame = [](gfx::Device& d, double) {
+        // GPU pass timeline (W5): on from frame 10 where supported; frames with labelled passes come back late.
+        if (g_frames == 10) EM_ASM({ Module.aiverseSmokeTimeline = $0 ? 0 : -1; }, int(d.enableGpuPassTimeline(true)));
+        if (g_frames > 10) {
+            for (const auto& f : d.takeGpuPassTimeline()) {
+                bool labelled = false;
+                for (const auto& pt : f.passes) labelled = labelled || std::string(pt.label) == "smoke-scene";
+                if (labelled && f.passes.size() >= 2) {
+                    static bool printed = false;
+                    if (!printed && (printed = true))
+                        std::printf("[webgpu-smoke] timeline frame=%llu passes=%zu frameMs=%.3f\n",
+                                    static_cast<unsigned long long>(f.frame), f.passes.size(), f.frameMs);
+                    EM_ASM({ Module.aiverseSmokeTimeline = $0; }, int(f.passes.size()));
+                }
+            }
+        }
+        d.setGpuPassLabel("smoke-scene");
         if (g_scene.ok) {
             gfx::PassDesc a;
             a.colorTarget = g_scene.target;
@@ -97,6 +114,7 @@ int aiverseMain(int, char**) {
             d.draw(3);
             d.endPass();
         }
+        d.setGpuPassLabel("smoke-present");
         gfx::PassDesc p;
         p.clearColor[0] = 0.0f; p.clearColor[1] = 0.5f; p.clearColor[2] = 1.0f; p.clearColor[3] = 1.0f;
         d.beginPass(p);

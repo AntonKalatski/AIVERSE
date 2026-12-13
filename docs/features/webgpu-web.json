@@ -46,7 +46,10 @@
     "tests/webgpu/compute_gpu_web.cpp",
     "engine/spatial/GpuQuery.h",
     "engine/fx/SpectraFxComputeShaders.h",
-    "docs/agent-handoffs/webgpu-web-w4.md"
+    "docs/agent-handoffs/webgpu-web-w4.md",
+    "tests/tests_gameplay_kits.cpp",
+    "tools/web/smoke.mjs",
+    "docs/agent-handoffs/webgpu-web-w5.md"
   ],
   "traits": {
     "editable": false,

@@ -268,6 +268,20 @@ TEST(graphics_setting_from_game_json_and_command_line) {
     CHECK(platform::graphicsSettingsProblems(Json()).empty());
     CHECK(platform::graphicsSettingsProblems(Json::parse(R"({"windows": "vulkan", "linux": "metal"})")).size() == 1);
     CHECK(platform::graphicsSettingsProblems(Json::string("gl")).empty());
+    // Web (docs/webgpu.md W5): "webgpu" / "webgl2" per platform; the URL ?gfx= wins; default per build.
+    CHECK(platform::graphicsSettingsProblems(Json::parse(R"({"web": "webgpu", "windows": "vulkan"})")).empty());
+    AppConfig web;
+    platform::applyGraphicsSettings(web, Json::parse(R"({"web": "webgl2"})"), "web");
+    CHECK(web.graphics == "webgl2");
+    CHECK(!platform::wantWebGPU(web, ""));
+    CHECK(platform::wantWebGPU(web, "webgpu"));
+    web.graphics = "webgpu";
+    CHECK(platform::wantWebGPU(web, ""));
+    CHECK(!platform::wantWebGPU(web, "webgl2"));
+    CHECK(platform::wantWebGPU(AppConfig{}, "") == platform::kWebGPUByDefault);
+    AppConfig desktop;   // web names on a desktop keep GL
+    platform::applyGraphicsSettings(desktop, Json::string("webgpu"), "linux");
+    CHECK(!platform::wantVulkan(desktop));
 }
 
 #ifdef AIVERSE_TESTS_EDITOR_CORE   // dropForeignCMakeCache is in the editor core

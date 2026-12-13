@@ -241,8 +241,33 @@ the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Ch
 - **Open:** audio notes precision under browser fast math (W6 with the game-runtime twins); asynchronous twins
   in the game build (W6).
 
+## W5 result (2026-12-13): WebGPU by default, timers, loss and freshness
+
+- **Default backend.** A web build that ships a WGSL pack (CMake `AIVERSE_WEBGPU=ON` + `AIVERSE_WEBGPU_PACK`,
+  which defines `AIVERSE_WEBGPU_DEFAULT`) starts on WebGPU; builds without a pack keep WebGL2 and fetch nothing
+  extra. Order: `?gfx=webgpu|webgl2`, then game.json `"graphics"` (now accepts `"webgpu"` / `"webgl2"`, also per
+  platform: `{"web": "webgl2"}`), then the build default (`GraphicsSettings.h` `wantWebGPU`).
+- **Every failure ends on WebGL2.** No adapter / device / pack: WebGL2 at start. A lost device (also a device
+  destroyed from outside) or a program missing from the pack: the page reloads itself with `?gfx=webgl2`, so a
+  session switches at most once. Previously a lost device re-initialised the app in place, which the game
+  client cannot do.
+- **GPU timers.** `enableGpuPassTimeline` / `setGpuPassLabel` / `takeGpuPassTimeline` on WebGPU: begin/end
+  timestamp queries on every render and compute pass, resolved at `endFrame` and mapped asynchronously (no
+  stall); needs the `timestamp-query` feature (requested when the adapter has it). Browsers quantise the values
+  (Chrome: 100 us without "WebGPU Developer Features").
+- **Pack freshness.** The pack belongs to one game build. `record_misses.mjs --play 1 --fail-on-miss 1` (menu,
+  then `--query '&map=0&spectate'`) exits 1 while the pack lacks programs: run it before publishing, and
+  `tools/webgpu/record_pack.sh` to refresh. A stale pack is safe for players (they get WebGL2), only slower.
+  `record_misses.mjs` also got `--gfx default` (open without `?gfx=`) and `--lose-device <s>`.
+- **Checked** (headless Chromium, SwiftShader): game page without `?gfx=` settles on WebGPU and draws a match;
+  `--lose-device 40` -> "WebGPU device lost; reloading on WebGL2", the match is drawn on WebGL2;
+  `tools/webgpu/smoke.mjs` PASS x3 with the new timeline check (2 labelled passes per frame on WebGPU);
+  fast startup (`tools/web/smoke.mjs --webgpu --ready 'first menu frame'`): default WebGPU cold 3.76 s / repeat
+  3.73 s, `?gfx=webgl2` 3.98 / 3.77 s (W2: 3.85 / 3.86 s). Real browsers: Chrome on Mac (W4 run).
+- **Open:** Safari/Firefox/Android Chrome device checks on real hardware; compute in the game build (W6).
+
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
-the browser (done) · W5 GPU timers, WebGPU by default, device checks · W6 compute GI / shadows / GPU culling ·
+the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling ·
 W7 Studio, MCP, skill, devlog.

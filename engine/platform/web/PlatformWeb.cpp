@@ -444,20 +444,16 @@ void requestWebGPUThen(bool startLoop);  // below: WebGPU device request with We
 void frame(void*) {
     auto& S = state();
     double dt = g_clock.tick(emscripten_get_now() / 1000.0);
-    // WebGPU device loss: drop the app's GPU state and ask for a new device (WebGL2 if refused).
     if (g_webgpuRequestPending) return;
-    if (g_device && g_initialized && gfx::webGPUDeviceLost(*g_device)) {
-        g_initialized = false;
-        if (S.cb.shutdown) S.cb.shutdown();
-        g_device.reset();
-        requestWebGPUThen(false);
-        return;
-    }
-    // A program the WGSL pack lacks (stale pack): reload the page on WebGL2 instead of drawing without it.
-    // A reload, not an in-place restart: the game client's init is not re-entrant after a shutdown
-    // (an exception aborts the page, exception catching is off on the web).
-    if (g_device && g_initialized && gfx::webGPUWantsWebGL2(*g_device)) {
-        emscripten_log(EM_LOG_WARN, "AIVERSE: WGSL pack misses a program; reloading on WebGL2");
+    // A lost WebGPU device, or a program the WGSL pack lacks (stale pack: re-record it with
+    // tools/webgpu/record_pack.sh): reload the page on WebGL2 instead of drawing without it. A reload,
+    // not an in-place restart: the game client's init is not re-entrant after a shutdown (an exception
+    // aborts the page, exception catching is off on the web). ?gfx=webgl2 stays in the URL, so a
+    // session switches at most once.
+    const bool lost = g_device && g_initialized && gfx::webGPUDeviceLost(*g_device);
+    if (lost || (g_device && g_initialized && gfx::webGPUWantsWebGL2(*g_device))) {
+        emscripten_log(EM_LOG_WARN, lost ? "AIVERSE: WebGPU device lost; reloading on WebGL2"
+                                         : "AIVERSE: WGSL pack misses a program (stale pack); reloading on WebGL2");
         g_initialized = false;
         emscripten_cancel_main_loop();
         EM_ASM({
