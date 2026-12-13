@@ -160,9 +160,17 @@ public:
     bool frame(gfx::Device& dev, double dt) {
         pollGpuTimeline(dev);
         pollClip();
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+        // Step 1 (enter + capture) has no draw yet, so e2eStep() cannot time it out: watch it here.
+        if(e2e_.on&&e2e_.step==1&&!texture_.valid()&&e2eAge()>30.) {
+            e2eFail(("no MARKUP frame within 30 s; last refusal: "+refusalOrNone()).c_str());
+        }
+#endif
         if (!gate_.blocksGameplayInput()) {
 #if defined(AIVERSE_BRIDGE_ORIGIN)
             bridge_.update({},{}); // drain terminal receipt retries after resume
+            // enter() refused or MARKUP closed again before its frame was captured: report, never hang.
+            if(e2e_.on&&e2e_.step==1)e2eFail(("MARKUP did not stay open; last refusal: "+refusalOrNone()).c_str());
             if(e2e_.on)e2eIdle();
 #endif
             if ((texture_.valid()||previewTexture_.valid()||liveTexture_.valid()) && cleanupPending_) {
@@ -173,13 +181,15 @@ public:
                     if(liveTexture_.valid())dev.destroyTexture(liveTexture_);
                     texture_={};previewTexture_={};liveTexture_={};
                 }
-                else std::fputs("[markup] GPU retirement unavailable; retry after next activation\n",stderr);
+                else refuse("GPU retirement unavailable for the previous MARKUP textures; retry after next activation");
             }
             return false;
         }
         if (pauseWaiting_) {pollPauseWait();if(pauseWaiting_||gate_.phase()!=markup::PauseGate::Phase::AwaitFrame)return false;}
         ContextScope scope;
         if (!authority_.controllable() || !authority_.paused()) {
+            refuse(!authority_.controllable()?"game no longer controllable (match ended, map loading or screen changed); leaving MARKUP"
+                                             :"game no longer paused by MARKUP; leaving");
             leave();
             // Fail closed rather than route a refused close into gameplay.
             if(gate_.blocksGameplayInput()) {gfx::PassDesc p;dev.beginPass(p);dev.endPass();return true;}
@@ -197,11 +207,24 @@ public:
                 }
                 if (done) {
                     shot_.reset();
-                    if (!ready.valid() || pixels.size()!=std::size_t(ready.width)*ready.height*4 ||
-                        !gate_.frameReady(ready,true)) { leave(); return false; }
+                    if (!ready.valid() || pixels.size()!=std::size_t(ready.width)*ready.height*4) {
+                        // A failed readback (backend refused or lost it) is retried a few frames before giving up.
+                        char why[160];
+                        std::snprintf(why,sizeof why,"frame capture failed (%ux%u, %zu bytes, serial %llu), attempt %d/%d",
+                                      ready.width,ready.height,pixels.size(),(unsigned long long)ready.serial,captureAttempts_,kCaptureAttempts);
+                        refuse(why);
+                        if(captureAttempts_<kCaptureAttempts)return false;   // wantsCapture() asks again next frame
+                        leave(); return false;
+                    }
+                    if (!gate_.frameReady(ready,true)) {
+                        char why[160];
+                        std::snprintf(why,sizeof why,"captured frame refused by the pause gate (epoch %llu vs %llu, serial %llu, phase %d)",
+                                      (unsigned long long)ready.epoch,(unsigned long long)epoch_,(unsigned long long)ready.serial,int(gate_.phase()));
+                        refuse(why); leave(); return false;
+                    }
                     // Recapture after camera mode: retire the previous frozen frame first.
                     if (texture_.valid()||previewTexture_.valid()) {
-                        if (!dev.waitForResourceIdle()) { leave(); return false; }
+                        if (!dev.waitForResourceIdle()) { refuse("GPU retirement unavailable before recapture"); leave(); return false; }
                         if (texture_.valid()) dev.destroyTexture(texture_);
                         if (previewTexture_.valid()) dev.destroyTexture(previewTexture_);
                         texture_={};previewTexture_={};previewKey_={};showPreview_=false;
@@ -212,8 +235,8 @@ public:
                     desc.width=int(ready.width);desc.height=int(ready.height);
                     desc.data=pixels.data();desc.label="MARKUP frozen frame";
                     texture_=dev.createTexture(desc);
-                    if (!texture_.valid()) { leave(); return false; }
-                    if (!ensureLayer(dev)) { leave(); return false; }
+                    if (!texture_.valid()) { refuse("frozen frame texture could not be created"); leave(); return false; }
+                    if (!ensureLayer(dev)) { refuse("MARKUP overlay (ImGui layer) failed to initialise"); leave(); return false; }
                     key_=ready;session_.beginFrame(key_);
                     if(sceneContext_ && !markup::validSceneContext(*sceneContext_,key_)) sceneContext_.reset();
                     if(uiCoverage_&&!uiCoverage_->matches(key_))uiCoverage_.reset();
@@ -221,8 +244,14 @@ public:
                     if(postExecution_&&!postExecution_->matches(key_))postExecution_.reset();
                     original_=std::move(pixels);
                 } else if (std::chrono::steady_clock::now()-requested_>std::chrono::seconds(5)) {
+                    refuse("frame capture never completed within 5 s (backend did not deliver the readback)");
                     leave();return false;
                 }
+            } else if (std::chrono::steady_clock::now()-awaitStarted_>std::chrono::seconds(10)) {
+                // No capture could even be scheduled (game frame not reached, clip readback stuck).
+                refuse(clipShot_?"no frame capture scheduled in 10 s: clip readback still pending"
+                                :"no frame capture scheduled in 10 s: paused game frame never reached afterGameFrame");
+                clipShot_.reset();leave();return false;
             }
         }
         if (!gate_.canDraw(epoch_,authority_.paused()) || !texture_.valid()) {
@@ -295,7 +324,7 @@ public:
         postExecution_=authority_.takePostExecution?authority_.takePostExecution():std::nullopt;
         mapIndex_=authority_.mapIndex ? authority_.mapIndex() : std::nullopt;
         auto shot=std::make_shared<Shot>();shot_=shot;
-        requested_=std::chrono::steady_clock::now();
+        requested_=std::chrono::steady_clock::now();++captureAttempts_;
         const auto epoch=epoch_;
         dev.captureNextFrameTagged([shot,epoch](std::uint64_t serial,int w,int h,
                                              std::vector<std::uint8_t> rgba) {
@@ -442,16 +471,40 @@ private:
         markup::FrameKey frame;
         std::vector<std::uint8_t> pixels;
     };
+    // Every refusal on the enter/capture path is printed (stderr reaches logcat on Android) and kept for E2E reports.
+    void refuse(const char* why) {
+        if(lastRefusal_!=why)std::fprintf(stderr,"[markup] %s\n",why);
+        lastRefusal_=why;
+    }
+    void armCapture() {captureAttempts_=0;awaitStarted_=std::chrono::steady_clock::now();}
+    std::string refusalOrNone() const {return lastRefusal_.empty()?std::string("none logged"):lastRefusal_;}
+    static constexpr int kCaptureAttempts=3;
+    int captureAttempts_=0;
+    std::chrono::steady_clock::time_point awaitStarted_{};
+    std::string lastRefusal_;
     void enter() {
+        lastRefusal_.clear();
         // Do not compete for the single readback slot with screenshot harnesses.
-        if (texture_.valid()||previewTexture_.valid()||liveTexture_.valid()) {cleanupPending_=true;return;}
-        if (std::getenv("AIVERSE_SCREENSHOT") ||
-            std::getenv("AIVERSE_EXIT_AFTER_FRAMES") || !authority_.controllable ||
-            !authority_.controllable()) return;
+        if (texture_.valid()||previewTexture_.valid()||liveTexture_.valid()) {
+            cleanupPending_=true;
+            refuse("previous MARKUP textures not retired yet; press again after the next frame");return;
+        }
+        if (std::getenv("AIVERSE_SCREENSHOT")) {refuse("disabled: AIVERSE_SCREENSHOT is set");return;}
+        if (std::getenv("AIVERSE_EXIT_AFTER_FRAMES")) {refuse("disabled: AIVERSE_EXIT_AFTER_FRAMES is set");return;}
+        if (!authority_.controllable || !authority_.controllable()) {
+            refuse("game not controllable (loading, menu, replay, city or a network match without MARKUP pause)");return;
+        }
         ++epoch_;
         auto action=gate_.enter(epoch_,true,authority_.paused());
+        if (action==markup::PauseGate::Action::Rejected) {
+            char why[96];std::snprintf(why,sizeof why,"pause gate busy (phase %d)",int(gate_.phase()));
+            refuse(why);return;
+        }
+        armCapture();
+        std::fprintf(stderr,"[markup] entering: epoch %llu, %s\n",(unsigned long long)epoch_,
+                     action==markup::PauseGate::Action::Pause?"pausing the game":"game already paused");
         if (action==markup::PauseGate::Action::Pause) {
-            if (!authority_.setPaused(true)) {gate_.pauseRejected(epoch_);return;}
+            if (!authority_.setPaused(true)) {refuse("the game refused the pause (setPaused failed)");gate_.pauseRejected(epoch_);return;}
             if (!authority_.paused()&&pauseAsync_&&pauseAsync_()) {
                 // Every player's match runs on to the server's stop tick; frame() finishes entering.
                 pauseWaitStarted_=std::chrono::steady_clock::now();pauseWaiting_=true;
@@ -459,9 +512,11 @@ private:
                 return;
             }
             if (gate_.pauseConfirmed(epoch_,authority_.paused())!=markup::PauseGate::Action::Capture) {
+                refuse("pause requested but the game did not report paused");
                 authority_.setPaused(false);gate_.runtimeReplaced();return;
             }
         }
+        armCapture();
         finishEnter();
     }
     // Waiting for an asynchronous (network) pause: false while the game keeps rendering normally.
@@ -469,11 +524,18 @@ private:
         if(!pauseWaiting_)return;
         if(authority_.controllable()&&authority_.paused()) {
             pauseWaiting_=false;
-            if(gate_.pauseConfirmed(epoch_,true)!=markup::PauseGate::Action::Capture){authority_.setPaused(false);gate_.runtimeReplaced();return;}
+            if(gate_.pauseConfirmed(epoch_,true)!=markup::PauseGate::Action::Capture){
+                refuse("network pause reached but the pause gate refused it");
+                authority_.setPaused(false);gate_.runtimeReplaced();return;
+            }
+            armCapture();
             finishEnter();
             return;
         }
-        if(!authority_.controllable()||std::chrono::steady_clock::now()-pauseWaitStarted_>std::chrono::seconds(10)) cancelPauseWait();
+        if(!authority_.controllable()){refuse("network pause cancelled: game no longer controllable");cancelPauseWait();}
+        else if(std::chrono::steady_clock::now()-pauseWaitStarted_>std::chrono::seconds(10)){
+            refuse("network pause cancelled: the server stop tick was not reached in 10 s");cancelPauseWait();
+        }
     }
     void cancelPauseWait() {
         pauseWaiting_=false;
@@ -494,15 +556,15 @@ private:
     }
     void leave() {
         if (!gate_.blocksGameplayInput()) return;
-        if (pauseWaiting_) {cancelPauseWait();return;}   // closed before every player reached the stop tick
+        if (pauseWaiting_) {refuse("closed while waiting for the network pause");cancelPauseWait();return;}   // closed before every player reached the stop tick
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         if(!patchSession_.resumeAllowed()||patchAction_!=PatchAction::None) {
             status_="Resolve the LivePatch preview before resuming.";
-            return;
+            refuse(status_.c_str());return;
         }
         if(patchSessionOpen_) {
             if(patchSession_.close(patchBarrier())!=livepatch::Result::Ok) {
-                status_="LivePatch scope changed; recovery required.";return;
+                status_="LivePatch scope changed; recovery required.";refuse(status_.c_str());return;
             }
             patchSessionOpen_=false;patchUsed_=false;
         }
@@ -510,8 +572,10 @@ private:
         if((authority_.presentationFault&&authority_.presentationFault()) ||
            (authority_.resumeAllowed&&!authority_.resumeAllowed())) {
             status_="Resume blocked: complete recovery or resolve LivePatch transaction.";
-            return;
+            refuse(status_.c_str());return;
         }
+        std::fprintf(stderr,"[markup] leaving: epoch %llu, phase %d%s%s\n",(unsigned long long)epoch_,int(gate_.phase()),
+                     lastRefusal_.empty()?"":", after: ",lastRefusal_.c_str());
         // The camera goes back to where it was before MARKUP, then the match resumes.
         if (cameraHome_) {(void)cameraHome_();cameraHome_={};}
         cameraBack_={};cameraMode_=false;cameraDrag_.reset();
@@ -1957,6 +2021,7 @@ private:
     void captureCamera() {
         applyDrawing(drawing_.clear());
         if(!gate_.requestRefresh(key_,authority_.paused())){status_="New frame unavailable; camera kept.";return;}
+        armCapture();
         cameraMode_=false;cameraDrag_.reset();cameraBack_={};
         forgetFrameState();
         status_="Captured a new frame from the moved camera.";toastAt_=std::chrono::steady_clock::now();
@@ -1990,6 +2055,7 @@ private:
         }
         applyDrawing(drawing_.clear());
         if(!gate_.requestRefresh(key_,authority_.paused())){status_="New frame unavailable.";return false;}
+        armCapture();
         patchUsed_=false;patchPreviewCaptured_=false;showPreview_=false;
         forgetFrameState();
         comment_.fill(0);

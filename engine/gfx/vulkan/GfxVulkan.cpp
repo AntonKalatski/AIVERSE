@@ -1424,7 +1424,13 @@ void VulkanDevice::endFrame() {
         swapAcquired_ = false;
     }
     if (!offscreenFrame_ && capture_) {
-        const bool captureOk=submitResult==VK_SUCCESS&&vkWaitForFences(device_, 1, &s.fence, VK_TRUE, gpuWaitTimeoutNs())==VK_SUCCESS&&readAlloc.mapped;
+        const VkResult waitResult=readAlloc.mapped?vkWaitForFences(device_, 1, &s.fence, VK_TRUE, gpuWaitTimeoutNs()):VK_INCOMPLETE;
+        const bool captureOk=submitResult==VK_SUCCESS&&waitResult==VK_SUCCESS&&readAlloc.mapped;
+        // A refused frame capture is reported (stderr reaches logcat on Android); callers only see an empty image.
+        if(!captureOk)std::fprintf(stderr,"[vulkan] frame capture failed: %s (back buffer %dx%d, fence %d)\n",
+                                   !back_.image?"no back buffer":!readback?"readback buffer not created":
+                                   !readAlloc.mapped?"readback memory not host-mapped":"fence wait failed",
+                                   cw,ch,int(waitResult));
         std::vector<uint8_t> px(captureOk?size_t(cw)*size_t(ch)*4:0);
         const size_t row = size_t(cw) * 4;
         const auto* src = static_cast<const uint8_t*>(readAlloc.mapped);
