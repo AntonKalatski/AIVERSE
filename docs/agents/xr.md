@@ -279,4 +279,5 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   `arcore_c_api.h` (host JNI/EGL/GLES headers). NOT RUN: an Android NDK build, any ARCore device (the team's
   Galaxy A05s has no ARCore: it checks only that the app starts without AR), the ARKit build and an iPhone (Mac
   syntax build requested through the coordinator).
+- Fix after the Mac syntax check (iPhoneOS 26.2 SDK): the constant is `ARFrameSemanticSceneDepth`; no other errors.
 

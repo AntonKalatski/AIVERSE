@@ -72,8 +72,8 @@ public:
         if (config.planesVertical) planes |= ARPlaneDetectionVertical;
         cfg.planeDetection = planes;
         cfg.lightEstimationEnabled = config.lightEstimate;
-        if (config.depth && [ARWorldTrackingConfiguration supportsFrameSemantics:ARFrameSemanticsSceneDepth])
-            cfg.frameSemantics = ARFrameSemanticsSceneDepth;
+        if (config.depth && [ARWorldTrackingConfiguration supportsFrameSemantics:ARFrameSemanticSceneDepth])
+            cfg.frameSemantics = ARFrameSemanticSceneDepth;
         session_ = [ARSession new];
         [session_ runWithConfiguration:cfg options:ARSessionRunOptionResetTracking | ARSessionRunOptionRemoveExistingAnchors];
         return true;
