@@ -23,7 +23,7 @@ If no, build as usual (Release or Debug without bridge flags).
 
 ## 2. Build
 
-`aiversebuild --project "$PROJECT_ROOT" --target <platform> --config Debug --markup` or MCP `build_start {"target": "...", "markup": true}` (refused for Release). Explicit flags: `run_bridge.py build-args`. The build id is the engine commit at bridge start; after switching checkouts restart the bridge and rebuild. Install on the device (release-build skill step 5).
+`aiversebuild --project "$PROJECT_ROOT" --target <platform> --config Debug --markup` or MCP `build_start {"target": "...", "markup": true}` (refused for Release). Explicit flags: `run_bridge.py build-args`. Bridge started with `run_bridge.py --home DIR`: add `--bridge-home DIR` (or set `AIVERSE_BRIDGE_HOME=DIR`). The build id is the engine commit at bridge start; after switching checkouts restart the bridge and rebuild. Install on the device (release-build skill step 5).
 
 ## 3. Pair and send (user, on the device)
 

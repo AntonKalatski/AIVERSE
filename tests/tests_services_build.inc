@@ -1,6 +1,7 @@
 // ---------------- aiversebuild plugin step for iOS (agent-sdk-plugins): Info.plist keys, SKAdNetworkItems, Podfile.
 // The Xcode project itself is only generated on a Mac; this checks what aiversebuild writes for it.
 #include "tools/aiversebuild/Plugins.h"
+#include "tools/aiversebuild/BridgeNetwork.h"
 
 namespace {
 std::string readText(const std::filesystem::path& p) { std::ifstream f(p, std::ios::binary); std::stringstream ss; ss << f.rdbuf(); return ss.str(); }
@@ -138,4 +139,25 @@ TEST(aiversebuild_windows_build_is_parallel) {
     CHECK(count("_MSPDBSRV_=-shutdowntime 30") == 1 && count("\"_MSPDBSRV_\", \"-shutdowntime 30\"") == 1);
     CHECK(body.find("msvcCompileJobs(o)") != std::string::npos);
     CHECK(body.find("-j %NUMBER_OF_PROCESSORS%") != std::string::npos);
+}
+
+// Android's resource merger refuses an XML comment containing "--" (Mac report 2026-12-13: --markup Debug APK failed
+// in :app:mergeDebugResources). The network security config aiversebuild writes must stay valid XML.
+TEST(aiversebuild_bridge_network_xml_is_valid_for_android) {
+    for (bool release : {false, true}) {
+        const std::string x = aiverse::build::bridgeNetworkSecurityXml(release);
+        size_t at = 0;
+        while ((at = x.find("<!--", at)) != std::string::npos) {
+            const size_t end = x.find("-->", at + 4);
+            CHECK(end != std::string::npos);
+            if (end == std::string::npos) break;
+            CHECK(x.substr(at + 4, end - at - 4).find("--") == std::string::npos);
+            at = end + 3;
+        }
+        CHECK(x.rfind("<?xml", 0) == 0);
+        CHECK(x.find("@raw/aiverse_bridge_ca") != std::string::npos);
+        CHECK(x.find("src=\"system\"") != std::string::npos);
+        CHECK(x.find(release ? "<base-config>" : "<debug-overrides>") != std::string::npos);
+        CHECK(x.find(release ? "debug-overrides" : "base-config") == std::string::npos);
+    }
 }
