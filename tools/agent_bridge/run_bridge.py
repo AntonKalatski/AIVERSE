@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import ipaddress
 import json
+import re
 import os
 import shlex
 import shutil
@@ -425,11 +426,51 @@ def cmd_pair(args):
     if not load_state(home).get("build"):
         raise SystemExit("Start the bridge first: run_bridge.py start --project <game folder>")
     grant = create_pairing(home, store, args.ttl)
+    if args.android:
+        push_android_code(args, grant["code"])
+        print(json.dumps({"pushed_to": args.android, "expires": grant["expires"]}))
+        return
     if args.code_file:
         private_write(args.code_file, grant["code"] + "\n")
         print(json.dumps({"code_written": True, "expires": grant["expires"]}))
     else:
         print("PAIRING CODE: %s  (single use, valid %d min)" % (grant["code"], (grant["expires"] - time.time()) // 60))
+
+
+def push_android_code(args, code):
+    """Hand a single-use code to an installed Debug app (pairing without typing; docs/agent-bridge.md).
+
+    Written with `adb shell run-as` into the app's private files/agent-bridge/pair-code: only a debuggable
+    build can be written this way, and the code goes through stdin, never a command line. The game reads
+    and deletes it on its next launch (line 2: optional bridge origin, e.g. https://127.0.0.1:8443 over
+    adb reverse)."""
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", args.android):
+        raise SystemExit("--android: give the app id (game.json \"id\", e.g. com.example.game)")
+    adb = [shutil.which("adb") or "adb"] + (["-s", args.serial] if args.serial else [])
+    text = code + "\n" + (args.origin + "\n" if args.origin else "")
+    script = "mkdir -p files/agent-bridge && cat > files/agent-bridge/pair-code && chmod 600 files/agent-bridge/pair-code"
+    r = subprocess.run(adb + ["shell", "run-as", args.android, "sh", "-c", shlex.quote(script)],
+                       input=text.encode(), capture_output=True, timeout=60)
+    if r.returncode != 0 or r.stdout.strip() or r.stderr.strip():
+        raise SystemExit("adb run-as failed (is the Debug build installed and the phone connected?): " +
+                         (r.stderr or r.stdout).decode(errors="replace").strip()[:300])
+    if args.launch:
+        subprocess.run(adb + ["shell", "monkey", "-p", args.android, "-c", "android.intent.category.LAUNCHER", "1"],
+                       capture_output=True, timeout=60)
+
+
+def cmd_launch(args):
+    """Run a desktop Debug build with a fresh single-use code in AIVERSE_BRIDGE_PAIR_CODE (no typing)."""
+    home = Path(args.home).expanduser() if args.home else default_home()
+    os.umask(0o077)
+    store = Store(str(home / "bridge.db"))
+    if not load_state(home).get("build"):
+        raise SystemExit("Start the bridge first: run_bridge.py start --project <game folder>")
+    cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not cmd:
+        raise SystemExit("usage: run_bridge.py launch -- <game executable> [args...]")
+    env = dict(os.environ, AIVERSE_BRIDGE_PAIR_CODE=create_pairing(home, store, args.ttl)["code"])
+    raise SystemExit(subprocess.call(cmd, env=env))
 
 
 def cmd_build_args(args):
@@ -487,7 +528,15 @@ def main():
     pr = sub.add_parser("pair", help="New single-use pairing code (fresh session if the old one is paired)")
     pr.add_argument("--ttl", type=int, default=SESSION_TTL)
     pr.add_argument("--code-file")
+    pr.add_argument("--android", metavar="APP_ID", help="Push the code into this installed Debug app (adb run-as); it pairs on its next launch")
+    pr.add_argument("--serial", help="adb device serial (with --android)")
+    pr.add_argument("--origin", help="Bridge origin for the device, e.g. https://127.0.0.1:8443 over adb reverse (with --android)")
+    pr.add_argument("--launch", action="store_true", help="Start the app after pushing the code (with --android)")
     pr.set_defaults(func=cmd_pair)
+    la = sub.add_parser("launch", help="Run a desktop Debug build that pairs by itself: launch -- <game> [args]")
+    la.add_argument("--ttl", type=int, default=SESSION_TTL)
+    la.add_argument("command", nargs=argparse.REMAINDER)
+    la.set_defaults(func=cmd_launch)
     b = sub.add_parser("build-args", help="aiversebuild flags for a MARKUP Debug build against this bridge")
     b.add_argument("--json", action="store_true")
     b.set_defaults(func=cmd_build_args)

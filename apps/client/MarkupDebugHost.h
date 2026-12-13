@@ -33,6 +33,8 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
+#include <ctime>
+#include <iterator>
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -161,6 +163,7 @@ public:
         pollGpuTimeline(dev);
         pollClip();
 #if defined(AIVERSE_BRIDGE_ORIGIN)
+        autoPair();
         // Step 1 (enter + capture) has no draw yet, so e2eStep() cannot time it out: watch it here.
         if(e2e_.on&&e2e_.step==1&&!texture_.valid()&&e2eAge()>30.) {
             e2eFail(("no MARKUP frame within 30 s; last refusal: "+refusalOrNone()).c_str());
@@ -1281,6 +1284,101 @@ private:
     void e2eLog(const char* what,const std::string& detail={}) {
         std::fprintf(stderr,"[markup-e2e] step %d: %s%s%s\n",e2e_.step,what,detail.empty()?"":": ",detail.c_str());
     }
+    // Pairing without typing a code (docs/agent-bridge.md "Pairing without typing a code", user 2026-12-13).
+    // A launcher that installs or starts this Debug build hands over a single-use code: the environment
+    // variable AIVERSE_BRIDGE_PAIR_CODE (desktop) or <user data>/agent-bridge/pair-code (phones: written into
+    // the app's private storage by run_bridge.py pair --android; line 1 code, optional line 2 origin).
+    // The code is consumed at once. The device session is kept in <user data>/agent-bridge/device.json
+    // (private storage, Debug builds only) and restored on the next launch until it expires or the bridge
+    // answers 401; then it is forgotten. Manual Pair stays as the fallback. Nothing opens without a token.
+    static std::filesystem::path bridgeDir() {
+        const auto root=platform::userDataDir();
+        return root.empty()?std::filesystem::path{}:std::filesystem::path(root)/"agent-bridge";
+    }
+    static std::string trimLine(std::string v) {
+        while(!v.empty()&&(v.back()=='\r'||v.back()=='\n'||v.back()==' '))v.pop_back();
+        std::size_t i=0;while(i<v.size()&&v[i]==' ')++i;
+        return v.substr(i);
+    }
+    void autoPair() {
+        if(!autoPairChecked_) {
+            autoPairChecked_=true;
+            std::string code,origin;
+            if(const char* o=std::getenv("AIVERSE_BRIDGE_ORIGIN_E2E");o&&*o)origin=o;
+            if(const char* c=std::getenv("AIVERSE_BRIDGE_PAIR_CODE");c&&*c) {
+                code=c;
+#if defined(_WIN32)
+                _putenv_s("AIVERSE_BRIDGE_PAIR_CODE","");
+#else
+                unsetenv("AIVERSE_BRIDGE_PAIR_CODE");
+#endif
+            }
+            const auto dir=bridgeDir();
+            if(!dir.empty()) {
+                std::error_code ec;
+                const auto file=dir/"pair-code";
+                if(std::filesystem::exists(file,ec)) {
+                    std::ifstream in(file);std::string line;
+                    if(std::getline(in,line)&&code.empty())code=trimLine(line);
+                    if(std::getline(in,line)&&!trimLine(line).empty())origin=trimLine(line);
+                    in.close();std::filesystem::remove(file,ec);   // single use, never kept
+                }
+            }
+            if(!origin.empty()&&!bridge_.setOrigin(origin))std::fputs("[markup] launch origin refused (https://host[:port] only)\n",stderr);
+            if(!code.empty()) {
+                autoPairing_=bridge_.pair(code);
+                std::fputs(autoPairing_?"[markup] pairing with the bridge using the launch code\n"
+                                       :"[markup] launch pairing code refused (format); pair manually\n",stderr);
+            } else restoreDevice();
+        }
+        if(bridge_.takeAuthRejected()) {
+            std::fputs("[markup] the bridge no longer knows this device; saved session forgotten, pair again\n",stderr);
+            forgetDevice();bridge_.disconnect();
+        }
+        if(bridge_.paired()&&bridge_.deviceToken()!=savedToken_)saveDevice();
+    }
+    void restoreDevice() {
+        const auto dir=bridgeDir();
+        if(dir.empty())return;
+        std::error_code ec;
+        if(!std::filesystem::exists(dir/"device.json",ec))return;
+        try {
+            std::ifstream in(dir/"device.json");
+            const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+            const Json j=Json::parse(text);
+            const auto expires=j.getInt("expires",0);
+            if(j.getStr("build")!=AIVERSE_BRIDGE_BUILD||j.getStr("project")!=AIVERSE_BRIDGE_PROJECT||
+               expires<=std::int64_t(std::time(nullptr))+60){forgetDevice();return;}
+            const auto origin=j.getStr("origin");
+            if((origin!=bridge_.origin()&&!bridge_.setOrigin(origin))||
+               !bridge_.restore(j.getStr("session"),j.getStr("token"),expires)){forgetDevice();return;}
+            savedToken_=bridge_.deviceToken();
+            std::fputs("[markup] bridge session restored from the last launch\n",stderr);
+        } catch(const std::exception&) {forgetDevice();}
+    }
+    void saveDevice() {
+        savedToken_=bridge_.deviceToken();
+        const auto dir=bridgeDir();
+        if(dir.empty())return;
+        std::error_code ec;
+        std::filesystem::create_directories(dir,ec);
+        Json j=Json::object();
+        j.set("origin",Json::string(bridge_.origin()));j.set("session",Json::string(bridge_.session()));
+        j.set("token",Json::string(bridge_.deviceToken()));j.set("expires",Json::number(std::int64_t(bridge_.expires())));
+        j.set("build",Json::string(AIVERSE_BRIDGE_BUILD));j.set("project",Json::string(AIVERSE_BRIDGE_PROJECT));
+        const auto file=dir/"device.json";
+        {std::ofstream out(file,std::ios::trunc);out<<j.dump(0);}
+        std::filesystem::permissions(file,std::filesystem::perms::owner_read|std::filesystem::perms::owner_write,
+                                     std::filesystem::perm_options::replace,ec);
+    }
+    void forgetDevice() {
+        savedToken_.clear();
+        const auto dir=bridgeDir();
+        std::error_code ec;
+        if(!dir.empty())std::filesystem::remove(dir/"device.json",ec);
+    }
+    bool autoPairChecked_=false,autoPairing_=false;
+    std::string savedToken_;
     void e2eNext(int step,const char* what,const std::string& detail={}) {
         e2e_.step=step;e2e_.t=std::chrono::steady_clock::now();e2eLog(what,detail);
     }
@@ -1309,6 +1407,7 @@ private:
         case 1:
             if(!key_.valid()||!texture_.valid())return;
             if(bridge_.paired()){e2eNext(3,"captured; already paired");return;}
+            if(autoPairing_&&bridge_.busy()){e2eNext(2,"captured frame; launch-code pairing in flight");return;}
             // Acceptance over USB (adb reverse) when the phone is not on the computer's LAN: same TLS/CA.
             if(const char* o=std::getenv("AIVERSE_BRIDGE_ORIGIN_E2E");o&&*o&&!bridge_.setOrigin(o)){e2eFail("bad origin override");return;}
             if(const char* c=std::getenv("AIVERSE_BRIDGE_PAIR_CODE");c&&*c) {
@@ -1517,7 +1616,7 @@ private:
                    !refreshShot_&&!refreshRequested_)
                     drawObjectEditor(active,textMin,textMax);
                 drawHistory();
-            if(ImGui::Button("Disconnect")&&!bridge_.busy()&&!bridge_.receiptPending()&&!patchSessionOpen_)bridge_.disconnect();
+            if(ImGui::Button("Disconnect")&&!bridge_.busy()&&!bridge_.receiptPending()&&!patchSessionOpen_){forgetDevice();bridge_.disconnect();}
         }
         ImGui::TextWrapped("%s",bridge_.status().c_str());
         if(!bridge_.hint().empty()) {

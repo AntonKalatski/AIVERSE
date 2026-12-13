@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-13-markup-auto-pair",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "MARKUP подключается к агенту сам, без ввода кода",
+  "summary": "Debug-сборка больше не просит вводить код сопряжения: его передаёт тот, кто ставит игру на телефон или запускает её на компьютере, и MARKUP подключается к агенту сразу при запуске.",
+  "body": [
+    "На телефоне команда run_bridge.py pair --android <id приложения> --launch кладёт одноразовый код в приватную папку установленной Debug-сборки через adb и запускает игру. На компьютере то же делает run_bridge.py launch -- <игра>. После сопряжения сессия сохраняется в приватных данных игры и восстанавливается при следующих запусках, пока не истечёт или мост её не забудет. Ручной ввод кода остался запасным вариантом. Без токена мост по-прежнему никого не пускает."
+  ],
+  "status": "done",
+  "verified": "Linux, Debug, Vulkan: игра, запущенная через run_bridge.py launch, сопряглась сама, отметка ушла агенту, и его правка пришла на устройство; следующий запуск без кода восстановил сессию и отправил отметку; подменённый токен мост отверг (401), игра забыла сессию. Тесты моста прошли (46).",
+  "limits": "На телефоне (adb run-as) ещё не проверено. Studio пока не передаёт код при своём запуске игры.",
+  "branch": "claude/project-thread-c97vtr",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-markup-auto-pair/paired-at-launch.jpg",
+      "caption": "Игра запущена через run_bridge.py launch: MARKUP уже подключён, отметка отправлена агенту без ввода кода",
+      "captionEn": "The game started with run_bridge.py launch: MARKUP is already paired, the mark went to the agent with no code typed"
+    }
+  ],
+  "links": [
+    {
+      "title": "Agent Bridge",
+      "href": "docs/agent-bridge.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "MARKUP connects to the agent by itself, no code to type",
+  "summaryEn": "A Debug build no longer asks for a pairing code: whoever installs the game on a phone or starts it on a computer hands the code over, and MARKUP connects to the agent at launch.",
+  "bodyEn": [
+    "On a phone, run_bridge.py pair --android <app id> --launch puts a single-use code into the private folder of the installed Debug build over adb and starts the game. On a computer, run_bridge.py launch -- <game> does the same. After pairing, the session is kept in the game's private data and restored on later launches until it expires or the bridge forgets it. Typing the code stays as the fallback. Without a token the bridge still lets nobody in."
+  ]
+}

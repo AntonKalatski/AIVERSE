@@ -127,7 +127,7 @@
   },
   "AIVERSE_BRIDGE_PAIR_CODE": {
    "area": "apps/client",
-   "summary": ""
+   "summary": "Single-use Agent Bridge pairing code from the launcher (run_bridge.py launch); MARKUP pairs at startup and removes it from the environment"
   },
   "AIVERSE_BUILD_TOOL": {
    "area": "apps/editor",

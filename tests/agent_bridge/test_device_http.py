@@ -105,7 +105,7 @@ class DeviceHttpTests(unittest.TestCase):
         status,state=self.post("/v1/patch-state",{"patch_id":"3"*32},token)
         self.assertEqual((status,state["logic"]["state"],state["options"]),(200,"hot_relaunch_required",["preview","relaunch"]))
         self.store.revoke(self.scope["session"])
-        self.assertEqual(self.post("/v1/patches",{},token)[0],400)
+        self.assertEqual(self.post("/v1/patches",{},token)[0],401)   # revoked token: the device forgets its saved session
 
 
 if __name__=="__main__":

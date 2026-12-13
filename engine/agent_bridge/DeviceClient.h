@@ -27,6 +27,19 @@ class DeviceClient {
     };
 public:
     bool paired()const noexcept{return !token_.empty();}
+    // Auto-pairing (docs/agent-bridge.md "Pairing without typing a code"): the host keeps the device
+    // session of a Debug build in its private user data and restores it on the next launch.
+    const std::string& session()const noexcept{return session_;}
+    const std::string& deviceToken()const noexcept{return token_;}
+    std::int64_t expires()const noexcept{return expires_;}
+    bool restore(const std::string& session,const std::string& token,std::int64_t expires) {
+        if(paired()||busy()||!livepatch::hexId(session,32)||!livepatch::hexId(token,64)||expires<=0)return false;
+        session_=session;token_=token;expires_=expires;authRejected_=false;
+        status_="Paired (restored). Mark the frame, write what is wrong, then Send to Agent.";
+        return true;
+    }
+    // The bridge refused the device token (session replaced, expired or bridge reset): the host forgets it.
+    bool takeAuthRejected()noexcept{return std::exchange(authRejected_,false);}
     // Bridge origin: the one built in (--bridge-origin), editable before pairing when the computer's LAN
     // address changed. HTTPS only, no path; the TLS trust (Debug-only pinned CA) is unchanged.
     const std::string& origin()const noexcept{return origin_;}
@@ -216,7 +229,8 @@ public:
                        result.getStr("build")!=AIVERSE_BRIDGE_BUILD||
                        result.getStr("project")!=AIVERSE_BRIDGE_PROJECT||
                        result.getInt("expires",0)<=0)throw std::runtime_error("scope");
-                    session_=id;token_=token;status_="Paired. Mark the frame, write what is wrong, then Send to Agent.";
+                    session_=id;token_=token;expires_=result.getInt("expires",0);
+                    status_="Paired. Mark the frame, write what is wrong, then Send to Agent.";
                 } else if(op_==Op::Feedback) {
                     if(result.getStr("feedback_id")!=expectedFeedback_)throw std::runtime_error("receipt");
                     lastFeedback_=expectedFeedback_;sentAt_=std::chrono::steady_clock::now();
@@ -355,11 +369,14 @@ private:
         } else if(r.status==413) {
             status_="Too large for the bridge.";hint_="Use fewer or smaller marks/images.";
         } else {
+            if(r.status==401||r.status==403)authRejected_=true;
             status_="Bridge refused the request.";
             hint_="The development session may have expired or the bridge restarted: Disconnect and pair again.";
         }
     }
     Op op_=Op::Pair;
+    std::int64_t expires_=0;
+    bool authRejected_=false;
     std::string origin_=AIVERSE_BRIDGE_ORIGIN,hint_,proposalNote_;
     std::chrono::steady_clock::time_point sentAt_{};
     std::shared_ptr<Reply> reply_;

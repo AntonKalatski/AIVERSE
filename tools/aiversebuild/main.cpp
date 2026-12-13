@@ -1452,6 +1452,8 @@ void buildAndroid(const Game& g, Options& o) {
         copyFile(apk, out / (g.exe + "-" + variant + ".apk"));
         info("APK: " + (out / (g.exe + "-" + variant + ".apk")).string());
         info("Установка: adb install -r " + quote(out / (g.exe + "-" + variant + ".apk")));
+        if (o.markup)   // MARKUP pairs with the bridge by itself: a single-use code goes into the app's private files
+            info("MARKUP без ввода кода: python3 tools/agent_bridge/run_bridge.py pair --android " + g.id + " --launch");
         reportSize(o, "android", out / (g.exe + "-" + variant + ".apk"));
     }
 }

@@ -4630,6 +4630,16 @@
           "date": "2026-12-12"
         },
         {
+          "id": "markup-auto-pair",
+          "status": "done",
+          "target": "4.1.0",
+          "title": "MARKUP сам подключается к агенту без ввода кода",
+          "titleEn": "MARKUP connects to the agent by itself, no code to type",
+          "text": "Код сопряжения передаёт тот, кто ставит или запускает Debug-сборку (run_bridge.py pair --android или launch); сессия сохраняется между запусками; ручной Pair остаётся запасным.",
+          "textEn": "Whoever installs or starts the Debug build hands over the pairing code (run_bridge.py pair --android or launch); the session survives relaunches; manual Pair stays as the fallback.",
+          "date": "2026-12-13"
+        },
+        {
           "id": "markup-multiplayer-edits",
           "status": "done",
           "target": "4.1.0",

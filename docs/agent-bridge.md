@@ -51,6 +51,15 @@ TLS 1.2+ with the local CA; server certificate re-issued when the LAN address ch
 
 The device origin is configurable (`--bridge-origin`, or the "Bridge address" field before pairing), so a cloud VM or private tunnel with a real certificate can run `gateway.py` the same way; then no `--bridge-ca` is needed, and cloud agents (including scheduled tasks) could reach it. Not deployed or verified; keep LAN as the default.
 
+## Pairing without typing a code
+
+Since 2026-12-13 (user request: "Оно не может само?"), a Debug build pairs by itself when whoever installs or starts it hands it a single-use code. Typing the code in MARKUP -> Agent Bridge -> Pair still works as the fallback.
+
+- **Desktop**: `python3 tools/agent_bridge/run_bridge.py launch -- <game executable> [args]` creates a code and starts the game with it in `AIVERSE_BRIDGE_PAIR_CODE`. The game pairs at startup and removes the variable from its environment.
+- **Phone (Android Debug build)**: `python3 tools/agent_bridge/run_bridge.py pair --android <app id> --launch [--serial S] [--origin https://127.0.0.1:8443]` writes the code with `adb shell run-as` into the app's private `files/agent-bridge/pair-code` (stdin, never a command line) and starts the app. The game reads and deletes the file on launch. Line 2 of the file is an optional bridge origin, for USB over `adb reverse`. `aiversebuild --markup` prints this command after an Android build.
+- **Next launches**: after pairing, the device session (origin, session, device token, expiry, build, project) is kept in the app's private user data, `agent-bridge/device.json` (owner-only permissions), and restored at the next start. It is dropped when it expires, when the build or project differs, when the user presses Disconnect, or when the bridge answers 401 (unknown or replaced token). A fresh launch code always wins over a saved session.
+- **Security**: nothing changes on the network side. Every device request still needs a device token that only a single-use, short-lived code can mint. The code reaches the device only through the launcher's own process environment or `run-as`, which works only for a debuggable build on a device the developer has connected. Release builds have no bridge client unless built with MARKUP in Release.
+
 ## Stage 1 implemented source
 
 - tools/agent_bridge/store.py: private SQLite mailbox, operator-created development sessions bound to build SHA and project hash, separate random agent/device bearer credentials stored as SHA-256 digests, expiry/revocation, session/role checks on every operation, immutable feedback frame identity and idempotent IDs, paired original/annotated PNG bytes and bounded task text. PNG extent/header checks only, not a full decoder. Per-session and global logical payload quotas; expired/revoked sessions can be purged by the operator. SQLite disk/WAL space and backups need their own operational limits and deletion policy.

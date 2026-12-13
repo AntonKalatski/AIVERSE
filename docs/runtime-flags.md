@@ -39,7 +39,7 @@ Studio option or a command-line switch over a new environment variable, and give
 | `AIVERSE_BLOCKING_SHADERS` | engine/gfx | `engine/gfx/gl/GfxGL.cpp` |  |
 | `AIVERSE_BODYCAM` | apps/renderbench | `apps/renderbench/WalkBodyCam.h` |  |
 | `AIVERSE_BRIDGE_ORIGIN_E2E` | apps/client | `apps/client/MarkupDebugHost.h` |  |
-| `AIVERSE_BRIDGE_PAIR_CODE` | apps/client | `apps/client/MarkupDebugHost.h` |  |
+| `AIVERSE_BRIDGE_PAIR_CODE` | apps/client | `apps/client/MarkupDebugHost.h` | Single-use Agent Bridge pairing code from the launcher (run_bridge.py launch); MARKUP pairs at startup and removes it from the environment |
 | `AIVERSE_BUILD_TOOL` | apps/editor | `apps/editor/core/BuildTool.h` |  |
 | `AIVERSE_BW_GAME_DIR` | games | `games/bunker-wars/tests/BwAITests.inc` |  |
 | `AIVERSE_CAM` | apps/client | `apps/client/GameClientMatch.cpp` | testing (close-up screenshots): "x,z,distance[,pitchDeg[,yawDeg]]" |
