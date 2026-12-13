@@ -2,4 +2,5 @@
 #include "Workspace.h"
 namespace aiverse::editor {
 void registerModelingOps(Workspace &ws);
+void registerModelingGeneratorOps(Workspace &ws);   // ModelingGeneratorOps.cpp (generators, seeded variants)
 }

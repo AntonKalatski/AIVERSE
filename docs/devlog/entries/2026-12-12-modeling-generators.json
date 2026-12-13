@@ -1,0 +1,57 @@
+{
+  "id": "2026-12-12-modeling-generators",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Моделирование: генераторы объектов и варианты по seed",
+  "summary": "В библиотеке моделирования появились генераторы зданий, комнат, лестниц, заборов, деревьев, кустов и камней. Из одного описания и разных seed получается много непохожих объектов, а один и тот же seed всегда даёт тот же объект.",
+  "body": [
+    "Семь генераторов пишут обычный документ модели: дом с этажами, окнами, дверью и крышей одного из четырёх видов, комнату с дверями, окнами, потолком и плинтусом, лестницу прямую, Г- и П-образную или винтовую, забор из штакетника, жердей, досок или сухой каменной кладки вдоль заданного пути (ломаная или кривая), дерево лиственное, хвойное, низкополигональное или голое, куст и камень (валун, плита, шпиль, россыпь).",
+    "Параметры, которые не заданы, выбираются из своего диапазона по seed, поэтому одно описание даёт улицу из разных домов. Генератор можно поставить узлом документа: он разворачивается при сборке, слушается параметров документа и берёт материалы документа, если их сопоставить.",
+    "Генераторы доступны агенту через MCP (modeling_generators, modeling_generate, modeling_variants), в сценариях на Lua (generator{} и generate()) и в Studio: в рабочем месте моделирования есть раздел генераторов со списком вариантов и их размеров. Три примера: улица с домами и деревьями, сад за забором, комната с винтовой лестницей.",
+    "Сетки из списков элементов (коробки со скатами, сужающиеся трубки веток и перил, карточки листвы) строятся и на GPU: двойник для Vulkan, GLES и Metal совпадает с CPU в пределах микрон."
+  ],
+  "status": "done",
+  "verified": "Linux: тест modeling_generators (874 проверки: объёмы и ориентация элементов, все виды и стили на трёх seed стоят на y = 0, повторяемость, варианты, узлы-генераторы, Lua, примеры), MCP-проверки в modeling_authoring (650 проверок); всего 21 тест моделирования и GPU-двойников проходит; GPU-двойник на lavapipe (Vulkan) и llvmpipe (GLES): ошибка положения до 2e-6 м. Кадры сняты CPU-рендером моделей движка.",
+  "limits": "Metal и Android ещё не проверены. Комнаты и дома — оболочки без мебели и внутренних стен; концы веток открыты.",
+  "branch": "claude/project-thread-7ysp1e",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-generators/buildings.png",
+      "caption": "Дома с плоской, двускатной, вальмовой и односкатной крышей и комнаты: один генератор, разные seed.",
+      "captionEn": "Houses with flat, gable, hip and shed roofs, and rooms: one generator, different seeds."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-generators/nature.png",
+      "caption": "Деревья четырёх видов, кусты и камни: валун, плита, шпиль, россыпь.",
+      "captionEn": "Trees of four styles, bushes and rocks: boulder, slab, spire, cluster."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-generators/stairs-fences.png",
+      "caption": "Лестницы прямая, Г, П и винтовая с перилами по кривой; заборы из штакетника, жердей, досок и камня.",
+      "captionEn": "Straight, L, U and spiral stairs with a curve-swept handrail; picket, rail, board and stone fences."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-modeling-generators/examples.png",
+      "caption": "Примеры: улица с домами и деревьями, сад за забором по скруглённому прямоугольнику, комната с винтовой лестницей.",
+      "captionEn": "Examples: a street with houses and trees, a garden behind a rounded-rectangle fence, a room with a spiral staircase."
+    }
+  ],
+  "links": [
+    {
+      "title": "Моделирование",
+      "href": "docs/modeling.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Modeling: object generators and seeded variants",
+  "summaryEn": "The modeling library gains generators for buildings, rooms, stairs, fences, trees, bushes and rocks. One description with different seeds gives many different objects, and the same seed always gives the same object.",
+  "bodyEn": [
+    "Seven generators write an ordinary model document: a house with storeys, windows, a door and one of four roof types, a room with doors, windows, a ceiling and skirting, straight, L, U or spiral stairs, a picket, rail, board or dry stone fence along a path (a polyline or a curve), a broadleaf, conifer, low-poly or bare tree, a bush and a rock (boulder, slab, spire, cluster).",
+    "Parameters you leave out are drawn from their range by the seed, so one description gives a street of different houses. A generator can be a document node: it expands at build time, follows document parameters and uses document materials when you map them.",
+    "Agents use the generators through MCP (modeling_generators, modeling_generate, modeling_variants), Lua scripts use generator{} and generate(), and the Studio modeling workbench has a generators section that lists variants with their sizes. Three examples: a street with houses and trees, a fenced garden, a room with a spiral staircase.",
+    "Meshes from element lists (boxes with slopes, tapered tubes for branches and railings, leaf cards) are also built on the GPU: the Vulkan, GLES and Metal twin matches the CPU within microns."
+  ],
+  "verifiedEn": "Linux: test modeling_generators (874 checks: element volumes and winding, every kind and style on three seeds rests on y = 0, determinism, variants, generator nodes, Lua, examples), MCP checks in modeling_authoring (650 checks); all 21 modeling and GPU twin tests pass; GPU twin on lavapipe (Vulkan) and llvmpipe (GLES): position error up to 2e-6 m. Frames captured with the engine's CPU model renderer.",
+  "limitsEn": "Metal and Android are not checked yet. Rooms and houses are shells without furniture or inner walls; branch ends are open."
+}

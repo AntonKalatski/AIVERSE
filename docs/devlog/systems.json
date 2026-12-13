@@ -5188,7 +5188,7 @@
         },
         {
           "id": "modeling-generators",
-          "status": "planned",
+          "status": "done", "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Моделирование: генераторы и варианты по seed",
           "titleEn": "Modeling: generators and seeded variants",

@@ -466,6 +466,58 @@ device can run the texels through `GpuTextureBake`.
 request only after the user confirmed a summary. Studio: Modeling panel → Package catalog. Details:
 [modeling-packages.md](modeling-packages.md).
 
+## Generators and seeded variants (4.1.0)
+
+Parametric generators write ordinary model documents for objects that are tedious to place node by node:
+`building` (storeys, wall openings for windows and a door, floor bands, flat / gable / hip / shed roof, chimney),
+`room` (floor, walls with doors and windows, ceiling, skirting), `stairs` (straight, L, U, spiral; treads on stringers
+or solid blocks; railings), `fence` (picket, rail, panel or dry stone wall along a path), `tree` (broadleaf, conifer,
+low-poly, bare), `bush` (leafy or low-poly) and `rock` (boulder, slab, spire, cluster). They are generic world objects
+for any project; nothing in them is tied to a genre.
+
+- **Seed.** `seed` is an integer 0..2147483647. The same kind, parameters and seed always give the same document on
+  every machine (an integer SplitMix64 stream, no platform random). A parameter you leave out is drawn from its
+  variation range by the seed, so one description gives many different objects; `vary:false` keeps the defaults and
+  only lets the seed change the layout (which windows, branch angles, colours). Each parameter has its own draw, so
+  fixing one parameter does not reshuffle the others.
+- **Generator nodes.** A document node `{"id":"house","translation":[..],"generator":{"kind":"building","seed":7,
+  "parameters":{"floors":{"param":"storeys"}},"materials":{"roof":"slate"},"vary":true}}` expands at build time (before
+  parts and parameters) into `house.<name>` children with materials `house.<material>` unless `materials` maps them to
+  document materials. Generator parameters may reference document parameters, so a document slider drives them.
+  `fence` also takes `"path"`: `[[x,z],...]` (up to 256 points) or any 2D curve from "Curves" (`catmullRom`,
+  `bezier`, `circle`, rounded `rect` / `polyline`), resampled by arclength so posts keep their spacing. The spiral
+  staircase handrail is a `sweep` along a Catmull-Rom curve through the post tops. At most 64 generator nodes per document.
+- **Element geometry.** Generators emit a few nodes whose geometry is a list of elements, available to any document:
+  `boxes` (`[cx,cy,cz, sx,sy,sz, rx,ry,rz, taperX,taperZ, shiftX,shiftZ]`, 6/9/11/13 numbers; the top face is scaled by
+  the tapers and moved by the shifts: wedges, gable ends, hip roofs), `skeleton` (`sides` 3..16, `segments`
+  `[ax,ay,az, bx,by,bz, ra,rb]`: open tapered tubes for branches, posts and railings) and `foliage` (`cards`
+  `[cx,cy,cz, nx,ny,nz, size, angle]`: three crossed double-sided cards per cluster). Up to 20,000 elements each.
+  Conifer tiers and low-poly canopies are cone / sphere nodes with a `displace` modifier; rocks are `volumeCsg`
+  nodes (ellipsoid lumps, smooth planar facets, noise, a flat bottom). Everything rests on y = 0; buildings, rooms,
+  trees, bushes and rocks are centred on the origin, stairs start at it and climb along +Z, fences follow their path.
+- **MCP.** `modeling_generators` (kinds, styles, parameters with defaults, limits and variation ranges),
+  `modeling_generate {kind, parameters?, seed?, vary?, expanded?, path?, name?, expectedRevision?}` (returns the
+  document and a summary with size and triangles; with `name` it saves through `modeling_create` /
+  `modeling_edit replace`), `modeling_variants {kind, parameters?, seed?, count 1..64, summary?, expanded?}` (seeds,
+  drawn parameters and sizes; compact documents with `expanded:false`).
+- **Lua.** `generator{id=, kind=, seed=, parameters=, materials=, path=, vary=, translation=, ...}` adds a generator
+  node; `generate(kind, parameters?, seed?, options?)` returns a generated document as a table. Examples:
+  `examples/modeling/generators/` (a street of houses with trees, a fenced garden, a room with a spiral staircase),
+  run by the `modeling_generators` test.
+- **Studio.** The modeling workbench has a Generators section: pick a generator and seed, fill only the parameters you
+  care about (the placeholders show the variation range), list 8 variants with their sizes, add one to the open model
+  as a generator node or save it as a new model.
+- **GPU twin.** Meshing the element lists is bulk per-vertex work: `GpuGenerators.h` runs it on Vulkan, GLES 3.1 and
+  Metal from one kernel body (catalog `modeling.generator_mesh`, Tolerance: positions 1e-4 + 1e-4 |p| m, normals and
+  UVs 1e-3; CPU reference `genBoxVertex` / `genTubeVertex` / `genCardVertex` in `Generators.h`). The layout code that
+  decides where elements go is branching control over a few hundred elements and is exempt
+  (`modeling.generator_layout`, `GPU-TWIN: exempt` in `Generators.cpp`); rocks and displaced canopies reuse the
+  `modeling.sdf_field`, `modeling.volume_mesh` and `modeling.mesh_displace` twins.
+- **Library.** `<aiverselib/modeling/Generators.h>`: `generatorCatalog`, `generateDocument`, `generatorVariants`,
+  `expandGenerators`, `generatorGeometry`. Generators are authoring code: float geometry, no simulation state, so they
+  do not use `Real`. Test `modeling_generators` (element volumes and winding, every kind × style × three seeds builds and
+  rests on y = 0, determinism, variants, generator nodes with document parameters and material maps, Lua, examples).
+
 ## Rig and animation
 
 Bones use ordinary nodes. A skin is `{id,joints:[nodeId,...]}` (1–80 joints). A mesh
@@ -702,3 +754,5 @@ The engine never depends on it (checked by `tools/layers/check_layers.py`).
 | M7 | Generation from a description: workflow reference in the modeling skill, `modeling_describe` checks, example scripts. |
 | M8 | Collision shapes for Box3D (`modeling_collision`) and pre-fractured pieces with bonds for FRACTURE (`modeling_fracture`). |
 | M9 | Curves: Catmull-Rom, Bezier, circles and rounded rectangles; sweep along a spline with twist, taper and closed paths, loft through sections, partial lathe (`modeling_curve`). |
+
+| Generators | Buildings, rooms, stairs, fences, trees, bushes and rocks with seeded variants (`modeling_generate`, `modeling_variants`, Lua `generator{}`), element geometry with a GPU twin. |

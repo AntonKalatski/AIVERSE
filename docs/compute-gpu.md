@@ -364,6 +364,11 @@ thread per (profile ring, contour vertex) computes `point (1 - t) + target t` an
 Font decoding, SVG parsing, curve flattening, nesting and ear clipping are exempt (`modeling.outline_triangulate`:
 sequential per contour, once per authoring edit).
 
+Generator element meshing (`modeling.generator_mesh`, Tolerance): `GpuGenerators.h` meshes `boxes`, `skeleton` and
+`foliage` element lists one thread per vertex with the formulas of `genBoxVertex` / `genTubeVertex` / `genCardVertex`
+(`Generators.h`); positions within 1e-4 + 1e-4 |p| m, normals and UVs within 1e-3. The generator layout
+(`modeling.generator_layout`, `libraries/modeling/Generators.cpp`) is exempt: branching control over a few hundred elements.
+
 ## Terrain brushes
 
 `engine/world/GpuTerrainBrush.h` (`GpuTerrainBrush`), twins of `engine/world/TerrainBrush.h` (catalog

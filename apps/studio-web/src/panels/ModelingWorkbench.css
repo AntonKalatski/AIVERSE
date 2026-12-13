@@ -13,3 +13,8 @@
 .modeling-workbench__map img{width:128px;height:128px;border-radius:var(--au-radius-sm);image-rendering:pixelated}
 .modeling-workbench__overlay{width:100%;max-width:384px;border-radius:var(--au-radius-md)}
 .modeling-workbench__hints{margin:0;padding-left:var(--au-space-4);font-size:var(--au-font-sm)}
+
+.modeling-workbench__generator-params{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--au-space-2,8px)}
+.modeling-workbench__variants{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.modeling-workbench__variants li{display:flex;align-items:center;gap:8px}
+.modeling-workbench__variants li span{flex:1;font-variant-numeric:tabular-nums}

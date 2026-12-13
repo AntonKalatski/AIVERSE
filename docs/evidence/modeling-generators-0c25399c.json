@@ -1,0 +1,11 @@
+{
+  "sha": "0c25399ce2d1742643151c20ebe4f7ab6760b5f6",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy|compute_twin_catalog|compute_gpu_vulkan|compute_gpu_gles\" --output-on-failure > /tmp/genev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/genev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-generators-0c25399c.log.txt",
+  "sha256": "07ee3f9a05d187772de9bdd7df380c20ce82f7bd03c712584a3f44c2b4ae10e2"
+}

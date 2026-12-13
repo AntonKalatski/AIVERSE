@@ -25,6 +25,12 @@ Decompose into parts (seat, legs, back…). Repeated parts become loops; reusabl
 built-in part (`modeling_catalog` lists them); curved bodies are `lathe` (turned), `sweep` (a profile along a path)
 or `volumeCsg` with smooth booleans (organic).
 
+Before writing geometry, check whether a generator covers the request (houses, rooms, stairs, fences, trees, bushes,
+rocks): `modeling_generators` lists them with their parameter ranges. Map the description to the parameters it fixes
+("a three-storey house with a hip roof" -> `building {floors:3, style:2}`), leave the rest to the seed, compare a few
+seeds with `modeling_variants`, then save one with `modeling_generate`. Combine generators with hand-made nodes in a
+script with `generator{}`.
+
 ## 2. Write a Lua script
 
 Use `modeling_script` (see `docs/modeling.md`). Conventions that avoid most mistakes:

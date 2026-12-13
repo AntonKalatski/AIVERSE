@@ -8,6 +8,7 @@
 // livePatchModelPacket wraps an exported GLB in the LivePatch LPMDL1 frame (engine/livepatch/AssetPatch.h), so
 // an agent can show a changed model on a paused game through livepatch_propose without rebuilding the game.
 #include <aiverselib/modeling/Modeling.h>
+#include <aiverselib/modeling/Generators.h>
 #include <cstdio>
 #include "engine/livepatch/AssetPatch.h"
 #include <algorithm>
@@ -196,6 +197,41 @@ int luaInstance(lua_State *L) {
     pushJson(L, node);
     return luaNode(L);
 }
+// generator{id=, kind=, seed=, parameters=, materials=, path=, vary=, ...node keys} -> a node that expands into the
+// generator's nodes at build time (Generators.h). generate(kind, parameters?, seed?, options?) -> the generated
+// document as a table (inspect it, or copy nodes out of it).
+int luaGenerator(lua_State *L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    Json spec = toJson(L, 1, 0);
+    auto node = Json::object();
+    auto g = Json::object();
+    for (auto &[k, v] : spec.members()) {
+        if (k == "kind" || k == "seed" || k == "parameters" || k == "materials" || k == "path" || k == "vary") g.set(k, v);
+        else node.set(k, v);
+    }
+    if (!g["kind"].isString()) luaL_error(L, "generator needs kind");
+    node.set("generator", g);
+    lua_settop(L, 0);
+    pushJson(L, node);
+    return luaNode(L);
+}
+int luaGenerate(lua_State *L) {
+    const std::string kind = luaL_checkstring(L, 1);
+    Json params = lua_istable(L, 2) ? toJson(L, 2, 0) : Json::object();
+    const lua_Integer seed = luaL_optinteger(L, 3, 1);
+    Json options = lua_istable(L, 4) ? toJson(L, 4, 0) : Json();
+    Json doc;
+    std::string error;
+    try {
+        if (seed < 0 || seed > 2147483647) throw std::runtime_error("generator seed must be 0..2147483647");
+        doc = generateDocument(kind, params.isObject() ? params : Json::object(), uint64_t(seed), options);
+    } catch (const std::exception &e) {
+        error = e.what();
+    }
+    if (!error.empty()) luaL_error(L, "%s", error.c_str());
+    pushJson(L, doc);
+    return 1;
+}
 // parameter(name, default) -> value from the caller's parameters, else default; recorded in document.parameters
 // so the document stays parametric ({"param":name} references keep working after the script ran).
 int luaParameter(lua_State *L) {
@@ -292,6 +328,7 @@ Json runModelingScript(const std::string &source, const Json &parameters, Json *
         const luaL_Reg functions[] = {{"node", luaNode},       {"material", luaMaterial}, {"part", luaPart},
                                       {"clip", luaClip},       {"skin", luaSkin},         {"instance", luaInstance},
                                       {"parameter", luaParameter}, {"set", luaSet},       {"print", luaPrint},
+                                      {"generator", luaGenerator}, {"generate", luaGenerate},
                                       {"curve", luaCurve}};
         for (const auto &f : functions) {
             lua_pushcfunction(L, f.func);

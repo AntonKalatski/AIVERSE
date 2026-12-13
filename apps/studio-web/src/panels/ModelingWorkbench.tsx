@@ -1,11 +1,12 @@
 // Modeling workbench (modeling library stage M6): preview with face picking and drag gizmos, document parameters,
-// built-in parts and Lua model scripts. Every change goes through the same MCP operations agents use
+// built-in parts, generators (ModelingGenerators.tsx) and Lua model scripts. Every change goes through the same MCP operations agents use
 // (modeling_pick, modeling_gizmo, modeling_edit, modeling_script, modeling_preview), so revisions, undo and
 // validation stay in the native host. Pointer input is resolved by InputFlow (studio.panelInput); the DOM only
 // forwards samples.
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {invoke} from '../bridge';
 import {StudioAlert,StudioButton,StudioField,StudioInput,StudioSection,StudioSelect,StudioTabs,StudioTextarea,createPanelInput,type PanelInputEvent} from '../ui';
+import ModelingGenerators from './ModelingGenerators';
 import ModelingBakePanel from './ModelingBakePanel';
 import ModelingReferencePanel from './ModelingReferencePanel';
 import './ModelingWorkbench.css';
@@ -178,6 +179,7 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
           {parts.map(p=><StudioButton key={String(p.id)} size="sm" disabled={busy} title={String(p.description??'')} onClick={()=>addPart(String(p.id))}>{String(p.id)}</StudioButton>)}
         </div>
       </StudioSection>
+      <ModelingGenerators op={op} run={run} model={name} revision={revision} nodes={nodes} busy={busy}/>
       <ModelingBakePanel name={name} revision={revision} nodes={nodes} busy={busy} run={run} call={op}/>
       <StudioSection title="Lua script" actions={<StudioButton size="sm" disabled={busy} onClick={()=>void runScript()}>Run and save</StudioButton>}>
         <StudioTextarea aria-label="Lua model script" rows={10} spellCheck={false} value={script} onChange={e=>setScript(e.target.value)}/>

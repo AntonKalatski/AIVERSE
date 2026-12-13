@@ -1,6 +1,6 @@
 ---
 name: aiverse-modeling
-description: Author AIVERSE models and animations without external DCC tools - modeling documents (primitives, lathe, mesh edits, LOD, export to GLB), rigs with auto weights, generated animations - through MCP and the «Моделирование / Создание анимации» windows.
+description: Author AIVERSE models and animations without external DCC tools - modeling documents (primitives, lathe, mesh edits, LOD, export to GLB), parametric generators with seeded variants (buildings, rooms, stairs, fences, trees, bushes, rocks), rigs with auto weights, generated animations - through MCP and the «Моделирование / Создание анимации» windows.
 ---
 
 # Model and animation authoring
@@ -49,6 +49,12 @@ parameters, `material`, `pattern` linear/radial). Reuse meshes with geometry `re
 `operands`, and shape faces with `extrude` + `select` (normal cone or box; scale < 1 with distance 0 insets).
 Finish surfaces with `unwrap` (seam-aware UV atlas), material `preset`s (listed by `modeling_catalog`), part material
 slots via instance `materials`, and a document `lod` chain (`levels` with decreasing `maxPixels`).
+Generators (4.1.0): for buildings, rooms, stairs, fences, trees, bushes and rocks call `modeling_generators` for
+kinds, styles and parameter ranges, `modeling_variants {kind, parameters, seed, count}` to compare seeds by size, then
+`modeling_generate {kind, parameters, seed, name}` to save one, or place several in one document with generator nodes
+(`{"id":..,"generator":{"kind":..,"seed":..,"parameters":{..}}}`; Lua `generator{}`). Leave parameters out to let the
+seed vary them; give the ones the description fixes (height, floors, style). Same seed = same object. Examples:
+`examples/modeling/generators/*.lua`. Check the result with `modeling_describe`.
 ## Capture an imported model
 
 Run `aiverse_modelview --headless-capture cpu model.obj preview.png` to render a 512 × 512 bind-pose thumbnail with base color, vertex colors and the base texture. Windows builds also accept `d3d9`, `d3d11` and `d3d11-warp`. The command writes the PNG at the supplied path. See `docs/cpu-renderer.md` and `docs/direct3d.md` for backend limits.

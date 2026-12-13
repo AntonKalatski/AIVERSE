@@ -4,6 +4,7 @@
 // linear or radial pattern. Instance parameters override the part defaults and may themselves reference document
 // parameters, so one slider can drive every copy. Expansion is data rewriting only (no geometry work).
 #include <aiverselib/modeling/Modeling.h>
+#include <aiverselib/modeling/Generators.h>
 #include <cmath>
 #include <set>
 
@@ -184,7 +185,8 @@ void expandInto(const Json& doc, const Json& node, Json& out, std::set<std::stri
 
 Json builtinParts() { return Json::parse(kBuiltinParts); }
 
-Json expandParts(const Json& doc) {
+Json expandParts(const Json& input) {
+    const Json doc = expandGenerators(input);   // generator nodes first (Generators.cpp)
     // The result has no "parts": their parameter references are part-local and already bound.
     bool any = false;
     for (auto& n : doc["nodes"].items()) any = any || n.has("instance");

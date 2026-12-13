@@ -3,6 +3,7 @@
 #include "libraries/include/aiverselib/modeling/GpuSdfField.h"
 #include "libraries/include/aiverselib/modeling/GpuVolumeMesh.h"
 #include "libraries/include/aiverselib/modeling/GpuMeshOps.h"
+#include "libraries/include/aiverselib/modeling/GpuGenerators.h"
 
 // Modeling volume field program (SdfField.h) vs its GPU twin (GpuSdfField.h): every operation kind, frames
 // (rotation, mirror, repeat, twist, bend), Density texels, a baked MeshDistance grid and integer value noise.
@@ -328,6 +329,64 @@ inline void runModelingSdf(gfx::Device& d) {
         std::cout << "COMPUTE GPU modeling mesh ops PASS\n";
     } else {
         std::cout << "COMPUTE GPU modeling mesh ops SKIP\n";
+    }
+    // Generator element meshing (GpuGenerators.h): boxes with rotations, tapers and shifts, tapered tubes in every
+    // direction (incl. vertical frames), crossed leaf cards. Tolerance: positions 1e-4 + 1e-4 |p|, normals / UV 1e-3.
+    if (GpuGenerators::supported(d)) {
+        GpuGenerators gen;
+        require(gen.initialize(d), "compile modeling generator kernel", d);
+        uint32_t state = 12345u;
+        auto rnd = [&](float a, float b) { state = state * 1664525u + 1013904223u; return a + (b - a) * float(state >> 8) * (1.0f / 16777216.0f); };
+        std::vector<GenBox> boxes;
+        for (int k = 0; k < 400; ++k)
+            boxes.push_back({rnd(-20, 20), rnd(0, 15), rnd(-20, 20), rnd(.05f, 6), rnd(.05f, 4), rnd(.05f, 6), rnd(-3, 3), rnd(-3, 3), rnd(-3, 3),
+                             k % 4 == 0 ? 0.f : rnd(0, 1), k % 5 == 0 ? 0.f : rnd(0, 1), k % 3 == 0 ? rnd(-1, 1) : 0.f, k % 7 == 0 ? -1.f : 0.f});
+        std::vector<GenTube> tubes;
+        for (int k = 0; k < 600; ++k) {
+            const render::float3 a{rnd(-10, 10), rnd(0, 20), rnd(-10, 10)};
+            const bool up = k % 6 == 0;
+            tubes.push_back({a.x, a.y, a.z, up ? a.x : a.x + rnd(-2, 2), a.y + rnd(.1f, 3), up ? a.z : a.z + rnd(-2, 2), rnd(.01f, .5f), rnd(.002f, .3f)});
+        }
+        std::vector<GenCard> cards;
+        for (int k = 0; k < 500; ++k)
+            cards.push_back({rnd(-8, 8), rnd(0, 12), rnd(-8, 8), k % 9 == 0 ? 0.f : rnd(-1, 1), rnd(.2f, 1), k % 9 == 0 ? 0.f : rnd(-1, 1), rnd(.1f, 1.5f), rnd(0, 6.283f)});
+        auto compare = [&](const char* what, GpuGenElement kind, auto& elements, uint32_t sides, auto&& cpuVertex) {
+            Buffers b(d);
+            const uint32_t per = gpuGenVerticesPerElement(kind, sides), n = uint32_t(elements.size()) * per;
+            const auto eb = b.upload(gpuGenPack(elements)), pb = b.make(size_t(n) * 16), nb = b.make(size_t(n) * 16);
+            submit(d, [&] { return gen.mesh(d, eb, pb, nb, kind, uint32_t(elements.size()), sides); });
+            const auto gp = b.read<std::array<float, 4>>(pb, n), gn = b.read<std::array<float, 4>>(nb, n);
+            float worstP = 0, worstN = 0;
+            for (uint32_t i = 0; i < n; ++i) {
+                const GenVertex c = cpuVertex(elements[i / per], i % per);
+                const float ep = std::max({std::abs(gp[i][0] - c.p.x), std::abs(gp[i][1] - c.p.y), std::abs(gp[i][2] - c.p.z)});
+                const float en = std::max({std::abs(gn[i][0] - c.n.x), std::abs(gn[i][1] - c.n.y), std::abs(gn[i][2] - c.n.z),
+                                           std::abs(gp[i][3] - c.uv.x), std::abs(gn[i][3] - c.uv.y)});
+                worstP = std::max(worstP, ep);
+                worstN = std::max(worstN, en);
+                if (!(ep <= 1e-4f + 1e-4f * render::length(c.p)) || !(en <= 1e-3f))
+                    require(false, std::string("GPU generator ") + what + " vertex " + std::to_string(i) + " position error " + std::to_string(ep) +
+                                       " normal/uv error " + std::to_string(en), d);
+            }
+            std::cout << "  modeling generator " << what << ": " << n << " vertices, max position error " << worstP << ", normal/uv " << worstN << "\n";
+        };
+        compare("boxes", GpuGenElement::Box, boxes, 0, [](const GenBox& e, uint32_t k) { return genBoxVertex(e, k); });
+        for (uint32_t sides : {3u, 7u, 16u})
+            compare("tubes", GpuGenElement::Tube, tubes, sides, [sides](const GenTube& e, uint32_t k) { return genTubeVertex(e, k, sides); });
+        compare("cards", GpuGenElement::Card, cards, 0, [](const GenCard& e, uint32_t k) { return genCardVertex(e, k); });
+        // Rejected before dispatch: bad sides, aliasing buffers.
+        {
+            Buffers b(d);
+            const auto eb = b.upload(gpuGenPack(tubes)), pb = b.make(16 * 64), nb = b.make(16 * 64);
+            d.beginFrame(8, 8);
+            const bool badSides = gen.mesh(d, eb, pb, nb, GpuGenElement::Tube, 1, 2), alias = gen.mesh(d, eb, pb, pb, GpuGenElement::Box, 1);
+            d.endFrame();
+            require(!badSides && !alias, "generator dispatch validation", d);
+        }
+        gen.shutdown(d);
+        std::cout << "COMPUTE GPU modeling generators PASS\n";
+    } else {
+        std::cout << "COMPUTE GPU modeling generators SKIP\n";
     }
     // Rejected before dispatch: empty programs.
     require(!gpuSdfPackProgram(SdfProgram{}).has_value(), "empty program rejected", d);

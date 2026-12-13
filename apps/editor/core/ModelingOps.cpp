@@ -126,6 +126,7 @@ std::string output(const Workspace &ws, const std::string &name) {
 } // namespace
 void registerModelingOps(Workspace &ws) {
     registerStudioPlugins(ws);
+    registerModelingGeneratorOps(ws);
     registerModelingPackOps(ws);   // asset packs for the package catalog
     auto service = std::make_shared<Service>();
     auto schema = Json::parse(
