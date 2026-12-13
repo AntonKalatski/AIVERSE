@@ -1,0 +1,9 @@
+{
+  "sha": "94eca68dd31e945919720af62035ddf1aa0e4046",
+  "argv": [
+    "/tmp/bspeech/aiverse_speech_audio_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/speech-synthesis-s4-audio-tests.log.txt",
+  "sha256": "cab08f245028a6fd29bb59bf9322ab6589e434d769218f69d0e5dd3e2eb54e61"
+}

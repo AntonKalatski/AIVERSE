@@ -4,8 +4,9 @@ VOCE gives any character a voice from text inside the engine: no network, no rec
 follow the phonemes, subtitles know when each word is spoken, and the same voices will read menus to blind players
 (screen reader, release 4.2.0). Presentation only: the simulation never waits for or reads speech.
 
-Status: stages S1 (synthesizer), S2 (GPU twin) and S3 (audio engine, `audio.json`, Lua) are in `main`. Talking
-characters (S4), the screen reader (S5), external and neural voices (S6) and Studio / MCP (S7) follow.
+Status: stages S1 (synthesizer), S2 (GPU twin), S3 (audio engine, `audio.json`, Lua) and S4 (talking characters:
+speaker queues, subtitles, VIVID lips) are in `main`. The screen reader (S5), external and neural voices (S6) and
+Studio / MCP (S7) follow.
 
 ## Quick start
 
@@ -39,6 +40,30 @@ speech.load(bank);                        // after AudioEngine::loadBank
 auto v = speech.say("guard", "Hello traveler!", params, characterSeed);
 auto s = speech.state(v);                 // s.visemes -> vivid::Face::setViseme, s.word -> subtitles
 ```
+
+## Talking characters
+
+A speaker is any stable id (entity, NPC id). It says one line at a time; further lines wait in its queue, a higher
+`priority` goes first, `interrupt` cuts the current line and drops the queue. Several speakers talk at once.
+
+```lua
+-- a dialogue line, a bark, or an LLM reply: the same call
+sound.say(reply, {voice = "guard", speaker = npc_id, label = "Страж", seed = npc_id, x = p.x, y = p.y, z = p.z})
+-- every frame: lips and subtitles
+local line = sound.speaker(npc_id)
+if line then local _, _, _, _, mouth = sound.speaking(line) --[[ mouth weights -> face ]] end
+for _, c in ipairs(sound.captions()) do draw_subtitle(c.label, c.before, c.word, c.after) end
+```
+
+C++: `audio::SpeechPlayer::speak(SpeakOrder)`, `speakerVoice`, `queued`, `moveSpeaker` (follows a walking
+character), `silence`, `captions()`; `update()` once per frame starts the next queued lines (the game client does
+it). Dialogue systems (BehaviorDialogue lines, narrative cues with a speaker and text, LLM replies) stay in their
+own code and hand their text to `speak`; VOCE never reads game state.
+
+Lips: `speech.state(voice).visemes` are six weights in `vivid::Viseme` order;
+`vivid::Face::setVisemeWeights(weights, intensity)` blends the mouth shapes of all six (smooth coarticulation
+instead of snapping to the strongest one). Renderbench VIVID recipes take `"speech": {"text", "voice", "seed",
+"start", "period", "wav"}` to make a bust talk in captures (`apps/renderbench/VividHumans.h`).
 
 ## Text
 
@@ -74,4 +99,5 @@ Formant synthesis is clear but sounds synthetic. Lead characters will be able to
 ## Tests
 
 `ctest -R speech` (front end, prosody, spectra, determinism, visemes), `ctest -R speech_audio` (audio engine,
-`audio.json`, cache, 3D), `compute_gpu_vulkan` / `_gles` / `_metal` (GPU twin).
+`audio.json`, cache, 3D, speaker queues and captions), `ctest -R speech_lua` (Lua `sound` speech calls), `vivid_face`
+(viseme blending), `compute_gpu_vulkan` / `_gles` / `_metal` (GPU twin).

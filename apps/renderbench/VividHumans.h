@@ -29,8 +29,10 @@
 //                closed loop, "speed": 1.2 m/s, "offset": s, "cycleSeconds": 1.1,
 //                "stops": [{"at": 0..1, "seconds": 4, "lookYawDegrees": a}]}
 //      "yawDegrees": a (model +Z turned to a)
+//      "speech": {"text", "voice" (VOCE preset), "seed", "start", "period", "wav"}: lips follow a synthesized line
 #pragma once
 #ifdef AIVERSE_BENCH_VIVID
+#include "engine/audio/speech/Speech.h"
 #include "engine/character/vivid/CpuActorStream.h"
 #include "engine/character/vivid/HumanCreatorWorkbench.h"
 #include "engine/character/vivid/HumanIdleFace.h"
@@ -114,6 +116,9 @@ struct VividHumans {
         // common
         vivid::FaceController face{0.06f};
         vivid::HumanIdleFaceSettings idle;
+        // "speech": a line synthesized at load (VOCE); its phoneme-timed mouth keys drive the face
+        std::vector<audio::speech::VisemeKey> speechKeys;
+        float speechStart=0,speechPeriod=0,speechSeconds=0;
         render::AnimClip bodyIdle,walk;
         render::Pose pose,bind;
         std::vector<render::mat4> motion,facePose;
@@ -223,10 +228,45 @@ struct VividHumans {
         h.idle.microMotion=float(e["microMotion"].toDouble(1));h.idle.lidRest=float(e["lidRest"].toDouble(0.12));
         h.idle.expressionIntensity=float(e["expressionIntensity"].toDouble(0.85));h.idle.subtle=e.getBool("subtleExpressions",false);
         if(!h.idle.valid())throw std::runtime_error("vivid "+h.id+": invalid expression settings");
+        if(e.has("speech"))setupSpeech(h,e["speech"]);
         h.walker=e.has("path");
         h.yaw=float(e["yawDegrees"].toDouble(0))*kTau/360;
         h.standOn=v3(e["standOn"],{0,0,0});
         h.floorY=float(e["floorY"].toDouble(h.standOn.y));
+    }
+    // "speech": {"text": "...", "voice": "female", "seed": 3, "start": 1.0, "period": 8, "wav": "line.wav"}: the line
+    // is planned once; the face reads its mouth keys as a pure function of the bench clock (frame-stepped captures
+    // reproduce). "wav" writes the synthesized audio (22.05 kHz mono) for videos made from the captured frames.
+    static void setupSpeech(Human& h,const Json& sp) {
+        namespace vs=audio::speech;
+        vs::Voice voice;
+        if(!vs::voicePreset(sp.getStr("voice","male"),voice))throw std::runtime_error("vivid "+h.id+": unknown speech voice");
+        if(sp.has("seed"))voice=vs::varied(voice,std::uint32_t(sp.getInt("seed",1)));
+        const std::string text=sp.getStr("text");
+        if(text.empty())throw std::runtime_error("vivid "+h.id+": speech needs \"text\"");
+        h.speechStart=float(sp["start"].toDouble(0.5));h.speechPeriod=float(sp["period"].toDouble(0));
+        if(sp.has("wav")) {
+            const auto a=vs::synthesize(text,voice);
+            h.speechKeys=a.visemes;h.speechSeconds=a.utterance.seconds;
+            const auto pcm=vs::toPcm16(a.pcm);
+            std::ofstream f(sp.getStr("wav"),std::ios::binary);
+            auto u32=[&](std::uint32_t v){f.write(reinterpret_cast<const char*>(&v),4);};
+            auto u16=[&](std::uint16_t v){f.write(reinterpret_cast<const char*>(&v),2);};
+            const auto bytes=std::uint32_t(pcm.size()*2);
+            f.write("RIFF",4);u32(36+bytes);f.write("WAVEfmt ",8);u32(16);u16(1);u16(1);
+            u32(std::uint32_t(a.sampleRate));u32(std::uint32_t(a.sampleRate*2));u16(2);u16(16);f.write("data",4);u32(bytes);
+            f.write(reinterpret_cast<const char*>(pcm.data()),std::streamsize(bytes));
+        } else {
+            const auto u=vs::plan(text,voice);
+            h.speechKeys=vs::visemeKeys(u);h.speechSeconds=u.seconds;
+        }
+    }
+    static void speak(Human& h,float time) {
+        if(h.speechKeys.empty())return;
+        float t=time-h.speechStart;
+        if(h.speechPeriod>0&&t>=0)t=std::fmod(t,std::max(h.speechPeriod,h.speechSeconds));
+        const auto w=audio::speech::sampleVisemes(h.speechKeys,t);
+        h.face.setVisemeWeights({w[0],w[1],w[2],w[3],w[4],w[5]});
     }
     // Walk clip from MotionWeave's generator at this human's path speed (model units / s).
     static void setupWalk(Human& h,const render::Model& m,const Json& e) {
@@ -697,6 +737,7 @@ struct VividHumans {
             world=h.model;
         }
         vivid::humanIdleFace(h.face,time,h.idle);
+        speak(h,time);
         const float dt=time-h.lastTime;
         if(h.lastTime<0||dt<0||dt>0.5f)h.face.snap();else h.face.advance(dt);
         h.lastTime=time;

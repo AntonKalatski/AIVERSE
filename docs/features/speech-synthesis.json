@@ -26,7 +26,12 @@
     "tests/speech/speech_audio_test.cpp",
     "docs/speech.md",
     "docs/scripting.md",
-    "docs/game-format.md"
+    "docs/game-format.md",
+    "engine/character/vivid/Face.h",
+    "engine/character/vivid/Face.cpp",
+    "tests/vivid/face.cpp",
+    "apps/renderbench/VividHumans.h",
+    "tests/speech/speech_lua_test.cpp"
   ],
   "traits": {
     "editable": true,
@@ -159,6 +164,8 @@
   "test_reports": [
     "docs/evidence/speech-synthesis-s1-tests.json",
     "docs/evidence/speech-synthesis-s2-gpu-vulkan.json",
-    "docs/evidence/speech-synthesis-s3-audio-tests.json"
+    "docs/evidence/speech-synthesis-s3-audio-tests.json",
+    "docs/evidence/speech-synthesis-s4-audio-tests.json",
+    "docs/evidence/speech-synthesis-s4-lua-tests.json"
   ]
 }

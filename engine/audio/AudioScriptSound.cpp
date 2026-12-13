@@ -62,7 +62,24 @@ uint32_t AudioScriptSound::say(const std::string& text, const ScriptSpeech& s) {
     pp.positional = s.play.positional;
     pp.x = s.play.x; pp.y = s.play.y; pp.z = s.play.z;
     speech_.update();
+    if (s.speaker) {
+        audio::SpeakOrder o;
+        o.speaker = s.speaker; o.voice = s.voice; o.text = text; o.label = s.label;
+        o.params = pp; o.seed = s.seed; o.priority = s.priority; o.interrupt = s.interrupt;
+        return speech_.speak(std::move(o));
+    }
     return speech_.say(s.voice, text, pp, s.seed);
+}
+uint32_t AudioScriptSound::speakerVoice(uint64_t speaker, size_t* queued) const {
+    if (queued) *queued = speech_.queued(speaker);
+    return speech_.speakerVoice(speaker);
+}
+void AudioScriptSound::silence(uint64_t speaker, float fade) { speech_.silence(speaker, std::max(0.0f, fade)); }
+std::vector<ScriptCaption> AudioScriptSound::captions() const {
+    std::vector<ScriptCaption> out;
+    for (const audio::SpeechCaption& c : speech_.captions())
+        out.push_back({c.speaker, c.voice, c.label, c.text, c.word, c.wordBegin, c.wordEnd, c.time, c.seconds});
+    return out;
 }
 bool AudioScriptSound::speaking(uint32_t v, ScriptSpeechState& out) const {
     const audio::SpeechState st = speech_.state(v);
@@ -71,6 +88,11 @@ bool AudioScriptSound::speaking(uint32_t v, ScriptSpeechState& out) const {
     out.time = st.time;
     out.word = st.word;
     out.wordText = st.word >= 0 ? st.line->utterance.words[size_t(st.word)].text : std::string();
+    out.lineText = st.line->text;
+    if (st.word >= 0) {
+        out.wordBegin = st.line->utterance.words[size_t(st.word)].byteBegin;
+        out.wordEnd = st.line->utterance.words[size_t(st.word)].byteEnd;
+    }
     for (int i = 0; i < 6; ++i) out.visemes[i] = st.visemes[size_t(i)];
     return true;
 }

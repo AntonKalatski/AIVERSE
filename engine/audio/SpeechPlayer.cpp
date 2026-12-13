@@ -75,6 +75,7 @@ void SpeechPlayer::clear() {
     lru_.clear();
     byKey_.clear();
     playing_.clear();
+    speakers_.clear();
     warnings_.clear();
 }
 
@@ -167,6 +168,84 @@ void SpeechPlayer::update() {
         if (!vs.playing) it = playing_.erase(it);
         else ++it;
     }
+    for (auto it = speakers_.begin(); it != speakers_.end();) {
+        Speaker& s = it->second;
+        if (s.current != kNoVoice && !playing_.count(s.current)) s.current = kNoVoice;
+        while (s.current == kNoVoice && !s.queue.empty()) {
+            SpeakOrder o = std::move(s.queue.front());
+            s.queue.erase(s.queue.begin());
+            start(s, o);
+        }
+        if (s.current == kNoVoice && s.queue.empty()) it = speakers_.erase(it);
+        else ++it;
+    }
+}
+
+VoiceId SpeechPlayer::start(Speaker& s, SpeakOrder& o) {
+    const uint32_t seed = o.seed ? o.seed : uint32_t(o.speaker ^ (o.speaker >> 32));
+    s.current = say(o.voice, o.text, o.params, seed);
+    s.label = o.label;
+    s.started = ++starts_;
+    return s.current;
+}
+
+VoiceId SpeechPlayer::speak(SpeakOrder o) {
+    if (o.text.empty()) return kNoVoice;
+    if (o.speaker == 0) {
+        const uint32_t seed = o.seed;
+        return say(o.voice, o.text, o.params, seed);
+    }
+    Speaker& s = speakers_[o.speaker];
+    if (o.interrupt) {
+        if (s.current != kNoVoice) engine_.stop(s.current, 0.08f);
+        playing_.erase(s.current);
+        s.current = kNoVoice;
+        s.queue.clear();
+    }
+    if (s.current != kNoVoice && playing_.count(s.current)) {
+        auto at = std::find_if(s.queue.begin(), s.queue.end(), [&](const SpeakOrder& q) { return q.priority < o.priority; });
+        s.queue.insert(at, std::move(o));
+        return kNoVoice;
+    }
+    return start(s, o);
+}
+
+VoiceId SpeechPlayer::speakerVoice(uint64_t speaker) const {
+    auto it = speakers_.find(speaker);
+    return it == speakers_.end() || !playing_.count(it->second.current) ? kNoVoice : it->second.current;
+}
+size_t SpeechPlayer::queued(uint64_t speaker) const {
+    auto it = speakers_.find(speaker);
+    return it == speakers_.end() ? 0 : it->second.queue.size();
+}
+void SpeechPlayer::moveSpeaker(uint64_t speaker, float x, float y, float z) {
+    auto it = speakers_.find(speaker);
+    if (it == speakers_.end()) return;
+    if (it->second.current != kNoVoice) engine_.setVoicePosition(it->second.current, x, y, z);
+    for (auto& q : it->second.queue) { q.params.x = x; q.params.y = y; q.params.z = z; }
+}
+void SpeechPlayer::silence(uint64_t speaker, float fade) {
+    auto it = speakers_.find(speaker);
+    if (it == speakers_.end()) return;
+    if (it->second.current != kNoVoice) { engine_.stop(it->second.current, fade); playing_.erase(it->second.current); }
+    speakers_.erase(it);
+}
+std::vector<SpeechCaption> SpeechPlayer::captions() const {
+    std::vector<std::pair<uint64_t, SpeechCaption>> list;
+    for (const auto& [id, s] : speakers_) {
+        if (s.current == kNoVoice) continue;
+        const SpeechState st = state(s.current);
+        if (!st.line || !st.playing) continue;
+        SpeechCaption c;
+        c.speaker = id; c.voice = s.current; c.label = s.label; c.text = st.line->text;
+        c.word = st.word; c.time = st.time; c.seconds = st.line->seconds();
+        if (st.word >= 0) { c.wordBegin = st.line->utterance.words[size_t(st.word)].byteBegin; c.wordEnd = st.line->utterance.words[size_t(st.word)].byteEnd; }
+        list.push_back({s.started, std::move(c)});
+    }
+    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<SpeechCaption> out;
+    for (auto& [k, c] : list) out.push_back(std::move(c));
+    return out;
 }
 
 } // namespace aiverse::audio

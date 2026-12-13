@@ -520,8 +520,12 @@ the battle. Presentation only, never part of the simulation.
 | `sound.music(name \| nil [, fade])`, `sound.current_music()` | plays a playlist of `"music"` (crossfade `fade` seconds, default 1.5; a playlist that is still fading out comes back from where it is); nil stops |
 | `sound.music_gain(g)` | script level of the music 0..4 (ducking), on top of the bus and the player's setting |
 | `sound.settings()` → `{music, sfx, musicOn, sfxOn}` | the player's volumes 0..1 and on / off switches (client data model `music`, `sfx`, `musicOn`, `sfxOn`) |
-| `sound.say(text, {voice, seed, gain, pan, pitch, x, y, z})` → handle \| nil | speaks a line in a voice from `audio.json` `"speech"` (VOCE, [docs/speech.md](speech.md)); `seed` gives each character its own shade of a voice with `"vary": true`; a position makes it 3D |
+| `sound.say(text, {voice, seed, gain, pan, pitch, x, y, z, speaker, label, priority, interrupt})` → handle \| nil | speaks a line in a voice from `audio.json` `"speech"` (VOCE, [docs/speech.md](speech.md)); `seed` gives each character its own shade of a voice with `"vary": true`; a position makes it 3D |
 | `sound.speaking(handle)` → playing, time, word, wordText, visemes | where a line is now: 1-based word index and text for subtitles, mouth weights `{silence, aa, ee, oh, fv, mbp}` for a face |
+| `sound.caption(handle)` → before, word, after \| nil | the line split around the word being spoken, for karaoke subtitles (all of the line in `before` between words and after the end) |
+| `sound.speaker(id)` → handle \| nil, queued | the line a speaking character (`speaker` in `say`: one line at a time, the next ones queued by `priority`; `interrupt` cuts in) says now, for its lips |
+| `sound.silence(id [, fade])` | the character stops talking and drops its queued lines |
+| `sound.captions()` → `{{speaker, label, text, before, word, after, time, seconds}, ...}` | subtitles: every speaker line playing now, oldest first, split around the spoken word |
 | `sound.available()`, `sound.trace(text)` | a mixer runs; `trace` prints `audio\| text` on stdout when `AIVERSE_AUDIO_LOG=1` (tools compare a game's sound decisions) |
 
 **One mixer for menus and matches: `view.ui_call(name, ...)`** → `ok, results...` calls the client UI Lua's global function

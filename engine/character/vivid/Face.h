@@ -40,6 +40,7 @@ bool channelFromName(std::string_view name, Channel& out) noexcept;
 enum class Layer : std::uint8_t { Tracking, Emotion, Speech, Count };
 enum class Emotion : std::uint8_t { Neutral, Happy, Sad, Angry, Surprise, Disgust, Fear };
 enum class Viseme : std::uint8_t { Silence, Aa, Ee, Oh, Fv, Mbp };
+inline constexpr std::size_t kVisemeCount = 6;
 
 struct FaceFrame {
     std::array<float, kChannelCount> values{};
@@ -70,6 +71,9 @@ public:
     void reset() noexcept;  // restores neutral frame and default layer weights
     bool setEmotion(Emotion emotion, float intensity = 1.0f) noexcept;
     bool setViseme(Viseme viseme, float intensity = 1.0f) noexcept;
+    // Blend of mouth shapes (Viseme order; weights from speech::sampleVisemes / LipSync sampleVisemes). Each
+    // shape's recipe is scaled by its weight and summed; Silence contributes nothing. Non-finite input: false.
+    bool setVisemeWeights(const std::array<float, kVisemeCount>& weights, float intensity = 1.0f) noexcept;
 
     // Non-finite or negative dt is rejected (false), with no state changes.
     // Zero dt preserves the current frame.

@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-13-voce-speech",
+  "date": "2026-12-13",
+  "system": "audio",
+  "title": "VOCE: персонажи говорят голосом движка, губы и субтитры идут за словами",
+  "summary": "В движке появился свой синтез речи на русском и английском: без сети и без записанных реплик. Персонаж говорит строку из диалога или ответ нейросети, его рот следует за звуками, субтитры подсвечивают слово, которое звучит сейчас.",
+  "body": [
+    "Текст превращается в звуки речи с ударениями, числами словами и интонацией вопроса и восклицания, затем в звук. Голоса задаются в audio.json: мужской, женский, детский, пожилой, робот, великан, шёпот, а с ключом vary каждый персонаж получает свой оттенок того же голоса. Строки звучат в 3D на голосовой шине и приглушают музыку.",
+    "Каждый говорящий персонаж произносит одну реплику за раз, следующие ждут в очереди; важная реплика встаёт вперёд или перебивает. Lua: sound.say с полем speaker, sound.speaker для губ, sound.captions для субтитров. Лицо VIVID смешивает шесть форм рта плавно, без рывков между звуками.",
+    "У рендера звука есть GPU-двойник на Vulkan, GLES и Metal из одного шейдера: он сходится с процессором до 5·10⁻⁶."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: 58 проверок синтеза (ударения, интонация, спектры, детерминизм), 43 проверки звукового движка (очереди говорящих, субтитры, 3D), 7 проверок Lua, проверка смешивания форм рта VIVID; GPU-двойник на lavapipe: ошибка 5,3·10⁻⁶, PSNR 129 дБ. В renderbench бюст VIVID получает формы рта от строки (проверено отладочным выводом).",
+  "limits": "Формантный голос разборчив, но звучит синтетически: живые голоса из внешних и нейросетевых моделей будут позже (4.2.0). У процедурного эталонного бюста VIVID челюсть открывается едва заметно; выразительные губы видны на импортированных лицах с ARKit-каналами, на них ещё не снято. Экранный диктор для интерфейса, Studio и MCP впереди. Mac, Android и веб не проверены.",
+  "branch": "claude/project-thread-56mb4r",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-voce-speech/line-spectrogram-visemes.png",
+      "caption": "Одна строка VOCE: звук со словами, спектрограмма и формы рта, которые получает лицо.",
+      "captionEn": "One VOCE line: audio with words, spectrogram and the mouth shapes the face receives."
+    }
+  ],
+  "links": [
+    {
+      "title": "Синтез речи VOCE",
+      "href": "docs/speech.md"
+    }
+  ],
+  "author": "audio",
+  "titleEn": "VOCE: characters speak with the engine's own voice, lips and subtitles follow the words",
+  "summaryEn": "The engine now has its own speech synthesis in Russian and English, with no network and no recorded lines. A character speaks a dialogue line or a neural network reply, its mouth follows the sounds, and subtitles highlight the word being spoken.",
+  "bodyEn": [
+    "Text becomes speech sounds with stress, numbers read as words and question and exclamation intonation, then audio. Voices are set in audio.json: male, female, child, elder, robot, giant, whisper, and with the vary key each character gets its own shade of the same voice. Lines play in 3D on the voice bus and duck the music.",
+    "Each speaking character says one line at a time and the next ones wait in a queue; an important line goes first or interrupts. Lua: sound.say with a speaker field, sound.speaker for lips, sound.captions for subtitles. The VIVID face blends six mouth shapes smoothly, with no snapping between sounds.",
+    "Speech rendering has a GPU twin for Vulkan, GLES and Metal from one shader; it matches the CPU to 5e-6."
+  ],
+  "verifiedEn": "Linux: 58 synthesis checks (stress, intonation, spectra, determinism), 43 audio engine checks (speaker queues, captions, 3D), 7 Lua checks, a VIVID mouth-blend check; GPU twin on lavapipe: error 5.3e-6, PSNR 129 dB. In renderbench a VIVID bust receives mouth shapes from a line (checked with debug output).",
+  "limitsEn": "The formant voice is clear but sounds synthetic: natural voices from external and neural models come later (4.2.0). The procedural VIVID reference bust barely opens its jaw; expressive lips show on imported faces with ARKit channels, not yet captured. The UI screen reader, Studio and MCP are ahead. Mac, Android and web not checked."
+}

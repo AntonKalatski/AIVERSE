@@ -426,6 +426,7 @@ void GameClient::updateAudio(double dt) {
         saveAudioSettings();
     }
     audio_.update(dt);
+    scriptSoundImpl_.speech().update();   // finished speech lines out, next queued speaker lines in
 }
 
 void GameClient::toMenu() {

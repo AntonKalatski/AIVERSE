@@ -25,6 +25,9 @@ public:
     ScriptSoundSettings settings() const override;
     uint32_t say(const std::string& text, const ScriptSpeech& s) override;
     bool speaking(uint32_t voice, ScriptSpeechState& out) const override;
+    uint32_t speakerVoice(uint64_t speaker, size_t* queued) const override;
+    void silence(uint64_t speaker, float fade) override;
+    std::vector<ScriptCaption> captions() const override;
     // Speech voices: load(bank) after AudioEngine::loadBank; update() once per frame.
     audio::SpeechPlayer& speech() { return speech_; }
 private:

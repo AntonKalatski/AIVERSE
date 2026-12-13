@@ -118,11 +118,9 @@ bool FaceController::setEmotion(Emotion emotion, float intensity) noexcept {
     }
     return true;
 }
-bool FaceController::setViseme(Viseme viseme, float intensity) noexcept {
-    if (!std::isfinite(intensity) || static_cast<unsigned>(viseme) > static_cast<unsigned>(Viseme::Mbp)) return false;
-    const float w = unit(intensity);
-    clear(Layer::Speech);
-    auto apply = [&](Channel c, float value) { set(Layer::Speech, c, value * w); };
+namespace {
+// Mouth recipe of one viseme (ARKit channels, full intensity).
+template <class F> void visemeRecipe(Viseme viseme, F&& apply) {
     switch (viseme) {
         case Viseme::Silence: break;
         case Viseme::Aa:
@@ -145,6 +143,33 @@ bool FaceController::setViseme(Viseme viseme, float intensity) noexcept {
             apply(Channel::MouthPressLeft, 0.6f); apply(Channel::MouthPressRight, 0.6f);
             break;
     }
+}
+} // namespace
+
+bool FaceController::setViseme(Viseme viseme, float intensity) noexcept {
+    if (!std::isfinite(intensity) || static_cast<unsigned>(viseme) > static_cast<unsigned>(Viseme::Mbp)) return false;
+    const float w = unit(intensity);
+    clear(Layer::Speech);
+    visemeRecipe(viseme, [&](Channel c, float value) { set(Layer::Speech, c, value * w); });
+    return true;
+}
+bool FaceController::setVisemeWeights(const std::array<float, kVisemeCount>& weights, float intensity) noexcept {
+    if (!std::isfinite(intensity)) return false;
+    for (float x : weights) if (!std::isfinite(x)) return false;
+    const float k = unit(intensity);
+    std::array<float, kChannelCount> sum{};
+    std::bitset<kChannelCount> touched;
+    for (std::size_t v = 1; v < kVisemeCount; ++v) {
+        const float w = unit(weights[v]) * k;
+        if (w <= 0.0f) continue;
+        visemeRecipe(static_cast<Viseme>(v), [&](Channel c, float value) {
+            sum[static_cast<std::size_t>(c)] += value * w;
+            touched.set(static_cast<std::size_t>(c));
+        });
+    }
+    clear(Layer::Speech);
+    for (std::size_t i = 0; i < kChannelCount; ++i)
+        if (touched.test(i)) set(Layer::Speech, static_cast<Channel>(i), sum[i]);
     return true;
 }
 FaceFrame FaceController::target() const noexcept {

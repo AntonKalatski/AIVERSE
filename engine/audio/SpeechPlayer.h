@@ -61,6 +61,26 @@ struct SpeechState {
     std::shared_ptr<const SpeechLine> line;
 };
 
+// A line for a speaking character (dialogue, barks, LLM replies): one line at a time per speaker, the rest queued.
+struct SpeakOrder {
+    uint64_t speaker = 0;        // any stable id (entity, NPC id); 0 = anonymous (never queued, plays at once)
+    std::string voice, text;
+    std::string label;           // name shown in subtitles ("" = none)
+    PlayParams params;           // position, gain (clip is ignored)
+    uint32_t seed = 0;           // character seed for "vary" voices (0 = speaker id)
+    int priority = 0;            // a higher-priority order goes before queued lower ones
+    bool interrupt = false;      // stop the speaker's current line and drop its queue
+};
+// One subtitle line: a speaker's line that is playing now.
+struct SpeechCaption {
+    uint64_t speaker = 0;
+    VoiceId voice = kNoVoice;
+    std::string label, text;
+    int word = -1;                       // index of the word being spoken, -1 between words
+    uint32_t wordBegin = 0, wordEnd = 0; // its byte range in text
+    float time = 0, seconds = 0;
+};
+
 class SpeechPlayer {
 public:
     explicit SpeechPlayer(AudioEngine& engine) : engine_(engine) {}
@@ -79,8 +99,16 @@ public:
     VoiceId say(std::string_view voice, std::string_view text, const PlayParams& p = {}, uint32_t characterSeed = 0);
     SpeechState state(VoiceId v) const;
     void stop(VoiceId v, float fade = 0.05f) { engine_.stop(v, fade); }
-    // Forget finished lines (call once per frame or so).
+    // Forget finished lines and start the next queued line of every speaker whose line ended (once per frame).
     void update();
+
+    // Speaking characters: queue a line (starts now when the speaker is silent). Returns the voice when it started now.
+    VoiceId speak(SpeakOrder order);
+    VoiceId speakerVoice(uint64_t speaker) const;          // the line playing for a speaker (lips), kNoVoice when silent
+    size_t queued(uint64_t speaker) const;
+    void moveSpeaker(uint64_t speaker, float x, float y, float z);   // follows a moving character (current and queued lines)
+    void silence(uint64_t speaker, float fade = 0.1f);     // stops the line and drops the queue
+    std::vector<SpeechCaption> captions() const;           // playing speaker lines, oldest first
 
     size_t cached() const { return lru_.size(); }
     size_t cacheHits() const { return hits_; }
@@ -95,6 +123,10 @@ private:
     std::list<std::pair<uint64_t, std::shared_ptr<const SpeechLine>>> lru_;
     std::unordered_map<uint64_t, decltype(lru_)::iterator> byKey_;
     std::unordered_map<VoiceId, std::shared_ptr<const SpeechLine>> playing_;
+    struct Speaker { VoiceId current = kNoVoice; std::string label; uint64_t started = 0; std::vector<SpeakOrder> queue; };
+    std::map<uint64_t, Speaker> speakers_;
+    uint64_t starts_ = 0;
+    VoiceId start(Speaker& s, SpeakOrder& o);
     std::vector<std::string> warnings_;
 };
 
