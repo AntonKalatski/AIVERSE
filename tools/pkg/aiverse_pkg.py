@@ -715,7 +715,11 @@ def run(a, log):
         parts = a.ref.split('/')
         if len(parts) != 3:
             raise PkgError('copy takes <pack>/<type>/<item>, e.g. vivid-starter-cast/looks/office-woman-30')
-        return asset_packs.copy_item(project, lock, *parts, name=a.name, target_map=a.map)
+        result = asset_packs.copy_item(project, lock, *parts, name=a.name, target_map=a.map)
+        if asset_packs.DROPPED_COMMENTS:
+            result['note'] = ('comments inside ' + ', '.join(sorted(asset_packs.DROPPED_COMMENTS)) +
+                              ' were removed when it was rewritten (leading // lines are kept)')
+        return result
     if a.cmd == 'install':
         project = a.project.resolve()
         game_path, lock_path = project_paths(project)

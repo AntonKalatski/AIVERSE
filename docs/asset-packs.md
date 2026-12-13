@@ -23,6 +23,8 @@ the engine side.
 | environment | merged into the map given with `--map` (sky, light, fog, post, water keys) |
 | model, material | used in place, never copied |
 
+- Project files may contain `//` comments (templates do): a copy keeps a file's leading `//` lines and says in
+  `note` when comments inside the JSON were lost on rewrite.
 - `remove` refuses while project files still name `content/packs/<id>/`; `remove --force` removes anyway.
 
 ## Commands
@@ -32,7 +34,7 @@ python3 tools/pkg/aiverse_pkg.py --json search --category characters
 python3 tools/pkg/aiverse_pkg.py --json add vivid-actors --project <project>
 python3 tools/pkg/aiverse_pkg.py --json assets --project <project> [--type looks] [--pack vivid-actors]
 python3 tools/pkg/aiverse_pkg.py --json copy vivid-actors/looks/ama --project <project> [--name hero]
-python3 tools/pkg/aiverse_pkg.py --json copy <scene-pack>/environments/<id> --project <project> --map maps/main.json
+python3 tools/pkg/aiverse_pkg.py --json copy nature-scenes/environments/dusk --project <project> --map maps/main.json
 ```
 
 MCP on the open project: `pack_assets {type?, pack?}`, `pack_copy {pack, type, item, name?, map?}`,
@@ -58,6 +60,7 @@ manifest's `official` / `authors` are never trusted alone (same rule as Studio p
 |---|---|---|
 | `vivid-actors` | 14 people as animated full-body actors, six hairstyles each, one look per person | CC0-1.0 |
 | `vivid-heads` | the same 14 people as portrait heads | CC0-1.0 |
+| `nature-scenes` | three 96×96 TerraWeave maps (alpine-meadow, pine-forest, rocky-lake), 18 tree/rock prefabs, environments day/dusk/overcast; needs terrain-pbr, terraweave-rocks, terraweave-trees | MIT |
 
 The VIVID packs are built from MakeHuman CC0 assets by `tools/vivid-dna-import/build_head_library.py`, then
 `tools/vivid-dna-import/catalog_packs.py <VividActors.zip|VividHeads.zip> <catalog>/characters/<id>` writes the

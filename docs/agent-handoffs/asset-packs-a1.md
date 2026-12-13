@@ -32,4 +32,20 @@ Tests (Linux, this branch):
 - NOT RUN: Windows.
 
 Risks: `nature-scenes` pack not built yet (scene/prefab/environment copy paths are covered by tests only).
-Next: nature-scenes pack (scenes/prefabs/environments), then flip roadmap asset-packs to done.
+Next: done (see A3 below).
+
+## A3 — nature-scenes (2026-12-13)
+AIVERSE-PACKAGES #17 accepted (490e611): nature-scenes 1.0.0, MIT, 3 scenes / 18 prefabs / 3 environments, built on
+the Mac with aiversemcp (map_new, terraweave_generate, terrain_sculpt/paint, terrain_scatter). Mac check in a clean
+Wildfire project: pack_assets 3/18/3, scene_add_from_pack pine-forest (map + game.json + 12 prefabs), environments/dusk
+onto maps/forest.json, map_validate 0 errors in a new process, client frames with real models
+(docs/devlog/media/2026-12-13-nature-scenes/). Fix: copied environments/prefabs drop every title-*/description-* key
+(test_asset_packs ok on Linux). Known: map_validate in the same aiversemcp session after scene_add_from_pack does not
+reread rules.json (engine Workspace, not fixed here). Roadmap asset-packs → done.
+Mac catalog install of nature-scenes into a Wildfire template project: add (with terrain-pbr, terraweave-*,
+vegetation-pbr), assets 3/18/3, environments/day onto maps/forest.json (no title* keys), verify exit 0 — PASS;
+copy scenes/rocky-lake FAILED: template rules.json starts with // comments. Fixed: asset_packs reads project JSON
+with comments (same rules as the engine), keeps the leading // lines on rewrite and reports in `note` when comments
+inside the JSON were lost; test_asset_packs covers it. Mac re-check on 1de3363c: tests ok; copy rocky-lake into the
+commented Wildfire project ok (header kept, verify 0), scene_add_from_pack pine-forest ok, map_validate 0 errors in a
+new process; an inner comment produced the note as designed.

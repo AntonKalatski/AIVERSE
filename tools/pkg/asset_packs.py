@@ -40,21 +40,79 @@ class PackError(Exception):
     pass
 
 
+def strip_comments(text: str) -> str:
+    """JSON with // and /* */ comments (the engine's reader allows them, templates use them) -> plain JSON."""
+    out, i, n, in_str = [], 0, len(text), False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == '\\' and i + 1 < n:
+                out.append(text[i + 1]); i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True; out.append(c)
+        elif text.startswith('//', i):
+            while i < n and text[i] != '\n':
+                i += 1
+            continue
+        elif text.startswith('/*', i):
+            end = text.find('*/', i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return ''.join(out)
+
+
+def _header(text: str) -> str:
+    """Leading // comment lines of a project JSON file: kept when the file is rewritten."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith('//') or (lines and not line.strip()):
+            lines.append(line)
+        else:
+            break
+    return ''.join(lines).rstrip() + '\n' if lines else ''
+
+
+_HEADERS: dict[Path, str] = {}   # files read with comments: header to keep, so a rewrite keeps the file's notes
+_INNER: set[Path] = set()
+DROPPED_COMMENTS: set[str] = set()   # rewritten files that lost comments inside the JSON (reported to the user)
+
+
 def _read(path: Path, default=None):
     try:
-        return json.loads(path.read_text(encoding='utf-8'))
+        text = path.read_text(encoding='utf-8')
     except FileNotFoundError:
         if default is not None:
             return default
         raise PackError(f'{path.name} not found')
+    plain = strip_comments(text)
+    try:
+        doc = json.loads(plain)
     except ValueError as e:
         raise PackError(f'{path.name}: not valid JSON ({e})')
+    _HEADERS.pop(path.resolve(), None)
+    _INNER.discard(path.resolve())
+    if plain != text:
+        head = _header(text)
+        _HEADERS[path.resolve()] = head
+        body = text[len(text) - len(text.lstrip()):] if not head else text[text.index(head.rstrip()) + len(head.rstrip()):]
+        if strip_comments(body) != body:
+            _INNER.add(path.resolve())   # comments inside the JSON are lost if the file is rewritten
+    return doc
 
 
 def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.pending')
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    head = _HEADERS.get(path.resolve(), '')
+    if path.resolve() in _INNER:
+        DROPPED_COMMENTS.add(path.name)
+    tmp.write_text(head + json.dumps(data, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     os.replace(tmp, path)
 
 
@@ -171,6 +229,7 @@ def game_rules(project: Path) -> tuple[dict, Path | None]:
 def copy_item(project: Path, lock: dict, pack: str, kind: str, iid: str, name: str | None = None,
               target_map: str | None = None) -> dict:
     project = project.resolve()
+    DROPPED_COMMENTS.clear()
     row = _find(project, lock, pack, kind, iid)
     if name is not None and not NAME_RE.match(name):
         raise PackError('name: 1-64 letters, digits, "_" or "-"')
@@ -205,7 +264,7 @@ def copy_item(project: Path, lock: dict, pack: str, kind: str, iid: str, name: s
             raise PackError(f'{target_map} not found')
         env = _read(src)
         doc = _read(mp)
-        keys = sorted(k for k in env if k not in ('title', 'description'))
+        keys = sorted(k for k in env if not _is_text_key(k))
         for k in keys:
             doc[k] = env[k]
         _write(mp, doc)
@@ -232,6 +291,11 @@ def copy_item(project: Path, lock: dict, pack: str, kind: str, iid: str, name: s
             'from': row['path']}
 
 
+def _is_text_key(k: str) -> bool:
+    """Pack item names (title, title-ru, description-de...) describe the item, they are not map or rules keys."""
+    return k.split('-', 1)[0] in ('title', 'description')
+
+
 def merge_prefabs(project: Path, lock: dict, pack: str, ids: list[str], rules_path: Path | None) -> list[str]:
     """Adds pack prefabs to the rules' "types"; an id the project already uses differently is refused."""
     if not ids:
@@ -246,7 +310,8 @@ def merge_prefabs(project: Path, lock: dict, pack: str, ids: list[str], rules_pa
     for iid in ids:
         row = _find(project, lock, pack, 'prefabs', iid)
         doc = _read(project / row['path'])
-        doc.pop('title', None)
+        for k in [k for k in doc if _is_text_key(k)]:
+            doc.pop(k)
         if iid in types:
             if types[iid] != doc:
                 raise PackError(f"rules already have a different type '{iid}'; rename it or remove it first")
