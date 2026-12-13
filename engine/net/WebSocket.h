@@ -4,7 +4,9 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <vector>
 #include "Conn.h"
 
 namespace aiverse::net {
@@ -27,6 +29,15 @@ public:
 private:
     std::unique_ptr<TcpListener> listener_;
     std::vector<std::unique_ptr<Conn>> handshaking_;
+};
+#else
+// The browser cannot accept sockets: same API, never opens. Keeps owners such as collab::HostServer and
+// collab::RelayServer (which hold a std::unique_ptr<WsListener>) compiling unchanged on the web build.
+class WsListener {
+public:
+    bool open(uint16_t, bool = false) { return false; }
+    uint16_t port() const { return 0; }
+    std::vector<std::unique_ptr<Conn>> poll(uint64_t) { return {}; }
 };
 #endif
 
