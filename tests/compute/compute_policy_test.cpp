@@ -15,7 +15,7 @@ static void run(ComputePolicy& policy, ComputeProfiler& prof, const ComputeLoad&
 
 int main() {
     const int orca = computeTwinIndex("nav.orca");            // bit-exact
-    const int mesh = computeTwinIndex("caverns.mesh");        // tolerance
+    const int mesh = computeTwinIndex("spatial.mesh_sdf");    // tolerance (caverns.mesh is bit-exact since 4d2c34d1)
     const int watershed = computeTwinIndex("grid.watershed"); // exempt
     ComputeProfiler prof;
     prof.setMonitoring(true);
