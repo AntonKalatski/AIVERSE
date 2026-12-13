@@ -28,7 +28,7 @@ inline const char* studioAgentHistoryPolicy(const std::string& op){
         "field_paint","region_name","region_paint","entity_place","entity_update","entity_delete",
         "road_toggle","player_set","player_remove","planet_forest_set","planet_forest_plant","planet_forest_move","planet_forest_remove"
     };
-    static const std::set<std::string> project={"rules_set","rules_merge","rules_delete","set_manifest"};
+    static const std::set<std::string> project={"rules_set","rules_merge","rules_delete","set_manifest","web_graphics"};
     static const std::set<std::string> assets={"studio_asset_meta_patch","studio_asset_folder_create","studio_asset_move_commit","studio_asset_delete","ai_graph_set","ai_model_set"};
     if(op=="studio_preview_session")return "view";
     if(op=="studio_play_review_apply")return "map";

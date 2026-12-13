@@ -8744,6 +8744,21 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-webgpu",
+      "package": null,
+      "path": "skills/visuals/aiverse-webgpu/SKILL.md",
+      "domain": "workflow",
+      "summary": "Web builds on WebGPU with WebGL2 fallback: WGSL shader pack recording and freshness, backend choice, browser GPU twins and pass timers",
+      "side": "tools",
+      "runtime": "none",
+      "target": null,
+      "dependencies": [],
+      "backendDependencies": [],
+      "source": "docs/webgpu.md",
+      "keywords": [],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-wind-masks",
       "package": null,
       "path": "skills/visuals/aiverse-wind-masks/SKILL.md",

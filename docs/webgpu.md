@@ -266,8 +266,31 @@ the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Ch
   3.73 s, `?gfx=webgl2` 3.98 / 3.77 s (W2: 3.85 / 3.86 s). Real browsers: Chrome on Mac (W4 run).
 - **Open:** Safari/Firefox/Android Chrome device checks on real hardware; compute in the game build (W6).
 
+## W6 moved to 4.2 (user decision, 2026-12-13)
+
+The web uses the mobile/WebGL2 render tier (`Renderer3D::mobileGlslBackend`), which creates no compute
+programs: with compute switched on (`?webgpucompute=1`, a diagnostic flag) the game still records zero compute
+kernels. Compute GI, shadows and GPU culling on the web need a WebGPU render tier of their own, plus an
+asynchronous path for in-game twins (the game build has no ASYNCIFY, and hosts such as `DynamicGiHost` block on
+GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
+
+## W7 result (2026-12-13): Studio, MCP, skill, devlog
+
+- **Project setting.** game.json `"graphics": {"web": "webgpu" | "webgl2"}` (no web key = auto) and the pack at
+  `<project>/webgpu/shaders.wgslpack`. `tools/aiversebuild/WebGraphics.h` turns both into the web build's CMake
+  variables: auto + pack -> `AIVERSE_WEBGPU=ON` + `AIVERSE_WEBGPU_PACK` (WebGPU by default), no pack -> WebGL2
+  only, webgl2 -> no WebGPU code. aiversebuild prints the choice ("Web graphics: ...").
+- **MCP.** Editor op `web_graphics` (`{}` reports mode, pack presence and size; `{mode}` saves, a string
+  `graphics` becomes per-platform entries so desktop/Android keep their backend; `expectedManifest` guard).
+  Test `tools/mcp/test_web_graphics_stdio.py`.
+- **Studio.** Build window, target Web: card **Web graphics** (backend select, pack state, warning when WebGPU is
+  asked without a pack), `studio.buildWebGraphics` + `studio.buildInfo.webGraphics`. Captures:
+  `docs/evidence/webgpu-web/studio-web-graphics-{pack,nopack}.png`.
+- **Skill** `skills/visuals/aiverse-webgpu/SKILL.md` (catalog regenerated). Devlog entry `2026-12-13-webgpu-web`,
+  roadmap `webgpu-web` done, `webgpu-render-tier` planned for 4.2.0.
+
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
-the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling ·
-W7 Studio, MCP, skill, devlog.
+the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling (moved to 4.2) ·
+W7 Studio, MCP, skill, devlog (done).

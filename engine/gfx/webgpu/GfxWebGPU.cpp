@@ -202,6 +202,7 @@ public:
         : instance_(std::move(instance)), adapter_(std::move(adapter)), device_(std::move(device)),
           canvas_(std::move(canvas)) {
         record_ = record;
+        computeOptIn_ = EM_ASM_INT({ return new URLSearchParams(location.search).get("webgpucompute") === "1" ? 1 : 0; }) != 0;
         queue_ = device_.GetQueue();
         info_.backend = Backend::WebGPU;
         info_.clipDepthZeroToOne = false;   // GL depth range: translateGlsl remaps clip z, as on Vulkan
@@ -415,7 +416,7 @@ public:
     // the CPU reference, so a stale pack never breaks a GPU twin's result.
     // Twins read results back synchronously; without ASYNCIFY (the game build) the page cannot block, so
     // compute is reported unsupported there and every twin keeps its CPU reference.
-    bool supportsCompute() const override { return !lost_ && emscripten_has_asyncify(); }
+    bool supportsCompute() const override { return !lost_ && (emscripten_has_asyncify() || computeOptIn_); }
     bool supportsStorageUniformCompute(uint32_t slots) const override {
         return supportsCompute() && slots >= 9 && slots - 1 <= limits_.maxStorageBuffersPerShaderStage;
     }
@@ -1853,7 +1854,7 @@ private:
     int passColorCount_ = 0, passSamples_ = 1, passW_ = 0, passH_ = 0;
     wgpu::TextureFormat passDepth_ = wgpu::TextureFormat::Undefined;
     bool hdrPass_ = false, passSkipped_ = false;
-    bool record_ = false, packMissed_ = false;
+    bool record_ = false, packMissed_ = false, computeOptIn_ = false;
     int configuredW_ = 0, configuredH_ = 0;
     uint64_t frameSerial_ = 0, completed_ = 0;
     bool bc_ = false, etc_ = false, astc_ = false, timestamps_ = false, lost_ = false, float32Filterable_ = false;

@@ -92,6 +92,7 @@ namespace aiverse::editor { void registerPhysisOps(Workspace&); }
 #include "engine/sim/Simulation.h"
 #include "engine/game/ComputerPlayer.h"
 #include "engine/game/GameCore.h"
+#include "tools/aiversebuild/WebGraphics.h"
 
 namespace fs = std::filesystem;
 
@@ -1092,6 +1093,38 @@ void Workspace::registerCoreOps() {
             if (!project.saveManifest(&err,"Manifest: "+ps(p,"path"))) {project.manifest=std::move(backup);throw std::runtime_error(err);}
             Json r = ok();
             r.set("summary", str("game.json: " + ps(p, "path")));
+            return r;
+        });
+
+    add("web_graphics", "Web graphics backend of the open game (docs/webgpu.md): mode auto|webgpu|webgl2 "
+        "(game.json graphics.web; auto = WebGPU when the project ships webgpu/shaders.wgslpack, else WebGL2) and the "
+        "WGSL pack state. Pass mode to change it (saved to game.json immediately); without mode it only reports. "
+        "Record the pack with tools/webgpu/record_pack.sh on a web build of this project, then copy it to webgpu/shaders.wgslpack.",
+        R"({"properties": {"mode": {"type": "string", "enum": ["auto", "webgpu", "webgl2"]}, "expectedManifest": {"type": "string"}}})",
+        [this, needProject](const Json& p) {
+            needProject();
+            if (p.has("mode")) {
+                const std::string mode = p["mode"].isString() ? p.getStr("mode") : std::string();
+                if (mode != "auto" && mode != "webgpu" && mode != "webgl2") throw std::runtime_error("mode must be auto, webgpu or webgl2");
+                if (p.has("expectedManifest") && (!p["expectedManifest"].isString() || p.getStr("expectedManifest") != project.manifest.dump()))
+                    throw std::runtime_error("Project settings changed; reload before saving");
+                if (aiverse::build::webGraphicsMode(project.manifest) != mode) {
+                    Json backup = project.manifest;
+                    const Json g = aiverse::build::withWebGraphicsMode(project.manifest, mode);
+                    if (g.size()) project.manifest.set("graphics", g); else project.manifest.erase("graphics");
+                    std::string err;
+                    if (!project.saveManifest(&err, "Manifest: graphics.web")) { project.manifest = std::move(backup); throw std::runtime_error(err); }
+                }
+            }
+            const auto plan = aiverse::build::webGraphicsPlan(project.manifest, project.dir);
+            Json r = ok();
+            r.set("mode", str(plan.mode));
+            r.set("webgpu", Json::fromBool(plan.webgpu));
+            r.set("pack", Json::fromBool(plan.packBytes > 0));   // present in the project (shipped unless webgl2)
+            r.set("packPath", str(aiverse::build::kWebGpuPackPath));
+            r.set("packBytes", Json::number(int64_t(plan.packBytes)));
+            r.set("summary", str(plan.note));
+            r.set("originalManifest", str(project.manifest.dump()));
             return r;
         });
 

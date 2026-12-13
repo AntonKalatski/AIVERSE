@@ -204,6 +204,7 @@ WORKFLOWS=[
  ('aiverse-macro','MACRO custom surface graphs, metric relief, MCP authoring, procedural grains, per-view LOD and budgets','docs/macro.md'),
  ('aiverse-strata','STRATA virtual geometry CPU authoring, MCP analysis, native routing and GPU verification','docs/strata.md'),
  ('aiverse-texture-rhi','Native texture dimensions, virtual pages, mip streaming, backend sampling and GPU acceptance','docs/texture-rhi.md'),
+ ('aiverse-webgpu','Web builds on WebGPU with WebGL2 fallback: WGSL shader pack recording and freshness, backend choice, browser GPU twins and pass timers','docs/webgpu.md'),
  ('aiverse-skill-authoring','Add or change a repository skill with its code, registration, catalog and audit','tools/skills/audit.py'),
  ('aiverse-publish-builds','Editor packages for Windows and macOS on the builds branch (MAIN only)','tools/release/publish_builds.py'),
  ('aiverse-driving','Top-down hero at the wheel: rules driving, handling table, steering wheels, decks, autopilot','docs/driving.md'),

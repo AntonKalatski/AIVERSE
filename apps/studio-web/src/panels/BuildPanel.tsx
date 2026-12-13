@@ -8,6 +8,7 @@ import { useBuildTranscript } from './useBuildTranscript';
 import BuildGameWindow from './BuildGameWindow';
 import BuildProtection from './BuildProtection';
 import BuildSize from './BuildSize';
+import BuildWebGraphics from './BuildWebGraphics';
 import BuildCloud from './BuildCloud';
 import BuildMarkup from './BuildMarkup';
 import './BuildPanel.css';
@@ -404,6 +405,8 @@ export default function BuildPanel({ snapshot, commitSnapshot }: {
         {info?.project===projectPath&&<BuildProtection info={info} project={projectPath} target={target} config={config}
           disabled={state.running} failed={setError} saved={async next=>{commitSnapshot(next);await refreshInfo();queueEstimate();}}/>}
         {info?.project===projectPath&&<BuildSize info={info} project={projectPath} target={target}
+          disabled={state.running} failed={setError} saved={async next=>{commitSnapshot(next);await refreshInfo();queueEstimate();}}/>}
+        {info?.project===projectPath&&target==='web'&&<BuildWebGraphics info={info} project={projectPath}
           disabled={state.running} failed={setError} saved={async next=>{commitSnapshot(next);await refreshInfo();queueEstimate();}}/>}
         {info?.project===projectPath&&<BuildCloud project={projectPath} config={config}
           protect={config==='Release'&&!!info.protection?.encryptAssets} disabled={state.running} failed={setError}/>}

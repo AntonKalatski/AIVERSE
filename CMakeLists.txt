@@ -6316,6 +6316,10 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     target_include_directories(aiverse_wgsl_pack_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(aiverse_wgsl_pack_test PRIVATE cxx_std_20)
     add_test(NAME webgpu_wgsl_pack COMMAND aiverse_wgsl_pack_test)
+    add_executable(aiverse_web_graphics_settings_test tests/webgpu/web_graphics_settings.cpp engine/data/Json.cpp engine/core/Fixed.cpp)
+    target_include_directories(aiverse_web_graphics_settings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(aiverse_web_graphics_settings_test PRIVATE cxx_std_20)
+    add_test(NAME webgpu_web_graphics_settings COMMAND aiverse_web_graphics_settings_test)
 endif()
 
 # GPU-independent descriptor validation; a foundation for subsequent texture backends.

@@ -7224,13 +7224,23 @@
         },
         {
           "id": "webgpu-web",
-          "status": "in-progress",
-          "date": null,
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "WebGPU в вебе с откатом на WebGL2",
           "titleEn": "WebGPU on the web with a WebGL2 fallback",
-          "text": "Веб-сборка рисует через WebGPU, а где браузер его не даёт, остаётся на WebGL2. Шейдеры переводятся в WGSL при сборке из тех же GLSL-тел, поэтому GPU-двойники (compute), таймеры GPU по проходам, GI и тени через compute работают и в браузере.",
-          "textEn": "The web build renders through WebGPU and stays on WebGL2 where the browser lacks it. Shaders are translated to WGSL at build time from the same GLSL bodies, so GPU twins (compute), per-pass GPU timers, and compute GI and shadows also work in the browser."
+          "text": "Веб-сборка с пакетом шейдеров WGSL стартует на WebGPU, а где браузер его не даёт, теряет устройство или пакет устарел, остаётся на WebGL2. Шейдеры переводятся в WGSL при сборке из тех же GLSL-тел; GPU-двойники (compute) и таймеры GPU по проходам работают в браузере. Карточка в Studio, операция web_graphics, навык aiverse-webgpu.",
+          "textEn": "A web build with a WGSL shader pack starts on WebGPU and stays on WebGL2 where the browser lacks it, loses the device or the pack is stale. Shaders are translated to WGSL at build time from the same GLSL bodies; GPU twins (compute) and per-pass GPU timers run in the browser. Studio card, web_graphics operation, aiverse-webgpu skill."
+        },
+        {
+          "id": "webgpu-render-tier",
+          "status": "planned",
+          "date": null,
+          "target": "4.2.0",
+          "title": "Уровень рендера WebGPU: compute-GI, тени и отсечение в браузере",
+          "titleEn": "WebGPU render tier: compute GI, shadows and culling in the browser",
+          "text": "Сейчас WebGPU рисует тем же уровнем рендера, что WebGL2. Отдельный уровень даст вебу compute-GI, тени и GPU-отсечение, а GPU-двойникам в игре асинхронный путь без блокирующих ожиданий.",
+          "textEn": "Today WebGPU draws with the same render tier as WebGL2. A separate tier brings compute GI, shadows and GPU culling to the web, and gives in-game GPU twins an asynchronous path without blocking waits."
         }
       ]
     },

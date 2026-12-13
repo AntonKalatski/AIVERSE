@@ -83,6 +83,7 @@
 #include "tools/aiversebuild/FileRules.h"
 #include "tools/aiversebuild/TextureCompress.h"
 #include "tools/aiversebuild/BuildSize.h"
+#include "tools/aiversebuild/WebGraphics.h"
 #include "tools/aiversebuild/Plugins.h"
 #include "tools/aiversebuild/Toolchains.h"
 #include "tools/aiversebuild/ToolchainUtil.h"
@@ -1578,6 +1579,9 @@ void buildWeb(const Game& g, Options& o) {
     try { warmupVars=aiverse::build::webShaderWarmupCmakeVars(o.gameJson,o.shaderWarmup); }
     catch (const std::exception& e) { die(e.what()); }
     info("Web shader warmup: "+warmupVars.substr(warmupVars.find('=')+1));
+    // WebGPU with WebGL2 fallback when the project ships a WGSL pack (tools/aiversebuild/WebGraphics.h).
+    const aiverse::build::WebGraphicsPlan webGraphics = aiverse::build::webGraphicsPlan(o.gameJson, o.project);
+    info("Web graphics: " + webGraphics.note);
     fs::path emcmake = findEmcmake();
     fs::path out = o.out / "web", bdir = tempDir(o) / "build" / "web";
     step("Web: иконки, PWA manifest, заставка");
@@ -1587,7 +1591,7 @@ void buildWeb(const Game& g, Options& o) {
     std::string gen_ = findTool("ninja").empty() ? "" : " -G Ninja";
     aiverse::build::PluginSet plugins = pluginsFor(o, "web");
     std::string pvar = " -DAIVERSE_PLUGINS_FILE=" + quote(aiverse::build::writePluginsCMake(plugins, bdir / "gen"));
-    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + exceptionVars + warmupVars + packVar(o) + pvar + webProtectVar(g, o, bdir));
+    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + exceptionVars + warmupVars + packVar(o) + pvar + webProtectVar(g, o, bdir) + webGraphics.cmakeVars());
     step("Web: сборка");
     mustRun("cmake --build " + quote(bdir) + " --target aiverse_client -j " + std::to_string(o.jobs));
     fs::create_directories(out);
