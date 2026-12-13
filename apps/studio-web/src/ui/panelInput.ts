@@ -5,8 +5,9 @@
 // Rotate, Delete, Cancel, Undo and Redo through InputFlow with the user's rebindings.
 // Never decide actions from physical buttons or keys here.
 
-export type PanelInputSample = {cancel:boolean;buttons?:number;x?:number;y?:number;wheel?:number;seconds?:number;keys?:string[]};
+export type PanelInputSample = {cancel:boolean;buttons?:number;x?:number;y?:number;wheel?:number;seconds?:number;keys?:string[];pressure?:number};
 export type PanelInputEvent = {kind:'select'|'dragStart'|'drag'|'dragEnd'|'dragCancel'|'pan'|'zoom'|'hover'|'rotate'|'delete'|'cancel'|'undo'|'redo'|'voice';
+  // amount: zoom wheel delta; on dragStart/drag/dragEnd of a pen stroke, the pen pressure 0..1 (absent for mouse).
   x:number;y:number;dx?:number;dy?:number;amount?:number;shift?:true;name?:string;slots?:Record<string,string>};
 // Voice (InputFlow Stage 67): the panel registers spoken commands; push-to-talk runs the OS recognizer in the native
 // host and the transcript returns only as 'voice' events resolved by InputFlow. No audio or text matching here.
@@ -53,7 +54,9 @@ export class PanelInput {
       if(this.pointerId!==null&&this.pointerId!==e.pointerId)return;
       if(this.options.gestureOnly&&this.pointerId===null)return;
       this.buttons=e.buttons&7;
-      this.push({cancel:false,buttons:this.buttons,...point(e),keys:[...this.held]});
+      // Pen pressure is a raw device sample; the host resolves it through the InputFlow Pressure action.
+      const pressure=e.pointerType==='pen'?{pressure:Math.min(1,Math.max(0,e.pressure||0))}:{};
+      this.push({cancel:false,buttons:this.buttons,...point(e),...pressure,keys:[...this.held]});
       if(!this.buttons){this.pointerId=null;this.releaseCapture=null;}
     };
     const down=(e:PointerEvent)=>{

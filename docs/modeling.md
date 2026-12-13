@@ -433,6 +433,38 @@ and fixes what differs. Agent workflow: `skills/visuals/aiverse-modeling/referen
   `fractureDocument`. Test `modeling_physics` (fits, bodies, and, when the build has `AIVERSE_ENABLE_PHYSICS`, balls
   dropped in a real Box3D scene on a table, a mesh body and a falling dynamic sphere; fracture volumes, bonds, seeds).
 
+## Sculpting (4.1.0)
+
+- Brushes: **pull** («вытянуть») and **push** («вдавить») move the surface along the stroke's surface normal,
+  **smooth** («сгладить») relaxes towards the neighbours, **flatten** («сплющить») pulls towards the dab's tangent
+  plane, **mask** / **unmask** («маска») protect or free vertices, **maskInvert** and **maskClear** act on the whole node.
+  Weight per vertex: `strength × pressure × (1 − (d/r)²)² × (1 − mask)`; pull/push move `0.1 × r × weight` per dab.
+- Symmetry: any of the node-local planes x = 0, y = 0, z = 0 (`"symmetry":"x"`, `"xz"`, `"xyz"`). Each dab is mirrored
+  and the mesh is split at the planes, so a vertex is moved by exactly one dab of a mirrored set and the halves stay
+  equal (exact for mirror-symmetric topology away from smoothing at the seam).
+- Storage: strokes live in the node's geometry as the modifier
+  `{"kind":"sculpt","strokes":[{brush, radius, strength, spacing, symmetry, points:[[x,y,z,nx,ny,nz,pressure],...]}],
+  "showMask":false}` (node-local metres; dabs every `spacing × radius` along the polyline). Every build replays them on
+  the welded mesh, so the sculpt follows parameter changes of the base shape, a stroke is one revision and
+  `modeling_undo` / `modeling_redo` remove and restore strokes. `showMask` tints masked vertices for authoring views.
+  Limits: 4096 strokes and 65536 dabs per modifier, 4096 points per stroke, welded vertices × dabs ≤ 5·10⁸.
+- Resolution: brushes move existing vertices. Give low-poly nodes vertices first (a `remesh` modifier, or Studio's
+  **Prepare mesh for sculpting**); a stroke after another modifier starts a new sculpt modifier.
+- `modeling_sculpt {name, expectedRevision, brush, strength?, spacing?, symmetry?, ...}` saves one stroke:
+  either `points` drawn on the preview (`[x, y, pressure?]` in 0..1, y down, `yaw`/`pitch` as `modeling_preview`;
+  `radiusView` as a fraction of the view or `radius` in node-local metres; the node is the first hit or `node`;
+  samples that miss are dropped and a stroke that misses entirely is refused) or a node-local `stroke` with `node`.
+  Returns the revision, `node`, `used` and `dropped`.
+- Studio: the Workbench's **Sculpt** tool (brush, radius, strength, mirror X/Y/Z, invert/clear/show mask, prepare
+  mesh). Strokes are InputFlow drags from `studio.panelInput`; a pen's pressure is a raw sample resolved by the
+  panel's `Pressure` action (absolute pointer axis, mapping id 16) and reaches the page as `amount` on drag events.
+  The stroke is drawn over the preview and saved on release.
+- Library: `Sculpt.h` (`sculptDabs`, `sculptDab`, `sculptApply`; CPU reference), `GpuSculpt.h` (GPU twin, catalog
+  `modeling.sculpt`, Tolerance), `SculptDocument.h` / `Sculpt.cpp` (`sculptStroke`, `sculptDocument`,
+  `sculptScreenStroke`, modifier replay). VIVID's face sculpt (`studio.humanSculpt*`) is a landmark morph on digital
+  human faces, not this mesh brush. Tests: `modeling_sculpt`, `modeling_authoring` (MCP), the GPU fixture in
+  `compute_gpu_vulkan` / `compute_gpu_gles`, `studio_panel_input` (pen pressure).
+
 ## Texture baking (4.1.0)
 
 A visible node with a `"bake"` key gets textures baked from a detailed **source** node into its own UVs (unwrap it

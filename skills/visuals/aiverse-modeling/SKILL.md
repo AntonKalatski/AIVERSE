@@ -29,6 +29,8 @@ Authority: `docs/modeling.md`. Library: `AIVERSE::lib_modeling` (`libraries/mode
    `symmetrize {axis, keep}`, `reflect`; `modeling_mirror` (mirrored node), `modeling_snap` (vertex/edge/face/grid),
    `modeling_place` (drop a node onto another's surface), gizmo `snap {move, angle, scale}`; instance pattern
    `{kind: "curve", curve, count}`; curve `offset`; Lua `place`, `mirror`, `euler`, `axisAngle`, `lookAt`, `qmul`.
+   Sculpt `modeling_sculpt` (push/pull/smooth/flatten/mask strokes with symmetry, one revision per stroke; see
+   "Sculpting" in the doc). Remesh low-poly nodes before sculpting; undo is `modeling_undo`.
 2. Rigs and motion: `rig_edit`, `rig_auto_weights`, `animation_generate`, `animation_edit`, `animation_sample`,
    `animation_bake`; graphs `animation_graph_set` / `animation_graph_validate`.
 3. Standalone: `aiverse_modeling <project-dir> [engine-dir]` reads JSON lines.

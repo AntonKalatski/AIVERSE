@@ -316,7 +316,7 @@ export interface StudioSceneCaptureDiagnostics {
 }
 export interface StudioPreviewInputSettings {bindings:{id:number;label:string;key:string}[];invalidProfile:boolean;devices?:StudioNavigationDevices;captureDiagnostics?:StudioSceneCaptureDiagnostics}
 // 2D panel InputFlow (studio.panelInput): normalised samples in, resolved Actions out.
-export type StudioPanelInputSample = {cancel:boolean;buttons?:number;x?:number;y?:number;wheel?:number;seconds?:number;keys?:string[]};
+export type StudioPanelInputSample = {cancel:boolean;buttons?:number;x?:number;y?:number;wheel?:number;seconds?:number;keys?:string[];pressure?:number};
 export type StudioPanelInputEvent = {kind:'select'|'dragStart'|'drag'|'dragEnd'|'dragCancel'|'pan'|'zoom'|'hover'|'rotate'|'delete'|'cancel'|'undo'|'redo'|'voice';
   x:number;y:number;dx?:number;dy?:number;amount?:number;shift?:true;name?:string;slots?:Record<string,string>};
 export type StudioPanelVoiceReply = {supported:boolean;phase:'idle'|'starting'|'listening'|'finishing'|'done'|'canceled';

@@ -5019,7 +5019,8 @@ if(AIVERSE_DESKTOP AND (TARGET aiverse_editor_core OR AIVERSE_BUILD_TESTS))
         libraries/modeling/Curves.cpp
         libraries/modeling/Edges.cpp
         libraries/modeling/TextureBake.cpp
-        libraries/modeling/Generators.cpp)
+        libraries/modeling/Generators.cpp
+        libraries/modeling/Sculpt.cpp)
     # 3D text and logos, model from a picture (docs/modeling.md); built-in fonts embedded at configure time.
     include(cmake/ModelingEmbedFonts.cmake)
     aiverse_modeling_embed_fonts(${CMAKE_CURRENT_BINARY_DIR}/generated/modeling_fonts.cpp)
@@ -5124,6 +5125,9 @@ if(AIVERSE_BUILD_TESTS AND TARGET aiverse_editor_core)
     add_executable(aiverse_modeling_edges_tests tests/modeling/edges.cpp)
     target_link_libraries(aiverse_modeling_edges_tests PRIVATE aiverse_modeling aiverse_zstd_dec)
     add_test(NAME modeling_edges COMMAND aiverse_modeling_edges_tests)
+    add_executable(aiverse_modeling_sculpt_tests tests/modeling/sculpt.cpp)
+    target_link_libraries(aiverse_modeling_sculpt_tests PRIVATE aiverse_modeling aiverse_zstd_dec)
+    add_test(NAME modeling_sculpt COMMAND aiverse_modeling_sculpt_tests)
     add_executable(aiverse_modeling_examples_tests tests/modeling/examples.cpp)
     target_link_libraries(aiverse_modeling_examples_tests PRIVATE aiverse_modeling aiverse_zstd_dec)
     add_executable(aiverse_modeling_physics_tests tests/modeling/physics.cpp)

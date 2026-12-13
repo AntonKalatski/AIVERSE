@@ -1514,6 +1514,11 @@
       "roadmap": {"system": "studio", "id": "modeling-library"},
       "api_paths": ["libraries/include/aiverselib/modeling/Modeling.h", "libraries/include/aiverselib/modeling/Inspector.h"]
     },
+    "modeling-sculpt": {
+      "requires": ["modeling-library"],
+      "roadmap": {"system": "studio", "id": "modeling-sculpt"},
+      "api_paths": ["libraries/include/aiverselib/modeling/Sculpt.h", "libraries/include/aiverselib/modeling/GpuSculpt.h", "libraries/include/aiverselib/modeling/SculptDocument.h"]
+    },
     "terrain-editor": {
       "requires": [],
       "roadmap": {"system": "terraweave", "id": "terrain-editor"},

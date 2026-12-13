@@ -1,0 +1,11 @@
+{
+  "sha": "0f85efab2315060c268b6f2abf81f5a23ec780a1",
+  "argv": [
+    "sh",
+    "-c",
+    "python3 tools/mcp/audit_registry.py \"$BUILD_ROOT/aiversemcp\" --engine . --feature-manifest docs/features/modeling-sculpt.json > /tmp/mcpaudit.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/mcpaudit.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-sculpt-s1-mcp-0f85efab.log.txt",
+  "sha256": "46ab641ee44b1b33cf4642be795fb56c22d5ca78e9697660b81467831bf0ea95"
+}

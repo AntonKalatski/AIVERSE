@@ -1,5 +1,6 @@
 #include "apps/studio-native/StudioPanelInputHost.h"
 #include "tests/TestCheck.h"
+#include <cmath>
 #include <iostream>
 using namespace aiverse::studio;
 namespace platform=aiverse::platform;
@@ -154,5 +155,19 @@ int main(){
         input.retire(7);
         rejected=false;try{input.handle(7,true,"lease",b,request(3,"[]"));}catch(const std::runtime_error&){rejected=true;}AIVERSE_TEST_CHECK(rejected);
     }
-    std::cout<<"studio panel input: select, drag, cancel, pan, zoom, hover, keys, focus, rebinding, host owners, MARKUP scope\n";
+    {   // Pen strokes: drag events carry the pressure resolved through the Pressure action; mouse drags keep 0.
+        I in;
+        auto pen=[](double x,double y,unsigned b,double p){I::Sample s=at(x,y,b);s.pressure=p;return s;};
+        auto e=in.apply({pen(10,10,1,.3),pen(20,10,1,.6),pen(30,10,1,.9),pen(30,10,0,0)});
+        AIVERSE_TEST_CHECK((kinds(e)==V{"dragStart","drag","drag","dragEnd"}));
+        AIVERSE_TEST_CHECK(std::abs(e[0].amount-.6)<1e-6&&std::abs(e[1].amount-.6)<1e-6&&std::abs(e[2].amount-.9)<1e-6&&std::abs(e[3].amount-.9)<1e-6);
+        I mouse;auto m=mouse.apply({at(10,10,1),at(30,10,1),at(30,10)});
+        AIVERSE_TEST_CHECK((kinds(m)==V{"dragStart","drag","dragEnd"})&&m[0].amount==0&&m[1].amount==0&&m[2].amount==0);
+        I::Sample bad=at(1,1);bad.pressure=2;bool rejected=false;
+        try{I::validate({bad});}catch(const std::invalid_argument&){rejected=true;}
+        AIVERSE_TEST_CHECK(rejected);
+        I tip;auto t=tip.apply({pen(0,0,1,0),pen(10,0,1,0),pen(10,0,0,0)});
+        AIVERSE_TEST_CHECK(t.size()==3&&t[1].amount>0&&t[1].amount<.01);
+    }
+    std::cout<<"studio panel input: select, drag, cancel, pan, zoom, hover, keys, focus, rebinding, host owners, MARKUP scope, pen pressure\n";
 }

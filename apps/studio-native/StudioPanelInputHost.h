@@ -66,6 +66,7 @@ public:
             s.hasPointer=item.has("x")||item.has("y");
             if(s.hasPointer&&(!item["x"].isNumber()||!item["y"].isNumber()))throw std::invalid_argument("Invalid panel pointer");
             s.x=number("x",0);s.y=number("y",0);s.wheel=number("wheel",0);s.seconds=number("seconds",0);
+            s.pressure=number("pressure",-1);
             const auto& keys=item["keys"];
             if(item.has("keys")&&(!keys.isArray()||keys.size()>32))throw std::invalid_argument("Invalid panel input keys");
             for(const auto& key:keys.items()){

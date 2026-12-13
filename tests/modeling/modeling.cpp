@@ -340,6 +340,26 @@ int main() {
         auto regenerated = call("modeling_generate", Json::parse(R"({"kind":"fence","seed":3,"name":"yard","expectedRevision":1})"));
         check(regenerated.getInt("revision") == 2, "generate replaces through a revision");
         rejects([&] { call("modeling_generate", Json::parse(R"({"kind":"castle"})")); }, "unknown generator");
+        // Sculpting through MCP: a preview stroke is one revision; undo removes it; stale revisions are refused.
+        auto ball = Json::parse(R"({"name":"ball","document":{"version":1,"parameters":{},"materials":[{"id":"default"}],"clips":[],"skins":[],)"
+                                R"("graph":null,"nodes":[{"id":"ball","geometry":{"kind":"sphere","radius":1,"segments":48,"rings":32}}]}})");
+        check(call("modeling_create", ball).getInt("revision") == 1, "sculpt model created");
+        auto stroke = Json::parse(R"({"name":"ball","expectedRevision":1,"brush":"pull","yaw":0,"pitch":0,"radiusView":0.15,)"
+                                  R"("strength":1,"symmetry":"x","points":[[0.45,0.5,1],[0.5,0.5,0.8],[0.55,0.5,1]]})");
+        auto sculpted = call("modeling_sculpt", stroke);
+        check(sculpted.getInt("revision") == 2 && sculpted.getStr("node") == "ball" && sculpted.getInt("used") == 3 &&
+                  sculpted["document"]["nodes"][0]["geometry"]["modifiers"][0]["strokes"].size() == 1,
+              "modeling_sculpt saves the stroke as a revision");
+        check(ws.call("modeling_sculpt", stroke).has("error"), "sculpt needs the current revision");
+        auto local = Json::parse(R"({"name":"ball","expectedRevision":2,"node":"ball","stroke":{"brush":"smooth","radius":0.3,)"
+                                 R"("points":[[0,0,1,0,0,1,1]]}})");
+        check(call("modeling_sculpt", local)["document"]["nodes"][0]["geometry"]["modifiers"][0]["strokes"].size() == 2,
+              "node-local stroke joins the sculpt modifier");
+        auto miss = Json::parse(R"({"name":"ball","expectedRevision":3,"brush":"pull","yaw":0,"pitch":0,"points":[[0.01,0.01]]})");
+        check(ws.call("modeling_sculpt", miss).has("error"), "a stroke that misses is refused");
+        auto undo = Json::parse(R"({"name":"ball","expectedRevision":3})");
+        check(call("modeling_undo", undo)["document"]["nodes"][0]["geometry"]["modifiers"][0]["strokes"].size() == 1,
+              "undo removes the last stroke");
         auto list = ws.toolList().dump(-1);
         check(list.find("modeling_snap") != std::string::npos && list.find("modeling_place") != std::string::npos &&
                   list.find("modeling_mirror") != std::string::npos,
