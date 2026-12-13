@@ -82,5 +82,5 @@ const fixture = { generator: 'tests/xr/webxr_pack.mjs', vr: Array.from(vrOut.sli
 const file = path.join(here, 'fixtures/webxr_frames.json');
 const text = JSON.stringify(fixture) + '\n';
 if (process.argv.includes('--write')) writeFileSync(file, text);
-else assert(readFileSync(file, 'utf8') === text, 'fixture out of date: run node tests/xr/webxr_pack.mjs --write');
+else assert(readFileSync(file, 'utf8').replace(/\r\n/g, '\n') === text, 'fixture out of date: run node tests/xr/webxr_pack.mjs --write');
 console.log('webxr pack: layout, flags, select state, hand joints, AR planes, light, stable ids passed');
