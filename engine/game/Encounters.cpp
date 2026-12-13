@@ -463,12 +463,12 @@ Fixed Encounters::speedMul(Simulation& sim, Entity e) const {
 
 Fixed Encounters::damageMul(Simulation& sim, Entity e) const {
     EncounterStore* st = store(sim);
-    if (!st) return kOne;
+    if (!st) return Fixed::fromInt(1);
     const EncBossState* b = st->boss(e.packed());
-    if (!b || b->damageMilli == 1000) return kOne;
+    if (!b || b->damageMilli == 1000) return Fixed::fromInt(1);
     const auto* u = sim.world().tryGet<Unit>(e);
-    if (!u || u->type >= R_.bossOfType.size() || R_.bossOfType[u->type] < 0) return kOne;
-    if (!R_.bosses[size_t(R_.bossOfType[u->type])].weaponDamage) return kOne;
+    if (!u || u->type >= R_.bossOfType.size() || R_.bossOfType[u->type] < 0) return Fixed::fromInt(1);
+    if (!R_.bosses[size_t(R_.bossOfType[u->type])].weaponDamage) return Fixed::fromInt(1);
     return Fixed::fromRatio(b->damageMilli, 1000);
 }
 
