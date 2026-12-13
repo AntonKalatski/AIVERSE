@@ -171,7 +171,7 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
             </svg>
             <figcaption className="ptp__meta">
               {fmt(time)} s · frame {frameIndex + 1}/{loaded.frames.length}
-              {summary.space === 'world' ? ' · front view (metres)' : picture ? ` · picture ${fmt(picture.time)} s` : videoPath ? '' : ' · set a video to see the picture'}
+              {summary.space === 'world' ? ' · camera view (metres)' : picture ? ` · picture ${fmt(picture.time)} s` : videoPath ? '' : ' · set a video to see the picture'}
             </figcaption>
           </figure>
           <div className="vm__side">
@@ -232,7 +232,7 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
 }
 
 function Skeleton({ summary, frames, frame, parents }: { summary: CaptureSummary; frames: CaptureFrameData[]; frame: CaptureFrameData; parents: number[] }) {
-  const project = useMemo(() => projector(summary, frames, W, H), [summary, frames]);
+  const project = useMemo(() => projector(summary, frames, W, H, frame), [summary, frames, frame]);
   const edges = useMemo(() => bones(parents), [parents]);
   const pts = frame.c.map((_, j) => { const [x, y] = joint(frame, j); return project(x, y); });
   return <g className="vm__skel">

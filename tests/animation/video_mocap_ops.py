@@ -154,7 +154,7 @@ with tempfile.TemporaryDirectory() as tmp:
     lifted = call('mocap_process', name='walk2d', lift={'subjectHeight': 1.7, 'focalPixels': 900})
     true_depth = sum(5.0 - 0.9 * i / FPS for i in range(FRAMES)) / FRAMES   # pelvis distance from the camera
     assert lifted['capture']['space'] == 'world' and abs(lifted['lift']['meanDepth'] / true_depth - 1) < 0.1, (lifted, true_depth)
-    assert 'lift' in lifted['capture']['meta']['steps']
+    assert 'lift' in lifted['capture']['meta']['steps'] and lifted['feet']['hipCentred'] is False, lifted['feet']   # a lifted track has its own root
 
     assert call('modeling_create', name='hero', document=skeleton())['revision'] == 1
     assert 'error' in call('mocap_solve', name='walk_clean', model='hero')            # no expectedModelRevision

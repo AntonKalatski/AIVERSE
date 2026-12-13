@@ -1,0 +1,11 @@
+{
+  "sha": "5ab9d60763f15b7f52ab55733ae67a94255614b5",
+  "argv": [
+    "bash",
+    "-c",
+    "for t in core solve feet lift face fingers estimate; do \"$BUILD_ROOT\"/aiverse_video_mocap_${t}_tests || exit 1; done; \"$BUILD_ROOT\"/aiverse_video_mocap_gpu_vulkan || exit 1; \"$BUILD_ROOT\"/aiverse_video_mocap_gpu_gles || exit 1; python3 -B tests/animation/video_mocap_ops.py \"$BUILD_ROOT\"/aiverse_modeling . \"$BUILD_ROOT\"/aiverse_video_core_test || exit 1; (cd apps/studio-web && node --experimental-strip-types --test tests/videoMocap.test.mjs tests/nested-dock.mjs) || exit 1; if python3 tools/layers/check_layers.py 2>&1 | grep -E \"(NEW|PROBLEM).*(animation/capture|Mocap)\"; then exit 1; fi; if python3 tools/compute/check_twin_catalog.py 2>&1 | grep -iE \"animation/capture|mocap\"; then exit 1; fi; python3 tools/numeric/check_numeric_mode.py && python3 tools/genre/check_engine_genre_free.py && python3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c10-merged-linux.log.txt",
+  "sha256": "4659d153a9026b7386c60c0d52f33ed20f09a8401c617d77032b5d136e33a9cf"
+}

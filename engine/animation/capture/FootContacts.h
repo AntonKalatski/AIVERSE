@@ -50,6 +50,7 @@ struct FootReport {
     int contactSegments = 0;
     float slideBefore = 0, slideAfter = 0;     // mean horizontal foot speed while planted, m/s
     float penetrationAfter = 0;                // deepest foot point below ground after locking, metres
+    bool lockReverted = false;                 // locking would have increased slide; the unlocked frames were kept
 };
 
 namespace foot_detail {
@@ -357,8 +358,15 @@ inline FootReport processFeet(CaptureTrack& t, const FootSettings& s = {}) {
         r.contacts = detectContacts(t, s.contacts);
     }
     r.slideBefore = footSlide(t, r.contacts);
-    if (s.lock) lockFeet(t, r.contacts, s.contacts);
-    r.slideAfter = footSlide(t, r.contacts);
+    r.slideAfter = r.slideBefore;
+    if (s.lock) {
+        // Lock, but never make the track slide more than before (a hip-centred root already plants the feet; knee
+        // reach limits can then pull a locked foot): keep the unlocked frames in that case.
+        std::vector<CaptureFrame> unlocked = t.frames;
+        lockFeet(t, r.contacts, s.contacts);
+        r.slideAfter = footSlide(t, r.contacts);
+        if (r.slideAfter > r.slideBefore + 1e-4f) { t.frames = std::move(unlocked); r.slideAfter = r.slideBefore; r.lockReverted = true; }
+    }
     for (int side = 0; side < 2; ++side) {
         const auto& v = r.contacts.side(side);
         for (size_t i = 0; i < v.size(); ++i) if (v[i] && (i == 0 || !v[i - 1])) ++r.contactSegments;

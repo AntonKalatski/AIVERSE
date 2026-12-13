@@ -25,8 +25,8 @@ test('image captures map back onto the picture (Y up -> rows down); world fits t
   assert.deepEqual(map(0, 480), [0, 0]);
   assert.deepEqual(map(640, 0), [320, 240]);
   const frames = [frame(0), frame(0.1, 1.2)];
-  const world = projector({ space: 'world' }, frames, 200, 200);
   for (const f of frames) for (let j = 0; j < 26; ++j) {
+    const world = projector({ space: 'world' }, frames, 200, 200, f);
     const [x, y] = world(f.p[j * 3], f.p[j * 3 + 1]);
     assert.ok(x >= 0 && x <= 200 && y >= 0 && y <= 200);
   }
@@ -56,4 +56,12 @@ test('video mocap panel is hidden until the host reports its operations', () => 
   setPanelAvailable('video_mocap', true);
   assert.ok(availableStudioPanels().includes('video_mocap'));
   setPanelAvailable('video_mocap', false);
+});
+
+test('world view follows a subject that crosses several metres', () => {
+  const walker = x0 => ({ t: 0, p: Array.from({ length: 78 }, (_, i) => (i % 3 === 0 ? x0 + (i % 2) * 0.3 : i % 3 === 1 ? (i / 78) * 1.7 : 0)), c: Array(26).fill(1) });
+  const frames = [walker(0), walker(8)];
+  const far = projector({ space: 'world' }, frames, 200, 200, frames[1]);
+  const [x] = far(8.15, 0.85);
+  assert.ok(Math.abs(x - 100) < 20, 'the current frame stays centred: ' + x);
 });

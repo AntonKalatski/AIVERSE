@@ -27,23 +27,30 @@ export const frameAt = (time: number, fps: number, frames: number) => Math.max(0
 /** Joint j of a frame as [x, y, z]. */
 export const joint = (f: CaptureFrameData, j: number): [number, number, number] => [f.p[j * 3], f.p[j * 3 + 1], f.p[j * 3 + 2]];
 
-/** Projection of capture joints into an overlay of size w x h. Image captures (Y up, pixels) map back onto the picture;
- *  world captures use a front view fitted to the frames given. */
-export function projector(summary: Pick<CaptureSummary, 'space' | 'image'>, frames: CaptureFrameData[], w: number, h: number): (x: number, y: number) => Point2 {
+/** Projection of capture joints into an overlay of size w x h. Image captures (Y up, pixels) map back onto the picture.
+ *  World captures use a front view that follows the subject: the scale fits the largest body extent over all frames,
+ *  the view is centred on the given frame (so a walker crossing several metres stays in view). */
+export function projector(summary: Pick<CaptureSummary, 'space' | 'image'>, frames: CaptureFrameData[], w: number, h: number,
+  current?: CaptureFrameData): (x: number, y: number) => Point2 {
   if (summary.space === 'image' && summary.image) {
     const [iw, ih] = summary.image;
     const k = Math.min(w / iw, h / ih), ox = (w - iw * k) / 2, oy = (h - ih * k) / 2;
     return (x, y) => [ox + x * k, oy + (ih - y) * k];
   }
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const f of frames) for (let j = 0; j < f.c.length; ++j) {
-    if (f.c[j] <= 0) continue;
-    const x = f.p[j * 3], y = f.p[j * 3 + 1];
-    minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-  }
-  if (!Number.isFinite(minX)) { minX = -1; maxX = 1; minY = 0; maxY = 2; }
-  const pad = 0.1, sx = Math.max(maxX - minX, 0.5) + pad * 2, sy = Math.max(maxY - minY, 0.5) + pad * 2;
-  const k = Math.min(w / sx, h / sy), cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const extent = (f: CaptureFrameData) => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let j = 0; j < f.c.length; ++j) {
+      if (f.c[j] <= 0) continue;
+      const x = f.p[j * 3], y = f.p[j * 3 + 1];
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
+  };
+  let spanX = 0.5, spanY = 0.5;
+  for (const f of frames) { const e = extent(f); if (e) { spanX = Math.max(spanX, e.maxX - e.minX); spanY = Math.max(spanY, e.maxY - e.minY); } }
+  const pad = 0.15, k = Math.min(w / (spanX + pad * 2), h / (spanY + pad * 2));
+  const e = (current && extent(current)) ?? { minX: -0.5, maxX: 0.5, minY: 0, maxY: 1.8 };
+  const cx = (e.minX + e.maxX) / 2, cy = (e.minY + e.maxY) / 2;
   return (x, y) => [w / 2 + (x - cx) * k, h / 2 - (y - cy) * k];
 }
 
@@ -63,8 +70,8 @@ export function runs(bits: string, fps: number, label: string): LaneItem[] {
 export function captureLanes(frames: CaptureFrameData[], fps: number, contacts?: Contacts): Lane[] {
   const lanes: Lane[] = [];
   if (contacts) {
-    lanes.push({ id: 'contact:left', kind: 'clip', label: 'Left foot planted', items: runs(contacts.left, fps, 'planted') });
-    lanes.push({ id: 'contact:right', kind: 'clip', label: 'Right foot planted', items: runs(contacts.right, fps, 'planted') });
+    lanes.push({ id: 'contact:left', kind: 'clip', label: 'Left foot planted', items: runs(contacts.left, fps, '') });
+    lanes.push({ id: 'contact:right', kind: 'clip', label: 'Right foot planted', items: runs(contacts.right, fps, '') });
   }
   const missing = frames.map(f => f.c.every(c => c <= 0) ? '1' : '0').join('');
   const weak = frames.map(f => { const n = f.c.filter(c => c > 0).length; return n > 0 && n < f.c.length * 0.6 ? '1' : '0'; }).join('');

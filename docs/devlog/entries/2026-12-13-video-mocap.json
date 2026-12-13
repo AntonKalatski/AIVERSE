@@ -1,0 +1,51 @@
+{
+  "id": "2026-12-13-video-mocap",
+  "date": "2026-12-13",
+  "system": "motionweave",
+  "title": "Мокап по обычному видео: от ролика с телефона до анимации на скелете проекта",
+  "summary": "Движок превращает обычный ролик с человеком в анимацию без костюма: суставы по кадрам, сглаживание, стопы без скольжения и перенос на любой гуманоидный скелет. В Studio появилось окно Video mocap со скелетом поверх видео и контактами стоп.",
+  "body": [
+    "Путь от видео до клипа: ключевые точки тела по кадрам (готовый JSON, внешний распознаватель вроде MediaPipe или нейросеть на устройстве через SYNAPSE), чистка выбросов и сглаживание, подъём двумерных точек в 3D по лучам камеры с масштабом по торсу, поиск контактов стоп с землёй и фиксация стоп, затем решатель поз переводит суставы в повороты костей выбранной модели и записывает клип. Пальцы и лицо идут отдельными дорожками.",
+    "Окно Video mocap в Studio (рабочее пространство Animation) открывает видео проекта, показывает скелет поверх кадра, раскрашивает суставы по надёжности, рисует дорожки контактов левой и правой стопы и вид из камеры в метрах, который следует за человеком. Оттуда же запускаются распознавание, обработка и перенос на модель. Агенту то же доступно через MCP: mocap_estimators, mocap_list, mocap_import, mocap_estimate, mocap_get, mocap_process, mocap_solve, mocap_frame, mocap_estimate_picture.",
+    "Проверка на двух свободных роликах Mixkit: мужчина идёт боком к камере, женщина идёт на камеру вполоборота. Человек найден на всех 356 и 386 кадрах; у второго ролика скольжение стоп упало с 0,24 до 0 м/с после фиксации. Если фиксация стоп ухудшает результат (например, камера едет за человеком), движок её откатывает и сообщает об этом.",
+    "Видео: Mixkit, «Young man walking listening to music from his headphones» (https://mixkit.co/free-stock-video/young-man-walking-listening-to-music-from-his-headphones-4855/) и «Young woman walking slowly through nature» (https://mixkit.co/free-stock-video/young-woman-walking-slowly-through-nature-32743/), лицензия Mixkit Stock Video Free License."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64: тесты захвата, форматов, чистки, решателя поз, подъёма в 3D, лица и пальцев, оценщиков, MCP-операций со включённым и выключенным флагом; GPU-двойники на Vulkan (lavapipe) и GLES сверены с CPU по допуску; MediaPipe на двух роликах Mixkit; окно Video mocap снято в веб-оболочке Studio на настоящих ответах движка; tsc и тесты веб-Studio.",
+  "limits": "Возможность скрыта флагом AIVERSE_VIDEO_MOCAP до релиза 4.2.0. Mac, Metal, Android, iOS и нативная Studio ещё не проверены. Нейросеть RTMPose на устройстве не запускалась на настоящих весах; в проверке ключевые точки дал MediaPipe. Веб-камера в реальном времени придёт вместе с захватом камеры в REEL. Если камера сильно едет за человеком, корень и контакты стоп получаются хуже.",
+  "branch": "claude/project-thread-3361bp",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-video-mocap/man-overlay.jpg",
+      "caption": "Скелет поверх кадра: мужчина идёт боком к камере, суставы раскрашены по надёжности",
+      "captionEn": "The skeleton over the frame: a man walking side-on, joints coloured by confidence"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-video-mocap/woman-overlay.jpg",
+      "caption": "Женщина идёт вполоборота: поверх видео видны найденные суставы и дорожки контактов стоп",
+      "captionEn": "A woman walking three-quarter on: detected joints over the video and foot contact lanes"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-video-mocap/world-contacts.jpg",
+      "caption": "Вид из камеры в метрах и чередование опорной стопы",
+      "captionEn": "Camera view in metres and alternating planted feet"
+    }
+  ],
+  "links": [
+    {
+      "title": "Мокап по видео (MIMIC)",
+      "href": "docs/video-mocap.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "Motion capture from ordinary video: from a phone clip to animation on the project skeleton",
+  "summaryEn": "The engine turns an ordinary clip of a person into animation with no suit: joints per frame, smoothing, feet without sliding and retargeting to any humanoid skeleton. Studio has a new Video mocap window with the skeleton over the video and foot contacts.",
+  "bodyEn": [
+    "From video to clip: body keypoints per frame (ready JSON, an external estimator such as MediaPipe, or an on-device network through SYNAPSE), outlier cleanup and smoothing, lifting 2D points into 3D along camera rays with torso-referenced scale, foot contact detection and foot locking, then the pose solver turns joints into bone rotations of the chosen model and writes a clip. Fingers and face go into separate tracks.",
+    "The Video mocap window in Studio (Animation workspace) opens a project video, draws the skeleton over the frame, colours joints by confidence, shows left and right foot contact lanes and a camera view in metres that follows the person. Estimation, processing and retargeting start from there too. Agents get the same through MCP: mocap_estimators, mocap_list, mocap_import, mocap_estimate, mocap_get, mocap_process, mocap_solve, mocap_frame, mocap_estimate_picture.",
+    "Checked on two free Mixkit clips: a man walking side-on and a woman walking three-quarter towards the camera. The person was found on all 356 and 386 frames; on the second clip foot slide dropped from 0.24 to 0 m/s after locking. When foot locking makes things worse (for example, the camera follows the person), the engine reverts it and says so.",
+    "Footage: Mixkit, \"Young man walking listening to music from his headphones\" (https://mixkit.co/free-stock-video/young-man-walking-listening-to-music-from-his-headphones-4855/) and \"Young woman walking slowly through nature\" (https://mixkit.co/free-stock-video/young-woman-walking-slowly-through-nature-32743/), Mixkit Stock Video Free License."
+  ],
+  "verifiedEn": "Linux x64: tests for capture, formats, cleanup, the pose solver, 3D lifting, face and fingers, estimators, MCP operations with the flag on and off; GPU twins on Vulkan (lavapipe) and GLES checked against the CPU by tolerance; MediaPipe on two Mixkit clips; the Video mocap window captured in the web Studio shell on real engine replies; tsc and web Studio tests.",
+  "limitsEn": "The feature is behind the AIVERSE_VIDEO_MOCAP flag until release 4.2.0. Mac, Metal, Android, iOS and native Studio are not checked yet. The on-device RTMPose network has not run with real weights; MediaPipe supplied the keypoints for the check. Live webcam capture comes with camera capture in REEL. When the camera follows the person a lot, the root and foot contacts are less accurate."
+}

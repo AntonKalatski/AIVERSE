@@ -19,6 +19,7 @@
     "apps/studio-web/tests/nested-dock.mjs",
     "apps/studio-web/tests/videoMocap.test.mjs",
     "docs/agent-handoffs/video-mocap-c1.md",
+    "docs/agent-handoffs/video-mocap-c10.md",
     "docs/agent-handoffs/video-mocap-c2.md",
     "docs/agent-handoffs/video-mocap-c3.md",
     "docs/agent-handoffs/video-mocap-c4.md",
@@ -30,10 +31,15 @@
     "docs/agent-handoffs/video-mocap-initial.md",
     "docs/agents/feature-policy.json",
     "docs/agents/motionweave.md",
+    "docs/devlog/entries/2026-12-13-video-mocap.json",
+    "docs/devlog/media/2026-12-13-video-mocap/man-overlay.jpg",
+    "docs/devlog/media/2026-12-13-video-mocap/woman-overlay.jpg",
+    "docs/devlog/media/2026-12-13-video-mocap/world-contacts.jpg",
     "docs/devlog/systems.json",
     "docs/evidence/video-mocap-c9/panel-video-overlay.jpg",
     "docs/evidence/video-mocap-c9/panel-world-solve.jpg",
     "docs/features/video-mocap.json",
+    "docs/video-mocap.md",
     "engine/animation/capture/CaptureSkeleton.h",
     "engine/animation/capture/CaptureVideo.h",
     "engine/animation/capture/FaceCapture.h",
@@ -159,28 +165,33 @@
     },
     "tests": {
       "status": "pass",
-      "note": "animation_video_mocap_core (C1: mapping exact, cleanup RMS 0.0236->0.0138 m, jitter /5, gaps, outliers, bone lengths, 4 JSON formats) and animation_video_mocap_solve (C2: procedural Walk/TurnLeft solved back on the source rig within 1 cm, on a 1.2x T-pose rig with random bone axes limb directions within 0.04 deg and knee planes within 0.04 deg; noisy end to end mean hand/foot error 1.8 cm; sparse COCO-like input; error paths). Plus layers, numeric-mode, genre guards. C3 animation_video_mocap_feet: tilted camera ground normal within 1.22 deg, contacts agree 98.4 % with the clean clip, slide 0.217 -> 0.000 m/s, no penetration, bone lengths kept; hip-centred track root distance 3.578 m vs 3.600 m, direction error 0.44 deg. C4 animation_video_mocap_lift: pinhole camera, perspective lifting: side view 1.8 cm MPJPE, angled 3.6 cm with exact lengths; template lengths 8.2 cm clean, 12.0 cm with 1.5 px noise; root from scale within 0.2-11.8 % of distance; lifted track yields planted feet. C5 animation_video_mocap_face: 68-point fallback mean abs error blink 0.016-0.021, jaw 0.005, smile 0.002, brow 0.010 under roll/scale/translation, blink peak kept, wink on one eye, MediaPipe blendshape and native JSON; animation_video_mocap_fingers: finger bone directions within 0.04 deg over 6 hand poses, partial hands skipped, names recognised. C6/C7: GPU twins on Vulkan lavapipe and GLES Mesa within stated tolerances; estimator test animation_video_mocap_estimate (synthetic ONNX, MJPEG video end to end). Metal not run here. C8 animation_video_mocap_ops (flag ON): import -> clean (jitter 0.0158 -> 0.0048) -> feet (slide 0.437 -> 0.003 m/s) -> lift (depth 3.61 vs 3.67 m) -> solve into the model via modeling_edit and into a Motion Director sequence, error paths; animation_video_mocap_flag_off: no mocap_* tools with the flag OFF.",
+      "note": "animation_video_mocap_core (C1: mapping exact, cleanup RMS 0.0236->0.0138 m, jitter /5, gaps, outliers, bone lengths, 4 JSON formats) and animation_video_mocap_solve (C2: procedural Walk/TurnLeft solved back on the source rig within 1 cm, on a 1.2x T-pose rig with random bone axes limb directions within 0.04 deg and knee planes within 0.04 deg; noisy end to end mean hand/foot error 1.8 cm; sparse COCO-like input; error paths). Plus layers, numeric-mode, genre guards. C3 animation_video_mocap_feet: tilted camera ground normal within 1.22 deg, contacts agree 98.4 % with the clean clip, slide 0.217 -> 0.000 m/s, no penetration, bone lengths kept; hip-centred track root distance 3.578 m vs 3.600 m, direction error 0.44 deg. C4 animation_video_mocap_lift: pinhole camera, perspective lifting: side view 1.8 cm MPJPE, angled 3.6 cm with exact lengths; template lengths 8.2 cm clean, 12.0 cm with 1.5 px noise; root from scale within 0.2-11.8 % of distance; lifted track yields planted feet. C5 animation_video_mocap_face: 68-point fallback mean abs error blink 0.016-0.021, jaw 0.005, smile 0.002, brow 0.010 under roll/scale/translation, blink peak kept, wink on one eye, MediaPipe blendshape and native JSON; animation_video_mocap_fingers: finger bone directions within 0.04 deg over 6 hand poses, partial hands skipped, names recognised. C6/C7: GPU twins on Vulkan lavapipe and GLES Mesa within stated tolerances; estimator test animation_video_mocap_estimate (synthetic ONNX, MJPEG video end to end). Metal not run here. C8 animation_video_mocap_ops (flag ON): import -> clean (jitter 0.0158 -> 0.0048) -> feet (slide 0.437 -> 0.003 m/s) -> lift (depth 3.61 vs 3.67 m) -> solve into the model via modeling_edit and into a Motion Director sequence, error paths; animation_video_mocap_flag_off: no mocap_* tools with the flag OFF. C10: real footage (two Mixkit clips, MediaPipe 356/356 and 386/386 frames); foot lock reverted when it raises slide; lifted tracks not hip-centred; panel world view follows the subject (node test).",
       "evidence": [
         "docs/evidence/video-mocap-c8-merged-linux.json",
-        "docs/evidence/video-mocap-c8-flag-off-linux.json"
+        "docs/evidence/video-mocap-c8-flag-off-linux.json",
+        "docs/evidence/video-mocap-c10-merged-linux.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Stage handoffs docs/agent-handoffs/video-mocap-initial.md, video-mocap-c1.md ... video-mocap-c8.md with SHAs, evidence and next step.",
+      "note": "Stage handoffs docs/agent-handoffs/video-mocap-initial.md, video-mocap-c1.md ... video-mocap-c10.md with SHAs, evidence and next step.",
       "evidence": [
-        "docs/evidence/video-mocap-c8-merged-linux.json"
+        "docs/evidence/video-mocap-c10-merged-linux.json"
       ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "User guide docs/video-mocap.md (pipeline, Studio window, MCP operations, MediaPipe sidecar, footage advice, limits); area section in docs/agents/motionweave.md; skill section in aiverse-motionweave.",
+      "evidence": [
+        "docs/evidence/video-mocap-c10-merged-linux.json"
+      ]
     },
     "publishing": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Devlog entry docs/devlog/entries/2026-12-13-video-mocap.json with three Studio panel frames on real Mixkit footage (licence credited), feed regenerated, site check 0 errors. Roadmap item stays in-progress until the flag goes ON in 4.2.0.",
+      "evidence": [
+        "docs/evidence/video-mocap-c10-merged-linux.json"
+      ]
     }
   },
   "integrations": {

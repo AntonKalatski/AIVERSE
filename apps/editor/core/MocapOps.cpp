@@ -431,7 +431,8 @@ void registerMocapOps(Workspace& ws) {
             Json r = summary(name, c);
             if (p.getBool("contacts") && c.track.space == cap::CaptureSpace::World && !c.track.frames.empty()) {
                 // Planted flags per frame as "0"/"1" strings (compact for the Studio contacts lane).
-                const bool hip = c.meta.getStr("detected") == "mediapipe" || c.meta.getStr("detected") == "landmarks";
+                const bool hip = (c.meta.getStr("detected") == "mediapipe" || c.meta.getStr("detected") == "landmarks") &&
+                                 c.meta["steps"].dump(-1).find("lift") == std::string::npos;
                 const bool processed = c.meta["steps"].isArray() && c.meta["steps"].dump(-1).find("feet") != std::string::npos;
                 const auto fc = hip && !processed ? cap::detectContactsHipCentred(c.track) : cap::detectContacts(c.track);
                 Json o = Json::object();
@@ -523,8 +524,10 @@ void registerMocapOps(Workspace& ws) {
             if (!p.getBool("skipFeet") && c.track.space == cap::CaptureSpace::World) {
                 cap::FootSettings fs2;
                 const Json& o = p["feet"];
-                fs2.hipCentred = o.isObject() ? o.getBool("hipCentred", c.meta.getStr("detected") == "mediapipe" || c.meta.getStr("detected") == "landmarks")
-                                              : (c.meta.getStr("detected") == "mediapipe" || c.meta.getStr("detected") == "landmarks");
+                // World landmarks from MediaPipe-style files are hip-centred; a track lifted from 2D carries its own root.
+                const bool lifted = c.meta["steps"].isArray() && c.meta["steps"].dump(-1).find("lift") != std::string::npos;
+                const bool hipDefault = !lifted && (c.meta.getStr("detected") == "mediapipe" || c.meta.getStr("detected") == "landmarks");
+                fs2.hipCentred = o.isObject() ? o.getBool("hipCentred", hipDefault) : hipDefault;
                 if (o.isObject()) {
                     fs2.lock = o.getBool("lock", true);
                     fs2.alignGround = o.getBool("alignGround", true);
@@ -539,6 +542,7 @@ void registerMocapOps(Workspace& ws) {
                 o2.set("slideBefore", num(rep.slideBefore));
                 o2.set("slideAfter", num(rep.slideAfter));
                 o2.set("penetration", num(rep.penetrationAfter));
+                o2.set("lockKept", Json::fromBool(fs2.lock && !rep.lockReverted));
                 r.set("feet", o2);
                 appendStep(c, fs2.hipCentred ? "feet(hip-centred)" : "feet");
             }
