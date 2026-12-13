@@ -144,6 +144,7 @@ struct Options {
     unsigned jobs = std::max(2u, std::thread::hardware_concurrency());
     bool jobsGiven = false;        // --jobs on the command line: used as is, also for Android and the MSVC compiler cap
     bool installMissing = false;   // --install-missing: install what the target needs, then build
+    bool install = false;          // --install (Android): adb install -r + start; with --markup it also pairs (no code to type)
     bool precompileMetal = false;  // --precompile-metal: macOS ships offline .metallib + pipeline archive
     bool portablePaths = false;    // --portable-paths (or AIVERSE_PORTABLE_PATHS=ON): no build-machine paths in binaries
     bool protect = false;          // --protect: protected build (game.json "protection" also turns it on)
@@ -1495,9 +1496,33 @@ void buildAndroid(const Game& g, Options& o) {
     if (fs::exists(apk)) {
         copyFile(apk, out / (g.exe + "-" + variant + ".apk"));
         info("APK: " + (out / (g.exe + "-" + variant + ".apk")).string());
-        info("Установка: adb install -r " + quote(out / (g.exe + "-" + variant + ".apk")));
-        if (o.markup)   // MARKUP pairs with the bridge by itself: a single-use code goes into the app's private files
-            info("MARKUP без ввода кода: python3 tools/agent_bridge/run_bridge.py pair --android " + g.id + " --launch");
+        const fs::path built = out / (g.exe + "-" + variant + ".apk");
+        fs::path adb = sdk / "platform-tools" / "adb";
+#if defined(_WIN32)
+        adb += ".exe";
+#endif
+        if (!fs::exists(adb)) adb = "adb";
+        if (o.install) {
+            step("Android: установка на подключённый телефон");
+            mustRun(quote(adb) + " install -r " + quote(built));
+            if (o.markup) {
+                // MARKUP pairs by itself (docs/agent-bridge.md "Pairing without typing a code"): a single-use
+                // code goes into the app's private files through adb run-as, then the app starts.
+#if defined(_WIN32)
+                const char* py = std::getenv("AIVERSE_PYTHON") ? std::getenv("AIVERSE_PYTHON") : "python";
+#else
+                const char* py = std::getenv("AIVERSE_PYTHON") ? std::getenv("AIVERSE_PYTHON") : "python3";
+#endif
+                std::string cmd = quote(py) + " " + quote(o.engine / "tools" / "agent_bridge" / "run_bridge.py");
+                if (!o.bridgeHome.empty()) cmd += " --home " + quote(o.bridgeHome);
+                cmd += " pair --android " + g.id + " --launch";
+                if (run(cmd) != 0) info("MARKUP: код сопряжения не передан (мост запущен? телефон подключён?); введите код вручную в MARKUP → Pair");
+            } else run(quote(adb) + " shell monkey -p " + g.id + " -c android.intent.category.LAUNCHER 1");
+        } else {
+            info("Установка: adb install -r " + quote(built));
+            if (o.markup)   // MARKUP pairs with the bridge by itself: a single-use code goes into the app's private files
+                info("MARKUP без ввода кода: aiversebuild ... --install, или python3 tools/agent_bridge/run_bridge.py pair --android " + g.id + " --launch");
+        }
         reportSize(o, "android", out / (g.exe + "-" + variant + ".apk"));
     }
 }
@@ -1660,6 +1685,7 @@ void usage() {
                  "                [--portable-paths]  (no source/build/home paths in binaries: release packages; env AIVERSE_PORTABLE_PATHS=ON)\n"
                  "                [--estimate]  (content pack + size-report.json per target only, for the editor)\n"
                  "                [--check-engine-modules]  (show selected optional client modules without building)\n"
+                 "                [--install]  (android: adb install -r on the connected phone and start it; with --markup it pairs with the Agent Bridge by itself)\n"
                  "                [--install-missing]  (install missing toolchains into ~/.aiverse/toolchains first)\n"
                  "                [--precompile-metal]  (macOS: offline Metal libraries + pipeline archive; Metal Toolchain, GUI)\n"
                  "       aiversebuild --check-toolchain <target> [--json]\n"
@@ -1739,6 +1765,7 @@ int main(int argc, char** argv) {
         else if (a == "--fill-base") o.fillBase = 1;
         else if (a == "--audio") o.audio = next();
         else if (a == "--install-missing") o.installMissing = true;
+        else if (a == "--install") o.install = true;
         else if (a == "--precompile-metal") o.precompileMetal = true;
         else if (a == "--protect") o.protect = true;
         else if (a == "--portable-paths") o.portablePaths = true;
@@ -1800,6 +1827,7 @@ int main(int argc, char** argv) {
 #else
         else if (const char* u = std::getenv("HOME")) home = fs::path(u) / ".aiverse" / "agent-bridge";
 #endif
+        o.bridgeHome = home;   // --install hands the pairing code over with the same bridge home
         Json prof;
         try { prof = Json::parseFile((home / "build.json").string()); }
         catch (const std::exception&) { die("--markup: no Agent Bridge profile in the bridge home; start the bridge first (tools/agent_bridge/run_bridge.py start --project <game>). A bridge started with run_bridge.py --home DIR: pass --bridge-home DIR or set AIVERSE_BRIDGE_HOME=DIR"); }

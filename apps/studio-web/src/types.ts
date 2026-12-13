@@ -1057,7 +1057,7 @@ export interface StudioParams {
   'studio.openProjectStudio': { project: string };
   'studio.buildNativeProject': { project: string };
   'studio.installBuildTools': { project: string; target: string };
-  'studio.buildStart': { target: string; config: 'Release' | 'Debug'; audio?: string; installMissing?: boolean; estimate?: boolean };
+  'studio.buildStart': { target: string; config: 'Release' | 'Debug'; audio?: string; installMissing?: boolean; estimate?: boolean; markup?: boolean; install?: boolean };
   'studio.buildLog': { from: number; run?: number; project?: string };
   'studio.buildEstimate': { target: string };
   /** Stop the running build with its whole process tree; the log then ends with === CANCELLED ===. */

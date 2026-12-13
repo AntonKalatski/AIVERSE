@@ -3281,7 +3281,19 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
             const int completed = ws_.runCount() + 1;
             ws_.startBuild(target, config, "--estimate " + flags, (builds / ".temp" / "estimate").string());
             estimateRun_=completed;estimateProject_=ws_.project.dir;estimateTarget_=target;estimateManifest_=manifest.dump();
-        } else ws_.startBuild(target, config, flags + (params.getBool("installMissing") ? " --install-missing" : ""));
+        } else {
+            // MARKUP + Agent Bridge (Debug) and "install and run on the connected phone": with both, the
+            // phone pairs with the agent by itself (docs/agent-bridge.md "Pairing without typing a code").
+            if (params.getBool("markup")) {
+                if (config != "Debug") throw std::runtime_error("MARKUP (Send to Agent) builds Debug only");
+                flags += " --markup";
+            }
+            if (params.getBool("install")) {
+                if (target != "android") throw std::runtime_error("Install and run is for the Android target");
+                flags += " --install";
+            }
+            ws_.startBuild(target, config, flags + (params.getBool("installMissing") ? " --install-missing" : ""));
+        }
         Json out = Json::object(); out.set("started", Json::fromBool(true));
         return out;
     }
