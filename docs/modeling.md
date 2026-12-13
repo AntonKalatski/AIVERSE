@@ -126,7 +126,9 @@ A curve is a point list (polyline) or an object with `type`:
 | `circle` | `radius`, `samples` (default 32), `angle` (degrees; below 360 an open arc), `center` |
 | `rect` | `size:[w,h]`, `radius` (rounded corners), `samples` per corner, `center` |
 
-Every type takes `resample: N` (N points evenly spaced by arclength). Profiles are 2D, paths 3D (`circle` and
+Every type takes `resample: N` (N points evenly spaced by arclength) and `offset: d` (stage M10: a parallel curve at
+signed distance d with mitred corners, limit 4×; 2D curves in x/y, 3D curves in x/z with y kept; positive is to the
+right of travel, i.e. outward for a counter-clockwise closed curve). Profiles are 2D, paths 3D (`circle` and
 `rect` paths lie in the XZ plane). A closed profile is made counter-clockwise. At most 4,096 path samples and 512
 profile samples. `modeling_curve {curve, dimensions: 2|3}` returns the sampled points, `closed` and `length`.
 
@@ -302,6 +304,39 @@ inset; a negative distance makes a pocket. Selection extrude, like weld and soli
 - Library API: `previewCamera`, `pickModel`, `pickJson`, `gizmoEdit` (`libraries/modeling/Viewport.cpp`); the Studio
   preview renderer uses the same `previewCamera`. Picking and gizmos are interactive control code (one ray, one node),
   so they have no GPU twin. Test: `aiverse_modeling_viewport_tests`.
+
+## Edges, symmetry and snapping (4.1.0, stage M10)
+
+- `bevelEdges` modifier `{amount, segments, angle, convex, concave, min, max}`: replaces every sharp edge (faces meet at
+  more than `angle` degrees, default 30) of any closed, consistently wound mesh with a strip: `segments: 1` (default) is
+  a flat chamfer, more segments a circular fillet (a rational Bezier arc, exact for equal offsets). `fillet` is the same
+  with 4 segments by default. Faces pull back by `amount` on both sides, corners where three or more sharp edges meet
+  get a patch, convex and concave edges both work (`convex:false` / `concave:false` filter them), `min`/`max` limit the
+  edges by their midpoint. `amount` is clamped to 45% of the narrowest triangle next to a beveled edge. A selected
+  edge whose end meets only unselected edges tapers to zero there. The older `bevel` (convex meshes only) is unchanged.
+- `symmetrize {axis, keep: positive|negative, at}` cuts the mesh at the plane and mirrors the kept half (seam vertices
+  snap to the plane; nearly in-plane seam normals are flattened so smooth surfaces join without a crease).
+  `reflect {axis}` mirrors in place with the winding flipped.
+- `mirrorNode` / MCP `modeling_mirror {name, expectedRevision, node, newId, axis}` / Lua `mirror(id, newId, axis)`:
+  a mirrored copy of a top-level node across its parent's plane (translation and rotation reflected, geometry gets a
+  `reflect` modifier); children are not copied.
+- Instance `pattern {kind: "curve", curve, count, align, up}`: copies at equal arclength along a 3D curve; with
+  `align` (default) a copy's +Z follows the tangent and +Y stays toward `up`.
+- Snapping: `snapPoint(model, point, {targets, radius, grid, node, exclude})` / MCP `modeling_snap` returns the nearest
+  vertex, edge point or face point within `radius` (targets in priority order, default vertex, edge, face, grid) or the
+  point rounded to `grid`. `modeling_gizmo` takes `snap {move: metres, angle: degrees, scale: step}`; the Studio
+  workbench has **Move step** and **Turn step** fields and **Chamfer edges**, **Round edges**, **Symmetrize X** and
+  **Mirrored copy** buttons for the picked node.
+- Placement: `placeOnSurface(document, node, onto, {origin, direction, offset, align, forward, spin})` / MCP
+  `modeling_place` / Lua `place(id, onto, options)` casts a ray from `origin` along `direction` (or takes the nearest
+  surface point) onto node `onto`, puts the node there (+ `offset` along the normal) and, with `align` (default), turns
+  its +Y to the normal and +Z toward `forward`, then `spin` degrees around the normal. Lua `place` builds the document
+  so far (node meshes cached between calls) and returns the new translation.
+- Lua rotation helpers (quaternions `{x, y, z, w}`, degrees): `euler(x, y, z)` (X, then Y, then Z), `axisAngle(axis,
+  deg)`, `qmul(a, b)` (a after b), `lookAt(dir, up?)` (+Z toward dir), `qrotate(q, v)`.
+- GPU twin: exempt (catalog `modeling.edges`): bevel, symmetrize and reflect are topology construction, linear in the
+  input and run once per build; snapping and placement are single interactive queries like picking.
+  Test: `aiverse_modeling_edges_tests` (`modeling_edges`).
 
 ## Models from a description (4.1.0, stage M7)
 
@@ -754,5 +789,5 @@ The engine never depends on it (checked by `tools/layers/check_layers.py`).
 | M7 | Generation from a description: workflow reference in the modeling skill, `modeling_describe` checks, example scripts. |
 | M8 | Collision shapes for Box3D (`modeling_collision`) and pre-fractured pieces with bonds for FRACTURE (`modeling_fracture`). |
 | M9 | Curves: Catmull-Rom, Bezier, circles and rounded rectangles; sweep along a spline with twist, taper and closed paths, loft through sections, partial lathe (`modeling_curve`). |
-
+| M10 | Edges and symmetry: chamfers and round fillets of sharp edges (`bevelEdges`, `fillet`), `symmetrize`, `reflect`, mirrored nodes (`modeling_mirror`); snapping (`modeling_snap`, gizmo snap steps), placement on a surface (`modeling_place`, Lua `place`), curve patterns, curve offset, Lua rotation helpers. |
 | Generators | Buildings, rooms, stairs, fences, trees, bushes and rocks with seeded variants (`modeling_generate`, `modeling_variants`, Lua `generator{}`), element geometry with a GPU twin. |

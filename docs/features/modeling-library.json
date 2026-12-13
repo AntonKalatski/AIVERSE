@@ -119,7 +119,14 @@
     "docs/devlog/media/2026-12-12-modeling-curves/curves.png",
     "apps/modelview/HeadlessModelCapture.cpp",
     "examples/modeling/showcase/airship.lua",
-    "docs/agent-handoffs/modeling-library-m9-followups.md"
+    "docs/agent-handoffs/modeling-library-m9-followups.md",
+    "libraries/modeling/Edges.cpp",
+    "tests/modeling/edges.cpp",
+    "examples/modeling/scripts/desk.lua",
+    "docs/agent-handoffs/modeling-library-m10.md",
+    "docs/devlog/entries/2026-12-13-modeling-edges.json",
+    "docs/devlog/media/2026-12-13-modeling-edges/edges.png",
+    "docs/devlog/media/2026-12-13-modeling-edges/desk.png"
   ],
   "traits": {
     "editable": true,
@@ -260,6 +267,7 @@
     "docs/evidence/modeling-library-m8-92565087.json",
     "docs/evidence/modeling-library-landing-f7c869e4.json",
     "docs/evidence/modeling-library-m9-5b699abc.json",
-    "docs/evidence/modeling-library-m9-followups-4d0d3574.json"
+    "docs/evidence/modeling-library-m9-followups-4d0d3574.json",
+    "docs/evidence/modeling-library-m10-3ee1776b.json"
   ]
 }

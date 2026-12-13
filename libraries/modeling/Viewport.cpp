@@ -111,6 +111,17 @@ float3 toParent(const mat4 &parentInverse, float3 v) {
 
 Json gizmoEdit(const Json &document, const std::string &nodeId, const std::string &mode, float dx, float dy, float yaw,
                float pitch) {
+    return gizmoEdit(document, nodeId, mode, dx, dy, yaw, pitch, Json());
+}
+
+// Snapping (stage M10): move rounds the resulting translation to a grid of snap.move metres, angle rounds each drag
+// turn to snap.angle degrees, scale rounds the resulting scale to steps of snap.scale.
+Json gizmoEdit(const Json &document, const std::string &nodeId, const std::string &mode, float dx, float dy, float yaw,
+               float pitch, const Json &snap) {
+    const float moveStep = number(snap["move"], 0, "snap move"), angleStep = number(snap["angle"], 0, "snap angle"),
+                scaleStep = number(snap["scale"], 0, "snap scale");
+    require(moveStep >= 0 && angleStep >= 0 && scaleStep >= 0, "snap steps must not be negative");
+    auto roundTo = [](float v, float step) { return step > 0 ? std::round(v / step) * step : v; };
     require(std::isfinite(dx) && std::isfinite(dy) && std::fabs(dx) <= 4 && std::fabs(dy) <= 4,
             "gizmo drag must be finite fractions of the view (|d| <= 4)");
     require(mode == "translate" || mode == "rotate" || mode == "scale", "gizmo mode is translate, rotate or scale");
@@ -133,7 +144,9 @@ Json gizmoEdit(const Json &document, const std::string &nodeId, const std::strin
         // A full view width/height of drag moves by the visible extent at the target distance.
         const float extent = 2 * camera.distance * std::tan(camera.fovY * .5f);
         const float3 world = (right * dx - up * dy) * extent;
-        target->set("translation", array3(vec3((*target)["translation"], {}, "translation") + toParent(parentInverse, world)));
+        float3 moved = vec3((*target)["translation"], {}, "translation") + toParent(parentInverse, world);
+        moved = {roundTo(moved.x, moveStep), roundTo(moved.y, moveStep), roundTo(moved.z, moveStep)};
+        target->set("translation", array3(moved));
     } else if (mode == "rotate") {
         // Horizontal drag turns around the view's up axis, vertical drag around its right axis; half a turn per view.
         const float pi = 3.14159265358979f;
@@ -144,15 +157,20 @@ Json gizmoEdit(const Json &document, const std::string &nodeId, const std::strin
                     "gizmo needs a plain numeric rotation (bound to a parameter?)");
             q = {float(r[0].toDouble()), float(r[1].toDouble()), float(r[2].toDouble()), float(r[3].toDouble())};
         }
-        const quat turn = quat::axisAngle(render::normalize(toParent(parentInverse, up)), dx * pi) *
-                          quat::axisAngle(render::normalize(toParent(parentInverse, right)), dy * pi);
+        const float step = angleStep * pi / 180.f;
+        const quat turn = quat::axisAngle(render::normalize(toParent(parentInverse, up)), roundTo(dx * pi, step)) *
+                          quat::axisAngle(render::normalize(toParent(parentInverse, right)), roundTo(dy * pi, step));
         q = render::qnormalize(turn * q);
         auto a = Json::array();
         for (float c : {q.x, q.y, q.z, q.w}) a.push(Json::number(double(c), 6));
         target->set("rotation", a);
     } else {
         const float factor = std::exp(-dy * 2.f); // drag up grows
-        target->set("scale", array3(vec3((*target)["scale"], {1, 1, 1}, "scale") * factor));
+        float3 scaled = vec3((*target)["scale"], {1, 1, 1}, "scale") * factor;
+        if (scaleStep > 0)
+            scaled = {std::max(scaleStep, roundTo(scaled.x, scaleStep)), std::max(scaleStep, roundTo(scaled.y, scaleStep)),
+                      std::max(scaleStep, roundTo(scaled.z, scaleStep))};
+        target->set("scale", array3(scaled));
     }
     return doc;
 }

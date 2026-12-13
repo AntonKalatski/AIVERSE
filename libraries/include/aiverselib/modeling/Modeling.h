@@ -102,6 +102,25 @@ Json textureBakeCatalog();
 Json destructionAsset(const Json &fractured, const std::string &node, const Json &options = Json());
 Json gizmoEdit(const Json &document, const std::string &node, const std::string &mode, float dx, float dy, float yaw,
                float pitch);
+// Stage M10: gizmo with snapping {"move": metres, "angle": degrees, "scale": step} (0 or missing = free).
+Json gizmoEdit(const Json &document, const std::string &node, const std::string &mode, float dx, float dy, float yaw,
+               float pitch, const Json &snap);
+// Stage M10 (Edges.cpp). Modifiers: bevelEdges {amount, segments, angle, convex, concave, min, max} chamfers (segments
+// 1) or rounds sharp edges of any manifold mesh; symmetrize {axis, keep, at} cuts at a plane and mirrors the kept
+// half; reflect {axis} mirrors in place.
+void bevelEdges(Mesh &mesh, const Json &operation);
+void symmetrize(Mesh &mesh, const Json &operation);
+void reflect(Mesh &mesh, const Json &operation);
+// Snap a world point to the built model: options {targets: [vertex, edge, face, grid] in priority order, radius,
+// grid, node (only), exclude}. Returns {kind, position, normal?, node?, distance}.
+Json snapPoint(const Model &model, render::float3 point, const Json &options = Json());
+// Place a node on another node's surface: options {origin, direction (ray; default nearest point), offset, align
+// (default true: local +Y along the normal), forward, spin (degrees)}. Returns the edited document.
+Json placeOnSurface(const Json &document, const std::string &node, const std::string &onto, const Json &options,
+                    GeometryCache *cache = nullptr);
+// Mirror a top-level node into a new node across a parent-space plane (axis x/y/z through the parent origin).
+Json mirrorNode(const Json &document, const std::string &node, const std::string &newId, const std::string &axis);
+render::quat basisRotation(render::float3 up, render::float3 forward);
 std::string exportGlb(const Model &model);
 Pose samplePose(const Model &model, const Json &request);
 std::string exportGlb(const Model &model, const Json& assetExtras);

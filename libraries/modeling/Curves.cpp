@@ -377,6 +377,38 @@ CurveSamples sampleCurve(const Json &spec, int dims, bool closedDefault) {
     if (out.closed && clean.size() > 1 && length(clean.front() - clean.back()) <= 1e-6f) clean.pop_back();
     out.points = std::move(clean);
     require(out.points.size() >= 2 && out.points.size() <= kMaxPathSamples, "curve needs 2..4096 samples");
+    // offset (stage M10): parallel curve at a signed distance, mitred joins (limit 4x). 2D curves in (x, y), 3D curves
+    // in (x, z) with y kept; positive is to the right of travel, i.e. outward for counter-clockwise closed curves.
+    if (spec.isObject() && spec.has("offset")) {
+        const float d = number(spec["offset"], 0, "curve offset");
+        require(std::abs(d) <= 1000, "curve offset must be within +/-1000");
+        auto ab = [&](float3 p) { return dims == 2 ? float2{p.x, p.y} : float2{p.x, p.z}; };
+        const size_t n = out.points.size();
+        auto rightOf = [&](size_t i, size_t j) {
+            const float2 a = ab(out.points[i]), b = ab(out.points[j]);
+            const float dx = b.x - a.x, dy = b.y - a.y, l = std::sqrt(dx * dx + dy * dy);
+            return l > 1e-12f ? float2{dy / l, -dx / l} : float2{0, 0};
+        };
+        std::vector<float3> moved(n);
+        for (size_t i = 0; i < n; ++i) {
+            const bool first = i == 0 && !out.closed, last = i + 1 == n && !out.closed;
+            const float2 n1 = first ? rightOf(0, 1) : rightOf((i + n - 1) % n, i);
+            const float2 n2 = last ? rightOf(n - 2, n - 1) : rightOf(i, (i + 1) % n);
+            float2 m{n1.x + n2.x, n1.y + n2.y};
+            const float ml = std::sqrt(m.x * m.x + m.y * m.y);
+            float k = d;
+            if (ml > 1e-6f) {
+                m = {m.x / ml, m.y / ml};
+                const float c = m.x * n1.x + m.y * n1.y;
+                k = d / std::max(c, .25f);
+            } else {
+                m = n1;
+            }
+            const float3 p = out.points[i];
+            moved[i] = dims == 2 ? float3{p.x + m.x * k, p.y + m.y * k, p.z} : float3{p.x + m.x * k, p.y, p.z + m.y * k};
+        }
+        out.points = std::move(moved);
+    }
     out.length.assign(1, 0.f);
     const size_t edges = out.closed ? out.points.size() : out.points.size() - 1;
     for (size_t i = 0; i < edges; ++i)

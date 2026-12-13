@@ -591,10 +591,51 @@ void registerModelingOps(Workspace &ws) {
                 r.set("revision", revisionValue);
             return r;
         });
+    // Stage M10: snapping, placement on a surface and mirrored node copies.
+    add("modeling_snap",
+        "Snap a world point to the built model (name or document): targets [vertex, edge, face, grid] in priority "
+        "order, radius, grid step, node (only this node), exclude; returns kind, position, normal, node, distance.",
+        [&ws, service](const Json &p) {
+            Json doc = p["document"];
+            Json revisionValue;
+            if (!doc.isObject()) {
+                auto state = read(path(ws, p.getStr("name")));
+                doc = state["document"];
+                revisionValue = state["revision"];
+            }
+            auto built = modeling::build(doc, nullptr, &service->cache);
+            auto r = modeling::snapPoint(*built.model, modeling::vector3(p["point"], {}, "point"), p);
+            if (!revisionValue.isNull())
+                r.set("revision", revisionValue);
+            return r;
+        });
+    add("modeling_place",
+        "Place a node on another node's surface (onto): ray from origin along direction, or the nearest surface point "
+        "to origin; offset along the normal, align (+Y to the normal, default true), forward, spin degrees. Saves the "
+        "next revision; requires expectedRevision.",
+        [&ws, service](const Json &p) {
+            auto file = path(ws, p.getStr("name"));
+            Lock lock(file);
+            auto state = read(file);
+            revision(state, p);
+            auto doc = modeling::placeOnSurface(state["document"], p.getStr("node"), p.getStr("onto"), p, &service->cache);
+            return commit(file, state, doc);
+        });
+    add("modeling_mirror",
+        "Add a mirrored copy of a top-level node (newId) across its parent's plane axis (x, y or z through the parent "
+        "origin); requires expectedRevision.",
+        [&ws](const Json &p) {
+            auto file = path(ws, p.getStr("name"));
+            Lock lock(file);
+            auto state = read(file);
+            revision(state, p);
+            auto doc = modeling::mirrorNode(state["document"], p.getStr("node"), p.getStr("newId"), p.getStr("axis", "x"));
+            return commit(file, state, doc);
+        });
     // Stage M9: sample a curve description (what sweep / loft / lathe will use), for previews and checks.
     add("modeling_curve",
         "Sample a curve (point list or {type: polyline|catmullRom|bezier|circle|rect, points, closed, samples, round, "
-        "radius, size, angle, center, resample}) in 2 or 3 dimensions; returns points, closed, length and count.",
+        "radius, size, angle, center, resample, offset}) in 2 or 3 dimensions; returns points, closed, length and count.",
         [](const Json &p) {
             const auto dims = p.getInt("dimensions", 3);
             if (dims != 2 && dims != 3)
@@ -773,7 +814,8 @@ void registerModelingOps(Workspace &ws) {
         });
     add("modeling_gizmo",
         "Move, rotate or scale one document node by a drag dx,dy (fractions of the preview view, yaw/pitch as in "
-        "modeling_preview) and save the next revision; requires expectedRevision.",
+        "modeling_preview) and save the next revision; optional snap {move metres, angle degrees, scale step}; "
+        "requires expectedRevision.",
         [&ws](const Json &p) {
             auto file = path(ws, p.getStr("name"));
             Lock lock(file);
@@ -782,7 +824,7 @@ void registerModelingOps(Workspace &ws) {
             auto doc = modeling::gizmoEdit(state["document"], p.getStr("node"), p.getStr("mode", "translate"),
                                            modeling::number(p["dx"], 0, "dx"), modeling::number(p["dy"], 0, "dy"),
                                            modeling::number(p["yaw"], .65f, "yaw"),
-                                           modeling::number(p["pitch"], .4f, "pitch"));
+                                           modeling::number(p["pitch"], .4f, "pitch"), p["snap"]);
             return commit(file, state, doc);
         });
     add("modeling_export",

@@ -49,10 +49,13 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
   const [distance,setDistance]=useState(0.1);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  // Stage M10: gizmo snap steps (0 = free) and edge tools for the picked node.
+  const [snap,setSnap]=useState({move:0,angle:0});
+  const [bevel,setBevel]=useState(0.05);
   const surface=useRef<HTMLDivElement>(null);
   const drag=useRef({dx:0,dy:0});
-  const state=useRef({name,revision,view,tool,pick});
-  state.current={name,revision,view,tool,pick};
+  const state=useRef({name,revision,view,tool,pick,snap});
+  state.current={name,revision,view,tool,pick,snap};
 
   const load=useCallback(async(model:string)=>{
     if(!model){setDoc(null);setImage('');return;}
@@ -111,7 +114,7 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
           else if(e.kind==='dragEnd'){
             const {dx,dy}=drag.current;drag.current={dx:0,dy:0};
             if(s.tool==='orbit'||!s.pick)setView(v=>({yaw:v.yaw-dx*Math.PI,pitch:Math.min(1.4,Math.max(-.9,v.pitch+dy*Math.PI))}));
-            else void run(()=>op('modeling_gizmo',{name:s.name,expectedRevision:s.revision,node:s.pick!.node,mode:s.tool,dx,dy,yaw:s.view.yaw,pitch:s.view.pitch}));
+            else void run(()=>op('modeling_gizmo',{name:s.name,expectedRevision:s.revision,node:s.pick!.node,mode:s.tool,dx,dy,yaw:s.view.yaw,pitch:s.view.pitch,snap:s.snap}));
           }else if(e.kind==='undo'||e.kind==='redo'){
             void run(()=>op(e.kind==='undo'?'modeling_undo':'modeling_redo',{name:s.name,expectedRevision:s.revision}));
           }else if(e.kind==='delete'&&s.pick){
@@ -134,6 +137,18 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
     const modifiers=Array.isArray(geometry.modifiers)?[...geometry.modifiers]:[];
     modifiers.push({kind:'extrude',select:pick!.select,distance});
     void edit([{op:'put',collection:'nodes',id:String(picked.id),value:{...picked,geometry:{...geometry,modifiers}}}]);
+  };
+  const addModifier=(modifier:Json)=>{
+    if(!picked||!isObject(picked.geometry))return;
+    const geometry={...picked.geometry};
+    const modifiers=Array.isArray(geometry.modifiers)?[...geometry.modifiers]:[];
+    modifiers.push(modifier);
+    void edit([{op:'put',collection:'nodes',id:String(picked.id),value:{...picked,geometry:{...geometry,modifiers}}}]);
+  };
+  const mirrorPicked=()=>{
+    if(!picked)return;
+    let k=1;while(nodes.some(n=>n.id===`${picked.id}.mirror${k}`))++k;
+    void run(()=>op('modeling_mirror',{name,expectedRevision:revision,node:String(picked.id),newId:`${picked.id}.mirror${k}`,axis:'x'}));
   };
   const addPart=(part:string)=>{
     let k=1;while(nodes.some(n=>n.id===part+k))++k;
@@ -168,6 +183,25 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
         </StudioField>
         <StudioButton size="sm" disabled={busy} onClick={extrude}>Extrude face</StudioButton>
       </div>}
+      <StudioSection title="Snap and edges">
+        <div className="au-row">
+          <StudioField label="Move step (m)" htmlFor="modeling-snap-move">
+            <StudioInput id="modeling-snap-move" type="number" min={0} step={0.05} value={snap.move} onChange={e=>setSnap(v=>({...v,move:Math.max(0,Number(e.target.value)||0)}))}/>
+          </StudioField>
+          <StudioField label="Turn step (°)" htmlFor="modeling-snap-angle">
+            <StudioInput id="modeling-snap-angle" type="number" min={0} step={5} value={snap.angle} onChange={e=>setSnap(v=>({...v,angle:Math.max(0,Number(e.target.value)||0)}))}/>
+          </StudioField>
+        </div>
+        {pick&&picked&&isObject(picked.geometry)?<div className="au-row">
+          <StudioField label="Edge size (m)" htmlFor="modeling-bevel">
+            <StudioInput id="modeling-bevel" type="number" min={0.001} step={0.01} value={bevel} onChange={e=>setBevel(Number(e.target.value))}/>
+          </StudioField>
+          <StudioButton size="sm" disabled={busy} onClick={()=>addModifier({kind:'bevelEdges',amount:bevel})}>Chamfer edges</StudioButton>
+          <StudioButton size="sm" disabled={busy} onClick={()=>addModifier({kind:'fillet',amount:bevel})}>Round edges</StudioButton>
+          <StudioButton size="sm" disabled={busy} onClick={()=>addModifier({kind:'symmetrize',axis:'x'})}>Symmetrize X</StudioButton>
+          <StudioButton size="sm" disabled={busy} onClick={mirrorPicked}>Mirrored copy</StudioButton>
+        </div>:<p className="modeling-workbench__hint">Select a face to chamfer, round, symmetrize or mirror its node.</p>}
+      </StudioSection>
       <StudioSection title="Parameters">
         {parameters.length?parameters.map(([k,v])=><StudioField key={k+revision} label={k} htmlFor={'modeling-param-'+k}>
           <StudioInput id={'modeling-param-'+k} type="number" step={0.01} defaultValue={v} disabled={busy}

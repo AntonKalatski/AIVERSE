@@ -5,6 +5,7 @@
 // parameters, so one slider can drive every copy. Expansion is data rewriting only (no geometry work).
 #include <aiverselib/modeling/Modeling.h>
 #include <aiverselib/modeling/Generators.h>
+#include <algorithm>
 #include <cmath>
 #include <set>
 
@@ -148,7 +149,7 @@ void expandInto(const Json& doc, const Json& node, Json& out, std::set<std::stri
         addPartNodes(doc, part, values, id + ".", id, material, slots, out, stack, depth);
     } else {
         const auto kind = pattern.getStr("kind", "linear");
-        require(kind == "linear" || kind == "radial", "pattern kind must be linear or radial");
+        require(kind == "linear" || kind == "radial" || kind == "curve", "pattern kind must be linear, radial or curve");
         const int count = int(number(pattern["count"], 2, "pattern count"));
         require(count >= 1 && count <= 256 && float(count) == number(pattern["count"], 2, "pattern count"), "pattern count must be an integer in [1,256]");
         const float3 offset = vector3(pattern["offset"], {1, 0, 0}, "pattern offset");
@@ -156,6 +157,25 @@ void expandInto(const Json& doc, const Json& node, Json& out, std::set<std::stri
         require(axis == "x" || axis == "y" || axis == "z", "pattern axis must be x, y or z");
         const float radius = number(pattern["radius"], 0, "pattern radius");
         const float sweep = number(pattern["angle"], 6.2831853f, "pattern angle");
+        // curve (stage M10): copies at equal arclength along a 3D curve (sampleCurve spec); with align (default) the
+        // copy's +Z follows the tangent and +Y stays toward `up`.
+        CurveSamples path;
+        if (kind == "curve") {
+            path = sampleCurve(pattern["curve"], 3);
+            require(path.length.back() > 0, "pattern curve has zero length");
+        }
+        const bool align = pattern["align"].isNull() || pattern["align"].boolean();
+        const float3 upHint = vector3(pattern["up"], {0, 1, 0}, "pattern up");
+        auto along = [&](float s, float3 &pos, float3 &tangent) {
+            const size_t n = path.points.size();
+            size_t i = 0;
+            while (i + 2 < path.length.size() && path.length[i + 1] < s) ++i;
+            const float3 a = path.points[i % n], b = path.points[(i + 1) % n];
+            const float seg = path.length[i + 1] - path.length[i];
+            const float t = seg > 0 ? std::clamp((s - path.length[i]) / seg, 0.f, 1.f) : 0.f;
+            pos = a + (b - a) * t;
+            tangent = render::normalize(b - a);
+        };
         for (int k = 0; k < count; ++k) {
             Json copy = Json::object();
             const std::string cid = id + "." + std::to_string(k);
@@ -164,6 +184,21 @@ void expandInto(const Json& doc, const Json& node, Json& out, std::set<std::stri
             auto t = Json::array();
             if (kind == "linear") {
                 for (float v : {offset.x * k, offset.y * k, offset.z * k}) t.push(Json::number(double(v), 8));
+            } else if (kind == "curve") {
+                const float total = path.length.back();
+                const float sAt = count == 1 ? 0.f : total * float(k) / float(path.closed ? count : count - 1);
+                float3 pos{}, tangent{};
+                along(sAt, pos, tangent);
+                for (float v : {pos.x, pos.y, pos.z}) t.push(Json::number(double(v), 8));
+                if (align) {
+                    // +Z along the tangent, +Y toward up: basisRotation takes (up, forward).
+                    float3 up = upHint - tangent * render::dot(upHint, tangent);
+                    if (render::length(up) < 1e-5f) up = std::fabs(tangent.y) < .9f ? float3{0, 1, 0} : float3{1, 0, 0};
+                    const quat q = basisRotation(render::normalize(up), tangent);
+                    auto r = Json::array();
+                    for (float v : {q.x, q.y, q.z, q.w}) r.push(Json::number(double(v), 8));
+                    copy.set("rotation", r);
+                }
             } else {
                 // Full turns spread evenly; partial sweeps include both ends.
                 const bool full = std::abs(sweep - 6.2831853f) < 1e-4f;

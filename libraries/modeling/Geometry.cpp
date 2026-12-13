@@ -171,6 +171,14 @@ void modifier(Mesh &m, const Json &op) {
     auto kind = op.getStr("kind");
     if (kind == "bevel") {
         bevelConvex(m, number(op["amount"], .05f, "bevel amount"));
+    } else if (kind == "bevelEdges" || kind == "fillet") {
+        Json o = op;
+        if (kind == "fillet" && !o.has("segments")) o.set("segments", Json::number(int64_t(4)));
+        bevelEdges(m, o);
+    } else if (kind == "symmetrize") {
+        symmetrize(m, op);
+    } else if (kind == "reflect") {
+        reflect(m, op);
     } else if (kind == "smoothSubdivision") {
         smoothSubdivision(m, int(op.getInt("levels", 1)));
     } else if (kind == "transform") {

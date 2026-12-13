@@ -1,0 +1,49 @@
+Test project $BUILD_ROOT
+      Start 420: model_inspector
+ 1/22 Test #420: model_inspector ..................   Passed    0.06 sec
+      Start 422: model_inspector_mcp
+ 2/22 Test #422: model_inspector_mcp ..............   Passed    0.20 sec
+      Start 426: modeling_volume_fields
+ 3/22 Test #426: modeling_volume_fields ...........   Passed    7.15 sec
+      Start 427: modeling_mesh_ops
+ 4/22 Test #427: modeling_mesh_ops ................   Passed    0.47 sec
+      Start 428: modeling_parts
+ 5/22 Test #428: modeling_parts ...................   Passed    0.01 sec
+      Start 429: modeling_generators
+ 6/22 Test #429: modeling_generators ..............   Passed    1.13 sec
+      Start 430: modeling_script
+ 7/22 Test #430: modeling_script ..................   Passed    0.47 sec
+      Start 431: modeling_viewport
+ 8/22 Test #431: modeling_viewport ................   Passed    0.00 sec
+      Start 432: modeling_texture_bake
+ 9/22 Test #432: modeling_texture_bake ............   Passed    6.07 sec
+      Start 433: modeling_image_text
+10/22 Test #433: modeling_image_text ..............   Passed    0.03 sec
+      Start 434: modeling_curves
+11/22 Test #434: modeling_curves ..................   Passed    0.02 sec
+      Start 435: modeling_edges
+12/22 Test #435: modeling_edges ...................   Passed    0.01 sec
+      Start 436: modeling_physics
+13/22 Test #436: modeling_physics .................   Passed    0.08 sec
+      Start 437: modeling_examples
+14/22 Test #437: modeling_examples ................   Passed    0.03 sec
+      Start 438: modeling_surface
+15/22 Test #438: modeling_surface .................   Passed    0.05 sec
+      Start 439: modeling_image_text_mcp
+16/22 Test #439: modeling_image_text_mcp ..........   Passed    0.06 sec
+      Start 440: modeling_authoring
+17/22 Test #440: modeling_authoring ...............   Passed    0.19 sec
+      Start 442: modeling_volume_csg
+18/22 Test #442: modeling_volume_csg ..............   Passed    0.21 sec
+      Start 443: modeling_forma
+19/22 Test #443: modeling_forma ...................   Passed    0.13 sec
+      Start 462: surface_proxy
+20/22 Test #462: surface_proxy ....................   Passed    0.06 sec
+      Start 463: modeling_asset_pack
+21/22 Test #463: modeling_asset_pack ..............   Passed    0.29 sec
+      Start 464: modeling_pack_publish
+22/22 Test #464: modeling_pack_publish ............   Passed    1.14 sec
+
+100% tests passed, 0 tests failed out of 22
+
+Total Test time (real) =  17.90 sec
