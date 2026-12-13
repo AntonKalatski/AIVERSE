@@ -1,0 +1,41 @@
+{
+  "id": "2026-12-13-build-site-devlog-paging",
+  "date": "2026-12-13",
+  "system": "build",
+  "title": "Ход разработки на сайте подгружает записи по 20",
+  "summary": "Страница «Ход разработки» больше не грузит все записи сразу: сначала видны 20 последних, остальные подгружаются кнопкой «Показать ещё» или сами, когда долистываешь до конца списка.",
+  "body": [
+    "Записи разложены по файлам по дням: на сайте devlog/<дата>.json для каждого языка, в main docs/devlog/live/entries/<дата>.json. Страница сначала читает лёгкий список всех записей (около 40 КБ вместо 450–670 КБ) и затем только те дни, которые показывает.",
+    "Фильтры по системам и статусу работают по списку, поиск догружает остальные дни, ссылка на конкретную запись открывает столько страниц, сколько нужно, чтобы её показать. Новые записи из main по-прежнему появляются без перепубликации: из main берутся только изменившиеся дни.",
+    "build.py check теперь отклоняет битый JSON и лишние файлы в docs/devlog/live/, а build.py feed удаляет файлы, которые больше не нужны."
+  ],
+  "status": "done",
+  "verified": "node tests/site_live_parity.mjs на собранном сайте: 39 проверок, включая совпадение живой и запечённой ленты во всех 9 языках целиком после «Показать ещё», подгрузку при прокрутке, поиск по старой записи и ссылку на неё.",
+  "limits": "Проверено в Chromium без сети к GitHub Pages; на опубликованном сайте смотрю после вливания.",
+  "branch": "claude/project-thread-o3z6i2",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-build-site-devlog-paging/01.png",
+      "caption": "Под 20 последними записями кнопка «Показать ещё» с числом оставшихся",
+      "captionEn": "Below the latest 20 entries, Show more with the number left"
+    }
+  ],
+  "links": [
+    {
+      "title": "Devlog",
+      "href": "docs/devlog/README.md",
+      "titleEn": "Devlog"
+    }
+  ],
+  "author": "site",
+  "titleEn": "Site devlog loads entries 20 at a time",
+  "summaryEn": "The devlog page no longer loads every entry at once: the latest 20 show first, the rest load with Show more or by themselves as you scroll to the end of the list.",
+  "bodyEn": [
+    "Entries are split into one file per day: devlog/<date>.json per language on the site and docs/devlog/live/entries/<date>.json in main. The page first reads a light index of every entry (about 40 KB instead of 450-670 KB), then only the days it shows.",
+    "System and status filters work on the index, search loads the remaining days, and a link to an entry opens as many pages as it takes to show it. New entries from main still appear without a republish: only the days that changed are read from main.",
+    "build.py check now rejects broken JSON and stray files in docs/devlog/live/, and build.py feed removes files that are no longer needed."
+  ],
+  "verifiedEn": "node tests/site_live_parity.mjs on the built site: 39 checks, including the live and baked feeds matching in full after Show more in all 9 languages, loading on scroll, searching for an old entry and linking to it.",
+  "limitsEn": "Checked in Chromium without access to GitHub Pages; the published site is checked after the merge."
+}

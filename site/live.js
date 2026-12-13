@@ -220,8 +220,21 @@
   }
   function swap(el, html) { if (el && html != null) { el.innerHTML = html; el.setAttribute('data-live', '1'); } }
 
-  window.AIV_LIVE_ENTRIES = function (baked) {
-    return load('entries.json').then(function (d) { return d && localEntries(d.entries, baked); });
+  // The devlog index of main ({entries, chunks}) when it changed since the publish, else null.
+  window.AIV_LIVE_INDEX = function () {
+    return load('site.json').then(function (d) {
+      if (!d) return null;
+      return { chunks: d.chunks || {}, entries: d.entries.map(function (e) {
+        return { id: e.id, date: e.date, system: e.system, status: e.status, title: loc(e, 'title') };
+      }) };
+    });
+  };
+  // Full entries of one day from main, localized; baked = the published entries of that day.
+  window.AIV_LIVE_CHUNK = function (day, baked) {
+    return fetch(C.base + 'entries/' + day + '.json', { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (d) { return localEntries(d.entries, baked); });
   };
 
   var rmSec = document.getElementById('roadmap');

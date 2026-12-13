@@ -6538,6 +6538,16 @@
           "textEn": "Next release, the roadmap and the devlog load from main without a republish; the rest of the site publishes automatically on every push to main."
         },
         {
+          "id": "site-devlog-paging",
+          "status": "done",
+          "target": "4.1.0",
+          "date": "2026-12-13",
+          "title": "Сайт: ход разработки подгружается по 20 записей",
+          "titleEn": "Site: devlog loads 20 entries at a time",
+          "text": "Сначала 20 последних записей, остальные по «Показать ещё» и при прокрутке; записи лежат по файлам по дням.",
+          "textEn": "The latest 20 entries first, the rest with Show more and on scroll; entries are stored in one file per day."
+        },
+        {
           "id": "web-shader-warmup-settings-test",
           "status": "done",
           "date": "2026-12-12",
