@@ -19,6 +19,7 @@
     "apps/studio-web/tests/nested-dock.mjs",
     "apps/studio-web/tests/videoMocap.test.mjs",
     "docs/agent-handoffs/video-mocap-c1.md",
+    "docs/agent-handoffs/video-mocap-c10-arm64.md",
     "docs/agent-handoffs/video-mocap-c10.md",
     "docs/agent-handoffs/video-mocap-c2.md",
     "docs/agent-handoffs/video-mocap-c3.md",
