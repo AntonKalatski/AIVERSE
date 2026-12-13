@@ -333,6 +333,10 @@ public:
                 rgba.size()==std::size_t(w)*std::size_t(h)*4) {
                 shot->frame={epoch,serial,std::uint32_t(w),std::uint32_t(h)};
                 shot->pixels=std::move(rgba);
+            } else {
+                // What the backend actually delivered (the refusal below only sees an empty frame).
+                std::fprintf(stderr,"[markup] backend capture rejected: serial %llu, %dx%d, %zu bytes\n",
+                             (unsigned long long)serial,w,h,rgba.size());
             }
             shot->done=true;
         });
