@@ -1,7 +1,8 @@
 // Opt-in GPU-only gas drag on existing particle states, before normal integration.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::spectra::volume_coupling {
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* metal = "";
 #else
 inline constexpr const char* metal=R"METAL(

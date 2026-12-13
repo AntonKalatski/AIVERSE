@@ -1,5 +1,6 @@
 // World-space dense volume HDR contribution; same integration body on both backends.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <string>
 #include "SpectraFunctionalRenderShaders.h"
 namespace aiverse::spectra::volume::render_shaders {
@@ -344,7 +345,7 @@ KERNEL_BEGIN
     WRITE_COLOR(id,float4(clamp(background.rgb*trans+radiance,float3(0.0f),float3(65504.0f)),background.a));
 }
 )VOL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline const std::string kMetalSource{};
 #else
 inline const std::string kMetalSource=std::string(R"MSL(#include <metal_stdlib>

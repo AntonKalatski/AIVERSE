@@ -3,8 +3,9 @@
 // The host must upload a fully validated gpu_program::Payload and immutable
 // per-dispatch params; errors are counted on GPU. No gameplay ECS access.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::spectra::gpu_program {
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kMetalVmKernel = "";
 #else
 inline constexpr const char* kMetalVmKernel = R"MSL(

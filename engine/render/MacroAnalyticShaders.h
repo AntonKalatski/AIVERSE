@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "WebShaderSource.h"
 #include "MacroAnalytic.h"
 #include "MacroCrystalShaders.h"
@@ -580,7 +581,7 @@ vec3 macroGrainAlbedo(vec3 base,MacroRayHit hit,vec2 du,vec2 dv,
 inline const std::string kAnalyticGlsl=std::string(kAnalyticGlslPrefix)+kCrystalGlsl+
     kAnalyticGlslCrystal+kAnalyticGlslTrace;
 // WebGL has no Metal backend; keep the source interface without its payload.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline const std::string kAnalyticMsl;
 #else
 inline const std::string kAnalyticMsl=std::string(R"MSL(

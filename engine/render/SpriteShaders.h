@@ -20,6 +20,7 @@
 //   U1 / U2 / tex0 / tex1: as the lit shader (Renderer3D::bindLitFrame); tex2: sheet
 // Shadow caster (kSpriteCaster*): alpha-tested quads into the sun shadow map (depth only).
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "WebShaderSource.h"
 #include "Shaders.h"
 
@@ -58,7 +59,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kSpriteMSL = "";
 #else
 inline const char* kSpriteMSL = "#include <metal_stdlib>\nusing namespace metal;\n" AIVERSE_MSL_LIGHTS R"(
@@ -132,7 +133,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kSpriteLitMSL = "";
 #else
 inline const char* kSpriteLitMSL =
@@ -214,7 +215,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kSpriteWaterMSL = "";
 #else
 inline const char* kSpriteWaterMSL =
@@ -277,7 +278,7 @@ in vec2 v_uv;
 void main() { if (texture(tex0, v_uv).a < u_params.x) discard; }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kSpriteCasterMSL = "";
 #else
 inline const char* kSpriteCasterMSL = R"(

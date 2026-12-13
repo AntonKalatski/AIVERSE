@@ -2,6 +2,7 @@
 // Production PBR, shadow receiving, GI and motion receivers remain separate
 // integration work. Colour and depth pipelines share exact vertex geometry.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::render::shaders {
 
 inline constexpr const char* kGeometryClipmapVS=R"GLSL(
@@ -70,7 +71,7 @@ void main() {
 
 inline constexpr const char* kGeometryClipmapDepthFS="void main() {}\n";
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kGeometryClipmapMSL="";
 #else
 inline constexpr const char* kGeometryClipmapMSL=R"MSL(
@@ -155,7 +156,7 @@ void main() {
 }
 )GLSL";
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kGeometryClipmapTransitionMSL="";
 #else
 inline constexpr const char* kGeometryClipmapTransitionMSL=R"MSL(

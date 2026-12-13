@@ -5,6 +5,7 @@
 // an encoded receipt alone cannot certify GPU status or native parity.
 // A GPU consumer must require the complete bit and no error/unknown bits.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GiGpuCasterRefitTopology.h"
 #include "GiGpuCasterStatus.h"
 #include "GiGpuCasterStatusTail.h"
@@ -129,7 +130,7 @@ struct alignas(16) GiGpuCasterExpandUniforms {
     std::array<uint32_t,4> span{};  // primitive first vertex, vertex count
 };
 static_assert(sizeof(GiGpuCasterExpandUniforms)==96);
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kGiGpuCasterExpandMsl = "";
 #else
 inline constexpr const char* kGiGpuCasterExpandMsl=R"MSL(
@@ -162,7 +163,7 @@ kernel void cs_main(device Tri* tris [[buffer(0)]],device const uint* vertices [
 }
 )MSL";
 #endif
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kGiGpuCasterRefitMsl = "";
 #else
 inline constexpr const char* kGiGpuCasterRefitMsl=R"MSL(

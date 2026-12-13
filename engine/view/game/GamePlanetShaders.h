@@ -16,6 +16,7 @@
 //   centre in the detail atlas), tex3 detail atlas (RGBA8, 3 x 2 faces of (G+1)^2 texels: rgb body-local
 //   normal, a cavity), vec4 detail (x cavity strength, y rock on slopes, zw slope range), vec4 rock (rgb)
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../../render/WebShaderSource.h"
 #include "../../render/Shaders.h"
 
@@ -211,7 +212,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 // WebGL has no Metal backend. Keep a non-null placeholder for shared descriptors.
 inline constexpr const char* kPlanetMSL = "";
 #else
@@ -428,7 +429,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 // WebGL has no Metal backend. Keep a non-null placeholder for shared descriptors.
 inline constexpr const char* kSkyMSL = "";
 #else
@@ -511,7 +512,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 // WebGL has no Metal backend. Keep a non-null placeholder for shared descriptors.
 inline constexpr const char* kAtmoMSL = "";
 #else

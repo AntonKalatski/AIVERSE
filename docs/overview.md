@@ -158,9 +158,10 @@ reproducible: identical content gives a byte-identical file; the pack's "content
 ### Split builds and content download
 
 For packaged client builds, `packaging.engineModules` can select optional native
-engine modules. Omitting the field keeps the historical defaults; an explicit
+engine modules. Since 4.1.0 omitting the field means `["auto"]`; `["all"]`
+links every optional module (the default before 4.1.0); an explicit
 empty array disables every selectable module. The supported names are
-`auto` (detect modules from project assets and settings),
+`auto` (detect modules from project assets and settings), `all` (alone: every module),
 `strata` (virtual geometry staging), `runtime-autolod` (generate missing LODs
 at runtime), `vulkan` (Windows, Linux, Android only), `spine` (Spine UI
 animation and its Lua API), `gamepad` (controller input and action bindings),
@@ -210,8 +211,9 @@ an excluded simulation system. A model with a
 conservative: unused source files may keep a loader in the build, while
 runtime-generated paths, script-only calls, city connections, Strata and
 runtime LOD generation require explicit names such as
-`["auto", "city-client"]`. The absence of `engineModules` retains the
-legacy defaults.
+`["auto", "city-client"]`. Since 4.1.0 the absence of `engineModules` means
+`["auto"]`; `auto` also links `vulkan` when `game.json` `"graphics"` asks for
+Vulkan on the target ([build size](build-size.md)).
 For Web packaging, `packaging.targets.web.exceptions` accepts `"off"` (default,
 historical small build) or `"wasm"` (native WebAssembly exception handling,
 `-fwasm-exceptions` throughout C/C++ and link). For example:

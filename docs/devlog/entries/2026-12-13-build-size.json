@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-13-build-size",
+  "date": "2026-12-13",
+  "system": "build",
+  "title": "Собранные игры стали меньше на всех платформах",
+  "summary": "Release-сборки выбрасывают недостижимый код и чужие шейдеры, сборщик сам отбирает модули движка, а клиент демо для Linux стал меньше на 44 %.",
+  "body": [
+    "Release-сборка теперь по умолчанию оптимизирует размер: линкер убирает неиспользуемый код, символы срезаются, текст шейдеров Metal не попадает в сборки для Android, Windows и Linux. APK для Android содержит только arm64, а текстуры огня PHYSIS попадают в пак только проектам, которые их используют.",
+    "Если в game.json не перечислены модули движка, сборщик отбирает их сам и подключает Vulkan только проектам, которые его просят. Прежний полный набор включается настройкой engineModules: [\"all\"]. Всё это меняется в карточке «Размер» на панели сборки в Studio.",
+    "На демо order-upgrade клиент для Linux уменьшился с 65,7 до 37,0 МБ вместе с контентом, wasm веб-сборки при автоотборе модулей стал меньше на 18 %, а данные веб-сборки сократились с 2,0 до 0,39 МБ."
+  ],
+  "status": "done",
+  "verified": "Настоящие Release-сборки демо для Linux и веба: матч запускается под Xvfb, веб-сборка доходит до первого кадра карты; контрактные тесты и тесты Studio.",
+  "branch": "claude/project-thread-6whn87",
+  "commit": "33055cf5",
+  "author": "build",
+  "media": [
+    {
+      "src": "docs/evidence/build-size/linux-auto-size-match.png",
+      "caption": "Клиент демо для Linux после уменьшения размера: матч идёт, интерфейс и мини-карта на месте",
+      "captionEn": "The size-reduced demo Linux client: the match runs, HUD and minimap in place"
+    },
+    {
+      "src": "docs/evidence/build-size/studio-size-auto-android.png",
+      "caption": "Карточка «Размер» на панели сборки Studio",
+      "captionEn": "The Size card in the Studio build panel"
+    }
+  ],
+  "links": [
+    {
+      "title": "Размер собранных игр",
+      "titleEn": "Shipped build size",
+      "href": "docs/build-size.md"
+    }
+  ],
+  "titleEn": "Shipped games got smaller on every platform",
+  "summaryEn": "Release builds drop unreached code and foreign shaders, the packager selects engine modules itself, and the demo Linux client is 44 % smaller.",
+  "bodyEn": [
+    "A Release build now optimises for size by default: the linker drops unused code, symbols are stripped, and Metal shader text stays out of Android, Windows and Linux builds. The Android APK carries arm64 only, and the PHYSIS fire textures go into the pack only for projects that use them.",
+    "When game.json lists no engine modules, the packager selects them itself and links Vulkan only for projects that ask for it. engineModules: [\"all\"] restores the full set. All of it is changed in the Size card of the Studio build panel.",
+    "On the order-upgrade demo the Linux client went from 65.7 to 37.0 MB including content, the web wasm shrank by 18 % with automatic modules, and the web data went from 2.0 to 0.39 MB."
+  ],
+  "verifiedEn": "Real Release builds of the demo for Linux and the web: a match runs under Xvfb, the web build reaches the first map frame; contract and Studio tests."
+}

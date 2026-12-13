@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include <string>
 // PRISMA reactive coverage for translucent rigid, animated and mesh draws.
 // Stage 63's cutout variant reproduces rigid-model alpha texture cutoffs,
@@ -37,7 +38,7 @@ void main() {
     o_color = vec4(params.z,0.0,0.0,1.0);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kMSL = "";
 #else
 inline const char* kMSL = R"(
@@ -155,7 +156,7 @@ void main() {
     o_color=vec4(params.z,0.0,0.0,1.0);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kCutoutMSL = "";
 #else
 inline const char* kCutoutMSL = R"(

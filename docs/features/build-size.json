@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "id": "build-size",
+  "owner": "build",
+  "changed_paths": [
+    ".github/workflows/build-size-contract.yml",
+    "CMakeLists.txt",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/panels/BuildPanel.tsx",
+    "apps/studio-web/src/panels/BuildSize.tsx",
+    "apps/studio-web/src/panels/buildSizeLogic.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/buildSize.test.mjs",
+    "docs/agent-handoffs/build-size-stage1.md",
+    "docs/agent-handoffs/build-size-stage2.md",
+    "docs/agent-handoffs/build-size-stage3.md",
+    "docs/agent-handoffs/build-size-stage4.md",
+    "docs/agents/contracts/build-testing.md",
+    "docs/build-size.md",
+    "docs/devlog/entries/2026-12-13-build-size.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/overview.md",
+    "engine/fx/FxDisplayShaders.h",
+    "engine/fx/FxReactiveShaders.h",
+    "engine/fx/ParticleShaders.h",
+    "engine/fx/SpectraFxComputeShaders.h",
+    "engine/fx/SpectraFxCrystalParticleShaders.h",
+    "engine/fx/SpectraFxGpuAlphaSort.h",
+    "engine/fx/SpectraFxGpuCompaction.h",
+    "engine/fx/SpectraGpuProgramShaders.h",
+    "engine/fx/SpectraGpuShaders.h",
+    "engine/fx/SpectraParticleDepositShaders.h",
+    "engine/fx/SpectraParticleVolumeShaders.h",
+    "engine/fx/SpectraVolumeGpuShaders.h",
+    "engine/fx/SpectraVolumeParticleSortShaders.h",
+    "engine/fx/SpectraVolumeRenderShaders.h",
+    "engine/fx/SpectraVolumetricParticleShaders.h",
+    "engine/gfx/MetalShaderSource.h",
+    "engine/render/GeometryClipmapFarControlShaders.h",
+    "engine/render/GeometryClipmapGpuShaders.h",
+    "engine/render/GeometryClipmapMacroCombinedReliefShaders.h",
+    "engine/render/GeometryClipmapMacroCompositeShaders.h",
+    "engine/render/GeometryClipmapMacroGrainShaders.h",
+    "engine/render/GeometryClipmapMacroReliefShaders.h",
+    "engine/render/GeometryClipmapMacroResidualShaders.h",
+    "engine/render/GeometryClipmapPbrShaders.h",
+    "engine/render/GeometryClipmapVirtualShaders.h",
+    "engine/render/GiGpuBvhMetalReliefShader.h",
+    "engine/render/GiGpuBvhMetalShader.h",
+    "engine/render/GiGpuBvhMetalTerrainShader.h",
+    "engine/render/GiGpuCasterRefitMetal.h",
+    "engine/render/GiGpuSmallSceneShaders.h",
+    "engine/render/LumaWeaveDenoiseMetalShader.h",
+    "engine/render/LumaWeaveFullscreenMetalShader.h",
+    "engine/render/LumaWeaveHybridAoNativeOpaqueValidation.h",
+    "engine/render/LumaWeaveHybridNativeQuery.h",
+    "engine/render/LumaWeaveMetalCommon.h",
+    "engine/render/LumaWeaveMetalScreenCommon.h",
+    "engine/render/LumaWeavePbrMetalShader.h",
+    "engine/render/MacroAnalyticShaders.h",
+    "engine/render/MacroAppearanceShaders.h",
+    "engine/render/MacroCompositeShaders.h",
+    "engine/render/MacroCrystalShaders.h",
+    "engine/render/MacroReliefShaders.h",
+    "engine/render/MacroSlabTransmissionShaders.h",
+    "engine/render/Renderer3DMotionShaders.h",
+    "engine/render/Renderer3DReactiveShaders.h",
+    "engine/render/RtDebugShaders.h",
+    "engine/render/RtDebugShadersMetal.h",
+    "engine/render/RtReflectionShadersMetal.h",
+    "engine/render/Shaders.h",
+    "engine/render/SpriteReactiveShaders.h",
+    "engine/render/SpriteShaders.h",
+    "engine/view/game/GamePlanetShaders.h",
+    "engine/view/game/GameTerrainShaders.h",
+    "platform/android/template/app/build.gradle",
+    "skills/workflow/aiverse-release-build/SKILL.md",
+    "tests/build/build-size/msl_gate.cpp",
+    "tests/build/build-size/run.sh",
+    "tests/build/build-size/settings.cpp",
+    "tools/aiversebuild/BuildSize.h",
+    "tools/aiversebuild/main.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage 1: CMake AIVERSE_RELEASE_SIZE (section GC, Apple dead_strip incl. iOS client, lld ICF on Android, MSVC /OPT:REF,ICF) sharing the AIVERSE_PROTECT_STRIP visibility+strip block; AIVERSE_STRIP_FOREIGN_SHADERS drops Metal text on non-Apple size builds; aiversebuild packaging.optimizeSize, Android Release arm64-only ABIs, PHYSIS flipbooks only for projects with a physis block. Stage 2: Studio Size card. Stage 4 (user decision): a missing packaging.engineModules means [\"auto\"] for every project; [\"all\"] keeps the old link-everything set.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md",
+        "docs/agent-handoffs/build-size-stage2.md",
+        "docs/agent-handoffs/build-size-stage3.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses the protected-build strip block, the existing MetalShaderSource.h wrapper and the aiversebuild engine-asset ignore rules; genre-free; off for Debug, editor, tools and tests.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "CMake options AIVERSE_RELEASE_SIZE / AIVERSE_STRIP_FOREIGN_SHADERS, macro AIVERSE_MSL_SOURCE_KEPT, tools/aiversebuild/BuildSize.h (releaseSizeOn, androidAbis, androidAbiFilters).",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/workflow/aiverse-release-build step 3f describes the size defaults, optimizeSize, android abis and engineModules auto.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Settings live in game.json packaging (set_manifest path packaging.optimizeSize / packaging.targets.android.abis); build_start builds with them. No new MCP tool.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Build panel \"Size\" card (BuildSize.tsx): optimise Release size, automatic engine modules, Android x86_64; native studio.buildSize writes game.json packaging through set_manifest with a revision check; studio.buildInfo exposes size/sizeRevision. Captures from the real component and theme in docs/evidence/build-size/.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage2.md",
+        "docs/evidence/build-size/studio-size-auto-android.png"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "game.json packaging.optimizeSize (shared and per target) and packaging.targets.android.abis.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Same optimisation level; Linux size-optimised auto client runs a match under Xvfb (llvmpipe). Device frame times not measured.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage3.md",
+    "docs/agent-handoffs/build-size-stage4.md",
+    "docs/agents/contracts/build-testing.md",
+        "docs/evidence/build-size/linux-auto-size-match.png"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux Release client built and measured (63.6 MB -> 49.7 MB); web Release built. Android, iOS, macOS and Windows not built in this stage (Mac/Android through the integrator gate).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Packaged clients only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/build-size.md shows the settings with examples.",
+      "evidence": [
+        "docs/build-size.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "tests/build/build-size/run.sh: settings.cpp (optimizeSize, per-target override, Android ABIs, rejections) and msl_gate.cpp (Metal text kept / dropped with AIVERSE_STRIP_FOREIGN_SHADERS). Linux packaged client builds and links with AIVERSE_RELEASE_SIZE=ON (handoff). Stage 2: apps/studio-web npm run test:shell 70/70 incl. buildSize.test.mjs.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md",
+        "docs/agent-handoffs/build-size-stage2.md",
+        "docs/evidence/build-size-stage2-studio-web.json",
+        "docs/evidence/build-size-stage3-contract.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHA, measurements and limits.",
+      "evidence": [
+        "docs/agent-handoffs/build-size-stage1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/build-size.md, skill step 3f.",
+      "evidence": [
+        "docs/build-size.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Devlog entry and roadmap flip after landing on main.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-release-build"
+    ],
+    "mcp_tools": [
+      "set_manifest",
+      "build_start"
+    ],
+    "studio_panels": [
+      "build"
+    ],
+    "studio_methods": [
+      "studio.buildSize",
+      "studio.buildInfo"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/build-size-stage2-studio-web.json",
+    "docs/evidence/build-size-stage3-contract.json",
+    "docs/evidence/build-size-stage4-contract.json",
+    "docs/evidence/build-size-stage4-studio-web.json"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "sha": "c4bc9030724b0aa79476d62b6cd12256cf9dd65e",
+  "argv": [
+    "bash",
+    "-c",
+    "cd apps/studio-web && npm run test:shell"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/build-size-stage4-studio-web.log.txt",
+  "sha256": "73fe33a57c558fe220ff3126d5ac58017fe677bb02b8af523c371aebaa66779c"
+}

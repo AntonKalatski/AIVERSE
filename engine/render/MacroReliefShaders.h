@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "WebShaderSource.h"
 // Continuous authored/normal-derived height on the existing analytic PBR permutation.
 #include "MacroAnalyticShaders.h"
@@ -197,7 +198,7 @@ MacroRayHit macroTraceHeight(vec3 position,vec3 normal,vec2 uv,
 }
 )GLSL");
 // WebGL has no Metal backend; keep the source interface without its payload.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kHeightReliefMsl="";
 #else
 inline constexpr const char* kHeightReliefMsl=R"MSL(

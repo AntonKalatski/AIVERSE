@@ -1,8 +1,9 @@
 // GPU-only bitonic sort of compact volume records. Sort keys are separate
 // from canonical geometry; failure cannot corrupt simulation or draw arguments.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 namespace aiverse::spectra::volume_sort {
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* metal = "";
 #else
 inline constexpr const char* metal=R"MSL(

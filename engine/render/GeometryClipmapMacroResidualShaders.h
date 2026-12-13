@@ -2,6 +2,7 @@
 // Reuse the canonical signed height fetch and periodic bilinear anchor.
 // No full height is added a second time; no depth replacement on a miss.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapMacroReliefShaders.h"
 
 namespace aiverse::render::shaders {
@@ -259,7 +260,7 @@ MacroRayHit terrainMacroTraceResidual(TerrainMacroResidualRay r,
     return hit;
 }
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainMacroResidualMSL="";
 #else
 inline constexpr const char* kTerrainMacroResidualMSL=R"MSL(

@@ -25,6 +25,7 @@
 //   tex18 height field of the drawn surface (16-bit, traced terrain shadows; Renderer3D::bindTrace)
 //   U3 + tex19 / tex20: baked terrain lightmap + shadow mask (Renderer3D::bindBakedTerrain, BakedShaders.h; agent-lightbake)
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "../../render/WebShaderSource.h"
 #include "../../render/Shaders.h"
 #include "../../render/BakedShaders.h"
@@ -422,7 +423,7 @@ void main() {
 }
 )");
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 // WebGL has no Metal backend. Keep a non-null placeholder for shared descriptors.
 inline constexpr const char* kTerrainMSL = "";
 #else

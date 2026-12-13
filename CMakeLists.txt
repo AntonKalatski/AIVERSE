@@ -150,7 +150,17 @@ endif()
 # Release already omits it; web drops the wasm name/debug sections with -g0). Applied before any
 # target so engine, third-party and client objects are built the same way.
 set(AIVERSE_PROTECT_STRIP OFF CACHE BOOL "Protected build: hidden symbol visibility + strip the symbol table")
-if(AIVERSE_PROTECT_STRIP)
+# Shipped build size (docs/build-size.md). Set by aiversebuild for packaged Release clients unless
+# game.json "packaging.optimizeSize" is false; OFF leaves the build as before and Debug is never touched.
+# It reuses the protected-build strip above (hidden visibility + stripped symbol table: on Android the
+# visibility alone removes the exported symbol table of every engine function from libmain.so) and adds:
+#   - per-function / per-object sections and --gc-sections (ELF) or -dead_strip (Apple) so the linker drops
+#     code and constant data no entry point reaches; identical code folding where the linker is lld;
+#   - AIVERSE_STRIP_FOREIGN_SHADERS: shader text the platform's graphics backend can never compile is
+#     replaced by an empty literal (Metal source outside Apple, engine/gfx/MetalShaderSource.h).
+# Web already links with -Oz and LTO (AIVERSE_WEB_OPTIMIZE_SIZE above), so only the shader part applies there.
+set(AIVERSE_RELEASE_SIZE OFF CACHE BOOL "Packaged Release: drop unreached sections, strip symbols and foreign shader text")
+if(AIVERSE_PROTECT_STRIP OR AIVERSE_RELEASE_SIZE)
     add_compile_options("$<$<NOT:$<CONFIG:Debug>>:-fvisibility=hidden>"
                         "$<$<NOT:$<CONFIG:Debug>>:-fvisibility-inlines-hidden>")
     if(EMSCRIPTEN)
@@ -160,7 +170,29 @@ if(AIVERSE_PROTECT_STRIP)
     elseif(NOT MSVC)
         add_link_options("$<$<NOT:$<CONFIG:Debug>>:LINKER:-s>")
     endif()
-    message(STATUS "AIVERSE protected build: symbol stripping on")
+    if(AIVERSE_PROTECT_STRIP)
+        message(STATUS "AIVERSE protected build: symbol stripping on")
+    endif()
+endif()
+if(AIVERSE_RELEASE_SIZE)
+    add_compile_definitions("$<$<NOT:$<CONFIG:Debug>>:AIVERSE_STRIP_FOREIGN_SHADERS=1>")
+    if(MSVC)
+        # Release already implies them without /DEBUG; explicit so a /DEBUG (PDB) build keeps them.
+        add_link_options("$<$<NOT:$<CONFIG:Debug>>:/OPT:REF>" "$<$<NOT:$<CONFIG:Debug>>:/OPT:ICF>")
+    elseif(NOT EMSCRIPTEN)
+        add_compile_options("$<$<NOT:$<CONFIG:Debug>>:-ffunction-sections>" "$<$<NOT:$<CONFIG:Debug>>:-fdata-sections>")
+        if(APPLE)
+            add_link_options("$<$<NOT:$<CONFIG:Debug>>:LINKER:-dead_strip>")
+        else()
+            add_link_options("$<$<NOT:$<CONFIG:Debug>>:LINKER:--gc-sections>")
+            if(ANDROID)
+                # The NDK links with lld: fold functions whose code is identical (address-significance safe).
+                add_link_options("$<$<NOT:$<CONFIG:Debug>>:LINKER:--icf=safe>")
+                add_compile_options("$<$<NOT:$<CONFIG:Debug>>:-faddrsig>")
+            endif()
+        endif()
+    endif()
+    message(STATUS "AIVERSE release size: unreached sections dropped, symbols stripped, foreign shader text removed")
 endif()
 
 set(AIVERSE_DESKTOP OFF)
@@ -2875,7 +2907,7 @@ if(AIVERSE_BUILD_CLIENT)
     # Mach-O keeps otherwise unused functions from directly linked client
     # objects unless dead stripping is requested explicitly. Static archives
     # above select translation units; this also removes unreachable sections.
-    if(AIVERSE_PLATFORM STREQUAL "macos")
+    if(AIVERSE_PLATFORM STREQUAL "macos" OR AIVERSE_PLATFORM STREQUAL "ios")
         target_link_options(aiverse_client PRIVATE "LINKER:-dead_strip")
     endif()
     # Native plugins (platforms agent): C++ / Objective-C++ sources compiled into the game itself,

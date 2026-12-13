@@ -3,6 +3,7 @@
 // nearest positive intersection before publishing native depth.
 // No independent depth averaging, new mesh, or persistent points.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapVirtualShaders.h"
 #include "engine/render/MacroBoundedReliefSearchShaders.h"
 
@@ -220,7 +221,7 @@ MacroRayHit terrainMacroTraceCombined(TerrainMacroCombinedRay r,
     return hit;
 }
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainMacroCombinedReliefMSL="";
 #else
 inline constexpr const char* kTerrainMacroCombinedReliefMSL=R"MSL(

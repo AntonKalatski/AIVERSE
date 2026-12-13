@@ -1895,7 +1895,7 @@ void main() {
     }
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kBlitMSL = "";
 #else
 inline const char* kBlitMSL = R"(
@@ -1925,7 +1925,7 @@ void main() { gl_Position = u_lightViewProj * (u_model * vec4(a_pos, 1.0)); }
 inline const char* kShadowFS = R"(
 void main() {}
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kShadowMSL = "";
 #else
 inline const char* kShadowMSL =
@@ -1955,7 +1955,7 @@ in vec4 v_col;
 out vec4 o_color;
 void main() { o_color = rtsDisplay(v_col); }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kColorMSL = "";
 #else
 inline const char* kColorMSL =
@@ -1993,7 +1993,7 @@ void main() {
     o_color = rtsDisplay(v_col * t);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kImGuiMSL = "";
 #else
 inline const char* kImGuiMSL = R"(

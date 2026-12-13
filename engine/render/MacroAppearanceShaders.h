@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "WebShaderSource.h"
 // Material detail on already rasterized LOD/STRATA surfaces. No extra mesh
 // or point cloud; this first fused appearance path does not displace depth.
@@ -270,7 +271,7 @@ float macroMicrofacetDirect(float legacyD,float legacyVis,float rough,float stre
 }
 )GLSL");
 // WebGL has no Metal backend; keep the source interface without its payload.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kAppearanceMsl="";
 #else
 inline constexpr const char* kAppearanceMsl=R"MSL(

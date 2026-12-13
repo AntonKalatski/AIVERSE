@@ -1,0 +1,3 @@
+PASS shipped build size packaging settings
+PASS Metal shader text kept
+PASS Metal shader text dropped

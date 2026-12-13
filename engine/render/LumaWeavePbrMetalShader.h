@@ -5,11 +5,12 @@
 // Output RGB is ALREADY reflected direct light (diffuse + GGX specular).
 // Never multiply this output by material albedo in HDR composition again.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "GiGpuBvhMetalShader.h"
 #include "LumaWeaveMetalCommon.h"
 #include "LumaWeaveMetalScreenCommon.h"
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 #define AIVERSE_MSL_LUMAWEAVE_PBR_REFLECTED ""
 #define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR ""
 #define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_STATUS ""

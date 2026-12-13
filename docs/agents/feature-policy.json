@@ -778,6 +778,14 @@
       },
       "api_paths": []
     },
+    "build-size": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "build-size"
+      },
+      "api_paths": []
+    },
     "aiversebuild-android-job-limit": {
       "requires": [],
       "roadmap": {

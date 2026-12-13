@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 // Separate opt-in alpha-blended HDR slab permutation. Does not use the
 // opaque MACRO depth/appearance ABI, and does not change source coverage.
 #include "MacroAppearanceShaders.h"
@@ -66,7 +67,7 @@ bool macroSlabTransmission(mat4 vp,vec3 depthConvention,vec3 position,vec3 norma
 }
 )GLSL";
 // The slab Metal text is not an input to GLSL generation.
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kSlabMsl="";
 #else
 inline constexpr const char* kSlabMsl=R"MSL(

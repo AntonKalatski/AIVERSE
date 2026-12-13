@@ -5666,12 +5666,13 @@
         },
         {
           "id": "build-size",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Меньший размер собранных игр",
           "titleEn": "Smaller shipped games",
-          "text": "Для релиза 4.1.0 Release-сборки на всех платформах становятся меньше: линкер выбрасывает недостижимый код, таблица символов срезается, шейдеры Metal не попадают в сборки для Android, Windows и Linux, APK для Android содержит только arm64, а текстуры огня PHYSIS попадают в пак только проектам с блоком physis. Дальше: автоотбор модулей движка по умолчанию, сжатые копии для веба и шейдеры только нужного бэкенда.",
-          "textEn": "For release 4.1.0 Release builds get smaller on every platform: the linker drops unreached code, the symbol table is stripped, Metal shaders stay out of Android, Windows and Linux builds, the Android APK carries arm64 only, and the PHYSIS fire textures go into the pack only for projects with a physis block. Next: automatic engine module selection by default, compressed copies for the web and shaders of the active backend only."
+          "text": "Для релиза 4.1.0 Release-сборки на всех платформах становятся меньше: линкер выбрасывает недостижимый код, таблица символов срезается, шейдеры Metal не попадают в сборки для Android, Windows и Linux, APK для Android содержит только arm64, а текстуры огня PHYSIS попадают в пак только проектам с блоком physis. Сборщик сам отбирает модули движка, если проект их не перечислил (Vulkan только тем, кто его просит), а старый полный набор включается настройкой engineModules: [\"all\"]. Всё это настраивается в карточке «Размер» в Studio. Клиент демо для Linux стал меньше на 44 %.",
+          "textEn": "For release 4.1.0 Release builds get smaller on every platform: the linker drops unreached code, the symbol table is stripped, Metal shaders stay out of Android, Windows and Linux builds, the Android APK carries arm64 only, and the PHYSIS fire textures go into the pack only for projects with a physis block. The packager selects engine modules itself when a project lists none (Vulkan only for projects that ask for it), and engineModules: [\"all\"] restores the full set. All of it is set in the Studio Size card. The demo Linux client is 44 % smaller."
         },
         {
           "id": "gamecore-view-modules",

@@ -1,0 +1,28 @@
+name: Shipped build size option
+on:
+  pull_request:
+    paths:
+      - 'tools/aiversebuild/BuildSize.h'
+      - 'tools/aiversebuild/main.cpp'
+      - 'engine/gfx/MetalShaderSource.h'
+      - 'platform/android/template/app/build.gradle'
+      - 'tests/build/build-size/**'
+      - '.github/workflows/build-size-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate packaging.optimizeSize and Android ABI settings
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tests/build/build-size/settings.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/settings"
+          "$RUNNER_TEMP/settings"
+      - name: Metal shader text is dropped only where it cannot be compiled
+        run: |
+          for defs in "" "-DAIVERSE_STRIP_FOREIGN_SHADERS=1"; do
+            c++ -std=c++20 -Wall -Wextra -Werror -I. $defs tests/build/build-size/msl_gate.cpp -o "$RUNNER_TEMP/msl_gate"
+            "$RUNNER_TEMP/msl_gate"
+          done

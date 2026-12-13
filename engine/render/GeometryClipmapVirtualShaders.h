@@ -1,6 +1,7 @@
 // Terrain VT color and feedback permutations. The physical page lookup,
 // parent fallback, LOD and page-ID encoding remain canonical gfx helpers.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapPbrShaders.h"
 #include "engine/gfx/VirtualTextureSampling.h"
 #include "engine/gfx/VirtualTextureFeedback.h"
@@ -15,7 +16,7 @@ layout(std140) uniform U3 {
     vec4 u_feedbackScale;
 };
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainVirtualUniformMSL="";
 #else
 inline constexpr const char* kTerrainVirtualUniformMSL=R"MSL(
@@ -58,7 +59,7 @@ AvStochasticChart terrainStochasticVirtualChart(ivec2 anchor,vec2 localUv,vec2 d
     return avStochasticChart(avStochasticPatchOrigin(anchor),localUv,max(length(dx),length(dy)),slot^0x5bd1e995u);
 }
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainVirtualTapMSL="";
 #else
 inline constexpr const char* kTerrainVirtualTapMSL=R"MSL(
@@ -158,7 +159,7 @@ TerrainControlSurface terrainVirtualMaterial(vec3 layers,ivec2 anchor,vec2 uv,ve
 }
 )GLSL";
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainVirtualColorMSL="";
 #else
 inline constexpr const char* kTerrainVirtualColorMSL=R"MSL(
@@ -272,7 +273,7 @@ void main() {
 }
 )GLSL";
 
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainVirtualFeedbackMSL="";
 #else
 inline constexpr const char* kTerrainVirtualFeedbackMSL=R"MSL(

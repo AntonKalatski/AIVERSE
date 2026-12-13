@@ -3101,6 +3101,48 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
         }
         return snapshot();
     }
+    // Shipped build size (game.json "packaging", docs/build-size.md): Release size optimisation, automatic
+    // engine module selection and the Android emulator ABI. Same optimistic revision check as protection.
+    if (method == "studio.buildSize") {
+        const Json& packaging=manifest["packaging"];
+        auto sizeRevision=[](const Json& pk){
+            Json r=Json::object();
+            r.set("optimizeSize",pk["optimizeSize"]);r.set("engineModules",pk["engineModules"]);
+            r.set("abis",pk["targets"]["android"]["abis"]);
+            return r.dump();
+        };
+        if (ws_.building() || params.getStr("project")!=ws_.project.dir || params.getStr("revision")!=sizeRevision(packaging))
+            throw std::runtime_error("Size settings changed or a build is running. Reload the Build window.");
+        const Json& changes=params["changes"];
+        if (!changes.isObject()) throw std::runtime_error("Expected size settings.");
+        Json next=packaging.isObject()?packaging:Json::object();
+        for (const auto& [key,value]:changes.members()) {
+            if (value.type()!=Json::Type::Bool) throw std::runtime_error("Expected a boolean size setting: "+key);
+            if (key=="optimizeSize") {
+                if (value.boolean(true)) next.erase("optimizeSize"); else next.set("optimizeSize",value);
+            } else if (key=="autoModules") {
+                // Since 4.1.0 a missing list means ["auto"]; ["all"] links every optional module (docs/build-size.md).
+                const Json& cur=next["engineModules"];
+                auto only=[&](const char* n){return cur.isArray() && cur.size()==1 && cur[size_t(0)].isString() && cur[size_t(0)].str()==n;};
+                if (!cur.isNull() && !only("auto") && !only("all")) throw std::runtime_error("The project lists its engine modules itself; edit packaging.engineModules.");
+                if (value.boolean(true)) next.erase("engineModules");
+                else { Json a=Json::array(); a.push(str("all")); next.set("engineModules",a); }
+            } else if (key=="androidEmulatorAbi") {
+                Json targets=next["targets"].isObject()?next["targets"]:Json::object();
+                Json android=targets["android"].isObject()?targets["android"]:Json::object();
+                if (value.boolean(false)) { Json a=Json::array(); a.push(str("arm64-v8a")); a.push(str("x86_64")); android.set("abis",a); }
+                else android.erase("abis");
+                if (android.size()) targets.set("android",android); else targets.erase("android");
+                if (targets.size()) next.set("targets",targets); else next.erase("targets");
+            } else throw std::runtime_error("Unknown size setting: "+key);
+        }
+        if (next!=packaging) {
+            Json patch=Json::object();patch.set("path",str("packaging"));patch.set("value",next);
+            const Json result=ws_.call("set_manifest",patch);
+            if (result.has("error")) throw std::runtime_error(result.getStr("error"));
+        }
+        return snapshot();
+    }
     if (method == "studio.buildAtlasEnabled") {
         if (params.getStr("project") != ws_.project.dir || ws_.building() ||
             params["original"].type()!=Json::Type::Bool || params.getBool("original")!=atlasEnabled)
@@ -3146,6 +3188,18 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
         out.set("windowRevision",str(manifest["window"].dump()));
         out.set("protection",manifest["protection"]);
         out.set("protectionRevision",str(manifest["protection"].dump()));
+        {   // shipped build size card (studio.buildSize)
+            const Json& pk=manifest["packaging"];
+            Json size=Json::object(), rev=Json::object();
+            size.set("optimizeSize",Json::fromBool(pk["optimizeSize"].boolean(true)));
+            const Json& mods=pk["engineModules"];
+            auto only=[&](const char* n){return mods.isArray() && mods.size()==1 && mods[size_t(0)].isString() && mods[size_t(0)].str()==n;};
+            size.set("engineModules",str(mods.isNull()||only("auto")?"auto":only("all")?"all":"custom"));
+            size.set("androidAbis",pk["targets"]["android"]["abis"]);
+            rev.set("optimizeSize",pk["optimizeSize"]);rev.set("engineModules",mods);rev.set("abis",pk["targets"]["android"]["abis"]);
+            out.set("size",size);
+            out.set("sizeRevision",str(rev.dump()));
+        }
         out.set("markup",manifest["markup"]);
         out.set("markupRevision",str(manifest["markup"].dump()));
         auto fileRules = [](const Json& rules) {
@@ -5741,7 +5795,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             reply.set("result",sceneBrushJson());
         } else if (method == "studio.agentInfo" || method == "studio.agentStart" || method == "studio.agentStop" || method == "studio.agentReset") {
             reply.set("result", agentRequest(method, params));
-        } else if (method == "studio.buildGameWindow" || method == "studio.buildProtection" || method == "studio.buildMarkup" || method == "studio.buildNativeProject" || method == "studio.buildInfo" || method == "studio.buildFileTextureSize" || method == "studio.buildFileExclusion" || method == "studio.buildFileCompression" || method == "studio.buildRemoveFileRule" || method == "studio.buildSplitLimit" || method == "studio.buildSplitMode" || method == "studio.buildCompression" || method == "studio.buildAtlasFixSizes" || method == "studio.buildAtlasPage" || method == "studio.buildAtlasEnabled" || method == "studio.installBuildTools" || method == "studio.buildToolchain" || method == "studio.buildStart" ||
+        } else if (method == "studio.buildGameWindow" || method == "studio.buildProtection" || method == "studio.buildSize" || method == "studio.buildMarkup" || method == "studio.buildNativeProject" || method == "studio.buildInfo" || method == "studio.buildFileTextureSize" || method == "studio.buildFileExclusion" || method == "studio.buildFileCompression" || method == "studio.buildRemoveFileRule" || method == "studio.buildSplitLimit" || method == "studio.buildSplitMode" || method == "studio.buildCompression" || method == "studio.buildAtlasFixSizes" || method == "studio.buildAtlasPage" || method == "studio.buildAtlasEnabled" || method == "studio.installBuildTools" || method == "studio.buildToolchain" || method == "studio.buildStart" ||
                    method == "studio.buildLog" || method == "studio.buildEstimate" || method == "studio.buildCancel") {
             reply.set("result", buildRequest(method, params));
         } else if(method=="studio.worldProcessAreaBatchResize"){

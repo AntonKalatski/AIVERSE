@@ -2,6 +2,7 @@
 // path. No new mesh, geometry selection or shader-side grain implementation.
 // Optional native route; the continuous-relief adapter extends these phases.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapMacroReplayShaders.h"
 #include "engine/render/TerrainControlMacroGrains.h"
 
@@ -63,7 +64,7 @@ bool terrainMacroGrainEligible(TerrainControlDecoded c,ivec2 cell,vec2 p,vec2 dx
         all(greaterThan(f,vec2(margin)))&&all(lessThan(f,vec2(1.0-margin)));
 }
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainMacroGrainMSL="";
 #else
 inline constexpr const char* kTerrainMacroGrainMSL=R"MSL(

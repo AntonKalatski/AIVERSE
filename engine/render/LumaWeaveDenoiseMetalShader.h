@@ -4,8 +4,9 @@
 // Input RGB is DIRECT incident light, alpha is native device depth.
 // Renderer/material albedo multiplication is separate and NEVER inferred here.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "LumaWeaveMetalScreenCommon.h"
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 #define AIVERSE_MSL_LUMAWEAVE_DENOISE ""
 #define AIVERSE_MSL_LUMAWEAVE_DENOISE_PBR ""
 #else

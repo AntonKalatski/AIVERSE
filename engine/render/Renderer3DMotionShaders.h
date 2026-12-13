@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 // Stage 26 — rigid object motion overlay for PRISMA.
 // ModelVertex position occupies location 0, stride 60.
 // Velocity RG is signed current-minus-previous normalized screen UV; B=1 valid.
@@ -38,7 +39,7 @@ void main() {
     o_color = vec4(s-prior,1.0,1.0);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kMSL = "";
 #else
 inline const char* kMSL = R"(
@@ -113,7 +114,7 @@ void main() {
     o_color = vec4(s-prior,1.0,1.0);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kInstancedMSL = "";
 #else
 inline const char* kInstancedMSL = R"(
@@ -209,7 +210,7 @@ void main(){
     v_prevClip=previousMvp*deformPoint(local,true);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kDeformedMSL = "";
 #else
 inline const char* kDeformedMSL = R"(
@@ -346,7 +347,7 @@ void main() {
     v_prevClip=previousMvp*bakedPoint(local,previousAnim,true);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kBakedMSL = "";
 #else
 inline const char* kBakedMSL = R"(
@@ -475,7 +476,7 @@ void main() {
     o_color=vec4(s-prior,1.0,1.0);
 }
 )";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kMaskedMSL = "";
 #else
 inline const char* kMaskedMSL = R"(

@@ -1,7 +1,8 @@
 // Shared world/normal reconstruction + param contract for LumaWeave fullscreen
 // direct resolve and its separate temporal/spatial denoiser.
 #pragma once
-#if defined(__EMSCRIPTEN__)
+#include "engine/gfx/MetalShaderSource.h"
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 #define AIVERSE_MSL_LUMAWEAVE_SCREEN_COMMON ""
 #else
 #define AIVERSE_MSL_LUMAWEAVE_SCREEN_COMMON \

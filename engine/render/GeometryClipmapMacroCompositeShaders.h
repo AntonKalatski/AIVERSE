@@ -2,6 +2,7 @@
 // lattice is fixed world X/Z; the height chart uses the actual terrain UV
 // phase. Never hash a wrapped texture UV or a screen site for grain identity.
 #pragma once
+#include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/GeometryClipmapMacroGrainShaders.h"
 #include "engine/render/MacroCompositeShaders.h"
 
@@ -125,7 +126,7 @@ bool terrainMacroCompositeEligible(TerrainControlDecoded c,ivec2 cell,vec2 p,vec
     return margin<0.5&&all(greaterThan(f,vec2(margin)))&&all(lessThan(f,vec2(1.0-margin)));
 }
 )GLSL";
-#if defined(__EMSCRIPTEN__)
+#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
 inline constexpr const char* kTerrainMacroCompositeSlotsMSL="";
 #else
 inline constexpr const char* kTerrainMacroCompositeSlotsMSL=R"MSL(
