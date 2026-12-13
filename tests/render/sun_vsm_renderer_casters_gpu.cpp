@@ -806,13 +806,17 @@ struct Fixture {
         predeformedModel=modelFromParts("vsm-predeformed-receiver",{{"box",&box,mat,mat4{}}});
         AIVERSE_TEST_CHECK(predeformedModel!=nullptr);
         predeformedModel->batching.autoLod=false;
+        predeformedModel->batching.allowGeometryPool=false;   // a vertex override needs the model's own VB/IB (not a pool page)
         AIVERSE_TEST_CHECK(uploadModel(gpu,*predeformedModel,true));
         const auto count=uint32_t(predeformedModel->vertices.size());
         AIVERSE_TEST_CHECK(count!=0);
         for(size_t pose=0;pose<2;++pose){
             auto vertices=predeformedModel->vertices;
             for(auto& v:vertices)v.pos.x+=pose?.35f:.1f;
-            gfx::BufferDesc bd;bd.type=gfx::BufferType::Vertex;
+            // Vulkan certifies only immutable compute-authored streams (Storage buffers carry vertex usage,
+            // VulkanDevice::computeVertexStreamReadable); Metal keeps its established Vertex buffer.
+            gfx::BufferDesc bd;
+            bd.type=gpu.info().backend==gfx::Backend::Vulkan?gfx::BufferType::Storage:gfx::BufferType::Vertex;
             bd.data=vertices.data();bd.size=vertices.size()*sizeof(ModelVertex);
             bd.label="VSM certified deformed vertex stream";
             predeformedBuffers[pose]=gpu.createBuffer(bd);
@@ -1305,7 +1309,9 @@ struct Fixture {
                             expected[d.persistentId].emplace_back(p.firstIndex,p.indexCount);
                 });
                 const auto* cardModel=forest.billboardPrototype(profile.speciesId);
-                for(const auto& r:owner->roster().draws())if((r.animation&&r.animation->windRig)||r.vertex==cardModel->vb){
+                // Vulkan pools small models into one shared VB: the static fixed caster (214) can share the
+                // card's vertex buffer, so a card is a non-static roster draw on that buffer.
+                for(const auto& r:owner->roster().draws())if((r.animation&&r.animation->windRig)||(r.vertex==cardModel->vb&&!r.staticCaster)){
                     auto i=expected.find(r.instance);AIVERSE_TEST_CHECK(i!=expected.end());
                     auto range=std::find(i->second.begin(),i->second.end(),std::make_pair(r.firstIndex,r.indexCount));
                     AIVERSE_TEST_CHECK(range!=i->second.end());i->second.erase(range);
@@ -1666,6 +1672,8 @@ struct Fixture {
         windModel=modelFromParts("vsm-wind-receiver",{{"box",&box,mat,mat4{}}});
         AIVERSE_TEST_CHECK(windModel!=nullptr);
         auto& model=*windModel;model.batching.autoLod=false;
+        // The VSM wind certificate refuses shared geometry-pool pages (Vulkan pools small models; Metal did not).
+        model.batching.allowGeometryPool=false;
         for(auto& v:model.vertices)v.color=0xff000000u; // node 0, no flutter
         AIVERSE_TEST_CHECK(uploadModel(gpu,model,true));
         wind::WindMaskLibrary masks;wind::WindRig rig;rig.nodes.emplace_back();

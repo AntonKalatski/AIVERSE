@@ -53,7 +53,7 @@
     "    const float G=(ndl/(ndl*(1.0f-k)+k))*\n" \
     "                  (ndv/(ndv*(1.0f-k)+k));\n" \
     "    const float3 F0=mix(float3(.04f),base,metallic);\n" \
-    "    const float3 F=F0+(1.0f-F0)*pow(1.0f-vdh,5.0f);\n" \
+    "    const float3 F=F0+(1.0f-F0)*pow(max(1.0f-vdh,0.0f),5.0f);\n" \
     "    const float3 diffuse=base*(1.0f-metallic)*(1.0f-F)*\n" \
     "                         (1.0f/3.141592653589793f);\n" \
     "    const float3 specular=(D*G*F)/max(4.0f*ndl*ndv,1e-5f);\n" \

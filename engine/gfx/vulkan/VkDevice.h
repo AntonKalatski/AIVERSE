@@ -334,6 +334,21 @@ public:
     bool copyColor(TextureHandle from, TextureHandle to) override;
     bool readTextureAsync(TextureHandle, TextureReadbackDesc, TextureReadFn) override;
     bool readDepthTextureAsync(TextureHandle, DepthReadFn) override;
+    // Offscreen RGBA8 render-target readback (planar reflection diagnostics): the generic
+    // texture readback already returns tightly packed top-down rows; only RGBA8 is accepted.
+    bool readColorTextureAsync(TextureHandle h, ColorReadFn callback) override {
+        const VTexture* texture = textures_.get(h.id);
+        if (!callback || !texture || texture->format != PixelFormat::RGBA8 ||
+            texture->dimension != TextureDimension::Texture2D) return false;
+        return readTextureAsync(h, {}, [callback = std::move(callback)](TextureReadbackResult r) {
+            if (!r.success() || r.format != PixelFormat::RGBA8 ||
+                r.pixels.size() != size_t(r.width) * size_t(r.height) * 4u) {
+                callback(r.width, r.height, {});
+                return;
+            }
+            callback(r.width, r.height, std::move(r.pixels));
+        });
+    }
     bool gpuHealthy() const override { return healthy_; }
     bool waitIdle() override;
     bool beginGpuScope(uint64_t tag) override;

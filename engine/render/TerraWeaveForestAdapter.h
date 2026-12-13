@@ -381,11 +381,15 @@ public:
         const bool proveWind=hierarchicalWind_&&retainLumaCasterGeometry_&&treeGeometry()==ArborTreeGeometry::Merged;
         const bool proveImpostor=proveWind&&lumaImpostorCasters_;
         std::set<const render::Model*> freshlyUploaded;
-        const auto upload = [&](auto& registry) {
+        const auto upload = [&](auto& registry,bool proven) {
             for (auto& [id, model] : registry) {
                 (void)id;
                 if (model->vb.valid() && model->ib.valid()) continue;
                 render::prepareModelUpload(*model);
+                // VSM wind/impostor proofs certify the model's own VB/IB. Backends with shared
+                // indexed MDI (Vulkan) would otherwise move small prototypes and cards into a
+                // geometry-pool page, and the proof would be refused there.
+                if(proven)model->batching.allowGeometryPool=false;
                 if (!render::uploadModel(device, *model,false,true,retainLumaCasterGeometry_)) return false;
                 if(proveWind)freshlyUploaded.insert(model.get());
             }
@@ -393,7 +397,7 @@ public:
         };
         // A finite VSM route borrows the same retained exact upload used
         // by checked Luma geometry. Ordinary forests allocate no proof.
-        if(!upload(models_)||!upload(billboards_)||!upload(rootModels_))return false;
+        if(!upload(models_,proveWind)||!upload(billboards_,proveImpostor)||!upload(rootModels_,false))return false;
         if(proveWind){
             for(const auto& [id,model]:models_){
                 const auto old=sunVsmWindSources_.find(id);
