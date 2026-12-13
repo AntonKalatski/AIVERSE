@@ -1515,7 +1515,9 @@ void buildAndroid(const Game& g, Options& o) {
 #endif
                 std::string cmd = quote(py) + " " + quote(o.engine / "tools" / "agent_bridge" / "run_bridge.py");
                 if (!o.bridgeHome.empty()) cmd += " --home " + quote(o.bridgeHome);
-                cmd += " pair --android " + g.id + " --launch";
+                // --usb: adb reverse of the bridge port, the app uses https://127.0.0.1 (works over USB and adb
+                // over Wi-Fi, also when the phone is not on the computer's LAN; falls back to the LAN address).
+                cmd += " pair --android " + g.id + " --usb --launch";
                 if (run(cmd) != 0) info("MARKUP: код сопряжения не передан (мост запущен? телефон подключён?); введите код вручную в MARKUP → Pair");
             } else run(quote(adb) + " shell monkey -p " + g.id + " -c android.intent.category.LAUNCHER 1");
         } else {

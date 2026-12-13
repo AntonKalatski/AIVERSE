@@ -389,6 +389,17 @@ def cmd_start(args):
                                wake_argv=wake, home=str(home), verbose=True)
     except OSError as e:
         raise SystemExit("Cannot listen on port %d (%s). Another bridge running? Use --port." % (port, e.strerror))
+    # A phone on USB reaches the bridge through `adb reverse` on this computer's loopback: listen there too
+    # (same TLS certificate, which names 127.0.0.1; loopback is never reachable from the network).
+    loopback = None
+    if (args.bind or host) not in ("127.0.0.1", "0.0.0.0", "::", "localhost"):
+        try:
+            loopback = gateway.serve("127.0.0.1", port, str(cert), str(key), str(home / "bridge.db"),
+                                     wake_argv=wake, home=str(home), verbose=True)
+            import threading
+            threading.Thread(target=loopback.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True).start()
+        except OSError:
+            loopback = None   # loopback port taken: USB (adb reverse) needs --bind 0.0.0.0 then
     private_write(home / "bridge.pid", str(os.getpid()))
     grant = None if args.no_pair else create_pairing(home, store, args.ttl)
     if grant and args.code_file:
@@ -412,6 +423,9 @@ def cmd_start(args):
         pass
     finally:
         server.server_close()
+        if loopback:
+            loopback.shutdown()
+            loopback.server_close()
         try:
             (home / "bridge.pid").unlink()
         except OSError:
@@ -447,6 +461,8 @@ def push_android_code(args, code):
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", args.android):
         raise SystemExit("--android: give the app id (game.json \"id\", e.g. com.example.game)")
     adb = [shutil.which("adb") or "adb"] + (["-s", args.serial] if args.serial else [])
+    if not args.origin:
+        args.origin = usb_origin(adb, args)
     text = code + "\n" + (args.origin + "\n" if args.origin else "")
     script = "mkdir -p files/agent-bridge && cat > files/agent-bridge/pair-code && chmod 600 files/agent-bridge/pair-code"
     r = subprocess.run(adb + ["shell", "run-as", args.android, "sh", "-c", shlex.quote(script)],
@@ -457,6 +473,30 @@ def push_android_code(args, code):
     if args.launch:
         subprocess.run(adb + ["shell", "monkey", "-p", args.android, "-c", "android.intent.category.LAUNCHER", "1"],
                        capture_output=True, timeout=60)
+
+
+def usb_origin(adb, args):
+    """https://127.0.0.1:<port> when the phone reaches the bridge over USB (adb reverse), else None.
+
+    --usb sets up `adb reverse tcp:<port> tcp:<port>` itself; without it an existing reverse of the
+    bridge port is detected from `adb reverse --list`."""
+    home = Path(args.home).expanduser() if args.home else default_home()
+    port = load_state(home).get("port") or DEFAULT_PORT
+    want = "tcp:%d" % port
+    if getattr(args, "usb", False):
+        r = subprocess.run(adb + ["reverse", want, want], capture_output=True, timeout=60)
+        if r.returncode == 0:
+            return "https://127.0.0.1:%d" % port
+        print("adb reverse failed, the phone keeps the LAN address: " +
+              (r.stderr or r.stdout).decode(errors="replace").strip()[:300])
+        return None
+    r = subprocess.run(adb + ["reverse", "--list"], capture_output=True, timeout=60)
+    for line in r.stdout.decode(errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[-2] == want and parts[-1] == want:
+            print("USB: adb reverse of %s found, the phone uses https://127.0.0.1:%d" % (want, port))
+            return "https://127.0.0.1:%d" % port
+    return None
 
 
 def cmd_launch(args):
@@ -532,6 +572,7 @@ def main():
     pr.add_argument("--serial", help="adb device serial (with --android)")
     pr.add_argument("--origin", help="Bridge origin for the device, e.g. https://127.0.0.1:8443 over adb reverse (with --android)")
     pr.add_argument("--launch", action="store_true", help="Start the app after pushing the code (with --android)")
+    pr.add_argument("--usb", action="store_true", help="Phone over USB: set up adb reverse of the bridge port and use https://127.0.0.1 (with --android; an existing reverse is detected without it)")
     pr.set_defaults(func=cmd_pair)
     la = sub.add_parser("launch", help="Run a desktop Debug build that pairs by itself: launch -- <game> [args]")
     la.add_argument("--ttl", type=int, default=SESSION_TTL)
