@@ -23,6 +23,7 @@
 #include "engine/game/Script.h"
 #include "apps/editor/core/StudioPlayTools.h"
 #include "apps/studio-native/StudioHost.h"
+#include "apps/studio-native/StudioProjectAssetPath.h"
 #include "engine/platform/EnhancedInputProfileIO.h"
 #if defined(AIVERSE_WITH_VULKAN)
 #include "engine/gfx/vulkan/Vulkan.h"
@@ -4571,11 +4572,14 @@ bool StudioHost::sceneKey(StudioSceneKey key, bool down, StudioSceneMods mods, u
 Json StudioHost::assetThumbnail(const std::string& path) {
     const auto& ws = session_->workspace();
     if (ws.project.dir.empty()) throw std::runtime_error("Open a project first");
-    static const std::regex valid(R"(^content/[^\\]{1,500}$)");
-    if (!std::regex_match(path, valid) || path.find("..") != std::string::npos) throw std::runtime_error("Invalid asset path");
-    const fs::path source = fs::path(ws.project.dir) / fs::path(path);
+    // Type meshes may live in the project's models directory outside the catalog.
+    const auto ext = lowerExt(fs::path(path));
+    const bool typeMesh = path.starts_with("models/") && (ext == ".glb" || ext == ".gltf" || ext == ".obj");
+    if ((!path.starts_with("content/") && !typeMesh) || path.find("..") != std::string::npos)
+        throw std::runtime_error("Invalid asset path");
+    const auto source = studioProjectAssetPath(ws.project.dir, path);
+    if (source.empty()) throw std::runtime_error("Asset not found");
     std::error_code ec;
-    if (fs::is_symlink(fs::symlink_status(source, ec)) || !fs::is_regular_file(source, ec)) throw std::runtime_error("Asset not found");
     const auto size = fs::file_size(source, ec);
     const auto stamp = fs::last_write_time(source, ec).time_since_epoch().count();
     uint64_t hash = 1469598103934665603ull;
@@ -4599,7 +4603,6 @@ Json StudioHost::assetThumbnail(const std::string& path) {
         return true;
     };
     if (fs::is_regular_file(file, ec) && dataUrl(file)) return out;
-    const std::string ext = lowerExt(source);
     static const std::set<std::string> images = {".png", ".jpg", ".jpeg", ".tga", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".psd", ".hdr"};
     static const std::set<std::string> models = {".glb", ".gltf", ".obj", ".fbx", ".dae", ".ply", ".stl"};
     if (images.count(ext)) {
@@ -5055,7 +5058,7 @@ Json StudioHost::viewportInput(const Json& input) {
     // Pointer/keyboard navigation comes from HTML only in composite mode (the native view handles it
     // otherwise); toolbar commands work in both.
     const bool toolbarCommand = kind == "focus" || kind == "reset" || kind == "view" || kind == "projection" || kind == "tool" ||
-                                kind == "hover" || kind == "frameAll" || kind == "camera";
+                                kind == "hover" || kind == "frameAll" || kind == "camera" || kind == "placeAsset";
     if (!preview_ || (!htmlComposite_ && !toolbarCommand) ||
         (kind != "tool" && (!placement_.visible || !platform_.surfaceDrawable(StudioSurface::Scene))))
         throw std::runtime_error("Viewport input unavailable");
@@ -5287,11 +5290,22 @@ Json StudioHost::viewportInput(const Json& input) {
         zoom(wheel);
         return ok();
     }
-    if (kind == "pick") {
+    if (kind == "pick" || kind == "placeAsset") {
         const double x = input["x"].toDouble(), y = input["y"].toDouble(), w = input["width"].toDouble(), h = input["height"].toDouble();
         if (!input["x"].isNumber() || !input["y"].isNumber() || !input["width"].isNumber() || !input["height"].isNumber() ||
             !finite({x, y, w, h}) || w < 2 || h < 2 || w > 20000 || h > 20000 || x < 0 || y < 0 || x > w || y > h)
             throw std::runtime_error("Invalid pick coordinates");
+        if (kind=="placeAsset") {
+            // A resolved in-window Assets drag uses the same scene placement
+            // and document validation as a native file drop on the GPU view.
+            const auto path=input.getStr("asset");
+            if(projectLoading_ || !session_ || session_->workspace().project.dir.empty() ||
+               input.getStr("projectPath")!=session_->workspace().project.dir ||
+               path.empty() || path.size()>1024 || path.rfind("content/",0)!=0)
+                throw std::runtime_error("Invalid project asset drop");
+            result.set("ok",Json::fromBool(placeAsset(path,x,y,w,h)));
+            return result;
+        }
         if (input.has("roadToken")) {
             if (pickingRoad_ && input.getStr("roadToken")==scenePickerToken_)
                 roadPick(x,y,w,h,input.getBool("chain"));

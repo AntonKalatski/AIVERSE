@@ -619,6 +619,13 @@ existing test target names remain unchanged for test-runner compatibility.
 
 ## 2D Studio Web panels (`studio.panelInput`)
 
+List widgets may send an isolated activation to `studio.panelInput` with `widgetSelection: true`, a
+dedicated viewport for that widget and one sample carrying the currently held modifier codes. The host resolves
+`Command` and `Shift` in InputFlow and returns `selection` as `replace`, `toggle`, `range` or `extend`.
+It cancels the widget owner immediately afterwards. An unfocused sender receives `focused: false` and no
+selection intent. Keep the range anchor, ordering and selected records in the widget. Cancel pending replies
+when focus or project changes. See the Assets folder list in `components/AssetsPanel.tsx`.
+
 Plans, schematics and site maps drawn in HTML or SVG by Studio or by an installed package use one shared
 native owner, `apps/studio-native/StudioPanelInput.h`. The browser side, `createPanelInput` from the Studio UI
 library (`apps/studio-web/src/ui/panelInput.ts`, imported as `studio-ui`), only captures pointer, wheel and key
@@ -641,3 +648,25 @@ Every event carries `shift` when a Shift key is held. A blurred WebView or a `{c
 the gesture. `studio.panelInput.get` and `studio.panelInput.set {keys:[4 DOM codes]}` read and write the user
 profile `studio-panel-input.json` beside the preview profile; changes apply to open panels and cancel held
 gestures. Panels map events to their own document edits; they never interpret physical buttons or keys.
+
+### Studio tab gestures
+
+The desktop shell captures one tab gesture through `PanelInput.captureWidget` using the existing
+`studio.panelInput` endpoint with panel `workspace` and viewport `dock-tabs`. The transport sends
+window coordinates, resets between presses, restores an omitted WebKit button mask from the
+press and clears capture on release, blur or cancellation. InputFlow supplies selection, movement
+and the configured Cancel action. Dock placement consumes these events and owns only layout geometry.
+The browser preview uses the standard draggable widget and the same placement rules.
+
+### Studio dividers and reference transfers
+
+Desktop dividers and project reference sources use `PanelInput.captureWidget` with dedicated owners.
+The optional `latestPosition` transport coalesces queued consecutive moves with identical button state.
+It preserves the press, key boundaries and the final held position before release. Never enable it for
+drawing or travel-dependent tools that need every sample. Studio previews split ratios on the affected
+DOM container and commits once. A browser without a host uses only the range widget's coordinate updates.
+
+Reference drags use the host's resolved select, drag, dragEnd and cancellation events. Hit-test in
+window coordinates on release. Route a model dropped on the scene to `studio.viewportInput` with
+`kind=placeAsset`, project identity, content path, viewport-relative point and size. The host checks
+visibility, coordinates and project before using the same placement method as a native drop.

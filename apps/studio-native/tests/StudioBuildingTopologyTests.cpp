@@ -13,7 +13,15 @@ int main(int argc,char** argv){
     for(const auto& style:catalog["styles"].items()){
         if(style.getStr("id")=="scifi-space")distinctSpace=style.getStr("setting")=="scifi-space";
         if(style.getStr("id")=="underwater")AIVERSE_TEST_CHECK(style.getStr("recommendedRoof")=="dome");
-        if(style.getStr("id")!="scifi")AIVERSE_TEST_CHECK(style["functions"].size()>=8);
+        // The two specialized packs ship smaller role sets. Check every
+        // authored role so omissions are caught even in the larger packs.
+        const auto id=style.getStr("id");
+        const auto source=studio::buildingStudioDetail::load(argv[1],id);
+        const auto& functions=style["functions"];
+        const size_t minimum=id=="industrial-steel"?5:id=="scifi"?4:8;
+        AIVERSE_TEST_CHECK(functions.size()>=minimum && functions.size()==source.structures.size());
+        for(size_t i=0;i<functions.size();++i)
+            AIVERSE_TEST_CHECK(functions[i].getStr("id")==source.structures[i].id);
         for(const auto& slot:style["materials"].items()){
             AIVERSE_TEST_CHECK(!style["surfaces"][slot.str()].getStr("pattern").empty());
         }

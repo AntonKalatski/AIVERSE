@@ -392,7 +392,7 @@ button:disabled {
   min-height:120px;
   position:relative;
   overflow:hidden;
-  background:radial-gradient(ellipse at 52% 48%,#1a2b42 0%,#111d2f 47%,#0b1422 100%)}
+  background:var(--au-scene-placeholder,radial-gradient(ellipse at 52% 48%,#1a2b42 0%,#111d2f 47%,#0b1422 100%))}
 
 .viewport-grid {
   position:absolute;

@@ -313,6 +313,7 @@ function newId(tree: DockTree, prefix: string): string {
 export function moveTab(tree: DockTree, panel: StudioPanel, stackId: string, before?: StudioPanel): DockTree {
   const t=normalizeDockTree(tree);
   if(!known(panel) || !findDockStack(t,stackId))return t;
+  if(before===panel&&panelStack(t,panel)===stackId)return tree;
   const without=remove(t.root,panel);
   const root=update(without,stackId,n=>{
     if(n.kind!=='stack')return n;
@@ -370,26 +371,32 @@ export function resizeDockSplit(tree: DockTree, id: string, ratio: number): Dock
   if(!Number.isFinite(ratio))return t;
   return {version:3,root:update(t.root,id,n=>n.kind==='split'?{...n,ratio:size(ratio,.5,MIN_RATIO,MAX_RATIO)}:n)};
 }
+// Invalid serialized input falls back to the default workspace. An interactive
+// split must instead leave the user's current layout intact at the depth limit.
+function checkedSplit(original:DockTree,root:DockNode):DockTree{
+  const compact=compactDockTree({version:3,root});
+  const fits=(node:DockNode,depth:number):boolean=>depth<=MAX_DEPTH&&
+    (node.kind==='stack'||(fits(node.first,depth+1)&&fits(node.second,depth+1)));
+  return fits(compact.root,0)&&dockStacks(compact).length<=24?compact:original;
+}
 /** Dock a panel against the whole workspace, so a bottom strip can become a full-height column. */
 export function splitDockRoot(tree: DockTree, panel: StudioPanel, side: DockEdge): DockTree {
   const t=normalizeDockTree(tree);
-  if(!known(panel) || !panelStack(t,panel))return t;
-  if(t.root.kind==='stack' && t.root.tabs.length===1 && t.root.tabs[0]===panel)return t;
-  if(dockStacks(t).length>=24)return t;
+  if(!known(panel))return tree;
+  if(t.root.kind==='stack'&&(t.root.tabs.length===0||(t.root.tabs.length===1&&t.root.tabs[0]===panel)))return tree;
   const splitId=newId(t,'split'), stackIdNew=newId(t,'dock');
   const next=compactDockTree({version:3,root:remove(t.root,panel)});
   const axis:DockAxis=side==='left'||side==='right'?'horizontal':'vertical';
   const early=side==='left'||side==='top';
   const portion=axis==='horizontal'?.22:.28;
   const fresh=stack(stackIdNew,[panel],panel);
-  return normalizeDockTree({version:3,root:split(splitId,axis,early?portion:1-portion,early?fresh:next.root,early?next.root:fresh)});
+  return checkedSplit(tree,split(splitId,axis,early?portion:1-portion,early?fresh:next.root,early?next.root:fresh));
 }
 export function splitDockStack(tree: DockTree, panel: StudioPanel, stackId: string, side: DockEdge): DockTree {
   const t=normalizeDockTree(tree),target=findDockStack(t,stackId);
   if(!target || !known(panel))return t;
   const from=panelStack(t,panel);
-  if(from===stackId && target.tabs.length===1)return t;
-  if(dockStacks(t).length>=24)return t;
+  if(from===stackId && target.tabs.length===1)return tree;
   const next=remove(t.root,panel);
   const splitId=newId(t,'split'), stackIdNew=newId(t,'dock');
   const axis:DockAxis=side==='left'||side==='right'?'horizontal':'vertical';
@@ -399,7 +406,7 @@ export function splitDockStack(tree: DockTree, panel: StudioPanel, stackId: stri
     const fresh=stack(stackIdNew,[panel],panel);
     return split(splitId,axis,.5,early?fresh:n,early?n:fresh);
   });
-  return normalizeDockTree({version:3,root});
+  return checkedSplit(tree,root);
 }
 export function migrateDockV2(input: unknown): DockTree {
   const v=object(input),areas=object(v?.areas),active=object(v?.active);

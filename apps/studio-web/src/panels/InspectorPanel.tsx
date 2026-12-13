@@ -4,13 +4,16 @@ import { MapInspector } from './MapInspector';
 import { copyText } from '../clipboard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box, ChevronDown, ChevronRight, Info, Lightbulb, Lock, LockOpen, MoreVertical, Move3d, Puzzle, Search, Shield, User
+  Box, ChevronDown, ChevronRight, Lightbulb, Lock, LockOpen, MoreVertical, Move3d, Puzzle, Search, Shield, User
 } from 'lucide-react';
-import type { StudioComponentCatalogItem, StudioInspectorComponent, StudioProperty } from '../types';
+import type { StudioComponentCatalogItem, StudioInspectorComponent } from '../types';
 import { invoke, onNativeEvent } from '../bridge';
+import PropertyVector from '../components/PropertyVector';
+import {propertyRows} from '../propertyLogic';
 import PropertyField from '../components/PropertyField';
 import GranularGridEditor from '../components/GranularGridEditor';
-import { StudioButton, StudioContextMenu, StudioEmptyState, StudioIconButton, StudioLoader, type StudioMenuItem } from '../ui';
+import {useLocale,tr} from '../locale';
+import { StudioButton, StudioCheckbox, StudioContextMenu, StudioEmptyState, StudioIconButton, StudioLoader, type StudioMenuItem } from '../ui';
 import { canRemove, canReset, copyValues, mergeInspectors, missingOption, pasteValues, resetValues, type CopiedComponent, type FieldValue } from './inspectorActions';
 import type { StudioInspector } from '../types';
 import { fuzzyScore } from '../commandSearch';
@@ -32,41 +35,22 @@ const readCollapsed = (): Record<string, boolean> => {
   catch { return {}; }
 };
 
-/** Unity-like Transform rows: Position, Rotation and Scale, each X Y Z. */
-const VECTOR_ROWS: Array<{ label: string; keys: Record<string, string> }> = [
-  { label: 'Position', keys: { x: 'X', y: 'Y', height: 'Y', z: 'Z' } },
-  { label: 'Rotation', keys: { rotationX: 'X', rotationY: 'Y', rotationZ: 'Z', yaw: 'Y', facing: 'Y' } },
-  { label: 'Scale', keys: { scaleX: 'X', scaleY: 'Y', scaleZ: 'Z', scale: 'XYZ' } },
-];
-function splitVectors(properties: StudioProperty[]) {
-  const used = new Set<StudioProperty>();
-  const rows = VECTOR_ROWS.map(row => {
-    const fields = properties.filter(p => p.type === 'number' && p.key in row.keys);
-    fields.forEach(field => used.add(field));
-    return { label: row.label, fields: fields.map(field => ({ field, axis: row.keys[field.key] })) };
-  }).filter(row => row.fields.length > 0);
-  // Only treat as vectors when this looks like a transform (has a position).
-  if (!rows.some(row => row.label === 'Position' && row.fields.length >= 2)) return { rows: [], rest: properties };
-  return { rows, rest: properties.filter(p => !used.has(p)) };
-}
-
 function ComponentCard({ component, entityId, busy, collapsed, onToggle, onChange, onMenu, onCreateMaterial }: {
   component: StudioInspectorComponent; entityId: string; busy: boolean; collapsed: boolean;
   onToggle: () => void; onChange: (key: string, value: FieldValue) => void;
   onMenu: (x: number, y: number) => void; onCreateMaterial: (name: string) => void;
 }) {
   const Icon = ICONS[component.id] ?? Puzzle;
-  const { rows, rest } = component.id === 'SurfacePlacement'
-    ? { rows: [], rest: component.properties } : splitVectors(component.properties);
+  const allSlots=component.properties.find(p=>p.reference==='material'&&p.key==='material:*'&&!p.mixed)?.value;
   const menuButton = useRef<HTMLButtonElement | null>(null);
   return <section className={'insp-comp' + (collapsed ? ' is-collapsed' : '')} aria-label={component.title}
     onContextMenu={event => { if ((event.target as HTMLElement).closest('.insp-comp__headrow')) { event.preventDefault(); onMenu(event.clientX, event.clientY); } }}>
     <div className="insp-comp__headrow">
-      <button type="button" className="insp-comp__head" aria-expanded={!collapsed} onClick={onToggle}>
+      <button type="button" className="insp-comp__head" aria-expanded={!collapsed} onClick={onToggle}
+        title={component.note} aria-description={component.note}>
         {collapsed ? <ChevronRight size={12}/> : <ChevronDown size={12}/>}
         <Icon size={13} className="insp-comp__icon"/>
         <span className="insp-comp__title">{component.title}</span>
-        {component.note && <span className="insp-comp__note" title={component.note}><Info size={12}/></span>}
       </button>
       <button type="button" ref={menuButton} className="insp-comp__menu" aria-label={component.title + ' menu'} aria-haspopup="menu"
         onClick={() => { const r = menuButton.current?.getBoundingClientRect(); if (r) onMenu(r.right - 180, r.bottom + 2); }}>
@@ -83,23 +67,20 @@ function ComponentCard({ component, entityId, busy, collapsed, onToggle, onChang
       {component.id === 'GranularField' && <GranularGridEditor
         properties={component.properties} disabled={busy}
         onCommit={serialized => onChange('grid', serialized)}/>}
-      {rows.map(row => <div key={row.label} className="insp-row insp-row--vector"
-        title={row.fields.map(({field}) => field.description).filter(Boolean).join('\n') || undefined}>
-        <span className="insp-row__label">{row.label}</span>
-        <div className="insp-vector">
-          {row.fields.map(({field, axis}) => <PropertyField key={entityId + component.id + field.key} variant="axis"
-            className={'insp-axis--' + axis}
-            property={{ ...field, label: axis, description: undefined }}
-            disabled={busy || field.editable === false} onChange={value => onChange(field.key, value)}/>)}
-        </div>
-      </div>)}
-      {rest.filter(property => component.id !== 'GranularField' ||
-        !['width','height','mass','solid'].includes(property.key)).map(property => {
+      {propertyRows(component.properties.filter(property => component.id !== 'GranularField' ||
+        !['width','height','mass','solid'].includes(property.key))).map(row => {
+        if(row.kind==='vector')return <PropertyVector key={entityId+component.id+row.label}
+          row={row} disabled={busy} onChange={onChange}/>;
+        const property=row.field;
         const missing = missingOption(property);
-        const shown = missing ? { ...property, options: [...(property.options ?? []), { label: String(property.value) + ' (missing)', value: String(property.value) }] } : property;
+        const shown = property.reference==='material'&&!property.value&&allSlots
+          ? {...property,fallbackMaterial:String(allSlots)}
+          : missing&&!property.reference
+            ? {...property,options:[...(property.options??[]),{label:String(property.value)+' (missing)',value:String(property.value)}]}
+            : property;
         return <div key={entityId + component.id + property.key} className={missing ? 'insp-field is-missing' : 'insp-field'}>
           <PropertyField property={shown} disabled={busy || property.editable === false} onChange={value => onChange(property.key, value)}/>
-          {missing && component.id === 'MeshRenderer' && <div className="insp-missing" role="alert">Material missing from this project ·
+          {missing && !property.mixed && property.editable!==false && component.id === 'MeshRenderer' && <div className="insp-missing" role="alert">Material missing from this project ·
             <button type="button" disabled={busy} onClick={() => onCreateMaterial(String(property.value))}>Create “{String(property.value)}”</button>·
             <button type="button" disabled={busy} onClick={() => onChange(property.key, '')}>Use default</button></div>}
         </div>;
@@ -159,6 +140,7 @@ function AddComponent({ entityId, busy, onPick }: { entityId: string; busy: bool
 /** Unity-style Inspector: entity header + its document components. */
 export default function InspectorPanel({ inspector: primary, selected, busy, inspectorRecord, inspectorPinned, toggleInspectorPin,
   select, changeProperty, setBusy, commitSnapshot, showPanel, reportError, snapshot }: StudioPanelContext) {
+  const locale=useLocale();
   const [status, setStatus] = useState('');
   const lua = useLuaMenu(commitSnapshot, showPanel, setStatus, reportError);
   // Multi-selection: read every selected object and show their common components.
@@ -284,7 +266,12 @@ export default function InspectorPanel({ inspector: primary, selected, busy, ins
             if (event.key === 'Escape') { cancelNameOnBlur.current = true; event.currentTarget.blur(); } }}/>
         {lock}
       </div>
-      <div className="insp__meta"><span>{inspector.kind}</span><code title="Document entity ID">{inspector.id}</code></div>
+      <div className="insp__meta">
+        <span>{inspector.kind}</span><code title="Document entity ID">{inspector.id}</code>
+        {inspector.enabled!==undefined && <StudioCheckbox className="insp__enabled" label={tr(locale,'Enabled')}
+          checked={inspector.enabled} disabled={busy}
+          onChange={event=>void changeProperty('enabled',event.currentTarget.checked,'Entity')}/>}
+      </div>
       <ExtensionSlot slot="inspector.header" props={{entityId: inspector.id, kind: inspector.kind, name: inspector.name, components: inspector.components.map(c => c.id)}}/>
       {!inspectorPinned && snapshot?.canScaleEvolveRegions && snapshot.graphDocument && snapshot.selectedIds &&
         <EvolveGroupNumeric key={JSON.stringify([snapshot.graphDocument.epoch,snapshot.selectedIds])}

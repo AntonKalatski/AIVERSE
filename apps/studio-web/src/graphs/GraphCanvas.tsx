@@ -1,10 +1,12 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {KeyboardEvent,PointerEvent} from 'react';
-import {StudioButton} from '../ui';
+import {StudioButton,StudioIconButton} from '../ui';
 import {moveGroup,selectInRect,selectionRect,selectNode} from './graphSelection';
 import type {Point,Positioned,Rect} from './graphSelection';
 import type {GraphView} from './graphFramework';
-import {graphGeometry,nodeWidth,samePort} from './graphGeometry';
+import {Maximize2,Minimize2,Route,PanelsTopLeft,Map as MiniMap} from 'lucide-react';
+import {useLocale,tr} from '../locale';
+import {graphBranch,graphGeometry,nodeWidth,samePort} from './graphGeometry';
 import type {PortRef} from './graphGeometry';
 import '../panels/graphSurface.css';
 import './GraphCanvas.css';
@@ -20,6 +22,7 @@ export interface GraphCanvasProps {
  onSelect:(id:string)=>void; onMove:(id:string,x:number,y:number)=>void;
 }
 export default function GraphCanvas({view,heat,highlighted,selected,label,disabled,readOnly,pendingOutput,onOutput,onInput,onSelect,onMove,selection,onSelection,onMoveGroup,commands,onCancel,moveLimit=2000,enhancedNavigation=false,typedPorts=false,onAddMenu,onConnect,groups=[]}:GraphCanvasProps) {
+ const locale=useLocale();
  const svg=useRef<SVGSVGElement>(null);
  const scroll=useRef<HTMLDivElement>(null);
  const drag=useRef<{pointer:number;origin:Point;nodes:Positioned[]}|null>(null);
@@ -28,7 +31,20 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
  const [preview,setPreview]=useState<Positioned[]>([]);
  const [rect,setRect]=useState<Rect|null>(null);
  const ids=selection??(selected?[selected]:[]);
- const geometry=graphGeometry(view,preview);
+ const [compact,setCompact]=useState(false);
+ const [trace,setTrace]=useState(false);
+ const [showMap,setShowMap]=useState(true);
+ const [focus,setFocus]=useState(false);
+ const focusLabel=tr(locale,focus?'Restore graph':'Focus graph');
+ const workspace=useRef<HTMLDivElement>(null);
+ const geometry=graphGeometry(view,preview,compact);
+ const branch=trace&&ids.length?graphBranch(geometry.wires,ids):null;
+ useLayoutEffect(()=>{
+  const el=workspace.current;
+  if(!el||!focus||!el.showPopover)return;
+  el.showPopover();
+  return ()=>{if(el.matches(':popover-open'))el.hidePopover()};
+ },[focus]);
  const [cursor,setCursor]=useState<Point|null>(null);
  const [menu,setMenu]=useState(false);
  const wireDrag=useRef<{pointer:number;from:PortRef;x:number;y:number;moved:boolean}|null>(null);
@@ -75,7 +91,7 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
   const delta=offsets[event.key];if(!delta||readOnly)return;
   event.preventDefault();onSelect(node.id);onMove(node.id,node.x+delta[0],node.y+delta[1]);
  };
- const maxHeight=Math.max(320,...view.nodes.map(n=>n.y+(geometry.nodes.find(g=>g.id===n.id)?.height??54)+36));
+ const maxHeight=Math.max(320,...geometry.nodes.map(n=>n.y+n.height+36));
  const maxWidth=Math.max(520,...view.nodes.map(n=>n.x+nodeWidth+36));
  useEffect(()=>{const el=scroll.current;if(!el||!enhancedNavigation)return;const update=()=>setViewport({x:el.scrollLeft/zoom,y:el.scrollTop/zoom,w:el.clientWidth/zoom,h:el.clientHeight/zoom});update();el.addEventListener("scroll",update);const observer=new ResizeObserver(update);observer.observe(el);return()=>{el.removeEventListener("scroll",update);observer.disconnect();};},[zoom,enhancedNavigation,maxWidth,maxHeight]);
  const fit=()=>{
@@ -95,7 +111,8 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
   el.scrollLeft=point.x*zoom-el.clientWidth/2;
   el.scrollTop=point.y*zoom-el.clientHeight/2;
  };
- return <div className="au-graph-workspace" onContextMenu={e=>{if(!disabled&&(commands?.length||onAddMenu)){e.preventDefault();setMenu(v=>!v)}}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))space.current=false;}} onKeyUp={e=>{if(e.code==='Space')space.current=false;}} onKeyDown={e=>{if(e.key==='Escape'){
+ return <div ref={workspace} popover={focus?'manual':undefined} data-native-overlay={focus?'':undefined}
+  className={'au-graph-workspace'+(focus?' graph-focus':'')} onContextMenu={e=>{if(!disabled&&(commands?.length||onAddMenu)){e.preventDefault();setMenu(v=>!v)}}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))space.current=false;}} onKeyUp={e=>{if(e.code==='Space')space.current=false;}} onKeyDown={e=>{if(e.key==='Escape'){
    if(wireDrag.current){wireDrag.current=null;suppressClick.current=true;e.stopPropagation();}
    setMenu(false);onCancel?.();return;
   }if(disabled||e.defaultPrevented)return;const target=e.target as HTMLElement;if(target.closest('input,textarea,select,[contenteditable=true]'))return;if(enhancedNavigation&&e.code==='Space'&&e.target===svg.current){e.preventDefault();space.current=true;return;}const chord=(e.metaKey||e.ctrlKey?'mod+':'')+(e.shiftKey?'shift+':'')+e.key.toLowerCase();const command=commands?.find(c=>c.shortcut===chord&&!c.disabled);if(command){e.preventDefault();e.stopPropagation();setMenu(false);command.run();}}}>
@@ -104,6 +121,14 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
   <StudioButton size="sm" aria-label={Math.round(zoom*100)+'% · Reset zoom to 100%'} title="Reset zoom to 100%" onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</StudioButton>
   <StudioButton size="sm" aria-label="Zoom in" title="Zoom in" disabled={zoom>=2} onClick={()=>setZoom(z=>Math.min(2,z+.25))}>+</StudioButton>
   <StudioButton size="sm" aria-label="Fit graph to window" title="Fit graph to window (Home on canvas)" onClick={fit}>Fit</StudioButton>
+  <StudioIconButton size="sm" variant="ghost" aria-label={tr(locale,'Trace branch')} title={tr(locale,'Trace branch')} aria-pressed={trace}
+    icon={<Route size={14}/>} onClick={()=>setTrace(v=>!v)}/>
+  {view.nodes.some(n=>n.thumbnail)&&<StudioIconButton size="sm" variant="ghost" aria-label={tr(locale,'Compact nodes')} title={tr(locale,'Compact nodes')}
+    icon={<PanelsTopLeft size={14}/>} aria-pressed={compact} onClick={()=>setCompact(v=>!v)}/>}
+  {enhancedNavigation&&<StudioIconButton size="sm" variant="ghost" aria-label={tr(locale,'Minimap')} title={tr(locale,'Minimap')}
+    icon={<MiniMap size={14}/>} aria-pressed={showMap} onClick={()=>setShowMap(v=>!v)}/>}
+  <StudioIconButton size="sm" variant="ghost" title={focusLabel} aria-label={focusLabel}
+    icon={focus?<Minimize2 size={14}/>:<Maximize2 size={14}/>} onClick={()=>setFocus(v=>!v)}/>
   {onAddMenu&&<StudioButton size="sm" disabled={disabled} onClick={onAddMenu}>Search nodes</StudioButton>}
   {commands?.length&&<StudioButton size="sm" aria-expanded={menu} disabled={disabled} onClick={()=>setMenu(v=>!v)}>Actions</StudioButton>}
  </div>
@@ -139,11 +164,11 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
     const d=drag.current;if(d?.pointer===event.pointerId)setPreview(moveGroup(d.nodes,p.x-d.origin.x,p.y-d.origin.y,moveLimit));
    }} onPointerUp={e=>end(e,true)} onPointerCancel={e=>end(e,false)} onLostPointerCapture={e=>end(e,false)}>
    {groups.map(g=>{const members=geometry.nodes.filter(n=>g.members.includes(n.id));if(!members.length)return null;const x=Math.max(0,Math.min(...members.map(n=>n.x))-12),y=Math.max(0,Math.min(...members.map(n=>n.y))-24),w=Math.max(...members.map(n=>n.x+nodeWidth))+12-x,h=Math.max(...members.map(n=>n.y+n.height))+12-y;return <g key={g.id} pointerEvents="none"><rect x={x} y={y} width={w} height={h} rx="8" fill="var(--au-accent)" fillOpacity=".08" stroke="var(--au-accent)" strokeDasharray="5 4"/><text x={x+8} y={y+15} fill="var(--au-text-soft)" fontSize="11">{g.title}</text></g>;})}
-   {geometry.wires.map(edge=><path key={edge.id} className="graph-wire" data-emphasis={ids.length ? (ids.includes(edge.from)||ids.includes(edge.to) ? 'active' : 'quiet') : undefined} d={curve(edge.x1,edge.y1,edge.x2,edge.y2)} fill="none" stroke="var(--au-accent)" strokeWidth="2" pointerEvents="none"/>)}
+   {geometry.wires.map(edge=><path key={edge.id} className="graph-wire" data-emphasis={ids.length ? ((branch ? branch.wires.has(edge.id) : ids.includes(edge.from)||ids.includes(edge.to)) ? 'active' : 'quiet') : undefined} d={curve(edge.x1,edge.y1,edge.x2,edge.y2)} fill="none" stroke="var(--au-accent)" strokeWidth="2" pointerEvents="none"/>)}
    {pending&&cursor&&<path d={curve(pending.x,pending.y,cursor.x,cursor.y)} fill="none" stroke="var(--au-accent)" strokeDasharray="4 3" pointerEvents="none"/>}
    {geometry.nodes.map(node=>{
     const height=node.height;
-    return <g key={node.id} className="au-graph-node"
+    return <g key={node.id} className="au-graph-node" opacity={branch && !branch.nodes.has(node.id) ? .38 : 1}
     transform={`translate(${node.x} ${node.y})`} tabIndex={disabled?-1:0}
     role="group" aria-label={node.id+' '+node.label} aria-description={node.outputChannels?.length?'Shader outputs: '+node.outputChannels.join(', '):undefined}
     onKeyDown={event=>key(event,node)}
@@ -157,7 +182,7 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
      event.currentTarget.setPointerCapture(event.pointerId);
     }}>
     <rect width="130" height={height} rx="7" fill={ids.includes(node.id)?'var(--au-accent-strong)':'var(--au-panel-raised)'}
-     stroke={ids.includes(node.id)?'var(--au-accent-ink)':'var(--au-accent)'} strokeWidth={highlighted?.includes(node.id)?3:1}/>
+     stroke={ids.includes(node.id)?'var(--au-accent-ink)':branch?.nodes.has(node.id)?'var(--au-accent)':'var(--au-line-strong)'} strokeWidth={highlighted?.includes(node.id)?3:1}/>
     {heat&&Number.isFinite(heat[node.id])&&heat[node.id]>0&&<rect x="1.5" y="1.5" width="127" height={height-3} rx="6" fill="var(--au-accent)" opacity={0.1+0.55*Math.min(1,heat[node.id])} pointerEvents="none"/>}
     {highlighted?.includes(node.id)&&<text x="118" y="15" textAnchor="end" fill="var(--au-text)" fontSize="10">●</text>}
     {node.values ? <>
@@ -180,12 +205,15 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
       </g>}
      </svg>
     </> : <>
-    <text x="10" y="15" fill="var(--au-text)" fontSize="11">{node.id}</text>
-    <text x="10" y={height-5} fill="var(--au-text-soft)" fontSize="10">{node.label}</text>
+    <title>{node.label===node.id?node.id:node.label+' · '+node.id}</title>
+    <svg x="10" width={nodeWidth-20} height={height} overflow="hidden">
+     <text y="15" fill="var(--au-text)" fontSize="11" fontWeight="600">{node.label||node.id}</text>
+     {node.label&&node.id!==node.label&&<text y={height-5} fill="var(--au-text-soft)" fontSize="10">{node.id}</text>}
+    </svg>
     </>}
     {node.thumbnail&&<image href={node.thumbnail} x="35" y={height-86} width="60" height="60" preserveAspectRatio="xMidYMid meet" style={{imageRendering:"pixelated"}} pointerEvents="none"/>}
     {node.thumbnail&&<text x="65" y={height-17} textAnchor="middle" fill="var(--au-text-muted)" fontSize="8">CPU</text>}
-    {geometry.ports.filter(p=>p.node===node.id).map(p=><g key={p.direction+':'+p.port}>{typedPorts&&<text x={p.direction==='input'?9:nodeWidth-9} y={p.y-node.y+3} textAnchor={p.direction==='input'?'start':'end'} fill={portColor(p.type)} fontSize="9" pointerEvents="none">{p.direction==='input'?p.port+': '+p.type:p.type}</text>}<circle key={p.direction+':'+p.port}
+    {geometry.portsByNode.get(node.id)?.map(p=><g key={p.direction+':'+p.port}>{typedPorts&&<text x={p.direction==='input'?9:nodeWidth-9} y={p.y-node.y+3} textAnchor={p.direction==='input'?'start':'end'} fill={portColor(p.type)} fontSize="9" pointerEvents="none">{p.direction==='input'?p.port+': '+p.type:p.type}</text>}<circle key={p.direction+':'+p.port}
      cx={p.x-node.x} cy={p.y-node.y} r="5" role={p.direction==='output'?(onOutput?'button':undefined):(onInput?'button':undefined)} aria-disabled={disabled||readOnly||undefined} tabIndex={disabled||readOnly||!(p.direction==='output'?onOutput:onInput)?-1:0}
      aria-label={node.id+' '+p.direction+' '+p.port+' '+p.type}
      aria-pressed={p.direction==='output'?samePort(pendingOutput,p):undefined}
@@ -200,7 +228,7 @@ export default function GraphCanvas({view,heat,highlighted,selected,label,disabl
    </g>})}
    {rect&&<rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} fill="var(--au-accent)" fillOpacity="0.12" stroke="var(--au-accent)" strokeDasharray="4 3" pointerEvents="none"/>}
   </svg>
- </div>{enhancedNavigation&&<svg className="au-graph-minimap" viewBox={`0 0 ${maxWidth} ${maxHeight}`} role="img" aria-label="Graph minimap"
+ </div>{enhancedNavigation&&showMap&&<svg className="au-graph-minimap" viewBox={`0 0 ${maxWidth} ${maxHeight}`} role="img" aria-label="Graph minimap"
   onPointerDown={event=>{
    if(!event.isPrimary||event.button!==0)return;
    event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);navigateMinimap(event);

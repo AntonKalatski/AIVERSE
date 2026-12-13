@@ -98,6 +98,17 @@ int main(){
         auto request=[](const char* viewport,const char* samples){
             return aiverse::Json::parse(std::string(R"({"panel":"hospital-sdk","viewport":")")+viewport+R"(","samples":)"+samples+"}");
         };
+        const auto choose=[&](const char* json,bool focused=true){
+            auto p=request("folder-list",json);
+            p.set("widgetSelection",aiverse::Json::fromBool(true));
+            return host.handle(1,focused,p)["selection"].str();
+        };
+        AIVERSE_TEST_CHECK(choose(R"([{"cancel":false,"keys":["ControlLeft"]}])")=="toggle");
+        AIVERSE_TEST_CHECK(choose(R"([{"cancel":false,"keys":["MetaRight"]}])")=="toggle");
+        AIVERSE_TEST_CHECK(choose(R"([{"cancel":false,"keys":["ShiftLeft"]}])")=="range");
+        AIVERSE_TEST_CHECK(choose(R"([{"cancel":false,"keys":["ControlRight","ShiftLeft"]}])")=="extend");
+        AIVERSE_TEST_CHECK(choose(R"([{"cancel":false,"keys":["ShiftRight"]}])",false).empty());
+        AIVERSE_TEST_CHECK(choose(R"([{"cancel":false}])")=="replace");
         auto press=host.handle(1,true,request("plan",R"([{"cancel":false,"x":0,"y":0,"buttons":1},{"cancel":false,"x":12,"y":0,"buttons":1}])"));
         AIVERSE_TEST_CHECK(press["events"].size()==2&&press["events"][0].getStr("kind")=="dragStart");
         // Another viewport of the same panel is an independent owner.

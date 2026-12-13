@@ -1,7 +1,7 @@
 /** Browser demo of the Build panel's Cloud build card (the native Studio runs tools/cloudbuild/cloud_build.py).
  * The status and runs below are recorded answers of cloud_build_status / cloud_build_runs (docs/cloud-build.md). */
 import type { StudioParams, StudioResult } from './types';
-import recorded from './mockCloudBuild.json';
+import recorded from './mockCloudBuild.json' with {type:'json'};
 
 export function mockCloudBuildOp({ op }: StudioParams['studio.op']): StudioResult['studio.op'] {
   const data = recorded as Record<string, unknown>;

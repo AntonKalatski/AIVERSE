@@ -1,6 +1,8 @@
+import {useReferenceDrag} from '../ui/useReferenceDrag';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import {useLocale, tr} from '../locale';
 import { shortcutKey } from '../keyboard';
-import { Box, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Focus, Lightbulb, Lock, LockOpen, Plus, RefreshCw, Search, Shield, Trash2, User, X } from 'lucide-react';
+import { Box, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Focus, Lightbulb, ListTree, Lock, LockOpen, Plus, RefreshCw, Search, Shield, Trash2, User, X } from 'lucide-react';
 import { nestedDocumentRows, groupedHierarchy, matchesHierarchy, parseHierarchyFilter, rangeIds, type HierarchyGrouping } from '../hierarchyFilter';
 import { HierarchyPreviewRow } from './HierarchyPreviewRow';
 import { invoke } from '../bridge';
@@ -19,6 +21,7 @@ const kindIcon = (node: StudioEntity) => node.kind === 'Light' ? Lightbulb
 /** Compact, content-first Hierarchy: search on top, dense rows, drag reorder, context menu. */
 export default function HierarchyPanel({ snapshot, busy, connected, search, setSearch,
   rows, select, selectIds, hoverId, updateSnapshot, setBusy, showPanel }: StudioPanelContext) {
+  const locale=useLocale();
   const [grouping, setGrouping] = useState<HierarchyGrouping>('scene');
   const peerSelection = useCollabSelection();
   const [preview,setPreview]=useState<StudioEntity[]>([]);
@@ -150,6 +153,7 @@ export default function HierarchyPanel({ snapshot, busy, connected, search, setS
   const visible = useMemo(() => display.flatMap(row => 'node' in row && !row.node.preview ? [row] : []), [display]);
   const occurrenceKeys = useMemo(() => visible.map(r => r.occurrence ?? r.node.id), [visible]);
   const idsByOccurrence = useMemo(() => new Map(visible.map(r => [r.occurrence ?? r.node.id, r.node.id])), [visible]);
+  const dragReference=useReferenceDrag('hierarchy',project);
   const canReorder = grouping === 'scene' && !search && !busy;
   // Selection targets for row actions: the whole selection when the row is part of it.
   const toggleCollapsed=(key:string)=>setCollapsed(current=>{
@@ -324,6 +328,11 @@ export default function HierarchyPanel({ snapshot, busy, connected, search, setS
   const currentItems = useRef(menuItems);
   currentItems.current = menuItems;
 
+  const groupingLabels: Record<HierarchyGrouping,string> = {
+    scene: tr(locale,'Scene order'), type: tr(locale,'Type'), 'owner-type': tr(locale,'Owner → type'),
+    ...Object.fromEntries((snapshot?.scene.groupings ?? []).map((title,i)=>['project:'+i,title])),
+  };
+  const groupLabel=tr(locale,'Group scene objects by');
   const toolbarProps = { projectPath: project ?? '', selectedIds: [...selectedSet] };
   return <div className="hier" onKeyDown={onKeyDown} onContextMenu={event => {
     const row = (event.target as Element).closest<HTMLElement>('[data-hierarchy-label]');
@@ -337,21 +346,23 @@ export default function HierarchyPanel({ snapshot, busy, connected, search, setS
           onKeyDown={event => { if (event.key === 'Escape' && search) { event.stopPropagation(); setSearch(''); } }}/>
         {search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={11}/></button>}
       </label>
+      {project && <label className="hier__grouping" data-grouped={grouping!=='scene'||undefined}
+        title={groupLabel+' · '+(groupingLabels[grouping]??groupingLabels.scene)}>
+        <ListTree size={15} aria-hidden="true"/>
+        <StudioSelect value={grouping} aria-label={groupLabel} onChange={event=>{
+          setGrouping(event.target.value as HierarchyGrouping);
+          setCollapsed(new Set()); anchor.current=null; setDrop(null);
+        }}>
+          {Object.entries(groupingLabels).map(([id,title])=><option key={id} value={id}>{title}</option>)}
+        </StudioSelect>
+      </label>}
+      {project && mapEntities && <StudioIconButton className="hier__tool" aria-label="Refresh preview"
+        title="Refresh preview from project files" icon={<RefreshCw size={13}/>} onClick={()=>refreshGroups(v=>v+1)}/>}
       <StudioIconButton className="hier__tool" aria-label="Create entity" title="Create entity"
         icon={<Plus size={14}/>} disabled={busy || !canCreate} aria-expanded={creating}
         onClick={() => setCreating(value => !value)}/>
       <ExtensionSlot slot="hierarchy.toolbar" props={toolbarProps}/>
     </div></StudioPart>
-    {project && <div className="hier__grouping"><span>Group by</span>
-      <StudioSelect value={grouping} aria-label="Group scene objects by" onChange={event => {
-        setGrouping(event.target.value as HierarchyGrouping); setCollapsed(new Set()); anchor.current = null; setDrop(null);
-      }}>
-        <option value="scene">Scene order</option><option value="type">Type</option><option value="owner-type">Owner → type</option>
-        {snapshot?.scene.groupings?.map((title,i)=><option key={i} value={'project:'+i}>{title}</option>)}
-      </StudioSelect>
-      {mapEntities && <StudioIconButton className="hier__tool" aria-label="Refresh preview" title="Refresh preview from project files"
-        icon={<RefreshCw size={13}/>} onClick={()=>refreshGroups(v=>v+1)}/>}
-    </div>}
     {group>=0&&!paths&&!error&&<div className="hier__create" role="status">Reading preview…</div>}
     {creating && <form className="hier__create" onSubmit={event => { event.preventDefault(); create(); }}>
       <StudioSelect aria-label="Entity type" value={type} disabled={busy} onChange={event => setType(event.target.value)}>
@@ -393,7 +404,8 @@ export default function HierarchyPanel({ snapshot, busy, connected, search, setS
         const Icon = kindIcon(node);
         const selected = selectedSet.has(node.id);
         const hidden = node.visible === false;
-        const dragging = editable(node.id) && canReorder;
+        const dragging=editable(node.id)&&!busy;
+        const captured=connected&&dragging&&rename?.id!==node.id;
         const occurrence=row.occurrence ?? node.id;
         if(node.preview)return <HierarchyPreviewRow key={occurrence} occurrence={occurrence} onSelect={()=>void selectPreview(node.id)} selected={snapshot?.selectedPreviewIds?.includes(node.id)} node={node} depth={depth}
           childCount={row.children} collapsed={collapsed.has(node.id)} toggle={()=>toggleCollapsed(node.id)}/>;
@@ -402,12 +414,28 @@ export default function HierarchyPanel({ snapshot, busy, connected, search, setS
             (node.id === hoverId ? ' is-hover' : '') + (hidden ? ' is-hidden' : '') +
             (drop?.id === node.id ? ' is-drop-' + drop.placement : '')}
           style={{ paddingInlineStart: 6 + depth * 12 }}
-          draggable={dragging}
-          onDragStart={event => { event.dataTransfer.setData(DRAG_MIME, node.id); event.dataTransfer.effectAllowed = 'move'; }}
+          draggable={dragging&&!captured}
+          onPointerDown={captured?event=>{
+            if((event.target as Element).closest('button,input'))return;
+            dragReference(event,{
+              source:DRAG_MIME,value:node.id,select:()=>click(event,node.id,occurrence),
+              clear:()=>setDrop(null),
+              over:(element,_x,y,end)=>{
+                const row=element?.closest<HTMLElement>('.hier__row[data-id]');
+                const targetId=row?.dataset.id;
+                if(!canReorder||!row||!targetId||targetId===node.id||!editable(targetId)){setDrop(null);return}
+                const r=row.getBoundingClientRect();
+                const placement=y<r.top+r.height/2?'before':'after';
+                if(end)void mutate(()=>invoke('studio.entityMove',{entityId:node.id,targetId,placement}));
+                else setDrop(current=>current?.id===targetId&&current.placement===placement?current:{id:targetId,placement});
+              }
+            });
+          }:undefined}
+          onDragStart={event => { event.dataTransfer.setData(DRAG_MIME, node.id); event.dataTransfer.effectAllowed = 'copyMove'; }}
           onDragEnd={() => setDrop(null)}
           onDragOver={event => dragOver(event, node.id)}
           onDrop={event => onDrop(event, node.id)}
-          onClick={event => click(event, node.id, occurrence)}
+          onClick={event => {if(!captured||!event.detail)click(event, node.id, occurrence)}}
           onMouseEnter={() => hover(node.id)}
           onDoubleClick={() => void focus(node.id)}
           onContextMenu={event => { if (!selectedSet.has(node.id)) void select(node.id); void lua.open(event, 'hierarchy', node.name, () => currentItems.current(node.id), 'Entity actions'); }}>

@@ -1400,6 +1400,29 @@ void authoredEntityWorkflow() {
        AIVERSE_TEST_CHECK(call("studio.componentRemove",R"({"entityId":"entity:@second","componentId":"Transform"})").has("error"));
        AIVERSE_TEST_CHECK(!call("studio.componentRemove",R"({"entityId":"entity:@second","componentId":"MeshRenderer"})").has("error"));
        AIVERSE_TEST_CHECK(!entity().extra["components"].has("StaticModel"));
+       // A type-owned model can receive a local material without replacing the mesh.
+       auto& rules=session.workspace().project.rulesJson;
+       const auto originalRules=rules;
+       rules.member("types").member("tree").set("view",Json::parse(R"({"model":"models/sculpt.glb","materials":{"*":"stone","trim":"stone"}})"));
+       const auto inherited=call("studio.inspect",R"({"entityId":"entity:@second"})");
+       bool editableMesh=false,editableMaterial=false;
+       for(const auto& c:inherited["result"]["components"].items())if(c.getStr("id")=="MeshRenderer")
+           for(const auto& f:c["properties"].items())if(f.getBool("editable",true)&&f.getBool("inherited")){
+               editableMesh|=f.getStr("reference")=="mesh" && f.getStr("value")=="models/sculpt.glb";
+               editableMaterial|=f.getStr("reference")=="material" && f.getStr("value")=="stone";
+           }
+       AIVERSE_TEST_CHECK(editableMesh && editableMaterial);
+       AIVERSE_TEST_CHECK(call("studio.setProperty",R"({"entityId":"entity:@second","componentId":"MeshRenderer","key":"material:*","value":"missing"})").has("error"));
+       AIVERSE_TEST_CHECK(!entity().extra["components"].has("StaticModel"));
+       AIVERSE_TEST_CHECK(!call("studio.setProperty",R"({"entityId":"entity:@second","componentId":"MeshRenderer","key":"material:*","value":"cliff"})").has("error"));
+       const auto local=entity().extra["components"]["StaticModel"];
+       AIVERSE_TEST_CHECK(!local.has("asset") && local["materials"].getStr("*")=="cliff" && local["materials"].getStr("trim")=="stone");
+       AIVERSE_TEST_CHECK(rules["types"]["tree"]["view"]["materials"].getStr("*")=="stone");
+       AIVERSE_TEST_CHECK(!call("studio.undo").has("error") && !entity().extra["components"].has("StaticModel"));
+       AIVERSE_TEST_CHECK(!call("studio.setProperty",R"({"entityId":"entity:@second","componentId":"MeshRenderer","key":"asset","value":"builtin:cube"})").has("error"));
+       AIVERSE_TEST_CHECK(entity().extra["components"]["StaticModel"].getStr("asset")=="builtin:cube");
+       AIVERSE_TEST_CHECK(!call("studio.undo").has("error") && !entity().extra["components"].has("StaticModel"));
+       rules=originalRules;
        AIVERSE_TEST_CHECK(!call("studio.componentAdd",R"({"entityId":"entity:@second","componentId":"MeshRenderer"})").has("error"));
        AIVERSE_TEST_CHECK(entity().extra["components"]["StaticModel"].isObject());
        AIVERSE_TEST_CHECK(call("studio.componentAdd",R"({"entityId":"entity:@second","componentId":"MeshRenderer"})").has("error"));
@@ -2347,7 +2370,11 @@ echo '{"type":"item.completed","item":{"type":"agent_message","text":"Fixture co
    {
        AIVERSE_TEST_CHECK(!call("studio.extensions")["result"].getBool("exists"));
        const auto made=call("studio.extensionCreate");
-       AIVERSE_TEST_CHECK(!made.has("error") && made["result"]["widgets"].size()==4 && made["result"]["gizmos"].size()==2);
+       const auto& widgets=made["result"]["widgets"];
+       AIVERSE_TEST_CHECK(!made.has("error") && widgets.size()==5 && made["result"]["gizmos"].size()==2);
+       AIVERSE_TEST_CHECK(widgets[0].getStr("kind")=="label" && widgets[1].getStr("id")=="focus");
+       AIVERSE_TEST_CHECK(widgets[2].getStr("id")=="radius" && widgets[3].getStr("id")=="inspector");
+       AIVERSE_TEST_CHECK(widgets[4].getStr("kind")=="preview3d" && widgets[4].getStr("id")=="preview");
        AIVERSE_TEST_CHECK(call("studio.extensionCreate").has("error"));
        AIVERSE_TEST_CHECK(call("studio.extensionAction",R"({"id":"inspector"})")["result"]["command"].getStr("id")=="inspector");
        AIVERSE_TEST_CHECK(call("studio.extensionAction",R"({"id":"radius","value":25})")["result"]["command"].getStr("command")=="status");

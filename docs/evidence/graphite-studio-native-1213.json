@@ -1,0 +1,11 @@
+{
+  "sha": "c9196e03d571ff7062a2031ffb9ac4de55305b1e",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nexport AIVERSE_COLLAB_WEB_HOST=\"$GATE/aiverse_collab_web_host\"\ntest -x \"$AIVERSE_COLLAB_WEB_HOST\"\ntest -x \"$GATE/aiversemcp\"\n( cd apps/studio-web && npm run test:web ) > \"$BUILD_ROOT/g-web-host.log\" 2>&1\ngrep -E \"^\u2139 (tests|pass|fail|skipped) \" \"$BUILD_ROOT/g-web-host.log\" | awk \"{a[\\$2]+=\\$3}END {for(k in a) print k,a[k]}\"\npython3 tools/mcp/audit_registry.py \"$GATE/aiversemcp\" --engine . --feature-manifest docs/features/studio-graphite.json > \"$BUILD_ROOT/g-mcp.log\" 2>&1\ngrep -E \"^PASS|^FEATURE\" \"$BUILD_ROOT/g-mcp.log\"\npython3 tools/studio/graphite_mcp.py \"$GATE/aiversemcp\"\npython3 tools/agents/check_contracts.py\npython3 tools/layers/check_layers.py\npython3 tools/genre/check_registry.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/graphite-studio-native-1213.log.txt",
+  "sha256": "70d8a6cdfcba0e1d62d1ffd4b05d18d1b00b1fb7c6e7762dc916b60bbbd99892"
+}

@@ -79,3 +79,35 @@ export function assetBreadcrumbs(parent:string):Array<{name:string;path:string}>
   parts.forEach((name,index)=>result.push({name,path:parts.slice(0,index+1).join('/')}));
   return result;
 }
+
+// Preserve the first selection as the range anchor even if the range is reversed.
+export type FolderSelection = { paths: string[]; anchor: string };
+export type SelectionIntent = 'replace'|'range'|'extend'|'toggle';
+export function selectFolders(current:FolderSelection, path:string, order:readonly string[], intent:SelectionIntent):FolderSelection {
+  const end=order.indexOf(path);
+  if(end<0)return current;
+  const start=order.indexOf(current.anchor);
+  if((intent==='range'||intent==='extend') && start>=0){
+    const range=order.slice(Math.min(start,end),Math.max(start,end)+1);
+    return {anchor:current.anchor,paths:intent==='range'?range:[...new Set([...current.paths,...range])]};
+  }
+  if(intent==='toggle'){
+    const paths=current.paths.includes(path)?current.paths.filter(p=>p!==path):[...current.paths,path];
+    return {paths,anchor:path};
+  }
+  return {paths:[path],anchor:path};
+}
+
+// Walk ancestors instead of matching textual prefixes or scanning the catalog per folder.
+export function folderUnion(files:readonly StudioAsset[],paths:readonly string[],search:string):StudioAsset[]{
+  const roots=new Set(paths),query=search.trim().toLowerCase();
+  const result=new Map<string,StudioAsset>();
+  for(const file of files){
+    const path=safeAssetPath(file.path);
+    if(!path||(query&&!matchesAssetSearch(path,query)))continue;
+    let parent=assetParent(path);
+    while(parent&&!roots.has(parent))parent=assetParent(parent);
+    if(roots.has(parent))result.set(path,{...file,path});
+  }
+  return [...result.values()].sort((a,b)=>a.path.localeCompare(b.path));
+}

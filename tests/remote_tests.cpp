@@ -278,6 +278,12 @@ TEST(chunk_download_resumes_a_partial_file_over_2gib) {
     const uint64_t size = (uint64_t(1) << 31) + 4096;
     std::filesystem::resize_file(p, size, ec);   // extends without writing data (sparse on most file systems)
     if (ec) { std::printf("  (skipped: cannot create a %llu-byte file)\n", (unsigned long long)size); std::filesystem::remove_all(dir, ec); return; }
+    // Some filesystems finish allocating an extended file on last close.
+    // Verify the fixture and finish that work before the HTTP deadline starts.
+    {
+        std::ifstream partial(p, std::ios::binary | std::ios::ate);
+        CHECK(partial && partial.tellg() == std::streampos(static_cast<std::streamoff>(size)));
+    }
     std::string err;
     auto dl = pack::fetchHttp("http://127.0.0.1:" + std::to_string(srv.port()) + "/chunk", p.string(), err);
     if (!dl) { std::printf("  (no platform HTTP fetcher in this build: skipped)\n"); std::filesystem::remove_all(dir, ec); return; }

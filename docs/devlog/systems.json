@@ -4419,14 +4419,14 @@
       "article": "docs/editor-windows.md",
       "tagline": "Редактор, где работают человек и агент",
       "taglineEn": "An editor for a person and an agent",
-      "essence": "Редактор в стиле Unity со сценой, инспектором и тестовой игрой. Агент правит тот же проект, и каждое его действие можно отменить.",
-      "essenceEn": "A Unity-style editor with a scene, an inspector and play testing. An agent edits the same project, and every action can be undone.",
+      "essence": "Редактор со сценой, инспектором, выдвижной панелью ресурсов и тестовой игрой. Агент правит тот же проект, и каждое его действие можно отменить.",
+      "essenceEn": "A scene editor with an inspector, an asset drawer and play testing. An agent edits the same project, and every action can be undone.",
       "includes": [
         {
           "name": "Окна",
-          "text": "Сцена, иерархия, инспектор, рельеф, эффекты, свет, интерфейс; свободная стыковка.",
+          "text": "При переносе вкладки видно, где появится окно. Панель ресурсов выдвигается снизу и закрепляется по кнопке.",
           "nameEn": "Windows",
-          "textEn": "Scene, hierarchy, inspector, terrain, effects, lighting, UI; free docking."
+          "textEn": "A preview shows where a dragged tab will land. The asset drawer slides up from the bottom and can be pinned."
         },
         {
           "name": "Игра и симулятор устройств",
@@ -4455,10 +4455,20 @@
       ],
       "enables": [
         "Сделать и проверить игру, не выходя из редактора.",
+        "Найти модель или материал из инспектора и заменить ресурс перетаскиванием.",
         "Работать вместе с агентом в одном проекте.",
         "Проверить вёрстку на экранах разных телефонов."
       ],
       "roadmap": [
+        {
+          "id": "studio-graphite",
+          "status": "done",
+          "title": "Рабочее пространство Studio и браузер ресурсов",
+          "titleEn": "Studio workspace and asset browser",
+          "text": "Выдвижная панель ресурсов, выбор нескольких папок, миниатюры с подписями, сворачивание при выборе в сцене, компактная иерархия, положение, поворот и масштаб в инспекторе, общие поля векторов, перенос панелей и изменение их размеров, превью моделей и материалов с переходом к ресурсу, локальные оси объектов, закрытие окон на Mac и больше места для графов.",
+          "textEn": "A dockable asset drawer, multi-folder selection, captioned thumbnails, dismissal on scene selection, compact Hierarchy, responsive position, rotation and scale fields, shared vector fields, panel placement and resizing, model and material previews with resource location, local object axes, Mac window cleanup and larger graph canvases.",
+          "date": "2026-12-13"
+        },
         {
           "id": "project-history-utf8-label",
           "status": "done",
@@ -5252,6 +5262,7 @@
       ],
       "enablesEn": [
         "Make and test a game without leaving the editor.",
+        "Find a mesh or material from the Inspector and replace it by dragging a resource into the field.",
         "Work together with an agent on one project.",
         "Check layouts on the screens of different phones."
       ]

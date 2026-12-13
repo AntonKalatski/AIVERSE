@@ -373,6 +373,13 @@ spectra::InstanceParameterTable studioSpectraParameterSchema(const Json& graph){
     return schema;
 }
 double studioFacingToYaw(double facing){double y=std::fmod(360.0-std::fmod(facing,360.0),360.0);return y<0?y+360.0:y;}
+std::string typeMeshPath(const Json& view) {
+    const auto& model=view["model"];
+    if(model.isString())return model.str();
+    if(!model.isArray() || !model.size())return {};
+    const auto& first=model[size_t(0)];
+    return first.isString()?first.str():first.getStr("file");
+}
 bool studioModelAssetPath(const std::string& path) {
     if(path.rfind("content/",0)!=0 || path.size()>512 || path.find("..")!=std::string::npos || path.find('\\')!=std::string::npos)
         return false;
@@ -552,52 +559,49 @@ Json StudioSession::inspectorFor(const std::string& entityId) const {
                 if(fields.size())components.push(component("PlanetForestMarker","Planet forest marker",fields,
                     "Read-only placement links. Edit the forest document in Rules > Planet forest."));
             }
-            // Mesh Renderer: authored StaticModel (editable) or the type's view (read-only).
+            // Editing a type view creates an instance override in the same undo step.
             const Json& view=ws_.project.rulesJson["types"][e.type]["view"];
+            const bool inherited=!comps.has("StaticModel");
+            const auto& model=inherited?view:comps["StaticModel"];
+            const auto& overrides=model["materials"];
+            std::string asset=editor::authoredModelAsset(e);
+            if(asset.empty())asset=typeMeshPath(view);
+            const bool procedural=inherited && asset.empty();
+            if(procedural) {
+                const auto& type=ws_.project.rulesJson["types"][e.type];
+                const bool structure=type.has("structure") && !type["structure"].isNull() && type["structure"].boolean(true);
+                if(type.isObject())asset="Shape · "+view.getStr("shape",structure?(type.has("resourceNode")?"mine":"structure"):"generic")+" (built-in)";
+            }
             Json mesh=Json::array();
+            Json field=prop("asset","Mesh","asset",str(asset.empty()?"builtin:cube":asset),!water);
+            Json kinds=Json::array();kinds.push(str("model"));field.set("assetKinds",kinds);
+            field.set("reference",str("mesh"));
+            if(inherited)field.set("inherited",Json::fromBool(true));
+            mesh.push(field);
             const Json library=editor::loadMaterialLibrary(ws_);
             Json options=Json::array();
             {Json none=Json::object();none.set("label",str("Default (owner colour)"));none.set("value",str(""));options.push(none);}
             for(const auto& [name,value]:library.members()){(void)value;Json o=Json::object();o.set("label",str(name));o.set("value",str(name));options.push(o);}
-            // A Transform alone (authored pose) keeps the type's look: only StaticModel overrides it.
-            if(comps.has("StaticModel")) {
-                const std::string asset=editor::authoredModelAsset(e);
-                // No mesh = the built-in cube the Scene actually draws.
-                Json field=prop("asset","Mesh","asset",str(asset.empty()?"builtin:cube":asset),authored);
-                Json kinds=Json::array();kinds.push(str("model"));field.set("assetKinds",kinds);
-                mesh.push(field);
-                const Json& overrides=comps["StaticModel"]["materials"];
-                std::vector<std::string> slots;
-                if(materialSlots_ && asset.rfind("content/",0)==0)slots=materialSlots_(asset);
-                if(slots.empty())slots.push_back("*");
-                for(const auto& [name,value]:overrides.members())
-                    if(std::find(slots.begin(),slots.end(),name)==slots.end())slots.push_back(name);
-                for(const auto& slot:slots) {
-                    const std::string key="material:"+slot;
-                    const std::string label=slot=="*"?"Material (all slots)":"Material · "+slot;
-                    Json f=prop(key.c_str(),label.c_str(),"text",str(overrides[slot].isString()?overrides[slot].str():""),authored);
-                    f.set("options",options);mesh.push(f);
+            std::vector<std::string> slots;
+            if(materialSlots_ && asset.rfind("content/",0)==0)slots=materialSlots_(asset);
+            if(slots.empty())slots.push_back("*");
+            for(const auto& [name,value]:overrides.members())
+                if(std::find(slots.begin(),slots.end(),name)==slots.end())slots.push_back(name);
+            for(const auto& slot:slots) {
+                const std::string key="material:"+slot;
+                const std::string label=slot=="*"?"Material (all slots)":"Material · "+slot;
+                const auto& current=overrides[slot];
+                const bool simple=current.isNull()||current.isString();
+                Json f=prop(key.c_str(),label.c_str(),"text",str(simple?(current.isString()?current.str():""):current.dump(-1)),!water && !procedural && simple);
+                if(simple) {
+                    f.set("options",options);f.set("reference",str("material"));
+                    if(inherited)f.set("inherited",Json::fromBool(true));
+                    if(procedural)f.set("description",str("Choose a mesh before assigning a material."));
                 }
-                components.push(component("MeshRenderer","Mesh Renderer",mesh));
-            } else {
-                const Json& model=view["model"];
-                std::string path=model.isString()?model.str():model.isArray()&&model.size()?
-                    (model[size_t(0)].isString()?model[size_t(0)].str():model[size_t(0)].getStr("file")):"";
-                std::string look=path;
-                if(look.empty()) {
-                    // RTS types without a model are drawn as built-in procedural shapes (game and Scene).
-                    const Json& type=ws_.project.rulesJson["types"][e.type];
-                    const bool structure=type.has("structure") && !type["structure"].isNull() && type["structure"].boolean(true);
-                    look=type.isObject() ? "Shape · "+view.getStr("shape",structure?(type.has("resourceNode")?"mine":"structure"):"generic")+" (built-in)"
-                                         : std::string("Cube (built-in)");
-                }
-                mesh.push(readOnly(prop("asset","Mesh","text",str(look))));
-                for(const auto& [slot,ref]:view["materials"].members())
-                    mesh.push(readOnly(prop(("material:"+slot).c_str(),(slot=="*"?std::string("Material (all slots)"):"Material · "+slot).c_str(),
-                        "text",str(ref.isString()?ref.str():ref.dump(-1)))));
-                components.push(component("MeshRenderer","Mesh Renderer",mesh,
-                    ("Defined by entity type '"+e.type+"' in rules.json.").c_str()));
+                mesh.push(f);
             }
+            components.push(component("MeshRenderer","Mesh Renderer",mesh,
+                inherited?"Changing a reference overrides this object only.":""));
             Json unit=Json::array();
             unit.push(readOnly(prop("type","Type","text",str(e.type))));
             unit.push(numericProp("owner","Owner",num(int64_t(e.owner)),true));
@@ -818,16 +822,22 @@ Json StudioSession::inspectorFor(const std::string& entityId) const {
 Json StudioSession::setMeshRenderer(int index,const std::string& key,const Json& value) {
     if(index<0)throw std::runtime_error("Unknown document object");
     const auto& source=ws_.map.data.entities[size_t(index)];
-    if(!editor::authoredEntity(source))
-        throw std::runtime_error("This entity's mesh is defined by its type in rules.json");
+    if(source.extra["components"].has("NereidWater"))throw std::runtime_error("Water entities are drawn by NEREID");
     if(!value.isString())throw std::runtime_error("Mesh Renderer values are text");
-    auto candidate=source;
+    const auto& view=ws_.project.rulesJson["types"][source.type]["view"];
+    auto candidate=promotedAuthored(index);
     Json components=candidate.extra["components"];
     Json model=components["StaticModel"].isObject()?components["StaticModel"]:Json::object();
+    if(!components.has("StaticModel")) {
+        // An omitted asset keeps the type mesh. Do not copy arbitrary type paths
+        // into the document or lose sibling slots on the first instance edit.
+        if(key!="asset" && typeMeshPath(view).empty())throw std::runtime_error("Choose a mesh before assigning a material");
+        if(view["materials"].isObject())model.set("materials",view["materials"]);
+    }
     if(key=="asset") {
         std::string path=value.str();
-        if(path=="builtin:cube")path.clear(); // default primitive: no explicit asset
-        if(!path.empty() && path!="builtin:sphere" && path.rfind("content/",0)!=0) {
+        if(path=="builtin:cube" && typeMeshPath(view).empty())path.clear();
+        if(!path.empty() && path!="builtin:cube" && path!="builtin:sphere" && path.rfind("content/",0)!=0) {
             // The shared asset picker returns stable GUIDs; documents keep content paths.
             if(!studioValidGuid(path))throw std::runtime_error("Mesh must be a content/ path or asset GUID");
             StudioAssetCatalog catalog(ws_.project.dir);
@@ -835,7 +845,7 @@ Json StudioSession::setMeshRenderer(int index,const std::string& key,const Json&
             if(!entry || entry->directory)throw std::runtime_error("Asset GUID not found; refresh Assets");
             path="content/"+entry->path;
         }
-        if(path=="builtin:sphere") model.set("asset",str(path));
+        if(path=="builtin:sphere" || path=="builtin:cube") model.set("asset",str(path));
         else if(!path.empty()) {
             if(!studioModelAssetPath(path))throw std::runtime_error("Mesh must be a .glb, .gltf or .obj file in content/");
             if(!std::filesystem::is_regular_file(std::filesystem::path(ws_.project.dir)/path))

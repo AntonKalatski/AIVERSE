@@ -110,6 +110,10 @@ public:
             return result;
         }
         result.set("events",eventsJson(owner.input.apply(samples)));
+        if(p.getBool("widgetSelection")){
+            result.set("selection",Json::string(owner.input.selectionIntent()));
+            owner.input.cancel(); // one-shot owner, no held keys across widgets
+        }
         return result;
     }
     // studio.panelInput.voice: grammar registration and one push-to-talk session at a time through the OS recognizer

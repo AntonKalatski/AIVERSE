@@ -2,6 +2,7 @@
 #include "apps/editor/core/DocumentLightIdentity.h"
 #include "LightOps.h"
 #include "engine/render/SunShadowCascadeSettings.h"
+#include "engine/render/VirtualShadowHostSettings.h"
 #include <stdexcept>
 #include <string>
 
@@ -20,6 +21,7 @@ const char* kLightProps = R"J("x": {"type": "number"}, "z": {"type": "number"}, 
     "sweep": {"type": "number", "description": "spot: swing amplitude, degrees (searchlight)"}, "sweepSpeed": {"type": "number", "description": "degrees per second"},
     "pattern": {"type": "string", "enum": ["steady", "pulse", "strobe", "beacon"], "description": "beacon: spots rotate, points blink"}, "rate": {"type": "number", "description": "pattern frequency, Hz"},
     "nightOnly": {"type": "boolean", "description": "on at dusk, off at dawn"}, "electric": {"type": "boolean", "description": "affected by power / damage (map lights: always powered)"},
+    "shadowMode": {"type": "string", "enum": ["auto", "vsm", "rayTraced", "hybrid", "off"]},
     "bake": {"type": "string", "enum": ["realtime", "mixed", "baked"], "description": "light baker (lightbake_bake): mixed = realtime + baked bounce, baked = only baked (realtime light off once baked)"})J";
 } // namespace
 
@@ -30,6 +32,10 @@ Json& mapLightsMut(MapDoc& doc) {
 }
 
 void applyLightParams(Json& l, const Json& p) {
+    if (p.has("shadowMode")) {
+        (void)render::parseShadowVisibilityMode(p.getStr("shadowMode"));
+        l.set("shadowMode", p["shadowMode"]);
+    }
     for (const char* k : {"x", "z", "height", "radius", "intensity", "flicker", "angle", "softness", "pitch", "yaw", "sweep", "sweepSpeed", "beam", "sourceRadius", "length"})
         if (p[k].isNumber()) l.set(k, n3(p[k].toDouble()));
     if (p["halo"].isNumber()) l.set("halo", n3(p["halo"].toDouble()));
@@ -95,10 +101,10 @@ void registerLightOps(Workspace& ws) {
         "halo = glow sprite size. type 'spot' makes a searchlight / lamp cone: angle, pitch, yaw (0 = +x, 90 = +z), sweep for a swinging "
         "searchlight. Shown once the cell is explored. Cheap on every quality tier, including old Android.",
         std::string(R"({"properties": {)") + kLightProps + R"(}, "required": ["x", "z"]})", [w](const Json& p) {
-            w->map.beginEdit();
             Json l = Json::object();
             l.set("x", n3(0)); l.set("z", n3(0)); l.set("height", n3(1)); l.set("radius", n3(4)); l.set("intensity", n3(1.5));
             applyLightParams(l, p);
+            w->map.beginEdit();
             Json& arr = mapLightsMut(w->map);
             arr.push(l);
             ensureDocumentLightIds(w->map.data.extra);
@@ -112,8 +118,10 @@ void registerLightOps(Workspace& ws) {
             const Json& cur = w->map.data.extra["lights"];
             const int64_t i = p.getInt("index", -1);
             if (i < 0 || size_t(i) >= cur.size()) throw std::runtime_error("light_update: no light with index " + std::to_string(i));
+            Json candidate = cur[size_t(i)];
+            applyLightParams(candidate, p);
             w->map.beginEdit();
-            applyLightParams(mapLightsMut(w->map).at(size_t(i)), p);
+            mapLightsMut(w->map).at(size_t(i)) = std::move(candidate);
             w->map.touched();
             return okJson();
         });

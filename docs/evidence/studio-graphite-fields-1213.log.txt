@@ -1,0 +1,23 @@
+tests 479
+fail 0
+skipped 0
+pass 479
+----------------------------------------------------------------------
+Ran 77 tests in 0.167s
+
+OK
+ 1/13 Test #852: studio_content_directory ..........   Passed    0.06 sec
+ 2/13 Test #853: studio_asset_transfers ............   Passed   14.38 sec
+ 3/13 Test #855: studio_asset_catalog ..............   Passed    0.25 sec
+ 4/13 Test #872: studio_model_picking ..............   Passed    0.04 sec
+ 5/13 Test #875: studio_scene_nodes ................   Passed    4.79 sec
+ 6/13 Test #880: studio_preview_asset_versions .....   Passed    0.06 sec
+ 7/13 Test #886: studio_scene_shortcut_input .......   Passed    0.39 sec
+ 8/13 Test #887: studio_scene_edit_input ...........   Passed    0.33 sec
+ 9/13 Test #888: studio_scene_navigation_input .....   Passed    0.05 sec
+10/13 Test #890: studio_panel_input ................   Passed    0.08 sec
+11/13 Test #894: studio_session ....................   Passed   16.50 sec
+12/13 Test #895: studio_scene_input_queue ..........   Passed    0.19 sec
+13/13 Test #896: studio_scene_capture_generation ...   Passed    0.35 sec
+100% tests passed, 0 tests failed out of 13
+Total Test time (real) =  37.51 sec

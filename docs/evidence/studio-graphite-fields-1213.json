@@ -1,0 +1,11 @@
+{
+  "sha": "e382dcadf938e26cf389f4b8844d3738c3a790f2",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n( cd apps/studio-web && npm run test:web ) > \"$BUILD_ROOT/report-web.log\" 2>&1\ngrep -E \"^\u2139 (tests|pass|fail|skipped) \" \"$BUILD_ROOT/report-web.log\" | awk \"{a[\\$2]+=\\$3}END {for(k in a) print k,a[k]}\"\npython3 -m unittest discover -s tools/studio -p \"test_*.py\" > \"$BUILD_ROOT/report-tools.log\" 2>&1\ntail -4 \"$BUILD_ROOT/report-tools.log\"\nctest --test-dir \"$BUILD_ROOT/portable\" --no-tests=error -R \"^studio_(panel_input|content_directory|asset_catalog|asset_transfers|scene_nodes|scene_capture_generation|scene_edit_input|scene_shortcut_input|scene_navigation_input|preview_asset_versions|model_picking|session|scene_input_queue)$\" > \"$BUILD_ROOT/report-native.log\" 2>&1\ngrep -E \"passed,|Passed|Test time\" \"$BUILD_ROOT/report-native.log\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-graphite-fields-1213.log.txt",
+  "sha256": "e1dc95628e823c5728291de0b4ec3279e4049506437849112eb6ef11f0619a89"
+}

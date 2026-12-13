@@ -127,3 +127,35 @@
   --au-selection-gradient: linear-gradient(90deg,var(--studio-selection),var(--au-hover));
   --au-focus: 0 0 0 2px var(--studio-surface),0 0 0 4px var(--studio-accent);
 }
+
+/* Studio Graphite. Retain the existing light and cinematic presets. */
+:root[data-theme="graphite"] {
+  --studio-background:#131415;
+  --studio-canvas:#101112;
+  --au-scene-placeholder:var(--studio-canvas);
+  --studio-surface:#1c1d1f;
+  --studio-surface-raised:#232426;
+  --studio-foreground:#edeeef;
+  --studio-muted:#acafb4;
+  --studio-border:#383a3d;
+  --au-overlay:#252629;
+  --au-hover:#333537;
+  --au-field:#151618;
+  --au-line:#35373a;
+  --au-line-strong:#505357;
+  --au-text-soft:#cdced1;
+  --au-text-faint:#989b9f;
+  --au-shell-header:#1e1f21;
+  --au-shell-toolbar:var(--studio-surface-raised);
+  --au-shell-tab:var(--studio-surface);
+  --au-panel-gradient:linear-gradient(var(--au-panel),var(--au-panel));
+  --au-header-gradient:linear-gradient(var(--au-shell-header),var(--au-shell-header));
+  --au-active:color-mix(in srgb,var(--studio-accent) 16%,var(--au-panel));
+  --studio-selection:var(--au-active);
+  --au-selection-gradient:linear-gradient(var(--au-active),var(--au-active));
+  --au-radius-md:5px;
+  --au-radius-lg:6px;
+  --au-radius-xl:8px;
+  --au-control-height:28px;
+  --au-list-row-height:28px;
+}

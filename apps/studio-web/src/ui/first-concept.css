@@ -84,14 +84,6 @@
   box-shadow:var(--au-popover-shadow);
   border-radius:var(--au-radius-lg);
 }
-.nested-drop-edge,.nested-drop-center {
-  border-color:#9dc9ff;
-  background:#4779b670;
-  border-radius:var(--au-radius-sm);
-}
-.nested-drop-edge.hovered,.nested-drop-center.hovered {
-  outline:2px solid #b8d7ff;background:#4e93dca8;
-}
 .nested-divider {background:#0b1626}
 .nested-divider:hover,.nested-divider:focus-visible {background:#5486c3}
 .panel-heading {

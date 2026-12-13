@@ -913,6 +913,8 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
     window_=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,1440,900)
         styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable|NSWindowStyleMaskFullSizeContentView)
         backing:NSBackingStoreBuffered defer:NO];
+    // The shell retains its main window through core shutdown, as for owned floats.
+    window_.releasedWhenClosed=NO;
     window_.title=@"AIVERSE";
     window_.titleVisibility=NSWindowTitleHidden;
     window_.titlebarAppearsTransparent=YES;
@@ -1178,6 +1180,9 @@ static NSString* studioFloatPanel(NSWindow* window,NSDictionary<NSString*,NSWind
 - (void)windowWillClose:(NSNotification*)note {
     NSWindow* window=note.object;
     if (window==window_) {
+        // No frame or docking callback may query a closing window's surfaces.
+        [timer_ invalidate]; timer_=nil;
+        [dockWatch_ invalidate]; dockWatch_=nil;
         // Floats belong to the main window; their list stays saved for the next launch.
         closingFloats_=YES;
         for (NSWindow* f in floatWindows_.allValues.copy) [f close];

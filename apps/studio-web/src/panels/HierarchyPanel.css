@@ -38,9 +38,17 @@
 .hier__row:hover .hier__flag,.hier__row:focus-within .hier__flag,.hier__flag.is-on{opacity:1}
 .hier__flag.is-on{color:var(--au-text-soft)}
 .hier__flag:hover{background:var(--au-hover);color:var(--au-text)}
-.hier__grouping,.hier__group{display:flex;align-items:center;gap:var(--au-space-1)}
-.hier__grouping{padding:4px 6px;color:var(--au-text-muted)}
-.hier__grouping .au-select{flex:1;min-width:0;min-height:24px;height:24px;padding-block:0;line-height:1.25}
+.hier__group{display:flex;align-items:center;gap:var(--au-space-1)}
+/* Native select retains keyboard, popup and project-supplied grouping options. */
+.hier .hier__toolbar{gap:var(--au-space-1);padding-inline:6px}
+.hier .hier__tool,.hier__grouping{flex:none}
+.hier__grouping{position:relative;display:grid;place-items:center;width:22px;height:22px;
+  color:var(--au-text-soft);border-radius:var(--au-radius-xs)}
+.hier__grouping:hover{background:var(--au-hover);color:var(--au-text)}
+.hier__grouping[data-grouped]{color:var(--au-accent);background:var(--au-active)}
+.hier__grouping:focus-within{outline:1px solid var(--au-accent)}
+.hier__grouping .au-select{position:absolute;inset:0;width:100%;height:100%;min-height:0;
+  min-width:0;padding:0;opacity:0;cursor:pointer}
 .hier__group{background:var(--au-panel-raised);border-bottom:1px solid var(--au-line)}
 .hier__group button{display:flex;align-items:center;min-height:25px;border:0;background:transparent;color:var(--au-text-soft);font:inherit;cursor:pointer}
 .hier__group button:nth-child(2){flex:1;min-width:0;gap:4px;text-align:start}

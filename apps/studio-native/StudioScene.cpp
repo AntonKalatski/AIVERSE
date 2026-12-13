@@ -907,9 +907,10 @@ void StudioScene::syncSceneBake(const std::string& project,const std::string& ma
     }
 }
 std::unique_ptr<render::Model> StudioScene::loadContentModel(const std::string& projectPath,const std::string& asset) {
-    if(asset.rfind("content/",0)!=0 || asset.size()>512 || projectPath.empty())return nullptr;
-    auto read=[&projectPath](const std::string& name,std::string& out){
-        return name.rfind("content/",0)==0&&readPreviewAsset(projectPath,name,out);
+    const bool typeMesh=asset.starts_with("models/");
+    if((!asset.starts_with("content/")&&!typeMesh) || asset.size()>512 || projectPath.empty())return nullptr;
+    auto read=[&projectPath,typeMesh](const std::string& name,std::string& out){
+        return (name.starts_with("content/")||(typeMesh&&name.starts_with("models/")))&&readPreviewAsset(projectPath,name,out);
     };
     try {
         auto model=render::loadModel(asset,read);
@@ -5036,16 +5037,16 @@ void StudioScene::frame(int framebufferWidth, int framebufferHeight, const edito
             selectedPivotValid_=true;selectedIsLight_=entity.light;
             selectedAxesValid_=false;
         }
-        if(cached.water || cached.hasModel)continue;
-        // Authored entities use their full Transform (3D rotation, per-axis scale).
-        mat4 world=cached.world;
-        const mat4& frame=cached.frame;
-        if(entity.id==selectedId && !entity.light) {
+        // The proxy and loaded mesh share the document frame. Resolve the
+        // handles before skipping proxies that already have a rendered model.
+        if(entity.id==selectedId && !entity.light && !cached.water) {
+            const mat4& frame=cached.frame;
             for(int a=0;a<3;++a){const float3 axis=frame.transformDir({a==0?1.f:0.f,a==1?1.f:0.f,a==2?1.f:0.f});
                 const float l=std::sqrt(dot(axis,axis));selectedAxes_[a]=l>1e-6f?axis*(1.0f/l):float3{a==0?1.f:0.f,a==1?1.f:0.f,a==2?1.f:0.f};}
             selectedAxesValid_=true;
         }
-        world=preview*world;
+        if(cached.water || cached.hasModel)continue;
+        mat4 world=preview*cached.world;
         if(entity.id==selectedId && !entity.light) captureSelectedBox(world,{-.5f,-.5f,-.5f},{.5f,.5f,.5f});
         // Mesh Renderer with a built-in primitive: sphere, or an assigned material,
         // draws a PBR primitive Model; plain default cubes keep the cheap proxy path.

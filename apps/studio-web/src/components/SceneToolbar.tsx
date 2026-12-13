@@ -204,6 +204,7 @@ export default function SceneToolbar({ enabled, projectPath = '', documentScope 
     });
     return off;
   }, [apply]);
+  const localAxes=state.local||state.tool==='scale';
   const set = (patch: Partial<SceneToolState>) => apply({ ...state, ...patch });
   return <div className="scene-toolbar" role="toolbar" aria-label="Scene tools">
     <div className="scene-toolbar__group" role="radiogroup" aria-label="Transform tool">
@@ -212,10 +213,10 @@ export default function SceneToolbar({ enabled, projectPath = '', documentScope 
         title={t.label + ' (' + t.key + ')'} aria-label={t.label} onClick={() => set({ tool: t.id })}>
         <Icon size={14}/><kbd>{t.key}</kbd></button>; })}
     </div>
-    <button type="button" className="scene-toolbar__toggle" disabled={!enabled} aria-pressed={state.local}
-      title={state.local ? 'Handles follow the object (Local)' : 'Handles follow the world axes (Global)'}
+    <button type="button" className={'scene-toolbar__toggle'+(localAxes?' is-on':'')} disabled={!enabled||state.tool==='scale'} aria-pressed={localAxes}
+      title={state.tool==='scale'?'Scale always follows the object axes':state.local ? 'Local · axes follow object rotation' : 'Global · fixed world axes'}
       onClick={() => set({ local: !state.local })}>
-      {state.local ? <Box size={13}/> : <Globe2 size={13}/>}{state.local ? 'Local' : 'Global'}</button>
+      {localAxes ? <Box size={13}/> : <Globe2 size={13}/>}{localAxes ? 'Local' : 'Global'}</button>
     <div className="scene-toolbar__group">
       <button type="button" className={'scene-toolbar__toggle' + (state.snap ? ' is-on' : '')} disabled={!enabled} aria-pressed={state.snap}
         title="Snap while dragging (hold Ctrl/⌘ to invert)" onClick={() => set({ snap: !state.snap })}><Magnet size={13}/>Snap</button>

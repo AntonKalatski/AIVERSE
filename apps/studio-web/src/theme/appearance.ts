@@ -1,10 +1,10 @@
-export const modes = ['dark', 'light'] as const;
+export const modes = ['graphite', 'dark', 'light'] as const;
 export const accents = ['blue', 'violet', 'teal', 'orange'] as const;
 export type Appearance = {mode: typeof modes[number]; accent: typeof accents[number]};
 const preferenceKey = 'aiverse.studio.appearance';
 
 export function readAppearance(): Appearance {
-  const fallback: Appearance = {mode:'dark', accent:'blue'};
+  const fallback: Appearance = {mode:'graphite', accent:'orange'};
   try {
     const stored = JSON.parse(localStorage.getItem(preferenceKey) ?? '{}');
     return {mode:modes.find(value => value === stored?.mode) ?? fallback.mode,

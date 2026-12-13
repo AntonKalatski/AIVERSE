@@ -27,6 +27,13 @@ REG = re.compile(
     r'(?:\bregisterOp\s*\(\s*\{\s*|\b(?:add|addForest|addLinked)\s*\(\s*|'
     r'\bregisterNativeSimulationCheck\s*\([^,()]+,\s*\{\s*)"([a-z][a-z0-9_]+)"'
 )
+# Also accept the editor's range-for registration when the loop variable
+# is passed directly to add. Arbitrary string lists do not register tools.
+REG_LOOP = re.compile(
+    r'^[ \t]*for\s*\(\s*auto\s+(\w+)\s*:\s*\{\s*'
+    r'("[a-z][a-z0-9_]+"(?:\s*,\s*"[a-z][a-z0-9_]+")*)'
+    r'\s*\}\s*\)\s*\{?\s*add\s*\(\s*\1\s*,', re.M
+)
 # snake_case words that are CMake targets or test names, not MCP tools
 NOT_TOOLS = {'game_meta', 'game_meta_rpc', 'game_client', 'road_network_geometry_and_decks', 'traffic_drives_spline_roads', 'animation_assets', 'animation_budget_policy', 'animation_ecs_presentation', 'animation_generic_retarget', 'animation_graphs', 'animation_inertialization', 'animation_montage', 'animation_motion_warp', 'animation_physical_pose', 'animation_playback', 'simulation_profiler', 'studio_metal_lighting', 'world_explorer', 'world_persistence', 'world_processes'}
 TOOL = re.compile(r'^([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?:\s*\{.*\})?$')
@@ -37,7 +44,10 @@ def mcp_tools(root=ROOT):
     for base in (root / 'apps', root / 'tools' / 'mcp'):
         for pattern in ('*.cpp', '*.h'):
             for p in base.rglob(pattern):
-                names.update(REG.findall(p.read_text(encoding='utf-8', errors='replace')))
+                source = p.read_text(encoding='utf-8', errors='replace')
+                names.update(REG.findall(source))
+                for _, literals in REG_LOOP.findall(source):
+                    names.update(re.findall(r'"([a-z][a-z0-9_]+)"', literals))
     return names
 
 

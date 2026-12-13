@@ -1,0 +1,11 @@
+{
+  "sha": "c4d5ee0ba86bff45ec58ef86dcdea397cf9ee493",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nexport AIVERSE_COLLAB_WEB_HOST=\"$GATE/aiverse_collab_web_host\"\ntest -x \"$AIVERSE_COLLAB_WEB_HOST\"\ntest -x \"$GATE/aiversemcp\"\n( cd apps/studio-web && npm run test:web ) > \"$BUILD_ROOT/g-web-host.log\" 2>&1\ngrep -E \"^\u2139 (tests|pass|fail|skipped) \" \"$BUILD_ROOT/g-web-host.log\" | awk \"{a[\\$2]+=\\$3}END {for(k in a) print k,a[k]}\"\npython3 tools/mcp/audit_registry.py \"$GATE/aiversemcp\" --engine . --feature-manifest docs/features/studio-graphite.json > \"$BUILD_ROOT/g-mcp.log\" 2>&1\ngrep -E \"^PASS|^FEATURE\" \"$BUILD_ROOT/g-mcp.log\"\npython3 tools/studio/graphite_mcp.py \"$GATE/aiversemcp\"\npython3 tools/agents/check_contracts.py\npython3 tools/layers/check_layers.py\npython3 tools/genre/check_registry.py\n\"$GATE/apps/studio-native/aiverse_studio_building_topology_tests\" .\n\"$GATE/apps/studio-native/aiverse_studio_render_lighting_tests\" \"$BUILD_ROOT/lighting-proof\"\ntest -x \"$GATE/aiverse_remote_tests\"\n\"$GATE/aiverse_remote_tests\" > \"$BUILD_ROOT/fixture-proof.log\" 2>&1\ngrep -E \"chunk_download|checks,\" \"$BUILD_ROOT/fixture-proof.log\"\npython3 tests/skills/audit_test.py\npython3 tools/skills/audit.py --strict\npython3 -m unittest discover -s tools/studio -p \"test_*.py\" > \"$BUILD_ROOT/g-tools-final.log\" 2>&1\ntail -4 \"$BUILD_ROOT/g-tools-final.log\"\nnode --experimental-strip-types --expose-gc apps/studio-web/tests/graphiteProfile.mjs\npython3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/graphite-studio-gate-1213.log.txt",
+  "sha256": "260bffdf0569f5915314a2628f7e87b54ffc153befdae4db120174242019477e"
+}

@@ -1,6 +1,6 @@
 import type { StudioMethod, StudioParams, StudioResult, StudioSnapshot } from './types';
-import { mockBuildPanel, mockCloudBuildOp } from './mockCloudBuild';
-import { webCollabInvoke } from './collab/webCollabMock';
+import { mockBuildPanel, mockCloudBuildOp } from './mockCloudBuild.ts';
+import { webCollabInvoke } from './collab/webCollabMock.ts';
 
 let snapshot: StudioSnapshot = {
   project: { name: 'AIVERSE Demo', path: 'DEMO / no native project', dirty: false },
@@ -15,18 +15,12 @@ let snapshot: StudioSnapshot = {
     ]
   },
   selectedId: 'camera',
-  properties: [
-    { key: 'name', label: 'Name', type: 'text', value: 'Main Camera' },
-    { key: 'x', label: 'Position X', type: 'number', value: 0 },
-    { key: 'y', label: 'Position Y', type: 'number', value: 3 },
-    { key: 'z', label: 'Position Z', type: 'number', value: -6 },
-    { key: 'enabled', label: 'Enabled', type: 'boolean', value: true }
-  ],
+  properties: [], // Project the selected fields only when returning a snapshot.
   logs: [{ level: 'info', text: 'HTML5 Studio preview loaded — native engine is not connected.', time: 'preview' }],
   mode: 'edit',
   history: { canUndo: false, canRedo: false }
 };
-const entityFields = new Map<string, StudioSnapshot['properties']>();
+let entityFields = new Map<string, StudioSnapshot['properties']>();
 const fieldsFor = (id: string): StudioSnapshot['properties'] => {
   const cached = entityFields.get(id);
   if (cached) return cached;
@@ -35,10 +29,18 @@ const fieldsFor = (id: string): StudioSnapshot['properties'] => {
   const fields: StudioSnapshot['properties'] = [
     { key: 'name', label: 'Name', type: 'text', value: entity.name },
     { key: 'x', label: 'Position X', type: 'number', value: 0 },
-    { key: 'y', label: 'Position Y', type: 'number', value: 0 },
-    { key: 'z', label: 'Position Z', type: 'number', value: 0 },
-    { key: 'enabled', label: 'Enabled', type: 'boolean', value: true }
+    { key: 'y', label: 'Position Y', type: 'number', value: id === 'camera' ? 3 : 0 },
+    { key: 'z', label: 'Position Z', type: 'number', value: id === 'camera' ? -6 : 0 },
   ];
+  // Match the native map entity transform in StudioSession::inspectorFor.
+  for (const axis of ['X','Y','Z']) {
+    fields.push({key:'rotation'+axis, label:'Rotation '+axis, type:'number', value:0,
+      min:-360000, max:360000, step:1, description:'Rotation '+axis+' (°)'});
+  }
+  for (const axis of ['X','Y','Z']) {
+    fields.push({key:'scale'+axis, label:'Scale '+axis, type:'number', value:1, min:0.001, max:10000});
+  }
+  fields.push({key:'enabled', label:'Enabled', type:'boolean', value:true});
   entityFields.set(id, fields);
   return fields;
 };
@@ -46,13 +48,17 @@ const fieldsFor = (id: string): StudioSnapshot['properties'] => {
 const demoInspector = (id: string): NonNullable<StudioSnapshot['inspector']> => {
   const entity = snapshot.scene.entities.find(item => item.id === id);
   if (!entity) throw Error('Unknown entity: ' + id);
-  const fields = structuredClone(fieldsFor(id)).filter(field => field.key !== 'name');
+  const fields = fieldsFor(id);
+  const transform = fields.filter(field=>field.key!=='name' && field.key!=='enabled');
   return { id, name: entity.name, kind: entity.kind, nameEditable: true,
-    components: [{ id: 'Transform', title: 'Transform', note: 'Browser DEMO data, not a project document.', properties: fields }] };
+    enabled: fields.find(field=>field.key==='enabled')?.value === true,
+    components: [{ id:'Transform', title:'Transform', properties:structuredClone(transform) }] };
 };
-const undoStack: StudioSnapshot[] = [];
-const redoStack: StudioSnapshot[] = [];
-const clone = (): StudioSnapshot => ({ ...structuredClone(snapshot), history: { canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 } });
+// Keep inactive and pinned entities in the same history entry as the selection.
+const checkpoint = () => structuredClone({snapshot, entityFields});
+type DemoState = ReturnType<typeof checkpoint>;
+const undoStack: DemoState[] = [];
+const redoStack: DemoState[] = [];
 
 // Public overload preserves method -> parameter -> result correlation.
 // Implementation uses the union of valid method results, since TypeScript
@@ -229,23 +235,19 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
     const id = select.ids?.length ? select.ids[select.ids.length - 1] : select.id ?? null;
     if (id !== null && !snapshot.scene.entities.some(entity => entity.id === id)) throw Error('Unknown entity: ' + id);
     snapshot.selectedIds = id === null ? [] : select.ids?.length ? [...select.ids] : [id];
-    if (snapshot.selectedId && !entityFields.has(snapshot.selectedId)) {
-      entityFields.set(snapshot.selectedId, structuredClone(snapshot.properties));
-    }
     snapshot.selectedId = id;
-    snapshot.properties = id === null ? [] : structuredClone(fieldsFor(id));
   } else if (method === 'studio.openProject') {
     throw Error('Opening projects requires the native AIVERSE host');
   } else if (method === 'studio.save') {
     throw Error('Saving a project requires the native AIVERSE host');
   } else if (method === 'studio.undo') {
     if (!undoStack.length) throw Error('Nothing to undo');
-    redoStack.push(clone());
-    snapshot = undoStack.pop()!;
+    redoStack.push(checkpoint());
+    ({snapshot,entityFields} = undoStack.pop()!);
   } else if (method === 'studio.redo') {
     if (!redoStack.length) throw Error('Nothing to redo');
-    undoStack.push(clone());
-    snapshot = redoStack.pop()!;
+    undoStack.push(checkpoint());
+    ({snapshot,entityFields} = redoStack.pop()!);
   } else if (method === 'studio.setProperty') {
     const { entityId, key, value } = params as StudioParams['studio.setProperty'];
     const target = fieldsFor(entityId);
@@ -254,10 +256,9 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
     if (typeof value !== property.type.replace('text', 'string').replace('number', 'number').replace('boolean', 'boolean')) {
       throw Error('Property type mismatch');
     }
-    undoStack.push(clone());
+    undoStack.push(checkpoint());
     redoStack.length = 0;
     property.value = value;
-    if (snapshot.selectedId === entityId) snapshot.properties = structuredClone(target);
     if (key === 'name') {
       const entity = snapshot.scene.entities.find(e => e.id === entityId);
       if (entity) entity.name = String(value);
@@ -268,7 +269,7 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
     const list = snapshot.scene.entities;
     const from = list.findIndex(e => e.id === entityId);
     if (from < 0) throw Error('Unknown entity: ' + entityId);
-    undoStack.push(clone()); redoStack.length = 0;
+    undoStack.push(checkpoint()); redoStack.length = 0;
     const [moved] = list.splice(from, 1);
     let to = targetId ? list.findIndex(e => e.id === targetId) : list.length;
     if (to < 0) to = list.length; else if (targetId && placement === 'after') to += 1;
@@ -277,8 +278,12 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   } else if (method !== 'studio.snapshot') {
     throw Error('Unsupported operation');
   }
-  const result = clone();
-  if (result.selectedId) result.inspector = demoInspector(result.selectedId);
+  const result = structuredClone(snapshot);
+  result.history = {canUndo:undoStack.length>0, canRedo:redoStack.length>0};
+  if (result.selectedId) {
+    result.properties = structuredClone(fieldsFor(result.selectedId));
+    result.inspector = demoInspector(result.selectedId);
+  }
   return result;
 }
 

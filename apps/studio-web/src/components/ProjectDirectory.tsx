@@ -1,5 +1,6 @@
 import {createPortal} from 'react-dom';
-import {useEffect,useMemo,useState} from 'react';
+import {assetFileName,assetParent} from '../assetTree';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUp,ChevronRight,Copy,FileText,Folder,RefreshCw,Search} from 'lucide-react';
 import {invoke} from '../bridge';
 import {copyText} from '../clipboard';
@@ -11,15 +12,16 @@ export function absoluteChildPath(parent:string,child:string) {
   return parent.replace(/[/\\]$/,'')+separator+child.split('/').join(separator);
 }
 
-export default function ProjectDirectory({project,onContent}:{project:string;onContent:()=>void}) {
-  const [folder,setFolder]=useState('');
+export default function ProjectDirectory({project,onContent,reveal}:{project:string;onContent:()=>void;reveal?:{path:string}}) {
+  const [folder,setFolder]=useState(reveal?assetParent(reveal.path):'');
   const [search,setSearch]=useState('');
   const [page,setPage]=useState(0);
   const [refresh,setRefresh]=useState(0);
   const [listing,setListing]=useState<StudioResult['studio.projectDirectory']|null>(null);
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
-  const [selected,setSelected]=useState('');
+  const [selected,setSelected]=useState(reveal?.path??'');
+  const previousReveal=useRef(reveal);
   const [menu,setMenu]=useState<{x:number;y:number;path:string;absolute:string;directory:boolean}|null>(null);
   useEffect(()=>{
     let live=true;
@@ -37,6 +39,22 @@ export default function ProjectDirectory({project,onContent}:{project:string;onC
   const perPage=100;
   const lastPage=Math.max(0,Math.ceil(entries.length/perPage)-1);
   const current=Math.min(lastPage,page);
+  const active=useRef<HTMLLIElement>(null);
+  useEffect(()=>{
+    if(reveal===previousReveal.current)return;
+    previousReveal.current=reveal;
+    if(!reveal)return;
+    setFolder(assetParent(reveal.path));setSearch('');setMenu(null);setSelected(reveal.path);
+    if(folder===assetParent(reveal.path))setRefresh(n=>n+1);
+  },[reveal,folder]);
+  useEffect(()=>{
+    if(!reveal||selected!==reveal.path||!listing||search||folder!==assetParent(selected))return;
+    const index=entries.findIndex(row=>row.name===assetFileName(selected));
+    if(index>=0)setPage(Math.floor(index/perPage));
+  },[reveal,selected,listing,entries,folder,search]);
+  useEffect(()=>{
+    if(reveal&&selected===reveal.path)active.current?.scrollIntoView({block:'center'});
+  },[reveal,selected,current,listing]);
   const parts=folder?folder.split('/'):[];
   function navigate(path:string){
     if(path==='content'){onContent();return;}
@@ -67,7 +85,7 @@ export default function ProjectDirectory({project,onContent}:{project:string;onC
         <ul>{entries.slice(current*perPage,(current+1)*perPage).map(row=>{
           const path=folder?folder+'/'+row.name:row.name;
           const absolute=absoluteChildPath(listing.absolute,row.name);
-          return <li key={row.name} className={selected===path?'is-selected':undefined}
+          return <li key={row.name} ref={selected===path?active:undefined} className={selected===path?'is-selected':undefined}
             onContextMenu={event=>{
               event.preventDefault();setSelected(path);
               setMenu({x:event.clientX,y:event.clientY,path,absolute,directory:row.directory});

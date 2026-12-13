@@ -21,8 +21,12 @@ class StudioReferencePinZoomTests(unittest.TestCase):
         self.assertIn("invoke('studio.assets'", picker)
         self.assertIn("onChange(asset.guid);", picker)
         self.assertIn("Search assets", picker)
-        self.assertIn("event.dataTransfer.types.includes(STUDIO_ASSET_DRAG_MIME)", picker)
-        self.assertIn("result.files.find(item => item.path === path)", picker)
+        self.assertIn("event.dataTransfer.types.includes(type)", picker)
+        self.assertIn("[STUDIO_ASSET_DRAG_MIME,MATERIAL,ENTITY].find(type=>accepts(type)", picker)
+        self.assertIn("source===STUDIO_ASSET_DRAG_MIME?data.files.find(f=>f.path===path)", picker)
+        self.assertIn("file&&permitted(file)", picker)
+        self.assertIn("?value:file.guid", picker)
+        self.assertIn("token!==request.current", picker)
         self.assertIn("if (!asset.guid)", picker)
         self.assertNotIn("else if (path &&", picker)
 
@@ -51,6 +55,13 @@ class StudioReferencePinZoomTests(unittest.TestCase):
         panel = self.source("panels/InspectorPanel.tsx")
         self.assertIn("toggleInspectorPin", panel)
         self.assertIn("aria-pressed={inspectorPinned}", panel)
+
+    def test_inspector_component_note_describes_the_header(self):
+        panel = self.source("panels/InspectorPanel.tsx")
+        header = panel.split('className="insp-comp__head"', 1)[1].split('</button>', 1)[0]
+        self.assertIn("title={component.note}", header)
+        self.assertIn("aria-description={component.note}", header)
+        self.assertNotIn("<Info ", header)
 
     def test_native_material_reference_slots_validate_guid_and_importer(self):
         native = NATIVE.read_text(encoding="utf-8")
@@ -149,6 +160,20 @@ class StudioReferencePinZoomTests(unittest.TestCase):
         self.assertIn("aria-pressed={locked}", settings)
         self.assertIn("Lock import settings", settings)
 
+    def test_native_pick_returns_the_inspector_without_unpinning_assets(self):
+        shelf = self.source("components/AssetShelf.ts")
+        assets = self.source("components/AssetsPanel.tsx")
+        host = (ROOT/"apps/studio-native/StudioHost.cpp").read_text(encoding="utf-8")
+        pick = host[host.index("void StudioHost::select("):host.index("void StudioHost::importDroppedFiles(")]
+        self.assertIn('sendEvent("selection.changed", "")', pick)
+        temporary = shelf[shelf.index("if(!enabled||mode!=='temporary')return;"):]
+        self.assertIn("onNativeEvent(", temporary)
+        self.assertIn("if(event==='selection.changed')setOpen('')", temporary)
+        self.assertIn("unsubscribe()", temporary)
+        self.assertIn("if(event==='selection.changed'){++activation.current;setSelected(null)}",assets)
+        self.assertIn("createPortal(", assets)
+        self.assertIn("shelf.inspector", assets)
+
     def test_shader_graph_pointer_drag_accounts_for_editor_zoom(self):
         graph = self.source("graphs/GraphCanvas.tsx")
         self.assertIn("getScreenCTM()", graph)
@@ -180,8 +205,14 @@ class StudioReferencePinZoomTests(unittest.TestCase):
         host=(ROOT/"apps/studio-native/mac/Main.mm").read_text(encoding="utf-8")
         self.assertIn('editor::authoredModelAsset(entity)',scene)
         self.assertIn('const auto& view=rules["types"][entity.type]["view"]',scene)
-        self.assertIn('path.rfind("content/",0)!=0',scene)
-        self.assertIn('fs::is_symlink(status)',scene)
+        # The shared resolver admits project-relative models/ and content/ paths.
+        resolver = (ROOT / "apps/studio-native/StudioProjectAssetPath.h").read_text(encoding="utf-8")
+        self.assertIn('if (!studioProjectAssetNameOk(path))',scene)
+        self.assertIn('current=studioProjectAssetPath(project,path)',scene)
+        self.assertIn('rel.is_absolute()||rel.has_root_path()',resolver)
+        self.assertIn('part.empty()||part=="."||part==".."',resolver)
+        self.assertIn('fs::is_symlink(fs::symlink_status(file,ec))||ec',resolver)
+        self.assertIn('!fs::is_regular_file(file,ec)||ec',resolver)
         self.assertIn('render::loadModel(path,read)',scene)
         self.assertIn('render::uploadModel(*device_,*model,true)',scene)
         self.assertIn('syncDocumentModels(doc,projectPath,rules,proxies_)',scene)
@@ -192,7 +223,12 @@ class StudioReferencePinZoomTests(unittest.TestCase):
         self.assertIn('if(cached.water || cached.hasModel)continue;',scene)
         self.assertIn('clearDocumentModels();',scene)
         self.assertIn('model->skinned()',scene)
-        self.assertIn('render::alphaBlended(material.alpha)',scene)  # masked rigid models are allowed
+        # Picking uses rigid geometry. Material transparency is handled at draw time.
+        load=scene[scene.index('auto model=render::loadModel(path,read)'):]
+        load=load[:load.index('render::uploadModel(*device_,*model,true)')]
+        self.assertIn('deformable |= mesh.deformable',load)
+        self.assertIn('if (deformable ||',load)
+        self.assertNotIn('alphaBlended(',load)
         self.assertIn('model->batching.autoLod=false',scene)
         self.assertIn('rejectedDocumentModels_',api)
         self.assertIn('documentModelTimes_',api)
@@ -258,9 +294,21 @@ class StudioReferencePinZoomTests(unittest.TestCase):
         self.assertIn("if (button === 1) return 'pan'",camera)
         self.assertIn("return mods.alt ? 'zoom' : 'look'",camera)
         self.assertIn("if (mods.alt) return 'orbit'",camera)
-        self.assertIn("navigationFor(event.button",web)
-        self.assertIn("flying.current && FLY_KEYS.has(key)",web)
-        self.assertIn("stepFlySpeed(flySpeedRef.current, event.deltaY)",web)
+        # The composite WebView forwards physical samples to the same native
+        # InputFlow owner as the desktop viewport. Never restore local dispatch.
+        nav=(ROOT/"apps/studio-native/StudioSceneNavigationInput.h").read_text(encoding="utf-8")
+        self.assertNotIn("navigationFor(",web)
+        self.assertNotIn("stepFlySpeed(",web)
+        self.assertNotIn("FLY_KEYS",web)
+        self.assertIn("queuePointer({kind:'scenePointer',phase,button",web)
+        for device in ("keyboard","wheel"):
+            self.assertIn("queuePointer({kind:'cameraPhysical',device:'"+device+"'",web)
+        self.assertIn('applySceneNavigationActions(sceneNavigation_.resolve(sample))',host)
+        self.assertIn('axes("Pan",{Trigger::chord("Middle")})',nav)
+        self.assertIn('axes("Orbit",{Trigger::chord("Left"),Trigger::chord("Alt")',nav)
+        self.assertIn('webWheel.bind("FlySpeed",{Device::MouseWheel,1}',nav)
+        self.assertIn('sceneNavigation_.applyNavigationBindings(',host)
+        self.assertIn('result.set("flySpeed",Json::number(double(sceneNavigation_.flySpeed())',host)
         # Orientation gizmo is driven by native camera events, not JS-side guesses.
         self.assertIn("event === 'viewport.camera' && isSceneCameraState(payload)",web)
         self.assertIn("<SceneAxisGizmo camera={camera}",web)
@@ -271,11 +319,14 @@ class StudioReferencePinZoomTests(unittest.TestCase):
         self.assertIn("viewCamera().screenRay(",renderer)
         self.assertIn("window.addEventListener('keyup',keyup)",web)
         self.assertIn("window.addEventListener('blur',blur)",web)
-        self.assertIn("inFlight=true",web)
+        self.assertIn("if(queue.busy||queue.length)return;",web)
         self.assertIn("requestAnimationFrame(tick)",web)
-        self.assertIn("new Set(['w', 'a', 's', 'd', 'q', 'e'])",web)
-        self.assertIn("kind:'focus'",web)
-        self.assertIn("kind:'reset'",web)
+        for key in 'WASDQE':
+            self.assertIn('move(Key::'+key+',',nav)
+        self.assertIn('base.bind("Focus"',nav)
+        self.assertIn('base.bind("Reset"',nav)
+        self.assertIn("kind:'focus'",panel)
+        self.assertIn("kind:'reset'",panel)
         self.assertIn("kind: 'move'",types)
         self.assertIn("Focus selected Scene object",panel)
 

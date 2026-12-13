@@ -1,0 +1,17 @@
+studio panel input: select, drag, cancel, pan, zoom, hover, keys, focus, rebinding, host owners, MARKUP scope, pen pressure
+InputFlow config/schema/profile roundtrip passed
+✔ cancel drops a late gesture reply and waits for the new native neutral handshake (1.7175ms)
+✔ unfocused and rejected input cannot publish semantic gestures (0.653583ms)
+✔ only the admitted pointer may cancel a MARKUP gesture; blur remains global (1.593125ms)
+✔ native rejection and explicit cancel release DOM capture without recursive cancellation (0.419333ms)
+✔ widget capture forwards window coordinates once and cancels pending gestures on loss (0.974125ms)
+✔ a fast divider keeps capture under backpressure and commits the release coordinates (1.309459ms)
+✔ browser range release ends tracking and other pointers cannot steal it (0.200667ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 79.662292

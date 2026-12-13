@@ -203,3 +203,68 @@ test('character studio opens Creator with embedded preview in the central stack'
   assert.equal(findDockStack(t,'dock-bottom'),null);
   assert.equal(panelStack(t,'assets'),null);
 });
+
+import {dockTarget,placePanel,panelBounds,windowHandles} from '../src/dockPlacement.ts';
+
+const body={left:0,top:44,width:1440,height:830};
+const right={left:1140,top:44,width:300,height:605,id:'dock-right',barBottom:73,stripLeft:1141,stripRight:1409,
+  tabs:[{panel:'inspector',left:1141,right:1231},{panel:'history',left:1231,right:1315}]};
+const aim=(x,y)=>dockTarget(body,[right],x,y);
+test('top tab strip wins over the window edge and inserts on either side of a tab',()=>{
+  const tree=defaultDockTree();
+  for(const [x,before,line] of [[1163,'inspector',1143],[1216,'history',1231],[1272,'history',1231],[1308,undefined,1315],[1370,undefined,1315]]){
+    const t=aim(x,60);
+    assert.equal(t.kind,'insert');
+    assert.equal(t.before,before);
+    assert.equal(t.marker.left+1.5,line);
+  }
+  const moved=placePanel(tree,'project',aim(1163,60));
+  assert.equal(dockStacks(moved).length,4);
+  assert.deepEqual(findDockStack(moved,'dock-right').tabs.slice(0,2),['project','inspector']);
+});
+test('dropping on self, its existing seam, or its own body never reorders tabs',()=>{
+  const tree=defaultDockTree();
+  for(const target of [aim(1163,61),{kind:'insert',stack:'dock-right',before:'lighting'},aim(1260,350)])
+    assert.equal(placePanel(tree,'inspector',target),tree);
+  assert.deepEqual(moveTab(tree,'inspector','dock-right','inspector'),tree);
+  assert.equal(aim(1215,287).kind,'merge');
+  assert.equal(aim(1138,400),null);
+  assert.equal(aim(1442,180),null);
+});
+test('narrow edge bands split the intended panel and corners choose the closest edge',()=>{
+  for(const [x,y,edge] of [[1147,124,'left'],[1436,192,'right'],[1166,78,'top'],[1250,645,'bottom']]){
+    assert.deepEqual(aim(x,y),{kind:'split',edge,stack:'dock-right'});
+  }
+  assert.equal(aim(1209,288).kind,'merge');
+  const tiny={...right,width:184,height:134};
+  assert.equal(dockTarget(body,[tiny],1143,84).kind,'merge');
+});
+test('only explicit window grips request outer splits; collapsed shelf accepts a new tab',()=>{
+  for(const [edge,b] of Object.entries(windowHandles(body))){
+    assert.deepEqual(dockTarget(body,[],b.left+b.width/2,b.top+b.height/2),{kind:'workspace',edge});
+  }
+  const lower={...right,id:'dock-bottom',top:843,height:31,left:0,width:1440,barBottom:872,stripLeft:0,tabs:[]};
+  const target=dockTarget(body,[lower],72,870);
+  assert.equal(target.kind,'insert');
+  const next=placePanel(defaultDockTree(),'project',target);
+  assert.equal(findDockStack(next,'dock-bottom').active,'project');
+  assert.ok(panelBounds(next,'project',body,true).height>150);
+});
+test('preview accounts for the closed shelf and a disappearing source stack',()=>{
+  const tree=defaultDockTree();
+  assert.equal(panelBounds(tree,'assets',body,true).height,31);
+  assert.equal(panelBounds(tree,'scene',body,true).height,799);
+  const two={version:3,root:{kind:'split',id:'s',axis:'horizontal',ratio:.35,
+    first:{kind:'stack',id:'a',tabs:['project'],active:'project'},
+    second:{kind:'stack',id:'b',tabs:['scene'],active:'scene'}}};
+  assert.deepEqual(panelBounds(placePanel(two,'project',{kind:'merge',stack:'b'}),'project',body,false),body);
+  const next=placePanel(two,'project',{kind:'split',stack:'b',edge:'right'});
+  assert.deepEqual(panelBounds(next,'project',body,false),{left:723,top:44,width:717,height:830});
+});
+test('exceeding saved layout depth cannot replace a custom workspace with defaults',()=>{
+  let tree=defaultDockTree();
+  for(let i=0;i<5;i++)tree=splitDockStack(tree,findDockStack(tree,'dock-center').tabs[1],'dock-center','left');
+  assert.equal(dockStacks(tree).length,9);
+  assert.equal(splitDockStack(tree,'project','dock-center','bottom'),tree);
+  assert.equal(splitDockRoot(tree,'project','top'),tree);
+});

@@ -1201,3 +1201,27 @@ releases it (the transmitter then sends its end-of-talk packet). Regression: CTe
 (`tests/voice/voice_chat_test.cpp`, `testInputFlowPushToTalk`: keyboard and gamepad bindings, focus-loss cancel,
 mute toggle, channel cycle) — PASS on Linux; see `docs/agent-handoffs/voice-chat-v3.md`.
 Next: Studio/settings rebinding UI for the `VoiceChat` context in V7.
+
+## Stage 71 · Studio list selection, 2026-12-13
+
+Local implementation `86c8634357137fa63a3b99d11767df587bff15eb` on `feature/studio_graphite`.
+`apps/studio-native/StudioPanelInput.h` resolves effective Command and Shift actions.
+`apps/studio-native/StudioPanelInputHost.h` handles optional `widgetSelection` on a dedicated viewport
+of `studio.panelInput` and cancels that owner after the reply. Unfocused views return no intent.
+Existing requests and saved key profiles remain compatible. Web types live in `apps/studio-web/src/types.ts`
+and `apps/studio-web/src/ui/panelInput.ts`. The client in `apps/studio-web/src/components/AssetsPanel.tsx`
+orders replies and invalidates on blur. See `apps/studio-native/tests/StudioPanelInputTests.cpp`.
+PASS `cmake --build "$BUILD_ROOT/native" --target aiverse_studio_panel_input_tests -j 4`,
+`ctest --test-dir "$BUILD_ROOT/native" -R studio_panel_input --output-on-failure` (1/1),
+`npm run test:web` (461/461). Three Python baseline failures and remaining work are listed in
+[the Studio handoff](handoff/studio-html5/graphite-workspace.md). Full host and Mac quick gate NOT RUN.
+Next check that `chooseFolder` fires exactly once per Ctrl-click in WKWebView and no pending activation
+crosses a focus change. Verify both Meta and Shift against a real nested catalog.
+
+## 2026-12-13 · Studio dock tabs
+
+Branch `feature/studio_graphite` at `697b8f3e305ecb71e3cf6293617b4b96997cb85c`. The workspace dock-tabs owner forwards normalized widget samples through the existing per-view panel host. Preserve the pressed button when WebKit reports a zero mask, flush the final move before release and cancel pending replies on lost capture. Native desktop tab moves and layout undo verified on macOS. Web transport regression and studio_panel_input passed. Next check cancellation on the other desktop hosts. See [stage files and verification](handoff/studio-html5/graphite-workspace.md) and [test report](evidence/studio-graphite-dock-1213.json).
+
+## 2026-12-13 · Captured dividers and reference widgets
+
+Branch `feature/studio_graphite` at `e382dcadf938e26cf389f4b8844d3738c3a790f2`. Use `latestPosition` only for absolute-position gestures. The window transport keeps the first press and last held position across a slow native reply. Studio tracks folder and workspace splitters and uses a separate transfer owner per source panel. The macOS fixture verified captures across Metal, field assignment and ground placement. See the [complete stage](handoff/studio-html5/graphite-workspace.md) and [automated results](evidence/studio-graphite-fields-1213.json). Check Windows and Linux next.
