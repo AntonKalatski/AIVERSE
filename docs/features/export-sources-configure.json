@@ -79,9 +79,11 @@
       "evidence": []
     },
     "dependencies": {
-      "status": "not_applicable",
-      "note": "No new dependencies.",
-      "evidence": []
+      "status": "pass",
+      "note": "No new dependencies; the test needs only Python 3 and CMake (Ninja when present).",
+      "evidence": [
+        "tests/build/export_configure_test.py"
+      ]
     },
     "headless": {
       "status": "not_applicable",
@@ -97,7 +99,8 @@
       "status": "pass",
       "note": "CTest export_configure (tests/build/export_configure_test.py): fails on main before the fix with the four missing files and the voxel-sandbox subdirectory, passes after.",
       "evidence": [
-        "tests/build/export_configure_test.py"
+        "tests/build/export_configure_test.py",
+        "docs/evidence/export-configure-d9000102.json"
       ]
     },
     "handoff": {
@@ -126,5 +129,7 @@
     "studio_panels": [],
     "studio_methods": []
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/export-configure-d9000102.json"
+  ]
 }

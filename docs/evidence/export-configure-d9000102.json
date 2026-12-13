@@ -1,0 +1,10 @@
+{
+  "sha": "d90001027b97d7d1b899b701cd037807bec7e5ea",
+  "argv": [
+    "python3",
+    "tests/build/export_configure_test.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/export-configure-d9000102.log.txt",
+  "sha256": "187cfa63410dcec0919408f1822182378995fa5335c48e04b75c46c039292af9"
+}
