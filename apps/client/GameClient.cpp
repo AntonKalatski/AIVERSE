@@ -1,6 +1,7 @@
 #include "engine/ui/UiLanguage.h"
 #include "engine/ui/UiScreenReader.h"
 #include "engine/platform/SystemSpeech.h"
+#include "engine/video/VideoSystem.h"   // Indirect<VideoSystem> member
 #include "engine/ui/RaceHud.h"
 #include "engine/platform/WindowSettings.h"
 #include "engine/platform/Haptics.h"
@@ -700,6 +701,7 @@ void GameClient::shutdown() {
     loadingSplash_.shutdown();
     net_.reset(); // detaches from the simulation before it goes away
     stopLan();
+    videoShutdown();
     fx_->shutdown();
     sound_.detach();
     audio_.shutdown();
@@ -1868,6 +1870,8 @@ void GameClient::frame(gfx::Device& dev, double dt) {
                 r3d_->requestMarkupReactiveCapture({markupContextEpoch,dev.frameSerial(),std::uint32_t(fbW()),std::uint32_t(fbH())});
         }
 #endif
+        // REEL: decode/upload this frame's pictures and bind entity screens before the view records its draws.
+        if(!presentationOnly)videoUpdate(screen_ == Screen::Playing || screen_ == Screen::Over ? float(dt) : 0.0f);
         view_->draw(*r3d_, *scene_, time_, spectator_ ? nullptr : &gs.vision[human_], gs.grid);
 #if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         if(markupContextRequested)

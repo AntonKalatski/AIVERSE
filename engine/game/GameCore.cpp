@@ -12,6 +12,7 @@
 #include "engine/world/nereid/NereidSphereInteractions.h"
 #include "PlanetSeaGrid.h"
 #include "engine/world/TerraWeaveCavernsPlanetRegionSet.h"
+#include "engine/video/VideoSourceDocument.h"
 #include <algorithm>
 #include <cstdlib>
 #include <stdexcept>
@@ -469,6 +470,13 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
     bool anyPose = false;
     for (auto& ej : map["entities"].items()) anyPose = anyPose || mapPose(ej).posed;
     if (anyPose) sim.registerPersistentComponent<AuthoredPose>("game.authored_pose", 1);
+    // REEL: components.VideoSource puts a video on the entity (played by the client's VideoSystem, docs/video.md).
+    bool anyVideo = false;
+    for (auto& ej : map["entities"].items()) anyVideo = anyVideo || ej["components"].has(video::kVideoSourceDocumentKey);
+    if (anyVideo) {
+        sim.registerPersistentComponent<video::VideoSource>(video::kVideoSourceSchema, 2);
+        sim.registerPersistentComponent<video::VideoPlayback>(video::kVideoPlaybackSchema, 1);
+    }
     for (auto& ej : map["entities"].items()) {
         int t = rules_.findType(ej.getStr("type"));
         if (t < 0) throw std::runtime_error("map entity: unknown type '" + ej.getStr("type") + "'");
@@ -492,6 +500,11 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
             const Fixed turns = (Fixed::fromInt(360) - mp.yaw) / 360;
             w.get<Unit>(e).facing = {fxSinTurns(turns), Fixed{}, -fxCosTurns(turns)};
             if (mp.posed) w.add<AuthoredPose>(e) = mp.pose;
+        }
+        if (anyVideo && ej["components"].has(video::kVideoSourceDocumentKey)) {
+            try { w.add<video::VideoSource>(e) = video::readVideoSourceDocument(ej["components"][video::kVideoSourceDocumentKey]); }
+            catch (const std::exception& ex) { throw std::runtime_error("map entity '" + ej.getStr("type") + "': " + ex.what()); }
+            w.add<video::VideoPlayback>(e);
         }
         if (auto* gg = w.tryGet<Garrison>(e)) gg->count = int(ej.getInt("garrison", 0));
         if (auto* rs = w.tryGet<ResourceStock>(e); rs && ej.has("amount")) rs->amount = ej.getFx("amount");

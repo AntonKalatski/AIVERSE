@@ -1274,8 +1274,10 @@ add_library(aiverse_video STATIC engine/video/Mp4.cpp engine/video/VideoCodec.cp
     engine/video/VideoPlayer.cpp)
 target_include_directories(aiverse_video PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(aiverse_video PUBLIC cxx_std_20)
-find_package(Threads REQUIRED)
-target_link_libraries(aiverse_video PUBLIC Threads::Threads)
+if(NOT EMSCRIPTEN)   # web: the player decodes on the caller's thread (Options::threaded = false), no -pthread
+    find_package(Threads REQUIRED)
+    target_link_libraries(aiverse_video PUBLIC Threads::Threads)
+endif()
 # REEL presentation system over ECS: player + texture + sound voice per entity (stage V2).
 add_library(aiverse_video_runtime STATIC engine/video/VideoSystem.cpp)
 target_link_libraries(aiverse_video_runtime PUBLIC aiverse_video aiverse_audio)
@@ -3867,7 +3869,8 @@ endif()
 # services), input, match lifecycle and the Debug LivePatch / MARKUP hooks.
 set(AIVERSE_GAME_CLIENT_SOURCES apps/client/GameClient.cpp apps/client/GameClientInput.cpp
     apps/client/GameClientMatch.cpp apps/client/GameClientLivePatch.cpp
-    apps/client/ClientTelemetry.cpp)   # opt-in device telemetry host (docs/device-telemetry.md)
+    apps/client/ClientTelemetry.cpp   # opt-in device telemetry host (docs/device-telemetry.md)
+    apps/client/ClientVideo.cpp)      # REEL: VideoSource entities play with sound and in-world screens (docs/video.md)
 set(AIVERSE_CLIENT_CORE_SOURCES apps/client/ClientLoading.cpp ${AIVERSE_GAME_CLIENT_SOURCES} apps/client/ClientUi.cpp apps/client/ClientActions.cpp apps/client/ClientScript.cpp apps/client/ClientMods.cpp
     apps/client/ClientScriptCmd.cpp apps/client/ClientScriptUi.cpp apps/client/Minimap.cpp apps/client/Lobby.cpp apps/client/ClientFx.cpp
     apps/client/ClientPlanet.cpp apps/client/MinimapPlanet.cpp apps/client/ClientRegionInput.cpp
@@ -3877,6 +3880,7 @@ set(AIVERSE_CLIENT_CORE_SOURCES apps/client/ClientLoading.cpp ${AIVERSE_GAME_CLI
 foreach(t ${AIVERSE_GAME_CLIENT_TARGETS})
     if(TARGET ${t})
         target_link_libraries(${t} PRIVATE aiverse_content_reader)   # streamed world: worker-thread project reader
+        target_link_libraries(${t} PRIVATE aiverse_video_runtime)    # REEL video (ClientVideo.cpp)
         # GameClient uses Caverns payload types even with optional physics disabled.
         target_include_directories(${t} PRIVATE "${PROJECT_SOURCE_DIR}/third_party/box3d/include")
         target_sources(${t} PRIVATE ${AIVERSE_GAME_CLIENT_SOURCES})
@@ -3904,7 +3908,7 @@ if(TARGET aiverse_editor OR AIVERSE_BUILD_STUDIO_HTML5 OR _aiverse_test_hosted_v
     target_include_directories(aiverse_hosted_client PUBLIC "${PROJECT_SOURCE_DIR}")
     target_link_libraries(aiverse_hosted_client PUBLIC aiverse_runtime aiverse_game_view
         aiverse_net_city aiverse_splash aiverse_net aiverse_game_audio aiverse_atlas
-        aiverse_ui aiverse_game_fx aiverse_i18n aiverse_content_reader AIVERSE::InputFlow aiverse_mods)
+        aiverse_ui aiverse_game_fx aiverse_i18n aiverse_content_reader AIVERSE::InputFlow aiverse_mods aiverse_video_runtime)
 endif()
 if(TARGET aiverse_editor)
     target_sources(aiverse_editor PRIVATE apps/editor/EditorClientPlay.cpp)
@@ -5750,6 +5754,12 @@ if(AIVERSE_BUILD_TESTS AND AIVERSE_DESKTOP)
     if(Python3_EXECUTABLE)
         add_test(NAME video_ffmpeg_interop COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/video/video_ffmpeg_interop.py $<TARGET_FILE:aiverse_video_core_test>)
         set_tests_properties(video_ffmpeg_interop PROPERTIES LABELS "VIDEO" TIMEOUT 300 SKIP_RETURN_CODE 77)
+    endif()
+    # The demo in the real game client (needs a display; skipped without DISPLAY).
+    if(Python3_Interpreter_FOUND AND TARGET aiverse_client AND AIVERSE_PLATFORM STREQUAL "linux")
+        add_test(NAME video_demo_frames COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/video/video_demo_frames.py
+            $<TARGET_FILE:aiverse_client>)
+        set_tests_properties(video_demo_frames PROPERTIES LABELS "VIDEO" TIMEOUT 1800 SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
     endif()
 endif()
 

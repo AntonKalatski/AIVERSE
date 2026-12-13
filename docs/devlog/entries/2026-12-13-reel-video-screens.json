@@ -1,0 +1,49 @@
+{
+  "id": "2026-12-13-reel-video-screens",
+  "date": "2026-12-13",
+  "system": "render",
+  "title": "Видео в игре: экраны в мире со звуком и окно Video в Studio",
+  "summary": "Любой объект на карте может показывать видео: компонент VideoSource в карте, и экран играет ролик со звуком из своей точки мира. В Studio появилось окно Video: состав файла, проверка, что сборка его играет, перемотка, просмотр и сохранение кадра.",
+  "body": [
+    "Объект получает видео без кода: в карте у него появляется компонент VideoSource с путём к файлу, повтором, громкостью, скоростью и номером материала модели, на котором показывается картинка. Клиент игры декодирует кадры в фоновых потоках (в веб-сборке в кадре), звук ролика идёт отдельным голосом микшера и служит часами: картинка следует за тем, что слышно. Если звуковое устройство не выдаёт звук, через полсекунды картинку ведёт игровое время, и она не замирает.",
+    "Экран у каждого объекта свой: два объекта одного типа могут показывать разные ролики или один ролик с разной скоростью. Позиционный звук идёт из точки объекта. Демо demos/video-screen: два экрана, левый со звуком, правый без звука на половинной скорости.",
+    "В Studio окно Video (рабочее пространство Look) показывает видеофайлы игры, их кодеки, размер, частоту кадров, поворот и звук, говорит, играет ли их эта сборка, перематывает и проигрывает кадры и сохраняет кадр в PNG. Агенту то же доступно через MCP: video_list, video_info, video_preview, video_frame, video_codecs."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64 (lavapipe): настоящий клиент игры на Vulkan играет оба экрана демо, кадры на 1 и 4 секунде разные, звук ролика попадает в микс; тесты плеера, системы со звуком, зависшего микшера, чтения компонента из карты, MCP-операций; окно Video снято в веб-оболочке Studio на настоящих ответах движка; tsc и тесты веб-Studio.",
+  "limits": "Встроенный кодек играет Motion-JPEG с PCM; системные декодеры H.264/HEVC (VideoToolbox, MediaCodec, Media Foundation, WebCodecs) и камера будут на следующем этапе. Mac, Android, iOS, Windows и веб ещё не проверены. Окно Video снято в веб-оболочке Studio, не в нативной Studio.",
+  "branch": "claude/project-thread-y73jso",
+  "media": [
+    {
+      "src": "docs/evidence/reel-video/game-screens-1s.png",
+      "caption": "Два экрана в игре, первая секунда",
+      "captionEn": "Two screens in the game, first second"
+    },
+    {
+      "src": "docs/evidence/reel-video/game-screens-4s.png",
+      "caption": "Через три секунды: левый экран на обычной скорости, правый на половинной",
+      "captionEn": "Three seconds later: the left screen at normal speed, the right one at half speed"
+    },
+    {
+      "src": "docs/evidence/reel-video/studio-video-window.png",
+      "caption": "Окно Video в Studio: состав файла, перемотка, кадр",
+      "captionEn": "The Video window in Studio: file contents, scrubbing, a frame"
+    }
+  ],
+  "links": [
+    {
+      "title": "Видео в движке (REEL)",
+      "href": "docs/video.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "Video in games: in-world screens with sound and a Video window in Studio",
+  "summaryEn": "Any object on a map can show a video: add a VideoSource component in the map and the screen plays the clip with sound from its place in the world. Studio has a new Video window: what a file holds, whether this build plays it, scrubbing, preview and saving a frame.",
+  "bodyEn": [
+    "An object gets a video without code: in the map it gets a VideoSource component with the file path, loop, volume, speed and the model material that shows the picture. The game client decodes frames on worker threads (in the frame on the web), and the clip's sound plays as its own mixer voice and is the clock: the picture follows what is heard. If the sound device produces nothing, game time takes over after half a second, so the picture never freezes.",
+    "Every object has its own screen: two objects of the same type can show different clips, or one clip at different speeds. Positional sound comes from the object's position. Demo demos/video-screen: two screens, the left one with sound, the right one muted at half speed.",
+    "In Studio the Video window (Look workspace) lists the game's video files with codecs, size, frame rate, rotation and sound, says whether this build plays them, scrubs and plays the pictures and saves a frame as PNG. Agents get the same through MCP: video_list, video_info, video_preview, video_frame, video_codecs."
+  ],
+  "verifiedEn": "Linux x64 (lavapipe): the real game client on Vulkan plays both demo screens, frames at 1 and 4 seconds differ, and the clip's sound reaches the mix; tests for the player, the system with sound, a stalled mixer, reading the map component, and the MCP operations; the Video window was captured in the web Studio shell on real engine replies; tsc and web Studio tests.",
+  "limitsEn": "The built-in codec plays Motion-JPEG with PCM; platform H.264/HEVC decoders (VideoToolbox, MediaCodec, Media Foundation, WebCodecs) and the camera come in the next stage. Mac, Android, iOS, Windows and web are not checked yet. The Video window was captured in the web Studio shell, not in native Studio."
+}

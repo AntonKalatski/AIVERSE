@@ -75,6 +75,7 @@ import SimulationProfilerPanel from './generated/SimulationProfilerPanel';
 import ComputeProfilerPanel from './generated/ComputeProfilerPanel';
 import SoundGeneratorPanel from './SoundGeneratorPanel';
 import NeuralModelsPanel from './NeuralModelsPanel';
+import VideoPanel from './VideoPanel';
 import DeviceTelemetryPanel from './generated/DeviceTelemetryPanel';
 import CollabPanel from './generated/CollabPanel';
 import LocalizationPanel from './generated/LocalizationPanel';
@@ -315,6 +316,7 @@ function renderBuiltinPanel(panel: StudioPanel, ctx: StudioPanelContext): ReactN
       case 'plugin_manager': return <PluginManagerPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       case 'motion_director': return <MotionDirectorPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''} showPanel={ctx.showPanel}/>;
       case 'video_mocap': return <VideoMocapPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''} showPanel={ctx.showPanel}/>;
+      case 'video': return <VideoPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       case 'sound_generator': return <SoundGeneratorPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       // AI_PANEL_CASES: add new panel renderers above this line.
       case 'game': return <GamePanel {...ctx}/>;

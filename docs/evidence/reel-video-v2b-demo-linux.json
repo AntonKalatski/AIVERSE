@@ -1,0 +1,11 @@
+{
+  "sha": "8a139bac8a48a1a1b7cca8d1ddb3b402da202bdc",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 -B tests/video/video_demo_frames.py \"$BUILD_ROOT\"/AiverseGame"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v2b-demo-linux.log.txt",
+  "sha256": "e106b7591893408fbcb2e2938a2960a69f2f508e66aff9680fb21572d6d71961"
+}

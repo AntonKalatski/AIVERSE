@@ -21,6 +21,8 @@ class VideoSystem {
 public:
     struct Host {
         std::function<std::string(const std::string&)> resolve;          // content path -> file path; empty = as is
+        // Optional, wins over resolve: open a content path as bytes (packaged games, mod overlays). Null result = error.
+        std::function<std::unique_ptr<ByteSource>(const std::string&)> open;
         std::function<bool(Entity, float& x, float& y, float& z)> position;
         audio::AudioEngine* audio = nullptr;
         gfx::Device* device = nullptr;
@@ -33,6 +35,7 @@ public:
         audio::VoiceId voice = audio::kNoVoice;
         float lastVoiceTime = 0;
         uint32_t voiceLoops = 0;
+        int64_t stallUs = 0;              // game time the voice clock has stood still
         uint32_t seekSerial = 0;
         bool wasPlaying = false;
         bool seekPending = false;

@@ -12,6 +12,8 @@ Guide and stage state: `docs/video.md`. Code: `engine/video/`. GPU twins: `docs/
 | Need | Use |
 |---|---|
 | A video on a surface / screen / full screen in a game | ECS `VideoSource` + `VideoPlayback` on an entity (`engine/video/VideoComponents.h`), driven by `VideoSystem` (`VideoSystem.h`): it owns the player, the texture (`VideoSystem::texture(entity)`) and the sound voice |
+| A screen in a game map, no code | the placed entity's `components.VideoSource` in the map: `{"path": "videos/x.mov", "loop": true, "positional": true, "screenMaterial": 1}` (`VideoSourceDocument.h`); the game client plays it (`apps/client/ClientVideo.cpp`). Example: `demos/video-screen` |
+| One entity's screen among many sharing a model | `GameView::setEntityScreen(entity, material, tex, w, h, glow)` (per-entity material copy); `bindVideoScreen` changes the model for every instance |
 | Your own playback loop (tool, custom renderer) | `VideoPlayer` (`VideoPlayer.h`) + `VideoTexture` (`VideoTexture.h`) + `makeVideoClip` / `AudioEngine::playClip` (`VideoAudio.h`) |
 | Frames on the CPU (analysis, ML, motion capture) | `VideoFrameReader` (`VideoFrameReader.h`): `open`, `next(frame)` in presentation order (RGBA8), `seek(us)`, `nextAudio` |
 | Write an MP4/MOV yourself | `MovieWriter` (`Mp4.h`) with encoders from `createVideoEncoder` / `createAudioEncoder` (`VideoCodec.h`) |
@@ -37,3 +39,9 @@ Guide and stage state: `docs/video.md`. Code: `engine/video/`. GPU twins: `docs/
 - `video_codecs` - backends and what they decode/encode.
 - `video_info {"path"}` - tracks, codec, size, fps, rotation, duration, decodable (with reason).
 - `video_frame {"path", "time_us", "out": "previews/x.png"}` - the picture at a time as PNG (look at a clip).
+- `video_preview {"path", "time_us", "max_width"}` - the picture as base64 PNG without writing a file.
+- `video_list` - video files (.mp4/.mov/.m4v) in the open game.
+
+## Studio
+
+Window **Video** (Look workspace): file list, contents and whether this build plays them, scrub/preview, save frame.

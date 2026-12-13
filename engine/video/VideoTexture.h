@@ -19,6 +19,8 @@ public:
     ~VideoTexture() { release(); }
 
     gfx::TextureHandle texture() const { return tex_; }
+    int width() const { return width_; }
+    int height() const { return height_; }
     uint64_t uploadedSerial() const { return uploaded_; }
 
     // Uploads the player's current picture when it changed; creates or resizes the texture as needed.

@@ -7,6 +7,7 @@
 #include "engine/video/VideoComponents.h"
 #include "engine/video/VideoPlayer.h"
 #include "engine/video/VideoScreen.h"
+#include "engine/video/VideoSourceDocument.h"
 #include "engine/video/VideoSystem.h"
 
 #include <chrono>
@@ -189,9 +190,37 @@ void testSystemWithAudio() {
     std::remove(path.c_str());
 }
 
+// A mixer that never renders (stalled device) must not freeze the picture: after half a second game time drives.
+void testStalledMixer() {
+    const auto bytes = makeClip(24, 24, true);
+    audio::AudioEngine engine;
+    audio::AudioConfig cfg;
+    cfg.openDevice = false;
+    cfg.sampleRate = 48000;
+    engine.init(cfg);
+    World world;
+    const Entity e = world.create();
+    VideoSource src;
+    src.path = "stalled.mov";
+    world.add<VideoSource>(e, src);
+    world.add<VideoPlayback>(e);
+    VideoSystem sys;
+    VideoSystem::Host host;
+    host.audio = &engine;
+    host.threaded = false;
+    host.open = [&](const std::string&) -> std::unique_ptr<ByteSource> {
+        return std::make_unique<BufferSource>(std::string(bytes.begin(), bytes.end()));
+    };
+    for (int i = 0; i < 60; ++i) { engine.update(1.0 / 60); sys.update(world, 16667, host); }   // 1 s, render() never runs
+    CHECK(sys.instance(e) && sys.instance(e)->voice != audio::kNoVoice);
+    CHECK(world.get<VideoPlayback>(e).positionUs > 300000);
+    engine.shutdown();
+}
+
 void testPersistence() {
     VideoSource s;
     s.path = "videos/intro.mp4"; s.loop = true; s.positional = true; s.volumePermille = 750; s.ratePermille = 1500; s.autoplay = false;
+    s.screenMaterial = 3; s.glowPermille = 2500;
     VideoPlayback p;
     p.playing = true; p.positionUs = 1234567; p.seekSerial = 9; p.ended = false;
     std::string bytes;
@@ -205,6 +234,50 @@ void testPersistence() {
     bool found = false;
     for (const auto& schema : reg.schemas()) found |= schema.id == kVideoSourceSchema;
     CHECK(found);
+}
+
+// Map / Studio authoring (components.VideoSource) and the host's open() callback (packaged content as bytes).
+void testDocumentAndOpen() {
+    const auto doc = Json::parse(R"({"path": "videos/tv.mov", "loop": true, "positional": true, "volume": 0.5,
+        "rate": 2, "screenMaterial": 1, "glow": 1.5})");
+    const VideoSource s = readVideoSourceDocument(doc);
+    CHECK(s.path == "videos/tv.mov" && s.loop && s.positional && s.autoplay && !s.muted);
+    CHECK(s.volumePermille == 500 && s.ratePermille == 2000 && s.screenMaterial == 1 && s.glowPermille == 1500);
+    CHECK(readVideoSourceDocument(writeVideoSourceDocument(s)) == s);
+    int rejected = 0;
+    for (const char* bad : {R"({"path": "../secret.mp4"})", R"({"path": "/abs.mp4"})", R"({"path": 3})",
+                            R"({"path": "a.mp4", "loop": 1})", R"({"path": "a.mp4", "volume": 9})",
+                            R"({"path": "a.mp4", "screenMaterial": -2})", R"({"path": "c:x.mp4"})"}) {
+        try { (void)readVideoSourceDocument(Json::parse(bad)); } catch (const std::exception&) { ++rejected; }
+    }
+    CHECK(rejected == 7);
+
+    const auto bytes = makeClip(12, 24, false);
+    World world;
+    const Entity e = world.create();
+    VideoSource src;
+    src.path = "videos/tv.mov";
+    world.add<VideoSource>(e, src);
+    world.add<VideoPlayback>(e);
+    VideoSystem sys;
+    VideoSystem::Host host;
+    host.threaded = false;
+    std::string asked;
+    host.open = [&](const std::string& path) -> std::unique_ptr<ByteSource> {
+        asked = path;
+        return std::make_unique<BufferSource>(std::string(bytes.begin(), bytes.end()));
+    };
+    host.resolve = [](const std::string&) { return std::string("never-used.mov"); };
+    sys.update(world, 0, host);
+    const auto* in = sys.instance(e);
+    CHECK(asked == "videos/tv.mov" && in && in->player.isOpen() && in->error.empty());
+    for (int i = 0; i < 6; ++i) sys.update(world, 41667, host);
+    CHECK(frameOf(sys.instance(e)->player.current()) >= 5);
+    // A missing file reports an error on the instance instead of throwing.
+    world.get<VideoSource>(e).path = "videos/missing.mov";
+    host.open = [](const std::string&) -> std::unique_ptr<ByteSource> { return nullptr; };
+    sys.update(world, 0, host);
+    CHECK(sys.instance(e) && !sys.instance(e)->player.isOpen() && !sys.instance(e)->error.empty());
 }
 
 void testScreen() {
@@ -238,6 +311,8 @@ int main() {
     testThreaded();
     testSystemWithAudio();
     testPersistence();
+    testDocumentAndOpen();
+    testStalledMixer();
     if (failures) { std::printf("REEL video player: %d check(s) FAILED\n", failures); return 1; }
     std::printf("REEL video player: PASS\n");
     return 0;

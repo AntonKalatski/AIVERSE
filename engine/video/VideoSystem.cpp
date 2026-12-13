@@ -41,12 +41,16 @@ void VideoSystem::update(World& world, int64_t dtUs, const Host& host) {
 
         if (fresh) {
             in.openedPath = src.path;
-            const std::string file = host.resolve ? host.resolve(src.path) : src.path;
             VideoPlayer::Options o;
             o.threaded = host.threaded;
             o.loop = src.loop;
             o.ratePermille = src.ratePermille;
-            if (src.path.empty() || !in.player.open(file, o, &in.error)) return;
+            if (src.path.empty()) return;
+            if (host.open) {
+                auto bytes = host.open(src.path);
+                if (!bytes) { in.error = "cannot open " + src.path; return; }
+                if (!in.player.open(std::move(bytes), o, &in.error)) return;
+            } else if (!in.player.open(host.resolve ? host.resolve(src.path) : src.path, o, &in.error)) return;
             in.clip = makeVideoClip(in.player);
             in.seekSerial = pb.seekSerial;
             if (pb.positionUs > 0) in.player.seek(pb.positionUs);
@@ -57,7 +61,8 @@ void VideoSystem::update(World& world, int64_t dtUs, const Host& host) {
         // Settings that may change live.
         if (src.loop != in.applied.loop) in.player.setLoop(src.loop);
         if (src.ratePermille != in.applied.ratePermille) in.player.setRate(src.ratePermille);
-        const bool soundOn = host.audio && in.clip && !src.muted && src.ratePermille == 1000;
+        // Only a mixer that actually renders can be the clock (AIVERSE_AUDIO=off / no device: game time drives).
+        const bool soundOn = host.audio && host.audio->running() && in.clip && !src.muted && src.ratePermille == 1000;
 
         // Seek request.
         if (pb.seekSerial != in.seekSerial) {
@@ -113,8 +118,11 @@ void VideoSystem::update(World& world, int64_t dtUs, const Host& host) {
                 if (std::abs(vs.time - in.lastVoiceTime) < 0.1f) in.seekPending = false;   // seek applied
             } else if (vs.playing) {
                 if (vs.time + 0.25f < in.lastVoiceTime) ++in.voiceLoops;   // the looping voice wrapped
+                // A voice whose time stands still while the game runs (stalled or silent device) stops being the
+                // clock after half a second, so the picture never freezes on a mixer that does not render.
+                in.stallUs = vs.time == in.lastVoiceTime ? in.stallUs + dtUs : 0;
                 in.lastVoiceTime = vs.time;
-                heard = heardMicroseconds(vs.time, in.voiceLoops, in.player.durationUs());
+                if (in.stallUs < 500000) heard = heardMicroseconds(vs.time, in.voiceLoops, in.player.durationUs());
             } else if (!src.loop) {
                 in.voice = audio::kNoVoice;   // the sound finished; the picture finishes on game time
             }

@@ -39,6 +39,16 @@ public:
     uint64_t size() const override { return data_.size(); }
     bool read(uint64_t offset, void* dst, size_t bytes) override;
 };
+// Owns its bytes (a file read through platform::readContentFile from a package, a download).
+class BufferSource final : public ByteSource {
+    std::string bytes_;
+    MemorySource view_;
+public:
+    explicit BufferSource(std::string bytes)
+        : bytes_(std::move(bytes)), view_({reinterpret_cast<const uint8_t*>(bytes_.data()), bytes_.size()}) {}
+    uint64_t size() const override { return bytes_.size(); }
+    bool read(uint64_t offset, void* dst, size_t bytes) override { return view_.read(offset, dst, bytes); }
+};
 class FileSource final : public ByteSource {
     std::FILE* f_ = nullptr;
     uint64_t size_ = 0;

@@ -4,7 +4,7 @@ REEL plays video inside the engine (video textures, in-world screens, full-scree
 and records gameplay to an MP4 file with one button. It is shared engine code under `engine/video/`; games
 only reference video files and components, and there is no game-specific code in it.
 
-Status: planned for release 4.2.0. Stage V1 (core) is in main; stage V2 (playback in games) is in progress; see the stage table below.
+Status: planned for release 4.2.0. Stages V1 (core) and V2 (playback in games, Studio window) are in main; see the stage table below.
 
 ## What exists and what REEL reuses
 
@@ -79,7 +79,7 @@ the platform hardware codecs listed above, so there is no engine algorithm to po
 |---|---|---|
 | V0 | Plan, roadmap items for 4.2.0, feature manifest, site | done |
 | V1 | Core: MP4/MOV demux + mux, color conversion + GPU twin, built-in Motion-JPEG/PCM codec, media clock, CPU `VideoFrameReader`; tests on Linux | done |
-| V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | in progress: player, texture, sound voice, ECS system, screen binding, MCP `video_*`, skill done; Studio panel and client wiring next |
+| V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | done on Linux: player, texture, sound voice, ECS system, per-entity screens in the game client, map `components.VideoSource`, MCP `video_*`, Studio window Video, skill, demo `demos/video-screen`; Mac/Android/web runs pending |
 | V3 | Platform decoders: VideoToolbox, AMediaCodec, Media Foundation, WebCodecs / `<video>`; live camera capture (`CameraCapture`) | planned |
 | V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), GPU NV12 + async readback, platform H.264/AAC encoders, built-in fallback | planned |
 | V5 | Instant replay (last N seconds), full-screen skippable clips, devlog with frames, web demo | planned |
@@ -101,10 +101,31 @@ the file through `host.resolve`, keeps a `VideoPlayer` (decode-ahead worker), up
 `VideoTexture` (`host.device`), and plays the clip's sound as a voice of `host.audio` on the Voice bus
 (`AudioEngine::playClip`, positional when `VideoSource::positional` and `host.position` give a place). While the
 sound plays, its voice time is the clock, so the picture follows what is heard; otherwise game time drives it.
+`host.open` (optional) opens a content path as bytes instead (packaged games: `BufferSource`).
 `VideoSystem::texture(e)` is the texture to sample; `bindVideoScreen(model, material, tex, w, h)`
-(`VideoScreen.h`) puts it on a model material as base colour and emission (an in-world display).
+(`VideoScreen.h`) puts it on a model material as base colour and emission (an in-world display, every instance
+of the model). For one entity among many that share a model, `GameView::setEntityScreen(entity, material, tex,
+w, h, glow)` keeps a per-entity copy of the materials instead.
 
-Persistence: `registerVideoComponents` registers `aiverse.video.source` v1 and `aiverse.video.playback` v1.
+In a game nothing needs code: give a placed entity a `VideoSource` in the map and the game client
+(`apps/client/ClientVideo.cpp`) plays it, with sound at the entity when `positional` is set and the picture on
+material `screenMaterial` of the entity's model:
+
+```json
+{"type": "screen", "pos": [6, 6], "components": {"VideoSource": {
+  "path": "videos/intro.mov", "loop": true, "positional": true, "volume": 1, "rate": 1, "screenMaterial": 1, "glow": 1.2}}}
+```
+
+Only `path` is required (`engine/video/VideoSourceDocument.h` reads and writes this form). Loose files stream from
+disk; packaged content is read through the content reader. The web build decodes on the frame thread (no
+workers). Demo: `demos/video-screen` (two screens, one clip, one muted at half speed).
+
+Persistence: `registerVideoComponents` registers `aiverse.video.source` v2 (v2 adds `screenMaterial`, `glowPermille`) and `aiverse.video.playback` v1.
 Playback state is presentation: gameplay never reads the position; multiplayer replicates play/pause/seek only.
 
-MCP: `video_codecs`, `video_info`, `video_frame` (picture at a time as PNG). Skill: `skills/visuals/aiverse-video`.
+MCP: `video_codecs`, `video_info`, `video_frame` (picture at a time as PNG), `video_preview` (picture as base64
+PNG, no file), `video_list` (video files of the game). Skill: `skills/visuals/aiverse-video`.
+
+Studio: the **Video** window (Window menu, Look workspace; `apps/studio-web/src/panels/VideoPanel.tsx`) lists the
+game's videos, shows what is inside (codecs, size, fps, rotation, sound) and whether this build plays them,
+scrubs and previews the pictures, and saves a frame as PNG under `captures/`.

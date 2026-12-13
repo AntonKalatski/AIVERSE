@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """REEL video_* operations end to end through the native MCP server (headless Workspace): video_codecs,
-video_info on a REEL-written clip (and an unsupported codec when ffmpeg is installed), video_frame to PNG, and
-path containment errors.
+video_info on a REEL-written clip (and an unsupported codec when ffmpeg is installed), video_frame to PNG,
+video_preview (base64 PNG for the Studio Video window), video_list, and path containment errors.
 
 Usage: video_ops.py <aiversemcp> <aiverse_video_core_test>"""
 import json
@@ -53,6 +53,8 @@ with tempfile.TemporaryDirectory() as tmp:
         ("video_info", {"path": "../outside.mov"}),
         ("video_frame", {"path": "videos/clip.mov", "out": "previews/x.jpg"}),
         ("video_info", {"path": "videos/missing.mov"}),
+        ("video_preview", {"path": "videos/clip.mov", "time_us": 100000, "max_width": 48}),
+        ("video_list", {}),
     ]
     h264 = shutil.which("ffmpeg") is not None
     if h264:
@@ -60,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         "-c:v", "libx264", str(project / "videos" / "h264.mp4")], check=True)
         edits.append(("video_info", {"path": "videos/h264.mp4"}))
     out = workspace_stdio.run(mcp, project, edits)
-    codecs, info, frame, outside, badext, missing = out[:6]
+    codecs, info, frame, outside, badext, missing, preview, listed = out[:8]
     names = [b["name"] for b in codecs.get("backends", [])]
     check(names and names[-1] == "builtin", f"backends {names}")
     builtin = codecs["backends"][-1] if names else {}
@@ -77,11 +79,20 @@ with tempfile.TemporaryDirectory() as tmp:
     if png.exists():
         w, h, _ = png_size_and_pixel(png)
         check((w, h) == (96, 64), f"PNG size {w}x{h}")
+    check(preview.get("width") == 48 and preview.get("height") == 32 and preview.get("pts_us") == 100000 and
+          preview.get("duration_us") == 500000, f"preview {dict((k, v) for k, v in preview.items() if k != 'png_base64')}")
+    import base64
+    pv = project / "preview.png"
+    pv.write_bytes(base64.b64decode(preview.get("png_base64", "")))
+    w, h, _ = png_size_and_pixel(pv)
+    check((w, h) == (48, 32), f"preview PNG {w}x{h}")
+    paths = sorted(v["path"] for v in listed.get("videos", []))
+    check(paths == (["videos/clip.mov", "videos/h264.mp4"] if h264 else ["videos/clip.mov"]), f"list {paths}")
     check("failure" in outside, "path outside the game refused")
     check("failure" in badext, "non-PNG output refused")
     check("failure" in missing, "missing file reported")
     if h264:
-        hv = {t["kind"]: t for t in out[6].get("tracks", [])}.get("video", {})
+        hv = {t["kind"]: t for t in out[8].get("tracks", [])}.get("video", {})
         # Linux build: no platform H.264 decoder yet (stage V3) - reported, not crashed.
         check(hv.get("codec") == "h264" and "decodable" in hv, f"h264 info {hv}")
         print(f"  h264.mp4: decodable={hv.get('decodable')} ({hv.get('reason', 'platform decoder')})")

@@ -1,0 +1,20 @@
+{
+  "id": "org.aiverse.demos.video_screen",
+  "name": "Video screen",
+  "version": "1.0",
+  "module": "game",
+  "rules": "rules.json",
+  "maps": [
+    {
+      "file": "maps/screens.json",
+      "title": "Two screens, one video each"
+    }
+  ],
+  "camera": {
+    "projection": "perspective",
+    "pitch": 30,
+    "yaw": 0,
+    "pixelsPerCell": 56,
+    "rotate": true
+  }
+}

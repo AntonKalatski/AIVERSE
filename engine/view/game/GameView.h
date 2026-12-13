@@ -791,6 +791,13 @@ public:
     const render::Model* projectileModelOf(uint16_t type,size_t weapon) const; // borrowed, same lifetime as modelOf
     const std::vector<ViewEvent>& events() const { return events_; }
     const std::vector<ViewEffect>& effects() const { return effects_; }
+    // REEL in-world screens (docs/video.md): show a borrowed texture (a VideoTexture) on material `material` of this
+    // entity's drawn model, as base colour and emission, without touching other entities that share the model.
+    // The texture must outlive the binding: clear it before the owner releases the texture.
+    void setEntityScreen(uint64_t entity, int material, gfx::TextureHandle tex, int width, int height, float glow = 1.0f);
+    void clearEntityScreen(uint64_t entity) { entityScreens_.erase(entity); }
+    void clearEntityScreens() { entityScreens_.clear(); }
+    size_t entityScreenCount() const { return entityScreens_.size(); }
     void setSelectionOutline(bool on) { outline_ = on; }
     bool selectionOutline() const { return outline_; }
     void setRetainPickingGeometry(bool on){resources_.setRetainPickingGeometry(on);}
@@ -1157,6 +1164,14 @@ private:
     // Stage 43: per-object material vectors built for the drawn choice (rebuilt when the shown model changes).
     struct EntityMaterials { const render::Model* model = nullptr; const void* source = nullptr; std::vector<render::Material> materials; };
     std::unordered_map<uint64_t, EntityMaterials> entityMaterials_;
+    struct EntityScreen {
+        int material = -1; gfx::TextureHandle tex{}; int width = 0, height = 0; float glow = 1.0f;
+        const render::Model* model = nullptr; const void* source = nullptr; gfx::TextureHandle built{}; int image = -1;
+        std::vector<render::Material> materials;
+    };
+    std::unordered_map<uint64_t, EntityScreen> entityScreens_;
+    const std::vector<render::Material>* entityScreenMaterials(const SceneObject& o, const render::Model* model,
+                                                               const std::vector<render::Material>& base);
     const std::vector<render::Material>* entityMaterialsFor(const SceneObject& o, const UnitType& t, const render::Model* model,
                                                             const std::vector<render::Material>& base);
     render::FileReader read_;

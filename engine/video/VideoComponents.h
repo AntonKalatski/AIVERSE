@@ -2,7 +2,7 @@
 //   VideoSource   what to play and how (authored data, saved with the scene);
 //   VideoPlayback play/pause/seek state (saved; the presentation system writes the position back each frame).
 // Playback is presentation, not authoritative simulation: no gameplay system reads the position, and multiplayer
-// replicates only play/pause/seek (seekSerial) events. Persistence schemas: aiverse.video.source v1,
+// replicates only play/pause/seek (seekSerial) events. Persistence schemas: aiverse.video.source v2,
 // aiverse.video.playback v1 (registerVideoComponents).
 #pragma once
 #include "engine/core/Archive.h"
@@ -20,6 +20,8 @@ struct VideoSource {
     bool positional = false;      // sound comes from the entity's position (needs the host's position callback)
     int32_t volumePermille = 1000;  // 0..4000
     int32_t ratePermille = 1000;  // 1000 = normal speed
+    int32_t screenMaterial = -1;  // material of the entity's model that shows the picture (-1: none, sound/texture only)
+    int32_t glowPermille = 1000;  // screen emission, 1000 = the picture's own brightness
     bool operator==(const VideoSource&) const = default;
 };
 
@@ -41,6 +43,8 @@ inline void io(Archive& a, VideoSource& s) {
     s.autoplay = flags & 1; s.loop = flags & 2; s.muted = flags & 4; s.positional = flags & 8;
     io(a, s.volumePermille);
     io(a, s.ratePermille);
+    io(a, s.screenMaterial);
+    io(a, s.glowPermille);
 }
 inline void io(Archive& a, VideoPlayback& p) {
     uint8_t flags = uint8_t((p.playing ? 1 : 0) | (p.ended ? 2 : 0));
@@ -51,7 +55,7 @@ inline void io(Archive& a, VideoPlayback& p) {
 }
 
 inline void registerVideoComponents(PersistentEcsRegistry& registry, World& world) {
-    registry.registerComponent<VideoSource>(world, kVideoSourceSchema, 1);
+    registry.registerComponent<VideoSource>(world, kVideoSourceSchema, 2);   // v2: screenMaterial, glowPermille
     registry.registerComponent<VideoPlayback>(world, kVideoPlaybackSchema, 1);
 }
 

@@ -2,12 +2,15 @@
 // (tracks, codecs, size, rotation, duration, whether this build plays it), and a picture at a time as PNG for
 // previews and for agents that need to look at a clip. Shared logic: engine/video. Guide: docs/video.md.
 #include "VideoOps.h"
+#include "BrandingOps.h"   // base64Encode
 
 #include "engine/render/CameraPng.h"
 #include "engine/video/Mp4.h"
 #include "engine/video/VideoCodec.h"
 #include "engine/video/VideoFrameReader.h"
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <stdexcept>
 
@@ -53,6 +56,19 @@ Json trackJson(const video::Track& t) {
     o.set("decodable", Json::fromBool(playable));
     if (!playable && !why.empty()) o.set("reason", Json::string(why));
     return o;
+}
+
+// Nearest-neighbour downscale so previews stay small over the Studio bridge.
+std::vector<uint32_t> shrink(const video::VideoFrame& f, int maxWidth, int& w, int& h) {
+    w = f.width; h = f.height;
+    if (w <= maxWidth) return f.rgba;
+    const int nw = maxWidth, nh = std::max(1, int(int64_t(h) * nw / w));
+    std::vector<uint32_t> out(size_t(nw) * size_t(nh));
+    for (int y = 0; y < nh; ++y)
+        for (int x = 0; x < nw; ++x)
+            out[size_t(y) * size_t(nw) + size_t(x)] = f.rgba[size_t(int64_t(y) * h / nh) * size_t(f.width) + size_t(int64_t(x) * w / nw)];
+    w = nw; h = nh;
+    return out;
 }
 
 } // namespace
@@ -136,6 +152,60 @@ void registerVideoOps(Workspace& ws) {
             o.set("out", Json::string(p.getStr("out")));
             o.set("decoder", Json::string(std::string(r.videoBackend())));
             return o;
+        }});
+
+    ws.registerOp({"video_preview",
+        "The picture at time_us of a video as a base64 PNG (no file written), at most max_width pixels wide (default 480): "
+        "the Studio Video window's scrubber and player. Also returns the clip duration and the picture's time.",
+        Json::parse(R"({"properties": {"path": {"type": "string"}, "time_us": {"type": "integer", "minimum": 0},
+            "max_width": {"type": "integer", "minimum": 16, "maximum": 1920}}, "required": ["path"]})"),
+        [&ws](const Json& p) {
+            video::VideoFrameReader r;
+            std::string err;
+            if (!r.open(resolveIn(ws, p.getStr("path")).string(), &err)) throw std::runtime_error(err);
+            if (!r.seek(std::max<int64_t>(0, p.getInt("time_us", 0)))) throw std::runtime_error("the file has no video track");
+            video::VideoFrame f;
+            if (!r.next(f)) throw std::runtime_error(r.error().empty() ? "no picture at that time" : r.error());
+            int w = 0, h = 0;
+            const auto px = shrink(f, int(std::clamp<int64_t>(p.getInt("max_width", 480), 16, 1920)), w, h);
+            std::vector<uint8_t> png;
+            if (!render::cameraEncodePngRgba8(w, h, {reinterpret_cast<const uint8_t*>(px.data()), px.size() * 4}, png))
+                throw std::runtime_error("cannot encode the PNG");
+            Json o = Json::object();
+            o.set("png_base64", Json::string(base64Encode(std::string(png.begin(), png.end()))));
+            o.set("width", Json::number(int64_t(w)));
+            o.set("height", Json::number(int64_t(h)));
+            o.set("pts_us", Json::number(f.ptsUs));
+            o.set("duration_us", Json::number(r.durationUs()));
+            o.set("rotation", Json::number(int64_t(r.videoTrack()->rotation)));
+            return o;
+        }});
+
+    ws.registerOp({"video_list",
+        "Video files (.mp4, .mov, .m4v) in the open game, relative paths with sizes: the Studio Video window's file list.",
+        Json::parse(R"({"properties": {}})"),
+        [&ws](const Json&) {
+            if (ws.project.dir.empty()) throw std::runtime_error("no game is open: call open_game first");
+            Json list = Json::array();
+            const fs::path root(ws.project.dir);
+            std::error_code ec;
+            for (auto it = fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, ec);
+                 it != fs::recursive_directory_iterator(); it.increment(ec)) {
+                if (ec) break;
+                if (it->is_directory() && it->path().filename().string().rfind('.', 0) == 0) { it.disable_recursion_pending(); continue; }
+                if (!it->is_regular_file()) continue;
+                std::string ext = it->path().extension().string();
+                for (auto& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+                if (ext != ".mp4" && ext != ".mov" && ext != ".m4v") continue;
+                Json o = Json::object();
+                o.set("path", Json::string(fs::relative(it->path(), root).generic_string()));
+                o.set("bytes", Json::number(int64_t(it->file_size())));
+                list.push(o);
+                if (list.size() >= 500) break;
+            }
+            Json r = Json::object();
+            r.set("videos", list);
+            return r;
         }});
 }
 

@@ -17,7 +17,12 @@ def run(binary, project, edits):
     def payload(i):
         result=by_id[i].get("result",{})
         if "error" in by_id[i] or result.get("isError"):return {"failure":by_id[i]}
-        return json.loads(result["content"][0]["text"])
+        # A result with png_base64 arrives as an image block plus the rest as text (tools/mcp/main.cpp toContent).
+        content=result["content"]
+        out=json.loads(next(c["text"] for c in content if c.get("type")=="text"))
+        image=next((c for c in content if c.get("type")=="image"),None)
+        if image is not None:out["png_base64"]=image["data"]
+        return out
     opened=payload(2)
     assert "failure" not in opened,opened
     return [payload(i) for i in range(3,len(edits)+3)]
