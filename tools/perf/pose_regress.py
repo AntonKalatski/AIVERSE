@@ -108,6 +108,20 @@ def pacing(report: dict) -> dict | None:
     return {k: fp.get(k) for k in ("frames", "p50Ms", "p95Ms", "maxMs")}
 
 
+def prepare_recipe(recipe: Path) -> None:
+    """Generate a recipe's model when it is not checked in: examples keep generated geometry out of git
+    (web-walk-project writes room.gltf with scene/make_room.py). Runs the folder's make_*.py scripts."""
+    try:
+        model = json.loads(recipe.read_text(encoding="utf-8")).get("model")
+    except (OSError, ValueError):
+        return
+    if not isinstance(model, str) or (recipe.parent / model).is_file():
+        return
+    for script in sorted(recipe.parent.glob("make_*.py")):
+        print(f"[perf] {recipe.parent.name}: {model} missing, running {script.name}", file=sys.stderr)
+        subprocess.run([sys.executable, "-I", str(script)], cwd=recipe.parent, check=True)
+
+
 def run_pose(args, recipe: Path, pose: str, out_dir: Path) -> dict:
     ppm, rep = out_dir / f"{pose}.ppm", out_dir / f"{pose}.report.json"
     for f in (ppm, rep):
@@ -227,6 +241,7 @@ def main() -> int:
         key = recipe_key(recipe)
         out_dir = args.out / key
         out_dir.mkdir(parents=True, exist_ok=True)
+        prepare_recipe(recipe)
         poses = {}
         for pose in recipe_poses(recipe):
             entry = run_pose(args, recipe, pose, out_dir)
