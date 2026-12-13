@@ -899,10 +899,15 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
                 platform_->openProjectStudio(NSBundle.mainBundle.executablePath.fileSystemRepresentation,dir);
             }
         } catch (const std::exception& e) {
-            NSAlert* alert=[[NSAlert alloc] init];
-            alert.messageText=@"Could not open project";
-            alert.informativeText=ns(e.what());
-            [alert runModal];
+            if (!studioTakesFocus() && !NSApp.isActive) {
+                // without focus a modal alert would activate Studio over the person's app: log instead
+                std::fprintf(stderr,"Could not open project: %s\n",e.what());
+            } else {
+                NSAlert* alert=[[NSAlert alloc] init];
+                alert.messageText=@"Could not open project";
+                alert.informativeText=ns(e.what());
+                [alert runModal];
+            }
             [app replyToOpenOrPrint:NSApplicationDelegateReplyFailure];
             return;
         }
@@ -1531,6 +1536,9 @@ int aiverseMain(int argc,char** argv) {
             if (last.length) project=aiverse::editor::resolveProjectDir(last.fileSystemRepresentation, nullptr);
         }
         try {
+            // argv is parsed above: AppKit must not also turn arguments (--no-focus, --project <dir>) into
+            // openFiles requests, whose "Could not open project" alert activated Studio before its window existed
+            [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"NSTreatUnknownArgumentsAsOpen": @"NO"}];
             [NSApplication sharedApplication];
             const auto association = aiverse::editor::ensureFileAssociation(NSBundle.mainBundle.executablePath.fileSystemRepresentation);
             if (!association.empty()) std::fprintf(stderr, "%s\n", association.c_str());
