@@ -165,6 +165,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("i18n.text_direction", "i18n", "engine/i18n/TextDirection.h", "", Exempt) \
     X("i18n.font_set", "i18n", "engine/i18n/FontSet.h", "", Exempt) \
     X("i18n.project_tables", "i18n", "engine/i18n/ProjectLocalization.h", "", Exempt) \
+    X("ui.patch_layout", "ui", "engine/ui/UiPatch.h", "", Exempt) \
     X("ui.text_fit", "ui", "engine/ui/UiTextFit.cpp", "", Exempt) \
     X("voice.denoise", "voice", "engine/voice/VoiceDsp.h", "engine/voice/GpuDenoise.h", Tolerance) \
     X("voice.opus_codec", "voice", "engine/voice/VoiceCodec.h", "", Exempt) \

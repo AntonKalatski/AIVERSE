@@ -1,0 +1,67 @@
+{
+  "id": "2026-12-13-ui-sprite-constructor",
+  "date": "2026-12-13",
+  "system": "ui",
+  "title": "Конструктор рамок, кнопок и значков для игры",
+  "summary": "Для карточки предмета и широкого окна инвентаря можно взять одну рамку. Когда панель растёт, углы сохраняют форму, корона остаётся по центру, а узор между ними повторяется.",
+  "body": [
+    "В Studio откройте Branding → UI sprites. Попробуйте автоматический подбор стиля, выберите один из 100 рисованных вариантов или сравните мягкие тени Modern со сплошной заливкой Flat. У понравившегося рисунка можно сменить палитру или отдельно перекрасить контур, украшения, заливку и метку.",
+    "Если вы ещё выбираете оформление, запустите навык aiverse-ui-constructor. Он уточнит стиль, если вы его не указали, и покажет десять пронумерованных вариантов. Для фиксированных стилей, включая Modern и Flat, вы увидите десять палитр. Назовите номер, чтобы продолжить с выбранным вариантом.",
+    "В конструкторе задайте размер рамки или кнопки. Для верхнего и нижнего краёв, боковых сторон и центра можно выбрать разные режимы. Гладкую заливку удобно растянуть, а узор по краю повторить. Подгонка уместит целое число копий узора, зеркальный повтор развернёт каждую вторую. Центр рамки можно оставить прозрачным.",
+    "Для меню есть набор из 16 кнопок, включая покупку, подтверждение и отмену. У каждой четыре состояния — обычное, при наведении, при нажатии и отключённое. В том же стиле можно собрать флажки, радиокнопки, переключатели, ползунки и шкалы прогресса. В атласе на выбор 10 или 50 значков ресурсов.",
+    "Автономный генератор сохраняет каждую часть в PNG или весь набор в ZIP. Чтобы рамка или кнопка меняла размер вместе с окном в игре, оставьте patch.png рядом со sprites.rcss и подключите этот файл стилей к экрану."
+  ],
+  "status": "done",
+  "verified": "На Mac в AiverseGame сравнили четыре режима заполнения на одном экране размером 1440 × 854 пикселя с отрисовкой через Metal. В Chrome изменили ширину рамки до 685 пикселей и скачали архивы рамки и набора кнопок Modern.",
+  "limits": "Генератор создаёт графику. Подписи и действия кнопок задаются в самом интерфейсе игры. Размер отдельного PNG ограничен 4096 пикселями по каждой стороне.",
+  "branch": "feature/aiv20261213_ui_sprites",
+  "commit": "bb57dd4d2015be7412d0bb1fed27de2e99cc307b",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-ui-sprite-constructor/metal.png",
+      "caption": "Одна рамка в четырёх режимах на Metal. Внизу та же рамка с зеркальным повтором занимает 90,5% ширины экрана.",
+      "captionEn": "One frame in four modes on Metal. The bottom frame uses mirrored tiles across 90.5% of the screen width."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-ui-sprite-constructor/constructor.png",
+      "caption": "В конструкторе рамка «Геральдика» размером 520 × 300 пикселей собрана из 17 частей.",
+      "captionEn": "The builder assembles a 520 × 300 Heraldry frame from 17 parts."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-ui-sprite-constructor/gallery.png",
+      "caption": "Львы, совы, кораллы и драконы в галерее рисованных кнопок. Щелчок по рисунку открывает его в генераторе.",
+      "captionEn": "Lions, owls, coral and dragons in the illustrated button gallery. Select a design to open it in the generator."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-ui-sprite-constructor/controls.png",
+      "caption": "Одинаковые элементы в стилях «Геральдика», Modern и Flat. Внизу можно сравнить, как меняется узор на краях рамки.",
+      "captionEn": "The same controls in Heraldry, Modern and Flat. The frames below show how each fill mode changes the border pattern."
+    }
+  ],
+  "links": [
+    {
+      "title": "UI Sprite Constructor",
+      "href": "https://chromealex.github.io/AIVERSE/demos/ui-sprites/"
+    },
+    {
+      "title": "UI sprites, RmlUi",
+      "href": "docs/ui-scripting.md"
+    },
+    {
+      "title": "patches.rml",
+      "href": "examples/ui-sprites/patches.rml"
+    }
+  ],
+  "author": "ui",
+  "titleEn": "A frame, button and icon builder for game menus",
+  "summaryEn": "Use the same frame for an item card and a full inventory panel. As the panel grows, the corners hold their shape, the crown stays centered and the pattern repeats between them.",
+  "bodyEn": [
+    "Open Branding → UI sprites in Studio. Generate a style automatically, pick one of 100 illustrated designs or compare the soft shading of Modern with the solid fills of Flat. Keep a drawing you like and swap its palette, or set separate colors for the border, ornaments, fill and mark.",
+    "If you are still exploring, try the aiverse-ui-constructor skill. It asks which style to use if you haven’t specified one, then shows ten numbered options. For fixed styles such as Modern and Flat, those options are ten color palettes. Pick a number to continue with that design.",
+    "Set the frame or button size in the builder. The top and bottom, sides and center each have their own settings. Try stretching a smooth fill and repeating a pattern along the edges. Round fits a whole number of tiles. Mirror flips every other tile. You can also leave the frame center transparent.",
+    "The menu set includes 16 buttons for actions such as buying, confirming and canceling. Each comes in four states — normal, hover, pressed and disabled. Add matching checkboxes, radio buttons, switches, sliders and progress bars. Choose 10 or 50 resource icons for the atlas.",
+    "The offline generator lets you download individual PNGs or the entire kit as a ZIP file. To resize a frame or button with the window in game, keep patch.png next to sprites.rcss and link the stylesheet to your screen."
+  ],
+  "verifiedEn": "On a Mac running AiverseGame with Metal, we compared all four fill modes on one 1440 × 854 screen. In Chrome, we resized a frame to 685 pixels wide and downloaded the frame and Modern button archives.",
+  "limitsEn": "The generator produces artwork. Set button labels and actions in the game UI. Each exported component image can be up to 4096 pixels on either side."
+}

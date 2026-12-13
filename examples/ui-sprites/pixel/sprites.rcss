@@ -1,0 +1,52 @@
+@spritesheet kit {
+  src: sprites.png;
+  resolution: 1x;
+  kit-button: 0px 0px 160px 64px;
+  kit-button-inner: 26px 26px 108px 12px;
+  kit-hover: 160px 0px 160px 64px;
+  kit-hover-inner: 186px 26px 108px 12px;
+  kit-pressed: 320px 0px 160px 64px;
+  kit-pressed-inner: 346px 26px 108px 12px;
+  kit-disabled: 480px 0px 160px 64px;
+  kit-disabled-inner: 506px 26px 108px 12px;
+  kit-panel: 0px 64px 160px 96px;
+  kit-panel-inner: 26px 90px 108px 44px;
+  kit-slot: 160px 72px 80px 80px;
+  kit-slot-inner: 186px 98px 28px 28px;
+  kit-selected: 240px 72px 80px 80px;
+  kit-selected-inner: 266px 98px 28px 28px;
+  kit-track: 320px 64px 320px 48px;
+  kit-track-inner: 342px 86px 276px 4px;
+  kit-fill: 320px 112px 320px 48px;
+  kit-fill-inner: 342px 134px 276px 4px;
+  kit-coin: 0px 160px 64px 64px;
+  kit-gem: 64px 160px 64px 64px;
+  kit-energy: 128px 160px 64px 64px;
+  kit-heart: 192px 160px 64px 64px;
+  kit-star: 256px 160px 64px 64px;
+  kit-wood: 320px 160px 64px 64px;
+  kit-stone: 384px 160px 64px 64px;
+  kit-potion: 448px 160px 64px 64px;
+  kit-shield: 512px 160px 64px 64px;
+  kit-leaf: 576px 160px 64px 64px;
+}
+
+.kit-button { decorator: ninepatch(kit-button, kit-button-inner); }
+.kit-hover, .kit-button:hover { decorator: ninepatch(kit-hover, kit-hover-inner); }
+.kit-pressed, .kit-button:active { decorator: ninepatch(kit-pressed, kit-pressed-inner); }
+.kit-disabled, .kit-button:disabled { decorator: ninepatch(kit-disabled, kit-disabled-inner); }
+.kit-panel { decorator: ninepatch(kit-panel, kit-panel-inner); }
+.kit-slot { decorator: ninepatch(kit-slot, kit-slot-inner); }
+.kit-selected { decorator: ninepatch(kit-selected, kit-selected-inner); }
+.kit-track { decorator: ninepatch(kit-track, kit-track-inner); }
+.kit-fill { decorator: ninepatch(kit-fill, kit-fill-inner); }
+.kit-coin { decorator: image(kit-coin contain); }
+.kit-gem { decorator: image(kit-gem contain); }
+.kit-energy { decorator: image(kit-energy contain); }
+.kit-heart { decorator: image(kit-heart contain); }
+.kit-star { decorator: image(kit-star contain); }
+.kit-wood { decorator: image(kit-wood contain); }
+.kit-stone { decorator: image(kit-stone contain); }
+.kit-potion { decorator: image(kit-potion contain); }
+.kit-shield { decorator: image(kit-shield contain); }
+.kit-leaf { decorator: image(kit-leaf contain); }

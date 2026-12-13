@@ -1,4 +1,5 @@
 #include "UiLayer.h"
+#include "UiPatch.h"
 #include "UiScreenReader.h"
 
 #include <RmlUi/Core.h>
@@ -177,6 +178,7 @@ bool UiLayer::init(gfx::Device& dev, const char* gameFont, FileReader reader) {
     Rml::SetRenderInterface(&m.renderer);
     Rml::SetFontEngineInterface(&m.fonts);
     if (!Rml::Initialise()) { impl_.reset(); return false; }
+    registerUiPatch();
     // Every family resolves to the first loaded font when unknown, so the game font goes first.
     std::string ttf;
     if (gameFont && m.files.reader(gameFont, ttf) && !ttf.empty())

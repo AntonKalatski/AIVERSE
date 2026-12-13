@@ -51,7 +51,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"models", {"asset_list", "model_info", "material_techniques_get", "material_techniques_set", "geometry_catalog", "geometry_analyze", "strata_capabilities", "strata_model_analyze", "geometry_proxy_analyze", "geometry_proxy_bake", "geometry_proxy_lod"}},
         {"scripts", {"script_api", "script_list", "script_read", "script_write", "script_check"}},
         {"overlays", {"overlay_plan_preview", "overlay_placement_preview", "overlay_templates", "overlay_list", "overlay_get", "overlay_set", "overlay_delete", "overlay_preview"}},
-        {"branding", {"branding_get", "branding_set", "splash_preview", "icons_preview"}},
+        {"branding", {"branding_get", "branding_set", "splash_preview", "icons_preview", "ui_sprites_preview", "ui_sprites_create"}},
         {"fields", {"field_list", "field_get", "field_paint", "field_set_rules", "region_paint", "territory_paint"}},
         {"physis", {"physis_zone_group", "physis_zone", "physis_demo", "physis_get", "physis_validate", "physis_set"}},
         {"actor", {"actor_get", "actor_set", "lens_scene_get", "lens_camera_presets", "lens_scene_validate", "lens_scene_set", "lens_camera_set", "lens_camera_delete"}},

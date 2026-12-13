@@ -4272,11 +4272,20 @@
       "doc": "docs/ui-scripting.md",
       "core": true,
       "article": "docs/ui-scripting.md",
+      "webDemo": "ui-sprites",
+      "demoTitle": "Открыть конструктор",
+      "demoTitleEn": "Open the sprite builder",
       "tagline": "Меню и HUD на HTML и CSS",
       "taglineEn": "Menus and HUD in HTML and CSS",
       "essence": "Меню, HUD, миникарта и пауза — документы RmlUi в разметке и стилях, а не код.",
       "essenceEn": "Menus, the HUD, the minimap and pause are RmlUi documents in markup and styles, not code.",
       "includes": [
+        {
+          "name": "Конструктор спрайтов",
+          "text": "Рамки, кнопки, переключатели и значки ресурсов в едином стиле. Цвета деталей настраиваются отдельно.",
+          "nameEn": "Sprite builder",
+          "textEn": "Matching frames, buttons, switches and resource icons with independent colors for each part."
+        },
         {
           "id": "rmlui-document-destruction",
           "status": "in-progress",
@@ -4319,11 +4328,13 @@
         }
       ],
       "enables": [
+        "Собрать из одной рамки и карточку предмета, и широкую панель инвентаря.",
         "Сменить весь интерфейс игры одним файлом стилей.",
         "Перевести игру на любой язык без правки разметки.",
         "Дать агенту верстать экраны как веб-страницы."
       ],
       "enablesEn": [
+        "Use one frame for both an item card and a wide inventory panel.",
         "Restyle a whole game with one stylesheet.",
         "Translate a game into any language without touching markup.",
         "Let an agent lay out screens like web pages."
@@ -4335,6 +4346,15 @@
         "approved": false
       },
       "roadmap": [
+        {
+          "id": "ui-sprites",
+          "status": "done",
+          "date": "2026-12-13",
+          "title": "Генератор спрайтов интерфейса",
+          "titleEn": "UI sprite generator",
+          "text": "Получите готовый набор в автоматически подобранном стиле, в одном из 100 рисованных вариантов, в стиле Modern или Flat. Для меню доступны 16 кнопок в четырёх состояниях, для инвентаря — до 50 значков ресурсов. При изменении размера рамки или кнопки края и центр можно растягивать или заполнять повторяющимся узором независимо друг от друга.",
+          "textEn": "Generate a style or choose from 100 illustrated designs, Modern and Flat. Use 16 buttons in four states for menus and up to 50 resource icons for inventories. When a frame or button changes size, its edges and center can stretch or repeat a pattern independently."
+        },
         {
           "id": "game-localization",
           "status": "done",

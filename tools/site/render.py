@@ -358,6 +358,9 @@ def system_page(s, flagships, entries, ctx, repo_blob, doc_pages):
     elif art:
         href = art if art.startswith('https://') else f'{repo_blob}/{art}'
         buttons.append(f'<a class="btn btn-ink" href="{esc(href)}">{ctx.T["article"]}</a>')
+    demo = s.get('webDemo')
+    if demo and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', demo):
+        buttons.append(f'<a class="btn btn-line" href="{ctx.B}demos/{demo}/">{esc(ctx.loc(s, "demoTitle"))}</a>')
     core = bool(s.get('core'))
     if mine or not core:
         buttons.append(f'<a class="btn btn-line" href="{f"devblog-{sid}.html" if mine else f"devlog.html#system={sid}"}">{ctx.T["blogTitle"]} ({len(mine)})</a>')

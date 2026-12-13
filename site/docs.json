@@ -66,6 +66,8 @@
           "lead": "Эффекты частиц и графы эффектов.", "leadEn": "Particle effects and effect graphs." },
         { "id": "motionweave", "source": "docs/motionweave.md", "title": "MotionWeave", "titleEn": "MotionWeave",
           "lead": "Анимация персонажей.", "leadEn": "Character animation." },
+        { "id": "ui-scripting", "source": "docs/ui-scripting.md", "title": "Игровые экраны и спрайты", "titleEn": "Game screens and UI sprites",
+          "lead": "Меню на RmlUi, логика на Lua и генерация рамок, кнопок и значков.", "leadEn": "RmlUi menus, Lua scripting and how to generate frames, buttons and icons." },
         { "id": "ui-model-view", "source": "docs/ui-model-view.md", "title": "3D-модели в UI", "titleEn": "3D models in UI",
           "lead": "Объекты сцены и отдельная анимация в элементах интерфейса.", "leadEn": "Scene objects and independent animation in UI elements." },
         { "id": "vivid-creator", "source": "docs/vivid-creator.md", "title": "VIVID: Character Creator и MetaHuman", "titleEn": "VIVID: Character Creator and MetaHuman",

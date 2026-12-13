@@ -1,0 +1,21 @@
+candy 1x: 19 RmlUi decorator draws
+candy 2x: 19 RmlUi decorator draws
+pixel 1x: 19 RmlUi decorator draws
+pixel 2x: 19 RmlUi decorator draws
+relic 1x: 19 RmlUi decorator draws
+relic 2x: 19 RmlUi decorator draws
+neon 1x: 19 RmlUi decorator draws
+neon 2x: 19 RmlUi decorator draws
+Auto: 9 distinct alpha masks at one accent, exact seed replay and scale stability
+auto expanded: 59 distinct RmlUi draws, basic cells preserved
+candy expanded: 59 distinct RmlUi draws, basic cells preserved
+neon expanded: 59 distinct RmlUi draws, basic cells preserved
+relic expanded: 59 distinct RmlUi draws, basic cells preserved
+pixel expanded: 59 distinct RmlUi draws, basic cells preserved
+illustrated expanded: 59 distinct RmlUi draws, basic cells preserved
+100 unique designs, gallery matches atlas across 20 families
+PASS automatic preview and exact seed replay across independent MCP processes
+PASS illustrated 50-resource export and expanded option type checks
+PASS sprite preview, saved bytes, reopen, duplicate and invalid input checks
+Studio UI sprites PASS
+0 error(s), 0 warning(s)

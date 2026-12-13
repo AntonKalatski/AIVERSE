@@ -1,0 +1,26 @@
+<rml><head><title>Patch</title>
+<link type="text/rcss" href="../frame/sprites.rcss"/>
+<link type="text/rcss" href="../button/sprites.rcss"/>
+<style>
+div { display: block; }
+body { width: 100%; height: 100%; background-color: #11131d; color: #fff2d7; font-family: ui; font-size: 24px; }
+.header { margin: 38px 0 0 5%; font-size: 28px; letter-spacing: 3px; color: #e6ca9d; }
+.grid { width: 100%; margin-top: 40px; }
+.card { display: inline-block; vertical-align: top; width: 43%; height: 224px; margin: 0 0 30px 4.5%; text-align: center; }
+.label { margin: 50px 0 10px; }
+.kit-button { width: 264px; height: 75px; margin: 0 auto; line-height: 75px; text-align: center; color: white; font-size: 18px; }
+.wide { width: 90.5%; height: 125px; margin-left: 4.5%; line-height: 125px; text-align: center; font-size: 21px; }
+.stretch { decorator: patch(kit-frame-outer, kit-frame-inner, stretch, stretch, stretch, kit-frame-crest, kit-frame-fill); }
+.repeat { decorator: patch(kit-frame-outer, kit-frame-inner, repeat, repeat, repeat, kit-frame-crest, kit-frame-fill); }
+.round { decorator: patch(kit-frame-outer, kit-frame-inner, round, round, round, kit-frame-crest, kit-frame-fill); }
+.mirror { decorator: patch(kit-frame-outer, kit-frame-inner, mirror, mirror, mirror, kit-frame-crest, kit-frame-fill); }
+</style></head><body>
+<div class="header">AIVERSE  /  UI PATCH</div>
+<div class="grid">
+<div class="card stretch"><div class="label">Stretch</div><div class="kit-button">Inventory</div></div>
+<div class="card repeat"><div class="label">Repeat</div><div class="kit-button">Equipment</div></div>
+<div class="card round"><div class="label">Round</div><div class="kit-button">Crafting</div></div>
+<div class="card mirror"><div class="label">Mirror</div><div class="kit-button">Collection</div></div>
+</div>
+<div class="kit-frame wide">Mirror  /  90.5% width</div>
+</body></rml>

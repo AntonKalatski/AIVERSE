@@ -23,6 +23,10 @@
     }
   ],
   "webDemos": {
+    "ui-sprites": {
+      "THIRD_PARTY_NOTICES.txt": "1220475f36f6fc511a4d25a6632fce5d98ed35c0dd270bf627ca1aa736e9af0e",
+      "index.html": "1c715e068eceef274ba7299fd453d3959a1e937d0f98463b504452d0c433b90a"
+    },
     "planet-swell": {
       "THIRD_PARTY_NOTICES.txt": "3e431f723db8998c2fec7ad710195e47b12dfd554ceba55897cb10aff5a4c289",
       "index.html": "bb6fead803fdd386f1c2647f987e02106469cff72bcdee5a4c1f51314d25de48",
