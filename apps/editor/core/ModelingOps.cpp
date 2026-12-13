@@ -15,6 +15,9 @@
 #include <set>
 #include <chrono>
 #if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX // windows.h must not define min/max macros (std::min below)
+#endif
 #include <windows.h>
 #endif
 namespace aiverse::editor {
@@ -754,7 +757,7 @@ void registerModelingOps(Workspace &ws) {
                         Json images = Json::array();
                         for (auto image : target["images"].items()) {
                             const auto &im = built.model->images.at(size_t(image.getInt("image")));
-                            const int w = std::min(thumb, im.width), h = std::min(thumb, im.height);
+                            const int w = (std::min)(thumb, im.width), h = (std::min)(thumb, im.height);
                             std::vector<uint8_t> rgba(size_t(w) * size_t(h) * 4);
                             for (int y = 0; y < h; ++y)
                                 for (int x = 0; x < w; ++x) {
