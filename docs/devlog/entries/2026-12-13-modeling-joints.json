@@ -1,0 +1,49 @@
+{
+  "id": "2026-12-13-modeling-joints",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "Моделирование: подвижные части и шарниры",
+  "summary": "У деталей модели появились шарниры, ползуны, шаровые и жёсткие соединения. Крышку, дверь или ящик можно открыть ползунком или параметром, анимировать клипом, отправить в физику Box3D и проверить, не задевает ли деталь остальную модель по ходу движения.",
+  "body": [
+    "Деталь получает ключ joint: тип (hinge, slider, ball, fixed), ось и точку поворота в пространстве родителя, пределы в градусах или метрах и текущее значение. Значение может браться из параметра документа, так что один параметр открывает крышку. Сборка модели ставит деталь в нужное положение, поэтому превью, выбор деталей, экспорт GLB и живые правки видят её уже повёрнутой или выдвинутой.",
+    "Анимация: канал клипа с path joint задаёт значения шарнира по времени, сборка превращает его в обычные ключи поворота и смещения (не реже чем через 5 градусов, чтобы ось не уплывала). Физика: modeling_joint_physics строит сцену для мира Box3D, по телу на каждую жёсткую группу и по суставу на каждый шарнир, с пределами, мотором и пружиной. Физический мир движка научился мировой оси и точке шарнира, ползунам, шаровым и сварным соединениям и чтению текущего угла или хода сустава.",
+    "Проверка хода: modeling_joint_sweep проводит шарнир или ползун по всему диапазону и сообщает, где деталь входит в остальную модель, и свободный диапазон вокруг текущего значения. Касание не считается столкновением, поэтому закрытая крышка, лежащая на ящике, свободна. Эта проверка считается и на GPU (Vulkan, GLES, Metal из одного шейдера), результат сверяется с CPU. В Studio в Моделирование → Workbench появился раздел Moving parts and joints: ползунки значений, проверка хода, клип открыть/закрыть, добавление шарнира к выбранной детали с точкой поворота по клику на превью и экспорт физической сцены. Пример: сундук examples/modeling/scripts/chest.lua."
+  ],
+  "status": "done",
+  "verified": "Linux: 32 теста CTest, в том числе 63 проверки шарниров (положение крышки на 60 градусов совпадает с расчётом, клип совпадает с позой на шарнире, пределы и параметры, Lua, проверка хода находит упор крышки в ящик и упор ящика в стенку), сцена в настоящем мире Box3D (крышка падает и закрывается на нижнем пределе, ящик встаёт на цель пружины), операции MCP, двойник проверки хода на Vulkan и GLES (ошибка расстояния 1,2e-7). Кадр сундука снят CPU-рендером движка, кадр панели снят в Chromium с настоящими операциями моделирования; превью в нём тоже CPU-рендер. Studio на Mac и Metal здесь не проверялись.",
+  "limits": "Проверка хода работает для шарниров и ползунов и считает столкновения по точкам на поверхностях с шагом 1/32 размера модели, тела для физики — коробки по группе деталей. Пределы шарнира в физике не шире ±178 градусов. Между ключами клипа ось смещается по хорде, до 0,1% расстояния до оси.",
+  "branch": "claude/project-thread-uwgpyk",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-modeling-joints/chest.png",
+      "caption": "Сундук из chest.lua: слева закрыт, справа крышка открыта на 75 градусов, ящик выдвинут на 25 см, боковые ручки откинуты. Всё это значения шарниров, геометрия деталей не менялась.",
+      "captionEn": "The chest from chest.lua: closed on the left; on the right the lid is open at 75 degrees, the drawer out by 25 cm, the side handles swung up. These are joint values only; the part geometry did not change."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-modeling-joints/studio.png",
+      "caption": "Раздел Moving parts and joints в Studio: ползунки шарниров, проверка хода крышки (свободна от 0 до 105 градусов) и форма нового шарнира. Слева CPU-рендер текущей ревизии.",
+      "captionEn": "The Moving parts and joints section in Studio: joint sliders, the lid range check (free from 0 to 105 degrees) and the new joint form. On the left, a CPU render of the current revision."
+    }
+  ],
+  "links": [
+    {
+      "title": "Моделирование",
+      "href": "docs/modeling.md"
+    },
+    {
+      "title": "Физика",
+      "href": "docs/physics.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Modeling: moving parts and joints",
+  "summaryEn": "Model parts can now have hinges, sliders, ball and fixed joints. A lid, door or drawer opens with a slider or a parameter, animates with a clip, goes into Box3D physics, and a range check shows whether the part hits the rest of the model on its way.",
+  "bodyEn": [
+    "A part gets a joint key: a type (hinge, slider, ball, fixed), an axis and a pivot in the parent's space, limits in degrees or metres and the current value. The value can come from a document parameter, so one parameter opens a lid. Building the model puts the part in place, so the preview, picking, GLB export and live edits see it already turned or pulled out.",
+    "Animation: a clip channel with path joint gives the joint values over time; the build turns it into ordinary rotation and translation keys (at least every 5 degrees, so the pivot does not drift). Physics: modeling_joint_physics builds a scene for the Box3D world, one body per rigid group and one joint per jointed part, with limits, a motor and a spring. The engine's physics world learned world-space hinge axes and pivots, sliders, ball and welded joints and reading a joint's current angle or travel.",
+    "Range check: modeling_joint_sweep runs a hinge or slider through its whole range and reports where the part goes into the rest of the model, plus the free range around the current value. Touching is not a collision, so a closed lid lying on its box is free. The check also runs on the GPU (Vulkan, GLES, Metal from one shader) and is compared with the CPU. In Studio, Modeling → Workbench has a new Moving parts and joints section: value sliders, the range check, an open/close clip, adding a joint to the picked part with the pivot at a clicked point, and the physics scene export. Example: a chest, examples/modeling/scripts/chest.lua."
+  ],
+  "verifiedEn": "Linux: 32 CTest tests, including 63 joint checks (the lid at 60 degrees matches the computed position, the clip matches the joint pose, limits and parameters, Lua, the range check finds the lid stopping on the box and the drawer stopping at a wall), the scene in a real Box3D world (the lid falls shut on its lower limit, the drawer settles at its spring target), MCP operations, the range check twin on Vulkan and GLES (distance error 1.2e-7). The chest frame is the engine's CPU renderer; the panel frame was taken in Chromium against the real modeling operations, its preview is a CPU render too. Studio on Mac and Metal were not checked here.",
+  "limitsEn": "The range check works for hinges and sliders and finds collisions with points on the surfaces spaced at 1/32 of the model size; physics bodies are boxes around each group of parts. Hinge limits in physics are at most ±178 degrees. Between clip keys the pivot moves along a chord, up to 0.1% of the distance to the axis."
+}

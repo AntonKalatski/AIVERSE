@@ -1,6 +1,7 @@
 #include <aiverselib/modeling/Modeling.h>
 #include <aiverselib/modeling/Generators.h>
 #include <aiverselib/modeling/Inspector.h>
+#include <aiverselib/modeling/Joints.h>
 #include "engine/render/AnimationGraph.h"
 #include "engine/render/Subsurface.h"
 #include <algorithm>
@@ -118,6 +119,7 @@ Json catalog() {
     for (auto &[k, v] : materialPresets().members()) presets.push(Json::string(k));
     out.set("materialPresets", presets);
     out.set("textureBake", textureBakeCatalog());
+    out.set("joints", jointCatalog());   // Joints.cpp
     return out;
 }
 Json edit(const Json &doc, const Json &commands) {
@@ -174,7 +176,7 @@ Json edit(const Json &doc, const Json &commands) {
 Build build(const Json &input, const std::atomic<bool> *cancel, GeometryCache *cache) {
     require(input.isObject() && input.getInt("version") == 1, "unsupported document version");
     require(input.dump(-1).size() <= 16 * 1024 * 1024, "document exceeds 16 MiB");
-    auto doc = evaluateDocument(expandParts(input));
+    auto doc = applyJoints(evaluateDocument(expandParts(input)));   // Joints.cpp: joint values -> node transforms
     require(doc["nodes"].isArray() && doc["nodes"].size() <= 512, "nodes must be array of at most 512 entries");
     auto m = std::make_unique<Model>();
     m->path = "authoring";

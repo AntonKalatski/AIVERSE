@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "id": "modeling-joints",
+  "owner": "studio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/ModelingOps.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/ModelingJointsPanel.tsx",
+    "apps/studio-web/src/panels/ModelingWorkbench.css",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "docs/agent-handoffs/modeling-joints.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/entries/2026-12-13-modeling-joints.json",
+    "docs/devlog/media/2026-12-13-modeling-joints/chest.png",
+    "docs/devlog/media/2026-12-13-modeling-joints/studio.png",
+    "docs/devlog/systems.json",
+    "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json",
+    "docs/evidence/modeling-joints-s1-merged-c19fbbc8.log.txt",
+    "docs/evidence/modeling-joints-s1-web-a7c0992f.json",
+    "docs/evidence/modeling-joints-s1-web-a7c0992f.log.txt",
+    "docs/features/modeling-joints.json",
+    "docs/modeling.md",
+    "docs/physics.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/physics/JointJson.h",
+    "engine/physics/Scene.cpp",
+    "engine/physics/World.cpp",
+    "engine/physics/World.h",
+    "examples/modeling/scripts/chest.lua",
+    "libraries/include/aiverselib/modeling/GpuJointSweep.h",
+    "libraries/include/aiverselib/modeling/JointSweep.h",
+    "libraries/include/aiverselib/modeling/Joints.h",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/Joints.cpp",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "tests/modeling/joints.cpp",
+    "tests/modeling/modeling.cpp",
+    "tests/physics/tests.cpp",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_modeling_joints_fixture.h",
+    "tools/modeling/capture_joints_panel.mjs"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Node joint key (hinge, slider, ball, fixed; axis, pivot, limits, cone, value, physics) baked into node transforms by build(); joint clip channels expanded into rotation/translation keys; jointList/setJoint/setJointValues/jointClip; jointPhysics (Box3D World bodies and joints); jointSweep range check. engine/physics: shared JointJson.h adds world pivot/axis, value, slider, ball, fixed, motor, spring, World::jointValue.",
+      "evidence": [
+        "libraries/modeling/Joints.cpp",
+        "engine/physics/JointJson.h",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Library layer (AIVERSE::lib_modeling) for authoring; physics joints extend the one Box3D owner (engine/physics), shared by World and Scene instead of a second joint parser. No genre code. Joints are float authoring data; simulation state stays Box3D's (float mode).",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Joints.h",
+        "engine/physics/JointJson.h",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Joints.h (parseJoints, jointMatrix, applyJoints, jointList, setJointValues, setJoint, jointClip, jointPhysics, jointSweep, jointCatalog), JointSweep.h, GpuJointSweep.h, physics::createJsonJoint, World::joints/jointValue.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Joints.h",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-modeling skill lists the joint key and the six joint ops.",
+      "evidence": [
+        "skills/visuals/aiverse-modeling/SKILL.md",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "modeling_joints, modeling_joint_set, modeling_joint_pose, modeling_joint_clip, modeling_joint_physics, modeling_joint_sweep; allowlisted for the Studio modeling panel; MCP checks in modeling_authoring (673 checks).",
+      "evidence": [
+        "apps/editor/core/ModelingOps.cpp",
+        "apps/studio-native/StudioTools.h",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Workbench section Moving parts and joints: value sliders (one revision on release), Check range, Open/close clip, add/update/remove joint with Pivot at picked point, Physics scene. Captured in Chromium against the real headless authoring CLI (tools/modeling/capture_joints_panel.mjs; preview image is the CPU view render). Mac Studio WebView not run here.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingJointsPanel.tsx",
+        "docs/devlog/media/2026-12-13-modeling-joints/studio.png",
+        "docs/evidence/modeling-joints-s1-web-a7c0992f.json"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Joints live in the node JSON shown by the Modeling panel and modeling_get; modeling_joints lists them with world pivot/axis.",
+      "evidence": [
+        "apps/studio-web/src/panels/ModelingJointsPanel.tsx",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Joint data and values persist in the model document with revisions, undo and redo; values may bind document parameters.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring graph: joints are node data; clips feed the existing AnimationGraph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Sweep budget 4e8 point-triangle tests; chest example lid sweep 1.4e8 tests in about 2 s on one cloud core (CPU path). GPU twin fixture 7200 items. Not profiled on devices.",
+      "evidence": [
+        "tests/render/compute_gpu_modeling_joints_fixture.h"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux: CPU tests, Box3D World, Vulkan (lavapipe) and GLES (llvmpipe) twin fixture. Metal, Windows and the Mac Studio WebView not run here.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party dependencies (Box3D joint API already vendored).",
+      "evidence": [
+        "engine/physics/JointJson.h",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Library and MCP ops run headless (tests, aiverse_modeling CLI).",
+      "evidence": [
+        "tests/modeling/joints.cpp",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/modeling/scripts/chest.lua: lid hinge on a parameter, drawer slider in a pocket with a physics spring, swinging handles, Open clip; built by modeling_examples without describe warnings.",
+      "evidence": [
+        "examples/modeling/scripts/chest.lua",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Linux ctest 32/32 PASS at f090bb74: modeling_joints 63 checks (incl. Box3D World: lid falls shut onto its limit, drawer settles at spring target), modeling_authoring MCP, physics_runtime (world-axis hinge to limit, tilted slider, motor speed, weld, values after restore), physics_scene, modeling examples, compute_twin_catalog, numeric_mode, compute_gpu_vulkan/gles (joint sweep distance error 1.2e-7, flags equal); Studio web typecheck. Repeated on the tree merged with main (c19fbbc8): 32/32 PASS.",
+      "evidence": [
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json",
+        "docs/evidence/modeling-joints-s1-web-a7c0992f.json",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/modeling-joints.md",
+      "evidence": [
+        "docs/agent-handoffs/modeling-joints.md",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/modeling.md Moving parts and joints, docs/physics.md joints, docs/compute-gpu.md modeling.joint_sweep.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/physics.md",
+        "docs/compute-gpu.md",
+        "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-13-modeling-joints with frames; roadmap modeling-joints done.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-modeling-joints.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_joints",
+      "modeling_joint_set",
+      "modeling_joint_pose",
+      "modeling_joint_clip",
+      "modeling_joint_physics",
+      "modeling_joint_sweep"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/modeling-joints-s1-merged-c19fbbc8.json",
+    "docs/evidence/modeling-joints-s1-web-a7c0992f.json"
+  ]
+}

@@ -328,6 +328,30 @@ int main() {
         auto mirrored = call("modeling_mirror", mirror);
         check(mirrored.getInt("revision") == 7 && mirrored["document"]["nodes"].dump(-1).find("\"c1m\"") != std::string::npos,
               "modeling_mirror adds the mirrored copy");
+        // Joints through MCP: add a hinge at a world pivot, pose it (saved), a clip, physics scene and range sweep.
+        auto chest = Json::parse(R"({"name":"chest","document":{"version":1,"parameters":{},"materials":[{"id":"default"}],"clips":[],"skins":[],)"
+                                 R"("graph":null,"nodes":[{"id":"base","translation":[0,0.25,0],"geometry":{"kind":"box","size":[1,0.5,0.6]}},)"
+                                 R"({"id":"lid","parent":"base","translation":[0,0.275,0],"geometry":{"kind":"box","size":[1,0.05,0.6]}}]}})");
+        check(call("modeling_create", chest).getInt("revision") == 1, "chest created");
+        auto hinged = call("modeling_joint_set", Json::parse(R"({"name":"chest","expectedRevision":1,"node":"lid",)"
+                                                             R"("joint":{"type":"hinge","axisWorld":[-1,0,0],"pivotWorld":[0,0.5,-0.3],"limits":[0,110]}})"));
+        check(hinged.getInt("revision") == 2, "modeling_joint_set saves the hinge");
+        auto joints = call("modeling_joints", Json::parse(R"({"name":"chest"})"));
+        check(joints["joints"].size() == 1 && std::abs(joints["joints"][0]["pivot"][1].toDouble() - 0.25) < 1e-5 &&
+                  std::abs(joints["joints"][0]["pivot"][2].toDouble() + 0.3) < 1e-5,
+              "world pivot converted into the parent's space");
+        auto preview = call("modeling_joint_pose", Json::parse(R"({"name":"chest","values":{"lid":200}})"));
+        check(std::abs(preview["joints"][0]["value"].toDouble() - 110) < 1e-4 && !preview.has("document"), "unsaved pose clamps");
+        auto posedSave = call("modeling_joint_pose", Json::parse(R"({"name":"chest","expectedRevision":2,"save":true,"values":{"lid":45}})"));
+        check(posedSave.getInt("revision") == 3, "saved pose is a revision");
+        auto clipped = call("modeling_joint_clip", Json::parse(R"({"name":"chest","expectedRevision":3,"clip":"Open","keys":{"lid":[[0,0],[1,90]]}})"));
+        check(clipped.getInt("revision") == 4 && clipped["document"]["clips"][0]["channels"][0]["path"].str() == "joint", "joint clip saved");
+        auto phys = call("modeling_joint_physics", Json::parse(R"({"name":"chest"})"));
+        check(phys["bodies"].size() == 2 && phys["joints"][0]["b"].str() == "chest.lid", "physics scene from joints");
+        auto sweep = call("modeling_joint_sweep", Json::parse(R"({"name":"chest","node":"lid","from":-30,"to":110,"samples":15})"));
+        check(std::abs(sweep["freeRange"][0].toDouble()) < 1e-4 && sweep.has("hitBelow"), "sweep finds the closing stop");
+        check(ws.call("modeling_joint_set", Json::parse(R"({"name":"chest","expectedRevision":1,"node":"lid","joint":null})")).has("error"),
+              "joint edit needs the current revision");
         // Generators through MCP: catalogue, seeded variants with sizes, generate + save as versioned model source.
         check(call("modeling_generators", Json::object())["kinds"].size() == 7, "generator catalogue");
         auto variants = call("modeling_variants", Json::parse(R"({"kind":"rock","seed":3,"count":3,"parameters":{"resolution":16}})"));
@@ -362,8 +386,8 @@ int main() {
               "undo removes the last stroke");
         auto list = ws.toolList().dump(-1);
         check(list.find("modeling_snap") != std::string::npos && list.find("modeling_place") != std::string::npos &&
-                  list.find("modeling_mirror") != std::string::npos,
-              "M10 tools are listed");
+                  list.find("modeling_mirror") != std::string::npos && list.find("modeling_joint_sweep") != std::string::npos,
+              "M10 and joint tools are listed");
         check(list.find("modeling_preview") != std::string::npos && list.find("animation_bake") != std::string::npos &&
                   list.find("modeling_texture_bake") != std::string::npos &&
                   list.find("modeling_variants") != std::string::npos,

@@ -1528,6 +1528,11 @@
       "roadmap": {"system": "studio", "id": "modeling-library"},
       "api_paths": ["libraries/include/aiverselib/modeling/Modeling.h", "libraries/include/aiverselib/modeling/Inspector.h"]
     },
+    "modeling-joints": {
+      "requires": ["modeling-library"],
+      "roadmap": {"system": "studio", "id": "modeling-joints"},
+      "api_paths": ["libraries/include/aiverselib/modeling/Joints.h", "libraries/include/aiverselib/modeling/JointSweep.h", "libraries/include/aiverselib/modeling/GpuJointSweep.h", "engine/physics/JointJson.h"]
+    },
     "modeling-sculpt": {
       "requires": ["modeling-library"],
       "roadmap": {"system": "studio", "id": "modeling-sculpt"},

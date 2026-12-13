@@ -1,4 +1,5 @@
 #include "World.h"
+#include "JointJson.h"
 #include "engine/core/Archive.h"
 #include "engine/core/Hash.h"
 #include <algorithm>
@@ -76,33 +77,27 @@ World::World(const Json& scene,int workers):scene_(scene),workers_(workers){
         }
         const auto& joints=scene["joints"];check(joints.isNull()||(joints.isArray()&&joints.size()<=4096),"invalid joints array");
         for(size_t i=0;i<joints.size();++i){auto& j=joints[i];auto* a=find(j.getStr("a"));auto* b=find(j.getStr("b"));check(a&&b&&a!=b,"invalid joint bodies");
-            auto kind=j.getStr("kind","distance");auto aa=vec(j["anchorA"],{0,0,0}),ab=vec(j["anchorB"],{0,0,0});
-            if(kind=="distance"){auto d=b3DefaultDistanceJointDef();d.base.bodyIdA=a->body;d.base.bodyIdB=b->body;d.base.localFrameA.p=aa;d.base.localFrameB.p=ab;d.length=number(j,"length",1,0.01f,1000);b3CreateDistanceJoint(world_,&d);}
-            else if(kind=="hinge"){
-                auto d=b3DefaultRevoluteJointDef();
-                d.base.bodyIdA=a->body;d.base.bodyIdB=b->body;
-                d.base.localFrameA.p=aa;d.base.localFrameB.p=ab;
-                const auto hinge=b3CreateRevoluteJoint(world_,&d);
-                check(b3Joint_IsValid(hinge),"invalid hinge joint");
-                const auto& limits=j["limits"];
-                if(!limits.isNull()){
-                    check(limits.isArray()&&limits.size()==2,"hinge limits need [min,max]");
-                    const float low=float(limits[0].fx().toDouble());
-                    const float high=float(limits[1].fx().toDouble());
-                    check(std::isfinite(low)&&std::isfinite(high)&&
-                          low>=-3.14f&&high<=3.14f&&low<high,
-                          "hinge limits out of range");
-                    b3RevoluteJoint_SetLimits(hinge,low,high);
-                    b3RevoluteJoint_EnableLimit(hinge,true);
-                }
-            }
-            else check(false,"unsupported joint "+kind);
+            JointInfo info;info.a=size_t(a-objects_.data());info.b=size_t(b-objects_.data());
+            createJsonJoint(world_,j,a->body,b->body,info,[](const std::string& m){check(false,m);});
+            joints_.push_back(info);
         }
     }catch(...){release();throw;}
 }
 World::~World(){release();}
 void World::release(){if(restored_){b3DestroyPlayer(restored_);restored_=nullptr;}else if(b3World_IsValid(world_))b3DestroyWorld(world_);world_={};}
 void World::step(){b3World_Step(world_,1.0f/float(tickRate_),substeps_);++tick_;}
+float World::jointValue(size_t index)const{
+    // From the bodies' current poses and the joint frames (valid after restore()): hinge angle about the frame Z (radians),
+    // slider travel along the frame X (metres), distance length. Other kinds return 0.
+    if(index>=joints_.size())return 0;const auto& j=joints_[index];
+    const auto ta=b3Body_GetTransform(objects_[j.a].body),tb=b3Body_GetTransform(objects_[j.b].body);
+    if(j.kind=="hinge"){const auto fa=b3MulQuat(ta.q,j.frameA.q),fb=b3MulQuat(tb.q,j.frameB.q);const auto r=b3MulQuat(b3Conjugate(fa),fb);
+        float angle=2*std::atan2(r.v.z,r.s);if(angle>3.14159265f)angle-=6.2831853f;if(angle<-3.14159265f)angle+=6.2831853f;return angle;}
+    const auto pa=b3TransformPoint(ta,j.frameA.p),pb=b3TransformPoint(tb,j.frameB.p);const b3Vec3 d{pb.x-pa.x,pb.y-pa.y,pb.z-pa.z};
+    if(j.kind=="slider"){const auto ax=b3RotateVector(b3MulQuat(ta.q,j.frameA.q),b3Vec3{1,0,0});return d.x*ax.x+d.y*ax.y+d.z*ax.z;}
+    if(j.kind=="distance")return std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z);
+    return 0;
+}
 const Object* World::find(const std::string& id)const{for(const auto& o:objects_)if(o.id==id)return &o;return nullptr;}
 bool World::impulse(const std::string& id,b3Vec3 impulse){auto* o=find(id);if(!o||!o->dynamic||!finite(impulse,1000000))return false;b3Body_ApplyLinearImpulseToCenter(o->body,impulse,true);return true;}
 uint64_t World::trajectoryHash()const{Hasher h;h.u64(tick_);auto f=[&](float x){h.u32(std::bit_cast<uint32_t>(x));};for(auto& o:objects_){h.str(o.id);auto p=b3Body_GetPosition(o.body);auto q=b3Body_GetRotation(o.body);auto v=b3Body_GetLinearVelocity(o.body);auto w=b3Body_GetAngularVelocity(o.body);f(p.x);f(p.y);f(p.z);f(q.v.x);f(q.v.y);f(q.v.z);f(q.s);f(v.x);f(v.y);f(v.z);f(w.x);f(w.y);f(w.z);h.u32(b3Body_IsAwake(o.body));}return h.value();}

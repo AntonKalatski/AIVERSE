@@ -1,0 +1,16 @@
+{
+  "sha": "c19fbbc8eddd0e795c29819600c57bcf7e4c6b2a",
+  "argv": [
+    "ctest",
+    "--test-dir",
+    "$BUILD_ROOT",
+    "-R",
+    "modeling|model_inspector|surface_proxy|physics_runtime|physics_scene|compute_twin_catalog|numeric_mode|compute_gpu_vulkan|compute_gpu_gles",
+    "-E",
+    "camera_lens|terraweave",
+    "--output-on-failure"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-joints-s1-merged-c19fbbc8.log.txt",
+  "sha256": "c82b9daa384db9545684ec50974f38ac07b739c2a63c264b023b8dcb522a7701"
+}

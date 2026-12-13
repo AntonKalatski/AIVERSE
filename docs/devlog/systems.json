@@ -5242,12 +5242,13 @@
         },
         {
           "id": "modeling-joints",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Моделирование: подвижные части и шарниры",
           "titleEn": "Modeling: moving parts and joints",
-          "text": "Шарниры и оси между деталями модели, их использование в анимации и физике.",
-          "textEn": "Hinges and axes between model parts, used by animation and physics."
+          "text": "Шарниры, ползуны, шаровые и жёсткие соединения между деталями модели: пределы, значения от параметров, клипы анимации, сцена Box3D и проверка хода на столкновения.",
+          "textEn": "Hinges, sliders, ball and fixed joints between model parts: limits, values from parameters, animation clips, a Box3D scene and a range check for collisions."
         },
         {
           "id": "modeling-generators",

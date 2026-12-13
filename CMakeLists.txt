@@ -5116,6 +5116,7 @@ if(AIVERSE_DESKTOP AND (TARGET aiverse_editor_core OR AIVERSE_BUILD_TESTS))
         libraries/modeling/Collision.cpp libraries/modeling/Fracture.cpp libraries/modeling/Destruction.cpp
         libraries/modeling/Curves.cpp
         libraries/modeling/Edges.cpp
+        libraries/modeling/Joints.cpp
         libraries/modeling/TextureBake.cpp
         libraries/modeling/Generators.cpp
         libraries/modeling/Sculpt.cpp)
@@ -5236,6 +5237,13 @@ if(AIVERSE_BUILD_TESTS AND TARGET aiverse_editor_core)
         target_compile_definitions(aiverse_modeling_physics_tests PRIVATE AIVERSE_MODELING_TEST_BOX3D=1)
     endif()
     add_test(NAME modeling_physics COMMAND aiverse_modeling_physics_tests)
+    add_executable(aiverse_modeling_joints_tests tests/modeling/joints.cpp)
+    target_link_libraries(aiverse_modeling_joints_tests PRIVATE aiverse_modeling aiverse_zstd_dec)
+    if(TARGET AIVERSE::physics)   # run the exported joint scene in a real Box3D World when the physics owner is built
+        target_link_libraries(aiverse_modeling_joints_tests PRIVATE AIVERSE::physics)
+        target_compile_definitions(aiverse_modeling_joints_tests PRIVATE AIVERSE_MODELING_TEST_BOX3D=1)
+    endif()
+    add_test(NAME modeling_joints COMMAND aiverse_modeling_joints_tests)
     add_test(NAME modeling_examples COMMAND aiverse_modeling_examples_tests ${CMAKE_CURRENT_SOURCE_DIR}/examples/modeling/scripts)
     add_executable(aiverse_modeling_surface_tests tests/modeling/surface.cpp)
     target_link_libraries(aiverse_modeling_surface_tests PRIVATE aiverse_modeling aiverse_zstd_dec)

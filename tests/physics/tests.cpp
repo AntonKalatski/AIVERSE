@@ -27,5 +27,42 @@ int main(int argc,char** argv){try{
     for(auto text:{R"({"tickRate":60.5,"bodies":[]})",R"({"bodies":[{"id":"a","size":[0,1,1]}]})",R"({"bodies":[{"id":"a"},{"id":"a"}]})",R"({"bodies":[],"joints":[{"a":"x","b":"y"}]})"}){
         bool rejected=false;try{physics::World invalid(Json::parse(text));}catch(const JsonError&){rejected=true;}require(rejected,"invalid scene accepted");
     }
+    {   // World-axis joints: a lid on a horizontal hinge falls open to its limit, a drawer on a tilted slider slides to its
+        // stop, a motor turns a wheel, a welded block stays put; joint values survive save/restore.
+        auto scene=Json::parse(R"({"tickRate":60,"substeps":4,"bodies":[
+          {"id":"box","motion":"static","position":[0,0.5,0],"size":[1,1,1]},
+          {"id":"lid","position":[0,1.05,0.1],"size":[1,0.1,0.8]},
+          {"id":"rail","motion":"static","position":[3,1,0],"size":[0.2,0.2,0.2]},
+          {"id":"drawer","position":[3,1,0.6],"size":[0.4,0.2,0.4]},
+          {"id":"axle","motion":"static","position":[-3,1,0],"size":[0.1,0.1,0.1]},
+          {"id":"wheel","shape":"sphere","radius":0.3,"position":[-3,1,0.5]},
+          {"id":"post","motion":"static","position":[6,1,0],"size":[0.2,0.2,0.2]},
+          {"id":"block","position":[6,1.6,0],"size":[0.3,0.3,0.3]}],
+          "joints":[
+          {"kind":"hinge","a":"box","b":"lid","pivot":[0,1.05,-0.3],"axis":[1,0,0],"limits":[-0.1,1.2],"value":-0.0},
+          {"kind":"slider","a":"rail","b":"drawer","pivot":[3,1,0.6],"axis":[0,-0.5,1],"limits":[-0.2,0.5],"value":0.1},
+          {"kind":"hinge","a":"axle","b":"wheel","pivot":[-3,1,0.5],"axis":[0,0,1],"value":0.4,"motor":{"speed":3,"maxTorque":1000}},
+          {"kind":"fixed","a":"post","b":"block","pivot":[6,1.3,0]}]})");
+        physics::World j(scene);
+        require(j.joints().size()==4&&std::abs(j.jointValue(1)-0.1f)<1e-4f,"slider start value");
+        require(std::abs(j.jointValue(0))<1e-4f&&std::abs(j.jointValue(2)-0.4f)<1e-4f,"hinge start value");
+        for(int i=0;i<240;++i)j.step();
+        // hinge axis +X through the back edge: the lid falls to one of its limits
+        const float lid=j.jointValue(0),drawer=j.jointValue(1),wheel=j.jointValue(2);
+        std::cout<<"joints: lid "<<lid<<" drawer "<<drawer<<" wheel "<<wheel<<"\n";
+        require(std::abs(lid-1.2f)<0.05f||std::abs(lid+0.1f)<0.05f,"lid did not reach a hinge limit");
+        require(std::abs(drawer-0.5f)<0.03f,"drawer did not slide to its limit");
+        auto pb=b3Body_GetPosition(j.find("block")->body);require(std::abs(pb.y-1.6f)<0.03f,"weld joint let the block fall");
+        auto saved=j.save();const float before=j.jointValue(0);
+        for(int i=0;i<30;++i)j.step();
+        std::string err;require(j.restore(saved,&err),err.c_str());require(std::abs(j.jointValue(0)-before)<1e-6f,"joint value after restore");
+        const auto spin=b3Body_GetAngularVelocity(j.find("wheel")->body);require(std::abs(spin.z-3)<0.1f,"hinge motor speed");
+        (void)wheel;
+        for(auto text:{R"({"bodies":[{"id":"a"},{"id":"b"}],"joints":[{"kind":"hinge","a":"a","b":"b","axis":[0,0,0]}]})",
+                       R"({"bodies":[{"id":"a"},{"id":"b"}],"joints":[{"kind":"slider","a":"a","b":"b","limits":[1,0]}]})",
+                       R"({"bodies":[{"id":"a"},{"id":"b"}],"joints":[{"kind":"spring","a":"a","b":"b"}]})"}){
+            bool rejected=false;try{physics::World invalid(Json::parse(text));}catch(const JsonError&){rejected=true;}require(rejected,"invalid joint accepted");
+        }
+    }
     std::cout<<"physics: collision, joint, ray, impulse, worker replay, snapshot continuation and validation passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<"physics: "<<e.what()<<'\n';return 1;}}

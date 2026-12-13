@@ -8,6 +8,7 @@
 #include <aiverselib/modeling/Modeling.h>
 #include <aiverselib/modeling/SculptDocument.h>
 #include <aiverselib/modeling/Inspector.h>
+#include <aiverselib/modeling/Joints.h>
 #include <aiverselib/modeling/Outline.h>
 #include <filesystem>
 #include <fstream>
@@ -134,7 +135,7 @@ void registerModelingOps(Workspace &ws) {
     registerModelingPackOps(ws);   // asset packs for the package catalog
     auto service = std::make_shared<Service>();
     auto schema = Json::parse(
-        R"({"type":"object","properties":{"name":{"type":"string"},"expectedRevision":{"type":"integer"},"document":{"type":"object"},"commands":{"type":"array"},"preset":{"type":"string","enum":["empty","robot"]},"clip":{"type":"string"},"time":{"type":"number"},"fps":{"type":"integer"},"duration":{"type":"number"},"graph":{"type":"object"},"parameters":{"type":"object"},"type":{"type":"string"},"async":{"type":"boolean"},"jobId":{"type":"string"},"yaw":{"type":"number"},"pitch":{"type":"number"},"wireframe":{"type":"boolean"},"skeleton":{"type":"boolean"},"node":{"type":"string"},"skin":{"type":"string"},"prefix":{"type":"string"},"translation":{"type":"array"},"tracks":{"type":"array"},"target":{"type":"string"},"cell":{"type":"number"},"replaceView":{"type":"boolean"},"tab":{"type":"string","enum":["clips","graph"]},"useGraph":{"type":"boolean"},"graphAsset":{"type":"string"},"expectedGraph":{"type":"object"},"source":{"type":"string"},"x":{"type":"number"},"y":{"type":"number"},"dx":{"type":"number"},"dy":{"type":"number"},"mode":{"type":"string"},"motion":{"type":"string","enum":["static","dynamic","kinematic"]},"pieces":{"type":"integer"},"seed":{"type":"integer"},"origin":{"type":"array"}}})");
+        R"({"type":"object","properties":{"name":{"type":"string"},"expectedRevision":{"type":"integer"},"document":{"type":"object"},"commands":{"type":"array"},"preset":{"type":"string","enum":["empty","robot"]},"clip":{"type":"string"},"time":{"type":"number"},"fps":{"type":"integer"},"duration":{"type":"number"},"graph":{"type":"object"},"parameters":{"type":"object"},"type":{"type":"string"},"async":{"type":"boolean"},"jobId":{"type":"string"},"yaw":{"type":"number"},"pitch":{"type":"number"},"wireframe":{"type":"boolean"},"skeleton":{"type":"boolean"},"node":{"type":"string"},"skin":{"type":"string"},"prefix":{"type":"string"},"translation":{"type":"array"},"tracks":{"type":"array"},"target":{"type":"string"},"cell":{"type":"number"},"replaceView":{"type":"boolean"},"tab":{"type":"string","enum":["clips","graph"]},"useGraph":{"type":"boolean"},"graphAsset":{"type":"string"},"expectedGraph":{"type":"object"},"source":{"type":"string"},"x":{"type":"number"},"y":{"type":"number"},"dx":{"type":"number"},"dy":{"type":"number"},"mode":{"type":"string"},"motion":{"type":"string","enum":["static","dynamic","kinematic"]},"pieces":{"type":"integer"},"seed":{"type":"integer"},"origin":{"type":"array"},"values":{"type":"object"},"joint":{"type":["object","null"]},"keys":{"type":"object"},"interpolation":{"type":"string","enum":["linear","step"]},"save":{"type":"boolean"},"clamp":{"type":"boolean"},"root":{"type":"string","enum":["static","dynamic","kinematic"]},"samples":{"type":"integer"},"from":{"type":"number"},"to":{"type":"number"},"tolerance":{"type":"number"},"spacing":{"type":"number"},"against":{"type":"array"},"density":{"type":"number"}}})");
     auto add = [&](const char *name, const char *description, Workspace::OpFn fn) {
         ws.registerOp({name, description, schema, std::move(fn)});
     };
@@ -635,6 +636,96 @@ void registerModelingOps(Workspace &ws) {
             revision(state, p);
             auto doc = modeling::mirrorNode(state["document"], p.getStr("node"), p.getStr("newId"), p.getStr("axis", "x"));
             return commit(file, state, doc);
+        });
+    // 4.1.0 moving parts and joints (Joints.h, docs/modeling.md "Moving parts and joints").
+    auto source = [&ws](const Json &p, Json &revisionValue) {
+        Json doc = p["document"];
+        if (!doc.isObject()) {
+            auto state = read(path(ws, p.getStr("name")));
+            doc = state["document"];
+            revisionValue = state["revision"];
+        }
+        return doc;
+    };
+    add("modeling_joints",
+        "List the joints of a model (name or document): node, parent, type (hinge|slider|ball|fixed), axis and pivot in "
+        "parent and world space, limits, value (hinge degrees, slider metres), bound parameter, moving nodes, physics.",
+        [source](const Json &p) {
+            Json revisionValue;
+            auto r = modeling::jointList(source(p, revisionValue));
+            r.set("catalog", modeling::jointCatalog());
+            if (!revisionValue.isNull()) r.set("revision", revisionValue);
+            return r;
+        });
+    add("modeling_joint_set",
+        "Add, replace or (joint null) remove the joint of a node: {type: hinge|slider|ball|fixed, axis, pivot (parent "
+        "space) or axisWorld / pivotWorld (model space, e.g. a picked point), limits [min,max] (hinge degrees, slider "
+        "metres), cone (ball degrees), value, physics {motor, spring, collide, density}}. Saves the next revision; "
+        "requires expectedRevision.",
+        [&ws](const Json &p) {
+            auto file = path(ws, p.getStr("name"));
+            Lock lock(file);
+            auto state = read(file);
+            revision(state, p);
+            return commit(file, state, modeling::setJoint(state["document"], p.getStr("node"), p["joint"]));
+        });
+    add("modeling_joint_pose",
+        "Set joint values {node: value} (hinge degrees, slider metres, ball [x,y,z] degrees), clamped to the limits "
+        "unless clamp:false; a value bound to a parameter sets the parameter. save:true with name and expectedRevision "
+        "stores the next revision, otherwise returns the posed document.",
+        [&ws, source](const Json &p) {
+            if (p.getBool("save", false)) {
+                auto file = path(ws, p.getStr("name"));
+                Lock lock(file);
+                auto state = read(file);
+                revision(state, p);
+                return commit(file, state, modeling::setJointValues(state["document"], p["values"], p.getBool("clamp", true)));
+            }
+            Json revisionValue;
+            auto doc = modeling::setJointValues(source(p, revisionValue), p["values"], p.getBool("clamp", true));
+            auto r = Json::object();
+            r.set("posed", doc);
+            r.set("joints", modeling::jointList(doc)["joints"]);
+            if (!revisionValue.isNull()) r.set("revision", revisionValue);
+            return r;
+        });
+    add("modeling_joint_clip",
+        "Write a clip that animates joints: clip id, keys {node: [[time, value], ...]}, interpolation linear|step. Build "
+        "turns the keys into rotation/translation channels (hinge keys every 5 degrees, the pivot stays put). Saves "
+        "the next revision; requires expectedRevision.",
+        [&ws](const Json &p) {
+            auto file = path(ws, p.getStr("name"));
+            Lock lock(file);
+            auto state = read(file);
+            revision(state, p);
+            return commit(file, state, modeling::jointClip(state["document"], p));
+        });
+    add("modeling_joint_physics",
+        "Physics scene for engine/physics World from a model's joints (name or document): one box body per rigid group, "
+        "hinge/slider/ball/fixed joints with world pivot and axis, value, limits (radians/metres), motor, spring. "
+        "root static|dynamic|kinematic (default static), motion of the moving parts, prefix, origin, density.",
+        [source, service](const Json &p) {
+            Json revisionValue;
+            auto doc = source(p, revisionValue);
+            auto built = modeling::build(doc, nullptr, &service->cache);
+            auto options = Json::object();
+            for (const char *k : {"root", "motion", "prefix", "origin", "density"})
+                if (p.has(k)) options.set(k, p[k]);
+            if (!p.has("prefix")) options.set("prefix", Json::string(p.getStr("name", "model")));
+            auto r = modeling::jointPhysics(*built.model, doc, options);
+            if (!revisionValue.isNull()) r.set("revision", revisionValue);
+            return r;
+        });
+    add("modeling_joint_sweep",
+        "Swing one hinge or slider (node) through its range and report where its moving parts hit the rest of the model "
+        "(name or document): samples 2..256, from, to (default the limits), tolerance (penetration depth, m), spacing "
+        "(surface test grid, m), against [node ids]. Returns per-sample clearance / penetration, freeRange around the "
+        "current value, hitBelow / hitAbove and blocked.",
+        [source, service](const Json &p) {
+            Json revisionValue;
+            auto r = modeling::jointSweep(source(p, revisionValue), p.getStr("node"), p, &service->cache);
+            if (!revisionValue.isNull()) r.set("revision", revisionValue);
+            return r;
         });
     // Stage M9: sample a curve description (what sweep / loft / lathe will use), for previews and checks.
     add("modeling_curve",

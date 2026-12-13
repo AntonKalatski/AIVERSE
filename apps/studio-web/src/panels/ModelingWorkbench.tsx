@@ -1,5 +1,5 @@
 // Modeling workbench (modeling library stage M6): preview with face picking and drag gizmos, document parameters,
-// built-in parts, generators (ModelingGenerators.tsx) and Lua model scripts. Every change goes through the same MCP operations agents use
+// built-in parts, joints (ModelingJointsPanel.tsx), generators (ModelingGenerators.tsx) and Lua model scripts. Every change goes through the same MCP operations agents use
 // (modeling_pick, modeling_gizmo, modeling_sculpt, modeling_edit, modeling_script, modeling_preview), so revisions, undo and
 // validation stay in the native host. Pointer input is resolved by InputFlow (studio.panelInput); the DOM only
 // forwards samples.
@@ -9,13 +9,14 @@ import {StudioAlert,StudioButton,StudioField,StudioInput,StudioSection,StudioSel
 import ModelingGenerators from './ModelingGenerators';
 import ModelingBakePanel from './ModelingBakePanel';
 import ModelingReferencePanel from './ModelingReferencePanel';
+import ModelingJointsPanel from './ModelingJointsPanel';
 import './ModelingWorkbench.css';
 import ModelingSculptControls,{SCULPT_DEFAULTS,sculptMaskShown,sculptRequest,type SculptPoint,type SculptSettings} from './ModelingSculpt';
 
 type Json=Record<string,unknown>;
 type Tool='orbit'|'translate'|'rotate'|'scale'|'sculpt';
 // at: the clicked preview point (0..1) and the view it was picked in, for the on-preview marker.
-type Pick={node:string;triangle:number;normal:number[];select:Json;at:[number,number];view:{yaw:number;pitch:number}};
+type Pick={node:string;triangle:number;normal:number[];position:number[];select:Json;at:[number,number];view:{yaw:number;pitch:number}};
 const TOOLS:ReadonlyArray<{id:Tool;label:string}>=[{id:'orbit',label:'Orbit'},{id:'translate',label:'Move'},{id:'rotate',label:'Rotate'},{id:'scale',label:'Scale'},{id:'sculpt',label:'Sculpt'}];
 const SCRIPT_EXAMPLE=`-- Lua model script: loops, math, parts, parameters
 local n = parameter("count", 6)
@@ -139,7 +140,7 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
             void run(async()=>{
               const r=await op('modeling_pick',{name:s.name,yaw:view.yaw,pitch:view.pitch,x,y});
               setPickMiss(!r.hit);
-              setPick(r.hit?{node:String(r.node),triangle:Number(r.triangle),normal:(r.normal as number[])??[],
+              setPick(r.hit?{node:String(r.node),triangle:Number(r.triangle),normal:(r.normal as number[])??[],position:(r.position as number[])??[],
                 select:isObject(r.select)?r.select:{},at:[x,y],view}:null);
             });
           }else if(e.kind==='dragStart'){drag.current={dx:0,dy:0};}
@@ -284,6 +285,8 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
         </div>
       </StudioSection>
       <ModelingGenerators op={op} run={run} model={name} revision={revision} nodes={nodes} busy={busy}/>
+      <ModelingJointsPanel name={name} revision={revision} nodes={nodes} picked={pick?.node??''}
+        pickedPoint={pick&&pick.position.length===3?pick.position:null} busy={busy} run={run} call={op}/>
       <ModelingBakePanel name={name} revision={revision} nodes={nodes} busy={busy} run={run} call={op}/>
       <StudioSection title="Lua script" actions={<StudioButton size="sm" disabled={busy} onClick={()=>void runScript()}>Run and save</StudioButton>}>
         <StudioTextarea aria-label="Lua model script" rows={10} spellCheck={false} value={script} onChange={e=>setScript(e.target.value)}/>

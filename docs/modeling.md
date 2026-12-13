@@ -338,6 +338,67 @@ inset; a negative distance makes a pocket. Selection extrude, like weld and soli
   input and run once per build; snapping and placement are single interactive queries like picking.
   Test: `aiverse_modeling_edges_tests` (`modeling_edges`).
 
+## Moving parts and joints (4.1.0)
+
+A node with a `joint` key moves relative to its parent: lids, doors, drawers, wheels, levers, knobs.
+
+```json
+{"id":"lid","parent":"body","translation":[0,0.275,0],"geometry":{"kind":"box","size":[1,0.05,0.6]},
+ "joint":{"type":"hinge","axis":[-1,0,0],"pivot":[0,0.25,-0.3],"limits":[0,110],"value":{"param":"open"},
+          "physics":{"density":300,"motor":{"speed":30,"maxTorque":20}}}}
+```
+
+| key | meaning |
+|---|---|
+| `type` | `hinge` (turns about `axis`), `slider` (moves along `axis`), `ball` (free rotation about `pivot`), `fixed` (welded; only for physics) |
+| `axis` | parent-space axis, normalized (default +Y). Right-hand rule: positive hinge values turn counter-clockwise looking down the axis |
+| `pivot` | parent-space point the part turns about (default: the node's own translation); sliders ignore it |
+| `limits` | `[min, max]`: hinge degrees (within −360..360), slider metres |
+| `cone` | ball joints: largest swing of `axis` in degrees (0–180) |
+| `value` | current value: hinge degrees, slider metres, ball `[x, y, z]` Euler degrees (X, then Y, then Z); must lie inside the limits |
+| `physics` | `motor {speed (deg/s or m/s), maxTorque / maxForce}`, `spring {hertz, damping, target}`, `collide` (bodies of the joint collide), `density` |
+
+- Every number may be a parameter reference, so one parameter can open a door. `build()` bakes the value into the node
+  transform (joint(value) · TRS in parent space), so previews, picking, describe, GLB export, LivePatch packets and
+  runtime models all see the posed part; the node keeps its own translation and rotation in the source.
+- Animation: a clip channel `{"node":"lid","path":"joint","times":[0,1],"values":[0,90],"interpolation":"linear"}`
+  animates the value. Build turns it into ordinary rotation / translation channels (keys every 5 degrees at most, so the
+  pivot stays put under linear interpolation; `step` keeps the keys as given). A node animated by its joint may not also
+  have rotation / translation channels in the same clip. AnimationGraph, retargeting and the game runtime use the
+  result like any other clip.
+- Physics: `jointPhysics` / `modeling_joint_physics` returns a scene for `engine/physics` `World`: one box body per rigid
+  group (the root parts and each jointed subtree, fitted in the group's frame; a group without geometry gets a small
+  sphere), one joint per jointed node with a world `pivot` and `axis`, `value`, limits (radians / metres), motor and
+  spring. The root group is static by default (`root`), moving parts dynamic (`motion`). `jointNodes[i]` names the node
+  of scene joint `i`; a game reads `World::jointValue(i)` (radians / metres) and writes it back as the node's joint value
+  in degrees / metres. Hinge limits beyond ±178° are clamped for Box3D with a warning.
+- Range check: `jointSweep` / `modeling_joint_sweep {node, samples, from, to, tolerance, spacing, against}` swings a
+  hinge or slider through its range (default its limits) and reports, per sample, the clearance between its moving
+  subtree and the rest of the model and the points that penetrate deeper than `tolerance` (default 2 mm), plus
+  `freeRange` around the current value and `hitBelow` / `hitAbove`. Touching is not penetration, so a closed lid lying on
+  its box is free. Test points cover the surfaces on a grid of `spacing` (default 1/32 of the model diagonal); inside
+  tests need closed meshes.
+- Tools: `modeling_joints` (list with world pivot / axis, moving nodes, bound parameter), `modeling_joint_set {node, joint}`
+  (add / replace / `null` removes; `pivotWorld` / `axisWorld` give model-space values such as a picked point),
+  `modeling_joint_pose {values, clamp?, save?}` (clamped to the limits; a value bound to a parameter sets the parameter),
+  `modeling_joint_clip {clip, keys: {node: [[t, v], ...]}, interpolation?}`, `modeling_joint_physics`,
+  `modeling_joint_sweep`. Lua: pass `joint = {...}` to `node{}` and `clip{}` channels with `path = "joint"`.
+- Studio: Modeling → Workbench → **Moving parts and joints**: per joint a value slider (saves one revision on release),
+  **Check range** (sweep, shows the free range and where the part hits), **Open/close clip**; a form to add or change the
+  joint of the picked part (type, axis, limits) with **Pivot at picked point**; **Physics scene** shows the Box3D JSON.
+- Library: `<aiverselib/modeling/Joints.h>` (`parseJoints`, `jointMatrix`, `applyJoints`, `jointList`, `setJointValues`,
+  `setJoint`, `jointClip`, `jointPhysics`, `jointSweep`, `jointCatalog`). Example: `examples/modeling/scripts/chest.lua`
+  (lid hinge on a parameter, drawer slider with a physics spring, swinging handles, an `Open` clip).
+- GPU twin: the sweep's per-point work (nearest-triangle distance and ray-crossing parity per sample and point,
+  `JointSweep.h`) has the twin `GpuJointSweep.h` (catalog `modeling.joint_sweep`, Tolerance: distances within
+  1e-5 + 1e-5·d, inside flags equal on ≥ 99.9 % of the points). Joint parsing, clip expansion and the physics export are
+  `GPU-TWIN: exempt` (`modeling.joints`): control code over at most 512 nodes, once per edit. Joints are authoring data in
+  float; the simulation state is Box3D's (float mode), not the modeling library's.
+- Tests: `modeling_joints` (bind pose, limits, parameters, clamping, clips vs posed builds, Lua, sweep, physics export
+  and, with `AIVERSE_ENABLE_PHYSICS`, the exported scene in a real Box3D World: the lid falls shut onto its limit, the
+  drawer settles at its spring target), `modeling_authoring` (MCP), `physics_runtime` (world-axis hinge, slider, motor,
+  weld, values after restore), the GPU fixture in `compute_gpu_vulkan` / `compute_gpu_gles`.
+
 ## Models from a description (4.1.0, stage M7)
 
 - Agent workflow: `skills/visuals/aiverse-modeling/references/text-to-model.md` (plan real sizes → Lua script →

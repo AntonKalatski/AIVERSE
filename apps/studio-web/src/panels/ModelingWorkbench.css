@@ -24,3 +24,5 @@
 .modeling-workbench__badge{position:absolute;left:var(--au-space-2);top:var(--au-space-2);padding:2px var(--au-space-2);
   border-radius:var(--au-radius-sm);background:var(--au-panel-raised);color:var(--au-text);font-size:var(--au-font-sm);pointer-events:none}
 .modeling-workbench__stroke polyline{fill:none;stroke:var(--au-accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.modeling-joints__row{display:flex;flex-direction:column;gap:var(--au-space-1);padding-bottom:var(--au-space-2);border-bottom:1px solid var(--au-line)}
+.modeling-joints__row input[type="range"]{width:100%}

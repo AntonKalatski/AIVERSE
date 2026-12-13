@@ -29,6 +29,10 @@ Authority: `docs/modeling.md`. Library: `AIVERSE::lib_modeling` (`libraries/mode
    `symmetrize {axis, keep}`, `reflect`; `modeling_mirror` (mirrored node), `modeling_snap` (vertex/edge/face/grid),
    `modeling_place` (drop a node onto another's surface), gizmo `snap {move, angle, scale}`; instance pattern
    `{kind: "curve", curve, count}`; curve `offset`; Lua `place`, `mirror`, `euler`, `axisAngle`, `lookAt`, `qmul`.
+   Joints (4.1.0): node key `joint {type: hinge|slider|ball|fixed, axis, pivot, limits, value, physics}` (hinge degrees,
+   slider metres; value may be a parameter); `modeling_joints`, `modeling_joint_set` (pivotWorld from a pick),
+   `modeling_joint_pose`, `modeling_joint_clip` (clip channels `path: "joint"`), `modeling_joint_sweep` (where a lid or
+   door hits the rest of the model), `modeling_joint_physics` (Box3D World bodies + joints). See "Moving parts and joints".
    Sculpt `modeling_sculpt` (push/pull/smooth/flatten/mask strokes with symmetry, one revision per stroke; see
    "Sculpting" in the doc). Remesh low-poly nodes before sculpting; undo is `modeling_undo`.
 2. Rigs and motion: `rig_edit`, `rig_auto_weights`, `animation_generate`, `animation_edit`, `animation_sample`,
