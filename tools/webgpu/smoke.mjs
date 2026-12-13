@@ -90,8 +90,10 @@ for (const c of cases) {
     const t0 = Date.now();
     while (Date.now() - t0 < 60000) {
         state = await page.evaluate(() => ({ backend: window.Module && Module.aiverseSmokeBackend, frames: window.Module && Module.aiverseSmokeFrames || 0,
-                                             capture: window.Module && Module.aiverseSmokeQuadrants && Module.aiverseSmokeQuadrants.length === 12 ? Module.aiverseSmokeQuadrants : null }));
-        if (state.frames >= 60 && state.capture) break;
+                                             capture: window.Module && Module.aiverseSmokeQuadrants && Module.aiverseSmokeQuadrants.length === 12 ? Module.aiverseSmokeQuadrants : null,
+                                             reads: window.Module ? { support: Module.aiverseSmokeReadSupport || null, texel: Module.aiverseSmokeTexel || null,
+                                                                      indices: Module.aiverseSmokeIndices } : null }));
+        if (state.frames >= 90 && state.capture) break;
         await page.waitForTimeout(250);
     }
     const canvas = await page.$('#canvas');
@@ -109,10 +111,15 @@ for (const c of cases) {
     const quadOk = q => !!q && q.length === 12 && expected.every(([r, g], i) =>
         (r ? q[i * 3] > 150 : q[i * 3] < 100) && (g ? q[i * 3 + 1] > 150 : q[i * 3 + 1] < 100) && q[i * 3 + 2] < 30);
     const colourOk = quadOk(state.capture) && quadOk(pixel);
-    const ok = state.backend === c.expect && state.frames >= 60 && colourOk;
-    results.push({ case: c.name, ok, backend: state.backend, frames: state.frames, capture: state.capture, screenshot: pixel,
+    // Async readbacks (WebGPU must support both; other backends are checked where they report support).
+    const r = state.reads || {};
+    const sup = r.support || [0, 0];
+    const readsOk = (state.backend !== 'webgpu' || (sup[0] && sup[1])) &&
+        (!sup[0] || (r.texel && r.texel[0] > 150 && r.texel[1] > 150 && r.texel[2] < 30)) && (!sup[1] || r.indices === 1);
+    const ok = state.backend === c.expect && state.frames >= 90 && colourOk && readsOk;
+    results.push({ case: c.name, ok, backend: state.backend, frames: state.frames, capture: state.capture, screenshot: pixel, reads: state.reads,
                    log: logs.filter(l => /webgpu|WebGPU|WebGL|gfx|error/i.test(l)).slice(0, 12) });
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.name}: backend=${state.backend} frames=${state.frames} capture=${JSON.stringify(state.capture)} screenshot=${JSON.stringify(pixel)}`);
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.name}: backend=${state.backend} frames=${state.frames} capture=${JSON.stringify(state.capture)} screenshot=${JSON.stringify(pixel)} reads=${JSON.stringify(state.reads)}`);
     if (!ok) for (const l of logs.slice(-20)) console.log('   ', l);
     await browser.close();
 }

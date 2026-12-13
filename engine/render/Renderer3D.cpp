@@ -70,7 +70,10 @@ void put3(float* d, float3 v, float w) { d[0] = v.x; d[1] = v.y; d[2] = v.z; d[3
 
 bool Renderer3D::mobileGlslBackend(const gfx::Device& dev) {
     const gfx::Backend b = dev.info().backend;
-    return b == gfx::Backend::GLES3 || (b == gfx::Backend::Vulkan && gfx::isMobileGpu(dev.info().name));
+    // WebGPU on the web takes the WebGL2 tiers (16 fragment samplers, web budgets) until the WebGPU-only
+    // tiers of docs/webgpu.md stage W6 exist.
+    return b == gfx::Backend::GLES3 || b == gfx::Backend::WebGPU ||
+           (b == gfx::Backend::Vulkan && gfx::isMobileGpu(dev.info().name));
 }
 
 ShadowQuality Renderer3D::defaultQualityFor(const gfx::Device& dev, bool mobile) {

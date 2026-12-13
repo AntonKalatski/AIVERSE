@@ -32,7 +32,12 @@
     "tools/webgpu/smoke.mjs",
     "tools/webgpu/validate_wgsl.mjs",
     "tools/webgpu/wgsl_corpus.py",
-    "tools/webgpu/wgsl_pack.py"
+    "tools/webgpu/wgsl_pack.py",
+    "tools/webgpu/record_misses.mjs",
+    "docs/agent-handoffs/webgpu-web-w2b.md",
+    "docs/evidence/webgpu-web/w2-match-webgpu.jpg",
+    "engine/view/game/GameTerrainRender.cpp",
+    "engine/render/Renderer3D.cpp"
   ],
   "traits": {
     "editable": false,

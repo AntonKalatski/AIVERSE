@@ -141,12 +141,37 @@ the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Ch
   back with an indexed, tinted quad (U0, tex0). WebGPU, the fallback and WebGL2 give the same quadrant
   colours in the device readback and in the page screenshot: TL 64,191,0 · TR 191,191,0 · BL 64,64,0 ·
   BR 191,64,0.
-- **Still to do in W2:** mip generation (`TextureDesc::mipmaps`), cube/array/3D textures and views,
-  texture readbacks (`readTextureAsync` family), `readBufferAsync`, the game running on WebGPU with a pack
-  recorded from it.
+- **Mips and readbacks (W2 part 2).** `TextureDesc::mipmaps` chains for RGBA8/sRGB/R8/RG8 (as GL), generated
+  by a backend-internal downsample pass on creation and update. `readBufferAsync`, `readBufferRangeAsync`,
+  `readColorTextureAsync`, `readDepthTextureAsync`, `readTexturePixelAsync`, `readTextureDepthPixelAsync`:
+  copies go into the frame's encoder (or a one-off submit), buffers are mapped after submit, callbacks run at a
+  later `beginFrame`; render targets return top-down rows. The smoke checks a texel and an index buffer.
+- **Recording programs from the browser.** On a pack miss the backend pushes the exact final GLSL of both
+  stages to `Module.aiverseWgslMisses`. `node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus
+  $CORPUS [--query '&map=0&spectate']` opens the page with `?gfx=webgpu` and writes the misses as a corpus;
+  then `wgsl_corpus.py --glsl-tool`, `wgsl_pack.py`, relink with `-DAIVERSE_WEBGPU_PACK=<pack>` (game targets
+  mount it at `/shaders.wgslpack`) and record again. This is exact for the web build's own configuration
+  (prelude, GLES-style paths), which a native Vulkan corpus is not. A program missing from the pack still
+  gets a valid shader handle (its draws are skipped, the miss recorded), so one run lists every missing
+  program instead of aborting in `Renderer3D::init`.
+- **Binding limits.** `wgsl_corpus.py` drops module-scope resources the entry point never reads (Tint keeps
+  every declaration glslang emitted): terrain declares 18 textures but reads 12, and WebGPU allows 16
+  sampled textures and 16 samplers per stage (SwiftShader and most devices; WebGL2 on the same machine
+  reports 32). Layout entries carry per-stage visibility. A program still over the limit fails creation
+  (`lastError` names it), so the renderer takes its lower tier. Until W6 WebGPU uses the web (GLES) tiers:
+  `mobileGlslBackend`, the terrain `webTier` caps and compact terrain GI.
+- **Fixes found by the game.** The device no longer shadows `Device::fbW_`/`fbH_` (the renderer read 0 and
+  drew the scene into a 1x1 capture target); `clipDepthZeroToOne` is false (shaders get the GL clip-z remap,
+  as on Vulkan); destroyed buffers/textures are released, not `Destroy()`ed, because the open frame's encoder
+  may still use them.
+- **Result.** The game client (`?gfx=webgpu&map=0&spectate`, pack of 107 programs recorded from it, 4.1 MB)
+  draws the whole match on headless Chromium WebGPU (SwiftShader): terrain, buildings, units, sun shadows,
+  trees, water edge, particles, RmlUi and minimap, with no pack misses and no WebGPU validation errors.
+- **Still to do:** cube/array/3D textures and views (the engine falls back while `supportsTextureDimension`
+  says no), `readTextureAsync`, `copyColor`; building the pack in the normal build (W3).
 
 ## Stages
 
-W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (part 1 done) · W3 WGSL pack · W4 compute and twins in
+W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack · W4 compute and twins in
 the browser · W5 GPU timers, WebGPU by default, device checks · W6 compute GI / shadows / GPU culling ·
 W7 Studio, MCP, skill, devlog.

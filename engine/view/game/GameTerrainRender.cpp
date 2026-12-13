@@ -29,8 +29,13 @@ namespace aiverse::game {
 using namespace render;
 
 namespace {
+// GLES and WebGPU (web) share the sampler-limited tiers: per-stage limits (often 16) sit below the full
+// terrain tier's count, and dynamic GI takes the compact variant.
+bool webTier(const gfx::Device& dev) {
+    return dev.info().backend == gfx::Backend::GLES3 || dev.info().backend == gfx::Backend::WebGPU;
+}
 int capTerrainTier(const gfx::Device* dev, int tier, bool detail) {
-    return dev && dev->info().backend == gfx::Backend::GLES3
+    return dev && webTier(*dev)
         ? terrainGlesSamplerTier(tier, dev->hardwareFragmentSamplerLimit(), detail)
         : tier;
 }
@@ -1508,8 +1513,7 @@ int TerrainRenderer::tierFor(const Renderer3D& r) const {
 }
 
 gfx::PipelineHandle TerrainRenderer::pipeline(gfx::Device& dev, int variant, bool dynamicGi, bool compactGi) {
-    if(compactGi && (!dynamicGi || variant!=0 ||
-         dev.info().backend!=gfx::Backend::GLES3))return {};
+    if(compactGi && (!dynamicGi || variant!=0 || !webTier(dev)))return {};
     const int dbase = variant >= 3 ? 3 : 0;
     for (int tier = capTerrainTier(&dev, variant - dbase, dbase != 0); tier >= 0; --tier) {
         const int slot = compactGi ? 12 : (dynamicGi ? 6 : 0) + dbase + tier;
@@ -1755,7 +1759,7 @@ TerrainRenderer::prepareFrameVisible(
     // Shader and pipeline handles are unpublished and owned by this candidate
     // until commitFrame transfers them. A lower quality tier is attempted on
     // backend compile failures, preserving the existing fallback policy.
-    const bool compactGi=camera.dynamicGiOverlayEnabled() && dev_->info().backend==gfx::Backend::GLES3 &&
+    const bool compactGi=camera.dynamicGiOverlayEnabled() && webTier(*dev_) &&
         !detailOn_ && !camera.bakedActive() && !camera.traceActive();
     const bool dynamicGi=compactGi || (camera.dynamicGiOverlayEnabled() &&
         (dev_->info().backend==gfx::Backend::Metal || dev_->info().backend==gfx::Backend::Vulkan));
@@ -2426,7 +2430,7 @@ void TerrainRenderer::drawInternal(Renderer3D& r,const MapGrid& g,
     }
     const int tier = tierFor(r);
     const bool mobileGi = r.dynamicGiOverlayEnabled() &&
-        dev.info().backend==gfx::Backend::GLES3 &&
+        webTier(dev) &&
         !detailOn_ && !r.bakedActive() && !r.traceActive();
     const bool fullGi = r.dynamicGiOverlayEnabled() &&
         (dev.info().backend==gfx::Backend::Metal ||

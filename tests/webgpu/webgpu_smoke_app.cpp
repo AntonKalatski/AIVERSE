@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 #include <emscripten.h>
 
@@ -124,6 +125,20 @@ int aiverseMain(int, char**) {
                 EM_ASM({ Module.aiverseSmokeQuadrants = []; }, 0);
                 for (int v : c) EM_ASM({ Module.aiverseSmokeQuadrants.push($0); }, v);
             });
+        }
+        if (g_frames == 50 && g_scene.ok) {
+            // Async readbacks (W2): one render-target texel (top-left coordinates) and the quad's index buffer.
+            const bool px = d.readTexturePixelAsync(g_scene.target, 48, 16, [](std::vector<uint8_t> v) {
+                std::printf("[webgpu-smoke] texel %d,%d,%d\n", v.size() == 4 ? v[0] : -1, v.size() == 4 ? v[1] : -1, v.size() == 4 ? v[2] : -1);
+                if (v.size() == 4) EM_ASM({ Module.aiverseSmokeTexel = new Array(3); Module.aiverseSmokeTexel[0] = $0; Module.aiverseSmokeTexel[1] = $1; Module.aiverseSmokeTexel[2] = $2; }, v[0], v[1], v[2]);
+            });
+            const bool buf = d.readBufferAsync(g_scene.indices, 12, [](std::vector<uint8_t> v) {
+                uint16_t idx[6] = {};
+                if (v.size() == 12) std::memcpy(idx, v.data(), 12);
+                std::printf("[webgpu-smoke] indices %u %u %u %u %u %u\n", idx[0], idx[1], idx[2], idx[3], idx[4], idx[5]);
+                EM_ASM({ Module.aiverseSmokeIndices = $0; }, v.size() == 12 && idx[2] == 2 && idx[5] == 3 ? 1 : 0);
+            });
+            EM_ASM({ Module.aiverseSmokeReadSupport = new Array(2); Module.aiverseSmokeReadSupport[0] = $0; Module.aiverseSmokeReadSupport[1] = $1; }, int(px), int(buf));
         }
         if (g_frames % 30 == 0) {
             std::printf("[webgpu-smoke] frame=%llu backend=%s\n", static_cast<unsigned long long>(g_frames),

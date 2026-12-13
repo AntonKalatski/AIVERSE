@@ -57,6 +57,34 @@ def translate(tint, spv, wgsl, glsl_tool=None, glsl=None, stage=None):
     return False, first
 
 
+# Tint's SPIR-V reader applies --sampler-mapping only to some split samplers (observed on Dawn main 2026-12:
+# usually the first; the rest get free group 0 bindings). The engine contract is fixed (texture slot K at
+# group 0 binding 8+K, its sampler at group 1 binding 8+K), so split samplers named tex<K>_sampler are moved
+# there after translation.
+SAMPLER_DECL = re.compile(r'@group\((\d+)u?\)\s*@binding\((\d+)u?\)(\s*var\s+tex(\d+)_sampler\s*:\s*sampler(?:_comparison)?\s*;)')
+
+
+BINDING_DECL = re.compile(r'^@group\(\d+u?\) @binding\(\d+u?\) var(?:<[^>]*>)? (\w+) :[^\n]*\n', re.M)
+
+
+def drop_unused_bindings(text):
+    # Tint keeps every module-scope resource glslang declared, even ones the entry point never reads.
+    # WebGPU counts only the bindings in the layout we build, so a declared-but-unused texture would
+    # push big programs (terrain: 18 declared, 12 used) over the 16 textures/samplers per stage limit.
+    # A binding whose name occurs only in its own declaration is dead: drop the line.
+    return BINDING_DECL.sub(lambda m: m.group(0) if len(re.findall(r'\b%s\b' % m.group(1), text)) > 1 else '',
+                            text)
+
+
+def fix_samplers(wgsl):
+    text = open(wgsl).read()
+    fixed = SAMPLER_DECL.sub(lambda m: f'@group(1) @binding({8 + int(m.group(4))}){m.group(3)}', text)
+    fixed = drop_unused_bindings(fixed)
+    if fixed != text:
+        with open(wgsl, 'w') as fh:
+            fh.write(fixed)
+
+
 def tint(tint_bin, spv, wgsl):
     try:
         r = subprocess.run([tint_bin, '--format', 'wgsl', '--allow-non-uniform-derivatives', 'true',
@@ -65,6 +93,7 @@ def tint(tint_bin, spv, wgsl):
     except subprocess.TimeoutExpired:
         return False, 'timeout'
     if r.returncode == 0 and os.path.exists(wgsl):
+        fix_samplers(wgsl)
         return True, ''
     msg = (r.stderr or r.stdout).strip().splitlines()
     return False, next((l for l in msg if 'error' in l.lower()), msg[0] if msg else 'tint failed')

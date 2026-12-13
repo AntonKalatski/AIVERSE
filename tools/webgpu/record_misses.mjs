@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// Records the graphics programs a web build needs on WebGPU (docs/webgpu.md). The WebGPU backend lists every
+// program missing from its WGSL pack in Module.aiverseWgslMisses (final Vulkan GLSL of both stages, keyed like
+// the pack); this script opens the page with ?gfx=webgpu in headless Chromium, waits, and writes the misses into
+// a shader corpus (<fnv>.vert.glsl, <fnv>.frag.glsl, <vfnv>-<ffnv>.pair), the input of wgsl_corpus.py.
+//
+//   node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus $CORPUS [--query '&map=0&spectate'] [--seconds 90]
+//
+// Loop: record -> wgsl_corpus.py --glsl-tool -> wgsl_pack.py -> relink with AIVERSE_WEBGPU_PACK -> record again,
+// until no misses remain for the scenes you care about.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, a) => {
+    if (v.startsWith('--')) acc.push([v.slice(2), a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true]);
+    return acc;
+}, []));
+const dir = args.dir, corpus = args.corpus, page = args.page || 'index.html';
+if (!dir || !corpus || !fs.existsSync(path.join(dir, page))) { console.error('usage: --dir <web build> --corpus <dir> [--page index.html]'); process.exit(2); }
+fs.mkdirSync(corpus, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const server = http.createServer((req, res) => {
+    const f = path.join(dir, path.normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^(\.\.[/\\])+/, ''));
+    if (!f.startsWith(path.resolve(dir)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream',
+                         'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' });
+    fs.createReadStream(f).pipe(res);
+}).listen(0);
+await new Promise(r => server.once('listening', r));
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const browser = await chromium.launch({ args: ['--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
+    '--enable-features=Vulkan,WebGPU', '--disable-features=SkiaGraphite', '--use-gl=angle', '--use-angle=vulkan'] });
+const tab = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const logs = [];
+tab.on('console', m => logs.push(m.text()));
+tab.on('pageerror', e => logs.push('pageerror: ' + e.message + (args.verbose ? '\n' + e.stack : '')));
+await tab.goto(`http://localhost:${server.address().port}/${page}?gfx=webgpu${args.query || ''}`);
+// Poll: a busy page (pipeline builds on a software adapter) may not answer for a while; keep what was seen.
+const seen = new Map();
+const deadline = Date.now() + 1000 * Number(args.seconds || 90);
+let unanswered = 0;
+while (Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 5000));
+    const got = await Promise.race([
+        tab.evaluate(() => (window.Module && Module.aiverseWgslMisses) || []).catch(() => null),
+        new Promise(r => setTimeout(() => r(null), 15000))]);
+    if (got === null) { ++unanswered; continue; }
+    for (const m of got) seen.set(`${m.v}-${m.f}`, m);
+}
+if (unanswered) console.log(`page did not answer ${unanswered} poll(s) (main thread busy)`);
+const misses = [...seen.values()];
+const backend = logs.find(l => l.includes('[gfx] WebGPU')) || '(no WebGPU device line)';
+let written = 0;
+for (const m of misses) {
+    const pair = path.join(corpus, `${m.v}-${m.f}.pair`);
+    if (fs.existsSync(pair)) continue;
+    fs.writeFileSync(path.join(corpus, `${m.v}.vert.glsl`), m.vs);
+    fs.writeFileSync(path.join(corpus, `${m.f}.frag.glsl`), m.fs);
+    fs.writeFileSync(pair, '');
+    ++written;
+}
+if (args.screenshot) await tab.screenshot({ path: args.screenshot, timeout: 90000 }).catch(e => console.log('screenshot failed:', e.message.split('\n')[0]));
+console.log(`${backend}\nmisses this run: ${misses.length}, new pairs written: ${written}`);
+for (const l of logs.filter(l => /error|Error|WebGPU|abort|Abort/.test(l)).slice(0, 15)) console.log('   ', l.slice(0, 300));
+if (args.verbose) for (const l of logs.slice(-40)) console.log('  >', l.slice(0, 4000));
+await browser.close().catch(() => {});
+server.close();
+process.exit(0);

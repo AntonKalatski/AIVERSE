@@ -17,6 +17,8 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
+#include <memory>
 #include <sstream>
 #include <unordered_map>
 #include <vector>
@@ -90,7 +92,10 @@ using webgpu::WgslBinding;
 struct WProgram {
     wgpu::ShaderModule vertex, fragment;
     std::vector<WgslBinding> bindings;
+    std::vector<uint8_t> stages;   // per binding: 1 vertex, 2 fragment (bind group layout visibility)
     std::string error;
+    std::string key;               // "<vertex fnv>-<fragment fnv>" for diagnostics
+    bool missing = false;          // not in the pack (recorded; draws skipped) vs unusable (creation fails)
 };
 struct WShader { std::string vs, fs; bool linear = false; };
 // One concrete wgpu pipeline of a PipelineDesc: pass formats, HDR variant and which texture slots hold
@@ -105,7 +110,7 @@ struct WVariant {
     wgpu::BindGroupLayout layout0, layout1;
     const WProgram* program = nullptr;
 };
-struct WPipeline { PipelineDesc desc; std::vector<WVariant> variants; };
+struct WPipeline { PipelineDesc desc; std::vector<WVariant> variants; std::string label; };
 
 constexpr size_t kUniformRange = 4096;                 // per slot, as the Vulkan backend (maxUniformBytes)
 constexpr size_t kUniformChunk = 1u << 20;             // ring chunk; kUniformRange slack past the last offset
@@ -122,6 +127,21 @@ const char* kBlitWgsl = R"WGSL(
     let size = vec2i(textureDimensions(src));
     return textureLoad(src, vec2i(i32(pos.x), size.y - 1 - i32(pos.y)), 0);
 }
+)WGSL";
+
+// Box-filtered mip level from the level above (texture rows keep their order; backend-internal shader).
+const char* kMipWgsl = R"WGSL(
+@group(0) @binding(0) var src : texture_2d<f32>;
+@group(0) @binding(1) var smp : sampler;
+struct VO { @builtin(position) pos : vec4f, @location(0) uv : vec2f };
+@vertex fn vs(@builtin(vertex_index) i : u32) -> VO {
+    let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+    var o : VO;
+    o.pos = vec4f(p * 2.0 - 1.0, 0.0, 1.0);
+    o.uv = vec2f(p.x, 1.0 - p.y);
+    return o;
+}
+@fragment fn fs(v : VO) -> @location(0) vec4f { return textureSampleLevel(src, smp, v.uv, 0.0); }
 )WGSL";
 
 wgpu::VertexFormat vertexFormat(VertexFormat f) {
@@ -177,7 +197,7 @@ public:
           canvas_(std::move(canvas)) {
         queue_ = device_.GetQueue();
         info_.backend = Backend::WebGPU;
-        info_.clipDepthZeroToOne = true;
+        info_.clipDepthZeroToOne = false;   // GL depth range: translateGlsl remaps clip z, as on Vulkan
         info_.renderTargetFlipY = false;
         wgpu::AdapterInfo ai;
         adapter_.GetInfo(&ai);
@@ -251,7 +271,8 @@ public:
     void destroyBuffer(BufferHandle h) override {
         auto it = buffers_.find(h.id);
         if (it == buffers_.end()) return;
-        it->second.buffer.Destroy();
+        // Release, not Destroy(): the open frame's encoder may still reference it (WebGPU validates destroyed
+        // objects at submit). The browser frees it once the last command buffer using it has completed.
         buffers_.erase(it);
         if (vb_ == h.id) vb_ = 0;
         if (ib_ == h.id) ib_ = 0;
@@ -272,16 +293,20 @@ public:
         }
         const bool depth = d.format == PixelFormat::Depth;
         const bool compressed = isCompressedTextureFormat(d.format);
+        // Generated chains as the GL backend: 8-bit colour formats (RGBA8/sRGB, R8, RG8) only.
+        const bool autoMips = d.mipmaps && !compressed && !depth &&
+            (d.format == PixelFormat::RGBA8 || d.format == PixelFormat::RGBA8_sRGB || d.format == PixelFormat::R8 || d.format == PixelFormat::RG8);
         int mips = 1;
         if (compressed && d.levelCount > 0) mips = d.levelCount;
         else if (d.mipLevels > 0) mips = d.mipLevels;
+        else if (autoMips) mips = maxTextureMipLevels(d.width, d.height);
         wgpu::TextureDescriptor td;
         td.size = {uint32_t(d.width), uint32_t(d.height), 1};
         td.format = toWgpu(d.format);
         td.mipLevelCount = uint32_t(mips);
         td.sampleCount = uint32_t(std::max(1, d.sampleCount));
         td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst | wgpu::TextureUsage::CopySrc;
-        if (d.renderTarget || depth) td.usage |= wgpu::TextureUsage::RenderAttachment;
+        if (d.renderTarget || depth || autoMips) td.usage |= wgpu::TextureUsage::RenderAttachment;
         if (d.storage) td.usage |= wgpu::TextureUsage::StorageBinding;
         if (d.label) td.label = d.label;
         WTexture t;
@@ -299,6 +324,7 @@ public:
         } else if (d.data && !depth) {
             const int px = uncompressedTexturePixelBytes(d.format);
             uploadRegion(t.texture, 0, 0, 0, d.width, d.height, d.data, d.width * px, px);
+            if (autoMips) generateMips(t);
         }
         const uint32_t id = next_++;
         textures_.emplace(id, std::move(t));
@@ -311,12 +337,12 @@ public:
         if (isCompressedTextureFormat(f) || f == PixelFormat::Depth) return;
         const int px = uncompressedTexturePixelBytes(f);
         uploadRegion(it->second.texture, 0, x, y, w, h2, pixels, rowPitchBytes > 0 ? rowPitchBytes : w * px, px);
+        if (it->second.mips > 1 && it->second.desc.mipmaps) generateMips(it->second);
     }
     void destroyTexture(TextureHandle h) override {
         auto it = textures_.find(h.id);
         if (it == textures_.end()) return;
-        it->second.texture.Destroy();
-        textures_.erase(it);
+        textures_.erase(it);   // released, not Destroy()ed: see destroyBuffer
         bindGroups_.clear();
         for (auto& t : boundTex_) if (t == h.id) t = 0;
     }
@@ -340,8 +366,13 @@ public:
         sh.vs = glslPrelude_ + d.glslVertex;
         sh.fs = glslPrelude_ + d.glslFragment;
         sh.linear = d.linearTarget;
+        // A program missing from the pack still gets a handle: its draws are skipped and the miss is recorded
+        // (lastError, console, Module.aiverseWgslMisses), so one run lists every missing program and the game
+        // keeps running instead of failing at the first one.
+        // A program over this device's limits fails like a GL link error, so the renderer takes its fallback tier.
         const WProgram* prog = program(sh.vs, sh.fs, sh.linear);
-        if (!prog->error.empty()) { error_ = prog->error; return {}; }
+        if (!prog->error.empty()) error_ = prog->error;
+        if (!prog->error.empty() && !prog->missing) return {};
         const uint32_t id = next_++;
         shaders_.emplace(id, std::move(sh));
         return ShaderHandle{id};
@@ -351,6 +382,7 @@ public:
         if (!shaders_.count(d.shader.id)) { error_ = "WebGPU: pipeline without a shader"; return {}; }
         WPipeline p;
         p.desc = d;
+        p.label = d.label ? d.label : "";
         p.desc.label = nullptr;
         const uint32_t id = next_++;
         pipelines_.emplace(id, std::move(p));
@@ -362,9 +394,13 @@ public:
         bindGroups_.clear();
     }
     size_t maxUniformBytes() const override { return kUniformRange; }
+    int hardwareFragmentSamplerLimit() const override {
+        return int(std::min(limits_.maxSampledTexturesPerShaderStage, limits_.maxSamplersPerShaderStage));
+    }
 
     // ---- frame ----
     void beginFrame(int w, int h) override {
+        deliverReadbacks();
         fbW_ = w; fbH_ = h;
         nextChunk_ = 0;
         for (auto& c : chunks_) c.used = 0;
@@ -521,6 +557,7 @@ public:
         queue_.Submit(1, &cmd);
         encoder_ = nullptr;
         completed_ = frameSerial_;
+        startMaps();
         if (readback) mapCapture(readback, rowBytes, cw, ch, true, std::move(capture));
     }
     // Screen readback of the next frame (screenshots, MARKUP, smoke tests): the back buffer is copied
@@ -540,6 +577,55 @@ public:
         const int x0 = std::clamp(r.x, 0, w), y0 = std::clamp(r.y, 0, h);
         const int x1 = std::clamp(r.x + r.w, x0, w), y1 = std::clamp(r.y + r.h, y0, h);
         pass_.SetScissorRect(uint32_t(x0), uint32_t(y0), uint32_t(x1 - x0), uint32_t(y1 - y0));
+    }
+
+    // ---- readbacks ----
+    // Copies are recorded in the frame's encoder (outside passes) or a one-off submit; buffers are mapped
+    // after their submit and results are delivered at a later beginFrame, as the Device contract says.
+    bool readBufferAsync(BufferHandle b, size_t size, BufferReadFn fn) override { return readBufferRangeAsync(b, 0, size, std::move(fn)); }
+    bool readBufferRangeAsync(BufferHandle h, size_t offset, size_t size, BufferReadFn fn) override {
+        auto it = buffers_.find(h.id);
+        if (it == buffers_.end() || pass_ || !size || (offset & 3) || offset + size > it->second.size) return false;
+        const size_t padded = (size + 3) & ~size_t(3);
+        wgpu::BufferDescriptor bd;
+        bd.size = padded;
+        bd.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
+        wgpu::Buffer staging = device_.CreateBuffer(&bd);
+        withEncoder([&](wgpu::CommandEncoder& e) { e.CopyBufferToBuffer(it->second.buffer, offset, staging, 0, padded); });
+        queueMap(staging, [size, fn = std::move(fn)](const uint8_t* data) {
+            fn(data ? std::vector<uint8_t>(data, data + size) : std::vector<uint8_t>());
+        });
+        return true;
+    }
+    bool readColorTextureAsync(TextureHandle h, ColorReadFn fn) override {
+        WTexture* t = texture(h);
+        if (!t || t->format != wgpu::TextureFormat::RGBA8Unorm || t->desc.sampleCount > 1) return false;
+        const int w = t->desc.width, ht = t->desc.height;
+        return readTexture(*t, 0, 0, 0, 0, w, ht, 4, [w, ht, fn = std::move(fn)](std::vector<uint8_t> px) {
+            fn(px.empty() ? 0 : w, px.empty() ? 0 : ht, std::move(px)); });
+    }
+    bool readDepthTextureAsync(TextureHandle h, DepthReadFn fn) override {
+        WTexture* t = texture(h);
+        if (!t || t->format != wgpu::TextureFormat::Depth32Float || t->desc.sampleCount > 1) return false;
+        const int w = t->desc.width, ht = t->desc.height;
+        return readTexture(*t, 0, 0, 0, 0, w, ht, 4, [w, ht, fn = std::move(fn)](std::vector<uint8_t> px) {
+            fn(px.empty() ? 0 : w, px.empty() ? 0 : ht, std::move(px)); });
+    }
+    bool readTexturePixelAsync(TextureHandle h, int x, int y, PixelReadFn fn) override {
+        WTexture* t = texture(h);
+        if (!t || t->format != wgpu::TextureFormat::RGBA8Unorm || t->desc.sampleCount > 1 ||
+            x < 0 || y < 0 || x >= t->desc.width || y >= t->desc.height) return false;
+        return readTexture(*t, 0, 0, x, y, 1, 1, 4, std::move(fn));
+    }
+    bool readTextureDepthPixelAsync(TextureHandle h, int x, int y, DepthPixelReadFn fn) override {
+        WTexture* t = texture(h);
+        if (!t || t->format != wgpu::TextureFormat::Depth32Float || t->desc.sampleCount > 1 ||
+            x < 0 || y < 0 || x >= t->desc.width || y >= t->desc.height) return false;
+        return readTexture(*t, 0, 0, x, y, 1, 1, 4, [fn = std::move(fn)](std::vector<uint8_t> px) {
+            float v = 0;
+            if (px.size() == 4) std::memcpy(&v, px.data(), 4);
+            fn(px.size() == 4, v);
+        });
     }
 
     // ---- draws ----
@@ -701,6 +787,132 @@ private:
         blitPipeline_ = device_.CreateRenderPipeline(&pd);
     }
 
+    // ---- readback plumbing ----
+    using MapDone = std::function<void(const uint8_t*)>;   // null data on failure
+    struct PendingMap { wgpu::Buffer buffer; MapDone done; };
+    struct Delivery { std::vector<uint8_t> data; bool ok = false; MapDone done; };
+    template <class F> void withEncoder(F&& record) {
+        if (encoder_) { record(encoder_); return; }
+        wgpu::CommandEncoder e = device_.CreateCommandEncoder();
+        record(e);
+        wgpu::CommandBuffer cmd = e.Finish();
+        queue_.Submit(1, &cmd);
+    }
+    void queueMap(wgpu::Buffer b, MapDone done) {
+        maps_.push_back({std::move(b), std::move(done)});
+        if (!encoder_) startMaps();   // already submitted by withEncoder
+    }
+    void startMaps() {
+        for (PendingMap& m : maps_) {
+            wgpu::Buffer b = m.buffer;
+            std::shared_ptr<std::vector<Delivery>> sink = deliveries_;
+            b.MapAsync(wgpu::MapMode::Read, 0, b.GetSize(), wgpu::CallbackMode::AllowSpontaneous,
+                [b, sink, done = std::move(m.done)](wgpu::MapAsyncStatus status, wgpu::StringView) mutable {
+                    Delivery d;
+                    d.done = std::move(done);
+                    if (status == wgpu::MapAsyncStatus::Success) {
+                        const auto* p = static_cast<const uint8_t*>(b.GetConstMappedRange(0, b.GetSize()));
+                        d.data.assign(p, p + b.GetSize());
+                        d.ok = true;
+                        b.Unmap();
+                    }
+                    b.Destroy();
+                    sink->push_back(std::move(d));
+                });
+        }
+        maps_.clear();
+    }
+    void deliverReadbacks() {
+        std::vector<Delivery> ready;
+        ready.swap(*deliveries_);
+        for (Delivery& d : ready) d.done(d.ok ? d.data.data() : nullptr);
+    }
+    // Rect of one mip/layer with top-left (x, y) in image rows; render targets are stored in GL row order
+    // (bottom-up), uploaded textures top-down as given. Output: tightly packed top-down rows.
+    bool readTexture(WTexture& t, int mip, int layer, int x, int y, int w, int h, int px, std::function<void(std::vector<uint8_t>)> fn) {
+        if (pass_) return false;
+        const int mh = std::max(1, t.desc.height >> mip);
+        const bool bottomUp = t.desc.renderTarget || isDepthFormat(t.format);
+        const int srcY = bottomUp ? mh - y - h : y;
+        const uint32_t rowBytes = (uint32_t(w * px) + 255) & ~255u;
+        wgpu::BufferDescriptor bd;
+        bd.size = uint64_t(rowBytes) * uint32_t(h);
+        bd.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
+        wgpu::Buffer staging = device_.CreateBuffer(&bd);
+        withEncoder([&](wgpu::CommandEncoder& e) {
+            wgpu::TexelCopyTextureInfo src;
+            src.texture = t.texture;
+            src.mipLevel = uint32_t(mip);
+            src.origin = {uint32_t(x), uint32_t(srcY), uint32_t(layer)};
+            if (isDepthFormat(t.format)) src.aspect = wgpu::TextureAspect::DepthOnly;
+            wgpu::TexelCopyBufferInfo dst;
+            dst.buffer = staging;
+            dst.layout.bytesPerRow = rowBytes;
+            dst.layout.rowsPerImage = uint32_t(h);
+            const wgpu::Extent3D size{uint32_t(w), uint32_t(h), 1};
+            e.CopyTextureToBuffer(&src, &dst, &size);
+        });
+        queueMap(staging, [w, h, px, rowBytes, bottomUp, fn = std::move(fn)](const uint8_t* data) {
+            std::vector<uint8_t> out;
+            if (data) {
+                out.resize(size_t(w) * h * px);
+                for (int r = 0; r < h; ++r)
+                    std::memcpy(out.data() + size_t(r) * w * px, data + size_t(bottomUp ? h - 1 - r : r) * rowBytes, size_t(w) * px);
+            }
+            fn(std::move(out));
+        });
+        return true;
+    }
+
+    // ---- mip generation ----
+    void generateMips(WTexture& t) {
+        wgpu::RenderPipeline& pipe = mipPipelines_[uint32_t(t.format)];
+        if (!pipe) {
+            wgpu::ShaderSourceWGSL src;
+            src.code = kMipWgsl;
+            wgpu::ShaderModuleDescriptor md;
+            md.nextInChain = &src;
+            wgpu::ShaderModule m = device_.CreateShaderModule(&md);
+            wgpu::ColorTargetState target;
+            target.format = t.format;
+            wgpu::FragmentState fs;
+            fs.module = m; fs.entryPoint = "fs"; fs.targetCount = 1; fs.targets = &target;
+            wgpu::RenderPipelineDescriptor pd;
+            pd.label = "aiverse mip generation";
+            pd.vertex.module = m; pd.vertex.entryPoint = "vs";
+            pd.fragment = &fs;
+            pipe = device_.CreateRenderPipeline(&pd);
+        }
+        const wgpu::Sampler linear = sampler(Filter::Linear, false, false, false, false);
+        withEncoder([&](wgpu::CommandEncoder& e) {
+            for (int level = 1; level < t.mips; ++level) {
+                wgpu::TextureViewDescriptor vd;
+                vd.dimension = wgpu::TextureViewDimension::e2D;
+                vd.baseMipLevel = uint32_t(level - 1); vd.mipLevelCount = 1;
+                wgpu::TextureView srcView = t.texture.CreateView(&vd);
+                vd.baseMipLevel = uint32_t(level);
+                wgpu::TextureView dstView = t.texture.CreateView(&vd);
+                wgpu::BindGroupEntry entries[2];
+                entries[0].binding = 0; entries[0].textureView = srcView;
+                entries[1].binding = 1; entries[1].sampler = linear;
+                wgpu::BindGroupDescriptor bg;
+                bg.layout = pipe.GetBindGroupLayout(0);
+                bg.entryCount = 2; bg.entries = entries;
+                wgpu::RenderPassColorAttachment color;
+                color.view = dstView;
+                color.loadOp = wgpu::LoadOp::Clear;
+                color.storeOp = wgpu::StoreOp::Store;
+                wgpu::RenderPassDescriptor rp;
+                rp.colorAttachmentCount = 1; rp.colorAttachments = &color;
+                wgpu::RenderPassEncoder pass = e.BeginRenderPass(&rp);
+                pass.SetPipeline(pipe);
+                pass.SetBindGroup(0, device_.CreateBindGroup(&bg));
+                pass.Draw(3);
+                pass.End();
+            }
+        });
+    }
+
     // ---- WGSL pack and programs ----
     void loadPack() {
         std::ifstream f(kWgslPackPath, std::ios::binary);
@@ -720,31 +932,68 @@ private:
     }
     // Program for these GLSL bodies (prelude included) at this target; cached, never null.
     const WProgram* program(const std::string& vs, const std::string& fs, bool linear) {
-        const uint64_t vh = vk::glslTextHash(vk::translateGlsl(vs, true, linear));
-        const uint64_t fh = vk::glslTextHash(vk::translateGlsl(fs, false, linear));
+        const std::string vfinal = vk::translateGlsl(vs, true, linear), ffinal = vk::translateGlsl(fs, false, linear);
+        const uint64_t vh = vk::glslTextHash(vfinal);
+        const uint64_t fh = vk::glslTextHash(ffinal);
         const uint64_t key = vh * 1099511628211ull ^ fh;
         auto it = programs_.find(key);
         if (it != programs_.end()) return &it->second;
         WProgram& p = programs_[key];
+        {
+            char k[40];
+            std::snprintf(k, sizeof k, "%016llx-%016llx", static_cast<unsigned long long>(vh), static_cast<unsigned long long>(fh));
+            p.key = k;
+        }
         const webgpu::WgslProgramSource* src = pack_.program(vh, fh);
         if (!src) {
             char msg[160];
             std::snprintf(msg, sizeof msg, "WebGPU: WGSL pack has no program %016llx-%016llx (record it into the shader corpus)",
                           static_cast<unsigned long long>(vh), static_cast<unsigned long long>(fh));
             p.error = msg;
+            p.missing = true;
             std::fprintf(stderr, "[gfx] %s\n", msg);
+            // Miss record for tools/webgpu/record_misses.mjs: the exact final GLSL this page needs, written into
+            // a corpus and translated on the host (the browser never compiles GLSL itself).
+            char vk16[17], fk16[17];
+            std::snprintf(vk16, sizeof vk16, "%016llx", static_cast<unsigned long long>(vh));
+            std::snprintf(fk16, sizeof fk16, "%016llx", static_cast<unsigned long long>(fh));
+            EM_ASM({
+                Module.aiverseWgslMisses = Module.aiverseWgslMisses || [];
+                Module.aiverseWgslMisses.push({ v: UTF8ToString($0), f: UTF8ToString($1), vs: UTF8ToString($2), fs: UTF8ToString($3) });
+            }, vk16, fk16, vfinal.c_str(), ffinal.c_str());
             return &p;
         }
         p.vertex = module(src->vertex, "aiverse vertex");
         p.fragment = module(src->fragment, "aiverse fragment");
-        for (const std::string* w : {&src->vertex, &src->fragment})
-            for (const WgslBinding& b : webgpu::parseWgslBindings(*w)) {
-                const bool dup = std::any_of(p.bindings.begin(), p.bindings.end(), [&](const WgslBinding& o) {
-                    return o.group == b.group && o.binding == b.binding; });
-                if (!dup) p.bindings.push_back(b);
+        // Union of both stages' declarations; each keeps the stages that declare it, so per-stage limits
+        // (16 sampled textures / samplers) count only real uses.
+        std::vector<std::pair<WgslBinding, uint8_t>> all;
+        for (int stage = 0; stage < 2; ++stage)
+            for (const WgslBinding& b : webgpu::parseWgslBindings(stage == 0 ? src->vertex : src->fragment)) {
+                auto it = std::find_if(all.begin(), all.end(), [&](const auto& o) {
+                    return o.first.group == b.group && o.first.binding == b.binding; });
+                if (it == all.end()) all.push_back({b, uint8_t(1u << stage)});
+                else it->second |= uint8_t(1u << stage);
             }
-        std::sort(p.bindings.begin(), p.bindings.end(), [](const WgslBinding& a, const WgslBinding& b) {
-            return a.group != b.group ? a.group < b.group : a.binding < b.binding; });
+        std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) {
+            return a.first.group != b.first.group ? a.first.group < b.first.group : a.first.binding < b.first.binding; });
+        for (const auto& [b, st] : all) { p.bindings.push_back(b); p.stages.push_back(st); }
+        // Per-stage binding limits: a program over them would only make invalid pipelines; its draws are skipped.
+        for (int stage = 0; stage < 2 && p.error.empty(); ++stage) {
+            uint32_t textures = 0, samplers = 0;
+            for (size_t i = 0; i < p.bindings.size(); ++i) {
+                if (!(p.stages[i] >> stage & 1u)) continue;
+                const auto k = p.bindings[i].kind;
+                textures += k == WgslBinding::Kind::Texture || k == WgslBinding::Kind::DepthTexture;
+                samplers += k == WgslBinding::Kind::Sampler || k == WgslBinding::Kind::ComparisonSampler;
+            }
+            if (textures > limits_.maxSampledTexturesPerShaderStage || samplers > limits_.maxSamplersPerShaderStage) {
+                p.error = "WebGPU: program " + p.key + " uses " + std::to_string(textures) + " textures / " +
+                          std::to_string(samplers) + " samplers in its " + (stage ? "fragment" : "vertex") +
+                          " stage, over this device's limit " + std::to_string(limits_.maxSampledTexturesPerShaderStage);
+                std::fprintf(stderr, "[gfx] %s\n", p.error.c_str());
+            }
+        }
         for (const WgslBinding& b : p.bindings)
             if (b.group > 1 || b.kind == WgslBinding::Kind::Storage || b.kind == WgslBinding::Kind::ReadOnlyStorage ||
                 b.kind == WgslBinding::Kind::StorageTexture) {
@@ -826,10 +1075,13 @@ private:
         v.unfilterable = mask & usedTextureMask(*prog);
         // Bind group 0: uniform blocks (dynamic offsets) and textures; group 1: the textures' samplers.
         std::vector<wgpu::BindGroupLayoutEntry> e0, e1;
-        for (const WgslBinding& b : prog->bindings) {
+        for (size_t bi = 0; bi < prog->bindings.size(); ++bi) {
+            const WgslBinding& b = prog->bindings[bi];
             wgpu::BindGroupLayoutEntry e;
             e.binding = b.binding;
-            e.visibility = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
+            e.visibility = wgpu::ShaderStage::None;
+            if (prog->stages[bi] & 1u) e.visibility |= wgpu::ShaderStage::Vertex;
+            if (prog->stages[bi] & 2u) e.visibility |= wgpu::ShaderStage::Fragment;
             const int slot = int(b.binding) - vk::kTextureBinding0;
             const bool unf = slot >= 0 && slot < 32 && (v.unfilterable >> slot & 1u);
             switch (b.kind) {
@@ -1105,6 +1357,9 @@ private:
     std::unordered_map<uint32_t, wgpu::Sampler> samplers_;
     std::unordered_map<int, WTexture> dummies_;
     std::unordered_map<std::string, wgpu::BindGroup> bindGroups_;
+    std::unordered_map<uint32_t, wgpu::RenderPipeline> mipPipelines_;
+    std::vector<PendingMap> maps_;
+    std::shared_ptr<std::vector<Delivery>> deliveries_ = std::make_shared<std::vector<Delivery>>();   // outlives late callbacks
     std::vector<UniformChunk> chunks_;
     size_t nextChunk_ = 0;
     std::array<UniformRef, vk::kUniformSlots> uniform_{};
@@ -1116,7 +1371,6 @@ private:
     int passColorCount_ = 0, passSamples_ = 1, passW_ = 0, passH_ = 0;
     wgpu::TextureFormat passDepth_ = wgpu::TextureFormat::Undefined;
     bool hdrPass_ = false, passSkipped_ = false;
-    int fbW_ = 0, fbH_ = 0;
     int configuredW_ = 0, configuredH_ = 0;
     uint64_t frameSerial_ = 0, completed_ = 0;
     bool bc_ = false, etc_ = false, astc_ = false, timestamps_ = false, lost_ = false, float32Filterable_ = false;
