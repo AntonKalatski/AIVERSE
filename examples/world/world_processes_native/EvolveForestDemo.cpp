@@ -1,7 +1,11 @@
 #include "EvolveForestDemo.h"
 #include "engine/physis/PhysisIntegration.h"
+#include "engine/physis/PhysisSpatialIndex.h"
+#include "engine/world/nereid/NereidQueryIndex.h"
+#include "engine/world/nereid/NereidWaterSystems.h"
 #include "engine/world/nereid/NereidNativeWater.h"
 #include "aiverselib/world/WorldProcessesMapHydration.h"
+#include <algorithm>
 #include <iostream>
 #include <memory>
 #include <fstream>
@@ -12,6 +16,8 @@ namespace wp=aiverse::lib::worldprocess::authoring;
 namespace demo=aiverse::examples::world_processes_native;
 struct ForestDemo final:GameModule {
     std::vector<Entity> entities;
+    bool acceptance=false;   // --acceptance: PHYSIS wind / storm volumes for the SPATIUM index checks
+    explicit ForestDemo(bool withVolumes):acceptance(withVolumes){}
     std::string name()const override{return "evolve-forest-demo";}
     void setup(Simulation& sim,const Json&,const Json& map)override{
         for(const auto& entry:map["entities"].items()){
@@ -24,6 +30,25 @@ struct ForestDemo final:GameModule {
         options.climate=weather;
         options.floodMode=physis::FloodMode::ExternalAuthority;
         physis::install(sim,options);
+        if(acceptance){
+            // Weather volumes over the forest so PHYSIS field queries go through the shared buckets.
+            for(int i=0;i<6;++i){
+                physis::WindZone wind;
+                wind.center={Fixed::fromInt((i-3)*25),Fixed{},Fixed::fromInt((i%3-1)*20)};
+                wind.radiusMeters=Fixed::fromInt(i%2?18:60);
+                wind.velocity={Fixed::fromInt(1+i),Fixed{},Fixed::fromInt(i%2?1:-1)};
+                sim.world().add<physis::WindZone>(sim.world().create(),wind);
+            }
+            for(int i=0;i<2;++i){
+                physis::StormEvent storm;
+                storm.kind=i?physis::StormKind::Hurricane:physis::StormKind::Tornado;
+                storm.center={Fixed::fromInt(i?40:-60),Fixed{},Fixed::fromInt(i?-10:15)};
+                storm.eyeRadiusMeters=Fixed::fromInt(6);storm.outerRadiusMeters=Fixed::fromInt(i?45:30);
+                storm.heightMeters=Fixed::fromInt(120);storm.tangentialWind=Fixed::fromInt(8+4*i);
+                storm.driftPerTick={Fixed::fromRatio(i?-1:1,8),Fixed{},Fixed{}};
+                sim.world().add<physis::StormEvent>(sim.world().create(),storm);
+            }
+        }
         wp::hydrateMap(sim,map,entities);
         for(int i=0;i<3;++i){
             const auto cell=physis::cellAtPosition(sim.world(),
@@ -114,20 +139,70 @@ static void writeEcologySvg(const World& world,const std::string& path){
     out.close();
     if(!out)throw std::runtime_error("Cannot write ecology SVG");
 }
+// SPATIUM-migrated indices against the unindexed reference queries on the live scene state (issue #490):
+// EVOLVE zones (evolve::SpatialIndex vs extent scan), PHYSIS fields (FieldSpatialIndex vs physis::windAt /
+// stormsAt / gravityAt), NEREID water (WaterQueryIndex vs sampleWater). Throws on the first difference.
+struct SpatiumParity { std::size_t evolve=0,physis=0,nereid=0,checkpoints=0; };
+static void checkSpatiumParity(const World& world,SpatiumParity& out){
+    std::vector<std::pair<std::int64_t,std::int64_t>> probes;   // cm
+    if(const auto* authority=world.resourceConst<terraweave::TerraWeaveAuthorityResource>())
+        for(const auto& p:authority->rooted)probes.push_back({p.anchor.xCm,p.anchor.zCm});
+    const auto zones=evolve::extents(world);
+    for(const auto& z:zones)
+        for(std::int64_t dx:{-1,0})for(std::int64_t dz:{-1,0}){
+            probes.push_back({z.minXcm+dx,z.minZcm+dz});probes.push_back({z.maxXcm+dx,z.maxZcm+dz});
+        }
+    for(int x=-9000;x<=9000;x+=750)for(int z=-3000;z<=3000;z+=750)probes.push_back({x,z});
+    const evolve::SpatialIndex zoneIndex(zones);
+    for(const auto& [x,z]:probes){
+        std::vector<std::uint64_t> got,want;
+        zoneIndex.query(x,z,[&](const evolve::Extent& e){got.push_back(e.region.packed());});
+        for(const auto& e:zones)
+            if(x>=e.minXcm&&x<e.maxXcm&&z>=e.minZcm&&z<e.maxZcm)want.push_back(e.region.packed());
+        std::sort(got.begin(),got.end());std::sort(want.begin(),want.end());
+        if(got!=want)throw std::runtime_error("EVOLVE spatial index differs from the extent scan");
+        ++out.evolve;
+    }
+    const physis::FieldSpatialIndex fields(world);
+    const auto* state=world.resourceConst<physis::State>();
+    const auto tick=state?state->tick:0;
+    const lib::nereid::WaterQueryIndex water(world);
+    for(const auto& [x,z]:probes){
+        for(int y:{-2,0,9,30}){
+            const Vec3 at{Fixed::fromRatio(x,100),Fixed::fromInt(y),Fixed::fromRatio(z,100)};
+            const auto si=fields.stormsAt(at);
+            const auto sr=physis::stormsAt(world,at,tick);
+            if(!(fields.windAt(at)==physis::windAt(world,at))||!(fields.gravityAt(at)==physis::gravityAt(world,at))||
+               !(si.wind==sr.wind)||!(si.precipitationBoost==sr.precipitationBoost)||!(si.pressureOffset==sr.pressureOffset))
+                throw std::runtime_error("PHYSIS field index differs from the unindexed fields");
+            ++out.physis;
+            const auto wi=water.sample(at),wr=lib::nereid::sampleWater(world,at);
+            if(wi.found!=wr.found||wi.body!=wr.body||!(wi.surfaceY==wr.surfaceY)||!(wi.bottomY==wr.bottomY)||
+               !(wi.depth==wr.depth)||!(wi.flow==wr.flow)||wi.submerged!=wr.submerged||wi.priority!=wr.priority)
+                throw std::runtime_error("NEREID water index differs from sampleWater");
+            ++out.nereid;
+        }
+    }
+    ++out.checkpoints;
+}
 int main(int argc,char** argv){
     try{
-        if(argc<2){std::cerr<<"Usage: aiverse_evolve_forest_demo MAP_JSON [ticks] [--replay] [--load FILE] [--save FILE] [--svg FILE]\n";return 2;}
+        if(argc<2){std::cerr<<"Usage: aiverse_evolve_forest_demo MAP_JSON [ticks] [--replay] [--acceptance] [--load FILE] [--save FILE] [--svg FILE]\n";return 2;}
         std::ifstream file(argv[1]);if(!file)throw std::runtime_error("Cannot open demo map");
         std::ostringstream data;data<<file.rdbuf();
         auto map=Json::parse(data.str());
-        Simulation sim(SimConfig{12,20,0,true},std::make_unique<ForestDemo>());
+        bool acceptance=false;
+        for(int i=3;i<argc;++i)if(std::string(argv[i])=="--acceptance")acceptance=true;
+        Simulation sim(SimConfig{12,20,0,true},std::make_unique<ForestDemo>(acceptance));
         sim.setup(Json::object(),map);
         const auto ticks=argc>2?std::stoul(argv[2]):1024ul;
         bool replay=false;
+        SpatiumParity parity;
         std::string loadPath,savePath,svgPath;
         for(int i=3;i<argc;++i){
             const std::string arg=argv[i];
             if(arg=="--replay")replay=true;
+            else if(arg=="--acceptance"){}
             else if((arg=="--load"||arg=="--save"||arg=="--svg")&&i+1<argc){
                 (arg=="--load"?loadPath:arg=="--save"?savePath:svgPath)=argv[++i];
             }else throw std::invalid_argument("Unknown or incomplete demo option: "+arg);
@@ -142,7 +217,10 @@ int main(int argc,char** argv){
         SimSnapshot checkpoint;
         if(replay)sim.saveState(checkpoint);
         if(ticks>1000000)throw std::invalid_argument("Tick budget exceeded");
-        for(unsigned long i=0;i<ticks;++i)sim.step();
+        for(unsigned long i=0;i<ticks;++i){
+            sim.step();
+            if(acceptance&&(i%128==0||i+1==ticks))checkSpatiumParity(sim.world(),parity);
+        }
         if(replay){
             const auto expected=sim.checksum();
             sim.loadState(checkpoint);
@@ -154,6 +232,8 @@ int main(int argc,char** argv){
         sim.world().eachExistingConst<evolve::Region>([](Entity e,const evolve::Region& r){
             std::cout<<e.packed()<<" fertility="<<r.fertility<<" pollution="<<r.pollution<<"\n";
         });
+        if(acceptance)std::cout<<"spatium parity: evolve "<<parity.evolve<<" probes, physis "<<parity.physis
+                               <<" probes, nereid "<<parity.nereid<<" probes, "<<parity.checkpoints<<" checkpoints\n";
         std::cout<<"tick="<<sim.tick()<<" checksum="<<sim.checksum()<<"\n";
         if(const auto* authority=sim.world().resourceConst<terraweave::TerraWeaveAuthorityResource>()){
             std::cout<<"rooted="<<authority->rooted.size()<<" revision="<<authority->stateRevision<<"\n";
