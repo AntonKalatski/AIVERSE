@@ -801,6 +801,10 @@
    "area": "engine/render",
    "summary": ""
   },
+  "AIVERSE_MOTION_PROVIDER_HOME": {
+   "area": "apps/editor",
+   "summary": "folder of installed Motion Director motion providers (default: user app data)"
+  },
   "AIVERSE_MULTI_DRAW_INDIRECT": {
    "area": "engine/render",
    "summary": ""

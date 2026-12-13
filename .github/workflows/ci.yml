@@ -236,6 +236,17 @@ jobs:
         with:
           # On the own Mac keep the ignored build/ tree between runs so Xcode builds incrementally.
           clean: ${{ env.AIVERSE_OWN_MAC != 'true' }}
+      # A kept checkout keeps files written before .gitattributes pinned them to LF (or by a git with
+      # core.autocrlf): plugin digests then fail (studio_plugin_manager "files have CRLF line endings").
+      - name: Re-checkout LF files that are CRLF in the kept tree (own Mac)
+        if: env.AIVERSE_OWN_MAC == 'true'
+        run: |
+          git ls-files -z --eol | tr '\0' '\n' | awk '$1=="i/lf" && $2=="w/crlf" && !/eol=crlf/' | cut -f2 > "$RUNNER_TEMP/crlf.txt"
+          echo "CRLF working files with LF in the index: $(wc -l < "$RUNNER_TEMP/crlf.txt")"
+          if [ -s "$RUNNER_TEMP/crlf.txt" ]; then
+            tr '\n' '\0' < "$RUNNER_TEMP/crlf.txt" | xargs -0 rm -f --
+            tr '\n' '\0' < "$RUNNER_TEMP/crlf.txt" | xargs -0 git -c core.autocrlf=false checkout --
+          fi
       - name: Template packages (sample games from the package catalog)
         shell: bash
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
