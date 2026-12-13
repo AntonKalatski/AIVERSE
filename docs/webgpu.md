@@ -234,8 +234,12 @@ the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Ch
   first fixed-point substep (also with the GPU watchdog off), so it needs a real GPU. Native
   `aiverse_compute_gpu_vulkan` on lavapipe: all families pass. Web build (game + test page) with
   `-DCMAKE_COMPILE_WARNING_AS_ERROR=ON` clean; CTest `webgpu_glsl_prepare` and `webgpu_wgsl_pack` pass.
-- **Open:** Chrome on a real GPU (Mac) for the two precision misses and LIQUA; asynchronous twins in the game
-  build (W6).
+- **Chrome on a real GPU** (Chrome 158, Mac M3 Ultra, WebGPU on Metal, same files): 18 of 19 pass, modeling SDF
+  and LIQUA included, no device loss. Only audio notes misses: synthetic/chunked max error 2.45e-3 against 2e-3
+  (PSNR 93.6 dB passes; the other 23 stems pass). The kernel already range-reduces phases; the likely cause is
+  the browser compiling WGSL with fast math. Native Metal/Vulkan twins pass the same bound.
+- **Open:** audio notes precision under browser fast math (W6 with the game-runtime twins); asynchronous twins
+  in the game build (W6).
 
 ## Stages
 
