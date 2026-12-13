@@ -30,13 +30,15 @@ vec3 gRot(vec3 r,vec3 v){
     vec3 b=vec3(cy*a.x+sy*a.z,a.y,cy*a.z-sy*a.x);
     return vec3(cz*b.x-sz*b.y,sz*b.x+cz*b.y,b.z);
 }
-vec3 gBox(vec4 e0,vec4 e1,vec4 e2,vec4 e3,uint idx,uvec4 t){
+vec3 gBoxLocal(vec4 e0,vec4 e1,vec4 e2,vec4 e3,uint idx,uvec4 t){
     uint w=idx<8u?t.x:(idx<16u?t.y:t.z);
     uint b=(w>>((idx%8u)*3u))&7u;
     float x=(b&1u)!=0u?1.0:-1.0;float y=(b&2u)!=0u?1.0:-1.0;float z=(b&4u)!=0u?1.0:-1.0;
     if(y>0.0){x=x*e2.y+e2.w;z=z*e2.z+e3.x;}
-    vec3 l=vec3(x*e0.w*0.5,y*e1.x*0.5,z*e1.y*0.5);
-    vec3 q=gRot(vec3(e1.z,e1.w,e2.x),l);
+    return vec3(x*e0.w*0.5,y*e1.x*0.5,z*e1.y*0.5);
+}
+vec3 gBox(vec4 e0,vec4 e1,vec4 e2,vec4 e3,uint idx,uvec4 t){
+    vec3 q=gRot(vec3(e1.z,e1.w,e2.x),gBoxLocal(e0,e1,e2,e3,idx,t));
     return vec3(e0.x+q.x,e0.y+q.y,e0.z+q.z);
 }
 vec3 gFrameU(vec3 a){vec3 h=abs(a.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);return gUnit(gCross(h,a));}
@@ -53,7 +55,14 @@ inline constexpr char kBody[] = R"S(
         vec3 q0=gBox(e0,e1,e2,e3,f*4u,p.table);vec3 q1=gBox(e0,e1,e2,e3,f*4u+1u,p.table);
         vec3 q2=gBox(e0,e1,e2,e3,f*4u+2u,p.table);vec3 q3=gBox(e0,e1,e2,e3,f*4u+3u,p.table);
         P=c==0u?q0:(c==1u?q1:(c==2u?q2:q3));
-        N=gUnit(gCross(vec3(q2.x-q0.x,q2.y-q0.y,q2.z-q0.z),vec3(q3.x-q1.x,q3.y-q1.y,q3.z-q1.z)));
+        vec3 l0=gBoxLocal(e0,e1,e2,e3,f*4u,p.table);vec3 l1=gBoxLocal(e0,e1,e2,e3,f*4u+1u,p.table);
+        vec3 l2=gBoxLocal(e0,e1,e2,e3,f*4u+2u,p.table);vec3 l3=gBoxLocal(e0,e1,e2,e3,f*4u+3u,p.table);
+        vec3 fn=gCross(vec3(l2.x-l0.x,l2.y-l0.y,l2.z-l0.z),vec3(l3.x-l1.x,l3.y-l1.y,l3.z-l1.z));
+        if(!(fn.x*fn.x+fn.y*fn.y+fn.z*fn.z>1e-20)){
+            float sg=(f&1u)!=0u?-1.0:1.0;
+            fn=f<2u?vec3(sg,0.0,0.0):(f<4u?vec3(0.0,sg,0.0):vec3(0.0,0.0,sg));
+        }
+        N=gUnit(gRot(vec3(e1.z,e1.w,e2.x),fn));
         u=(c==1u||c==2u)?1.0:0.0;v=c>=2u?1.0:0.0;
     }else if(p.info.y==1u){
         uint sides=p.info.z;

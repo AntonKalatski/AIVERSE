@@ -57,11 +57,14 @@ inline render::float3 rotateXyz(render::float3 r, render::float3 v) {
     const render::float3 b{cy * a.x + sy * a.z, a.y, cy * a.z - sy * a.x};
     return {cz * b.x - sz * b.y, sz * b.x + cz * b.y, b.z};
 }
-inline render::float3 boxCorner(const GenBox& e, int c) {
+// Box corner c before rotation and translation (taper and shift applied to the top face).
+inline render::float3 boxLocalCorner(const GenBox& e, int c) {
     float x = kCorner[c][0], y = kCorner[c][1], z = kCorner[c][2];
     if (y > 0) { x = x * e[9] + e[11]; z = z * e[10] + e[12]; }
-    const render::float3 local{x * e[3] * 0.5f, y * e[4] * 0.5f, z * e[5] * 0.5f};
-    const render::float3 w = rotateXyz({e[6], e[7], e[8]}, local);
+    return {x * e[3] * 0.5f, y * e[4] * 0.5f, z * e[5] * 0.5f};
+}
+inline render::float3 boxCorner(const GenBox& e, int c) {
+    const render::float3 w = rotateXyz({e[6], e[7], e[8]}, boxLocalCorner(e, c));
     return {e[0] + w.x, e[1] + w.y, e[2] + w.z};
 }
 inline render::float3 unit(render::float3 v) {
@@ -82,7 +85,15 @@ inline GenVertex genBoxVertex(const GenBox& e, uint32_t k) {
     const int f = int(k / 4), c = int(k % 4);
     const auto c0 = boxCorner(e, f * 4), c1 = boxCorner(e, f * 4 + 1), c2 = boxCorner(e, f * 4 + 2), c3 = boxCorner(e, f * 4 + 3);
     const auto p = c == 0 ? c0 : c == 1 ? c1 : c == 2 ? c2 : c3;
-    return {p, unit(render::cross(c2 - c0, c3 - c1)), {kQuadUv[c][0], kQuadUv[c][1]}};
+    // Normal from the local (unrotated, untranslated) corners, so a face collapsed by a zero taper is exactly
+    // degenerate on every device and takes its nominal face axis instead of rounding noise; then rotated.
+    const auto l0 = boxLocalCorner(e, f * 4), l1 = boxLocalCorner(e, f * 4 + 1), l2 = boxLocalCorner(e, f * 4 + 2), l3 = boxLocalCorner(e, f * 4 + 3);
+    render::float3 n = render::cross(l2 - l0, l3 - l1);
+    if (!(n.x * n.x + n.y * n.y + n.z * n.z > 1e-20f)) {
+        const float sgn = (f & 1) ? -1.f : 1.f;
+        n = f < 2 ? render::float3{sgn, 0, 0} : f < 4 ? render::float3{0, sgn, 0} : render::float3{0, 0, sgn};
+    }
+    return {p, unit(rotateXyz({e[6], e[7], e[8]}, n)), {kQuadUv[c][0], kQuadUv[c][1]}};
 }
 // Vertex k (0..2 (sides + 1) - 1) of a tube: ring k / (sides + 1) (0 at a, 1 at b), column k % (sides + 1).
 inline GenVertex genTubeVertex(const GenTube& e, uint32_t k, uint32_t sides) {

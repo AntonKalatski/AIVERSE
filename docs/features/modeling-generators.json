@@ -112,7 +112,7 @@
     },
     "performance": {
       "status": "pass",
-      "note": "GPU twin GpuGenerators.h matches CPU references on lavapipe and llvmpipe: position <=1.9e-6, normal/uv <=9.1e-5. Metal not run.",
+      "note": "GPU twin GpuGenerators.h matches CPU references on lavapipe and llvmpipe: position <=1.9e-6, normal/uv <=1.8e-7 (box normals from local corners since the Metal fix). Metal: first gate failed on a zero-taper face, fixed.",
       "evidence": [
         "tests/render/compute_gpu_modeling_fixture.h",
         "docs/evidence/modeling-generators-0c25399c.json"

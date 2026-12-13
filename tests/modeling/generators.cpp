@@ -38,6 +38,16 @@ static float num(const Json &j) { return float(j.toDouble()); }
 
 int main(int argc, char **argv) {
     try {
+        // ---- a face collapsed by a zero taper keeps its nominal axis (rotated), not rounding noise (Metal regression)
+        {
+            const GenBox ridge{12.5f, 7.f, -18.f, 3.f, 2.f, 4.f, .7f, -1.3f, 2.1f, 0.f, .6f, 0.f, 0.f};
+            const auto up = aiverse::modeling::gen_detail::rotateXyz({.7f, -1.3f, 2.1f}, {0, 1, 0});
+            for (uint32_t k = 8; k < 12; ++k) {
+                const auto n = genBoxVertex(ridge, k).n;
+                check(std::abs(n.x - up.x) < 1e-5f && std::abs(n.y - up.y) < 1e-5f && std::abs(n.z - up.z) < 1e-5f,
+                      "degenerate top face normal is the rotated +Y axis");
+            }
+        }
         // ---- element geometry
         {
             auto m = geometry(Json::parse(R"({"kind":"boxes","boxes":[[0,0,0, 2,1,0.5],[3,1,0, 1,1,1, 0.3,0.7,-0.2, 1,1]]})"));

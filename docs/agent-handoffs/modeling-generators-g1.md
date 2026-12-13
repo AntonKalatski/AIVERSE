@@ -23,7 +23,7 @@ Feature manifest: `docs/features/modeling-generators.json`.
   `modeling|model_inspector|surface_proxy|compute_twin_catalog|compute_gpu_vulkan|compute_gpu_gles` 21/21 passed,
   including `modeling_generators` (874 checks), `modeling_authoring` (650 checks), `modeling_curves`.
 - GPU twin on lavapipe (Vulkan) and llvmpipe (GLES, `EGL_PLATFORM=surfaceless`): position error ≤1.9e-6,
-  normal/uv ≤9.1e-5 for 400 boxes, 600 tubes (3/7/16 sides), 500 cards.
+  normal/uv ≤9.1e-5 (≤1.8e-7 after the Metal fix below) for 400 boxes, 600 tubes (3/7/16 sides), 500 cards.
 - Studio web: `npx tsc --noEmit` clean.
 - Devlog frames `docs/devlog/media/2026-12-12-modeling-generators/*.png`: engine CPU model renderer
   (`aiverse_modelview --headless-capture cpu`) on generated GLBs.
@@ -42,3 +42,13 @@ Not run: Metal, Mac quick gate, Windows, Android, Studio host, full test suite, 
 Mac quick gate (Metal twin) via the coordinator, then squash into `main` on the user's decision; at landing flip
 `modeling-generators` to `done` in `docs/devlog/systems.json`, set the devlog entry `commit`, run
 `python3 tools/site/build.py feed` and check the `Site` workflow.
+
+## Metal fix (2026-12-13)
+
+Mac gate on main e359615c failed `compute_gpu_metal`: "GPU generator boxes vertex 104 ... normal/uv error 1.05".
+Element 4 of the fixture has taperX = 0, so its top face collapses to a line; the face normal was the cross product
+of two parallel world-space diagonals, i.e. normalized rounding noise that differs per device. Fix in `Generators.h`
+and `GpuGenerators.h` (same formula): the normal is taken from the local (unrotated, untranslated) corners, where such
+a face is exactly degenerate, falls back to the face's nominal axis, and is then rotated. Box normal error on
+lavapipe/llvmpipe dropped from 9.1e-5 to 1.8e-7. Regression check in `tests/modeling/generators.cpp` (878 checks).
+Linux: modeling|compute_twin_catalog|compute_gpu_vulkan|compute_gpu_gles 22/22 passed. Metal rerun pending (Mac gate).
