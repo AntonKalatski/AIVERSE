@@ -159,3 +159,21 @@ model will register as another provider (`MotionProvider`, `MotionProviderRegist
   `motion_retarget` to other rigs.
 - Rules: presentation only, float, no genre code; reuse existing IK/retarget/clip code; area rules in
   `docs/agents/motionweave.md` (section "Motion Director").
+
+## Video mocap: animation from ordinary video (4.2.0 preview, flag `AIVERSE_VIDEO_MOCAP`)
+
+Turn a video or a keypoint file into a skeleton clip on any humanoid authoring model, with face channels when present.
+
+- Headers: `engine/animation/capture/` (`LandmarkJson.h` import, `TrackCleanup.h`, `Lifting.h`, `FootContacts.h`,
+  `PoseSolver.h`, `FaceCapture.h`, `FingerSolver.h`, `PoseEstimator.h`, `NeuralPoseEstimator.h`, `CaptureVideo.h`;
+  GPU twins `GpuCapture.h`, `GpuPoseImage.h`).
+- Operations (registered only in builds with `-DAIVERSE_VIDEO_MOCAP=ON`): `mocap_estimators`, `mocap_list`,
+  `mocap_import`, `mocap_estimate`, `mocap_get`, `mocap_process`, `mocap_solve`.
+- Workflow: get keypoints, either `mocap_estimate` (project video, `estimator: "neural"`, `options.model` = the
+  project's own ONNX pose model, `options.preset` e.g. `rtmpose-coco17`) or an external file through `mocap_import`
+  (MediaPipe via `tools/mocap/mediapipe_landmarks.py`, OpenPose, raw sets) → `mocap_get` to check coverage →
+  `mocap_process` (read the `clean`, `lift`, `feet` reports: slide, penetration, contact segments) →
+  `mocap_solve dryRun` (read `missingRoles`) → `mocap_solve` with `expectedModelRevision` (optionally `sequence` to
+  add it to a Motion Director sequence as a reference clip).
+- Rules: never invent missing joints or roles, report them; models must be the project's own files (nothing is
+  downloaded); presentation only, float; area rules in `docs/agents/motionweave.md` (section "Video mocap (MIMIC)").

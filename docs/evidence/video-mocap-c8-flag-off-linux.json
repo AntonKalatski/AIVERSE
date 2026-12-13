@@ -1,0 +1,11 @@
+{
+  "sha": "c895a1153c431f3962369d6222bfb4b4584a9a9d",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 -B tests/animation/video_mocap_flag_off.py \"$BUILD_ROOT\"/aiversemcp . && python3 -B tests/animation/motion_director_flag_off.py \"$BUILD_ROOT\"/aiversemcp ."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c8-flag-off-linux.log.txt",
+  "sha256": "94f2d62b5451b191baac048cef0533c6917dbe2a3af2c434acd7c02f8769baba"
+}
