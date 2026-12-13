@@ -6,7 +6,9 @@
 #include <RmlUi/Debugger.h>
 #include <RmlUi/Lua.h>
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <map>
 #include <chrono>
 #include <cstdlib>
@@ -15,8 +17,11 @@
 #include "UiInternal.h"
 #include "UiKeyboard.h"
 #include "UiLinear.h"
+#include "UiTouchScroll.h"
+#include "engine/platform/EnhancedInputAdapter.h"
 
 namespace aiverse::ui {
+namespace inputflow = ::aiverse::lib::gameplay::inputflow;
 
 namespace {
 
@@ -142,6 +147,58 @@ int toRmlMods(uint8_t m) {
 
 } // namespace
 
+namespace {
+constexpr const char* kTouchScrollContext = "UI.TouchScroll";
+constexpr const char* kTouchContact = "UiScrollContact";
+constexpr const char* kTouchPan = "UiScrollPan";
+
+// Primary finger down and its motion in logical px. Non-consuming: nothing else reads this private flow, but
+// the bindings stay plain so a profile can rebind them like any other context.
+void initTouchScroll(inputflow::InputFlow& flow) {
+    using namespace inputflow;
+    flow.defineAction({kTouchContact, ValueType::Boolean});
+    flow.defineAction({kTouchPan, ValueType::Axis2D});
+    MappingContext c{kTouchScrollContext};
+    c.bind(kTouchContact, {Device::Touch, 0, 0}, {}, {}, false); c.mappings.back().id = 1;
+    c.bind(kTouchPan, {Device::Touch, 1, 0}, {}, {}, false); c.mappings.back().id = 2;
+    c.bind(kTouchPan, {Device::Touch, 2, 0}, {Modifier::swapXY()}, {}, false); c.mappings.back().id = 3;
+    flow.registerContext(std::move(c));
+    flow.activateContext(kTouchScrollContext);
+}
+
+bool canScroll(Rml::Element* e, bool vertical) {
+    const auto& cv = e->GetComputedValues();
+    const Rml::Style::Overflow o = vertical ? cv.overflow_y() : cv.overflow_x();
+    if (o != Rml::Style::Overflow::Auto && o != Rml::Style::Overflow::Scroll) return false;
+    return vertical ? e->GetScrollHeight() > e->GetClientHeight() + 0.5f : e->GetScrollWidth() > e->GetClientWidth() + 0.5f;
+}
+
+Rml::Element* scrollContainer(Rml::Element* e, bool vertical) {
+    for (; e; e = e->GetParentNode())
+        if (canScroll(e, vertical)) return e;
+    return nullptr;
+}
+
+// Widgets that follow the finger themselves: scrollbars, sliders, text fields and anything with `drag`.
+bool ownsDrag(Rml::Element* e) {
+    for (; e; e = e->GetParentNode()) {
+        const Rml::String& tag = e->GetTagName();
+        if (tag == "scrollbarvertical" || tag == "scrollbarhorizontal" || tag == "textarea" || tag == "select") return true;
+        if (tag == "input") {
+            const Rml::String type = e->GetAttribute<Rml::String>("type", "text");
+            if (type != "button" && type != "submit" && type != "checkbox" && type != "radio") return true;
+        }
+        if (e->GetComputedValues().drag() != Rml::Style::Drag::None) return true;
+    }
+    return false;
+}
+
+bool within(Rml::Element* e, Rml::Element* ancestor) {
+    for (; e; e = e->GetParentNode()) if (e == ancestor) return true;
+    return false;
+}
+} // namespace
+
 struct UiLayer::Impl {
     ScreenReader reader;   // VOCE S5: reads focus, hover and live regions when enabled
     UiSystem system;
@@ -159,6 +216,16 @@ struct UiLayer::Impl {
     int width = 0, height = 0;
     float density = 1;
     int64_t primaryTouch = -1;
+    // Touch scrolling of overflow boxes. The finger reaches it through InputFlow (context "UI.TouchScroll",
+    // owned by this layer): the adapter normalises the primary touch, the actions give contact and motion.
+    inputflow::InputFlow scrollFlow;
+    platform::InputFlowAdapter scrollInput{scrollFlow};
+    TouchScroll touchScroll;
+    Rml::ObserverPtr<Rml::Element> scrollFrom;    // element under the finger when it went down (null: a widget owns the drag)
+    Rml::ObserverPtr<Rml::Element> scrollTarget;  // box being panned or flung
+    float scrollX = 0, scrollY = 0;               // its unrounded offset (RmlUi rounds every SetScrollTop to whole px)
+    double inputClock = 0, frameClock = -1;
+    bool touchCaught = false;                     // this touch only stopped a fling: it is not a tap
     bool debugger = false;
     bool rtl = false;   // right-to-left UI language (class "rtl" on documents)
     Rml::Element* textField = nullptr; // field the on-screen keyboard was opened for
@@ -196,6 +263,7 @@ bool UiLayer::init(gfx::Device& dev, const char* gameFont, FileReader reader) {
     m.system.keyboard = &m.keyboard;
     setOnScreenKeyboard(OnScreenKeyboard::Auto);
     m.keyboard.init(*m.context); // its document is created last: drawn above the game's documents
+    initTouchScroll(m.scrollFlow);
     return true;
 }
 
@@ -381,10 +449,27 @@ bool UiLayer::processEvent(const platform::Event& e) {
     case EventType::MouseUp:
         c.ProcessMouseMove(x, y, mods);
         return !c.ProcessMouseButtonUp(e.button, mods);
-    case EventType::MouseWheel: return !c.ProcessMouseWheel(Rml::Vector2f(-e.wheelX, -e.wheelY), mods);
-    case EventType::TouchBegin:
+    case EventType::MouseWheel:
+        m.touchScroll.stop();
+        return !c.ProcessMouseWheel(Rml::Vector2f(-e.wheelX, -e.wheelY), mods);
+    case EventType::TouchBegin: {
         if (m.primaryTouch != -1) return false;
+        const double now = m.system.GetElapsedTime();
         c.ProcessMouseMove(x, y, 0);
+        Rml::Element* hover = c.GetHoverElement();
+        // A finger on a box that is still gliding catches it, as on iOS / Android: no tap on what's under it.
+        if (m.touchScroll.flinging() && m.scrollTarget && within(hover, m.scrollTarget.get())) {
+            m.touchCaught = m.touchScroll.begin(now);
+            if (m.touchCaught) {
+                c.ProcessMouseLeave();
+                m.primaryTouch = e.touchId;
+                m.scrollFrom = hover ? hover->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>{};
+                m.scrollInput.onEvent(e); m.scrollFlow.update(0); m.inputClock = now;
+                return true;
+            }
+        }
+        m.touchScroll.cancel();
+        m.touchCaught = false;
         if (c.ProcessMouseButtonDown(0, 0)) { // not on the UI: the game owns it
             c.ProcessMouseLeave();
             // a tap outside a text field closes the on-screen keyboard, as in native apps
@@ -392,18 +477,64 @@ bool UiLayer::processEvent(const platform::Event& e) {
             return false;
         }
         m.primaryTouch = e.touchId;
+        m.scrollFrom = hover && !ownsDrag(hover) ? hover->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>{};
+        m.scrollTarget.reset();
+        m.touchScroll.begin(now);
+        m.scrollInput.onEvent(e); m.scrollFlow.update(0); m.inputClock = now;
         return true;
-    case EventType::TouchMove:
+    }
+    case EventType::TouchMove: case EventType::TouchEnd: case EventType::TouchCancel: {
         if (e.touchId != m.primaryTouch) return false;
-        c.ProcessMouseMove(x, y, 0);
-        return true;
-    case EventType::TouchEnd: case EventType::TouchCancel:
-        if (e.touchId != m.primaryTouch) return false;
+        const double now = m.system.GetElapsedTime();
+        m.scrollInput.onEvent(e);
+        m.scrollFlow.update(float(std::max(0.0, now - m.inputClock)));
+        m.inputClock = now;
+        const inputflow::ActionState* pan = m.scrollFlow.state(kTouchPan);
+        const float dx = pan ? pan->value.x : 0, dy = pan ? pan->value.y : 0;
+        const bool released = e.type != EventType::TouchMove;
+        auto applyScroll = [&](TouchScroll::Vec d) { return moveTouchScroll(d.x, d.y); };
+        bool pressLive = !m.touchCaught && !m.touchScroll.panning();
+        if (m.touchScroll.phase() == TouchScroll::Phase::Pending || m.touchScroll.panning()) {
+            const bool wasPanning = m.touchScroll.panning();
+            const TouchScroll::Vec d = m.touchScroll.move(dx, dy, now);
+            if (!wasPanning && m.touchScroll.panning()) {
+                // The finger crossed the slop: pan the nearest box that scrolls along the finger's main axis.
+                const TouchScroll::Vec total = m.touchScroll.total();
+                const bool vertical = std::abs(total.y) >= std::abs(total.x);
+                Rml::Element* from = m.scrollFrom.get();
+                Rml::Element* t = from ? scrollContainer(from, vertical) : nullptr;
+                if (!t && from) t = scrollContainer(from, !vertical);
+                if (t) {
+                    m.scrollTarget = t->GetObserverPtr();
+                    m.scrollX = t->GetScrollLeft(); m.scrollY = t->GetScrollTop();
+                    if (pressLive) { c.ProcessMouseLeave(); c.ProcessMouseButtonUp(0, 0); } // cancel the press: no click
+                    pressLive = false;
+                    applyScroll(d);
+                } else {
+                    m.touchScroll.cancel(); // nothing to scroll here: the widget keeps the gesture
+                }
+            } else if (wasPanning) {
+                applyScroll(d);
+            }
+        }
+        if (!released) {
+            if (pressLive) c.ProcessMouseMove(x, y, 0);
+            return true;
+        }
         m.primaryTouch = -1;
-        c.ProcessMouseMove(x, y, 0);
-        c.ProcessMouseButtonUp(0, 0);
+        if (m.touchScroll.panning()) {
+            if (e.type == EventType::TouchEnd) m.touchScroll.end(now); else m.touchScroll.cancel();
+        } else if (m.touchScroll.phase() != TouchScroll::Phase::Flinging) {
+            m.touchScroll.cancel();
+        }
+        if (pressLive) {
+            c.ProcessMouseMove(x, y, 0);
+            c.ProcessMouseButtonUp(0, 0);
+        }
         c.ProcessMouseLeave(); // no hover state on touch screens
+        m.touchCaught = false;
         return true;
+    }
     case EventType::KeyDown: {
         if (e.key == platform::Key::Unknown) return false;
         bool notConsumed = c.ProcessKeyDown(toRmlKey(e.key), mods);
@@ -415,7 +546,11 @@ bool UiLayer::processEvent(const platform::Event& e) {
     case EventType::Char:
         if (e.codepoint < 32 || e.codepoint == 127) return textInputFocused();
         return !c.ProcessTextInput(Rml::Character(e.codepoint)) || textInputFocused();
-    case EventType::FocusLost: c.ProcessMouseLeave(); return false;
+    case EventType::FocusLost:
+        m.scrollInput.focusLost(); m.scrollFlow.update(0);
+        m.touchScroll.cancel(); m.primaryTouch = -1; m.touchCaught = false;
+        c.ProcessMouseLeave();
+        return false;
     default: return false;
     }
 }
@@ -434,11 +569,45 @@ void UiLayer::update() {
     if (c.GetDimensions() != dims) c.SetDimensions(dims);
     if (c.GetDensityIndependentPixelRatio() != density) c.SetDensityIndependentPixelRatio(density);
     impl_->keyboard.update();
+    stepTouchScroll();
     for (int i = 0; i < c.GetNumDocuments(); ++i)   // right-to-left languages: class "rtl" on every <body>
         if (Rml::ElementDocument* d = c.GetDocument(i); d && d->IsClassSet("rtl") != impl_->rtl) d->SetClass("rtl", impl_->rtl);
     c.Update();
     syncTextInput(); // focus changed by a script or a closed document
     impl_->reader.update(&c);
+}
+
+// Moves the panned box by a finger motion (logical px; content goes the other way). False at its edge.
+bool UiLayer::moveTouchScroll(float dx, float dy) {
+    Impl& m = *impl_;
+    Rml::Element* t = m.scrollTarget.get();
+    if (!t) return false;
+    const float s = platform::dpiScale();
+    const float maxX = std::max(0.f, t->GetScrollWidth() - t->GetClientWidth());
+    const float maxY = std::max(0.f, t->GetScrollHeight() - t->GetClientHeight());
+    const float nx = std::clamp(m.scrollX - dx * s, 0.f, maxX), ny = std::clamp(m.scrollY - dy * s, 0.f, maxY);
+    const bool moved = std::abs(nx - m.scrollX) > 0.01f || std::abs(ny - m.scrollY) > 0.01f;
+    m.scrollX = nx; m.scrollY = ny;
+    t->SetScrollLeft(nx); t->SetScrollTop(ny);
+    return moved;
+}
+
+// Fling: the box keeps gliding after the finger lifts and slows down; it stops at its edge.
+void UiLayer::stepTouchScroll() {
+    Impl& m = *impl_;
+    const double now = m.system.GetElapsedTime();
+    const float dt = m.frameClock < 0 ? 0.f : float(std::min(0.1, now - m.frameClock));
+    m.frameClock = now;
+    if (!m.touchScroll.flinging()) return;
+    Rml::Element* t = m.scrollTarget.get();
+    if (!t) { m.touchScroll.stop(); return; }
+    const TouchScroll::Vec d = m.touchScroll.step(dt);
+    const bool moved = moveTouchScroll(d.x, d.y);
+    if (!moved && dt > 0) m.touchScroll.stop(); // reached the edge
+}
+
+bool UiLayer::touchScrolling() const {
+    return impl_ && (impl_->touchScroll.panning() || impl_->touchScroll.flinging());
 }
 
 ScreenReader& UiLayer::screenReader() { return impl_->reader; }

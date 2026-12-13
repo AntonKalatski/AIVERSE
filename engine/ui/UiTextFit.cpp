@@ -84,7 +84,13 @@ std::vector<UiLayer::TextOverflow> collectTextOverflows(Rml::Context& context) {
         const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Border);
         const Rml::Vector2f end{pos.x + size.x + o.overflowX, pos.y + size.y + o.overflowY};
         if (size.x > 0 && size.y > 0) {
-            if (pos.x < -1 || pos.y < -1 || end.x > screen.x + 1 || end.y > screen.y + 1) o.clipped = true;
+            // inside a scroll box the player scrolls to it (touch or wheel): the screen cuts only the other axis
+            bool scrollX = false, scrollY = false;
+            for (Rml::Element* a = e->GetParentNode(); a; a = a->GetParentNode()) {
+                scrollX = scrollX || scrolls(a->GetComputedValues().overflow_x());
+                scrollY = scrollY || scrolls(a->GetComputedValues().overflow_y());
+            }
+            if ((!scrollX && (pos.x < -1 || end.x > screen.x + 1)) || (!scrollY && (pos.y < -1 || end.y > screen.y + 1))) o.clipped = true;
             for (Rml::Element* a = e->GetParentNode(); a && !o.clipped; a = a->GetParentNode()) {
                 if (!clips(a)) continue;
                 const Rml::Vector2f ap = a->GetAbsoluteOffset(Rml::BoxArea::Padding);

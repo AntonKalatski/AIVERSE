@@ -4349,6 +4349,16 @@
       },
       "roadmap": [
         {
+          "id": "ui-touch-scroll",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Прокрутка пальцем с инерцией в меню и списках",
+          "titleEn": "Finger scrolling with inertia in menus and lists",
+          "text": "Меню, лобби, диалоги и любые прокручиваемые списки игры листаются пальцем и продолжают скользить после взмаха, как в приложениях iOS и Android. Свайп по кнопке её не нажимает, касание останавливает скольжение. Меню, которое не влезает на экран телефона, теперь прокручивается.",
+          "textEn": "Menus, the lobby, dialogs and any scrolling list in a game follow the finger and keep gliding after a flick, as in iOS and Android apps. A swipe over a button does not press it, and a touch stops the glide. A menu taller than the phone screen now scrolls."
+        },
+        {
           "id": "ui-sprites",
           "status": "done",
           "date": "2026-12-13",

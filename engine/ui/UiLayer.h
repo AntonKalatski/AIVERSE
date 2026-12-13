@@ -120,6 +120,10 @@ public:
 
     float dpRatio() const;              // framebuffer pixels per dp
     bool textInputFocused() const;
+    // Touch scrolling (engine/ui/UiTouchScroll.h): a finger dragged past 8 dp over an overflow: auto / scroll box
+    // pans it and cancels the press under the finger; on release the box glides on and slows down. True while a
+    // box is being panned or is gliding.
+    bool touchScrolling() const;
     void toggleDebugger();              // RmlUi visual debugger (F8 in the client)
     // Screen reader (engine/ui/UiScreenReader.h): off by default; the host sets its narrator and settings.
     ScreenReader& screenReader();
@@ -127,6 +131,8 @@ public:
     struct Impl;
 private:
     bool processEvent(const platform::Event& e);
+    bool moveTouchScroll(float dx, float dy);
+    void stepTouchScroll();
     // Opens/closes the on-screen keyboard to follow the focused text field (platform::startTextInput).
     void syncTextInput();
     std::unique_ptr<Impl> impl_;

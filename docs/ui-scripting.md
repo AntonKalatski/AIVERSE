@@ -318,6 +318,10 @@ screen bounds (exact for rectangles under translate / scale; rotated or rounded 
 inverse masks do not clip). Note that absolutely positioned children do not extend a scroll container's scroll area:
 put the scrolled content in flow (`position: relative`). Test: `aiverse_ui_viewport_tests`.
 
+On touch screens such a box scrolls with a finger and keeps gliding after a flick; a swipe over a button does not
+click it. Give the list a height (or `max-height`) and `overflow-y: auto`; no script is needed. Details:
+`docs/enhanced-input.md` § Touch scrolling in game UI.
+
 ## Font effects
 
 The stb TrueType backend honors RmlUi `font-effect`, for example
