@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "id": "xr-room",
+  "owner": "xr",
+  "changed_paths": [
+    "demos/xr-room/README.md",
+    "demos/xr-room/build.sh",
+    "demos/xr-room/check.cjs",
+    "demos/xr-room/index.html",
+    "demos/xr-room/main.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/agents/xr.md",
+    "docs/devlog/entries/2026-12-13-inputflow-xr-room.json",
+    "engine/platform/web/webxr.js",
+    "site/manifest.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage X11: demos/xr-room plays the shared XR pieces (InputFlow xrReference, XrRig, XrGrab, XrTeleport) and wires WebXrHost into a web game (eye targets, views, present).",
+      "evidence": [
+        "demos/xr-room/main.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Demo only composes engine owners; rig, holds and teleports change ECS state through validated commands.",
+      "evidence": [
+        "demos/xr-room/main.cpp",
+        "docs/agents/xr.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Uses public engine/xr and platform APIs only; no new engine API.",
+      "evidence": [
+        "demos/xr-room/main.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/ui/aiverse-xr/SKILL.md (X10a).",
+      "evidence": [
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Sample scene; agents use xr_* ops (X10b).",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Web sample, no Studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No inspector fields.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Demo state is not saved.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Swiftshader headless reaches the scripted frames; no benchmark on a headset.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (WebGL2) checked in headless Chromium without a headset. Real headset and phone browsers not run.",
+      "evidence": [
+        "demos/xr-room/check.cjs"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine runtime built for web with AIVERSE_WEB_XR=ON.",
+      "evidence": [
+        "demos/xr-room/build.sh"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "check.cjs in headless Chromium: replay, held cube, captures.",
+      "evidence": [
+        "demos/xr-room/check.cjs"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "demos/xr-room is the XR sample.",
+      "evidence": [
+        "demos/xr-room/README.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "demos/xr-room/check.cjs PASS; tests/xr/web/test.sh PASS.",
+      "evidence": [
+        "demos/xr-room/check.cjs",
+        "docs/evidence/xr-room-x11-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X11 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "demos/xr-room/README.md, docs/agents/xr.md.",
+      "evidence": [
+        "demos/xr-room/README.md",
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry with three frames and the web demo (site/manifest.json webDemos xr-room).",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-inputflow-xr-room.json",
+        "site/manifest.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-xr",
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-room-x11-linux.json"
+  ]
+}

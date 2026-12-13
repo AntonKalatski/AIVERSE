@@ -187,7 +187,7 @@
         var compatible = gl.makeXRCompatible ? gl.makeXRCompatible() : Promise.resolve();
         return compatible.then(function () {
           var Layer = (typeof XRWebGLLayer !== 'undefined') ? XRWebGLLayer : hooks.XRWebGLLayer;
-          session.updateRenderState({ baseLayer: new Layer(session, gl) });
+          session.updateRenderState({ baseLayer: new Layer(session, gl, { antialias: false, depth: false }) });
           return session.requestReferenceSpace('local-floor').catch(function () { return session.requestReferenceSpace('local'); });
         }).then(function (space) {
           refSpace = space;

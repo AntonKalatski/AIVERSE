@@ -2151,6 +2151,20 @@
         "engine/gfx/gl/GlExternalBlit.h"
       ]
     },
+    "xr-room": {
+      "requires": [
+        "xr-webxr-host",
+        "xr-grab",
+        "xr-teleport"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "demos/xr-room/main.cpp"
+      ]
+    },
     "xr-tools": {
       "requires": [
         "xr-ar-session"

@@ -196,3 +196,18 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   `emcmake` configure with `AIVERSE_WEB_XR=ON`. NOT RUN: a full web game link, a real headset or phone browser.
 - Not yet: game client wiring (render two eye views with `makeXrCameraViews` and call `present`) — X11 sample; the
   native OpenXrStereo host is likewise not wired into a game client yet.
+
+### X11 — XR room sample and web client wiring (2026-12-13)
+- `demos/xr-room/`: room with a table and three cubes, played with InputFlow `xrReference` + `XrInput`, `XrRigDriver`,
+  `XrGrabDriver`, `XrTeleportDriver` (arc + landing marker). In a WebXR session each view is rendered by Renderer3D into
+  an RGBA8 + Depth target (depth filter Nearest) and `webxr::present()` copies the targets into the layer. Without a
+  session a scripted controller replays reach, grip, lift and teleport aim; the canvas shows the simulated head's view.
+- `webxr.js` creates the XRWebGLLayer with `antialias:false, depth:false`: present() is a framebuffer blit and a
+  blit into a multisampled framebuffer is invalid in WebGL2 (the same error made the first desktop blit black).
+- Gotcha: `SpriteBatch::flush` without lighting raised "uniform buffer that is too small" on every draw in WebGL2;
+  the demo does not use it.
+- `WebXrHost` moved to `engine/xr/` (PR #529): the device tier must not include xr headers (check_layers).
+- Checks: `node demos/xr-room/check.cjs` PASS on the `build.sh` output (headless Chromium, swiftshader): replay
+  reaches frames 40/130/170, cube held, captures differ, Enter VR disabled without WebXR. `tests/xr/web/test.sh` PASS.
+  NOT RUN: a real headset, a phone browser (AR), the native OpenXrStereo client wiring.
+- Next: X6b panel drawing, X10c Studio inspectors, X8 native ARCore/ARKit, X2b Android OpenXR + haptics.
