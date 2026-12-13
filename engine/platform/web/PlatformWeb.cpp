@@ -530,8 +530,8 @@ namespace {
 std::string urlGraphicsOverride() {
     char buf[32] = {};
     EM_ASM({
-        var v = '';
-        try { v = new URLSearchParams(location.search).get('gfx') || ''; } catch (e) {}
+        var v = "";
+        try { v = new URLSearchParams(location.search).get('gfx') || ""; } catch (e) {}
         stringToUTF8(v.toLowerCase(), $0, $1);
     }, buf, int(sizeof buf));
     return buf;

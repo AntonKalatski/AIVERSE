@@ -18,9 +18,9 @@
 #include "../Conn.h"
 #include "../MatchTicket.h"
 #include "../Protocol.h"
+#include "../../voice/VoiceRelay.h"   // pure routing logic, also on the web build
 #ifndef __EMSCRIPTEN__
 #include "../SecureUdp.h"
-#include "../../voice/VoiceRelay.h"
 #endif
 
 namespace aiverse { class Json; }
