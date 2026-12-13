@@ -3,7 +3,7 @@
 // cascading limb severing, overkill gibbing and limb capability loss.
 //
 // Follows Archon structure: small, single-responsibility types and passes;
-// zero genre branches; Q47.16 Fixed and integer simulation math only.
+// shared simulation math only (Fixed / integer).
 
 #include "engine/mechanics/CombatActions.h"
 #include "engine/mechanics/Namespace.h"

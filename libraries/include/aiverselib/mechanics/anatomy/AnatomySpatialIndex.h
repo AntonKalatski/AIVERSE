@@ -1,6 +1,6 @@
 #pragma once
 // anatomy-damage: deterministic per-tick SPATIUM broadphase over multi-body
-// anatomy AABBs (Q47.16 Fixed raw coordinates, exact 128-bit rational segment slab test).
+// anatomy AABBs (quantized Q47.16 integer coordinates, exact 128-bit rational slab test).
 // Derived cache only — rebuild at each publication barrier; never serialize across COW rollback.
 
 #include "AnatomyGeometry.h"
@@ -40,7 +40,7 @@ public:
     using Entry = Tree::Entry;
 
     void clear() {
-        bvh_.build(std::span<const Entry>{}, 4u, algorithms::BvhBuildPolicy::Sah);
+        bvh_.build(std::span<const Entry>{}, kLeafMaxEntries, algorithms::BvhBuildPolicy::Sah);
     }
 
     std::size_t size() const noexcept { return bvh_.size(); }
@@ -50,27 +50,21 @@ public:
     static Bounds computeWorldShapeBounds(
         const CombatShape& worldShape,
         const AnatomyOrientedBoxBasis* boxBasis = nullptr) noexcept {
-        constexpr int64_t kPad = 2; // conservative Q16 rounding pad (~0.00003m)
         if (worldShape.kind == ShapeKind::Sphere) {
-            const int64_t r = worldShape.radius.raw + kPad;
-            return {
-                {worldShape.a.x.raw - r, worldShape.a.y.raw - r, worldShape.a.z.raw - r},
-                {worldShape.a.x.raw + r, worldShape.a.y.raw + r, worldShape.a.z.raw + r}
-            };
+            const int64_t r = toQuantizedCoord(worldShape.radius) + kRoundingPad;
+            const Point c = toQuantizedPoint(worldShape.a);
+            return {{c[0] - r, c[1] - r, c[2] - r}, {c[0] + r, c[1] + r, c[2] + r}};
         }
         if (worldShape.kind == ShapeKind::Capsule) {
-            const int64_t r = worldShape.radius.raw + kPad;
+            const int64_t r = toQuantizedCoord(worldShape.radius) + kRoundingPad;
+            const Point a = toQuantizedPoint(worldShape.a);
+            const Point b = toQuantizedPoint(worldShape.b);
             return {
-                {std::min(worldShape.a.x.raw, worldShape.b.x.raw) - r,
-                 std::min(worldShape.a.y.raw, worldShape.b.y.raw) - r,
-                 std::min(worldShape.a.z.raw, worldShape.b.z.raw) - r},
-                {std::max(worldShape.a.x.raw, worldShape.b.x.raw) + r,
-                 std::max(worldShape.a.y.raw, worldShape.b.y.raw) + r,
-                 std::max(worldShape.a.z.raw, worldShape.b.z.raw) + r}
+                {std::min(a[0], b[0]) - r, std::min(a[1], b[1]) - r, std::min(a[2], b[2]) - r},
+                {std::max(a[0], b[0]) + r, std::max(a[1], b[1]) + r, std::max(a[2], b[2]) + r}
             };
         }
 
-        // Box: project half-extents onto world axes using either 3D basis or yaw rotation.
         Vec3 rAxis{1_fx, Fixed{}, Fixed{}};
         Vec3 uAxis{Fixed{}, 1_fx, Fixed{}};
         Vec3 fAxis{Fixed{}, Fixed{}, 1_fx};
@@ -78,28 +72,25 @@ public:
             rAxis = fxNormalize(boxBasis->right);
             uAxis = fxNormalize(boxBasis->up);
             fAxis = fxNormalize(boxBasis->forward);
-        } else if (worldShape.yaw.raw != 0) {
+        } else if (worldShape.yaw != Fixed{}) {
             rAxis = rotateYaw(rAxis, worldShape.yaw);
             fAxis = rotateYaw(fAxis, worldShape.yaw);
         }
 
-        const Fixed ex = fxAbs(rAxis.x) * worldShape.half.x +
-                         fxAbs(uAxis.x) * worldShape.half.y +
-                         fxAbs(fAxis.x) * worldShape.half.z;
-        const Fixed ey = fxAbs(rAxis.y) * worldShape.half.x +
-                         fxAbs(uAxis.y) * worldShape.half.y +
-                         fxAbs(fAxis.y) * worldShape.half.z;
-        const Fixed ez = fxAbs(rAxis.z) * worldShape.half.x +
-                         fxAbs(uAxis.z) * worldShape.half.y +
-                         fxAbs(fAxis.z) * worldShape.half.z;
-        return {
-            {worldShape.a.x.raw - ex.raw - kPad,
-             worldShape.a.y.raw - ey.raw - kPad,
-             worldShape.a.z.raw - ez.raw - kPad},
-            {worldShape.a.x.raw + ex.raw + kPad,
-             worldShape.a.y.raw + ey.raw + kPad,
-             worldShape.a.z.raw + ez.raw + kPad}
-        };
+        const int64_t ex = toQuantizedCoord(
+            fxAbs(rAxis.x) * worldShape.half.x +
+            fxAbs(uAxis.x) * worldShape.half.y +
+            fxAbs(fAxis.x) * worldShape.half.z) + kRoundingPad;
+        const int64_t ey = toQuantizedCoord(
+            fxAbs(rAxis.y) * worldShape.half.x +
+            fxAbs(uAxis.y) * worldShape.half.y +
+            fxAbs(fAxis.y) * worldShape.half.z) + kRoundingPad;
+        const int64_t ez = toQuantizedCoord(
+            fxAbs(rAxis.z) * worldShape.half.x +
+            fxAbs(uAxis.z) * worldShape.half.y +
+            fxAbs(fAxis.z) * worldShape.half.z) + kRoundingPad;
+        const Point c = toQuantizedPoint(worldShape.a);
+        return {{c[0] - ex, c[1] - ey, c[2] - ez}, {c[0] + ex, c[1] + ey, c[2] + ez}};
     }
 
     // Computes merged inclusive world AABB across all alive shaped zones of one body.
@@ -110,13 +101,10 @@ public:
         bool any = false;
         Bounds merged{};
         for (const auto& [zoneId, zoneDef] : entry.profile->zones) {
-            if (!zoneDef.hasLocalShape) {
-                continue;
-            }
+            if (!zoneDef.hasLocalShape) continue;
             const auto stIt = entry.state->zones.find(zoneId);
-            if (stIt == entry.state->zones.end() || !stIt->second.isAlive()) {
-                continue;
-            }
+            if (stIt == entry.state->zones.end() || !stIt->second.isAlive()) continue;
+
             const CombatShape worldShape = toWorld(zoneDef.localShape, entry.pose);
             const AnatomyOrientedBoxBasis* basisPtr = nullptr;
             AnatomyOrientedBoxBasis worldBasis{};
@@ -138,9 +126,7 @@ public:
                 }
             }
         }
-        if (!any) {
-            return false;
-        }
+        if (!any) return false;
         outBounds = merged;
         return true;
     }
@@ -151,23 +137,18 @@ public:
         std::vector<Entry> bvhEntries;
         bvhEntries.reserve(entries.size());
         for (const auto& item : entries) {
-            if (item.bodyId == 0) {
-                return false;
-            }
+            if (item.bodyId == 0) return false;
             Bounds b{};
             if (computeBodyBounds(item, b)) {
                 bvhEntries.push_back({item.bodyId, b});
             }
         }
-        // Reject duplicate body IDs cleanly without throwing.
         std::sort(bvhEntries.begin(), bvhEntries.end(),
                   [](const Entry& a, const Entry& b) { return a.id < b.id; });
         for (std::size_t i = 1; i < bvhEntries.size(); ++i) {
-            if (bvhEntries[i - 1].id == bvhEntries[i].id) {
-                return false;
-            }
+            if (bvhEntries[i - 1].id == bvhEntries[i].id) return false;
         }
-        bvh_.build(bvhEntries, 4u, policy);
+        bvh_.build(bvhEntries, kLeafMaxEntries, policy);
         return true;
     }
 
@@ -188,16 +169,12 @@ public:
     // Queries sorted unique bodyIds overlapping an inclusive world Q47.16 AABB.
     void queryAabb(Vec3 minPt, Vec3 maxPt, std::vector<uint64_t>& outBodyIds) const {
         outBodyIds.clear();
-        if (bvh_.size() == 0) {
-            return;
-        }
+        if (bvh_.size() == 0) return;
+        const Point lo = toQuantizedPoint(minPt);
+        const Point hi = toQuantizedPoint(maxPt);
         const Bounds box{
-            {std::min(minPt.x.raw, maxPt.x.raw),
-             std::min(minPt.y.raw, maxPt.y.raw),
-             std::min(minPt.z.raw, maxPt.z.raw)},
-            {std::max(minPt.x.raw, maxPt.x.raw),
-             std::max(minPt.y.raw, maxPt.y.raw),
-             std::max(minPt.z.raw, maxPt.z.raw)}
+            {std::min(lo[0], hi[0]), std::min(lo[1], hi[1]), std::min(lo[2], hi[2])},
+            {std::max(lo[0], hi[0]), std::max(lo[1], hi[1]), std::max(lo[2], hi[2])}
         };
         bvh_.query(box, outBodyIds);
     }
@@ -207,15 +184,12 @@ public:
                               Fixed radius,
                               std::vector<uint64_t>& outBodyIds) const {
         outBodyIds.clear();
-        if (bvh_.size() == 0 || radius.raw <= 0 || !policyBounded(blastCenter)) {
+        if (bvh_.size() == 0 || radius <= Fixed{} || !policyBounded(blastCenter)) {
             return;
         }
-        const int64_t r = radius.raw;
-        const Bounds box{
-            {blastCenter.x.raw - r, blastCenter.y.raw - r, blastCenter.z.raw - r},
-            {blastCenter.x.raw + r, blastCenter.y.raw + r, blastCenter.z.raw + r}
-        };
-        bvh_.query(box, outBodyIds);
+        const int64_t r = toQuantizedCoord(radius);
+        const Point c = toQuantizedPoint(blastCenter);
+        bvh_.query({{c[0] - r, c[1] - r, c[2] - r}, {c[0] + r, c[1] + r, c[2] + r}}, outBodyIds);
     }
 
     // Queries sorted unique bodyIds intersected by Q47.16 segment [rayOrigin, rayEnd]
@@ -227,9 +201,8 @@ public:
         if (bvh_.size() == 0 || !policyBounded(rayOrigin) || !policyBounded(rayEnd)) {
             return;
         }
-        const Point p0{rayOrigin.x.raw, rayOrigin.y.raw, rayOrigin.z.raw};
-        const Point p1{rayEnd.x.raw, rayEnd.y.raw, rayEnd.z.raw};
-
+        const Point p0 = toQuantizedPoint(rayOrigin);
+        const Point p1 = toQuantizedPoint(rayEnd);
         auto classify = [&](const Bounds& box) noexcept -> algorithms::RegionClass {
             return segmentIntersectsBoundsExact(p0, p1, box)
                 ? algorithms::RegionClass::Partial
@@ -240,6 +213,21 @@ public:
     }
 
 private:
+    static constexpr uint32_t kLeafMaxEntries = 4u;
+    static constexpr int64_t kRoundingPad = 2; // conservative Q16 rounding pad (~0.00003m)
+
+    static constexpr int64_t toQuantizedCoord(Fixed v) noexcept {
+        return static_cast<int64_t>(v.bits());
+    }
+
+    static int64_t toQuantizedCoord(FloatReal v) noexcept {
+        return static_cast<int64_t>(v.toFixed().bits());
+    }
+
+    static Point toQuantizedPoint(Vec3 p) noexcept {
+        return {toQuantizedCoord(p.x), toQuantizedCoord(p.y), toQuantizedCoord(p.z)};
+    }
+
     static bool segmentIntersectsBoundsExact(const Point& p0,
                                              const Point& p1,
                                              const Bounds& box) noexcept {
@@ -247,27 +235,17 @@ private:
         spatial::ExactRatio tMax{false, 1u, 1u};
         for (std::size_t a = 0; a < 3; ++a) {
             if (p0[a] == p1[a]) {
-                if (p0[a] < box.min[a] || p0[a] > box.max[a]) {
-                    return false;
-                }
+                if (p0[a] < box.min[a] || p0[a] > box.max[a]) return false;
                 continue;
             }
             const bool neg = p1[a] < p0[a];
             const uint64_t denom = spatial::exactAbsDiff(p1[a], p0[a]);
             spatial::ExactRatio r0 = spatial::ExactRatio::of(box.min[a], p0[a], neg, denom);
             spatial::ExactRatio r1 = spatial::ExactRatio::of(box.max[a], p0[a], neg, denom);
-            if (r1 < r0) {
-                std::swap(r0, r1);
-            }
-            if (tMin < r0) {
-                tMin = r0;
-            }
-            if (r1 < tMax) {
-                tMax = r1;
-            }
-            if (tMax < tMin) {
-                return false;
-            }
+            if (r1 < r0) std::swap(r0, r1);
+            if (tMin < r0) tMin = r0;
+            if (r1 < tMax) tMax = r1;
+            if (tMax < tMin) return false;
         }
         return true;
     }

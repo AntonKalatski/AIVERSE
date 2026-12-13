@@ -1,8 +1,8 @@
 #pragma once
-// anatomy-damage: modular damage pipeline strategies and ordered outcome passes.
-// Pure deterministic simulation (Q47.16 Fixed / integer only).
+// anatomy-damage: ordered deterministic damage pipeline outcome passes.
+// Delegates layer mitigation strategy to AnatomyDamagePolicy.h.
 
-#include "AnatomyContext.h"
+#include "AnatomyDamagePolicy.h"
 #include "engine/core/Hash.h"
 #include <algorithm>
 #include <cstdint>
@@ -11,16 +11,6 @@
 
 namespace aiverse::lib::mechanics {
 
-// Strategy interface for tissue/armour layer damage mitigation.
-class IAnatomyLayerDamagePolicy {
-public:
-    virtual ~IAnatomyLayerDamagePolicy() = default;
-    virtual AnatomyHitOutcome applyToLayers(AnatomyStepContext& ctx,
-                                            const AnatomyZoneDef& zoneDef,
-                                            AnatomyZoneState& zoneState,
-                                            const AnatomyHitInput& hit) const = 0;
-};
-
 // Pipeline stage interface.
 class IAnatomyOutcomePass {
 public:
@@ -28,144 +18,6 @@ public:
     virtual void execute(AnatomyStepContext& ctx,
                          const AnatomyHitInput& hit,
                          AnatomyHitOutcome& outcome) const = 0;
-};
-
-// Default FLESH-compatible multi-layer mitigation policy (also handles 1-layer SoF presets).
-class LayeredFleshDamagePolicy final : public IAnatomyLayerDamagePolicy {
-public:
-    AnatomyHitOutcome applyToLayers(AnatomyStepContext& ctx,
-                                    const AnatomyZoneDef& zoneDef,
-                                    AnatomyZoneState& zoneState,
-                                    const AnatomyHitInput& hit) const override {
-        AnatomyHitOutcome outcome;
-        outcome.zoneId = zoneDef.id;
-        if (!zoneState.isAlive() || hit.amount <= 0) {
-            return outcome;
-        }
-
-        const std::size_t typeIdx = anatomyDamageTypeIndex(hit.damageType);
-        const bool armorOnly = AnatomyStepContext::isArmorOnlyZone(zoneDef);
-        int64_t energy = hit.amount;
-        int64_t totalApplied = 0;
-        int64_t structuralApplied = 0;
-        bool reachedStructural = false;
-        const Vec3 surfaceNormal = hit.direction.lengthSq().raw > 0
-            ? fxNormalize(Vec3{-hit.direction.x, -hit.direction.y, -hit.direction.z})
-            : Vec3{Fixed{}, 1_fx, Fixed{}};
-
-        for (std::size_t i = 0; i < zoneDef.layers.size() && energy > 0; ++i) {
-            const auto& layerDef = zoneDef.layers[i];
-            int32_t& integrity = zoneState.layerIntegrity[i];
-            if (integrity <= 0) {
-                continue;
-            }
-            const bool isStructuralTarget = armorOnly || layerDef.kind != AnatomyLayerKind::Armor;
-            if (isStructuralTarget) {
-                reachedStructural = true;
-            }
-
-            const int32_t mult = layerDef.damageMultMilli[typeIdx];
-            const int32_t pass = layerDef.passThroughMilli[typeIdx];
-            const int64_t passEnergy = (energy * pass) / kAnatomyMilliScale;
-            const int64_t directEnergy = energy - passEnergy;
-
-            if (mult <= 0) {
-                energy = passEnergy;
-                continue;
-            }
-
-            const int64_t potential = (directEnergy * mult) / kAnatomyMilliScale;
-            if (potential <= 0) {
-                energy = passEnergy;
-                continue;
-            }
-
-            int64_t appliedHere = 0;
-            if (potential >= integrity) {
-                appliedHere = integrity;
-                const int64_t consumedDirect = std::min<int64_t>(
-                    directEnergy, (appliedHere * kAnatomyMilliScale + mult - 1) / mult);
-                integrity = 0;
-                totalApplied += appliedHere;
-                energy = (directEnergy - consumedDirect) + passEnergy;
-            } else {
-                appliedHere = potential;
-                integrity -= static_cast<int32_t>(potential);
-                totalApplied += appliedHere;
-                energy = passEnergy;
-            }
-            if (isStructuralTarget) {
-                structuralApplied += appliedHere;
-            }
-
-            const uint8_t nextExposed = findFirstIntactLayer(zoneState.layerIntegrity);
-            const AnatomyLayerKind cueKind = nextExposed < zoneDef.layers.size()
-                ? zoneDef.layers[nextExposed].kind
-                : layerDef.kind;
-            const int32_t cueTag = nextExposed < zoneDef.layers.size()
-                ? zoneDef.layers[nextExposed].surfaceCueTag
-                : layerDef.surfaceCueTag;
-            zoneState.exposedLayerIndex = nextExposed;
-
-            const int32_t intensityMilli = static_cast<int32_t>(
-                std::clamp<int64_t>((potential * kAnatomyMilliScale) / layerDef.maxIntegrity,
-                                    1, kAnatomyMilliScale));
-            ctx.result().surfaceCues.push_back({
-                zoneDef.id,
-                static_cast<uint8_t>(i),
-                cueKind,
-                cueTag,
-                hit.damageType,
-                hit.localPoint,
-                surfaceNormal,
-                intensityMilli
-            });
-        }
-
-        if (totalApplied == 0 && energy == 0) {
-            return outcome;
-        }
-        if (energy > 0) {
-            reachedStructural = true;
-        }
-
-        const int64_t bodyTransfer =
-            ((totalApplied + energy) * zoneDef.bodyDamageScaleMilli) / kAnatomyMilliScale;
-        const int64_t nextBodyDamage = int64_t(ctx.result().totalBodyDamage) +
-            std::clamp<int64_t>(bodyTransfer, 0, kAnatomyMaxLayerIntegrity);
-        ctx.result().totalBodyDamage = static_cast<int32_t>(
-            std::min<int64_t>(nextBodyDamage, kAnatomyMaxLayerIntegrity));
-
-        const int64_t traumaGain = hit.traumaAmountMilli > 0
-            ? hit.traumaAmountMilli
-            : std::min<int64_t>(totalApplied + energy, 1000);
-        zoneState.accumulatedTraumaMilli = static_cast<int32_t>(
-            std::min<int64_t>(int64_t(zoneState.accumulatedTraumaMilli) + traumaGain,
-                              kAnatomyMaxLayerIntegrity));
-
-        outcome.appliedLayerDamage = static_cast<int32_t>(
-            std::min<int64_t>(totalApplied, kAnatomyMaxLayerIntegrity));
-        outcome.structuralDamageApplied = static_cast<int32_t>(
-            std::min<int64_t>(structuralApplied, kAnatomyMaxLayerIntegrity));
-        outcome.overkillEnergy = static_cast<int32_t>(
-            std::min<int64_t>(energy, kAnatomyMaxLayerIntegrity));
-        outcome.effectiveSeverEnergy = outcome.overkillEnergy;
-        outcome.mitigatedTraumaMilli = static_cast<int32_t>(
-            std::clamp<int64_t>(traumaGain, 0, kAnatomyMaxLayerIntegrity));
-        outcome.reachedStructuralLayer = reachedStructural;
-        outcome.hitApplied = true;
-        return outcome;
-    }
-
-private:
-    static uint8_t findFirstIntactLayer(const std::vector<int32_t>& integrity) noexcept {
-        for (std::size_t i = 0; i < integrity.size(); ++i) {
-            if (integrity[i] > 0) {
-                return static_cast<uint8_t>(i);
-            }
-        }
-        return static_cast<uint8_t>(integrity.size());
-    }
 };
 
 // Pass 1: applies damage through tissue layers via the injected IAnatomyLayerDamagePolicy.
@@ -200,10 +52,8 @@ public:
         }
         const auto* zoneDef = ctx.findZoneDef(hit.zoneId);
         auto* zoneState = ctx.findZoneState(hit.zoneId);
-        if (!zoneDef || !zoneState || !zoneState->isAlive() || zoneState->fractured) {
-            return;
-        }
-        if (zoneDef->fractureBoneRatioMilli <= 0) {
+        if (!zoneDef || !zoneState || !zoneState->isAlive() ||
+            zoneState->fractured || zoneDef->fractureBoneRatioMilli <= 0) {
             return;
         }
 
@@ -262,53 +112,91 @@ public:
 
         const int32_t remaining = ctx.remainingNonArmorIntegrity(zoneDef->id);
         const int32_t maxStructural = std::max<int32_t>(1, ctx.maxNonArmorIntegrity(zoneDef->id));
-
-        // Perpendicular Slash cuts receive an explicit severing bonus only when reaching non-armor tissue.
         const bool penetratedToStructure =
             outcome.structuralDamageApplied > 0 || outcome.reachedStructuralLayer;
-        int32_t bonusSeverThreshold = static_cast<int32_t>(
-            (int64_t(maxStructural) * zoneDef->severIntegrityThresholdMilli) / kAnatomyMilliScale);
-        if (penetratedToStructure &&
-            hit.damageType == AnatomyDamageType::Slash &&
-            zoneDef->severAngleBonusMilli > 0) {
-            const int32_t cosDirMilli =
-                AnatomyHitResolver::evaluateCutAlignmentMilli(hit.direction, zoneDef->localBoneAxis);
-            const bool planeCrossesBone = hit.cutNormal.lengthSq().raw <= 0 ||
-                AnatomyHitResolver::evaluateCutAlignmentMilli(hit.cutNormal, zoneDef->localBoneAxis) >=
-                    (kAnatomyMilliScale - zoneDef->cutAngleCosMaxMilli);
-            if (cosDirMilli <= zoneDef->cutAngleCosMaxMilli && planeCrossesBone) {
-                const int64_t extra =
-                    (int64_t(hit.amount) * zoneDef->severAngleBonusMilli) / kAnatomyMilliScale;
-                outcome.effectiveSeverEnergy += static_cast<int32_t>(
-                    std::min<int64_t>(extra, kAnatomyMaxLayerIntegrity));
-                bonusSeverThreshold += static_cast<int32_t>(
-                    (int64_t(maxStructural) * 150) / kAnatomyMilliScale);
-            }
-        }
-        if (zoneState->fractured) {
-            bonusSeverThreshold += static_cast<int32_t>(
-                (int64_t(maxStructural) * 150) / kAnatomyMilliScale);
-        }
+
+        const int32_t bonusSeverThreshold = computeBonusSeverThreshold(
+            *zoneDef, *zoneState, hit, maxStructural, penetratedToStructure, outcome);
 
         const auto& cfg = ctx.profile().damageConfig;
-        const int64_t effGibMultMilli =
-            (int64_t(zoneDef->gibOverkillMultiplierMilli) * cfg.gibThresholdScaleMilli) /
-            kAnatomyMilliScale;
+        if (isGibEligible(*zoneDef, cfg, remaining, maxStructural, outcome)) {
+            executeGib(ctx, *zoneDef, *zoneState, hit);
+            return;
+        }
+        if (isSeverEligible(*zoneDef, cfg, remaining, maxStructural, bonusSeverThreshold,
+                            penetratedToStructure, outcome)) {
+            executeCleanSever(ctx, *zoneDef, hit);
+        }
+    }
 
-        const bool gibEligible = cfg.allowGibbing &&
-            zoneDef->gibable &&
-            zoneDef->gibOverkillMultiplierMilli > 0 &&
+private:
+    static constexpr uint64_t kFractureSeedTag = 0x53434849534d4652ull; // "SCHISMFR"
+    static constexpr int64_t kCrossCutThresholdBonusMilli = 150;
+    static constexpr int64_t kFracturedThresholdBonusMilli = 150;
+    static constexpr int64_t kMaxFragmentMassMilli = 100000000;
+    static constexpr int64_t kMinImpulseMassMilli = 250;
+    static constexpr int32_t kMinGibChunkMassMilli = 100;
+    static constexpr int32_t kGibImpulseBonusMilli = 500;
+
+    static int32_t computeBonusSeverThreshold(const AnatomyZoneDef& zoneDef,
+                                              const AnatomyZoneState& zoneState,
+                                              const AnatomyHitInput& hit,
+                                              int32_t maxStructural,
+                                              bool penetratedToStructure,
+                                              AnatomyHitOutcome& outcome) noexcept {
+        int32_t threshold = static_cast<int32_t>(
+            (int64_t(maxStructural) * zoneDef.severIntegrityThresholdMilli) / kAnatomyMilliScale);
+        if (penetratedToStructure &&
+            hit.damageType == AnatomyDamageType::Slash &&
+            zoneDef.severAngleBonusMilli > 0) {
+            const int32_t cosDirMilli =
+                AnatomyHitResolver::evaluateCutAlignmentMilli(hit.direction, zoneDef.localBoneAxis);
+            const bool planeCrossesBone = hit.cutNormal.lengthSq() <= Fixed{} ||
+                AnatomyHitResolver::evaluateCutAlignmentMilli(hit.cutNormal, zoneDef.localBoneAxis) >=
+                    (kAnatomyMilliScale - zoneDef.cutAngleCosMaxMilli);
+            if (cosDirMilli <= zoneDef.cutAngleCosMaxMilli && planeCrossesBone) {
+                const int64_t extra =
+                    (int64_t(hit.amount) * zoneDef.severAngleBonusMilli) / kAnatomyMilliScale;
+                outcome.effectiveSeverEnergy += static_cast<int32_t>(
+                    std::min<int64_t>(extra, kAnatomyMaxLayerIntegrity));
+                threshold += static_cast<int32_t>(
+                    (int64_t(maxStructural) * kCrossCutThresholdBonusMilli) / kAnatomyMilliScale);
+            }
+        }
+        if (zoneState.fractured) {
+            threshold += static_cast<int32_t>(
+                (int64_t(maxStructural) * kFracturedThresholdBonusMilli) / kAnatomyMilliScale);
+        }
+        return threshold;
+    }
+
+    static bool isGibEligible(const AnatomyZoneDef& zoneDef,
+                              const AnatomyDamageConfig& cfg,
+                              int32_t remaining,
+                              int32_t maxStructural,
+                              const AnatomyHitOutcome& outcome) noexcept {
+        const int64_t effGibMultMilli =
+            (int64_t(zoneDef.gibOverkillMultiplierMilli) * cfg.gibThresholdScaleMilli) /
+            kAnatomyMilliScale;
+        return cfg.allowGibbing &&
+            zoneDef.gibable &&
+            zoneDef.gibOverkillMultiplierMilli > 0 &&
             effGibMultMilli > 0 &&
             remaining == 0 &&
             (int64_t(outcome.overkillEnergy) * kAnatomyMilliScale >=
              int64_t(maxStructural) * effGibMultMilli);
+    }
 
-        if (gibEligible) {
-            executeGib(ctx, *zoneDef, *zoneState, hit);
-            return;
+    static bool isSeverEligible(const AnatomyZoneDef& zoneDef,
+                                const AnatomyDamageConfig& cfg,
+                                int32_t remaining,
+                                int32_t maxStructural,
+                                int32_t bonusSeverThreshold,
+                                bool penetratedToStructure,
+                                const AnatomyHitOutcome& outcome) noexcept {
+        if (!cfg.allowDismemberment || !zoneDef.severable || !penetratedToStructure) {
+            return false;
         }
-
-        bool severThresholdMet = false;
         if (cfg.severThresholdScaleMilli <= kAnatomyMilliScale) {
             const int32_t scaledBonus = cfg.severThresholdScaleMilli == kAnatomyMilliScale
                 ? bonusSeverThreshold
@@ -317,30 +205,16 @@ public:
                           maxStructural,
                           (int64_t(bonusSeverThreshold) * (2 * kAnatomyMilliScale - cfg.severThresholdScaleMilli)) /
                               kAnatomyMilliScale));
-            severThresholdMet =
-                (remaining == 0 ||
-                 (remaining <= scaledBonus &&
-                  (outcome.structuralDamageApplied > 0 || outcome.effectiveSeverEnergy > 0)));
-        } else {
-            const int64_t requiredOverkill =
-                (int64_t(maxStructural) * (cfg.severThresholdScaleMilli - kAnatomyMilliScale)) /
-                kAnatomyMilliScale;
-            severThresholdMet =
-                (remaining == 0 &&
-                 int64_t(outcome.effectiveSeverEnergy) >= requiredOverkill);
+            return remaining == 0 ||
+                (remaining <= scaledBonus &&
+                 (outcome.structuralDamageApplied > 0 || outcome.effectiveSeverEnergy > 0));
         }
-
-        const bool severEligible = cfg.allowDismemberment &&
-            zoneDef->severable &&
-            penetratedToStructure &&
-            severThresholdMet;
-
-        if (severEligible) {
-            executeCleanSever(ctx, *zoneDef, hit);
-        }
+        const int64_t requiredOverkill =
+            (int64_t(maxStructural) * (cfg.severThresholdScaleMilli - kAnatomyMilliScale)) /
+            kAnatomyMilliScale;
+        return remaining == 0 && int64_t(outcome.effectiveSeverEnergy) >= requiredOverkill;
     }
 
-private:
     static uint64_t deriveFractureSeed(const AnatomyStepContext& ctx,
                                        int64_t zoneId,
                                        uint64_t fragmentSalt,
@@ -348,27 +222,22 @@ private:
         // Pure hash derivation: deterministic across platforms without advancing body PCG32 state,
         // preserving exact v1/v2 golden body-state hashes.
         Hasher h;
-        h.u64(0x53434849534d4652ull); // "SCHISMFR"
+        h.u64(kFractureSeedTag);
         h.i64(ctx.profile().id);
         h.u32(ctx.profile().version);
         h.u32(ctx.tick());
         h.i64(zoneId);
         h.u64(fragmentSalt);
-        h.i64(hit.localPoint.x.raw);
-        h.i64(hit.localPoint.y.raw);
-        h.i64(hit.localPoint.z.raw);
-        h.i64(hit.direction.x.raw);
-        h.i64(hit.direction.y.raw);
-        h.i64(hit.direction.z.raw);
+        h.v3(hit.localPoint);
+        h.v3(hit.direction);
         const uint64_t v = h.value();
         return v ? v : 1ull;
     }
 
     static Vec3 resolveCutNormal(const AnatomyZoneDef& zoneDef, const AnatomyHitInput& hit) noexcept {
-        if (hit.cutNormal.lengthSq().raw > 0) {
-            return fxNormalize(hit.cutNormal);
-        }
-        return fxNormalize(zoneDef.localBoneAxis);
+        return hit.cutNormal.lengthSq() > Fixed{}
+            ? fxNormalize(hit.cutNormal)
+            : fxNormalize(zoneDef.localBoneAxis);
     }
 
     static int32_t resolveCapSurfaceTag(const AnatomyZoneDef& zoneDef) noexcept {
@@ -393,10 +262,10 @@ private:
     static Vec3 computeLinearImpulse(Vec3 direction,
                                      int32_t impulseScaleMilli,
                                      int32_t massMilli) noexcept {
-        const Vec3 dir = direction.lengthSq().raw > 0
+        const Vec3 dir = direction.lengthSq() > Fixed{}
             ? fxNormalize(direction)
             : Vec3{Fixed{}, Fixed{}, 1_fx};
-        const int64_t clampedMass = std::max<int64_t>(250, massMilli);
+        const int64_t clampedMass = std::max<int64_t>(kMinImpulseMassMilli, massMilli);
         const Fixed mag = fxClamp(
             Fixed::fromRatio(int64_t(impulseScaleMilli) * 4, clampedMass),
             Fixed::fromRatio(1, 2), Fixed::fromInt(30));
@@ -404,7 +273,7 @@ private:
     }
 
     static Vec3 computeAngularImpulse(Vec3 direction, Vec3 boneAxis) noexcept {
-        const Vec3 dir = direction.lengthSq().raw > 0
+        const Vec3 dir = direction.lengthSq() > Fixed{}
             ? fxNormalize(direction)
             : Vec3{Fixed{}, Fixed{}, 1_fx};
         const Vec3 axis = fxNormalize(boneAxis);
@@ -422,8 +291,6 @@ private:
         if (detachedZone.parentId == 0 || !ctx.isZoneAlive(detachedZone.parentId)) {
             return;
         }
-        const Vec3 cutNorm = resolveCutNormal(detachedZone, hit);
-        const int32_t capTag = resolveCapSurfaceTag(detachedZone);
         ctx.result().stumpCaps.push_back({
             detachedZone.parentId,
             detachedZone.id,
@@ -431,9 +298,9 @@ private:
             hit.localPoint,
             fxNormalize(detachedZone.localBoneAxis),
             hit.localPoint,
-            cutNorm,
+            resolveCutNormal(detachedZone, hit),
             fractureSeed,
-            capTag
+            resolveCapSurfaceTag(detachedZone)
         });
     }
 
@@ -449,21 +316,15 @@ private:
         for (int64_t id : subtree) {
             auto* zs = ctx.findZoneState(id);
             const auto* def = ctx.findZoneDef(id);
-            if (!zs || !def) {
-                continue;
-            }
+            if (!zs || !def) continue;
             zs->detached = true;
             ctx.removeWoundsForZone(id);
             totalMass += def->massMilli;
         }
 
-        const int32_t clampedMass = static_cast<int32_t>(std::min<int64_t>(totalMass, 100000000));
+        const int32_t clampedMass = static_cast<int32_t>(std::min<int64_t>(totalMass, kMaxFragmentMassMilli));
         const uint64_t fragmentId = ctx.registerFragment(rootZone.id, false);
         const uint64_t fSeed = deriveFractureSeed(ctx, rootZone.id, fragmentId, hit);
-        const Vec3 cutNorm = resolveCutNormal(rootZone, hit);
-        const int32_t capTag = resolveCapSurfaceTag(rootZone);
-        const AnatomyFractureStyle style = resolveFractureStyle(rootZone, false);
-
         emitStumpForParent(ctx, rootZone, hit, fSeed);
 
         ctx.result().severedFragments.push_back({
@@ -476,10 +337,10 @@ private:
             computeAngularImpulse(hit.direction, rootZone.localBoneAxis),
             false,
             hit.localPoint,
-            cutNorm,
+            resolveCutNormal(rootZone, hit),
             fSeed,
-            style,
-            capTag
+            resolveFractureStyle(rootZone, false),
+            resolveCapSurfaceTag(rootZone)
         });
     }
 
@@ -491,20 +352,17 @@ private:
         zoneState.detached = true;
         zoneState.gibbed = true;
         ctx.removeWoundsForZone(zoneDef.id);
-        for (int32_t& val : zoneState.layerIntegrity) {
-            val = 0;
-        }
+        for (int32_t& val : zoneState.layerIntegrity) val = 0;
 
-        const uint64_t stumpSeed = deriveFractureSeed(ctx, zoneDef.id, 0ull, hit);
-        emitStumpForParent(ctx, zoneDef, hit, stumpSeed);
+        emitStumpForParent(ctx, zoneDef, hit, deriveFractureSeed(ctx, zoneDef.id, 0ull, hit));
 
         const uint32_t rawGibCount = ctx.profile().damageConfig.maxGibChunksPerZone > 0
             ? ctx.profile().damageConfig.maxGibChunksPerZone
             : ctx.profile().maxGibsPerSever;
         const uint32_t gibCount = std::clamp<uint32_t>(
             rawGibCount, 1u, static_cast<uint32_t>(kAnatomyMaxGibsPerSever));
-        const int32_t chunkMass = std::max<int32_t>(100, zoneDef.massMilli / static_cast<int32_t>(gibCount));
-        const Vec3 baseDir = hit.direction.lengthSq().raw > 0
+        const int32_t chunkMass = std::max<int32_t>(kMinGibChunkMassMilli, zoneDef.massMilli / static_cast<int32_t>(gibCount));
+        const Vec3 baseDir = hit.direction.lengthSq() > Fixed{}
             ? fxNormalize(hit.direction)
             : Vec3{Fixed{}, 1_fx, Fixed{}};
         const Vec3 cutNorm = resolveCutNormal(zoneDef, hit);
@@ -524,7 +382,7 @@ private:
                 {zoneDef.id},
                 chunkMass,
                 hit.localPoint,
-                computeLinearImpulse(scatterDir, hit.impulseScaleMilli + 500, chunkMass),
+                computeLinearImpulse(scatterDir, hit.impulseScaleMilli + kGibImpulseBonusMilli, chunkMass),
                 Vec3{jx * 8_fx, jy * 8_fx, jz * 8_fx},
                 true,
                 hit.localPoint,
@@ -535,7 +393,6 @@ private:
             });
         }
 
-        // Any still-intact child subtrees detach cleanly when their parent zone is obliterated.
         for (int64_t childId : aliveChildren) {
             const auto* childDef = ctx.findZoneDef(childId);
             if (childDef && ctx.isZoneAlive(childId)) {
@@ -552,24 +409,7 @@ public:
                          const std::map<int32_t, int32_t>& previousSlots,
                          int32_t tickTraumaMilli,
                          const AnatomyTickImpactSummary& impactSummary = {}) {
-        bool anyVitalLethal = false;
-        ctx.result().hiddenZoneIds.clear();
-
-        for (const auto& [zoneId, zoneDef] : ctx.profile().zones) {
-            const auto* zs = ctx.findZoneState(zoneId);
-            if (!zs) {
-                continue;
-            }
-            if (!zs->isAlive()) {
-                ctx.result().hiddenZoneIds.push_back(zoneId);
-                if (zoneDef.vital) {
-                    anyVitalLethal = true;
-                }
-            } else if (zoneDef.vital && ctx.remainingNonArmorIntegrity(zoneId) == 0) {
-                anyVitalLethal = true;
-            }
-        }
-
+        const bool anyVitalLethal = collectHiddenZonesAndVitalFailure(ctx);
         const bool fatal = anyVitalLethal ||
             (ctx.state().dead && ctx.result().repairedZones.empty());
         ctx.state().dead = fatal;
@@ -578,26 +418,49 @@ public:
         AnatomyCapabilityReport report;
         report.slotsMilli = AnatomyStepContext::computeCapabilitySlots(ctx.profile(), ctx.state());
         report.fatal = fatal;
+        evaluateCapabilityRules(ctx.profile().rules, previousSlots, tickTraumaMilli, report);
+        report.support = AnatomySupportEvaluator::evaluate(
+            ctx.profile(), ctx.state(), report, impactSummary);
+        ctx.result().capabilities = std::move(report);
+    }
 
-        const auto& rules = ctx.profile().rules;
+private:
+    static bool collectHiddenZonesAndVitalFailure(AnatomyStepContext& ctx) {
+        bool anyVitalLethal = false;
+        ctx.result().hiddenZoneIds.clear();
+        for (const auto& [zoneId, zoneDef] : ctx.profile().zones) {
+            const auto* zs = ctx.findZoneState(zoneId);
+            if (!zs) continue;
+            if (!zs->isAlive()) {
+                ctx.result().hiddenZoneIds.push_back(zoneId);
+                if (zoneDef.vital) anyVitalLethal = true;
+            } else if (zoneDef.vital && ctx.remainingNonArmorIntegrity(zoneId) == 0) {
+                anyVitalLethal = true;
+            }
+        }
+        return anyVitalLethal;
+    }
+
+    static int32_t lookupSlot(const std::map<int32_t, int32_t>& slots, int32_t slotId) noexcept {
+        const auto it = slots.find(slotId);
+        return it == slots.end() ? 0 : it->second;
+    }
+
+    static void evaluateCapabilityRules(const AnatomyCapabilityRules& rules,
+                                        const std::map<int32_t, int32_t>& previousSlots,
+                                        int32_t tickTraumaMilli,
+                                        AnatomyCapabilityReport& report) {
         if (rules.crawlSlotId > 0) {
-            const auto it = report.slotsMilli.find(rules.crawlSlotId);
-            const int32_t val = it == report.slotsMilli.end() ? 0 : it->second;
-            report.crawling = val <= rules.crawlThresholdMilli;
+            report.crawling = lookupSlot(report.slotsMilli, rules.crawlSlotId) <= rules.crawlThresholdMilli;
         }
         if (rules.knockdownSlotId > 0) {
-            const auto prevIt = previousSlots.find(rules.knockdownSlotId);
-            const auto currIt = report.slotsMilli.find(rules.knockdownSlotId);
-            const int32_t prevVal = prevIt == previousSlots.end() ? 0 : prevIt->second;
-            const int32_t currVal = currIt == report.slotsMilli.end() ? 0 : currIt->second;
-            report.knockedDown = (prevVal - currVal) >= rules.knockdownDropMilli;
+            const int32_t drop = lookupSlot(previousSlots, rules.knockdownSlotId) -
+                                 lookupSlot(report.slotsMilli, rules.knockdownSlotId);
+            report.knockedDown = drop >= rules.knockdownDropMilli;
         }
         for (int32_t slotId : rules.disarmSlotIds) {
-            const auto prevIt = previousSlots.find(slotId);
-            const auto currIt = report.slotsMilli.find(slotId);
-            const int32_t prevVal = prevIt == previousSlots.end() ? 0 : prevIt->second;
-            const int32_t currVal = currIt == report.slotsMilli.end() ? 0 : currIt->second;
-            if (prevVal > rules.disarmThresholdMilli && currVal <= rules.disarmThresholdMilli) {
+            if (lookupSlot(previousSlots, slotId) > rules.disarmThresholdMilli &&
+                lookupSlot(report.slotsMilli, slotId) <= rules.disarmThresholdMilli) {
                 report.disarmedSlots.push_back(slotId);
             }
         }
@@ -605,11 +468,6 @@ public:
             tickTraumaMilli >= rules.staggerTraumaThresholdMilli) {
             report.staggered = true;
         }
-
-        report.support = AnatomySupportEvaluator::evaluate(
-            ctx.profile(), ctx.state(), report, impactSummary);
-
-        ctx.result().capabilities = std::move(report);
     }
 };
 

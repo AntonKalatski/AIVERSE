@@ -1,20 +1,19 @@
-# Anatomy Dismemberment FPS Demo (SPAS-12 + VIVID)
+# Schism Showcase Range — Anatomy Damage & Mesh Fracture FPS Demo
 
-Opt-in interactive 3D first-person demo exercising `AIVERSE::lib_anatomy_damage` inside a Soldier-of-Fortune style industrial tactical yard built on AIVERSE's native subsystems.
+Opt-in interactive 3D first-person showcase exercising `AIVERSE::lib_anatomy_damage` and `AIVERSE::lib_mesh_fracture` inside a 4-bay industrial tactical range built on AIVERSE's native subsystems.
 
 ## Native AIVERSE Technologies Used
-- **VIVID Digital Humans (Real `VividActors` + Procedural Fallback):** Automatically detects and loads rigged CC0 `VividActors` (built via `tools/vivid-dna-import/build_head_library.py --actors`, or any custom glTF/GLB via `--vivid-actor <path>`) with native VIVID portrait shader graphs (`applyHumanFaceShape`, `applyHumanAppearance`, `addHumanHairFringes`, `MorphBinding` 31-channel facial morphs) and 14-zone skinned mesh slicing (`ModelDraw::nodeMask`) for seamless, zero-stretch limb dismemberment and realistic detached 3D limbs. Falls back automatically to `vivid::generateHumanFigure` (High PBR + draped groom hair cards + `FaceController`) when no external `VividActors/` directory is present.
-- **Real CMU BVH Mocap & 20-Bone Articulated Trauma (`VividEnemyActor.h`):** Automatically loads optional MotionBuilder BVH clips from `mocap/` next to the executable (or `--mocap-dir <dir>`) and retargets them onto `VividActors` via `vivid::humanMocapWalk` + `render::BvhWalkStanceLock` (two-bone IK foot planting with ground speed matched to stride velocity). Adds full 20-bone directional hit-stagger, one-leg hop-and-grab stump agony, gravity-eased back collapse, and relaxed death poses.
-- **External PBR SPAS-12 Viewmodel (`SpasWeaponView.h`):** Automatically loads `models/spas12.glb` next to the executable (or `--weapon-model <path>`) with automatic barrel orientation along `-Z`, measured muzzle-flash alignment, recoil kick, and pump-rack twist; falls back cleanly to a procedural SPAS-12 mesh when absent.
-- **Character-Matched Textured Sub-Chunks & Sculpted PBR Gore (`GoreAssetBuilder.h`):** Clean dismemberment spawns persistent physical 3D pieces sliced directly from the detached VIVID model nodes; shredding a severed limb on the floor or gibbing a torso splits each anatomy zone into 3 character-matched textured sub-chunks (`pieceKind == 3`, carrying that character's real clothing and skin textures) paired with procedural PBR-textured (albedo + normal + metallicRoughness) organic torn meat, snapped marrow-cored bones, curved exposed ribs, and ragged blood splatter pools.
-- **Tactical Yard Level (`SofArenaLevel.h`):** Procedural PBR buildings (`RuntimeBuildingGenerator` + `runtimeTexturedBuildingModel`), botanical trees (`TerraWeaveArbor` `makeArborModel` with building clearance), HDR atmospheric sky & volumetric clouds (`Prisma` + `PhysicalSky` in Daylight, Golden Dusk, and Night Floodlights), shipping containers, concrete cover barriers, crates, floodlight poles, and solid ray/body collisions.
-- **Procedural 3D Audio (`SpasAudioSystem.h`):** Self-contained 44.1 kHz PCM synthesis on `aiverse::audio::AudioEngine` with 3D spatial positioning and courtyard reverb (buckshot, slug, pump rack, reload, flesh/armor hits, bone crack, dismemberment, limb thuds, grenade blast, footsteps).
-- **Canonical Input (`SpasInputController.h`):** All gameplay and click-to-engage controls route through `InputFlow`. Starts with a free cursor and on-screen control menu (never locks the mouse in `init()`).
-
-## Two Live 14-Zone Profiles (`Tab`)
-- `examples/libraries/mechanics/anatomy/humanoid_sof.json` — *Soldier of Fortune* single-layer zonal dismemberment.
-- `examples/libraries/mechanics/anatomy/humanoid_flesh.json` — *Dead Island 2 FLESH* multi-layer (`Armor -> Skin -> Flesh -> Bone`) tearing, fractures, and dismemberment.
-- Both presets (plus building styles and UI font) are staged next to the executable at build time, with embedded C++ fallbacks so direct double-click launch works from any folder.
+- **VIVID Digital Humans (`VividActorLoader.h`, `VividEnemyActor.h`):** Automatically detects and loads rigged CC0 `VividActors` (or any custom glTF/GLB via `--vivid-actor <path>`) with native VIVID portrait shader graphs, 14-zone skinned mesh slicing (`ModelDraw::nodeMask`), procedural mesh-cutout bullet holes/exit wounds (`VividWoundDeformer.h`), CMU BVH mocap retargeting (`BvhWalkStanceLock`), and articulated Box3D ragdoll handover (`ArticulatedRagdoll.h`).
+- **Multi-Archetype Targets & Destructible Props (`CombatMechActor.h`, `SpiderArachnidActor.h`, `DestructiblePropActor.h`):**
+  - **Bay A:** VIVID Humanoids (`humanoid_sof.json`, `humanoid_flesh.json`).
+  - **Bay B:** Tempered Glass Pane (2D `RadialGlass` Voronoi shatter) & Destructible Concrete Wall (3D `Voronoi3D` rubble & arbitrary-plane Schism Slicer splitting with watertight interior caps).
+  - **Bay C:** Heavy Combat Mech (`combat_mech.json`, Voronoi armor-plate shatter, glowing reactor flare, strut-loss topple) & 8-Legged Spider (`spider_arachnid.json`, native `SurfaceLocomotion` over floor + climb pad, leg-loss limp & `SupportLost` rollover).
+  - **Bay D:** Open patrol & M67 frag grenade blast yard.
+- **5-Weapon PBR Armory (`SpasArmoryController.h`, `WeaponMeshFactory.h`):** Articulated multi-node PBR viewmodels for `[1]` 5.56 Tactical Carbine (ADS + brass ejection), `[2]` SPAS-12 Buckshot & `[3]` SPAS-12 Heavy Slug (sliding pump forend + color-coded 12ga hulls, optional `--weapon-model <glb>` override), `[4]` M67 Frag Grenade (animated pull-pin + short lob), and `[5]` Schism Plasma Plane-Cutter (rotating laser cut-plane preview).
+- **Procedural PBR Materials & Gore (`SchismMaterialBank.h`, `OrganicGoreMeshes.h`, `VividGoreSpawner.h`):** Shared PBR textures/materials, character-matched detached limbs and sub-chunks, sculpted bone/flesh stumps, and projected wall/floor splatters (`ImpactMarkBuffer`).
+- **4-Bay Tactical Range (`SofArenaBuilder.h`, `SofArenaLevel.h`):** Per-material batched props, `RuntimeBuildingGenerator` buildings, `TerraWeaveArbor` trees, `Prisma` HDR + `PhysicalSky` (Daylight, Golden Dusk, Night Floodlights), and startup pipeline prewarming (`DemoSceneRenderer.h`).
+- **Procedural 3D Audio (`SpasAudioSystem.h`):** Self-contained 44.1 kHz PCM synthesis on `aiverse::audio::AudioEngine` with 3D spatialization and courtyard reverb.
+- **Canonical Input (`SpasInputController.h`):** All gameplay, armory, spawner, and menu controls route strictly through `InputFlow`.
 
 ## Build (external `$BUILD_ROOT`)
 ```sh
@@ -23,17 +22,12 @@ cmake --build $BUILD_ROOT/anatomy-fps --config Release --target aiverse_demo_ana
 ```
 
 ## Controls (`InputFlow`)
-- **Click 3D Viewport** or **"Play / Lock Mouse"** button — Capture mouse and shoot
-- `Esc` — Unlock cursor & use the on-screen Demo Control Menu
-- `WASD` — Move
-- `Mouse` — Aim
-- `LMB` — SPAS-12 Buckshot (pellet spread + point-blank overkill gib blast)
-- `RMB` — SPAS-12 Heavy Slug (surgical limb severing + through-penetration)
-- `R` — Reload 8-shell tube
-- `G` — Throw Frag Grenade (radial `resolveBlastHits` blast test)
-- `Tab` — Toggle *Soldier of Fortune* / *Dead Island 2 FLESH* profiles
-- `F5` — Spawn +1 VIVID enemy (starts with 1 target)
-- `F6` — Reset to 1 fresh VIVID enemy (keeps severed pieces)
-- `F7` — Clear severed limbs, gibs, and blood pools
-- `T` — Toggle Slow-Motion (0.25x / 1.0x)
-- `H` — Toggle 3D anatomy hitbox wireframe overlay
+- **Click 3D Viewport** or **"Play / Lock Mouse"** — Capture mouse and shoot (`Esc` unlocks cursor for the Control Menu)
+- `WASD` / `Mouse` — Move / Aim
+- `1`–`5` or `Mouse Wheel` — Select weapon (5.56 Carbine, SPAS Buckshot, SPAS Slug, M67 Grenade, Schism Slicer)
+- `LMB` — Fire / Throw Grenade / Plasma Plane-Cut
+- `RMB` — Hold for ADS (Carbine / SPAS), Short Lob (Grenade), or 45-deg Angle Snap (Schism Slicer)
+- `Q` / `E` / `Mouse Wheel` (on Slicer) — Rotate cut plane smoothly or in 15-deg steps
+- `R` — Reload | `G` — Quick-throw Frag Grenade | `Tab` — Cycle Damage Preset (Realistic / FLESH / SoF)
+- `F5` — Spawn active target | `F6` — Reset range | `F7` — Clear debris & splatters | `F8` — Cycle target archetype | `F9` — Spawn full 5-target Showcase Lineup
+- `T` — Slow-Mo (0.25x) | `H` — Toggle 3D anatomy hitboxes

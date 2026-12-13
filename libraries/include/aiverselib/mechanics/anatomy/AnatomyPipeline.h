@@ -61,41 +61,8 @@ public:
 
         int32_t tickTraumaMilli = 0;
         AnatomyTickImpactSummary impactSummary{};
-        int64_t bestImpactScore = -1;
-        const std::array<const IAnatomyOutcomePass*, 4> passes{
-            &layerPass_, &fracturePass_, &woundPass_, &severPass_
-        };
-
-        for (const auto& hit : hits) {
-            AnatomyHitOutcome outcome;
-            for (const auto* pass : passes) {
-                pass->execute(ctx, hit, outcome);
-            }
-            if (outcome.hitApplied) {
-                tickTraumaMilli = static_cast<int32_t>(std::min<int64_t>(
-                    int64_t(tickTraumaMilli) + outcome.mitigatedTraumaMilli,
-                    kAnatomyMaxLayerIntegrity));
-                const int64_t score =
-                    int64_t(hit.amount) * std::max<int64_t>(1, hit.impulseScaleMilli);
-                if (score > bestImpactScore) {
-                    bestImpactScore = score;
-                    impactSummary.strongestZoneId = hit.zoneId;
-                    impactSummary.strongestLocalPoint = hit.localPoint;
-                    impactSummary.strongestDirection = hit.direction.lengthSq().raw > 0
-                        ? fxNormalize(hit.direction)
-                        : Vec3{Fixed{}, Fixed{}, 1_fx};
-                    impactSummary.strongestImpulseMilli = hit.impulseScaleMilli;
-                }
-            }
-        }
-
-        for (const auto& cmd : repairs) {
-            if (AnatomyRepairService::apply(ctx, cmd)) {
-                result.repairedZones.push_back(cmd.zoneId);
-            } else {
-                result.rejectedRepairs.push_back(cmd.zoneId);
-            }
-        }
+        applyHits(ctx, hits, tickTraumaMilli, impactSummary);
+        applyRepairs(ctx, repairs, result);
 
         VitalAndCapabilityPass::finalize(ctx, previousSlots, tickTraumaMilli, impactSummary);
         ctx.flushRng();
@@ -105,6 +72,57 @@ public:
     }
 
 private:
+    static constexpr int32_t kMaxImpulseScaleMilli = 100000;
+    static constexpr int32_t kMaxCaliberRadiusMilli = 500;
+
+    void applyHits(AnatomyStepContext& ctx,
+                   std::span<const AnatomyHitInput> hits,
+                   int32_t& tickTraumaMilli,
+                   AnatomyTickImpactSummary& impactSummary) const {
+        int64_t bestImpactScore = -1;
+        const std::array<const IAnatomyOutcomePass*, 4> passes{
+            &layerPass_, &fracturePass_, &woundPass_, &severPass_
+        };
+        for (const auto& hit : hits) {
+            AnatomyHitOutcome outcome;
+            for (const auto* pass : passes) {
+                pass->execute(ctx, hit, outcome);
+            }
+            if (!outcome.hitApplied) continue;
+            tickTraumaMilli = static_cast<int32_t>(std::min<int64_t>(
+                int64_t(tickTraumaMilli) + outcome.mitigatedTraumaMilli,
+                kAnatomyMaxLayerIntegrity));
+            recordStrongestImpact(hit, bestImpactScore, impactSummary);
+        }
+    }
+
+    static void recordStrongestImpact(const AnatomyHitInput& hit,
+                                      int64_t& bestImpactScore,
+                                      AnatomyTickImpactSummary& impactSummary) noexcept {
+        const int64_t score =
+            int64_t(hit.amount) * std::max<int64_t>(1, hit.impulseScaleMilli);
+        if (score <= bestImpactScore) return;
+        bestImpactScore = score;
+        impactSummary.strongestZoneId = hit.zoneId;
+        impactSummary.strongestLocalPoint = hit.localPoint;
+        impactSummary.strongestDirection = hit.direction.lengthSq() > Fixed{}
+            ? fxNormalize(hit.direction)
+            : Vec3{Fixed{}, Fixed{}, 1_fx};
+        impactSummary.strongestImpulseMilli = hit.impulseScaleMilli;
+    }
+
+    static void applyRepairs(AnatomyStepContext& ctx,
+                             std::span<const AnatomyRepairCommand> repairs,
+                             AnatomyStepResult& result) {
+        for (const auto& cmd : repairs) {
+            if (AnatomyRepairService::apply(ctx, cmd)) {
+                result.repairedZones.push_back(cmd.zoneId);
+            } else {
+                result.rejectedRepairs.push_back(cmd.zoneId);
+            }
+        }
+    }
+
     static bool validateHitInput(const AnatomyProfileDef& profile,
                                  const AnatomyHitInput& hit) noexcept {
         return profile.zones.contains(hit.zoneId) &&
@@ -113,9 +131,9 @@ private:
             policyBounded(hit.localPoint) &&
             policyBounded(hit.direction) &&
             policyBounded(hit.cutNormal) &&
-            hit.impulseScaleMilli >= 0 && hit.impulseScaleMilli <= 100000 &&
+            hit.impulseScaleMilli >= 0 && hit.impulseScaleMilli <= kMaxImpulseScaleMilli &&
             hit.traumaAmountMilli >= 0 && hit.traumaAmountMilli <= kAnatomyMaxLayerIntegrity &&
-            hit.caliberRadiusMilli >= 0 && hit.caliberRadiusMilli <= 500;
+            hit.caliberRadiusMilli >= 0 && hit.caliberRadiusMilli <= kMaxCaliberRadiusMilli;
     }
 
     static bool validateRepairCommand(const AnatomyProfileDef& profile,

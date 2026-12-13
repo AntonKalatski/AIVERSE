@@ -20,6 +20,15 @@ namespace aiverse::geometry::fracture {
 
 namespace voronoi_detail {
 
+inline constexpr float kTwoPiF = 6.28318530717958647692f;
+inline constexpr float kMinSiteDistSq = 1e-8f;
+inline constexpr float kMinBisectorDistSq = 1e-12f;
+inline constexpr float kSlabDistanceWeight = 0.15f;
+inline constexpr std::size_t kBvhMinTriangles = 2048u;
+inline constexpr float kMinContactTol = 1e-3f;
+inline constexpr uint64_t kRadialRngStream = 0x243f6a8885a308d3ull;
+inline constexpr uint64_t kVolumetricRngStream = 0x9e3779b97f4a7c15ull;
+
 inline void computeMeshAabb(const SplitMesh& mesh, Vec3f& mn, Vec3f& mx) noexcept {
     mn = mesh.vertices[0].pos;
     mx = mn;
@@ -29,6 +38,14 @@ inline void computeMeshAabb(const SplitMesh& mesh, Vec3f& mn, Vec3f& mx) noexcep
             mx[size_t(a)] = std::max(mx[size_t(a)], v.pos[size_t(a)]);
         }
     }
+}
+
+inline int resolveThinAxis(const Vec3f& size, int requestedAxis) noexcept {
+    if (requestedAxis >= 0 && requestedAxis <= 2) return requestedAxis;
+    int axis = 0;
+    if (size[1] < size[size_t(axis)]) axis = 1;
+    if (size[2] < size[size_t(axis)]) axis = 2;
+    return axis;
 }
 
 inline bool aabbsTouch(const Vec3f& aMin, const Vec3f& aMax,
@@ -62,24 +79,22 @@ inline std::vector<Vec3f> generateRadialGlassSites(const Vec3f& mn,
     const int uAxis = (thinAxis + 1) % 3;
     const int vAxis = (thinAxis + 2) % 3;
     const float midN = 0.5f * (mn[size_t(thinAxis)] + mx[size_t(thinAxis)]);
-
-    float cu = 0.5f * (mn[size_t(uAxis)] + mx[size_t(uAxis)]);
-    float cv = 0.5f * (mn[size_t(vAxis)] + mx[size_t(vAxis)]);
-    if (params.hasImpactFocus) {
-        cu = std::clamp(params.impactPoint[size_t(uAxis)], mn[size_t(uAxis)], mx[size_t(uAxis)]);
-        cv = std::clamp(params.impactPoint[size_t(vAxis)], mn[size_t(vAxis)], mx[size_t(vAxis)]);
-    }
+    const float cu = params.hasImpactFocus
+        ? std::clamp(params.impactPoint[size_t(uAxis)], mn[size_t(uAxis)], mx[size_t(uAxis)])
+        : 0.5f * (mn[size_t(uAxis)] + mx[size_t(uAxis)]);
+    const float cv = params.hasImpactFocus
+        ? std::clamp(params.impactPoint[size_t(vAxis)], mn[size_t(vAxis)], mx[size_t(vAxis)])
+        : 0.5f * (mn[size_t(vAxis)] + mx[size_t(vAxis)]);
 
     const float spanU = std::max(1e-4f, mx[size_t(uAxis)] - mn[size_t(uAxis)]);
     const float spanV = std::max(1e-4f, mx[size_t(vAxis)] - mn[size_t(vAxis)]);
     const float maxR = std::hypot(spanU, spanV) * 0.62f;
-
     const uint32_t rings = std::clamp(params.radialRings, 1u, 12u);
     const uint32_t spokes = std::clamp(params.radialSpokes, 3u, 32u);
     const uint32_t maxCells = std::clamp(params.budgets.maxVoronoiCells, 2u, 256u);
     const float jitter = std::clamp(params.radialJitter, 0.f, 0.45f);
 
-    detail::FractureRng rng(params.seed, 0x243f6a8885a308d3ull);
+    detail::FractureRng rng(params.seed, kRadialRngStream);
     std::vector<Vec3f> sites;
     sites.reserve(std::min<std::size_t>(maxCells, std::size_t(rings) * spokes + 1u));
 
@@ -90,23 +105,19 @@ inline std::vector<Vec3f> generateRadialGlassSites(const Vec3f& mn,
         s[size_t(uAxis)] = std::clamp(u, mn[size_t(uAxis)] + spanU * 0.01f, mx[size_t(uAxis)] - spanU * 0.01f);
         s[size_t(vAxis)] = std::clamp(v, mn[size_t(vAxis)] + spanV * 0.01f, mx[size_t(vAxis)] - spanV * 0.01f);
         for (const auto& prev : sites) {
-            if (detail::vLenSq(detail::vSub(prev, s)) < 1e-8f) return;
+            if (detail::vLenSq(detail::vSub(prev, s)) < kMinSiteDistSq) return;
         }
         sites.push_back(s);
     };
 
-    // Center impact shard.
     pushSite(cu, cv);
-    constexpr float kTwoPi = 6.28318530717958647692f;
-    const float baseAngleOffset = rng.range(0.f, kTwoPi);
-
+    const float baseAngleOffset = rng.range(0.f, kTwoPiF);
     for (uint32_t r = 1u; r <= rings && sites.size() < maxCells; ++r) {
-        // Quadratic radial spacing: dense shards near impact, wider shards near the frame.
         const float frac = float(r) / float(rings);
         const float radius = maxR * (0.14f + 0.86f * frac * frac);
-        const float ringPhase = baseAngleOffset + ((r & 1u) ? (kTwoPi / float(spokes * 2u)) : 0.f);
+        const float ringPhase = baseAngleOffset + ((r & 1u) ? (kTwoPiF / float(spokes * 2u)) : 0.f);
         for (uint32_t s = 0u; s < spokes && sites.size() < maxCells; ++s) {
-            const float angStep = kTwoPi / float(spokes);
+            const float angStep = kTwoPiF / float(spokes);
             const float ang = ringPhase + float(s) * angStep + rng.range(-jitter, jitter) * angStep;
             const float rr = radius * (1.f + rng.range(-jitter, jitter));
             pushSite(cu + std::cos(ang) * rr, cv + std::sin(ang) * rr);
@@ -120,7 +131,7 @@ inline std::vector<Vec3f> generateVolumetricSites(const Vec3f& mn,
                                                   const VoronoiFractureParams& params) {
     const uint32_t targetCount = std::clamp(
         params.cellCount, 2u, std::clamp(params.budgets.maxVoronoiCells, 2u, 256u));
-    detail::FractureRng rng(params.seed, 0x9e3779b97f4a7c15ull);
+    detail::FractureRng rng(params.seed, kVolumetricRngStream);
 
     const Vec3f size = detail::vSub(mx, mn);
     const Vec3f pad{size[0] * 0.02f, size[1] * 0.02f, size[2] * 0.02f};
@@ -135,11 +146,9 @@ inline std::vector<Vec3f> generateVolumetricSites(const Vec3f& mn,
 
     while (sites.size() < targetCount && attempts-- > 0u) {
         Vec3f p{};
-        const bool useImpact = params.hasImpactFocus && (rng.nextFloat01() < conc);
-        if (useImpact) {
-            // Rejection-free spherical radial distribution concentrated near impactPoint.
+        if (params.hasImpactFocus && (rng.nextFloat01() < conc)) {
             const float z = rng.range(-1.f, 1.f);
-            const float phi = rng.range(0.f, 6.28318530717958647692f);
+            const float phi = rng.range(0.f, kTwoPiF);
             const float rxy = std::sqrt(std::max(0.f, 1.f - z * z));
             const float dist = rad * (rng.nextFloat01() * rng.nextFloat01());
             p = {
@@ -152,19 +161,16 @@ inline std::vector<Vec3f> generateVolumetricSites(const Vec3f& mn,
         }
         bool tooClose = false;
         for (const auto& prev : sites) {
-            if (detail::vLenSq(detail::vSub(prev, p)) < 1e-8f) {
+            if (detail::vLenSq(detail::vSub(prev, p)) < kMinSiteDistSq) {
                 tooClose = true;
                 break;
             }
         }
-        if (!tooClose) {
-            sites.push_back(p);
-        }
+        if (!tooClose) sites.push_back(p);
     }
     return sites;
 }
 
-// Builds exact 2D Voronoi neighbor adjacency via SPATIUM Delaunay2.
 inline std::vector<std::vector<uint32_t>> buildNeighbors2D(const std::vector<Vec3f>& sites,
                                                            int uAxis,
                                                            int vAxis,
@@ -183,9 +189,7 @@ inline std::vector<std::vector<uint32_t>> buildNeighbors2D(const std::vector<Vec
     const double cv = 0.5 * (double(mn[size_t(vAxis)]) + double(mx[size_t(vAxis)]));
     const double half = std::max(0.5 * (double(mx[size_t(uAxis)]) - double(mn[size_t(uAxis)])),
                                  0.5 * (double(mx[size_t(vAxis)]) - double(mn[size_t(vAxis)])));
-    if (half <= 1e-8) {
-        return nb;
-    }
+    if (half <= 1e-8) return nb;
 
     constexpr double kLimit = double(spatial::kDelaunayCoordLimit / 2);
     const double scale = kLimit / half;
@@ -200,14 +204,7 @@ inline std::vector<std::vector<uint32_t>> buildNeighbors2D(const std::vector<Vec
     spatial::Delaunay2 del;
     del.build(qpts);
     nb = del.neighbors();
-    // Fallback if all sites were collinear (no triangles formed).
-    bool anyEdge = false;
-    for (const auto& list : nb) {
-        if (!list.empty()) {
-            anyEdge = true;
-            break;
-        }
-    }
+    const bool anyEdge = std::any_of(nb.begin(), nb.end(), [](const auto& l) { return !l.empty(); });
     if (!anyEdge) {
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t j = 0; j < n; ++j) {
@@ -218,8 +215,27 @@ inline std::vector<std::vector<uint32_t>> buildNeighbors2D(const std::vector<Vec
     return nb;
 }
 
-// Builds exact 3D Voronoi neighbor adjacency via SPATIUM DelaunayTetrahedralization.
-// Falls back cleanly to 2D Delaunay or all-pairs if sites are coplanar/fewer than 4.
+inline void appendTetrahedronAdjacency(const spatial::DelaunayTetrahedralization& tet,
+                                       std::vector<std::vector<uint32_t>>& nb) {
+    const std::size_t n = nb.size();
+    for (const auto& t : tet.tetrahedra()) {
+        for (int i = 0; i < 4; ++i) {
+            for (int j = i + 1; j < 4; ++j) {
+                const uint32_t a = t.v[size_t(i)];
+                const uint32_t b = t.v[size_t(j)];
+                if (a < n && b < n && a != b) {
+                    nb[a].push_back(b);
+                    nb[b].push_back(a);
+                }
+            }
+        }
+    }
+    for (auto& list : nb) {
+        std::sort(list.begin(), list.end());
+        list.erase(std::unique(list.begin(), list.end()), list.end());
+    }
+}
+
 inline std::vector<std::vector<uint32_t>> buildNeighbors3D(const std::vector<Vec3f>& sites,
                                                            const Vec3f& mn,
                                                            const Vec3f& mx) {
@@ -231,162 +247,119 @@ inline std::vector<std::vector<uint32_t>> buildNeighbors3D(const std::vector<Vec
         spatial::DelaunayTetrahedralization tet;
         if (tet.build(sites) == spatial::DelaunayTetrahedralization::Status::Ok &&
             !tet.tetrahedra().empty()) {
-            for (const auto& t : tet.tetrahedra()) {
-                for (int i = 0; i < 4; ++i) {
-                    for (int j = i + 1; j < 4; ++j) {
-                        const uint32_t a = t.v[size_t(i)];
-                        const uint32_t b = t.v[size_t(j)];
-                        if (a < n && b < n && a != b) {
-                            nb[a].push_back(b);
-                            nb[b].push_back(a);
-                        }
-                    }
-                }
-            }
-            for (auto& list : nb) {
-                std::sort(list.begin(), list.end());
-                list.erase(std::unique(list.begin(), list.end()), list.end());
-            }
+            appendTetrahedronAdjacency(tet, nb);
             return nb;
         }
     }
 
-    // Coplanar / thin slab or <4 sites: use 2D Delaunay on the two widest axes.
-    const Vec3f size = detail::vSub(mx, mn);
-    int thinAxis = 0;
-    if (size[1] < size[size_t(thinAxis)]) thinAxis = 1;
-    if (size[2] < size[size_t(thinAxis)]) thinAxis = 2;
+    const int thinAxis = resolveThinAxis(detail::vSub(mx, mn), -1);
     return buildNeighbors2D(sites, (thinAxis + 1) % 3, (thinAxis + 2) % 3, mn, mx);
 }
 
-} // namespace voronoi_detail
-
-// Fractures `input` into Voronoi shards using either 2D radial glass shatter or 3D volumetric
-// Voronoi cells. Uses SPATIUM Delaunay2 / DelaunayTetrahedralization for exact dual adjacency,
-// MeshPlaneSlicer for watertight clipping + interior caps, and ShardProperties for physics data.
-inline VoronoiFractureResult fractureMeshVoronoi(const SplitMesh& input,
-                                                 const VoronoiFractureParams& params = {}) {
-    VoronoiFractureResult result{};
-    if (input.empty() || !input.valid()) {
-        return result;
+// Builds bisector planes for one Voronoi cell ordered greedily for slab enclosure
+// (opposing/orthogonal slabs first so the intermediate mesh shrinks rapidly while staying closed).
+inline std::vector<CutPlane> buildOrderedCellPlanes(const std::vector<Vec3f>& sites,
+                                                    std::size_t siteIdx,
+                                                    const std::vector<uint32_t>& neighborIds,
+                                                    bool isRadial,
+                                                    int thinAxis) {
+    struct BisectorCand {
+        CutPlane plane{};
+        float distSq = 0.f;
+        uint32_t nbIdx = 0u;
+        bool picked = false;
+    };
+    std::vector<BisectorCand> cands;
+    cands.reserve(neighborIds.size());
+    for (uint32_t j : neighborIds) {
+        Vec3f diff = detail::vSub(sites[siteIdx], sites[j]);
+        if (isRadial) diff[size_t(thinAxis)] = 0.f;
+        const float d2 = detail::vLenSq(diff);
+        if (d2 <= kMinBisectorDistSq) continue;
+        CutPlane bisector{};
+        bisector.point = detail::vScale(detail::vAdd(sites[siteIdx], sites[j]), 0.5f);
+        bisector.normal = detail::vScale(diff, 1.f / std::sqrt(d2));
+        cands.push_back({bisector, d2, j, false});
     }
+    if (cands.empty()) return {};
 
-    Vec3f parentMin{}, parentMax{};
-    voronoi_detail::computeMeshAabb(input, parentMin, parentMax);
-    const Vec3f parentSize = detail::vSub(parentMax, parentMin);
+    std::sort(cands.begin(), cands.end(), [](const BisectorCand& a, const BisectorCand& b) {
+        return a.distSq != b.distSq ? a.distSq < b.distSq : a.nbIdx < b.nbIdx;
+    });
 
-    int thinAxis = params.paneThinAxis;
-    if (thinAxis < 0 || thinAxis > 2) {
-        thinAxis = 0;
-        if (parentSize[1] < parentSize[size_t(thinAxis)]) thinAxis = 1;
-        if (parentSize[2] < parentSize[size_t(thinAxis)]) thinAxis = 2;
+    std::vector<CutPlane> cellPlanes;
+    cellPlanes.reserve(cands.size());
+    cellPlanes.push_back(cands[0].plane);
+    cands[0].picked = true;
+    while (cellPlanes.size() < cands.size()) {
+        std::size_t bestIdx = cands.size();
+        float bestScore = std::numeric_limits<float>::infinity();
+        for (std::size_t c = 0u; c < cands.size(); ++c) {
+            if (cands[c].picked) continue;
+            float maxAlign = -1.f;
+            for (const auto& chosen : cellPlanes) {
+                maxAlign = std::max(maxAlign, detail::vDot(cands[c].plane.normal, chosen.normal));
+            }
+            const float score = maxAlign + kSlabDistanceWeight * std::sqrt(cands[c].distSq);
+            if (score < bestScore) {
+                bestScore = score;
+                bestIdx = c;
+            }
+        }
+        if (bestIdx == cands.size()) break;
+        cands[bestIdx].picked = true;
+        cellPlanes.push_back(cands[bestIdx].plane);
     }
+    return cellPlanes;
+}
 
-    const bool isRadial = (params.style == FractureStyle::RadialGlass);
-    result.sites = isRadial
-        ? voronoi_detail::generateRadialGlassSites(parentMin, parentMax, thinAxis, params)
-        : voronoi_detail::generateVolumetricSites(parentMin, parentMax, params);
-
-    if (result.sites.size() < 2u) {
-        return result;
+inline SplitMesh clipCellAgainstPlanes(const SplitMesh& input,
+                                       const std::vector<CutPlane>& cellPlanes,
+                                       const spatial::FloatBoxHierarchy* rootBvhPtr,
+                                       const VoronoiFractureParams& params,
+                                       slicer_detail::SlicerScratch& scratch) {
+    SplitMesh cellMesh;
+    bool firstClip = true;
+    for (const auto& bisector : cellPlanes) {
+        if (firstClip) {
+            (void)clipMeshToPositiveHalfSpaceOut(
+                input, cellMesh, bisector, params.capPolicy, params.budgets, rootBvhPtr, &scratch, true);
+            firstClip = false;
+        } else {
+            (void)clipMeshToPositiveHalfSpace(
+                cellMesh, bisector, params.capPolicy, params.budgets, nullptr, &scratch, true);
+        }
+        if (cellMesh.empty()) break;
     }
+    return cellMesh;
+}
 
-    const std::size_t nSites = result.sites.size();
-    const auto neighbors = isRadial
-        ? voronoi_detail::buildNeighbors2D(
-              result.sites, (thinAxis + 1) % 3, (thinAxis + 2) % 3, parentMin, parentMax)
-        : voronoi_detail::buildNeighbors3D(result.sites, parentMin, parentMax);
-
-    // Prebuild SPATIUM triangle hierarchy once for high-poly inputs where traversal amortizes build cost.
-    spatial::FloatBoxHierarchy rootBvh;
-    const spatial::FloatBoxHierarchy* rootBvhPtr = nullptr;
-    if (input.triangleCount() >= 2048u) {
-        slicer_detail::buildTriangleHierarchy(input, rootBvh);
-        rootBvhPtr = &rootBvh;
-    }
-
+inline void appendVoronoiCellShards(const SplitMesh& input,
+                                    const std::vector<std::vector<uint32_t>>& neighbors,
+                                    const Vec3f& parentMin,
+                                    const Vec3f& parentMax,
+                                    bool isRadial,
+                                    int thinAxis,
+                                    const VoronoiFractureParams& params,
+                                    const spatial::FloatBoxHierarchy* rootBvhPtr,
+                                    VoronoiFractureResult& result,
+                                    std::vector<std::vector<std::size_t>>& cellToShardIndices) {
+    const float eps = std::max(params.budgets.epsilon, slicer_detail::kMinSliceEps);
+    const float islandEps = std::max(eps * 2.f, slicer_detail::kMinIslandEps);
     uint32_t nextShardId = 1u;
-    std::vector<std::vector<std::size_t>> cellToShardIndices(nSites);
-    const float eps = std::max(params.budgets.epsilon, 1e-7f);
     slicer_detail::SlicerScratch scratch;
 
-    for (std::size_t i = 0; i < nSites; ++i) {
-        const auto& nb = neighbors[i];
-        if (nb.empty()) continue;
+    for (std::size_t i = 0; i < result.sites.size(); ++i) {
+        if (neighbors[i].empty()) continue;
+        const auto cellPlanes = buildOrderedCellPlanes(result.sites, i, neighbors[i], isRadial, thinAxis);
+        if (cellPlanes.empty()) continue;
 
-        // Build bisector planes for every Delaunay neighbor of site `i`.
-        struct BisectorCand {
-            CutPlane plane{};
-            float distSq = 0.f;
-            uint32_t nbIdx = 0u;
-            bool picked = false;
-        };
-        std::vector<BisectorCand> cands;
-        cands.reserve(nb.size());
-        for (uint32_t j : nb) {
-            Vec3f diff = detail::vSub(result.sites[i], result.sites[j]);
-            if (isRadial) {
-                diff[size_t(thinAxis)] = 0.f;
-            }
-            const float d2 = detail::vLenSq(diff);
-            if (d2 <= 1e-12f) continue;
-            CutPlane bisector{};
-            bisector.point = detail::vScale(detail::vAdd(result.sites[i], result.sites[j]), 0.5f);
-            bisector.normal = detail::vScale(diff, 1.f / std::sqrt(d2));
-            cands.push_back({bisector, d2, j, false});
-        }
-        if (cands.empty()) continue;
-        std::sort(cands.begin(), cands.end(), [](const BisectorCand& a, const BisectorCand& b) {
-            if (a.distSq != b.distSq) return a.distSq < b.distSq;
-            return a.nbIdx < b.nbIdx;
-        });
-
-        // Slab-enclosing greedy ordering: pick closest plane first, then planes maximizing
-        // angular spread (opposing/orthogonal slabs first) so the mesh shrinks 5-10x in 2-3 cuts
-        // while keeping every intermediate mesh 100% closed and watertight!
-        std::vector<CutPlane> cellPlanes;
-        cellPlanes.reserve(cands.size());
-        cellPlanes.push_back(cands[0].plane);
-        cands[0].picked = true;
-        while (cellPlanes.size() < cands.size()) {
-            std::size_t bestIdx = cands.size();
-            float bestScore = std::numeric_limits<float>::infinity();
-            for (std::size_t c = 0u; c < cands.size(); ++c) {
-                if (cands[c].picked) continue;
-                float maxAlign = -1.f;
-                for (const auto& chosen : cellPlanes) {
-                    maxAlign = std::max(maxAlign, detail::vDot(cands[c].plane.normal, chosen.normal));
-                }
-                // Favor small max alignment (opposing/orthogonal) and close neighbors.
-                const float score = maxAlign + 0.15f * std::sqrt(cands[c].distSq);
-                if (score < bestScore) {
-                    bestScore = score;
-                    bestIdx = c;
-                }
-            }
-            if (bestIdx == cands.size()) break;
-            cands[bestIdx].picked = true;
-            cellPlanes.push_back(cands[bestIdx].plane);
-        }
-
-        SplitMesh cellMesh;
-        bool firstClip = true;
-        for (const auto& bisector : cellPlanes) {
-            if (firstClip) {
-                (void)clipMeshToPositiveHalfSpaceOut(
-                    input, cellMesh, bisector, params.capPolicy, params.budgets, rootBvhPtr, &scratch, true);
-                firstClip = false;
-            } else {
-                (void)clipMeshToPositiveHalfSpace(
-                    cellMesh, bisector, params.capPolicy, params.budgets, nullptr, &scratch, true);
-            }
-            if (cellMesh.empty()) break;
-        }
+        SplitMesh cellMesh = clipCellAgainstPlanes(input, cellPlanes, rootBvhPtr, params, scratch);
         if (cellMesh.empty()) continue;
 
         std::vector<SplitMesh> parts;
         if (params.capPolicy.splitDisconnectedIslands) {
-            parts = splitConnectedIslands(cellMesh, params.budgets.maxIslands, std::max(eps * 2.f, 1e-5f));
+            parts = splitConnectedIslands(cellMesh, params.budgets.maxIslands, islandEps);
         } else {
             parts.push_back(std::move(cellMesh));
         }
@@ -405,37 +378,83 @@ inline VoronoiFractureResult fractureMeshVoronoi(const SplitMesh& input,
                 continue;
             }
             if (params.keepBorderAnchored) {
-                shard.anchored = voronoi_detail::isBorderShard(
+                shard.anchored = isBorderShard(
                     shard.props.aabbMin, shard.props.aabbMax,
-                    parentMin, parentMax,
-                    isRadial ? thinAxis : -1,
-                    params.anchorBorderMargin);
+                    parentMin, parentMax, isRadial ? thinAxis : -1, params.anchorBorderMargin);
             }
             cellToShardIndices[i].push_back(result.shards.size());
             result.shards.push_back(std::move(shard));
         }
     }
+}
 
-    // Build deterministic contact adjacency pairs from Delaunay dual edges + touching AABBs.
-    const float contactTol = std::max(eps * 8.f, 1e-3f);
-    for (std::size_t i = 0; i < nSites; ++i) {
+inline std::vector<std::vector<uint32_t>> generateRadialGlassShards(
+    const SplitMesh& input,
+    const Vec3f& parentMin,
+    const Vec3f& parentMax,
+    int thinAxis,
+    const VoronoiFractureParams& params,
+    const spatial::FloatBoxHierarchy* rootBvhPtr,
+    VoronoiFractureResult& result,
+    std::vector<std::vector<std::size_t>>& cellToShardIndices) {
+    result.sites = generateRadialGlassSites(parentMin, parentMax, thinAxis, params);
+    if (result.sites.size() < 2u) return {};
+    auto neighbors = buildNeighbors2D(
+        result.sites, (thinAxis + 1) % 3, (thinAxis + 2) % 3, parentMin, parentMax);
+    cellToShardIndices.assign(result.sites.size(), {});
+    appendVoronoiCellShards(
+        input, neighbors, parentMin, parentMax, true, thinAxis, params, rootBvhPtr,
+        result, cellToShardIndices);
+    return neighbors;
+}
+
+inline std::vector<std::vector<uint32_t>> generateVoronoi3DShards(
+    const SplitMesh& input,
+    const Vec3f& parentMin,
+    const Vec3f& parentMax,
+    const VoronoiFractureParams& params,
+    const spatial::FloatBoxHierarchy* rootBvhPtr,
+    VoronoiFractureResult& result,
+    std::vector<std::vector<std::size_t>>& cellToShardIndices) {
+    result.sites = generateVolumetricSites(parentMin, parentMax, params);
+    if (result.sites.size() < 2u) return {};
+    auto neighbors = buildNeighbors3D(result.sites, parentMin, parentMax);
+    cellToShardIndices.assign(result.sites.size(), {});
+    appendVoronoiCellShards(
+        input, neighbors, parentMin, parentMax, false, -1, params, rootBvhPtr,
+        result, cellToShardIndices);
+    return neighbors;
+}
+
+inline void linkTouchingCellShards(const std::vector<std::size_t>& shardsA,
+                                   const std::vector<std::size_t>& shardsB,
+                                   float contactTol,
+                                   VoronoiFractureResult& result) {
+    for (std::size_t sa : shardsA) {
+        for (std::size_t sb : shardsB) {
+            const auto& a = result.shards[sa];
+            const auto& b = result.shards[sb];
+            if (!aabbsTouch(a.props.aabbMin, a.props.aabbMax,
+                            b.props.aabbMin, b.props.aabbMax, contactTol)) {
+                continue;
+            }
+            result.adjacencyPairs.emplace_back(
+                std::min(a.shardId, b.shardId), std::max(a.shardId, b.shardId));
+            result.shards[sa].neighborShardIds.push_back(b.shardId);
+            result.shards[sb].neighborShardIds.push_back(a.shardId);
+        }
+    }
+}
+
+inline void finalizeShardOutputs(const std::vector<std::vector<uint32_t>>& neighbors,
+                                 const std::vector<std::vector<std::size_t>>& cellToShardIndices,
+                                 float eps,
+                                 VoronoiFractureResult& result) {
+    const float contactTol = std::max(eps * 8.f, kMinContactTol);
+    for (std::size_t i = 0; i < neighbors.size(); ++i) {
         for (uint32_t j : neighbors[i]) {
             if (j <= i) continue;
-            for (std::size_t sa : cellToShardIndices[i]) {
-                for (std::size_t sb : cellToShardIndices[j]) {
-                    const auto& A = result.shards[sa];
-                    const auto& B = result.shards[sb];
-                    if (voronoi_detail::aabbsTouch(
-                            A.props.aabbMin, A.props.aabbMax,
-                            B.props.aabbMin, B.props.aabbMax, contactTol)) {
-                        const uint32_t lo = std::min(A.shardId, B.shardId);
-                        const uint32_t hi = std::max(A.shardId, B.shardId);
-                        result.adjacencyPairs.emplace_back(lo, hi);
-                        result.shards[sa].neighborShardIds.push_back(B.shardId);
-                        result.shards[sb].neighborShardIds.push_back(A.shardId);
-                    }
-                }
-            }
+            linkTouchingCellShards(cellToShardIndices[i], cellToShardIndices[j], contactTol, result);
         }
     }
     std::sort(result.adjacencyPairs.begin(), result.adjacencyPairs.end());
@@ -448,8 +467,45 @@ inline VoronoiFractureResult fractureMeshVoronoi(const SplitMesh& input,
             std::unique(shard.neighborShardIds.begin(), shard.neighborShardIds.end()),
             shard.neighborShardIds.end());
     }
-
     result.succeeded = !result.shards.empty();
+}
+
+} // namespace voronoi_detail
+
+// Fractures `input` into Voronoi shards using either 2D radial glass shatter or 3D volumetric
+// Voronoi cells. Uses SPATIUM Delaunay2 / DelaunayTetrahedralization for exact dual adjacency,
+// MeshPlaneSlicer for watertight clipping + interior caps, and ShardProperties for physics data.
+inline VoronoiFractureResult fractureMeshVoronoi(const SplitMesh& input,
+                                                 const VoronoiFractureParams& params = {}) {
+    VoronoiFractureResult result{};
+    if (input.empty() || !input.valid()) {
+        return result;
+    }
+
+    Vec3f parentMin{}, parentMax{};
+    voronoi_detail::computeMeshAabb(input, parentMin, parentMax);
+    const int thinAxis = voronoi_detail::resolveThinAxis(
+        detail::vSub(parentMax, parentMin), params.paneThinAxis);
+
+    spatial::FloatBoxHierarchy rootBvh;
+    const spatial::FloatBoxHierarchy* rootBvhPtr = nullptr;
+    if (input.triangleCount() >= voronoi_detail::kBvhMinTriangles) {
+        slicer_detail::buildTriangleHierarchy(input, rootBvh);
+        rootBvhPtr = &rootBvh;
+    }
+
+    std::vector<std::vector<std::size_t>> cellToShardIndices;
+    const auto neighbors = (params.style == FractureStyle::RadialGlass)
+        ? voronoi_detail::generateRadialGlassShards(
+              input, parentMin, parentMax, thinAxis, params, rootBvhPtr, result, cellToShardIndices)
+        : voronoi_detail::generateVoronoi3DShards(
+              input, parentMin, parentMax, params, rootBvhPtr, result, cellToShardIndices);
+    if (neighbors.empty()) {
+        return result;
+    }
+
+    const float eps = std::max(params.budgets.epsilon, slicer_detail::kMinSliceEps);
+    voronoi_detail::finalizeShardOutputs(neighbors, cellToShardIndices, eps, result);
     return result;
 }
 

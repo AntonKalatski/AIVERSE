@@ -34,83 +34,10 @@ public:
     }
 
     static bool validateZone(const AnatomyZoneDef& zone, std::string* error = nullptr) {
-        if (zone.id <= 0) {
-            return fail(error, "zone id must be positive");
-        }
-        if (zone.parentId < 0 || zone.parentId == zone.id) {
-            return fail(error, "zone parentId invalid or self-referential");
-        }
-        if (zone.massMilli <= 0 || zone.massMilli > 100000000) {
-            return fail(error, "zone massMilli out of range");
-        }
-        if (zone.bodyDamageScaleMilli < 0 ||
-            zone.bodyDamageScaleMilli > kAnatomyMaxMultiplierMilli) {
-            return fail(error, "zone bodyDamageScaleMilli out of range");
-        }
-        if (zone.fractureBoneRatioMilli < 0 ||
-            zone.fractureBoneRatioMilli > kAnatomyMilliScale) {
-            return fail(error, "zone fractureBoneRatioMilli out of range");
-        }
-        if (zone.severIntegrityThresholdMilli < 0 ||
-            zone.severIntegrityThresholdMilli > kAnatomyMilliScale) {
-            return fail(error, "zone severIntegrityThresholdMilli out of range");
-        }
-        if (zone.gibOverkillMultiplierMilli < 0 ||
-            zone.gibOverkillMultiplierMilli > kAnatomyMaxMultiplierMilli) {
-            return fail(error, "zone gibOverkillMultiplierMilli out of range");
-        }
-        if (zone.cutAngleCosMaxMilli < 0 || zone.cutAngleCosMaxMilli > kAnatomyMilliScale) {
-            return fail(error, "zone cutAngleCosMaxMilli out of range");
-        }
-        if (zone.severAngleBonusMilli < 0 ||
-            zone.severAngleBonusMilli > kAnatomyMaxMultiplierMilli) {
-            return fail(error, "zone severAngleBonusMilli out of range");
-        }
-        if (zone.localBoneAxis.lengthSq().raw <= 0 || !policyBounded(zone.localBoneAxis)) {
-            return fail(error, "zone localBoneAxis must be non-zero and bounded");
-        }
-        if (zone.hasLocalShape && !valid(zone.localShape)) {
-            return fail(error, "zone localShape is invalid");
-        }
-        if (zone.layers.empty() || zone.layers.size() > kAnatomyMaxLayersPerZone) {
-            return fail(error, "zone must contain 1..8 layers");
-        }
-        std::set<int32_t> layerIds;
-        for (const auto& layer : zone.layers) {
-            if (!layerIds.insert(layer.id).second) {
-                return fail(error, "duplicate layer id within zone");
-            }
-            if (!validateLayer(layer, error)) {
-                return false;
-            }
-        }
-        if (zone.capabilities.size() > kAnatomyMaxCapabilitySlots) {
-            return fail(error, "too many capability contributions on zone");
-        }
-        std::set<int32_t> slotIds;
-        for (const auto& cap : zone.capabilities) {
-            if (cap.slotId <= 0 || !slotIds.insert(cap.slotId).second) {
-                return fail(error, "capability slotId must be positive and unique per zone");
-            }
-            if (cap.intactMilli < 0 || cap.intactMilli > kAnatomyMilliScale ||
-                cap.fracturedMilli < 0 || cap.fracturedMilli > kAnatomyMilliScale ||
-                cap.severedMilli < 0 || cap.severedMilli > kAnatomyMilliScale) {
-                return fail(error, "capability contribution must be within 0..1000");
-            }
-        }
-        if (zone.cutWoundType < 0 || zone.fractureWoundType < 0 || zone.severWoundType < 0) {
-            return fail(error, "wound type ids must be non-negative");
-        }
-        if (!isValidSupportRole(zone.supportRole)) {
-            return fail(error, "zone supportRole out of range");
-        }
-        if (!isValidFractureStyle(zone.fractureStyle)) {
-            return fail(error, "zone fractureStyle out of range");
-        }
-        if (zone.capSurfaceTag < 0 || zone.capSurfaceTag > 1000000) {
-            return fail(error, "zone capSurfaceTag out of range");
-        }
-        return true;
+        if (!validateZoneScalars(zone, error)) return false;
+        if (!validateZoneLayers(zone, error)) return false;
+        if (!validateZoneCapabilities(zone, error)) return false;
+        return validateZoneMetadata(zone, error);
     }
 
     static bool validate(const AnatomyProfileDef& profile, std::string* error = nullptr) {
@@ -130,21 +57,118 @@ public:
         if (profile.maxPersistentWounds > kAnatomyMaxPersistentWounds) {
             return fail(error, "profile maxPersistentWounds out of range");
         }
-        if (!validateDamageConfig(profile.damageConfig, error)) {
+        if (!validateDamageConfig(profile.damageConfig, error) ||
+            !validateRules(profile.rules, error)) {
             return false;
         }
-        if (!validateRules(profile.rules, error)) {
-            return false;
-        }
+        return validateHierarchy(profile, error);
+    }
 
+    static bool validateState(const AnatomyProfileDef& profile,
+                              const AnatomyBodyState& state,
+                              std::string* error = nullptr) {
+        if (!validate(profile, error)) return false;
+        if (!validateStateHeader(profile, state, error)) return false;
+        if (!validateStateZones(profile, state, error)) return false;
+        if (!validateStateFragments(profile, state, error)) return false;
+        return validateStateWounds(profile, state, error);
+    }
+
+private:
+    static constexpr int32_t kMaxZoneMassMilli = 100000000;
+    static constexpr int32_t kMaxTagId = 1000000;
+    static constexpr int32_t kMaxWoundDimMilli = 2000;
+
+    static bool validateZoneScalars(const AnatomyZoneDef& zone, std::string* error) {
+        if (zone.id <= 0) return fail(error, "zone id must be positive");
+        if (zone.parentId < 0 || zone.parentId == zone.id) {
+            return fail(error, "zone parentId invalid or self-referential");
+        }
+        if (zone.massMilli <= 0 || zone.massMilli > kMaxZoneMassMilli) {
+            return fail(error, "zone massMilli out of range");
+        }
+        if (zone.bodyDamageScaleMilli < 0 || zone.bodyDamageScaleMilli > kAnatomyMaxMultiplierMilli) {
+            return fail(error, "zone bodyDamageScaleMilli out of range");
+        }
+        if (zone.fractureBoneRatioMilli < 0 || zone.fractureBoneRatioMilli > kAnatomyMilliScale) {
+            return fail(error, "zone fractureBoneRatioMilli out of range");
+        }
+        if (zone.severIntegrityThresholdMilli < 0 ||
+            zone.severIntegrityThresholdMilli > kAnatomyMilliScale) {
+            return fail(error, "zone severIntegrityThresholdMilli out of range");
+        }
+        if (zone.gibOverkillMultiplierMilli < 0 ||
+            zone.gibOverkillMultiplierMilli > kAnatomyMaxMultiplierMilli) {
+            return fail(error, "zone gibOverkillMultiplierMilli out of range");
+        }
+        if (zone.cutAngleCosMaxMilli < 0 || zone.cutAngleCosMaxMilli > kAnatomyMilliScale) {
+            return fail(error, "zone cutAngleCosMaxMilli out of range");
+        }
+        if (zone.severAngleBonusMilli < 0 || zone.severAngleBonusMilli > kAnatomyMaxMultiplierMilli) {
+            return fail(error, "zone severAngleBonusMilli out of range");
+        }
+        if (zone.localBoneAxis.lengthSq() <= Fixed{} || !policyBounded(zone.localBoneAxis)) {
+            return fail(error, "zone localBoneAxis must be non-zero and bounded");
+        }
+        if (zone.hasLocalShape && !valid(zone.localShape)) {
+            return fail(error, "zone localShape is invalid");
+        }
+        return true;
+    }
+
+    static bool validateZoneLayers(const AnatomyZoneDef& zone, std::string* error) {
+        if (zone.layers.empty() || zone.layers.size() > kAnatomyMaxLayersPerZone) {
+            return fail(error, "zone must contain 1..8 layers");
+        }
+        std::set<int32_t> layerIds;
+        for (const auto& layer : zone.layers) {
+            if (!layerIds.insert(layer.id).second) {
+                return fail(error, "duplicate layer id within zone");
+            }
+            if (!validateLayer(layer, error)) return false;
+        }
+        return true;
+    }
+
+    static bool validateZoneCapabilities(const AnatomyZoneDef& zone, std::string* error) {
+        if (zone.capabilities.size() > kAnatomyMaxCapabilitySlots) {
+            return fail(error, "too many capability contributions on zone");
+        }
+        std::set<int32_t> slotIds;
+        for (const auto& cap : zone.capabilities) {
+            if (cap.slotId <= 0 || !slotIds.insert(cap.slotId).second) {
+                return fail(error, "capability slotId must be positive and unique per zone");
+            }
+            if (cap.intactMilli < 0 || cap.intactMilli > kAnatomyMilliScale ||
+                cap.fracturedMilli < 0 || cap.fracturedMilli > kAnatomyMilliScale ||
+                cap.severedMilli < 0 || cap.severedMilli > kAnatomyMilliScale) {
+                return fail(error, "capability contribution must be within 0..1000");
+            }
+        }
+        return true;
+    }
+
+    static bool validateZoneMetadata(const AnatomyZoneDef& zone, std::string* error) {
+        if (zone.cutWoundType < 0 || zone.fractureWoundType < 0 || zone.severWoundType < 0) {
+            return fail(error, "wound type ids must be non-negative");
+        }
+        if (!isValidSupportRole(zone.supportRole)) {
+            return fail(error, "zone supportRole out of range");
+        }
+        if (!isValidFractureStyle(zone.fractureStyle)) {
+            return fail(error, "zone fractureStyle out of range");
+        }
+        if (zone.capSurfaceTag < 0 || zone.capSurfaceTag > kMaxTagId) {
+            return fail(error, "zone capSurfaceTag out of range");
+        }
+        return true;
+    }
+
+    static bool validateHierarchy(const AnatomyProfileDef& profile, std::string* error) {
         std::size_t rootCount = 0;
         for (const auto& [key, zone] : profile.zones) {
-            if (key != zone.id) {
-                return fail(error, "zone map key must match zone.id");
-            }
-            if (!validateZone(zone, error)) {
-                return false;
-            }
+            if (key != zone.id) return fail(error, "zone map key must match zone.id");
+            if (!validateZone(zone, error)) return false;
             if (zone.parentId == 0) {
                 ++rootCount;
             } else if (!profile.zones.contains(zone.parentId)) {
@@ -154,8 +178,6 @@ public:
         if (rootCount == 0) {
             return fail(error, "profile anatomy tree must have at least one root zone");
         }
-
-        // Verify strict acyclicity by walking parent links with bounded depth.
         for (const auto& [zoneId, zone] : profile.zones) {
             int64_t cursor = zone.parentId;
             std::size_t hops = 0;
@@ -174,12 +196,9 @@ public:
         return true;
     }
 
-    static bool validateState(const AnatomyProfileDef& profile,
-                              const AnatomyBodyState& state,
-                              std::string* error = nullptr) {
-        if (!validate(profile, error)) {
-            return false;
-        }
+    static bool validateStateHeader(const AnatomyProfileDef& profile,
+                                    const AnatomyBodyState& state,
+                                    std::string* error) {
         if (state.profileId != profile.id || state.profileVersion != profile.version) {
             return fail(error, "state profile id/version mismatch");
         }
@@ -197,12 +216,15 @@ public:
             (profile.maxPersistentWounds == 0 && !state.wounds.empty())) {
             return fail(error, "wounds exceed profile persistent wound budget");
         }
+        return true;
+    }
 
+    static bool validateStateZones(const AnatomyProfileDef& profile,
+                                   const AnatomyBodyState& state,
+                                   std::string* error) {
         for (const auto& [zoneId, zoneDef] : profile.zones) {
             const auto it = state.zones.find(zoneId);
-            if (it == state.zones.end()) {
-                return fail(error, "state missing zone from profile");
-            }
+            if (it == state.zones.end()) return fail(error, "state missing zone from profile");
             const auto& zs = it->second;
             if (zs.layerIntegrity.size() != zoneDef.layers.size()) {
                 return fail(error, "state zone layer count mismatch");
@@ -217,20 +239,23 @@ public:
                 return fail(error, "gibbed zone must also be marked detached");
             }
             for (std::size_t i = 0; i < zoneDef.layers.size(); ++i) {
-                if (zs.layerIntegrity[i] < 0 ||
-                    zs.layerIntegrity[i] > zoneDef.layers[i].maxIntegrity) {
+                if (zs.layerIntegrity[i] < 0 || zs.layerIntegrity[i] > zoneDef.layers[i].maxIntegrity) {
                     return fail(error, "state layer integrity out of range");
                 }
             }
             if (zoneDef.parentId != 0) {
                 const auto parentIt = state.zones.find(zoneDef.parentId);
-                if (parentIt != state.zones.end() &&
-                    !parentIt->second.isAlive() && zs.isAlive()) {
+                if (parentIt != state.zones.end() && !parentIt->second.isAlive() && zs.isAlive()) {
                     return fail(error, "alive child zone under detached parent");
                 }
             }
         }
+        return true;
+    }
 
+    static bool validateStateFragments(const AnatomyProfileDef& profile,
+                                       const AnatomyBodyState& state,
+                                       std::string* error) {
         uint64_t prevFragmentId = 0;
         for (const auto& frag : state.activeFragments) {
             if (frag.fragmentId == 0 || frag.fragmentId >= state.nextFragmentId ||
@@ -242,6 +267,12 @@ public:
             }
             prevFragmentId = frag.fragmentId;
         }
+        return true;
+    }
+
+    static bool validateStateWounds(const AnatomyProfileDef& profile,
+                                    const AnatomyBodyState& state,
+                                    std::string* error) {
         uint64_t prevWoundId = 0;
         for (const auto& w : state.wounds) {
             if (w.woundId == 0 || w.woundId >= state.nextWoundId || w.woundId <= prevWoundId) {
@@ -256,8 +287,8 @@ public:
             }
             if (!policyBounded(w.localPoint) || !policyBounded(w.localNormal) ||
                 !policyBounded(w.exitLocalPoint) ||
-                w.radiusMilli <= 0 || w.radiusMilli > 2000 ||
-                w.depthMilli < 0 || w.depthMilli > 2000 ||
+                w.radiusMilli <= 0 || w.radiusMilli > kMaxWoundDimMilli ||
+                w.depthMilli < 0 || w.depthMilli > kMaxWoundDimMilli ||
                 w.severityMilli < 0 || w.severityMilli > kAnatomyMilliScale) {
                 return fail(error, "wound geometry or intensity out of range");
             }
@@ -266,7 +297,6 @@ public:
         return true;
     }
 
-private:
     static bool validateDamageConfig(const AnatomyDamageConfig& cfg, std::string* error) {
         if (cfg.severThresholdScaleMilli < 0 || cfg.severThresholdScaleMilli > kAnatomyMaxMultiplierMilli ||
             cfg.gibThresholdScaleMilli < 0 || cfg.gibThresholdScaleMilli > kAnatomyMaxMultiplierMilli ||
@@ -276,6 +306,7 @@ private:
         }
         return true;
     }
+
     static bool validateRules(const AnatomyCapabilityRules& rules, std::string* error) {
         if (rules.crawlSlotId < 0 || rules.knockdownSlotId < 0) {
             return fail(error, "capability rule slot ids must be non-negative");
@@ -293,9 +324,7 @@ private:
         }
         std::set<int32_t> seenDisarmSlots;
         for (int32_t slot : rules.disarmSlotIds) {
-            if (slot <= 0) {
-                return fail(error, "disarmSlotIds must be positive");
-            }
+            if (slot <= 0) return fail(error, "disarmSlotIds must be positive");
             if (!seenDisarmSlots.insert(slot).second) {
                 return fail(error, "duplicate slot id in disarmSlotIds");
             }
@@ -304,9 +333,7 @@ private:
     }
 
     static bool fail(std::string* error, const char* message) {
-        if (error) {
-            *error = message;
-        }
+        if (error) *error = message;
         return false;
     }
 };
@@ -452,9 +479,7 @@ public:
 
     std::optional<AnatomyProfileDef> build(std::string* error = nullptr) const {
         if (hasDuplicateZoneId_) {
-            if (error) {
-                *error = "duplicate zone id added to AnatomyProfileBuilder";
-            }
+            if (error) *error = "duplicate zone id added to AnatomyProfileBuilder";
             return std::nullopt;
         }
         if (!AnatomyProfileValidator::validate(profile_, error)) {

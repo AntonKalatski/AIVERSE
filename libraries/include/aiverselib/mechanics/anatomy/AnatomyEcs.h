@@ -1,8 +1,8 @@
 #pragma once
-// anatomy-damage: optional genre-independent ECS adapter over Simulation/World.
+// anatomy-damage: optional shared ECS adapter over Simulation/World.
 // Registers persistent v1 component ("anatomy.body") and queue ("anatomy.queue"),
 // drains ordered commands against generation-safe Entity handles, and publishes
-// read-only per-tick results without depending on modules/rts or modules/fps.
+// read-only per-tick results with zero legacy module coupling.
 
 #include "Anatomy.h"
 #include "engine/sim/Simulation.h"

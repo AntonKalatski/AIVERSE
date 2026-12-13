@@ -357,6 +357,88 @@ private:
         return shape;
     }
 
+    static void parseZoneScalars(const Json& node, const std::string& path, AnatomyZoneDef& zone) {
+        zone.id = readInt(node, "id", path, 0, 1, 1000000000, true);
+        zone.parentId = readInt(node, "parentId", path, 0, 0, 1000000000, false);
+        zone.name = readString(node, "name", path, "", false);
+        zone.visualBoneId = static_cast<int32_t>(readInt(node, "visualBoneId", path, 0, 0, 1000000, false));
+        zone.stumpCapId = static_cast<int32_t>(readInt(node, "stumpCapId", path, 0, 0, 1000000, false));
+        zone.massMilli = static_cast<int32_t>(readInt(node, "massMilli", path, 1000, 1, 100000000, false));
+        zone.vital = readBool(node, "vital", path, false);
+        zone.severable = readBool(node, "severable", path, true);
+        zone.gibable = readBool(node, "gibable", path, true);
+        zone.regrowable = readBool(node, "regrowable", path, false);
+        zone.bodyDamageScaleMilli = static_cast<int32_t>(
+            readInt(node, "bodyDamageScaleMilli", path, 1000, 0, kAnatomyMaxMultiplierMilli, false));
+        zone.fractureBoneRatioMilli = static_cast<int32_t>(
+            readInt(node, "fractureBoneRatioMilli", path, 350, 0, kAnatomyMilliScale, false));
+        zone.severIntegrityThresholdMilli = static_cast<int32_t>(
+            readInt(node, "severIntegrityThresholdMilli", path, 0, 0, kAnatomyMilliScale, false));
+        zone.gibOverkillMultiplierMilli = static_cast<int32_t>(
+            readInt(node, "gibOverkillMultiplierMilli", path, 2000, 0, kAnatomyMaxMultiplierMilli, false));
+        if (node.has("localBoneAxisMilli")) {
+            zone.localBoneAxis = readMilliVec3(node["localBoneAxisMilli"], path + ".localBoneAxisMilli");
+        }
+        zone.cutAngleCosMaxMilli = static_cast<int32_t>(
+            readInt(node, "cutAngleCosMaxMilli", path, 450, 0, kAnatomyMilliScale, false));
+        zone.severAngleBonusMilli = static_cast<int32_t>(
+            readInt(node, "severAngleBonusMilli", path, 500, 0, kAnatomyMaxMultiplierMilli, false));
+    }
+
+    static void parseZoneLayers(const Json& node, const std::string& path, AnatomyZoneDef& zone) {
+        if (!node.has("layers") || !node["layers"].isArray()) {
+            throw JsonError(path + ".layers: expected non-empty array");
+        }
+        const auto& layersArr = node["layers"].items();
+        if (layersArr.empty() || layersArr.size() > kAnatomyMaxLayersPerZone) {
+            throw JsonError(path + ".layers: must contain 1..8 layers");
+        }
+        for (std::size_t i = 0; i < layersArr.size(); ++i) {
+            zone.layers.push_back(
+                parseLayer(layersArr[i], path + ".layers[" + std::to_string(i) + "]"));
+        }
+    }
+
+    static void parseZoneCapabilities(const Json& node, const std::string& path, AnatomyZoneDef& zone) {
+        if (!node.has("capabilities")) return;
+        const Json& capsNode = node["capabilities"];
+        if (!capsNode.isArray() || capsNode.items().size() > kAnatomyMaxCapabilitySlots) {
+            throw JsonError(path + ".capabilities: expected bounded array");
+        }
+        for (std::size_t i = 0; i < capsNode.items().size(); ++i) {
+            const std::string cPath = path + ".capabilities[" + std::to_string(i) + "]";
+            const Json& cn = capsNode[i];
+            if (!cn.isObject()) {
+                throw JsonError(cPath + ": expected object");
+            }
+            checkAllowedKeys(cn, cPath, {"slotId", "intactMilli", "fracturedMilli", "severedMilli"});
+            AnatomyCapabilityContribution cap;
+            cap.slotId = static_cast<int32_t>(readInt(cn, "slotId", cPath, 0, 1, 1000000, true));
+            cap.intactMilli = static_cast<int32_t>(
+                readInt(cn, "intactMilli", cPath, 0, 0, kAnatomyMilliScale, true));
+            cap.fracturedMilli = static_cast<int32_t>(
+                readInt(cn, "fracturedMilli", cPath, 0, 0, kAnatomyMilliScale, false));
+            cap.severedMilli = static_cast<int32_t>(
+                readInt(cn, "severedMilli", cPath, 0, 0, kAnatomyMilliScale, false));
+            zone.capabilities.push_back(cap);
+        }
+    }
+
+    static void parseZoneMetadata(const Json& node, const std::string& path, AnatomyZoneDef& zone) {
+        zone.cutWoundType = readInt(node, "cutWoundType", path, 0, 0, 1000000, false);
+        zone.fractureWoundType = readInt(node, "fractureWoundType", path, 0, 0, 1000000, false);
+        zone.severWoundType = readInt(node, "severWoundType", path, 0, 0, 1000000, false);
+        if (node.has("supportRole")) {
+            zone.supportRole = parseSupportRole(
+                readString(node, "supportRole", path, "none", true), path + ".supportRole");
+        }
+        if (node.has("fractureStyle")) {
+            zone.fractureStyle = parseFractureStyle(
+                readString(node, "fractureStyle", path, "none", true), path + ".fractureStyle");
+        }
+        zone.capSurfaceTag = static_cast<int32_t>(readInt(node, "capSurfaceTag", path, 0, 0, 1000000, false));
+    }
+
     static AnatomyZoneDef parseZone(const Json& node, const std::string& path) {
         if (!node.isObject()) {
             throw JsonError(path + ": expected object");
@@ -373,92 +455,14 @@ private:
         });
 
         AnatomyZoneDef zone;
-        zone.id = readInt(node, "id", path, 0, 1, 1000000000, true);
-        zone.parentId = readInt(node, "parentId", path, 0, 0, 1000000000, false);
-        zone.name = readString(node, "name", path, "", false);
-        zone.visualBoneId = static_cast<int32_t>(
-            readInt(node, "visualBoneId", path, 0, 0, 1000000, false));
-        zone.stumpCapId = static_cast<int32_t>(
-            readInt(node, "stumpCapId", path, 0, 0, 1000000, false));
-        zone.massMilli = static_cast<int32_t>(
-            readInt(node, "massMilli", path, 1000, 1, 100000000, false));
-        zone.vital = readBool(node, "vital", path, false);
-        zone.severable = readBool(node, "severable", path, true);
-        zone.gibable = readBool(node, "gibable", path, true);
-        zone.regrowable = readBool(node, "regrowable", path, false);
-        zone.bodyDamageScaleMilli = static_cast<int32_t>(
-            readInt(node, "bodyDamageScaleMilli", path, 1000, 0, kAnatomyMaxMultiplierMilli, false));
-        zone.fractureBoneRatioMilli = static_cast<int32_t>(
-            readInt(node, "fractureBoneRatioMilli", path, 350, 0, kAnatomyMilliScale, false));
-        zone.severIntegrityThresholdMilli = static_cast<int32_t>(
-            readInt(node, "severIntegrityThresholdMilli", path, 0, 0, kAnatomyMilliScale, false));
-        zone.gibOverkillMultiplierMilli = static_cast<int32_t>(
-            readInt(node, "gibOverkillMultiplierMilli", path, 2000, 0,
-                    kAnatomyMaxMultiplierMilli, false));
-
-        if (node.has("localBoneAxisMilli")) {
-            zone.localBoneAxis = readMilliVec3(node["localBoneAxisMilli"],
-                                               path + ".localBoneAxisMilli");
-        }
-        zone.cutAngleCosMaxMilli = static_cast<int32_t>(
-            readInt(node, "cutAngleCosMaxMilli", path, 450, 0, kAnatomyMilliScale, false));
-        zone.severAngleBonusMilli = static_cast<int32_t>(
-            readInt(node, "severAngleBonusMilli", path, 500, 0, kAnatomyMaxMultiplierMilli, false));
-
+        parseZoneScalars(node, path, zone);
         if (node.has("shape")) {
             zone.hasLocalShape = true;
             zone.localShape = parseShape(node["shape"], path + ".shape");
         }
-
-        if (!node.has("layers") || !node["layers"].isArray()) {
-            throw JsonError(path + ".layers: expected non-empty array");
-        }
-        const auto& layersArr = node["layers"].items();
-        if (layersArr.empty() || layersArr.size() > kAnatomyMaxLayersPerZone) {
-            throw JsonError(path + ".layers: must contain 1..8 layers");
-        }
-        for (std::size_t i = 0; i < layersArr.size(); ++i) {
-            zone.layers.push_back(
-                parseLayer(layersArr[i], path + ".layers[" + std::to_string(i) + "]"));
-        }
-
-        if (node.has("capabilities")) {
-            const Json& capsNode = node["capabilities"];
-            if (!capsNode.isArray() || capsNode.items().size() > kAnatomyMaxCapabilitySlots) {
-                throw JsonError(path + ".capabilities: expected bounded array");
-            }
-            for (std::size_t i = 0; i < capsNode.items().size(); ++i) {
-                const std::string cPath = path + ".capabilities[" + std::to_string(i) + "]";
-                const Json& cn = capsNode[i];
-                if (!cn.isObject()) {
-                    throw JsonError(cPath + ": expected object");
-                }
-                checkAllowedKeys(cn, cPath, {"slotId", "intactMilli", "fracturedMilli", "severedMilli"});
-                AnatomyCapabilityContribution cap;
-                cap.slotId = static_cast<int32_t>(readInt(cn, "slotId", cPath, 0, 1, 1000000, true));
-                cap.intactMilli = static_cast<int32_t>(
-                    readInt(cn, "intactMilli", cPath, 0, 0, kAnatomyMilliScale, true));
-                cap.fracturedMilli = static_cast<int32_t>(
-                    readInt(cn, "fracturedMilli", cPath, 0, 0, kAnatomyMilliScale, false));
-                cap.severedMilli = static_cast<int32_t>(
-                    readInt(cn, "severedMilli", cPath, 0, 0, kAnatomyMilliScale, false));
-                zone.capabilities.push_back(cap);
-            }
-        }
-
-        zone.cutWoundType = readInt(node, "cutWoundType", path, 0, 0, 1000000, false);
-        zone.fractureWoundType = readInt(node, "fractureWoundType", path, 0, 0, 1000000, false);
-        zone.severWoundType = readInt(node, "severWoundType", path, 0, 0, 1000000, false);
-        if (node.has("supportRole")) {
-            zone.supportRole = parseSupportRole(
-                readString(node, "supportRole", path, "none", true), path + ".supportRole");
-        }
-        if (node.has("fractureStyle")) {
-            zone.fractureStyle = parseFractureStyle(
-                readString(node, "fractureStyle", path, "none", true), path + ".fractureStyle");
-        }
-        zone.capSurfaceTag = static_cast<int32_t>(
-            readInt(node, "capSurfaceTag", path, 0, 0, 1000000, false));
+        parseZoneLayers(node, path, zone);
+        parseZoneCapabilities(node, path, zone);
+        parseZoneMetadata(node, path, zone);
         return zone;
     }
 };

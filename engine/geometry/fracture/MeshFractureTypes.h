@@ -301,6 +301,51 @@ inline uint32_t lerpColorRgba8(uint32_t c0, uint32_t c1, float t) noexcept {
     return r | (g << 8) | (b << 16) | (a << 24);
 }
 
+inline void pickDominantSkinJoint(const SplitVertex& src,
+                                  std::array<uint8_t, 4>& outJoints,
+                                  std::array<uint8_t, 4>& outWeights) noexcept {
+    uint8_t bestJ = 0;
+    uint8_t bestW = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (src.weights[size_t(i)] > bestW) {
+            bestW = src.weights[size_t(i)];
+            bestJ = src.joints[size_t(i)];
+        }
+    }
+    if (bestW > 0) {
+        outJoints[0] = bestJ;
+        outWeights[0] = 255u;
+    }
+}
+
+inline void normalizeTopSkinWeights(std::array<std::pair<uint8_t, float>, 8>& acc,
+                                    std::size_t count,
+                                    std::array<uint8_t, 4>& outJoints,
+                                    std::array<uint8_t, 4>& outWeights) noexcept {
+    if (count == 0u) return;
+    std::sort(acc.begin(), acc.begin() + static_cast<std::ptrdiff_t>(count),
+              [](const auto& lhs, const auto& rhs) {
+                  if (lhs.second != rhs.second) return lhs.second > rhs.second;
+                  return lhs.first < rhs.first;
+              });
+    const std::size_t keep = std::min<std::size_t>(count, 4u);
+    float sum = 0.f;
+    for (std::size_t k = 0; k < keep; ++k) {
+        sum += acc[k].second;
+    }
+    if (sum <= 1e-8f) return;
+
+    int assigned = 0;
+    for (std::size_t k = 0; k < keep; ++k) {
+        outJoints[k] = acc[k].first;
+        const int w = static_cast<int>(std::lround((acc[k].second / sum) * 255.f));
+        outWeights[k] = static_cast<uint8_t>(std::clamp(w, 0, 255));
+        assigned += outWeights[k];
+    }
+    const int delta = 255 - assigned;
+    outWeights[0] = static_cast<uint8_t>(std::clamp(int(outWeights[0]) + delta, 0, 255));
+}
+
 inline void blendSkinWeights(const SplitVertex& a,
                              const SplitVertex& b,
                              float t,
@@ -313,22 +358,9 @@ inline void blendSkinWeights(const SplitVertex& a,
         return;
     }
     if (mode == SkinWeightTransfer::NearestDominantJoint) {
-        const SplitVertex& src = (t <= 0.5f) ? a : b;
-        uint8_t bestJ = 0;
-        uint8_t bestW = 0;
-        for (int i = 0; i < 4; ++i) {
-            if (src.weights[size_t(i)] > bestW) {
-                bestW = src.weights[size_t(i)];
-                bestJ = src.joints[size_t(i)];
-            }
-        }
-        if (bestW > 0) {
-            outJoints[0] = bestJ;
-            outWeights[0] = 255u;
-        }
+        pickDominantSkinJoint((t <= 0.5f) ? a : b, outJoints, outWeights);
         return;
     }
-    // Accumulate weighted influence across up to 8 (joint, weight) pairs and keep top 4.
     std::array<std::pair<uint8_t, float>, 8> acc{};
     std::size_t count = 0;
     auto addSample = [&](uint8_t j, float w) {
@@ -339,9 +371,7 @@ inline void blendSkinWeights(const SplitVertex& a,
                 return;
             }
         }
-        if (count < 8u) {
-            acc[count++] = {j, w};
-        }
+        if (count < 8u) acc[count++] = {j, w};
     };
     const float wa = 1.f - t;
     const float wb = t;
@@ -349,32 +379,7 @@ inline void blendSkinWeights(const SplitVertex& a,
         addSample(a.joints[size_t(i)], float(a.weights[size_t(i)]) * wa);
         addSample(b.joints[size_t(i)], float(b.weights[size_t(i)]) * wb);
     }
-    if (count == 0u) {
-        return;
-    }
-    std::sort(acc.begin(), acc.begin() + static_cast<std::ptrdiff_t>(count),
-              [](const auto& lhs, const auto& rhs) {
-                  if (lhs.second != rhs.second) return lhs.second > rhs.second;
-                  return lhs.first < rhs.first;
-              });
-    const std::size_t keep = std::min<std::size_t>(count, 4u);
-    float sum = 0.f;
-    for (std::size_t k = 0; k < keep; ++k) {
-        sum += acc[k].second;
-    }
-    if (sum <= 1e-8f) {
-        return;
-    }
-    int assigned = 0;
-    for (std::size_t k = 0; k < keep; ++k) {
-        outJoints[k] = acc[k].first;
-        const int w = static_cast<int>(std::lround((acc[k].second / sum) * 255.f));
-        outWeights[k] = static_cast<uint8_t>(std::clamp(w, 0, 255));
-        assigned += outWeights[k];
-    }
-    // Guarantee exact uint8 normalization (sum == 255) on the dominant slot.
-    const int delta = 255 - assigned;
-    outWeights[0] = static_cast<uint8_t>(std::clamp(int(outWeights[0]) + delta, 0, 255));
+    normalizeTopSkinWeights(acc, count, outJoints, outWeights);
 }
 
 inline SplitVertex interpolateVertex(const SplitVertex& a,
