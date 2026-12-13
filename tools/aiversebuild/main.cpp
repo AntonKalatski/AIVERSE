@@ -1332,7 +1332,9 @@ void buildIOS(const Game& g, Options& o) {
             step("iOS: CocoaPods (SDK плагинов)");
             // CocoaPods (Ruby) aborts with Encoding::CompatibilityError when no UTF-8 locale is set, which is the
             // case when the build is started from the editor or Finder rather than a terminal.
-            mustRun("cd " + quote(xc) + " && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install --repo-update");
+            // Up to three tries: the CocoaPods CDN drops connections now and then ("Error in the HTTP2 framing layer").
+            mustRun("cd " + quote(xc) + " && for i in 1 2 3; do LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install --repo-update && exit 0;"
+                    " echo \"pod install failed (try $i of 3)\"; sleep $((i * 15)); done; exit 1");
             xcodeTarget = "-workspace " + quote(xc / "AIVERSE.xcworkspace");
             info("Открывайте AIVERSE.xcworkspace (не .xcodeproj): в нём SDK плагинов.");
         } else {
