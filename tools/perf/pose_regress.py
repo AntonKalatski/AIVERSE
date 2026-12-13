@@ -137,6 +137,11 @@ def run_pose(args, recipe: Path, pose: str, out_dir: Path) -> dict:
         entry["errors"].append("no report")
     if not ppm.is_file():
         entry["errors"].append("no capture")
+    if entry["errors"]:
+        log = out_dir / f"{pose}.log"
+        tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if log.is_file() else []
+        for line in tail:
+            print(f"[perf]   {pose}| {line}", file=sys.stderr)
     return entry
 
 
@@ -206,6 +211,10 @@ def main() -> int:
     args = ap.parse_args()
     # Poses run with the recipe folder as working directory: a relative binary path would break there.
     args.renderbench = str(Path(args.renderbench).resolve())
+    # renderbench runs with cwd = the recipe folder, so every path handed to it must be absolute.
+    args.out = args.out.resolve()
+    if args.baseline:
+        args.baseline = args.baseline.resolve()
 
     recipes = [p.resolve() for p in (args.scene or find_recipes())]
     if not recipes:
