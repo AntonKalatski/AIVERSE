@@ -6,8 +6,8 @@
 // following, provider registration and error reporting.
 // Regenerate the fixture:
 //   neural_motion_test tests/neural/fixtures --record locomotion.synds   (writes the sidecar next to the fixtures)
-//   python3 tools/neural/train_policy.py locomotion.synds --out tests/neural/fixtures/humanoid_locomotion.onnx \
-//       --hidden 96,96 --epochs 400
+//   python3 tools/neural/train_policy.py locomotion.synds --out tests/neural/fixtures/humanoid_locomotion.onnx
+//       --hidden 96,96 --epochs 400   (same command as the line above)
 #include "engine/animation/director/NeuralLocomotionProvider.h"
 #include "engine/render/ProceduralHumanoid.h"
 

@@ -10,8 +10,8 @@
 //   - the float policy is refused in the deterministic mode and runs with deterministic = false.
 // Fixtures are regenerated with (dataset recorded on another seed than the checks use):
 //   neural_policy_test tests/neural/fixtures --record seek.synds
-//   python3 tools/neural/train_policy.py seek.synds --out tests/neural/fixtures/seek_policy.onnx \
-//       --quantize tests/neural/fixtures/seek_policy_q.onnx
+//   python3 tools/neural/train_policy.py seek.synds --out tests/neural/fixtures/seek_policy.onnx
+//       --quantize tests/neural/fixtures/seek_policy_q.onnx   (same command as the line above)
 #include "engine/neural/NeuralPolicy.h"
 #include "engine/sim/Simulation.h"
 
