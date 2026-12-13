@@ -120,3 +120,17 @@ test('native rejection and explicit cancel release DOM capture without recursive
     if(savedWindow===undefined)delete globalThis.window;else globalThis.window=savedWindow;
   }
 });
+test('an instant click keeps its press when WebKit reports buttons 0 on pointerdown',async()=>{
+  const savedHTMLElement=globalThis.HTMLElement,savedWindow=globalThis.window;
+  globalThis.HTMLElement=TestPanel;globalThis.window=new EventTarget();
+  const panel=new TestPanel(),samples=[];
+  const input=createPanelInput(async(_method,args)=>{samples.push(...args.samples);return {events:[]};},{
+    panel:'modeling',viewport:'modeling-preview',onEvents:()=>{}
+  });
+  const detach=input.attach(panel);
+  panel.pointer('pointerdown',1,0);panel.pointer('pointerup',1,0);
+  for(let i=0;i<4;++i)await tick();
+  assert.deepEqual(samples.filter(s=>!s.cancel).map(s=>s.buttons),[1,0]);
+  detach();
+  globalThis.HTMLElement=savedHTMLElement;globalThis.window=savedWindow;
+});

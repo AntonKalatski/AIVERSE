@@ -129,3 +129,15 @@ focusing the window all work. Open: an instant click (pointer move, down and up 
   increase (expectedRevision locking).
 Checks: studio_panel_input built by hand (g++ test + Json.cpp + Fixed.cpp + EditorSpeech.cpp) PASS, see
 `docs/evidence/modeling-sculpt-s4-panel-input-52e8fd6e.json`. NOT RUN: live WebView (Mac recheck requested).
+
+## Stage 5 — instant click, DOM side (Mac recheck of 4730eda9)
+
+Mac: an instant click (down and up in one input poll, even with no cursor move) still picked nothing; a 0.15 s click
+did. The host path gives `select` for that input, so the press was lost in the DOM capture.
+- Cause (likely; WebKit behaviour, not observed directly here): WebKit on macOS fills `PointerEvent.buttons` from the
+  current device state, so when the release is already queued, `pointerdown` reports buttons 0. The transport then sent
+  buttons 0, 0 and the host never saw a press. Fix: `pointerdown` keeps the bit of its own `button`
+  (`apps/studio-web/src/ui/panelInput.ts`); the host still resolves the action.
+- Regression case in `apps/studio-web/tests/markupPanelInput.test.mjs` (pointerdown and pointerup both with buttons 0
+  -> samples buttons 1 then 0); fails on the old code, passes now. `npm run test:scene` 55/55, `tsc` PASS, see
+  `docs/evidence/modeling-sculpt-s5-web-e7ad58f1.json`. NOT RUN: live WebView (Mac recheck requested).

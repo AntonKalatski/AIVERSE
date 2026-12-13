@@ -49,11 +49,17 @@ export class PanelInput {
       const r=element.getBoundingClientRect();
       return {x:e.clientX-r.left,y:e.clientY-r.top};
     };
+    // DOM button index -> buttons bit (primary 1, middle 4, secondary 2).
+    const BUTTON_BIT=[1,4,2];
     const pointer=(e:PointerEvent)=>{
       if(e.pointerType==='touch'&&!e.isPrimary)return;
       if(this.pointerId!==null&&this.pointerId!==e.pointerId)return;
       if(this.options.gestureOnly&&this.pointerId===null)return;
-      this.buttons=e.buttons&7;
+      // WebKit on macOS fills `buttons` from the current device state: when the release is already queued (an instant
+      // click), pointerdown reports buttons 0 and the press would vanish. The pressed button of a pointerdown is part
+      // of the raw sample, so keep its bit.
+      const pressed=e.type==='pointerdown'?(BUTTON_BIT[e.button]??0):0;
+      this.buttons=(e.buttons|pressed)&7;
       // Pen pressure is a raw device sample; the host resolves it through the InputFlow Pressure action.
       const pressure=e.pointerType==='pen'?{pressure:Math.min(1,Math.max(0,e.pressure||0))}:{};
       this.push({cancel:false,buttons:this.buttons,...point(e),...pressure,keys:[...this.held]});
