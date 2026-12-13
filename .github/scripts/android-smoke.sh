@@ -18,7 +18,16 @@ echo "package: $pkg"
 alive() { [ -n "$(adb shell pidof "$pkg" | tr -d '\r')" ]; }
 launch() { adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
-fail() { echo "::error::$1"; adb logcat -d > "$out/logcat.txt"; exit 1; }
+fail() {
+  echo "::error::$1"
+  adb logcat -d > "$out/logcat.txt"
+  adb logcat -d -b crash > "$out/logcat-crash.txt" 2>/dev/null
+  # The artifact is not always reachable: put the cause into the job log too.
+  echo "--- crash buffer ---"; tail -n 80 "$out/logcat-crash.txt"
+  echo "--- app and crash lines ---"
+  grep -E "FATAL|Fatal signal|Abort message|backtrace|#[0-9]+ pc |AndroidRuntime|libc|aiverse|AIVERSE|\[(compute|gfx|init|boot)\]" "$out/logcat.txt" | tail -n 150
+  exit 1
+}
 
 launch; sleep 20
 alive || fail "app died after launch"
