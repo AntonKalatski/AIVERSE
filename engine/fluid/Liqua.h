@@ -717,7 +717,6 @@ private:
     }
     void heatPass(size_t i) {
         const auto& m = params_.materials[mat_[i]];
-        const V3 pi = p_[i];
         const S ti = temp_[i];
         S acc{};
         forNeighborSlots(i, [&](uint32_t j, size_t slot) { acc += (temp_[j] - ti) * pairW_[slot]; });
