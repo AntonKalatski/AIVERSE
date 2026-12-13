@@ -1953,7 +1953,11 @@ public:
         fn(fbW_, fbH_, std::move(px));
     }
     void captureNextFrameTagged(TaggedCaptureFn fn) override {
-        captureNextFrame([this,fn=std::move(fn)](int w,int h,std::vector<uint8_t> pixels){if(fn)fn(frameSerial(),w,h,std::move(pixels));});
+        // The readback runs in endFrame after frameActive_ is cleared, where frameSerial() is 0 by contract.
+        // Tag the image with the serial of the frame it was read from (MARKUP rejected every GL/GLES capture).
+        captureNextFrame([this,fn=std::move(fn)](int w,int h,std::vector<uint8_t> pixels){
+            if(fn)fn(w>0&&h>0?frameSerial_:0,w,h,std::move(pixels));
+        });
     }
     void captureNextFrame(CaptureFn fn) override { capture_ = std::move(fn); }
     bool captureTexture(TextureHandle source,CaptureFn fn) override {
