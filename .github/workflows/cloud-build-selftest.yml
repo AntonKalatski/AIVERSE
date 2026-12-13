@@ -14,6 +14,12 @@ on:
 permissions:
   contents: write
 
+# A newer push to the same PR branch replaces the unfinished run (stale PR runs held the runners
+# that main's CI waited for).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     uses: ./.github/workflows/game-build.yml

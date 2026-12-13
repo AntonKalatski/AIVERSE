@@ -8,6 +8,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to the same PR branch replaces the unfinished run (stale PR runs held the runners
+# that main's CI waited for).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   msvc:
     runs-on: windows-2022

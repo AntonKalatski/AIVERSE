@@ -1,4 +1,4 @@
-# Cancels unfinished CI runs of a pull request once it is merged or closed. Before this, runs of
+# Cancels unfinished runs (all workflows) of a pull request once it is merged or closed. Before this, runs of
 # merged PRs kept queueing for hours (macOS up to the 24-hour limit) and held runners that the CI run
 # on main was waiting for. pull_request_target gives a token that can cancel runs of fork PRs too;
 # this job checks out nothing and runs no PR code.
@@ -21,10 +21,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
-          ids=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
-            --jq '.workflow_runs[] | select(.status != "completed") | .id')
+          # Another open PR from the same branch (one PR per stage) still needs these runs.
+          owner=${HEAD_REPO%%/*}
+          open=$(gh api "repos/$REPO/pulls?state=open&head=$owner:$HEAD_REF&per_page=10" --jq 'length')
+          if [ "$open" != "0" ]; then
+            echo "another open PR uses $HEAD_REF; leaving its runs"
+            exit 0
+          fi
+          # Runs of the final head SHA plus runs of earlier pushes to the same head branch (from the
+          # same head repository, so a fork's branch with the same name is not touched).
+          ids=$( {
+            gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+              --jq '.workflow_runs[] | select(.status != "completed") | .id'
+            for st in queued in_progress waiting pending; do
+              gh api "repos/$REPO/actions/runs?branch=$HEAD_REF&event=pull_request&status=$st&per_page=100" \
+                --jq ".workflow_runs[] | select(.head_repository.full_name == \"$HEAD_REPO\") | .id"
+            done
+          } | sort -u )
           for id in $ids; do
             echo "cancel run $id"
             gh api -X POST "repos/$REPO/actions/runs/$id/cancel" || echo "::warning::could not cancel run $id"
