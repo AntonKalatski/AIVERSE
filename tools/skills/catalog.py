@@ -554,13 +554,13 @@ def plan(entries,roots,side):
         selection=[{k:e.get(k) for k in ('id','side','runtime','target','dependencies','requiresOwner')} for e in choices],
         cmake=commands,nativeCmake=(["aiverse_native_use_meta(aiverse_native_GAME game_meta)"] if policies else [])+(["aiverse_native_use_meta(aiverse_native_GAME CLIENT)"] if 'meta-client' in order else []),serverModules=policies,clientFeatures=[entries[key]['package'] for key in original if entries[key]['domain']=='meta'] if side in ('client','both') else [])
 
-def short_summary(text,limit=90):
+def short_summary(text,limit=110):
     """First clause of a summary for the compact skill list (#443: a model picks from id + this line)."""
     text=' '.join(text.split())
     cut=len(text)
-    for sep in ('; ',': ',' (',' — ',', ','. '):
-        at=text.find(sep)
-        if 12<=at<cut:cut=at
+    for sep in ('; ',': ',' (',' — ','. '):   # not ', ': lists such as "inventory, equipment and crafting" stay whole (#443)
+        at=text.find(sep,40)   # a very short first clause ("Deterministic bot policies") says too little
+        if 0<=at<cut:cut=at
     text=text[:cut]
     return text if len(text)<=limit else text[:limit-1].rstrip()+'…'
 def main():
