@@ -1,0 +1,14 @@
+{
+  "sha": "a2b6c5f7ed9f76d1ec1bed1f3316edce9fa97fb1",
+  "argv": [
+    "env",
+    "AIVERSE_COLLAB_WEB_HOST=/tmp/cbuild/aiverse_collab_web_host",
+    "node",
+    "--experimental-strip-types",
+    "--test",
+    "apps/studio-web/tests/collabWebInterop.test.mjs"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c10-interop-linux.log.txt",
+  "sha256": "716575e2dd3cf693673d9b62b6931291fb1007cb36444ad3747a1ed404033d93"
+}
