@@ -2796,18 +2796,28 @@ function(aiverse_package_app target)
         foreach(f ${_aiverse_projfiles})
             list(APPEND _aiverse_rm_bundle "${res_dir}/content/${f}")
         endforeach()
-        if(AIVERSE_CONTENT_PACK)
-            add_custom_command(TARGET ${target} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E make_directory "${res_dir}/content"
-                COMMAND ${CMAKE_COMMAND} -E copy "${AIVERSE_CONTENT_PACK}" "${res_dir}/content/content.rpak"
-                COMMENT "Bundling content pack" VERBATIM)
-        elseif(IOS AND target STREQUAL "aiverse_renderbench" AND CMAKE_GENERATOR STREQUAL "Xcode")
+        if(IOS AND target STREQUAL "aiverse_renderbench" AND CMAKE_GENERATOR STREQUAL "Xcode" AND NOT AIVERSE_CONTENT_PACK)
             # Xcode resolves the device/simulator suffix only at build time.
             find_package(Python3 REQUIRED COMPONENTS Interpreter)
             add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} "-DPYTHON=${Python3_EXECUTABLE}" "-DSCENE=${AIVERSE_CONTENT_DIR}" "-DASSETS=${AIVERSE_ENGINE_ASSETS}"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/demos/museum/BundleIOS.cmake"
                 VERBATIM)
+        elseif(AIVERSE_PLATFORM STREQUAL "ios" AND CMAKE_GENERATOR STREQUAL "Xcode"
+               AND (AIVERSE_CONTENT_PACK OR AIVERSE_CLIENT_BUNDLE_CONTENT))
+            # The bundle path of an Xcode iOS target is known only at build time (device/simulator suffix):
+            # platform/ios/BundleContent.cmake reads it from Xcode's environment.
+            string(REPLACE ";" "|" _aiverse_rm_ios "${_aiverse_projfiles}")
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} "-DPACK=${AIVERSE_CONTENT_PACK}" "-DCONTENT=${AIVERSE_CONTENT_DIR}"
+                    "-DASSETS=${AIVERSE_ENGINE_ASSETS}" "-DRM=${_aiverse_rm_ios}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/BundleContent.cmake"
+                COMMENT "Bundling content" VERBATIM)
+        elseif(AIVERSE_CONTENT_PACK)
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${res_dir}/content"
+                COMMAND ${CMAKE_COMMAND} -E copy "${AIVERSE_CONTENT_PACK}" "${res_dir}/content/content.rpak"
+                COMMENT "Bundling content pack" VERBATIM)
         elseif(AIVERSE_CLIENT_BUNDLE_CONTENT)
             add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${res_dir}"

@@ -1352,6 +1352,18 @@ void buildIOS(const Game& g, Options& o) {
         die("сборка CocoaPods для симулятора не прошла");
     int rc = run("xcodebuild " + xcodeTarget + " -scheme aiverse_client" + simArgs);
     if (rc != 0) die("сборка для симулятора не прошла");
+    // The game's content must be inside the .app (platform/ios/BundleContent.cmake); it once landed in a sibling
+    // folder named <config>${EFFECTIVE_PLATFORM_NAME} and the game started with "game.json not found".
+    {
+        const fs::path products = xc / (o.config + "-iphonesimulator");
+        const char* need = o.pack ? "content/content.rpak" : "content/game.json";
+        bool found = false;
+        std::error_code ec;
+        for (const auto& e : fs::directory_iterator(products, ec))
+            if (e.path().extension() == ".app" && fs::exists(e.path() / need)) found = true;
+        if (!fs::is_directory(products)) info("не нашёл " + products.filename().string() + ": содержимое .app не проверено");
+        else if (!found) die(std::string("в .app для симулятора нет ") + need + " (" + products.filename().string() + ")");
+    }
     info("Симулятор: OK. Для устройства откройте проект в Xcode, выберите Team в Signing & Capabilities и запустите.");
 }
 
