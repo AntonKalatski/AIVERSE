@@ -183,6 +183,7 @@ void testRelayMatrix() {
 
 // ------------------------------------------------------------------ through the lobby server
 struct Player {
+    explicit Player(std::string n) : name(std::move(n)) {}
     std::string name;
     std::unique_ptr<net::NetClient> net;
     std::vector<voice::VoicePacket> heard;
