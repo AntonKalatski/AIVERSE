@@ -17,6 +17,14 @@ int main(){
         AIVERSE_TEST_CHECK((kinds(e)==V{"select"}));
         AIVERSE_TEST_CHECK(e.back().x==11&&e.back().y==10);
     }
+    {   // Instant click (Mac recheck): the pointer jumps to the target and presses/releases in one frame. The jump
+        // arrives with the press and is not travel, so it still selects.
+        I in;
+        AIVERSE_TEST_CHECK(kinds(in.apply({at(90,90)})).size()<=1);
+        auto e=in.apply({at(160,120,1),at(160,120)});
+        AIVERSE_TEST_CHECK((kinds(e)==V{"select"}));
+        AIVERSE_TEST_CHECK(e[0].x==160&&e[0].y==120);
+    }
     {   // Travel beyond the threshold: dragStart at the press point, drags, dragEnd.
         I in;
         auto e=in.apply({at(10,10),at(10,10,1),at(13,10,1),at(20,10,1),at(30,15,1),at(30,15)});

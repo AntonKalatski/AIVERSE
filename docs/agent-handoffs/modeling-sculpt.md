@@ -115,3 +115,17 @@ Mac recheck (Debug, Metal, showcase ball): Node list, Prepare mesh, all brushes,
   `studio.panelInput` cancels gestures from an unfocused WebView by design. Not changed; Mac recheck to confirm.
 Evidence on 7458abb8: `docs/evidence/modeling-sculpt-s3-7458abb8.json` (ctest 23/23 PASS). `npx tsc --noEmit`,
 `npm run build` PASS; numeric mode debt ok. NOT RUN: live WebView (Mac recheck requested).
+
+## Stage 4 — instant click selects (Mac recheck of 6da56009)
+
+Mac recheck: pick marker and label, Cmd+Z / Cmd+Shift+Z (r15 push, r16 undo, r17 redo) and a quick stroke after
+focusing the window all work. Open: an instant click (pointer move, down and up in one frame) picked nothing.
+- Cause: `StudioPanelInput` summed `PointerMotion` into the press travel, including the jump to the press point that
+  arrives with the press sample, so an instant click after a hover elsewhere became a tiny drag (Orbit) and no
+  `select`. Fix: travel is the largest distance from the press point (`apps/studio-native/StudioPanelInput.h`).
+  Regression case in `apps/studio-native/tests/StudioPanelInputTests.cpp` (hover at 90,90, then down+up at 160,120
+  in one batch -> select at 160,120); the old code gave dragStart/drag/dragEnd for that input.
+- Undo/redo as new revisions is by design: `modeling_undo`/`modeling_redo` swap documents and revisions always
+  increase (expectedRevision locking).
+Checks: studio_panel_input built by hand (g++ test + Json.cpp + Fixed.cpp + EditorSpeech.cpp) PASS, see
+`docs/evidence/modeling-sculpt-s4-panel-input-52e8fd6e.json`. NOT RUN: live WebView (Mac recheck requested).

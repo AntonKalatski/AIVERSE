@@ -228,7 +228,9 @@ public:
             }
             if(primary&&!aborted_){
                 const auto motion=value("PointerMotion");
-                travel_+=std::hypot(double(motion.x),double(motion.y));
+                // Travel is measured from the press point: the pointer jump that arrives with the press itself (an
+                // instant click whose move, down and up share one frame) is not a drag.
+                travel_=std::max(travel_,std::hypot(lastX_-pressX_,lastY_-pressY_));
                 if(!dragging_&&travel_>dragThreshold){dragging_=true;emit("dragStart",pressX_,pressY_,0,0,strokeAmount);}
                 if(dragging_&&(motion.x!=0||motion.y!=0))emit("drag",lastX_,lastY_,motion.x,motion.y,strokeAmount);
             }
