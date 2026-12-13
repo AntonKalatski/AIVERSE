@@ -302,6 +302,24 @@ GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
   loop now repacks whenever a run still misses (pairs written by an earlier run used to be skipped). Mushrooms:
   56 -> 71 programs, 0 misses on desktop and phone emulation. **Record every game with `MOBILE=1`.**
 
+## Mobile bandwidth (2026-12-13, A05s match ~37 fps on WebGPU vs ~59 on WebGL2)
+
+Measured with `?webgpustats=1` (phone emulation, mushrooms match): ~34 draws, 20 pipeline switches and
+~2.9 passes per frame, 2.6 Mpx screen. CPU command cost is negligible; the WebGPU path paid for extra memory
+traffic that WebGL2 does not have, and that costs most on a tiled mobile GPU such as the Adreno 610:
+- **No present blit.** Screen passes draw straight into the canvas texture, still in GL row order, and
+  the canvas is shown flipped with CSS `transform: scaleY(-1)`. That removes one screen-sized read plus one
+  screen-sized write per frame. Pointer and touch coordinates come from the element's bounding box, which
+  the transform does not change. A mouse click in the menu was checked on both backends. Captures copy the
+  canvas texture: the canvas is configured with CopySrc only while a capture is pending, and BGRA is swizzled.
+- **Screen depth** is Depth24Plus (it was Depth32Float). Its store is skipped until a screen pass loads depth.
+  The engine's "resume" passes do load it, so in the mushrooms match the store comes back about 1 s in; the
+  log says "screen depth is stored from now on".
+- **A/B switches for device measurements:** `?webgpublit=1` brings back the old back buffer and blit.
+  `?webgpudepthstore=1` always stores depth. `?webgpustats=1` prints command counts every 120 frames, plus
+  GPU ms per pass kind (screen/target/depth/blit) through timestamp queries when the browser has them.
+- Shader precision is not the cause: GfxGL compiles `precision highp float`, the same as WGSL f32.
+
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
