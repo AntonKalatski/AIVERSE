@@ -5240,7 +5240,8 @@
         },
         {
           "id": "studio-collab",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.2.0",
           "title": "Совместное редактирование в Studio",
           "titleEn": "Collaborative editing in Studio",

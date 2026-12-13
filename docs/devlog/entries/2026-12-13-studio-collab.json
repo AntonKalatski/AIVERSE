@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-13-studio-collab",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "Совместное редактирование в Studio: несколько людей и агентов в одной сцене",
+  "summary": "Одна Studio запускает сессию, остальные входят по приглашению: из другой Studio, из браузера или через агента. Все правят одну карту одновременно, видят выделение и камеры друг друга, а Ctrl+Z отменяет только свои правки.",
+  "body": [
+    "Правки сливаются по объектам, по полям и по тайлам рельефа 32×32. Когда два человека меняют одно и то же поле, остаётся более поздняя правка. Удалённый объект не воскресает от чужой записи. Каждый видит свои изменения сразу и накладывает их поверх подтверждённого состояния, поэтому все копии сходятся к документу хоста. Отмена работает по авторам и пропускает поля, которые после тебя поменял кто-то другой.",
+    "Участники видят друг друга: рамки выделения и камеры в Scene своим цветом, точки в иерархии, статус агента. За чужой камерой можно следовать. Общие JSON-файлы проекта из content/ (материалы, графы, данные) тоже сливаются по полям. Перед заменой локальных копий сохраняется резервная копия. Хост ведёт журнал сессии, поэтому после падения сессию можно восстановить, а полная история показывает автора каждой правки.",
+    "Сессия работает в локальной сети или через свой relay (aiverse_collab_relay), серверы AIVERSE не нужны. Все кадры шифруются ключом из приглашения (XChaCha20-Poly1305), поэтому relay их не может ни прочитать, ни подменить. HTML5 Studio в браузере тоже входит в сессию и правит общую карту в иерархии и инспекторе. Агенты работают через операции collab_* и skill aiverse-collab, у них свой стек отмены."
+  ],
+  "status": "done",
+  "verified": "Mac (Metal): две Studio на одном компьютере. Хост запустил сессию, гость вошёл по приглашению. Выделение хоста видно у гостя рамкой и точкой в иерархии, Unit.Owner дошёл от хоста к гостю, имя карты от гостя к хосту, обе копии сошлись. Тесты collab_tests, collab_link_tests, collab_relay_tests, collab_studio_tests и collab_web_interop (браузерный клиент против нативного хоста: шифрование совпадает с Monocypher, вход напрямую и через relay, неверный ключ отклоняется) проходят на Mac и Linux. Браузер проверен в Chromium против нативного хоста.",
+  "limits": "Relay через интернет, восстановление после падения и отмена по авторам проверены только тестами, вживую на Mac не запускались. Браузер не может запустить сессию, у него нет окна сцены, он не меняет рельеф и не получает файлы проекта. Со страницы по HTTPS нужен relay за TLS-прокси. Модели, текстуры и звук не передаются, о них договариваются по аренде.",
+  "branch": "claude/project-thread-67xo7i",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-collab/two-studios-mac.jpg",
+      "caption": "Две Studio в одной сессии на Mac. Хост слева правит карту, гость справа выбрал ратушу и меняет владельца, правка сразу видна у обоих.",
+      "captionEn": "Two Studios in one session on a Mac. The host on the left edits the map; the guest on the right selected the town hall and changes its owner, and both see the edit at once."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-collab/guest-presence-mac.jpg",
+      "caption": "Панель Collaboration у гостя: хост выбрал объект, его рамка видна в Scene цветом хоста, точка стоит в иерархии.",
+      "captionEn": "The guest's Collaboration panel: the host selected an object, its box shows in Scene in the host's colour and a dot marks it in Hierarchy."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-collab/browser-participant.jpg",
+      "caption": "HTML5 Studio в браузере вошла в сессию нативной Studio: общая карта в иерархии вместе с правкой другого участника.",
+      "captionEn": "The HTML5 Studio in a browser joined a native Studio session: the shared map in Hierarchy with another participant's edit."
+    }
+  ],
+  "links": [
+    {
+      "title": "Совместное редактирование",
+      "href": "docs/collab.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Collaborative editing in Studio: several people and agents in one scene",
+  "summaryEn": "One Studio starts a session and the others join with the invite: from another Studio, from a browser or through an agent. Everyone edits one map at the same time, sees each other's selections and cameras, and Ctrl+Z undoes only your own edits.",
+  "bodyEn": [
+    "Edits merge by object, by field and by 32×32 terrain tile; when two people change the same field, the later edit stays, and a removed object does not come back from someone else's write. Each participant sees their own edits at once on top of the confirmed state, so every copy converges to the host's document. Undo is per author and skips fields someone changed after you.",
+    "Participants see each other: selection boxes and cameras in Scene in their colour, dots in Hierarchy, an agent's status; you can follow someone's camera. Shared JSON project files under content/ (materials, graphs, data) merge by field too, with backups before local copies are replaced. The host keeps a session journal: after a crash the session can be restored, and the full history shows who made each edit.",
+    "Sessions run on the local network or through your own relay (aiverse_collab_relay), with no AIVERSE servers. Every frame is sealed with the invite key (XChaCha20-Poly1305), so the relay can neither read nor change it. The HTML5 Studio in a browser joins too and edits the shared map in Hierarchy and Inspector. Agents work through the collab_* operations and the aiverse-collab skill with their own undo."
+  ],
+  "verifiedEn": "Mac (Metal): two Studios on one computer. The host started a session and the guest joined with the invite. The host's selection showed at the guest as a box and a Hierarchy dot, Unit.Owner travelled from host to guest and the map name from guest to host, and both copies converged. collab_tests, collab_link_tests, collab_relay_tests, collab_studio_tests and collab_web_interop (the browser client against the native host: encryption equal to Monocypher, joins directly and through the relay, a wrong key refused) pass on Mac and Linux. The browser was checked in Chromium against the native host.",
+  "limitsEn": "The relay over the internet, crash recovery and per-author undo are covered by tests only, not run live on a Mac. A browser cannot start a session, has no Scene view, does not edit terrain and does not receive project files; an HTTPS page needs a relay behind a TLS proxy. Models, textures and audio are not sent: people agree on them through leases."
+}
