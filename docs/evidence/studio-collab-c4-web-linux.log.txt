@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: invite validation accepts the host format and rejects damaged invites
+ok 1 - invite validation accepts the host format and rejects damaged invites
+  ---
+  duration_ms: 1.210599
+  type: 'test'
+  ...
+# Subtest: the displayed invite hides the key
+ok 2 - the displayed invite hides the key
+  ---
+  duration_ms: 0.186061
+  type: 'test'
+  ...
+# Subtest: colours, initials and link labels
+ok 3 - colours, initials and link labels
+  ---
+  duration_ms: 0.266874
+  type: 'test'
+  ...
+# Subtest: peers exclude self and offline; activity prefers agent status
+ok 4 - peers exclude self and offline; activity prefers agent status
+  ---
+  duration_ms: 0.257885
+  type: 'test'
+  ...
+# Subtest: selection index groups participants per object for Hierarchy dots
+ok 5 - selection index groups participants per object for Hierarchy dots
+  ---
+  duration_ms: 0.212519
+  type: 'test'
+  ...
+# Subtest: changes are newest first with authors, agents named on behalf of their person
+ok 6 - changes are newest first with authors, agents named on behalf of their person
+  ---
+  duration_ms: 0.209343
+  type: 'test'
+  ...
+# Subtest: leases and file summary
+ok 7 - leases and file summary
+  ---
+  duration_ms: 0.187137
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 81.417471

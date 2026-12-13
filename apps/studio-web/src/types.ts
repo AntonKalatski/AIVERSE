@@ -476,12 +476,13 @@ export interface StudioTelemetryCrash {signature:string;type:string;name:string;
   versions:string[];builds:string[];os:string[];devices:Array<{device:string;count:number}>;uptimeSec:number[];lastSeen:number}
 /** Collaborative session (docs/collab.md): MapCollabSession::status(). Peers are other participants. */
 export interface StudioCollabPeerState {selection?:string[];camera?:{pos:number[];target:number[];fov?:number};
-  cursor?:{x:number;y:number;z:number};panel?:string;field?:string;status?:string;agent?:{name:string;status?:string}}
+  cursor?:{x:number;y:number;z:number};lease?:string[];panel?:string;field?:string;status?:string;agent?:{name:string;status?:string}}
 export interface StudioCollabPeer {actor:number;name:string;color:string;kind:'human'|'agent'|string;online:boolean;state:StudioCollabPeerState}
 export interface StudioCollabChange {seq:number;actor:number;by?:string;label:string}
 export interface StudioCollabStatus {active:boolean;hosting?:boolean;invite?:string;address?:string;online?:number;
   link?:'joined'|'connecting'|'offline';actor?:number;seq?:number;pending?:number;canUndo?:boolean;canRedo?:boolean;undoLabel?:string;
-  agentCanUndo?:boolean;agentCanRedo?:boolean;recent?:StudioCollabChange[];peers?:StudioCollabPeer[];error?:string}
+  agentCanUndo?:boolean;agentCanRedo?:boolean;recent?:StudioCollabChange[];peers?:StudioCollabPeer[];error?:string;
+  files?:{shared:number;written:number;backedUp:number;backupFolder?:string;error?:string}}
 export interface StudioCollabIdentity {name?:string;color?:string;kind?:'human'|'agent'}
 export interface StudioDeviceTelemetry {configured:boolean;server:string;token:boolean;fetching:boolean;error:string;fetchedAt:number;
   summary:StudioTelemetrySummary|null;crash:StudioTelemetryCrash|null;hint?:string}

@@ -203,6 +203,7 @@ public:
     std::chrono::steady_clock::time_point lastCollabPresence_{};
     std::string collabPeersKey_;
     uint32_t collabFollowActor_=0;
+    uint64_t collabFilesRevision_=0;
     std::string collabFollowCamera_;
     void focusLiveSelection();
     void resetView();

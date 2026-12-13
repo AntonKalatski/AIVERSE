@@ -1771,11 +1771,13 @@ Json StudioSession::collabRequest(const std::string& method,const Json& params){
         if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
         const int64_t port=params.getInt("port",0);
         if(port<0||port>65535)throw std::runtime_error("Invalid port");
+        collab_.setProjectDir(ws_.project.dir);
         return collab_.host(ws_.map,params.getStr("address"),uint16_t(port),params.getBool("loopbackOnly",false),identity());
     }
     if(method=="studio.collabJoin"){
         if(ws_.project.dir.empty())throw std::runtime_error("Open the same project as the host first");
         if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
+        collab_.setProjectDir(ws_.project.dir);
         return collab_.join(params.getStr("invite"),identity());
     }
     if(method=="studio.collabLeave"){collab_.leave();return collab_.status();}

@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include "apps/editor/core/MapCollab.h"
+#include "apps/editor/core/MapCollabFiles.h"
 #include "engine/collab/Link.h"
 
 namespace aiverse::editor {
@@ -28,6 +29,10 @@ public:
     // Joins with an invite; the open map is replaced by the session's map at the first welcome.
     Json join(const std::string& invite, const Identity& who, collab::ParticipantLink::Connect connect = {});
     void leave();
+    // Project whose content/ JSON documents are shared too (C4). Set before host() / join(); "" = map only.
+    void setProjectDir(const std::string& dir) { projectDir_ = dir; }
+    // Grows each time files from others were written (or removed) on disk: the host then reloads panels.
+    uint64_t filesRevision() const { return files_.revision(); }
     bool active() const { return client_ != nullptr; }
     bool hosting() const { return server_ != nullptr; }
 
@@ -57,6 +62,12 @@ private:
     Json presence_ = Json::object();
     void pump(uint64_t nowMs);
     void applyRemote(MapDoc& map);
+    bool reconcile(MapDoc& map, bool firstWelcome);   // remote document -> map + files; true when the map changed
+    static Json withPart(const Json& doc, const char* key, const Json& value);
+    std::string projectDir_;
+    CollabProjectFiles files_;
+    std::string filesError_;
+    size_t filesBackedUp_ = 0;
 
     std::unique_ptr<collab::HostServer> server_;
     std::unique_ptr<collab::Client> client_;

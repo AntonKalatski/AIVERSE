@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseInvite, maskInvite, safeColor, initials, linkState, onlinePeers, peerActivity, selectionIndex, changeAuthor, recentChanges, canFollow } from '../src/panels/collabLogic.ts';
+import { filesSummary, peerLeases, parseInvite, maskInvite, safeColor, initials, linkState, onlinePeers, peerActivity, selectionIndex, changeAuthor, recentChanges, canFollow } from '../src/panels/collabLogic.ts';
 
 const KEY = 'ab'.repeat(32);
 const status = {active:true, hosting:true, link:'joined', actor:1, invite:`aiverse-collab:1:192.168.1.5:47390#${KEY}`,
@@ -69,4 +69,13 @@ test('changes are newest first with authors, agents named on behalf of their per
   assert.equal(changeAuthor({seq:9, actor:2, by:'Bot', label:''}, status).name, 'Bot (agent of Anna Petrova)');
   assert.equal(changeAuthor({seq:9, actor:7, label:''}, status).name, 'Participant 7');
   assert.equal(recentChanges(status, 1).length, 1);
+});
+
+test('leases and file summary', () => {
+  assert.equal(peerLeases({...status.peers[1], state:{lease:['content/models/ship.glb','content/tex/a.png','content/tex/b.png','content/x.wav']}}),
+    'Editing ship.glb, a.png, b.png and 1 more');
+  assert.equal(peerLeases(status.peers[1]), '');
+  assert.equal(filesSummary({...status, files:{shared:12, written:3, backedUp:0}}), '12 JSON documents under content/ shared, 3 updated from others');
+  assert.equal(filesSummary({...status, files:{shared:1, written:0, backedUp:0}}), '1 JSON document under content/ shared');
+  assert.equal(filesSummary({active:false}), '');
 });

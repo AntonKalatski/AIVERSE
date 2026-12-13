@@ -8,6 +8,9 @@
 #include "apps/editor/core/MapCollabSession.h"
 #include "apps/editor/core/MapCollabPresence.h"
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <random>
 #include "tests/TestCheck.h"
 
 using namespace aiverse;
@@ -162,6 +165,120 @@ void testTwoStudios() {
     spin(host, hostMap, guest, joinMap, 1000, [&] { return host.status()["peers"].size() == 0; });
     CHECK(host.status()["peers"].size() == 0);
 }
+namespace fs = std::filesystem;
+void writeFile(const fs::path& p, const std::string& text) {
+    fs::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary | std::ios::trunc) << text;
+}
+std::string readFile(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+Json readJson(const fs::path& p) { try { return Json::parse(readFile(p)); } catch (...) { return Json(); } }
+
+void testFilesUnit() {
+    CHECK(CollabProjectFiles::shareablePath("content/materials/stone.json"));
+    CHECK(!CollabProjectFiles::shareablePath("content/../game.json") && !CollabProjectFiles::shareablePath("content/.hidden/a.json"));
+    CHECK(!CollabProjectFiles::shareablePath("rules.json") && !CollabProjectFiles::shareablePath("content/a.png"));
+    CHECK(!CollabProjectFiles::shareablePath("content/a\\b.json") && !CollabProjectFiles::shareablePath("content//a.json"));
+    CHECK(!CollabProjectFiles::shareablePath("content/c:/a.json") && !CollabProjectFiles::shareablePath("content/.aiverse-collab-a.json.tmp"));
+
+    const fs::path root = fs::temp_directory_path() / ("aiverse-collab-files-" + std::to_string(std::random_device{}()));
+    fs::remove_all(root);
+    writeFile(root / "content/a.json", R"({"x":1})");
+    writeFile(root / "content/sub/b.json", R"({"list":[1,2]})");
+    writeFile(root / "content/bad.json", "{not json");
+    writeFile(root / "content/big.json", "[" + std::string(3000, ' ') + "]");
+    writeFile(root / "content/tex.png", "png");
+    CollabProjectFiles::Limits limits; limits.maxFileBytes = 2048;
+    CollabProjectFiles f(limits);
+    f.reset(root.string(), "test");
+    Json files = f.scan();
+    CHECK(files.size() == 2 && files.has("content/a.json") && files.has("content/sub/b.json"));
+    CHECK(!f.changedOnDisk(1));
+    // A shared file that is half-written (invalid) keeps its shared value instead of reading as a deletion.
+    Json shared = files;
+    writeFile(root / "content/a.json", R"({"x":)");
+    CHECK(f.changedOnDisk(5000));
+    CHECK(f.scan(shared)["content/a.json"].getInt("x") == 1);
+    // Remote apply: changed file written, unsafe key skipped, removed file moved to the backup folder.
+    Json next = Json::parse(R"({"content/a.json":{"x":2},"content/new/c.json":{"y":true},"content/../evil.json":{}})");
+    auto r = f.apply(shared, next, false);
+    CHECK(r.written == 2 && r.removed == 1 && !r.error.empty());
+    CHECK(readJson(root / "content/a.json").getInt("x") == 2 && readJson(root / "content/new/c.json").getBool("y"));
+    CHECK(!fs::exists(root / "content/sub/b.json") && fs::exists(root / ".aiverse-cache/collab-backup/test/content/sub/b.json"));
+    CHECK(!fs::exists(root / "evil.json"));
+    CHECK(!f.changedOnDisk(10000));   // own writes are not reported as local edits
+    // First join: a differing local copy is backed up before it is replaced; an equal one is left untouched.
+    writeFile(root / "content/a.json", R"({"x":  2})");
+    writeFile(root / "content/d.json", R"({"mine":1})");
+    r = f.apply(Json(), Json::parse(R"({"content/a.json":{"x":2},"content/d.json":{"theirs":1}})"), true);
+    CHECK(r.written == 1 && r.backedUp == 1 && readFile(root / "content/a.json") == R"({"x":  2})");
+    CHECK(readJson(root / ".aiverse-cache/collab-backup/test/content/d.json").getInt("mine") == 1);
+#ifndef _WIN32
+    // A symlinked directory is never followed for reading or writing.
+    fs::create_directories(root / "outside");
+    fs::create_directory_symlink(root / "outside", root / "content/link");
+    r = f.apply(Json(), Json::parse(R"({"content/link/x.json":{"a":1}})"), false);
+    CHECK(r.written == 0 && !fs::exists(root / "outside/x.json"));
+    writeFile(root / "outside/y.json", "{}");
+    CHECK(!f.scan().has("content/link/y.json"));
+#endif
+    fs::remove_all(root);
+}
+
+void testFilesTwoStudios() {
+    const fs::path base = fs::temp_directory_path() / ("aiverse-collab-two-" + std::to_string(std::random_device{}()));
+    const fs::path hostDir = base / "host", guestDir = base / "guest";
+    fs::remove_all(base);
+    writeFile(hostDir / "content/materials/stone.json", R"({"name":"Stone","roughness":0.8,"color":[0.5,0.5,0.5]})");
+    writeFile(guestDir / "content/materials/stone.json", R"({"name":"Old stone"})");
+    writeFile(guestDir / "content/graphs/only-guest.json", R"({"nodes":[]})");
+    MapDoc hostMap, joinMap;
+    buildMap(hostMap);
+    MapCollabSession host, guest;
+    host.setProjectDir(hostDir.string());
+    guest.setProjectDir(guestDir.string());
+    Json st;
+    try { st = host.host(hostMap, "127.0.0.1", 0, true, {"Anna", "human", ""}); }
+    catch (const std::exception& e) { std::printf("collab host unavailable (%s); skipped\n", e.what()); fs::remove_all(base); return; }
+    guest.join(st.getStr("invite"), {"Bo", "human", ""});
+    const fs::path gStone = guestDir / "content/materials/stone.json", hStone = hostDir / "content/materials/stone.json";
+    spin(host, hostMap, guest, joinMap, 5000, [&] { return readJson(gStone).getStr("name") == "Stone"; });
+    CHECK(readJson(gStone).getStr("name") == "Stone");
+    CHECK(guest.status()["files"].getInt("backedUp") == 1 &&
+          guest.status()["files"].getStr("backupFolder").rfind(".aiverse-cache/collab-backup/", 0) == 0);
+    // The guest's own extra file joins the session.
+    spin(host, hostMap, guest, joinMap, 4000, [&] { return fs::exists(hostDir / "content/graphs/only-guest.json"); });
+    CHECK(fs::exists(hostDir / "content/graphs/only-guest.json"));
+
+    // Different fields of one material edited on both sides merge.
+    writeFile(hStone, R"({"name":"Stone","roughness":0.3,"color":[0.5,0.5,0.5]})");
+    writeFile(gStone, R"({"name":"Granite","roughness":0.8,"color":[0.5,0.5,0.5]})");
+    spin(host, hostMap, guest, joinMap, 5000, [&] {
+        const Json h = readJson(hStone), g = readJson(gStone);
+        return h.getStr("name") == "Granite" && g["roughness"].toDouble() < 0.5;
+    });
+    const Json h = readJson(hStone), g = readJson(gStone);
+    CHECK(h.getStr("name") == "Granite" && std::abs(h["roughness"].toDouble() - 0.3) < 1e-9);
+    CHECK(g.getStr("name") == "Granite" && std::abs(g["roughness"].toDouble() - 0.3) < 1e-9);
+    CHECK(host.filesRevision() >= 1 && guest.filesRevision() >= 2);
+
+    // Deleting a file on one side moves the other side's copy to its backup folder.
+    fs::remove(hostDir / "content/graphs/only-guest.json");
+    spin(host, hostMap, guest, joinMap, 4000, [&] { return !fs::exists(guestDir / "content/graphs/only-guest.json"); });
+    CHECK(!fs::exists(guestDir / "content/graphs/only-guest.json"));
+    bool backedUp = false;
+    for (const auto& e : fs::recursive_directory_iterator(guestDir / ".aiverse-cache/collab-backup"))
+        backedUp = backedUp || e.path().filename() == "only-guest.json";
+    CHECK(backedUp);
+    // The map still syncs alongside the files.
+    CHECK(sameEntities(hostMap.data, joinMap.data));
+    guest.leave();
+    host.leave();
+    fs::remove_all(base);
+}
+
 void testPresenceHelpers() {
     uint8_t rgb[3] = {1, 2, 3};
     CHECK(parseCollabColor("#4F8cff", rgb) && rgb[0] == 0x4f && rgb[1] == 0x8c && rgb[2] == 0xff);
@@ -211,6 +328,8 @@ void testPresenceHelpers() {
 int main() {
     testCodec();
     testPresenceHelpers();
+    testFilesUnit();
+    testFilesTwoStudios();
     testTwoStudios();
     std::printf("collab studio map tests passed\n");
     return 0;

@@ -7,7 +7,7 @@ import {
   StudioPanel, StudioSection, StudioBadge, StudioAlert, StudioEmptyState, StudioButton, StudioField,
   StudioInput, StudioTextarea, StudioCheckbox
 } from '../../ui';
-import { canFollow, changeAuthor, initials, linkState, maskInvite, onlinePeers, parseInvite, peerActivity, recentChanges, safeColor } from '../collabLogic';
+import { canFollow, changeAuthor, filesSummary, peerLeases, initials, linkState, maskInvite, onlinePeers, parseInvite, peerActivity, recentChanges, safeColor } from '../collabLogic';
 import './CollabPanel.css';
 
 const NAME_KEY = 'aiverse.studio.collab.name';
@@ -117,6 +117,7 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
               <div className="collab-person-text">
                 <strong>{peer.name || `Participant ${peer.actor}`} {peer.kind === 'agent' && <StudioBadge tone="accent">Agent</StudioBadge>}</strong>
                 <span className="collab-muted">{peerActivity(peer)}</span>
+                {peerLeases(peer) && <span className="collab-lease">{peerLeases(peer)}</span>}
               </div>
               <div className="collab-person-actions">
                 <StudioButton size="sm" variant="ghost" disabled={busy || !canFollow(peer)} title="Move your Scene camera to their view"
@@ -138,6 +139,13 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
           </div>
           <p className="collab-hint">Undo reverts only your own edits; fields someone changed after you stay as they are.</p>
         </StudioSection>
+        {status?.files && <StudioSection title="Project files">
+          <p className="collab-hint">{filesSummary(status)}. Materials, graphs and other JSON assets merge field by field;
+            models, textures and audio are not sent: agree who changes them.</p>
+          {status.files.backedUp > 0 && <p className="collab-hint">{status.files.backedUp} local file(s) replaced or removed by
+            the session were kept in {status.files.backupFolder ?? 'the project backup folder'}.</p>}
+          {status.files.error && <StudioAlert tone="warning" title="File sync">{status.files.error}</StudioAlert>}
+        </StudioSection>}
         <StudioSection title="Recent changes">
           {changes.length ? <ol className="collab-changes">
             {changes.map(c => { const who = changeAuthor(c, status); return <li key={c.seq}>

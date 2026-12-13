@@ -46,7 +46,9 @@
     "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
     "apps/studio-web/tests/collabLogic.test.mjs",
     "apps/studio-web/tests/nested-dock.mjs",
-    "apps/studio-web/package.json"
+    "apps/studio-web/package.json",
+    "apps/editor/core/MapCollabFiles.h",
+    "apps/editor/core/MapCollabFiles.cpp"
   ],
   "traits": {
     "editable": true,
@@ -193,6 +195,9 @@
     "docs/evidence/studio-collab-c5-studio-linux.json",
     "docs/evidence/studio-collab-c5-core-linux.json",
     "docs/evidence/studio-collab-c5-web-linux.json",
-    "docs/evidence/studio-collab-c5-typecheck-linux.json"
+    "docs/evidence/studio-collab-c5-typecheck-linux.json",
+    "docs/evidence/studio-collab-c4-studio-linux.json",
+    "docs/evidence/studio-collab-c4-web-linux.json",
+    "docs/evidence/studio-collab-c4-typecheck-linux.json"
   ]
 }

@@ -97,3 +97,18 @@ export function canFollow(peer: StudioCollabPeer): boolean {
   const c = peer.state?.camera;
   return !!c && Array.isArray(c.pos) && c.pos.length === 3 && Array.isArray(c.target) && c.target.length === 3;
 }
+
+/** Files a participant announced they are changing (binary assets are not merged; see docs/collab.md C4). */
+export function peerLeases(peer: StudioCollabPeer, limit = 3): string {
+  const lease = (peer.state?.lease ?? []).filter(x => typeof x === 'string' && x);
+  if (!lease.length) return '';
+  const names = lease.slice(0, limit).map(path => path.split('/').pop() || path);
+  return 'Editing ' + names.join(', ') + (lease.length > limit ? ` and ${lease.length - limit} more` : '');
+}
+
+export function filesSummary(status: StudioCollabStatus | null): string {
+  const f = status?.files;
+  if (!status?.active || !f) return '';
+  const docs = f.shared === 1 ? '1 JSON document' : `${f.shared} JSON documents`;
+  return `${docs} under content/ shared` + (f.written ? `, ${f.written} updated from others` : '');
+}

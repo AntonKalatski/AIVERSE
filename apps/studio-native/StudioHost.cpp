@@ -2692,11 +2692,16 @@ void StudioHost::pumpCollabPresence() {
     const auto& collab=session_->collab();
     if(!collab.active()){
         if(!collabPeersKey_.empty()){
-            collabPeersKey_.clear();collabFollowActor_=0;collabFollowCamera_.clear();
+            collabPeersKey_.clear();collabFollowActor_=0;collabFollowCamera_.clear();collabFilesRevision_=0;
             if(preview_)onScene([&]{preview_->setCollabMarks({});});
             sendEvent("collab.changed","");
         }
         return;
+    }
+    // Project files others changed were written to disk: panels and asset caches reload them.
+    if(collab.filesRevision()!=collabFilesRevision_){
+        collabFilesRevision_=collab.filesRevision();
+        sendEvent("workspace.changed","");sendEvent("ui.assetsChanged","");sendEvent("collab.changed","");
     }
     const auto now=std::chrono::steady_clock::now();
     if(now-lastCollabPresence_<std::chrono::milliseconds(120))return;

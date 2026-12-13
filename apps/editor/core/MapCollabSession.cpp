@@ -1,4 +1,5 @@
 #include "apps/editor/core/MapCollabSession.h"
+#include <ctime>
 #include <stdexcept>
 #ifdef _WIN32
 #include <winsock2.h>
@@ -42,6 +43,28 @@ std::string primaryLanAddress() {
     return out;
 }
 
+namespace {
+std::string sessionStamp() {
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    char buf[32];
+    std::strftime(buf, sizeof buf, "%Y%m%d-%H%M%S", &tm);
+    return buf;
+}
+} // namespace
+
+Json MapCollabSession::withPart(const Json& doc, const char* key, const Json& value) {
+    Json out = doc.isObject() ? doc : Json::object();
+    if (value.isNull()) out.erase(key);
+    else out.set(key, value);
+    return out;
+}
+
 MapCollabSession::MapCollabSession() = default;
 MapCollabSession::~MapCollabSession() = default;
 
@@ -49,7 +72,10 @@ Json MapCollabSession::host(MapDoc& map, const std::string& address, uint16_t po
     if (active()) throw std::runtime_error("Leave the current collaborative session first");
     assignMissingEntityIds(map);
     codec_ = {};
-    const Json doc = codec_.encode(map);
+    Json doc = codec_.encode(map);
+    files_.reset(projectDir_, sessionStamp());
+    filesError_.clear(); filesBackedUp_ = 0;
+    if (files_.enabled()) doc.set("files", files_.scan());
     auto key = net::randomKey();
     auto server = std::make_unique<collab::HostServer>(doc, key);
     const uint16_t wanted = port ? port : collab::kDefaultPort;
@@ -82,6 +108,8 @@ Json MapCollabSession::join(const std::string& text, const Identity& who, collab
     codec_ = {};
     client_ = std::make_unique<collab::Client>(who.name, who.kind, who.color);
     link_ = std::make_unique<collab::ParticipantLink>(*client_, inv, std::move(connect));
+    files_.reset(projectDir_, sessionStamp());
+    filesError_.clear(); filesBackedUp_ = 0;
     hasShared_ = false;
     error_.clear();
     return status();
@@ -96,6 +124,7 @@ void MapCollabSession::leave() {
     shared_ = Json();
     invite_ = {};
     presence_ = Json::object();
+    files_.reset("", "");
 }
 
 void MapCollabSession::pump(uint64_t now) {
@@ -113,28 +142,50 @@ void MapCollabSession::applyRemote(MapDoc& map) {
     seenRevision_ = map.revision;
 }
 
+bool MapCollabSession::reconcile(MapDoc& map, bool firstWelcome) {
+    const Json& doc = client_->document();
+    if (files_.enabled() && (firstWelcome || !collab::equivalent(doc["files"], shared_["files"]))) {
+        const auto r = files_.apply(firstWelcome ? Json() : shared_["files"], doc["files"], firstWelcome);
+        filesBackedUp_ += r.backedUp;
+        if (!r.error.empty()) filesError_ = r.error;
+    }
+    const bool mapChanged = firstWelcome || !collab::equivalent(doc["map"], shared_["map"]) ||
+                            !collab::equivalent(doc["grid"], shared_["grid"]);
+    if (mapChanged) applyRemote(map);
+    else shared_ = doc;
+    return mapChanged;
+}
+
 bool MapCollabSession::sync(MapDoc& map, bool canWrite, const std::string& label, uint64_t now, int author) {
     if (!active()) return false;
     pump(now);
     if (!client_->everJoined() || !canWrite) return false;
-    if (!hasShared_) {   // first welcome on a joining Studio: the session's map replaces the open one
+    if (!hasShared_) {   // first welcome on a joining Studio: the session's map (and files) replace the open ones
         hasShared_ = true;
         client_->takeChanged();
-        applyRemote(map);
+        reconcile(map, true);
         return true;
     }
     if (map.revision != seenRevision_) {
-        Json local = codec_.encode(map);
+        const Json encoded = codec_.encode(map);
+        Json local = withPart(withPart(shared_, "map", encoded["map"]), "grid", encoded["grid"]);
         auto ops = collab::diff(shared_, local);
         if (!ops.empty()) link_->send(client_->edit(std::move(ops), label.empty() ? std::string("Edit") : label, author));
         shared_ = std::move(local);
         seenRevision_ = map.revision;
         pump(now);
     }
-    if (client_->takeChanged() && !collab::equivalent(client_->document(), shared_)) {
-        applyRemote(map);
-        return true;
+    // When others' changes arrived, look at the disk first (no interval): a local save not sent yet must go out
+    // before their version is written over it, so the replica merges both.
+    const bool remote = client_->takeChanged();
+    if (files_.enabled() && files_.changedOnDisk(now, remote ? 0 : 1000)) {
+        Json local = withPart(shared_, "files", files_.scan(shared_["files"]));
+        auto ops = collab::diff(shared_, local);
+        if (!ops.empty()) link_->send(client_->edit(std::move(ops), "Project files", author));
+        shared_ = std::move(local);
+        pump(now);
     }
+    if ((remote || client_->takeChanged()) && !collab::equivalent(client_->document(), shared_)) return reconcile(map, false);
     return false;
 }
 
@@ -144,7 +195,7 @@ Json MapCollabSession::step(MapDoc& map, bool redo, uint64_t now, int author) {
     auto r = redo ? client_->redo(author) : client_->undo(author);
     if (!r.done && r.applied == 0 && r.skipped == 0) throw std::runtime_error(redo ? "Nothing to redo" : "Nothing to undo");
     link_->send(r.line);
-    if (!collab::equivalent(client_->document(), shared_)) applyRemote(map);
+    if (!collab::equivalent(client_->document(), shared_)) reconcile(map, false);
     client_->takeChanged();
     Json out = Json::object();
     out.set("label", Json::string(r.label));
@@ -220,6 +271,16 @@ Json MapCollabSession::status() const {
     Json peers = Json::array();
     for (const auto& [id, p] : client_->peers()) peers.push(collab::encodePresence(p));
     s.set("peers", std::move(peers));
+    if (files_.enabled()) {
+        Json f = Json::object();
+        f.set("shared", Json::number(int64_t(client_->document()["files"].size())));
+        f.set("written", Json::number(int64_t(files_.revision())));
+        f.set("backedUp", Json::number(int64_t(filesBackedUp_)));
+        if (filesBackedUp_) f.set("backupFolder", Json::string(files_.backupDir().lexically_relative(
+                                                       files_.backupDir().parent_path().parent_path().parent_path()).generic_string()));
+        if (!filesError_.empty()) f.set("error", Json::string(filesError_));
+        s.set("files", std::move(f));
+    }
     const std::string err = !error_.empty() ? error_ : client_->lastError();
     if (!err.empty()) s.set("error", Json::string(err));
     return s;

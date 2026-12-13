@@ -34,3 +34,6 @@ and by 32x32 terrain tile; the later write to the same field wins; Ctrl+Z (`stud
 4. Prefer many small edits to one whole-map rewrite: small edits merge, a rewrite of the same fields wins over
    other people's work.
 5. Never paste the invite into logs, commits or public channels.
+6. JSON assets under `content/` (materials, graphs, data) are shared and merge per field: edit them with the
+   normal tools. Binary assets (models, textures, audio) are not sent: put their paths in `lease` before
+   changing them and tell the person to share them through version control.
