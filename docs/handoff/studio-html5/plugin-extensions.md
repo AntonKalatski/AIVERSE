@@ -272,6 +272,12 @@ Tests: `tools/pkg/test_aiverse_signing.py` (RFC 8032 vectors), `tests/studio_plu
 enforced; unsigned and foreign-key builds refused for full access; per-plugin signatures survive index regeneration;
 stale signatures not applied; hidden permissions refused; key file permissions).
 
+Since 2026-12-13 Studio ships the chromealex author key (`25o7Y+je…QE8=`) in `verified-authors.json`, so signing is
+enforced: every full-access install from the catalog needs a valid author signature. All catalog builds are signed
+(`plugins/*/signatures.json`, AIVERSE-PACKAGES 914d683); the bundled `catalog.json` carries the signatures of its builds
+(`sign.py apply`). A new release must be signed (`sign.py builds index.json chromealex --into plugins`) before it can
+install with full access.
+
 ## JS operations of UI plugins (P5a)
 
 A UI plugin (trusted or sandboxed) may declare operations it implements in JS; agents call them as MCP tools while

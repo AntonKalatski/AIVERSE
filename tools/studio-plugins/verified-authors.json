@@ -2,6 +2,6 @@
   "schema": 3,
   "comment": "Ships with Studio; a catalog cannot add to it. authors: GitHub accounts whose plugins Plugin Manager marks as from a verified author, with their Ed25519 public keys (base64). With keys, a plugin is verified only by a valid build signature, and once any author has a key, full-access plugins install only when their build is signed by their verified author. Without keys, verified goes by where the build is hosted. Public keys only: see tools/studio-plugins/sign.py.",
   "authors": [
-    {"github": "chromealex", "name": "AIVERSE", "keys": []}
+    {"github": "chromealex", "name": "AIVERSE", "keys": ["25o7Y+je0zndX/HVXYGWbVQVfYM9UdslDPuKSYn/QE8="]}
   ]
 }

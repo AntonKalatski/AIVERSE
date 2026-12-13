@@ -42,7 +42,8 @@
           "size": 7965515,
           "sha256": "83bee788e57e5f7713dddf3b3b2bb5c53443d04c62f5dab044d6e3bda607e59a",
           "release": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/tag/v1.5.3",
-          "url": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/download/v1.5.3/MedicalSDK-macOS-arm64.zip"
+          "url": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/download/v1.5.3/MedicalSDK-macOS-arm64.zip",
+          "signature": "DAaMfqKLUfHq4TVSGWVd/4qUEkLR85tpxro/lL5t3HQ1PoUFNSrQB7eDblfbPDobJIMafKRBZTIIpyloV7jRAw=="
         }
       ],
       "description": {
@@ -143,7 +144,8 @@
           "size": 2802815,
           "sha256": "e2d419e05dd0a6bcb9ebd8564b100cf64dc252a9f56a1f7ea0bdbb1615c70aba",
           "release": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/tag/v0.2.0",
-          "url": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/download/v0.2.0/HospitalSDK-macOS-arm64.zip"
+          "url": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/download/v0.2.0/HospitalSDK-macOS-arm64.zip",
+          "signature": "rJ/bWfEN4wyDRXCJjy4WP+lqY9w3MICk8AamibmFyaOv4Em7q/apyIwjiXjqvBkhuM+vjSVzrQZOKZZX2FrJBw=="
         }
       ],
       "description": {
