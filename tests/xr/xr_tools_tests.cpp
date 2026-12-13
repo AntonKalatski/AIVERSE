@@ -54,6 +54,35 @@ int main() {
     CHECK(asset.contexts.size() == 3 && asset.actions.size() == aiverse::platform::enhanced_presets::xrReference().actions.size());
     ei::InputFlow input;
     CHECK(aiverse::platform::enhanced_config::installAsset(input, asset, &err) && input.isContextActive("XR.Locomotion"));
-    std::cout << "XR tools: recording info, recording hit test, reference bindings passed\n";
+    // ---- Inspector rows: every listed field is present with the right kind ----
+    {
+        auto kindOk = [](const aiverse::Json& v, const std::string& kind) {
+            if (kind == "number" || kind == "integer") return v.isNumber();
+            if (kind == "boolean") return v.boolean(true) == v.boolean(false);  // a real bool ignores the default
+            if (kind == "text") return v.isString();
+            if (kind == "vec3") return v.isArray() && v.size() == 3;
+            return false;
+        };
+        auto check = [&](const std::string& id, const aiverse::Json& row) {
+            const auto& fields = ax::xrInspectorFields(id);
+            CHECK(!fields.empty());
+            for (const auto& f : fields) CHECK(row.has(f.id) && kindOk(row[f.id], f.kind));
+        };
+        ax::XrRig rig; rig.turnMode = ax::XrTurnMode::Smooth;
+        check("XrRig", ax::xrInspect(rig));
+        CHECK(ax::xrInspect(rig)["turnMode"].str() == "smooth" && std::abs(ax::xrInspect(rig)["moveSpeed"].toDouble() - 2.0) < 1e-3);
+        ax::XrGrabbable g; g.allowRemote = true;
+        check("XrGrabbable", ax::xrInspect(g));
+        CHECK(ax::xrInspect(g)["allowRemote"].boolean());
+        ax::XrHeld h; h.hands = 3;
+        check("XrHeld", ax::xrInspect(h));
+        CHECK(ax::xrInspect(h)["hands"].str() == "both hands");
+        check("XrTeleporter", ax::xrInspect(ax::XrTeleporter{}));
+        ax::XrWorldPanel p; p.document = "ui/menu.rml";
+        check("XrWorldPanel", ax::xrInspect(p));
+        CHECK(ax::xrInspect(p)["document"].str() == "ui/menu.rml" && ax::xrInspect(p)["pixelWidth"].toDouble() == 1200);
+        CHECK(ax::xrInspectorFields("Transform").empty());
+    }
+    std::cout << "XR tools: recording info, recording hit test, reference bindings, inspector rows passed\n";
     return 0;
 }

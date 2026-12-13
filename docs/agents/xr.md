@@ -227,3 +227,13 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   `demos/xr-room/check.cjs` PASS (left laser presses the button once at frame ~176). NOT RUN: real headset,
   Metal (flip path), finger poke on a device.
 - Next: X10c Studio inspectors, X8 native ARCore/ARKit, X2b Android OpenXR + haptics.
+
+### X10c — Studio inspector rows (2026-12-13)
+- `engine/xr/XrTools.h`: `xrInspectorFields(component)` (id, title, kind) and `xrInspect(XrRig | XrGrabbable | XrHeld |
+  XrTeleporter | XrWorldPanel)` -> JSON rows (metres, seconds, turns).
+- `apps/editor/core/XrOps.cpp` registers one `WorldInspectorExtension` per component in `registerXrOps`, so the
+  entity inspector shows them next to Transform. Read-only: the extension API has no write path; values are edited in
+  map entity data / through persistence.
+- Checks: `xr_tools` PASS (every listed field present with its kind; Fixed and float); `XrOps.cpp` syntax-checked.
+  NOT RUN: a built Studio (no editor build in the cloud container), Studio capture.
+- Next: X8 native ARCore/ARKit backends, X2b Android OpenXR (Quest) + haptics: both need devices (coordinator).

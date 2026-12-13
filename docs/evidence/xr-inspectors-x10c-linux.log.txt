@@ -1,0 +1,4 @@
+XR tools: recording info, recording hit test, reference bindings, inspector rows passed
+XR tools: recording info, recording hit test, reference bindings, inspector rows passed
+0
+syntax-check-done

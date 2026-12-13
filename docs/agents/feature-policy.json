@@ -2151,6 +2151,19 @@
         "engine/gfx/gl/GlExternalBlit.h"
       ]
     },
+    "xr-inspectors": {
+      "requires": [
+        "xr-tools"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/XrTools.h",
+        "apps/editor/core/XrOps.cpp"
+      ]
+    },
     "xr-panel-view": {
       "requires": [
         "xr-world-ui"
