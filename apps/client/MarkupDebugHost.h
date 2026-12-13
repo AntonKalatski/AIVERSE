@@ -1778,7 +1778,9 @@ private:
         // Phone landscape (touch, tools on the right rail): short labels in the top bar so the status pill
         // and the frame actions never meet, and the Agent panel starts closed (it opens over the frame).
         const bool compact=narrow||sideTools;
+#if defined(AIVERSE_BRIDGE_ORIGIN)
         if(!agentPanelChosen_)agentPanel_=!touch;
+#endif
         const std::size_t noteRows=portrait?3:0;
         const float notesH=noteRows?float(noteRows)*(ImGui::GetFrameHeight()+ImGui::GetStyle().ItemSpacing.y)+em+pad:0;
         // 1) Canvas: frozen frame, accent border, redactions and marks.
