@@ -2151,6 +2151,19 @@
         "engine/gfx/gl/GlExternalBlit.h"
       ]
     },
+    "xr-native-ar": {
+      "requires": [
+        "xr-ar-session"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/ArNativeBackend.h",
+        "engine/xr/ArNativeMapping.h"
+      ]
+    },
     "xr-haptics": {
       "requires": [
         "xr-openxr-input"

@@ -2208,6 +2208,32 @@ else()
     list(APPEND AIVERSE_RUNTIME_SRC engine/platform/linux/PlatformLinux.cpp engine/gfx/gl/GfxGL.cpp)
 endif()
 
+# Phone AR (roadmap xr-ar X8, docs/agents/xr.md): the device's own AR backend behind engine/xr/ArNativeBackend.h.
+# Opt-in so games without AR keep their size and permissions. ARCore needs ARCORE_SDK_DIR with include/arcore_c_api.h
+# and jni/<abi>/libarcore_sdk_c.so (the native part of the com.google.ar:core AAR); ARKit links ARKit.framework.
+# Without them (and on every other platform) ArNativeNone.cpp answers "no native AR" and the game runs without AR.
+set(_aiverse_ar_native OFF)
+if(AIVERSE_PLATFORM STREQUAL "android")
+    option(AIVERSE_ARCORE "Android: ARCore phone AR backend (needs ARCORE_SDK_DIR)" OFF)
+    if(AIVERSE_ARCORE)
+        set(ARCORE_SDK_DIR "$ENV{ARCORE_SDK_DIR}" CACHE PATH "ARCore C SDK: include/arcore_c_api.h, jni/<abi>/libarcore_sdk_c.so")
+        if(NOT EXISTS "${ARCORE_SDK_DIR}/include/arcore_c_api.h" OR NOT EXISTS "${ARCORE_SDK_DIR}/jni/${ANDROID_ABI}/libarcore_sdk_c.so")
+            message(FATAL_ERROR "AIVERSE_ARCORE=ON needs ARCORE_SDK_DIR with include/arcore_c_api.h and jni/${ANDROID_ABI}/libarcore_sdk_c.so")
+        endif()
+        list(APPEND AIVERSE_RUNTIME_SRC engine/xr/ArCoreBackend.cpp)
+        set(_aiverse_ar_native arcore)
+    endif()
+elseif(AIVERSE_PLATFORM STREQUAL "ios")
+    option(AIVERSE_ARKIT "iOS: ARKit phone AR backend" OFF)
+    if(AIVERSE_ARKIT)
+        list(APPEND AIVERSE_RUNTIME_SRC engine/xr/ArKitBackend.mm)
+        set(_aiverse_ar_native arkit)
+    endif()
+endif()
+if(NOT _aiverse_ar_native)
+    list(APPEND AIVERSE_RUNTIME_SRC engine/xr/ArNativeNone.cpp)
+endif()
+
 # Vulkan RHI backend next to GL (Windows, Linux, Android): opt-in at run time (AIVERSE_GFX=vulkan, --gfx vulkan,
 # game.json "graphics"), GL stays the default and the fallback. The loader is opened at run time; shaders are
 # the engine's GLSL compiled to SPIR-V with the vendored glslang (third_party/glslang). docs/vulkan.md
@@ -2517,6 +2543,11 @@ if(APPLE)
     else()
         # UIKit no longer re-exports CoreGraphics to the linker; PlatformIOS uses CGRect/CGPoint functions directly.
         target_link_libraries(aiverse_runtime PUBLIC "-framework UIKit" "-framework CoreGraphics")
+        if(_aiverse_ar_native STREQUAL "arkit")
+            set_source_files_properties(engine/xr/ArKitBackend.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+            target_link_libraries(aiverse_runtime PUBLIC "-framework ARKit")
+            target_compile_definitions(aiverse_runtime PUBLIC AIVERSE_ARKIT=1)
+        endif()
     endif()
 elseif(AIVERSE_PLATFORM STREQUAL "android")
     set(GLUE ${ANDROID_NDK}/sources/android/native_app_glue)
@@ -2524,6 +2555,11 @@ elseif(AIVERSE_PLATFORM STREQUAL "android")
     target_include_directories(native_app_glue PUBLIC ${GLUE})
     target_compile_options(native_app_glue PRIVATE -w)   # NDK sample source (unused parameters under -Werror)
     target_link_libraries(aiverse_runtime PUBLIC native_app_glue android EGL GLESv3 log)
+    if(_aiverse_ar_native STREQUAL "arcore")
+        target_include_directories(aiverse_runtime PRIVATE "${ARCORE_SDK_DIR}/include")
+        target_link_libraries(aiverse_runtime PUBLIC "${ARCORE_SDK_DIR}/jni/${ANDROID_ABI}/libarcore_sdk_c.so")
+        target_compile_definitions(aiverse_runtime PUBLIC AIVERSE_ARCORE=1)
+    endif()
 elseif(AIVERSE_PLATFORM STREQUAL "web")
     option(AIVERSE_WEBGL_CONTEXT_ACCEPTANCE
         "Expose read-only WebGL2 lifecycle counters for browser GPU recovery acceptance" OFF)
@@ -3862,6 +3898,12 @@ if(AIVERSE_BUILD_TESTS AND NOT AIVERSE_PLATFORM STREQUAL "web")
     target_include_directories(aiverse_xr_ar_session_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
     target_compile_features(aiverse_xr_ar_session_tests PRIVATE cxx_std_20)
     add_test(NAME xr_ar_session COMMAND aiverse_xr_ar_session_tests)
+    # XR stage X8: conversions shared by the ARCore / ARKit backends (poses, plane outlines, light) and the stub.
+    add_executable(aiverse_xr_ar_native_mapping_tests tests/xr/ar_native_mapping_tests.cpp engine/xr/ArNativeNone.cpp
+                   engine/core/Fixed.cpp engine/data/Json.cpp)
+    target_include_directories(aiverse_xr_ar_native_mapping_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
+    target_compile_features(aiverse_xr_ar_native_mapping_tests PRIVATE cxx_std_20)
+    add_test(NAME xr_ar_native_mapping COMMAND aiverse_xr_ar_native_mapping_tests)
     # XR stage X9a: WebXR frame protocol (decoder against frames packed by engine/platform/web/webxr.js).
     add_executable(aiverse_xr_webxr_protocol_tests tests/xr/webxr_protocol_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp)
     target_include_directories(aiverse_xr_webxr_protocol_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)

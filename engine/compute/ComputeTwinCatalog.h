@@ -188,6 +188,11 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("xr.panel_view", "xr", "engine/xr/XrPanelView.h", "", Exempt) \
     X("xr.haptics", "xr", "engine/xr/XrHaptics.h", "", Exempt) \
     X("xr.ar_session", "xr", "engine/xr/ArSession.h", "", Exempt) \
+    X("xr.ar_native_mapping", "xr", "engine/xr/ArNativeMapping.h", "", Exempt) \
+    X("xr.ar_native_backend", "xr", "engine/xr/ArNativeBackend.h", "", Exempt) \
+    X("xr.ar_native_none", "xr", "engine/xr/ArNativeNone.cpp", "", Exempt) \
+    X("xr.arcore_backend", "xr", "engine/xr/ArCoreBackend.cpp", "", Exempt) \
+    X("xr.arkit_backend", "xr", "engine/xr/ArKitBackend.mm", "", Exempt) \
     X("xr.webxr_protocol", "xr", "engine/xr/WebXrProtocol.h", "", Exempt) \
     X("xr.tools", "xr", "engine/xr/XrTools.h", "", Exempt) \
     X("audio.speech_render", "audio", "engine/audio/speech/Speech.h", "engine/audio/speech/GpuSpeechRender.h", Tolerance) \
