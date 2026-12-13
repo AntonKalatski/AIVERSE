@@ -39,7 +39,7 @@ jobs:
           .github/scripts/drop-moved-cmake-tree.sh build/perf
           gen=()
           command -v ninja >/dev/null && gen=(-G Ninja)
-          cmake -S . -B build/perf "${gen[@]}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON \
+          cmake -S . -B build/perf "${gen[@]}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON -DAIVERSE_ENABLE_PHYSICS=ON \
             -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TESTS=OFF
           cmake --build build/perf --target aiverse_renderbench --parallel 6
       - name: Capture poses and compare
