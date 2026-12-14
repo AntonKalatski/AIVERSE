@@ -1,9 +1,11 @@
 #pragma once
-// Unified Box3D rigid-body physics world for Schism (arena static colliders,
-// articulated ragdolls, anchored destructible props, and pooled fractured shards).
-// Dynamic shard pool, hull cooking, and raycasting live in SchismShardPhysicsPool.h.
+// Unified Box3D rigid-body physics host for the Schism demo:
+// - Articulated character/mech/spider ragdolls & detached anatomy fragments (Box3D + SchismShardPhysicsPool).
+// - Structural destructible props (Bay B glass & concrete wall) are owned by SHATTER via ShatterPropBridge
+//   (engine/destruction/Destruction.h + engine/physics/DestructionDebris.h, contract docs/agents/destruction.md).
 
 #include "SchismShardPhysicsPool.h"
+#include "ShatterPropBridge.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -62,11 +64,12 @@ public:
             }
         }
         accumulator_ = 0.0f;
+        shatter_.init(level);
     }
 
     void shutdown() {
+        shatter_.shutdown();
         shardPool_.reset(shardPool_.capacity());
-        staticProps_.clear();
         contactHits_.clear();
         if (b3World_IsValid(world_)) {
             b3DestroyWorld(world_);
@@ -87,7 +90,11 @@ public:
             accumulator_ -= kFixedStepSec;
             ++sub;
         }
+        shatter_.step(dt);
     }
+
+    ShatterPropBridge& shatter() noexcept { return shatter_; }
+    const ShatterPropBridge& shatter() const noexcept { return shatter_; }
 
     b3WorldId handle() const noexcept { return world_; }
     bool valid() const noexcept { return b3World_IsValid(world_); }
@@ -96,74 +103,7 @@ public:
     const std::vector<SchismContactHit>& contactHits() const noexcept { return contactHits_; }
     void clearContactHits() noexcept { contactHits_.clear(); }
 
-    // Adds a removable static collider for an intact or still-anchored destructible prop.
-    uint32_t addStaticPropBox(render::float3 center,
-                              render::float3 halfExtents,
-                              render::quat rotation = {},
-                              SchismPhysicsMaterial material = SchismPhysicsMaterial::Concrete) {
-        if (!b3World_IsValid(world_)) {
-            return 0u;
-        }
-        b3BodyDef bd = b3DefaultBodyDef();
-        bd.type = b3_staticBody;
-        bd.position = toB3Vec(center);
-        bd.rotation = toB3Quat(rotation);
-        const b3BodyId body = b3CreateBody(world_, &bd);
-        if (!b3Body_IsValid(body)) {
-            return 0u;
-        }
-
-        const uint32_t propId = ++nextStaticPropId_;
-        const SchismMaterialProps mp = schismMaterialProps(material);
-        b3ShapeDef sd = b3DefaultShapeDef();
-        sd.baseMaterial.friction = mp.friction;
-        sd.baseMaterial.restitution = mp.restitution;
-        sd.baseMaterial.userMaterialId = static_cast<uint64_t>(material);
-        sd.filter.categoryBits = kCatArenaStatic;
-        sd.filter.maskBits = kCatAllDynamic;
-        sd.userData = SchismPhysicsUtil::packTag(SchismPhysicsUtil::kTagStaticProp, propId);
-
-        const b3BoxHull hull = b3MakeBoxHull(
-            std::max(kMinHalfExtent, halfExtents.x),
-            std::max(kMinHalfExtent, halfExtents.y),
-            std::max(kMinHalfExtent, halfExtents.z));
-        (void)b3CreateHullShape(body, &sd, &hull.base);
-
-        staticProps_.push_back({propId, body});
-        return propId;
-    }
-
-    uint32_t addStaticFracturedShard(const geometry::fracture::ShardOutput& shard,
-                                     const render::mat4& propWorld,
-                                     SchismPhysicsMaterial material = SchismPhysicsMaterial::Concrete) {
-        const auto frame = SchismPhysicsUtil::cookObbFrame(shard.props.obb, propWorld);
-        return addStaticPropBox(frame.worldCenter, frame.scaledHalfExtents, frame.worldRotation, material);
-    }
-
-    bool removeStaticProp(uint32_t propId) {
-        if (propId == 0u) return false;
-        for (auto it = staticProps_.begin(); it != staticProps_.end(); ++it) {
-            if (it->id == propId) {
-                if (b3Body_IsValid(it->body)) {
-                    b3DestroyBody(it->body);
-                }
-                staticProps_.erase(it);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    void clearStaticProps() {
-        for (const auto& sp : staticProps_) {
-            if (b3Body_IsValid(sp.body)) {
-                b3DestroyBody(sp.body);
-            }
-        }
-        staticProps_.clear();
-    }
-
-    // Dynamic fractured shard pool delegates cleanly to SchismShardPhysicsPool.
+    // Dynamic anatomy/mech fragment pool delegates to SchismShardPhysicsPool (structural props use shatter()).
     uint32_t spawnDynamicShard(const DynamicShardDesc& desc) {
         return shardPool_.spawnDynamic(world_, desc);
     }
@@ -180,7 +120,10 @@ public:
     }
 
     bool destroyDynamicShard(uint32_t shardId) { return shardPool_.destroy(shardId); }
-    void clearDynamicShards() { shardPool_.clear(); }
+    void clearDynamicShards() {
+        shardPool_.clear();
+        shatter_.clearAllDebris();
+    }
 
     bool getShardTransform(uint32_t shardId,
                            render::float3& outPos,
@@ -199,7 +142,7 @@ public:
         return shardPool_.applyCenterImpulse(shardId, worldImpulse);
     }
 
-    std::size_t dynamicShardCount() const noexcept { return shardPool_.count(); }
+    std::size_t dynamicShardCount() const noexcept { return shardPool_.count() + shatter_.debrisBodyCount(); }
     std::size_t maxDynamicShards() const noexcept { return shardPool_.capacity(); }
 
     void applyExplosion(render::float3 center,
@@ -220,6 +163,7 @@ public:
 
         const float reach = radius + def.falloff;
         shardPool_.wakeWithinRadius(center, reach * reach);
+        shatter_.applyExplosionImpulse(center, reach, std::clamp(impulsePerArea * 0.35f, 3.0f, 12.0f));
     }
 
     SchismShardRaycastHit raycastShards(render::float3 origin,
@@ -243,11 +187,6 @@ private:
     static constexpr float kArenaFriction = 0.74f;
     static constexpr float kArenaRestitution = 0.06f;
     static constexpr std::size_t kMaxBufferedHits = 32u;
-
-    struct StaticPropEntry {
-        uint32_t id = 0;
-        b3BodyId body{};
-    };
 
     void addArenaStaticBox(render::float3 center, render::float3 half) {
         b3BodyDef bd = b3DefaultBodyDef();
@@ -311,8 +250,7 @@ private:
     b3WorldId world_{};
     float accumulator_ = 0.0f;
     int nextActorGroup_ = 10;
-    uint32_t nextStaticPropId_ = 0u;
-    std::vector<StaticPropEntry> staticProps_;
+    ShatterPropBridge shatter_;
     SchismShardPhysicsPool shardPool_;
     std::vector<SchismContactHit> contactHits_;
 };

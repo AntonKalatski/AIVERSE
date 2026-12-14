@@ -160,7 +160,13 @@ public:
     template <class OnResult>
     static void addSystem(Simulation& sim, std::string name, OnResult&& onResult) {
         sim.addSystem(
-            std::move(name),
+            SystemAccess::named(std::move(name))
+                .write<AnatomyBodyComponent>()
+                .readResource<AnatomyProfileRegistry>()
+                .writeResource<AnatomyCommandQueue>()
+                .writeResource<AnatomyTickEventLog>()
+                .hasOrderedEffects()
+                .stage("combat"),
             [callback = std::forward<OnResult>(onResult)](Simulation& current) mutable {
                 stepSimulationTick(current, callback);
             });

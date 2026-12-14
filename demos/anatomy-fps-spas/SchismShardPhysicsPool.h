@@ -1,6 +1,7 @@
 #pragma once
-// Pooled dynamic Box3D shard manager, hull/OBB collider cooking, FIFO eviction,
-// and debris raycasting for Schism. Used internally by SchismPhysicsWorld.
+// Demo-only Box3D fragment pool for character anatomy gibs and Combat Mech armor plates.
+// Structural prop destruction is NOT handled here — it belongs to SHATTER
+// (engine/destruction/Destruction.h + engine/physics/DestructionDebris.h, docs/agents/destruction.md).
 
 #include "SchismPhysicsTypes.h"
 #include <algorithm>

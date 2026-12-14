@@ -18,10 +18,10 @@ public:
     AnatomyDamagePipeline() noexcept
         : layerPass_(defaultPolicy_) {}
 
-    explicit AnatomyDamagePipeline(const IAnatomyLayerDamagePolicy& customPolicy) noexcept
+    explicit AnatomyDamagePipeline(const LayeredFleshDamagePolicy& customPolicy) noexcept
         : layerPass_(customPolicy) {}
 
-    explicit AnatomyDamagePipeline(const IAnatomyLayerDamagePolicy&&) = delete;
+    explicit AnatomyDamagePipeline(const LayeredFleshDamagePolicy&&) = delete;
     AnatomyDamagePipeline(const AnatomyDamagePipeline&) = delete;
     AnatomyDamagePipeline& operator=(const AnatomyDamagePipeline&) = delete;
     AnatomyDamagePipeline(AnatomyDamagePipeline&&) = delete;
@@ -80,14 +80,12 @@ private:
                    int32_t& tickTraumaMilli,
                    AnatomyTickImpactSummary& impactSummary) const {
         int64_t bestImpactScore = -1;
-        const std::array<const IAnatomyOutcomePass*, 4> passes{
-            &layerPass_, &fracturePass_, &woundPass_, &severPass_
-        };
         for (const auto& hit : hits) {
             AnatomyHitOutcome outcome;
-            for (const auto* pass : passes) {
-                pass->execute(ctx, hit, outcome);
-            }
+            layerPass_.execute(ctx, hit, outcome);
+            fracturePass_.execute(ctx, hit, outcome);
+            woundPass_.execute(ctx, hit, outcome);
+            severPass_.execute(ctx, hit, outcome);
             if (!outcome.hitApplied) continue;
             tickTraumaMilli = static_cast<int32_t>(std::min<int64_t>(
                 int64_t(tickTraumaMilli) + outcome.mitigatedTraumaMilli,

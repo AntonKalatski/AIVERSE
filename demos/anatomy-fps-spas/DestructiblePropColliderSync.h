@@ -1,7 +1,9 @@
 #pragma once
-// Geometry/physics/GPU synchronization storage for DestructiblePropActor:
-// Möller-Trumbore raycast over anchored pieces, Box3D static/dynamic shard promotion
-// with zero-pop OBB meshAlignXf alignment, fenced GPU model packing, and anchored-root draw.
+// Thin demo presentation & raycast adapter bridging DestructiblePropActor onto SHATTER
+// (engine/destruction/Destruction.h + engine/physics/DestructionDebris.h, contract
+// docs/agents/destruction.md). SHATTER owns every Destructible, Chunk, damage inbox,
+// debris body, budget, and expiry; this helper only handles visual mesh raycasting,
+// packed render::Model upload (FractureMeshAdapter), and pose readback from the bridge.
 
 #include "FractureMeshAdapter.h"
 #include "IRangeTarget.h"
@@ -35,8 +37,8 @@ struct PropImpactResult {
 struct PropPiece {
     geometry::fracture::ShardOutput shard;
     bool anchored = true;
-    uint32_t staticPropId = 0;
-    uint32_t dynamicShardId = 0;
+    Entity shatterChunk = kNullEntity;
+    Entity shatterDebrisBody = kNullEntity;
     render::mat4 meshAlignXf = render::mat4::identity();
     uint8_t depth = 0;
 };
@@ -64,26 +66,52 @@ public:
     std::vector<PropPiece>& pieces() noexcept { return pieces_; }
     const std::vector<PropPiece>& pieces() const noexcept { return pieces_; }
     const render::Model* warmupModel() const noexcept { return packed_.model.get(); }
+    Entity shatterOwner() const noexcept { return shatterOwner_; }
 
-    void clearPhysicsBodies() {
+    void resetShatterDestructible() {
         if (!physWorld_) return;
-        for (auto& p : pieces_) {
-            if (p.staticPropId != 0u) { (void)physWorld_->removeStaticProp(p.staticPropId); p.staticPropId = 0u; }
-            if (p.dynamicShardId != 0u) { (void)physWorld_->destroyDynamicShard(p.dynamicShardId); p.dynamicShardId = 0u; }
+        if (shatterOwner_.valid()) {
+            physWorld_->shatter().destroyDestructible(shatterOwner_);
+            shatterOwner_ = kNullEntity;
+        }
+        shatterOwner_ = physWorld_->shatter().createDestructible(
+            id_, static_cast<std::uint32_t>(physMat_));
+    }
+
+    void clearShatterDestructible() {
+        if (physWorld_ && shatterOwner_.valid()) {
+            physWorld_->shatter().destroyDestructible(shatterOwner_);
+            shatterOwner_ = kNullEntity;
         }
     }
 
-    void detachStaticAt(std::size_t idx) {
-        if (physWorld_ && pieces_[idx].staticPropId != 0u) {
-            (void)physWorld_->removeStaticProp(pieces_[idx].staticPropId);
-            pieces_[idx].staticPropId = 0u;
-        }
+    bool damageChunkViaShatter(std::size_t idx, std::int64_t damageAmount) {
+        if (!physWorld_ || idx >= pieces_.size() || !pieces_[idx].shatterChunk.valid()) return false;
+        return physWorld_->shatter().damageChunkAndCheckBroken(pieces_[idx].shatterChunk, damageAmount);
     }
 
-    void addAnchoredPiece(PropPiece piece, const render::mat4& bodyW) {
+    std::vector<std::size_t> applyAreaDamageViaShatter(const render::float3& centerWorld,
+                                                       float radiusMeters,
+                                                       std::int64_t damageAmount) {
+        std::vector<std::size_t> brokenIndices;
+        if (!physWorld_) return brokenIndices;
+        (void)physWorld_->shatter().applyAreaDamageAndCollectBroken(centerWorld, radiusMeters, damageAmount);
+        for (std::size_t i = 0; i < pieces_.size(); ++i) {
+            if (pieces_[i].anchored && physWorld_->shatter().isChunkBroken(pieces_[i].shatterChunk)) {
+                brokenIndices.push_back(i);
+            }
+        }
+        return brokenIndices;
+    }
+
+    void addAnchoredPiece(PropPiece piece, const render::mat4& bodyW, std::int64_t chunkHealth = 100) {
         piece.anchored = true;
-        if (physWorld_) {
-            piece.staticPropId = physWorld_->addStaticFracturedShard(piece.shard, bodyW, physMat_);
+        if (physWorld_ && shatterOwner_.valid()) {
+            render::float3 centerW{}, halfW{};
+            std::uint32_t mass = 1u;
+            computeWorldChunkBox(piece.shard, bodyW, centerW, halfW, mass);
+            piece.shatterChunk = physWorld_->shatter().addAnchoredChunk(
+                shatterOwner_, centerW, halfW, chunkHealth, mass);
         }
         pieces_.push_back(std::move(piece));
     }
@@ -94,20 +122,18 @@ public:
                                render::float3 vel,
                                Random& rng) {
         piece.anchored = false;
-        if (physWorld_) {
+        piece.meshAlignXf = render::mat4::rotateY(yawRad);
+        if (physWorld_ && shatterOwner_.valid()) {
+            render::float3 centerW{}, halfW{};
+            std::uint32_t mass = 1u;
+            computeWorldChunkBox(piece.shard, bodyW, centerW, halfW, mass);
             const render::float3 angVel{
                 (static_cast<float>(rng.below(2001)) - 1000.0f) * 0.007f,
                 (static_cast<float>(rng.below(2001)) - 1000.0f) * 0.007f,
                 (static_cast<float>(rng.below(2001)) - 1000.0f) * 0.007f
             };
-            piece.dynamicShardId = physWorld_->spawnFracturedShard(
-                piece.shard, bodyW, vel, angVel, physMat_, static_cast<uint32_t>(id_ & 0xFFFFFFFFu));
-            render::float3 initPos{};
-            render::quat initRot{};
-            if (piece.dynamicShardId != 0u && physWorld_->getShardTransform(piece.dynamicShardId, initPos, initRot)) {
-                piece.meshAlignXf =
-                    render::mat4::rotate(SchismPhysicsWorld::qconjugate(initRot)) * render::mat4::rotateY(yawRad);
-            }
+            piece.shatterDebrisBody = physWorld_->shatter().spawnDebrisChunk(
+                shatterOwner_, centerW, halfW, mass, vel, angVel);
         }
         pieces_.push_back(std::move(piece));
     }
@@ -165,12 +191,17 @@ public:
                 const render::float3 c = (i < packed_.shardBindCentroids.size())
                     ? packed_.shardBindCentroids[i] : render::float3{};
                 drawNodeWorld_[i] = render::mat4::translate(c);
-            } else if (physWorld_ && p.dynamicShardId != 0u) {
+            } else if (physWorld_ && p.shatterDebrisBody.valid()) {
                 render::float3 pos{};
                 render::quat rot{};
-                if (physWorld_->getShardTransform(p.dynamicShardId, pos, rot)) {
+                if (physWorld_->shatter().getDebrisPose(p.shatterDebrisBody, pos, rot)) {
                     drawNodeWorld_[i] = invBody * (render::mat4::translate(pos) * render::mat4::rotate(rot) * p.meshAlignXf);
+                    if (i < packed_.shardAliveMask.size()) packed_.shardAliveMask[i] = 1u;
+                } else if (i < packed_.shardAliveMask.size()) {
+                    packed_.shardAliveMask[i] = 0u;
                 }
+            } else if (i < packed_.shardAliveMask.size()) {
+                packed_.shardAliveMask[i] = 0u;
             }
         }
     }
@@ -224,7 +255,7 @@ public:
     }
 
     void shutdownGpu(gfx::Device& device) {
-        clearPhysicsBodies();
+        clearShatterDestructible();
         if (packed_.model) {
             if (retireMgr_) retireMgr_->untrackLiveFracture(packed_.gpuBytes);
             render::releaseModel(device, *packed_.model);
@@ -233,6 +264,32 @@ public:
     }
 
 private:
+    static void computeWorldChunkBox(const geometry::fracture::ShardOutput& shard,
+                                     const render::mat4& bodyW,
+                                     render::float3& outCenterW,
+                                     render::float3& outHalfW,
+                                     std::uint32_t& outMass) noexcept {
+        const auto& c = shard.props.centroid;
+        outCenterW = bodyW.transformPoint({c[0], c[1], c[2]});
+        const auto& mn = shard.props.aabbMin;
+        const auto& mx = shard.props.aabbMax;
+        render::float3 wMin{1e9f, 1e9f, 1e9f};
+        render::float3 wMax{-1e9f, -1e9f, -1e9f};
+        for (int k = 0; k < 8; ++k) {
+            const render::float3 pt = bodyW.transformPoint({
+                (k & 1) ? mx[0] : mn[0], (k & 2) ? mx[1] : mn[1], (k & 4) ? mx[2] : mn[2]});
+            wMin = {std::min(wMin.x, pt.x), std::min(wMin.y, pt.y), std::min(wMin.z, pt.z)};
+            wMax = {std::max(wMax.x, pt.x), std::max(wMax.y, pt.y), std::max(wMax.z, pt.z)};
+        }
+        outHalfW = {
+            std::max(ShatterPropBridge::kMinChunkHalfExtent, (wMax.x - wMin.x) * 0.5f),
+            std::max(ShatterPropBridge::kMinChunkHalfExtent, (wMax.y - wMin.y) * 0.5f),
+            std::max(ShatterPropBridge::kMinChunkHalfExtent, (wMax.z - wMin.z) * 0.5f)
+        };
+        const float massF = (std::isfinite(shard.props.mass) && shard.props.mass > 0.5f) ? shard.props.mass : 1.0f;
+        outMass = static_cast<std::uint32_t>(std::clamp(std::lround(massF), 1l, 10000l));
+    }
+
     uint64_t id_ = 0;
     RangeTargetKind kind_ = RangeTargetKind::GlassPaneProp;
     const SchismMaterialBank* bank_ = nullptr;
@@ -241,6 +298,7 @@ private:
     SchismMaterialId extMat_ = SchismMaterialId::GlassExterior;
     SchismMaterialId capMat_ = SchismMaterialId::GlassFrostedCap;
     SchismPhysicsMaterial physMat_ = SchismPhysicsMaterial::Glass;
+    Entity shatterOwner_ = kNullEntity;
     uint64_t generation_ = 0;
     std::vector<PropPiece> pieces_;
     PackedFractureModel packed_;

@@ -1,7 +1,9 @@
 #pragma once
-// Render adapter converting engine-agnostic aiverse::geometry::fracture SplitMesh / ShardOutput
-// into packed multi-node immutable render::Model assets (Vulkan / Metal / GL33 / GLES3 parity)
-// with borrowed PBR textures, Dedicated geometry-pool isolation, and canonical GPU-fenced retirement.
+// Thin demo presentation adapter converting engine-agnostic aiverse::geometry::fracture
+// SplitMesh / ShardOutput into packed multi-node immutable render::Model assets (Vulkan /
+// Metal / GL33 / GLES3 parity) with borrowed PBR textures and GPU-fenced retirement.
+// This is a render-side view helper only (pending SHATTER D6); structural destruction state
+// and debris lifecycle are owned by SHATTER (engine/destruction/, docs/agents/destruction.md).
 
 #include "ProceduralPbrTextureUtil.h"
 #include "SchismMaterialBank.h"

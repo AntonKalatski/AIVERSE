@@ -306,10 +306,13 @@ private:
         } else if (sc == "prop-mesh-split") {
             bool anyCaps = false;
             for (const auto& p : h.world.props) if (p && p->hasCapTriangles()) anyCaps = true;
+            const auto shatterStats = h.physWorld.shatter().stats();
             require(h.telemetry.totalGlassShatters >= 1, "expected glass radial Voronoi shatter");
             require(h.telemetry.totalWallSlices >= 1, "expected concrete wall Slicer plane cut");
             require(h.telemetry.totalPropShards >= 4, "expected >=4 fractured prop shards");
             require(anyCaps, "expected interior cap triangles on fractured prop");
+            require(shatterStats.destructibles >= 2u, "expected >=2 SHATTER destructibles for Bay B props");
+            require(shatterStats.debrisBodies >= 1u, "expected SHATTER debris bodies via DestructionDebrisBridge");
         } else if (sc == "default") {
             require(h.telemetry.totalSevered >= 1, "expected >=1 severed limb in default smoke");
             require(h.telemetry.peakPieces >= 1u, "expected >=1 persistent floor piece");
@@ -321,6 +324,7 @@ private:
                   << ": scenario=" << sc << " targets=" << totalTargets << " props=" << h.world.props.size()
                   << " hits=" << h.telemetry.totalHits << " wounds=" << totalWounds
                   << " severCount=" << h.telemetry.totalSevered << " propShards=" << h.telemetry.totalPropShards
+                  << " shatterDebris=" << h.physWorld.shatter().debrisBodyCount()
                   << " persistentPieces=" << (h.world.pieces.size() + h.physWorld.dynamicShardCount())
                   << " bloodPools=" << h.world.bloodPools.size() << " splatters=" << h.world.splatters.count()
                   << " ragdoll=" << (anyRagdoll ? 1 : 0) << " skyEncoded=" << (h.telemetry.skyEncoded ? 1 : 0)

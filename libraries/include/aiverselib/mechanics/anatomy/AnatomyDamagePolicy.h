@@ -11,23 +11,14 @@
 
 namespace aiverse::lib::mechanics {
 
-// Strategy interface for tissue/armour layer damage mitigation.
-class IAnatomyLayerDamagePolicy {
-public:
-    virtual ~IAnatomyLayerDamagePolicy() = default;
-    virtual AnatomyHitOutcome applyToLayers(AnatomyStepContext& ctx,
-                                            const AnatomyZoneDef& zoneDef,
-                                            AnatomyZoneState& zoneState,
-                                            const AnatomyHitInput& hit) const = 0;
-};
-
 // Default FLESH-compatible multi-layer mitigation policy (also handles 1-layer SoF presets).
-class LayeredFleshDamagePolicy final : public IAnatomyLayerDamagePolicy {
+// Non-virtual value type (ECS-only simulation rule: no virtual dispatch in simulation code).
+class LayeredFleshDamagePolicy final {
 public:
     AnatomyHitOutcome applyToLayers(AnatomyStepContext& ctx,
                                     const AnatomyZoneDef& zoneDef,
                                     AnatomyZoneState& zoneState,
-                                    const AnatomyHitInput& hit) const override {
+                                    const AnatomyHitInput& hit) const {
         AnatomyHitOutcome outcome;
         outcome.zoneId = zoneDef.id;
         if (!zoneState.isAlive() || hit.amount <= 0) {

@@ -1,7 +1,8 @@
 #pragma once
-// Destructible Mesh-Split Prop IRangeTarget coordinator (Tempered Glass Pane & Concrete Wall):
-// handles Voronoi ballistic fracture, arbitrary-plane Schism Slicer splitting with solid caps,
-// and radial grenade blasts, delegating raycast/Box3D/GPU sync to DestructiblePropColliderSync.
+// Thin demo IRangeTarget adapter for Bay B destructible props (Tempered Glass Pane & Concrete Wall):
+// routes damage (applyDamage / applyAreaDamage), chunk breakage, and debris lifecycle through
+// SHATTER (engine/destruction/Destruction.h + engine/physics/DestructionDebris.h, contract
+// docs/agents/destruction.md), using lib_mesh_fracture as the visual mesh/cap presentation layer.
 
 #include "ArchetypeRigBuilders.h"
 #include "DestructiblePropColliderSync.h"
@@ -115,8 +116,8 @@ public:
     void resetTarget(uint64_t seed, gfx::Device* device) override {
         seed_ = seed;
         fractureEvents_ = 0;
-        sync_.clearPhysicsBodies();
         sync_.pieces().clear();
+        sync_.resetShatterDestructible();
 
         geometry::fracture::ShardOutput root{};
         root.shardId = 1u;
@@ -147,8 +148,8 @@ public:
         out.hit = true;
         out.impactWorld = hit.pointWorld;
         if (pieces[hit.pieceIndex].depth >= kMaxVoronoiDepth) return out;
+        if (!sync_.damageChunkViaShatter(hit.pieceIndex, 250)) return out;
 
-        sync_.detachStaticAt(hit.pieceIndex);
         PropPiece target = std::move(pieces[hit.pieceIndex]);
         pieces.erase(pieces.begin() + static_cast<std::ptrdiff_t>(hit.pieceIndex));
 
@@ -189,8 +190,8 @@ public:
         out.hit = true;
         out.impactWorld = hit.pointWorld;
         if (pieces[hit.pieceIndex].depth >= kMaxSliceDepth) return out;
+        if (!sync_.damageChunkViaShatter(hit.pieceIndex, 500)) return out;
 
-        sync_.detachStaticAt(hit.pieceIndex);
         PropPiece target = std::move(pieces[hit.pieceIndex]);
         pieces.erase(pieces.begin() + static_cast<std::ptrdiff_t>(hit.pieceIndex));
 
@@ -224,19 +225,37 @@ public:
     int applyBlastImpact(render::float3 blastCenterWorld, float blastRadius,
                          gfx::Device& device, render::Renderer3D* renderer, Random& rng) {
         if (render::length(originWorld_ - blastCenterWorld) > blastRadius + 1.5f) return 0;
-        const auto& pieces = sync_.pieces();
-        for (std::size_t i = 0; i < pieces.size(); ++i) {
-            if (!pieces[i].anchored) continue;
-            const auto& c = pieces[i].shard.props.centroid;
-            const render::float3 pW = bodyFrameMatrix().transformPoint({c[0], c[1], c[2]});
-            const render::float3 d = pW - blastCenterWorld;
-            const float dist = render::length(d);
-            if (dist <= blastRadius) {
-                PropRayHit fake{true, i, dist, pW, (dist > 1e-4f) ? (d * (1.0f / dist)) : render::float3{0, 1, 0}};
-                return applyBallisticImpact(fake, fake.normalWorld, 5.2f, device, renderer, rng).newDynamicShards;
-            }
+        // Route area blast through SHATTER's Load.h applyAreaDamage inbox first.
+        const std::vector<std::size_t> broken =
+            sync_.applyAreaDamageViaShatter(blastCenterWorld, blastRadius, 500);
+        if (broken.empty()) return 0;
+
+        const std::size_t idx = broken.front();
+        auto& pieces = sync_.pieces();
+        if (idx >= pieces.size() || !bank_ || pieces[idx].depth >= kMaxVoronoiDepth) return 0;
+
+        const auto& c = pieces[idx].shard.props.centroid;
+        const render::float3 pW = bodyFrameMatrix().transformPoint({c[0], c[1], c[2]});
+        const render::float3 d = pW - blastCenterWorld;
+        const float dist = render::length(d);
+        const render::float3 dirN = (dist > 1e-4f) ? (d * (1.0f / dist)) : render::float3{0, 1, 0};
+
+        PropPiece target = std::move(pieces[idx]);
+        pieces.erase(pieces.begin() + static_cast<std::ptrdiff_t>(idx));
+
+        const render::float3 hitLocal = bodyLocalPointFromWorld(pW);
+        const auto vp = makeVoronoiParams(hitLocal, target.depth, rng);
+        const auto vr = geometry::fracture::fractureMeshVoronoi(target.shard.mesh, vp);
+        const render::mat4 bodyW = bodyFrameMatrix();
+        int dynAdded = 0;
+        if (!vr.succeeded || vr.shards.empty()) {
+            sync_.promotePieceToDynamic(std::move(target), bodyW, yawRad_, dirN * 5.2f, rng);
+            dynAdded = 1;
+        } else {
+            dynAdded = distributeVoronoiShards(vr.shards, hitLocal, dirN, 5.2f, target.depth, bodyW, rng);
         }
-        return 0;
+        sync_.rebuildPackedModel(device, renderer, inverseBodyFrameMatrix());
+        return dynAdded;
     }
 
     void update() { sync_.syncDrawTransforms(inverseBodyFrameMatrix()); }

@@ -5644,6 +5644,7 @@ if(AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP)
         AIVERSE::InputFlow
         AIVERSE::lib_anatomy_damage
         AIVERSE::lib_mesh_fracture
+        AIVERSE::physics
         box3d::box3d
         aiverse_zstd_dec)
     target_compile_features(aiverse_demo_anatomy_fps_spas PRIVATE cxx_std_20)

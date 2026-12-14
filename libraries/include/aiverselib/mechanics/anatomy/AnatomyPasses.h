@@ -11,24 +11,15 @@
 
 namespace aiverse::lib::mechanics {
 
-// Pipeline stage interface.
-class IAnatomyOutcomePass {
+// Pass 1: applies damage through tissue layers via LayeredFleshDamagePolicy (non-virtual, ECS-only rule).
+class LayerMitigationPass final {
 public:
-    virtual ~IAnatomyOutcomePass() = default;
-    virtual void execute(AnatomyStepContext& ctx,
-                         const AnatomyHitInput& hit,
-                         AnatomyHitOutcome& outcome) const = 0;
-};
-
-// Pass 1: applies damage through tissue layers via the injected IAnatomyLayerDamagePolicy.
-class LayerMitigationPass final : public IAnatomyOutcomePass {
-public:
-    explicit LayerMitigationPass(const IAnatomyLayerDamagePolicy& policy) noexcept
+    explicit LayerMitigationPass(const LayeredFleshDamagePolicy& policy) noexcept
         : policy_(policy) {}
 
     void execute(AnatomyStepContext& ctx,
                  const AnatomyHitInput& hit,
-                 AnatomyHitOutcome& outcome) const override {
+                 AnatomyHitOutcome& outcome) const {
         const auto* zoneDef = ctx.findZoneDef(hit.zoneId);
         auto* zoneState = ctx.findZoneState(hit.zoneId);
         if (!zoneDef || !zoneState || !zoneState->isAlive()) {
@@ -38,15 +29,15 @@ public:
     }
 
 private:
-    const IAnatomyLayerDamagePolicy& policy_;
+    const LayeredFleshDamagePolicy& policy_;
 };
 
 // Pass 2: evaluates structural Bone / Mechanical fracture thresholds.
-class FractureEvaluationPass final : public IAnatomyOutcomePass {
+class FractureEvaluationPass final {
 public:
     void execute(AnatomyStepContext& ctx,
                  const AnatomyHitInput& hit,
-                 AnatomyHitOutcome& outcome) const override {
+                 AnatomyHitOutcome& outcome) const {
         if (!outcome.hitApplied) {
             return;
         }
@@ -74,11 +65,11 @@ public:
 };
 
 // Pass 2.5: emits local wound/hole/cavity records (including optional exit wounds).
-class WoundEmissionPass final : public IAnatomyOutcomePass {
+class WoundEmissionPass final {
 public:
     void execute(AnatomyStepContext& ctx,
                  const AnatomyHitInput& hit,
-                 AnatomyHitOutcome& outcome) const override {
+                 AnatomyHitOutcome& outcome) const {
         if (!outcome.hitApplied) {
             return;
         }
@@ -96,11 +87,11 @@ public:
 };
 
 // Pass 3: evaluates cross-cut sever bonus, cascading limb detachment, and overkill gibbing.
-class SeverAndGibPass final : public IAnatomyOutcomePass {
+class SeverAndGibPass final {
 public:
     void execute(AnatomyStepContext& ctx,
                  const AnatomyHitInput& hit,
-                 AnatomyHitOutcome& outcome) const override {
+                 AnatomyHitOutcome& outcome) const {
         if (!outcome.hitApplied) {
             return;
         }
