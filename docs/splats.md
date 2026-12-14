@@ -178,6 +178,10 @@ LOD bias in permille, visible). Maps and Studio author it as the placed object's
 reads each scan once per path off the frame thread (in the frame on the web), uploads one `SplatDrawInstance` per
 entity with the file's chunk table, and draws it every frame between `beginScene` and `render` with the entity
 transform (position, facing) times `splatSceneLocal`. Splats stay presentation: no system reads them.
+The per-entity GPU state is ECS data in a presentation World owned by the client (`SplatViewSource` links the
+simulation entity and the scan path, `SplatViewGpu` holds the draw instance), never in the simulation World (rollback
+copies its pools) and never in a map keyed by entity. Three systems with declared `SystemAccess` run per frame:
+`client.splats.retire`, `client.splats.spawn` and `client.splats.draw`; Debug builds audit their writes.
 
 MCP (`apps/editor/core/SplatOps.cpp`): `splat_list`, `splat_info`, `splat_convert` (to `.aspl`), `splat_preview`
 (CPU picture from an orbit, `SplatPreview.h`, base64 PNG or a file) and `splat_place` (new object at x,z or an
