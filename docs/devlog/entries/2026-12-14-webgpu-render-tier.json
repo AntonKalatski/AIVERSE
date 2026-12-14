@@ -24,7 +24,7 @@
   "limits": "Не проверено на настоящих GPU в браузерах (Chrome на Mac и Android, Safari, Firefox) и на Mac/Metal. Ядро ORCA на SwiftShader вешает GPU-процесс, поэтому асинхронный ORCA в веб-игре пока выключен. Виртуальных теней на WebGPU пока нет: им нужно больше 16 текстур в шейдере.",
   "limitsEn": "Not checked on real browser GPUs (Chrome on Mac and Android, Safari, Firefox) or on Mac/Metal. The ORCA kernel hangs SwiftShader's GPU process, so async ORCA stays off in the web game for now. No virtual shadows on WebGPU yet: they need more than 16 textures per shader.",
   "branch": "claude/project-thread-ewbez9",
-  "commit": "",
+  "commit": "dfb6e85d11",
   "author": "webgpu",
   "media": [
     {
