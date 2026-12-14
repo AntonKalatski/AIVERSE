@@ -499,10 +499,16 @@ def validate_intents(intents,by_id):
         if not i['phrases']:raise ValueError(f"intent {i['id']}: no phrases")
 
 def match_intents(query,intents=None):
-    """Intents whose phrase stems all start some word of the query (stems under 3 letters match whole words)."""
+    """Intents whose phrase stems all start some word of the query (stems under 3 letters match whole words); an
+    intent is skipped when one of its optional "exclude" phrases matches the same way."""
     words=re.findall(r'\w+',query.lower().replace('ё','е'))
     hits=[]
+    def has(phrase):
+        stems=phrase.lower().replace('ё','е').split()
+        return stems and all(any(w==t or (len(t)>=3 and w.startswith(t)) for w in words) for t in stems)
     for i in (load_intents() if intents is None else intents):
+        # "exclude": wordings that name something outside the engine (a stock exchange, a Discord bot), #443
+        if any(has(x) for x in i.get('exclude',[])):continue
         for phrase in i['phrases']:
             stems=phrase.lower().replace('ё','е').split()
             if stems and all(any(w==t or (len(t)>=3 and w.startswith(t)) for w in words) for t in stems):
