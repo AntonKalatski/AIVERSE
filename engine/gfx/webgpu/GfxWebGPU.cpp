@@ -84,7 +84,8 @@ std::string viewString(wgpu::StringView s) {
 }
 
 struct WBuffer { wgpu::Buffer buffer; BufferType type; Usage usage; size_t size = 0; };
-struct WTexture { wgpu::Texture texture; wgpu::TextureView view; TextureDesc desc; wgpu::TextureFormat format{}; int mips = 1; };
+struct WTexture { wgpu::Texture texture; wgpu::TextureView view; TextureDesc desc; wgpu::TextureFormat format{}; int mips = 1;
+                  int layers = 1; bool array = false; };   // array: Texture2DArray, view is 2DArray (W6f page tables)
 
 using webgpu::WgslBinding;
 
@@ -225,6 +226,15 @@ public:
         astc_ = device_.HasFeature(wgpu::FeatureName::TextureCompressionASTC);
         timestamps_ = device_.HasFeature(wgpu::FeatureName::TimestampQuery);
         device_.GetLimits(&limits_);
+        {   // texture slot tier (maxFragmentTextureSlots): WebGL2 tier by default, desktop tier on request
+            const int desktop = EM_ASM_INT({ return new URLSearchParams(location.search).get("webgputier") === "desktop" ? 1 : 0; });
+            const int forced = EM_ASM_INT({ return parseInt(new URLSearchParams(location.search).get("webgpuslots") || "0") || 0; });
+            const uint32_t bound = std::min(limits_.maxSampledTexturesPerShaderStage, limits_.maxSamplersPerShaderStage);
+            if (forced > 0) textureSlots_ = std::clamp(forced, 1, 32);
+            else if (desktop) textureSlots_ = int(std::min<uint32_t>(32, std::max<uint32_t>(16, bound)));
+            if (desktop || forced > 0)
+                std::printf("[gfx] WebGPU texture slots %d (adapter binds %u per stage)\n", textureSlots_, bound);
+        }
         wgpu::EmscriptenSurfaceSourceCanvasHTMLSelector src;
         src.selector = canvas_.c_str();
         wgpu::SurfaceDescriptor sd;
@@ -311,21 +321,25 @@ public:
 
     // ---- textures ----
     TextureHandle createTexture(const TextureDesc& d) override {
-        if (d.dimension != TextureDimension::Texture2D || d.width <= 0 || d.height <= 0 || !supports(d.format)) {
+        const bool array = d.dimension == TextureDimension::Texture2DArray;
+        if ((d.dimension != TextureDimension::Texture2D && !array) || d.width <= 0 || d.height <= 0 || !supports(d.format) ||
+            (array && (d.arrayLayers < 1 || uint32_t(d.arrayLayers) > limits_.maxTextureArrayLayers || d.sampleCount > 1 ||
+                       d.format == PixelFormat::Depth || isCompressedTextureFormat(d.format) || d.storage))) {
             error_ = "WebGPU: unsupported texture";
             return {};
         }
+        const int layers = array ? d.arrayLayers : 1;
         const bool depth = d.format == PixelFormat::Depth;
         const bool compressed = isCompressedTextureFormat(d.format);
         // Generated chains as the GL backend: 8-bit colour formats (RGBA8/sRGB, R8, RG8) only.
-        const bool autoMips = d.mipmaps && !compressed && !depth &&
+        const bool autoMips = d.mipmaps && !compressed && !depth && !array &&
             (d.format == PixelFormat::RGBA8 || d.format == PixelFormat::RGBA8_sRGB || d.format == PixelFormat::R8 || d.format == PixelFormat::RG8);
         int mips = 1;
         if (compressed && d.levelCount > 0) mips = d.levelCount;
         else if (d.mipLevels > 0) mips = d.mipLevels;
         else if (autoMips) mips = maxTextureMipLevels(d.width, d.height);
         wgpu::TextureDescriptor td;
-        td.size = {uint32_t(d.width), uint32_t(d.height), 1};
+        td.size = {uint32_t(d.width), uint32_t(d.height), uint32_t(layers)};
         td.format = toWgpu(d.format);
         td.mipLevelCount = uint32_t(mips);
         td.sampleCount = uint32_t(std::max(1, d.sampleCount));
@@ -336,9 +350,15 @@ public:
         WTexture t;
         t.texture = device_.CreateTexture(&td);
         if (!t.texture) { error_ = "WebGPU: texture creation failed"; return {}; }
-        t.view = t.texture.CreateView();
+        if (array) {
+            wgpu::TextureViewDescriptor vd;
+            vd.dimension = wgpu::TextureViewDimension::e2DArray;
+            t.view = t.texture.CreateView(&vd);
+        } else t.view = t.texture.CreateView();
         t.format = td.format;
         t.mips = mips;
+        t.layers = layers;
+        t.array = array;
         t.desc = d;
         t.desc.data = nullptr; t.desc.levelData = nullptr; t.desc.levelSize = nullptr; t.desc.label = nullptr;
         if (compressed && d.levelData && d.levelSize) {
@@ -347,7 +367,10 @@ public:
                                  d.levelData[level], d.levelSize[level]);
         } else if (d.data && !depth) {
             const int px = uncompressedTexturePixelBytes(d.format);
-            uploadRegion(t.texture, 0, 0, 0, d.width, d.height, d.data, d.width * px, px);
+            for (int layer = 0; layer < layers; ++layer)   // array data: tightly packed layers, base level only
+                uploadRegion(t.texture, 0, 0, 0, d.width, d.height,
+                             static_cast<const uint8_t*>(d.data) + size_t(layer) * size_t(d.width) * d.height * px,
+                             d.width * px, px, layer);
             if (autoMips) generateMips(t);
         }
         const uint32_t id = next_++;
@@ -362,6 +385,26 @@ public:
         const int px = uncompressedTexturePixelBytes(f);
         uploadRegion(it->second.texture, 0, x, y, w, h2, pixels, rowPitchBytes > 0 ? rowPitchBytes : w * px, px);
         if (it->second.mips > 1 && it->second.desc.mipmaps) generateMips(it->second);
+    }
+    // 2D arrays are advertised only in the desktop tier (W6f): the default web tier keeps the WebGL2 shader paths
+    // (terrain virtual texturing, clipmaps) its WGSL pack was recorded with.
+    bool supportsTextureDimension(TextureDimension dim) const override {
+        return dim == TextureDimension::Texture2D || (dim == TextureDimension::Texture2DArray && textureSlots_ > 16);
+    }
+    // One mip/layer rectangle of an uncompressed colour texture (2D or 2D array).
+    bool updateTextureRegion(TextureHandle h, const TextureUploadDesc& u) override {
+        auto it = textures_.find(h.id);
+        if (it == textures_.end() || !u.data || u.width <= 0 || u.height <= 0 || u.depth != 1 || u.z != 0) return false;
+        const WTexture& t = it->second;
+        const PixelFormat f = t.desc.format;
+        if (isCompressedTextureFormat(f) || f == PixelFormat::Depth || u.mipLevel < 0 || u.mipLevel >= t.mips ||
+            u.arrayLayer < 0 || u.arrayLayer >= t.layers || u.x < 0 || u.y < 0 ||
+            u.x + u.width > std::max(1, t.desc.width >> u.mipLevel) || u.y + u.height > std::max(1, t.desc.height >> u.mipLevel))
+            return false;
+        const int px = uncompressedTexturePixelBytes(f);
+        uploadRegion(t.texture, u.mipLevel, u.x, u.y, u.width, u.height, u.data,
+                     u.rowPitchBytes > 0 ? u.rowPitchBytes : u.width * px, px, u.arrayLayer);
+        return true;
     }
     void destroyTexture(TextureHandle h) override {
         auto it = textures_.find(h.id);
@@ -436,6 +479,12 @@ public:
     // every build (W6).
     bool supportsCompute() const override { return !lost_ && (emscripten_has_asyncify() || computeOptIn_); }
     bool supportsResidentCompute() const override { return !lost_; }
+    // Depth render targets are stored between passes; pipelines honour depthAlwaysWrite (VSM depth atlas).
+    bool supportsPersistentDepthAtlas() const override { return true; }
+    // Fragment texture slot indices the renderer may use. The WebGL2 tier keeps 16; the desktop tier
+    // (?webgputier=desktop, docs/webgpu.md W6f) takes up to 32 when the adapter binds that many per stage.
+    // ?webgpuslots=N forces N (tests on adapters with lower limits: a pipeline over the real limit fails).
+    int maxFragmentTextureSlots() const override { return textureSlots_; }
     bool supportsStorageUniformCompute(uint32_t slots) const override {
         return supportsResidentCompute() && slots >= 9 && slots - 1 <= limits_.maxStorageBuffersPerShaderStage;
     }
@@ -594,7 +643,8 @@ public:
             case WgslBinding::Kind::Texture:
             case WgslBinding::Kind::DepthTexture: {
                 const WTexture* t = computeTexture(c, b.binding);
-                e.textureView = t && b.dim == WgslBinding::Dim::D2 ? t->view : dummy(b);
+                e.textureView = t ? viewFor(*t, b) : wgpu::TextureView();
+                if (!e.textureView) e.textureView = dummy(b);
                 break;
             }
             case WgslBinding::Kind::StorageTexture: {
@@ -1142,6 +1192,19 @@ public:
     void drawIndexed(uint32_t indexCount, uint32_t firstIndex, int32_t baseVertex, uint32_t instanceCount) override {
         if (indexCount && instanceCount && prepareDraw(true)) pass_.DrawIndexed(indexCount, instanceCount, firstIndex, baseVertex, 0);
     }
+    // Checked indexed draw (W6f: VSM receiver feedback and caster pages refuse a silently dropped draw). WebGPU's
+    // baseVertex is added to the fetched index, which is the canonical ABI, so both modes encode the same call.
+    bool drawIndexedChecked(uint32_t count, uint32_t firstIndex, int32_t baseVertex, uint32_t instances, bool) override {
+        if (!count || !instances || !pass_ || passSkipped_ || !pipe_) return false;
+        const WPipeline& p = pipelines_.at(pipe_);
+        auto it = buffers_.find(ib_);
+        if (it == buffers_.end() || p.desc.indexType == IndexType::None) return false;
+        const size_t stride = p.desc.indexType == IndexType::UInt32 ? 4u : 2u;
+        if (ibOffset_ > it->second.size || (uint64_t(firstIndex) + count) * stride > it->second.size - ibOffset_) return false;
+        if (!prepareDraw(true)) return false;
+        pass_.DrawIndexed(count, instances, firstIndex, baseVertex, 0);
+        return true;
+    }
     // One compute-authored indexed draw (W6: GPU culling writes the arguments). The GPU-written firstInstance
     // needs the indirect-first-instance feature; Indirect and Storage buffers both carry Indirect usage.
     bool supportsGpuAuthoredIndirectDraw() const override { return supportsResidentCompute() && indirectFirstInstance_; }
@@ -1178,11 +1241,12 @@ private:
         std::memcpy(tmp.data() + (offset - start), data, size);
         queue_.WriteBuffer(b, start, tmp.data(), tmp.size());
     }
-    void uploadRegion(const wgpu::Texture& t, int level, int x, int y, int w, int h, const void* data, int rowBytes, int px) {
+    void uploadRegion(const wgpu::Texture& t, int level, int x, int y, int w, int h, const void* data, int rowBytes, int px,
+                      int layer = 0) {
         wgpu::TexelCopyTextureInfo dst;
         dst.texture = t;
         dst.mipLevel = uint32_t(level);
-        dst.origin = {uint32_t(x), uint32_t(y), 0};
+        dst.origin = {uint32_t(x), uint32_t(y), uint32_t(layer)};
         wgpu::TexelCopyBufferLayout layout;
         layout.bytesPerRow = uint32_t(rowBytes);
         layout.rowsPerImage = uint32_t(h);
@@ -1836,8 +1900,9 @@ private:
         return dummies_.emplace(key, std::move(t)).first->second.view;
     }
     wgpu::TextureView viewFor(const WTexture& t, const WgslBinding& b) {
-        if (b.dim == WgslBinding::Dim::D2) return t.view;
-        return wgpu::TextureView();   // cube / array / 3D textures: later stage
+        if (b.dim == WgslBinding::Dim::D2 && !t.array) return t.view;
+        if (b.dim == WgslBinding::Dim::D2Array && t.array) return t.view;
+        return wgpu::TextureView();   // cube / 3D textures, or a 2D texture on an array binding: dummy
     }
     bool prepareDraw(bool indexed) {
         if (!pass_ || passSkipped_ || !pipe_) return false;
@@ -2003,6 +2068,7 @@ private:
     int configuredW_ = 0, configuredH_ = 0;
     uint64_t frameSerial_ = 0, completed_ = 0;
     bool bc_ = false, etc_ = false, astc_ = false, timestamps_ = false, lost_ = false, float32Filterable_ = false;
+    int textureSlots_ = 16;
 };
 
 // Request state lives until the device callback finishes (browser promises resolve later).

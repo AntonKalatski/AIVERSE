@@ -268,9 +268,13 @@ inline bool once(std::string& s,std::string_view from,std::string_view to){
     if(pos==std::string::npos||s.find(from,pos+from.size())!=std::string::npos)return false;
     s.replace(pos,from.size(),to);return true;
 }
+// Web builds carry no MSL (Renderer3DModels buildMsl): a Metal edit on an empty source is a no-op, never a
+// refusal, so WebGPU gets the same GLSL receiver variants as Vulkan.
+inline bool onceMsl(std::string& m,std::string_view from,std::string_view to){return m.empty()||once(m,from,to);}
 // Exactly one model sun-shadow call, at the ordinary or MACRO-refined
 // receiver position, becomes the VSM call with the same arguments.
 inline bool onceModelShadowCall(std::string& s,bool metal){
+    if(metal&&s.empty())return true;
     const char* positions[]={metal?"in.wpos":"v_wpos","macroHit.position"};
     std::string found,to;size_t count=0;
     for(const char* position:positions)for(const char* displaced:{"false","true"}){
@@ -285,6 +289,7 @@ inline bool onceModelShadowCall(std::string& s,bool metal){
     return count==1&&once(s,found,to);
 }
 inline bool extendFrame(std::string& s,bool model,bool metal){
+    if(metal&&s.empty())return true;
     const std::string far=metal?"float4 sunFar; };":"vec4 u_sunFar; };";
     const std::string base=metal?"float4 sunFar; float4 vsmProbePadding[25]; SunVsmSampleU vsm; };":
         "vec4 u_sunFar; vec4 u_vsmProbePadding[25]; SunVsmSampleU u_vsm; };";
@@ -342,14 +347,14 @@ static float sunVsmCascadeAt(constant U1& f,float3 wpos,float3 n,float2 fragCoor
                     "depth2d<float> atlas,texture2d_array<float,access::read> table,depth2d<float> dynamicAtlas,texture2d_array<float,access::read> dynamicTable){")||
            !once(mw,"footprint,atlas,table);","footprint,atlas,table,dynamicAtlas,dynamicTable);"))return false;
     }
-    if(!once(g,glslCascadeAnchor,gw)||!once(m,metalCascadeAnchor,mw))return false;
+    if(!once(g,glslCascadeAnchor,gw)||!onceMsl(m,metalCascadeAnchor,mw))return false;
     // Native direct argument path only. ICB/mesh-stage promotion needs its
     // own table binding/validation and is forbidden for this permutation.
-    m.insert(0,"#if defined(AIVERSE_ICB_PBR) || defined(AIVERSE_MESH_STAGE)\n#error VSM direct receiver variant only\n#endif\n");
+    if(!m.empty())m.insert(0,"#if defined(AIVERSE_ICB_PBR) || defined(AIVERSE_MESH_STAGE)\n#error VSM direct receiver variant only\n#endif\n");
     const std::string nativeArgs="depth2d<float> tex24 [[texture(24)]],\n"
         "                        depth2d<float> tex25 [[texture(25)]],\n"
         "                        texture2d_array<float,access::read> tex26 [[texture(26)]]";
-    if(!once(m,"depth2d<float> tex24 [[texture(24)]]",nativeArgs))return false;
+    if(!onceMsl(m,"depth2d<float> tex24 [[texture(24)]]",nativeArgs))return false;
     if(model){
         // MACRO appearance/relief variants move the receiver to the refined
         // hit (macroHit.position) and analytic grains mark a displaced plane;
@@ -363,25 +368,25 @@ static float sunVsmCascadeAt(constant U1& f,float3 wpos,float3 n,float2 fragCoor
         const auto first=g.find(from),second=first==std::string::npos?first:g.find(from,first+from.size());
         if(second==std::string::npos||g.find(from,second+from.size())!=std::string::npos)return false;
         g.replace(second,from.size(),to);g.replace(first,from.size(),to);
-        if(!once(m,"texture2d<float> hf, sampler hs, depth2d<float> fm) {\n    return u.params.z",
+        if(!onceMsl(m,"texture2d<float> hf, sampler hs, depth2d<float> fm) {\n    return u.params.z",
             "texture2d<float> hf, sampler hs, depth2d<float> fm, depth2d<float> atlas, texture2d_array<float,access::read> table) {\n    return u.params.z")||
-           !once(m,"shadowCascadeAt(f, wpos, n, fragCoord, sm, ss, 0.0, fm)",
+           !onceMsl(m,"shadowCascadeAt(f, wpos, n, fragCoord, sm, ss, 0.0, fm)",
             "sunVsmCascadeAt(f, wpos, n, fragCoord, sm, ss, 0.0, fm, false, false, atlas, table)")||
-           !once(m,"shadowFactor(u, f, in.wpos, n, in.pos.xy, tex0, s0, tex3, s3, tex24)",
+           !onceMsl(m,"shadowFactor(u, f, in.wpos, n, in.pos.xy, tex0, s0, tex3, s3, tex24)",
             "shadowFactor(u, f, in.wpos, n, in.pos.xy, tex0, s0, tex3, s3, tex24, tex25, tex26)"))return false;
     }
     if(dualCap){
-        if(!once(m,"texture2d_array<float,access::read> tex26 [[texture(26)]]",
+        if(!onceMsl(m,"texture2d_array<float,access::read> tex26 [[texture(26)]]",
                    "texture2d_array<float,access::read> tex26 [[texture(26)]],\n"
                    "depth2d<float> tex27 [[texture(27)]],\n"
                    "texture2d_array<float,access::read> tex28 [[texture(28)]]"))return false;
         if(model){
-            if(!once(m,"thin > 0.0f, tex25, tex26)","thin > 0.0f, tex25, tex26, tex27, tex28)"))return false;
+            if(!onceMsl(m,"thin > 0.0f, tex25, tex26)","thin > 0.0f, tex25, tex26, tex27, tex28)"))return false;
         }else{
-            if(!once(m,"texture2d_array<float,access::read> table) {\n    return u.params.z",
+            if(!onceMsl(m,"texture2d_array<float,access::read> table) {\n    return u.params.z",
                        "texture2d_array<float,access::read> table, depth2d<float> dynamicAtlas, texture2d_array<float,access::read> dynamicTable) {\n    return u.params.z")||
-               !once(m,"false, false, atlas, table)","false, false, atlas, table, dynamicAtlas, dynamicTable)")||
-               !once(m,"tex3, s3, tex24, tex25, tex26)","tex3, s3, tex24, tex25, tex26, tex27, tex28)"))return false;
+               !onceMsl(m,"false, false, atlas, table)","false, false, atlas, table, dynamicAtlas, dynamicTable)")||
+               !onceMsl(m,"tex3, s3, tex24, tex25, tex26)","tex3, s3, tex24, tex25, tex26, tex27, tex28)"))return false;
         }
     }
     vs.swap(v);fs.swap(g);msl.swap(m);return true;
@@ -424,12 +429,12 @@ static float sunVsmTerrainAt(constant U1& f,float3 wpos,float3 n,float2 fragCoor
         args+=", depth2d<float> tex27 [[texture(27)]], texture2d_array<float,access::read> tex28 [[texture(28)]]";
         call="sunVsmTerrainAt(f, in.wpos, n, in.pos.xy, tex0, s0, tex25, tex26, tex27, tex28)";
     }
-    if(!once(g,ga,gw)||!once(m,ma,mw)||
+    if(!once(g,ga,gw)||!onceMsl(m,ma,mw)||
        !once(g,"? shadowAt(v_wpos, n) :","? sunVsmTerrainAt(v_wpos, n) :")||
        !once(g,"min(shadowAt(v_wpos, n), terrainShadow","min(sunVsmTerrainAt(v_wpos, n), terrainShadow")||
-       !once(m,"depth2d<float> tex0 [[texture(0)]], sampler s0 [[sampler(0)]],",
+       !onceMsl(m,"depth2d<float> tex0 [[texture(0)]], sampler s0 [[sampler(0)]],",
                 "depth2d<float> tex0 [[texture(0)]], sampler s0 [[sampler(0)]], "+args+",")||
-       !once(m,"shadowAt(f, in.wpos, n, in.pos.xy, tex0, s0)",call))return false;
+       !onceMsl(m,"shadowAt(f, in.wpos, n, in.pos.xy, tex0, s0)",call))return false;
     vs.swap(v);fs.swap(g);msl.swap(m);return true;
 }
 } // namespace aiverse::render::sun_vsm_sampling_shader

@@ -372,6 +372,31 @@ GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
   Capture `docs/evidence/webgpu-render-tier/hiz-on.jpg`.
 - **Not yet:** real-GPU browsers; Hi-Z stays behind the WebGPU GPU-draws opt-in.
 
+## W6f result (2026-12-14): virtual shadow maps (VSM) on WebGPU
+
+- **Desktop tier.** WebGPU keeps the WebGL2 tier by default (16 texture slots, `mobileGlslBackend`). The page opts
+  into the desktop tier with `?webgputier=desktop` (slots = the adapter's per-stage sampled-texture/sampler limit,
+  capped at 32) or forces a slot count with `?webgpuslots=N`; the console prints
+  "[gfx] WebGPU texture slots N (adapter binds M per stage)". Only in that tier: desktop shader paths,
+  `Renderer3D::vsmBackend` (Metal, Vulkan, WebGPU desktop tier), and 2D array textures are advertised
+  (`supportsTextureDimension(Texture2DArray)`), so the default web tier keeps the shader paths its WGSL pack was
+  recorded with. Slot index is not binding count: the VSM receiver uses slots 25/26 but binds under 16 textures,
+  so it also runs on an adapter that binds 16 per stage when the slot count is forced.
+- **Backend.** `GfxWebGPU`: 2D array textures (create with packed layers, `updateTextureRegion` per mip/layer,
+  2DArray views on D2Array bindings), `drawIndexedChecked` (WebGPU's base vertex is the canonical ABI),
+  `supportsPersistentDepthAtlas`. Without `drawIndexedChecked` the receiver-feedback pass and the caster pages
+  silently refused every draw.
+- **Shaders.** Web builds carry no MSL; the VSM source injectors (`SunShadowSamplingShaders.h`) now skip their
+  Metal edits on an empty MSL source instead of refusing the variant (`onceMsl`). Native builds are unchanged.
+  Pack: 30 graphics programs (+5: receiver feedback, page clear, caster depth, VSM model receiver).
+- **Checked** (headless Chromium, SwiftShader, `webgpu-gi.html?gi=off&prisma=1&vsm=1&webgpuslots=32`, play mode):
+  admitted, 8 of 8 model draws through the VSM receiver, 0 pipeline fallbacks, receiver feedback 98 requests,
+  180 resident pages, no pack misses. Against the conventional high shadow map (`&shadows=high`) the frame
+  differs in 0.04% of pixels by more than 8/255 (PSNR 50.4 dB): the VSM shadow edge is sharper. Captures
+  `docs/evidence/webgpu-render-tier/vsm-on.jpg`, `vsm-vs-shadowmap.jpg` (left VSM, right shadow map).
+- **Not yet:** real-GPU browsers (Chrome on Mac: does the adapter bind more than 16 textures, so that
+  `webgputier=desktop` alone admits VSM?); the game client's VSM entry stays Metal/Vulkan only.
+
 ## W7 result (2026-12-13): Studio, MCP, skill, devlog
 
 - **Project setting.** game.json `"graphics": {"web": "webgpu" | "webgl2"}` (no web key = auto) and the pack at
@@ -436,5 +461,5 @@ vendor/architecture/description names a Qualcomm Adreno of generation 6 or older
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
-the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling (4.2: W6a resident compute + GI, W6b GI page, W6c GPU-authored draws done) ·
+the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling (4.2: W6a resident compute + GI, W6b GI page, W6c GPU-authored draws, W6d async ORCA twin, W6e Hi-Z, W6f VSM done; real-GPU browser checks open) ·
 W7 Studio, MCP, skill, devlog (done).
