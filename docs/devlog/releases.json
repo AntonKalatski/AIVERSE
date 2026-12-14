@@ -6,19 +6,85 @@
     "branch": "https://github.com/chromealex/AIVERSE/tree/builds"
   },
   "next": {
-    "version": "4.1.0",
-    "summary": "Главное в 4.1.0: библиотека моделирования, управляемая анимация Motion Director, меньший размер сборок, плагины Studio из каталога (Human Creator, Simulation SDK), наборы ассетов, весь движок во float-режиме и усиленная защита сборок.",
-    "summaryEn": "Headlines of 4.1.0: the modeling library, Motion Director guided animation, smaller builds, Studio plugins from the catalog (Human Creator, Simulation SDK), asset packs, the whole engine in float mode and stronger build protection.",
+    "version": "4.2.0",
+    "summary": "Главное в 4.2.0: полная разрушаемость SHATTER, видео в движке и запись геймплея в MP4.",
+    "summaryEn": "Headlines of 4.2.0: full destructibility with SHATTER, video in the engine and gameplay recording to MP4.",
     "note": "Planned number of the next tag: system cards say a feature in main 'will appear' in it. The integrator updates this when the release is tagged (then the entry moves into releases). Optional summary/summaryEn show on the release page; versions after it go into \"later\"."
   },
-  "later": [
-    {
-      "version": "4.2.0",
-      "summary": "Главное в 4.2.0: полная разрушаемость SHATTER, видео в движке и запись геймплея в MP4.",
-      "summaryEn": "Headlines of 4.2.0: full destructibility with SHATTER, video in the engine and gameplay recording to MP4."
-    }
-  ],
+  "later": [],
   "releases": [
+    {
+      "version": "4.1.0",
+      "tag": "v4.1.0",
+      "date": "2026-12-14",
+      "commit": "39d4df6bf1",
+      "title": "Моделирование, управляемая анимация, float-режим и WebGPU",
+      "titleEn": "Modeling, guided animation, float mode and WebGPU",
+      "summary": "В движке появилась библиотека моделирования: от простых предметов до сложных объектов со скульптингом, генераторами, запеканием и шарнирами. Motion Director задаёт движение персонажей таймлайном, целями и траекториями. Весь движок собирается во float-режиме, веб-сборки стартуют на WebGPU, а Studio получила плагины из каталога, наборы ассетов, редактор ландшафта, отладчик с перемоткой и локализацию на 9 языков. Сборки стали меньше, защита сборок сильнее.",
+      "summaryEn": "The engine gains a modeling library: from simple props to complex objects, with sculpting, generators, baking and joints. Motion Director drives characters with a timeline, targets and paths. The whole engine builds in float mode, web builds start on WebGPU, and Studio gets catalog plugins, asset packs, a terrain editor, a time-travel debugger and localization into 9 languages. Builds are smaller and build protection is stronger.",
+      "highlights": [
+        {
+          "title": "Библиотека моделирования",
+          "titleEn": "Modeling library",
+          "text": "SDF-объёмы с плавными булевыми операциями и GPU-двойниками, операции над мешами, параметрические детали, развёртка UV, материалы и LOD. Кривые и лофт, фаски и симметрия, скульптинг кистями в Studio, генераторы зданий, лестниц, заборов, деревьев и камней с вариантами по сиду. Запекание нормалей, AO и износа, модель по картинке, 3D-текст и логотипы, подвижные части на шарнирах и экспорт наборов в AIVERSE-PACKAGES.",
+          "textEn": "SDF volumes with smooth booleans and GPU twins, mesh operations, parametric parts, UV unwrap, materials and LODs. Curves and loft, bevels and symmetry, brush sculpting in Studio, generators of buildings, stairs, fences, trees and rocks with seeded variants. Baking of normals, AO and wear, models from an image, 3D text and logos, moving parts on joints and export of sets to AIVERSE-PACKAGES."
+        },
+        {
+          "title": "Motion Director",
+          "titleEn": "Motion Director",
+          "text": "Редактор движения в Studio: таймлайн, цели для рук, ног и таза, траектория корня по сплайну, ключевые позы, подсказки и ретаргетинг. Провайдеры движения: встроенный, нейросетевой и внешние программы. Включён по умолчанию.",
+          "textEn": "A motion editor in Studio: timeline, targets for hands, feet and pelvis, a spline root path, key poses, prompts and retargeting. Motion providers: built-in, neural and external programs. On by default."
+        },
+        {
+          "title": "Весь движок во float-режиме",
+          "titleEn": "The whole engine in float mode",
+          "text": "Все системы движка, включая навигацию и пространственные структуры, собираются и проходят тесты во float-режиме. Детерминированный fixed point остаётся для lockstep, повторов ввода и сверки между машинами; режим выбирается в game.json.",
+          "textEn": "Every engine system, navigation and spatial structures included, builds and passes its tests in float mode. Deterministic fixed point stays for lockstep, input replays and cross-machine checks; the mode is chosen in game.json."
+        },
+        {
+          "title": "WebGPU в вебе",
+          "titleEn": "WebGPU on the web",
+          "text": "Веб-сборка стартует на WebGPU и остаётся на WebGL2, если браузер его не умеет. Шейдеры переводятся в WGSL при сборке из тех же GLSL, GPU-двойники и таймеры проходов работают в браузере.",
+          "textEn": "A web build starts on WebGPU and stays on WebGL2 where the browser lacks it. Shaders are translated to WGSL at build time from the same GLSL; GPU twins and per-pass timers run in the browser."
+        },
+        {
+          "title": "Плагины Studio и наборы ассетов",
+          "titleEn": "Studio plugins and asset packs",
+          "text": "Плагины добавляют в Studio окна, меню, команды и разделы встроенных окон; плагины с полным доступом ставятся только из каталога. Human Creator и Simulation SDK стали плагинами. В каталоге появились наборы без кода: персонажи VIVID и сцены природы.",
+          "textEn": "Plugins add windows, menus, commands and sections of built-in windows to Studio; plugins with full access install only from the catalog. Human Creator and the Simulation SDK became plugins. The catalog gains code-free packs: VIVID characters and nature scenes."
+        },
+        {
+          "title": "Инструменты Studio",
+          "titleEn": "Studio tools",
+          "text": "Редактор ландшафта с кистями высоты, материалов и растительности. Отладчик с перемоткой: повтор открывается на любом тике и показывает первое расхождение двух прогонов. Редактор эффектов с GPU-двойником частиц, генерация звука и музыки по описанию, агентский плейтест ботами с отчётом и кадрами.",
+          "textEn": "A terrain editor with height, material and vegetation brushes. A time-travel debugger: a replay opens at any tick and shows the first divergence of two runs. An effects editor with a particle GPU twin, sound and music generated from a description, and agent playtests by bots with a report and frames."
+        },
+        {
+          "title": "Изменения на паузе: LivePatch и MARKUP",
+          "titleEn": "Edits on pause: LivePatch and MARKUP",
+          "text": "У каждого игрового модуля на C++ может быть Lua-двойник, поэтому логику можно менять на паузе и на Android, iOS и в вебе. В мультиплеере правка MARKUP применяется у всех игроков на одном тике.",
+          "textEn": "Every game C++ module can have a Lua twin, so logic changes on pause on Android, iOS and the web too. In multiplayer a MARKUP edit applies on every player at one tick."
+        },
+        {
+          "title": "Игра для игроков: локализация, моды, телеметрия",
+          "titleEn": "For players: localization, mods, telemetry",
+          "text": "Строки движка переведены на 9 языков, агент переводит таблицы игры, интерфейс умеет китайский, японский, корейский и арабский справа налево. Игра принимает моды игроков с подписью автора и песочницей. С согласия игрока собирается телеметрия с устройств: кадры, память, падения, нагрев.",
+          "textEn": "Engine strings are translated into 9 languages, an agent translates a game's tables, and the UI handles Chinese, Japanese, Korean and right-to-left Arabic. Games accept player mods with author signatures and a sandbox. With the player's consent, device telemetry is collected: frames, memory, crashes, heat."
+        },
+        {
+          "title": "Меньше сборки, сильнее защита, релиз для всех платформ",
+          "titleEn": "Smaller builds, stronger protection, releases for every platform",
+          "text": "Release-сборки стали меньше на всех платформах: демо-клиент для Linux на 44 %. Защищённая сборка шифрует пак с закрытым оглавлением, берёт ключ офлайн или с сервера (и в вебе) и запутывает строки и константы. Релиз по тегу собирает движок для Windows, Linux и macOS (Apple Silicon и Intel) и примеры для Android, iOS и веба. Пещеры на GPU Adreno считаются на GPU.",
+          "textEn": "Release builds are smaller on every platform: the demo Linux client by 44 %. The protected build encrypts the pack with a sealed table of contents, takes its key offline or from a server (web too) and obfuscates strings and constants. A tag release builds the engine for Windows, Linux and macOS (Apple Silicon and Intel) and samples for Android, iOS and the web. Caves run on the GPU on Adreno."
+        },
+        {
+          "title": "Что проверить при обновлении",
+          "titleEn": "What to check when updating",
+          "text": "Fixed в коде движка переименован в Real; для старого кода есть мост q16/fromQ16. engine/spatial/GpuFixedPoint.h переехал в engine/compute (старый путь подключает новый). Motion Director теперь включён по умолчанию (AIVERSE_MOTION_DIRECTOR=OFF убирает его). Плагины Human Creator и Simulation SDK ставятся из каталога, их окон во встроенной Studio больше нет.",
+          "textEn": "Fixed in engine code is renamed to Real; old code has the q16/fromQ16 bridge. engine/spatial/GpuFixedPoint.h moved to engine/compute (the old path includes the new one). Motion Director is now on by default (AIVERSE_MOTION_DIRECTOR=OFF removes it). The Human Creator and Simulation SDK plugins install from the catalog; their windows are no longer built into Studio."
+        }
+      ]
+    },
     {
       "version": "4.0.0",
       "tag": "v4.0.0",

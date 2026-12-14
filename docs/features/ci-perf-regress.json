@@ -81,17 +81,19 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Thresholds: PSNR < 40 dB or > 0.5 % changed pixels, p50 +10 % / p95 +20 % and > 1 ms. Not yet run on the Mac.",
+      "status": "pass",
+      "note": "Own Mac: GPU frame span baseline (run 49235796134) and compare on main 3aa46d27 (run 49242436033): 4 poses, images identical, p95 within +0.3 ms. Thresholds: PSNR < 40 dB or > 0.5 % changed pixels, p50 +10 % / p95 +20 % and > 1 ms, timing-only regressions re-measured twice.",
       "evidence": [
-        "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md"
+        "docs/agent-handoffs/ci-perf-regress-stage7-2026-12-14.md",
+        "docs/agent-handoffs/ci-main-stable-stage12-2026-12-14.md"
       ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Runs only on the own macOS arm64 runner; the tool itself is portable Python 3.9+. First Mac run pending.",
+      "status": "pass",
+      "note": "Runs on the own macOS arm64 runner (Metal GPU timeline); without a GPU timeline the tool falls back to frame pacing.",
       "evidence": [
-        "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md"
+        "docs/agent-handoffs/ci-perf-regress-stage7-2026-12-14.md",
+        "docs/agent-handoffs/ci-main-stable-stage12-2026-12-14.md"
       ]
     },
     "dependencies": {

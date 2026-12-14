@@ -2,16 +2,16 @@
 
 Extracted verbatim from the previous root AGENTS.md; original section numbering and repository-root-relative paths remain intentional. Follow cross-references via the root routing table. These rules are binding, not optional guidance.
 
-## Current release: 4.0.0 released, 4.1.0 in preparation (2026-12-12)
+## Current release: 4.1.0 released, 4.2.0 in preparation (2026-12-14)
 
-- **4.0.0** is out (tag `v4.0.0`, GitHub release, site `releases.html`); **3.2.0** before it. Do not
+- **4.1.0** is out (tag `v4.1.0`, GitHub release, site `releases.html`); **4.0.0** before it. Do not
   change their entries in `docs/devlog/releases.json` and do not move the tags.
-- **The next release is 4.1.0.** Everything merged into `main` from now on goes into 4.1.0:
-  `next.version` in `docs/devlog/releases.json` is `4.1.0`. A flagship system that reaches
-  `main` gets `"release": "4.1.0"` in `docs/devlog/systems.json` (site: «появится в 4.1.0»).
+- **The next release is 4.2.0.** Everything merged into `main` from now on goes into 4.2.0:
+  `next.version` in `docs/devlog/releases.json` is `4.2.0`. A flagship system that reaches
+  `main` gets `"release": "4.2.0"` in `docs/devlog/systems.json` (site: «появится в 4.2.0»).
 - Do not bump `project(AIVERSE VERSION ...)` in `CMakeLists.txt` and do not tag or publish
   builds yourself: the integrator (MAIN agent) does it at release time (§8). Write in your
-  handoff what of your work should be mentioned in the 4.1.0 notes, including breaking changes
+  handoff what of your work should be mentioned in the 4.2.0 notes, including breaking changes
   (save/format changes, renamed paths or APIs).
 
 ## Ход разработки на сайте — обязательная запись (2026-11-21, указание пользователя)

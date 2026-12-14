@@ -5804,8 +5804,8 @@
         },
         {
           "id": "ci-perf-regress",
-          "status": "in-progress",
-          "date": "2026-12-12",
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.1.0",
           "title": "Регрессии производительности и картинки в CI",
           "titleEn": "Performance and image regressions in CI",
@@ -5824,8 +5824,8 @@
         },
         {
           "id": "ci-main-stable",
-          "status": "in-progress",
-          "date": "2026-12-12",
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.1.0",
           "title": "Стабильный CI на main и свой macOS-раннер",
           "titleEn": "Stable CI on main and an own macOS runner",
@@ -6574,6 +6574,13 @@
           "date": "2026-12-03",
           "title": "Версия 3.2.0 в системе сборки",
           "titleEn": "Version 3.2.0 in the build system"
+        },
+        {
+          "id": "engine-release-410",
+          "status": "done",
+          "date": "2026-12-14",
+          "title": "Версия 4.1.0 в системе сборки",
+          "titleEn": "Version 4.1.0 in the build system"
         },
         {
           "id": "engine-release-400",
