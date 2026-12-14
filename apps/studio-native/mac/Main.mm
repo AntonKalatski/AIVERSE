@@ -539,51 +539,66 @@ static WKWebView* studioWebViewAt(NSWindow* window,NSPoint point) {
 // Background clicks may reach WebKit without passing through -[StudioFileDropWebView mouseDown:]
 // (computer-use raw input lands on the web area's own view). Every left press/release still goes
 // through -[NSApplication sendEvent:], so a local monitor sees it whichever view gets it.
-static NSTimeInterval gStudioLastMouseDown=0; // for the activation log
+static NSTimeInterval gStudioLastMouseDown=-1; // uptime of the last left press seen, for the activation log
+static NSTimeInterval gStudioLastMouseDownStamp=0; // that press's own event timestamp
 static bool gStudioPressHeld=false;
 static NSInteger gStudioPressWindow=0;
-// Synthetic clicks (computer-use raw input, CGEventPostToPid) may carry click count 0, which WebKit
-// never turns into a DOM click, and may report a held-button drag as plain mouse moves, which WebKit
-// sends as hover. Restore both so buttons and drags behave as with a real mouse.
-static NSEvent* studioNormalizedMouse(NSEvent* event,NSEventType type,NSInteger clicks) {
+// Synthetic input (computer-use raw input, CGEventPostToPid) may carry timestamp 0 and click count 0:
+// WebKit then fires no DOM click and drag/click timing breaks, and a held-button drag may arrive as plain
+// mouse moves (hover only). Rebuild such events with the current time, click count 1 and the drag type.
+static NSEvent* studioNormalizedMouse(NSEvent* event,NSEventType type,NSInteger clicks,NSTimeInterval now) {
     NSEvent* fixed=[NSEvent mouseEventWithType:type location:event.locationInWindow modifierFlags:event.modifierFlags
-                                     timestamp:event.timestamp windowNumber:event.windowNumber context:nil
+                                     timestamp:now windowNumber:event.windowNumber context:nil
                                    eventNumber:event.eventNumber clickCount:clicks pressure:type==NSEventTypeLeftMouseUp?0.f:1.f];
     return fixed?:event;
 }
+// Record a left press/release for StudioBackgroundPointer. Called from the app-wide monitor and, in case
+// some input path bypasses it, from the WebView's own mouseDown/mouseUp; a repeat is harmless.
+static void studioNotePress(WKWebView* web,NSEvent* event) {
+    const NSTimeInterval now=[NSProcessInfo processInfo].systemUptime;
+    const auto id=reinterpret_cast<std::uintptr_t>((__bridge void*)web);
+    if (event.type==NSEventTypeLeftMouseDown) {
+        gStudioLastMouseDown=now;gStudioLastMouseDownStamp=event.timestamp;
+        gStudioPressHeld=true;gStudioPressWindow=event.windowNumber;
+        // Without focus every press may be a background one (computer-use can activate Studio for an instant to
+        // deliver it), so the gesture stays owned by its WebView whatever the key state is when samples arrive.
+        gStudioBackgroundPointer.press(id,studioTakesFocus()&&event.window.isKeyWindow&&NSApp.isActive,now);
+    } else if (event.type==NSEventTypeLeftMouseUp) {
+        gStudioPressHeld=false;
+        if (web) gStudioBackgroundPointer.release(id,now);
+    }
+}
 static void studioWatchBackgroundPointer() {
-    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp|NSEventMaskMouseMoved handler:^NSEvent*(NSEvent* event) {
-        if (event.type==NSEventTypeMouseMoved) {
-            if (gStudioPressHeld && event.windowNumber==gStudioPressWindow && event.window)
-                return studioNormalizedMouse(event,NSEventTypeLeftMouseDragged,1);
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp|NSEventMaskLeftMouseDragged|NSEventMaskMouseMoved
+                                          handler:^NSEvent*(NSEvent* event) {
+        // Time from the process clock: a synthetic event's own timestamp can be 0.
+        const NSTimeInterval now=[NSProcessInfo processInfo].systemUptime;
+        const bool stale=event.timestamp<=0;
+        if (event.type==NSEventTypeMouseMoved || event.type==NSEventTypeLeftMouseDragged) {
+            if (event.type==NSEventTypeMouseMoved && gStudioPressHeld && event.windowNumber==gStudioPressWindow && event.window)
+                return studioNormalizedMouse(event,NSEventTypeLeftMouseDragged,1,now);
+            if (stale && event.window) return studioNormalizedMouse(event,event.type,event.clickCount,now);
             return event;
         }
-        WKWebView* web=event.window?studioWebViewAt(event.window,event.locationInWindow):nil;
-        const auto id=reinterpret_cast<std::uintptr_t>((__bridge void*)web);
-        if (event.type==NSEventTypeLeftMouseDown) {
-            gStudioLastMouseDown=event.timestamp;
-            gStudioPressHeld=true;gStudioPressWindow=event.windowNumber;
-            gStudioBackgroundPointer.press(id,event.window.isKeyWindow&&NSApp.isActive,event.timestamp);
-        } else {
-            gStudioPressHeld=false;
-            if (web) gStudioBackgroundPointer.release(id,event.timestamp);
-        }
-        if (event.clickCount==0 && event.window) return studioNormalizedMouse(event,event.type,1);
+        studioNotePress(event.window?studioWebViewAt(event.window,event.locationInWindow):nil,event);
+        if ((event.clickCount==0 || stale) && event.window) return studioNormalizedMouse(event,event.type,event.clickCount?:1,now);
         return event;
     }];
     if (!studioTakesFocus())
         [[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidBecomeActiveNotification object:nil
                                                            queue:nil usingBlock:^(NSNotification* note) { (void)note;
             // Evidence for "Studio took focus" reports: a click a moment ago, or something programmatic.
-            const double since=[NSProcessInfo processInfo].systemUptime-gStudioLastMouseDown;
-            std::fprintf(stderr,"[focus] Studio became active without --focus; last mouse press %.2f s ago\n",since);
+            if (gStudioLastMouseDown<0) std::fprintf(stderr,"[focus] Studio became active without --focus; no mouse press seen yet\n");
+            else std::fprintf(stderr,"[focus] Studio became active without --focus; last mouse press %.2f s ago (event time %.2f)\n",
+                              [NSProcessInfo processInfo].systemUptime-gStudioLastMouseDown,gStudioLastMouseDownStamp);
         }];
 }
 @implementation StudioFileDropWebView
 // Deliver the first click to the page instead of spending it on activation, so dock
 // tabs, buttons and splitters work in an inactive or no-focus Studio window.
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { (void)event; return YES; }
-- (void)mouseDown:(NSEvent*)event { gStudioLastWebMouseDown=event; [super mouseDown:event]; }
+- (void)mouseDown:(NSEvent*)event { gStudioLastWebMouseDown=event; studioNotePress(self,event); [super mouseDown:event]; }
+- (void)mouseUp:(NSEvent*)event { studioNotePress(self,event); [super mouseUp:event]; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
     NSArray* urls=[[sender draggingPasteboard]
         readObjectsForClasses:@[[NSURL class]]

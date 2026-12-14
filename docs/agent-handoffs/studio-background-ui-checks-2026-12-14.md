@@ -105,3 +105,18 @@ Changes (`mac/Main.mm`, `mac/StudioWindowPresence.h`):
   to stderr, so a new report can tell a click from a programmatic activation.
 
 Not compiled here (Mac only). Next on the Mac: same checks as before plus watch stderr for `[focus]` lines.
+
+## Stage 4 — synthetic input timestamps (Mac, 32903588)
+
+Mac: Studio no longer took focus at launch and the front app stayed Claude, but each computer-use action logged two
+`[focus] ... last mouse press ~36000 s ago` lines (≈ machine uptime), once 5.58 s. Graph → Workbench worked on the
+second try (click count fix); dock tab, splitter and Workbench drag still failed.
+
+Reading: computer-use activates Studio for an instant to deliver input, and its synthetic events carry timestamp 0.
+The monitor stored that 0 as the press time, so `StudioBackgroundPointer::owns` saw a 10-hour-old gesture and
+refused it; the brief activation also made some presses look like foreground ones.
+
+Changes (`mac/Main.mm`): press/release times come from `NSProcessInfo.systemUptime`, never the event; events with
+timestamp ≤ 0 (left down/up/dragged/moved) are rebuilt with the current time; presses are recorded both by the app
+monitor and by the WebView's mouseDown/mouseUp; without focus every press is treated as a background press; the
+`[focus]` log says "no mouse press seen yet" when none was recorded and prints the raw event time.
