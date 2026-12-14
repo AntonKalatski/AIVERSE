@@ -275,6 +275,8 @@ fs::path writePluginsCMake(const PluginSet& set, const fs::path& dir) {
         plist.insert(plist.begin(), "<key>NSMicrophoneUsageDescription</key><string>" + xmlEscape(set.microphoneReason) + "</string>");
     if (set.camera && (set.platform == "ios" || set.platform == "macos"))   // CameraCapture (engine/platform/CameraPermission.h)
         plist.insert(plist.begin(), "<key>NSCameraUsageDescription</key><string>" + xmlEscape(set.cameraReason) + "</string>");
+    if (set.camera && set.platform == "macos")   // an iPhone as Continuity Camera is listed only with this key
+        plist.insert(plist.begin() + 1, "<key>NSCameraUseContinuityCameraDeviceType</key><true/>");
     // Top-level Info.plist keys must be unique: the first plugin wins, the others are reported.
     std::string plistXml;
     std::set<std::string> keys;

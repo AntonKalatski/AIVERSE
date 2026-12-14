@@ -228,7 +228,10 @@ void ClientClip::frame(gfx::Device& device, audio::AudioEngine& audio, double dt
     else if (!replayWanted && m.replay.recording()) m.stopReplay();
     if (m.replay.recording()) {
         const int64_t t = m.clockUs();
-        if (m.envReplay > 0 && !m.envPath.empty() && !m.replayAsked && m.replaySaved == 0 && m.envSeconds > 0 && double(t) >= m.envSeconds * 1e6) {
+        // A slow start (the match still loading, a window in the background) may hold no picture yet when the time
+        // comes: wait for the first ones, at most 30 s more, rather than save nothing.
+        const bool held = m.replay.status().frames > 0 || double(t) >= (m.envSeconds + 30) * 1e6;
+        if (m.envReplay > 0 && !m.envPath.empty() && !m.replayAsked && m.replaySaved == 0 && m.envSeconds > 0 && double(t) >= m.envSeconds * 1e6 && held) {
             m.replayAsked = m.replay.saveReplay(m.envPath);
             if (!m.replayAsked && m.envQuit) platform::requestQuit();
         }

@@ -305,6 +305,44 @@ void testDrops(const fs::path& dir) {
 // Instant replay: 6 s recorded with a 2 s replay kept in memory, saved twice. Each file holds about the last 2 s
 // (from a sync picture, so at most one keyframe interval more), starts at a sync picture, and its flash and click
 // (one each second) still line up; the second save is a new file while recording goes on.
+void testReplaySoundBehind(const fs::path& dir) {
+    // The newest sound is still inside the encoder when a replay is saved (AAC: priming plus a part-filled packet,
+    // ~60 ms on a Mac): the replay's pictures end where its sound ends, so both tracks have one length.
+    ClipConfig cfg = builtinConfig();
+    cfg.fps = 30;
+    cfg.threaded = false;
+    cfg.replaySeconds = 10;
+    cfg.sampleRate = 48000;
+    cfg.channels = 2;
+    ClipRecorder r;
+    CHECK(r.start(cfg));
+    const auto px = picture(320, 180, 0, 30);
+    const int perFrame = 48000 / 30;
+    for (int i = 0; i < 30; ++i) {
+        CHECK(r.pushFrame(320, 180, px, int64_t(i) * 1000000 / 30));
+        // sound for the first 0.94 s only
+        const int frames = std::clamp(45120 - i * perFrame, 0, perFrame);
+        if (frames > 0) { std::vector<float> pcm(size_t(frames) * 2, 0.01f); r.pushSound(pcm); }
+        r.pump();
+    }
+    CHECK(r.saveReplay((dir / "replay_behind").string()));
+    r.pump();
+    const ReplayStatus st = r.replayStatus();
+    r.stop();
+    CHECK(st.saved == 1 && st.ok);
+    FileSource src;
+    CHECK(src.open(st.path));
+    auto movie = readMovie(src);
+    const Track* v = movie ? movie->firstTrack(TrackKind::Video) : nullptr;
+    const Track* a = movie ? movie->firstTrack(TrackKind::Audio) : nullptr;
+    CHECK(v && a);
+    if (!v || !a) return;
+    const double vSec = double(v->toMicroseconds(int64_t(v->duration))) / 1e6;
+    const double aSec = double(a->duration) / a->sampleRate;
+    std::printf("  replay with sound behind: picture %.3f s (%zu), sound %.3f s\n", vSec, v->samples.size(), aSec);
+    CHECK(std::fabs(vSec - aSec) < 0.001 && std::fabs(aSec - 0.94) < 0.001 && v->samples.size() == 29);
+}
+
 void testReplay(const fs::path& dir) {
     for (bool threaded : {true, false}) {
         ClipConfig cfg = builtinConfig();
@@ -519,6 +557,7 @@ int main(int argc, char** argv) {
     testSlowGame(dir);
     testPlatform(dir);
     testReplay(dir);
+    testReplaySoundBehind(dir);
     testErrors(dir);
     testTap();
     std::error_code ec;

@@ -110,7 +110,8 @@ encoded last N seconds of every match in memory, never on disk. `Clip.SaveReplay
 `Clips`) writes them to `userDataDir()/clips/replay_<date>_<time>.mp4` (`.mov` with the built-in codec) and shows
 "Replay saved: <name>"; the game keeps running and the memory keeps filling. Pictures are encoded with a keyframe
 every second, so a replay starts at most one second earlier than asked; PCM sound is cut to the exact sample, AAC
-from the nearest access unit. A manual F6 clip stops the replay while it runs. Native: `ClipConfig::replaySeconds`,
+from the nearest access unit. The newest sound is still inside an AAC encoder when a replay is saved (~60 ms), so the replay's pictures
+end where its sound ends. A manual F6 clip stops the replay while it runs. Native: `ClipConfig::replaySeconds`,
 `ClipRecorder::saveReplay(path)` / `ClipCapture::saveReplay(path)` (a job on the encoder thread, returns at once),
 `replayStatus()` (`ReplayStatus`: `saved` count, `ok`, `path`, `frames`, `durationUs`, `bytes`, `error`). Tools:
 `AIVERSE_CLIP_REPLAY=<seconds>` with `AIVERSE_CLIP=<path>` and `AIVERSE_CLIP_SECONDS` saves the replay at that game
@@ -246,7 +247,8 @@ Device ids name their backend: `avfoundation:<id>`, `camera2:<id>`, `v4l2:/dev/v
 `file:<video>` for a clip played as a camera (tests, agents without a webcam, mocap from footage as if live).
 `listCameras()` lists them with facing and modes. Ask for permission first: game.json `"camera": true` (or
 `{"enabled": true, "cameraReason": "..."}`) makes aiversebuild add `android.permission.CAMERA` to the manifest
-and `NSCameraUsageDescription` to Info.plist; desktops report Granted; browsers ask on the first `getUserMedia`
+and `NSCameraUsageDescription` to Info.plist (macOS also `NSCameraUseContinuityCameraDeviceType`, without which an
+iPhone as Continuity Camera is not listed; Studio and `aiverse_video_camera_test` carry both keys); desktops report Granted; browsers ask on the first `getUserMedia`
 (https or localhost only), and a refusal shows as `cam.error()`.
 
 MCP: `camera_list`, `camera_grab` (a picture as base64 PNG, optional `out` PNG). Studio: the **Video** window has

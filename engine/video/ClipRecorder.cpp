@@ -238,38 +238,54 @@ struct ClipRecorder::Impl {
         if (!vt) return done("mux: " + w.error());
         const int64_t t0 = heldVideo.front().dts;
         const int64_t frameTicks = kVideoTimescale / std::max(1, cfg.fps);
-        for (size_t i = 0; i < heldVideo.size(); ++i) {
-            const HeldVideo& h = heldVideo[i];
-            const int64_t next = i + 1 < heldVideo.size() ? heldVideo[i + 1].dts : h.dts + frameTicks;
-            if (!w.writeSample(vt, h.s.data, h.dts - t0, uint32_t(std::max<int64_t>(1, next - h.dts)), h.s.sync,
-                               int32_t(to90k(h.s.ptsUs) - h.dts)))
-                return done("mux: " + w.error());
-        }
-        r.frames = heldVideo.size();
-        const int64_t videoTicks = heldVideo.back().dts + frameTicks - t0;
-        r.durationUs = videoTicks * 1000000 / kVideoTimescale;
+        int64_t videoTicks = heldVideo.back().dts + frameTicks - t0;
+        // Sound from the first picture on: PCM cut to the exact sample, AAC from the access unit nearest to it.
+        struct Part { std::span<const uint8_t> data; uint32_t frames; bool sync; };
+        std::vector<Part> parts;
+        int64_t soundFrames = 0;
         if (at) {
-            // Sound from the first picture on: PCM cut to the exact sample, AAC from the access unit nearest to it.
             const int64_t from = t0 * int64_t(cfg.sampleRate) / kVideoTimescale;
             const int64_t until = from + videoTicks * int64_t(cfg.sampleRate) / kVideoTimescale;
             const bool pcm = isPcm(aenc->codec());
             const size_t frameBytes = size_t(cfg.channels) * 2;
-            int64_t dts = 0;
             for (const HeldAudio& h : heldAudio) {
-                if (dts >= until - from) break;
+                if (soundFrames >= until - from) break;
                 if (pcm) {
                     const int64_t skip = std::clamp<int64_t>(from - h.start, 0, h.frames);
-                    const int64_t take = std::min<int64_t>(h.frames - skip, until - from - dts);
+                    const int64_t take = std::min<int64_t>(h.frames - skip, until - from - soundFrames);
                     if (take <= 0) continue;
-                    std::span<const uint8_t> part(h.data.data() + size_t(skip) * frameBytes, size_t(take) * frameBytes);
-                    if (!w.writeSample(at, part, dts, uint32_t(take), true)) return done("mux: " + w.error());
-                    dts += take;
+                    parts.push_back({std::span<const uint8_t>(h.data.data() + size_t(skip) * frameBytes, size_t(take) * frameBytes),
+                                     uint32_t(take), true});
+                    soundFrames += take;
                 } else {   // an AAC packet's sound starts `priming` frames before its media time
                     if (h.start - int64_t(aenc->primingFrames()) + h.frames / 2 < from) continue;
-                    if (!w.writeSample(at, h.data, dts, uint32_t(h.frames), h.sync)) return done("mux: " + w.error());
-                    dts += h.frames;
+                    parts.push_back({std::span<const uint8_t>(h.data), uint32_t(h.frames), h.sync});
+                    soundFrames += h.frames;
                 }
             }
+            // The newest sound is still inside the encoder (AAC: priming plus a part-filled packet, ~60-70 ms): end
+            // the pictures where the sound ends, so both tracks have one length. Sound short by more than that is
+            // missing for another reason (a stalled device, a capture run on game time): keep the pictures.
+            const int64_t soundTicks = soundFrames * kVideoTimescale / std::max<int64_t>(1, cfg.sampleRate);
+            if (soundTicks > 0 && soundTicks < videoTicks && videoTicks - soundTicks <= kVideoTimescale / 10)
+                videoTicks = std::max<int64_t>(soundTicks, frameTicks);
+        }
+        size_t written = 0;
+        for (size_t i = 0; i < heldVideo.size(); ++i) {
+            const HeldVideo& h = heldVideo[i];
+            if (i > 0 && h.dts - t0 >= videoTicks) break;
+            const int64_t next = std::min<int64_t>(i + 1 < heldVideo.size() ? heldVideo[i + 1].dts : h.dts + frameTicks, t0 + videoTicks);
+            if (!w.writeSample(vt, h.s.data, h.dts - t0, uint32_t(std::max<int64_t>(1, next - h.dts)), h.s.sync,
+                               int32_t(to90k(h.s.ptsUs) - h.dts)))
+                return done("mux: " + w.error());
+            ++written;
+        }
+        r.frames = written;
+        r.durationUs = videoTicks * 1000000 / kVideoTimescale;
+        int64_t dts = 0;
+        for (const Part& part : parts) {
+            if (!w.writeSample(at, part.data, dts, part.frames, part.sync)) return done("mux: " + w.error());
+            dts += part.frames;
         }
         if (!w.finish()) return done("mux: " + w.error());
         r.bytes = f.position();

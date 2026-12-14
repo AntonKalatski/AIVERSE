@@ -6171,6 +6171,10 @@ if(AIVERSE_BUILD_TESTS AND AIVERSE_DESKTOP)
     add_executable(aiverse_video_camera_test tests/video/video_camera_test.cpp)
     target_link_libraries(aiverse_video_camera_test PRIVATE aiverse_video)
     add_test(NAME video_camera COMMAND aiverse_video_camera_test)
+    if(APPLE AND NOT IOS)   # a command-line tool gets its Info.plist embedded: camera prompt, Continuity Camera devices
+        target_link_options(aiverse_video_camera_test PRIVATE
+            "LINKER:-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/tests/video/camera_test_Info.plist")
+    endif()
     set_tests_properties(video_camera PROPERTIES LABELS "VIDEO" TIMEOUT 120)
     add_executable(aiverse_video_player_test tests/video/video_player_test.cpp)
     target_link_libraries(aiverse_video_player_test PRIVATE aiverse_video_runtime)

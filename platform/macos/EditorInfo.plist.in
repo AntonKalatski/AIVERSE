@@ -23,6 +23,9 @@
     <key>NSSupportsSuddenTermination</key><false/>
     <!-- dictation in the game wizard (apps/editor/EditorSpeech_mac.mm) -->
     <key>NSMicrophoneUsageDescription</key><string>AIVERSE Editor слушает микрофон, когда вы наговариваете идею игры в мастере «Сделать игру».</string>
+    <!-- Studio Video window camera and video mocap (engine/video/CameraCapture.h); an iPhone as Continuity Camera -->
+    <key>NSCameraUsageDescription</key><string>AIVERSE Editor берёт кадры с камеры для окна Video и захвата движений.</string>
+    <key>NSCameraUseContinuityCameraDeviceType</key><true/>
     <key>NSSpeechRecognitionUsageDescription</key><string>AIVERSE Editor превращает надиктованную идею игры в текст.</string>
     <key>CFBundleDocumentTypes</key>
     <array>
