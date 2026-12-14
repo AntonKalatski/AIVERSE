@@ -251,6 +251,8 @@ public:
     void surfaceDetached(StudioSurface surface);
     void startGame(const StudioGameLaunch& plan);
     Json panelInventory_;
+    uint64_t uiAutomationRequest_=0; // editor_ui request counter
+    Json uiAutomationReport_;         // latest editor_ui outcome, filled by the owning WebView
     void stopGame();
     Json gameState(bool includeScriptErrors = false);
 

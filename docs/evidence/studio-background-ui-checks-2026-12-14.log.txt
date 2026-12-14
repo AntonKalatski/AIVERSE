@@ -1,0 +1,43 @@
+sha 5b573488c3d08a8498849747aebec418c8261a3e
+== node tests/uiAutomation.test.mjs
+# tests 3
+# pass 3
+# fail 0
+== studio_background_pointer
+studio_background_pointer: all checks passed
+== audit_registry
+PASS ui_sprites
+PASS macro
+PASS core
+PASS actor_map
+PASS scene
+PASS camera
+PASS animation
+PASS motion_director
+PASS terrain
+PASS planet_forest
+PASS lighting
+PASS physis
+PASS haptics
+PASS neural
+PASS xr
+PASS lockstep
+PASS mods
+PASS playtest
+PASS timetravel
+PASS liqua
+PASS spectrafx
+PASS postfx
+PASS geometry
+PASS human
+PASS building
+PASS strategic_diplomacy
+PASS ai_graphs
+PASS graphs
+PASS mcp
+PASS simulation
+PASS studio_preview
+PASS studio_planet_view
+PASS studio_assets
+PASS Studio linked-only metadata and standalone refusal
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)

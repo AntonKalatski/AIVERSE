@@ -5596,6 +5596,16 @@
           "titleEn": "Agent test windows do not steal focus",
           "text": "Когда агент запускает игру или Studio на Mac или ПК для тестов, скриншотов или проверки, окно открывается и видно, но фокус клавиатуры остаётся у человека за компьютером. AIVERSE_NO_FOCUS=1 (macOS без активации и значка в Dock, Windows SW_SHOWNOACTIVATE, Linux без фокуса при показе), Studio --no-focus передаёт режим запускаемым играм. Включено по умолчанию во всех тестах ctest, run-tests.sh и в Studio, которую запускает MCP-сервер.",
           "textEn": "When an agent starts a game or Studio on a Mac or PC for tests, screenshots or checks, the window opens and is visible, but keyboard focus stays with the person at the computer. AIVERSE_NO_FOCUS=1 (macOS: no activation and no Dock icon, Windows: SW_SHOWNOACTIVATE, Linux: no focus on map); Studio --no-focus passes the mode to the games it runs. On by default for every ctest test, run-tests.sh and the Studio the MCP server starts."
+        },
+        {
+          "id": "studio-background-ui-checks",
+          "status": "done",
+          "date": "2026-12-14",
+          "target": "4.2.0",
+          "title": "Проверка интерфейса Studio в фоне",
+          "titleEn": "Studio UI checks in the background",
+          "text": "Агент проверяет интерфейс Studio, не выводя её на передний план и не забирая фокус. MCP editor_ui открывает панель или вкладку дока, переключает вид (Graph / Workbench в Modeling), выбирает модель и пункты выпадающих списков, editor_ui_state отвечает, что получилось и какие варианты есть. На macOS вкладки дока, разделители и перетаскивания работают от фонового щелчка.",
+          "textEn": "An agent checks Studio's interface without bringing it to the front or taking focus. MCP editor_ui opens a panel or dock tab, switches a view (Graph / Workbench in Modeling) and picks the model and dropdown options; editor_ui_state reports the outcome and the available choices. On macOS dock tabs, splitters and drags work from a background click."
         }
       ],
       "group": "studio"

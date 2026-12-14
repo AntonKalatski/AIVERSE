@@ -79,6 +79,10 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   if (method === 'studio.gameEntities') return {active:false,epoch:'0',tick:0,rows:[],total:0};
   if (method === 'studio.gameSelectEntity' || method === 'studio.gameInspect') throw Error('Runtime inspection requires native gameplay');
   if (method === 'studio.gameDevices') return [];
+  if (method === 'studio.uiAutomation') { // browser demo: keep the last report for page scripts and tests
+    (window as unknown as {__aiverseUiAutomation?:unknown}).__aiverseUiAutomation = params;
+    return {ok:true} as StudioResult['studio.uiAutomation'];
+  }
   if (method === 'studio.markupHistory') throw Error('MARKUP history requires native Studio');
   if (method === 'studio.gameMarkup' || method === 'studio.sceneMarkup') throw Error('MARKUP requires a native viewport');
   if (method === 'studio.gameState') return {device:{id:'none',landscape:true,safeArea:true,width:0,height:0,touch:false},paused:false,canControl:false,canStep:false,active:false,loading:false,progress:0,inMatch:false,tick:0,error:''};

@@ -1,0 +1,11 @@
+{
+  "sha": "5b573488c3d08a8498849747aebec418c8261a3e",
+  "argv": [
+    "sh",
+    "-c",
+    "node --test apps/studio-web/tests/uiAutomation.test.mjs; aiverse_studio_background_pointer_tests; tools/mcp/audit_registry.py aiversemcp"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-background-ui-checks-2026-12-14.log.txt",
+  "sha256": "d6bfcb4075c26dc8d5194ef663156e442e8d1d0b8b23130f43024817ae1effb9"
+}

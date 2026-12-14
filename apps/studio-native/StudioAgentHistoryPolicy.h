@@ -10,7 +10,7 @@ inline bool studioSceneViewAgentOperation(const std::string& op){
 inline const char* studioAgentHistoryPolicy(const std::string& op){
     static const std::set<std::string> reads={
         "world_entity","world_entities","world_regions_status",
-        "geometry_stats","editor_windows","play_status","studio_runtime_entities","studio_runtime_inspect","studio_runtime_regions","studio_runtime_ai_dataset","studio_play_review_preview","studio_device_telemetry",
+        "geometry_stats","editor_windows","editor_ui_state","play_status","studio_runtime_entities","studio_runtime_inspect","studio_runtime_regions","studio_runtime_ai_dataset","studio_play_review_preview","studio_device_telemetry",
         "animation_editor","overlay_preview","overlay_plan_preview","overlay_placement_preview",
         "lightbake_status","lightbake_get","mcp_registry","simulation_budget_plan","game_info","rules_get","rules_list",
         "region_list","map_list","map_info","map_ascii","map_get","map_validate","entity_list","planet_forest_get",
@@ -34,7 +34,7 @@ inline const char* studioAgentHistoryPolicy(const std::string& op){
     if(op=="studio_play_review_apply")return "map";
     if(op=="play_start"||op=="play_stop"||op=="studio_runtime_edit"||op=="studio_runtime_profile"||op=="studio_compute_profile"||op=="physis_nature_preview")return "runtime";
     if(reads.count(op))return "read";
-    if(op=="editor_select" || op=="editor_theme" || op=="editor_window" || op=="view_wind" || op=="view_postfx" || studioSceneViewAgentOperation(op))return "view";
+    if(op=="editor_select" || op=="editor_theme" || op=="editor_window" || op=="editor_ui" || op=="view_wind" || op=="view_postfx" || studioSceneViewAgentOperation(op))return "view";
     if(map.count(op))return "map";
     if(project.count(op))return "project";
     if(assets.count(op))return "assets";

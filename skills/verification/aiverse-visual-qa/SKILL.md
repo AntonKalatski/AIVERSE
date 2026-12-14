@@ -20,6 +20,10 @@ Rule: any visual change is looked at before it is called done. Compile-only chec
    environment: run `<App>.app/Contents/MacOS/<App>` directly or `open -g --env AIVERSE_NO_FOCUS=1 <App>.app --args
    --no-focus`; web checks in headless Playwright, a real Safari only with `open -g -a Safari <url>`.
    Code: `engine/platform/WindowPresence.h`.
+   Studio interface checks never bring Studio forward (no `open_application`): `editor_ui {panel, view, model,
+   choose}` opens a panel/dock tab, switches a view and picks dropdown options, poll `editor_ui_state` until `done`,
+   then `view_screenshot`. Native dropdowns only through `editor_ui`; other clicks as background clicks
+   (docs/agents/contracts/build-testing.md).
 3. Before/after: the same camera, map, seed and frame count on both builds, then
    `python3 tools/visual/compare.py before.ppm after.ppm --diff diff.png [--threshold 16] [--max-ratio 0.001]` -
    changed pixel ratio, mean error, bounding box and a diff image (changes in red). Open the diff image and describe what changed in words.

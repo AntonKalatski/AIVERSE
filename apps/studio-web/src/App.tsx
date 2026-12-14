@@ -8,6 +8,7 @@ import { revealProjectAsset } from './assetNavigation';
 import { menuShortcut, shortcutKey } from './keyboard';
 import { ChevronDown, Search, Settings2 } from 'lucide-react';
 import { invoke, nativeConnected, nativeWindowAction, nativeWindowResize, onNativeEvent } from './bridge';
+import { parseUiAutomation, runUiAutomation } from './uiAutomation';
 import {
   STUDIO_PANEL_TITLES, STUDIO_PANEL_HOME, isStudioPanel, availableStudioPanels, gatedPanels, setPanelAvailable, pluginPanels, DOCK_PRESET_EVENT, closeTab, dockStacks, panelStack, reopenTab
 } from './nestedDock';
@@ -601,6 +602,36 @@ export default function App() {
     window.addEventListener('studio:show-panel', run);
     return () => window.removeEventListener('studio:show-panel', run);
   });
+  // MCP editor_ui: the window that holds the panel opens it, applies view/dropdown choices and reports back.
+  const uiOwner = useRef({ dock, floating, showPanel });
+  uiOwner.current = { dock, floating, showPanel };
+  useEffect(() => onNativeEvent((event, payload) => {
+    if (event !== 'ui.automation') return;
+    const req = parseUiAutomation(payload);
+    if (!req) return;
+    const showOwned = (panel: string): boolean => {
+      const { dock: tree, floating: floats, showPanel: show } = uiOwner.current;
+      if (!knownPanel(panel)) return !FLOAT; // the main window reports an unknown panel
+      if (FLOAT) {
+        if (panelStack(tree, panel) === null) return false;
+        setDock(t => reopenTab(t, panel));
+        return true;
+      }
+      if (floatOwner(floats, panel)) { broadcast('ui.activatePanel', { panel }); return false; }
+      setTourOpen(false);
+      show(panel);
+      return true;
+    };
+    if (!req.panel && FLOAT) return;
+    if (req.panel && !knownPanel(req.panel) && !FLOAT) {
+      void invoke('studio.uiAutomation', { request: req.request, ok: false, error: 'Unknown panel ' + req.panel + ' (see editor_windows)',
+        window: WINDOW_KEY, panel: req.panel, applied: [], controls: [] }).catch(console.warn);
+      return;
+    }
+    void runUiAutomation(req, { window: WINDOW_KEY, showPanel: showOwned }).then(report => {
+      if (report) return invoke('studio.uiAutomation', report);
+    }).catch(console.warn);
+  }), []);
   useEffect(() => onNativeEvent((event, payload) => {
     if (event === 'ui.closePanel' && FLOAT) {
       const panel = field(payload, 'panel');

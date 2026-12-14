@@ -5,6 +5,7 @@
     "ui-touch-scroll": {"requires": [], "roadmap": {"system": "ui", "id": "ui-touch-scroll"}, "api_paths": ["engine/ui/UiTouchScroll.h"]},
     "ui-sprites": {"requires": [], "roadmap": {"system": "ui", "id": "ui-sprites"}, "api_paths": ["tools/art2d/UiSprites.h", "engine/ui/UiPatch.h"]},
     "agent-windows-no-focus": {"requires": [], "roadmap": {"system": "agents", "id": "agent-windows-no-focus"}, "api_paths": ["engine/platform/WindowPresence.h"]},
+    "studio-background-ui-checks": {"requires": [], "roadmap": {"system": "agents", "id": "studio-background-ui-checks"}, "api_paths": ["apps/studio-web/src/uiAutomation.ts", "apps/studio-native/StudioBackgroundPointer.h"]},
     "webgpu-web": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-web"}, "api_paths": []},
     "shatter-destruction": {"requires": [], "roadmap": {"system": "physics", "id": "shatter-destruction"}, "api_paths": ["engine/destruction/Destruction.h"]},
     "speech-synthesis": {"requires": [], "roadmap": {"system": "audio", "id": "speech-synthesis"}, "api_paths": ["engine/audio/speech/Speech.h"]},

@@ -48,6 +48,19 @@ headless Playwright (`tools/web/smoke.mjs`), and when a real Safari is needed us
 `open -a Safari` (it activates Safari). A new launcher sets the variable as well. Code:
 `engine/platform/WindowPresence.h`; docs: [game format](../../game-format.md#gamejson).
 
+**Studio UI checks run in the background (owner rule 2026-12-14, 4.2.0).** An agent checking Studio's interface never
+brings Studio to the front: no `open_application`, no `open -a`, no activating clicks. Drive the UI through MCP first:
+`editor_windows` lists panels, `editor_window {id, open}` opens one, `editor_ui {panel, view, model, choose:[{label,
+value}]}` activates a dock tab, presses a view toggle (Modeling `Graph` / `Workbench`), picks the model and any dropdown
+option, then poll `editor_ui_state` until `done` (it reports `ok`/`error` and the panel's dropdowns with their options
+and views with their state) and take `view_screenshot`. Native `<select>` popups never open for a background click:
+always use `editor_ui choose`/`model` for them. Where a check needs a real click (buttons, list rows, scrolling, dock
+tabs, splitters, workbench drags), use computer-use's background click on the no-focus Studio window: on macOS every
+Studio WebView accepts the first mouse, and a gesture that starts in an inactive window stays owned by its WebView
+until shortly after release (`apps/studio-native/StudioBackgroundPointer.h`), so InputFlow resolves tab selection and
+drags without activating Studio. Keyboard input needs focus and is out of scope for background checks. Code:
+`apps/studio-web/src/uiAutomation.ts`, `editor_ui` in `apps/studio-native/StudioHost.cpp`.
+
 A change is done when: it builds without warnings on gcc/clang (`-Wall -Wextra`), tests pass, the
 headless matches still finish, visual changes were checked on a screenshot, Metal code paths that
 couldn't be compiled are listed in the commit message as unverified.

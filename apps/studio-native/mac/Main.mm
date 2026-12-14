@@ -8,6 +8,7 @@
 #import <QuartzCore/CATransaction.h>
 #import "StudioAssetSchemeHandler.h"
 #import "StudioPreviewPackageWindow.h"
+#include "apps/studio-native/StudioBackgroundPointer.h"
 #include "apps/studio-native/StudioHost.h"
 #include "apps/studio-native/StudioFramePolicy.h"
 #import "StudioWindowPresence.h"
@@ -518,8 +519,22 @@ void writePpm(const std::string& path,int w,int h,const std::vector<uint8_t>& rg
 // Last left press inside the WebView: HTML asks the host to start a title-bar
 // window drag asynchronously, after the press was already delivered.
 static NSEvent* gStudioLastWebMouseDown=nil;
+// A press into a Studio window that is not key (an agent's background click) keeps
+// its WebView focused for panel input until shortly after release (StudioBackgroundPointer.h).
+static studio::StudioBackgroundPointer gStudioBackgroundPointer;
 @implementation StudioFileDropWebView
-- (void)mouseDown:(NSEvent*)event { gStudioLastWebMouseDown=event; [super mouseDown:event]; }
+// Deliver the first click to the page instead of spending it on activation, so dock
+// tabs, buttons and splitters work in an inactive or no-focus Studio window.
+- (BOOL)acceptsFirstMouse:(NSEvent*)event { (void)event; return YES; }
+- (void)mouseDown:(NSEvent*)event {
+    gStudioLastWebMouseDown=event;
+    gStudioBackgroundPointer.press(reinterpret_cast<std::uintptr_t>((__bridge void*)self),self.window.isKeyWindow,event.timestamp);
+    [super mouseDown:event];
+}
+- (void)mouseUp:(NSEvent*)event {
+    gStudioBackgroundPointer.release(reinterpret_cast<std::uintptr_t>((__bridge void*)self),event.timestamp);
+    [super mouseUp:event];
+}
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
     NSArray* urls=[[sender draggingPasteboard]
         readObjectsForClasses:@[[NSURL class]]
@@ -1497,8 +1512,10 @@ static NSString* studioFloatPanel(NSWindow* window,NSDictionary<NSString*,NSWind
     currentWeb_=message.webView;
     core_->handleMessage(std::string((const char*)data.bytes,(size_t)data.length),
                          reinterpret_cast<std::uintptr_t>((__bridge void*)message.webView),
-                         message.webView.window.isKeyWindow&&[message.webView.window.firstResponder isKindOfClass:[NSView class]]&&
-                         [(NSView*)message.webView.window.firstResponder isDescendantOf:message.webView]);
+                         (message.webView.window.isKeyWindow&&[message.webView.window.firstResponder isKindOfClass:[NSView class]]&&
+                          [(NSView*)message.webView.window.firstResponder isDescendantOf:message.webView])||
+                         gStudioBackgroundPointer.owns(reinterpret_cast<std::uintptr_t>((__bridge void*)message.webView),
+                                                       [NSProcessInfo processInfo].systemUptime));
     currentWeb_=nil;
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app { (void)app; return YES; }

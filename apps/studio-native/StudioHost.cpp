@@ -66,6 +66,21 @@
 #include "apps/editor/core/PhysisNatureCommandSchema.h"
 
 namespace aiverse::studio {
+// Old ImGui/HTML panel ids still accepted by editor_window and editor_ui.
+static std::string currentPanelId(const std::string& id) {
+    static const std::map<std::string,std::string> migratedPanels{
+        {"animation_assets","anim_assets"}, {"animation_graph","anim_graph"},
+        {"animation_rig","anim_rig"}, {"animation_attachments","attachments"},
+        {"animation_authoring","animation"}, {"studio_asset_audit","asset_audit"},
+        {"lens_cameras","actor"}, {"studio_camera_bookmarks","scene"}, {"tools","scene"},
+        {"FpsWindow","actor"}, {"ModelingWindow","modeling"}, {"AnimationWindow","model_anim"},
+        {"spectrafx_gpu_assets","fx_functions"}, {"spectrafx_graph","fx_graph"},
+        {"spectrafx_vfx_graph","fx_graph"}, {"static-geometry","static_geometry"}, {"studio_extensions","extensions"},
+        {"studio_frame_capture","frame_capture"}, {"studio_snapshot_diff","snapshot_diff"}
+    };
+    const auto migrated=migratedPanels.find(id);
+    return migrated==migratedPanels.end()?id:migrated->second;
+}
 namespace fs = std::filesystem;
 
 namespace {
@@ -526,18 +541,7 @@ StudioHost::StudioHost(StudioHostPlatform& platform, const std::string& engineRo
         Json::parse(R"({"properties":{"id":{"type":"string"},"open":{"type":"boolean"},"resetLayout":{"type":"boolean"},"workspace":{"type":"string","enum":["scene","world","look","animate","character","logic","publish"]}}})"),[this](const Json& params){
             if (!panelInventory_.isObject()) throw std::runtime_error("Studio layout is loading");
             Json command = params;
-            static const std::map<std::string,std::string> migratedPanels{
-                {"animation_assets","anim_assets"}, {"animation_graph","anim_graph"},
-                {"animation_rig","anim_rig"}, {"animation_attachments","attachments"},
-                {"animation_authoring","animation"}, {"studio_asset_audit","asset_audit"},
-                {"lens_cameras","actor"}, {"studio_camera_bookmarks","scene"}, {"tools","scene"},
-                {"FpsWindow","actor"}, {"ModelingWindow","modeling"}, {"AnimationWindow","model_anim"},
-                {"spectrafx_gpu_assets","fx_functions"}, {"spectrafx_graph","fx_graph"},
-                {"spectrafx_vfx_graph","fx_graph"}, {"static-geometry","static_geometry"}, {"studio_extensions","extensions"},
-                {"studio_frame_capture","frame_capture"}, {"studio_snapshot_diff","snapshot_diff"}
-            };
-            const auto migrated=migratedPanels.find(command.getStr("id"));
-            if(migrated!=migratedPanels.end())command.set("id",Json::string(migrated->second));
+            if(command.has("id"))command.set("id",Json::string(currentPanelId(command.getStr("id"))));
             if (!params.getBool("resetLayout",false)) {
                 if (params.has("workspace")) {
                     const auto name=params.getStr("workspace");
@@ -558,6 +562,51 @@ StudioHost::StudioHost(StudioHostPlatform& platform, const std::string& engineRo
         Json::object(),[this](const Json&){
             if (!panelInventory_.isObject()) throw std::runtime_error("Studio layout is loading");
             return panelInventory_;
+        },true});
+    // editor_ui / editor_ui_state: background UI checks without pointer focus (docs/agents/contracts/build-testing.md).
+    session_->workspace().registerOp({"editor_ui","Open a Studio panel, press a view toggle in it and choose dropdown options, without the pointer or window focus. "
+        "Returns a request number; read the outcome and the panel's dropdowns and views with editor_ui_state.",
+        Json::parse(R"({"properties":{"panel":{"type":"string"},"view":{"type":"string"},"model":{"type":"string"},"choose":{"type":"array","maxItems":16,"items":{"type":"object","properties":{"label":{"type":"string"},"value":{"type":"string"}},"required":["label","value"]}}}})"),[this](const Json& params){
+            if (!panelInventory_.isObject()) throw std::runtime_error("Studio layout is loading");
+            Json command=Json::object();
+            if (params.has("panel")) {
+                const auto id=currentPanelId(params.getStr("panel"));
+                bool found=false;
+                for (const auto& panel:panelInventory_["windows"].items())
+                    if (panel.getStr("id")==id) {found=true;break;}
+                if (!found) throw std::runtime_error("unknown window (see editor_windows)");
+                command.set("panel",Json::string(id));
+            }
+            for (const char* key:{"view","model"}) if (params.has(key)) {
+                const auto value=params.getStr(key);
+                if (value.empty() || value.size()>200) throw std::runtime_error(std::string("invalid ")+key);
+                command.set(key,Json::string(value));
+            }
+            if (params.has("choose")) {
+                const auto& rows=params["choose"];
+                if (!rows.isArray() || rows.size()>16) throw std::runtime_error("choose takes at most 16 {label,value} rows");
+                for (const auto& row:rows.items())
+                    if (row.getStr("label").empty() || row.getStr("label").size()>200 || !row.has("value") || row.getStr("value").size()>200)
+                        throw std::runtime_error("each choose row needs a label and a value");
+                command.set("choose",rows);
+            }
+            if (!command.has("panel") && !command.has("view") && !command.has("model") && !command.has("choose"))
+                throw std::runtime_error("give panel, view, model or choose");
+            command.set("request",Json::number(int64_t(++uiAutomationRequest_)));
+            uiAutomationReport_=Json::object();
+            uiAutomationReport_.set("request",command["request"]);
+            uiAutomationReport_.set("done",Json::fromBool(false));
+            sendEventPayload("ui.automation",command);
+            Json out=Json::object();
+            out.set("ok",Json::fromBool(true));
+            out.set("request",command["request"]);
+            out.set("summary",Json::string("UI change requested; poll editor_ui_state until done"));
+            return out;
+        },true});
+    session_->workspace().registerOp({"editor_ui_state","Outcome of the last editor_ui request: done, ok or error, the window and the panel's dropdowns (label, value, options) and views (label, pressed).",
+        Json::object(),[this](const Json&){
+            if (!uiAutomationRequest_) throw std::runtime_error("No editor_ui request yet");
+            return uiAutomationReport_;
         },true});
     session_->workspace().registerOp({"play_status","Read the running Game window match.",
         Json::object(),[this](const Json&){return game_?game_->playStatus():Json::parse(R"({"playing":false})");},true});
@@ -5867,6 +5916,17 @@ bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View s
         try { (void)platform_.windowRequest(method, params); } catch (const std::exception&) {}
         return true;
     }
+    if (method=="studio.uiAutomation") return answer([&] {
+        // Only the latest editor_ui request is kept; an older or duplicate reply is ignored.
+        const auto request=params["request"].toDouble(-1);
+        if (request!=double(uiAutomationRequest_) || uiAutomationReport_.getBool("done",false)) return Json::parse(R"({"ok":false})");
+        if (!params["controls"].isArray() || params["controls"].size()>512 || !params["applied"].isArray() || params["applied"].size()>32)
+            throw std::invalid_argument("Invalid UI automation report");
+        Json report=params;
+        report.set("done",Json::fromBool(true));
+        uiAutomationReport_=std::move(report);
+        return Json::parse(R"({"ok":true})");
+    });
     if (method=="studio.panelInventory") return answer([&] {
         if (!params["windows"].isArray() || params["windows"].size()>512) throw std::invalid_argument("Invalid panel inventory");
         for (const auto& row:params["windows"].items())
