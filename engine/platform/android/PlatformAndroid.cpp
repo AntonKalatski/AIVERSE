@@ -5,6 +5,7 @@
 #include "GpuExit.h"
 #include "../Plugins.h"
 #include "../GraphicsSettings.h"
+#include "../SystemSpeech.h"
 #include "../../gfx/Gfx.h"
 #include "../../gfx/GpuTier.h"
 #if defined(AIVERSE_WITH_VULKAN)
@@ -491,6 +492,48 @@ jstring toJString(JNIEnv* env, const std::string& s) {
     return env->NewString(reinterpret_cast<const jchar*>(u.data()), jsize(u.size()));
 }
 } // namespace
+
+// ---- system text-to-speech for the screen reader (SystemSpeech.h, VOCE S5c): AiverseActivity -> SystemSpeech.java
+namespace {
+bool callActivityBool(const char* name, const char* sig, const std::string* text, const std::string* lang, bool flag) {
+    if (!g_app || !g_app->activity || !g_app->activity->clazz) return false;
+    JNIEnv* env = gameThreadEnv();
+    if (!env) return false;
+    jobject act = g_app->activity->clazz;
+    jclass cls = env->GetObjectClass(act);
+    jmethodID m = cls ? env->GetMethodID(cls, name, sig) : nullptr;
+    bool out = false;
+    if (m && !env->ExceptionCheck()) {
+        if (text) {
+            jstring jt = toJString(env, *text), jl = toJString(env, lang ? *lang : std::string());
+            out = env->CallBooleanMethod(act, m, jt, jl, jboolean(flag)) == JNI_TRUE;
+            env->DeleteLocalRef(jt);
+            env->DeleteLocalRef(jl);
+        } else {
+            out = env->CallBooleanMethod(act, m) == JNI_TRUE;
+        }
+    }
+    if (env->ExceptionCheck()) { env->ExceptionClear(); out = false; }   // an older activity without the methods
+    if (cls) env->DeleteLocalRef(cls);
+    return out;
+}
+} // namespace
+bool systemSpeechAvailable() { return callActivityBool("ttsAvailable", "()Z", nullptr, nullptr, false); }
+bool systemSpeak(const std::string& text, const std::string& lang, bool interrupt) {
+    if (text.empty()) return false;
+    return callActivityBool("ttsSpeak", "(Ljava/lang/String;Ljava/lang/String;Z)Z", &text, &lang, interrupt);
+}
+void systemSpeechStop() {
+    if (!g_app || !g_app->activity || !g_app->activity->clazz) return;
+    JNIEnv* env = gameThreadEnv();
+    if (!env) return;
+    jobject act = g_app->activity->clazz;
+    jclass cls = env->GetObjectClass(act);
+    if (jmethodID m = cls ? env->GetMethodID(cls, "ttsStop", "()V") : nullptr) env->CallVoidMethod(act, m);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (cls) env->DeleteLocalRef(cls);
+}
+bool systemScreenReaderActive() { return callActivityBool("screenReaderActive", "()Z", nullptr, nullptr, false); }
 
 // ---- native plugins: Java classes registered in the manifest (AiverseActivity / AiversePlugin.java)
 namespace {

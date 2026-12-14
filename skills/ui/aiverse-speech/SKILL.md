@@ -1,0 +1,53 @@
+---
+name: aiverse-speech
+description: Make AIVERSE characters talk and read the UI aloud with VOCE speech synthesis - audio.json "speech" voices, Lua sound.say with speakers, captions and lip sync (VIVID visemes), baked external voices (Piper or a cloud TTS) via speech_bake, the screen reader for blind players, speech_* MCP ops and the Studio Speech panel.
+---
+
+# Speech (VOCE)
+
+Read `docs/speech.md` first. Code: `engine/audio/speech/` (text → phonemes → prosody → closed-form render, GPU twin
+`audio.speech_render`), `engine/audio/SpeechPlayer.*` (voices, line cache, speaker queues, captions, baked lines),
+`engine/ui/UiScreenReader.*` + `engine/platform/SystemSpeech.h` (screen reader, system voices).
+Speech is presentation only: it never enters a tick, command, replay, save or checksum. Do not add a second synthesizer,
+lip-sync table or caption system: reuse `SpeechPlayer`, `speech::visemeKeys`, `Face::setVisemeWeights`.
+
+## Give a character a voice (data only)
+
+1. `speech_voices`: presets (male, female, child, elder, robot, giant, whisper), the game's voices with resolved settings
+   and loader warnings.
+2. Try lines with `speech_preview` `{text, voice}` or an inline `define` (`{"preset": "female", "pitch": 210,
+   "lang": "ru"}`). Markup: `+` before a stressed vowel (`зам+ок`), `*emphasis*`, `[pause 300]`. Read `words`
+   (times + phonemes) to fix stress; `wav_base64` to listen.
+3. Save with `speech_voice_set` `{name, voice}` (`voice: null` deletes). The engine's loader checks it before writing.
+4. Lua (UI or game scripts, client side): `sound.say(text, {voice = "guard", speaker = id, label = "Guard",
+   priority = 1, interrupt = false})`, `sound.speaking(id)`, `sound.silence(id)`, `sound.captions()` for subtitles.
+   VIVID faces take visemes from the speaker automatically; other rigs read `sound.caption` / speaker state.
+
+## Lead characters: baked external voices
+
+1. `speech_voice_set` with `"baked": "speech/<voice>"` (keep `preset` / `pitch` as the fallback for missing lines).
+2. Provider in `audio/speech_providers.json`: `{"voices": {"<voice>": {"command": [..., "{out}"], "stdin": "{text}"}}}`
+   (Piper: `["python3", "-m", "piper", "-m", "voices/<model>.onnx", "-f", "{out}"]`; check the voice's licence; a cloud
+   TTS script reads its API key from the environment, never from the game).
+3. Lines come from `audio/speech_lines.json` and literal `sound.say("...", {voice = "x"})` calls. `speech_lines` shows
+   each line's status; `speech_bake` makes missing files (`force` redoes them). Lips and captions follow the recording's
+   pauses (`audio::alignToClip`). Lines without a file are synthesized with one warning.
+4. Never run providers from the game build. Neural voices on the device (SYNAPSE) are not available yet: bake.
+
+## Screen reader (accessibility)
+
+On by `game.json` `"accessibility": {"screenReader": true}`, the main menu section «Доступность» / Accessibility, the
+pause menu row, `AIVERSE_SCREEN_READER=1` or Ctrl+Alt+R (InputFlow context `Accessibility.ScreenReader`). It reads focus,
+hover, `aria-live` regions and `aria-describedby` in RmlUi documents; Lua `game.announce(text)`. Give every control a
+readable label (`aria-label` for icons). It prefers the system voice (VoiceOver, TalkBack, SAPI, Web Speech,
+speech-dispatcher) and falls back to VOCE.
+
+## Studio
+
+Panel **Speech** (Gameplay group, opens on demand): voices with sliders, preview with word timing, save, lines of baked
+voices with Bake. It runs the same ops.
+
+## Check
+
+`ctest -R "speech|screen_reader_input|system_speech"`, `aiverse_ui_viewport_tests`, `speech_mcp`. Listen to previews;
+never claim a voice sounds right without hearing it.

@@ -118,6 +118,11 @@
 
   "matchfiles": {"finished": "End of replay", "save": "Save in a new slot", "load": "Load match", "record": "Save replay", "watch": "Watch replay", "play": "Play", "pause": "Pause"},
   "menu": {
+    "accessibility": "Accessibility",
+    "reader_voice": "Reader voice:",
+    "voice_system": "system",
+    "voice_engine": "game",
+    "reader_hover": "Read under pointer:",
     "difficulty": "Difficulty",
     "easy": "Easy",
     "normal": "Normal",

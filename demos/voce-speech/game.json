@@ -1,0 +1,14 @@
+{
+  "id": "org.aiverse.demos.voce_speech",
+  "name": "VOCE speech",
+  "version": "1.0",
+  "module": "game",
+  "rules": "rules.json",
+  "audio": "audio.json",
+  "maps": [
+    {
+      "file": "maps/stage.json",
+      "title": "Talking stage"
+    }
+  ]
+}

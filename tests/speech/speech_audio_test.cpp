@@ -4,6 +4,8 @@
 #include "engine/data/Json.h"
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -20,6 +22,17 @@ static double renderRms(AudioEngine& a, float seconds) {
     double e = 0;
     for (float x : buf) e += double(x) * x;
     return std::sqrt(e / double(buf.size()));
+}
+
+static void put32(std::string& s, uint32_t v) { for (int i = 0; i < 4; ++i) s += char((v >> (8 * i)) & 255); }
+static void put16(std::string& s, uint16_t v) { s += char(v & 255); s += char(v >> 8); }
+static std::string wav16(const std::vector<int16_t>& pcm, int rate) {
+    std::string s = "RIFF";
+    put32(s, uint32_t(36 + pcm.size() * 2)); s += "WAVEfmt ";
+    put32(s, 16); put16(s, 1); put16(s, 1); put32(s, uint32_t(rate)); put32(s, uint32_t(rate * 2)); put16(s, 2); put16(s, 16);
+    s += "data"; put32(s, uint32_t(pcm.size() * 2));
+    for (int16_t x : pcm) put16(s, uint16_t(x));
+    return s;
 }
 
 int main() {
@@ -152,6 +165,69 @@ int main() {
         renderRms(a, 3.0f);
         sp.update();
         CHECK(sp.captions().empty());
+    }
+
+    // S6 baked lines: an external voice's WAV (here VOCE output padded with silence) plays instead of synthesis;
+    // lips follow the voiced span. The key matches tools/speech/bake_lines.py (python: line_key).
+    {
+        CHECK(bakedLineKey("  Привет,   мир \n") == "85b972c4f5ffa550");
+        CHECK(bakedLineKey("Привет, мир") == bakedLineKey("Привет,\tмир"));
+        speech::SpeakOptions so;
+        so.sampleRate = 22050;
+        auto src = speech::synthesize("Привет, мир", speech::Voice{}, so);
+        std::vector<int16_t> pcm(size_t(0.5 * 22050), 0);
+        auto body = speech::toPcm16(src.pcm);
+        pcm.insert(pcm.end(), body.begin(), body.end());
+        pcm.insert(pcm.end(), size_t(0.3 * 22050), 0);
+        const std::string file = wav16(pcm, 22050);
+        int reads = 0;
+        SpeechPlayer sb(a);
+        sb.setReader([&](const std::string& path, std::string& out) {
+            ++reads;
+            if (path != "speech/irina/" + bakedLineKey("Привет, мир") + ".wav") return false;
+            out = file;
+            return true;
+        });
+        CHECK(sb.load(Json::parse(R"({"speech": {"voices": {"irina": {"baked": "speech/irina/", "lang": "ru"}}}})"), &err));
+        auto ln = sb.line("irina", "Привет, мир");
+        CHECK(sb.bakedHits() == 1 && ln && ln->clip && ln->clip->pcm.size() == pcm.size());
+        CHECK(ln && std::abs(ln->utterance.seconds - float(pcm.size()) / 22050.f) < 1e-3f);
+        float firstVoiced = -1, lastVoiced = 0;
+        for (const auto& ph : ln->utterance.phones)
+            if (ph.ph != speech::Ph::Sil) { if (firstVoiced < 0) firstVoiced = ph.start; lastVoiced = ph.start + ph.duration; }
+        CHECK(firstVoiced > 0.45f && firstVoiced < 0.62f);
+        CHECK(lastVoiced < ln->utterance.seconds - 0.25f && lastVoiced > ln->utterance.seconds - 0.4f);
+        bool keysInside = !ln->visemes.empty();
+        for (const auto& k : ln->visemes) keysInside &= k.time >= 0 && k.time <= ln->utterance.seconds + 1e-3f;
+        CHECK(keysInside);
+        CHECK(ln->clip->rms > 0.01f && ln->clip->rms < 1.f);
+        // A recording with a longer pause at the comma: the second word follows the recorded pause, not a uniform stretch.
+        {
+            float gapMid = -1;
+            for (const auto& ph : src.utterance.phones)
+                if (ph.ph == speech::Ph::Sil && ph.start > 0.05f && ph.duration >= 0.04f && gapMid < 0) gapMid = ph.start + ph.duration / 2;
+            CHECK(gapMid > 0 && src.utterance.words.size() == 2);
+            auto slow = body;
+            slow.insert(slow.begin() + std::ptrdiff_t(gapMid * 22050), size_t(0.4 * 22050), 0);
+            Clip rec;
+            rec.pcm = slow;
+            rec.sampleRate = 22050;
+            speech::Utterance u = src.utterance;
+            auto keys = src.visemes;
+            alignToClip(u, keys, rec);
+            const float want = src.utterance.words[1].start + 0.4f;
+            CHECK(std::abs(u.words[1].start - want) < 0.05f);
+            CHECK(std::abs(u.words[0].start - src.utterance.words[0].start) < 0.05f);
+        }
+        CHECK(sb.line("irina", "Привет, мир") == ln && reads == 1);        // cached: no second read
+        auto syn = sb.line("irina", "Пока!");                              // no file: synthesized, one warning
+        sb.line("irina", "Ещё строка");
+        size_t warned = 0;
+        for (auto& w : sb.warnings()) warned += w.find("no baked line") != std::string::npos;
+        CHECK(syn && syn->clip && !syn->clip->pcm.empty() && sb.bakedHits() == 1 && warned == 1);
+        const VoiceId bv = sb.say("irina", "Привет, мир");
+        CHECK(bv != kNoVoice && renderRms(a, 0.8f) > 0.002);
+        renderRms(a, 2.0f);
     }
 
     std::printf("speech audio tests: %d passed, %d failed\n", g_pass, g_fail);

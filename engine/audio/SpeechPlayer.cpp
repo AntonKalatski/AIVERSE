@@ -21,10 +21,124 @@ uint64_t voiceKey(const speech::Voice& v, speech::Lang lang, uint64_t h) {
 
 } // namespace
 
+std::string bakedLineKey(std::string_view text) {
+    std::string norm;
+    bool space = false;
+    for (char c : text) {
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') { space = !norm.empty(); continue; }
+        if (space) norm += ' ';
+        space = false;
+        norm += c;
+    }
+    const uint64_t h = fnv(1469598103934665603ull, norm.data(), norm.size());
+    static const char* hex = "0123456789abcdef";
+    std::string out(16, '0');
+    for (int i = 0; i < 16; ++i) out[size_t(i)] = hex[(h >> (60 - 4 * i)) & 15];
+    return out;
+}
+
+void alignToClip(speech::Utterance& u, std::vector<speech::VisemeKey>& keys, const Clip& clip) {
+    const size_t frames = clip.frames();
+    if (!frames || clip.sampleRate <= 0) return;
+    const int ch = std::max(1, clip.channels);
+    const size_t win = std::max<size_t>(1, size_t(clip.sampleRate) / 100);   // 10 ms windows
+    int peak = 1;
+    for (int16_t x : clip.pcm) peak = std::max(peak, std::abs(int(x)));
+    const double thr = 0.03 * peak;
+    const size_t windows = (frames + win - 1) / win;
+    std::vector<char> loud(windows, 0);
+    for (size_t w = 0; w < windows; ++w) {
+        int e = 0;
+        for (size_t f = w * win; f < std::min(frames, (w + 1) * win); ++f)
+            for (int c = 0; c < ch; ++c) e = std::max(e, std::abs(int(clip.pcm[f * size_t(ch) + size_t(c)])));
+        loud[w] = e > thr;
+    }
+    size_t a = 0, b = windows;
+    while (a < windows && !loud[a]) ++a;
+    while (b > a && !loud[b - 1]) --b;
+    const float total = clip.seconds();
+    const float sec = float(win) / float(clip.sampleRate);
+    const float v0 = float(a) * sec, v1 = std::min(total, float(b) * sec);
+    // Planned voiced span and its pauses (silence between words: commas, sentence ends).
+    float p0 = -1, p1 = 0;
+    for (const auto& ph : u.phones)
+        if (ph.ph != speech::Ph::Sil) { if (p0 < 0) p0 = ph.start; p1 = ph.start + ph.duration; }
+    std::vector<std::pair<float, float>> anchors;   // planned time -> recording time, increasing
+    if (p0 < 0 || p1 <= p0 || v1 <= v0) {
+        anchors = {{0.0f, 0.0f}, {std::max(u.seconds, 1e-3f), total}};
+    } else {
+        std::vector<std::pair<float, float>> planGaps;
+        for (const auto& ph : u.phones)
+            if (ph.ph == speech::Ph::Sil && ph.start > p0 && ph.start + ph.duration < p1 && ph.duration >= 0.04f)
+                planGaps.push_back({ph.start, ph.start + ph.duration});
+        // Quiet runs of 80 ms or more inside the recording's voiced span; the longest ones are the pauses.
+        std::vector<std::pair<size_t, size_t>> recGaps;
+        for (size_t w = a; w < b;) {
+            if (loud[w]) { ++w; continue; }
+            size_t e = w;
+            while (e < b && !loud[e]) ++e;
+            if (e - w >= 8) recGaps.push_back({w, e});
+            w = e;
+        }
+        anchors.push_back({p0, v0});
+        if (!planGaps.empty() && recGaps.size() >= planGaps.size()) {
+            std::sort(recGaps.begin(), recGaps.end(), [](auto& x, auto& y) { return x.second - x.first > y.second - y.first; });
+            recGaps.resize(planGaps.size());
+            std::sort(recGaps.begin(), recGaps.end());
+            for (size_t i = 0; i < planGaps.size(); ++i) {
+                anchors.push_back({planGaps[i].first, float(recGaps[i].first) * sec});
+                anchors.push_back({planGaps[i].second, float(recGaps[i].second) * sec});
+            }
+        }
+        anchors.push_back({p1, v1});
+        if (p0 > 0) anchors.insert(anchors.begin(), {0.0f, 0.0f});
+        if (u.seconds > p1) anchors.push_back({u.seconds, total});
+    }
+    auto map = [&](float t) {
+        if (t <= anchors.front().first) return std::clamp(anchors.front().second, 0.0f, total);
+        for (size_t i = 1; i < anchors.size(); ++i) {
+            const auto& [x0, y0] = anchors[i - 1];
+            const auto& [x1, y1] = anchors[i];
+            if (t <= x1) return std::clamp(x1 > x0 ? y0 + (t - x0) * (y1 - y0) / (x1 - x0) : y1, 0.0f, total);
+        }
+        return std::clamp(anchors.back().second, 0.0f, total);
+    };
+    for (auto& ph : u.phones) { const float e = map(ph.start + ph.duration); ph.start = map(ph.start); ph.duration = e - ph.start; }
+    for (auto& w : u.words) { w.start = map(w.start); w.end = map(w.end); }
+    for (auto& key : keys) key.time = map(key.time);
+    u.seconds = total;
+}
+
+std::shared_ptr<SpeechLine> SpeechPlayer::bakedLine(const SpeechVoiceDef& def, const speech::Voice& v, std::string_view text) {
+    if (def.baked.empty() || !reader_) return nullptr;
+    std::string bytes, err;
+    const std::string path = def.baked + "/" + bakedLineKey(text) + ".wav";
+    if (!reader_(path, bytes)) {
+        if (warnedBaked_.insert(def.name).second)
+            warnings_.push_back("speech voice '" + def.name + "': no baked line " + path + " (synthesized instead; run tools/speech/bake_lines.py)");
+        return nullptr;
+    }
+    auto clip = std::make_shared<Clip>();
+    if (!decodeClip(bytes, *clip, err)) { warnings_.push_back("speech: " + path + ": " + err); return nullptr; }
+    double e = 0;
+    for (int16_t x : clip->pcm) e += double(x) * x;
+    clip->rms = clip->pcm.empty() ? 0.f : float(std::sqrt(e / double(clip->pcm.size())) / 32768.0);
+    speech::SpeakOptions o;
+    o.lang = def.lang;
+    auto ln = std::make_shared<SpeechLine>();
+    ln->utterance = speech::plan(text, v, o);
+    ln->visemes = speech::visemeKeys(ln->utterance);
+    alignToClip(ln->utterance, ln->visemes, *clip);
+    ln->clip = std::move(clip);
+    ln->text = std::string(text);
+    ++bakedHits_;
+    return ln;
+}
+
 std::string parseSpeechVoice(const Json& j, SpeechVoiceDef& out) {
     if (!j.isObject()) return "must be an object";
     static const char* kKeys[] = {"preset", "pitch", "pitchRange", "formantScale", "rate", "breathiness", "roughness", "tilt",
-                                  "volume", "whisper", "robot", "seed", "vary", "sound", "lang"};
+                                  "volume", "whisper", "robot", "seed", "vary", "sound", "lang", "baked"};
     for (auto& [k, unused] : j.members())
         if (std::none_of(std::begin(kKeys), std::end(kKeys), [&](const char* x) { return k == x; })) return "unknown key '" + k + "'";
     if (j.has("preset") && !speech::voicePreset(j.getStr("preset"), out.voice)) return "unknown preset '" + j.getStr("preset") + "'";
@@ -37,6 +151,8 @@ std::string parseSpeechVoice(const Json& j, SpeechVoiceDef& out) {
     if (j.has("seed")) out.voice.seed = uint32_t(j.getInt("seed", out.voice.seed));
     out.vary = j.getBool("vary", out.vary);
     out.sound = j.getStr("sound", out.sound);
+    out.baked = j.getStr("baked", out.baked);
+    while (!out.baked.empty() && out.baked.back() == '/') out.baked.pop_back();
     const std::string lang = j.getStr("lang", "auto");
     if (lang == "ru") out.lang = speech::Lang::Ru;
     else if (lang == "en") out.lang = speech::Lang::En;
@@ -77,6 +193,7 @@ void SpeechPlayer::clear() {
     playing_.clear();
     speakers_.clear();
     warnings_.clear();
+    warnedBaked_.clear();
 }
 
 void SpeechPlayer::defineVoice(SpeechVoiceDef def) {
@@ -109,6 +226,14 @@ std::shared_ptr<const SpeechLine> SpeechPlayer::line(std::string_view voiceName,
         return it->second->second;
     }
     ++misses_;
+    if (auto baked = bakedLine(def, v, text)) {
+        if (cacheMax_ > 0) {
+            lru_.emplace_front(key, baked);
+            byKey_[key] = lru_.begin();
+            while (lru_.size() > cacheMax_) { byKey_.erase(lru_.back().first); lru_.pop_back(); }
+        }
+        return baked;
+    }
     auto audio = speech::synthesize(text, v, o);
     auto clip = std::make_shared<Clip>();
     clip->pcm = speech::toPcm16(audio.pcm);

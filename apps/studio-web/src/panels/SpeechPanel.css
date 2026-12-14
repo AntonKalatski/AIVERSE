@@ -1,0 +1,31 @@
+/* Speech panel: layout only; colours, type and controls come from the Studio UI tokens. */
+.sp__row { display: flex; flex-wrap: wrap; gap: var(--au-space-2, 8px); align-items: flex-end; margin-top: var(--au-space-2, 8px); }
+.sp__row label, .sp__sliders label { display: flex; flex-direction: column; gap: 2px; font-size: var(--au-font-size-sm, 12px); color: var(--au-text-muted); min-width: 0; }
+.sp__sliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--au-space-2, 8px); margin-top: var(--au-space-2, 8px); }
+.sp__sliders input[type=range] { width: 100%; accent-color: var(--au-accent); }
+.sp__checks { display: flex; flex-wrap: wrap; gap: var(--au-space-2, 8px); align-items: center; grid-column: 1 / -1; }
+.sp__wide { grid-column: 1 / -1; }
+.sp__form { display: flex; flex-direction: column; gap: var(--au-space-2, 8px); margin-top: var(--au-space-3, 12px); }
+.sp__form textarea { width: 100%; resize: vertical; }
+.sp__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.sp__chip { border: 1px solid var(--au-border); background: var(--au-surface-2); color: var(--au-text-muted); border-radius: 999px;
+  padding: 2px 8px; font: inherit; font-size: var(--au-font-size-sm, 12px); cursor: pointer; }
+.sp__chip:hover, .sp__chip:focus-visible { color: var(--au-text); border-color: var(--au-accent); }
+.sp__meta { color: var(--au-text-muted); font-size: var(--au-font-size-sm, 12px); }
+.sp__result { display: flex; flex-direction: column; gap: var(--au-space-2, 8px); margin-top: var(--au-space-3, 12px); }
+.sp__result audio { width: 100%; height: 32px; }
+.sp__timeline { width: 100%; height: 72px; }
+.sp__bar { fill: var(--au-accent); }
+.sp__span { fill: var(--au-accent); opacity: 0.1; }
+.sp__span--b { opacity: 0.2; }
+.sp__vis { fill: var(--au-text-muted); opacity: 0.25; }
+.sp__vis--aa { fill: var(--au-accent); opacity: 0.9; }
+.sp__vis--ee { fill: var(--au-accent); opacity: 0.65; }
+.sp__vis--oh { fill: var(--au-accent); opacity: 0.45; }
+.sp__vis--fv { fill: var(--au-warning, var(--au-accent)); opacity: 0.7; }
+.sp__vis--mbp { fill: var(--au-danger, var(--au-accent)); opacity: 0.7; }
+.sp__words, .sp__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sp__word { font-size: var(--au-font-size-sm, 12px); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.sp__word code { color: var(--au-text-muted); overflow-wrap: anywhere; }
+.sp__list li { display: flex; gap: 6px; align-items: baseline; font-size: var(--au-font-size-sm, 12px); }
+.sp__lines { margin-top: var(--au-space-3, 12px); border-top: 1px solid var(--au-border); padding-top: var(--au-space-2, 8px); }

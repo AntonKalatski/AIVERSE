@@ -15,14 +15,21 @@
 //   }
 //
 // Voice keys: preset, pitch, pitchRange, formantScale, rate, breathiness, roughness, tilt, volume, whisper, robot,
-// seed, vary, sound, lang ("ru" | "en" | "auto").
+// seed, vary, sound, lang ("ru" | "en" | "auto"), baked.
+//
+// "baked": "speech/irina" — lines recorded or generated ahead of time by an external voice (VOCE S6, tools/speech/
+// bake_lines.py with a provider such as Piper or a cloud TTS): the file <baked>/<bakedLineKey(text)>.wav is played
+// when it exists; lips and word times come from the engine's own plan of the text, stretched onto the voiced part of
+// the recording. Lines without a file are synthesized with the voice's formant settings (warning once per voice).
 #pragma once
 #include "Audio.h"
 #include "speech/Speech.h"
 
 #include <array>
+#include <functional>
 #include <list>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -41,7 +48,17 @@ struct SpeechVoiceDef {
     speech::Lang lang = speech::Lang::Auto;
     bool vary = false;            // offset pitch / formants / rate per character seed
     std::string sound;            // bank sound used for playback ("" = the speech section's sound)
+    std::string baked;            // content folder of pre-rendered lines ("" = always synthesize)
 };
+
+// File name (without folder and extension) of a baked line: 16 hex digits of FNV-1a 64 over the text with leading /
+// trailing whitespace removed and inner whitespace runs collapsed to one space (tools/speech/bake_lines.py matches).
+std::string bakedLineKey(std::string_view text);
+// Stretches planned speech onto a recording, piece by piece: the span from the first to the last non-silent phone
+// maps onto the voiced part of `clip` (first / last 10 ms window above 3 % of the peak), and the plan's pauses (silent
+// phones of 40 ms or more between words) map onto the recording's longest quiet runs (80 ms or more) when it has
+// enough of them. Viseme keys, phones and words move along.
+void alignToClip(speech::Utterance& u, std::vector<speech::VisemeKey>& keys, const Clip& clip);
 
 // One synthesized line, shared by the cache and every voice that plays it.
 struct SpeechLine {
@@ -87,6 +104,9 @@ public:
     // Reads the bank's "speech" section (absent = no named voices; "default" still works). False with a readable
     // message on malformed data.
     bool load(const Json& bank, std::string* error = nullptr);
+    // Reads baked lines ("baked" voices); the game client passes platform::readContentFile.
+    void setReader(std::function<bool(const std::string& path, std::string& out)> reader) { reader_ = std::move(reader); }
+    size_t bakedHits() const { return bakedHits_; }
     void clear();
     // Adds or replaces a voice (Studio, scripts).
     void defineVoice(SpeechVoiceDef def);
@@ -116,6 +136,10 @@ public:
     const std::vector<std::string>& warnings() const { return warnings_; }
 
 private:
+    std::function<bool(const std::string&, std::string&)> reader_;
+    size_t bakedHits_ = 0;
+    std::set<std::string> warnedBaked_;
+    std::shared_ptr<SpeechLine> bakedLine(const SpeechVoiceDef& def, const speech::Voice& v, std::string_view text);
     AudioEngine& engine_;
     std::map<std::string, SpeechVoiceDef, std::less<>> voices_;
     std::string sound_ = "speech";

@@ -118,6 +118,11 @@
 
   "matchfiles": {"finished": "Конец повтора", "save": "Сохранить в новый слот", "load": "Загрузить матч", "record": "Сохранить повтор", "watch": "Смотреть повтор", "play": "Продолжить", "pause": "Пауза"},
   "menu": {
+    "accessibility": "Доступность",
+    "reader_voice": "Голос диктора:",
+    "voice_system": "системный",
+    "voice_engine": "игры",
+    "reader_hover": "Читать под курсором:",
     "difficulty": "Сложность",
     "easy": "Лёгкая",
     "normal": "Обычная",

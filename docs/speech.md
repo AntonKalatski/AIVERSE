@@ -95,11 +95,14 @@ elements with `onclick` / `data-event-click` get their roles without markup; `ar
 read last («Вкл, кнопка, Экранный диктор»).
 
 Voice: the player's system voice when the platform has one (`engine/platform/SystemSpeech.h`: AVSpeechSynthesizer on
-macOS / iOS, SAPI 5 on Windows, Web Speech in browsers, speech-dispatcher `spd-say` on Linux), so the rate and voice
-they set in the OS apply; otherwise (Android for now, or `"screenReaderVoice": "engine"`) the VOCE voice `narrator` from
+macOS / iOS, SAPI 5 on Windows, Web Speech in browsers, speech-dispatcher `spd-say` on Linux, TextToSpeech on Android),
+so the rate and voice they set in the OS apply; otherwise (no system voice, or `"screenReaderVoice": "engine"`) the VOCE voice `narrator` from
 `audio.json` `"speech"` (default voice otherwise) as one speaker, so a new focus cuts the previous line. When VoiceOver
 or Narrator is running and the player never chose, the reader starts on. The engine pause menu has a «Экранный
-диктор: выкл / вкл» row (`screenReader` in the data model).
+диктор: выкл / вкл» row (`screenReader` in the data model); the main menu has an «Доступность» section with the same
+switch, the voice (system / game: `screenReaderVoice`) and reading under the pointer (`screenReaderHover`). On Android
+the system voice is `android.speech.tts` through `AiverseActivity.ttsSpeak` (`SystemSpeech.java` in the Android
+template) and TalkBack turns the reader on by default.
 
 ## Text
 
@@ -115,10 +118,18 @@ or Narrator is running and the player never chose, the reader starts on. The eng
 Presets: `male`, `female`, `child`, `elder`, `robot`, `giant`, `whisper`. Keys: `pitch` (Hz), `pitchRange`,
 `formantScale` (vocal tract size), `rate`, `breathiness`, `roughness`, `tilt` (brightness), `volume`, `whisper`,
 `robot`, `seed`, `vary` (pitch ±8 %, formants ±4 %, rate ±6 % per character seed), `sound` (bank sound to play
-through), `lang` (`ru`, `en`, `auto`).
+through), `lang` (`ru`, `en`, `auto`), `baked` (folder of pre-rendered lines, see below).
 
 The `"speech"` section also takes `"sound"` (default: the built-in `speech` sound on the voice bus, 8 at once,
 music ducked by 40 %) and `"cache"` (synthesized lines kept for replays, default 64).
+
+## Studio and agents
+
+Studio panel **Speech** (Gameplay group, opens on demand) and MCP ops run the same code: `speech_voices` (voices with
+resolved settings, presets), `speech_preview` (a line in a saved or inline voice: WAV, words with times and phonemes,
+mouth keys; `source` says `baked` or `synth`), `speech_voice_set` (add / replace / delete, checked by the engine's loader,
+undoable), `speech_lines` and `speech_bake` (baked voices; they run `tools/speech/bake_lines.py --json`, so Python 3 is
+needed, `AIVERSE_PYTHON` overrides it). Skill: `skills/ui/aiverse-speech/SKILL.md`.
 
 ## How it works
 
@@ -129,12 +140,52 @@ its index, so the GPU twin `engine/audio/speech/GpuSpeechRender.h` (catalog `aud
 70 dB; lavapipe 5.3e-6 / 129 dB) renders them in parallel. `visemeKeys` gives mouth keys in `vivid::Viseme` order at
 every phoneme; `Utterance::words` gives word times and byte ranges in the source text.
 
-Formant synthesis is clear but sounds synthetic. Lead characters will be able to bake voices from external models
-(S6).
+Formant synthesis is clear but sounds synthetic. For lead characters bake the lines with an external voice (below).
+
+## External and neural voices
+
+A voice with `"baked": "speech/irina"` plays recorded or generated files instead of formant synthesis:
+
+```json
+{"speech": {"voices": {"irina": {"baked": "speech/irina", "lang": "ru", "preset": "female"}}}}
+```
+
+The engine looks for `<baked>/<key>.wav` (any format the audio engine loads), where `key` is 16 hex digits of
+FNV-1a 64 over the line with surrounding whitespace removed and inner runs of spaces, tabs and line breaks collapsed
+(`audio::bakedLineKey`). Lips, word times and captions come from the engine's own plan of the text, mapped piece by
+piece onto the recording: the voiced span onto the voiced span, and pauses at commas and sentence ends onto the
+recording's longest quiet runs (`audio::alignToClip`). A line without a file is synthesized with the voice's own
+settings (`preset`, `pitch` and so on), with one warning per voice, so a game keeps talking while lines are missing.
+
+Bake the files in the editor, never in the game build:
+
+```sh
+python3 tools/speech/bake_lines.py <game folder> [--voice irina] [--force] [--dry-run]
+```
+
+It collects lines from `audio/speech_lines.json` (`{"irina": ["line", ...]}`) and from every literal
+`sound.say("...", {voice = "irina"})` in the game's Lua, strips VOCE markup (`+` stress, `*emphasis*`, `[pause 300]`),
+and runs the voice's provider from `audio/speech_providers.json` without a shell, in the game folder.
+`{text}` and `{out}` are replaced in `command` and `stdin`; `timeoutSeconds` defaults to 120. Existing files are
+kept unless `--force`; `<baked>/index.json` lists key → text for review.
+
+Piper (open neural TTS, runs on CPU; `pip install piper-tts`, voices from the
+[Piper releases](https://github.com/rhasspy/piper/releases); check each voice's model card for its licence):
+
+```json
+{"voices": {"irina": {"command": ["python3", "-m", "piper", "-m", "voices/ru-irinia-medium.onnx", "-f", "{out}"],
+                      "stdin": "{text}"}}}
+```
+
+Any other command line works the same way, for example a cloud TTS script that writes `{out}` with its own API key
+from the environment. The key never goes into the game.
+
+On-device neural voices (VITS / Piper models running in the game through SYNAPSE, `engine/neural`) come later in
+4.2.0: until then bake the lines.
 
 ## Tests
 
 `ctest -R speech` (front end, prosody, spectra, determinism, visemes), `ctest -R speech_audio` (audio engine,
-`audio.json`, cache, 3D, speaker queues and captions), `ctest -R speech_lua` (Lua `sound` speech calls), `aiverse_ui_viewport_tests` (screen reader over RmlUi documents),
+`audio.json`, cache, 3D, speaker queues and captions, baked lines and their alignment), `ctest -R speech_lua` (Lua `sound` speech calls), `ctest -R speech_mcp` (MCP ops with a fake provider), `aiverse_ui_viewport_tests` (screen reader over RmlUi documents),
 `ctest -R screen_reader_input` (shortcuts), `ctest -R system_speech` (Linux system voice, argv without a shell), `vivid_face`
 (viseme blending), `compute_gpu_vulkan` / `_gles` / `_metal` (GPU twin).

@@ -328,7 +328,10 @@ void GameClient::initAudio() {
             world::addPhysisTornadoSounds(bank);
             std::string err;
             if (!audio_.loadBank(bank, platform::readContentFile, &err) || !sound_.init(audio_, rules_, bank, &err)) error_ = err;
-            else if (!scriptSoundImpl_.speech().load(bank, &err)) error_ = err;   // "speech" voices (VOCE)
+            else {
+                scriptSoundImpl_.speech().setReader(platform::readContentFile);   // "baked" voices read <dir>/<key>.wav
+                if (!scriptSoundImpl_.speech().load(bank, &err)) error_ = err;   // "speech" voices (VOCE)
+            }
             for (auto& w : sound_.warnings()) std::fprintf(stderr, "audio: %s\n", w.c_str());
             for (auto& w : scriptSoundImpl_.speech().warnings()) std::fprintf(stderr, "audio: %s\n", w.c_str());
         } catch (const std::exception& e) {
@@ -434,6 +437,14 @@ void GameClient::setupScreenReader() {
     if (const char* env = std::getenv("AIVERSE_SCREEN_READER")) rs.enabled = std::string(env) != "0";
     sr.setSettings(rs);
     screenReader_ = boundScreenReader_ = rs.enabled ? 1 : 0;
+    screenReaderVoice_ = boundScreenReaderVoice_ = rs.systemVoice ? 1 : 0;
+    screenReaderHover_ = boundScreenReaderHover_ = rs.hover ? 1 : 0;
+}
+void GameClient::saveScreenReader() {
+    const auto& rs = ui_.screenReader().settings();
+    std::ofstream f(platform::userDataDir() + "/accessibility.cfg");
+    if (f) f << "screenReader " << (rs.enabled ? 1 : 0) << "\nscreenReaderHover " << (rs.hover ? 1 : 0)
+             << "\nscreenReaderSystemVoice " << (rs.systemVoice ? 1 : 0) << "\n";
 }
 void GameClient::setScreenReader(bool on, bool save) {
     ui::ScreenReader& sr = ui_.screenReader();
@@ -444,11 +455,7 @@ void GameClient::setScreenReader(bool on, bool save) {
     if (!on) sr.announce(loc_.language().rfind("ru", 0) == 0 ? "Экранный диктор выключен" : "Screen reader off", true);
     rs.enabled = on;
     sr.setSettings(rs);
-    if (save) {
-        std::ofstream f(platform::userDataDir() + "/accessibility.cfg");
-        if (f) f << "screenReader " << (on ? 1 : 0) << "\nscreenReaderHover " << (rs.hover ? 1 : 0)
-                 << "\nscreenReaderSystemVoice " << (rs.systemVoice ? 1 : 0) << "\n";
-    }
+    if (save) saveScreenReader();
 }
 
 void GameClient::saveAudioSettings() {

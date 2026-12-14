@@ -1,0 +1,12 @@
+{
+  "sha": "9b538b84e5b6513454ed1afb7079b0d3674ab0de",
+  "argv": [
+    "python3",
+    "tests/speech/speech_mcp.py",
+    "/tmp/bspeech/aiversemcp",
+    "."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/speech-synthesis-s7-mcp.log.txt",
+  "sha256": "292a8ddd4d091669e15d9ebf9b5a9f81899395875acc4507a04072abe039a063"
+}

@@ -1,5 +1,5 @@
 /** Persistable nested docking geometry; no React, renderer or genre dependencies. */
-export const STUDIO_PANELS = ['hierarchy','assets','scene','game','materials','texture_graph','animation','facial_rig','inspector','console','lighting','shader_graph','project','runtime','nereid_flow','rules','build','wind','history','markup_history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','scripts','input','overlays','branding','asset_audit','agent','fields','physis','actor','raid','balance','haptics','lockstep','online','liqua','playtest','mods','fx_graph','fx_library','fx_functions','modeling','anim_assets','anim_graph','anim_rig','model_anim','project_import','stats','snapshot_diff','frame_capture','texture_resources','extensions','attachments','terraweave_generator','building_generator','catalog','feature_readiness','caverns','world_persistence','static_geometry','world_explorer','simulation_profiler','project_data','plugin_manager','ai_graph','motion_director','compute_profiler','localization','time_travel','sound_generator','device_telemetry','collab','neural_models','video_mocap','video','voice_chat','splats'] as const;
+export const STUDIO_PANELS = ['hierarchy','assets','scene','game','materials','texture_graph','animation','facial_rig','inspector','console','lighting','shader_graph','project','runtime','nereid_flow','rules','build','wind','history','markup_history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','scripts','input','overlays','branding','asset_audit','agent','fields','physis','actor','raid','balance','haptics','lockstep','online','liqua','playtest','mods','fx_graph','fx_library','fx_functions','modeling','anim_assets','anim_graph','anim_rig','model_anim','project_import','stats','snapshot_diff','frame_capture','texture_resources','extensions','attachments','terraweave_generator','building_generator','catalog','feature_readiness','caverns','world_persistence','static_geometry','world_explorer','simulation_profiler','project_data','plugin_manager','ai_graph','motion_director','compute_profiler','localization','time_travel','sound_generator','device_telemetry','collab','neural_models','video_mocap','video','voice_chat','splats','speech'] as const;
 export type BuiltinStudioPanel = typeof STUDIO_PANELS[number];
 /** Window of an installed plugin: `plugin:<plugin id>/<window id>`. Registered at runtime from the native host. */
 export type PluginPanel = `plugin:${string}`;
@@ -113,6 +113,7 @@ const BUILTIN_TITLES: Record<StudioPanel,string> = {
   localization: "Localization",
   time_travel: "Time Travel",
   sound_generator: "Sound Generator",
+  speech: "Speech",
   device_telemetry: "Device Telemetry",
   collab: "Collaboration",
   neural_models: "Neural Models",
@@ -195,6 +196,7 @@ export const STUDIO_PANEL_HOME: Record<StudioPanel,string> = {
   localization: "dock-bottom",
   time_travel: "dock-bottom",
   sound_generator: "dock-right",
+  speech: "dock-right",
   device_telemetry: "dock-bottom",
   collab: "dock-right",
   neural_models: "dock-right",

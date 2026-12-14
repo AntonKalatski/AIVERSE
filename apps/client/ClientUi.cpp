@@ -10,7 +10,9 @@
 #include <cstdio>
 
 #include "GameClient.h"
+#include "engine/platform/SystemSpeech.h"
 #include "engine/ui/UiLua.h"
+#include "engine/ui/UiScreenReader.h"
 #include "engine/ui/UiLanguage.h"
 #include "ClientMinimap.h"
 #include "engine/render/Renderer3D.h"
@@ -122,7 +124,9 @@ void GameClient::initUi() {
     c.Bind("sfx", &sfxVolume_);          // sound effects (every bus but music), percent
     c.Bind("musicOn", &musicOn_);        // music on / off (1 / 0), keeps the volume
     c.Bind("sfxOn", &sfxOn_);
-    c.Bind("screenReader", &screenReader_);   // screen reader on / off (VOCE S5); Ctrl+Alt+R does the same
+    c.Bind("screenReader", &screenReader_);
+    c.Bind("screenReaderVoice", &screenReaderVoice_);   // 1 = the OS voice, 0 = the game's VOCE voice
+    c.Bind("screenReaderHover", &screenReaderHover_);   // screen reader on / off (VOCE S5); Ctrl+Alt+R does the same
     c.Bind("netAddress", &netAddress_);
     c.Bind("netName", &netName_);
     c.Bind("chatInput", &chatInput_);
@@ -568,6 +572,16 @@ void GameClient::updateUi() {
         }
     }
     if (screenReader_ != boundScreenReader_) setScreenReader(screenReader_ != 0, true);   // pause menu row
+    if (screenReaderVoice_ != boundScreenReaderVoice_ || screenReaderHover_ != boundScreenReaderHover_) {   // main menu
+        auto rs = ui_.screenReader().settings();
+        rs.systemVoice = screenReaderVoice_ != 0;
+        rs.hover = screenReaderHover_ != 0;
+        ui_.screenReader().setSettings(rs);
+        boundScreenReaderVoice_ = screenReaderVoice_;
+        boundScreenReaderHover_ = screenReaderHover_;
+        if (!rs.systemVoice) platform::systemSpeechStop();
+        saveScreenReader();
+    }
     ui_.update();
     {   // localization fit check (AIVERSE_UI_TEXT_REPORT, used by i18n_fit_check)
         static long uiFrames = 0;

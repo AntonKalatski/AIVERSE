@@ -1,0 +1,21 @@
+{
+  "fogOfWar": {
+    "mode": "none"
+  },
+  "types": {
+    "herald": {
+      "name": "Herald",
+      "stance": "passive",
+      "health": {
+        "max": 100
+      }
+    }
+  },
+  "viewScripts": [
+    "scripts/view/speech.lua"
+  ],
+  "victory": {
+    "mode": "survive",
+    "seconds": 86400
+  }
+}

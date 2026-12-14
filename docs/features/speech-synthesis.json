@@ -53,7 +53,26 @@
     "tests/speech/system_speech_linux_test.cpp",
     "engine/assets/ui/hud.rml",
     "engine/assets/lang/en.json",
-    "engine/assets/lang/ru.json"
+    "engine/assets/lang/ru.json",
+    "platform/android/template/app/src/main/java/com/aiverse/platform/SystemSpeech.java",
+    "platform/android/template/app/src/main/java/com/aiverse/platform/AiverseActivity.java",
+    "engine/platform/android/PlatformAndroid.cpp",
+    "engine/assets/ui/menu.rml",
+    "tools/speech/bake_lines.py",
+    "apps/editor/core/SpeechOps.cpp",
+    "apps/editor/core/SpeechOps.h",
+    "apps/studio-web/src/panels/SpeechPanel.tsx",
+    "apps/studio-web/src/panels/SpeechPanel.css",
+    "skills/ui/aiverse-speech/SKILL.md",
+    "tests/speech/speech_mcp.py",
+    "tests/speech/fake_tts_provider.py",
+    "demos/voce-speech/game.json",
+    "demos/voce-speech/audio.json",
+    "demos/voce-speech/rules.json",
+    "demos/voce-speech/maps/stage.json",
+    "demos/voce-speech/ui/hud/speech.rml",
+    "demos/voce-speech/scripts/view/speech.lua",
+    "demos/voce-speech/README.md"
   ],
   "traits": {
     "editable": true,
@@ -178,10 +197,22 @@
     }
   },
   "integrations": {
-    "skills": [],
-    "mcp_tools": [],
-    "studio_panels": [],
-    "studio_methods": []
+    "skills": [
+      "aiverse-speech"
+    ],
+    "mcp_tools": [
+      "speech_voices",
+      "speech_preview",
+      "speech_voice_set",
+      "speech_lines",
+      "speech_bake"
+    ],
+    "studio_panels": [
+      "speech"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
   },
   "test_reports": [
     "docs/evidence/speech-synthesis-s1-tests.json",
@@ -192,6 +223,8 @@
     "docs/evidence/speech-synthesis-s5-ui-tests.json",
     "docs/evidence/speech-synthesis-s5-input-tests.json",
     "docs/evidence/speech-synthesis-s5b-system-speech.json",
-    "docs/evidence/speech-synthesis-s5b-ui-tests.json"
+    "docs/evidence/speech-synthesis-s5b-ui-tests.json",
+    "docs/evidence/speech-synthesis-s6-audio-tests.json",
+    "docs/evidence/speech-synthesis-s7-mcp.json"
   ]
 }
