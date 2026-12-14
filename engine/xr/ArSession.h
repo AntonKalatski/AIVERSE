@@ -77,6 +77,28 @@ struct ArFrame {
     ArLightEstimate light{};
 };
 
+// Affine map of normalized 2D coordinates (0..1, origin top-left): out = (a·u + c·v + tx, b·u + d·v + ty), the
+// CGAffineTransform layout. ArCameraImage::viewToImage maps a point of the game view to the camera image.
+struct ArUv { float u = 0, v = 0; };
+struct ArUvTransform {
+    float a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
+    ArUv apply(float u, float v) const { return {a * u + c * v + tx, b * u + d * v + ty}; }
+};
+
+// The camera picture of the current frame for the AR background (engine/xr/ArCameraBackground.h): full-range
+// YCbCr 4:2:0, luma `width`×`height` and interleaved Cb,Cr at half size, rows tightly packed, row 0 = top.
+struct ArCameraImage {
+    int width = 0, height = 0;
+    std::vector<std::uint8_t> luma;     // width × height
+    std::vector<std::uint8_t> chroma;   // (width/2) × (height/2) × 2: Cb, Cr
+    ArUvTransform viewToImage{};        // game view (normalized) -> image (normalized), display orientation included
+    double time = 0;
+    bool valid() const {
+        return width > 1 && height > 1 && luma.size() == std::size_t(width) * height &&
+               chroma.size() == std::size_t(width / 2) * (height / 2) * 2;
+    }
+};
+
 struct ArSessionConfig {
     bool planesHorizontal = true, planesVertical = true;
     bool lightEstimate = true;
@@ -94,6 +116,11 @@ public:
     // Create a backend anchor at a world pose; returns its id (0 = refused).
     virtual std::uint64_t createAnchor(const XrPose& pose, std::uint64_t plane) = 0;
     virtual void destroyAnchor(std::uint64_t id) = 0;
+    // Why the last start() failed ("" when unknown), for logs and the game's "AR unavailable" message.
+    virtual std::string lastError() const { return {}; }
+    // The camera picture of the frame last polled (ARCore, ARKit); false when the backend has none (recorded, WebXR:
+    // the browser composites the camera itself).
+    virtual bool cameraImage(ArCameraImage& out) { (void)out; return false; }
 };
 
 // ---- Plane geometry ---------------------------------------------------------------------------------------
@@ -239,6 +266,8 @@ public:
     const ArPlaneState* plane(std::uint64_t id) const { auto it = planes_.find(id); return it == planes_.end() ? nullptr : &it->second; }
     const ArAnchorState* anchor(std::uint64_t id) const { auto it = anchors_.find(id); return it == anchors_.end() ? nullptr : &it->second; }
     ArBackend* backend() const { return backend_.get(); }
+    // The camera picture of the last frame (see ArCameraImage); false without one.
+    bool cameraImage(ArCameraImage& out) { return running_ && backend_ && backend_->cameraImage(out); }
 
 private:
     bool wanted(ArPlaneKind k) const { return k == ArPlaneKind::Vertical ? config_.planesVertical : config_.planesHorizontal; }

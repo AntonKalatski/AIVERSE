@@ -6,16 +6,25 @@
     "CMakeLists.txt",
     "apps/client/ClientArProbe.cpp",
     "apps/client/GameClient.cpp",
+    "demos/xr-room/build.sh",
+    "demos/xr-room/check.cjs",
+    "demos/xr-room/index.html",
+    "demos/xr-room/main.cpp",
     "docs/agents/feature-policy.json",
     "docs/agents/xr.md",
     "docs/features/xr-native-ar.json",
     "engine/compute/ComputeTwinCatalog.h",
+    "engine/xr/ArCameraBackground.h",
     "engine/xr/ArCoreBackend.cpp",
     "engine/xr/ArKitBackend.mm",
     "engine/xr/ArNativeBackend.h",
     "engine/xr/ArNativeMapping.h",
     "engine/xr/ArNativeNone.cpp",
     "engine/xr/ArProbe.h",
+    "engine/xr/ArSession.h",
+    "platform/android/template/app/build.gradle",
+    "platform/android/template/app/src/main/AndroidManifest.xml",
+    "platform/android/template/app/src/main/java/com/aiverse/platform/AiverseActivity.java",
     "platform/ios/Info.plist.in",
     "skills/ui/aiverse-xr/SKILL.md",
     "tests/xr/ar_native_mapping_tests.cpp",
@@ -47,7 +56,7 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "makeNativeArBackend(&why), nativeArSetDisplay(); ArNativeMapping conversions. ArProbe device check; aiversebuild --ar / --ar-probe, game.json xr.ar.",
+      "note": "makeNativeArBackend(&why), nativeArSetDisplay(); ArNativeMapping conversions. ArProbe device check; aiversebuild --ar / --ar-probe, game.json xr.ar. Android: aiversebuild --ar wires ARCore (Gradle, manifest, camera permission); ArBackend::lastError(). Camera picture: ArSession::cameraImage, ArCameraBackground.",
       "evidence": [
         "engine/xr/ArNativeBackend.h",
         "engine/xr/ArNativeMapping.h",
@@ -119,12 +128,13 @@
     },
     "tests": {
       "status": "pass",
-      "note": "xr_ar_native_mapping and xr_ar_probe PASS (Fixed and float); ctest xr_ 13/13.",
+      "note": "xr_ar_native_mapping and xr_ar_probe PASS (Fixed and float); ctest xr_ 13/13; XR room ?ar-preview camera background PASS in headless Chromium.",
       "evidence": [
         "tests/xr/ar_native_mapping_tests.cpp",
         "tests/xr/ar_probe_tests.cpp",
         "docs/evidence/xr-native-ar-x8-linux.json",
-        "docs/evidence/xr-ar-probe-x8b-linux.json"
+        "docs/evidence/xr-ar-probe-x8b-linux.json",
+        "docs/evidence/xr-ar-camera-background-x8d-web.json"
       ]
     },
     "handoff": {
@@ -157,6 +167,7 @@
   },
   "test_reports": [
     "docs/evidence/xr-native-ar-x8-linux.json",
-    "docs/evidence/xr-ar-probe-x8b-linux.json"
+    "docs/evidence/xr-ar-probe-x8b-linux.json",
+    "docs/evidence/xr-ar-camera-background-x8d-web.json"
   ]
 }

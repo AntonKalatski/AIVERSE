@@ -26,8 +26,7 @@ public:
         if (!backend) { report("AR probe: no backend: " + (why.empty() ? std::string("unknown") : why)); return; }
         name_ = backend->name();
         session_ = std::make_unique<ArSession>(std::move(backend));
-        started_ = session_->start();
-        report(std::string("AR probe: backend=") + name_ + (started_ ? " started" : " failed to start"));
+        tryStart();
     }
 
     bool started() const { return started_; }
@@ -36,8 +35,12 @@ public:
     const ArSession* session() const { return session_.get(); }
 
     void frame(double dt) {
-        if (!started_) return;
+        if (!session_) return;
         time_ += dt;
+        if (!started_) {   // e.g. waiting for the camera permission: retry once a second for a minute
+            if (time_ - lastTry_ >= 1.0 && time_ < 60.0) { lastTry_ = time_; tryStart(); }
+            return;
+        }
         const ArChanges ch = session_->update(time_);
         planesSeen_ += int(ch.planesAdded.size());
         if (ch.trackingChanged) report(std::string("AR probe: tracking ") + trackingName(session_->tracking()));
@@ -70,11 +73,20 @@ public:
     }
 
 private:
+    void tryStart() {
+        started_ = session_->start();
+        const std::string err = started_ ? std::string() : session_->backend()->lastError();
+        if (started_ || err != lastError_)
+            report(std::string("AR probe: backend=") + name_ + (started_ ? " started" : " failed to start") +
+                   (err.empty() ? std::string() : ": " + err));
+        lastError_ = err;
+    }
     static std::string fmt(double v) { char b[32]; std::snprintf(b, sizeof b, "%.2f", v); return b; }
     void report(const std::string& s) { if (sink_) sink_(s); }
 
     Sink sink_;
-    double interval_ = 2.0, time_ = 0, lastReport_ = 0;
+    double interval_ = 2.0, time_ = 0, lastReport_ = 0, lastTry_ = 0;
+    std::string lastError_ = "-";
     std::string name_;
     std::unique_ptr<ArSession> session_;
     bool started_ = false;

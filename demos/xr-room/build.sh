@@ -24,7 +24,7 @@ em++ -std=c++20 -O2 -DNDEBUG -DRMLUI_STATIC_LIB -DAIVERSE_WEB_XR=1 -I"$root" -I"
     --preload-file="$root/engine/assets/ui@/xr/ui" \
     --pre-js "$root/engine/platform/web/webxr.js" \
     -sUSE_WEBGL2=1 -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1 \
-    -sEXPORTED_FUNCTIONS=_main,_malloc,_free,_xr_room_enter,_xr_room_supported,_xr_room_frame,_xr_room_held,_xr_room_clicks \
+    -sEXPORTED_FUNCTIONS=_main,_malloc,_free,_xr_room_enter,_xr_room_supported,_xr_room_frame,_xr_room_held,_xr_room_clicks,_xr_room_ar_preview \
     -lidbfs.js -sFETCH=1 -lwebsocket.js
 if [ -f "$root/tools/site/web_demos.py" ]; then python3 -B "$root/tools/site/web_demos.py" --loader "$out/index.js"; fi
 # This Emscripten names the preload run dependency after the output path: keep only the file name.

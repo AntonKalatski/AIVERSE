@@ -237,8 +237,9 @@ public class AiverseActivity extends NativeActivity {
             catch (Exception e) { micState = 3; }
         }});
     }
-    // ---- camera (REEL CameraCapture, engine/platform/camera/CameraPermissionAndroid.cpp). Same states as the
-    // microphone; the manifest entry exists only when game.json has "camera".
+    // ---- camera (REEL CameraCapture, engine/platform/camera/CameraPermissionAndroid.cpp; phone AR,
+    // engine/xr/ArCoreBackend.cpp). Same states as the microphone; the manifest entry exists only when game.json has
+    // "camera" or AR is on (aiversebuild --ar / "xr.ar").
     static final int CAMERA_REQUEST = 7302;
     private volatile int cameraState = 0;
     public int cameraPermission() {

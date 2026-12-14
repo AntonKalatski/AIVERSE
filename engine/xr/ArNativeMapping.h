@@ -151,4 +151,63 @@ inline ArLightEstimate arLightFromArKit(float ambientIntensity, float colourTemp
     return l;
 }
 
+// ---- Camera picture ----------------------------------------------------------------------------------------
+// The affine map that sends the view corners (0,0), (1,0), (0,1) to the given image points (u0,v0, u1,v1, u2,v2):
+// ARCore reports them through ArFrame_transformCoordinates2d(VIEW_NORMALIZED -> IMAGE_NORMALIZED).
+inline ArUvTransform arUvTransformFromCorners(const float image[6]) {
+    ArUvTransform t;
+    t.a = image[2] - image[0]; t.b = image[3] - image[1];
+    t.c = image[4] - image[0]; t.d = image[5] - image[1];
+    t.tx = image[0]; t.ty = image[1];
+    return t;
+}
+// Inverse map (ARKit's displayTransform goes image -> view; the background needs view -> image).
+inline ArUvTransform arUvTransformInverse(const ArUvTransform& t) {
+    const float det = t.a * t.d - t.b * t.c;
+    if (std::abs(det) < 1e-12f) return {};
+    ArUvTransform r;
+    r.a = t.d / det; r.b = -t.b / det; r.c = -t.c / det; r.d = t.a / det;
+    r.tx = -(r.a * t.tx + r.c * t.ty);
+    r.ty = -(r.b * t.tx + r.d * t.ty);
+    return r;
+}
+
+// Copies SDK planes into ArCameraImage's packed layout. Chroma comes either interleaved (ARKit 420f plane 1:
+// cb = base, cr = base + 1, pixel stride 2) or as two planes with their own pixel stride (ARCore YUV_420_888).
+inline bool arPackYuv420(ArCameraImage& out, int width, int height, const std::uint8_t* y, int yRowStride,
+                         const std::uint8_t* cb, const std::uint8_t* cr, int cRowStride, int cPixelStride) {
+    if (width < 2 || height < 2 || !y || !cb || !cr || yRowStride < width || cPixelStride < 1) return false;
+    out.width = width;
+    out.height = height;
+    out.luma.resize(std::size_t(width) * height);
+    for (int r = 0; r < height; ++r)
+        std::copy(y + std::size_t(r) * yRowStride, y + std::size_t(r) * yRowStride + width, out.luma.begin() + std::size_t(r) * width);
+    const int cw = width / 2, ch = height / 2;
+    out.chroma.resize(std::size_t(cw) * ch * 2);
+    for (int r = 0; r < ch; ++r)
+        for (int c = 0; c < cw; ++c) {
+            const std::size_t src = std::size_t(r) * cRowStride + std::size_t(c) * cPixelStride;
+            out.chroma[(std::size_t(r) * cw + c) * 2] = cb[src];
+            out.chroma[(std::size_t(r) * cw + c) * 2 + 1] = cr[src];
+        }
+    return true;
+}
+
+// Reference of the background shader (tests): the display colour (sRGB, 0..1) at a view point, nearest sample,
+// full-range BT.601 YCbCr -> RGB. Outside the image: black.
+inline void arCameraRgb(const ArCameraImage& img, float viewU, float viewV, float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    if (!img.valid()) return;
+    const ArUv uv = img.viewToImage.apply(viewU, viewV);
+    if (uv.u < 0 || uv.u > 1 || uv.v < 0 || uv.v > 1) return;
+    const int x = std::min(img.width - 1, int(uv.u * float(img.width)));
+    const int y = std::min(img.height - 1, int(uv.v * float(img.height)));
+    const float Y = float(img.luma[std::size_t(y) * img.width + x]) / 255.0f;
+    const std::size_t ci = (std::size_t(y / 2) * (img.width / 2) + std::size_t(x / 2)) * 2;
+    const float cb = float(img.chroma[ci]) / 255.0f - 0.5f, cr = float(img.chroma[ci + 1]) / 255.0f - 0.5f;
+    rgb[0] = std::clamp(Y + 1.402f * cr, 0.0f, 1.0f);
+    rgb[1] = std::clamp(Y - 0.344136f * cb - 0.714136f * cr, 0.0f, 1.0f);
+    rgb[2] = std::clamp(Y + 1.772f * cb, 0.0f, 1.0f);
+}
+
 } // namespace aiverse::xr

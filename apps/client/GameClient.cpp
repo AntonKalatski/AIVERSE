@@ -1259,6 +1259,7 @@ void GameClient::computeFrame(gfx::Device& dev, double cpuFrameMs) {
 
 #if defined(AIVERSE_AR_PROBE)
 void clientArProbeFrame(double dt);   // ClientArProbe.cpp
+void clientArProbeDraw(gfx::Device& dev, render::Renderer3D& r);
 #endif
 
 void GameClient::frame(gfx::Device& dev, double dt) {
@@ -1728,6 +1729,9 @@ void GameClient::frame(gfx::Device& dev, double dt) {
             if (!shadowsSet && !geometryShadows) { r3d_->setShadowQuality(render::ShadowQuality::Off); shadowsSet = true; }
         }
         r3d_->beginScene(renderCam,renderW,renderH);
+#if defined(AIVERSE_AR_PROBE)
+        try { clientArProbeDraw(dev, *r3d_); } catch (...) {}   // AR device check: camera picture behind the scene
+#endif
         auto& gs = mod().state(*sim_);
         bool sunVsmSubmitted=false;
         bool fixedTerrainRequested=false;

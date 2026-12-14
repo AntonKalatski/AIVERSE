@@ -1,0 +1,12 @@
+{
+  "sha": "729dcbbb5c2086872813e3bcd4a623a2ee522495",
+  "argv": [
+    "node",
+    "demos/xr-room/check.cjs",
+    "http://localhost:8765/xr-room/index.html",
+    "/tmp/xrcap"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-ar-camera-background-x8d-web.log.txt",
+  "sha256": "9abaefdc7a0334b14d21a24c8d39de14d5e496a4ea8c6d8724d31f075c6db4a0"
+}

@@ -1172,6 +1172,9 @@ std::string androidAbiFilters(const Options& o) {
     try { return aiverse::build::androidAbiFilters(o.gameJson, o.config); }
     catch (const std::exception& e) { die(e.what()); }
 }
+// ARCore Maven version for --ar on Android (google-ar/arcore-android-sdk hello_ar_c uses the same one).
+constexpr const char* kArCoreVersion = "1.58.0";
+
 bool markupReleaseOn(const Options& o) { return o.config == "Release" && o.markupRelease; }
 
 std::string bridgeVars(const Options& o) {
@@ -1438,6 +1441,47 @@ void buildAndroid(const Game& g, Options& o) {
         gradleModules += ", '" + moduleArgs.substr(start, end - start) + "'";
         start = end;
     }
+    // Phone AR (--ar / game.json "xr.ar", docs/agents/xr.md X8): ARCore from Maven (com.google.ar:core), its native
+    // library extracted from the AAR by Gradle, the C header from a clone of arcore-android-sdk (ARCORE_SDK_DIR), so
+    // the header's own licence stays with the developer's download. "optional": phones without ARCore still install.
+    std::map<std::string, std::string> arText = {{"@AR_CMAKE_ARGS@", ""}, {"@AR_DEPENDENCIES@", ""}, {"@AR_GRADLE@", ""}, {"@AR_GRADLE_HEAD@", ""},
+                                                 {"@AR_MANIFEST_ROOT@", ""}, {"@AR_MANIFEST_APPLICATION@", ""}};
+    fs::path arcoreHeader;
+    if (o.ar) {
+        const char* sdkEnv = std::getenv("ARCORE_SDK_DIR");
+        const fs::path sdkDir = sdkEnv ? fs::path(sdkEnv) : fs::path();
+        for (const char* rel : {"libraries/include/arcore_c_api.h", "include/arcore_c_api.h"})
+            if (!sdkDir.empty() && fs::exists(sdkDir / rel)) { arcoreHeader = sdkDir / rel; break; }
+        if (arcoreHeader.empty())
+            die("--ar для Android: нужен заголовок ARCore. Склонируйте https://github.com/google-ar/arcore-android-sdk "
+                "и задайте ARCORE_SDK_DIR (папка клона)");
+        const std::string ver = kArCoreVersion;
+        arText["@AR_CMAKE_ARGS@"] = ", '-DAIVERSE_ARCORE=ON', '-DARCORE_INCLUDE_DIR=' + file('src/main/cpp/arcore/include').absolutePath"
+                                    ", '-DARCORE_LIB_DIR=' + file('build/arcore-native/jni').absolutePath";
+        arText["@AR_DEPENDENCIES@"] = "    // phone AR: ARCore (Google Play Services for AR)\n    implementation 'com.google.ar:core:" + ver +
+                                      "'\n    arcoreNatives 'com.google.ar:core:" + ver + "'\n";
+        arText["@AR_GRADLE@"] =
+            "\n// Phone AR: libarcore_sdk_c.so from the ARCore AAR for the native build (aiversebuild --ar).\n"
+            "tasks.register('extractArCoreNatives') {\n"
+            "    outputs.upToDateWhen { false }\n"
+            "    doFirst {\n"
+            "        configurations.arcoreNatives.files.each { f ->\n"
+            "            copy { from zipTree(f); into file('build/arcore-native'); include 'jni/**/*' }\n"
+            "        }\n"
+            "    }\n"
+            "}\n"
+            "tasks.configureEach { t ->\n"
+            "    if ((t.name.contains('external') || t.name.contains('CMake')) && !t.name.contains('Clean')) t.dependsOn('extractArCoreNatives')\n"
+            "}\n";
+        arText["@AR_GRADLE_HEAD@"] = "// Phone AR: the ARCore AAR whose native library is extracted below (aiversebuild --ar).\nconfigurations { arcoreNatives }\n";
+        // REEL's "camera" plugin set may already ask for CAMERA: list the permission once.
+        arText["@AR_MANIFEST_ROOT@"] =
+            std::string(plugins.camera ? "" : "    <uses-permission android:name=\"android.permission.CAMERA\" />\n") +
+            "    <uses-feature android:name=\"android.hardware.camera.ar\" android:required=\"false\" />\n";
+        arText["@AR_MANIFEST_APPLICATION@"] = "        <meta-data android:name=\"com.google.ar.core\" android:value=\"optional\" />\n";
+        info("Android: AR (ARCore " + ver + ", optional)" + (o.arProbe ? " + AR-проба в логе (logcat aiverse-ar)" : ""));
+        if (o.arProbe) arText["@AR_CMAKE_ARGS@"] += ", '-DAIVERSE_AR_PROBE=ON'";
+    }
     const std::string abiFilters = androidAbiFilters(o);
     info("Android ABI: " + replaceAll(abiFilters, "'", "") + (releaseSizeOn(o) ? "  (размер: неиспользуемый код вырезается, символы срезаются)" : ""));
     const unsigned androidJobs = androidCompileJobs(o);
@@ -1460,9 +1504,11 @@ void buildAndroid(const Game& g, Options& o) {
         t = replaceAll(t, "@ENGINE_MODULE_ARGS@", gradleModules);
         t = replaceAll(t, "@ABI_FILTERS@", abiFilters);
         for (auto& [key, value] : pluginText) t = replaceAll(t, key, value);
+        for (auto& [key, value] : arText) t = replaceAll(t, key, value);
         writeText(proj / rel, t);
     }
     exportSources(o, proj / "app" / "src" / "main" / "cpp");
+    if (!arcoreHeader.empty()) copyFile(arcoreHeader, proj / "app" / "src" / "main" / "cpp" / "arcore" / "include" / "arcore_c_api.h");
     aiverse::build::writePluginsCMake(plugins, proj / "app" / "src" / "main" / "cpp");
     aiverse::build::copyAndroidJava(plugins, proj / "app" / "src" / "main" / "java");
     placeContent(o, proj / "app" / "src" / "main" / "assets" / "content");
@@ -1742,7 +1788,8 @@ void usage() {
                  "                [--markup]  (Debug build with MARKUP Send to Agent: the bridge profile of tools/agent_bridge/run_bridge.py)\n"
                  "                [--bridge-home DIR]  (the bridge home of run_bridge.py --home; default $AIVERSE_BRIDGE_HOME or ~/.aiverse/agent-bridge)\n"
                  "                [--markup-release]  (MARKUP, LivePatch and the bridge client also in Release: testers only, never with protection; game.json markup.release)\n"
-                 "                [--ar] [--ar-probe]  (iOS: ARKit phone AR, game.json xr.ar; --ar-probe logs AR tracking/planes to the console)\n"
+                 "                [--ar] [--ar-probe]  (phone AR, game.json xr.ar: iOS ARKit; Android ARCore, needs ARCORE_SDK_DIR = arcore-android-sdk clone;\n"
+                 "                                      --ar-probe logs AR tracking/planes to the console / logcat aiverse-ar)\n"
                  "                [--no-pack] [--pack-level 1..22] [--no-atlas] [--audio auto|off|desktop|mobile|web]\n"
                  "                [--shader-warmup all|visible|after-first-frame]  (web: shader links before the first map frame)\n"
               "                [--plugins name,name]   (native plugins; default: game.json \"plugins\")\n"

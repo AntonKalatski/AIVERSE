@@ -12,10 +12,13 @@
 #include "engine/xr/XrRig.h"
 #include "engine/xr/XrTeleport.h"
 #include "engine/xr/XrPanelView.h"
+#include "engine/xr/ArCameraBackground.h"
+#include "engine/xr/ArNativeMapping.h"
 #include "engine/xr/XrWorldUi.h"
 
 #include <RmlUi/Core.h>
 
+#include <algorithm>
 #include <array>
 #include <fstream>
 #include <iterator>
@@ -55,6 +58,35 @@ int scriptFrame = 0;
 ui::UiLayer uiLayer;
 Entity panel = kNullEntity;
 xr::XrPanelView panelView;
+// AR preview (?ar-preview): a synthetic phone camera picture behind the room, drawn by the same ArCameraBackground
+// a phone build uses with ARCore/ARKit images (warm upper half, cool lower half, a white stripe in the middle).
+xr::ArCameraBackground cameraBackground;
+bool arPreview = false;
+xr::ArCameraImage syntheticCameraImage() {
+    xr::ArCameraImage img;
+    const int w = 320, h = 240;
+    std::vector<std::uint8_t> rgb(std::size_t(w) * h * 3);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            std::uint8_t* p = &rgb[(std::size_t(y) * w + x) * 3];
+            const bool stripe = y >= h / 2 - 6 && y < h / 2 + 6;
+            const std::uint8_t warm[3] = {200, 70, 40}, cool[3] = {40, 90, 200}, white[3] = {235, 235, 235};
+            const std::uint8_t* c = stripe ? white : y < h / 2 ? warm : cool;
+            p[0] = c[0]; p[1] = c[1]; p[2] = c[2];
+        }
+    std::vector<std::uint8_t> y(std::size_t(w) * h), cbcr(std::size_t(w / 2) * (h / 2) * 2);
+    for (int r = 0; r < h; ++r)
+        for (int c = 0; c < w; ++c) {
+            const std::uint8_t* p = &rgb[(std::size_t(r) * w + c) * 3];
+            y[std::size_t(r) * w + c] = std::uint8_t(std::lround(0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]));
+            if ((r & 1) || (c & 1)) continue;
+            const std::size_t i = (std::size_t(r / 2) * (w / 2) + std::size_t(c / 2)) * 2;
+            cbcr[i] = std::uint8_t(std::clamp(std::lround(128 - 0.168736 * p[0] - 0.331264 * p[1] + 0.5 * p[2]), 0L, 255L));
+            cbcr[i + 1] = std::uint8_t(std::clamp(std::lround(128 + 0.5 * p[0] - 0.418688 * p[1] - 0.081312 * p[2]), 0L, 255L));
+        }
+    xr::arPackYuv420(img, w, h, y.data(), w, cbcr.data(), cbcr.data() + 1, w, 2);
+    return img;
+}
 xr::XrWorldUiDriver worldUi;
 std::array<xr::XrLaser, 2> lasers{};
 int clicks = 0;
@@ -213,7 +245,8 @@ void drawWorld(const render::Camera& cam, int eye) {
         cmd.world = render::mat4::trs(pos, q, {1, 1, 1});
         renderer.drawModel(cmd);
     };
-    if (!(wx::active() && wx::mode() == wx::Mode::Ar)) draw(*floorModel, {0, -0.05f, 0});
+    if (arPreview && eye < 0) cameraBackground.draw(renderer);
+    if (!(wx::active() && wx::mode() == wx::Mode::Ar) && !arPreview) draw(*floorModel, {0, -0.05f, 0});
     draw(*tableModel, {0, 0.4f, -0.9f});
     for (Entity c : cubes) draw(*cubeModel, f3(world.get<Transform>(c).pos));
     const auto& rt = world.get<Transform>(rig);
@@ -290,6 +323,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_enter(int ar) { return wx::start(ar 
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_supported(int ar) { return wx::supported(ar ? wx::Mode::Ar : wx::Mode::Vr) ? 1 : 0; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_frame() { return scriptFrame; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_clicks() { return clicks; }
+extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_ar_preview(int on) {
+    arPreview = on && device && cameraBackground.hasImage();
+    return arPreview ? 1 : 0;
+}
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_held() { int n = 0; world.each<xr::XrHeld>([&](Entity, xr::XrHeld&) { ++n; }); return n; }
 #endif
 
@@ -338,6 +375,7 @@ int aiverseMain(int, char**) {
         });
         uiLayer.setOnScreenKeyboard(ui::UiLayer::OnScreenKeyboard::Never);  // no text fields on this panel
         panelView.init(dev);
+        if (cameraBackground.init(dev)) cameraBackground.upload(dev, syntheticCameraImage());
         panelView.attach(uiLayer, panel, world.get<xr::XrWorldPanel>(panel));
         if (auto* doc = uiLayer.context() ? uiLayer.context()->LoadDocument("ui/xr-menu.rml") : nullptr) {
             doc->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
@@ -370,6 +408,7 @@ int aiverseMain(int, char**) {
     cb.shutdown = [] {
         device->waitForResourceIdle();
         panelView.shutdown();
+        cameraBackground.shutdown(*device);
         uiLayer.shutdown();
         renderer.shutdown();
         for (auto* m : {floorModel.get(), tableModel.get(), cubeModel.get(), handModel.get(), arcModel.get(), markerModel.get()}) render::releaseModel(*device, *m);
