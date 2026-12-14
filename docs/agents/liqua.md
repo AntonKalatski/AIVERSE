@@ -239,4 +239,4 @@ Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
 - Opaque materials: world-space Voronoi plates (`cells`): lava crust with cracks widening with temperature and a
   dark red..yellow ramp (replaces per-particle seed spots); mud gets soft colour variation.
 - Evidence: liqua_* + compute_gpu ctests on Linux (Vulkan lavapipe, GLES llvmpipe); frames from AiverseGame with
-  AIVERSE_CAM close-ups in `docs/devlog/media/2026-12-14-liqua-look/`. MSL updated in lockstep, not run on Mac yet.
+  AIVERSE_CAM close-ups in `docs/devlog/media/2026-12-14-liqua-look/`. MSL updated in lockstep; Mac Metal PASS on 826a2a04 (liqua_render_metal, compute_gpu_metal).
