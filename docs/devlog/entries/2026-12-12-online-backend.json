@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-12-online-backend",
+  "date": "2026-12-12",
+  "system": "network",
+  "title": "Готовый онлайн-бэкенд: аккаунты, облачные сейвы, лидерборды, матчмейкинг и группы",
+  "summary": "Игре больше не нужен свой сервер для онлайна: в комплекте эталонный бэкенд с аккаунтами, облачными сохранениями, лидербордами и матчмейкингом, который сам выделяет бой и выдаёт билеты. Клиент есть в движке и в Lua.",
+  "body": [
+    "Сервер tools/online/server.py собран из того, что в движке уже было: лидерборды и профили идут через мета-сервис, билеты на бой выдаёт aiverse_battle, а матчи выделяются на боевых серверах через их подписанный канал управления. Новое в нём: гостевые аккаунты по секрету устройства, вход по имени и паролю (scrypt) с привязкой гостя, облачные слоты сохранений со сверкой ревизий и HTTP-матчмейкинг по очередям, ключу совместимости и рейтингу. После матча результат боевого сервера превращается в рейтинг Elo и попадает в лидерборд.",
+    "Сохранение помнит числовой режим сборки, которая его записала: float-сборка читает детерминированные сейвы, детерминированная отказывается от float-сейвов с понятной ошибкой. Lockstep-очереди не пускают float-сборки, а игроки с разными ключами совместимости никогда не попадают в один матч. В игре это таблица online.* в Lua (вход, сейвы и сейвы матчей в облако, лидерборды, очередь с автоподключением к бою), в C++ библиотека AIVERSE::online, для агентов MCP-инструменты online_*, панель Online backend в Studio и skill aiverse-online-backend.",
+    "Друзья собираются в группу: лидер создаёт её и делится кодом из восьми символов, остальные входят по коду. Лидер ставит в очередь всю группу, матчмейкер сажает её в одну команду и подбирает соперников по среднему рейтингу; если кто-то из группы вышел из очереди или пропал, из очереди выходит вся группа. У группы своя голосовая комната на голосовом релее: сервер выдаёт участникам голосовые билеты, и игровой клиент сам подключается к комнате вне матчей, а в матче работает голос матч-сервера."
+  ],
+  "status": "done",
+  "verified": "Linux x64: сквозной тест online_backend с настоящим боевым сервером aiverse_server (выделение матча, билеты открываются ключом сервера, Elo, лидерборд мета-сервиса, мета через ту же сессию, Lua-таблица, отчёты боевого сервера по подписанному каналу); MCP-тест online_mcp; тесты и проверка типов веб-Studio; группы: коды, очередь лидером, одна команда, голосовые билеты, по которым настоящий голосовой релей пускает обоих участников в одну комнату.",
+  "limits": "Эталонный сервер рассчитан на разработку и небольшие проекты: один процесс, SQLite, без TLS (нужен прокси). Нативная панель Studio и клиенты на Mac, Windows, Android и в вебе проверятся общим гейтом; на Linux проверен HTTP-клиент тестового транспорта. Голос группы в браузере недоступен (нет UDP).",
+  "branch": "claude/project-thread-ukzvkn",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Online backend",
+      "href": "docs/online-backend.md"
+    }
+  ],
+  "author": "network",
+  "titleEn": "Ready-made online backend: accounts, cloud saves, leaderboards, matchmaking and parties",
+  "summaryEn": "A game no longer needs its own server to go online: a reference backend ships with the engine, with accounts, cloud saves, leaderboards and matchmaking that allocates the battle and hands out tickets itself. The client is in the engine and in Lua.",
+  "bodyEn": [
+    "The server, tools/online/server.py, is built from what the engine already had: leaderboards and profiles go through the meta service, aiverse_battle issues battle tickets, and matches are allocated on battle servers over their signed control channel. What it adds: guest accounts by device secret, sign-in by name and password (scrypt) with guest linking, cloud save slots with revision checks, and HTTP matchmaking by queue, compatibility key and rating. After a match the battle server's result becomes an Elo rating and goes to the leaderboard.",
+    "A save remembers the numeric mode of the build that wrote it: a float build reads deterministic saves, a deterministic build refuses float saves with a clear error. Lockstep queues keep float builds out, and players with different compatibility keys never share a match. In a game it is the online.* Lua table (sign-in, saves and match saves in the cloud, leaderboards, a queue that joins the battle by itself), in C++ the AIVERSE::online library, and for agents the online_* MCP tools, the Studio Online backend panel and the aiverse-online-backend skill.",
+    "Friends form a party: the leader creates it and shares an eight-character code, the others join with it. The leader queues the whole party, the matchmaker seats it on one team and finds opponents by its average rating; if a member leaves the queue or drops out, the whole party leaves it. The party has its own voice room on the voice relay: the server hands members voice tickets and the game client joins the room by itself outside matches, while in a match the match server's voice takes over."
+  ],
+  "verifiedEn": "Linux x64: the online_backend end-to-end test with a real aiverse_server battle server (match allocation, tickets opened with the server key, Elo, the meta service leaderboard, the meta service through the same session, the Lua table, battle server reports over the signed channel); the online_mcp MCP test; Studio web tests and type check; parties: codes, leader queueing, one team, voice tickets that a real voice relay admits both members into one room with.",
+  "limitsEn": "The reference server is meant for development and small projects: one process, SQLite, no TLS (put a proxy in front). The native Studio panel and clients on Mac, Windows, Android and the web are covered by the shared gate; on Linux the HTTP client ran over the test transport. Party voice is not available in browsers (no UDP)."
+}

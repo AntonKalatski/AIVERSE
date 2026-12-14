@@ -103,6 +103,7 @@ namespace aiverse::view { class ModelPreview; }
 namespace aiverse::game { class GameView; struct GameScene; struct SceneObject; class Portrait; class RegionSwipe;
     class EntityActionControls; struct OverlayPing; }
 namespace aiverse::client { class ClientFx; class Minimap; }
+namespace aiverse::online { class OnlineHost; }
 namespace aiverse::video { class VideoSystem; }
 namespace Rml { class ElementDocument; class Element; }
 typedef struct lua_State lua_State;
@@ -515,6 +516,7 @@ private:
     bool reloadUiForPatch();   // LivePatch Kind::Ui (ClientUi.cpp)
     // ClientScript.cpp: Lua for UI documents and the game's ui/*.lua
     void initLua();
+    void openOnline();   // online.* (ClientScript.cpp)
     void runGameScript();
     void shutdownLua();
     void luaEmit(const char* name, const Json& data);   // game.on(name, fn) handlers
@@ -625,6 +627,7 @@ private:
     Rml::ElementDocument* howtoDoc_ = nullptr;
     lua_State* lua_ = nullptr;     // UI scripts (ClientScript.cpp); closed after the UI
     std::shared_ptr<bool> luaAlive_;             // async callbacks (store, ads) check it before calling Lua
+    std::unique_ptr<online::OnlineHost> online_;  // online.* for UI Lua; game.json "online" (ClientScript.cpp)
     std::map<std::string, store::Purchase> purchases_;   // by token, until the script finishes them
     Json lastResult_;                            // last match: game.lastResult(), "matchEnd" event
     bool engineMenu_ = true;                     // false: the game's screens replace menu.rml

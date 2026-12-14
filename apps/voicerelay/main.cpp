@@ -90,9 +90,9 @@ int ticket(const std::vector<std::string>& a) {
     const std::string keyFile = arg(a, "--key-file"), player = arg(a, "--player"), room = arg(a, "--room");
     if (keyFile.empty() || player.empty() || room.empty() || player.size() > 64 || !readKey(keyFile, key)) return usage();
     const uint64_t roomId = std::strtoull(room.c_str(), nullptr, 10);
-    const int team = std::atoi(arg(a, "--team", "0").c_str());
+    const int team = std::atoi(arg(a, "--team", "1").c_str());
     const uint64_t ttl = uint64_t(std::max(1, std::atoi(arg(a, "--ttl-min", "240").c_str()))) * 60000ull;
-    const auto t = voice::issueVoiceTicket(key, roomId, player, uint8_t(std::clamp(team, 0, 255)),
+    const auto t = voice::issueVoiceTicket(key, roomId, player, uint8_t(std::clamp(team, 1, 255)),
                                            arg(a, "--address", "127.0.0.1:27030"), ttl);
     std::printf("%s\n", t.encode().c_str());
     return 0;

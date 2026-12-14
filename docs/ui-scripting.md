@@ -65,6 +65,13 @@ Engine side: `engine/assets/ui/lib/meta.lua` (ui / profile / shop, runs before `
 - `plugins` — `available(name)`, `call(name, method, args, fn(ok, data))`, `on(name, fn(event, data, name))` (the events
   that plugin sends with `plugins::emit`, in registration order), `off(name[, fn])`.
 - `storage` — `load(name)`, `save(name, table)`, `erase(name)`: JSON files per game in the user folder.
+- `online` — the online backend of game.json `online.url` (docs/online-backend.md): `available()`, `account()`,
+  `signIn(fn)`, `register(name, password, fn)`, `login`, `logout`, `saves(fn)`, `save(slot, data, {label}, fn)`, `load(slot, fn)`,
+  `uploadMatch(slot, fn)` / `downloadMatch(slot, fn)` (match_files saves), `leaderboard(board, limit, fn)`, `submitScore`,
+  `queue(queue, {map, autoJoin}, fn)`, `match()`, `cancel(fn)`, `rating(queue, fn)`, `compatKey(map)`; parties:
+  `party()`, `createParty({map}, fn)`, `joinParty(code, {map}, fn)`, `leaveParty(fn)`, `kick(account, fn)`,
+  `promote(account, fn)`, `newPartyCode(fn)`, `partyVoice(fn)`; events
+  `online {event = session | queue | matched | joinFailed | party}`.
 - `sound` — voice handles and music, the same table as in view scripts: `play(name, {gain, pan, pitch, variant, at, loop})`,
   `set`, `stop`, `pause`, `seek`, `state`, `variants`, `length`, `music(name, fade)`, `music_gain`, `current_music`, `settings`,
   `available`, `trace` (docs/scripting.md § Sound).

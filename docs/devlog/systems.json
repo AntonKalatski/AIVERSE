@@ -2761,6 +2761,16 @@
           "textEn": "For release 4.1.0: the existing input rollback, checksum comparison, desync detector and replays become one module. It runs only in the deterministic numeric mode and refuses to start in a float build; a desync shows which part of the world diverged; the client records its own replays with seeking; there is a project setting, MCP, a Studio panel and a skill."
         },
         {
+          "id": "online-backend",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.2.0",
+          "title": "Готовый онлайн-бэкенд",
+          "titleEn": "Ready-made online backend",
+          "text": "Для релиза 4.2.0: аккаунты (гость, логин и пароль, привязка гостя), облачные сохранения с меткой числового режима, лидерборды на мета-сервисе и матчмейкинг, который выдаёт билеты на бой и не смешивает сборки с разными compatibilityKey. Группы друзей: вход по коду, лидер ставит всю группу в очередь, и она играет в одной команде; у группы своя голосовая комната вне матчей. Эталонный сервер в комплекте, клиентский API в движке и Lua, MCP, панель Studio и skill.",
+          "textEn": "For release 4.2.0: accounts (guest, name and password, guest linking), cloud saves that carry the numeric-mode mark, leaderboards on the meta service and matchmaking that issues battle tickets and never mixes builds with different compatibility keys. Parties of friends: join by code, the leader queues the whole party and it plays on one team; the party has its own voice room outside matches. A reference server ships with it, plus a client API in the engine and Lua, MCP, a Studio panel and a skill."
+        },
+        {
           "id": "voice-chat",
           "status": "done",
           "date": "2026-12-13",

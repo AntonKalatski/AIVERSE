@@ -1,0 +1,3 @@
+online_mcp: ok (project block, https rule, lockstep refusal, parties and voice, config written and accepted by server.py)
+PASS online: online_project_get, online_project_set, online_server_config_set, online_server_config_get
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)

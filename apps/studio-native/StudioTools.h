@@ -60,6 +60,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"xr", {"xr_bindings", "xr_ar_recording_info", "xr_ar_recording_hit"}},
         {"liqua", {"liqua_presets", "liqua_list", "liqua_get", "liqua_set", "liqua_delete", "liqua_preview"}},
         {"lockstep", {"lockstep_project_get", "lockstep_project_set", "lockstep_replay_verify", "lockstep_desync_report", "lockstep_desync_diff"}},
+        {"online", {"online_project_get", "online_project_set", "online_server_config_set", "online_server_config_get"}},
         {"mods", {"mods_policy_get", "mods_policy_set", "mods_resolve", "mods_preview_file", "mods_new", "mods_manifest_update"}},
         {"playtest", {"playtest_report_get", "playtest_run"}},   // agent playtest (docs/playtest.md)
         {"balance", {"balance_stats", "balance_duel", "balance_matrix", "balance_batch", "match_run", "scenario_run", "rules_lint", "number_format_preview", "prestige_preview"}},

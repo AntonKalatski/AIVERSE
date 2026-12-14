@@ -123,8 +123,10 @@ voice::VoiceChat chat(&audio, relay.link());
 relay.update(net::nowMs()); chat.setLocalId(relay.localId()); chat.update(dt, net::nowMs());
 ```
 
-The online backend (`docs/features/online-backend.json`, 4.1.0) issues these tickets for its parties once it is in
-`main`; until then any issuer with the key works (the CLI above, a game server, `issueVoiceTicket`).
+The online backend issues these tickets for its parties (`POST /v1/party/voice`, `docs/online-backend.md#parties`) and
+the game client joins the party room by itself outside matches; any other issuer with the key works too (the CLI above,
+a game server, `issueVoiceTicket`). Team 0 is issued as team 1: match tickets need a non-zero slot, and one team means
+the Team channel is the whole room.
 
 ## Lua
 

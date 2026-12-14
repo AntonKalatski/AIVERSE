@@ -13,7 +13,7 @@ net::ClientTicket issueVoiceTicket(const net::Key& relayKey, uint64_t room, cons
     net::TicketClaims c;
     c.matchId = room;
     c.playerId = playerId;
-    c.slot = team;
+    c.slot = team ? team : 1;   // match tickets need a non-zero slot (openTicket); one team = the whole room
     c.compatHash = voiceCompatHash();
     c.expiresAtMs = nowUnixMs + ttlMs;
     return net::issueTicket(relayKey, c, relayAddress);

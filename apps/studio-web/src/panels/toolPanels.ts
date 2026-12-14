@@ -1,6 +1,6 @@
 /** Tool panels migrated from the legacy editor windows: their op group (native StudioTools.h) and what they show first. */
 export const TOOL_PANEL_IDS = ['terrain', 'water', 'roads', 'tiles', 'generate', 'postfx', 'effects', 'lightbake', 'models', 'overlays', 'branding',
-  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'liqua', 'playtest', 'mods', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import', 'voice_chat'] as const;
+  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'online', 'liqua', 'playtest', 'mods', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import', 'voice_chat'] as const;
 export type ToolPanelId = typeof TOOL_PANEL_IDS[number];
 export interface ToolPanelSpec {
   /** Op name prefix dropped from card titles ("terrain_sculpt" -> "Sculpt"). */
@@ -48,6 +48,8 @@ export const TOOL_PANELS: Record<ToolPanelId, ToolPanelSpec> = {
     intro: 'Haptic feedback: effects (intensity and sharpness envelopes) and the rules that play them from physics, vehicles, quakes, damage and game events. Preview shows the gamepad motor curves and the phone waveform.' },
   lockstep: { prefix: 'lockstep', state: ['lockstep_project_get'], open: ['lockstep_project_set', 'lockstep_desync_diff'],
     intro: 'Lockstep multiplayer: the project\'s network mode (lockstep needs the deterministic numeric mode), replay verification and desync reports that name the part of the world that diverged.' },
+  online: { prefix: 'online', state: ['online_project_get'], open: ['online_project_set', 'online_server_config_set'],
+    intro: 'Online backend: the server the game connects to (accounts, cloud saves, leaderboards, matchmaking, parties) and the reference server configuration with queues, boards, parties and party voice relays. Lockstep queues need the deterministic numeric mode.' },
   mods: { prefix: 'mods', state: ['mods_policy_get'], open: ['mods_policy_set', 'mods_resolve'],
     intro: 'Player mods: whether the shipped game accepts mods and what signed (trusted) and unsigned (sandboxed) mods may change; test mods from the project\'s mods/ folder with their load order, conflicts and the files as the game would read them.' },
   playtest: { prefix: 'playtest', state: ['playtest_report_get'], open: ['playtest_run'],
