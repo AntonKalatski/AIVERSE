@@ -33,3 +33,13 @@ keep one bilinear tap (cube-face atlas seams) — no stairs check on planets yet
 
 Next: Mac gate via coordinator; after the v4.1.0 freeze lifts: squash into main, devlog entry with the frames,
 roadmap `fog-of-war-memory` -> done, `python3 tools/site/build.py feed`, check Site publish.
+
+## Endless fog (2026-12-14, after main b2ce41cd5)
+
+User: fog must not stop at the map edge. Sheet mesh gets one outer vertex ring `kFogOfWarMargin` (4096) past every
+edge (VisibilityField.cpp `sheetMesh`, shared by build/prepareSheet); sheet, terrain fog (GameTerrainShaders.h) and
+LocalFog field mask (`fogFieldOut`) fade the field to 0 over 1.5 cells past the edge; heightfield maps draw the sheet
+outside only (`draw(..., outsideOnly)`, uniform p2). 3D box halfExtents grow by the margin.
+Evidence (Linux, lavapipe): aiverse_tests fog 144/0, visib 429/0, save 597/0, terrain 738/0, view 648/0,
+aiverse_local_fog_tests pass; sheet GLSL glslangValidator ok; frames docs/devlog/media/2026-12-14-fog-of-war-endless.
+MSL not compiled. Next: Mac gate.

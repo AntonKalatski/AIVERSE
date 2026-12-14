@@ -28,7 +28,9 @@ float fogStructure(vec3 p,vec4 scale,vec4 shape,vec4 offset,vec4 detail,float bo
 }
 // Fog of war 3D: density multiplier from the ground field (0 never seen, .5 remembered, 1 in sight).
 // Texture lookups stay in the body (MSL helpers cannot see the fragment's textures); outside the map: never seen.
-vec2 fogFieldUv(vec3 p,vec4 rect){vec2 q=(p.xz-rect.xy)*rect.zw;return (q.x<0.0||q.y<0.0||q.x>1.0||q.y>1.0)?vec2(-1):q;}
+vec2 fogFieldUv(vec3 p,vec4 rect){return clamp((p.xz-rect.xy)*rect.zw,vec2(0.0),vec2(1.0));}
+// past the field rect the value falls to 0 (unexplored) over 1.5 world units: the mask goes on forever
+float fogFieldOut(vec3 p,vec4 rect){vec2 q=(p.xz-rect.xy)*rect.zw;vec2 o=max(max(-q,q-vec2(1.0)),vec2(0.0))/rect.zw;return 1.0-smoothstep(0.0,1.5,max(o.x,o.y));}
 float fogFieldMix(float v,vec4 w){return v<.5?mix(w.x,w.y,v*2.0):mix(w.y,w.z,(v-.5)*2.0);}
 // Bank: the field multiplier m sets the local top (billowing with noise), the layer fills below it.
 float fogFieldBank(vec3 p,float m,float v,vec4 w,vec4 shape,vec4 edge){
@@ -95,7 +97,7 @@ for(int range=0;range<8;++range){if(range>=ranges||trans<.001)break;
         for(int i=0;i<8;++i){if(material[i].w<=0.0)continue;
             float boundary=fogWeight(p,centers[i],axesX[i],axesY[i],axesZ[i],edge[i].x);
             float den=material[i].w*boundary;
-            if(den>0.0&&noiseDetail[i].w>.5){vec2 fq=fogFieldUv(p,maskRect);float fv=fq.x<0.0?0.0:FIELD(fq);float fm=fogFieldMix(fv,maskWeights);vec4 fsh=maskShape;
+            if(den>0.0&&noiseDetail[i].w>.5){vec2 fq=fogFieldUv(p,maskRect);float fv=FIELD(fq)*fogFieldOut(p,maskRect);float fm=fogFieldMix(fv,maskWeights);vec4 fsh=maskShape;
                 if(groundRange.z>.5)fsh.x=groundRange.x+GROUND(clamp((p.xz-groundRect.xy)*groundRect.zw,vec2(0),vec2(1)))*groundRange.y;
                 den*=fogFieldBank(p,fm,fv,maskWeights,fsh,maskEdge);fieldAo=min(fieldAo,fogFieldAo(p,fm,fsh,maskEdge));}
             if(den>0.0)den*=fogStructure(p,noiseScale[i],noiseShape[i],noiseOffset[i],noiseDetail[i],boundary);
@@ -116,7 +118,7 @@ for(int range=0;range<8;++range){if(range>=ranges||trans<.001)break;
                 vec3 lp=p+sun.xyz*((start+end)*.5);float ld=0.0,lr=0.0;
                 for(int i=0;i<8;++i){if(material[i].w<=0.0)continue;
                     float weight=fogWeight(lp,centers[i],axesX[i],axesY[i],axesZ[i],edge[i].x);
-                    if(weight>0.0&&noiseDetail[i].w>.5){vec2 fq=fogFieldUv(lp,maskRect);float fv=fq.x<0.0?0.0:FIELD(fq);vec4 fsh=maskShape;
+                    if(weight>0.0&&noiseDetail[i].w>.5){vec2 fq=fogFieldUv(lp,maskRect);float fv=FIELD(fq)*fogFieldOut(lp,maskRect);vec4 fsh=maskShape;
                     if(groundRange.z>.5)fsh.x=groundRange.x+GROUND(clamp((lp.xz-groundRect.xy)*groundRect.zw,vec2(0),vec2(1)))*groundRange.y;
                     weight*=fogFieldBank(lp,fogFieldMix(fv,maskWeights),fv,maskWeights,fsh,maskEdge);}
                     if(weight>0.0)ld+=material[i].w*weight*fogStructure(lp,noiseScale[i],noiseShape[i],noiseOffset[i],noiseDetail[i],weight);}

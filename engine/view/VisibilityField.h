@@ -18,6 +18,10 @@
 
 namespace aiverse::view {
 
+// Fog of war has no end: the sheet and the 3D layer run this many world units past every map edge, and out
+// there everything reads as never explored (docs/fog-of-war.md "Past the map edge").
+inline constexpr float kFogOfWarMargin = 4096.0f;
+
 struct VisibilityLook {
     enum Style : int { Smooth = 0, Cells = 1, Grid = 2, Pattern = 3 };
     bool show = true;                // false: the view draws no fog (the simulation still hides enemies)
@@ -203,7 +207,8 @@ public:
     }
     // Draws the sheet (Renderer3D custom draw after the scene). `cells`: weak tier forces Cells.
     void drawCandidate(PreparedSheet*,PreparedUpdate*,render::Renderer3D&,double,bool);
-    void draw(render::Renderer3D& r, double time, bool lowTier);
+    // outsideOnly: draw only past the map edge (heightfield maps grade their own ground in the terrain shader)
+    void draw(render::Renderer3D& r, double time, bool lowTier, bool outsideOnly = false);
 
 private:
     gfx::Device* dev_ = nullptr;

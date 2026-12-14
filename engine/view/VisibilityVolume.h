@@ -84,7 +84,9 @@ inline void applyFogVolume(render::Prisma& prisma, const VisibilityField& field,
     // The field sets the local top of the layer (bank): full height over never seen, `explored` of it over
     // remembered ground, sloping to the ground at the sight edge. Billows reach 1.4x the height.
     v.region.center = {w * 0.5f, (lowY + highY + V.height * 1.4f) * 0.5f, h * 0.5f};
-    v.region.halfExtents = {w * 0.5f + 0.5f, (highY - lowY + V.height * 1.5f) * 0.5f, h * 0.5f + 0.5f};
+    // Endless: the box reaches kFogOfWarMargin past every map edge; out there the mask reads unexplored.
+    v.region.halfExtents = {w * 0.5f + kFogOfWarMargin, (highY - lowY + V.height * 1.5f) * 0.5f,
+                            h * 0.5f + kFogOfWarMargin};
     v.region.feather = 0.3f;
     v.density = V.density;
     v.color = {V.color[0], V.color[1], V.color[2]};

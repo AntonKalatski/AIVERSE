@@ -26,6 +26,7 @@ from the engine root. Fog of war is shared engine code: never add per-game fog l
    lit cloud bank with a wall at the sight edge; shroud: low dark layer, darker memory, smoke on the edge) shaped by the same field
    (dense over never seen, `explored` share over remembered, clear in sight). It draws only on HDR frames (PRISMA
    Medium+ with HDR, desktop High by default); elsewhere the flat look is all there is, so tune the flat look too.
+   Fog has no end: the flat sheet and the 3D layer run on past the map edge as never-explored ground (nothing to set).
 4. Check: play the map (`studio.gameStart` / Studio "Посмотреть в игре") and take screenshots (`view_screenshot`) of
    never-seen, remembered and in-sight ground, and of a ghost. Heightfield maps and planets grade remembered ground
    for real; flat sheet maps wash it with the tint.

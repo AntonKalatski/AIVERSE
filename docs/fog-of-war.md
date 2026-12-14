@@ -122,6 +122,15 @@ the flat look is all there is. If the project has its own local fog enabled, its
 otherwise the layer's `ambient` / `selfShadow` apply. The layer takes one of the eight LocalFog volume slots.
 Planets do not get the layer. Rendering only: no simulation input, no GPU twin needed (checked on frames).
 
+## Past the map edge
+
+Fog of war has no end. The flat sheet and both 3D styles run `kFogOfWarMargin` (4096 world units,
+`engine/view/VisibilityField.h`) past every map edge, so the fog never breaks off where the map stops. Everything out
+there reads as never explored: the field falls to "unexplored" over 1.5 cells past the edge (hard-cell styles stop
+at the last cell), and the grid lines stay on the map. The 3D layer keeps the edge's floor height past the map. In
+`LocalFog`, any field mask behaves the same way past its rect (`fogFieldOut` in `engine/render/LocalFogShaders.h`).
+Nothing to configure.
+
 ## Studio and MCP
 
 - Native Studio, window **Туман войны**: mode, memory (Нет / Здания / Здания и юниты), preset buttons, cover, colours,

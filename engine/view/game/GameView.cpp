@@ -895,11 +895,11 @@ void GameView::drawPreparedTerrainFog(Renderer3D& r,const MapGrid& grid,
         terrain_->drawPrepared(r,grid,vision);
     // Terrain water is in the shared simple mesh packet snapshot. In 2D
     // tile mode we intentionally omit the legacy water draw here as well.
-    if(vision && !vision->empty() &&
-       !(hasTerrain_ && !tiles && terrain_->shaderFog())) {
+    if(vision && !vision->empty()) {
         const bool low=r.shadowQuality()==ShadowQuality::Off ||
                        r.shadowQuality()==ShadowQuality::Low;
-        fog_->draw(r,seconds,low);
+        // heightfield maps grade their own ground; the sheet still carries the fog on past the map edge
+        fog_->draw(r,seconds,low,hasTerrain_ && !tiles && terrain_->shaderFog());
     }
 }
 
@@ -2154,6 +2154,7 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
                     r.shadowQuality()==ShadowQuality::Low;
                 if(hasTerrain_ && !tiles && terrain_->shaderFog()) {
                     if(!surfaceLease)terrain_->setFog(&fog_->field(),fog_->look(),fogFieldChanged);
+                    fog_->draw(r,time,low,true);   // past the map edge only (endless fog)
                 }else if(surfaceLease)
                     fog_->drawCandidate(surfaceLease->fogSheet.get(),surfaceLease->fogUpdate.get(),r,time,low);
                 else fog_->draw(r,time,low);

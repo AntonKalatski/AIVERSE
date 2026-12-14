@@ -408,15 +408,18 @@ void main() {
     vec3 outc = rtsEncodeScene(col);
     if (t_mode.w > 0.5) { // fog of war of heightfield maps (the flat fog sheet would cut the relief)
         vec2 uv = v_wpos.xz / t_lod.zw;
-        if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
+        {   // past the map edge too: ground out there is never explored (docs/fog-of-war.md "Past the map edge")
             bool hard = t_fogColor.w > 0.5;                                   // hard cells (GameFog style)
             if (hard) uv = (floor(v_wpos.xz) + 0.5) / t_lod.zw;
             float v = hard ? texture(tex15, uv).r : aiverseFogSample(tex15, uv);  // 0 unexplored, 0.5 explored, 1 visible (faded + blurred by GameFog)
+            vec2 oo = max(max(-uv, uv - vec2(1.0)), vec2(0.0)) * t_lod.zw;
+            float outside = max(oo.x, oo.y);
+            v *= hard ? step(outside, 0.0) : 1.0 - smoothstep(0.0, 1.5, outside);
             outc = aiverseFogGrade(outc, v, t_fs[0], t_fs[1], t_fs[2], t_fs[3], t_fs[4], t_fs[5], t_fs[6]);   // FogStyle.h
             vec4 fcv = aiverseFogCover(v, v_wpos.xz, gl_FragCoord.xy, true, t_fs[0], t_fs[1], t_fs[2], t_fs[3], t_fs[4], t_fs[5], t_fs[6]);
             float a = fcv.a;
             vec3 fc = fcv.rgb;
-            if (t_fogGrid.a > 0.0 && (t_fog.z > 0.5 || a > 0.01)) {
+            if (t_fogGrid.a > 0.0 && outside <= 0.0 && (t_fog.z > 0.5 || a > 0.01)) {
                 vec2 fw = fract(v_wpos.xz);
                 float g = t_fogGrid.a * (1.0 - smoothstep(0.015, 0.05, min(min(fw.x, 1.0 - fw.x), min(fw.y, 1.0 - fw.y))));
                 fc = mix(fc, t_fogGrid.rgb, g / max(a + g, 0.001)); a = max(a, g);
@@ -739,15 +742,18 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
     float3 outc = rtsEncodeScene(col);
     if (u.mode.w > 0.5) {
         float2 uv = in.wpos.xz / u.lod.zw;
-        if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
+        {
             bool hard = u.fogColor.w > 0.5;
             if (hard) uv = (floor(in.wpos.xz) + 0.5) / u.lod.zw;
             float v = hard ? tex15.sample(s15, uv).r : aiverseFogSample(tex15, s15, uv);
+            float2 oo = max(max(-uv, uv - float2(1.0)), float2(0.0)) * u.lod.zw;
+            float outside = max(oo.x, oo.y);
+            v *= hard ? step(outside, 0.0) : 1.0 - smoothstep(0.0, 1.5, outside);
             outc = aiverseFogGrade(outc, v, u.fs[0], u.fs[1], u.fs[2], u.fs[3], u.fs[4], u.fs[5], u.fs[6]);   // FogStyle.h
             float4 fcv = aiverseFogCover(v, in.wpos.xz, in.pos.xy, true, u.fs[0], u.fs[1], u.fs[2], u.fs[3], u.fs[4], u.fs[5], u.fs[6]);
             float a = fcv.a;
             float3 fc = fcv.rgb;
-            if (u.fogGrid.a > 0.0 && (u.fog.z > 0.5 || a > 0.01)) {
+            if (u.fogGrid.a > 0.0 && outside <= 0.0 && (u.fog.z > 0.5 || a > 0.01)) {
                 float2 fw = fract(in.wpos.xz);
                 float g = u.fogGrid.a * (1.0 - smoothstep(0.015, 0.05, min(min(fw.x, 1.0 - fw.x), min(fw.y, 1.0 - fw.y))));
                 fc = mix(fc, u.fogGrid.rgb, g / max(a + g, 0.001)); a = max(a, g);
