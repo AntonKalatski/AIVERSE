@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "studio-win-webview-controller-hresult",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/studio-native/win/Main.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "startWebView in apps/studio-native/win/Main.cpp keeps the HRESULT of CreateCoreWebView2Controller; a failed call shows the existing error and posts exit code 1 through controllerFailed(), which a controllerFailed_ flag keeps to one report even if the completed handler also fails. The floating pane keeps its HWND in a local; on a failed call it logs the failure, posts WM_CLOSE only if IsWindow and returns opened: false.",
+      "evidence": [
+        "docs/agent-handoffs/studio-win-webview-controller-hresult-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Windows Studio host only; no shared editor or engine code changes.",
+      "evidence": [
+        "docs/agent-handoffs/studio-win-webview-controller-hresult-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host reports a failed WebView2 controller creation and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host reports a failed WebView2 controller creation and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host reports a failed WebView2 controller creation and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host reports a failed WebView2 controller creation and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host reports a failed WebView2 controller creation and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "One HRESULT check per WebView2 controller creation (main window and floating pane).",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC compile of the aiverse_studio sources recorded in the handoff; the failure path was not run. MinGW not built locally; macOS and Linux do not compile this file.",
+      "evidence": [
+        "docs/agent-handoffs/studio-win-webview-controller-hresult-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/studio-win-webview-controller-hresult-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Studio host window code, not part of the headless simulation.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host reports a failed WebView2 controller creation and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No repository test covers this path: the WebView2 callbacks of the Studio host have no harness, and a synchronous CreateCoreWebView2Controller failure cannot be forced without a fake WebView2 environment. Build evidence is recorded in the handoff; no test report file.",
+      "evidence": [
+        "docs/agent-handoffs/studio-win-webview-controller-hresult-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, build output and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/studio-win-webview-controller-hresult-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No documented behavior changes; cause and verification are recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/studio-win-webview-controller-hresult-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction changes how the Windows Studio host reports a failed WebView2 controller creation and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}
