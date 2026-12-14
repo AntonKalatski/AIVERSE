@@ -7,7 +7,10 @@ For every renderbench recipe with ``walk.poses`` (or the --scene files given) th
 baseline of the same machine:
 
   image: PSNR and the share of pixels whose worst channel differs by more than 8;
-  time:  walk.framePacing p50 / p95 (wall-clock frame intervals while holding the pose).
+  time:  GPU frame span p50 / p95 (renderbench gpuPasses, AIVERSE_GPU_PASSES=1, Metal) where the device
+         has a GPU timeline, otherwise walk.framePacing p50 / p95. Wall-clock pacing is locked to the
+         display refresh (8.33 ms at 120 Hz, 10.00 ms at 100 Hz), so it only serves devices without GPU
+         timing; a baseline recorded with the other source is not compared (re-record it).
 
   python3 tools/perf/pose_regress.py --renderbench build/perf/aiverse_renderbench --out perf/current \
       --baseline perf/baseline [--update-baseline] [--scene examples/web-walk-project/scene/scene.json]
@@ -102,10 +105,18 @@ def compare_images(a: Path, b: Path) -> dict:
 
 
 def pacing(report: dict) -> dict | None:
+    gp = report.get("gpuPasses") or {}
+    span = gp.get("frameSpan") if gp.get("enabled") else None
+    if span and span.get("p50Ms") is not None:
+        out = {k: span.get(k) for k in ("frames", "p50Ms", "p95Ms", "maxMs")}
+        out["source"] = "gpu"
+        return out
     fp = (report.get("walk") or {}).get("framePacing")
     if not fp:
         return None
-    return {k: fp.get(k) for k in ("frames", "p50Ms", "p95Ms", "maxMs")}
+    out = {k: fp.get(k) for k in ("frames", "p50Ms", "p95Ms", "maxMs")}
+    out["source"] = "pacing"
+    return out
 
 
 def prepare_recipe(recipe: Path) -> None:
@@ -134,7 +145,8 @@ def run_pose(args, recipe: Path, pose: str, out_dir: Path) -> dict:
     started = time.monotonic()
     entry: dict = {"errors": []}
     try:
-        proc = subprocess.run(cmd, cwd=recipe.parent, capture_output=True, text=True, timeout=args.timeout)
+        env = dict(os.environ, AIVERSE_GPU_PASSES="1")   # per-encoder GPU timeline where the device has one
+        proc = subprocess.run(cmd, cwd=recipe.parent, capture_output=True, text=True, timeout=args.timeout, env=env)
         (out_dir / f"{pose}.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
         if proc.returncode != 0:
             entry["errors"].append(f"renderbench exit {proc.returncode}")
@@ -172,7 +184,10 @@ def judge(args, entry: dict, cur: Path, base: Path) -> list[str]:
             problems.append(f"image changed: PSNR {img['psnr']:.1f} dB, {img['changedPixels'] * 100:.2f}% pixels")
     if bjson.is_file() and entry.get("framePacing"):
         old = pacing(json.loads(bjson.read_text(encoding="utf-8")))
-        if old:
+        if old and old.get("source") != entry["framePacing"].get("source"):
+            entry["timing"] = {"note": f"baseline timing source {old.get('source')}, current "
+                                       f"{entry['framePacing'].get('source')}: not compared, re-record the baseline"}
+        elif old:
             timing = {}
             for k, rel in (("p50Ms", args.max_p50), ("p95Ms", args.max_p95)):
                 o, n = old.get(k), entry["framePacing"].get(k)
@@ -199,8 +214,10 @@ def fmt_time(e: dict) -> str:
     fp = e.get("framePacing")
     if not fp:
         return "n/a"
-    s = f"p50 {fp['p50Ms']:.2f} / p95 {fp['p95Ms']:.2f} ms"
+    s = f"{'GPU' if fp.get('source') == 'gpu' else 'pacing'} p50 {fp['p50Ms']:.2f} / p95 {fp['p95Ms']:.2f} ms"
     t = e.get("timing")
+    if t and "note" in t:
+        s += " (baseline from the other timing source, not compared)"
     if t and "p95Ms" in t:
         s += f" (p95 {t['p95Ms']['delta']:+.2f})"
     return s
@@ -281,7 +298,7 @@ def main() -> int:
 
     lines = ["## Pose performance regression", "",
              f"Baseline: {summary['baseline']}" + ("" if has_baseline else " (dispatch with update_baseline to record one)"), "",
-             "| Recipe / pose | Frame pacing | Image vs baseline | Result |", "|---|---|---|---|"]
+             "| Recipe / pose | Frame time | Image vs baseline | Result |", "|---|---|---|---|"]
     for key, r in summary["recipes"].items():
         for pose, e in r["poses"].items():
             res = "failed" if e["errors"] else ("regression" if e.get("regressions") else "ok")

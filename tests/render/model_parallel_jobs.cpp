@@ -5,23 +5,33 @@
 #include <atomic>
 #include "../AlwaysCheck.h"
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <memory>
 #include <string>
 #include <thread>
 #include <vector>
 
-int main() {
+static int run() {
     using namespace aiverse::render;
     AsyncModelCpuQueue queue;
     queue.setWorkerCount(2);
     queue.setMaxQueued(12);
     auto textures=std::make_shared<ModelTextureCache>();
     std::atomic<int> running{0},peak{0};
-    FileReader reader=[&](const std::string&,std::string&)->bool {
+    // The two busy imports hold their workers until the test has seen both active and queued the rest. A fixed
+    // 10 ms read let one worker finish busy0 and take busy1 before the second thread started on a loaded runner
+    // (Windows CI): activeWorkers never reached 2 and the check aborted the process (0xc0000409).
+    std::atomic<bool> release{false};
+    FileReader reader=[&](const std::string& path,std::string&)->bool {
         const int active=++running;
         int before=peak.load();
         while(active>before && !peak.compare_exchange_weak(before,active)){}
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        if(path.rfind("busy",0)==0) {
+            const auto hold=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+            while(!release.load() && std::chrono::steady_clock::now()<hold)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }else std::this_thread::sleep_for(std::chrono::milliseconds(10));
         --running;
         return false; // missing models still produce a valid null result
     };
@@ -43,6 +53,7 @@ int main() {
     queue.invalidate("stale.glb");
     AIVERSE_TEST_CHECK(queue.request("stale.glb",reader,textures,
                          ModelLoadPriority::Visible));
+    release=true;
     std::vector<std::string> done;
     const auto deadline=std::chrono::steady_clock::now()+
                          std::chrono::seconds(4);
@@ -65,4 +76,10 @@ int main() {
     queue.setWorkerCount(100); // clamped to eight
     AIVERSE_TEST_CHECK(queue.workerCount()==8);
     queue.shutdown();
+    return 0;
+}
+
+int main() {
+    try { return run(); }
+    catch(const std::exception& e) { std::fprintf(stderr, "%s\n", e.what()); return 1; }
 }

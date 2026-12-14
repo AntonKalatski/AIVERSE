@@ -1,6 +1,6 @@
 # Pose performance regression on the own Mac (aiverse-mac): on every push to main, native renderbench
 # captures each named walk pose (recipes with walk.poses) and tools/perf/pose_regress.py compares the
-# frame pacing (p50 / p95) and the still with the stored baseline of that Mac. A noticeable slowdown or
+# GPU frame time (p50 / p95; vsync pacing only without a GPU timeline) and the still with the stored baseline of that Mac. A noticeable slowdown or
 # image change fails the job. The baseline changes only on an explicit dispatch with update_baseline.
 name: Pose performance regression
 

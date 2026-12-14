@@ -25,7 +25,13 @@ w, h = 32, 16
 with open(ppm, "wb") as f:
     f.write(b"P6\n%d %d\n255\n" % (w, h))
     f.write(bytes([shade if (x + y) % 2 else 50 for y in range(h) for x in range(w) for _ in range(3)]))
-json.dump({"walkPose": pose, "complete": True, "walk": {"framePacing": {"frames": 120, "p50Ms": 8.0, "p95Ms": p95, "maxMs": p95 + 2}}}, open(rep, "w"))
+r = {"walkPose": pose, "complete": True, "walk": {"framePacing": {"frames": 120, "p50Ms": 8.0, "p95Ms": p95, "maxMs": p95 + 2}}}
+assert os.environ.get("AIVERSE_GPU_PASSES") == "1"
+gpu = os.environ.get("FAKE_GPU")  # GPU frame span p50 (ms): the device has a GPU timeline
+if gpu:
+    g = float(gpu)
+    r["gpuPasses"] = {"enabled": True, "frameSpan": {"frames": 118, "p50Ms": g, "p95Ms": g * 1.1, "maxMs": g * 1.3}}
+json.dump(r, open(rep, "w"))
 '''
 
 
@@ -72,6 +78,14 @@ def main():
         rc, out = run(tmp, FAKE_P95=24)
         summary = json.loads((tmp / "cur" / "summary.json").read_text())
         assert summary["regressions"] and summary["baseline"] == "present", summary
+        rc, out = run(tmp, FAKE_GPU=5, FAKE_P95=24)
+        assert rc == 0 and "not compared" in out, out                    # pacing baseline vs GPU run: skipped
+        rc, out = run(tmp, "--update-baseline", FAKE_GPU=5)
+        assert rc == 0, out
+        rc, out = run(tmp, FAKE_GPU=5.2, FAKE_P95=24)
+        assert rc == 0 and "GPU p50 5.20" in out, out                    # GPU time decides, not vsync pacing
+        rc, out = run(tmp, FAKE_GPU=8)
+        assert rc == 1 and "p50Ms 5.00 -> 8.00" in out, out              # GPU +60%: regression
     print("pose_regress_test: ok")
 
 
