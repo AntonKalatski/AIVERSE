@@ -32,7 +32,7 @@ both configured per project in rules.json `"fogOfWar"` (game.json may override t
   with memory) and hashed only when enabled, so games without memory keep their checksums and replays.
 - Not the same as the map environment key `environment.fog.memory` (docs/game-format.md § Map environment), which
   turns cells that leave sight back into unexplored.
-- GPU twin: exempt — per-object bookkeeping over the match's objects every 5 ticks (a merge of two sorted lists), no
+- GPU twin: exempt (catalog row `game.fog_memory` in `engine/compute/ComputeTwinCatalog.h`) — per-object bookkeeping over the match's objects every 5 ticks (a merge of two sorted lists), no
   bulk per-cell work; the per-cell vision it reads has its twin (`GpuVisionFlat`).
 - API: `GameCore::rememberedObject(sim, player, entity)`, `GameCore::targetInSight(sim, player, entity)`,
   `SceneObject::remembered`, `SceneObject::targetable()`; MCP `fog_memory {memory}`.
