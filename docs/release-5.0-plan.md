@@ -1,0 +1,30 @@
+# AIVERSE 5.0.0 plan
+
+5.0.0 is the major release that breaks compatibility once so later minor versions do not have to:
+**strict ECS across the engine and a stable public API**. It carries almost no new features; those go to 4.2.x and 5.1.
+Roadmap items carry `target: "5.0.0"` in `docs/devlog/systems.json`.
+
+## Themes
+
+| # | Theme | Roadmap items |
+|---|---|---|
+| 1 | Strict ECS, stages E1-E9 of the ECS audit; `tools/ecs/ecs_debt.json` removed at the end (hard ban) | `ecs/ecs-only-migration` |
+| 2 | Native and Lua API v2 on components (`kAbiVersion` 1 -> 2) | `ecs/native-lua-api-v2` |
+| 3 | One API version for native ABI, Lua, MCP and Studio plugins; deprecation policy (breaks only in majors) | `build/api-version-policy` |
+| 4 | Project format 5, `aiversebuild migrate` + Studio wizard; 4.x saves (v17) and replays v2 are refused, not converted | `build/project-migrate-5` |
+| 5 | Remove legacy: A/B flags (incl. `AIVERSE_LEGACY_MODELS`), non-InputFlow fallbacks in `apps/client`, old aliases (`aiverse_fps`, royale, `topDown`, old input contexts), `engine/experiments` | `build/legacy-removal-5` |
+| 6 | Engine tier inversions to zero (`tools/layers/engine_tiers.json`) | `build/engine-layers-clean` |
+| 7 | Split Renderer3D together with E7 (presentation on ECS) | `render/renderer3d-split` |
+| 8 | GPU twins for algorithms moved in E3-E7; WebGPU joins the twin backend family | `render/gpu-twins-webgpu` |
+| 9 | HTML5 Studio only: remove the ImGui editor `apps/editor` once `studio-only-editor` is complete | `studio/imgui-editor-removal` |
+
+## Stages
+
+1. P0 (after the 4.2.0 tag): `release/4.2` branch for 4.2.x fixes, `main` becomes 5.0; breaking-change list, deprecation policy, `migrate` skeleton, project format version.
+2. P1: E1-E3 (player entities, stores to components, GameCore split), new save format.
+3. P2: E4 API v2; examples and `games/*` converted.
+4. P3: E5-E7, presentation world decision, Renderer3D split, GPU twins.
+5. P4: E8-E9 (AI players, SDKs), legacy removal, ECS and layer hard bans.
+6. P5: package migration, full platform gate, migration guide, tag v5.0.0.
+
+Out of scope: unfinished 4.2 items (stay in 4.2.x), a save converter, migrating external games pinned with `engine-lock.json`, AIVERSE-paid servers.
