@@ -24,7 +24,7 @@ Guide and stage state: `docs/video.md`. Code: `engine/video/`. GPU twins: `docs/
 | Record what a running game shows and plays | `ClipCapture` (`ClipCapture.h`): `start(cfg, &audio)`, `frame(device, us)` inside the gfx frame, `stop(&status)`; the game client already has it (`Clip.Record`, F6, `apps/client/ClientClip.h`; game.json `"clips"`) |
 | Record pictures/sound from your own source (offscreen renderer, tool) | `ClipRecorder` (`ClipRecorder.h`): `pushFrame(w, h, rgba, us)` / `pushFrame(VideoFrame)`, `pushSound(interleaved)`, `stop` |
 | Save the last N seconds after something happened (instant replay) | game.json `"clips": {"replaySeconds": 30}`; the player presses `Clip.SaveReplay` (F5). Native: `ClipConfig::replaySeconds` + `ClipCapture::saveReplay(path)` / `replayStatus()` |
-| Intro or cutscene over the whole screen, skippable | game.json `"intro": {"video", "skippable", "fit"}` (before the menu); Lua `game.playVideo(path, {skippable, fit})` + event `video_ended`; native: `VideoFullscreen` on a `VideoSource` entity, drawn by `VideoOverlay` (`VideoOverlay.h`), skipped by InputFlow `Video.Skip` (`VideoInput.h`) |
+| Intro or cutscene over the whole screen, skippable | game.json `"intro": {"video", "skippable", "fit"}` (before the menu); Lua `game.playVideo(path, {skippable, fit})`, then `game.on("video_ended", fn)`; native: `VideoFullscreen` on a `VideoSource` entity, drawn by `VideoOverlay` (`VideoOverlay.h`), skipped by InputFlow `Video.Skip` (`VideoInput.h`) |
 | The mixed game sound as PCM | `AudioEngine::outputTap()` + `setOutputTapEnabled(true)` (interleaved stereo ring, `AudioFeed.h`) |
 
 ## Rules
