@@ -376,8 +376,11 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   conventions, DEPTH16 with row padding, confidence filter, sampling, occlusion, fov recording round trip),
   `xr_ar_probe` (fov + depth summary, depth requested); ArCoreBackend.cpp clang/gcc -fsyntax-only -Werror against
   the real header. XR room `?ar-preview&ar-occlusion` in Chromium (WebGL 2): camera share left half 0.70 -> 1.00,
-  right half unchanged 0.82 (demos/xr-room/check.cjs). NOT run: Metal shader and ARKit depth on a LiDAR iPhone,
-  ARCore Depth on a phone (A05s has no ARCore).
+  right half unchanged 0.82 (demos/xr-room/check.cjs).
+- iPhone 15 Pro (Mac, main 23ade9dc, 2026-12-14 23:10 UTC): every probe line `depth=256x192 known=100% nearest=0.33-1.78 m`,
+  stable `fov=(-0.71,0.72,-0.33,0.34)`, no `[xr] AR background shader` error (Metal shader with the depth output
+  compiles). The probe does not draw occlusion (the game camera is not the AR camera), so occlusion on screen is
+  seen only in a game that uses arCameraView. NOT run: ARCore Depth on a phone (A05s has no ARCore).
 
 ### X6c — several live in-world panels (2026-12-15)
 
