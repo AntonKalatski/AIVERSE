@@ -105,7 +105,7 @@ const RU: Strings = {
   'Windows': 'Окна', 'HTML window': 'HTML-окно', 'Native code': 'Нативный код',
   'Restart Studio and any running MCP servers to apply the change.': 'Перезапустите Studio и запущенные MCP-серверы, чтобы применить изменения.',
   'Project files are kept.': 'Файлы проектов сохранятся.',
-  'Not in the catalog': 'Нет в каталоге', 'Check installation': 'Проверьте установку',
+  'Not in the catalog': 'Нет в каталоге', 'In the catalog': 'В каталоге', 'Check installation': 'Проверьте установку',
   'No plugins in the catalog yet.': 'В каталоге пока нет плагинов.', 'No newer releases found.': 'Новых версий нет.',
   'Open': 'Открыть', 'Website': 'Сайт',
   'Enable': 'Включить', 'Disable': 'Выключить', 'Disabled': 'Выключен', 'Enabling…': 'Включаю…', 'Disabling…': 'Выключаю…',

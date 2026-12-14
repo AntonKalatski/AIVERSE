@@ -208,7 +208,9 @@ function PluginPage({ runtime, plugin: p, state: s, locale, theme, busy, progres
           {p.local && <StudioBadge tone="accent">{t('Local')}</StudioBadge>}
           {p.kind && <span>{t(kindLabel(p))}</span>}
           {p.trust && <span>{t(p.trust === 'trusted' ? 'Full access' : 'Sandboxed')}</span>}
-          {!p.listed && <span>{t('Not in the catalog')}</span>}
+          {/* A folder copy of a catalog plugin says which catalog version exists; other plugins only flag a missing listing. */}
+          {p.local && p.listed ? <span>{t('In the catalog') + (p.latest ? ' ' + p.latest : '')}</span>
+            : !p.listed && <span>{t('Not in the catalog')}</span>}
           {p.author && <span>{t('Author')}: {p.authorName && p.authorName !== p.author ? p.authorName + ' (' + p.author + ')' : p.author}{p.verified ? ' · ' + t('Verified author') : ''}{p.signed ? ' · ' + t('Signed by the author') : ''}</span>}
         </div>
         <div className="pm-row">
