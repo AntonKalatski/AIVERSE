@@ -53,8 +53,14 @@ there reliably; platform H.264/AAC recordings are `.mp4`.
 - `engine/video/VideoFrameReader.h` — CPU frame access for tools and analysis (for example motion capture from
   video): open a file, read frames in order or at a time as RGBA8 or NV12 with their timestamps. Built on the
   demuxer and the codec registry; no GPU needed.
+- `engine/video/CodecConfig.h` (V3) — what every platform decoder needs from the container: `avcC`/`hvcC`
+  parameter sets, length-prefixed ↔ Annex B, keyframe NAL types, H.264/HEVC SPS (size, level, bit depth, VUI
+  colour → `YuvColorSpace`), AAC AudioSpecificConfig and its esds cookie, RFC 6381 codec strings.
+- `engine/video/VideoCodecPlatform.h` (V3) — the platform backends (`apple/`, `android/`, `windows/`, `web/`) and
+  the plane copies they share (NV12/NV21, P010, I420, YUYV with strides).
 - `engine/video/CameraCapture.h` (V3) — live camera frames (webcam, phone camera) through the same frame type:
-  AVCaptureSession, NDK Camera2, Media Foundation, `getUserMedia` on the web.
+  AVCaptureSession (macOS/iOS), NDK Camera2 (Android), V4L2 (Linux), `getUserMedia` (web), and a file camera
+  that plays a clip in real time. Permission: `engine/platform/CameraPermission.h`.
 - `engine/video/ClipRecorder.h` — one-button recording: presented frame capture, GPU RGBA→NV12, async readback,
   encoder worker thread, game sound tap from the mixer, MP4 muxing; optional instant replay (last N seconds kept
   as encoded samples from a sync frame).
@@ -71,7 +77,11 @@ panel `video` (preview, play/pause/seek, record button, recordings list), skill 
 
 `GPU-TWIN: exempt` — container parsing and muxing (control and I/O), the media clock (control), and the
 built-in Motion-JPEG/PCM codec: it is the portable reference and test path, while production compression runs in
-the platform hardware codecs listed above, so there is no engine algorithm to port.
+the platform hardware codecs listed above, so there is no engine algorithm to port. Stage V3: codec configuration
+parsing (`video.codec_config`, `CodecConfig.h`; control), the platform decoders with their plane copies
+(`video.platform_codecs`, `VideoCodecPlatform.h` and `apple/`, `android/`, `windows/`, `web/`; system codec I/O)
+and camera capture (`video.camera_capture`, `CameraCapture.h` and its backends; device I/O). Their frames go
+through the colour twins like any other.
 
 ## Stages
 
@@ -80,12 +90,51 @@ the platform hardware codecs listed above, so there is no engine algorithm to po
 | V0 | Plan, roadmap items for 4.2.0, feature manifest, site | done |
 | V1 | Core: MP4/MOV demux + mux, color conversion + GPU twin, built-in Motion-JPEG/PCM codec, media clock, CPU `VideoFrameReader`; tests on Linux | done |
 | V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | done on Linux: player, texture, sound voice, ECS system, per-entity screens in the game client, map `components.VideoSource`, MCP `video_*`, Studio window Video, skill, demo `demos/video-screen`; Mac/Android/web runs pending |
-| V3 | Platform decoders: VideoToolbox, AMediaCodec, Media Foundation, WebCodecs / `<video>`; live camera capture (`CameraCapture`) | planned |
+| V3 | Platform decoders: VideoToolbox, AMediaCodec, Media Foundation, WebCodecs; live camera capture (`CameraCapture`) | code done for every platform. Run here: shared H.264/HEVC/AAC front against ffprobe/ffmpeg (11 clips), camera API + file camera + MJPEG fix-up, MCP `camera_*`; in headless Chromium WebCodecs (45 H.264 pictures with B-frames, min PSNR 43.3 dB) and the web camera (fake device). Pending device runs: VideoToolbox/AudioToolbox and AVFoundation on the Mac, MediaCodec and Camera2 on a phone, a real V4L2 webcam, Media Foundation (off by default until then); AAC sound on the web |
 | V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), GPU NV12 + async readback, platform H.264/AAC encoders, built-in fallback | planned |
 | V5 | Instant replay (last N seconds), full-screen skippable clips, devlog with frames, web demo | planned |
 
 Mac, Android and Windows codec backends are verified on real devices before the feature is called ready; Linux
 results do not stand in for them.
+
+## Platform decoders and cameras (stage V3)
+
+`createVideoDecoder(track)` now tries the system codec first: `videotoolbox` (macOS/iOS, also AAC through
+AudioToolbox), `mediacodec` (Android, H.264/HEVC/AAC), `webcodecs` (browsers, H.264/HEVC), `mediafoundation`
+(Windows, CMake `-DAIVERSE_VIDEO_MEDIA_FOUNDATION=ON`, off until its device check), then the built-in
+Motion-JPEG/PCM. `-DAIVERSE_VIDEO_PLATFORM_CODECS=OFF` keeps only the built-in one. Nothing changes for callers:
+`VideoFrameReader`, `VideoPlayer` and the game's screens play H.264 files where the platform can.
+
+The web decoder is asynchronous: pictures come between browser frames. `VideoFrameReader::next` then returns
+false with `waiting()` true, and `VideoPlayer` simply asks again next frame. The browser converts colour itself
+(close to, not bit-exact with, `VideoColor.h`), and an untagged SD clip is shown as BT.709 by browsers but BT.601
+by the engine: tag clips (`-colorspace bt709`) when the colour must match everywhere. AAC sound on the web is
+not decoded yet (use PCM sound in web clips).
+
+Cameras:
+
+```cpp
+using namespace aiverse;
+if (platform::camera::permission() == platform::camera::Permission::Unknown) platform::camera::request();
+video::CameraCapture cam;
+if (cam.open({.device = "", .width = 1280, .height = 720, .fps = 30}, &err)) {   // "" = first camera, front first
+    video::VideoFrame f;
+    if (cam.latest(f)) { f.makeRgba(); /* use f.rgba, f.width x f.height */ }   // newest picture, never blocks
+}
+```
+
+Device ids name their backend: `avfoundation:<id>`, `camera2:<id>`, `v4l2:/dev/video0`, `web:<deviceId>`, and
+`file:<video>` for a clip played as a camera (tests, agents without a webcam, mocap from footage as if live).
+`listCameras()` lists them with facing and modes. Ask for permission first: game.json `"camera": true` (or
+`{"enabled": true, "cameraReason": "..."}`) makes aiversebuild add `android.permission.CAMERA` to the manifest
+and `NSCameraUsageDescription` to Info.plist; desktops report Granted; browsers ask on the first `getUserMedia`
+(https or localhost only), and a refusal shows as `cam.error()`.
+
+MCP: `camera_list`, `camera_grab` (a picture as base64 PNG, optional `out` PNG). Studio: the **Video** window has
+a Camera part (pick a camera or the selected video, Take picture, Save).
+
+Checks: CTest `video_codec_config`, `video_codec_interop` (needs ffmpeg + libx264), `video_camera`, `video_ops`;
+browsers: `tests/video/web/decode_probe.sh` and `tests/video/web/camera_probe.sh` (need emsdk, node, Playwright).
 
 ## Using it (stage V2)
 
@@ -129,7 +178,7 @@ Persistence: `registerVideoComponents` registers `aiverse.video.source` v2 (v2 a
 Playback state is presentation: gameplay never reads the position; multiplayer replicates play/pause/seek only.
 
 MCP: `video_codecs`, `video_info`, `video_frame` (picture at a time as PNG), `video_preview` (picture as base64
-PNG, no file), `video_list` (video files of the game). Skill: `skills/visuals/aiverse-video`.
+PNG, no file), `video_list` (video files of the game), `camera_list`, `camera_grab` (V3). Skill: `skills/visuals/aiverse-video`.
 
 Studio: the **Video** window (Window menu, Look workspace; `apps/studio-web/src/panels/VideoPanel.tsx`) lists the
 game's videos, shows what is inside (codecs, size, fps, rotation, sound) and whether this build plays them,

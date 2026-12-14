@@ -34,7 +34,10 @@ public:
 
     // Next picture in presentation order; false at the end or on a decode error (see error()).
     // rgba = true converts YUV frames from platform decoders to RGBA8.
+    // With an asynchronous decoder (web) false can also mean "not decoded yet": waiting() is then true and the
+    // caller asks again on a later frame (the browser finishes pictures between frames).
     bool next(VideoFrame& out, bool rgba = true);
+    bool waiting() const { return waiting_; }
     // Positions at the picture that covers `us` (decodes from the previous sync sample and drops earlier pictures).
     bool seek(int64_t us);
     // Next block of sound (float PCM, interleaved); false at the end or without an audio decoder.
@@ -45,6 +48,7 @@ public:
 
 private:
     bool fillOne();
+    void addFrames(std::vector<VideoFrame>& frames);
     std::unique_ptr<ByteSource> src_;
     Movie movie_;
     int video_ = -1, audio_ = -1;
@@ -54,6 +58,7 @@ private:
     size_t reorderDepth_ = 0;
     int64_t skipBeforeUs_ = INT64_MIN;
     bool drained_ = false;
+    bool waiting_ = false;
     std::deque<VideoFrame> pending_;   // ascending pts
     std::deque<AudioBlock> audioPending_;
     std::vector<uint8_t> buffer_;

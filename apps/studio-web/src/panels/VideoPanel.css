@@ -10,3 +10,5 @@
 .vid__transport { display: flex; flex-wrap: wrap; gap: var(--au-space-2, 8px); align-items: center; margin-top: var(--au-space-2, 8px); }
 .vid__scrub { flex: 1 1 120px; min-width: 80px; accent-color: var(--au-accent); }
 .vid__time { font-variant-numeric: tabular-nums; font-size: var(--au-font-size-sm, 12px); color: var(--au-text-muted); }
+.vid__camera { margin-top: var(--au-space-3, 12px); border-top: 1px solid var(--au-border); padding-top: var(--au-space-2, 8px); }
+.vid__heading { margin: 0; font-size: var(--au-font-size-sm, 12px); font-weight: 600; color: var(--au-text); }

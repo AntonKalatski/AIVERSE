@@ -25,7 +25,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"simulation_profiler", {"time_series_preview", "scenario_timeline_preview"}},
         {"compute_profiler", {"studio_compute_profile"}},
         {"voice_chat", {"voice_get", "voice_set", "voice_simulate"}},
-        {"video", {"video_list", "video_info", "video_preview", "video_frame", "video_codecs"}},
+        {"video", {"video_list", "video_info", "video_preview", "video_frame", "video_codecs", "camera_list", "camera_grab"}},
         {"sound_generator", {"audio_generate_providers", "audio_generate_preview", "audio_generate_sound", "audio_generate_music", "audio_generate_livepatch"}},
         {"device_telemetry", {"studio_device_telemetry"}},
         {"localization", {"i18n_status", "i18n_languages_add", "i18n_pending", "i18n_apply", "i18n_fonts", "i18n_fit_estimate", "i18n_fit_check"}},

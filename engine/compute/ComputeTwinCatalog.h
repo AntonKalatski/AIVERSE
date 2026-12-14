@@ -101,6 +101,9 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("collab.relay", "collab", "engine/collab/Relay.h", "", Exempt) \
     X("video.builtin_codec", "video", "engine/video/VideoCodec.h", "", Exempt) \
     X("video.media_clock", "video", "engine/video/VideoClock.h", "", Exempt) \
+    X("video.codec_config", "video", "engine/video/CodecConfig.h", "", Exempt) \
+    X("video.platform_codecs", "video", "engine/video/VideoCodecPlatform.h", "", Exempt) \
+    X("video.camera_capture", "video", "engine/video/CameraCapture.h", "", Exempt) \
     X("animation.landmark_json", "animation", "engine/animation/capture/LandmarkJson.h", "", Exempt) \
     X("animation.face_json", "animation", "engine/animation/capture/FaceJson.h", "", Exempt) \
     X("animation.capture_loess", "animation", "engine/animation/capture/TrackCleanup.h", "engine/animation/capture/GpuCapture.h", Tolerance) \

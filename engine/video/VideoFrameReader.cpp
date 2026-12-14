@@ -63,17 +63,36 @@ bool VideoFrameReader::fillOne() {
         const int64_t pts = t.toMicroseconds(s.pts - t.presentationOffset);
         if (!vdec_->decode(buffer_, pts, t.toMicroseconds(s.duration), out)) { error_ = "video decode failed"; return false; }
     }
-    for (auto& f : out) {
+    addFrames(out);
+    return true;
+}
+
+void VideoFrameReader::addFrames(std::vector<VideoFrame>& frames) {
+    for (auto& f : frames) {
         if (f.ptsUs + std::max<int64_t>(f.durationUs, 1) <= skipBeforeUs_) continue;   // before the seek target
         auto at = std::upper_bound(pending_.begin(), pending_.end(), f.ptsUs, [](int64_t p, const VideoFrame& v) { return p < v.ptsUs; });
         pending_.insert(at, std::move(f));
     }
-    return true;
 }
 
 bool VideoFrameReader::next(VideoFrame& out, bool rgba) {
+    waiting_ = false;
     if (!src_ || video_ < 0) return false;
-    while (pending_.size() <= reorderDepth_ && !(drained_ && vcursor_ >= movie_.tracks[size_t(video_)].samples.size())) {
+    constexpr size_t kMaxInFlight = 8;   // asynchronous decoders: samples queued ahead of the pictures returned
+    const size_t samples = movie_.tracks[size_t(video_)].samples.size();
+    for (;;) {
+        if (vdec_->inFlight() > 0) {
+            std::vector<VideoFrame> ready;
+            vdec_->collect(ready);
+            addFrames(ready);
+        }
+        const bool sourceDone = drained_ && vcursor_ >= samples;
+        const bool busy = vdec_->inFlight() > 0;
+        if (pending_.size() > reorderDepth_ || (sourceDone && !busy)) break;
+        if (sourceDone || vdec_->inFlight() >= kMaxInFlight) {   // the rest is still in the decoder
+            if (pending_.empty() || !sourceDone) { waiting_ = true; return false; }
+            break;
+        }
         if (!fillOne()) { if (!error_.empty()) return false; break; }
     }
     if (pending_.empty()) return false;

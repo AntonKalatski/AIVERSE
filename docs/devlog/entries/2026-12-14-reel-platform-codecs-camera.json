@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-14-reel-platform-codecs-camera",
+  "date": "2026-12-14",
+  "system": "render",
+  "title": "Видео H.264 через системные кодеки и живая камера в движке",
+  "summary": "Движок теперь играет обычные MP4 с H.264 и HEVC: их декодирует системный кодек платформы, а не встроенный Motion-JPEG. Появился захват с веб-камеры и камеры телефона: одно API на всех платформах, кадр в том же формате, что и у видеофайла.",
+  "body": [
+    "Декодеры подключены по порядку: VideoToolbox и AudioToolbox на macOS и iOS, MediaCodec на Android, WebCodecs в браузере. Media Foundation на Windows собран, но выключен до проверки на устройстве. Если системного кодека нет, остаётся встроенный Motion-JPEG с PCM. Код игры менять не нужно: VideoFrameReader, плеер и экраны в мире сами берут подходящий декодер.",
+    "Камера: CameraCapture открывает AVFoundation, Camera2, V4L2 или getUserMedia и каждый кадр отдаёт самую свежую картинку. Отдельно есть файл-камера: она проигрывает ролик в реальном времени, как будто это живая камера. Ей пользуются тесты и мокап по видео. Разрешение на камеру включается в game.json ключом camera, сборщик сам добавляет запись в манифест Android и в Info.plist.",
+    "Агенту доступны MCP camera_list и camera_grab. В окне Video в Studio появился раздел «Камера»: выбрать камеру или видеофайл, снять кадр, сохранить его в PNG."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64: разбор H.264/HEVC/AAC сверен с ffprobe и ffmpeg на 11 роликах, тесты камеры и MCP проходят. Headless Chromium: 45 кадров H.264 с B-кадрами через WebCodecs, по порядку, расхождение с ffmpeg от 43 дБ PSNR; веб-камера отдала 30 кадров с тестового устройства. CI собирает Android, Windows (MSVC и MinGW) и веб.",
+  "limits": "На Mac (VideoToolbox, камера AVFoundation), на телефоне (MediaCodec, Camera2) и с настоящей USB-вебкой на Linux ещё не запускалось. Звук AAC в браузере пока не декодируется, веб-ролики используют PCM. Запись клипов будет следующим этапом.",
+  "branch": "claude/project-thread-y73jso",
+  "media": [
+    {
+      "src": "docs/evidence/reel-video/web-h264-and-camera.png",
+      "caption": "Слева кадр H.264, декодированный WebCodecs через VideoFrameReader; справа кадр CameraCapture из getUserMedia (тестовая камера Chromium)",
+      "captionEn": "Left: an H.264 picture decoded by WebCodecs through VideoFrameReader; right: a CameraCapture frame from getUserMedia (Chromium's test camera)"
+    }
+  ],
+  "links": [
+    {
+      "title": "Видео в движке (REEL)",
+      "href": "docs/video.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "H.264 video through the platform codecs and a live camera in the engine",
+  "summaryEn": "The engine now plays ordinary H.264 and HEVC MP4 files through the platform's system codec instead of the built-in Motion-JPEG. Webcam and phone camera capture arrived too: one API on every platform, frames in the same format as a video file.",
+  "bodyEn": [
+    "Decoders are tried in order: VideoToolbox and AudioToolbox on macOS and iOS, MediaCodec on Android, WebCodecs in browsers. Media Foundation on Windows is built but stays off until it is checked on a device. Without a system codec the built-in Motion-JPEG with PCM remains. Game code does not change: VideoFrameReader, the player and in-world screens pick the decoder themselves.",
+    "Camera: CameraCapture opens AVFoundation, Camera2, V4L2 or getUserMedia and returns the newest picture each frame. A file camera plays a clip in real time as if it were a live camera; tests and video mocap use it. Camera permission is one game.json key, camera; the builder adds the Android manifest entry and the Info.plist text itself.",
+    "Agents get MCP camera_list and camera_grab. The Studio Video window has a Camera part: pick a camera or a video file, take a picture, save it as PNG."
+  ],
+  "verifiedEn": "Linux x64: H.264/HEVC/AAC parsing checked against ffprobe and ffmpeg on 11 clips; camera and MCP tests pass. Headless Chromium: 45 H.264 pictures with B-frames through WebCodecs, in order, at least 43 dB PSNR against ffmpeg; the web camera delivered 30 frames from the test device. CI builds Android, Windows (MSVC and MinGW) and web.",
+  "limitsEn": "Not yet run on a Mac (VideoToolbox, AVFoundation camera), on a phone (MediaCodec, Camera2) or with a real USB webcam on Linux. AAC sound is not decoded in browsers yet; web clips use PCM. Clip recording is the next stage."
+}

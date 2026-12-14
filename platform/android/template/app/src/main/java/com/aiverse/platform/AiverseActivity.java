@@ -237,10 +237,29 @@ public class AiverseActivity extends NativeActivity {
             catch (Exception e) { micState = 3; }
         }});
     }
+    // ---- camera (REEL CameraCapture, engine/platform/camera/CameraPermissionAndroid.cpp). Same states as the
+    // microphone; the manifest entry exists only when game.json has "camera".
+    static final int CAMERA_REQUEST = 7302;
+    private volatile int cameraState = 0;
+    public int cameraPermission() {
+        try {
+            if (checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return 2;
+        } catch (Exception e) { return 3; }
+        return cameraState;
+    }
+    public void requestCamera() {
+        if (cameraState == 1) return;
+        cameraState = 1;
+        runOnUiThread(new Runnable() { @Override public void run() {
+            try { requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAMERA_REQUEST); }
+            catch (Exception e) { cameraState = 3; }
+        }});
+    }
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode == MIC_REQUEST)
-            micState = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED ? 2 : 3;
+        final boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == MIC_REQUEST) micState = granted ? 2 : 3;
+        else if (requestCode == CAMERA_REQUEST) cameraState = granted ? 2 : 3;
         else super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 

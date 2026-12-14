@@ -53,6 +53,11 @@ public:
     virtual void flush(std::vector<VideoFrame>&) {}
     // Drops decoder state after a seek; the next sample is a sync sample.
     virtual void reset() {}
+    // Asynchronous decoders (WebCodecs on the web): decode() only queues the sample and returns no frames;
+    // pictures finished since are picked up by collect(). inFlight() counts queued samples not yet returned
+    // (flush() of such a decoder only starts the drain). Synchronous decoders keep the defaults.
+    virtual size_t inFlight() const { return 0; }
+    virtual void collect(std::vector<VideoFrame>&) {}
 };
 
 struct VideoEncoderConfig {

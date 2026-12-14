@@ -5,14 +5,17 @@
 #include "BrandingOps.h"   // base64Encode
 
 #include "engine/render/CameraPng.h"
+#include "engine/video/CameraCapture.h"
 #include "engine/video/Mp4.h"
 #include "engine/video/VideoCodec.h"
 #include "engine/video/VideoFrameReader.h"
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <stdexcept>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -206,6 +209,89 @@ void registerVideoOps(Workspace& ws) {
             Json r = Json::object();
             r.set("videos", list);
             return r;
+        }});
+
+    ws.registerOp({"camera_list",
+        "Cameras this machine has (webcams, phone front/back cameras), each with id (\"<backend>:<id>\"), name, facing "
+        "and modes (size, fps, pixel format), plus the camera backends of this build. Pass an id to camera_grab.",
+        Json::parse(R"({"properties": {}})"),
+        [](const Json&) {
+            Json cams = Json::array();
+            for (const auto& d : video::listCameras()) {
+                Json o = Json::object();
+                o.set("id", Json::string(d.id));
+                o.set("name", Json::string(d.name));
+                o.set("facing", Json::string(video::cameraFacingName(d.facing)));
+                Json modes = Json::array();
+                for (size_t i = 0; i < d.modes.size() && i < 32; ++i) {
+                    Json m = Json::object();
+                    m.set("width", Json::number(int64_t(d.modes[i].width)));
+                    m.set("height", Json::number(int64_t(d.modes[i].height)));
+                    m.set("fps", Json::number(int64_t(d.modes[i].fps)));
+                    m.set("format", Json::string(d.modes[i].format));
+                    modes.push(m);
+                }
+                o.set("modes", modes);
+                cams.push(o);
+            }
+            Json backends = Json::array();
+            for (const auto& b : video::cameraBackends()) backends.push(Json::string(std::string(b.name)));
+            Json r = Json::object();
+            r.set("cameras", cams);
+            r.set("backends", backends);
+            return r;
+        }});
+
+    ws.registerOp({"camera_grab",
+        "Open a camera, wait for a picture and return it as a base64 PNG (at most max_width wide, default 480); with out "
+        "also writes the full picture as PNG (relative to the game). device: an id from camera_list, empty = the first "
+        "camera, or \"file:<video relative to the game>\" to use a clip as a camera. The camera is closed afterwards.",
+        Json::parse(R"({"properties": {"device": {"type": "string"}, "width": {"type": "integer", "minimum": 16, "maximum": 4096},
+            "height": {"type": "integer", "minimum": 16, "maximum": 4096}, "fps": {"type": "integer", "minimum": 1, "maximum": 240},
+            "wait_ms": {"type": "integer", "minimum": 100, "maximum": 10000}, "max_width": {"type": "integer", "minimum": 16, "maximum": 1920},
+            "out": {"type": "string"}}})"),
+        [&ws](const Json& p) {
+            video::CameraConfig cfg;
+            cfg.device = p.getStr("device");
+            if (cfg.device.rfind("file:", 0) == 0) cfg.device = "file:" + resolveIn(ws, cfg.device.substr(5)).string();
+            cfg.width = int(p.getInt("width", 1280));
+            cfg.height = int(p.getInt("height", 720));
+            cfg.fps = int(p.getInt("fps", 30));
+            video::CameraCapture cam;
+            std::string err;
+            if (!cam.open(cfg, &err)) throw std::runtime_error(err);
+            const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::clamp<int64_t>(p.getInt("wait_ms", 3000), 100, 10000));
+            video::VideoFrame f;
+            bool got = false;
+            while (!got && std::chrono::steady_clock::now() < until) {
+                got = cam.latest(f);
+                if (!got && !cam.error().empty()) break;
+                if (!got) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            if (!got) throw std::runtime_error(cam.error().empty() ? "no picture from the camera in time" : cam.error());
+            if (!f.makeRgba()) throw std::runtime_error("color conversion failed");
+            Json o = Json::object();
+            if (!p.getStr("out").empty()) {
+                const fs::path out = resolveIn(ws, p.getStr("out"));
+                if (out.extension() != ".png") throw std::runtime_error("out must be a .png file");
+                fs::create_directories(out.parent_path());
+                if (!render::cameraWritePngRgba8(out.string(), f.width, f.height, {reinterpret_cast<const uint8_t*>(f.rgba.data()), f.rgba.size() * 4}))
+                    throw std::runtime_error("cannot write the PNG");
+                o.set("out", Json::string(p.getStr("out")));
+            }
+            int w = 0, h = 0;
+            const auto px = shrink(f, int(std::clamp<int64_t>(p.getInt("max_width", 480), 16, 1920)), w, h);
+            std::vector<uint8_t> png;
+            if (!render::cameraEncodePngRgba8(w, h, {reinterpret_cast<const uint8_t*>(px.data()), px.size() * 4}, png))
+                throw std::runtime_error("cannot encode the PNG");
+            o.set("png_base64", Json::string(base64Encode(std::string(png.begin(), png.end()))));
+            o.set("width", Json::number(int64_t(f.width)));
+            o.set("height", Json::number(int64_t(f.height)));
+            o.set("backend", Json::string(std::string(cam.backend())));
+            o.set("fps", Json::number(int64_t(cam.fps())));
+            o.set("frames", Json::number(int64_t(cam.framesDelivered())));
+            if (cfg.device.rfind("file:", 0) != 0) o.set("device", Json::string(cam.device()));   // never echo resolved file paths
+            return o;
         }});
 }
 
