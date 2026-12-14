@@ -43,6 +43,13 @@ if(AIVERSE_STUDIO_WEB_BUILD)
 elseif(NOT EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html")
     message(FATAL_ERROR "HTML5 bundle missing: build apps/studio-web (npm run build) or set AIVERSE_STUDIO_WEB_DIST")
 endif()
+# Python the packaged Studio runs for Plugin Manager (tools/pkg next to tools/studio-plugins). Every module
+# aiverse_pkg.py or manager.py imports must be listed: tests/studio_plugins/bundle_tools.py stages exactly these lists
+# (read from this file) and imports them in isolation.
+set(AIVERSE_STUDIO_PKG_TOOLS aiverse_pkg.py aiverse_signing.py asset_packs.py)
+set(AIVERSE_STUDIO_PLUGIN_TOOLS manager.py catalog.json verified-authors.json)
+list(TRANSFORM AIVERSE_STUDIO_PKG_TOOLS PREPEND "${PROJECT_SOURCE_DIR}/tools/pkg/" OUTPUT_VARIABLE STUDIO_PKG_TOOL_FILES)
+list(TRANSFORM AIVERSE_STUDIO_PLUGIN_TOOLS PREPEND "${PROJECT_SOURCE_DIR}/tools/studio-plugins/" OUTPUT_VARIABLE STUDIO_PLUGIN_TOOL_FILES)
 set(STUDIO_CAPTION_FONT "${PROJECT_SOURCE_DIR}/engine/assets/fonts/ui.ttf" "${PROJECT_SOURCE_DIR}/engine/assets/fonts/LICENSE-ui.txt")
 set(STUDIO_NATURE_TEXTURES
     "${PROJECT_SOURCE_DIR}/engine/assets/fx/physis/flame_16x4.png"
@@ -70,8 +77,8 @@ elseif(AIVERSE_PLATFORM STREQUAL "linux")
         COMMAND "${CMAKE_COMMAND}" "-Dsource=${AIVERSE_STUDIO_WEB_DIST}" "-Ddestination=$<TARGET_FILE_DIR:aiverse_studio>/studio-web" -P "${CMAKE_CURRENT_SOURCE_DIR}/StageWebAssets.cmake"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:aiversemcp>" "$<TARGET_FILE_DIR:aiverse_studio>/$<TARGET_FILE_NAME:aiversemcp>"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:aiverse_studio>/tools/studio-plugins" "$<TARGET_FILE_DIR:aiverse_studio>/tools/pkg"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_pkg.py" "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_signing.py" "$<TARGET_FILE_DIR:aiverse_studio>/tools/pkg"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/studio-plugins/manager.py" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/catalog.json" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/verified-authors.json" "$<TARGET_FILE_DIR:aiverse_studio>/tools/studio-plugins"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PKG_TOOL_FILES} "$<TARGET_FILE_DIR:aiverse_studio>/tools/pkg"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PLUGIN_TOOL_FILES} "$<TARGET_FILE_DIR:aiverse_studio>/tools/studio-plugins"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:aiverse_studio>/engine/fx/physis" "$<TARGET_FILE_DIR:aiverse_studio>/engine/fonts"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_NATURE_TEXTURES} "$<TARGET_FILE_DIR:aiverse_studio>/engine/fx/physis"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_CAPTION_FONT} "$<TARGET_FILE_DIR:aiverse_studio>/engine/fonts"
@@ -101,8 +108,8 @@ else()
             COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:aiversemcp>" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/MacOS/$<TARGET_FILE_NAME:aiversemcp>"
             COMMAND "${CMAKE_COMMAND}" "-Dsource=${AIVERSE_STUDIO_WEB_DIST}" "-Ddestination=$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/studio-web" -P "${CMAKE_CURRENT_SOURCE_DIR}/StageWebAssets.cmake"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/studio-plugins" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/pkg"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_pkg.py" "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_signing.py" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/pkg"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/studio-plugins/manager.py" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/catalog.json" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/verified-authors.json" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/studio-plugins"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PKG_TOOL_FILES} "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/pkg"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PLUGIN_TOOL_FILES} "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/studio-plugins"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/engine/fx/physis"
             COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_NATURE_TEXTURES} "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/engine/fx/physis"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/engine/fonts"

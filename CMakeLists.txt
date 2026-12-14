@@ -5191,6 +5191,9 @@ if(AIVERSE_BUILD_TESTS AND TARGET aiverse_editor_core)
     if(TARGET aiversemcp AND Python3_Interpreter_FOUND)
         add_test(NAME studio_plugin_manager COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_SOURCE_DIR}/tests/studio_plugin_manager.py)
+        # The Python files the packaged Studio stages (apps/studio-native AIVERSE_STUDIO_PKG_TOOLS) import and run alone.
+        add_test(NAME studio_bundle_tools COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_SOURCE_DIR}/tests/studio_plugins/bundle_tools.py)
         if(TARGET aiverse_medical_sdk AND EXISTS "${AIVERSE_MEDICAL_WEB_DIST}/panel.js")
             add_test(NAME medical_plugin_lifecycle COMMAND ${Python3_EXECUTABLE} -B
                 ${CMAKE_SOURCE_DIR}/tests/medical_plugin.py $<TARGET_FILE:aiversemcp>

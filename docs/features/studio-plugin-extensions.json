@@ -60,7 +60,9 @@
     "apps/studio-web/src/panels/generated/PluginManagerPanel.css",
     "docs/agent-handoffs/studio-plugin-extensions-p5b.md",
     "apps/editor/core/PackageTool.cpp",
-    "tools/studio-plugins/catalog.json"
+    "tools/studio-plugins/catalog.json",
+    "tests/studio_plugins/bundle_tools.py",
+    "apps/studio-native/CMakeLists.txt"
   ],
   "traits": {
     "editable": true,
