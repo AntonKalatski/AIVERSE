@@ -26,7 +26,7 @@
   "limits": "Не проверено на настоящих GPU в браузерах (Chrome на Mac и Android, Safari, Firefox) и на Mac/Metal. Ядро ORCA на SwiftShader вешает GPU-процесс, поэтому асинхронный ORCA в веб-игре пока выключен. Виртуальные тени, Hi-Z и GPU-отрисовка на WebGPU пока включаются вручную.",
   "limitsEn": "Not checked on real browser GPUs (Chrome on Mac and Android, Safari, Firefox) or on Mac/Metal. The ORCA kernel hangs SwiftShader's GPU process, so async ORCA stays off in the web game for now. Virtual shadows, Hi-Z and GPU-driven draws on WebGPU are opt-in for now.",
   "branch": "claude/project-thread-ewbez9",
-  "commit": "dfb6e85d11",
+  "commit": "459977869a",
   "author": "webgpu",
   "media": [
     {
