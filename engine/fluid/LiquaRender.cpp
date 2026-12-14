@@ -131,7 +131,7 @@ void LiquaRenderer::fillUniforms(const LiquaCamera& c) {
         const float z = c.view.at(2, 0) * t.x + c.view.at(2, 1) * t.y + c.view.at(2, 2) * t.z + c.view.at(2, 3);
         nearest = std::min(nearest, -z);
     }
-    u_.ref = {count_ ? std::max(0.f, nearest - 2.f * radius_) : 0.f, 0.f, 0.f, 0.f};
+    u_.ref = {count_ ? std::max(0.f, nearest - 2.f * radius_) : 0.f, float(scale_), 0.f, 0.f};
     const auto l = render::normalize(c.lightDir);
     const render::float3 v = render::normalize(render::float3{
         c.view.at(0, 0) * l.x + c.view.at(0, 1) * l.y + c.view.at(0, 2) * l.z,
@@ -149,7 +149,9 @@ void LiquaRenderer::fillUniforms(const LiquaCamera& c) {
 bool LiquaRenderer::prepare(const LiquaCamera& camera) {
     prepared_ = false;
     if (!device_ || !count_ || camera.width <= 0 || camera.height <= 0) return false;
-    if (!particleTex_[size_t(slot_)].valid() || !ensureTargets(camera.width, camera.height)) return false;
+    // Own targets at 1/scale_ of the caller's pass (half resolution for weak GPUs); the composite upsamples.
+    const int tw = (camera.width + scale_ - 1) / scale_, th = (camera.height + scale_ - 1) / scale_;
+    if (!particleTex_[size_t(slot_)].valid() || !ensureTargets(tw, th)) return false;
     fillUniforms(camera);
     auto& d = *device_;
     const gfx::Rect vp{0, 0, width_, height_};

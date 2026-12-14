@@ -1792,7 +1792,7 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
     });
     // LIQUA particle liquids (GameLiquids.h): offscreen surface passes now, composite in the main pass.
     layers.append("liquids",LayerPhase::Effects,[&] {
-        if(s.liquids&&!s.liquids->particles.empty())liquids_->draw(r,*dev_,*s.liquids);
+        if(s.liquids&&(!s.liquids->particles.empty()||!s.liquids->walls.empty()))liquids_->draw(r,*dev_,*s.liquids);
     });
     layers.append("surface links",LayerPhase::Overlay,[&] {
         if(tiles || !groundFx_->drawsLinks())

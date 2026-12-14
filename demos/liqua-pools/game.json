@@ -8,6 +8,10 @@
     {
       "file": "maps/pools.json",
       "title": "Water, mud and lava"
+    },
+    {
+      "file": "maps/slope.json",
+      "title": "Water and mud on a slope"
     }
   ],
   "camera": {

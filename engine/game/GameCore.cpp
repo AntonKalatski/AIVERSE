@@ -227,15 +227,19 @@ void GameCore::setupLiquids(Simulation& sim, const Json& map) {
     // Substeps run where the host's compute policy says (CPU or the GPU twin, same result in the deterministic mode).
     fluid::install(sim, [this]() -> fluid::LiquaSubstep {
         if (!compute_.policy && !compute_.profiler) return {};
-        return [this](Entity volume, fluid::LiquaSolver& s) {
+        // A tick's substeps run as one batch: one GPU frame (state up once, back once) or count CPU steps.
+        return [this](Entity volume, fluid::LiquaSolver& s, uint32_t count, const std::function<void(uint32_t)>& before) {
             const auto path = compute_.choose(kLiquaTwin, {uint32_t(s.size()), false, true});
             if (path == compute::ComputePath::Gpu && computeDevice_) {
                 if (!liquaGpu_) liquaGpu_.reset(new fluid::LiquaGpuStepper());
-                if (liquaGpu_->substep(*computeDevice_, compute_.profiler, volume.packed(), s)) return true;
-                if (compute_.policy) compute_.policy->setGpuAvailable(kLiquaTwin, false);   // refused: CPU from now on
+                if (liquaGpu_->substeps(*computeDevice_, compute_.profiler, volume.packed(), s, count, before)) return true;
+                // refused: stepVolumes restores the volume and steps it on the CPU; a device failure means CPU from
+                // now on, a reserve overflow only this time (the stepper reserves more next tick)
+                if (!liquaGpu_->retry() && compute_.policy) compute_.policy->setGpuAvailable(kLiquaTwin, false);
+                return false;
             }
             compute::ComputeScope scope(compute_.profiler, kLiquaTwin, compute::ComputePath::Cpu);
-            s.step();
+            for (uint32_t k = 0; k < count; ++k) { before(k); s.step(); }
             return true;
         };
     });
@@ -253,6 +257,8 @@ void GameCore::setupLiquids(Simulation& sim, const Json& map) {
         auto& v = volumes[i];
         if (authored[i]["substeps"].isNull()) v.substeps = std::clamp((120u + rate / 2) / rate, 1u, 8u);
         v.params.dt = Real::fromRatio(1, int64_t(rate) * int64_t(v.substeps));
+        // "terrain": true: the map's ground (heightfield or planet surface) is the volume's static boundary
+        if (v.terrain) v.sdf = fluid::liquaHeightSdf(v.params, [&](Real x, Real z) { return groundHeight(sim, Vec3{x, Real{}, z}); });
     }
     for (const auto& v : volumes)
         if (fluid::liquaSpawn(sim.world(), v, nereid).volume == kNullEntity)

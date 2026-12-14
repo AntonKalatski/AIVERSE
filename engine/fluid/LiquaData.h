@@ -13,7 +13,8 @@
 //       "emitters": [ { "position": [...], "velocity": [...], "radius": 0.05, "material": 1, "temperature": 20 } ],
 //       "drains":   [ { "lo": [...], "hi": [...] } ],
 //       "nereid": true,                                // hand liquid over to NEREID water bodies
-//       "render":   { "radius": 0.03 }                 // presentation only (LiquaRenderer)
+//       "terrain": true,                               // the map's ground is a boundary (game hosts, liquaHeightSdf)
+//       "render":   { "radius": 0.03, "resolution": "auto", "walls": true }   // presentation only (LiquaRenderer)
 //   } ] }
 #include "LiquaEcs.h"
 #include "LiquaNereid.h"
@@ -42,7 +43,11 @@ struct LiquaVolumeDesc {
     std::vector<BasicLiquaEmitter<Real>> emitters;
     std::vector<LiquaDrainDesc> drains;
     bool nereid = false;
+    bool terrain = false;    // the host turns its ground into `sdf` (liquaHeightSdf) before spawning
+    BasicLiquaSdf<Real> sdf; // static geometry the liquid flows over (empty: none); not part of the JSON
     double renderRadius = 0; // metres; 0 = 0.6 * spacing * h
+    uint8_t renderResolution = 0; // 0 auto, 1 full, 2 half (render.resolution "auto" | "full" | "half")
+    bool renderWalls = false;     // render.walls: draw the container as glass walls
 };
 
 inline const char* liquaPresetName(LiquaPreset p) {
@@ -184,8 +189,15 @@ inline bool liquaParseVolume(const Json& j, LiquaVolumeDesc& d, std::string& err
         d.drains.push_back(drain);
     }
     d.nereid = j["nereid"].boolean(false);
+    d.terrain = j["terrain"].boolean(false);
     d.renderRadius = j["render"]["radius"].toDouble(0);
     if (d.renderRadius < 0 || d.renderRadius > 10) { err = "render.radius: 0..10 m"; return false; }
+    const std::string res = j["render"]["resolution"].str("auto");
+    if (res == "auto") d.renderResolution = 0;
+    else if (res == "full") d.renderResolution = 1;
+    else if (res == "half") d.renderResolution = 2;
+    else { err = "render.resolution: auto, full or half"; return false; }
+    d.renderWalls = j["render"]["walls"].boolean(false);
     return true;
 }
 
@@ -241,7 +253,14 @@ inline Json liquaVolumeJson(const LiquaVolumeDesc& d) {
     for (const auto& r : d.drains) { Json o = Json::object(); o.set("lo", vecJson(r.lo)); o.set("hi", vecJson(r.hi)); drains.push(std::move(o)); }
     j.set("drains", std::move(drains));
     if (d.nereid) j.set("nereid", Json::fromBool(true));
-    if (d.renderRadius > 0) { Json r = Json::object(); r.set("radius", Json::number(d.renderRadius, 4)); j.set("render", std::move(r)); }
+    if (d.terrain) j.set("terrain", Json::fromBool(true));
+    if (d.renderRadius > 0 || d.renderResolution || d.renderWalls) {
+        Json r = Json::object();
+        if (d.renderRadius > 0) r.set("radius", Json::number(d.renderRadius, 4));
+        if (d.renderResolution) r.set("resolution", Json::string(d.renderResolution == 1 ? "full" : "half"));
+        if (d.renderWalls) r.set("walls", Json::fromBool(true));
+        j.set("render", std::move(r));
+    }
     return j;
 }
 
@@ -266,9 +285,57 @@ inline bool liquaParseSection(const Json& section, std::vector<LiquaVolumeDesc>&
 inline bool liquaBuildVolume(const LiquaVolumeDesc& d, LiquaVolume& vol) {
     vol = LiquaVolume{};
     vol.substeps = d.substeps;
-    if (!vol.solver.configure(d.params)) return false;
+    if (!vol.solver.configure(d.params) || !vol.solver.setSdf(d.sdf)) return false;
     for (const auto& f : d.fills) vol.solver.fillBox(f.lo, f.hi, f.material, f.temperature);
+    if (!d.sdf.values.empty()) {   // fills stop at the static geometry: no particle starts inside the ground
+        auto& s = vol.solver;
+        const Real invH = Real::fromInt(1) / d.params.h;
+        s.drainIf([&](const Vec3& w) {
+            Real dist;
+            Vec3 n;
+            return s.sampleSdf((w - d.params.boxLo) * invH, dist, n) && dist < s.params().particleRadius;
+        });
+    }
     return true;
+}
+
+// Ground under a volume as its static boundary: samples height(x, z) (world metres, Real) on a grid of h/2 over
+// the container (coarser when the grid would pass 1M samples) and stores the distance to the ground along its
+// normal, (y - ground) / sqrt(1 + |grad ground|^2): positive above, negative below. Empty when the ground stays
+// below the container (nothing to collide with). Deterministic for a deterministic height function.
+template <class HeightFn>
+inline BasicLiquaSdf<Real> liquaHeightSdf(const LiquaParams& p, HeightFn&& height) {
+    BasicLiquaSdf<Real> g;
+    const Vec3 size = p.boxHi - p.boxLo;
+    Real cell = p.h / Real::fromInt(2);
+    auto count = [&](Real len) { return uint32_t((len / cell).floorInt()) + 2u; };
+    while (uint64_t(count(size.x)) * count(size.y) * count(size.z) > (uint64_t(1) << 20)) cell = cell * Real::fromInt(2);
+    g.dims = {std::max(count(size.x), 2u), std::max(count(size.y), 2u), std::max(count(size.z), 2u)};
+    g.origin = p.boxLo;
+    g.cell = cell;
+    const uint32_t nx = g.dims[0], ny = g.dims[1], nz = g.dims[2];
+    std::vector<Real> ground(size_t(nx) * nz), slope(size_t(nx) * nz);
+    Real top = Real::fromInt(-1000000);
+    for (uint32_t z = 0; z < nz; ++z)
+        for (uint32_t x = 0; x < nx; ++x) {
+            const Real wx = p.boxLo.x + cell * Real::fromInt(x), wz = p.boxLo.z + cell * Real::fromInt(z);
+            const Real hc = height(wx, wz);
+            const Real gx = (height(wx + cell, wz) - height(wx - cell, wz)) / (cell * Real::fromInt(2));
+            const Real gz = (height(wx, wz + cell) - height(wx, wz - cell)) / (cell * Real::fromInt(2));
+            ground[x + size_t(nx) * z] = hc;
+            slope[x + size_t(nx) * z] = Real::fromInt(1) / fxSqrt(Real::fromInt(1) + gx * gx + gz * gz);
+            if (top < hc) top = hc;
+        }
+    if (top < p.boxLo.y) return {};
+    g.values.resize(size_t(nx) * ny * nz);
+    for (uint32_t z = 0; z < nz; ++z)
+        for (uint32_t y = 0; y < ny; ++y)
+            for (uint32_t x = 0; x < nx; ++x) {
+                const size_t c = x + size_t(nx) * z;
+                const Real wy = p.boxLo.y + cell * Real::fromInt(y);
+                g.values[x + size_t(nx) * (y + size_t(ny) * z)] = (wy - ground[c]) * slope[c];
+            }
+    return g;
 }
 
 struct LiquaSpawned { Entity volume = kNullEntity; std::vector<Entity> links; };
@@ -287,6 +354,8 @@ inline LiquaSpawned liquaSpawn(World& world, const LiquaVolumeDesc& d, bool nere
         if (liquaPresetFromName(d.presets[i], p)) look.presets[i] = uint8_t(p);
     }
     look.radiusMm = uint32_t(d.renderRadius * 1000.0 + 0.5);
+    look.resolution = d.renderResolution;
+    look.walls = d.renderWalls ? 1 : 0;
     world.add<LiquaLook>(s.volume, look);
     for (const auto& e : d.emitters) {
         Entity le = world.create();
@@ -321,13 +390,14 @@ inline LiquaRunStats liquaRun(const LiquaVolumeDesc& d, int ticks) {
     LiquaVolume vol;
     if (!liquaBuildVolume(d, vol)) return st;
     std::vector<BasicLiquaEmitter<Real>> emitters = d.emitters;
-    for (int t = 0; t < ticks; ++t)
+    for (int t = 0; t < ticks; ++t) {   // same order as stepVolumes: substeps, then the drains once per tick
         for (uint32_t s = 0; s < vol.substeps; ++s) {
             for (auto& e : emitters) st.emitted += vol.solver.emit(e);
             vol.solver.step();
             ++st.steps;
-            for (const auto& r : d.drains) st.drained += vol.solver.drainBox(r.lo, r.hi);
         }
+        for (const auto& r : d.drains) st.drained += vol.solver.drainBox(r.lo, r.hi);
+    }
     const auto& sv = vol.solver;
     st.particles = uint32_t(sv.size());
     st.minX = st.minZ = 1e30; st.maxX = st.maxZ = st.maxY = -1e30;

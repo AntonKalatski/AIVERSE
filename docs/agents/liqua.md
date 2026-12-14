@@ -192,3 +192,35 @@ Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
 - Evidence: liqua ctests 9/9, compute_gpu_vulkan / compute_gpu_gles (lavapipe / llvmpipe) passed; headless Chromium
   (lavapipe Vulkan ANGLE, 960x600) 5.1 FPS in game vs 1.8 before (7.5 baseline demo).
 - Not yet: half-resolution liquid targets for low-end GPUs, GPU step on the web (no compute device in WebGL2).
+
+### F9 (2026-12-14) Terrain boundary, glass walls, half resolution, batched GPU substeps
+
+- Terrain: volume key `"terrain": true`; `LiquaVolumeDesc::sdf` (not JSON) + `liquaHeightSdf(params, height)`
+  (LiquaData.h): height(x, z) sampled every h/2 over the container (coarser past 1M samples), value
+  (y - ground) / sqrt(1 + |grad|^2), empty when the ground stays below the box. `liquaBuildVolume` sets the SDF
+  before fills and drains fill particles closer than particleRadius to it. GameCore::setupLiquids fills it from
+  `groundHeight` (heightfield corners or planet surface; deterministic). Uses the existing SDF path, so the GPU twin
+  and saves already cover it.
+- Look: `LiquaLook` v2 adds `resolution` (0 auto, 1 full, 2 half) and `walls`; migration from v1
+  (`ioLiquaLookV1`). Map keys `render.resolution` (auto | full | half) and `render.walls`.
+- Renderer: `LiquaRenderer::setResolutionScale(1..4)`: own targets at 1/scale, `ref.y` = divisor; smoothing radius
+  in target pixels, composite fetches at fragCoord/scale with neighbour steps scaled, refraction still at full
+  resolution. GLSL and MSL edited together (Metal not run here). Auto = half on __EMSCRIPTEN__, Android, iOS.
+- Walls: `GameLiquidsView::drawWalls` draws a unit box mesh per slab: glass (kDrawTransparent, alpha 0.16) floor and
+  four walls outside the container, opaque dark frame on the top rim and vertical edges. Empty containers are drawn.
+- Batching: drains now act once per tick after the substeps (stepVolumes and liquaRun), so a tick is one batch.
+  `LiquaSubstep` hook takes (volume, solver, count, before); `LiquaGpuStepper::substeps` runs the batch in one GPU
+  frame: full upload once, `before(k)` (emitters) appends particles whose state/lam rows go up with
+  `updateStorageBufferChecked` between dispatches, one readback. Reserve headroom per volume (64, grows after an
+  overflow; overflow = refusal with `retry()`), stepVolumes drops appended particles and restores emitters on any
+  refusal, then steps on the CPU. Volumes with bodies keep count 1 (per-substep impulses).
+- Evidence: compute_gpu_vulkan (lavapipe) and compute_gpu_gles (llvmpipe): new batched case 12 ticks x 4 substeps,
+  11 GPU frames, 1 reserve retry, hash bit-identical; old cases unchanged. liqua ctests 9/9 (data test: slope SDF,
+  200 particles, 0 below ground after 60 ticks; render keys round trip; look v2 recorded). AiverseGame
+  demos/liqua-pools under Xvfb + lavapipe: map 1 glass walls (`docs/evidence/liqua-f9-walls-vulkan.png`, with
+  AIVERSE_COMPUTE=gpu; gdb hit `LiquaGpuStepper::substeps` from liqua.step), map 2 slope
+  (`liqua-f9-slope-vulkan.png`), half resolution (`liqua-f9-half-vulkan.png`).
+- Not done: GPU-resident render upload. The compute device is a dedicated device of the host, not the window's
+  render device, and gfx has no cross-device buffers; the CPU stays the authority (drains, NEREID, saves,
+  checksums), so the state is read back anyway and the render upload is 16 bytes per particle per frame. It needs the
+  sim to step on the render device (or shared buffers) first; left for later.

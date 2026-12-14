@@ -40,9 +40,12 @@ NEREID's; liquid that reaches a NEREID body joins it.
 | `materials` | up to 8; `preset` plus optional overrides `viscosity`, `viscosityCold`, `hotTemp`, `coldTemp`, `cohesion`, `coolRate`, `diffusion`, `solidTemp`, `yieldSpeed`, `solidifies` |
 | `fills` | boxes filled with liquid at rest spacing at start (`material`, `temperature`) |
 | `emitters` | nozzles: `position`, `velocity` (also the direction), `radius`, `material`, `temperature` |
-| `drains` | boxes that remove liquid |
+| `drains` | boxes that remove liquid; they act once per tick, after the tick's substeps |
 | `nereid` | hand liquid over to NEREID water bodies it reaches |
+| `terrain` | `true`: the game map's ground (heightfield) is the liquid's floor; fills stop at it. The game samples the ground over the container every h/2 into a distance field (`liquaHeightSdf`). The headless preview has no map and ignores it |
 | `render.radius` | particle radius for rendering, metres (default 0.6 * spacing * h) |
+| `render.resolution` | `auto` (default: half on the web and phones, full elsewhere), `full` or `half`: resolution of the surface passes; the finest one asked for by a visible volume wins |
+| `render.walls` | `true`: draw the container as glass (four walls and a floor) with a dark frame |
 
 Up to 32 volumes per map and 64 fills, emitters and drains per volume. Invalid data is rejected with a message
 that names the field.
@@ -54,7 +57,8 @@ into `GameScene::liquids`, the view renders the surface inside the main pass and
 geometry. Each material slot keeps the look of its preset (water, oil, honey, mud, lava); a slot without a preset
 is drawn by its properties (solidifies: lava, yield speed: mud, cohesive and very viscous: honey, viscous: oil,
 otherwise water). Between ticks particles move along their velocity, so liquid does not stutter at 20 ticks/s.
-Example project: `demos/liqua-pools` (water fountain, mud dam, lava flow).
+Example project: `demos/liqua-pools`: map 1 water fountain, mud dam and lava flow in glass containers, map 2
+water and mud running down a heightfield slope (`terrain: true`).
 
 ## Studio and agents (MCP)
 
@@ -99,7 +103,8 @@ Bodies: add `LiquaBodyLink` (sphere or box) to an entity with a `WorldTransform`
 - The surface renderer needs a GPU with float render targets (RGBA16F); spray and foam are not drawn yet.
 - In a game with a compute device (the standard client; `AIVERSE_COMPUTE=auto|cpu|gpu`) the solver steps run on
   the GPU twin when the compute policy finds it faster, with identical results in the deterministic mode; otherwise
-  on the CPU.
+  on the CPU. A tick's substeps run as one batch in one GPU frame (state uploaded once, emitted particles
+  appended in command order, state read back once); volumes with floating bodies step one substep per frame.
 - Up to about 100 000 particles per volume on the GPU path; the CPU path is meant for small vessels and tests:
   in a game it handles a few thousand particles per tick (about 1 ms per 1000 particles per step in the float mode,
   several times that in the deterministic mode).

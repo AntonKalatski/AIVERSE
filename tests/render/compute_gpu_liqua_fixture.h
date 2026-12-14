@@ -213,6 +213,44 @@ inline void runStepper(gfx::Device& d) {
     std::cout << "  liqua stepper: 48 live substeps, " << minN << ".." << maxN << " particles (emitted " << emitted
               << ", drained " << drained << "), state hash and body impulses bit-identical\n";
 }
+// Batched ticks (F9c): no bodies, 4 substeps per GPU frame with the jet emitting before every substep (particles
+// appended between dispatches), drains once per tick, a tiny starting reserve so the batch overflows, is refused
+// with retry(), restored and run on the CPU, and succeeds on the next tick. State must stay bit-identical.
+inline void runStepperBatched(gfx::Device& d) {
+    auto cpu = damBreak<Fixed>(3, 5), gpu = cpu;
+    LiquaGpuStepper stepper;
+    BasicLiquaEmitter<Fixed> jet;
+    jet.position = {Fixed::fromRatio(70, 100), Fixed::fromRatio(60, 100), Fixed::fromRatio(20, 100)};
+    jet.velocity = {-Fixed::fromInt(3), Fixed{}, Fixed{}};
+    jet.radius = Fixed::fromRatio(6, 100);
+    auto jet2 = jet;
+    const BasicVec3<Fixed> lo{Fixed{}, Fixed{}, Fixed{}}, hi{Fixed::fromRatio(10, 100), Fixed::fromRatio(10, 100), Fixed::fromRatio(40, 100)};
+    stepper.setInitialHeadroom(1);   // the first batch must overflow
+    constexpr uint32_t kSub = 4;
+    size_t emitted = 0, drained = 0, retries = 0;
+    for (int t = 0; t < 12; ++t) {
+        for (uint32_t k = 0; k < kSub; ++k) { emitted += cpu.emit(jet); cpu.step(); }
+        drained += cpu.drainBox(lo, hi);
+        const size_t n0 = gpu.size();
+        const auto saved = jet2;
+        if (!stepper.substeps(d, nullptr, 9, gpu, kSub, [&](uint32_t) { gpu.emit(jet2); })) {
+            if (!stepper.retry()) require(false, "LIQUA batched stepper refused tick " + std::to_string(t), d);
+            ++retries;   // as stepVolumes does: drop the appended particles, restore the emitter, step on the CPU
+            while (gpu.size() > n0) gpu.removeParticle(gpu.size() - 1);
+            jet2 = saved;
+            for (uint32_t k = 0; k < kSub; ++k) { gpu.emit(jet2); gpu.step(); }
+        }
+        gpu.drainBox(lo, hi);
+        if (cpu.hash() != gpu.hash())
+            require(false, "LIQUA batched stepper diverged at tick " + std::to_string(t) + " (" + std::to_string(cpu.size()) + " particles)", d);
+    }
+    if (!emitted || !drained || !retries || stepper.batches() < 8)
+        require(false, "LIQUA batched stepper: jet, drain, overflow retry or batches missing", d);
+    std::cout << "  liqua batched: 12 ticks x " << kSub << " substeps, " << stepper.batches() << " GPU frames, "
+              << retries << " reserve retries, " << cpu.size() << " particles (emitted " << emitted << ", drained "
+              << drained << "), state hash bit-identical\n";
+    stepper.shutdown();
+}
 } // namespace liqua
 
 inline void runLiqua(gfx::Device& d) {
@@ -225,6 +263,7 @@ inline void runLiqua(gfx::Device& d) {
         gpu.shutdown(d);
     }
     liqua::runStepper(d);
+    liqua::runStepperBatched(d);
     {
         GpuLiquaSolver gpu;
         require(gpu.initialize(d, false), "compile LIQUA float kernels", d);

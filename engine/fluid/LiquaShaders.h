@@ -11,7 +11,8 @@ namespace aiverse::fluid::shaders {
 // cam:   1/P00, 1/P11, width, height
 // light: view-space direction to the light, ambient
 // pass:  smoothing direction x, y, scene colour bound, refraction (pixels)
-// ref:   depth reference (m): the targets store view depth minus it, so half floats keep millimetres far away
+// ref:   x depth reference (m): the targets store view depth minus it, so half floats keep millimetres far away;
+//        y resolution divisor of the own targets (1 full, 2 half; 0 reads as 1)
 // mats:  per material two rows: (colour rgb, opacity), (emission, hot C, cold C, absorption per m)
 #define AIVERSE_LIQUA_GLSL_UNIFORMS \
     "layout(std140) uniform U0 {mat4 view;mat4 proj;vec4 cfg;vec4 cam;vec4 light;vec4 pass;vec4 ref;vec4 mats[16];};\n"
@@ -89,7 +90,7 @@ void main(){
     ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(tex0,0);
     vec4 c=texelFetch(tex0,p,0);
     if(c.a==0.0){frag=c;return;}
-    float d=c.r,px=cfg.x/((d+ref.x)*cam.x)*cam.z*0.5;
+    float d=c.r,px=cfg.x/((d+ref.x)*cam.x)*cam.z*0.5/max(ref.y,1.0);
     int radius=int(clamp(px*1.5,1.0,12.0));float sigma=max(float(radius)*0.5,0.5);
     ivec2 dir=ivec2(pass.xy);float sum=d,wsum=1.0,seed=c.a;
     for(int i=1;i<=12;++i){
@@ -117,8 +118,9 @@ layout(location=0) out vec4 frag;
 vec3 viewAt(vec2 s,float d){d+=ref.x;return vec3(s.x*cam.x*d,s.y*cam.y*d,-d);}
 vec3 blackbody(float t){return vec3(1.0,clamp(t*1.4-0.35,0.0,1.0)*0.85,clamp(t*2.0-1.4,0.0,1.0)*0.6);}
 void main(){
-    vec2 dx=dFdx(ndc),dy=dFdy(ndc);
-    ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(tex0,0);
+    float sc=max(ref.y,1.0);
+    vec2 dx=dFdx(ndc)*sc,dy=dFdy(ndc)*sc;
+    ivec2 p=min(ivec2(gl_FragCoord.xy/sc),textureSize(tex0,0)-1),size=textureSize(tex0,0),fp=ivec2(gl_FragCoord.xy);
     vec4 c=texelFetch(tex0,p,0);
     if(c.a==0.0)discard;
     vec3 p0=viewAt(ndc,c.r);
@@ -140,7 +142,7 @@ void main(){
     float cover=1.0-exp(-th*heat.w*0.5);
     vec3 behind=tint*(light.w+0.4*diff);float alpha=max(look.a,cover);
     if(pass.z>0.5){
-        ivec2 o=clamp(p+ivec2(n.xy*pass.w*min(th*4.0,1.0)),ivec2(0),size-1);
+        ivec2 o=clamp(fp+ivec2(n.xy*pass.w*min(th*4.0,1.0)),ivec2(0),textureSize(tex2,0)-1);
         behind=texelFetch(tex2,o,0).rgb*trans;alpha=1.0;
     }
     float hot=heat.y>heat.z?clamp((c.g-heat.z)/(heat.y-heat.z),0.0,1.0):0.0;
@@ -184,7 +186,7 @@ vertex ScreenOut vs_screen(ScreenIn in [[stage_in]]){ScreenOut o;o.ndc=in.pos;o.
 fragment float4 fs_smooth(ScreenOut in [[stage_in]],constant U0& u [[buffer(1)]],texture2d<float> tex0 [[texture(0)]]){
     int2 size=int2(tex0.get_width(),tex0.get_height()),p=int2(in.position.xy);
     float4 c=tex0.read(uint2(p));if(c.a==0.0)return c;
-    float d=c.r,px=u.cfg.x/((d+u.ref.x)*u.cam.x)*u.cam.z*0.5;
+    float d=c.r,px=u.cfg.x/((d+u.ref.x)*u.cam.x)*u.cam.z*0.5/max(u.ref.y,1.0);
     int radius=int(clamp(px*1.5,1.0,12.0));float sigma=max(float(radius)*0.5,0.5);
     int2 dir=int2(u.pass.xy);float sum=d,wsum=1.0,seed=c.a;
     for(int i=1;i<=12;++i){
@@ -202,8 +204,9 @@ static float3 viewAt(constant U0& u,float2 s,float d){d+=u.ref.x;return float3(s
 static float3 blackbody(float t){return float3(1.0,clamp(t*1.4-0.35,0.0,1.0)*0.85,clamp(t*2.0-1.4,0.0,1.0)*0.6);}
 fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer(1)]],texture2d<float> tex0 [[texture(0)]],
                              texture2d<float> tex1 [[texture(1)]],texture2d<float> tex2 [[texture(2)]]){
-    float2 ndc=in.ndc,dx=dfdx(ndc),dy=dfdy(ndc);
-    int2 size=int2(tex0.get_width(),tex0.get_height()),p=int2(in.position.xy);
+    float sc=max(u.ref.y,1.0);
+    float2 ndc=in.ndc,dx=dfdx(ndc)*sc,dy=dfdy(ndc)*sc;
+    int2 size=int2(tex0.get_width(),tex0.get_height()),p=min(int2(in.position.xy/sc),size-1),fp=int2(in.position.xy);
     float4 c=tex0.read(uint2(p));if(c.a==0.0)discard_fragment();
     float3 p0=viewAt(u,ndc,c.r);
     float4 r=tex0.read(uint2(min(p+int2(1,0),size-1))),l=tex0.read(uint2(max(p-int2(1,0),int2(0))));
@@ -224,7 +227,7 @@ fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer
     float cover=1.0-exp(-th*heat.w*0.5);
     float3 behind=tint*(u.light.w+0.4*diff);float alpha=max(look.a,cover);
     if(u.pass.z>0.5){
-        int2 o=clamp(p+int2(n.xy*u.pass.w*min(th*4.0,1.0)),int2(0),size-1);
+        int2 o=clamp(fp+int2(n.xy*u.pass.w*min(th*4.0,1.0)),int2(0),int2(tex2.get_width(),tex2.get_height())-1);
         behind=tex2.read(uint2(o)).rgb*trans;alpha=1.0;
     }
     float hot=heat.y>heat.z?clamp((c.g-heat.z)/(heat.y-heat.z),0.0,1.0):0.0;

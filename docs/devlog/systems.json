@@ -3033,6 +3033,17 @@
           "displaySystem": "liqua"
         },
         {
+          "id": "liqua-ground-walls-batching",
+          "status": "done",
+          "target": "4.2.0",
+          "title": "LIQUA: ландшафт, стенки, половинное разрешение, пакетный GPU-шаг",
+          "titleEn": "LIQUA: terrain, walls, half resolution, batched GPU step",
+          "text": "Жидкость течёт по рельефу карты (склоны и впадины ландшафта как граница), контейнеры рисуются стеклянными стенками, поверхность на слабых GPU, в вебе и на телефонах рисуется в половинном разрешении, а все подшаги тика на GPU идут одним кадром: состояние загружается и читается один раз.",
+          "textEn": "Liquid flows over the map's relief (terrain slopes and hollows as a boundary), containers are drawn as glass walls, the surface renders at half resolution on weak GPUs, the web and phones, and all substeps of a tick run on the GPU in one frame: the state goes up and comes back once.",
+          "displaySystem": "liqua",
+          "date": "2026-12-14"
+        },
+        {
           "id": "liqua-heatpass-unused-pi",
           "status": "done",
           "date": "2026-12-13",

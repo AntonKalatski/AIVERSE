@@ -68,6 +68,10 @@ public:
     void setRadius(float metres) { radius_ = metres > 0 ? metres : radius_; }
     float radius() const { return radius_; }
     void setRefraction(float pixels) { refraction_ = pixels; }
+    // Resolution divisor of the offscreen surface passes: 1 full (default), 2 half (a quarter of the pixels for
+    // splats, smoothing and thickness; for weak GPUs, phones and the web). The composite stays at full resolution.
+    void setResolutionScale(int divisor) { scale_ = divisor < 1 ? 1 : divisor > 4 ? 4 : divisor; }
+    int resolutionScale() const { return scale_; }
 
     // Once per frame after beginFrame, outside passes.
     bool upload(std::span<const LiquaRenderParticle> particles);
@@ -105,7 +109,7 @@ private:
     std::array<int, 3> particleRows_{};
     int slot_ = 0;
     gfx::TextureHandle surface_[2], thickness_, depth_, dummy_;
-    int width_ = 0, height_ = 0;
+    int width_ = 0, height_ = 0, scale_ = 1;
     size_t count_ = 0, uploadBytes_ = 0;
     float radius_ = 0.03f, refraction_ = 18.f;
     bool prepared_ = false;
