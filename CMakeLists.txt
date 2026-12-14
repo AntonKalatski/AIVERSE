@@ -2458,10 +2458,12 @@ if(AIVERSE_VULKAN)
         set_tests_properties(rt_terrain_vulkan PROPERTIES SKIP_RETURN_CODE 77 LABELS "Render;RT;Prisma")
         set_tests_properties(rt_reflections_params rt_reflections_vulkan rt_reflection_chain_vulkan rt_denoise_vulkan rt_hit_lighting_vulkan rt_shading_complete_vulkan rt_quality_governor PROPERTIES LABELS "Render;RT;Prisma")
         # On lavapipe these frames take minutes of CPU each; run in parallel they starved each other until a frame
-        # fence passed its 120 s bound (rt_denoise / rt_hit_lighting aborted in main CI). One at a time, longer bound.
+        # fence passed its 120 s bound (rt_denoise / rt_hit_lighting aborted in main CI). Even with only the RT tests
+        # serialised, the rest of the -j4 suite starved rt_reflections_vulkan past 300 s, so they run alone
+        # (RUN_SERIAL) with a 900 s fence bound.
         set_tests_properties(rt_gbuffer_vulkan rt_reflections_vulkan rt_reflection_chain_vulkan rt_denoise_vulkan
             rt_hit_lighting_vulkan rt_shading_complete_vulkan rt_dynamic_geometry_vulkan rt_terrain_vulkan
-            PROPERTIES RESOURCE_LOCK lavapipe_rt ENVIRONMENT "AIVERSE_VK_GPU_WAIT_SECONDS=300")
+            PROPERTIES RUN_SERIAL TRUE ENVIRONMENT "AIVERSE_VK_GPU_WAIT_SECONDS=900" TIMEOUT 3600)
         add_executable(aiverse_lighting_vulkan_compute_shader tests/render/lighting_vulkan_compute_shader.cpp)
         target_link_libraries(aiverse_lighting_vulkan_compute_shader PRIVATE aiverse_gfx_vulkan)
         add_test(NAME lighting_vulkan_compute_shader COMMAND aiverse_lighting_vulkan_compute_shader)
