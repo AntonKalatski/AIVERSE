@@ -1,0 +1,11 @@
+{
+  "sha": "5bab27f4a034032a00fd7995f1d605d8f05a6018",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/fog-of-war-memory-full-5bab27f4.log.txt",
+  "sha256": "e6d28aa2d0d82ee146d6f9279612b6595760011a83f00ddc0408fa1d2b18f95b"
+}

@@ -437,6 +437,12 @@ struct FogRules {
     bool lineOfSight = false;
     Real rockHeight = Real::fromInt(2);     // undug diggable rock as a blocker (0 = transparent)
     int ellipse = 1;                          // sight discs squashed along z: dx^2 + (ellipse dz)^2 <= r^2 (isometric fog: 2)
+    // Memory of the fog (FogMemory.cpp): each player keeps the last state it saw of other players' objects and
+    // sees it (not the live state) wherever the ground is explored but out of sight, until it looks again.
+    // Optional (off by default): "memory": "structures" | "all" (units too) | "units" | "none"; true = structures.
+    // Orders may target a remembered object (an attack on a ghost walks to where it was last seen).
+    enum : uint8_t { kMemoryStructures = 1, kMemoryUnits = 2 };
+    uint8_t memory = 0;
 };
 
 struct HeightRules {

@@ -527,6 +527,23 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
         return !m || !m->moving;
     case OrderType::Attack:
         if (!combat) return true;
+        if (o.remembered) {   // fog memory (FogMemory.cpp): head for where the target was last seen
+            const uint8_t owner = w.get<Owner>(e).player;
+            if (targetInSight(sim, owner, o.target)) o.remembered = false;   // in sight again: a normal attack
+            else {
+                const FogMemoryRecord* r = rememberedObject(sim, owner, o.target);
+                if (!r) { combat->target = kNullEntity; return true; }   // the player saw it is gone: order over
+                combat->target = kNullEntity;
+                if (!m || (u.flags & kUnitHold)) return true;
+                const Real near = maxWeaponRange(t) + Real::fromInt(1);
+                if (o.point != r->pos || o.state == 0) { o.point = r->pos; o.state = 1; moveTo(sim, e, o.point, near); return false; }
+                if (!m->moving) {   // arrived and still not seen (cloaked, sight blocked): give up instead of waiting forever
+                    if (dist2D(w.get<Transform>(e).pos, o.point) <= near + Real::fromInt(1)) return true;
+                    moveTo(sim, e, o.point, near);
+                }
+                return false;
+            }
+        }
         combat->target = o.target;
         combat->autoTarget = false;
         if (!chase(o.target)) { combat->target = kNullEntity; return true; }

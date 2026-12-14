@@ -1,0 +1,60 @@
+{
+  "id": "2026-12-14-fog-of-war-memory",
+  "date": "2026-12-14",
+  "system": "gameplay",
+  "title": "Туман войны: память, шесть стилей и 3D-туман",
+  "summary": "Память в духе StarCraft: призраки увиденных зданий, по ним можно приказать атаку. Шесть стилей, гладкая кромка и два объёмных 3D-тумана: облачный вал и тёмная пелена по рельефу. Всё опционально.",
+  "body": [
+    "Память (rules fogOfWar.memory: none, structures, all, units; по умолчанию выключена). Каждый игрок хранит последнее, что видел у чужих объектов: тип, положение, здоровье, стройку. Вне видимости на разведанной земле они рисуются серыми призраками. Атака или правый клик по призраку ведёт юнитов туда, где его видели; когда цель снова в поле зрения, приказ становится настоящей атакой, а если на месте пусто, приказ снимается. Сохранения и контрольные суммы меняются только у игр с включённой памятью.",
+    "Стили (fogOfWar.preset): classic, memory (серая холодная память), clouds (облака над неизвестным), paper (пергамент с чернильной кромкой), tactical (сетка и голограмма) и pixel (клетки с дизерингом). Любой ключ стиля можно переопределить. Кромка видимости теперь гладкая во всех стилях, кроме pixel: поле видимости читается кубической выборкой, а слабые видеокарты больше не переключают туман в клетки.",
+    "3D-туман (fogOfWar.volume, по умолчанию выключен) рисуется объёмным туманом PRISMA по тому же полю видимости. Облачный вал: облака высотой около 6 клеток, стена на краю видимости, светлые верхушки и тёмное основание. Тёмная пелена (style: shroud): низкий тёмный слой, неизвестное почти чёрное, память затемнена, по краю видимости ползёт дымка. На картах с рельефом оба вида отсчитываются от земли в каждой точке. В Studio это раздел 3D-туман, в MCP операции fog_preset, fog_memory и fog_volume."
+  ],
+  "status": "done",
+  "verified": "Linux: полный aiverse_tests (279884 проверки, 0 ошибок), тесты памяти, видимости, сохранений, объёмного тумана (маска поля, рельеф) и проверка числового режима. Все кадры сняты в настоящей игре на Vulkan (lavapipe) с демо demos/fog-memory. Metal на Mac здесь не проверялся.",
+  "limits": "3D-туман рисуется только в HDR-кадре (PRISMA Medium с hdr on или High); на слабых видеокартах и при автоснижении качества остаётся плоский туман. Тени облаков на землю нет. На планетах 3D-тумана нет.",
+  "branch": "claude/project-thread-6nzpeh",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-fog-of-war-memory/presets.png",
+      "caption": "Шесть стилей тумана в игре: classic, memory, clouds, paper, tactical, pixel. Призраки казармы, башни и главного здания форта.",
+      "captionEn": "The six fog styles in the game: classic, memory, clouds, paper, tactical, pixel, with ghosts of the fort's barracks, tower and hall."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-fog-of-war-memory/memory-orders.png",
+      "caption": "Память: башня упала вне видимости, игрок видит её призрак; бойцы идут атаковать призраки, казарма снова видна и атакована.",
+      "captionEn": "Memory: the tower fell out of sight and the player still sees its ghost; grunts are sent at the ghosts, the barracks comes back into sight and is attacked."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d.png",
+      "caption": "3D-туман, облачный вал: игровая камера, наклон, стена облаков на краю видимости.",
+      "captionEn": "3D fog, cloud bank: game camera, tilted camera, a wall of cloud at the edge of sight."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d-shroud.png",
+      "caption": "3D-туман, тёмная пелена: низкий тёмный слой, память затемнена, юниты открывают пелену на ходу.",
+      "captionEn": "3D fog, dark shroud: a low dark layer, darker memory, units open it as they walk."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d-hills.png",
+      "caption": "Пелена и облака на карте с холмами повторяют рельеф.",
+      "captionEn": "The shroud and the cloud bank follow the relief on a hills map."
+    }
+  ],
+  "links": [
+    {
+      "title": "Туман войны",
+      "href": "docs/fog-of-war.md"
+    }
+  ],
+  "author": "gameplay",
+  "titleEn": "Fog of war: memory, six styles and 3D fog",
+  "summaryEn": "StarCraft-style memory: ghosts of buildings seen before, with attack orders on them. Six styles, a smooth edge and two volumetric 3D fogs: a cloud bank and a dark shroud that hugs the relief. All optional.",
+  "bodyEn": [
+    "Memory (rules fogOfWar.memory: none, structures, all, units; off by default). Each player keeps the last state it saw of others' objects: type, position, health, construction. Out of sight on explored ground they are drawn as grey ghosts. Attack or right click on a ghost sends units to where it was seen; once the target is in sight again the order becomes a real attack, and if the spot is empty the order ends. Saves and checksums change only for games with memory on.",
+    "Styles (fogOfWar.preset): classic, memory (grey cold memory), clouds, paper (parchment with an ink rim), tactical (grid and hologram) and pixel (dithered cells). Any key overrides the style. The sight edge is smooth in every style but pixel: the field is read with a cubic lookup and weak GPUs no longer switch fog to cells.",
+    "3D fog (fogOfWar.volume, off by default) is PRISMA volumetric fog shaped by the same field. Cloud bank: clouds about 6 cells tall, a wall at the edge of sight, bright tops and dark bases. Dark shroud (style: shroud): a low dark layer, the unknown near black, memory darkened, smoke drifting on the sight edge. On relief maps both are measured from the ground at every point. Studio has a 3D fog section, MCP fog_preset, fog_memory and fog_volume."
+  ],
+  "verifiedEn": "Linux: full aiverse_tests (279884 checks, 0 failed), memory, vision, save and volumetric fog tests (field mask, relief) and the numeric mode check. All frames are from the real game on Vulkan (lavapipe) with demos/fog-memory. Metal on a Mac was not run here.",
+  "limitsEn": "3D fog draws only on HDR frames (PRISMA Medium with hdr on, or High); weak GPUs and automatic quality drops keep the flat fog. Clouds cast no shadow on the ground. Planets get no 3D fog."
+}

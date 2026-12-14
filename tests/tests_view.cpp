@@ -950,6 +950,20 @@ TEST(fog_of_war_modes_and_look) {
     CHECK(L.color[0] == 1.0f && L.color[1] == 0.0f && L.style == game::FogLook::Grid && L.softness == 1 && L.gridEverywhere);
     CHECK(std::fabs(L.explored - 0.2f) < 1e-6f && std::fabs(L.gridAlpha - 0.3f) < 1e-6f);
     CHECK(!game::parseFogLook(Json::parse(R"({"mode": "none"})"), Json()).show);
+    // 3D fog layer: optional, off by default; true = defaults, an object enables unless enabled:false
+    CHECK(!L.volume.enabled && !game::parseFogLook(Json::parse(R"({"preset": "clouds"})"), Json()).volume.enabled);
+    CHECK(game::parseFogLook(Json::parse(R"({"volume": true})"), Json()).volume.enabled);
+    game::FogLook V = game::parseFogLook(Json::parse(R"({"preset": "tactical", "volume": {"height": 5, "density": 2, "explored": 0, "color": [255, 0, 0], "wind": [1, -1]}})"),
+                                         Json::parse(R"({"volume": {"enabled": false}})"));
+    CHECK(!V.volume.enabled);   // game.json can turn the layer off per build
+    V = game::parseFogLook(Json::parse(R"({"preset": "tactical", "volume": {"height": 5, "density": 2, "explored": 0, "color": [255, 0, 0], "wind": [1, -1], "coverage": 7}})"), Json());
+    CHECK(V.volume.enabled && V.volume.height == 5 && V.volume.density == 2 && V.volume.explored == 0 && V.volume.color[0] == 1.0f);
+    CHECK(V.volume.wind[1] == -1 && V.volume.coverage == 1 && V.preset == "tactical");
+    CHECK(V.volume.style == game::FogLook::Volume::Clouds);
+    // shroud style: its own defaults, explicit keys still override
+    V = game::parseFogLook(Json::parse(R"({"volume": {"style": "shroud", "edge": 2}})"), Json());
+    CHECK(V.volume.enabled && V.volume.style == game::FogLook::Volume::Shroud && V.volume.edge == 2);
+    CHECK(V.volume.selfShadow == 0 && V.volume.height < 3 && V.volume.color[0] < 0.1f);
 }
 
 TEST(fog_line_of_sight_3d_blockers) {
@@ -993,6 +1007,98 @@ TEST(fog_line_of_sight_3d_blockers) {
     castAbility(*smoke, findType(*smoke, "smoker", 1), 0, kNullEntity, P(11.5, 4.5));
     run(*smoke, 1);
     CHECK(!vis(*smoke, 16) && vis(*smoke, 8));
+}
+
+// Fog memory (rules fogOfWar.memory, engine/game/FogMemory.cpp): a player keeps what it last saw of other players'
+// structures; the record outlives the object until the player sees that ground again; an attack on a remembered
+// object walks to the record and ends when the player sees it is gone, or turns into a real attack; saves keep it.
+namespace {
+const char* kFogMemoryRules = R"({
+  "fogOfWar": {"memory": "structures"},
+  "victory": {"mode": "survive", "seconds": 900},
+  "types": {
+    "scout": {"move": {"speed": 4}, "sight": 6},
+    "grunt": {"move": {"speed": 3}, "sight": 3, "health": {"max": 100}, "weapons": [{"range": 1, "damage": 40, "cooldown": 1}]},
+    "hall": {"structure": {"footprint": [2, 2]}, "health": {"max": 400}, "sight": 1}
+  }})";
+std::unique_ptr<Simulation> fogMemorySim(const char* rules = kFogMemoryRules) {
+    return makeSimJson(rules, flatMap(48, 12, R"(,"entities":[{"type":"scout","owner":1,"pos":[4.5,5.5]},{"type":"grunt","owner":1,"pos":[3.5,6.5]},)"
+                                               R"({"type":"hall","owner":2,"pos":[20,4]},{"type":"hall","owner":2,"pos":[34,4]}])"));
+}
+void moveTo(Simulation& s, Entity e, double x, double z) {
+    Command c; c.player = s.world().get<Owner>(e).player; c.type = game::kCmdMove; c.units = {e}; c.point = P(x, z); s.submit(c);
+}
+std::vector<Entity> halls(Simulation& s) {
+    std::vector<Entity> out;
+    s.world().each<game::Unit, Owner>([&](Entity e, game::Unit& u, Owner& o) { if (o.player == 2 && mod(s).rules().types[u.type].id == "hall") out.push_back(e); });
+    std::sort(out.begin(), out.end(), [&](Entity a, Entity b) { return s.world().get<Transform>(a).pos.x < s.world().get<Transform>(b).pos.x; });
+    return out;
+}
+} // namespace
+
+TEST(fog_memory_records_and_orders) {
+    auto s = fogMemorySim();
+    auto& gm = mod(*s);
+    const Entity scout = findType(*s, "scout", 1), grunt = findType(*s, "grunt", 1);
+    const auto hs = halls(*s);
+    CHECK(hs.size() == 2);
+    run(*s, 0.5);
+    CHECK(!gm.rememberedObject(*s, 1, hs[0]) && !gm.rememberedObject(*s, 1, hs[1]));   // never seen
+    moveTo(*s, scout, 31.5, 5.5);   // passes both halls (sight 6)
+    run(*s, 9);
+    moveTo(*s, scout, 4.5, 9.5);    // back home: both halls out of sight
+    run(*s, 9);
+    const auto* r0 = gm.rememberedObject(*s, 1, hs[0]);
+    const auto* r1 = gm.rememberedObject(*s, 1, hs[1]);
+    CHECK(r0 && r1);
+    CHECK(!gm.targetInSight(*s, 1, hs[0]));
+    CHECK(!gm.rememberedObject(*s, 2, scout));   // structures only
+    if (!r0 || !r1) return;
+    const Vec3 hall0 = r0->pos;
+    // the first hall is destroyed out of sight: the record stays
+    s->world().get<game::Unit>(hs[0]).hp = Real{};
+    run(*s, 1);
+    CHECK(!s->world().alive(hs[0]));
+    CHECK(gm.rememberedObject(*s, 1, hs[0]) != nullptr);
+    // save / load keeps the records (save version 16)
+    {
+        const std::string bytes = s->serialize();
+        auto t = fogMemorySim();
+        CHECK(t->deserialize(bytes));
+        CHECK(mod(*t).state(*t).fogMemory.size() == gm.state(*s).fogMemory.size());
+        CHECK(mod(*t).rememberedObject(*t, 1, hs[0]) != nullptr);
+        CHECK(t->checksum() == s->checksum());
+    }
+    // attack the ghost of the destroyed hall: the grunt walks there, sees it is gone, the order ends
+    Command a; a.player = 1; a.type = game::kCmdAttack; a.units = {grunt}; a.target = hs[0]; a.point = hall0;
+    s->submit(a);
+    run(*s, 0.2);
+    auto* ord = s->world().tryGet<game::Orders>(grunt);
+    CHECK(ord && !ord->queue.empty() && ord->queue.front().remembered);
+    run(*s, 12);
+    CHECK(ord->queue.empty());
+    CHECK(!gm.rememberedObject(*s, 1, hs[0]));
+    CHECK(dist2DTest(s->world().get<Transform>(grunt).pos, hall0) < Real::fromInt(6));
+    // attack the ghost of the living hall: it becomes a real attack once in sight
+    const Real hp0 = s->world().get<game::Unit>(hs[1]).hp;
+    Command b; b.player = 1; b.type = game::kCmdSmart; b.units = {grunt}; b.target = hs[1]; b.point = P(34, 4);
+    s->submit(b);
+    run(*s, 12);
+    CHECK(s->world().alive(hs[1]) && s->world().get<game::Unit>(hs[1]).hp < hp0);
+    CHECK(ord->queue.empty() || !ord->queue.front().remembered);
+}
+
+TEST(fog_memory_off_by_default) {
+    std::string rules = kFogMemoryRules;
+    rules.replace(rules.find(R"("fogOfWar": {"memory": "structures"},)"), std::string(R"("fogOfWar": {"memory": "structures"},)").size(), "");
+    auto s = fogMemorySim(rules.c_str());
+    const Entity scout = findType(*s, "scout", 1);
+    moveTo(*s, scout, 27.5, 5.5);
+    run(*s, 8);
+    moveTo(*s, scout, 4.5, 9.5);
+    run(*s, 8);
+    CHECK(mod(*s).state(*s).fogMemory.empty());
+    for (Entity h : halls(*s)) CHECK(!mod(*s).rememberedObject(*s, 1, h));
 }
 
 // Vision (agent-vision): the cached / incremental passes give exactly the brute-force reference's cells (vision,

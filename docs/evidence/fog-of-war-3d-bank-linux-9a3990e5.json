@@ -1,0 +1,11 @@
+{
+  "sha": "9a3990e577723857a51b941ac2894f6dc92632e4",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_tests fog && \"$BUILD_ROOT\"/aiverse_tests visib && \"$BUILD_ROOT\"/aiverse_local_fog_tests && python3 tools/numeric/check_numeric_mode.py ."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/fog-of-war-3d-bank-linux-9a3990e5.log.txt",
+  "sha256": "7aedeac28a681d13322311799aa25a7efa9ed0b2fac88039bca2562d06c6d569"
+}

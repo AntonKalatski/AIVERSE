@@ -160,6 +160,11 @@ void GameCore::setVisionReference(bool on) { visionRef_ = on; }
 
 void GameCore::sysVision(Simulation& sim) {
     if (sim.tick() % 5 != 0) return;
+    visionPass(sim);
+    updateFogMemory(sim);   // FogMemory.cpp (rules fogOfWar.memory)
+}
+
+void GameCore::visionPass(Simulation& sim) {
     GameState& gs = state(sim);
     if (gs.fogMode == uint8_t(FogMode::None)) return;   // everything stays visible
     const size_t np = gs.vision.size();

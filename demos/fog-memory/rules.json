@@ -1,0 +1,122 @@
+{
+  "ai": {
+    "controller": "scripted"
+  },
+  "victory": {
+    "mode": "survive",
+    "seconds": 3600
+  },
+  "fogOfWar": {
+    "mode": "full",
+    "memory": "structures",
+    "preset": "memory"
+  },
+  "types": {
+    "scout": {
+      "name": "Scout",
+      "health": {
+        "max": 80
+      },
+      "move": {
+        "speed": 5
+      },
+      "sight": 9,
+      "view": {
+        "shape": "soldier"
+      }
+    },
+    "grunt": {
+      "name": "Grunt",
+      "health": {
+        "max": 160
+      },
+      "move": {
+        "speed": 3
+      },
+      "sight": 5,
+      "weapons": [
+        {
+          "range": 1,
+          "damage": 30,
+          "cooldown": 1
+        }
+      ],
+      "view": {
+        "shape": "soldier"
+      }
+    },
+    "hall": {
+      "structure": {
+        "footprint": [
+          3,
+          3
+        ]
+      },
+      "health": {
+        "max": 900
+      },
+      "sight": 6,
+      "view": {
+        "shape": "house"
+      },
+      "name": "Hall"
+    },
+    "barracks": {
+      "structure": {
+        "footprint": [
+          2,
+          2
+        ]
+      },
+      "health": {
+        "max": 500
+      },
+      "sight": 4,
+      "view": {
+        "shape": "workshop"
+      },
+      "name": "Barracks"
+    },
+    "tower": {
+      "structure": {
+        "footprint": [
+          2,
+          2
+        ]
+      },
+      "health": {
+        "max": 400
+      },
+      "sight": 7,
+      "view": {
+        "shape": "tower"
+      },
+      "name": "Tower"
+    },
+    "tree": {
+      "name": "Tree",
+      "structure": {
+        "footprint": [
+          1,
+          1
+        ]
+      },
+      "health": {
+        "max": 100
+      },
+      "selectable": false,
+      "view": {
+        "shape": "tree"
+      }
+    }
+  },
+  "nativeModules": [
+    {
+      "id": "fogtour",
+      "config": {
+        "player": 1,
+        "enemy": 2
+      }
+    }
+  ]
+}

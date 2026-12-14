@@ -86,6 +86,21 @@ struct EffectCtx {
     Real areaRadius{};                // radius of the area the payload runs in
 };
 
+// Fog memory (rules fogOfWar.memory, FogMemory.cpp): what one player last saw of another player's (or a neutral)
+// object. Shown and targetable in place of the live object while its ground is out of sight; dropped once the
+// player sees that ground again without the object there. Kept per player, sorted by (entity index, generation).
+struct FogMemoryRecord {
+    Entity entity;              // may be dead: the player does not know yet
+    uint16_t type = 0;
+    uint8_t owner = 0;
+    uint8_t flags = 0;          // kFogMemUnderConstruction
+    int32_t cell = -1;          // vision cell of pos
+    Vec3 pos{}, facing{};
+    Real hp{}, build{};         // Unit::hp, Construction::progress (1 when complete)
+    uint32_t tick = 0;          // simulation tick it was last seen
+};
+inline constexpr uint8_t kFogMemUnderConstruction = 1;
+
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)
     bool mechActive = false;                  // agent-mech: a mech component exists (stance given in any game); derived
@@ -100,6 +115,7 @@ struct GameState {
     uint8_t fogMode = 0;                            // FogMode of this match (rules, map override)
     std::vector<int64_t> visionBase, visionOcc;     // line of sight: ground / occluder heights (1/64 units, derived)
     uint64_t visionToken = 0;                       // vision cache that last updated this state (Vision.cpp; not saved / hashed)
+    std::vector<std::vector<FogMemoryRecord>> fogMemory;   // per player (rules fogOfWar.memory; save version 16)
     // regions
     int regionCount = 0;
     std::vector<uint8_t> regionOwner;

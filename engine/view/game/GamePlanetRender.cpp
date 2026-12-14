@@ -1,5 +1,6 @@
 // Planet renderer (see GamePlanetRender.h).
 #include "GamePlanetRender.h"
+#include "engine/view/FogStyle.h"
 #include "engine/core/HashPrimitives.h"
 #include "engine/world/PlanetSnowFineMeshSet.h"
 #include "engine/render/MacroSnowDepthCoating.h"
@@ -41,6 +42,7 @@ struct PU0 {
     float bakeST[4], bakeInfo[4];
     float detail[4], rock[4];   // detail look (PLANET_DETAIL): x cavity, y rock on slopes, zw slope range; rock rgb
     float wave[4], swell[4];
+    view::FogStyleGpu fogStyle;   // engine/view/FogStyle.h
 };
 struct SU0 { float inv[16]; float eye[4], star[4], starColor[4]; };
 struct AU0 { float model[16]; float body[4], shell[4], color[4], sun[4]; };
@@ -1277,6 +1279,7 @@ void PlanetRenderer::draw(Renderer3D& r, const render::SphereViewFrame& fr, doub
             u.fog[0] = fl.explored; u.fog[1] = fl.unexplored;
             u.fog[2] = float(3 * pb.faceSize); u.fog[3] = float(2 * pb.faceSize);
             put(u.fogColor, {fl.color[0], fl.color[1], fl.color[2]}, fl.style == FogLook::Cells || fl.style == FogLook::Grid ? 1.0f : 0.0f);
+            u.fogStyle = view::packFogStyle(fl, view::fogStyleClock(), false);
         }
         BakedLighting::Page page{white_,white_};
         if (r.bakedActive() && !b.caveCutEpoch && !b.editedSinceLoad) {

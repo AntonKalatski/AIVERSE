@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "id": "fog-of-war-memory",
+  "owner": "gameplay",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/editor/core/FogOps.cpp",
+    "apps/editor/core/FogOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/editor/windows/FogWindow.cpp",
+    "apps/studio-web/src/panels/ProjectToolPanels.tsx",
+    "demos/fog-memory/README.md",
+    "demos/fog-memory/game.json",
+    "demos/fog-memory/maps/hills.json",
+    "demos/fog-memory/maps/valley.json",
+    "demos/fog-memory/native/CMakeLists.txt",
+    "demos/fog-memory/native/FogTour.cpp",
+    "demos/fog-memory/rules.json",
+    "docs/agent-handoffs/fog-of-war-memory-initial.md",
+    "docs/devlog/media/2026-12-14-fog-of-war-memory/edge-smooth.png",
+    "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d-hills.png",
+    "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d-shroud.png",
+    "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d.png",
+    "docs/devlog/media/2026-12-14-fog-of-war-memory/memory-orders.png",
+    "docs/devlog/media/2026-12-14-fog-of-war-memory/presets.png",
+    "docs/devlog/systems.json",
+    "docs/features/fog-of-war-memory.json",
+    "docs/fog-of-war.md",
+    "docs/game-format.md",
+    "docs/local-volumetric-fog.md",
+    "engine/game/Components.h",
+    "engine/game/FogMemory.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameCore.h",
+    "engine/game/GameData.cpp",
+    "engine/game/GameData.h",
+    "engine/game/GameState.h",
+    "engine/game/Planets.cpp",
+    "engine/game/Save.cpp",
+    "engine/game/Units.cpp",
+    "engine/game/Vision.cpp",
+    "engine/render/LocalFog.cpp",
+    "engine/render/LocalFog.h",
+    "engine/render/LocalFogShaders.h",
+    "engine/render/Prisma.cpp",
+    "engine/render/Prisma.h",
+    "engine/sim/Simulation.cpp",
+    "engine/view/FogStyle.h",
+    "engine/view/VisibilityField.cpp",
+    "engine/view/VisibilityField.h",
+    "engine/view/VisibilityVolume.h",
+    "engine/view/game/GamePlanetRender.cpp",
+    "engine/view/game/GamePlanetShaders.h",
+    "engine/view/game/GamePlanetView.cpp",
+    "engine/view/game/GameTerrainRender.cpp",
+    "engine/view/game/GameTerrainShaders.h",
+    "engine/view/game/GameView.cpp",
+    "engine/view/game/GameView.h",
+    "engine/view/game/GameViewDraw.cpp",
+    "skills/catalog.json",
+    "skills/gameplay/aiverse-fog-of-war/SKILL.md",
+    "tests/render/local_fog.cpp",
+    "tests/tests_view.cpp",
+    "tools/mcp/main.cpp",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Optional fog memory (rules fogOfWar.memory none|structures|all|units, off by default): per-player last-seen records in GameState::fogMemory updated after vision; Attack/Smart on a remembered object walks to the record, becomes a real attack in sight, ends when the spot is seen empty. Six look presets (classic, memory, clouds, paper, tactical, pixel) through one shared shader style for sheet, heightfield terrain and planets. Smooth styles read the per-cell field with a cubic B-spline lookup (aiverseFogSample); low tier keeps smooth fog (no forced hard cells). Optional 3D fog (fogOfWar.volume, off by default): one PRISMA LocalFog box over the map with FogVolume::fieldMask, density from the fog-of-war field (VisibilityVolume.h applyFogVolume); HDR frames only, flat look elsewhere. Second 3D style \"shroud\" (volume.style): low dark layer hugging the ground, darker memory, black unknown, drifting smoke on the sight edge. Relief: FogGroundHeights (R8 corner heights) makes both 3D styles follow heightfield terrain per point.",
+      "evidence": [
+        "engine/game/FogMemory.cpp",
+        "engine/view/FogStyle.h",
+        "docs/evidence/fog-of-war-memory-linux-26d6ad17.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Generic engine mechanism, no genre code: records are ECS-derived bookkeeping owned by the game sim; order flag on Order; view reads records. GPU-TWIN exempt (bookkeeping, comment in FogMemory.cpp and docs/fog-of-war.md). Numeric mode debt check ok.",
+      "evidence": [
+        "engine/game/FogMemory.cpp",
+        "docs/fog-of-war.md",
+        "docs/evidence/fog-of-war-memory-linux-26d6ad17.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "GameCore::rememberedObject/targetInSight, SceneObject::remembered/targetable, GameClient::pick(..,targets), VisibilityLook preset keys, applyFogPreset, packFogStyle.",
+      "evidence": [
+        "engine/game/GameCore.h",
+        "engine/view/VisibilityField.h",
+        "engine/view/FogStyle.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "New skill aiverse-fog-of-war (rules, presets, memory, MCP ops), registered in the catalog.",
+      "evidence": [
+        "skills/gameplay/aiverse-fog-of-war/SKILL.md",
+        "skills/catalog.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "fog_presets, fog_preset, fog_memory, fog_volume ops (compiled into aiversemcp).",
+      "evidence": [
+        "apps/editor/core/FogOps.cpp",
+        "tools/mcp/main.cpp"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "ImGui Fog window: memory segmented control, six preset buttons, cover/colours/rim/memory sliders; web Studio fog panel the same (tsc --noEmit clean). 3D fog section (on/off, height, density, over memory, size, coverage, softness, self shadow, colour) in both.",
+      "evidence": [
+        "apps/editor/windows/FogWindow.cpp",
+        "apps/studio-web/src/panels/ProjectToolPanels.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Fog settings are inspected and edited in the Studio Fog window / web fog panel (memory mode, preset, every look key); ghosts show in the game view, not selectable.",
+      "evidence": [
+        "apps/editor/windows/FogWindow.cpp",
+        "apps/studio-web/src/panels/ProjectToolPanels.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Save v16 stores records and Order::remembered only when memory is on (minimumSaveVersion), so old saves/replays unchanged; hash section only when on. save tests 597 checks 0 failed.",
+      "evidence": [
+        "engine/game/Save.cpp",
+        "engine/game/Planets.cpp",
+        "docs/evidence/fog-of-war-memory-linux-26d6ad17.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring graph: fog is rules data and a look preset.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Memory update runs on the vision cadence (every 5 ticks), sorted merge per player, O(objects log objects); off by default costs nothing.",
+      "evidence": [
+        "engine/game/FogMemory.cpp"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux: tests and real Vulkan (lavapipe) frames of all presets. GLSL ES sheet validated by glslangValidator. MSL not compiled here: Mac/Metal check pending after landing; phones and web not run.",
+      "evidence": [
+        "docs/devlog/media/2026-12-14-fog-of-war-memory/presets.png"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Sim side runs headless; tests fog_memory_records_and_orders and fog_memory_off_by_default.",
+      "evidence": [
+        "tests/tests_view.cpp",
+        "docs/evidence/fog-of-war-memory-linux-26d6ad17.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "demos/fog-memory: valley map with scripted tour (scout sees fort, tower falls out of sight, grunts attack ghosts).",
+      "evidence": [
+        "demos/fog-memory/README.md",
+        "demos/fog-memory/native/FogTour.cpp"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Linux: full aiverse_tests 279884 checks, 0 failed at 2838a2b0; focused fog_memory/vision/visib/save + numeric mode debt ok at 26d6ad17. 3D fog at 12a0535b: fog (141 checks), visib, vision, local_fog (mask uniforms, flag per volume), numeric mode: ok. Real Vulkan frames of the 3D layer (lavapipe, PRISMA High + HDR forced); adaptive quality drops it on slow frames as designed. 3D bank shape at 9a3990e5: fog, visib, local_fog, numeric mode ok; real Vulkan frames + camera pan video. Shroud style at 5bfd57da: fog (144 checks), visib, local_fog, numeric mode ok; real Vulkan frames + video.",
+      "evidence": [
+        "docs/evidence/fog-of-war-memory-linux-26d6ad17.json",
+        "docs/evidence/fog-of-war-memory-full-2838a2b0.json",
+        "docs/evidence/fog-of-war-3d-linux-12a0535b.json",
+        "docs/evidence/fog-of-war-3d-bank-linux-9a3990e5.json",
+        "docs/evidence/fog-of-war-3d-shroud-linux-5bfd57da.json",
+        "docs/evidence/fog-of-war-3d-relief-linux-35d0e85b.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/fog-of-war-memory-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/fog-of-war-memory-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/fog-of-war.md (design, presets, memory, orders), docs/game-format.md rules + look keys. docs/fog-of-war.md \"3D fog\", docs/local-volumetric-fog.md ground field mask.",
+      "evidence": [
+        "docs/fog-of-war.md",
+        "docs/game-format.md",
+        "docs/local-volumetric-fog.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Devlog entry and roadmap flip at landing after the v4.1.0 freeze; frames ready in docs/devlog/media/2026-12-14-fog-of-war-memory.",
+      "evidence": [
+        "docs/devlog/media/2026-12-14-fog-of-war-memory/presets.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-fog-of-war"
+    ],
+    "mcp_tools": [
+      "fog_presets",
+      "fog_preset",
+      "fog_memory",
+      "fog_volume"
+    ],
+    "studio_panels": [
+      "fog"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/fog-of-war-memory-linux-26d6ad17.json",
+    "docs/evidence/fog-of-war-memory-full-2838a2b0.json",
+    "docs/evidence/fog-of-war-3d-linux-12a0535b.json",
+    "docs/evidence/fog-of-war-3d-bank-linux-9a3990e5.json",
+    "docs/evidence/fog-of-war-3d-shroud-linux-5bfd57da.json",
+    "docs/evidence/fog-of-war-3d-relief-linux-35d0e85b.json"
+  ]
+}

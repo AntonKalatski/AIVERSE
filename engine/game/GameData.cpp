@@ -238,6 +238,15 @@ Rules loadRules(const Json& j) {
         r.fog.rockHeight = f.getFx("rockHeight", r.fog.rockHeight);
         r.fog.ellipse = int(f.getInt("ellipse", 1));
         if (r.fog.ellipse < 1 || r.fog.ellipse > 8) throw std::runtime_error("fogOfWar.ellipse: 1..8");
+        if (const Json& mem = f["memory"]; mem.type() == Json::Type::Bool) r.fog.memory = mem.boolean(true) ? FogRules::kMemoryStructures : 0;
+        else if (mem.isString()) {
+            const std::string k = mem.str();
+            if (k == "structures") r.fog.memory = FogRules::kMemoryStructures;
+            else if (k == "all") r.fog.memory = FogRules::kMemoryStructures | FogRules::kMemoryUnits;
+            else if (k == "units") r.fog.memory = FogRules::kMemoryUnits;
+            else if (k == "none" || k == "off") r.fog.memory = 0;
+            else throw std::runtime_error("fogOfWar.memory: unknown '" + k + "' (structures, all, units, none)");
+        } else if (!mem.isNull()) throw std::runtime_error("fogOfWar.memory: a string or a boolean");
     }
     if (const Json& h = j["heights"]; h.isObject()) {
         r.heights.blockVision = h.getBool("blockVision", true);

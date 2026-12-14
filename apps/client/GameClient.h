@@ -97,6 +97,7 @@ namespace aiverse::render { class Renderer3D; class Prisma; class PrismaVolumeSt
 namespace aiverse::render::texture_graph { class TextureGraphGpuOwner; class NativeGraphImageRead;
     struct GraphImageRoots; struct GraphImageReclaimResult; }
 namespace aiverse::world { class WorldScene; class PhysisNatureRuntime; }
+namespace aiverse::view { class FogGroundHeights; }
 namespace aiverse::terraweave { class HorizonFrameTimingBridge; }
 namespace aiverse::view { class ModelPreview; }
 namespace aiverse::game { class GameView; struct GameScene; struct SceneObject; class Portrait; class RegionSwipe;
@@ -442,7 +443,8 @@ private:
     static Vec3 simPoint(float3 g);   // planets: picked sim-space point -> command point (1/256 units)
     GameCore& mod() { return *static_cast<GameCore*>(&sim_->module()); }
     bool groundAt(float sx, float sy, float3& out) const;
-    Entity pick(float sx, float sy) const;
+    // targets: also remembered objects (fog memory ghosts), for order targets; never for selection
+    Entity pick(float sx, float sy, bool targets = false) const;
     void selectBox(float x0, float y0, float x1, float y1, bool add);
     void selectSameType(Entity e);
     void command(uint16_t type, float sx, float sy, bool queue);
@@ -673,6 +675,7 @@ private:
     // world's Horizon adaptive presentation quality is explicitly enabled.
     Indirect<terraweave::HorizonFrameTimingBridge> horizonFrameTiming_;
     int worldRadius_ = 2;
+    Indirect<view::FogGroundHeights> fogGround_;   // relief for the optional 3D fog layer (VisibilityVolume.h)
     Indirect<render::PrismaVolumeStack> prismaVolumes_; // camera-local PRISMA presentation profiles, nonauthoritative
     Indirect<render::Prisma> prisma_;             // post-processing: game.json / map "postfx" (engine/render/Prisma.h)
     std::unique_ptr<render::LumaHost> hybridAoHost_;

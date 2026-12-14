@@ -694,6 +694,14 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         const int c = S.cellAt(p);
         return c >= 0 && size_t(c) < playerVision->size() ? (*playerVision)[size_t(c)] : 0;
     };
+    const bool fogMemory = viewer != 0 && R.fog.memory && viewer < gs.fogMemory.size();   // FogMemory.cpp
+    auto placeRemembered = [&](SceneObject& so, const FogMemoryRecord& r) {
+        fillRemembered(so, r, R);
+        int body = S.bodyAt(r.pos);
+        so.body = int16_t(body);
+        so.pos = toF(r.pos - Surface::anchor(body));
+        so.facing = toF(r.facing);
+    };
     // Filter before the GameScene lease, not by blurred GPU fog or camera.
     // A malformed owner snapshot must not restore cosmetic trees in fog.
     if(!collectPlanetForestVisuals(w,S,out.planetForest,viewer?playerVision:nullptr)){
@@ -758,9 +766,18 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         if (viewer != 0 && o.player != viewer && !sim.allied(o.player, viewer)) {
             const uint8_t v = visibleAt(t.pos);
             so.visible = ut.structure && o.player == 0 ? v >= 1 : v == 2;
+            if (fogMemory && !m.targetInSight(sim, viewer, e))
+                if (const FogMemoryRecord* r = m.rememberedObject(sim, viewer, e)) placeRemembered(so, *r);
         }
         out.objects.push_back(so);
     });
+    if (fogMemory)   // remembered objects that no longer exist
+        for (const FogMemoryRecord& r : gs.fogMemory[viewer]) {
+            if (w.alive(r.entity)) continue;
+            SceneObject so;
+            placeRemembered(so, r);
+            out.objects.push_back(std::move(so));
+        }
     w.each<Projectile, Transform>([&](Entity e, Projectile& pr, Transform& t) {
         if (!Surface::onSphere(t.pos)) return;
         SceneObject so;

@@ -331,7 +331,11 @@ public:
     bool accepts(Simulation& sim, Entity carrier, Entity passenger) const;
     Entity nearestRetreatPoint(Simulation& sim, uint8_t owner, Vec3 from) const;
     bool detected(Simulation& sim, Entity e, uint8_t viewer) const;      // an allied detector reveals it
-    bool canSee(Simulation& sim, Entity e, uint8_t viewer) const override;        // not invisible to viewer (statuses + detectors)
+    bool canSee(Simulation& sim, Entity e, uint8_t viewer) const override;
+    // Fog memory (rules fogOfWar.memory, FogMemory.cpp): the player's record of `e`, null when it has none.
+    const FogMemoryRecord* rememberedObject(const Simulation& sim, uint8_t player, Entity e) const;
+    // `e` is alive, on ground the player sees now and not hidden from it (player 0: always).
+    bool targetInSight(Simulation& sim, uint8_t player, Entity e) const;        // not invisible to viewer (statuses + detectors)
     bool mechToggle(Simulation& sim, Entity caster, int ability);        // true: a toggle ability, handled
     void mechOnHit(Simulation& sim, Entity target, Entity source, Real dmg);       // veterancy: who hit last
     void mechOnSpawn(Simulation& sim, Entity e, Entity producer);        // rally waypoints
@@ -456,6 +460,8 @@ private:
     void sysCapture(Simulation& sim);
     void sysCreep(Simulation& sim);
     void sysVision(Simulation& sim);
+    void visionPass(Simulation& sim);
+    void updateFogMemory(Simulation& sim);   // FogMemory.cpp: after every vision pass
     void sysDungeon(Simulation& sim);     // Dungeon.cpp: jobs, needs, portals, territory, possession
     void setupDungeon(Simulation& sim, const Json& map);
     void applyDungeonCommand(Simulation& sim, const Command& cmd);

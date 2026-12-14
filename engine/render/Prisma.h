@@ -412,6 +412,11 @@ public:
     // a shared reference; the host keeps the vendor SDK alive until shutdown().
     void setExternalUpscaler(std::shared_ptr<PrismaExternalUpscaler> upscaler);
     PrismaExternalUpscaler* externalUpscaler() const { return externalUpscaler_.get(); }
+    const LocalFogSettings& localFogSettings() const { return fogSettings_; }
+    // Ground density field for volumes with FogVolume::fieldMask (fog of war in 3D). The host keeps the
+    // texture alive for the frames that use it; configure() clears it. Invalid mask = masked volumes unmasked.
+    void setLocalFogMask(FogFieldMask m) { fogMask_=m; }
+    const FogFieldMask& localFogMask() const { return fogMask_; }
     LocalFogScene& localFog() { return fogScene_; }
     const LocalFogScene& localFog() const { return fogScene_; }
     void setPhysicalSky(PhysicalSkySettings s) { skySettings_=sanitizePhysicalSky(s); }
@@ -826,6 +831,7 @@ private:
     LocalFog fog_;
     LocalFogSettings fogSettings_;
     LocalFogScene fogScene_;
+    FogFieldMask fogMask_;
     PhysicalSky sky_;
     PhysicalSkySettings skySettings_;
     double skyTime_=-1,skyEpoch_=-1;

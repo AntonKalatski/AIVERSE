@@ -7921,6 +7921,16 @@
           "titleEn": "Rules: a module block that is not an object is a loader error, not silently off",
           "text": "Блоки encounters, topDown, arsenal, careers и commerce, которые не объект и не null, теперь дают ошибку загрузки правил.",
           "textEn": "The parsers of the rules blocks encounters, topDown, arsenal, careers and commerce treated a value that is not an object as no block, so a block that rules_set stored as a JSON string switched the whole module off without an error. game::loadRules now throws \"<block>: expected an object\" for such a value; null still means no block. rules_set rolls back and reports the error, and match start fails with the same message."
+        },
+        {
+          "id": "fog-of-war-memory",
+          "status": "done",
+          "target": "4.2.0",
+          "title": "Туман войны с памятью, шестью стилями и 3D-туманом",
+          "titleEn": "Fog of war with memory, six looks and 3D fog",
+          "text": "По желанию проекта игрок помнит последнее, что видел: здания и объекты остаются призраками на разведанной земле, а атака по призраку ведёт юнитов туда, где его видели, и переходит на настоящую цель, когда она снова видна. Шесть пресетов вида (классика, серая память, облака, бумажная карта, тактический экран, пиксели) с настройкой каждого параметра в Studio и через MCP.",
+          "textEn": "Optionally a player remembers the last state it saw: buildings and objects stay as ghosts on explored ground, and an attack on a ghost sends units to where it was seen and turns into a real attack once the target is in sight again. Six looks (classic, grey memory, clouds, paper map, tactical, pixel cells), every value adjustable in Studio and over MCP.",
+          "date": "2026-12-14"
         }
       ],
       "group": "simulation"

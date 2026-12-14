@@ -1,5 +1,6 @@
 // Chunked terrain renderer (see GameTerrainRender.h).
 #include "GameTerrainRender.h"
+#include "engine/view/FogStyle.h"
 #include "engine/view/Frustum.h"
 #include "engine/view/GridGeometry.h"
 #include "../../data/JsonCompose.h"
@@ -52,7 +53,8 @@ struct Hasher {
     void add(uint64_t v) { for (int i = 0; i < 8; ++i) { h ^= (v >> (i * 8)) & 0xff; h *= 1099511628211ull; } }
 };
 
-struct TU0 { float lod[4], mode[4], scale[4], cliff[4], fog[4], tint[4][4], cliffTint[4], fogColor[4], fogGrid[4], detail[4], rock[4], blend[4], pbr[4]; };
+struct TU0 { float lod[4], mode[4], scale[4], cliff[4], fog[4], tint[4][4], cliffTint[4], fogColor[4], fogGrid[4], detail[4], rock[4], blend[4], pbr[4];
+             view::FogStyleGpu fogStyle; };   // engine/view/FogStyle.h
 
 } // namespace
 
@@ -2478,6 +2480,11 @@ void TerrainRenderer::drawInternal(Renderer3D& r,const MapGrid& g,
     u.cliffTint[3] = cliffNrm_.valid() ? 1.0f : 0.0f;
     u.fog[0] = 120.0f / 255.0f; u.fog[1] = 235.0f / 255.0f;
     u.fogColor[0] = 8.0f / 255.0f; u.fogColor[1] = 10.0f / 255.0f; u.fogColor[2] = 14.0f / 255.0f;
+    {   // fog styles (FogStyle.h): the look from GameFog, or the old fixed default without one
+        FogLook fl = fogLook_;
+        if (!fogField_) { fl = FogLook{}; fl.explored = 120.0f / 255.0f; fl.unexplored = 235.0f / 255.0f; }
+        u.fogStyle = view::packFogStyle(fl, view::fogStyleClock(), effectiveTier < 1);
+    }
     if (fogField_) { // look from GameFog (rules / game.json "fogOfWar")
         u.fog[0] = fogLook_.explored; u.fog[1] = fogLook_.unexplored; u.fog[2] = fogLook_.gridEverywhere ? 1.0f : 0.0f;
         for (int i = 0; i < 3; ++i) { u.fogColor[i] = fogLook_.color[i]; u.fogGrid[i] = fogLook_.gridColor[i]; }

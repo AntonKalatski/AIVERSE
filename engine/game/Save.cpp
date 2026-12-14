@@ -15,7 +15,11 @@ inline void io(Archive& a, Owner& x) { a(x.player); }
 namespace aiverse::game {
 
 void io(Archive& a, Unit& x) { a(x.type, x.hp, x.flags, x.lastAttacker, x.facing, x.energy, x.lastHitBy); }
-void io(Archive& a, Order& x) { a(x.type, x.target, x.point, x.point2, x.param, x.state, x.timer, x.flow); }
+void io(Archive& a, Order& x) {
+    a(x.type, x.target, x.point, x.point2, x.param, x.state, x.timer, x.flow);
+    if (a.formatVersion >= 16) a(x.remembered);   // order on a fog-memory target
+    else if (!a.writing()) x.remembered = false;
+}
 void io(Archive& a, Orders& x) { a(x.queue); }
 void io(Archive& a, Mobile& x) { a(x.path, x.pathPos, x.goal, x.moving, x.goalRadius, x.stuck, x.roadPath, x.vel, x.yieldHome, x.yieldUntil, x.yielded, x.flow, x.flowRadius, x.flowStuck,
                                       x.flowGoalCell, x.flowArea, x.flowNear, x.flowArrived);
@@ -129,6 +133,7 @@ void io(Archive& a, TriggerState& x) { a(x.enabled, x.fired, x.inside, x.edge, x
 void io(Archive& a, RoadGraph& x) { a(x.nodes, x.adj); }
 void io(Archive& a, SpatialHash& x) { a(x.cell, x.w, x.h, x.buckets, x.used); }
 
+void io(Archive& a, FogMemoryRecord& r) { a(r.entity, r.type, r.owner, r.flags, r.cell, r.pos, r.facing, r.hp, r.build, r.tick); }
 namespace {
 // Run-length encoding for big per-cell layers (most cells repeat their neighbour).
 template <class T> void ioRle(Archive& a, std::vector<T>& v) {
@@ -189,6 +194,8 @@ void ioState(Archive& a, GameState& s) {
     a(s.roadsDirty, s.lanes, s.lanesDirty, s.laneSignature, s.laneRoundRobin);
     a(s.resurface);   // save version 4
     if (a.formatVersion >= 14) a(s.pathSeq);   // async path requests
+    if (a.formatVersion >= 16) a(s.fogMemory);   // fog memory (FogMemory.cpp)
+    else if (!a.writing()) s.fogMemory.clear();
 }
 
 template <class T> void ioPool(Archive& a, World& w) {

@@ -254,3 +254,16 @@ Studio Scene and AiverseGame read the same optional `postfx.localFog` object thr
 ```
 
 Supply up to eight distinct positive uint32 IDs. Distances are world units. Use either a sphere radius or three positive box half extents. Optional XYZ Euler degrees apply Z, then X, then Y. Colors are linear in [0,1], density is extinction per world unit and ambient ranges from 0 to 10. An invalid list emits a diagnostic and leaves the newly configured view clear. Runtime reveals remain host-owned. Reapply them after configuration.
+
+## Ground field mask (fog of war in 3D)
+
+`FogVolume::fieldMask` scales a volume's density by a 2D R8 field over the ground set with
+`Prisma::setLocalFogMask(FogFieldMask)`: `field` texture, world rectangle `originX/originZ/sizeX/sizeZ`, and the
+multipliers `unexplored` (texel 0), `explored` (0.5) and `visible` (1), interpolated linearly along the field;
+outside the rectangle the `unexplored` multiplier applies. The same factor applies in the self-shadow march.
+Volumes without the flag ignore the mask; an invalid mask leaves masked volumes unmasked. `configure` and
+`shutdown` clear the mask; the host keeps the texture alive for the frames that use it. `densityAt` does not
+read the field (CPU has no copy); it remains cosmetic. With `height>0` the multiplier shapes a bank (local top = groundY + height x multiplier, billowing); with
+`shroud` it is a low layer fading upwards over `height` plus `edge` smoke around field 0.75. An optional `ground` height texture (R8, `groundMin + texel * groundRange`
+over the `groundOrigin/Size` rectangle) replaces `groundY` per point, so the layer follows the relief. Used by the optional 3D fog of war
+(`engine/view/VisibilityVolume.h`, docs/fog-of-war.md).

@@ -7,6 +7,7 @@
 #include "engine/platform/Haptics.h"
 #include "engine/render/PrismaVolumeData.h"
 #include "engine/render/PrismaDlss.h"
+#include "engine/view/VisibilityVolume.h"
 #include "engine/game/InitialVars.h"
 #if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/livepatch/NativeParity.h"
@@ -736,6 +737,7 @@ void GameClient::shutdown() {
     }
     hybridAoHost_.reset();hybridAoController_.reset();hybridAoLastStatus_.clear();
     hybridAoFrame_={};hybridAoPolicyInvalid_=false;
+    fogGround_->shutdown(*dev_);
     prisma_->shutdown();
     r3d_->setBakedLighting(nullptr);
     baked_.release();
@@ -1883,6 +1885,17 @@ void GameClient::frame(gfx::Device& dev, double dt) {
         // REEL: decode/upload this frame's pictures and bind entity screens before the view records its draws.
         if(!presentationOnly)videoUpdate(screen_ == Screen::Playing || screen_ == Screen::Over ? float(dt) : 0.0f);
         view_->draw(*r3d_, *scene_, time_, spectator_ ? nullptr : &gs.vision[human_], gs.grid);
+        // 3D fog of war (optional fogOfWar.volume): PRISMA LocalFog layer shaped by the field the view just updated.
+        {
+            const bool fog3d = !spectator_ && !planet() && view_->fogField().look().volume.enabled;
+            if (fog3d && gs.grid.hasCorners()) {   // relief maps: the layer is measured from the ground
+                static thread_local std::vector<float> corners;
+                corners.resize(gs.grid.corner.size());
+                for (size_t i = 0; i < corners.size(); ++i) corners[i] = float(gs.grid.corner[i]) / 16.0f;
+                fogGround_->update(dev, corners, gs.grid.w, gs.grid.h);
+            } else if (fogGround_->valid()) fogGround_->shutdown(dev);
+            view::applyFogVolume(*prisma_, view_->fogField(), fog3d, 0, fogGround_.get());
+        }
 #if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         if(markupContextRequested)
             captureMarkupContext(renderCam,dev.frameSerial(),float(renderW),float(renderH));

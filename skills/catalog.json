@@ -3079,6 +3079,34 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-fog-of-war",
+      "package": null,
+      "path": "skills/gameplay/aiverse-fog-of-war/SKILL.md",
+      "domain": "gameplay",
+      "summary": "Fog of war per project: mode, optional memory (ghosts of last seen objects, orders on them), six look presets and every look value via rules, Studio and MCP",
+      "side": "tools",
+      "runtime": "none",
+      "target": null,
+      "dependencies": [],
+      "backendDependencies": [],
+      "requiresOwner": null,
+      "source": "engine/game/FogMemory.cpp",
+      "keywords": [
+        "fog",
+        "fog of war",
+        "vision",
+        "memory",
+        "ghost",
+        "explored",
+        "preset",
+        "туман",
+        "туман войны",
+        "память",
+        "призрак"
+      ],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-follow-camera",
       "package": "follow-camera",
       "path": "skills/gameplay/aiverse-follow-camera/SKILL.md",

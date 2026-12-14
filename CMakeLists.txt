@@ -591,6 +591,7 @@ add_library(aiverse_game STATIC
     engine/game/Combat.cpp
     engine/game/World.cpp
     engine/game/Vision.cpp
+    engine/game/FogMemory.cpp
     engine/game/Triggers.cpp
     engine/game/Dungeon.cpp
     engine/game/Settlers.cpp
@@ -3651,6 +3652,7 @@ if(TARGET aiverse_editor_core)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/RaidOps.cpp)   # extraction raids (agent-extraction)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/RouteOps.cpp)   # Bunker Wars routes / screen
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/RoadOps.cpp)    # spline roads (docs/roads.md)
+    target_sources(aiverse_editor_core PRIVATE apps/editor/core/FogOps.cpp)     # fog presets / memory (docs/fog-of-war.md)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/WaterOps.cpp)   # water from splines (docs/water.md)
 endif()
 

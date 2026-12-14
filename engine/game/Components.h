@@ -265,6 +265,7 @@ struct Order {
     uint8_t state = 0;
     Real timer{};
     bool flow = false;           // move along a shared flow field (rules movement.flowField)
+    bool remembered = false;     // Attack on a fog-memory target (FogMemory.cpp): heads for where it was last seen
 };
 
 struct Mobile {

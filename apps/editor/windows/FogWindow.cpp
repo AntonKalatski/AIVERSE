@@ -1,11 +1,14 @@
-// Fog of war settings of the open game: mode (full / explored / none), colour, transparency,
-// style (smooth, cells, grid, dithered pattern), soft edges, reveal fade, cloudy noise, cell grid.
+// Fog of war settings of the open game: mode (full / explored / none), optional memory (ghosts of last seen
+// objects, orders on them), look presets (classic, memory, clouds, paper, tactical, pixel), colour, transparency,
+// style (smooth, cells, grid, dithered pattern), cover pattern, rim, remembered ground and ghost looks, soft edges,
+// reveal fade, cloudy noise, cell grid (docs/fog-of-war.md).
 // Stored in rules.json "fogOfWar" through rules_merge (validated, undoable like any rules edit);
 // the play-test in the Game window shows the result immediately.
 #include <algorithm>
 #include <cmath>
 #include "../Editor.h"
 #include "../EditorUtil.h"
+#include "../../../engine/view/FogStyle.h"
 
 namespace aiverse::editor {
 
@@ -45,6 +48,72 @@ public:
             ui::endProps();
         }
 
+        ui::section(ICON_EYE, "Память");
+        {   // optional (off by default): fogOfWar.memory
+            static const char* mems[] = {"none", "structures", "all"};
+            static const char* memNames[] = {"Нет", "Здания", "Здания и юниты"};
+            const Json& mj = f["memory"];
+            std::string mem = mj.isString() ? mj.str() : mj.boolean(false) ? "structures" : "none";
+            int mm = mem == "structures" ? 1 : mem == "all" || mem == "units" ? 2 : 0;
+            if (ui::segmented("##memory", mm, memNames, 3)) set(ed, "memory", Json::string(mems[mm]));
+            ui::hint(mm == 0 ? "Разведанное место показывает только рельеф"
+                             : "Игрок видит последнее, что видел, и может приказать атаковать призрак: юниты идут туда, где его видели");
+        }
+
+        ui::section(ICON_LAYERS, "3D-туман");
+        {   // optional (off by default): fogOfWar.volume, PRISMA local fog over the same field
+            const Json& vj = f["volume"];
+            bool on = vj.isObject() ? vj.getBool("enabled", true) : vj.boolean(false);
+            if (ui::beginProps("##fogvol")) {
+            ui::prop("Объёмный слой", "Облака или дым над картой: плотные над неразведанным, тонкие над памятью, в зоне видимости их нет");
+            if (ImGui::Checkbox("##volon", &on)) setNested(ed, f, "volume", "enabled", Json::fromBool(on));
+            if (on) {
+                static const char* styles[] = {"clouds", "shroud"};
+                static const char* styleNames[] = {"Облачный вал", "Тёмная пелена"};
+                int st = vj.isObject() && vj.getStr("style", "clouds") == "shroud" ? 1 : 0;
+                ui::prop("Вид", "Облачный вал: светлые облака стеной на краю видимости. Тёмная пелена: низкий тёмный слой, память затемнена, неизвестное чёрное, дымка по краю видимости");
+                if (ui::segmented("##volstyle", st, styleNames, 2)) setNested(ed, f, "volume", "style", Json::string(styles[st]));
+                if (st == 1) nested(ed, f, "volume", "edge", "Дымка по краю", 0.5f, 0, 3, "Клубы дыма на границе видимости");
+                nested(ed, f, "volume", "height", "Высота слоя", 6, 0.5f, 30, "Верх облаков над землёй, в клетках");
+                nested(ed, f, "volume", "density", "Плотность", 2.5f, 0, 8);
+                nested(ed, f, "volume", "explored", "Над памятью", 0.12f, 0, 1, "Высота и плотность слоя над разведанной землёй вне видимости; 0 = чисто");
+                nested(ed, f, "volume", "scale", "Размер клубов", 5, 0.5f, 40);
+                nested(ed, f, "volume", "coverage", "Сплошность", 0.7f, 0, 1);
+                nested(ed, f, "volume", "softness", "Мягкость", 0.3f, 0.01f, 1);
+                nested(ed, f, "volume", "selfShadow", "Тени в облаках", 1, 0, 1);
+                float vc[3] = {0.8f, 0.82f, 0.86f};
+                if (vj.isObject()) readColor(vj["color"], vc);
+                ui::prop("Цвет");
+                if (colorField("##volc", vc, 6)) setNested(ed, f, "volume", "color", rgb(vc));
+            }
+            ui::endProps();
+            }
+            ui::hint(on ? "Рисуется в HDR-кадре (PRISMA); на слабых видеокартах остаётся плоский туман"
+                        : "Выключено: только плоский туман");
+        }
+
+        ui::section(ICON_PALETTE, "Пресет");
+        {
+            const std::string cur = f.getStr("preset", "classic");
+            int i = 0;
+            for (const auto& p : view::kFogPresets) {
+                const bool on = cur == p.id;
+                if (i % 3) ImGui::SameLine();
+                if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+                if (ImGui::Button(presetName(p.id), ImVec2(ImGui::GetContentRegionAvail().x / float(3 - i % 3) - 4, 0))) {
+                    Json q = Json::object();
+                    q.set("preset", Json::string(p.id));
+                    Json r = ed.ws().call("fog_preset", q);
+                    message_ = r.has("error") ? r.getStr("error") : "";
+                    if (!r.has("error")) ed.reloadRules();
+                }
+                if (on) ImGui::PopStyleColor();
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", p.description);
+                ++i;
+            }
+            ui::hint("Пресет задаёт весь вид; любые настройки ниже меняют его поверх.");
+        }
+
         ui::section(ICON_PALETTE, "Вид");
         bool show = f.getBool("show", true);
         if (ui::checkbox("Рисовать туман", &show)) set(ed, "show", Json::fromBool(show));
@@ -69,6 +138,43 @@ public:
             slider(ed, f, "fade", "Проявление, с", 0.3f, 0, 3);
             slider(ed, f, "noise", "Облачные края", 0.0f, 0, 1);
             slider(ed, f, "height", "Высота слоя", 1.3f, 0, 4, "Насколько высоко над землёй лежит туман: закрывает юнитов и низкие здания в неразведанных клетках.");
+            static const char* pats[] = {"flat", "clouds", "paper", "tactical", "pixel"};
+            static const char* patNames[] = {"Сплошной", "Облака", "Бумага", "Тактическая сетка", "Пиксели"};
+            std::string pt = f.getStr("pattern", presetPattern(f.getStr("preset", "classic")));
+            int pi = 0;
+            for (int k = 0; k < 5; ++k) if (pt == pats[k]) pi = k;
+            ui::prop("Покров", "Чем закрыто неразведанное");
+            if (ImGui::Combo("##pattern", &pi, patNames, 5)) set(ed, "pattern", Json::string(pats[pi]));
+            slider(ed, f, "patternScale", "Масштаб узора", 1.0f, 0.2f, 8);
+            float c2[3] = {0.55f, 0.58f, 0.66f};
+            readColor(f["color2"], c2);
+            ui::prop("Второй цвет", "Тени облаков, штриховка бумаги, линии сетки");
+            if (colorField("##col2", c2, 2)) set(ed, "color2", rgb(c2));
+            float ec[3] = {8 / 255.0f, 10 / 255.0f, 14 / 255.0f};
+            readColor(f["exploredColor"].size() >= 3 ? f["exploredColor"] : f["color"], ec);
+            ui::prop("Цвет разведанного");
+            if (colorField("##ecol", ec, 3)) set(ed, "exploredColor", rgb(ec));
+            ui::endProps();
+        }
+
+        ui::section(ICON_PALETTE, "Кромка и память на земле");
+        if (ui::beginProps("##edge")) {
+            const Json& e = f["edge"];
+            nested(ed, f, "edge", "strength", "Кромка", e.isNumber() ? float(e.toDouble()) : 0.0f, 0, 1, "Линия на границе видимости: чернила, свечение");
+            nested(ed, f, "edge", "width", "Ширина кромки", 0.08f, 0.01f, 0.5f);
+            float rc[3] = {1, 1, 1};
+            readColor(e["color"], rc);
+            ui::prop("Цвет кромки");
+            if (colorField("##rcol", rc, 4)) setNested(ed, f, "edge", "color", rgb(rc));
+            nested(ed, f, "memoryGrade", "desaturate", "Обесцветить", 0, 0, 1, "Разведанная земля вне видимости: серая, как воспоминание");
+            nested(ed, f, "memoryGrade", "darken", "Затемнить", 0, 0, 1);
+            nested(ed, f, "memoryGrade", "scanlines", "Строки развёртки", 0, 0, 1);
+            float gt[3] = {1, 1, 1};
+            readColor(f["memoryGrade"]["tint"], gt);
+            ui::prop("Оттенок памяти");
+            if (colorField("##gt", gt, 5)) setNested(ed, f, "memoryGrade", "tint", rgb(gt));
+            nested(ed, f, "memoryLook", "opacity", "Призраки: непрозрачность", 0.85f, 0, 1, "Запомненные здания и юниты");
+            nested(ed, f, "memoryLook", "desaturate", "Призраки: обесцветить", 0.6f, 0, 1);
             ui::endProps();
         }
 
@@ -126,6 +232,27 @@ private:
         ImGui::SliderFloat((std::string("##") + key).c_str(), &v, lo, hi, "%.2f");
         if (ImGui::IsItemDeactivatedAfterEdit()) set(ed, key, Json::number(double(v), 2));
     }
+    static const char* presetName(const char* id) {
+        const std::string s = id;
+        return s == "memory" ? "Серая память" : s == "clouds" ? "Облака" : s == "paper" ? "Бумажная карта"
+             : s == "tactical" ? "Тактический" : s == "pixel" ? "Пиксели" : "Классика";
+    }
+    static const char* presetPattern(const std::string& preset) {
+        return preset == "clouds" ? "clouds" : preset == "paper" ? "paper" : preset == "tactical" ? "tactical" : preset == "pixel" ? "pixel" : "flat";
+    }
+    // A slider over a key of a nested object ("edge", "memoryGrade", "memoryLook").
+    void nested(Editor& ed, const Json& f, const char* obj, const char* key, const char* label, float def, float lo, float hi, const char* tip = nullptr) {
+        const Json& o = f[obj];
+        float v = o.isObject() ? float(o[key].toDouble(def)) : def;
+        ui::prop(label, tip);
+        ImGui::SliderFloat((std::string("##") + obj + key).c_str(), &v, lo, hi, "%.2f");
+        if (ImGui::IsItemDeactivatedAfterEdit()) setNested(ed, f, obj, key, Json::number(double(v), 2));
+    }
+    void setNested(Editor& ed, const Json& f, const char* obj, const char* key, const Json& value) {
+        Json o = f[obj].isObject() ? f[obj] : Json::object();
+        o.set(key, value);
+        set(ed, obj, o);
+    }
     void set(Editor& ed, const char* key, const Json& value) {
         Json v = Json::object();
         v.set(key, value);
@@ -150,8 +277,8 @@ private:
         return false;
     }
     std::string message_;
-    bool editing_[2] = {false, false};
-    float tmp_[2][3] = {};
+    bool editing_[7] = {};
+    float tmp_[7][3] = {};
 };
 
 AIVERSE_EDITOR_WINDOW(FogWindow);

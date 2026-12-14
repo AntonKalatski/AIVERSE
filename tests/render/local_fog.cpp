@@ -10,7 +10,7 @@ using namespace aiverse::gfx;
 #define CHECK(c) do{if(!(c)){std::fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);std::exit(1);}}while(0)
 struct DeviceProbe final:Device {
     DeviceInfo deviceInfo;std::string error="injected failure",vs,fs,msl;
-    float weatherX=0,weatherZ=0;
+    float weatherX=0,weatherZ=0,maskOn=0,maskExplored=0,maskFlag0=0;
     int draws=0,shaders=0,destroyed=0;bool fail=false,open=false;
     TextureHandle attachment,depthAttachment;
     const DeviceInfo& info()const override{return deviceInfo;}
@@ -35,7 +35,7 @@ struct DeviceProbe final:Device {
     void setVertexBuffer(BufferHandle,size_t)override{}
     void setIndexBuffer(BufferHandle,size_t)override{}
     void setTexture(int,TextureHandle t)override{CHECK(t.valid()&&t!=attachment&&t!=depthAttachment);}
-    void setUniforms(int,const void* ptr,size_t bytes)override{CHECK(bytes==2256);const auto* f=static_cast<const float*>(ptr);for(size_t i=0;i<bytes/4;++i)CHECK(std::isfinite(f[i]));weatherX=f[56];weatherZ=f[57];}
+    void setUniforms(int,const void* ptr,size_t bytes)override{CHECK(bytes==2352);const auto* f=static_cast<const float*>(ptr);maskOn=f[571];maskExplored=f[569];maskFlag0=f[(16+16+16+384+3*32)+3];for(size_t i=0;i<bytes/4;++i)CHECK(std::isfinite(f[i]));weatherX=f[56];weatherZ=f[57];}
     void draw(uint32_t count,uint32_t)override{CHECK(count==3&&open);++draws;}
     void drawIndexed(uint32_t,uint32_t,int32_t,uint32_t)override{}
 };
@@ -105,5 +105,13 @@ int main(int argc,char** argv){
     fog.shutdown(device);CHECK(device.destroyed==2);device.fail=true;CHECK(!render({3}));CHECK(!fog.lastError().empty());
     const int attempts=device.shaders;CHECK(!render({3}));CHECK(device.shaders==attempts);
     fog.shutdown(device);device.fail=false;CHECK(render({3}));fog.shutdown(device);
+    // Ground field mask (3D fog of war): only volumes with fieldMask use it; an invalid mask leaves them unmasked.
+    v.fieldMask=true;CHECK(scene.upsert(v));
+    CHECK(render({3}));CHECK(device.maskOn==0&&device.maskFlag0==0);
+    FogFieldMask mask;mask.field={5};mask.sizeX=48;mask.sizeZ=32;mask.explored=.25f;
+    CHECK(fog.draw(device,frame,settings,scene,3,{1},{2},{3},{4},{1},0,&mask));
+    CHECK(device.maskOn==6&&std::abs(device.maskExplored-.25f)<1e-6f&&device.maskFlag0==1);
+    v.fieldMask=false;CHECK(scene.upsert(v));CHECK(fog.draw(device,frame,settings,scene,3,{1},{2},{3},{4},{1},0,&mask));CHECK(device.maskFlag0==0);
+    mask.sizeX=0;CHECK(!mask.valid());fog.shutdown(device);
     std::puts("Local fog regions, runtime reveal, bounds and GPU lifetime checks passed");
 }

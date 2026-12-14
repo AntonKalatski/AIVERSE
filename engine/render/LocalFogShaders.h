@@ -26,6 +26,30 @@ float fogStructure(vec3 p,vec4 scale,vec4 shape,vec4 offset,vec4 detail,float bo
     float clouds=smoothstep(threshold,threshold+shape.y,n);
     return weight*mix(1.0,clouds,scale.w);
 }
+// Fog of war 3D: density multiplier from the ground field (0 never seen, .5 remembered, 1 in sight).
+// Texture lookups stay in the body (MSL helpers cannot see the fragment's textures); outside the map: never seen.
+vec2 fogFieldUv(vec3 p,vec4 rect){vec2 q=(p.xz-rect.xy)*rect.zw;return (q.x<0.0||q.y<0.0||q.x>1.0||q.y>1.0)?vec2(-1):q;}
+float fogFieldMix(float v,vec4 w){return v<.5?mix(w.x,w.y,v*2.0):mix(w.y,w.z,(v-.5)*2.0);}
+// Bank: the field multiplier m sets the local top (billowing with noise), the layer fills below it.
+float fogFieldBank(vec3 p,float m,float v,vec4 w,vec4 shape,vec4 edge){
+    if(shape.y<=0.0)return m;
+    if(edge.x>.5){  // shroud: low layer fading upwards + smoke on the sight boundary
+        float h=max(p.y-shape.x,0.0);
+        float layer=m*(1.0-smoothstep(0.0,shape.y,h));
+        float d=(v-.75)/edge.z;
+        return layer+edge.y*exp(-d*d)*(1.0-smoothstep(0.0,shape.y*1.8,h));
+    }
+    if(m<=0.0)return 0.0;
+    float n=fogNoise(vec3(p.x/w.w,11.0,p.z/w.w))*.65+fogNoise(vec3(p.x/w.w*2.3,23.0,p.z/w.w*2.3))*.35;
+    float top=shape.x+shape.y*m*(1.0+shape.w*(n-.5));
+    float soft=max(shape.y*shape.z*max(m,.2),.05);
+    return (1.0-smoothstep(top-soft,top,p.y))*min(1.0,m*3.0);
+}
+// Light deep inside the bank is occluded by the cloud above and around it: darker bases, bright tops.
+float fogFieldAo(vec3 p,float m,vec4 shape,vec4 edge){
+    if(shape.y<=0.0||m<=0.0||edge.x>.5)return 1.0;
+    return mix(.22,1.0,clamp((p.y-shape.x)/max(shape.y*m,.1),0.0,1.0));
+}
 vec3 fogLocal(vec3 p,vec4 c,vec4 x,vec4 y,vec4 z){p-=c.xyz;return vec3(dot(p,x.xyz),dot(p,y.xyz),dot(p,z.xyz));}
 float fogWeight(vec3 p,vec4 c,vec4 x,vec4 y,vec4 z,float feather){
     vec3 q=fogLocal(p,c,x,y,z);float sdf=length(q)-x.w;
@@ -67,10 +91,13 @@ for(int range=0;range<8;++range){if(range>=ranges||trans<.001)break;
     float ds=(merged[range].y-merged[range].x)/params.w;
     for(int step=0;step<96;++step){if(float(step)>=params.w||trans<.001)break;
         vec3 p=origin+dir*(merged[range].x+(float(step)+sampleOffset)*ds);
-        float density=0.0,reveal=0.0;vec3 tint=vec3(0);
+        float density=0.0,reveal=0.0,fieldAo=1.0;vec3 tint=vec3(0);
         for(int i=0;i<8;++i){if(material[i].w<=0.0)continue;
             float boundary=fogWeight(p,centers[i],axesX[i],axesY[i],axesZ[i],edge[i].x);
             float den=material[i].w*boundary;
+            if(den>0.0&&noiseDetail[i].w>.5){vec2 fq=fogFieldUv(p,maskRect);float fv=fq.x<0.0?0.0:FIELD(fq);float fm=fogFieldMix(fv,maskWeights);vec4 fsh=maskShape;
+                if(groundRange.z>.5)fsh.x=groundRange.x+GROUND(clamp((p.xz-groundRect.xy)*groundRect.zw,vec2(0),vec2(1)))*groundRange.y;
+                den*=fogFieldBank(p,fm,fv,maskWeights,fsh,maskEdge);fieldAo=min(fieldAo,fogFieldAo(p,fm,fsh,maskEdge));}
             if(den>0.0)den*=fogStructure(p,noiseScale[i],noiseShape[i],noiseOffset[i],noiseDetail[i],boundary);
             density+=den;tint+=material[i].rgb*den;}
         if(density<=0.0)continue;
@@ -89,6 +116,9 @@ for(int range=0;range<8;++range){if(range>=ranges||trans<.001)break;
                 vec3 lp=p+sun.xyz*((start+end)*.5);float ld=0.0,lr=0.0;
                 for(int i=0;i<8;++i){if(material[i].w<=0.0)continue;
                     float weight=fogWeight(lp,centers[i],axesX[i],axesY[i],axesZ[i],edge[i].x);
+                    if(weight>0.0&&noiseDetail[i].w>.5){vec2 fq=fogFieldUv(lp,maskRect);float fv=fq.x<0.0?0.0:FIELD(fq);vec4 fsh=maskShape;
+                    if(groundRange.z>.5)fsh.x=groundRange.x+GROUND(clamp((lp.xz-groundRect.xy)*groundRect.zw,vec2(0),vec2(1)))*groundRange.y;
+                    weight*=fogFieldBank(lp,fogFieldMix(fv,maskWeights),fv,maskWeights,fsh,maskEdge);}
                     if(weight>0.0)ld+=material[i].w*weight*fogStructure(lp,noiseScale[i],noiseShape[i],noiseOffset[i],noiseDetail[i],weight);}
                 if(ld>0.0){for(int i=8;i<16;++i){if(material[i].w<=0.0)continue;
                     lr=max(lr,material[i].w*fogWeight(lp,centers[i],axesX[i],axesY[i],axesZ[i],edge[i].x));}}
@@ -100,7 +130,7 @@ for(int range=0;range<8;++range){if(range>=ranges||trans<.001)break;
         if(params.z>.5){vec4 lp=lightVP*vec4(p,1);vec3 q=lp.xyz/lp.w;vec2 suv=UV(q.xy*.5+.5);float sz=q.z/px.w+(px.w-1.0)/px.w;
             if(min(suv.x,suv.y)>0.0&&max(suv.x,suv.y)<1.0&&sz>0.0&&sz<1.0)visibility=SHADOW(suv,sz);}
         float tr=exp(-density*ds);
-        fog+=trans*(1.0-tr)*tint*(vec3(params.y)+sunColor.rgb*(visibility*phase*sunTransmit));trans*=tr;
+        fog+=trans*(1.0-tr)*tint*(vec3(params.y*fieldAo)+sunColor.rgb*(visibility*phase*sunTransmit*mix(.5,1.0,fieldAo)));trans*=tr;
     }
 }
 RETURN(vec4(background.rgb*trans+fog,background.a));

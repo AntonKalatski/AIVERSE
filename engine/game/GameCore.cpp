@@ -450,6 +450,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         if (m == "full") fm = FogMode::Full; else if (m == "explored") fm = FogMode::Explored; else if (m == "none" || m == "off") fm = FogMode::None;
         gs.fogMode = uint8_t(fm);
         gs.vision.assign(np + 1, std::vector<uint8_t>(size_t(mw * mh), fm == FogMode::None ? 2 : fm == FogMode::Explored ? 1 : 0));
+        gs.fogMemory.clear();   // FogMemory.cpp
     }
     gs.roadsOnly = map.getBool("roadsOnly", false);
     {
@@ -1306,6 +1307,12 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
     for (Entity e : sel) if (w.has<Mobile>(e)) ++movers;
     Vec3 target = cmd.point;
     if (w.alive(cmd.target)) if (auto* t = w.tryGet<Transform>(cmd.target)) target = t->pos;
+    // Fog memory (FogMemory.cpp): an attack / smart order on an object the player only remembers goes to its record,
+    // never to the live position (which the player does not know).
+    const FogMemoryRecord* remembered = nullptr;
+    if (rules_.fog.memory && cmd.target.valid() && (cmd.type == kCmdAttack || cmd.type == kCmdSmart) &&
+        !targetInSight(sim, cmd.player, cmd.target))
+        if ((remembered = rememberedObject(sim, cmd.player, cmd.target))) target = remembered->pos;
     // attack-move of a group: spread into an arc facing the goal, flanks ahead (they wrap around the enemy)
     std::vector<std::pair<Entity, Vec3>> arc;
     // big groups to one point share a flow field (rules movement.flowField.minGroup); no arc for them
@@ -1366,6 +1373,8 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
         Order o;
         o.point = flat(target);
         o.target = w.alive(cmd.target) ? cmd.target : kNullEntity;
+        // fog memory: a target the player only remembers (out of sight, maybe gone) is aimed at its record
+        if (remembered) { o.target = cmd.target; o.remembered = true; o.point = remembered->pos; }
         o.flow = flowGroup && !(t.layer & kLayerAir);
         if (o.flow && rules_.movement.flow.minCells > 0) {   // short trips keep A*
             const MapGrid& g = state(sim).grid;
@@ -1381,7 +1390,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             o.type = o.target.valid() ? OrderType::Attack : OrderType::AttackMove; o.param = movers;
             for (auto& [ae, ap] : arc) if (ae == e) { o.point = ap; o.param = 1; }
             for (auto& [be, bp] : boxed) if (be == e) { o.point = bp; o.param = 1; }
-            if (t.weapons.empty()) { o.type = OrderType::Move; o.target = kNullEntity; }
+            if (t.weapons.empty()) { o.type = OrderType::Move; o.target = kNullEntity; o.remembered = false; }
             issue(sim, e, o, queue); break;
         case kCmdPatrol:
             o.type = OrderType::Patrol; o.point2 = w.get<Transform>(e).pos; o.target = kNullEntity;
@@ -1586,6 +1595,11 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
                 prod->rally = flat(target); prod->hasRally = true; prod->rallyTarget = o.target; break;
             }
             if (!w.has<Orders>(e)) break;
+            if (remembered) {   // only a memory: attack it if hostile and armed, else walk to where it was seen
+                if (hostile(sim, cmd.player, remembered->owner) && !t.weapons.empty()) o.type = OrderType::Attack;
+                else { o.type = OrderType::Move; o.target = kNullEntity; o.remembered = false; o.param = movers; }
+                issue(sim, e, o, queue); break;
+            }
             Entity tg = o.target;
             if (tg.valid()) {
                 uint8_t towner = w.get<Owner>(tg).player;
@@ -1819,6 +1833,13 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     for (auto t : gs.score) h.fx(t);
     h.section("game.variables");
     for (auto& [k, v] : gs.trig.vars) { h.str(k); h.fx(v); }
+    if (rules_.fog.memory) {   // fog memory (FogMemory.cpp); absent from the hash of matches without it
+        h.section("game.fogMemory");
+        for (auto& mem : gs.fogMemory) {
+            h.u32(uint32_t(mem.size()));
+            for (auto& r : mem) { h.u32(r.entity.index); h.u32(r.entity.gen); h.u32(r.tick); h.u32(uint32_t(r.cell)); }
+        }
+    }
     h.section("game.dungeon");
     if (rules_.dungeon) hashDungeon(sim, h);
     h.section("game.routes");

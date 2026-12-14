@@ -1,5 +1,6 @@
 #include "engine/gfx/MetalShaderSource.h"
 #include "engine/view/VisibilityField.h"
+#include "engine/view/FogStyle.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -13,43 +14,30 @@ using namespace render;
 
 namespace {
 // GLSL ES 3.00 / MSL. U0: viewProj; color (rgb, a = unexplored opacity); p0 (explored opacity, map w,
-// map h, style); grid (rgb, alpha); p1 (noise, time, grid everywhere, unused).
+// map h, style); grid (rgb, alpha); p1 (noise, time, grid everywhere, cubic lookup); s0..s6 FogStyleGpu (FogStyle.h).
 const char* kFogVS = R"(
-layout(std140) uniform U0 { mat4 u_viewProj; vec4 u_color; vec4 u_p0; vec4 u_grid; vec4 u_p1; };
+layout(std140) uniform U0 { mat4 u_viewProj; vec4 u_color; vec4 u_p0; vec4 u_grid; vec4 u_p1; vec4 s0; vec4 s1; vec4 s2; vec4 s3; vec4 s4; vec4 s5; vec4 s6; };
 layout(location = 0) in vec3 a_pos;
 out vec3 v_wpos;
 void main() { v_wpos = a_pos; gl_Position = u_viewProj * vec4(a_pos, 1.0); }
 )";
-const char* kFogFS = R"(
-layout(std140) uniform U0 { mat4 u_viewProj; vec4 u_color; vec4 u_p0; vec4 u_grid; vec4 u_p1; };
+const std::string kFogFS = std::string(R"(
+layout(std140) uniform U0 { mat4 u_viewProj; vec4 u_color; vec4 u_p0; vec4 u_grid; vec4 u_p1; vec4 s0; vec4 s1; vec4 s2; vec4 s3; vec4 s4; vec4 s5; vec4 s6; };
 uniform sampler2D tex0;
 in vec3 v_wpos;
 out vec4 o_color;
-highp float hash2(highp vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(highp vec2 p) {
-    highp vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+)") + kFogStyleGLSL + R"(
 void main() {
     vec2 size = u_p0.yz;
     vec2 uv = v_wpos.xz / size;
     int style = int(u_p0.w + 0.5);
-    if (style == 1 || style == 2) uv = (floor(v_wpos.xz) + 0.5) / size;     // hard cells
-    float v = texture(tex0, uv).r;
+    bool hard = style == 1 || style == 2 || s4.w > 0.5;                         // hard cells
+    if (hard) uv = (floor(v_wpos.xz) + 0.5) / size;
+    // smooth styles: cubic (4 taps) so the cell grid never shows as stairs; low tier: one bilinear tap
+    float v = hard ? texture(tex0, uv).r : u_p1.w > 0.5 ? aiverseFogSample(tex0, uv) : texture(tex0, uv).r;
     if (style == 0) v = smoothstep(0.0, 1.0, v);                             // softer ramp between the cells
-    if (u_p1.x > 0.0 && v > 0.01 && v < 0.99) {                              // cloudy edges
-        float n = vnoise(v_wpos.xz * 0.7 + vec2(u_p1.y * 0.05, u_p1.y * 0.03)) + 0.5 * vnoise(v_wpos.xz * 1.9 - u_p1.y * 0.04);
-        v = clamp(v + (n / 1.5 - 0.5) * u_p1.x * 0.6, 0.0, 1.0);
-    }
-    float a = v < 0.5 ? mix(u_color.a, u_p0.x, v * 2.0) : mix(u_p0.x, 0.0, (v - 0.5) * 2.0);
-    if (style == 3) {                                                          // dithered edge, classic look
-        ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
-        int b = (q.x & 1) * 8 + (q.y & 1) * 4 + (q.x & 2) + (q.y & 2) / 2;
-        float t = (float(b) + 0.5) / 16.0;
-        a = (a / max(u_color.a, 0.001) > t) ? u_color.a : (a > u_p0.x * 0.5 && v < 0.75 ? u_p0.x : 0.0);
-    }
-    vec3 c = u_color.rgb;
+    vec4 f = aiverseFogCover(v, v_wpos.xz, gl_FragCoord.xy, false, s0, s1, s2, s3, s4, s5, s6);
+    float a = f.a;
     float g = 0.0;
     if (u_grid.a > 0.0 && (u_p1.z > 0.5 || a > 0.01)) {
         vec2 fw = fract(v_wpos.xz);
@@ -57,44 +45,30 @@ void main() {
         g = u_grid.a * (1.0 - smoothstep(0.015, 0.05, d));
     }
     if (style == 2 && a > 0.01) g = max(g, 0.18 * (1.0 - smoothstep(0.015, 0.05, min(min(fract(v_wpos.x), 1.0 - fract(v_wpos.x)), min(fract(v_wpos.z), 1.0 - fract(v_wpos.z))))));
-    vec3 col = mix(c, u_grid.rgb, g / max(a + g, 0.001));
+    vec3 col = mix(f.rgb, u_grid.rgb, g / max(a + g, 0.001));
     float alpha = max(a, g);
     if (alpha < 0.003) discard;
     o_color = rtsDisplay(vec4(col, alpha));
 }
 )";
-const char* kFogMSL = AIVERSE_MSL_SOURCE(R"(
+const std::string kFogMSL = AIVERSE_MSL_SOURCE(std::string(R"(
 #include <metal_stdlib>
 using namespace metal;
-struct U0 { float4x4 viewProj; float4 color; float4 p0; float4 grid; float4 p1; };
+struct U0 { float4x4 viewProj; float4 color; float4 p0; float4 grid; float4 p1; float4 s0; float4 s1; float4 s2; float4 s3; float4 s4; float4 s5; float4 s6; };
 struct VIn { float3 pos [[attribute(0)]]; };
 struct VOut { float4 pos [[position]]; float3 wpos; };
 vertex VOut vs_main(VIn in [[stage_in]], constant U0& u [[buffer(1)]]) { VOut o; o.wpos = in.pos; o.pos = u.viewProj * float4(in.pos, 1.0); return o; }
-static float hash2(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-static float vnoise(float2 p) {
-    float2 i = floor(p), f = fract(p);
-    float2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), u.x), mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), u.x), u.y);
-}
+)") + kFogStyleMSL + R"(
 fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], texture2d<float> tex0 [[texture(0)]], sampler s0 [[sampler(0)]]) {
     float2 size = u.p0.yz;
     float2 uv = in.wpos.xz / size;
     int style = int(u.p0.w + 0.5);
-    if (style == 1 || style == 2) uv = (floor(in.wpos.xz) + 0.5) / size;
-    float v = tex0.sample(s0, uv).r;
+    bool hard = style == 1 || style == 2 || u.s4.w > 0.5;
+    if (hard) uv = (floor(in.wpos.xz) + 0.5) / size;
+    float v = hard ? tex0.sample(s0, uv).r : u.p1.w > 0.5 ? aiverseFogSample(tex0, s0, uv) : tex0.sample(s0, uv).r;
     if (style == 0) v = smoothstep(0.0, 1.0, v);
-    if (u.p1.x > 0.0 && v > 0.01 && v < 0.99) {
-        float n = vnoise(in.wpos.xz * 0.7 + float2(u.p1.y * 0.05, u.p1.y * 0.03)) + 0.5 * vnoise(in.wpos.xz * 1.9 - u.p1.y * 0.04);
-        v = clamp(v + (n / 1.5 - 0.5) * u.p1.x * 0.6, 0.0, 1.0);
-    }
-    float a = v < 0.5 ? mix(u.color.a, u.p0.x, v * 2.0) : mix(u.p0.x, 0.0, (v - 0.5) * 2.0);
-    if (style == 3) {
-        int2 q = int2(fmod(in.pos.xy, 4.0));
-        int b = (q.x & 1) * 8 + (q.y & 1) * 4 + (q.x & 2) + (q.y & 2) / 2;
-        float t = (float(b) + 0.5) / 16.0;
-        a = (a / max(u.color.a, 0.001) > t) ? u.color.a : (a > u.p0.x * 0.5 && v < 0.75 ? u.p0.x : 0.0);
-    }
-    float3 c = u.color.rgb;
+    float4 f = aiverseFogCover(v, in.wpos.xz, in.pos.xy, false, u.s0, u.s1, u.s2, u.s3, u.s4, u.s5, u.s6);
+    float a = f.a;
     float g = 0.0;
     if (u.grid.a > 0.0 && (u.p1.z > 0.5 || a > 0.01)) {
         float2 fw = fract(in.wpos.xz);
@@ -105,14 +79,14 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], text
         float2 fw = fract(in.wpos.xz);
         g = max(g, 0.18 * (1.0 - smoothstep(0.015, 0.05, min(min(fw.x, 1.0 - fw.x), min(fw.y, 1.0 - fw.y)))));
     }
-    float3 col = mix(c, u.grid.rgb, g / max(a + g, 0.001));
+    float3 col = mix(f.rgb, u.grid.rgb, g / max(a + g, 0.001));
     float alpha = max(a, g);
     if (alpha < 0.003) discard_fragment();
     return rtsDisplay(float4(col, alpha));
 }
 )");
 
-struct Uniforms { float viewProj[16]; float color[4]; float p0[4]; float grid[4]; float p1[4]; };
+struct Uniforms { float viewProj[16]; float color[4]; float p0[4]; float grid[4]; float p1[4]; FogStyleGpu style; };
 
 void readColor(const Json& c, float (&out)[3]) {
     if (c.size() < 3) return;
@@ -136,6 +110,61 @@ void apply(VisibilityLook& L, const Json& j) {
     if (j.has("fade")) L.fade = std::clamp(float(j["fade"].toDouble()), 0.0f, 5.0f);
     if (j.has("noise")) L.noise = std::clamp(float(j["noise"].toDouble()), 0.0f, 1.0f);
     if (j.has("height")) L.height = float(j["height"].toDouble());
+    if (j.has("pattern")) {
+        const std::string p = j.getStr("pattern");
+        L.pattern = p == "clouds" ? VisibilityLook::Clouds : p == "paper" ? VisibilityLook::Paper : p == "tactical" ? VisibilityLook::Tactical
+                  : p == "pixel" ? VisibilityLook::Pixel : VisibilityLook::Flat;
+    }
+    if (j.has("patternScale")) L.patternScale = std::clamp(float(j["patternScale"].toDouble()), 0.05f, 64.0f);
+    readColor(j["color2"], L.cover2);
+    if (j.has("patternContrast")) L.patternContrast = std::clamp(float(j["patternContrast"].toDouble()), 0.0f, 1.0f);
+    if (j["exploredColor"].size() >= 3) { readColor(j["exploredColor"], L.exploredColor); L.exploredColorSet = true; }
+    if (const Json& e = j["edge"]; e.isObject()) {
+        readColor(e["color"], L.edgeColor);
+        if (e.has("strength")) L.edge = std::clamp(float(e["strength"].toDouble()), 0.0f, 1.0f);
+        if (e.has("width")) L.edgeWidth = std::clamp(float(e["width"].toDouble()), 0.01f, 1.0f);
+    } else if (e.isNumber()) L.edge = std::clamp(float(e.toDouble()), 0.0f, 1.0f);
+    if (const Json& g = j["memoryGrade"]; g.isObject()) {   // remembered (explored) ground
+        if (g.has("desaturate")) L.desaturate = std::clamp(float(g["desaturate"].toDouble()), 0.0f, 1.0f);
+        if (g.has("darken")) L.darken = std::clamp(float(g["darken"].toDouble()), 0.0f, 1.0f);
+        if (g.has("scanlines")) L.scanlines = std::clamp(float(g["scanlines"].toDouble()), 0.0f, 1.0f);
+        readColor(g["tint"], L.gradeTint);
+    }
+    if (const Json& v = j["volume"]; v.type() == Json::Type::Bool) L.volume.enabled = v.boolean(false);
+    else if (v.isObject()) {                                // 3D fog (PRISMA LocalFog), off by default
+        auto num = [&](const char* k, float& out, float lo, float hi) {
+            if (v.has(k) && v[k].isNumber()) out = std::clamp(float(v[k].toDouble()), lo, hi);
+        };
+        L.volume.enabled = v.getBool("enabled", true);
+        if (v.has("style")) {
+            const std::string st = v.getStr("style");
+            if (st == "shroud") {                               // shroud defaults, explicit keys below override
+                auto& V = L.volume;
+                V.style = VisibilityLook::Volume::Shroud;
+                V.height = 1.8f; V.density = 2.6f; V.explored = 0.45f; V.scale = 2.5f; V.coverage = 0.75f;
+                V.softness = 0.4f; V.selfShadow = 0; V.ambient = 0.1f; V.edge = 0.5f;
+                V.color[0] = 0.02f; V.color[1] = 0.025f; V.color[2] = 0.045f;
+                V.wind[0] = 0.25f; V.wind[1] = 0.1f;
+            } else L.volume.style = VisibilityLook::Volume::Clouds;
+        }
+        num("edge", L.volume.edge, 0.0f, 10.0f);
+        num("height", L.volume.height, 0.2f, 1000.0f);
+        num("density", L.volume.density, 0.0f, 100.0f);
+        num("explored", L.volume.explored, 0.0f, 1.0f);
+        num("scale", L.volume.scale, 0.1f, 1000.0f);
+        num("coverage", L.volume.coverage, 0.0f, 1.0f);
+        num("softness", L.volume.softness, 0.01f, 1.0f);
+        num("selfShadow", L.volume.selfShadow, 0.0f, 1.0f);
+        num("ambient", L.volume.ambient, 0.0f, 10.0f);
+        readColor(v["color"], L.volume.color);
+        if (const Json& w = v["wind"]; w.isArray() && w.size() >= 2)
+            for (size_t i = 0; i < 2; ++i) L.volume.wind[i] = std::clamp(float(w[i].toDouble()), -1000.0f, 1000.0f);
+    }
+    if (const Json& m = j["memoryLook"]; m.isObject()) {   // ghosts of remembered objects
+        readColor(m["tint"], L.memoryTint);
+        if (m.has("opacity")) L.memoryOpacity = std::clamp(float(m["opacity"].toDouble()), 0.0f, 1.0f);
+        if (m.has("desaturate")) L.memoryDesaturate = std::clamp(float(m["desaturate"].toDouble()), 0.0f, 1.0f);
+    }
     const Json& g = j["grid"];
     if (g.isObject()) {
         std::string show = g.getStr("show", "fog");
@@ -172,8 +201,78 @@ void boxBlur(std::vector<uint8_t>& img, std::vector<uint16_t>& tmp, int w, int h
 }
 } // namespace
 
+FogStyleGpu packFogStyle(const VisibilityLook& L, double time, bool lowTier) {
+    FogStyleGpu g{};
+    auto put = [](float (&d)[4], const float (&c)[3], float a) { d[0] = c[0]; d[1] = c[1]; d[2] = c[2]; d[3] = a; };
+    put(g.cover, L.color, L.unexplored);
+    put(g.explored, L.exploredColorSet ? L.exploredColor : L.color, L.explored);
+    put(g.edge, L.edgeColor, L.edge);
+    // the legacy "pattern" style is the pixel dither over a flat cover
+    int pattern = L.pattern == VisibilityLook::Flat && L.style == VisibilityLook::Pattern ? int(VisibilityLook::Pixel) : int(L.pattern);
+    g.pattern[0] = float(pattern); g.pattern[1] = L.patternScale; g.pattern[2] = lowTier ? 0.0f : L.noise;
+    g.pattern[3] = lowTier ? 0.0f : float(std::fmod(time, 10000.0));
+    g.grade[0] = L.desaturate; g.grade[1] = L.darken; g.grade[2] = L.scanlines;
+    g.grade[3] = L.style == VisibilityLook::Cells || L.style == VisibilityLook::Grid ? 1.0f : 0.0f;
+    put(g.tint, L.gradeTint, L.edgeWidth);
+    put(g.cover2, L.cover2, L.patternContrast);
+    return g;
+}
+
+// Presets: complete looks to start from; any explicit key in the block overrides them.
+bool applyFogPreset(VisibilityLook& L, const std::string& name) {
+    auto rgb = [](float (&c)[3], int r, int g, int b) { c[0] = float(r) / 255; c[1] = float(g) / 255; c[2] = float(b) / 255; };
+    L = VisibilityLook{};
+    L.preset = name;
+    if (name == "classic" || name.empty()) { L.preset = "classic"; return true; }
+    if (name == "memory") {          // greyed, cold memory; live colour only in sight
+        rgb(L.color, 6, 7, 10); L.unexplored = 0.95f; L.explored = 0.12f;
+        rgb(L.exploredColor, 30, 36, 48); L.exploredColorSet = true;
+        L.desaturate = 0.85f; L.darken = 0.2f; L.gradeTint[0] = 0.78f; L.gradeTint[1] = 0.86f; L.gradeTint[2] = 1.0f;
+        L.memoryDesaturate = 0.9f; L.memoryOpacity = 0.8f;
+        return true;
+    }
+    if (name == "clouds") {          // clouds over the unknown, haze over the remembered
+        rgb(L.color, 214, 218, 228); L.unexplored = 1.0f; L.explored = 0.32f;
+        rgb(L.exploredColor, 190, 198, 215); L.exploredColorSet = true;
+        L.pattern = VisibilityLook::Clouds; rgb(L.cover2, 130, 138, 156); L.noise = 0.8f; L.softness = 3; L.fade = 0.6f;
+        L.desaturate = 0.25f; L.gradeTint[0] = 0.92f; L.gradeTint[1] = 0.95f; L.gradeTint[2] = 1.0f;
+        L.memoryTint[0] = 0.9f; L.memoryTint[1] = 0.92f; L.memoryTint[2] = 1.0f; L.memoryDesaturate = 0.4f;
+        return true;
+    }
+    if (name == "paper") {           // parchment map with an ink edge, memory in sepia
+        rgb(L.color, 220, 200, 155); L.unexplored = 1.0f; L.explored = 0.22f;
+        rgb(L.exploredColor, 205, 185, 140); L.exploredColorSet = true;
+        L.pattern = VisibilityLook::Paper; rgb(L.cover2, 120, 95, 60); L.noise = 0.45f; L.softness = 2;
+        L.edge = 0.85f; rgb(L.edgeColor, 72, 46, 20); L.edgeWidth = 0.06f;
+        L.desaturate = 1.0f; L.darken = 0.05f; L.gradeTint[0] = 1.0f; L.gradeTint[1] = 0.86f; L.gradeTint[2] = 0.62f;
+        L.memoryTint[0] = 1.0f; L.memoryTint[1] = 0.9f; L.memoryTint[2] = 0.7f; L.memoryDesaturate = 1.0f;
+        return true;
+    }
+    if (name == "tactical") {        // dark grid over the unknown, hologram memory, glowing sight rim
+        rgb(L.color, 8, 16, 36); L.unexplored = 0.96f; L.explored = 0.2f;
+        rgb(L.exploredColor, 6, 20, 40); L.exploredColorSet = true;
+        L.pattern = VisibilityLook::Tactical; L.patternScale = 4; rgb(L.cover2, 40, 120, 180); L.patternContrast = 0.8f;
+        L.edge = 0.7f; rgb(L.edgeColor, 40, 170, 240); L.edgeWidth = 0.05f;
+        L.desaturate = 1.0f; L.darken = 0.1f; L.gradeTint[0] = 0.45f; L.gradeTint[1] = 0.9f; L.gradeTint[2] = 1.0f; L.scanlines = 0.25f;
+        L.memoryTint[0] = 0.5f; L.memoryTint[1] = 0.9f; L.memoryTint[2] = 1.0f; L.memoryDesaturate = 1.0f; L.memoryOpacity = 0.75f;
+        return true;
+    }
+    if (name == "pixel") {           // hard cells, dithered edges
+        L.style = VisibilityLook::Cells; L.pattern = VisibilityLook::Pixel;
+        rgb(L.color, 10, 8, 16); L.unexplored = 0.95f; L.explored = 0.55f; L.softness = 1;
+        L.gridAlpha = 0.1f; rgb(L.gridColor, 0, 0, 0);
+        L.desaturate = 0.3f;
+        return true;
+    }
+    L.preset = "classic";
+    return false;
+}
+
 VisibilityLook parseVisibilityLook(const Json& baseConfig, const Json& overrides) {
     VisibilityLook L;
+    std::string preset = baseConfig.isObject() ? baseConfig.getStr("preset", "classic") : "classic";
+    if (overrides.isObject() && overrides.has("preset")) preset = overrides.getStr("preset", preset);
+    applyFogPreset(L, preset);
     apply(L, baseConfig);
     apply(L, overrides);
     return L;
@@ -191,7 +290,7 @@ bool VisibilityField::init(gfx::Device& dev) {
     gfx::PipelineHandle pipe{};
     try {
         gfx::ShaderDesc sd;
-        sd.glslVertex = kFogVS; sd.glslFragment = kFogFS; sd.msl = kFogMSL;
+        sd.glslVertex = kFogVS; sd.glslFragment = kFogFS.c_str(); sd.msl = kFogMSL.c_str();
         sd.textureSlots = 1; sd.uniformSlots = 1; sd.label = "fog of war";
         shader = dev.createShader(sd);
         if (!shader.valid()) return false;
@@ -603,10 +702,14 @@ void VisibilityField::draw(Renderer3D& r, double time, bool lowTier) {
     Uniforms u{};
     std::memcpy(u.viewProj, r.viewProj().m, sizeof u.viewProj);
     u.color[0] = look_.color[0]; u.color[1] = look_.color[1]; u.color[2] = look_.color[2]; u.color[3] = look_.unexplored;
-    const int style = lowTier && look_.style == VisibilityLook::Smooth ? VisibilityLook::Cells : look_.style;
+    // Low tier used to fall back to hard cells here, which turned every smooth preset into stairs on weak
+    // GPUs; it keeps the smooth look now and only drops the cubic lookup (one bilinear tap instead of four).
+    const int style = look_.style;
     u.p0[0] = look_.explored; u.p0[1] = float(w_); u.p0[2] = float(h_); u.p0[3] = float(style);
     u.grid[0] = look_.gridColor[0]; u.grid[1] = look_.gridColor[1]; u.grid[2] = look_.gridColor[2]; u.grid[3] = look_.gridAlpha;
     u.p1[0] = lowTier ? 0.0f : look_.noise; u.p1[1] = float(std::fmod(time, 10000.0)); u.p1[2] = look_.gridEverywhere ? 1.0f : 0.0f;
+    u.p1[3] = lowTier ? 0.0f : 1.0f;   // cubic field lookup
+    u.style = packFogStyle(look_, time, lowTier);
     gfx::PipelineHandle pipe = pipe_;
     gfx::BufferHandle vb = vb_, ib = ib_;
     gfx::TextureHandle tex = tex_;

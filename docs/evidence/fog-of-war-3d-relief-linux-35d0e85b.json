@@ -1,0 +1,11 @@
+{
+  "sha": "35d0e85b4d1f328ff33ffb52ff555d498c7ce8c7",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_tests fog && \"$BUILD_ROOT\"/aiverse_tests visib && \"$BUILD_ROOT\"/aiverse_local_fog_tests && python3 tools/numeric/check_numeric_mode.py ."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/fog-of-war-3d-relief-linux-35d0e85b.log.txt",
+  "sha256": "9e14b577357d7577c79918fcd5ac268bf946a5071838c0d4179bd1790da2623a"
+}
