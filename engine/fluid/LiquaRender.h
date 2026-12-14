@@ -5,7 +5,7 @@
 //   1. depth splat: instanced sphere impostors into an RGBA16F target (linear view depth, temperature, material)
 //      with a real depth buffer (front-most sphere wins);
 //   2. thickness: additive path length through every sphere (rgb = material colour * length, a = length);
-//   3. bilateral smoothing of the depth, two rounds of horizontal then vertical, radius scaled by the projected particle size;
+//   3. narrow-range smoothing of the depth, three rounds of horizontal then vertical, radius scaled by the projected particle size;
 //   4. composite into the caller's pass: normals from the smoothed depth, Fresnel sky reflection, specular,
 //      absorption by thickness, refraction of an optional scene colour texture, opaque materials (mud),
 //      blackbody glow and dark crust for hot materials (lava).
@@ -28,6 +28,12 @@ struct LiquaRenderMaterial {
     float absorption = 6;                      // per metre of thickness
 };
 LiquaRenderMaterial liquaRenderPreset(LiquaPreset preset);
+// Overlap correction for the thickness pass: particle volume (spacing^3) over splat sphere volume, in [0.05, 1].
+inline float liquaThicknessScale(float spacing, float radius) {
+    if (spacing <= 0 || radius <= 0) return 1.f;
+    const float s = spacing * spacing * spacing / (4.18879f * radius * radius * radius);
+    return s < 0.05f ? 0.05f : s > 1.f ? 1.f : s;
+}
 
 struct LiquaRenderParticle {
     float x = 0, y = 0, z = 0; // world position, metres
@@ -68,6 +74,16 @@ public:
     void setRadius(float metres) { radius_ = metres > 0 ? metres : radius_; }
     float radius() const { return radius_; }
     void setRefraction(float pixels) { refraction_ = pixels; }
+    // Thickness per splat is scaled by this (overlapping spheres count the same water several times): about
+    // spacing^3 / (4/3 pi radius^3), see liquaThicknessScale. 1 = raw sum of sphere chords.
+    void setThicknessScale(float s) { thicknessScale_ = s > 0 ? s : 1.f; }
+    // World boxes (up to 8) the surface is cut to, usually the volumes' simulation boxes: liquid then meets a
+    // container's walls and floor flat instead of bulging through them. Empty (default): no cut.
+    struct ClipBox { render::float3 lo, hi; };
+    void setClipBoxes(std::span<const ClipBox> boxes) {
+        clipCount_ = 0;
+        for (const auto& b : boxes) { if (clipCount_ == 8) break; clip_[clipCount_++] = b; }
+    }
     // Resolution divisor of the offscreen surface passes: 1 full (default), 2 half (a quarter of the pixels for
     // splats, smoothing and thickness; for weak GPUs, phones and the web). The composite stays at full resolution.
     void setResolutionScale(int divisor) { scale_ = divisor < 1 ? 1 : divisor > 4 ? 4 : divisor; }
@@ -94,6 +110,7 @@ private:
         render::mat4 view, proj;
         render::float4 cfg, cam, light, pass, ref;
         render::float4 mats[16];
+        render::float4 boxes[16];
     };
     bool ensureTargets(int w, int h);
     gfx::PipelineHandle compositePipeline(gfx::PixelFormat format, bool depthTested);
@@ -111,7 +128,9 @@ private:
     gfx::TextureHandle surface_[2], thickness_, depth_, dummy_;
     int width_ = 0, height_ = 0, scale_ = 1;
     size_t count_ = 0, uploadBytes_ = 0;
-    float radius_ = 0.03f, refraction_ = 18.f;
+    float radius_ = 0.03f, refraction_ = 18.f, thicknessScale_ = 1.f;
+    std::array<ClipBox, 8> clip_{};
+    int clipCount_ = 0;
     bool prepared_ = false;
     Uniforms u_{};
     std::array<LiquaRenderMaterial, kLiquaMaxMaterials> materials_{};

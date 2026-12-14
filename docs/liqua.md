@@ -94,6 +94,12 @@ liquid.prepare(camera);                   // outside render passes
 liquid.composite(sceneFormat, sceneColorForRefraction);
 ```
 
+Look knobs: `setClipBoxes` cuts the surface to world boxes (the volumes' bounds; the game view passes them), so
+liquid stands flat at container walls; `setThicknessScale(liquaThicknessScale(spacing, radius))` corrects the
+absorption for overlapping splats. In a `Renderer3D` scene call `requestOpaqueCapture()` before rendering and pass
+`opaqueCaptureColor()` from the custom draw to refract the opaque scene. Opaque materials get world-space plates:
+crust with glowing cracks on hot materials (lava), soft colour variation on cold ones (mud).
+
 Bodies: add `LiquaBodyLink` (sphere or box) to an entity with a `WorldTransform`; after each tick apply
 `impulse` / `angularImpulse` to the body (LIQUA never moves bodies itself).
 

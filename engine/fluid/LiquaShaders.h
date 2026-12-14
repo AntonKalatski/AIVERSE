@@ -13,11 +13,41 @@ namespace aiverse::fluid::shaders {
 // pass:  smoothing direction x, y, scene colour bound, refraction (pixels)
 // ref:   x depth reference (m): the targets store view depth minus it, so half floats keep millimetres far away;
 //        y resolution divisor of the own targets (1 full, 2 half; 0 reads as 1)
+//        z number of clip boxes (0 none)
 // mats:  per material two rows: (colour rgb, opacity), (emission, hot C, cold C, absorption per m)
+// boxes: up to 8 world boxes (lo, hi) the liquid is cut to: splats stop flat at a container's glass instead of
+//        bulging through it (the volumes' simulation boxes; particles never leave them).
 #define AIVERSE_LIQUA_GLSL_UNIFORMS \
-    "layout(std140) uniform U0 {mat4 view;mat4 proj;vec4 cfg;vec4 cam;vec4 light;vec4 pass;vec4 ref;vec4 mats[16];};\n"
+    "layout(std140) uniform U0 {mat4 view;mat4 proj;vec4 cfg;vec4 cam;vec4 light;vec4 pass;vec4 ref;vec4 mats[16];" \
+    "vec4 boxes[16];};\n"
 #define AIVERSE_LIQUA_MSL_UNIFORMS \
-    "struct U0 {float4x4 view;float4x4 proj;float4 cfg;float4 cam;float4 light;float4 pass;float4 ref;float4 mats[16];};\n"
+    "struct U0 {float4x4 view;float4x4 proj;float4 cfg;float4 cam;float4 light;float4 pass;float4 ref;float4 mats[16];" \
+    "float4 boxes[16];};\n"
+
+// Ray parameter range [t0, t1] (t = 1 at the splat's front point vp, view space, camera at the origin; tBack at its
+// back point) that lies inside a clip box; the nearest box wins. Returns false when the chord misses every box.
+#define AIVERSE_LIQUA_GLSL_CLIP \
+    "bool clipChord(vec3 vp,float tBack,out float t0,out float t1){\n" \
+    "  int n=int(ref.z+0.5);t0=1.0;t1=tBack;if(n<=0)return true;\n" \
+    "  vec3 o=view[3].xyz,c=-vec3(dot(view[0].xyz,o),dot(view[1].xyz,o),dot(view[2].xyz,o));\n" \
+    "  vec3 d=vec3(dot(view[0].xyz,vp),dot(view[1].xyz,vp),dot(view[2].xyz,vp));\n" \
+    "  vec3 inv=1.0/(abs(d)+vec3(1e-9))*sign(d+vec3(1e-12));bool hit=false;float best=1e30,far=0.0;\n" \
+    "  for(int i=0;i<8;++i){if(i>=n)break;\n" \
+    "    vec3 a=(boxes[i*2].xyz-c)*inv,b=(boxes[i*2+1].xyz-c)*inv,lo=min(a,b),hi=max(a,b);\n" \
+    "    float e=max(max(max(lo.x,lo.y),lo.z),1.0),x=min(min(min(hi.x,hi.y),hi.z),tBack);\n" \
+    "    if(e<=x&&e<best){best=e;far=x;hit=true;}}\n" \
+    "  t0=best;t1=far;return hit;}\n"
+#define AIVERSE_LIQUA_MSL_CLIP \
+    "static bool clipChord(constant U0& u,float3 vp,float tBack,thread float& t0,thread float& t1){\n" \
+    "  int n=int(u.ref.z+0.5);t0=1.0;t1=tBack;if(n<=0)return true;\n" \
+    "  float3 o=u.view[3].xyz,c=-float3(dot(u.view[0].xyz,o),dot(u.view[1].xyz,o),dot(u.view[2].xyz,o));\n" \
+    "  float3 d=float3(dot(u.view[0].xyz,vp),dot(u.view[1].xyz,vp),dot(u.view[2].xyz,vp));\n" \
+    "  float3 inv=1.0/(abs(d)+float3(1e-9))*sign(d+float3(1e-12));bool hit=false;float best=1e30,far=0.0;\n" \
+    "  for(int i=0;i<8;++i){if(i>=n)break;\n" \
+    "    float3 a=(u.boxes[i*2].xyz-c)*inv,b=(u.boxes[i*2+1].xyz-c)*inv,lo=min(a,b),hi=max(a,b);\n" \
+    "    float e=max(max(max(lo.x,lo.y),lo.z),1.0),x=min(min(min(hi.x,hi.y),hi.z),tBack);\n" \
+    "    if(e<=x&&e<best){best=e;far=x;hit=true;}}\n" \
+    "  t0=best;t1=far;return hit;}\n"
 
 // Particle texel: xyz world position, w = material * 8192 + clamp(T, -1000, 7000) + 1000.
 inline constexpr const char* kSplatVertex = R"(
@@ -43,7 +73,7 @@ void main(){
 
 inline constexpr const char* kDepthFragment = R"(
 precision highp float;
-)" AIVERSE_LIQUA_GLSL_UNIFORMS R"(
+)" AIVERSE_LIQUA_GLSL_UNIFORMS AIVERSE_LIQUA_GLSL_CLIP R"(
 in vec2 q;
 in vec3 centre;
 flat in float temperature;
@@ -52,7 +82,10 @@ flat in float seed;
 layout(location=0) out vec4 frag;
 void main(){
     float r2=dot(q,q);if(r2>1.0)discard;
-    vec3 vp=centre+vec3(q*cfg.x,sqrt(1.0-r2)*cfg.x);
+    float hz=sqrt(1.0-r2)*cfg.x,t0,t1;
+    vec3 vp=centre+vec3(q*cfg.x,hz);
+    if(!clipChord(vp,(centre.z-hz)/vp.z,t0,t1))discard;
+    vp*=t0;
     vec4 clip=proj*vec4(vp,1.0);float z=clip.z/clip.w;
     gl_FragDepth=cfg.y>0.5?z:z*0.5+0.5;
     frag=vec4(-vp.z-ref.x,temperature,material,0.5+0.5*seed);
@@ -60,7 +93,7 @@ void main(){
 
 inline constexpr const char* kThicknessFragment = R"(
 precision highp float;
-)" AIVERSE_LIQUA_GLSL_UNIFORMS R"(
+)" AIVERSE_LIQUA_GLSL_UNIFORMS AIVERSE_LIQUA_GLSL_CLIP R"(
 in vec2 q;
 in vec3 centre;
 flat in float temperature;
@@ -68,7 +101,10 @@ flat in float material;
 layout(location=0) out vec4 frag;
 void main(){
     float r2=dot(q,q);if(r2>1.0)discard;
-    float len=2.0*cfg.x*sqrt(1.0-r2)*cfg.z;
+    float hz=sqrt(1.0-r2)*cfg.x,t0,t1;
+    vec3 vp=centre+vec3(q*cfg.x,hz);
+    if(!clipChord(vp,(centre.z-hz)/vp.z,t0,t1))discard;
+    float len=(t1-t0)*(-vp.z)*cfg.z;
     vec4 m=mats[int(material+0.5)*2];
     frag=vec4(m.rgb*len,len);
 })";
@@ -78,7 +114,10 @@ layout(location=0) in vec2 a_pos;
 out vec2 ndc;
 void main(){ndc=a_pos;gl_Position=vec4(a_pos,0.0,1.0);})";
 
-// Bilateral smoothing of the linear depth along pass.xy; empty pixels stay empty, silhouettes stay sharp.
+// Narrow-range filter of the linear depth along pass.xy (Truong & Yuksel 2018, separable): neighbours more than
+// one particle radius behind are clamped to that range and ones in front are ignored, so the bumps between
+// particle spheres flatten while silhouettes and separate layers stay sharp. Kernel radius two projected particle
+// radii (at most 24 target pixels); three rounds of horizontal + vertical. Empty pixels stay empty.
 inline constexpr const char* kSmoothFragment = R"(
 precision highp float;
 precision highp int;
@@ -91,21 +130,25 @@ void main(){
     vec4 c=texelFetch(tex0,p,0);
     if(c.a==0.0){frag=c;return;}
     float d=c.r,px=cfg.x/((d+ref.x)*cam.x)*cam.z*0.5/max(ref.y,1.0);
-    int radius=int(clamp(px*1.5,1.0,12.0));float sigma=max(float(radius)*0.5,0.5);
+    int radius=int(clamp(px*2.5,1.0,24.0));float sigma=max(float(radius)*0.5,0.5),mu=cfg.x*1.5;
     ivec2 dir=ivec2(pass.xy);float sum=d,wsum=1.0,seed=c.a;
-    for(int i=1;i<=12;++i){
+    for(int i=1;i<=24;++i){
         if(i>radius)break;
+        float w=exp(-float(i*i)/(2.0*sigma*sigma));
         for(int s=-1;s<=1;s+=2){
             vec4 n=texelFetch(tex0,clamp(p+dir*(i*s),ivec2(0),size-1),0);
-            if(n.a==0.0)continue;
-            float dz=(n.r-d)/(cfg.x*2.0);
-            float w=exp(-float(i*i)/(2.0*sigma*sigma)-dz*dz);
-            sum+=n.r*w;seed+=n.a*w;wsum+=w;
+            if(n.a==0.0||n.r<d-mu)continue;
+            sum+=min(n.r,d+mu)*w;seed+=n.a*w;wsum+=w;
         }
     }
     frag=vec4(sum/wsum,c.g,c.b,seed/wsum);
 })";
 
+// Composite. The surface is read with a depth-aware bilinear filter at fragCoord / divisor (no blocks at half
+// resolution; the material index comes from the nearest texel), normals from its neighbours, thickness averaged
+// over about one particle. Clear liquids: Beer-Lambert absorption of the refracted scene (pass.z: the opaque
+// scene colour is bound) plus in-scattered body colour, Schlick Fresnel against a sky gradient, a sharp sun
+// highlight with a soft lobe. Opaque ones (mud, lava crust): lit body with a wet sheen; hot ones glow.
 inline constexpr const char* kCompositeFragment = R"(
 precision highp float;
 precision highp int;
@@ -116,16 +159,40 @@ uniform highp sampler2D tex2;
 in vec2 ndc;
 layout(location=0) out vec4 frag;
 vec3 viewAt(vec2 s,float d){d+=ref.x;return vec3(s.x*cam.x*d,s.y*cam.y*d,-d);}
-vec3 blackbody(float t){return vec3(1.0,clamp(t*1.4-0.35,0.0,1.0)*0.85,clamp(t*2.0-1.4,0.0,1.0)*0.6);}
+// glow colour of molten rock by heat 0..1: dark red, orange, yellow-white
+vec3 lavaRamp(float t){return mix(mix(vec3(0.45,0.03,0.0),vec3(1.0,0.30,0.03),smoothstep(0.0,0.55,t)),vec3(1.0,0.75,0.32),smoothstep(0.55,1.0,t));}
+vec3 hash3(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+// distance to the nearest Voronoi cell border (F2 - F1) in world space: crust plates and the cracks between them
+float cells(vec3 p){
+    vec3 i=floor(p),f=fract(p);float d1=8.0,d2=8.0;
+    for(int k=0;k<27;++k){
+        vec3 g=vec3(float(k%3-1),float((k/3)%3-1),float(k/9-1)),r=g+hash3(i+g)-f;float d=dot(r,r);
+        if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;
+    }
+    return sqrt(d2)-sqrt(d1);
+}
+float near(vec4 s,vec4 r){return (s.a>0.0&&abs(s.r-r.r)<cfg.x*2.0)?1.0:0.0;}
+vec4 surf(vec2 q){
+    ivec2 mx=textureSize(tex0,0)-1;vec2 t=q-0.5;ivec2 b=ivec2(floor(t));vec2 f=t-vec2(b);
+    vec4 s00=texelFetch(tex0,clamp(b,ivec2(0),mx),0),s10=texelFetch(tex0,clamp(b+ivec2(1,0),ivec2(0),mx),0);
+    vec4 s01=texelFetch(tex0,clamp(b+ivec2(0,1),ivec2(0),mx),0),s11=texelFetch(tex0,clamp(b+ivec2(1,1),ivec2(0),mx),0);
+    vec4 r=f.x<0.5?(f.y<0.5?s00:s01):(f.y<0.5?s10:s11);
+    if(r.a==0.0)return r;
+    float w00=(1.0-f.x)*(1.0-f.y)*near(s00,r),w10=f.x*(1.0-f.y)*near(s10,r);
+    float w01=(1.0-f.x)*f.y*near(s01,r),w11=f.x*f.y*near(s11,r);
+    vec4 v=(s00*w00+s10*w10+s01*w01+s11*w11)/max(w00+w10+w01+w11,1e-6);
+    return vec4(v.r,v.g,r.b,v.a);
+}
 void main(){
     float sc=max(ref.y,1.0);
-    vec2 dx=dFdx(ndc)*sc,dy=dFdy(ndc)*sc;
-    ivec2 p=min(ivec2(gl_FragCoord.xy/sc),textureSize(tex0,0)-1),size=textureSize(tex0,0),fp=ivec2(gl_FragCoord.xy);
-    vec4 c=texelFetch(tex0,p,0);
+    vec2 dx=dFdx(ndc)*sc,dy=dFdy(ndc)*sc,q=gl_FragCoord.xy/sc;
+    ivec2 size=textureSize(tex0,0),fp=ivec2(gl_FragCoord.xy);
+    vec4 c=surf(q);
     if(c.a==0.0)discard;
     vec3 p0=viewAt(ndc,c.r);
-    vec4 r=texelFetch(tex0,min(p+ivec2(1,0),size-1),0),l=texelFetch(tex0,max(p-ivec2(1,0),ivec2(0)),0);
-    vec4 u=texelFetch(tex0,min(p+ivec2(0,1),size-1),0),b=texelFetch(tex0,max(p-ivec2(0,1),ivec2(0)),0);
+    float px=cfg.x/((c.r+ref.x)*cam.x)*cam.z*0.5/sc,ns=clamp(px*0.5,1.0,6.0);
+    dx*=ns;dy*=ns;
+    vec4 r=surf(q+vec2(ns,0.0)),l=surf(q-vec2(ns,0.0)),u=surf(q+vec2(0.0,ns)),b=surf(q-vec2(0.0,ns));
     vec3 ex=r.a>0.0?viewAt(ndc+dx,r.r)-p0:vec3(0),wx=l.a>0.0?p0-viewAt(ndc-dx,l.r):vec3(0);
     vec3 ey=u.a>0.0?viewAt(ndc+dy,u.r)-p0:vec3(0),wy=b.a>0.0?p0-viewAt(ndc-dy,b.r):vec3(0);
     vec3 ddx=(r.a==0.0||(l.a>0.0&&abs(wx.z)<abs(ex.z)))?wx:ex;
@@ -133,26 +200,50 @@ void main(){
     vec3 v=normalize(-p0);
     vec3 n=cross(ddx,ddy);n=dot(n,n)>1e-20?normalize(n):v;if(dot(n,v)<0.0)n=-n;
     int m=int(c.b+0.5);vec4 look=mats[m*2],heat=mats[m*2+1];
-    vec4 t=texelFetch(tex1,p,0);float th=t.a;vec3 tint=th>0.0?t.rgb/th:look.rgb;
-    vec3 L=normalize(light.xyz);float diff=max(dot(n,L),0.0);
-    float spec=pow(max(dot(n,normalize(L+v)),0.0),96.0)*0.8;
-    float fres=0.02+0.98*pow(1.0-max(dot(n,v),0.0),5.0);
-    vec3 R=reflect(-v,n);vec3 sky=mix(vec3(0.32,0.36,0.42),vec3(0.62,0.76,0.95),clamp(R.y*0.5+0.5,0.0,1.0));
+    vec4 t=vec4(0.0);
+    // centre + two rings of 6 (0.75 and 1.5 splat radii, the outer ring turned by 30 degrees)
+    t=texelFetch(tex1,clamp(ivec2(q),ivec2(0),size-1),0);
+    for(int k=0;k<12;++k){
+        float a=float(k)*1.0471976+(k<6?0.0:0.5235988);
+        vec2 o=vec2(cos(a),sin(a))*max(px*(k<6?0.75:1.5),float(k<6?1:2));
+        t+=texelFetch(tex1,clamp(ivec2(q+o),ivec2(0),size-1),0);
+    }
+    t/=13.0;float th=t.a;vec3 tint=th>0.0?t.rgb/th:look.rgb;
+    // Metaball edge: the 9-tap thickness falls off smoothly across overlapping spheres, so its iso-line is a smooth
+    // outline instead of the scalloped rim of the splats; lone splats shrink to droplets.
+    float edge=smoothstep(0.22,0.42,th/max(2.0*cfg.x*cfg.z,1e-6));
+    if(edge<=0.0)discard;
+    vec3 L=normalize(light.xyz),H=normalize(L+v);
+    float ndl=max(dot(n,L),0.0),ndv=max(dot(n,v),0.0),ndh=max(dot(n,H),0.0);
+    float spec=pow(ndh,512.0)*3.0+pow(ndh,48.0)*0.25;
+    float fres=0.02+0.98*pow(1.0-ndv,5.0);
+    vec3 R=reflect(-v,n);float up=clamp(R.y*0.5+0.5,0.0,1.0);
+    vec3 sky=mix(vec3(0.42,0.46,0.50),mix(vec3(0.62,0.74,0.88),vec3(0.36,0.55,0.86),up),smoothstep(0.35,0.7,up));
     vec3 trans=exp(-(vec3(1.0)-tint)*heat.w*th);
-    float cover=1.0-exp(-th*heat.w*0.5);
-    vec3 behind=tint*(light.w+0.4*diff);float alpha=max(look.a,cover);
+    vec3 deep=tint*0.42*(light.w+0.6*ndl);
+    vec3 behind=mix(deep,tint*(light.w+0.4*ndl),0.35);float alpha=max(look.a,1.0-exp(-th*heat.w*0.5));
     if(pass.z>0.5){
         ivec2 o=clamp(fp+ivec2(n.xy*pass.w*min(th*4.0,1.0)),ivec2(0),textureSize(tex2,0)-1);
-        behind=texelFetch(tex2,o,0).rgb*trans;alpha=1.0;
+        behind=texelFetch(tex2,o,0).rgb*trans+deep*(vec3(1.0)-trans);alpha=1.0;
     }
     float hot=heat.y>heat.z?clamp((c.g-heat.z)/(heat.y-heat.z),0.0,1.0):0.0;
-    vec3 body=look.rgb*(light.w+diff)*mix(1.0,0.25,hot*step(0.001,heat.x));
+    vec3 body=look.rgb*(light.w+ndl);
+    float crack=0.0;
+    if(look.a>0.5){   // opaque bodies: world-space plates (crust on lava, clods in mud)
+        vec3 o=p0-view[3].xyz,w=vec3(dot(view[0].xyz,o),dot(view[1].xyz,o),dot(view[2].xyz,o));
+        w+=0.12*sin(w.zxy*4.3+w.yzx*2.1);float e=cells(w*2.6),e2=cells(w*7.0+vec3(7.1));
+        if(heat.x>0.001){
+            crack=max(1.0-smoothstep(0.0,0.03+0.20*hot,e),0.3*(1.0-smoothstep(0.0,0.02+0.05*hot,e2)))*hot;
+            body*=mix(1.0,0.35,hot)*(1.0-0.7*crack);
+        }else body*=0.9+0.14*smoothstep(0.05,0.6,e)+0.05*sin(dot(w,vec3(9.1,7.3,8.7)));
+    }
+    float sheen=look.a*(1.0-hot)*0.35;
     vec3 col=mix(behind,body,look.a);
-    col=mix(col,sky,fres*(1.0-look.a*0.7))+spec*vec3(1.0)*(1.0-0.6*look.a);
-    col+=blackbody(hot)*heat.x*(hot*hot*hot*hot*0.12+hot*1.4*smoothstep(0.76,0.81,c.a));
+    col=mix(col,sky,fres*(1.0-look.a*0.8))+vec3(spec)*((1.0-look.a)+sheen);
+    col+=lavaRamp(hot*(0.55+0.45*crack))*heat.x*(hot*hot*hot*0.18+crack*1.5);
     vec4 clip=proj*vec4(p0,1.0);float z=clip.z/clip.w;
     gl_FragDepth=cfg.y>0.5?z:z*0.5+0.5;
-    frag=vec4(col,clamp(alpha+fres*0.5,0.0,1.0));
+    frag=vec4(col,clamp(alpha+fres*0.5,0.0,1.0)*edge);
 })";
 
 inline constexpr const char* kMetal = AIVERSE_MSL_SOURCE(R"(
@@ -169,15 +260,22 @@ vertex SplatOut vs_splat(SplatIn in [[stage_in]],uint id [[instance_id]],constan
     o.position=u.proj*float4(o.centre+float3(in.corner*u.cfg.x,0.0),1.0);return o;
 }
 struct DepthOut {float4 color [[color(0)]];float depth [[depth(any)]];};
+)" AIVERSE_LIQUA_MSL_CLIP R"(
 fragment DepthOut fs_depth(SplatOut in [[stage_in]],constant U0& u [[buffer(1)]]){
     float r2=dot(in.q,in.q);if(r2>1.0)discard_fragment();
-    float3 vp=in.centre+float3(in.q*u.cfg.x,sqrt(1.0-r2)*u.cfg.x);
+    float hz=sqrt(1.0-r2)*u.cfg.x,t0,t1;
+    float3 vp=in.centre+float3(in.q*u.cfg.x,hz);
+    if(!clipChord(u,vp,(in.centre.z-hz)/vp.z,t0,t1))discard_fragment();
+    vp*=t0;
     float4 clip=u.proj*float4(vp,1.0);float z=clip.z/clip.w;
     DepthOut o;o.depth=u.cfg.y>0.5?z:z*0.5+0.5;o.color=float4(-vp.z-u.ref.x,in.temperature,in.material,0.5+0.5*in.seed);return o;
 }
 fragment float4 fs_thickness(SplatOut in [[stage_in]],constant U0& u [[buffer(1)]]){
     float r2=dot(in.q,in.q);if(r2>1.0)discard_fragment();
-    float len=2.0*u.cfg.x*sqrt(1.0-r2)*u.cfg.z;float4 m=u.mats[int(in.material+0.5)*2];
+    float hz=sqrt(1.0-r2)*u.cfg.x,t0,t1;
+    float3 vp=in.centre+float3(in.q*u.cfg.x,hz);
+    if(!clipChord(u,vp,(in.centre.z-hz)/vp.z,t0,t1))discard_fragment();
+    float len=(t1-t0)*(-vp.z)*u.cfg.z;float4 m=u.mats[int(in.material+0.5)*2];
     return float4(m.rgb*len,len);
 }
 struct ScreenIn {float2 pos [[attribute(0)]];};
@@ -187,30 +285,53 @@ fragment float4 fs_smooth(ScreenOut in [[stage_in]],constant U0& u [[buffer(1)]]
     int2 size=int2(tex0.get_width(),tex0.get_height()),p=int2(in.position.xy);
     float4 c=tex0.read(uint2(p));if(c.a==0.0)return c;
     float d=c.r,px=u.cfg.x/((d+u.ref.x)*u.cam.x)*u.cam.z*0.5/max(u.ref.y,1.0);
-    int radius=int(clamp(px*1.5,1.0,12.0));float sigma=max(float(radius)*0.5,0.5);
+    int radius=int(clamp(px*2.5,1.0,24.0));float sigma=max(float(radius)*0.5,0.5),mu=u.cfg.x*1.5;
     int2 dir=int2(u.pass.xy);float sum=d,wsum=1.0,seed=c.a;
-    for(int i=1;i<=12;++i){
+    for(int i=1;i<=24;++i){
         if(i>radius)break;
+        float w=exp(-float(i*i)/(2.0*sigma*sigma));
         for(int s=-1;s<=1;s+=2){
             float4 n=tex0.read(uint2(clamp(p+dir*(i*s),int2(0),size-1)));
-            if(n.a==0.0)continue;
-            float dz=(n.r-d)/(u.cfg.x*2.0);float w=exp(-float(i*i)/(2.0*sigma*sigma)-dz*dz);
-            sum+=n.r*w;seed+=n.a*w;wsum+=w;
+            if(n.a==0.0||n.r<d-mu)continue;
+            sum+=min(n.r,d+mu)*w;seed+=n.a*w;wsum+=w;
         }
     }
     return float4(sum/wsum,c.g,c.b,seed/wsum);
 }
 static float3 viewAt(constant U0& u,float2 s,float d){d+=u.ref.x;return float3(s.x*u.cam.x*d,s.y*u.cam.y*d,-d);}
-static float3 blackbody(float t){return float3(1.0,clamp(t*1.4-0.35,0.0,1.0)*0.85,clamp(t*2.0-1.4,0.0,1.0)*0.6);}
+static float3 lavaRamp(float t){return mix(mix(float3(0.45,0.03,0.0),float3(1.0,0.30,0.03),smoothstep(0.0,0.55,t)),float3(1.0,0.75,0.32),smoothstep(0.55,1.0,t));}
+static float3 hash3(float3 p){p=fract(p*float3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+static float cells(float3 p){
+    float3 i=floor(p),f=fract(p);float d1=8.0,d2=8.0;
+    for(int k=0;k<27;++k){
+        float3 g=float3(float(k%3-1),float((k/3)%3-1),float(k/9-1)),r=g+hash3(i+g)-f;float d=dot(r,r);
+        if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;
+    }
+    return sqrt(d2)-sqrt(d1);
+}
+static float nearW(float4 s,float4 r,float lim){return (s.a>0.0&&abs(s.r-r.r)<lim)?1.0:0.0;}
+static float4 surf(texture2d<float> tex0,float2 q,float lim){
+    int2 mx=int2(tex0.get_width(),tex0.get_height())-1;float2 t=q-0.5;int2 b=int2(floor(t));float2 f=t-float2(b);
+    float4 s00=tex0.read(uint2(clamp(b,int2(0),mx))),s10=tex0.read(uint2(clamp(b+int2(1,0),int2(0),mx)));
+    float4 s01=tex0.read(uint2(clamp(b+int2(0,1),int2(0),mx))),s11=tex0.read(uint2(clamp(b+int2(1,1),int2(0),mx)));
+    float4 r=f.x<0.5?(f.y<0.5?s00:s01):(f.y<0.5?s10:s11);
+    if(r.a==0.0)return r;
+    float w00=(1.0-f.x)*(1.0-f.y)*nearW(s00,r,lim),w10=f.x*(1.0-f.y)*nearW(s10,r,lim);
+    float w01=(1.0-f.x)*f.y*nearW(s01,r,lim),w11=f.x*f.y*nearW(s11,r,lim);
+    float4 v=(s00*w00+s10*w10+s01*w01+s11*w11)/max(w00+w10+w01+w11,1e-6);
+    return float4(v.r,v.g,r.b,v.a);
+}
 fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer(1)]],texture2d<float> tex0 [[texture(0)]],
                              texture2d<float> tex1 [[texture(1)]],texture2d<float> tex2 [[texture(2)]]){
-    float sc=max(u.ref.y,1.0);
-    float2 ndc=in.ndc,dx=dfdx(ndc)*sc,dy=dfdy(ndc)*sc;
-    int2 size=int2(tex0.get_width(),tex0.get_height()),p=min(int2(in.position.xy/sc),size-1),fp=int2(in.position.xy);
-    float4 c=tex0.read(uint2(p));if(c.a==0.0)discard_fragment();
+    float sc=max(u.ref.y,1.0),lim=u.cfg.x*2.0;
+    float2 ndc=in.ndc,dx=dfdx(ndc)*sc,dy=dfdy(ndc)*sc,q=in.position.xy/sc;
+    int2 size=int2(tex0.get_width(),tex0.get_height()),fp=int2(in.position.xy);
+    float4 c=surf(tex0,q,lim);if(c.a==0.0)discard_fragment();
     float3 p0=viewAt(u,ndc,c.r);
-    float4 r=tex0.read(uint2(min(p+int2(1,0),size-1))),l=tex0.read(uint2(max(p-int2(1,0),int2(0))));
-    float4 t0=tex0.read(uint2(min(p+int2(0,1),size-1))),b=tex0.read(uint2(max(p-int2(0,1),int2(0))));
+    float px=u.cfg.x/((c.r+u.ref.x)*u.cam.x)*u.cam.z*0.5/sc,ns=clamp(px*0.5,1.0,6.0);
+    dx*=ns;dy*=ns;
+    float4 r=surf(tex0,q+float2(ns,0),lim),l=surf(tex0,q-float2(ns,0),lim);
+    float4 t0=surf(tex0,q+float2(0,ns),lim),b=surf(tex0,q-float2(0,ns),lim);
     float3 ex=r.a>0.0?viewAt(u,ndc+dx,r.r)-p0:float3(0),wx=l.a>0.0?p0-viewAt(u,ndc-dx,l.r):float3(0);
     float3 ey=t0.a>0.0?viewAt(u,ndc+dy,t0.r)-p0:float3(0),wy=b.a>0.0?p0-viewAt(u,ndc-dy,b.r):float3(0);
     float3 ddx=(r.a==0.0||(l.a>0.0&&abs(wx.z)<abs(ex.z)))?wx:ex;
@@ -218,24 +339,45 @@ fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer
     float3 v=normalize(-p0);
     float3 n=cross(ddx,ddy);n=dot(n,n)>1e-20?normalize(n):v;if(dot(n,v)<0.0)n=-n;
     int m=int(c.b+0.5);float4 look=u.mats[m*2],heat=u.mats[m*2+1];
-    float4 t=tex1.read(uint2(p));float th=t.a;float3 tint=th>0.0?t.rgb/th:look.rgb;
-    float3 L=normalize(u.light.xyz);float diff=max(dot(n,L),0.0);
-    float spec=pow(max(dot(n,normalize(L+v)),0.0),96.0)*0.8;
-    float fres=0.02+0.98*pow(1.0-max(dot(n,v),0.0),5.0);
-    float3 R=reflect(-v,n);float3 sky=mix(float3(0.32,0.36,0.42),float3(0.62,0.76,0.95),clamp(R.y*0.5+0.5,0.0,1.0));
+    float4 t=float4(0.0);
+    t=tex1.read(uint2(clamp(int2(q),int2(0),size-1)));
+    for(int k=0;k<12;++k){
+        float a=float(k)*1.0471976+(k<6?0.0:0.5235988);
+        float2 o=float2(cos(a),sin(a))*max(px*(k<6?0.75:1.5),float(k<6?1:2));
+        t+=tex1.read(uint2(clamp(int2(q+o),int2(0),size-1)));
+    }
+    t/=13.0;float th=t.a;float3 tint=th>0.0?t.rgb/th:look.rgb;
+    float edge=smoothstep(0.22,0.42,th/max(2.0*u.cfg.x*u.cfg.z,1e-6));
+    if(edge<=0.0)discard_fragment();
+    float3 L=normalize(u.light.xyz),H=normalize(L+v);
+    float ndl=max(dot(n,L),0.0),ndv=max(dot(n,v),0.0),ndh=max(dot(n,H),0.0);
+    float spec=pow(ndh,512.0)*3.0+pow(ndh,48.0)*0.25;
+    float fres=0.02+0.98*pow(1.0-ndv,5.0);
+    float3 R=reflect(-v,n);float up=clamp(R.y*0.5+0.5,0.0,1.0);
+    float3 sky=mix(float3(0.42,0.46,0.50),mix(float3(0.62,0.74,0.88),float3(0.36,0.55,0.86),up),smoothstep(0.35,0.7,up));
     float3 trans=exp(-(float3(1.0)-tint)*heat.w*th);
-    float cover=1.0-exp(-th*heat.w*0.5);
-    float3 behind=tint*(u.light.w+0.4*diff);float alpha=max(look.a,cover);
+    float3 deep=tint*0.42*(u.light.w+0.6*ndl);
+    float3 behind=mix(deep,tint*(u.light.w+0.4*ndl),0.35);float alpha=max(look.a,1.0-exp(-th*heat.w*0.5));
     if(u.pass.z>0.5){
         int2 o=clamp(fp+int2(n.xy*u.pass.w*min(th*4.0,1.0)),int2(0),int2(tex2.get_width(),tex2.get_height())-1);
-        behind=tex2.read(uint2(o)).rgb*trans;alpha=1.0;
+        behind=tex2.read(uint2(o)).rgb*trans+deep*(float3(1.0)-trans);alpha=1.0;
     }
     float hot=heat.y>heat.z?clamp((c.g-heat.z)/(heat.y-heat.z),0.0,1.0):0.0;
-    float3 body=look.rgb*(u.light.w+diff)*mix(1.0,0.25,hot*step(0.001,heat.x));
+    float3 body=look.rgb*(u.light.w+ndl);
+    float crack=0.0;
+    if(look.a>0.5){
+        float3 o=p0-u.view[3].xyz,w=float3(dot(u.view[0].xyz,o),dot(u.view[1].xyz,o),dot(u.view[2].xyz,o));
+        w+=0.12*sin(w.zxy*4.3+w.yzx*2.1);float e=cells(w*2.6),e2=cells(w*7.0+float3(7.1));
+        if(heat.x>0.001){
+            crack=max(1.0-smoothstep(0.0,0.03+0.20*hot,e),0.3*(1.0-smoothstep(0.0,0.02+0.05*hot,e2)))*hot;
+            body*=mix(1.0,0.35,hot)*(1.0-0.7*crack);
+        }else body*=0.9+0.14*smoothstep(0.05,0.6,e)+0.05*sin(dot(w,float3(9.1,7.3,8.7)));
+    }
+    float sheen=look.a*(1.0-hot)*0.35;
     float3 col=mix(behind,body,look.a);
-    col=mix(col,sky,fres*(1.0-look.a*0.7))+spec*float3(1.0)*(1.0-0.6*look.a);
-    col+=blackbody(hot)*heat.x*(hot*hot*hot*hot*0.12+hot*1.4*smoothstep(0.76,0.81,c.a));
+    col=mix(col,sky,fres*(1.0-look.a*0.8))+float3(spec)*((1.0-look.a)+sheen);
+    col+=lavaRamp(hot*(0.55+0.45*crack))*heat.x*(hot*hot*hot*0.18+crack*1.5);
     float4 clip=u.proj*float4(p0,1.0);float z=clip.z/clip.w;
-    DepthOut o;o.depth=u.cfg.y>0.5?z:z*0.5+0.5;o.color=float4(col,clamp(alpha+fres*0.5,0.0,1.0));return o;
+    DepthOut o;o.depth=u.cfg.y>0.5?z:z*0.5+0.5;o.color=float4(col,clamp(alpha+fres*0.5,0.0,1.0)*edge);return o;
 })");
 }

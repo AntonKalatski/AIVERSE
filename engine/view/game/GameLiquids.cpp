@@ -33,7 +33,8 @@ int liquidResolutionScale(uint8_t resolution) {
 void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, LiquidSceneFrame& out) {
     out.particles.clear();
     out.walls.clear();
-    out.radius = 0;
+    out.bounds.clear();
+    out.radius = 0; out.spacing = 0;
     out.volumes = 0;
     out.resolutionScale = 1;
     if (world.countExisting<fluid::LiquaVolume>() == 0) return;
@@ -47,17 +48,18 @@ void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, Liquid
         const auto& p = s.params();
         fluid::LiquaLook look;
         if (auto it = looks.find(e.index); it != looks.end()) look = it->second;
-        if (look.walls)   // an empty container is still drawn
-            out.walls.push_back({{float(p.boxLo.x.toDouble()), float(p.boxLo.y.toDouble()), float(p.boxLo.z.toDouble())},
-                                 {float(p.boxHi.x.toDouble()), float(p.boxHi.y.toDouble()), float(p.boxHi.z.toDouble())}});
+        const LiquidSceneFrame::Box box{{float(p.boxLo.x.toDouble()), float(p.boxLo.y.toDouble()), float(p.boxLo.z.toDouble())},
+                                        {float(p.boxHi.x.toDouble()), float(p.boxHi.y.toDouble()), float(p.boxHi.z.toDouble())}};
+        if (look.walls) out.walls.push_back(box);   // an empty container is still drawn
         if (s.positions().empty()) return;
+        out.bounds.push_back(box);
         std::array<uint32_t, fluid::kLiquaMaxMaterials> slot{};
         for (uint32_t i = 0; i < fluid::kLiquaMaxMaterials; ++i)
             slot[i] = look.presets[i] != fluid::kLiquaLookAuto && look.presets[i] <= uint8_t(fluid::LiquaPreset::Lava)
                           ? look.presets[i] : uint32_t(liquidLookGuess(p.materials[i]));
         const float h = float(p.h.toDouble());
         const float radius = look.radiusMm ? float(look.radiusMm) * 0.001f : 0.6f * float(p.spacing.toDouble()) * h;
-        out.radius = std::max(out.radius, radius);
+        if (radius >= out.radius) { out.radius = radius; out.spacing = float(p.spacing.toDouble()) * h; }
         // the finest resolution any volume asks for wins (one surface for all volumes)
         const int scale = liquidResolutionScale(look.resolution);
         out.resolutionScale = out.resolutionScale ? std::min(out.resolutionScale, scale) : scale;
@@ -104,7 +106,9 @@ void GameLiquidsView::drawWalls(render::Renderer3D& r, gfx::Device& dev, const L
         const float t = std::clamp(0.02f * std::max({x1 - x0, z1 - z0}), 0.02f, 0.08f);   // wall thickness, outside
         const float f = t * 1.6f;                                                        // frame bar size
         // glass: floor and four walls just outside the container
-        slab({x0 - t, y0 - t, z0 - t}, {x1 + t, y0, z1 + t}, glass, glassFlags, 0.9f);
+        // (the floor's top sits a little under the container: boxes usually stand on the ground, a coplanar
+        //  transparent face would z-fight with it)
+        slab({x0 - t, y0 - t, z0 - t}, {x1 + t, y0 - 0.3f * t, z1 + t}, glass, glassFlags, 0.9f);
         slab({x0 - t, y0, z0 - t}, {x0, y1, z1 + t}, glass, glassFlags, 0.9f);
         slab({x1, y0, z0 - t}, {x1 + t, y1, z1 + t}, glass, glassFlags, 0.9f);
         slab({x0, y0, z0 - t}, {x1, y1, z0}, glass, glassFlags, 0.9f);
@@ -137,6 +141,13 @@ bool GameLiquidsView::draw(render::Renderer3D& r, gfx::Device& dev, const Liquid
         dev_ = &dev;
     }
     renderer_->setRadius(frame.radius > 0 ? frame.radius : 0.03f);
+    renderer_->setThicknessScale(fluid::liquaThicknessScale(frame.spacing, renderer_->radius()));
+    {   // cut the surface to the volumes' boxes (flat against glass and floors); more than 8 volumes: no cut
+        std::vector<fluid::LiquaRenderer::ClipBox> clip;
+        if (frame.bounds.size() <= 8)
+            for (const auto& b : frame.bounds) clip.push_back({{b.lo[0], b.lo[1], b.lo[2]}, {b.hi[0], b.hi[1], b.hi[2]}});
+        renderer_->setClipBoxes(clip);
+    }
     renderer_->setResolutionScale(frame.resolutionScale);
     if (!renderer_->upload(frame.particles)) return false;
     fluid::LiquaCamera cam;
@@ -151,8 +162,11 @@ bool GameLiquidsView::draw(render::Renderer3D& r, gfx::Device& dev, const Liquid
     const float len = std::sqrt(sun.x * sun.x + sun.y * sun.y + sun.z * sun.z);
     if (len > 1e-6f) cam.lightDir = {sun.x / len, sun.y / len, sun.z / len};
     if (!renderer_->prepare(cam)) return false;
+    // Clear liquids refract the opaque scene behind them: ask the renderer for its opaque capture this frame.
+    r.requestOpaqueCapture();
     fluid::LiquaRenderer* lr = renderer_.get();
-    r.drawCustom([lr](gfx::Device&) { lr->composite(gfx::PixelFormat::RGBA8, {}, true); });
+    render::Renderer3D* rp = &r;
+    r.drawCustom([lr, rp](gfx::Device&) { lr->composite(gfx::PixelFormat::RGBA8, rp->opaqueCaptureColor(), true); });
     return true;
 }
 

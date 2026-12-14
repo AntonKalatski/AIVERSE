@@ -21,10 +21,12 @@ namespace aiverse::game {
 struct LiquidSceneFrame {
     std::vector<fluid::LiquaRenderParticle> particles; // world metres, material = fluid::LiquaPreset index
     float radius = 0;                                  // splat radius in metres (largest of the volumes)
+    float spacing = 0;                                 // particle spacing in metres (of the volume with that radius)
     uint32_t volumes = 0;
     int resolutionScale = 1;                           // 1 full, 2 half (surface passes)
     struct Box { float lo[3], hi[3]; };
     std::vector<Box> walls;                            // containers drawn as glass, world metres
+    std::vector<Box> bounds;                           // every volume's box: the surface is cut to them
 };
 
 // Resolution divisor for a recorded LiquaLook.resolution (0 auto: 2 on the web and phones, else 1).

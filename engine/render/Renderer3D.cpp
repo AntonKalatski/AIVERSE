@@ -884,6 +884,7 @@ void Renderer3D::beginScene(const Camera& cam, int fbW, int fbH) {
     opaqueAoGeometryProvider_={};opaqueAoGpuGeometryProvider_={};
     resetAutomaticOpaqueAoGeometry();automaticAoCaptureAllowed_=true;
     items_.clear(); meshSnapshots_.clear(); lines_.clear(); tris_.clear(); custom_.clear(); sunVsmRoadOverlayCount_=sunVsmGroundOverlayCount_=sunVsmGameplayOverlayCount_=0; customOpaque_.clear(); customShadow_.clear(); customFeedback_.clear();
+    customCaptureDemand_=customCaptureTaken_=false;
     customAoReplays_.clear();customAoCertifiedOpaque_=0;customAoReplayFailed_=false;
     motionReactiveDraws_.clear();
     displayDraws_.clear(); // per-scene extensions register after beginScene
@@ -4696,6 +4697,9 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         }
         capture=true;break;
     }
+    // Custom draws that refract the opaque scene (requestOpaqueCapture): main view only.
+    if(customCaptureDemand_&&geometryMainView_&&!auxiliaryModelPass_&&!probeBakePass_)capture=true;
+    customCaptureTaken_=false;
     section("main.opaque");
     // Record only the actual main opaque encoder, not preparation or
     // auxiliary cameras. Opaque extension draws need their own exact replay
@@ -4808,6 +4812,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
     if(capture) {
         cpuSection("main.captureBegin");
         capture=beginSceneCapture(sw,sh);
+        customCaptureTaken_=capture&&customCaptureDemand_&&sceneColor_.valid();
     }
     cpuSection("main.opaqueMeshes");
     if(capture)macroSelectedCommands_.block(macro::SelectedOpaqueBlocker::SceneCapture);
