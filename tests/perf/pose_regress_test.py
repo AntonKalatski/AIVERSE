@@ -17,6 +17,10 @@ opt = lambda k: a[a.index(k) + 1]
 pose, ppm, rep = opt("--start"), opt("--capture"), opt("--output")
 shade = int(os.environ.get("FAKE_SHADE", "100"))
 p95 = float(os.environ.get("FAKE_P95", "16"))
+once = os.environ.get("FAKE_SLOW_ONCE")  # marker file: the first measurement is slow, then normal
+if once and os.path.exists(once):
+    os.remove(once)
+    p95 = 30.0
 w, h = 32, 16
 with open(ppm, "wb") as f:
     f.write(b"P6\n%d %d\n255\n" % (w, h))
@@ -61,7 +65,11 @@ def main():
         rc, out = run(tmp, FAKE_P95=17)
         assert rc == 0, out                                                # +1 ms (6%): within tolerance
         rc, out = run(tmp, FAKE_P95=24)
-        assert rc == 1 and "p95Ms 16.00 -> 24.00" in out, out              # +50%: regression
+        assert rc == 1 and "p95Ms 16.00 -> 24.00" in out and "re-measuring (2/2)" in out, out  # +50% every try
+        (tmp / "slow-once").write_text("")
+        rc, out = run(tmp, FAKE_SLOW_ONCE=tmp / "slow-once")
+        assert rc == 0 and "re-measuring (1/2)" in out, out              # one cold hitch: re-measured, passes
+        rc, out = run(tmp, FAKE_P95=24)
         summary = json.loads((tmp / "cur" / "summary.json").read_text())
         assert summary["regressions"] and summary["baseline"] == "present", summary
     print("pose_regress_test: ok")

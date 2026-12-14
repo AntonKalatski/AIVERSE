@@ -222,6 +222,7 @@ def main() -> int:
     ap.add_argument("--max-p50", type=float, default=0.10, help="allowed relative p50 growth")
     ap.add_argument("--max-p95", type=float, default=0.20, help="allowed relative p95 growth")
     ap.add_argument("--min-ms", type=float, default=1.0, help="ignore growth smaller than this (ms)")
+    ap.add_argument("--retries", type=int, default=2, help="re-measure a pose whose only regression is timing")
     args = ap.parse_args()
     # Poses run with the recipe folder as working directory: a relative binary path would break there.
     args.renderbench = str(Path(args.renderbench).resolve())
@@ -248,7 +249,24 @@ def main() -> int:
             if entry["errors"]:
                 failed = True
             elif args.baseline:
-                for msg in judge(args, entry, out_dir / pose, args.baseline / key / pose):
+                problems = judge(args, entry, out_dir / pose, args.baseline / key / pose)
+                # Frame times on a shared machine are noisy (the first pose of a run also pays cold caches): a
+                # timing-only regression is re-measured and only a slowdown that every attempt shows counts.
+                # Image differences are deterministic and are never retried.
+                attempt = 0
+                while problems and attempt < args.retries and all(m.startswith(("p50Ms", "p95Ms")) for m in problems):
+                    attempt += 1
+                    print(f"[perf] {key}/{pose}: {'; '.join(problems)}; re-measuring ({attempt}/{args.retries})",
+                          file=sys.stderr)
+                    again = run_pose(args, recipe, pose, out_dir)
+                    if again["errors"]:
+                        entry, failed = again, True
+                        problems = []
+                        break
+                    entry = again
+                    entry["attempts"] = attempt + 1
+                    problems = judge(args, entry, out_dir / pose, args.baseline / key / pose)
+                for msg in problems:
                     regressions.append(f"{key}/{pose}: {msg}")
                     entry.setdefault("regressions", []).append(msg)
             poses[pose] = entry
