@@ -43,6 +43,7 @@ float erfA(float x){
     return s*y;
 }
 float sigm(float x){return 1.0/(1.0+exp(-x));}
+uint nhash(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
 float softp(float x){return x>20.0?x:log(1.0+exp(x));}
 float fmodT(float a,float b){return a-b*trunc(a/b);}
 float powT(float a,float b){
@@ -515,6 +516,101 @@ inline constexpr char kQConv[] = R"S(
     ST(SLOT(7),e,float(clampQ(y,PI(19)!=0)));
 )S";
 
+inline constexpr char kGatherElements[] = R"S(
+    int rank=PI(0);int axis=PI(1);int L=PI(2);
+    uint rem=e;uint off=0u;
+    for(int d=rank-1;d>=0;--d){
+        uint n=uint(PI(8+d));uint k=rem%n;rem/=n;
+        if(d!=axis)off+=k*uint(PI(16+d));
+    }
+    int k=int(LD(SLOT(1),e));
+    if(k<0)k+=L;
+    k=max(0,min(L-1,k));
+    ST(SLOT(7),e,LD(SLOT(0),off+uint(k)*uint(PI(16+axis))));
+)S";
+
+inline constexpr char kGatherND[] = R"S(
+    int depth=PI(0);uint inner=uint(PI(1));uint rows=uint(PI(2));
+    uint inn=e%inner;uint row=e/inner;uint b=row/rows;
+    uint off=b*uint(PI(3))+inn;
+    for(int t=0;t<depth;++t){
+        int n=PI(8+t);
+        int k=int(LD(SLOT(1),row*uint(depth)+uint(t)));
+        if(k<0)k+=n;
+        k=max(0,min(n-1,k));
+        off+=uint(k)*uint(PI(16+t));
+    }
+    ST(SLOT(7),e,LD(SLOT(0),off));
+)S";
+
+inline constexpr char kScatterND[] = R"S(
+    int depth=PI(0);int mode=PI(3);uint inner=uint(PI(1));uint rows=uint(PI(2));
+    uint inn=e%inner;uint block=e/inner;
+    float v=LD(SLOT(0),e);
+    for(uint r=0u;r<rows;++r){
+        uint target=0u;
+        for(int t=0;t<depth;++t){
+            int n=PI(8+t);
+            int k=int(LD(SLOT(1),r*uint(depth)+uint(t)));
+            if(k<0)k+=n;
+            k=max(0,min(n-1,k));
+            target+=uint(k)*uint(PI(16+t));
+        }
+        if(target!=block)continue;
+        float u=LD(SLOT(2),r*inner+inn);
+        if(mode==0)v=u;
+        else if(mode==1)v=v+u;
+        else if(mode==2)v=v*u;
+        else if(mode==3)v=u>v?u:v;
+        else v=u<v?u:v;
+    }
+    ST(SLOT(7),e,v);
+)S";
+
+inline constexpr char kCumSum[] = R"S(
+    int L=PI(0);uint inner=uint(PI(1));
+    uint inn=e%inner;uint a=(e/inner)%uint(L);uint o=e/(inner*uint(L));
+    uint base=o*uint(L)*inner+inn;
+    float acc=0.0;
+    if(PI(3)==0){
+        int last=PI(2)!=0?int(a)-1:int(a);
+        for(int j=0;j<=last;++j)acc+=LD(SLOT(0),base+uint(j)*inner);
+    }else{
+        int first=PI(2)!=0?int(a)+1:int(a);
+        for(int j=L-1;j>=first;--j)acc+=LD(SLOT(0),base+uint(j)*inner);
+    }
+    ST(SLOT(7),e,acc);
+)S";
+
+inline constexpr char kNonZero[] = R"S(
+    int rank=PI(0);uint N=uint(PI(1));uint K=uint(max(1,PI(2)));
+    uint d=e/K;uint j=e%K;
+    uint seen=0u;uint at=N>0u?N-1u:0u;
+    for(uint q=0u;q<N;++q){
+        if(LD(SLOT(0),q)!=0.0){
+            if(seen==j){at=q;break;}
+            seen++;
+        }
+    }
+    uint c=0u;
+    for(int t=rank-1;t>=0;--t){
+        uint n=uint(PI(8+t));
+        if(t==int(d))c=at%n;
+        at/=n;
+    }
+    ST(SLOT(7),e,float(c));
+)S";
+
+inline constexpr char kRandom[] = R"S(
+    uint seed=uint(PI(1));
+    uint h1=nhash(seed^nhash(e*2u+1u));uint h2=nhash(seed^nhash(e*2u+2u));
+    float u1=float((h1>>8)+1u)*(1.0/16777216.0);float u2=float(h2>>8)*(1.0/16777216.0);
+    float v;
+    if(PI(0)==0)v=PF(0)+PF(1)*sqrt(-2.0*log(u1))*cos(6.283185307179586*u2);
+    else v=PF(0)+(PF(1)-PF(0))*u2;
+    ST(SLOT(7),e,v);
+)S";
+
 // Body per Kernel value (index = Kernel).
 inline const char* body(Kernel k) {
     switch (k) {
@@ -535,6 +631,12 @@ inline const char* body(Kernel k) {
     case Kernel::Quantize: return kQuantize;
     case Kernel::QMatMul: return kQMatMul;
     case Kernel::QConv: return kQConv;
+    case Kernel::GatherElements: return kGatherElements;
+    case Kernel::GatherND: return kGatherND;
+    case Kernel::ScatterND: return kScatterND;
+    case Kernel::CumSum: return kCumSum;
+    case Kernel::NonZero: return kNonZero;
+    case Kernel::Random: return kRandom;
     default: return nullptr;
     }
 }
@@ -609,6 +711,7 @@ public:
         outputEnd_ = 0;
         for (const PlanIo& o : plan.outputs)
             if (!(o.slot & kSlotConst)) outputEnd_ = std::max(outputEnd_, o.slot + o.count());
+        for (const PlanGuard& g : plan.guards) outputEnd_ = std::max(outputEnd_, g.slot + uint32_t(g.values.size()));
         if (!weights_.valid() || !arena_.valid()) { shutdown(d); return false; }
         return true;
     }
@@ -622,10 +725,12 @@ public:
         d.updateBuffer(arena_, data, size_t(count) * sizeof(float), size_t(slot) * sizeof(float));
     }
     // Encodes every step inside the caller's open frame. False = do not use the results.
-    bool encode(gfx::Device& d, const NeuralPlan& plan) {
-        if (device_ != &d) return false;
-        for (const StepParams& s : plan.steps)
-            if (!kernels_.encode(d, s, weights_, arena_)) return false;
+    bool encode(gfx::Device& d, const NeuralPlan& plan) { return encode(d, plan, 0, uint32_t(plan.steps.size())); }
+    // Steps [first, end) only (the session encodes one kernel family at a time while profiling).
+    bool encode(gfx::Device& d, const NeuralPlan& plan, uint32_t first, uint32_t end) {
+        if (device_ != &d || end > plan.steps.size()) return false;
+        for (uint32_t i = first; i < end; ++i)
+            if (!kernels_.encode(d, plan.steps[i], weights_, arena_)) return false;
         return true;
     }
     // After GPU completion: the arena prefix that holds every output.

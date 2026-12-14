@@ -106,7 +106,8 @@
           }
         ],
         "render": {
-          "radius": 0.154
+          "radius": 0.154,
+          "walls": true
         }
       },
       {
@@ -147,7 +148,8 @@
           }
         ],
         "render": {
-          "radius": 0.154
+          "radius": 0.154,
+          "walls": true
         }
       },
       {
@@ -205,7 +207,8 @@
           }
         ],
         "render": {
-          "radius": 0.154
+          "radius": 0.154,
+          "walls": true
         }
       }
     ]

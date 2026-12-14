@@ -80,6 +80,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(aq) == 2 and len(af) == 2 and all(abs(x - y) < 0.1 for x, y in zip(aq, af)), (aq, af)
     assert af[0] > 0.5 and af[1] < -0.5, af   # teacher would say (+1, -1) for this offset
     assert bench["runs"] == 50 and bench["cpuMs"] > 0, bench
+    rows = {r["row"]: r for r in bench["profile"]}
+    assert "neural.gemm" in rows and rows["neural.gemm"]["callsPerRun"] >= 1, bench
+    assert abs(sum(r["share"] for r in bench["profile"]) - 1.0) < 0.01, bench
     assert ds["rows"] == 10 and ds["observation"] == 2 and ds["ticks"] == [0, 9], ds
     assert abs(ds["observationColumns"][1]["mean"] + 0.5) < 1e-6, ds
     assert "not found" in error(replies[8])

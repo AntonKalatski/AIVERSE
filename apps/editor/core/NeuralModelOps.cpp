@@ -8,10 +8,12 @@
 // Paths are project-relative files (.onnx, .synds) inside the open game.
 #include "NeuralModelOps.h"
 
+#include "engine/compute/ComputeProfile.h"
 #include "engine/neural/NeuralDataset.h"
 #include "engine/neural/NeuralSession.h"
 #include "engine/neural/OnnxReader.h"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -233,7 +235,7 @@ void registerNeuralModelOps(Workspace& ws) {
         R"(},"required":["model"],"additionalProperties":false})";
     add("neural_benchmark",
         "Average CPU run time of a model over 'runs' runs (default 20) after one warm-up, with its multiply-add count and "
-        "the resulting throughput. GPU timing needs a host with a compute device (Studio, profiler); this headless "
+        "the resulting throughput, and 'profile': the time per Compute Profiler row (neural.gemm, neural.conv, ...). GPU timing needs a host with a compute device (Studio, profiler); this headless "
         "operation reports it as unavailable. Read-only.",
         benchSchema.c_str(), [w](const Json& p) {
             const nn::NeuralModel m = loadModel(*w, p);
@@ -251,6 +253,36 @@ void registerNeuralModelOps(Workspace& ws) {
             r.set("multiplyAdds", Json::number(int64_t(s.plan().multiplyAdds)));
             r.set("cpuGmacs", Json::number(ms > 0 ? double(s.plan().multiplyAdds) / (ms * 1e6) : 0.0, 3));
             r.set("gpu", Json::string("unavailable in a headless host"));
+            // Where the time goes: the same runs again through a Compute Profiler (one frame per run), per catalog row.
+            aiverse::compute::ComputeProfiler profiler;
+            s.setProfiler(&profiler);
+            const uint32_t frames = uint32_t(std::clamp(runs, 1, int(aiverse::compute::kMaxComputeCaptureFrames)));
+            profiler.start(frames);
+            for (uint32_t i = 0; i < frames; ++i) {
+                s.runCpu();
+                profiler.endFrame(i + 1);
+            }
+            s.setProfiler(nullptr);
+            const auto twins = aiverse::compute::computeTwins();
+            std::vector<uint64_t> ns(twins.size(), 0), calls(twins.size(), 0);
+            uint64_t total = 0;
+            for (const auto& fr : profiler.frames())
+                for (size_t t = 0; t < twins.size(); ++t) {
+                    ns[t] += fr.twins[t].cpuNs;
+                    calls[t] += fr.twins[t].cpuCalls;
+                    total += fr.twins[t].cpuNs;
+                }
+            Json rows = Json::array();
+            for (size_t t = 0; t < twins.size(); ++t) {
+                if (!calls[t]) continue;
+                Json row = Json::object();
+                row.set("row", Json::string(std::string(twins[t].id)));
+                row.set("callsPerRun", Json::number(double(calls[t]) / frames, 2));
+                row.set("cpuMs", Json::number(double(ns[t]) / 1e6 / frames, 4));
+                row.set("share", Json::number(total ? double(ns[t]) / double(total) : 0.0, 3));
+                rows.push(row);
+            }
+            r.set("profile", rows);
             r.set("summary", Json::string(std::to_string(ms) + " ms per CPU run"));
             return r;
         });

@@ -20,7 +20,7 @@ static const char* kScene = R"({"liqua":{"volumes":[
   "fills":[{"lo":[0,0,0],"hi":[0.3,0.3,0.4],"material":0}],
   "emitters":[{"position":[0.7,0.45,0.2],"velocity":[-1,0,0],"radius":0.05,"material":1,"temperature":1150}],
   "drains":[{"lo":[0.0,0.0,0.0],"hi":[0.05,0.05,0.4]}],
-  "nereid":true,"render":{"radius":0.03}},
+  "nereid":true,"render":{"radius":0.03,"resolution":"half","walls":true}},
  {"id":"mud-slide","box":{"lo":[2,0,0],"hi":[3,0.5,0.5]},"materials":[{"preset":"mud"}],
   "fills":[{"lo":[2,0,0],"hi":[2.3,0.3,0.5]}]}
 ]}})";
@@ -82,6 +82,7 @@ int main() {
             {"{" + base + R"(,"emitters":[{"position":[5,0.5,0.5],"velocity":[1,0,0]}]})", "emitters[0].position"},
             {"{" + base + R"(,"substeps":20})", "substeps"},
             {"{" + base + R"(,"h":-1})", "parameters"},
+            {"{" + base + R"(,"render":{"resolution":"huge"}})", "render.resolution"},
         };
         for (const auto& [text, field] : bad) {
             const std::string e = expectError(text);
@@ -99,6 +100,41 @@ int main() {
         CHECK(a.emitted > 0 && a.drained > 0 && a.steps == 60, "preview emitter/drain/steps");
         CHECK(a.meanTemp > 20, "hot lava stream mixed in");
 
+        CHECK(vols[0].renderResolution == 2 && vols[0].renderWalls && !vols[1].renderWalls, "render resolution / walls");
+
+        // terrain as a boundary (F9b): a slope through the mud-slide container; fills stop at the ground and the
+        // mud stays above it while it slides; ground under the container gives no field
+        {
+            LiquaVolumeDesc mud = vols[1];
+            mud.terrain = true;
+            auto slope = [](Real x, Real) { return Real::fromRatio(12, 100) - (x - Real::fromInt(2)) * Real::fromRatio(10, 100); };
+            mud.sdf = liquaHeightSdf(mud.params, slope);
+            CHECK(!mud.sdf.values.empty() && mud.sdf.valid(), "height sdf built");
+            LiquaVolume vol;
+            CHECK(liquaBuildVolume(mud, vol), "build with sdf");
+            auto below = [&](const LiquaSolver& sv) {
+                size_t n = 0;
+                for (size_t i = 0; i < sv.size(); ++i) {
+                    const auto w = sv.worldPosition(i);
+                    if (w.y < slope(w.x, w.z) - Real::fromRatio(2, 100)) ++n;
+                }
+                return n;
+            };
+            const size_t start = vol.solver.size();
+            CHECK(start > 0 && below(vol.solver) == 0, "fill above the ground: %zu particles, %zu below", start, below(vol.solver));
+            LiquaVolume flat;
+            CHECK(liquaBuildVolume(vols[1], flat) && flat.solver.size() > start, "the ground removed fill particles");
+            for (int t = 0; t < 60; ++t) for (uint32_t k = 0; k < vol.substeps; ++k) vol.solver.step();
+            double meanX = 0;
+            for (size_t i = 0; i < vol.solver.size(); ++i) meanX += vol.solver.worldPosition(i).x.toDouble();
+            meanX /= double(std::max<size_t>(vol.solver.size(), 1));
+            std::printf("terrain slope: %zu particles, %zu below the ground after 60 ticks, mean x %.3f\n", vol.solver.size(),
+                        below(vol.solver), meanX);
+            CHECK(below(vol.solver) == 0, "mud went through the ground");
+            auto low = [](Real, Real) { return Real::fromInt(-5); };
+            CHECK(liquaHeightSdf(mud.params, low).values.empty(), "ground under the container: no field");
+        }
+
         // spawn into a Simulation from the map section
         auto sim = std::make_unique<Simulation>(SimConfig{}, std::make_unique<Host>());
         sim->setup(Json::object(), scene);
@@ -107,6 +143,8 @@ int main() {
         for (int t = 0; t < 10; ++t) sim->step();
         const auto& vol = sim->world().get<LiquaVolume>(host.spawned[0].volume);
         CHECK(vol.steps == 20, "liqua.step ran: %llu", (unsigned long long)vol.steps);
+        const auto& look = sim->world().get<LiquaLook>(host.spawned[0].volume);
+        CHECK(look.resolution == 2 && look.walls == 1, "look records resolution and walls");
         if (failures) { std::printf("liqua data: %d failure(s)\n", failures); return 1; }
         std::printf("liqua data: parse, round trip, errors, preview and spawn passed\n");
         return 0;

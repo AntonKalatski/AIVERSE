@@ -51,12 +51,15 @@ Json summary(const LiquaVolumeDesc& d) {
     j.set("emitters", Json::number(int64_t(d.emitters.size())));
     j.set("drains", Json::number(int64_t(d.drains.size())));
     j.set("nereid", Json::fromBool(d.nereid));
+    j.set("terrain", Json::fromBool(d.terrain));
+    j.set("walls", Json::fromBool(d.renderWalls));
+    j.set("resolution", Json::string(d.renderResolution == 1 ? "full" : d.renderResolution == 2 ? "half" : "auto"));
     LiquaVolume vol;
     if (liquaBuildVolume(d, vol)) j.set("particles", Json::number(int64_t(vol.solver.size())));
     return j;
 }
 
-const char* kVolumeSchema = R"({"type":"object","description":"A LIQUA volume as in the map's liqua.volumes (docs/liqua.md): id, box {lo,hi}, h, spacing, substeps, iterations, gravity, ambient, density, materials [{preset, overrides}], fills [{lo,hi,material,temperature}], emitters [{position,velocity,radius,material,temperature}], drains [{lo,hi}], nereid, render {radius}."})";
+const char* kVolumeSchema = R"({"type":"object","description":"A LIQUA volume as in the map's liqua.volumes (docs/liqua.md): id, box {lo,hi}, h, spacing, substeps, iterations, gravity, ambient, density, materials [{preset, overrides}], fills [{lo,hi,material,temperature}], emitters [{position,velocity,radius,material,temperature}], drains [{lo,hi}], nereid, terrain (the game map's ground is a boundary; ignored by the headless preview), render {radius, resolution auto|full|half, walls}."})";
 } // namespace
 
 void registerLiquaOps(Workspace& ws) {

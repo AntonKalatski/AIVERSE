@@ -1089,7 +1089,15 @@ endif()
 add_library(aiverse_neural STATIC engine/neural/OnnxReader.cpp engine/neural/NeuralSession.cpp engine/neural/NeuralDataset.cpp engine/neural/NeuralImage.cpp)
 target_include_directories(aiverse_neural PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(aiverse_neural PUBLIC cxx_std_20)
+target_link_libraries(aiverse_neural PUBLIC Threads::Threads)   # SessionOptions::workers (engine/core/WorkerPool.h)
 add_library(AIVERSE::neural ALIAS aiverse_neural)
+if(EMSCRIPTEN AND NOT AIVERSE_WEB_EXCEPTIONS STREQUAL "wasm")
+    # The ONNX reader and the planner report bad or unsupported models through exceptions caught at the API boundary
+    # (loadOnnx / planModel). Web builds turn exceptions off by default, which would abort the page on such a model, so
+    # SYNAPSE compiles with JS exceptions and asks the final link for them. Other engine code stays without them.
+    target_compile_options(aiverse_neural PRIVATE -fexceptions)
+    target_link_options(aiverse_neural INTERFACE -fexceptions)
+endif()
 # SYNAPSE N4: NeuralPolicy ECS component + batched system, SYNDS1 dataset recorder.
 add_library(aiverse_neural_policy STATIC engine/neural/NeuralPolicy.cpp)
 target_link_libraries(aiverse_neural_policy PUBLIC aiverse_neural aiverse_engine)
@@ -1098,7 +1106,7 @@ add_library(AIVERSE::neural_policy ALIAS aiverse_neural_policy)
 add_library(aiverse_neural_motion STATIC engine/animation/director/NeuralLocomotionProvider.cpp)
 target_link_libraries(aiverse_neural_motion PUBLIC aiverse_neural aiverse_motionweave_core)
 add_library(AIVERSE::neural_motion ALIAS aiverse_neural_motion)
-if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+if(AIVERSE_BUILD_TESTS)
     add_executable(aiverse_neural_tests tests/neural/neural_tests.cpp)
     target_link_libraries(aiverse_neural_tests PRIVATE aiverse_neural)
     add_test(NAME neural_tests COMMAND aiverse_neural_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/neural/fixtures)   # SYNAPSE CPU reference vs onnxruntime outputs
@@ -1111,6 +1119,11 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(aiverse_neural_image_test tests/neural/neural_image_test.cpp)
     target_link_libraries(aiverse_neural_image_test PRIVATE aiverse_neural)
     add_test(NAME neural_image_test COMMAND aiverse_neural_image_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/neural/fixtures)   # x2 upscaler vs bilinear on a held-out frame
+    if(EMSCRIPTEN)   # same tests in WebAssembly under node: fixtures read straight from the host file system
+        foreach(_neural_test aiverse_neural_tests aiverse_neural_policy_test aiverse_neural_motion_test aiverse_neural_image_test)
+            target_link_options(${_neural_test} PRIVATE -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1)
+        endforeach()
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

@@ -3,9 +3,14 @@
 // model; the kernels it schedules are in NeuralOps.h with their GPU twins in GpuNeural.h.
 #include "NeuralSession.h"
 #include "GpuNeural.h"
+#include "engine/compute/ComputeProfile.h"
+#include "engine/core/WorkerPool.h"
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
+#include <cstring>
+#include <optional>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -18,8 +23,36 @@ namespace {
 struct PlanError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+// A shape depends on run-time data and no input values were given to plan with.
+struct NeedsData : PlanError {
+    using PlanError::PlanError;
+};
 
 [[noreturn]] void fail(const std::string& s) { throw PlanError(s); }
+
+// CPU execution of one step: convolutions one output row at a time (bit-identical to the per-element reference),
+// large steps split over the host's worker pool (elements are independent).
+void runStepCpu(const StepParams& p, const StepMemory<float>& m, WorkerPool* pool) {
+    const Kernel k = Kernel(p.kernel);
+    const bool parallel = pool && pool->lanes() > 1;
+    if (k == Kernel::Conv || k == Kernel::ConvTranspose) {
+        const uint32_t ow = uint32_t(std::max(1, p.i[6])), rows = p.count / ow;
+        auto body = [&](size_t b, size_t e) {
+            std::vector<float> acc(ow);
+            for (size_t r = b; r < e; ++r) convRow(p, m, uint32_t(r), acc.data(), k == Kernel::ConvTranspose);
+        };
+        if (parallel && p.count >= 4096 && rows > 1) pool->parallelForRanges(rows, std::max<size_t>(1, rows / (pool->lanes() * 4)), body);
+        else body(0, rows);
+        return;
+    }
+    if (parallel && p.count >= 16384) {
+        pool->parallelForRanges(p.count, std::max<size_t>(1024, p.count / (pool->lanes() * 4)), [&](size_t b, size_t e) {
+            for (size_t i = b; i < e; ++i) runElement(p, m, uint32_t(i));
+        });
+        return;
+    }
+    runStep(p, m);
+}
 
 int64_t normAxis(int64_t a, size_t rank) {
     const int64_t r = int64_t(rank);
@@ -93,7 +126,8 @@ struct Buffer {
 
 class Planner {
 public:
-    Planner(const NeuralModel& m, const SessionOptions& o, NeuralPlan& p) : m_(m), opt_(o), plan_(p) {}
+    Planner(const NeuralModel& m, const SessionOptions& o, NeuralPlan& p, const std::vector<std::vector<float>>* probe = nullptr)
+        : m_(m), opt_(o), plan_(p) { probe_ = probe; }
 
     void run() {
         for (const TensorData& t : m_.initializers) {
@@ -155,6 +189,8 @@ public:
             if (skipped(k)) continue;
             try {
                 node(n, k);
+            } catch (const NeedsData&) {
+                throw;
             } catch (const PlanError& e) {
                 fail(n.opType + " '" + (n.name.empty() ? (n.outputs.empty() ? std::string("?") : n.outputs[0]) : n.name) + "': " + e.what());
             }
@@ -179,9 +215,69 @@ public:
             if (b >= 0) io.slot = bufs_[size_t(b)].offset;
             plan_.outputs.push_back(io);
         }
+        for (const auto& g : guards_) plan_.guards.push_back({g.step, bufs_[size_t(g.buffer)].offset, g.values});
     }
 
 private:
+    // ---- data-dependent shapes ------------------------------------------------------------------------------------
+    struct Guard {
+        uint32_t step = 0;
+        int buffer = -1;
+        std::vector<float> values;
+    };
+    const std::vector<std::vector<float>>* probe_ = nullptr;
+    std::vector<Guard> guards_;
+
+    // Values of run-time tensor `name` for the probe inputs: the steps planned so far run on the CPU; the value is
+    // guarded (checked before the next step at run time) and becomes a constant for the rest of the plan.
+    std::vector<double> runtimeValues(const std::string& name) {
+        Value& v = val(name);
+        if (!probe_) throw NeedsData("'" + name + "' decides a shape at run time");
+        if (v.buffer < 0) fail("internal: run-time value without storage");
+        const int b = v.buffer;
+        const uint32_t count = uint32_t(v.count()), off = v.bufferOffset;
+        if (off) fail("internal: guarded value inside a buffer");
+        // Guarded buffers live to the end, next to the outputs (the GPU reads them back with the outputs prefix).
+        bufs_[size_t(b)].pinnedEnd = true;
+        // Probe arena: every buffer gets its own place (no reuse), so each probe only runs the steps planned since
+        // the previous one.
+        for (size_t id = probeOff_.size(); id < bufs_.size(); ++id) {
+            probeOff_.push_back(uint32_t(probeA_.size()));
+            probeA_.resize(probeA_.size() + ((bufs_[id].size + 3u) & ~3u), 0.f);
+        }
+        if (!probeLoaded_) {
+            for (size_t i = 0; i < inputs_.size() && i < probe_->size(); ++i) {
+                const auto& src = (*probe_)[i];
+                const size_t ib = size_t(inputBuffers_[i]);
+                std::copy_n(src.begin(), std::min<size_t>(src.size(), bufs_[ib].size), probeA_.begin() + probeOff_[ib]);
+            }
+            probeLoaded_ = true;
+        }
+        const StepMemory<float> mem{plan_.weights.data(), probeA_.data()};
+        for (; probeDone_ < plan_.steps.size(); ++probeDone_) {
+            StepParams p = plan_.steps[probeDone_];
+            for (int k = 0; k < 8; ++k) {
+                const SlotRef& r = refs_[probeDone_][size_t(k)];
+                p.slot[size_t(k)] = r.kind == SlotRef::Buffer ? probeOff_[r.id] + r.offset : resolve(r);
+            }
+            runStepCpu(p, mem, opt_.workers);
+        }
+        const uint32_t at = probeOff_[size_t(b)];
+        std::vector<float> got(probeA_.begin() + at, probeA_.begin() + at + count);
+        guards_.push_back({uint32_t(plan_.steps.size()), b, got});
+        std::vector<double> data(got.begin(), got.end());
+        v.isConst = true;
+        v.data = data;
+        v.buffer = -1;
+        ++probes_;
+        return data;
+    }
+    uint32_t probes_ = 0;
+    std::vector<float> probeA_;
+    std::vector<uint32_t> probeOff_;
+    size_t probeDone_ = 0;
+    bool probeLoaded_ = false;
+
     const NeuralModel& m_;
     const SessionOptions& opt_;
     NeuralPlan& plan_;
@@ -209,7 +305,8 @@ private:
             "ReduceL1", "ReduceL2", "ReduceLogSumExp", "ArgMax", "ArgMin", "Reshape", "Flatten", "Squeeze", "Unsqueeze",
             "Transpose", "Concat", "Split", "Slice", "Gather", "Expand", "Tile", "Pad", "Resize", "Upsample",
             "DepthToSpace", "SpaceToDepth", "Shape", "Size", "Constant", "ConstantOfShape", "Range", "LSTM", "GRU",
-            "QuantizeLinear", "DequantizeLinear", "QLinearMatMul", "QLinearConv"};
+            "QuantizeLinear", "DequantizeLinear", "QLinearMatMul", "QLinearConv", "GatherElements", "GatherND", "ScatterND",
+            "CumSum", "NonZero", "RandomNormal", "RandomNormalLike", "RandomUniform", "RandomUniformLike"};
         for (const char* k : kOps)
             if (op == k) return true;
         return false;
@@ -223,9 +320,14 @@ private:
             "Transpose", "Concat", "Split", "Slice", "Gather", "Expand", "Tile", "DepthToSpace", "SpaceToDepth", "Identity",
             "Dropout", "Cast", "ArgMax", "ArgMin", "Relu", "Clip", "Max", "Min", "Equal", "Less", "Greater", "LessOrEqual",
             "GreaterOrEqual", "And", "Or", "Not", "Where", "Neg", "Abs", "Sign", "Floor", "Ceil", "Round", "MaxPool",
-            "GlobalMaxPool", "ReduceMax", "ReduceMin", "Pad", "Shape", "Size", "Constant", "ConstantOfShape", "Range"};
+            "GlobalMaxPool", "ReduceMax", "ReduceMin", "Pad", "Shape", "Size", "Constant", "ConstantOfShape", "Range",
+            "GatherElements", "GatherND", "NonZero"};
         for (const char* k : kExact)
             if (n.opType == k) return true;
+        if (n.opType == "ScatterND") {   // pure data movement unless it accumulates
+            const std::string r = n.attrString("reduction", "none");
+            return r == "none" || r == "max" || r == "min";
+        }
         return false;
     }
 
@@ -527,20 +629,30 @@ private:
         if (op == "QuantizeLinear" || op == "DequantizeLinear") return opQuantize(n, op == "DequantizeLinear");
         if (op == "QLinearMatMul") return opQMatMul(n);
         if (op == "QLinearConv") return opQConv(n);
+        if (op == "GatherElements") return opGatherElements(n);
+        if (op == "GatherND") return opGatherND(n);
+        if (op == "ScatterND") return opScatterND(n);
+        if (op == "CumSum") return opCumSum(n);
+        if (op == "NonZero") return opNonZero(n);
+        if (op == "RandomNormal" || op == "RandomNormalLike" || op == "RandomUniform" || op == "RandomUniformLike") return opRandom(n, index);
         fail("operator not implemented");
     }
 
     // ---- helpers for constant inputs --------------------------------------------------------------------------
     std::vector<int64_t> constInts(const std::string& name) {
         const Value& v = val(name);
-        if (!v.isConst) fail("input '" + name + "' must be constant (depends on run-time data)");
+        if (!v.isConst) runtimeValues(name);
+        if (v.init && v.init->isInt()) return v.init->ints;
         std::vector<int64_t> out(size_t(v.count()));
-        for (size_t i = 0; i < out.size(); ++i) out[i] = int64_t(std::llround(v.at(i)));
+        for (size_t i = 0; i < out.size(); ++i) {   // folded values are doubles: INT64_MAX ("to the end") rounds above range
+            const double d = v.at(i);
+            out[i] = d >= 9.2e18 ? INT64_MAX : d <= -9.2e18 ? INT64_MIN : int64_t(std::llround(d));
+        }
         return out;
     }
     std::vector<double> constValues(const std::string& name) {
         const Value& v = val(name);
-        if (!v.isConst) fail("input '" + name + "' must be constant (depends on run-time data)");
+        if (!v.isConst) runtimeValues(name);
         std::vector<double> out(size_t(v.count()));
         for (size_t i = 0; i < out.size(); ++i) out[i] = v.at(i);
         return out;
@@ -616,6 +728,190 @@ private:
         std::vector<double> seq(static_cast<size_t>(cnt));
         for (int64_t i = 0; i < cnt; ++i) seq[size_t(i)] = s + double(i) * d;
         constant(n.outputs[0], {cnt}, std::move(seq), val(n.inputs[0]).isInt);
+    }
+
+    void opGatherElements(const Node& n) {
+        const Shape ds = val(n.inputs[0]).shape, is = val(n.inputs[1]).shape;
+        checkRank(ds);
+        if (ds.size() != is.size()) fail("data and indices must have the same rank");
+        const int64_t ax = normAxis(n.attrInt("axis", 0), ds.size());
+        if (size_t(ax) >= ds.size()) fail("axis out of range");
+        const auto st = contiguousStrides(ds);
+        StepParams p;
+        p.kernel = uint32_t(Kernel::GatherElements);
+        p.count = uint32_t(elementCount(is));
+        p.i[0] = int32_t(ds.size());
+        p.i[1] = int32_t(ax);
+        p.i[2] = int32_t(ds[size_t(ax)]);
+        for (size_t d = 0; d < ds.size(); ++d) {
+            if (int64_t(d) != ax && is[d] > ds[d]) fail("indices dimension " + std::to_string(d) + " is larger than the data");
+            p.i[8 + d] = int32_t(is[d]);
+            p.i[16 + d] = int32_t(st[d]);
+        }
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[1] = in(n.inputs[1]);
+        r[7] = out(n.outputs[0], is, val(n.inputs[0]).isInt);
+        emit(p, r);
+    }
+
+    // Shared layout of GatherND / ScatterND: batch dims b, index depth k = indices.shape[-1].
+    struct NdLayout {
+        int64_t batch = 1, rows = 1, inner = 1, depth = 0, perBatch = 1;
+        Shape idxLead;   // indices.shape[:-1]
+    };
+    NdLayout ndLayout(const Shape& ds, const Shape& is, int64_t b) {
+        if (is.empty()) fail("indices must have rank >= 1");
+        NdLayout L;
+        L.depth = is.back();
+        if (b < 0 || size_t(b) >= is.size() || size_t(b + L.depth) > ds.size()) fail("index depth does not fit the data rank");
+        if (L.depth > 8) fail("index depth above 8");
+        for (int64_t d = 0; d < b; ++d) {
+            if (is[size_t(d)] != ds[size_t(d)]) fail("batch dimensions differ");
+            L.batch *= ds[size_t(d)];
+        }
+        for (size_t d = size_t(b); d + 1 < is.size(); ++d) L.rows *= is[d];
+        for (size_t d = size_t(b + L.depth); d < ds.size(); ++d) L.inner *= ds[d];
+        for (size_t d = size_t(b); d < ds.size(); ++d) L.perBatch *= ds[d];
+        L.idxLead.assign(is.begin(), is.end() - 1);
+        return L;
+    }
+
+    void opGatherND(const Node& n) {
+        const Shape ds = val(n.inputs[0]).shape, is = val(n.inputs[1]).shape;
+        const int64_t b = n.attrInt("batch_dims", 0);
+        const NdLayout L = ndLayout(ds, is, b);
+        Shape os = L.idxLead;
+        os.insert(os.end(), ds.begin() + b + L.depth, ds.end());
+        StepParams p;
+        p.kernel = uint32_t(Kernel::GatherND);
+        p.count = uint32_t(elementCount(os));
+        p.i[0] = int32_t(L.depth);
+        p.i[1] = int32_t(L.inner);
+        p.i[2] = int32_t(L.rows);
+        p.i[3] = int32_t(L.perBatch);
+        int64_t stride = L.inner;
+        for (int64_t t = L.depth - 1; t >= 0; --t) {
+            p.i[8 + size_t(t)] = int32_t(ds[size_t(b + t)]);
+            p.i[16 + size_t(t)] = int32_t(stride);
+            stride *= ds[size_t(b + t)];
+        }
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[1] = in(n.inputs[1]);
+        r[7] = out(n.outputs[0], os, val(n.inputs[0]).isInt);
+        emit(p, r);
+    }
+
+    void opScatterND(const Node& n) {
+        const Shape ds = val(n.inputs[0]).shape, is = val(n.inputs[1]).shape, us = val(n.inputs[2]).shape;
+        const NdLayout L = ndLayout(ds, is, 0);
+        Shape expect = L.idxLead;
+        expect.insert(expect.end(), ds.begin() + L.depth, ds.end());
+        if (us != expect) fail("updates shape " + shapeText(us) + ", expected " + shapeText(expect));
+        const std::string red = n.attrString("reduction", "none");
+        int mode = 0;
+        if (red == "add") mode = 1;
+        else if (red == "mul") mode = 2;
+        else if (red == "max") mode = 3;
+        else if (red == "min") mode = 4;
+        else if (red != "none") fail("reduction '" + red + "' is not supported");
+        StepParams p;
+        p.kernel = uint32_t(Kernel::ScatterND);
+        p.count = uint32_t(elementCount(ds));
+        p.i[0] = int32_t(L.depth);
+        p.i[1] = int32_t(L.inner);
+        p.i[2] = int32_t(L.rows);
+        p.i[3] = mode;
+        int64_t stride = 1;
+        for (int64_t t = L.depth - 1; t >= 0; --t) {
+            p.i[8 + size_t(t)] = int32_t(ds[size_t(t)]);
+            p.i[16 + size_t(t)] = int32_t(stride);
+            stride *= ds[size_t(t)];
+        }
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[1] = in(n.inputs[1]);
+        r[2] = in(n.inputs[2]);
+        r[7] = out(n.outputs[0], ds, val(n.inputs[0]).isInt);
+        emit(p, r);
+    }
+
+    void opCumSum(const Node& n) {
+        const Shape xs = val(n.inputs[0]).shape;
+        if (xs.empty()) fail("CumSum needs rank >= 1");
+        const int64_t ax = normAxis(constInts(n.inputs[1]).at(0), xs.size());
+        if (size_t(ax) >= xs.size()) fail("axis out of range");
+        StepParams p;
+        p.kernel = uint32_t(Kernel::CumSum);
+        p.count = uint32_t(elementCount(xs));
+        p.i[0] = int32_t(xs[size_t(ax)]);
+        p.i[1] = int32_t(elementCount(std::span(xs).subspan(size_t(ax) + 1)));
+        p.i[2] = int32_t(n.attrInt("exclusive", 0) != 0);
+        p.i[3] = int32_t(n.attrInt("reverse", 0) != 0);
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[7] = out(n.outputs[0], xs, val(n.inputs[0]).isInt);
+        emit(p, r);
+    }
+
+    void opNonZero(const Node& n) {
+        const Value& x = val(n.inputs[0]);
+        checkRank(x.shape);
+        int64_t count = 0;
+        if (x.isConst) {
+            for (int64_t i = 0; i < x.count(); ++i) count += x.at(size_t(i)) != 0;
+        } else {
+            count = runtimeNonZeroCount(n.inputs[0]);
+        }
+        const int64_t rank = int64_t(x.shape.size());
+        StepParams p;
+        p.kernel = uint32_t(Kernel::NonZero);
+        p.count = uint32_t(rank * count);
+        p.i[0] = int32_t(rank);
+        p.i[1] = int32_t(x.count());
+        p.i[2] = int32_t(count);
+        for (size_t d = 0; d < x.shape.size(); ++d) p.i[8 + d] = int32_t(x.shape[d]);
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[7] = out(n.outputs[0], {rank, count}, true);
+        if (p.count == 0) return;
+        emit(p, r);
+    }
+
+    // Number of non-zero elements of a run-time tensor (a data-dependent shape): zeros counted by Not + ReduceSum,
+    // guarded.
+    int64_t runtimeNonZeroCount(const std::string& name) {
+        const int64_t n = val(name).count();
+        const std::string zeros = name + "#zeros", count = name + "#zeroCount";
+        pointwise(PwOp::Not, {name}, zeros, true);
+        reduce(zeros, count, 0, {}, false, false, true);
+        return n - int64_t(std::llround(runtimeValues(count).at(0)));
+    }
+
+    void opRandom(const Node& n, size_t index) {
+        const bool like = n.opType == "RandomNormalLike" || n.opType == "RandomUniformLike";
+        const bool normal = n.opType == "RandomNormal" || n.opType == "RandomNormalLike";
+        Shape os;
+        if (like) os = val(n.inputs[0]).shape;
+        else for (int64_t d : n.attrInts("shape")) os.push_back(d);
+        uint32_t seed = opt_.seed * 0x9e3779b9u + uint32_t(index) * 0x85ebca6bu;
+        if (n.attr("seed")) {
+            const float f = n.attrFloat("seed", 0.f);
+            uint32_t bits;
+            std::memcpy(&bits, &f, 4);
+            seed = bits ^ (opt_.seed * 0x9e3779b9u);
+        }
+        StepParams p;
+        p.kernel = uint32_t(Kernel::Random);
+        p.count = uint32_t(elementCount(os));
+        p.i[0] = normal ? 0 : 1;
+        p.i[1] = int32_t(seed);
+        p.f[0] = normal ? n.attrFloat("mean", 0.f) : n.attrFloat("low", 0.f);
+        p.f[1] = normal ? n.attrFloat("scale", 1.f) : n.attrFloat("high", 1.f);
+        std::array<SlotRef, 8> r{};
+        r[7] = out(n.outputs[0], os, false);
+        emit(p, r);
     }
 
     void opClip(const Node& n) {
@@ -1593,10 +1889,30 @@ private:
 
 }  // namespace
 
-bool planModel(const NeuralModel& model, const SessionOptions& options, NeuralPlan& out, std::string& error) {
+bool planModel(const NeuralModel& model, const SessionOptions& options, NeuralPlan& out, std::string& error, bool* dataDependent) {
     out = NeuralPlan{};
+    if (dataDependent) *dataDependent = false;
     try {
         auto planner = std::make_unique<Planner>(model, options, out);
+        planner->run();
+    } catch (const NeedsData& e) {
+        if (dataDependent) *dataDependent = true;
+        error = std::string("SYNAPSE: shapes depend on input values (") + e.what() + "); plan with planModelFor or run a session";
+        out = NeuralPlan{};
+        return false;
+    } catch (const std::exception& e) {
+        error = std::string("SYNAPSE: ") + e.what();
+        out = NeuralPlan{};
+        return false;
+    }
+    return true;
+}
+
+bool planModelFor(const NeuralModel& model, const SessionOptions& options, const std::vector<std::vector<float>>& inputs,
+                  NeuralPlan& out, std::string& error) {
+    out = NeuralPlan{};
+    try {
+        auto planner = std::make_unique<Planner>(model, options, out, &inputs);
         planner->run();
     } catch (const std::exception& e) {
         error = std::string("SYNAPSE: ") + e.what();
@@ -1608,67 +1924,282 @@ bool planModel(const NeuralModel& model, const SessionOptions& options, NeuralPl
 
 NeuralSession::NeuralSession() = default;
 NeuralSession::~NeuralSession() {
-    if (gpu_ && device_) device_->waitForSubmittedGpuWork();
+    if (device_) device_->waitForSubmittedGpuWork();
     gpu_.reset();
+    cache_.clear();
 }
 
-bool NeuralSession::create(const NeuralModel& model, const SessionOptions& options, std::string& error) {
-    valid_ = false;
+namespace {
+std::vector<NeuralSession::StepGroup> groupsOf(const NeuralPlan& plan) {
+    std::vector<NeuralSession::StepGroup> groups;
+    for (uint32_t i = 0; i < plan.steps.size(); ++i) {
+        const char* id = kernelTwinId(Kernel(plan.steps[i].kernel));
+        const int twin = *id ? compute::computeTwinIndex(id) : -1;
+        if (groups.empty() || groups.back().twin != twin) groups.push_back({i, i + 1, twin});
+        else groups.back().end = i + 1;
+    }
+    return groups;
+}
+
+uint64_t ioBytes(const std::vector<PlanIo>& ios) {
+    uint64_t bytes = 0;
+    for (const PlanIo& io : ios)
+        if (!(io.slot & kSlotConst)) bytes += uint64_t(io.count()) * sizeof(float);
+    return bytes;
+}
+
+bool sameBits(const float* a, const std::vector<float>& b) { return std::memcmp(a, b.data(), b.size() * sizeof(float)) == 0; }
+}  // namespace
+
+bool NeuralSession::adopt(NeuralPlan&& plan, std::string& error) {
     gpu_.reset();
-    device_ = nullptr;
-    if (!planModel(model, options, plan_, error)) return false;
+    plan_ = std::move(plan);
     arena_.assign(plan_.arenaSize, 0.f);
-    if (options.backend != Backend::Cpu) {
-        if (options.device && GpuNeuralKernels::supported(*options.device)) {
+    groups_ = groupsOf(plan_);
+    if (options_.backend != Backend::Cpu) {
+        if (options_.device && GpuNeuralKernels::supported(*options_.device)) {
             auto runner = std::make_unique<GpuNeuralRunner>();
-            if (runner->initialize(*options.device, plan_)) {
+            if (runner->initialize(*options_.device, plan_)) {
                 gpu_ = std::move(runner);
-                device_ = options.device;
+                device_ = options_.device;
             }
         }
-        if (!gpu_ && options.backend == Backend::Gpu) {
-            error = options.device ? "SYNAPSE: the GPU kernels could not be created on this device: " + options.device->lastError()
-                                   : "SYNAPSE: Backend::Gpu needs SessionOptions::device";
+        if (!gpu_ && options_.backend == Backend::Gpu) {
+            error = options_.device ? "SYNAPSE: the GPU kernels could not be created on this device: " + options_.device->lastError()
+                                    : "SYNAPSE: Backend::Gpu needs SessionOptions::device";
             return false;
         }
     }
+    return true;
+}
+
+bool NeuralSession::create(const NeuralModel& model, const SessionOptions& options, std::string& error) {
+    if (device_) device_->waitForSubmittedGpuWork();
+    valid_ = false;
+    gpu_.reset();
+    cache_.clear();
+    device_ = nullptr;
+    groups_.clear();
+    plan_ = NeuralPlan{};
+    arena_.clear();
+    dynamic_ = false;
+    plansMade_ = 0;
+    model_.reset();
+    stage_.clear();
+    stageIo_.clear();
+    options_ = options;
+    profiler_ = options.profiler;
+    NeuralPlan plan;
+    bool dataDependent = false;
+    if (!planModel(model, options, plan, error, &dataDependent)) {
+        if (!dataDependent) return false;
+        // Shapes depend on values: plan at run() for the actual inputs. Input shapes are known now.
+        error.clear();
+        dynamic_ = true;
+        model_ = std::make_shared<NeuralModel>(model);
+        for (const ValueInfo& vi : model.inputs) {
+            Shape s = vi.shape;
+            for (const auto& [name, given] : options.inputShapes)
+                if (name == vi.name) s = given;
+            for (int64_t& d : s)
+                if (d < 0) d = options.defaultDim;
+            stageIo_.push_back({vi.name, s, vi.type, 0});
+            stage_.emplace_back(size_t(elementCount(s)), 0.f);
+        }
+        if (options.backend != Backend::Cpu) {
+            if (options.device && GpuNeuralKernels::supported(*options.device)) device_ = options.device;
+            else if (options.backend == Backend::Gpu) {
+                error = options.device ? "SYNAPSE: the GPU kernels are not supported on this device" : "SYNAPSE: Backend::Gpu needs SessionOptions::device";
+                return false;
+            }
+        }
+        valid_ = true;
+        return true;
+    }
+    if (!adopt(std::move(plan), error)) return false;
     valid_ = true;
     return true;
 }
 
+// CPU run of the current plan with its guards. 1 done, 0 a guard did not hold.
+static int runPlanCpu(const NeuralPlan& plan, std::vector<float>& arena, const std::vector<NeuralSession::StepGroup>& groups,
+                      compute::ComputeProfiler* profiler, WorkerPool* pool) {
+    const StepMemory<float> mem{plan.weights.data(), arena.data()};
+    size_t g = 0;
+    auto guardsHold = [&](uint32_t step) {
+        for (; g < plan.guards.size() && plan.guards[g].step <= step; ++g)
+            if (!sameBits(arena.data() + plan.guards[g].slot, plan.guards[g].values)) return false;
+        return true;
+    };
+    const bool profiled = profiler && profiler->active();
+    if (plan.guards.empty() && !profiled) {
+        for (const StepParams& p : plan.steps) runStepCpu(p, mem, pool);
+        return 1;
+    }
+    for (const NeuralSession::StepGroup& grp : groups) {
+        std::optional<compute::ComputeScope> scope;
+        if (profiled && grp.twin >= 0) scope.emplace(profiler, grp.twin, compute::ComputePath::Cpu);
+        for (uint32_t i = grp.first; i < grp.end; ++i) {
+            if (!guardsHold(i)) return 0;
+            runStepCpu(plan.steps[i], mem, pool);
+        }
+    }
+    return guardsHold(uint32_t(plan.steps.size())) ? 1 : 0;
+}
+
 bool NeuralSession::runCpu() {
     if (!valid_) return false;
-    const StepMemory<float> mem{plan_.weights.data(), arena_.data()};
-    for (const StepParams& p : plan_.steps) runStep(p, mem);
-    return true;
+    if (dynamic_) {
+        auto keep = std::move(gpu_);   // plan and run on the CPU for this call
+        Backend saved = options_.backend;
+        options_.backend = Backend::Cpu;
+        const bool ok = runDynamic();
+        options_.backend = saved;
+        if (!gpu_) gpu_ = std::move(keep);
+        return ok;
+    }
+    return runPlanCpu(plan_, arena_, groups_, profiler_, options_.workers) == 1;
 }
 
 bool NeuralSession::encodeGpu() {
     if (!valid_ || !gpu_ || !device_) return false;
+    if (!plan_.guards.empty() || dynamic_) { lastError_ = "SYNAPSE: shapes of this model depend on data; use run()"; return false; }
     for (const PlanIo& io : plan_.inputs) gpu_->writeInput(*device_, io.slot, arena_.data() + io.slot, io.count());
-    if (!gpu_->encode(*device_, plan_)) { lastError_ = "SYNAPSE: GPU encode failed: " + device_->lastError(); return false; }
+    bool ok = true;
+    if (!profiler_ || !profiler_->active()) {
+        ok = gpu_->encode(*device_, plan_);
+    } else {
+        // One host + GPU timestamp scope per kernel family run; the input upload is counted on the first one.
+        bool first = true;
+        for (const StepGroup& g : groups_) {
+            if (g.twin < 0) { ok = gpu_->encode(*device_, plan_, g.first, g.end); }
+            else {
+                compute::GpuComputeScope<gfx::Device> scope(profiler_, g.twin, *device_);
+                if (first) scope.transfer(ioBytes(plan_.inputs), 0);
+                first = false;
+                ok = gpu_->encode(*device_, plan_, g.first, g.end);
+            }
+            if (!ok) break;
+        }
+    }
+    if (!ok) { lastError_ = "SYNAPSE: GPU encode failed: " + device_->lastError(); return false; }
     return true;
 }
 
 bool NeuralSession::fetchGpu() {
     if (!valid_ || !gpu_ || !device_) return false;
     if (!gpu_->readOutputs(*device_, readback_)) { lastError_ = "SYNAPSE: GPU read-back failed: " + device_->lastError(); return false; }
+    if (profiler_ && profiler_->active() && !groups_.empty() && groups_.back().twin >= 0)
+        profiler_->addTransfer(groups_.back().twin, 0, uint64_t(readback_.size()) * sizeof(float));
     for (const PlanIo& io : plan_.outputs)
         if (!(io.slot & kSlotConst)) std::copy_n(readback_.data() + io.slot, io.count(), arena_.data() + io.slot);
     return true;
 }
 
+// Current plan on the chosen backend, checking its guards. GPU: one frame per stretch between guard steps, the guards
+// are read back with the outputs prefix (guarded buffers are placed there).
+int NeuralSession::execute() {
+    if (!gpu_ || options_.backend == Backend::Cpu) return runPlanCpu(plan_, arena_, groups_, profiler_, options_.workers);
+    std::vector<uint32_t> cuts;
+    for (const PlanGuard& g : plan_.guards)
+        if (cuts.empty() || cuts.back() != g.step) cuts.push_back(g.step);
+    cuts.push_back(uint32_t(plan_.steps.size()));
+    uint32_t from = 0;
+    size_t gi = 0;
+    for (uint32_t cut : cuts) {
+        device_->beginFrame(8, 8);
+        if (from == 0)
+            for (const PlanIo& io : plan_.inputs) gpu_->writeInput(*device_, io.slot, arena_.data() + io.slot, io.count());
+        const bool encoded = gpu_->encode(*device_, plan_, from, cut);
+        device_->endFrame();
+        if (!encoded || !device_->waitForSubmittedGpuWork() || !device_->gpuHealthy()) {
+            lastError_ = "SYNAPSE: GPU work failed: " + device_->lastError();
+            return -1;
+        }
+        if (!gpu_->readOutputs(*device_, readback_)) { lastError_ = "SYNAPSE: GPU read-back failed: " + device_->lastError(); return -1; }
+        for (; gi < plan_.guards.size() && plan_.guards[gi].step <= cut; ++gi) {
+            const PlanGuard& g = plan_.guards[gi];
+            if (g.slot + g.values.size() > readback_.size() || !sameBits(readback_.data() + g.slot, g.values)) return 0;
+        }
+        from = cut;
+    }
+    for (const PlanIo& io : plan_.outputs)
+        if (!(io.slot & kSlotConst)) std::copy_n(readback_.data() + io.slot, io.count(), arena_.data() + io.slot);
+    return 1;
+}
+
+void NeuralSession::swapCurrent(Planned& p) {
+    std::swap(plan_, p.plan);
+    std::swap(arena_, p.arena);
+    std::swap(gpu_, p.gpu);
+    std::swap(groups_, p.groups);
+}
+
+bool NeuralSession::runDynamic() {
+    auto load = [&] {
+        for (size_t i = 0; i < plan_.inputs.size() && i < stage_.size(); ++i)
+            std::copy_n(stage_[i].begin(), std::min<size_t>(stage_[i].size(), plan_.inputs[i].count()), arena_.begin() + plan_.inputs[i].slot);
+    };
+    const bool cpu = options_.backend == Backend::Cpu;
+    auto attempt = [&]() -> int {
+        if (cpu) return runPlanCpu(plan_, arena_, groups_, profiler_, options_.workers);
+        return execute();
+    };
+    if (plansMade_ > 0) {
+        load();
+        int r = attempt();
+        if (r < 0) return false;
+        if (r == 1) return true;
+        for (Planned& c : cache_) {
+            swapCurrent(c);
+            load();
+            r = attempt();
+            if (r < 0) return false;
+            if (r == 1) return true;
+        }
+    }
+    NeuralPlan plan;
+    std::string error;
+    if (!planModelFor(*model_, options_, stage_, plan, error)) { lastError_ = error; return false; }
+    if (plansMade_ > 0) {
+        cache_.insert(cache_.begin(), Planned{});
+        swapCurrent(cache_.front());
+        if (cache_.size() + 1 > std::max<uint32_t>(options_.maxPlans, 1)) cache_.resize(std::max<uint32_t>(options_.maxPlans, 1) - 1);
+    }
+    if (!adopt(std::move(plan), error)) { lastError_ = error; return false; }
+    ++plansMade_;
+    load();
+    const int r = attempt();
+    if (r == 1) return true;
+    if (r == 0 && !cpu && runPlanCpu(plan_, arena_, groups_, profiler_, options_.workers) == 1) return true;   // GPU rounding moved a guarded value
+    if (r == 0) lastError_ = "SYNAPSE: a data-dependent value changed between planning and running";
+    return false;
+}
+
 bool NeuralSession::run() {
     if (!valid_) return false;
+    if (dynamic_) return runDynamic();
     if (!gpu_) return runCpu();
     device_->beginFrame(8, 8);
     const bool encoded = encodeGpu();
     device_->endFrame();
+    // A synchronous run blocks the caller while it waits and reads back: count that on the last family's row.
+    const bool timed = profiler_ && profiler_->active() && !groups_.empty() && groups_.back().twin >= 0;
+    const auto start = std::chrono::steady_clock::now();
     if (!device_->waitForSubmittedGpuWork() || !device_->gpuHealthy()) { lastError_ = "SYNAPSE: GPU work failed: " + device_->lastError(); return false; }
-    return encoded && fetchGpu();
+    const bool fetched = encoded && fetchGpu();
+    if (timed)
+        profiler_->addHostTime(groups_.back().twin, compute::ComputePath::Gpu,
+                               uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()));
+    return fetched;
 }
 
 std::span<float> NeuralSession::input(std::string_view name) {
+    if (dynamic_) {
+        for (size_t i = 0; i < stageIo_.size(); ++i)
+            if (stageIo_[i].name == name) return stage_[i];
+        return {};
+    }
     for (const PlanIo& io : plan_.inputs)
         if (io.name == name) return std::span<float>(arena_).subspan(io.slot, io.count());
     return {};
@@ -1684,7 +2215,7 @@ std::span<const float> NeuralSession::output(std::string_view name) const {
 }
 
 const Shape* NeuralSession::inputShape(std::string_view name) const {
-    for (const PlanIo& io : plan_.inputs)
+    for (const PlanIo& io : dynamic_ ? stageIo_ : plan_.inputs)
         if (io.name == name) return &io.shape;
     return nullptr;
 }

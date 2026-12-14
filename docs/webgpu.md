@@ -394,8 +394,14 @@ GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
   180 resident pages, no pack misses. Against the conventional high shadow map (`&shadows=high`) the frame
   differs in 0.04% of pixels by more than 8/255 (PSNR 50.4 dB): the VSM shadow edge is sharper. Captures
   `docs/evidence/webgpu-render-tier/vsm-on.jpg`, `vsm-vs-shadowmap.jpg` (left VSM, right shadow map).
-- **Not yet:** real-GPU browsers (Chrome on Mac: does the adapter bind more than 16 textures, so that
-  `webgputier=desktop` alone admits VSM?); the game client's VSM entry stays Metal/Vulkan only.
+- **Chrome on Mac** (Chrome 159 headless, Apple M3 Ultra / Metal, `&gfx=webgpu&webgpuslots=32`): "texture slots 32
+  (adapter binds 16 per stage)", VSM admitted, 8/8 model draws, 0 fallbacks, 164 resident pages. Hi-Z 48 of 80
+  commands culled. `webgpu-orca.html`: 236 of 240 ticks applied from the GPU, 1 solved on the CPU, checksums equal,
+  no device loss. The adapter binds 16 textures per stage, so `webgputier=desktop` alone keeps 16 slots (no VSM);
+  forcing 32 slot indices is safe for these programs because each binds fewer than 16 textures.
+  `pages rendered/published` are per-frame counters: 0 on a steady frame whose pages are all resident.
+  Tint warns "code is unreachable" in the Hi-Z indirect partition kernel (harmless).
+- **Not yet:** Safari, Firefox, Chrome on Android; the game client's VSM entry stays Metal/Vulkan only.
 
 ## W7 result (2026-12-13): Studio, MCP, skill, devlog
 
@@ -461,5 +467,5 @@ vendor/architecture/description names a Qualcomm Adreno of generation 6 or older
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
-the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling (4.2: W6a resident compute + GI, W6b GI page, W6c GPU-authored draws, W6d async ORCA twin, W6e Hi-Z, W6f VSM done; real-GPU browser checks open) ·
+the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling (4.2: W6a resident compute + GI, W6b GI page, W6c GPU-authored draws, W6d async ORCA twin, W6e Hi-Z, W6f VSM done; Chrome on Mac checked) ·
 W7 Studio, MCP, skill, devlog (done).

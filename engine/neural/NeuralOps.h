@@ -10,8 +10,8 @@
 // The kernels are templates over the scalar so the planner can fold constant subgraphs (shape arithmetic) in double.
 //
 // GPU-TWIN catalog ids: neural.gemm (MatMul), neural.conv (Conv, ConvTranspose), neural.pointwise (Pointwise),
-// neural.reduce (Pool, RowStats, RowApply, Reduce), neural.layout (Copy, Gather, Pad, Resize), neural.recurrent
-// (LstmStep, GruStep).
+// neural.reduce (Pool, RowStats, RowApply, Reduce, CumSum), neural.layout (Copy, Gather, Pad, Resize, GatherElements,
+// GatherND, ScatterND, NonZero), neural.recurrent (LstmStep, GruStep), neural.pointwise also covers Random.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -44,6 +44,12 @@ enum class Kernel : uint32_t {
     Quantize,       // QuantizeLinear / DequantizeLinear (NeuralQuant.h, bit-exact)
     QMatMul,        // QLinearMatMul: int8 / uint8 x int8 / uint8 -> int32, integer requantization (bit-exact)
     QConv,          // QLinearConv (bit-exact)
+    GatherElements, // gather with a per-element index along one axis
+    GatherND,       // gather index tuples (batch dims, inner block)
+    ScatterND,      // data with index-tuple updates (none / add / mul / max / min), per output element
+    CumSum,         // inclusive / exclusive, forward / reverse prefix sum along one axis
+    NonZero,        // coordinates of the non-zero elements, [rank, count]
+    Random,         // counter-based normal / uniform numbers (seed, element index)
     Count
 };
 
@@ -268,6 +274,60 @@ template <class T> inline void elemConvTranspose(const StepParams& p, const Step
     }
     if (p.i[16]) acc += m.ld(p.slot[2], uint32_t(mo));
     m.st(p.slot[7], idx, pwApply(PwOp(p.i[17]), acc, T(0), T(0), T(p.f[2]), T(p.f[3])));
+}
+
+// CPU fast path of Conv / ConvTranspose: one output row (n, m, oh) at a time, every element accumulating the same
+// terms in the same (c, kh, kw) order as elemConv / elemConvTranspose, so the results are bit-identical to them; only
+// the loop nest differs (the inner loop runs along the row). `acc` holds OW values.
+template <class T> inline void convRow(const StepParams& p, const StepMemory<T>& m, uint32_t row, T* acc, bool transposed) {
+    const int C = p.i[1], H = p.i[2], Wd = p.i[3], M = p.i[4], OH = p.i[5], OW = p.i[6], kH = p.i[7], kW = p.i[8];
+    const int oh = int(row % uint32_t(OH)), mo = int((row / uint32_t(OH)) % uint32_t(M)), n = int(row / uint32_t(OH * M));
+    const int G = p.i[15], Cg = C / G, Mg = M / G, g = mo / Mg, mg = mo - g * Mg;
+    const int sH = p.i[9], sW = p.i[10], dH = p.i[13], dW = p.i[14], pt = p.i[11], pl = p.i[12];
+    for (int ow = 0; ow < OW; ++ow) acc[ow] = T(0);
+    for (int c = 0; c < Cg; ++c) {
+        const int ci = g * Cg + c;
+        for (int kh = 0; kh < kH; ++kh) {
+            int ih;
+            if (!transposed) {
+                ih = oh * sH - pt + kh * dH;
+                if (ih < 0 || ih >= H) continue;
+            } else {
+                const int th = oh + pt - kh * dH;
+                if (th < 0 || th % sH != 0) continue;
+                ih = th / sH;
+                if (ih >= H) continue;
+            }
+            const uint32_t xrow = uint32_t(((n * C + ci) * H + ih) * Wd);
+            for (int kw = 0; kw < kW; ++kw) {
+                const T w = transposed ? m.ld(p.slot[1], uint32_t(((ci * Mg + mg) * kH + kh) * kW + kw))
+                                       : m.ld(p.slot[1], uint32_t(((mo * Cg + c) * kH + kh) * kW + kw));
+                if (!transposed) {
+                    // iw = ow * sW - pl + kw * dW in [0, Wd)
+                    const int off = kw * dW - pl;
+                    int lo = off < 0 ? (-off + sW - 1) / sW : 0;
+                    int hi = (Wd - 1 - off) >= 0 ? (Wd - 1 - off) / sW + 1 : 0;
+                    hi = std::min(hi, OW);
+                    for (int ow = lo; ow < hi; ++ow) acc[ow] += m.ld(p.slot[0], xrow + uint32_t(ow * sW + off)) * w;
+                } else {
+                    // ow = iw * sW - pl + kw * dW in [0, OW)
+                    const int off = kw * dW - pl;
+                    for (int iw = 0; iw < Wd; ++iw) {
+                        const int ow = iw * sW + off;
+                        if (ow < 0) continue;
+                        if (ow >= OW) break;
+                        acc[ow] += m.ld(p.slot[0], xrow + uint32_t(iw)) * w;
+                    }
+                }
+            }
+        }
+    }
+    const uint32_t base = row * uint32_t(OW);
+    for (int ow = 0; ow < OW; ++ow) {
+        T v = acc[ow];
+        if (p.i[16]) v += m.ld(p.slot[2], uint32_t(mo));
+        m.st(p.slot[7], base + uint32_t(ow), pwApply(PwOp(p.i[17]), v, T(0), T(0), T(p.f[2]), T(p.f[3])));
+    }
 }
 
 // Pool: i[0] N*C, i[2] H, i[3] W, i[5] OH, i[6] OW, i[7] kH, i[8] kW, i[9] sH, i[10] sW, i[11] pad top, i[12] pad left,
@@ -570,6 +630,126 @@ template <class T> inline void elemGruStep(const StepParams& p, const StepMemory
     m.st(p.slot[7], ((t * D + dir) * B + b) * H + h, hn);
 }
 
+// GatherElements: i[0] rank, i[1] axis, i[2] data axis length; i[8..15] out (= indices) shape; i[16..23] data strides.
+// Slots: 0 data, 1 indices, 7 out.
+template <class T> inline void elemGatherElements(const StepParams& p, const StepMemory<T>& m, uint32_t idx) {
+    const int rank = p.i[0], axis = p.i[1], L = p.i[2];
+    uint32_t rem = idx, off = 0;
+    for (int d = rank - 1; d >= 0; --d) {
+        const uint32_t n = uint32_t(p.i[8 + d]);
+        const uint32_t k = rem % n;
+        rem /= n;
+        if (d != axis) off += k * uint32_t(p.i[16 + d]);
+    }
+    int32_t k = int32_t(m.ld(p.slot[1], idx));
+    if (k < 0) k += L;
+    k = std::max(0, std::min(L - 1, k));
+    m.st(p.slot[7], idx, m.ld(p.slot[0], off + uint32_t(k) * uint32_t(p.i[16 + axis])));
+}
+
+// GatherND: i[0] index depth k, i[1] inner block, i[2] index rows per batch, i[3] data elements per batch;
+// i[8..15] indexed data dims, i[16..23] their strides. Out layout [batch, row, inner]. Slots: 0 data, 1 indices, 7 out.
+template <class T> inline void elemGatherND(const StepParams& p, const StepMemory<T>& m, uint32_t idx) {
+    const int depth = p.i[0];
+    const uint32_t inner = uint32_t(p.i[1]), rows = uint32_t(p.i[2]);
+    const uint32_t in = idx % inner, row = idx / inner, b = row / rows;
+    uint32_t off = b * uint32_t(p.i[3]) + in;
+    for (int t = 0; t < depth; ++t) {
+        const int32_t n = p.i[8 + t];
+        int32_t k = int32_t(m.ld(p.slot[1], row * uint32_t(depth) + uint32_t(t)));
+        if (k < 0) k += n;
+        k = std::max(0, std::min(n - 1, k));
+        off += uint32_t(k) * uint32_t(p.i[16 + t]);
+    }
+    m.st(p.slot[7], idx, m.ld(p.slot[0], off));
+}
+
+// ScatterND: i[0] index depth k, i[1] inner block, i[2] update rows, i[3] reduction (0 none, 1 add, 2 mul, 3 max,
+// 4 min); i[8..15] indexed dims, i[16..23] their strides in inner blocks. Every output element starts from data and
+// applies the update rows that address its block in row order (duplicates: the last row wins for none).
+// Slots: 0 data, 1 indices, 2 updates, 7 out.
+template <class T> inline void elemScatterND(const StepParams& p, const StepMemory<T>& m, uint32_t idx) {
+    const int depth = p.i[0], mode = p.i[3];
+    const uint32_t inner = uint32_t(p.i[1]), rows = uint32_t(p.i[2]);
+    const uint32_t in = idx % inner, block = idx / inner;
+    T v = m.ld(p.slot[0], idx);
+    for (uint32_t r = 0; r < rows; ++r) {
+        uint32_t target = 0;
+        for (int t = 0; t < depth; ++t) {
+            const int32_t n = p.i[8 + t];
+            int32_t k = int32_t(m.ld(p.slot[1], r * uint32_t(depth) + uint32_t(t)));
+            if (k < 0) k += n;
+            k = std::max(0, std::min(n - 1, k));
+            target += uint32_t(k) * uint32_t(p.i[16 + t]);
+        }
+        if (target != block) continue;
+        const T u = m.ld(p.slot[2], r * inner + in);
+        if (mode == 0) v = u;
+        else if (mode == 1) v = v + u;
+        else if (mode == 2) v = v * u;
+        else if (mode == 3) v = u > v ? u : v;
+        else v = u < v ? u : v;
+    }
+    m.st(p.slot[7], idx, v);
+}
+
+// CumSum: i[0] axis length, i[1] inner, i[2] exclusive, i[3] reverse. Sums in scan order. Slots: 0 x, 7 out.
+template <class T> inline void elemCumSum(const StepParams& p, const StepMemory<T>& m, uint32_t idx) {
+    const int32_t L = p.i[0];
+    const uint32_t inner = uint32_t(p.i[1]);
+    const uint32_t in = idx % inner, a = (idx / inner) % uint32_t(L), o = idx / (inner * uint32_t(L));
+    const uint32_t base = o * uint32_t(L) * inner + in;
+    T acc = T(0);
+    if (p.i[3] == 0) {
+        const int32_t last = p.i[2] ? int32_t(a) - 1 : int32_t(a);
+        for (int32_t j = 0; j <= last; ++j) acc += m.ld(p.slot[0], base + uint32_t(j) * inner);
+    } else {
+        const int32_t first = p.i[2] ? int32_t(a) + 1 : int32_t(a);
+        for (int32_t j = L - 1; j >= first; --j) acc += m.ld(p.slot[0], base + uint32_t(j) * inner);
+    }
+    m.st(p.slot[7], idx, acc);
+}
+
+// NonZero: i[0] rank, i[1] input elements, i[2] output count K; i[8..15] input shape. out[d, j] = coordinate d of the
+// j-th non-zero element in row-major order (rows past the actual count read the last element's coordinates).
+// Slots: 0 x, 7 out.
+template <class T> inline void elemNonZero(const StepParams& p, const StepMemory<T>& m, uint32_t idx) {
+    const int rank = p.i[0];
+    const uint32_t N = uint32_t(p.i[1]), K = uint32_t(std::max(1, p.i[2]));
+    const uint32_t d = idx / K, j = idx % K;
+    uint32_t seen = 0, at = N ? N - 1 : 0;
+    for (uint32_t q = 0; q < N; ++q)
+        if (m.ld(p.slot[0], q) != T(0)) {
+            if (seen == j) { at = q; break; }
+            ++seen;
+        }
+    uint32_t c = 0;
+    for (int t = rank - 1; t >= 0; --t) {
+        const uint32_t n = uint32_t(p.i[8 + t]);
+        if (t == int(d)) c = at % n;
+        at /= n;
+    }
+    m.st(p.slot[7], idx, T(c));
+}
+
+// Counter-based generator shared with the GPU twin: 32-bit integer hash (bit-identical everywhere) of seed and element.
+inline uint32_t neuralHash(uint32_t x) {
+    x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+    return x;
+}
+
+// Random: i[0] mode (0 normal, 1 uniform), i[1] seed bits; f[0] mean / low, f[1] scale / high. Normal: Box-Muller of
+// two hashed uniforms. Slots: 7 out.
+template <class T> inline void elemRandom(const StepParams& p, const StepMemory<T>& m, uint32_t idx) {
+    const uint32_t seed = uint32_t(p.i[1]);
+    const uint32_t h1 = neuralHash(seed ^ neuralHash(idx * 2u + 1u)), h2 = neuralHash(seed ^ neuralHash(idx * 2u + 2u));
+    const T u1 = T((h1 >> 8) + 1u) * T(1.0 / 16777216.0), u2 = T(h2 >> 8) * T(1.0 / 16777216.0);
+    T v;
+    if (p.i[0] == 0) v = T(p.f[0]) + T(p.f[1]) * std::sqrt(T(-2) * std::log(u1)) * std::cos(T(6.283185307179586) * u2);
+    else v = T(p.f[0]) + (T(p.f[1]) - T(p.f[0])) * u2;
+    m.st(p.slot[7], idx, v);
+}
+
 // ---- step dispatch ------------------------------------------------------------------------------------------------
 
 template <class T> inline void runElement(const StepParams& p, const StepMemory<T>& m, uint32_t idx) {
@@ -591,6 +771,12 @@ template <class T> inline void runElement(const StepParams& p, const StepMemory<
     case Kernel::Quantize: elemQuantize(p, m, idx); break;
     case Kernel::QMatMul: elemQMatMul(p, m, idx); break;
     case Kernel::QConv: elemQConv(p, m, idx); break;
+    case Kernel::GatherElements: elemGatherElements(p, m, idx); break;
+    case Kernel::GatherND: elemGatherND(p, m, idx); break;
+    case Kernel::ScatterND: elemScatterND(p, m, idx); break;
+    case Kernel::CumSum: elemCumSum(p, m, idx); break;
+    case Kernel::NonZero: elemNonZero(p, m, idx); break;
+    case Kernel::Random: elemRandom(p, m, idx); break;
     default: break;
     }
 }
@@ -620,6 +806,12 @@ template <class T> inline void runStep(const StepParams& p, const StepMemory<T>&
     case Kernel::Quantize: loop(elemQuantize<T>); break;
     case Kernel::QMatMul: loop(elemQMatMul<T>); break;
     case Kernel::QConv: loop(elemQConv<T>); break;
+    case Kernel::GatherElements: loop(elemGatherElements<T>); break;
+    case Kernel::GatherND: loop(elemGatherND<T>); break;
+    case Kernel::ScatterND: loop(elemScatterND<T>); break;
+    case Kernel::CumSum: loop(elemCumSum<T>); break;
+    case Kernel::NonZero: loop(elemNonZero<T>); break;
+    case Kernel::Random: loop(elemRandom<T>); break;
     default: break;
     }
 }
@@ -629,9 +821,10 @@ inline constexpr const char* kernelTwinId(Kernel k) {
     switch (k) {
     case Kernel::MatMul: return "neural.gemm";
     case Kernel::Conv: case Kernel::ConvTranspose: return "neural.conv";
-    case Kernel::Pointwise: return "neural.pointwise";
-    case Kernel::Pool: case Kernel::RowStats: case Kernel::RowApply: case Kernel::Reduce: return "neural.reduce";
-    case Kernel::Copy: case Kernel::Gather: case Kernel::Pad: case Kernel::Resize: return "neural.layout";
+    case Kernel::Pointwise: case Kernel::Random: return "neural.pointwise";
+    case Kernel::Pool: case Kernel::RowStats: case Kernel::RowApply: case Kernel::Reduce: case Kernel::CumSum: return "neural.reduce";
+    case Kernel::Copy: case Kernel::Gather: case Kernel::Pad: case Kernel::Resize: case Kernel::GatherElements:
+    case Kernel::GatherND: case Kernel::ScatterND: case Kernel::NonZero: return "neural.layout";
     case Kernel::LstmStep: case Kernel::GruStep: return "neural.recurrent";
     case Kernel::Quantize: return "neural.quantize";
     case Kernel::QMatMul: case Kernel::QConv: return "neural.int_gemm";

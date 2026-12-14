@@ -18,5 +18,8 @@
   "victory": {
     "mode": "survive",
     "seconds": 86400
+  },
+  "terrain": {
+    "model": "heightfield"
   }
 }

@@ -3033,6 +3033,17 @@
           "displaySystem": "liqua"
         },
         {
+          "id": "liqua-ground-walls-batching",
+          "status": "done",
+          "target": "4.2.0",
+          "title": "LIQUA: ландшафт, стенки, половинное разрешение, пакетный GPU-шаг",
+          "titleEn": "LIQUA: terrain, walls, half resolution, batched GPU step",
+          "text": "Жидкость течёт по рельефу карты (склоны и впадины ландшафта как граница), контейнеры рисуются стеклянными стенками, поверхность на слабых GPU, в вебе и на телефонах рисуется в половинном разрешении, а все подшаги тика на GPU идут одним кадром: состояние загружается и читается один раз.",
+          "textEn": "Liquid flows over the map's relief (terrain slopes and hollows as a boundary), containers are drawn as glass walls, the surface renders at half resolution on weak GPUs, the web and phones, and all substeps of a tick run on the GPU in one frame: the state goes up and comes back once.",
+          "displaySystem": "liqua",
+          "date": "2026-12-14"
+        },
+        {
           "id": "liqua-heatpass-unused-pi",
           "status": "done",
           "date": "2026-12-13",
@@ -3281,7 +3292,8 @@
         },
         {
           "id": "neural-inference",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.2.0",
           "title": "Нейросети на устройстве: рантайм SYNAPSE",
           "titleEn": "On-device neural networks: the SYNAPSE runtime",
@@ -3303,11 +3315,20 @@
         {
           "id": "ecs-only-migration",
           "status": "in-progress",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Строгий ECS во всём движке: только компоненты и системы",
           "titleEn": "Strict ECS across the engine: only components and systems",
-          "text": "Каждая система объявляет, какие компоненты и ресурсы читает и пишет, а проверка в Studio и тестах ловит запись мимо объявления. Игроки, зоны, регионы, лампы, физические тела и состояние вида становятся сущностями с компонентами; игровое ядро, нативный API игр и Lua переходят на компоненты и системы. Проверка ecs_only_engine не даёт долгу расти.",
-          "textEn": "Every system declares the components and resources it reads and writes, and a check in Studio and tests catches writes outside the declaration. Players, areas, regions, lights, physics bodies and view state become entities with components; the game core, the native game API and Lua move to components and systems. The ecs_only_engine check keeps the debt from growing."
+          "text": "Каждая система объявляет, какие компоненты и ресурсы читает и пишет, а проверка в Studio и тестах ловит запись мимо объявления. Игроки, зоны, регионы, лампы, физические тела и состояние вида становятся сущностями с компонентами; игровое ядро, нативный API игр и Lua переходят на компоненты и системы. Проверка ecs_only_engine не даёт долгу расти. Миграция меняет формат сохранений и API игр, поэтому выходит в 5.0.0; объявления систем и проверка долга уже в движке.",
+          "textEn": "Every system declares the components and resources it reads and writes, and a check in Studio and tests catches writes outside the declaration. Players, areas, regions, lights, physics bodies and view state become entities with components; the game core, the native game API and Lua move to components and systems. The ecs_only_engine check keeps the debt from growing. The migration changes the save format and the game API, so it ships in 5.0.0; system declarations and the debt check are already in the engine."
+        },
+        {
+          "id": "native-lua-api-v2",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Нативный API и Lua v2 на компонентах",
+          "titleEn": "Native API and Lua v2 on components",
+          "text": "Нативные модули игр и Lua работают с компонентами и запросами к миру, без доступа к игровому ядру. Модули старого API движок отказывается загружать и объясняет почему.",
+          "textEn": "Native game modules and Lua work with components and world queries, without access to the game core. The engine refuses modules built for the old API and says why."
         }
       ],
       "group": "simulation"
@@ -5521,6 +5542,15 @@
           "titleEn": "Modeling asset pack: copy describeModel warnings without reading freed memory",
           "text": "buildAssetPack читал предупреждения describeModel из уже уничтоженного временного объекта. Результат теперь хранится в локальной переменной, а тест проверяет, что предупреждения попадают в отчёт пакета.",
           "textEn": "buildAssetPack iterated the warnings of a describeModel result that was already destroyed, a heap use-after-free that AddressSanitizer reports in the modeling_asset_pack test. The result is now kept in a local variable, and the test checks that a model warning reaches the pack report as \"<name>: <warning>\"."
+        },
+        {
+          "id": "imgui-editor-removal",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Только HTML5 Studio: старый редактор уходит",
+          "titleEn": "HTML5 Studio only: the old editor goes",
+          "text": "Когда все инструменты перенесены в HTML5 Studio, старый редактор на ImGui удаляется из движка.",
+          "textEn": "Once every tool has moved to HTML5 Studio, the old ImGui editor is removed from the engine."
         }
       ],
       "enablesEn": [
@@ -6960,6 +6990,42 @@
           "titleEn": "Engine refactor: one copy of shared algorithms and layer checks",
           "text": "Воксельная песочница вынесена из движка в games/; одна копия хэшей, CRC-32/PNG/base64/SHA-256, сплайнов Catmull-Rom и пула потоков; ярусы папок движка и каталог флагов AIVERSE_* проверяются в CI; одна таблица имён клавиш для InputFlow.",
           "textEn": "The voxel sandbox moved out of the engine into games/; one copy of the hashes, CRC-32/PNG/base64/SHA-256, Catmull-Rom splines and the worker pool; engine folder tiers and the AIVERSE_* flag catalog are checked in CI; one key-name table for InputFlow."
+        },
+        {
+          "id": "api-version-policy",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Одна версия API и правила устаревания",
+          "titleEn": "One API version and deprecation rules",
+          "text": "Нативный API, Lua, операции MCP и плагины Studio получают общий номер версии. После 5.0 API меняется несовместимо только в мажорных версиях, а устаревшее сначала помечается предупреждением.",
+          "textEn": "The native API, Lua, MCP operations and Studio plugins share one version number. After 5.0 the API breaks only in major versions, and anything deprecated first shows a warning."
+        },
+        {
+          "id": "project-migrate-5",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Перевод проектов 4.x на формат 5",
+          "titleEn": "Migrating 4.x projects to format 5",
+          "text": "Команда aiversebuild migrate и мастер в Studio переводят проект 4.x в формат 5 и показывают отчёт об изменениях. Шаблоны, примеры и пакеты каталога переводятся тем же инструментом. Сохранения 4.x в 5.0 не загружаются.",
+          "textEn": "The aiversebuild migrate command and a Studio wizard convert a 4.x project to format 5 and report what changed. Templates, examples and catalog packages are converted by the same tool. 4.x saves do not load in 5.0."
+        },
+        {
+          "id": "legacy-removal-5",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Удаление устаревших флагов и старых имён",
+          "titleEn": "Removing legacy flags and old names",
+          "text": "Уходят флаги старых путей, старые имена целей сборки, правил и контекстов ввода, а также запасной ввод мимо InputFlow. Перевод проекта заменяет старые имена сам.",
+          "textEn": "Legacy path flags, old build target, rules and input context names, and the fallback input path outside InputFlow are removed. Project migration replaces the old names itself."
+        },
+        {
+          "id": "engine-layers-clean",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Слои движка без обратных зависимостей",
+          "titleEn": "Engine layers without reverse dependencies",
+          "text": "Все обратные зависимости между слоями движка убраны, и проверка слоёв запрещает новые.",
+          "textEn": "All reverse dependencies between engine layers are removed, and the layer check forbids new ones."
         }
       ],
       "group": "delivery"
@@ -7514,13 +7580,31 @@
         },
         {
           "id": "webgpu-render-tier",
-          "status": "in-progress",
-          "date": null,
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.2.0",
           "title": "Уровень рендера WebGPU: compute-GI, тени и отсечение в браузере",
           "titleEn": "WebGPU render tier: compute GI, shadows and culling in the browser",
           "text": "Сейчас WebGPU рисует тем же уровнем рендера, что WebGL2. Отдельный уровень даст вебу compute-GI, тени и GPU-отсечение, а GPU-двойникам в игре асинхронный путь без блокирующих ожиданий.",
           "textEn": "Today WebGPU draws with the same render tier as WebGL2. A separate tier brings compute GI, shadows and GPU culling to the web, and gives in-game GPU twins an asynchronous path without blocking waits."
+        },
+        {
+          "id": "renderer3d-split",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Разделение рендерера 3D на части",
+          "titleEn": "Splitting the 3D renderer into parts",
+          "text": "Большой рендерер 3D делится на отдельные проходы и данные вида на компонентах, вместе с переходом вида на ECS.",
+          "textEn": "The large 3D renderer is split into separate passes and view data on components, together with moving the view onto ECS."
+        },
+        {
+          "id": "gpu-twins-webgpu",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "GPU-двойники проверяются и на WebGPU",
+          "titleEn": "GPU twins also checked on WebGPU",
+          "text": "Тесты GPU-двойников запускаются на Vulkan, GLES, Metal и WebGPU из одного тела шейдера. Алгоритмы, перенесённые при переходе на ECS, получают двойников.",
+          "textEn": "GPU twin tests run on Vulkan, GLES, Metal and WebGPU from one shader body. Algorithms moved during the ECS migration get twins."
         }
       ],
       "core": true,

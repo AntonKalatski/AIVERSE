@@ -11,7 +11,13 @@
     "summaryEn": "Headlines of 4.2.0: full destructibility with SHATTER, video in the engine and gameplay recording to MP4.",
     "note": "Planned number of the next tag: system cards say a feature in main 'will appear' in it. The integrator updates this when the release is tagged (then the entry moves into releases). Optional summary/summaryEn show on the release page; versions after it go into \"later\"."
   },
-  "later": [],
+  "later": [
+    {
+      "version": "5.0.0",
+      "summary": "Главное в 5.0.0: строгий ECS во всём движке и стабильный API игр, Lua и плагинов.",
+      "summaryEn": "Headlines of 5.0.0: strict ECS across the engine and a stable API for games, Lua and plugins."
+    }
+  ],
   "releases": [
     {
       "version": "4.1.0",

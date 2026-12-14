@@ -1,0 +1,54 @@
+{
+  "id": "2026-12-14-liqua-terrain-walls",
+  "date": "2026-12-14",
+  "system": "physics",
+  "status": "done",
+  "title": "LIQUA: жидкость течёт по рельефу, стеклянные контейнеры и быстрый шаг на GPU",
+  "titleEn": "LIQUA: liquid flows over terrain, glass containers and a faster GPU step",
+  "summary": "Вода и грязь стекают по склонам карты, контейнеры видны как стекло, поверхность в вебе и на телефонах рисуется в половинном разрешении, а все подшаги тика на GPU идут одним кадром.",
+  "summaryEn": "Water and mud run down the map's slopes, containers show as glass, the surface renders at half resolution on the web and phones, and all substeps of a tick run on the GPU in one frame.",
+  "body": [
+    "Рельеф карты стал границей для жидкости: ключ \"terrain\": true превращает землю под объёмом в поле расстояний, поэтому вода и грязь стекают по склонам и собираются во впадинах. В демо liqua-pools появилась вторая карта со склоном.",
+    "Контейнеры можно рисовать стеклом с тёмной рамкой (render.walls), а поверхность жидкости — в половинном разрешении (render.resolution): по умолчанию так рисуется в вебе и на телефонах, это вчетверо меньше пикселей для слабых GPU.",
+    "На GPU все подшаги тика идут одним кадром: состояние загружается и читается один раз, новые частицы из эмиттеров дописываются между проходами. Результат совпадает с CPU бит в бит; стоки теперь срабатывают раз в тик."
+  ],
+  "bodyEn": [
+    "The map's relief is now a boundary for liquid: \"terrain\": true turns the ground under a volume into a distance field, so water and mud run down slopes and pool in hollows. The liqua-pools demo has a second map with a slope.",
+    "Containers can be drawn as glass with a dark frame (render.walls), and the liquid surface at half resolution (render.resolution): the default on the web and phones, a quarter of the pixels for weak GPUs.",
+    "On the GPU all substeps of a tick run in one frame: the state goes up and comes back once, new particles from emitters are appended between passes. The result matches the CPU bit for bit; drains now act once per tick."
+  ],
+  "verified": "Linux, Vulkan (lavapipe) и GLES (llvmpipe): пакетный шаг 12 тиков по 4 подшага с эмиттером и стоком бит в бит, 11 кадров GPU; тесты liqua_* 9 из 9 (на склоне после 60 тиков под землёй 0 частиц). Кадры — AiverseGame на демо, Vulkan; веб-сборка демо проверена в Chromium.",
+  "verifiedEn": "Linux, Vulkan (lavapipe) and GLES (llvmpipe): the batched step, 12 ticks of 4 substeps with an emitter and a drain, bit-identical in 11 GPU frames; liqua_* tests 9 of 9 (0 particles below the slope after 60 ticks). Frames: AiverseGame on the demo, Vulkan; the web build of the demo checked in Chromium.",
+  "limits": "Metal и Android на этой версии ещё не запускались. Рендер не берёт частицы прямо из GPU-буфера: расчёт идёт на отдельном вычислительном устройстве.",
+  "limitsEn": "Metal and Android have not run this version yet. The renderer does not read particles straight from the GPU buffer: the solver runs on a separate compute device.",
+  "branch": "claude/project-thread-tf8bqe",
+  "commit": "960cebd2",
+  "author": "liqua",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-liqua-terrain-walls/walls.jpg",
+      "caption": "Стеклянные контейнеры: фонтан, грязь и лава",
+      "captionEn": "Glass containers: fountain, mud and lava"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-liqua-terrain-walls/slope.jpg",
+      "caption": "Вода и грязь стекают по склону карты",
+      "captionEn": "Water and mud running down the map's slope"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-liqua-terrain-walls/half.jpg",
+      "caption": "Поверхность в половинном разрешении",
+      "captionEn": "The surface at half resolution"
+    }
+  ],
+  "links": [
+    {
+      "title": "Play Web",
+      "href": "https://chromealex.github.io/AIVERSE/demos/liqua-pools/?map=0"
+    },
+    {
+      "title": "LIQUA guide",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/liqua.md"
+    }
+  ]
+}

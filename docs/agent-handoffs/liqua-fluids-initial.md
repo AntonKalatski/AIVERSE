@@ -114,3 +114,16 @@ compute runner parity.
   syntax check of LiquaGpuStep.h OK. Metal / Android NOT RUN; real-GPU speed not measured here (lavapipe is a CPU).
 - Next: squash F1-F8a into main (devlog entry with frames, roadmap item stays in-progress or done per scope),
   later: batch substeps per GPU frame, GPU-resident render upload, terrain boundary.
+
+## F9: terrain boundary, glass walls, half resolution, batched GPU substeps (branch claude/project-thread-tf8bqe)
+- Paths: engine/fluid/{LiquaData.h, LiquaEcs.h, LiquaInstall.h, LiquaGpuStep.h, LiquaRender.{h,cpp}, LiquaShaders.h},
+  engine/game/GameCore.cpp, engine/view/game/{GameLiquids.{h,cpp}, GameView.cpp}, apps/editor/core/LiquaOps.cpp,
+  demos/liqua-pools (walls on map 1, new map 2 slope, rules terrain heightfield), tests/fluid/liqua_data_test.cpp,
+  tests/render/compute_gpu_liqua_fixture.h, docs/liqua.md, docs/agents/liqua.md, skills/world/aiverse-liqua/SKILL.md,
+  docs/devlog/systems.json (item liqua-ground-walls-batching in-progress), evidence docs/evidence/liqua-f9-*.png.
+- Tests (Linux x86_64 GCC Release): liqua ctests 9/9 PASS; aiverse_compute_gpu_vulkan (lavapipe) and
+  aiverse_compute_gpu_gles (llvmpipe) PASS incl. the batched case (bit-identical). Game frames captured on Vulkan.
+  Metal, Android, web NOT RUN (half-resolution MSL edited without a Mac run).
+- Behaviour change: drains act once per tick (after all substeps) instead of after each substep.
+- Next: Mac quick gate + liqua_render_metal / compute_gpu_metal on the merged tree, rebuild the web demo, squash into
+  main once the 4.1.0 freeze ends, flip the roadmap item, devlog entry with the three frames.

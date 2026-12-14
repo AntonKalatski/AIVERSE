@@ -149,10 +149,11 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "CPU: Linux x64 PASS. Vulkan (lavapipe) and GLES 3.1 (llvmpipe) PASS. Metal, Android, web NOT RUN.",
+      "note": "CPU: Linux x64 PASS, WebAssembly (node) PASS with the same match checksum. Vulkan (lavapipe), GLES 3.1 (llvmpipe), Metal (Apple GPU) PASS; WebGPU neural family PASS (SwiftShader, compute_gpu_web). Android NOT RUN.",
       "evidence": [
         "docs/evidence/neural-inference-n2-vulkan.json",
-        "docs/evidence/neural-inference-n2-gles.json"
+        "docs/evidence/neural-inference-n2-gles.json",
+        "docs/agent-handoffs/neural-inference-n7.md"
       ]
     },
     "dependencies": {

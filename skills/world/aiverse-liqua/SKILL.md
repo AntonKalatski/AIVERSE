@@ -28,6 +28,10 @@ and the ocean surface (NEREID, `aiverse-nereid-water`), gas and smoke (AETHER) o
 3. `liqua_preview {"id": "...", "seconds": 2}` — run it headless: particles, emitted, drained, frozen, height,
    extent, speed, temperature, hash. Adjust and repeat.
 4. `liqua_list`, `liqua_get`, `liqua_delete`. All edits go through the map history (Undo/Redo).
+5. Looks and ground: `"terrain": true` makes the game map's ground (heightfield) the liquid's floor (fills stop at
+   it; the headless preview has no map and ignores it). `"render": {"walls": true}` draws the container as glass,
+   `"resolution": "half"` renders the surface at half resolution (default `auto`: half on the web and phones).
+   Drains act once per tick, after the tick's substeps (a GPU game runs those substeps in one GPU frame).
 
 ```json
 {"volume": {"id": "fountain", "box": {"lo": [0,0,0], "hi": [2,1.5,2]},

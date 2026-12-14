@@ -261,6 +261,7 @@ void main() {
     albedoS = mix(albedoS, t_rock.rgb * (0.85 + 0.3 * dn.a), rockW);
     albedoS *= (1.0 + macroV) * cavity;
 #endif
+)" R"(
 #if TERRAIN_TIER >= 1
     if (t_mode.y > 0.5) {
 #if TERRAIN_DETAIL

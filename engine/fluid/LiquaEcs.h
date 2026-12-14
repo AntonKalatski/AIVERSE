@@ -36,6 +36,8 @@ struct LiquaLook {
     std::array<uint8_t, kLiquaMaxMaterials> presets{kLiquaLookAuto, kLiquaLookAuto, kLiquaLookAuto, kLiquaLookAuto,
                                                     kLiquaLookAuto, kLiquaLookAuto, kLiquaLookAuto, kLiquaLookAuto};
     uint32_t radiusMm = 0; // splat radius in millimetres; 0 = 0.6 * spacing * h
+    uint8_t resolution = 0;  // surface passes: 0 auto (half on the web and phones), 1 full, 2 half (v2)
+    uint8_t walls = 0;       // 1: draw the container's walls as glass (v2)
 };
 
 struct LiquaEmitterLink {
@@ -73,12 +75,18 @@ inline BasicLiquaBody<Real> liquaBodyFrom(const LiquaBodyLink& link, const World
     return b;
 }
 
-// Runs one solver substep of a volume somewhere else (the GPU twin, LiquaGpuStep.h) and returns true, or returns
-// false to let stepVolumes call solver.step(). Must give the same state as step() in the deterministic mode.
-using LiquaSubstep = std::function<bool(Entity volume, LiquaSolver& solver)>;
+// Runs `count` solver substeps of a volume somewhere else (the GPU twin, LiquaGpuStep.h: all of them in one GPU
+// frame) and returns true; before(s) must be called right before substep s (it runs the emitters, which only append
+// particles). Returns false to let stepVolumes run them on the CPU: the hook must then not have changed the
+// existing particles (stepVolumes drops the appended ones and restores the emitters), so a refusal half way is
+// harmless. Must give the same state as `count` x (before, step) in the
+// deterministic mode. count is 1 when the volume has bodies (their impulses are read after every substep).
+using LiquaSubstep = std::function<bool(Entity volume, LiquaSolver& solver, uint32_t count,
+                                        const std::function<void(uint32_t)>& before)>;
 
-// Advances every enabled volume by one tick: bodies from their transforms, then per substep emitters, solver step,
-// body impulses and drains. Iteration follows the component pools' dense order, which the registry saves.
+// Advances every enabled volume by one tick: bodies from their transforms, then per substep emitters, solver step
+// and body impulses, then the drains once (they act per tick, so the substeps of a tick can run as one batch).
+// Iteration follows the component pools' dense order, which the registry saves.
 inline void stepVolumes(World& world, const LiquaSubstep& substep = {}) {
     world.eachExisting<LiquaVolume>([&](Entity ve, LiquaVolume& vol) {
         if (!vol.enabled || !vol.solver.configured() || vol.substeps == 0) return;
@@ -94,20 +102,35 @@ inline void stepVolumes(World& world, const LiquaSubstep& substep = {}) {
             links.push_back(&link);
         });
         vol.solver.setBodies(bodies);
-        for (uint32_t s = 0; s < vol.substeps; ++s) {
-            world.eachExisting<LiquaEmitterLink>([&](Entity, LiquaEmitterLink& e) {
-                if (e.volume == ve) e.emitted += vol.solver.emit(e.emitter);
-            });
-            if (!substep || !substep(ve, vol.solver)) vol.solver.step();
-            ++vol.steps;
+        std::vector<LiquaEmitterLink*> emitters;
+        world.eachExisting<LiquaEmitterLink>([&](Entity, LiquaEmitterLink& e) { if (e.volume == ve) emitters.push_back(&e); });
+        const auto emit = [&](uint32_t) { for (auto* e : emitters) e->emitted += vol.solver.emit(e->emitter); };
+        const uint32_t batch = links.empty() ? vol.substeps : 1u;
+        for (uint32_t s = 0; s < vol.substeps; s += batch) {
+            bool done = false;
+            if (substep) {
+                // A refusal leaves the old particles untouched; only emitted ones were appended (and the emitters
+                // advanced): drop those from the end and restore the emitters, then the CPU runs the batch.
+                const size_t n0 = vol.solver.size();
+                std::vector<LiquaEmitterLink> saved;
+                for (auto* e : emitters) saved.push_back(*e);
+                done = substep(ve, vol.solver, batch, emit);
+                if (!done) {
+                    while (vol.solver.size() > n0) vol.solver.removeParticle(vol.solver.size() - 1);
+                    for (size_t k = 0; k < emitters.size(); ++k) *emitters[k] = saved[k];
+                }
+            }
+            if (!done)
+                for (uint32_t k = 0; k < batch; ++k) { emit(k); vol.solver.step(); }
+            vol.steps += batch;
             for (size_t b = 0; b < links.size(); ++b) {
                 links[b]->impulse += vol.solver.bodyImpulse(b);
                 links[b]->angularImpulse += vol.solver.bodyAngularImpulse(b);
             }
-            world.eachExisting<LiquaDrainLink>([&](Entity, LiquaDrainLink& d) {
-                if (d.volume == ve && d.enabled) d.removed += vol.solver.drainBox(d.lo, d.hi);
-            });
         }
+        world.eachExisting<LiquaDrainLink>([&](Entity, LiquaDrainLink& d) {
+            if (d.volume == ve && d.enabled) d.removed += vol.solver.drainBox(d.lo, d.hi);
+        });
     });
 }
 
@@ -156,7 +179,13 @@ inline void io(Archive& a, LiquaEmitterLink& e) { a(e.volume, e.emitter, e.emitt
 inline void io(Archive& a, LiquaDrainLink& d) { a(d.volume, d.lo, d.hi, d.enabled, d.removed); }
 inline void io(Archive& a, LiquaLook& l) {
     for (auto& p : l.presets) a(p);
+    a(l.radiusMm, l.resolution, l.walls);
+}
+inline void ioLiquaLookV1(Archive& a, LiquaLook& l) {
+    for (auto& p : l.presets) a(p);
     a(l.radiusMm);
+    l.resolution = 0;
+    l.walls = 0;
 }
 inline void io(Archive& a, LiquaBodyLink& b) { a(b.volume, b.shape, b.halfExtents, b.impulse, b.angularImpulse); }
 
