@@ -484,3 +484,14 @@ sample that missed same-size vertex reorders. Hashes are memoised in `<cache>/ge
 and mtime. Each bake writes `<cache file>.inputs.json`; on a miss the newest earlier one is diffed and the changed
 files are logged (`light cache: stale geometry …`) and reported as `lightCacheChangedInputs`. Existing caches bake
 once more after this change (new key). File I/O and hashing only: `GPU-TWIN: exempt — I/O`. CTest `geometry_inputs`.
+
+### PRISMA AO bands on GLES: highp samplers (2026-12-14)
+
+On GL ES (Mesa, mobile GPUs, WebGL2) the graphics prelude set `precision highp float` but left
+`sampler2D`/`samplerCube` at the GLSL ES default `lowp`. Drivers that honour sampler precision fetched
+the scene depth at reduced precision, so `ambientOcclusion` reconstructed terraced ground (world
+positions stepping every ~8 px) and drew parallel bands across grazing terrain; Vulkan and Metal were
+unaffected. `engine/gfx/GlesShaderPrelude.h` now declares `highp` for both sampler types, as the GLES
+compute prelude already did. Checked on llvmpipe GLES with the GENESIS wild scene: AO-on/AO-off ratio
+over bare ground went from row-banded (row std 0.015) to flat (0.0002), matching Vulkan. CTest
+`gles_compute_source` checks the prelude.

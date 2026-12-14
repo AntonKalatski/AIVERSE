@@ -1,0 +1,41 @@
+{
+  "id": "2026-12-14-prisma-gles-ao-highp",
+  "date": "2026-12-14",
+  "system": "prisma",
+  "title": "Мягкое затенение без полос на GL ES и Android",
+  "summary": "Экранное затенение PRISMA больше не рисует полосы на пологой земле в сборках на GL ES: WebGL2, Android и программный рендер. Глубина теперь читается с полной точностью.",
+  "body": [
+    "В GLSL ES текстуры по умолчанию читаются с низкой точностью. Драйверы, которые это соблюдают, возвращали глубину ступеньками, и затенение принимало ровный склон за лестницу: поперёк земли шли параллельные полосы. Теперь все шейдеры на GL ES читают текстуры с полной точностью, как вычислительные шейдеры уже делали. На Vulkan и Metal полос не было, там ничего не меняется."
+  ],
+  "status": "done",
+  "verified": "Linux, GL ES на программном растеризаторе: открытый склон в живом мире, построенном на движке, с затенением и без. Полосы исчезли, кадр совпадает с кадром на Vulkan.",
+  "limits": "Не проверено на телефонах Android и в браузерах на мобильных GPU.",
+  "branch": "claude/gles-highp-depth",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-prisma-gles-ao-highp/01.jpg",
+      "caption": "До: затенение на GL ES рисует полосы поперёк склона.",
+      "captionEn": "Before: occlusion on GL ES draws bands across the slope."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-prisma-gles-ao-highp/02.jpg",
+      "caption": "После: тот же склон, затенение только у ног персонажа.",
+      "captionEn": "After: the same slope, occlusion only at the character's feet."
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/agents/lighting.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/agents/lighting.md"
+    }
+  ],
+  "author": "prisma",
+  "titleEn": "Ambient occlusion without bands on GL ES and Android",
+  "summaryEn": "PRISMA's screen-space ambient occlusion no longer draws bands across gentle ground in GL ES builds: WebGL2, Android and software rendering. Depth is now read at full precision.",
+  "bodyEn": [
+    "In GLSL ES textures are read at low precision by default. Drivers that honour this returned depth in steps, and the occlusion pass took a smooth slope for a staircase: parallel bands ran across the ground. All GL ES shaders now read textures at full precision, as compute shaders already did. Vulkan and Metal never had the bands and are unchanged."
+  ],
+  "verifiedEn": "Linux, GL ES on a software rasteriser: an open slope in a living-world scene built on the engine, with and without occlusion. The bands are gone and the frame matches Vulkan.",
+  "limitsEn": "Not checked on Android phones or in browsers on mobile GPUs."
+}

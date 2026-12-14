@@ -1,4 +1,5 @@
 #include "engine/gfx/GlesComputeSource.h"
+#include "engine/gfx/GlesShaderPrelude.h"
 #include <iostream>
 
 using namespace aiverse::gfx;
@@ -86,6 +87,15 @@ int main(int argc,char** argv){
  check(replaceImage("layout(binding=0,rgba16f) uniform image2D dst;").empty(),"read-write image rejected");
  check(replaceImage("layout(binding=1,rgba16f) writeonly uniform image2D dst;").empty(),"nonzero image binding rejected");
  check(replaceImage("layout(binding=0,rgba16f) writeonly uniform image2D dst;layout(binding=0,rgba16f) writeonly uniform image2D dst2;").empty(),"duplicate image rejected");
+ // Graphics prelude: samplers default to highp (lowp depth fetches terraced PRISMA AO).
+ {
+  const std::string es=kGlesShaderPrelude;
+  check(es.rfind("#version 300 es\n",0)==0,"graphics prelude starts with the ES version");
+  check(es.find("precision highp float;")!=es.npos,"graphics prelude highp float");
+  check(es.find("precision highp sampler2D;")!=es.npos,"graphics prelude highp sampler2D");
+  check(es.find("precision highp samplerCube;")!=es.npos,"graphics prelude highp samplerCube");
+  check(std::string(kGlCoreShaderPrelude)=="#version 330 core\n","core prelude unchanged");
+ }
  std::cout<<"GLES portable source "<<(checks-fails)<<"/"<<checks<<" passed\n";
  return fails?1:0;
 }

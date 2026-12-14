@@ -1,6 +1,7 @@
 // OpenGL ES 3.0 / WebGL2 / OpenGL 3.3 core backend.
 #include "../Gfx.h"
 #include "../ColorSpace.h"
+#include "../GlesShaderPrelude.h"
 #include "GLApi.h"
 #if defined(_WIN32)
 #include "WglWindow.h"
@@ -1400,7 +1401,7 @@ public:
     }
     GLuint compileStart(GLenum type, const std::string& prelude, const std::string& body) {
         if (!shaderContextAvailable()) { error_ = "GL: context unavailable during shader allocation"; return 0; }
-        std::string src = info_.backend == Backend::GL33 ? "#version 330 core\n" : "#version 300 es\nprecision highp float;\nprecision highp int;\n";
+        std::string src = info_.backend == Backend::GL33 ? kGlCoreShaderPrelude : kGlesShaderPrelude;
         src += prelude;
         src += body;
         GLuint sh = glCreateShader(type);
