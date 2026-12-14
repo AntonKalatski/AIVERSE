@@ -348,7 +348,8 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
 
 - Mac check of main 7d8b7b3c on an iPhone 15 Pro: ArKitBackend.mm syntax clean for iphoneos; `AR probe: backend=arkit
   started`, tracking limited -> tracking, 2-3 vertical planes, light 0.07-0.18. Camera picture behind the scene not
-  confirmed (no way to capture the iPhone screen from the Mac; the user checks by eye).
+  captured from the Mac; the user confirmed by eye on the phone 2026-12-15 00:48 MSK that the camera picture is
+  visible behind the game (Mushroom Clash).
 - Found there: `aiversebuild --target ios --team` built only the simulator, the Mac built the device app by hand.
   Now `--team` + `--install` also runs `xcodebuild -sdk iphoneos -allowProvisioningUpdates DEVELOPMENT_TEAM=<team>`, and
   `--install` picks the first paired reachable iOS device from `xcrun devicectl list devices` and runs
