@@ -36,7 +36,7 @@ Rules that hold in both cases, because the engine is built around them:
   second AO, shadow or reflection pass on top of PRISMA darkens or lights the same pixels twice.
 - **InputFlow for every control.** Camera movement, look, picking: bind actions through InputFlow
   ([docs/enhanced-input.md](../enhanced-input.md)); DOM or platform events only capture and forward input.
-- **ECS for simulation state**, deterministic ticks; scene objects are entities.
+- **ECS only**: data in components, logic in systems, no game objects or object hierarchies; deterministic ticks; scene objects are entities.
 - If you need an engine change, you are now in the second row: make it as an engine change with its own branch and
   the engine's rules, or ask for it ([capability request skill](../../skills/workflow/aiverse-capability-request/SKILL.md)).
 

@@ -15,6 +15,7 @@
     "docs/agents/contracts/architecture-common.md": [
       "## NO GENRE SPLIT — EVER (owner rule, 2026-11-21, highest priority for every agent)",
       "## GPU twin for every computational algorithm (owner rule, 2026-12-12)",
+      "## ECS only — no object model, ever (owner rule, 2026-12-14)",
       "## Все объекты сцены — Entity (обязательное правило, 2026-11-20)",
       "## AIVERSE View — canonical scene for EVERY genre (2026-11-18)",
       "## Mandatory universal ECS mechanic contract (2026-11-18)",
