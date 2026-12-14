@@ -1896,7 +1896,11 @@ bool StudioSession::pollAgentLink() {
             }
             if (window=="all" && (args.size()!=size_t(args.has("window")+args.has("clean")) ||
                 (args.has("clean") && (args["clean"].type()!=Json::Type::Bool || args.getBool("clean"))))) {
-                agentServer_.send(m.client,reply(id,error("Whole-window capture uses the current Studio window size and layout")).dump(-1));
+                std::string extra;
+                for (const auto& member:args.members()) if (const auto& key=member.first; key!="window" && key!="clean") extra+=(extra.empty()?"":", ")+key;
+                agentServer_.send(m.client,reply(id,error("Whole-window capture (window: all, the default) takes no options and uses the current Studio "
+                    "window size and layout" + (extra.empty()?std::string("; clean must be false"):"; remove: "+extra) +
+                    ". For width, height or a camera use window: \"scene\".")).dump(-1));
                 continue;
             }
             if (window=="game") {

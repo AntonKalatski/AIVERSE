@@ -131,6 +131,7 @@ namespace studio = aiverse::studio;
 
 @interface StudioShell : NSObject <NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate> {
 @public
+    id<NSObject> backgroundActivity_; // held while Studio runs without focus
     NSWindow* window_;
     WKWebView* web_;
     StudioMetalView* viewport_;
@@ -522,19 +523,30 @@ static NSEvent* gStudioLastWebMouseDown=nil;
 // A press into a Studio window that is not key (an agent's background click) keeps
 // its WebView focused for panel input until shortly after release (StudioBackgroundPointer.h).
 static studio::StudioBackgroundPointer gStudioBackgroundPointer;
+// The WKWebView that shows `point` (window coordinates) in `window`, or nil.
+static WKWebView* studioWebViewAt(NSWindow* window,NSPoint point) {
+    NSView* hit=[window.contentView hitTest:[window.contentView convertPoint:point fromView:nil]];
+    for (NSView* view=hit;view;view=view.superview)
+        if ([view isKindOfClass:[WKWebView class]]) return (WKWebView*)view;
+    return nil;
+}
+// Background clicks may reach WebKit without passing through -[StudioFileDropWebView mouseDown:]
+// (computer-use raw input lands on the web area's own view). Every left press/release still goes
+// through -[NSApplication sendEvent:], so a local monitor sees it whichever view gets it.
+static void studioWatchBackgroundPointer() {
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp handler:^NSEvent*(NSEvent* event) {
+        WKWebView* web=event.window?studioWebViewAt(event.window,event.locationInWindow):nil;
+        const auto id=reinterpret_cast<std::uintptr_t>((__bridge void*)web);
+        if (event.type==NSEventTypeLeftMouseDown) gStudioBackgroundPointer.press(id,event.window.isKeyWindow&&NSApp.isActive,event.timestamp);
+        else if (web) gStudioBackgroundPointer.release(id,event.timestamp);
+        return event;
+    }];
+}
 @implementation StudioFileDropWebView
 // Deliver the first click to the page instead of spending it on activation, so dock
 // tabs, buttons and splitters work in an inactive or no-focus Studio window.
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { (void)event; return YES; }
-- (void)mouseDown:(NSEvent*)event {
-    gStudioLastWebMouseDown=event;
-    gStudioBackgroundPointer.press(reinterpret_cast<std::uintptr_t>((__bridge void*)self),self.window.isKeyWindow,event.timestamp);
-    [super mouseDown:event];
-}
-- (void)mouseUp:(NSEvent*)event {
-    gStudioBackgroundPointer.release(reinterpret_cast<std::uintptr_t>((__bridge void*)self),event.timestamp);
-    [super mouseUp:event];
-}
+- (void)mouseDown:(NSEvent*)event { gStudioLastWebMouseDown=event; [super mouseDown:event]; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
     NSArray* urls=[[sender draggingPasteboard]
         readObjectsForClasses:@[[NSURL class]]
@@ -931,6 +943,10 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
 }
 - (void)applicationDidFinishLaunching:(NSNotification*)note {
     (void)note;
+    studioWatchBackgroundPointer();
+    if (!studioTakesFocus()) // agent / test runs: keep rendering while another app is in front (no App Nap)
+        backgroundActivity_=[[NSProcessInfo processInfo] beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
+                                                                           reason:@"AIVERSE Studio without focus"];
     window_=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,1440,900)
         styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable|NSWindowStyleMaskFullSizeContentView)
         backing:NSBackingStoreBuffered defer:NO];
@@ -1069,6 +1085,12 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
     web.navigationDelegate=self;
     web.UIDelegate=self;
     web.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+    // Without focus Studio sits behind the person's apps; WebKit would treat a covered window as hidden
+    // and stop painting, so background clicks and window captures would see a stale page.
+    if (!studioTakesFocus()) {
+        const SEL occlusion=NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
+        if ([web respondsToSelector:occlusion]) ((void(*)(id,SEL,BOOL))[web methodForSelector:occlusion])(web,occlusion,NO);
+    }
     return web;
 }
 - (void)evaluateInAllWebs:(NSString*)js {

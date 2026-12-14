@@ -58,3 +58,25 @@ popups that a background click does not open.
    `editor_ui_state` + `view_screenshot`. The front app must not change.
 2. If needed, the same `StudioBackgroundPointer` in `win/Main.cpp` (WebView2 has no first-mouse issue but the
    focus rule is the same).
+
+## Stage 2 (branch only, main frozen until v4.1.0) — Mac findings on 0b01ff9f
+
+Mac session: `editor_ui` works (panel, view, model chest, choose Licence, error on an unknown panel). Background
+computer-use clicks on dock tabs still did not switch the tab; `view_screenshot` without arguments answered
+"Whole-window capture uses the current Studio window size and layout"; `app_screenshot` returned a stale frame.
+
+Changes:
+- `mac/Main.mm`: background presses are seen by an `NSEvent` local monitor (left down/up, every view, the
+  WKWebView found by hit test) instead of `-[StudioFileDropWebView mouseDown:]`, which raw input on the web area
+  can bypass. A press counts as foreground only when the window is key AND Studio is the active app (an inactive
+  app can keep a key window).
+- `mac/Main.mm`, no-focus runs only: WebKit window occlusion detection off for every Studio WebView and an
+  `NSProcessInfo` user-initiated activity (no App Nap), so a covered Studio keeps painting.
+- `NestedDockWorkspace.tsx`: when the page has no focus, a plain click on an inactive dock tab selects it (the host
+  refuses panel input there unless the background gesture is recognised); an InputFlow select for the same press
+  within 1.5 s is ignored, so nothing toggles twice.
+- `StudioSession.cpp`: the whole-window `view_screenshot` error names the options to remove and points to
+  `window: "scene"` for width/height/camera.
+
+Run in the cloud: `npx tsc --noEmit`, `test:dock`, `test:shell` pass; `StudioSession.cpp` passes
+`g++ -fsyntax-only -Wall -Wextra` (no new warnings). Main.mm not compiled (Mac only).
