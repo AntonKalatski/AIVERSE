@@ -138,6 +138,18 @@ int main() {
         assert(std::fabs(minY-1.23f)<.0001f);           // roots on the ground
         assert(maxY>1.23f+.6f&&maxY<1.23f+2.6f);        // tall stems exist, bounded
         assert(colours.size()>2000);                     // per-blade pigment variety
+        // Double-sided shading negates the normal on back faces: every triangle's front (CCW) side
+        // must face its vertex normals, or blades seen from behind shade as the ground's underside
+        // and render black.
+        uint32_t facing=0,triangleCount=0;
+        for(size_t i=0;i+2<a->indices.size();i+=3){
+            const auto& v0=a->vertices[a->indices[i]];const auto& v1=a->vertices[a->indices[i+1]];const auto& v2=a->vertices[a->indices[i+2]];
+            const auto face=render::cross(v1.pos-v0.pos,v2.pos-v0.pos);
+            const auto n=v0.nrm+v1.nrm+v2.nrm;
+            facing+=face.x*n.x+face.y*n.y+face.z*n.z>=0.f;++triangleCount;
+        }
+        std::printf("meadow front faces %u/%u\n",facing,triangleCount);
+        assert(facing*1000ull>=triangleCount*995ull);
         // placement filter: nothing rooted where it is forbidden
         const auto half=makeGrassPatchModel(patch,flat,q,[](int64_t x,int64_t){return x>=0;});
         assert(half&&triangles(*half,0)<triangles(*a,0));

@@ -288,21 +288,31 @@ inline std::unique_ptr<render::Model> makeMeadowGrassPatchModel(
             // A one-segment LOD has no shoulder vertex; use the full width at its base.
             const float w=halfWidth*(flowering || segments==1 ? 1.f : profile);
             auto normal=render::normalize(render::cross(sideDir,dir));
-            if(normal.y<0)normal=-normal;
+            // The material is double-sided: the shader negates the normal on back faces. Turn the
+            // winding with the normal so the front face is the side the normal points to.
+            const bool turned=normal.y<0;
+            if(turned)normal=-normal;
             const auto col=finish(pack(flowering?mix(blade(t),pal[2],.3f):blade(t)),t);
             for(uint32_t edge=0;edge<(seg==segments?1u:2u);++edge){
                 render::ModelVertex v;
                 v.pos=seg==segments?p:p+sideDir*((edge?1.f:-1.f)*w);
-                // Folded, up-biased normals: soft light across the blade like a real leaf.
-                v.nrm=render::normalize(normal*.55f+sideDir*(edge?.18f:-.18f)+render::float3{0,.75f,0});
+                // Folded normals, slightly up-biased for soft light across the blade. The back face
+                // shades with the negated normal, so a strong up bias would turn every blade seen
+                // from behind black: keep the normal close to the blade's own.
+                v.nrm=render::normalize(normal+sideDir*(edge?.3f:-.3f)+render::float3{0,.2f,0});
                 v.uv={seg==segments?.5f:float(edge),t};
                 v.color=col;
                 model->vertices.push_back(v);
             }
             if(seg<segments){
                 const uint32_t lo=base+seg*2,hi=lo+2;
-                targetIndices.insert(targetIndices.end(),{lo,lo+1,hi});
-                if(seg+1<segments)targetIndices.insert(targetIndices.end(),{lo+1,hi+1,hi});
+                if(turned){
+                    targetIndices.insert(targetIndices.end(),{lo,hi,lo+1});
+                    if(seg+1<segments)targetIndices.insert(targetIndices.end(),{lo+1,hi,hi+1});
+                }else{
+                    targetIndices.insert(targetIndices.end(),{lo,lo+1,hi});
+                    if(seg+1<segments)targetIndices.insert(targetIndices.end(),{lo+1,hi+1,hi});
+                }
             }
         }
         // A rosette fills the lower canopy. Its leaves share the head budget,
@@ -325,7 +335,11 @@ inline std::unique_ptr<render::Model> makeMeadowGrassPatchModel(
                     v.color=finish(pack(blade(atTip?.82f:.18f)),atTip?scale:0.f);
                     model->vertices.push_back(v);
                 }
-                targetIndices.insert(targetIndices.end(),{start,start+1,start+2});
+                // Front face up, where the normal points (double-sided shading negates it behind).
+                const auto& p0=model->vertices[start].pos;
+                const auto faceUp=render::cross(model->vertices[start+1].pos-p0,model->vertices[start+2].pos-p0).y>=0;
+                if(faceUp)targetIndices.insert(targetIndices.end(),{start,start+1,start+2});
+                else targetIndices.insert(targetIndices.end(),{start,start+2,start+1});
             }
         }
         if(flowering){
