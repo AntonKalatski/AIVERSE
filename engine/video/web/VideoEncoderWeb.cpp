@@ -189,7 +189,7 @@ public:
     Codec codec() const override { return Codec::H264; }
     bool begin(const VideoEncoderConfig& c) override {
         if (id_) aiverse_reel_venc_close(id_);
-        c_ = c; frame_ = 0;
+        c_ = c; frame_ = 0; lastKeyUs_ = INT64_MIN;
         const std::string codec = avcCodecFor(c.width, c.height, c.fpsNum / std::max(1, c.fpsDen));
         id_ = aiverse_reel_venc_open(codec.data(), int(codec.size()), c.width, c.height, std::max(1, c.fpsNum / std::max(1, c.fpsDen)),
                                      std::max(100, c.bitrateKbps));
@@ -204,7 +204,11 @@ public:
         collect(out);
         VideoFrame f = in;
         if (!f.makeRgba() || f.width != c_.width || f.height != c_.height) return false;
-        const bool key = frame_ % std::max(1, c_.keyframeInterval) == 0;
+        // A key picture every keyframeInterval pictures or every keyframeInterval / fps seconds, whichever comes
+        // first: a slow game (fewer frames than fps) still gets one in time (instant replay cuts at them).
+        const int64_t keyUs = int64_t(std::max(1, c_.keyframeInterval)) * 1000000 * std::max(1, c_.fpsDen) / std::max(1, c_.fpsNum);
+        const bool key = frame_ % std::max(1, c_.keyframeInterval) == 0 || lastKeyUs_ == INT64_MIN || in.ptsUs - lastKeyUs_ >= keyUs;
+        if (key) { lastKeyUs_ = in.ptsUs; frame_ = 0; }
         ++frame_;
         return aiverse_reel_venc_encode(id_, reinterpret_cast<const uint8_t*>(f.rgba.data()), f.width, f.height, double(in.ptsUs),
                                         double(in.durationUs), key ? 1 : 0) != 0;
@@ -231,6 +235,7 @@ private:
     int id_ = 0;
     VideoEncoderConfig c_{};
     int64_t frame_ = 0;
+    int64_t lastKeyUs_ = INT64_MIN;
 };
 
 class WebAudioEncoder final : public AudioEncoder {

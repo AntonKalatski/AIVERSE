@@ -127,6 +127,7 @@
   "clip.recording": "Gravando um clipe",
   "clip.saved": "Clipe salvo: {name}",
   "clip.failed": "Não foi possível gravar o clipe: {reason}",
+  "clip.replay": "Replay salvo: {name}",
   "notice.need_supply": "Mais suprimentos necessários (casas / depósitos)",
   "notice.no_room": "Não há espaço para construir aí",
   "notice.not_enough": "{resource} insuficiente",

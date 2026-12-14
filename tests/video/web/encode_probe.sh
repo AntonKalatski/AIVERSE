@@ -5,6 +5,7 @@
 # Needs emsdk (em++), ffmpeg, node and Playwright; exit 77 (skip) without them.
 #   tests/video/web/encode_probe.sh [out-dir]
 # REEL_PROBE_SLOW_SUPPORT=1 keeps the AAC support question unanswered (run-time fallback to PCM).
+# REEL_PROBE_FLAGS=-DREEL_PROBE_REPLAY=1 records an instant replay (kept in memory, saved after the last picture).
 # REEL_PROBE_FLAGS=-DREEL_PROBE_WAIT=1 starts recording before the browser's support answer (run-time fallback path).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../../.." && pwd)"

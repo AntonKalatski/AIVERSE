@@ -4212,6 +4212,7 @@ set(AIVERSE_GAME_CLIENT_SOURCES apps/client/GameClient.cpp apps/client/GameClien
     apps/client/ClientTelemetry.cpp   # opt-in device telemetry host (docs/device-telemetry.md)
     apps/client/ClientVideo.cpp       # REEL: VideoSource entities play with sound and in-world screens (docs/video.md)
     apps/client/ClientClip.cpp        # REEL: one-button clip recording (Clip.Record, docs/video.md)
+    apps/client/ClientCutscene.cpp    # REEL: full-screen intro / cutscene videos (Video.Skip, docs/video.md)
     apps/client/ClientSplats.cpp      # splat scans: SplatScene entities (docs/splats.md)
     apps/client/ClientVoice.cpp)      # voice chat in the client (docs/voice-chat.md)
 set(AIVERSE_CLIENT_CORE_SOURCES apps/client/ClientLoading.cpp ${AIVERSE_GAME_CLIENT_SOURCES} apps/client/ClientUi.cpp apps/client/ClientActions.cpp apps/client/ClientScript.cpp apps/client/ClientMods.cpp

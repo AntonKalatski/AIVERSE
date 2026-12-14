@@ -127,6 +127,7 @@
   "clip.recording": "Clip wird aufgenommen",
   "clip.saved": "Clip gespeichert: {name}",
   "clip.failed": "Clip konnte nicht aufgenommen werden: {reason}",
+  "clip.replay": "Wiederholung gespeichert: {name}",
   "notice.need_supply": "Mehr Versorgung nötig (Häuser / Lager)",
   "notice.no_room": "Dort ist kein Platz zum Bauen",
   "notice.not_enough": "Nicht genug {resource}",

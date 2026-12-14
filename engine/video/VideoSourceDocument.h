@@ -2,6 +2,7 @@
 //   "VideoSource": {"path": "videos/intro.mp4", "autoplay": true, "loop": true, "muted": false, "positional": true,
 //                   "volume": 1.0, "rate": 1.0, "screenMaterial": 0, "glow": 1.0}
 // Only "path" is required. Numbers are stored as permille ints (no floats in the persisted component).
+//   "VideoFullscreen": {"skippable": true, "fit": "contain" | "cover"}   (stage V5, next to a VideoSource)
 #pragma once
 #include "VideoComponents.h"
 #include "engine/data/Json.h"
@@ -58,6 +59,30 @@ inline Json writeVideoSourceDocument(const VideoSource& s) {
     o.set("rate", Json::number(double(s.ratePermille) / 1000.0, 3));
     o.set("screenMaterial", Json::number(int64_t(s.screenMaterial)));
     o.set("glow", Json::number(double(s.glowPermille) / 1000.0, 3));
+    return o;
+}
+
+inline constexpr const char* kVideoFullscreenDocumentKey = "VideoFullscreen";
+
+inline VideoFullscreen readVideoFullscreenDocument(const Json& doc) {
+    if (!doc.isObject()) throw std::runtime_error("VideoFullscreen must be an object");
+    VideoFullscreen f;
+    if (doc.has("skippable")) {
+        if (doc["skippable"].type() != Json::Type::Bool) throw std::runtime_error("VideoFullscreen: skippable must be true or false");
+        f.skippable = doc.getBool("skippable");
+    }
+    if (doc.has("fit")) {
+        const std::string fit = doc.getStr("fit");
+        if (fit == "cover") f.fit = VideoFit::Cover;
+        else if (fit != "contain") throw std::runtime_error("VideoFullscreen: fit must be \"contain\" or \"cover\"");
+    }
+    return f;
+}
+
+inline Json writeVideoFullscreenDocument(const VideoFullscreen& f) {
+    Json o = Json::object();
+    o.set("skippable", Json::fromBool(f.skippable));
+    o.set("fit", Json::string(f.fit == VideoFit::Cover ? "cover" : "contain"));
     return o;
 }
 

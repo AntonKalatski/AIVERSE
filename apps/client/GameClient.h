@@ -86,6 +86,7 @@
 #include "ClientInputRouting.h"
 #include "ScreenReaderInput.h"
 #include "ClientClip.h"
+#include "ClientCutscene.h"
 #include "ClientVoice.h"
 #include "engine/view/game/GameViewScript.h"
 #include "engine/compute/ComputeRuntime.h"
@@ -788,6 +789,7 @@ private:
     void computeFrame(gfx::Device& dev, double cpuFrameMs);   // GameClient.cpp: attach to the match, re-decide paths
     std::unique_ptr<Simulation> sim_;
     std::unique_ptr<net::NetClient> net_;     // after sim_: destroyed first, so it never outlives the sim it drives
+    ClientCutscene cutscene_;                 // full-screen intro / cutscene videos, Video.Skip (ClientCutscene.h)
     ClientClip clip_;                         // one-button clip recording (ClientClip.h); stops before audio_ goes
     ClientVoice voice_;                       // after net_: destroyed first (its session talks through net_); ClientVoice.h
     struct CityLink;                          // a persistent city on a server (ClientCity.cpp, docs/city-server.md)

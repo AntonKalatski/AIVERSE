@@ -98,10 +98,39 @@ on the CPU, a rare path.
 | V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | done on Linux: player, texture, sound voice, ECS system, per-entity screens in the game client, map `components.VideoSource`, MCP `video_*`, Studio window Video, skill, demo `demos/video-screen`; Mac/Android/web runs pending |
 | V3 | Platform decoders: VideoToolbox, AMediaCodec, Media Foundation, WebCodecs; live camera capture (`CameraCapture`) | code done for every platform. Run here: shared H.264/HEVC/AAC front against ffprobe/ffmpeg (11 clips), camera API + file camera + MJPEG fix-up, MCP `camera_*`; in headless Chromium WebCodecs (45 H.264 pictures with B-frames, min PSNR 43.3 dB) and the web camera (fake device). Pending device runs: VideoToolbox/AudioToolbox and AVFoundation on the Mac, MediaCodec and Camera2 on a phone, a real V4L2 webcam, Media Foundation (off by default until then); AAC sound on the web |
 | V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), platform H.264/AAC encoders, built-in fallback | V4a done on Linux: `ClipRecorder` + `ClipCapture` + mixer output tap, halving twin, `Clip.Record` (F6) in the game client, game.json `"clips"`, MCP `clip_record` / `clip_list`, Studio Video window "Record a clip", built-in Motion-JPEG/PCM .mov. V4b code done: VideoToolbox/AudioToolbox, MediaCodec, WebCodecs, Media Foundation encoders, avcC builder, PCM/Motion-JPEG fallbacks. Run here: web H.264 in headless Chromium (PSNR 33.5 dB, sync at 1.000 s; no AAC encoder there, PCM fallback), MinGW build + link of the Media Foundation encoders. Pending device runs: Mac, Android phone, Windows |
-| V5 | Instant replay (last N seconds), full-screen skippable clips, devlog with frames, web demo | planned |
+| V5 | Instant replay (last N seconds), full-screen skippable clips, devlog with frames, web demo | done on Linux: replay memory in `ClipRecorder` (`replaySeconds`, `saveReplay`), `Clip.SaveReplay` (F5) in the game client, game.json `clips.replaySeconds`, MCP `clip_record` `replay_seconds`, Studio "Replay"; ECS `VideoFullscreen` + `VideoOverlay` + `Video.Skip`, game.json `"intro"`, Lua `game.playVideo`, event `video_ended`; web demo `demos/video-screen` (checked in headless Chromium: intro, skip, F5/F6 downloads). Pending device runs: Mac, Android phone, Windows |
 
 Mac, Android and Windows codec backends are verified on real devices before the feature is called ready; Linux
 results do not stand in for them.
+
+## Instant replay and full-screen video (stage V5)
+
+**Instant replay.** With game.json `"clips": {"replaySeconds": 30}` (0..300; 0 = off) the game client keeps the
+encoded last N seconds of every match in memory, never on disk. `Clip.SaveReplay` (default F5, InputFlow context
+`Clips`) writes them to `userDataDir()/clips/replay_<date>_<time>.mp4` (`.mov` with the built-in codec) and shows
+"Replay saved: <name>"; the game keeps running and the memory keeps filling. Pictures are encoded with a keyframe
+every second, so a replay starts at most one second earlier than asked; PCM sound is cut to the exact sample, AAC
+from the nearest access unit. A manual F6 clip stops the replay while it runs. Native: `ClipConfig::replaySeconds`,
+`ClipRecorder::saveReplay(path)` / `ClipCapture::saveReplay(path)` (a job on the encoder thread, returns at once),
+`replayStatus()` (`ReplayStatus`: `saved` count, `ok`, `path`, `frames`, `durationUs`, `bytes`, `error`). Tools:
+`AIVERSE_CLIP_REPLAY=<seconds>` with `AIVERSE_CLIP=<path>` and `AIVERSE_CLIP_SECONDS` saves the replay at that game
+time; MCP `clip_record {"replay_seconds"}`; Studio Video window "Replay". A screenshot run (`AIVERSE_SCREENSHOT`)
+keeps no replay from game.json, because the platform owns the frame read-back there. In a browser a saved clip or replay is
+handed to the page as a download (the page's file system is out of the player's reach). Key pictures come every
+`keyframeInterval` pictures or every second, whichever is first (VideoToolbox, MediaCodec and WebCodecs; Media
+Foundation counts pictures only), so a slow game still cuts its replay near the asked length. When the mixer gives no
+sound for more than half a second (a browser before the player's first click, a stalled device), the clip gets
+silence there so later sound stays in sync, and the last picture stays until the clip stops.
+
+**Full-screen video (intros, cutscenes).** An entity with `VideoSource` + `VideoPlayback` + `VideoFullscreen`
+(`{"skippable": true, "fit": "contain"|"cover"}`, schema `aiverse.video.fullscreen` v1, map key
+`components.VideoFullscreen`) covers the screen: `VideoOverlay` (`engine/video/VideoOverlay.h`) draws black plus the
+picture (letterboxed for `contain`, cropped for `cover`, rotation applied) after the HUD. The newest playing one wins.
+While it shows, the game client gives all input to the InputFlow context `FullscreenVideo` (priority 50): `Video.Skip`
+(Escape, Space, Enter, click, tap, pad A/Start) ends a skippable video. game.json `"intro": {"video":
+"videos/intro.mp4", "skippable": true, "fit": "contain"}` plays once before the menu (env `AIVERSE_INTRO` overrides
+it, `AIVERSE_INTRO=off` turns it off). Lua: `game.playVideo("videos/cut.mp4", {skippable = true, fit = "cover"})`,
+then the UI event `video_ended {path, skipped}`. Presentation only: the simulation never waits for a video.
 
 ## Clip recording (stage V4)
 

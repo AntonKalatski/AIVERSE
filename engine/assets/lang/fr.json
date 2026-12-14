@@ -127,6 +127,7 @@
   "clip.recording": "Enregistrement d’un clip",
   "clip.saved": "Clip enregistré : {name}",
   "clip.failed": "Impossible d’enregistrer le clip : {reason}",
+  "clip.replay": "Rediffusion enregistrée : {name}",
   "notice.need_supply": "Ravitaillement insuffisant (maisons / dépôts)",
   "notice.no_room": "Pas assez de place pour construire ici",
   "notice.not_enough": "Pas assez de {resource}",

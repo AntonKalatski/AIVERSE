@@ -71,6 +71,12 @@ public:
         VTSessionSetProperty(session_, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_High_AutoLevel);
         setInt(session_, kVTCompressionPropertyKey_AverageBitRate, std::max(100, c.bitrateKbps) * 1000);
         setInt(session_, kVTCompressionPropertyKey_MaxKeyFrameInterval, std::max(1, c.keyframeInterval));
+        {   // also by time: a game drawing fewer frames than fps still gets a key picture every interval/fps seconds
+            const double seconds = double(std::max(1, c.keyframeInterval)) * std::max(1, c.fpsDen) / std::max(1, c.fpsNum);
+            CFNumberRef d = CFNumberCreate(kCFAllocatorDefault, kCFNumberDoubleType, &seconds);
+            VTSessionSetProperty(session_, kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, d);
+            CFRelease(d);
+        }
         setInt(session_, kVTCompressionPropertyKey_ExpectedFrameRate, std::max(1, c.fpsNum / std::max(1, c.fpsDen)));
         VTSessionSetProperty(session_, kVTCompressionPropertyKey_ColorPrimaries, kCVImageBufferColorPrimaries_ITU_R_709_2);
         VTSessionSetProperty(session_, kVTCompressionPropertyKey_TransferFunction, kCVImageBufferTransferFunction_ITU_R_709_2);

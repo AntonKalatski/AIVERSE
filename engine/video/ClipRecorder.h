@@ -14,6 +14,10 @@
 // Sound: the first picture's time is the start of the clip; sound from before it is dropped, a clip with less
 // sound than picture is padded with silence, so both tracks start and end together.
 //
+// Instant replay (ClipConfig::replaySeconds > 0): the same pictures and sound are encoded all the time, but kept in
+// memory instead of a file: the last replaySeconds (from a sync picture, so a little more) of encoded samples.
+// saveReplay(path) writes what the memory holds as one clip and recording simply goes on; stop() writes nothing.
+//
 // Without threads (web build, ClipConfig::threaded = false) the work runs in pump(), called once per frame; stop
 // then finishes over the following pump() calls (asynchronous encoders) and finished() says when the file is done.
 //
@@ -43,7 +47,19 @@ struct ClipConfig {
     uint16_t channels = 2;
     size_t maxQueuedFrames = 6;          // pictures waiting for the worker; more are dropped
     double maxSeconds = 0;               // 0 = until stop(); otherwise pictures past this time are ignored
+    double replaySeconds = 0;            // > 0: instant replay, keep the last N seconds in memory (saveReplay)
     bool threaded = true;
+};
+
+// The last saveReplay() result.
+struct ReplayStatus {
+    uint64_t saved = 0;                  // replays written so far (a new one finished when this grows)
+    bool ok = true;
+    std::string path;                    // the file written (extension set like a clip's)
+    uint64_t frames = 0;
+    int64_t durationUs = 0;
+    uint64_t bytes = 0;
+    std::string error;
 };
 
 struct ClipStatus {
@@ -54,10 +70,13 @@ struct ClipStatus {
     std::string videoBackend, audioBackend;
     Codec videoCodec = Codec::Unknown, audioCodec = Codec::Unknown;
     int width = 0, height = 0;           // clip size (0 until the first picture)
-    uint64_t frames = 0;                 // pictures written
+    uint64_t frames = 0;                 // pictures written (replay: pictures held in memory)
     uint64_t dropped = 0;                // pictures dropped (worker behind, or after maxSeconds)
-    int64_t durationUs = 0;              // picture track length so far
-    uint64_t bytes = 0;                  // file size so far
+    uint64_t missed = 0;                 // fps slots no picture arrived for: the game drew fewer frames than the
+                                         // clip's fps (slow or throttled window) or a read-back was still on its way;
+                                         // the previous picture stays on screen longer, the clip keeps real time
+    int64_t durationUs = 0;              // picture track length so far (replay: length held in memory)
+    uint64_t bytes = 0;                  // file size so far (replay: bytes held in memory)
     std::string error;
 };
 
@@ -91,6 +110,12 @@ public:
     bool finished() const;
 
     ClipStatus status() const;
+
+    // Instant replay: writes the last ClipConfig::replaySeconds to `path` (extension replaced like a clip's). Runs on
+    // the worker after the pictures already handed over (unthreaded: in pump()); replayStatus().saved grows when the
+    // file is closed. False when not recording in replay mode.
+    bool saveReplay(const std::string& path);
+    ReplayStatus replayStatus() const;
 
     struct Impl;
 private:

@@ -538,6 +538,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
     if (anyVideo) {
         sim.registerPersistentComponent<video::VideoSource>(video::kVideoSourceSchema, 2);
         sim.registerPersistentComponent<video::VideoPlayback>(video::kVideoPlaybackSchema, 1);
+        sim.registerPersistentComponent<video::VideoFullscreen>(video::kVideoFullscreenSchema, 1);
     }
     // Splat scans: components.SplatScene places a scanned scene on the entity (drawn by the client, docs/splats.md).
     bool anySplat = false;
@@ -571,6 +572,10 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
             try { w.add<video::VideoSource>(e) = video::readVideoSourceDocument(ej["components"][video::kVideoSourceDocumentKey]); }
             catch (const std::exception& ex) { throw std::runtime_error("map entity '" + ej.getStr("type") + "': " + ex.what()); }
             w.add<video::VideoPlayback>(e);
+            if (ej["components"].has(video::kVideoFullscreenDocumentKey)) {   // intro / cutscene over the whole screen
+                try { w.add<video::VideoFullscreen>(e) = video::readVideoFullscreenDocument(ej["components"][video::kVideoFullscreenDocumentKey]); }
+                catch (const std::exception& ex) { throw std::runtime_error("map entity '" + ej.getStr("type") + "': " + ex.what()); }
+            }
         }
         if (anySplat && ej["components"].has(render::splat::kSplatSceneDocumentKey)) {
             try { w.add<render::splat::SplatScene>(e) = render::splat::readSplatSceneDocument(ej["components"][render::splat::kSplatSceneDocumentKey]); }

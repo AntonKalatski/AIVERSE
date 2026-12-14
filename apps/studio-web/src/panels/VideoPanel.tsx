@@ -194,6 +194,7 @@ function CameraSection({ projectPath, videoPath }: { projectPath: string; videoP
 function RecordSection({ projectPath, onRecorded }: { projectPath: string; onRecorded: (path: string) => Promise<void> }) {
   const [length, setLength] = useState(5);
   const [map, setMap] = useState('');
+  const [replay, setReplay] = useState('');
   const [clip, setClip] = useState<Clip | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -203,6 +204,7 @@ function RecordSection({ projectPath, onRecorded }: { projectPath: string; onRec
     try {
       const params: Record<string, unknown> = { seconds: length };
       if (map.trim() !== '') params.map = Number(map);
+      if (replay.trim() !== '') params.replay_seconds = Math.min(60, Math.max(0.5, Number(replay) || 5));
       const c: Clip = await op(projectPath, 'clip_record', params);
       setClip(c);
       await onRecorded(c.path);
@@ -217,9 +219,11 @@ function RecordSection({ projectPath, onRecorded }: { projectPath: string; onRec
         onChange={e => setLength(Math.min(60, Math.max(0.5, Number(e.target.value) || 5)))}/></label>
       <label className="vid__file vid__field">Map<StudioInput type="number" min={0} placeholder="start screen" value={map}
         onChange={e => setMap(e.target.value)}/></label>
+      <label className="vid__file vid__field">Replay<StudioInput type="number" min={0.5} max={60} step={0.5} placeholder="off" value={replay}
+        aria-label="Instant replay: keep only the last seconds" onChange={e => setReplay(e.target.value)}/></label>
       <StudioButton onClick={() => void record()} disabled={busy}><Circle size={14}/> {busy ? 'Recording…' : 'Record'}</StudioButton>
     </div>
-    <div className="vid__meta"><span>In a running game the player records with Clip.Record (F6).</span></div>
+    <div className="vid__meta"><span>In a running game the player records with Clip.Record (F6); with game.json clips.replaySeconds, Clip.SaveReplay (F5) saves the last seconds.</span></div>
     {error && <StudioAlert tone="danger">{error}</StudioAlert>}
     {clip && <div className="vid__meta">
       <span>Saved {clip.path}</span>

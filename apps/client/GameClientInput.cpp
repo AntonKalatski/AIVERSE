@@ -215,6 +215,7 @@ GameClient::BuildPreview GameClient::buildPreview(float sx, float sy) {
 // ------------------------------------------------------------------ input
 
 void GameClient::event(const Event& incoming) {
+    if (cutscene_.onEvent(incoming)) return;   // a full-screen video takes all input (Video.Skip)
     // UI/platform routing sees the physical device; only world-level gameplay
     // receives the logical button assigned to semantic Select/Command Actions.
     Event mapped=incoming;

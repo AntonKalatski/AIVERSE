@@ -2,6 +2,7 @@
 // (as the web game client does) with the WebCodecs H.264 + AAC encoders, one picture and 1/30 s of sound per browser
 // frame. The picture is a moving gradient with a white flash at 1.0 s; the sound a quiet tone with a click at 1.0 s.
 // Writes /clip.mp4 and the pictures it handed over (/ref.rgba) to MEMFS and prints "DONE ..." or "FAIL ...".
+// -DREEL_PROBE_REPLAY=1: instant replay instead (10 s kept in memory, saveReplay after the last picture).
 #include "engine/video/ClipRecorder.h"
 #include <emscripten/emscripten.h>
 #include <cmath>
@@ -30,6 +31,10 @@ static std::vector<uint8_t> picture(int i) {
     return px;
 }
 
+#ifndef REEL_PROBE_REPLAY
+#define REEL_PROBE_REPLAY 0
+#endif
+static bool replayAsked = false;
 #ifndef REEL_PROBE_WAIT
 #define REEL_PROBE_WAIT 30   // 1: start before the support answer is in (checks the run-time fallback to PCM)
 #endif
@@ -53,10 +58,28 @@ static void tick() {
         ref.write(reinterpret_cast<const char*>(px.data()), std::streamsize(px.size()));
         if (!rec.pushFrame(W, H, std::move(px), int64_t(frame) * 1000000 / FPS)) std::printf("NOTE picture %d not taken\n", frame);
         rec.pump();
-        if (++frame == FRAMES) { ref.close(); rec.stop(); stopping = true; }
+        if (++frame == FRAMES) {
+            ref.close();
+            if (REEL_PROBE_REPLAY) replayAsked = rec.saveReplay("/clip");
+            else rec.stop();
+            stopping = true;
+        }
         return;
     }
     rec.pump();
+    if (REEL_PROBE_REPLAY) {
+        const ReplayStatus r = rec.replayStatus();
+        if (!replayAsked || r.saved == 0) {
+            if (!replayAsked) { emscripten_cancel_main_loop(); std::printf("FAIL saveReplay refused\n"); }
+            return;
+        }
+        rec.stop();
+        emscripten_cancel_main_loop();
+        if (!r.ok) { std::printf("FAIL replay %s\n", r.error.c_str()); return; }
+        std::printf("DONE path=%s replay frames=%llu duration=%.3f bytes=%llu\n", r.path.c_str(), (unsigned long long)r.frames,
+                    double(r.durationUs) / 1e6, (unsigned long long)r.bytes);
+        return;
+    }
     if (!rec.finished()) return;
     const ClipStatus s = rec.status();
     emscripten_cancel_main_loop();
@@ -68,7 +91,8 @@ static void tick() {
 
 static bool startRecording() {
     ClipConfig c;
-    c.path = "/clip";
+    c.path = REEL_PROBE_REPLAY ? "" : "/clip";
+    c.replaySeconds = REEL_PROBE_REPLAY ? 10 : 0;
     c.fps = FPS;
     c.threaded = false;
     c.maxQueuedFrames = 1000;

@@ -127,6 +127,7 @@
   "clip.recording": "클립 녹화 중",
   "clip.saved": "클립 저장됨: {name}",
   "clip.failed": "클립을 녹화하지 못했습니다: {reason}",
+  "clip.replay": "리플레이 저장됨: {name}",
   "notice.need_supply": "보급이 더 필요합니다 (주택/창고)",
   "notice.no_room": "그곳에는 지을 공간이 없습니다",
   "notice.not_enough": "{resource}이(가) 부족합니다",

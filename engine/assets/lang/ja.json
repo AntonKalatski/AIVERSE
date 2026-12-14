@@ -127,6 +127,7 @@
   "clip.recording": "クリップを録画中",
   "clip.saved": "クリップを保存しました: {name}",
   "clip.failed": "クリップを録画できませんでした: {reason}",
+  "clip.replay": "リプレイを保存しました: {name}",
   "notice.need_supply": "補給が足りません（家／倉庫）",
   "notice.no_room": "そこには建設できません",
   "notice.not_enough": "{resource} が足りません",

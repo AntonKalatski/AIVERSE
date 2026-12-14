@@ -140,7 +140,7 @@
     "region_claimed": "Регион присоединён",
     "defeated": "Вы проиграли"
   },
-  "clip": {"recording": "Идёт запись клипа", "saved": "Клип сохранён: {name}", "failed": "Клип не записан: {reason}"},
+  "clip": {"recording": "Идёт запись клипа", "saved": "Клип сохранён: {name}", "failed": "Клип не записан: {reason}", "replay": "Повтор сохранён: {name}"},
 
   "hud": {
     "idle_worker": "Свободный рабочий",

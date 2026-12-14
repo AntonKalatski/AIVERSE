@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """REEL clip_record / clip_list end to end: the native MCP server runs the real game client (AiverseGame next to
 aiversemcp) on a copy of demos/video-screen, records a clip of the match on game time, and lists it. Also checks
-the refused path outside the game. Needs a display (DISPLAY on Linux); exits 77 (skipped) without one.
+the refused path outside the game, and an instant replay (replay_seconds: only the last second is saved). Needs a display (DISPLAY on Linux); exits 77 (skipped) without one.
 
 Usage: video_clip_ops.py <aiversemcp> <engine source dir>"""
 import base64
@@ -38,8 +38,9 @@ with tempfile.TemporaryDirectory() as tmp:
         ("clip_record", {"seconds": 1.5, "map": 0, "width": 480, "height": 270, "out": "captures/clips/match"}),
         ("clip_list", {}),
         ("clip_record", {"seconds": 1, "out": "../outside"}),
+        ("clip_record", {"seconds": 3, "replay_seconds": 1, "map": 0, "width": 320, "height": 180, "out": "captures/clips/replay"}),
     ])
-    rec, listed, outside = out[:3]
+    rec, listed, outside, replay = out[:4]
     check("failure" not in rec, f"clip_record failed: {str(rec)[:600]}")
     path = rec.get("path", "")
     check(path in ("captures/clips/match.mov", "captures/clips/match.mp4"), f"clip path {path}")
@@ -60,6 +61,12 @@ with tempfile.TemporaryDirectory() as tmp:
                                 str(project / path)], capture_output=True, text=True)
         check(probe.returncode == 0 and "mjpeg" in probe.stdout, f"ffprobe {probe.stdout} {probe.stderr}")
         print("  ffprobe:", probe.stdout.strip().replace("\n", " | "))
+    # Instant replay: 3 s of match kept as the last 1 s (built-in codec: every picture is a sync picture).
+    check("failure" not in replay, f"replay failed: {str(replay)[:600]}")
+    check(replay.get("replay") is True, "replay flag")
+    check(1000000 <= replay.get("duration_us", 0) <= 1100000, f"replay length {replay.get('duration_us')}")
+    check(any("[clip] replay saved" in line for line in replay.get("log", [])), f"replay log {replay.get('log')}")
+    print(f"  {replay.get('path')}: replay of the last {replay.get('duration_us', 0) / 1e6:.3f} s, {replay.get('frames')} pictures")
     print(f"  {path}: {rec.get('frames')} pictures {rec.get('width')}x{rec.get('height')}, {rec.get('bytes')} bytes")
 
 if fails:
