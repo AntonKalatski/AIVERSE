@@ -357,6 +357,21 @@ GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
   with 4 walkers; other families pass. Until the kernel is checked on real GPUs (Chrome on Mac / Android), the async
   path stays opt-in (`AIVERSE_ASYNC_COMPUTE=1`) and the web game keeps the CPU solve.
 
+## W6e result (2026-12-14): two-pass Hi-Z occlusion on WebGPU
+
+- **Renderer.** `GpuTwoPassOcclusion` admits WebGPU (resident compute) with the Vulkan GLSL kernels from the WGSL
+  pack: farthest-depth pyramid in R32F storage textures (halving convention), then the indirect-command partition
+  (early list from last frame's pyramid, late list retested against this frame's depth). `dispatchDepthLevel` and
+  `DepthResources` ask for resident compute; `GfxWebGPU::supportsStorageTexture` lists R32F / RG32F. Needs the
+  GPU-authored draws (W6c, opt-in `AIVERSE_GPU_AUTHORED_DRAWS=1`) and an offscreen main pass (PRISMA).
+  `Renderer3D::gpuOcclusionDebug()` exposes the last partition's command buffers for checks.
+- **Checked** (headless Chromium, SwiftShader, `webgpu-gi.html?gi=off&boxes=48&gpudraws=1&prisma=1`): with
+  `occluded=48` boxes behind the back wall, 48 of 80 GPU commands held back by the early test and culled by the
+  late one (none without the hidden boxes: 0 of 32); the frame equals the frame without the hidden boxes exactly
+  (max difference 0) and the frame with Hi-Z off within 1/255. Vulkan `vulkan_two_pass_hiz` still passes.
+  Capture `docs/evidence/webgpu-render-tier/hiz-on.jpg`.
+- **Not yet:** real-GPU browsers; Hi-Z stays behind the WebGPU GPU-draws opt-in.
+
 ## W7 result (2026-12-13): Studio, MCP, skill, devlog
 
 - **Project setting.** game.json `"graphics": {"web": "webgpu" | "webgl2"}` (no web key = auto) and the pack at

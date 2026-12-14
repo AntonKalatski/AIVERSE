@@ -35,7 +35,7 @@ public:
         tiled_=tiled;
         farOnly_=farOnly;
         if(!key.width||!key.height||key.width>16384||key.height>16384||
-           !dev.gpuHealthy()||!dev.supportsCompute()) return false;
+           !dev.gpuHealthy()||!dev.supportsResidentCompute()) return false;
         auto next=[tiled](uint32_t dim){return tiled?(dim+3)/4:(dim+1)/2;};
         const uint32_t baseW=tiled?next(key.width):key.width;
         const uint32_t baseH=tiled?next(key.height):key.height;

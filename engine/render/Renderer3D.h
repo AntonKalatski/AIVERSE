@@ -2483,6 +2483,7 @@ public:
     // Requires the Metal GPU-authored static opaque draw path.
     void setGpuTwoPassOcclusionEnabled(bool on) { gpuHiZEnabled_=on; }
     uint32_t gpuOcclusionRetestSlots() const { return gpuHiZRetests_; }
+    GpuTwoPassOcclusion::Debug gpuOcclusionDebug() const { return gpuHiZ_.debug(); }
     void setGpuAuthoredDrawEnabled(bool on) { gpuAuthoredDrawEnabled_ = on; }
     bool modelMultiDrawSupported() const { return dev_ && dev_->supportsMultiDrawIndirect(); }
     const ModelRenderStats& modelStats() const { return modelStats_; }

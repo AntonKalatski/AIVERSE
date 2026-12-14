@@ -10,7 +10,7 @@ inline bool dispatchDepthLevel(gfx::Device& dev, gfx::ComputeHandle pipeline,
     uint32_t width, uint32_t height, bool reversedZ, bool reduce) {
     if(!pipeline.valid() || !source.valid() || !destination.valid() ||
        source.id==destination.id || !width || !height ||
-       !dev.supportsCompute() || !dev.gpuHealthy()) return false;
+       !dev.supportsResidentCompute() || !dev.gpuHealthy()) return false;   // GPU-resident result (WebGPU too)
     if(!dev.beginCompute(pipeline)) return false;
     struct End { gfx::Device& d; ~End(){d.endCompute();} } end{dev};
     if(!dev.bindComputeStorageTexture(0,destination)) return false;

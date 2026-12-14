@@ -444,7 +444,8 @@ public:
     }
     bool supportsStorageTexture(PixelFormat f, TextureDimension dim) const override {
         return dim == TextureDimension::Texture2D &&
-               (f == PixelFormat::RGBA8 || f == PixelFormat::RGBA16F || f == PixelFormat::RGBA32F);
+               (f == PixelFormat::RGBA8 || f == PixelFormat::RGBA16F || f == PixelFormat::RGBA32F ||
+                f == PixelFormat::R32F || f == PixelFormat::RG32F);   // core WebGPU storage formats (Hi-Z pyramid)
     }
     ComputeHandle createCompute(const ComputeDesc& d) override {
         if (!d.glsl) { error_ = "WebGPU: compute needs the Vulkan GLSL body"; return {}; }
