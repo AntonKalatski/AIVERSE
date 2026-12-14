@@ -150,10 +150,9 @@ class FakeGhTests(unittest.TestCase):
         self.write_fixtures()
         self._find = cb.find_run
         cb.find_run = lambda repo, rid: self._find(repo, rid, tries=1, delay=0)
-        if os.name == 'nt':   # a Python script is not a Win32 executable: run it through a .cmd wrapper
-            wrapper = t / 'gh.cmd'
-            wrapper.write_text(f'@"{sys.executable}" "{gh}" %*\r\n', encoding='utf-8')
-            gh = wrapper
+        if os.name == 'nt':   # a Python script is not a Win32 executable; cloud_build runs *.py with Python
+            # (a .cmd wrapper broke on `&` in query strings: cmd.exe split the command line there)
+            gh = gh.rename(gh.with_suffix('.py'))
         os.environ['AIVERSE_GH'] = str(gh)
         os.environ['FAKE_GH_STATE'] = str(self.state)
         # the game repository: games/space inside a Git checkout with a GitHub origin and an upstream

@@ -231,7 +231,8 @@ def gh(args, *, input=None, check=True, parse=True):
     if not exe:
         raise CloudError('GitHub CLI (gh) not found: install it (cloud_build.py install-gh, brew install gh or winget install GitHub.cli)')
     env = dict(os.environ, GH_PROMPT_DISABLED='1', GH_NO_UPDATE_NOTIFIER='1', NO_COLOR='1')
-    r = subprocess.run([exe, *args], input=input, stdin=None if input is not None else subprocess.DEVNULL,
+    cmd = [sys.executable, exe, *args] if exe.lower().endswith('.py') else [exe, *args]   # AIVERSE_GH=<script>.py (tests)
+    r = subprocess.run(cmd, input=input, stdin=None if input is not None else subprocess.DEVNULL,
                        capture_output=True, text=True, env=env)
     if check and r.returncode != 0:
         msg = (r.stderr or r.stdout).strip().splitlines()

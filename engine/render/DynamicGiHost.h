@@ -210,7 +210,13 @@ struct DynamicGiHost {
             if(gpu.canPresent())return r.setDynamicGiOverlay(gpu);
             r.clearDynamicGiOverlay();return true;
         }
-        if(!converged && showWhileConverging && !useGpu && published)return r.setDynamicGiOverlay(cpu);
+        if(!converged && showWhileConverging) {
+            // CPU: the published atlas so far. GPU backend (native): its atlas once it can present, until then no
+            // GI overlay; failing here stopped native renderbench walks of recipes made for WebGL2 (perf-regress).
+            if(!useGpu)return published?r.setDynamicGiOverlay(cpu):(r.clearDynamicGiOverlay(),true);
+            if(gpu.canPresent())return r.setDynamicGiOverlay(gpu);
+            r.clearDynamicGiOverlay();return true;
+        }
         return converged && (useGpu?r.setDynamicGiOverlay(gpu):r.setDynamicGiOverlay(cpu));
     }
     bool shutdownAfterGpuIdle(gfx::Device& d,render::Renderer3D& r) {
