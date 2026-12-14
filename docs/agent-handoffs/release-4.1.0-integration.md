@@ -22,3 +22,13 @@ build/release-packages-all-platforms done, devlog entry, `tools/site/build.py fe
   tests green; Windows Package failed only on GameTerrainShaders.h (fixed by 39d4df6b).
 - Perf: GPU frame-span baseline 49235796134, compare 49242436033 green (images identical).
 - Roadmap build/ci-main-stable and build/ci-perf-regress done in this commit; releases.json commit = 39d4df6b.
+
+## Tag run (2026-12-14)
+
+- Tag v4.1.0 on 5c16a62d (pushed from the Mac at the user's request, before CI on that commit finished).
+- release.yml 49321224446: info, engine-linux, engine-macos (universal), android, ios, web, GitHub release and
+  builds branch success; engine-windows failed in BuildWebAssets.cmake (extensionless npm shell script) -> fixed
+  in main d5ff481f (npm.cmd on WIN32, release jobs pass -DAIVERSE_STUDIO_WEB_BUILD=OFF).
+- Windows zip rebuilt from the tag code: package-engine.yml 49333661919 (AIVERSE-4.1.0-5c16a62d-windows.zip),
+  uploaded to the release from the Mac. Roadmap build/release-packages-all-platforms done, devlog
+  2026-12-14-release-packages-4-1-0.

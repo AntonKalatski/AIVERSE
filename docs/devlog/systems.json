@@ -5844,8 +5844,8 @@
         },
         {
           "id": "release-packages-all-platforms",
-          "status": "in-progress",
-          "date": "2026-12-12",
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.1.0",
           "title": "Релиз по тегу: движок под Apple Silicon, примеры для Android, iOS и веба",
           "titleEn": "Release from a tag: the engine for Apple Silicon, samples for Android, iOS and the web",
