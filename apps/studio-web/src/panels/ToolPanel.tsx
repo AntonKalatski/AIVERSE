@@ -153,7 +153,7 @@ export default function ToolPanel({ panel, snapshot, commitSnapshot, openAttachm
       {shown.map(op => <OpCard key={op.name + projectPath} op={op} prefix={spec.prefix} initiallyOpen={spec.open.includes(op.name)} onDone={done}/>)}
   </>;
   return <div className="tool">
-    {hasGraph&&<div className="au-row"><StudioButton size="sm" disabled={graphMode} onClick={()=>setGraphMode(true)}>Graph</StudioButton><StudioButton size="sm" disabled={!graphMode} onClick={()=>setGraphMode(false)}>{modelGraph?'Workbench':'Native operations'}</StudioButton></div>}
+    {hasGraph&&<div className="au-row"><StudioButton size="sm" variant={graphMode?'primary':'ghost'} aria-pressed={graphMode} onClick={()=>setGraphMode(true)}>Graph</StudioButton><StudioButton size="sm" variant={graphMode?'ghost':'primary'} aria-pressed={!graphMode} onClick={()=>setGraphMode(false)}>{modelGraph?'Workbench':'Native operations'}</StudioButton></div>}
     {graphDomain&&<div hidden={!graphMode} style={{flex:1,minHeight:0,overflow:"auto"}}><NativeGraphPanel key={snapshot?.graphDocument?.epoch} documentEpoch={snapshot?.graphDocument?.epoch} domain={graphDomain} projectPath={projectPath}/></div>}
     {modelGraph&&<div hidden={!graphMode} style={{flex:1,minHeight:0,overflow:"auto"}}><ModelGraphPanel route={animationRoute} openAttachments={openAttachments} key={snapshot?.graphDocument?.epoch} documentEpoch={snapshot?.graphDocument?.epoch} projectPath={projectPath}/></div>}
     <div hidden={hasGraph&&graphMode} style={{flex:1,minHeight:0,overflow:"auto"}}>

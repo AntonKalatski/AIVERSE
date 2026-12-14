@@ -69,7 +69,22 @@ export function onNativeEvent(listener: (event: string, payload: unknown) => voi
 // commands and long-running Studio RPC retain their existing contract.
 const SCENE_INPUT_RPC_TIMEOUT_MS = 1500;
 const SCENE_PHYSICAL_KINDS = new Set(['sceneCaptureAcquire','sceneCaptureHeartbeat','scenePointer','sceneKey','cameraDevice','cameraPhysical']);
+// Modeling panels each call their own ops; ops that can add models or packs announce it so panels that list them
+// (the package catalog) refresh. Previews, picks and listing ops stay quiet, so a refresh cannot loop or flood.
+export const MODELING_CHANGED_EVENT = 'studio:modeling-changed';
+const MODELING_SET_OPS = new Set(['modeling_create', 'modeling_duplicate', 'modeling_script', 'modeling_generate',
+  'modeling_variants', 'modeling_fracture', 'modeling_reference', 'modeling_graph_import', 'modeling_graph_publish',
+  'modeling_volume_texture_import', 'modeling_pack_save', 'modeling_pack_export']);
 export async function invoke<M extends StudioMethod>(method: M, params: StudioParams[M]): Promise<StudioResult[M]> {
+  const result = await invokeNative(method, params);
+  if (method === 'studio.op') {
+    const name = (params as { op?: unknown }).op;
+    if (typeof name === 'string' && MODELING_SET_OPS.has(name))
+      window.dispatchEvent(new CustomEvent(MODELING_CHANGED_EVENT, { detail: name }));
+  }
+  return result;
+}
+async function invokeNative<M extends StudioMethod>(method: M, params: StudioParams[M]): Promise<StudioResult[M]> {
   const native = nativeHandler();
   if (!native) return mockInvoke(method, params);
   return new Promise<StudioResult[M]>((resolve, reject) => {

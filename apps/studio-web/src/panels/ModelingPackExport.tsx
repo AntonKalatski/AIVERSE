@@ -3,7 +3,7 @@
 // dialog, publish it as a pull request. Everything goes through the MCP operations agents use (modeling_pack_save,
 // modeling_pack_export, modeling_pack_publish); previews are real engine frames from modeling_preview.
 import {useCallback,useEffect,useState} from 'react';
-import {invoke} from '../bridge';
+import {MODELING_CHANGED_EVENT,invoke} from '../bridge';
 import {StudioAlert,StudioButton,StudioCheckbox,StudioDialog,StudioField,StudioInput,StudioSection,StudioSelect,StudioTextarea} from '../ui';
 import './ModelingPackExport.css';
 
@@ -58,6 +58,14 @@ export default function ModelingPackExport({projectPath}:{projectPath:string}){
     setPacks(Array.isArray(p.packs)?p.packs.filter(isObject).map(x=>({id:String(x.id??''),exported:!!x.exported})).filter(x=>x.id):[]);
   },[]);
   useEffect(()=>{if(projectPath)void refresh().catch(e=>setError(String(e)));},[projectPath,refresh]);
+  // Models made or removed elsewhere in Studio (Workbench, generators, MCP) show up without remounting.
+  useEffect(()=>{
+    if(!projectPath)return;
+    let timer=0;
+    const changed=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void refresh().catch(e=>setError(String(e))),250);};
+    window.addEventListener(MODELING_CHANGED_EVENT,changed);window.addEventListener('focus',changed);
+    return()=>{window.clearTimeout(timer);window.removeEventListener(MODELING_CHANGED_EVENT,changed);window.removeEventListener('focus',changed);};
+  },[projectPath,refresh]);
 
   const run=async(label:string,work:()=>Promise<void>)=>{
     setBusy(label);setError('');
