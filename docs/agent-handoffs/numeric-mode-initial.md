@@ -96,3 +96,9 @@ cube-sphere seams, mode-aware tests), `ef5f75e4` (remaining float fixes, GPU twi
   GpuSphereRoute.h (they read `bits()` as if it were Q16 raw, wrong in float; now `q16`), engine/spatial/CubeSphere.cpp
   (float face-edge warp) and engine/core/PhysicalUnits.h (det offset path); fell in Script.cpp, Simulation.cpp,
   TimeSeries.h and TimeSeriesPreview.h.
+- 2026-12-14 Mac float quick gate on 30bfe6b8: 928/929, only aiverse_tests vision_fast_equals_reference_planet
+  (fast vs reference fog of war on a planet). Fix in engine/game/Vision.cpp: in float the fast path now uses the
+  reference's own arithmetic (cellFromDir instead of the Q16 walk, fxSqrt(L) > s instead of the Q16 compare, ground
+  radius summed as R + (height + blockers)); deterministic code unchanged. Linux: aiverse_tests 0 failed in both
+  modes; could not reproduce the Mac mismatch on Linux even with -mfma -ffp-contract=fast (likely libm tan
+  differences moving a border case), so the Mac rerun is the confirmation.

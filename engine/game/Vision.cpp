@@ -104,6 +104,8 @@ int visionDebugMode() {   // AIVERSE_VISION=ref: reference only, AIVERSE_VISION=
 }
 // fxSqrt(L) > s without the square root (exact: fxSqrt = floor(sqrt(L.raw << 16)) below 2^47)
 inline bool sqrtGreater(Real L, Real s) {
+    // Float numeric mode: the reference compares (a - b).length() > s, i.e. exactly this; no Q16 shortcut.
+    if constexpr (!kDeterministicSimulation) return fxSqrt(L) > s;
     if (L <= Real{}) return 0 > q16(s);
     if (s < Real{}) return true;
     if (q16(L) >= (int64_t(1) << 47) || q16(s) >= (int64_t(1) << 31) - 1) return fxSqrt(L) > s;
@@ -524,6 +526,7 @@ void GameCore::visionSphereFast(Simulation& sim) {
         }
         const bool march = los && !air && !t.seesOver;
         const std::vector<int64_t>& wp = vc.warp[size_t(body)];
+        (void)wp;   // float mode marches with cellFromDir
         const int rowBase = S.bodies[size_t(body)].rowBase;
         for (int32_t nc : cells) {
             if (!full && mine[size_t(nc)] == 2) continue;   // already lit for this owner (and its sharers) this pass
@@ -545,11 +548,16 @@ void GameCore::visionSphereFast(Simulation& sim) {
                 for (int st = 1; st < steps && visible; ++st) {
                     const Vec3 p = eye + d * fr[size_t(st)];
                     const Vec3 l = p - o3;
-                    cellOfDir(wp, M, l, dc);
+                    if constexpr (kDeterministicSimulation) cellOfDir(wp, M, l, dc);
+                    else {   // float: the reference's cellFromDir (the Q16 walk rounds du / dn differently at cell edges)
+                        const spatial::SphereCell sc = cube.cell(cube.cellFromDir(l));
+                        dc = {sc.face, sc.x, sc.y};
+                    }
                     const int gc = (rowBase + dc.face * M + dc.y) * g.w + dc.x;
                     if (full) en.tiles.push_back(vc.tileOf(gc));
                     Real& gr = vc.ground[size_t(gc)];
-                    if (gr == Real{}) { gr = R + S.cellHeight(gc) + vc.blockers[size_t(gc)] + fromQ16(1); vc.groundSq[size_t(gc)] = gr * gr; }
+                    // same association as the reference (R + (height + blockers)): float addition is not associative
+                    if (gr == Real{}) { gr = R + (S.cellHeight(gc) + vc.blockers[size_t(gc)]) + fromQ16(1); vc.groundSq[size_t(gc)] = gr * gr; }
                     if (l.lengthSq() < vc.groundSq[size_t(gc)]) visible = false;
                 }
                 if (!visible) continue;
