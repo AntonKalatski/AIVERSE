@@ -94,6 +94,67 @@ int main() {
         const auto end = run(c, view, cam);
         AIVERSE_TEST_CHECK(near(end.projected[1].a[2], end.projected[0].a[2], 1e-3f * end.projected[0].a[2]));
     }
+    // G4 chunks: the order is a permutation, chunk spheres contain their splats' 3-sigma extent, chunk
+    // culling never removes a splat the per-splat test keeps, and LOD keeps an importance prefix.
+    {
+        const uint32_t n = 5000;
+        SplatCloud c;
+        c.resize(n, 1);
+        uint64_t s = 12345;
+        auto rnd = [&s] { s = s * 6364136223846793005ull + 1442695040888963407ull; return float(uint32_t(s >> 40)) / float(1u << 24); };
+        for (uint32_t i = 0; i < n; ++i) {
+            for (int k = 0; k < 3; ++k) {
+                c.position[size_t(i) * 3 + size_t(k)] = (rnd() - 0.5f) * 60.0f;
+                c.scale[size_t(i) * 3 + size_t(k)] = 0.01f + 0.2f * rnd();
+                c.shDc[size_t(i) * 3 + size_t(k)] = rnd() - 0.5f;
+            }
+            c.rotation[size_t(i) * 4 + 3] = 1.0f;
+            c.opacity[i] = 0.05f + 0.95f * rnd();
+        }
+        const SplatChunkOrder o = buildSplatChunkOrder(c);
+        AIVERSE_TEST_CHECK(o.chunks.size() == (n + kSplatChunkSize - 1) / kSplatChunkSize);
+        std::vector<uint8_t> seen(n, 0);
+        for (uint32_t k : o.order) { AIVERSE_TEST_CHECK(k < n && !seen[k]); seen[k] = 1; }
+        for (const SplatChunk& ch : o.chunks)
+            for (uint32_t r = ch.first; r < ch.first + ch.count; ++r) {
+                const size_t i = o.order[r];
+                float d2 = 0;
+                for (int a = 0; a < 3; ++a) { const float d = c.position[i * 3 + size_t(a)] - ch.centre[a]; d2 += d * d; }
+                AIVERSE_TEST_CHECK(std::sqrt(d2) + 3.0f * c.scale[i * 3] <= ch.radius);
+                if (r > ch.first) AIVERSE_TEST_CHECK(splatImportance(c, o.order[r - 1]) >= splatImportance(c, uint32_t(i)));
+            }
+        const auto rec = packSplatRecordsChunked(c, o);
+        const auto sh = packSplatShChunked(c, o);
+        const auto plainRec = packSplatRecords(c);
+        const auto plainSh = packSplatSh(c);
+        const mat4 eyeView = mat4::lookAt({5.0f, 2.0f, 40.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+        const float eye[3] = {5.0f, 2.0f, 40.0f};
+        SplatViewParams p = makeSplatViewParams(eyeView.m, eye, 600.0f, 600.0f, 1200.0f, 700.0f, 0.2f, c);
+        SplatCpuProjection plain, culled, lod;
+        projectAndSortSplatsCpu(plainRec, plainSh, p, plain);
+        SplatViewParams pc = p; setSplatChunked(pc, 0.0f);
+        projectAndSortSplatsCpu(rec, sh, pc, culled);
+        SplatViewParams pl = p; setSplatChunked(pl, 0.002f);
+        projectAndSortSplatsCpu(rec, sh, pl, lod);
+        std::vector<uint32_t> keyAt(n);
+        for (const auto& k : culled.order) keyAt[k.index] = k.key;
+        uint32_t chunkCulled = 0;
+        for (const auto& k : plain.order) {
+            uint32_t r = 0;
+            while (o.order[r] != k.index) ++r;
+            if (k.key != kSplatCulledKey) AIVERSE_TEST_CHECK(keyAt[r] == k.key);   // chunk culling is conservative
+        }
+        for (const SplatChunk& ch : o.chunks) {
+            bool any = false;
+            for (uint32_t r = ch.first; r < ch.first + ch.count; ++r) any |= keyAt[r] != kSplatCulledKey;
+            chunkCulled += !any;
+        }
+        AIVERSE_TEST_CHECK(culled.visible == plain.visible);
+        AIVERSE_TEST_CHECK(chunkCulled > 0);
+        AIVERSE_TEST_CHECK(lod.visible < culled.visible && lod.visible > culled.visible / 20);
+        std::printf("splat_project chunks: visible %u, culled-by-chunk %u of %zu chunks, LOD 0.002 keeps %u\n", plain.visible,
+                    chunkCulled, o.chunks.size(), lod.visible);
+    }
     std::printf("splat_project: ok\n");
     return 0;
 }

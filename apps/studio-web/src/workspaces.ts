@@ -88,7 +88,7 @@ export function saveActiveWorkspace(id: StudioWorkspace, store: Storage | null =
   try { store?.setItem(ACTIVE_KEY, id); } catch { /* private mode */ }
 }
 const WORKSPACE_ADDED: Partial<Record<StudioWorkspace, StudioPanel[]>> = {
-  publish: ['build', 'branding', 'asset_audit', 'project_import', 'catalog', 'snapshot_diff', 'frame_capture', 'extensions'], look: ['texture_graph', 'wind', 'postfx', 'effects', 'lightbake', 'models', 'modeling', 'fx_graph', 'fx_library', 'fx_functions', 'texture_resources', 'video', 'catalog'], scene: ['history', 'agent', 'markup_history'],
+  publish: ['build', 'branding', 'asset_audit', 'project_import', 'catalog', 'snapshot_diff', 'frame_capture', 'extensions'], look: ['texture_graph', 'wind', 'postfx', 'effects', 'lightbake', 'models', 'modeling', 'fx_graph', 'fx_library', 'fx_functions', 'texture_resources', 'video', 'splats', 'catalog'], scene: ['history', 'agent', 'markup_history'],
   world: ['building_generator', 'terrain', 'water', 'roads', 'tiles', 'fog', 'generate', 'fields', 'physis', 'liqua'], logic: ['scripts', 'input', 'overlays', 'agent', 'actor', 'raid', 'balance', 'haptics', 'voice_chat', 'sound_generator', 'lockstep', 'online', 'playtest', 'mods', 'stats'],
   animate: ['anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'attachments'],
 };

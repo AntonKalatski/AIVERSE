@@ -1,0 +1,39 @@
+{
+  "victory": {
+    "mode": "survive",
+    "seconds": 36000
+  },
+  "fogOfWar": {
+    "mode": "none"
+  },
+  "types": {
+    "scan": {
+      "name": "Scanned garden",
+      "stance": "passive",
+      "structure": {
+        "footprint": [
+          1,
+          1
+        ]
+      },
+      "health": {
+        "max": 100
+      },
+      "view": {
+        "minimap": false,
+        "height": 0.05
+      }
+    },
+    "soldier": {
+      "name": "Soldier",
+      "stance": "hold",
+      "health": {
+        "max": 100
+      },
+      "speed": 2,
+      "view": {
+        "shape": "soldier"
+      }
+    }
+  }
+}

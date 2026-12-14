@@ -1,0 +1,20 @@
+{
+  "id": "org.aiverse.demos.splat_scene",
+  "name": "Scene from a scan",
+  "version": "1.0",
+  "module": "game",
+  "rules": "rules.json",
+  "maps": [
+    {
+      "file": "maps/garden.json",
+      "title": "A scanned garden with a soldier in it"
+    }
+  ],
+  "camera": {
+    "projection": "perspective",
+    "pitch": 35,
+    "yaw": 20,
+    "pixelsPerCell": 64,
+    "rotate": true
+  }
+}

@@ -8,6 +8,7 @@
 // carry key kSplatCulledKey and sort last; the renderer draws them as empty quads (radius 0).
 #pragma once
 
+#include "SplatChunks.h"
 #include "SplatCloud.h"
 
 #include <algorithm>
@@ -40,8 +41,8 @@ struct SplatViewParams {
     float view[4][4] = {};    // object -> view columns (engine mat4 storage: column-major)
     float camera[4] = {};     // camera position in object space (xyz)
     float focal[4] = {};      // fx, fy (pixels), viewport width, height (pixels)
-    float depth[4] = {};      // near cull distance, key near distance, 1 / key depth range, unused
-    uint32_t info[4] = {};    // splat count, SH degree, SH floats per splat, flags (bit 0: antialiased)
+    float depth[4] = {};      // near cull distance, key near distance, 1 / key depth range, LOD bias (<= 0: off)
+    uint32_t info[4] = {};    // splat count, SH degree, SH floats per splat, flags (bit 0: antialiased, bit 1: chunked)
 };
 static_assert(sizeof(SplatViewParams) == 128);
 
@@ -67,6 +68,31 @@ inline std::vector<SplatGpuRecord> packSplatRecords(const SplatCloud& c) {
     }
     return r;
 }
+// Chunked layout (stage G4, SplatChunks.h): splat records in draw order, then one record per chunk:
+// rotation = bounding sphere (centre xyz, radius), scale.x = splat count of the chunk (float).
+inline std::vector<SplatGpuRecord> packSplatRecordsChunked(const SplatCloud& c, const SplatChunkOrder& o) {
+    std::vector<SplatGpuRecord> all = packSplatRecords(c);
+    std::vector<SplatGpuRecord> r(size_t(c.count) + o.chunks.size());
+    for (uint32_t k = 0; k < c.count; ++k) r[k] = all[o.order[k]];
+    for (size_t ch = 0; ch < o.chunks.size(); ++ch) {
+        SplatGpuRecord& g = r[size_t(c.count) + ch];
+        g = {};
+        for (int a = 0; a < 3; ++a) g.rotation[a] = o.chunks[ch].centre[a];
+        g.rotation[3] = o.chunks[ch].radius;
+        g.scale[0] = float(o.chunks[ch].count);
+    }
+    return r;
+}
+inline std::vector<float> packSplatShChunked(const SplatCloud& c, const SplatChunkOrder& o) {
+    const size_t per = c.restPerSplat();
+    std::vector<float> sh(std::max<size_t>(size_t(c.count) * per, 1), 0.0f);
+    for (uint32_t k = 0; k < c.count && per; ++k)
+        std::copy_n(c.shRest.begin() + std::ptrdiff_t(size_t(o.order[k]) * per), per, sh.begin() + std::ptrdiff_t(size_t(k) * per));
+    return sh;
+}
+// Marks view params for a chunked record buffer and sets the LOD bias (<= 0 disables LOD).
+inline void setSplatChunked(SplatViewParams& p, float lodBias) { p.info[3] |= 2u; p.depth[3] = lodBias; }
+
 // Rest SH coefficients as stored in the cloud (coefficient-major, RGB inner); at least one float so
 // the GPU buffer is never empty.
 inline std::vector<float> packSplatSh(const SplatCloud& c) {
@@ -114,11 +140,34 @@ inline float bitsToFloat(uint32_t u) { float f; std::memcpy(&f, &u, 4); return f
 } // namespace detail
 
 // One splat; mirrors the shared shader body in GpuSplatProject.h step by step.
-inline void projectSplatCpu(const SplatGpuRecord& r, const float* sh, const SplatViewParams& p, uint32_t i,
+// `recs` is the whole record buffer (chunk records after the splats when info bit 1 is set).
+inline void projectSplatCpu(const SplatGpuRecord* recs, const float* sh, const SplatViewParams& p, uint32_t i,
                             SplatProjected& out, SplatSortKey& key) {
     out = {};
     key = {kSplatCulledKey, i};
     const float* c0 = p.view[0]; const float* c1 = p.view[1]; const float* c2 = p.view[2]; const float* c3 = p.view[3];
+    if (p.info[3] & 2u) {   // chunk frustum test and LOD prefix, same float steps as the shader
+        const SplatGpuRecord& ch = recs[p.info[0] + (i >> kSplatChunkShift)];
+        const float* cr = ch.rotation;
+        const float ccount = ch.scale[0];
+        const float ccx = c0[0] * cr[0] + c1[0] * cr[1] + c2[0] * cr[2] + c3[0];
+        const float ccy = c0[1] * cr[0] + c1[1] * cr[1] + c2[1] * cr[2] + c3[1];
+        const float ccz = c0[2] * cr[0] + c1[2] * cr[1] + c2[2] * cr[2] + c3[2];
+        const float cd = -ccz;
+        auto len = [](const float* v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
+        const float rr = cr[3] * std::max(len(c0), std::max(len(c1), len(c2)));
+        const float tnx = 0.5f * p.focal[2] / p.focal[0], tny = 0.5f * p.focal[3] / p.focal[1];
+        if (cd + rr <= p.depth[0]) return;
+        if (ccx - tnx * cd > rr * std::sqrt(1.0f + tnx * tnx) || -ccx - tnx * cd > rr * std::sqrt(1.0f + tnx * tnx)) return;
+        if (ccy - tny * cd > rr * std::sqrt(1.0f + tny * tny) || -ccy - tny * cd > rr * std::sqrt(1.0f + tny * tny)) return;
+        float k = ccount;
+        if (p.depth[3] > 0.0f) {
+            const float rpx = rr * p.focal[1] / std::max(cd - rr, p.depth[0]);
+            k = std::clamp(std::ceil(p.depth[3] * rpx * rpx), float(kSplatLodMinCount), ccount);
+        }
+        if (float(i & (kSplatChunkSize - 1u)) >= k) return;
+    }
+    const SplatGpuRecord& r = recs[i];
     const float px = r.posOpacity[0], py = r.posOpacity[1], pz = r.posOpacity[2];
     const float tx = c0[0] * px + c1[0] * py + c2[0] * pz + c3[0];
     const float ty = c0[1] * px + c1[1] * py + c2[1] * pz + c3[1];
@@ -220,7 +269,7 @@ inline void projectAndSortSplatsCpu(std::span<const SplatGpuRecord> records, std
     out.order.resize(n);
     out.visible = 0;
     for (uint32_t i = 0; i < n; ++i) {
-        projectSplatCpu(records[i], sh.data(), p, i, out.projected[i], out.order[i]);
+        projectSplatCpu(records.data(), sh.data(), p, i, out.projected[i], out.order[i]);
         out.visible += out.order[i].key != kSplatCulledKey;
     }
     std::stable_sort(out.order.begin(), out.order.end(), [](const SplatSortKey& x, const SplatSortKey& y) { return x.key < y.key; });

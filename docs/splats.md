@@ -16,9 +16,9 @@ float in both numeric modes, and GPU twins are checked against the CPU reference
 | G1 | `SplatCloud`, importers for `.ply`, `.splat`, `.spz` | done (CPU, tests) |
 | G2 | Projection (EWA) + depth keys, CPU reference and GPU twin; sort via `GpuRadixSort` | done (Vulkan, GLES parity; Metal not run) |
 | G3 | Splat draw in `Renderer3D::drawCustom` (GPU path + CPU path for devices without compute, e.g. WebGL2) | done (Vulkan, GLES pixels; Renderer3D frame on Vulkan; Metal not run) |
-| G4 | `.aspl` chunked/quantised format, culling, LOD, streaming | planned |
-| G5 | `SplatScene` component, persistence, Studio placement and inspector, MCP, skill | planned |
-| G6 | Depth from alpha, mesh shadows on scans, light probe from a scan, proxy mesh | planned |
+| G4 | Chunks (256 splats, Morton order, importance inside), chunk frustum culling and LOD in the projection twin, `.aspl` format, `splatconv` | done except streaming (Vulkan, GLES; Metal not run) |
+| G5 | `SplatScene` component, map document, game client draw, MCP `splat_*`, Studio **Scans** window, skill `aiverse-splats`, demo `demos/splat-scene` | done (Linux client frame on Vulkan; Studio window typechecked, not captured) |
+| G6 | Depth from alpha, proxy surface (height grid + mesh, GPU twin), light probe from a scan (L1 SH, GPU twin), MCP `splat_proxy` / `splat_light`; mesh shadows on scans still open | depth, proxy, light done (Vulkan, GLES; Metal not run) |
 | G7 | glTF `KHR_gaussian_splatting`, crop / cleanup / align tools, capture guide | planned |
 | G8 | Example scene, web demo, Mac/Android measurements, devlog | planned |
 
@@ -74,9 +74,13 @@ refused with a readable error until G7. Options: `convertToEngineAxes`, `maxShDe
 | gather (G3) | `gatherSplatsCpu` (`SplatRender.h`) | gather kernel in `GpuSplatProject.h` (same catalog row) | BitExact (permutation) |
 | draw (G3) | `rasterizeSplatsCpu` (`SplatRender.h`) | `SplatRenderer.h` vertex/fragment shaders | Tolerance: PSNR >= 40 dB, <= 0.1% pixels off by more than 32 |
 | sort (G2) | `std::stable_sort` of (key, index) in `projectAndSortSplatsCpu` | `engine/spatial/GpuRadixSort.h` (`spatial.radix_sort`) | BitExact on equal keys |
-| `splat.cull` (G4) | `SplatCull.h` | `GpuSplatCull.h` | Conservative |
-| `splat.lod_build` (G4) | `SplatLodBuild.h` | `GpuSplatLodBuild.h` | Tolerance (PSNR) |
-| `splat.proxy` (G6) | `SplatProxy.h` | `GpuSplatProxy.h` | Tolerance |
+| chunk culling + LOD (G4) | `projectSplatCpu` (chunked layout) | same kernel, `render.splat_project` | Tolerance (identical on lavapipe/llvmpipe); culling is conservative: never drops a splat the per-splat test keeps |
+| `render.splat_chunk_order` (G4) | `SplatChunks.h` | — | Exempt: built once per cloud at load or conversion (rare, load-time code) |
+| `.aspl` read/write (G4) | `SplatAspl.cpp` | — | outside the twin rule (file I/O) |
+| depth from alpha (G6) | `splatAlphaDepthCpu` (`SplatRender.h`) | `SplatRenderer.h` depth pass (colour writes off) | Tolerance: probe-quad image PSNR >= 30 dB, <= 0.5% pixels off by more than 32 |
+| `render.splat_proxy` (G6) | `SplatProxy.h` | `GpuSplatProxy.h` | Tolerance (baked data): counts identical, tops within 1 mm, <= 0.1% cells off; identical on lavapipe/llvmpipe |
+| proxy mesh (G6) | `splatProxyMesh` (`SplatProxy.h`) | — | outside the twin rule (O(cells) output formatting) |
+| `render.splat_light` (G6) | `SplatLight.h` (lanes) | `GpuSplatLight.h` | Tolerance (baked data): every coefficient within 1e-4 of the largest; identical on lavapipe/llvmpipe |
 
 ## Projection and sorting (G2)
 
@@ -127,6 +131,89 @@ The CPU copy of the records is dropped on the GPU path unless `upload(..., keepC
 Known limits until G4/G6: every splat is drawn as an instance (culled ones are degenerate), the scan
 writes no depth (meshes behind a scan are not hidden by it), no shadows on or from scans.
 
+## Chunks, culling and LOD (G4)
+
+`SplatChunks.h` puts the cloud in draw order once per cloud (`SplatRenderer::upload`, or the writer of
+`.aspl`): Morton order of the centres in chunks of 256 splats, inside each chunk the most important
+splats first (opacity x area of the two largest axes). Each chunk keeps a bounding sphere over its
+splats' 3-sigma extent. The record buffer holds the splats, then one record per chunk (sphere, count).
+
+Per view, inside the projection twin (flag bit 1 of `SplatViewParams::info.w`): a chunk whose sphere
+is behind the near distance or outside a side plane of the frustum draws nothing; a visible chunk draws
+`clamp(ceil(lodBias x pixel radius^2), 16, count)` of its splats (an importance prefix). Culled splats
+get the culled key, so the sort and the draw are unchanged. Chunk culling is conservative: tests check
+that, with LOD off, the visible set equals the plain layout's. `SplatRenderer::setLodBias` (default 1:
+a chunk keeps everything once its sphere is 16 px in radius; <= 0 disables LOD). On the test scan seen
+from 40 m, bias 1 draws 37% of the splats at 38 dB PSNR against all of them; up close it draws all.
+Not yet: compaction of culled splats before the sort (the radix sort still runs over every splat),
+streaming of chunks from disk.
+
+## `.aspl` format and `splatconv` (G4)
+
+`SplatAspl.h`: engine axes, chunk draw order, chunk table up front, then quantised streams (positions
+16 bit in the chunk box, log scales 8 bit in the chunk range, opacity 8 bit, rotation smallest-three
+10 bit, SH DC 16 bit, SH rest 8 bit), zstd over the payload in host builds (runtime builds read it,
+write uncompressed). About 20 bytes per splat plus 1 byte per SH coefficient before zstd; the importer
+returns the chunk table (`SplatImportResult::chunks`) so `SplatRenderer::upload(inst, cloud, false,
+&result.chunks)` skips the reorder.
+
+```sh
+"$BUILD_ROOT/splatconv" room.ply            # -> room.aspl
+"$BUILD_ROOT/splatconv" room.spz out.aspl --max-sh 1 --json
+```
+
+## Scenes with scans (G5)
+
+A scan placed in a scene is an Entity with the ECS component `SplatScene` (`SplatComponents.h`, schema
+`aiverse.splat.scene` v1: content-relative path, offset in millimetres, yaw/pitch/roll in millidegrees, scale and
+LOD bias in permille, visible). Maps and Studio author it as the placed object's `components.SplatScene`
+(`SplatSceneDocument.h`); only `path` is required, and absolute paths, `..` and drive letters are refused:
+
+```json
+{"type": "scan", "pos": [10, 7], "facing": 90, "components": {"SplatScene": {
+  "path": "scans/garden.aspl", "offset": [0, 0, 0], "rotation": [0, 0, 0], "scale": 1, "lodBias": 1}}}
+```
+
+`GameCore::setupMap` registers the component when a map uses it. The game client (`apps/client/ClientSplats.cpp`)
+reads each scan once per path off the frame thread (in the frame on the web), uploads one `SplatDrawInstance` per
+entity with the file's chunk table, and draws it every frame between `beginScene` and `render` with the entity
+transform (position, facing) times `splatSceneLocal`. Splats stay presentation: no system reads them.
+
+MCP (`apps/editor/core/SplatOps.cpp`): `splat_list`, `splat_info`, `splat_convert` (to `.aspl`), `splat_preview`
+(CPU picture from an orbit, `SplatPreview.h`, base64 PNG or a file) and `splat_place` (new object at x,z or an
+existing one by id/index; other components are kept; undo and activity feed as for entity edits). Studio window
+**Scans** (Look workspace) shows the same: file list, contents, orbit preview, Convert to .aspl, Place on the map.
+
+Demo: `demos/splat-scene` (a synthetic 40 000-splat garden from `tools/splat/make_demo_scan.py`, converted with
+`splatconv --max-sh 0`, 543 KB, with a soldier standing in it). Run:
+`AiverseGame --project demos/splat-scene --map 0`.
+
+## Depth from alpha and the proxy surface (G6)
+
+Splats are drawn after opaque and translucent geometry, so meshes already hide the scan and the scan already
+covers meshes behind it. What draws after the scan (PRISMA fog, SSAO, DOF, overlays) needs its depth too:
+`SplatRenderer::draw` runs a second instanced pass with colour writes off that writes the splat centre depth
+where a splat's own alpha reaches the cut (`setDepthAlphaCut`, default 0.5, 0 turns it off). Reference:
+`splatAlphaDepthCpu` in `SplatRender.h`.
+
+The proxy surface (`SplatProxy.h`) stands in for the scan where geometry is needed (collision, navigation,
+placing objects on the scan): a top-surface height grid in the scan's object space, cells on multiples of
+`cellSize`; each splat with opacity >= `minOpacity` raises the cell under its centre to
+`centre.y + extentSigma * sigma_y`; cells with fewer than `minSplats` splats are dropped as floaters.
+`SplatProxyGrid::heightAt(x, z, y)` queries it; `splatProxyMesh` makes a blocky closed-top mesh. GPU twin
+`GpuSplatProxy.h` (catalog `render.splat_proxy`) scatters with integer atomics; use it for multi-million-splat
+scans. MCP `splat_proxy {"path", "cell", "minOpacity", "minSplats", "out": "x.obj"}` bakes it and writes OBJ
+(the demo garden at 0.25 m: 32x32 cells, 842 filled, tree crown 3.36 m, 5 110 triangles).
+
+A light probe from the scan (`SplatLight.h`): the irradiance a point inside the scan receives from the scan's
+colours, as L1 spherical harmonics in the layout of baked light probes (`bake::LightProbeGrid`, 12 floats). Each
+splat adds its colour (sRGB approximated by gamma 2) over its opacity-weighted solid angle; overlapping weights
+beyond the full sphere are normalised; occlusion between splats is ignored. GPU twin `GpuSplatLight.h`
+(`render.splat_light`, 4096 strided lanes summed on the host in the same order). MCP `splat_light {"path", "at"}`.
+
+Still open in G6: shadows of meshes on the scan, and wiring the results in: the proxy into physics/navigation
+(today data and an OBJ the game can load as a collision model), the probe into the renderer's ambient.
+
 ## Tests
 
 `splat_import` (label `SPLAT`): writes PLY (three encodings, SH degrees 0/1/3), `.splat`, SPZ
@@ -145,6 +232,24 @@ with the GPU path, the CPU path and with a depth plane in front, against `raster
 `splat_gpu_vulkan` also renders the scan through `Renderer3D` with an unlit box in front, in the
 LDR and the HDR (PRISMA) pass, and checks that the box occludes the scan and the scan keeps its
 colours around it. `AIVERSE_SPLAT_CAPTURE=<dir>` writes the frames as PNG.
+G4 adds: projection parity in four views (inside, outside, sideways with chunks behind the camera,
+far away with LOD) for the plain layout, the chunked layout with culling only and with LOD; LOD image
+quality near and far against all splats; the scan rendered from an `.aspl` round trip (46.7 dB against
+the original). `splat_import` round-trips `.aspl` (zstd and stored), checks quantisation bounds,
+chunk spheres and refusal of truncated/foreign files; `splat_project` checks chunk order invariants and
+conservative culling on the CPU.
+
+G6 adds to `splat_gpu_vulkan` / `splat_gpu_gles`: depth from alpha (a blue quad behind the scan shows exactly
+where splats wrote depth, against `splatAlphaDepthCpu`; with the cut off the quad covers every pixel) and proxy
+parity on the 32 000-splat scan and a random 200 000-splat cloud (identical cells and tops on lavapipe and
+llvmpipe), light probe parity at three points (identical); `splat_scene` checks proxy heights and the light probe
+(one splat, a closed shell giving pi g) in closed form, floaters, opacity cut and the mesh; `splat_ops`
+bakes the demo's proxy to OBJ.
+
+G5 adds `splat_scene` (component archive round trip and schema, map document read/write and ten refusals,
+scan -> entity transform, CPU preview colours) and `splat_ops` (MCP end to end on the demo: list skips mesh `.ply`,
+info, convert, preview as base64 and file, place new and on an existing object keeping its other components, the
+saved map, refusals).
 
 ```sh
 ninja -C "$BUILD_ROOT" aiverse_splat_import_tests aiverse_splat_project_tests aiverse_splat_gpu_vulkan

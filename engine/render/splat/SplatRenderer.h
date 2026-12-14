@@ -1,7 +1,9 @@
 // Splat draw (stage G3). Per frame, outside render passes: projection + depth sort (GPU twin
 // GpuSplatProject, or the CPU reference when the device has no compute, e.g. WebGL2), gather into
 // back-to-front order, upload as an RGBA32F texture. Inside the main pass: one instanced draw of
-// screen-aligned quads, premultiplied "over" blending, depth test against the scene, no depth write.
+// screen-aligned quads, premultiplied "over" blending, depth test against the scene, no depth write;
+// then (G6, "depth from alpha") the same quads again with colour writes off, writing the splat centre depth
+// where a splat's own alpha reaches the cut, so later passes (PRISMA fog/SSAO/DOF, overlays) see the scan.
 // The GPU and CPU paths fill the same texture layout; the CPU rasterizer in SplatRender.h is the
 // reference for the rendered pixels (tolerance, tests/render/splat_gpu_fixture.h).
 #pragma once
@@ -13,6 +15,7 @@
 #include "engine/gfx/MetalShaderSource.h"
 #include "engine/render/Math3D.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -28,8 +31,10 @@ uniform highp sampler2D tex0;
 out highp vec2 v_off;
 out highp vec3 v_conic;
 out mediump vec4 v_color;
+flat out highp float v_cut;
 void main() {
     int r=gl_InstanceID;
+    v_cut=u_meta.z;
     int per=int(u_meta.x);
     ivec2 at=ivec2(2*(r%per),r/per);
     vec4 a=texelFetch(tex0,at,0);
@@ -56,12 +61,13 @@ precision highp float;
 in highp vec2 v_off;
 in highp vec3 v_conic;
 in mediump vec4 v_color;
+flat in highp float v_cut;
 out vec4 o_color;
 void main() {
     float power=-0.5*(v_conic.x*v_off.x*v_off.x+v_conic.z*v_off.y*v_off.y)-v_conic.y*v_off.x*v_off.y;
     if(power>0.0) discard;
     float alpha=min(0.99,v_color.a*exp(power));
-    if(alpha<1.0/255.0) discard;
+    if(alpha<max(1.0/255.0,v_cut)) discard;
     vec3 rgb=v_color.rgb;
 #if AIVERSE_HDR
     rgb=rtsSrgbDecode(rgb);
@@ -75,10 +81,11 @@ inline constexpr const char* kMetal = AIVERSE_MSL_SOURCE(R"MSL(
 using namespace metal;
 struct U0 { float4x4 proj; float4 viewport; float4 meta; };
 struct VIn { float2 corner [[attribute(0)]]; };
-struct VOut { float4 position [[position]]; float2 off; float3 conic; float4 color; };
+struct VOut { float4 position [[position]]; float2 off; float3 conic; float4 color; float cut [[flat]]; };
 vertex VOut vs_main(VIn in [[stage_in]], uint instance [[instance_id]],
                     constant U0& u [[buffer(1)]], texture2d<float> tex0 [[texture(0)]]) {
     VOut o;
+    o.cut=u.meta.z;
     const uint per=uint(u.meta.x);
     const uint2 at=uint2(2u*(instance%per),instance/per);
     const float4 a=tex0.read(at);
@@ -103,7 +110,7 @@ fragment float4 fs_main(VOut in [[stage_in]]) {
     const float power=-0.5f*(in.conic.x*in.off.x*in.off.x+in.conic.z*in.off.y*in.off.y)-in.conic.y*in.off.x*in.off.y;
     if(power>0.0f) discard_fragment();
     const float alpha=min(0.99f,in.color.a*exp(power));
-    if(alpha<1.0f/255.0f) discard_fragment();
+    if(alpha<max(1.0f/255.0f,in.cut)) discard_fragment();
     float3 rgb=in.color.rgb;
 #if AIVERSE_HDR
     rgb=rtsSrgbDecode(rgb);
@@ -124,12 +131,12 @@ struct SplatDrawView {
 };
 
 // Vertex uniforms of one prepared instance (std140 / Metal constant, 96 bytes).
-struct alignas(16) SplatDrawUniforms { float proj[16]; float viewport[4]; float meta[4]; };
+struct alignas(16) SplatDrawUniforms { float proj[16]; float viewport[4]; float meta[4]; };   // meta: per row, count, alpha cut, 0
 static_assert(sizeof(SplatDrawUniforms) == 96);
 
 // GPU resources and per-frame state of one cloud instance.
 struct SplatDrawInstance {
-    uint32_t count = 0, shDegree = 0, restPerSplat = 0;
+    uint32_t count = 0, shDegree = 0, restPerSplat = 0, chunkCount = 0;
     bool antialiased = false;
     SplatBounds bounds{};                   // object space, for the sort key depth range
     std::vector<SplatGpuRecord> records;    // CPU path inputs (empty on the GPU path unless kept)
@@ -181,6 +188,11 @@ public:
             pd.depthWrite = false;
             pd.label = "Gaussian splats";
             pipeline_ = d.createPipeline(pd);
+            pd.blend = gfx::BlendMode::Opaque;
+            pd.colorWrite = false;
+            pd.depthWrite = true;
+            pd.label = "Gaussian splats depth";
+            depthPipeline_ = d.createPipeline(pd);   // optional: without it the scan just writes no depth
         }
         if (!shader_.valid() || !pipeline_.valid() || !quad_.valid() || !index_.valid()) {
             error_ = "splat draw pipeline: " + d.lastError();
@@ -195,11 +207,23 @@ public:
     bool gpuCompute() const { return gpuCompute_; }
     // Test hook and kill switch: run projection/sort on the CPU even with compute.
     void forceCpuPath(bool on) { forceCpu_ = on; }
+    // LOD: a chunk draws about lodBias x (its pixel radius)^2 of its most important splats (all of them
+    // once that reaches 256, at least 16). <= 0 draws every splat of every visible chunk.
+    void setLodBias(float bias) { lodBias_ = bias; }
+    // Depth from alpha: after the colour draw, write depth where a splat's alpha reaches `cut` (0..1).
+    // <= 0 turns it off (the scan then hides nothing drawn after it). Default 0.5.
+    void setDepthAlphaCut(float cut) { depthCut_ = cut; }
+    float depthAlphaCut() const { return depthCut_; }
+    bool writesDepth() const { return depthPipeline_.valid() && depthCut_ > 0.0f; }
+    float lodBias() const { return lodBias_; }
     const std::string& lastError() const { return error_; }
 
     // Creates the instance's buffers and texture. The CPU copy of the records is kept when the CPU
     // path runs, or on request (tests, devices that may lose compute); otherwise it is dropped.
-    bool upload(SplatDrawInstance& inst, const SplatCloud& cloud, bool keepCpuCopy = false) {
+    // `drawOrderChunks`: the cloud is already in chunk draw order with this table (.aspl import,
+    // SplatImportResult::chunks); otherwise the order is built here.
+    bool upload(SplatDrawInstance& inst, const SplatCloud& cloud, bool keepCpuCopy = false,
+                const std::vector<SplatChunk>* drawOrderChunks = nullptr) {
         release(inst);
         if (!ready()) return false;
         if (cloud.count == 0 || cloud.count > kSplatsPerDrawRow * kSplatDrawMaxRows) {
@@ -209,8 +233,20 @@ public:
         gfx::Device& d = *device_;
         inst.count = cloud.count;
         inst.rows = splatDrawRows(cloud.count);
-        inst.records = packSplatRecords(cloud);
-        inst.sh = packSplatSh(cloud);
+        {
+            SplatChunkOrder order;
+            if (drawOrderChunks && !drawOrderChunks->empty() &&
+                drawOrderChunks->size() == (cloud.count + kSplatChunkSize - 1) / kSplatChunkSize) {
+                order.chunks = *drawOrderChunks;
+                order.order.resize(cloud.count);
+                for (uint32_t k = 0; k < cloud.count; ++k) order.order[k] = k;
+            } else {
+                order = buildSplatChunkOrder(cloud);
+            }
+            inst.chunkCount = uint32_t(order.chunks.size());
+            inst.records = packSplatRecordsChunked(cloud, order);
+            inst.sh = packSplatShChunked(cloud, order);
+        }
         inst.gpu = gpuCompute_;
         bool ok = true;
         auto storage = [&](size_t bytes, const void* data, const char* label) {
@@ -222,7 +258,7 @@ public:
         };
         if (inst.gpu) {
             const size_t n = cloud.count;
-            inst.buffers.records = storage(n * sizeof(SplatGpuRecord), inst.records.data(), "Splat records");
+            inst.buffers.records = storage(inst.records.size() * sizeof(SplatGpuRecord), inst.records.data(), "Splat records");
             inst.buffers.sh = storage(inst.sh.size() * sizeof(float), inst.sh.data(), "Splat SH");
             inst.buffers.projected = storage(n * sizeof(SplatProjected), nullptr, "Splat projected");
             inst.buffers.keysA = storage(n * sizeof(SplatSortKey), nullptr, "Splat keys A");
@@ -258,8 +294,9 @@ public:
         const float cam[3] = {camObj.x, camObj.y, camObj.z};
         const float W = float(v.width), H = float(v.height);
         const float fx = v.proj.m[0] * 0.5f * W, fy = v.proj.m[5] * 0.5f * H;
-        const SplatViewParams p = makeSplatViewParams(mv.m, cam, fx, fy, W, H, v.nearCull, inst.bounds, inst.count,
+        SplatViewParams p = makeSplatViewParams(mv.m, cam, fx, fy, W, H, v.nearCull, inst.bounds, inst.count,
                                                       inst.shDegree, inst.restPerSplat, inst.antialiased);
+        setSplatChunked(p, lodBias_);
         SplatDrawUniforms& u = inst.uniforms;
         u = {};
         std::memcpy(u.proj, v.proj.m, sizeof u.proj);
@@ -299,6 +336,16 @@ public:
         d.setTexture(0, inst.drawTexture);
         d.setUniforms(0, &inst.uniforms, sizeof inst.uniforms);
         d.drawIndexed(6, 0, 0, inst.count);
+        if (writesDepth()) {
+            SplatDrawUniforms u = inst.uniforms;
+            u.meta[2] = std::min(depthCut_, 0.99f);
+            d.setPipeline(depthPipeline_);
+            d.setVertexBuffer(quad_);
+            d.setIndexBuffer(index_);
+            d.setTexture(0, inst.drawTexture);
+            d.setUniforms(0, &u, sizeof u);
+            d.drawIndexed(6, 0, 0, inst.count);
+        }
         return true;
     }
 
@@ -316,10 +363,11 @@ public:
         if (!device_) return;
         project_.shutdown(*device_);
         if (pipeline_.valid()) device_->destroyPipeline(pipeline_);
+        if (depthPipeline_.valid()) device_->destroyPipeline(depthPipeline_);
         if (shader_.valid()) device_->destroyShader(shader_);
         if (quad_.valid()) device_->destroyBuffer(quad_);
         if (index_.valid()) device_->destroyBuffer(index_);
-        pipeline_ = {}; shader_ = {}; quad_ = {}; index_ = {};
+        pipeline_ = {}; depthPipeline_ = {}; shader_ = {}; quad_ = {}; index_ = {};
         device_ = nullptr;
         gpuCompute_ = false;
     }
@@ -327,10 +375,11 @@ public:
 private:
     gfx::Device* device_ = nullptr;
     gfx::ShaderHandle shader_{};
-    gfx::PipelineHandle pipeline_{};
+    gfx::PipelineHandle pipeline_{}, depthPipeline_{};
     gfx::BufferHandle quad_{}, index_{};
     GpuSplatProject project_;
     bool gpuCompute_ = false, forceCpu_ = false;
+    float lodBias_ = 1.0f, depthCut_ = 0.5f;
     std::string error_;
 };
 

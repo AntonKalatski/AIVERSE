@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -73,6 +74,38 @@ inline void rasterizeSplatsCpu(std::span<const SplatProjected> gathered, uint32_
                 float* px = &rgba[(size_t(y) * size_t(width) + size_t(x)) * 4u];
                 for (int k = 0; k < 3; ++k) px[k] = col[k] * alpha + px[k] * (1.0f - alpha);
                 px[3] = alpha + px[3] * (1.0f - alpha);
+            }
+        }
+    }
+}
+
+// Reference of the depth-from-alpha pass (G6): per pixel, the smallest view depth of a splat whose own alpha
+// at that pixel reaches `cut` (fragments as in rasterizeSplatsCpu), or +inf. Rows bottom-up.
+inline void splatAlphaDepthCpu(std::span<const SplatProjected> gathered, uint32_t count, int width, int height,
+                               float cut, std::vector<float>& depth) {
+    depth.assign(size_t(width) * size_t(height), std::numeric_limits<float>::infinity());
+    count = std::min<uint32_t>(count, uint32_t(gathered.size()));
+    cut = std::max(cut, kSplatMinAlpha);
+    for (uint32_t r = 0; r < count; ++r) {
+        const SplatProjected& s = gathered[r];
+        const float radius = s.b[2];
+        if (!(radius > 0.0f)) continue;
+        float col[4];
+        unpackSplatRgba8(s.b[3], col);
+        const float sx = s.a[0], sy = s.a[1], A = s.a[2], B = s.a[3], C = s.b[0];
+        const int x0 = std::max(0, int(std::ceil(sx - radius - 0.5f)));
+        const int x1 = std::min(width - 1, int(std::floor(sx + radius - 0.5f)));
+        const int y0 = std::max(0, int(std::ceil(sy - radius - 0.5f)));
+        const int y1 = std::min(height - 1, int(std::floor(sy + radius - 0.5f)));
+        for (int y = y0; y <= y1; ++y) {
+            const float dy = float(y) + 0.5f - sy;
+            for (int x = x0; x <= x1; ++x) {
+                const float dx = float(x) + 0.5f - sx;
+                const float power = -0.5f * (A * dx * dx + C * dy * dy) - B * dx * dy;
+                if (power > 0.0f) continue;
+                if (std::min(0.99f, col[3] * std::exp(power)) < cut) continue;
+                float& z = depth[size_t(y) * size_t(width) + size_t(x)];
+                z = std::min(z, s.b[1]);
             }
         }
     }

@@ -22,7 +22,7 @@ export const PANEL_WINDOW_GROUP: Record<StudioPanel, WindowGroup> = {
   tiles: 'world', fog: 'world', generate: 'world', fields: 'world', liqua: 'world',
   building_generator: 'world', feature_readiness: 'project', terraweave_generator: 'world', caverns: 'world', world_explorer: 'world', world_persistence: 'world',
   materials: 'render', lighting: 'render', shader_graph: 'render', texture_graph: 'render',
-  postfx: 'render', lightbake: 'render', texture_resources: 'render', video: 'render',
+  postfx: 'render', lightbake: 'render', texture_resources: 'render', video: 'render', splats: 'render',
   effects: 'fx', fx_graph: 'fx', fx_library: 'fx', fx_functions: 'fx', wind: 'fx',
   animation: 'animation', anim_assets: 'animation', anim_graph: 'animation',
   anim_rig: 'animation', motion_director: 'animation', video_mocap: 'animation', model_anim: 'animation', attachments: 'animation',

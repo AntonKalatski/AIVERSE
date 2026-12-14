@@ -1,0 +1,4 @@
+preview centre 194 22 22, visible 64
+proxy grid 3x3, filled 2, mesh 20 triangles
+light: one splat a=0.001963 b=0.003927; shell E=0.7854 (pi g = 0.7854), weight 55.9 sr
+splat_scene: ok

@@ -1,0 +1,51 @@
+splat parity n=1 view=0 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=0 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=0 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=2 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=2 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=2 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=3 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=3 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=3 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0 lod=-1.0 (plain visible 48): visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0 lod=0.0 (plain visible 48): visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0 lod=0.2 (plain visible 48): visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1 lod=-1.0 (plain visible 232): visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1 lod=0.0 (plain visible 232): visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1 lod=0.2 (plain visible 232): visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=2 lod=-1.0 (plain visible 33): visible cpu=33 gpu=33 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=2 lod=0.0 (plain visible 33): visible cpu=33 gpu=33 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=2 lod=0.2 (plain visible 33): visible cpu=33 gpu=33 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=3 lod=-1.0 (plain visible 237): visible cpu=237 gpu=237 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=3 lod=0.0 (plain visible 237): visible cpu=237 gpu=237 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=3 lod=0.2 (plain visible 237): visible cpu=237 gpu=237 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0 lod=-1.0 (plain visible 14102): visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0 lod=0.0 (plain visible 14102): visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0 lod=0.2 (plain visible 14102): visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1 lod=-1.0 (plain visible 62768): visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1 lod=0.0 (plain visible 62768): visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1 lod=0.2 (plain visible 62768): visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=2 lod=-1.0 (plain visible 5941): visible cpu=5941 gpu=5941 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=2 lod=0.0 (plain visible 5941): visible cpu=5941 gpu=5941 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=2 lod=0.2 (plain visible 5941): visible cpu=5941 gpu=5941 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=3 lod=-1.0 (plain visible 63825): visible cpu=63825 gpu=63825 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=3 lod=0.0 (plain visible 63825): visible cpu=63825 gpu=63825 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=3 lod=0.2 (plain visible 63825): visible cpu=20742 gpu=20742 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat LOD near, bias 1.00: draws 31545 of 31545 splats, PSNR vs all splats 99.00 dB
+splat LOD far, bias 1.00: draws 11781 of 32000 splats, PSNR vs all splats 37.99 dB
+splat render gpu (GPU path): covered=80237 px, PSNR=46.72 dB, max diff=11, >8: 11 px, >32: 0 px
+splat render cpu (CPU path): covered=80237 px, PSNR=46.72 dB, max diff=11, >8: 11 px, >32: 0 px
+splat render gpu-occluded (GPU path): covered=69190 px, PSNR=47.40 dB, max diff=11, >8: 10 px, >32: 0 px
+splat render aspl (GPU path, 731539 bytes): PSNR vs original 46.65 dB, >32: 0 px
+splat depth from alpha (cut 0.50, GPU path): scan in front of the probe at 62730 px, PSNR=47.90 dB, >32: 0 px
+splat depth from alpha off: probe covers 153600 of 153600 px
+splat render PASS
+splat proxy scan: 32000 splats, grid 80x80 (cell 0.10 m), hit cells 4636, kept 3567; count diffs 0, top diffs 0 (max 0 mm)
+splat light scan centre: weight 76.89 sr, a=(1.030 0.842 0.935), E(up)=(0.679 1.094 0.696) E(down)=(1.381 0.591 1.173), max |cpu-gpu| 0.00e+00 of 1.030
+splat light scan outside: weight 5.78 sr, a=(0.529 0.467 0.409), E(up)=(0.214 0.219 0.179) E(down)=(0.843 0.715 0.640), max |cpu-gpu| 0.00e+00 of 0.935
+splat proxy random-200k: 200000 splats, grid 400x400 (cell 0.05 m), hit cells 73971, kept 20570; count diffs 0, top diffs 0 (max 0 mm)
+splat light random-200k: weight 190.48 sr, a=(0.785 0.785 0.785), E(up)=(0.769 0.769 0.769) E(down)=(0.802 0.802 0.802), max |cpu-gpu| 0.00e+00 of 0.785
+splat GPU projection + sort parity PASS

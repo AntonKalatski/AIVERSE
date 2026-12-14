@@ -22,6 +22,26 @@ inline constexpr char kProjectBody[] = R"S(
     if(i>=p.info.x) return;
     keys[i]=uvec2(65535u,i);
     proj[i].a=vec4(0.0f);proj[i].b=vec4(0.0f);
+    if((p.info.w&2u)!=0u){
+        uint ci=p.info.x+(i>>8u);
+        vec4 cr=recs[ci].rotation;
+        float ccount=recs[ci].scale.x;
+        float ccx=p.c0.x*cr.x+p.c1.x*cr.y+p.c2.x*cr.z+p.c3.x;
+        float ccy=p.c0.y*cr.x+p.c1.y*cr.y+p.c2.y*cr.z+p.c3.y;
+        float ccz=p.c0.z*cr.x+p.c1.z*cr.y+p.c2.z*cr.z+p.c3.z;
+        float cd=-ccz;
+        float rr=cr.w*max(length(p.c0.xyz),max(length(p.c1.xyz),length(p.c2.xyz)));
+        float tnx=0.5f*p.focal.z/p.focal.x, tny=0.5f*p.focal.w/p.focal.y;
+        if(cd+rr<=p.depth.x) return;
+        if(ccx-tnx*cd>rr*sqrt(1.0f+tnx*tnx) || -ccx-tnx*cd>rr*sqrt(1.0f+tnx*tnx)) return;
+        if(ccy-tny*cd>rr*sqrt(1.0f+tny*tny) || -ccy-tny*cd>rr*sqrt(1.0f+tny*tny)) return;
+        float k=ccount;
+        if(p.depth.w>0.0f){
+            float rpx=rr*p.focal.y/max(cd-rr,p.depth.x);
+            k=clamp(ceil(p.depth.w*rpx*rpx),16.0f,ccount);
+        }
+        if(float(i&255u)>=k) return;
+    }
     vec4 po=recs[i].posOpacity;
     float tx=p.c0.x*po.x+p.c1.x*po.y+p.c2.x*po.z+p.c3.x;
     float ty=p.c0.y*po.x+p.c1.y*po.y+p.c2.y*po.z+p.c3.y;

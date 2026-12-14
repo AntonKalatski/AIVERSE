@@ -1,9 +1,11 @@
 // Gaussian splat importers (stage G1): .ply (binary LE/BE and ASCII), .splat, .spz v2/v3 (gzip)
 // and v4 (zstd). Files are written by this test with the reference encodings, so no binary
 // fixtures are checked in. Also checks the axis conversion against covariance and SH evaluation.
+#include "engine/render/splat/SplatAspl.h"
 #include "engine/render/splat/SplatImport.h"
 #include "../TestCheck.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -374,7 +376,76 @@ void testAxisConversion() {
 
 } // namespace
 
+// G4 .aspl: round trip through the writer and importSplats, compressed and stored, against the source
+// cloud in chunk draw order; header validation; chunk spheres contain the decoded splats.
+void testAspl() {
+    const auto refs = makeRefs(1000);
+    const auto ply = writePly(refs, 3, "binary_little_endian", false);
+    const SplatImportResult src = importSplats("scan.ply", ply);
+    AIVERSE_TEST_CHECK(src.ok);
+    const SplatCloud& c = src.cloud;
+    const SplatChunkOrder order = buildSplatChunkOrder(c);
+    float shMax = 0;
+    for (float v : c.shRest) shMax = std::max(shMax, std::fabs(v));
+    for (bool compress : {true, false}) {
+        std::vector<uint8_t> file;
+        std::string error;
+        SplatAsplWriteOptions wo;
+        wo.compress = compress;
+        AIVERSE_TEST_CHECK(writeSplatAspl(c, file, &error, wo));
+        AIVERSE_TEST_CHECK(detectSplatFormat("anything.bin", file) == SplatFormat::Aspl);
+        const SplatImportResult r = importSplats("scan.aspl", file);
+        AIVERSE_TEST_CHECK(r.ok && r.format == SplatFormat::Aspl && r.cloud.count == c.count && r.cloud.shDegree == c.shDegree);
+        AIVERSE_TEST_CHECK(r.chunks.size() == order.chunks.size());
+        if (compress && splatAsplCanCompress()) AIVERSE_TEST_CHECK(file.size() * 3 < ply.size());
+        std::printf("splat aspl %s: %zu splats, PLY %zu bytes -> %zu bytes\n", compress ? "zstd" : "stored", size_t(c.count),
+                    ply.size(), file.size());
+        const SplatCloud& d = r.cloud;
+        for (uint32_t k = 0; k < c.count; ++k) {
+            const size_t i = order.order[k];
+            for (int a = 0; a < 3; ++a) {
+                AIVERSE_TEST_CHECK(near(d.position[size_t(k) * 3 + size_t(a)], c.position[i * 3 + size_t(a)], 1e-3f));
+                const float sc = c.scale[i * 3 + size_t(a)];
+                AIVERSE_TEST_CHECK(near(d.scale[size_t(k) * 3 + size_t(a)], sc, sc * 0.04f));
+                AIVERSE_TEST_CHECK(near(d.shDc[size_t(k) * 3 + size_t(a)], c.shDc[i * 3 + size_t(a)], 1.0f / 8000.0f));
+            }
+            float dot = 0;
+            for (int a = 0; a < 4; ++a) dot += d.rotation[size_t(k) * 4 + size_t(a)] * c.rotation[i * 4 + size_t(a)];
+            AIVERSE_TEST_CHECK(std::fabs(dot) >= 0.9995f);
+            AIVERSE_TEST_CHECK(near(d.opacity[k], c.opacity[i], 1.0f / 500.0f));
+            const size_t rest = c.restPerSplat();
+            for (size_t j = 0; j < rest; ++j)
+                AIVERSE_TEST_CHECK(near(d.shRest[size_t(k) * rest + j], c.shRest[i * rest + j], shMax / 250.0f));
+        }
+        for (const SplatChunk& ch : r.chunks)
+            for (uint32_t k = ch.first; k < ch.first + ch.count; ++k) {
+                float d2 = 0;
+                for (int a = 0; a < 3; ++a) { const float v = d.position[size_t(k) * 3 + size_t(a)] - ch.centre[a]; d2 += v * v; }
+                const float sigma = std::max({d.scale[size_t(k) * 3], d.scale[size_t(k) * 3 + 1], d.scale[size_t(k) * 3 + 2]});
+                AIVERSE_TEST_CHECK(std::sqrt(d2) + 3.0f * sigma <= ch.radius);
+            }
+        // Truncated, wrong version, hostile count: refused with a message.
+        std::vector<uint8_t> cut(file.begin(), file.end() - 7);
+        AIVERSE_TEST_CHECK(!importSplats("scan.aspl", cut).ok);
+        std::vector<uint8_t> bad = file;
+        bad[4] = 9;
+        const auto badVersion = importSplats("scan.aspl", bad);
+        AIVERSE_TEST_CHECK(!badVersion.ok && !badVersion.error.empty());
+        bad = file;
+        bad[8] = 0xff; bad[9] = 0xff; bad[10] = 0xff; bad[11] = 0x7f;
+        AIVERSE_TEST_CHECK(!importSplats("scan.aspl", bad).ok);
+    }
+    // SH truncation keeps the chunk table (order unchanged).
+    std::vector<uint8_t> file;
+    AIVERSE_TEST_CHECK(writeSplatAspl(c, file));
+    SplatImportOptions o;
+    o.maxShDegree = 1;
+    const auto r = importSplats("scan.aspl", file, o);
+    AIVERSE_TEST_CHECK(r.ok && r.cloud.shDegree == 1 && r.chunks.size() == order.chunks.size());
+}
+
 int main() {
+    testAspl();
     testPly();
     testDotSplat();
     testSpz();

@@ -1,0 +1,50 @@
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+splat parity n=1 view=0 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=0 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=0 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=1 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=2 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=2 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=2 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=3 lod=-1.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=3 lod=0.0 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=1 view=3 lod=0.2 (plain visible 0): visible cpu=0 gpu=0 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0 lod=-1.0 (plain visible 48): visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0 lod=0.0 (plain visible 48): visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=0 lod=0.2 (plain visible 48): visible cpu=48 gpu=48 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1 lod=-1.0 (plain visible 232): visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1 lod=0.0 (plain visible 232): visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=1 lod=0.2 (plain visible 232): visible cpu=232 gpu=232 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=2 lod=-1.0 (plain visible 33): visible cpu=33 gpu=33 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=2 lod=0.0 (plain visible 33): visible cpu=33 gpu=33 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=2 lod=0.2 (plain visible 33): visible cpu=33 gpu=33 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=3 lod=-1.0 (plain visible 237): visible cpu=237 gpu=237 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=3 lod=0.0 (plain visible 237): visible cpu=237 gpu=237 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=257 view=3 lod=0.2 (plain visible 237): visible cpu=237 gpu=237 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel [render] slow frame: 1495.7 ms CPU in render/resolve: main.opaqueMeshes 1450.7 | main.gbufferModels 29.0 | main.overlays 7.5 | post 7.9
+centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0 lod=-1.0 (plain visible 14102): visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0 lod=0.0 (plain visible 14102): visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=0 lod=0.2 (plain visible 14102): visible cpu=14102 gpu=14102 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1 lod=-1.0 (plain visible 62768): visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1 lod=0.0 (plain visible 62768): visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=1 lod=0.2 (plain visible 62768): visible cpu=62768 gpu=62768 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=2 lod=-1.0 (plain visible 5941): visible cpu=5941 gpu=5941 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=2 lod=0.0 (plain visible 5941): visible cpu=5941 gpu=5941 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=2 lod=0.2 (plain visible 5941): visible cpu=5941 gpu=5941 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=3 lod=-1.0 (plain visible 63825): visible cpu=63825 gpu=63825 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=3 lod=0.0 (plain visible 63825): visible cpu=63825 gpu=63825 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat parity n=70001 view=3 lod=0.2 (plain visible 63825): visible cpu=20742 gpu=20742 mismatch=0 keys+-1=0 colour+-1=0 radius+1=0 max rel centre=0.00e+00 conic=0.00e+00 depth=0.00e+00
+splat LOD near, bias 1.00: draws 31545 of 31545 splats, PSNR vs all splats 99.00 dB
+splat LOD far, bias 1.00: draws 11781 of 32000 splats, PSNR vs all splats 37.99 dB
+splat render gpu (GPU path): covered=80237 px, PSNR=46.72 dB, max diff=11, >8: 11 px, >32: 0 px
+splat render cpu (CPU path): covered=80237 px, PSNR=46.72 dB, max diff=11, >8: 11 px, >32: 0 px
+splat render gpu-occluded (GPU path): covered=69190 px, PSNR=47.40 dB, max diff=11, >8: 10 px, >32: 0 px
+splat render aspl (GPU path, 731539 bytes): PSNR vs original 46.65 dB, >32: 0 px
+splat render PASS
+splat GPU projection + sort parity PASS
+splat scene LDR: box px (240,174) rgb 242 72 57; sphere-top px (240,89) rgb 147 225 178
+splat scene HDR: box px (240,174) rgb 243 80 63; sphere-top px (240,89) rgb 147 226 176
+splat scene frame PASS

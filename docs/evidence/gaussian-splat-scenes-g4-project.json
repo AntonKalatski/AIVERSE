@@ -1,0 +1,9 @@
+{
+  "sha": "874aebc7de1f01b3ed565cc6f985925fd02631ad",
+  "argv": [
+    "build/aiverse_splat_project_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g4-project.log.txt",
+  "sha256": "589af631092fbffa1f1c20ffd8bdb581e7b080860a61aff2f6801f7a5a1efdb7"
+}

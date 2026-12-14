@@ -1,0 +1,51 @@
+{
+  "id": "2026-12-14-splat-scenes-from-scans",
+  "date": "2026-12-14",
+  "system": "render",
+  "title": "Сцены из сканов: Gaussian-сплаты на карте рядом с моделями",
+  "summary": "Скан реального места (.ply, .splat, .spz или .aspl) ставится на карту как обычный объект, и игра рисует его вместе с моделями и светом. Сплаты сортируются и рисуются на GPU, есть запасной путь на CPU. В Studio появилось окно Scans.",
+  "body": [
+    "Сплаты импортируются из распространённых форматов (3DGS .ply, .splat, SPZ) и конвертируются в собственный формат .aspl: он в 5–10 раз меньше PLY, хранит порядок отрисовки по чанкам и загружается без сортировки. Проекция, сортировка по глубине и сборка порядка отрисовки идут на GPU (Vulkan, GLES, Metal из одного шейдера) и сверяются с эталоном на CPU. Чанки по 256 сплатов отсекаются по пирамиде видимости, а дальние чанки рисуют только самые важные сплаты (LOD).",
+    "Объект на карте получает скан компонентом SplatScene: путь к файлу, смещение, поворот, масштаб и уровень детализации. Клиент игры загружает скан в фоне и рисует его между моделями и постобработкой. Модели закрывают скан, скан закрывает модели за собой, а плотные места скана пишут глубину, так что туман и другие эффекты после него тоже видят его как поверхность.",
+    "Для коллизий, навигации и расстановки предметов у скана есть прокси-поверхность: сетка высот и блочный меш, без одиночных «летающих» сплатов. Для моделей внутри скана есть световая проба из его цветов в формате запечённых проб. И прокси, и проба считаются на GPU с проверкой против CPU.",
+    "В Studio окно Scans (рабочее пространство Look) показывает сканы игры, их состав, вращаемое превью, конвертирует в .aspl и ставит скан на карту. Агенту то же доступно через MCP: splat_list, splat_info, splat_convert, splat_preview, splat_proxy, splat_light, splat_place. Демо demos/splat-scene: синтетический сад на 40 000 сплатов с солдатом внутри."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64, программные GPU (lavapipe, llvmpipe): проекция и сортировка совпадают с CPU-эталоном в четырёх видах, картинка совпадает с эталоном на 46,7 dB, глубина из альфы, прокси и световая проба совпадают с CPU точно на Vulkan и GLES; настоящий клиент игры на Vulkan рисует демо; тесты импорта, формата .aspl, компонента и карты, MCP-операций; tsc и тесты дока веб-Studio.",
+  "limits": "Metal, Windows, Android, iOS и веб ещё не проверены на сплатах. Окно Scans не снято в запущенной Studio. Пока нет теней от моделей на скане, подключения световой пробы к освещению рендера и прокси к физике и навигации, импорта glTF KHR_gaussian_splatting, инструментов обрезки и выравнивания, потоковой подгрузки чанков.",
+  "branch": "claude/project-thread-gn64qd",
+  "media": [
+    {
+      "src": "docs/evidence/gaussian-splat-scenes-g5-client.png",
+      "caption": "Демо demos/splat-scene в клиенте игры: сад из сплатов и обычная модель солдата в нём",
+      "captionEn": "The demos/splat-scene demo in the game client: a garden of splats with an ordinary soldier model in it"
+    },
+    {
+      "src": "docs/evidence/gaussian-splat-scenes-g3-scene-hdr.png",
+      "caption": "Скан в Renderer3D с постобработкой: непрозрачная модель впереди закрывает его",
+      "captionEn": "A scan in Renderer3D with post-processing: an opaque model in front hides it"
+    },
+    {
+      "src": "docs/evidence/gaussian-splat-scenes-g6-depth-alpha.png",
+      "caption": "Глубина из альфы: синяя плоскость, нарисованная после скана, видна только там, где скан прозрачен",
+      "captionEn": "Depth from alpha: a blue plane drawn after the scan shows only where the scan is transparent"
+    }
+  ],
+  "links": [
+    {
+      "title": "Сцены из сканов",
+      "href": "docs/splats.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "Scenes from scans: Gaussian splats on the map next to models",
+  "summaryEn": "A scan of a real place (.ply, .splat, .spz or .aspl) goes on the map as an ordinary object, and the game draws it with models and lights. Splats are sorted and drawn on the GPU, with a CPU fallback. Studio has a new Scans window.",
+  "bodyEn": [
+    "Splats import from the common formats (3DGS .ply, .splat, SPZ) and convert to the engine's own .aspl: 5-10 times smaller than PLY, stored in chunked draw order and loaded without a sort. Projection, depth sorting and draw-order gathering run on the GPU (Vulkan, GLES, Metal from one shader) and are checked against a CPU reference. Chunks of 256 splats are culled against the view frustum, and far chunks draw only their most important splats (LOD).",
+    "An object on the map gets a scan through the SplatScene component: file path, offset, rotation, scale and level of detail. The game client loads the scan in the background and draws it between models and post-processing. Models hide the scan, the scan hides models behind it, and dense parts of the scan write depth, so fog and other effects after it see it as a surface too.",
+    "For collision, navigation and placing things the scan has a proxy surface: a height grid and a blocky mesh without stray floating splats. Models inside the scan get a light probe from its colours, in the baked light probe format. Both the proxy and the probe run on the GPU, checked against the CPU.",
+    "In Studio the Scans window (Look workspace) lists the game's scans and their contents, shows a preview you can orbit, converts to .aspl and places a scan on the map. Agents get the same through MCP: splat_list, splat_info, splat_convert, splat_preview, splat_proxy, splat_light, splat_place. Demo demos/splat-scene: a synthetic 40,000-splat garden with a soldier in it."
+  ],
+  "verifiedEn": "Linux x64, software GPUs (lavapipe, llvmpipe): projection and sorting match the CPU reference in four views, the picture matches the reference at 46.7 dB, depth from alpha, the proxy and the light probe match the CPU exactly on Vulkan and GLES; the real game client on Vulkan draws the demo; tests for import, the .aspl format, the component and the map, the MCP operations; tsc and dock tests of the web Studio.",
+  "limitsEn": "Metal, Windows, Android, iOS and web are not checked with splats yet. The Scans window was not captured in a running Studio. Not yet: model shadows on the scan, the light probe feeding the renderer's lighting, the proxy feeding physics and navigation, glTF KHR_gaussian_splatting import, crop and align tools, chunk streaming."
+}

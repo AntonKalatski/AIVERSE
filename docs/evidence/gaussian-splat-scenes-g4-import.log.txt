@@ -1,0 +1,3 @@
+splat aspl zstd: 1000 splats, PLY 237512 bytes -> 27860 bytes
+splat aspl stored: 1000 splats, PLY 237512 bytes -> 65256 bytes
+splat_import: ok

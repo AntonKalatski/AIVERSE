@@ -3,6 +3,7 @@
 #include "engine/ui/UiScreenReader.h"
 #include "engine/platform/SystemSpeech.h"
 #include "engine/video/VideoSystem.h"   // Indirect<VideoSystem> member
+#include "ClientSplats.h"   // Indirect<ClientSplats> member
 #include "engine/ui/RaceHud.h"
 #include "engine/platform/WindowSettings.h"
 #include "engine/platform/Haptics.h"
@@ -707,6 +708,7 @@ void GameClient::shutdown() {
     stopLan();
     clip_.shutdown();   // a running clip is saved before the mixer stops
     videoShutdown();
+    splats_->shutdown();
     fx_->shutdown();
     sound_.detach();
     audio_.shutdown();
@@ -1938,6 +1940,7 @@ void GameClient::frame(gfx::Device& dev, double dt) {
                    screen_ == Screen::Playing || screen_ == Screen::Over ? float(dt) : 0.0f);
         }
         fx_->drawModels(*r3d_);
+        if (sim_) splats_->update(sim_->world(), scene_->objects, *r3d_, dev_);   // splat scans (docs/splats.md)
         fx_->drawChainBeams(*r3d_, shakenCam);
         fx_->addLights(r3d_->lights);   // particle lights ("light" module)
         if (auto* enc = mod().encounters(); enc && enc->active()) {   // telegraph decals + status rings (EncounterDecals.h)
