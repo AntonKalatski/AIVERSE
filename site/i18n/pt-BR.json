@@ -1,4 +1,12 @@
 {
+  "group_featured": "Sistemas em destaque",
+  "group_world": "Mundo e física",
+  "group_simulation": "Mecânicas e IA",
+  "group_graphics": "Gráficos e animação",
+  "group_interaction": "Controles, interface e som",
+  "group_network": "Rede e serviços",
+  "group_studio": "Criação e depuração",
+  "group_delivery": "Compilação e distribuição",
   "brandTitle": "Manual da marca",
   "brandLead": "Baixe o logotipo, o símbolo e os ícones do AIVERSE. O guia inclui exemplos de logotipos de plugins. O ZIP contém seis modelos SVG editáveis.",
   "brandDownload": "Baixar manual",

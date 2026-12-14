@@ -1,4 +1,12 @@
 {
+  "group_featured": "Im Fokus",
+  "group_world": "Welt und Physik",
+  "group_simulation": "Spiellogik und KI",
+  "group_graphics": "Grafik und Animation",
+  "group_interaction": "Eingabe, UI und Ton",
+  "group_network": "Netzwerk und Dienste",
+  "group_studio": "Gestaltung und Debugging",
+  "group_delivery": "Build und Auslieferung",
   "brandTitle": "Markenhandbuch",
   "brandLead": "Hier finden Sie die AIVERSE-Wortmarke, das Signet und die Icons sowie Hinweise zu Abständen, Farben und Schrift. Das Handbuch zeigt Plugin-Logos. Die ZIP-Datei enthält sechs bearbeitbare SVG-Vorlagen.",
   "brandDownload": "Handbuch laden",

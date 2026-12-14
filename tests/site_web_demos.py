@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools/site'))
 from web_demos import check_portable, portable_loader, copy_web_demos, unversioned_index, versioned_index
-from render import Ctx, SITE_LANGS, esc, roadmap_lines, sorted_roadmap
+from render import catalog_nav, catalog_systems, core_html, system_entries, Ctx, SITE_LANGS, esc, roadmap_lines, sorted_roadmap
 
 
 class WebDemoPublication(unittest.TestCase):
@@ -82,6 +82,41 @@ class WebDemoPublication(unittest.TestCase):
         self.assertIn('Module.setStatus("Error: "+(m||', text)
         self.assertEqual(versioned_index(page, files), versioned_index(page, files))
         self.assertEqual(unversioned_index(versioned_index(page, files)), page)
+
+
+class SystemDirectory(unittest.TestCase):
+    def test_catalog_links_and_counts(self):
+        root = Path(__file__).resolve().parents[1]
+        systems = json.loads((root / 'docs/devlog/systems.json').read_text(encoding='utf-8'))['systems']
+        demos = json.loads((root / 'site/manifest.json').read_text(encoding='utf-8'))['webDemos']
+        core = [s for s in systems if s.get('core')]
+        for system in core:
+            if system.get('webDemo'):
+                self.assertIn(system['webDemo'], demos)
+            for part in system['includes']:
+                self.assertTrue(part.get('name') and part.get('nameEn'), system['id'])
+        for lang in SITE_LANGS:
+            strings = json.loads((root / 'site/i18n' / (lang + '.json')).read_text(encoding='utf-8'))
+            ctx = Ctx(lang, strings, SITE_LANGS)
+            nav = catalog_nav(systems, ctx)
+            grid = core_html(systems, ctx)
+            self.assertCountEqual(re.findall(r'id="sys-([^"]+)"', grid), [s['id'] for s in core])
+            self.assertCountEqual(re.findall(r'href="#group-([^"]+)"', nav), re.findall(r'id="group-([^"]+)"', grid))
+            self.assertEqual(sum(map(int, re.findall(r'<span>([0-9]+)</span>', nav))),
+                             sum(bool(s.get('flagship') or s.get('core')) for s in systems))
+
+    def test_roadmap_has_one_public_row_per_item(self):
+        item = {'displaySystem': 'child', 'title': 'A'}
+        systems = [{'id': 'parent', 'roadmap': [item]}, {'id': 'child'}]
+        parent, child = catalog_systems(systems)
+        self.assertEqual(parent['roadmap'], [])
+        self.assertEqual(child['roadmap'], [item])
+        self.assertEqual(systems[0]['roadmap'], [item])
+
+    def test_related_posts_keep_order_and_original_topic(self):
+        posts = [{'id': 'new', 'system': 'child'}, {'id': 'old', 'system': 'parent'}]
+        self.assertEqual(system_entries({'id': 'child', 'relatedEntries': ['old', 'new']}, posts), posts)
+        self.assertEqual(system_entries({'id': 'parent'}, posts), posts[1:])
 
 
 class RoadmapSummary(unittest.TestCase):

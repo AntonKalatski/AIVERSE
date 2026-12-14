@@ -1,4 +1,12 @@
 {
+  "group_featured": "주요 시스템",
+  "group_world": "월드 및 물리",
+  "group_simulation": "게임 로직 및 AI",
+  "group_graphics": "렌더링 및 애니메이션",
+  "group_interaction": "입력, UI 및 사운드",
+  "group_network": "네트워크 및 서비스",
+  "group_studio": "제작 및 디버깅",
+  "group_delivery": "빌드 및 배포",
   "brandTitle": "브랜드 가이드",
   "brandLead": "AIVERSE 워드마크, 심벌, 아이콘을 다운로드하고 여백, 색상, 서체 사용법을 확인하세요. 가이드에는 플러그인 로고 예시가, ZIP 파일에는 편집 가능한 SVG 템플릿 6개가 포함되어 있습니다.",
   "brandDownload": "가이드 다운로드",

@@ -200,20 +200,53 @@ def systems_html(systems, ctx):
     return '\n'.join(cards)
 
 
+# In display order. Labels are shared by the jump links and the group headings.
+CORE_GROUPS = ('world', 'simulation', 'graphics', 'interaction', 'network', 'studio', 'delivery')
+
+
+def catalog_systems(systems):
+    """Project roadmap items onto public pages without changing their feature-policy owner."""
+    pages = {s['id']: dict(s, roadmap=[]) for s in systems}
+    for owner in systems:
+        for item in owner.get('roadmap', []):
+            target = item.get('displaySystem', owner['id'])
+            pages[target]['roadmap'].append(item)
+    return list(pages.values())
+
+
+def catalog_nav(systems, ctx):
+    featured = sum(bool(s.get('flagship')) for s in systems)
+    links = [f'<a class="chip" href="#featured">{esc(ctx.T["group_featured"])} <span>{featured}</span></a>']
+    for group in CORE_GROUPS:
+        count = sum(s.get('group') == group for s in systems if s.get('core'))
+        if count:
+            links.append(f'<a class="chip" href="#group-{group}">{esc(ctx.T["group_" + group])} <span>{count}</span></a>')
+    return f'<nav class="chips catalog-jumps" aria-labelledby="systems-title">{"".join(links)}</nav>'
+
+
 def core_html(systems, ctx):
-    """Compact cards of the other big engine systems (no cover, no roadmap line)."""
-    cards = []
+    groups = {key: [] for key in CORE_GROUPS}
     core = sorted((s for s in systems if s.get('core')), key=lambda s: not s.get('cover'))
     for s in core:
+        cards = groups[s['group']]
         sid = esc(s['id'])
         c = s.get('cover')
         thumb = (f'<span class="core-thumb"><img src="{esc(ctx.media(c["src"]))}" alt="{esc(ctx.loc(c, "caption"))}" loading="lazy"></span>'
                  if c else '')
         tags = ''.join(f'<span>{esc(ctx.loc(it, "name"))}</span>' for it in s['includes'][:4])
-        cards.append(f'<a class="core-card{" has-thumb" if c else ""}" href="system-{sid}.html" id="sys-{sid}">{thumb}<h3>{esc(ctx.loc(s, "name"))}</h3>'
+        cards.append(f'<a class="core-card{" has-thumb" if c else ""}" href="system-{sid}.html" id="sys-{sid}">{thumb}<h4>{esc(ctx.loc(s, "name"))}</h4>'
                      f'<p class="core-tag">{esc(ctx.loc(s, "tagline"))}</p><p>{esc(ctx.loc(s, "essence"))}</p>'
                      f'<div class="core-inc">{tags}</div><span class="sys-link">{ctx.T["coreMore"]}</span></a>')
-    return '\n'.join(cards)
+    return '\n'.join(
+        f'<section class="system-group" id="group-{group}"><h3>{esc(ctx.T["group_" + group])}</h3>'
+        f'<div class="core-grid">{"".join(cards)}</div></section>'
+        for group, cards in groups.items() if cards)
+
+
+def system_entries(system, entries):
+    # Keep the original topic, public permalink and chronological order.
+    related = set(system.get('relatedEntries', []))
+    return [e for e in entries if e['system'] == system['id'] or e['id'] in related]
 
 
 # ---------------------------------------------------------------- system pages and roadmap
@@ -301,13 +334,13 @@ LIGHTBOX = ('<div class="lightbox" id="lightbox" role="dialog" aria-modal="true"
 def devblog_page(s, mine, ctx, flagship):
     """All stages of one system, newest first, fully expanded: the system's own development diary."""
     sid = esc(s['id'])
-    name = esc(s['name'])
+    name = esc(ctx.loc(s, "name"))
     sys_href = f'system-{sid}.html' if flagship else f'devlog.html#system={sid}'
     first = ctx.fmt_date(mine[-1]['date']) if mine else ''
     last = ctx.fmt_date(mine[0]['date']) if mine else ''
     return (f'<section class="dl-hero"><div><p class="crumbs"><a href="./#systems">{ctx.T["crumbSystems"]}</a> / '
             f'<a href="{sys_href}">{name}</a> / {ctx.T["blogNav"]}</p>'
-            f'<h1>{ctx.T["blogTitle"]}: {name}</h1><p>{esc(ctx.T["blogLead"].format(s=s["name"]))}</p></div>'
+            f'<h1>{ctx.T["blogTitle"]}: {name}</h1><p>{esc(ctx.T["blogLead"].format(s=ctx.loc(s, "name")))}</p></div>'
             f'<div class="dl-stats"><div><strong>{len(mine)}</strong><span>{ctx.T["blogStages"]}</span></div>'
             f'<div><strong class="blog-stat-date">{last}</strong><span>{ctx.T["blogLast"]}</span></div></div></section>'
             f'{blog_posts(mine, ctx)}'
@@ -350,7 +383,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});}
 
 def system_page(s, flagships, entries, ctx, repo_blob, doc_pages):
     sid = esc(s['id'])
-    mine = [e for e in entries if e['system'] == s['id']]
+    mine = system_entries(s, entries)
     buttons = []
     art = s.get('article')
     if art and art in doc_pages:
@@ -366,7 +399,8 @@ def system_page(s, flagships, entries, ctx, repo_blob, doc_pages):
         buttons.append(f'<a class="btn btn-line" href="{f"devblog-{sid}.html" if mine else f"devlog.html#system={sid}"}">{ctx.T["blogTitle"]} ({len(mine)})</a>')
     badge = '' if core else version_badge(s, ctx)
     since = f'<p class="sp-since mono">{ctx.T["since"]} {ctx.fmt_date(s["started"])}</p>' if s.get('started') else ''
-    hero = (f'<section class="sp-hero"><p class="crumbs"><a href="./#{"core" if core else "systems"}">{ctx.T["crumbSystems"]}</a> / {esc(ctx.loc(s, "name"))}</p>'
+    anchor = 'group-' + s['group'] if core else 'systems'
+    hero = (f'<section class="sp-hero"><p class="crumbs"><a href="./#{anchor}">{ctx.T["crumbSystems"]}</a> / {esc(ctx.loc(s, "name"))}</p>'
             f'<div class="sp-title"><h1>{esc(ctx.loc(s, "name"))}</h1>{badge}</div><p class="sp-tag">{esc(ctx.loc(s, "tagline"))}</p>'
             f'<p class="sp-lead">{esc(ctx.loc(s, "essence"))}</p>{since}'
             f'<div class="actions">{"".join(buttons)}</div></section>')
@@ -392,7 +426,7 @@ def system_page(s, flagships, entries, ctx, repo_blob, doc_pages):
     blog_link = (f'<a href="devblog-{sid}.html">{esc(ctx.T["blogAll"].format(n=len(mine)))}</a>' if mine else '')
     log = (f'<div class="sp-entries">{"".join(shots)}</div>' if shots else f'<p class="empty">{ctx.T["noEntries"]}</p>')
     others = ''.join(f'<a class="chip{" chip-ink" if o["id"] == s["id"] else ""}" href="system-{esc(o["id"])}.html">{esc(ctx.loc(o, "name"))}</a>'
-                     for o in flagships if bool(o.get('core')) == core)
+                     for o in flagships if o.get('group') == s.get('group'))
     return (hero + cover +
             f'<section class="sp-sec" id="inc"><h2 class="h2">{ctx.T["secIncludes"]}</h2><div class="grid sp-inc">{inc}</div></section>'
             f'<section class="sp-sec"><h2 class="h2">{ctx.T["secEnables"]}</h2><ul class="sp-ena">{ena}</ul></section>'
@@ -708,7 +742,7 @@ def releases_page(data, entries, systems, ctx, repo):
     latest = rels[0] if rels else None
     since = latest['date'] if latest else '0000-00-00'
     names = {s['id']: ctx.loc(s, 'name') for s in systems}
-    pages = {s['id'] for s in systems if s.get('flagship')}
+    pages = {s['id'] for s in systems if s.get('flagship') or s.get('core')}
 
     def sys_tag(sid):
         label = esc(names.get(sid, sid))

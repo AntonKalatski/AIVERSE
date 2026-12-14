@@ -1,4 +1,12 @@
 {
+  "group_featured": "Featured systems",
+  "group_world": "World & physics",
+  "group_simulation": "Gameplay & AI",
+  "group_graphics": "Rendering & animation",
+  "group_interaction": "Input, UI & sound",
+  "group_network": "Networking & services",
+  "group_studio": "Creation & debugging",
+  "group_delivery": "Build & delivery",
   "brandTitle": "Brand guidelines",
   "brandLead": "Download the AIVERSE wordmark, symbol and icons, with guidance on spacing, colour and type. The guide includes plugin logos. The ZIP contains six editable SVG templates.",
   "brandDownload": "Download guide",

@@ -1,0 +1,11 @@
+{
+  "sha": "c79079836be262836295c9736ab77298a7605377",
+  "argv": [
+    "sh",
+    "-c",
+    "python3 tools/site/build.py check --site \"$OUT/site\" && python3 tests/site_web_demos.py && node tests/site_live_parity.mjs \"$OUT/site\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-directory-splat-1214.log.txt",
+  "sha256": "e6cb44932691fe3c79e7ee9b4e2926dc9aa5aee72e172ff0bc5963fcc121ddcf"
+}

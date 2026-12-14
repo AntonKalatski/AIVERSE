@@ -4,7 +4,13 @@ The site (`site/`, published to GitHub Pages from the `gh-pages` branch) include
 
 - **devlog page** — `devlog.html`, one card per entry in `docs/devlog/entries/*.json`, filterable by system;
 - **"Кадр движка" on the main page** — `frames[0]` in `docs/devlog/showcase.json`;
-- **"Системы движка" on the main page** — flagship systems with cover frames in `docs/devlog/systems.json`.
+- **"Системы движка" on the main page** — flagships and core systems in `docs/devlog/systems.json`.
+  Each core system sets `group` to world, simulation, graphics, interaction, network, studio or delivery.
+  The home page counts systems with pages and builds topic links from those groups. Optional
+  `relatedEntries` lists existing post IDs for a system page and its diary. This keeps the original
+  post URL, topic, release and gallery entry intact. New posts use the system ID directly.
+  Set an older roadmap item's `displaySystem` to its new system ID to show it there on the website
+  without changing its feature policy owner. An item appears once in roadmap and release counts.
 
 Entries about topics that are not flagship systems (Studio, builds, networking, meta, gameplay,
 render, world, ECS, agent tools) appear in the same development log, `devlog.html`, filterable by system. Their

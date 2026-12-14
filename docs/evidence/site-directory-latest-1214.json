@@ -1,0 +1,11 @@
+{
+  "sha": "e1bd543735edf56a1068c6b6fbbec43a9324e3a6",
+  "argv": [
+    "sh",
+    "-c",
+    "python3 tools/site/build.py check --site \"$OUT/site\" && python3 tests/site_web_demos.py && node tests/site_live_parity.mjs \"$OUT/site\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-directory-latest-1214.log.txt",
+  "sha256": "6d8488cbf0446fda71e6c2dfd441dac7773d5894c76365231584e47bdc0c9ce9"
+}

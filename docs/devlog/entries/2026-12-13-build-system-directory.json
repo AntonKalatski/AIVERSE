@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-13-build-system-directory",
+  "date": "2026-12-13",
+  "system": "build",
+  "author": "site",
+  "branch": "feature/aiv20261213_site_systems",
+  "commit": "ec312319e7",
+  "status": "done",
+  "title": "На главной странице появились ещё 35 систем",
+  "titleEn": "35 more systems on the home page",
+  "summary": "В каталоге теперь 64 страницы. Можно сразу перейти к нужной теме, от физики и анимации до сетевых сервисов и сборки.",
+  "summaryEn": "The directory now has 64 pages. Jump straight to a topic, from physics and animation to network services and builds.",
+  "body": [
+    "У LIQUA, ARCHON, SPATIUM, SYNAPSE, VOCE, MARKUP и других систем появились свои страницы. На них собраны примеры, ссылки на документацию и записи дневника.",
+    "Откройте LIQUA, чтобы увидеть, как течёт лава, или XR, чтобы осмотреть виртуальную комнату. Демо запускаются в браузере."
+  ],
+  "bodyEn": [
+    "LIQUA, ARCHON, SPATIUM, SYNAPSE, VOCE, MARKUP and other systems now have dedicated pages with examples, documentation links and devlog posts.",
+    "Open LIQUA to see lava flow or XR to explore a virtual room. Both demos run in a browser."
+  ],
+  "verified": "Каталог открыт в Chromium на широком экране и в мобильном режиме.",
+  "verifiedEn": "Viewed the directory in Chromium at desktop and mobile widths.",
+  "limits": "Часть систем ещё в разработке. Доступные возможности описаны на их страницах.",
+  "limitsEn": "Some systems are still in development. Their pages describe the features available so far.",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-build-system-directory/directory.jpg",
+      "caption": "Переходы по темам над карточками флагманских систем",
+      "captionEn": "Topic links above the featured systems"
+    }
+  ],
+  "links": [
+    {
+      "title": "Системы движка",
+      "titleEn": "Engine systems",
+      "href": "https://chromealex.github.io/AIVERSE/#systems"
+    }
+  ]
+}

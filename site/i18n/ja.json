@@ -1,4 +1,12 @@
 {
+  "group_featured": "注目のシステム",
+  "group_world": "ワールドと物理",
+  "group_simulation": "ゲームロジックと AI",
+  "group_graphics": "描画とアニメーション",
+  "group_interaction": "入力・UI・サウンド",
+  "group_network": "ネットワークとサービス",
+  "group_studio": "制作とデバッグ",
+  "group_delivery": "ビルドと配布",
   "brandTitle": "ブランドガイド",
   "brandLead": "AIVERSE のロゴタイプ、シンボル、アイコンをダウンロードできます。ガイドにはプラグインのロゴ例を、ZIP には編集可能な SVG テンプレートを6点収録しています。",
   "brandDownload": "ガイドをダウンロード",

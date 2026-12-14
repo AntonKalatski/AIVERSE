@@ -1,0 +1,10 @@
+{
+  "sha": "41430400c0c24f6a313c98917bf437e38664f272",
+  "argv": [
+    "python3",
+    "tests/site_web_demos.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-directory-1213.log.txt",
+  "sha256": "05408cb8567c60add6c4bd9211596dfa2f1599c4df9128980ff71a1b1571b592"
+}
