@@ -39,7 +39,13 @@ no mouse / keyboard input).
 starts on a Mac or a Windows PC (tests, smoke runs, screenshots, MARKUP, play tests) runs with `AIVERSE_NO_FOCUS=1` or
 `AIVERSE_BACKGROUND=1`. CTest registrations (the end of `CMakeLists.txt`), `run-tests.sh`, `tools/renderbench/run.py`
 and the Studio that `aiversemcp` starts set it by default; Studio `--no-focus` / `--background` set it for Studio and
-every game it runs. On macOS start bundles with `open -g`, never plain `open -a`. A new launcher sets it as well. Code:
+every game it runs. Games and Studio started from an agent or CI shell (`CLAUDECODE`, `CODEX_SANDBOX`, `CI`,
+`GITHUB_ACTIONS` or `AIVERSE_AGENT` set) default to no focus even without the variable; `AIVERSE_NO_FOCUS=0` restores
+focus. macOS `open` starts apps with a fresh environment, so neither the variable nor that detection reaches the app:
+start the executable inside the bundle (`<App>.app/Contents/MacOS/<App>`), or use
+`open -g --env AIVERSE_NO_FOCUS=1 <App>.app --args --no-focus`; never plain `open` / `open -a`. Web builds: test in
+headless Playwright (`tools/web/smoke.mjs`), and when a real Safari is needed use `open -g -a Safari <url>`, never
+`open -a Safari` (it activates Safari). A new launcher sets the variable as well. Code:
 `engine/platform/WindowPresence.h`; docs: [game format](../../game-format.md#gamejson).
 
 A change is done when: it builds without warnings on gcc/clang (`-Wall -Wextra`), tests pass, the

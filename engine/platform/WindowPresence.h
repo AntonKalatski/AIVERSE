@@ -8,7 +8,8 @@
 //                         every screen and hides the Dock icon (Windows / Linux: the same as AIVERSE_NO_FOCUS
 //                         plus a window that never activates).
 //
-// Unset, empty or "0": the normal foreground window. Studio also accepts --no-focus / --background, which set the
+// Unset or empty: the normal foreground window, except for runs started by a coding agent or CI (agentRunFromEnv),
+// which default to AIVERSE_NO_FOCUS; "0" always asks for the normal foreground window. Studio also accepts --no-focus / --background, which set the
 // variables for itself and every game it starts. Pure header: platform layers (PlatformMac.mm, PlatformWin32.cpp,
 // PlatformLinux.cpp), Studio shells and launchers share the parsing; no OS calls here.
 #include <cstdint>
@@ -28,15 +29,32 @@ inline constexpr const char* kBackgroundEnv = "AIVERSE_BACKGROUND";
 
 inline bool windowFlagOn(const char* value) { return value && *value && std::strcmp(value, "0") != 0; }
 
-// Background wins over NoFocus.
-inline WindowPresence windowPresenceFrom(const char* background, const char* noFocus) {
+// Background wins over NoFocus. agentRun: the process was started by a coding agent or CI (see agentRunFromEnv);
+// such runs default to NoFocus unless AIVERSE_NO_FOCUS is set explicitly ("0" asks for the normal foreground window).
+inline WindowPresence windowPresenceFrom(const char* background, const char* noFocus, bool agentRun = false) {
     if (windowFlagOn(background)) return WindowPresence::Background;
     if (windowFlagOn(noFocus)) return WindowPresence::NoFocus;
-    return WindowPresence::Foreground;
+    if (noFocus && *noFocus) return WindowPresence::Foreground;   // explicit "0"
+    return agentRun ? WindowPresence::NoFocus : WindowPresence::Foreground;
 }
 
+// Variables that agent shells and CI set for every command they run: Claude Code (CLAUDECODE), Codex (CODEX_SANDBOX),
+// CI services (CI, GITHUB_ACTIONS) and AIVERSE_AGENT for other tools. A game or Studio started from such a shell
+// opens without focus even when the agent forgot AIVERSE_NO_FOCUS. Not inherited through `open` (Launch Services
+// starts apps with a fresh environment): agents start the executable inside the bundle, or `open -g --env ...`.
+inline constexpr const char* kAgentRunEnv[] = {"CLAUDECODE", "CODEX_SANDBOX", "CI", "GITHUB_ACTIONS", "AIVERSE_AGENT"};
+
+template <class Getenv>
+bool agentRunFrom(Getenv&& get) {
+    for (const char* name : kAgentRunEnv)
+        if (windowFlagOn(get(name)) && std::strcmp(get(name), "false") != 0) return true;
+    return false;
+}
+
+inline bool agentRunFromEnv() { return agentRunFrom([](const char* n) { return std::getenv(n); }); }
+
 inline WindowPresence windowPresenceFromEnv() {
-    return windowPresenceFrom(std::getenv(kBackgroundEnv), std::getenv(kNoFocusEnv));
+    return windowPresenceFrom(std::getenv(kBackgroundEnv), std::getenv(kNoFocusEnv), agentRunFromEnv());
 }
 
 // True when the app may activate itself, become key or take a Space / the whole monitor.

@@ -1411,6 +1411,22 @@ TEST(window_presence_no_focus_and_background) {
     CHECK(std::string(platform::windowPresenceEnvName(WindowPresence::NoFocus)) == "AIVERSE_NO_FOCUS");
     CHECK(std::string(platform::windowPresenceEnvName(WindowPresence::Background)) == "AIVERSE_BACKGROUND");
     CHECK(platform::windowPresenceEnvName(WindowPresence::Foreground) == nullptr);
+    // agent / CI shells default to no focus; an explicit "0" still asks for the foreground window
+    CHECK(platform::windowPresenceFrom(nullptr, nullptr, true) == WindowPresence::NoFocus);
+    CHECK(platform::windowPresenceFrom(nullptr, "0", true) == WindowPresence::Foreground);
+    CHECK(platform::windowPresenceFrom("1", "0", true) == WindowPresence::Background);
+    CHECK(platform::windowPresenceFrom(nullptr, "", false) == WindowPresence::Foreground);
+    auto envOf = [](std::initializer_list<std::pair<const char*, const char*>> vars) {
+        return [vars](const char* name) -> const char* {
+            for (const auto& [k, v] : vars) if (std::string(k) == name) return v;
+            return nullptr;
+        };
+    };
+    CHECK(platform::agentRunFrom(envOf({{"CLAUDECODE", "1"}})));
+    CHECK(platform::agentRunFrom(envOf({{"CI", "true"}})));
+    CHECK(!platform::agentRunFrom(envOf({{"CI", "false"}})));
+    CHECK(!platform::agentRunFrom(envOf({{"CI", "0"}, {"HOME", "x"}})));
+    CHECK(!platform::agentRunFrom(envOf({})));
 }
 
 // ------------------------------------------------------------------ game wizard ("Сделать игру", docs/game-wizard.md)

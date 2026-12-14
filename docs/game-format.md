@@ -66,7 +66,9 @@ Runs with `AIVERSE_EXIT_AFTER_FRAMES` (screenshots, CI) and `--size WxH` stay wi
 computer: the window is visible, but the app never activates itself (macOS: no Dock icon, `orderFrontRegardless`;
 Windows: `SW_SHOWNOACTIVATE`; Linux: `_NET_WM_USER_TIME` 0) and window modes are not applied; a click on the window
 activates it as usual. Agent and test runs use it by default (ctest, `run-tests.sh`, Studio started by `aiversemcp`;
-Studio `--no-focus`). `AIVERSE_BACKGROUND=1` is stricter: the window never activates, not even on a click, and on macOS
+Studio `--no-focus`; any run from an agent or CI shell, detected by `CLAUDECODE`, `CODEX_SANDBOX`, `CI`, `GITHUB_ACTIONS`
+or `AIVERSE_AGENT`, unless `AIVERSE_NO_FOCUS=0`; macOS `open` does not pass the environment, start the bundle's
+executable or use `open -g --env AIVERSE_NO_FOCUS=1`). `AIVERSE_BACKGROUND=1` is stricter: the window never activates, not even on a click, and on macOS
 it is placed off every screen without a Dock icon (it still renders and captures); it gets no input.
 Code: `engine/platform/WindowSettings.h` (parser, checks), `engine/platform/WindowPresence.h` (focus modes),
 `AppConfig` window fields, `AppCallbacks::configure`.

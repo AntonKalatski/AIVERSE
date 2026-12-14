@@ -17,6 +17,10 @@
    "area": "engine/render",
    "summary": ""
   },
+  "AIVERSE_AGENT": {
+   "area": "engine/platform",
+   "summary": "marks an agent run: windows default to no focus (WindowPresence.h)"
+  },
   "AIVERSE_AGENT_LINK_DIR": {
    "area": "apps/editor",
    "summary": ""
