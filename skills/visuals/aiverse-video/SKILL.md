@@ -46,6 +46,10 @@ Guide and stage state: `docs/video.md`. Code: `engine/video/`. GPU twins: `docs/
 9. Recording never waits for the encoder: a full queue drops the picture (`ClipStatus::dropped`) and the previous one
    stays longer, so the clip keeps real time. Bind recording to InputFlow (`ClipInput.h`), never to a raw key. In
    capture runs (`AIVERSE_EXIT_AFTER_FRAMES`) clips run on game time with `threaded = false`.
+10. Clips use the platform H.264/AAC encoders where they exist (.mp4) and fall back by themselves: Motion-JPEG when
+    the video encoder refuses, PCM when the AAC encoder refuses or fails (then .mov). Read the result from
+    `ClipStatus::videoBackend` / `audioCodec` / `path`, never assume the extension. Pin `ClipConfig::video` /
+    `audio` only in byte-exact tests.
 
 ## MCP
 

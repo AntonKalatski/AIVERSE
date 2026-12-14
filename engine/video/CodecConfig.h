@@ -49,6 +49,12 @@ bool appendAnnexB(std::span<const uint8_t> sample, int nalLengthSize, std::vecto
 std::vector<uint8_t> annexBParameterSets(const ParameterSets& ps);
 std::vector<uint8_t> annexB(const std::vector<Nal>& nals);
 
+// Encoders (stage V4): an avcC from H.264 SPS/PPS (profile, compatibility and level copied from the first SPS,
+// 4-byte NAL lengths; High-profile chroma/bit-depth fields for 4:2:0 8-bit), and an Annex B access unit as the MP4
+// sample (4-byte lengths). takeParameterSets moves SPS/PPS found in `nals` into `ps` (encoders that send them in-band).
+std::vector<uint8_t> makeAvcC(const ParameterSets& ps);
+std::vector<uint8_t> lengthPrefixedFromAnnexB(std::span<const uint8_t> annexBStream, ParameterSets* takeParameterSets = nullptr);
+
 // NAL unit types (first byte of the NAL header).
 inline int h264NalType(std::span<const uint8_t> nal) { return nal.empty() ? -1 : nal[0] & 0x1f; }
 inline int hevcNalType(std::span<const uint8_t> nal) { return nal.empty() ? -1 : (nal[0] >> 1) & 0x3f; }

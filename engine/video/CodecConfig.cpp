@@ -86,6 +86,39 @@ bool parseAvcC(std::span<const uint8_t> c, ParameterSets& out, std::string* erro
     return true;
 }
 
+std::vector<uint8_t> makeAvcC(const ParameterSets& ps) {
+    if (ps.sps.empty() || ps.pps.empty() || ps.sps[0].size() < 4) return {};
+    const Nal& sps = ps.sps[0];
+    std::vector<uint8_t> o = {1, sps[1], sps[2], sps[3], 0xff, uint8_t(0xe0 | (ps.sps.size() & 0x1f))};
+    auto put = [&o](const Nal& n) { o.push_back(uint8_t(n.size() >> 8)); o.push_back(uint8_t(n.size())); o.insert(o.end(), n.begin(), n.end()); };
+    for (const Nal& n : ps.sps) put(n);
+    o.push_back(uint8_t(ps.pps.size()));
+    for (const Nal& n : ps.pps) put(n);
+    const int profile = sps[1];
+    if (profile == 100 || profile == 110 || profile == 122 || profile == 144)
+        o.insert(o.end(), {0xfd /* chroma 4:2:0 */, 0xf8 /* luma 8-bit */, 0xf8 /* chroma 8-bit */, 0});
+    return o;
+}
+
+std::vector<uint8_t> lengthPrefixedFromAnnexB(std::span<const uint8_t> stream, ParameterSets* take) {
+    std::vector<uint8_t> o;
+    for (const auto nal : splitAnnexB(stream)) {
+        if (nal.empty()) continue;
+        const int type = h264NalType(nal);
+        if (take && (type == 7 || type == 8)) {
+            Nal copy(nal.begin(), nal.end());
+            auto& list = type == 7 ? take->sps : take->pps;
+            if (std::find(list.begin(), list.end(), copy) == list.end()) list.push_back(std::move(copy));
+            continue;
+        }
+        if (type == 9) continue;   // access unit delimiters carry nothing an MP4 needs
+        const uint32_t n = uint32_t(nal.size());
+        o.insert(o.end(), {uint8_t(n >> 24), uint8_t(n >> 16), uint8_t(n >> 8), uint8_t(n)});
+        o.insert(o.end(), nal.begin(), nal.end());
+    }
+    return o;
+}
+
 bool parseHvcC(std::span<const uint8_t> c, ParameterSets& out, std::string* error) {
     out = {};
     if (c.size() < 23 || c[0] != 1) { fail(error, "hvcC: bad header"); return false; }

@@ -90,6 +90,21 @@ void testUnits() {
     CHECK(esds.size() == 5 + 3 + 5 + 13 + 5 + 2);
     CHECK(esds[0] == 0x03 && esds[4] == 3 + 5 + 13 + 5 + 2 && esds[8] == 0x04 && esds[12] == 13 + 5 + 2 && esds[13] == 0x40);
     CHECK(esds[26] == 0x05 && esds[30] == 2 && esds[31] == 0x11 && esds[32] == 0x90);
+    // Encoders (V4): x264's own avcC rebuilt from its SPS/PPS byte for byte, and Annex B access units -> MP4 samples.
+    CHECK(parseAvcC(kAvcC, ps));
+    CHECK(makeAvcC(ps) == kAvcC);
+    CHECK(makeAvcC(ParameterSets{}).empty());
+    std::vector<uint8_t> au = {0, 0, 0, 1, 0x09, 0x10};                         // access unit delimiter (dropped)
+    au.insert(au.end(), {0, 0, 0, 1}); au.insert(au.end(), ps.sps[0].begin(), ps.sps[0].end());
+    au.insert(au.end(), {0, 0, 1});    au.insert(au.end(), ps.pps[0].begin(), ps.pps[0].end());
+    au.insert(au.end(), {0, 0, 0, 1, 0x65, 0x88, 0x84, 0, 0, 1, 0x65, 0x99});    // two IDR slices
+    ParameterSets taken;
+    const auto mp4 = lengthPrefixedFromAnnexB(au, &taken);
+    CHECK((mp4 == std::vector<uint8_t>{0, 0, 0, 3, 0x65, 0x88, 0x84, 0, 0, 0, 2, 0x65, 0x99}));
+    CHECK(taken.sps.size() == 1 && taken.pps.size() == 1 && makeAvcC(taken) == kAvcC);
+    CHECK(isKeyframeSample(mp4, 4, false));
+    const auto kept = lengthPrefixedFromAnnexB(au);   // without `take` the parameter sets stay in the sample
+    CHECK(kept.size() == mp4.size() + 4 + ps.sps[0].size() + 4 + ps.pps[0].size());
 }
 
 // Plane copies of the platform backends (VideoCodecPlatform.h): strides, NV21 swap, P010 rounding, I420, YUYV.

@@ -1,7 +1,8 @@
 // REEL stage V4: clip recording (engine/video/ClipRecorder.h) and the mixer output tap (AudioEngine::outputTap).
 // Checks: clip size rules, 2x2 halving, a recorded clip read back (tracks, length, pictures, sound), picture/sound
 // sync (a white flash and a click at the same instant land together), sound before the first picture trimmed,
-// silence padding, dropped pictures when the worker is behind, threaded == unthreaded output, the audio tap.
+// silence padding, dropped pictures when the worker is behind, threaded == unthreaded output, the audio tap, and the
+// platform H.264/AAC encoders where the build has them (stage V4b; skipped with only the built-in codecs).
 //   aiverse_video_clip_test                         unit checks
 //   aiverse_video_clip_test --record <out> <seconds>   writes a synthetic clip (moving pattern, flash + click each
 //                                                      second) through ClipRecorder and prints its status as JSON
@@ -56,6 +57,14 @@ void sound(std::vector<float>& out, uint64_t firstFrame, size_t frames, uint32_t
         const float v = click ? 0.9f : float(0.05 * std::sin(2 * kPi * 220 * double(f) / rate));
         out[i * 2] = v; out[i * 2 + 1] = -v;
     }
+}
+
+// The unit checks pin the built-in codecs (byte-exact, the same on every platform); testPlatform takes the defaults.
+ClipConfig builtinConfig() {
+    ClipConfig c;
+    c.video = Codec::Mjpeg;
+    c.audio = Codec::PcmS16LE;
+    return c;
 }
 
 struct Recorded {
@@ -198,7 +207,7 @@ std::vector<uint8_t> payload(const std::string& path, TrackKind kind) {
 }
 
 void testRecord(const fs::path& dir) {
-    ClipConfig cfg;
+    ClipConfig cfg = builtinConfig();
     cfg.fps = 30;
     cfg.maxQueuedFrames = 1000;   // no drops: compare threaded and unthreaded byte for byte
     const auto a = record((dir / "threaded.mp4").string(), 2.0, 320, 180, cfg);
@@ -217,7 +226,7 @@ void testRecord(const fs::path& dir) {
 }
 
 void testFitAndTrim(const fs::path& dir) {
-    ClipConfig cfg;
+    ClipConfig cfg = builtinConfig();
     cfg.maxQueuedFrames = 1000;
     // 1921x1081 with the built-in codec (limit 1280x720): halved once to 961x541, even 960x540.
     const auto big = record((dir / "big").string(), 0.5, 1921, 1081, cfg);
@@ -253,7 +262,7 @@ void testFitAndTrim(const fs::path& dir) {
 
 void testDrops(const fs::path& dir) {
     // A worker that cannot keep up: 1280x720 Motion-JPEG pushed as fast as possible with a queue of one.
-    ClipConfig cfg;
+    ClipConfig cfg = builtinConfig();
     cfg.maxQueuedFrames = 1;
     cfg.sound = false;
     cfg.path = (dir / "drops").string();
@@ -272,6 +281,75 @@ void testDrops(const fs::path& dir) {
     src.open(s.path);
     auto movie = readMovie(src);
     CHECK(movie && std::fabs(double(movie->durationMicroseconds()) / 1e6 - 2.0) < 0.05);
+}
+
+// The platform encoders (VideoToolbox / MediaCodec / Media Foundation / WebCodecs) when this build has them: H.264 +
+// AAC in MP4, decoded back with the same platform's decoders; pictures close to what was handed over, flash and
+// click together (AAC priming allowed: one picture plus 2048 samples). Skipped where only the built-in codecs exist.
+void testPlatform(const fs::path& dir) {
+    ClipConfig cfg;   // best available
+    cfg.maxQueuedFrames = 1000;
+    const auto r = record((dir / "platform").string(), 2.0, 320, 180, cfg);
+    if (r.status.ok && r.status.videoBackend == "builtin") {
+        std::printf("  platform encoders: none in this build (built-in Motion-JPEG), skipped\n");
+        return;
+    }
+    CHECK(r.status.ok);
+    if (!r.status.ok) { std::fprintf(stderr, "  platform record: %s\n", r.status.error.c_str()); return; }
+    std::printf("  platform encoders: video %s/%s, audio %s/%s, %llu pictures, %s\n", r.status.videoBackend.c_str(),
+                std::string(codecName(r.status.videoCodec)).c_str(), r.status.audioBackend.c_str(),
+                std::string(codecName(r.status.audioCodec)).c_str(), (unsigned long long)r.status.frames,
+                fs::path(r.path).extension().string().c_str());
+    CHECK(r.status.videoCodec == Codec::H264);
+    CHECK(r.status.frames == 60);
+    CHECK(fs::path(r.path).extension() == (r.status.audioCodec == Codec::Aac ? ".mp4" : ".mov"));
+    VideoFrameReader rd;
+    std::string err;
+    CHECK(rd.open(r.path, &err));
+    VideoFrame f;
+    int pictures = 0;
+    double flashUs = -1, best = 0, worstPsnr = 99;
+    while (rd.next(f)) {
+        f.makeRgba();
+        const double b = brightness(f);
+        if (b > best) { best = b; flashUs = double(f.ptsUs); }
+        const auto ref = picture(320, 180, f.ptsUs, 30);
+        double se = 0;
+        for (size_t i = 0; i < f.rgba.size() && i * 4 + 2 < ref.size(); ++i)
+            for (int c = 0; c < 3; ++c) { const double d = double((f.rgba[i] >> (8 * c)) & 255u) - ref[i * 4 + size_t(c)]; se += d * d; }
+        const double mse = se / (3.0 * double(f.rgba.size()));
+        worstPsnr = std::min(worstPsnr, mse <= 0 ? 99.0 : 10 * std::log10(255.0 * 255.0 / mse));
+        ++pictures;
+    }
+    CHECK(pictures == 60);
+    // Sound: decode the track with the platform's decoder, first loud sample of the left channel.
+    FileSource src;
+    src.open(r.path);
+    auto movie = readMovie(src);
+    const Track* a = movie ? movie->firstTrack(TrackKind::Audio) : nullptr;
+    CHECK(a);
+    double clickSec = -1;
+    if (a) {
+        auto dec = createAudioDecoder(*a, &err);
+        CHECK(dec);
+        std::vector<uint8_t> bytes;
+        std::vector<AudioBlock> blocks;
+        uint64_t frame = 0;
+        for (const Sample& s : a->samples) {
+            if (!dec || clickSec >= 0) break;
+            readSample(src, s, bytes);
+            blocks.clear();
+            dec->decode(bytes, a->toMicroseconds(s.dts), blocks);
+            for (const auto& b : blocks)
+                for (size_t i = 0; i < b.frames() && clickSec < 0; ++i, ++frame)
+                    if (b.samples[i * b.channels] > 0.5f) clickSec = double(frame) / double(b.sampleRate ? b.sampleRate : 48000);
+        }
+    }
+    const double flashSec = flashUs / 1e6;
+    std::printf("  platform: min PSNR %.1f dB, flash at %.3f s, click at %.3f s\n", worstPsnr, flashSec, clickSec);
+    CHECK(worstPsnr >= 30);
+    CHECK(std::fabs(flashSec - 1.0) < 0.02);
+    CHECK(clickSec >= 0 && std::fabs(clickSec - flashSec) <= 1.0 / 30 + 2048.0 / 48000);
 }
 
 void testErrors(const fs::path& dir) {
@@ -334,6 +412,7 @@ int main(int argc, char** argv) {
     testRecord(dir);
     testFitAndTrim(dir);
     testDrops(dir);
+    testPlatform(dir);
     testErrors(dir);
     testTap();
     std::error_code ec;

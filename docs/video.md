@@ -97,7 +97,7 @@ on the CPU, a rare path.
 | V1 | Core: MP4/MOV demux + mux, color conversion + GPU twin, built-in Motion-JPEG/PCM codec, media clock, CPU `VideoFrameReader`; tests on Linux | done |
 | V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | done on Linux: player, texture, sound voice, ECS system, per-entity screens in the game client, map `components.VideoSource`, MCP `video_*`, Studio window Video, skill, demo `demos/video-screen`; Mac/Android/web runs pending |
 | V3 | Platform decoders: VideoToolbox, AMediaCodec, Media Foundation, WebCodecs; live camera capture (`CameraCapture`) | code done for every platform. Run here: shared H.264/HEVC/AAC front against ffprobe/ffmpeg (11 clips), camera API + file camera + MJPEG fix-up, MCP `camera_*`; in headless Chromium WebCodecs (45 H.264 pictures with B-frames, min PSNR 43.3 dB) and the web camera (fake device). Pending device runs: VideoToolbox/AudioToolbox and AVFoundation on the Mac, MediaCodec and Camera2 on a phone, a real V4L2 webcam, Media Foundation (off by default until then); AAC sound on the web |
-| V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), platform H.264/AAC encoders, built-in fallback | V4a done on Linux: `ClipRecorder` + `ClipCapture` + mixer output tap, halving twin, `Clip.Record` (F6) in the game client, game.json `"clips"`, MCP `clip_record` / `clip_list`, Studio Video window "Record a clip", built-in Motion-JPEG/PCM .mov. V4b: platform H.264/AAC encoders |
+| V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), platform H.264/AAC encoders, built-in fallback | V4a done on Linux: `ClipRecorder` + `ClipCapture` + mixer output tap, halving twin, `Clip.Record` (F6) in the game client, game.json `"clips"`, MCP `clip_record` / `clip_list`, Studio Video window "Record a clip", built-in Motion-JPEG/PCM .mov. V4b code done: VideoToolbox/AudioToolbox, MediaCodec, WebCodecs, Media Foundation encoders, avcC builder, PCM/Motion-JPEG fallbacks. Run here: web H.264 in headless Chromium (PSNR 33.5 dB, sync at 1.000 s; no AAC encoder there, PCM fallback), MinGW build + link of the Media Foundation encoders. Pending device runs: Mac, Android phone, Windows |
 | V5 | Instant replay (last N seconds), full-screen skippable clips, devlog with frames, web demo | planned |
 
 Mac, Android and Windows codec backends are verified on real devices before the feature is called ready; Linux
@@ -154,13 +154,35 @@ click handed over at the same instant land at the same clip time (within one pic
 
 **Size and codecs.** Pictures larger than the limit are halved (2x2 box, GPU twin `video.rgba_halve`) until they fit,
 then cut to even width and height for 4:2:0 encoders. The built-in Motion-JPEG codec runs on one CPU thread, so its
-limit is 1280x720; platform H.264 encoders (V4b) take up to 1920x1080 by default. H.264/HEVC with AAC goes into .mp4;
+limit is 1280x720; platform H.264 encoders take up to 1920x1080 by default. H.264/HEVC with AAC goes into .mp4;
 anything with Motion-JPEG or PCM into .mov.
 
 **Limits now.** Presented frames come from `Device::captureNextFrame`: on Vulkan that waits for the frame's GPU work
 (a stall of one frame's GPU time per picture), other backends deliver a frame or two later. A tool that asks for the
-same frame (a screenshot) takes the slot for that frame and the clip skips one picture. Platform H.264/AAC encoders
-come in V4b; until then every platform records Motion-JPEG + PCM.
+same frame (a screenshot) takes the slot for that frame and the clip skips one picture.
+
+**Platform encoders (V4b).** `createVideoEncoder` / `createAudioEncoder` try the system codecs first, in the same
+order as the decoders: `videotoolbox` (VTCompressionSession H.264 High, real time, no frame reordering; AAC-LC through
+an AudioConverter), `mediacodec` (NDK AMediaCodec "video/avc" with NV12 input, "audio/mp4a-latm" with 16-bit PCM),
+`webcodecs` (browser `VideoEncoder` / `AudioEncoder`), `mediafoundation` (the system H.264 and AAC encoder MFTs, with
+the Windows decoder behind `-DAIVERSE_VIDEO_MEDIA_FOUNDATION=ON`). Native encoders take NV12 (`inputLayout`), made by
+the twin `video.rgb_to_nv12` with BT.709 limited-range tags. SPS/PPS become the avcC (`makeAvcC`, the same bytes x264
+writes); Annex B output is rewritten to 4-byte length prefixes (`lengthPrefixedFromAnnexB`). Asynchronous encoders
+(VideoToolbox, WebCodecs) hand samples back through `collect()`, and `ClipRecorder` waits for `inFlight()` to reach
+zero before closing the file.
+
+Fallbacks keep a clip recording: a platform video encoder that refuses the size or settings is replaced by the
+built-in Motion-JPEG (the file starts over as .mov, limit 1280x720); an audio encoder that refuses or fails before
+anything was written (a browser without an AAC encoder, such as Chromium builds without proprietary codecs) is
+replaced by PCM, the sound it already took becomes silence of the same length, and the clip becomes .mov.
+The web asks the browser `isConfigSupported` once at load and skips an encoder it says no to.
+
+Measured in headless Chromium (tests/video/web/encode_probe.sh): H.264 High 320x180, 60 pictures, 2.000 s, min PSNR
+33.5 dB against the pictures handed over, flash and click at 1.000 s; Chromium there has no AAC encoder, so the sound is
+PCM in .mov (also when the support answer is withheld and the AAC encoder fails at run time). On a Mac, phone or
+Windows machine `aiverse_video_clip_test` records with the platform encoders and decodes the clip back with the
+platform decoders (60 pictures, PSNR >= 30 dB, flash and click within one picture plus AAC priming); with only the
+built-in codecs that check is skipped.
 
 ## Platform decoders and cameras (stage V3)
 

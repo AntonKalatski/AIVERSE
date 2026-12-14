@@ -187,16 +187,16 @@ std::unique_ptr<AudioEncoder> builtinAudioEncoder(Codec c) {
 // Platform backends first (one #if block per platform file, VideoCodecPlatform.h), the built-in one last.
 constexpr CodecBackend kBackends[] = {
 #if defined(__APPLE__) && defined(AIVERSE_VIDEO_APPLE)
-    {"videotoolbox", &appleVideoDecoder, &appleAudioDecoder, nullptr, nullptr},
+    {"videotoolbox", &appleVideoDecoder, &appleAudioDecoder, &appleVideoEncoder, &appleAudioEncoder},
 #endif
 #if defined(__ANDROID__) && defined(AIVERSE_VIDEO_ANDROID)
-    {"mediacodec", &androidVideoDecoder, &androidAudioDecoder, nullptr, nullptr},
+    {"mediacodec", &androidVideoDecoder, &androidAudioDecoder, &androidVideoEncoder, &androidAudioEncoder},
 #endif
 #if defined(__EMSCRIPTEN__) && defined(AIVERSE_VIDEO_WEB)
-    {"webcodecs", &webVideoDecoder, nullptr, nullptr, nullptr},
+    {"webcodecs", &webVideoDecoder, nullptr, &webVideoEncoder, &webAudioEncoder},
 #endif
 #if defined(_WIN32) && defined(AIVERSE_VIDEO_WINDOWS)
-    {"mediafoundation", &windowsVideoDecoder, &windowsAudioDecoder, nullptr, nullptr},
+    {"mediafoundation", &windowsVideoDecoder, &windowsAudioDecoder, &windowsVideoEncoder, &windowsAudioEncoder},
 #endif
     {"builtin", &builtinVideoDecoder, &builtinAudioDecoder, &builtinVideoEncoder, &builtinAudioEncoder},
 };

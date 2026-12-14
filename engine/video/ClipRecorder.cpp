@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -99,12 +100,14 @@ struct ClipRecorder::Impl {
         vd.codec = venc->codec(); vd.width = uint16_t(clipW); vd.height = uint16_t(clipH); vd.timescale = kVideoTimescale;
         vd.codecConfig = venc->codecConfig();
         if ((vd.codec == Codec::H264 || vd.codec == Codec::Hevc) && vd.codecConfig.empty()) return false;   // not known yet
+        if (aenc && aenc->codec() == Codec::Aac && aenc->codecConfig().empty()) return false;
         videoTrack = writer.addVideoTrack(vd);
         if (!videoTrack) { fail("mux: " + writer.error()); return false; }
         if (aenc) {
             MovieWriter::AudioTrackDesc ad;
             ad.codec = aenc->codec(); ad.sampleRate = cfg.sampleRate; ad.channels = cfg.channels;
             ad.codecConfig = aenc->codecConfig();
+            if (ad.codec == Codec::Aac && ad.codecConfig.empty()) return false;   // not known yet
             audioTrack = writer.addAudioTrack(ad);
             if (!audioTrack) { fail("mux: " + writer.error()); return false; }
         }
@@ -127,8 +130,9 @@ struct ClipRecorder::Impl {
     }
     void writeAudio(const EncodedSample& s) {
         if (!audioTrack || s.data.empty()) return;
+        // PCM: the frames in the chunk; AAC: one access unit is always 1024 frames (AAC-LC).
         int64_t dur = isPcm(aenc->codec()) ? int64_t(s.data.size() / (size_t(cfg.channels) * 2))
-                                           : (s.durationUs * int64_t(cfg.sampleRate) + 500000) / 1000000;
+                    : aenc->codec() == Codec::Aac ? 1024 : (s.durationUs * int64_t(cfg.sampleRate) + 500000) / 1000000;
         if (dur <= 0) dur = 1024;
         if (!writer.writeSample(audioTrack, s.data, audioDts, uint32_t(dur), s.sync)) return fail("mux: " + writer.error());
         audioDts += dur;
@@ -154,6 +158,68 @@ struct ClipRecorder::Impl {
             else writeAudio(s);
         }
         a.clear();
+    }
+
+    // A platform encoder that refuses the clip's size or settings: record with the built-in Motion-JPEG instead.
+    // Nothing but the file header has been written yet, so the file starts over as .mov.
+    bool fallBackToBuiltin(VideoEncoderConfig vc) {
+        if (venc->backend() == "builtin") return false;
+        auto mjpeg = createVideoEncoder(Codec::Mjpeg);
+        if (!mjpeg) return false;
+        clipSize(srcW, srcH, std::min(cfg.maxWidth, 1280), std::min(cfg.maxHeight, 720), clipW, clipH, halvings);
+        vc.width = clipW; vc.height = clipH;
+        if (!clipW || !mjpeg->begin(vc)) return false;
+        if (!reopen(false)) return false;
+        std::fprintf(stderr, "[clip] %s refused %dx%d: recording with the built-in codec\n", std::string(venc->backend()).c_str(), vc.width, vc.height);
+        venc = std::move(mjpeg);
+        std::lock_guard<std::mutex> l(mu);
+        status.videoBackend = "builtin";
+        status.videoCodec = Codec::Mjpeg;
+        return true;
+    }
+
+    // Starts the file over (only the header has been written): another extension and brand.
+    bool reopen(bool mp4) {
+        const std::string old = status.path, next = withExtension(cfg.path, mp4 ? ".mp4" : ".mov");
+        file.close();
+        std::error_code ec;
+        std::filesystem::remove(old, ec);
+        writer = MovieWriter{};
+        if (!file.open(next) || !writer.begin(file, mp4 ? MovieWriter::Brand::Mp4 : MovieWriter::Brand::QuickTime)) {
+            fail("cannot create the clip file");
+            return false;
+        }
+        std::lock_guard<std::mutex> l(mu);
+        status.path = next;
+        return true;
+    }
+
+    // A platform audio encoder that fails before anything was written (a browser without an AAC encoder):
+    // record the sound as PCM instead. The sound it already took is replaced by silence of the same length,
+    // so the pictures and the sound stay in step; the clip becomes .mov (MP4 has no PCM).
+    bool audioFallBack() {
+        if (!aenc || tracksAdded || aenc->backend() == "builtin") return false;
+        auto pcm = createAudioEncoder(Codec::PcmS16LE);
+        if (!pcm || !pcm->begin(cfg.sampleRate, cfg.channels)) return false;
+        std::fprintf(stderr, "[clip] %s audio encoder failed: recording the sound as PCM\n", std::string(aenc->backend()).c_str());
+        aenc = std::move(pcm);
+        earlyAudio.clear();
+        if (!reopen(false)) return true;
+        {
+            std::lock_guard<std::mutex> l(mu);
+            status.audioBackend = "builtin";
+            status.audioCodec = Codec::PcmS16LE;
+        }
+        const uint64_t taken = soundFramesIn;
+        soundFramesIn = 0;
+        if (taken) {
+            std::vector<float> silence(size_t(taken) * cfg.channels, 0.f);
+            std::vector<EncodedSample> out;
+            if (!aenc->encode(silence, out)) { fail("audio encoder builtin failed"); return true; }
+            soundFramesIn = taken;
+            audioOut(out);
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------- pictures
@@ -196,7 +262,7 @@ struct ClipRecorder::Impl {
             VideoEncoderConfig vc;
             vc.width = clipW; vc.height = clipH; vc.fpsNum = std::max(1, cfg.fps); vc.fpsDen = 1;
             vc.bitrateKbps = cfg.bitrateKbps; vc.keyframeInterval = std::max(1, cfg.fps) * 2; vc.quality = cfg.quality;
-            if (!venc->begin(vc)) return fail(std::string("video encoder ") + std::string(venc->backend()) + " refused " +
+            if (!venc->begin(vc) && !fallBackToBuiltin(vc)) return fail(std::string("video encoder ") + std::string(venc->backend()) + " refused " +
                                               std::to_string(clipW) + "x" + std::to_string(clipH));
             videoBegun = true;
             // Sound before the first picture is not part of the clip.
@@ -229,7 +295,10 @@ struct ClipRecorder::Impl {
         if (!videoBegun) { soundBeforePicture.insert(soundBeforePicture.end(), s.begin(), s.end()); return; }
         const size_t whole = s.size() - s.size() % cfg.channels;
         std::vector<EncodedSample> out;
-        if (!aenc->encode(s.first(whole), out)) return fail(std::string("audio encoder ") + std::string(aenc->backend()) + " failed");
+        if (!aenc->encode(s.first(whole), out)) {
+            if (!audioFallBack()) return fail(std::string("audio encoder ") + std::string(aenc->backend()) + " failed");
+            if (failed || !aenc->encode(s.first(whole), out)) return fail("audio encoder builtin failed");
+        }
         soundFramesIn += whole / cfg.channels;
         aenc->collect(out);
         audioOut(out);
@@ -256,7 +325,10 @@ struct ClipRecorder::Impl {
                         std::vector<float> silence(size_t(wantFrames - soundFramesIn) * cfg.channels, 0.f);
                         sound(silence);
                     }
-                    if (!aenc->finish(out)) fail("audio encoder finish");
+                    if (!aenc->finish(out)) {
+                        if (audioFallBack()) { if (!failed && !aenc->finish(out)) fail("audio encoder finish"); }
+                        else fail("audio encoder finish");
+                    }
                     audioOut(out);
                 }
             }
@@ -336,7 +408,14 @@ bool ClipRecorder::start(const ClipConfig& config, std::string* error) {
         // An MP4-friendly video codec asks for AAC first; PCM (built-in) otherwise.
         m->aenc = createAudioEncoder(m->cfg.audio, &why);
         if (!m->aenc) return bad("no audio encoder: " + why);
-        if (!m->aenc->begin(m->cfg.sampleRate, m->cfg.channels))
+        bool begun = m->aenc->begin(m->cfg.sampleRate, m->cfg.channels);
+        if (!begun && m->aenc->backend() != "builtin" && m->cfg.audio == Codec::Unknown) {   // "best available": PCM then
+            std::fprintf(stderr, "[clip] %s refused the sound: recording it as PCM\n", std::string(m->aenc->backend()).c_str());
+            m->aenc = createAudioEncoder(Codec::PcmS16LE, &why);
+            if (!m->aenc) return bad("no audio encoder: " + why);
+            begun = m->aenc->begin(m->cfg.sampleRate, m->cfg.channels);
+        }
+        if (!begun)
             return bad(std::string("audio encoder ") + std::string(m->aenc->backend()) + " refused " +
                        std::to_string(m->cfg.sampleRate) + " Hz x" + std::to_string(m->cfg.channels));
     }
