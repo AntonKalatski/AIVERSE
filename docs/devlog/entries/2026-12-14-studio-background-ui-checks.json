@@ -12,7 +12,7 @@
   "verified": "Браузерное превью Studio (Chromium, Playwright): editor_ui открыл Modeling и Plugin Manager, переключил Graph и Workbench, выбрал Licence = CC0-1.0, ошибки на неизвестную панель и несуществующий вариант. Unit-тесты: tests/uiAutomation.test.mjs, studio_background_pointer; npm typecheck, test:shell, test:dock. Linux: aiversemcp и Workspace.cpp собраны, StudioHost.cpp проходит проверку компилятором.",
   "limits": "Фоновые щелчки на Mac ещё не проверены на реальном Studio (mac/Main.mm в облаке не компилируется). Windows и Linux Studio не получили фоновую принадлежность жеста.",
   "branch": "claude/project-thread-29mvdf",
-  "commit": "",
+  "commit": "5e02c861",
   "author": "agents",
   "media": [],
   "links": [
