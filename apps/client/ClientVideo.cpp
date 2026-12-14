@@ -73,6 +73,12 @@ void GameClient::videoUpdate(float dt) {
     videoScreens_ = std::move(bound);
 }
 
+ClientClip::Notice GameClient::clipNotice() {
+    return [this](const std::string& key, const std::string& arg) {
+        notice(tr("clip." + key, i18n::Args().str("name", arg).str("reason", arg)), key == "recording" ? 1.5 : 4.0);
+    };
+}
+
 void GameClient::videoShutdown() {
     view_->clearEntityScreens();
     videoScreens_.clear();

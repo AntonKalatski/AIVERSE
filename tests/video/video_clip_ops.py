@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""REEL clip_record / clip_list end to end: the native MCP server runs the real game client (AiverseGame next to
+aiversemcp) on a copy of demos/video-screen, records a clip of the match on game time, and lists it. Also checks
+the refused path outside the game. Needs a display (DISPLAY on Linux); exits 77 (skipped) without one.
+
+Usage: video_clip_ops.py <aiversemcp> <engine source dir>"""
+import base64
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mcp"))
+import workspace_stdio  # noqa: E402
+
+mcp, source = sys.argv[1:3]
+if not any((Path(mcp).parent / n).exists() for n in ("AiverseGame", "AiverseGame.exe", "AiverseGame.app")):
+    print("SKIP: no game client (AiverseGame) next to aiversemcp")
+    sys.exit(77)
+if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
+    print("SKIP: no display for the game client")
+    sys.exit(77)
+fails = []
+
+
+def check(ok, why):
+    if not ok:
+        fails.append(why)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp) / "video-screen"
+    shutil.copytree(Path(source) / "demos" / "video-screen", project)
+    out = workspace_stdio.run(mcp, project, [
+        ("clip_record", {"seconds": 1.5, "map": 0, "width": 480, "height": 270, "out": "captures/clips/match"}),
+        ("clip_list", {}),
+        ("clip_record", {"seconds": 1, "out": "../outside"}),
+    ])
+    rec, listed, outside = out[:3]
+    check("failure" not in rec, f"clip_record failed: {str(rec)[:600]}")
+    path = rec.get("path", "")
+    check(path in ("captures/clips/match.mov", "captures/clips/match.mp4"), f"clip path {path}")
+    check(abs(rec.get("duration_us", 0) - 1500000) <= 40000, f"clip length {rec.get('duration_us')}")
+    check(rec.get("width") == 480 and rec.get("height") == 270, f"clip size {rec.get('width')}x{rec.get('height')}")
+    check(rec.get("frames", 0) == 45, f"clip pictures {rec.get('frames')}")
+    check(any("[clip] saved" in line for line in rec.get("log", [])), f"client log {rec.get('log')}")
+    png = base64.b64decode(rec.get("png_base64", ""))
+    check(png[:8] == b"\x89PNG\r\n\x1a\n", "middle picture is a PNG")
+    if png[:8] == b"\x89PNG\r\n\x1a\n":
+        w, h = struct.unpack(">II", png[16:24])
+        check((w, h) == (480, 270), f"middle picture {w}x{h}")
+    clips = listed.get("clips", [])
+    check([c.get("path") for c in clips] == [path], f"clip_list {clips}")
+    check("failure" in outside, "path outside the game refused")
+    if shutil.which("ffprobe") and path:
+        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,nb_frames", "-of", "csv=p=0",
+                                str(project / path)], capture_output=True, text=True)
+        check(probe.returncode == 0 and "mjpeg" in probe.stdout, f"ffprobe {probe.stdout} {probe.stderr}")
+        print("  ffprobe:", probe.stdout.strip().replace("\n", " | "))
+    print(f"  {path}: {rec.get('frames')} pictures {rec.get('width')}x{rec.get('height')}, {rec.get('bytes')} bytes")
+
+if fails:
+    for f in fails:
+        print("FAIL", f)
+    sys.exit(1)
+print("REEL clip ops: PASS")

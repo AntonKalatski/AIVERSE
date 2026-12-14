@@ -4,9 +4,14 @@
   "owner": "render",
   "changed_paths": [
     "CMakeLists.txt",
+    "apps/client/ClientClip.cpp",
+    "apps/client/ClientClip.h",
     "apps/client/ClientVideo.cpp",
     "apps/client/GameClient.cpp",
     "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/editor/core/UiOps.cpp",
+    "apps/editor/core/UiOps.h",
     "apps/editor/core/VideoOps.cpp",
     "apps/editor/core/VideoOps.h",
     "apps/editor/core/Workspace.cpp",
@@ -29,9 +34,12 @@
     "docs/agent-handoffs/reel-video-v2a.md",
     "docs/agent-handoffs/reel-video-v2b.md",
     "docs/agent-handoffs/reel-video-v3.md",
+    "docs/agent-handoffs/reel-video-v4a.md",
     "docs/agents/feature-policy.json",
     "docs/compute-gpu.md",
+    "docs/devlog/entries/2026-12-14-reel-clip-recording.json",
     "docs/devlog/entries/2026-12-14-reel-platform-codecs-camera.json",
+    "docs/devlog/live/site.json",
     "docs/devlog/releases.json",
     "docs/devlog/systems.json",
     "docs/evidence/reel-video-v2b-demo-linux.json",
@@ -40,9 +48,22 @@
     "docs/evidence/reel-video-v2b-linux.log.txt",
     "docs/evidence/reel-video-v3-linux.json",
     "docs/evidence/reel-video-v3-linux.log.txt",
+    "docs/evidence/reel-video-v4a-linux.json",
+    "docs/evidence/reel-video-v4a-linux.log.txt",
+    "docs/evidence/reel-video/clip-f6-frames.png",
+    "docs/evidence/reel-video/studio-record-clip.png",
     "docs/evidence/reel-video/web-h264-and-camera.png",
     "docs/features/reel-video.json",
     "docs/video.md",
+    "engine/assets/lang/de.json",
+    "engine/assets/lang/en.json",
+    "engine/assets/lang/es.json",
+    "engine/assets/lang/fr.json",
+    "engine/assets/lang/ja.json",
+    "engine/assets/lang/ko.json",
+    "engine/assets/lang/pt-BR.json",
+    "engine/assets/lang/ru.json",
+    "engine/assets/lang/zh-CN.json",
     "engine/audio/Audio.h",
     "engine/audio/AudioEngine.cpp",
     "engine/compute/ComputeTwinCatalog.h",
@@ -53,6 +74,10 @@
     "engine/platform/camera/CameraPermissionNone.cpp",
     "engine/video/CameraCapture.cpp",
     "engine/video/CameraCapture.h",
+    "engine/video/ClipCapture.h",
+    "engine/video/ClipInput.h",
+    "engine/video/ClipRecorder.cpp",
+    "engine/video/ClipRecorder.h",
     "engine/video/CodecConfig.cpp",
     "engine/video/CodecConfig.h",
     "engine/video/GpuVideoColor.h",
@@ -90,6 +115,8 @@
     "tests/render/compute_gpu_fixture.h",
     "tests/render/compute_gpu_video_fixture.h",
     "tests/video/video_camera_test.cpp",
+    "tests/video/video_clip_ops.py",
+    "tests/video/video_clip_test.cpp",
     "tests/video/video_codec_config_test.cpp",
     "tests/video/video_codec_interop.py",
     "tests/video/video_core_test.cpp",
@@ -117,19 +144,19 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "V1 core, V2 playback (player, texture, sound voice, ECS VideoSystem, in-world screens, map components.VideoSource, MCP video_*, Studio Video window, demo) and V3 code (CodecConfig, VideoToolbox/AudioToolbox, AMediaCodec, WebCodecs, Media Foundation opt-in, CameraCapture with AVFoundation/Camera2/V4L2/web/file backends, camera permission, MCP camera_*) implemented. Run: Linux and headless Chromium (WebCodecs decode, web camera). Pending: Mac VideoToolbox/AVFoundation, phone MediaCodec/Camera2, real V4L2 webcam, Media Foundation; V4 recording, V5 instant replay.",
+      "note": "V1 core, V2 playback (player, texture, sound voice, ECS VideoSystem, in-world screens, map components.VideoSource, MCP video_*, Studio Video window, demo) and V3 code (CodecConfig, VideoToolbox/AudioToolbox, AMediaCodec, WebCodecs, Media Foundation opt-in, CameraCapture with AVFoundation/Camera2/V4L2/web/file backends, camera permission, MCP camera_*) and V4a clip recording (ClipRecorder, ClipCapture, AudioEngine output tap, Clip.Record in the game client, MCP clip_record / clip_list, Studio Record a clip) implemented. Run: Linux and headless Chromium (WebCodecs decode, web camera). Pending: Mac VideoToolbox/AVFoundation, phone MediaCodec/Camera2, real V4L2 webcam, Media Foundation; V4b platform H.264/AAC encoders, V5 instant replay.",
       "evidence": []
     },
     "architecture": {
       "status": "not_run",
-      "note": "Shared engine code under engine/video (library aiverse_video, no engine deps, no genre code); presentation only, no simulation state. GPU twins video.yuv_to_rgb / video.rgb_to_nv12 BitExact; container, clock and built-in codec exempt with reasons in docs/video.md. Reviewed at V1; full acceptance after V2.",
+      "note": "Shared engine code under engine/video (library aiverse_video, no engine deps, no genre code); presentation only, no simulation state. GPU twins video.yuv_to_rgb / video.rgb_to_nv12 BitExact; container, clock and built-in codec exempt with reasons in docs/video.md. Reviewed at V1; full acceptance after V2. V4a: twin video.rgba_halve BitExact; video.clip_recorder exempt (control and I/O).",
       "evidence": [
         "docs/video.md"
       ]
     },
     "native_api": {
       "status": "not_run",
-      "note": "Public headers engine/video/*.h exercised by tests/video/video_core_test.cpp and video_player_test.cpp (player, system with audio, stalled mixer, persistence v2, VideoSource document, host.open). V3: CodecConfig.h (video_codec_config + ffmpeg interop video_codec_interop), CameraCapture.h (video_camera).",
+      "note": "Public headers engine/video/*.h exercised by tests/video/video_core_test.cpp and video_player_test.cpp (player, system with audio, stalled mixer, persistence v2, VideoSource document, host.open). V3: CodecConfig.h (video_codec_config + ffmpeg interop video_codec_interop), CameraCapture.h (video_camera). V4a: ClipRecorder.h / ClipCapture.h / ClipInput.h, AudioEngine::outputTap (video_clip: sync, trim, padding, drops, threaded == unthreaded, tap).",
       "evidence": []
     },
     "skill": {
@@ -142,17 +169,21 @@
     },
     "mcp": {
       "status": "pass",
-      "note": "video_codecs, video_info, video_frame, video_preview, video_list, camera_list, camera_grab registered in aiversemcp (audit_registry --feature-manifest) and exercised end to end by tests/video/video_ops.py (camera_grab through the file camera).",
+      "note": "video_codecs, video_info, video_frame, video_preview, video_list, camera_list, camera_grab, clip_record, clip_list registered in aiversemcp (audit_registry --feature-manifest) and exercised end to end by tests/video/video_ops.py (camera_grab through the file camera). clip_record / clip_list run the real game client in tests/video/video_clip_ops.py.",
       "evidence": [
         "docs/evidence/reel-video-v2a-linux.json",
+        "docs/evidence/reel-video-v4a-linux.json",
+        "tests/video/video_clip_ops.py",
         "tests/video/video_ops.py"
       ]
     },
     "studio": {
       "status": "pass",
-      "note": "Studio window Video (apps/studio-web/src/panels/VideoPanel.tsx) captured against real aiversemcp ops (list, info, preview scrub, save frame); typecheck and test:web pass. Native macOS WKWebView run pending (Mac via coordinator).",
+      "note": "Studio window Video (apps/studio-web/src/panels/VideoPanel.tsx) captured against real aiversemcp ops (list, info, preview scrub, save frame); typecheck and test:web pass. Native macOS WKWebView run pending (Mac via coordinator). V4a: Record a clip part captured against real aiversemcp + AiverseGame (docs/evidence/reel-video/studio-record-clip.png).",
       "evidence": [
-        "docs/evidence/reel-video-v2b-linux.json"
+        "docs/evidence/reel-video-v2b-linux.json",
+        "docs/evidence/reel-video-v4a-linux.json",
+        "docs/evidence/reel-video/studio-record-clip.png"
       ]
     },
     "inspector": {
@@ -236,6 +267,8 @@
     "mcp_tools": [
       "camera_grab",
       "camera_list",
+      "clip_list",
+      "clip_record",
       "video_codecs",
       "video_frame",
       "video_info",
@@ -253,6 +286,8 @@
     "docs/evidence/reel-video-v1-linux.json",
     "docs/evidence/reel-video-v2a-linux.json",
     "docs/evidence/reel-video-v2b-demo-linux.json",
-    "docs/evidence/reel-video-v2b-linux.json"
+    "docs/evidence/reel-video-v2b-linux.json",
+    "docs/evidence/reel-video-v3-linux.json",
+    "docs/evidence/reel-video-v4a-linux.json"
   ]
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Pause, Play, RefreshCw, Save, SkipBack } from 'lucide-react';
-import { StudioAlert, StudioBadge, StudioButton, StudioEmptyState, StudioPanel, StudioSelect } from '../ui';
+import { Camera, Circle, Pause, Play, RefreshCw, Save, SkipBack } from 'lucide-react';
+import { StudioAlert, StudioBadge, StudioButton, StudioEmptyState, StudioInput, StudioPanel, StudioSelect } from '../ui';
 import { invoke } from '../bridge';
 import './ToolPanel.css';
 import './VideoPanel.css';
@@ -11,6 +11,8 @@ import './VideoPanel.css';
 // (apps/editor/core/VideoOps.cpp). Guide: docs/video.md.
 // The Camera part lists the machine's cameras (camera_list) and takes a picture from one (camera_grab), or from
 // the selected video file used as a camera ("file:<path>").
+// The Record part records a clip of the game (clip_record: the real game client on the start screen or a map, the
+// same recorder as the player's Clip.Record key) into captures/clips and selects it in the file list.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type OpResult = any;
 interface VideoFile { path: string; bytes: number }
@@ -19,6 +21,7 @@ interface Info { duration_us: number; brand?: string; tracks: Track[] }
 interface Picture { png_base64: string; width: number; height: number; pts_us: number; duration_us: number }
 interface CameraMode { width: number; height: number; fps: number; format: string }
 interface CameraDevice { id: string; name: string; facing: string; modes: CameraMode[] }
+interface Clip { path: string; bytes: number; duration_us?: number; video?: string; audio?: string; width?: number; height?: number; frames?: number; png_base64?: string }
 interface Shot { png_base64: string; width: number; height: number; backend: string; fps: number; out?: string }
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -57,14 +60,18 @@ export default function VideoPanel({ projectPath }: { projectPath: string }) {
     op(projectPath, 'video_info', { path }).then(setInfo).catch(e => setError(message(e)));
   }, [projectPath, path]);
 
+  const wanted = useRef<number | null>(null);   // a time asked for while a preview was loading: shown next
   const show = useCallback(async (us: number) => {
-    if (!path || busy.current) return;
+    if (!path) return;
+    if (busy.current) { wanted.current = us; return; }
     busy.current = true;
     try {
-      const p: Picture = await op(projectPath, 'video_preview', { path, time_us: Math.round(us), max_width: 640 });
-      setPicture(p); setError('');
+      for (let at: number | null = us; at !== null; at = wanted.current, wanted.current = null) {
+        const p: Picture = await op(projectPath, 'video_preview', { path, time_us: Math.round(at), max_width: 640 });
+        setPicture(p); setError('');
+      }
     } catch (e) { setError(message(e)); setPlaying(false); }
-    finally { busy.current = false; }
+    finally { busy.current = false; wanted.current = null; }
   }, [projectPath, path]);
 
   useEffect(() => { if (info) void show(time); }, [info, time, show]);
@@ -126,6 +133,7 @@ export default function VideoPanel({ projectPath }: { projectPath: string }) {
       <StudioButton onClick={() => void saveFrame()} disabled={!picture}><Save size={14}/> Save frame</StudioButton>
     </div>}
     {note && <StudioAlert tone="success">{note}</StudioAlert>}
+    <RecordSection projectPath={projectPath} onRecorded={async clip => { await refresh(); setPath(clip); }}/>
     <CameraSection projectPath={projectPath} videoPath={path}/>
   </StudioPanel>;
 }
@@ -180,5 +188,44 @@ function CameraSection({ projectPath, videoPath }: { projectPath: string; videoP
       <img src={`data:image/png;base64,${shot.png_base64}`} alt={`Camera picture ${shot.width}×${shot.height}`}/>
     </figure>}
     {shot && <div className="vid__meta"><span>{shot.width}×{shot.height} from {shot.backend}</span>{shot.out && <span>Saved {shot.out}</span>}</div>}
+  </section>;
+}
+
+function RecordSection({ projectPath, onRecorded }: { projectPath: string; onRecorded: (path: string) => Promise<void> }) {
+  const [length, setLength] = useState(5);
+  const [map, setMap] = useState('');
+  const [clip, setClip] = useState<Clip | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function record() {
+    setBusy(true); setError('');
+    try {
+      const params: Record<string, unknown> = { seconds: length };
+      if (map.trim() !== '') params.map = Number(map);
+      const c: Clip = await op(projectPath, 'clip_record', params);
+      setClip(c);
+      await onRecorded(c.path);
+    } catch (e) { setError(message(e)); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="vid__camera" aria-label="Record a clip">
+    <h3 className="vid__heading">Record a clip</h3>
+    <div className="vid__row">
+      <label className="vid__file vid__field">Seconds<StudioInput type="number" min={0.5} max={60} step={0.5} value={length}
+        onChange={e => setLength(Math.min(60, Math.max(0.5, Number(e.target.value) || 5)))}/></label>
+      <label className="vid__file vid__field">Map<StudioInput type="number" min={0} placeholder="start screen" value={map}
+        onChange={e => setMap(e.target.value)}/></label>
+      <StudioButton onClick={() => void record()} disabled={busy}><Circle size={14}/> {busy ? 'Recording…' : 'Record'}</StudioButton>
+    </div>
+    <div className="vid__meta"><span>In a running game the player records with Clip.Record (F6).</span></div>
+    {error && <StudioAlert tone="danger">{error}</StudioAlert>}
+    {clip && <div className="vid__meta">
+      <span>Saved {clip.path}</span>
+      {clip.duration_us !== undefined && <span>{seconds(clip.duration_us)} s</span>}
+      {clip.video && <span>{clip.video} {clip.width}×{clip.height}, {clip.frames} pictures</span>}
+      <span>{megabytes(clip.bytes)}</span>
+    </div>}
   </section>;
 }

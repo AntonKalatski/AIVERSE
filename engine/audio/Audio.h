@@ -298,6 +298,14 @@ public:
     // Once per frame on the main thread (time for cooldowns, settings, finished music).
     void update(double dt);
 
+    // ---- recording (REEL clips, engine/video/ClipRecorder.h): while enabled, everything the mixer plays (device
+    // periods, or render() without a device) is also written to this ring as interleaved stereo floats at
+    // sampleRate(). The ring is created on the first call and lives as long as the engine (about 1 s of sound;
+    // the reader drains it every frame, overflow drops the newest sound). The audio thread never blocks on it.
+    std::shared_ptr<PcmFeed> outputTap();
+    void setOutputTapEnabled(bool on);
+    bool outputTapEnabled() const;
+
     // ---- offline / tests: mix `frames` of interleaved stereo float. Only valid without a device.
     void render(float* out, int frames);
     int activeVoices() const;   // snapshot from the mixer (approximate while a device runs)

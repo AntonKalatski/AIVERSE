@@ -140,6 +140,7 @@
     "region_claimed": "Region claimed",
     "defeated": "You have been defeated"
   },
+  "clip": {"recording": "Recording a clip", "saved": "Clip saved: {name}", "failed": "Could not record the clip: {reason}"},
 
   "hud": {
     "idle_worker": "Idle worker",

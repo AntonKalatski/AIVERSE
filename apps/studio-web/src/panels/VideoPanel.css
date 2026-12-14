@@ -12,3 +12,5 @@
 .vid__time { font-variant-numeric: tabular-nums; font-size: var(--au-font-size-sm, 12px); color: var(--au-text-muted); }
 .vid__camera { margin-top: var(--au-space-3, 12px); border-top: 1px solid var(--au-border); padding-top: var(--au-space-2, 8px); }
 .vid__heading { margin: 0; font-size: var(--au-font-size-sm, 12px); font-weight: 600; color: var(--au-text); }
+.vid__field { flex: 0 0 110px; }
+.vid__field input { width: 100%; }

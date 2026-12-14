@@ -61,9 +61,11 @@ there reliably; platform H.264/AAC recordings are `.mp4`.
 - `engine/video/CameraCapture.h` (V3) — live camera frames (webcam, phone camera) through the same frame type:
   AVCaptureSession (macOS/iOS), NDK Camera2 (Android), V4L2 (Linux), `getUserMedia` (web), and a file camera
   that plays a clip in real time. Permission: `engine/platform/CameraPermission.h`.
-- `engine/video/ClipRecorder.h` — one-button recording: presented frame capture, GPU RGBA→NV12, async readback,
-  encoder worker thread, game sound tap from the mixer, MP4 muxing; optional instant replay (last N seconds kept
-  as encoded samples from a sync frame).
+- `engine/video/ClipRecorder.h` (V4) — clip recording: pictures and game sound in, one MP4/MOV out. An encoder
+  worker thread fits each picture (2x2 halving, even size), converts it for the encoder, encodes and muxes; drops
+  pictures when behind instead of stalling the frame. `ClipCapture.h` feeds it from a running host (presented
+  frames from `Device::captureNextFrame`, sound from `AudioEngine::outputTap`), `ClipInput.h` is the InputFlow action
+  `Clip.Record`. Instant replay (last N seconds kept as encoded samples from a sync frame) follows in V5.
 
 Surfaces for every applicable part: native API (headers above), MCP operations (`video_*`, `clip_*`), Studio
 panel `video` (preview, play/pause/seek, record button, recordings list), skill `aiverse-video`.
@@ -74,6 +76,7 @@ panel `video` (preview, play/pause/seek, record button, recordings list), skill 
 |---|---|---|
 | `video.yuv_to_rgb` (I420 / NV12 → RGBA8) | `engine/video/GpuVideoColor.h` | BitExact (integer arithmetic on both sides) |
 | `video.rgb_to_nv12` (RGBA8 → NV12 for encoders) | `engine/video/GpuVideoColor.h` | BitExact (integer arithmetic on both sides) |
+| `video.rgba_halve` (RGBA8 → half size, 2x2 box, clip recording) | `engine/video/GpuVideoColor.h` | BitExact (integer arithmetic on both sides) |
 
 `GPU-TWIN: exempt` — container parsing and muxing (control and I/O), the media clock (control), and the
 built-in Motion-JPEG/PCM codec: it is the portable reference and test path, while production compression runs in
@@ -81,7 +84,10 @@ the platform hardware codecs listed above, so there is no engine algorithm to po
 parsing (`video.codec_config`, `CodecConfig.h`; control), the platform decoders with their plane copies
 (`video.platform_codecs`, `VideoCodecPlatform.h` and `apple/`, `android/`, `windows/`, `web/`; system codec I/O)
 and camera capture (`video.camera_capture`, `CameraCapture.h` and its backends; device I/O). Their frames go
-through the colour twins like any other.
+through the colour twins like any other. Stage V4: clip recording (`video.clip_recorder`, `ClipRecorder.h` and
+`ClipCapture.h`; queueing, timing, encoder calls and muxing). Its per-pixel steps are the twins `video.rgba_halve`
+and `video.rgb_to_nv12`; a picture whose size changed mid-recording (a window resize) is resampled by nearest pixel
+on the CPU, a rare path.
 
 ## Stages
 
@@ -91,11 +97,70 @@ through the colour twins like any other.
 | V1 | Core: MP4/MOV demux + mux, color conversion + GPU twin, built-in Motion-JPEG/PCM codec, media clock, CPU `VideoFrameReader`; tests on Linux | done |
 | V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | done on Linux: player, texture, sound voice, ECS system, per-entity screens in the game client, map `components.VideoSource`, MCP `video_*`, Studio window Video, skill, demo `demos/video-screen`; Mac/Android/web runs pending |
 | V3 | Platform decoders: VideoToolbox, AMediaCodec, Media Foundation, WebCodecs; live camera capture (`CameraCapture`) | code done for every platform. Run here: shared H.264/HEVC/AAC front against ffprobe/ffmpeg (11 clips), camera API + file camera + MJPEG fix-up, MCP `camera_*`; in headless Chromium WebCodecs (45 H.264 pictures with B-frames, min PSNR 43.3 dB) and the web camera (fake device). Pending device runs: VideoToolbox/AudioToolbox and AVFoundation on the Mac, MediaCodec and Camera2 on a phone, a real V4L2 webcam, Media Foundation (off by default until then); AAC sound on the web |
-| V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), GPU NV12 + async readback, platform H.264/AAC encoders, built-in fallback | planned |
+| V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), platform H.264/AAC encoders, built-in fallback | V4a done on Linux: `ClipRecorder` + `ClipCapture` + mixer output tap, halving twin, `Clip.Record` (F6) in the game client, game.json `"clips"`, MCP `clip_record` / `clip_list`, Studio Video window "Record a clip", built-in Motion-JPEG/PCM .mov. V4b: platform H.264/AAC encoders |
 | V5 | Instant replay (last N seconds), full-screen skippable clips, devlog with frames, web demo | planned |
 
 Mac, Android and Windows codec backends are verified on real devices before the feature is called ready; Linux
 results do not stand in for them.
+
+## Clip recording (stage V4)
+
+**Player.** `Clip.Record` (default F6; an InputFlow action in its own context `Clips`, rebindable like any other)
+starts recording what the player sees and hears; pressing it again saves the clip to
+`userDataDir()/clips/clip_<date>_<time>.mp4` (`.mov` with the built-in codec) and shows "Clip saved: <name>". The
+action works in menus too, never while a text field has the keyboard. A running clip is saved when the game quits.
+game.json:
+
+```json
+"clips": {"fps": 30, "maxWidth": 1920, "maxHeight": 1080, "bitrateKbps": 8000, "sound": true}
+```
+
+`"clips": false` turns recording off for a game.
+
+**Agents and Studio.** MCP `clip_record` runs the real game client for `seconds` on the start screen or on map
+index `map` (recording starts once the match is on screen, after loading) and saves the clip under
+`captures/clips/` of the game; it returns the clip's length, size, codec, a
+picture from its middle and the client log. `clip_list` lists those clips, newest first. The Studio Video window has
+"Record a clip" (seconds, map) and selects the new clip in its file list. Tools set `AIVERSE_CLIP=<path>` (record from
+the first frame; with `AIVERSE_CLIP_WAIT_MATCH=1` from the first frame of a match), `AIVERSE_CLIP_SECONDS`,
+`AIVERSE_CLIP_FPS`, `AIVERSE_CLIP_QUIT=1` (quit once the clip is saved). In capture runs (`AIVERSE_EXIT_AFTER_FRAMES`) the clip
+runs on game time (1/60 s per frame) and encodes in the frame, so it is the same on every machine; those runs have
+no sound (`AIVERSE_AUDIO=off`).
+
+**Native API.**
+
+```cpp
+#include "engine/video/ClipCapture.h"
+video::ClipCapture clip;
+video::ClipConfig cfg;
+cfg.path = "clips/run";                          // extension set to .mp4 / .mov
+clip.start(cfg, &audioEngine);                     // turns on AudioEngine::outputTap
+// every frame, inside the gfx frame:
+clip.frame(device, microsecondsSinceStart);       // asks for the presented frame when one is due
+video::ClipStatus s;
+clip.stop(&s);                                     // s.path, s.frames, s.dropped, s.durationUs, s.bytes
+```
+
+`ClipRecorder` alone takes pictures (`pushFrame`, RGBA8 or NV12) and sound (`pushSound`) from any source, for tools
+that render offscreen.
+
+**How it keeps time.** Pictures carry times on one recording clock; a picture is taken when it is due for the clip's
+fps. The worker writes each picture one behind, so its length is the time to the next picture: a dropped picture
+(worker behind, queue of `maxQueuedFrames`) leaves the previous one on screen and the clip stays real time. The first
+picture is the start of the clip: sound from before it is dropped, and a clip with less sound than picture (no audio
+device, a quiet start) is padded with silence, so both tracks start and end together. Measured: a white flash and a
+click handed over at the same instant land at the same clip time (within one picture) also when the pictures start
+0.5 s after the sound (tests/video/video_clip_test.cpp).
+
+**Size and codecs.** Pictures larger than the limit are halved (2x2 box, GPU twin `video.rgba_halve`) until they fit,
+then cut to even width and height for 4:2:0 encoders. The built-in Motion-JPEG codec runs on one CPU thread, so its
+limit is 1280x720; platform H.264 encoders (V4b) take up to 1920x1080 by default. H.264/HEVC with AAC goes into .mp4;
+anything with Motion-JPEG or PCM into .mov.
+
+**Limits now.** Presented frames come from `Device::captureNextFrame`: on Vulkan that waits for the frame's GPU work
+(a stall of one frame's GPU time per picture), other backends deliver a frame or two later. A tool that asks for the
+same frame (a screenshot) takes the slot for that frame and the clip skips one picture. Platform H.264/AAC encoders
+come in V4b; until then every platform records Motion-JPEG + PCM.
 
 ## Platform decoders and cameras (stage V3)
 

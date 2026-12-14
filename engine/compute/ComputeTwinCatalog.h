@@ -92,6 +92,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("bake.lightmap", "bake", "engine/bake/BakeScene.h", "engine/bake/GpuBaker.h", Tolerance) \
     X("video.yuv_to_rgb", "video", "engine/video/VideoColor.h", "engine/video/GpuVideoColor.h", BitExact) \
     X("video.rgb_to_nv12", "video", "engine/video/VideoColor.h", "engine/video/GpuVideoColor.h", BitExact) \
+    X("video.rgba_halve", "video", "engine/video/VideoColor.h", "engine/video/GpuVideoColor.h", BitExact) \
     X("video.container", "video", "engine/video/Mp4.h", "", Exempt) \
     X("mods.signature", "mods", "engine/mods/Ed25519.h", "", Exempt) \
     X("mods.resolve", "mods", "engine/mods/Mods.h", "", Exempt) \
@@ -105,6 +106,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("video.codec_config", "video", "engine/video/CodecConfig.h", "", Exempt) \
     X("video.platform_codecs", "video", "engine/video/VideoCodecPlatform.h", "", Exempt) \
     X("video.camera_capture", "video", "engine/video/CameraCapture.h", "", Exempt) \
+    X("video.clip_recorder", "video", "engine/video/ClipRecorder.h", "", Exempt) \
     X("animation.landmark_json", "animation", "engine/animation/capture/LandmarkJson.h", "", Exempt) \
     X("animation.face_json", "animation", "engine/animation/capture/FaceJson.h", "", Exempt) \
     X("animation.capture_loess", "animation", "engine/animation/capture/TrackCleanup.h", "engine/animation/capture/GpuCapture.h", Tolerance) \

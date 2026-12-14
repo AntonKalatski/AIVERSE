@@ -576,6 +576,28 @@ void registerUiOps(Workspace& ws) {
         [&ws](const Json& p) { return runUiPreview(ws, p, std::string()); }});
 }
 
+std::string runGameClient(const Workspace& ws, const std::vector<std::pair<std::string, std::string>>& env,
+                          const std::vector<std::string>& args, int& rc) {
+    if (ws.gameExe.empty() || !fs::exists(ws.gameExe)) throw std::runtime_error("game client (AiverseGame) not found next to the editor / aiversemcp");
+    if (ws.project.dir.empty()) throw std::runtime_error("no game is open: call open_game first");
+    const fs::path cwd = engineAssetsRoot(ws, ws.gameExe);
+    std::string argText;
+    for (const auto& a : args) argText += " " + shellArg(a);
+#if defined(_WIN32)
+    _putenv_s("AIVERSE_CONTENT", ws.project.dir.c_str());
+    for (const auto& [k, v] : env) _putenv_s(k.c_str(), v.c_str());
+    const std::string cmd = "cd /d " + shellArg(cwd.string()) + " && " + shellArg(ws.gameExe) + argText + " 2>&1";
+    std::string out = runCapture(cmd, rc);
+    for (const auto& kv : env) _putenv_s(kv.first.c_str(), "");
+    return out;
+#else
+    std::string cmd = "cd " + shellArg(cwd.string()) + " && AIVERSE_CONTENT=" + shellArg(ws.project.dir);
+    for (const auto& [k, v] : env) cmd += " " + k + "=" + shellArg(v);
+    cmd += " " + shellArg(ws.gameExe) + argText + " 2>&1";
+    return runCapture(cmd, rc);
+#endif
+}
+
 // ui_preview's client run, shared with the localization fit check (i18n_fit_check): `textReport` set
 // makes the client write UiLayer::textOverflows() of its last frames there (AIVERSE_UI_TEXT_REPORT).
 Json runUiPreview(Workspace& ws, const Json& p, const std::string& textReport) {

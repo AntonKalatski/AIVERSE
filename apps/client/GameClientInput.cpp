@@ -250,6 +250,7 @@ void GameClient::event(const Event& incoming) {
     inputShortcuts_.setPossessionEnabled(screen_==Screen::Playing && possessedUnit().valid());
     const auto inputActions=inputShortcuts_.onEvent(e,screen_==Screen::Playing && !uiWants && !howtoOpen_ && sim_);
     voice_.onEvent(e, !ui_.textInputFocused());   // Voice.* actions work in menus too, never while typing
+    clip_.onEvent(e, !ui_.textInputFocused());    // Clip.Record works in menus too
     if (platform::isTouchDevice() && (e.type == EventType::FocusLost || e.type == EventType::FocusGained))
         voice_.setPaused(e.type == EventType::FocusLost);   // mobile app in the background: microphone and voices off
     if(!uiWants && screen_==Screen::Playing && !directControlActive() &&

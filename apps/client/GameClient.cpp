@@ -337,6 +337,7 @@ void GameClient::initAudio() {
     menuMusic();
     loadHaptics();
     voice_.configure(manifest_);   // game.json "voice" (ClientVoice.h)
+    clip_.configure(manifest_);    // game.json "clips" (ClientClip.h)
 }
 
 void GameClient::loadHaptics() {
@@ -704,6 +705,7 @@ void GameClient::shutdown() {
     loadingSplash_.shutdown();
     net_.reset(); // detaches from the simulation before it goes away
     stopLan();
+    clip_.shutdown();   // a running clip is saved before the mixer stops
     videoShutdown();
     fx_->shutdown();
     sound_.detach();
@@ -1291,6 +1293,9 @@ void GameClient::frame(gfx::Device& dev, double dt) {
     } computeFrameGuard{*this, dev};
     if (online_) online_->update(dt);   // online backend: replies to UI Lua, matchmaking poll (docs/online-backend.md)
     try { telemetry_.frame(dev, dt); } catch (...) {}   // diagnostics never stop a frame
+    try { clip_.frame(dev, audio_, dt, inMatch(), clipNotice()); } catch (const std::exception& e) {   // asks for this presented frame
+        std::fprintf(stderr, "[clip] %s\n", e.what());
+    }
 #if defined(AIVERSE_AR_PROBE)
     try { clientArProbeFrame(dt); } catch (...) {}      // AR device check (CMake AIVERSE_AR_PROBE, ClientArProbe.cpp)
 #endif

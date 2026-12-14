@@ -1164,7 +1164,7 @@
         },
         {
           "id": "reel-clip-recording",
-          "status": "planned",
+          "status": "in-progress",
           "target": "4.2.0",
           "title": "Запись геймплея в MP4 одной кнопкой",
           "titleEn": "One-button gameplay recording to MP4",

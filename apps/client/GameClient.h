@@ -85,6 +85,7 @@
 #include "ClientGamepad.h"
 #include "ClientInputRouting.h"
 #include "ScreenReaderInput.h"
+#include "ClientClip.h"
 #include "ClientVoice.h"
 #include "engine/view/game/GameViewScript.h"
 #include "engine/compute/ComputeRuntime.h"
@@ -723,6 +724,7 @@ private:
     Indirect<video::VideoSystem> video_;      // REEL: VideoSource entities, sound and in-world screens (ClientVideo.cpp)
     void videoUpdate(float dt);               // once per frame after the view drew the scene objects
     void videoShutdown();                     // voices and textures go before audio_ and the device
+    ClientClip::Notice clipNotice();          // clip messages on screen (the "clip" table of the language files)
     std::vector<uint64_t> videoScreens_;      // entities whose screen is bound in view_ (sorted)
     // fx_ through GameClient.cpp, so units that only start / stop / tune effects do not compile ClientFx.h
     int fxQuality() const;
@@ -784,6 +786,7 @@ private:
     void computeFrame(gfx::Device& dev, double cpuFrameMs);   // GameClient.cpp: attach to the match, re-decide paths
     std::unique_ptr<Simulation> sim_;
     std::unique_ptr<net::NetClient> net_;     // after sim_: destroyed first, so it never outlives the sim it drives
+    ClientClip clip_;                         // one-button clip recording (ClientClip.h); stops before audio_ goes
     ClientVoice voice_;                       // after net_: destroyed first (its session talks through net_); ClientVoice.h
     struct CityLink;                          // a persistent city on a server (ClientCity.cpp, docs/city-server.md)
     std::shared_ptr<CityLink> city_;          // after sim_ too; reset before the simulation it shows the city in
