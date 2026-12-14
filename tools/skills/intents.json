@@ -665,6 +665,32 @@
       "docs": [
         "docs/uiwindows-audio-import.md"
       ]
+    },
+    {
+      "id": "planet-creatures",
+      "phrases": [
+        "populate world",
+        "populate planet",
+        "creatures for",
+        "alien creature",
+        "evolve creature",
+        "predator legs",
+        "заселить мир",
+        "засели мир",
+        "заселить планет",
+        "существ для",
+        "хищник ног",
+        "инопланетн существ"
+      ],
+      "skills": [
+        "aiverse-genesis-world"
+      ],
+      "owner": "GENESIS Studio plugin (external, AIVERSE-SDK-GENESIS repository)",
+      "use": "MCP genesis_world with preset/planet keys, seed, style, budgetMs and creatures [{role, count, legs 4, scary, minSizeMm, maxSizeMm}] and summary:true; genesis_world_options lists values. Report design.requests[].unmet and warnings. GLB baking is offline (examples/world.py in the GENESIS repository).",
+      "fallback": "Without the plugin installed the tools are absent: ask the user to install GENESIS in Plugin Manager; do not imitate creatures with other tools.",
+      "docs": [
+        "skills/world/aiverse-genesis-world/SKILL.md"
+      ]
     }
   ]
 }
