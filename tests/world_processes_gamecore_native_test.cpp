@@ -1863,6 +1863,9 @@ static void checkGameCorePlanetTerrainPersistence(){
     // Main used v11 for nondefault seats on unedited maps.
     SimSnapshot seats;
     sim->saveState(seats);
+    // Seats travel inside the World; SimSnapshot::players is an override applied on load (ECS-only E1.1).
+    AIVERSE_TEST_CHECK(seats.players.empty());
+    seats.players=sim->players().toVector();
     AIVERSE_TEST_CHECK(!seats.players.empty());
     auto& seat=seats.players.front();
     seat.controller=seat.controller==SeatController::Computer?SeatController::Human:SeatController::Computer;

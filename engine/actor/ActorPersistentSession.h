@@ -31,18 +31,23 @@ class ActorPersistentSession {
             componentTypeId<LocomotionBody>(),componentTypeId<lib::systems::GearLoadout>(),
             componentTypeId<Vehicle>(),componentTypeId<Loot>(),componentTypeId<Projectile>(),
             componentTypeId<vehicles::VehicleDrive>(),componentTypeId<vehicles::VehicleOccupant>(),
-            componentTypeId<world::RegionStableIdentity>()
+            componentTypeId<world::RegionStableIdentity>(),
+            componentTypeId<PlayerInfo>()   // Simulation player seats: restored from the restart metadata
         };
         auto derived=ActorHost::portableDerivedResourceTypes();
         std::set<uint32_t> resources(derived.begin(),derived.end());
         for(auto id:{componentTypeId<StateResource>(),componentTypeId<vehicles::RaceState>(),
             componentTypeId<world::RegionMoveRequests>(),componentTypeId<world::RegionDirtyQueue>(),
-            componentTypeId<world::RegionEntityLedger>()})resources.insert(id);
+            componentTypeId<world::RegionEntityLedger>(),componentTypeId<PlayerRoster>()})resources.insert(id);
         for(auto id:w.activeComponentTypes())if(!components.contains(id))return false;
         for(auto id:w.activeResourceTypes())if(!resources.contains(id))return false;
         const auto entities=w.entityState();
+        // Player seat entities are not region entities; the restart metadata carries them.
+        size_t seats=0;
+        if(const auto* roster=w.resourceConst<PlayerRoster>())
+            for(auto e:roster->bySlot)if(w.alive(e))++seats;
         return entities.pendingDestroy.empty()&&
-            size_t(std::count(entities.alive.begin(),entities.alive.end(),uint8_t(1)))==ledger.liveCount();
+            size_t(std::count(entities.alive.begin(),entities.alive.end(),uint8_t(1)))==ledger.liveCount()+seats;
     }
     using StateResource=actor::State;
     world::NativeRestartState::CommandPolicy commandPolicy()const{
@@ -132,7 +137,7 @@ public:
         // pointer. The worker's graph/schema validation is private; configured
         // host content validation runs once on the owner before publication.
         const auto identity=identity_;const auto seed=sim_.config().seed;
-        const auto rate=sim_.tickRate();const auto players=sim_.players();
+        const auto rate=sim_.tickRate();const std::vector<PlayerInfo> players=sim_.players().toVector();
         auto offline=[identity,seed,rate,players](const State& s){
             world::NativeRestartState::Data meta;
             if(!coverage(s.world,s.ledger)||!ActorDurableComponents::supportedWorld(s.world)||

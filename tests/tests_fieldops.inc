@@ -257,7 +257,8 @@ TEST(fieldops_metaltide_bots_use_the_mechanics) {
         sim.step();
         for (auto& ev : sim.events())
             if (ev.type == game::kEvBuildDone || ev.type == game::kEvTrainDone) built.insert(mod(sim).rules().types[size_t(ev.value)].id);
-        if (t % 200 == 0 && !mod(sim).sensors()->blips(sim, 1).empty()) ++blipTicks;
+        // Sampled every second: contacts last a few seconds, a sparser sample can miss every one of them.
+        if (t % 20 == 0 && !mod(sim).sensors()->blips(sim, 1).empty()) ++blipTicks;
     }
     std::string list;
     for (auto& b : built) list += b + " ";

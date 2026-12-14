@@ -295,3 +295,12 @@ in `tools/ecs/ecs_debt.json`. First adopters: `engine/mechanics/EcsTimedMechanic
 `ecs_cross_host_timed_mechanics_test`). Plan E1-E9 and the audit: `docs/agents/ecs-only-audit.md`; manifest
 `docs/features/ecs-only-migration.json`.
 
+
+## ECS-only migration E1.1: player seats are entities (2026-12-14)
+`Simulation` keeps no player vector: every seat is an entity with `PlayerInfo`, and the `PlayerRoster` resource maps
+slot to entity (`Simulation::playerEntity(slot)`). `players()` returns a non-copyable view in slot order (index,
+iterate, `toVector()`; converts to `std::vector<PlayerInfo>`), so existing callers are unchanged. Seat entities are
+created before `GameModule::setup`, so module entities start after them. The save stream still writes the seat list;
+a load writes it back into the same seat entities. `SimSnapshot::players` is now only an override for staged worlds
+(`NativeRestartState`); `saveState` leaves it empty. Module savers count `Simulation::kCorePools` as known pools; the
+actor region checkpoint accepts the seat pool and entities beside the ledger. Live edit refuses to remove a seat.

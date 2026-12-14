@@ -267,7 +267,8 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     a.moduleHashVersion = (pools & cadenceHash) ? 1 : 0;
     pools &= ~cadenceHash;
     // Native C++ extra pools are allowed only when registered for deterministic persistence.
-    if (a.writing() && w.poolCount() != kPools::count + sim.persistentEcs().componentCount()) return false;
+    // Simulation-owned pools (player seats) are saved by the Simulation itself.
+    if (a.writing() && w.poolCount() != kPools::count + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
     const size_t expect = a.writing() ? kPools::count : a.formatVersion < 7 ? kPoolsBefore7 : a.formatVersion < 8 ? kPoolsBefore8 : kPools::count;
     if (!a.writing() && pools != expect) { a.fail(); return false; }
     kPools::run(a, w, expect);

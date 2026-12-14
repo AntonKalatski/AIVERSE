@@ -105,7 +105,7 @@ void wireTests() {
 
 void slotTests() {
     auto s = glow();
-    const Entity lit{0, 0}, plain{1, 0};
+    const Entity lit{1, 0}, plain{2, 0};   // entity 0 is the player seat (ECS-only E1.1)
     const Json values = objectComponentValues(*s, lit);
     const Json& g = values["test.glow"];
     // on (1) + power (8) + hue (2) + marks count (4) = 4 slots.
@@ -152,7 +152,7 @@ void slotTests() {
     e.bytes = hot;
     check(s->applyLiveEdit(e) == LiveEditResult::Refused && s->liveEditWhy().find("power above 100") != std::string::npos,
           "load validator refuses");
-    LiveEdit stale = e; stale.entity = {0, 7};
+    LiveEdit stale = e; stale.entity = {1, 7};
     check(s->applyLiveEdit(stale) == LiveEditResult::StaleEntity, "stale entity");
     check(s->checksum() == h0 && s->executedCommands().size() == n0, "refusals unchanged");
 
@@ -171,7 +171,7 @@ void slotTests() {
 void sessionTests() {
     auto c = glow();
     for (int i = 0; i < 4; ++i) c->step();
-    const Entity lit{0, 0}, plain{1, 0}, other{2, 0};
+    const Entity lit{1, 0}, plain{2, 0}, other{3, 0};   // entity 0 is the player seat
     ObjectPatchAdapter adapter({c.get(), [] { return true; }});
     const Scope scope{std::string(40, 'a'), std::string(64, 'b'), std::string(32, 'c'), 3};
     Barrier barrier{scope, c->tick(), true, true, true};

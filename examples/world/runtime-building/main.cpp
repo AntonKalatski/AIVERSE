@@ -106,9 +106,10 @@ public:
 
         auto& ecs=sim.world();
         rider=ecs.create();
-        // First ECS entity is a valid packed handle of zero. Keep this
-        // explicit regression for command, checkpoint and replica paths.
-        CHECK(rider.valid()&&rider.packed()==0);
+        // The first ECS entity (packed handle zero) is the first player seat since ECS-only E1.1;
+        // it stays a valid handle. The rider follows the two seats.
+        CHECK(sim.playerEntity(1).valid()&&sim.playerEntity(1).packed()==0);
+        CHECK(rider.valid()&&rider.index==uint32_t(sim.players().size()));
         stranger=ecs.create();
         const auto feet=buildingLocalToWorld((liftPose.x0+liftPose.x1)*0.5f,
              float(liftPose.yMm)/1000.f+liftPose.thickness,

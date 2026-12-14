@@ -560,7 +560,8 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
             ecs_guarded_failure_test
             ecs_wave_replay_test
             ecs_simulation_bridge_test
-            ecs_system_access_test)
+            ecs_system_access_test
+            ecs_player_entities_test)
         add_executable(aiverse_${test_name} tests/${test_name}.cpp)
         target_link_libraries(aiverse_${test_name} PRIVATE aiverse_engine Threads::Threads)
         add_test(NAME ${test_name} COMMAND aiverse_${test_name})
