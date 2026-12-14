@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "modeling-asset-pack-warnings-dangling",
+  "owner": "studio",
+  "changed_paths": [
+    "libraries/modeling/AssetPack.cpp",
+    "tests/modeling/asset_pack.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "buildAssetPack in libraries/modeling/AssetPack.cpp keeps the describeModel result in a named local before iterating its warnings; the range-for no longer reads a destroyed temporary.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-asset-pack-warnings-dangling-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One local variable added; no new code paths or owners.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-asset-pack-warnings-dangling-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Pack layout and report format are unchanged.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "describeModel is still called once per model; no extra work.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC focused test run locally; Linux clang AddressSanitizer runs on fork CI; macOS not run (Mac quick gate asked of the project owner). Results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-asset-pack-warnings-dangling-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-asset-pack-warnings-dangling-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Library change only; no headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/modeling/asset_pack.cpp now checks that a describeModel warning reaches the pack report as \"<name>: <warning>\". Local and fork CI results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-asset-pack-warnings-dangling-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-asset-pack-warnings-dangling-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The handoff records the lifetime bug and the fix; no user-facing documentation changes.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-asset-pack-warnings-dangling-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

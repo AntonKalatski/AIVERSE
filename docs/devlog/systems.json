@@ -5461,6 +5461,16 @@
           "titleEn": "Rules edits report the loader error instead of every later key as unread",
           "text": "Если полная загрузка останавливается на открытой карте, rules_set и rules_merge возвращают ошибку загрузчика, а не список «непрочитанных» ключей.",
           "textEn": "When the full load stopped early on the open map (for example, the map still places a unit type the rules no longer have), rules_set and rules_merge reported every block after that point as an unknown key the loader never reads. They now return loadError with the loader message and no unknownKeys; map_validate already lists the loader error itself."
+        },
+        {
+          "id": "modeling-asset-pack-warnings-dangling",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Пакет моделей: предупреждения describeModel без чтения освобождённой памяти",
+          "titleEn": "Modeling asset pack: copy describeModel warnings without reading freed memory",
+          "text": "buildAssetPack читал предупреждения describeModel из уже уничтоженного временного объекта. Результат теперь хранится в локальной переменной, а тест проверяет, что предупреждения попадают в отчёт пакета.",
+          "textEn": "buildAssetPack iterated the warnings of a describeModel result that was already destroyed, a heap use-after-free that AddressSanitizer reports in the modeling_asset_pack test. The result is now kept in a local variable, and the test checks that a model warning reaches the pack report as \"<name>: <warning>\"."
         }
       ],
       "enablesEn": [
