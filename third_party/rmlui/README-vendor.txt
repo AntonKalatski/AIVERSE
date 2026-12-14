@@ -6,3 +6,5 @@ Local change: Source/Lua/Interpreter.cpp loads scripts in text mode only (luaL_l
 precompiled Lua bytecode can't be checked and may crash the VM, so game content can't ship it.
 Local change: Element::SetOwnerDocument / ~ElementDocument backport RmlUi b744eb855b (RmlUi #968): a document
 being destroyed detaches its descendants first, so ~Element never calls into ElementDocument (UBSan vptr).
+Local change: ~Element destroys its meta objects (ElementScroll) before its children, backport RmlUi 72437a0763
+(RmlUi #968): ~WidgetScroll no longer removes listeners from scrollbar elements already destroyed (UBSan vptr).

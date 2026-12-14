@@ -4431,6 +4431,16 @@
           "displaySystem": "localization"
         },
         {
+          "id": "rmlui-scroll-destruction",
+          "status": "in-progress",
+          "date": "2026-12-13",
+          "target": null,
+          "title": "Уничтожение прокручиваемого элемента интерфейса без неопределённого поведения",
+          "titleEn": "Destroying a scrolling UI element without undefined behavior",
+          "text": "Деструктор Element в RmlUi сначала уничтожал дочерние элементы, а затем ElementScroll; деструктор WidgetScroll снимал обработчики с уже уничтоженных элементов полосы прокрутки, и UBSan сообщал об ошибке vptr в тестах viewport. Перенесено исправление из RmlUi (72437a0763): ElementScroll уничтожается раньше дочерних элементов.",
+          "textEn": "RmlUi's ~Element destroyed its children before its ElementScroll; ~WidgetScroll then removed listeners from scrollbar elements that were already destroyed, and UBSan reported a vptr error in the viewport tests. Backported the RmlUi fix (72437a0763): ElementScroll is destroyed before the children."
+        },
+        {
           "id": "rmlui-document-destruction",
           "status": "in-progress",
           "date": "2026-12-09",
