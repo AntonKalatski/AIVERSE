@@ -7580,8 +7580,8 @@
         },
         {
           "id": "webgpu-render-tier",
-          "status": "in-progress",
-          "date": null,
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.2.0",
           "title": "Уровень рендера WebGPU: compute-GI, тени и отсечение в браузере",
           "titleEn": "WebGPU render tier: compute GI, shadows and culling in the browser",
