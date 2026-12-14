@@ -51,6 +51,19 @@ def region_mean(img, x0, y0, x1, y1):
     return s / n
 
 
+def region_change(a, b, x0, y0, x1, y1):
+    """Mean absolute luma difference per pixel: a moving picture can keep its mean brightness."""
+    w, h, pa = a
+    pb = b[2]
+    s = n = 0
+    for y in range(int(y0 * h), int(y1 * h), 2):
+        for x in range(int(x0 * w), int(x1 * w), 2):
+            i = (y * w + x) * 3
+            s += abs((pa[i] + pa[i + 1] * 2 + pa[i + 2]) - (pb[i] + pb[i + 1] * 2 + pb[i + 2]))
+            n += 4
+    return s / n
+
+
 def run(frames, tmp, capture=None):
     env = dict(os.environ, AIVERSE_AUDIO="null", AIVERSE_SCREENSHOT=str(tmp / f"f{frames}.ppm"),
                AIVERSE_EXIT_AFTER_FRAMES=str(frames))
@@ -71,8 +84,9 @@ with tempfile.TemporaryDirectory() as t:
     # Screen interiors in the default camera of the demo (left / right), as fractions of the frame.
     for name, box in (("left", (0.22, 0.30, 0.38, 0.44)), ("right", (0.62, 0.30, 0.78, 0.44))):
         e, l = region_mean(early, *box), region_mean(late, *box)
-        print(f"  {name} screen mean {e:.1f} -> {l:.1f}")
-        if abs(e - l) < 2.0:
+        d = region_change(early, late, *box)
+        print(f"  {name} screen mean {e:.1f} -> {l:.1f}, per-pixel change {d:.1f}")
+        if d < 2.0:
             fails.append(f"{name} screen did not change between frame 150 and 330")
         if e < 40:
             fails.append(f"{name} screen is dark (no picture bound)")
