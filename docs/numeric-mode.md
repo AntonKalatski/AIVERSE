@@ -65,7 +65,8 @@ Tests in the float build:
 - Integer GPU twins (Q16 kernels) are checked against the double CPU reference by a stated tolerance in a float
   tree: ORCA velocities within 1e-3 for 99% of agents (`tests/render/nav_gpu_orca_fixture.h`, twin bench), the game
   ORCA switch within 5e-2 world units over 24 ticks (`tests/compute/GameOrcaGpuCheck.h`), cube-sphere cells equal or
-  adjacent, at most 1% differing (`tests/render/spatium_gpu48_fixture.h`). Twins with a float kernel
+  adjacent, at most 1% differing; sphere-route clearance walks equal except corner grazes (stop cells adjacent, at
+  most 5%), other differences at most 1% (`tests/render/spatium_gpu48_fixture.h`). Twins with a float kernel
   (`engine/compute/GpuReal.h`, LIQUA) keep their own tolerance.
 - Known float-only behaviour: timers that sum tick lengths treat a remainder under 1 ns as elapsed
   (`engine/mechanics/AttackTiming.h`); time-series recordings keep the exact Q16 text value of every sample
