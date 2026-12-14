@@ -115,7 +115,7 @@ void GameCore::mechTickSociety(Simulation& sim) {
                 const MapGrid& g = gs.grid;
                 for (int k = 0; k < 8; ++k) {
                     int x = int(sim.rng().below(uint32_t(g.w))), y = int(sim.rng().below(uint32_t(g.h)));
-                    if (o.player < gs.vision.size() && gs.vision[o.player][size_t(g.index(x, y))] == 0 && g.passable(x, y, ut.pathLayer)) {
+                    if (o.player < game::sideCount<game::SideVision>(w) && game::sideOf<game::SideVision>(w, o.player).cells[size_t(g.index(x, y))] == 0 && g.passable(x, y, ut.pathLayer)) {
                         od.type = OrderType::Move; od.point = g.cellCenter(x, y); od.param = 1;
                         go.push_back({e, od});
                         return;

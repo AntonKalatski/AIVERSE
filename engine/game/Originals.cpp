@@ -346,8 +346,8 @@ void GameCore::economyOriginals(Simulation& sim) {
         }
         for (size_t r = 0; r < nr; ++r) if (p.income[r] > Real{}) p.income[r] = p.income[r] * incMult[r];
         // territory income (e.g. mana per claimed tile)
-        if (pi < gs.territoryCells.size())
-            for (auto& a : rules_.territory.incomePerCell) p.income[a.res] += a.value * gs.territoryCells[pi];
+        if (pi < game::sideCount<game::SideTerritory>(w))
+            for (auto& a : rules_.territory.incomePerCell) p.income[a.res] += a.value * game::sideOf<game::SideTerritory>(w, pi).cells;
     }
     // supply lines: a captured point pays only while its sector is linked to the sector of
     // an own key structure (the headquarters) through own sectors

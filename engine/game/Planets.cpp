@@ -152,11 +152,11 @@ Vec3 GameCore::worldPosition(Simulation& sim, Entity e, uint32_t tick) const {
 uint8_t GameCore::cellVision(Simulation& sim, uint8_t player, int body, int face, int x, int y) const {
     auto* gs = sim.world().resource<GameState>();
     const Surface* s = surface(sim);
-    if (!s || body < 0 || size_t(body) >= s->bodies.size() || player >= gs->vision.size()) return 0;
+    if (!s || body < 0 || size_t(body) >= s->bodies.size() || player >= game::sideCount<game::SideVision>(sim.world())) return 0;
     const BodyDef& b = s->bodies[size_t(body)];
     if (!b.hasSurface() || face < 0 || face > 5 || x < 0 || y < 0 || x >= b.faceSize || y >= b.faceSize) return 0;
     if (player == 0) return 2;
-    return gs->vision[player][size_t(s->gridCell(body, face, x, y))];
+    return game::sideOf<game::SideVision>(sim.world(), player).cells[size_t(s->gridCell(body, face, x, y))];
 }
 
 Vec3 GameCore::lift(Simulation& sim, Vec3 p, Real h) const {

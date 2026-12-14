@@ -2503,7 +2503,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
     auto* arsenal = m->arsenal();
     auto* directControl = m->directControl();
     // radar / sonar contacts of the viewer outside its sight: drawn as blips (Sensors.h)
-    const bool fogMemory = viewer != 0 && R.fog.memory && viewer < gs.fogMemory.size();   // FogMemory.cpp
+    const bool fogMemory = viewer != 0 && R.fog.memory && viewer < game::sideCount<game::SideFogMemory>(w);   // FogMemory.cpp
     std::vector<Entity> blips;
     if (Sensors* sn = m->sensors(); sn && viewer != 0) { blips = sn->blips(sim, viewer); std::sort(blips.begin(), blips.end(), [](Entity a, Entity b) { return a.index < b.index; }); }
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
@@ -2588,7 +2588,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         else if (viewer != 0 && o.player != viewer && !sim.allied(o.player, viewer)) {
             // enemies only when visible; neutral structures (resources) once explored
             int x = int(t.pos.x.floorInt()), y = int(t.pos.z.floorInt());
-            uint8_t v = gs.grid.inside(x, y) ? gs.vision[viewer][size_t(gs.grid.index(x, y))] : 0;
+            uint8_t v = gs.grid.inside(x, y) ? game::sideOf<game::SideVision>(w, viewer).cells[size_t(gs.grid.index(x, y))] : 0;
             so.visible = ut.structure && o.player == 0 ? v >= 1 : v == 2;
         }
         if (so.visible && ut.trap >= 0 && viewer != 0 && o.player != viewer && !sim.allied(o.player, viewer) && w.has<TrapState>(e) &&
@@ -2605,7 +2605,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         out.objects.push_back(std::move(so));
     });
     if (fogMemory)   // remembered objects that no longer exist (the viewer has not seen them go yet)
-        for (const FogMemoryRecord& r : gs.fogMemory[viewer]) {
+        for (const FogMemoryRecord& r : game::sideOf<game::SideFogMemory>(w, viewer).records) {
             if (w.alive(r.entity)) continue;
             SceneObject so;
             fillRemembered(so, r, R);
@@ -2627,7 +2627,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
             so.moving = b.moving && fl > 1e-4f;
             if (viewer != 0) {
                 int x = int(b.pos.x.floorInt()), y = int(b.pos.z.floorInt());
-                so.visible = gs.grid.inside(x, y) && gs.vision[viewer][size_t(gs.grid.index(x, y))] == 2;
+                so.visible = gs.grid.inside(x, y) && game::sideOf<game::SideVision>(w, viewer).cells[size_t(gs.grid.index(x, y))] == 2;
             }
             out.objects.push_back(std::move(so));
         }
@@ -2659,7 +2659,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         so.pos = lerp(toF(t.prevPos), toF(t.pos), alpha);
         if (viewer != 0) {
             int x = int(t.pos.x.floorInt()), y = int(t.pos.z.floorInt());
-            so.visible = gs.grid.inside(x, y) && gs.vision[viewer][size_t(gs.grid.index(x, y))] == 2;
+            so.visible = gs.grid.inside(x, y) && game::sideOf<game::SideVision>(w, viewer).cells[size_t(gs.grid.index(x, y))] == 2;
         }
         out.objects.push_back(std::move(so));
     });

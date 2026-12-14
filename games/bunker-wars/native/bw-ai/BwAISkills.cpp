@@ -550,10 +550,10 @@ void BwImpl::initCasters(Ctx& c) {
     BwAI& ai = c.ai;
     ai.casters_.clear();
     GameState& gs = c.m.state(c.sim);
-    if (c.me() >= gs.playerAbilities.size()) return;
+    if (c.me() >= game::sideCount<game::SideAbilities>(c.sim.world())) return;
     int slot = 0;
-    for (size_t k = 0; k < c.R.playerAbilities.size() && k < gs.playerAbilities[c.me()].size(); ++k) {
-        if (!gs.playerAbilities[c.me()][k].owned) continue;
+    for (size_t k = 0; k < c.R.playerAbilities.size() && k < game::sideOf<game::SideAbilities>(c.sim.world(), c.me()).list.size(); ++k) {
+        if (!game::sideOf<game::SideAbilities>(c.sim.world(), c.me()).list[k].owned) continue;
         const PlayerAbilityDef& a = c.m.playerAbilityFor(c.sim, c.me(), int(k));
         if (a.passive || a.autoEvery > Real{}) continue;
         BwAI::Caster cs;

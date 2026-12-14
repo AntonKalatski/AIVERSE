@@ -59,8 +59,8 @@ bool GameClient::rectMode() const {
 Entity GameClient::possessedUnit() const {
     if (!sim_ || spectator_) return kNullEntity;
     auto* gs = sim_->world().resource<GameState>();
-    if (!gs || human_ >= gs->possessed.size()) return kNullEntity;
-    Entity e = gs->possessed[human_];
+    if (!gs || human_ >= game::sideCount<game::SidePossessed>(sim_->world())) return kNullEntity;
+    Entity e = game::sideOf<game::SidePossessed>(sim_->world(), human_).unit;
     return e.valid() && sim_->world().alive(e) ? e : kNullEntity;
 }
 
@@ -80,8 +80,8 @@ void GameClient::buildTools(UiState& s) {
     auto& gs = mod().state(*sim_);
     const uint32_t tick = sim_->tick(), rate = std::max<uint32_t>(1, sim_->tickRate());
 
-    if (human_ < gs.playerAbilities.size()) {
-        const auto& mine = gs.playerAbilities[human_];
+    if (human_ < game::sideCount<game::SideAbilities>(sim_->world())) {
+        const auto& mine = game::sideOf<game::SideAbilities>(sim_->world(), human_).list;
         for (size_t i = 0; i < rules_.playerAbilities.size() && i < mine.size(); ++i) {
             if (game::scriptHudAbility(manifest_, rules_.playerAbilities[i].id)) continue;
             const PlayerAbilityState& st = mine[i];
@@ -125,9 +125,9 @@ void GameClient::buildTools(UiState& s) {
         tool(tr("hud.road"), costText(rules_, rules_.roadNetwork.cost), mode_ == Mode::Road, [this] { mode_ = Mode::Road; });
         tool(tr("hud.remove_road"), "", mode_ == Mode::Unroad, [this] { mode_ = Mode::Unroad; });
     }
-    if (rules_.hand.max > 0 && human_ < gs.hand.size()) {
+    if (rules_.hand.max > 0 && human_ < game::sideCount<game::SideHand>(sim_->world())) {
         int n = 0;
-        for (Entity e : gs.hand[human_]) if (sim_->world().alive(e)) ++n;
+        for (Entity e : game::sideOf<game::SideHand>(sim_->world(), human_).units) if (sim_->world().alive(e)) ++n;
         if (n == 0 && mode_ == Mode::Drop) mode_ = Mode::Normal;
         tool(tr("hud.drop", Args().num("count", n).num("max", rules_.hand.max)), "", mode_ == Mode::Drop, [this] { mode_ = Mode::Drop; }, n > 0);
     }

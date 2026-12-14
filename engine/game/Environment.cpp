@@ -455,7 +455,7 @@ void Environment::fogTick(Simulation& sim) {
     if (!st || sim.tick() % 5 != 0) return;   // the vision system runs every 5 ticks
     GameState& gs = m_->state(sim);
     if (gs.fogMode == uint8_t(FogMode::None)) return;
-    const size_t np = std::min(gs.vision.size(), gs.visibleCells.size());
+    const size_t np = std::min(game::sideCount<game::SideVision>(sim.world()), game::sideCount<game::SideVisibleCells>(sim.world()));
     if (st->fogSeen.size() < np) st->fogSeen.resize(np);
     const Real t = Real::fromInt(int64_t(sim.tick())) / int64_t(std::max<uint32_t>(sim.tickRate(), 1));
     if (def_.fog.startTime > Real{} && t < def_.fog.startTime) {
@@ -473,14 +473,14 @@ void Environment::fogTick(Simulation& sim) {
                     const int dx = x - cx, dy = (y - cy) * e;
                     if (dx * dx + dy * dy > ri * ri) continue;
                     const size_t i = size_t(g.index(x, y));
-                    if (gs.vision[p][i] != 2) { gs.vision[p][i] = 2; gs.visibleCells[p].push_back(int32_t(i)); }
+                    if (game::sideOf<game::SideVision>(w, p).cells[i] != 2) { game::sideOf<game::SideVision>(w, p).cells[i] = 2; game::sideOf<game::SideVisibleCells>(w, p).cells.push_back(int32_t(i)); }
                 }
         }
     }
     if (!def_.fog.memory)
         for (size_t p = 1; p < np; ++p) {
-            for (int32_t i : st->fogSeen[p]) if (gs.vision[p][size_t(i)] == 1) gs.vision[p][size_t(i)] = 0;
-            st->fogSeen[p] = gs.visibleCells[p];
+            for (int32_t i : st->fogSeen[p]) if (game::sideOf<game::SideVision>(sim.world(), p).cells[size_t(i)] == 1) game::sideOf<game::SideVision>(sim.world(), p).cells[size_t(i)] = 0;
+            st->fogSeen[p] = game::sideOf<game::SideVisibleCells>(sim.world(), p).cells;
         }
 }
 

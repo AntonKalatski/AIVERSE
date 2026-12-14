@@ -1134,8 +1134,8 @@ int gPlayerAbilities(lua_State* L, Vm& vm) {
     uint8_t p; if (!playerArg(L, vm, 1, p)) return -1;
     const GameState& gs = m.state(sim);
     lua_createtable(L, int(R.playerAbilities.size()), 0);
-    if (p >= gs.playerAbilities.size()) return 1;
-    const auto& st = gs.playerAbilities[p];
+    if (p >= game::sideCount<game::SideAbilities>(sim.world())) return 1;
+    const auto& st = game::sideOf<game::SideAbilities>(sim.world(), p).list;
     const uint32_t tick = sim.tick(), rate = std::max<uint32_t>(1, sim.tickRate());
     for (size_t i = 0; i < R.playerAbilities.size() && i < st.size(); ++i) {
         const PlayerAbilityDef& d = R.advancedEffects ? m.playerAbilityFor(sim, p, int(i)) : R.playerAbilities[i];
@@ -1167,9 +1167,9 @@ int gSetAbilityCooldown(lua_State* L, Vm& vm) {
     if (!argFx(L, vm, 3, sec, "seconds")) return -1;
     GameState& gs = m.state(sim);
     const int i = R.findPlayerAbility(id);
-    if (i < 0 || p >= gs.playerAbilities.size() || size_t(i) >= gs.playerAbilities[p].size()) { lua_pushboolean(L, 0); return 1; }
+    if (i < 0 || p >= game::sideCount<game::SideAbilities>(sim.world()) || size_t(i) >= game::sideOf<game::SideAbilities>(sim.world(), p).list.size()) { lua_pushboolean(L, 0); return 1; }
     const Real ticks = std::max(Real{}, sec) * Real::fromInt(int64_t(sim.tickRate()));
-    gs.playerAbilities[p][size_t(i)].readyAt = sim.tick() + uint32_t((ticks + Real::fromRatio(65535, 65536)).toInt());
+    game::sideOf<game::SideAbilities>(sim.world(), p).list[size_t(i)].readyAt = sim.tick() + uint32_t((ticks + Real::fromRatio(65535, 65536)).toInt());
     lua_pushboolean(L, 1);
     return 1;
 }

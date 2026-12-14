@@ -311,3 +311,12 @@ entities (slots 1..N); the neutral side (slot 0) owns no seat and keeps its econ
 resource, so no extra entity shifts module entity indices. `SideRoster` (World resource) maps slot to entity (null for 0). Read and write through `game::sideEconomy(world, slot)`, `game::sideEconomySlots(world)` and
 `for (auto& eco : game::sideEconomies(world))` (slot order). The save stream still writes the slot-ordered list
 (`ioState(a, w, gs)`); `kSidePools` counts the pool. Editor world tree skips side entities.
+
+## ECS-only migration E1.3: per-side match data are components (2026-12-14)
+The per-slot vectors `vision`, `visibleCells`, `fogMemory`, `autoBuilt`, `territoryCells`, `roomCells`, `hand`,
+`possessed`, `playerAbilities` left `GameState`. Each is a `Side*` component on the seat entities (`GameState.h`), the
+neutral slot's value is the `NeutralSideOf<T>` resource. A feature is active after `assignSides<T>(w, value)`
+(`sideCount<T>(w)` = side slots) and off after `clearSides<T>(w)` (count 0), matching the old sized/empty vectors.
+Access with `sideOf<T>(w, slot)`. Save streams and hashes keep the old slot-ordered layout through
+`gatherSides(w, &T::member)` / `scatterSides`. `Save.cpp` touches the side pools (`kSideComponentCount`).
+New per-side match data: add a `Side*` component, never a per-slot vector in a resource.

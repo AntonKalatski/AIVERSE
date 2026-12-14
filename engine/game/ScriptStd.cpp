@@ -741,7 +741,7 @@ int rCastPlayerAbility(lua_State* L, Vm& vm) {
 int rResetCooldowns(lua_State* L, Vm& vm) {   // (player): every player ability ready now
     auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1));
-    if (p < gs.playerAbilities.size()) for (auto& st : gs.playerAbilities[p]) st.readyAt = std::min(st.readyAt, vm.sim->tick());
+    if (p < game::sideCount<game::SideAbilities>(vm.sim->world())) for (auto& st : game::sideOf<game::SideAbilities>(vm.sim->world(), p).list) st.readyAt = std::min(st.readyAt, vm.sim->tick());
     return 0;
 }
 int rSetProduction(lua_State* L, Vm& vm) {    // (e, coefficient): replaces the trigger's production buff
@@ -799,11 +799,11 @@ int rTypeCost(lua_State* L, Vm& vm) {
     return 1;
 }
 int rAutoBuilt(lua_State* L, Vm& vm) {
-    auto& v = vm.module->state(*vm.sim).autoBuilt;
+    World& w = vm.sim->world();
     const size_t p = size_t(intArg(L, 1));
-    if (p >= v.size()) { lua_pushinteger(L, 0); return 1; }
-    if (!lua_isnone(L, 2)) v[p] = int(intArg(L, 2));
-    lua_pushinteger(L, v[p]);
+    if (p >= sideCount<SideAutoBuilt>(w)) { lua_pushinteger(L, 0); return 1; }
+    if (!lua_isnone(L, 2)) sideOf<SideAutoBuilt>(w, p).count = int(intArg(L, 2));
+    lua_pushinteger(L, sideOf<SideAutoBuilt>(w, p).count);
     return 1;
 }
 int rCanTrain(lua_State* L, Vm& vm) { lua_pushboolean(L, vm.module->canTrain(*vm.sim, uint8_t(intArg(L, 1)), uint16_t(intArg(L, 2)))); return 1; }

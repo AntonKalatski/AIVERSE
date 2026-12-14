@@ -2024,16 +2024,16 @@ TEST(mech_dungeon_hand_slap_possess) {
     Command pick; pick.player = 1; pick.type = game::kCmdPickUp; pick.units = {gob, enemy};
     sim->submit(pick);
     run(*sim, 0.2);
-    CHECK(gs.hand[1].size() == 1 && (w.get<game::Unit>(gob).flags & game::kUnitInHand));
+    CHECK(game::sideOf<game::SideHand>(w, 1).units.size() == 1 && (w.get<game::Unit>(gob).flags & game::kUnitInHand));
     CHECK(!(w.get<game::Unit>(enemy).flags & game::kUnitInHand));
     Command mv; mv.player = 1; mv.type = game::kCmdMove; mv.units = {gob}; mv.point = {Real::fromInt(2), Real{}, Real::fromInt(8)};
     sim->submit(mv);                                           // units in the hand ignore orders
     sim->submit(rectCmd(1, game::kCmdDrop, 16, 4, 1, 1, 0));    // not own floor: refused
     run(*sim, 0.5);
-    CHECK(gs.hand[1].size() == 1);
+    CHECK(game::sideOf<game::SideHand>(w, 1).units.size() == 1);
     sim->submit(rectCmd(1, game::kCmdDrop, 2, 8, 1, 1, 0));
     run(*sim, 0.2);
-    CHECK(gs.hand[1].empty() && !(w.get<game::Unit>(gob).flags & game::kUnitInHand));
+    CHECK(game::sideOf<game::SideHand>(w, 1).units.empty() && !(w.get<game::Unit>(gob).flags & game::kUnitInHand));
     CHECK((w.get<Transform>(gob).pos - Vec3{Real::fromRatio(5, 2), Real{}, Real::fromRatio(17, 2)}).xz().length() < Real::fromInt(1));
     Real speed = m.stat(*sim, gob, game::Stat::Speed);
     Command slap; slap.player = 1; slap.type = game::kCmdSlap; slap.units = {gob};
@@ -2046,7 +2046,7 @@ TEST(mech_dungeon_hand_slap_possess) {
     Command pos; pos.player = 1; pos.type = game::kCmdPossess; pos.units = {gob};
     sim->submit(pos);
     run(*sim, 0.2);
-    CHECK(gs.possessed[1] == gob && (w.get<game::Unit>(gob).flags & game::kUnitPossessed));
+    CHECK(game::sideOf<game::SidePossessed>(w, 1).unit == gob && (w.get<game::Unit>(gob).flags & game::kUnitPossessed));
     Real x0 = w.get<Transform>(gob).pos.x;
     for (int i = 0; i < 20; ++i) {
         Command d; d.player = 1; d.type = game::kCmdDirect; d.point = {Real::fromInt(1), Real{}, Real{}};
@@ -2057,7 +2057,7 @@ TEST(mech_dungeon_hand_slap_possess) {
     Command rel; rel.player = 1; rel.type = game::kCmdPossess;
     sim->submit(rel);
     run(*sim, 0.2);
-    CHECK(!gs.possessed[1].valid() && !(w.get<game::Unit>(gob).flags & game::kUnitPossessed));
+    CHECK(!game::sideOf<game::SidePossessed>(w, 1).unit.valid() && !(w.get<game::Unit>(gob).flags & game::kUnitPossessed));
 }
 
 TEST(campaign_guard_needs_awareness_before_targeting_and_capture) {
@@ -2225,10 +2225,10 @@ TEST(mech_player_abilities_and_tech_levels) {
     sim->submit(a);
     run(*sim, 0.2);
     CHECK(countType(*sim, "soldier", 2) == 0);
-    CHECK(gs.playerAbilities[1][0].charges == 0 && !m.canUsePlayerAbility(*sim, 1, 0));
+    CHECK(game::sideOf<game::SideAbilities>(sim->world(), 1).list[0].charges == 0 && !m.canUsePlayerAbility(*sim, 1, 0));
     Real money = stockOf(*sim, 1, "money");
     run(*sim, 3.5);
-    CHECK(gs.playerAbilities[1][0].charges == 1 && stockOf(*sim, 1, "money") == money - Real::fromInt(20)); // rearmed for a cost
+    CHECK(game::sideOf<game::SideAbilities>(sim->world(), 1).list[0].charges == 1 && stockOf(*sim, 1, "money") == money - Real::fromInt(20)); // rearmed for a cost
     // repeatable tech: 3 levels, cost 10, 20, 30, effects compound
     Entity br = findType(*sim, "barracks", 1);
     int drill = m.rules().findTech("drill");

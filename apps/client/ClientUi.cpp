@@ -540,7 +540,7 @@ void GameClient::updateUi() {
         if (planet()) minimap_->updatePlanet(*dev_, *view_, *scene_, rules_, !spectator_);
         else {
         const bool haveQuad = groundAt(0, 0, q[0]) && groundAt(W, 0, q[1]) && groundAt(W, H, q[2]) && groundAt(0, H, q[3]);
-        minimap_->update(*dev_, gs, rules_, *scene_, spectator_ ? nullptr : &gs.vision[human_], q, haveQuad, &view_->overlays().minimapMarks());
+        minimap_->update(*dev_, gs, rules_, *scene_, spectator_ ? nullptr : &game::sideOf<game::SideVision>(sim_->world(), human_).cells, q, haveQuad, &view_->overlays().minimapMarks());
         }
         const float side = s.touch ? 150.0f : 190.0f;
         const int imageWidth = std::max(1, minimap_->width()), imageHeight = std::max(1, minimap_->height());

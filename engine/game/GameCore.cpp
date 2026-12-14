@@ -467,8 +467,8 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         std::string m = map["fogOfWar"].getStr("mode", "");
         if (m == "full") fm = FogMode::Full; else if (m == "explored") fm = FogMode::Explored; else if (m == "none" || m == "off") fm = FogMode::None;
         gs.fogMode = uint8_t(fm);
-        gs.vision.assign(np + 1, std::vector<uint8_t>(size_t(mw * mh), fm == FogMode::None ? 2 : fm == FogMode::Explored ? 1 : 0));
-        gs.fogMemory.clear();   // FogMemory.cpp
+        assignSides<SideVision>(w, SideVision{std::vector<uint8_t>(size_t(mw * mh), fm == FogMode::None ? 2 : fm == FogMode::Explored ? 1 : 0)});
+        clearSides<SideFogMemory>(w);   // FogMemory.cpp
     }
     gs.roadsOnly = map.getBool("roadsOnly", false);
     {
@@ -477,7 +477,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         gs.tickets.assign(size_t(maxTeam) + 1, gs.victory.tickets);
         gs.score.assign(size_t(maxTeam) + 1, Real{});
     }
-    gs.autoBuilt.assign(np + 1, 0);
+    assignSides<SideAutoBuilt>(w, SideAutoBuilt{});
     if (rules_.waveClock > Real{}) gs.nextWaveTick = uint32_t((rules_.waveClock * int64_t(sim.tickRate())).toInt());
 
     // faction start units at player start locations
@@ -1002,10 +1002,10 @@ bool GameCore::canClaim(Simulation& sim, uint8_t player, int region, std::vector
     bool adjacent = false;
     for (uint16_t n : gs->regionAdj[size_t(region)]) if (gs->regionOwner[n] == player) adjacent = true;
     if (!adjacent) return false;
-    if (rules_.regions.requireExplored && player < gs->vision.size() && !gs->vision[player].empty()) {
+    if (rules_.regions.requireExplored && player < game::sideCount<game::SideVision>(sim.world()) && !game::sideOf<game::SideVision>(sim.world(), player).cells.empty()) {
         Vec3 c = gs->regionCenter[size_t(region)];
         int x = gs->grid.cellX(c.x), y = gs->grid.cellY(c.z);
-        if (gs->grid.inside(x, y) && gs->vision[player][size_t(gs->grid.index(x, y))] == 0) return false;   // never scouted
+        if (gs->grid.inside(x, y) && game::sideOf<game::SideVision>(sim.world(), player).cells[size_t(gs->grid.index(x, y))] == 0) return false;   // never scouted
     }
     if (rules_.regions.clearFirst) {
         bool guarded = false;
@@ -1024,10 +1024,10 @@ bool GameCore::canClaim(Simulation& sim, uint8_t player, int region, std::vector
 
 bool GameCore::isVisible(Simulation& sim, uint8_t player, Vec3 p) const {
     auto* gs = sim.world().resource<GameState>();
-    if (player == 0 || player >= gs->vision.size()) return true;
+    if (player == 0 || player >= game::sideCount<game::SideVision>(sim.world())) return true;
     int x, y; gs->grid.cellXY(p, x, y);
     if (!gs->grid.inside(x, y)) return false;
-    return gs->vision[player][size_t(gs->grid.index(x, y))] == 2;
+    return game::sideOf<game::SideVision>(sim.world(), player).cells[size_t(gs->grid.index(x, y))] == 2;
 }
 
 bool GameCore::canPlace(Simulation& sim, uint8_t player, uint16_t type, Vec3 centre, Entity ignore, std::string* why) {
@@ -1710,7 +1710,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
 std::vector<Amount> GameCore::autoBuildCost(Simulation& sim, uint8_t player, uint16_t type) const {
     std::vector<Amount> cost = rules_.autoBuildCost.empty() ? rules_.types[type].cost : rules_.autoBuildCost;
     auto* gs = sim.world().resource<GameState>();
-    int built = player < gs->autoBuilt.size() ? gs->autoBuilt[player] : 0;
+    int built = player < game::sideCount<game::SideAutoBuilt>(sim.world()) ? game::sideOf<game::SideAutoBuilt>(sim.world(), player).count : 0;
     for (auto& c : cost) c.value = c.value + c.value * rules_.autoBuildGrowth * built;
     return cost;
 }
@@ -1866,7 +1866,8 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     for (auto& [k, v] : gs.trig.vars) { h.str(k); h.fx(v); }
     if (rules_.fog.memory) {   // fog memory (FogMemory.cpp); absent from the hash of matches without it
         h.section("game.fogMemory");
-        for (auto& mem : gs.fogMemory) {
+        for (size_t p = 0; p < sideCount<SideFogMemory>(w); ++p) {
+            const auto& mem = sideOf<SideFogMemory>(w, p).records;
             h.u32(uint32_t(mem.size()));
             for (auto& r : mem) { h.u32(r.entity.index); h.u32(r.entity.gen); h.u32(r.tick); h.u32(uint32_t(r.cell)); }
         }

@@ -245,7 +245,7 @@ TEST(bw_player_skills_loadout_levels_auto) {
     CHECK(stockOf(*sim, 1, "mana") >= m0 + Real::fromInt(19));
     // steal a skill B has and A doesn't
     cast(*sim, 1, "steal", P(36, 8), b1); run(*sim, 0.2);
-    CHECK(gs.playerAbilities[1][size_t(paIndex(*sim, "possession"))].owned);
+    CHECK(game::sideOf<game::SideAbilities>(w, 1).list[size_t(paIndex(*sim, "possession"))].owned);
     // break all magic: player statuses gone
     CHECK(!sideEconomy(w, 2).statuses.empty());
     cast(*sim, 1, "breakmagic", P(1, 1)); run(*sim, 0.2);
@@ -257,12 +257,12 @@ TEST(bw_player_skills_loadout_levels_auto) {
     // nuke at level 3: initial cooldown, activation delay, 15 units
     w.get<game::Garrison>(b1).count = 30;
     int nuke = paIndex(*sim, "nuke");
-    CHECK(gs.playerAbilities[1][size_t(nuke)].level == 3);
+    CHECK(game::sideOf<game::SideAbilities>(w, 1).list[size_t(nuke)].level == 3);
     cast(*sim, 1, "nuke", P(36, 8)); run(*sim, 2.5);
     CHECK(w.get<game::Garrison>(b1).count <= 19);                       // level 3: 15 units (plus a little growth)
     // alert: watch, then B sends at A
     cast(*sim, 1, "watch", P(4, 8), a1); run(*sim, 0.2);
-    gs.playerAbilities[2][size_t(paIndex(*sim, "bomb"))].readyAt = 0;
+    game::sideOf<game::SideAbilities>(w, 2).list[size_t(paIndex(*sim, "bomb"))].readyAt = 0;
     w.get<game::Garrison>(b1).count = 20;
     send(*sim, 2, b1, a1, 30);
     bool alert = false;
@@ -929,7 +929,7 @@ TEST(fog_of_war_modes_and_look) {
         return sim;
     };
     auto count = [](Simulation& s, uint8_t p, uint8_t v) {
-        auto& vis = mod(s).state(s).vision[p];
+        auto& vis = game::sideOf<game::SideVision>(s.world(), p).cells;
         return std::count(vis.begin(), vis.end(), v);
     };
     auto full = withFog("full", false), explored = withFog("explored", false), none = withFog("none", false), mapNone = withFog("none", true);
@@ -986,7 +986,7 @@ TEST(fog_line_of_sight_3d_blockers) {
         if (wall) ents += R"(,{"type":"wall","owner":0,"pos":[10.5,4]})";
         return makeSimJson(rules, flatMap(32, 8, ents + "]"));
     };
-    auto vis = [](Simulation& s, int x, int y = 4) { auto& gs = mod(s).state(s); return gs.vision[1][size_t(gs.grid.index(x, y))] == 2; };
+    auto vis = [](Simulation& s, int x, int y = 4) { auto& gs = mod(s).state(s); return game::sideOf<game::SideVision>(s.world(), 1).cells[size_t(gs.grid.index(x, y))] == 2; };
     auto open = mk("scout", false); run(*open, 1);
     CHECK(vis(*open, 8) && vis(*open, 15) && vis(*open, 18));
     auto walled = mk("scout", true); run(*walled, 1);
@@ -1065,7 +1065,7 @@ TEST(fog_memory_records_and_orders) {
         const std::string bytes = s->serialize();
         auto t = fogMemorySim();
         CHECK(t->deserialize(bytes));
-        CHECK(mod(*t).state(*t).fogMemory.size() == gm.state(*s).fogMemory.size());
+        CHECK(game::sideCount<game::SideFogMemory>(t->world()) == game::sideCount<game::SideFogMemory>(s->world()));
         CHECK(mod(*t).rememberedObject(*t, 1, hs[0]) != nullptr);
         CHECK(t->checksum() == s->checksum());
     }
@@ -1097,7 +1097,7 @@ TEST(fog_memory_off_by_default) {
     run(*s, 8);
     moveTo(*s, scout, 4.5, 9.5);
     run(*s, 8);
-    CHECK(mod(*s).state(*s).fogMemory.empty());
+    CHECK((game::sideCount<game::SideFogMemory>(s->world()) == 0));
     for (Entity h : halls(*s)) CHECK(!mod(*s).rememberedObject(*s, 1, h));
 }
 
@@ -1109,7 +1109,9 @@ namespace {
 struct VisionLcg { uint64_t s; uint32_t next() { s = s * 6364136223846793005ull + 1442695040888963407ull; return uint32_t(s >> 33); } int below(int n) { return int(next() % uint32_t(n)); } };
 bool sameVision(Simulation& a, Simulation& b) {
     auto& x = mod(a).state(a); auto& y = mod(b).state(b);
-    return x.vision == y.vision && x.visibleCells == y.visibleCells && x.visionBase == y.visionBase && x.visionOcc == y.visionOcc;
+    const auto vx = game::gatherSides(a.world(), &game::SideVision::cells), vy = game::gatherSides(b.world(), &game::SideVision::cells);
+    const auto cx = game::gatherSides(a.world(), &game::SideVisibleCells::cells), cy = game::gatherSides(b.world(), &game::SideVisibleCells::cells);
+    return vx == vy && cx == cy && x.visionBase == y.visionBase && x.visionOcc == y.visionOcc;
 }
 // A = fast, B = reference; same random orders and the same world changes in both; true when every pass matched
 bool visionMatches(const std::function<std::unique_ptr<Simulation>()>& mk, const std::function<Vec3(Simulation&, VisionLcg&)>& randomPoint,
@@ -1141,7 +1143,8 @@ bool visionMatches(const std::function<std::unique_ptr<Simulation>()>& mk, const
             if (!sameVision(*A, *B)) {
                 auto& x = mod(*A).state(*A); auto& y = mod(*B).state(*B);
                 std::fprintf(stderr, "vision mismatch seed %llu tick %u: vision %d cells %d base %d occ %d\n", (unsigned long long)seed, A->tick(),
-                             int(x.vision != y.vision), int(x.visibleCells != y.visibleCells), int(x.visionBase != y.visionBase), int(x.visionOcc != y.visionOcc));
+                             int(game::gatherSides(A->world(), &game::SideVision::cells) != game::gatherSides(B->world(), &game::SideVision::cells)),
+                             int(game::gatherSides(A->world(), &game::SideVisibleCells::cells) != game::gatherSides(B->world(), &game::SideVisibleCells::cells)), int(x.visionBase != y.visionBase), int(x.visionOcc != y.visionOcc));
                 return false;
             }
             ++*passes;
@@ -2202,7 +2205,7 @@ TEST(overlay_conditions_on_sim_state) {
     ov.setContext(ctx);
     auto& gs = m.state(*sim);
     gs.trig.vars["alarm"] = Real::fromInt(3);
-    ov.prepare(scene, 1.0, &gs.vision[1], gs.grid, 30);
+    ov.prepare(scene, 1.0, &game::sideOf<game::SideVision>(sim->world(), 1).cells, gs.grid, 30);
     auto cond = [&](const char* when) {
         Json e = Json::parse(std::string(R"({"id": "t", "shape": "ring", "anchor": "cursor", "when": )") + when + "}");
         return game::parseOverlay(R, e).when;
@@ -2235,18 +2238,18 @@ TEST(overlay_conditions_on_sim_state) {
     scene.tick += 1;
     {
         auto candidate=ov.beginFramePreparation();
-        ov.prepare(scene, 1.1, &gs.vision[1], gs.grid, 30);
+        ov.prepare(scene, 1.1, &game::sideOf<game::SideVision>(sim->world(), 1).cells, gs.grid, 30);
         CHECK(ov.popupCount() == 1);
     }
     CHECK(ov.popupCount() == 0); // late-owner failure restored event cursor too
     auto candidate=ov.beginFramePreparation();
-    ov.prepare(scene, 1.1, &gs.vision[1], gs.grid, 30);
+    ov.prepare(scene, 1.1, &game::sideOf<game::SideVision>(sim->world(), 1).cells, gs.grid, 30);
     CHECK(ov.popupCount() == 1);
     ov.commitFramePreparation(candidate);
     candidate.reset();
-    ov.prepare(scene, 1.2, &gs.vision[1], gs.grid, 30);   // same tick: not spawned twice
+    ov.prepare(scene, 1.2, &game::sideOf<game::SideVision>(sim->world(), 1).cells, gs.grid, 30);   // same tick: not spawned twice
     CHECK(ov.popupCount() == 1);
-    ov.prepare(scene, 5.0, &gs.vision[1], gs.grid, 30);   // expired after its lifetime
+    ov.prepare(scene, 5.0, &game::sideOf<game::SideVision>(sim->world(), 1).cells, gs.grid, 30);   // expired after its lifetime
     CHECK(ov.popupCount() == 0);
 }
 

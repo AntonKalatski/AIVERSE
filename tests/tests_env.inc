@@ -185,11 +185,11 @@ TEST(env_fog_ellipse_start_reveal_and_no_memory) {
     auto& gs = mod(*sim).state(*sim);
     const auto& g = gs.grid;
     run(*sim, 0.3);
-    CHECK(gs.vision[1][size_t(g.index(36, 10))] == 2);      // start reveal around the first building (x 5): far east still lit
+    CHECK(game::sideOf<game::SideVision>(sim->world(), 1).cells[size_t(g.index(36, 10))] == 2);      // start reveal around the first building (x 5): far east still lit
     run(*sim, 1.5);
-    CHECK(gs.vision[1][size_t(g.index(36, 10))] == 0);      // over: no explored memory, back to unexplored
-    CHECK(gs.vision[1][size_t(g.index(25, 10))] == 2);      // ellipse: 5 cells along x ...
-    CHECK(gs.vision[1][size_t(g.index(20, 14))] == 0);      // ... but not 4 along z (4 x 2 > 6)
+    CHECK(game::sideOf<game::SideVision>(sim->world(), 1).cells[size_t(g.index(36, 10))] == 0);      // over: no explored memory, back to unexplored
+    CHECK(game::sideOf<game::SideVision>(sim->world(), 1).cells[size_t(g.index(25, 10))] == 2);      // ellipse: 5 cells along x ...
+    CHECK(game::sideOf<game::SideVision>(sim->world(), 1).cells[size_t(g.index(20, 14))] == 0);      // ... but not 4 along z (4 x 2 > 6)
 }
 
 // ---- gameplay hooks of native modules (Native.h): only the declared ones are called

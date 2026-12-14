@@ -261,7 +261,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
         }
         // regions that must be seen before they can be claimed: one unit at a time walks into the nearest unseen
         // neighbouring region (else the bot stays boxed in its first region for the whole match)
-        if (R.regions.requireExplored && player_ < gs.vision.size() && !gs.vision[player_].empty() && hasHome_) {
+        if (R.regions.requireExplored && player_ < game::sideCount<game::SideVision>(w) && !game::sideOf<game::SideVision>(w, player_).cells.empty() && hasHome_) {
             const MapGrid& g = gs.grid;
             int pick = -1;
             Real pd{};
@@ -271,7 +271,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
                 for (uint16_t n : gs.regionAdj[size_t(ri)]) if (gs.regionOwner[n] == player_) adj = true;
                 const Vec3 c = gs.regionCenter[size_t(ri)];
                 const int cell = g.cellOf(c);
-                if (!adj || cell < 0 || gs.vision[player_][size_t(cell)] != 0) continue;
+                if (!adj || cell < 0 || game::sideOf<game::SideVision>(w, player_).cells[size_t(cell)] != 0) continue;
                 const Real d = dist(c, home_);
                 if (pick < 0 || d < pd) { pick = ri; pd = d; }
             }
@@ -296,7 +296,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
     // saves up for it, so costly skills get used too.
     if (R.advancedEffects && !R.playerAbilities.empty() && sim.tick() >= lastSkillTick_ + 30) {
         const size_t n = R.playerAbilities.size();
-        auto& states = gs.playerAbilities[player_];
+        auto& states = game::sideOf<game::SideAbilities>(w, player_).list;
         auto affordable = [&](const PlayerAbilityDef& a, bool reserve) {
             for (auto& c : a.cost) {
                 Real cap = eco.cap[c.res] > Real{} ? eco.cap[c.res] : R.resources[c.res].storage;
@@ -335,7 +335,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
             const int goal = int((start + n / 2) % n);   // a random skill to save up for if it is out of reach
             for (size_t k = 0; k < n; ++k)
                 if (tryCast(int((start + k) % n), true)) break;
-            if (sim.tick() != lastSkillTick_ && player_ < gs.playerAbilities.size() && size_t(goal) < states.size()) {
+            if (sim.tick() != lastSkillTick_ && player_ < game::sideCount<game::SideAbilities>(w) && size_t(goal) < states.size()) {
                 const PlayerAbilityDef& a = m.playerAbilityFor(sim, player_, goal);
                 if (states[size_t(goal)].owned && !a.passive && a.autoEvery == Real{} && !a.cost.empty() && !affordable(a, true)) {
                     savingFor_ = goal; savingUntil_ = sim.tick() + 20 * 25;

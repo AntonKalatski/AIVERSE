@@ -96,6 +96,51 @@ inline EconomyRange<const World, const game::PlayerEconomy> sideEconomies(const 
     return EconomyRange<const World, const game::PlayerEconomy>(w);
 }
 
+
+// Per-side data of a match feature (fog, dungeon hand, player abilities, ...): component T on the seat entities
+// (slots 1..N), the neutral side's value in the NeutralSideOf<T> resource. A feature is active once assignSides<T>()
+// ran (sideCount<T>() == side slots) and inactive after clearSides<T>() (sideCount<T>() == 0), as the former
+// per-slot vectors were sized or empty.
+template <class T> struct NeutralSideOf { T value{}; };
+template <class T> size_t sideCount(const World& w) {
+    return w.resourceConst<NeutralSideOf<T>>() ? sideEconomySlots(w) : 0;
+}
+template <class T> T& sideOf(World& w, size_t slot) {
+    if (slot == 0) return w.resource<NeutralSideOf<T>>()->value;
+    return w.get<T>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+template <class T> const T& sideOf(const World& w, size_t slot) {
+    if (slot == 0) return w.resourceConst<NeutralSideOf<T>>()->value;
+    return *w.tryGetConst<T>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+template <class T> void assignSides(World& w, const T& value) {
+    w.setResource<NeutralSideOf<T>>(NeutralSideOf<T>{value});
+    const auto& bySlot = w.resourceConst<SideRoster>()->bySlot;
+    for (size_t slot = 1; slot < bySlot.size(); ++slot) {
+        if (auto* c = w.tryGet<T>(bySlot[slot])) *c = value;
+        else w.add<T>(bySlot[slot], value);
+    }
+}
+template <class T> void clearSides(World& w) {
+    w.eraseResource<NeutralSideOf<T>>();
+    if (const auto* r = w.resourceConst<SideRoster>())
+        for (size_t slot = 1; slot < r->bySlot.size(); ++slot) w.remove<T>(r->bySlot[slot]);
+}
+// Slot-ordered copies of one member, for save streams and hashes that keep the former per-slot vector layout.
+template <class T, class M> std::vector<M> gatherSides(const World& w, M T::*member) {
+    std::vector<M> out;
+    for (size_t slot = 0; slot < sideCount<T>(w); ++slot) out.push_back(sideOf<T>(w, slot).*member);
+    return out;
+}
+// Inverse of gatherSides: an empty list deactivates the feature; otherwise it must have one entry per side.
+template <class T, class M> bool scatterSides(World& w, std::vector<M>&& values, M T::*member) {
+    if (values.empty()) { clearSides<T>(w); return true; }
+    if (values.size() != sideEconomySlots(w)) return false;
+    assignSides<T>(w, T{});
+    for (size_t slot = 0; slot < values.size(); ++slot) sideOf<T>(w, slot).*member = std::move(values[slot]);
+    return true;
+}
+
 }  // namespace aiverse
 
 namespace aiverse::game {
@@ -105,6 +150,13 @@ using aiverse::NeutralSide;
 using aiverse::sideEconomySlots;
 using aiverse::sideEconomy;
 using aiverse::sideEconomies;
+using aiverse::NeutralSideOf;
+using aiverse::sideCount;
+using aiverse::sideOf;
+using aiverse::assignSides;
+using aiverse::clearSides;
+using aiverse::gatherSides;
+using aiverse::scatterSides;
 
 struct WaveDef {
     uint32_t tick = 0;
@@ -161,6 +213,19 @@ struct FogMemoryRecord {
 };
 inline constexpr uint8_t kFogMemUnderConstruction = 1;
 
+// Per-side match data (ECS-only E1.3): components on the seat entities, see sideOf<T>() / sideCount<T>().
+struct SideVision { std::vector<uint8_t> cells; };          // per cell: 0 unexplored, 1 explored, 2 visible
+struct SideVisibleCells { std::vector<int32_t> cells; };    // cells at 2 (derived, so fog reset is O(visible))
+struct SideFogMemory { std::vector<FogMemoryRecord> records; };   // rules fogOfWar.memory; save version 16
+struct SideAutoBuilt { int count = 0; };
+struct SideTerritory { int cells = 0; };                    // owned cells (HUD share = cells / territoryTotal)
+struct SideRoomCells { std::vector<int> perRoom; };         // [room type] cells owned
+struct SideHand { std::vector<Entity> units; };             // units picked up (order = pick order)
+struct SidePossessed { Entity unit = kNullEntity; };
+struct SideAbilities { std::vector<PlayerAbilityState> list; };   // [ability]
+// PlayerEconomy + the nine Side* components above: pools a GameCore World has beside its kPools (Save.cpp).
+inline constexpr size_t kSideComponentCount = 10;
+
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)
     bool mechActive = false;                  // agent-mech: a mech component exists (stance given in any game); derived
@@ -170,12 +235,11 @@ struct GameState {
     SpatialHash hash;
     StaticColliders colliders;               // map entities of "collider" types (Colliders.h); derived from the map
     bool roadsOnly = false;
-    std::vector<std::vector<uint8_t>> vision; // per player per cell: 0 unexplored, 1 explored, 2 visible
-    std::vector<std::vector<int32_t>> visibleCells; // per player: cells at 2 (derived, so fog reset is O(visible))
+    // Per-side vision, fog memory, auto-built counts, territory, rooms, hand, possession and player abilities are
+    // Side* components on the seat entities (ECS-only E1.3).
     uint8_t fogMode = 0;                            // FogMode of this match (rules, map override)
     std::vector<int64_t> visionBase, visionOcc;     // line of sight: ground / occluder heights (1/64 units, derived)
     uint64_t visionToken = 0;                       // vision cache that last updated this state (Vision.cpp; not saved / hashed)
-    std::vector<std::vector<FogMemoryRecord>> fogMemory;   // per player (rules fogOfWar.memory; save version 16)
     // regions
     int regionCount = 0;
     std::vector<uint8_t> regionOwner;
@@ -191,19 +255,13 @@ struct GameState {
     // lane battler
     uint32_t nextWaveTick = 0;
     std::vector<Real> score;            // per team
-    std::vector<int> autoBuilt;          // per player
     int winnerTeam = -1;                 // set by timed modes / triggers
     TriggerState trig;
     // dungeon / territory
-    std::vector<int> territoryCells;     // per player slot: owned cells (HUD share = territoryCells[p] / territoryTotal)
     int territoryTotal = 0;              // claimable cells (ground or diggable)
     bool territoryDirty = true;          // presentation: territory / dig / room layers changed
     std::vector<RoomZone> roomZones;     // connected painted areas
-    std::vector<std::vector<int>> roomCells; // [player][room type] cells owned
     bool roomsDirty = true;
-    std::vector<std::vector<Entity>> hand;   // per player: units picked up (order = pick order)
-    std::vector<Entity> possessed;           // per player
-    std::vector<std::vector<PlayerAbilityState>> playerAbilities; // [player][ability]
     uint32_t nextGroupId = 1;                // ids of groups of units sent together
     uint32_t pathSeq = 0;                    // last asynchronous path request (Mobile::pathWait)
     // settlers economy

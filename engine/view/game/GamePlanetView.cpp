@@ -689,12 +689,12 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         return lerp(toF(prev - Surface::anchor(body)), c, alpha);
     };
     const std::vector<uint8_t> missingVision;
-    const auto* playerVision=viewer<gs.vision.size()?&gs.vision[viewer]:&missingVision;
+    const auto* playerVision=viewer<game::sideCount<game::SideVision>(w)?&game::sideOf<game::SideVision>(w, viewer).cells:&missingVision;
     auto visibleAt = [&](Vec3 p) -> uint8_t {
         const int c = S.cellAt(p);
         return c >= 0 && size_t(c) < playerVision->size() ? (*playerVision)[size_t(c)] : 0;
     };
-    const bool fogMemory = viewer != 0 && R.fog.memory && viewer < gs.fogMemory.size();   // FogMemory.cpp
+    const bool fogMemory = viewer != 0 && R.fog.memory && viewer < game::sideCount<game::SideFogMemory>(w);   // FogMemory.cpp
     auto placeRemembered = [&](SceneObject& so, const FogMemoryRecord& r) {
         fillRemembered(so, r, R);
         int body = S.bodyAt(r.pos);
@@ -772,7 +772,7 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         out.objects.push_back(so);
     });
     if (fogMemory)   // remembered objects that no longer exist
-        for (const FogMemoryRecord& r : gs.fogMemory[viewer]) {
+        for (const FogMemoryRecord& r : game::sideOf<game::SideFogMemory>(w, viewer).records) {
             if (w.alive(r.entity)) continue;
             SceneObject so;
             placeRemembered(so, r);

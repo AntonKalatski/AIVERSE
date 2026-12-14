@@ -854,7 +854,7 @@ void GameCore::hashEffects(Simulation& sim, Hasher& h) {
     w.each<Channel>([&](Entity e, Channel& c) { h.u64(e.packed()); h.u32(c.nextAt); h.u32(c.endAt); });
     w.each<GroupTag>([&](Entity e, GroupTag& g) { h.u64(e.packed()); h.u32(g.id); });
     for (auto& p : sideEconomies(sim.world())) for (auto& in : p.statuses) { h.u32(in.def); h.u32(in.until); h.u32(in.stacks); }
-    for (auto& pl : gs.playerAbilities) for (auto& st : pl) { h.u32(st.owned); h.u32(st.level); h.u32(st.pendingAt); h.u32(st.stolenUntil); h.u32(st.nextAuto); }
+    for (size_t p = 0; p < sideCount<SideAbilities>(w); ++p) for (auto& st : sideOf<SideAbilities>(w, p).list) { h.u32(st.owned); h.u32(st.level); h.u32(st.pendingAt); h.u32(st.stolenUntil); h.u32(st.nextAuto); }
     h.u32(gs.nextGroupId);
     hashSkillObjects(sim, h);
 }
