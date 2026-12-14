@@ -593,7 +593,10 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
     albedoS = mix(albedoS, u.rock.rgb * (0.85 + 0.3 * dn.a), rockW);
     albedoS *= (1.0 + macroV) * cavity;
 #endif
-)" R"(#if TERRAIN_TIER >= 1
+)" R"(
+// MSVC skips this text when Metal source is dropped (AIVERSE_MSL_SOURCE_KEPT 0) and only sees directives
+// at the start of a line: keep every #if / #endif of the shader on its own line so they stay balanced.
+#if TERRAIN_TIER >= 1
     if (u.mode.y > 0.5) {
 #if TERRAIN_DETAIL
         float4 w = tex17.sample(s16, in.wpos.xz * u.detail.xy + u.detail.zw, bias(outB));
