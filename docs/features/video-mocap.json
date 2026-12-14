@@ -29,6 +29,7 @@
     "docs/agent-handoffs/video-mocap-c7.md",
     "docs/agent-handoffs/video-mocap-c8.md",
     "docs/agent-handoffs/video-mocap-c9.md",
+    "docs/agent-handoffs/video-mocap-flag-4.2.md",
     "docs/agent-handoffs/video-mocap-initial.md",
     "docs/agents/feature-policy.json",
     "docs/agents/motionweave.md",
@@ -64,6 +65,7 @@
     "tests/animation/video_mocap_face.cpp",
     "tests/animation/video_mocap_feet.cpp",
     "tests/animation/video_mocap_fingers.cpp",
+    "tests/animation/video_mocap_flag_gate.sh",
     "tests/animation/video_mocap_flag_off.py",
     "tests/animation/video_mocap_lift.cpp",
     "tests/animation/video_mocap_ops.py",
@@ -72,7 +74,8 @@
     "tests/render/video_mocap_gpu_gles.cpp",
     "tests/render/video_mocap_gpu_metal.mm",
     "tests/render/video_mocap_gpu_vulkan.cpp",
-    "tools/mocap/mediapipe_landmarks.py"
+    "tools/mocap/mediapipe_landmarks.py",
+    "tools/mocap/rtmpose_footage_check.py"
   ],
   "traits": {
     "editable": true,

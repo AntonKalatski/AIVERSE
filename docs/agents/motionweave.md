@@ -636,8 +636,8 @@ Rules:
   aiverse_video), honours the track's display rotation and returns an image-space track (+ face / hands for whole
   body). Image side in `PoseImage.h` (crop tensor, heatmap / SimCC decoders) with GPU twins `GpuPoseImage.h`.
   Webcam live preview goes through the normal MotionWeave pose source; it is not an InputFlow action.
-- Editor ops/MCP/Studio panel are hidden behind CMake flag `AIVERSE_VIDEO_MOCAP` (OFF until 4.2.0); OFF must not
-  change behaviour.
+- Editor ops/MCP/Studio panel are hidden behind CMake flag `AIVERSE_VIDEO_MOCAP`; its default follows
+  `project(AIVERSE VERSION)` (OFF below 4.2.0, ON from 4.2.0, no manual flip at release); OFF must not change behaviour.
 - Editor ops (C8, `apps/editor/core/MocapOps.cpp`, registered only with `-DAIVERSE_VIDEO_MOCAP=ON`):
   `mocap_estimators`, `mocap_list`, `mocap_import` (keypoint file or inline `document` + optional face file), `mocap_estimate` (project
   video + estimator `neural` with `options.model` / `preset`; start/end/stride/maxFrames), `mocap_get` (summary, frames

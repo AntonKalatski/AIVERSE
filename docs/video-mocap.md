@@ -1,8 +1,9 @@
 # Video mocap (MIMIC): animation from ordinary video
 
 MIMIC turns ordinary footage (a phone video, a webcam, a recording) into skeleton animation for any humanoid model.
-You don't need a suit or markers. It ships in release 4.2.0. Until then, build with `-DAIVERSE_VIDEO_MOCAP=ON` to get
-the operations and the Studio panel.
+You don't need a suit or markers. It ships in release 4.2.0: the CMake flag `AIVERSE_VIDEO_MOCAP` is ON by default
+once the engine version is 4.2.0. In earlier builds, configure with `-DAIVERSE_VIDEO_MOCAP=ON` to get the operations
+and the Studio panel.
 
 ## Pipeline
 
