@@ -1340,9 +1340,16 @@ void buildIOS(const Game& g, Options& o) {
             step("iOS: CocoaPods (SDK плагинов)");
             // CocoaPods (Ruby) aborts with Encoding::CompatibilityError when no UTF-8 locale is set, which is the
             // case when the build is started from the editor or Finder rather than a terminal.
-            // Up to three tries: the CocoaPods CDN drops connections now and then ("Error in the HTTP2 framing layer").
-            mustRun("cd " + quote(xc) + " && for i in 1 2 3; do LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install --repo-update && exit 0;"
-                    " echo \"pod install failed (try $i of 3)\"; sleep $((i * 15)); done; exit 1");
+            // Up to three tries. The system libcurl's HTTP/2 (SecureTransport) breaks when pod install fetches many specs
+            // at once ("Error in the HTTP2 framing layer"); tries 2 and 3 force HTTP/1.1 for CocoaPods' Typhoeus.
+            writeText(xc / ".pod-http11.rb",
+                      "begin\n  require 'typhoeus'\n  module AiversePodHttp11\n"
+                      "    def initialize(base_url, options = {})\n      super(base_url, options.merge(http_version: :httpv1_1))\n    end\n"
+                      "  end\n  Typhoeus::Request.prepend(AiversePodHttp11)\nrescue LoadError\nend\n");
+            mustRun("cd " + quote(xc) + " && for i in 1 2 3; do"
+                    " if [ $i -gt 1 ]; then echo \"pod install: retry $i of 3 over HTTP/1.1\"; sleep $((i * 10));"
+                    " export RUBYOPT=\"-r./.pod-http11.rb\"; fi;"
+                    " LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install --repo-update && exit 0; done; exit 1");
             xcodeTarget = "-workspace " + quote(xc / "AIVERSE.xcworkspace");
             info("Открывайте AIVERSE.xcworkspace (не .xcodeproj): в нём SDK плагинов.");
         } else {
