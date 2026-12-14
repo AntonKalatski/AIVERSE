@@ -232,7 +232,7 @@ online.partyVoiceTicket([](const online::Reply& r, const online::VoiceTicket& t)
 ```
 
 `OnlineClient` never runs in simulation ticks and touches no ECS state. Redirects are refused so the bearer token cannot
-be forwarded to another host. GPU-TWIN: exempt — network I/O and control code, no bulk computation.
+be forwarded to another host. It is network I/O and control code with no bulk computation, so it has no GPU twin.
 
 ## Running it in production
 

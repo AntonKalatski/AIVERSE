@@ -13,7 +13,7 @@
 // build that wrote them (engine/core/NumericMode.h); loadSave() refuses a save this build cannot read.
 //
 // Host code only: never call from simulation ticks; nothing here touches ECS state. No threads of its own.
-// GPU-TWIN: exempt — network I/O and control code, no bulk computation (docs/online-backend.md).
+// Network I/O and control code: no bulk computation, so no GPU twin (docs/online-backend.md).
 #pragma once
 #include <cstdint>
 #include <functional>
