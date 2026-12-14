@@ -207,6 +207,27 @@ int sSpeaker(lua_State* L) {
     lua_pushinteger(L, lua_Integer(queued));
     return 2;
 }
+// sound.prepare(text, {voice, seed, speaker}) -> ready: renders a neural line ahead (dialogue); true when it can play
+// at once. Give the same voice / seed / speaker as the later sound.say.
+int sPrepare(lua_State* L) {
+    const char* text = luaL_checkstring(L, 1);
+    ScriptSound* h = host(L);
+    std::string voice;
+    uint32_t seed = 0;
+    if (lua_istable(L, 2)) {
+        lua_getfield(L, 2, "voice");
+        if (lua_isstring(L, -1)) voice = lua_tostring(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "seed");
+        if (lua_isinteger(L, -1)) seed = uint32_t(lua_tointeger(L, -1));
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "speaker");
+        if (seed == 0 && lua_isinteger(L, -1)) { const uint64_t id = uint64_t(lua_tointeger(L, -1)); seed = uint32_t(id ^ (id >> 32)); }
+        lua_pop(L, 1);
+    }
+    lua_pushboolean(L, h ? h->prepare(voice, text, seed) : 1);
+    return 1;
+}
 // sound.silence(id [, fade]): the character stops talking and forgets its queue
 int sSilence(lua_State* L) {
     ScriptSound* h = host(L);
@@ -262,7 +283,7 @@ void openScriptSound(lua_State* L, ScriptSound* const* h) {
                                    {"state", sState}, {"variants", sVariants}, {"length", sLength}, {"music", sMusic},
                                    {"music_gain", sMusicGain}, {"current_music", sCurrentMusic}, {"settings", sSettings},
                                    {"available", sAvailable}, {"trace", sTrace}, {"say", sSay}, {"speaking", sSpeaking}, {"caption", sCaption},
-                                   {"speaker", sSpeaker}, {"silence", sSilence}, {"captions", sCaptions},
+                                   {"speaker", sSpeaker}, {"silence", sSilence}, {"captions", sCaptions}, {"prepare", sPrepare},
                                    {nullptr, nullptr}};
     lua_createtable(L, 0, 20);
     for (const luaL_Reg* f = fns; f->name; ++f) {

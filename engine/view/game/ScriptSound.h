@@ -77,6 +77,7 @@ public:
     virtual uint32_t speakerVoice(uint64_t, size_t* queued = nullptr) const { if (queued) *queued = 0; return 0; }
     virtual void silence(uint64_t, float) {}
     virtual std::vector<ScriptCaption> captions() const { return {}; }
+    virtual bool prepare(const std::string&, const std::string&, uint32_t) { return true; }      // false = rendering
 };
 
 // Registers the global `sound` table. *host may change or be null later (read on every call).

@@ -12,11 +12,11 @@ import './SpeechPanel.css';
 type OpResult = any;
 interface Voice {
   name: string; pitch: number; pitchRange: number; formantScale: number; rate: number; breathiness: number; roughness: number;
-  tilt: number; volume: number; whisper: boolean; robot: boolean; seed: number; vary: boolean; lang: string; sound?: string; baked?: string;
+  tilt: number; volume: number; whisper: boolean; robot: boolean; seed: number; vary: boolean; lang: string; sound?: string; baked?: string; neural?: string; speaker?: number;
 }
 interface Word { text: string; start: number; end: number; phonemes: string; lang: string }
 interface Key { time: number; viseme: string; weight: number }
-interface Preview { source: string; seconds: number; words: Word[]; visemes: Key[]; wav_base64?: string; summary: string; warnings: string[] }
+interface Preview { source: string; ipa?: string; seconds: number; words: Word[]; visemes: Key[]; wav_base64?: string; summary: string; warnings: string[] }
 interface Line { voice: string; key: string; text: string; status: string; error?: string }
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -115,6 +115,8 @@ export default function SpeechPanel({ projectPath }: { projectPath: string }) {
     d.whisper = edit.whisper; d.robot = edit.robot; d.vary = edit.vary; d.seed = edit.seed; d.lang = edit.lang;
     if (edit.sound) d.sound = edit.sound;
     if (edit.baked) d.baked = edit.baked;
+    if (edit.neural) d.neural = edit.neural;
+    if (edit.speaker) d.speaker = edit.speaker;
     return d;
   };
 
@@ -156,7 +158,7 @@ export default function SpeechPanel({ projectPath }: { projectPath: string }) {
   return <StudioPanel title="Speech" subtitle="Character voices (VOCE): tune, listen, bake external voices" className="sp">
     <div className="sp__row">
       <label>Voice<StudioSelect value={selected} onChange={e => { const v = voices.find(x => x.name === e.target.value); setSelected(e.target.value); if (v) setEdit({ ...v }); setPreset(''); }}>
-        {voices.map(v => <option key={v.name} value={v.name}>{v.name}{v.baked ? ' (baked)' : ''}</option>)}
+        {voices.map(v => <option key={v.name} value={v.name}>{v.name}{v.neural ? ' (neural)' : v.baked ? ' (baked)' : ''}</option>)}
       </StudioSelect></label>
       <label>Start from<StudioSelect value={preset} onChange={e => setPreset(e.target.value)}>
         <option value="">current values</option>{presets.map(p => <option key={p}>{p}</option>)}
@@ -178,6 +180,9 @@ export default function SpeechPanel({ projectPath }: { projectPath: string }) {
       <label className="sp__wide">Baked lines folder (external voice)
         <StudioInput placeholder={`speech/${isNew ? 'name' : selected}`} value={edit.baked ?? ''}
           onChange={e => setEdit({ ...edit, baked: e.target.value.replace(/[^A-Za-z0-9_./-]/g, '') || undefined })}/></label>
+      <label className="sp__wide">Neural model on the device (Piper .onnx, its .onnx.json beside it)
+        <StudioInput placeholder="voices/ru-irinia-medium.onnx" value={edit.neural ?? ''}
+          onChange={e => setEdit({ ...edit, neural: e.target.value.replace(/[^A-Za-z0-9_./-]/g, '') || undefined })}/></label>
     </div>}
     <div className="sp__form">
       <StudioTextarea aria-label="Line to speak" rows={2} value={text} onChange={e => setText(e.target.value)}/>
@@ -193,8 +198,9 @@ export default function SpeechPanel({ projectPath }: { projectPath: string }) {
     {error && <StudioAlert tone="danger">{error}</StudioAlert>}
     {note && <StudioAlert tone="success">{note}</StudioAlert>}
     {preview && <div className="sp__result">
-      <div className="sp__row"><StudioBadge tone={preview.source === 'baked' ? 'accent' : 'neutral'}>{preview.source}</StudioBadge>
+      <div className="sp__row"><StudioBadge tone={preview.source === 'synth' ? 'neutral' : 'accent'}>{preview.source}</StudioBadge>
         <span className="sp__meta">{preview.summary}</span></div>
+      {preview.ipa && <div className="sp__meta" title="Symbols sent to the neural model">{preview.ipa}</div>}
       <Timeline preview={preview}/>
       {preview.wav_base64 && <audio controls autoPlay src={'data:audio/wav;base64,' + preview.wav_base64}/>}
       <ul className="sp__words">{preview.words.map((w, i) => <li key={i} className="sp__word" title={w.phonemes}>

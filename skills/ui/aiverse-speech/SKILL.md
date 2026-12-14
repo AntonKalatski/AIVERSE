@@ -1,6 +1,6 @@
 ---
 name: aiverse-speech
-description: Make AIVERSE characters talk and read the UI aloud with VOCE speech synthesis - audio.json "speech" voices, Lua sound.say with speakers, captions and lip sync (VIVID visemes), baked external voices (Piper or a cloud TTS) via speech_bake, the screen reader for blind players, speech_* MCP ops and the Studio Speech panel.
+description: Make AIVERSE characters talk and read the UI aloud with VOCE speech synthesis - audio.json "speech" voices, Lua sound.say with speakers, captions and lip sync (VIVID visemes), baked external voices (Piper or a cloud TTS) via speech_bake, neural Piper voices on the device, the screen reader for blind players, speech_* MCP ops and the Studio Speech panel.
 ---
 
 # Speech (VOCE)
@@ -32,7 +32,18 @@ lip-sync table or caption system: reuse `SpeechPlayer`, `speech::visemeKeys`, `F
 3. Lines come from `audio/speech_lines.json` and literal `sound.say("...", {voice = "x"})` calls. `speech_lines` shows
    each line's status; `speech_bake` makes missing files (`force` redoes them). Lips and captions follow the recording's
    pauses (`audio::alignToClip`). Lines without a file are synthesized with one warning.
-4. Never run providers from the game build. Neural voices on the device (SYNAPSE) are not available yet: bake.
+4. Never run providers from the game build.
+
+## Neural voices on the device (Piper / VITS through SYNAPSE)
+
+1. Copy `<model>.onnx` and `<model>.onnx.json` (a Piper voice whose licence allows shipping) into the game, then
+   `speech_voice_set` `{"neural": "voices/<model>.onnx", "lang": "ru"}` (`speaker` for multi-speaker models).
+2. `speech_preview` returns `source: "neural"` and `ipa` (the symbols sent to the model); `source: "synth"` with a
+   warning means the model could not be read or ran. Lips and captions follow the model's own phoneme durations.
+3. Lines render on a background thread (~0.5x real time + ~1 s per new line length on a desktop CPU): a speaker's
+   line starts when ready, queued lines render while the current one plays, `sound.prepare(text, {voice, speaker})`
+   renders dialogue ahead. `say` of an unrendered line returns nil and plays later. On the web and phones prefer baked
+   lines (web renders on the main thread; phone speed is not measured).
 
 ## Screen reader (accessibility)
 

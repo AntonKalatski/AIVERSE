@@ -138,7 +138,7 @@ std::shared_ptr<SpeechLine> SpeechPlayer::bakedLine(const SpeechVoiceDef& def, c
 std::string parseSpeechVoice(const Json& j, SpeechVoiceDef& out) {
     if (!j.isObject()) return "must be an object";
     static const char* kKeys[] = {"preset", "pitch", "pitchRange", "formantScale", "rate", "breathiness", "roughness", "tilt",
-                                  "volume", "whisper", "robot", "seed", "vary", "sound", "lang", "baked"};
+                                  "volume", "whisper", "robot", "seed", "vary", "sound", "lang", "baked", "neural", "speaker"};
     for (auto& [k, unused] : j.members())
         if (std::none_of(std::begin(kKeys), std::end(kKeys), [&](const char* x) { return k == x; })) return "unknown key '" + k + "'";
     if (j.has("preset") && !speech::voicePreset(j.getStr("preset"), out.voice)) return "unknown preset '" + j.getStr("preset") + "'";
@@ -153,6 +153,9 @@ std::string parseSpeechVoice(const Json& j, SpeechVoiceDef& out) {
     out.sound = j.getStr("sound", out.sound);
     out.baked = j.getStr("baked", out.baked);
     while (!out.baked.empty() && out.baked.back() == '/') out.baked.pop_back();
+    out.neural = j.getStr("neural", out.neural);
+    if (!out.neural.empty() && out.neural.size() < 5) return "\"neural\" must name a .onnx model";
+    if (j.has("speaker")) out.speaker = int(std::clamp<int64_t>(j.getInt("speaker", 0), 0, 1 << 20));
     const std::string lang = j.getStr("lang", "auto");
     if (lang == "ru") out.lang = speech::Lang::Ru;
     else if (lang == "en") out.lang = speech::Lang::En;
@@ -194,6 +197,14 @@ void SpeechPlayer::clear() {
     speakers_.clear();
     warnings_.clear();
     warnedBaked_.clear();
+    warnedNeural_.clear();
+    pending_.clear();
+    waiting_.clear();
+    rendered_.clear();
+}
+
+bool SpeechPlayer::usesNeural() const {
+    return std::any_of(voices_.begin(), voices_.end(), [](const auto& v) { return !v.second.neural.empty(); });
 }
 
 void SpeechPlayer::defineVoice(SpeechVoiceDef def) {
@@ -210,31 +221,42 @@ std::vector<std::string> SpeechPlayer::voiceNames() const {
     return out;
 }
 
-std::shared_ptr<const SpeechLine> SpeechPlayer::line(std::string_view voiceName, std::string_view text, uint32_t characterSeed) {
-    SpeechVoiceDef def;
-    if (const auto* d = voice(voiceName)) def = *d;
-    speech::Voice v = def.voice;
-    if (def.vary && characterSeed) v = speech::varied(v, characterSeed);
-    else if (characterSeed) v.seed ^= characterSeed * 2654435761u;
+SpeechPlayer::LineKey SpeechPlayer::lineKey(std::string_view voiceName, std::string_view text, uint32_t characterSeed) const {
+    LineKey k;
+    if (const auto* d = voice(voiceName)) k.def = *d;
+    k.voice = k.def.voice;
+    if (k.def.vary && characterSeed) k.voice = speech::varied(k.voice, characterSeed);
+    else if (characterSeed) k.voice.seed ^= characterSeed * 2654435761u;
+    uint64_t h = voiceKey(k.voice, k.def.lang, 1469598103934665603ull);
+    if (!k.def.neural.empty()) {
+        h = fnv(h, k.def.neural.data(), k.def.neural.size());
+        h = fnv(h, &k.def.speaker, sizeof k.def.speaker);
+    }
+    k.key = fnv(h, text.data(), text.size());
+    return k;
+}
+
+std::shared_ptr<const SpeechLine> SpeechPlayer::cachedLine(uint64_t key) {
+    auto it = byKey_.find(key);
+    if (it == byKey_.end()) return nullptr;
+    ++hits_;
+    lru_.splice(lru_.begin(), lru_, it->second);
+    return it->second->second;
+}
+
+void SpeechPlayer::remember(uint64_t key, std::shared_ptr<const SpeechLine> ln) {
+    if (cacheMax_ == 0) return;
+    if (auto it = byKey_.find(key); it != byKey_.end()) { lru_.erase(it->second); byKey_.erase(it); }
+    lru_.emplace_front(key, std::move(ln));
+    byKey_[key] = lru_.begin();
+    while (lru_.size() > cacheMax_) { byKey_.erase(lru_.back().first); lru_.pop_back(); }
+}
+
+std::shared_ptr<const SpeechLine> SpeechPlayer::formantLine(const LineKey& k, std::string_view text) {
     speech::SpeakOptions o;
-    o.lang = def.lang;
+    o.lang = k.def.lang;
     o.sampleRate = 22050;
-    const uint64_t key = fnv(voiceKey(v, def.lang, 1469598103934665603ull), text.data(), text.size());
-    if (auto it = byKey_.find(key); it != byKey_.end()) {
-        ++hits_;
-        lru_.splice(lru_.begin(), lru_, it->second);
-        return it->second->second;
-    }
-    ++misses_;
-    if (auto baked = bakedLine(def, v, text)) {
-        if (cacheMax_ > 0) {
-            lru_.emplace_front(key, baked);
-            byKey_[key] = lru_.begin();
-            while (lru_.size() > cacheMax_) { byKey_.erase(lru_.back().first); lru_.pop_back(); }
-        }
-        return baked;
-    }
-    auto audio = speech::synthesize(text, v, o);
+    auto audio = speech::synthesize(text, k.voice, o);
     auto clip = std::make_shared<Clip>();
     clip->pcm = speech::toPcm16(audio.pcm);
     clip->channels = 1;
@@ -247,28 +269,94 @@ std::shared_ptr<const SpeechLine> SpeechPlayer::line(std::string_view voiceName,
     ln->utterance = std::move(audio.utterance);
     ln->visemes = std::move(audio.visemes);
     ln->text = std::string(text);
-    if (cacheMax_ > 0) {
-        lru_.emplace_front(key, ln);
-        byKey_[key] = lru_.begin();
-        while (lru_.size() > cacheMax_) { byKey_.erase(lru_.back().first); lru_.pop_back(); }
-    }
     return ln;
 }
 
-VoiceId SpeechPlayer::say(std::string_view voiceName, std::string_view text, const PlayParams& p, uint32_t characterSeed) {
-    if (text.empty() || !engine_.running()) return kNoVoice;
+std::shared_ptr<const SpeechLine> SpeechPlayer::neuralLine(const LineKey& k, speech::SpeechAudio&& audio, std::string_view text) {
+    if (audio.pcm.empty()) return formantLine(k, text);
+    auto clip = std::make_shared<Clip>();
+    clip->pcm = speech::toPcm16(audio.pcm);
+    clip->channels = 1;
+    clip->sampleRate = audio.sampleRate;
+    double e = 0;
+    for (float x : audio.pcm) e += double(x) * x;
+    clip->rms = float(std::sqrt(e / double(audio.pcm.size())));
+    auto ln = std::make_shared<SpeechLine>();
+    ln->clip = std::move(clip);
+    ln->utterance = std::move(audio.utterance);
+    ln->visemes = std::move(audio.visemes);
+    ln->text = std::string(text);
+    return ln;
+}
+
+void SpeechPlayer::warnNeural(const SpeechVoiceDef& def, const std::string& why) {
+    if (warnedNeural_.insert(def.name).second)
+        warnings_.push_back("speech voice '" + def.name + "': neural voice " + def.neural + ": " + why + " (formant synthesis instead)");
+}
+
+static NeuralLineRequest neuralRequest(const SpeechVoiceDef& def, const speech::Voice& v, std::string_view text) {
+    NeuralLineRequest r;
+    r.model = def.neural;
+    r.text = std::string(text);
+    r.voice = v;
+    r.lang = def.lang;
+    r.speaker = def.speaker;
+    return r;
+}
+
+std::shared_ptr<const SpeechLine> SpeechPlayer::line(std::string_view voiceName, std::string_view text, uint32_t characterSeed) {
+    const LineKey k = lineKey(voiceName, text, characterSeed);
+    if (auto ln = cachedLine(k.key)) return ln;
+    ++misses_;
+    std::shared_ptr<const SpeechLine> ln;
+    if (!k.def.neural.empty() && neural_ && !warnedNeural_.count(k.def.name)) {
+        speech::SpeechAudio audio;
+        std::string err;
+        if (neural_->render(neuralRequest(k.def, k.voice, text), audio, err)) ln = neuralLine(k, std::move(audio), text);
+        else warnNeural(k.def, err);
+    } else if (!k.def.neural.empty() && !neural_) {
+        warnNeural(k.def, "no neural backend in this build");
+    }
+    if (!ln) ln = bakedLine(k.def, k.voice, text);
+    if (!ln) ln = formantLine(k, text);
+    remember(k.key, ln);
+    return ln;
+}
+
+bool SpeechPlayer::prepare(std::string_view voiceName, std::string_view text, uint32_t characterSeed) {
+    if (text.empty()) return true;
+    const LineKey k = lineKey(voiceName, text, characterSeed);
+    if (k.def.neural.empty() || !neural_ || warnedNeural_.count(k.def.name) || byKey_.count(k.key)) return true;
+    if (pending_.count(k.key)) return false;
+    const uint64_t ticket = neural_->submit(neuralRequest(k.def, k.voice, text));
+    if (!ticket) { warnNeural(k.def, "refused by the backend"); return true; }
+    pending_[k.key] = Pending{ticket, k, std::string(text)};
+    return false;
+}
+
+VoiceId SpeechPlayer::play(std::string_view voiceName, std::shared_ptr<const SpeechLine> ln, const PlayParams& p) {
+    if (!engine_.running() || !ln || !ln->clip || ln->clip->pcm.empty()) return kNoVoice;
     const auto* d = voice(voiceName);
     const std::string& soundName = d && !d->sound.empty() ? d->sound : sound_;
     const SoundId sid = engine_.find(soundName);
     if (sid == kNoSound) return kNoVoice;
-    auto ln = line(voiceName, text, characterSeed);
-    if (!ln->clip || ln->clip->pcm.empty()) return kNoVoice;
     PlayParams pp = p;
     pp.clip = ln->clip;
     pp.variant = -1;
     const VoiceId v = engine_.play(sid, pp);
     if (v != kNoVoice) playing_[v] = std::move(ln);
     return v;
+}
+
+VoiceId SpeechPlayer::say(std::string_view voiceName, std::string_view text, const PlayParams& p, uint32_t characterSeed) {
+    if (text.empty() || !engine_.running()) return kNoVoice;
+    const auto* d = voice(voiceName);
+    if (engine_.find(d && !d->sound.empty() ? d->sound : sound_) == kNoSound) return kNoVoice;
+    if (!prepare(voiceName, text, characterSeed)) {
+        waiting_.push_back(Waiting{lineKey(voiceName, text, characterSeed).key, std::string(voiceName), std::string(text), p, characterSeed});
+        return kNoVoice;
+    }
+    return play(voiceName, line(voiceName, text, characterSeed), p);
 }
 
 SpeechState SpeechPlayer::state(VoiceId v) const {
@@ -288,6 +376,32 @@ SpeechState SpeechPlayer::state(VoiceId v) const {
 }
 
 void SpeechPlayer::update() {
+    // Neural lines that finished rendering go into the cache (a failed one falls back to formant synthesis).
+    for (auto it = pending_.begin(); it != pending_.end();) {
+        speech::SpeechAudio audio;
+        std::string err;
+        if (!neural_ || !neural_->take(it->second.ticket, audio, err)) {
+            if (!neural_) it = pending_.erase(it);
+            else ++it;
+            continue;
+        }
+        const Pending& pd = it->second;
+        std::shared_ptr<const SpeechLine> ln;
+        if (err.empty() && !audio.pcm.empty()) ln = neuralLine(pd.key, std::move(audio), pd.text);
+        else {
+            warnNeural(pd.key.def, err.empty() ? "empty audio" : err);
+            ln = formantLine(pd.key, pd.text);
+        }
+        remember(pd.key.key, ln);
+        rendered_[pd.key.key] = ln;   // kept until the waiting line plays, even with a full cache
+        it = pending_.erase(it);
+    }
+    for (auto it = waiting_.begin(); it != waiting_.end();) {
+        if (pending_.count(it->key)) { ++it; continue; }
+        auto r = rendered_.find(it->key);
+        play(it->voice, r != rendered_.end() ? r->second : line(it->voice, it->text, it->seed), it->params);
+        it = waiting_.erase(it);
+    }
     for (auto it = playing_.begin(); it != playing_.end();) {
         const VoiceState vs = engine_.voiceState(it->first);
         if (!vs.playing) it = playing_.erase(it);
@@ -296,19 +410,45 @@ void SpeechPlayer::update() {
     for (auto it = speakers_.begin(); it != speakers_.end();) {
         Speaker& s = it->second;
         if (s.current != kNoVoice && !playing_.count(s.current)) s.current = kNoVoice;
-        while (s.current == kNoVoice && !s.queue.empty()) {
+        if (s.current == kNoVoice && !s.rendering.empty()) {
+            SpeakOrder o = std::move(s.rendering.front());
+            s.rendering.clear();
+            start(s, o);
+        }
+        while (s.current == kNoVoice && s.rendering.empty() && !s.queue.empty()) {
             SpeakOrder o = std::move(s.queue.front());
             s.queue.erase(s.queue.begin());
             start(s, o);
         }
-        if (s.current == kNoVoice && s.queue.empty()) it = speakers_.erase(it);
+        // Render the next queued line while this one plays.
+        if (!s.queue.empty()) {
+            const SpeakOrder& q = s.queue.front();
+            prepare(q.voice, q.text, q.seed ? q.seed : uint32_t(it->first ^ (it->first >> 32)));
+        }
+        if (s.current == kNoVoice && s.queue.empty() && s.rendering.empty()) it = speakers_.erase(it);
         else ++it;
+    }
+    // Rendered lines nobody waits for any more live on in the cache only.
+    for (auto it = rendered_.begin(); it != rendered_.end();) {
+        bool wanted = std::any_of(waiting_.begin(), waiting_.end(), [&](const Waiting& w) { return w.key == it->first; });
+        for (const auto& [id, s] : speakers_)
+            for (const auto& o : s.rendering) wanted |= lineKey(o.voice, o.text, o.seed ? o.seed : uint32_t(id ^ (id >> 32))).key == it->first;
+        if (wanted) ++it;
+        else it = rendered_.erase(it);
     }
 }
 
 VoiceId SpeechPlayer::start(Speaker& s, SpeakOrder& o) {
     const uint32_t seed = o.seed ? o.seed : uint32_t(o.speaker ^ (o.speaker >> 32));
-    s.current = say(o.voice, o.text, o.params, seed);
+    if (!prepare(o.voice, o.text, seed)) {
+        s.current = kNoVoice;
+        s.rendering.clear();
+        s.rendering.push_back(std::move(o));
+        return kNoVoice;
+    }
+    const LineKey k = lineKey(o.voice, o.text, seed);
+    auto r = rendered_.find(k.key);
+    s.current = play(o.voice, r != rendered_.end() ? r->second : line(o.voice, o.text, seed), o.params);
     s.label = o.label;
     s.started = ++starts_;
     return s.current;
@@ -326,8 +466,9 @@ VoiceId SpeechPlayer::speak(SpeakOrder o) {
         playing_.erase(s.current);
         s.current = kNoVoice;
         s.queue.clear();
+        s.rendering.clear();
     }
-    if (s.current != kNoVoice && playing_.count(s.current)) {
+    if ((s.current != kNoVoice && playing_.count(s.current)) || !s.rendering.empty()) {
         auto at = std::find_if(s.queue.begin(), s.queue.end(), [&](const SpeakOrder& q) { return q.priority < o.priority; });
         s.queue.insert(at, std::move(o));
         return kNoVoice;
@@ -341,13 +482,14 @@ VoiceId SpeechPlayer::speakerVoice(uint64_t speaker) const {
 }
 size_t SpeechPlayer::queued(uint64_t speaker) const {
     auto it = speakers_.find(speaker);
-    return it == speakers_.end() ? 0 : it->second.queue.size();
+    return it == speakers_.end() ? 0 : it->second.queue.size() + it->second.rendering.size();
 }
 void SpeechPlayer::moveSpeaker(uint64_t speaker, float x, float y, float z) {
     auto it = speakers_.find(speaker);
     if (it == speakers_.end()) return;
     if (it->second.current != kNoVoice) engine_.setVoicePosition(it->second.current, x, y, z);
     for (auto& q : it->second.queue) { q.params.x = x; q.params.y = y; q.params.z = z; }
+    for (auto& q : it->second.rendering) { q.params.x = x; q.params.y = y; q.params.z = z; }
 }
 void SpeechPlayer::silence(uint64_t speaker, float fade) {
     auto it = speakers_.find(speaker);

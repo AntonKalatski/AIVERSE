@@ -1,6 +1,8 @@
 """VOCE speech over MCP (apps/editor/core/SpeechOps.cpp): voices, preview (synth, inline, baked), voice_set with the
 engine's checks, baked lines (speech_lines / speech_bake through tools/speech/bake_lines.py and a fake provider)."""
 import base64
+import os
+import shutil
 import json
 from pathlib import Path
 import subprocess
@@ -73,6 +75,8 @@ def main(binary, engine):
             ("speech_preview", {"text": "Не записано.", "voice": "narrator", "includeAudio": False}),
             ("speech_voice_set", {"name": "guard", "voice": None}),
             ("speech_voices", {}),
+            ("speech_voice_set", {"name": "irina", "voice": {"neural": "voices/missing.onnx", "lang": "ru"}}),
+            ("speech_preview", {"text": "Привет.", "voice": "irina", "includeAudio": False}),
         ])
         v0 = ok(r[0])
         assert [v["name"] for v in v0["voices"]] == ["default"] and len(v0["presets"]) == 7, v0
@@ -111,6 +115,24 @@ def main(binary, engine):
         assert sorted(v["name"] for v in v1["voices"]) == ["default", "ghost", "narrator"], v1["voices"]
         files = sorted(p.name for p in (project / "speech" / "narrator").iterdir())
         assert len(files) == 3 and "index.json" in files, files
+        assert ok(r[17])["resolved"]["neural"] == "voices/missing.onnx"
+        fallback = ok(r[18])
+        assert fallback["source"] == "synth" and any("cannot read voices/missing.onnx" in w for w in fallback["warnings"]), fallback
+        # A real Piper voice (not in the repository): AIVERSE_PIPER_MODEL=<voice>.onnx with <voice>.onnx.json beside it.
+        model = os.environ.get("AIVERSE_PIPER_MODEL")
+        if model:
+            (project / "voices").mkdir()
+            shutil.copy(model, project / "voices" / "v.onnx")
+            shutil.copy(model + ".json", project / "voices" / "v.onnx.json")
+            n = call_all(binary, engine, project, [
+                ("speech_voice_set", {"name": "nv", "voice": {"neural": "voices/v.onnx", "lang": "ru"}}),
+                ("speech_preview", {"text": "Здравствуй, путник.", "voice": "nv"}),
+            ])
+            ok(n[0])
+            pv = ok(n[1])
+            assert pv["source"] == "neural" and pv["sampleRate"] == 22050 and pv["ipa"] == "zdrˈɑstvuj, pˈutnʲik.", pv["summary"]
+            assert len(pv["words"]) == 2 and pv["words"][1]["start"] > pv["words"][0]["end"], pv["words"]
+            print("speech MCP: neural voice", pv["summary"])
     print("speech MCP: ok")
 
 

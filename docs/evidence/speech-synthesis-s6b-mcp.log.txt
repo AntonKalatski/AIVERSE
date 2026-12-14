@@ -1,0 +1,2 @@
+speech MCP: neural voice 1.64 s, 2 words (neural)
+speech MCP: ok

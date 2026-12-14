@@ -72,7 +72,13 @@
     "demos/voce-speech/maps/stage.json",
     "demos/voce-speech/ui/hud/speech.rml",
     "demos/voce-speech/scripts/view/speech.lua",
-    "demos/voce-speech/README.md"
+    "demos/voce-speech/README.md",
+    "engine/audio/speech/SpeechIpa.cpp",
+    "engine/audio/speech/NeuralVoice.h",
+    "engine/audio/speech/NeuralVoice.cpp",
+    "engine/audio/NeuralSpeechBackend.h",
+    "engine/audio/NeuralSpeechBackend.cpp",
+    "tests/speech/speech_neural_test.cpp"
   ],
   "traits": {
     "editable": true,
@@ -225,6 +231,8 @@
     "docs/evidence/speech-synthesis-s5b-system-speech.json",
     "docs/evidence/speech-synthesis-s5b-ui-tests.json",
     "docs/evidence/speech-synthesis-s6-audio-tests.json",
-    "docs/evidence/speech-synthesis-s7-mcp.json"
+    "docs/evidence/speech-synthesis-s7-mcp.json",
+    "docs/evidence/speech-synthesis-s6b-neural.json",
+    "docs/evidence/speech-synthesis-s6b-mcp.json"
   ]
 }

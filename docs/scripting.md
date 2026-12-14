@@ -525,6 +525,7 @@ the battle. Presentation only, never part of the simulation.
 | `sound.caption(handle)` → before, word, after \| nil | the line split around the word being spoken, for karaoke subtitles (all of the line in `before` between words and after the end) |
 | `sound.speaker(id)` → handle \| nil, queued | the line a speaking character (`speaker` in `say`: one line at a time, the next ones queued by `priority`; `interrupt` cuts in) says now, for its lips |
 | `sound.silence(id [, fade])` | the character stops talking and drops its queued lines |
+| `sound.prepare(text, {voice, seed, speaker})` → ready | renders a line of a `"neural"` voice ahead (the next dialogue lines) so the later `sound.say` with the same voice / seed / speaker starts at once; true when it can already play (any other voice: always). A `say` of a neural line that is not rendered yet returns nil and plays when ready (a speaker's line counts in `queued`) |
 | `sound.captions()` → `{{speaker, label, text, before, word, after, time, seconds}, ...}` | subtitles: every speaker line playing now, oldest first, split around the spoken word |
 | `sound.available()`, `sound.trace(text)` | a mixer runs; `trace` prints `audio\| text` on stdout when `AIVERSE_AUDIO_LOG=1` (tools compare a game's sound decisions) |
 

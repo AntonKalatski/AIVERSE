@@ -15,12 +15,20 @@
 //   }
 //
 // Voice keys: preset, pitch, pitchRange, formantScale, rate, breathiness, roughness, tilt, volume, whisper, robot,
-// seed, vary, sound, lang ("ru" | "en" | "auto"), baked.
+// seed, vary, sound, lang ("ru" | "en" | "auto"), baked, neural, speaker.
 //
 // "baked": "speech/irina" — lines recorded or generated ahead of time by an external voice (VOCE S6, tools/speech/
 // bake_lines.py with a provider such as Piper or a cloud TTS): the file <baked>/<bakedLineKey(text)>.wav is played
 // when it exists; lips and word times come from the engine's own plan of the text, stretched onto the voiced part of
 // the recording. Lines without a file are synthesized with the voice's formant settings (warning once per voice).
+//
+// "neural": "voices/ru-irinia-medium.onnx" — a Piper / VITS voice rendered on the device (VOCE S6b, SYNAPSE; the
+// config <model>.json sits next to it; "speaker" picks a voice of a multi-speaker model). Rendering takes about as
+// long as the line itself on a desktop CPU, so it runs off the game thread (setNeural, NeuralSpeechBackend.h): a
+// speaker's line starts when its audio is ready, a queued line is rendered while the one before it plays, and
+// prepare() renders ahead (dialogue). Lips and word times come from the model's own per-phoneme durations. Without a
+// backend (a build without SYNAPSE) or when the model cannot be read the voice falls back to formant synthesis
+// (warning once per voice). "rate" and "volume" apply; the formant settings do not.
 #pragma once
 #include "Audio.h"
 #include "speech/Speech.h"
@@ -49,6 +57,27 @@ struct SpeechVoiceDef {
     bool vary = false;            // offset pitch / formants / rate per character seed
     std::string sound;            // bank sound used for playback ("" = the speech section's sound)
     std::string baked;            // content folder of pre-rendered lines ("" = always synthesize)
+    std::string neural;           // content path of a Piper / VITS model rendered on the device ("" = none)
+    int speaker = 0;              // speaker of a multi-speaker neural model
+};
+
+// One neural line to render (SpeechPlayer -> backend).
+struct NeuralLineRequest {
+    std::string model;            // content path of the .onnx (config: model + ".json")
+    std::string text;
+    speech::Voice voice;
+    speech::Lang lang = speech::Lang::Auto;
+    int speaker = 0;
+};
+// Renders neural voices (implemented by aiverse_speech_neural, engine/audio/NeuralSpeechBackend.h, so the audio
+// library does not link SYNAPSE). submit / take run lines off the calling thread; render() blocks (Studio, tools).
+class SpeechNeuralBackend {
+public:
+    virtual ~SpeechNeuralBackend() = default;
+    virtual uint64_t submit(NeuralLineRequest request) = 0;   // ticket, 0 = refused
+    // True once the ticket finished (then forgotten): out holds the line, or error says why it failed.
+    virtual bool take(uint64_t ticket, speech::SpeechAudio& out, std::string& error) = 0;
+    virtual bool render(const NeuralLineRequest& request, speech::SpeechAudio& out, std::string& error) = 0;
 };
 
 // File name (without folder and extension) of a baked line: 16 hex digits of FNV-1a 64 over the text with leading /
@@ -107,6 +136,10 @@ public:
     // Reads baked lines ("baked" voices); the game client passes platform::readContentFile.
     void setReader(std::function<bool(const std::string& path, std::string& out)> reader) { reader_ = std::move(reader); }
     size_t bakedHits() const { return bakedHits_; }
+    // Renders "neural" voices (null = they fall back to formant synthesis).
+    void setNeural(std::shared_ptr<SpeechNeuralBackend> backend) { neural_ = std::move(backend); }
+    bool hasNeural() const { return neural_ != nullptr; }
+    bool usesNeural() const;   // some voice names a "neural" model
     void clear();
     // Adds or replaces a voice (Studio, scripts).
     void defineVoice(SpeechVoiceDef def);
@@ -114,8 +147,13 @@ public:
     std::vector<std::string> voiceNames() const;
 
     // Synthesized line (cached by voice, character seed and text). Unknown voice: the "default" male voice.
+    // A neural voice renders here on the calling thread (blocks); playback paths use prepare() instead.
     std::shared_ptr<const SpeechLine> line(std::string_view voice, std::string_view text, uint32_t characterSeed = 0);
-    // Plays a line; p.clip is ignored. kNoVoice when nothing plays (no mixer, no playback sound, empty text).
+    // True when the line can play now; otherwise starts rendering it (neural voices) and returns false.
+    bool prepare(std::string_view voice, std::string_view text, uint32_t characterSeed = 0);
+    size_t rendering() const { return pending_.size(); }   // neural lines being rendered
+    // Plays a line; p.clip is ignored. kNoVoice when nothing plays (no mixer, no playback sound, empty text) and while
+    // a neural line renders (it then plays once ready, from update()).
     VoiceId say(std::string_view voice, std::string_view text, const PlayParams& p = {}, uint32_t characterSeed = 0);
     SpeechState state(VoiceId v) const;
     void stop(VoiceId v, float fade = 0.05f) { engine_.stop(v, fade); }
@@ -125,7 +163,7 @@ public:
     // Speaking characters: queue a line (starts now when the speaker is silent). Returns the voice when it started now.
     VoiceId speak(SpeakOrder order);
     VoiceId speakerVoice(uint64_t speaker) const;          // the line playing for a speaker (lips), kNoVoice when silent
-    size_t queued(uint64_t speaker) const;
+    size_t queued(uint64_t speaker) const;                 // lines waiting (a line being rendered counts)
     void moveSpeaker(uint64_t speaker, float x, float y, float z);   // follows a moving character (current and queued lines)
     void silence(uint64_t speaker, float fade = 0.1f);     // stops the line and drops the queue
     std::vector<SpeechCaption> captions() const;           // playing speaker lines, oldest first
@@ -140,6 +178,23 @@ private:
     size_t bakedHits_ = 0;
     std::set<std::string> warnedBaked_;
     std::shared_ptr<SpeechLine> bakedLine(const SpeechVoiceDef& def, const speech::Voice& v, std::string_view text);
+    using LineHash = uint64_t;   // FNV of voice settings + text (a cache key, not an entity)
+    struct LineKey { SpeechVoiceDef def; speech::Voice voice; LineHash key = 0; };
+    LineKey lineKey(std::string_view voice, std::string_view text, uint32_t characterSeed) const;
+    std::shared_ptr<const SpeechLine> cachedLine(uint64_t key);
+    void remember(uint64_t key, std::shared_ptr<const SpeechLine> line);
+    std::shared_ptr<const SpeechLine> neuralLine(const LineKey& k, speech::SpeechAudio&& audio, std::string_view text);
+    std::shared_ptr<const SpeechLine> formantLine(const LineKey& k, std::string_view text);
+    void warnNeural(const SpeechVoiceDef& def, const std::string& why);
+    VoiceId play(std::string_view voice, std::shared_ptr<const SpeechLine> line, const PlayParams& p);
+    std::shared_ptr<SpeechNeuralBackend> neural_;
+    struct Pending { uint64_t ticket = 0; LineKey key; std::string text; };
+    std::unordered_map<LineHash, Pending> pending_;
+    // Neural lines sent through say() / anonymous speak(): played once rendered.
+    struct Waiting { uint64_t key = 0; std::string voice, text; PlayParams params; uint32_t seed = 0; };
+    std::vector<Waiting> waiting_;
+    std::unordered_map<LineHash, std::shared_ptr<const SpeechLine>> rendered_;   // finished, someone still waits
+    std::set<std::string> warnedNeural_;
     AudioEngine& engine_;
     std::map<std::string, SpeechVoiceDef, std::less<>> voices_;
     std::string sound_ = "speech";
@@ -147,7 +202,13 @@ private:
     std::list<std::pair<uint64_t, std::shared_ptr<const SpeechLine>>> lru_;
     std::unordered_map<uint64_t, decltype(lru_)::iterator> byKey_;
     std::unordered_map<VoiceId, std::shared_ptr<const SpeechLine>> playing_;
-    struct Speaker { VoiceId current = kNoVoice; std::string label; uint64_t started = 0; std::vector<SpeakOrder> queue; };
+    struct Speaker {
+        VoiceId current = kNoVoice;
+        std::string label;
+        uint64_t started = 0;
+        std::vector<SpeakOrder> queue;
+        std::vector<SpeakOrder> rendering;   // the next line, waiting for its neural audio (0 or 1 entries)
+    };
     std::map<uint64_t, Speaker> speakers_;
     uint64_t starts_ = 0;
     VoiceId start(Speaker& s, SpeakOrder& o);

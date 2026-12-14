@@ -2,6 +2,9 @@
 #include "engine/ui/UiLanguage.h"
 #include "engine/ui/UiScreenReader.h"
 #include "engine/platform/SystemSpeech.h"
+#if defined(AIVERSE_NEURAL_VOICES)
+#include "engine/audio/NeuralSpeechBackend.h"
+#endif
 #include "engine/video/VideoSystem.h"   // Indirect<VideoSystem> member
 #include "ClientSplats.h"   // Indirect<ClientSplats> member
 #include "engine/ui/RaceHud.h"
@@ -331,9 +334,15 @@ void GameClient::initAudio() {
             else {
                 scriptSoundImpl_.speech().setReader(platform::readContentFile);   // "baked" voices read <dir>/<key>.wav
                 if (!scriptSoundImpl_.speech().load(bank, &err)) error_ = err;   // "speech" voices (VOCE)
+#if defined(AIVERSE_NEURAL_VOICES)
+                // "neural" voices (Piper / VITS through SYNAPSE): one render thread, started only when a voice uses it.
+                if (scriptSoundImpl_.speech().usesNeural() && !scriptSoundImpl_.speech().hasNeural())
+                    scriptSoundImpl_.speech().setNeural(audio::makeNeuralSpeechBackend(platform::readContentFile));
+#endif
             }
             for (auto& w : sound_.warnings()) std::fprintf(stderr, "audio: %s\n", w.c_str());
             for (auto& w : scriptSoundImpl_.speech().warnings()) std::fprintf(stderr, "audio: %s\n", w.c_str());
+            speechWarned_ = scriptSoundImpl_.speech().warnings().size();
         } catch (const std::exception& e) {
             error_ = std::string("audio.json: ") + e.what();
         }
@@ -496,6 +505,8 @@ void GameClient::updateAudio(double dt) {
     }
     audio_.update(dt);
     scriptSoundImpl_.speech().update();   // finished speech lines out, next queued speaker lines in
+    for (const auto& warnings = scriptSoundImpl_.speech().warnings(); speechWarned_ < warnings.size(); ++speechWarned_)
+        std::fprintf(stderr, "audio: %s\n", warnings[speechWarned_].c_str());   // later ones (neural voice fallbacks)
 }
 
 void GameClient::toMenu() {

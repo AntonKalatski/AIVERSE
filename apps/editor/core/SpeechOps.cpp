@@ -2,7 +2,8 @@
 // preview of a line (audio, words with phonemes, mouth keys), and baked external voices (tools/speech/bake_lines.py).
 //
 //   speech_voices      presets, the "speech" section, every voice with its settings and baked folder
-//   speech_preview     one line in a voice (saved or inline): WAV, words with times and phonemes, viseme keys
+//   speech_preview     one line in a voice (saved or inline): WAV, words with times and phonemes, viseme keys; a
+//                      "neural" voice renders through SYNAPSE (NeuralSpeechBackend, model kept loaded between calls)
 //   speech_voice_set   add / replace / delete a voice in audio.json (checked by the engine's loader before saving)
 //   speech_lines       the lines of "baked" voices (speech_lines.json + Lua sound.say literals) and which files exist
 //   speech_bake        runs the voices' providers (audio/speech_providers.json) for missing lines
@@ -13,6 +14,7 @@
 #include "ShellCommand.h"
 
 #include "engine/audio/Audio.h"
+#include "engine/audio/NeuralSpeechBackend.h"
 #include "engine/audio/SpeechPlayer.h"
 #include "engine/audio/gen/NoteRender.h"
 
@@ -81,6 +83,17 @@ std::function<bool(const std::string&, std::string&)> projectReader(const Worksp
     };
 }
 
+// Neural voices stay loaded between previews of the same game (loading a Piper model takes about a second).
+std::shared_ptr<audio::SpeechNeuralBackend> neuralFor(const Workspace& ws) {
+    static std::string dir;
+    static std::shared_ptr<audio::SpeechNeuralBackend> backend;
+    if (!backend || dir != ws.project.dir) {
+        dir = ws.project.dir;
+        backend = audio::makeNeuralSpeechBackend(projectReader(ws));
+    }
+    return backend;
+}
+
 // A silent engine with the game's bank (and the speech section VOCE needs), as the game client loads it.
 struct Probe {
     audio::AudioEngine engine;
@@ -96,6 +109,7 @@ struct Probe {
         player->setReader(projectReader(ws));
         if (!player->load(bank, &err)) throw std::runtime_error(err);
     }
+    void neural(const Workspace& ws) { if (!player->hasNeural()) player->setNeural(neuralFor(ws)); }
 };
 
 const char* langName(speech::Lang l) { return l == speech::Lang::Ru ? "ru" : l == speech::Lang::En ? "en" : "auto"; }
@@ -122,6 +136,8 @@ Json voiceJson(const audio::SpeechVoiceDef& d) {
     o.set("lang", Json::string(langName(d.lang)));
     if (!d.sound.empty()) o.set("sound", Json::string(d.sound));
     if (!d.baked.empty()) o.set("baked", Json::string(d.baked));
+    if (!d.neural.empty()) o.set("neural", Json::string(d.neural));
+    if (d.speaker) o.set("speaker", Json::number(int64_t(d.speaker)));
     return o;
 }
 
@@ -184,7 +200,8 @@ void registerSpeechOps(Workspace& ws) {
     add("speech_voices",
         "VOCE speech voices of the open game (audio.json \"speech\" section, docs/speech.md): every voice with its resolved "
         "settings (preset applied), the presets, voice keys, the playback sound and line cache, and loader warnings. "
-        "\"default\" always exists. Voices with \"baked\" play files made by speech_bake.",
+        "\"default\" always exists. Voices with \"baked\" play files made by speech_bake; \"neural\" voices run a Piper / VITS "
+        "model on the device (SYNAPSE).",
         R"({"properties":{},"additionalProperties":false})", [w](const Json&) {
             needProject(*w);
             bool existed = false;
@@ -205,7 +222,7 @@ void registerSpeechOps(Workspace& ws) {
             Json r = Json::object();
             r.set("voices", list);
             r.set("presets", presets);
-            r.set("keys", Json::parse(R"(["preset","pitch","pitchRange","formantScale","rate","breathiness","roughness","tilt","volume","whisper","robot","seed","vary","sound","lang","baked"])"));
+            r.set("keys", Json::parse(R"(["preset","pitch","pitchRange","formantScale","rate","breathiness","roughness","tilt","volume","whisper","robot","seed","vary","sound","lang","baked","neural","speaker"])"));
             r.set("warnings", warn);
             r.set("audioJson", Json::fromBool(existed));
             r.set("summary", Json::string(std::to_string(list.size()) + " voice(s)"));
@@ -214,7 +231,8 @@ void registerSpeechOps(Workspace& ws) {
     add("speech_preview",
         "Speak one line without saving: in a voice of audio.json ('voice') or an inline voice ('define', same keys as "
         "audio.json, e.g. {\"preset\":\"female\",\"pitch\":210}). VOCE markup works: +stress, *emphasis*, [pause 300]. "
-        "Returns seconds, the source ('synth' or 'baked' when a baked file exists), words with times and phonemes, mouth "
+        "Returns seconds, the source ('synth', 'baked' when a baked file exists, 'neural' for a Piper / VITS voice rendered "
+        "on the device, with 'ipa' = the symbols sent to the model), words with times and phonemes, mouth "
         "keys in vivid::Viseme order and, unless includeAudio is false, a mono 16-bit WAV (wav_base64).",
         R"({"properties":{"text":{"type":"string"},"voice":{"type":"string"},"define":{"type":"object"},
             "characterSeed":{"type":"integer","minimum":0},"includeAudio":{"type":"boolean"}},"required":["text"],"additionalProperties":false})",
@@ -235,6 +253,10 @@ void registerSpeechOps(Workspace& ws) {
                 throw std::runtime_error("unknown voice '" + voice + "' (speech_voices lists them)");
             }
             const size_t bakedBefore = probe.player->bakedHits();
+            const auto* vdef = probe.player->voice(voice);
+            const bool neuralVoice = vdef && !vdef->neural.empty();
+            if (neuralVoice) probe.neural(*w);
+            const size_t warnBefore = probe.player->warnings().size();
             auto ln = probe.player->line(voice, text, uint32_t(p.getInt("characterSeed", 0)));
             if (!ln || !ln->clip) throw std::runtime_error("nothing to say");
             Json words = Json::array();
@@ -257,8 +279,15 @@ void registerSpeechOps(Workspace& ws) {
             }
             Json r = Json::object();
             const bool baked = probe.player->bakedHits() > bakedBefore;
+            const bool neural = neuralVoice && probe.player->warnings().size() == warnBefore;
+            const char* source = neural ? "neural" : baked ? "baked" : "synth";
             r.set("voice", Json::string(voice == "__preview" ? "" : voice));
-            r.set("source", Json::string(baked ? "baked" : "synth"));
+            r.set("source", Json::string(source));
+            if (neural) {
+                speech::SpeakOptions so;
+                so.lang = vdef->lang;
+                r.set("ipa", Json::string(speech::ipaString(speech::ipaTokens(speech::plan(text, vdef->voice, so), text))));
+            }
             if (baked) r.set("bakedKey", Json::string(audio::bakedLineKey(text)));
             r.set("seconds", Json::number(double(ln->clip->seconds()), 3));
             r.set("sampleRate", Json::number(int64_t(ln->clip->sampleRate)));
@@ -272,7 +301,7 @@ void registerSpeechOps(Workspace& ws) {
             for (const auto& x : probe.player->warnings()) warn.push(Json::string(x));
             r.set("warnings", warn);
             char s[96];
-            std::snprintf(s, sizeof s, "%.2f s, %zu words (%s)", double(ln->clip->seconds()), ln->utterance.words.size(), baked ? "baked" : "synth");
+            std::snprintf(s, sizeof s, "%.2f s, %zu words (%s)", double(ln->clip->seconds()), ln->utterance.words.size(), source);
             r.set("summary", Json::string(s));
             return r;
         });
@@ -280,7 +309,8 @@ void registerSpeechOps(Workspace& ws) {
         "Add, replace or delete (voice: null) a VOCE voice in the open game's audio.json \"speech\".\"voices\". Keys: preset "
         "(male, female, child, elder, robot, giant, whisper), pitch (Hz), pitchRange, formantScale, rate, breathiness, "
         "roughness, tilt, volume, whisper, robot, seed, vary, sound, lang (ru, en, auto), baked (content folder of lines "
-        "made by speech_bake). The engine's loader checks the result before it is written; the change is undoable.",
+        "made by speech_bake), neural (content path of a Piper .onnx with its .onnx.json next to it), speaker (multi-speaker "
+        "neural model). The engine's loader checks the result before it is written; the change is undoable.",
         R"({"properties":{"name":{"type":"string"},"voice":{"type":["object","null"]}},"required":["name","voice"],"additionalProperties":false})",
         [w](const Json& p) {
             needProject(*w);

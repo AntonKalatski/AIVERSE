@@ -1362,7 +1362,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
 endif()
 
 # VOCE speech synthesis (presentation only): text -> phonemes -> prosody -> closed-form harmonic + noise renderer.
-add_library(aiverse_speech STATIC engine/audio/speech/SpeechText.cpp engine/audio/speech/SpeechRender.cpp)
+add_library(aiverse_speech STATIC engine/audio/speech/SpeechText.cpp engine/audio/speech/SpeechRender.cpp engine/audio/speech/SpeechIpa.cpp)
 target_include_directories(aiverse_speech PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(aiverse_speech PUBLIC cxx_std_20)
 target_link_libraries(aiverse_audio PUBLIC aiverse_speech)
@@ -1393,6 +1393,20 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
         target_include_directories(aiverse_system_speech_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         add_test(NAME system_speech COMMAND aiverse_system_speech_tests)
     endif()
+endif()
+
+# VOCE neural voices (S6b): Piper / VITS models on the device through SYNAPSE, rendered off the game thread for
+# SpeechPlayer ("neural" voices). A separate library so aiverse_audio does not link SYNAPSE.
+option(AIVERSE_NEURAL_VOICES "Game client renders \"neural\" speech voices on the device (SYNAPSE)" ON)
+add_library(aiverse_speech_neural STATIC engine/audio/speech/NeuralVoice.cpp engine/audio/NeuralSpeechBackend.cpp)
+target_link_libraries(aiverse_speech_neural PUBLIC aiverse_audio aiverse_neural)
+if(EMSCRIPTEN AND NOT AIVERSE_WEB_EXCEPTIONS STREQUAL "wasm")
+    target_compile_options(aiverse_speech_neural PRIVATE -fexceptions)   # Json::parse of the voice config
+endif()
+if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+    add_executable(aiverse_speech_neural_tests tests/speech/speech_neural_test.cpp)
+    target_link_libraries(aiverse_speech_neural_tests PRIVATE aiverse_speech_neural)
+    add_test(NAME speech_neural COMMAND aiverse_speech_neural_tests)
 endif()
 
 add_library(aiverse_game_audio STATIC engine/audio/GameAudio.cpp engine/audio/AudioScriptSound.cpp)
@@ -3162,6 +3176,7 @@ if(AIVERSE_BUILD_EDITOR OR AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_STUDIO_HTML5)
     target_link_libraries(aiverse_editor_core PRIVATE aiverse_mods)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/SoundGenOps.cpp)       # audio_generate_* (engine/audio/gen)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/SpeechOps.cpp)         # speech_* (VOCE, docs/speech.md)
+    target_link_libraries(aiverse_editor_core PRIVATE aiverse_speech_neural)          # speech_preview of "neural" voices
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/VoiceOps.cpp)          # voice_* (docs/voice-chat.md)
     target_link_libraries(aiverse_editor_core PRIVATE aiverse_voice)
     target_link_libraries(aiverse_editor_core PUBLIC aiverse_audio)
@@ -4229,6 +4244,10 @@ foreach(t ${AIVERSE_GAME_CLIENT_TARGETS})
         target_link_libraries(${t} PRIVATE aiverse_content_reader)   # streamed world: worker-thread project reader
         target_link_libraries(${t} PRIVATE aiverse_video_runtime)    # REEL video (ClientVideo.cpp)
         target_link_libraries(${t} PRIVATE aiverse_splat)            # splat scans (ClientSplats.cpp)
+        if(AIVERSE_NEURAL_VOICES)
+            target_link_libraries(${t} PRIVATE aiverse_speech_neural)   # VOCE "neural" voices (GameClient.cpp)
+            target_compile_definitions(${t} PRIVATE AIVERSE_NEURAL_VOICES=1)
+        endif()
         # GameClient uses Caverns payload types even with optional physics disabled.
         target_include_directories(${t} PRIVATE "${PROJECT_SOURCE_DIR}/third_party/box3d/include")
         target_sources(${t} PRIVATE ${AIVERSE_GAME_CLIENT_SOURCES})
