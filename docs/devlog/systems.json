@@ -3013,13 +3013,14 @@
         },
         {
           "id": "shatter-destruction",
-          "status": "in-progress",
+          "status": "done",
           "target": "4.2.0",
           "title": "Полная разрушаемость: отдельная система SHATTER",
           "titleEn": "Full destructibility: the SHATTER system",
           "text": "Любой объект, конструкция или кусок рельефа разрушается по одному пути: урон, расчёт нагрузки, разлом на заранее нарезанные или созданные на лету куски, потеря опоры и обломки. Коллизии, навигация, рендер и сеть обновляются сами. Работает во float и в детерминированном режиме для lockstep; у каждого вычислительного шага есть GPU-двойник.",
           "textEn": "Any object, structure or piece of terrain breaks along one path: damage, load, fracture into pre-cut or runtime pieces, loss of support and debris. Collision, navigation, rendering and networking update on their own. Works in float and in deterministic mode for lockstep; every computational step has a GPU twin.",
-          "displaySystem": "shatter"
+          "displaySystem": "shatter",
+          "date": "2026-12-14"
         },
         {
           "id": "liqua-volumetric-liquids",

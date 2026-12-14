@@ -13,10 +13,12 @@
 // GPU-TWIN: exempt — control/bookkeeping: the inbox drain is O(requests) per tick (capped by kMaxRequestsPerTick)
 // with one ECS write per hit chunk; the bulk work (area falloff, load propagation, island labelling) arrives in D3
 // with its GPU twins (docs/agents/destruction.md); the debris stage only forms islands and copies integrator state,
-// the motion itself is Debris.h with its twin GpuDestructionDebris.h.
+// the motion itself is Debris.h with its twin GpuDestructionDebris.h; the runtime split turns Split.h cells (twin
+// GpuDestructionSplit.h) into chunks once per break.
 #pragma once
 #include "engine/destruction/Debris.h"
 #include "engine/destruction/Load.h"
+#include "engine/destruction/Split.h"
 #include "engine/world/FractureEcs.h"
 #include "engine/world/SpatialWorld.h"
 #include <algorithm>
@@ -127,6 +129,40 @@ inline void io(Archive& a, Settings& v) {
 }
 inline void io(Archive&, Root&) {}
 
+// D5: runtime Voronoi split, on a Destructible. A breaking chunk without authored children splits into up to `pieces`
+// cells (Split.h) seeded by its break event key, while its level is below `maxLevel` and its largest extent is at
+// least `minSize`. Pieces inherit the parent's bonds to neighbours they touch; neighbouring pieces are bonded with
+// `bondPerFace` per shared sample face.
+struct RuntimeFracture {
+    std::uint32_t pieces = 8;   // 2..32 sites
+    std::uint32_t grid = 12;    // 2..32 samples per axis
+    std::uint16_t maxLevel = 2; // split chunks of level < maxLevel only
+    Real minSize = Real::fromRatio(1, 4);
+    std::int64_t bondPerFace = 4;
+};
+// On a piece made by a runtime split: its parent and the cell index (sites follow from the parent's Breakage key).
+struct SplitPiece {
+    Entity parent = kNullEntity;
+    std::uint32_t cell = 0;
+};
+// On a chunk that split at runtime: what D6/presentation needs to rebuild the exact cells.
+struct SplitRecord {
+    std::uint64_t key = 0;
+    std::uint32_t grid = 0, pieces = 0;
+    std::array<std::int32_t, 3> focus{};  // grid units: half the sites crowd around the impact (focusRadius > 0)
+    std::int32_t focusRadius = 0;
+};
+inline void io(Archive& a, RuntimeFracture& v) {
+    a(v.pieces, v.grid, v.maxLevel, v.minSize, v.bondPerFace);
+    if (!a.writing() && (v.pieces < kMinSplitSites || v.pieces > kMaxSplitSites || v.grid < kMinSplitGrid ||
+                         v.grid > kMaxSplitGrid || v.bondPerFace < 1 || v.bondPerFace > fracture::kMaxBondStrength))
+        a.fail();
+}
+inline void io(Archive& a, SplitPiece& v) { a(v.parent, v.cell); }
+inline void io(Archive& a, SplitRecord& v) {
+    a(v.key, v.grid, v.pieces, v.focus[0], v.focus[1], v.focus[2], v.focusRadius);
+}
+
 struct DebrisSettings {
     Real gravity = Real::fromRatio(98, 10);  // m/s^2, down -Y
     Real groundY{};                          // ground plane of the deterministic integrator
@@ -138,6 +174,10 @@ struct DebrisSettings {
     std::uint32_t tickRate = 60;
     bool external = false;                   // float mode only: a physics bridge moves the bodies
     std::uint32_t dropped = 0;               // islands not spawned because the budget was full
+    bool brittle = false;                    // every detached chunk falls as its own body (masonry, concrete panels)
+    Real scatter{};                          // m/s: random horizontal speed at spawn, seeded by the body key (0 = none)
+    std::int32_t tumble = 256;               // Q8 scale of the seeded spawn spin (256 = 1x, up to 8x)
+    std::int32_t topple = 0;                 // Q14 rad per tick: supported bodies turn to lie on their broadest face (0 = off)
 };
 struct DebrisBody {
     Entity owner = kNullEntity;              // the destructible
@@ -146,8 +186,9 @@ struct DebrisBody {
     std::uint32_t mass = 1;                  // sum of chunk masses (capped at 2^31)
     std::array<std::int32_t, 3> origin{};    // Q8 centre at spawn
     DebrisState state{};                     // Debris.h integrator state (pos/sub/vel/half, flags, age)
-    std::array<std::int32_t, 4> rotation{0, 0, 0, 16384};  // Q14 quaternion x,y,z,w (external bodies only)
+    std::array<std::int32_t, 4> rotation{0, 0, 0, 16384};  // Q14 quaternion x,y,z,w (both modes)
     bool external = false;
+    std::array<std::int32_t, 4> spin{};      // Q14 rad per tick (deterministic integrator; seeded at spawn)
 };
 struct DebrisPiece {
     Entity body = kNullEntity;
@@ -155,17 +196,19 @@ struct DebrisPiece {
 };
 
 inline void io(Archive& a, DebrisSettings& v) {
-    a(v.gravity, v.groundY, v.bounce, v.friction, v.restSpeed, v.lifetime, v.maxBodies, v.tickRate, v.external, v.dropped);
+    a(v.gravity, v.groundY, v.bounce, v.friction, v.restSpeed, v.lifetime, v.maxBodies, v.tickRate, v.external, v.dropped, v.brittle, v.scatter, v.tumble, v.topple);
     if (!a.writing() && (v.bounce < 0 || v.bounce > 255 || v.friction < 0 || v.friction > 256 || v.maxBodies == 0 ||
-                         v.maxBodies > kMaxDebrisBodies || v.tickRate < 10 || v.tickRate > 240))
+                         v.maxBodies > kMaxDebrisBodies || v.tickRate < 10 || v.tickRate > 240 || v.scatter < Real{} ||
+                         v.scatter > Real::fromInt(64) || v.tumble < 0 || v.tumble > 2048 || v.topple < 0 ||
+                         v.topple > kMaxDebrisSpin))
         a.fail();
 }
 inline void io(Archive& a, DebrisBody& v) {
     a(v.owner, v.key, v.spawnTick, v.mass, v.external);
     for (auto& x : v.origin) a(x);
-    for (auto* q : {&v.state.pos, &v.state.sub, &v.state.vel, &v.state.half, &v.rotation})
+    for (auto* q : {&v.state.pos, &v.state.sub, &v.state.vel, &v.state.half, &v.rotation, &v.spin})
         for (auto& x : *q) a(x);
-    if (!a.writing() && !validDebrisState(v.state)) a.fail();
+    if (!a.writing() && (!validDebrisState(v.state) || !validDebrisSpin(DebrisSpin{v.rotation, v.spin, {}}))) a.fail();
 }
 inline void io(Archive& a, DebrisPiece& v) { a(v.body, v.gone); }
 
@@ -333,6 +376,139 @@ inline void grow(DirtyRegion& d, const world::Bounds& b) {
     d.box.max = {fxMax(d.box.max.x, b.max.x), fxMax(d.box.max.y, b.max.y), fxMax(d.box.max.z, b.max.z)};
 }
 
+// The split of `chunk` (Split.h input) from its box and the destructible's RuntimeFracture; false if it must not split.
+// Impact of the hit that broke a chunk (Q8 metres): the split crowds half of its sites around it, so pieces are small
+// where the chunk was hit and large away from it.
+struct SplitImpact {
+    std::array<std::int64_t, 3> point{};
+    std::int64_t radius = 0;
+};
+inline bool runtimeSplitInput(const Chunk& c, const RuntimeFracture& f, std::uint64_t key, SplitInput& out,
+                              std::array<std::int64_t, 3>& lo, std::array<std::int64_t, 3>& ext,
+                              const SplitImpact* impact = nullptr, std::array<std::int32_t, 3>* focusOut = nullptr,
+                              std::int32_t* focusRadiusOut = nullptr) {
+    if (f.pieces < kMinSplitSites || f.pieces > kMaxSplitSites || f.grid < kMinSplitGrid || f.grid > kMaxSplitGrid ||
+        c.level >= f.maxLevel || c.level + 1 >= kMaxLevels)
+        return false;
+    AreaChunk q;
+    if (!quantizeBox(c.box, 0, q)) return false;
+    std::int64_t maxExt = 0;
+    for (int a = 0; a < 3; ++a) {
+        lo[a] = q.lo[a];
+        ext[a] = std::int64_t(q.hi[a]) - q.lo[a];
+        maxExt = std::max(maxExt, ext[a]);
+    }
+    std::int32_t minSize = 0;
+    if (!quantize(f.minSize, minSize) || maxExt < std::max<std::int64_t>(1, minSize) || maxExt > (std::int64_t(1) << 24))
+        return false;
+    SplitInput in;
+    in.grid = f.grid;
+    for (int a = 0; a < 3; ++a) in.weight[a] = static_cast<std::int32_t>(std::max<std::int64_t>(1, ext[a] * 256 / maxExt));
+    std::array<std::int32_t, 3> focus{};
+    std::int32_t focusRadius = 0;
+    if (impact && impact->radius > 0) {
+        const std::int64_t span = std::int64_t(f.grid) * 32;
+        for (int a = 0; a < 3; ++a) {
+            const std::int64_t e = std::max<std::int64_t>(1, ext[a]);
+            const std::int64_t u = (std::clamp(impact->point[a], lo[a], lo[a] + ext[a]) - lo[a]) * span / e;
+            focus[std::size_t(a)] = static_cast<std::int32_t>(std::clamp<std::int64_t>(u, 0, span - 1));
+        }
+        focusRadius = static_cast<std::int32_t>(std::clamp<std::int64_t>(impact->radius * span / std::max<std::int64_t>(1, maxExt), 32, span / 2));
+    }
+    in.sites = splitSites(key, f.grid, f.pieces, focusRadius ? &focus : nullptr, focusRadius);
+    if (focusOut) *focusOut = focus;
+    if (focusRadiusOut) *focusRadiusOut = focusRadius;
+    if (!validSplitInput(in)) return false;
+    out = std::move(in);
+    return true;
+}
+inline bool boxesTouch(const world::Bounds& a, const world::Bounds& b, Real tol) {
+    return a.min.x <= b.max.x + tol && b.min.x <= a.max.x + tol && a.min.y <= b.max.y + tol && b.min.y <= a.max.y + tol &&
+           a.min.z <= b.max.z + tol && b.min.z <= a.max.z + tol;
+}
+inline Real boxGap(const world::Bounds& a, const world::Bounds& b) {
+    auto gap = [](Real a0, Real a1, Real b0, Real b1) { return fxMax(Real{}, fxMax(b0 - a1, a0 - b1)); };
+    return gap(a.min.x, a.max.x, b.min.x, b.max.x) + gap(a.min.y, a.max.y, b.min.y, b.max.y) +
+           gap(a.min.z, a.max.z, b.min.z, b.max.z);
+}
+// Split a breaking leaf chunk into active pieces (D5). Returns the new pieces in creation order.
+inline std::vector<Entity> runtimeSplit(World& world, Entity e, std::uint64_t key, const SplitImpact* impact = nullptr) {
+    const World& read = world;
+    const Chunk parent = *read.tryGetConst<Chunk>(e);
+    const auto* f = read.alive(parent.owner) ? read.tryGetConst<RuntimeFracture>(parent.owner) : nullptr;
+    const Entity r = root(read);
+    SplitInput in;
+    std::array<std::int64_t, 3> lo{}, ext{};
+    std::array<std::int32_t, 3> focus{};
+    std::int32_t focusRadius = 0;
+    if (!f || !r.valid() || !runtimeSplitInput(parent, *f, key, in, lo, ext, impact, &focus, &focusRadius)) return {};
+    const auto result = splitReference(in);
+    const std::uint32_t sc = static_cast<std::uint32_t>(in.sites.size()), g = in.grid, total = g * g * g;
+    std::vector<std::uint32_t> used;
+    for (std::uint32_t s = 0; s < sc; ++s)
+        if (result.cells[s * kSplitCellWords]) used.push_back(s);
+    const auto* settings = read.tryGetConst<Settings>(r);
+    const std::size_t have = read.countExisting<Chunk>();
+    if (used.size() < 2 || have + used.size() > settings->maxChunks || have + used.size() > fracture::kMaxMembers ||
+        read.countExisting<fracture::Bond>() + used.size() * used.size() > fracture::kMaxBonds)
+        return {};
+    // Bonds of the parent that still hold (to chunks that are not the parent's own pieces).
+    std::vector<std::pair<Entity, std::int64_t>> neighbours;
+    read.eachExistingConst<fracture::Bond>([&](Entity b, const fracture::Bond& bond) {
+        if (!read.alive(b) || !fracture::validBond(bond) || (bond.first != e && bond.second != e)) return;
+        const Entity o = bond.first == e ? bond.second : bond.first;
+        if (read.alive(o) && read.has<Chunk>(o)) neighbours.emplace_back(o, bond.strength - bond.damage);
+    });
+    std::sort(neighbours.begin(), neighbours.end(), [](const auto& a, const auto& b) { return a.first.packed() < b.first.packed(); });
+
+    auto coord = [&](int a, std::int64_t idx) { return Real::fromRatio(lo[a] + idx * ext[a] / g, 256); };
+    std::vector<Entity> pieces;
+    std::vector<world::Bounds> boxes;
+    std::map<std::uint32_t, Entity> byCell;
+    for (const std::uint32_t s : used) {
+        const auto* c = &result.cells[s * kSplitCellWords];
+        const world::Bounds b{{coord(0, c[1]), coord(1, c[2]), coord(2, c[3])}, {coord(0, c[4] + 1), coord(1, c[5] + 1), coord(2, c[6] + 1)}};
+        const std::int64_t health = std::max<std::int64_t>(1, parent.maxHealth * c[0] / total);
+        const auto mass = static_cast<std::uint32_t>(std::max<std::uint64_t>(1, std::uint64_t(parent.mass) * c[0] / total));
+        const Entity p = world.create();
+        const bool anchored = parent.anchored && c[7];
+        world.add<Chunk>(p, Chunk{parent.owner, e, static_cast<std::uint16_t>(parent.level + 1), false, anchored, health,
+                                  health, parent.armor, b, mass});
+        world.add<fracture::Member>(p, fracture::Member{anchored, false, false});
+        world.add<fracture::Collapse>(p);
+        world.add<Breakage>(p);
+        world.add<SplitPiece>(p, SplitPiece{e, s});
+        pieces.push_back(p);
+        boxes.push_back(b);
+        byCell[s] = p;
+    }
+    for (std::uint32_t a = 0; a < sc; ++a)
+        for (std::uint32_t b = a + 1; b < sc; ++b) {
+            const std::uint32_t faces = result.contacts[a * sc + b];
+            if (!faces || !byCell.count(a) || !byCell.count(b)) continue;
+            const std::int64_t strength = std::min<std::int64_t>(fracture::kMaxBondStrength, f->bondPerFace * faces);
+            world.add<fracture::Bond>(world.create(), fracture::Bond{byCell[a], byCell[b], strength, 0, true});
+        }
+    const Real tol = Real::fromRatio(1, 256);
+    for (const auto& [o, strength] : neighbours) {
+        const world::Bounds ob = read.tryGetConst<Chunk>(o)->box;
+        bool any = false;
+        for (std::size_t i = 0; i < pieces.size(); ++i)
+            if (boxesTouch(boxes[i], ob, tol)) {
+                world.add<fracture::Bond>(world.create(), fracture::Bond{pieces[i], o, std::max<std::int64_t>(1, strength), 0, true});
+                any = true;
+            }
+        if (any) continue;
+        std::size_t best = 0;
+        for (std::size_t i = 1; i < pieces.size(); ++i)
+            if (boxGap(boxes[i], ob) < boxGap(boxes[best], ob)) best = i;
+        world.add<fracture::Bond>(world.create(), fracture::Bond{pieces[best], o, std::max<std::int64_t>(1, strength), 0, true});
+    }
+    world.add<SplitRecord>(e, SplitRecord{key, g, sc, focus, focusRadius});
+    world.get<Settings>(r).loadPending = true;
+    return pieces;
+}
+
 // System stage 1, before fracture::advance: drain the inbox, break chunks, activate children, enable pending bonds.
 inline void applyStage(World& world, std::uint32_t tick) {
     const World& read = world;
@@ -370,6 +546,7 @@ inline void applyStage(World& world, std::uint32_t tick) {
         t.first = q.target;
         t.second = std::min<std::int64_t>(kMaxHealth, t.second + hit);
     }
+    std::vector<AreaRequest> impactAreas;
     if (!areas.empty()) {
         std::vector<Entity> ids;
         std::vector<AreaChunk> chunks;
@@ -385,6 +562,7 @@ inline void applyStage(World& world, std::uint32_t tick) {
             AreaRequest a;
             if (quantizeArea(q, a)) quantized.push_back(a);
         }
+        impactAreas = quantized;
         const auto hits = areaDamageReference(chunks, quantized);
         for (std::size_t i = 0; i < ids.size(); ++i) {
             if (!hits[i]) continue;
@@ -417,7 +595,31 @@ inline void applyStage(World& world, std::uint32_t tick) {
         if (out.delivery == Delivery::Empty) out = Breakage{breakEventKey(e, tick), tick, Delivery::Pending};
         grow(dirty, read.tryGetConst<Chunk>(e)->box);
         auto it = children.find(e.packed());
-        if (it == children.end()) continue;
+        if (it == children.end()) {
+            // The first blast of this tick that reaches the chunk is its impact (direct hits split uniformly).
+            std::optional<SplitImpact> impact;
+            AreaChunk box;
+            if (!impactAreas.empty() && quantizeBox(read.tryGetConst<Chunk>(e)->box, 0, box))
+                for (const auto& q : impactAreas) {
+                    std::int64_t d2 = 0;
+                    SplitImpact i;
+                    for (int a = 0; a < 3; ++a) {
+                        i.point[std::size_t(a)] = q.centre[std::size_t(a)];
+                        const std::int64_t c = std::clamp<std::int64_t>(q.centre[std::size_t(a)], box.lo[std::size_t(a)], box.hi[std::size_t(a)]);
+                        d2 += (c - q.centre[std::size_t(a)]) * (c - q.centre[std::size_t(a)]);
+                    }
+                    i.radius = q.centre[3];
+                    if (d2 < i.radius * i.radius) {
+                        impact = i;
+                        break;
+                    }
+                }
+            for (const Entity p : runtimeSplit(world, e, read.tryGetConst<Breakage>(e)->eventKey, impact ? &*impact : nullptr)) {
+                grow(world.get<DirtyRegion>(r), read.tryGetConst<Chunk>(p)->box);
+                activated.push_back(p);
+            }
+            continue;
+        }
         std::sort(it->second.begin(), it->second.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
         for (const Entity child : it->second) {
             auto& c = world.get<Chunk>(child);
@@ -539,7 +741,7 @@ inline void publishStage(World& world, std::uint32_t tick) {
 
 // ---- debris (D4) ----
 // Chunks that lose support in one tick form islands (connected through their still intact bonds); each island of a
-// Gameplay destructible becomes one DebrisBody entity. Cosmetic destructibles get no bodies: presentation spawns
+// Gameplay destructible becomes one DebrisBody entity (DebrisSettings::brittle: one body per chunk). Cosmetic destructibles get no bodies: presentation spawns
 // its own shards from the Detached events. In the deterministic numeric mode the body moves with the integer
 // integrator of Debris.h (GPU twin GpuDestructionDebris.h); in the float mode a physics bridge may own the motion
 // (DebrisSettings::external, see engine/physics/DestructionDebris.h). Chunk boxes stay as authored; the current
@@ -571,6 +773,7 @@ inline bool debrisParams(const DebrisSettings& s, std::uint32_t count, DebrisPar
     p.motion = {static_cast<std::int32_t>(g), ground, s.bounce, s.friction};
     p.limits = {static_cast<std::int32_t>(rest), s.lifetime ? static_cast<std::int32_t>(std::min<std::uint32_t>(s.lifetime, 1u << 30)) : (1 << 30),
                 static_cast<std::int32_t>(count), 0};
+    p.shape = {s.topple, 0, 0, 0};
     if (!validDebrisParams(p)) return false;
     out = p;
     return true;
@@ -589,19 +792,69 @@ inline Vec3 debrisOffset(const DebrisBody& b) {
             Real::fromRatio(b.state.pos[2] - b.origin[2], 256)};
 }
 inline world::Bounds debrisBox(const DebrisBody& b) {
+    const auto e = debrisExtent(b.rotation, b.state.half);
     const Vec3 c{Real::fromRatio(b.state.pos[0], 256), Real::fromRatio(b.state.pos[1], 256), Real::fromRatio(b.state.pos[2], 256)};
-    const Vec3 h{Real::fromRatio(b.state.half[0], 256), Real::fromRatio(b.state.half[1], 256), Real::fromRatio(b.state.half[2], 256)};
+    const Vec3 h{Real::fromRatio(e[0], 256), Real::fromRatio(e[1], 256), Real::fromRatio(e[2], 256)};
     return {c - h, c + h};
 }
-// The current box of a chunk: authored box, moved with its debris body (if any).
+// Where a point given in the spawn frame of a body is now: rotated about the spawn centre, moved with the body.
+inline Vec3 debrisTransform(const DebrisBody& b, Vec3 p) {
+    const Vec3 o{Real::fromRatio(b.origin[0], 256), Real::fromRatio(b.origin[1], 256), Real::fromRatio(b.origin[2], 256)};
+    const Vec3 c{Real::fromRatio(b.state.pos[0], 256), Real::fromRatio(b.state.pos[1], 256), Real::fromRatio(b.state.pos[2], 256)};
+    const auto m = debrisMatrix(b.rotation);
+    const Vec3 d = p - o;
+    auto row = [&](int r) {
+        return (d.x * Real::fromInt(m[std::size_t(r * 3)]) + d.y * Real::fromInt(m[std::size_t(r * 3 + 1)]) +
+                d.z * Real::fromInt(m[std::size_t(r * 3 + 2)])) / Real::fromInt(16384);
+    };
+    return {c.x + row(0), c.y + row(1), c.z + row(2)};
+}
+// The current box of a chunk: authored box, moved and rotated with its debris body (if any); the box of the rotated box.
 inline world::Bounds chunkBox(const World& world, Entity chunk) {
     const auto* c = world.alive(chunk) ? world.tryGetConst<Chunk>(chunk) : nullptr;
     if (!c) return {};
     const auto* piece = world.tryGetConst<DebrisPiece>(chunk);
     const auto* body = piece && world.alive(piece->body) ? world.tryGetConst<DebrisBody>(piece->body) : nullptr;
     if (!body) return c->box;
-    const Vec3 d = debrisOffset(*body);
-    return {c->box.min + d, c->box.max + d};
+    const Real two = Real::fromInt(2);
+    const Vec3 centre = debrisTransform(*body, {(c->box.min.x + c->box.max.x) / two, (c->box.min.y + c->box.max.y) / two,
+                                                (c->box.min.z + c->box.max.z) / two});
+    const auto m = debrisMatrix(body->rotation);
+    const Vec3 h{(c->box.max.x - c->box.min.x) / two, (c->box.max.y - c->box.min.y) / two, (c->box.max.z - c->box.min.z) / two};
+    auto ext = [&](int r) {
+        return (h.x * Real::fromInt(std::abs(m[std::size_t(r * 3)])) + h.y * Real::fromInt(std::abs(m[std::size_t(r * 3 + 1)])) +
+                h.z * Real::fromInt(std::abs(m[std::size_t(r * 3 + 2)]))) / Real::fromInt(16384);
+    };
+    const Vec3 e{ext(0), ext(1), ext(2)};
+    return {centre - e, centre + e};
+}
+// Spin of a new body: seeded by its event key, slower for larger bodies (Q14 rad per tick).
+inline std::array<std::int32_t, 4> debrisSpawnSpin(std::uint64_t key, const std::array<std::int32_t, 4>& half, std::int32_t tumble = 256) {
+    const std::int32_t size = std::max({half[0], half[1], half[2], 256});
+    const std::int32_t range = std::clamp<std::int32_t>(900 * 256 / size * std::clamp(tumble, 0, 2048) / 256, 1, kMaxDebrisSpin);
+    std::array<std::int32_t, 4> w{};
+    for (int a = 0; a < 3; ++a) {
+        Hasher h;
+        h.u64(key);
+        h.u32(0x5350494eu + std::uint32_t(a));  // "SPIN"
+        w[std::size_t(a)] = std::int32_t(h.value() % std::uint64_t(2 * range + 1)) - range;
+    }
+    return w;
+}
+
+// Horizontal spawn velocity (1/65536 m per tick) within +-scatter m/s per axis, from the body key.
+inline std::array<std::int32_t, 4> debrisSpawnScatter(std::uint64_t key, const DebrisSettings& s) {
+    std::array<std::int32_t, 4> v{};
+    if (s.scatter <= Real{} || s.scatter > Real::fromInt(64) || s.tickRate < 10) return v;
+    const std::int64_t range = (s.scatter * Real::fromInt(65536) / Real::fromInt(std::int64_t(s.tickRate))).floorInt();
+    if (range < 1) return v;
+    for (int a : {0, 2}) {
+        Hasher h;
+        h.u64(key);
+        h.u32(0x53434154u + std::uint32_t(a));  // "SCAT"
+        v[std::size_t(a)] = static_cast<std::int32_t>(std::int64_t(h.value() % std::uint64_t(2 * range + 1)) - range);
+    }
+    return v;
 }
 
 // System stage 4, after publish: spawn bodies for this tick's islands, then advance the integrator.
@@ -633,7 +886,7 @@ inline void debrisStage(World& world, std::uint32_t tick) {
             return x;
         };
         read.eachExistingConst<fracture::Bond>([&](Entity e, const fracture::Bond& b) {
-            if (!read.alive(e) || !fracture::validBond(b)) return;
+            if (settings.brittle || !read.alive(e) || !fracture::validBond(b)) return;
             const auto x = index.find(b.first.packed()), y = index.find(b.second.packed());
             if (x == index.end() || y == index.end()) return;
             const std::size_t a = find(x->second), z = find(y->second);
@@ -676,6 +929,10 @@ inline void debrisStage(World& world, std::uint32_t tick) {
             b.origin = {st.pos[0], st.pos[1], st.pos[2]};
             b.state = st;
             b.external = settings.external && externalDebrisAllowed();
+            if (!b.external) {
+                b.spin = debrisSpawnSpin(b.key, st.half, settings.tumble);
+                b.state.vel = debrisSpawnScatter(b.key, settings);
+            }
             world.add<DebrisBody>(body, b);
             for (const Entity e : chunks) world.add<DebrisPiece>(e, DebrisPiece{body, false});
             ++bodies;
@@ -691,12 +948,66 @@ inline void debrisStage(World& world, std::uint32_t tick) {
     DebrisParams params;
     if (!owned.empty() && debrisParams(settings, static_cast<std::uint32_t>(owned.size()), params)) {
         std::vector<DebrisState> states;
+        std::vector<DebrisSpin> spins;
         states.reserve(owned.size());
-        for (const Entity e : owned) states.push_back(read.tryGetConst<DebrisBody>(e)->state);
-        debrisStepReference(states, params);
+        spins.reserve(owned.size());
+        for (const Entity e : owned) {
+            const auto* b = read.tryGetConst<DebrisBody>(e);
+            states.push_back(b->state);
+            spins.push_back({b->rotation, b->spin, {}});
+        }
+        // Standing chunks are the static boxes the bodies collide with (packed order).
+        std::vector<std::pair<std::uint64_t, DebrisStatic>> boxes;
+        read.eachExistingConst<Chunk>([&](Entity e, const Chunk& c) {
+            if (!read.alive(e) || c.dormant || read.has<DebrisPiece>(e)) return;
+            const auto* m = read.tryGetConst<fracture::Member>(e);
+            AreaChunk q;
+            if (!m || m->broken || m->detached || !quantizeBox(c.box, 0, q)) return;
+            DebrisStatic b;
+            for (int a = 0; a < 3; ++a) {
+                const std::int64_t lo = q.lo[a], hi = q.hi[a];
+                b.half[std::size_t(a)] = static_cast<std::int32_t>(std::min<std::int64_t>((hi - lo) / 2, kMaxDebrisHalf));
+                b.centre[std::size_t(a)] = static_cast<std::int32_t>(lo + (hi - lo) / 2);
+            }
+            if (validDebrisStatic(b)) boxes.emplace_back(e.packed(), b);
+        });
+        std::sort(boxes.begin(), boxes.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        if (boxes.size() > std::size_t(kMaxDebrisStatics)) boxes.resize(std::size_t(kMaxDebrisStatics));
+        std::vector<DebrisStatic> statics;
+        statics.reserve(boxes.size());
+        for (const auto& [k, b] : boxes) statics.push_back(b);
+        params.limits[3] = static_cast<std::int32_t>(statics.size());
+        // A body that is born standing on the ground or on a standing chunk does not start to spin; one born inside
+        // another box (irregular pieces have overlapping boxes) starts as a ghost until it is free.
+        for (std::size_t i = 0; i < owned.size(); ++i) {
+            if (read.tryGetConst<DebrisBody>(owned[i])->spawnTick != tick) continue;
+            auto& st = states[i];
+            auto inside = [&](const std::array<std::int32_t, 4>& c, const std::array<std::int32_t, 4>& h) {
+                for (int a = 0; a < 3; ++a)
+                    if (std::abs(st.pos[a] - c[a]) >= st.half[a] + h[a]) return false;
+                return true;
+            };
+            bool ghost = false;
+            for (const auto& b : statics) ghost = ghost || inside(b.centre, b.half);
+            for (std::size_t j = 0; j < owned.size() && !ghost; ++j)
+                if (j != i && !(states[j].pos[3] & kDebrisExpired)) ghost = inside(states[j].pos, states[j].half);
+            if (ghost) st.pos[3] |= kDebrisGhost;
+            bool supported = st.pos[1] - st.half[1] <= params.motion[1];
+            for (const auto& b : statics) {
+                if (supported) break;
+                supported = st.pos[1] - st.half[1] == b.centre[1] + b.half[1] &&
+                            std::abs(st.pos[0] - b.centre[0]) < st.half[0] + b.half[0] &&
+                            std::abs(st.pos[2] - b.centre[2]) < st.half[2] + b.half[2];
+            }
+            if (supported) spins[i].spin = {0, 0, 0, 0};
+        }
+        debrisTickReference(states, spins, statics, params);
         for (std::size_t i = 0; i < owned.size(); ++i) {
             const bool wasResting = read.tryGetConst<DebrisBody>(owned[i])->state.pos[3] & kDebrisResting;
-            world.get<DebrisBody>(owned[i]).state = states[i];
+            auto& body = world.get<DebrisBody>(owned[i]);
+            body.state = states[i];
+            body.rotation = spins[i].rot;
+            body.spin = spins[i].spin;
             if (!wasResting && (states[i].pos[3] & kDebrisResting)) grow(world.get<DirtyRegion>(r), debrisBox(*read.tryGetConst<DebrisBody>(owned[i])));
         }
     }
@@ -834,6 +1145,9 @@ inline void registerPersistence(Simulation& sim) {
     sim.registerPersistentComponent<DebrisSettings>("destruction.debris_settings", 1);
     sim.registerPersistentComponent<DebrisBody>("destruction.debris_body", 1);
     sim.registerPersistentComponent<DebrisPiece>("destruction.debris_piece", 1);
+    sim.registerPersistentComponent<RuntimeFracture>("destruction.runtime_fracture", 1);
+    sim.registerPersistentComponent<SplitPiece>("destruction.split_piece", 1);
+    sim.registerPersistentComponent<SplitRecord>("destruction.split_record", 1);
 }
 // Install once in Simulation::setup: apply -> load -> fracture.support -> publish -> debris. Also installs FRACTURE (do not install it a second time).
 inline void install(Simulation& sim) {

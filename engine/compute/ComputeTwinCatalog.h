@@ -190,10 +190,16 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("destruction.area_damage", "destruction", "engine/destruction/Load.h", "engine/destruction/GpuDestructionLoad.h", BitExact) \
     X("destruction.load_paths", "destruction", "engine/destruction/Load.h", "engine/destruction/GpuDestructionLoad.h", BitExact) \
     X("destruction.debris", "destruction", "engine/destruction/Debris.h", "engine/destruction/GpuDestructionDebris.h", BitExact) \
+    X("destruction.runtime_split", "destruction", "engine/destruction/Split.h", "engine/destruction/GpuDestructionSplit.h", BitExact) \
     X("destruction.core", "destruction", "engine/destruction/Destruction.h", "", Exempt) \
     X("destruction.asset", "destruction", "engine/destruction/Asset.h", "", Exempt) \
     X("destruction.asset_export", "destruction", "libraries/modeling/Destruction.cpp", "", Exempt) \
     X("destruction.debris_box3d", "destruction", "engine/physics/DestructionDebris.h", "", Exempt) \
+    X("destruction.adapters", "destruction", "engine/destruction/Adapters.h", "", Exempt) \
+    X("destruction.shards", "destruction", "engine/destruction/Shards.h", "", Exempt) \
+    X("destruction.breakables_adapter", "destruction", "libraries/include/aiverselib/mechanics/BreakablesShatter.h", "", Exempt) \
+    X("destruction.preview", "destruction", "engine/destruction/Preview.h", "", Exempt) \
+    X("destruction.net", "destruction", "engine/destruction/Net.h", "", Exempt) \
     X("xr.hand_gestures", "xr", "engine/platform/input/XrInput.h", "", Exempt) \
     X("xr.simulator", "xr", "engine/platform/XrSimulator.h", "", Exempt) \
     X("xr.openxr_bindings", "xr", "engine/xr/OpenXrBindings.h", "", Exempt) \

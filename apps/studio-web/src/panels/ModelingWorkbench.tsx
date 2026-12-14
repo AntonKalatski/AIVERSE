@@ -9,6 +9,7 @@ import {StudioAlert,StudioButton,StudioField,StudioInput,StudioSection,StudioSel
 import ModelingGenerators from './ModelingGenerators';
 import ModelingBakePanel from './ModelingBakePanel';
 import ModelingReferencePanel from './ModelingReferencePanel';
+import ModelingDestructionPanel from './ModelingDestructionPanel';
 import ModelingJointsPanel from './ModelingJointsPanel';
 import './ModelingWorkbench.css';
 import ModelingSculptControls,{SCULPT_DEFAULTS,sculptMaskShown,sculptRequest,type SculptPoint,type SculptSettings} from './ModelingSculpt';
@@ -293,6 +294,7 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
         {log.length>0&&<pre className="modeling-workbench__log">{log.join('\n')}</pre>}
       </StudioSection>
       <ModelingReferencePanel name={name} revision={revision} busy={busy} nodeIds={nodes.map(n=>String(n.id))} edit={edit}/>
+      <ModelingDestructionPanel name={name} revision={revision} busy={busy} nodeIds={nodes.map(n=>String(n.id))} run={run}/>
     </>}
   </div>;
 }

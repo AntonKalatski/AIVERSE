@@ -1,0 +1,11 @@
+{
+  "sha": "ffe1f83ab032fea69eb91992d9e1c64aa6a2acdd",
+  "argv": [
+    "sh",
+    "-c",
+    "build/linux-release/aiverse_destruction_core_test && build/linux-release/aiverse_destruction_load_test && build/linux-release/aiverse_destruction_debris_test && build/linux-release/aiverse_destruction_box3d_test && build/linux-release/aiverse_destruction_split_test && build/linux-release/aiverse_destruction_adapters_test && python3 tests/destruction_bake.py build/linux-release/aiverse_modeling && python3 tools/layers/check_layers.py && python3 tools/numeric/check_numeric_mode.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/shatter-destruction-d8a-tests-2026-12-14.log.txt",
+  "sha256": "ee63516f11b104bc68f36e0ff26f018ad8335fb85bd4df806b79474956f3b8aa"
+}

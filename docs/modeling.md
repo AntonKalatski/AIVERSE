@@ -489,6 +489,11 @@ and fixes what differs. Agent workflow: `skills/visuals/aiverse-modeling/referen
   `models/<name>.destruction.json`, a SHATTER destruction asset (`docs/agents/destruction.md`, engine loader
   `engine/destruction/Asset.h`): an intact root chunk with the pieces as children, per-piece bounds, health from
   volume, bond strength from shared area, bottom pieces anchored. Library: `destructionAsset`.
+- `destruction_inspect {name}` summarises that asset (levels, anchors, mass, warnings); `destruction_preview {name,
+  shots, ticks, debris, runtimeFracture}` runs it headless through the game's SHATTER tick (shots on a chunk id or an
+  area `{at, radius, amount}`) and reports every chunk's state, runtime split pieces, debris and a checksum. The asset
+  may carry an optional `runtimeFracture {pieces, grid, maxLevel, minSize, bondPerFace}` (leaf chunks split into
+  Voronoi pieces when they break).
 - Limits: booleans use the BSP CSG (convex operands up to ~250 faces, e.g. a sphere of 16×8 segments); fitting and
   fracture are authoring-time and rare, so they have no GPU twin. Library: `collisionShapes`, `physicsBodies`,
   `fractureDocument`. Test `modeling_physics` (fits, bodies, and, when the build has `AIVERSE_ENABLE_PHYSICS`, balls

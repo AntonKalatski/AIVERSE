@@ -1,0 +1,37 @@
+PASS SHATTER D8b network: lockstep damage commands, server view, diff, archive round trip
+PASS SHATTER D5: Voronoi split reference, seeded sites, split pieces in the tick, inherited bonds, levels, save; D8 asset field + preview
+PASS SHATTER D7 adapters: PHYSIS outbox delivery, StructureDestruction import + damage, breakables
+TAP version 13
+# Subtest: chunk shot keeps the id and clamps the amount
+ok 1 - chunk shot keeps the id and clamps the amount
+  ---
+  duration_ms: 1.918314
+  type: 'test'
+  ...
+# Subtest: area shot clamps the radius to the SHATTER range
+ok 2 - area shot clamps the radius to the SHATTER range
+  ---
+  duration_ms: 0.185141
+  type: 'test'
+  ...
+# Subtest: runtime fracture is sent only when enabled, within limits
+ok 3 - runtime fracture is sent only when enabled, within limits
+  ---
+  duration_ms: 0.126313
+  type: 'test'
+  ...
+# Subtest: summary counts chunk states
+ok 4 - summary counts chunk states
+  ---
+  duration_ms: 0.220113
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 79.420048

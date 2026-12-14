@@ -1,0 +1,9 @@
+PASS SHATTER D1 core: damage inbox, hierarchy, pending bonds, cascade, events, dirty region, save, rollback, COW
+PASS SHATTER D4: debris integrator, islands, rest on ground, save mid-fall, lifetime, budget, external mode; rotation, contacts
+PASS SHATTER D5: Voronoi split reference, seeded sites, split pieces in the tick, inherited bonds, levels, save; D8 asset field + preview
+PASS SHATTER D6: convex shards of runtime splits, interior faces, UVs, mesh planes, poses
+PASS SHATTER D8b network: lockstep damage commands, server view, diff, archive round trip
+PASS SHATTER D7 adapters: PHYSIS outbox delivery, StructureDestruction import + damage, breakables
+PASS SHATTER D3: area damage kernel, load paths, tower collapse, area damage in the tick, determinism
+chunks 38 standing 11 ticks 150 split 70 debris 6 resting 6 active 11 checksum 5201536848207269637
+demo deterministic

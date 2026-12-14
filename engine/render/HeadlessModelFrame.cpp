@@ -24,7 +24,7 @@ bool readModelBytes(const std::string& path, std::string& data) {
     data=bytes.str();
     return true;
 }
-bool capture(gfx::Device& device,const Model& model,int width,int height,float yaw,float pitch,std::vector<uint8_t>& pixels) {
+bool capture(gfx::Device& device,const Model& model,int width,int height,const Camera* fixed,float yaw,float pitch,std::vector<uint8_t>& pixels) {
     gfx::ShaderDesc shader;
     shader.cpu=gfx::CpuShader::ClipColorTexture;shader.textureSlots=1;
 #ifdef _WIN32
@@ -69,12 +69,15 @@ bool capture(gfx::Device& device,const Model& model,int width,int height,float y
     }
     const float aspect=float(width)/float(height);
     Camera camera;
-    const float radius=std::max(.001f,length(model.boundsMax-model.boundsMin)*.5f);
-    camera.target=(model.boundsMax+model.boundsMin)*.5f;
-    camera.distance=radius/std::sin(std::atan(std::tan(camera.fovY*.5f)*std::min(aspect,1.f)))*1.05f;
-    camera.zNear=std::max(radius*.001f,camera.distance-radius*1.1f);
-    camera.zFar=camera.distance+radius*1.1f;
-    camera.pitch=pitch;camera.yaw=yaw;
+    if(fixed) camera=*fixed;
+    else {
+        const float radius=std::max(.001f,length(model.boundsMax-model.boundsMin)*.5f);
+        camera.target=(model.boundsMax+model.boundsMin)*.5f;
+        camera.distance=radius/std::sin(std::atan(std::tan(camera.fovY*.5f)*std::min(aspect,1.f)))*1.05f;
+        camera.zNear=std::max(radius*.001f,camera.distance-radius*1.1f);
+        camera.zFar=camera.distance+radius*1.1f;
+        camera.pitch=pitch;camera.yaw=yaw;
+    }
     const auto vp=camera.proj(aspect,device.info().clipDepthZeroToOne)*camera.view();
     auto ib=device.createBuffer({gfx::BufferType::Index,gfx::Usage::Immutable,model.indices.size()*sizeof(uint32_t),model.indices.data()});
     if(!ib.valid())return false;
@@ -149,8 +152,9 @@ bool headlessModelBackendAvailable(const std::string& backend) {
 std::unique_ptr<Model> loadHeadlessModel(const std::string& path) {
     return loadModel(path,readModelBytes);
 }
-std::vector<uint8_t> renderHeadlessModelFrame(const Model& model,const std::string& backend,
-                                              int width,int height,float yaw,float pitch) {
+namespace {
+std::vector<uint8_t> renderFrame(const Model& model,const std::string& backend,int width,int height,
+                                 const Camera* fixed,float yaw,float pitch) {
     if (width<1 || height<1 || width>4096 || height>4096 || !std::isfinite(yaw) || !std::isfinite(pitch))
         throw std::invalid_argument("invalid frame dimensions (1..4096) or camera angle");
     std::unique_ptr<gfx::Device> device;
@@ -165,8 +169,19 @@ std::vector<uint8_t> renderHeadlessModelFrame(const Model& model,const std::stri
 #endif
     else throw std::invalid_argument("unavailable capture backend: "+backend);
     std::vector<uint8_t> pixels;
-    if(!capture(*device,model,width,height,yaw,pitch,pixels))
+    if(!capture(*device,model,width,height,fixed,yaw,pitch,pixels))
         throw std::runtime_error("model capture failed: "+device->lastError());
     return pixels;
+}
+}
+std::vector<uint8_t> renderHeadlessModelFrame(const Model& model,const std::string& backend,
+                                              int width,int height,float yaw,float pitch) {
+    return renderFrame(model,backend,width,height,nullptr,yaw,pitch);
+}
+std::vector<uint8_t> renderHeadlessModelFrame(const Model& model,const std::string& backend,
+                                              int width,int height,const Camera& camera) {
+    if(!std::isfinite(camera.fovY) || !(camera.zNear>0) || !(camera.zFar>camera.zNear))
+        throw std::invalid_argument("invalid camera (fovY, 0 < zNear < zFar)");
+    return renderFrame(model,backend,width,height,&camera,0,0);
 }
 }

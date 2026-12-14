@@ -2,7 +2,9 @@
 #include "engine/destruction/Destruction.h"
 #include "tests/AlwaysCheck.h"
 #include <iostream>
+#include <cmath>
 #include <memory>
+#include <vector>
 
 using namespace aiverse;
 namespace ds = aiverse::destruction;
@@ -98,7 +100,8 @@ struct DebrisHost final : GameModule {
         settings.lifetime = 400;
         settings.maxBodies = maxBodies;
         const Entity t = ds::createDestructible(w, {0, 0, mode});
-        base = ds::addChunk(w, t, {kNullEntity, 100, 0, true, box(0, 0, 1, 1), 10});
+        // Anchored bracket beside the column (side bond): once it gives way nothing is under the island.
+        base = ds::addChunk(w, t, {kNullEntity, 100, 0, true, box(-1, 1, 0, 2), 10});
         mid = ds::addChunk(w, t, {kNullEntity, 100, 0, false, box(0, 1, 1, 2), 10});
         top = ds::addChunk(w, t, {kNullEntity, 100, 0, false, box(0, 2, 1, 3), 10});
         ds::addBond(w, base, mid, 15);
@@ -150,9 +153,15 @@ static void ticks() {
     // Both islands rest on the ground plane (y = 0): the chunk boxes moved with their bodies.
     st = ds::stats(w);
     AIVERSE_TEST_CHECK(st.restingBodies == 2);
-    AIVERSE_TEST_CHECK(ds::chunkBox(w, h.mid).min.y == Real{} && ds::chunkBox(w, h.top).min.y == Real::fromInt(1));
-    AIVERSE_TEST_CHECK(ds::chunkBox(w, h.other).min.y == Real{});
-    AIVERSE_TEST_CHECK(ds::chunkBox(w, h.base).min.y == Real{} && w.tryGetConst<ds::Chunk>(h.mid)->box.min.y == Real::fromInt(1));
+    // The bodies spin (seeded by their event keys), so they lie tilted: the lowest point touches the ground.
+    const Real eps = Real::fromRatio(1, 64);
+    auto near = [&](Real a, Real b) { return a - b < eps && b - a < eps; };
+    const auto im = ds::chunkBox(w, h.mid), itop = ds::chunkBox(w, h.top);
+    AIVERSE_TEST_CHECK(near(fxMin(im.min.y, itop.min.y), Real{}));
+    AIVERSE_TEST_CHECK(near(ds::chunkBox(w, h.other).min.y, Real{}));
+    AIVERSE_TEST_CHECK(ds::chunkBox(w, h.base).min.y == Real::fromInt(1) && w.tryGetConst<ds::Chunk>(h.mid)->box.min.y == Real::fromInt(1));
+    const auto* lying = w.tryGetConst<ds::DebrisBody>(w.tryGetConst<ds::DebrisPiece>(h.other)->body);
+    AIVERSE_TEST_CHECK(lying->rotation[3] != 16384 && lying->spin == (std::array<std::int32_t, 4>{0, 0, 0, 0}));
 
     // Lifetime: bodies leave the world, chunks are marked gone, the dirty region covers the rubble.
     for (int t = 0; t < 400; ++t) sim->step();
@@ -195,9 +204,134 @@ static void ticks() {
     AIVERSE_TEST_CHECK(a->checksum() == b->checksum());
 }
 
+// Rotation and contacts of the three-phase tick (Debris.h).
+static void contacts() {
+    // Quaternion step stays unit; a spin of w rad per tick turns by about w per tick.
+    std::array<std::int32_t, 4> q{0, 0, 0, 16384};
+    for (int t = 0; t < 100; ++t) ds::debrisRotate(q, {0, 164, 0, 0});  // 0.01 rad per tick about y
+    AIVERSE_TEST_CHECK(ds::validDebrisSpin({q, {}, {}}));
+    const double angle = 2.0 * std::atan2(double(q[1]), double(q[3]));
+    AIVERSE_TEST_CHECK(angle > 0.9 && angle < 1.1);
+    AIVERSE_TEST_CHECK(ds::debrisIsqrt(0) == 0 && ds::debrisIsqrt(15) == 3 && ds::debrisIsqrt(16) == 4 &&
+                       ds::debrisIsqrt(0xffffffffu) == 65535);
+    // Identity rotation: extent == half exactly; 90 degrees about y swaps x and z.
+    const std::array<std::int32_t, 4> half{256, 128, 64, 0};
+    AIVERSE_TEST_CHECK(ds::debrisExtent({0, 0, 0, 16384}, half) == half);
+    const auto e = ds::debrisExtent({0, 11585, 0, 11585}, half);
+    AIVERSE_TEST_CHECK(std::abs(e[0] - 64) <= 1 && e[1] == 128 && std::abs(e[2] - 256) <= 1);
+
+    // A body falls onto a static box and rests on its top; a second body lands on the first.
+    auto p = params(40, -100000, 0, 200, 300, 1000, 2);
+    std::vector<ds::DebrisState> bodies(2);
+    std::vector<ds::DebrisSpin> spins(2);
+    bodies[0].pos = {0, 1024, 0, 0};
+    bodies[0].half = {128, 128, 128, 0};
+    bodies[1].pos = {32, 2048, 0, 0};
+    bodies[1].half = {128, 128, 128, 0};
+    std::vector<ds::DebrisStatic> statics(1);
+    statics[0].centre = {0, 0, 0, 0};
+    statics[0].half = {512, 256, 512, 0};
+    p.limits[3] = 1;
+    AIVERSE_TEST_CHECK(ds::validDebrisParams(p) && ds::validDebrisStatic(statics[0]));
+    for (int t = 0; t < 200; ++t) ds::debrisTickReference(bodies, spins, statics, p);
+    AIVERSE_TEST_CHECK((bodies[0].pos[3] & ds::kDebrisResting) && (bodies[1].pos[3] & ds::kDebrisResting));
+    AIVERSE_TEST_CHECK(std::abs(bodies[0].pos[1] - (256 + 128)) <= 8);         // on the box top
+    AIVERSE_TEST_CHECK(std::abs(bodies[1].pos[1] - (256 + 256 + 128)) <= 16);  // on the first body
+    // Side contact only (touching): no support, the body keeps falling past the box.
+    std::vector<ds::DebrisState> side(1);
+    std::vector<ds::DebrisSpin> sideSpin(1);
+    side[0].pos = {512 + 128, 512, 0, 0};
+    side[0].half = {128, 128, 128, 0};
+    auto ps = p;
+    ps.limits[2] = 1;
+    for (int t = 0; t < 120; ++t) ds::debrisTickReference(side, sideSpin, statics, ps);
+    AIVERSE_TEST_CHECK(side[0].pos[1] < 0 && !(side[0].pos[3] & ds::kDebrisResting));
+    // A ghost (born inside a box) falls through it untouched and turns solid once it is free.
+    std::vector<ds::DebrisState> g(1);
+    std::vector<ds::DebrisSpin> gSpin(1);
+    g[0].pos = {0, 0, 0, ds::kDebrisGhost};
+    g[0].half = {64, 64, 64, 0};
+    std::vector<ds::DebrisStatic> slab(1);
+    slab[0].half = {512, 128, 512, 0};
+    auto pg = params(4000, -2048, 0, 200, 300, 1000, 1);
+    pg.limits[3] = 1;
+    ds::debrisTickReference(g, gSpin, slab, pg);
+    AIVERSE_TEST_CHECK((g[0].pos[3] & ds::kDebrisGhost) && g[0].pos[1] < 0);
+    for (int t = 0; t < 60 && (g[0].pos[3] & ds::kDebrisGhost); ++t) ds::debrisTickReference(g, gSpin, slab, pg);
+    AIVERSE_TEST_CHECK(!(g[0].pos[3] & ds::kDebrisGhost) && g[0].pos[1] <= -128 - 64);
+    // Two moving bodies that overlap are pushed apart symmetrically.
+    std::vector<ds::DebrisState> pair(2);
+    std::vector<ds::DebrisSpin> pairSpin(2);
+    pair[0].pos = {0, 4096, 0, 0};
+    pair[1].pos = {200, 4096, 0, 0};
+    pair[0].half = pair[1].half = {128, 128, 128, 0};
+    pair[0].vel = {1000, 0, 0, 0};
+    pair[1].vel = {-1000, 0, 0, 0};
+    auto pp = params(0, -100000, 0, 256, 0, 1000, 2);
+    ds::debrisTickReference(pair, pairSpin, {}, pp);
+    AIVERSE_TEST_CHECK(pair[1].pos[0] - pair[0].pos[0] >= 254 && pair[0].vel[0] == 0 && pair[1].vel[0] == 0);
+}
+
+// Collapse settings: brittle islands (one body per chunk), scatter at spawn, toppling onto the broadest face.
+static void collapse() {
+    auto sim = make();
+    auto& h = static_cast<DebrisHost&>(sim->module());
+    auto& w = sim->world();
+    auto& settings = w.get<ds::DebrisSettings>(ds::root(w));
+    settings.brittle = true;
+    settings.scatter = Real::fromInt(2);
+    settings.tumble = 1024;
+    settings.topple = 1024;
+    sim->step();
+    const auto* pm = w.tryGetConst<ds::DebrisPiece>(h.mid);
+    const auto* pt = w.tryGetConst<ds::DebrisPiece>(h.top);
+    AIVERSE_TEST_CHECK(pm && pt && pm->body != pt->body && ds::stats(w).debrisBodies == 3);
+    const auto* bm = w.tryGetConst<ds::DebrisBody>(pm->body);
+    const std::int32_t range = 2 * 65536 / 20;  // 2 m/s at 20 ticks per second
+    AIVERSE_TEST_CHECK(std::abs(bm->state.vel[0]) <= range && std::abs(bm->state.vel[2]) <= range && (bm->state.vel[0] | bm->state.vel[2]) != 0);
+    // A save keeps the settings; the restored copy continues bit for bit.
+    auto copy = make();
+    std::string why;
+    AIVERSE_TEST_CHECK(copy->deserialize(sim->serialize(), &why));
+    const auto& cs = copy->world().get<ds::DebrisSettings>(ds::root(copy->world()));
+    AIVERSE_TEST_CHECK(cs.brittle && cs.scatter == Real::fromInt(2) && cs.tumble == 1024 && cs.topple == 1024);
+    for (int t = 0; t < 200; ++t) {
+        sim->step();
+        copy->step();
+    }
+    AIVERSE_TEST_CHECK(sim->checksum() == copy->checksum() && ds::stats(w).restingBodies == 3);
+
+    // Toppling in the integrator: a 2 x 2 x 0.25 m plate standing on its edge falls over and rests lying flat.
+    ds::DebrisState plate;
+    plate.pos = {0, 300, 0, 0};
+    plate.half = {256, 256, 32, 0};  // thinnest along local z: standing upright
+    ds::DebrisSpin r;
+    auto p = params(65536 * 98 / 10 / 3600, 0, 32, 200, 1500, 100000, 1);
+    p.shape = {1024, 0, 0, 0};
+    AIVERSE_TEST_CHECK(ds::validDebrisParams(p));
+    std::vector<ds::DebrisState> one{plate};
+    std::vector<ds::DebrisSpin> spin{r};
+    int t = 0;
+    for (; t < 400 && !(one[0].pos[3] & ds::kDebrisResting); ++t) ds::debrisTickReference(one, spin, {}, p);
+    const auto m = ds::debrisMatrix(spin[0].rot);
+    AIVERSE_TEST_CHECK(t < 400 && std::abs(m[5]) >= 16220);  // local z (column 2) now vertical
+    AIVERSE_TEST_CHECK(one[0].pos[1] - ds::debrisExtent(spin[0].rot, one[0].half)[1] == 0);  // lying on the ground
+    // Without toppling the same plate rests on its edge.
+    p.shape = {};
+    std::vector<ds::DebrisState> two{plate};
+    std::vector<ds::DebrisSpin> spin2{r};
+    for (int k = 0; k < 400 && !(two[0].pos[3] & ds::kDebrisResting); ++k) ds::debrisTickReference(two, spin2, {}, p);
+    AIVERSE_TEST_CHECK(spin2[0].rot == (std::array<std::int32_t, 4>{0, 0, 0, 16384}) && two[0].pos[1] == 256);
+    // Out-of-range settings are refused.
+    p.shape = {ds::kMaxDebrisSpin + 1, 0, 0, 0};
+    AIVERSE_TEST_CHECK(!ds::validDebrisParams(p));
+}
+
 int main() {
     reference();
+    contacts();
     ticks();
-    std::cout << "PASS SHATTER D4: debris integrator, islands, rest on ground, save mid-fall, lifetime, budget, external mode\n";
+    collapse();
+    std::cout << "PASS SHATTER D4: debris integrator, islands, rest on ground, save mid-fall, lifetime, budget, external mode; rotation, contacts; brittle, scatter, topple\n";
     return 0;
 }

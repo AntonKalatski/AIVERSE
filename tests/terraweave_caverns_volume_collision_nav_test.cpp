@@ -20,8 +20,8 @@ static CaveMesh threeSurfaceMesh() {
 int main(){
     // The portal cut yields nearly parallel, distinct Q16 edges.
     using aiverse::Real;
-    const aiverse::Vec3 a{fromQ16(17821),fromQ16(-57),fromQ16(-11862)};
-    const aiverse::Vec3 b{fromQ16(17793),fromQ16(-57),fromQ16(-11889)};
+    const aiverse::Vec3 a{aiverse::fromQ16(17821),aiverse::fromQ16(-57),aiverse::fromQ16(-11862)};
+    const aiverse::Vec3 b{aiverse::fromQ16(17793),aiverse::fromQ16(-57),aiverse::fromQ16(-11889)};
     assert(aiverse::world::SpatialWorld::validTriangle({{},a,b}));
     assert(!aiverse::world::SpatialWorld::validTriangle({{},a,a}));
     const auto mesh=threeSurfaceMesh();

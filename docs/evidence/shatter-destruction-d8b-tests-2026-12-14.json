@@ -1,0 +1,11 @@
+{
+  "sha": "49a4eb76685f550864962934595323d36e6d437e",
+  "argv": [
+    "sh",
+    "-c",
+    "build/linux-release/aiverse_destruction_net_test && build/linux-release/aiverse_destruction_split_test && build/linux-release/aiverse_destruction_adapters_test && cd apps/studio-web && npx tsc --noEmit && node --experimental-strip-types --test tests/destructionPreview.test.mjs"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/shatter-destruction-d8b-tests-2026-12-14.log.txt",
+  "sha256": "61d3f66c904de7d4ab277243f2dd01fa48be5d3edfc838c677fab9d1244a235b"
+}

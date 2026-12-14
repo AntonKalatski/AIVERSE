@@ -10,6 +10,7 @@
 #include <aiverselib/modeling/Inspector.h>
 #include <aiverselib/modeling/Joints.h>
 #include <aiverselib/modeling/Outline.h>
+#include "engine/destruction/Preview.h"
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -906,6 +907,65 @@ void registerModelingOps(Workspace &ws) {
             r.set("chunks", Json::number(int64_t(asset["chunks"].size())));
             r.set("bonds", Json::number(int64_t(asset["bonds"].size())));
             return r;
+        });
+    // SHATTER D8: read a destruction asset (models/<name>.destruction.json) and preview it headless.
+    auto loadDestruction = [&ws](const Json &p) {
+        const auto name = p.getStr("name");
+        auto model = path(ws, name);  // validates the name and the project
+        auto file = fs::weakly_canonical(model.parent_path().parent_path() / (name + ".destruction.json"));
+        auto root = fs::weakly_canonical(ws.project.dir);
+        auto rel = file.lexically_relative(root);
+        require(!rel.empty() && *rel.begin() != "..", "asset path escapes project");
+        require(fs::is_regular_file(file) && fs::file_size(file) <= 16 * 1024 * 1024,
+                "destruction asset not found (run destruction_bake first)");
+        destruction::Asset asset;
+        std::string why;
+        require(destruction::parseAsset(Json::parseFile(file.string()), asset, &why), "invalid destruction asset: " + why);
+        return asset;
+    };
+    add("destruction_inspect",
+        "Summarise models/<name>.destruction.json: chunk/bond counts, levels, anchors, top-level mass, runtimeFracture "
+        "and warnings (no anchor, loose chunks).",
+        [loadDestruction](const Json &p) { return destruction::inspectAsset(loadDestruction(p)); });
+    add("destruction_preview",
+        "Simulate models/<name>.destruction.json headless with the game's SHATTER tick: shots [{chunk, amount} or "
+        "{at:[x,y,z], radius, amount}] one per tick, then ticks (1..2000, default 60). Returns every chunk's state "
+        "(standing/broken/fallen/dormant) and box, runtime split pieces, debris bodies and a state checksum. "
+        "Optional runtimeFracture {pieces, grid, maxLevel, minSize, bondPerFace} overrides the asset's.",
+        [loadDestruction](const Json &p) {
+            auto asset = loadDestruction(p);
+            if (p["runtimeFracture"].isObject()) {
+                auto j = destruction::assetJson(asset);
+                j.set("runtimeFracture", p["runtimeFracture"]);
+                std::string why;
+                require(destruction::parseAsset(j, asset, &why), why);
+            }
+            std::vector<destruction::PreviewShot> shots;
+            const Json &list = p["shots"];
+            require(list.isNull() || list.isArray(), "shots must be an array");
+            for (std::size_t i = 0; i < list.size(); ++i) {
+                const Json &s = list[i];
+                destruction::PreviewShot shot;
+                shot.chunk = s.getStr("chunk");
+                shot.amount = s.getInt("amount", 100);
+                if (shot.chunk.empty()) {
+                    const Json &at = s["at"];
+                    require(at.isArray() && at.size() == 3, "shot needs chunk or at:[x,y,z]");
+                    shot.at = {destruction::jsonReal(at[0]), destruction::jsonReal(at[1]), destruction::jsonReal(at[2])};
+                    if (s.has("radius")) shot.radius = destruction::jsonReal(s["radius"]);
+                }
+                shots.push_back(shot);
+            }
+            const auto debris = p.getStr("debris", "gameplay");
+            require(debris == "gameplay" || debris == "cosmetic", "debris: gameplay or cosmetic");
+            try {
+                return destruction::previewAsset(asset, shots, static_cast<std::uint32_t>(p.getInt("ticks", 60)),
+                                                 debris == "cosmetic" ? destruction::DebrisMode::Cosmetic
+                                                                      : destruction::DebrisMode::Gameplay);
+            } catch (const std::invalid_argument &e) {
+                require(false, e.what());
+            }
+            return Json::object();
         });
     add("modeling_gizmo",
         "Move, rotate or scale one document node by a drag dx,dy (fractions of the preview view, yaw/pitch as in "

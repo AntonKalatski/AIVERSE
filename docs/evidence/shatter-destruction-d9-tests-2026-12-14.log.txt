@@ -1,0 +1,5 @@
+PASS SHATTER D1 core: damage inbox, hierarchy, pending bonds, cascade, events, dirty region, save, rollback, COW
+PASS SHATTER D5: Voronoi split reference, seeded sites, split pieces in the tick, inherited bonds, levels, save; D8 asset field + preview
+PASS SHATTER D8b network: lockstep damage commands, server view, diff, archive round trip
+ticks 90 debris 2 resting 2 active 17 checksum 1678331537959888659
+demo deterministic

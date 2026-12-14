@@ -3,7 +3,9 @@
 // integrator (engine/destruction/Debris.h) vs the CPU references, bit for bit.
 #include "engine/destruction/GpuDestructionDebris.h"
 #include "engine/destruction/GpuDestructionLoad.h"
+#include "engine/destruction/GpuDestructionSplit.h"
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
@@ -128,17 +130,24 @@ inline void runDestructionLoad(gfx::Device& d, destruction::GpuDestructionLoad& 
     for (auto h : {b.massAnchor, b.graph, b.level, b.parent, b.load, b.counter}) d.destroyBuffer(h);
 }
 inline void runDestructionDebris(gfx::Device& d, destruction::GpuDestructionDebris& k, std::uint32_t n, std::uint32_t ticks,
-                                 std::uint32_t seed) {
+                                 std::uint32_t seed, std::uint32_t boxes) {
     using namespace destruction;
     std::uint32_t s = seed;
     auto next = [&] { s = s * 1664525u + 1013904223u; return s >> 8; };
     std::vector<DebrisState> bodies(n);
-    for (auto& b : bodies) {
-        b.half = {int(1 + next() % 2000), int(1 + next() % 2000), int(1 + next() % 2000), 0};
-        b.pos = {int(next() % 400000) - 200000, int(next() % 20000) - 2000, int(next() % 400000) - 200000,
-                 next() % 9 == 0 ? kDebrisResting : 0};
+    std::vector<DebrisSpin> spins(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        auto& b = bodies[i];
+        b.half = {int(1 + next() % 1500), int(1 + next() % 1500), int(1 + next() % 1500), 0};
+        b.pos = {int(next() % 40000) - 20000, int(next() % 20000) - 2000, int(next() % 40000) - 20000,
+                 (next() % 9 == 0 ? kDebrisResting : 0) | (next() % 6 == 0 ? kDebrisGhost : 0)};
         b.sub = {int(next() % 256), int(next() % 256), int(next() % 256), int(next() % 50)};
         b.vel = {int(next() % 200000) - 100000, int(next() % 200000) - 100000, int(next() % 200000) - 100000, 0};
+        auto& r = spins[i];
+        for (int t = 0; t < 4; ++t)
+            debrisRotate(r.rot, {int(next() % 4097) - 2048, int(next() % 4097) - 2048, int(next() % 4097) - 2048, 0});
+        r.spin = {int(next() % 4097) - 2048, int(next() % 4097) - 2048, int(next() % 4097) - 2048, 0};
+        if (next() % 5 == 0) r.spin = {};
     }
     if (n > 3) {  // extremes: full speed, near the +-2^30 limit, already expired
         bodies[0].vel = {kMaxDebrisSpeed, -kMaxDebrisSpeed, kMaxDebrisSpeed, 0};
@@ -146,38 +155,113 @@ inline void runDestructionDebris(gfx::Device& d, destruction::GpuDestructionDebr
         bodies[1].vel = {4000000, 0, -4000000, 0};
         bodies[2].pos[3] = kDebrisExpired;
     }
+    std::vector<DebrisStatic> statics(boxes);
+    for (auto& b : statics) {
+        b.centre = {int(next() % 40000) - 20000, int(next() % 4000), int(next() % 40000) - 20000, 0};
+        b.half = {int(256 + next() % 3000), int(256 + next() % 2000), int(256 + next() % 3000), 0};
+    }
     DebrisParams p;
     p.motion = {int(65536 * 98 / 10 / 3600), int(next() % 2000) - 1000, int(next() % 256), int(next() % 257)};
-    p.limits = {1500, int(30 + next() % 200), int(n), 0};
+    p.limits = {1500, int(30 + next() % 200), int(n), int(boxes)};
+    p.shape = {n > 1 ? int(256 + next() % 1500) : 0, 0, 0, 0};  // topple on every run but the single body
     destructionRequire(validDebrisParams(p), "valid debris params", d);
-    for (auto& b : bodies) destructionRequire(validDebrisState(b), "valid debris state", d);
+    for (std::size_t i = 0; i < n; ++i)
+        destructionRequire(validDebrisState(bodies[i]) && validDebrisSpin(spins[i]), "valid debris state", d);
     auto expected = bodies;
-    for (std::uint32_t t = 0; t < ticks; ++t) debrisStepReference(expected, p);
+    auto expectedSpins = spins;
+    std::size_t touched = 0;
+    {  // coverage: the first tick has contacts with bodies and boxes
+        auto b0 = bodies;
+        auto r0 = spins;
+        for (std::size_t i = 0; i < n; ++i) debrisIntegrate(b0[i], r0[i], p);
+        for (std::uint32_t i = 0; i < n; ++i) touched += (debrisContact(i, b0, r0, statics, p).push[3] & 1) != 0;
+    }
+    destructionRequire(n < 64 || touched > 0, "debris run covers contacts", d);
+    for (std::uint32_t t = 0; t < ticks; ++t) debrisTickReference(expected, expectedSpins, statics, p);
+    if (p.shape[0] && n >= 64 && ticks >= 8) {  // coverage: toppling changed the outcome
+        auto b1 = bodies;
+        auto r1 = spins;
+        auto off = p;
+        off.shape = {};
+        for (std::uint32_t t = 0; t < ticks; ++t) debrisTickReference(b1, r1, statics, off);
+        bool differs = false;
+        for (std::size_t i = 0; i < n && !differs; ++i) differs = std::memcmp(&r1[i], &expectedSpins[i], sizeof(DebrisSpin)) != 0;
+        destructionRequire(differs, "debris run covers toppling", d);
+    }
     d.beginFrame(8, 8);
     const auto buf = destructionBuffer(d, bodies.size() * sizeof(DebrisState), bodies.data());
+    const auto spinBuf = destructionBuffer(d, spins.size() * sizeof(DebrisSpin), spins.data());
+    std::vector<DebrisContact> scratch(n);
+    const auto contactBuf = destructionBuffer(d, scratch.size() * sizeof(DebrisContact), scratch.data());
+    gfx::BufferHandle staticBuf{};
+    if (boxes) staticBuf = destructionBuffer(d, statics.size() * sizeof(DebrisStatic), statics.data());
     auto bad = p;
     bad.motion[2] = 256;
-    destructionRequire(!k.step(d, buf, bad), "reject invalid debris params", d);
-    destructionRequire(k.step(d, buf, p, ticks), "encode debris steps", d);
+    destructionRequire(!k.step(d, buf, spinBuf, staticBuf, contactBuf, bad), "reject invalid debris params", d);
+    destructionRequire(k.step(d, buf, spinBuf, staticBuf, contactBuf, p, ticks), "encode debris ticks", d);
     d.endFrame();
     destructionRequire(d.waitForSubmittedGpuWork() && d.gpuHealthy(), "GPU completion", d);
     std::vector<DebrisState> got(n);
+    std::vector<DebrisSpin> gotSpins(n);
     destructionRequire(d.readBuffer(buf, got.data(), got.size() * sizeof(DebrisState)), "read debris bodies", d);
+    destructionRequire(d.readBuffer(spinBuf, gotSpins.data(), gotSpins.size() * sizeof(DebrisSpin)), "read debris spins", d);
     std::size_t resting = 0, expired = 0;
     for (std::size_t i = 0; i < n; ++i) {
-        if (std::memcmp(&got[i], &expected[i], sizeof(DebrisState)) != 0) {
+        if (std::memcmp(&got[i], &expected[i], sizeof(DebrisState)) != 0 ||
+            std::memcmp(&gotSpins[i], &expectedSpins[i], sizeof(DebrisSpin)) != 0) {
             std::cerr << "debris mismatch body=" << i << " gpu pos=" << got[i].pos[0] << "," << got[i].pos[1] << ","
-                      << got[i].pos[2] << " flags=" << got[i].pos[3] << " cpu pos=" << expected[i].pos[0] << ","
-                      << expected[i].pos[1] << "," << expected[i].pos[2] << " flags=" << expected[i].pos[3] << '\n';
+                      << got[i].pos[2] << " flags=" << got[i].pos[3] << " rot.w=" << gotSpins[i].rot[3]
+                      << " cpu pos=" << expected[i].pos[0] << "," << expected[i].pos[1] << "," << expected[i].pos[2]
+                      << " flags=" << expected[i].pos[3] << " rot.w=" << expectedSpins[i].rot[3] << '\n';
             break;
         }
         resting += (expected[i].pos[3] & kDebrisResting) != 0;
         expired += (expected[i].pos[3] & kDebrisExpired) != 0;
     }
-    destructionRequire(std::memcmp(got.data(), expected.data(), got.size() * sizeof(DebrisState)) == 0,
-                       "GPU debris integrator equals CPU reference bit for bit", d);
+    destructionRequire(std::memcmp(got.data(), expected.data(), got.size() * sizeof(DebrisState)) == 0 &&
+                           std::memcmp(gotSpins.data(), expectedSpins.data(), gotSpins.size() * sizeof(DebrisSpin)) == 0,
+                       "GPU debris tick (rotation, contacts) equals CPU reference bit for bit", d);
     destructionRequire(n < 64 || (resting > 0 && expired > 0), "debris run covers resting and expired bodies", d);
     d.destroyBuffer(buf);
+    d.destroyBuffer(spinBuf);
+    d.destroyBuffer(contactBuf);
+    if (boxes) d.destroyBuffer(staticBuf);
+}
+inline void runDestructionSplit(gfx::Device& d, destruction::GpuDestructionSplit& k, std::uint32_t grid,
+                                std::uint32_t sites, std::array<std::int32_t, 3> weight, std::uint64_t key, bool duplicates) {
+    using namespace destruction;
+    SplitInput in;
+    in.grid = grid;
+    in.weight = weight;
+    in.sites = splitSites(key, grid, sites);
+    if (duplicates) in.sites[1] = in.sites[0];  // ties: the lower index wins on both sides
+    destructionRequire(validSplitInput(in), "valid split input", d);
+    const auto expected = splitReference(in);
+    std::vector<std::uint32_t> cells(std::size_t(sites) * kSplitCellWords, 0);
+    for (std::uint32_t s = 0; s < sites; ++s)
+        for (int a = 1; a <= 3; ++a) cells[s * kSplitCellWords + a] = 0xffffffffu;
+    const std::vector<std::uint32_t> contacts(std::size_t(sites) * sites, 0);
+    const std::uint32_t n = grid * grid * grid;
+    d.beginFrame(8, 8);
+    GpuSplitBuffers b{destructionBuffer(d, in.sites.size() * 16, in.sites.data()), destructionBuffer(d, std::size_t(n) * 4),
+                      destructionBuffer(d, cells.size() * 4, cells.data()), destructionBuffer(d, contacts.size() * 4, contacts.data())};
+    auto aliased = b;
+    aliased.cells = b.labels;
+    destructionRequire(!k.split(d, aliased, in), "reject aliased split buffers", d);
+    destructionRequire(k.split(d, b, in), "encode split", d);
+    d.endFrame();
+    destructionRequire(d.waitForSubmittedGpuWork() && d.gpuHealthy(), "GPU completion", d);
+    std::vector<std::uint32_t> labels(n), gotCells(cells.size()), gotContacts(contacts.size());
+    destructionRequire(d.readBuffer(b.labels, labels.data(), labels.size() * 4) &&
+                           d.readBuffer(b.cells, gotCells.data(), gotCells.size() * 4) &&
+                           d.readBuffer(b.contacts, gotContacts.data(), gotContacts.size() * 4),
+                       "read split results", d);
+    if (labels != expected.labels || gotCells != expected.cells || gotContacts != expected.contacts)
+        std::cerr << "split mismatch grid=" << grid << " sites=" << sites << " labels=" << (labels == expected.labels)
+                  << " cells=" << (gotCells == expected.cells) << " contacts=" << (gotContacts == expected.contacts) << '\n';
+    destructionRequire(labels == expected.labels && gotCells == expected.cells && gotContacts == expected.contacts,
+                       "GPU runtime split equals CPU reference bit for bit", d);
+    for (auto h : {b.sites, b.labels, b.cells, b.contacts}) d.destroyBuffer(h);
 }
 inline void runDestruction(gfx::Device& d) {
     destruction::GpuDestructionLoad k;
@@ -202,10 +286,22 @@ inline void runDestruction(gfx::Device& d) {
         return;
     }
     destructionRequire(debris.initialize(d), "compile debris kernel", d);
-    runDestructionDebris(d, debris, 1, 1, 17);
-    runDestructionDebris(d, debris, 100, 60, 19);
-    runDestructionDebris(d, debris, 4096, 240, 23);
+    runDestructionDebris(d, debris, 1, 1, 17, 0);
+    runDestructionDebris(d, debris, 100, 60, 19, 0);
+    runDestructionDebris(d, debris, 600, 120, 23, 64);
+    runDestructionDebris(d, debris, 64, 240, 29, 300);
     debris.shutdown(d);
-    std::cout << "SHATTER GPU destruction twins parity PASS (area damage, load paths, debris integrator: bit-exact)\n";
+    destruction::GpuDestructionSplit split;
+    if (!destruction::GpuDestructionSplit::supported(d)) {
+        std::cout << "SHATTER GPU split SKIP (unsupported)\n";
+        return;
+    }
+    destructionRequire(split.initialize(d), "compile split kernels", d);
+    runDestructionSplit(d, split, 2, 2, {256, 256, 256}, 1, false);
+    runDestructionSplit(d, split, 12, 8, {256, 64, 128}, 99, false);
+    runDestructionSplit(d, split, 32, 32, {1, 256, 7}, 12345, false);
+    runDestructionSplit(d, split, 16, 5, {256, 256, 256}, 7, true);
+    split.shutdown(d);
+    std::cout << "SHATTER GPU destruction twins parity PASS (area damage, load paths, debris tick with rotation, contacts and toppling, runtime split: bit-exact)\n";
 }
 }  // namespace aiverse::computegpu::test

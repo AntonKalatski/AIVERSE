@@ -17,7 +17,7 @@ Authority: `docs/modeling.md`. Library: `AIVERSE::lib_modeling` (`libraries/mode
    game `modeling_live_packet` -> `livepatch_propose`; viewport `modeling_pick` (face under x,y of the preview, with
    a ready `extrude` selection) and `modeling_gizmo` (move/rotate/scale a node by a drag); checks `modeling_describe`; CPU renders and picture comparison `modeling_view`, picture silhouettes
    `modeling_reference`, text/SVG checks `modeling_outline`;
-   physics `modeling_collision` (Box3D bodies) and `modeling_fracture` (Voronoi pieces + bonds for FRACTURE) and `destruction_bake` (a SHATTER destruction asset).
+   physics `modeling_collision` (Box3D bodies) and `modeling_fracture` (Voronoi pieces + bonds for FRACTURE) and `destruction_bake` (a SHATTER destruction asset), checked with `destruction_inspect` and `destruction_preview` (headless SHATTER run: shots, chunk states, split pieces, debris).
    Texture baking: give a visible, unwrapped node `"bake":{"source":"<detailed node>","maps":["normal","occlusion"],
    "lods":true,"wear":"paintedMetal"}` (or call `modeling_texture_bake` with node + bake, thumbnails, save) to bake
    normals, occlusion, curvature and wear (edges, dirt, chips) from a detailed construction node onto a simple node

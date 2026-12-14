@@ -1,0 +1,11 @@
+{
+  "sha": "d30a7aad3c02145b4fd1075a7a77f6c8e7bbaf56",
+  "argv": [
+    "sh",
+    "-c",
+    "build/linux-release/aiverse_destruction_core_test && build/linux-release/aiverse_destruction_debris_test && build/linux-release/aiverse_destruction_split_test && build/linux-release/aiverse_destruction_shards_test && build/linux-release/aiverse_destruction_net_test && build/linux-release/aiverse_destruction_adapters_test && build/linux-release/aiverse_destruction_load_test && build/linux-release/aiverse_shatter_building_demo build/linux-release/ev-a 450 0 0 > build/linux-release/a.txt && build/linux-release/aiverse_shatter_building_demo build/linux-release/ev-b 450 0 0 > build/linux-release/b.txt && cat build/linux-release/a.txt && cmp build/linux-release/a.txt build/linux-release/b.txt && echo demo deterministic"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/shatter-destruction-building-tests-2026-12-14.log.txt",
+  "sha256": "659db26a40486b77fbb4ec718301f9819d255e4cc22db07e067559acb9f98205"
+}
