@@ -341,6 +341,43 @@ void Simulation::present(std::vector<SimEvent> events) {
 
 void Simulation::step() { (void)stepWithInput({}); }
 
+void Simulation::runSystem(System& s) {
+    if (!accessAuditOn_ || !s.declared) { s.fn(*this); return; }
+    accessAuditScratch_.clear();
+    world_.setAccessAudit(&accessAuditScratch_);
+    try { s.fn(*this); } catch (...) { world_.setAccessAudit(nullptr); throw; }
+    world_.setAccessAudit(nullptr);
+    std::vector<AccessId> seen;
+    auto report = [&](AccessId id, bool resource) {
+        const AccessId key = resource ? (id | 0x80000000u) : id;
+        if (std::find(seen.begin(), seen.end(), key) != seen.end()) return;
+        seen.push_back(key);
+        if (accessViolations_.size() < 4096) accessViolations_.push_back({s.name, id, resource, tick_});
+    };
+    for (AccessId id : accessAuditScratch_.components)
+        if (!s.access.mayWrite(id)) report(id, false);
+    for (AccessId id : accessAuditScratch_.resources)
+        // resource<T>() cannot tell a read from a write: a declared read or write covers it.
+        if (!s.access.mayWriteResource(id) && !SystemAccess::contains(s.access.resourceReads, id)) report(id, true);
+}
+
+std::vector<std::vector<size_t>> Simulation::dependencyWaves() const {
+    std::vector<std::vector<size_t>> waves;
+    for (size_t i = 0; i < systems_.size(); ++i) {
+        const auto& s = systems_[i];
+        bool joins = s.declared && !waves.empty();
+        if (joins) {
+            for (size_t j : waves.back()) {
+                const auto& o = systems_[j];
+                if (!o.declared || accessConflicts(o.access, s.access)) { joins = false; break; }
+            }
+        }
+        if (joins) waves.back().push_back(i);
+        else waves.push_back({i});
+    }
+    return waves;
+}
+
 bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
     if(!readyToStep())return false;
     using Clock = std::chrono::steady_clock;
@@ -389,13 +426,13 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
         profNs_.resize(systems_.size(), 0);
         for (size_t i = 0; i < systems_.size(); ++i) {
             const int64_t t0 = profClock_();
-            systems_[i].fn(*this);
+            runSystem(systems_[i]);
             world_.flush();
             profNs_[i] += profClock_() - t0;
         }
     } else {
         for (auto& s : systems_) {
-            s.fn(*this);
+            runSystem(s);
             world_.flush();
         }
     }

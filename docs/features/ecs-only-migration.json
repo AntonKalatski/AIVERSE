@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "id": "ecs-only-migration",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/core/ECS.h",
+    "engine/sim/SystemAccess.h",
+    "engine/sim/Simulation.h",
+    "engine/sim/Simulation.cpp",
+    "engine/experiments/EcsDependencyPlan.h",
+    "engine/mechanics/EcsTimedMechanics.h",
+    "apps/studio-native/StudioGameSurface.cpp",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/panels/generated/SimulationProfilerPanel.tsx",
+    "tools/ecs/check_ecs.py",
+    "tools/ecs/ecs_debt.json",
+    "tests/ecs_system_access_test.cpp",
+    "tests/ecs_cross_host_timed_mechanics_test.cpp",
+    "CMakeLists.txt",
+    "docs/agents/ecs-only-audit.md",
+    "docs/agents/contracts/architecture-common.md",
+    "docs/agents/ecs.md",
+    "skills/workflow/aiverse-new-mechanic/SKILL.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "E0 of the ECS-only migration: SystemAccess declarations, Simulation::addSystem(SystemAccess, fn), dependencyWaves(), opt-in access audit through WorldAccessAudit, ecs_only_engine debt ratchet; first adopter EcsTimedMechanics. E1-E9 follow in later stages of this manifest.",
+      "evidence": [
+        "docs/agent-handoffs/ecs-only-migration-e0.md",
+        "engine/sim/SystemAccess.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One declaration type shared with the experimental wave runner (engine/experiments now aliases it). Audit is diagnostics only and never changes state or checksums; step() order unchanged.",
+      "evidence": [
+        "docs/agents/ecs-only-audit.md",
+        "docs/agents/contracts/architecture-common.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "engine/sim/SystemAccess.h; Simulation::addSystem/insertSystem(SystemAccess, fn), systemAccess(i), systemDeclared(i), declaredSystemCount(), dependencyWaves(), setAccessAudit(), accessViolations().",
+      "evidence": [
+        "engine/sim/SystemAccess.h",
+        "engine/sim/Simulation.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-new-mechanic tells agents to register systems with SystemAccess and prove them with the audit.",
+      "evidence": [
+        "skills/workflow/aiverse-new-mechanic/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No new editor operation; the existing Studio simulation profile op returns the new per-system fields.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Simulation profiler panel marks undeclared systems, shows declared stages and the declared/total count.",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/SimulationProfilerPanel.tsx",
+        "apps/studio-native/StudioGameSurface.cpp"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector field changed.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Declarations and audit are not simulation state: not saved, not hashed; ecs_system_access checks checksum parity with the audit on and off and rollback.",
+      "evidence": [
+        "tests/ecs_system_access_test.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph authoring or evaluation involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured. Audit off: one extra pointer test in World::recordComponentChange and resource<T>(); audit on is a test/tool mode.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x86_64 GCC Release only; Studio native surface syntax-checked on Linux, not built; Mac quick gate after landing via the coordinator.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "CTest targets run headless on Linux.",
+      "evidence": [
+        "docs/agent-handoffs/ecs-only-migration-e0.md"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Declared systems in engine/mechanics/EcsTimedMechanics.h and the toy module in tests/ecs_system_access_test.cpp.",
+      "evidence": [
+        "engine/mechanics/EcsTimedMechanics.h"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Linux CTest results are in the handoff; evidence report not recorded with tools/agents/evidence.py yet.",
+      "evidence": [
+        "docs/agent-handoffs/ecs-only-migration-e0.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHA, tests and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/ecs-only-migration-e0.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Audit and plan, contract bullet, ECS area notes.",
+      "evidence": [
+        "docs/agents/ecs-only-audit.md",
+        "docs/agents/ecs.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal architecture and tooling stage; no visible change; roadmap item ecs/ecs-only-migration stays in-progress until E9.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-new-mechanic"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [
+      "simulation_profiler"
+    ],
+    "studio_methods": [
+      "studio.gameProfile"
+    ]
+  },
+  "test_reports": []
+}

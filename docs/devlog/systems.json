@@ -3289,6 +3289,15 @@
           "text": "Расстояния до границ int64 в SpatialTree::region() считаются без знакового переполнения.",
           "textEn": "SpatialTree::region() (loose octree and quadtree) computed b.min - INT64_MIN and INT64_MAX - b.max in signed int64, which overflows for most coordinates (undefined behaviour; gcc UBSan stops spatium_trees_lists). The distances are now computed in uint64, the result is unchanged, and the test covers boxes at the int64 limits.",
           "displaySystem": "spatium"
+        },
+        {
+          "id": "ecs-only-migration",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Строгий ECS во всём движке: только компоненты и системы",
+          "titleEn": "Strict ECS across the engine: only components and systems",
+          "text": "Каждая система объявляет, какие компоненты и ресурсы читает и пишет, а проверка в Studio и тестах ловит запись мимо объявления. Игроки, зоны, регионы, лампы, физические тела и состояние вида становятся сущностями с компонентами; игровое ядро, нативный API игр и Lua переходят на компоненты и системы. Проверка ecs_only_engine не даёт долгу расти.",
+          "textEn": "Every system declares the components and resources it reads and writes, and a check in Studio and tests catches writes outside the declaration. Players, areas, regions, lights, physics bodies and view state become entities with components; the game core, the native game API and Lua move to components and systems. The ecs_only_engine check keeps the debt from growing."
         }
       ],
       "group": "simulation"

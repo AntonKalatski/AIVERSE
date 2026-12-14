@@ -108,6 +108,14 @@ plugins, mods, Lua and every other place where world, scene or gameplay state is
 - **Review gate.** A design, plan, skill or patch that introduces an object model for world or gameplay state is
   rejected and redone as components and systems before any code lands. If a shared ECS API you need is missing,
   extend the ECS first; never work around it with objects.
+- **Declared access and the debt guard (2026-12-14).** Register every new system with a `SystemAccess`
+  declaration (`engine/sim/SystemAccess.h`): `sim.addSystem(SystemAccess::named("x").read<A>().write<B>()
+  .writeResource<R>().stage("..."), fn)`. `Simulation::setAccessAudit(true)` (tests, Studio profiler) reports every
+  component or resource a declared system changes without declaring it. CTest `ecs_only_engine`
+  (`tools/ecs/check_ecs.py`) counts the existing object-model debt per file in `tools/ecs/ecs_debt.json`
+  (undeclared systems, objects in components, per-entity stores and maps, `virtual` in simulation code); a new hit
+  fails, and the limits only go down (`--lower` after a migration). Audit and migration stages E0-E9:
+  `docs/agents/ecs-only-audit.md`.
 
 ## Все объекты сцены — Entity (обязательное правило, 2026-11-20)
 

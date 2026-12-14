@@ -559,7 +559,8 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
             ecs_guarded_parallel_test
             ecs_guarded_failure_test
             ecs_wave_replay_test
-            ecs_simulation_bridge_test)
+            ecs_simulation_bridge_test
+            ecs_system_access_test)
         add_executable(aiverse_${test_name} tests/${test_name}.cpp)
         target_link_libraries(aiverse_${test_name} PRIVATE aiverse_engine Threads::Threads)
         add_test(NAME ${test_name} COMMAND aiverse_${test_name})
@@ -6170,6 +6171,7 @@ if(AIVERSE_BUILD_TESTS AND Python3_Interpreter_FOUND)
     add_test(NAME skill_audit COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/skills/audit.py --strict)
     add_test(NAME skill_audit_parser COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/skills/audit_test.py)
     add_test(NAME genre_free_engine COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/genre/check_engine_genre_free.py ${CMAKE_CURRENT_SOURCE_DIR})   # no genres or game names in the engine; debt in tools/genre/engine_genre_debt.json only shrinks
+    add_test(NAME ecs_only_engine COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/ecs/check_ecs.py ${CMAKE_CURRENT_SOURCE_DIR})   # ECS only: object-model debt (undeclared systems, objects in components, per-entity stores) in tools/ecs/ecs_debt.json only shrinks
     add_test(NAME compute_twin_catalog COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compute/check_twin_catalog.py ${CMAKE_CURRENT_SOURCE_DIR})   # every Gpu*.h is a catalogued compute twin (engine/compute/ComputeTwinCatalog.h) or a support header with a reason
     add_test(NAME numeric_mode_debt COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/numeric/check_numeric_mode.py ${CMAKE_CURRENT_SOURCE_DIR})   # fixed point optional: uses of Fixed::raw/fromRaw/kFracBits/kOne outside engine/core only shrink (tools/numeric/numeric_mode_debt.json)
     add_test(NAME studio_template_kits COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/apps/studio-native/tests/template_kits_check.py ${CMAKE_CURRENT_SOURCE_DIR})   # genres exist only as Studio template kits

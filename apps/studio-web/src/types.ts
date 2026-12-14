@@ -453,7 +453,9 @@ export type StudioGameProfile =
   {available:false;epoch:string;reason:string} |
   {available:true;epoch:string;active:boolean;paused:boolean;target:number;tick:number;tickRate:number;
     historyMs:number[];totalMs:number;systemsMs:number;systemCount:number;
-    rows:Array<{index:number;name:string;totalMs:number}>};
+    /** Systems with a SystemAccess declaration (ECS-only rule); the rest are counted as debt. */
+    declaredSystems?:number;
+    rows:Array<{index:number;name:string;totalMs:number;declared?:boolean;stage?:string;reads?:number;writes?:number;structural?:boolean}>};
 export type StudioComputePath='cpu'|'gpu';
 export type StudioComputeMode='auto'|'cpu'|'gpu';
 export interface StudioComputeStats {cpuCalls:number;gpuCalls:number;cpuMs:number;gpuHostMs:number;gpuMs:number;gpuTimed:number;uploadBytes:number;readbackBytes:number}

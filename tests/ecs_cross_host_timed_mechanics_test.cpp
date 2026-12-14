@@ -69,7 +69,9 @@ template<class Tag>uint64_t exercise(bool cow) {
     auto module=std::make_unique<Host<Tag>>();
     auto* host=module.get();
     Simulation sim(SimConfig{71,20,0,true},std::move(module));
+    sim.setAccessAudit(true);   // declared systems (SystemAccess) must stay inside their declarations
     sim.setup(Json::object(),Json::object());
+    require(sim.declaredSystemCount()==5,"timed mechanics systems must declare their access");
     if(cow)sim.world().enableCowSnapshots(true);
     SimSnapshot before;
     sim.saveState(before);
@@ -102,6 +104,9 @@ template<class Tag>uint64_t exercise(bool cow) {
     sim.step(); // tick 3: no reload, so fire request survives gate
     require(sim.world().tryGetConst<lg::FireIntentComponent>(host->weapon)->requested,
             "ready weapon fire intent unexpectedly suppressed");
+    for(const auto& v:sim.accessViolations())
+        std::cerr<<"undeclared write: "<<v.system<<" -> "<<v.typeName()<<"\n";
+    require(sim.accessViolations().empty(),"a timed mechanics system wrote outside its declared access");
     return expected;
 }
 int main() {

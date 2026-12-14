@@ -27,7 +27,11 @@ Also binding: the ECS-only rule in `docs/agents/contracts/architecture-common.md
    settings validation. A mechanic does not live in a monolithic
    `State::actors`, `GameCore` field, global singleton or render object.
 4. **Implement reusable systems.** Each system provides one feature/stage
-   with explicit component/resource Read/Write access and a deterministic
+   with explicit component/resource Read/Write access, registered as
+   `sim.addSystem(SystemAccess::named(...).read<..>().write<..>(), fn)`
+   (`engine/sim/SystemAccess.h`; prove it with `sim.setAccessAudit(true)` and an
+   empty `accessViolations()` in the test; CTest `ecs_only_engine` rejects new
+   undeclared systems), and a deterministic
    execution order. Missing components mean the Entity does not participate.
    Use a deterministic deferred command/event barrier for creation,
    destruction, damage, shared RNG and other order-dependent side effects.

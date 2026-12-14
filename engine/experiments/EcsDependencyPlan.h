@@ -9,30 +9,17 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "../sim/SystemAccess.h"
 
 namespace aiverse::ecs_experiment {
 
-using AccessId=uint32_t;
-struct SystemAccess {
-    std::string name;
-    std::vector<AccessId> reads, writes;
-    // Resources include RNG, event queues, global state, physics, etc.
-    std::vector<AccessId> resourceReads, resourceWrites;
-    bool structural=false;
-    bool orderedSideEffects=false;
-};
+// One declaration type for production systems and this experimental runner (engine/sim/SystemAccess.h).
+using AccessId=::aiverse::AccessId;
+using SystemAccess=::aiverse::SystemAccess;
 inline bool intersection(const std::vector<AccessId>& a,const std::vector<AccessId>& b) {
-    for(auto x:a)if(std::find(b.begin(),b.end(),x)!=b.end())return true;
-    return false;
+    return ::aiverse::accessIntersects(a,b);
 }
-inline bool conflicts(const SystemAccess& a,const SystemAccess& b) {
-    if(a.structural||b.structural||a.orderedSideEffects||b.orderedSideEffects)return true;
-    return intersection(a.writes,b.reads)||intersection(a.reads,b.writes)||
-           intersection(a.writes,b.writes)||
-           intersection(a.resourceWrites,b.resourceReads)||
-           intersection(a.resourceReads,b.resourceWrites)||
-           intersection(a.resourceWrites,b.resourceWrites);
-}
+inline bool conflicts(const SystemAccess& a,const SystemAccess& b) {return ::aiverse::accessConflicts(a,b);}
 class DependencyPlan {
     std::vector<SystemAccess> entries_;
 public:

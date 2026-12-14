@@ -1017,6 +1017,17 @@
       },
       "api_paths": []
     },
+    "ecs-only-migration": {
+      "requires": [],
+      "roadmap": {
+        "system": "ecs",
+        "id": "ecs-only-migration"
+      },
+      "api_paths": [
+        "engine/sim/SystemAccess.h",
+        "engine/sim/Simulation.h"
+      ]
+    },
     "engine-refactor-4-1": {
       "requires": [],
       "roadmap": {

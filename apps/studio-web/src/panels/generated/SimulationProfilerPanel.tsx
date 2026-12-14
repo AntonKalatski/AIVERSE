@@ -65,11 +65,11 @@ function Profiler({projectPath}:{projectPath:string}){
             {d.systemCount>d.rows.length&&<StudioAlert tone="warning">Showing {d.rows.length} of {d.systemCount} systems in schedule order before sorting. Totals cover all systems.</StudioAlert>}
             <div className="simulation-profiler-rows">
               {[...d.rows].sort((a,b)=>b.totalMs-a.totalMs||a.index-b.index).map(row=><div key={row.index} className="simulation-profiler-system">
-                <div><span>{row.name}</span><strong>{ms(row.totalMs/n)}</strong></div>
+                <div><span>{row.name}</span>{row.declared===false&&<StudioBadge tone="warning">undeclared access</StudioBadge>}{row.declared&&row.stage&&<StudioBadge>{row.stage}</StudioBadge>}<strong>{ms(row.totalMs/n)}</strong></div>
                 <StudioProgress label={row.name+' share of measured tick wall time'} value={row.totalMs} max={Math.max(d.totalMs,.001)}/>
               </div>)}
             </div>
-            <small>Includes each system's ECS flush. Per-system entity counts and worker utilization are not instrumented.</small>
+            <small>Includes each system's ECS flush. Per-system entity counts and worker utilization are not instrumented.{typeof d.declaredSystems==='number'&&<> {d.declaredSystems} of {d.systemCount} systems declare their component reads and writes; the rest are ECS-only debt.</>}</small>
           </StudioSection>
         </>}
       </>}

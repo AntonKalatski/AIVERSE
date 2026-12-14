@@ -284,3 +284,14 @@ Runtime open/close/toggle with speed for doors, gates, operable windows and the 
 "building.lockstep" v2, derived per-tick `BuildingModuleEventLog`. Do not add a second door state store or
 mirror entity; read `moduleStates`/events and issue `makeModuleCommand`. Docs: docs/building-functional-recipes.md
 (Runtime functional modules), skill skills/world/aiverse-building-modules, manifest docs/features/building-runtime-modules.json.
+
+## ECS-only migration E0: declared system access and debt guard (2026-12-14)
+Production systems declare access with `engine/sim/SystemAccess.h` (the experimental wave runner in
+`engine/experiments` now uses the same type). `Simulation::addSystem(SystemAccess, fn)`, `systemAccess(i)`,
+`dependencyWaves()` (report only; step() stays sequential) and the opt-in access audit (`setAccessAudit`,
+`accessViolations()`; World records mutable API access through `WorldAccessAudit`, direct `Pool` access is not
+seen). The Studio simulation profiler shows declared/undeclared per system. CTest `ecs_only_engine` ratchets the debt
+in `tools/ecs/ecs_debt.json`. First adopters: `engine/mechanics/EcsTimedMechanics.h` (5 systems, audited in
+`ecs_cross_host_timed_mechanics_test`). Plan E1-E9 and the audit: `docs/agents/ecs-only-audit.md`; manifest
+`docs/features/ecs-only-migration.json`.
+

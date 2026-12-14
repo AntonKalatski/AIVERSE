@@ -53,7 +53,8 @@ inline void stepWeaponReload(WeaponStateComponent& weapon,
 // is considered; requests are consumed even when no ammo/reserve is available.
 // External systems should only submit one-tick ReloadIntent values.
 inline void addWeaponReloadSystem(Simulation& sim,std::string systemName) {
-    sim.addSystem(std::move(systemName),[](Simulation& current) {
+    sim.addSystem(SystemAccess::named(std::move(systemName))
+            .write<WeaponStateComponent,WeaponReloadComponent,ReloadIntentComponent>().stage("weapons.reload"),[](Simulation& current) {
         World& world=current.world();
         auto* weapons=world.prepareExistingWrite<WeaponStateComponent>();
         auto* magazines=world.prepareExistingWrite<WeaponReloadComponent>();
@@ -77,7 +78,8 @@ inline void addWeaponReloadSystem(Simulation& sim,std::string systemName) {
 // Optional gate, immediately after reload and before weapon launch: a weapon
 // reloading cannot emit a shot. FireIntent is consumed once, not buffered.
 inline void addReloadFireGateSystem(Simulation& sim,std::string systemName) {
-    sim.addSystem(std::move(systemName),[](Simulation& current) {
+    sim.addSystem(SystemAccess::named(std::move(systemName))
+            .read<WeaponReloadComponent>().write<FireIntentComponent>().stage("weapons.reload"),[](Simulation& current) {
         World& world=current.world();
         auto* intents=world.prepareExistingWrite<FireIntentComponent>();
         if(!intents)return;
@@ -100,7 +102,8 @@ struct HealthRegenerationComponent {
     bool enabled=true;
 };
 inline void addHealthRegenerationSystem(Simulation& sim,std::string systemName) {
-    sim.addSystem(std::move(systemName),[](Simulation& current) {
+    sim.addSystem(SystemAccess::named(std::move(systemName))
+            .write<HitPointsComponent,HealthRegenerationComponent>().stage("regeneration"),[](Simulation& current) {
         World& world=current.world();
         auto* healths=world.prepareExistingWrite<HitPointsComponent>();
         auto* regens=world.prepareExistingWrite<HealthRegenerationComponent>();
@@ -131,7 +134,8 @@ struct EnergyRegenerationComponent {
     bool enabled=true;
 };
 inline void addEnergyRegenerationSystem(Simulation& sim,std::string systemName) {
-    sim.addSystem(std::move(systemName),[](Simulation& current) {
+    sim.addSystem(SystemAccess::named(std::move(systemName))
+            .write<EnergyRegenerationComponent>().stage("regeneration"),[](Simulation& current) {
         eachEcsMechanic<EnergyRegenerationComponent>(current.world(),
             [&](Entity,EnergyRegenerationComponent& energy) {
                 if(!energy.enabled || energy.maximum<=Real{} ||
@@ -147,7 +151,8 @@ struct TimedExpiryComponent {
     uint32_t expiresAtTick=0; // zero means infinite lifetime
 };
 inline void addTimedExpirySystem(Simulation& sim,std::string systemName) {
-    sim.addSystem(std::move(systemName),[](Simulation& current) {
+    sim.addSystem(SystemAccess::named(std::move(systemName))
+            .read<TimedExpiryComponent>().changesStructure().stage("lifetime"),[](Simulation& current) {
         const World& world=current.world();
         std::vector<Entity> expired;
         world.eachExistingConst<TimedExpiryComponent>(
