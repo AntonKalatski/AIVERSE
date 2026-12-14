@@ -171,7 +171,8 @@ int main(int argc, char** argv) {
         check(a.sim->checksum() == c.sim->checksum(), "save / load in the middle changed the match");
         const uint32_t qReached = a.reached();
         std::cout << "quantized policy (deterministic): " << qReached << " targets, " << a.host->runtime->stats().runs
-                  << " model runs, " << a.host->runtime->stats().rows << " decisions\n";
+                  << " model runs, " << a.host->runtime->stats().rows << " decisions, match checksum 0x" << std::hex
+                  << uint64_t(a.sim->checksum()) << std::dec << " (same on every platform)\n";
         check(qReached * 10 >= teacherReached * 7, "quantized policy reaches too few targets");
         check(a.host->runtime->stats().runs == uint64_t(ticks), "one batched run per tick expected");
 

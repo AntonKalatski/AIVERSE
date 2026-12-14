@@ -356,12 +356,22 @@ struct Writer {
 Writer writeTensor(const TensorData& t) {
     Writer w;
     for (int64_t d : t.shape) w.vfield(1, uint64_t(d));
+    // Integer tensors keep their element type and width (int8 weights of a quantized model stay 1 byte each); float16,
+    // bfloat16 and double were widened / narrowed to float on load and are written as float.
     const bool isInt = t.isInt();
-    w.vfield(2, uint64_t(isInt ? int32_t(DType::Int64) : int32_t(DType::Float)));
+    w.vfield(2, uint64_t(isInt ? int32_t(t.type) : int32_t(DType::Float)));
     w.sfield(8, t.name);
     std::string raw;
-    if (isInt) { raw.resize(t.ints.size() * 8); std::memcpy(raw.data(), t.ints.data(), raw.size()); }
-    else { raw.resize(t.floats.size() * 4); std::memcpy(raw.data(), t.floats.data(), raw.size()); }
+    if (isInt) {
+        const size_t width = t.type == DType::Int64 || t.type == DType::UInt64 ? 8
+                           : t.type == DType::Int32 || t.type == DType::UInt32 ? 4
+                           : t.type == DType::Int16 || t.type == DType::UInt16 ? 2 : 1;
+        raw.resize(t.ints.size() * width);
+        for (size_t i = 0; i < t.ints.size(); ++i) {
+            const uint64_t v = uint64_t(t.ints[i]);
+            for (size_t k = 0; k < width; ++k) raw[i * width + k] = char(uint8_t(v >> (8 * k)));   // little endian
+        }
+    } else { raw.resize(t.floats.size() * 4); std::memcpy(raw.data(), t.floats.data(), raw.size()); }
     w.sfield(9, raw);
     return w;
 }

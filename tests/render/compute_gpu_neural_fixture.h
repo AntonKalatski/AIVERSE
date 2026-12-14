@@ -2,6 +2,8 @@
 #include "compute_gpu_common.h"
 #include "engine/neural/GpuNeural.h"
 #include "engine/neural/NeuralSession.h"
+#include "engine/compute/ComputeProfile.h"
+#include <cstring>
 #include <map>
 
 // SYNAPSE neural GPU twins (engine/neural/GpuNeural.h) against the CPU reference (engine/neural/NeuralOps.h).
@@ -170,6 +172,38 @@ inline ModelBuilder layout() {
     return b;
 }
 
+// Index / scan kernels of speech models (stage N8): GatherElements, GatherND (batch dims), ScatterND (none, add with
+// duplicate rows), CumSum (all modes), RandomNormalLike / RandomUniformLike (counter-based, same hash on both sides).
+inline ModelBuilder scatter() {
+    ModelBuilder b;
+    using M = ModelBuilder;
+    const auto x = b.input("x", {3, 4, 5});
+    b.output(b.op("GatherElements", {x, b.qtensor({3, 2, 5}, DType::Int64, -4, 3)}, {M::ai("axis", 1)}));
+    b.output(b.op("GatherND", {x, b.qtensor({2, 2}, DType::Int64, 0, 2)}));
+    b.output(b.op("GatherND", {x, b.qtensor({3, 2, 1}, DType::Int64, 0, 3)}, {M::ai("batch_dims", 1)}));
+    b.output(b.op("ScatterND", {x, b.qtensor({2, 2}, DType::Int64, 0, 2), b.weights({2, 5})}));
+    b.output(b.op("ScatterND", {x, b.qtensor({3, 1}, DType::Int64, 0, 2), b.weights({3, 4, 5})}, {M::as("reduction", "add")}));
+    b.output(b.op("CumSum", {x, b.ints({1})}));
+    b.output(b.op("CumSum", {x, b.ints({-1})}, {M::ai("exclusive", 1), M::ai("reverse", 1)}));
+    b.output(b.op("RandomNormalLike", {x}, {M::af("scale", 0.5f)}));
+    b.output(b.op("RandomUniformLike", {x}, {M::af("low", -1.f)}));
+    return b;
+}
+
+// Data-dependent shapes (stage N8b): NonZero of a run-time mask into GatherND, Range up to a run-time count. Both
+// sessions plan at their first run; the GPU one checks its guards between frames.
+inline ModelBuilder dynamicShapes() {
+    ModelBuilder b;
+    using M = ModelBuilder;
+    const auto x = b.input("x", {3, 4});
+    const auto pos = b.op("Greater", {x, b.scalarF(0.f)});
+    b.output(b.op("GatherND", {x, b.op("Transpose", {b.op("NonZero", {pos})}, {M::ais("perm", {1, 0})})}));
+    const auto count = b.op("Cast", {b.op("ReduceSum", {b.op("Cast", {pos}, {M::ai("to", 1)})}, {M::ai("keepdims", 0)})}, {M::ai("to", 7)});
+    const auto r = b.op("Range", {b.qtensor({}, DType::Int64, 0, 0), count, b.qtensor({}, DType::Int64, 1, 1)});
+    b.output(b.op("Mul", {b.op("Cast", {r}, {M::ai("to", 1)}), b.scalarF(0.5f)}));
+    return b;
+}
+
 inline ModelBuilder pointwise() {
     ModelBuilder b;
     using M = ModelBuilder;
@@ -318,6 +352,50 @@ inline void compareModel(gfx::Device& d, const char* name, ModelBuilder b, uint3
  std::cout << "COMPUTE GPU neural " << name << (split ? " (split dispatch)" : "") << (exact ? " (deterministic, bit-exact)" : "") << " PASS: " << cpu.plan().steps.size() << " steps, "
               << checked << " outputs, max err " << worst << '\n';
 }
+// Compute Profiler rows: a profiled GPU run counts its kernel families on the GPU path, with upload / read-back bytes,
+// and returns the same bits as an unprofiled run.
+inline void profiledRun(gfx::Device& d) {
+    ModelBuilder b = dense();
+    SessionOptions o;
+    for (const auto& [n, s] : b.feeds) o.inputShapes.push_back({n, s});
+    o.backend = Backend::Gpu;
+    o.device = &d;
+    aiverse::compute::ComputeProfiler profiler;
+    NeuralSession plain, profiled;
+    std::string error;
+    require(plain.create(b.m, o, error), "neural profiled plan: " + error, d);
+    o.profiler = &profiler;
+    require(profiled.create(b.m, o, error), "neural profiled plan: " + error, d);
+    for (const auto& [n, s] : b.feeds) {
+        auto a = plain.input(n), g = profiled.input(n);
+        for (size_t i = 0; i < a.size(); ++i) a[i] = g[i] = float(int(i % 17) - 8) / 8.f;
+    }
+    require(profiler.start(4), "profiler start", d);
+    require(plain.run() && profiled.run(), "neural profiled GPU run: " + profiled.lastError(), d);
+    for (uint64_t f = 1; f <= 4; ++f) {
+        if (f > 1) require(profiled.run(), "neural profiled GPU run", d);
+        profiler.endFrame(d, f);
+    }
+    for (const PlanIo& io : plain.plan().outputs) {
+        const auto a = plain.output(io.name), g = profiled.output(io.name);
+        require(a.size() == g.size() && std::memcmp(a.data(), g.data(), a.size() * 4) == 0, "neural profiled run changed the result", d);
+    }
+    const int gemm = aiverse::compute::computeTwinIndex("neural.gemm");
+    uint32_t calls = 0, timed = 0, untimed = 0;
+    uint64_t up = 0, down = 0;
+    for (const auto& fr : profiler.frames()) {
+        for (const auto& t : fr.twins) { up += t.uploadBytes; down += t.readbackBytes; }
+        calls += fr.twins[size_t(gemm)].gpuCalls;
+        timed += fr.twins[size_t(gemm)].gpuTimed;
+        untimed += fr.twins[size_t(gemm)].gpuUntimed;
+        require(fr.twins[size_t(gemm)].cpuCalls == 0, "neural profiled GPU run counted on the CPU path", d);
+    }
+    require(profiler.frames().size() == 4 && calls >= 4 && up > 0 && down > 0,
+            "neural profiler rows: frames " + std::to_string(profiler.frames().size()) + " gemm GPU calls " + std::to_string(calls), d);
+    std::cout << "COMPUTE GPU neural profiler PASS: " << profiled.stepGroups().size() << " kernel family runs per model run, neural.gemm "
+              << calls << " GPU calls in 4 frames (" << timed << " timed, " << untimed << " untimed), upload " << up << " B, read-back "
+              << down << " B\n";
+}
 } // namespace neural_twin
 
 inline void runNeural(gfx::Device& d) {
@@ -332,8 +410,11 @@ inline void runNeural(gfx::Device& d) {
     compareModel(d, "layout", layout());
     compareModel(d, "pointwise", pointwise());
     compareModel(d, "recurrent", recurrent());
+    compareModel(d, "scatter", scatter());
+    compareModel(d, "dynamic shapes", dynamicShapes());
     compareModel(d, "conv", conv(), 97);
     compareModel(d, "quantized", quantized(), 0, true);
     compareModel(d, "quantized", quantized(), 53, true);
+    profiledRun(d);
 }
 } // namespace aiverse::computegpu::test

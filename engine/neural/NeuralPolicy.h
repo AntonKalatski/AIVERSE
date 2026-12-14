@@ -88,6 +88,7 @@ struct NeuralPolicyConfig {
     // Model path -> file path (project root etc.); identity when empty.
     std::function<std::string(const std::string&)> resolve;
     std::shared_ptr<NeuralDataset> recorder;          // adds "neural.record" when set
+    compute::ComputeProfiler* profiler = nullptr;     // host Compute Profiler: model runs show as neural.* rows
 };
 
 struct NeuralPolicyStats {

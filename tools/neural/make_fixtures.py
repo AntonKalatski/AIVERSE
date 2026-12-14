@@ -215,6 +215,72 @@ def main():
          init('ss', np.array(1 / 255.0, np.float32)), init('sz', np.array(0, np.uint8))],
         opset=13, out_types={'yq': TensorProto.UINT8, 'act': TensorProto.INT64, 'c': TensorProto.UINT8})
 
+    # 10. index and scan operators of VITS-style speech models (stage N8): GatherElements (negative indices),
+    #     GatherND (batch_dims 0 and 1), ScatterND (none, add with duplicate rows), CumSum (all modes), NonZero of a
+    #     constant mask feeding a run-time GatherND.
+    x = f32(3, 4, 5)
+    ge = rng.integers(-4, 4, size=(3, 2, 5)).astype(np.int64)
+    gnd = np.array([[0, 1], [2, -1]], np.int64)
+    gnd1 = rng.integers(0, 4, size=(3, 2, 1)).astype(np.int64)
+    sci = np.array([[1, 2], [0, 3]], np.int64)
+    upd = f32(2, 5)
+    sca = np.array([[1], [0], [1]], np.int64)
+    upa = f32(3, 4, 5)
+    mask = rng.uniform(size=(3, 4)) > 0.6
+    save('scatter_scan', [
+        N('GatherElements', ['x', 'ge'], ['g_el'], axis=1),
+        N('GatherND', ['x', 'gnd'], ['g_nd']),
+        N('GatherND', ['x', 'gnd1'], ['g_nd1'], batch_dims=1),
+        N('ScatterND', ['x', 'sci', 'upd'], ['sc']),
+        N('ScatterND', ['x', 'sca', 'upa'], ['sc_add'], reduction='add'),
+        N('CumSum', ['x', 'ax1'], ['cs']),
+        N('CumSum', ['x', 'axm1'], ['cs_er'], exclusive=1, reverse=1),
+        N('NonZero', ['mask'], ['nz']),
+        N('Transpose', ['nz'], ['nzt'], perm=[1, 0]),
+        N('GatherND', ['x', 'nzt'], ['g_mask'])],
+        {'x': x, 'ge': ge, 'gnd1': gnd1, 'sci': sci, 'upd': upd, 'sca': sca, 'upa': upa},
+        ['g_el', 'g_nd', 'g_nd1', 'sc', 'sc_add', 'cs', 'cs_er', 'g_mask'],
+        [init('gnd', gnd), init('ax1', np.array(1, np.int64)), init('axm1', np.array(-1, np.int64)), init('mask', mask)],
+        opset=18)
+
+    # 11. data-dependent shapes (stage N8b), the length regulator of a duration-based speech model: frames per token
+    #     = ceil(duration), output length T = their sum, Range(0, T) and a frame -> token index by comparing against
+    #     the cumulative sum, gather of the token features; plus NonZero of a run-time mask feeding GatherND. The
+    #     same model with two input sets (different T and non-zero counts): one session must plan twice.
+    def length_regulator(case, dur, x):
+        save(case, [
+            N('Ceil', ['dur'], ['w']),
+            N('CumSum', ['w', 'ax1'], ['cum']),
+            N('ReduceMax', ['cum'], ['tmax'], keepdims=0),
+            N('Cast', ['tmax'], ['T'], to=TensorProto.INT64),
+            N('Range', ['zero_i', 'T', 'one_i'], ['r']),
+            N('Cast', ['r'], ['rf'], to=TensorProto.FLOAT),
+            N('Unsqueeze', ['rf', 'ax01'], ['rcol']),
+            N('Unsqueeze', ['cum', 'ax1'], ['crow']),
+            N('LessOrEqual', ['crow', 'rcol'], ['le']),
+            N('Cast', ['le'], ['lef'], to=TensorProto.FLOAT),
+            N('ReduceSum', ['lef', 'axm1'], ['tok'], keepdims=0),
+            N('Cast', ['tok'], ['toki'], to=TensorProto.INT64),
+            N('Unsqueeze', ['toki', 'ax1'], ['tok3']),
+            N('Shape', ['x'], ['xs']),
+            N('Gather', ['xs', 'one_i'], ['C']),
+            N('Reshape', ['C', 'one_1'], ['C1']),
+            N('Reshape', ['T', 'one_1'], ['T1']),
+            N('Concat', ['one_1', 'C1', 'T1'], ['eshape'], axis=0),
+            N('Expand', ['tok3', 'eshape'], ['tokx']),
+            N('GatherElements', ['x', 'tokx'], ['y'], axis=2),
+            N('Greater', ['x', 'zero_f'], ['pos']),
+            N('NonZero', ['pos'], ['nz']),
+            N('Transpose', ['nz'], ['nzt'], perm=[1, 0]),
+            N('GatherND', ['x', 'nzt'], ['xp'])],
+            {'dur': dur, 'x': x}, ['y', 'xp', 'cum'],
+            [init('ax1', np.array([1], np.int64)), init('ax01', np.array([0, 2], np.int64)),
+             init('axm1', np.array([-1], np.int64)), init('zero_i', np.array(0, np.int64)), init('one_i', np.array(1, np.int64)),
+             init('one_1', np.array([1], np.int64)), init('zero_f', np.array(0, np.float32))],
+            opset=17)
+    length_regulator('dyn_len_a', f32(1, 6, lo=0.2, hi=3.0), f32(1, 4, 6))
+    length_regulator('dyn_len_b', f32(1, 6, lo=1.2, hi=4.0), f32(1, 4, 6, lo=-0.3, hi=1.0))
+
 
 if __name__ == '__main__':
     sys.exit(main())

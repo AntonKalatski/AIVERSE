@@ -3292,7 +3292,8 @@
         },
         {
           "id": "neural-inference",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.2.0",
           "title": "Нейросети на устройстве: рантайм SYNAPSE",
           "titleEn": "On-device neural networks: the SYNAPSE runtime",

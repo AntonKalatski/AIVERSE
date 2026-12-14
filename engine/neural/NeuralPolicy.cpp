@@ -45,6 +45,7 @@ NeuralSession* NeuralPolicyRuntime::session(const std::string& path, Model& m, u
     SessionOptions opt;
     opt.backend = config_.backend;
     opt.device = config_.device;
+    opt.profiler = config_.profiler;
     opt.deterministic = config_.deterministic;
     if (m.dynamicBatch) {
         Shape in = m.graph.inputs[0].shape;
