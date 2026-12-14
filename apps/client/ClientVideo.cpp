@@ -1,6 +1,6 @@
 // REEL in the game client (docs/video.md, stage V2): every entity with VideoSource + VideoPlayback (map
 // components.VideoSource, a script, a mod) plays through one shared VideoSystem: pictures decode on worker
-// threads (on the web: in the frame), sound is a mixer voice that is the master clock, positional sound follows
+// threads (on the web: in the frame), sound is a mixer voice that is the master clock (game time in capture runs), positional sound follows
 // the entity, and VideoSource.screenMaterial shows the picture on that material of the entity's model (only this
 // entity's copy of the materials; other entities of the same type keep their own).
 #include "GameClient.h"
@@ -9,6 +9,7 @@
 #include "engine/video/VideoSystem.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <unordered_map>
 
@@ -50,6 +51,9 @@ void GameClient::videoUpdate(float dt) {
 #if defined(__EMSCRIPTEN__)
     host.threaded = false;   // no worker threads in the web build
 #endif
+    // Capture runs step frames by a fixed 1/60 s (desktop) but the audio device plays in real time: picture by game
+    // time and decoded in the frame, so frame N picks the same picture on every machine.
+    if (std::getenv("AIVERSE_EXIT_AFTER_FRAMES")) { host.audioClock = false; host.threaded = false; }
     const auto dtUs = int64_t(std::llround(double(std::max(0.0f, dt)) * 1e6));
     video_->update(world, dtUs, host);
 

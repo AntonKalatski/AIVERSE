@@ -122,7 +122,7 @@ void VideoSystem::update(World& world, int64_t dtUs, const Host& host) {
                 // clock after half a second, so the picture never freezes on a mixer that does not render.
                 in.stallUs = vs.time == in.lastVoiceTime ? in.stallUs + dtUs : 0;
                 in.lastVoiceTime = vs.time;
-                if (in.stallUs < 500000) heard = heardMicroseconds(vs.time, in.voiceLoops, in.player.durationUs());
+                if (in.stallUs < 500000 && host.audioClock) heard = heardMicroseconds(vs.time, in.voiceLoops, in.player.durationUs());
             } else if (!src.loop) {
                 in.voice = audio::kNoVoice;   // the sound finished; the picture finishes on game time
             }

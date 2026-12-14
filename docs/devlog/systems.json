@@ -7442,6 +7442,16 @@
           "displaySystem": "reel"
         },
         {
+          "id": "reel-capture-game-clock",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "REEL: в прогонах захвата кадр видео идёт по игровому времени",
+          "titleEn": "REEL: video pictures follow game time in capture runs",
+          "text": "В прогонах захвата (AIVERSE_EXIT_AFTER_FRAMES) кадры идут с шагом 1/60 с, а звуковое устройство играет в реальном времени. Видео со звуком брало время голоса как часы, и кадр N показывал разную картинку на быстрой и медленной машине. Теперь в таких прогонах картинка идёт по игровому времени и декодируется в кадре; звук по-прежнему играет. Тест video_demo_frames больше не мигает.",
+          "textEn": "Capture runs (AIVERSE_EXIT_AFTER_FRAMES) step frames by a fixed 1/60 s while the audio device plays in real time. A video with sound used its voice time as the clock, so frame N showed a different picture on a fast and a slow machine. In such runs the picture now follows game time and decodes in the frame; the sound still plays. The video_demo_frames test no longer flakes."
+        },
+        {
           "id": "webgpu-web",
           "status": "done",
           "date": "2026-12-13",

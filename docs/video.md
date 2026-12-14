@@ -101,6 +101,11 @@ the file through `host.resolve`, keeps a `VideoPlayer` (decode-ahead worker), up
 `VideoTexture` (`host.device`), and plays the clip's sound as a voice of `host.audio` on the Voice bus
 (`AudioEngine::playClip`, positional when `VideoSource::positional` and `host.position` give a place). While the
 sound plays, its voice time is the clock, so the picture follows what is heard; otherwise game time drives it.
+`host.audioClock = false` makes game time the clock even while the sound plays. The game client sets it, with
+`host.threaded = false`, in capture runs (`AIVERSE_EXIT_AFTER_FRAMES`). On Linux and Windows frames advance by a
+fixed 1/60 s there, but the audio device (also the null device of CI) plays in real time, so the voice time at
+frame N would depend on how fast the machine renders. Picture and sound are not in sync in such runs. Android also
+reads the variable but keeps its real-time frame clock; there the picture follows that clock.
 `host.open` (optional) opens a content path as bytes instead (packaged games: `BufferSource`).
 `VideoSystem::texture(e)` is the texture to sample; `bindVideoScreen(model, material, tex, w, h)`
 (`VideoScreen.h`) puts it on a model material as base colour and emission (an in-world display, every instance
