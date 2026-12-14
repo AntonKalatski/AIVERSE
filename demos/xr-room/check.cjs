@@ -44,6 +44,8 @@ if (!url || !output) throw Error("Expected demo URL and existing capture directo
     await frameAt(130);
     assert.equal(await page.evaluate(() => +document.getElementById("status").dataset.held), 1, "the cube is not held");
     const lifted = await canvas.screenshot({ path: join(output, "xr-room-lift.png") });
+    // X6c: the left laser pressed the second panel's button (its own UiLayer) once, between frames 112 and 122.
+    assert.equal(await page.evaluate(() => +document.getElementById("status").dataset.pings), 1, "the second panel's button was not pressed once");
     assert(!reach.equals(lifted), "no visible change between reach and lift");
     await frameAt(186);
     assert.equal(await page.evaluate(() => +document.getElementById("status").dataset.clicks), 1, "the panel button was not pressed once");
@@ -90,7 +92,7 @@ if (!url || !output) throw Error("Expected demo URL and existing capture directo
     assert(occLeft >= 0.99, `occlusion should leave only the camera picture on the left (${occLeft})`);
     assert(occRight < 0.97, `the room should stay visible on the right (${occRight})`);
     assert.deepEqual(errors, []);
-    console.log("xr room: replay, held cube, panel press, spectator view, AR camera background, AR depth occlusion, captures passed");
+    console.log("xr room: replay, held cube, panel press, second panel, spectator view, AR camera background, AR depth occlusion, captures passed");
   } finally {
     await browser.close();
   }

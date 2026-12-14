@@ -62,7 +62,7 @@ validated commands.
 - Do not read OpenXR/WebXR/ARCore/ARKit input outside these hosts or bind devices to gameplay directly.
 - Do not put poses, AR planes or anchors into simulation state; send validated commands.
 - Do not add a second UI system for VR: panels forward ordinary pointer events to `UiLayer`.
-- RmlUi is process-global: one `UiLayer`, so `XrPanelView` keeps ONE live panel (the game's UI moves onto it in XR).
+- Several live panels: one `UiLayer` + `XrPanelView` per panel. The first `UiLayer` initialises RmlUi; further ones get their own context and renderer and share its fonts and files (`init(dev)` without font/reader). Shut further layers down before the first.
 - Do not claim headset or phone behaviour from Linux tests; report hardware checks as NOT RUN.
 
 ## Tests

@@ -1,0 +1,12 @@
+{
+  "sha": "cc06d21b712f071ce6a11430b8d2aac88c245f8d",
+  "argv": [
+    "node",
+    "demos/xr-room/check.cjs",
+    "http://localhost:8765/xr-room/index.html",
+    "/tmp/xrcap"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-panels-x6c-web.log.txt",
+  "sha256": "acffcadb28e3f6b665b805ce0966d6568ad1b5e1e2b773c25e0976c6e8311f62"
+}

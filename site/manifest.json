@@ -327,9 +327,9 @@
     },
     "xr-room": {
       "index.data": "6f24464276b80fba1e6a0ed96b7e1ddc8d8277826a629c6eaf32616b648a4202",
-      "index.html": "f3ffe5e185b551a9bb65f6c7208de2f05e48b7f991715597f099699c4e3096aa",
-      "index.js": "a149740fa9bea36d0debfceb6a43722c5a3e59afc6c45d8715fb5830b2548bc6",
-      "index.wasm": "011a5407404ed17276f61f1b77abbec84f346d0e1b064182a3ac06412e59586d"
+      "index.html": "242d741fe26c87744148e3c21d96898a5023cd3ff7f7505b61b1e421954d9137",
+      "index.js": "c5c1aaa114e7c71d8ec91bfe7fbcb84ca3fda634c37d069a6d8a7b4ad30767ca",
+      "index.wasm": "133c17cabdf8bceb4702afa98fd2e1840dea3fefb3397fe86f8952f0d84fe9c4"
     },
     "liqua-pools": {
       "THIRD_PARTY_NOTICES.txt": "702de1c151eee27569c86816eeceb64eecdb86635332ec13cb0f89e990dca72f",

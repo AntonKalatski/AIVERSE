@@ -58,6 +58,13 @@ int scriptFrame = 0;
 ui::UiLayer uiLayer;
 Entity panel = kNullEntity;
 xr::XrPanelView panelView;
+// A second live panel right of the table (X6c): its own UiLayer (own RmlUi context), view and document.
+ui::UiLayer infoLayer;
+Entity infoPanel = kNullEntity;
+xr::XrPanelView infoView;
+int pings = 0, shownHeld = -1;
+Rml::Element* pingsText = nullptr;
+Rml::Element* heldText = nullptr;
 // AR preview (?ar-preview): a synthetic phone camera picture behind the room, drawn by the same ArCameraBackground
 // a phone build uses with ARCore/ARKit images (warm upper half, cool lower half, a white stripe in the middle).
 xr::ArCameraBackground cameraBackground;
@@ -119,6 +126,28 @@ button:active { background-color: #E9C3A4; color: #141210; }
 <p id="clicks">Presses: 0</p>
 </body></rml>)";
 
+constexpr const char* kInfoDocument = R"(<rml><head><style>
+body { width: 100%; height: 100%; font-family: ui; color: #E9E4DA; background-color: #161B14; }
+h1 { display: block; font-size: 30dp; padding: 22dp 26dp 6dp 26dp; color: #B7E3A0; }
+p { display: block; font-size: 18dp; padding: 0dp 26dp 12dp 26dp; color: #A7ADB8; }
+button { display: block; margin: 10dp 26dp; padding: 14dp 18dp; font-size: 22dp; background-color: #24301F;
+         border-width: 2dp; border-color: #3E5236; border-radius: 10dp; }
+button:hover { background-color: #2F4128; border-color: #B7E3A0; }
+button:active { background-color: #B7E3A0; color: #141210; }
+</style></head><body>
+<h1>Second panel</h1>
+<p id="held">Held cubes: 0</p>
+<button id="ping">Ping</button>
+<p id="pings">Pings: 0</p>
+</body></rml>)";
+
+struct PingListener final : Rml::EventListener {
+    void ProcessEvent(Rml::Event&) override {
+        ++pings;
+        if (pingsText) pingsText->SetInnerRML("Pings: " + std::to_string(pings));
+    }
+} pingListener;
+
 struct ResetListener final : Rml::EventListener {
     void ProcessEvent(Rml::Event&) override {
         ++clicks;
@@ -171,6 +200,15 @@ void buildScene() {
     spec.pitch = Real::fromRatio(1, 48);
     spec.pixelWidth = 500; spec.pixelHeight = 400; spec.density = Real::fromInt(1);
     spec.document = "ui/xr-menu.rml";
+    // The second panel mirrors it on the right of the table (copy first: adding components may move the storage).
+    const xr::XrWorldPanel specCopy = spec;
+    infoPanel = world.create();
+    auto& it = world.add<Transform>(infoPanel);
+    it.pos = {xr::xrReal(0.62f), xr::xrReal(1.25f), xr::xrReal(-0.95f)};
+    it.yaw = Real::fromRatio(-1, 8);
+    auto& info = world.add<xr::XrWorldPanel>(infoPanel);
+    info = specCopy;
+    info.document = "ui/xr-info.rml";
 }
 
 // Orientation whose −Z points along `d` (yaw about +Y, then pitch), as an XR aim pose wants.
@@ -217,6 +255,17 @@ ei::XrFrame scriptedFrame() {
     auto& l = f.controllers[0];
     l.active = true;
     l.grip = l.aim = {{-0.25f, 1.1f, -0.3f}, {-0.38f, 0, 0, 0.92f}, true};
+    if (s >= 88 && s < 140) {
+        // Point the left controller at the second panel's button (u 0.5, v 0.36) and pull the trigger once.
+        const auto pf = xr::panelFrame(infoPanel, world.get<Transform>(infoPanel), world.get<xr::XrWorldPanel>(infoPanel));
+        const float du = 0, dv = (0.5f - 0.36f) * 2 * pf.halfHeight;
+        const ei::XrVec3 target{pf.centre.x + pf.right.x * du + pf.up.x * dv, pf.centre.y + pf.right.y * du + pf.up.y * dv,
+                                pf.centre.z + pf.right.z * du + pf.up.z * dv};
+        const ei::XrVec3 from{-0.2f, 1.2f, -0.35f};
+        l.grip = l.aim = {from, lookAlong({target.x - from.x, target.y - from.y, target.z - from.z}), true};
+        const bool pull = s >= 112 && s < 122;
+        l.button(ei::XrButton::Trigger) = l.axis(ei::XrAxis::Trigger) = pull ? 1.0f : 0.0f;
+    }
     if (s >= 150 && s < 210) {
         // Point the left controller at the panel's button (u 0.5, v 0.36 of the face) and pull the trigger.
         const auto pf = xr::panelFrame(panel, world.get<Transform>(panel), world.get<xr::XrWorldPanel>(panel));
@@ -270,6 +319,8 @@ void drawWorld(const render::Camera& cam, int eye) {
         const auto& pt = world.get<Transform>(panel);
         const auto frame = xr::panelFrame(panel, pt, world.get<xr::XrWorldPanel>(panel));
         panelView.draw(renderer, &frame, lasers);
+        const auto infoFrame = xr::panelFrame(infoPanel, world.get<Transform>(infoPanel), world.get<xr::XrWorldPanel>(infoPanel));
+        infoView.draw(renderer, &infoFrame);   // lasers are drawn once, above
     }
     if (teleportDriver->phase() == xr::XrTeleportPhase::Aiming) {
         const auto& arc = teleportDriver->arc();
@@ -308,6 +359,10 @@ void simulate(float dt) {
     const std::array<ei::XrPose, 2> noTips{};
     const auto uiEvents = worldUi.update(input, aims, noTips, panels);
     panelView.deliver(uiEvents);
+    infoView.deliver(uiEvents);
+    int held = 0;
+    world.each<xr::XrHeld>([&](Entity, xr::XrHeld&) { ++held; });
+    if (held != shownHeld && heldText) { shownHeld = held; heldText->SetInnerRML("Held cubes: " + std::to_string(held)); }
     for (int h = 0; h < 2; ++h) lasers[std::size_t(h)] = xr::xrLaser(worldUi, ei::XrHand(h), aims[std::size_t(h)], panels);
     const auto head = rigDriver->worldPose(xr::XrNode::Head, xv(rt.pos), yaw);
     const ei::XrVec3 headOffset{head.position.x - float(rt.pos.x.toDouble()), 0, head.position.z - float(rt.pos.z.toDouble())};
@@ -334,6 +389,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_enter(int ar) { return wx::start(ar 
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_supported(int ar) { return wx::supported(ar ? wx::Mode::Ar : wx::Mode::Vr) ? 1 : 0; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_frame() { return scriptFrame; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_clicks() { return clicks; }
+extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_pings() { return pings; }
 // 1: camera picture behind the room; 2: also depth occlusion with the synthetic depth map.
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_ar_preview(int on) {
     arPreview = on && device && cameraBackground.hasImage();
@@ -381,6 +437,7 @@ int aiverseMain(int, char**) {
         // The panel document is embedded; the font comes from the engine assets packed with the demo.
         uiLayer.init(dev, "fonts/ui.ttf", [](const std::string& path, std::string& out) {
             if (path == "ui/xr-menu.rml") { out = kPanelDocument; return true; }
+            if (path == "ui/xr-info.rml") { out = kInfoDocument; return true; }   // the second layer reads through this one
             // build.sh packs the engine font and the engine UI documents (the on-screen keyboard) under /xr.
             std::string file;
             if (path == "fonts/ui.ttf" || path == "engine/fonts/ui.ttf") file = "/xr/ui.ttf";
@@ -399,6 +456,17 @@ int aiverseMain(int, char**) {
             if (auto* b = doc->GetElementById("reset")) b->AddEventListener(Rml::EventId::Click, &resetListener);
             clicksText = doc->GetElementById("clicks");
         }
+        // Second panel: a further UiLayer (own context) on the same RmlUi; fonts and files come from the first.
+        if (infoLayer.init(dev)) {
+            infoView.init(dev);
+            infoView.attach(infoLayer, infoPanel, world.get<xr::XrWorldPanel>(infoPanel));
+            if (auto* doc = infoLayer.context()->LoadDocument("ui/xr-info.rml")) {
+                doc->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+                if (auto* b = doc->GetElementById("ping")) b->AddEventListener(Rml::EventId::Click, &pingListener);
+                pingsText = doc->GetElementById("pings");
+                heldText = doc->GetElementById("held");
+            }
+        }
         wx::attachInput(xrInput.get());
         wx::attachAr(&arBackend);
         wx::available();
@@ -406,6 +474,7 @@ int aiverseMain(int, char**) {
     cb.frame = [](gfx::Device& dev, double dt) {
         simulate(float(std::clamp(dt, 0.001, 0.05)));
         panelView.renderPanel();
+        infoView.renderPanel();
         if (wx::inXrFrame() && wx::views().size() == 2) {
             const auto& views = wx::views();
             ensureTargets(dev, views[0].width, views[0].height);
@@ -424,6 +493,8 @@ int aiverseMain(int, char**) {
     };
     cb.shutdown = [] {
         device->waitForResourceIdle();
+        infoView.shutdown();
+        infoLayer.shutdown();   // further layers before the first, which shuts RmlUi down
         panelView.shutdown();
         cameraBackground.shutdown(*device);
         uiLayer.shutdown();

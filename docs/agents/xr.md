@@ -222,8 +222,8 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   `UiLayer` into an RGBA8 + Depth target sized by `XrWorldPanel` (`setViewport` + `setTarget`, own pass) and draws it on
   a quad through Renderer3D (borrowed texture as emissive, v flipped where `renderTargetFlipY`), plus laser/cursor
   boxes (pressed colour while select is held). `deliver()` forwards `XrWorldUiDriver` events of the attached panel.
-- RmlUi is process-global (one `Rml::Initialise`, one UiLayer): ONE live panel. Several live panels need several
-  RmlUi contexts inside UiLayer (ui owner change, follow-up).
+- RmlUi is process-global (one `Rml::Initialise`). Since X6c a further UiLayer gets its own context and renderer, so
+  several live panels work (see X6c below).
 - GPU-TWIN: exempt (presentation glue), catalog row `xr.panel_view`.
 - Demo: `demos/xr-room` panel with a Reset cubes button; build.sh packs engine/assets/fonts/ui.ttf and
   engine/assets/ui (UiKeyboard loads keyboard.rml at init) under /xr and strips the output path from the loader.
@@ -378,3 +378,17 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   the real header. XR room `?ar-preview&ar-occlusion` in Chromium (WebGL 2): camera share left half 0.70 -> 1.00,
   right half unchanged 0.82 (demos/xr-room/check.cjs). NOT run: Metal shader and ARKit depth on a LiDAR iPhone,
   ARCore Depth on a phone (A05s has no ARCore).
+
+### X6c — several live in-world panels (2026-12-15)
+
+- `engine/ui/UiLayer.cpp`: the first live UiLayer initialises RmlUi (system, file, font interfaces, "main" context,
+  debugger, Lua); a further `init()` creates its own context (`layerN`) with its own `UiRenderer` through
+  `Rml::CreateContext(name, size, renderInterface)`, shares fonts and files of the first, keeps on-screen keyboard
+  off, and its `shutdown()` removes only that context. When the first layer shuts RmlUi down, further layers still
+  alive become inert (context null, shutdown safe). `attachLua` initialises the RmlUi Lua plugin only on the first.
+- XR side needed no change: one `XrPanelView` per panel, `deliver()` the driver's events to each.
+- Demo: XR room second panel right of the table ("Ping" button + live "Held cubes: N"); the scripted left laser
+  presses it at frames 112-122 (`xr_room_pings`, check.cjs).
+- Checks: `aiverse_ui_viewport_tests` (second and third layer: own context, sizes, documents through the shared
+  files, input isolation, render size; further shutdown leaves the others; first shutdown makes further layers inert;
+  texture cleanup; re-init) PASS; ctest `ui|xr_|markup`: only env failures (ui_sprites tool not built).

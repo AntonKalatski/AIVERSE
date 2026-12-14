@@ -1,0 +1,9 @@
+{
+  "sha": "cc06d21b712f071ce6a11430b8d2aac88c245f8d",
+  "argv": [
+    "/tmp/b/aiverse_ui_viewport_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-panels-x6c-linux.log.txt",
+  "sha256": "b1140a09fae0261f4f662dd84e1036552bcaa45a831eeca83067c64543675e3c"
+}
