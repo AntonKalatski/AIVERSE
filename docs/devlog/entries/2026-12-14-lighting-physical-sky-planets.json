@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-14-lighting-physical-sky-planets",
+  "date": "2026-12-14",
+  "system": "lighting",
+  "title": "Физическое небо других планет: радиус, высота атмосферы, цвет пыли",
+  "summary": "Физическое небо PRISMA больше не привязано к Земле: размер планеты, высота атмосферы, высоты рассеяния и цвет пыли задаются в настройках. Теперь можно показать небо красного карлика, плотный или разреженный воздух, пыльную пустыню.",
+  "body": [
+    "Новые поля PhysicalSkySettings: planetRadius, atmosphereHeight, rayleighHeight, mieHeight, mieTint (цвет пыли: оранжевая дымка пустынь) и groundAlbedo. Значения по умолчанию дают прежнее земное небо, кадр с ними не меняется.",
+    "groundAlbedo освещает лучи, ушедшие ниже горизонта: за краем нарисованной земли больше нет тёмной полосы, дальние холмы растворяются в цвете горизонта.",
+    "Для игровой логики есть CPU-двойник render::physicalSkyRadiance: он считает тот же цвет неба, что шейдер, поэтому игра может подобрать под него цвет солнца, окружающего света и тумана. Ключи читаются и из JSON-настроек неба, подробности в docs/physical-sky.md."
+  ],
+  "status": "done",
+  "verified": "Linux, Vulkan и GLES на программном растеризаторе: шесть планет в демо-сцене живого мира, построенной на движке (Земля днём и на закате, красный карлик, плотный и разреженный воздух, пыльная пустыня). Проверка physical_sky сверяет разметку uniform-блока, разбор настроек и CPU-двойник.",
+  "limits": "Не проверено на настоящих GPU и на Metal. Рассеяние однократное: у очень плотной атмосферы горизонт краснее, чем был бы в природе.",
+  "branch": "claude/physical-sky-planets",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-lighting-physical-sky-planets/01.jpg",
+      "caption": "Одна сцена под шестью небами: Земля днём, низкое солнце с лучами сквозь кроны, красный карлик, плотный воздух при слабой гравитации, разреженный воздух, пыльная пустыня.",
+      "captionEn": "One scene under six skies: Earth by day, a low sun with shafts through the crowns, a red dwarf, dense air under low gravity, thin air, a dusty desert."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-lighting-physical-sky-planets/02.jpg",
+      "caption": "Земля, низкое солнце: лучи сквозь кроны и дымка над дальними холмами.",
+      "captionEn": "Earth, low sun: shafts through the crowns and haze over the far hills."
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/physical-sky.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/physical-sky.md"
+    }
+  ],
+  "author": "lighting",
+  "titleEn": "Physical sky for other planets: radius, atmosphere height, dust colour",
+  "summaryEn": "PRISMA's physical sky is no longer tied to Earth: planet size, atmosphere height, scattering scale heights and dust colour are settings. A red dwarf's sky, dense or thin air and a dusty desert can now be shown.",
+  "bodyEn": [
+    "New PhysicalSkySettings fields: planetRadius, atmosphereHeight, rayleighHeight, mieHeight, mieTint (dust colour, for the orange haze of deserts) and groundAlbedo. The defaults give the previous Earth sky, and the frame is unchanged with them.",
+    "groundAlbedo lights rays that go below the horizon: there is no dark band beyond the edge of the drawn ground any more, and far hills fade into the horizon colour.",
+    "For game logic there is a CPU twin, render::physicalSkyRadiance: it computes the same sky colour as the shader, so a game can match sun, ambient and fog colours to it. The keys are read from the sky's JSON settings too; details in docs/physical-sky.md."
+  ],
+  "verifiedEn": "Linux, Vulkan and GLES on a software rasteriser: six planets in a living-world demo scene built on the engine (Earth by day and at sunset, a red dwarf, dense and thin air, a dusty desert). The physical_sky check covers the uniform block layout, settings parsing and the CPU twin.",
+  "limitsEn": "Not checked on real GPUs or on Metal. Scattering is single: a very dense atmosphere gets a redder horizon than it would in nature."
+}

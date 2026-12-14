@@ -1735,6 +1735,16 @@
           "titleEn": "Dynamic GI on WebGL2: progress, probe cap, indirect multiplier",
           "text": "CPU-GI пишет прогресс сходимости каждые 10 %, лимит проб за кадр задаётся в рецепте и по умолчанию растёт с сеткой, showWhileConverging показывает GI до сходимости, indirectIntensity масштабирует отражённый свет без изменения прямого солнца.",
           "textEn": "CPU GI logs convergence progress every 10 %, the per-frame probe cap is a recipe key whose default grows with the grid, showWhileConverging presents GI before convergence, and indirectIntensity scales bounce light without changing the direct sun."
+        },
+        {
+          "id": "physical-sky-planets",
+          "status": "done",
+          "date": "2026-12-14",
+          "target": "4.2.0",
+          "title": "Физическое небо других планет",
+          "titleEn": "Physical sky for other planets",
+          "text": "Радиус планеты, высота атмосферы, высоты рассеяния, цвет пыли и альбедо земли в настройках физического неба; CPU-двойник цвета неба.",
+          "textEn": "Planet radius, atmosphere height, scattering scale heights, dust colour and ground albedo in the physical sky settings; a CPU twin of the sky colour."
         }
       ],
       "taglineEn": "Lighting and global illumination",

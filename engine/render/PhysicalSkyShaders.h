@@ -48,43 +48,51 @@ float skyCloudSun(vec3 p,vec3 sun,vec4 layer,vec4 weather,float samples){
     }
     return exp(-tau);
 }
-vec3 skySunTransmission(float altitude,vec3 sun,vec4 air){
-    vec3 p=vec3(0,6360000.0+max(altitude,1.0),0);
-    if(skySphere(p,sun,6360000.0).x>0.0)return vec3(0);
-    float ds=max(skySphere(p,sun,6460000.0).y,0.0)/8.0;
+vec3 skySunTransmission(float altitude,vec3 sun,vec4 air,vec4 globe,vec4 aero){
+    vec3 p=vec3(0,globe.x+max(altitude,1.0),0);
+    if(skySphere(p,sun,globe.x).x>0.0)return vec3(0);
+    float ds=max(skySphere(p,sun,globe.y).y,0.0)/8.0;
     vec2 optical=vec2(0);
-    for(int j=0;j<8;++j){float h=max(length(p+sun*((float(j)+.5)*ds))-6360000.0,0.0);optical+=exp(-h/vec2(8000,1200))*ds;}
+    for(int j=0;j<8;++j){float h=max(length(p+sun*((float(j)+.5)*ds))-globe.x,0.0);optical+=exp(-h/globe.zw)*ds;}
     return exp(-vec3(.000005802,.000013558,.000033100)*air.x*optical.x-vec3(.000003996)*air.y*1.1*optical.y);
 }
 // Single scattering in an exponential spherical Earth atmosphere (Rayleigh + Mie).
-vec3 skyAtmosphere(vec3 eye,vec3 dir,vec3 sun,vec4 air,float steps){
-    vec3 o=vec3(0,6360000.0+max(eye.y,1.0),0);
-    vec2 hit=skySphere(o,dir,6460000.0);
+vec3 skyAtmosphere(vec3 eye,vec3 dir,vec3 sun,vec4 air,vec4 globe,vec4 aero,vec4 albedo,float steps){
+    vec3 o=vec3(0,globe.x+max(eye.y,1.0),0);
+    vec2 hit=skySphere(o,dir,globe.y);
     if(hit.y<=0.0)return vec3(0);
-    vec2 ground=skySphere(o,dir,6360000.0);
+    vec2 ground=skySphere(o,dir,globe.x);
     float reach=hit.y;
     if(ground.x>0.0)reach=min(reach,ground.x);
     float ds=reach/steps;vec2 optical=vec2(0);vec3 sumR=vec3(0),sumM=vec3(0);
     vec3 betaR=vec3(.000005802,.000013558,.000033100)*air.x;
     vec3 betaM=vec3(.000003996)*air.y;
+    vec3 scatterM=betaM*aero.rgb; // aerosol albedo: dust scatters less blue than it extinguishes
     for(int i=0;i<20;++i){if(float(i)>=steps)break;
-        vec3 p=o+dir*((float(i)+.5)*ds);float altitude=max(length(p)-6360000.0,0.0);
-        vec2 den=exp(-altitude/vec2(8000,1200));
+        vec3 p=o+dir*((float(i)+.5)*ds);float altitude=max(length(p)-globe.x,0.0);
+        vec2 den=exp(-altitude/globe.zw);
         optical+=den*ds*.5;
-        vec2 sunlight=skySphere(p,sun,6460000.0),earth=skySphere(p,sun,6360000.0);
+        vec2 sunlight=skySphere(p,sun,globe.y),earth=skySphere(p,sun,globe.x);
         vec2 lightOptical=vec2(0);float ls=max(sunlight.y,0.0)/4.0;
         if(earth.x<=0.0){
-            for(int j=0;j<4;++j){float h=max(length(p+sun*((float(j)+.5)*ls))-6360000.0,0.0);lightOptical+=exp(-h/vec2(8000,1200))*ls;}
+            for(int j=0;j<4;++j){float h=max(length(p+sun*((float(j)+.5)*ls))-globe.x,0.0);lightOptical+=exp(-h/globe.zw)*ls;}
             vec3 tr=exp(-betaR*(optical.x+lightOptical.x)-betaM*1.1*(optical.y+lightOptical.y));
             sumR+=tr*(den.x*ds);sumM+=tr*(den.y*ds);
         }
         optical+=den*ds*.5;
     }
     float mu=dot(dir,sun);
-    vec3 col=air.z*(sumR*betaR*(.0596831*(1.0+mu*mu))+sumM*betaM*skyPhase(mu,.76));
+    vec3 col=air.z*(sumR*betaR*(.0596831*(1.0+mu*mu))+sumM*scatterM*skyPhase(mu,.76));
     if(ground.x<=0.0){
         float disk=smoothstep(cos(.0049),cos(.0044),mu);
         col+=air.z*disk*exp(-betaR*optical.x-betaM*1.1*optical.y);
+    }else if(dot(albedo.rgb,albedo.rgb)>0.0){
+        // Rays below the horizon end on the planet's ground: Lambertian albedo lit by the
+        // transmitted sun (the far land beyond the drawn scene), seen through the air in front.
+        vec3 hitPoint=o+dir*ground.x;vec3 up=normalize(hitPoint);
+        float lit=max(dot(up,sun),0.0);
+        vec3 sunAtGround=lit>0.0?skySunTransmission(0.0,sun,air,globe,aero):vec3(0);
+        col+=air.z*albedo.rgb*(.31830989*lit)*sunAtGround*exp(-betaR*optical.x-betaM*1.1*optical.y);
     }
     return col;
 }
@@ -148,17 +156,17 @@ vec4 skyMoonDisk(vec3 d,vec3 m,float radius,vec3 sun,float pix){
     return vec4(col*edge,edge);
 }
 // Moonlight colour/intensity reaching the scene (also lights clouds); zero below the horizon.
-vec3 skyLunar(vec4 moon,vec4 moonLight,vec4 air,float altitude){
+vec3 skyLunar(vec4 moon,vec4 moonLight,vec4 air,vec4 globe,vec4 aero,float altitude){
     if(moonLight.w<.5||moonLight.z<=0.0)return vec3(0);
-    vec3 tr=skySunTransmission(altitude,moon.xyz,air)*moonLight.z;
+    vec3 tr=skySunTransmission(altitude,moon.xyz,air,globe,aero)*moonLight.z;
     // Slightly blue: the eye's night (scotopic) response, the usual look of moonlight.
     return vec3(.72,.84,1.0)*tr*(moonLight.y*pow(moonLight.x,1.5)*.25);
 }
-vec3 skyNight(vec3 d,float altitude,vec3 atmo,vec4 air,vec3 sun,vec3 sunLight,vec4 celX,vec4 celY,vec4 celZ,
+vec3 skyNight(vec3 d,float altitude,vec3 atmo,vec4 air,vec4 globe,vec4 aero,vec3 sun,vec3 sunLight,vec4 celX,vec4 celY,vec4 celZ,
               vec4 moon,vec4 moonLight,vec4 night,vec4 night2,float pix,vec3 lunar){
     if(night2.x<=0.0&&night2.z<.5&&moonLight.w<.5)return vec3(0);
     float up=max(d.y,0.0);
-    vec3 tr=skySunTransmission(altitude,d,air);
+    vec3 tr=skySunTransmission(altitude,d,air,globe,aero);
     // Airglow and moonlit air: faint, brighter towards the horizon (longer path). Night extras fade
     // out in daylight (night2.w) and below the horizon, where the atmosphere stands for the ground.
     float horizon=pow(1.0-up,4.0);
@@ -253,7 +261,7 @@ AIVERSE_WEB_SHADER_SOURCE(body,
         float tau=options.x>0.5?min(reach,options.y)*weather.w:0.0;
         vec3 surface=max(center.rgb,vec3(0));
         float scatterBound=tau*skyPhase(dot(direction,sd),.65)*air.z;
-        vec3 maxScatter=scatterBound*abs(sunColor.rgb);
+        vec3 maxScatter=scatterBound*abs(sunColor.rgb*aero.rgb);
         // Keep the relative error below one quarter of an RGBA16F ULP
         // even at the high end of a binade. Dark channels retain the full path.
         vec3 tolerance=surface*(1.0/16384.0);
@@ -261,19 +269,19 @@ AIVERSE_WEB_SHADER_SOURCE(body,
             RETURN(vec4(surface*exp(-tau),center.a));
         }
     }
-    vec3 solar=o.y<=layer.x?layerSolar:sunColor.rgb*skySunTransmission(o.y,sd,air);
+    vec3 solar=o.y<=layer.x?layerSolar:sunColor.rgb*skySunTransmission(o.y,sd,air,globe,aero);
     float sampleOffset=.2+.6*skyHash(vec3(floor(s/px.xy),0));
-    vec3 lunar=o.y<=layer.x?layerLunar:skyLunar(moon,moonLight,air,o.y);
+    vec3 lunar=o.y<=layer.x?layerLunar:skyLunar(moon,moonLight,air,globe,aero,o.y);
     vec3 background=center.rgb;
     if(skyPixel&&(!cloudPass||dayField)){
         vec4 nh2=invVP*vec4((s+vec2(px.x,0.0))*2.0-1.0,1.0-px.w,1.0);
         vec4 fh2=invVP*vec4((s+vec2(px.x,0.0))*2.0-1.0,.99999*px.w+1.0-px.w,1.0);
         vec3 neighbour=normalize(fh2.xyz/fh2.w-nh2.xyz/nh2.w);
         float pix=length(cross(direction,neighbour));
-        vec3 atmo=skyAtmosphere(o,direction,sd,air,budget.x)*sunColor.rgb;
+        vec3 atmo=skyAtmosphere(o,direction,sd,air,globe,aero,albedo,budget.x)*sunColor.rgb;
         // Only smooth daytime light enters the angular field. The moon,
         // stars and their angular footprint remain native, including in daylight.
-        vec3 celestial=(cloudPass&&dayField)?vec3(0):skyNight(direction,max(o.y,1.0),atmo,air,sd,sunColor.rgb,celX,celY,celZ,moon,moonLight,night,night2,pix,lunar);
+        vec3 celestial=(cloudPass&&dayField)?vec3(0):skyNight(direction,max(o.y,1.0),atmo,air,globe,aero,sd,sunColor.rgb,celX,celY,celZ,moon,moonLight,night,night2,pix,lunar);
         if(reuseDay){vec4 sky=CLOUD_LAYER(uv);RETURN(vec4(sky.rgb+sky.a*celestial,center.a));}
         background=atmo+celestial;
     }
@@ -308,7 +316,7 @@ AIVERSE_WEB_SHADER_SOURCE(body,
             float cloudTr=exp(-skyDensity(p,layer,weather)*weather.z*ds);
             rayCloudTransmit*=sqrt(cloudTr);
             float tr=exp(-weather.w*ds);
-            rays+=rayCloudTransmit*airTransmit*(1.0-tr)*visibility*phase*air.z*solar;
+            rays+=rayCloudTransmit*airTransmit*(1.0-tr)*visibility*phase*air.z*solar*aero.rgb;
             rayCloudTransmit*=sqrt(cloudTr);
             airTransmit*=tr;
         }
