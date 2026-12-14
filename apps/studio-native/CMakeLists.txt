@@ -17,7 +17,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 # The HTML5 bundle is rebuilt by the Studio build whenever apps/studio-web changes (needs npm); without this the staged
 # UI silently stays at the last manual `npm run build`. -DAIVERSE_STUDIO_WEB_BUILD=OFF stages a prebuilt bundle as is.
-find_program(AIVERSE_NPM NAMES npm npm.cmd)
+# Windows: npm.cmd first. The extensionless `npm` next to it is a POSIX shell script that execute_process cannot run
+# ("Abnormal exit", release.yml engine-windows on v4.1.0).
+if(WIN32)
+    find_program(AIVERSE_NPM NAMES npm.cmd npm)
+else()
+    find_program(AIVERSE_NPM NAMES npm npm.cmd)
+endif()
 if(AIVERSE_NPM)
     set(_aiverse_web_build_default ON)
 else()
