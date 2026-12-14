@@ -6986,6 +6986,16 @@
       "doc": "docs/models.md",
       "roadmap": [
         {
+          "id": "webgpu-tools-relative-dir",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": null,
+          "title": "Запись WGSL-пакета и WebGPU smoke работают с относительной папкой сборки",
+          "titleEn": "WGSL pack recording and the WebGPU smoke test work with a relative build folder",
+          "text": "Запись WGSL-пакета и WebGPU smoke работают с относительной папкой сборки.",
+          "textEn": "record_misses.mjs and smoke.mjs served every file as 404 when --dir was a relative path, so a pack recording printed 'misses 0' while the page never loaded."
+        },
+        {
           "id": "a05s-30fps",
           "status": "in-progress",
           "target": null,

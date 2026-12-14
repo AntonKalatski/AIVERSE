@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "features": {
+    "webgpu-tools-relative-dir": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-tools-relative-dir"}, "api_paths": []},
     "site-system-catalog": {"requires": [], "roadmap": {"system": "build", "id": "site-system-catalog"}, "api_paths": []},
     "ui-touch-scroll": {"requires": [], "roadmap": {"system": "ui", "id": "ui-touch-scroll"}, "api_paths": ["engine/ui/UiTouchScroll.h"]},
     "ui-sprites": {"requires": [], "roadmap": {"system": "ui", "id": "ui-sprites"}, "api_paths": ["tools/art2d/UiSprites.h", "engine/ui/UiPatch.h"]},
