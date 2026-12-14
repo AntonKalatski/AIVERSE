@@ -111,6 +111,9 @@ public:
     virtual Codec codec() const = 0;
     virtual bool begin(uint32_t sampleRate, uint16_t channels) = 0;
     virtual std::vector<uint8_t> codecConfig() const { return {}; }
+    // Frames of encoder delay at the start of the output (AAC priming, e.g. 2112 with Apple's encoder); the muxer
+    // hides them with an edit list so the sound starts with the picture. Valid after begin().
+    virtual uint32_t primingFrames() const { return 0; }
     // Samples are interleaved; durations in output samples are in 1/sampleRate units.
     virtual bool encode(std::span<const float> interleaved, std::vector<EncodedSample>& out) = 0;
     virtual bool finish(std::vector<EncodedSample>& out) = 0;

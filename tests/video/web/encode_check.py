@@ -45,8 +45,8 @@ flash_s, click_s = flash / fps, click / 48000 if click >= 0 else -1
 print(f"  min PSNR {worst:.1f} dB over {min(n, n_ref)} pictures; flash at {flash_s:.3f} s, click at {click_s:.3f} s")
 if worst < 30: fails.append(f"PSNR {worst:.1f} dB (30 dB floor)")
 if abs(flash_s - 1.0) > 0.001: fails.append(f"flash at {flash_s}")
-# AAC encoders add priming delay; MP4 edit lists hide it when written. Allow one picture plus 2048 samples.
-if click < 0 or abs(click_s - flash_s) > 1 / fps + 2048 / 48000: fails.append(f"click at {click_s}")
+# AAC encoders add priming delay; the clip's audio edit list hides it (ffmpeg honours it). 10 ms.
+if click < 0 or abs(click_s - flash_s) > 0.010: fails.append(f"click at {click_s}")
 if fails:
     print("FAIL", "; ".join(fails))
     sys.exit(1)

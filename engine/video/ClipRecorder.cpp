@@ -107,6 +107,7 @@ struct ClipRecorder::Impl {
             MovieWriter::AudioTrackDesc ad;
             ad.codec = aenc->codec(); ad.sampleRate = cfg.sampleRate; ad.channels = cfg.channels;
             ad.codecConfig = aenc->codecConfig();
+            ad.primingFrames = aenc->primingFrames();
             if (ad.codec == Codec::Aac && ad.codecConfig.empty()) return false;   // not known yet
             audioTrack = writer.addAudioTrack(ad);
             if (!audioTrack) { fail("mux: " + writer.error()); return false; }

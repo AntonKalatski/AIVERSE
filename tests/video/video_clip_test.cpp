@@ -285,7 +285,7 @@ void testDrops(const fs::path& dir) {
 
 // The platform encoders (VideoToolbox / MediaCodec / Media Foundation / WebCodecs) when this build has them: H.264 +
 // AAC in MP4, decoded back with the same platform's decoders; pictures close to what was handed over, flash and
-// click together (AAC priming allowed: one picture plus 2048 samples). Skipped where only the built-in codecs exist.
+// click within 10 ms (the audio edit list hides the AAC encoder's priming). Skipped where only the built-in codecs exist.
 void testPlatform(const fs::path& dir) {
     ClipConfig cfg;   // best available
     cfg.maxQueuedFrames = 1000;
@@ -334,7 +334,10 @@ void testPlatform(const fs::path& dir) {
         CHECK(dec);
         std::vector<uint8_t> bytes;
         std::vector<AudioBlock> blocks;
-        uint64_t frame = 0;
+        // The edit list (AAC priming) says where the sound starts: frames before it are not presented.
+        const int64_t priming = a->presentationOffset;
+        std::printf("  platform: audio edit list skips %lld frames of priming\n", (long long)priming);
+        int64_t frame = -priming;
         for (const Sample& s : a->samples) {
             if (!dec || clickSec >= 0) break;
             readSample(src, s, bytes);
@@ -342,14 +345,14 @@ void testPlatform(const fs::path& dir) {
             dec->decode(bytes, a->toMicroseconds(s.dts), blocks);
             for (const auto& b : blocks)
                 for (size_t i = 0; i < b.frames() && clickSec < 0; ++i, ++frame)
-                    if (b.samples[i * b.channels] > 0.5f) clickSec = double(frame) / double(b.sampleRate ? b.sampleRate : 48000);
+                    if (frame >= 0 && b.samples[i * b.channels] > 0.5f) clickSec = double(frame) / double(b.sampleRate ? b.sampleRate : 48000);
         }
     }
     const double flashSec = flashUs / 1e6;
     std::printf("  platform: min PSNR %.1f dB, flash at %.3f s, click at %.3f s\n", worstPsnr, flashSec, clickSec);
     CHECK(worstPsnr >= 30);
     CHECK(std::fabs(flashSec - 1.0) < 0.02);
-    CHECK(clickSec >= 0 && std::fabs(clickSec - flashSec) <= 1.0 / 30 + 2048.0 / 48000);
+    CHECK(clickSec >= 0 && std::fabs(clickSec - flashSec) <= 0.010);   // the edit list hides the encoder's priming
 }
 
 void testErrors(const fs::path& dir) {

@@ -181,8 +181,11 @@ Measured in headless Chromium (tests/video/web/encode_probe.sh): H.264 High 320x
 33.5 dB against the pictures handed over, flash and click at 1.000 s; Chromium there has no AAC encoder, so the sound is
 PCM in .mov (also when the support answer is withheld and the AAC encoder fails at run time). On a Mac, phone or
 Windows machine `aiverse_video_clip_test` records with the platform encoders and decodes the clip back with the
-platform decoders (60 pictures, PSNR >= 30 dB, flash and click within one picture plus AAC priming); with only the
-built-in codecs that check is skipped.
+platform decoders (60 pictures, PSNR >= 30 dB, flash and click within 10 ms); with only the built-in codecs that
+check is skipped. AAC encoders start with priming (encoder delay: 2112 frames with Apple's AudioConverter, which
+made the click 44 ms late on the first Mac run); `AudioEncoder::primingFrames()` reports it and the muxer writes an
+audio edit list (`elst`, media time = priming) that players, ffmpeg and `VideoFrameReader` honour. Mac run (main
+88a54743, before the edit list): videotoolbox/h264 + audiotoolbox/aac, 60 pictures, .mp4, min PSNR 34.2 dB.
 
 ## Platform decoders and cameras (stage V3)
 
