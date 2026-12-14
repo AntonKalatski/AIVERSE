@@ -45,6 +45,27 @@ one. No FPS/RTS gameplay or ECS save format is changed.
 | anisotropy | Cloud phase asymmetry, -0.9..0.9 (0.65) |
 | windX / windZ | Visual advection in metres per second (12 / 4) |
 | haze / rayDistance | Air extinction per metre (0.00001); shaft reach cap (8000 m) |
+| planetRadius / atmosphereHeight | Ground radius (6 360 000 m) and air shell thickness (100 000 m, never below 6 scale heights) |
+| rayleighHeight / mieHeight | Exponential scale heights of the gas (8000 m) and of the aerosols (1200 m) |
+| mieTint | Aerosol single-scattering albedo per channel, `[r, g, b]` 0..1 (`[1, 1, 1]` grey water haze); orange dust such as `[1, 0.75, 0.5]` scatters less blue than it absorbs, which also tints the god-ray haze |
+| groundAlbedo | Albedo of the planet's ground where view rays end below the horizon (land beyond the drawn scene), `[r, g, b]` 0..1, lit by the transmitted sun; `[0, 0, 0]` (default) keeps the former dark band |
+
+### Other planets
+
+The defaults are Earth. A host that simulates another world sets the planet
+fields from its physics: scale height `H = R T / (M g)` (temperature, mean molar
+mass, gravity), `rayleigh` = surface number density times the gas mix's Rayleigh
+cross section relative to Earth air (CO2 is about 2.5x N2), `mie` and `mieTint`
+from water haze and mineral dust, and the star's colour through
+`Renderer3D::lighting.sunColor` (the atmosphere is lit by it). The Rayleigh
+spectral shape stays the lambda^-4 of any gas. The AIVERSE GENESIS plugin derives
+all of these from its planet parameters.
+
+`render::physicalSkyRadiance(settings, sunDir, dir, altitude)` is the CPU twin of
+the clear-sky single scattering (same model and constants as the shader, before
+the sun colour and intensity, times `sunRadiance`). Hosts use it to match the
+forward renderer's fog, sky and ground ambient colours to the drawn sky, e.g.
+`physicalSkyRadiance(s, sun, {0, 0.02, -1})` for the horizon fog colour.
 
 Nonfinite settings are replaced with defaults; finite out-of-range values are
 clamped. Wrong JSON types and unknown fields produce configuration issues.

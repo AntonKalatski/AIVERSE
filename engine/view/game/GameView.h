@@ -101,8 +101,14 @@ struct SceneObject {
     int16_t carryRes = -1;       // resource index of the cargo
     int8_t shotWeapon = -1;      // projectiles: weapon index (of the firer's type) that fired it; -1: unknown
     bool selected = false, hovered = false, visible = true, isProjectile = false;
+    // Fog memory (rules fogOfWar.memory): not the live object but the viewer's record of it (last seen state,
+    // drawn as a ghost; `entity` may be dead). Targetable by orders, never selectable.
+    bool remembered = false;
     bool selectable(const Rules& rules) const {
-        return visible && !isProjectile && type < rules.types.size() && rules.types[type].selectable;
+        return visible && !remembered && !isProjectile && type < rules.types.size() && rules.types[type].selectable;
+    }
+    bool targetable(const Rules& rules) const {
+        return visible && !isProjectile && type < rules.types.size() && (remembered || rules.types[type].selectable);
     }
     bool blip = false;           // not visible, but a radar / sonar contact of the viewer (Sensors.h): drawn as a dot
     float fade = 1;              // 0..1 opacity from the sim (route walkers fade at the route ends)
@@ -140,6 +146,11 @@ struct SceneObject {
     uint16_t upgradeType = kNoType; // optional visual replacement while upgrading
     uint16_t modelType() const { return upgradeType == kNoType ? type : upgradeType; }
 };
+
+// Fog memory: fill `so` from the viewer's record (type, owner, health, build; no live state). Position, facing and body
+// are the caller's (flat maps and planets place it differently).
+struct FogMemoryRecord;
+void fillRemembered(SceneObject& so, const FogMemoryRecord& r, const Rules& rules);
 
 // Resolve appearance from the active production slots; selection and simulation retain the source type.
 struct Production;
@@ -836,6 +847,7 @@ public:
     bool spriteHit(const render::Camera& cam, const SceneObject& o, const MapGrid& grid, float sx, float sy, float w, float h) const;
     GameLights& lights() { return *lights_; }
     const FogLook& fogLook() const;
+    const FogOfWar& fogField() const { return *fog_; }   // the field + look (3D fog, engine/view/VisibilityVolume.h)
 
     // ---- planets (GamePlanetView.cpp): maps with a `world` block (docs/planets.md)
     // Reads map["world"]; no block = the flat view, unchanged. Call before buildTerrain().

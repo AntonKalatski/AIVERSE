@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 namespace aiverse::lib::animation {
-struct RootMotionFrame { Vec3 local{}; Fixed yawTurns{}; };
+struct RootMotionFrame { Vec3 local{}; Real yawTurns{}; };
 struct RootMotionTrack {
     uint32_t id=0,rate=60;
     bool loop=false;
@@ -26,7 +26,7 @@ struct RootMotionStateComponent {
 };
 struct RootMotionResultComponent {
     Vec3 requested{},actual{};
-    Fixed yaw{};
+    Real yaw{};
     uint32_t tick=0;
     bool valid=false,blocked=false;
 };
@@ -40,15 +40,15 @@ inline bool validRootTrack(const RootMotionTrack& t,uint32_t rate) {
     if (!t.id || t.rate!=rate || t.frames.empty() || t.frames.size()>65536) return false;
     for (const auto& f:t.frames)
         if (fxAbs(f.local.x)>1000_fx || fxAbs(f.local.y)>1000_fx ||
-            fxAbs(f.local.z)>1000_fx || fxAbs(f.yawTurns)>Fixed::fromRatio(1,2)) return false;
+            fxAbs(f.local.z)>1000_fx || fxAbs(f.yawTurns)>Real::fromRatio(1,2)) return false;
     return true;
 }
 inline const RootMotionTrack* findRootTrack(const RootMotionTracksResource& lib,uint32_t id) {
     for (const auto& t:lib.clips) if (t.id==id)return &t;
     return nullptr;
 }
-inline Vec3 rotateRootMotion(Vec3 v,Fixed yaw) {
-    const Fixed c=fxCosTurns(yaw),s=fxSinTurns(yaw);
+inline Vec3 rotateRootMotion(Vec3 v,Real yaw) {
+    const Real c=fxCosTurns(yaw),s=fxSinTurns(yaw);
     return {v.x*c+v.z*s,v.y,v.z*c-v.x*s};
 }
 struct RootMotorResult { Vec3 translation{}; bool accepted=false; };
@@ -69,7 +69,7 @@ RootMotionResultComponent consumeRootMotion(const RootMotionTrack& clip,
     const Vec3 desired=rotateRootMotion(frame.local,transform.yaw);
     const RootMotorResult result=motor(desired);
     const bool safe=result.accepted &&
-        result.translation.lengthSq()<=desired.lengthSq()+Fixed::fromRatio(1,1000);
+        result.translation.lengthSq()<=desired.lengthSq()+Real::fromRatio(1,1000);
     output.valid=true;output.requested=desired;output.blocked=!safe;
     if (safe) {
         transform.prevPos=transform.pos;

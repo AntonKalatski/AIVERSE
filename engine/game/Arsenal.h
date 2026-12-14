@@ -46,7 +46,7 @@ struct ArsenalWeapon {
     int32_t start = 0;                  // ammo at the start and after a respawn (-1: unlimited)
     int32_t max = 999;                  // ammo cap (unlimited weapons ignore it)
     int pellets = 1;                    // projectiles per shot (shotgun), fanned over `spread`
-    Fixed spread{};                     // turns (data: degrees)
+    Real spread{};                     // turns (data: degrees)
     bool windup = true;                 // "windup": false: no aimWindup delay before its first shot (fists)
     std::vector<int16_t> index;         // weapon index per unit type (-1: the type has no such weapon)
 };
@@ -55,8 +55,8 @@ struct ArsenalPickupType {
     uint16_t type = UINT16_MAX;
     int16_t weapon = -1;                // arsenal slot it fills
     int32_t ammo = 0;
-    Fixed money{}, heal{}, price{};     // heal: hit points; price: paid from the money resource (gun shop)
-    Fixed respawnSeconds = Fixed::fromInt(30);   // 0: never comes back
+    Real money{}, heal{}, price{};     // heal: hit points; price: paid from the money resource (gun shop)
+    Real respawnSeconds = Real::fromInt(30);   // 0: never comes back
     uint32_t respawnTicks = 0;
 };
 
@@ -66,8 +66,8 @@ struct ArsenalRules {
     std::vector<ArsenalPickupType> pickups;        // sorted by type
     int16_t money = -1;                            // resource index of the money (-1: no money)
     bool loseOnDeath = true, hitsNeutral = true, payNeutral = true;
-    Fixed deathFine{};
-    Fixed pickupReach = Fixed::fromRatio(1, 4);    // cells added to the body radii
+    Real deathFine{};
+    Real pickupReach = Real::fromRatio(1, 4);    // cells added to the body radii
     bool aimWindup = false;                        // a firearm is raised for a quarter second before its first shot
 };
 
@@ -80,7 +80,7 @@ struct ArsenalHand {
     bool aimActive = false, aimTrigger = false, aimPending = false;
     int16_t aimSlot = -1;
     uint32_t aimUntil = 0;
-    Fixed preciseRemaining{}; // shared hand cooldown, in unscaled weapon seconds
+    Real preciseRemaining{}; // shared hand cooldown, in unscaled weapon seconds
 };
 
 struct ArsenalCrate {
@@ -117,8 +117,8 @@ private:
     void crates(Simulation& sim, ArsenalStore& st);
     bool take(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player, const ArsenalPickupType& p);
     void fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player);
-    void hitscan(Simulation& sim, Entity hero, uint8_t player, size_t weapon, Vec3 from, Vec3 dir, Fixed damage);
-    Vec3 snap(Simulation& sim, Entity hero, uint8_t player, Vec3 dir, Fixed range) const;
+    void hitscan(Simulation& sim, Entity hero, uint8_t player, size_t weapon, Vec3 from, Vec3 dir, Real damage);
+    Vec3 snap(Simulation& sim, Entity hero, uint8_t player, Vec3 dir, Real range) const;
     bool selectable(const ArsenalHand& h, size_t slot) const;
     void fallBack(ArsenalHand& h);
 

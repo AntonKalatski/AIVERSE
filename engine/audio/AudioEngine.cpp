@@ -2,12 +2,14 @@
 #include "MiniaudioConfig.h"
 #include "engine/core/HashPrimitives.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <set>
 #include <sstream>
 #include "../data/Json.h"
+#include "AudioFeed.h"
 #include "AudioMixer.h"
 #include "Synth.h"
 #include "gen/ProceduralSound.h"
@@ -87,6 +89,8 @@ struct AudioEngine::Impl {
     AudioConfig cfg;
     Mixer mixer;
     std::vector<float> capture;   // audio thread only, written out after the device stops
+    std::shared_ptr<PcmFeed> tap;          // outputTap(): created once, never replaced while the device runs
+    std::atomic<PcmFeed*> tapOn{nullptr};  // what the audio thread writes to (null = off)
     ma_context ctx{};
     ma_device dev{};
     bool ctxOk = false, devOk = false, running = false, initialized = false;
@@ -173,10 +177,17 @@ struct AudioEngine::Impl {
     }
 };
 
+// Whole stereo periods only (a partial write would swap the channels for the reader); a full ring drops the period.
+static void tapWrite(PcmFeed* tap, const float* buf, int frames) {
+    const size_t n = size_t(frames) * 2;
+    if (tap && tap->capacity() - tap->available() >= n) tap->write(buf, n);
+}
+
 static void deviceCallback(ma_device* dev, void* out, const void*, ma_uint32 frames) {
     auto& m = *static_cast<AudioEngine::Impl*>(dev->pUserData);
     float* buf = static_cast<float*>(out);
     m.mixer.render(buf, int(frames));
+    tapWrite(m.tapOn.load(std::memory_order_acquire), buf, frames);
     if (!m.cfg.capturePath.empty() && m.capture.size() < size_t(m.mixer.sampleRate()) * 2 * 600) // 10 minutes max
         m.capture.insert(m.capture.end(), buf, buf + size_t(frames) * 2);
 }
@@ -1031,7 +1042,21 @@ void AudioEngine::update(double dt) {
 void AudioEngine::render(float* out, int frames) {
     if (impl_->devOk || frames <= 0) return;
     impl_->mixer.render(out, frames);
+    tapWrite(impl_->tapOn.load(std::memory_order_acquire), out, frames);
 }
+
+std::shared_ptr<PcmFeed> AudioEngine::outputTap() {
+    if (!impl_->tap) {
+        const int rate = impl_->mixer.sampleRate() > 0 ? impl_->mixer.sampleRate() : 48000;
+        impl_->tap = std::make_shared<PcmFeed>(rate, size_t(rate) * 2);
+    }
+    return impl_->tap;
+}
+void AudioEngine::setOutputTapEnabled(bool on) {
+    PcmFeed* f = on ? outputTap().get() : nullptr;
+    impl_->tapOn.store(f, std::memory_order_release);
+}
+bool AudioEngine::outputTapEnabled() const { return impl_->tapOn.load(std::memory_order_acquire) != nullptr; }
 
 int AudioEngine::activeVoices() const { return impl_->mixer.activeVoices(); }
 

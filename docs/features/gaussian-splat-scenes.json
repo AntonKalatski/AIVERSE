@@ -7,6 +7,9 @@
     "docs/splats.md",
     "engine/compute/ComputeTwinCatalog.h",
     "engine/render/splat/GpuSplatProject.h",
+    "engine/render/splat/SplatAspl.cpp",
+    "engine/render/splat/SplatAspl.h",
+    "engine/render/splat/SplatChunks.h",
     "engine/render/splat/SplatCloud.h",
     "engine/render/splat/SplatImport.cpp",
     "engine/render/splat/SplatImport.h",
@@ -21,7 +24,41 @@
     "tests/render/splat_gpu_vulkan.cpp",
     "tests/render/splat_import.cpp",
     "tests/render/splat_project.cpp",
-    "tests/render/splat_scene_fixture.h"
+    "tests/render/splat_scene_fixture.h",
+    "tools/splat/splatconv.cpp",
+    "engine/render/splat/SplatComponents.h",
+    "engine/render/splat/SplatSceneDocument.h",
+    "engine/render/splat/SplatPreview.h",
+    "engine/game/GameCore.cpp",
+    "apps/client/ClientSplats.h",
+    "apps/client/ClientSplats.cpp",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/editor/core/SplatOps.h",
+    "apps/editor/core/SplatOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-web/src/panels/SplatPanel.tsx",
+    "apps/studio-web/src/panels/SplatPanel.css",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "skills/visuals/aiverse-splats/SKILL.md",
+    "tools/skills/catalog.py",
+    "demos/splat-scene/game.json",
+    "demos/splat-scene/rules.json",
+    "demos/splat-scene/maps/garden.json",
+    "demos/splat-scene/README.md",
+    "demos/splat-scene/scans/garden.aspl",
+    "tools/splat/make_demo_scan.py",
+    "tests/render/splat_scene.cpp",
+    "tests/render/splat_ops.py",
+    "docs/agent-handoffs/gaussian-splat-scenes-g5.md",
+    "engine/render/splat/SplatProxy.h",
+    "engine/render/splat/GpuSplatProxy.h",
+    "docs/agent-handoffs/gaussian-splat-scenes-g6.md",
+    "engine/render/splat/SplatLight.h",
+    "engine/render/splat/GpuSplatLight.h"
   ],
   "traits": {
     "editable": true,
@@ -32,7 +69,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "G1-G3 of G0-G8 done: importers; projection CPU reference + GPU twin, 16-bit stable radix depth sort; splat draw in Renderer3D (GPU path + CPU path without compute). Culling/LOD/streaming, Studio, MCP pending (docs/splats.md).",
+      "note": "G1-G6(depth, proxy) of G0-G8 done: importers; projection + sort twin; draw (GPU + CPU path); chunks/LOD; .aspl; SplatScene, client draw, MCP, Studio Scans; depth from alpha; proxy surface and light probe with GPU twins. Open: mesh shadows on scans, wiring proxy/probe into physics/nav/ambient, proxy into physics/nav, chunk streaming, G7-G8 (docs/splats.md).",
       "evidence": []
     },
     "architecture": {
@@ -42,22 +79,27 @@
     },
     "native_api": {
       "status": "not_run",
-      "note": "Public API: SplatCloud.h, SplatImport.h (importSplats), SplatRenderer.h (SplatRenderer, SplatDrawInstance), SplatRenderer3D.h (drawSplats). Scene component pending (G5).",
+      "note": "Public API: SplatCloud.h, SplatImport.h, SplatAspl.h, SplatChunks.h, SplatRenderer.h, SplatRenderer3D.h (drawSplats), SplatComponents.h (SplatScene ECS component), SplatSceneDocument.h, SplatPreview.h. G6: SplatRenderer::setDepthAlphaCut, SplatProxy.h (buildSplatProxy, SplatProxyGrid::heightAt, splatProxyMesh), GpuSplatProxy.h. SplatLight.h (splatLightProbeCpu, splatLightIrradiance), GpuSplatLight.h.",
       "evidence": []
     },
     "skill": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "skills/visuals/aiverse-splats/SKILL.md registered in tools/skills/catalog.py; catalog generate/check OK (333 skills).",
+      "evidence": [
+        "skills/visuals/aiverse-splats/SKILL.md"
+      ]
     },
     "mcp": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "splat_list, splat_info, splat_convert, splat_preview, splat_proxy, splat_light, splat_place registered in aiversemcp and exercised end to end by tests/render/splat_ops.py (CTest splat_ops).",
+      "evidence": [
+        "docs/evidence/gaussian-splat-scenes-g6b-ops.json",
+        "tests/render/splat_ops.py"
+      ]
     },
     "studio": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
+      "note": "Studio window Scans (Look workspace) over studio.op splat_*: tsc --noEmit clean, dock tests 96/96; window not captured in a running Studio yet.",
       "evidence": []
     },
     "inspector": {
@@ -66,9 +108,12 @@
       "evidence": []
     },
     "persistence": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "SplatScene archive round trip + schema registration (splat_scene); map components.SplatScene saved by map_save and reloaded (splat_ops); GameCore map load draws it in the client.",
+      "evidence": [
+        "docs/evidence/gaussian-splat-scenes-g5-scene.json",
+        "docs/evidence/gaussian-splat-scenes-g5-ops.json"
+      ]
     },
     "graphs": {
       "status": "not_applicable",
@@ -82,45 +127,69 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "Vulkan (lavapipe) and GLES 3.1 (llvmpipe): projection/sort parity and rendered pixels verified in the cloud; Renderer3D frame on Vulkan; Metal NOT RUN; WebGL2 uses the CPU path (code path tested via forceCpuPath, browser NOT RUN).",
+      "note": "Vulkan (lavapipe) and GLES 3.1 (llvmpipe): projection/sort, draw, depth from alpha and proxy twin verified in the cloud; Renderer3D frame and AiverseGame client frame on Vulkan; Metal NOT RUN; WebGL2 uses the CPU path (browser NOT RUN).",
       "evidence": []
     },
     "dependencies": {
       "status": "not_run",
-      "note": "aiverse_splat links aiverse_zstd_dec (existing) and a static stb_image zlib copy; no new third-party code.",
+      "note": "aiverse_splat links aiverse_zstd_dec (existing; full aiverse_zstd in host builds for the .aspl writer) and a static stb_image zlib copy; no new third-party code.",
       "evidence": []
     },
     "headless": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "MCP ops run in headless aiversemcp (--no-editor); splat_preview draws on the CPU.",
+      "evidence": [
+        "docs/evidence/gaussian-splat-scenes-g5-ops.json"
+      ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "demos/splat-scene: synthetic 40k-splat garden + soldier, real client frame on Vulkan (lavapipe) via AIVERSE_SCREENSHOT.",
+      "evidence": [
+        "docs/evidence/gaussian-splat-scenes-g5-client.json",
+        "docs/evidence/gaussian-splat-scenes-g5-client.png"
+      ]
     },
     "tests": {
       "status": "not_run",
-      "note": "splat_import, splat_project (CPU); splat_gpu_vulkan and splat_gpu_gles: projection/sort parity, gather bit-exact, rendered pixels vs CPU rasterizer (PSNR 46.7 dB), Vulkan Renderer3D LDR/HDR frame with mesh occlusion PASS; splat_gpu_metal not run.",
+      "note": "splat_import (incl. .aspl round trip), splat_project (incl. chunk invariants, conservative culling); splat_gpu_vulkan and splat_gpu_gles: parity in 4 views x plain/chunked/LOD layouts, gather bit-exact, pixels vs CPU rasterizer (46.7 dB), LOD quality, .aspl render; Vulkan Renderer3D LDR/HDR frame PASS; splat_gpu_metal not run. G5: splat_scene and splat_ops PASS; client frame of demos/splat-scene. G6: depth-from-alpha probe test and proxy twin parity (32k scan, 200k random) identical on Vulkan/GLES; splat_scene proxy closed-form; splat_ops proxy OBJ. Light probe twin identical on Vulkan/GLES at 3 points; closed-form probe tests.",
       "evidence": [
         "docs/evidence/gaussian-splat-scenes-g2-import.json",
         "docs/evidence/gaussian-splat-scenes-g2-project.json",
         "docs/evidence/gaussian-splat-scenes-g2-gpu-vulkan.json",
         "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json",
         "docs/evidence/gaussian-splat-scenes-g3-gpu-vulkan.json",
-        "docs/evidence/gaussian-splat-scenes-g3-gpu-gles.json"
+        "docs/evidence/gaussian-splat-scenes-g3-gpu-gles.json",
+        "docs/evidence/gaussian-splat-scenes-g4-import.json",
+        "docs/evidence/gaussian-splat-scenes-g4-project.json",
+        "docs/evidence/gaussian-splat-scenes-g4-gpu-vulkan.json",
+        "docs/evidence/gaussian-splat-scenes-g4-gpu-gles.json",
+        "docs/evidence/gaussian-splat-scenes-g5-scene.json",
+        "docs/evidence/gaussian-splat-scenes-g5-ops.json",
+        "docs/evidence/gaussian-splat-scenes-g5-client.json",
+        "docs/evidence/gaussian-splat-scenes-g6-vulkan.json",
+        "docs/evidence/gaussian-splat-scenes-g6-gles.json",
+        "docs/evidence/gaussian-splat-scenes-g6-scene.json",
+        "docs/evidence/gaussian-splat-scenes-g6-ops.json",
+        "docs/evidence/gaussian-splat-scenes-g6b-vulkan.json",
+        "docs/evidence/gaussian-splat-scenes-g6b-gles.json",
+        "docs/evidence/gaussian-splat-scenes-g6b-scene.json",
+        "docs/evidence/gaussian-splat-scenes-g6b-ops.json"
       ]
     },
     "handoff": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Per-stage handoffs G1-G6 in docs/agent-handoffs/gaussian-splat-scenes-*.md.",
+      "evidence": [
+        "docs/agent-handoffs/gaussian-splat-scenes-g6.md"
+      ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "docs/splats.md (status, G5 section, tests), demos/splat-scene/README.md, skill.",
+      "evidence": [
+        "docs/splats.md"
+      ]
     },
     "publishing": {
       "status": "not_run",
@@ -129,10 +198,24 @@
     }
   },
   "integrations": {
-    "skills": [],
-    "mcp_tools": [],
-    "studio_panels": [],
-    "studio_methods": []
+    "skills": [
+      "aiverse-splats"
+    ],
+    "mcp_tools": [
+      "splat_convert",
+      "splat_info",
+      "splat_light",
+      "splat_list",
+      "splat_place",
+      "splat_preview",
+      "splat_proxy"
+    ],
+    "studio_panels": [
+      "splats"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
   },
   "test_reports": [
     "docs/evidence/gaussian-splat-scenes-g2-import.json",
@@ -140,6 +223,10 @@
     "docs/evidence/gaussian-splat-scenes-g2-gpu-vulkan.json",
     "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json",
     "docs/evidence/gaussian-splat-scenes-g3-gpu-vulkan.json",
-    "docs/evidence/gaussian-splat-scenes-g3-gpu-gles.json"
+    "docs/evidence/gaussian-splat-scenes-g3-gpu-gles.json",
+    "docs/evidence/gaussian-splat-scenes-g4-import.json",
+    "docs/evidence/gaussian-splat-scenes-g4-project.json",
+    "docs/evidence/gaussian-splat-scenes-g4-gpu-vulkan.json",
+    "docs/evidence/gaussian-splat-scenes-g4-gpu-gles.json"
   ]
 }

@@ -460,7 +460,8 @@ AssetPack buildAssetPack(const Json &rawSpec, const std::vector<AssetPackInput> 
             m.set("source", Json::string("source/" + in.name + ".model.json"));
             pack.files.push_back({"files/source/" + in.name + ".model.json", sourceText});
         }
-        for (const auto &w : describeModel(model)["warnings"].items())
+        const Json described = describeModel(model); // named: a temporary would die before the loop body
+        for (const auto &w : described["warnings"].items())
             warnings.push(Json::string(in.name + ": " + w.str()));
         // preview tile: the supplied engine frame, else the offline thumbnail
         std::vector<uint8_t> thumb;

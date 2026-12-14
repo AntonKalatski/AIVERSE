@@ -27,12 +27,12 @@ void testOneDragOneUndo() {
     std::size_t index=0;
     Json field;
     CHECK(findField(read(doc),wind,key,index,&field));
-    CHECK(field["center"][0].fx()==Fixed::fromRatio(15,2));
+    CHECK(field["center"][0].fx()==Real::fromRatio(15,2));
     doc.undo();
     CHECK(read(doc)==before); // one Undo must revert the WHOLE drag
     doc.redo();
     CHECK(findField(read(doc),wind,key,index,&field));
-    CHECK(field["center"][0].fx()==Fixed::fromRatio(15,2));
+    CHECK(field["center"][0].fx()==Real::fromRatio(15,2));
     const auto stableRev=doc.revision;
     CHECK(!moveField(doc,wind,2000000,0,0,true,&error));
     CHECK(doc.revision==stableRev);
@@ -64,18 +64,18 @@ void testRadiusResizeAndSnapping() {
     CHECK(moveField(doc,wind,snapMeters(-12.2,5),0,snapMeters(12.2,5),true,&error));
     std::string key; std::size_t index=0; Json field;
     CHECK(findField(read(doc),wind,key,index,&field));
-    CHECK(field["center"][0].fx() == Fixed::fromInt(-10));
+    CHECK(field["center"][0].fx() == Real::fromInt(-10));
     const Json before=read(doc);
     CHECK(resizeField(doc,storm,250.25,true,&error));
     CHECK(resizeField(doc,storm,300.75,false,&error));
     CHECK(findField(read(doc),storm,key,index,&field));
-    CHECK(field["outerRadiusMeters"].fx() == Fixed::fromRatio(1203,4));
-    CHECK(field["eyeRadiusMeters"].fx() == Fixed::fromInt(20));
+    CHECK(field["outerRadiusMeters"].fx() == Real::fromRatio(1203,4));
+    CHECK(field["eyeRadiusMeters"].fx() == Real::fromInt(20));
     doc.undo();
     CHECK(read(doc)==before); // entire resize drag is one Undo entry
     doc.redo();
     CHECK(findField(read(doc),storm,key,index,&field));
-    CHECK(field["outerRadiusMeters"].fx() == Fixed::fromRatio(1203,4));
+    CHECK(field["outerRadiusMeters"].fx() == Real::fromRatio(1203,4));
     const auto rev=doc.revision;
     CHECK(resizeField(doc,storm,300.75,true,&error)); // no-op
     CHECK(doc.revision==rev);
@@ -87,7 +87,7 @@ void testRadiusResizeAndSnapping() {
     CHECK(doc.revision==rev);
     CHECK(resizeField(doc,gravity,10.0,true,&error));
     CHECK(findField(read(doc),gravity,key,index,&field));
-    CHECK(field["radiusMeters"].fx() == Fixed::fromInt(10));
+    CHECK(field["radiusMeters"].fx() == Real::fromInt(10));
 }
 
 void testGroupOperations() {
@@ -109,12 +109,12 @@ void testGroupOperations() {
     CHECK(moveFields(doc,{{wind,0,3,12},{storm,30,5,-18},{gravity,11,-2,16}},false,&error));
     CHECK(doc.revision>revBefore);
     CHECK(findField(read(doc),storm,collection,index,&source));
-    CHECK(source["center"][0].fx()==Fixed::fromInt(30));
+    CHECK(source["center"][0].fx()==Real::fromInt(30));
     doc.undo();
     CHECK(read(doc)==before);
     doc.redo();
     CHECK(findField(read(doc),wind,collection,index,&source));
-    CHECK(source["center"][0].fx()==Fixed::fromInt(0));
+    CHECK(source["center"][0].fx()==Real::fromInt(0));
     CHECK(source["customTag"].str()=="keep");
     const Json moved = read(doc);
     const auto rev=doc.revision;
@@ -135,7 +135,7 @@ void testGroupOperations() {
     CHECK(read(doc)["gravityFields"].size()==2);
     CHECK(findField(read(doc),wind+"-copy",collection,index,&source));
     CHECK(source["customTag"].str()=="keep");
-    CHECK(source["center"][0].fx()==Fixed::fromInt(5));
+    CHECK(source["center"][0].fx()==Real::fromInt(5));
     doc.undo();
     CHECK(read(doc)==moved);
     doc.redo();
@@ -201,22 +201,22 @@ void testGroupRotationAndScale() {
     CHECK(doc.revision>rev);
     std::string key;std::size_t index=0;Json field;
     CHECK(findField(read(doc),wind,key,index,&field));
-    CHECK(field["center"][0].fx()==Fixed{});
-    CHECK(field["radiusMeters"].fx()==Fixed::fromInt(200));
+    CHECK(field["center"][0].fx()==Real{});
+    CHECK(field["radiusMeters"].fx()==Real::fromInt(200));
     CHECK(findField(read(doc),storm,key,index,&field));
-    CHECK(field["center"][0].fx()==Fixed{});
-    CHECK(field["center"][2].fx()==Fixed::fromInt(20));
-    CHECK(field["eyeRadiusMeters"].fx()==Fixed::fromInt(40));
-    CHECK(field["outerRadiusMeters"].fx()==Fixed::fromInt(400));
-    CHECK(field["heightMeters"].fx()==Fixed::fromInt(800));
+    CHECK(field["center"][0].fx()==Real{});
+    CHECK(field["center"][2].fx()==Real::fromInt(20));
+    CHECK(field["eyeRadiusMeters"].fx()==Real::fromInt(40));
+    CHECK(field["outerRadiusMeters"].fx()==Real::fromInt(400));
+    CHECK(field["heightMeters"].fx()==Real::fromInt(800));
     CHECK(findField(read(doc),gravity,key,index,&field));
-    CHECK(field["center"][2].fx()==Fixed::fromInt(-20));
-    CHECK(field["radiusMeters"].fx()==Fixed::fromInt(240));
+    CHECK(field["center"][2].fx()==Real::fromInt(-20));
+    CHECK(field["radiusMeters"].fx()==Real::fromInt(240));
     doc.undo();
     CHECK(read(doc)==before); // rotation + scale = one Undo
     doc.redo();
     CHECK(findField(read(doc),storm,key,index,&field));
-    CHECK(field["center"][2].fx()==Fixed::fromInt(20));
+    CHECK(field["center"][2].fx()==Real::fromInt(20));
     const Json after=read(doc);
     const auto stableRev=doc.revision;
     CHECK(!transformFields(doc,{wind,"missing"},0,0,0,20,1.0,&error));
@@ -293,14 +293,14 @@ void testTransformFromFrozenBaseline() {
     CHECK(transformFields(doc,{wind,storm},0,0,0,90,2.0,&error,&original,false));
     std::string collection;std::size_t index=0;Json field;
     CHECK(findField(read(doc),storm,collection,index,&field));
-    CHECK(field["center"][0].fx()==Fixed{});
-    CHECK(field["center"][2].fx()==Fixed::fromInt(20));
-    CHECK(field["outerRadiusMeters"].fx()==Fixed::fromInt(400));
+    CHECK(field["center"][0].fx()==Real{});
+    CHECK(field["center"][2].fx()==Real::fromInt(20));
+    CHECK(field["outerRadiusMeters"].fx()==Real::fromInt(400));
     doc.undo();
     CHECK(read(doc)==original); // complete multi-frame drag: one undo
     doc.redo();
     CHECK(findField(read(doc),storm,collection,index,&field));
-    CHECK(field["outerRadiusMeters"].fx()==Fixed::fromInt(400));
+    CHECK(field["outerRadiusMeters"].fx()==Real::fromInt(400));
     const auto lastRevision=doc.revision;
     CHECK(!transformFields(doc,{wind,storm},0,0,0,0,0.0001,&error,&original,true));
     CHECK(doc.revision==lastRevision);
@@ -324,11 +324,11 @@ void testFpsAndDuplicateIds() {
     CHECK(read(fps)["storms"].size()==1);
     const Json fpsBeforeResize=read(fps);
     CHECK(resizeField(fps,id,350.5,true,&error));
-    CHECK(read(fps)["storms"][0]["outerRadiusMeters"].fx()==Fixed::fromRatio(701,2));
+    CHECK(read(fps)["storms"][0]["outerRadiusMeters"].fx()==Real::fromRatio(701,2));
     fps.undo();
     CHECK(read(fps)==fpsBeforeResize);
     fps.redo();
-    CHECK(read(fps)["storms"][0]["outerRadiusMeters"].fx()==Fixed::fromRatio(701,2));
+    CHECK(read(fps)["storms"][0]["outerRadiusMeters"].fx()==Real::fromRatio(701,2));
 
     Json invalid=read(fps);
     auto storms=invalid["storms"];

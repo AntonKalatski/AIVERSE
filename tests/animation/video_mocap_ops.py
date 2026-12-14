@@ -6,7 +6,8 @@ solved onto an authoring humanoid; the clip lands in the model through modeling_
 Stage C9 adds the Studio-side operations: mocap_frame (video picture for the overlay, display rotation), picture
 estimation errors, inline documents (webcam recordings) and contact flags for the timeline.
 
-Usage: video_mocap_ops.py <aiverse_modeling-binary> <engine-root> [aiverse_video_core_test (writes a test clip)]"""
+Usage: video_mocap_ops.py <aiverse_modeling-binary> <engine-root> [aiverse_video_core_test (writes a test clip)]
+       [aiverse_video_mocap_estimate_tests (writes a test SimCC model for mocap_record_camera)]"""
 import base64
 import json
 import math
@@ -20,6 +21,7 @@ from pathlib import Path
 
 cli, root = sys.argv[1:3]
 writer = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
+model_writer = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else None
 FPS = 30.0
 FRAMES = 90
 
@@ -232,6 +234,26 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (small['width'], small['height']) == (21, 32), small
         assert 'error' in call('mocap_frame', video='../clip.mov')
         assert 'error' in call('mocap_frame', video='capture/walk.json')
+
+        # Live camera: the clip replayed as a REEL file camera, the test SimCC graph as the estimator.
+        assert 'error' in call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=0)
+        assert 'error' in call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=1)   # no model
+        if model_writer:
+            (project / 'models').mkdir(exist_ok=True)
+            subprocess.run([model_writer, '--write-model', str(project / 'models' / 'simcc17.onnx')], check=True)
+            opts = {'model': 'models/simcc17.onnx', 'preset': 'rtmpose-coco17', 'simcc_ratio': '1', 'mean': '0,0,0', 'std': '255,255,255'}
+            assert 'error' in call('mocap_record_camera', name='cam', device='file:../clip.mov', seconds=0.3, options=opts)
+            cam = call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=0.3, options=opts)
+            assert 'error' not in cam, cam
+            c = cam['capture']
+            assert cam['pictures'] >= 3 and c['frames'] == cam['pictures'] and c['space'] == 'image', cam
+            # A camera delivers stored pictures (the clip's display rotation is not applied); `rotation` turns them.
+            assert c['image'] == [96, 64] and c['meta']['origin'] == 'camera' and c['meta']['device'] == 'file:video/clip.mov', c
+            turned = call('mocap_record_camera', name='cam90', device='file:video/clip.mov', seconds=0.2, rotation=90, options=opts)
+            assert turned['capture']['image'] == [64, 96], turned
+            assert 'error' in call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=0.3, options=opts)  # exists
+            assert call('mocap_get', name='cam')['frames'] == c['frames']
+            print(f"mocap ops: camera recorded {cam['pictures']} pictures ({cam['people']} with a person) of {cam['cameraFrames']} camera frames")
 
 print(f"mocap ops: {FRAMES} frames; clean jitter {clean['jitterBefore']:.4f} -> {clean['jitterAfter']:.4f}, filled {clean['filled']}; "
       f"feet slide {feet['slideBefore']:.4f} -> {feet['slideAfter']:.4f} m/s, {feet['contactSegments']} contacts; "

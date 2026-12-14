@@ -16,7 +16,7 @@ inline Json sampleStudioPlanetTerrain(const game::Surface& surface,uint32_t tick
     const int bi=surface.findBody(bodyId);
     if(!surface.tab||bi<0||tick==UINT32_MAX)return out;
     const auto& body=surface.bodies[size_t(bi)];const int n=body.faceSize;
-    if(n<1||n>512||body.radius<=Fixed{}||body.radius>2048_fx||
+    if(n<1||n>512||body.radius<=Real{}||body.radius>2048_fx||
        body.cornerBase+size_t(6)*(n+1)*(n+1)>surface.corners.size())return out;
     // Worst case 7 JSON bytes per signed int16 corner, plus metadata.
     int step=std::max(1,(n+63)/64);
@@ -42,7 +42,7 @@ inline Json sampleStudioPlanetTerrain(const game::Surface& surface,uint32_t tick
             for(const auto& patch:(*previousGrid)["patches"].items())previous.emplace(int(patch.getInt("face",-1)),int(patch.getInt("x",-1)),int(patch.getInt("y",-1)));
         for(int f=0;f<6;++f)for(int y=0;y<side-1;++y)for(int x=0;x<side-1;++x){
             const int x0=x*step,y0=y*step,x1=std::min(n,x0+step),y1=std::min(n,y0+step);
-            const auto dir=StudioPlanetPreview::f3(cube.dirFromFace(f,Fixed::fromRatio(x0+x1,2),Fixed::fromRatio(y0+y1,2)));
+            const auto dir=StudioPlanetPreview::f3(cube.dirFromFace(f,Real::fromRatio(x0+x1,2),Real::fromRatio(y0+y1,2)));
             const auto p=dir*float(body.radius.toDouble());
             const auto [group,distance,target]=camera->rank(p,float(body.radius.toDouble()),clip);
             const bool resident=previous.count({f,x,y})!=0;
@@ -84,11 +84,11 @@ inline std::optional<render::MeshBuilder> buildStudioLivePlanetTerrain(const Jso
        !std::isfinite(radius)||std::abs(radius-authored.radius)>.0001||
        !grid["corners"].isArray()||grid["corners"].size()!=size_t(6)*side*side)return {};
     const auto& values=grid["corners"].items();
-    for(const auto& v:values)if(!v.isNumber()||v.integer()<-32768||v.integer()>32767||v.fx()!=Fixed::fromInt(v.integer())||radius+double(v.integer())/16.<=.01)return {};
+    for(const auto& v:values)if(!v.isNumber()||v.integer()<-32768||v.integer()>32767||v.fx()!=Real::fromInt(v.integer())||radius+double(v.integer())/16.<=.01)return {};
     spatial::CubeSphere cube(n);render::MeshBuilder mesh;
     const auto point=[&](int f,int x,int y){
         const float height=float(values[(size_t(f)*side+y)*side+x].integer())/16.f;
-        const auto dir=StudioPlanetPreview::f3(cube.dirFromFace(f,Fixed::fromInt(std::min<int64_t>(n,x*step)),Fixed::fromInt(std::min<int64_t>(n,y*step))));
+        const auto dir=StudioPlanetPreview::f3(cube.dirFromFace(f,Real::fromInt(std::min<int64_t>(n,x*step)),Real::fromInt(std::min<int64_t>(n,y*step))));
         return dir*(float(radius)+height);
     };
     using PatchKey=std::tuple<int,int,int>;
@@ -101,7 +101,7 @@ inline std::optional<render::MeshBuilder> buildStudioLivePlanetTerrain(const Jso
             const int w=int(std::min<int64_t>(step,n-x*step)),h=int(std::min<int64_t>(step,n-y*step));
             const auto& fine=patch["corners"];
             if(!fine.isArray()||fine.size()!=size_t(w+1)*(h+1))return {};
-            for(const auto& v:fine.items())if(!v.isNumber()||v.integer()<-32768||v.integer()>32767||v.fx()!=Fixed::fromInt(v.integer())||radius+double(v.integer())/16.<=.01)return {};
+            for(const auto& v:fine.items())if(!v.isNumber()||v.integer()<-32768||v.integer()>32767||v.fx()!=Real::fromInt(v.integer())||radius+double(v.integer())/16.<=.01)return {};
             // Every patch corner must agree with the shared coarse grid.
             const auto& a=fine.items();
             const auto coarse=[&](int xx,int yy){return values[(size_t(f)*side+yy)*side+xx].integer();};
@@ -140,7 +140,7 @@ inline std::optional<render::MeshBuilder> buildStudioLivePlanetTerrain(const Jso
             if(j==h&&!refined(x,y+1))return lerp(point(f,x,y+1),point(f,x+1,y+1),float(i)/w);
             if(i==0&&!refined(x-1,y))return lerp(point(f,x,y),point(f,x,y+1),float(j)/h);
             if(i==w&&!refined(x+1,y))return lerp(point(f,x+1,y),point(f,x+1,y+1),float(j)/h);
-            const auto dir=StudioPlanetPreview::f3(cube.dirFromFace(f,Fixed::fromInt(x0+i),Fixed::fromInt(y0+j)));
+            const auto dir=StudioPlanetPreview::f3(cube.dirFromFace(f,Real::fromInt(x0+i),Real::fromInt(y0+j)));
             return dir*(float(radius)+float(fine[size_t(j)*(w+1)+i].integer())/16.f);
         };
         for(int j=0;j<h;++j)for(int i=0;i<w;++i)

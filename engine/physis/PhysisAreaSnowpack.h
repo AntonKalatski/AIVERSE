@@ -12,7 +12,7 @@ constexpr uint64_t snowMaxAreaCm2=100000000000ull;
 constexpr uint64_t snowMaxTotalAreaCm2=1000000000000ull;
 constexpr std::size_t snowMaxAreaColumns=4096;
 constexpr uint64_t snowWaterCapacity(uint64_t area) noexcept {
-    return area*uint64_t(snowpackMaxSWE.raw);
+    return area*uint64_t(q16(snowpackMaxSWE));
 }
 
 // Exact portable floor(a*b/d), with 0<=b<=d and d>0. The fallback keeps
@@ -44,13 +44,13 @@ struct AreaSnowColumn {
     uint64_t accepted=0,rejected=0,melted=0;
     bool operator==(const AreaSnowColumn&) const = default;
 };
-inline Fixed areaSnowDensity(const AreaSnowColumn& c) noexcept {
-    return Fixed::fromRaw(int64_t(snowVolumeProportion(Fixed::kOne,c.water,c.bulk)));
+inline Real areaSnowDensity(const AreaSnowColumn& c) noexcept {
+    return fromQ16(int64_t(snowVolumeProportion(kQ16One,c.water,c.bulk)));
 }
-inline Fixed areaSnowDepth(uint64_t units,uint64_t area) noexcept {
+inline Real areaSnowDepth(uint64_t units,uint64_t area) noexcept {
     // Round up at the read-only Q16 column boundary; sub-quantum volumes
     // are still retained exactly in the authoritative volume ledger.
-    return area?Fixed::fromRaw(int64_t(units/area+(units%area!=0))):Fixed{};
+    return area?fromQ16(int64_t(units/area+(units%area!=0))):Real{};
 }
 inline bool validAreaSnowColumn(const AreaSnowColumn& a,const SnowpackConfig& c) noexcept {
     if(!validSnowpackConfig(c)||!a.areaCm2||a.areaCm2>snowMaxAreaCm2)return false;
@@ -66,8 +66,8 @@ inline bool makeAreaSnowColumn(uint64_t area,SnowColumn initial,
                                const SnowpackConfig& c,AreaSnowColumn& out) noexcept {
     if(!validSnowpackConfig(c)||!area||area>snowMaxAreaCm2||!validSnowColumn(initial,c))return false;
     AreaSnowColumn next;
-    next.areaCm2=area;next.water=area*uint64_t(initial.swe.raw);
-    next.bulk=area*uint64_t(initial.depth.raw);
+    next.areaCm2=area;next.water=area*uint64_t(q16(initial.swe));
+    next.bulk=area*uint64_t(q16(initial.depth));
     const auto maxBulk=snowBulkAtDensity(next.water,c.freshDensityPermille);
     if(next.bulk>maxBulk)next.bulk=maxBulk;
     const auto minBulk=snowBulkAtDensity(next.water,c.packedDensityPermille);
@@ -80,9 +80,9 @@ inline void normalizeAreaSnowBulk(AreaSnowColumn& a,const SnowpackConfig& c) noe
     if(a.bulk<lo)a.bulk=lo;
     if(a.bulk>hi)a.bulk=hi;
 }
-inline uint64_t areaSnowRate(uint64_t area,uint32_t mmPerHour,Fixed factor,
+inline uint64_t areaSnowRate(uint64_t area,uint32_t mmPerHour,Real factor,
                               int64_t& carry,const SnowpackConfig& c) noexcept {
-    return area*uint64_t(snowRate(mmPerHour,factor,carry,c).raw);
+    return area*uint64_t(q16(snowRate(mmPerHour,factor,carry,c)));
 }
 
 // Same rate/temperature/density policies as the planar model, but apply
@@ -90,14 +90,14 @@ inline uint64_t areaSnowRate(uint64_t area,uint32_t mmPerHour,Fixed factor,
 // quantum of incoming snow can melt; there is no discarded division remainder.
 inline uint64_t advanceAreaSnowColumn(AreaSnowColumn& a,SnowpackInput input,
                                       const SnowpackConfig& c) noexcept {
-    const auto one=Fixed::fromInt(1);
+    const auto one=Real::fromInt(1);
     const auto potential=areaSnowRate(a.areaCm2,c.snowfallMmPerHour,
-        fxClamp(input.snowfall,Fixed{},one),a.snowfallCarry,c);
+        fxClamp(input.snowfall,Real{},one),a.snowfallCarry,c);
     const uint64_t room=snowWaterCapacity(a.areaCm2)-a.water;
     a.accepted=potential<room?potential:room;a.rejected=potential-a.accepted;
     a.water+=a.accepted;a.bulk+=snowBulkAtDensity(a.accepted,c.freshDensityPermille);
-    const auto warm=fxClamp(input.aboveFreezing,Fixed{},Fixed::fromInt(80));
-    if(a.water&&warm>Fixed{}){
+    const auto warm=fxClamp(input.aboveFreezing,Real{},Real::fromInt(80));
+    if(a.water&&warm>Real{}){
         const auto demand=areaSnowRate(a.areaCm2,c.meltMmPerHourPerC,warm,a.meltCarry,c);
         a.melted=demand<a.water?demand:a.water;
         a.bulk-=snowVolumeProportion(a.bulk,a.melted,a.water);
@@ -110,16 +110,16 @@ inline uint64_t advanceAreaSnowColumn(AreaSnowColumn& a,SnowpackInput input,
         a.bulk-=demand<available?demand:available;
     }else a.compactCarry=0;
     normalizeAreaSnowBulk(a,c);
-    if(!a.water||warm>Fixed{}){
+    if(!a.water||warm>Real{}){
         a.driftCarry=0;if(!a.water)a.meltCarry=0;
         return 0;
     }
-    const auto start=Fixed::fromInt(c.windStartMps),full=Fixed::fromInt(c.windFullMps);
-    const auto wind=snowUnitRatio(fxClamp(input.windSpeed,Fixed{},full)-start,full-start);
-    const auto fresh=Fixed::fromRatio(c.freshDensityPermille,1000);
-    const auto packed=Fixed::fromRatio(c.packedDensityPermille,1000);
+    const auto start=Real::fromInt(c.windStartMps),full=Real::fromInt(c.windFullMps);
+    const auto wind=snowUnitRatio(fxClamp(input.windSpeed,Real{},full)-start,full-start);
+    const auto fresh=Real::fromRatio(c.freshDensityPermille,1000);
+    const auto packed=Real::fromRatio(c.packedDensityPermille,1000);
     const auto mobility=snowUnitRatio(packed-areaSnowDensity(a),packed-fresh);
-    if(wind==Fixed{}||mobility==Fixed{}){a.driftCarry=0;return 0;}
+    if(wind==Real{}||mobility==Real{}){a.driftCarry=0;return 0;}
     const auto request=areaSnowRate(a.areaCm2,c.driftMmPerHour,wind*mobility,a.driftCarry,c);
     return request<a.water?request:a.water;
 }

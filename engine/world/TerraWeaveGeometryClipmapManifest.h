@@ -18,7 +18,7 @@ inline std::optional<GeometryClipmapManifest> geometryClipmapFromManifest(const 
     const auto integer = [&](const char* name, uint32_t fallback) -> uint32_t {
         if (!block.has(name)) return fallback;
         const auto& value = block[name];
-        if (!value.isNumber() || value.fx().raw % Fixed::kOne || value.integer() < 1 || value.integer() > UINT32_MAX)
+        if (!value.isNumber() || q16(value.fx()) % kQ16One || value.integer() < 1 || value.integer() > UINT32_MAX)
             throw JsonError(std::string("invalid clipmap integer: ") + name);
         return static_cast<uint32_t>(value.integer());
     };

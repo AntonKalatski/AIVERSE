@@ -22,11 +22,11 @@
 
 namespace aiverse::nav {
 
-struct NavCircle { Vec2 c; Fixed r; };
-struct CircleLink { Vec2 from, to; Fixed cost; bool bidirectional = false, enabled = true; };   // cost 0: straight length
+struct NavCircle { Vec2 c; Real r; };
+struct CircleLink { Vec2 from, to; Real cost; bool bidirectional = false, enabled = true; };   // cost 0: straight length
 struct CircleNavConfig {
-    Fixed agentRadius;
-    Fixed skin = Fixed::fromRatio(1, 64);   // a point or segment closer than R - skin to a centre is inside
+    Real agentRadius;
+    Real skin = Real::fromRatio(1, 64);   // a point or segment closer than R - skin to a centre is inside
 };
 inline constexpr uint32_t kCircleNone = 0xffffffffu;
 inline constexpr int64_t kCircleTwoPiRaw = 411775;   // 2 pi in Q16 (rounded)
@@ -48,44 +48,44 @@ struct CircleTables {
     std::vector<NavCircle> circles;                  // grown by the agent radius
     std::vector<Vec2> points;
     std::vector<Vec2> pos;                           // per node slot
-    std::vector<Fixed> angle;                        // turns in (-0.5, 0.5] around its circle
+    std::vector<Real> angle;                        // turns in (-0.5, 0.5] around its circle
     std::vector<uint32_t> circle;                    // kCircleNone: free point
     std::vector<uint8_t> valid;
     std::vector<uint32_t> segCost;                   // per straight candidate, 0 = blocked
     std::vector<uint32_t> arcNext, arcCost;          // per node: next node counter-clockwise on its circle, arc cost (0 = blocked)
-    std::vector<Fixed> block;                        // per ordered pair (i, j): 2 angles on i where j crosses it
+    std::vector<Real> block;                        // per ordered pair (i, j): 2 angles on i where j crosses it
     std::vector<uint8_t> blockValid;
 };
 inline uint32_t circlePairIndex(uint32_t i, uint32_t j, uint32_t n) { return i * n - i * (i + 1) / 2 + (j - i - 1); }   // i < j
 
 namespace circle_detail {
 inline Vec2 perp(Vec2 u) { return {-u.y, u.x}; }
-inline uint32_t costOf(Fixed len) { return uint32_t(std::max<int64_t>(1, (len.raw + 255) >> 8)); }
-inline bool insideAny(const std::vector<NavCircle>& cs, Vec2 p, Fixed skin) {
+inline uint32_t costOf(Real len) { return uint32_t(std::max<int64_t>(1, (q16(len) + 255) >> 8)); }
+inline bool insideAny(const std::vector<NavCircle>& cs, Vec2 p, Real skin) {
     for (const auto& c : cs) {
-        const Fixed rr = c.r - skin;
-        if (rr.raw > 0 && (p - c.c).lengthSq() < rr * rr) return true;
+        const Real rr = c.r - skin;
+        if (rr > Real{} && (p - c.c).lengthSq() < rr * rr) return true;
     }
     return false;
 }
-inline bool segmentClear(const std::vector<NavCircle>& cs, Vec2 a, Vec2 b, Fixed skin) {
+inline bool segmentClear(const std::vector<NavCircle>& cs, Vec2 a, Vec2 b, Real skin) {
     const Vec2 d = b - a;
-    const Fixed dd = d.lengthSq();
+    const Real dd = d.lengthSq();
     for (const auto& c : cs) {
-        const Fixed rr = c.r - skin;
-        if (rr.raw <= 0) continue;
-        Fixed t{};
-        if (dd.raw > 0) t = fxClamp((c.c - a).dot(d) / dd, Fixed{}, Fixed::fromInt(1));
+        const Real rr = c.r - skin;
+        if (rr <= Real{}) continue;
+        Real t{};
+        if (dd > Real{}) t = fxClamp((c.c - a).dot(d) / dd, Real{}, Real::fromInt(1));
         const Vec2 q = a + d * t;
         if ((c.c - q).lengthSq() < rr * rr) return false;
     }
     return true;
 }
 // Tangent normal (unit, from the centre) with cos = k / d: n = u cos +- perp(u) sin. False when |k| >= d.
-inline bool tangentNormal(Vec2 u, Fixed d, Fixed k, int sign, Vec2& n) {
+inline bool tangentNormal(Vec2 u, Real d, Real k, int sign, Vec2& n) {
     if (fxAbs(k) >= d) return false;
-    const Fixed cs = k / d;
-    const Fixed sn = fxSqrt(Fixed::fromInt(1) - cs * cs);
+    const Real cs = k / d;
+    const Real sn = fxSqrt(Real::fromInt(1) - cs * cs);
     n = sign > 0 ? u * cs + perp(u) * sn : u * cs - perp(u) * sn;
     return true;
 }
@@ -96,10 +96,10 @@ inline void buildCircleTables(CircleTables& T, const CircleNavConfig& cfg) {
     using namespace circle_detail;
     const uint32_t n = T.n, m = T.m;
     const auto& C = T.circles;
-    T.pos.assign(T.nodeCount(), Vec2{}); T.angle.assign(T.nodeCount(), Fixed{}); T.circle.assign(T.nodeCount(), kCircleNone);
+    T.pos.assign(T.nodeCount(), Vec2{}); T.angle.assign(T.nodeCount(), Real{}); T.circle.assign(T.nodeCount(), kCircleNone);
     T.valid.assign(T.nodeCount(), 0); T.segCost.assign(T.segCount(), 0);
     T.arcNext.assign(T.nodeCount(), kCircleNone); T.arcCost.assign(T.nodeCount(), 0);
-    T.block.assign(size_t(n) * n * 2, Fixed{}); T.blockValid.assign(size_t(n) * n, 0);
+    T.block.assign(size_t(n) * n * 2, Real{}); T.blockValid.assign(size_t(n) * n, 0);
     auto setNode = [&](uint32_t s, uint32_t ci, Vec2 nrm) {
         const Vec2 p = C[ci].c + nrm * C[ci].r;
         T.pos[s] = p; T.circle[s] = ci; T.angle[s] = fxAtan2Turns(p.y - C[ci].c.y, p.x - C[ci].c.x);
@@ -109,8 +109,8 @@ inline void buildCircleTables(CircleTables& T, const CircleNavConfig& cfg) {
     for (uint32_t i = 0; i < n; ++i)
         for (uint32_t j = i + 1; j < n; ++j) {
             const Vec2 dv = C[j].c - C[i].c;
-            const Fixed d = dv.length();
-            if (d.raw <= 0) continue;
+            const Real d = dv.length();
+            if (d <= Real{}) continue;
             const Vec2 u = dv / d;
             for (uint32_t k = 0; k < 4; ++k) {
                 const uint32_t c = circlePairIndex(i, j, n) * 4 + k;
@@ -132,11 +132,11 @@ inline void buildCircleTables(CircleTables& T, const CircleNavConfig& cfg) {
     for (uint32_t p = 0; p < m; ++p)
         for (uint32_t i = 0; i < n; ++i) {
             const Vec2 dv = T.points[p] - C[i].c;
-            const Fixed d = dv.length();
+            const Real d = dv.length();
             for (uint32_t k = 0; k < 2; ++k) {
                 const uint32_t t = (p * n + i) * 2 + k;
                 Vec2 nrm;
-                if (d.raw <= 0 || !tangentNormal(dv / d, d, C[i].r, k ? -1 : 1, nrm)) continue;
+                if (d <= Real{} || !tangentNormal(dv / d, d, C[i].r, k ? -1 : 1, nrm)) continue;
                 const uint32_t s = T.pointNodeBase() + t;
                 setNode(s, i, nrm);
                 if (T.valid[s] && T.valid[T.freeBase() + p] && segmentClear(C, T.points[p], T.pos[s], cfg.skin))
@@ -152,11 +152,11 @@ inline void buildCircleTables(CircleTables& T, const CircleNavConfig& cfg) {
         for (uint32_t j = 0; j < n; ++j) {
             if (i == j) continue;
             const Vec2 dv = C[j].c - C[i].c;
-            const Fixed d = dv.length();
-            if (d.raw <= 0 || d >= C[i].r + C[j].r || d <= fxAbs(C[i].r - C[j].r)) continue;
+            const Real d = dv.length();
+            if (d <= Real{} || d >= C[i].r + C[j].r || d <= fxAbs(C[i].r - C[j].r)) continue;
             const Vec2 u = dv / d;
-            const Fixed a = (d * d + C[i].r * C[i].r - C[j].r * C[j].r) / (d + d);
-            const Fixed h = fxSqrt(C[i].r * C[i].r - a * a);
+            const Real a = (d * d + C[i].r * C[i].r - C[j].r * C[j].r) / (d + d);
+            const Real h = fxSqrt(C[i].r * C[i].r - a * a);
             for (int s = 0; s < 2; ++s) {
                 const Vec2 q = (s ? u * a - perp(u) * h : u * a + perp(u) * h);
                 T.block[(size_t(i) * n + j) * 2 + s] = fxAtan2Turns(q.y, q.x);
@@ -166,15 +166,15 @@ inline void buildCircleTables(CircleTables& T, const CircleNavConfig& cfg) {
     // arcs: next valid node counter-clockwise by (angle, slot), wrapping
     std::vector<std::vector<uint32_t>> on(n);
     for (uint32_t s = 0; s < T.nodeCount(); ++s) if (T.valid[s] && T.circle[s] != kCircleNone) on[T.circle[s]].push_back(s);
-    const Fixed one = Fixed::fromInt(1);
+    const Real one = Real::fromInt(1);
     for (uint32_t i = 0; i < n; ++i) {
         auto& v = on[i];
         if (v.size() < 2) continue;
         std::sort(v.begin(), v.end(), [&](uint32_t a, uint32_t b) { return T.angle[a] != T.angle[b] ? T.angle[a] < T.angle[b] : a < b; });
         for (size_t k = 0; k < v.size(); ++k) {
             const uint32_t a = v[k], b = v[(k + 1) % v.size()];
-            const Fixed a0 = T.angle[a];
-            Fixed delta = T.angle[b] - a0;
+            const Real a0 = T.angle[a];
+            Real delta = T.angle[b] - a0;
             if (k + 1 == v.size()) delta = delta + one;
             T.arcNext[a] = b;
             // blocked: another circle crosses strictly inside the arc, or covers its middle
@@ -183,24 +183,24 @@ inline void buildCircleTables(CircleTables& T, const CircleNavConfig& cfg) {
                 if (j == i) continue;
                 if (T.blockValid[size_t(i) * n + j])
                     for (int s = 0; s < 2; ++s) {
-                        Fixed x = T.block[(size_t(i) * n + j) * 2 + s] - a0;
-                        if (x.raw < 0) x = x + one;
-                        if (x.raw > 0 && x < delta) ok = false;
+                        Real x = T.block[(size_t(i) * n + j) * 2 + s] - a0;
+                        if (x < Real{}) x = x + one;
+                        if (x > Real{} && x < delta) ok = false;
                     }
             }
             if (ok) {
                 const Vec2 ra = T.pos[a] - C[i].c, rb = T.pos[b] - C[i].c;
                 Vec2 mid = ra + rb;
-                const Fixed half = Fixed::fromRatio(1, 2);
-                if (delta == half || mid.lengthSq().raw == 0) mid = perp(ra);
+                const Real half = Real::fromRatio(1, 2);
+                if (delta == half || mid.lengthSq() == Real{}) mid = perp(ra);
                 else if (delta > half) mid = Vec2{} - mid;
-                const Fixed ml = mid.length();
-                if (ml.raw > 0) {
+                const Real ml = mid.length();
+                if (ml > Real{}) {
                     const Vec2 mp = C[i].c + mid * (C[i].r / ml);
                     if (insideAny(C, mp, cfg.skin)) ok = false;
                 }
             }
-            T.arcCost[a] = ok ? costOf(C[i].r * delta * Fixed::fromRaw(kCircleTwoPiRaw)) : 0;
+            T.arcCost[a] = ok ? costOf(C[i].r * delta * fromQ16(kCircleTwoPiRaw)) : 0;
         }
     }
 }
@@ -248,7 +248,7 @@ public:
     uint32_t slotOf(uint32_t id) const { return slots_[id]; }
     Vec2 pos(uint32_t id) const { return pos_[id]; }
     // floor of the straight distance in cost units (admissible)
-    uint32_t base(uint32_t a, uint32_t b) const { return uint32_t((pos_[a] - pos_[b]).length().raw >> 8); }
+    uint32_t base(uint32_t a, uint32_t b) const { return uint32_t(q16((pos_[a] - pos_[b]).length()) >> 8); }
     uint32_t edgeCost(uint32_t a, uint32_t b) const {
         uint32_t best = 0;
         for (uint32_t k = first_[a]; k < first_[a + 1]; ++k) if (edges_[k].to == b && (!best || edges_[k].cost < best)) best = edges_[k].cost;
@@ -265,7 +265,7 @@ class CircleNavigation {
 public:
     bool build(std::vector<NavCircle> circles, const CircleNavConfig& cfg, std::vector<CircleLink> links = {}, std::string* err = nullptr) {
         if (circles.size() > kCircleMaxCircles || links.size() * 2 + 2 > kCircleMaxPoints) { if (err) *err = "circles: too many circles or links"; return false; }
-        for (auto& c : circles) { if (c.r.raw < 0) { if (err) *err = "circles: negative radius"; return false; } c.r = c.r + cfg.agentRadius; }
+        for (auto& c : circles) { if (c.r < Real{}) { if (err) *err = "circles: negative radius"; return false; } c.r = c.r + cfg.agentRadius; }
         circles_ = std::move(circles); cfg_ = cfg; links_ = std::move(links);
         return true;
     }
@@ -287,7 +287,7 @@ public:
         for (uint32_t i = 0; i < links_.size(); ++i) {
             const uint32_t a = g.idOfSlot(T.freeBase() + 2 * i), b = g.idOfSlot(T.freeBase() + 2 * i + 1);
             if (a == kCircleNone || b == kCircleNone || a == b) continue;
-            const Fixed c = links_[i].cost.raw > 0 ? links_[i].cost : (links_[i].to - links_[i].from).length();
+            const Real c = links_[i].cost > Real{} ? links_[i].cost : (links_[i].to - links_[i].from).length();
             GridLink l; l.from = a; l.to = b; l.cost = circle_detail::costOf(c); l.bidirectional = links_[i].bidirectional; l.enabled = links_[i].enabled;
             gl.push_back(l);
             linkIndex_.push_back(i);

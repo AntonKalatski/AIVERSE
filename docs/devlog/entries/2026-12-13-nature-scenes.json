@@ -1,0 +1,35 @@
+{
+  "id": "2026-12-13-nature-scenes",
+  "date": "2026-12-13",
+  "system": "build",
+  "title": "Первый набор сцен в каталоге: луг, сосновый лес и каменистое озеро",
+  "summary": "В каталоге вышел набор nature-scenes: три готовые природные карты 96×96 на рельефе TerraWeave с настоящими моделями деревьев и камней, 18 префабов и три окружения (день, вечер, пасмурно). Одной кнопкой сцена добавляется в проект вместе с нужными типами объектов.",
+  "body": [
+    "Альпийский луг (219 объектов, день), сосновый лес с поляной (478 объектов, вечер) и озеро в котловине с валунами по берегу (162 объекта, пасмурно). Сцены собраны операциями движка: terraweave_generate, terrain_scatter, terrain_paint. Деревья и камни — модели из пакетов terraweave-trees и terraweave-rocks с LOD, они ставятся вместе с набором.",
+    "«Добавить в проект» в окне Catalog или scene_add_from_pack копирует карту в maps, добавляет её в game.json и переносит в rules.json только те префабы, которые стоят на карте. Окружение можно применить к любой своей карте, а набор при этом не меняется. Сцены служат декорациями: стартов игроков в них нет."
+  ],
+  "status": "done",
+  "verified": "Mac: чистый проект Wildfire с terrain-pbr, terraweave-rocks и terraweave-trees. pack_assets видит 3 сцены, 18 префабов и 3 окружения. scene_add_from_pack pine-forest добавил карту, запись в game.json и 12 префабов. Окружение dusk применилось к другой карте. map_validate: 0 ошибок. На кадрах клиента настоящие модели. Каталог: check 46 пакетов без ошибок. Linux: тест пакетного инструмента, в том числе отбрасывание названий окружения.",
+  "limits": "Через установку из каталога на Mac проверены только наборы VIVID, сцены проверены из файлов набора. Пока набор не перечитан, map_validate в той же сессии aiversemcp не знает новых типов (в новом процессе ошибок нет). Без игровых объектов карта сразу заканчивает матч, для кадров добавлялись крестьяне.",
+  "branch": "claude/project-thread-xetwr6",
+  "commit": null,
+  "media": [
+    {"src": "docs/devlog/media/2026-12-13-nature-scenes/nature-scenes-preview.jpg", "caption": "Сосновый лес вечером: кадр клиента AIVERSE с моделями TerraWeave.", "captionEn": "Pine forest at dusk: an AIVERSE client frame with TerraWeave models."},
+    {"src": "docs/devlog/media/2026-12-13-nature-scenes/rocky-lake.jpg", "caption": "Каменистое озеро: вода в котловине и валуны по берегу.", "captionEn": "Rocky lake: water in a basin with boulders along the shore."},
+    {"src": "docs/devlog/media/2026-12-13-nature-scenes/alpine-meadow.jpg", "caption": "Альпийский луг днём.", "captionEn": "Alpine meadow by day."},
+    {"src": "docs/devlog/media/2026-12-13-nature-scenes/verify-scene-add-pine-forest.jpg", "caption": "Проверка: сосновый лес, добавленный в проект Wildfire через scene_add_from_pack.", "captionEn": "Check: the pine forest added to a Wildfire project with scene_add_from_pack."}
+  ],
+  "links": [
+    {"title": "Наборы ассетов", "href": "docs/asset-packs.md"},
+    {"title": "Каталог AIVERSE-PACKAGES", "href": "https://github.com/chromealex/AIVERSE-PACKAGES"}
+  ],
+  "author": "build",
+  "titleEn": "The first scene pack in the catalog: meadow, pine forest and rocky lake",
+  "summaryEn": "The catalog now has nature-scenes: three ready 96×96 nature maps on TerraWeave terrain with real tree and rock models, 18 prefabs and three environments (day, dusk, overcast). One button adds a scene to the project together with the object types it needs.",
+  "bodyEn": [
+    "An alpine meadow (219 objects, day), a pine forest with a clearing (478 objects, dusk) and a lake in a basin with boulders along the shore (162 objects, overcast). The scenes were built with engine operations: terraweave_generate, terrain_scatter, terrain_paint. The trees and rocks are LOD models from the terraweave-trees and terraweave-rocks packages, which install with the pack.",
+    "Add to project in the Catalog window, or scene_add_from_pack, copies the map into maps, adds it to game.json and moves into rules.json only the prefabs placed on that map. An environment can be applied to any of your maps, and the pack stays unchanged. The scenes are scenery: they have no player starts."
+  ],
+  "verifiedEn": "Mac: a clean Wildfire project with terrain-pbr, terraweave-rocks and terraweave-trees. pack_assets lists 3 scenes, 18 prefabs and 3 environments. scene_add_from_pack pine-forest added the map, the game.json entry and 12 prefabs. The dusk environment applied to another map. map_validate: 0 errors. Client frames show real models. Catalog: check of 46 packages without errors. Linux: the package tool test, including dropping environment titles.",
+  "limitsEn": "Of the packs, only the VIVID ones were checked through a catalog install on the Mac; the scenes were checked from the pack's files. Until the rules are reread, map_validate in the same aiversemcp session does not know the new types (a new process reports no errors). A map without game objects ends the match at once, so peasants were added for the frames."
+}

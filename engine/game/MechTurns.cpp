@@ -37,11 +37,11 @@ void GameCore::mechTickTurns(Simulation& sim) {
     };
     if (M.turnPlayer == 0) startTurn(nextAlive(sim, 0));
     else if (auto* pi = sim.player(M.turnPlayer); !pi || !pi->alive) startTurn(nextAlive(sim, M.turnPlayer));
-    else if (R.turnTimeLimit.raw > 0 && sim.tick() >= M.turnStart + uint32_t((R.turnTimeLimit * int64_t(sim.tickRate())).floorInt()))
+    else if (R.turnTimeLimit > Real{} && sim.tick() >= M.turnStart + uint32_t((R.turnTimeLimit * int64_t(sim.tickRate())).floorInt()))
         startTurn(nextAlive(sim, M.turnPlayer));
     std::vector<Entity> add, stop;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
-        if (u.hp.raw <= 0) return;
+        if (u.hp <= Real{}) return;
         const UnitType& t = rules_.types[u.type];
         if (t.structure && t.weapons.empty()) return;
         auto* tb = w.tryGet<TurnBudget>(e);
@@ -56,7 +56,7 @@ void GameCore::mechTickTurns(Simulation& sim) {
         }
         tb->move -= dist2D(tr.pos, tb->lastPos);
         tb->lastPos = tr.pos;
-        if (tb->move.raw <= 0) { tb->move = Fixed{}; if (auto* m = w.tryGet<Mobile>(e); m && m->moving) stop.push_back(e); }
+        if (tb->move <= Real{}) { tb->move = Real{}; if (auto* m = w.tryGet<Mobile>(e); m && m->moving) stop.push_back(e); }
     });
     for (Entity e : add) {
         TurnBudget tb;
@@ -90,13 +90,13 @@ bool GameCore::mechTurnFire(Simulation& sim, Entity e) {
     return true;
 }
 
-void GameCore::mechTurnStat(Simulation& sim, Entity e, Stat s, Fixed& mul) const {
+void GameCore::mechTurnStat(Simulation& sim, Entity e, Stat s, Real& mul) const {
     if (s != Stat::Speed) return;
     World& w = sim.world();
     const MechState& M = w.resource<GameState>()->mech;
-    if (w.get<Owner>(e).player != M.turnPlayer) { mul = Fixed{}; return; }
+    if (w.get<Owner>(e).player != M.turnPlayer) { mul = Real{}; return; }
     const auto* tb = w.tryGet<TurnBudget>(e);
-    if (tb && tb->turn == M.turnIndex && tb->move.raw <= 0) mul = Fixed{};
+    if (tb && tb->turn == M.turnIndex && tb->move <= Real{}) mul = Real{};
 }
 
 } // namespace aiverse::game

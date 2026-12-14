@@ -18,7 +18,7 @@ std::vector<NereidBankProbe> probes() {
         p.vertex = {x, 0};
         p.soil = lib::nereid::ShoreSoil::Sand;
         p.water.found = true;
-        p.water.flow = {Fixed::fromRatio(1, 2), Fixed{}, Fixed{}};   // 0.5 m/s: below the 8 cm/tick cut cap even at x3
+        p.water.flow = {Real::fromRatio(1, 2), Real{}, Real{}};   // 0.5 m/s: below the 8 cm/tick cut cap even at x3
         p.wetContactPermille = 1000;
         p.slopePermille = 500;
         out.push_back(p);

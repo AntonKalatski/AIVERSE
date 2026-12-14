@@ -32,11 +32,12 @@
 #include "../../render/TerrainPbrShaders.h"
 #include "../../render/GiDynamicShaders.h"
 #include "../../render/StochasticTileSampling.h"
+#include "../FogStyle.h"
 
 namespace aiverse::game::shaders {
 
 #define AIVERSE_TERRAIN_GLSL_U0 \
-    "layout(std140) uniform U0 { vec4 t_lod; vec4 t_mode; vec4 t_scale; vec4 t_cliff; vec4 t_fog; vec4 t_tint[4]; vec4 t_cliffTint; vec4 t_fogColor; vec4 t_fogGrid; vec4 t_detail; vec4 t_rock; vec4 t_blend; vec4 t_pbr; };\n"
+    "layout(std140) uniform U0 { vec4 t_lod; vec4 t_mode; vec4 t_scale; vec4 t_cliff; vec4 t_fog; vec4 t_tint[4]; vec4 t_cliffTint; vec4 t_fogColor; vec4 t_fogGrid; vec4 t_detail; vec4 t_rock; vec4 t_blend; vec4 t_pbr; vec4 t_fs[7]; };\n"
 
 AIVERSE_WEB_SHADER_SOURCE(kTerrainVS,
     AIVERSE_TERRAIN_GLSL_U0 AIVERSE_GLSL_FRAME
@@ -101,6 +102,7 @@ AIVERSE_WEB_SHADER_SOURCE(kTerrainFS,
     "#endif\n"
     AIVERSE_GLSL_TERRAIN_PBR
     AIVERSE_STOCHASTIC_TILE_GLSL
+    AIVERSE_FOG_STYLE_GLSL
     R"(
 uniform sampler2D tex4;
 uniform sampler2D tex5;
@@ -406,12 +408,18 @@ void main() {
     vec3 outc = rtsEncodeScene(col);
     if (t_mode.w > 0.5) { // fog of war of heightfield maps (the flat fog sheet would cut the relief)
         vec2 uv = v_wpos.xz / t_lod.zw;
-        if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
-            if (t_fogColor.w > 0.5) uv = (floor(v_wpos.xz) + 0.5) / t_lod.zw;   // hard cells (GameFog style)
-            float v = texture(tex15, uv).r;  // 0 unexplored, 0.5 explored, 1 visible (faded + blurred by GameFog)
-            float a = v < 0.5 ? mix(t_fog.y, t_fog.x, v * 2.0) : mix(t_fog.x, 0.0, (v - 0.5) * 2.0);
-            vec3 fc = t_fogColor.rgb;
-            if (t_fogGrid.a > 0.0 && (t_fog.z > 0.5 || a > 0.01)) {
+        {   // past the map edge too: ground out there is never explored (docs/fog-of-war.md "Past the map edge")
+            bool hard = t_fogColor.w > 0.5;                                   // hard cells (GameFog style)
+            if (hard) uv = (floor(v_wpos.xz) + 0.5) / t_lod.zw;
+            float v = hard ? texture(tex15, uv).r : aiverseFogSample(tex15, uv);  // 0 unexplored, 0.5 explored, 1 visible (faded + blurred by GameFog)
+            vec2 oo = max(max(-uv, uv - vec2(1.0)), vec2(0.0)) * t_lod.zw;
+            float outside = max(oo.x, oo.y);
+            v *= hard ? step(outside, 0.0) : 1.0 - smoothstep(0.0, 1.5, outside);
+            outc = aiverseFogGrade(outc, v, t_fs[0], t_fs[1], t_fs[2], t_fs[3], t_fs[4], t_fs[5], t_fs[6]);   // FogStyle.h
+            vec4 fcv = aiverseFogCover(v, v_wpos.xz, gl_FragCoord.xy, true, t_fs[0], t_fs[1], t_fs[2], t_fs[3], t_fs[4], t_fs[5], t_fs[6]);
+            float a = fcv.a;
+            vec3 fc = fcv.rgb;
+            if (t_fogGrid.a > 0.0 && outside <= 0.0 && (t_fog.z > 0.5 || a > 0.01)) {
                 vec2 fw = fract(v_wpos.xz);
                 float g = t_fogGrid.a * (1.0 - smoothstep(0.015, 0.05, min(min(fw.x, 1.0 - fw.x), min(fw.y, 1.0 - fw.y))));
                 fc = mix(fc, t_fogGrid.rgb, g / max(a + g, 0.001)); a = max(a, g);
@@ -429,9 +437,10 @@ inline constexpr const char* kTerrainMSL = "";
 #else
 inline const char* kTerrainMSL =
     "#include <metal_stdlib>\nusing namespace metal;\n"
-    "struct TU0 { float4 lod; float4 mode; float4 scale; float4 cliff; float4 fog; float4 tint[4]; float4 cliffTint; float4 fogColor; float4 fogGrid; float4 detail; float4 rock; float4 blend; float4 pbr; };\n"
+    "struct TU0 { float4 lod; float4 mode; float4 scale; float4 cliff; float4 fog; float4 tint[4]; float4 cliffTint; float4 fogColor; float4 fogGrid; float4 detail; float4 rock; float4 blend; float4 pbr; float4 fs[7]; };\n"
     AIVERSE_MSL_FRAME AIVERSE_MSL_SHADOW AIVERSE_MSL_LIGHTS AIVERSE_MSL_TRACE AIVERSE_MSL_BAKED_TERRAIN AIVERSE_MSL_TERRAIN_PBR AIVERSE_MSL_DYNAMIC_GI
     AIVERSE_STOCHASTIC_TILE_MSL
+    AIVERSE_FOG_STYLE_MSL
     R"(
 
 #if TERRAIN_TIER >= 1
@@ -593,7 +602,10 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
     albedoS = mix(albedoS, u.rock.rgb * (0.85 + 0.3 * dn.a), rockW);
     albedoS *= (1.0 + macroV) * cavity;
 #endif
-)" R"(#if TERRAIN_TIER >= 1
+)" R"(
+// MSVC skips this text when Metal source is dropped (AIVERSE_MSL_SOURCE_KEPT 0) and only sees directives
+// at the start of a line: keep every #if / #endif of the shader on its own line so they stay balanced.
+#if TERRAIN_TIER >= 1
     if (u.mode.y > 0.5) {
 #if TERRAIN_DETAIL
         float4 w = tex17.sample(s16, in.wpos.xz * u.detail.xy + u.detail.zw, bias(outB));
@@ -730,12 +742,18 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
     float3 outc = rtsEncodeScene(col);
     if (u.mode.w > 0.5) {
         float2 uv = in.wpos.xz / u.lod.zw;
-        if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
-            if (u.fogColor.w > 0.5) uv = (floor(in.wpos.xz) + 0.5) / u.lod.zw;
-            float v = tex15.sample(s15, uv).r;
-            float a = v < 0.5 ? mix(u.fog.y, u.fog.x, v * 2.0) : mix(u.fog.x, 0.0, (v - 0.5) * 2.0);
-            float3 fc = u.fogColor.rgb;
-            if (u.fogGrid.a > 0.0 && (u.fog.z > 0.5 || a > 0.01)) {
+        {
+            bool hard = u.fogColor.w > 0.5;
+            if (hard) uv = (floor(in.wpos.xz) + 0.5) / u.lod.zw;
+            float v = hard ? tex15.sample(s15, uv).r : aiverseFogSample(tex15, s15, uv);
+            float2 oo = max(max(-uv, uv - float2(1.0)), float2(0.0)) * u.lod.zw;
+            float outside = max(oo.x, oo.y);
+            v *= hard ? step(outside, 0.0) : 1.0 - smoothstep(0.0, 1.5, outside);
+            outc = aiverseFogGrade(outc, v, u.fs[0], u.fs[1], u.fs[2], u.fs[3], u.fs[4], u.fs[5], u.fs[6]);   // FogStyle.h
+            float4 fcv = aiverseFogCover(v, in.wpos.xz, in.pos.xy, true, u.fs[0], u.fs[1], u.fs[2], u.fs[3], u.fs[4], u.fs[5], u.fs[6]);
+            float a = fcv.a;
+            float3 fc = fcv.rgb;
+            if (u.fogGrid.a > 0.0 && outside <= 0.0 && (u.fog.z > 0.5 || a > 0.01)) {
                 float2 fw = fract(in.wpos.xz);
                 float g = u.fogGrid.a * (1.0 - smoothstep(0.015, 0.05, min(min(fw.x, 1.0 - fw.x), min(fw.y, 1.0 - fw.y))));
                 fc = mix(fc, u.fogGrid.rgb, g / max(a + g, 0.001)); a = max(a, g);

@@ -79,6 +79,10 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   if (method === 'studio.gameEntities') return {active:false,epoch:'0',tick:0,rows:[],total:0};
   if (method === 'studio.gameSelectEntity' || method === 'studio.gameInspect') throw Error('Runtime inspection requires native gameplay');
   if (method === 'studio.gameDevices') return [];
+  if (method === 'studio.uiAutomation') { // browser demo: keep the last report for page scripts and tests
+    (window as unknown as {__aiverseUiAutomation?:unknown}).__aiverseUiAutomation = params;
+    return {ok:true} as StudioResult['studio.uiAutomation'];
+  }
   if (method === 'studio.markupHistory') throw Error('MARKUP history requires native Studio');
   if (method === 'studio.gameMarkup' || method === 'studio.sceneMarkup') throw Error('MARKUP requires a native viewport');
   if (method === 'studio.gameState') return {device:{id:'none',landscape:true,safeArea:true,width:0,height:0,touch:false},paused:false,canControl:false,canStep:false,active:false,loading:false,progress:0,inMatch:false,tick:0,error:''};
@@ -208,7 +212,7 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   if (method === 'studio.hubOpen' || method === 'studio.hubCreate') throw new Error('Open the native Studio');
   if (method === 'studio.ops') return { panel: String((params as { panel?: string })?.panel ?? ''), ops: [] } as StudioResult['studio.ops'];
   if (method === 'studio.op' && String((params as { op?: string })?.op ?? '').startsWith('cloud_build_')) return mockCloudBuildOp(params as StudioParams['studio.op']) as StudioResult['studio.op'];
-  if (method === 'studio.op' && String((params as { op?: string })?.op ?? '').startsWith('package_')) return mockPackageOp(params as StudioParams['studio.op']) as StudioResult['studio.op'];
+  if (method === 'studio.op' && String((params as { op?: string })?.op ?? '').match(/^(package_|pack_)/)) return mockPackageOp(params as StudioParams['studio.op']) as StudioResult['studio.op'];
   if (method === 'studio.op' || method === 'studio.inputConflicts' || method === 'studio.inputGet' || method === 'studio.inputSet' || method === 'studio.assetAudit' ||
     method === 'studio.agentInfo' || method === 'studio.agentHistoryStep' || method === 'studio.agentUndoAll' || method === 'studio.agentBatchPreview' || method === 'studio.agentBatchApply' || method === 'studio.sceneBrush' || method === 'studio.splineEdit' || method === 'studio.stats' || method === 'studio.gpuStats' || method === 'studio.keepPlayChanges' || method === 'studio.extensions' || method === 'studio.extensionAction' || method === 'studio.extensionCreate' || method === 'studio.attachmentsGet' || method === 'studio.attachmentsSet' || method === 'studio.agentStart' || method === 'studio.agentStop' || method === 'studio.agentReset')
     throw new Error('Open the native Studio');
@@ -287,6 +291,11 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   return result;
 }
 
+// The published VIVID actors pack (AIVERSE-PACKAGES characters/vivid-actors), installed in the demo project.
+const VIVID_ACTORS = {"id": "vivid-actors", "kind": "content", "category": "characters", "title": "VIVID actors", "title-ru": "Актёры VIVID", "latest": "1.0.0", "size": 170408498, "cached": false, "summary": "14 people (7 women, 7 men) as animated full-body actors (MakeHuman CC0 skeleton, expressions, teeth, casual suit and shoes), six hairstyles each, with a ready look per person.", "summary-ru": "14 человек (7 женщин, 7 мужчин): анимируемые актёры в полный рост (скелет, выражения, зубы, костюм и обувь MakeHuman CC0), по шесть причёсок, у каждого готовый облик.", "license": "CC0-1.0", "minEngine": "4.1.0", "install": {"mount": "content/packs/vivid-actors"}, "versions": {"1.0.0": {"size": 170408498}}, "previews": ["https://raw.githubusercontent.com/chromealex/AIVERSE-PACKAGES/main/characters/vivid-actors/preview.jpg", "https://raw.githubusercontent.com/chromealex/AIVERSE-PACKAGES/main/characters/vivid-actors/preview-2.jpg"], "counts": {"looks": 14, "models": 86}, "author": {"github": "chromealex", "name": "AIVERSE", "verified": true}, "provides": {"looks": [{"id": "ama", "title": "Ama", "title-ru": "Ама"}, {"id": "zuri", "title": "Zuri", "title-ru": "Зури"}, {"id": "iris", "title": "Iris", "title-ru": "Ирис"}, {"id": "leila", "title": "Leila", "title-ru": "Лейла"}, {"id": "mira", "title": "Mira", "title-ru": "Мира"}, {"id": "yuna", "title": "Yuna", "title-ru": "Юна"}, {"id": "sol", "title": "Sol", "title-ru": "Соль"}, {"id": "kofi", "title": "Kofi", "title-ru": "Кофи"}, {"id": "dawit", "title": "Dawit", "title-ru": "Давит"}, {"id": "luca", "title": "Luca", "title-ru": "Лука"}, {"id": "omar", "title": "Omar", "title-ru": "Омар"}, {"id": "arjun", "title": "Arjun", "title-ru": "Арджун"}, {"id": "ren", "title": "Ren", "title-ru": "Рэн"}, {"id": "mateo", "title": "Mateo", "title-ru": "Матео"}]}};
+const mockPackItems = () => VIVID_ACTORS.provides.looks.map(l => ({ ...l, pack: 'vivid-actors', packVersion: '1.0.0', type: 'looks',
+  path: `content/packs/vivid-actors/looks/${l.id}.json`, present: true }));
+
 /** Browser demo of the Catalog panel: two catalog packages, one installed (the native Studio runs aiverse_pkg.py). */
 function mockPackageOp({ op, params }: StudioParams['studio.op']): StudioResult['studio.op'] {
   const packs = [
@@ -296,11 +305,15 @@ function mockPackageOp({ op, params }: StudioParams['studio.op']): StudioResult[
     { id: 'terrain-pbr', kind: 'content', category: 'materials', title: 'Terrain PBR materials', latest: '1.0.0', size: 82512081, cached: true,
       summary: '14 seamless 1024² terrain PBR materials.', license: 'MIT', minEngine: '2.2.0',
       install: { mount: 'materials/terrain' }, versions: { '1.0.0': { size: 82512081 } } },
+    VIVID_ACTORS,
   ];
   let result: unknown;
   if (op === 'package_search') result = packs.filter(p => !params.category || p.category === params.category);
   else if (op === 'package_info') result = packs.find(p => p.id === params.id);
-  else if (op === 'package_status') result = { packages: [{ id: 'terrain-pbr', wanted: '^1.0.0', locked: '1.0.0', files: 130, missing: 0, changed: 0 }], mismatch: 0 };
+  else if (op === 'package_status') result = { packages: [{ id: 'terrain-pbr', wanted: '^1.0.0', locked: '1.0.0', files: 130, missing: 0, changed: 0 },
+    { id: 'vivid-actors', wanted: '^1.0.0', locked: '1.0.0', files: 395, missing: 0, changed: 0 }], mismatch: 0 };
+  else if (op === 'pack_assets') result = { packs: [{ id: 'vivid-actors', version: '1.0.0', mount: 'content/packs/vivid-actors', category: 'characters' }],
+    items: mockPackItems().filter(i => !params.pack || i.pack === params.pack) };
   else throw new Error('Open the native Studio to install packages');
   return { op, result, changed: false };
 }

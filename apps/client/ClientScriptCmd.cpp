@@ -60,8 +60,8 @@ void GameClient::buildScriptCommands(UiState& s) {
             std::snprintf(b, sizeof b, "%s%lld %s", a.cost.empty() ? "" : "  ", (long long)v.toInt(), rules_.resources[r].name.c_str());
             a.cost += b;
         }
-        const Fixed cd = se->commandCooldown(*sim_, human_, int(i));
-        a.enabled = cd.raw <= 0;
+        const Real cd = se->commandCooldown(*sim_, human_, int(i));
+        a.enabled = cd <= Real{};
         if (!a.enabled) { char b[32]; std::snprintf(b, sizeof b, "%.0f s", cd.toDouble() + 0.5); a.tip = b; }
         a.active = mode_ == Mode::ScriptCmd && scriptCmd_ == int(i);
         a.id = addAction([this, i] { startScriptCommand(int(i)); }, a.enabled);
@@ -92,7 +92,7 @@ void GameClient::issueScriptCommand(int index, Entity target, Vec3 point, bool h
         switch (a.kind) {
         case game::ScriptArgDef::Point:
             if (picked && !havePoint) return;
-            c.args.push_back(point.x.raw); c.args.push_back(point.z.raw);
+            c.args.push_back(q16(point.x)); c.args.push_back(q16(point.z));
             break;
         case game::ScriptArgDef::Unit: case game::ScriptArgDef::Entity:
             if (picked && !target.valid()) return;   // a unit argument needs a unit under the cursor
@@ -117,7 +117,7 @@ bool GameClient::scriptCommandClick(const Event& e) {
     float3 g;
     Vec3 p{};
     const bool have = groundAt(e.x, e.y, g);
-    if (have) p = planet() ? simPoint(g) : Vec3{Fixed::fromRatio(int64_t(g.x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(g.z * 256), 256)};
+    if (have) p = planet() ? simPoint(g) : Vec3{Real::fromRatio(int64_t(g.x * 256), 256), Real{}, Real::fromRatio(int64_t(g.z * 256), 256)};
     issueScriptCommand(scriptCmd_, pick(e.x, e.y), p, have);
     if (!(e.mods & platform::kModShift)) mode_ = Mode::Normal;
     return true;
@@ -160,8 +160,8 @@ bool GameClient::mapClickTap(float x, float y) {
     if (i < 0 || spectator_ || mode_ != Mode::Normal) return false;
     float3 g;
     if (!groundAt(x, y, g)) return true;
-    const Vec3 p = planet() ? simPoint(g) : Vec3{Fixed::fromRatio(int64_t(g.x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(g.z * 256), 256)};
-    if (mod().scripts()->commandCooldown(*sim_, human_, i).raw <= 0) issueScriptCommand(i, kNullEntity, p, true);
+    const Vec3 p = planet() ? simPoint(g) : Vec3{Real::fromRatio(int64_t(g.x * 256), 256), Real{}, Real::fromRatio(int64_t(g.z * 256), 256)};
+    if (mod().scripts()->commandCooldown(*sim_, human_, i) <= Real{}) issueScriptCommand(i, kNullEntity, p, true);
     return true;
 }
 
@@ -172,7 +172,7 @@ bool GameClient::scriptCommandKey(Key k) {
         const auto& d = (*cs)[i];
         if (d.cardSlot.getStr("page") != cardPage_) continue;
         if (k == Key::Unknown || ClientGamepad::keyFromName(d.hotkey) != k || !scriptCommandFits(d)) continue;
-        if (mod().scripts()->commandCooldown(*sim_, human_, int(i)).raw > 0) return true;
+        if (mod().scripts()->commandCooldown(*sim_, human_, int(i)) > Real{}) return true;
         startScriptCommand(int(i));
         return true;
     }

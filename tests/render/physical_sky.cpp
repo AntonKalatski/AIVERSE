@@ -12,6 +12,7 @@ struct DeviceProbe final:Device {
     DeviceInfo deviceInfo;std::string error="injected failure",vs,fs,msl;
     float weatherX=0,weatherZ=0;
     mat4 skyInverse;float3 skyOrigin;
+    float globe[4]={},aero[4]={},albedo[4]={};
     int draws=0,shaders=0,destroyed=0;bool fail=false,open=false;
     TextureHandle attachment,depthAttachment;
     bool targets=false,failTextures=false;
@@ -40,12 +41,13 @@ struct DeviceProbe final:Device {
     void setIndexBuffer(BufferHandle,size_t)override{}
     void setTexture(int,TextureHandle t)override{CHECK(t.valid()&&t!=attachment&&t!=depthAttachment);}
     void setUniforms(int,const void* ptr,size_t bytes)override{
-        CHECK(bytes==400);
+        CHECK(bytes==448);
         const auto* f=static_cast<const float*>(ptr);
         for(size_t i=0;i<bytes/4;++i)CHECK(std::isfinite(f[i]));
         weatherX=f[56];weatherZ=f[57];
         std::copy_n(f,16,skyInverse.m);
         skyOrigin={f[71],f[75],f[79]};
+        std::copy_n(f+100,4,globe);std::copy_n(f+104,4,aero);std::copy_n(f+108,4,albedo);
     }
     void draw(uint32_t count,uint32_t)override{CHECK(count==3&&open);++draws;}
     void drawIndexed(uint32_t,uint32_t,int32_t,uint32_t)override{}
@@ -98,6 +100,44 @@ int main(int argc,char** argv){
         const float3 fixedStar=physicalSkyRotate(normalize(float3{-.6f,.3f,.2f}),rising.pole,-.5f); // star moved west with the sky
         CHECK(near(dot(fixedStar,later.axisX),dot(normalize(float3{-.6f,.3f,.2f}),rising.axisX),1e-4f));
     }
+    // The planet: radii, scale heights and aerosol albedo (Earth by default).
+    {
+        std::vector<std::string> planetErrors;
+        auto p=parsePhysicalSky(Json::parse(R"({"physicalSky":{"planetRadius":3390000,"rayleighHeight":11100,"mieHeight":3000,"mieTint":[1,0.75,0.5]}})"),{},&planetErrors);
+        CHECK(planetErrors.empty()&&p.planetRadius==3390000&&p.rayleighHeight==11100&&p.mieHeight==3000);
+        CHECK(p.mieTint[0]==1&&p.mieTint[1]==.75f&&p.mieTint[2]==.5f);
+        CHECK(p.atmosphereHeight>=6*11100); // the shell holds the taller gas
+        parsePhysicalSky(Json::parse(R"({"physicalSky":{"mieTint":[1,2]}})"),{},&planetErrors);CHECK(planetErrors.size()==1);
+        p.mieTint={2,-1,std::numeric_limits<float>::quiet_NaN()};p.planetRadius=1;p.rayleighHeight=std::numeric_limits<float>::infinity();
+        p=sanitizePhysicalSky(p);
+        CHECK(p.mieTint[0]==1&&p.mieTint[1]==0&&p.mieTint[2]==1&&p.planetRadius==100000&&p.rayleighHeight==8000);
+        // CPU twin of the clear sky: Earth's zenith is Rayleigh blue, the horizon paler and brighter.
+        PhysicalSkySettings earth;
+        const float3 sun=normalize(float3{.3f,.8f,.2f});
+        const float3 zenith=physicalSkyRadiance(earth,sun,{0,1,0}),horizon=physicalSkyRadiance(earth,sun,{0,.02f,-1});
+        CHECK(zenith.z>zenith.y&&zenith.y>zenith.x&&zenith.x>0);
+        CHECK(horizon.x+horizon.y+horizon.z>zenith.x+zenith.y+zenith.z);
+        CHECK(horizon.x/horizon.z>zenith.x/zenith.z);
+        // Thick air scatters more; thin air leaves a darker sky.
+        PhysicalSkySettings thick=earth;thick.rayleigh=4;PhysicalSkySettings thin=earth;thin.rayleigh=.2f;
+        CHECK(physicalSkyRadiance(thick,sun,{0,1,0}).z>zenith.z&&physicalSkyRadiance(thin,sun,{0,1,0}).z<zenith.z);
+        // Dust scatters less blue: a dusty sky turns butterscotch overhead and around the sun.
+        PhysicalSkySettings dust=earth;dust.mie=8;dust.mieHeight=3000;dust.mieTint={1,.7f,.45f};dust.rayleigh=.1f;
+        dust=sanitizePhysicalSky(dust);
+        for(float3 d:{float3{0,1,0},float3{.3f,.5f,.2f}}){const float3 h=physicalSkyRadiance(dust,sun,d);CHECK(h.x>h.y&&h.y>h.z);}
+        // A taller gas column (low gravity) brightens the sky at the same surface density.
+        PhysicalSkySettings tall=earth;tall.rayleighHeight=20000;tall=sanitizePhysicalSky(tall);
+        CHECK(physicalSkyRadiance(tall,sun,{0,1,0}).z>zenith.z);
+        // Ground albedo lights rays below the horizon (land beyond the scene) and leaves the sky alone.
+        PhysicalSkySettings land=earth;land.groundAlbedo={.2f,.25f,.1f};
+        const float3 below=physicalSkyRadiance(land,sun,{0,-.05f,-1}),bare=physicalSkyRadiance(earth,sun,{0,-.05f,-1});
+        CHECK(below.y>bare.y*1.5f);
+        CHECK(physicalSkyRadiance(land,sun,{0,1,0}).z==zenith.z);
+        auto g=parsePhysicalSky(Json::parse(R"({"physicalSky":{"groundAlbedo":[0.2,0.3,9]}})"),{},&planetErrors);
+        CHECK(g.groundAlbedo[1]==.3f&&g.groundAlbedo[2]==1);
+        // The sun below the horizon of a small planet still lights the sky later than on a big one.
+        CHECK(physicalSkyRadiance(earth,normalize(float3{0,-.3f,1}),{0,1,0}).z<zenith.z*.05f);
+    }
     CHECK(physicalSkyBudget(0).cloudSteps==0);CHECK(physicalSkyBudget(2).cloudSteps<physicalSkyBudget(3).cloudSteps);
     DeviceProbe device;PhysicalSky sky;PostFrame frame;frame.width=640;frame.height=360;
     auto render=[&](TextureHandle dst){return sky.draw(device,frame,s,3,12,{1},{2},dst,{4},{1});};
@@ -105,6 +145,16 @@ int main(int argc,char** argv){
     s.enabled=false;CHECK(!render({3}));CHECK(device.shaders==0);
     s.enabled=true;CHECK(render({3}));CHECK(device.draws==1&&!device.open);
     CHECK(render({3}));CHECK(device.shaders==1); // pipeline reuse
+    CHECK(device.globe[0]==6360000&&device.globe[1]==6460000&&device.globe[2]==8000&&device.globe[3]==1200);
+    CHECK(device.aero[0]==1&&device.aero[1]==1&&device.aero[2]==1);
+    {
+        CHECK(device.albedo[0]==0&&device.albedo[2]==0);
+        auto red=s;red.planetRadius=3390000;red.rayleighHeight=11100;red.mieTint={1,.7f,.5f};red.groundAlbedo={.3f,.2f,.1f};
+        CHECK(sky.draw(device,frame,red,3,12,{1},{2},{3},{4},{1}));
+        CHECK(device.globe[0]==3390000&&device.globe[1]==3490000&&device.globe[2]==11100&&device.aero[2]==.5f&&device.albedo[0]==.3f&&device.albedo[2]==.1f);
+        CHECK(device.fs.find("globe.zw")!=std::string::npos&&device.msl.find("globe=u.globe")!=std::string::npos);
+        CHECK(device.fs.find("6360000")==std::string::npos);
+    }
     if(argc==2){const std::string base=argv[1];std::ofstream(base+".vert")<<"#version 330 core\n"<<device.vs;std::ofstream(base+".frag")<<"#version 330 core\n"<<device.fs;std::ofstream(base+".metal")<<device.msl;}
     // A micron-scale projection keeps exactly the same ray grid as the camera moves.
     // Cloud and shadow sampling retain the true world-space origin.

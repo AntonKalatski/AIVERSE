@@ -21,7 +21,7 @@ using namespace render;
 
 namespace {
 
-float f(Fixed v) { return float(v.toDouble()); }
+float f(Real v) { return float(v.toDouble()); }
 constexpr int kChunk = 32;          // cells per chunk side
 constexpr float kLift = 0.025f;     // world units over the terrain (no z-fighting with the ground)
 
@@ -79,7 +79,7 @@ static bool inDriveway(const RoadEdgeGeom& g, int side, float s, float margin) {
         if (d.side == side && std::fabs(s - float(d.s.toDouble())) <= float((d.half + d.flare).toDouble()) + margin) return true;
     return false;
 }
-bool inGaps(const std::vector<std::pair<Fixed, Fixed>>& g, float s) {
+bool inGaps(const std::vector<std::pair<Real, Real>>& g, float s) {
     for (auto& [a, b] : g) if (s >= f(a) && s <= f(b)) return true;
     return false;
 }
@@ -138,8 +138,8 @@ public:
                 a.cwR = f(t.carriageway(er * fs)); a.cwL = f(t.carriageway(-er * fs));
                 a.outR = a.cwR + f(SR.shoulder + SR.sidewalk); a.outL = a.cwL + f(SL.shoulder + SL.sidewalk);
                 a.hR = sidewalkHeight(SR); a.hL = sidewalkHeight(SL);
-                a.walkR = SR.sidewalk.raw > 0 ? surfaceMat(SR.sidewalkSurface) : surfaceMat(SR.shoulderSurface);
-                a.walkL = SL.sidewalk.raw > 0 ? surfaceMat(SL.sidewalkSurface) : surfaceMat(SL.shoulderSurface);
+                a.walkR = SR.sidewalk > Real{} ? surfaceMat(SR.sidewalkSurface) : surfaceMat(SR.shoulderSurface);
+                a.walkL = SL.sidewalk > Real{} ? surfaceMat(SL.sidewalkSurface) : surfaceMat(SL.shoulderSurface);
                 a.walkRraised = a.hR > 0; a.walkLraised = a.hL > 0;
                 a.softR = soft(SR); a.softL = soft(SL);
                 a.ei = ei; a.end = end; a.fs = E.reversed ? -1 : 1; a.fading = g.wearInto[size_t(end)] >= 0;
@@ -263,7 +263,7 @@ private:
 
     struct Pt { float3 c; float3 t, n; float s, y, e; bool ground; };
     Pt sample(const RoadEdgeGeom& g, float s) const {
-        const RoadSample r = roadSampleAt(g, Fixed::fromRaw(int64_t(std::llround(double(s) * 65536.0))));
+        const RoadSample r = roadSampleAt(g, fromQ16(int64_t(std::llround(double(s) * 65536.0))));
         Pt p;
         p.t = normalize(float3{f(r.t.x), 0, f(r.t.y)});
         p.n = float3{-p.t.z, 0, p.t.x};
@@ -288,7 +288,7 @@ private:
     float narrowMap(const RoadTypeDef& t, const RoadEdgeGeom& g, int fs, float off, float s) const {
         float out = off;
         for (int end = 0; end < 2; ++end) {
-            if (g.wear[size_t(end)].raw <= 0 || g.wearInto[size_t(end)] < 0) continue;
+            if (g.wear[size_t(end)] <= Real{} || g.wearInto[size_t(end)] < 0) continue;
             const float d = end == 0 ? s : f(g.length) - s, L = f(g.wear[size_t(end)]);
             if (d >= L) continue;
             float u = 1 - d / L;
@@ -370,14 +370,14 @@ private:
         // the worn end of a paved road that runs on as an unpaved one: 1 at the node, 0 where the wear starts
         auto wearAt = [&](float s) {
             float w = 0;
-            if (g.worn[0] && g.wear[0].raw > 0 && s < f(g.wear[0])) w = std::max(w, 1 - s / f(g.wear[0]));
-            if (g.worn[1] && g.wear[1].raw > 0 && s > f(g.length) - f(g.wear[1])) w = std::max(w, 1 - (f(g.length) - s) / f(g.wear[1]));
+            if (g.worn[0] && g.wear[0] > Real{} && s < f(g.wear[0])) w = std::max(w, 1 - s / f(g.wear[0]));
+            if (g.worn[1] && g.wear[1] > Real{} && s > f(g.length) - f(g.wear[1])) w = std::max(w, 1 - (f(g.length) - s) / f(g.wear[1]));
             return w;
         };
         auto narrowAt = [&](float s) {   // cross-section scale toward the unpaved road's width
             float k = 1;
             for (int end = 0; end < 2; ++end) {
-                if (g.wear[size_t(end)].raw <= 0 || g.wearInto[size_t(end)] < 0) continue;
+                if (g.wear[size_t(end)] <= Real{} || g.wearInto[size_t(end)] < 0) continue;
                 const float d = end == 0 ? s : f(g.length) - s, L = f(g.wear[size_t(end)]);
                 if (d >= L) continue;
                 const RoadTypeDef& into = T_[size_t(g.wearInto[size_t(end)])];
@@ -418,17 +418,17 @@ private:
                 if (m >= 0) carr = m;
             }
             const float ct = curbTop();
-            if (!gapL && L.sidewalk.raw > 0) {
+            if (!gapL && L.sidewalk > Real{}) {
                 pr.push_back({-(cwl + f(L.shoulder) + swL), hsL, -1, 2});
                 if (hsL > 0) { pr.push_back({-(cwl + f(L.shoulder) + ct), hsL, surfaceMat(L.sidewalkSurface), 1}); pr.push_back({-(cwl + f(L.shoulder)), hsL, RoadView::kCurb, 1}); }
                 else pr.push_back({-(cwl + f(L.shoulder)), hsL, surfaceMat(L.sidewalkSurface), 1});
             }
             if (!gapL && hsL > 0 && !pr.empty()) pr.push_back({-(cwl + f(L.shoulder)), 0, RoadView::kCurb, 1});
             const bool softL = soft(L) && A.ground && B.ground, softR = soft(R) && A.ground && B.ground;   // verges as decals on the ground
-            if (!gapL && L.shoulder.raw > 0 && !softL) { if (pr.empty()) pr.push_back({-(cwl + f(L.shoulder)), 0, -1, 1}); pr.push_back({-cwl, 0, surfaceMat(L.shoulderSurface), 1}); }
+            if (!gapL && L.shoulder > Real{} && !softL) { if (pr.empty()) pr.push_back({-(cwl + f(L.shoulder)), 0, -1, 1}); pr.push_back({-cwl, 0, surfaceMat(L.shoulderSurface), 1}); }
             if (pr.empty()) pr.push_back({-cwl, 0, -1, 1});
             pr.push_back({-cwl, 0, carr, 0});   // the bay's own surface (no width without a bay): the carriageway texture's margin
-            if (t.median.raw > 0) {
+            if (t.median > Real{}) {
                 const float m = f(t.median) / 2;
                 // a crossing cuts through the median at road level, paved (no grass, no curb under the zebra)
                 const bool cut = inGaps2(zebra, sm);
@@ -440,12 +440,12 @@ private:
             }
             pr.push_back({cwr, 0, carr, 0});
             pr.push_back({cwr, 0, carr, 1});
-            if (!gapR && R.shoulder.raw > 0 && !softR) pr.push_back({cwr + f(R.shoulder), 0, surfaceMat(R.shoulderSurface), 1});
-            if (!gapL && softL) verge(g, sa, sb, -1, std::fabs(narrowMap(t, g, fs, -1.0f * cwl, sa)), std::fabs(narrowMap(t, g, fs, -1.0f * cwl, sb)), f(L.shoulder), L.shoulder.raw > 0 ? L.shoulderSurface : t.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : t.surface);
-            if (!gapR && softR) verge(g, sa, sb, 1, std::fabs(narrowMap(t, g, fs, 1.0f * cwr, sa)), std::fabs(narrowMap(t, g, fs, 1.0f * cwr, sb)), f(R.shoulder), R.shoulder.raw > 0 ? R.shoulderSurface : t.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : t.surface);
+            if (!gapR && R.shoulder > Real{} && !softR) pr.push_back({cwr + f(R.shoulder), 0, surfaceMat(R.shoulderSurface), 1});
+            if (!gapL && softL) verge(g, sa, sb, -1, std::fabs(narrowMap(t, g, fs, -1.0f * cwl, sa)), std::fabs(narrowMap(t, g, fs, -1.0f * cwl, sb)), f(L.shoulder), L.shoulder > Real{} ? L.shoulderSurface : t.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : t.surface);
+            if (!gapR && softR) verge(g, sa, sb, 1, std::fabs(narrowMap(t, g, fs, 1.0f * cwr, sa)), std::fabs(narrowMap(t, g, fs, 1.0f * cwr, sb)), f(R.shoulder), R.shoulder > Real{} ? R.shoulderSurface : t.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : t.surface);
             // a kerbed side narrowing into a soft one: its verge fades in over the stretch (the kerb comes down)
             for (int end = 0; end < 2; ++end) {
-                if (g.wear[size_t(end)].raw <= 0 || g.wearInto[size_t(end)] < 0) continue;
+                if (g.wear[size_t(end)] <= Real{} || g.wearInto[size_t(end)] < 0) continue;
                 const float Lw = f(g.wear[size_t(end)]);
                 auto ux = [&](float s) { const float d = end == 0 ? s : f(g.length) - s; if (d >= Lw) return 0.0f; const float u = 1 - d / Lw; return u * u * (3 - 2 * u); };
                 const float ua = ux(sa), ub = ux(sb);
@@ -457,11 +457,11 @@ private:
                     if (soft(S) || !soft(Si) || !A.ground || !B.ground || (side < 0 ? gapL : gapR)) continue;
                     const float cw = side < 0 ? cwl : cwr;
                     const float ca = std::fabs(narrowMap(t, g, fs, float(side) * cw, sa)), cb = std::fabs(narrowMap(t, g, fs, float(side) * cw, sb));
-                    const RoadSurface vs = Si.shoulder.raw > 0 ? Si.shoulderSurface : into.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : into.surface;
+                    const RoadSurface vs = Si.shoulder > Real{} ? Si.shoulderSurface : into.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : into.surface;
                     verge(g, sa, sb, side, ca, cb, f(Si.shoulder), vs, ua, ub);
                 }
             }
-            if (!gapR && R.sidewalk.raw > 0) {
+            if (!gapR && R.sidewalk > Real{}) {
                 const float o = cwr + f(R.shoulder);
                 if (hsR > 0) { pr.push_back({o, hsR, RoadView::kCurb, 1}); pr.push_back({o + ct, hsR, RoadView::kCurb, 1}); }
                 pr.push_back({o + swR, hsR, surfaceMat(R.sidewalkSurface), 2});
@@ -470,7 +470,7 @@ private:
             auto offBay = [&](const Prof& p, const Pt& P) {
                 if (p.role == 0) return p.off;
                 const int sd = p.off < 0 ? -1 : 1;
-                const float w = f(roadBayWidth(g, sd, Fixed::fromRaw(int64_t(std::llround(double(P.s) * 65536.0)))));
+                const float w = f(roadBayWidth(g, sd, fromQ16(int64_t(std::llround(double(P.s) * 65536.0)))));
                 if (w <= 0) return p.off;
                 const float spare = std::max(0.0f, (sd < 0 ? swL : swR) - minWalk);
                 return p.off + float(sd) * (p.role == 1 ? w : std::max(0.0f, w - spare));
@@ -494,7 +494,7 @@ private:
                     }
                 if (drop < 1.0f) return drop;
                 for (int end = 0; end < 2; ++end) {
-                    if (g.wear[size_t(end)].raw <= 0 || g.wearInto[size_t(end)] < 0) continue;
+                    if (g.wear[size_t(end)] <= Real{} || g.wearInto[size_t(end)] < 0) continue;
                     const float d = end == 0 ? P.s : f(g.length) - P.s, Lw = f(g.wear[size_t(end)]);
                     if (d >= Lw) continue;
                     float u = 1 - d / Lw;
@@ -502,7 +502,7 @@ private:
                     const RoadTypeDef& into = T_[size_t(g.wearInto[size_t(end)])];
                     const bool median = p.role == 0 && std::fabs(p.off) <= f(t.median) * 0.5f + 1e-4f;
                     const int sd = p.off < 0 ? -1 : 1;
-                    const bool raised = median ? into.look["median"].getBool("curb", false) && into.median.raw > 0
+                    const bool raised = median ? into.look["median"].getBool("curb", false) && into.median > Real{}
                                                : sidewalkHeight(sd > 0 ? into.right : into.left) > 0;
                     if (!raised) return 1 - u;
                 }
@@ -660,7 +660,7 @@ private:
     // same in every run: hashed from the edge id and the station
     void wearOf(int ei, const RoadTypeDef& t, const RoadEdgeGeom& g, int fs, float s0, float s1) {
         if (!t.drivable() || t.unpaved() || (t.surface != RoadSurface::Asphalt && t.surface != RoadSurface::Concrete)) return;
-        const float wear = std::clamp(float(t.look.getFx("wear", Fixed::fromInt(1)).toDouble()), 0.0f, 3.0f);
+        const float wear = std::clamp(float(t.look.getFx("wear", Real::fromInt(1)).toDouble()), 0.0f, 3.0f);
         if (wear <= 0) return;
         const RoadEdge& E = N_.edges[size_t(ei)];
         const uint32_t id = uint32_t(E.id) * 6151u + 101u;
@@ -709,7 +709,7 @@ private:
                 const float L = (3 + 7 * hash01(id, 400 + k)) * m;
                 if (!onRoad(s) || !onRoad(s + L)) continue;
                 const float in = (0.25f + 0.35f * hash01(id, 500 + k)) * m;
-                auto bay = [&](float q) { return roadBayWidth(g, sd, Fixed::fromRaw(int64_t(std::llround(double(q) * 65536.0)))).raw > 0; };
+                auto bay = [&](float q) { return roadBayWidth(g, sd, fromQ16(int64_t(std::llround(double(q) * 65536.0)))) > Real{}; };
                 if (bay(s) || bay(s + L)) continue;   // a bay's own edge, not the kerb's
                 std::vector<float3> pts;
                 const int n = std::max(2, int(L / (0.5f * m)));
@@ -848,7 +848,7 @@ private:
     // with curb faces along the cut, so the curb follows the branch's edge and the gore between the roads stays paved
     void clippedSide(int ei, const Pt& A, const Pt& B, int side, float inner, float outer, float h, const RoadSideDef& S) {
         if (outer <= inner + 1e-4f) return;
-        const int mat = S.sidewalk.raw > 0 ? surfaceMat(S.sidewalkSurface) : surfaceMat(S.shoulderSurface);
+        const int mat = S.sidewalk > Real{} ? surfaceMat(S.sidewalkSurface) : surfaceMat(S.shoulderSurface);
         const int n = std::max(2, int((outer - inner) / 0.08f));
         const float3 mid = (A.c + B.c) * 0.5f, nm = normalize(A.n + B.n) * float(side);
         auto covered = [&](float o) { const float3 q = mid + nm * o; return inCut(ei, q.x, q.z); };
@@ -959,7 +959,7 @@ private:
         int end = -1;
         float pa = 0, pb = 0;
         for (int e = 0; e < 2 && end < 0; ++e) {
-            if (g.wear[size_t(e)].raw <= 0 || g.wearInto[size_t(e)] < 0) continue;
+            if (g.wear[size_t(e)] <= Real{} || g.wearInto[size_t(e)] < 0) continue;
             const float L = f(g.wear[size_t(e)]);
             auto param = [&](float s) {
                 const float d = e == 0 ? s : f(g.length) - s;
@@ -1207,7 +1207,7 @@ private:
     }
 
     // a side without a curb and without a sidewalk: its verge blends into the ground
-    static bool soft(const RoadSideDef& S) { return (S.curb == RoadCurb::None || S.curb == RoadCurb::Shoulder) && S.sidewalk.raw == 0; }
+    static bool soft(const RoadSideDef& S) { return (S.curb == RoadCurb::None || S.curb == RoadCurb::Shoulder) && S.sidewalk == Real{}; }
     // the verge strip of one side between two stations: from a little over the carriageway edge (ragged) to past the
     // shoulder (fading into the ground); v tiles every kVergePeriod metres, split at the tile seams
     // cw0 / cw1: the carriageway's half width at s0 / s1 (it changes where the road narrows)
@@ -1442,7 +1442,7 @@ private:
                     else {
                         const RoadSideDef& S = (side * fs) > 0 ? t.right : t.left;
                         off = float(side) * (f(t.carriageway(side * fs)) + f(S.shoulder) + f(pd.offset));
-                        if (S.sidewalk.raw > 0) h = sidewalkHeight(S);
+                        if (S.sidewalk > Real{}) h = sidewalkHeight(S);
                     }
                     const float3 pos = at(P, off, h);
                     // frame: x along the road, z away from it (the built-in shapes hang their arm over -z)
@@ -1459,7 +1459,7 @@ private:
                     // a tree on paving grows out of a pit of soil, not out of the concrete
                     const bool paved = side == 2 ? (t.medianSurface != RoadSurface::Grass && t.medianSurface != RoadSurface::Dirt)
                                                  : [&] { const RoadSideDef& S = (side * fs) > 0 ? t.right : t.left;
-                                                         return S.sidewalk.raw > 0 && S.sidewalkSurface != RoadSurface::Grass && S.sidewalkSurface != RoadSurface::Dirt; }();
+                                                         return S.sidewalk > Real{} && S.sidewalkSurface != RoadSurface::Grass && S.sidewalkSurface != RoadSurface::Dirt; }();
                     if (pd.shape == "tree" && pd.model.empty() && paved) {   // the pit sits on the paving itself (props stand kLift lower)
                         mat4 pm = m;
                         pm.at(1, 3) = pos.y + 0.002f;
@@ -1475,7 +1475,7 @@ private:
         for (auto& b : g.bays) {
             if (!b.shelter) continue;
             const RoadSideDef& S = (b.side * fs) > 0 ? t.right : t.left;
-            if (S.sidewalk.raw <= 0) continue;
+            if (S.sidewalk <= Real{}) continue;
             const float mid = (f(b.s1) + f(b.s2)) * 0.5f;
             const Pt P = sample(g, mid);
             const float off = float(b.side) * (f(t.carriageway(b.side * fs)) + f(S.shoulder) + f(b.width) + 0.5f / cm_);
@@ -1713,7 +1713,7 @@ private:
                 curb = std::max(sidewalkHeight(SA), sidewalkHeight(SB));
                 softBoth = soft(SA) && soft(SB);
                 const RoadTypeDef& ta = T_[size_t(N_.edges[size_t(J.arms[size_t(ia)])].typeIndex)];
-                vs = SA.shoulder.raw > 0 ? SA.shoulderSurface : ta.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : ta.surface;
+                vs = SA.shoulder > Real{} ? SA.shoulderSurface : ta.surface == RoadSurface::Asphalt ? RoadSurface::Gravel : ta.surface;
             } else curb = curbAll;
             if (softBoth) { cornerVerge(strip, vs, h); continue; }
             float arc = 0;   // along the curb, so its texture runs on round the corner
@@ -1747,7 +1747,7 @@ private:
     template <class H>
     void junctionWear(const RoadJunctionGeom& J, const H& h, float cx, float cz) {
         float wear = 0;
-        for (int e : J.arms) wear = std::max(wear, float(T_[size_t(N_.edges[size_t(e)].typeIndex)].look.getFx("wear", Fixed::fromInt(1)).toDouble()));
+        for (int e : J.arms) wear = std::max(wear, float(T_[size_t(N_.edges[size_t(e)].typeIndex)].look.getFx("wear", Real::fromInt(1)).toDouble()));
         if (wear <= 0) return;
         const uint32_t id = uint32_t(J.node) * 2654435761u + 17u;
         const float m = 1.0f / cm_;
@@ -2195,7 +2195,7 @@ int RoadView::paintedMaterial(gfx::Device& dev, int type, int variant) {
         drive.centre = RoadMarking::None;
         drive.laneLines = false;
         RoadLaneDef l;
-        l.width = Fixed::fromRatio(std::max(variant, 1), 1000);
+        l.width = Real::fromRatio(std::max(variant, 1), 1000);
         drive.forward.push_back(l);
     } else if (type < 0 || size_t(type) >= types_.size() || !roadkit::roadSurfacePainted(types_[size_t(type)])) return -1;
     const RoadTypeDef& tdef = type == kDrivewaySurface ? drive : types_[size_t(type)];
@@ -2332,7 +2332,7 @@ void RoadView::buildUnpublished(gfx::Device& dev,
     sunVsmBuildComplete_=true;
     if (net_.empty()) return;
     const float cm = cellMeters_;
-    const RoadGround ground = [&](Vec2 p) { return Fixed::fromRaw(int64_t(std::llround(double(heightAt(f(p.x), f(p.y)) * cm) * 65536.0))); };
+    const RoadGround ground = [&](Vec2 p) { return fromQ16(int64_t(std::llround(double(heightAt(f(p.x), f(p.y)) * cm) * 65536.0))); };
     geom_ = buildRoadGeometry(net_, types_, heightAt ? ground : RoadGround{});
     Mesher mesh(types_, net_, geom_, cm, heightAt, false, [this, &dev](int type, int variant) { return paintedMaterial(dev, type, variant); });
     mesh.build();
@@ -2676,7 +2676,7 @@ void RoadView::buildGhost(gfx::Device& dev, const std::function<float(float, flo
     std::unique_ptr<Model> next;
     try {
         const float cm = cellMeters_;
-        const RoadGround ground = [&](Vec2 p) { return Fixed::fromRaw(int64_t(std::llround(double(heightAt(f(p.x), f(p.y)) * cm) * 65536.0))); };
+        const RoadGround ground = [&](Vec2 p) { return fromQ16(int64_t(std::llround(double(heightAt(f(p.x), f(p.y)) * cm) * 65536.0))); };
         RoadGeometry g = buildRoadGeometry(ghost_.net, types_, heightAt ? ground : RoadGround{});
         Mesher mesh(types_, ghost_.net, g, cm, heightAt, true, [this, &dev](int type, int variant) { return paintedMaterial(dev, type, variant); });
         mesh.build();

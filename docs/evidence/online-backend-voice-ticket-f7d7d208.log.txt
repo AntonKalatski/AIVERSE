@@ -1,0 +1,31 @@
+open mic: A captured 250 frames, sent 161 packets; B decoded 161 frames from speaker 7, rms 0.0935
+input: PTT sent 25 packets while held; focus loss released it with an end marker; mute/channel actions OK
+proximity: speaker at +x -> left 12.856 right 571.383 (ratio 44.4)
+proximity: speaker at 200 m -> left 0.01988 right 0.88363
+team channel: left 366.410 right 366.410
+settings: {
+"mode": "open",
+"channel": 2,
+"device": "USB Mic",
+"volume": 75,
+"denoise": true,
+"denoiseDb": 18,
+"agc": true,
+"sensitivityDb": 9,
+"bitrate": 24000,
+"duck": 30,
+"speakerVolume": {"12": 150},
+"muted": [4, 9]
+}
+through the server (5% datagram loss, 20+-10 ms): B decoded 133 frames from client 1 (A is 1); relay forwarded 131
+standalone relay (wifi preset): team channel: bob 118 frames (from 1, alice is 1), dave (other team) 0, carol (other room) 0
+standalone relay: all channel: bob 75, dave 71, carol 0
+lua error: [string "voice.setChannel(3 + 4)"]:1: bad argument #1 to 'setChannel' (expected "all", "team", "proximity", "direct" or a custom channel 16..255)
+lua error: [string "voice.setMode('loud')"]:1: bad argument #1 to 'setMode' (expected "open", "ptt" or "muted")
+lua: voice.* table OK
+voice_chat: all checks passed
+layers: OK
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 294 files / 1477 Q16 bridge uses (q16/fromQ16/kQ16One))
+Validated 333 skills, 25 intents and isolated library mappings
+online client unit checks: ok

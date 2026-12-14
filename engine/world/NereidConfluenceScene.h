@@ -94,10 +94,10 @@ public:
                 sum.y+=fxClamp(current.z,-1000_fx,1000_fx);
             }
             if(!complete)continue;
-            const Fixed count=Fixed::fromInt(junction.inletCount);
+            const Real count=Real::fromInt(junction.inletCount);
             const auto candidate=lib::nereid::waterConfluenceMouthContribution(
                 id,junction,sum/count,position);
-            if(candidate.weight<=Fixed{})continue;
+            if(candidate.weight<=Real{})continue;
             // Sources are already ID-sorted by map. The first 32 eligible
             // are exactly the lowest IDs, matching ECS bounded selection.
             if(used<entries.size())entries[used++]=candidate;

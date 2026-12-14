@@ -1,6 +1,7 @@
 // REEL video color conversion, the CPU reference (docs/video.md).
 //
-// YUV (BT.601 / BT.709, limited or full range, NV12 or I420) to RGBA8, and RGBA8 to NV12 for encoders.
+// YUV (BT.601 / BT.709, limited or full range, NV12 or I420) to RGBA8, and RGBA8 to NV12 for encoders, and the
+// 2x2 box halving of RGBA8 pictures that clip recording uses to fit large frames (video.rgba_halve).
 // Integer arithmetic only (coefficients in 1/16384 units, round half up, clamp), so the GPU twin in
 // GpuVideoColor.h produces the same bits; it is listed as BitExact in engine/compute/ComputeTwinCatalog.h.
 //
@@ -166,6 +167,30 @@ inline bool rgbaToNv12(std::span<const uint32_t> rgba, int w, int h, YuvImage& o
                 }
             const int32_t s = (b & 1) ? sv : su;
             out.u[size_t(cy) * size_t(out.strideC) + size_t(b)] = clampByte(((s + 2 * kYuvOne) >> (kYuvShift + 2)) + 128);
+        }
+    return true;
+}
+
+// RGBA8 -> half size (2x2 box, per channel (a+b+c+d+2)>>2, alpha included). The output is ceil(w/2) x ceil(h/2);
+// past the right/bottom edge the last column/row repeats (odd sizes). Integer only: the twin in GpuVideoColor.h
+// matches bit for bit (video.rgba_halve).
+inline uint32_t halvePixel(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    uint32_t out = 0;
+    for (uint32_t s = 0; s < 32; s += 8) {
+        const uint32_t sum = ((a >> s) & 255u) + ((b >> s) & 255u) + ((c >> s) & 255u) + ((d >> s) & 255u);
+        out |= ((sum + 2u) >> 2) << s;
+    }
+    return out;
+}
+inline bool rgbaHalve(std::span<const uint32_t> rgba, int w, int h, std::vector<uint32_t>& out) {
+    if (w <= 0 || h <= 0 || rgba.size() < size_t(w) * size_t(h)) return false;
+    const int ow = (w + 1) / 2, oh = (h + 1) / 2;
+    out.resize(size_t(ow) * size_t(oh));
+    for (int y = 0; y < oh; ++y)
+        for (int x = 0; x < ow; ++x) {
+            using color_detail::texel;
+            out[size_t(y) * size_t(ow) + size_t(x)] = halvePixel(texel(rgba, w, h, 2 * x, 2 * y), texel(rgba, w, h, 2 * x + 1, 2 * y),
+                                                                 texel(rgba, w, h, 2 * x, 2 * y + 1), texel(rgba, w, h, 2 * x + 1, 2 * y + 1));
         }
     return true;
 }

@@ -28,8 +28,9 @@ if (!dir || !fs.existsSync(path.join(dir, pageName))) { console.error(`--dir mus
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.data': 'application/octet-stream' };
 const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
-    const f = path.join(dir, path.normalize(url).replace(/^(\.\.[/\\])+/, ''));
-    if (!f.startsWith(path.resolve(dir)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+    const root = path.resolve(dir);   // a relative --dir must match the resolved prefix below, or every file 404s
+    const f = path.join(root, path.normalize(url).replace(/^(\.\.[/\\])+/, ''));
+    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream',
                          'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' });
     fs.createReadStream(f).pipe(res);
@@ -93,7 +94,8 @@ for (const c of cases) {
                                              capture: window.Module && Module.aiverseSmokeQuadrants && Module.aiverseSmokeQuadrants.length === 12 ? Module.aiverseSmokeQuadrants : null,
                                              reads: window.Module ? { support: Module.aiverseSmokeReadSupport || null, texel: Module.aiverseSmokeTexel || null,
                                                                       indices: Module.aiverseSmokeIndices } : null,
-                                             timeline: window.Module ? Module.aiverseSmokeTimeline : undefined }));
+                                             timeline: window.Module ? Module.aiverseSmokeTimeline : undefined,
+                                             scissor: window.Module ? Module.aiverseSmokeScissor : undefined }));
         if (state.frames >= 90 && state.capture && (state.backend !== 'webgpu' || state.timeline !== 0)) break;
         await page.waitForTimeout(250);
     }
@@ -119,10 +121,12 @@ for (const c of cases) {
         (!sup[0] || (r.texel && r.texel[0] > 150 && r.texel[1] > 150 && r.texel[2] < 30)) && (!sup[1] || r.indices === 1);
     // GPU pass timeline (W5): WebGPU with timestamp queries returns labelled frames (>= 2 passes); -1 = unsupported.
     const timelineOk = state.backend !== 'webgpu' || state.timeline === -1 || state.timeline >= 2;
-    const ok = state.backend === c.expect && state.frames >= 90 && colourOk && readsOk && timelineOk;
+    // Scissor rects are top-left window coordinates on every backend: the top-right corner turns black, the bright bottom-right corner keeps the scene.
+    const scissorOk = !!state.scissor && state.scissor[0] < 30 && state.scissor[1] > 150;
+    const ok = state.backend === c.expect && state.frames >= 90 && colourOk && readsOk && timelineOk && scissorOk;
     results.push({ case: c.name, ok, backend: state.backend, frames: state.frames, capture: state.capture, screenshot: pixel, reads: state.reads,
                    log: logs.filter(l => /webgpu|WebGPU|WebGL|gfx|error/i.test(l)).slice(0, 12) });
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.name}: backend=${state.backend} frames=${state.frames} capture=${JSON.stringify(state.capture)} screenshot=${JSON.stringify(pixel)} reads=${JSON.stringify(state.reads)} timeline=${state.timeline}`);
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.name}: backend=${state.backend} frames=${state.frames} capture=${JSON.stringify(state.capture)} screenshot=${JSON.stringify(pixel)} reads=${JSON.stringify(state.reads)} timeline=${state.timeline} scissor=${JSON.stringify(state.scissor)}`);
     if (!ok) for (const l of logs.slice(-20)) console.log('   ', l);
     await browser.close();
 }

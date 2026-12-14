@@ -166,6 +166,21 @@ int main(int argc, char **argv) {
         check(again.files.size() == pack.files.size(), "same file count");
         for (size_t i = 0; i < pack.files.size(); ++i) check(again.files[i].bytes == pack.files[i].bytes, "deterministic " + pack.files[i].path);
 
+        {   // describeModel warnings reach the report as "<name>: <warning>" (a box lifted off y = 0)
+            AssetPackInput lifted;
+            lifted.name = "floater";
+            lifted.document = Json::parse(R"({"version":1,"parameters":{},"materials":[{"id":"default","color":[0.8,0.5,0.2,1]}],
+                "clips":[],"skins":[],"graph":null,
+                "nodes":[{"id":"floater","geometry":{"kind":"box","size":[1,1,1]},"translation":[0,2,0]}]})");
+            const Json expected = describeModel(*build(lifted.document).model);
+            check(expected["warnings"].size() == 1, "lifted box gets one describeModel warning");
+            auto liftedSpec = spec;
+            liftedSpec.set("models", Json::parse(R"(["floater"])"));
+            const auto lp = buildAssetPack(liftedSpec, {lifted});
+            const auto &w = lp.report["warnings"];
+            check(w.size() == 1 && w[0].str() == "floater: " + expected["warnings"][0].str(), "pack reports the model warning");
+        }
+
         // --- thumbnail draws the model (pixels differ from the backdrop) and frames it
         {
             auto built = build(inputs[0].document);

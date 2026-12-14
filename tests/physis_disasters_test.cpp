@@ -11,8 +11,8 @@ void fireAndDeterminism() {
     Settings settings;
     settings.width = 3; settings.height = 1;
     settings.seed = 71;
-    settings.baseTemperature = Fixed::fromInt(22);
-    settings.baseHumidity = Fixed::fromRatio(1, 5); // dry climate
+    settings.baseTemperature = Real::fromInt(22);
+    settings.baseHumidity = Real::fromRatio(1, 5); // dry climate
     World a, b;
     initialize(a, settings); initialize(b, settings);
     initializeDisasters(a); initializeDisasters(b);
@@ -26,8 +26,8 @@ void fireAndDeterminism() {
     CHECK(hazardAt(a, 1, 0, center));
     CHECK(hazardAt(a, 0, 0, left));
     CHECK(hazardAt(b, 0, 0, copy));
-    CHECK(left.fire > Fixed{});
-    CHECK(center.fuel < Fixed::fromInt(1));
+    CHECK(left.fire > Real{});
+    CHECK(center.fuel < Real::fromInt(1));
     CHECK(left.fire == copy.fire);
     CHECK(!ignite(a, 99, 99));
     World checkpoint = a;
@@ -43,20 +43,20 @@ void fireAndDeterminism() {
 void floodConservesWaterWithoutRain() {
     Settings settings;
     settings.width = 3; settings.height = 1;
-    settings.baseHumidity = Fixed{};
+    settings.baseHumidity = Real{};
     World world;
     initialize(world, settings);
     DisasterConfig config;
-    config.rainInflowRate = Fixed{};
-    config.evaporationRate = Fixed{};
+    config.rainInflowRate = Real{};
+    config.evaporationRate = Real{};
     initializeDisasters(world, config);
-    world.get<HazardCell>(cellAt(world, 0, 0)).waterDepth = Fixed::fromInt(3);
+    world.get<HazardCell>(cellAt(world, 0, 0)).waterDepth = Real::fromInt(3);
     auto totalRaw = [&]() {
         std::int64_t total = 0;
         for (int x = 0; x < 3; ++x) {
             HazardCell cell{};
             CHECK(hazardAt(world, x, 0, cell));
-            total += cell.waterDepth.raw;
+            total += q16(cell.waterDepth);
         }
         return total;
     };
@@ -66,18 +66,18 @@ void floodConservesWaterWithoutRain() {
     CHECK(before == after);
     HazardCell downstream{};
     CHECK(hazardAt(world, 1, 0, downstream));
-    CHECK(downstream.waterDepth > Fixed{});
+    CHECK(downstream.waterDepth > Real{});
 }
 void externalAuthorityKeepsFireAndQuakeWithoutFlooding() {
     Settings settings;
     settings.width = 3;
     settings.height = 1;
     settings.seed = 19;
-    settings.baseHumidity = Fixed{}; // keep fire burning
+    settings.baseHumidity = Real{}; // keep fire burning
     World world;
     initialize(world, settings);
     initializeDisasters(world);
-    world.get<HazardCell>(cellAt(world, 0, 0)).waterDepth = Fixed::fromInt(4);
+    world.get<HazardCell>(cellAt(world, 0, 0)).waterDepth = Real::fromInt(4);
     CHECK(ignite(world, 1, 0));
 
     const Entity quakeEntity = world.create();
@@ -93,12 +93,12 @@ void externalAuthorityKeepsFireAndQuakeWithoutFlooding() {
     for (int x = 0; x < 3; ++x) {
         HazardCell h{};
         CHECK(hazardAt(world, x, 0, h));
-        CHECK(h.waterDepth == Fixed{});
+        CHECK(h.waterDepth == Real{});
     }
     HazardCell burning{};
     CHECK(hazardAt(world, 1, 0, burning));
-    CHECK(burning.fire > Fixed{});
-    CHECK(burning.quake > Fixed{});
+    CHECK(burning.fire > Real{});
+    CHECK(burning.quake > Real{});
 
     const World checkpoint = world;
     advanceEnvironmentWithDisasters(world, FloodMode::ExternalAuthority);
@@ -111,7 +111,7 @@ void externalAuthorityKeepsFireAndQuakeWithoutFlooding() {
     CHECK(replayed.fire == expected.fire);
     CHECK(replayed.fuel == expected.fuel);
     CHECK(replayed.quake == expected.quake);
-    CHECK(replayed.waterDepth == Fixed{});
+    CHECK(replayed.waterDepth == Real{});
 
     // Bad host policy must fail before any authoritative climate/tick writes.
     const auto beforeTick = world.resourceConst<State>()->tick;
@@ -132,7 +132,7 @@ void quakesAndTickGuard() {
     QuakeEvent quake;
     quake.centerX = 0;
     quake.centerZ = 0;
-    quake.radiusCells = Fixed::fromInt(3);
+    quake.radiusCells = Real::fromInt(3);
     quake.startTick = 1;
     quake.durationTicks = 2;
     world.add<QuakeEvent>(event, quake);
@@ -140,15 +140,15 @@ void quakesAndTickGuard() {
     HazardCell center{}, neighbor{};
     CHECK(hazardAt(world, 0, 0, center));
     CHECK(hazardAt(world, 1, 0, neighbor));
-    CHECK(center.quake == Fixed::fromInt(1));
-    CHECK(neighbor.quake > Fixed{} && neighbor.quake < center.quake);
+    CHECK(center.quake == Real::fromInt(1));
+    CHECK(neighbor.quake > Real{} && neighbor.quake < center.quake);
     bool rejected = false;
     try { advanceDisasters(world); } catch (const std::logic_error&) { rejected = true; }
     CHECK(rejected);
     advanceEnvironmentWithDisasters(world); // tick 2
     advanceEnvironmentWithDisasters(world); // tick 3
     CHECK(hazardAt(world, 0, 0, center));
-    CHECK(center.quake == Fixed{});
+    CHECK(center.quake == Real{});
 }
 
 // Regression 2026-11-21: wind must push fire DOWNWIND (it used to favour the
@@ -157,8 +157,8 @@ void windDrivesFireDownwind() {
     for (int sign : {1, -1}) {
         Settings settings;
         settings.width = 11; settings.height = 1; settings.seed = 5;
-        settings.baseTemperature = Fixed::fromInt(25);
-        settings.baseHumidity = Fixed{};
+        settings.baseTemperature = Real::fromInt(25);
+        settings.baseHumidity = Real{};
         World world;
         initialize(world, settings);
         initializeDisasters(world);
@@ -167,7 +167,7 @@ void windDrivesFireDownwind() {
         for (int tick = 0; tick < 40; ++tick) {
             advanceEnvironment(world);
             for (Entity cell : state->cells)
-                world.get<Atmosphere>(cell).wind = {Fixed::fromInt(12 * sign), Fixed{}};
+                world.get<Atmosphere>(cell).wind = {Real::fromInt(12 * sign), Real{}};
             advanceDisasters(world);
         }
         HazardCell downwind{}, upwind{};

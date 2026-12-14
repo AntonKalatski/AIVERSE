@@ -171,7 +171,7 @@ inline void finishCommunityTrial(g::GameCore& game,Simulation& sim,Entity base,E
                 return row.tick==now&&row.event.kind==1&&row.event.actor==who&&row.event.object==base;
             });
             return who==actor&&trial.group==base&&p&&p->inFlight&&fitness.reward==reward&&
-                (success?deposited:(!deposited&&cargo&&cargo->amount.raw==0&&orders&&orders->queue.empty()));
+                (success?deposited:(!deposited&&cargo&&cargo->amount == Real{}&&orders&&orders->queue.empty()));
         }))throw std::runtime_error("Community strategy fitness rejected");
     auto* out=w.tryGet<CommunityTrialHistory>(actor);
     if(out)out->completed|=static_cast<std::uint8_t>(1u<<(genome-1));

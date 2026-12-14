@@ -1,0 +1,21 @@
+{
+  "id": "org.aiverse.demos.fog_memory",
+  "name": "Fog memory",
+  "version": "1.0",
+  "module": "game",
+  "rules": "rules.json",
+  "maps": [
+    {
+      "file": "maps/valley.json",
+      "title": "Fog memory"
+    },
+    {
+      "file": "maps/hills.json",
+      "title": "Fog memory on hills"
+    }
+  ],
+  "selectionShortcut": {
+    "type": "grunt",
+    "label": "Select grunts"
+  }
+}

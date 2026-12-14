@@ -46,7 +46,7 @@ struct CavePlanetRuntimeCandidate {
             const std::shared_ptr<const game::Surface>& surface,uint64_t region,
             std::shared_ptr<const World> frozen,uint64_t environmentRevision,
             CavePhysisCellMapper mapper,CaveEnvironmentCostSettings settings={},
-            CaveNavigationCallbacks policies={},Fixed sphereSeconds={})const{
+            CaveNavigationCallbacks policies={},Real sphereSeconds={})const{
         if(!nativeRevision||!frozen||!current(*frozen,generation)||!environmentRevision||!mapper)return {};
         const auto source=sources.find(region);
         const auto coverage=navigationCoverage.find(region);
@@ -182,14 +182,14 @@ inline std::vector<CavePlanetNativeSlot> preparePlanetRuntimeVolume(CavePlanetBu
     if(cut.accepted.size()!=snapshot.entrances.size())
         throw std::invalid_argument("Caverns runtime refused shaft: retain solid terrain");
     auto surface=refinePlanetRuntimeCut(cut,region.frame,cfg.resolution,cfg.spacingCm);
-    std::map<uint64_t,Fixed> lowerPlanes;
+    std::map<uint64_t,Real> lowerPlanes;
     for(const auto& e:snapshot.entrances){
         const auto rim=std::find_if(cut.rims.begin(),cut.rims.end(),[&](const auto& r){return r.entranceId==e.id;});
         if(rim==cut.rims.end())throw std::invalid_argument("Caverns missing runtime rim");
-        auto top=Fixed::fromRatio(e.surfaceYcm,100);
-        for(const auto& k:rim->ring)top=fxMin(top,Fixed::fromRaw(k[1]));
-        const auto bottom=Fixed::fromRatio(e.caveYcm,100);
-        if(top-bottom<Fixed::fromRatio(1,2))throw std::invalid_argument("Caverns runtime shaft depth");
+        auto top=Real::fromRatio(e.surfaceYcm,100);
+        for(const auto& k:rim->ring)top=fxMin(top,fromQ16(k[1]));
+        const auto bottom=Real::fromRatio(e.caveYcm,100);
+        if(top-bottom<Real::fromRatio(1,2))throw std::invalid_argument("Caverns runtime shaft depth");
         lowerPlanes.emplace(e.id,(bottom+top)/2);
     }
     const auto requests=selectOwnedRimRequests(surface,snapshot,lowerPlanes,cfg.resolution,cfg.spacingCm);

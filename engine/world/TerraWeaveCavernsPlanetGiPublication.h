@@ -366,8 +366,8 @@ private:
         (void)body;
         using RawKey=std::array<int64_t,9>;
         const auto raw=[](const world::Triangle& t)->RawKey{
-            return {t.a.x.raw,t.a.y.raw,t.a.z.raw,t.b.x.raw,t.b.y.raw,t.b.z.raw,
-                t.c.x.raw,t.c.y.raw,t.c.z.raw};
+            return {q16(t.a.x),q16(t.a.y),q16(t.a.z),q16(t.b.x),q16(t.b.y),q16(t.b.z),
+                q16(t.c.x),q16(t.c.y),q16(t.c.z)};
         };
         std::vector<RawKey> a,b;a.reserve(source.size());b.reserve(source.size());
         for(const auto& t:source)a.push_back(raw(t));

@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-14-livepatch-web-code",
+  "date": "2026-12-14",
+  "system": "studio",
+  "title": "LivePatch в браузере: новый C++-код игры на паузе",
+  "summary": "Веб-сборка Debug теперь может подменить код модуля игры, не перезапуская страницу. Агент пересобирает модуль как модуль WebAssembly и отправляет его через мост, браузер получает его по хешу и показывает правку в MARKUP на паузе, как на десктопе.",
+  "body": [
+    "Отдельная опция веб-сборки Debug (AIVERSE_NATIVE_HOT_RELOAD): все объекты собираются позиционно-независимыми, а клиент линкуется как главный модуль, из которого подгружаемый модуль берёт функции движка. Каждый модуль проекта собирается рядом как livepatch-modules/<id>.wasm без отладочной информации, не больше 8 МБ, чтобы браузер скомпилировал его сразу.",
+    "У браузера нет папки сборки, поэтому агент загружает модуль на мост новой MCP-операцией livepatch_upload_module и предлагает обычную правку Logic code:<id> с хешем модуля. Клиент скачивает ровно этот хеш, сверяет SHA-256 и только потом показывает предложение. Дальше всё как на десктопе: предпросмотр на обновлённом кадре, принять или откатить, проверки ABI, версии компилятора и id модуля, запись правки в реплей.",
+    "Проверка нашла и исправила ошибку: на WebGL2 MARKUP не принимал обновлённый кадр паузы ни для одной правки, потому что счётчик кадров WebGL2 внутри кадра равен нулю. Ещё run_bridge.py получил --web-origin: раньше страница игры не могла достучаться до моста."
+  ],
+  "status": "done",
+  "verified": "Linux, emsdk 6.0.13, Chromium без окна (WebGL2 на SwiftShader), настоящий мост run_bridge.py и скриптовый MCP-агент: скирмиш с модулем income, пауза на тике 979, агент загрузил income.wasm v2 (доход в 10 раз, 24 964 байта) и предложил code:income, клиент получил модуль по хешу, предпросмотр, принять, квитанция accepted, продолжить. Золото выросло с 745 на 0:48 до 1845 на 1:10, 50 в секунду вместо 5. Тесты: livepatch_hot (Linux Debug), tests/agent_bridge/test_web_module.py и остальные тесты моста.",
+  "limits": "Не проверено: Mac quick gate, Safari, Firefox, Chrome на телефоне, WebGPU (проверка шла на WebGL2). Динамическая сборка тяжелее обычной Debug (index.wasm без отладки на 35% больше), поэтому это отдельная опция.",
+  "branch": "claude/project-thread-ewbez9",
+  "commit": "44792e08e3",
+  "author": "livepatch",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-livepatch-web-code/proposal-module-from-bridge.jpg",
+      "caption": "Пауза в браузере: агент предложил новый код модуля income, клиент скачал модуль по хешу с моста.",
+      "captionEn": "Paused in the browser: the agent proposed new code for the income module, and the client fetched the module from the bridge by its hash."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-livepatch-web-code/after-resume-gold.jpg",
+      "caption": "Через 22 секунды после принятия: золото растёт по 50 в секунду, в десять раз быстрее.",
+      "captionEn": "22 seconds after accepting: gold rises by 50 a second, ten times faster."
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/livepatch.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/livepatch.md"
+    }
+  ],
+  "titleEn": "LivePatch in the browser: new C++ game code on pause",
+  "summaryEn": "A web Debug build can now swap a game module's code without reloading the page. The agent rebuilds the module as a WebAssembly module and sends it through the bridge; the browser fetches it by hash and shows the edit in MARKUP on pause, as on desktop.",
+  "bodyEn": [
+    "A separate web Debug option (AIVERSE_NATIVE_HOT_RELOAD): every object is built position independent and the client is linked as the main module, from which a loaded module takes the engine's functions. Each project module is built beside it as livepatch-modules/<id>.wasm, without debug info and at most 8 MB so the browser compiles it at once.",
+    "A browser has no build folder, so the agent uploads the module to the bridge with the new MCP operation livepatch_upload_module and proposes the usual Logic edit code:<id> with the module's hash. The client downloads exactly that hash, checks its SHA-256 and only then shows the proposal. The rest is as on desktop: preview on the refreshed frame, accept or roll back, checks of the ABI, the compiler version and the module id, and the edit recorded in the replay.",
+    "The check found and fixed a bug: on WebGL2 MARKUP never accepted a refreshed paused frame for any edit, because WebGL2's in-frame counter is zero. run_bridge.py also got --web-origin: before, the game page could not reach the bridge at all."
+  ],
+  "verifiedEn": "Linux, emsdk 6.0.13, headless Chromium (WebGL2 on SwiftShader), the real run_bridge.py bridge and the scripted MCP agent: skirmish with the income module, paused at tick 979, the agent uploaded income.wasm v2 (ten times the income, 24,964 bytes) and proposed code:income, the client fetched the module by hash, preview, accept, receipt accepted, resume. Gold went from 745 at 0:48 to 1845 at 1:10, 50 a second instead of 5. Tests: livepatch_hot (Linux Debug), tests/agent_bridge/test_web_module.py and the other bridge tests.",
+  "limitsEn": "Not checked: Mac quick gate, Safari, Firefox, Chrome on a phone, WebGPU (the check ran on WebGL2). The dynamic build is heavier than the normal Debug one (index.wasm without debug info is 35% larger), so it is a separate option."
+}

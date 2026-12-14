@@ -46,9 +46,9 @@ inline ForestEcologyClimate nativeRootedPlantClimate(
         throw std::out_of_range("TerraWeave rooted ecology world boundary");
     const int32_t ground=soil.sampleHeightCm(
         plant.anchor.xCm,plant.anchor.zCm);
-    const Vec3 at{Fixed::fromRatio(plant.anchor.xCm,100),
-                  Fixed::fromRatio(ground,100),
-                  Fixed::fromRatio(plant.anchor.zCm,100)};
+    const Vec3 at{Real::fromRatio(plant.anchor.xCm,100),
+                  Real::fromRatio(ground,100),
+                  Real::fromRatio(plant.anchor.zCm,100)};
     const auto sample=water.sample(at);
     ForestEcologyClimate c;
     c.sunPermille=1000; // external sun policy may override

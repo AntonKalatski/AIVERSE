@@ -160,7 +160,7 @@ private:
         uint8_t owner = 0, player = 0;
         uint16_t type = kNoType, kind = 0;
         bool critical = false;
-        std::vector<std::pair<uint16_t, Fixed>> bounty;
+        std::vector<std::pair<uint16_t, Real>> bounty;
         float jx = 0, jz = 0;
     };
     struct DefState { double since = -1, lastTrue = -1; bool on = false; };

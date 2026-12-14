@@ -66,7 +66,9 @@ Runs with `AIVERSE_EXIT_AFTER_FRAMES` (screenshots, CI) and `--size WxH` stay wi
 computer: the window is visible, but the app never activates itself (macOS: no Dock icon, `orderFrontRegardless`;
 Windows: `SW_SHOWNOACTIVATE`; Linux: `_NET_WM_USER_TIME` 0) and window modes are not applied; a click on the window
 activates it as usual. Agent and test runs use it by default (ctest, `run-tests.sh`, Studio started by `aiversemcp`;
-Studio `--no-focus`). `AIVERSE_BACKGROUND=1` is stricter: the window never activates, not even on a click, and on macOS
+Studio `--no-focus`; any run from an agent or CI shell, detected by `CLAUDECODE`, `CODEX_SANDBOX`, `CI`, `GITHUB_ACTIONS`
+or `AIVERSE_AGENT`, unless `AIVERSE_NO_FOCUS=0`; macOS `open` does not pass the environment, start the bundle's
+executable or use `open -g --env AIVERSE_NO_FOCUS=1`). `AIVERSE_BACKGROUND=1` is stricter: the window never activates, not even on a click, and on macOS
 it is placed off every screen without a Dock icon (it still renders and captures); it gets no input.
 Code: `engine/platform/WindowSettings.h` (parser, checks), `engine/platform/WindowPresence.h` (focus modes),
 `AppConfig` window fields, `AppCallbacks::configure`.
@@ -129,7 +131,7 @@ capture (HTTPS only). Without the key no permission is requested and the microph
 | `waveClock` | seconds; structures with `waveSpawn` release their units together on this clock (lane battlers) |
 | `autoBuild` | `{"pool": [types], "cost": {res: n}, "growth": 0.5}` — a BUILD button: the sim picks a type from the pool and a spot next to the base automatically; cost grows by `growth` per structure already auto-built |
 | `victory` | `"noStructures"` (default), `"noUnits"`, `"noEntities"`, `"keyUnits"` (lose when all `key` objects die), or an object: `{"mode": "tickets", "tickets": 500, "drain": 1}`, `{"mode": "survive", "seconds": 600}`, `{"mode": "score", "seconds": 240, "keyLoses": true}`, `{"mode": "territory", "share": 0.9}` (a team owning that share of all claimable cells wins; a player with no territory is out) |
-| `fogOfWar` | `{"mode": "full"}` — fog of war: `full` (default: unexplored black, explored dim), `explored` (the whole map starts explored, enemies only in sight), `none` (no fog, everyone sees everything); `shareAllies` (true); `lineOfSight` (false: 3D visibility by heights and blockers, see "3D line of sight"); `rockHeight` (2: undug rock as an occluder). A map may override `mode`. The other keys are visual, see "Fog of war look" |
+| `fogOfWar` | `{"mode": "full"}` — fog of war: `full` (default: unexplored black, explored dim), `explored` (the whole map starts explored, enemies only in sight), `none` (no fog, everyone sees everything); `shareAllies` (true); `lineOfSight` (false: 3D visibility by heights and blockers, see "3D line of sight"); `rockHeight` (2: undug rock as an occluder); `memory` (optional, off: `structures` / `all` / `units` / `none` — players keep the last state they saw of others' objects and may order attacks on these ghosts, docs/fog-of-war.md). A map may override `mode`. The other keys are visual, see "Fog of war look" |
 | `heights` | `{"blockVision": true, "missUphill": 0.3, "rangePerLevel": 1, "damagePerLevel": 0.1}` — cliff levels: lower ground can't see up, shots uphill can miss, higher ground adds range and damage. With `terrain.model: "heightfield"` the advantage is the height difference / `levelHeight` (fractional), `missUphill` scales with it (full chance from one level below) and vision follows real line of sight |
 | `targeting` | `{"overkill": false}` — `overkill: true` (StarCraft II): automatic targeting skips enemies whose hp + shields are already covered by shots in flight and by the next shots of units that chose them earlier in the same pass, so a volley spreads over several targets. Manual attack orders are not affected; the estimate uses the weapon's raw damage (before armor)  `acquireOrder` accepts `nearest` (default, distance plus four cells for unarmed candidates) or `rowMajor` (armed candidates first, then map cells by row and column, then packed entity ID within a cell). Off-grid candidates follow mapped cells in their group. |
 | `terrain` | `{"model": "heightfield", "maxSlope": {"ground": 0.8, "sand": 0.6}, "buildSlope": 0.35, "uphillSpeed": 0.5, "downhillSpeed": 0.2, "eyeHeight": 1, "targetHeight": 0.5}` — terrain model, see "Heightfield terrain". `model`: `"levels"` (default: cliff levels + ramps), `"flat"` (levels ignored), `"heightfield"`. Other keys of this block are visual (view) and ignored by the simulation |
@@ -331,6 +333,12 @@ any tag in `deficitDisables`).
   the unit's position at that tick. Waiting requests live on the unit (`Mobile`), so saves and replays restore them
   exactly. For maps where many units order paths at once and a tick must not pay for all of them; units start a few
   ticks later under load, so it is opt-in.
+- `movement.avoidanceTiming: "pipelined"` (rules, default `"sync"`): the ORCA velocities solved from a tick's state
+  are applied on the next tick (kept on the unit as `Mobile::plan`, save version 17), so the solve can run between
+  ticks as an asynchronous GPU twin on the window's device (`AIVERSE_ASYNC_COMPUTE=1`; the way twins can run in the
+  web game on WebGPU, where blocking GPU reads do not exist; docs/webgpu.md W6d). A batch whose result has not come back by the next
+  tick is solved on the CPU; both give the same velocities, so checksums, saves and replays do not depend on the GPU.
+  Units react to neighbours one tick later than with `"sync"`, so it is opt-in.
 - `movement.airOverRock: false` (default `true`): fliers are confined to open cells - ground and water - so they
   follow tunnels like everyone else instead of crossing undug rock and `#` (`MapGrid::airSolid`; their paths are
   searched like walkers', structures and units still don't block them). Dungeon games (`underlord`).
@@ -2768,9 +2776,18 @@ Visual keys of rules.json `"fogOfWar"` (game.json `"fogOfWar"` overrides key by 
 }
 ```
 
-Weak GPUs (shadow quality off/low) draw `smooth` as `cells` without noise. Heightfield maps draw
-the fog in the terrain shader (colour, transparency, cells, grid; `pattern` and `noise` are
-sheet-only).
+Presets and the rest of the look (cover pattern, rim, remembered ground, ghosts of remembered objects):
+`"preset": "classic" | "memory" | "clouds" | "paper" | "tactical" | "pixel"`, then any key overrides it.
+Full key list and pictures: [docs/fog-of-war.md](fog-of-war.md).
+
+Weak GPUs (shadow quality off/low) keep the smooth look without noise or animated patterns (one bilinear field tap
+instead of the cubic lookup). Optional 3D layer: `"volume": {"enabled": true, "height", "density", "explored",
+"color", "scale", "coverage", "softness", "wind": [x, z], "selfShadow", "ambient", "style": "clouds" | "shroud",
+"edge"}` (off by default; `clouds`: a lit cloud bank, `shroud`: a low dark layer with smoke on the sight edge; drawn
+by PRISMA local fog on HDR frames, see docs/fog-of-war.md "3D fog"). Heightfield
+maps and planets draw the fog in the terrain shader with the same style function as the flat sheet
+(`engine/view/FogStyle.h`); only there is remembered ground really desaturated (the sheet washes it with
+the memory tint instead).
 
 ### 3D line of sight
 

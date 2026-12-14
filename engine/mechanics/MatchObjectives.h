@@ -107,33 +107,33 @@ inline std::optional<uint32_t> activeHill(const HillRotation& r,uint32_t start,u
 
 // ---- Payload ---------------------------------------------------------------------------------------
 // Track: polyline (Fixed metres) with checkpoint distances strictly inside (0, length).
-struct PayloadTrack{std::vector<Vec3> points;std::vector<Fixed> segments,checkpoints;Fixed length;};
-inline std::optional<PayloadTrack> makePayloadTrack(std::vector<Vec3> points,std::vector<Fixed> checkpoints){
+struct PayloadTrack{std::vector<Vec3> points;std::vector<Real> segments,checkpoints;Real length;};
+inline std::optional<PayloadTrack> makePayloadTrack(std::vector<Vec3> points,std::vector<Real> checkpoints){
     if(points.size()<2||points.size()>1024||checkpoints.size()>256)return {};
     PayloadTrack t;for(auto p:points)for(auto v:{p.x,p.y,p.z})if(fxAbs(v)>100000_fx)return {};
-    for(std::size_t i=1;i<points.size();++i){auto l=(points[i]-points[i-1]).length();if(l<=Fixed{})return {};t.segments.push_back(l);t.length+=l;}
-    Fixed last;for(auto c:checkpoints){if(c<=last||c>=t.length)return {};last=c;}
+    for(std::size_t i=1;i<points.size();++i){auto l=(points[i]-points[i-1]).length();if(l<=Real{})return {};t.segments.push_back(l);t.length+=l;}
+    Real last;for(auto c:checkpoints){if(c<=last||c>=t.length)return {};last=c;}
     t.points=std::move(points);t.checkpoints=std::move(checkpoints);return t;
 }
 inline bool valid(const PayloadTrack& t){
     if(t.points.size()<2||t.points.size()>1024||t.segments.size()+1!=t.points.size()||t.checkpoints.size()>256)return false;
-    Fixed sum;for(auto s:t.segments){if(s<=Fixed{})return false;sum+=s;}if(sum!=t.length)return false;
-    Fixed last;for(auto c:t.checkpoints){if(c<=last||c>=t.length)return false;last=c;}return true;
+    Real sum;for(auto s:t.segments){if(s<=Real{})return false;sum+=s;}if(sum!=t.length)return false;
+    Real last;for(auto c:t.checkpoints){if(c<=last||c>=t.length)return false;last=c;}return true;
 }
-inline std::optional<Vec3> payloadPoint(const PayloadTrack& t,Fixed distance){
+inline std::optional<Vec3> payloadPoint(const PayloadTrack& t,Real distance){
     if(!valid(t))return {};
-    distance=fxClamp(distance,Fixed{},t.length);
+    distance=fxClamp(distance,Real{},t.length);
     for(std::size_t i=0;i<t.segments.size();++i){if(distance<=t.segments[i])return t.points[i]+(t.points[i+1]-t.points[i])*(distance/t.segments[i]);distance-=t.segments[i];}
     return t.points.back();
 }
 struct PayloadConfig{
-    Fixed pushSpeed=Fixed::fromRatio(1,20),extraPusher=Fixed::fromRatio(1,4),reverseSpeed=Fixed::fromRatio(1,40); // metres per tick; extra = speed share per additional pusher
+    Real pushSpeed=Real::fromRatio(1,20),extraPusher=Real::fromRatio(1,4),reverseSpeed=Real::fromRatio(1,40); // metres per tick; extra = speed share per additional pusher
     uint32_t maxPushers=3,reverseDelayTicks=300,checkpointBonusTicks=1800;
     bool contestBlocks=true,checkpointLock=true; // defenders on the cart stop it; reversing never passes a reached checkpoint
 };
-struct PayloadState{int64_t team=0;Fixed progress;uint32_t reached=0,lastPush=0,lastTick=0;bool contested=false,delivered=false,initialized=false;};
-inline bool valid(const PayloadConfig& c){return c.pushSpeed>Fixed{}&&c.pushSpeed<=100_fx&&c.extraPusher>=Fixed{}&&c.extraPusher<=10_fx&&c.reverseSpeed>=Fixed{}&&c.reverseSpeed<=100_fx&&c.maxPushers>=1&&c.maxPushers<=64&&c.reverseDelayTicks<=objectiveDetail::kMaxTicks&&c.checkpointBonusTicks<=objectiveDetail::kMaxTicks;}
-inline bool valid(const PayloadState& s){return s.team>0&&s.progress>=Fixed{}&&s.progress<=1000000_fx&&s.reached<=256&&(!s.initialized||s.lastPush<=s.lastTick)&&(s.initialized||(!s.lastTick&&!s.lastPush&&!s.reached&&!s.delivered));}
+struct PayloadState{int64_t team=0;Real progress;uint32_t reached=0,lastPush=0,lastTick=0;bool contested=false,delivered=false,initialized=false;};
+inline bool valid(const PayloadConfig& c){return c.pushSpeed>Real{}&&c.pushSpeed<=100_fx&&c.extraPusher>=Real{}&&c.extraPusher<=10_fx&&c.reverseSpeed>=Real{}&&c.reverseSpeed<=100_fx&&c.maxPushers>=1&&c.maxPushers<=64&&c.reverseDelayTicks<=objectiveDetail::kMaxTicks&&c.checkpointBonusTicks<=objectiveDetail::kMaxTicks;}
+inline bool valid(const PayloadState& s){return s.team>0&&s.progress>=Real{}&&s.progress<=1000000_fx&&s.reached<=256&&(!s.initialized||s.lastPush<=s.lastTick)&&(s.initialized||(!s.lastTick&&!s.lastPush&&!s.reached&&!s.delivered));}
 inline PayloadState makePayload(int64_t attackers){PayloadState s;s.team=attackers;return s;}
 // attackers/defenders: bodies within the cart radius as validated by the owner.
 inline std::optional<ObjectiveEvents> stepPayload(const PayloadConfig& c,const PayloadTrack& t,PayloadState& s,uint32_t attackers,uint32_t defenders,uint32_t tick){
@@ -145,8 +145,8 @@ inline std::optional<ObjectiveEvents> stepPayload(const PayloadConfig& c,const P
     if(attackers&&!(defenders&&c.contestBlocks)){
         auto n=std::min(attackers,c.maxPushers);s.progress=fxMin(t.length,s.progress+c.pushSpeed*(1_fx+c.extraPusher*int64_t(n-1)));s.lastPush=tick;
     }else if(attackers)s.lastPush=tick;  // a blocked push still holds the cart
-    else if(c.reverseSpeed>Fixed{}&&tick-s.lastPush>=c.reverseDelayTicks){
-        auto floor=c.checkpointLock&&s.reached?t.checkpoints[s.reached-1]:Fixed{};s.progress=fxMax(floor,s.progress-c.reverseSpeed);
+    else if(c.reverseSpeed>Real{}&&tick-s.lastPush>=c.reverseDelayTicks){
+        auto floor=c.checkpointLock&&s.reached?t.checkpoints[s.reached-1]:Real{};s.progress=fxMax(floor,s.progress-c.reverseSpeed);
     }
     while(s.reached<t.checkpoints.size()&&s.progress>=t.checkpoints[s.reached]){++s.reached;events.push_back({K::PayloadCheckpoint,s.team,int64_t(s.reached),int64_t(c.checkpointBonusTicks)});}
     if(s.progress>=t.length){s.delivered=true;events.push_back({K::PayloadDelivered,s.team,0,0});}
@@ -313,10 +313,10 @@ inline std::optional<ObjectiveEvents> stepBomb(const BombConfig& c,BombState& s,
 }
 
 // ---- Ordered route gates (race checkpoints, laps) --------------------------------------------------
-struct RouteGate{int64_t id=0;Vec3 center,normal;Fixed radius;};
+struct RouteGate{int64_t id=0;Vec3 center,normal;Real radius;};
 // True when the segment from -> to crosses the gate plane in the normal direction inside its radius.
 inline bool crossesGate(const RouteGate& g,Vec3 from,Vec3 to){
-    auto da=(from-g.center).dot(g.normal),db=(to-g.center).dot(g.normal);if(!(da<Fixed{}&&db>=Fixed{}))return false;
+    auto da=(from-g.center).dot(g.normal),db=(to-g.center).dot(g.normal);if(!(da<Real{}&&db>=Real{}))return false;
     auto p=from+(to-from)*(da/(da-db))-g.center;return p.lengthSq()<=g.radius*g.radius;
 }
 struct RouteConfig{uint32_t gates=1,laps=1;};

@@ -29,7 +29,7 @@ public:
     void prepare(gfx::Device& device,render::float3 camera) {
         const auto fixed=[](float v){
             if(!std::isfinite(v)||std::abs(v)>1000000.f)throw std::out_of_range("NEREID host camera");
-            return Fixed::fromRaw(int64_t(std::llround(double(v)*Fixed::kOne)));
+            return fromQ16(int64_t(std::llround(double(v)*kQ16One)));
         };
         const Vec3 observer{fixed(camera.x),fixed(camera.y),fixed(camera.z)};
         scene_.update(device,&observer);

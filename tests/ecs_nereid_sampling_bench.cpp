@@ -12,7 +12,7 @@ namespace nw=aiverse::lib::nereid;
 
 static uint64_t sampleSignature(const nw::WaterSample& s) {
     return (s.found ? s.body.packed() : uint64_t(0)) ^
-           (s.found ? uint64_t(s.surfaceY.raw) : 0);
+           (s.found ? uint64_t(q16(s.surfaceY)) : 0);
 }
 struct Result { double microsecondsPerTick=0;uint64_t signature=0; };
 template<class Query>
@@ -31,16 +31,16 @@ static void caseRun(int bodies,int probesCount) {
         const Entity e=w.create();
         nw::WaterBodyComponent b;
         b.footprint=nw::WaterFootprint::Disc;
-        b.center={Fixed::fromInt((i%32)*20),Fixed{},
-                  Fixed::fromInt((i/32)*20)};
+        b.center={Real::fromInt((i%32)*20),Real{},
+                  Real::fromInt((i/32)*20)};
         b.radius=9_fx;b.surfaceY=10_fx;b.bottomY=-4_fx;
         b.priority=i%3;
         w.add<nw::WaterBodyComponent>(e,b);
     }
     std::vector<Vec3> probes;probes.reserve(size_t(probesCount));
     for(int i=0;i<probesCount;++i)
-        probes.push_back({Fixed::fromInt((i*17)%650),5_fx,
-                          Fixed::fromInt((i*29)%180)});
+        probes.push_back({Real::fromInt((i*17)%650),5_fx,
+                          Real::fromInt((i*29)%180)});
     constexpr int ticks=12;
     // Warm both paths; checksums are not reported as timing results.
     const nw::WaterQueryIndex warmIndex(w);

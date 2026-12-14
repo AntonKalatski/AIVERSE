@@ -10,27 +10,27 @@
 namespace aiverse::game {
 using namespace detail;
 namespace {
-Vec3 direction(Vec3 v) { v.y = Fixed{}; return fxNormalize(v); }
+Vec3 direction(Vec3 v) { v.y = Real{}; return fxNormalize(v); }
 
 
 // Distance along a swept disk, including contacts whose centres are beyond the endpoint.
-std::optional<Fixed> diskHit(Vec3 from, Vec3 dir, Fixed length, Vec3 centre, Fixed radius, bool spatial=false) {
+std::optional<Real> diskHit(Vec3 from, Vec3 dir, Real length, Vec3 centre, Real radius, bool spatial=false) {
     auto offset = spatial ? centre-from : flat(centre - from);
-    Fixed along = offset.dot(dir), square = offset.dot(offset), rr = radius * radius;
-    if (square <= rr) return Fixed{};
-    Fixed perpendicular = fxMax(Fixed{}, square - along * along);
+    Real along = offset.dot(dir), square = offset.dot(offset), rr = radius * radius;
+    if (square <= rr) return Real{};
+    Real perpendicular = fxMax(Real{}, square - along * along);
     if (perpendicular > rr) return {};
-    Fixed enter = along - fxSqrt(rr - perpendicular);
-    if (enter < Fixed{} || enter > length) return {};
+    Real enter = along - fxSqrt(rr - perpendicular);
+    if (enter < Real{} || enter > length) return {};
     return enter;
 }
 // Slab test against an expanded terrain cell; conservative square footprint at corners.
-std::optional<Fixed> boxHit(Vec3 from, Vec3 delta, int x, int z, Fixed radius) {
-    Fixed enter{}, leave = kOne;
-    auto axis = [&](Fixed p, Fixed d, int cell) {
-        Fixed lo = Fixed::fromInt(cell) - radius, hi = Fixed::fromInt(cell + 1) + radius;
-        if (!d.raw) return p >= lo && p <= hi;
-        Fixed a = (lo-p)/d, b = (hi-p)/d;
+std::optional<Real> boxHit(Vec3 from, Vec3 delta, int x, int z, Real radius) {
+    Real enter{}, leave = kOne;
+    auto axis = [&](Real p, Real d, int cell) {
+        Real lo = Real::fromInt(cell) - radius, hi = Real::fromInt(cell + 1) + radius;
+        if (!q16(d)) return p >= lo && p <= hi;
+        Real a = (lo-p)/d, b = (hi-p)/d;
         if (a > b) std::swap(a,b);
         enter = fxMax(enter,a); leave = fxMin(leave,b);
         return enter <= leave;
@@ -38,12 +38,12 @@ std::optional<Fixed> boxHit(Vec3 from, Vec3 delta, int x, int z, Fixed radius) {
     if (!axis(from.x,delta.x,x) || !axis(from.z,delta.z,z)) return {};
     return enter;
 }
-std::optional<Fixed> wallHit(const MapGrid& g, Vec3 from, Vec3 dir, Fixed length, Fixed radius) {
-    std::optional<Fixed> best;
+std::optional<Real> wallHit(const MapGrid& g, Vec3 from, Vec3 dir, Real length, Real radius) {
+    std::optional<Real> best;
     // At most one world unit per broad-phase slice; no bounding rectangle quadratic in travel.
-    Fixed offset{};
+    Real offset{};
     while (offset < length) {
-        Fixed part = fxMin(kOne,length-offset);
+        Real part = fxMin(kOne,length-offset);
         Vec3 a = from + dir*offset, delta = dir*part, b = a+delta;
         int x0 = int((fxMin(a.x,b.x)-radius).floorInt()), x1 = int((fxMax(a.x,b.x)+radius).floorInt());
         int z0 = int((fxMin(a.z,b.z)-radius).floorInt()), z1 = int((fxMax(a.z,b.z)+radius).floorInt());
@@ -55,7 +55,7 @@ std::optional<Fixed> wallHit(const MapGrid& g, Vec3 from, Vec3 dir, Fixed length
             }
             if (!solid) continue;
             if (auto t=boxHit(a,delta,x,z,radius)) {
-                Fixed d=offset+part*(*t);
+                Real d=offset+part*(*t);
                 if (!best || d<*best) best=d;
             }
         }
@@ -106,17 +106,17 @@ void GameCore::initProjectileProgram(Simulation& sim, Projectile& p, Vec3 start)
         const World& world=sim.world();
         const auto* targetTransform=world.tryGetConst<Transform>(p.target);
         if (world.alive(p.target) && world.has<Unit>(p.target) && targetTransform)
-            p.aim=lift(sim,targetTransform->pos,Fixed::fromRatio(6,10));
-        else p.aim=lift(sim,p.aim,Fixed::fromRatio(6,10));
-        const Fixed distance=surface ? surface->groundDist(start,p.aim) : dist2D(start,p.aim);
+            p.aim=lift(sim,targetTransform->pos,Real::fromRatio(6,10));
+        else p.aim=lift(sim,p.aim,Real::fromRatio(6,10));
+        const Real distance=surface ? surface->groundDist(start,p.aim) : dist2D(start,p.aim);
         const auto arc=projectile::fitTargetArc(*f,distance,p.speed);
         p.total=arc.duration; p.travel=arc.peak;
         projectile::initializeArcBallisticFallback(p.program,arc);
     } else if(p.effList>=0) {
         const auto& d=rules_.payloads[size_t(p.effList)][size_t(p.effIndex)].delivery;
         if(d.arc) {
-            const Fixed distance=surface ? surface->groundDist(start,p.aim) : dist2D(start,p.aim);
-            const Fixed duration=fxMax(Fixed::fromRatio(1,10),distance/p.speed);
+            const Real distance=surface ? surface->groundDist(start,p.aim) : dist2D(start,p.aim);
+            const Real duration=fxMax(Real::fromRatio(1,10),distance/p.speed);
             p.program.gravity=8_fx*d.arcHeight/(duration*duration);
             p.program.verticalSpeed=4_fx*d.arcHeight/duration;
             p.program.ballistic=true;
@@ -130,7 +130,7 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
     struct Spawn { Projectile p; Vec3 at; };
     std::vector<Spawn> spawns;
     const auto* surface=gs.surface.get();
-    Fixed maxRadius=Fixed::fromRatio(6,10);
+    Real maxRadius=Real::fromRatio(6,10);
     for (const auto& t:rules_.types) maxRadius=fxMax(maxRadius,t.radius);
     for (Entity entity:projectiles) {
         if (!w.alive(entity) || !w.has<Projectile>(entity)) continue;
@@ -140,20 +140,20 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
         const auto& f=*def; auto& s=p.program;
         Vec3 position=w.get<Transform>(entity).pos, previous=position;
         const bool spatial=surface || s.ballistic;
-        bool fitted=f.arc && p.total.raw>0;
+        bool fitted=f.arc && p.total > Real{};
         const projectile::FittedArc arc{p.total,p.travel};
-        auto up=[&](Vec3 at){return surface ? surface->up(at) : Vec3{Fixed{},1_fx,Fixed{}};};
+        auto up=[&](Vec3 at){return surface ? surface->up(at) : Vec3{Real{},1_fx,Real{}};};
         auto toward=[&](Vec3 at,Vec3 to){return surface ? fxNormalize(surface->tangent(at,to-at)) : direction(to-at);};
         auto distance=[&](Vec3 a,Vec3 b){return surface ? surface->groundDist(a,b) : dist2D(a,b);};
-        auto centreOf=[&](Entity e){return lift(sim,w.get<Transform>(e).pos,Fixed::fromRatio(6,10));};
-        auto endpoint=[&](Vec3 at,Fixed dt){
+        auto centreOf=[&](Entity e){return lift(sim,w.get<Transform>(e).pos,Real::fromRatio(6,10));};
+        auto endpoint=[&](Vec3 at,Real dt){
             if (fitted) {
                 if (dt>=arc.duration-s.age) return p.aim;
                 const auto step=projectile::targetArcStep(arc,s.age,dt);
                 Vec3 next=at+(p.aim-at)*step.fraction;
                 if (surface) {
                     const auto body=surface->bodyAt(at);
-                    const Fixed altitude=surface->altitude(at)+
+                    const Real altitude=surface->altitude(at)+
                         (surface->altitude(p.aim)-surface->altitude(at))*step.fraction+step.heightCorrection;
                     next=surface->toShell(next,surface->bodies[size_t(body)].radius+altitude);
                 } else next.y+=step.heightCorrection;
@@ -167,11 +167,11 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
             }
             return next;
         };
-        auto transport=[&](Vec3 at,Fixed dt){
+        auto transport=[&](Vec3 at,Real dt){
             s.verticalSpeed-=s.gravity*dt;
             if(surface)s.direction=fxNormalize(surface->tangent(at,s.direction));
         };
-        auto terrain=[&](Vec3 at,Vec3 dir,Fixed length)->std::optional<Fixed>{
+        auto terrain=[&](Vec3 at,Vec3 dir,Real length)->std::optional<Real>{
             if(!f.blockTerrain)return {};
             if(!surface&&!s.ballistic)return wallHit(gs.grid,at,dir,length,s.radius);
             auto blocked=[&](Vec3 q){
@@ -182,24 +182,24 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
                     if(!(gs.grid.flags[size_t(c)]&(kCellGround|kCellWater)) || (!gs.grid.dig.empty()&&gs.grid.dig[size_t(c)]))return true;
                     return surface->altitude(q)-s.radius<=surface->heightAt(q);
                 }
-                return q.y<=s.radius+(gs.grid.hf?gs.grid.surfaceHeight(q.x,q.z):Fixed{});
+                return q.y<=s.radius+(gs.grid.hf?gs.grid.surfaceHeight(q.x,q.z):Real{});
             };
-            auto wall=surface ? std::optional<Fixed>{} : wallHit(gs.grid,at,dir,length,s.radius);
-            if(blocked(at))return Fixed{};
+            auto wall=surface ? std::optional<Real>{} : wallHit(gs.grid,at,dir,length,s.radius);
+            if(blocked(at))return Real{};
             if(!blocked(at+dir*length))return wall;
-            Fixed lo{},hi=length;
-            for(int n=0;n<16&&hi.raw-lo.raw>1;++n){auto mid=(lo+hi)/2;if(blocked(at+dir*mid))hi=mid;else lo=mid;}
+            Real lo{},hi=length;
+            for(int n=0;n<16&&q16(hi)-q16(lo)>1;++n){auto mid=(lo+hi)/2;if(blocked(at+dir*mid))hi=mid;else lo=mid;}
             return wall ? fxMin(*wall,hi) : hi;
         };
         bool alive=true;
-        if (s.lifetimeLeft<=Fixed{} || s.distanceLeft<=Fixed{} ||
-            (!fitted && s.direction.lengthSq()==Fixed{})) alive=false;
+        if (s.lifetimeLeft<=Real{} || s.distanceLeft<=Real{} ||
+            (!fitted && s.direction.lengthSq()==Real{})) alive=false;
         if (fitted && surface && surface->bodyAt(position)!=surface->bodyAt(p.aim)) alive=false;
         auto eligible = [&](Entity target) {
             if (target==p.source || !w.alive(target) || !w.has<Unit>(target) || !w.has<Transform>(target) || !w.has<Owner>(target) || seen(s,target)) return false;
             if(surface && surface->bodyAt(w.get<Transform>(target).pos)!=surface->bodyAt(position))return false;
             const auto& u=w.get<Unit>(target);
-            if (u.hp<=Fixed{} || (f.arc && (u.flags & kUnitOffMap))) return false;
+            if (u.hp<=Real{} || (f.arc && (u.flags & kUnitOffMap))) return false;
             if (p.effList>=0) return filterOk(sim,rules_.payloads[size_t(p.effList)][size_t(p.effIndex)].filter,target,p.owner,p.source);
             const uint8_t owner=w.get<Owner>(target).player;
             // kLayerHitsNeutral (arsenal free fire): passive neutral bodies (parked cars) stop the shot too
@@ -218,11 +218,11 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
             });
         };
         auto contact = [&](Vec3 at) {
-            auto branch=projectile::contact(s,p.speed,f,[&](size_t i){split(i,at);},[&](Fixed radius)->std::optional<projectile::Target>{
-                Entity next;Fixed best=radius;
+            auto branch=projectile::contact(s,p.speed,f,[&](size_t i){split(i,at);},[&](Real radius)->std::optional<projectile::Target>{
+                Entity next;Real best=radius;
                 gs.hash.query(at,radius+maxRadius,[&](Entity candidate){
                     if(!eligible(candidate))return;
-                    Fixed d=distance(at,w.get<Transform>(candidate).pos);
+                    Real d=distance(at,w.get<Transform>(candidate).pos);
                     if(d>radius)return;
                     // Curved shots may clear intervening terrain; actual sweeps remain authoritative.
                     if(!spatial&&terrain(at,toward(at,centreOf(candidate)),d))return;
@@ -251,7 +251,7 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
                 // payload and index-sorted splash (not the ordinary shot's
                 // deferred payload or spatial-query iteration order).
                 const WeaponDef* wd=projectileWeapon(shot);
-                const Fixed damage=shot.damage*ps.damageScale;
+                const Real damage=shot.damage*ps.damageScale;
                 lib::mechanics::resolveOrderedProjectileImpact(
                     {entity,shot.source,target,at,damage,shot.splash},
                     [&](Entity victim) {
@@ -264,7 +264,7 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
                             applyPayload(sim,shot.onHit,ctx);
                         }
                     },
-                    [&](Vec3 centre,Fixed radius,auto&& visit) {
+                    [&](Vec3 centre,Real radius,auto&& visit) {
                         std::vector<Entity> splash;
                         gs.hash.query(centre,radius,[&](Entity candidate) {
                             if (candidate!=target && eligible(candidate) &&
@@ -288,19 +288,19 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
             // A non-homing target that has moved away is not magically hit.
             Entity victim=kNullEntity;
             if (eligible(p.target) && projectile::magnitude(centreOf(p.target)-position)<=
-                s.radius+fxMax(Fixed::fromRatio(6,10),rules_.types[w.get<Unit>(p.target).type].radius))
+                s.radius+fxMax(Real::fromRatio(6,10),rules_.types[w.get<Unit>(p.target).type].radius))
                 victim=p.target;
             if (victim.valid() && s.hit.size()<256) s.hit.push_back(victim);
             impact(p,victim,position);
             arcLanded=true; alive=false;
         };
-        Fixed timeLeft=fxMin(sim.dt(),s.lifetimeLeft);
-        while (alive && timeLeft>Fixed{}) {
+        Real timeLeft=fxMin(sim.dt(),s.lifetimeLeft);
+        while (alive && timeLeft>Real{}) {
             // Stop exactly at the next timed Split so children start at its actual location.
             if (fitted && s.age>=arc.duration) { landArc(); break; }
-            Fixed slice=projectile::sliceTime(s,p.speed,timeLeft,spatial);
+            Real slice=projectile::sliceTime(s,p.speed,timeLeft,spatial);
             if (fitted) slice=fxMin(slice,arc.duration-s.age);
-            if(surface) slice=fxMin(slice,fxMax(Fixed::fromRaw(1),surface->cellSize(surface->bodyAt(position))/4/(p.speed+fxAbs(s.verticalSpeed)+1_fx)));
+            if(surface) slice=fxMin(slice,fxMax(fromQ16(1),surface->cellSize(surface->bodyAt(position))/4/(p.speed+fxAbs(s.verticalSpeed)+1_fx)));
             for (size_t i=0;i<s.cursor;++i) {
                 const auto& m=f.modifiers[i];
                 if (m.kind!=ProjectileModKind::Split || !m.timed || (s.consumed & (1u<<i))) continue;
@@ -310,28 +310,28 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
             if (f.homing && eligible(p.target)) {
                 const Vec3 aim=centreOf(p.target);
                 Vec3 heading=toward(position,aim);
-                if (heading.lengthSq()>Fixed{}) s.direction=heading;
+                if (heading.lengthSq()>Real{}) s.direction=heading;
                 if (fitted) p.aim=aim;
             }
             if (fitted) {
                 // A moving target can require a larger horizontal velocity.
                 // Use bounded chords even during catch-up guidance.
-                const Fixed left=arc.duration-s.age;
-                const Fixed speed=distance(position,p.aim)/left;
+                const Real left=arc.duration-s.age;
+                const Real speed=distance(position,p.aim)/left;
                 slice=fxMin(slice,projectile::sliceTime(s,fxMax(p.speed,speed),slice,true));
                 // Endpoint guidance also changes altitude; bound the actual
                 // chord, not just the horizontal speed estimate.
-                for (int n=0;n<16 && slice.raw>1 &&
-                    projectile::magnitude(endpoint(position,slice)-position)>Fixed::fromRatio(1,4);++n)
-                    slice=fxMax(Fixed::fromRaw(1),slice/2);
+                for (int n=0;n<16 && q16(slice)>1 &&
+                    projectile::magnitude(endpoint(position,slice)-position)>Real::fromRatio(1,4);++n)
+                    slice=fxMax(fromQ16(1),slice/2);
             }
             Vec3 delta=endpoint(position,slice)-position;
-            Fixed fullLength=spatial?projectile::magnitude(delta):p.speed*slice,length=fxMin(s.distanceLeft,fullLength);
-            if (length<=Fixed{}) {
+            Real fullLength=spatial?projectile::magnitude(delta):p.speed*slice,length=fxMin(s.distanceLeft,fullLength);
+            if (length<=Real{}) {
                 position+=delta;transport(position,slice);
-                s.lifetimeLeft=fxMax(Fixed{},s.lifetimeLeft-slice);s.age+=slice;timeLeft-=slice;
+                s.lifetimeLeft=fxMax(Real{},s.lifetimeLeft-slice);s.age+=slice;timeLeft-=slice;
                 if (fitted && s.age>=arc.duration) { position=p.aim; landArc(); }
-                else if(s.lifetimeLeft<=Fixed{})alive=false;
+                else if(s.lifetimeLeft<=Real{})alive=false;
                 continue;
             }
             Vec3 heading=spatial?projectile::unit(delta):s.direction;
@@ -340,12 +340,12 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
             auto building=shotWeapon&&shotWeapon->hitsWalls?projectileWall(w,rules_,position,heading,length,s.radius):WallContact{};
             if(building.distance&&(!wall||*building.distance<=*wall))wall=building.distance;
             else building={};
-            struct Hit { Fixed distance; Entity target; };
+            struct Hit { Real distance; Entity target; };
             std::vector<Hit> hits;
             Vec3 centre=position+heading*(length/2);
             gs.hash.query(centre,length/2+s.radius+maxRadius,[&](Entity t) {
                 if (!eligible(t)) return;
-                auto d=diskHit(position,heading,length,spatial?centreOf(t):w.get<Transform>(t).pos,s.radius+fxMax(spatial?Fixed::fromRatio(6,10):Fixed{},rules_.types[w.get<Unit>(t).type].radius),spatial);
+                auto d=diskHit(position,heading,length,spatial?centreOf(t):w.get<Transform>(t).pos,s.radius+fxMax(spatial?Real::fromRatio(6,10):Real{},rules_.types[w.get<Unit>(t).type].radius),spatial);
                 if (d && (!wall || *d<*wall)) hits.push_back({*d,t}); // wall wins an exact tie
             });
             std::sort(hits.begin(),hits.end(),[](const Hit& a,const Hit& b){return a.distance!=b.distance ? a.distance<b.distance : a.target.index<b.target.index;});
@@ -353,22 +353,22 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
             // and an impact payload may teleport, spawn or kill another candidate.
             if (!hits.empty()) {
                 const auto hit=hits.front();
-                Fixed elapsed=fxMin(slice,slice*(hit.distance/fullLength));
+                Real elapsed=fxMin(slice,slice*(hit.distance/fullLength));
                 position+=heading*hit.distance;
                 transport(position,elapsed);
-                s.distanceLeft=fxMax(Fixed{},s.distanceLeft-hit.distance);
-                s.lifetimeLeft=fxMax(Fixed{},s.lifetimeLeft-elapsed); s.age+=elapsed; timeLeft-=elapsed;
+                s.distanceLeft=fxMax(Real{},s.distanceLeft-hit.distance);
+                s.lifetimeLeft=fxMax(Real{},s.lifetimeLeft-elapsed); s.age+=elapsed; timeLeft-=elapsed;
                 if (s.hit.size()>=256) { alive=false; break; }
                 s.hit.push_back(hit.target);
                 Projectile shot=p;
                 bool replaced=contact(position);
                 if(shotWeapon&&!shotWeapon->wrecksTag.empty()&&w.has<Unit>(hit.target)&&
                    (rules_.types[w.get<Unit>(hit.target).type].tags&rules_.tagMask(shotWeapon->wrecksTag)))
-                    shot.damage=fxMax(shot.damage,w.get<Unit>(hit.target).hp*100+Fixed::fromInt(1000));
+                    shot.damage=fxMax(shot.damage,w.get<Unit>(hit.target).hp*100+Real::fromInt(1000));
                 impact(shot,hit.target,position);
                 if (replaced) { alive=false; break; }
                 bool pass=projectile::pass(s,f);
-                if (!pass || s.distanceLeft<=Fixed{} || s.lifetimeLeft<=Fixed{}) { alive=false; break; }
+                if (!pass || s.distanceLeft<=Real{} || s.lifetimeLeft<=Real{}) { alive=false; break; }
                 if (fitted) { fitted=false; p.total={}; p.travel={}; }
                 continue;
             }
@@ -378,21 +378,21 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
                 gs.trig.vars[key+"x"]=position.x+heading.x*(*building.distance);
                 gs.trig.vars[key+"z"]=position.z+heading.z*(*building.distance);
             }
-            Fixed finish=wall ? *wall : length;
+            Real finish=wall ? *wall : length;
             position+=(!wall&&finish==fullLength)?delta:heading*finish;
             transport(position,slice);
-            s.distanceLeft=fxMax(Fixed{},s.distanceLeft-finish);
-            s.lifetimeLeft=fxMax(Fixed{},s.lifetimeLeft-slice); s.age+=slice; timeLeft-=slice;
+            s.distanceLeft=fxMax(Real{},s.distanceLeft-finish);
+            s.lifetimeLeft=fxMax(Real{},s.lifetimeLeft-slice); s.age+=slice; timeLeft-=slice;
             if (fitted && !wall && finish==fullLength && s.age>=arc.duration) {
                 position=p.aim; landArc();
-            } else if (wall || s.distanceLeft<=Fixed{} || s.lifetimeLeft<=Fixed{}) { alive=false; spent=true; }
+            } else if (wall || s.distanceLeft<=Real{} || s.lifetimeLeft<=Real{}) { alive=false; spent=true; }
             if (alive) for (size_t i=0;i<s.cursor;++i) {
                 const auto& m=f.modifiers[i];
                 if (m.kind==ProjectileModKind::Split && m.timed && !(s.consumed&(1u<<i)) && s.age>=m.after) split(i,position);
             }
         }
         // free fire (arsenal, kLayerFreeFire): a splash weapon goes off where its flight ends (a rocket into a wall)
-        if (!arcLanded && spent && p.effList<0 && p.splash>Fixed{} && (p.layers&kLayerFreeFire) && p.sourceType<rules_.types.size() && p.weapon>=0) {
+        if (!arcLanded && spent && p.effList<0 && p.splash>Real{} && (p.layers&kLayerFreeFire) && p.sourceType<rules_.types.size() && p.weapon>=0) {
             const auto& wd=rules_.types[p.sourceType].weapons[size_t(p.weapon)];
             std::vector<Entity> splash;
             gs.hash.query(position,p.splash+maxRadius,[&](Entity t) {
@@ -401,7 +401,7 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
             std::sort(splash.begin(),splash.end(),[](Entity a,Entity b){return a.index<b.index;});
             for (Entity t:splash) dealDamage(sim,t,p.damage*s.damageScale,p.damageType,p.source,p.owner,&wd);
         }
-        if (!alive && (arcLanded || spent || p.splash>Fixed{}) && p.effList<0 && (p.layers&kLayerFreeFire) && p.weapon>=0)
+        if (!alive && (arcLanded || spent || p.splash>Real{}) && p.effList<0 && (p.layers&kLayerFreeFire) && p.weapon>=0)
             sim.emit({kEvShotEnd,p.owner,p.source,kNullEntity,int64_t(p.weapon),position});   // sparks at the wall, the rocket's blast (fx / audio "end")
         if (w.alive(entity) && w.has<Projectile>(entity)) {
             w.get<Projectile>(entity)=std::move(p);
@@ -415,7 +415,7 @@ void GameCore::sysProjectilePrograms(Simulation& sim, const std::vector<Entity>&
     // New projectiles never get a second movement update in their birth tick.
     for (auto& spawn:spawns) {
         Entity e=w.create();
-        w.add<Transform>(e,Transform{spawn.at,spawn.at,Fixed{}});
+        w.add<Transform>(e,Transform{spawn.at,spawn.at,Real{}});
         w.add<Owner>(e,Owner{spawn.p.owner});
         w.add<Projectile>(e,std::move(spawn.p));
         const auto& p=w.get<Projectile>(e);

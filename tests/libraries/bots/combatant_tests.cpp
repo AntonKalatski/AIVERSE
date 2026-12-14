@@ -25,12 +25,12 @@ void policies(){
     auto known=s.lastKnown;
     auto hidden=map();hidden.member("colliders").push(Json::parse(R"({"id":2,"min":[-4,0,3],"max":[4,4,5]})"));
     auto blocked=make(rules(),hidden);ActorState unseen;auto noTarget=combatantCommand(*blocked,module(*blocked),1,c,{},unseen);CHECK(noTarget&&unseen.target==0&&!(input(*noTarget).buttons&actor::Fire));
-    m.character(*sim,2).pos={0_fx,Fixed::fromRatio(1,100),-10_fx};auto next=combatantCommand(*sim,m,1,c,{},s);CHECK(next&&s.lastKnown==known&&s.decision==ActorDecision::Investigate&&!(input(*next).buttons&actor::Fire));
+    m.character(*sim,2).pos={0_fx,Real::fromRatio(1,100),-10_fx};auto next=combatantCommand(*sim,m,1,c,{},s);CHECK(next&&s.lastKnown==known&&s.decision==ActorDecision::Investigate&&!(input(*next).buttons&actor::Fire));
     auto bytes=saveFps(s);ActorState restored;CHECK(loadFps(bytes,restored)&&saveFps(restored)==bytes);
     CHECK(!loadFps(bytes.substr(0,bytes.size()-1),restored)&&saveFps(restored)==bytes);CHECK(!loadFps(bytes+"x",restored));
     // Team mate in the actual firing ray suppresses fire.
-    auto friendly=make();auto& fm=module(*friendly);fm.character(*friendly,3).pos={0_fx,Fixed::fromRatio(1,100),5_fx};
-    ActorState fs;c.reactionTicks=0;c.turnPerTick=Fixed::fromRatio(1,2);auto safe=combatantCommand(*friendly,fm,1,c,{},fs);CHECK(safe&&!(input(*safe).buttons&actor::Fire));
+    auto friendly=make();auto& fm=module(*friendly);fm.character(*friendly,3).pos={0_fx,Real::fromRatio(1,100),5_fx};
+    ActorState fs;c.reactionTicks=0;c.turnPerTick=Real::fromRatio(1,2);auto safe=combatantCommand(*friendly,fm,1,c,{},fs);CHECK(safe&&!(input(*safe).buttons&actor::Fire));
     auto reload=make();module(*reload).character(*reload,1).ammo=0;ActorState rs;auto ri=combatantCommand(*reload,module(*reload),1,c,{},rs);CHECK(ri&&(input(*ri).buttons&actor::Reload));
     auto zoneRules=rules();zoneRules.member("actor").set("mode",Json::string("battleRoyale"));zoneRules.member("actor").set("zone",Json::parse(R"({"center":[30,0,0],"radius":5,"endRadius":1})"));
     auto zone=make(zoneRules);ActorState zs;CHECK(combatantCommand(*zone,module(*zone),1,c,{},zs)&&zs.decision==ActorDecision::Zone);
@@ -38,7 +38,7 @@ void policies(){
 void expandedWeapons(){
     auto sim=make();auto& m=module(*sim);auto self=m.character(*sim,1);self.blindUntil=10;ActorState state;auto cfg=combatantConfig(Json::parse(R"({"preset":"hard","reactionTicks":0})"));
     auto blind=combatantCommand(*sim,m,1,cfg,{},state);CHECK(blind&&state.target==0&&!(input(*blind).buttons&actor::Fire));
-    self.prone=true;CHECK(eye(self,m.config().motor).y==self.pos.y+actor::stanceHeight(self,m.config().motor)-Fixed::fromRatio(1,10));
+    self.prone=true;CHECK(eye(self,m.config().motor).y==self.pos.y+actor::stanceHeight(self,m.config().motor)-Real::fromRatio(1,10));
     auto r=rules();r.member("actor").set("weapons",Json::parse(R"([{"range":100},{"range":2,"automatic":false,"intervalTicks":1}])"));
     auto ranged=make(r);auto& rm=module(*ranged);rm.character(*ranged,1).weaponIndex=1;ActorState rs;
     auto limited=combatantCommand(*ranged,rm,1,cfg,{},rs);CHECK(limited&&!(input(*limited).buttons&actor::Fire));
@@ -50,8 +50,8 @@ void expandedWeapons(){
 void navigation(){
     world::SpatialWorld w;CHECK(w.add({1,{{-2_fx,0_fx,3_fx},{2_fx,4_fx,7_fx}}}));
     auto nodes=readWaypoints(Json::parse(R"([{"point":[5,0,2],"links":[1]},{"point":[5,0,8],"links":[0],"cover":true}])"));
-    auto step=waypointStep(w,nodes,{},{0_fx,0_fx,10_fx},Fixed::fromRatio(3,10),Fixed::fromRatio(18,10));CHECK(step&&step->x==5_fx);
-    CHECK(!waypointStep(w,{}, {},{0_fx,0_fx,10_fx},Fixed::fromRatio(3,10),Fixed::fromRatio(18,10)));
+    auto step=waypointStep(w,nodes,{},{0_fx,0_fx,10_fx},Real::fromRatio(3,10),Real::fromRatio(18,10));CHECK(step&&step->x==5_fx);
+    CHECK(!waypointStep(w,{}, {},{0_fx,0_fx,10_fx},Real::fromRatio(3,10),Real::fromRatio(18,10)));
     bool bad=false;try{readWaypoints(Json::parse(R"([{"point":[0,0,0],"links":[9]}])"));}catch(const JsonError&){bad=true;}CHECK(bad);
 }
 void combatRestore(){

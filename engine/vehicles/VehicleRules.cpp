@@ -7,10 +7,10 @@
 namespace aiverse::vehicles {
 
 namespace {
-const Fixed kUnit = Fixed::fromInt(1);
-Fixed number(const Json& j, const char* key, Fixed def, const std::string& where, bool positive) {
-    Fixed v = j.getFx(key, def);
-    if (v.raw < 0 || (positive && v.raw == 0))
+const Real kUnit = Real::fromInt(1);
+Real number(const Json& j, const char* key, Real def, const std::string& where, bool positive) {
+    Real v = j.getFx(key, def);
+    if (v < Real{} || (positive && v == Real{}))
         throw std::runtime_error(where + "." + key + (positive ? ": must be positive" : ": must not be negative"));
     return v;
 }
@@ -57,7 +57,7 @@ DriveRules parseDriving(const Json& j, const std::vector<std::string>& ids) {
         d.length = number(v, "length", d.length, where, true);
         d.width = number(v, "width", d.width, where, true);
         if (d.width > d.length) throw std::runtime_error(where + ": width must not exceed length");
-        if (d.length > Fixed::fromInt(8)) throw std::runtime_error(where + ".length: at most 8 cells");
+        if (d.length > Real::fromInt(8)) throw std::runtime_error(where + ".length: at most 8 cells");
         if (v["wheeled"].isObject()) lm::vehicleDataDetail::wheeled(v["wheeled"], where + ".wheeled", d.def.wheeled);
         if (!lm::valid(d.def)) throw std::runtime_error(where + ".wheeled: invalid controller parameters");
         r.vehicles.push_back(std::move(d));

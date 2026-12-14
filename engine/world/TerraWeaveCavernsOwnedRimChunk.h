@@ -7,7 +7,7 @@ namespace aiverse::terraweave::caverns {
 struct CaveOwnedRimRequest {
     ChunkKey3 key{};
     uint64_t entranceId=0;
-    Fixed lowerPlane{};
+    Real lowerPlane{};
 };
 struct CaveOwnedRimChunk {
     CaveCertifiedChunk candidate;
@@ -33,9 +33,9 @@ inline CaveOwnedRimChunk prepareOwnedRimChunk(const CaveCertifiedChunk& source,
     const auto original=prepareCaveVolumeCollision(source.mesh,source.resolution,
         source.spacingCm,source.sourceRevision);
     const int64_t spanCm=int64_t(source.resolution)*source.spacingCm;
-    const Vec3 origin{Fixed::fromRatio(source.mesh.key.x*spanCm,100),
-        Fixed::fromRatio(source.mesh.key.y*spanCm,100),Fixed::fromRatio(source.mesh.key.z*spanCm,100)};
-    const auto extent=Fixed::fromRatio(spanCm,100);
+    const Vec3 origin{Real::fromRatio(source.mesh.key.x*spanCm,100),
+        Real::fromRatio(source.mesh.key.y*spanCm,100),Real::fromRatio(source.mesh.key.z*spanCm,100)};
+    const auto extent=Real::fromRatio(spanCm,100);
     const auto inside=[&](Vec3 p){
         return p.x>origin.x&&p.y>origin.y&&p.z>origin.z&&
             p.x<origin.x+extent&&p.y<origin.y+extent&&p.z<origin.z+extent;
@@ -62,7 +62,7 @@ inline CaveOwnedRimChunk prepareOwnedRimChunk(const CaveCertifiedChunk& source,
     TerrainPatch before,after;
     before.collision=original.triangles;after.collision=replacement.collision.triangles;
     const auto o=surfaceVertexKey(origin);
-    for(unsigned axis=0;axis<3;++axis)for(const auto plane:{o[axis],o[axis]+extent.raw})
+    for(unsigned axis=0;axis<3;++axis)for(const auto plane:{o[axis],o[axis]+q16(extent)})
         if(surfaceTileEdge(before,axis,plane)!=surfaceTileEdge(after,axis,plane))
             throw std::invalid_argument("Caverns rim replacement changes exterior chunk seam");
     CaveOwnedRimChunk result;

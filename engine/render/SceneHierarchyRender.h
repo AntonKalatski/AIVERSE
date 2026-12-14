@@ -10,7 +10,7 @@ inline mat4 hierarchyMatrix(const AffineTransform& source,Vec3 renderOrigin={}) 
     for(int row=0;row<3;++row) {
         for(int col=0;col<3;++col)
             out.at(row,col)=float(source.at(size_t(row),size_t(col)).toDouble());
-        const Fixed offset=row==0?renderOrigin.x:row==1?renderOrigin.y:renderOrigin.z;
+        const Real offset=row==0?renderOrigin.x:row==1?renderOrigin.y:renderOrigin.z;
         out.at(row,3)=float((source.at(size_t(row),3)-offset).toDouble());
     }
     return out;

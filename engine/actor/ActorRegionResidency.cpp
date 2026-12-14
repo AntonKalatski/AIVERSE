@@ -27,7 +27,7 @@ void ActorHost::setupResidency(Simulation& sim,const Json& block) {
     // An observer must never reach a parked object: raise the radius to the
     // largest interaction reach (weapons, explosions, interaction, melee)
     // plus one region of travel margin. Parked regions are always beyond it.
-    Fixed reach=fxMax(config_.systems.interactRange,fxMax(config_.systems.blastRadius,
+    Real reach=fxMax(config_.systems.interactRange,fxMax(config_.systems.blastRadius,
         fxMax(config_.systems.flashRadius,config_.systems.smokeRadius)));
     for(const auto& weapon:config_.weapons)reach=fxMax(reach,weapon.range);
     reach=fxMax(reach,fxMax(config_.melee.range,config_.melee.lockRange));
@@ -62,9 +62,9 @@ void ActorHost::setupResidency(Simulation& sim,const Json& block) {
 }
 
 world::Bounds ActorHost::residencyCellBounds(world::Cell cell) {
-    const Vec3 min{Fixed::fromInt(int64_t(cell.x)*kRegionCell),Fixed::fromInt(int64_t(cell.y)*kRegionCell),
-                   Fixed::fromInt(int64_t(cell.z)*kRegionCell)};
-    const Fixed edge=Fixed::fromInt(kRegionCell)-Fixed::fromRatio(1,1000);
+    const Vec3 min{Real::fromInt(int64_t(cell.x)*kRegionCell),Real::fromInt(int64_t(cell.y)*kRegionCell),
+                   Real::fromInt(int64_t(cell.z)*kRegionCell)};
+    const Real edge=Real::fromInt(kRegionCell)-Real::fromRatio(1,1000);
     return {min,min+Vec3{edge,edge,edge}};
 }
 

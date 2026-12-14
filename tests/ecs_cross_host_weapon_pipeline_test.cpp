@@ -32,11 +32,11 @@ public:
         target=world.create();
         world.add<Tag>(gun);
         world.add<lg::WeaponParametersComponent>(gun,
-            lg::WeaponParametersComponent{20_fx,Fixed{},Fixed{},60,6,35});
+            lg::WeaponParametersComponent{20_fx,Real{},Real{},60,6,35});
         world.add<lg::WeaponStateComponent>(gun,lg::WeaponStateComponent{1,0});
         world.add<lg::FireIntentComponent>(gun,
-            lg::FireIntentComponent{{Fixed{},Fixed{},Fixed{}},
-                                    {1_fx,Fixed{},Fixed{}},true});
+            lg::FireIntentComponent{{Real{},Real{},Real{}},
+                                    {1_fx,Real{},Real{}},true});
         world.add<lg::HitPointsComponent>(target,lg::HitPointsComponent{100,100});
         lg::ColliderEntityIndex targets;
         targets.byCollider.emplace(42,target);
@@ -81,7 +81,7 @@ public:
                 if(!world.alive(e))return;
                 hash.u64(e.packed());
                 hash.u32(p.shotId);
-                hash.i64(p.state.position.x.raw);
+                hash.i64(q16(p.state.position.x));
                 hash.u32(p.state.age);
             });
     }
@@ -211,7 +211,7 @@ uint64_t exerciseFractionalCadence(bool cow) {
     auto* params=sim.world().tryGet<lg::WeaponParametersComponent>(host->gun);
     auto* state=sim.world().tryGet<lg::WeaponStateComponent>(host->gun);
     require(params&&state,"missing cadence fixture");
-    params->firePeriod=Fixed::fromRatio(1,32); // four shots per 1/8 second tick
+    params->firePeriod=Real::fromRatio(1,32); // four shots per 1/8 second tick
     state->ammo=8;
     auto request=[&] {
         sim.world().get<lg::FireIntentComponent>(host->gun).requested=true;

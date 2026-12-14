@@ -17,18 +17,18 @@ TEST(map_rules_override_tuning_blocks) {
     {
         auto sim = makeSimJson(td, withMapRules(tdMap, R"({"topDown": {"escape": {"cooldown": 7}, "squad": {"fireWhileMoving": true}}})"));
         const auto& R = mod(*sim).directControl()->rules();
-        CHECK(R.escape.enabled && R.escape.cooldown == Fixed::fromInt(7) && R.escape.duration == Fixed::fromInt(1));
-        CHECK(R.squad.fireWhileMoving && R.squad.radius == Fixed::fromInt(2));
+        CHECK(R.escape.enabled && R.escape.cooldown == Real::fromInt(7) && R.escape.duration == Real::fromInt(1));
+        CHECK(R.squad.fireWhileMoving && R.squad.radius == Real::fromInt(2));
         auto off = makeSimJson(td, withMapRules(tdMap, R"({"topDown": {"escape": null}})"));   // null removes the key
         CHECK(!mod(*off).directControl()->rules().escape.enabled);
         auto plain = makeSimJson(td, tdMap);   // no "rules": the game's own values
-        CHECK(mod(*plain).directControl()->rules().escape.cooldown == Fixed::fromInt(3));
+        CHECK(mod(*plain).directControl()->rules().escape.cooldown == Real::fromInt(3));
     }
     // raid: any key of the block
     {
         auto sim = makeSimJson(kRaidRules, withMapRules(raidMap(""), R"({"raid": {"duration": 60, "pickupRadius": 4, "extraction": {"channel": 3}}})"));
         const auto& R = mod(*sim).rules().raid;
-        CHECK(R.enabled && R.duration == Fixed::fromInt(60) && R.pickupRadius == Fixed::fromInt(4));
+        CHECK(R.enabled && R.duration == Real::fromInt(60) && R.pickupRadius == Real::fromInt(4));
     }
     // progression: offers at the summon circles and a per-map xp table (a list replaces the game's list)
     {
@@ -43,7 +43,7 @@ TEST(map_rules_override_tuning_blocks) {
         auto sim = makeSimJson(kEncRules, withMapRules(encMap(R"({"type":"hero","owner":1,"pos":[5.5,5.5]})"),
             R"({"encounters": {"bosses": {"golem": {"engageRange": 20}}, "mobs": {"crawler": {"aggroRange": 9}}}})"));
         const auto& R = mod(*sim).encounters()->rules();
-        CHECK(R.bosses.size() == 1 && R.bosses[0].engage == Fixed::fromInt(20));
+        CHECK(R.bosses.size() == 1 && R.bosses[0].engage == Real::fromInt(20));
     }
     // errors: blocks / keys a map may not touch, wrong shapes, and the block's own validation of the merged result
     CHECK(mapRulesThrow(td, withMapRules(tdMap, R"({"types": {}})"), "map rules.types"));

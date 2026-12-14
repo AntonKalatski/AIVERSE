@@ -42,7 +42,7 @@ struct TrafficService {
     uint8_t answers = kIncidentInjured;      // TrafficIncidentKind
     std::vector<TrafficWeighted> types;      // vehicles (driving vehicles)
     std::vector<uint16_t> stations;          // map object types it drives out of (sorted); none in range: from out of sight
-    Fixed range = Fixed::fromInt(90);        // cells: how far a station may be from the incident
+    Real range = Real::fromInt(90);        // cells: how far a station may be from the incident
     uint16_t crew = UINT16_MAX;              // people who get out at the scene (medics, officers, firemen); none: the vehicle works
     int crewCount = 2;
     bool custody = false;                // police: officers detain an unarmed offender and take him to the station instead of fighting
@@ -51,7 +51,7 @@ struct TrafficService {
     bool carry = false;                  // ambulance: the crew carries the patient to the vehicle and delivers him to a hospital
     uint32_t workTicks = 100, maxWorkTicks = 1200;
     int max = 1;                             // vehicles on call at a time
-    Fixed speedMin = Fixed::fromInt(12), speedMax = Fixed::fromInt(15);
+    Real speedMin = Real::fromInt(12), speedMax = Real::fromInt(15);
     bool siren = true;                       // drives as an emergency vehicle
     uint8_t owner = 0;
 };
@@ -59,11 +59,11 @@ struct TrafficService {
 struct TrafficIncidentRules {
     uint16_t body = UINT16_MAX, wreck = UINT16_MAX, fire = UINT16_MAX;   // prop types left by a death / an explosion
     uint32_t bodyTicks = 1800, wreckTicks = 6000, burnTicks = 900, crimeTicks = 1200, timeoutTicks = 3000;
-    Fixed fireDamage = Fixed::fromInt(6), fireRadius = Fixed::fromRatio(6, 5);   // per second, cells
-    Fixed lethal = Fixed::fromInt(2);        // a single blow of this many times the max hp is final
+    Real fireDamage = Real::fromInt(6), fireRadius = Real::fromRatio(6, 5);   // per second, cells
+    Real lethal = Real::fromInt(2);        // a single blow of this many times the max hp is final
     uint32_t treatTicks = 1200;              // in hospital this long, then the person walks out of it
     uint32_t abandonTicks = 0;               // a car a hero left on a driving lane this long is towed (0: never)
-    Fixed witness = Fixed::fromInt(7);       // a crime is reported when somebody is this close to it
+    Real witness = Real::fromInt(7);       // a crime is reported when somebody is this close to it
     std::vector<std::pair<uint16_t, uint16_t>> bodies;   // incidents.bodies: {type: body type} a casualty of that type leaves (sorted)
     uint16_t bodyFor(uint16_t type) const {
         auto it = std::lower_bound(bodies.begin(), bodies.end(), std::pair<uint16_t, uint16_t>{type, 0});
@@ -91,7 +91,7 @@ struct TrafficPopulationRules {
     std::vector<TrafficPlaceKind> kinds;
     std::vector<std::pair<uint16_t, uint16_t>> objects;   // (object type, kind): map objects that are places, sorted
     std::vector<TrafficWeighted> types;      // who they are (default: pedestrians.types)
-    Fixed walk = Fixed::fromRatio(2, 5);     // cells / s of those nobody watches
+    Real walk = Real::fromRatio(2, 5);     // cells / s of those nobody watches
     uint32_t updatePeriodTicks = 0;         // zero: two seconds at simulation tick rate
     uint32_t maxUpdatesPerTick = 0;        // zero: no explicit cap on scheduled decisions
     int live = 60;                           // citizens on the street as real people at a time, on top of pedestrians.max
@@ -99,9 +99,9 @@ struct TrafficPopulationRules {
     int carShare = 0, busShare = 0;          // percent of the citizens
     int parents = 0;                         // percent of the working citizens who take a child to school on the way
     std::vector<TrafficWeighted> carTypes;   // their cars (default: cars.types)
-    Fixed drive = Fixed::fromRatio(5, 2), ride = Fixed::fromRatio(3, 2);   // cells / s unseen: driving, on the bus
+    Real drive = Real::fromRatio(5, 2), ride = Real::fromRatio(3, 2);   // cells / s unseen: driving, on the bus
     int parked = 16;                         // their cars standing at the kerb as real cars at a time (near the heroes)
-    Fixed stopRange = Fixed::fromInt(30);    // cells: how far from the door a bus stop may be
+    Real stopRange = Real::fromInt(30);    // cells: how far from the door a bus stop may be
 };
 enum TrafficCommute : uint8_t { kCommuteWalk = 0, kCommuteCar, kCommuteBus };
 // The stretch of the way a travelling citizen is on: on foot to the door, to the bus stop, waiting at it (only as a
@@ -161,11 +161,11 @@ struct TrafficRules {
     std::vector<TrafficWeighted> cars;       // vehicle types (must be "driving" vehicles), by weight
     int maxCars = 16;
     uint8_t carOwner = 0;
-    Fixed spawnMin = Fixed::fromInt(14), spawnMax = Fixed::fromInt(26), despawn = Fixed::fromInt(34);   // cells from a hero
-    Fixed speedMin = Fixed::fromInt(8), speedMax = Fixed::fromInt(12);   // m/s cruise
-    Fixed turnSpeed = Fixed::fromInt(5);                                 // m/s through turns
-    Fixed decel = Fixed::fromInt(5);                                     // m/s^2 planned braking
-    Fixed gap = Fixed::fromRatio(1, 2);                                  // cells kept to the obstacle ahead
+    Real spawnMin = Real::fromInt(14), spawnMax = Real::fromInt(26), despawn = Real::fromInt(34);   // cells from a hero
+    Real speedMin = Real::fromInt(8), speedMax = Real::fromInt(12);   // m/s cruise
+    Real turnSpeed = Real::fromInt(5);                                 // m/s through turns
+    Real decel = Real::fromInt(5);                                     // m/s^2 planned braking
+    Real gap = Real::fromRatio(1, 2);                                  // cells kept to the obstacle ahead
     int straight = 3, turn = 2;                                          // junction choice weights
     lib::mechanics::TrafficDriverParams driver;
     // buses: drive the outer lane and call at the stops (map objects of the stop types next to a road)
@@ -173,8 +173,8 @@ struct TrafficRules {
     int maxBuses = 0;
     std::vector<uint16_t> stopTypes;         // sorted
     int autoStops = 0;                       // N > 0: a stop on both sides in the middle of every Nth long road piece
-    Fixed busMin = Fixed::fromInt(6), busMax = Fixed::fromInt(8);        // m/s
-    Fixed dwellMin = Fixed::fromInt(3), dwellMax = Fixed::fromInt(6);    // seconds at a stop
+    Real busMin = Real::fromInt(6), busMax = Real::fromInt(8);        // m/s
+    Real dwellMin = Real::fromInt(3), dwellMax = Real::fromInt(6);    // seconds at a stop
     int passengers = 2;                      // at most this many people get on / off at a stop
     // lines: a bus keeps to its line (a loop through the `via` points by the shortest roads) and calls at its stops
     struct LineDef { std::string id; std::vector<Vec2> via; };
@@ -191,28 +191,28 @@ struct TrafficRules {
     std::vector<uint16_t> wideRoadTypes;     // traffic.wideRoads: responders of these types keep to wide streets and detour round jams
     bool wideRoads(uint16_t type) const { for (uint16_t t : wideRoadTypes) if (t == type) return true; return false; }
     int maxEmergency = 0;
-    Fixed emMin = Fixed::fromInt(13), emMax = Fixed::fromInt(16);        // m/s
-    Fixed emIntervalMin = Fixed::fromInt(20), emIntervalMax = Fixed::fromInt(60);   // seconds between call-outs
-    Fixed yieldRadius = Fixed::fromInt(7);   // cells: traffic this close ahead of / beside it pulls over
+    Real emMin = Real::fromInt(13), emMax = Real::fromInt(16);        // m/s
+    Real emIntervalMin = Real::fromInt(20), emIntervalMax = Real::fromInt(60);   // seconds between call-outs
+    Real yieldRadius = Real::fromInt(7);   // cells: traffic this close ahead of / beside it pulls over
     // signals
     bool signals = true;
     lib::mechanics::TrafficSignalTiming timing;  // ticks (rules in seconds)
-    Fixed greenS = Fixed::fromInt(9), yellowS = Fixed::fromInt(3), allRedS = Fixed::fromInt(1), walkS = Fixed::fromInt(6);
+    Real greenS = Real::fromInt(9), yellowS = Real::fromInt(3), allRedS = Real::fromInt(1), walkS = Real::fromInt(6);
     int offsetMode = 0;                      // 0 random (per junction), 1 wave (green wave along x + z), 2 none
     uint16_t light[3] = {UINT16_MAX, UINT16_MAX, UINT16_MAX};   // prop types shown for green / yellow / red
     bool placeLights = true;
-    Fixed lightRadius{};                     // cells from a hero within which light props exist (0: despawn + 4)
+    Real lightRadius{};                     // cells from a hero within which light props exist (0: despawn + 4)
     // pedestrians
     std::string walkTiles;                   // sidewalk tile characters
     std::vector<TrafficWeighted> people;     // pedestrian types
     int maxPeople = 24;
     uint8_t peopleOwner = 0;
-    Fixed peopleMin = Fixed::fromInt(12), peopleMax = Fixed::fromInt(22), peopleDespawn = Fixed::fromInt(30);
+    Real peopleMin = Real::fromInt(12), peopleMax = Real::fromInt(22), peopleDespawn = Real::fromInt(30);
     uint32_t peopleGrace = 0;                // pedestrians.grace (ticks): before a stuck walker goes on unseen
     int routeMin = 6, routeMax = 30;         // cells of a walk
-    Fixed pauseMin = Fixed::fromInt(1), pauseMax = Fixed::fromInt(6);    // seconds between walks
-    Fixed side = Fixed::fromRatio(3, 10);    // cells off the sidewalk centre line (each person keeps one)
-    Fixed panicRadius = Fixed::fromInt(6), panicSeconds = Fixed::fromInt(8), panicSpeed = Fixed::fromRatio(9, 5);
+    Real pauseMin = Real::fromInt(1), pauseMax = Real::fromInt(6);    // seconds between walks
+    Real side = Real::fromRatio(3, 10);    // cells off the sidewalk centre line (each person keeps one)
+    Real panicRadius = Real::fromInt(6), panicSeconds = Real::fromInt(8), panicSpeed = Real::fromRatio(9, 5);
     TrafficPopulationRules population;
     TrafficGangRules gangs;
     std::vector<TrafficService> services;
@@ -242,7 +242,7 @@ struct TrafficCar {
     uint32_t call = 0;                       // incident id
     uint32_t taskUntil = 0;
     int32_t destPiece = -1, homePiece = -1;  // where it is going / the station it came out of
-    Fixed destAlong{}, homeAlong{};
+    Real destAlong{}, homeAlong{};
     int32_t citizen = -1;                    // kTaskTrip: the citizen who drives it to his address
     std::vector<Entity> crew;                // out of the vehicle at the scene
     std::vector<TrafficWaypoint> route;      // route[wp] is the next point; route[wp - 1] the last one passed
@@ -250,7 +250,7 @@ struct TrafficCar {
     int32_t tailPiece = -1;                  // lane of the route's last point (where the route continues)
     int8_t tailDir = 1;
     uint8_t tailLane = 0;
-    Fixed cruise{};                          // m/s
+    Real cruise{};                          // m/s
     uint32_t stopped = 0;                    // ticks at a standstill while not held by a signal
     Entity blocker = kNullEntity;            // what it is waiting behind
     Entity ignore = kNullEntity;             // obstacle it drives past (deadlock break / detour) until ignoreUntil;
@@ -285,8 +285,8 @@ struct TrafficPatient { uint16_t type = UINT16_MAX; Vec2 at{}; uint32_t release 
 
 // What the traffic remembers of a tick (kEvAttack / kEvHit / kEvDied) until it runs again: the simulation forgets
 // its events at the start of the next step, before the movement system.
-struct TrafficEvent { uint16_t type = 0; uint16_t unitType = 0; Vec3 pos{}; Entity a = kNullEntity, b = kNullEntity; Fixed blow{}; };   // blow: the hardest hit the dead unit took in its last ticks
-struct TrafficBlow { Entity e = kNullEntity; Fixed damage{}; uint32_t tick = 0; };
+struct TrafficEvent { uint16_t type = 0; uint16_t unitType = 0; Vec3 pos{}; Entity a = kNullEntity, b = kNullEntity; Real blow{}; };   // blow: the hardest hit the dead unit took in its last ticks
+struct TrafficBlow { Entity e = kNullEntity; Real damage{}; uint32_t tick = 0; };
 
 struct TrafficUsedCar { Entity e = kNullEntity; uint32_t since = 0; };   // a car a hero drove; left alone since (0: in use)
 
@@ -301,8 +301,8 @@ struct TrafficPerson {
     uint16_t legPt = 0;
     uint32_t until = 0;                      // end of a pause / of the panic
     uint32_t moved = 0;                      // last tick it got closer to its leg end
-    Fixed side{};
-    Fixed hp{};
+    Real side{};
+    Real hp{};
     Vec3 lastPos{};
     bool panic = false;
     int32_t citizen = -1;                    // a citizen on his way (TrafficPopulation.cpp), -1: just a passer-by
@@ -351,7 +351,7 @@ public:
     bool aiInput(Simulation& sim, Entity vehicle, lib::mechanics::VehicleInput& out) const;   // Driving.cpp
     // signal state of `axis` at junction j (Green when the junction has no signal)
     lib::mechanics::TrafficLight light(Simulation& sim, int junction, lib::mechanics::TrafficAxis axis) const;
-    int junctionAt(Fixed x, Fixed z) const;  // junction of the cell, or the nearest one within 3 cells, -1: none
+    int junctionAt(Real x, Real z) const;  // junction of the cell, or the nearest one within 3 cells, -1: none
     bool walkAllowed(Simulation& sim, int strip) const;
     // something happened (scripts: game.traffic_report): the services answer it. Returns the incident id, 0: ignored
     // `witnessed`: somebody certainly knows (a crime nobody is near is not reported otherwise)
@@ -361,7 +361,7 @@ public:
     struct Place {
         uint16_t kind = 0; Vec2 pos{}; int32_t cell = -1; Entity object = kNullEntity;
         int32_t stop = -1;                   // the nearest bus stop (within population.stopRange)
-        int32_t piece = -1; int8_t dir = 1; Fixed along{};   // the kerb his car stands at: road piece, side, where
+        int32_t piece = -1; int8_t dir = 1; Real along{};   // the kerb his car stands at: road piece, side, where
     };
     const std::vector<Place>& places() const { return places_; }
     // A city with many heroes (a server): the limits of cars and people on the streets are the rules' ones times
@@ -393,10 +393,10 @@ public:
     void projectHome(Simulation& sim, TrafficStore& st, int id) { depart(sim,st,id,kCitizenToHome); }
 private:
     struct Strip { int32_t piece = -1, junction = -1; uint8_t axis = 0; };
-    struct BusStop { int32_t piece = -1; int8_t dir = 1; Fixed along{}; Vec2 kerb{}; };
+    struct BusStop { int32_t piece = -1; int8_t dir = 1; Real along{}; Vec2 kerb{}; };
     struct Siren { Vec2 pos{}, fwd{}; };
-    struct Station { int32_t piece = -1; int8_t dir = 1; Fixed along{}; Vec2 pos{}; };
-    struct Ring { bool on = false; Fixed x0{}, z0{}, x1{}, z1{}; };   // lane round the island of a junction
+    struct Station { int32_t piece = -1; int8_t dir = 1; Real along{}; Vec2 pos{}; };
+    struct Ring { bool on = false; Real x0{}, z0{}, x1{}, z1{}; };   // lane round the island of a junction
     void focus(Simulation& sim, std::vector<Vec2>& out) const;
     void syncLights(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
     void placeLightsAt(Simulation& sim, TrafficStore& st, int junction);
@@ -410,7 +410,7 @@ private:
     void finish(Simulation& sim, TrafficStore& st, TrafficCar& c, bool done);
     void resolve(Simulation& sim, TrafficStore& st, TrafficIncident& inc);
     void dropCall(Simulation& sim, TrafficStore& st, TrafficCar& c);
-    bool roadSpot(Vec2 p, int radius, int32_t& piece, Fixed& along) const;
+    bool roadSpot(Vec2 p, int radius, int32_t& piece, Real& along) const;
     int exitToward(int junction, int inSide, int32_t fromPiece, int32_t destPiece) const;
     bool isCasualtyType(uint16_t t) const;
     bool stripAtEnd(const lib::mechanics::TrafficPiece& p, int end) const;   // a crossing strip on the last row before the junction
@@ -431,13 +431,13 @@ private:
     const BusLine::Step* depotStep(int line) const;   // depot: the step of the line nearest the depot
     // cars
     void cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
-    bool spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Fixed minDist, uint8_t kind, int service = -1, Entity* out = nullptr);
+    bool spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist, uint8_t kind, int service = -1, Entity* out = nullptr);
     void extendRoute(Simulation& sim, TrafficCar& c);
     bool reroute(Simulation& sim, TrafficCar& c, Vec2 pos, Vec2 fwd);
     void plan(Simulation& sim, TrafficStore& st, TrafficCar& c);
     // people
     void people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
-    bool spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Fixed minDist);
+    bool spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist);
     void adoptPeople(Simulation& sim, TrafficStore& st);
     bool newWalk(Simulation& sim, TrafficPerson& p, const Vec2* threat, int goalCell = -1);
     void setupPopulation(Simulation& sim, const Json& map);
@@ -459,9 +459,9 @@ private:
     Entity citizenPerson(Simulation& sim, TrafficStore& st, int32_t id, Vec3 spot, int goalCell);
     bool walkTo(Simulation& sim, TrafficPerson& p, int goalCell);
     int sidewalkNear(Vec2 p, int radius, bool mainFirst = false) const;
-    bool kerbFree(Simulation& sim, int32_t piece, int dir, Fixed along, Entity self) const;
-    bool exitBlocked(Simulation& sim, const TrafficCar& c, size_t i, Fixed halfLen) const;
-    bool kerbSpot(Simulation& sim, const Place& pl, int dir, Fixed& along, Entity self, const Fixed* from, Fixed ahead) const;
+    bool kerbFree(Simulation& sim, int32_t piece, int dir, Real along, Entity self) const;
+    bool exitBlocked(Simulation& sim, const TrafficCar& c, size_t i, Real halfLen) const;
+    bool kerbSpot(Simulation& sim, const Place& pl, int dir, Real& along, Entity self, const Real* from, Real ahead) const;
     static bool hasLivePassengers(const World& world, Entity vehicle);
     void keepCar(Simulation& sim, TrafficStore& st, TrafficCitizen& c, const std::vector<Vec2>& foci, int& parked);
     bool startTrip(Simulation& sim, TrafficStore& st, int32_t id, Entity car);          // out of the parking lane
@@ -469,7 +469,7 @@ private:
     void trips(Simulation& sim, TrafficStore& st);
     void tripGone(Simulation& sim, TrafficStore& st, TrafficCar& c);                    // the car leaves the street
     Entity tripDriverOut(Simulation& sim, TrafficStore& st, TrafficCar& c, Vec3 spot, bool passable);
-    Fixed tripShift(Simulation& sim, const TrafficCar& c, Vec2 pos, Vec2 fwd, Vec2 target) const;
+    Real tripShift(Simulation& sim, const TrafficCar& c, Vec2 pos, Vec2 fwd, Vec2 target) const;
     bool busCitizen(Simulation& sim, TrafficStore& st, int stop, TrafficPerson* p, const TrafficCar& bus);
     void startLeg(Simulation& sim, TrafficPerson& p);
     void nextPoint(Simulation& sim, TrafficPerson& p);
@@ -482,7 +482,7 @@ private:
     bool coldTripCatchUp_ = false; // authored root simulationLod opt-in; never serialized runtime state
     bool base_ = false; int baseLimits_[4] = {0, 0, 0, 0};   // scaleLimits: the rules' own limits
     lib::mechanics::TrafficNet net_;
-    std::vector<std::array<Fixed, 4>> noParking_;   // map traffic.noParking: [x0, z0, x1, z1] cell rectangles where nobody parks
+    std::vector<std::array<Real, 4>> noParking_;   // map traffic.noParking: [x0, z0, x1, z1] cell rectangles where nobody parks
     std::vector<uint32_t> offset_;           // per junction: signal phase offset (ticks)
     std::vector<uint8_t> walk_;              // per cell: sidewalk or crossing (pedestrian graph)
     std::vector<int32_t> stripAt_;           // per cell: crossing strip or -1
@@ -499,7 +499,7 @@ private:
     struct Occupied { int32_t junction; uint16_t count; bool longOne; };
     std::vector<Occupied> occupied_;         // island junctions with traffic inside this tick, ascending (derived)
     std::vector<Siren> sirens_;              // emergency vehicles this tick (derived)
-    Fixed mpc_ = Fixed::fromInt(4);          // metres per cell (rules driving)
+    Real mpc_ = Real::fromInt(4);          // metres per cell (rules driving)
     int32_t mainIsland_ = -1;                // the biggest one: doors and bus stops open onto it when they can
     std::vector<int32_t> island_;            // per cell: which connected part of the pedestrian graph it is in (-1: none)
     std::vector<BusLine> lines_;

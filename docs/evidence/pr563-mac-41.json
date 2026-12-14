@@ -1,0 +1,11 @@
+{
+  "sha": "538dcc150917ab91fc59c9a988051171746fe2f0",
+  "argv": [
+    "bash",
+    "-ec",
+    "\"$B/aiverse_splat_import_tests\" && \"$B/aiverse_modeling_edges_tests\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/pr563-mac-41.log.txt",
+  "sha256": "466f89122d84b1ddd03d57b6d51592d8e3a24442e71c1f71236af1d63c09f8ba"
+}

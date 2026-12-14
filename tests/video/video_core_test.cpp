@@ -237,6 +237,24 @@ void testH264Tables() {
         CHECK(readSample(src, v->samples[i], data) && data.size() == 100 + i * 10 && data[0] == uint8_t(i));
     }
     CHECK(v->syncSampleAtOrBefore(5000000) == 0);
+    CHECK(au->presentationOffset == 0);
+
+    // AAC priming (V4b): an edit list starts presentation after the encoder delay; the track and movie lengths
+    // leave the priming out. ffmpeg honours the same edit list (video_ffmpeg_interop, clips from encoders).
+    MemorySink primed;
+    MovieWriter pw;
+    CHECK(pw.begin(primed, MovieWriter::Brand::Mp4));
+    MovieWriter::AudioTrackDesc ad{Codec::Aac, 48000, 2, {0x11, 0x90}};
+    ad.primingFrames = 2112;
+    const uint32_t pa = pw.addAudioTrack(ad);
+    for (int i = 0; i < 50; ++i) CHECK(pw.writeSample(pa, std::vector<uint8_t>(64, uint8_t(i)), int64_t(i) * 1024, 1024, true));
+    CHECK(pw.finish());
+    MemorySource ps(primed.bytes);
+    auto pm = readMovie(ps, &err);
+    const Track* pt = pm ? pm->firstTrack(TrackKind::Audio) : nullptr;
+    CHECK(pt && pt->presentationOffset == 2112);
+    // 50 * 1024 - 2112 = 49088 frames = 1022.67 ms presented
+    CHECK(pm && pm->durationMicroseconds() >= 1022000 && pm->durationMicroseconds() <= 1023000);
 }
 
 void testMuxerErrors() {

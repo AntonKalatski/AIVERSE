@@ -33,3 +33,8 @@ in a subsequent phase; record **NOT RUN** where applicable. Keep PR #20
 as Draft until verification is evidenced. All input and device state remains
 presentation-side; authoritative gameplay receives validated Commands.
 
+
+## GPU-twin exemptions
+
+- `engine/ui/UiTouchScroll.h` (touch scrolling of game UI boxes, 2026-12-13): `GPU-TWIN: exempt` — per-gesture UI
+  control logic, O(1) work per input event or frame on a single value; nothing to batch on a GPU.

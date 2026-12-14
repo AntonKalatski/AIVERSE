@@ -59,7 +59,7 @@ CollisionStream::CollisionStream(const Json& manifest,AssetReader reader,
         }
         auto result=std::make_shared<Prepared>();result->collision=readChunkCollision(Json::parse(bytes),assets_.cellSize);
         // Conservative allowance for shape/index nodes plus CPU data; no GPU allocation here.
-        size_t cost=sizeof(Prepared)+result->collision.terrain.heights.capacity()*sizeof(Fixed);
+        size_t cost=sizeof(Prepared)+result->collision.terrain.heights.capacity()*sizeof(Real);
         const auto origin=assets_.origin(cell);
         auto account=[&](Bounds b){b.min+=origin;b.max+=origin;auto lo=target_.cell(b.min),hi=target_.cell(b.max);
             int64_t nx=int64_t(hi.x)-lo.x+1,ny=int64_t(hi.y)-lo.y+1,nz=int64_t(hi.z)-lo.z+1;

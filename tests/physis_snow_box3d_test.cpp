@@ -10,7 +10,7 @@ int main(){
     Settings settings;settings.width=settings.height=1;settings.cellSizeMeters=16;
     initialize(w,settings);
     const auto column=cellAt(w,0,0);
-    const auto swe=Fixed::fromRatio(1,10);
+    const auto swe=Real::fromRatio(1,10);
     w.get<Surface>(column).snowpack=swe;
     SnowpackConfig snow;snow.tickRate=60;
     snow.snowfallMmPerHour=snow.meltMmPerHourPerC=snow.compactMmPerHour=snow.driftMmPerHour=0;
@@ -33,7 +33,7 @@ int main(){
     const auto none=[](phys::BodyHandle){return false;};
     uint64_t loadedTicks=0;
     for(uint64_t tick=1;tick<=120;++tick){
-        auto& atmosphere=w.get<Atmosphere>(column);atmosphere.temperature=Fixed::fromInt(-5);
+        auto& atmosphere=w.get<Atmosphere>(column);atmosphere.temperature=Real::fromInt(-5);
         atmosphere.snow={};atmosphere.wind={};
         advanceSurface(w,[](const Cell&){return SurfaceParameters{};});
         ++w.resource<State>()->tick;

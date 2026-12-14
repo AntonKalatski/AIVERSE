@@ -27,7 +27,7 @@ struct PlanetForestPipelineConfig {
     uint32_t naturalFallPermille=0; // disabled for legacy maps
     std::map<uint32_t,PlanetForestCapsuleRecipe> naturalFallBodies;
     std::map<uint32_t,PlanetArborTrunk> arborTrunks;
-    std::map<std::string,Fixed> floraScales;
+    std::map<std::string,Real> floraScales;
 };
 inline bool runPlanetForestPipeline(World& world,const game::Surface& surface,
         uint32_t tick,const PlanetForestPipelineConfig& cfg){
@@ -68,13 +68,13 @@ inline bool runPlanetForestPipeline(World& world,const game::Surface& surface,
             physis::Sample sample;
             if(!physis::read(staged,mapping.cell,sample)||
                physis::cellAt(staged,sample.cell.x,sample.cell.z)!=mapping.cell||
-               sample.atmosphere.rain<Fixed{}||sample.atmosphere.rain>1_fx||
-               sample.surface.wetness<Fixed{}||sample.surface.wetness>1_fx)return reject();
+               sample.atmosphere.rain<Real{}||sample.atmosphere.rain>1_fx||
+               sample.surface.wetness<Real{}||sample.surface.wetness>1_fx)return reject();
             samples.push_back({mapping,sample});
         }
         size_t comparisons=0;
         const auto at=[&](std::string_view body,Vec3 pos)->const physis::Sample*{
-            const Weather* best=nullptr;Fixed nearest{};
+            const Weather* best=nullptr;Real nearest{};
             for(const auto& entry:samples){
                 if(entry.map.bodyId!=body)continue;
                 if(++comparisons>evolve::kMaxPlanetWeatherComparisons)
@@ -87,7 +87,7 @@ inline bool runPlanetForestPipeline(World& world,const game::Surface& surface,
             }
             return best?&best->sample:nullptr;
         };
-        const auto permille=[](Fixed v){return uint32_t(std::clamp<int64_t>((v*1000).toInt(),0,1000));};
+        const auto permille=[](Real v){return uint32_t(std::clamp<int64_t>((v*1000).toInt(),0,1000));};
         if(ecoDue){
             const auto result=evolve::advancePlanetForestEcology(staged,surface,tick,cfg.species,
                 cfg.ecology,mappings,met?met->tick:0);
@@ -181,7 +181,7 @@ inline PlanetForestPipelineConfig parsePlanetForestConfig(const Json& json,const
         const auto id=body.getStr("id");
         if(id.empty())continue;
         const auto& scale=body["visual"]["flora"]["scale"];
-        cfg.floraScales.emplace(id,scale.isNumber()?fxClamp(scale.fx(),Fixed::fromRatio(1,1000),10_fx):Fixed::fromRatio(6,100));
+        cfg.floraScales.emplace(id,scale.isNumber()?fxClamp(scale.fx(),Real::fromRatio(1,1000),10_fx):Real::fromRatio(6,100));
     }
     for(const auto& item:json["species"].items()){
         if(!item.isObject())throw std::invalid_argument("planetForest species object");
@@ -224,10 +224,10 @@ inline PlanetForestPipelineConfig parsePlanetForestConfig(const Json& json,const
                 cfg.arborTrunks.emplace(s.speciesId,planetArborTrunk(profile->second));
             }
             PlanetForestCapsuleRecipe recipe;
-            recipe.radius=Fixed::fromRatio(number(shape,"radiusCm",15,2,100000),100);
-            recipe.halfHeight=Fixed::fromRatio(number(shape,"halfHeightCm",200,2,100000),100);
-            recipe.density=Fixed::fromInt(number(shape,"density",600,1,1000000));
-            recipe.friction=Fixed::fromRatio(number(shape,"frictionPermille",500,0,10000),1000);
+            recipe.radius=Real::fromRatio(number(shape,"radiusCm",15,2,100000),100);
+            recipe.halfHeight=Real::fromRatio(number(shape,"halfHeightCm",200,2,100000),100);
+            recipe.density=Real::fromInt(number(shape,"density",600,1,1000000));
+            recipe.friction=Real::fromRatio(number(shape,"frictionPermille",500,0,10000),1000);
             if(!validPlanetForestCapsule(recipe))throw std::invalid_argument("planetForest naturalFallBody invalid");
             cfg.naturalFallBodies.emplace(s.speciesId,recipe);
         }
@@ -247,7 +247,7 @@ inline PlanetForestPipelineConfig installPlanetForestPipeline(game::GameCore& co
         throw std::invalid_argument("planetForest requires heightfield and exclusive rooted authority");
     const auto surface=gs->surface;
     auto cfg=parsePlanetForestConfig(json,core.matchMap());
-    for(const auto& body:surface->bodies)cfg.floraScales.try_emplace(body.id,Fixed::fromRatio(6,100));
+    for(const auto& body:surface->bodies)cfg.floraScales.try_emplace(body.id,Real::fromRatio(6,100));
     const auto number=[](const Json& j,const std::string& key,int64_t def,int64_t lo,int64_t hi){
         return planetBankInteger(j,key,def,lo,hi);
     };
@@ -270,11 +270,11 @@ inline PlanetForestPipelineConfig installPlanetForestPipeline(game::GameCore& co
             const int bi=surface->findBody(at.getStr("body"));
             const auto face=at["face"].integer(-1);
             if(!at.isObject()||bi<0||!surface->bodies[size_t(bi)].hasSurface()||!at["face"].isNumber()||
-               face<0||face>5||at["face"].fx()!=Fixed::fromInt(face)||!at["x"].isNumber()||!at["y"].isNumber())
+               face<0||face>5||at["face"].fx()!=Real::fromInt(face)||!at["x"].isNumber()||!at["y"].isNumber())
                 throw std::invalid_argument("planetForest invalid surface placement");
             const auto& body=surface->bodies[size_t(bi)];
-            const auto x=at["x"].fx(),y=at["y"].fx(),n=Fixed::fromInt(body.faceSize);
-            if(x<Fixed{}||y<Fixed{}||x>n||y>n)throw std::invalid_argument("planetForest face coordinate out of range");
+            const auto x=at["x"].fx(),y=at["y"].fx(),n=Real::fromInt(body.faceSize);
+            if(x<Real{}||y<Real{}||x>n||y>n)throw std::invalid_argument("planetForest face coordinate out of range");
             const auto dir=surface->cubeOf(bi).dirFromFace(int(face),x,y);
             return std::pair{body.id,surface->project(game::Surface::anchor(bi)+dir*body.radius)};
         }
@@ -304,8 +304,8 @@ inline PlanetForestPipelineConfig installPlanetForestPipeline(game::GameCore& co
         const auto habit=item.getStr("habit","tree");
         if(habit!="tree"&&habit!="shrub")throw std::invalid_argument("planetForest plant habit");
         p.anchor.roots=defaultRootProfile(habit=="tree"?PlantHabit::Tree:PlantHabit::Shrub);
-        const auto raw=surface->altitude(ground).raw*100;
-        p.anchor.plantedHeightCm=int32_t(raw>=0?(raw+Fixed::kOne/2)/Fixed::kOne:-((-raw+Fixed::kOne/2)/Fixed::kOne));
+        const auto raw=q16(surface->altitude(ground))*100;
+        p.anchor.plantedHeightCm=int32_t(raw>=0?(raw+kQ16One/2)/kQ16One:-((-raw+kQ16One/2)/kQ16One));
         const auto& policy=policies.at(species);
         p.environment.ageTicks=uint64_t(number(item,"ageTicks",int64_t(policy.matureTicks),0,1000000000));
         p.environment.matureTicks=policy.matureTicks;p.environment.lifespanTicks=policy.lifespanTicks;
@@ -328,7 +328,7 @@ inline PlanetForestPipelineConfig installPlanetForestPipeline(game::GameCore& co
             int32_t(number(item,"z",0,-1000000,1000000)));
         if(!world.alive(cell)||!weatherIds.insert(cell.packed()).second)
             throw std::invalid_argument("planetForest PHYSIS mapping");
-        cfg.weather.push_back({cell,body,ground,Fixed::fromInt(number(item,"coverageMetres",32,1,4096))});
+        cfg.weather.push_back({cell,body,ground,Real::fromInt(number(item,"coverageMetres",32,1,4096))});
     }
     sim.registerPersistentResource<TerraWeaveAuthorityResource>("terraweave.authority",2);
     sim.registerPersistentResource<ForestEcologyResource>("terraweave.forest_ecology",1);

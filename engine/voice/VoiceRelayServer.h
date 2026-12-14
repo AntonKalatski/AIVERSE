@@ -5,7 +5,7 @@
 // game's online backend, `aiverse_battle ticket`, a game server) shares the relay's 32-byte key and issues a ticket
 // per player with issueVoiceTicket():
 //   claims.matchId  = the voice room (a party, a lobby, a squad): members of one room hear each other;
-//   claims.slot     = team inside the room (0 = none; the Team channel then means the whole room);
+//   claims.slot     = team inside the room (1..255; 0 is issued as 1: one team, the Team channel is the whole room);
 //   claims.playerId = the stable account id; reconnecting with the same ticket keeps the member id;
 //   claims.compatHash = voiceCompatHash(), so a voice token is never accepted by a battle server and vice versa.
 // The client connects over the secure UDP transport (SecureUdp.h: encrypted, NAT-rebinding safe), receives a Welcome

@@ -42,7 +42,7 @@ int main() {
     {
         auto& ts = world.add<aiverse::Transform>(side);
         ts.pos = {r(-2.0f), r(1.5f), Real{}};
-        ts.yaw = aiverse::Fixed::fromRatio(1, 4);
+        ts.yaw = aiverse::Real::fromRatio(1, 4);
     }
     world.add<ax::XrWorldPanel>(side).poke = false;
 

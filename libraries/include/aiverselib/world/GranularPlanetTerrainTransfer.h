@@ -59,7 +59,7 @@ inline std::optional<PlanetSoilTarget> planPlanetSoilTransfer(
     // Reject an airborne / underground field rather than silently projecting
     // its base to contact. Tolerance accommodates Fixed surface rounding.
     if(fxAbs(surface.altitude(tr->pos)-surface.heightAt(tr->pos))>
-       Fixed::fromRatio(1,8))return {};
+       Real::fromRatio(1,8))return {};
     const SurfaceFieldPlacement placement{tr->pos,request.cellSizeCm,0};
     const auto grain=surfaceGrainCell(surface,*field,placement,request.column,request.row);
     if(!grain||grain->body!=frame->body)return {};

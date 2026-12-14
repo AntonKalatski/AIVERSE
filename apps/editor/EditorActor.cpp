@@ -60,7 +60,7 @@ const Json& Editor::fpsRuntimeSnapshot() {
         const World& world = preview.world();
         auto vec = [](Vec3 v) {
             Json out = Json::array();
-            for (const Fixed value : {v.x, v.y, v.z}) out.push(Json::number(value.toDouble(), 3));
+            for (const Real value : {v.x, v.y, v.z}) out.push(Json::number(value.toDouble(), 3));
             return out;
         };
         const size_t characters = module->characterCount(preview);

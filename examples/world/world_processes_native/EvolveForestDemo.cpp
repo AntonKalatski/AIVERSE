@@ -34,25 +34,25 @@ struct ForestDemo final:GameModule {
             // Weather volumes over the forest so PHYSIS field queries go through the shared buckets.
             for(int i=0;i<6;++i){
                 physis::WindZone wind;
-                wind.center={Fixed::fromInt((i-3)*25),Fixed{},Fixed::fromInt((i%3-1)*20)};
-                wind.radiusMeters=Fixed::fromInt(i%2?18:60);
-                wind.velocity={Fixed::fromInt(1+i),Fixed{},Fixed::fromInt(i%2?1:-1)};
+                wind.center={Real::fromInt((i-3)*25),Real{},Real::fromInt((i%3-1)*20)};
+                wind.radiusMeters=Real::fromInt(i%2?18:60);
+                wind.velocity={Real::fromInt(1+i),Real{},Real::fromInt(i%2?1:-1)};
                 sim.world().add<physis::WindZone>(sim.world().create(),wind);
             }
             for(int i=0;i<2;++i){
                 physis::StormEvent storm;
                 storm.kind=i?physis::StormKind::Hurricane:physis::StormKind::Tornado;
-                storm.center={Fixed::fromInt(i?40:-60),Fixed{},Fixed::fromInt(i?-10:15)};
-                storm.eyeRadiusMeters=Fixed::fromInt(6);storm.outerRadiusMeters=Fixed::fromInt(i?45:30);
-                storm.heightMeters=Fixed::fromInt(120);storm.tangentialWind=Fixed::fromInt(8+4*i);
-                storm.driftPerTick={Fixed::fromRatio(i?-1:1,8),Fixed{},Fixed{}};
+                storm.center={Real::fromInt(i?40:-60),Real{},Real::fromInt(i?-10:15)};
+                storm.eyeRadiusMeters=Real::fromInt(6);storm.outerRadiusMeters=Real::fromInt(i?45:30);
+                storm.heightMeters=Real::fromInt(120);storm.tangentialWind=Real::fromInt(8+4*i);
+                storm.driftPerTick={Real::fromRatio(i?-1:1,8),Real{},Real{}};
                 sim.world().add<physis::StormEvent>(sim.world().create(),storm);
             }
         }
         wp::hydrateMap(sim,map,entities);
         for(int i=0;i<3;++i){
             const auto cell=physis::cellAtPosition(sim.world(),
-                Vec3{Fixed::fromInt((i-1)*30),Fixed{},Fixed{}});
+                Vec3{Real::fromInt((i-1)*30),Real{},Real{}});
             const auto producer=sim.world().create();
             evolve::ClimateLink link;
             link.rainEnrichment=1000;link.droughtConsumption=1000;
@@ -65,9 +65,9 @@ struct ForestDemo final:GameModule {
         water.probeFromTransform=false;
         lib::nereid::registerNativeWaterPipeline(sim,"nereid",water);
         lib::nereid::WaterBodyComponent lake;
-        lake.center={Fixed::fromInt(30),Fixed{},Fixed{}};
-        lake.halfExtents={Fixed::fromInt(6),Fixed::fromInt(6)};
-        lake.surfaceY=Fixed::fromInt(10);lake.bottomY=Fixed::fromInt(-100);
+        lake.center={Real::fromInt(30),Real{},Real{}};
+        lake.halfExtents={Real::fromInt(6),Real::fromInt(6)};
+        lake.surfaceY=Real::fromInt(10);lake.bottomY=Real::fromInt(-100);
         lib::nereid::spawnNativeWaterBodies(sim.world(),{lake});
         terraweave::TerraWeaveEcsAuthorityConfig cfg;
         cfg.immutableRecipeId="evolve-demo-v1";
@@ -169,7 +169,7 @@ static void checkSpatiumParity(const World& world,SpatiumParity& out){
     const lib::nereid::WaterQueryIndex water(world);
     for(const auto& [x,z]:probes){
         for(int y:{-2,0,9,30}){
-            const Vec3 at{Fixed::fromRatio(x,100),Fixed::fromInt(y),Fixed::fromRatio(z,100)};
+            const Vec3 at{Real::fromRatio(x,100),Real::fromInt(y),Real::fromRatio(z,100)};
             const auto si=fields.stormsAt(at);
             const auto sr=physis::stormsAt(world,at,tick);
             if(!(fields.windAt(at)==physis::windAt(world,at))||!(fields.gravityAt(at)==physis::gravityAt(world,at))||

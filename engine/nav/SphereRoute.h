@@ -66,26 +66,26 @@ struct SphereRoutePiece {
     int32_t corner = -1;            // fillet: the route vertex it rounds
     Vec3 p0, p1, p2;                // leg / link: X = p0 (1 - t) + p2 t; fillet: X = (1-t)^2 p0 + 2 t (1-t) w p1 + t^2 p2
     Vec3 normal;                    // leg / link: unit normal of the leg's great circle (fillet: zero)
-    Fixed w, t0, t1;                // fillet weight, parameter range of the piece
-    Fixed start, length;            // distance along the route at the piece start, chord of the piece
+    Real w, t0, t1;                // fillet weight, parameter range of the piece
+    Real start, length;            // distance along the route at the piece start, chord of the piece
 };
 struct SphereCorner {
     int vertex = -1;
-    Fixed requested, radius, tangent;   // radius 0: sharp; tangent: d in the gnomonic plane
+    Real requested, radius, tangent;   // radius 0: sharp; tangent: d in the gnomonic plane
     uint32_t candidates = 0, tried = 0; // radii offered / walked until the choice
     bool sharp = true, blocked = false; // blocked: a larger radius failed its clearance walk
 };
 struct SphereSmoothParams {
-    Fixed radius;                                   // requested turn radius (unit-sphere units); 0: sharp corners
+    Real radius;                                   // requested turn radius (unit-sphere units); 0: sharp corners
     uint32_t tries = 4;                             // radii r, r/2, ..., r/2^(tries-1), then the sharp corner
-    Fixed maxPieceChord = Fixed::fromRatio(1, 8);
+    Real maxPieceChord = Real::fromRatio(1, 8);
 };
 struct SphereSmoothRoute {
     std::vector<SphereRoutePiece> pieces;
     std::vector<SphereCorner> corners;
     std::vector<int> cells;         // legal cell walk of the whole route (link hops append the landing cell)
     Vec3 startDir, endDir;
-    Fixed length, cell;             // total length; smallest cell step chord (follower defaults)
+    Real length, cell;             // total length; smallest cell step chord (follower defaults)
     uint32_t unverified = 0;        // plain legs whose walk failed: cells from lineWalk / the path step instead
     std::vector<int> failedCorners; // corner chains with no clear candidate (smoothRouteTurns demotes them and re-plans)
     uint32_t replans = 0;           // demotion rounds smoothRouteTurns needed
@@ -95,7 +95,7 @@ struct SphereSmoothRoute {
 struct SphereRouteCandidate {
     uint32_t first = 0, count = 0;  // pieces[first .. first + count)
     int startCell = -1, endCell = -1;
-    Fixed radius, tangent;
+    Real radius, tangent;
     bool sharp = true;
 };
 struct SphereRouteChain {
@@ -107,38 +107,38 @@ struct SphereRoutePlan {
     std::vector<SphereRoutePiece> pieces;
     std::vector<SphereRouteCandidate> candidates;
     std::vector<SphereRouteChain> chains;
-    Fixed requested;
+    Real requested;
     int startCell = -1, endCell = -1;
     std::vector<uint8_t> demoted;   // per vertex: kept sharp and split there (chains end / start on its cell)
 };
 
 // ---- piece maths (the GPU kernels run the same operations in the same order) ----
 // Exact chord between two Fixed points (integer isqrt of the raw differences, so short chords keep full precision).
-inline Fixed sphereRouteChord(const Vec3& a, const Vec3& b) {
-    const int64_t dx = int64_t(a.x.bits()) - int64_t(b.x.bits()), dy = int64_t(a.y.bits()) - int64_t(b.y.bits()),
-                  dz = int64_t(a.z.bits()) - int64_t(b.z.bits());
+inline Real sphereRouteChord(const Vec3& a, const Vec3& b) {
+    const int64_t dx = q16(a.x) - q16(b.x), dy = q16(a.y) - q16(b.y),
+                  dz = q16(a.z) - q16(b.z);
     return sphereQ16(sphereNavIsqrt(uint64_t(dx * dx + dy * dy + dz * dz)));
 }
 // Unit normal of the great circle a -> b: the exact raw cross product rounded once, normalised.
 inline Vec3 sphereRouteNormal(const Vec3& a, const Vec3& b) {
-    auto r = [](Fixed v) { return int64_t(v.bits()); };
-    auto c = [](int64_t p, int64_t q) { return Fixed::fromRatio(p - q, 65536); };
+    auto r = [](Real v) { return q16(v); };
+    auto c = [](int64_t p, int64_t q) { return Real::fromRatio(p - q, 65536); };
     return fxNormalize(Vec3{c(r(a.y) * r(b.z), r(a.z) * r(b.y)), c(r(a.z) * r(b.x), r(a.x) * r(b.z)), c(r(a.x) * r(b.y), r(a.y) * r(b.x))});
 }
 // Unnormalised point of a piece at parameter t (cellFromDir accepts it as is).
-inline Vec3 sphereRoutePoint(const SphereRoutePiece& p, Fixed t) {
-    const Fixed omt = Fixed::fromInt(1) - t;
+inline Vec3 sphereRoutePoint(const SphereRoutePiece& p, Real t) {
+    const Real omt = Real::fromInt(1) - t;
     if (p.kind != kSphereRouteFillet) return p.p0 * omt + p.p2 * t;
-    const Fixed b0 = omt * omt, b1 = t * omt * p.w, b2 = t * t;
+    const Real b0 = omt * omt, b1 = t * omt * p.w, b2 = t * t;
     return p.p0 * b0 + p.p1 * (b1 + b1) + p.p2 * b2;
 }
-inline SpherePose sphereRoutePose(const SphereRoutePiece& p, Fixed t) {
+inline SpherePose sphereRoutePose(const SphereRoutePiece& p, Real t) {
     SpherePose s;
     s.dir = fxNormalize(sphereRoutePoint(p, t));
     if (p.kind != kSphereRouteFillet) {
         s.heading = fxNormalize(fxCross(p.normal, s.dir));
     } else {   // curve derivative D (scaled by 256 before rounding: D is small on small fillets), projected
-        const Fixed omt = Fixed::fromInt(1) - t, k = Fixed::fromInt(256);
+        const Real omt = Real::fromInt(1) - t, k = Real::fromInt(256);
         const Vec3 wp1 = p.p1 * (p.w * k);
         const Vec3 d = (wp1 - p.p0 * k) * omt + (p.p2 * k - wp1) * t;
         s.heading = fxNormalize(d - s.dir * s.dir.dot(d));
@@ -146,7 +146,7 @@ inline SpherePose sphereRoutePose(const SphereRoutePiece& p, Fixed t) {
     return s;
 }
 // Index of the last piece with start <= s (pieces non-empty, starts strictly increasing).
-inline size_t sphereRoutePieceAt(const std::vector<SphereRoutePiece>& pieces, Fixed s) {
+inline size_t sphereRoutePieceAt(const std::vector<SphereRoutePiece>& pieces, Real s) {
     size_t lo = 0, hi = pieces.size() - 1;
     while (lo < hi) {
         const size_t mid = (lo + hi + 1) / 2;
@@ -155,14 +155,14 @@ inline size_t sphereRoutePieceAt(const std::vector<SphereRoutePiece>& pieces, Fi
     return lo;
 }
 // Pose at distance s along the route (clamped to [0, length]); segment = piece index, end = s reached the length.
-inline SpherePose sampleSmoothRoute(const SphereSmoothRoute& r, Fixed s) {
+inline SpherePose sampleSmoothRoute(const SphereSmoothRoute& r, Real s) {
     if (r.pieces.empty()) { SpherePose p; p.dir = r.startDir; p.end = true; return p; }
-    if (s < Fixed{}) s = Fixed{};
+    if (s < Real{}) s = Real{};
     if (r.length < s) s = r.length;
     const size_t k = sphereRoutePieceAt(r.pieces, s);
     const SphereRoutePiece& p = r.pieces[k];
-    Fixed f = p.length == Fixed{} ? Fixed{} : (s - p.start) / p.length;
-    if (Fixed::fromInt(1) < f) f = Fixed::fromInt(1);
+    Real f = p.length == Real{} ? Real{} : (s - p.start) / p.length;
+    if (Real::fromInt(1) < f) f = Real::fromInt(1);
     SpherePose pose = sphereRoutePose(p, p.t0 + (p.t1 - p.t0) * f);
     pose.segment = k;
     pose.end = !(s < r.length);
@@ -180,10 +180,10 @@ inline SphereLine sphereRouteWalk(SphereNavigation& nav, const SphereRoutePiece*
     for (size_t k = 0; k < count; ++k) {
         const SphereRoutePiece& p = pieces[k];
         if (p.kind == kSphereRouteLink) continue;
-        const uint32_t n = uint32_t(p.length.bits()) * kSphereLineSamplesPerStep / minStep + 1;
-        const Fixed dt = p.t1 - p.t0;
+        const uint32_t n = uint32_t(q16(p.length)) * kSphereLineSamplesPerStep / minStep + 1;
+        const Real dt = p.t1 - p.t0;
         for (uint32_t i = 1; i <= n; ++i) {
-            const Fixed t = p.t0 + dt * Fixed::fromInt(i) / Fixed::fromInt(n);
+            const Real t = p.t0 + dt * Real::fromInt(i) / Real::fromInt(n);
             const int c = nav.topology().cellFromDir(sphereRoutePoint(p, t));
             ++r.samples;
             if (c == cur) continue;
@@ -200,12 +200,12 @@ inline SphereLine sphereRouteWalk(SphereNavigation& nav, const SphereRoutePiece*
 
 namespace sphere_route_detail {
 // Leg pieces P -> Q (unit points on the great circle with unit normal n), chord-limited.
-inline void legPieces(std::vector<SphereRoutePiece>& out, const Vec3& P, const Vec3& Q, const Vec3& n, Fixed maxChord, uint32_t kind = kSphereRouteLeg) {
-    const Fixed chord = sphereRouteChord(P, Q);
-    if (chord == Fixed{}) return;
+inline void legPieces(std::vector<SphereRoutePiece>& out, const Vec3& P, const Vec3& Q, const Vec3& n, Real maxChord, uint32_t kind = kSphereRouteLeg) {
+    const Real chord = sphereRouteChord(P, Q);
+    if (chord == Real{}) return;
     int64_t m = 1;
-    if (kind == kSphereRouteLeg && maxChord > Fixed{}) {
-        m = int64_t((chord.bits() + maxChord.bits() - 1) / maxChord.bits());
+    if (kind == kSphereRouteLeg && maxChord > Real{}) {
+        m = (q16(chord) + q16(maxChord) - 1) / q16(maxChord);
         m = std::clamp<int64_t>(m, 1, 64);
     }
     SphereRoutePiece base;
@@ -213,24 +213,24 @@ inline void legPieces(std::vector<SphereRoutePiece>& out, const Vec3& P, const V
     Vec3 prev = P;
     for (int64_t j = 0; j < m; ++j) {
         SphereRoutePiece pc = base;
-        pc.t0 = Fixed::fromRatio(j, m); pc.t1 = Fixed::fromRatio(j + 1, m);
+        pc.t0 = Real::fromRatio(j, m); pc.t1 = Real::fromRatio(j + 1, m);
         const Vec3 e = j + 1 == m ? Q : fxNormalize(sphereRoutePoint(pc, pc.t1));
         pc.length = sphereRouteChord(prev, e);
         prev = e;
-        if (pc.length > Fixed{}) out.push_back(pc);
+        if (pc.length > Real{}) out.push_back(pc);
     }
 }
-inline void filletPieces(std::vector<SphereRoutePiece>& out, int vertex, const Vec3& g1, const Vec3& V, const Vec3& g2, Fixed w) {
+inline void filletPieces(std::vector<SphereRoutePiece>& out, int vertex, const Vec3& g1, const Vec3& V, const Vec3& g2, Real w) {
     SphereRoutePiece base;
     base.kind = kSphereRouteFillet; base.corner = vertex; base.p0 = g1; base.p1 = V; base.p2 = g2; base.w = w;
     Vec3 prev = fxNormalize(g1);
     for (uint32_t j = 0; j < kSphereFilletPieces; ++j) {
         SphereRoutePiece pc = base;
-        pc.t0 = Fixed::fromRatio(j, kSphereFilletPieces); pc.t1 = Fixed::fromRatio(j + 1, kSphereFilletPieces);
+        pc.t0 = Real::fromRatio(j, kSphereFilletPieces); pc.t1 = Real::fromRatio(j + 1, kSphereFilletPieces);
         const Vec3 e = fxNormalize(sphereRoutePoint(pc, pc.t1));
         pc.length = sphereRouteChord(prev, e);
         prev = e;
-        if (pc.length > Fixed{}) out.push_back(pc);
+        if (pc.length > Real{}) out.push_back(pc);
     }
 }
 } // namespace sphere_route_detail
@@ -255,7 +255,7 @@ inline SphereRoutePlan planSmoothRoute(SphereNavigation& nav, const SphereRoute&
         normal[size_t(k)] = sphereRouteNormal(V(k - 1), V(k));
         mid[size_t(k)] = fxNormalize(V(k - 1) + V(k));
     }
-    const Fixed one = Fixed::fromInt(1), tiny = Fixed::fromRatio(1, 128), minD = sphereQ16(nav.minStepChord()) / 4;
+    const Real one = Real::fromInt(1), tiny = Real::fromRatio(1, 128), minD = sphereQ16(nav.minStepChord()) / 4;
     // boundary of leg k on the side of corner `at` (k or k - 1): midpoint when both ends are corners, else the far vertex
     auto boundary = [&](int k, int at, Vec3& p, int& cell) {
         const int far = at == k ? k - 1 : k;
@@ -265,7 +265,7 @@ inline SphereRoutePlan planSmoothRoute(SphereNavigation& nav, const SphereRoute&
     for (int k = 1; k <= m; ++k) {
         if (link(k)) {   // link hop: one piece, not walked
             SphereRouteChain ch; ch.kind = 2; ch.vertex = k; ch.first = uint32_t(plan.pieces.size());
-            legPieces(plan.pieces, V(k - 1), V(k), normal[size_t(k)], Fixed{}, kSphereRouteLink);
+            legPieces(plan.pieces, V(k - 1), V(k), normal[size_t(k)], Real{}, kSphereRouteLink);
             ch.count = uint32_t(plan.pieces.size()) - ch.first;
             plan.chains.push_back(ch);
         } else if (!corner(k - 1) && !corner(k)) {   // plain leg
@@ -284,16 +284,16 @@ inline SphereRoutePlan planSmoothRoute(SphereNavigation& nav, const SphereRoute&
         boundary(k, k, S, sc);
         boundary(k + 1, k, E, ec);
         const Vec3 v = V(k), u1 = spatial::sphereTangentToward(v, V(k - 1)), u2 = spatial::sphereTangentToward(v, V(k + 1));
-        const Fixed c2 = fxClamp(u1.dot(u2), -one, one);
-        const Fixed sinA = fxSqrt((one - c2) / 2), cosA = fxSqrt((one + c2) / 2);
-        const Fixed shareIn = corner(k - 1) ? Fixed::fromRatio(15, 32) : Fixed::fromRatio(31, 32);
-        const Fixed shareOut = corner(k + 1) ? Fixed::fromRatio(15, 32) : Fixed::fromRatio(31, 32);
-        const Fixed dMax = fxMin(sphereRouteChord(v, V(k - 1)) * shareIn, sphereRouteChord(v, V(k + 1)) * shareOut);
-        Fixed lastD = -one;
-        if (prm.radius > Fixed{} && !(cosA < tiny) && !(sinA < tiny)) {
-            Fixed r = prm.radius;
+        const Real c2 = fxClamp(u1.dot(u2), -one, one);
+        const Real sinA = fxSqrt((one - c2) / 2), cosA = fxSqrt((one + c2) / 2);
+        const Real shareIn = corner(k - 1) ? Real::fromRatio(15, 32) : Real::fromRatio(31, 32);
+        const Real shareOut = corner(k + 1) ? Real::fromRatio(15, 32) : Real::fromRatio(31, 32);
+        const Real dMax = fxMin(sphereRouteChord(v, V(k - 1)) * shareIn, sphereRouteChord(v, V(k + 1)) * shareOut);
+        Real lastD = -one;
+        if (prm.radius > Real{} && !(cosA < tiny) && !(sinA < tiny)) {
+            Real r = prm.radius;
             for (uint32_t tr = 0; tr < prm.tries; ++tr, r = r / 2) {
-                const Fixed d = fxMin(r * cosA / sinA, dMax);
+                const Real d = fxMin(r * cosA / sinA, dMax);
                 if (d < minD) break;
                 if (d == lastD) continue;
                 lastD = d;
@@ -396,11 +396,11 @@ inline SphereSmoothRoute smoothRouteTurns(SphereNavigation& nav, const SphereRou
 struct SphereFollowParams {
     // 0: derived from the route's cell step chord: lookahead 2 cells, corridor 3/2, window back 1 / ahead 4,
     // arrive 1/4 cell.
-    Fixed lookahead, corridor, searchBack, searchAhead, arriveRadius;
+    Real lookahead, corridor, searchBack, searchAhead, arriveRadius;
     SteerParams steer;              // maxSpeed, slowRadius (Steering.h); speeds in unit-sphere units per second
 };
 struct SphereFollow {
-    Fixed progress, offset, speed;  // distance along the route of the nearest point, chord to it, desired speed
+    Real progress, offset, speed;  // distance along the route of the nearest point, chord to it, desired speed
     size_t piece = 0;
     Vec3 nearest, target, heading;  // heading: unit tangent at the agent toward the target
     bool replan = false;            // the agent left the corridor (offset > corridor) or the route is empty
@@ -408,11 +408,11 @@ struct SphereFollow {
     bool linkReady = false;         // the next link hop's takeoff is within arriveRadius: travel the link
     size_t link = 0;                // that link piece (landing: its p2, distance start + length)
 };
-inline Fixed sphereFollowDefault(Fixed v, Fixed cell, int64_t num, int64_t den) { return v > Fixed{} ? v : cell * Fixed::fromRatio(num, den); }
+inline Real sphereFollowDefault(Real v, Real cell, int64_t num, int64_t den) { return v > Real{} ? v : cell * Real::fromRatio(num, den); }
 // Unit direction moved `dist` along unit tangent `heading` (normalised tangent step, trig-free).
-inline Vec3 sphereStepAlong(const Vec3& dir, const Vec3& heading, Fixed dist) { return fxNormalize(dir + heading * dist); }
+inline Vec3 sphereStepAlong(const Vec3& dir, const Vec3& heading, Real dist) { return fxNormalize(dir + heading * dist); }
 
-inline SphereFollow followSphereRoute(const SphereSmoothRoute& r, const Vec3& agent, Fixed progress, const SphereFollowParams& prm) {
+inline SphereFollow followSphereRoute(const SphereSmoothRoute& r, const Vec3& agent, Real progress, const SphereFollowParams& prm) {
     SphereFollow f;
     f.progress = progress;
     if (r.pieces.empty()) {
@@ -422,15 +422,15 @@ inline SphereFollow followSphereRoute(const SphereSmoothRoute& r, const Vec3& ag
         f.replan = !f.arrived && sphereFollowDefault(prm.corridor, r.cell, 3, 2) < f.offset;
         return f;
     }
-    const Fixed look = sphereFollowDefault(prm.lookahead, r.cell, 2, 1), corridor = sphereFollowDefault(prm.corridor, r.cell, 3, 2);
-    const Fixed back = sphereFollowDefault(prm.searchBack, r.cell, 1, 1), ahead = sphereFollowDefault(prm.searchAhead, r.cell, 4, 1);
-    const Fixed arrive = sphereFollowDefault(prm.arriveRadius, r.cell, 1, 4);
-    progress = fxClamp(progress, Fixed{}, r.length);
-    auto raw = [](Fixed v) { return int64_t(v.bits()); };
+    const Real look = sphereFollowDefault(prm.lookahead, r.cell, 2, 1), corridor = sphereFollowDefault(prm.corridor, r.cell, 3, 2);
+    const Real back = sphereFollowDefault(prm.searchBack, r.cell, 1, 1), ahead = sphereFollowDefault(prm.searchAhead, r.cell, 4, 1);
+    const Real arrive = sphereFollowDefault(prm.arriveRadius, r.cell, 1, 4);
+    progress = fxClamp(progress, Real{}, r.length);
+    auto raw = [](Real v) { return q16(v); };
     // nearest point: pieces overlapping [progress - back, progress + ahead], not past the next link hop
     int64_t best = INT64_MAX;
-    Fixed bestS = progress;
-    const size_t k0 = sphereRoutePieceAt(r.pieces, fxMax(progress - back, Fixed{}));
+    Real bestS = progress;
+    const size_t k0 = sphereRoutePieceAt(r.pieces, fxMax(progress - back, Real{}));
     for (size_t k = k0; k < r.pieces.size(); ++k) {
         const SphereRoutePiece& p = r.pieces[k];
         if (progress + ahead < p.start) break;
@@ -439,7 +439,7 @@ inline SphereFollow followSphereRoute(const SphereSmoothRoute& r, const Vec3& ag
         const int64_t bx = raw(e1.x) - raw(e0.x), by = raw(e1.y) - raw(e0.y), bz = raw(e1.z) - raw(e0.z);
         const int64_t ax = raw(agent.x) - raw(e0.x), ay = raw(agent.y) - raw(e0.y), az = raw(agent.z) - raw(e0.z);
         const int64_t den = bx * bx + by * by + bz * bz, num = std::clamp<int64_t>(ax * bx + ay * by + az * bz, 0, den);
-        const Fixed s = p.start + (den > 0 ? p.length * Fixed::fromRatio(num, den) : Fixed{});
+        const Real s = p.start + (den > 0 ? p.length * Real::fromRatio(num, den) : Real{});
         const Vec3 q = sampleSmoothRoute(r, s).dir;
         const int64_t dx = raw(agent.x) - raw(q.x), dy = raw(agent.y) - raw(q.y), dz = raw(agent.z) - raw(q.z);
         const int64_t d2 = dx * dx + dy * dy + dz * dz;
@@ -452,7 +452,7 @@ inline SphereFollow followSphereRoute(const SphereSmoothRoute& r, const Vec3& ag
     f.offset = best == INT64_MAX ? sphereRouteChord(agent, here.dir) : sphereQ16(sphereNavIsqrt(uint64_t(best)));
     f.replan = corridor < f.offset;
     // lookahead target, clamped to the end and to the next link takeoff
-    Fixed tgt = fxMin(bestS + look, r.length);
+    Real tgt = fxMin(bestS + look, r.length);
     bool toLink = false;
     for (size_t k = here.segment; k < r.pieces.size() && r.pieces[k].start <= tgt; ++k)
         if (r.pieces[k].kind == kSphereRouteLink && !(r.pieces[k].start + r.pieces[k].length <= bestS)) {
@@ -461,12 +461,12 @@ inline SphereFollow followSphereRoute(const SphereSmoothRoute& r, const Vec3& ag
     f.target = sampleSmoothRoute(r, tgt).dir;
     f.heading = spatial::sphereTangentToward(agent, f.target);
     if (f.heading == Vec3{}) f.heading = here.heading;
-    const Fixed toEnd = sphereRouteChord(agent, r.endDir);
+    const Real toEnd = sphereRouteChord(agent, r.endDir);
     f.arrived = !(arrive < toEnd);
     f.linkReady = toLink && !(arrive < sphereRouteChord(agent, f.target));
     f.speed = prm.steer.maxSpeed;
-    if (!toLink && prm.steer.slowRadius > Fixed{} && toEnd < prm.steer.slowRadius) f.speed = prm.steer.maxSpeed * (toEnd / prm.steer.slowRadius);
-    if (f.arrived) f.speed = Fixed{};
+    if (!toLink && prm.steer.slowRadius > Real{} && toEnd < prm.steer.slowRadius) f.speed = prm.steer.maxSpeed * (toEnd / prm.steer.slowRadius);
+    if (f.arrived) f.speed = Real{};
     return f;
 }
 

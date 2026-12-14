@@ -41,7 +41,7 @@ int findRoute(const std::vector<game::RouteDef>& rs, const std::string& a, const
         if ((rs[i].from == a && rs[i].to == b) || (rs[i].from == b && rs[i].to == a)) return int(i);
     return -1;
 }
-Vec2 posOf(const DocEntity& e) { return {Fixed::fromRaw(int64_t(std::llround(double(e.x) * 65536.0))), Fixed::fromRaw(int64_t(std::llround(double(e.z) * 65536.0)))}; }
+Vec2 posOf(const DocEntity& e) { return {fromQ16(int64_t(std::llround(double(e.x) * 65536.0))), fromQ16(int64_t(std::llround(double(e.z) * 65536.0)))}; }
 Json routeSummary(const game::RouteDef& r, const game::Rules& R, int index) {
     Json j = game::routeToJson(r);
     j.set("index", Json::number(int64_t(index)));

@@ -11,18 +11,18 @@
 namespace aiverse::game {
 inline int planetWaterBody(const Surface& surface,Vec3 position){
     if(!surface.tab||!Surface::onSphere(position))return -1;
-    constexpr int64_t spacing=int64_t(Surface::kBodySpacing)*Fixed::kOne;
-    const auto b=(position.x.raw-Surface::kSphereMinRaw)/spacing;
+    constexpr int64_t spacing=int64_t(Surface::kBodySpacing)*kQ16One;
+    const auto b=(q16(position.x)-Surface::kSphereMinRaw)/spacing;
     if(b<0||size_t(b)>=surface.bodies.size()||!surface.bodies[size_t(b)].hasSurface())return -1;
     const auto local=position-Surface::anchor(int(b));
-    constexpr auto bound=Fixed::fromInt(2048);
+    constexpr auto bound=Real::fromInt(2048);
     if(fxAbs(local.x)>bound||fxAbs(local.y)>bound||fxAbs(local.z)>bound||local==Vec3{})return -1;
     return int(b);
 }
 // Use existing NEREID priority, wave and tangential current policy, but
 // constrain candidates to the selected body's centre and actual ground.
 inline lib::nereid::SphereWaterSample samplePlanetTerrainWater(
-        const World& world,const Surface& surface,Vec3 position,Fixed seconds={}){
+        const World& world,const Surface& surface,Vec3 position,Real seconds={}){
     using namespace lib::nereid;
     SphereWaterSample best;
     const int body=planetWaterBody(surface,position);
@@ -38,7 +38,7 @@ inline lib::nereid::SphereWaterSample samplePlanetTerrainWater(
         sample.floorRadius=fxMax(sample.floorRadius,ground);
         if(sample.floorRadius>=sample.surfaceRadius)return;
         sample.submerged=dist<sample.surfaceRadius&&dist>=sample.floorRadius;
-        sample.depth=sample.submerged?sample.surfaceRadius-dist:Fixed{};
+        sample.depth=sample.submerged?sample.surfaceRadius-dist:Real{};
         if(dist<sample.floorRadius)return; // below solid terrain is not a water contact
         const bool better=!best.found||sample.priority>best.priority||
             (sample.priority==best.priority&&sample.submerged&&!best.submerged)||
@@ -61,7 +61,7 @@ struct PlanetShoreSample {
 // safely exchanged with the unequal-area spherical mesh without a volume
 // conversion/receipt owned by the terrain and sediment authorities.
 inline std::optional<PlanetShoreSample> samplePlanetShore(
-        const World& world,const Surface& surface,Vec3 position,Fixed seconds,
+        const World& world,const Surface& surface,Vec3 position,Real seconds,
         uint32_t waveEnergyPermille=0,uint32_t bankSlopePermille=0,
         uint32_t surfaceShieldPermille=0){
     if(planetWaterBody(surface,position)<0||waveEnergyPermille>1000||
@@ -70,10 +70,10 @@ inline std::optional<PlanetShoreSample> samplePlanetShore(
     out.ground=surface.project(position);out.up=surface.up(out.ground);
     // Move one Fixed quantum above the ground to avoid classifying the
     // rounded radial projection as a point inside solid terrain.
-    const auto probe=out.ground+out.up*Fixed::fromRatio(1,256);
+    const auto probe=out.ground+out.up*Real::fromRatio(1,256);
     out.water=samplePlanetTerrainWater(world,surface,probe,seconds);
     Vec3 east{},south{};surface.frame(out.ground,east,south);
-    out.forcing.flow={out.water.flow.dot(east),Fixed{},out.water.flow.dot(south)};
+    out.forcing.flow={out.water.flow.dot(east),Real{},out.water.flow.dot(south)};
     out.forcing.wetContactPermille=out.water.submerged?1000u:0u;
     out.forcing.waveEnergyPermille=waveEnergyPermille;
     out.forcing.bankSlopePermille=bankSlopePermille;

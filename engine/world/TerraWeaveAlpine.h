@@ -23,7 +23,7 @@ inline int32_t alpineHeightCm(const TerrainSettings& terrain,
         const int64_t dx=x-p.xCm+(z-p.zCm)*p.shearPermille/1000,dz=z-p.zCm;
         if(std::abs(dx)>p.radiusXcm||std::abs(dz)>p.radiusZcm)continue;
         const int64_t nx=dx*65536/p.radiusXcm,nz=dz*65536/p.radiusZcm;
-        const auto r=fxSqrt(Fixed::fromRaw(nx*nx/65536+nz*nz/65536)).raw;
+        const auto r=q16(fxSqrt(fromQ16(nx*nx/65536+nz*nz/65536)));
         if(r>=65536)continue;
         if(p.morphology==AlpineMorphology::RidgedMassif||p.morphology==AlpineMorphology::CraggedMassif) {
             const bool cragged=p.morphology==AlpineMorphology::CraggedMassif;

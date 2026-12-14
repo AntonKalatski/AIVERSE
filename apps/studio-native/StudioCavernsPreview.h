@@ -143,7 +143,7 @@ public:
         if(!owner_||!authoredSnapshot_)return;
         if(plan==rimPlan_|| (plan&&plan==rejectedRim_))return;
         try{
-            std::map<uint64_t,Fixed> planes;
+            std::map<uint64_t,Real> planes;
             if(plan){
                 if(plan->authorityRevision!=(planetary_?owner_->sourceRevision():authoredSnapshot_->sourceRevision))
                     throw std::invalid_argument("Caverns preview terrain/volume revision mismatch");
@@ -152,11 +152,11 @@ public:
                         [&](const auto& e){return e.id==rim.entranceId;});
                     if(it==authoredSnapshot_->entrances.end()||rim.ring.empty())
                         throw std::invalid_argument("Caverns preview missing rim entrance");
-                    int64_t high=Fixed::fromRatio(it->surfaceYcm,100).raw;
+                    int64_t high=q16(Real::fromRatio(it->surfaceYcm,100));
                     for(const auto& p:rim.ring)high=std::min(high,p[1]);
-                    const auto low=Fixed::fromRatio(it->caveYcm,100).raw;
-                    if(high-low<Fixed::kOne/2)throw std::invalid_argument("Caverns preview shaft too shallow for collar");
-                    planes.emplace(rim.entranceId,Fixed::fromRaw(low+(high-low)/2));
+                    const auto low=q16(Real::fromRatio(it->caveYcm,100));
+                    if(high-low<kQ16One/2)throw std::invalid_argument("Caverns preview shaft too shallow for collar");
+                    planes.emplace(rim.entranceId,fromQ16(low+(high-low)/2));
                 }
             }
             owner_->setPreviewRimGroup(plan,planes,resolution_,spacingCm_);

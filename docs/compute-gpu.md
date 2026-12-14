@@ -484,7 +484,13 @@ GPU sleep. Details: docs/cloth.md.
 word of four samples; frames larger than one dispatch are sliced. Measured on lavapipe: bit-identical for four color
 spaces, odd sizes with padded strides and a 2688x1600 frame (tests/render/compute_gpu_video_fixture.h). The container,
 the media clock and the built-in Motion-JPEG/PCM codec are exempt (`video.container`, `video.media_clock`,
-`video.builtin_codec`): control and I/O, and the platform hardware codecs do the production compression.
+`video.builtin_codec`): control and I/O, and the platform hardware codecs do the production compression. Stage V3
+adds three exempt rows: `video.codec_config` (avcC/hvcC/SPS/AAC config parsing, control), `video.platform_codecs`
+(system decoder calls and the plane copies out of their buffers, I/O) and `video.camera_capture` (camera device
+I/O and plane copies); colour conversion of their frames still runs through the twins above. Stage V4 adds the twin
+`video.rgba_halve` (RGBA8 to half size, 2x2 box per channel `(a+b+c+d+2)>>2`, edge repeat for odd sizes; BitExact,
+same fixture) used by clip recording to fit large frames, and the exempt row `video.clip_recorder` (queueing, timing,
+encoder calls and muxing).
 
 ## Speech synthesis
 

@@ -24,6 +24,7 @@
 #include "LiveData.h"
 #include "LiveEdit.h"
 #include "PersistentEcs.h"
+#include "SystemAccess.h"
 
 namespace aiverse {
 
@@ -102,11 +103,11 @@ public:
     // `source` the hazard entity. The module applies its own health / armour / invulnerability rules and
     // ignores entities it does not damage. Called inside a simulation system, in stable entity order; it
     // must be deterministic. Default: the game takes no environmental damage.
-    virtual void environmentDamage(Simulation&, Entity /*target*/, Fixed /*amount*/, Entity /*source*/) {}
+    virtual void environmentDamage(Simulation&, Entity /*target*/, Real /*amount*/, Entity /*source*/) {}
     // Open surface water (lakes, rivers, sea; metres of depth, 0 = dry land) at world point (x, z), for shared
     // engine systems that know no game (PHYSIS tornadoes weaken over water, waterspouts form on it). Must be a
     // deterministic function of simulation state. Default: no water known to the module.
-    virtual Fixed environmentWaterDepth(Simulation&, Fixed /*x*/, Fixed /*z*/) { return Fixed{}; }
+    virtual Real environmentWaterDepth(Simulation&, Real /*x*/, Real /*z*/) { return Real{}; }
 };
 
 // Everything that changes while the simulation runs (rollback netcode saves one per tick).
@@ -303,11 +304,40 @@ public:
     std::string serialize();
     bool deserialize(const std::string& bytes, std::string* err = nullptr);
 
-    void addSystem(std::string name, SystemFn fn) { invalidateProfileWindow(); systems_.push_back({std::move(name), std::move(fn)}); }
+    // Undeclared system (ECS-only debt: tools/ecs/check_ecs.py counts these calls and the count only shrinks).
+    // New systems declare their access with the SystemAccess overload below.
+    void addSystem(std::string name, SystemFn fn) { invalidateProfileWindow(); systems_.push_back({std::move(name), std::move(fn), {}, false}); }
     void insertSystem(size_t at, std::string name, SystemFn fn) {
         invalidateProfileWindow();
-        systems_.insert(systems_.begin() + std::ptrdiff_t(std::min(at, systems_.size())), System{std::move(name), std::move(fn)});
+        systems_.insert(systems_.begin() + std::ptrdiff_t(std::min(at, systems_.size())), System{std::move(name), std::move(fn), {}, false});
     }
+    // Declared system: explicit component / resource reads and writes, structural and ordered effects, stage.
+    void addSystem(SystemAccess access, SystemFn fn) {
+        invalidateProfileWindow();
+        std::string name = access.name;
+        systems_.push_back({std::move(name), std::move(fn), std::move(access), true});
+    }
+    void insertSystem(size_t at, SystemAccess access, SystemFn fn) {
+        invalidateProfileWindow();
+        std::string name = access.name;
+        systems_.insert(systems_.begin() + std::ptrdiff_t(std::min(at, systems_.size())),
+                        System{std::move(name), std::move(fn), std::move(access), true});
+    }
+    bool systemDeclared(size_t i) const { return i < systems_.size() && systems_[i].declared; }
+    // Empty access for an undeclared system.
+    const SystemAccess& systemAccess(size_t i) const { static const SystemAccess none; return i < systems_.size() ? systems_[i].access : none; }
+    size_t declaredSystemCount() const { size_t n = 0; for (const auto& s : systems_) n += s.declared ? 1 : 0; return n; }
+    // Groups of neighbouring systems (registration order kept) whose declared access does not conflict, so they
+    // could run in one wave. An undeclared system is a group of its own and a barrier. Diagnostics and tools only:
+    // step() always runs systems one after another.
+    std::vector<std::vector<size_t>> dependencyWaves() const;
+    // Access audit (tests, Studio profiler, headless tools; never changes the simulation): while on, step() records
+    // the mutable World access of each declared system and reports every component or resource it changed without
+    // declaring it as written. Undeclared systems are not audited (they are counted as debt instead).
+    void setAccessAudit(bool on) { accessAuditOn_ = on; }
+    bool accessAudit() const { return accessAuditOn_; }
+    const std::vector<SystemAccessViolation>& accessViolations() const { return accessViolations_; }
+    void clearAccessViolations() { accessViolations_.clear(); }
     // Replaces every system's function by wrap(name, fn) (e.g. a gate that skips gameplay systems).
     template <class F> void wrapSystems(F&& wrap) { invalidateProfileWindow(); for (auto& s : systems_) s.fn = wrap(s.name, std::move(s.fn)); }
     // Profiling (tools only, never affects the simulation): with a clock set, step() adds each system's
@@ -348,7 +378,7 @@ public:
     uint32_t tick() const { return tick_; }
     // Local presentation/cache discontinuity; excluded from snapshots and checksum.
     uint64_t stateRestoreSerial() const { return stateRestoreSerial_; }
-    Fixed dt() const { return dt_; }
+    Real dt() const { return dt_; }
     uint32_t tickRate() const { return tickRate_; }
     const SimConfig& config() const { return cfg_; }
     std::vector<PlayerInfo>& players() { return players_; }
@@ -363,7 +393,8 @@ private:
     bool deserializeArchive(Archive& archive, uint32_t version, std::string* err);
     Hasher checksumHeader(bool liveDataMarks = true) const;
     void hashHeader(Hasher& h, bool liveDataMarks) const;
-    struct System { std::string name; SystemFn fn; };
+    struct System { std::string name; SystemFn fn; SystemAccess access; bool declared = false; };
+    void runSystem(System& s);
 
     SimConfig cfg_;
     std::unique_ptr<GameModule> module_;
@@ -373,9 +404,12 @@ private:
     uint32_t tick_ = 0;
     uint64_t stateRestoreSerial_ = 0;
     uint32_t tickRate_ = 20;
-    Fixed dt_;
+    Real dt_;
     double accumulator_ = 0.0; // real-time only, never affects the simulation
     std::vector<System> systems_;
+    bool accessAuditOn_ = false;
+    WorldAccessAudit accessAuditScratch_;
+    std::vector<SystemAccessViolation> accessViolations_;
     std::vector<SystemFn> stateRestoredHooks_;
     std::vector<SystemFn> setupCompletedHooks_;
     std::vector<StepGate> stepGates_;

@@ -22,8 +22,8 @@ enum class EcologyBehavior:uint8_t {Wander,Graze,Flee,Hunt,Sleep};
 struct EcologyAnimalDef {
     int64_t species=0;
     std::vector<int64_t> prey,fears;            // sorted species ids; species 0 = humans / unaffiliated owner targets
-    Fixed walkSpeed=Fixed::fromRatio(1,20),runSpeed=Fixed::fromRatio(1,5); // metres per tick
-    Fixed fleeDistance=12_fx,huntRange=25_fx,catchDistance=1_fx,wanderRadius=10_fx;
+    Real walkSpeed=Real::fromRatio(1,20),runSpeed=Real::fromRatio(1,5); // metres per tick
+    Real fleeDistance=12_fx,huntRange=25_fx,catchDistance=1_fx,wanderRadius=10_fx;
     int64_t hungerPerTick=1,grazeGain=4,huntGain=600,grazeBelow=500,huntBelow=400,fullAt=950; // meters 0..1000
     int64_t energyPerTick=1,sleepGain=3,sleepBelow=150;
     int64_t sleepFrom=-1,sleepTo=-1;             // hours [from, to) of the owner day; -1 = no fixed window
@@ -60,7 +60,7 @@ inline std::string ecologyAnimalDefsError(const EcologyAnimalDefs& d){
         auto p="animals.species "+std::to_string(id);
         if(id<=0||a.species!=id)return p+": id mismatch";
         if(!ecologySortedIds(a.prey)||!ecologySortedIds(a.fears))return p+": prey/fears must be sorted unique ids";
-        for(auto f:{a.walkSpeed,a.runSpeed,a.fleeDistance,a.huntRange,a.catchDistance,a.wanderRadius})if(f<Fixed{}||f>1000_fx)return p+": distances/speeds 0..1000";
+        for(auto f:{a.walkSpeed,a.runSpeed,a.fleeDistance,a.huntRange,a.catchDistance,a.wanderRadius})if(f<Real{}||f>1000_fx)return p+": distances/speeds 0..1000";
         if(!m(a.hungerPerTick)||!m(a.grazeGain)||!m(a.huntGain)||!m(a.grazeBelow)||!m(a.huntBelow)||!m(a.fullAt)||!m(a.energyPerTick)||!m(a.sleepGain)||!m(a.sleepBelow))return p+": meters 0..1000";
         if(a.sleepFrom< -1||a.sleepFrom>23||a.sleepTo< -1||a.sleepTo>23||((a.sleepFrom<0)!=(a.sleepTo<0)))return p+": sleep hours -1 or 0..23 (both)";
         for(auto t:{a.wanderTicks,a.huntGiveUpTicks,a.fleeCalmTicks,a.huntCooldownTicks})if(t<1||t>10000000)return p+": ticks 1..10000000";
@@ -85,8 +85,8 @@ inline bool ecologyAddAnimal(const EcologyAnimalDefs& d,EcologyAnimalState& s,in
 namespace detail_ecology_animals {
 inline bool has(const std::vector<int64_t>& v,int64_t x){return std::binary_search(v.begin(),v.end(),x);}
 inline Vec2 clampTo(const EcologyAnimalDefs& d,Vec2 p){return {std::clamp(p.x,d.boundsMin.x,d.boundsMax.x),std::clamp(p.y,d.boundsMin.y,d.boundsMax.y)};}
-inline Vec2 moveToward(Vec2 from,Vec2 to,Fixed step){
-    auto d=to-from;auto len=d.length();if(len.raw<=0||len<=step)return to;return from+d*(step/len);
+inline Vec2 moveToward(Vec2 from,Vec2 to,Real step){
+    auto d=to-from;auto len=d.length();if(len <= Real{}||len<=step)return to;return from+d*(step/len);
 }
 inline bool inWindow(int64_t hour,int64_t from,int64_t to){if(from<0)return false;return from<=to?(hour>=from&&hour<to):(hour>=from||hour<to);}
 }
@@ -114,8 +114,8 @@ inline std::optional<EcologyAnimalReport> stepEcologyAnimals(const EcologyAnimal
         if(std::find(dead.begin(),dead.end(),id)!=dead.end())continue;
         const auto& def=d.species.at(a.species);const auto before=a.behavior;
         // Nearest feared target and nearest huntable prey from this animal's senses.
-        const EcologyTargetFacts* threat=nullptr;EcologyTargetFacts threatFact{};Fixed threatDist{};int64_t threatId=0;
-        int64_t preyId=0;Vec2 preyAt{};Fixed preyDist{};
+        const EcologyTargetFacts* threat=nullptr;EcologyTargetFacts threatFact{};Real threatDist{};int64_t threatId=0;
+        int64_t preyId=0;Vec2 preyAt{};Real preyDist{};
         for(const auto* p:seen[id]){
             auto f=factOf(*p);Vec2 at=f?f->position:Vec2{p->lastKnown.x,p->lastKnown.z};const auto species=f?f->species:0;
             auto dist=(at-a.position).lengthSq();
@@ -126,7 +126,7 @@ inline std::optional<EcologyAnimalReport> stepEcologyAnimals(const EcologyAnimal
         if(threatNear){
             a.behavior=EcologyBehavior::Flee;a.calmUntil=tick+def.fleeCalmTicks;a.target=threatId;
             auto away=a.position-threat->position;auto len=away.length();
-            if(len.raw<=0)away=Vec2{1_fx,Fixed{}};else away=away*(def.fleeDistance/len);
+            if(len <= Real{})away=Vec2{1_fx,Real{}};else away=away*(def.fleeDistance/len);
             a.goal=clampTo(d,a.position+away);
         }else if(a.behavior==EcologyBehavior::Flee&&tick<a.calmUntil){
             // keep running to the last flee goal
@@ -142,14 +142,14 @@ inline std::optional<EcologyAnimalReport> stepEcologyAnimals(const EcologyAnimal
             if(a.behavior!=EcologyBehavior::Wander){a.behavior=EcologyBehavior::Wander;a.target=0;a.nextWander=tick;}
         }
         if(a.behavior==EcologyBehavior::Wander&&(tick>=a.nextWander||a.position==a.goal)){
-            auto jitter=[&](Fixed r){return r.raw<=0?Fixed{}:Fixed::fromRaw(int64_t(rng.below(uint32_t(std::min<int64_t>(r.raw*2+1,int64_t(UINT32_MAX)))))-r.raw);};
+            auto jitter=[&](Real r){return r <= Real{}?Real{}:fromQ16(int64_t(rng.below(uint32_t(std::min<int64_t>(q16(r)*2+1,int64_t(UINT32_MAX)))))-q16(r));};
             auto dx=jitter(def.wanderRadius);auto dz=jitter(def.wanderRadius);
             a.goal=clampTo(d,a.home+Vec2{dx,dz});a.nextWander=tick+def.wanderTicks;
         }
         // Movement and meters.
         const bool running=a.behavior==EcologyBehavior::Flee||a.behavior==EcologyBehavior::Hunt;
         if(a.behavior!=EcologyBehavior::Sleep&&a.behavior!=EcologyBehavior::Graze){
-            auto speed=running?def.runSpeed:def.walkSpeed*Fixed::fromRatio(in.activityMilli,1000);
+            auto speed=running?def.runSpeed:def.walkSpeed*Real::fromRatio(in.activityMilli,1000);
             a.position=clampTo(d,moveToward(a.position,a.goal,speed));
         }
         a.hunger=std::max<int64_t>(0,a.hunger-(a.behavior==EcologyBehavior::Sleep?def.hungerPerTick/2:def.hungerPerTick));

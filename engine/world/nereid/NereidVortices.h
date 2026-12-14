@@ -12,9 +12,9 @@ namespace aiverse::lib::nereid {
 // rotates counterclockwise in X/Z, positive radial pushes outward.
 struct WaterVortex {
     Vec2 center{};
-    Fixed radius=5_fx;
-    Fixed circulation=2_fx;
-    Fixed radial=0_fx;
+    Real radius=5_fx;
+    Real circulation=2_fx;
+    Real radial=0_fx;
 };
 struct WaterVortexFieldComponent {
     std::vector<WaterVortex> vortices;
@@ -24,7 +24,7 @@ inline constexpr size_t kMaxWaterVortices=16;
 inline bool validWaterVortexField(const WaterVortexFieldComponent& field) {
     if(!field.enabled || field.vortices.size()>kMaxWaterVortices)return false;
     for(const auto& vortex:field.vortices) {
-        if(vortex.radius<=Fixed{} || vortex.radius>10000_fx ||
+        if(vortex.radius<=Real{} || vortex.radius>10000_fx ||
            fxAbs(vortex.circulation)>1000_fx ||
            fxAbs(vortex.radial)>1000_fx)return false;
     }
@@ -38,16 +38,16 @@ inline Vec3 waterVortexVelocity(const WaterVortexFieldComponent* field,
     Vec2 sum{};
     for(const auto& vortex:field->vortices) {
         const Vec2 displacement=point.xz()-vortex.center;
-        const Fixed distance=displacement.length();
-        if(distance<=Fixed{} || distance>=vortex.radius)continue;
+        const Real distance=displacement.length();
+        if(distance<=Real{} || distance>=vortex.radius)continue;
         const Vec2 direction=displacement/distance;
         const Vec2 tangent{-direction.y,direction.x};
-        const Fixed falloff=1_fx-distance/vortex.radius;
-        const Fixed weight=falloff*falloff;
+        const Real falloff=1_fx-distance/vortex.radius;
+        const Real weight=falloff*falloff;
         sum+=tangent*(vortex.circulation*weight)+
              direction*(vortex.radial*weight);
     }
-    return {fxClamp(sum.x,-1000_fx,1000_fx),Fixed{},
+    return {fxClamp(sum.x,-1000_fx,1000_fx),Real{},
             fxClamp(sum.y,-1000_fx,1000_fx)};
 }
 // Unified resolved local flow used by both water samplers and presentation.

@@ -135,7 +135,7 @@ kernel void cs_main(device const float4* records [[buffer(0)]],
         if (!d.beginCompute(filter_))return false;
         d.setComputeBuffer(0,input_);d.setComputeBuffer(1,original_);
         d.setComputeBuffer(2,early_);d.setComputeBuffer(3,late_);
-        const bool vk=d.info().backend==gfx::Backend::Vulkan;
+        const bool vk=d.info().backend==gfx::Backend::Vulkan||d.info().backend==gfx::Backend::WebGPU;   // WebGPU: same GLSL, WGSL from the pack
         const uint32_t slots=vk?8u:4u;
         for(uint32_t i=0;i<slots;++i)d.setComputeTexture(i,levels_.level(std::min(i,levels_.count()-1)));
         struct Params { mat4 vp; uint32_t count,levels,stride,late,width,height,pad[2]; };
@@ -163,13 +163,14 @@ public:
                size_t count,const mat4& vp,uint32_t width,uint32_t height,std::span<const float> instances={}) {
         auto frame=d.frameSerial();
         if(!frame||frame==frame_||!count||count>maxRecords||!d.gpuHealthy()||
-           (d.info().backend!=gfx::Backend::Metal&&d.info().backend!=gfx::Backend::Vulkan)||!d.supportsCompute()||!d.gpuSubmissionFence())return false;
+           (d.info().backend!=gfx::Backend::Metal&&d.info().backend!=gfx::Backend::Vulkan&&d.info().backend!=gfx::Backend::WebGPU)||
+           !d.supportsResidentCompute()||!d.gpuSubmissionFence())return false;
         split_=false;
         input_=commands.input(frame,submission,count);
         original_=commands.output(frame,submission);
         if(!input_.valid()||!original_.valid())return false;
         retired_.collect(d.gpuCompletedFence(),[&](auto h){d.destroyTexture(h);});
-        const bool vk=d.info().backend==gfx::Backend::Vulkan;
+        const bool vk=d.info().backend==gfx::Backend::Vulkan||d.info().backend==gfx::Backend::WebGPU;   // WebGPU: same GLSL, WGSL from the pack
         if(!d.supportsStorageTexture(gfx::PixelFormat::R32F,gfx::TextureDimension::Texture2D))return false;
         const hybrid::ViewResourceKey key{0,0,0,width,height,false};
         if(!levels_.matches(key)){
@@ -203,6 +204,10 @@ public:
         return true;
     }
     gfx::BufferHandle early()const{return split_?early_:gfx::BufferHandle{};}
+    // Diagnostics (tests, Studio): the last partition's command buffers and their length. Read them only with
+    // readBufferAsync after the frame; instances == 0 marks a command the depth test held back.
+    struct Debug { gfx::BufferHandle early, late; uint32_t count=0; uint64_t frame=0; };
+    Debug debug()const{return {early_,late_,count_,frame_};}
     // Build from the early opaque pass. If this fails, late_ still contains
     // every postponed command, so the caller must still submit it.
     gfx::BufferHandle finish(gfx::Device& d,gfx::TextureHandle depth) {

@@ -45,10 +45,10 @@ inline CutNativePayload buildCutNativePayload(const CutSurface& src,
     model->indices.reserve(src.triangles.size()*3);
     out.collision.reserve(src.triangles.size());
     auto fixedPoint=[](CutVertexCm p)->Vec3 {
-        auto toFixed=[](double cm)->Fixed {
+        auto toFixed=[](double cm)->Real {
             if(!std::isfinite(cm)||std::abs(cm)>100000000.0)
                 throw std::out_of_range("Caverns collision vertex extent");
-            return Fixed::fromRatio(int64_t(std::llround(cm)),100);
+            return Real::fromRatio(int64_t(std::llround(cm)),100);
         };
         return {toFixed(p.x),toFixed(p.y),toFixed(p.z)};
     };

@@ -1181,6 +1181,11 @@ public:
     // Storage buffers persist across frames; updateBuffer uploads in queue order.
     // Commands are between beginFrame/endFrame and outside render passes.
     virtual bool supportsCompute() const { return false; }
+    // Compute whose results stay on the GPU (sampled by later passes) or come back only through the
+    // asynchronous reads (readBufferAsync / readBufferRangeAsync / readTextureAsync) and GPU fences:
+    // no blocking readBuffer and no waitForSubmittedGpuWork. Equal to supportsCompute() where blocking
+    // reads work; WebGPU in a build without ASYNCIFY (the web game) offers only this (docs/webgpu.md, W6).
+    virtual bool supportsResidentCompute() const { return supportsCompute(); }
     virtual bool supportsStorageUniformCompute(uint32_t) const {return false;}
     virtual bool supportsGlesComputeResources(uint32_t storageBlocks,uint32_t sampledTextures) const {
         (void)storageBlocks;(void)sampledTextures;return false;

@@ -139,7 +139,7 @@
   function upcoming(d) {
     var latest = d.latest, ups = d.upcoming || [];
     var names = {}, pages = {};
-    d.systems.forEach(function (s) { names[s.id] = loc(s, 'name'); if (s.flagship) pages[s.id] = 1; });
+    d.systems.forEach(function (s) { names[s.id] = loc(s, 'name'); if (s.flagship || s.core) pages[s.id] = 1; });
     function tag(sid) {
       var label = esc(names[sid] || sid);
       return pages[sid] ? '<a class="rm-sys" href="system-' + esc(sid) + '.html">' + label + '</a>' : '<span class="rm-sys">' + label + '</span>';
@@ -224,7 +224,10 @@
   window.AIV_LIVE_INDEX = function () {
     return load('site.json').then(function (d) {
       if (!d) return null;
-      return { chunks: d.chunks || {}, entries: d.entries.map(function (e) {
+      var systems = d.systems.map(function (s) {
+        return { id: s.id, name: loc(s, 'name'), relatedEntries: s.relatedEntries || [] };
+      });
+      return { systems: systems, chunks: d.chunks || {}, entries: d.entries.map(function (e) {
         return { id: e.id, date: e.date, system: e.system, status: e.status, title: loc(e, 'title') };
       }) };
     });

@@ -7,13 +7,13 @@ namespace {
 int64_t integer(const Json& object,const char* key,int64_t fallback,int64_t low,int64_t high) {
     if(!object.has(key))return fallback;
     const auto& value=object[key];
-    if(!value.isNumber()||value.fx().raw%Fixed::kOne||value.integer()<low||value.integer()>high)
+    if(!value.isNumber()||q16(value.fx())%kQ16One||value.integer()<low||value.integer()>high)
         throw JsonError(std::string("world.")+key+": invalid integer or out of range");
     return value.integer();
 }
 Cell observerCell(Vec3 point,int size) {
-    const int64_t rawSize=int64_t(size)*Fixed::kOne;
-    auto floor=[&](Fixed f){auto n=f.raw/rawSize;if(f.raw%rawSize<0)--n;
+    const int64_t rawSize=int64_t(size)*kQ16One;
+    auto floor=[&](Real f){auto n=q16(f)/rawSize;if(q16(f)%rawSize<0)--n;
         return int32_t(std::clamp(n,int64_t(std::numeric_limits<int32_t>::min()),int64_t(std::numeric_limits<int32_t>::max())));};
     return {floor(point.x),floor(point.y),floor(point.z)};
 }
@@ -37,7 +37,7 @@ void ChunkScene::configure(const Json& manifest) {
         for(const auto& entry:manifest["chunks"].items()) {
             const auto& cell=entry["cell"];if(!cell.isArray()||cell.size()!=3)throw JsonError("world.chunk.cell: expected three integers");
             int32_t xyz[3];
-            for(size_t i=0;i<3;++i){if(!cell[i].isNumber()||cell[i].fx().raw%Fixed::kOne||cell[i].integer()< -100000||cell[i].integer()>100000)throw JsonError("world.chunk.cell: invalid coordinate");xyz[i]=int32_t(cell[i].integer());}
+            for(size_t i=0;i<3;++i){if(!cell[i].isNumber()||q16(cell[i].fx())%kQ16One||cell[i].integer()< -100000||cell[i].integer()>100000)throw JsonError("world.chunk.cell: invalid coordinate");xyz[i]=int32_t(cell[i].integer());}
             auto file=entry.getStr("file");
             if(file.empty()||file.front()=='/'||file.find("..")!=std::string::npos||file.find('\\')!=std::string::npos||file.find(':')!=std::string::npos)throw JsonError("world.chunk.file: expected project-relative path");
             const Cell key{xyz[0],xyz[1],xyz[2]};
@@ -64,9 +64,9 @@ void ChunkScene::update(std::span<const Vec3> observers,int radius,std::span<con
             auto data=Json::parse(bytes);const auto& boxes=data["boxes"];
             if(!boxes.isArray()||boxes.size()>source.maxBoxes)throw JsonError("world.chunk.boxes: exceeds declared maxBoxes: "+source.file);
             std::vector<Bounds> result;result.reserve(boxes.size());
-            const auto offset=localCoordinates_?Vec3{Fixed::fromInt(int64_t(cell.x)*cellSize_),Fixed::fromInt(int64_t(cell.y)*cellSize_),Fixed::fromInt(int64_t(cell.z)*cellSize_)}:Vec3{};
+            const auto offset=localCoordinates_?Vec3{Real::fromInt(int64_t(cell.x)*cellSize_),Real::fromInt(int64_t(cell.y)*cellSize_),Real::fromInt(int64_t(cell.z)*cellSize_)}:Vec3{};
             for(const auto& b:boxes.items()) {
-                auto readVec=[](const Json& j){if(!j.isArray()||j.size()!=3)throw JsonError("world.chunk.box: invalid vector");Vec3 v;Fixed* xyz[]={&v.x,&v.y,&v.z};for(size_t i=0;i<3;++i){if(!j[i].isNumber()||j[i].fx()< -100000_fx||j[i].fx()>100000_fx)throw JsonError("world.chunk.box: invalid coordinate");*xyz[i]=j[i].fx();}return v;};
+                auto readVec=[](const Json& j){if(!j.isArray()||j.size()!=3)throw JsonError("world.chunk.box: invalid vector");Vec3 v;Real* xyz[]={&v.x,&v.y,&v.z};for(size_t i=0;i<3;++i){if(!j[i].isNumber()||j[i].fx()< -100000_fx||j[i].fx()>100000_fx)throw JsonError("world.chunk.box: invalid coordinate");*xyz[i]=j[i].fx();}return v;};
                 Bounds box{readVec(b["min"])+offset,readVec(b["max"])+offset};
                 if(box.min.x>=box.max.x||box.min.y>=box.max.y||box.min.z>=box.max.z)throw JsonError("world.chunk.box: invalid bounds");
                 result.push_back(box);

@@ -1,4 +1,12 @@
 {
+  "group_featured": "À la une",
+  "group_world": "Monde et physique",
+  "group_simulation": "Jeu et IA",
+  "group_graphics": "Rendu et animation",
+  "group_interaction": "Commandes, interface et son",
+  "group_network": "Réseau et services",
+  "group_studio": "Création et débogage",
+  "group_delivery": "Compilation et distribution",
   "brandTitle": "Charte graphique",
   "brandLead": "Téléchargez le logo, le symbole et les icônes AIVERSE. La charte présente les logos des extensions. Le ZIP contient six modèles SVG modifiables.",
   "brandDownload": "Télécharger la charte",

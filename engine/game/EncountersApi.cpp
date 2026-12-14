@@ -86,14 +86,14 @@ int eCast(lua_State* L, Vm& vm) {
     Encounters* en = encOf(vm);
     if (!en) return fail(vm, "the game has no encounters (rules \"encounters\")");
     Entity e, t;
-    Fixed x, z;
+    Real x, z;
     if (!argEntity(L, 1, e)) return fail(vm, "unit expected");
     if (lua_type(L, 2) != LUA_TSTRING) return fail(vm, "attack id (string) expected");
     const int a = en->rules().findAttack(lua_tostring(L, 2));
     if (a < 0) return fail(vm, std::string("unknown attack '") + lua_tostring(L, 2) + "'");
     if (!argFx(L, vm, 3, x, "x") || !argFx(L, vm, 4, z, "z")) return -1;
     if (!lua_isnoneornil(L, 5) && !argEntity(L, 5, t)) return fail(vm, "target unit expected");
-    lua_pushboolean(L, en->cast(*vm.sim, e, a, Vec3{x, Fixed{}, z}, t));
+    lua_pushboolean(L, en->cast(*vm.sim, e, a, Vec3{x, Real{}, z}, t));
     return 1;
 }
 

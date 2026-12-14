@@ -15,9 +15,47 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_property(SOURCE StudioHost.cpp StudioScene.cpp StudioSession.cpp APPEND PROPERTY
         COMPILE_OPTIONS "$<$<CONFIG:Release>:-O1;--param=ggc-min-expand=20;--param=ggc-min-heapsize=32768>")
 endif()
-if(NOT EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html")
+# The HTML5 bundle is rebuilt by the Studio build whenever apps/studio-web changes (needs npm); without this the staged
+# UI silently stays at the last manual `npm run build`. -DAIVERSE_STUDIO_WEB_BUILD=OFF stages a prebuilt bundle as is.
+# Windows: npm.cmd first. The extensionless `npm` next to it is a POSIX shell script that execute_process cannot run
+# ("Abnormal exit", release.yml engine-windows on v4.1.0).
+if(WIN32)
+    find_program(AIVERSE_NPM NAMES npm.cmd npm)
+else()
+    find_program(AIVERSE_NPM NAMES npm npm.cmd)
+endif()
+if(AIVERSE_NPM)
+    set(_aiverse_web_build_default ON)
+else()
+    set(_aiverse_web_build_default OFF)
+endif()
+option(AIVERSE_STUDIO_WEB_BUILD "Rebuild apps/studio-web into AIVERSE_STUDIO_WEB_DIST when its sources change" ${_aiverse_web_build_default})
+if(AIVERSE_STUDIO_WEB_BUILD)
+    if(NOT AIVERSE_NPM)
+        message(FATAL_ERROR "AIVERSE_STUDIO_WEB_BUILD needs npm (Node.js); install it or pass -DAIVERSE_STUDIO_WEB_BUILD=OFF")
+    endif()
+    set(_aiverse_web "${PROJECT_SOURCE_DIR}/apps/studio-web")
+    file(GLOB_RECURSE _aiverse_web_sources CONFIGURE_DEPENDS "${_aiverse_web}/src/*")
+    set(_aiverse_web_stamp "${CMAKE_CURRENT_BINARY_DIR}/studio-web-bundle.stamp")
+    add_custom_command(OUTPUT "${_aiverse_web_stamp}"
+        COMMAND "${CMAKE_COMMAND}" "-Dweb=${_aiverse_web}" "-Dnpm=${AIVERSE_NPM}" "-Dout=${AIVERSE_STUDIO_WEB_DIST}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/BuildWebAssets.cmake"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${_aiverse_web_stamp}"
+        DEPENDS ${_aiverse_web_sources} "${_aiverse_web}/index.html" "${_aiverse_web}/package.json"
+                "${_aiverse_web}/vite.config.ts" "${_aiverse_web}/tsconfig.json" "${CMAKE_CURRENT_SOURCE_DIR}/BuildWebAssets.cmake"
+        COMMENT "Building the Studio HTML5 bundle (apps/studio-web)"
+        VERBATIM)
+    add_custom_target(aiverse_studio_web_bundle DEPENDS "${_aiverse_web_stamp}")
+elseif(NOT EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html")
     message(FATAL_ERROR "HTML5 bundle missing: build apps/studio-web (npm run build) or set AIVERSE_STUDIO_WEB_DIST")
 endif()
+# Python the packaged Studio runs for Plugin Manager (tools/pkg next to tools/studio-plugins). Every module
+# aiverse_pkg.py or manager.py imports must be listed: tests/studio_plugins/bundle_tools.py stages exactly these lists
+# (read from this file) and imports them in isolation.
+set(AIVERSE_STUDIO_PKG_TOOLS aiverse_pkg.py aiverse_signing.py asset_packs.py)
+set(AIVERSE_STUDIO_PLUGIN_TOOLS manager.py catalog.json verified-authors.json)
+list(TRANSFORM AIVERSE_STUDIO_PKG_TOOLS PREPEND "${PROJECT_SOURCE_DIR}/tools/pkg/" OUTPUT_VARIABLE STUDIO_PKG_TOOL_FILES)
+list(TRANSFORM AIVERSE_STUDIO_PLUGIN_TOOLS PREPEND "${PROJECT_SOURCE_DIR}/tools/studio-plugins/" OUTPUT_VARIABLE STUDIO_PLUGIN_TOOL_FILES)
 set(STUDIO_CAPTION_FONT "${PROJECT_SOURCE_DIR}/engine/assets/fonts/ui.ttf" "${PROJECT_SOURCE_DIR}/engine/assets/fonts/LICENSE-ui.txt")
 set(STUDIO_NATURE_TEXTURES
     "${PROJECT_SOURCE_DIR}/engine/assets/fx/physis/flame_16x4.png"
@@ -45,8 +83,8 @@ elseif(AIVERSE_PLATFORM STREQUAL "linux")
         COMMAND "${CMAKE_COMMAND}" "-Dsource=${AIVERSE_STUDIO_WEB_DIST}" "-Ddestination=$<TARGET_FILE_DIR:aiverse_studio>/studio-web" -P "${CMAKE_CURRENT_SOURCE_DIR}/StageWebAssets.cmake"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:aiversemcp>" "$<TARGET_FILE_DIR:aiverse_studio>/$<TARGET_FILE_NAME:aiversemcp>"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:aiverse_studio>/tools/studio-plugins" "$<TARGET_FILE_DIR:aiverse_studio>/tools/pkg"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_pkg.py" "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_signing.py" "$<TARGET_FILE_DIR:aiverse_studio>/tools/pkg"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/studio-plugins/manager.py" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/catalog.json" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/verified-authors.json" "$<TARGET_FILE_DIR:aiverse_studio>/tools/studio-plugins"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PKG_TOOL_FILES} "$<TARGET_FILE_DIR:aiverse_studio>/tools/pkg"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PLUGIN_TOOL_FILES} "$<TARGET_FILE_DIR:aiverse_studio>/tools/studio-plugins"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:aiverse_studio>/engine/fx/physis" "$<TARGET_FILE_DIR:aiverse_studio>/engine/fonts"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_NATURE_TEXTURES} "$<TARGET_FILE_DIR:aiverse_studio>/engine/fx/physis"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_CAPTION_FONT} "$<TARGET_FILE_DIR:aiverse_studio>/engine/fonts"
@@ -68,17 +106,16 @@ else()
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${AIVERSE_STUDIO_BUNDLE_ID}")
-    if(EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html")
+    if(EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html" OR AIVERSE_STUDIO_WEB_BUILD)
         # Run even when only frontend assets changed. CMake 3.22 uses CMP0112
         # NEW, so TARGET_BUNDLE_CONTENT_DIR does not introduce a reverse dependency.
         add_custom_target(aiverse_studio_web_assets
-            DEPENDS "${AIVERSE_STUDIO_WEB_DIST}/index.html"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/MacOS"
             COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:aiversemcp>" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/MacOS/$<TARGET_FILE_NAME:aiversemcp>"
             COMMAND "${CMAKE_COMMAND}" "-Dsource=${AIVERSE_STUDIO_WEB_DIST}" "-Ddestination=$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/studio-web" -P "${CMAKE_CURRENT_SOURCE_DIR}/StageWebAssets.cmake"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/studio-plugins" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/pkg"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_pkg.py" "${PROJECT_SOURCE_DIR}/tools/pkg/aiverse_signing.py" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/pkg"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/studio-plugins/manager.py" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/catalog.json" "${PROJECT_SOURCE_DIR}/tools/studio-plugins/verified-authors.json" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/studio-plugins"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PKG_TOOL_FILES} "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/pkg"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_PLUGIN_TOOL_FILES} "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/tools/studio-plugins"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/engine/fx/physis"
             COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${STUDIO_NATURE_TEXTURES} "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/engine/fx/physis"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/engine/fonts"
@@ -88,6 +125,9 @@ else()
     else()
         message(FATAL_ERROR "HTML5 bundle missing: build on BUILD_VOLUME and set AIVERSE_STUDIO_WEB_DIST")
     endif()
+endif()
+if(TARGET aiverse_studio_web_bundle)
+    add_dependencies(aiverse_studio_web_assets aiverse_studio_web_bundle)
 endif()
 if(TARGET aiverse_studio)
     option(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT "Native-confirmed local MARKUP Object transaction (Debug only)" ON)
@@ -449,6 +489,10 @@ if(AIVERSE_BUILD_TESTS AND APPLE)
     target_include_directories(aiverse_studio_preview_input_tests PRIVATE "${PROJECT_SOURCE_DIR}")
     add_test(NAME studio_preview_input COMMAND aiverse_studio_preview_input_tests)
     set_tests_properties(studio_preview_input PROPERTIES LABELS "EDITOR;INPUT")
+    add_executable(aiverse_studio_background_pointer_tests tests/StudioBackgroundPointerTests.cpp)
+    target_include_directories(aiverse_studio_background_pointer_tests PRIVATE "${PROJECT_SOURCE_DIR}")
+    add_test(NAME studio_background_pointer COMMAND aiverse_studio_background_pointer_tests)
+    set_tests_properties(studio_background_pointer PROPERTIES LABELS "EDITOR;INPUT")
     add_executable(aiverse_studio_panel_input_tests tests/StudioPanelInputTests.cpp
         "${PROJECT_SOURCE_DIR}/engine/data/Json.cpp" "${PROJECT_SOURCE_DIR}/engine/core/Fixed.cpp")
     target_include_directories(aiverse_studio_panel_input_tests PRIVATE "${PROJECT_SOURCE_DIR}")

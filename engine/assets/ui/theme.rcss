@@ -70,10 +70,11 @@ progress fill { background-color: #e8c26a; border-radius: 2dp; }
 
 /* ---------------------------------------------------------------- menu */
 #menu-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }   /* a skin may paint the menu backdrop */
+/* Menu, lobby and dialogs scroll when they don't fit (landscape phones): drag with a finger, wheel on desktop. */
 #menu {
     position: absolute; top: 12%; left: 0; right: 0;
-    width: 440dp; margin: 0 auto;
-    padding: 18dp 20dp;
+    width: 480dp; max-height: 84%; margin: 0 auto; box-sizing: border-box;
+    padding: 18dp 20dp; overflow-y: auto;
 }
 #menu .choice button { margin-right: 4dp; }
 #menu button.map { display: block; padding: 8dp 12dp; margin: 4dp 0; }
@@ -142,7 +143,7 @@ scrollbarcorner { width: 6dp; height: 6dp; }
 #modehint { position: absolute; pointer-events: none; font-size: 14dp; color: #ffffff; background-color: #00000090; padding: 2dp 6dp; border-radius: 4dp; }
 
 #modal-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #00000070; pointer-events: auto; }
-#modal { position: absolute; top: 18%; left: 0; right: 0; width: 340dp; margin: 0 auto; padding: 16dp 18dp; text-align: center; }
+#modal { position: absolute; top: 18%; left: 0; right: 0; width: 376dp; max-height: 78%; margin: 0 auto; padding: 16dp 18dp; text-align: center; overflow-y: auto; box-sizing: border-box; }
 #modal button.wide { margin: 5dp 0; }
 #modal .choice { margin: 8dp 0; }
 #modal .choice button { padding: 4dp 7dp; font-size: 13dp; }
@@ -166,8 +167,8 @@ input.text selection { background-color: #e8c26a66; color: #ffffff; }
 /* ---------------------------------------------------------------- lobby */
 #lobby {
     position: absolute; top: 6%; left: 0; right: 0;
-    width: 760dp; max-width: 96%; margin: 0 auto;
-    padding: 16dp 18dp;
+    width: 796dp; max-width: 96%; max-height: 90%; margin: 0 auto; box-sizing: border-box;
+    padding: 16dp 18dp; overflow-y: auto;
 }
 #lobby .field { margin: 6dp 0; }
 #lobby .flabel { display: block; font-size: 13dp; color: #9aa6b5; margin-bottom: 3dp; }
@@ -195,7 +196,7 @@ input.text selection { background-color: #e8c26a66; color: #ffffff; }
 
 /* ---------------------------------------------------------------- portrait (phones held upright) */
 @media (orientation: portrait) {
-    #menu { top: 6%; left: 4%; right: 4%; width: auto; margin: 0; }
+    #menu { top: 6%; left: 4%; right: 4%; width: auto; max-height: 90%; margin: 0; }
     #topwrap { top: 4dp; }
     #topbar { padding: 4dp 8dp; }
     #topbar .item { margin: 0 5dp; }
@@ -205,8 +206,8 @@ input.text selection { background-color: #e8c26a66; color: #ffffff; }
     .touch #card { width: auto; }
     #card .cell.list, #card .cell.grid { display: inline-block; width: 49%; }
     #card .cell.list button, #card .cell.grid button { margin: 2dp 2dp; }
-    #modal { left: 5%; right: 5%; width: auto; margin: 0; top: 12%; }
-    #lobby { top: 3%; }
+    #modal { left: 5%; right: 5%; width: auto; margin: 0; top: 12%; max-height: 84%; }
+    #lobby { top: 3%; max-height: 94%; }
     #lobby .cols { display: block; }
     #lobby .col { margin-right: 0; }
 }

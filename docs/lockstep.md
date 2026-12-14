@@ -93,5 +93,5 @@ the arbiter see the same commands. The server acknowledges them to the pauser; i
 - The in-client desync report replays the match from tick 0 synchronously, once, on the desync frame.
 - In-client playback of a network match from the replay slots is not wired; its `.rpl` verifies with
   `aiverse_headless` and `lockstep_replay_verify`.
-- A whole-engine float build does not compile yet (numeric-mode stages); the float refusal is tested through
-  `lockstepSupported(NumericMode::Float)`.
+- In a float build (4.1.0, `docs/numeric-mode.md`) the lockstep suites are disabled and the refusal is tested through
+  `lockstepSupported(NumericMode::Float)` and the `lockstep_mcp` check of the build's mode.

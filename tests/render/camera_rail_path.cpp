@@ -79,7 +79,7 @@ int main() {
     check(close3(forward,float3{1,0,0},1e-3f),"looks along the rail at its eased start");
 
     // Shake: legacy sine is the previous formula; noise is seeded and bounded.
-    CameraShakeComponent sine;sine.positionAmplitude=1_fx;sine.rotationAmplitude=Fixed::fromRatio(1,10);
+    CameraShakeComponent sine;sine.positionAmplitude=1_fx;sine.rotationAmplitude=Real::fromRatio(1,10);
     sine.startTime=1_fx;sine.duration=2_fx;
     const auto s=cameraShakeOffset(sine,1.5);
     const float fade=float(1.0-0.5/2.0),phase=float(0.5*12.0*6.28318530718);

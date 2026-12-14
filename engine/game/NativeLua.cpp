@@ -151,9 +151,9 @@ void pushCommand(lua_State* L, const Command& c) {
     lua_setfield(L, -2, "args");
 }
 // Fixed result: fx or integer; false when the value is neither.
-bool readFx(lua_State* L, int idx, Fixed& out) {
-    if (Fixed* f = testFx(L, idx)) { out = *f; return true; }
-    if (lua_isinteger(L, idx)) { out = Fixed::fromInt(int64_t(lua_tointeger(L, idx))); return true; }
+bool readFx(lua_State* L, int idx, Real& out) {
+    if (Real* f = testFx(L, idx)) { out = *f; return true; }
+    if (lua_isinteger(L, idx)) { out = Real::fromInt(int64_t(lua_tointeger(L, idx))); return true; }
     return false;
 }
 bool truthy(lua_State* L, int idx, bool nilDefault) { return lua_isnil(L, idx) ? nilDefault : lua_toboolean(L, idx) != 0; }
@@ -297,14 +297,14 @@ public:
         pushCommand(vm_.L, cmd);
         return !c.run(2, 1) || truthy(vm_.L, -1, true);
     }
-    void unitSpeed(GameCore& g, Simulation& s, const NativeState& st, Entity e, Fixed& add, Fixed& mul) const override {
+    void unitSpeed(GameCore& g, Simulation& s, const NativeState& st, Entity e, Real& add, Real& mul) const override {
         if (!defined(kUnitSpeed)) return base_->unitSpeed(g, s, st, e, add, mul);
         Scope c(*this, g, s, const_cast<NativeState*>(&st), true, kUnitSpeed);
         pushEntity(vm_.L, e);
         pushFx(vm_.L, add);
         pushFx(vm_.L, mul);
         if (!c.run(4, 2)) return;
-        Fixed a = add, m = mul;
+        Real a = add, m = mul;
         if (!readFx(vm_.L, -2, a) || !readFx(vm_.L, -1, m)) return c.error("must return add, mul (fx or integers)");
         add = a;
         mul = m;
@@ -316,7 +316,7 @@ public:
         pushEntity(vm_.L, to);
         return !c.run(3, 1) || truthy(vm_.L, -1, true);
     }
-    bool damage(GameCore& g, Simulation& s, NativeState& st, Entity target, Entity source, Fixed& dmg) const override {
+    bool damage(GameCore& g, Simulation& s, NativeState& st, Entity target, Entity source, Real& dmg) const override {
         if (!defined(kDamage)) return base_->damage(g, s, st, target, source, dmg);
         Scope c(*this, g, s, &st, false, kDamage);
         pushEntity(vm_.L, target);
@@ -324,7 +324,7 @@ public:
         pushFx(vm_.L, dmg);
         if (!c.run(4, 2)) return false;
         if (!lua_isnil(vm_.L, -1)) {
-            Fixed d;
+            Real d;
             if (!readFx(vm_.L, -1, d)) { c.error("second result must be the damage (fx or integer)"); return false; }
             dmg = d;
         }
@@ -358,7 +358,7 @@ public:
         lua_pushinteger(vm_.L, player);
         return !c.run(2, 1) || truthy(vm_.L, -1, true);
     }
-    void garrisonGrowth(GameCore& g, Simulation& s, NativeState& st, Entity e, uint8_t owner, Fixed& rate, int& cap) const override {
+    void garrisonGrowth(GameCore& g, Simulation& s, NativeState& st, Entity e, uint8_t owner, Real& rate, int& cap) const override {
         if (!defined(kGarrison)) return base_->garrisonGrowth(g, s, st, e, owner, rate, cap);
         Scope c(*this, g, s, &st, false, kGarrison);
         pushEntity(vm_.L, e);
@@ -366,13 +366,13 @@ public:
         pushFx(vm_.L, rate);
         lua_pushinteger(vm_.L, cap);
         if (!c.run(5, 2)) return;
-        Fixed r;
+        Real r;
         if (!readFx(vm_.L, -2, r) || !lua_isinteger(vm_.L, -1)) return c.error("must return rate (fx), cap (integer)");
         rate = r;
         cap = int(lua_tointeger(vm_.L, -1));
     }
-    bool upgradeOrder(GameCore& g, Simulation& s, NativeState& st, Entity e, uint8_t player, uint16_t& type, Fixed& cost,
-                      Fixed& time) const override {
+    bool upgradeOrder(GameCore& g, Simulation& s, NativeState& st, Entity e, uint8_t player, uint16_t& type, Real& cost,
+                      Real& time) const override {
         if (!defined(kUpgrade)) return base_->upgradeOrder(g, s, st, e, player, type, cost, time);
         Scope c(*this, g, s, &st, false, kUpgrade);
         pushEntity(vm_.L, e);
@@ -388,7 +388,7 @@ public:
             }
             type = uint16_t(lua_tointeger(vm_.L, -3));
         }
-        Fixed v;
+        Real v;
         if (!lua_isnil(vm_.L, -2)) { if (!readFx(vm_.L, -2, v)) { c.error("cost must be fx"); return true; } cost = v; }
         if (!lua_isnil(vm_.L, -1)) { if (!readFx(vm_.L, -1, v)) { c.error("time must be fx"); return true; } time = v; }
         return truthy(vm_.L, -4, true);

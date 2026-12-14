@@ -29,8 +29,8 @@ void Commerce::io(Simulation&, Archive&) {}
 CommerceStore* Commerce::store(Simulation&) const { return nullptr; }
 const char* Commerce::refusal(Simulation&, uint8_t, CommerceOp, int, int64_t) const { return "commerce is not part of this build"; }
 bool Commerce::act(Simulation&, uint8_t, CommerceOp, int, int64_t) { return false; }
-void Commerce::fine(Simulation&, uint8_t, Fixed) {}
-Fixed Commerce::cash(Simulation&, uint8_t) const { return {}; }
+void Commerce::fine(Simulation&, uint8_t, Real) {}
+Real Commerce::cash(Simulation&, uint8_t) const { return {}; }
 bool Commerce::bind(Simulation&, uint8_t, uint64_t) { return false; }
 void Commerce::unbind(Simulation&, uint8_t) {}
 bool Commerce::sellOut(Simulation&, uint64_t) { return false; }
@@ -39,12 +39,12 @@ const CommerceAccount* Commerce::accountById(Simulation&, uint64_t) const { retu
 Json Commerce::exportAccount(Simulation&, uint64_t) const { return Json(); }
 bool Commerce::importAccount(Simulation&, uint64_t, const Json&) { return false; }
 uint8_t Commerce::slotOf(Simulation&, uint16_t) const { return 0; }
-Fixed Commerce::creditLimit(Simulation&, uint8_t) const { return {}; }
+Real Commerce::creditLimit(Simulation&, uint8_t) const { return {}; }
 int Commerce::findPremise(Simulation&, const std::string&) const { return -1; }
 int Commerce::findBusiness(const std::string&) const { return -1; }
 int Commerce::findOffer(const std::string&) const { return -1; }
 bool Commerce::visit(Simulation&, int) { return false; }
-Fixed Commerce::expectedToday(const Premise&) const { return {}; }
+Real Commerce::expectedToday(const Premise&) const { return {}; }
 uint32_t Commerce::day(const Simulation&) const { return 0; }
 
 namespace script {

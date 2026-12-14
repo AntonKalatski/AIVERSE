@@ -47,8 +47,8 @@ static Json manifest(const std::string& key,const std::string& bytes,
     return document;
 }
 static wd::Bounds region() {
-    return {{Fixed::fromInt(-1),Fixed::fromInt(-1),Fixed::fromInt(-1)},
-            {Fixed::fromInt(8),Fixed::fromInt(8),Fixed::fromInt(8)}};
+    return {{Real::fromInt(-1),Real::fromInt(-1),Real::fromInt(-1)},
+            {Real::fromInt(8),Real::fromInt(8),Real::fromInt(8)}};
 }
 static void untilReady(wd::CollisionStream& stream) {
     const auto bounds=region();

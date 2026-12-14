@@ -51,7 +51,7 @@ inline aiverse::Entity custodyBody(aiverse::Simulation&s,aiverse::Entity victim,
 inline void custodyGuard(aiverse::Simulation&s){
  using namespace aiverse;using namespace game;auto&m=hostOf(s);World&w=s.world();
  std::vector<Entity> freed;
- w.each<InCustody>([&](Entity e,const InCustody&c){const auto*car=w.tryGet<Unit>(c.car);if(!w.alive(c.car)||!car||car->hp.raw<=0)freed.push_back(e);});
+ w.each<InCustody>([&](Entity e,const InCustody&c){const auto*car=w.tryGet<Unit>(c.car);if(!w.alive(c.car)||!car||car->hp <= Real{})freed.push_back(e);});
  for(Entity e:freed){
   auto&u=w.get<Unit>(e);u.flags&=~kUnitInCargo;w.remove<InCustody>(e);if(auto*sp=w.tryGet<ServicePassenger>(e)){sp->claim=0;sp->aboard=false;}
   if(w.has<StandIn>(e))continue;

@@ -55,8 +55,8 @@ inline Json samplePlanetMorph(const World& ecs,const game::Surface& surface,
                     const auto frame=morph::gravity_detail::ownerFrame(ecs,&surface,owner);
                     if(frame){
                         const auto at=[&](morph::I x,morph::I y,morph::I z){
-                            return frame->origin+frame->simulationVector({Fixed::fromRatio(x,binding->unitsPerMetre),
-                                Fixed::fromRatio(y,binding->unitsPerMetre),Fixed::fromRatio(z,binding->unitsPerMetre)});
+                            return frame->origin+frame->simulationVector({Real::fromRatio(x,binding->unitsPerMetre),
+                                Real::fromRatio(y,binding->unitsPerMetre),Real::fromRatio(z,binding->unitsPerMetre)});
                         };
                         const auto current=at(n->x,n->y,n->z),rest=at(n->restX,n->restY,n->restZ);
                         // Reject excessive/unresolved offsets rather than draw across bodies.

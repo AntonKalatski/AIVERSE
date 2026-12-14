@@ -41,8 +41,8 @@ static Json makeCollisionManifest(std::string path,std::string contents) {
     return doc;
 }
 static wd::Bounds gameplayRegion() {
-    return {{Fixed::fromInt(-1),Fixed::fromInt(-1),Fixed::fromInt(-1)},
-            {Fixed::fromInt(8),Fixed::fromInt(8),Fixed::fromInt(8)}};
+    return {{Real::fromInt(-1),Real::fromInt(-1),Real::fromInt(-1)},
+            {Real::fromInt(8),Real::fromInt(8),Real::fromInt(8)}};
 }
 static void testRealSceneBridge() {
     const std::string box=R"({"boxes":[

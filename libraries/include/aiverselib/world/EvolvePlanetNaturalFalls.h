@@ -49,7 +49,7 @@ inline std::optional<PlanetRootSupportOutcome> reconcilePlanetNaturalFalls(
             const auto gravity=physis::gravityAt(world,binding.plantedPosition);
             const auto tangent=gravity-frame->up*gravity.dot(frame->up);
             state.fallDirectionXPermille=state.fallDirectionZPermille=0;
-            if(tangent.lengthSq()>Fixed::fromRatio(1,10000)){
+            if(tangent.lengthSq()>Real::fromRatio(1,10000)){
                 const auto direction=fxNormalize(tangent);
                 state.fallDirectionXPermille=int32_t(std::clamp<int64_t>((direction.dot(frame->east)*1000).toInt(),-1000,1000));
                 state.fallDirectionZPermille=int32_t(std::clamp<int64_t>((direction.dot(frame->south)*1000).toInt(),-1000,1000));
@@ -72,8 +72,8 @@ inline std::optional<PlanetRootSupportOutcome> reconcilePlanetNaturalFalls(
             const auto& binding=*bindings.at(event.id);
             const auto frame=wp::surfaceFrame(&surface,binding.plantedPosition);
             if(!frame)return {};
-            const auto tangent=fxNormalize(frame->east*Fixed::fromRatio(event.fallDirectionXPermille,1000)+
-                frame->south*Fixed::fromRatio(event.fallDirectionZPermille,1000));
+            const auto tangent=fxNormalize(frame->east*Real::fromRatio(event.fallDirectionXPermille,1000)+
+                frame->south*Real::fromRatio(event.fallDirectionZPermille,1000));
             result.falls.push_back({event,binding.bodyId,binding.plantedPosition,tangent,
                 physis::gravityAt(world,binding.plantedPosition)});
         }
@@ -92,13 +92,13 @@ namespace aiverse::lib::worldprocess {
 // Explicit project-authored physical geometry, independent of renderer assets.
 // Capsule halfHeight is the distance from centre to each cap centre.
 struct PlanetForestCapsuleRecipe {
-    Fixed radius=Fixed::fromRatio(15,100),halfHeight=2_fx;
-    Fixed density=600_fx,friction=Fixed::fromRatio(1,2);
+    Real radius=Real::fromRatio(15,100),halfHeight=2_fx;
+    Real density=600_fx,friction=Real::fromRatio(1,2);
 };
 inline bool validPlanetForestCapsule(const PlanetForestCapsuleRecipe& r){
-    const auto min=Fixed::fromRatio(1,50);
+    const auto min=Real::fromRatio(1,50);
     return r.radius>=min&&r.radius<=1000_fx&&r.halfHeight>=min&&r.halfHeight<=1000_fx&&
-        r.density>=1_fx&&r.density<=Fixed::fromInt(1000000)&&r.friction>=Fixed{}&&r.friction<=10_fx;
+        r.density>=1_fx&&r.density<=Real::fromInt(1000000)&&r.friction>=Real{}&&r.friction<=10_fx;
 }
 // Native owner may use this helper for natural or terrain-induced falls.
 // Persist the actual shape and receipt together; existing native publisher
@@ -110,10 +110,10 @@ inline bool deliverPlanetForestCapsule(World& world,const game::Surface& surface
         const auto frame=surfaceFrame(&surface,event.plantedPosition);
         if(!frame||surface.bodies[size_t(frame->body)].id!=event.bodyId)return false;
         const auto tangent=event.tangentDirection-frame->up*event.tangentDirection.dot(frame->up);
-        if(tangent.lengthSq()<=Fixed::fromRatio(1,10000))return false;
+        if(tangent.lengthSq()<=Real::fromRatio(1,10000))return false;
         const auto heading=fxNormalize(tangent);
         // Small deterministic lean, not a synthesized velocity or gravity solver.
-        const auto up=fxNormalize(frame->up+heading*Fixed::fromRatio(1,8));
+        const auto up=fxNormalize(frame->up+heading*Real::fromRatio(1,8));
         const auto forward=fxNormalize(heading-up*heading.dot(up));
         const auto right=fxNormalize(fxCross(up,forward));
         const auto rotation=fxQuaternionFromBasis({right,up,forward});

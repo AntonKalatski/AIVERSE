@@ -131,13 +131,13 @@ inline std::optional<std::vector<LiveEdit>> parseObjectPatch(const Simulation& s
         auto fixedArray = [](const Json& a, std::size_t n, std::vector<int64_t>& out) {
             if (n == 1) {
                 if (!a.isNumber()) return false;
-                out.push_back(a.fx().raw);
+                out.push_back(q16(a.fx()));
                 return true;
             }
             if (!a.isArray() || a.size() != n) return false;
             for (std::size_t i = 0; i < n; ++i) {
                 if (!a[i].isNumber()) return false;
-                out.push_back(a[i].fx().raw);
+                out.push_back(q16(a[i].fx()));
             }
             return true;
         };
@@ -157,7 +157,7 @@ inline std::optional<std::vector<LiveEdit>> parseObjectPatch(const Simulation& s
                 if (!f) return fail("unknown field");
                 if (f->kind == LiveEditValue::Integer) {
                     const auto& v = op["value"];
-                    if (!v.isNumber() || v.fx().raw % Fixed::kOne != 0) return fail("integer value");
+                    if (!v.isNumber() || q16(v.fx()) % kQ16One != 0) return fail("integer value");
                     e.value.push_back(v.fx().toInt());
                 } else if (!fixedArray(op["value"], liveEditArity(f->kind), e.value)) {
                     return fail("value");
@@ -172,13 +172,13 @@ inline std::optional<std::vector<LiveEdit>> parseObjectPatch(const Simulation& s
                 e.op = LiveEditOp::Spawn;
                 e.component = op.getStr("type");
                 const auto& owner = op["owner"];
-                if (!owner.isNumber() || owner.fx().raw % Fixed::kOne != 0 || owner.fx().raw < 0 ||
+                if (!owner.isNumber() || q16(owner.fx()) % kQ16One != 0 || owner.fx() < Real{} ||
                     owner.fx().toInt() > int64_t(sim.players().size()))
                     return fail("owner");
                 e.value.push_back(owner.fx().toInt());
                 std::vector<int64_t> p;
                 if (!fixedArray(op["point"], 3, p)) return fail("point");
-                e.point = {Fixed::fromRaw(p[0]), Fixed::fromRaw(p[1]), Fixed::fromRaw(p[2])};
+                e.point = {fromQ16(p[0]), fromQ16(p[1]), fromQ16(p[2])};
             } else if (kind == "add-component" || kind == "set-component" || kind == "remove-component") {
                 if (!entity) return fail("component ops need an entity target");
                 e.entity = *entity;
@@ -358,10 +358,10 @@ inline Json objectFieldValues(const Simulation& sim, Entity entity) {
         if (!f.read(sim, entity, v) || v.size() != liveEditArity(f.kind)) continue;
         Json value;
         if (f.kind == LiveEditValue::Integer) value = Json::number(v[0]);
-        else if (f.kind == LiveEditValue::Fixed) value = Json::number(Fixed::fromRaw(v[0]));
+        else if (f.kind == LiveEditValue::Fixed) value = Json::number(fromQ16(v[0]));
         else {
             value = Json::array();
-            for (auto x : v) value.push(Json::number(Fixed::fromRaw(x)));
+            for (auto x : v) value.push(Json::number(fromQ16(x)));
         }
         Json component = out[f.component].isObject() ? out[f.component] : Json::object();
         component.set(f.field, std::move(value));

@@ -29,6 +29,29 @@ MAX_RELAUNCH_HEADER = 512 * 1024
 MAX_RELAUNCH_SAVE = 15 * 1024 * 1024
 MAX_RELAUNCH = len(RELAUNCH_MAGIC) + 4 + MAX_RELAUNCH_HEADER + MAX_RELAUNCH_SAVE
 MAX_PARITY_REPORT = 64 * 1024
+# livepatch-web-code (4.2.0): a web Debug build loads a rebuilt project module as a WebAssembly side module. The agent
+# uploads the .wasm here; the device fetches it by the hash its code:<id> proposal names. Browsers refuse synchronous
+# compilation of a module above 8 MiB on the main thread, so that is the limit.
+MAX_MODULE = 8 * 1024 * 1024
+MODULE_ID = re.compile(r"[a-z][a-z0-9_]{0,47}")
+
+
+def wasm_side_module(data):
+    """A WebAssembly binary (magic, version 1) whose first section is the dylink.0 custom section of a side module."""
+    if len(data) < 8 + 2 + 8 or data[:8] != b"\0asm\x01\0\0\0" or data[8] != 0:
+        return False
+    i, size, shift = 9, 0, 0
+    while i < len(data) and i < 14:
+        b = data[i]; i += 1
+        size |= (b & 0x7F) << shift; shift += 7
+        if not b & 0x80:
+            break
+    else:
+        return False
+    if i >= len(data) or i + size > len(data):
+        return False
+    n = data[i]
+    return n == 8 and data[i + 1:i + 9] == b"dylink.0"
 
 
 class BridgeError(ValueError):
@@ -250,6 +273,10 @@ class Store:
                     build TEXT NOT NULL DEFAULT '', report TEXT NOT NULL DEFAULT '',
                     created INTEGER NOT NULL, PRIMARY KEY(session,patch),
                     FOREIGN KEY(session,patch) REFERENCES bridge_patches(session,id));
+                CREATE TABLE IF NOT EXISTS bridge_modules(
+                    session TEXT NOT NULL REFERENCES bridge_sessions(id), sha TEXT NOT NULL,
+                    module TEXT NOT NULL, bytes BLOB NOT NULL, created INTEGER NOT NULL,
+                    PRIMARY KEY(session,sha));
             """)
             # Stage 36 columns on a store created by an earlier version.
             columns = {r[1] for r in db.execute("PRAGMA table_info(bridge_patches)")}
@@ -340,7 +367,7 @@ class Store:
             ids = [r[0] for r in db.execute(
                 "SELECT id FROM bridge_sessions WHERE revoked=1 OR expires<=?",(int(time.time()),))]
             for sid in ids:
-                for table in ("bridge_relaunch","bridge_project_patches","bridge_patches","bridge_feedback","bridge_tokens","bridge_pairing","bridge_bound_device"):
+                for table in ("bridge_modules","bridge_relaunch","bridge_project_patches","bridge_patches","bridge_feedback","bridge_tokens","bridge_pairing","bridge_bound_device"):
                     db.execute("DELETE FROM "+table+" WHERE session=?",(sid,))
                 db.execute("DELETE FROM bridge_sessions WHERE id=?",(sid,))
             return len(ids)
@@ -351,7 +378,8 @@ class Store:
             feedback = db.execute("SELECT COALESCE(SUM(length(original)+length(marked)+length(CAST(task AS BLOB))),0) FROM bridge_feedback"+where,args).fetchone()[0]
             patches = db.execute("SELECT COALESCE(SUM(length(payload)+length(envelope)+length(CAST(receipt AS BLOB))),0) FROM bridge_patches"+where,args).fetchone()[0]
             relaunch = db.execute("SELECT COALESCE(SUM(length(bundle)+length(CAST(report AS BLOB))),0) FROM bridge_relaunch"+where,args).fetchone()[0]
-            require(feedback+patches+relaunch+extra<=limit,"mailbox storage quota reached")
+            modules = db.execute("SELECT COALESCE(SUM(length(bytes)),0) FROM bridge_modules"+where,args).fetchone()[0]
+            require(feedback+patches+relaunch+modules+extra<=limit,"mailbox storage quota reached")
 
     def _scope(self, db, token, role=None):
         require(hex_id(token, 64), "unauthorized")
@@ -470,6 +498,45 @@ class Store:
             return {"feedback_id":row["feedback"],"envelope":envelope,"payload":encode(row["payload"]),
                     "expires":expires,"mac":mac,"status":"proposal_only","requires_local_approval":True,
                     "options":options,"note":row["note"]}
+
+    # ---- livepatch-web-code (4.2.0): WebAssembly side modules for web Debug builds. Packets still name only a hash;
+    # the agent uploads the module it built with the same emsdk, the device fetches the bytes of exactly the hash its
+    # queued code:<id> proposal names and checks the hash itself before the loader sees them.
+    def upload_module(self, token, module_id, wasm):
+        require(isinstance(module_id, str) and MODULE_ID.fullmatch(module_id), "invalid module id")
+        data = decode(wasm, MAX_MODULE)
+        require(wasm_side_module(data), "not a WebAssembly side module (build it with -sSIDE_MODULE=1)")
+        sha = digest(data)
+        with self.transaction() as db:
+            sid = self._scope(db, token, "agent")["id"]
+            prior = db.execute("SELECT module FROM bridge_modules WHERE session=? AND sha=?", (sid, sha)).fetchone()
+            if prior:
+                require(prior["module"] == module_id, "module hash conflict")
+                return {"module": module_id, "sha256": sha, "bytes": len(data), "duplicate": True}
+            self._check_bytes(db, sid, len(data))
+            db.execute("INSERT INTO bridge_modules VALUES(?,?,?,?,?)", (sid, sha, module_id, data, int(time.time())))
+            return {"module": module_id, "sha256": sha, "bytes": len(data), "duplicate": False,
+                    "payload": {"code": sha}, "target": "code:" + module_id}
+
+    def get_module(self, token, patch_id, sha256):
+        require(hex_id(patch_id, 32) and hex_id(sha256, 64), "invalid module request")
+        with self.transaction() as db:
+            sid = self._scope(db, token, "device")["id"]
+            row = db.execute("SELECT envelope,payload,status FROM bridge_patches WHERE session=? AND id=?",
+                             (sid, patch_id)).fetchone()
+            require(row is not None and row["status"] == "queued", "patch not queued")
+            envelope = json.loads(row["envelope"])
+            target = envelope.get("target", "")
+            require(envelope.get("kind") == "Logic" and target.startswith("code:"), "not a code: proposal")
+            try:
+                code = json.loads(bytes(row["payload"]).decode("utf-8")).get("code")
+            except (ValueError, AttributeError):
+                code = None
+            require(code == sha256, "the proposal names another module version")
+            mod = db.execute("SELECT module,bytes FROM bridge_modules WHERE session=? AND sha=?",
+                             (sid, sha256)).fetchone()
+            require(mod is not None and "code:" + mod["module"] == target, "module not uploaded")
+            return {"patch_id": patch_id, "sha256": sha256, "module": encode(bytes(mod["bytes"]))}
 
     def report_patch(self, token, patch_id, status, receipt, option=""):
         """Terminal device receipt. Stage 36: with owner options the receipt names the chosen option:

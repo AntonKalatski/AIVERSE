@@ -101,6 +101,7 @@ bool readLegacy(std::span<const uint8_t> file, Packed& p, const SplatImportOptio
     sizeArrays(p);
     size_t pos = 16;
     for (auto* v : {&p.positions, &p.alphas, &p.colors, &p.scales, &p.rotations, &p.sh}) {
+        if (v->empty()) continue;   // sh is empty at degree 0: data() may be null, memcpy(null, ..., 0) is UB
         if (raw.size() - pos < v->size()) { error = "SPZ data is truncated"; return false; }
         std::memcpy(v->data(), raw.data() + pos, v->size());
         pos += v->size();

@@ -106,7 +106,7 @@ public:
                    [&](const auto& d){return d.id==definition;}))fail(p,"ineligible or duplicate actor");
             const auto* unit=read.tryGetConst<g::Unit>(e);
             if(std::none_of(game.rules().types[unit->type].gathers.begin(),game.rules().types[unit->type].gathers.end(),
-                [&](const auto& def){return def.res==resource&&def.carry.raw>0;}))fail(p,"missing ore gather capability");
+                [&](const auto& def){return def.res==resource&&def.carry > Real{};}))fail(p,"missing ore gather capability");
             agents.push_back({e,definition});
         }
         for(std::size_t i=0;i<nodeRows.size();++i){
@@ -270,7 +270,7 @@ public:
                         if(community.llmStrategyTicks)cancelCommunityStrategyRequest(current,a.actor);
                         if(community.enabled){
                             if(a.definition==communityCreativeDefinition)cancelCommunityCreativeTrip(current,a.actor);
-                            if(cargo->amount.raw==0){
+                            if(cargo->amount == Real{}){
                                 finishCommunityTrial(game,current,base,a.actor,ordinal,deposits,false);
                                 recordCommunityOutcome(game,current,base,a.actor,ordinal,*p,deposits,false);
                             }else cancelCommunityTrial(current,a.actor);
@@ -289,7 +289,7 @@ public:
                         continue;
                     }
                 }
-                if(!aiGameOrderIdle(read,a.actor)||cargo->amount.raw>0||tick<p->retryAt)continue;
+                if(!aiGameOrderIdle(read,a.actor)||cargo->amount > Real{}||tick<p->retryAt)continue;
                 if(community.enabled&&communityDialoguePending(game,current,base,agents,a.actor)){
                     if(community.llmReplyTicks&&communityDialogueLlmPending(read,a.actor)){
                         participant->revision=p->revision;participant->sampleTick=tick;
@@ -318,7 +318,7 @@ public:
                         const bool reachable=grid.findPath(tr->pos,target->pos,type.pathLayer,path,2048,
                             g::MapGrid::clearanceFor(type.radius));
                         // Actual owner path, not a second solver or Euclidean reachability.
-                        Fixed distance{};auto previous=tr->pos;
+                        Real distance{};auto previous=tr->pos;
                         for(const auto& point:path){distance+=(point-previous).xz().length();previous=point;}
                         return AiQueryCandidate{static_cast<std::uint64_t>(desc->capacityKey),desc->tags,
                             static_cast<std::int32_t>(std::clamp<std::int64_t>(distance.floorInt(),0,1000000)),0,

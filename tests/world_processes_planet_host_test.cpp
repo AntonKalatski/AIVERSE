@@ -11,7 +11,7 @@ using namespace aiverse::examples::world_processes_native;
 static void check(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
 static void checkTerrainCollision(){
     auto base=std::make_shared<game::Surface>();
-    game::BodyDef def;def.id="terra";def.radius=Fixed::fromInt(64);def.faceSize=8;
+    game::BodyDef def;def.id="terra";def.radius=Real::fromInt(64);def.faceSize=8;
     base->bodies.push_back(def);def.id="moon";base->bodies.push_back(def);base->build();
     auto edited=std::make_shared<game::Surface>(*base);
     // Interior quad on +X; other faces and moon stay unchanged.
@@ -22,8 +22,8 @@ static void checkTerrainCollision(){
     check(terrain.publish(scene,base,0,0)&&terrain.count()==6,"initial spherical collision coverage");
     const auto old=terrain.handle(0,0,0),other=terrain.handle(1,0,0);
     const auto dir=cube.cellCenterDir(cube.cellId(0,3,3));
-    const auto start=physics::physisB3(dir*Fixed::fromInt(80));
-    const auto ray=physics::physisB3(dir*Fixed::fromInt(-30));
+    const auto start=physics::physisB3(dir*Real::fromInt(80));
+    const auto ray=physics::physisB3(dir*Real::fromInt(-30));
     const auto before=scene.raycast(start,ray);
     check(before.body==old,"ray hits outward terrain");
     check(!terrain.publish(scene,edited,0,0),"reject changed geometry with same revision");
@@ -45,7 +45,7 @@ static void checkTerrainCollision(){
 }
 static void checkStreamedTerrain(){
     auto surface=std::make_shared<game::Surface>();
-    game::BodyDef def;def.id="terra";def.radius=Fixed::fromInt(120);def.faceSize=112;
+    game::BodyDef def;def.id="terra";def.radius=Real::fromInt(120);def.faceSize=112;
     surface->bodies.push_back(def);surface->build();
     const auto at=[&](int face,int x,int y){return surface->cellCenter(surface->gridCell(0,face,x,y));};
     PlanetTerrainCollisionConfig cfg;cfg.enabled=true;cfg.streamed=true;cfg.maxResidentTiles=16;
@@ -64,7 +64,7 @@ static void checkStreamedTerrain(){
     const auto count=scene.bodyCount();
     cfg.maxResidentTiles=1;cfg.regions.push_back({at(0,111,111),2});
     check(!terrain.publish(scene,surface,0,0,cfg)&&scene.bodyCount()==count&&scene.valid(retained),"budget rejection is atomic");
-    cfg.maxResidentTiles=16;cfg.regions={{game::Surface::anchor(1)+Vec3{Fixed::fromInt(120),{},{}},2}};
+    cfg.maxResidentTiles=16;cfg.regions={{game::Surface::anchor(1)+Vec3{Real::fromInt(120),{},{}},2}};
     check(!terrain.publish(scene,surface,0,0,cfg),"foreign body rejected");
     check(terrain.reset(scene)&&scene.bodyCount()==0,"stream shutdown");
 }
@@ -240,7 +240,7 @@ int main(){
         checkMorphNodeProxies();
         checkConsequenceOwner();
         auto surface=std::make_shared<game::Surface>();
-        game::BodyDef def;def.id="terra";def.radius=Fixed::fromInt(64);def.faceSize=8;
+        game::BodyDef def;def.id="terra";def.radius=Real::fromInt(64);def.faceSize=8;
         surface->bodies.push_back(def);def.id="moon";surface->bodies.push_back(def);surface->build();
         World world;world.enableCowSnapshots();
         physis::GravitySettings gravity;gravity.baseline={};
@@ -265,13 +265,13 @@ int main(){
         check(host.publishPhysics()&&host.physicsTiles()==1&&host.terrainPhysicsTiles()==6,"real granular collider");
         check(!host.publishPhysics(),"duplicate publication");
         PlanetDebrisProjection debris;debris.event={member,key,7};debris.bodyId="terra";
-        debris.simulationPosition=ground+surface->up(ground)*Fixed::fromInt(5);
+        debris.simulationPosition=ground+surface->up(ground)*Real::fromInt(5);
         debris.description.size={.5f,.5f,.5f};
         check(host.publishDebris(debris),"real debris body");
         const auto handle=host.debrisHandle(member);
         check(scene.valid(handle)&&host.publishDebris(debris)&&host.debrisHandle(member)==handle,"idempotent projection");
         const auto source=physis::cellAt(world,0,0);
-        std::vector<evolve::PlanetWeatherMapping> weatherMap{{source,"terra",ground,Fixed::fromInt(10)}};
+        std::vector<evolve::PlanetWeatherMapping> weatherMap{{source,"terra",ground,Real::fromInt(10)}};
         std::vector<evolve::PlanetRootClimateSite> sites{{"terra",ground,{},true,false}};
         check(bool(host.rootClimate(weatherMap,sites,0)),"frozen climate");
         const auto tick=scene.tick();

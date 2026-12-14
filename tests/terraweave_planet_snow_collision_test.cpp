@@ -21,7 +21,7 @@ static void fineContactCase(){
     const PlanetSnowKey key{"planet",0,0,3},otherKey{"planet",neighbor.face,neighbor.x,neighbor.y};
     SnowpackConfig snowConfig;snowConfig.tickRate=1;snowConfig.snowfallMmPerHour=0;
     snowConfig.meltMmPerHourPerC=100000;snowConfig.compactMmPerHour=snowConfig.driftMmPerHour=0;
-    const auto swe=Fixed::fromRatio(3,10);
+    const auto swe=Real::fromRatio(3,10);
     const SnowColumn initial{swe,snowDepthFor(swe,snowConfig.freshDensityPermille)};
     World world;
     AIVERSE_TEST_CHECK(initializePlanetSnowpack(world,*source,{{key,initial},{otherKey,initial}},snowConfig));
@@ -39,7 +39,7 @@ static void fineContactCase(){
     const auto sample=world.create();
     world.add<SnowLoadContact>(sample,SnowLoadContact{{column,0,3},1,uint64_t(contacts.fullPa)*bin/10,bin,true});
     const auto cold=[](const World&,const PlanetSnowSite& site,uint64_t tick,PlanetSnowWeather& weather){
-        weather.key=site.key;weather.climateTick=tick;weather.temperature=Fixed::fromInt(-5);return true;
+        weather.key=site.key;weather.climateTick=tick;weather.temperature=Real::fromInt(-5);return true;
     };
     AIVERSE_TEST_CHECK(advancePlanetSnowpack(world,*source,1,cold));
     AIVERSE_TEST_CHECK(!tw::freezePlanetSnowFineSurface(world,source,fineConfig));
@@ -60,8 +60,8 @@ static void fineContactCase(){
     });
     AIVERSE_TEST_CHECK(vertex!=(*mesh)->vertices.end());
     const auto point=tw::planetSnowVec3(vertex->position);
-    const auto origin=physics::physisB3(point*Fixed::fromRatio(11,10));
-    const auto delta=physics::physisB3(point*Fixed::fromRatio(-2,10));
+    const auto origin=physics::physisB3(point*Real::fromRatio(11,10));
+    const auto delta=physics::physisB3(point*Real::fromRatio(-2,10));
     physics::SceneConfig sceneConfig;sceneConfig.gravity={0,0,0};sceneConfig.maxBodies=64;
     physics::Scene scene(sceneConfig);
     PlanetTerrainCollision terrain;PlanetTerrainCollisionConfig config;config.enabled=true;
@@ -109,7 +109,7 @@ int main(){
     const auto original=source->corners;
     SnowpackConfig snowConfig;snowConfig.tickRate=1;snowConfig.snowfallMmPerHour=0;
     snowConfig.meltMmPerHourPerC=100000;snowConfig.compactMmPerHour=snowConfig.driftMmPerHour=0;
-    const auto swe=Fixed::fromRatio(3,10);
+    const auto swe=Real::fromRatio(3,10);
     World world;
     AIVERSE_TEST_CHECK(initializePlanetSnowpack(world,*source,{{{"planet",0,3,3},
         {swe,snowDepthFor(swe,snowConfig.freshDensityPermille)}}},snowConfig));
@@ -123,7 +123,7 @@ int main(){
     const auto count=scene.bodyCount();
     const auto direction=source->cellDir(source->gridCell(0,0,3,3));
     const auto origin=physics::physisB3(direction*110_fx);
-    const auto delta=physics::physisB3(direction*Fixed::fromInt(-20));
+    const auto delta=physics::physisB3(direction*Real::fromInt(-20));
     const auto bare=scene.raycast(origin,delta);AIVERSE_TEST_CHECK(bare.body!=physics::kNoBody);
     PlanetSnowTerrainPublication publication;
     std::array<PlanetSnowCollisionTarget,1> targets{{{0,&scene,&terrain,config}}};

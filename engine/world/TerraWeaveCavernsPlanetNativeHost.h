@@ -192,13 +192,13 @@ public:
         return !closed_&&exclusive_()&&!notice_.pending()&&!runtime_->recoveryRequired()&&
             cavePlanetCrossingReady(*runtime_,world,entity);
     }
-    std::optional<CavePlanetCrossingGuidance> crossingGuidance(const World& world,Entity entity,Fixed extent)const{
+    std::optional<CavePlanetCrossingGuidance> crossingGuidance(const World& world,Entity entity,Real extent)const{
         if(!admitCrossing(world,entity))return {};
         return cavePlanetCrossingGuidance(*runtime_,world,entity,surface_,extent);
     }
     CavePlanetCrossingResult acceptCrossingMovement(World& world,Entity entity,Vec3 previous,
             const CaveSimulationPosition& position,const CavePlanetCrossingProof& swept,
-            const CavePlanetSideProof& side,Fixed margin,uint32_t tick,
+            const CavePlanetSideProof& side,Real margin,uint32_t tick,
             const std::optional<CavePlanetCrossingGoal>& goal={}){
         if(!admitCrossing(world,entity))return CavePlanetCrossingResult::Refused;
         return advanceCavePlanetCrossing(*runtime_,world,entity,surface_,previous,position,swept,side,margin,tick,goal);
@@ -206,7 +206,7 @@ public:
     CavePlanetCrossingResult stepCrossing(World& world,Entity entity,physics::Scene& scene,
             const CavePlanetFrame& frame,const physics::CharacterParams& params,
             physics::CharacterState& state,physics::BodyHandle proxy,const CavePlanetCrossingMotion& motion,
-            const CavePlanetCrossingCoverage& coverage,uint32_t tick,Fixed dt,
+            const CavePlanetCrossingCoverage& coverage,uint32_t tick,Real dt,
             const std::optional<CavePlanetCrossingGoal>& goal={}){
         if(!admitCrossing(world,entity))return CavePlanetCrossingResult::Refused;
         return stepAdmittedCavePlanetCrossing(*runtime_,scene,world,entity,frame,params,state,proxy,

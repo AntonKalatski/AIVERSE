@@ -9,45 +9,55 @@ enum class WeaponAttackPhase : uint8_t { Idle, Windup, Recovery };
 struct AttackTimingState {
     WeaponAttackPhase phase = WeaponAttackPhase::Idle;
     Entity target = kNullEntity;
-    Fixed remaining{};
+    Real remaining{};
 };
 
-inline void beginAttackWindup(AttackTimingState& state, Entity target, Fixed duration) {
+inline void beginAttackWindup(AttackTimingState& state, Entity target, Real duration) {
     state = {WeaponAttackPhase::Windup, target, duration};
 }
-struct AttackPhaseStep { bool complete; Fixed unused; };
-inline AttackPhaseStep consumeAttackPhase(AttackTimingState& state, Fixed elapsed) {
-    const Fixed available = fxMax(Fixed{}, elapsed);
-    const Fixed consumed = fxMin(fxMax(Fixed{}, state.remaining), available);
-    state.remaining = fxMax(Fixed{}, state.remaining - consumed);
-    return {state.remaining.raw == 0, available - consumed};
+// Float mode: a timer left with less than a nanosecond is rounding noise of summed
+// tick lengths (0.05 * 6 != 0.3 in binary), so it counts as elapsed. Exact in the
+// deterministic mode.
+inline Real attackTimerLeft(Real remaining, Real available) {
+    const Real left = fxMax(Real{}, remaining) - available;
+    if constexpr (!kDeterministicSimulation) { if (left <= realFromDouble(1e-9)) return Real{}; }
+    return fxMax(Real{}, left);
 }
-inline bool advanceAttackPhase(AttackTimingState& state, Fixed elapsed) {
+struct AttackPhaseStep { bool complete; Real unused; };
+inline AttackPhaseStep consumeAttackPhase(AttackTimingState& state, Real elapsed) {
+    const Real available = fxMax(Real{}, elapsed);
+    const Real left = attackTimerLeft(state.remaining, available);
+    const Real consumed = fxMax(Real{}, fxMax(Real{}, state.remaining) - left);
+    state.remaining = left;
+    return {state.remaining == Real{}, fxMax(Real{}, available - consumed)};
+}
+inline bool advanceAttackPhase(AttackTimingState& state, Real elapsed) {
     return consumeAttackPhase(state, elapsed).complete;
 }
-struct AttackRestStep { Fixed available; bool recoveryCompleted; };
+struct AttackRestStep { Real available; bool recoveryCompleted; };
 // Cooldown and recovery run concurrently after release. A subsequent windup
 // starts only after both end; elapsed time is consumed exactly once.
-inline AttackRestStep consumeAttackRest(AttackTimingState& state, Fixed& cooldown, Fixed elapsed) {
-    const Fixed available = fxMax(Fixed{}, elapsed);
+inline AttackRestStep consumeAttackRest(AttackTimingState& state, Real& cooldown, Real elapsed) {
+    const Real available = fxMax(Real{}, elapsed);
     const bool recovering = state.phase == WeaponAttackPhase::Recovery;
-    const Fixed wait = fxMax(fxMax(Fixed{}, cooldown), recovering ? state.remaining : Fixed{});
-    const Fixed consumed = fxMin(wait, available);
-    cooldown = fxMax(Fixed{}, cooldown - consumed);
+    const Real wait = fxMax(fxMax(Real{}, cooldown), recovering ? state.remaining : Real{});
+    const Real waitLeft = attackTimerLeft(wait, available);
+    const Real consumed = fxMax(Real{}, wait - waitLeft);
+    cooldown = attackTimerLeft(cooldown, consumed);
     bool completed = false;
     if (recovering) {
         completed = consumeAttackPhase(state, consumed).complete;
         if (completed) state = {};
     }
-    return {available - consumed, completed};
+    return {fxMax(Real{}, available - consumed), completed};
 }
 inline bool cancelAttackWindup(AttackTimingState& state) {
     if (state.phase != WeaponAttackPhase::Windup) return false;
     state = {};
     return true;
 }
-inline void commitAttackRelease(AttackTimingState& state, Fixed backswing) {
-    state = backswing.raw > 0 ? AttackTimingState{WeaponAttackPhase::Recovery, state.target, backswing} : AttackTimingState{};
+inline void commitAttackRelease(AttackTimingState& state, Real backswing) {
+    state = backswing > Real{} ? AttackTimingState{WeaponAttackPhase::Recovery, state.target, backswing} : AttackTimingState{};
 }
 
 } // namespace aiverse::lib::mechanics

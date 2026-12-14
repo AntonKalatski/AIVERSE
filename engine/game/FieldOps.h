@@ -35,34 +35,34 @@ namespace aiverse::game {
 class GameHost;
 struct Order;
 
-struct StockpileDef { int max = 0; Fixed time = Fixed::fromInt(60); std::vector<Amount> cost; uint8_t abilities = 0xFF; };
-struct InterceptDef { Fixed radius{}; uint64_t tags = 0; };
-struct AmbientIncome { uint8_t source = 0; uint16_t res = 0; Fixed amount{}; };   // source: 0 wind, 1 tidal
+struct StockpileDef { int max = 0; Real time = Real::fromInt(60); std::vector<Amount> cost; uint8_t abilities = 0xFF; };
+struct InterceptDef { Real radius{}; uint64_t tags = 0; };
+struct AmbientIncome { uint8_t source = 0; uint16_t res = 0; Real amount{}; };   // source: 0 wind, 1 tidal
 
 struct FieldOpsTypeDef {
     bool assist = false, patrolWork = false;
     StockpileDef stockpile;
     InterceptDef intercept;
     std::vector<AmbientIncome> ambient;
-    Fixed overshoot{};                     // attackRun
-    Fixed padHeal{}, padRadius = Fixed::fromRatio(3, 2);
-    Fixed seekRepair{};
+    Real overshoot{};                     // attackRun
+    Real padHeal{}, padRadius = Real::fromRatio(3, 2);
+    Real seekRepair{};
 };
 
 struct AmbientDef {
     bool wind = false;
-    Fixed windMin{}, windMax = Fixed::fromInt(20), everyMin = Fixed::fromInt(15), everyMax = Fixed::fromInt(45);
-    Fixed tidal{};
+    Real windMin{}, windMax = Real::fromInt(20), everyMin = Real::fromInt(15), everyMax = Real::fromInt(45);
+    Real tidal{};
 };
 
 struct FieldOpsStore {
     struct Countdown { Entity e; uint32_t at = 0; };
-    struct Stock { Entity e; int count = 0; Fixed progress{}; };
+    struct Stock { Entity e; int count = 0; Real progress{}; };
     struct Run { Entity e; Entity target; Vec3 goal{}; Vec3 dir{}; };
     std::vector<Countdown> selfDestruct;   // sorted by entity index
     std::vector<Stock> stocks;             // sorted by entity index
     std::vector<Run> runs;                 // sorted by entity index
-    Fixed wind{};
+    Real wind{};
     uint32_t nextWind = 0;
 };
 
@@ -82,21 +82,21 @@ public:
     const FieldOpsTypeDef* def(uint16_t type) const { return type < types_.size() ? &types_[type] : nullptr; }
 
     // hooks into the generic code
-    Fixed repairCost() const { return repairCost_; }               // Units.cpp OrderType::Repair
+    Real repairCost() const { return repairCost_; }               // Units.cpp OrderType::Repair
     bool repairsUnits() const { return repairUnits_; }             // smart click on a damaged own unit
-    Fixed assistMult(Simulation& sim, Entity producer);            // sysProduction: 1 + assisting build power
+    Real assistMult(Simulation& sim, Entity producer);            // sysProduction: 1 + assisting build power
     bool castReady(Simulation& sim, Entity caster, int ability) const;   // canCast: a stockpile charge is there
     void onCast(Simulation& sim, Entity caster, int ability);      // castAbility: uses the charge
     bool runReclaim(Simulation& sim, Entity e, Order& o);          // OrderType::Reclaim
     int stockpile(Simulation& sim, Entity e) const;                // charges ready (-1: no stockpile)
     uint32_t selfDestructAt(Simulation& sim, Entity e) const;      // 0: not armed
-    Fixed wind(Simulation& sim) const;
-    Fixed tidal() const { return ambient_.tidal; }
+    Real wind(Simulation& sim) const;
+    Real tidal() const { return ambient_.tidal; }
     bool selfDestructEnabled() const { return selfDestructOn_; }
 
 private:
     bool builder(uint16_t type) const;
-    Fixed payStep(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Fixed step);
+    Real payStep(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real step);
     void patrolWork(Simulation& sim);
     void interceptors(Simulation& sim, FieldOpsStore& st);
     void attackRuns(Simulation& sim, FieldOpsStore& st);
@@ -105,7 +105,7 @@ private:
     GameHost* m_ = nullptr;
     bool enabled_ = false, anyStock_ = false, anyIntercept_ = false, anyRun_ = false, anyPad_ = false, anyPatrol_ = false, anyAssist_ = false;
     bool selfDestructOn_ = false, reclaimUnits_ = false, repairUnits_ = false;
-    Fixed selfDestructTime_ = Fixed::fromInt(5), repairCost_ = Fixed::fromRatio(3, 10), reclaimRefund_ = Fixed::fromInt(1);
+    Real selfDestructTime_ = Real::fromInt(5), repairCost_ = Real::fromRatio(3, 10), reclaimRefund_ = Real::fromInt(1);
     AmbientDef ambient_;
     std::vector<FieldOpsTypeDef> types_;
 };

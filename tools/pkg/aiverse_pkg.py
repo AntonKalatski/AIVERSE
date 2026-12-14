@@ -20,6 +20,10 @@ attached to a GitHub release. This tool finds, downloads, verifies and installs 
   aiverse_pkg.py templates [words] [--all] [--refresh|--cached]  project templates: official (AIVERSE)
                                                  ones, with --all every template package of the catalog
   aiverse_pkg.py create <template-id> <folder>   new project folder from a template package
+  aiverse_pkg.py assets --project P [--type T] [--pack ID]   items of the installed asset packs (characters, scenes)
+  aiverse_pkg.py copy <pack>/<type>/<item> --project P [--name N] [--map maps/x.json]
+                                                 editable local copy of a pack item (a scene joins game.json maps)
+  aiverse_pkg.py remove <id> --project P [--force]  refuses while project files still name the pack's files
 
 Packages are added to the catalog by pull request to AIVERSE-PACKAGES (its tools/catalog.py builds,
 checks and publishes them); this tool only consumes the catalog.
@@ -47,6 +51,9 @@ import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import asset_packs  # noqa: E402
 
 SCHEMA = 1        # aiverse.lock
 INDEX_SCHEMA = 2  # catalog index.json: {id, category, path}; the rest is in the package folder
@@ -384,7 +391,7 @@ def install_into(project: Path, pkg: str, spec: str | None, force: bool, log, _c
         packages[pkg] = '^' + manifest['version']
     write_json(game_path, game)
     entry = {'version': manifest['version'], 'kind': manifest.get('kind'), 'mount': mount,
-             'files': files, 'merged': merged}
+             'files': files, 'merged': merged, **asset_packs.lock_fields(manifest)}
     try:
         info = index_entry(load_index(), pkg)['versions'][manifest['version']]
         entry['sha256'], entry['url'] = info['sha256'], info['url']
@@ -480,6 +487,10 @@ def cmd_search(a):
                         'title': e.get('title'), 'latest': e['latest'],
                         'minEngine': latest.get('minEngine'), 'size': latest.get('size'),
                         'cached': e['latest'] in installed_versions(e['id'])})
+            if item.get('counts'):
+                out[-1]['counts'] = item['counts']
+            if e.get('category') in asset_packs.PACK_CATEGORIES:
+                out[-1]['author'] = asset_packs.author_of(e, latest.get('url'))
     return out
 
 
@@ -607,6 +618,11 @@ def main(argv=None) -> int:
     s = sub.add_parser('add'); s.add_argument('ref'); s.add_argument('--project', type=Path, required=True)
     s.add_argument('--force', action='store_true')
     s = sub.add_parser('remove'); s.add_argument('id'); s.add_argument('--project', type=Path, required=True)
+    s.add_argument('--force', action='store_true')
+    s = sub.add_parser('assets'); s.add_argument('--project', type=Path, required=True)
+    s.add_argument('--type', choices=asset_packs.PACK_TYPES); s.add_argument('--pack')
+    s = sub.add_parser('copy'); s.add_argument('ref', help='<pack>/<type>/<item>')
+    s.add_argument('--project', type=Path, required=True); s.add_argument('--name'); s.add_argument('--map')
     s = sub.add_parser('install'); s.add_argument('--project', type=Path, required=True)
     s = sub.add_parser('status'); s.add_argument('--project', type=Path, required=True)
     s = sub.add_parser('verify'); s.add_argument('--project', type=Path, required=True)
@@ -623,7 +639,7 @@ def main(argv=None) -> int:
     log = (lambda s: print(s, file=sys.stderr))
     try:
         r = run(a, log)
-    except (PkgError, OSError, zipfile.BadZipFile, urllib.error.URLError, ValueError, KeyError, TypeError) as e:
+    except (PkgError, asset_packs.PackError, OSError, zipfile.BadZipFile, urllib.error.URLError, ValueError, KeyError, TypeError) as e:
         if getattr(a, 'json', False):
             print(json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False))
         else:
@@ -652,7 +668,10 @@ def run(a, log):
         return cmd_templates(a)
     if a.cmd == 'info':
         e = index_entry(load_index(refresh=True), a.id, refresh=True)
-        return dict(e, cached=installed_versions(a.id))
+        r = dict(e, cached=installed_versions(a.id))
+        if e.get('latest'):
+            r['author'] = asset_packs.author_of(e, (e.get('versions') or {}).get(e['latest'], {}).get('url'))
+        return r
     if a.cmd in ('fetch', 'path'):
         pkg, spec = split_ref(a.ref)
         return str(fetch(pkg, spec, log))
@@ -667,6 +686,13 @@ def run(a, log):
         project = a.project.resolve()
         game_path, lock_path = project_paths(project)
         lock = read_json(lock_path, {'schema': SCHEMA, 'packages': {}})
+        entry = lock['packages'].get(a.id) or {}
+        if entry.get('category') in asset_packs.PACK_CATEGORIES and not a.force:
+            refs = asset_packs.references(project, entry.get('mount', ''))
+            if refs:
+                where = ', '.join(f"{r['file']}:{r['line']}" for r in refs[:5])
+                raise PkgError(f"project files still use pack '{a.id}' ({where}{' …' if len(refs) > 5 else ''}); "
+                               f"remove those references or pass --force")
         n = uninstall_from(project, a.id, lock)
         if lock['packages']:
             write_json(lock_path, lock)
@@ -678,6 +704,22 @@ def run(a, log):
             del game['packages']
         write_json(game_path, game)
         return {'id': a.id, 'removedFiles': n}
+    if a.cmd in ('assets', 'copy'):
+        project = a.project.resolve()
+        _, lock_path = project_paths(project)
+        lock = read_json(lock_path, {'schema': SCHEMA, 'packages': {}})
+        if a.cmd == 'assets':
+            return {'project': str(project), 'packs': [{k: p[k] for k in ('id', 'version', 'mount', 'category', 'texts')
+                                                        if k in p} for p in asset_packs.installed(project, lock)],
+                    'items': asset_packs.assets(project, lock, a.type, a.pack)}
+        parts = a.ref.split('/')
+        if len(parts) != 3:
+            raise PkgError('copy takes <pack>/<type>/<item>, e.g. vivid-starter-cast/looks/office-woman-30')
+        result = asset_packs.copy_item(project, lock, *parts, name=a.name, target_map=a.map)
+        if asset_packs.DROPPED_COMMENTS:
+            result['note'] = ('comments inside ' + ', '.join(sorted(asset_packs.DROPPED_COMMENTS)) +
+                              ' were removed when it was rewritten (leading // lines are kept)')
+        return result
     if a.cmd == 'install':
         project = a.project.resolve()
         game_path, lock_path = project_paths(project)

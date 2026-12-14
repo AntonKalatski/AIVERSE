@@ -748,7 +748,7 @@ void Prisma::shutdown() {
         throw std::runtime_error("Prisma shutdown: GPU retirement barrier failed");
     // Existing host teardown must synchronize the GPU before shutdown.
     // Unlike per-frame resize, shutdown is a full GPU idle safe point.
-    fog_.shutdown(*dev_);fogSettings_={};fogScene_.clear();fogTime_=fogEpoch_=-1;
+    fog_.shutdown(*dev_);fogSettings_={};fogScene_.clear();fogMask_={};fogTime_=fogEpoch_=-1;
     sky_.shutdown(*dev_);skySettings_={};skyTime_=skyEpoch_=-1;clearPhysicalSkyAdvection();
     releaseRetiredSizesAfterGpuIdle();
     for (auto& s : sizes_) destroySized(s);
@@ -875,7 +875,7 @@ void Prisma::configure(const Json& game, const Json& map, std::vector<std::strin
     clearSceneHdrContributor();
     std::vector<std::string> local;
     setSettings(parsePrisma(game, map, issues ? issues : &local));
-    fogSettings_={};fogScene_.clear();fogTime_=fogEpoch_=-1;
+    fogSettings_={};fogScene_.clear();fogMask_={};fogTime_=fogEpoch_=-1;
     readLocalFog(game,map,fogSettings_,fogScene_,issues?issues:&local);
     skySettings_=parsePhysicalSky(game,map,issues?issues:&local);
     skyEpoch_=-1;skyTime_=-1;clearPhysicalSkyAdvection();
@@ -2811,7 +2811,7 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
         if(fogEpoch_<0)fogEpoch_=now;
         const Target fogTarget=target(set,kLocalFog,w,h);
         if(fog_.draw(dev,f,fogSettings_,fogScene_,int(quality_),scene.tex,depthFor(set,w,h),
-                     fogTarget.tex,depthFor(set,w,h,true),triangle_,fogTime_>=0?fogTime_:now-fogEpoch_)) {
+                     fogTarget.tex,depthFor(set,w,h,true),triangle_,fogTime_>=0?fogTime_:now-fogEpoch_,&fogMask_)) {
             scene=fogTarget;++stats_.passes;++stats_.effects;
         } else if(!fog_.lastError().empty())error_=fog_.lastError();
     }

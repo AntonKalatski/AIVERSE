@@ -7,17 +7,17 @@
 #include <cmath>
 
 inline void watercraft(){
-    std::vector<HullBlock> blocks;int64_t id=1;for(int x=-1;x<=1;++x)for(int z=-2;z<=2;++z)blocks.push_back({id++,{Fixed::fromInt(x),{},Fixed::fromInt(z)},100_fx,Fixed::fromRatio(1,4)});
+    std::vector<HullBlock> blocks;int64_t id=1;for(int x=-1;x<=1;++x)for(int z=-2;z<=2;++z)blocks.push_back({id++,{Real::fromInt(x),{},Real::fromInt(z)},100_fx,Real::fromRatio(1,4)});
     auto hull=assembleHull(blocks);CHECK(hull&&hull->mass==1500_fx&&hull->points.size()==15);
     BoatConfig c;BoatState s;s.position={{},2_fx,{}};auto calm=[](Vec3){return WaterSample{};};
     for(uint32_t t=1;t<=1200;++t)CHECK(stepBoat(c,*hull,s,{},t,dt,calm));
-    CHECK(fxAbs(s.velocity.y)<Fixed::fromRatio(1,2)&&s.position.y<1_fx&&s.position.y> -1_fx&&!s.sunk);     // floats near the surface
-    BoatInput go{1_fx,Fixed::fromRatio(1,2)};auto yaw0=s.yaw;for(uint32_t t=1201;t<=1800;++t)stepBoat(c,*hull,s,go,t,dt,calm);
+    CHECK(fxAbs(s.velocity.y)<Real::fromRatio(1,2)&&s.position.y<1_fx&&s.position.y> -1_fx&&!s.sunk);     // floats near the surface
+    BoatInput go{1_fx,Real::fromRatio(1,2)};auto yaw0=s.yaw;for(uint32_t t=1201;t<=1800;++t)stepBoat(c,*hull,s,go,t,dt,calm);
     CHECK(s.velocity.length()>1_fx&&s.yaw!=yaw0);roundtrip(s);
     auto heavy=blocks;for(auto& b:heavy)b.mass=1000_fx;auto sinker=assembleHull(heavy);BoatState d;d.position={};bool sunk=false;
     for(uint32_t t=1;t<=600&&!sunk;++t)sunk=stepBoat(c,*sinker,d,{},t,dt,calm)->sunk;CHECK(sunk);
-    AircraftConfig ac;AircraftState a;a.position={{},500_fx,{}};a.velocity={{},{},50_fx};AircraftInput cruise{Fixed::fromRatio(7,10),Fixed::fromRatio(1,20)};
-    for(uint32_t t=1;t<=120;++t)CHECK(stepAircraft(ac,a,cruise,t,dt));auto r=stepAircraft(ac,a,cruise,121,dt);CHECK(r&&r->lift>Fixed{}&&!r->stalled&&r->airspeed>20_fx);
+    AircraftConfig ac;AircraftState a;a.position={{},500_fx,{}};a.velocity={{},{},50_fx};AircraftInput cruise{Real::fromRatio(7,10),Real::fromRatio(1,20)};
+    for(uint32_t t=1;t<=120;++t)CHECK(stepAircraft(ac,a,cruise,t,dt));auto r=stepAircraft(ac,a,cruise,121,dt);CHECK(r&&r->lift>Real{}&&!r->stalled&&r->airspeed>20_fx);
     AircraftInput pullUp{{},1_fx};bool stall=false;for(uint32_t t=122;t<=900&&!stall;++t)stall=stepAircraft(ac,a,pullUp,t,dt)->stalled;CHECK(stall);roundtrip(a);
 }
 inline void secrets(){

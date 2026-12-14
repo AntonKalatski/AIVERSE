@@ -5,6 +5,7 @@
 // Add a case per catalogued twin as areas adopt the bench: derive from BenchCaseBase, generate inputs once per size in
 // prepare(), keep the CPU and GPU results in members, and compare them by the twin's contract.
 #pragma once
+#include <cmath>
 #include "engine/compute/TwinBench.h"
 #include "engine/nav/GpuOrca.h"
 #include "engine/spatial/GpuJumpFlood.h"
@@ -215,12 +216,12 @@ class OrcaCase final : public BenchCaseBase {
     static constexpr uint32_t kNeighbours = 10;
     uint32_t agents_ = 0;
     std::vector<Vec2> pos_, vel_, pref_;
-    std::vector<Fixed> rad_, speed_;
+    std::vector<Real> rad_, speed_;
     std::vector<uint32_t> nb_;
     std::vector<Vec2> cpu_, got_;
-    Fixed invTH_ = Fixed::fromRatio(1, 2), invDt_ = Fixed::fromInt(20);
+    Real invTH_ = Real::fromRatio(1, 2), invDt_ = Real::fromInt(20);
     nav::GpuOrcaBuffers b_{};
-    static Fixed fx(BenchRng& r, int lo, int hi) { return Fixed::fromRatio(int64_t(lo) * 1024 + int64_t(r.next() % uint64_t((hi - lo) * 1024)), 1024); }
+    static Real fx(BenchRng& r, int lo, int hi) { return Real::fromRatio(int64_t(lo) * 1024 + int64_t(r.next() % uint64_t((hi - lo) * 1024)), 1024); }
 public:
     std::string_view twin() const override { return "nav.orca"; }
     std::string_view variant() const override { return "10 neighbours per agent"; }
@@ -238,8 +239,8 @@ public:
             pos_[a] = {fx(r, -span, span), fx(r, -span, span)};
             vel_[a] = {fx(r, -3, 3), fx(r, -3, 3)};
             pref_[a] = {fx(r, -4, 4), fx(r, -4, 4)};
-            rad_[a] = fx(r, 0, 1) + Fixed::fromRatio(1, 4);
-            speed_[a] = fx(r, 0, 4) + Fixed::fromRatio(1, 8);
+            rad_[a] = fx(r, 0, 1) + Real::fromRatio(1, 4);
+            speed_[a] = fx(r, 0, 4) + Real::fromRatio(1, 8);
             packed[a] = nav::packGpuOrcaAgent(pos_[a], vel_[a], rad_[a], speed_[a], pref_[a]);
         }
         nb_.assign(size_t(n) * (kNeighbours + 1), 0);
@@ -264,7 +265,7 @@ public:
             lines.clear();
             for (uint32_t j = 0; j < kNeighbours; ++j) {
                 const uint32_t b = nb_[size_t(a) * (kNeighbours + 1) + 1 + j] & 0x7fffffffu;
-                lines.push_back(nav::orcaAgentLine(pos_[a], vel_[a], rad_[a], pos_[b], vel_[b], rad_[b], invTH_, invDt_, Fixed::fromRatio(1, 2)));
+                lines.push_back(nav::orcaAgentLine(pos_[a], vel_[a], rad_[a], pos_[b], vel_[b], rad_[b], invTH_, invDt_, Real::fromRatio(1, 2)));
             }
             cpu_[a] = nav::orcaSolve(lines, speed_[a], pref_[a]);
         }
@@ -288,6 +289,22 @@ public:
         return true;
     }
     TwinParity compare() override {
+        if constexpr (!kDeterministicSimulation) {
+            // Float mode: Q16 kernel vs double CPU. Contract (as tests/render/nav_gpu_orca_fixture.h): per component
+            // |gpu - cpu| <= 1e-3 for at least 99% of agents.
+            TwinParity p;
+            p.compared = cpu_.size();
+            if (cpu_.size() != got_.size()) { p.mismatches = cpu_.size(); p.note = "size differs"; return p; }
+            for (size_t i = 0; i < cpu_.size(); ++i) {
+                const double e = std::max(std::abs(cpu_[i].x.toDouble() - got_[i].x.toDouble()),
+                                          std::abs(cpu_[i].y.toDouble() - got_[i].y.toDouble()));
+                p.maxError = std::max(p.maxError, e);
+                p.mismatches += e > 1e-3;
+            }
+            p.ok = p.compared > 0 && p.mismatches * 100 <= p.compared;
+            p.note = "float mode: |error| <= 1e-3 for 99% of agents";
+            return p;
+        }
         uint64_t bad = cpu_.size() == got_.size() ? 0 : cpu_.size();
         for (size_t i = 0; !bad && i < cpu_.size(); ++i) bad += !(cpu_[i] == got_[i]);
         return exactParity(cpu_.size(), bad);

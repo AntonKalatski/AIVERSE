@@ -11,7 +11,7 @@ struct NatureFieldSample {
     std::uint64_t tick = 0;
     bool hasAtmosphere = false;    // false when outside PHYSIS climate grid
     EnvironmentalResponse environment{};
-    Fixed pressureHpa{};          // sampled PHYSIS atmospheric pressure if present
+    Real pressureHpa{};          // sampled PHYSIS atmospheric pressure if present
     Vec3 windVelocity{};          // all 3 axes, includes local zones and storm vortex
     Vec3 gravityAcceleration{};   // environment acceleration (NOT a force in N)
     StormInfluence storms{};      // supplemental storm wind/rain/pressure contributions

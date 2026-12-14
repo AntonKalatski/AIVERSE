@@ -11,9 +11,9 @@ namespace aiverse::game {
 using namespace detail;
 
 namespace {
-uint32_t ticksOf(Fixed s, uint32_t rate) { return s.raw <= 0 ? 0 : uint32_t((s * int64_t(rate)).toInt()); }
-int portion(Fixed amount, Fixed percent, int of) {
-    Fixed n = amount + percent * of + Fixed::fromRaw(32760);   // round to nearest (0.4 * 10 = 4, not 3.99)
+uint32_t ticksOf(Real s, uint32_t rate) { return s <= Real{} ? 0 : uint32_t((s * int64_t(rate)).toInt()); }
+int portion(Real amount, Real percent, int of) {
+    Real n = amount + percent * of + fromQ16(32760);   // round to nearest (0.4 * 10 = 4, not 3.99)
     return std::clamp<int>(int(n.floorInt()), 0, 1 << 20);
 }
 bool offensiveKind(EffectKind k) {
@@ -37,16 +37,16 @@ void GameCore::effectGarrison(Simulation& sim, const EffectDef& e, EffectCtx& ct
     World& w = sim.world();
     const uint32_t tick = sim.tick();
     auto nearestGarrison = [&](Vec3 from, Entity skip, auto&& pred) {
-        Entity best; Fixed bd{};
+        Entity best; Real bd{};
         w.each<Garrison, Unit, Owner, Transform>([&](Entity c, Garrison&, Unit& u, Owner& o, Transform& t) {
-            if (c == skip || u.hp.raw <= 0 || !pred(o.player)) return;
-            Fixed d = dist2D(t.pos, from);
+            if (c == skip || u.hp <= Real{} || !pred(o.player)) return;
+            Real d = dist2D(t.pos, from);
             if (!best.valid() || d < bd) { best = c; bd = d; }
         });
         return best;
     };
     auto temporary = [&](Entity h, const EffectCtx& c) -> StatusInst* {
-        if (e.duration.raw <= 0 || (e.keepChance.raw > 0 && sim.rng().unit() < e.keepChance)) return nullptr;
+        if (e.duration <= Real{} || (e.keepChance > Real{} && sim.rng().unit() < e.keepChance)) return nullptr;
         addStatus(sim, h, rules_.stTemp, e.duration, c);
         auto& list = w.get<Statuses>(h).list;
         return list.empty() ? nullptr : &list.back();
@@ -153,7 +153,7 @@ void GameCore::effectGarrison(Simulation& sim, const EffectDef& e, EffectCtx& ct
         case EffectKind::Sacrifice: {
             int n = 0;
             if (g) { n = std::min(g->count, portion(rollAmount(sim, e), e.percent, g->count)); g->count -= n; g->lost += n; }
-            else if (!t.structure) { u.hp = Fixed{}; u.flags |= kUnitSilent; n = 1; }
+            else if (!t.structure) { u.hp = Real{}; u.flags |= kUnitSilent; n = 1; }
             for (auto& a : e.gain) addResource(sim, ctx.owner, a.res, a.value * n);
             break;
         }
@@ -176,7 +176,7 @@ void GameCore::effectGarrison(Simulation& sim, const EffectDef& e, EffectCtx& ct
 void GameCore::effectGroup(Simulation& sim, const EffectDef& e, EffectCtx& ctx, const std::vector<Entity>& targets) {
     World& w = sim.world();
     GameState& gs = state(sim);
-    const int n = e.percent.raw > 0 ? std::max(1, int((e.percent * int64_t(targets.size()) + Fixed::fromRaw(65535)).floorInt())) : int(targets.size());
+    const int n = e.percent > Real{} ? std::max(1, int((e.percent * int64_t(targets.size()) + fromQ16(65535)).floorInt())) : int(targets.size());
     int done = 0;
     for (Entity h : targets) {
         if (!w.alive(h) || done >= n) continue;
@@ -206,13 +206,13 @@ void GameCore::effectGroup(Simulation& sim, const EffectDef& e, EffectCtx& ctx, 
         }
         case EffectKind::Clone: {
             const Unit& u = w.get<Unit>(h);
-            Vec3 p = w.get<Transform>(h).pos + Vec3{Fixed::fromRatio(1, 5), Fixed{}, Fixed::fromRatio(1, 5)};
+            Vec3 p = w.get<Transform>(h).pos + Vec3{Real::fromRatio(1, 5), Real{}, Real::fromRatio(1, 5)};
             Entity c = spawn(sim, u.type, w.get<Owner>(h).player, p);
             // the pools may have moved: re-fetch the original's components
             if (auto* l0 = w.tryGet<LaneWalker>(h)) w.add<LaneWalker>(c, *l0);
             if (auto* g0 = w.tryGet<GroupTag>(h)) w.add<GroupTag>(c, *g0);
             if (auto* o0 = w.tryGet<Orders>(h); o0 && w.has<Orders>(c)) w.get<Orders>(c) = *o0;
-            if (e.fake) addStatus(sim, c, rules_.stFake, Fixed{}, ctx);
+            if (e.fake) addStatus(sim, c, rules_.stFake, Real{}, ctx);
             break;
         }
         case EffectKind::Formation: {
@@ -250,19 +250,19 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
     case EffectKind::Resource:
         for (uint8_t p : players) {
             if (p >= gs.players.size() || e.resource < 0) continue;
-            Fixed& stock = gs.players[p].stock[size_t(e.resource)];
-            Fixed v = rollAmount(sim, e) * ctx.scale + e.percent * stock;
-            if (e.levels.raw != 0 || e.levelsMax)   // resource levels
-                v += stockOfLevel(e.resource, e.levelsMax ? Fixed::fromInt(1000) : levelOfStock(e.resource, stock) + e.levels) - stock;
-            if (v.raw >= 0) { addResource(sim, p, uint16_t(e.resource), v); continue; }
-            Fixed take = fxMin(stock, -v);
-            const Fixed lvBefore = e.levels.raw != 0 ? levelOfStock(e.resource, stock) : Fixed{};
+            Real& stock = gs.players[p].stock[size_t(e.resource)];
+            Real v = rollAmount(sim, e) * ctx.scale + e.percent * stock;
+            if (e.levels != Real{} || e.levelsMax)   // resource levels
+                v += stockOfLevel(e.resource, e.levelsMax ? Real::fromInt(1000) : levelOfStock(e.resource, stock) + e.levels) - stock;
+            if (v >= Real{}) { addResource(sim, p, uint16_t(e.resource), v); continue; }
+            Real take = fxMin(stock, -v);
+            const Real lvBefore = e.levels != Real{} ? levelOfStock(e.resource, stock) : Real{};
             stock -= take;
             if (isGood(uint16_t(e.resource))) withdrawGoods(sim, p, uint16_t(e.resource), take);
             if (e.transfer && ctx.owner != p && ctx.owner < gs.players.size()) {
-                if (e.levels.raw != 0) {   // the caster gains the stars actually taken, on its own level scale
-                    const Fixed got = lvBefore - levelOfStock(e.resource, stock);
-                    const Fixed mine = gs.players[ctx.owner].stock[size_t(e.resource)];
+                if (e.levels != Real{}) {   // the caster gains the stars actually taken, on its own level scale
+                    const Real got = lvBefore - levelOfStock(e.resource, stock);
+                    const Real mine = gs.players[ctx.owner].stock[size_t(e.resource)];
                     addResource(sim, ctx.owner, uint16_t(e.resource), stockOfLevel(e.resource, levelOfStock(e.resource, mine) + got) - mine);
                 } else addResource(sim, ctx.owner, uint16_t(e.resource), take);
             }
@@ -273,9 +273,9 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
         break;
     case EffectKind::EqualizeResource: {
         if (players.empty() || e.resource < 0) break;
-        Fixed total{};
+        Real total{};
         for (uint8_t p : players) total += gs.players[p].stock[size_t(e.resource)];
-        Fixed each = total / int64_t(players.size());
+        Real each = total / int64_t(players.size());
         for (uint8_t p : players) gs.players[p].stock[size_t(e.resource)] = each;
         break;
     }
@@ -291,7 +291,7 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
             size_t k = cand[sim.rng().below(uint32_t(cand.size()))];
             mine[k].owned = true;
             mine[k].level = gs.playerAbilities[p][k].level;
-            mine[k].stolenUntil = e.duration.raw > 0 ? tick + ticksOf(e.duration, sim.tickRate()) : 0;
+            mine[k].stolenUntil = e.duration > Real{} ? tick + ticksOf(e.duration, sim.tickRate()) : 0;
             mine[k].readyAt = tick;
             if (e.transfer) { gs.playerAbilities[p][k].owned = false; gs.playerAbilities[p][k].stolenUntil = 0; }
             break;
@@ -349,7 +349,7 @@ void GameCore::setupSkills(Simulation& sim, const Json& map) {
             st[k].nextAuto = ticksOf(a.autoEvery, sim.tickRate());
             if (st[k].owned && a.passive && a.status >= 0) {
                 EffectCtx ctx; ctx.owner = uint8_t(p);
-                addPlayerStatus(sim, uint8_t(p), a.status, Fixed{}, ctx);
+                addPlayerStatus(sim, uint8_t(p), a.status, Real{}, ctx);
             }
         }
     }
@@ -366,11 +366,11 @@ bool GameCore::castPlayerAbility(Simulation& sim, uint8_t player, int idx, Vec3 
         if (!w.alive(target) || !w.has<Unit>(target) || (a.target == TargetKind::Structure && !rules_.types[w.get<Unit>(target).type].structure) ||
             (a.target == TargetKind::Group && !w.has<GroupTag>(target))) {
             target = kNullEntity;
-            Fixed bd{};
+            Real bd{};
             w.each<Unit, Transform>([&](Entity c, Unit& u, Transform& t) {
                 bool ok = a.target == TargetKind::Structure ? rules_.types[u.type].structure : w.has<GroupTag>(c);
-                Fixed d = dist2D(t.pos, point);
-                if (!ok || u.hp.raw <= 0 || d > Fixed::fromInt(4)) return;
+                Real d = dist2D(t.pos, point);
+                if (!ok || u.hp <= Real{} || d > Real::fromInt(4)) return;
                 if (!target.valid() || d < bd) { target = c; bd = d; }
             });
             if (!target.valid()) return false;
@@ -381,9 +381,9 @@ bool GameCore::castPlayerAbility(Simulation& sim, uint8_t player, int idx, Vec3 
     if (rules_.mech.deck) mechDeckPlayed(sim, player, idx);
     PlayerAbilityState& st = gs.playerAbilities[player][size_t(idx)];
     if (a.chargesMax > 0) --st.charges;
-    Fixed rate = fxMax(playerStat(sim, player, Stat::CooldownRate, kOne), Fixed::fromRatio(1, 10));
+    Real rate = fxMax(playerStat(sim, player, Stat::CooldownRate, kOne), Real::fromRatio(1, 10));
     st.readyAt = sim.tick() + ticksOf(a.cooldown / rate, sim.tickRate());
-    if (a.castTime.raw > 0) {
+    if (a.castTime > Real{}) {
         st.pendingAt = sim.tick() + ticksOf(a.castTime, sim.tickRate());
         st.pendingPoint = flat(point); st.pendingTarget = target;
         sim.emit({kEvCastStart, player, kNullEntity, target, idx, flat(point)});
@@ -418,7 +418,7 @@ void GameCore::tickPlayerSkills(Simulation& sim) {
                 applyPayload(sim, a.payload, ctx);
             }
             const PlayerAbilityDef& a = playerAbilityFor(sim, uint8_t(p), int(k));
-            if (a.autoEvery.raw > 0 && st.owned && tick >= st.nextAuto) {
+            if (a.autoEvery > Real{} && st.owned && tick >= st.nextAuto) {
                 st.nextAuto = tick + ticksOf(a.autoEvery, sim.tickRate());
                 Vec3 pt; Entity tg;
                 if (smartTarget(sim, uint8_t(p), a.payload, a.target, a.smart, pt, tg)) castPlayerAbility(sim, uint8_t(p), int(k), pt, tg);
@@ -430,12 +430,12 @@ void GameCore::tickPlayerSkills(Simulation& sim) {
 // ================================================================= smart targeting
 
 bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetKind kind, SmartRule rule, Vec3& point, Entity& target,
-                            Vec3 from, Fixed range) {
+                            Vec3 from, Real range) {
     World& w = sim.world();
     target = kNullEntity;
     // what does the payload do (one level deep)?
     bool offensive = false, healing = false, dispelOwn = false, capture = false;
-    Fixed radius = Fixed::fromInt(2);
+    Real radius = Real::fromInt(2);
     std::vector<int> stack{payload};
     for (size_t si = 0; si < stack.size() && si < 8; ++si) {
         if (stack[si] < 0 || size_t(stack[si]) >= rules_.payloads.size()) continue;
@@ -447,7 +447,7 @@ bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetK
             if (e.kind == EffectKind::Dispel && e.dispelFrom == 1) dispelOwn = true;
             if (offensiveKind(e.kind) && e.filter.enemies) offensive = true;
             if (e.kind == EffectKind::Status && e.status >= 0 && e.filter.enemies && !e.filter.allies) offensive = true;
-            if (e.kind == EffectKind::Resource && e.amount.raw < 0) offensive = true;
+            if (e.kind == EffectKind::Resource && e.amount < Real{}) offensive = true;
             if (e.kind == EffectKind::PlayerStatus && e.filter.enemies) offensive = true;
         }
     }
@@ -458,12 +458,12 @@ bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetK
         else if (kind == TargetKind::Player) rule = offensive ? SmartRule::EnemyPlayer : SmartRule::Self;
         else rule = healing ? SmartRule::LowestHpAlly : offensive ? SmartRule::DensestEnemy : SmartRule::Self;
     }
-    const bool limit = range.raw > 0;
+    const bool limit = range > Real{};
     auto inRange = [&](Vec3 p) { return !limit || dist2D(p, from) <= range; };
     auto isEnemy = [&](uint8_t o) { return o != 0 && hostile(sim, player, o) && o != kHostileNeutral; };
-    Fixed best{};
+    Real best{};
     bool found = false;
-    auto pick = [&](Entity c, Vec3 p, Fixed score) {
+    auto pick = [&](Entity c, Vec3 p, Real score) {
         if (!found || score > best) { found = true; best = score; target = c; point = p; }
     };
     switch (rule) {
@@ -475,28 +475,28 @@ bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetK
             if (enemy ? !isEnemy(o.player) : o.player != player) return;
             const UnitType& ut = rules_.types[u.type];
             if (!ut.structure) return;
-            pick(c, t.pos, Fixed::fromInt(ut.key ? 2 : 1) - Fixed::fromInt(int64_t(c.index)) / 1000000);
+            pick(c, t.pos, Real::fromInt(ut.key ? 2 : 1) - Real::fromInt(int64_t(c.index)) / 1000000);
         });
         if (!found && limit) { point = from; found = true; }
         break;
     }
     case SmartRule::LowestHpAlly:
         w.each<Unit, Owner, Transform>([&](Entity c, Unit& u, Owner& o, Transform& t) {
-            if (o.player != player || u.hp.raw <= 0 || !inRange(t.pos)) return;
-            Fixed frac = u.hp / fxMax(stat(sim, c, Stat::MaxHp), kOne);
-            if (frac < Fixed::fromRatio(8, 10)) pick(c, t.pos, kOne - frac);
+            if (o.player != player || u.hp <= Real{} || !inRange(t.pos)) return;
+            Real frac = u.hp / fxMax(stat(sim, c, Stat::MaxHp), kOne);
+            if (frac < Real::fromRatio(8, 10)) pick(c, t.pos, kOne - frac);
         });
         break;
     case SmartRule::DensestEnemy: {
         std::vector<std::pair<Entity, Vec3>> foes;
         w.each<Unit, Owner, Transform>([&](Entity c, Unit& u, Owner& o, Transform& t) {
-            if (isEnemy(o.player) && u.hp.raw > 0 && !rules_.types[u.type].invulnerable && inRange(t.pos)) foes.push_back({c, t.pos});
+            if (isEnemy(o.player) && u.hp > Real{} && !rules_.types[u.type].invulnerable && inRange(t.pos)) foes.push_back({c, t.pos});
         });
         if (foes.size() > 200) foes.resize(200);
         for (auto& [c, p] : foes) {
             int n = 0;
             for (auto& [c2, q] : foes) if (dist2D(p, q) <= radius) ++n;
-            if (n >= 2) pick(c, p, Fixed::fromInt(n));
+            if (n >= 2) pick(c, p, Real::fromInt(n));
         }
         break;
     }
@@ -513,15 +513,15 @@ bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetK
             });
         w.each<Unit, Owner, Transform>([&](Entity c, Unit& u, Owner& o, Transform& t) {
             const UnitType& ut = rules_.types[u.type];
-            if (!ut.structure || u.hp.raw <= 0 || !inRange(t.pos) || ut.resourceNode >= 0) return;
+            if (!ut.structure || u.hp <= Real{} || !inRange(t.pos) || ut.resourceNode >= 0) return;
             auto* g = w.tryGet<Garrison>(c);
-            Fixed count = Fixed::fromInt(g ? g->count : 0) + u.hp / 100;
+            Real count = Real::fromInt(g ? g->count : 0) + u.hp / 100;
             if (rule == SmartRule::StrongestEnemyStructure) {
                 if (!isEnemy(o.player)) return;
                 pick(c, t.pos, capture ? -count : count);
             } else if (o.player == player) {
-                Fixed inc = c.index < incoming.size() ? Fixed::fromInt(incoming[c.index]) : Fixed{};
-                if (rule == SmartRule::OwnStructureUnderAttack && inc.raw <= 0 && healing) return;
+                Real inc = c.index < incoming.size() ? Real::fromInt(incoming[c.index]) : Real{};
+                if (rule == SmartRule::OwnStructureUnderAttack && inc <= Real{} && healing) return;
                 pick(c, t.pos, inc * 10 - count);
             }
         });
@@ -531,12 +531,12 @@ bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetK
         std::vector<std::pair<uint32_t, int>> sizes;
         std::vector<std::pair<uint32_t, Entity>> first;
         w.each<GroupTag, Unit, Owner, Transform>([&](Entity c, GroupTag& g, Unit& u, Owner& o, Transform& t) {
-            if (u.hp.raw <= 0 || !inRange(t.pos) || (offensive ? !isEnemy(o.player) : o.player != player)) return;
+            if (u.hp <= Real{} || !inRange(t.pos) || (offensive ? !isEnemy(o.player) : o.player != player)) return;
             auto it = std::find_if(sizes.begin(), sizes.end(), [&](auto& s) { return s.first == g.id; });
             if (it == sizes.end()) { sizes.push_back({g.id, 1}); first.push_back({g.id, c}); } else it->second++;
         });
         for (size_t i = 0; i < sizes.size(); ++i)
-            if (sizes[i].second >= 3) pick(first[i].second, w.get<Transform>(first[i].second).pos, Fixed::fromInt(sizes[i].second));
+            if (sizes[i].second >= 3) pick(first[i].second, w.get<Transform>(first[i].second).pos, Real::fromInt(sizes[i].second));
         break;
     }
     case SmartRule::OwnProducer: {
@@ -561,7 +561,7 @@ bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetK
             if (o.player != player || !ut.structure || (u.flags & kUnitUnderConstruction) || !inRange(t.pos)) return;
             if (larva ? ut.chargesMax <= 0 : p.queue.empty()) return;
             if (mark >= 0) if (auto* st = w.tryGet<Statuses>(c)) for (auto& in : st->list) if (in.def == uint16_t(mark)) return;
-            pick(c, t.pos, Fixed::fromInt(int64_t(p.queue.size()) - p.charges) - Fixed::fromInt(int64_t(c.index)) / 1000000);
+            pick(c, t.pos, Real::fromInt(int64_t(p.queue.size()) - p.charges) - Real::fromInt(int64_t(c.index)) / 1000000);
         });
         break;
     }
@@ -570,7 +570,7 @@ bool GameCore::smartTarget(Simulation& sim, uint8_t player, int payload, TargetK
             if (o.player != player || !inRange(t.pos)) return;
             int n = 0;
             for (auto& in : st.list) if (hostile(sim, in.owner, player) && rules_.statuses[in.def].id[0] != '_') ++n;
-            if (n) pick(c, t.pos, Fixed::fromInt(n));
+            if (n) pick(c, t.pos, Real::fromInt(n));
         });
         break;
     }
@@ -587,7 +587,7 @@ using namespace detail;
 // fires the structure's revenge payloads and cancels temporary-capture reverts.
 void GameCore::enterGarrison(Simulation& sim, Entity e, Entity s) {
     World& w = sim.world();
-    auto die = [&]() { Unit& uu = w.get<Unit>(e); uu.hp = Fixed{}; uu.flags |= kUnitSilent; };
+    auto die = [&]() { Unit& uu = w.get<Unit>(e); uu.hp = Real{}; uu.flags |= kUnitSilent; };
     const uint32_t uf = statusFlags(sim, e);
     auto* g = w.tryGet<Garrison>(s);
     if ((uf & kStFake) || !g) { die(); return; }
@@ -599,10 +599,10 @@ void GameCore::enterGarrison(Simulation& sim, Entity e, Entity s) {
         std::vector<StatusInst> carry;
         for (auto& in : st->list) if (rules_.statuses[in.def].flags & kStSpreads) carry.push_back(in);
         for (auto& in : carry) {
-            const Fixed ch = rules_.statuses[in.def].spreadChance;   // plague infectionChancePercent
+            const Real ch = rules_.statuses[in.def].spreadChance;   // plague infectionChancePercent
             if (ch < kOne && sim.rng().unit() >= ch) continue;
             EffectCtx ctx; ctx.owner = in.owner; ctx.caster = in.source; ctx.sourceType = in.sourceType;
-            Fixed left = in.until == UINT32_MAX ? Fixed{} : Fixed::fromInt(int64_t(in.until - sim.tick())) / int64_t(sim.tickRate());
+            Real left = in.until == UINT32_MAX ? Real{} : Real::fromInt(int64_t(in.until - sim.tick())) / int64_t(sim.tickRate());
             addStatus(sim, s, in.def, left, ctx);
         }
     }
@@ -612,10 +612,10 @@ void GameCore::enterGarrison(Simulation& sim, Entity e, Entity s) {
     if (sf & kStInvulnerable) { die(); return; }
     if (auto* st = w.tryGet<Statuses>(s))
         for (auto& in : st->list)
-            if (in.shield.raw > 0) { in.shield -= kOne; if (in.shield.raw <= 0) in.until = sim.tick(); die(); return; }
+            if (in.shield > Real{}) { in.shield -= kOne; if (in.shield <= Real{}) in.until = sim.tick(); die(); return; }
     if (g->count > 0) {
-        Fixed def = (uf & kStIgnoreDefense) ? kOne : tt.garrisonDefense * stat(sim, s, Stat::Defense);
-        g->damageAcc += (rules_.originals ? stat(sim, e, Stat::Damage) : kOne) / fxMax(def, Fixed::fromRatio(1, 10));
+        Real def = (uf & kStIgnoreDefense) ? kOne : tt.garrisonDefense * stat(sim, s, Stat::Defense);
+        g->damageAcc += (rules_.originals ? stat(sim, e, Stat::Damage) : kOne) / fxMax(def, Real::fromRatio(1, 10));
         const int before = g->count;
         while (g->damageAcc >= kOne && g->count > 0) { --g->count; ++g->lost; g->damageAcc -= kOne; }
         if (rules_.originals) assaultOriginals(sim, e, s);
@@ -634,7 +634,7 @@ void GameCore::enterGarrison(Simulation& sim, Entity e, Entity s) {
         Owner& to = w.get<Owner>(s);
         uint8_t old = to.player;
         to.player = me;
-        g->count = 1; g->damageAcc = Fixed{}; g->growth = Fixed{}; g->pendingOut = 0;
+        g->count = 1; g->damageAcc = Real{}; g->growth = Real{}; g->pendingOut = 0;
         if (auto* p = w.tryGet<Production>(s)) p->queue.clear();
         const Vec3 pos = w.get<Transform>(s).pos;
         sim.emit({kEvCaptured, me, s, e, old, pos});

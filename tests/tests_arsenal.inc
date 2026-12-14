@@ -51,8 +51,8 @@ Entity typed(Simulation& sim, const char* id) {
     });
     return out;
 }
-Fixed cash(Simulation& sim) { return mod(sim).state(sim).players[1].stock[0]; }
-Fixed arsHp(Simulation& sim, Entity e) { return sim.world().get<game::Unit>(e).hp; }
+Real cash(Simulation& sim) { return mod(sim).state(sim).players[1].stock[0]; }
+Real arsHp(Simulation& sim, Entity e) { return sim.world().get<game::Unit>(e).hp; }
 void shoot(Simulation& sim, Vec3 dir) { steer(sim, 1, {}, 0, true, dir); }
 void holdFire(Simulation& sim) { steer(sim, 1, {}, 0); }
 void weaponKey(Simulation& sim, int64_t param) { Command c; c.player = 1; c.type = game::kCmdDirectControlWeapon; c.param = param; sim.submit(c); }
@@ -65,7 +65,7 @@ TEST(arsenal_rules_parse_and_errors) {
     auto r = game::Arsenal::parse(Json::parse(R"({"weapons": ["fists", {"weapon": "gun", "start": 5, "pellets": 2, "spread": 90}],
         "pickups": {"crate": {"weapon": "gun", "ammo": 3, "price": 10}}})"), ids, res);
     CHECK(r.enabled && r.weapons.size() == 2 && r.weapons[0].name == "fists" && r.weapons[1].start == 5 && r.weapons[1].pellets == 2);
-    CHECK(r.weapons[1].spread == Fixed::fromRatio(1, 4) && r.money == 0 && r.pickups.size() == 1 && r.pickups[0].weapon == 1 && r.pickups[0].type == 1);
+    CHECK(r.weapons[1].spread == Real::fromRatio(1, 4) && r.money == 0 && r.pickups.size() == 1 && r.pickups[0].weapon == 1 && r.pickups[0].type == 1);
     CHECK(!game::Arsenal::parse(Json(), ids, res).enabled);
     auto fails = [&](const char* json, const char* what) {
         try { game::Arsenal::parse(Json::parse(json), ids, res); } catch (const std::exception& e) { return std::string(e.what()).find(what) != std::string::npos; }
@@ -100,16 +100,16 @@ TEST(arsenal_free_fire_kills_pays_and_runs_dry) {
     // no target lock: aiming north (away from the ped) fires a shot into the void
     shoot(*sim, kNorth);
     run(*sim, 0.25);
-    CHECK(hand1(*sim).ammo[1] == 2 && arsHp(*sim, ped) == Fixed::fromInt(40));
+    CHECK(hand1(*sim).ammo[1] == 2 && arsHp(*sim, ped) == Real::fromInt(40));
     holdFire(*sim);
     run(*sim, 0.6);
-    CHECK(arsHp(*sim, ped) == Fixed::fromInt(40));
+    CHECK(arsHp(*sim, ped) == Real::fromInt(40));
     // aiming east: two pistol rounds kill the ped (40 hp, 20 a round) and its bounty is paid
     shoot(*sim, kEast);
     run(*sim, 1.0);
-    CHECK(!w.alive(ped) || arsHp(*sim, ped).raw <= 0);
+    CHECK(!w.alive(ped) || arsHp(*sim, ped) <= Real{});
     run(*sim, 0.2);
-    CHECK(cash(*sim) == Fixed::fromInt(10));
+    CHECK(cash(*sim) == Real::fromInt(10));
     // the pistol ran dry: fists in hand, still firing, with nothing to hit
     CHECK(hand1(*sim).ammo[1] == 0 && hand1(*sim).current == 0);
     holdFire(*sim);
@@ -124,17 +124,17 @@ TEST(arsenal_walls_stop_bullets_and_parked_cars_take_them) {
     Entity ped = typed(*sim, "ped");
     shoot(*sim, kEast);
     run(*sim, 1.5);
-    CHECK(hand1(*sim).ammo[1] == 0 && arsHp(*sim, ped) == Fixed::fromInt(40));
+    CHECK(hand1(*sim).ammo[1] == 0 && arsHp(*sim, ped) == Real::fromInt(40));
     // a passive neutral car between the hero and a ped takes the rounds and pays its bounty when it blows up
     auto s2 = makeSimJson(kArsenalRules, arsenalMap(R"({"type":"guy","owner":1,"pos":[3.5,8.5]},{"type":"car","owner":0,"pos":[6.5,8.5]},{"type":"ped","owner":2,"pos":[9.5,8.5]})"));
     Entity car = typed(*s2, "car"), ped2 = typed(*s2, "ped");
     shoot(*s2, kEast);
     run(*s2, 0.25);
-    CHECK(arsHp(*s2, car) == Fixed::fromInt(10) && arsHp(*s2, ped2) == Fixed::fromInt(40));
+    CHECK(arsHp(*s2, car) == Real::fromInt(10) && arsHp(*s2, ped2) == Real::fromInt(40));
     run(*s2, 1.5);
-    CHECK(!s2->world().alive(car) || arsHp(*s2, car).raw <= 0);
-    CHECK(cash(*s2) == Fixed::fromInt(50));
-    CHECK(arsHp(*s2, ped2) == Fixed::fromInt(20));   // the third round flew on to the ped
+    CHECK(!s2->world().alive(car) || arsHp(*s2, car) <= Real{});
+    CHECK(cash(*s2) == Real::fromInt(50));
+    CHECK(arsHp(*s2, ped2) == Real::fromInt(20));   // the third round flew on to the ped
 }
 
 TEST(arsenal_rocket_goes_off_at_the_wall) {
@@ -155,14 +155,14 @@ TEST(arsenal_rocket_goes_off_at_the_wall) {
             if (ev.type == game::kEvAttack) { ++launches; launchAt = ev.pos; }
         }
     }
-    CHECK(ends == 1 && launches == 1 && endAt.x > Fixed::fromInt(11) && endAt.x < Fixed::fromInt(12));
-    CHECK(launchAt.x > Fixed::fromRatio(68, 10) && launchAt.x < Fixed::fromInt(7));
+    CHECK(ends == 1 && launches == 1 && endAt.x > Real::fromInt(11) && endAt.x < Real::fromInt(12));
+    CHECK(launchAt.x > Real::fromRatio(68, 10) && launchAt.x < Real::fromInt(7));
     Entity near = typed(*sim, "ped"), car = typed(*sim, "car");
     Entity far = kNullEntity;
-    sim->world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) { if (t.pos.z > Fixed::fromInt(12)) far = e; });
-    CHECK(arsHp(*sim, near) == Fixed::fromInt(10) && far.valid() && arsHp(*sim, far) == Fixed::fromInt(40));
-    CHECK(!car.valid() || arsHp(*sim, car).raw <= 0);          // 30 hp car: gone, and paid for
-    CHECK(cash(*sim) == Fixed::fromInt(50) && hand1(*sim).ammo[3] == 0 && hand1(*sim).current == 1);
+    sim->world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) { if (t.pos.z > Real::fromInt(12)) far = e; });
+    CHECK(arsHp(*sim, near) == Real::fromInt(10) && far.valid() && arsHp(*sim, far) == Real::fromInt(40));
+    CHECK(!car.valid() || arsHp(*sim, car) <= Real{});          // 30 hp car: gone, and paid for
+    CHECK(cash(*sim) == Real::fromInt(50) && hand1(*sim).ammo[3] == 0 && hand1(*sim).current == 1);
 }
 
 TEST(arsenal_fists_hit_scan_in_reach_only) {
@@ -170,16 +170,16 @@ TEST(arsenal_fists_hit_scan_in_reach_only) {
     auto sim = makeSimJson(rules, arsenalMap(R"({"type":"guy","owner":1,"pos":[4.5,8.5]},{"type":"ped","owner":2,"pos":[5.3,8.5]},{"type":"ped","owner":2,"pos":[4.5,11.5]})"));
     Entity near = typed(*sim, "ped");
     Entity far = kNullEntity;
-    sim->world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) { if (t.pos.z > Fixed::fromInt(11)) far = e; });
+    sim->world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) { if (t.pos.z > Real::fromInt(11)) far = e; });
     weaponKey(*sim, game::kWeaponSlot + 0);
     run(*sim, 0.25);
     CHECK(hand1(*sim).current == 0);
     shoot(*sim, kEast);
     run(*sim, 0.6);                                   // input delay + two punches spaced by the full 0.4 s cooldown
-    CHECK(arsHp(*sim, near) == Fixed::fromInt(20));
+    CHECK(arsHp(*sim, near) == Real::fromInt(20));
     shoot(*sim, kSouth);                              // three cells away: out of reach
     run(*sim, 1.0);
-    CHECK(arsHp(*sim, far) == Fixed::fromInt(40) && hand1(*sim).ammo[0] == -1);
+    CHECK(arsHp(*sim, far) == Real::fromInt(40) && hand1(*sim).ammo[0] == -1);
 }
 
 TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
@@ -190,7 +190,7 @@ TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
     Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     Entity pistol = typed(*sim, "crate_pistol"), shop = typed(*sim, "shop_shotgun"), money = typed(*sim, "crate_cash"), health = typed(*sim, "crate_health");
     CHECK(ars(*sim).isCrate(*sim, pistol) && ars(*sim).isCrate(*sim, shop) && !ars(*sim).isCrate(*sim, hero));
-    w.get<game::Unit>(hero).hp = Fixed::fromInt(40);
+    w.get<game::Unit>(hero).hp = Real::fromInt(40);
     // walk east over the row: ammo, the shop (no money yet: skipped), money, health
     steer(*sim, 1, kEast);
     run(*sim, 2.2);
@@ -198,22 +198,22 @@ TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
     run(*sim, 0.1);
     CHECK(hand1(*sim).ammo[1] == 8 && (w.get<game::Unit>(pistol).flags & game::kUnitInCargo));
     CHECK(hand1(*sim).ammo[2] == 0 && !(w.get<game::Unit>(shop).flags & game::kUnitInCargo));
-    CHECK(cash(*sim) == Fixed::fromInt(100) && (w.get<game::Unit>(money).flags & game::kUnitInCargo));
-    CHECK(arsHp(*sim, hero) == Fixed::fromInt(90) && (w.get<game::Unit>(health).flags & game::kUnitInCargo));
+    CHECK(cash(*sim) == Real::fromInt(100) && (w.get<game::Unit>(money).flags & game::kUnitInCargo));
+    CHECK(arsHp(*sim, hero) == Real::fromInt(90) && (w.get<game::Unit>(health).flags & game::kUnitInCargo));
     // the ammo crate is back after 2 s; the money crate never comes back (respawn 0)
     run(*sim, 2.0);
     CHECK(!(w.get<game::Unit>(pistol).flags & game::kUnitInCargo) && (w.get<game::Unit>(money).flags & game::kUnitInCargo));
     // buy the shotgun: paid, in hand (a weapon the hero did not have)
-    mod(*sim).addResource(*sim, 1, 0, Fixed::fromInt(100));
-    steer(*sim, 1, Vec3{Fixed::fromInt(-1), Fixed{}, Fixed{}});
+    mod(*sim).addResource(*sim, 1, 0, Real::fromInt(100));
+    steer(*sim, 1, Vec3{Real::fromInt(-1), Real{}, Real{}});
     run(*sim, 1.2);
     steer(*sim, 1, {}, 0);
     run(*sim, 0.1);
-    CHECK(hand1(*sim).ammo[2] == 4 && hand1(*sim).current == 2 && cash(*sim) == Fixed::fromInt(50));
+    CHECK(hand1(*sim).ammo[2] == 4 && hand1(*sim).current == 2 && cash(*sim) == Real::fromInt(50));
     // a full pistol leaves the ammo crate where it is
     auto st = ars(*sim).store(*sim);
     st->hands[1].ammo[1] = 20;
-    steer(*sim, 1, Vec3{Fixed::fromInt(-1), Fixed{}, Fixed{}});
+    steer(*sim, 1, Vec3{Real::fromInt(-1), Real{}, Real{}});
     run(*sim, 1.2);
     CHECK(!(w.get<game::Unit>(pistol).flags & game::kUnitInCargo));
     // the shotgun fires a fan of three pellets per shell
@@ -259,14 +259,14 @@ TEST(arsenal_dying_loses_the_weapons_and_pays_the_fine) {
     auto* st = ars(*sim).store(*sim);
     st->hands[1].ammo = {-1, 15, 6, 2};
     st->hands[1].current = 2;
-    mod(*sim).addResource(*sim, 1, 0, Fixed::fromInt(100));
+    mod(*sim).addResource(*sim, 1, 0, Real::fromInt(100));
     Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
-    w.get<game::Unit>(hero).hp = Fixed{};
+    w.get<game::Unit>(hero).hp = Real{};
     run(*sim, 1.5);
     Entity again = mod(*sim).directControl()->heroOf(*sim, 1);
     CHECK(again.valid() && again != hero);
     CHECK(hand1(*sim).hero == again && hand1(*sim).ammo == std::vector<int32_t>({-1, 3, 0, 0}) && hand1(*sim).current == 1);
-    CHECK(cash(*sim) == Fixed::fromInt(70));
+    CHECK(cash(*sim) == Real::fromInt(70));
 }
 
 TEST(arsenal_migrates_legacy_hand_cooldown) {
@@ -298,7 +298,7 @@ TEST(arsenal_determinism_save_and_rollback) {
     auto play = [&](Simulation& sim, std::vector<uint64_t>* sums) {
         for (int i = 0; i < 300; ++i) {
             if (i == 5) shoot(sim, kEast);
-            if (i == 40) steer(sim, 1, kNorth, 1000, true, Vec3{Fixed::fromInt(1), Fixed{}, Fixed::fromInt(-1)});
+            if (i == 40) steer(sim, 1, kNorth, 1000, true, Vec3{Real::fromInt(1), Real{}, Real::fromInt(-1)});
             if (i == 90) weaponKey(sim, game::kWeaponPrev);
             if (i == 120) shoot(sim, kSouth);
             if (i == 200) holdFire(sim);

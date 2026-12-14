@@ -21,15 +21,15 @@ int16_t statusOf(const Rules& r, const std::string& where, const Json& j) {
     if (k < 0) fail(where, "unknown status '" + j.str() + "'");
     return int16_t(k);
 }
-Fixed nonNeg(const std::string& where, const Json& o, const char* key, Fixed def) {
-    Fixed v = o.getFx(key, def);
-    if (v.raw < 0) fail(where, std::string(key) + " must not be negative");
+Real nonNeg(const std::string& where, const Json& o, const char* key, Real def) {
+    Real v = o.getFx(key, def);
+    if (v < Real{}) fail(where, std::string(key) + " must not be negative");
     return v;
 }
 ModeRect rectOf(const std::string& where, const Json& j) {
     if (!j.isArray() || j.size() != 4) fail(where, "rect must be [x, z, w, h]");
     ModeRect m{j[0].fx(), j[1].fx(), j[2].fx(), j[3].fx()};
-    if (m.w.raw <= 0 || m.h.raw <= 0) fail(where, "rect width and height must be positive");
+    if (m.w <= Real{} || m.h <= Real{}) fail(where, "rect width and height must be positive");
     return m;
 }
 std::vector<ZoneStep> stepsOf(const std::string& where, const Json& arr) {
@@ -38,8 +38,8 @@ std::vector<ZoneStep> stepsOf(const std::string& where, const Json& arr) {
         const std::string w = where + "[" + std::to_string(out.size()) + "]";
         ZoneStep z;
         z.rect = rectOf(w, s["rect"]);
-        z.stay = nonNeg(w, s, "stay", Fixed{});
-        z.move = nonNeg(w, s, "move", Fixed{});
+        z.stay = nonNeg(w, s, "stay", Real{});
+        z.move = nonNeg(w, s, "move", Real{});
         z.next = int(s.getInt("next", -1));
         out.push_back(z);
     }
@@ -68,11 +68,11 @@ std::vector<TimedRule> timedRulesOf(const Rules& r, const std::string& where, co
         for (auto& sj : tj["when"].items()) {
             TimeSlot s;
             s.checkTime = sj.has("from") || sj.has("to");
-            s.from = sj.getFx("from"); s.to = sj.getFx("to", Fixed::fromInt(1000000));
+            s.from = sj.getFx("from"); s.to = sj.getFx("to", Real::fromInt(1000000));
             s.inverse = sj.getBool("inverse", false);
             s.iterate = sj.has("every");
             s.every = sj.getFx("every"); s.duration = sj.getFx("duration");
-            if (s.iterate && s.every.raw <= 0) fail(w, "every must be positive");
+            if (s.iterate && s.every <= Real{}) fail(w, "every must be positive");
             if (sj.has("levelBehind")) {
                 if (t.levelRes < 0) fail(w, "levelBehind needs \"resource\" with levels");
                 s.levelBehind = true; s.behind = int(sj.getInt("levelBehind", 0));
@@ -131,22 +131,22 @@ ModesRules parseModes(const Rules& r, const Json& m) {
         if (win == "maxPoints") o.timeWin = TimeWin::MaxPoints;
         else if (win == "compare") o.timeWin = TimeWin::Compare;
         else fail(w, "win must be maxPoints or compare");
-        o.timeCoef = t.getFx("coefficient", Fixed::fromInt(1));
+        o.timeCoef = t.getFx("coefficient", Real::fromInt(1));
         for (auto& s : t["speed"].items()) {
-            Fixed sp = s.getFx("speed", Fixed::fromInt(1));
-            if (sp.raw <= 0) fail(w + ".speed", "speed must be positive");
+            Real sp = s.getFx("speed", Real::fromInt(1));
+            if (sp <= Real{}) fail(w + ".speed", "speed must be positive");
             o.timeSpeed.push_back({s.getFx("remaining"), sp});
         }
     }
     if (const Json& s = m["suddenDeath"]; s.isObject()) {
         const std::string w = "modes.suddenDeath";
         o.suddenDeath = true;
-        o.sdAt = nonNeg(w, s, "at", Fixed::fromInt(300));
+        o.sdAt = nonNeg(w, s, "at", Real::fromInt(300));
         o.sdPreview = nonNeg(w, s, "preview", o.sdPreview);
         o.sdPreviewSpeed = s.getFx("previewSpeed", o.sdPreviewSpeed);
-        if (o.sdPreviewSpeed.raw <= 0) fail(w, "previewSpeed must be positive");
-        o.sdEnd = nonNeg(w, s, "end", Fixed{});
-        o.sdCounter = nonNeg(w, s, "counter", Fixed{});
+        if (o.sdPreviewSpeed <= Real{}) fail(w, "previewSpeed must be positive");
+        o.sdEnd = nonNeg(w, s, "end", Real{});
+        o.sdCounter = nonNeg(w, s, "counter", Real{});
         o.sdStatus = statusOf(r, w + ".status", s["status"]);
         for (auto& rs : s["ruleSets"].items())
             o.sdRuleSets.push_back(timedRulesOf(r, w + ".ruleSets[" + std::to_string(o.sdRuleSets.size()) + "]", rs));
@@ -162,7 +162,7 @@ ModesRules parseModes(const Rules& r, const Json& m) {
         };
         check(o.zoneStart, "start"); check(o.zoneSteps, "steps");
         o.zoneNeutralType = typeOf(r, w + ".neutralType", z["neutralType"]);
-        o.zoneSdDelay = nonNeg(w, z, "suddenDeathDelay", Fixed{});
+        o.zoneSdDelay = nonNeg(w, z, "suddenDeathDelay", Real{});
     }
     return o;
 }
@@ -217,12 +217,12 @@ void loadModes(Rules& r, const Json& j) {
                 Stat s = parseStat(mj.getStr("stat", "damage"), &ok);
                 if (!ok) fail(w, "unknown stat '" + mj.getStr("stat") + "'");
                 d.modTags.push_back(tags); d.modStat.push_back(uint8_t(s));
-                d.modAdd.push_back(mj.getFx("add")); d.modMul.push_back(mj.getFx("mul", Fixed::fromInt(1)));
+                d.modAdd.push_back(mj.getFx("add")); d.modMul.push_back(mj.getFx("mul", Real::fromInt(1)));
             }
             if (const Json& dj = e["decay"]; dj.isObject()) {
-                d.decayEvery = nonNeg(w, dj, "every", Fixed{});
-                d.decayAmount = nonNeg(w, dj, "amount", Fixed{});
-                d.decayAfter = nonNeg(w, dj, "after", Fixed{});
+                d.decayEvery = nonNeg(w, dj, "every", Real{});
+                d.decayAmount = nonNeg(w, dj, "amount", Real{});
+                d.decayAfter = nonNeg(w, dj, "after", Real{});
             }
             rl.levels.push_back(std::move(d));
         }

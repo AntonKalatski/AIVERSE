@@ -22,8 +22,9 @@ namespace aiverse::xr {
 // unsupported (for example ARCore not installed). start() can still fail later, for example on a denied camera.
 std::unique_ptr<ArBackend> makeNativeArBackend(std::string* why = nullptr);
 
-// Android: the display's rotation (Surface.ROTATION_0..3) and size in pixels, needed by ARCore to orient the camera
-// pose and image; call at start and on every resize or rotation. iOS reads the interface orientation itself: no-op.
+// The display's rotation (Android Surface.ROTATION_0..3; iOS reads its interface orientation itself) and the game
+// view's size in pixels: ARCore orients the camera pose and image by it, and both size the camera background's crop.
+// Call at start and on every resize or rotation.
 void nativeArSetDisplay(ArBackend& backend, int rotation, int width, int height);
 
 } // namespace aiverse::xr

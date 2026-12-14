@@ -757,7 +757,7 @@ int vUiCall(lua_State* L, Vm& vm) {
 // ---- Lua <-> Json for the UI (view values: numbers, fx, strings, booleans, tables)
 Json toUiJson(lua_State* L, int idx, int depth = 0) {
     idx = lua_absindex(L, idx);
-    if (Fixed* f = testFx(L, idx)) return Json::number(f->toDouble(), 4);
+    if (Real* f = testFx(L, idx)) return Json::number(f->toDouble(), 4);
     switch (lua_type(L, idx)) {
     case LUA_TBOOLEAN: return Json::fromBool(lua_toboolean(L, idx));
     case LUA_TSTRING: { size_t n; const char* c = lua_tolstring(L, idx, &n); return Json::string(std::string(c, n)); }
@@ -798,8 +798,8 @@ void pushUiJson(lua_State* L, const Json& j, int depth = 0) {
     case Json::Type::Bool: lua_pushboolean(L, j.boolean()); break;
     case Json::Type::String: lua_pushstring(L, j.str().c_str()); break;
     case Json::Type::Number: {
-        const Fixed f = j.fx();
-        if (f.raw % Fixed::fromInt(1).raw == 0) lua_pushinteger(L, lua_Integer(f.toInt())); else lua_pushnumber(L, f.toDouble());
+        const Real f = j.fx();
+        if (q16(f) % q16(Real::fromInt(1)) == 0) lua_pushinteger(L, lua_Integer(f.toInt())); else lua_pushnumber(L, f.toDouble());
         break;
     }
     case Json::Type::Array: {
@@ -1128,7 +1128,7 @@ void ViewScripts::update(Simulation& sim, float dt) {
                 const bool typed = ev.type == kEvDied || ev.type == kEvSpawned || ev.type == kEvBuildDone || ev.type == kEvTrainDone || ev.type == kEvUpgraded;
                 if (typed && ev.value >= 0 && size_t(ev.value) < r.types.size()) { lua_pushstring(L, r.types[size_t(ev.value)].id.c_str()); lua_setfield(L, -2, "unit_type"); }
                 if (ev.type == kEvHit || ev.type == kEvBounty) {
-                    lua_pushnumber(L, Fixed::fromRaw(ev.value).toDouble()); lua_setfield(L, -2, "amount");
+                    lua_pushnumber(L, fromQ16(ev.value).toDouble()); lua_setfield(L, -2, "amount");
                 }
                 if (ev.type == kEvHit) {
                     lua_pushboolean(L, (ev.flags & kHitCritical) != 0); lua_setfield(L, -2, "critical");

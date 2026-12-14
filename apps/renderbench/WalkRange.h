@@ -39,9 +39,9 @@ namespace aiverse::bench {
 
 namespace range_detail {
 namespace lg = aiverse::lib::mechanics;
-inline Fixed fx(float v) { return Fixed::fromRaw(int64_t(std::llround(double(v) * double(Fixed::kOne)))); }
+inline Real fx(float v) { return fromQ16(int64_t(std::llround(double(v) * double(kQ16One)))); }
 inline Vec3 fx3(render::float3 v) { return {fx(v.x), fx(v.y), fx(v.z)}; }
-inline float fl(Fixed v) { return float(v.toDouble()); }
+inline float fl(Real v) { return float(v.toDouble()); }
 inline render::float3 fl3(Vec3 v) { return {fl(v.x), fl(v.y), fl(v.z)}; }
 inline render::mat4 basis(render::float3 x, render::float3 y, render::float3 z, render::float3 p) {
     render::mat4 m;
@@ -56,10 +56,10 @@ inline render::quat euler(render::float3 degrees) {
                               render::quat::axisAngle({0, 0, 1}, degrees.z * k));
 }
 
-struct TargetSpec { Vec3 base; Fixed width, height, thickness; uint32_t resetTicks; };
+struct TargetSpec { Vec3 base; Real width, height, thickness; uint32_t resetTicks; };
 struct RangeSpec {
     std::vector<TargetSpec> targets;
-    Vec3 stand{}; Fixed pickupRadius = Fixed::fromRatio(16, 10);
+    Vec3 stand{}; Real pickupRadius = Real::fromRatio(16, 10);
     Vec2 zoneMin{}, zoneMax{};
     int32_t magazine = 10, reserve = 60; uint32_t reloadTicks = 99, fireInterval = 10;
 };
@@ -76,7 +76,7 @@ public:
         for (const auto& t : spec_.targets) {
             lg::ReactiveTargetComponent c;
             c.base = t.base; c.width = t.width; c.height = t.height; c.thickness = t.thickness;
-            c.bullHeight = t.height * Fixed::fromRatio(45, 70);    // ring centre at the painted bull
+            c.bullHeight = t.height * Real::fromRatio(45, 70);    // ring centre at the painted bull
             c.ringWidth = t.width / 10;
             c.resetTicks = t.resetTicks;
             const Entity e = w.create();

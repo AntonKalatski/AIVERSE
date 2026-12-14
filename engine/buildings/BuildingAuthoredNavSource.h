@@ -16,21 +16,21 @@
 namespace aiverse::building {
 class BuildingAuthoredNavSource final:public nav::Source {
 public:
-    static bool validConfig(const nav::Config& cfg,Fixed height){
-        const auto limit=Fixed::fromInt(100000);
+    static bool validConfig(const nav::Config& cfg,Real height){
+        const auto limit=Real::fromInt(100000);
         return cfg.width>0&&cfg.depth>0&&int64_t(cfg.width)*cfg.depth<=262144&&
-            cfg.tile>0&&cfg.tile<=1024&&cfg.flat&&cfg.maxRectRatio==Fixed{}&&
+            cfg.tile>0&&cfg.tile<=1024&&cfg.flat&&cfg.maxRectRatio==Real{}&&
             cfg.maxSpans>0&&cfg.maxSpans<=1048576&&
-            cfg.cell>=Fixed::fromRatio(1,20)&&cfg.cell<=Fixed::fromInt(4)&&
+            cfg.cell>=Real::fromRatio(1,20)&&cfg.cell<=Real::fromInt(4)&&
             cfg.originX>=-limit&&cfg.originX<=limit&&cfg.originZ>=-limit&&cfg.originZ<=limit&&
-            height>=Fixed::fromRatio(1,10)&&height<=Fixed::fromInt(10);
+            height>=Real::fromRatio(1,10)&&height<=Real::fromInt(10);
     }
-    bool initialize(const world::SpatialWorld& spatial,nav::Config cfg,Fixed height,
+    bool initialize(const world::SpatialWorld& spatial,nav::Config cfg,Real height,
                     std::map<uint32_t,world::Bounds> verified,
                     std::set<uint32_t> supports){
         if(!validConfig(cfg,height)||verified.empty()||verified.size()>65535||supports.empty())
             return false;
-        Fixed lo=verified.begin()->second.min.y,hi=verified.begin()->second.max.y;
+        Real lo=verified.begin()->second.min.y,hi=verified.begin()->second.max.y;
         for(const auto& [id,b]:verified){
             if(!spatial.isBoxCollider(id)||!same(spatial.colliders().at(id).bounds,b)||
                b.min.x>=b.max.x||b.min.y>=b.max.y||b.min.z>=b.max.z)return false;
@@ -71,15 +71,15 @@ private:
         const auto existing=columns_.find(key);
         if(existing!=columns_.end())return existing->second;
         auto& out=columns_[key];
-        const Fixed x0=cfg_.originX+cfg_.cell*int64_t(x),x1=x0+cfg_.cell;
-        const Fixed z0=cfg_.originZ+cfg_.cell*int64_t(z),z1=z0+cfg_.cell;
+        const Real x0=cfg_.originX+cfg_.cell*int64_t(x),x1=x0+cfg_.cell;
+        const Real z0=cfg_.originZ+cfg_.cell*int64_t(z),z1=z0+cfg_.cell;
         const auto candidates=spatial_->query({{x0,minY_,z0},{x1,maxY_,z1}});
         for(auto id:candidates){
             if(!supports_.contains(id))continue;
             const auto& floor=boxes_.at(id);
             if(floor.min.x>x0||floor.max.x<x1||floor.min.z>z0||floor.max.z<z1)
                 continue; // never invent support over a gap
-            const Fixed y=floor.max.y;
+            const Real y=floor.max.y;
             bool blocked=false;
             for(auto other:candidates){
                 const auto it=boxes_.find(other);
@@ -97,7 +97,7 @@ private:
     const world::SpatialWorld* spatial_=nullptr;
     uint64_t version_=0;
     nav::Config cfg_{};
-    Fixed height_{},minY_{},maxY_{};
+    Real height_{},minY_{},maxY_{};
     std::map<uint32_t,world::Bounds> boxes_;
     std::set<uint32_t> supports_;
     mutable std::map<size_t,std::vector<nav::Span>> columns_;

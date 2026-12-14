@@ -9,33 +9,33 @@
 namespace aiverse::game {
 
 namespace {
-constexpr Fixed kOne = Fixed::fromInt(1);
-int ceilInt(Fixed f) { return int((f + Fixed::fromRaw(Fixed::kOne - 1)).floorInt()); }
-int truncInt(Fixed f) { return int(f.toInt()); }
-Fixed lerp(Fixed a, Fixed b, Fixed t) { return a + (b - a) * t; }
+constexpr Real kOne = Real::fromInt(1);
+int ceilInt(Real f) { return int((f + fromQ16(kQ16One - 1)).floorInt()); }
+int truncInt(Real f) { return int(f.toInt()); }
+Real lerp(Real a, Real b, Real t) { return a + (b - a) * t; }
 // Mathf.Clamp: min wins only when value < min, else max wins when value > max (max < min keeps that order)
-Fixed clampU(Fixed v, Fixed lo, Fixed hi) { if (v < lo) return lo; if (v > hi) return hi; return v; }
+Real clampU(Real v, Real lo, Real hi) { if (v < lo) return lo; if (v > hi) return hi; return v; }
 
 // AI6Ranker tables
-const Fixed kVillage[5][5] = {
-    {Fixed::fromInt(22), Fixed::fromRatio(57, 2), Fixed::fromInt(32), Fixed::fromRatio(69, 2), Fixed::fromInt(36)},
-    {Fixed::fromInt(48), Fixed::fromInt(59), Fixed::fromInt(66), Fixed::fromInt(71), Fixed::fromInt(74)},
-    {Fixed::fromInt(78), Fixed::fromRatio(183, 2), Fixed::fromInt(102), Fixed::fromRatio(219, 2), Fixed::fromInt(114)},
-    {Fixed::fromInt(112), Fixed::fromInt(126), Fixed::fromInt(140), Fixed::fromInt(150), Fixed::fromInt(156)},
-    {Fixed::fromInt(150), Fixed::fromRatio(325, 2), Fixed::fromInt(180), Fixed::fromRatio(385, 2), Fixed::fromInt(200)}};
-const Fixed kUpgradeVillage[3][5] = {
-    {Fixed::fromInt(30), Fixed::fromRatio(105, 4), Fixed::fromRatio(63, 2), Fixed::fromRatio(141, 4), Fixed::fromRatio(75, 2)},
-    {Fixed::fromInt(25), Fixed::fromRatio(175, 8), Fixed::fromRatio(105, 4), Fixed::fromRatio(235, 8), Fixed::fromRatio(125, 4)},
-    {Fixed::fromInt(16), Fixed::fromInt(14), Fixed::fromRatio(84, 5), Fixed::fromRatio(94, 5), Fixed::fromInt(20)}};
-const Fixed kConvertVillage[3][5] = {
-    {Fixed::fromInt(50), Fixed::fromInt(50), Fixed::fromInt(50), Fixed::fromInt(50), Fixed::fromInt(50)},   // to house
-    {Fixed::fromInt(60), Fixed::fromInt(50), Fixed::fromInt(40), Fixed::fromInt(30), kBwInf},                 // to smithy
-    {Fixed::fromInt(5), Fixed::fromInt(10), Fixed::fromInt(15), Fixed::fromInt(20), Fixed::fromInt(30)}};     // to tower
-constexpr Fixed kAggressionTime = Fixed::fromInt(5);
+const Real kVillage[5][5] = {
+    {Real::fromInt(22), Real::fromRatio(57, 2), Real::fromInt(32), Real::fromRatio(69, 2), Real::fromInt(36)},
+    {Real::fromInt(48), Real::fromInt(59), Real::fromInt(66), Real::fromInt(71), Real::fromInt(74)},
+    {Real::fromInt(78), Real::fromRatio(183, 2), Real::fromInt(102), Real::fromRatio(219, 2), Real::fromInt(114)},
+    {Real::fromInt(112), Real::fromInt(126), Real::fromInt(140), Real::fromInt(150), Real::fromInt(156)},
+    {Real::fromInt(150), Real::fromRatio(325, 2), Real::fromInt(180), Real::fromRatio(385, 2), Real::fromInt(200)}};
+const Real kUpgradeVillage[3][5] = {
+    {Real::fromInt(30), Real::fromRatio(105, 4), Real::fromRatio(63, 2), Real::fromRatio(141, 4), Real::fromRatio(75, 2)},
+    {Real::fromInt(25), Real::fromRatio(175, 8), Real::fromRatio(105, 4), Real::fromRatio(235, 8), Real::fromRatio(125, 4)},
+    {Real::fromInt(16), Real::fromInt(14), Real::fromRatio(84, 5), Real::fromRatio(94, 5), Real::fromInt(20)}};
+const Real kConvertVillage[3][5] = {
+    {Real::fromInt(50), Real::fromInt(50), Real::fromInt(50), Real::fromInt(50), Real::fromInt(50)},   // to house
+    {Real::fromInt(60), Real::fromInt(50), Real::fromInt(40), Real::fromInt(30), kBwInf},                 // to smithy
+    {Real::fromInt(5), Real::fromInt(10), Real::fromInt(15), Real::fromInt(20), Real::fromInt(30)}};     // to tower
+constexpr Real kAggressionTime = Real::fromInt(5);
 constexpr int kExtraUnitsToDefend = 5;
 
 enum class RankType : uint8_t { Defense, Upgrade, Relocation, Attack, ConvertToHouse, ConvertToSmithy, ConvertToTower };
-struct Rank { RankType type = RankType::Attack; int point = -1; Fixed rank{}; int need = 0; };
+struct Rank { RankType type = RankType::Attack; int point = -1; Real rank{}; int need = 0; };
 
 struct Ranker {
     BwAI::Ctx& c;
@@ -49,18 +49,18 @@ struct Ranker {
     std::vector<BwAI::PS>& ms() { return c.ai.ms_; }
     int upgradeLevel(uint8_t p) { return std::min(W().players[p].smithy, 4); }
 
-    Fixed pointRank(uint8_t player, int i, int level) {
+    Real pointRank(uint8_t player, int i, int level) {
         level = std::max(level, 1);
         const int ul = upgradeLevel(player);
         const BwPoint& p = W().pts[size_t(i)];
-        Fixed rank{};
+        Real rank{};
         if (p.dom || p.koth) rank = kVillage[4][ul];
         else switch (p.role) {
             case BwRole::House: rank = kVillage[std::min(level, 5) - 1][ul]; break;
             case BwRole::Tower: case BwRole::Smithy: {
                 const int roads = c.roadsInTowerRange(i);
                 const int own = c.countRole(player, BwRole::House), all = c.countRole(-1, BwRole::House);
-                const Fixed prodRank = all > 0 ? Fixed::fromInt(own * 2) / int64_t(all) : Fixed{};   // #AI6FIX: no houses on the map
+                const Real prodRank = all > 0 ? Real::fromInt(own * 2) / int64_t(all) : Real{};   // #AI6FIX: no houses on the map
                 rank = (p.role == BwRole::Tower ? c.prof.towerRankFactor : c.prof.smithyRankFactor) * 5 * roads * prodRank;
                 break;
             }
@@ -70,32 +70,32 @@ struct Ranker {
     }
 
     bool canAttack(int i) {   // CanAttackPoint: inScreenBattleTime >= the point's attack timeout
-        const Fixed t = c.prof.attackTimeout(i);
-        return t.raw <= 0 || W().pts[size_t(i)].screenTime >= t;
+        const Real t = c.prof.attackTimeout(i);
+        return t <= Real{} || W().pts[size_t(i)].screenTime >= t;
     }
 
-    Fixed possibleCounterAttack(uint8_t player, int i) {
-        Fixed radius = (c.minDistOwn(i, player) + c.avgDistOwn(i, player)) / 2 * c.prof.counterAttackScanRadiusFactor;
-        Fixed need{};
+    Real possibleCounterAttack(uint8_t player, int i) {
+        Real radius = (c.minDistOwn(i, player) + c.avgDistOwn(i, player)) / 2 * c.prof.counterAttackScanRadiusFactor;
+        Real need{};
         for (int q = 0; q < int(W().pts.size()); ++q) {
             const uint8_t o = W().pts[size_t(q)].owner;
             if (c.ally(o, player) || c.neutral(o)) continue;
-            const Fixed d = c.dist(i, q);
-            if (d.raw >= 0 && d <= radius) need += ms()[size_t(q)].available;   // #AI6FIX: unreachable points do not counter-attack
+            const Real d = c.dist(i, q);
+            if (d >= Real{} && d <= radius) need += ms()[size_t(q)].available;   // #AI6FIX: unreachable points do not counter-attack
         }
         return need;
     }
 
-    Fixed possibleHelp(int i, Fixed time) {
+    Real possibleHelp(int i, Real time) {
         const BwAI::PS& ps = ms()[size_t(i)];
         const uint8_t owner = W().pts[size_t(i)].owner;
-        const Fixed avg = c.avgDistOwn(i, owner);
-        if (avg.raw == 0) return Fixed{};
-        const Fixed row = c.rowTime(owner);
-        const Fixed delay = avg / W().players[owner].speed;
-        const Fixed possible = Fixed::fromInt(kBwRowUnits) * (time - delay) / row;
-        const Fixed maxHelp = Fixed::fromInt(W().players[owner].units - ps.defenders) - ps.available;
-        return clampU(possible, Fixed{}, maxHelp);
+        const Real avg = c.avgDistOwn(i, owner);
+        if (avg == Real{}) return Real{};
+        const Real row = c.rowTime(owner);
+        const Real delay = avg / W().players[owner].speed;
+        const Real possible = Real::fromInt(kBwRowUnits) * (time - delay) / row;
+        const Real maxHelp = Real::fromInt(W().players[owner].units - ps.defenders) - ps.available;
+        return clampU(possible, Real{}, maxHelp);
     }
 
     int alliedOnWay(const BwAI::PS& ps, uint8_t player) {
@@ -108,43 +108,43 @@ struct Ranker {
         if (!c.screen(i)) return false;
         const BwAI::PS& ps = ms()[size_t(i)];
         const BwPoint& p = W().pts[size_t(i)];
-        const Fixed cur = pointRank(player, i, p.level), fut = pointRank(player, i, p.level - 1);
-        const Fixed s = c.prof.attackDistanceSafety;
-        Fixed h{};
-        if (s.raw == 0) h = c.minDistOwn(i, player);
-        else if (s < Fixed::fromRatio(1, 2)) h = lerp(c.minDistOwn(i, player), c.avgDistOwn(i, player), s * 2);
-        else if (s == Fixed::fromRatio(1, 2)) h = c.avgDistOwn(i, player);
-        else if (s < kOne) h = lerp(c.avgDistOwn(i, player), c.maxDistOwn(i, player), (s - Fixed::fromRatio(1, 2)) * 2);
+        const Real cur = pointRank(player, i, p.level), fut = pointRank(player, i, p.level - 1);
+        const Real s = c.prof.attackDistanceSafety;
+        Real h{};
+        if (s == Real{}) h = c.minDistOwn(i, player);
+        else if (s < Real::fromRatio(1, 2)) h = lerp(c.minDistOwn(i, player), c.avgDistOwn(i, player), s * 2);
+        else if (s == Real::fromRatio(1, 2)) h = c.avgDistOwn(i, player);
+        else if (s < kOne) h = lerp(c.avgDistOwn(i, player), c.maxDistOwn(i, player), (s - Real::fromRatio(1, 2)) * 2);
         else h = c.maxDistOwn(i, player);
-        if (h.raw == 0) return false;
+        if (h == Real{}) return false;
         h = h * c.prof.attackDistanceFactor;
         const BwPlayer& pl = W().players[player];
-        const Fixed time = h / pl.speed;
-        const Fixed defC = p.defNext, atkC = pl.damage;
+        const Real time = h / pl.speed;
+        const Real defC = p.defNext, atkC = pl.damage;
         const int attackersOnWay = alliedOnWay(ps, player);
         const int defendingOnWay = ps.total - attackersOnWay;
-        const Fixed help = c.neutral(p.owner) ? possibleCounterAttack(player, i) : possibleHelp(i, time);
-        const Fixed prod = p.prod, avail = ps.available, maxU = Fixed::fromInt(p.max), row = c.rowTime(player);
-        const Fixed producedOnWay = fxMin(prod * time, fxMax(Fixed{}, maxU - avail));
-        const Fixed reqDuringProd = (avail + producedOnWay) * defC / atkC;
-        const Fixed prodTime = Fixed::fromInt((reqDuringProd / kBwRowUnits).floorInt()) * row;
-        const Fixed produced = fxMax(producedOnWay, prod * prodTime);
-        const Fixed totalDef = avail + kOne + produced + Fixed::fromInt(defendingOnWay) + help;
-        const Fixed totalCoef = atkC / defC - prod * row / kBwRowUnits;
+        const Real help = c.neutral(p.owner) ? possibleCounterAttack(player, i) : possibleHelp(i, time);
+        const Real prod = p.prod, avail = ps.available, maxU = Real::fromInt(p.max), row = c.rowTime(player);
+        const Real producedOnWay = fxMin(prod * time, fxMax(Real{}, maxU - avail));
+        const Real reqDuringProd = (avail + producedOnWay) * defC / atkC;
+        const Real prodTime = Real::fromInt((reqDuringProd / kBwRowUnits).floorInt()) * row;
+        const Real produced = fxMax(producedOnWay, prod * prodTime);
+        const Real totalDef = avail + kOne + produced + Real::fromInt(defendingOnWay) + help;
+        const Real totalCoef = atkC / defC - prod * row / kBwRowUnits;
         // #AI6FIX: production outruns the attack (coefficient <= 0): unreachable instead of a division by zero
-        const int required = totalCoef.raw > 0 ? ceilInt(totalDef / totalCoef) : 1 << 20;
+        const int required = totalCoef > Real{} ? ceilInt(totalDef / totalCoef) : 1 << 20;
         int need = required - attackersOnWay;
         if (need >= 0) need = std::max(need, c.prof.minGroup());
-        const Fixed factor = c.avgDistOwn(i, player) / c.px(2400);   // AI6Ranker.maxDistance = 160 / (4 / 60)
-        if (factor.raw <= 0) return false;
-        out = {RankType::Attack, i, (cur + fut - Fixed::fromInt(need)) / factor, need};
+        const Real factor = c.avgDistOwn(i, player) / c.px(2400);   // AI6Ranker.maxDistance = 160 / (4 / 60)
+        if (factor <= Real{}) return false;
+        out = {RankType::Attack, i, (cur + fut - Real::fromInt(need)) / factor, need};
         return true;
     }
 
-    void kothStats(uint8_t player, Fixed& sum, Fixed& minEnemy) {
-        sum = Fixed{}; minEnemy = c.kothMax();
+    void kothStats(uint8_t player, Real& sum, Real& minEnemy) {
+        sum = Real{}; minEnemy = c.kothMax();
         for (auto& pi : c.sim.players()) {
-            const Fixed sc = c.kothScore(pi.slot);
+            const Real sc = c.kothScore(pi.slot);
             sum += sc;
             if (pi.slot != player) minEnemy = fxMin(minEnemy, sc);
         }
@@ -154,7 +154,7 @@ struct Ranker {
     bool attackRank(uint8_t player, int i, Rank& out) {
         if (custom11001) {
             if (ai().customState_ == 0) {
-                if (i == c.prof.testAttackTarget) { out = {RankType::Attack, i, Fixed::fromInt(1000), 5}; return true; }
+                if (i == c.prof.testAttackTarget) { out = {RankType::Attack, i, Real::fromInt(1000), 5}; return true; }
                 return false;
             }
             if (ai().customState_ == 1)
@@ -165,28 +165,28 @@ struct Ranker {
         if (mode == BwMode::Domination && p.dom) {
             const int maxD = std::max(domOwn, domEnemy);
             const int den = domTotal - maxD;
-            const Fixed k = Fixed::fromRatio(1, 5) + (den > 0 ? Fixed::fromInt(maxD + std::abs(domOwn - domEnemy)) / int64_t(den) : kBwInf / 1024);
+            const Real k = Real::fromRatio(1, 5) + (den > 0 ? Real::fromInt(maxD + std::abs(domOwn - domEnemy)) / int64_t(den) : kBwInf / 1024);
             out.rank = out.rank + fxAbs(out.rank) * k;
         } else if (mode == BwMode::KingOfTheHill && p.koth) {
             const int players = std::max<int>(1, int(c.sim.players().size()));
-            const Fixed own = c.kothScore(player), mx = fxMax(c.kothMax(), kOne);
-            Fixed sum, minEnemy; kothStats(player, sum, minEnemy);
-            const Fixed add = Fixed::fromInt(200) * (kOne - sum / (mx * players)) * fxAbs(own - minEnemy);
-            out.rank = fxMax(Fixed{}, out.rank) + add;
+            const Real own = c.kothScore(player), mx = fxMax(c.kothMax(), kOne);
+            Real sum, minEnemy; kothStats(player, sum, minEnemy);
+            const Real add = Real::fromInt(200) * (kOne - sum / (mx * players)) * fxAbs(own - minEnemy);
+            out.rank = fxMax(Real{}, out.rank) + add;
         }
         return true;
     }
 
     bool canDefend(uint8_t player, int i, uint8_t enemy) {
         if (!c.screen(i)) return false;
-        const Fixed ownAvg = c.avgDistOwn(i, player);
-        if (ownAvg.raw == 0) return false;
-        const Fixed enemyAvg = c.avgDistOwn(i, enemy);
-        if (enemyAvg.raw == 0) return true;
-        const Fixed breakT = ms()[size_t(i)].available / kBwRowUnits * c.rowTime(enemy);
-        const Fixed ownT = ownAvg / W().players[player].speed;
-        const Fixed enemyT = enemyAvg / W().players[enemy].speed + breakT;
-        if (ownT.raw <= 0) return true;
+        const Real ownAvg = c.avgDistOwn(i, player);
+        if (ownAvg == Real{}) return false;
+        const Real enemyAvg = c.avgDistOwn(i, enemy);
+        if (enemyAvg == Real{}) return true;
+        const Real breakT = ms()[size_t(i)].available / kBwRowUnits * c.rowTime(enemy);
+        const Real ownT = ownAvg / W().players[player].speed;
+        const Real enemyT = enemyAvg / W().players[enemy].speed + breakT;
+        if (ownT <= Real{}) return true;
         return enemyT / ownT >= c.prof.canDefendPointMinTimeFactor;
     }
 
@@ -198,8 +198,8 @@ struct Ranker {
         Rank er;
         if (!attackRank(enemy, i, er)) return false;
         const int enemyOnWay = size_t(enemy) < ps.byPlayer.size() ? ps.byPlayer[enemy] : 0;
-        const Fixed v = Fixed::fromInt(enemyOnWay) * W().players[enemy].damage -
-                        (ps.available + Fixed::fromInt(ps.defenders)) * W().pts[size_t(i)].def + Fixed::fromInt(kExtraUnitsToDefend);
+        const Real v = Real::fromInt(enemyOnWay) * W().players[enemy].damage -
+                        (ps.available + Real::fromInt(ps.defenders)) * W().pts[size_t(i)].def + Real::fromInt(kExtraUnitsToDefend);
         out = {RankType::Defense, i, er.rank, ceilInt(v)};
         return true;
     }
@@ -230,11 +230,11 @@ struct Ranker {
     bool convertRank(uint8_t player, int i, Rank& out) {
         if (!c.screen(i)) return false;
         const BwPoint& p = W().pts[size_t(i)];
-        const Fixed cur = pointRank(player, i, p.level);
+        const Real cur = pointRank(player, i, p.level);
         const int ul = upgradeLevel(player);
         auto tryOne = [&](int row, BwRole r, RankType t) {
             if (!canConvert(p, r, player)) return false;
-            const Fixed rank = kConvertVillage[row][ul];
+            const Real rank = kConvertVillage[row][ul];
             if (rank <= cur) return false;
             out = {t, i, rank, p.convertCost[int(r)]};
             return true;
@@ -247,27 +247,27 @@ struct Ranker {
         }
     }
 
-    int relocationNeed(uint8_t player, int i, Fixed radius) {
+    int relocationNeed(uint8_t player, int i, Real radius) {
         const BwAI::PS& ps = ms()[size_t(i)];
         int support = 0;
         for (int q = 0; q < int(W().pts.size()); ++q) {
             const uint8_t o = W().pts[size_t(q)].owner;
             if (c.ally(o, player) || c.neutral(o)) continue;
-            const Fixed d = c.dist(i, q);
-            if (d.raw >= 0 && d <= radius) support += truncInt(ms()[size_t(q)].available);
+            const Real d = c.dist(i, q);
+            if (d >= Real{} && d <= radius) support += truncInt(ms()[size_t(q)].available);
         }
         return support - truncInt(ps.available) - ps.defenders;
     }
 
     bool relocationRank(uint8_t player, int i, Rank& out) {
         if (!c.screen(i)) return false;
-        const Fixed mn = c.minDistEnemy(i, player), avg = c.avgDistEnemy(i, player);
-        if (mn.raw == 0 || avg.raw == 0) return false;
+        const Real mn = c.minDistEnemy(i, player), avg = c.avgDistEnemy(i, player);
+        if (mn == Real{} || avg == Real{}) return false;
         if (mode == BwMode::Domination && W().pts[size_t(i)].dom) {
             out = {RankType::Relocation, i, mn, relocationNeed(player, i, avg)};
             return true;
         }
-        const Fixed radius = (mn + avg) / 2;
+        const Real radius = (mn + avg) / 2;
         out = {RankType::Relocation, i, radius, relocationNeed(player, i, radius)};
         return true;
     }
@@ -293,9 +293,9 @@ struct Ranker {
             } else {
                 if (!canAttack(i) || !attackRank(player, i, r)) continue;
                 if (!c.neutral(owner)) {   // FixRankByAggression
-                    const Fixed ag = fxMin(kAggressionTime, W().time) / kAggressionTime;
-                    if (r.rank.raw >= 0) r.rank = r.rank * ag;
-                    else r.rank = ag.raw > 0 ? r.rank / ag : -kBwInf;   // #AI6FIX: rank / 0 at the first tick
+                    const Real ag = fxMin(kAggressionTime, W().time) / kAggressionTime;
+                    if (r.rank >= Real{}) r.rank = r.rank * ag;
+                    else r.rank = ag > Real{} ? r.rank / ag : -kBwInf;   // #AI6FIX: rank / 0 at the first tick
                 }
                 attack.push_back(r);
             }
@@ -325,8 +325,8 @@ struct Worker {
             const int avail = truncInt(ps.available);
             free[size_t(r.point)] = need >= 0 ? -avail : -(avail - std::abs(need) + 5);
         }
-        const Fixed reserve = c.prof.reserveUnitsForCounterAttackFactor;
-        if (reserve.raw > 0)
+        const Real reserve = c.prof.reserveUnitsForCounterAttackFactor;
+        if (reserve > Real{})
             for (size_t i = 0; i < n; ++i)
                 if (W().pts[i].owner == me() && free[i] == 0) free[i] = -ceilInt(rk.possibleCounterAttack(me(), int(i)) * reserve);
         int total = 0;
@@ -342,10 +342,10 @@ struct Worker {
             const int totalDom = c.objectiveCount(true, -1);
             const int own = c.objectiveCount(true, me()), neutral = c.objectiveCount(true, 0);
             const int enemy = totalDom - own - neutral;
-            const Fixed k = Fixed::fromRatio(2, 3) * (Fixed::fromInt(enemy) / int64_t(std::max(1, totalDom - 1)));
+            const Real k = Real::fromRatio(2, 3) * (Real::fromInt(enemy) / int64_t(std::max(1, totalDom - 1)));
             for (size_t i = 0; i < n; ++i) {
                 if (free[i] == 0 || !W().pts[i].dom) continue;
-                free[i] = truncInt(fxMax(Fixed{}, Fixed::fromInt(free[i]) - ms()[i].available * k));
+                free[i] = truncInt(fxMax(Real{}, Real::fromInt(free[i]) - ms()[i].available * k));
             }
         }
         return total;
@@ -355,45 +355,45 @@ struct Worker {
         if (!custom17005) return true;
         const bool avoid = (r.type == RankType::Attack && c.prof.avoidFreezeWaveForAttacks) || (r.type == RankType::Defense && c.prof.avoidFreezeWaveForDefenses);
         if (!avoid) return true;
-        Fixed interval = c.prof.freezeWaveInterval;
-        if (interval.raw <= 0 && c.prof.freezeWaveAbility >= 0) interval = c.R.playerAbilities[size_t(c.prof.freezeWaveAbility)].autoEvery;
-        if (interval.raw <= 0) return true;
-        const Fixed d = c.dist(r.point, src), now = W().time;
-        const Fixed since = now - interval * (now / interval).floorInt();
+        Real interval = c.prof.freezeWaveInterval;
+        if (interval <= Real{} && c.prof.freezeWaveAbility >= 0) interval = c.R.playerAbilities[size_t(c.prof.freezeWaveAbility)].autoEvery;
+        if (interval <= Real{}) return true;
+        const Real d = c.dist(r.point, src), now = W().time;
+        const Real since = now - interval * (now / interval).floorInt();
         if (since < c.prof.refreshTimeAfterFreezeWave) return false;
-        const Fixed toNext = interval - since;
-        const Fixed arrival = d / W().players[me()].speed;
-        const Fixed attackT = Fixed::fromInt(units / kBwRowUnits) * c.rowTime(me());   // BW: integer division
+        const Real toNext = interval - since;
+        const Real arrival = d / W().players[me()].speed;
+        const Real attackT = Real::fromInt(units / kBwRowUnits) * c.rowTime(me());   // BW: integer division
         return toNext >= arrival + attackT;
     }
 
-    struct SendInfo { int src; int units; Fixed dist; };
+    struct SendInfo { int src; int units; Real dist; };
     bool shouldAttackOrDefend(const Rank& r, int deficit) {
         if (deficit <= 0 || (r.type == RankType::Defense && deficit < 5)) return true;
         if (mode == BwMode::KingOfTheHill && W().pts[size_t(r.point)].koth) {
             Ranker tmp(c, mode, false);
-            const Fixed own = c.kothScore(me());
-            Fixed sum, minEnemy; tmp.kothStats(me(), sum, minEnemy);
-            const Fixed lo = fxMin(own, minEnemy);
-            const Fixed k = lo.raw > 0 ? fxAbs(own - minEnemy) / lo : kBwInf;
-            if (k >= Fixed::fromRatio(1, 2) && deficit < r.need / 3) return true;
+            const Real own = c.kothScore(me());
+            Real sum, minEnemy; tmp.kothStats(me(), sum, minEnemy);
+            const Real lo = fxMin(own, minEnemy);
+            const Real k = lo > Real{} ? fxAbs(own - minEnemy) / lo : kBwInf;
+            if (k >= Real::fromRatio(1, 2) && deficit < r.need / 3) return true;
         }
         return false;
     }
 
     bool tryAttackOrDefend(const Rank& r) {
-        struct Cand { int src; Fixed rk; int free; };
+        struct Cand { int src; Real rk; int free; };
         std::vector<Cand> cands;
         for (int s = 0; s < int(free.size()); ++s) {
             if (!c.screen(s) || s == r.point || free[size_t(s)] <= 0 || !c.route(s, r.point)) continue;
-            const Fixed d = c.dist(s, r.point);
-            if (d.raw <= 0) continue;
-            const Fixed rk = r.type == RankType::Defense ? c.avgDistEnemy(s, me()) / d : ms()[size_t(s)].available / d;
+            const Real d = c.dist(s, r.point);
+            if (d <= Real{}) continue;
+            const Real rk = r.type == RankType::Defense ? c.avgDistEnemy(s, me()) / d : ms()[size_t(s)].available / d;
             cands.push_back({s, rk, free[size_t(s)]});
         }
         std::stable_sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.rk > b.rk; });
         const BwPoint& tp = W().pts[size_t(r.point)];
-        const Fixed k = tp.defNext / W().players[me()].damage;
+        const Real k = tp.defNext / W().players[me()].damage;
         std::vector<SendInfo> sends;
         int need = r.need;
         for (auto& cd : cands) {
@@ -401,7 +401,7 @@ struct Worker {
             int units = std::clamp(need, 0, cd.free), dead = 0;
             for (;; ++units) {
                 dead = c.towerKillsOnRoute(cd.src, r.point, units, me());
-                if (units >= maxU || Fixed::fromInt(units) - Fixed::fromInt(dead) * k >= Fixed::fromInt(need)) break;
+                if (units >= maxU || Real::fromInt(units) - Real::fromInt(dead) * k >= Real::fromInt(need)) break;
             }
             // BW: the "out of screen" branch is always taken (one screen), so dead <= units passes too
             bool ok = dead <= units * 2 / 3 || dead <= units || (tp.role == BwRole::Tower && dead < units);
@@ -413,7 +413,7 @@ struct Worker {
         if (r.type == RankType::Attack && c.prof.structuredAttacks) {
             std::stable_sort(sends.begin(), sends.end(), [](const SendInfo& a, const SendInfo& b) { return a.dist > b.dist; });
             const int batch = int((W().tick << 8) | uint32_t(r.point & 0xFF));
-            const Fixed longest = sends[0].dist, speed = W().players[me()].speed;
+            const Real longest = sends[0].dist, speed = W().players[me()].speed;
             for (auto& s : sends) {
                 BwAI::Deferred d; d.batch = batch; d.from = W().pts[size_t(s.src)].e; d.to = tp.e; d.units = s.units; d.left = (longest - s.dist) / speed;
                 c.ai.deferred_.push_back(d);
@@ -525,8 +525,8 @@ void BwImpl::updateMapState(Ctx& c) {
         ps.total += units;
         if (g.owner < ps.byPlayer.size()) ps.byPlayer[g.owner] += units;
         const BwPoint& tp = W.pts[size_t(g.to)];
-        const Fixed speed = W.players[g.owner].speed;
-        const Fixed tMin = g.minDist / speed, tMax = g.maxDist / speed;
+        const Real speed = W.players[g.owner].speed;
+        const Real tMin = g.minDist / speed, tMax = g.maxDist / speed;
         if (c.ally(g.owner, tp.owner)) {
             ps.defenders += units;
             ps.defenseOnWay += tp.def * units;
@@ -541,36 +541,36 @@ void BwImpl::updateMapState(Ctx& c) {
         }
     }
     // units of other players' groups that can still leave before ours arrive (BW counts a garrison with them)
-    const Fixed minDist = c.minDistEnemyFromOwn(c.me());
-    const Fixed minArrival = minDist / W.players[c.me()].speed;
+    const Real minDist = c.minDistEnemyFromOwn(c.me());
+    const Real minArrival = minDist / W.players[c.me()].speed;
     ai.ownPoints_ = 0;
     for (size_t i = 0; i < n; ++i) {
         const BwPoint& p = W.pts[i];
-        Fixed units = Fixed::fromInt(p.value + p.pendingOut);
+        Real units = Real::fromInt(p.value + p.pendingOut);
         for (auto& g : W.groups) {
             if (g.from != int(i) || g.closed()) continue;
-            Fixed delta = fxMin(Fixed::fromInt(g.pending), units);
+            Real delta = fxMin(Real::fromInt(g.pending), units);
             if (g.owner != c.me()) {
-                const Fixed row = c.rowTime(g.owner);
-                const Fixed possibleExit = Fixed::fromInt(kBwRowUnits * (minArrival / row).floorInt());
+                const Real row = c.rowTime(g.owner);
+                const Real possibleExit = Real::fromInt(kBwRowUnits * (minArrival / row).floorInt());
                 delta = fxMin(delta, possibleExit);
             }
             units -= delta;
         }
-        units -= Fixed::fromInt(ai.reserved_[i]);
+        units -= Real::fromInt(ai.reserved_[i]);
         BwAI::PS& ps = ai.ms_[i];
-        ps.available = p.onScreen ? fxMax(units, Fixed{}) : Fixed{};   // GetAvailableUnitsInPoint: 0 off the screen
+        ps.available = p.onScreen ? fxMax(units, Real{}) : Real{};   // GetAvailableUnitsInPoint: 0 off the screen
         ps.defense = ps.available * p.def;
         ps.attack = ps.available * W.players[p.owner].damage;
         if (p.owner == c.me()) ++ai.ownPoints_;
     }
 }
 
-Fixed BwImpl::calcTimeout(Ctx& c) {
+Real BwImpl::calcTimeout(Ctx& c) {
     const BwProfile& p = c.prof;
     if (p.algorithm != BwAlgo::AI6) return kOne + c.ai.rng_.unit() * 2;
-    const Fixed avg = p.ignoreAverageActionTime ? Fixed{} : c.ai.avgActionTime_;
-    if (avg.raw == 0) return p.minDelay + (p.maxDelay - p.minDelay) / 2;
+    const Real avg = p.ignoreAverageActionTime ? Real{} : c.ai.avgActionTime_;
+    if (avg == Real{}) return p.minDelay + (p.maxDelay - p.minDelay) / 2;
     return fxClamp(avg, p.minDelay, p.maxDelay);
 }
 
@@ -588,16 +588,16 @@ void BwImpl::actionDetector(Ctx& c) {
         if (std::find(bots.begin(), bots.end(), cmd.player) != bots.end()) continue;
         ++ai.actionCounts_[cmd.player];
     }
-    const Fixed period = Fixed::fromInt(15);
+    const Real period = Real::fromInt(15);
     ai.actionClock_ += c.dt;
     if (ai.actionClock_ < period) return;
-    Fixed best = kBwInf;
+    Real best = kBwInf;
     for (int n : ai.actionCounts_) if (n > 0) best = fxMin(best, period / int64_t(n));
     if (best < kBwInf) {
-        ai.avgActionTime_ = ai.lastAvgActionTime_.raw > 0 ? (ai.lastAvgActionTime_ + best) / 2 : best;
+        ai.avgActionTime_ = ai.lastAvgActionTime_ > Real{} ? (ai.lastAvgActionTime_ + best) / 2 : best;
         ai.lastAvgActionTime_ = best;
-    } else ai.avgActionTime_ = ai.lastAvgActionTime_ = Fixed{};
-    ai.actionClock_ = Fixed{};
+    } else ai.avgActionTime_ = ai.lastAvgActionTime_ = Real{};
+    ai.actionClock_ = Real{};
     std::fill(ai.actionCounts_.begin(), ai.actionCounts_.end(), 0);
 }
 
@@ -609,7 +609,7 @@ void BwImpl::ai6Worker(Ctx& c) {
     for (auto& d : ai.deferred_) {
         if (d.dead) continue;
         d.left -= c.dt;
-        if (d.left.raw > 0) continue;
+        if (d.left > Real{}) continue;
         const int s = W.pointOf(d.from), t = W.pointOf(d.to);
         const bool ok = s >= 0 && t >= 0 && W.pts[size_t(s)].value >= d.units && W.pts[size_t(s)].owner == c.me();
         if (!ok) { for (auto& o : ai.deferred_) if (o.batch == d.batch) o.dead = true; }
@@ -670,7 +670,7 @@ void BwImpl::checkDefeat(Ctx& c) {
     for (auto& d : c.prof.defeat) {
         ai.defeatClock_ += c.dt;   // BW: one clock for all conditions
         if (ai.defeatClock_ < d.timeToCheck) continue;
-        ai.defeatClock_ = Fixed{};
+        ai.defeatClock_ = Real{};
         const int rnd = int(ai.rng_.below(100));
         if (d.chance <= 0 || d.chance < rnd) continue;
         BwWorld& W = c.world();
@@ -687,16 +687,16 @@ void BwImpl::checkDefeat(Ctx& c) {
                         for (auto& pi : c.sim.players()) if (pi.slot != c.me() && pi.alive) other += W.players[pi.slot].units;
                     }
                     const int all = my + other;
-                    if (all > 0) ok = bwCompare(ck.cmp, Fixed::fromInt(my * 100 / all + ck.delta), Fixed::fromInt(other * 100 / all));
+                    if (all > 0) ok = bwCompare(ck.cmp, Real::fromInt(my * 100 / all + ck.delta), Real::fromInt(other * 100 / all));
                     break;
                 }
                 case BwDefeatCheck::Morale: {
-                    Fixed lo = kBwInf;
+                    Real lo = kBwInf;
                     for (auto& pi : c.sim.players()) if (pi.slot != c.me() && pi.alive) lo = fxMin(lo, W.players[pi.slot].morale);
-                    ok = lo < kBwInf && bwCompare(ck.cmp, W.players[c.me()].morale + Fixed::fromInt(ck.delta), lo);
+                    ok = lo < kBwInf && bwCompare(ck.cmp, W.players[c.me()].morale + Real::fromInt(ck.delta), lo);
                     break;
                 }
-                case BwDefeatCheck::Time: ok = bwCompare(ck.cmp, W.time, Fixed::fromInt(ck.delta)); break;
+                case BwDefeatCheck::Time: ok = bwCompare(ck.cmp, W.time, Real::fromInt(ck.delta)); break;
             }
             if (!ok) { pass = false; break; }
         }
@@ -716,12 +716,12 @@ void BwImpl::resetBot(Ctx& c) {
     // AI6.CreateInternals: fresh ranker / worker / action detector (reservations of dropped deferred sends released)
     for (auto& d : ai.deferred_) { const int s = c.world().pointOf(d.from); if (s >= 0 && size_t(s) < ai.reserved_.size()) ai.reserved_[size_t(s)] -= d.units; }
     ai.deferred_.clear(); ai.attackStrategy_ = false;
-    ai.actionClock_ = ai.avgActionTime_ = ai.lastAvgActionTime_ = Fixed{};
+    ai.actionClock_ = ai.avgActionTime_ = ai.lastAvgActionTime_ = Real{};
     std::fill(ai.actionCounts_.begin(), ai.actionCounts_.end(), 0);
     ai.customState_ = 0; ai.customFlags_.clear();
     // Bishop / Ashley
-    ai.tasks_.clear(); ai.bScanData_.clear(); ai.bClusters_.clear(); ai.bMine_.clear(); ai.bError_ = Fixed{}; ai.bReady_ = false; ai.bAwait_ = Fixed::fromInt(-1);
-    ai.ashleyTimer_ = Fixed{}; ai.activeTargets_.clear();
+    ai.tasks_.clear(); ai.bScanData_.clear(); ai.bClusters_.clear(); ai.bMine_.clear(); ai.bError_ = Real{}; ai.bReady_ = false; ai.bAwait_ = Real::fromInt(-1);
+    ai.ashleyTimer_ = Real{}; ai.activeTargets_.clear();
 }
 
 void BwAI::update(Simulation& sim) {
@@ -731,7 +731,7 @@ void BwAI::update(Simulation& sim) {
     const BwProfile& prof = cfg_->profileFor(player_);
     const uint32_t now = sim.tick();
     if (init_ && now <= lastTick_) return;   // once per tick
-    const Fixed dt = init_ ? Fixed::fromInt(int64_t(now - lastTick_)) / int64_t(sim.tickRate()) : sim.dt();
+    const Real dt = init_ ? Real::fromInt(int64_t(now - lastTick_)) / int64_t(sim.tickRate()) : sim.dt();
     lastTick_ = now;
     Ctx c(sim, m, *this, *cfg_, prof, dt);
     m.registerBotSlot(player_);
@@ -746,7 +746,7 @@ void BwAI::update(Simulation& sim) {
         BwImpl::updateMapState(c);
         if (prof.algorithm == BwAlgo::Bishop) {
             bAttack_ = prof.attack.delay; bDefense_ = prof.defense.delay; bUpgrade_ = prof.upgradePeriod; bScan_ = prof.analyzePeriod;
-            bAwait_ = fxMax(prof.firstActionDelay, Fixed{});
+            bAwait_ = fxMax(prof.firstActionDelay, Real{});
         }
     }
     auto* pi = sim.player(player_);
@@ -754,15 +754,15 @@ void BwAI::update(Simulation& sim) {
     const bool played = BwImpl::debut(c);   // AIDebutModule.AdvanceTick + AIBase.Update's ValidateDebut
     if (!disabled_ && !played) {
         // AIBase.Update
-        if (timeout_.raw <= 0) timeout_ = BwImpl::calcTimeout(c);
+        if (timeout_ <= Real{}) timeout_ = BwImpl::calcTimeout(c);
         timeout_ -= dt;
-        if (timeout_.raw <= 0) BwImpl::updateMapState(c);
+        if (timeout_ <= Real{}) BwImpl::updateMapState(c);
         if (prof.useSkills) BwImpl::skills(c);
         switch (prof.algorithm) {
             case BwAlgo::AI6:
                 BwImpl::actionDetector(c);
                 BwImpl::ai6Worker(c);
-                if (timeout_.raw <= 0) BwImpl::ai6(c);
+                if (timeout_ <= Real{}) BwImpl::ai6(c);
                 BwImpl::checkDefeat(c);
                 break;
             case BwAlgo::Ashley: BwImpl::ashley(c); break;

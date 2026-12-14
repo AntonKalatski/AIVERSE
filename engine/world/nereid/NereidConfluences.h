@@ -19,9 +19,9 @@ struct WaterConfluenceComponent {
     uint8_t inletCount=0;
     Entity outlet=kNullEntity;
     Vec3 mouth{};
-    Fixed radius=8_fx;                // influence radius (metres X/Z)
-    Fixed blend=Fixed::fromRatio(3,4); // 0..1
-    Fixed speedLimit=30_fx;           // final X/Z clamp, 0..1000 m/s
+    Real radius=8_fx;                // influence radius (metres X/Z)
+    Real blend=Real::fromRatio(3,4); // 0..1
+    Real speedLimit=30_fx;           // final X/Z clamp, 0..1000 m/s
     bool enabled=true;
 };
 
@@ -30,7 +30,7 @@ struct WaterConfluenceComponent {
 inline bool validWaterConfluenceFlowPolicy(const WaterConfluenceComponent& c) {
     return c.enabled && c.inletCount>=2 &&
            c.inletCount<=kMaxWaterConfluenceInlets &&
-           c.radius>=Fixed::fromRatio(1,10) && c.radius<=1000_fx &&
+           c.radius>=Real::fromRatio(1,10) && c.radius<=1000_fx &&
            c.blend>=0_fx && c.blend<=1_fx &&
            c.speedLimit>0_fx && c.speedLimit<=1000_fx;
 }

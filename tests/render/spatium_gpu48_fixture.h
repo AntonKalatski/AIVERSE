@@ -26,7 +26,7 @@ inline void sphereCase(gfx::Device& d,GpuSphereIndex& g,int faceSize,uint32_t n,
     std::vector<std::array<int32_t,4>> qs(queries);
     for(uint32_t q=0;q<queries;++q){
         auto v=q%5==0?pts[r.next()%n].dir:dirOf(r);
-        const int32_t chord=int32_t(q%3==0?r.next()%3000:sphereChordForTurns(Fixed::fromRaw(int64_t(r.next()%12000))));
+        const int32_t chord=int32_t(q%3==0?r.next()%3000:sphereChordForTurns(fromQ16(int64_t(r.next()%12000))));
         qs[q]={v[0],v[1],v[2],chord};
     }
     const uint32_t cap=512,k=std::min<uint32_t>(kGpuSphereMaxK,std::max<uint32_t>(1,n));
@@ -81,20 +81,39 @@ inline void runCubeSphere(gfx::Device& d){
         std::vector<Vec3> dirs;
         for(int k=0;k<4000;++k){
             const int64_t scale=k%4==0?1:k%4==1?65536:k%4==2?1000:int64_t(1)<<30;
-            dirs.push_back({Fixed::fromRaw(r.range(-65536,65536)*scale/65536),Fixed::fromRaw(r.range(-65536,65536)*scale/65536),
-                            Fixed::fromRaw(r.range(-65536,65536)*scale/65536)});
+            dirs.push_back({fromQ16(r.range(-65536,65536)*scale/65536),fromQ16(r.range(-65536,65536)*scale/65536),
+                            fromQ16(r.range(-65536,65536)*scale/65536)});
         }
         for(int id=0;id<cs.cellCount()&&id<3000;++id)dirs.push_back(cs.cellCenterDir(id));
+        const size_t edgeFrom=dirs.size();
         for(int f=0;f<6;++f)for(int j=0;j<=n&&j<=64;++j)dirs.push_back(cs.cornerDir(f,j,n-j));   // edge and corner directions
-        const Fixed one=Fixed::fromInt(1),m=-one;
-        for(Vec3 v:{Vec3{one,one,one},Vec3{m,one,m},Vec3{one,one,Fixed{}},Vec3{Fixed{},m,m},Vec3{},Vec3{one,Fixed{},Fixed{}}})dirs.push_back(v);
+        const Real one=Real::fromInt(1),m=-one;
+        for(Vec3 v:{Vec3{one,one,one},Vec3{m,one,m},Vec3{one,one,Real{}},Vec3{Real{},m,m},Vec3{},Vec3{one,Real{},Real{}}})dirs.push_back(v);
         std::vector<std::array<uint32_t,4>> packed;std::vector<uint32_t> want;
         for(const auto& v:dirs){auto pk=packGpuCubeSphereDir(v);packed.push_back(pk[0]);packed.push_back(pk[1]);want.push_back(uint32_t(cs.cellFromDir(v)));}
         Buffers b(d);
         auto db=b.upload(packed),wb=b.upload(packGpuCubeSphereWarp(cs)),cb=b.make(want.size()*4);
         GpuCubeSphereParams p{};p.info={uint32_t(want.size()),uint32_t(n),0,0};
         submit(d,[&]{return g.cellFromDir(d,db,wb,cb,p);});
-        require(b.read<uint32_t>(cb,want.size())==want,"GPU cube-sphere cellFromDir equals CPU n="+std::to_string(n),d);
+        const auto got=b.read<uint32_t>(cb,want.size());
+        if constexpr(!kDeterministicSimulation){
+            // Float mode: the kernel bins on Q16 integers, the CPU on doubles; a direction on a cell edge may land in
+            // the neighbouring cell. Tolerance: every differing cell is adjacent to the CPU cell; directions placed
+            // exactly on cell corners may all differ, of the others at most 1%.
+            size_t differ=0;
+            for(size_t i=0;i<want.size();++i){
+                if(got[i]==want[i])continue;
+                differ+=i<edgeFrom||i>=edgeFrom+size_t(6*(std::min(n,64)+1));
+                bool adjacent=false;
+                for(int dy=-1;dy<=1&&!adjacent;++dy)for(int dx=-1;dx<=1&&!adjacent;++dx)
+                    adjacent=cs.offset(int(want[i]),dx,dy)==int(got[i])||cs.offset(int(got[i]),dx,dy)==int(want[i]);
+                require(adjacent,"GPU cube-sphere cellFromDir adjacent to CPU cell n="+std::to_string(n),d);
+            }
+            require(differ*100<=want.size(),"GPU cube-sphere cellFromDir within 1% of CPU n="+std::to_string(n),d);
+            total+=want.size();
+            continue;
+        }
+        require(got==want,"GPU cube-sphere cellFromDir equals CPU n="+std::to_string(n),d);
         total+=want.size();
     }
     g.shutdown(d);

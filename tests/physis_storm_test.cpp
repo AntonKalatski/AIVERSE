@@ -25,9 +25,9 @@ void testVorticesAndTracks() {
     peer.add<StormEvent>(peer.create(),event);
     const auto right=stormsAt(world,{60_fx,0_fx,50_fx},0);
     const auto left=stormsAt(world,{40_fx,0_fx,50_fx},0);
-    CHECK(right.wind.z>Fixed{});
-    CHECK(left.wind.z<Fixed{});
-    CHECK(stormsAt(world,event.center,0).wind.y>Fixed{});
+    CHECK(right.wind.z>Real{});
+    CHECK(left.wind.z<Real{});
+    CHECK(stormsAt(world,event.center,0).wind.y>Real{});
     CHECK(stormsAt(world,{300_fx,0_fx,0_fx},0).wind==Vec3{});
     for(int i=0;i<5;++i) {
         advanceEnvironmentWithStorms(world);
@@ -42,7 +42,7 @@ void testVorticesAndTracks() {
     CHECK(moved.center.x==55_fx);
     Sample sample{};
     CHECK(aiverse::physis::sample(world,0,0,sample)); // below: no dependency on any renderer
-    CHECK(sample.atmosphere.rain>Fixed{});
+    CHECK(sample.atmosphere.rain>Real{});
     CHECK(sample.atmosphere.pressure<1013_fx);
     World snapshot=world;
     advanceEnvironmentWithStorms(world);
@@ -54,13 +54,13 @@ void testVorticesAndTracks() {
 void testLargeRadiusStorm() {
     StormEvent storm;
     storm.center = {};
-    storm.eyeRadiusMeters = Fixed::fromInt(100000);
-    storm.outerRadiusMeters = Fixed::fromInt(10000000);
-    storm.heightMeters = Fixed::fromInt(10000000);
+    storm.eyeRadiusMeters = Real::fromInt(100000);
+    storm.outerRadiusMeters = Real::fromInt(10000000);
+    storm.heightMeters = Real::fromInt(10000000);
     const auto effect = stormContribution(
         storm, {2000000_fx, 0_fx, 0_fx}, 0);
-    CHECK(effect.pressureOffset < Fixed{});
-    CHECK(effect.wind.z > Fixed{});
+    CHECK(effect.pressureOffset < Real{});
+    CHECK(effect.wind.z > Real{});
 }
 void testHurricaneAndDisasters() {
     World world;
@@ -79,9 +79,9 @@ void testHurricaneAndDisasters() {
     advanceEnvironmentWithStormsAndDisasters(world,FloodMode::ExternalAuthority);
     HazardCell hazard{};
     CHECK(hazardAt(world,0,0,hazard));
-    CHECK(hazard.waterDepth==Fixed{});
+    CHECK(hazard.waterDepth==Real{});
     CHECK(world.resourceConst<State>()->tick==1);
-    CHECK(stormsAt(world,hurricane.center,1).pressureOffset<Fixed{});
+    CHECK(stormsAt(world,hurricane.center,1).pressureOffset<Real{});
 }
 }
 int main(){testVorticesAndTracks();testHurricaneAndDisasters();testLargeRadiusStorm();

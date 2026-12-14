@@ -1,0 +1,2 @@
+splat_project chunks: visible 3536, culled-by-chunk 1 of 20 chunks, LOD 0.002 keeps 3362
+splat_project: ok

@@ -12,7 +12,7 @@ namespace aiverse::lib::mechanics {
 template<class Json> uint32_t raceSessionTicks(const Json& j,const std::string& path,const char* key,uint32_t fallback){
     if(!j.has(key))return fallback;
     const auto& v=j[key];if(!v.isNumber())throw JsonError(path+"."+key+": expected ticks");
-    auto x=v.fx();if(x.raw%Fixed::kOne||x<Fixed{}||x>Fixed::fromInt(kRaceSessionMaxTicks))throw JsonError(path+"."+key+": expected 0.."+std::to_string(kRaceSessionMaxTicks)+" ticks");
+    auto x=v.fx();if(q16(x)%kQ16One||x<Real{}||x>Real::fromInt(kRaceSessionMaxTicks))throw JsonError(path+"."+key+": expected 0.."+std::to_string(kRaceSessionMaxTicks)+" ticks");
     return uint32_t(x.floorInt());
 }
 // Race knobs of a project (rules "race", the same block for every host):
@@ -51,14 +51,14 @@ namespace aiverse::lib::mechanics {
 // yaw: direction of travel in turns (0 = +z, 0.25 = +x); width: gate width. metresPerUnit converts map units (cells in
 // a grid map, metres in a metre map) to the metres of the vehicle controllers.
 struct RaceTrack{RaceCourse course;std::vector<Vec3> line;bool grid=false;};
-template<class Json> RaceTrack readRaceTrack(const Json& j,const std::string& path,Fixed metresPerUnit){
+template<class Json> RaceTrack readRaceTrack(const Json& j,const std::string& path,Real metresPerUnit){
     if(!j.isObject())throw JsonError(path+": expected an object");
     for(const auto& [key,value]:j.members()){(void)value;if(key!="laps"&&key!="checkpoints"&&key!="grid"&&key!="line")throw JsonError(path+"."+key+": unknown key");}
     auto num=[&](const Json& v,const std::string& where){if(!v.isNumber())throw JsonError(where+": expected a number");return v.fx();};
     auto pos=[&](const Json& o,const std::string& where){
-        Vec3 p{num(o["x"],where+".x")*metresPerUnit,Fixed{},num(o["z"],where+".z")*metresPerUnit};
+        Vec3 p{num(o["x"],where+".x")*metresPerUnit,Real{},num(o["z"],where+".z")*metresPerUnit};
         if(!vehicleDetail::vehicleBounded(p,kVehicleCoordLimit))throw JsonError(where+": outside the world");return p;};
-    auto yaw=[&](const Json& o,const std::string& where){Fixed y=o.has("yaw")?num(o["yaw"],where+".yaw"):Fixed{};if(fxAbs(y)>1_fx)throw JsonError(where+".yaw: turns in -1..1");return y;};
+    auto yaw=[&](const Json& o,const std::string& where){Real y=o.has("yaw")?num(o["yaw"],where+".yaw"):Real{};if(fxAbs(y)>1_fx)throw JsonError(where+".yaw: turns in -1..1");return y;};
     RaceTrack t;
     if(j.has("laps")){auto l=raceSessionTicks(j,path,"laps",3);if(l<1||l>1000)throw JsonError(path+".laps: expected 1..1000");t.course.laps=l;}
     const auto& cs=j["checkpoints"];
@@ -66,13 +66,13 @@ template<class Json> RaceTrack readRaceTrack(const Json& j,const std::string& pa
     for(std::size_t i=0;i<cs.size();++i){
         const auto& c=cs[i];auto where=path+".checkpoints["+std::to_string(i)+"]";
         RaceCheckpoint cp;cp.gate.id=int64_t(i+1);cp.gate.center=pos(c,where);auto y=yaw(c,where);
-        cp.gate.normal={fxSinTurns(y),Fixed{},fxCosTurns(y)};
+        cp.gate.normal={fxSinTurns(y),Real{},fxCosTurns(y)};
         if(!c.has("width"))throw JsonError(where+".width: required");
         cp.gate.radius=num(c["width"],where+".width")*metresPerUnit/2;
-        if(cp.gate.radius<=Fixed{})throw JsonError(where+".width: must be positive");
+        if(cp.gate.radius<=Real{})throw JsonError(where+".width: must be positive");
         cp.respawn=cp.gate.center;cp.respawnYaw=y;
         if(c.has("respawn")){const auto& r=c["respawn"];if(!r.isArray()||r.size()!=2)throw JsonError(where+".respawn: expected [x, z]");
-            cp.respawn={num(r[0],where+".respawn")*metresPerUnit,Fixed{},num(r[1],where+".respawn")*metresPerUnit};}
+            cp.respawn={num(r[0],where+".respawn")*metresPerUnit,Real{},num(r[1],where+".respawn")*metresPerUnit};}
         t.course.checkpoints.push_back(cp);
     }
     if(j.has("grid")){
@@ -83,7 +83,7 @@ template<class Json> RaceTrack readRaceTrack(const Json& j,const std::string& pa
     if(j.has("line")){
         const auto& l=j["line"];if(!l.isArray())throw JsonError(path+".line: expected [[x, z], ...]");
         for(std::size_t i=0;i<l.size();++i){const auto& p=l[i];auto where=path+".line["+std::to_string(i)+"]";
-            if(!p.isArray()||p.size()!=2)throw JsonError(where+": expected [x, z]");t.line.push_back({num(p[0],where)*metresPerUnit,Fixed{},num(p[1],where)*metresPerUnit});}
+            if(!p.isArray()||p.size()!=2)throw JsonError(where+": expected [x, z]");t.line.push_back({num(p[0],where)*metresPerUnit,Real{},num(p[1],where)*metresPerUnit});}
         if(!bots::makeRaceLine(t.line))throw JsonError(path+".line: a closed loop of at least 3 distinct points inside the world");
     }
     if(!valid(t.course))throw JsonError(path+": invalid track");

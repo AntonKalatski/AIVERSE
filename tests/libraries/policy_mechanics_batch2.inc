@@ -78,7 +78,7 @@ inline void herds(){
     std::vector<MemberFact> f{{1,{0_fx,{},0_fx}},{2,{20_fx,{},0_fx}},{3,{1_fx,{},{}}}};
     auto first=stepHerds(c,tame,s,1,f,{});CHECK(first.has_value());
     const HerdReport firstReport=std::move(first).value();CHECK(firstReport.steer.size()==3);
-    auto far=std::find_if(firstReport.steer.begin(),firstReport.steer.end(),[](auto& x){return x.animal==2;});CHECK(far!=firstReport.steer.end()&&far->direction.x<Fixed{});   // straggler returns
+    auto far=std::find_if(firstReport.steer.begin(),firstReport.steer.end(),[](auto& x){return x.animal==2;});CHECK(far!=firstReport.steer.end()&&far->direction.x<Real{});   // straggler returns
     f[2].alarmed=true;f[2].threat={5_fx,{},{}};
     auto second=stepHerds(c,tame,s,2,f,{});CHECK(second.has_value());
     const HerdReport panicReport=std::move(second).value();for(const auto& st:panicReport.steer)CHECK(st.fleeing);       // panic spreads

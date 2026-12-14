@@ -35,8 +35,8 @@ int canSend(lua_State* L, Vm& vm) {
 int routeLength(lua_State* L, Vm& vm) {
     Entity a, b;
     if (!argEntity(L, 1, a) || !argEntity(L, 2, b)) return fail(vm, "route_length: expected two entities");
-    const Fixed l = vm.module->routeLength(*vm.sim, a, b);
-    if (l.raw < 0) lua_pushnil(L); else pushFx(L, l);
+    const Real l = vm.module->routeLength(*vm.sim, a, b);
+    if (l < Real{}) lua_pushnil(L); else pushFx(L, l);
     return 1;
 }
 } // namespace

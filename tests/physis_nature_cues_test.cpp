@@ -17,11 +17,11 @@ int failures = 0;
 World burningWorld() {
     Settings s;
     s.width = 16; s.height = 8; s.cellSizeMeters = 8; s.seed = 9;
-    s.baseTemperature = Fixed::fromInt(30); s.baseHumidity = Fixed{};
+    s.baseTemperature = Real::fromInt(30); s.baseHumidity = Real{};
     World w; initialize(w, s); initializeDisasters(w);
     for (Entity cell : w.resourceConst<State>()->cells) {
-        ClimateZone z; z.prevailingWind = {Fixed::fromInt(10), Fixed{}};
-        z.humidityOffset = -Fixed::fromInt(1);
+        ClimateZone z; z.prevailingWind = {Real::fromInt(10), Real{}};
+        z.humidityOffset = -Real::fromInt(1);
         w.add<ClimateZone>(cell, z);
     }
     for (int i = 0; i < 60; ++i) advanceEnvironmentWithDisasters(w);

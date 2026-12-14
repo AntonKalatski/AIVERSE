@@ -8,8 +8,8 @@
 #include "engine/mechanics/CombatActions.h"
 namespace aiverse::lib::bots {
 struct MeleeBotConfig {
-    Fixed minRange=Fixed::fromRatio(6,5),maxRange=Fixed::fromRatio(11,5); // spacing band between body centres (metres)
-    Fixed attackRange=2_fx;        // open a string when the target is this close
+    Real minRange=Real::fromRatio(6,5),maxRange=Real::fromRatio(11,5); // spacing band between body centres (metres)
+    Real attackRange=2_fx;        // open a string when the target is this close
     int64_t opener=1;              // AttackSet id requested to start a string; follow-ups come from AttackDef::combos
     uint32_t strafeTicks=30;       // strafe side flips every strafeTicks inside the band (0 = hold instead)
     int64_t dodgeMilli=500;        // preference 0..1000 for a dodge over a guard when both can answer a telegraph
@@ -32,10 +32,10 @@ struct MeleeBotSelf {int64_t id=0,team=0;mechanics::CombatPose pose{};mechanics:
 // Player-equivalent inputs: move -> locomotion wish (world X/Z, |move| <= 1), face -> desired yaw (turns),
 // attack -> stepMelee request (0 none), dodge + dodgeDirection -> stepDodge request, guard -> stepGuard held,
 // lock -> stepLockOn command.
-struct MeleeInput {Vec2 move{};Fixed face{};int64_t attack=0;bool dodge=false;Vec2 dodgeDirection{};bool guard=false;mechanics::LockCommand lock{};};
+struct MeleeInput {Vec2 move{};Real face{};int64_t attack=0;bool dodge=false;Vec2 dodgeDirection{};bool guard=false;mechanics::LockCommand lock{};};
 
 inline bool valid(const MeleeBotConfig& c){
-    return c.minRange>=Fixed{}&&c.minRange<=c.maxRange&&c.maxRange<=kBotCoordLimit&&c.attackRange>Fixed{}&&c.attackRange<=kBotCoordLimit
+    return c.minRange>=Real{}&&c.minRange<=c.maxRange&&c.maxRange<=kBotCoordLimit&&c.attackRange>Real{}&&c.attackRange<=kBotCoordLimit
         &&c.opener>0&&c.strafeTicks<=36000&&c.dodgeMilli>=0&&c.dodgeMilli<=1000&&c.openMilli>=0&&c.openMilli<=1000&&valid(c.difficulty);
 }
 inline bool valid(const MeleeBotState& s){
@@ -45,7 +45,7 @@ inline bool valid(const MeleeBotState& s){
     return s.noticedAt<=s.lastTick&&s.lastDecision<=s.lastTick&&s.threatStarted<=s.lastTick&&(s.target||s.threatAttack==0)
         &&(s.threatAttack||(s.threatStarted==0&&!s.threatRead&&s.defense==MeleeDefense::None));
 }
-inline Fixed strafeSide(uint32_t tick,uint32_t strafeTicks){return strafeTicks&&(tick/strafeTicks)%2?-1_fx:1_fx;}
+inline Real strafeSide(uint32_t tick,uint32_t strafeTicks){return strafeTicks&&(tick/strafeTicks)%2?-1_fx:1_fx;}
 
 // Once per bot per tick, before the owner applies inputs. nullopt: invalid config/definitions/self/targets,
 // a threat that starts in the future, or a repeated/backwards tick (state untouched). RNG is consumed only for
@@ -125,7 +125,7 @@ inline std::optional<MeleeInput> stepMeleeBot(const MeleeBotConfig& c,const mech
             else if(s.move==MeleeMove::Retreat)out.move=away;
             else if(s.move==MeleeMove::Strafe){
                 // Circle; outside attackRange also close in so the band cannot become an endless orbit.
-                auto circle=rightOf(toward)*side;out.move=distance>c.attackRange?planarUnit(circle+toward*Fixed::fromRatio(1,2)):circle;
+                auto circle=rightOf(toward)*side;out.move=distance>c.attackRange?planarUnit(circle+toward*Real::fromRatio(1,2)):circle;
             }
         }
     }

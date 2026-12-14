@@ -54,6 +54,8 @@ function DockTabs({node,setTree,renderPanel,dragging,stacks,onFloat,onDockBack,
   const locale=useLocale();
   const bottom=shelf&&node.id==='dock-bottom'&&node.active==='assets'&&!maximized?shelf:null;
   const collapsed=bottom?.mode==='closed';
+  const backgroundClick=useRef<{panel:StudioPanel;at:number}|null>(null);
+  const clickedRecently=(panel:StudioPanel)=>backgroundClick.current?.panel===panel&&Date.now()-backgroundClick.current.at<1500;
   function activate(panel:StudioPanel){
     if(shelf&&node.id==='dock-bottom'&&panel==='assets'&&shelf.mode!=='pinned')
       shelf.setMode(bottom?.mode==='temporary'?'closed':'temporary');
@@ -141,10 +143,16 @@ function DockTabs({node,setTree,renderPanel,dragging,stacks,onFloat,onDockBack,
           setTree(t=>closeTab(t,panel));
         }}
         onAuxClick={event=>{if(event.button===1)event.preventDefault();}}
-        onPointerDown={event=>beginDrag(event,panel,()=>activate(panel))}
+        onPointerDown={event=>beginDrag(event,panel,()=>{if(!clickedRecently(panel))activate(panel)})}
         onContextMenu={event=>{event.preventDefault();setMenu({x:event.clientX,y:event.clientY,panel});}}>
         <span role="tab" aria-selected={node.active===panel&&!collapsed} tabIndex={node.active === panel ? 0 : -1}
-          onClick={event=>{if(!nativeConnected()||event.detail===0)activate(panel)}}
+          onClick={event=>{
+            // InputFlow resolves pointer selection. A window without focus (an agent's background click) gets
+            // its panel input refused by the host, so the plain click selects the tab there; a later InputFlow
+            // select for the same press is then ignored.
+            if(!nativeConnected()||event.detail===0)activate(panel);
+            else if(!document.hasFocus()&&node.active!==panel){backgroundClick.current={panel,at:Date.now()};activate(panel);}
+          }}
           onKeyDown={event => selectWithKeyboard(event, panel)}>{STUDIO_PANEL_TITLES[panel]}<PluginTabMark panel={panel}/></span>
         <button className="nested-tab-close" tabIndex={node.active === panel ? 0 : -1} title={'Close '+STUDIO_PANEL_TITLES[panel]}
           aria-label={'Close '+STUDIO_PANEL_TITLES[panel]} onPointerDown={event=>event.stopPropagation()}

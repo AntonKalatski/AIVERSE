@@ -9,13 +9,13 @@
 namespace aiverse::game {
 using namespace detail;
 
-void GameCore::mechSeparation(Simulation& sim, const std::vector<Fixed>& weight, const std::vector<uint8_t>& anchored, Fixed deadZone, size_t,
+void GameCore::mechSeparation(Simulation& sim, const std::vector<Real>& weight, const std::vector<uint8_t>& anchored, Real deadZone, size_t,
                                const std::function<void(Entity, Vec3)>& push) {
     World& w = sim.world();
     const MapGrid& g = state(sim).grid;
     const SpatialHash& hs = state(sim).hash;   // the generic loop's candidates: bucket of the position at insertion
-    const Fixed dt = sim.dt();
-    struct Body { Entity e; Vec3 pos; Fixed r; uint8_t layer; int bx, by; };
+    const Real dt = sim.dt();
+    struct Body { Entity e; Vec3 pos; Real r; uint8_t layer; int bx, by; };
     std::vector<Body> bodies;
     w.each<Mobile, Unit, Transform>([&](Entity e, Mobile&, Unit& u, Transform& tr) {
         if (u.flags & kUnitOffMap) return;
@@ -24,7 +24,7 @@ void GameCore::mechSeparation(Simulation& sim, const std::vector<Fixed>& weight,
         bodies.push_back({e, tr.pos, t.radius, t.layer, bucket.x, bucket.y});
     });
     if (bodies.empty()) return;
-    Fixed maxR{};
+    Real maxR{};
     for (auto& b : bodies) maxR = fxMax(maxR, b.r);
     const int gw = std::max(1, g.w), gh = std::max(1, g.h);
     // SPATIUM one-cell grid: kept between calls and reset only at the cells used (a fresh map-sized array per call
@@ -36,13 +36,13 @@ void GameCore::mechSeparation(Simulation& sim, const std::vector<Fixed>& weight,
     for (size_t i = 0; i < bodies.size(); ++i) {
         const Body& a = bodies[i];
         if (rules_.lanes.enabled && w.has<LaneWalker>(a.e)) continue;   // lane walkers keep strictly to their lane
-        const Fixed reach = a.r + maxR;
+        const Real reach = a.r + maxR;
         const auto window = cells.clampedRect((a.pos.x - reach).floorInt(), (a.pos.z - reach).floorInt(),
                                               (a.pos.x + reach).floorInt(), (a.pos.z + reach).floorInt());
         Vec3 acc{};
         bool any = false;
-        const Fixed we = weight[a.e.index];
-        const Fixed qr = a.r * 2 + kOne;   // the generic loop's query radius
+        const Real we = weight[a.e.index];
+        const Real qr = a.r * 2 + kOne;   // the generic loop's query radius
         const auto candidateWindow = hs.planarWindow(a.pos.x.floorInt(), a.pos.z.floorInt(), qr.floorInt());
         cells.visit(window, [&](size_t j) {
             if (j == i) return;
@@ -50,22 +50,22 @@ void GameCore::mechSeparation(Simulation& sim, const std::vector<Fixed>& weight,
             if (!candidateWindow.contains(b.bx, b.by)) return;
             if (!(b.layer & a.layer) && !((b.layer | a.layer) == (kLayerGround | kLayerSandOnly))) return;
             Vec3 d = flat(a.pos - b.pos);
-            Fixed len = d.length();
-            Fixed overlap = a.r + b.r - len - deadZone;
-            if (overlap.raw <= 0) return;
-            if (len.raw == 0) {
-                d = (a.e.index < b.e.index) ? Vec3{kOne, Fixed{}, Fixed{}} : Vec3{-kOne, Fixed{}, Fixed{}};
+            Real len = d.length();
+            Real overlap = a.r + b.r - len - deadZone;
+            if (overlap <= Real{}) return;
+            if (len == Real{}) {
+                d = (a.e.index < b.e.index) ? Vec3{kOne, Real{}, Real{}} : Vec3{-kOne, Real{}, Real{}};
                 len = kOne;
             }
-            Fixed wo = b.e.index < weight.size() ? weight[b.e.index] : kOne;
-            Fixed share = wo / fxMax(we + wo, Fixed::fromRatio(1, 100));
+            Real wo = b.e.index < weight.size() ? weight[b.e.index] : kOne;
+            Real share = wo / fxMax(we + wo, Real::fromRatio(1, 100));
             acc += d * (overlap * share / len);
             any = true;
         });
         if (any) {
             const UnitType& t = rules_.types[w.get<Unit>(a.e).type];
-            Fixed len = acc.length();
-            Fixed maxPush = anchored[a.e.index] ? Fixed::fromRatio(1, 100) : t.speed * dt / 2 + Fixed::fromRatio(1, 50);
+            Real len = acc.length();
+            Real maxPush = anchored[a.e.index] ? Real::fromRatio(1, 100) : t.speed * dt / 2 + Real::fromRatio(1, 50);
             if (len > maxPush) acc = acc * (maxPush / len);
             push(a.e, acc);
         }

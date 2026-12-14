@@ -61,13 +61,13 @@ int main(){
     const auto& cube=source->cubeOf(0);
     tw::PlanetSnowChord chord;
     for(int y=0;y<2;++y)for(int x=0;x<2;++x){
-        const auto radius=def.radius+Fixed::fromRatio(geometry->corner(0,0,x,y),16);
+        const auto radius=def.radius+Real::fromRatio(geometry->corner(0,0,x,y),16);
         chord.top[size_t(y*2+x)]=tw::planetSnowPoint(cube.cornerDir(0,x,y)*radius);
         chord.depthRaw[size_t(y*2+x)]=tw::planetSnowMeshOne/16;
     }
     auto cell=tw::buildPlanetSnowCellMesh(8,0,[&](uint32_t u,uint32_t v){
-        const auto up=cube.dirFromFace(0,Fixed::fromRaw(u),Fixed::fromRaw(v));
-        const int64_t depth=(u&&v&&u<tw::planetSnowMeshOne&&v<tw::planetSnowMeshOne)?-Fixed::fromRatio(9,160).raw:0;
+        const auto up=cube.dirFromFace(0,fromQ16(u),fromQ16(v));
+        const int64_t depth=(u&&v&&u<tw::planetSnowMeshOne&&v<tw::planetSnowMeshOne)?-q16(Real::fromRatio(9,160)):0;
         return chord.sample(u,v,tw::planetSnowPoint(up),depth);
     });AIVERSE_TEST_CHECK(cell);
     auto fine=std::make_shared<tw::PlanetSnowFineMeshSet>();fine->geometry=geometry;

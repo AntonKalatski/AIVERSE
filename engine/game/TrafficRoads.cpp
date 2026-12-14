@@ -23,33 +23,33 @@ int drivingLanes(const RoadTypeDef& t, int dir) {
 
 // sides for arms leaving a node in directions `ang` (turns): a rotation of the four sides that gives every arm its
 // own side with the least total error; arms that find no side are left out (-1)
-std::vector<int> assignSides(const std::vector<Fixed>& ang) {
+std::vector<int> assignSides(const std::vector<Real>& ang) {
     const size_t n = ang.size();
     std::vector<int> best(n, -1);
     if (n == 0) return best;
     static const int sideOfK[4] = {tl::kTrafficEast, tl::kTrafficSouth, tl::kTrafficWest, tl::kTrafficNorth};   // 0, 1/4, 1/2, -1/4 turn
-    const Fixed quarter = Fixed::fromRatio(1, 4);
-    Fixed bestErr{};
+    const Real quarter = Real::fromRatio(1, 4);
+    Real bestErr{};
     bool have = false;
     for (size_t r = 0; r < n; ++r) {
         // rotation: arm r's angle snapped into [-1/8, 1/8)
-        Fixed rot = ang[r];
-        while (rot >= Fixed::fromRatio(1, 8)) rot -= quarter;
-        while (rot < -Fixed::fromRatio(1, 8)) rot += quarter;
+        Real rot = ang[r];
+        while (rot >= Real::fromRatio(1, 8)) rot -= quarter;
+        while (rot < -Real::fromRatio(1, 8)) rot += quarter;
         std::vector<int> sides(n, -1);
         bool used[4] = {false, false, false, false};
-        Fixed err{};
+        Real err{};
         bool ok = true;
         for (size_t i = 0; i < n; ++i) {
-            Fixed a = ang[i] - rot;
-            while (a < Fixed{}) a += Fixed::fromInt(1);
-            while (a >= Fixed::fromInt(1)) a -= Fixed::fromInt(1);
-            const int k = int(((a + Fixed::fromRatio(1, 8)) / quarter).floorInt()) % 4;
+            Real a = ang[i] - rot;
+            while (a < Real{}) a += Real::fromInt(1);
+            while (a >= Real::fromInt(1)) a -= Real::fromInt(1);
+            const int k = int(((a + Real::fromRatio(1, 8)) / quarter).floorInt()) % 4;
             if (used[k]) { ok = false; break; }
             used[k] = true;
             sides[i] = sideOfK[k];
-            Fixed d = a - quarter * k;
-            if (d > Fixed::fromRatio(1, 2)) d -= Fixed::fromInt(1);
+            Real d = a - quarter * k;
+            if (d > Real::fromRatio(1, 2)) d -= Real::fromInt(1);
             err += fxAbs(d);
         }
         if (ok && (!have || err < bestErr)) { have = true; bestErr = err; best = sides; }
@@ -57,9 +57,9 @@ std::vector<int> assignSides(const std::vector<Fixed>& ang) {
     if (!have) {   // five or more arms, or two in one quarter: the first ones that fit
         bool used[4] = {false, false, false, false};
         for (size_t i = 0; i < n; ++i) {
-            Fixed a = ang[i];
-            while (a < Fixed{}) a += Fixed::fromInt(1);
-            const int k = int(((a + Fixed::fromRatio(1, 8)) / quarter).floorInt()) % 4;
+            Real a = ang[i];
+            while (a < Real{}) a += Real::fromInt(1);
+            const int k = int(((a + Real::fromRatio(1, 8)) / quarter).floorInt()) % 4;
             if (!used[k]) { used[k] = true; best[i] = sideOfK[k]; }
         }
     }
@@ -80,13 +80,13 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
     if (N == 0) return net;
 
     // arms of every node (drivable edges only)
-    struct Arm { int edge; int end; Fixed angle; };
+    struct Arm { int edge; int end; Real angle; };
     std::vector<std::vector<Arm>> arms(n.nodes.size());
     std::vector<int> pieceOf(n.edges.size(), -1);
     for (size_t i = 0; i < n.edges.size(); ++i) {
         const RoadTypeDef& t = types[size_t(n.edges[i].typeIndex)];
         const RoadEdgeGeom& g = G.edges[i];
-        if (!t.drivable() || g.pts.size() < 2 || g.length - g.trim0 - g.trim1 < Fixed::fromInt(1)) continue;
+        if (!t.drivable() || g.pts.size() < 2 || g.length - g.trim0 - g.trim1 < Real::fromInt(1)) continue;
         for (int end = 0; end < 2; ++end) {
             const RoadSample r = roadSampleAt(g, end == 0 ? g.trim0 : g.length - g.trim1);
             const Vec2 d = end == 0 ? r.t : Vec2{-r.t.x, -r.t.y};
@@ -99,13 +99,13 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
     struct DeckLink { size_t deck; int edge; std::array<size_t, 2> node; };
     std::vector<DeckLink> links;
     {
-        const Fixed reach = Fixed::fromRatio(13, 2);   // a mouth set back from the junction it starts at
+        const Real reach = Real::fromRatio(13, 2);   // a mouth set back from the junction it starts at
         auto nodeAt = [&](Vec2 mouth, size_t& out) {
             bool have = false;
-            Fixed best{};
+            Real best{};
             for (size_t ni = 0; ni < n.nodes.size(); ++ni) {
                 if (arms[ni].empty()) continue;
-                const Fixed d = (n.nodes[ni].p - mouth).length();
+                const Real d = (n.nodes[ni].p - mouth).length();
                 if (d <= reach && (!have || d < best)) { have = true; best = d; out = ni; }
             }
             return have;
@@ -118,8 +118,8 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
             const int le = int(n.edges.size() + links.size());
             links.push_back({di, arms[a][0].edge, {a, b}});
             const Vec2 da = path.front() - n.nodes[a].p, db = path.back() - n.nodes[b].p;
-            const Vec2 ta = da.lengthSq() > Fixed::fromRatio(1, 16) ? da : path[1] - path[0];
-            const Vec2 tb = db.lengthSq() > Fixed::fromRatio(1, 16) ? db : path[path.size() - 2] - path.back();
+            const Vec2 ta = da.lengthSq() > Real::fromRatio(1, 16) ? da : path[1] - path[0];
+            const Vec2 tb = db.lengthSq() > Real::fromRatio(1, 16) ? db : path[path.size() - 2] - path.back();
             arms[a].push_back({le, 0, fxAtan2Turns(ta.y, ta.x)});
             arms[b].push_back({le, 1, fxAtan2Turns(tb.y, tb.x)});
         }
@@ -133,15 +133,15 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
         const RoadTypeDef& t = types[size_t(e.typeIndex)];
         const RoadEdgeGeom& g = G.edges[i];
         if (!t.drivable() || g.pts.size() < 2) continue;
-        const Fixed s0 = g.trim0, s1 = g.length - g.trim1;
-        if (s1 - s0 < Fixed::fromInt(1)) continue;
+        const Real s0 = g.trim0, s1 = g.length - g.trim1;
+        if (s1 - s0 < Real::fromInt(1)) continue;
         tl::TrafficPiece p;
         std::vector<RoadSample> pts{roadSampleAt(g, s0)};
         for (auto& q : g.pts) if (q.s > s0 && q.s < s1) pts.push_back(q);
         pts.push_back(roadSampleAt(g, s1));
         for (auto& q : pts) {
-            if (!p.line.empty() && (q.p - p.line.back()).lengthSq() < Fixed::fromRatio(1, 1024)) continue;
-            p.at.push_back(p.line.empty() ? Fixed{} : p.at.back() + (q.p - p.line.back()).length());
+            if (!p.line.empty() && (q.p - p.line.back()).lengthSq() < Real::fromRatio(1, 1024)) continue;
+            p.at.push_back(p.line.empty() ? Real{} : p.at.back() + (q.p - p.line.back()).length());
             p.line.push_back(q.p);
         }
         if (p.line.size() < 2) continue;
@@ -149,7 +149,7 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
         const Vec2 chord = p.line.back() - p.line.front();
         p.axis = fxAbs(chord.x) >= fxAbs(chord.y) ? tl::TrafficAxis::X : tl::TrafficAxis::Z;
         p.along0 = 0;
-        p.along1 = std::max(0, int((p.len - Fixed::fromRatio(1, 1024)).floorInt()));
+        p.along1 = std::max(0, int((p.len - Real::fromRatio(1, 1024)).floorInt()));
         const int fs = e.reversed ? -1 : 1;
         // rules `parkingLanes`: as on a road of tiles, the outer lanes of a side are left to parked cars, but a side
         // always keeps one lane to drive in
@@ -160,15 +160,15 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
         const auto& lanes = t.forward.empty() ? t.backward : t.forward;
         p.laneW = lanes.empty() ? cfg.laneWidth : lanes[0].width;
         p.median = t.median;
-        const Fixed half = fxMax(t.carriageway(1), t.carriageway(-1));
+        const Real half = fxMax(t.carriageway(1), t.carriageway(-1));
         p.across0 = 0;
-        p.across1 = std::max(0, int((half * 2 + Fixed::fromRatio(1, 2)).floorInt()) - 1);
+        p.across1 = std::max(0, int((half * 2 + Real::fromRatio(1, 2)).floorInt()) - 1);
         pieceOf[i] = int(net.pieces.size());
         net.pieces.push_back(std::move(p));
         // cells of its carriageway
         std::vector<std::vector<Vec2>> polys;
         // every cell the carriageway touches (as a road of tiles covers its lanes whole): half a cell wider
-        roadStripPolygons(g, s0, s1, -t.carriageway(-fs) - Fixed::fromRatio(1, 2), t.carriageway(fs) + Fixed::fromRatio(1, 2), polys);
+        roadStripPolygons(g, s0, s1, -t.carriageway(-fs) - Real::fromRatio(1, 2), t.carriageway(fs) + Real::fromRatio(1, 2), polys);
         const int32_t id = int32_t(net.pieces.size() - 1);
         for (auto& poly : polys) roadFillPolygon(poly, w, h, [&](int c) { if (net.pieceAt[size_t(c)] < 0) net.pieceAt[size_t(c)] = id; });
     }
@@ -183,30 +183,30 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
         for (auto& q : decks[L.deck]) pts.push_back(q);
         pts.push_back(n.nodes[L.node[1]].p);
         for (auto& q : pts) {
-            if (!p.line.empty() && (q - p.line.back()).lengthSq() < Fixed::fromRatio(1, 64)) continue;
-            p.at.push_back(p.line.empty() ? Fixed{} : p.at.back() + (q - p.line.back()).length());
+            if (!p.line.empty() && (q - p.line.back()).lengthSq() < Real::fromRatio(1, 64)) continue;
+            p.at.push_back(p.line.empty() ? Real{} : p.at.back() + (q - p.line.back()).length());
             p.line.push_back(q);
         }
         if (p.line.size() < 2) continue;
         p.len = p.at.back();
         const Vec2 chord = p.line.back() - p.line.front();
         p.axis = fxAbs(chord.x) >= fxAbs(chord.y) ? tl::TrafficAxis::X : tl::TrafficAxis::Z;
-        p.along1 = std::max(0, int((p.len - Fixed::fromRatio(1, 1024)).floorInt()));
+        p.along1 = std::max(0, int((p.len - Real::fromRatio(1, 1024)).floorInt()));
         const int lanes = std::max(drivingLanes(t, 1), drivingLanes(t, -1));
         p.dirLanes = {int8_t(lanes), int8_t(lanes)};
         p.lanes = lanes;
         const auto& ls = t.forward.empty() ? t.backward : t.forward;
         p.laneW = ls.empty() ? cfg.laneWidth : ls[0].width;
         p.median = t.median;
-        const Fixed half = p.median / 2 + p.laneW * lanes;
-        p.across1 = std::max(0, int((half * 2 + Fixed::fromRatio(1, 2)).floorInt()) - 1);
+        const Real half = p.median / 2 + p.laneW * lanes;
+        p.across1 = std::max(0, int((half * 2 + Real::fromRatio(1, 2)).floorInt()) - 1);
         pieceOf[n.edges.size() + li] = int(net.pieces.size());
         const int32_t id = int32_t(net.pieces.size());
         for (size_t k = 0; k + 1 < p.line.size(); ++k) {
             const Vec2 a = p.line[k], b = p.line[k + 1], d = b - a;
-            const Fixed l = d.length();
-            if (l.raw <= 0) continue;
-            const Vec2 nr = Vec2{-d.y, d.x} / l * (half + Fixed::fromRatio(1, 2));
+            const Real l = d.length();
+            if (l <= Real{}) continue;
+            const Vec2 nr = Vec2{-d.y, d.x} / l * (half + Real::fromRatio(1, 2));
             roadFillPolygon({a + nr, b + nr, b - nr, a - nr}, w, h, [&](int c) { if (net.pieceAt[size_t(c)] < 0) net.pieceAt[size_t(c)] = id; });
         }
         net.pieces.push_back(std::move(p));
@@ -217,7 +217,7 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
         auto& A = arms[ni];
         if (A.size() < 2) continue;
         std::sort(A.begin(), A.end(), [&](const Arm& x, const Arm& y) { return x.angle != y.angle ? x.angle < y.angle : edgeId(x.edge) < edgeId(y.edge); });
-        std::vector<Fixed> ang;
+        std::vector<Real> ang;
         for (auto& a : A) ang.push_back(a.angle);
         const std::vector<int> sides = assignSides(ang);
         tl::TrafficJunction j;
@@ -259,26 +259,26 @@ tl::TrafficNet buildTrafficNetFromRoads(int w, int h, const RoadNetwork& n, cons
     std::vector<uint8_t> walked(N, 0);
     for (size_t i = 0; i < n.edges.size(); ++i) {
         const RoadTypeDef& t = types[size_t(n.edges[i].typeIndex)];
-        if (t.left.sidewalk <= Fixed{} && t.right.sidewalk <= Fixed{}) continue;
+        if (t.left.sidewalk <= Real{} && t.right.sidewalk <= Real{}) continue;
         const RoadEdgeGeom& g = G.edges[i];
         const int fs = n.edges[i].reversed ? -1 : 1;
         std::vector<std::vector<Vec2>> polys;
-        roadStripPolygons(g, Fixed{}, g.length, -t.halfWidth(-fs) - Fixed::fromInt(1), t.halfWidth(fs) + Fixed::fromInt(1), polys);
+        roadStripPolygons(g, Real{}, g.length, -t.halfWidth(-fs) - Real::fromInt(1), t.halfWidth(fs) + Real::fromInt(1), polys);
         for (auto& poly : polys) roadFillPolygon(poly, w, h, [&](int c) { walked[size_t(c)] = 1; });
     }
     for (size_t i = 0; i < N; ++i) sidewalk[i] = cover[i] == 2 && walked[i] ? 1 : 0;
     // A sidewalk narrower than a cell rarely covers a cell centre: walk its middle line and mark the cells it
     // passes, so a pedestrian path stays continuous along every street that has one.
-    const Fixed step = Fixed::fromRatio(1, 4);
+    const Real step = Real::fromRatio(1, 4);
     for (size_t i = 0; i < n.edges.size(); ++i) {
         const RoadTypeDef& t = types[size_t(n.edges[i].typeIndex)];
         const RoadEdgeGeom& g = G.edges[i];
         const int fs = n.edges[i].reversed ? -1 : 1;
         for (int sg = -1; sg <= 1; sg += 2) {
             const RoadSideDef& side = sg * fs > 0 ? t.right : t.left;
-            if (side.sidewalk <= Fixed{}) continue;
-            const Fixed lat = Fixed::fromInt(sg) * (t.halfWidth(sg * fs) - side.sidewalk / Fixed::fromInt(2));
-            for (Fixed s = g.trim0; s <= g.length - g.trim1; s += step) {
+            if (side.sidewalk <= Real{}) continue;
+            const Real lat = Real::fromInt(sg) * (t.halfWidth(sg * fs) - side.sidewalk / Real::fromInt(2));
+            for (Real s = g.trim0; s <= g.length - g.trim1; s += step) {
                 bool off = false;
                 for (auto& sp : g.spans) off = off || (s >= sp.s0 && s < sp.s1);
                 if (off) continue;

@@ -1,0 +1,33 @@
+[ OK ] fog_of_war_modes_and_look
+[ OK ] fog_line_of_sight_3d_blockers
+[ OK ] fog_memory_records_and_orders
+[ OK ] fog_memory_off_by_default
+[rts-road-merge] group=2 source-chunks=3 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[ OK ] lens_road_shore_fog_cohort_late_fog_failure_preserves_all_published_owners
+[ OK ] lens_stage48b3a_same_size_fog_sheet_keeps_explored_r8_history
+[ OK ] lens_stage48b2a_late_fog_failure_rolls_back_scene_prewarm
+[ OK ] lens_stage48b1_fog_gpu_failure_rolls_back_entire_topology_cohort
+[ OK ] lens_stage48b1_editor_map_build_prepares_fog_and_groundfx_before_camera
+[ OK ] view_reload_checks_gpu_idle_before_mutating_overlay_and_fog_state
+  fog blur faceSize 256 (393216 cells), radius 2: old 11.33 ms, new 1.28 ms per update
+[ OK ] planet_fog_blur_seams_and_speed
+[ OK ] env_fog_ellipse_start_reveal_and_no_memory
+
+141 checks, 0 failed
+[ OK ] fx_silence_disarm_invisibility_lifesteal_onhit
+[ OK ] groundfx_visible_road_chunks_commit_together_or_rollback_on_late_upload_failure
+[ OK ] lens_stage48b2b_stale_visibility_map_or_camera_discards_private_lease
+[ OK ] lens_stage46_sheet_and_visibility_late_cohort_failure_rollback
+[ OK ] visibility_field_prepared_gpu_upload_never_mutates_live_on_failure_or_discard
+[ OK ] visibility_field_late_coordinator_failure_discards_private_gpu_texture
+[ OK ] visibility_field_rejects_stale_prepared_generation_and_skips_noop_upload
+[ OK ] visibility_field_gpu_init_failure_is_retryable
+[ OK ] visibility_field_gpu_build_rolls_back_buffers_texture_and_idle_refusal
+[ OK ] model_shadow_batches_preserve_visible_geometry
+[ OK ] atlas_mesh_is_convex_and_covers_every_visible_pixel
+
+429 checks, 0 failed
+Local fog regions, runtime reveal, bounds and GPU lifetime checks passed
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 294 files / 1477 Q16 bridge uses (q16/fromQ16/kQ16One))

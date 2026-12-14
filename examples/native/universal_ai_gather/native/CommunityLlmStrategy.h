@@ -36,7 +36,7 @@ inline std::optional<AiLlmRequest> communityStrategySnapshot(const World& w,Enti
     if(!communityDepot(w,base)||!aiGroupMember(w,base,actor)||!p||!p->inFlight||
        !trip||!trip->active||!validCommunityCreativeTrip(*trip)||!person||!person->enabled||
        !society::valid(*person)||!scope||!memory||!validAiMemory(memory->memory)||!personality||
-       !state||!owner||owner->player!=communitySeat||!unit||unit->hp.raw<=0)return {};
+       !state||!owner||owner->player!=communitySeat||!unit||unit->hp <= Real{})return {};
     const auto known=person->knowledge&scope->shareTopics;
     AiLlmRequest req;req.scope=base.packed();req.catalog=communityStrategyCatalog;req.purpose=AiLlmPurpose::Strategy;
     req.facts={{1,personality->personality.traits[static_cast<std::size_t>(AiTrait::Curiosity)]}};

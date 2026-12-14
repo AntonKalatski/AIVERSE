@@ -5,13 +5,13 @@ namespace aiverse::lib::bots {
 inline Vec3 navVector(const Json& value){
     if(!value.isArray()||value.size()!=3)throw JsonError("navmesh: expected [x,y,z]");
     Vec3 result;
-    Fixed* coords[]={&result.x,&result.y,&result.z};
+    Real* coords[]={&result.x,&result.y,&result.z};
     for(size_t i=0;i<3;++i){if(!value[i].isNumber())throw JsonError("navmesh: expected numeric coordinate");*coords[i]=value[i].fx();}return result;
 }
-inline NavBuildConfig readNavConfig(const Json& j,Fixed radius,Fixed height,Fixed step){
+inline NavBuildConfig readNavConfig(const Json& j,Real radius,Real height,Real step){
     keys(j,{"min","max","cellSize","maxCells","maxPolygons","maxCandidatesPerCell"});NavBuildConfig c;c.radius=radius;c.height=height;c.stepHeight=step;
     c.bounds={navVector(j["min"]),navVector(j["max"])};
-    c.cellSize=number(j,"cellSize",c.cellSize,Fixed::fromRatio(1,4),32_fx);
+    c.cellSize=number(j,"cellSize",c.cellSize,Real::fromRatio(1,4),32_fx);
     c.maxCells=uint32_t(integer(j,"maxCells",c.maxCells,1,262144));c.maxPolygons=uint32_t(integer(j,"maxPolygons",c.maxPolygons,1,262144));
     c.maxCandidatesPerCell=uint32_t(integer(j,"maxCandidatesPerCell",c.maxCandidatesPerCell,1,1024));
     if(!valid(c))throw JsonError("navmesh: invalid bounds or agent");

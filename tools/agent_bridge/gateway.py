@@ -36,6 +36,7 @@ ROUTE_BODY = {
     "/v1/relaunch": 22 * 1024 * 1024,
     "/v1/local-patch": 24 * 1024 * 1024,
     "/v1/patch-state": 1024,
+    "/v1/module": 1024,
 }
 MAX_CONNECTIONS = 16
 RATE_WINDOW = 10.0          # seconds

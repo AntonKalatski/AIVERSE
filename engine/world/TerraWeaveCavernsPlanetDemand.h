@@ -16,7 +16,7 @@ struct CavePlanetDemandConfig {
 struct CavePlanetDemandRegion {
     uint64_t id=0;
     size_t slots=0;
-    Fixed distance{};
+    Real distance{};
     bool pinned=false;
 };
 struct CavePlanetDemand {
@@ -50,7 +50,7 @@ inline std::set<ChunkKey3,KeyLess> planetInteriorKeys(const CavePlanetAnchor& an
        !cfg.maxVolumeSlots||cfg.maxVolumeSlots>64)
         throw std::invalid_argument("Caverns gameplay lattice config");
     const int64_t span=int64_t(cfg.resolution)*cfg.spacingCm;
-    if((span*Fixed::kOne)%100)throw std::invalid_argument("Caverns gameplay lattice Q16");
+    if((span*kQ16One)%100)throw std::invalid_argument("Caverns gameplay lattice Q16");
     const int64_t cap=anchor.halfExtentCm,halo=std::max<int64_t>(1,cfg.spacingCm/2);
     const int64_t half=(cap-halo)/span;
     if(half<1||half>2||uint64_t(8*half*half*half)>cfg.maxVolumeSlots)
@@ -77,19 +77,19 @@ inline CavePlanetDemand selectPlanetCaveDemand(const CavePlanetAuthoritySet& set
     for(const auto& entry:set.regions){
         known.insert(entry.id);
         const auto frame=CavePlanetFrame::make(surface,entry.region.anchor);
-        const auto cap=Fixed::fromRatio(entry.region.anchor.halfExtentCm,100);
-        const auto reach=Fixed::fromRatio(resident.contains(entry.id)?cfg.leaveCm:cfg.enterCm,100);
+        const auto cap=Real::fromRatio(entry.region.anchor.halfExtentCm,100);
+        const auto reach=Real::fromRatio(resident.contains(entry.id)?cfg.leaveCm:cfg.enterCm,100);
         const auto pinned=pins.contains(entry.id);
-        auto best=Fixed::fromInt(100000);
+        auto best=Real::fromInt(100000);
         for(const auto& observer:observers){
             if(observer.body!=frame.body()||!game::Surface::onSphere(observer.simulationPosition)||
                surface->bodyAt(observer.simulationPosition)!=observer.body)continue;
             const auto rel=observer.simulationPosition-game::Surface::anchor(observer.body)-frame.originBody();
             // Bound before products to avoid overflow from invalid observers.
-            if(fxAbs(rel.x)>Fixed::fromInt(4096)||fxAbs(rel.y)>Fixed::fromInt(4096)||
-               fxAbs(rel.z)>Fixed::fromInt(4096))continue;
+            if(fxAbs(rel.x)>Real::fromInt(4096)||fxAbs(rel.y)>Real::fromInt(4096)||
+               fxAbs(rel.z)>Real::fromInt(4096))continue;
             const auto local=frame.vectorFromBody(rel);
-            const auto distance=std::max({Fixed{},fxAbs(local.x)-cap,fxAbs(local.y)-cap,fxAbs(local.z)-cap});
+            const auto distance=std::max({Real{},fxAbs(local.x)-cap,fxAbs(local.y)-cap,fxAbs(local.z)-cap});
             best=fxMin(best,distance);
         }
         if(!pinned&&best>reach)continue;

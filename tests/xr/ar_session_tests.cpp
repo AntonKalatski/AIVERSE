@@ -94,7 +94,7 @@ int main() {
     sync.apply(world, session, ch);
     CHECK(world.get<ax::ArPlane>(floorE).extentX == 2.0f && world.alive(sync.planeEntity(2)) && world.alive(sync.anchorEntity(anchorId)));
     const auto& ct = world.get<aiverse::Transform>(cube);
-    CHECK(near(ct.pos.y.toDouble(), -1.1, 1e-4) && near(ct.pos.z.toDouble(), -1.0, 1e-4) && ct.yaw == aiverse::Fixed::fromRatio(1, 4));
+    CHECK(near(ct.pos.y.toDouble(), -1.1, 1e-4) && near(ct.pos.z.toDouble(), -1.0, 1e-4) && ct.yaw == aiverse::Real::fromRatio(1, 4));
     // Now 1.0 m off-centre hits the 2 m floor; the wall answers a forward ray from either side.
     CHECK(session.hitTest({0.9f, 0, -1}, {0, -1, 0}).size() == 1);
     hits = session.hitTest({0, 0, 0}, {0, 0, -1});

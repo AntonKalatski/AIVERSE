@@ -52,7 +52,7 @@ void Rts2DView::buildTiles(gfx::Device& dev, const MapGrid& grid, float lh) {
     for (int i = 0; i < grid.w * grid.h; ++i) {
         int d = depletedOf(nextLayer.terrain[size_t(i)]);
         if (d < 0) continue;
-        bool has = grid.fieldAmt[size_t(i)].raw > 0;
+        bool has = grid.fieldAmt[size_t(i)] > Real{};
         nextCells.push_back(uint32_t(i));
         nextState.push_back(has);
         if (!has) shown.terrain[size_t(i)] = uint8_t(d);
@@ -95,7 +95,7 @@ void Rts2DView::buildTiles(gfx::Device& dev, const MapGrid& grid, float lh) {
 void Rts2DView::refreshTiles(gfx::Device& dev, const MapGrid& grid, float lh) {
     if (!tileset_ || fieldCells_.empty()) return;
     for (size_t k = 0; k < fieldCells_.size(); ++k) {
-        bool has = grid.fieldAmt[fieldCells_[k]].raw > 0;
+        bool has = grid.fieldAmt[fieldCells_[k]] > Real{};
         if (has != bool(fieldState_[k])) { buildTiles(dev, grid, lh); return; }
     }
 }

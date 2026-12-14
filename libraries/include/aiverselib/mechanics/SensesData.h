@@ -53,7 +53,7 @@ inline SenseDefinitions readSenseDefinitions(const Json& j){
         HidingSpot h;h.id=sensesInteger(raw["id"],"senses.hidingSpots[].id",1,INT64_MAX);auto path="senses.hidingSpot "+std::to_string(h.id);
         if(out.spots.contains(h.id))throw JsonError(path+": duplicate id");
         const auto& p=raw["position"];if(!p.isArray()||p.size()!=3)throw JsonError(path+".position: expected [x,y,z] in milli-metres");
-        auto c=[&](std::size_t i){return Fixed::fromRatio(sensesInteger(p[i],path+".position["+std::to_string(i)+"]",-100000000,100000000),1000);};
+        auto c=[&](std::size_t i){return Real::fromRatio(sensesInteger(p[i],path+".position["+std::to_string(i)+"]",-100000000,100000000),1000);};
         h.position={c(0),c(1),c(2)};
         if(raw.has("capacity"))h.capacity=uint32_t(sensesInteger(raw["capacity"],path+".capacity",1,int64_t(kSensesMaxList)));
         out.spots.emplace(h.id,h);

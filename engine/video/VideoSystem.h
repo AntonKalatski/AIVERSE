@@ -27,6 +27,7 @@ public:
         audio::AudioEngine* audio = nullptr;
         gfx::Device* device = nullptr;
         bool threaded = true;                                             // false: deterministic decode in update()
+        bool audioClock = true;   // false: game time drives the picture even while the sound plays (fixed-step capture runs)
     };
     struct Instance {
         VideoPlayer player;

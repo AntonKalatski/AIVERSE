@@ -42,7 +42,8 @@
           "size": 7965515,
           "sha256": "83bee788e57e5f7713dddf3b3b2bb5c53443d04c62f5dab044d6e3bda607e59a",
           "release": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/tag/v1.5.3",
-          "url": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/download/v1.5.3/MedicalSDK-macOS-arm64.zip"
+          "url": "https://github.com/chromealex/AIVERSE-SDK-Medical/releases/download/v1.5.3/MedicalSDK-macOS-arm64.zip",
+          "signature": "DAaMfqKLUfHq4TVSGWVd/4qUEkLR85tpxro/lL5t3HQ1PoUFNSrQB7eDblfbPDobJIMafKRBZTIIpyloV7jRAw=="
         }
       ],
       "description": {
@@ -143,7 +144,8 @@
           "size": 2802815,
           "sha256": "e2d419e05dd0a6bcb9ebd8564b100cf64dc252a9f56a1f7ea0bdbb1615c70aba",
           "release": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/tag/v0.2.0",
-          "url": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/download/v0.2.0/HospitalSDK-macOS-arm64.zip"
+          "url": "https://github.com/chromealex/AIVERSE-SDK-Hospital/releases/download/v0.2.0/HospitalSDK-macOS-arm64.zip",
+          "signature": "rJ/bWfEN4wyDRXCJjy4WP+lqY9w3MICk8AamibmFyaOv4Em7q/apyIwjiXjqvBkhuM+vjSVzrQZOKZZX2FrJBw=="
         }
       ],
       "description": {
@@ -175,6 +177,108 @@
             "en": "Ward detail",
             "ru": "Детали отделения"
           }
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "id": "human-creator",
+      "title": "Human Creator",
+      "repository": "https://github.com/chromealex/AIVERSE-SDK-HumanCreator",
+      "logo": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-HumanCreator/v0.2.0/docs/brand/icon-on-light.svg",
+      "logo-dark": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-HumanCreator/v0.2.0/docs/brand/icon-on-dark.svg",
+      "status": "released",
+      "summary": {
+        "en": "The VIVID digital human editor as an installable Studio plugin: build and dress characters, edit faces, looks and materials.",
+        "ru": "Редактор цифровых людей VIVID как устанавливаемый плагин Studio: создание и одевание персонажей, лица, образы и материалы.",
+        "de": "Der VIVID-Editor für digitale Menschen als installierbares Studio-Plugin: Figuren erstellen und einkleiden, Gesichter, Looks und Materialien bearbeiten.",
+        "es": "El editor de humanos digitales VIVID como plugin instalable de Studio: crea y viste personajes, edita caras, looks y materiales.",
+        "fr": "L’éditeur d’humains numériques VIVID en plugin Studio installable : créez et habillez des personnages, modifiez visages, looks et matériaux.",
+        "pt-BR": "O editor de humanos digitais VIVID como plugin instalável do Studio: crie e vista personagens, edite rostos, visuais e materiais.",
+        "ja": "VIVID デジタルヒューマンエディターをインストール可能な Studio プラグインとして提供。キャラクターの作成と衣装、顔・ルック・マテリアルの編集。",
+        "ko": "VIVID 디지털 휴먼 편집기를 설치형 Studio 플러그인으로 제공합니다. 캐릭터 생성과 의상, 얼굴·룩·머티리얼 편집.",
+        "zh-CN": "以可安装 Studio 插件形式提供的 VIVID 数字人编辑器：创建并装扮角色，编辑面部、造型和材质。"
+      },
+      "note": {
+        "en": "Trusted Studio plugin for AIVERSE Studio 4.1.0 and newer (below 5.0), MIT. Since Studio 4.1 the Character Creator and VIVID Appearance windows ship only in this plugin. Uses VIVID heads from the vivid-heads and vivid-actors packs. The VIVID runtime and MCP stay in the engine.",
+        "ru": "Доверенный плагин для AIVERSE Studio 4.1.0 и новее (до 5.0), MIT. Начиная со Studio 4.1 окна Character Creator и VIVID Appearance есть только в этом плагине. Берёт головы VIVID из паков vivid-heads и vivid-actors. Рантайм VIVID и MCP остаются в движке.",
+        "de": "Vertrauenswürdiges Plugin für AIVERSE Studio 4.1.0 und neuer (unter 5.0), MIT. Seit Studio 4.1 gibt es die Fenster Character Creator und VIVID Appearance nur in diesem Plugin. Nutzt VIVID-Köpfe aus den Paketen vivid-heads und vivid-actors. VIVID-Laufzeit und MCP bleiben in der Engine.",
+        "es": "Plugin de confianza para AIVERSE Studio 4.1.0 o posterior (menor que 5.0), MIT. Desde Studio 4.1, las ventanas Character Creator y VIVID Appearance solo vienen en este plugin. Usa cabezas VIVID de los paquetes vivid-heads y vivid-actors. El runtime de VIVID y MCP siguen en el motor.",
+        "fr": "Plugin de confiance pour AIVERSE Studio 4.1.0 et plus (avant 5.0), MIT. Depuis Studio 4.1, les fenêtres Character Creator et VIVID Appearance ne sont fournies que par ce plugin. Utilise les têtes VIVID des paquets vivid-heads et vivid-actors. Le runtime VIVID et MCP restent dans le moteur.",
+        "pt-BR": "Plugin confiável para AIVERSE Studio 4.1.0 ou mais recente (abaixo de 5.0), MIT. Desde o Studio 4.1, as janelas Character Creator e VIVID Appearance vêm apenas neste plugin. Usa cabeças VIVID dos pacotes vivid-heads e vivid-actors. O runtime do VIVID e o MCP continuam no motor.",
+        "ja": "AIVERSE Studio 4.1.0 以降（5.0 未満）向けの信頼済みプラグイン、MIT。Studio 4.1 以降、Character Creator と VIVID Appearance ウィンドウはこのプラグインにのみ含まれます。vivid-heads と vivid-actors パックの VIVID ヘッドを使えます。VIVID ランタイムと MCP はエンジンに残ります。",
+        "ko": "AIVERSE Studio 4.1.0 이상(5.0 미만)용 신뢰 플러그인, MIT. Studio 4.1부터 Character Creator 및 VIVID Appearance 창은 이 플러그인에만 포함됩니다. vivid-heads 및 vivid-actors 팩의 VIVID 헤드를 사용합니다. VIVID 런타임과 MCP는 엔진에 남습니다.",
+        "zh-CN": "适用于 AIVERSE Studio 4.1.0 及以上（低于 5.0）的受信任插件，MIT 许可。自 Studio 4.1 起，Character Creator 和 VIVID Appearance 窗口只随本插件提供。可使用 vivid-heads 和 vivid-actors 包中的 VIVID 头部。VIVID 运行时和 MCP 仍在引擎中。"
+      },
+      "requires": [],
+      "builds": [
+        {
+          "platform": "AIVERSE Studio 4.1+ · any OS",
+          "target": "aiverse-studio-plugin-1",
+          "version": "0.2.0",
+          "archive": "HumanCreator-0.2.0.zip",
+          "size": 64896,
+          "sha256": "dc8eef6bbc4c2b68f710afdb95af3075809f4f84504f3e92ea14b4cfe7e65afb",
+          "release": "https://github.com/chromealex/AIVERSE-SDK-HumanCreator/releases/tag/v0.2.0",
+          "url": "https://github.com/chromealex/AIVERSE-SDK-HumanCreator/releases/download/v0.2.0/HumanCreator-0.2.0.zip",
+          "signature": "NQaiNM2sjTh70A6OgYxkPMMp6FK9y07PJMdYskRAZOrQyIza6wmK2qArO+LqQcsr3fObrog9q5vz9tqvOGgFCg=="
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "id": "simulation-sdk",
+      "title": "Simulation SDK",
+      "repository": "https://github.com/chromealex/AIVERSE-Simulation-SDK",
+      "logo": "https://raw.githubusercontent.com/chromealex/AIVERSE-Simulation-SDK/cb46bfe7977cf7869fad8e05fc9d7467ac212aba/docs/brand/icon-on-light.svg",
+      "logo-dark": "https://raw.githubusercontent.com/chromealex/AIVERSE-Simulation-SDK/cb46bfe7977cf7869fad8e05fc9d7467ac212aba/docs/brand/icon-on-dark.svg",
+      "status": "released",
+      "summary": {
+        "en": "Queue and process scenarios on the AIVERSE engine solver: compare staffing plans, shifts and priorities from C++ or the command line.",
+        "ru": "Сценарии очередей и процессов на солвере движка AIVERSE: сравнение планов персонала, смен и приоритетов из C++ или командной строки.",
+        "de": "Warteschlangen- und Prozessszenarien auf dem Solver der AIVERSE-Engine: Personalpläne, Schichten und Prioritäten aus C++ oder der Kommandozeile vergleichen.",
+        "es": "Escenarios de colas y procesos sobre el solver del motor AIVERSE: compara planes de personal, turnos y prioridades desde C++ o la línea de comandos.",
+        "fr": "Scénarios de files d’attente et de processus sur le solveur du moteur AIVERSE : comparez effectifs, équipes et priorités en C++ ou en ligne de commande.",
+        "pt-BR": "Cenários de filas e processos sobre o solver do motor AIVERSE: compare planos de equipe, turnos e prioridades em C++ ou na linha de comando.",
+        "ja": "AIVERSE エンジンのソルバー上で動く待ち行列・プロセスのシナリオ。人員計画、シフト、優先度を C++ またはコマンドラインで比較できます。",
+        "ko": "AIVERSE 엔진 솔버 기반의 대기열·프로세스 시나리오. 인력 계획, 교대, 우선순위를 C++ 또는 명령줄에서 비교합니다.",
+        "zh-CN": "基于 AIVERSE 引擎求解器的排队与流程场景：用 C++ 或命令行比较人员配置、班次和优先级。"
+      },
+      "note": {
+        "en": "AIVERSE Studio plugin (Studio 4.0 or newer): a sandboxed Scenarios window runs and compares scenarios in WebAssembly, and MCP tools simulation_sdk_run / compare / examples. Needs no permissions. Also a header-only C++20 library and aiverse-sim CLI, MIT; shared core of the AIVERSE SDK family (Hospital SDK uses it).",
+        "ru": "Плагин AIVERSE Studio (Studio 4.0 и новее): окно Scenarios в песочнице запускает и сравнивает сценарии в WebAssembly, плюс MCP-инструменты simulation_sdk_run / compare / examples. Разрешения не нужны. Также header-only библиотека C++20 и CLI aiverse-sim, MIT; общее ядро семейства SDK AIVERSE (на нём работает Hospital SDK).",
+        "de": "AIVERSE-Studio-Plugin (Studio 4.0 oder neuer): ein Scenarios-Fenster in der Sandbox führt Szenarien in WebAssembly aus und vergleicht sie, dazu die MCP-Werkzeuge simulation_sdk_run / compare / examples. Keine Berechtigungen nötig. Außerdem Header-only-Bibliothek in C++20 und CLI aiverse-sim, MIT; gemeinsamer Kern der AIVERSE-SDK-Familie (genutzt von Hospital SDK).",
+        "es": "Plugin de AIVERSE Studio (Studio 4.0 o posterior): una ventana Scenarios aislada ejecuta y compara escenarios en WebAssembly, con las herramientas MCP simulation_sdk_run / compare / examples. No necesita permisos. También biblioteca C++20 solo de cabeceras y CLI aiverse-sim, MIT; núcleo común de la familia de SDK de AIVERSE (lo usa Hospital SDK).",
+        "fr": "Plugin AIVERSE Studio (Studio 4.0 ou plus récent) : une fenêtre Scenarios isolée exécute et compare des scénarios en WebAssembly, avec les outils MCP simulation_sdk_run / compare / examples. Aucune permission requise. Aussi une bibliothèque C++20 en en-têtes seuls et la CLI aiverse-sim, MIT ; socle commun de la famille de SDK AIVERSE (utilisé par Hospital SDK).",
+        "pt-BR": "Plugin do AIVERSE Studio (Studio 4.0 ou mais recente): uma janela Scenarios isolada executa e compara cenários em WebAssembly, com as ferramentas MCP simulation_sdk_run / compare / examples. Não precisa de permissões. Também biblioteca C++20 somente cabeçalhos e CLI aiverse-sim, MIT; núcleo comum da família de SDKs AIVERSE (usado pelo Hospital SDK).",
+        "ja": "AIVERSE Studio プラグイン（Studio 4.0 以降）。サンドボックス化された Scenarios ウィンドウが WebAssembly でシナリオを実行・比較し、MCP ツール simulation_sdk_run / compare / examples を提供します。権限は不要です。ヘッダーオンリーの C++20 ライブラリと CLI aiverse-sim（MIT）でもあり、AIVERSE SDK ファミリーの共通コアです（Hospital SDK が利用）。",
+        "ko": "AIVERSE Studio 플러그인(Studio 4.0 이상): 샌드박스 Scenarios 창이 WebAssembly로 시나리오를 실행·비교하고 MCP 도구 simulation_sdk_run / compare / examples를 제공합니다. 권한이 필요 없습니다. 헤더 전용 C++20 라이브러리와 aiverse-sim CLI(MIT)이기도 하며 AIVERSE SDK 제품군의 공통 코어입니다(Hospital SDK에서 사용).",
+        "zh-CN": "AIVERSE Studio 插件（Studio 4.0 或更新版本）：沙盒中的 Scenarios 窗口在 WebAssembly 中运行并比较场景，并提供 MCP 工具 simulation_sdk_run / compare / examples。无需任何权限。同时也是仅头文件的 C++20 库和 aiverse-sim 命令行工具（MIT），AIVERSE SDK 系列的共享核心（Hospital SDK 使用它）。"
+      },
+      "preview": "https://raw.githubusercontent.com/chromealex/AIVERSE-PACKAGES/main/plugins/simulation-sdk/preview.jpg",
+      "requires": [],
+      "builds": [
+        {
+          "platform": "Studio 4.0+ · sandboxed plugin",
+          "target": "aiverse-studio-plugin-1",
+          "version": "0.3.0",
+          "archive": "SimulationSDK-0.3.0-studio.zip",
+          "size": 81701,
+          "sha256": "50c9595af75a2330bbc8b09769f23f140cc1abbaa56fb0cbfd73046850ee1c07",
+          "release": "https://github.com/chromealex/AIVERSE-Simulation-SDK/releases/tag/v0.3.0",
+          "url": "https://github.com/chromealex/AIVERSE-Simulation-SDK/releases/download/v0.3.0/SimulationSDK-0.3.0-studio.zip",
+          "signature": "UIRP2y2HhI1GonDObDQAintjbgq9VSdjMyg/0H8WJYfPyiIPO1BZrhpYcM0sx5ajD/uJtEZN4womGOv/2dkxDg=="
+        },
+        {
+          "platform": "Source · C++20, any OS",
+          "target": "source",
+          "version": "0.3.0",
+          "archive": "AIVERSE-Simulation-SDK-0.3.0.zip",
+          "size": 102071,
+          "sha256": "9cb8932fcde9b8fb7d55c00677bdd0049dc7b95041198f4ecf7e81afbdc66007",
+          "release": "https://github.com/chromealex/AIVERSE-Simulation-SDK/releases/tag/v0.3.0",
+          "url": "https://github.com/chromealex/AIVERSE-Simulation-SDK/releases/download/v0.3.0/AIVERSE-Simulation-SDK-0.3.0.zip",
+          "signature": "gbOUDXzks9zCSQ47YSWAMn3HKT7VJGxEHqad602g4UYJk7+GazGmecuQKpRzhAm1IeH3JTeZjESFup4bMj4hAQ=="
         }
       ]
     },

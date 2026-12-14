@@ -10,9 +10,9 @@ struct SurfaceFrame {
     int body=-1; // -1: legacy plane
     int cell=-1; // canonical Surface cell, including face/body
     Vec3 origin{};
-    Vec3 east{Fixed::fromInt(1),Fixed{},Fixed{}};
-    Vec3 up{Fixed{},Fixed::fromInt(1),Fixed{}};
-    Vec3 south{Fixed{},Fixed{},Fixed::fromInt(1)};
+    Vec3 east{Real::fromInt(1),Real{},Real{}};
+    Vec3 up{Real{},Real::fromInt(1),Real{}};
+    Vec3 south{Real{},Real{},Real::fromInt(1)};
     Vec3 localVector(Vec3 v)const{return {v.dot(east),v.dot(up),v.dot(south)};}
     Vec3 simulationVector(Vec3 v)const{return east*v.x+up*v.y+south*v.z;}
 };
@@ -25,15 +25,15 @@ inline std::optional<SurfaceFrame> surfaceFrame(const game::Surface* surface,Vec
        !game::Surface::onSphere(p))return {};
     // Surface::bodyAt clamps out-of-range IDs; reject such inputs instead
     // of accidentally treating them as the last planet.
-    constexpr auto spacing=int64_t(game::Surface::kBodySpacing)*Fixed::kOne;
-    const auto bodyIndex=(p.x.raw-game::Surface::kSphereMinRaw)/spacing;
+    constexpr auto spacing=int64_t(game::Surface::kBodySpacing)*kQ16One;
+    const auto bodyIndex=(q16(p.x)-game::Surface::kSphereMinRaw)/spacing;
     if(bodyIndex<0||size_t(bodyIndex)>=surface->bodies.size())return {};
     frame.body=int(bodyIndex);
     if(!surface->bodies[size_t(frame.body)].hasSurface())return {};
-    constexpr auto maxLocal=Fixed::fromInt(2048);
+    constexpr auto maxLocal=Real::fromInt(2048);
     if(p.y< -maxLocal||p.y>maxLocal||p.z< -maxLocal||p.z>maxLocal)return {};
     const auto local=p-game::Surface::anchor(frame.body);
-    if(local.x< -maxLocal||local.x>maxLocal||local.lengthSq().raw<=0)return {};
+    if(local.x< -maxLocal||local.x>maxLocal||local.lengthSq() <= Real{})return {};
     frame.cell=surface->cellAt(p);
     if(frame.cell<0)return {};
     frame.up=surface->up(p);
@@ -45,7 +45,7 @@ inline std::optional<SurfaceFrame> surfaceFrame(const game::Surface* surface,Vec
 inline bool sameSurfaceBody(const SurfaceFrame& a,const SurfaceFrame& b){
     return a.body==b.body;
 }
-inline std::optional<Fixed> surfaceGroundDistance(const game::Surface* surface,
+inline std::optional<Real> surfaceGroundDistance(const game::Surface* surface,
         const SurfaceFrame& a,const SurfaceFrame& b){
     if(!sameSurfaceBody(a,b))return {};
     if(surface){

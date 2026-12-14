@@ -63,7 +63,7 @@ public:
     Vec3 legTarget(const Mesh& m) const { MeshLinkUse u; return linkAhead(m, u) ? u.from : target_; }
 
     // Corners after the position: at most maxCorners, corners within minDist of the position skipped (not the last).
-    void corners(const Mesh& m, Fixed margin, std::vector<CorridorCorner>& out, size_t maxCorners = 8, Fixed minDist = Fixed::fromRatio(1, 100)) const {
+    void corners(const Mesh& m, Real margin, std::vector<CorridorCorner>& out, size_t maxCorners = 8, Real minDist = Real::fromRatio(1, 100)) const {
         out.clear();
         if (rects_.empty()) return;
         MeshLinkUse u;
@@ -90,19 +90,19 @@ public:
         return true;
     }
     // Shortcut the corridor start when the straight walk to `next` (clamped to `range`) is clear.
-    bool optimizeVisibility(const Mesh& m, Vec3 next, Fixed range) {
+    bool optimizeVisibility(const Mesh& m, Vec3 next, Real range) {
         if (rects_.size() < 2) return false;
         Vec2 goal = next.xz();
         const Vec2 d = goal - pos_.xz();
-        const Fixed len = d.length();
-        if (len > range && len.raw > 0) goal = pos_.xz() + d * (range / len);
+        const Real len = d.length();
+        if (len > range && len > Real{}) goal = pos_.xz() + d * (range / len);
         std::vector<uint32_t> visited, rv;
         const auto h = m.raycast(rects_[0], pos_.xz(), goal, &visited, &rv);
         if (!h.reached || visited.size() < 2) return false;
         return mergeStartShortcut(visited, rv);
     }
     // The agent stands in the takeoff rectangle within `radius` of the next link's takeoff.
-    bool linkReady(const Mesh& m, Fixed radius, MeshLinkUse& out) const {
+    bool linkReady(const Mesh& m, Real radius, MeshLinkUse& out) const {
         if (legEnd() != 1 || !linkAhead(m, out)) return false;
         return (out.from - pos_).xz().length() <= radius;
     }
@@ -180,12 +180,12 @@ struct MeshLinkTravel {
     Vec3 at;
     bool done() const { return tick >= ticks; }
 };
-inline MeshLinkTravel beginMeshLink(const MeshLinkUse& u, Fixed speedPerTick) {
+inline MeshLinkTravel beginMeshLink(const MeshLinkUse& u, Real speedPerTick) {
     MeshLinkTravel t;
     t.use = u; t.at = u.from;
-    const Fixed len = (u.to - u.from).length();
-    if (speedPerTick.raw > 0 && len.raw > 0) {
-        const int64_t n = (len.raw + speedPerTick.raw - 1) / speedPerTick.raw;
+    const Real len = (u.to - u.from).length();
+    if (speedPerTick > Real{} && len > Real{}) {
+        const int64_t n = (q16(len) + q16(speedPerTick) - 1) / q16(speedPerTick);
         t.ticks = uint32_t(std::clamp<int64_t>(n, 1, 1 << 20));
     }
     return t;
@@ -193,7 +193,7 @@ inline MeshLinkTravel beginMeshLink(const MeshLinkUse& u, Fixed speedPerTick) {
 inline Vec3 stepMeshLink(MeshLinkTravel& t) {
     if (t.done()) return t.at;
     ++t.tick;
-    t.at = t.tick >= t.ticks ? t.use.to : t.use.from + (t.use.to - t.use.from) * Fixed::fromRatio(int64_t(t.tick), int64_t(t.ticks));
+    t.at = t.tick >= t.ticks ? t.use.to : t.use.from + (t.use.to - t.use.from) * Real::fromRatio(int64_t(t.tick), int64_t(t.ticks));
     return t.at;
 }
 
@@ -203,7 +203,7 @@ inline Vec3 stepMeshLink(MeshLinkTravel& t) {
 // `start` is the rectangle of pts[0]. Points stay 2D (xz); heights come from Mesh::surfaceY.
 inline std::vector<Vec2> smoothPath(const Mesh& m, uint32_t start, const std::vector<Vec2>& pts, uint32_t iterations) {
     std::vector<Vec2> cur = pts;
-    const Fixed four = Fixed::fromInt(4);
+    const Real four = Real::fromInt(4);
     for (uint32_t it = 0; it < iterations && cur.size() > 2; ++it) {
         std::vector<Vec2> out{cur[0]};
         uint32_t rect = start;

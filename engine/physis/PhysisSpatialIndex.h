@@ -48,27 +48,27 @@ class FieldBuckets {
     spatial::BudgetedPointBuckets<2> index_;
 public:
     explicit FieldBuckets(const FieldIndexSettings& settings)
-        : index_({std::int64_t(settings.tileSizeMeters)*Fixed::kOne,
+        : index_({std::int64_t(settings.tileSizeMeters)*kQ16One,
                   settings.maxTilesPerVolume,settings.maxTotalBucketReferences}) {}
     std::size_t size() const { return entries_.size(); }
     std::size_t bucketReferences() const { return index_.bucketReferences(); }
     std::size_t globalReferences() const { return index_.globalReferences(); }
 
-    void add(Entity entity,const T& data,Vec3 center,Fixed radius,bool global) {
-        if(!global && radius<=Fixed{})return;
+    void add(Entity entity,const T& data,Vec3 center,Real radius,bool global) {
+        if(!global && radius<=Real{})return;
         entries_.push_back({entity,data});
         if(global)index_.appendGlobal();
-        else index_.appendCentered({center.x.raw,center.z.raw},radius.raw);
+        else index_.appendCentered({q16(center.x),q16(center.z)},q16(radius));
     }
     template<class Visitor>
     void at(Vec3 position,Visitor&& callback) const {
-        index_.forEachCandidate({position.x.raw,position.z.raw},[&](std::size_t ordinal){
+        index_.forEachCandidate({q16(position.x),q16(position.z)},[&](std::size_t ordinal){
             const auto& value=entries_[ordinal];
             callback(value.entity,value.data);
         });
     }
     std::size_t candidates(Vec3 position) const {
-        return index_.candidateCount({position.x.raw,position.z.raw});
+        return index_.candidateCount({q16(position.x),q16(position.z)});
     }
 };
 
@@ -99,12 +99,12 @@ public:
         });
         snapshot_.eachExistingConst<GravityField>([&](Entity e, const GravityField& v) {
             if (!v.enabled) return;
-            const bool global = v.mode == GravityMode::Uniform && v.radiusMeters == Fixed{};
+            const bool global = v.mode == GravityMode::Uniform && v.radiusMeters == Real{};
             gravity_.add(e, v, v.center, v.radiusMeters, global);
         });
         snapshot_.eachExistingConst<StormEvent>([&](Entity e, const StormEvent& v) {
             if (!v.enabled || v.outerRadiusMeters <= v.eyeRadiusMeters ||
-                v.eyeRadiusMeters <= Fixed{} || v.heightMeters <= Fixed{}) return;
+                v.eyeRadiusMeters <= Real{} || v.heightMeters <= Real{}) return;
             storm_.add(e, v, v.center, v.outerRadiusMeters, false);
         });
     }
@@ -146,7 +146,7 @@ public:
         const Vec3 base = windAt(position);
         if (!snapshot_.resourceConst<State>()) return base;
         const Vec3 swirl = stormsAt(position).wind;
-        const Fixed cap = Fixed::fromInt(200);
+        const Real cap = Real::fromInt(200);
         return {fxClamp(base.x + swirl.x, -cap, cap),
                 fxClamp(base.y + swirl.y, -cap, cap),
                 fxClamp(base.z + swirl.z, -cap, cap)};

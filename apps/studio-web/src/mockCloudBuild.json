@@ -1,81 +1,253 @@
 {
- "cloud_build_check": {
-  "gh": {
-   "path": "/usr/local/bin/gh",
-   "version": "2.89.0"
+  "cloud_build_check": {
+    "gh": {
+      "path": "gh",
+      "version": "2.89.0"
+    },
+    "login": "chromealex",
+    "repository": {
+      "name": "chromealex/AIVERSE",
+      "private": false,
+      "defaultBranch": "main",
+      "url": "https://github.com/chromealex/AIVERSE",
+      "actionsMinutesNote": "public: standard GitHub-hosted runners are free"
+    },
+    "ready": true,
+    "problems": [],
+    "git": {
+      "git": true,
+      "root": ".",
+      "projectPath": ".",
+      "remote": "https://github.com/chromealex/AIVERSE.git",
+      "repository": "chromealex/AIVERSE",
+      "branch": "claude/project-thread-exj8fi",
+      "head": "11513459b2be39c4ca90a1d89d74442234e16174",
+      "upstream": null,
+      "unpushedCommits": null,
+      "behind": null,
+      "uncommittedFiles": 0,
+      "workflowLocal": false
+    },
+    "workflowOnDefaultBranch": true,
+    "signing": {
+      "android": {
+        "signed": false,
+        "missing": [
+          "ANDROID_KEYSTORE_BASE64",
+          "ANDROID_KEYSTORE_PASSWORD",
+          "ANDROID_KEY_ALIAS",
+          "ANDROID_KEY_PASSWORD"
+        ],
+        "withoutSecrets": "APK/AAB signed with the debug key: installs for testing, Google Play refuses it"
+      },
+      "ios": {
+        "signed": false,
+        "missing": [
+          "APPLE_TEAM_ID",
+          "ASC_KEY_ID",
+          "ASC_ISSUER_ID",
+          "ASC_KEY_P8_BASE64"
+        ],
+        "withoutSecrets": "iOS Simulator app and Xcode project only, no .ipa (needs an Apple Developer account, not a Mac)"
+      },
+      "macos": {
+        "signed": false,
+        "missing": [
+          "MACOS_CERT_P12_BASE64",
+          "MACOS_CERT_PASSWORD"
+        ],
+        "withoutSecrets": "ad-hoc signed .app: Gatekeeper asks players to confirm the first launch",
+        "notarized": false
+      },
+      "windows": {
+        "signed": false,
+        "missing": [
+          "WINDOWS_CERT_PFX_BASE64",
+          "WINDOWS_CERT_PASSWORD"
+        ],
+        "withoutSecrets": "unsigned .exe: SmartScreen warns players"
+      }
+    },
+    "warnings": []
   },
-  "login": "chromealex",
-  "repository": {
-   "name": "chromealex/AIVERSE",
-   "private": false,
-   "defaultBranch": "main",
-   "url": "https://github.com/chromealex/AIVERSE",
-   "actionsMinutesNote": "public: standard GitHub-hosted runners are free"
+  "cloud_build_runs": {
+    "repository": "chromealex/AIVERSE",
+    "runs": [
+      {
+        "runId": 49270284433,
+        "title": "Cloud build self-test",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "event": "workflow_dispatch",
+        "branch": "claude/project-thread-exj8fi",
+        "sha": "0b01ff9f284f",
+        "created": "2026-12-14T10:57:01Z",
+        "updated": "2026-12-14T12:13:03Z",
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433",
+        "platforms": null
+      },
+      {
+        "runId": 49289009925,
+        "title": "Cloud build self-test",
+        "status": "in_progress",
+        "conclusion": null,
+        "event": "workflow_dispatch",
+        "branch": "claude/project-thread-exj8fi",
+        "sha": "229c5c878515",
+        "created": "2026-12-14T12:43:53Z",
+        "updated": "2026-12-14T12:44:18Z",
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49289009925",
+        "platforms": null
+      },
+      {
+        "runId": 49274550517,
+        "title": "Cloud build self-test",
+        "status": "completed",
+        "conclusion": "success",
+        "event": "workflow_dispatch",
+        "branch": "claude/project-thread-exj8fi",
+        "sha": "dadbf2329504",
+        "created": "2026-12-14T11:21:08Z",
+        "updated": "2026-12-14T12:42:22Z",
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49274550517",
+        "platforms": null
+      },
+      {
+        "runId": 49270198816,
+        "title": "Cloud build self-test",
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "workflow_dispatch",
+        "branch": "claude/project-thread-exj8fi",
+        "sha": "0b01ff9f284f",
+        "created": "2026-12-14T10:56:30Z",
+        "updated": "2026-12-14T10:56:38Z",
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270198816",
+        "platforms": null
+      },
+      {
+        "runId": 49040612350,
+        "title": "Cloud builds from Studio (4.2.0)",
+        "status": "completed",
+        "conclusion": "failure",
+        "event": "pull_request",
+        "branch": "claude/project-thread-exj8fi",
+        "sha": "25c35ef13a3e",
+        "created": "2026-12-12T23:31:34Z",
+        "updated": "2026-12-13T04:42:37Z",
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49040612350",
+        "platforms": null
+      }
+    ]
   },
-  "ready": false,
-  "problems": [
-   ".github/workflows/aiverse-build.yml is not on the default branch main yet (setup, then push)"
-  ],
-  "git": {
-   "git": true,
-   "root": ".",
-   "projectPath": ".",
-   "remote": "https://github.com/chromealex/AIVERSE.git",
-   "repository": "chromealex/AIVERSE",
-   "branch": "claude/project-thread-exj8fi",
-   "head": "11513459b2be39c4ca90a1d89d74442234e16174",
-   "upstream": null,
-   "unpushedCommits": null,
-   "behind": null,
-   "uncommittedFiles": 4,
-   "workflowLocal": true
-  },
-  "workflowOnDefaultBranch": false,
-  "signing": {
-   "android": {
-    "signed": false,
-    "missing": [
-     "ANDROID_KEYSTORE_BASE64",
-     "ANDROID_KEYSTORE_PASSWORD",
-     "ANDROID_KEY_ALIAS",
-     "ANDROID_KEY_PASSWORD"
+  "cloud_build_status": {
+    "runId": 49270284433,
+    "title": "Cloud build self-test",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "event": "workflow_dispatch",
+    "branch": "claude/project-thread-exj8fi",
+    "sha": "0b01ff9f284f",
+    "created": "2026-12-14T10:57:01Z",
+    "updated": "2026-12-14T12:13:03Z",
+    "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433",
+    "platforms": {
+      "windows": {
+        "state": "failure",
+        "step": "Package",
+        "progress": 1.0,
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433/job/151586669388",
+        "seconds": 1040,
+        "jobId": 151586669388,
+        "warnings": [],
+        "errors": [
+          "Process completed with exit code 1."
+        ]
+      },
+      "linux": {
+        "state": "success",
+        "step": "",
+        "progress": 1.0,
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433/job/151586669307",
+        "seconds": 1188,
+        "jobId": 151586669307,
+        "warnings": [],
+        "errors": []
+      },
+      "android": {
+        "state": "success",
+        "step": "",
+        "progress": 1.0,
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433/job/151586669303",
+        "seconds": 1158,
+        "jobId": 151586669303,
+        "warnings": [
+          "No ANDROID_KEYSTORE_BASE64 secret: signed with the debug key (fine for testing, not for Google Play)."
+        ],
+        "errors": []
+      },
+      "macos": {
+        "state": "success",
+        "step": "",
+        "progress": 1.0,
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433/job/151586669317",
+        "seconds": 4540,
+        "jobId": 151586669317,
+        "warnings": [
+          "macOS app is ad-hoc signed (no Developer ID / notarization secrets): Gatekeeper will ask users to confirm."
+        ],
+        "errors": []
+      },
+      "ios": {
+        "state": "cancelled",
+        "step": "",
+        "progress": 1.0,
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433/job/151586669317",
+        "seconds": 4540,
+        "jobId": 151586669317,
+        "warnings": [],
+        "errors": [
+          "The operation was canceled.",
+          "The run was canceled by @chromealex."
+        ]
+      },
+      "web": {
+        "state": "success",
+        "step": "",
+        "progress": 1.0,
+        "url": "https://github.com/chromealex/AIVERSE/actions/runs/49270284433/job/151586669325",
+        "seconds": 1059,
+        "jobId": 151586669325,
+        "warnings": [],
+        "errors": []
+      }
+    },
+    "minutes": {
+      "linux": 57.0,
+      "windows": 17.3,
+      "macos": 75.7
+    },
+    "billedMinutesIfPrivate": 848.4,
+    "artifacts": [
+      {
+        "name": "aiverse-linux",
+        "bytes": 19309968,
+        "expired": false,
+        "id": 16744585823
+      },
+      {
+        "name": "aiverse-web",
+        "bytes": 8166786,
+        "expired": false,
+        "id": 16744150876
+      },
+      {
+        "name": "aiverse-android",
+        "bytes": 31057291,
+        "expired": false,
+        "id": 16742898943
+      }
     ],
-    "withoutSecrets": "APK/AAB signed with the debug key: installs for testing, Google Play refuses it"
-   },
-   "ios": {
-    "signed": false,
-    "missing": [
-     "APPLE_TEAM_ID",
-     "ASC_KEY_ID",
-     "ASC_ISSUER_ID",
-     "ASC_KEY_P8_BASE64"
-    ],
-    "withoutSecrets": "iOS Simulator app and Xcode project only, no .ipa (needs an Apple Developer account, not a Mac)"
-   },
-   "macos": {
-    "signed": false,
-    "missing": [
-     "MACOS_CERT_P12_BASE64",
-     "MACOS_CERT_PASSWORD"
-    ],
-    "withoutSecrets": "ad-hoc signed .app: Gatekeeper asks players to confirm the first launch",
-    "notarized": false
-   },
-   "windows": {
-    "signed": false,
-    "missing": [
-     "WINDOWS_CERT_PFX_BASE64",
-     "WINDOWS_CERT_PASSWORD"
-    ],
-    "withoutSecrets": "unsigned .exe: SmartScreen warns players"
-   }
-  },
-  "warnings": [
-   "4 uncommitted change(s) will not be in the cloud build"
-  ]
- },
- "cloud_build_runs": {
-  "repository": "chromealex/AIVERSE",
-  "runs": []
- }
+    "downloaded": false
+  }
 }

@@ -65,7 +65,7 @@ int main(){
         const auto first=snapshot.plants[0].local;
         physical.bodies.back().lastMotionTick=4;
         physical.bodies.back().motion.position=ground+Vec3{1_fx,0_fx,0_fx};
-        physical.bodies.back().motion.rotation=*fxQuaternionAxisAngle({0_fx,0_fx,1_fx},Fixed::fromRatio(1,4));
+        physical.bodies.back().motion.rotation=*fxQuaternionAxisAngle({0_fx,0_fx,1_fx},Real::fromRatio(1,4));
         world.setResource<wp::PlanetConsequenceResource>(physical);
         check(game::collectPlanetForestVisuals(world,surface,snapshot),"second checkpoint");
         const auto last=snapshot.plants[0].local;

@@ -61,9 +61,9 @@ void scene() {
     ChunkScene scene;
     scene.configure(Json::parse(R"({"cellSize":4096,"coordinates":"local","maxResidentBytes":96,"maxResidentChunks":2,"retryUpdates":1,"chunks":[{"cell":[100000,0,0],"file":"far.json","maxBoxes":1},{"cell":[-1,0,0],"file":"near.json","maxBoxes":1}]})"));
     auto read=[](const std::string&,std::string& bytes){bytes=R"({"boxes":[{"min":[0,0,0],"max":[1,1,1]}]})";return true;};
-    Vec3 observers[]={{Fixed::fromInt(409600000),{},{}},{Fixed::fromRaw(-1),{},{}}};
+    Vec3 observers[]={{Real::fromInt(409600000),{},{}},{fromQ16(-1),{},{}}};
     scene.update(observers,0,{},2,read);CHECK(scene.status().ready()&&scene.residentCount()==2);
-    CHECK(scene.chunks().at({100000,0,0})[0].min.x==Fixed::fromInt(409600000));
+    CHECK(scene.chunks().at({100000,0,0})[0].min.x==Real::fromInt(409600000));
     CHECK(scene.chunks().at({-1,0,0})[0].min.x== -4096_fx);
     CHECK(relativeTo(scene.chunks().at({100000,0,0})[0].max,{100000,0,0},4096).x==1_fx);
     bool rejected=false;try{scene.configure(Json::parse(R"({"cellSize":16.5})"));}catch(const JsonError&){rejected=true;}

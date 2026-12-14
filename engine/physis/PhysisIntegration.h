@@ -325,13 +325,13 @@ inline void install(Simulation& simulation, const InstallOptions& options = {}) 
     if (options.enableTornadoes)
         simulation.addSystem("physis.tornadoes", [](Simulation& sim) {
             TornadoHooks hooks;
-            hooks.secondsPerTick = Fixed::fromRatio(1, std::max<std::int64_t>(1, sim.tickRate()));
+            hooks.secondsPerTick = Real::fromRatio(1, std::max<std::int64_t>(1, sim.tickRate()));
             hooks.user = &sim;
-            hooks.damage = [](void* user, Entity target, Fixed amount, Entity source) {
+            hooks.damage = [](void* user, Entity target, Real amount, Entity source) {
                 auto& s = *static_cast<Simulation*>(user);
                 s.module().environmentDamage(s, target, amount, source);
             };
-            hooks.waterDepth = [](void* user, Fixed x, Fixed z) {
+            hooks.waterDepth = [](void* user, Real x, Real z) {
                 auto& s = *static_cast<Simulation*>(user);
                 return s.module().environmentWaterDepth(s, x, z);
             };

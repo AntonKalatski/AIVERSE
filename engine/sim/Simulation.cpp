@@ -21,7 +21,9 @@ void writeCommand(ByteWriter& w, const Command& c) {
     w.u32(uint32_t(c.units.size()));
     for (auto& e : c.units) w.u64(e.packed());
     w.u64(c.target.packed());
-    w.i64(c.point.x.raw); w.i64(c.point.y.raw); w.i64(c.point.z.raw);
+    // Value bits of the build's mode (Q16 raw in the deterministic mode, IEEE double in float): replays and the
+    // wire carry the exact point the simulation applied.
+    w.i64(int64_t(c.point.x.bits())); w.i64(int64_t(c.point.y.bits())); w.i64(int64_t(c.point.z.bits()));
     w.i64(c.param);
     if (!c.args.empty()) {
         w.u32(uint32_t(c.args.size()));
@@ -37,7 +39,7 @@ Command readCommand(ByteReader& r) {
     c.units.reserve(n);
     for (uint32_t i = 0; i < n && r.ok(); ++i) c.units.push_back(Entity::fromPacked(r.u64()));
     c.target = Entity::fromPacked(r.u64());
-    c.point.x = Fixed::fromRaw(r.i64()); c.point.y = Fixed::fromRaw(r.i64()); c.point.z = Fixed::fromRaw(r.i64());
+    c.point.x = realFromBits(uint64_t(r.i64())); c.point.y = realFromBits(uint64_t(r.i64())); c.point.z = realFromBits(uint64_t(r.i64()));
     c.param = r.i64();
     if (c.flags & kCmdHasArgs) {
         uint32_t na = r.u32();
@@ -50,7 +52,7 @@ Command readCommand(ByteReader& r) {
 
 Simulation::Simulation(SimConfig cfg, std::unique_ptr<GameModule> module)
     : cfg_(cfg), module_(std::move(module)), rng_(cfg.seed), tickRate_(cfg.tickRate ? cfg.tickRate : 20),
-      dt_(Fixed::fromRatio(1, tickRate_)) {}
+      dt_(Real::fromRatio(1, tickRate_)) {}
 
 void Simulation::setup(const Json& rules, const Json& map) {
     ++stateRestoreSerial_;diagnosticPauseRequested_=false;
@@ -339,6 +341,43 @@ void Simulation::present(std::vector<SimEvent> events) {
 
 void Simulation::step() { (void)stepWithInput({}); }
 
+void Simulation::runSystem(System& s) {
+    if (!accessAuditOn_ || !s.declared) { s.fn(*this); return; }
+    accessAuditScratch_.clear();
+    world_.setAccessAudit(&accessAuditScratch_);
+    try { s.fn(*this); } catch (...) { world_.setAccessAudit(nullptr); throw; }
+    world_.setAccessAudit(nullptr);
+    std::vector<AccessId> seen;
+    auto report = [&](AccessId id, bool resource) {
+        const AccessId key = resource ? (id | 0x80000000u) : id;
+        if (std::find(seen.begin(), seen.end(), key) != seen.end()) return;
+        seen.push_back(key);
+        if (accessViolations_.size() < 4096) accessViolations_.push_back({s.name, id, resource, tick_});
+    };
+    for (AccessId id : accessAuditScratch_.components)
+        if (!s.access.mayWrite(id)) report(id, false);
+    for (AccessId id : accessAuditScratch_.resources)
+        // resource<T>() cannot tell a read from a write: a declared read or write covers it.
+        if (!s.access.mayWriteResource(id) && !SystemAccess::contains(s.access.resourceReads, id)) report(id, true);
+}
+
+std::vector<std::vector<size_t>> Simulation::dependencyWaves() const {
+    std::vector<std::vector<size_t>> waves;
+    for (size_t i = 0; i < systems_.size(); ++i) {
+        const auto& s = systems_[i];
+        bool joins = s.declared && !waves.empty();
+        if (joins) {
+            for (size_t j : waves.back()) {
+                const auto& o = systems_[j];
+                if (!o.declared || accessConflicts(o.access, s.access)) { joins = false; break; }
+            }
+        }
+        if (joins) waves.back().push_back(i);
+        else waves.push_back({i});
+    }
+    return waves;
+}
+
 bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
     if(!readyToStep())return false;
     using Clock = std::chrono::steady_clock;
@@ -387,13 +426,13 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
         profNs_.resize(systems_.size(), 0);
         for (size_t i = 0; i < systems_.size(); ++i) {
             const int64_t t0 = profClock_();
-            systems_[i].fn(*this);
+            runSystem(systems_[i]);
             world_.flush();
             profNs_[i] += profClock_() - t0;
         }
     } else {
         for (auto& s : systems_) {
-            s.fn(*this);
+            runSystem(s);
             world_.flush();
         }
     }
@@ -462,8 +501,10 @@ constexpr uint32_t kSaveMagic = 0x56535452;   // "RTSV"
 // Version 7: skill objects (Area goal / arrived / deaths, Pulled pool); 4..6 remain readable.
 // Version 8: effect budgets, transfers (Transfer pool), status groups, loadout slots.
 // Version 9: the unit module's frozen match outcome (a load after the match end restored no result: bots stopped).
-constexpr uint32_t kSaveVersion = 15; // v11: seat controllers; v12: edited terrain; v13: projectile origin and optional terrain; v14: async unit path requests;
+constexpr uint32_t kSaveVersion = 17; // v11: seat controllers; v12: edited terrain; v13: projectile origin and optional terrain; v14: async unit path requests;
                                       // v15: numeric mode byte after the tick rate, written by float-mode builds only (deterministic builds keep <= 14).
+                                      // v16: fog memory (GameState::fogMemory, Order::remembered), written only while a match uses it.
+                                      // v17: pipelined avoidance plan (Mobile::plan), only with rules movement.avoidanceTiming "pipelined".
 void hashControllers(Hasher& h, const std::vector<PlayerInfo>& players) {
     for (const auto& p : players) if (p.controller != defaultController(p.slot)) {
         h.u32(0x53454154); h.u32(p.slot); h.u32(uint32_t(p.controller));

@@ -26,7 +26,7 @@ namespace gpu_query_detail = spatial::gpu_query_detail;
 // Results: (corner count, overflow flag, 0, 0) per query.
 struct alignas(16) GpuFunnelParams {std::array<uint32_t,4> info{};};   // queries, 0, 0, 0
 inline std::array<uint32_t,4> gpuFunnelVec(Vec2 v){
-    const uint64_t x=uint64_t(v.x.raw),y=uint64_t(v.y.raw);
+    const uint64_t x=uint64_t(q16(v.x)),y=uint64_t(q16(v.y));
     return {uint32_t(x),uint32_t(x>>32),uint32_t(y),uint32_t(y>>32)};
 }
 

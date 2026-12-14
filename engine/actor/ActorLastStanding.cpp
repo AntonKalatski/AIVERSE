@@ -32,11 +32,11 @@ void ActorHost::setupLastStanding(Simulation& sim,const Json& map) {
     if(!startLastStandingStandings(run.standings,0))throw JsonError("actor.royale: invalid standings");
     run.lastAttacker.assign(count,0);run.lastWeapon.assign(count,0);
 }
-Fixed ActorHost::groundBelow(Vec3 p) const {
+Real ActorHost::groundBelow(Vec3 p) const {
     // Short segments keep the hit fraction precise (Q16 fractions of a 100 km ray would be metres off).
     constexpr auto step=256_fx;auto top=p+Vec3{{},1_fx,{}};
     for(int i=0;i<1024&&top.y> -config_.worldLimit;++i,top.y-=step){auto hit=collision_.cast(top,{{},-step,{}});if(hit.hit)return top.y-step*hit.fraction;}
-    return Fixed{};
+    return Real{};
 }
 // Moves an actor that has not landed yet. Returns true while it is still in the air (skip the ground motor).
 bool ActorHost::skydive(Simulation& sim,CharacterRef a) {
@@ -45,7 +45,7 @@ bool ActorHost::skydive(Simulation& sim,CharacterRef a) {
     auto& d=run.divers[a.slot-1];if(d.phase==SkydivePhase::Landed)return false;
     const auto& r=*config_.lastStanding;SkydiveInput in;
     Input input=a.input;if(sim.tick()-a.lastInputTick>config_.inputTimeout){input.forward=input.right=0;input.buttons=0;}
-    Fixed f=Fixed::fromRatio(input.forward,1000),rt=Fixed::fromRatio(input.right,1000);
+    Real f=Real::fromRatio(input.forward,1000),rt=Real::fromRatio(input.right,1000);
     Vec2 forward{fxSinTurns(input.yaw),fxCosTurns(input.yaw)},right{forward.y,-forward.x};
     in.move=forward*f+right*rt;in.move={fxClamp(in.move.x,-1_fx,1_fx),fxClamp(in.move.y,-1_fx,1_fx)};
     in.jump=in.deploy=(input.buttons&Jump)!=0;in.dive=(input.buttons&Sprint)!=0;
@@ -57,10 +57,10 @@ bool ActorHost::skydive(Simulation& sim,CharacterRef a) {
         in={};in.jump=sim.tick()>=jumpAt;
         if(d.phase!=SkydivePhase::Aboard){auto to=spawns_[a.slot-1].xz()-d.position.xz();if(to.lengthSq()>1_fx){auto n=fxNormalize(Vec3{to.x,{},to.y});in.move={n.x,n.z};}}
     }
-    auto ground=d.phase==SkydivePhase::Aboard?Fixed{}:groundBelow(d.position);
+    auto ground=d.phase==SkydivePhase::Aboard?Real{}:groundBelow(d.position);
     auto events=stepSkydiver(r.drop,*r.flight,run.flight,d,in,ground,sim.tick());
     if(!events)return true;
-    a.pos=d.position;a.velocity=d.velocity*Fixed::fromInt(config_.tickRate);a.yaw=input.yaw;a.pitch=input.pitch;
+    a.pos=d.position;a.velocity=d.velocity*Real::fromInt(config_.tickRate);a.yaw=input.yaw;a.pitch=input.pitch;
     if(!reportRegionMoveIfCrossed(sim,a.entity))
         throw std::logic_error("regionOwnership: skydiver move dirty report failed");
     a.grounded=d.phase==SkydivePhase::Landed;
@@ -70,8 +70,8 @@ bool ActorHost::skydive(Simulation& sim,CharacterRef a) {
 void ActorHost::steerLastStandingBot(Simulation& sim,CharacterRef a) {
     auto& run=state(sim).lastStanding;if(!run.enabled||a.input.buttons||a.input.forward)return;
     auto target=safeZoneTarget(config_.lastStanding->zone,run.zone);
-    if(insideCircle(LastStandingCircle{target.center,target.radius*Fixed::fromRatio(9,10)},a.pos))return;
-    auto delta=target.center-a.pos.xz();auto yaw=fxAtan2Turns(delta.x,delta.y);if(yaw<Fixed{})yaw+=1_fx;
+    if(insideCircle(LastStandingCircle{target.center,target.radius*Real::fromRatio(9,10)},a.pos))return;
+    auto delta=target.center-a.pos.xz();auto yaw=fxAtan2Turns(delta.x,delta.y);if(yaw<Real{})yaw+=1_fx;
     a.input.yaw=yaw;a.input.forward=1000;a.input.buttons|=Sprint;
 }
 void ActorHost::tickLastStanding(Simulation& sim) {
@@ -95,7 +95,11 @@ void ActorHost::tickLastStanding(Simulation& sim) {
         sim.emit({7,0,{},{},int64_t(e.id)|int64_t(uint8_t(e.kind))<<16,at});
         if(e.kind==SupplyDropEventKind::Landed)for(auto item:config_.crate)if(sim.world().countExisting<Loot>()<kMaxLoot){
             Loot l{s.nextObject++,at,item.type,item.count};
-            if(item.type>=100){const auto& w=config_.weapons[size_t(item.type-100)];l.count=1;l.ammo=w.magazine;l.reserve=w.reserve;}
+            // Gear (200 + id) carries its durability like map and building loot; weapons are 100..199. Gear used to
+            // fall into the weapon branch and read config_.weapons out of bounds: crate contents (and every later
+            // checksum) depended on stray memory, so fps_survival differed between runs and platforms.
+            if(item.type>=200){l.count=1;l.ammo=int32_t(config_.gear.at(item.type-200).durability);}
+            else if(item.type>=100){const auto& w=config_.weapons[size_t(item.type-100)];l.count=1;l.ammo=w.magazine;l.reserve=w.reserve;}
             spawnLoot(sim,l);
         }
     }
@@ -110,7 +114,7 @@ void ActorHost::settleLastStanding(Simulation& sim) {
         if(a.health<=0&&c.life!=LastStandingLife::Out)outs.push_back({a.slot,attacker});
         else if(a.health>0&&a.downed&&c.life==LastStandingLife::Standing){if(auto e=reportDown(cfg,run.standings,a.slot,attacker,weapon,now))feed.insert(feed.end(),e->begin(),e->end());}
         else if(a.health>0&&!a.downed&&c.life==LastStandingLife::Knocked){
-            int64_t reviver=0;Fixed best;
+            int64_t reviver=0;Real best;
             forEachCharacter(sim,[&](CharacterRef m){if(m.team==a.team&&m.slot!=a.slot&&m.health>0&&!m.downed){auto d=(m.pos-a.pos).lengthSq();if(!reviver||d<best){reviver=m.slot;best=d;}}});
             if(reviver)if(auto e=reportRevive(run.standings,a.slot,reviver,now))feed.insert(feed.end(),e->begin(),e->end());
         }

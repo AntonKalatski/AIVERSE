@@ -14,13 +14,13 @@ enum class DoorAction:uint8_t {Toggle,Open,Close,Lock,Unlock};
 // positive rotates +Z toward +X). Sliding: slide = offset when fully open. oneWay: +1/-1 = the only side
 // (along the panel's thinner horizontal axis, relative to the panel centre) that may open it; 0 = both.
 // key: 0 = lock only by scripted commands. autoCloseTicks: 0 = stays open.
-struct DoorDef {int64_t id=0;uint32_t collider=0;DoorKind kind=DoorKind::Hinged;Vec3 panelMin{},panelMax{},pivot{},slide{};Fixed openAngle=Fixed::fromRatio(1,4);
+struct DoorDef {int64_t id=0;uint32_t collider=0;DoorKind kind=DoorKind::Hinged;Vec3 panelMin{},panelMax{},pivot{},slide{};Real openAngle=Real::fromRatio(1,4);
     uint32_t openTicks=30,closeTicks=30,autoCloseTicks=0;bool locked=false,autoReverse=true;int64_t key=0;int8_t oneWay=0;};
 using DoorDefs=std::map<int64_t,DoorDef>;
 inline bool valid(const DoorDef& d){
     auto panel=d.panelMax-d.panelMin;
     return d.id>0&&uint8_t(d.kind)<=1&&physBounded(d.panelMin)&&physBounded(d.panelMax)&&physBounded(d.pivot)&&physBounded(d.slide,kPhysMaxExtent)
-        &&panel.x>Fixed{}&&panel.y>Fixed{}&&panel.z>Fixed{}&&panel.x<=kPhysMaxExtent*2&&panel.y<=kPhysMaxExtent*2&&panel.z<=kPhysMaxExtent*2&&fxAbs(d.openAngle)<=Fixed::fromRatio(1,2)
+        &&panel.x>Real{}&&panel.y>Real{}&&panel.z>Real{}&&panel.x<=kPhysMaxExtent*2&&panel.y<=kPhysMaxExtent*2&&panel.z<=kPhysMaxExtent*2&&fxAbs(d.openAngle)<=Real::fromRatio(1,2)
         &&d.openTicks>=1&&d.openTicks<=kPhysMaxPhaseTicks&&d.closeTicks>=1&&d.closeTicks<=kPhysMaxPhaseTicks&&d.autoCloseTicks<=kPhysMaxTicks&&d.key>=0&&d.oneWay>=-1&&d.oneWay<=1;
 }
 inline bool valid(const DoorDefs& defs){if(defs.size()>kPhysMaxObjects)return false;for(const auto& [id,d]:defs)if(id!=d.id||!valid(d))return false;return true;}
@@ -35,7 +35,7 @@ struct DoorReport {std::vector<DoorStatus> doors;std::vector<InteractionEvent> e
 inline int64_t doorSpan(const DoorDef& d){return int64_t(d.openTicks)*d.closeTicks;}
 inline DoorInstance makeDoor(const DoorDef& d){DoorInstance x;x.locked=d.locked;return x;}
 inline bool addDoor(DoorState& s,const DoorDef& d){return valid(d)&&s.doors.size()<kPhysMaxObjects&&s.doors.emplace(d.id,makeDoor(d)).second;}
-inline Fixed doorFraction(const DoorDef& d,int64_t openness){return Fixed::fromRatio(std::clamp<int64_t>(openness,0,doorSpan(d)),doorSpan(d));}
+inline Real doorFraction(const DoorDef& d,int64_t openness){return Real::fromRatio(std::clamp<int64_t>(openness,0,doorSpan(d)),doorSpan(d));}
 // Panel bounds at a given openness: owner updates the door collider from this after each tick.
 inline world::Bounds doorBoundsAt(const DoorDef& d,int64_t openness){
     auto f=doorFraction(d,openness);
@@ -51,7 +51,7 @@ inline world::Bounds doorBounds(const DoorDef& d,const DoorInstance& x){return d
 // -1/0/+1: side of position along the closed panel's thinner horizontal axis.
 inline int doorSide(const DoorDef& d,Vec3 position){
     auto size=d.panelMax-d.panelMin;auto centre=(d.panelMin+d.panelMax)/2_fx;
-    auto v=size.x<=size.z?position.x-centre.x:position.z-centre.z;return v>Fixed{}?1:v<Fixed{}?-1:0;
+    auto v=size.x<=size.z?position.x-centre.x:position.z-centre.z;return v>Real{}?1:v<Real{}?-1:0;
 }
 inline bool valid(const DoorState& s,const DoorDefs& defs){
     if(s.doors.size()>kPhysMaxObjects)return false;

@@ -25,21 +25,21 @@ inline int formationColumns(int n) {
 }
 
 // Offset of member i of n (shape: line 0, box 1, wedge 2, loose 3 = box with doubled spacing).
-inline Vec3 formationOffset(int shape, int i, int n, Fixed spacing) {
+inline Vec3 formationOffset(int shape, int i, int n, Real spacing) {
     if (shape == kFormationWedge) {   // wedge: 1, 3, 5, ... per rank
         int row = 0;
         while ((row + 1) * (row + 1) <= i) ++row;   // ranks before `row` hold row^2 members
         const int inRow = i - row * row;
-        return {spacing * (inRow - row), Fixed{}, spacing * row};
+        return {spacing * (inRow - row), Real{}, spacing * row};
     }
     const int cols = shape == kFormationLine ? n : std::max(1, formationColumns(n));
     if (shape == kFormationLoose) spacing = spacing * 2;
     const int r = i / cols, c = i % cols;
     const int inRow = std::min(cols, n - r * cols);
-    return {spacing * (2 * c - (inRow - 1)) / 2, Fixed{}, spacing * r};
+    return {spacing * (2 * c - (inRow - 1)) / 2, Real{}, spacing * r};
 }
 
-inline std::vector<Vec3> formationOffsets(int shape, int n, Fixed spacing) {
+inline std::vector<Vec3> formationOffsets(int shape, int n, Real spacing) {
     std::vector<Vec3> out;
     for (int i = 0; i < n; ++i) out.push_back(formationOffset(shape, i, n, spacing));
     return out;
@@ -50,15 +50,15 @@ inline std::vector<Vec3> formationOffsets(int shape, int n, Fixed spacing) {
 struct FormationFrame { Vec3 dir, right; };
 inline FormationFrame formationMarchFrame(Vec3 groundDelta) {
     Vec3 dir = groundDelta;
-    const Fixed dl = dir.length();
-    dir = dl.raw > 0 ? dir / dl : Vec3{Fixed{}, Fixed{}, Fixed::fromInt(1)};
-    return {dir, Vec3{-dir.z, Fixed{}, dir.x}};
+    const Real dl = dir.length();
+    dir = dl > Real{} ? dir / dl : Vec3{Real{}, Real{}, Real::fromInt(1)};
+    return {dir, Vec3{-dir.z, Real{}, dir.x}};
 }
 // Slot of offset `off` around `target` in frame f (not flattened: the caller projects onto its ground).
 inline Vec3 formationSlot(Vec3 target, const FormationFrame& f, Vec3 off) { return target + f.right * off.x - f.dir * off.z; }
 
 // Formation slot `offset` (x right, y up, z forward in the leader frame) rotated by leader yaw (turns about +Y) and pitch.
-inline Vec3 formationSlot3D(Vec3 leader, Fixed yawTurns, Fixed pitchTurns, Vec3 offset) {
+inline Vec3 formationSlot3D(Vec3 leader, Real yawTurns, Real pitchTurns, Vec3 offset) {
     auto cy = fxCosTurns(yawTurns), sy = fxSinTurns(yawTurns), cp = fxCosTurns(pitchTurns), sp = fxSinTurns(pitchTurns);
     Vec3 p{offset.x, offset.y * cp + offset.z * sp, offset.z * cp - offset.y * sp};   // pitch about local x (nose up = positive)
     return leader + Vec3{p.x * cy + p.z * sy, p.y, p.z * cy - p.x * sy};

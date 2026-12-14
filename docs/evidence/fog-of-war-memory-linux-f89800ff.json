@@ -1,0 +1,11 @@
+{
+  "sha": "f89800ff82a6f2fe45a218a2456e96a577018f45",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_tests fog_memory && \"$BUILD_ROOT\"/aiverse_tests vision && \"$BUILD_ROOT\"/aiverse_tests save && python3 tools/numeric/check_numeric_mode.py ."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/fog-of-war-memory-linux-f89800ff.log.txt",
+  "sha256": "620092b3dbabbf17df3a3cd74205c9d1e6bd19cfeab91d69e91ae587a3bacdcd"
+}

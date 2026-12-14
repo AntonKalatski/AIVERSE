@@ -13,7 +13,7 @@ namespace {
 int32_t sat32(int64_t v) { return int32_t(std::clamp<int64_t>(v, INT32_MIN, INT32_MAX)); }
 int32_t q16(const Json& j, const std::string& where, bool clamp01 = true) {
     if (!j.isNumber()) fail(where, "number expected");
-    int64_t r = j.fx().raw;
+    int64_t r = q16(j.fx());
     if (clamp01 && (r < 0 || r > 65536)) fail(where, "must be between 0 and 1");
     return int32_t(r);
 }
@@ -40,8 +40,8 @@ uint32_t periodOf(const Json& j, uint32_t def, const std::string& where) {
 }
 } // namespace
 
-int32_t GridFieldDef::raw(Fixed v) const { return fixed ? sat32(v.raw) : sat32(v.floorInt()); }
-Fixed GridFieldDef::toFixed(int32_t v) const { return fixed ? Fixed::fromRaw(v) : Fixed::fromInt(v); }
+int32_t GridFieldDef::raw(Real v) const { return fixed ? sat32(q16(v)) : sat32(v.floorInt()); }
+Real GridFieldDef::toFixed(int32_t v) const { return fixed ? fromQ16(v) : Real::fromInt(v); }
 
 GridFieldDef parseGridField(const std::string& id, const Json& j, const Rules& r, const std::vector<GridFieldDef>& all, const GridFieldDef* base) {
     const std::string w = "field '" + id + "'";
@@ -120,9 +120,9 @@ GridFieldDef parseGridField(const std::string& id, const Json& j, const Rules& r
                 break;
             }
             case FieldKernelKind::Flow:
-                k.rate = q16(kj.has("rate") ? kj["rate"] : Json::number(Fixed::fromRatio(1, 2)), kw + " rate");
+                k.rate = q16(kj.has("rate") ? kj["rate"] : Json::number(Real::fromRatio(1, 2)), kw + " rate");
                 k.unitsPerHeight = kj.has("unitsPerHeight") ? kj["unitsPerHeight"].integer(100) : (d.fixed ? 65536 : 100);
-                if (d.fixed && kj.has("unitsPerHeight")) k.unitsPerHeight = kj["unitsPerHeight"].fx().raw;
+                if (d.fixed && kj.has("unitsPerHeight")) k.unitsPerHeight = q16(kj["unitsPerHeight"].fx());
                 k.minDepth = kj.has("minDepth") ? d.raw(kj["minDepth"].fx()) : 0;
                 if (d.perPlayer) fail(kw, "flow on a per-player field is not supported");
                 break;
@@ -165,7 +165,7 @@ GridFieldDef parseGridField(const std::string& id, const Json& j, const Rules& r
                 e.damageType = uint16_t(it - r.damageTypes.begin());
             }
             e.mul = ej.getFx("mul", e.mul);
-            if (e.kind == FieldEffectKind::Speed && e.mul.raw < 0) fail(ew, "mul must be >= 0");
+            if (e.kind == FieldEffectKind::Speed && e.mul < Real{}) fail(ew, "mul must be >= 0");
             e.height = ej.getFx("height", e.height);
             if (e.kind == FieldEffectKind::Status) {
                 e.status = int16_t(r.findStatus(ej.getStr("status")));
@@ -286,11 +286,11 @@ bool buildInitialField(const GridFieldDef& d, int mapW, int mapH, int layers, st
             for (int z = z0; z < z0 + int(r[size_t(3)].integer()); ++z)
                 for (int x = x0; x < x0 + int(r[size_t(2)].integer()); ++x) put(x, z);
         } else if (const Json& c = fl["circle"]; c.isArray() && c.size() == 3) {
-            const Fixed cx = c[size_t(0)].fx(), cz = c[size_t(1)].fx(), rad = c[size_t(2)].fx(), r2 = rad * rad;
+            const Real cx = c[size_t(0)].fx(), cz = c[size_t(1)].fx(), rad = c[size_t(2)].fx(), r2 = rad * rad;
             const int res = d.resolution;
             for (int z = std::max<int>(0, int((cz - rad).floorInt()) / res - 1); z <= int((cz + rad).floorInt()) / res + 1; ++z)
                 for (int x = std::max<int>(0, int((cx - rad).floorInt()) / res - 1); x <= int((cx + rad).floorInt()) / res + 1; ++x) {
-                    const Fixed dx = Fixed::fromInt(x * res) + Fixed::fromRatio(res, 2) - cx, dz = Fixed::fromInt(z * res) + Fixed::fromRatio(res, 2) - cz;
+                    const Real dx = Real::fromInt(x * res) + Real::fromRatio(res, 2) - cx, dz = Real::fromInt(z * res) + Real::fromRatio(res, 2) - cz;
                     if (dx * dx + dz * dz <= r2) put(x, z);
                 }
         } else return bad("fill entries need \"rect\": [x, y, w, h] (field cells) or \"circle\": [x, z, r] (world)");

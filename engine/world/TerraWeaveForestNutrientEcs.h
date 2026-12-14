@@ -109,18 +109,18 @@ inline ForestNutrientCycleOutcome advanceForestNutrientCycleEcs(
             if(px<=-edge || px>=edge || pz<=-edge || pz>=edge)
                 return false;
             const auto resolved=water.sample({
-                Fixed::fromRatio(px,100),
-                Fixed::fromRatio(ground.sampleHeightCm(px,pz),100),
-                Fixed::fromRatio(pz,100)});
+                Real::fromRatio(px,100),
+                Real::fromRatio(ground.sampleHeightCm(px,pz),100),
+                Real::fromRatio(pz,100)});
             if(!resolved.found || !resolved.submerged)return false;
             result.submergedPermille=1000;
             // NEREID Entity(index=0,gen=0) is a valid water body.
             result.waterBodyKey=resolved.body.valid()?
                 resolved.body.packed()+1ull:0ull;
-            const auto cmPerSec=[](Fixed speed)->int32_t{
-                const int64_t cap=100ll*Fixed::kOne;
+            const auto cmPerSec=[](Real speed)->int32_t{
+                const int64_t cap=100ll*kQ16One;
                 return int32_t(std::clamp<int64_t>(
-                    speed.raw,-cap,cap)*100/Fixed::kOne);
+                    q16(speed),-cap,cap)*100/kQ16One);
             };
             result.currentXcmPerSec=cmPerSec(resolved.flow.x);
             result.currentZcmPerSec=cmPerSec(resolved.flow.z);

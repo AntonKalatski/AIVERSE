@@ -179,14 +179,14 @@ void runTopology(const spatial::SphereCellTopology& topo, const std::string& nam
                 }
                 ++n.smooth; n.shortened += rt.vertices.size() < p.cells.size();
                 // pose sampling
-                const Fixed total = nav.routeTurns(rt);
-                const SpherePose p0 = nav.sampleRoute(rt, Fixed{}), p1 = nav.sampleRoute(rt, total + Fixed::fromRatio(1, 100));
-                check(spatial::sphereArcTurns(p0.dir, nav.cellDir(s)) <= Fixed::fromRatio(1, 1000), at + " pose start");
-                check(p1.end && spatial::sphereArcTurns(p1.dir, nav.cellDir(g)) <= Fixed::fromRatio(1, 1000), at + " pose end");
+                const Real total = nav.routeTurns(rt);
+                const SpherePose p0 = nav.sampleRoute(rt, Real{}), p1 = nav.sampleRoute(rt, total + Real::fromRatio(1, 100));
+                check(spatial::sphereArcTurns(p0.dir, nav.cellDir(s)) <= Real::fromRatio(1, 1000), at + " pose start");
+                check(p1.end && spatial::sphereArcTurns(p1.dir, nav.cellDir(g)) <= Real::fromRatio(1, 1000), at + " pose end");
                 const SpherePose pm = nav.sampleRoute(rt, total / 2);
-                const Fixed dh = pm.dir.dot(pm.heading);
-                check(pm.heading.lengthSq() > Fixed::fromRatio(1, 2) && dh.raw * dh.raw < 256 * 256,
-                      at + " pose heading tangent " + std::to_string(pm.heading.lengthSq().raw) + " " + std::to_string(dh.raw) + " seg " + std::to_string(pm.segment) + "/" + std::to_string(rt.vertices.size()));
+                const Real dh = pm.dir.dot(pm.heading);
+                check(pm.heading.lengthSq() > Real::fromRatio(1, 2) && q16(dh) * q16(dh) < 256 * 256,
+                      at + " pose heading tangent " + std::to_string(q16(pm.heading.lengthSq())) + " " + std::to_string(q16(dh)) + " seg " + std::to_string(pm.segment) + "/" + std::to_string(rt.vertices.size()));
             }
             ++n.pairs;
         }

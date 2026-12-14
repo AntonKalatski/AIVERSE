@@ -203,7 +203,7 @@ void ecology(){
 void animals(){
     EcologyAnimalDefs d;d.ticksPerHour=10;
     EcologyAnimalDef deer;deer.species=1;deer.fears={0,2};deer.sleepFrom=-1;deer.sleepTo=-1;d.species[1]=deer;
-    EcologyAnimalDef wolf;wolf.species=2;wolf.prey={1};wolf.runSpeed=Fixed::fromRatio(1,2);wolf.huntFrom=Awareness::Suspicious;wolf.fears={};d.species[2]=wolf;
+    EcologyAnimalDef wolf;wolf.species=2;wolf.prey={1};wolf.runSpeed=Real::fromRatio(1,2);wolf.huntFrom=Awareness::Suspicious;wolf.fears={};d.species[2]=wolf;
     CHECK(valid(d));EcologyAnimalState s;CHECK(ecologyAddAnimal(d,s,1,1,1,{0_fx,0_fx}));CHECK(ecologyAddAnimal(d,s,2,2,1,{5_fx,0_fx}));
     s.animals.at(2).hunger=100;
     auto perceive=[](int64_t observer,int64_t target,Vec2 at){PerceivedTarget p;p.observer=observer;p.target=target;p.level=Awareness::Alert;p.visibleNow=true;p.lastKnown={at.x,{},at.y};return p;};

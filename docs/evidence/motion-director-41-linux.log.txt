@@ -1,0 +1,19 @@
+1/6 Test  #87: animation_motion_director_core .......   Passed    0.00 sec
+2/6 Test  #88: animation_motion_director_stub .......   Passed    0.01 sec
+3/6 Test  #89: animation_motion_director_external ...   Passed    0.01 sec
+4/6 Test #457: animation_motion_director_ops ........   Passed    0.27 sec
+5/6 Test #795: motion_director_gpu_vulkan ...........   Passed    0.29 sec
+6/6 Test #806: motion_director_gpu_gles .............   Passed    0.11 sec
+100% tests passed, 0 tests failed out of 6
+  motion director 4 s at 30 fps: 121 frames x 53 nodes, translation 0.00e+00 m, rotation 3.16e-03 deg (frame 98, shinR), scale 0.00e+00
+  motion director 12 s at 120 fps: 1441 frames x 53 nodes, translation 0.00e+00 m, rotation 6.34e-03 deg (frame 1171, shinR), scale 0.00e+00
+MOTION DIRECTOR GPU twin PASS
+  motion director 4 s at 30 fps: 121 frames x 53 nodes, translation 0.00e+00 m, rotation 3.16e-03 deg (frame 98, shinR), scale 0.00e+00
+  motion director 12 s at 120 fps: 1441 frames x 53 nodes, translation 0.00e+00 m, rotation 6.34e-03 deg (frame 1171, shinR), scale 0.00e+00
+MOTION DIRECTOR GPU twin PASS
+PASS motion_director: motion_list, motion_create, motion_get, motion_set, motion_validate, motion_providers, motion_sample, motion_generate, motion_retarget
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+13
+compute_twin_catalog: OK, 174 algorithms (55 bit-exact, 54 tolerance/conservative, 65 exempt), 39 support headers
+layers: OK
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)

@@ -7,7 +7,10 @@ For every renderbench recipe with ``walk.poses`` (or the --scene files given) th
 baseline of the same machine:
 
   image: PSNR and the share of pixels whose worst channel differs by more than 8;
-  time:  walk.framePacing p50 / p95 (wall-clock frame intervals while holding the pose).
+  time:  GPU frame span p50 / p95 (renderbench gpuPasses, AIVERSE_GPU_PASSES=1, Metal) where the device
+         has a GPU timeline, otherwise walk.framePacing p50 / p95. Wall-clock pacing is locked to the
+         display refresh (8.33 ms at 120 Hz, 10.00 ms at 100 Hz), so it only serves devices without GPU
+         timing; a baseline recorded with the other source is not compared (re-record it).
 
   python3 tools/perf/pose_regress.py --renderbench build/perf/aiverse_renderbench --out perf/current \
       --baseline perf/baseline [--update-baseline] [--scene examples/web-walk-project/scene/scene.json]
@@ -102,10 +105,32 @@ def compare_images(a: Path, b: Path) -> dict:
 
 
 def pacing(report: dict) -> dict | None:
+    gp = report.get("gpuPasses") or {}
+    span = gp.get("frameSpan") if gp.get("enabled") else None
+    if span and span.get("p50Ms") is not None:
+        out = {k: span.get(k) for k in ("frames", "p50Ms", "p95Ms", "maxMs")}
+        out["source"] = "gpu"
+        return out
     fp = (report.get("walk") or {}).get("framePacing")
     if not fp:
         return None
-    return {k: fp.get(k) for k in ("frames", "p50Ms", "p95Ms", "maxMs")}
+    out = {k: fp.get(k) for k in ("frames", "p50Ms", "p95Ms", "maxMs")}
+    out["source"] = "pacing"
+    return out
+
+
+def prepare_recipe(recipe: Path) -> None:
+    """Generate a recipe's model when it is not checked in: examples keep generated geometry out of git
+    (web-walk-project writes room.gltf with scene/make_room.py). Runs the folder's make_*.py scripts."""
+    try:
+        model = json.loads(recipe.read_text(encoding="utf-8")).get("model")
+    except (OSError, ValueError):
+        return
+    if not isinstance(model, str) or (recipe.parent / model).is_file():
+        return
+    for script in sorted(recipe.parent.glob("make_*.py")):
+        print(f"[perf] {recipe.parent.name}: {model} missing, running {script.name}", file=sys.stderr)
+        subprocess.run([sys.executable, "-I", str(script)], cwd=recipe.parent, check=True)
 
 
 def run_pose(args, recipe: Path, pose: str, out_dir: Path) -> dict:
@@ -120,7 +145,8 @@ def run_pose(args, recipe: Path, pose: str, out_dir: Path) -> dict:
     started = time.monotonic()
     entry: dict = {"errors": []}
     try:
-        proc = subprocess.run(cmd, cwd=recipe.parent, capture_output=True, text=True, timeout=args.timeout)
+        env = dict(os.environ, AIVERSE_GPU_PASSES="1")   # per-encoder GPU timeline where the device has one
+        proc = subprocess.run(cmd, cwd=recipe.parent, capture_output=True, text=True, timeout=args.timeout, env=env)
         (out_dir / f"{pose}.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
         if proc.returncode != 0:
             entry["errors"].append(f"renderbench exit {proc.returncode}")
@@ -158,7 +184,10 @@ def judge(args, entry: dict, cur: Path, base: Path) -> list[str]:
             problems.append(f"image changed: PSNR {img['psnr']:.1f} dB, {img['changedPixels'] * 100:.2f}% pixels")
     if bjson.is_file() and entry.get("framePacing"):
         old = pacing(json.loads(bjson.read_text(encoding="utf-8")))
-        if old:
+        if old and old.get("source") != entry["framePacing"].get("source"):
+            entry["timing"] = {"note": f"baseline timing source {old.get('source')}, current "
+                                       f"{entry['framePacing'].get('source')}: not compared, re-record the baseline"}
+        elif old:
             timing = {}
             for k, rel in (("p50Ms", args.max_p50), ("p95Ms", args.max_p95)):
                 o, n = old.get(k), entry["framePacing"].get(k)
@@ -185,8 +214,10 @@ def fmt_time(e: dict) -> str:
     fp = e.get("framePacing")
     if not fp:
         return "n/a"
-    s = f"p50 {fp['p50Ms']:.2f} / p95 {fp['p95Ms']:.2f} ms"
+    s = f"{'GPU' if fp.get('source') == 'gpu' else 'pacing'} p50 {fp['p50Ms']:.2f} / p95 {fp['p95Ms']:.2f} ms"
     t = e.get("timing")
+    if t and "note" in t:
+        s += " (baseline from the other timing source, not compared)"
     if t and "p95Ms" in t:
         s += f" (p95 {t['p95Ms']['delta']:+.2f})"
     return s
@@ -208,6 +239,7 @@ def main() -> int:
     ap.add_argument("--max-p50", type=float, default=0.10, help="allowed relative p50 growth")
     ap.add_argument("--max-p95", type=float, default=0.20, help="allowed relative p95 growth")
     ap.add_argument("--min-ms", type=float, default=1.0, help="ignore growth smaller than this (ms)")
+    ap.add_argument("--retries", type=int, default=2, help="re-measure a pose whose only regression is timing")
     args = ap.parse_args()
     # Poses run with the recipe folder as working directory: a relative binary path would break there.
     args.renderbench = str(Path(args.renderbench).resolve())
@@ -227,13 +259,31 @@ def main() -> int:
         key = recipe_key(recipe)
         out_dir = args.out / key
         out_dir.mkdir(parents=True, exist_ok=True)
+        prepare_recipe(recipe)
         poses = {}
         for pose in recipe_poses(recipe):
             entry = run_pose(args, recipe, pose, out_dir)
             if entry["errors"]:
                 failed = True
             elif args.baseline:
-                for msg in judge(args, entry, out_dir / pose, args.baseline / key / pose):
+                problems = judge(args, entry, out_dir / pose, args.baseline / key / pose)
+                # Frame times on a shared machine are noisy (the first pose of a run also pays cold caches): a
+                # timing-only regression is re-measured and only a slowdown that every attempt shows counts.
+                # Image differences are deterministic and are never retried.
+                attempt = 0
+                while problems and attempt < args.retries and all(m.startswith(("p50Ms", "p95Ms")) for m in problems):
+                    attempt += 1
+                    print(f"[perf] {key}/{pose}: {'; '.join(problems)}; re-measuring ({attempt}/{args.retries})",
+                          file=sys.stderr)
+                    again = run_pose(args, recipe, pose, out_dir)
+                    if again["errors"]:
+                        entry, failed = again, True
+                        problems = []
+                        break
+                    entry = again
+                    entry["attempts"] = attempt + 1
+                    problems = judge(args, entry, out_dir / pose, args.baseline / key / pose)
+                for msg in problems:
                     regressions.append(f"{key}/{pose}: {msg}")
                     entry.setdefault("regressions", []).append(msg)
             poses[pose] = entry
@@ -248,7 +298,7 @@ def main() -> int:
 
     lines = ["## Pose performance regression", "",
              f"Baseline: {summary['baseline']}" + ("" if has_baseline else " (dispatch with update_baseline to record one)"), "",
-             "| Recipe / pose | Frame pacing | Image vs baseline | Result |", "|---|---|---|---|"]
+             "| Recipe / pose | Frame time | Image vs baseline | Result |", "|---|---|---|---|"]
     for key, r in summary["recipes"].items():
         for pose, e in r["poses"].items():
             res = "failed" if e["errors"] else ("regression" if e.get("regressions") else "ok")

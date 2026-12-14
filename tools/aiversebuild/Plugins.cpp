@@ -151,6 +151,9 @@ PluginSet loadPlugins(const fs::path& engine, const fs::path& project, const std
     if (const json::Value& v = game["voice"]; v.type == json::Value::Type::Bool) set.voice = v.b;
     else if (v.isObject()) { set.voice = v["enabled"].boolean(true); set.microphoneReason = v["microphoneReason"].str(); }
     if (set.voice && set.microphoneReason.empty()) set.microphoneReason = kDefaultMicrophoneReason;
+    if (const json::Value& v = game["camera"]; v.type == json::Value::Type::Bool) set.camera = v.b;
+    else if (v.isObject()) { set.camera = v["enabled"].boolean(true); set.cameraReason = v["cameraReason"].str(); }
+    if (set.camera && set.cameraReason.empty()) set.cameraReason = kDefaultCameraReason;
     std::vector<std::string> names;
     if (!override.empty()) {
         std::stringstream ss(override);
@@ -270,6 +273,8 @@ fs::path writePluginsCMake(const PluginSet& set, const fs::path& dir) {
     // Voice chat: the engine's microphone prompt comes first, so a plugin cannot replace its text.
     if (set.voice && (set.platform == "ios" || set.platform == "macos"))
         plist.insert(plist.begin(), "<key>NSMicrophoneUsageDescription</key><string>" + xmlEscape(set.microphoneReason) + "</string>");
+    if (set.camera && (set.platform == "ios" || set.platform == "macos"))   // CameraCapture (engine/platform/CameraPermission.h)
+        plist.insert(plist.begin(), "<key>NSCameraUsageDescription</key><string>" + xmlEscape(set.cameraReason) + "</string>");
     // Top-level Info.plist keys must be unique: the first plugin wins, the others are reported.
     std::string plistXml;
     std::set<std::string> keys;
@@ -325,6 +330,10 @@ std::map<std::string, std::string> androidPlaceholders(const PluginSet& set) {
     if (set.voice) {   // voice chat: RECORD_AUDIO is a runtime permission (engine/platform/Microphone.h asks for it)
         root += "    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n";
         root += "    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n";
+    }
+    if (set.camera) {   // REEL CameraCapture: CAMERA is a runtime permission (engine/platform/CameraPermission.h asks)
+        root += "    <uses-permission android:name=\"android.permission.CAMERA\" />\n";
+        root += "    <uses-feature android:name=\"android.hardware.camera.any\" android:required=\"false\" />\n";
     }
     for (const Loaded& l : loaded(set)) {
         const json::Value a = section(l, "android");

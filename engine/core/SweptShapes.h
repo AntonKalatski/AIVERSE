@@ -17,42 +17,42 @@ namespace aiverse::lib {
 
 struct SweepWindow {
     bool hit = false;
-    Fixed enter{}, exit{};   // time interval (same unit as the velocity's time) inside [0, horizon]
+    Real enter{}, exit{};   // time interval (same unit as the velocity's time) inside [0, horizon]
 };
 
 // `at`: circle centre relative to the box centre; `velocity`: circle velocity relative to the box;
 // `forward`: the box's unit forward axis (xz in Vec2::x / Vec2::y).
-inline SweepWindow sweptBoxCircle(Vec2 at, Vec2 velocity, Vec2 forward, Fixed halfLength, Fixed halfWidth,
-                                  Fixed radius, Fixed horizon) {
-    Fixed lo{}, hi = horizon;
+inline SweepWindow sweptBoxCircle(Vec2 at, Vec2 velocity, Vec2 forward, Real halfLength, Real halfWidth,
+                                  Real radius, Real horizon) {
+    Real lo{}, hi = horizon;
     const Vec2 side{-forward.y, forward.x};
-    auto slab = [&](Fixed p, Fixed v, Fixed extent) {
-        if (!v.raw) return fxAbs(p) < extent;
+    auto slab = [&](Real p, Real v, Real extent) {
+        if (!q16(v)) return fxAbs(p) < extent;
         auto a = (-extent - p) / v, b = (extent - p) / v;
         if (a > b) std::swap(a, b);
         lo = fxMax(lo, a); hi = fxMin(hi, b);
         return lo < hi;
     };
     const bool hit = slab(at.dot(forward), velocity.dot(forward), halfLength + radius) &&
-                     slab(at.dot(side), velocity.dot(side), halfWidth + radius) && hi > Fixed{} && lo < horizon;
+                     slab(at.dot(side), velocity.dot(side), halfWidth + radius) && hi > Real{} && lo < horizon;
     return hit ? SweepWindow{true, lo, hi} : SweepWindow{};
 }
 
 struct AxisBox {
-    Fixed minX, maxX, minZ, maxZ;
+    Real minX, maxX, minZ, maxZ;
     bool operator==(const AxisBox&) const = default;
 };
-inline AxisBox inflate(AxisBox b, Fixed by) { return {b.minX - by, b.maxX + by, b.minZ - by, b.maxZ + by}; }
+inline AxisBox inflate(AxisBox b, Real by) { return {b.minX - by, b.maxX + by, b.minZ - by, b.maxZ + by}; }
 // Box from a centre and full sizes in 1/1000 units (data files often store millimetres or milli-cells).
 inline AxisBox axisBoxMilli(std::int64_t x, std::int64_t z, std::int64_t w, std::int64_t d) {
-    auto r = [](std::int64_t n) { return Fixed::fromRaw(n * Fixed::kOne / 2000); };
+    auto r = [](std::int64_t n) { return fromQ16(n * kQ16One / 2000); };
     return {r(2 * x - w), r(2 * x + w), r(2 * z - d), r(2 * z + d)};
 }
-inline bool contains(const AxisBox& b, Fixed x, Fixed z) { return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ; }
+inline bool contains(const AxisBox& b, Real x, Real z) { return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ; }
 
 // Move (x, z) -> (tx, tz), offset (ox, oz) applied to every box: the target is pulled back to the face of any
 // box the move would enter. Boxes should already be grown by the walker radius (inflate).
-inline void slideMove(Fixed x, Fixed z, Fixed& tx, Fixed& tz, std::span<const AxisBox> boxes, Fixed ox = {}, Fixed oz = {}) {
+inline void slideMove(Real x, Real z, Real& tx, Real& tz, std::span<const AxisBox> boxes, Real ox = {}, Real oz = {}) {
     for (const auto& b : boxes)
         if (z > oz + b.minZ && z < oz + b.maxZ) {
             if (x <= ox + b.minX && tx > ox + b.minX) tx = fxMin(tx, ox + b.minX);
@@ -72,7 +72,7 @@ struct PolylineBounds {
 // Bounds of the points (x, z) grown by `margin`. Empty input gives an invalid bounds that touches everything
 // (a broad phase must never reject what it cannot judge).
 template <class Point>
-PolylineBounds polylineBounds(std::span<const Point> pts, Fixed margin) {
+PolylineBounds polylineBounds(std::span<const Point> pts, Real margin) {
     if (pts.empty()) return {};
     auto zOf = [](const Point& p) { if constexpr (requires { p.z; }) return p.z; else return p.y; };
     AxisBox b{pts[0].x, pts[0].x, zOf(pts[0]), zOf(pts[0])};
@@ -82,7 +82,7 @@ PolylineBounds polylineBounds(std::span<const Point> pts, Fixed margin) {
     }
     return {true, inflate(b, margin)};
 }
-inline bool mayTouch(const PolylineBounds& b, Fixed x, Fixed z, Fixed radius = {}) {
+inline bool mayTouch(const PolylineBounds& b, Real x, Real z, Real radius = {}) {
     return !b.valid || contains(inflate(b.box, radius), x, z);
 }
 

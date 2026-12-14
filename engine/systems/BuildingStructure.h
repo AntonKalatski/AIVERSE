@@ -384,8 +384,8 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
     Random details(seed,0x57c7d37a);
     auto detailU=[&]{return custom?float(details.unit().toDouble()):u();};
     auto plateMat=[&]{return sm.team>=0&&detailU()<k.teamChance?sm.team:(sm.plate>=0?sm.plate:sm.hull);};
-    auto addBox=[&](float x0,float y0,float z0,float x1,float y1,float z1){out.boxes.push_back({{Fixed::fromRatio(int64_t(std::lround(x0*1000)),1000),Fixed::fromRatio(int64_t(std::lround(y0*1000)),1000),Fixed::fromRatio(int64_t(std::lround(z0*1000)),1000)},
-        {Fixed::fromRatio(int64_t(std::lround(x1*1000)),1000),Fixed::fromRatio(int64_t(std::lround(y1*1000)),1000),Fixed::fromRatio(int64_t(std::lround(z1*1000)),1000)}});};
+    auto addBox=[&](float x0,float y0,float z0,float x1,float y1,float z1){out.boxes.push_back({{Real::fromRatio(int64_t(std::lround(x0*1000)),1000),Real::fromRatio(int64_t(std::lround(y0*1000)),1000),Real::fromRatio(int64_t(std::lround(z0*1000)),1000)},
+        {Real::fromRatio(int64_t(std::lround(x1*1000)),1000),Real::fromRatio(int64_t(std::lround(y1*1000)),1000),Real::fromRatio(int64_t(std::lround(z1*1000)),1000)}});};
     // An armoured block: cut-corner plan, walls leaning in by `lean` metres over their height, armour belts
     // (slightly proud, with seams) and a shallow raised roof. Returns the roof rectangle and height.
     struct Top{float x0,z0,x1,z1,y;};
@@ -1626,7 +1626,7 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
         if(dw<1.2f||dh<1.5f)break;
         float cx=cut+(W-2*cut)*(float(i)+0.5f)/float(k.doors),x0=cx-dw/2,x1=cx+dw/2,y0=padH,y1=padH+dh;
         if(isLod3){
-            out.gates.push_back({Fixed::fromRatio(int64_t(std::lround(cx*1000)),1000),Fixed{},Fixed::fromRatio(int64_t(std::lround(-2.5f*1000)),1000)});
+            out.gates.push_back({Real::fromRatio(int64_t(std::lround(cx*1000)),1000),Real{},Real::fromRatio(int64_t(std::lround(-2.5f*1000)),1000)});
             continue;
         }
         if(effPortal==PortalKind::Shutter){
@@ -1643,7 +1643,7 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
             }
             // Ramp down from the pad to the ground.
             m.prism(sm.hull,{P3{x0,0,front},P3{x0,padH,front},P3{x0,0,front-2.2f}},{P3{x1,0,front},P3{x1,padH,front},P3{x1,0,front-2.2f}});
-            out.gates.push_back({Fixed::fromRatio(int64_t(std::lround(cx*1000)),1000),Fixed{},Fixed::fromRatio(int64_t(std::lround((front-3.0f)*1000)),1000)});
+            out.gates.push_back({Real::fromRatio(int64_t(std::lround(cx*1000)),1000),Real{},Real::fromRatio(int64_t(std::lround((front-3.0f)*1000)),1000)});
         }else if(effPortal==PortalKind::TimberArch){
             const int frameMat=st.portal.frame>=0?st.portal.frame:(st.facade.groundMaterial>=0?st.facade.groundMaterial:(st.door.frame>=0?st.door.frame:sm.hull));
             const int leafMat=st.portal.leaf>=0?st.portal.leaf:(sm.plate>=0?sm.plate:sm.dark);
@@ -1717,7 +1717,7 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
                 m.box(trimMat,px0+0.10f,peY-0.12f,postZ,px1-0.10f,peY+0.04f,postZ+postW);
                 frontExtent=std::max(frontExtent,st.portal.porchDepth);
             }
-            out.gates.push_back({Fixed::fromRatio(int64_t(std::lround(cx*1000)),1000),Fixed{},Fixed::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
+            out.gates.push_back({Real::fromRatio(int64_t(std::lround(cx*1000)),1000),Real{},Real::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
         }else if(effPortal==PortalKind::Storefront){ // PortalKind::Storefront (modern glazed entrance + cantilevered awning + steps)
             const int frameMat=st.portal.frame>=0?st.portal.frame:(st.door.frame>=0?st.door.frame:sm.dark);
             const int glassMat=st.window.glass>=0?st.window.glass:(sm.window>=0?sm.window:sm.dark);
@@ -1771,7 +1771,7 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
                 addBeam3D(m,barMat,{x1+0.25f,cy1-0.02f,pFrontZ+0.15f},{x1+0.25f,cy1+0.68f,groundInset},{0,0,-1},0.05f,0.05f,0.01f);
                 frontExtent=std::max(frontExtent,st.portal.porchDepth);
             }
-            out.gates.push_back({Fixed::fromRatio(int64_t(std::lround(cx*1000)),1000),Fixed{},Fixed::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
+            out.gates.push_back({Real::fromRatio(int64_t(std::lround(cx*1000)),1000),Real{},Real::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
         }else if(effPortal==PortalKind::Industrial){
             // Heavy industrial loading-bay rolling shutter with steel I-beam frame, bumper bollards & hood.
             const int frameMat=st.portal.frame>=0?st.portal.frame:(st.engineering.frameMaterial>=0?st.engineering.frameMaterial:sm.dark);
@@ -1809,7 +1809,7 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
                     {{x1+fr+0.35f,y1+fr*1.5f,0.04f},{x1+fr+0.35f,y1+fr*2.2f,0.04f},{x1+fr+0.35f,y1+fr*1.55f,pZ},{x1+fr+0.35f,y1+fr*1.35f,pZ}});
                 frontExtent=std::max(frontExtent,st.portal.porchDepth);
             }
-            out.gates.push_back({Fixed::fromRatio(int64_t(std::lround(cx*1000)),1000),Fixed{},Fixed::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
+            out.gates.push_back({Real::fromRatio(int64_t(std::lround(cx*1000)),1000),Real{},Real::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
         }else{ // PortalKind::Scrap (wasteland salvage timber/corrugated shack entrance + propped lean-to awning)
             const int frameMat=st.portal.frame>=0?st.portal.frame:(st.engineering.frameMaterial>=0?st.engineering.frameMaterial:sm.dark);
             const int leafMat=st.portal.leaf>=0?st.portal.leaf:(sm.plate>=0?sm.plate:sm.hull);
@@ -1878,7 +1878,7 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
                 m.cylinder(accMat,{px1-0.12f,postBot,postZ},1,0.065f,y1+0.14f-postBot,8);
                 frontExtent=std::max(frontExtent,pDepth);
             }
-            out.gates.push_back({Fixed::fromRatio(int64_t(std::lround(cx*1000)),1000),Fixed{},Fixed::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
+            out.gates.push_back({Real::fromRatio(int64_t(std::lround(cx*1000)),1000),Real{},Real::fromRatio(int64_t(std::lround((-frontExtent-1.2f)*1000)),1000)});
         }
     }
     // 4b. Readable Cyrillic/Latin facade signage & cantilevered steel-truss rooftop billboards!
@@ -2181,7 +2181,7 @@ inline StyledStructure dressStructureGeometry(const BuildingStyle& st,const std:
         for(int q=0;q<3;++q){if(first||s.pos[q]<out.mesh.boundsMin[q])out.mesh.boundsMin[q]=s.pos[q];if(first||s.pos[q]>out.mesh.boundsMax[q])out.mesh.boundsMax[q]=s.pos[q];}
         first=false;
     }
-    auto Wf=Fixed::fromRatio(int64_t(std::lround(W*1000)),1000),Df=Fixed::fromRatio(int64_t(std::lround(D*1000)),1000);
+    auto Wf=Real::fromRatio(int64_t(std::lround(W*1000)),1000),Df=Real::fromRatio(int64_t(std::lround(D*1000)),1000);
     for(auto& b:out.boxes){auto p=buildingDetail::turn(b.min,yaw,Wf,Df)+origin,q=buildingDetail::turn(b.max,yaw,Wf,Df)+origin;
         b={{fxMin(p.x,q.x),fxMin(p.y,q.y),fxMin(p.z,q.z)},{fxMax(p.x,q.x),fxMax(p.y,q.y),fxMax(p.z,q.z)}};}
     for(auto& gp:out.gates)gp=buildingDetail::turn(gp,yaw,Wf,Df)+origin;
@@ -2229,9 +2229,9 @@ inline StyledStructure dressStructure(const BuildingStyle& st,const std::string&
         for(int a=0;a<3;++a){out.mesh.boundsMin[a]+=shift[a];out.mesh.boundsMax[a]+=shift[a];}
         if(effFooting>0.01f){
             const Vec3 fShift{
-                Fixed::fromRatio(int64_t(std::llround(double(shift[0])*1000.0)),1000),
-                Fixed::fromRatio(int64_t(std::llround(double(shift[1])*1000.0)),1000),
-                Fixed::fromRatio(int64_t(std::llround(double(shift[2])*1000.0)),1000)
+                Real::fromRatio(int64_t(std::llround(double(shift[0])*1000.0)),1000),
+                Real::fromRatio(int64_t(std::llround(double(shift[1])*1000.0)),1000),
+                Real::fromRatio(int64_t(std::llround(double(shift[2])*1000.0)),1000)
             };
             for(auto& b:out.boxes){b.min+=fShift;b.max+=fShift;}
         }else{
@@ -2298,9 +2298,9 @@ inline StyledStructure dressStructure(const BuildingStyle& st,const std::string&
             for(auto& v:result.mesh.vertices)
                 for(int a=0;a<3;++a)v.pos[a]+=translation[a];
             const Vec3 shift{
-                Fixed::fromRatio(int64_t(std::llround(double(translation[0])*1000.0)),1000),
-                Fixed::fromRatio(int64_t(std::llround(double(translation[1])*1000.0)),1000),
-                Fixed::fromRatio(int64_t(std::llround(double(translation[2])*1000.0)),1000)
+                Real::fromRatio(int64_t(std::llround(double(translation[0])*1000.0)),1000),
+                Real::fromRatio(int64_t(std::llround(double(translation[1])*1000.0)),1000),
+                Real::fromRatio(int64_t(std::llround(double(translation[2])*1000.0)),1000)
             };
             for(auto& box:result.boxes){box.min+=shift;box.max+=shift;}
             for(auto& gate:result.gates)gate+=shift;

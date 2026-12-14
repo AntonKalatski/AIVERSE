@@ -16,11 +16,11 @@ inline bool valid(const Waypoints& nodes) {
     }return true;
 }
 // Conservative standing-body sweep, with a skin above floors. Flat authored routes only.
-inline bool clearPath(const world::SpatialWorld& world,Vec3 from,Vec3 to,Fixed radius,Fixed height) {
-    const auto skin=Fixed::fromRatio(1,100);auto half=Vec3{radius,height/2-skin,radius};
+inline bool clearPath(const world::SpatialWorld& world,Vec3 from,Vec3 to,Real radius,Real height) {
+    const auto skin=Real::fromRatio(1,100);auto half=Vec3{radius,height/2-skin,radius};
     return !world.cast(from+Vec3{{},height/2,{}},to-from,half).hit;
 }
-inline std::optional<Vec3> waypointStep(const world::SpatialWorld& world,const Waypoints& nodes,Vec3 from,Vec3 goal,Fixed radius,Fixed height,size_t budget=2048) {
+inline std::optional<Vec3> waypointStep(const world::SpatialWorld& world,const Waypoints& nodes,Vec3 from,Vec3 goal,Real radius,Real height,size_t budget=2048) {
     auto clear=[&](Vec3 a,Vec3 b){if(!budget)return false;--budget;return clearPath(world,a,b,radius,height);};
     if(clear(from,goal))return goal;
     if(nodes.empty()||!valid(nodes))return {};

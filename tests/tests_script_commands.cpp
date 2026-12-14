@@ -75,36 +75,36 @@ TEST(script_g1_commands) {
     CHECK(se->commands()[0].pick == 0 && se->commands()[0].args[2].def == 1);
     Entity hall = findType(*a, "townhall", 1);
     const Vec3 hp = a->world().get<Transform>(hall).pos;
-    Entity f1 = m.spawn(*a, uint16_t(m.rules().findType("footman")), 1, hp + Vec3{Fixed::fromInt(3), Fixed{}, Fixed{}});
-    Entity enemy = m.spawn(*a, uint16_t(m.rules().findType("footman")), 2, hp + Vec3{Fixed::fromInt(5), Fixed{}, Fixed{}});
+    Entity f1 = m.spawn(*a, uint16_t(m.rules().findType("footman")), 1, hp + Vec3{Real::fromInt(3), Real{}, Real{}});
+    Entity enemy = m.spawn(*a, uint16_t(m.rules().findType("footman")), 2, hp + Vec3{Real::fromInt(5), Real{}, Real{}});
     auto rally = [&](uint8_t p, std::vector<Entity> units, int64_t power, int64_t mode = 1) {
         Command c; c.player = p; c.type = game::kCmdScript; c.param = 0; c.units = std::move(units);
-        c.args = {(hp.x + Fixed::fromInt(6)).raw, hp.z.raw, power, mode};
+        c.args = {q16((hp.x + Real::fromInt(6))), q16(hp.z), power, mode};
         a->submit(c);
     };
     auto& vars = m.state(*a).trig.vars;
-    const Fixed g0 = gold(*a, 1);
+    const Real g0 = gold(*a, 1);
     rally(1, {f1, enemy, hall}, 2);                       // the enemy unit and the hall are dropped
     for (int i = 0; i < 3; ++i) a->step();
-    CHECK(vars["n_rally"] == Fixed::fromInt(1) && vars["power"] == Fixed::fromInt(2) && vars["units"] == Fixed::fromInt(1));
-    CHECK(vars["angry"] == Fixed::fromInt(1) && vars["last_player"] == Fixed::fromInt(1) && vars["wx"] == hp.x + Fixed::fromInt(6));
-    CHECK(gold(*a, 1) == g0 - Fixed::fromInt(50));
-    CHECK(se->commandCooldown(*a, 1, 0).raw > 0);
+    CHECK(vars["n_rally"] == Real::fromInt(1) && vars["power"] == Real::fromInt(2) && vars["units"] == Real::fromInt(1));
+    CHECK(vars["angry"] == Real::fromInt(1) && vars["last_player"] == Real::fromInt(1) && vars["wx"] == hp.x + Real::fromInt(6));
+    CHECK(gold(*a, 1) == g0 - Real::fromInt(50));
+    CHECK(se->commandCooldown(*a, 1, 0) > Real{});
     rally(1, {f1}, 2);                                    // cooldown (2 s)
     for (int i = 0; i < 3; ++i) a->step();
-    CHECK(vars["n_rally"] == Fixed::fromInt(1));
+    CHECK(vars["n_rally"] == Real::fromInt(1));
     for (int i = 0; i < 50; ++i) a->step();
     rally(1, {f1}, 9);                                    // out of range
     rally(1, {enemy}, 1);                                 // no own footman: refused
     { Command c; c.player = 1; c.type = game::kCmdScript; c.param = 0; c.units = {f1}; c.args = {1, 2}; a->submit(c); }   // arg count
     { Command c; c.player = 1; c.type = game::kCmdScript; c.param = 7; a->submit(c); }                                  // unknown index
     for (int i = 0; i < 3; ++i) a->step();
-    CHECK(vars["n_rally"] == Fixed::fromInt(1));
+    CHECK(vars["n_rally"] == Real::fromInt(1));
     rally(1, {f1}, 3, 0);
     for (int i = 0; i < 3; ++i) a->step();
-    CHECK(vars["n_rally"] == Fixed::fromInt(2) && vars["power"] == Fixed::fromInt(3) && vars["angry"] == Fixed{});
+    CHECK(vars["n_rally"] == Real::fromInt(2) && vars["power"] == Real::fromInt(3) && vars["angry"] == Real{});
     CHECK(a->world().get<game::Orders>(f1).queue.size() == 1);
-    const Fixed g1 = gold(*a, 1);
+    const Real g1 = gold(*a, 1);
     { Command c; c.player = 1; c.type = game::kCmdScript; c.param = se->findCommand("refuse"); a->submit(c); }
     // player 2 burns its own budget in the same tick: player 1's command still runs
     { Command c; c.player = 2; c.type = game::kCmdScript; c.param = se->findCommand("spin"); a->submit(c); }
@@ -112,8 +112,8 @@ TEST(script_g1_commands) {
     rally(1, {f1}, 1);
     { Command c; c.player = 2; c.type = game::kCmdScript; c.param = se->findCommand("spin"); a->submit(c); }
     for (int i = 0; i < 3; ++i) a->step();
-    CHECK(gold(*a, 1) == g1 - Fixed::fromInt(50));       // refuse: nothing paid; rally paid
-    CHECK(vars["n_rally"] == Fixed::fromInt(3) && vars["n_refuse"] == Fixed{});
+    CHECK(gold(*a, 1) == g1 - Real::fromInt(50));       // refuse: nothing paid; rally paid
+    CHECK(vars["n_rally"] == Real::fromInt(3) && vars["n_refuse"] == Real{});
     CHECK(scriptLogHas(*a, "instruction budget exceeded"));
     // wire format: args survive replay / network encoding
     Command c; c.player = 1; c.type = game::kCmdScript; c.param = 0; c.units = {f1}; c.args = {-5, 1 << 20, 3, 0};
@@ -129,9 +129,9 @@ TEST(script_g1_commands) {
     auto c2 = cmdSim();
     for (auto* s : {b.get(), c2.get()}) {
         Entity h = findType(*s, "townhall", 1);
-        Entity f = mod(*s).spawn(*s, uint16_t(mod(*s).rules().findType("footman")), 1, s->world().get<Transform>(h).pos + Vec3{Fixed::fromInt(3), Fixed{}, Fixed{}});
+        Entity f = mod(*s).spawn(*s, uint16_t(mod(*s).rules().findType("footman")), 1, s->world().get<Transform>(h).pos + Vec3{Real::fromInt(3), Real{}, Real{}});
         Command k; k.player = 1; k.type = game::kCmdScript; k.param = 0; k.units = {f};
-        k.args = {(hp.x + Fixed::fromInt(6)).raw, hp.z.raw, 2, 1};
+        k.args = {q16((hp.x + Real::fromInt(6))), q16(hp.z), 2, 1};
         s->submit(k);
     }
     for (int i = 0; i < 10; ++i) { b->step(); c2->step(); }
@@ -139,7 +139,7 @@ TEST(script_g1_commands) {
     std::string bytes = b->serialize(), err;
     auto d = cmdSim();
     CHECK(d->deserialize(bytes, &err) && d->checksum() == b->checksum());
-    CHECK(mod(*d).scripts()->commandCooldown(*d, 1, 0).raw > 0);
+    CHECK(mod(*d).scripts()->commandCooldown(*d, 1, 0) > Real{});
 }
 
 TEST(script_g1_view_send) {   // view.send encodes by name; the simulation runs it like a card click
@@ -151,7 +151,7 @@ TEST(script_g1_view_send) {   // view.send encodes by name; the simulation runs 
         "local sent = false\nview.on_frame(function() if sent then return end sent = true\nlocal f = game.units{owner = 1, type = 'footman'}[1]\nlocal h = game.units{owner = 1, type = 'townhall'}[1]\nlocal x, z = game.pos(h)\nview.send('rally', {where = {x = x + 2, z = z}, power = 3, mode = 'calm', units = {f}}) end)"})J"));
     Json map = Json::parseFile(kSkirmish + "/maps/valley.json");
     Entity hall = findType(*sim, "townhall", 1);
-    mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("footman")), 1, sim->world().get<Transform>(hall).pos + Vec3{Fixed::fromInt(3), Fixed{}, Fixed{}});
+    mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("footman")), 1, sim->world().get<Transform>(hall).pos + Vec3{Real::fromInt(3), Real{}, Real{}});
     game::ViewScripts vs;
     CHECK(vs.load(*sim, rules, map, 1));
     vs.update(*sim, 0.016f);
@@ -160,7 +160,7 @@ TEST(script_g1_view_send) {   // view.send encodes by name; the simulation runs 
     for (auto& e : vs.log()) if (e.error) std::printf("  view log: %s\n", e.text.c_str());
     for (auto& c : cmds) { c.player = 1; sim->submit(c); }
     for (int i = 0; i < 3; ++i) sim->step();
-    CHECK(mod(*sim).state(*sim).trig.vars["n_rally"] == Fixed::fromInt(1));
+    CHECK(mod(*sim).state(*sim).trig.vars["n_rally"] == Real::fromInt(1));
 }
 
 
@@ -326,10 +326,10 @@ TEST(script_g2_view_ui) {   // view scripts drive the script UI: ui.set / open /
     CHECK(vals["arg"].integer() == 42 && vals["clicks"].integer() == 1);
     // a UI button sends a script command (args by name, points as {x, z})
     Entity hall = findType(sim, "townhall", 1);
-    Entity f = mod(sim).spawn(sim, uint16_t(mod(sim).rules().findType("footman")), 1, sim.world().get<Transform>(hall).pos + Vec3{Fixed::fromInt(3), Fixed{}, Fixed{}});
+    Entity f = mod(sim).spawn(sim, uint16_t(mod(sim).rules().findType("footman")), 1, sim.world().get<Transform>(hall).pos + Vec3{Real::fromInt(3), Real{}, Real{}});
     const Vec3 hp = sim.world().get<Transform>(hall).pos;
     Json a = Json::object();
-    Json where = Json::object(); where.set("x", Json::number(hp.x + Fixed::fromInt(2))); where.set("z", Json::number(hp.z));
+    Json where = Json::object(); where.set("x", Json::number(hp.x + Real::fromInt(2))); where.set("z", Json::number(hp.z));
     a.set("where", where); a.set("mode", Json::string("calm"));
     Json units = Json::array(); units.push(Json::number(int64_t(f.packed()))); a.set("units", units);
     CHECK(vs.send(sim, "rally", a));
@@ -338,7 +338,7 @@ TEST(script_g2_view_ui) {   // view scripts drive the script UI: ui.set / open /
     CHECK(cmds.size() == 1 && cmds[0].args.size() == 4 && cmds[0].args[3] == 0 && cmds[0].units.size() == 1);
     for (auto& c : cmds) { c.player = 1; sim.submit(c); }
     for (int i = 0; i < 3; ++i) sim.step();
-    CHECK(mod(sim).state(sim).trig.vars["n_rally"] == Fixed::fromInt(1));
+    CHECK(mod(sim).state(sim).trig.vars["n_rally"] == Real::fromInt(1));
     int errs = 0;
     for (auto& e : vs.log()) if (e.error && e.text.find("nope") == std::string::npos) { ++errs; std::printf("  view log: %s\n", e.text.c_str()); }
     CHECK(errs == 0);
@@ -371,12 +371,12 @@ TEST(script_g12_events_and_hooks) {   // every GameEvent in Lua; before_damage /
     CHECK(se->hooks() == (SE::kHookDamage | SE::kHookCommand | SE::kHookBuild | SE::kHookTrain | SE::kHookCast));
     World& w = sim->world();
     Entity hall = findType(*sim, "townhall", 1);
-    Entity f = m.spawn(*sim, uint16_t(m.rules().findType("footman")), 1, w.get<Transform>(hall).pos + Vec3{Fixed::fromInt(3), Fixed{}, Fixed{}});
+    Entity f = m.spawn(*sim, uint16_t(m.rules().findType("footman")), 1, w.get<Transform>(hall).pos + Vec3{Real::fromInt(3), Real{}, Real{}});
     sim->step();
-    const Fixed hp0 = w.get<game::Unit>(f).hp, hall0 = w.get<game::Unit>(hall).hp;
-    m.dealDamage(*sim, f, Fixed::fromInt(5), 0, kNullEntity, 2);
-    m.dealDamage(*sim, hall, Fixed::fromInt(50), 0, kNullEntity, 2);
-    CHECK(hp0 - w.get<game::Unit>(f).hp == Fixed::fromInt(6));    // 5 - armor 2, doubled
+    const Real hp0 = w.get<game::Unit>(f).hp, hall0 = w.get<game::Unit>(hall).hp;
+    m.dealDamage(*sim, f, Real::fromInt(5), 0, kNullEntity, 2);
+    m.dealDamage(*sim, hall, Real::fromInt(50), 0, kNullEntity, 2);
+    CHECK(hp0 - w.get<game::Unit>(f).hp == Real::fromInt(6));    // 5 - armor 2, doubled
     CHECK(w.get<game::Unit>(hall).hp == hall0);
     // can_train: footmen refused for player 1 with a message; peasants fine
     auto queued = [&]() { auto* p = w.tryGet<game::Production>(hall); return p ? p->queue.size() : size_t(0); };
@@ -386,9 +386,9 @@ TEST(script_g12_events_and_hooks) {   // every GameEvent in Lua; before_damage /
     const size_t q1 = queued();
     CHECK(q1 >= 1);
     // before_command veto for player 2's stop: their unit keeps its order
-    Entity e2 = m.spawn(*sim, uint16_t(m.rules().findType("footman")), 2, w.get<Transform>(hall).pos + Vec3{Fixed::fromInt(8), Fixed{}, Fixed{}});
+    Entity e2 = m.spawn(*sim, uint16_t(m.rules().findType("footman")), 2, w.get<Transform>(hall).pos + Vec3{Real::fromInt(8), Real{}, Real{}});
     sim->step();
-    Command mv; mv.player = 2; mv.type = game::kCmdMove; mv.units = {e2}; mv.point = w.get<Transform>(e2).pos + Vec3{Fixed::fromInt(6), Fixed{}, Fixed{}};
+    Command mv; mv.player = 2; mv.type = game::kCmdMove; mv.units = {e2}; mv.point = w.get<Transform>(e2).pos + Vec3{Real::fromInt(6), Real{}, Real{}};
     sim->submit(mv);
     for (int i = 0; i < 6; ++i) sim->step();
     Command st; st.player = 2; st.type = game::kCmdStop; st.units = {e2};
@@ -402,7 +402,7 @@ TEST(script_g12_events_and_hooks) {   // every GameEvent in Lua; before_damage /
     w.each<game::Unit, Owner>([&](Entity e, game::Unit& u, Owner& o) { if (o.player == 1 && m.rules().types[u.type].id == "peasant" && !peasant.valid()) peasant = e; });
     if (peasant.valid()) {
         Command b; b.player = 1; b.type = game::kCmdBuild; b.units = {peasant}; b.param = m.rules().findType("farm");
-        b.point = w.get<Transform>(hall).pos + Vec3{Fixed::fromInt(6), Fixed{}, Fixed::fromInt(6)};
+        b.point = w.get<Transform>(hall).pos + Vec3{Real::fromInt(6), Real{}, Real::fromInt(6)};
         sim->submit(b);
         for (int i = 0; i < 6; ++i) sim->step();
         auto* o = w.tryGet<game::Orders>(peasant);
@@ -410,7 +410,7 @@ TEST(script_g12_events_and_hooks) {   // every GameEvent in Lua; before_damage /
     }
     // the footman train is refused with its reason
     Command tf = tr; tf.param = m.rules().findType("footman");
-    Entity rax = m.spawn(*sim, uint16_t(m.rules().findType("barracks")), 1, w.get<Transform>(hall).pos + Vec3{Fixed::fromInt(-8), Fixed{}, Fixed{}});
+    Entity rax = m.spawn(*sim, uint16_t(m.rules().findType("barracks")), 1, w.get<Transform>(hall).pos + Vec3{Real::fromInt(-8), Real{}, Real{}});
     tf.units = {rax};
     sim->submit(tf);
     for (int i = 0; i < 6; ++i) sim->step();
@@ -458,10 +458,10 @@ TEST(script_command_map_click) {
     for (const auto& d : cs) if (d.id != "tap") CHECK(!d.mapClick);   // no point / needs a selection: refused at load
     // the host sends it like any script command: point as raw fx x, z
     Command c; c.type = game::kCmdScript; c.player = 1; c.param = tap;
-    c.args = {Fixed::fromInt(7).raw, Fixed::fromInt(9).raw};
+    c.args = {q16(Real::fromInt(7)), q16(Real::fromInt(9))};
     sim->submit(c);
     for (int i = 0; i < 3; ++i) sim->step();
-    CHECK(mod(*sim).state(*sim).trig.vars["tap_x"] == Fixed::fromInt(7));
+    CHECK(mod(*sim).state(*sim).trig.vars["tap_x"] == Real::fromInt(7));
 }
 
 // OpenWar presentation hooks (agent-openwar): game.json "playerColors", flat lighting, view camera API
@@ -913,7 +913,7 @@ view.on_frame(function() last = view.entity_fx(a) end)
     if (!second.valid()) return;
     mine[1] = second;
     // the entity leaves the simulation: its values stay for a corpse, then go
-    sim.world().get<game::Unit>(mine[1]).hp = Fixed{};
+    sim.world().get<game::Unit>(mine[1]).hp = Real{};
     sim.world().get<game::Unit>(mine[1]).flags |= game::kUnitSilent;
     for (int i = 0; i < 3; ++i) sim.step();
     const auto afterKill = sim.checksum();
@@ -1456,8 +1456,8 @@ TEST(road_view_staged_rebuild_preserves_old_gpu_and_wheel_surface_on_failure) {
     roads::RoadNetwork network;
     roads::RoadNode a,b;
     a.id=1;b.id=2;
-    a.p={Fixed::fromInt(4),Fixed::fromInt(6)};
-    b.p={Fixed::fromInt(92),Fixed::fromInt(6)};
+    a.p={Real::fromInt(4),Real::fromInt(6)};
+    b.p={Real::fromInt(92),Real::fromInt(6)};
     network.nodes={a,b};
     roads::RoadEdge edge;
     edge.id=1;edge.a=1;edge.b=2;
@@ -1480,7 +1480,7 @@ TEST(road_view_staged_rebuild_preserves_old_gpu_and_wheel_surface_on_failure) {
     const size_t oldRetirements=roads.pendingGpuRetirements();
     const float oldSurface=roads.surfaceAt(48,6,0);
 
-    network.nodes[1].p.x=Fixed::fromInt(100);
+    network.nodes[1].p.x=Real::fromInt(100);
     roads.setNetwork(network);
     dev.failBuffer=dev.bufferAttempts+2; // staged decal/mesh upload
     bool failed=false;
@@ -1523,8 +1523,8 @@ TEST(road_view_weather_upload_failure_keeps_previous_generation) {
     roads::RoadNetwork network;
     roads::RoadNode a,b;
     a.id=1;b.id=2;
-    a.p={Fixed::fromInt(4),Fixed::fromInt(6)};
-    b.p={Fixed::fromInt(55),Fixed::fromInt(6)};
+    a.p={Real::fromInt(4),Real::fromInt(6)};
+    b.p={Real::fromInt(55),Real::fromInt(6)};
     network.nodes={a,b};
     roads::RoadEdge edge;
     edge.id=1;edge.a=1;edge.b=2;
@@ -1566,8 +1566,8 @@ roads::RoadNetwork oneAsphaltRoad(const roads::RoadView& roads) {
     roads::RoadNetwork network;
     roads::RoadNode a,b;
     a.id=1;b.id=2;
-    a.p={Fixed::fromInt(4),Fixed::fromInt(6)};
-    b.p={Fixed::fromInt(40),Fixed::fromInt(6)};
+    a.p={Real::fromInt(4),Real::fromInt(6)};
+    b.p={Real::fromInt(40),Real::fromInt(6)};
     network.nodes={a,b};
     roads::RoadEdge edge;
     edge.id=1;edge.a=1;edge.b=2;
@@ -2380,8 +2380,8 @@ TEST(lens_road_prepared_weather_only_preserves_wheel_surface_generation) {
     roads::RoadNetwork network;
     roads::RoadNode a,b;
     a.id=1;b.id=2;
-    a.p={Fixed::fromInt(4),Fixed::fromInt(6)};
-    b.p={Fixed::fromInt(55),Fixed::fromInt(6)};
+    a.p={Real::fromInt(4),Real::fromInt(6)};
+    b.p={Real::fromInt(55),Real::fromInt(6)};
     network.nodes={a,b};
     roads::RoadEdge edge;
     edge.id=1;edge.a=1;edge.b=2;
@@ -2444,8 +2444,8 @@ TEST(lens_road_shore_fog_cohort_late_fog_failure_preserves_all_published_owners)
     roads::RoadNetwork network;
     roads::RoadNode a,b;
     a.id=1;b.id=2;
-    a.p={Fixed::fromInt(4),Fixed::fromInt(6)};
-    b.p={Fixed::fromInt(92),Fixed::fromInt(6)};
+    a.p={Real::fromInt(4),Real::fromInt(6)};
+    b.p={Real::fromInt(92),Real::fromInt(6)};
     network.nodes={a,b};
     roads::RoadEdge e;
     e.id=1;e.a=1;e.b=2;
@@ -2477,7 +2477,7 @@ TEST(lens_road_shore_fog_cohort_late_fog_failure_preserves_all_published_owners)
     const auto oldFogRetired=fog.pendingGpuRetirements();
     const auto oldWheelHeight=roads.surfaceAt(48,6,0);
 
-    network.nodes[1].p.x=Fixed::fromInt(98);
+    network.nodes[1].p.x=Real::fromInt(98);
     roads.setNetwork(network);
     shores.invalidateGround();
     const std::vector<uint8_t> changedVision(size_t(100*48),0);
@@ -2969,7 +2969,7 @@ TEST(lens_stage48b3b0_topology_discards_mid_prepare_editor_mutation) {
 TEST(lens_stage48b3a1_unbuilt_terrain_uses_rules_level_height) {
     fogfaulttest::Device dev;
     game::Rules rules=skirmishRules();
-    rules.levelHeight=Fixed::fromInt(4);
+    rules.levelHeight=Real::fromInt(4);
     const render::FileReader missing=[](const std::string&,std::string&){
         return false;
     };
@@ -3494,8 +3494,8 @@ TEST(lens_stage48a_topology_cohort_stages_new_height_and_rolls_back_late_failure
     roads::RoadNetwork net;
     roads::RoadNode a,b;
     a.id=1;b.id=2;
-    a.p={Fixed::fromInt(4),Fixed::fromInt(6)};
-    b.p={Fixed::fromInt(42),Fixed::fromInt(6)};
+    a.p={Real::fromInt(4),Real::fromInt(6)};
+    b.p={Real::fromInt(42),Real::fromInt(6)};
     net.nodes={a,b};
     roads::RoadEdge edge;
     edge.id=1;edge.a=1;edge.b=2;
@@ -3811,7 +3811,7 @@ TEST(lens_stage47b2_terrain_dynamic_vision_late_owner_rollback_and_retry) {
     const std::vector<uint8_t> visible(size_t(grid.w*grid.h),2);
     std::vector<uint8_t> blurred(visible.size(),192);
     grid.fieldRes[0]=1;
-    grid.fieldAmt[0]=Fixed::fromInt(30);
+    grid.fieldAmt[0]=Real::fromInt(30);
     struct GroundOwner final: render::OwnerPrepareCommit::Participant {
         game::TerrainRenderer& owner;
         const game::MapGrid& grid;

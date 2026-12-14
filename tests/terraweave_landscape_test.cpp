@@ -81,13 +81,13 @@ int main(){
     lib::nereid::WaterBodyComponent body;body.surfaceY=0_fx;body.bottomY=-2_fx;
     lib::nereid::WaterGeometryComponent river;river.kind=lib::nereid::WaterGeometryKind::RiverSpline;
     river.points={{0_fx,-20_fx,3_fx},{0_fx,20_fx,3_fx}};
-    const auto near=shoreCover(*lib::nereid::waterFootprintDistance(body,&river,{4_fx,0_fx}),Fixed::fromRatio(5,10));
-    const auto far=shoreCover(*lib::nereid::waterFootprintDistance(body,&river,{20_fx,0_fx}),Fixed::fromRatio(5,10));
+    const auto near=shoreCover(*lib::nereid::waterFootprintDistance(body,&river,{4_fx,0_fx}),Real::fromRatio(5,10));
+    const auto far=shoreCover(*lib::nereid::waterFootprintDistance(body,&river,{20_fx,0_fx}),Real::fromRatio(5,10));
     assert(near.sandPermille>500&&far.sandPermille==0&&far.wetPermille==0);
     const auto submerged=shoreCover(-1_fx,-1_fx);assert(submerged.sandPermille==1000&&submerged.wetPermille==1000);
     const auto island=shoreCover(-100_fx,3_fx);assert(island.sandPermille==0&&island.wetPermille==0);
     uint32_t previous=1000;
-    for(int cm=0;cm<=600;cm+=10){const auto mask=shoreCover(Fixed::fromRatio(cm,100),0_fx);assert(mask.sandPermille<=previous);previous=mask.sandPermille;}
+    for(int cm=0;cm<=600;cm+=10){const auto mask=shoreCover(Real::fromRatio(cm,100),0_fx);assert(mask.sandPermille<=previous);previous=mask.sandPermille;}
     assert(previous==0);
     EarthworksLayer whole(100,[](auto,auto){return 300;});
     EarthworksLayer split(100,[](auto,auto){return 300;});
@@ -112,10 +112,10 @@ int main(){
     auto config=Json::parse(R"({"nereidWater":{"surfaces":[{"id":1,"kind":"river","shape":"river","surfaceY":1,"bottomY":-1,"points":[[0,-20,3],[0,20,3]]}]}})");
     auto settings=Json::parse(R"({"id":1,"mode":"automatic","slopeDegrees":1,"downhillHeadingDegrees":180})");
     config=world::editNereidFlow(config,settings);auto slope=world::parseNereidWaterManifest(config).surfaces[0];
-    assert(slope.mesh.useGrade&&slope.mesh.grade.risePerMetre.y>Fixed{});
+    assert(slope.mesh.useGrade&&slope.mesh.grade.risePerMetre.y>Real{});
     std::string savedGrade;Archive output(&savedGrade);output(slope.mesh.grade);lib::nereid::WaterRiverGradeComponent restored;Archive input(savedGrade);input(restored);assert(input.ok()&&lib::nereid::sameWaterRiverGrade(restored,slope.mesh.grade));
     const auto local=lib::nereid::gradedWaterBody(slope.body,&slope.mesh.grade,{0_fx,0_fx,10_fx},&slope.geometry);
-    assert(local.surfaceY>slope.body.surfaceY&&local.flow.z<Fixed{});
+    assert(local.surfaceY>slope.body.surfaceY&&local.flow.z<Real{});
     World world;auto entity=world.create();world.add<lib::nereid::WaterBodyComponent>(entity,slope.body);world.add<lib::nereid::WaterGeometryComponent>(entity,slope.geometry);world.add<lib::nereid::WaterRiverGradeComponent>(entity,slope.mesh.grade);
     const auto sample=lib::nereid::sampleWater(world,{0_fx,0_fx,10_fx});assert(sample.surfaceY==local.surfaceY&&sample.flow==local.flow);
     lib::nereid::WaterQueryIndex index(world);const auto indexed=index.sample({0_fx,0_fx,10_fx});assert(indexed.surfaceY==sample.surfaceY&&indexed.flow==sample.flow);

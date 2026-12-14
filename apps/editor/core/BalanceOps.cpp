@@ -217,13 +217,13 @@ DuelResult duelOnce(Workspace& ws, const Side& a, const Side& b, uint64_t seed, 
     auto order = [&]() { // attack-move every group onto the other group's centre
         for (uint8_t pl = 1; pl <= 2; ++pl) {
             Command c; c.type = kCmdAttack; c.player = pl;
-            Fixed sx{}, sz{}; int n = 0;
+            Real sx{}, sz{}; int n = 0;
             sim->world().each<Unit, Owner, Transform>([&](Entity e, Unit&, Owner& o, Transform& t) {
                 if (o.player == pl) c.units.push_back(e);
                 else if (o.player != 0) { sx = sx + t.pos.x; sz = sz + t.pos.z; ++n; }
             });
             if (c.units.empty() || n == 0) continue;
-            c.point = {sx / Fixed::fromInt(n), Fixed{}, sz / Fixed::fromInt(n)};
+            c.point = {sx / Real::fromInt(n), Real{}, sz / Real::fromInt(n)};
             sim->submit(c);
         }
     };
@@ -376,7 +376,7 @@ Json stats(Workspace& ws, const Json& p) {
         if (t.armorType < R.armorTypes.size()) o.set("armorType", str(R.armorTypes[t.armorType]));
         if (!t.structure) o.set("speed", num(t.speed.toDouble()));
         o.set("buildTime", num(t.buildTime.toDouble(), 1));
-        if (t.supplyUsed.raw) o.set("supply", num(t.supplyUsed.toDouble(), 1));
+        if (q16(t.supplyUsed)) o.set("supply", num(t.supplyUsed.toDouble(), 1));
         double range = 0;
         Json dps = Json::object();
         const size_t armorKinds = std::max<size_t>(1, R.armorTypes.size());

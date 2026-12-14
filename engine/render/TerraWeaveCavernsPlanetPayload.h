@@ -14,7 +14,7 @@ struct CavePlanetNativePayload {
     std::unique_ptr<render::Model> model;
     // Same local model coordinates as Box3D vertices, different origin
     // only: simulation anchor versus actual orbit centre at render time.
-    Vec3 renderOrigin(const game::Surface& surface,Fixed seconds)const{
+    Vec3 renderOrigin(const game::Surface& surface,Real seconds)const{
         if(body<0||size_t(body)>=surface.bodies.size()||
            surface.bodies[size_t(body)].id!=anchor.bodyId)
             throw std::logic_error("Caverns planetary render body identity");
@@ -30,7 +30,7 @@ inline CavePlanetNativePayload prepareCavePlanetNativeTriangles(
     out.anchor=frame.anchor();out.body=frame.body();
     auto centre=frame.toSimulation(chartOrigin);
     // Integer origin avoids float precision loss at the simulation anchor.
-    out.simulationOrigin={Fixed::fromInt(centre.x.floorInt()),Fixed::fromInt(centre.y.floorInt()),Fixed::fromInt(centre.z.floorInt())};
+    out.simulationOrigin={Real::fromInt(centre.x.floorInt()),Real::fromInt(centre.y.floorInt()),Real::fromInt(centre.z.floorInt())};
     out.collision.cell=ownerCell;out.collision.revision=nativeRevision;
     out.collision.triangles.reserve(chartTriangles.size());
     for(const auto& t:chartTriangles){
@@ -57,7 +57,7 @@ inline CavePlanetNativePayload prepareCavePlanetCutSlotPayload(
     CavePlanetNativePayload out;out.anchor=frame.anchor();out.body=frame.body();
     const auto anchor=game::Surface::anchor(frame.body());
     const auto centre=frame.toSimulation({});
-    out.simulationOrigin={Fixed::fromInt(centre.x.floorInt()),Fixed::fromInt(centre.y.floorInt()),Fixed::fromInt(centre.z.floorInt())};
+    out.simulationOrigin={Real::fromInt(centre.x.floorInt()),Real::fromInt(centre.y.floorInt()),Real::fromInt(centre.z.floorInt())};
     out.collision.cell=ownerCell;out.collision.revision=nativeRevision;
     out.collision.triangles.reserve(slot.bodyTriangles.size());
     for(const auto& t:slot.bodyTriangles){
@@ -76,7 +76,7 @@ inline bool planetRimNativeBoundaryMatches(const CavePlanetFrame& frame,
     if(rim.ring.size()<3||finalVolume.size()>262144)return false;
     std::set<SurfaceEdgeKey> expected;
     const auto point=[&](const SurfaceVertexKey& key){
-        return frame.toSimulation({Fixed::fromRaw(key[0]),Fixed::fromRaw(key[1]),Fixed::fromRaw(key[2])});
+        return frame.toSimulation({fromQ16(key[0]),fromQ16(key[1]),fromQ16(key[2])});
     };
     for(size_t i=0;i<rim.ring.size();++i)
         if(!expected.insert(surfaceEdgeKey(point(rim.ring[i]),point(rim.ring[(i+1)%rim.ring.size()]))).second)return false;
@@ -96,7 +96,7 @@ inline bool planetRimNativeBoundaryMatches(const CavePlanetFrame& frame,
 inline CavePlanetNativePayload prepareCavePlanetRimPayload(
         const CavePlanetFrame& frame,const CavePlanetCutPlan& plan,
         const CaveVolumeSnapshot& snapshot,uint64_t entranceId,
-        std::span<const world::Triangle> isolatedChartSource,Fixed lowerPlane,
+        std::span<const world::Triangle> isolatedChartSource,Real lowerPlane,
         world::Cell ownerCell,uint64_t nativeRevision,uint32_t userData=0){
     if(!sameCavePlanetAnchor(frame.anchor(),plan.anchor)||
        plan.authorityRevision!=snapshot.sourceRevision||!plan.surfaceEpoch)
@@ -107,7 +107,7 @@ inline CavePlanetNativePayload prepareCavePlanetRimPayload(
     const auto rim=std::find_if(plan.rims.begin(),plan.rims.end(),
         [&](const auto& value){return value.entranceId==entranceId;});
     if(e==snapshot.entrances.end()||rim==plan.rims.end()||
-       lowerPlane<Fixed::fromRatio(e->caveYcm,100)||lowerPlane>=Fixed::fromRatio(e->surfaceYcm,100))
+       lowerPlane<Real::fromRatio(e->caveYcm,100)||lowerPlane>=Real::fromRatio(e->surfaceYcm,100))
         throw std::invalid_argument("Caverns planetary collar entrance or plane");
     const auto cx=double(e->xCm)/100.,cz=double(e->zCm)/100.,radius=double(e->radiusCm)/100.;
     for(const auto& t:isolatedChartSource){
@@ -134,7 +134,7 @@ inline CavePlanetNativePayload prepareCavePlanetNativeChunk(
         int32_t spacingCm,uint64_t nativeRevision,uint32_t userData=0){
     auto local=prepareCaveVolumeCollision(mesh,resolution,spacingCm,nativeRevision,userData);
     const int64_t span=int64_t(resolution)*spacingCm;
-    const Vec3 origin{Fixed::fromRatio(mesh.key.x*span,100),Fixed::fromRatio(mesh.key.y*span,100),Fixed::fromRatio(mesh.key.z*span,100)};
+    const Vec3 origin{Real::fromRatio(mesh.key.x*span,100),Real::fromRatio(mesh.key.y*span,100),Real::fromRatio(mesh.key.z*span,100)};
     return prepareCavePlanetNativeTriangles(frame,local.triangles,local.cell,nativeRevision,origin,userData);
 }
 } // namespace aiverse::terraweave::caverns

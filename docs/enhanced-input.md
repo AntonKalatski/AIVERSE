@@ -670,3 +670,26 @@ Reference drags use the host's resolved select, drag, dragEnd and cancellation e
 window coordinates on release. Route a model dropped on the scene to `studio.viewportInput` with
 `kind=placeAsset`, project identity, content path, viewport-relative point and size. The host checks
 visibility, coordinates and project before using the same placement method as a native drop.
+
+## Touch scrolling in game UI (RmlUi)
+
+`UiLayer` scrolls every `overflow: auto | scroll` box with a finger, as native lists do on iOS and Android. The
+primary touch that lands on the UI is forwarded to a private InputFlow owned by the layer (context
+`UI.TouchScroll`: `UiScrollContact` = Touch code 0, `UiScrollPan` = Touch codes 1/2 as Axis2D, mapping IDs 1-3,
+non-consuming). The gesture (`engine/ui/UiTouchScroll.h`, `aiverse::ui::TouchScroll`) reads only those action
+values:
+
+- A finger that moves less than 8 dp is a tap: the press goes to the widget under it as before.
+- Past 8 dp it becomes a pan of the nearest ancestor that scrolls along the finger's main axis (the other axis if
+  only that one scrolls). The press is cancelled, so a swipe over a button never clicks it. Content follows the
+  finger 1:1 with sub-pixel offsets.
+- On release the velocity of the last 100 ms becomes a fling with exponential friction (frame-rate independent:
+  the distance is v / 2.6). It stops at the box's edge, on a mouse wheel, or when a finger touches the gliding
+  box; that catching touch is not a tap. A finger that rested 80 ms before lifting does not fling.
+- Scrollbars, sliders, text fields, `select` and elements with `drag` keep the finger: they are never panned.
+- A box that cannot scroll leaves the gesture to its widgets (a sloppy tap on a plain button still clicks).
+
+`UiLayer::touchScrolling()` is true while a box is panned or gliding. Engine menus (`#menu`, `#lobby`, `#modal`)
+have a `max-height` and `overflow-y: auto`, so they scroll on landscape phones instead of running off the screen.
+Tests: `aiverse_ui_viewport_tests` (touch scroll section). There is no rubber-band overscroll yet: the content
+stops at its edges.

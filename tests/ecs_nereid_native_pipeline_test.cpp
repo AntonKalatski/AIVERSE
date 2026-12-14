@@ -23,7 +23,7 @@ template<class Tag> struct Host final:GameModule {
         for(int i=0;i<24;++i) {
             nw::WaterBodyComponent b;
             b.footprint=nw::WaterFootprint::Disc;
-            b.center={Fixed::fromInt(i*20),Fixed{},Fixed{}};
+            b.center={Real::fromInt(i*20),Real{},Real{}};
             b.radius=7_fx;b.surfaceY=10_fx;b.bottomY=-10_fx;
             b.priority=i==0?2:1;
             bodies.push_back(b);

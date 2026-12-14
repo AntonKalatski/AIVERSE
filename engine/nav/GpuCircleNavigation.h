@@ -260,11 +260,11 @@ inline std::vector<GpuKernelSet::Source> sources() {
             make({{"uvec4", "inp"}, {"uvec4", "blk", false}}, kBlocks),
             make({{"uvec4", "inp"}, {"uvec4", "nodes"}, {"uvec4", "blk"}, {"uint", "arcs", false}}, kArcs)};
 }
-inline std::array<uint32_t, 4> fx2(Fixed a, Fixed b) {
-    const uint64_t x = uint64_t(a.raw), y = uint64_t(b.raw);
+inline std::array<uint32_t, 4> fx2(Real a, Real b) {
+    const uint64_t x = uint64_t(q16(a)), y = uint64_t(q16(b));
     return {uint32_t(x), uint32_t(x >> 32), uint32_t(y), uint32_t(y >> 32)};
 }
-inline Fixed fxRead(uint32_t lo, uint32_t hi) { return Fixed::fromRaw(int64_t(uint64_t(lo) | (uint64_t(hi) << 32))); }
+inline Real fxRead(uint32_t lo, uint32_t hi) { return fromQ16(int64_t(uint64_t(lo) | (uint64_t(hi) << 32))); }
 } // namespace gpu_circle_detail
 
 class GpuCircleNavigation {
@@ -277,7 +277,7 @@ public:
     // Input words of T (circles already grown, free points: link ends then path ends) and the parameters.
     static std::vector<std::array<uint32_t, 4>> inputWords(const CircleTables& T) {
         std::vector<std::array<uint32_t, 4>> w;
-        for (const auto& c : T.circles) { w.push_back(gpu_circle_detail::fx2(c.c.x, c.c.y)); w.push_back(gpu_circle_detail::fx2(c.r, Fixed{})); }
+        for (const auto& c : T.circles) { w.push_back(gpu_circle_detail::fx2(c.c.x, c.c.y)); w.push_back(gpu_circle_detail::fx2(c.r, Real{})); }
         for (const auto& p : T.points) w.push_back(gpu_circle_detail::fx2(p.x, p.y));
         if (w.empty()) w.push_back({0, 0, 0, 0});
         return w;
@@ -285,7 +285,7 @@ public:
     static GpuCircleParams params(const CircleTables& T, const CircleNavConfig& cfg) {
         GpuCircleParams p;
         p.info = {T.n, T.m, T.nodeCount(), T.segCount()};
-        const uint64_t s = uint64_t(cfg.skin.raw);
+        const uint64_t s = uint64_t(q16(cfg.skin));
         p.more = {uint32_t(s), uint32_t(s >> 32), 0, 0};
         return p;
     }
@@ -307,22 +307,22 @@ public:
                            const std::vector<std::array<uint32_t, 4>>& blk, const std::vector<uint32_t>& arcs) {
         using gpu_circle_detail::fxRead;
         const uint32_t N = T.nodeCount(), n = T.n;
-        T.pos.assign(N, Vec2{}); T.angle.assign(N, Fixed{}); T.circle.assign(N, kCircleNone); T.valid.assign(N, 0);
+        T.pos.assign(N, Vec2{}); T.angle.assign(N, Real{}); T.circle.assign(N, kCircleNone); T.valid.assign(N, 0);
         T.arcNext.assign(N, kCircleNone); T.arcCost.assign(N, 0);
         for (uint32_t s = 0; s < N; ++s) {
             const auto& a = nodes[2 * s];
             const auto& h = nodes[2 * s + 1];
             T.pos[s] = {fxRead(a[0], a[1]), fxRead(a[2], a[3])};
-            T.angle[s] = Fixed::fromRaw(int64_t(int32_t(h[0])));
+            T.angle[s] = fromQ16(int64_t(int32_t(h[0])));
             T.circle[s] = h[1]; T.valid[s] = uint8_t(h[2]);
             T.arcNext[s] = arcs[2 * s]; T.arcCost[s] = arcs[2 * s + 1];
         }
         T.segCost.assign(seg.begin(), seg.begin() + T.segCount());
-        T.block.assign(size_t(n) * n * 2, Fixed{}); T.blockValid.assign(size_t(n) * n, 0);
+        T.block.assign(size_t(n) * n * 2, Real{}); T.blockValid.assign(size_t(n) * n, 0);
         for (size_t k = 0; k < size_t(n) * n; ++k) {
             T.blockValid[k] = uint8_t(blk[k][0]);
-            T.block[2 * k] = Fixed::fromRaw(int64_t(int32_t(blk[k][1])));
-            T.block[2 * k + 1] = Fixed::fromRaw(int64_t(int32_t(blk[k][2])));
+            T.block[2 * k] = fromQ16(int64_t(int32_t(blk[k][1])));
+            T.block[2 * k + 1] = fromQ16(int64_t(int32_t(blk[k][2])));
         }
     }
 };

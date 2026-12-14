@@ -48,7 +48,7 @@ int main() {
     size_t routes = 0, viaLink = 0;
     for (uint32_t sc = 0; sc < 6; ++sc) {
         Rng r{900 + sc};
-        VolumeGrid g; g.nx = 12 + int32_t(sc); g.ny = 6 + int32_t(sc % 3); g.nz = 10; g.cell = Fixed::fromInt(1);
+        VolumeGrid g; g.nx = 12 + int32_t(sc); g.ny = 6 + int32_t(sc % 3); g.nz = 10; g.cell = Real::fromInt(1);
         g.blocked.assign(size_t(g.nx) * g.ny * g.nz, 0);
         for (auto& c : g.blocked) c = r.next() % 4 == 0;
         for (int32_t z = 0; z < g.nz; ++z) for (int32_t y = 0; y < g.ny; ++y) g.blocked[g.index(g.nx / 2, y, z)] = 1;   // a wall: only links cross it

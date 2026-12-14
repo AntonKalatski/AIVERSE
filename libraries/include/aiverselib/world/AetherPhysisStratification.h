@@ -24,12 +24,12 @@ namespace stratification_detail {
 struct Sample {
     Vec3 position{},gravity{};
     int body=-1;
-    std::optional<Fixed> temperature;
+    std::optional<Real> temperature;
 };
 inline std::optional<Sample> sample(const World& world,const game::Surface* surface,Entity e){
     const auto* tr=world.tryGetConst<Transform>(e);
     if(!tr)return {};
-    constexpr auto bound=Fixed::fromInt(1000000);
+    constexpr auto bound=Real::fromInt(1000000);
     for(auto v:{tr->pos.x,tr->pos.y,tr->pos.z})if(v< -bound||v>bound)return {};
     const auto frame=lib::worldprocess::surfaceFrame(surface,tr->pos);
     if(!frame)return {};
@@ -37,19 +37,19 @@ inline std::optional<Sample> sample(const World& world,const game::Surface* surf
     // Never infer planetary weather from a global planar PHYSIS cell.
     // An explicit co-located authoritative Atmosphere is optional.
     if(const auto* air=world.tryGetConst<physis::Atmosphere>(e))
-        result.temperature=fxClamp(air->temperature,Fixed::fromInt(-100),Fixed::fromInt(200));
+        result.temperature=fxClamp(air->temperature,Real::fromInt(-100),Real::fromInt(200));
     return result;
 }
-inline Fixed riseFactor(const Sample& from,const Sample& to){
+inline Real riseFactor(const Sample& from,const Sample& to){
     const Vec3 direction=fxNormalize(to.position-from.position);
-    const auto average=(from.gravity+to.gravity)*Fixed::fromRatio(1,2);
-    return fxClamp(-average.dot(direction)/Fixed::fromInt(10),
-        Fixed::fromInt(-1),Fixed::fromInt(1));
+    const auto average=(from.gravity+to.gravity)*Real::fromRatio(1,2);
+    return fxClamp(-average.dot(direction)/Real::fromInt(10),
+        Real::fromInt(-1),Real::fromInt(1));
 }
 inline int64_t thermalBias(const Sample& a,const Sample& b,const StratificationSettings& s){
     if(!a.temperature||!b.temperature)return 0;
-    const auto mean=(*a.temperature+*b.temperature)*Fixed::fromRatio(1,2);
-    return ((mean-Fixed::fromInt(s.referenceCelsius))*s.thermalPerDegree).toInt();
+    const auto mean=(*a.temperature+*b.temperature)*Real::fromRatio(1,2);
+    return ((mean-Real::fromInt(s.referenceCelsius))*s.thermalPerDegree).toInt();
 }
 // Shared signed head using canonical stable endpoint order, including Fixed
 // rounding. Both the transport and read-only diagnostics use this policy.

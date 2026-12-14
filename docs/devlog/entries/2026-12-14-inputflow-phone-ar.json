@@ -1,0 +1,43 @@
+{
+  "id": "2026-12-14-inputflow-phone-ar",
+  "date": "2026-12-14",
+  "status": "done",
+  "branch": "main",
+  "system": "inputflow",
+  "author": null,
+  "title": "AR на телефонах: ARCore и ARKit, камера за сценой",
+  "titleEn": "AR on phones: ARCore and ARKit, the camera behind the scene",
+  "summary": "Игра может включить AR телефона: на Android через ARCore, на iPhone через ARKit. Движок видит плоскости пола и стен, ставит якоря, оценивает свет и рисует изображение с камеры за 3D-сценой.",
+  "summaryEn": "A game can turn on the phone's AR: ARCore on Android, ARKit on iPhone. The engine sees floor and wall planes, places anchors, estimates the light and draws the camera picture behind the 3D scene.",
+  "body": [
+    "Сборка с AR включается одним флагом aiversebuild --ar или ключом \"xr\": {\"ar\": true} в game.json. На Android он сам подключает ARCore в Gradle, разрешение камеры и метку «AR необязателен», поэтому телефоны без ARCore ставят игру и запускают её без AR. На iPhone добавляется текст разрешения камеры.",
+    "Позы, плоскости и свет от ARCore и ARKit переводятся в одну модель ArSession, ту же, что у записанных сессий и WebXR. Поэтому игра пишется один раз и проверяется на компьютере по записи.",
+    "Изображение с камеры рисуется первым и дальше всего, сцена ложится поверх. В XR-комнате режим ?ar-preview показывает это на синтетической «камере»: тёплый верх, белая полоса, холодный низ, а стол, кубики и панель стоят перед ней."
+  ],
+  "bodyEn": [
+    "An AR build is one flag, aiversebuild --ar, or \"xr\": {\"ar\": true} in game.json. On Android it adds ARCore to Gradle, the camera permission and the AR optional mark, so phones without ARCore still install the game and run it without AR. On iPhone it adds the camera permission text.",
+    "Poses, planes and light from ARCore and ARKit go into one ArSession model, the same one recorded sessions and WebXR use. A game is written once and checked on a computer against a recording.",
+    "The camera picture is drawn first and farthest, and the scene goes on top. In the XR room, ?ar-preview shows it with a synthetic camera: warm top, white stripe, cool bottom, with the table, cubes and panel in front."
+  ],
+  "verified": "Преобразования поз, плоскостей, света и изображения проверены тестами на Linux. Камера за сценой проверена в Chromium (WebGL 2) по пикселям снимка. Файл ARKit собирается на Mac без ошибок. Galaxy A05s без ARCore запускает игру как раньше.",
+  "verifiedEn": "Pose, plane, light and picture conversions are checked by tests on Linux. The camera behind the scene is checked in Chromium (WebGL 2) by screenshot pixels. The ARKit file compiles on a Mac without errors. A Galaxy A05s without ARCore starts the game as before.",
+  "limits": "На iPhone и на телефоне с ARCore ещё не запускалось. Изображение с камеры копируется через процессор каждый кадр; если на телефонах это окажется дорого, следующий шаг: передача без копирования. Закрытие сцены реальными предметами по глубине ещё не сделано.",
+  "limitsEn": "Not yet run on an iPhone or an ARCore phone. The camera picture is copied through the CPU every frame; if phones show that costs too much, the next step is a zero-copy path. Occlusion of the scene by real objects using depth is not done yet.",
+  "links": [
+    {
+      "title": "Play Web",
+      "href": "https://chromealex.github.io/AIVERSE/demos/xr-room/?ar-preview"
+    },
+    {
+      "title": "Source",
+      "href": "demos/xr-room/README.md"
+    }
+  ],
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-inputflow-phone-ar/camera-background.jpg",
+      "caption": "Синтетическое изображение камеры за XR-комнатой: стол, кубики и панель перед ним.",
+      "captionEn": "A synthetic camera picture behind the XR room: the table, cubes and panel in front of it."
+    }
+  ]
+}

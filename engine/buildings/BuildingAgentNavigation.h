@@ -93,9 +93,9 @@ inline bool buildingAgentAt(const World& ecs,Entity e,Vec3 target){
     const auto* t=ecs.tryGetConst<Transform>(e);
     if(!t)return false;
     const auto delta=t->pos-target;
-    const Fixed tolerance=Fixed::fromRatio(1,5);
+    const Real tolerance=Real::fromRatio(1,5);
     return fxAbs(delta.x)<=tolerance&&fxAbs(delta.z)<=tolerance&&
-           fxAbs(delta.y)<=Fixed::fromRatio(3,10);
+           fxAbs(delta.y)<=Real::fromRatio(3,10);
 }
 
 inline void advanceBuildingAgent(Simulation& sim,BuildingWorldRuntime& runtime,
@@ -305,7 +305,7 @@ inline void advanceAuthoredBuildingAgent(Simulation& sim,BuildingWorldRuntime& r
         return t?std::optional<Vec3>(t->pos):std::nullopt;
     };
     const auto at=[&](Vec3 target){
-        const auto p=position();const auto eps=Fixed::fromRatio(5,1000);
+        const auto p=position();const auto eps=Real::fromRatio(5,1000);
         return p&&fxAbs(p->x-target.x)<=eps&&fxAbs(p->y-target.y)<=eps&&fxAbs(p->z-target.z)<=eps;
     };
     const auto move=[&](Vec3 target,BuildingAgentMoveKind kind){
@@ -345,7 +345,7 @@ inline void advanceAuthoredBuildingAgent(Simulation& sim,BuildingWorldRuntime& r
             // the actual tangent coordinate for a straight normal-axis
             // crossing, not a diagonal or a snapped Transform. Larger
             // misalignments still require explicit motor repositioning.
-            const auto epsilon=Fixed::fromRatio(5,1000);
+            const auto epsilon=Real::fromRatio(5,1000);
             auto alongZ=target;alongZ.x=p->x;
             auto alongX=target;alongX.z=p->z;
             if(fxAbs(target.x-p->x)<=epsilon&&valid(alongZ))target=alongZ;

@@ -268,13 +268,13 @@ static void vehicleSource() {
     namespace lm = aiverse::lib::mechanics;
     lm::VehicleTelemetry t;
     t.wheelCount = 4;
-    t.speed = Fixed::fromInt(20);
-    for (auto& w : t.wheels) { w.grounded = true; w.compression = Fixed::fromRatio(10, 100); }
+    t.speed = Real::fromInt(20);
+    for (auto& w : t.wheels) { w.grounded = true; w.compression = Real::fromRatio(10, 100); }
     hp::VehicleTracker v;
     std::vector<hp::SourceEvent> out;
     v.update(t, 0.02f, out);
     CHECK(out.empty());   // first step only records
-    t.wheels[0].compression = Fixed::fromRatio(12, 100);   // a kerb: 2 cm in 20 ms = 1 m/s
+    t.wheels[0].compression = Real::fromRatio(12, 100);   // a kerb: 2 cm in 20 ms = 1 m/s
     v.update(t, 0.02f, out);
     auto has = [&](const char* e) { for (auto& s : out) if (s.event == e) return s.magnitude; return -1.f; };
     CHECK(near(has("vehicle.kerb"), 1, 0.01f));
@@ -285,7 +285,7 @@ static void vehicleSource() {
     v.update(t, 0.02f, out);
     CHECK(out.empty());
     for (auto& w : t.wheels) { w.grounded = true; w.slipping = true; w.surface = 3; }
-    t.body.heaveRate = Fixed::fromInt(4);
+    t.body.heaveRate = Real::fromInt(4);
     v.update(t, 0.02f, out);
     CHECK(near(has("vehicle.landing"), 4, 0.01f));
     CHECK(near(has("vehicle.skid"), 1, 0.01f));
@@ -298,7 +298,7 @@ static void vehicleSource() {
 
 static void quakeSource() {
     physis::QuakeEvent q;
-    q.centerX = 10; q.centerZ = 10; q.radiusCells = Fixed::fromInt(8); q.magnitude = Fixed::fromInt(2); q.startTick = 100; q.durationTicks = 30;
+    q.centerX = 10; q.centerZ = 10; q.radiusCells = Real::fromInt(8); q.magnitude = Real::fromInt(2); q.startTick = 100; q.durationTicks = 30;
     CHECK(near(hp::quakeMagnitude(q, 110, 10.5f, 10.5f), 2));
     CHECK(near(hp::quakeMagnitude(q, 110, 14.5f, 10.5f), 1));
     CHECK(hp::quakeMagnitude(q, 110, 30.f, 10.5f) == 0);

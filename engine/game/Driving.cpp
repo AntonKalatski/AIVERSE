@@ -6,12 +6,12 @@
 namespace {
 // Conservative rejection only: exact deckSpot, deck ordering and mouth rules still decide for nearby cars.
 // Q16 normalization can displace a projected endpoint by < segment-length raw units per axis.
-bool deckMayTouchBody(const aiverse::game::DrivingDeck& d, aiverse::Vec3 center, aiverse::Fixed halfBody) {
+bool deckMayTouchBody(const aiverse::game::DrivingDeck& d, aiverse::Vec3 center, aiverse::Real halfBody) {
     using namespace aiverse;
     if (d.pts.size() < 2 || d.at.size() != d.pts.size()) return true;
     int64_t projectionError = 4;
     for (size_t i = 1; i < d.pts.size(); ++i) projectionError = std::max(projectionError, (d.at[i] - d.at[i - 1]).floorInt() + 4);
-    const Fixed margin = halfBody + d.width / 2 + Fixed::fromRatio(1, 16) + Fixed::fromRaw(projectionError);
+    const Real margin = halfBody + d.width / 2 + Real::fromRatio(1, 16) + fromQ16(projectionError);
     return lib::mayTouch(lib::polylineBounds(std::span<const Vec3>(d.pts), margin), center.x, center.z);
 }
 }
@@ -30,46 +30,46 @@ namespace vl = lib::mechanics;
 namespace vs = vehicles;
 
 namespace {
-const Fixed kUnit = Fixed::fromInt(1);
-const Fixed kGap = Fixed::fromRatio(1, 64);
+const Real kUnit = Real::fromInt(1);
+const Real kGap = Real::fromRatio(1, 64);
 
-Vec3 forwardOf(Fixed yaw) { return {fxSinTurns(yaw), Fixed{}, fxCosTurns(yaw)}; }   // yaw 0 = +z, a quarter turn = +x
-Vec3 rightOf(Vec3 f) { return {f.z, Fixed{}, -f.x}; }
-Fixed number(const Json& j, const char* key, Fixed def, const std::string& where, bool positive) {
-    Fixed v = j.getFx(key, def);
-    if (v.raw < 0 || (positive && v.raw == 0))
+Vec3 forwardOf(Real yaw) { return {fxSinTurns(yaw), Real{}, fxCosTurns(yaw)}; }   // yaw 0 = +z, a quarter turn = +x
+Vec3 rightOf(Vec3 f) { return {f.z, Real{}, -f.x}; }
+Real number(const Json& j, const char* key, Real def, const std::string& where, bool positive) {
+    Real v = j.getFx(key, def);
+    if (v < Real{} || (positive && v == Real{}))
         throw std::runtime_error(where + "." + key + (positive ? ": must be positive" : ": must not be negative"));
     return v;
 }
 // Where a point is relative to a deck: distance along the centre line, distance from it, the way back to it.
 struct DeckSpot {
-    Fixed along, side;
+    Real along, side;
     Vec3 toAxis;
     bool outside = true;   // past either end (the open mouths), or the deck has no line
 };
-const Fixed kMouth = Fixed::fromRatio(3, 2);   // cells from an end where the deck is still at ground height
+const Real kMouth = Real::fromRatio(3, 2);   // cells from an end where the deck is still at ground height
 
 DeckSpot deckSpot(const DrivingDeck& d, Vec3 p) {
     DeckSpot best;
     bool have = false;
     for (size_t i = 0; i + 1 < d.pts.size(); ++i) {
         const Vec3 a = flat(d.pts[i]);
-        const Fixed len = d.at[i + 1] - d.at[i];
+        const Real len = d.at[i + 1] - d.at[i];
         const Vec3 dir = flat(d.pts[i + 1] - d.pts[i]) / len;
-        const Fixed t = flat(p - a).dot(dir), tc = fxClamp(t, Fixed{}, len);
+        const Real t = flat(p - a).dot(dir), tc = fxClamp(t, Real{}, len);
         const Vec3 dv = flat(a + dir * tc - p);
-        const Fixed dist = dv.length();
+        const Real dist = dv.length();
         if (have && dist >= best.side) continue;
-        best = {d.at[i] + tc, dist, dv, (i == 0 && t.raw < 0) || (i + 2 == d.pts.size() && t > len)};
+        best = {d.at[i] + tc, dist, dv, (i == 0 && t < Real{}) || (i + 2 == d.pts.size() && t > len)};
         have = true;
     }
     return best;
 }
-Fixed deckMouth(const DrivingDeck& d) { return fxMin(kMouth, d.length() / 2); }
+Real deckMouth(const DrivingDeck& d) { return fxMin(kMouth, d.length() / 2); }
 // deep: far enough from both ends to be above / below the ground level
 bool deckDeep(const DrivingDeck& d, Vec3 p) {
     const DeckSpot s = deckSpot(d, p);
-    const Fixed m = deckMouth(d);
+    const Real m = deckMouth(d);
     return !s.outside && s.along > m && s.along < d.length() - m;
 }
 // Two bodies on different levels pass each other; near a mouth everybody is on the ground.
@@ -91,7 +91,7 @@ public:
     bool active(Entity e, const vs::VehicleDrive&) override {
         if (!w_.alive(e)) return false;
         const Unit& u = w_.get<Unit>(e);
-        return u.hp.raw > 0 && !(u.flags & kUnitInCargo);
+        return u.hp > Real{} && !(u.flags & kUnitInCargo);
     }
     bool driverPedals(Entity, const vs::VehicleDrive& c, vl::VehicleInput& in) override {
         bool ok = false;
@@ -112,28 +112,28 @@ public:
         return k;
     }
     void sweep(Entity e, vs::VehicleDrive& c, const vl::VehicleStepResult& res, vs::VehicleImpacts& impacts) override {
-        const Fixed mpc = d_.rules_.metersPerCell;
-        const Vec3 from{res.from.x / mpc, Fixed{}, res.from.z / mpc}, to{c.controller.position.x / mpc, Fixed{}, c.controller.position.z / mpc};
+        const Real mpc = d_.rules_.metersPerCell;
+        const Vec3 from{res.from.x / mpc, Real{}, res.from.z / mpc}, to{c.controller.position.x / mpc, Real{}, c.controller.position.z / mpc};
         const Vec3 dv = to - from;
         const int n = int(std::clamp<int64_t>(1 + (dv.length() * 4).toInt(), 1, 8));   // sub-steps of a quarter cell
         Vec3 p = from;
         for (int i = 1; i <= n; ++i) {
-            p = from + dv * Fixed::fromRatio(i, n);
+            p = from + dv * Real::fromRatio(i, n);
             if (d_.collide(sim_, e, p, impacts)) break;
         }
         vs::VehicleDrive& cc = *vs::driveOf(w_, e);
-        cc.controller.position = {p.x * mpc, Fixed{}, p.z * mpc};
+        cc.controller.position = {p.x * mpc, Real{}, p.z * mpc};
         Transform& tr = w_.get<Transform>(e);
         tr.pos = {p.x, tr.pos.y, p.z};
     }
     void placed(Entity e, vs::VehicleDrive& c) override {
-        const Fixed mpc = d_.rules_.metersPerCell;
+        const Real mpc = d_.rules_.metersPerCell;
         w_.get<Unit>(e).facing = forwardOf(c.controller.yaw);
-        if (auto* mb = w_.tryGet<Mobile>(e)) { mb->moving = false; mb->vel = {c.controller.velocity.x / mpc, Fixed{}, c.controller.velocity.z / mpc}; }
+        if (auto* mb = w_.tryGet<Mobile>(e)) { mb->moving = false; mb->vel = {c.controller.velocity.x / mpc, Real{}, c.controller.velocity.z / mpc}; }
         if (c.driver.valid() && w_.alive(c.driver)) w_.get<Transform>(c.driver).pos = w_.get<Transform>(e).pos;
     }
-    void damage(Entity victim, Fixed amount, Entity by, uint8_t player) override {
-        if (w_.alive(victim) && w_.get<Unit>(victim).hp.raw > 0) d_.m_->dealDamage(sim_, victim, amount, 0, by, player);
+    void damage(Entity victim, Real amount, Entity by, uint8_t player) override {
+        if (w_.alive(victim) && w_.get<Unit>(victim).hp > Real{}) d_.m_->dealDamage(sim_, victim, amount, 0, by, player);
     }
 private:
     Driving& d_;
@@ -146,7 +146,7 @@ class Driving::Seats final : public vs::RaceHost {
 public:
     Seats(Driving& d, Simulation& sim, vs::VehicleHost& host) : d_(d), sim_(sim), w_(sim.world()), host_(host) {}
     void placeOnGrid(size_t, Entity car, vs::VehicleDrive& c, const vl::RaceGridSlot& g) override {
-        const Fixed mpc = d_.rules_.metersPerCell;
+        const Real mpc = d_.rules_.metersPerCell;
         vl::respawnVehicle(d_.rules_.type(c.type)->def, c.controller, g.position, g.yaw);
         Transform& tr = w_.get<Transform>(car);
         tr.pos = {g.position.x / mpc, tr.pos.y, g.position.z / mpc};
@@ -156,7 +156,7 @@ public:
         auto* td = d_.m_->directControl()->store(sim_);
         const uint8_t player = uint8_t(std::min<size_t>(i + 1, 255));
         const Entity hero = td && player < td->pilots.size() ? td->pilots[player].hero : kNullEntity;
-        const bool bot = (i < d_.race_->bots.size() && d_.race_->bots[i]) || !w_.alive(hero) || w_.get<Unit>(hero).hp.raw <= 0;
+        const bool bot = (i < d_.race_->bots.size() && d_.race_->bots[i]) || !w_.alive(hero) || w_.get<Unit>(hero).hp <= Real{};
         if (!bot) {
             if (Entity other = vs::vehicleOf(w_, hero); other.valid()) d_.leave(sim_, other, hero, true);
             const Entity at = vs::driveOf(w_, car)->driver;
@@ -174,7 +174,7 @@ public:
     }
     vl::VehicleInput pedals(size_t, Entity car, const vs::VehicleDrive& c) override { return vs::ownPedals(host_, car, c); }
     void respawned(size_t, Entity car, vs::VehicleDrive& c) override {
-        const Fixed mpc = d_.rules_.metersPerCell;
+        const Real mpc = d_.rules_.metersPerCell;
         Transform& tr = w_.get<Transform>(car);
         tr.pos = {c.controller.position.x / mpc, tr.pos.y, c.controller.position.z / mpc};
         w_.get<Unit>(car).facing = forwardOf(c.controller.yaw);
@@ -210,7 +210,7 @@ void Driving::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
     if (!m.directControl() || !m.directControl()->active()) throw std::runtime_error("driving: needs the 'topDown' block (the hero is the driver)");
     rules_.doorTicks = uint32_t((rules_.doorSeconds * int64_t(sim.tickRate())).toInt());
     // how far a body of each type reaches from its centre (cars: half their length): the sweep's cheap first test
-    reach_.assign(m.rules().types.size(), Fixed{});
+    reach_.assign(m.rules().types.size(), Real{});
     for (size_t i = 0; i < reach_.size(); ++i) reach_[i] = m.rules().types[i].radius;
     for (auto& v : rules_.vehicles) if (size_t(v.type) < reach_.size()) reach_[size_t(v.type)] = fxMax(v.length / 2, v.width / 2);
     sim.world().setResource<DrivingDecks>();
@@ -235,7 +235,7 @@ bool Driving::setAutopilot(Simulation& sim, Entity vehicle, const vl::VehicleInp
 bool Driving::clearAutopilot(Simulation& sim, Entity vehicle) { return active() && vs::clearAutopilot(sim.world(), vehicle); }
 bool Driving::setLocked(Simulation& sim, Entity vehicle, bool locked) { return active() && vs::setLocked(sim.world(), vehicle, locked); }
 bool Driving::locked(Simulation& sim, Entity vehicle) const { return active() && vs::isLocked(sim.world(), vehicle); }
-Fixed Driving::speed(Simulation& sim, Entity vehicle) const { return active() ? vs::speedOf(sim.world(), vehicle) : Fixed{}; }
+Real Driving::speed(Simulation& sim, Entity vehicle) const { return active() ? vs::speedOf(sim.world(), vehicle) : Real{}; }
 
 void Driving::hash(Simulation& sim, Hasher& h) const {
     if (!active()) return;
@@ -291,16 +291,16 @@ void Driving::loadMap(Simulation& sim, const Json& map, const Json& roadTypes) {
         DrivingDeck d;
         d.id = dj.getStr("id");
         const std::string where = "map decks" + (d.id.empty() ? std::string() : " '" + d.id + "'");
-        d.width = number(dj, "width", Fixed::fromInt(2), where, true);
+        d.width = number(dj, "width", Real::fromInt(2), where, true);
         const Json& path = dj["path"];
         if (!path.isArray() || path.size() < 2) throw std::runtime_error(where + ".path: needs at least two points [x, z] or [x, z, height]");
         for (auto& pj : path.items()) {
             if (!pj.isArray() || pj.size() < 2 || pj.size() > 3) throw std::runtime_error(where + ".path: a point is [x, z] or [x, z, height]");
-            const Vec3 p{pj[size_t(0)].fx(), pj.size() > 2 ? pj[size_t(2)].fx() : Fixed{}, pj[size_t(1)].fx()};
-            Fixed at{};
+            const Vec3 p{pj[size_t(0)].fx(), pj.size() > 2 ? pj[size_t(2)].fx() : Real{}, pj[size_t(1)].fx()};
+            Real at{};
             if (!d.pts.empty()) {
-                const Fixed len = flat(p - d.pts.back()).length();
-                if (len < Fixed::fromRatio(1, 16)) throw std::runtime_error(where + ".path: two points in the same place");
+                const Real len = flat(p - d.pts.back()).length();
+                if (len < Real::fromRatio(1, 16)) throw std::runtime_error(where + ".path: two points in the same place");
                 at = d.at.back() + len;
             }
             d.pts.push_back(p);
@@ -322,16 +322,16 @@ int Driving::deckIndex(Simulation& sim, const std::string& id) const {
     return -1;
 }
 
-Fixed Driving::height(Simulation& sim, Entity vehicle) const {
+Real Driving::height(Simulation& sim, Entity vehicle) const {
     const auto* ds = decks(sim);
     const vs::VehicleDrive* c = car(sim, vehicle);
     if (!ds || !c || c->deck < 0) return {};
     const DrivingDeck& d = (*ds)[size_t(c->deck)];
-    const Fixed mpc = rules_.metersPerCell;
-    const DeckSpot s = deckSpot(d, Vec3{c->controller.position.x / mpc, Fixed{}, c->controller.position.z / mpc});
+    const Real mpc = rules_.metersPerCell;
+    const DeckSpot s = deckSpot(d, Vec3{c->controller.position.x / mpc, Real{}, c->controller.position.z / mpc});
     for (size_t i = 0; i + 1 < d.pts.size(); ++i)
         if (s.along <= d.at[i + 1] || i + 2 == d.pts.size())
-            return d.pts[i].y + (d.pts[i + 1].y - d.pts[i].y) * fxClamp((s.along - d.at[i]) / (d.at[i + 1] - d.at[i]), Fixed{}, kUnit);
+            return d.pts[i].y + (d.pts[i + 1].y - d.pts[i].y) * fxClamp((s.along - d.at[i]) / (d.at[i + 1] - d.at[i]), Real{}, kUnit);
     return {};
 }
 
@@ -355,7 +355,7 @@ void Driving::adoptAndDrop(Simulation& sim) {
     // gone or destroyed vehicles: the driver is thrown out where the wreck is (in the vehicles' entity order)
     struct Gone { Entity car, hero; };
     std::vector<Gone> gone;
-    w.eachExisting<vs::VehicleDrive>([&](Entity e, vs::VehicleDrive& c) { if (w.get<Unit>(e).hp.raw <= 0) gone.push_back({e, c.driver}); });
+    w.eachExisting<vs::VehicleDrive>([&](Entity e, vs::VehicleDrive& c) { if (w.get<Unit>(e).hp <= Real{}) gone.push_back({e, c.driver}); });
     w.eachExisting<vs::VehicleOccupant>([&](Entity hero, vs::VehicleOccupant& o) { if (!w.alive(o.vehicle)) gone.push_back({o.vehicle, hero}); });
     std::sort(gone.begin(), gone.end(), [](const Gone& a, const Gone& b) { return a.car.index < b.car.index; });
     for (const Gone& g : gone) {
@@ -364,7 +364,7 @@ void Driving::adoptAndDrop(Simulation& sim) {
     }
     std::vector<Entity> fresh;
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform&) {
-        if (u.hp.raw <= 0 || (u.flags & (kUnitOffMap | kUnitUnderConstruction)) || !typeOf(u.type)) return;
+        if (u.hp <= Real{} || (u.flags & (kUnitOffMap | kUnitUnderConstruction)) || !typeOf(u.type)) return;
         if (!w.has<vs::VehicleDrive>(e)) fresh.push_back(e);
     });
     std::sort(fresh.begin(), fresh.end(), [](Entity a, Entity b) { return a.index < b.index; });
@@ -376,22 +376,22 @@ void Driving::adoptOne(Simulation& sim, Entity e) {
     Unit& u = w.get<Unit>(e);
     const vs::VehicleType& vt = *typeOf(u.type);
     const Vec3 p = w.get<Transform>(e).pos;
-    vs::addVehicle(w, e, vt, {p.x * rules_.metersPerCell, Fixed{}, p.z * rules_.metersPerCell}, Fixed::fromRaw(DirectControl::angleOf(u.facing)));
+    vs::addVehicle(w, e, vt, {p.x * rules_.metersPerCell, Real{}, p.z * rules_.metersPerCell}, fromQ16(DirectControl::angleOf(u.facing)));
     w.get<Unit>(e).flags |= kUnitPossessed;          // unit orders and the movement system leave it to this file
     if (auto* o = w.tryGet<Orders>(e)) o->queue.clear();
     if (w.has<Mobile>(e)) m_->stopMoving(sim, e);
 }
 
-bool Driving::adopt(Simulation& sim, Entity e, Fixed speed) {
+bool Driving::adopt(Simulation& sim, Entity e, Real speed) {
     World& w = sim.world();
     if (!active() || !w.alive(e) || !w.has<Transform>(e)) return false;
     Unit& u = w.get<Unit>(e);
-    if (u.hp.raw <= 0 || (u.flags & (kUnitOffMap | kUnitUnderConstruction)) || !typeOf(u.type)) return false;
+    if (u.hp <= Real{} || (u.flags & (kUnitOffMap | kUnitUnderConstruction)) || !typeOf(u.type)) return false;
     if (!w.has<vs::VehicleDrive>(e)) adoptOne(sim, e);
     vs::VehicleDrive* c = vs::driveOf(w, e);
     if (!c) return false;
     const Vec3 f = forwardOf(c->controller.yaw);
-    c->controller.velocity = Vec3{f.x * speed, Fixed{}, f.z * speed};
+    c->controller.velocity = Vec3{f.x * speed, Real{}, f.z * speed};
     return true;
 }
 
@@ -400,17 +400,17 @@ Entity Driving::enterTarget(Simulation& sim, Entity hero) const {
     const auto* ds = decks(sim);
     if (!ds || !w.alive(hero)) return kNullEntity;
     const Unit& hu = w.get<Unit>(hero);
-    if (hu.hp.raw <= 0 || (hu.flags & kUnitOffMap)) return kNullEntity;
+    if (hu.hp <= Real{} || (hu.flags & kUnitOffMap)) return kNullEntity;
     const Vec3 hp = w.get<Transform>(hero).pos;
-    const Fixed hr = m_->rules().types[hu.type].radius;
+    const Real hr = m_->rules().types[hu.type].radius;
     Entity best = kNullEntity;
-    Fixed bestD{};
+    Real bestD{};
     for (Entity e : vs::vehicleEntities(w)) {
         const vs::VehicleDrive& c = *vs::driveOf(w, e);
         if (c.driver.valid()) continue;
         const Unit& cu = w.get<Unit>(e);
-        if (cu.hp.raw <= 0) continue;
-        const Fixed d = flat(w.get<Transform>(e).pos - hp).length() - typeOf(cu.type)->length / 2 - hr;
+        if (cu.hp <= Real{}) continue;
+        const Real d = flat(w.get<Transform>(e).pos - hp).length() - typeOf(cu.type)->length / 2 - hr;
         if (d > rules_.enterRange) continue;
         if (c.deck >= 0 && deckDeep((*ds)[size_t(c.deck)], w.get<Transform>(e).pos)) continue;   // above / below the hero
         if (!best.valid() || d < bestD) { best = e; bestD = d; }   // entity order: ties keep the lower index
@@ -441,7 +441,7 @@ bool Driving::leave(Simulation& sim, Entity car, Entity hero, bool forced) {
     const vs::VehicleOccupant* o = w.tryGet<vs::VehicleOccupant>(hero);
     if (!c && !o) return true;
     const Vec3 at = c ? c->controller.position : o->position;
-    const Fixed yaw = c ? c->controller.yaw : o->yaw, v = c ? vl::vehicleForwardSpeed(c->controller) : o->speed;
+    const Real yaw = c ? c->controller.yaw : o->yaw, v = c ? vl::vehicleForwardSpeed(c->controller) : o->speed;
     const int deck = c ? c->deck : o->deck;
     if (!forced && fxAbs(v) > rules_.exitSpeed) return false;
     Unit& hu = w.get<Unit>(hero);
@@ -450,9 +450,9 @@ bool Driving::leave(Simulation& sim, Entity car, Entity hero, bool forced) {
     const Vec3 pos{at.x / rules_.metersPerCell, w.get<Transform>(hero).pos.y, at.z / rules_.metersPerCell};
     if (const auto* ds = decks(sim); ds && deck >= 0 && deck < int(ds->size()) && !forced && deckDeep((*ds)[size_t(deck)], pos)) return false;   // no way down from a bridge, no door room in a tunnel
     const Vec3 f = forwardOf(yaw), r = rightOf(f);
-    Fixed len = kUnit, wid = kHalf;
+    Real len = kUnit, wid = kHalf;
     if (w.alive(car)) if (auto* vt = typeOf(w.get<Unit>(car).type)) { len = vt->length; wid = vt->width; }
-    const Fixed side = wid / 2 + ht.radius + Fixed::fromRatio(1, 10), ends = len / 2 + ht.radius + Fixed::fromRatio(1, 10);
+    const Real side = wid / 2 + ht.radius + Real::fromRatio(1, 10), ends = len / 2 + ht.radius + Real::fromRatio(1, 10);
     const Vec3 spots[4] = {pos + r * side, pos - r * side, pos - f * ends, pos + f * ends};   // driver's door (left on screen) first
     Vec3 out = pos;
     bool found = false;
@@ -462,7 +462,7 @@ bool Driving::leave(Simulation& sim, Entity car, Entity hero, bool forced) {
     w.get<Transform>(hero).pos = out;
     hu.facing = f;
     vs::unseatDriver(w, c, hero, sim.tick() + rules_.doorTicks);
-    if (forced && rules_.wreckDamage.raw > 0) m_->dealDamage(sim, hero, rules_.wreckDamage, 0, car, 0);
+    if (forced && rules_.wreckDamage > Real{}) m_->dealDamage(sim, hero, rules_.wreckDamage, 0, car, 0);
     return true;
 }
 
@@ -496,7 +496,7 @@ vl::VehicleInput Driving::heroPedals(Simulation& sim, const vs::VehicleDrive& c,
     ok = td && c.player < td->pilots.size();
     if (!ok) return {};
     const direct_control::Input& s = td->pilots[c.player].input;
-    const vl::DriveScreenStick stick{Fixed::fromRaw(s.moveAngle), Fixed::fromRatio(s.moveMag, direct_control::kMagMax), s.fire};
+    const vl::DriveScreenStick stick{fromQ16(s.moveAngle), Real::fromRatio(s.moveMag, direct_control::kMagMax), s.fire};
     return vs::stickPedals(rules_, stick, c.controller);
 }
 
@@ -526,24 +526,24 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
     const Unit& u = w.get<Unit>(car);
     const UnitType& t = m_->rules().types[u.type];
     const vs::VehicleType& vt = *typeOf(u.type);
-    const Fixed mpc = rules_.metersPerCell;
-    const Fixed r = vt.width / 2, half = fxMax(vt.length / 2 - r, Fixed{});
+    const Real mpc = rules_.metersPerCell;
+    const Real r = vt.width / 2, half = fxMax(vt.length / 2 - r, Real{});
     const Vec3 f = forwardOf(c.controller.yaw);
-    const Fixed offs[3] = {-half, Fixed{}, half};
+    const Real offs[3] = {-half, Real{}, half};
     vs::VehicleSweep out;
-    Fixed& crash = out.impact;
+    Real& crash = out.impact;
 
     // levels: any part of the body inside a mouth puts the car on that deck; the whole body past an end takes it off
     if (c.deck >= 0) {
         bool allOut = true;
-        for (Fixed off : offs) if (!deckSpot(decks[size_t(c.deck)], pos + f * off).outside) allOut = false;
+        for (Real off : offs) if (!deckSpot(decks[size_t(c.deck)], pos + f * off).outside) allOut = false;
         if (allOut) c.deck = -1;
     }
     for (size_t i = 0; i < decks.size() && c.deck < 0; ++i) {
         const DrivingDeck& d = decks[i];
         if (!deckMayTouchBody(d, pos, half)) continue;
-        const Fixed m = deckMouth(d);
-        for (Fixed off : offs) {
+        const Real m = deckMouth(d);
+        for (Real off : offs) {
             const DeckSpot s = deckSpot(d, pos + f * off);
             if (!s.outside && s.side <= d.width / 2 && (s.along <= m || s.along >= d.length() - m)) { c.deck = int16_t(i); break; }
         }
@@ -551,14 +551,14 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
 
     // walls: push out of the deepest overlap, a few times
     for (int pass = 0; pass < 4; ++pass) {
-        Fixed deepest{};
+        Real deepest{};
         Vec3 normal{};
-        for (Fixed off : offs) {
+        for (Real off : offs) {
             const Vec3 cp = pos + f * off;
             if (c.deck >= 0) {   // on a deck its own walls count, not the map under / around it; the mouths are open
                 const DrivingDeck& d = decks[size_t(c.deck)];
                 const DeckSpot s = deckSpot(d, cp);
-                const Fixed room = fxMax(d.width / 2 - r, Fixed{});
+                const Real room = fxMax(d.width / 2 - r, Real{});
                 if (s.outside || s.side <= room) continue;
                 if (s.side - room + kGap > deepest) { deepest = s.side - room + kGap; normal = s.toAxis / s.side; }
                 continue;
@@ -567,25 +567,25 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
             for (int y = y0; y <= y1; ++y)
                 for (int x = x0; x <= x1; ++x) {
                     if (g.passable(x, y, t.pathLayer)) continue;
-                    const Vec3 q{fxClamp(cp.x, Fixed::fromInt(x), Fixed::fromInt(x + 1)), Fixed{}, fxClamp(cp.z, Fixed::fromInt(y), Fixed::fromInt(y + 1))};
+                    const Vec3 q{fxClamp(cp.x, Real::fromInt(x), Real::fromInt(x + 1)), Real{}, fxClamp(cp.z, Real::fromInt(y), Real::fromInt(y + 1))};
                     const Vec3 dv = flat(cp - q);
-                    const Fixed dist = dv.length();
+                    const Real dist = dv.length();
                     if (dist >= r) continue;
                     Vec3 nrm;
-                    if (dist.raw > 0) nrm = dv / dist;
+                    if (dist > Real{}) nrm = dv / dist;
                     else {   // the centre is inside the cell: leave through the nearest face
-                        const Fixed l = cp.x - Fixed::fromInt(x), rr = Fixed::fromInt(x + 1) - cp.x, tp = cp.z - Fixed::fromInt(y), bt = Fixed::fromInt(y + 1) - cp.z;
-                        const Fixed m = fxMin(fxMin(l, rr), fxMin(tp, bt));
-                        if (m == l) nrm = Vec3{-kUnit, Fixed{}, Fixed{}};
-                        else if (m == rr) nrm = Vec3{kUnit, Fixed{}, Fixed{}};
-                        else if (m == tp) nrm = Vec3{Fixed{}, Fixed{}, -kUnit};
-                        else nrm = Vec3{Fixed{}, Fixed{}, kUnit};
+                        const Real l = cp.x - Real::fromInt(x), rr = Real::fromInt(x + 1) - cp.x, tp = cp.z - Real::fromInt(y), bt = Real::fromInt(y + 1) - cp.z;
+                        const Real m = fxMin(fxMin(l, rr), fxMin(tp, bt));
+                        if (m == l) nrm = Vec3{-kUnit, Real{}, Real{}};
+                        else if (m == rr) nrm = Vec3{kUnit, Real{}, Real{}};
+                        else if (m == tp) nrm = Vec3{Real{}, Real{}, -kUnit};
+                        else nrm = Vec3{Real{}, Real{}, kUnit};
                     }
-                    const Fixed depth = r - dist + kGap;
+                    const Real depth = r - dist + kGap;
                     if (depth > deepest) { deepest = depth; normal = nrm; }
                 }
         }
-        if (deepest.raw <= 0) break;
+        if (deepest <= Real{}) break;
         pos += normal * deepest;
         crash = fxMax(crash, vl::vehicleResolveCollision(c.controller, c.controller.position, normal, rules_.restitution));
         c.controller.yawRate = c.controller.yawRate / 2;
@@ -593,17 +593,17 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
     }
 
     // other bodies
-    struct Near { Entity e; Vec3 p; Fixed r; };
+    struct Near { Entity e; Vec3 p; Real r; };
     std::vector<Near> near;
-    gs.hash.query(pos, vt.length + Fixed::fromInt(2), [&](Entity o) {
+    gs.hash.query(pos, vt.length + Real::fromInt(2), [&](Entity o) {
         if (o == car || o == c.driver) return;
         auto* ou = w.tryGet<Unit>(o);
-        if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap)) return;
+        if (!ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap)) return;
         const UnitType& ot = m_->rules().types[ou->type];
         if (ot.structure || (ot.layer & kLayerAir)) return;
         // too far to touch whatever the headings (no square root; a city block has dozens of bodies in the query)
         const Vec3 op = w.get<Transform>(o).pos;
-        const Fixed touch = half + r + reach_[ou->type] + Fixed::fromRatio(1, 32);   // (a little over: the exact test follows)
+        const Real touch = half + r + reach_[ou->type] + Real::fromRatio(1, 32);   // (a little over: the exact test follows)
         if (flat(pos - op).lengthSq() >= touch * touch) return;
         near.push_back({o, op, ot.radius});
     });
@@ -612,20 +612,20 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
         vs::VehicleDrive* oc = vs::driveOf(w, o.e);
         if (levelsApart(decks, c.deck, pos, oc ? oc->deck : -1, o.p)) continue;   // one of them is on a bridge or in a tunnel
         const vs::VehicleType* ovt = oc ? typeOf(w.get<Unit>(o.e).type) : nullptr;
-        const Fixed orad = ovt ? ovt->width / 2 : o.r;
-        const Fixed ohalf = ovt ? fxMax(ovt->length / 2 - orad, Fixed{}) : Fixed{};
+        const Real orad = ovt ? ovt->width / 2 : o.r;
+        const Real ohalf = ovt ? fxMax(ovt->length / 2 - orad, Real{}) : Real{};
         const Vec3 of = oc ? forwardOf(oc->controller.yaw) : Vec3{};
-        const Fixed ooffs[3] = {-ohalf, Fixed{}, ohalf};
-        Fixed deepest{};
+        const Real ooffs[3] = {-ohalf, Real{}, ohalf};
+        Real deepest{};
         Vec3 normal{};
-        for (Fixed off : offs)
+        for (Real off : offs)
             for (int k = 0; k < (oc ? 3 : 1); ++k) {
                 const Vec3 dv = flat(pos + f * off - (o.p + of * ooffs[k]));
-                const Fixed dist = dv.length(), minD = r + orad;
+                const Real dist = dv.length(), minD = r + orad;
                 if (dist >= minD) continue;
-                if (minD - dist > deepest) { deepest = minD - dist; normal = dist.raw > 0 ? dv / dist : Vec3{} - f; }
+                if (minD - dist > deepest) { deepest = minD - dist; normal = dist > Real{} ? dv / dist : Vec3{} - f; }
             }
-        if (deepest.raw <= 0) continue;
+        if (deepest <= Real{}) continue;
         if (oc) {   // car against car: share the push, exchange the closing speed
             pos += normal * (deepest / 2);
             const Vec3 shift = normal * (deepest / 2);
@@ -633,8 +633,8 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
             Transform& otr = w.get<Transform>(o.e);
             otr.pos = {otr.pos.x - shift.x, otr.pos.y, otr.pos.z - shift.z};
             // equal masses: half the closing speed each way (the shared pair rule, VehicleControllers.h)
-            const Fixed j = vl::vehicleResolvePair(c.controller, oc->controller, normal, rules_.restitution);
-            if (j.raw > 0) {
+            const Real j = vl::vehicleResolvePair(c.controller, oc->controller, normal, rules_.restitution);
+            if (j > Real{}) {
                 crash = fxMax(crash, j);
                 out.hits.push_back({vs::VehicleHit::Crash, o.e, j});
             }
@@ -642,16 +642,16 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
             continue;
         }
         const UnitType& ot = m_->rules().types[w.get<Unit>(o.e).type];
-        if (ot.speed.raw <= 0) {   // things that never move (trees, lamp posts, hydrants) are solid
+        if (ot.speed <= Real{}) {   // things that never move (trees, lamp posts, hydrants) are solid
             pos += normal * deepest;
             crash = fxMax(crash, vl::vehicleResolveCollision(c.controller, c.controller.position, normal, rules_.restitution));
             out.hit = true;
             continue;
         }
-        const Fixed closing = -c.controller.velocity.dot(normal);
+        const Real closing = -c.controller.velocity.dot(normal);
         if (closing > rules_.runOverMinSpeed) {   // run over: the car barely notices
             out.hits.push_back({vs::VehicleHit::RunOver, o.e, closing});
-            c.controller.velocity = c.controller.velocity * Fixed::fromRatio(98, 100);
+            c.controller.velocity = c.controller.velocity * Real::fromRatio(98, 100);
             continue;
         }
         const Vec3 np = o.p - normal * deepest;
@@ -660,22 +660,22 @@ bool Driving::collide(Simulation& sim, Entity car, Vec3& pos, vs::VehicleImpacts
             otr.pos = {np.x, otr.pos.y, np.z};
         } else {
             pos += normal * deepest;
-            vl::vehicleResolveCollision(c.controller, c.controller.position, normal, Fixed{});
+            vl::vehicleResolveCollision(c.controller, c.controller.position, normal, Real{});
             out.hit = true;
         }
     }
     // static colliders (Colliders.h): solid like the bodies above that never move (bollards, benches, beds)
     if (!gs.colliders.empty() && c.deck < 0)
         gs.colliders.query(pos.xz(), half + r, kLayerGround, [&](size_t, const StaticColliders::Item& o) {
-            Fixed deepest{};
+            Real deepest{};
             Vec3 normal{};
-            for (Fixed off : offs) {
-                const Vec3 dv = flat(pos + f * off - Vec3{o.p.x, Fixed{}, o.p.y});
-                const Fixed dist = dv.length(), minD = r + o.r;
+            for (Real off : offs) {
+                const Vec3 dv = flat(pos + f * off - Vec3{o.p.x, Real{}, o.p.y});
+                const Real dist = dv.length(), minD = r + o.r;
                 if (dist >= minD) continue;
-                if (minD - dist > deepest) { deepest = minD - dist; normal = dist.raw > 0 ? dv / dist : Vec3{} - f; }
+                if (minD - dist > deepest) { deepest = minD - dist; normal = dist > Real{} ? dv / dist : Vec3{} - f; }
             }
-            if (deepest.raw <= 0) return;
+            if (deepest <= Real{}) return;
             pos += normal * deepest;
             crash = fxMax(crash, vl::vehicleResolveCollision(c.controller, c.controller.position, normal, rules_.restitution));
             out.hit = true;

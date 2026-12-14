@@ -24,10 +24,10 @@ inline std::vector<evolve::PlanetWeatherMapping> studioForestWeatherMappings(
             }else if(item.has("entity"))return {};
             const int bi=surface.findBody(at->getStr("body"));const auto face=(*at)["face"].integer(-1);
             if(bi<0||!surface.bodies[size_t(bi)].hasSurface()||!(*at)["face"].isNumber()||
-               face<0||face>5||(*at)["face"].fx()!=Fixed::fromInt(face)||!(*at)["x"].isNumber()||!(*at)["y"].isNumber())return {};
+               face<0||face>5||(*at)["face"].fx()!=Real::fromInt(face)||!(*at)["x"].isNumber()||!(*at)["y"].isNumber())return {};
             const auto& body=surface.bodies[size_t(bi)];
-            const auto x=(*at)["x"].fx(),y=(*at)["y"].fx(),n=Fixed::fromInt(body.faceSize);
-            if(x<Fixed{}||y<Fixed{}||x>n||y>n)return {};
+            const auto x=(*at)["x"].fx(),y=(*at)["y"].fx(),n=Real::fromInt(body.faceSize);
+            if(x<Real{}||y<Real{}||x>n||y>n)return {};
             const auto dir=surface.cubeOf(bi).dirFromFace(int(face),x,y);
             const auto pos=surface.project(game::Surface::anchor(bi)+dir*body.radius);
             const auto cx=wp::planetBankInteger(item,"x",0,-1000000,1000000);
@@ -35,7 +35,7 @@ inline std::vector<evolve::PlanetWeatherMapping> studioForestWeatherMappings(
             const auto cell=physis::cellAt(ecs,int32_t(cx),int32_t(cz));
             if(!ecs.alive(cell)||!used.insert(cell.packed()).second)return {};
             const auto coverage=wp::planetBankInteger(item,"coverageMetres",32,1,4096);
-            result.push_back({cell,body.id,pos,Fixed::fromInt(coverage)});
+            result.push_back({cell,body.id,pos,Real::fromInt(coverage)});
         }
     }catch(const std::exception&){return {};}
     return result;
@@ -50,15 +50,15 @@ inline Vec3 studioPlanetStormWind(const game::Surface& surface,
     const auto center=lib::worldprocess::surfaceFrame(&surface,event.center);
     if(!center||center->body!=frame.body||!physis::stormActive(event,tick))return {};
     const auto turns=spatial::sphereArcTurns(center->up,frame.up);
-    if(turns>=Fixed::fromRatio(499,1000))return {};
+    if(turns>=Real::fromRatio(499,1000))return {};
     const auto arc=turns*spatial::kFxTwoPi*surface.bodies[size_t(frame.body)].radius;
     if(arc>=event.outerRadiusMeters)return {};
     const auto dy=surface.altitude(position)-surface.altitude(event.center);
     auto local=event;local.center={};
-    const auto influence=physis::stormContribution(local,{arc,dy,Fixed{}},tick);
-    if(!arc.raw)return frame.up*influence.wind.y;
-    const auto outward=spatial::sphereTangentToward(frame.up,center->up)*Fixed::fromInt(-1);
-    if(!outward.lengthSq().raw)return {};
+    const auto influence=physis::stormContribution(local,{arc,dy,Real{}},tick);
+    if(!q16(arc))return frame.up*influence.wind.y;
+    const auto outward=spatial::sphereTangentToward(frame.up,center->up)*Real::fromInt(-1);
+    if(!q16(outward.lengthSq()))return {};
     const auto swirl=fxNormalize(Vec3{outward.y*frame.up.z-outward.z*frame.up.y,
         outward.z*frame.up.x-outward.x*frame.up.z,outward.x*frame.up.y-outward.y*frame.up.x});
     return outward*influence.wind.x+frame.up*influence.wind.y+swirl*influence.wind.z;
@@ -67,7 +67,7 @@ inline void studioForestWeatherSample(Json& row,const World& ecs,const game::Sur
         const lib::worldprocess::SurfaceFrame& frame,Vec3 position,
         const std::vector<evolve::PlanetWeatherMapping>& mappings,bool localWindAllowed,bool stormsAllowed){
     const auto* state=ecs.resourceConst<physis::State>();if(!state)return;
-    const evolve::PlanetWeatherMapping* best=nullptr;Fixed nearest{};
+    const evolve::PlanetWeatherMapping* best=nullptr;Real nearest{};
     const auto body=surface.bodies[size_t(frame.body)].id;
     for(const auto& candidate:mappings){
         if(candidate.bodyId!=body)continue;
@@ -94,9 +94,9 @@ inline void studioForestWeatherSample(Json& row,const World& ecs,const game::Sur
     if(localWindAllowed){
         wind=wind+physis::localWindAt(ecs,position,state->tick);
         ecs.eachExistingConst<physis::WindShelter>([&](Entity,const physis::WindShelter& shelter){
-            if(shelter.radiusMeters<=Fixed{})return;
+            if(shelter.radiusMeters<=Real{})return;
             const auto weight=physis::radialWeight(position-shelter.center,shelter.radiusMeters);
-            wind=wind*(1_fx-fxClamp(shelter.attenuation,Fixed{},1_fx)*weight);
+            wind=wind*(1_fx-fxClamp(shelter.attenuation,Real{},1_fx)*weight);
         });
         available=true;
     }

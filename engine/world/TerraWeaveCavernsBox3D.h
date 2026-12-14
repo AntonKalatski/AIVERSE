@@ -20,7 +20,7 @@ inline physics::BodyDesc makeCavernsBox3DBody(const CutNativePayload& payload,
     body.shape=physics::ShapeKind::Mesh;
     body.category=physics::kCategoryStatic;body.userData=userData;
     body.position={float(ox),0,float(oz)};
-    const Vec3 origin{Fixed::fromInt(ox),{},Fixed::fromInt(oz)};
+    const Vec3 origin{Real::fromInt(ox),{},Real::fromInt(oz)};
     std::map<std::tuple<int64_t,int64_t,int64_t>,int32_t> positions;
     body.indices.reserve(payload.collision.size()*3);
     for(const auto& t:payload.collision) {
@@ -28,7 +28,7 @@ inline physics::BodyDesc makeCavernsBox3DBody(const CutNativePayload& payload,
             throw std::invalid_argument("Caverns invalid Box3D triangle");
         for(const Vec3 p:{t.a,t.b,t.c}) {
             const auto v=p-origin;
-            auto key=std::make_tuple(v.x.raw,v.y.raw,v.z.raw);
+            auto key=std::make_tuple(q16(v.x),q16(v.y),q16(v.z));
             auto it=positions.find(key);
             int32_t index;
             if(it==positions.end()){

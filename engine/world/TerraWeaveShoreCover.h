@@ -8,15 +8,15 @@ namespace aiverse::terraweave {
 struct ShoreCover {
     uint32_t sandPermille=0,wetPermille=0;
 };
-inline Fixed shoreSmooth(Fixed from,Fixed to,Fixed value) {
+inline Real shoreSmooth(Real from,Real to,Real value) {
     const auto t=fxClamp((value-from)/(to-from),0_fx,1_fx);
     return t*t*(3_fx-2_fx*t);
 }
-inline ShoreCover shoreCover(Fixed outsideDistance,Fixed heightAboveWater,Fixed bankWidth=6_fx) {
+inline ShoreCover shoreCover(Real outsideDistance,Real heightAboveWater,Real bankWidth=6_fx) {
     if(bankWidth<1_fx||bankWidth>100_fx)throw std::invalid_argument("Terra shore width1..100m");
     const auto horizontal=1_fx-shoreSmooth(0_fx,bankWidth,fxMax(outsideDistance,0_fx));
-    const auto sand=horizontal*(1_fx-shoreSmooth(Fixed::fromRatio(35,100),Fixed::fromRatio(25,10),heightAboveWater));
-    const auto wet=horizontal*(1_fx-shoreSmooth(Fixed::fromRatio(5,100),Fixed::fromRatio(45,100),heightAboveWater));
+    const auto sand=horizontal*(1_fx-shoreSmooth(Real::fromRatio(35,100),Real::fromRatio(25,10),heightAboveWater));
+    const auto wet=horizontal*(1_fx-shoreSmooth(Real::fromRatio(5,100),Real::fromRatio(45,100),heightAboveWater));
     return {uint32_t((fxClamp(sand,0_fx,1_fx)*1000_fx).floorInt()),
             uint32_t((fxClamp(wet,0_fx,1_fx)*1000_fx).floorInt())};
 }

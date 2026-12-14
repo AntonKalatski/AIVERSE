@@ -21,7 +21,7 @@ static void rockIsNotErodible(){
     rock.bedrockCm=-500;
     rock.suspendedCm=200;
     nw::ShoreErosionForcing violent;
-    violent.flow={Fixed::fromInt(40),Fixed{},Fixed::fromInt(40)};
+    violent.flow={Real::fromInt(40),Real{},Real::fromInt(40)};
     violent.waveEnergyPermille=1000;
     violent.wetContactPermille=1000;
     violent.bankSlopePermille=8000;
@@ -136,10 +136,10 @@ static void obstructionIndexMatchesScan(){
         const Entity e=w.create();
         nw::WaterFlowObstructionComponent o;
         o.waterBody=i%3==2?bodyB:bodyA;
-        o.center={Fixed::fromRatio(i*37,10),Fixed::fromRatio(i*11-40,10)};
-        o.radius=Fixed::fromRatio(15+i*5,10);
-        o.bottomY=Fixed::fromRatio(-100+i*10,100);
-        o.topY=o.bottomY+Fixed::fromRatio(150+i*20,100);
+        o.center={Real::fromRatio(i*37,10),Real::fromRatio(i*11-40,10)};
+        o.radius=Real::fromRatio(15+i*5,10);
+        o.bottomY=Real::fromRatio(-100+i*10,100);
+        o.topY=o.bottomY+Real::fromRatio(150+i*20,100);
         o.permeabilityPermille=uint32_t(50+i*70);
         o.enabled=i%5!=4;
         w.add<nw::WaterFlowObstructionComponent>(e,o);
@@ -151,10 +151,10 @@ static void obstructionIndexMatchesScan(){
         w.eachExistingConst<nw::WaterFlowObstructionComponent>(
             [&](Entity id,const nw::WaterFlowObstructionComponent& obs){
                 if(!w.alive(id) || !obs.enabled || obs.waterBody!=body)return;
-                const Fixed fx=Fixed::fromRatio(x,100);
-                const Fixed fz=Fixed::fromRatio(z,100);
-                const Fixed top=Fixed::fromRatio(surface,100);
-                if(obs.topY<=top-Fixed::fromInt(1) || obs.bottomY>=top ||
+                const Real fx=Real::fromRatio(x,100);
+                const Real fz=Real::fromRatio(z,100);
+                const Real top=Real::fromRatio(surface,100);
+                if(obs.topY<=top-Real::fromInt(1) || obs.bottomY>=top ||
                    fxAbs(fx-obs.center.x)>=obs.radius ||
                    fxAbs(fz-obs.center.y)>=obs.radius)return;
                 strength=std::min(strength,obs.permeabilityPermille);
@@ -180,10 +180,10 @@ static void wakeTileCullMatchesShaderEllipse(){
         e.source=Entity{9,1};
         e.event.kind=kind;
         e.event.water=water;
-        e.event.radius=Fixed::fromInt(2);
-        e.event.strength=Fixed::fromInt(4);
+        e.event.radius=Real::fromInt(2);
+        e.event.strength=Real::fromInt(4);
         e.event.tick=1;
-        e.movementDirection={Fixed::fromInt(1),Fixed{}};
+        e.movementDirection={Real::fromInt(1),Real{}};
         return std::vector<nw::WaterPresentationEvent>{e};
     };
     const uint64_t bodyId=water.packed()+1;
@@ -324,11 +324,11 @@ static void rippleIndexPacketParity(){
         e.source=Entity{i+10,1};
         e.event.water=Entity{4+i%4,1};
         e.event.kind=i%2?nw::WaterInteractionKind::SurfaceWake:nw::WaterInteractionKind::Enter;
-        e.event.position={Fixed::fromInt(int(i%32)*12),Fixed{},Fixed::fromInt(int(i/32)*15)};
-        e.event.radius=Fixed::fromInt(2+i%8);
-        e.event.strength=Fixed::fromInt(4);
+        e.event.position={Real::fromInt(int(i%32)*12),Real{},Real::fromInt(int(i/32)*15)};
+        e.event.radius=Real::fromInt(2+i%8);
+        e.event.strength=Real::fromInt(4);
         e.event.tick=1;
-        e.movementDirection={Fixed::fromInt(1),Fixed{}};
+        e.movementDirection={Real::fromInt(1),Real{}};
         events.push_back(e);
     }
     field.ingest(events,1);

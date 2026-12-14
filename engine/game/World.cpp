@@ -38,7 +38,7 @@ void GameCore::sysCreep(Simulation& sim) {
 void GameCore::sysCapture(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     struct Flip { Entity point; uint8_t newOwner; uint8_t oldOwner; };
     std::vector<Flip> flips;
     w.each<Capture, Unit, Owner, Transform>([&](Entity e, Capture& cp, Unit& u, Owner& o, Transform& tr) {
@@ -49,7 +49,7 @@ void GameCore::sysCapture(Simulation& sim) {
         gs.hash.query(tr.pos, t.captureRadius, [&](Entity s) {
             if (s == e || !w.has<Mobile>(s)) return;
             auto* su = w.tryGet<Unit>(s);
-            if (!su || su->hp.raw <= 0) return;
+            if (!su || su->hp <= Real{}) return;
             uint8_t so = w.get<Owner>(s).player;
             if (so == 0 || so == kHostileNeutral || dist2D(w.get<Transform>(s).pos, tr.pos) > t.captureRadius) return;
             uint8_t team = teamOf(sim, so);
@@ -59,15 +59,15 @@ void GameCore::sysCapture(Simulation& sim) {
         });
         if (contested || presentTeam == 0) return;
         const uint8_t ownerTeam = o.player != 0 ? teamOf(sim, o.player) : 0;
-        Fixed step = dt / fxMax(t.captureTime, Fixed::fromRatio(1, 10));
+        Real step = dt / fxMax(t.captureTime, Real::fromRatio(1, 10));
         if (ownerTeam == presentTeam) { cp.progress = fxMin(kOne, cp.progress + step); cp.team = presentTeam; return; }
         if (o.player != 0) {
             // neutralise first
             cp.progress -= step;
-            if (cp.progress.raw <= 0) { cp.progress = Fixed{}; flips.push_back({e, 0, o.player}); cp.team = 0; }
+            if (cp.progress <= Real{}) { cp.progress = Real{}; flips.push_back({e, 0, o.player}); cp.team = 0; }
             return;
         }
-        if (cp.team != presentTeam) { cp.team = presentTeam; cp.progress = Fixed{}; }
+        if (cp.team != presentTeam) { cp.team = presentTeam; cp.progress = Real{}; }
         cp.progress += step;
         if (cp.progress >= kOne) { cp.progress = kOne; flips.push_back({e, presentPlayer, 0}); }
     });
@@ -99,7 +99,7 @@ void GameCore::sysCapture(Simulation& sim) {
         for (size_t a = 1; a < held.size(); ++a) {
             int most = 0;
             for (size_t b = 1; b < held.size(); ++b) if (b != a) most = std::max(most, held[b]);
-            if (most > held[a]) gs.tickets[a] = fxMax(Fixed{}, gs.tickets[a] - gs.victory.ticketDrain * (most - held[a]));
+            if (most > held[a]) gs.tickets[a] = fxMax(Real{}, gs.tickets[a] - gs.victory.ticketDrain * (most - held[a]));
         }
     }
 }
@@ -116,12 +116,12 @@ void GameCore::sysNeutrals(Simulation& sim) {
         auto* m = w.tryGet<Mobile>(e);
         if (!m) return;
         if (enc && encounters_->drives(w.get<Owner>(e).player, u.type)) return;   // rules "encounters" walk it (Encounters.cpp)
-        Fixed fromHome = dist2D(tr.pos, g.home);
+        Real fromHome = dist2D(tr.pos, g.home);
         if (t.wanders) {
             if (!m->moving && sim.tick() >= g.nextWander) {
-                Fixed r = t.wanderRadius;
+                Real r = t.wanderRadius;
                 for (int tries = 0; tries < 6; ++tries) {
-                    Vec3 p = g.home + Vec3{(sim.rng().unit() * 2 - kOne) * r, Fixed{}, (sim.rng().unit() * 2 - kOne) * r};
+                    Vec3 p = g.home + Vec3{(sim.rng().unit() * 2 - kOne) * r, Real{}, (sim.rng().unit() * 2 - kOne) * r};
                     if (!gs.grid.passableAt(p, t.pathLayer)) continue;
                     moves.push_back({e, p});
                     break;
@@ -134,14 +134,14 @@ void GameCore::sysNeutrals(Simulation& sim) {
             g.returning = true;
             if (auto* c = w.tryGet<Combat>(e)) c->target = kNullEntity;
             moves.push_back({e, g.home});
-        } else if (g.returning && fromHome < Fixed::fromInt(2)) {
+        } else if (g.returning && fromHome < Real::fromInt(2)) {
             g.returning = false;
             u.hp = stat(sim, e, Stat::MaxHp); // creeps heal when they reset
         } else if (g.returning && !m->moving) {
             moves.push_back({e, g.home});
         }
     });
-    for (auto& [e, p] : moves) moveTo(sim, e, p, Fixed::fromRatio(1, 2));
+    for (auto& [e, p] : moves) moveTo(sim, e, p, Real::fromRatio(1, 2));
 }
 
 // waves: engine/game/lua/waves.lua (standard Lua library, std.waves)

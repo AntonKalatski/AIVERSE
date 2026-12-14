@@ -43,7 +43,7 @@ inline bool resolveEcsCamera(const aiverse::World& world, aiverse::Entity entity
     const auto* transform = world.tryGetConst<WorldTransform>(entity);
     if (!settings || !transform || !settings->enabled || !validCameraComponent(*settings))
         return false;
-    const auto toFloat=[](Fixed v) { return float(v.toDouble()); };
+    const auto toFloat=[](Real v) { return float(v.toDouble()); };
     Camera camera;
     camera.setPose(
         {toFloat(transform->position.x-renderOrigin.x),

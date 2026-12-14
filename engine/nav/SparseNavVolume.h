@@ -41,7 +41,7 @@ inline NavVoxel navVoxelOf(NavVoxel brick, uint32_t local) {
 
 struct SparseNavVolume {
     Vec3 origin{};
-    Fixed cell = Fixed::fromInt(1);
+    Real cell = Real::fromInt(1);
     NavVoxel lo{0, 0, 0}, hi{0, 0, 0};       // half-open voxel bounds; outside is solid
     bool backgroundSolid = false;            // state of voxels in bricks absent from the index
     std::vector<NavVoxel> keys;              // sorted brick keys
@@ -130,9 +130,9 @@ inline bool validBounds(NavVoxel lo, NavVoxel hi) {
 template <class T, class SolidOf>
 std::optional<SparseNavVolume> sparseNavFromBricks(const spatial::SparseBrickVolume<T>& src, SolidOf&& solidOf,
                                                    bool backgroundSolid, NavVoxel lo, NavVoxel hi,
-                                                   Vec3 origin = {}, Fixed cell = Fixed::fromInt(1)) {
+                                                   Vec3 origin = {}, Real cell = Real::fromInt(1)) {
     static_assert(spatial::SparseBrickVolume<T>::kBrickLog2 == kNavBrickLog2, "brick size must match");
-    if (!sparse_nav_detail::validBounds(lo, hi) || cell <= Fixed{}) return std::nullopt;
+    if (!sparse_nav_detail::validBounds(lo, hi) || cell <= Real{}) return std::nullopt;
     SparseNavVolume v;
     v.origin = origin; v.cell = cell; v.lo = lo; v.hi = hi; v.backgroundSolid = backgroundSolid;
     src.forEachBrick([&](const spatial::VoxelCoord& key, const auto& brick) {   // lexicographic key order
@@ -153,9 +153,9 @@ std::optional<SparseNavVolume> sparseNavFromBricks(const spatial::SparseBrickVol
 // Bricks are the octree subtrees of side 8 (the whole cube when side < 8). nullopt for an empty-layout octree.
 template <class SolidOf>
 std::optional<SparseNavVolume> sparseNavFromOctree(const spatial::SparseVoxelOctree& svo, SolidOf&& solidOf, bool backgroundSolid,
-                                                   Vec3 origin = {}, Fixed cell = Fixed::fromInt(1)) {
+                                                   Vec3 origin = {}, Real cell = Real::fromInt(1)) {
     const uint32_t L = svo.levels();
-    if (!L || svo.nodes().empty() || cell <= Fixed{}) return std::nullopt;
+    if (!L || svo.nodes().empty() || cell <= Real{}) return std::nullopt;
     const int32_t side = int32_t(svo.side());
     SparseNavVolume v;
     v.origin = origin; v.cell = cell; v.lo = {0, 0, 0}; v.hi = {side, side, side}; v.backgroundSolid = backgroundSolid;

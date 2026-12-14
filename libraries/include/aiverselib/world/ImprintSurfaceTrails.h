@@ -107,7 +107,7 @@ inline bool stampSurfaceMotion(World& world,const game::Surface& surface,uint32_
             const auto distance=previous?wp::surfaceGroundDistance(&surface,*previous,*frame):std::nullopt;
             if(!distance){
                 h.initialized=true;h.body=frame->body;h.last=frame->origin;
-            }else if(*distance>=Fixed::fromRatio(t.minimumDistance,100)){
+            }else if(*distance>=Real::fromRatio(t.minimumDistance,100)){
                 const auto* c=read.tryGetConst<Cell>(target);
                 if(!c||!c->enabled||!valid(*c)||!read.alive(target))return false;
                 auto& out=deposits.try_emplace(target.packed(),*c).first->second;

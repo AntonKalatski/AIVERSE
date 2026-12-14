@@ -636,6 +636,7 @@ uint32_t MovieWriter::addAudioTrack(const AudioTrackDesc& d) {
     Out t;
     t.kind = TrackKind::Audio; t.codec = d.codec; t.timescale = d.sampleRate; t.sampleRate = d.sampleRate; t.channels = d.channels;
     t.config = d.codecConfig;
+    t.mediaStart = d.primingFrames;
     tracks_.push_back(std::move(t));
     return uint32_t(tracks_.size());
 }
@@ -734,7 +735,9 @@ void MovieWriter::writeTrak(std::vector<uint8_t>& o, const Out& t, uint32_t id) 
     uint64_t mediaDuration = 0, samples = 0;
     if (pcm) for (uint32_t n : t.chunkSamples) { mediaDuration += n; samples += n; }
     else { for (uint32_t d : t.durations) mediaDuration += d; samples = t.sizes.size(); }
-    const uint64_t movieDuration = mediaDuration * 1000 / std::max<uint32_t>(1, t.timescale);
+    // An edit list hides the encoder's priming: presentation starts at media time mediaStart.
+    const uint64_t presented = mediaDuration > t.mediaStart ? mediaDuration - t.mediaStart : 0;
+    const uint64_t movieDuration = presented * 1000 / std::max<uint32_t>(1, t.timescale);
 
     const size_t trak = w.begin("trak");
     const size_t tkhd = w.full("tkhd", 0, 3);
@@ -743,6 +746,16 @@ void MovieWriter::writeTrak(std::vector<uint8_t>& o, const Out& t, uint32_t id) 
     w.matrix(t.rotation, t.width, t.height);
     w.u32(uint32_t(t.width) << 16); w.u32(uint32_t(t.height) << 16);
     w.end(tkhd);
+    if (t.mediaStart > 0) {
+        const size_t edts = w.begin("edts");
+        const size_t elst = w.full("elst", 0, 0);
+        w.u32(1);
+        w.u32(uint32_t(std::min<uint64_t>(movieDuration, 0xffffffffu)));   // segment duration (movie timescale)
+        w.u32(t.mediaStart);                                                 // media time
+        w.u16(1); w.u16(0);                                                  // rate 1.0
+        w.end(elst);
+        w.end(edts);
+    }
 
     const size_t mdia = w.begin("mdia");
     const size_t mdhd = w.full("mdhd", mediaDuration > 0xffffffffu ? 1 : 0, 0);
@@ -838,6 +851,7 @@ std::vector<uint8_t> MovieWriter::buildMoov() const {
         uint64_t d = 0;
         if (isPcm(t.codec)) for (uint32_t n : t.chunkSamples) d += n;
         else for (uint32_t x : t.durations) d += x;
+        d = d > t.mediaStart ? d - t.mediaStart : 0;
         duration = std::max<uint64_t>(duration, d * 1000 / std::max<uint32_t>(1, t.timescale));
     }
     const size_t moov = w.begin("moov");

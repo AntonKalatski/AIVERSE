@@ -70,14 +70,14 @@ inline bool restoreBuildingEcsLeafScene(
         // Operable window sashes rise by their own height (conservative
         // for horizontal leaves: navigation tiles are keyed by X/Z).
         expanded.max.y+=original.max.y-original.min.y;
-        const Fixed dx=original.max.x-original.min.x;
-        const Fixed dz=original.max.z-original.min.z;
+        const Real dx=original.max.x-original.min.x;
+        const Real dz=original.max.z-original.min.z;
         if(dx>=dz){
-            const Fixed shift=dx/2;
+            const Real shift=dx/2;
             expanded.min.x-=shift;
             expanded.max.x+=shift;
         }else{
-            const Fixed shift=dz/2;
+            const Real shift=dz/2;
             expanded.min.z-=shift;
             expanded.max.z+=shift;
         }

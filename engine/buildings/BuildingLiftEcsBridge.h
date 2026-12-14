@@ -45,12 +45,12 @@ struct BuildingLiftActorUpdate {
 
 template<class Body>
 concept BuildingPositionBody = requires(Body b) {
-    { b.pos.x } -> std::same_as<Fixed&>;
-    { b.pos.y } -> std::same_as<Fixed&>;
-    { b.pos.z } -> std::same_as<Fixed&>;
+    { b.pos.x } -> std::same_as<Real&>;
+    { b.pos.y } -> std::same_as<Real&>;
+    { b.pos.z } -> std::same_as<Real&>;
 };
-inline Fixed buildingFixedMm(int64_t mm) {
-    return Fixed::fromRatio(mm,1000);
+inline Real buildingFixedMm(int64_t mm) {
+    return Real::fromRatio(mm,1000);
 }
 template<BuildingPositionBody Body>
 class BuildingLiftEcsBridge {
@@ -78,8 +78,8 @@ public:
             return fail("Lift doors are not open at an available floor");
         const auto min=buildingLocalToWorld(pose.x0,0,pose.z0,width,depth,origin,yaw);
         const auto max=buildingLocalToWorld(pose.x1,0,pose.z1,width,depth,origin,yaw);
-        const Fixed border=buildingFixedMm(120);
-        const Fixed floor=origin.y+buildingFixedMm(pose.yMm)+buildingFixedMm(
+        const Real border=buildingFixedMm(120);
+        const Real floor=origin.y+buildingFixedMm(pose.yMm)+buildingFixedMm(
             int64_t(std::llround(double(pose.thickness)*1000.)));
         if(body->pos.x<fxMin(min.x,max.x)+border||
            body->pos.x>fxMax(min.x,max.x)-border||
@@ -166,7 +166,7 @@ public:
                 report.complete=false;
                 report.error="Lift motion exceeds max one-tick travel";break;
             }
-            const Fixed delta=buildingFixedMm(move.toYmm-move.fromYmm);
+            const Real delta=buildingFixedMm(move.toYmm-move.fromYmm);
             body->pos.y+=delta;
             // The common Transform's prevPos belongs to the previous tick;
             // leave it untouched so interpolation includes the lift motion.
@@ -196,8 +196,8 @@ public:
         const auto right=buildingLocalToWorld(pose.x1,0,pose.z0-0.8f,
                                             width,depth,origin,yaw);
         (void)centre;
-        const Fixed margin=buildingFixedMm(350);
-        const Fixed landing=origin.y+buildingFixedMm(pose.yMm)+buildingFixedMm(
+        const Real margin=buildingFixedMm(350);
+        const Real landing=origin.y+buildingFixedMm(pose.yMm)+buildingFixedMm(
             int64_t(std::llround(double(pose.thickness)*1000.)));
         if(body->pos.x<fxMin(left.x,right.x)-margin||
            body->pos.x>fxMax(left.x,right.x)+margin||

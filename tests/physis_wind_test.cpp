@@ -28,13 +28,13 @@ void testZonesAndShelter() {
     shelter.attenuation = 1_fx;
     world.add<WindShelter>(shelterEntity, shelter);
     CHECK(windAt(world, p) == Vec3{});
-    CHECK(windAt(world, {60_fx, 10_fx, 50_fx}).x > Fixed{});
+    CHECK(windAt(world, {60_fx, 10_fx, 50_fx}).x > Real{});
 }
 void testLargeRadiusNoOverflow() {
     // > 10 km used to overflow squared Q47.16 distance in radialWeight().
-    const Fixed large = Fixed::fromInt(20000000);
-    CHECK(radialWeight({10000000_fx, 0_fx, 0_fx}, large) > Fixed{});
-    CHECK(radialWeight({20000000_fx, 0_fx, 0_fx}, large) == Fixed{});
+    const Real large = Real::fromInt(20000000);
+    CHECK(radialWeight({10000000_fx, 0_fx, 0_fx}, large) > Real{});
+    CHECK(radialWeight({20000000_fx, 0_fx, 0_fx}, large) == Real{});
 }
 void testSeededGustAndCopy() {
     World a, b;

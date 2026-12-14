@@ -80,8 +80,8 @@ inline void runSparseFlow(gfx::Device& d) {
         Rng r(9300 + sc);
         VolumeGrid g;
         g.nx = 13 + int32_t(sc * 5); g.ny = 9 + int32_t(sc * 2); g.nz = 11 + int32_t(sc * 3);
-        g.cell = Fixed::fromRatio(5, 4);
-        g.origin = {Fixed::fromInt(int64_t(sc)), Fixed::fromRatio(-3, 2), Fixed{}};
+        g.cell = Real::fromRatio(5, 4);
+        g.origin = {Real::fromInt(int64_t(sc)), Real::fromRatio(-3, 2), Real{}};
         g.blocked.assign(size_t(g.nx) * g.ny * g.nz, 0);
         for (auto& c : g.blocked) c = r.next() % 100 < 18;
         for (int32_t z = 0; z < g.nz; ++z) for (int32_t y = 0; y < g.ny; ++y) if (r.next() % 10) g.blocked[g.index(g.nx / 2, y, z)] = 1;

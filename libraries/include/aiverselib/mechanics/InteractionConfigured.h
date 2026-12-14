@@ -7,7 +7,7 @@
 #include <vector>
 namespace aiverse::lib::mechanics {
 inline InteractionConfig interactionConfig(const gameplay::GameplaySettings& settings){
-    const auto& p=settings.interaction;auto m=[](int64_t v){return Fixed::fromRatio(v,1000);};InteractionConfig c;
+    const auto& p=settings.interaction;auto m=[](int64_t v){return Real::fromRatio(v,1000);};InteractionConfig c;
     c.gravity=m(p.gravityMilli);c.skin=m(p.skinMilli);
     c.maxMass=m(p.carryMaxMassMilli);c.reach=m(p.carryReachMilli);c.holdDistance=m(p.carryHoldDistanceMilli);c.holdHeight=m(p.carryHoldHeightMilli);
     c.followSpeed=m(p.carryFollowSpeedMilli);c.breakDistance=m(p.carryBreakDistanceMilli);c.speedPenaltyMilli=p.carrySpeedPenaltyMilli;c.minSpeedMilli=p.carryMinSpeedMilli;

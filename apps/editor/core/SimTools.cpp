@@ -52,8 +52,8 @@ const CmdName kCommands[] = {
 };
 
 Vec3 readPoint(const Json& p) {
-    if (p["at"].isArray()) return {toFixed(p["at"][0].toDouble(0)), Fixed{}, toFixed(p["at"][1].toDouble(0))};
-    return {toFixed(p["x"].toDouble(0)), Fixed{}, toFixed(p["z"].toDouble(0))};
+    if (p["at"].isArray()) return {toFixed(p["at"][0].toDouble(0)), Real{}, toFixed(p["at"][1].toDouble(0))};
+    return {toFixed(p["x"].toDouble(0)), Real{}, toFixed(p["z"].toDouble(0))};
 }
 } // namespace
 
@@ -69,7 +69,7 @@ Json mapForSim(Json map, const std::string& gameDir) {
     return map;
 }
 
-Fixed toFixed(double v) { return Fixed::fromRaw(int64_t(std::llround(v * double(Fixed::kOne)))); }
+Real toFixed(double v) { return fromQ16(int64_t(std::llround(v * double(kQ16One)))); }
 
 // Events after kEvFortified (raids, progression, boss encounters, ...) use their Lua on() names (Script.cpp).
 const char* simEventName(uint16_t type) {
@@ -106,7 +106,7 @@ bool SimRefs::matches(const Json& f, Entity e) const {
     World& w = sim.world();
     if (!w.alive(e) || !w.has<Unit>(e)) return false;
     const Unit& u = w.get<Unit>(e);
-    if (u.hp.raw <= 0) return false;
+    if (u.hp <= Real{}) return false;
     const Rules& R = mod.rules();
     if (f.has("type") && R.types[u.type].id != f.getStr("type")) return false;
     if (f.has("tags")) {
@@ -261,8 +261,8 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
             direct_control::Input in;
             auto vec = [&](const Json& v, Vec3& out) {
                 if (!v.isArray()) return false;
-                out = {toFixed(v[0].toDouble(0)), Fixed{}, toFixed(v[1].toDouble(0))};
-                return out.x.raw != 0 || out.z.raw != 0;
+                out = {toFixed(v[0].toDouble(0)), Real{}, toFixed(v[1].toDouble(0))};
+                return out.x != Real{} || out.z != Real{};
             };
             Vec3 mv, av;
             if (vec(p["move"], mv)) {
@@ -304,8 +304,8 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
         ab.phase = ph == "press" ? direct_control::Phase::Press : ph == "release" ? direct_control::Phase::Release : ph == "cancel" ? direct_control::Phase::Cancel
                  : ph == "tap" ? direct_control::Phase::Tap : direct_control::Phase(need(-1, "phase (tap, press, release, cancel)", ph) & 0);
         if (const Json& d = p["dir"]; d.isArray()) {
-            const Vec3 v{toFixed(d[0].toDouble(0)), Fixed{}, toFixed(d[1].toDouble(0))};
-            if (v.x.raw != 0 || v.z.raw != 0) { ab.hasAngle = true; ab.angle = game::DirectControl::angleOf(v); }
+            const Vec3 v{toFixed(d[0].toDouble(0)), Real{}, toFixed(d[1].toDouble(0))};
+            if (v.x != Real{} || v.z != Real{}) { ab.hasAngle = true; ab.angle = game::DirectControl::angleOf(v); }
         }
         ab.distance = int32_t(std::clamp(p["distance"].toDouble(0) * 1000.0, 0.0, 1000.0));
         ab.hasPoint = p.has("at");
@@ -335,7 +335,7 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
             switch (ad.kind) {
             case game::ScriptArgDef::Point:
                 if (!v.isArray()) throw std::runtime_error("args." + ad.name + ": [x, z] expected");
-                c.args.push_back(toFixed(v[0].toDouble(0)).raw); c.args.push_back(toFixed(v[1].toDouble(0)).raw);
+                c.args.push_back(q16(toFixed(v[0].toDouble(0)))); c.args.push_back(q16(toFixed(v[1].toDouble(0))));
                 break;
             case game::ScriptArgDef::Unit: case game::ScriptArgDef::Entity: {
                 Entity e = refs.one(v);
@@ -370,7 +370,7 @@ Json entityJson(const SimRefs& refs, Entity e) {
     const Rules& R = refs.mod.rules();
     Json j = Json::object();
     j.set("id", refs.refJson(e));
-    if (!w.alive(e) || !w.has<Unit>(e) || w.get<Unit>(e).hp.raw <= 0) { j.set("alive", Json::fromBool(false)); return j; }
+    if (!w.alive(e) || !w.has<Unit>(e) || w.get<Unit>(e).hp <= Real{}) { j.set("alive", Json::fromBool(false)); return j; }
     const Unit& u = w.get<Unit>(e);
     j.set("alive", Json::fromBool(true));
     j.set("type", Json::string(R.types[u.type].id));
@@ -380,7 +380,7 @@ Json entityJson(const SimRefs& refs, Entity e) {
     j.set("z", Json::number(pos.z.toDouble(), 2));
     j.set("hp", Json::number(u.hp.toDouble(), 1));
     j.set("maxHp", Json::number(refs.mod.stat(refs.sim, e, Stat::MaxHp).toDouble(), 1));
-    if (R.types[u.type].maxEnergy.raw > 0) j.set("energy", Json::number(u.energy.toDouble(), 1));
+    if (R.types[u.type].maxEnergy > Real{}) j.set("energy", Json::number(u.energy.toDouble(), 1));
     if (u.flags & kUnitUnderConstruction) j.set("underConstruction", Json::fromBool(true));
     if (u.flags & kUnitHold) j.set("hold", Json::fromBool(true));
     if (auto* od = w.tryGet<Orders>(e); od && !od->queue.empty()) {
@@ -394,7 +394,7 @@ Json entityJson(const SimRefs& refs, Entity e) {
         j.set("statuses", s);
     }
     if (auto* g = w.tryGet<Garrison>(e)) j.set("garrison", Json::number(int64_t(g->count)));
-    if (auto* c = w.tryGet<Cargo>(e); c && c->res >= 0 && c->amount.raw > 0) {
+    if (auto* c = w.tryGet<Cargo>(e); c && c->res >= 0 && c->amount > Real{}) {
         Json cj = Json::object();
         cj.set(R.resources[size_t(c->res)].id, Json::number(c->amount.toDouble(), 1));
         j.set("carrying", cj);
@@ -416,8 +416,8 @@ Json entityJson(const SimRefs& refs, Entity e) {
     }
     if (auto* cr = w.tryGet<Crafter>(e)) {
         Json in = Json::object(), out = Json::object();
-        for (size_t k = 0; k < cr->in.size() && k < R.resources.size(); ++k) if (cr->in[k].raw > 0) in.set(R.resources[k].id, Json::number(cr->in[k].toDouble(), 1));
-        for (size_t k = 0; k < cr->out.size() && k < R.resources.size(); ++k) if (cr->out[k].raw > 0) out.set(R.resources[k].id, Json::number(cr->out[k].toDouble(), 1));
+        for (size_t k = 0; k < cr->in.size() && k < R.resources.size(); ++k) if (cr->in[k] > Real{}) in.set(R.resources[k].id, Json::number(cr->in[k].toDouble(), 1));
+        for (size_t k = 0; k < cr->out.size() && k < R.resources.size(); ++k) if (cr->out[k] > Real{}) out.set(R.resources[k].id, Json::number(cr->out[k].toDouble(), 1));
         j.set("input", in); j.set("output", out);
     }
     if (auto* mo = w.tryGet<Morale>(e); mo && mo->init) {

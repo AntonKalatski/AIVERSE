@@ -11,12 +11,12 @@ int main(){
     clip.channels.push_back(c);
     auto fixed=bakeRootMotion(model,clip,0,3,60,true);
     AIVERSE_TEST_CHECK(fixed.frames.size()==60);
-    AIVERSE_TEST_CHECK(fixed.frames[0].local.x.raw>0);
+    AIVERSE_TEST_CHECK(fixed.frames[0].local.x > Real{});
     RootMotionTracksResource all;all.clips.push_back(fixed);
     auto read=decodeRootMotionTracks(Json::parse(encodeRootMotionTracks(all).dump()));
     AIVERSE_TEST_CHECK(read.clips[0].id==3 && read.clips[0].frames.size()==60);
     int64_t accumulated=0;
-    for(auto& frame:read.clips[0].frames)accumulated+=frame.local.x.raw;
-    AIVERSE_TEST_CHECK(accumulated>Fixed::kOne*19/10 && accumulated<Fixed::kOne*21/10);
+    for(auto& frame:read.clips[0].frames)accumulated+=q16(frame.local.x);
+    AIVERSE_TEST_CHECK(accumulated>kQ16One*19/10 && accumulated<kQ16One*21/10);
     return 0;
 }

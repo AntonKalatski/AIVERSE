@@ -37,7 +37,7 @@ inline std::shared_ptr<const PlanetSnowSurfaceSnapshot> freezePlanetSnowSurface(
     for(const auto& w:work){
         const auto& c=w.cell.column;
         if(!c.bulk)continue;
-        depth.emplace(w.global,physis::areaSnowDepth(c.bulk,c.areaCm2).raw);
+        depth.emplace(w.global,q16(physis::areaSnowDepth(c.bulk,c.areaCm2)));
         const auto& key=w.cell.key;
         const auto& cube=substrate->cubeOf(w.body);
         for(int y=0;y<2;++y)for(int x=0;x<2;++x)
@@ -69,13 +69,13 @@ inline std::shared_ptr<const PlanetSnowSurfaceSnapshot> freezePlanetSnowSurface(
         int64_t sum=0;
         for(int cell:incident)
             if(const auto it=depth.find(cell);it!=depth.end())sum+=it->second;
-        const int64_t den=int64_t(incident.size())*(Fixed::kOne/16);
+        const int64_t den=int64_t(incident.size())*(kQ16One/16);
         const int64_t offset=(sum+den/2)/den;
         if(!offset)continue;
         const int64_t h=int64_t(original)+offset;
         if(offset>3200||h>std::numeric_limits<int16_t>::max()||
-           def.radius+Fixed::fromRatio(h,16)<=Fixed{}||
-           def.radius+Fixed::fromRatio(h,16)>Fixed::fromInt(1500))return {};
+           def.radius+Real::fromRatio(h,16)<=Real{}||
+           def.radius+Real::fromRatio(h,16)>Real::fromInt(1500))return {};
         next->snowBodies.insert(body);
         for(int i=0;i<count;++i)
             next->offsets16.emplace(base+size_t(aliases[i]),int16_t(offset));

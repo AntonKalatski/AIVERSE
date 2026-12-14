@@ -87,7 +87,7 @@ int kLeave(lua_State* L, Vm& vm) {
 }
 // career.add(player, id, points) -> ranks gained (0 when not on the career)
 int kAdd(lua_State* L, Vm& vm) {
-    Career* c; uint8_t p; int k; Fixed pts;
+    Career* c; uint8_t p; int k; Real pts;
     if (!args(L, vm, c, p, k) || !argFx(L, vm, 3, pts, "points")) return -1;
     lua_pushinteger(L, c->add(*vm.sim, p, k, pts));
     return 1;

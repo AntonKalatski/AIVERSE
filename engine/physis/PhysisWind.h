@@ -9,9 +9,9 @@ namespace aiverse::physis {
 // Gusts use quantized tick/sample cells and seeded integer mixing, never wall time.
 struct WindZone {
     Vec3 center{};
-    Fixed radiusMeters = Fixed::fromInt(100);
+    Real radiusMeters = Real::fromInt(100);
     Vec3 velocity{};                   // m/s
-    Fixed gustAmplitude{};             // m/s, symmetric per axis
+    Real gustAmplitude{};             // m/s, symmetric per axis
     std::uint64_t seed = 1;
     std::uint64_t startTick = 0;
     std::uint32_t durationTicks = 0;
@@ -22,8 +22,8 @@ struct WindZone {
 // Only the queried wind vector is attenuated; authoritative weather is unchanged.
 struct WindShelter {
     Vec3 center{};
-    Fixed radiusMeters = Fixed::fromInt(20);
-    Fixed attenuation = Fixed::fromRatio(1, 2); // 0 unchanged, 1 fully blocked
+    Real radiusMeters = Real::fromInt(20);
+    Real attenuation = Real::fromRatio(1, 2); // 0 unchanged, 1 fully blocked
 };
 
 inline bool windActive(std::uint64_t tick, std::uint64_t start,
@@ -32,21 +32,21 @@ inline bool windActive(std::uint64_t tick, std::uint64_t start,
 }
 
 // Fixed radial attenuation; explicitly avoid expensive sqrt outside the sphere.
-inline Fixed radialWeight(Vec3 delta, Fixed radius) {
-    if (radius <= Fixed{} ||
+inline Real radialWeight(Vec3 delta, Real radius) {
+    if (radius <= Real{} ||
         fxAbs(delta.x) >= radius || fxAbs(delta.y) >= radius ||
-        fxAbs(delta.z) >= radius) return Fixed{};
+        fxAbs(delta.z) >= radius) return Real{};
     // Normalize before squaring. Squaring world-distance coordinates in Q47.16
     // can overflow for a large but otherwise valid radius (e.g. 10 km+).
     const Vec3 normalized = delta / radius;
-    const Fixed normalizedDistance = fxSqrt(normalized.lengthSq());
-    return fxClamp(Fixed::fromInt(1) - normalizedDistance,
-                   Fixed{}, Fixed::fromInt(1));
+    const Real normalizedDistance = fxSqrt(normalized.lengthSq());
+    return fxClamp(Real::fromInt(1) - normalizedDistance,
+                   Real{}, Real::fromInt(1));
 }
 
-inline Fixed signedGust(std::uint64_t key) {
+inline Real signedGust(std::uint64_t key) {
     const auto unit = std::int64_t(key & 1023ull);
-    return Fixed::fromRatio(unit * 2 - 1023, 1023);
+    return Real::fromRatio(unit * 2 - 1023, 1023);
 }
 
 // Optional additional velocity from zones/gusts, without PHYSIS climate base.
@@ -58,11 +58,11 @@ inline Vec3 localWindAtWith(const World& world, Vec3 position,
     const auto seed = state ? state->settings.seed : std::uint64_t(1);
     visitZones([&](Entity, const WindZone& zone) {
         if (!windActive(tick, zone.startTick, zone.durationTicks) ||
-            zone.radiusMeters <= Fixed{}) return;
-        const Fixed weight = radialWeight(position - zone.center, zone.radiusMeters);
-        if (weight <= Fixed{}) return;
+            zone.radiusMeters <= Real{}) return;
+        const Real weight = radialWeight(position - zone.center, zone.radiusMeters);
+        if (weight <= Real{}) return;
         velocity = velocity + zone.velocity * weight;
-        if (zone.gustAmplitude <= Fixed{} || !zone.gustPeriodTicks) return;
+        if (zone.gustAmplitude <= Real{} || !zone.gustPeriodTicks) return;
         // Position affects turbulence independently of chunk / job ordering.
         const auto x = position.x.floorInt();
         const auto z = position.z.floorInt();
@@ -71,8 +71,8 @@ inline Vec3 localWindAtWith(const World& world, Vec3 position,
         const auto key = mix64(seed ^ zone.seed ^ mix64(static_cast<std::uint64_t>(x)) ^
                                mix64(static_cast<std::uint64_t>(z)) ^
                                mix64(static_cast<std::uint64_t>(y)) ^ mix64(period));
-        const Fixed amplitude = fxClamp(zone.gustAmplitude,
-                                       Fixed{}, Fixed::fromInt(100)) * weight;
+        const Real amplitude = fxClamp(zone.gustAmplitude,
+                                       Real{}, Real::fromInt(100)) * weight;
         velocity = velocity + Vec3{
             signedGust(key) * amplitude,
             signedGust(key >> 10) * amplitude,
@@ -98,17 +98,17 @@ inline Vec3 windAtWith(const World& world, Vec3 position,
     Vec3 velocity{};
     const Entity cell = cellAtPosition(world, position);
     if (const auto* atmosphere = world.tryGetConst<Atmosphere>(cell))
-        velocity = {atmosphere->wind.x, Fixed{}, atmosphere->wind.y};
+        velocity = {atmosphere->wind.x, Real{}, atmosphere->wind.y};
     velocity = velocity + localWindAtWith(world, position, state->tick, visitZones);
     visitShelters([&](Entity, const WindShelter& shelter) {
-        if (shelter.radiusMeters <= Fixed{}) return;
-        const Fixed factor = radialWeight(position - shelter.center,
+        if (shelter.radiusMeters <= Real{}) return;
+        const Real factor = radialWeight(position - shelter.center,
                                           shelter.radiusMeters);
-        const Fixed block = fxClamp(shelter.attenuation, Fixed{},
-                                    Fixed::fromInt(1));
-        velocity = velocity * (Fixed::fromInt(1) - block * factor);
+        const Real block = fxClamp(shelter.attenuation, Real{},
+                                    Real::fromInt(1));
+        velocity = velocity * (Real::fromInt(1) - block * factor);
     });
-    const auto cap = Fixed::fromInt(200);
+    const auto cap = Real::fromInt(200);
     velocity.x = fxClamp(velocity.x, -cap, cap);
     velocity.y = fxClamp(velocity.y, -cap, cap);
     velocity.z = fxClamp(velocity.z, -cap, cap);

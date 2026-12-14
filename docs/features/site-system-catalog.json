@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "id": "site-system-catalog",
+  "owner": "build",
+  "changed_paths": [
+    "docs/agent-handoffs/site-system-catalog-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/README.md",
+    "docs/devlog/entries/2026-12-13-build-system-directory.json",
+    "docs/devlog/live/entries/2026-12-13.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-13-build-system-directory/directory.jpg",
+    "docs/devlog/systems.json",
+    "docs/evidence/site-directory-1213.json",
+    "docs/evidence/site-directory-1213.log.txt",
+    "docs/evidence/site-directory-device-1214.json",
+    "docs/evidence/site-directory-device-1214.log.txt",
+    "docs/evidence/site-directory-latest-1214.json",
+    "docs/evidence/site-directory-latest-1214.log.txt",
+    "docs/evidence/site-directory-splat-1214.json",
+    "docs/evidence/site-directory-splat-1214.log.txt",
+    "docs/evidence/site-directory-synced-1214.json",
+    "docs/evidence/site-directory-synced-1214.log.txt",
+    "docs/evidence/site-directory-verified-1213.json",
+    "docs/evidence/site-directory-verified-1213.log.txt",
+    "docs/features/site-system-catalog.json",
+    "site/de/index.html",
+    "site/devlog.js",
+    "site/es/index.html",
+    "site/fr/index.html",
+    "site/i18n/de.json",
+    "site/i18n/en.json",
+    "site/i18n/es.json",
+    "site/i18n/fr.json",
+    "site/i18n/ja.json",
+    "site/i18n/ko.json",
+    "site/i18n/pt-BR.json",
+    "site/i18n/ru.json",
+    "site/i18n/zh-CN.json",
+    "site/index.html",
+    "site/ja/index.html",
+    "site/ko/index.html",
+    "site/live.js",
+    "site/pt-BR/index.html",
+    "site/ru/index.html",
+    "site/style.css",
+    "site/zh-CN/index.html",
+    "tests/site_live_parity.mjs",
+    "tests/site_web_demos.py",
+    "tools/site/build.py",
+    "tools/site/render.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The home page links to 64 systems. Topic navigation, diary filters and public roadmap grouping use the same registry.",
+      "evidence": [
+        "docs/devlog/systems.json",
+        "tools/site/render.py",
+        "site/devlog.js"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Render from the existing registry and daily posts. Keep original IDs in policy, project each item onto one public page and preserve old links.",
+      "evidence": [
+        "tools/site/build.py",
+        "tools/site/render.py",
+        "site/live.js"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "This static website has no native engine API.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Existing publishing and devlog workflows cover this site-only change. The registry fields are documented in the devlog guide.",
+      "evidence": [
+        "skills/workflow/aiverse-devlog/SKILL.md",
+        "skills/workflow/aiverse-site-publish/SKILL.md",
+        "docs/devlog/README.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The site directory adds no MCP tool.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The site directory adds no Studio panel.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The site directory adds no inspector field.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The site directory adds no game state or save format.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The site directory adds no graph editor or runtime graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Static category links require no browser fetch. Covers use existing lazy images and the devlog still pages by day.",
+      "evidence": [
+        "tools/site/render.py",
+        "tests/site_live_parity.mjs",
+        "docs/agent-handoffs/site-system-catalog-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Chromium desktop and mobile viewport on macOS, with generated pages in nine locales. Safari and Firefox not run.",
+      "evidence": [
+        "docs/evidence/site-directory-splat-1214.json",
+        "docs/agent-handoffs/site-system-catalog-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses the existing Python generator, pinned demo manifest, repository media and Playwright harness.",
+      "evidence": [
+        "tools/site/build.py",
+        "site/manifest.json",
+        "tests/site_live_parity.mjs"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The site directory adds no headless game host.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "LIQUA links to the pools demo. The integration test follows its homepage card, diary and live filter.",
+      "evidence": [
+        "docs/devlog/systems.json",
+        "tests/site_live_parity.mjs"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Generator checks, registered Python suite and live and baked page checks in Chromium.",
+      "evidence": [
+        "docs/evidence/site-directory-splat-1214.json",
+        "tests/site_web_demos.py",
+        "tests/site_live_parity.mjs"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Commits, scope, verification, limitations and deployment steps.",
+      "evidence": [
+        "docs/agent-handoffs/site-system-catalog-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The devlog guide describes groups, related entries, and roadmap display ownership.",
+      "evidence": [
+        "docs/devlog/README.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Built and checked the complete Pages payload, including the directory capture and existing demos. The Site workflow deploys on main. No new game runtime.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-build-system-directory.json",
+        "docs/devlog/media/2026-12-13-build-system-directory/directory.jpg",
+        "docs/evidence/site-directory-splat-1214.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-devlog",
+      "aiverse-site-publish"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/site-directory-splat-1214.json"
+  ]
+}

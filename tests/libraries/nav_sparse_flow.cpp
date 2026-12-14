@@ -63,8 +63,8 @@ struct Oracle {
 VolumeGrid randomGrid(Rng& r, int nx, int ny, int nz, int wallPct) {
     VolumeGrid g;
     g.nx = nx; g.ny = ny; g.nz = nz;
-    g.cell = Fixed::fromRatio(3, 2);
-    g.origin = {Fixed::fromRatio(-7, 3), Fixed::fromInt(2), Fixed::fromRatio(5, 4)};
+    g.cell = Real::fromRatio(3, 2);
+    g.origin = {Real::fromRatio(-7, 3), Real::fromInt(2), Real::fromRatio(5, 4)};
     g.blocked.assign(std::size_t(nx) * ny * nz, 0);
     for (auto& c : g.blocked) c = int(r.next() % 100) < wallPct;
     // a wall slab with a few holes to force detours
@@ -262,24 +262,24 @@ void testUpdate() {
 
 void testSampling() {
     VolumeGrid g;
-    g.nx = 16; g.ny = 4; g.nz = 4; g.cell = Fixed::fromInt(2); g.origin = {Fixed::fromInt(10), Fixed{}, Fixed{}};
+    g.nx = 16; g.ny = 4; g.nz = 4; g.cell = Real::fromInt(2); g.origin = {Real::fromInt(10), Real{}, Real{}};
     g.blocked.assign(std::size_t(g.nx) * g.ny * g.nz, 0);
     const SparseNavVolume vol = sparseNavFromGrid(g);
     SparseVolumeFlowField f;
     const NavVoxel goal{15, 1, 1};
     check(f.build(vol, std::vector<NavVoxel>{goal}), "sampling build");
     // an agent in voxel (3, 1, 1) moves +x
-    const auto s = f.sample(Vec3{Fixed::fromInt(10 + 7), Fixed::fromInt(3), Fixed::fromInt(3)});
+    const auto s = f.sample(Vec3{Real::fromInt(10 + 7), Real::fromInt(3), Real::fromInt(3)});
     check(s.valid && !s.atGoal && s.value == 120 && s.next == NavVoxel{4, 1, 1}, "sample next");
-    check(s.direction == Vec3{Fixed::fromInt(1), Fixed{}, Fixed{}}, "sample unit direction");
+    check(s.direction == Vec3{Real::fromInt(1), Real{}, Real{}}, "sample unit direction");
     check(s.target == f.center({4, 1, 1}), "sample target");
     const auto at = f.sample(f.center(goal));
     check(at.valid && at.atGoal, "sample at goal");
-    check(!f.sample(Vec3{Fixed::fromInt(-5), Fixed{}, Fixed{}}).valid, "sample outside");
+    check(!f.sample(Vec3{Real::fromInt(-5), Real{}, Real{}}).valid, "sample outside");
     // diagonal direction is unit length within Q47.16 rounding
     const auto d = f.sample(f.center({0, 0, 0}));
-    const Fixed len = d.direction.length();
-    check(d.valid && (len - Fixed::fromInt(1)).raw <= 4 && (Fixed::fromInt(1) - len).raw <= 4, "diagonal unit");
+    const Real len = d.direction.length();
+    check(d.valid && q16((len - Real::fromInt(1))) <= 4 && q16((Real::fromInt(1) - len)) <= 4, "diagonal unit");
 }
 
 double ms(std::chrono::steady_clock::time_point a) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); }
@@ -331,7 +331,7 @@ void testBigSparse() {
         check(fc.bytes() < std::size_t(64) << 20, "corridor field memory bounded");
         // sampling an agent at the far end walks it toward the goal
         const auto s = fc.sample(fc.center(a));
-        check(s.valid && s.direction.x > Fixed{}, "far sample heads toward the goal");
+        check(s.valid && s.direction.x > Real{}, "far sample heads toward the goal");
     }
     // rock (background solid) with a long free tunnel across 4096 voxels: no region needed
     {

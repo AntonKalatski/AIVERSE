@@ -61,5 +61,30 @@ inline bool wantWebGPU(const AppConfig& cfg, const std::string& urlOverride) {
     if (cfg.graphics == "webgl2" || cfg.graphics == "gl") return false;
     return kWebGPUByDefault;
 }
+// WebGPU asked for by name (URL or game.json), not by the build default: then no device policy applies.
+inline bool webGPUAskedExplicitly(const AppConfig& cfg, const std::string& urlOverride) {
+    if (!urlOverride.empty()) return urlOverride == "webgpu";
+    return cfg.graphics == "webgpu";
+}
+// Device policy of the default (auto) choice: GPUs where the WebGPU path measured slower than WebGL2 start on
+// WebGL2. Adreno 6xx and older (Samsung A05s, Chrome 158: match 35.8 fps on WebGPU vs 59.9 on WebGL2, the
+// screen pass fragment work, docs/webgpu.md "Device policy"). Adapter info strings as the browser gives them
+// (GPUAdapterInfo vendor / architecture / description, lower case in Chrome). Returns the reason or "".
+inline std::string webGPUAutoPrefersWebGL2(std::string vendor, std::string arch, std::string desc) {
+    for (std::string* s : {&vendor, &arch, &desc})
+        for (char& c : *s) c = char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+    const bool adreno = vendor.find("qualcomm") != std::string::npos || arch.find("adreno") != std::string::npos ||
+                        desc.find("adreno") != std::string::npos;
+    if (!adreno) return "";
+    // "adreno-7xx", "adreno 830" ...: newer generations are not measured yet and keep WebGPU.
+    const std::string& name = arch.find("adreno") != std::string::npos ? arch : desc;
+    // First digit after "adreno" ("adreno-6xx", "adreno (tm) 610", "adreno 830") is the generation.
+    // Laptop Adreno X1 ("adreno x1-85") is not the phone class.
+    if (name.find("adreno x") != std::string::npos || name.find("adreno-x") != std::string::npos) return "";
+    if (const size_t at = name.find("adreno"); at != std::string::npos)
+        for (size_t i = at + 6; i < name.size() && i < at + 14; ++i)
+            if (name[i] >= '0' && name[i] <= '9') { if (name[i] >= '7') return ""; break; }
+    return "Adreno 6xx or older: WebGL2 is faster here";
+}
 
 } // namespace aiverse::platform

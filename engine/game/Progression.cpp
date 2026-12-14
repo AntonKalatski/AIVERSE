@@ -15,8 +15,8 @@ using namespace detail;
 namespace lg = aiverse::lib::mechanics;
 
 namespace {
-inline int64_t toMilli(Fixed v) { return (v.raw * 1000 + (v.raw >= 0 ? 32768 : -32768)) / 65536; }
-inline Fixed fromMilli(int64_t m) { return Fixed::fromRatio(m, 1000); }
+inline int64_t toMilli(Real v) { return (q16(v) * 1000 + (v >= Real{} ? 32768 : -32768)) / 65536; }
+inline Real fromMilli(int64_t m) { return Real::fromRatio(m, 1000); }
 inline int64_t allyId(Entity e) { return int64_t(e.packed()) + 1; }
 inline Entity allyEntity(int64_t id) { return Entity::fromPacked(uint64_t(id - 1)); }
 uint32_t msToTicks(uint32_t ms, uint32_t rate) { return uint32_t((uint64_t(ms) * rate + 999) / 1000); }
@@ -139,7 +139,7 @@ void Progression::registerUnit(Simulation& sim, ProgressionStore& st, Entity e, 
     // a fresh unit at its type's health gets the perked maximum
     World& w = sim.world();
     if (auto* u = w.tryGet<Unit>(e)) {
-        const Fixed base = m_->rules().types[u->type].maxHp;
+        const Real base = m_->rules().types[u->type].maxHp;
         if (u->hp == base) u->hp = m_->stat(sim, e, Stat::MaxHp);
     }
 }
@@ -151,7 +151,7 @@ Entity Progression::heroOf(Simulation& sim, uint8_t player) const {
     for (auto& u : st->units)
         if (u.player == player && u.bearer == kProgBearerHero) {
             Entity e = Entity::fromPacked(u.entity);
-            if (w.alive(e) && w.has<Unit>(e) && w.get<Unit>(e).hp.raw > 0) return e;
+            if (w.alive(e) && w.has<Unit>(e) && w.get<Unit>(e).hp > Real{}) return e;
         }
     return kNullEntity;
 }
@@ -169,7 +169,7 @@ void Progression::adoptHeroes(Simulation& sim, ProgressionStore& st) {
             auto ut = R_->unitType.find(p.deck.slots[0].unit);
             if (ut != R_->unitType.end())
                 w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-                    if (!hero.valid() && o.player == slot && u.type == ut->second && u.hp.raw > 0 && !st.find(e)) hero = e;
+                    if (!hero.valid() && o.player == slot && u.type == ut->second && u.hp > Real{} && !st.find(e)) hero = e;
                 });
         }
         if (hero.valid()) registerUnit(sim, st, hero, slot, 0, uint8_t(kProgBearerHero));
@@ -279,21 +279,21 @@ void Progression::dispatch(Simulation& sim, uint8_t player, const std::vector<lg
 }
 
 // Max health follows perks: growth keeps the health fraction, shrink clamps (library rescaleHealth).
-void Progression::maxHpBefore(Simulation& sim, uint8_t player, std::vector<std::pair<Entity, Fixed>>& out) const {
+void Progression::maxHpBefore(Simulation& sim, uint8_t player, std::vector<std::pair<Entity, Real>>& out) const {
     World& w = sim.world();
     for (auto& u : store(sim)->units) {
         Entity e = Entity::fromPacked(u.entity);
         if (u.player == player && w.alive(e) && w.has<Unit>(e)) out.push_back({e, m_->stat(sim, e, Stat::MaxHp)});
     }
 }
-void Progression::maxHpAfter(Simulation& sim, const std::vector<std::pair<Entity, Fixed>>& before) const {
+void Progression::maxHpAfter(Simulation& sim, const std::vector<std::pair<Entity, Real>>& before) const {
     World& w = sim.world();
     for (auto& [e, oldMax] : before) {
         if (!w.alive(e)) continue;
         Unit& u = w.get<Unit>(e);
-        const Fixed newMax = m_->stat(sim, e, Stat::MaxHp);
+        const Real newMax = m_->stat(sim, e, Stat::MaxHp);
         if (newMax == oldMax) continue;
-        if (u.hp.raw <= 0 || oldMax.raw <= 0 || newMax.raw <= 0) continue;
+        if (u.hp <= Real{} || oldMax <= Real{} || newMax <= Real{}) continue;
         // lg::rescaleHealth semantics in Fixed (raw products of large health pools would overflow int64)
         u.hp = newMax > oldMax ? fxMin(u.hp, oldMax) * newMax / oldMax : fxMin(u.hp, newMax);
     }
@@ -313,7 +313,7 @@ bool Progression::grantXp(Simulation& sim, uint8_t player, int64_t amount, bool 
 bool Progression::grantPerk(Simulation& sim, uint8_t player, int64_t perk, int slot) {
     ProgressionStore* st = store(sim);
     if (!st) return false;
-    std::vector<std::pair<Entity, Fixed>> before;
+    std::vector<std::pair<Entity, Real>> before;
     maxHpBefore(sim, player, before);
     auto ev = lg::grantPerk(R_->defs, st->perks, player, perk, slot, sim.tick());
     if (!ev) return false;
@@ -325,7 +325,7 @@ bool Progression::grantPerk(Simulation& sim, uint8_t player, int64_t perk, int s
 bool Progression::choose(Simulation& sim, uint8_t player, uint32_t revision, int index) {
     ProgressionStore* st = store(sim);
     if (!st || index < 0) return false;
-    std::vector<std::pair<Entity, Fixed>> before;
+    std::vector<std::pair<Entity, Real>> before;
     maxHpBefore(sim, player, before);
     auto ev = lg::selectOffer(R_->defs, R_->perk, st->perks, player, revision, size_t(index), sim.tick(), hooks(sim));
     if (!ev) return false;
@@ -387,8 +387,8 @@ bool Progression::botCommand(Simulation& sim, uint8_t player, Command& out) cons
     }
     bool low = false;
     if (Entity h = heroOf(sim, player); h.valid()) {
-        const Fixed max = m_->stat(sim, h, Stat::MaxHp);
-        low = max.raw > 0 && sim.world().get<Unit>(h).hp * 100 < max * 35;
+        const Real max = m_->stat(sim, h, Stat::MaxHp);
+        low = max > Real{} && sim.world().get<Unit>(h).hp * 100 < max * 35;
     }
     auto pick = lg::botOfferChoice(R_->defs, R_->perk, *p, low);
     if (!pick) return false;
@@ -406,7 +406,7 @@ void Progression::collectDeaths(Simulation& sim, ProgressionStore& st, std::vect
     std::vector<lg::OrbSpawn> spawns;
     std::vector<std::pair<uint8_t, int64_t>> direct;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
-        if (u.hp.raw > 0) return;
+        if (u.hp > Real{}) return;
         const UnitType& ut = rules.types[u.type];
         if ((ut.invulnerable && ut.resourceNode < 0) || (u.flags & kUnitSilent)) return;   // sysDeath restores / removes them silently
         if (const ProgUnit* pu = st.find(e); pu && pu->bearer == kProgBearerAlly) alliesDied.push_back(allyId(e));
@@ -435,7 +435,7 @@ void Progression::stepPickups(Simulation& sim, ProgressionStore& st) {
         c.player = player;
         c.position = flat(w.get<Transform>(h).pos);
         c.radius = fromMilli(statOf(sim, h, lg::perk_stat::PickupRadius, toMilli(pickup_.collectRadius)));
-        if (c.radius.raw < 0) c.radius = Fixed{};
+        if (c.radius < Real{}) c.radius = Real{};
         c.magnet = size_t(player) < st.magnet.size() && st.magnet[size_t(player)];
         in.collectors.push_back(c);
     }
@@ -483,7 +483,7 @@ void Progression::stepSummons(Simulation& sim, ProgressionStore& st, const std::
         Entity e = allyEntity(id);
         if (!w.alive(e) || !w.has<Unit>(e)) continue;
         Unit& u = w.get<Unit>(e);
-        u.hp = Fixed{};
+        u.hp = Real{};
         u.flags |= kUnitSilent;   // the lifetime ran out: removed without death effects
     }
     for (auto& q : rep->requests) {
@@ -508,20 +508,20 @@ void Progression::stepSummons(Simulation& sim, ProgressionStore& st, const std::
 
 void Progression::stepUnits(Simulation& sim, ProgressionStore& st) {
     World& w = sim.world();
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     for (auto& pu : st.units) {
         Entity e = Entity::fromPacked(pu.entity);
         if (!w.alive(e) || !w.has<Unit>(e)) continue;
         Unit& u = w.get<Unit>(e);
-        if (u.hp.raw <= 0) continue;
+        if (u.hp <= Real{}) continue;
         // regeneration: healthRegen (milli hp per second)
         const int64_t regen = statOf(sim, e, lg::perk_stat::HealthRegen, 0);
         if (regen > 0) {
-            const Fixed max = m_->stat(sim, e, Stat::MaxHp);
+            const Real max = m_->stat(sim, e, Stat::MaxHp);
             if (u.hp < max) u.hp = fxMin(max, u.hp + fromMilli(regen) * dt);
         }
         // squad: idle allies walk back to their hero
-        if (pu.bearer != kProgBearerAlly || R_->allyFollow.raw <= 0 || (sim.tick() + e.index) % 10 != 0) continue;
+        if (pu.bearer != kProgBearerAlly || R_->allyFollow <= Real{} || (sim.tick() + e.index) % 10 != 0) continue;
         Entity hero = heroOf(sim, pu.player);
         if (!hero.valid()) continue;
         auto* ord = w.tryGet<Orders>(e);
@@ -533,22 +533,22 @@ void Progression::stepUnits(Simulation& sim, ProgressionStore& st) {
     }
 }
 
-bool Progression::botGoal(Simulation& sim, uint8_t player, Vec3& goal, Fixed& stand, Fixed orbRange) const {
+bool Progression::botGoal(Simulation& sim, uint8_t player, Vec3& goal, Real& stand, Real orbRange) const {
     const ProgressionStore* st = store(sim);
     const Entity h = heroOf(sim, player);
     if (!st || !h.valid()) return false;
     const Vec3 at = sim.world().get<Transform>(h).pos;
     const lg::PlayerProgress* p = lg::progressOf(st->perks, player);
-    auto d2 = [&](Vec3 q) { const Fixed dx = q.x - at.x, dz = q.z - at.z; return dx * dx + dz * dz; };
+    auto d2 = [&](Vec3 q) { const Real dx = q.x - at.x, dz = q.z - at.z; return dx * dx + dz * dz; };
     if (p && R_->offerAtCircles && (p->offer.open || lg::availableLevels(R_->defs, R_->perk, *p))) {
-        if (atCircle(sim, player)) { goal = at; stand = Fixed::fromInt(1000); return true; }   // stay: the cards are (about to be) open
+        if (atCircle(sim, player)) { goal = at; stand = Real::fromInt(1000); return true; }   // stay: the cards are (about to be) open
         const int64_t team = m_->teamOf(sim, player);
         const lib::mechanics::SummonPointDef* best = nullptr;
         for (auto& d : points_) {
             if (d.team && d.team != team) continue;
             if (!best || d2(d.position) < d2(best->position)) best = &d;
         }
-        if (best) { goal = best->position; stand = fxMax(best->radius - Fixed::fromRatio(1, 2), Fixed::fromRatio(1, 4)); return true; }
+        if (best) { goal = best->position; stand = fxMax(best->radius - Real::fromRatio(1, 2), Real::fromRatio(1, 4)); return true; }
     }
     const lib::mechanics::XpOrb* orb = nullptr;
     const DirectControl* td = m_->directControl();
@@ -566,7 +566,7 @@ bool Progression::botGoal(Simulation& sim, uint8_t player, Vec3& goal, Fixed& st
     }
     if (!orb) return false;
     goal = orb->position;
-    stand = Fixed::fromRatio(1, 4);
+    stand = Real::fromRatio(1, 4);
     return true;
 }
 
@@ -577,7 +577,7 @@ bool Progression::atCircle(Simulation& sim, uint8_t player) const {
     const int64_t team = m_->teamOf(sim, player);
     for (auto& d : points_) {
         if (d.team && d.team != team) continue;
-        const Fixed dx = at.x - d.position.x, dz = at.z - d.position.z;
+        const Real dx = at.x - d.position.x, dz = at.z - d.position.z;
         if (dx * dx + dz * dz <= d.radius * d.radius) return true;
     }
     return false;
@@ -617,7 +617,7 @@ int64_t Progression::statOf(Simulation& sim, Entity e, int64_t stat, int64_t bas
     return lg::evaluateStat(R_->defs, *p, stat, base, pu->slot, pu->bearer);
 }
 
-void Progression::modStat(Simulation& sim, Entity e, Stat s, Fixed& value) const {
+void Progression::modStat(Simulation& sim, Entity e, Stat s, Real& value) const {
     const int64_t id = libStat(s);
     if (!id) return;
     const ProgressionStore* st = store(sim);
@@ -629,16 +629,16 @@ void Progression::modStat(Simulation& sim, Entity e, Stat s, Fixed& value) const
     auto eval = [&](int64_t base) { steps.clear(); return lg::evaluateStat(R_->defs, *p, id, base, pu->slot, pu->bearer, &steps); };
     switch (s) {
         case Stat::Range: {   // a bonus on top of the weapon range: the pipeline sees the whole range
-            const Fixed wr = maxWeaponRange(t);
+            const Real wr = maxWeaponRange(t);
             const int64_t r = eval(toMilli(wr + value));
             if (!steps.empty()) value = fromMilli(r) - wr;
             break;
         }
         case Stat::AttackSpeed: {   // fireInterval in ms of the first weapon: interval = cooldown / attack speed
-            if (t.weapons.empty() || value.raw <= 0 || t.weapons[0].cooldown.raw <= 0) return;
-            const Fixed cd = t.weapons[0].cooldown;
+            if (t.weapons.empty() || value <= Real{} || t.weapons[0].cooldown <= Real{}) return;
+            const Real cd = t.weapons[0].cooldown;
             const int64_t after = eval(toMilli(cd / value));
-            if (!steps.empty()) value = after <= 0 ? Fixed::fromInt(1000) : fxMin(Fixed::fromInt(1000), cd * 1000 / after);
+            if (!steps.empty()) value = after <= 0 ? Real::fromInt(1000) : fxMin(Real::fromInt(1000), cd * 1000 / after);
             break;
         }
         default: {
@@ -649,10 +649,10 @@ void Progression::modStat(Simulation& sim, Entity e, Stat s, Fixed& value) const
     }
 }
 
-Fixed Progression::damage(Simulation& sim, Entity target, Entity source, Fixed amount, bool* critical) const {
+Real Progression::damage(Simulation& sim, Entity target, Entity source, Real amount, bool* critical) const {
     if (critical) *critical = false;
     const ProgressionStore* st = store(sim);
-    if (!st || amount.raw <= 0) return amount;
+    if (!st || amount <= Real{}) return amount;
     if (st->find(source)) {   // crits of the attacker
         const int64_t chance = statOf(sim, source, lg::perk_stat::CritChance, 0);
         if (chance > 0 && int64_t(sim.rng().below(1000)) < chance) {
@@ -662,7 +662,7 @@ Fixed Progression::damage(Simulation& sim, Entity target, Entity source, Fixed a
     }
     if (st->find(target)) {
         const int64_t mul = statOf(sim, target, lg::perk_stat::IncomingDamage, 1000);
-        if (mul != 1000) amount = mul <= 0 ? Fixed{} : amount * mul / 1000;
+        if (mul != 1000) amount = mul <= 0 ? Real{} : amount * mul / 1000;
     }
     return amount;
 }
@@ -680,7 +680,7 @@ int16_t Progression::hitPayload(Simulation& sim, Entity source) const {
         if (x->second.everyNth && pu->shots % x->second.everyNth != 0) continue;
         const auto& def = R_->defs.perks.at(o.perk);
         if (def.bearer && def.bearer != pu->bearer) continue;
-        if (x->second.onHitChance < Fixed::fromInt(1) && !(sim.rng().unit() < x->second.onHitChance)) return -1;
+        if (x->second.onHitChance < Real::fromInt(1) && !(sim.rng().unit() < x->second.onHitChance)) return -1;
         return x->second.onHit;
     }
     return -1;
@@ -698,7 +698,7 @@ void Progression::beforeShot(Simulation& sim, Projectile& pr) const {
     if (!p || p->mods.empty() || pr.weapon < 0) return;
     std::vector<lg::StatStep> steps;
     const int64_t splash = lg::evaluateStat(R_->defs, *p, lg::perk_stat::SplashRadius, toMilli(pr.splash), pu->slot, pu->bearer, &steps);
-    if (!steps.empty()) pr.splash = splash <= 0 ? Fixed{} : fromMilli(splash);
+    if (!steps.empty()) pr.splash = splash <= 0 ? Real{} : fromMilli(splash);
     if (pr.onHit < 0) pr.onHit = hitPayload(sim, pr.source);
     uint32_t mask = 0;
     for (size_t k = 0; k < R_->bulletPerks.size(); ++k) {

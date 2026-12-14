@@ -134,8 +134,11 @@ inline std::vector<WgslBinding> parseWgslBindings(std::string_view w) {
             b.kind = WgslBinding::Kind::StorageTexture;
             const size_t lt = type.find('<'), comma = type.find(',', lt), gt = type.find('>', lt);
             if (lt != std::string_view::npos && comma != std::string_view::npos && gt != std::string_view::npos) {
-                auto trim = [](std::string_view s) { while (!s.empty() && s.front() == ' ') s.remove_prefix(1);
-                                                     while (!s.empty() && s.back() == ' ') s.remove_suffix(1); return std::string(s); };
+                auto trim = [](std::string_view s) {
+                    while (!s.empty() && s.front() == ' ') s.remove_prefix(1);
+                    while (!s.empty() && s.back() == ' ') s.remove_suffix(1);
+                    return std::string(s);
+                };
                 b.storageFormat = trim(type.substr(lt + 1, comma - lt - 1));
                 b.access = trim(type.substr(comma + 1, gt - comma - 1));
             }

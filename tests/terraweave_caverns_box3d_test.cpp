@@ -5,7 +5,7 @@ using namespace aiverse;
 using namespace aiverse::terraweave::caverns;
 int main(){
     CutNativePayload p;p.cell={0,0,0};p.revision=1;
-    auto at=[](int x,int z){return Vec3{Fixed::fromInt(x),{},Fixed::fromInt(z)};};
+    auto at=[](int x,int z){return Vec3{Real::fromInt(x),{},Real::fromInt(z)};};
     p.collision.push_back({at(0,0),at(10,10),at(10,0)});
     auto body=makeCavernsBox3DBody(p,20);
     assert(body.motion==physics::Motion::Static);

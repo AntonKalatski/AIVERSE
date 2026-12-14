@@ -122,7 +122,7 @@ int sBoard(lua_State* L, Vm& vm) {
 }
 // services.walk(e, request, x, z): a claimed person walks the sidewalks to (x, z); request: a new positive number per walk
 int sWalk(lua_State* L, Vm& vm) {
-    Entity e; int64_t r; Fixed x, z;
+    Entity e; int64_t r; Real x, z;
     if (!argInt(L, vm, 2, r, "request") || !argFx(L, vm, 3, x, "x") || !argFx(L, vm, 4, z, "z")) return -1;
     if (auto* p = passengerOf(L, vm, e)) { p->walkRequest = int32_t(std::clamp<int64_t>(r, 0, INT32_MAX)); p->walkX = x; p->walkZ = z; }
     return 0;

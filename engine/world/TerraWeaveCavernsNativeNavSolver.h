@@ -33,21 +33,21 @@ inline CavePathResult findCaveNativeNavPath(
         options.maxVisits=query.maxVisits;
         std::vector<Vec3> path;
         const Vec3 from{
-            Fixed::fromRatio(query.start.x,100),
-            Fixed::fromRatio(query.start.y,100),
-            Fixed::fromRatio(query.start.z,100)};
+            Real::fromRatio(query.start.x,100),
+            Real::fromRatio(query.start.y,100),
+            Real::fromRatio(query.start.z,100)};
         const Vec3 to{
-            Fixed::fromRatio(query.goal.x,100),
-            Fixed::fromRatio(query.goal.y,100),
-            Fixed::fromRatio(query.goal.z,100)};
+            Real::fromRatio(query.goal.x,100),
+            Real::fromRatio(query.goal.y,100),
+            Real::fromRatio(query.goal.z,100)};
         if(!mesh.findPath(from,to,options,path))return result;
         result.reached=true;
         result.waypoints.reserve(path.size());
         for(const Vec3& p:path){
             result.waypoints.push_back({
-                p.x.raw*100/Fixed::kOne,
-                p.y.raw*100/Fixed::kOne,
-                p.z.raw*100/Fixed::kOne});
+                q16(p.x)*100/kQ16One,
+                q16(p.y)*100/kQ16One,
+                q16(p.z)*100/kQ16One});
         }
         if(!caveRouteSegmentsValid(query,result,*provider,true))return {};
         return result;

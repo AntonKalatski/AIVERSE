@@ -37,7 +37,7 @@ int main(){
 
     WaterGeometryComponent river;river.kind=WaterGeometryKind::RiverSpline;
     river.points={{0_fx,0_fx,6_fx},{0_fx,20_fx,6_fx},{12_fx,40_fx,6_fx}};
-    WaterRiverGradeComponent grade;grade.risePerMetre={0_fx,Fixed::fromRatio(2,100)};
+    WaterRiverGradeComponent grade;grade.risePerMetre={0_fx,Real::fromRatio(2,100)};
     grade.automaticCurrent=true;grade.responseSeconds=5_fx;
     source.geometry=&river;source.grade=&grade;
     const auto originalFlow=body.flow;

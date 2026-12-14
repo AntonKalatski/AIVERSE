@@ -26,7 +26,7 @@ inline void hitboxKeys(const Json& j,const std::string& path,std::initializer_li
 }
 inline Vec3 hitboxVector(const Json& j,const std::string& path,int64_t low,int64_t high){
     if(!j.isArray()||j.size()!=3)throw JsonError(path+": expected [x,y,z] in milli-units");
-    auto c=[&](std::size_t i){return Fixed::fromRatio(hitboxInteger(j[i],path+"["+std::to_string(i)+"]",low,high),1000);};
+    auto c=[&](std::size_t i){return Real::fromRatio(hitboxInteger(j[i],path+"["+std::to_string(i)+"]",low,high),1000);};
     return {c(0),c(1),c(2)};
 }
 }
@@ -65,9 +65,9 @@ inline HitboxSet readHitboxes(const Json& j,const AttackSet& defs){
                 if(raw.has("radiusMilli"))throw JsonError(path+".radiusMilli: boxes have no radius");
             }else{
                 if(raw.has("half"))throw JsonError(path+".half: only boxes have half extents");
-                h.shape.radius=Fixed::fromRatio(hitboxInteger(raw["radiusMilli"],path+".radiusMilli",0,1000000),1000);
+                h.shape.radius=Real::fromRatio(hitboxInteger(raw["radiusMilli"],path+".radiusMilli",0,1000000),1000);
             }
-            if(raw.has("yawMilli"))h.shape.yaw=Fixed::fromRatio(hitboxInteger(raw["yawMilli"],path+".yawMilli",-1000,1000),1000);
+            if(raw.has("yawMilli"))h.shape.yaw=Real::fromRatio(hitboxInteger(raw["yawMilli"],path+".yawMilli",-1000,1000),1000);
             list.push_back(h);
         }
     }

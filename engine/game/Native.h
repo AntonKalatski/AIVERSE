@@ -107,17 +107,17 @@ public:
     virtual bool filterCommand(GameCore&, Simulation&, NativeState&, Command&) const { return true; }
     // kNativeHookGarrison: growth of a garrison this tick. rate multiplies the growth (neutral structures come in
     // with 0: they do not grow unless a module raises it), cap is the garrison maximum (change it to override).
-    virtual void garrisonGrowth(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*owner*/, Fixed& /*rate*/, int& /*cap*/) const {}
+    virtual void garrisonGrowth(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*owner*/, Real& /*rate*/, int& /*cap*/) const {}
     // kNativeHookUpgrade: an upgrade order that passed the built-in checks, before it is paid. type may be replaced
     // by another structure type; cost multiplies resource and garrison costs, time the build time. False refuses it.
-    virtual bool upgradeOrder(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*player*/, uint16_t& /*type*/, Fixed& /*cost*/, Fixed& /*time*/) const { return true; }
+    virtual bool upgradeOrder(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*player*/, uint16_t& /*type*/, Real& /*cost*/, Real& /*time*/) const { return true; }
 
     // kHookSpeed: extra add / multiplier of a unit's Speed stat (called from GameCore::stat: read-only, cheap).
-    virtual void unitSpeed(GameCore&, Simulation&, const NativeState&, Entity, Fixed& /*add*/, Fixed& /*mul*/) const {}
+    virtual void unitSpeed(GameCore&, Simulation&, const NativeState&, Entity, Real& /*add*/, Real& /*mul*/) const {}
     // kHookSend: false refuses sending units from one garrison to another (commands, effects and bots ask canSend).
     virtual bool allowSend(GameCore&, Simulation&, const NativeState&, Entity /*from*/, Entity /*to*/) const { return true; }
     // kHookDamage: before damage is applied; may change it (0 = nothing happens). True: later modules are not asked.
-    virtual bool damage(GameCore&, Simulation&, NativeState&, Entity /*target*/, Entity /*source*/, Fixed& /*dmg*/) const { return false; }
+    virtual bool damage(GameCore&, Simulation&, NativeState&, Entity /*target*/, Entity /*source*/, Real& /*dmg*/) const { return false; }
     // kHookDeath: a unit is being removed (silent: without death effects, e.g. it entered a garrison).
     virtual void unitDied(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*owner*/, Vec3 /*pos*/, bool /*silent*/) const {}
     // kHookAssault: a unit of `attacker` hit garrison `structure` of `defender`: units lost on both sides.
@@ -169,8 +169,8 @@ public:
         return {};
     }
     bool filterCommand(GameCore&, Simulation&, Command&) const;
-    void garrisonGrowth(GameCore&, Simulation&, Entity, uint8_t owner, Fixed& rate, int& cap) const;
-    bool upgradeOrder(GameCore&, Simulation&, Entity, uint8_t player, uint16_t& type, Fixed& cost, Fixed& time) const;
+    void garrisonGrowth(GameCore&, Simulation&, Entity, uint8_t owner, Real& rate, int& cap) const;
+    bool upgradeOrder(GameCore&, Simulation&, Entity, uint8_t player, uint16_t& type, Real& cost, Real& time) const;
     void hash(Simulation&, Hasher&) const;
     bool serialize(Simulation&, Archive&) const;
     // hooks (no-ops unless a loaded module declares the bit)
@@ -197,9 +197,9 @@ public:
         return false;
     }
     uint64_t luaTwinErrors(const std::string& id, std::string* last = nullptr) const;
-    void unitSpeed(GameCore&, Simulation&, Entity, Fixed& add, Fixed& mul) const;
+    void unitSpeed(GameCore&, Simulation&, Entity, Real& add, Real& mul) const;
     bool allowSend(GameCore&, Simulation&, Entity from, Entity to) const;
-    void damage(GameCore&, Simulation&, Entity target, Entity source, Fixed& dmg) const;
+    void damage(GameCore&, Simulation&, Entity target, Entity source, Real& dmg) const;
     void unitDied(GameCore&, Simulation&, Entity, uint8_t owner, Vec3 pos, bool silent) const;
     void assault(GameCore&, Simulation&, Entity structure, uint8_t attacker, uint8_t defender, int attackerLost, int defenderLost) const;
     bool allowDefeat(GameCore&, Simulation&, uint8_t player) const;

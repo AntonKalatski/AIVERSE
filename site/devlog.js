@@ -50,12 +50,27 @@
     return s ? s.name : id;
   }
 
+  // Associate older posts with the new system without repeating them in the feed.
+  function indexTopics() {
+    var related = new Map();
+    data.systems.forEach(function (s) {
+      (s.relatedEntries || []).forEach(function (id) {
+        if (!related.has(id)) related.set(id, new Set());
+        related.get(id).add(s.id);
+      });
+    });
+    data.entries.forEach(function (e) {
+      e.topics = related.get(e.id) || new Set();
+      e.topics.add(e.system);
+    });
+  }
+
   function matches(e) {
-    if (state.system && e.system !== state.system) return false;
+    if (state.system && !e.topics.has(state.system)) return false;
     if (state.status && e.status !== state.status) return false;
     if (state.q) {
       var f = full[e.id] || e;
-      var hay = [f.title, f.summary, (f.body || []).join(' '), systemName(e.system)].join(' ').toLowerCase();
+      var hay = [f.title, f.summary, (f.body || []).join(' '), Array.from(e.topics, systemName).join(' ')].join(' ').toLowerCase();
       if (hay.indexOf(state.q) < 0) return false;
     }
     return true;
@@ -128,7 +143,10 @@
     var host = document.getElementById('systems');
     host.textContent = '';
     var counts = {};
-    data.entries.forEach(function (e) { counts[e.system] = (counts[e.system] || 0) + 1; });
+    data.entries.forEach(function (e) {
+      e.topics.forEach(function (id) { counts[id] = (counts[id] || 0) + 1; });
+    });
+    document.getElementById('stat-systems').textContent = Object.keys(counts).length;
     var all = [{ id: '', name: L.all }].concat(data.systems.filter(function (s) { return counts[s.id]; }));
     all.forEach(function (s) {
       var b = el('button', { class: 'sys', type: 'button', 'aria-pressed': String(state.system === s.id) }, [
@@ -235,10 +253,8 @@
   document.getElementById('q').addEventListener('input', function (ev) { state.q = ev.target.value.trim().toLowerCase(); shown = PAGE; renderFeed(); });
 
   function stats() {
-    var used = {};
-    data.entries.forEach(function (e) { used[e.system] = 1; });
+    indexTopics();
     document.getElementById('stat-entries').textContent = data.entries.length;
-    document.getElementById('stat-systems').textContent = Object.keys(used).length;
     document.getElementById('stat-date').textContent = data.entries.length ? data.entries[0].date.slice(5).split('-').reverse().join('.') : '—';
   }
   // Enough pages to include the entry of a #<entry-id> link.
@@ -269,6 +285,7 @@
         var fresh = r[0];
         if (!fresh) return;
         data.entries = fresh.entries;
+        if (fresh.systems) data.systems = fresh.systems;
         live = fresh.chunks;
         days = {};
         full = {};

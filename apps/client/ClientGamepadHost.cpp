@@ -76,7 +76,7 @@ void GameClient::runPadAction(const ClientGamepad::Action& a) {
         for (size_t i = 0; i < rules_.playerAbilities.size() && i < st.size(); ++i) {
             if (game::scriptHudAbility(manifest_, rules_.playerAbilities[i].id)) continue;
             const PlayerAbilityDef& d = rules_.advancedEffects ? mod().playerAbilityFor(*sim_, human_, int(i)) : rules_.playerAbilities[i];
-            if (!st[i].owned || d.passive || d.autoEvery.raw > 0 || --left > 0) continue;
+            if (!st[i].owned || d.passive || d.autoEvery > Real{} || --left > 0) continue;
             if (!mod().canUsePlayerAbility(*sim_, human_, int(i))) return;
             if (d.target == TargetKind::None || d.target == TargetKind::Self || d.target == TargetKind::Player) {
                 Command c; c.type = kCmdPlayerAbility; c.param = int64_t(i); issue(c);

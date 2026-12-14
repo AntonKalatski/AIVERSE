@@ -1,7 +1,7 @@
 plugins {
     id 'com.android.application'
 }
-
+@AR_GRADLE_HEAD@
 android {
     namespace '@APP_ID@'
     compileSdk 35
@@ -17,7 +17,7 @@ android {
             cmake {
                 arguments '-DAIVERSE_CONTENT_DIR=' + file('src/main/assets/content').absolutePath,
                           '-DAIVERSE_BUILD_EDITOR=OFF', '-DAIVERSE_BUILD_TOOLS=OFF', '-DAIVERSE_BUILD_TESTS=OFF', '-DAIVERSE_BUILD_HEADLESS=OFF',
-                          '-DANDROID_STL=c++_static', '-DAIVERSE_BUILD_FPS_CLIENT=OFF'@ENGINE_MODULE_ARGS@
+                          '-DANDROID_STL=c++_static', '-DAIVERSE_BUILD_FPS_CLIENT=OFF'@ENGINE_MODULE_ARGS@@AR_CMAKE_ARGS@
             }
         }
     }
@@ -53,8 +53,8 @@ android {
 
 dependencies {
     // native plugins (aiversebuild, plugins/*/plugin.json)
-@PLUGIN_DEPENDENCIES@}
-
+@PLUGIN_DEPENDENCIES@@AR_DEPENDENCIES@}
+@AR_GRADLE@
 // Generate before merging assets, independently of native compilation/ABI ordering.
 // The exported source tree includes the audit manifest and every license source.
 def noticeAssets = layout.buildDirectory.dir('generated/aiverseNotices')

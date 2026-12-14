@@ -25,8 +25,8 @@ void GameCore::mechLogisticsSetup(Simulation& sim, const Json& map) {
     GameState& gs = state(sim);
     const size_t n = size_t(gs.grid.w) * size_t(gs.grid.h);
     gs.mech.beltRes.assign(n, -1);
-    gs.mech.beltAmt.assign(n, Fixed{});
-    gs.mech.beltProg.assign(n, Fixed{});
+    gs.mech.beltAmt.assign(n, Real{});
+    gs.mech.beltProg.assign(n, Real{});
     // map entities may give a conveyor its direction: {"type": "belt", "pos": [x, y], "dir": "e"}
     for (auto& ej : map["entities"].items()) {
         if (!ej.has("dir")) continue;
@@ -73,22 +73,22 @@ void GameCore::mechTickLogistics(Simulation& sim) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     MechState& M = gs.mech;
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     const size_t n = size_t(g.w) * size_t(g.h);
     if (M.beltRes.size() != n) return;
     // belts and receivers on the grid this tick
     std::vector<uint8_t> dirAt(n, 0);
-    std::vector<Fixed> speedAt;
+    std::vector<Real> speedAt;
     std::vector<int32_t> recvAt(n, -1);              // index into `recv`
     struct Recv { Entity e; uint8_t owner; const MechType* mt; };
     std::vector<Recv> recv;
     std::vector<Entity> addBelt, addCrafter;
-    speedAt.assign(n, Fixed{});
+    speedAt.assign(n, Real{});
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
-        if (u.hp.raw <= 0 || (u.flags & kUnitUnderConstruction)) return;
+        if (u.hp <= Real{} || (u.flags & kUnitUnderConstruction)) return;
         const UnitType& t = rules_.types[u.type];
         const MechType& mt = t.mech;
-        if (mt.beltSpeed.raw > 0) {
+        if (mt.beltSpeed > Real{}) {
             auto* b = w.tryGet<Belt>(e);
             if (!b) { addBelt.push_back(e); return; }
             int x, y; g.cellXY(tr.pos, x, y);
@@ -114,15 +114,15 @@ void GameCore::mechTickLogistics(Simulation& sim) {
     for (Entity e : addCrafter) {
         const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
         Crafter c;
-        c.in.assign(rules_.resources.size(), Fixed{});
-        c.out.assign(rules_.resources.size(), Fixed{});
+        c.in.assign(rules_.resources.size(), Real{});
+        c.out.assign(rules_.resources.size(), Real{});
         (void)mt;
         w.add<Crafter>(e, c);
     }
     // packets: advance, then hand over in cell order (a packet moves at most one cell per tick)
     for (size_t c = 0; c < n; ++c) {
         if (M.beltRes[c] < 0) continue;
-        if (!dirAt[c]) { M.beltRes[c] = -1; M.beltAmt[c] = Fixed{}; M.beltProg[c] = Fixed{}; continue; }   // belt gone: packet lost
+        if (!dirAt[c]) { M.beltRes[c] = -1; M.beltAmt[c] = Real{}; M.beltProg[c] = Real{}; continue; }   // belt gone: packet lost
         M.beltProg[c] = fxMin(kOne, M.beltProg[c] + speedAt[c] * dt);
     }
     std::vector<uint8_t> moved(n, 0);
@@ -134,7 +134,7 @@ void GameCore::mechTickLogistics(Simulation& sim) {
         const int16_t res = M.beltRes[c];
         if (dirAt[nc]) {
             if (M.beltRes[nc] >= 0) continue;   // next piece busy
-            M.beltRes[nc] = res; M.beltAmt[nc] = M.beltAmt[c]; M.beltProg[nc] = Fixed{}; moved[nc] = 1;
+            M.beltRes[nc] = res; M.beltAmt[nc] = M.beltAmt[c]; M.beltProg[nc] = Real{}; moved[nc] = 1;
         } else if (recvAt[nc] >= 0) {
             const Recv& r = recv[size_t(recvAt[nc])];
             if (!(r.mt->beltAccepts & (uint64_t(1) << res))) continue;
@@ -154,7 +154,7 @@ void GameCore::mechTickLogistics(Simulation& sim) {
         } else {
             continue;   // end of the line: the packet waits
         }
-        M.beltRes[c] = -1; M.beltAmt[c] = Fixed{}; M.beltProg[c] = Fixed{};
+        M.beltRes[c] = -1; M.beltAmt[c] = Real{}; M.beltProg[c] = Real{};
     }
     // producers and crafters
     for (const Recv& r : recv) {
@@ -164,7 +164,7 @@ void GameCore::mechTickLogistics(Simulation& sim) {
         if (mt.outRes >= 0) {
             cr->outTimer += dt;
             if (cr->outTimer >= mt.outInterval && cr->out[size_t(mt.outRes)] < mt.outAmount * 4) {
-                cr->outTimer = Fixed{};
+                cr->outTimer = Real{};
                 cr->out[size_t(mt.outRes)] += mt.outAmount;
             }
         }
@@ -176,7 +176,7 @@ void GameCore::mechTickLogistics(Simulation& sim) {
             if (have && room) {
                 cr->timer += dt * mechIncomeMult(sim, r.e);
                 if (cr->timer >= mt.craftTime) {
-                    cr->timer = Fixed{};
+                    cr->timer = Real{};
                     for (auto& a : mt.craftIn) cr->in[a.res] -= a.value;
                     for (auto& a : mt.craftOut) cr->out[a.res] += a.value;
                 }
@@ -186,11 +186,11 @@ void GameCore::mechTickLogistics(Simulation& sim) {
         auto* fp = w.tryGet<Footprint>(r.e);
         if (!fp) continue;
         int res = -1;
-        for (size_t k = 0; k < cr->out.size(); ++k) if (cr->out[k].raw > 0) { res = int(k); break; }
+        for (size_t k = 0; k < cr->out.size(); ++k) if (cr->out[k] > Real{}) { res = int(k); break; }
         if (res < 0) continue;
-        Fixed amount = mt.outRes == res ? mt.outAmount : Fixed{};
+        Real amount = mt.outRes == res ? mt.outAmount : Real{};
         for (auto& a : mt.craftOut) if (a.res == uint16_t(res)) amount = a.value;
-        amount = fxMin(amount.raw > 0 ? amount : cr->out[size_t(res)], cr->out[size_t(res)]);
+        amount = fxMin(amount > Real{} ? amount : cr->out[size_t(res)], cr->out[size_t(res)]);
         // ring around the footprint: top row, right column, bottom row, left column (fixed order)
         std::vector<std::pair<int, int>> ring;
         for (int x = fp->x; x < fp->x + fp->w; ++x) ring.push_back({x, fp->y - 1});
@@ -203,7 +203,7 @@ void GameCore::mechTickLogistics(Simulation& sim) {
             if (!dirAt[c] || M.beltRes[c] >= 0) continue;
             const int tx = x + kBdx[dirAt[c]], ty = y + kBdy[dirAt[c]];
             if (tx >= fp->x && tx < fp->x + fp->w && ty >= fp->y && ty < fp->y + fp->h) continue;   // points back in
-            M.beltRes[c] = int16_t(res); M.beltAmt[c] = amount; M.beltProg[c] = Fixed{};
+            M.beltRes[c] = int16_t(res); M.beltAmt[c] = amount; M.beltProg[c] = Real{};
             cr->out[size_t(res)] -= amount;
             break;
         }

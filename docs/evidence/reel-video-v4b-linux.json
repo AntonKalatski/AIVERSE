@@ -1,0 +1,11 @@
+{
+  "sha": "d84df851a530e1c2e3093a98776af7a769cf5d0e",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_clip_test && \"$BUILD_ROOT\"/aiverse_video_codec_config_test | tail -1 && \"$BUILD_ROOT\"/aiverse_video_core_test | tail -1 && tests/video/web/encode_probe.sh \"${TMPDIR:-/tmp}/reel-web-encode\" 2>&1 | grep -vE \"^(em\\+\\+|cache:)\" && REEL_PROBE_SLOW_SUPPORT=1 tests/video/web/encode_probe.sh \"${TMPDIR:-/tmp}/reel-web-encode-slow\" 2>&1 | grep -vE \"^(em\\+\\+|cache:)\" && for f in engine/video/windows/VideoEncoderWindows.cpp engine/video/windows/VideoCodecWindows.cpp engine/video/VideoCodec.cpp engine/video/ClipRecorder.cpp tests/video/video_clip_test.cpp; do x86_64-w64-mingw32-g++-posix -std=c++20 -Wall -Wextra -Werror -I. -DAIVERSE_VIDEO_WINDOWS=1 -fsyntax-only $f || exit 1; done && echo \"mingw -Werror (Media Foundation encoders): PASS\" && for f in engine/video/web/VideoEncoderWeb.cpp engine/video/ClipRecorder.cpp engine/video/VideoCodec.cpp; do em++ -std=c++20 -Wall -Wextra -Werror -I. -DAIVERSE_VIDEO_WEB=1 -fsyntax-only $f || exit 1; done && echo \"emcc -Werror (WebCodecs encoders): PASS\" && (python3 tools/compute/check_twin_catalog.py | grep -iE \"video|Clip\" || echo \"twin catalog: no video/clip findings\") && python3 tools/genre/check_engine_genre_free.py | tail -1 && python3 tools/numeric/check_numeric_mode.py . | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v4b-linux.log.txt",
+  "sha256": "68984783b09df7c7bdffac88b9728151808b24eca126a8ab09428f0171aa9d1e"
+}

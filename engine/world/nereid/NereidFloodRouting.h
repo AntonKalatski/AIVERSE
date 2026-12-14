@@ -394,13 +394,13 @@ inline WaterSample applyNereidFloodSample(
     if(!flood || flood->cells.empty())return base;
     // validateNereidFlood is required at load/structural publication, NOT
     // for every water probe: the resource is immutable during the ECS read.
-    if(point.x.raw>std::numeric_limits<int64_t>::max()/100 ||
-       point.x.raw<std::numeric_limits<int64_t>::min()/100 ||
-       point.z.raw>std::numeric_limits<int64_t>::max()/100 ||
-       point.z.raw<std::numeric_limits<int64_t>::min()/100)
+    if(q16(point.x)>std::numeric_limits<int64_t>::max()/100 ||
+       q16(point.x)<std::numeric_limits<int64_t>::min()/100 ||
+       q16(point.z)>std::numeric_limits<int64_t>::max()/100 ||
+       q16(point.z)<std::numeric_limits<int64_t>::min()/100)
         return base;
-    const int64_t px=point.x.raw*100/Fixed::kOne;
-    const int64_t pz=point.z.raw*100/Fixed::kOne;
+    const int64_t px=q16(point.x)*100/kQ16One;
+    const int64_t pz=q16(point.z)*100/kQ16One;
     const int64_t gx=px-flood->originXcm,gz=pz-flood->originZcm;
     const auto floorDivide=[](int64_t n,int64_t d){
         int64_t q=n/d;
@@ -425,19 +425,19 @@ inline WaterSample applyNereidFloodSample(
         it->waterBody);
     if(!body || !validWaterBody(*body))return base;
     const int64_t surface=int64_t(it->groundCm)+it->volumeCm;
-    const Fixed waterTop=Fixed::fromRatio(surface,100);
+    const Real waterTop=Real::fromRatio(surface,100);
     if(base.found && base.surfaceY>=waterTop)return base;
     base.body=it->waterBody;
     base.kind=body->kind;
     base.surfaceY=waterTop;
-    base.bottomY=Fixed::fromRatio(it->groundCm,100);
+    base.bottomY=Real::fromRatio(it->groundCm,100);
     base.priority=body->priority;
-    base.flow={Fixed::fromRatio(it->flowXcmPerSec,100),
-               Fixed{},
-               Fixed::fromRatio(it->flowZcmPerSec,100)};
+    base.flow={Real::fromRatio(it->flowXcmPerSec,100),
+               Real{},
+               Real::fromRatio(it->flowZcmPerSec,100)};
     base.found=true;
     base.submerged=point.y<waterTop && point.y>=base.bottomY;
-    base.depth=fxClamp(waterTop-point.y,Fixed{},
+    base.depth=fxClamp(waterTop-point.y,Real{},
                        waterTop-base.bottomY);
     return base;
 }
@@ -468,11 +468,11 @@ public:
         auto it=std::lower_bound(entries_.begin(),entries_.end(),key,
             [](const Entry& e,uint64_t k){return e.body<k;});
         if(it==entries_.end() || it->body!=key)return strength;
-        const Fixed fx=Fixed::fromRatio(x,100);
-        const Fixed fz=Fixed::fromRatio(z,100);
-        const Fixed top=Fixed::fromRatio(surface,100);
+        const Real fx=Real::fromRatio(x,100);
+        const Real fz=Real::fromRatio(z,100);
+        const Real top=Real::fromRatio(surface,100);
         for(;it!=entries_.end() && it->body==key;++it){
-            if(it->topY<=top-Fixed::fromInt(1) ||
+            if(it->topY<=top-Real::fromInt(1) ||
                it->bottomY>=top ||
                fxAbs(fx-it->center.x)>=it->radius ||
                fxAbs(fz-it->center.y)>=it->radius)continue;
@@ -485,7 +485,7 @@ private:
     struct Entry {
         uint64_t body=0;
         Vec2 center{};
-        Fixed radius{},bottomY{},topY{};
+        Real radius{},bottomY{},topY{};
         uint32_t permeabilityPermille=1000;
     };
     std::vector<Entry> entries_;

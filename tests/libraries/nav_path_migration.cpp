@@ -99,8 +99,8 @@ struct Board : nav::Source {
     int32_t w=0,d=0;std::vector<uint8_t> floor0,floor1,area;
     void spans(int32_t x,int32_t z,std::vector<nav::Span>& out)const override{
         const size_t i=size_t(z)*size_t(w)+size_t(x);
-        if(floor0[i])out.push_back({Fixed{},uint16_t(area[i])});
-        if(floor1[i])out.push_back({Fixed::fromInt(4),0});
+        if(floor0[i])out.push_back({Real{},uint16_t(area[i])});
+        if(floor1[i])out.push_back({Real::fromInt(4),0});
     }
     bool link(int32_t x0,int32_t z0,uint32_t i,int32_t x1,int32_t z1,uint32_t j)const override{
         std::vector<nav::Span> a,b;spans(x0,z0,a);spans(x1,z1,b);
@@ -119,14 +119,14 @@ uint64_t navmesh(){
         nav::Config cfg;cfg.width=b.w;cfg.depth=b.d;cfg.tile=16;
         nav::Mesh mesh;std::string err;if(!mesh.build(b,cfg,&err)){std::printf("navmesh build failed\n");return 0;}
         hh.add(mesh.digest());
-        std::vector<Fixed> areaCost{Fixed::fromInt(1),Fixed::fromInt(3)};
+        std::vector<Real> areaCost{Real::fromInt(1),Real::fromInt(3)};
         for(int q=0;q<120;++q){
             nav::Query qq;qq.bestCorridor=q%2;qq.maxVisits=q%9?8192:12;qq.areaCost=q%3?&areaCost:nullptr;
-            const Vec3 a{Fixed::fromRatio(int64_t(r.below(uint32_t(b.w*4))),4),Fixed{},Fixed::fromRatio(int64_t(r.below(uint32_t(b.d*4))),4)};
-            const Vec3 c{Fixed::fromRatio(int64_t(r.below(uint32_t(b.w*4))),4),Fixed{},Fixed::fromRatio(int64_t(r.below(uint32_t(b.d*4))),4)};
+            const Vec3 a{Real::fromRatio(int64_t(r.below(uint32_t(b.w*4))),4),Real{},Real::fromRatio(int64_t(r.below(uint32_t(b.d*4))),4)};
+            const Vec3 c{Real::fromRatio(int64_t(r.below(uint32_t(b.w*4))),4),Real{},Real::fromRatio(int64_t(r.below(uint32_t(b.d*4))),4)};
             std::vector<Vec3> out;std::vector<uint32_t> corridor;
             hh.add(mesh.findPath(a,c,qq,out,&corridor));hh.add(mesh.lastVisits());
-            for(auto& p:out){hh.addi(p.x.raw);hh.addi(p.y.raw);hh.addi(p.z.raw);}
+            for(auto& p:out){hh.addi(q16(p.x));hh.addi(q16(p.y));hh.addi(q16(p.z));}
             for(auto id:corridor)hh.add(id);
         }
     }
@@ -182,14 +182,14 @@ uint64_t volume(){
     H hh;
     for(uint64_t seed=1;seed<=3;++seed){
         Rng r(seed*17);
-        lib::bots::VolumeGrid g;g.nx=20;g.ny=12;g.nz=18;g.cell=Fixed::fromInt(2);g.blocked.resize(size_t(20*12*18));
+        lib::bots::VolumeGrid g;g.nx=20;g.ny=12;g.nz=18;g.cell=Real::fromInt(2);g.blocked.resize(size_t(20*12*18));
         for(auto& c:g.blocked)c=r.below(5)==0;
         for(int q=0;q<40;++q){
-            auto pick=[&]{return Vec3{Fixed::fromRatio(int64_t(r.below(80)),2),Fixed::fromRatio(int64_t(r.below(48)),2),Fixed::fromRatio(int64_t(r.below(72)),2)};};
+            auto pick=[&]{return Vec3{Real::fromRatio(int64_t(r.below(80)),2),Real::fromRatio(int64_t(r.below(48)),2),Real::fromRatio(int64_t(r.below(72)),2)};};
             const Vec3 to=pick(),from=pick();   // goal first, as recorded (see traffic)
             const auto p=lib::bots::findVolumePath(g,from,to,q%5?200000:60,q%2);
             if(!p){hh.add(97);continue;}
-            hh.add(p->expanded);hh.add(p->partial);for(auto& v:p->points){hh.addi(v.x.raw);hh.addi(v.y.raw);hh.addi(v.z.raw);}
+            hh.add(p->expanded);hh.add(p->partial);for(auto& v:p->points){hh.addi(q16(v.x));hh.addi(q16(v.y));hh.addi(q16(v.z));}
         }
     }
     return hh.h;
@@ -204,9 +204,9 @@ int main(int argc,char** argv){
     int fails=0;
     for(int i=0;i<5;++i){
         if(print)std::printf("%s 0x%016llxull\n",names[i],(unsigned long long)got[i]);
-        if(got[i]!=gold[i]){++fails;std::fprintf(stderr,"FAIL %s: 0x%016llx != pre-migration 0x%016llx\n",names[i],(unsigned long long)got[i],(unsigned long long)gold[i]);}
+        if(aiverse::kDeterministicSimulation&&got[i]!=gold[i]){++fails;std::fprintf(stderr,"FAIL %s: 0x%016llx != pre-migration 0x%016llx\n",names[i],(unsigned long long)got[i],(unsigned long long)gold[i]);}
     }
     if(fails){std::printf("nav_path_migration: %d FAILURES\n",fails);return 1;}
-    std::printf("nav_path_migration: all path searches equal the pre-migration code\n");
+    std::printf(aiverse::kDeterministicSimulation?"nav_path_migration: all path searches equal the pre-migration code\n":"nav_path_migration: float build ran every search (goldens are deterministic-only)\n");
     return 0;
 }

@@ -49,7 +49,31 @@
     "docs/agent-handoffs/webgpu-web-w4.md",
     "tests/tests_gameplay_kits.cpp",
     "tools/web/smoke.mjs",
-    "docs/agent-handoffs/webgpu-web-w5.md"
+    "docs/agent-handoffs/webgpu-web-w5.md",
+    "tools/aiversebuild/WebGraphics.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/StudioAgentHistoryPolicy.h",
+    "apps/studio-web/src/panels/BuildWebGraphics.tsx",
+    "apps/studio-web/src/panels/buildWebGraphicsLogic.ts",
+    "apps/studio-web/src/panels/BuildPanel.tsx",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/buildWebGraphics.test.mjs",
+    "apps/studio-web/package.json",
+    "skills/visuals/aiverse-webgpu/SKILL.md",
+    "tools/skills/catalog.py",
+    "skills/catalog.json",
+    "docs/devlog/entries/2026-12-13-webgpu-web.json",
+    "docs/devlog/media/2026-12-13-webgpu-web/match-webgpu.jpg",
+    "docs/devlog/media/2026-12-13-webgpu-web/match-after-device-loss-webgl2.jpg",
+    "docs/evidence/webgpu-web/studio-web-graphics-pack.png",
+    "docs/evidence/webgpu-web/studio-web-graphics-nopack.png",
+    "tests/webgpu/web_graphics_settings.cpp",
+    "tools/mcp/test_web_graphics_stdio.py",
+    "docs/agent-handoffs/webgpu-web-w7.md",
+    "docs/devlog/live/entries.json",
+    "tests/webgpu/run.sh"
   ],
   "traits": {
     "editable": false,
@@ -59,101 +83,160 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "WebGPU device (engine/gfx/webgpu) draws the WebGL2 render tier from an offline WGSL pack, compute with the Vulkan ABI, pass timers; WebGL2 fallback on every failure.",
+      "evidence": [
+        "docs/webgpu.md",
+        "docs/agent-handoffs/webgpu-web-w3.md",
+        "docs/agent-handoffs/webgpu-web-w4.md",
+        "docs/agent-handoffs/webgpu-web-w5.md",
+        "docs/agent-handoffs/webgpu-web-w7.md"
+      ]
     },
     "architecture": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "One renderer: WebGPU is an RHI backend behind gfx::Device; shaders translated from the same GLSL bodies (no second shader set); platform picks via GraphicsSettings.h.",
+      "evidence": [
+        "docs/webgpu.md"
+      ]
     },
     "native_api": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "gfx::Backend::WebGPU, requestWebGPUDevice, platform::wantWebGPU, Device pass timeline and compute on WebGPU.",
+      "evidence": [
+        "engine/gfx/webgpu/WebGPU.h",
+        "engine/platform/GraphicsSettings.h"
+      ]
     },
     "skill": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "skills/visuals/aiverse-webgpu: backend choice, pack recording/freshness, browser twins and timers.",
+      "evidence": [
+        "skills/visuals/aiverse-webgpu/SKILL.md"
+      ]
     },
     "mcp": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Editor op web_graphics (report / set mode, pack state, stale guard); stdio test PASS, registry audit PASS.",
+      "evidence": [
+        "tools/mcp/test_web_graphics_stdio.py",
+        "docs/agent-handoffs/webgpu-web-w7.md"
+      ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Build window card Web graphics (target web): backend select, pack state, warning without pack; studio.buildWebGraphics, studio.buildInfo.webGraphics. Captures from the real component.",
+      "evidence": [
+        "docs/evidence/webgpu-web/studio-web-graphics-pack.png",
+        "docs/evidence/webgpu-web/studio-web-graphics-nopack.png"
+      ]
     },
     "inspector": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
+      "status": "not_applicable",
+      "note": "Project-level build setting, no entity data.",
       "evidence": []
     },
     "persistence": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "game.json graphics.web and <project>/webgpu/shaders.wgslpack; read by aiversebuild, editor and Studio through WebGraphics.h.",
+      "evidence": [
+        "tools/aiversebuild/WebGraphics.h",
+        "tests/webgpu/web_graphics_settings.cpp"
+      ]
     },
     "graphs": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
+      "status": "not_applicable",
+      "note": "No graph authoring.",
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Fast startup unchanged: default WebGPU cold 3.76 s / repeat 3.73 s vs WebGL2 3.98 / 3.77 s; pack 580 KB gzip fetched only on WebGPU.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-web-w5.md"
+      ]
     },
     "platforms": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Headless Chromium (SwiftShader) and Chrome 158 on Mac (Metal, twins 18/19) checked; Safari, Firefox, Android Chrome pending (webgpu-game-web set for the Mac thread).",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-web-w4.md"
+      ]
     },
     "dependencies": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "emdawnwebgpu port of Emscripten (build only); Tint and glslang only for offline pack recording (tools).",
+      "evidence": [
+        "docs/webgpu.md"
+      ]
     },
     "headless": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "record_misses.mjs, smoke.mjs and compute-gpu-web.html run in headless Chromium with WebGPU.",
+      "evidence": [
+        "tools/webgpu/record_misses.mjs",
+        "tools/webgpu/smoke.mjs"
+      ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "tests/webgpu/webgpu_smoke_app.cpp (draw, readback, timeline) and the game client web build with a pack.",
+      "evidence": [
+        "tests/webgpu/webgpu_smoke_app.cpp"
+      ]
     },
     "tests": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "CTest webgpu_glsl_prepare, webgpu_wgsl_pack, webgpu_web_graphics_settings; graphics_setting test; MCP stdio; studio-web node tests; browser smoke PASS x3; twin page.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-web-w3.md",
+        "docs/agent-handoffs/webgpu-web-w4.md",
+        "docs/agent-handoffs/webgpu-web-w5.md",
+        "docs/agent-handoffs/webgpu-web-w7.md"
+      ]
     },
     "handoff": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Stage handoffs W0-W7 with SHAs, evidence and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-web-w3.md",
+        "docs/agent-handoffs/webgpu-web-w4.md",
+        "docs/agent-handoffs/webgpu-web-w5.md",
+        "docs/agent-handoffs/webgpu-web-w7.md"
+      ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "docs/webgpu.md (design, W0-W7 results, open items).",
+      "evidence": [
+        "docs/webgpu.md"
+      ]
     },
     "publishing": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Devlog entry and roadmap flip land with the squash; Site publish checked after the push.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-webgpu-web.json"
+      ]
     }
   },
   "integrations": {
-    "skills": [],
-    "mcp_tools": [],
-    "studio_panels": [],
-    "studio_methods": []
+    "skills": [
+      "aiverse-webgpu"
+    ],
+    "mcp_tools": [
+      "web_graphics",
+      "set_manifest"
+    ],
+    "studio_panels": [
+      "build"
+    ],
+    "studio_methods": [
+      "studio.buildWebGraphics",
+      "studio.buildInfo"
+    ]
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/webgpu-web-w7-host.json"
+  ]
 }

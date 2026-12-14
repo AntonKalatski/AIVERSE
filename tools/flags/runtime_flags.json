@@ -17,6 +17,10 @@
    "area": "engine/render",
    "summary": ""
   },
+  "AIVERSE_AGENT": {
+   "area": "engine/platform",
+   "summary": "marks an agent run: windows default to no focus (WindowPresence.h)"
+  },
   "AIVERSE_AGENT_LINK_DIR": {
    "area": "apps/editor",
    "summary": ""
@@ -800,6 +804,10 @@
   "AIVERSE_MORPH_TEXTURE_MIB": {
    "area": "engine/render",
    "summary": ""
+  },
+  "AIVERSE_MOTION_PROVIDER_HOME": {
+   "area": "apps/editor",
+   "summary": "folder of installed Motion Director motion providers (default: user app data)"
   },
   "AIVERSE_MULTI_DRAW_INDIRECT": {
    "area": "engine/render",

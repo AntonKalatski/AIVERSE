@@ -155,8 +155,11 @@ public:
     GpuFlatQuery(const GpuFlatQuery&)=delete;
     GpuFlatQuery& operator=(const GpuFlatQuery&)=delete;
 
-    static bool supported(const gfx::Device& d) {
-        if(!d.gpuHealthy()||!d.supportsCompute())return false;
+    static bool supported(const gfx::Device& d) { return supportedOn(d,false); }
+    // resident: compute whose results come back only through readBufferAsync and fences (no blocking
+    // readBuffer): WebGPU in the web game (Device::supportsResidentCompute, docs/webgpu.md W6).
+    static bool supportedOn(const gfx::Device& d,bool resident) {
+        if(!d.gpuHealthy()||!(resident?d.supportsResidentCompute():d.supportsCompute()))return false;
         switch(d.info().backend) {
         case gfx::Backend::Metal: return true;
         case gfx::Backend::Vulkan: return d.supportsStorageUniformCompute(9);

@@ -21,13 +21,13 @@ bool begin(Run& r,uint64_t seed){
     if(!addPlayer(r.defs,r.perks,r.deck))return false;
     return addSummoner(r.summon,r.allies,r.deck.player,0);
 }
-Vec3 heroAt(uint32_t tick){int64_t phase=int64_t(tick/8%80);int64_t x=phase<40?phase-20:60-phase;return {Fixed::fromInt(x)/2,{},{}};}
+Vec3 heroAt(uint32_t tick){int64_t phase=int64_t(tick/8%80);int64_t x=phase<40?phase-20:60-phase;return {Real::fromInt(x)/2,{},{}};}
 bool step(Run& r,uint32_t tick){
     const int64_t player=r.deck.player;auto hero=heroAt(tick);auto& p=r.perks.players.at(player);
     PickupInput in;
     if(tick%15==0){auto kind=tick%600==0?9:int64_t(1+r.world.below(2));++r.kills;
-        in.spawns.push_back({0,killXp(r.defs,kind),{hero.x+Fixed::fromInt(int64_t(r.world.below(9))-4),{},Fixed::fromInt(int64_t(r.world.below(9))-4)}});}
-    auto radius=Fixed::fromRatio(evaluateStat(r.defs,p,perk_stat::PickupRadius,r.pick.collectRadius.raw*1000/Fixed::kOne),1000);
+        in.spawns.push_back({0,killXp(r.defs,kind),{hero.x+Real::fromInt(int64_t(r.world.below(9))-4),{},Real::fromInt(int64_t(r.world.below(9))-4)}});}
+    auto radius=Real::fromRatio(evaluateStat(r.defs,p,perk_stat::PickupRadius,q16(r.pick.collectRadius)*1000/kQ16One),1000);
     in.collectors.push_back({player,hero,radius,tick%900==0});
     auto got=stepPickups(r.pick,r.orbs,tick,in);if(!got)return false;
     for(auto [who,xp]:got->collected){++r.collected;if(!grantXp(r.defs,r.perk,r.perks,who,xp,true))return false;}

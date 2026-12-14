@@ -135,7 +135,11 @@ int main() {
     Camera angled; // walking toward the camera at about 40 degrees
     angled.eye = {4.f, 1.3f, 6.f}; angled.rot = quat::axisAngle({0, 1, 0}, 0.675f) * quat::axisAngle({1, 0, 0}, -0.06f); angled.focal = side.focal;
     run(walk, side, true, 0.f, "side, exact lengths", 0.03f, 0.05f);
-    run(walk, angled, true, 0.f, "angled, exact lengths", 0.04f, 0.05f);
+    // Angled view: the spine and some limbs lie almost across the rays, so their near/far depth choice is a near tie
+    // of the priors (monocular ambiguity, a few cm of lean). Rounding decides some of those ties: 3.6 cm with plain
+    // float, 4.9 cm with FMA contraction (gcc arm64). Animation is float presentation data (tolerance twins, no
+    // bit-exact contract), so the bound carries that spread instead of pinning one compiler's rounding.
+    run(walk, angled, true, 0.f, "angled, exact lengths", 0.06f, 0.05f);
     run(walk, angled, false, 1.5f, "angled, template lengths, 1.5 px noise", 0.13f, 0.15f);
     run(walk, angled, false, 0.f, "angled, template lengths", 0.10f, 0.12f);
     CaptureTrack world; world.space = CaptureSpace::World; world.frames.resize(2);

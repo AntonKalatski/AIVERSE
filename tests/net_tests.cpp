@@ -873,7 +873,7 @@ TEST(net_markup_live_edit_reaches_everyone_at_the_stop_tick) {
     LiveEdit move; move.op = LiveEditOp::SetField; move.component = "Transform"; move.field = "pos";
     a.sim->world().each<game::Unit>([&](Entity e, game::Unit&) { if (move.entity == kNullEntity && !a.sim->world().has<game::Footprint>(e)) move.entity = e; });
     CHECK(move.entity != kNullEntity);
-    move.value = {Fixed::fromInt(3).raw, 0, Fixed::fromInt(4).raw};
+    move.value = {q16(Real::fromInt(3)), 0, q16(Real::fromInt(4))};
     CHECK(a.sim->applyLiveEdit(move) == LiveEditResult::Hosted);
 
     a.net->requestMarkupPause(true);
@@ -890,7 +890,7 @@ TEST(net_markup_live_edit_reaches_everyone_at_the_stop_tick) {
     // A edits at the stop tick (MARKUP Accept), B's link is down while A commits.
     a.sim->setLiveEditHold(a.net->pausedByMe() && a.net->pauseReached());
     { auto r = a.sim->applyLiveEdit(move); CHECK(r == LiveEditResult::Ok); if (r != LiveEditResult::Ok) std::printf("    move: %s %s\n", liveEditResultName(r), a.sim->liveEditWhy().c_str()); }
-    LiveEdit heal = move; heal.component = "Unit"; heal.field = "hp"; heal.value = {Fixed::fromInt(1).raw};
+    LiveEdit heal = move; heal.component = "Unit"; heal.field = "hp"; heal.value = {q16(Real::fromInt(1))};
     CHECK(a.sim->applyLiveEdit(heal) == LiveEditResult::Ok);
     const auto sent = a.sim->boundaryLiveCommands();
     CHECK(sent.size() == 2);
@@ -1073,7 +1073,7 @@ TEST(desync_sections_keep_the_checksum_and_name_the_diverged_entity) {
 
     // Diverge one unit's hit points on B only.
     Entity victim = kNullEntity;
-    b->world().each<game::Unit>([&](Entity e, game::Unit& u) { if (victim == kNullEntity) { victim = e; u.hp = u.hp + Fixed::fromInt(1); } });
+    b->world().each<game::Unit>([&](Entity e, game::Unit& u) { if (victim == kNullEntity) { victim = e; u.hp = u.hp + Real::fromInt(1); } });
     CHECK(victim != kNullEntity);
     rb = net::lockstep::captureDesync(*b, 2, true);
     CHECK(!rb.state.empty());

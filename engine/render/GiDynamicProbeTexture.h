@@ -39,7 +39,7 @@ public:
         (void)collectGpuRetirements();
         if (!probeCount || probeCount > 20000 ||
             !device.supports(computeWritable ? gfx::PixelFormat::RGBA16F : gfx::PixelFormat::RGBA32F) ||
-            (computeWritable && !device.supportsCompute()))
+            (computeWritable && !device.supportsResidentCompute()))
             return false;
         const int rows = int((probeCount + kProbesPerRow - 1) / kProbesPerRow);
         std::vector<float4> zeroes;

@@ -41,11 +41,11 @@ std::unique_ptr<render::Model> terrainModel(const ChunkCollision& collision,cons
         image.repeat=true;index=int(model->images.size());model->images.push_back(std::move(image));};
     texture("baseTexture",material.baseTex);texture("normalTexture",material.normalTex);
     model->materials.push_back(material);
-    const auto uv=definition.getFx("uvScale",Fixed::fromRatio(1,20));
+    const auto uv=definition.getFx("uvScale",Real::fromRatio(1,20));
     if(uv<=0_fx||uv>16_fx)throw JsonError("world.terrain.uvScale: expected 0..16");
     const float uvScale=float(uv.toDouble());
-    const float uOffset=float(Fixed::fromRaw((origin.x*uv).raw%Fixed::kOne).toDouble());
-    const float vOffset=float(Fixed::fromRaw((origin.z*uv).raw%Fixed::kOne).toDouble());
+    const float uOffset=float(fromQ16(q16((origin.x*uv))%kQ16One).toDouble());
+    const float vOffset=float(fromQ16(q16((origin.z*uv))%kQ16One).toDouble());
     render::Node node;node.mesh=0;model->nodes.push_back(node);model->meshes.emplace_back();
     for(size_t i=collision.triangles.size()-count;i<collision.triangles.size();++i){const auto& t=collision.triangles[i];
         auto a=visual(t.a),b=visual(t.b),c=visual(t.c);auto normal=render::normalize(render::cross(b-a,c-a));
@@ -97,7 +97,7 @@ WorldScene::WorldScene(const Json& manifest,AssetReader reader,std::shared_ptr<r
             throw JsonError("world.vegetationOwnership: expected domainCm [minX,minZ,maxX,maxZ] and both vegetation owners");
         const auto& values=policy["domainCm"];
         for(size_t i=0;i<4;++i)
-            if(!values[i].isNumber()||values[i].fx().raw%Fixed::kOne!=0||
+            if(!values[i].isNumber()||q16(values[i].fx())%kQ16One!=0||
                values[i].integer() < -terraweave::kWorldLimitCm||values[i].integer()>terraweave::kWorldLimitCm)
                 throw JsonError("world.vegetationOwnership.domainCm: invalid signed world centimetres");
         const terraweave::VegetationOwnershipRect domain{
@@ -402,7 +402,7 @@ std::shared_ptr<WorldScene::Prepared> WorldScene::prepare(Cell cell,const AssetR
     if(terraForest_ || terraHorizon_){
         out->terrainResolution=uint32_t(collision.terrain.resolution);
         out->terrainHeightsCm.reserve(collision.terrain.heights.size());
-        for(const Fixed& height:collision.terrain.heights){
+        for(const Real& height:collision.terrain.heights){
             out->terrainHeightsCm.push_back(
                 static_cast<int32_t>(std::llround(height.toDouble()*100.0)));
         }
@@ -452,7 +452,7 @@ std::shared_ptr<WorldScene::Prepared> WorldScene::prepare(Cell cell,const AssetR
                 if(shareModels_){std::lock_guard lock(cache_->mutex);cache_->models[file]=owned;}
                 indices[file]=append(std::move(owned),shareModels_?file:std::string(),!shareModels_);
             }
-            auto position=instance.has("position")?visual(worldVector(instance["position"],Fixed::fromInt(assets_.cellSize))):render::float3{};
+            auto position=instance.has("position")?visual(worldVector(instance["position"],Real::fromInt(assets_.cellSize))):render::float3{};
             auto scale=instance.has("scale")?visual(worldVector(instance["scale"],100_fx)):render::float3{1,1,1};
             if(scale.x<=0||scale.y<=0||scale.z<=0)throw JsonError("world.mesh: scale must be positive");
             auto rotation=instance.has("rotation")?visual(worldVector(instance["rotation"],360_fx)):render::float3{};
@@ -726,16 +726,16 @@ void WorldScene::update(gfx::Device& device,std::span<const Vec3> observers,int 
                     const int64_t baseX=int64_t(cell.x)*assets_.cellSize*100;
                     const int64_t baseZ=int64_t(cell.z)*assets_.cellSize*100;
                     const int64_t den=int64_t(tile.resolution)-1;
-                    const auto roundedCm=[](Fixed v)->int64_t{
-                        const int64_t n=v.raw*100;
-                        return n>=0 ? (n+Fixed::kOne/2)/Fixed::kOne :
-                                      (n-Fixed::kOne/2)/Fixed::kOne;
+                    const auto roundedCm=[](Real v)->int64_t{
+                        const int64_t n=q16(v)*100;
+                        return n>=0 ? (n+kQ16One/2)/kQ16One :
+                                      (n-kQ16One/2)/kQ16One;
                     };
                     for(uint32_t z=0;z<tile.resolution;++z)
                         for(uint32_t x=0;x<tile.resolution;++x){
-                            const auto sx=baseX+roundedCm(Fixed::fromRatio(
+                            const auto sx=baseX+roundedCm(Real::fromRatio(
                                 int64_t(x)*assets_.cellSize,den));
-                            const auto sz=baseZ+roundedCm(Fixed::fromRatio(
+                            const auto sz=baseZ+roundedCm(Real::fromRatio(
                                 int64_t(z)*assets_.cellSize,den));
                             const int64_t limit=terraweave::kWorldLimitCm-
                                 vegetationTerrain_->spacingCm();

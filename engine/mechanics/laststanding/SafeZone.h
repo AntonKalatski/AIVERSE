@@ -13,14 +13,14 @@ namespace aiverse::lib::mechanics {
 
 struct SafeZonePhase{
     uint32_t waitTicks=0,shrinkTicks=1;   // wait after the announcement, then shrink; shrinkTicks 0 = jump
-    Fixed radius;                         // target radius of this phase
+    Real radius;                         // target radius of this phase
     int32_t damage=1;uint32_t damageInterval=30;   // per hit while outside during this phase (0 = no damage)
     std::optional<Vec2> center;           // authored target centre (skips seeding)
     bool operator==(const SafeZonePhase&)const=default;
 };
 struct SafeZoneDef{
     LastStandingBounds bounds;LastStandingCircle initial;uint32_t startTick=0;
-    Fixed centerPull=1_fx;std::vector<SafeZonePhase> phases;
+    Real centerPull=1_fx;std::vector<SafeZonePhase> phases;
     int32_t preDamage=0;uint32_t preDamageInterval=0;   // damage before the first phase starts (usually 0)
 };
 enum class SafeZoneStage:uint8_t{Idle,Waiting,Shrinking,Closed};
@@ -38,9 +38,9 @@ inline bool valid(const SafeZonePhase& p){
     return p.waitTicks<=kLastStandingMaxTicks&&p.shrinkTicks<=kLastStandingMaxTicks&&radiusOk(p.radius)&&p.damage>=0&&p.damageInterval<=kLastStandingMaxTicks&&(!p.damage||p.damageInterval)&&(!p.center||pointOk(*p.center));
 }
 inline bool valid(const SafeZoneDef& d){
-    if(!valid(d.bounds)||!valid(d.initial)||d.initial.radius<=Fixed{}||d.startTick>kLastStandingMaxTicks||d.centerPull<Fixed{}||d.centerPull>1_fx||d.phases.empty()||d.phases.size()>kLastStandingMaxPhases)return false;
+    if(!valid(d.bounds)||!valid(d.initial)||d.initial.radius<=Real{}||d.startTick>kLastStandingMaxTicks||d.centerPull<Real{}||d.centerPull>1_fx||d.phases.empty()||d.phases.size()>kLastStandingMaxPhases)return false;
     if(d.preDamage<0||(d.preDamage&&!d.preDamageInterval))return false;
-    Fixed last=d.initial.radius;for(const auto& p:d.phases){if(!valid(p)||p.radius>last)return false;last=p.radius;}
+    Real last=d.initial.radius;for(const auto& p:d.phases){if(!valid(p)||p.radius>last)return false;last=p.radius;}
     return true;
 }
 inline bool valid(const SafeZoneState& s){
@@ -90,7 +90,7 @@ inline LastStandingCircle safeZoneCircle(const SafeZoneDef& d,const SafeZoneStat
     if(s.stage!=SafeZoneStage::Shrinking||s.phase>=d.phases.size())return s.stage==SafeZoneStage::Idle&&!s.initialized?d.initial:s.from;
     auto len=d.phases[s.phase].shrinkTicks;if(!len||tick>=s.stageStart+len)return s.to;
     if(tick<=s.stageStart)return s.from;
-    auto t=Fixed::fromRatio(int64_t(tick-s.stageStart),int64_t(len));
+    auto t=Real::fromRatio(int64_t(tick-s.stageStart),int64_t(len));
     return {lastStandingDetail::lerp(s.from.center,s.to.center,t),lastStandingDetail::lerp(s.from.radius,s.to.radius,t)};
 }
 // The announced target circle (equals safeZoneCircle once closed or before the start).

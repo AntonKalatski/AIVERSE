@@ -1,0 +1,10 @@
+{
+  "sha": "70144ec49c87bf547c2cdccea118f46b4ce6be28",
+  "argv": [
+    "bash",
+    "tests/build/build-size/run.sh"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/cloud-build-msvc-guard.log.txt",
+  "sha256": "410f9eb924865fea98df7a9c20691f65526a328f93c03038f01436b11282a495"
+}

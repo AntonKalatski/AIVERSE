@@ -13,7 +13,7 @@ using namespace aiverse::game;
 
 bool livingUnit(Simulation& sim, Entity e) {
     World& w = sim.world();
-    return e.valid() && w.alive(e) && w.has<Unit>(e) && w.has<Transform>(e) && w.get<Unit>(e).hp.raw > 0;
+    return e.valid() && w.alive(e) && w.has<Unit>(e) && w.has<Transform>(e) && w.get<Unit>(e).hp > Real{};
 }
 
 class OutpostRules final : public NativeModule {

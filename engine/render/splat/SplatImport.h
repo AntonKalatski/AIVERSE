@@ -3,6 +3,7 @@
 // File I/O and format decoding: outside the GPU twin rule (control/I/O code), no GPU twin.
 #pragma once
 
+#include "SplatChunks.h"
 #include "SplatCloud.h"
 
 #include <cstdint>
@@ -13,7 +14,7 @@
 
 namespace aiverse::render::splat {
 
-enum class SplatFormat : uint8_t { Unknown, Ply, DotSplat, Spz };
+enum class SplatFormat : uint8_t { Unknown, Ply, DotSplat, Spz, Aspl };
 
 struct SplatImportOptions {
     // Convert the source axis frame to engine space (RUB). Off keeps the file's own axes.
@@ -36,6 +37,9 @@ struct SplatImportResult {
     int sourceShDegree = 0;       // before maxShDegree / degree-4 truncation
     std::string error;            // set when !ok
     std::vector<std::string> warnings;
+    // .aspl only: the cloud is already in chunk draw order and this is its chunk table (empty otherwise,
+    // or when splats were removed after decoding; SplatRenderer then builds the order itself).
+    std::vector<SplatChunk> chunks;
 };
 
 // Format from the content (magic bytes / PLY properties), falling back to the file extension.

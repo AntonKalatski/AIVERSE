@@ -227,6 +227,7 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
       </>}
 
       <Webcam projectPath={projectPath} modelPath={modelPath} preset={preset} onSaved={async name => { await refresh(); await open(name); }} onError={setError}/>
+      <EngineCamera projectPath={projectPath} modelPath={modelPath} preset={preset} onSaved={async name => { await refresh(); await open(name); }} onError={setError}/>
     </div>
   </StudioPanel>;
 }
@@ -334,6 +335,52 @@ function Webcam({ projectPath, modelPath, preset, onSaved, onError }: { projectP
       <StudioInput aria-label="Capture name for the recording" value={name} onChange={e => setName(e.target.value)}/>
       <StudioButton size="sm" variant="primary" onClick={() => void save()}>Save as capture</StudioButton>
       <StudioButton size="sm" variant="ghost" onClick={() => setTake([])}>Discard</StudioButton>
+    </div>}
+  </StudioSection>;
+}
+
+/** Engine camera: the engine opens the camera itself (REEL CameraCapture: webcams, phone cameras, or a project clip
+ *  replayed as a camera) and records a capture through the same pose model (mocap_record_camera). Works where the
+ *  Studio web view has no camera access. */
+function EngineCamera({ projectPath, modelPath, preset, onSaved, onError }: { projectPath: string; modelPath: string; preset: string; onSaved: (name: string) => Promise<void>; onError: (e: string) => void }) {
+  const [cameras, setCameras] = useState<{ id: string; name: string }[] | null>(null);
+  const [device, setDevice] = useState('');
+  const [clip, setClip] = useState('');
+  const [seconds, setSeconds] = useState(5);
+  const [name, setName] = useState('camera_take');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState('');
+  const list = async () => {
+    try { setCameras(((await op(projectPath, 'camera_list'))?.cameras ?? []) as { id: string; name: string }[]); }
+    catch (e) { onError(message(e)); }
+  };
+  const record = async () => {
+    if (!modelPath) { onError('Choose a pose model file (Get keypoints) to record from a camera.'); return; }
+    if (!validCaptureName(name)) { onError('Capture names use letters, digits, "-" and "_".'); return; }
+    setBusy(true); setDone('');
+    try {
+      const r = await op(projectPath, 'mocap_record_camera', { name, device: device === 'file' ? 'file:' + clip : device, seconds,
+        options: { model: modelPath, preset } });
+      setDone(r?.summary ?? ''); await onSaved(name);
+    } catch (e) { onError(message(e)); }
+    finally { setBusy(false); }
+  };
+  return <StudioSection title="Engine camera" actions={cameras === null
+    ? <StudioButton size="sm" variant="ghost" onClick={() => void list()}><Camera size={13}/>Find cameras</StudioButton> : undefined}>
+    {cameras === null && <p className="vm__hint">The engine records from a camera itself (or replays a project video as a camera) through the same pose model.</p>}
+    {cameras !== null && <div className="vm__form">
+      <label className="vm__row"><span>Camera</span><StudioSelect aria-label="Engine camera" value={device} onChange={e => setDevice(e.target.value)}>
+        <option value="">First camera</option>
+        {cameras.map(c => <option key={c.id} value={c.id}>{c.name || c.id}</option>)}
+        <option value="file">Project video as a camera</option>
+      </StudioSelect></label>
+      {device === 'file' && <label className="vm__row"><span>Video</span><StudioInput aria-label="Video replayed as a camera" value={clip} placeholder="video/take.mov" onChange={e => setClip(e.target.value)}/></label>}
+      <label className="vm__row"><span>Seconds</span><StudioInput aria-label="Seconds to record" type="number" min={1} max={60} value={seconds} onChange={e => setSeconds(Math.min(60, Math.max(1, Number(e.target.value) || 1)))}/></label>
+      <label className="vm__row"><span>Capture</span><StudioInput aria-label="Capture name for the camera recording" value={name} onChange={e => setName(e.target.value)}/></label>
+      <div className="vm__btns">
+        <StudioButton size="sm" variant="primary" onClick={() => void record()} disabled={busy || (device === 'file' && !clip)}><Circle size={13}/>{busy ? `Recording ${seconds} s…` : 'Record'}</StudioButton>
+        {done && <span className="vm__hint">{done}</span>}
+      </div>
     </div>}
   </StudioSection>;
 }

@@ -59,7 +59,7 @@ void NativeModules::load(GameCore& rts, Simulation& sim, const Json& rules,
         // One command type per module, with param/flags for module-specific actions.
         int64_t command = item.getInt("command");
         if (item.has("command") && (!item["command"].isNumber() || command < 32768 || command > 65535 ||
-                                    item["command"].fx() != Fixed::fromInt(command)))
+                                    item["command"].fx() != Real::fromInt(command)))
             throw std::runtime_error("native module '" + id + "': command must be an integer in [32768, 65535]");
         if (command == 0xF100 || command == 0xF101)   // engine/net/HeroInput.h: kCmdDirectControl / kCmdDirectControlAbility
             throw std::runtime_error("native module '" + id + "': commands 61696 and 61697 (0xF100, 0xF101) are the top-down hero commands");
@@ -323,12 +323,12 @@ bool NativeModules::filterCommand(GameCore& rts, Simulation& sim, Command& cmd) 
             !entries_[i].instance->filterCommand(rts, sim, sim.world().resource<NativeStore>()->modules[i], cmd)) return false;
     return true;
 }
-void NativeModules::garrisonGrowth(GameCore& rts, Simulation& sim, Entity e, uint8_t owner, Fixed& rate, int& cap) const {
+void NativeModules::garrisonGrowth(GameCore& rts, Simulation& sim, Entity e, uint8_t owner, Real& rate, int& cap) const {
     for (size_t i = 0; i < entries_.size(); ++i)
         if (entries_[i].instance->hooks() & kNativeHookGarrison)
             entries_[i].instance->garrisonGrowth(rts, sim, sim.world().resource<NativeStore>()->modules[i], e, owner, rate, cap);
 }
-bool NativeModules::upgradeOrder(GameCore& rts, Simulation& sim, Entity e, uint8_t player, uint16_t& type, Fixed& cost, Fixed& time) const {
+bool NativeModules::upgradeOrder(GameCore& rts, Simulation& sim, Entity e, uint8_t player, uint16_t& type, Real& cost, Real& time) const {
     for (size_t i = 0; i < entries_.size(); ++i)
         if ((entries_[i].instance->hooks() & kNativeHookUpgrade) &&
             !entries_[i].instance->upgradeOrder(rts, sim, sim.world().resource<NativeStore>()->modules[i], e, player, type, cost, time)) return false;
@@ -337,14 +337,14 @@ bool NativeModules::upgradeOrder(GameCore& rts, Simulation& sim, Entity e, uint8
 #define AIVERSE_NATIVE_EACH(bit) \
     auto* store = sim.world().resource<NativeStore>(); \
     if (store) for (size_t i = 0; i < entries_.size() && i < store->modules.size(); ++i) if (entries_[i].instance->hooks() & (bit))
-void NativeModules::unitSpeed(GameCore& rts, Simulation& sim, Entity e, Fixed& add, Fixed& mul) const {
+void NativeModules::unitSpeed(GameCore& rts, Simulation& sim, Entity e, Real& add, Real& mul) const {
     AIVERSE_NATIVE_EACH(kHookSpeed) entries_[i].instance->unitSpeed(rts, sim, store->modules[i], e, add, mul);
 }
 bool NativeModules::allowSend(GameCore& rts, Simulation& sim, Entity from, Entity to) const {
     AIVERSE_NATIVE_EACH(kHookSend) if (!entries_[i].instance->allowSend(rts, sim, store->modules[i], from, to)) return false;
     return true;
 }
-void NativeModules::damage(GameCore& rts, Simulation& sim, Entity target, Entity source, Fixed& dmg) const {
+void NativeModules::damage(GameCore& rts, Simulation& sim, Entity target, Entity source, Real& dmg) const {
     AIVERSE_NATIVE_EACH(kHookDamage) if (entries_[i].instance->damage(rts, sim, store->modules[i], target, source, dmg)) return;
 }
 void NativeModules::unitDied(GameCore& rts, Simulation& sim, Entity e, uint8_t owner, Vec3 pos, bool silent) const {

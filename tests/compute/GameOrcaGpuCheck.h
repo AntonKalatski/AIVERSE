@@ -1,6 +1,9 @@
 // Game-level check of the runtime CPU/GPU switch for ORCA ("nav.orca"): a crowd of walkers crossing through a field
 // of static colliders is played three times, on the CPU, on the GPU twin and with the path flipped every few ticks,
 // and every per-tick checksum must match (the twin is bit-exact, so the choice never reaches simulation state).
+// Float numeric mode (docs/numeric-mode.md): the twin runs on Q16 integers while the CPU runs on doubles, so the
+// paths agree within a stated tolerance instead: every walker within kFloatTolerance of its CPU-run position over
+// the first kFloatTicks ticks (a crowd is chaotic, later ticks diverge by design).
 // Shared by the Vulkan / GLES / Metal runners; returns a process exit code (77 = the device cannot run the twin).
 #pragma once
 #include "engine/compute/ComputePolicy.h"
@@ -8,7 +11,9 @@
 #include "engine/game/GameCore.h"
 #include "engine/nav/GpuOrca.h"
 #include "engine/sim/Simulation.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -45,8 +50,12 @@ inline std::string crowdMap(int perSide) {
 
 enum class Run { Cpu, Gpu, Flip };
 
+inline constexpr uint32_t kFloatTicks = 24;
+inline constexpr double kFloatTolerance = 5e-2;   // world units (measured on llvmpipe: 0.0105)
+
 struct RunResult {
     std::vector<uint64_t> checksums;
+    std::vector<std::vector<double>> positions;   // first kFloatTicks ticks: x, z of every unit in entity order
     uint64_t gpuCalls = 0, cpuCalls = 0;
 };
 
@@ -69,7 +78,7 @@ inline RunResult playCrowd(gfx::Device* device, Run mode, int perSide, uint32_t 
         c.player = p;
         c.type = game::kCmdMove;
         sim->world().each<game::Unit, Owner>([&](Entity e, game::Unit&, Owner& o) { if (o.player == p) c.units.push_back(e); });
-        c.point = {Fixed::fromInt(p == 1 ? 44 : 4), Fixed{}, Fixed::fromInt(10)};
+        c.point = {Real::fromInt(p == 1 ? 44 : 4), Real{}, Real::fromInt(10)};
         sim->submit(c);
     }
     for (uint32_t t = 0; t < ticks; ++t) {
@@ -80,6 +89,13 @@ inline RunResult playCrowd(gfx::Device* device, Run mode, int perSide, uint32_t 
         r.gpuCalls += s.gpuCalls;
         r.cpuCalls += s.cpuCalls;
         r.checksums.push_back(sim->checksum());
+        if (t < kFloatTicks) {
+            auto& row = r.positions.emplace_back();
+            sim->world().each<game::Unit, Transform>([&](Entity, game::Unit&, Transform& x) {
+                row.push_back(x.pos.x.toDouble());
+                row.push_back(x.pos.z.toDouble());
+            });
+        }
     }
     core.setCompute({}, nullptr);
     return r;
@@ -101,7 +117,7 @@ inline bool runtimeRun(const compute::ComputeRuntime::DeviceFactory& factory, in
         c.player = p;
         c.type = game::kCmdMove;
         sim->world().each<game::Unit, Owner>([&](Entity e, game::Unit&, Owner& o) { if (o.player == p) c.units.push_back(e); });
-        c.point = {Fixed::fromInt(p == 1 ? 44 : 4), Fixed{}, Fixed::fromInt(10)};
+        c.point = {Real::fromInt(p == 1 ? 44 : 4), Real{}, Real::fromInt(10)};
         sim->submit(c);
     }
     bool ok = rt.device() != nullptr;
@@ -112,7 +128,7 @@ inline bool runtimeRun(const compute::ComputeRuntime::DeviceFactory& factory, in
         const auto t0 = std::chrono::steady_clock::now();
         sim->step();
         rt.frame(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), 0.0);
-        if (sim->checksum() != reference[t]) { std::printf("FAIL runtime run checksum differs at tick %u\n", t); ok = false; }
+        if (kDeterministicSimulation && sim->checksum() != reference[t]) { std::printf("FAIL runtime run checksum differs at tick %u\n", t); ok = false; }
     }
     core.setCompute({}, nullptr);
     const Json report = compute::computeReportJson(&rt);
@@ -140,6 +156,128 @@ inline bool runtimeRun(const compute::ComputeRuntime::DeviceFactory& factory, in
     return ok && reportOk;
 }
 
+// Pipelined avoidance (rules movement.avoidanceTiming "pipelined", docs/webgpu.md W6d): each tick's ORCA batch is applied on
+// the next tick, solved in between as an asynchronous twin on a device whose frames the host opens (as the web game
+// does on WebGPU). Runs: CPU only; asynchronous with a frame after every tick; with frames missing on some ticks (those
+// batches are solved on the CPU); and asynchronous with a save and load halfway. All must match the CPU run (checksums
+// in the deterministic mode, positions within kFloatTolerance in the float mode).
+enum class PipeRun { Cpu, Async, Gaps, Reload };
+struct PipeResult { RunResult run; game::GameCore::AsyncComputeStats stats; bool reloaded = false; };
+
+inline PipeResult playPipelined(gfx::Device* device, PipeRun mode, int perSide, uint32_t ticks) {
+    PipeResult r;
+    SimConfig cfg;
+    cfg.seed = 7;
+    const std::string rules = std::string("{\"movement\": {\"avoidanceTiming\": \"pipelined\"},") + (kCrowdRules + 1);
+    auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
+    sim->setup(Json::parse(rules), Json::parse(crowdMap(perSide)));
+    compute::ComputeProfiler profiler;
+    compute::ComputePolicy policy;
+    const int twin = compute::computeTwinIndex("nav.orca");
+    auto attach = [&](game::GameCore& core) {
+        core.setCompute({&profiler, &policy}, nullptr);
+        if (mode != PipeRun::Cpu) { core.setAsyncCompute(device); policy.setMode(twin, compute::ComputeMode::Gpu); }
+    };
+    attach(static_cast<game::GameCore&>(sim->module()));
+    for (uint8_t p = 1; p <= 2; ++p) {
+        Command c;
+        c.player = p;
+        c.type = game::kCmdMove;
+        sim->world().each<game::Unit, Owner>([&](Entity e, game::Unit&, Owner& o) { if (o.player == p) c.units.push_back(e); });
+        c.point = {Real::fromInt(p == 1 ? 44 : 4), Real{}, Real::fromInt(10)};
+        sim->submit(c);
+    }
+    game::GameCore::AsyncComputeStats before{};
+    for (uint32_t t = 0; t < ticks; ++t) {
+        if (mode == PipeRun::Reload && t == ticks / 2) {   // save with a batch in flight, load into a fresh simulation
+            auto& old = static_cast<game::GameCore&>(sim->module());
+            const std::string bytes = sim->serialize();
+            before = old.asyncComputeStats();
+            old.setAsyncCompute(nullptr);
+            old.setCompute({}, nullptr);
+            auto next = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
+            next->setup(Json::parse(rules), Json::parse(crowdMap(perSide)));
+            std::string err;
+            r.reloaded = !bytes.empty() && next->deserialize(bytes, &err);
+            if (!r.reloaded) std::printf("FAIL reload: %s\n", err.c_str());
+            sim = std::move(next);
+            attach(static_cast<game::GameCore&>(sim->module()));
+        }
+        auto& core = static_cast<game::GameCore&>(sim->module());
+        sim->step();
+        r.run.checksums.push_back(sim->checksum());
+        if (t < kFloatTicks) {
+            auto& row = r.run.positions.emplace_back();
+            sim->world().each<game::Unit, Transform>([&](Entity, game::Unit&, Transform& x) {
+                row.push_back(x.pos.x.toDouble());
+                row.push_back(x.pos.z.toDouble());
+            });
+        }
+        if (mode == PipeRun::Cpu || (mode == PipeRun::Gaps && t % 5 == 3)) continue;   // no host frame before the next tick
+        device->beginFrame(8, 8);
+        core.submitAsyncCompute(*device);
+        device->endFrame();
+        device->beginFrame(8, 8);   // results come back at a later beginFrame
+        device->endFrame();
+        (void)device->waitForSubmittedGpuWork();
+        device->beginFrame(8, 8);
+        device->endFrame();
+    }
+    auto& core = static_cast<game::GameCore&>(sim->module());
+    r.stats = core.asyncComputeStats();
+    r.stats.batches += before.batches; r.stats.submitted += before.submitted;
+    r.stats.gpuApplied += before.gpuApplied; r.stats.cpuSolved += before.cpuSolved;
+    core.setAsyncCompute(nullptr);
+    core.setCompute({}, nullptr);
+    return r;
+}
+
+inline bool runPipelinedCheck(gfx::Device& device, const char* backend, int perSide, uint32_t ticks) {
+    if (!nav::GpuOrca::residentSupported(device)) { std::printf("SKIP pipelined: no resident GPU ORCA on %s\n", backend); return true; }
+    const PipeResult cpu = playPipelined(nullptr, PipeRun::Cpu, perSide, ticks);
+    const PipeResult async = playPipelined(&device, PipeRun::Async, perSide, ticks);
+    const PipeResult gaps = playPipelined(&device, PipeRun::Gaps, perSide, ticks);
+    const PipeResult reload = playPipelined(&device, PipeRun::Reload, perSide, ticks);
+    auto diff = [&](const PipeResult& x) {
+        if constexpr (!kDeterministicSimulation) {
+            double worst = 0;
+            int at = -1;
+            for (size_t i = 0; i < cpu.run.positions.size(); ++i) {
+                if (i >= x.run.positions.size() || x.run.positions[i].size() != cpu.run.positions[i].size()) return int(i);
+                for (size_t k = 0; k < cpu.run.positions[i].size(); ++k) {
+                    const double e = std::abs(x.run.positions[i][k] - cpu.run.positions[i][k]);
+                    worst = std::max(worst, e);
+                    if (e > kFloatTolerance && at < 0) at = int(i);
+                }
+            }
+            std::printf("  float mode: max position error %.3g over %u ticks\n", worst, kFloatTicks);
+            return at;
+        }
+        for (size_t i = 0; i < cpu.run.checksums.size(); ++i)
+            if (i >= x.run.checksums.size() || x.run.checksums[i] != cpu.run.checksums[i]) return int(i);
+        return -1;
+    };
+    auto show = [](const char* name, const PipeResult& x) {
+        std::printf("pipelined %s: %llu batches, %llu submitted, %llu applied from the GPU, %llu solved on the CPU\n", name,
+                    (unsigned long long)x.stats.batches, (unsigned long long)x.stats.submitted,
+                    (unsigned long long)x.stats.gpuApplied, (unsigned long long)x.stats.cpuSolved);
+    };
+    show("cpu", cpu); show("async", async); show("gaps", gaps); show("reload", reload);
+    bool ok = true;
+    const int da = diff(async), dg = diff(gaps), dr = diff(reload);
+    if (da >= 0) { std::printf("FAIL pipelined async run differs from the CPU run at tick %d\n", da); ok = false; }
+    if (dg >= 0) { std::printf("FAIL pipelined run with missing frames differs at tick %d\n", dg); ok = false; }
+    if (dr >= 0) { std::printf("FAIL pipelined run with save/load differs at tick %d\n", dr); ok = false; }
+    if (!cpu.stats.batches || cpu.stats.cpuSolved != cpu.stats.batches - 1 || cpu.stats.gpuApplied) {
+        std::printf("FAIL pipelined CPU run: every batch but the last must be solved on the CPU\n"); ok = false; }
+    if (!async.stats.gpuApplied || async.stats.cpuSolved) { std::printf("FAIL async run did not apply every batch from the GPU\n"); ok = false; }
+    if (!gaps.stats.gpuApplied || !gaps.stats.cpuSolved) { std::printf("FAIL gaps run did not use both paths\n"); ok = false; }
+    if (!reload.reloaded || !reload.stats.gpuApplied) { std::printf("FAIL reload run\n"); ok = false; }
+    if (ok) std::printf("OK pipelined avoidance on %s: async, gaps and save/load runs match the CPU run (%s)\n", backend,
+                        kDeterministicSimulation ? "checksums" : "float tolerance");
+    return ok;
+}
+
 inline int runGameOrcaGpuCheck(gfx::Device& device, const char* backend, const compute::ComputeRuntime::DeviceFactory& factory = {}) {
     if (!nav::GpuOrca::supported(device)) { std::printf("SKIP %s: no GPU ORCA on this device\n", backend); return 77; }
     const int perSide = 48;
@@ -148,6 +286,20 @@ inline int runGameOrcaGpuCheck(gfx::Device& device, const char* backend, const c
     const RunResult gpu = playCrowd(&device, Run::Gpu, perSide, ticks);
     const RunResult flip = playCrowd(&device, Run::Flip, perSide, ticks);
     auto firstDiff = [&](const RunResult& x) {
+        if constexpr (!kDeterministicSimulation) {   // float: positions within the stated tolerance
+            double worst = 0;
+            int at = -1;
+            for (size_t i = 0; i < cpu.positions.size(); ++i) {
+                if (i >= x.positions.size() || x.positions[i].size() != cpu.positions[i].size()) return int(i);
+                for (size_t k = 0; k < cpu.positions[i].size(); ++k) {
+                    const double e = std::abs(x.positions[i][k] - cpu.positions[i][k]);
+                    if (e > worst) worst = e;
+                    if (e > kFloatTolerance && at < 0) at = int(i);
+                }
+            }
+            std::printf("float mode: max position error %.3g over %u ticks (tolerance %g)\n", worst, kFloatTicks, kFloatTolerance);
+            return at;
+        }
         for (size_t i = 0; i < cpu.checksums.size(); ++i)
             if (i >= x.checksums.size() || x.checksums[i] != cpu.checksums[i]) return int(i);
         return -1;
@@ -163,7 +315,9 @@ inline int runGameOrcaGpuCheck(gfx::Device& device, const char* backend, const c
     if (!flip.gpuCalls || !flip.cpuCalls) { std::printf("FAIL flip run did not use both paths\n"); ok = false; }
     if (!cpu.cpuCalls) { std::printf("FAIL no ORCA solves in the scene\n"); ok = false; }
     if (factory && !runtimeRun(factory, perSide, ticks, cpu.checksums)) ok = false;
-    if (ok) std::printf("OK checksums identical on CPU, GPU and alternating paths (final %016llx)\n", (unsigned long long)cpu.checksums.back());
+    if (!runPipelinedCheck(device, backend, perSide, ticks)) ok = false;
+    if (ok && !kDeterministicSimulation) std::printf("OK CPU, GPU and alternating paths agree within %g over %u ticks\n", kFloatTolerance, kFloatTicks);
+    else if (ok) std::printf("OK checksums identical on CPU, GPU and alternating paths (final %016llx)\n", (unsigned long long)cpu.checksums.back());
     return ok ? 0 : 1;
 }
 

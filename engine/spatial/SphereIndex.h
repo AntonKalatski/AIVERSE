@@ -40,19 +40,19 @@ inline int64_t sphereIsqrt(int64_t v) {          // floor(sqrt(v)), v >= 0
 }
 // Chord (raw units) of the arc `turns` (0..0.5) on the unit sphere, never below the true chord (half angle
 // rounded up, sine error bound + 1).
-inline int64_t sphereChordForTurns(Fixed turns) {
-    const Fixed t = fxClamp(turns, Fixed{}, Fixed::fromRatio(1, 2));
-    const Fixed half = Fixed::fromRaw((t.raw + 1) / 2);   // rounded up; sin is increasing on [0, 1/4]
-    return 2 * (int64_t(fxSinTurns(half).raw) + 3);
+inline int64_t sphereChordForTurns(Real turns) {
+    const Real t = fxClamp(turns, Real{}, Real::fromRatio(1, 2));
+    const Real half = fromQ16((q16(t) + 1) / 2);   // rounded up; sin is increasing on [0, 1/4]
+    return 2 * (int64_t(q16(fxSinTurns(half))) + 3);
 }
-inline std::array<int32_t, 3> sphereRaw(Vec3 v) { return {int32_t(v.x.raw), int32_t(v.y.raw), int32_t(v.z.raw)}; }
+inline std::array<int32_t, 3> sphereRaw(Vec3 v) { return {int32_t(q16(v.x)), int32_t(q16(v.y)), int32_t(q16(v.z))}; }
 
 class SphereIndex {
     CubeSphere cs_;
     std::vector<SphereCellBound> bounds_;
     std::vector<uint32_t> first_;               // per cell: first point, cellCount + 1 entries
     std::vector<SpherePoint> points_;           // sorted by (cell, id)
-    static Vec3 vec(const std::array<int32_t, 3>& d) { return {Fixed::fromRaw(d[0]), Fixed::fromRaw(d[1]), Fixed::fromRaw(d[2])}; }
+    static Vec3 vec(const std::array<int32_t, 3>& d) { return {fromQ16(d[0]), fromQ16(d[1]), fromQ16(d[2])}; }
     bool meets(int cell, const std::array<int32_t, 3>& q, int64_t chord) const {
         const auto& b = bounds_[size_t(cell)];
         const int64_t r = int64_t(b.radius) + chord;

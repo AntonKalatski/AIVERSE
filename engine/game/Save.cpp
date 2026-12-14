@@ -15,11 +15,16 @@ inline void io(Archive& a, Owner& x) { a(x.player); }
 namespace aiverse::game {
 
 void io(Archive& a, Unit& x) { a(x.type, x.hp, x.flags, x.lastAttacker, x.facing, x.energy, x.lastHitBy); }
-void io(Archive& a, Order& x) { a(x.type, x.target, x.point, x.point2, x.param, x.state, x.timer, x.flow); }
+void io(Archive& a, Order& x) {
+    a(x.type, x.target, x.point, x.point2, x.param, x.state, x.timer, x.flow);
+    if (a.formatVersion >= 16) a(x.remembered);   // order on a fog-memory target
+    else if (!a.writing()) x.remembered = false;
+}
 void io(Archive& a, Orders& x) { a(x.queue); }
 void io(Archive& a, Mobile& x) { a(x.path, x.pathPos, x.goal, x.moving, x.goalRadius, x.stuck, x.roadPath, x.vel, x.yieldHome, x.yieldUntil, x.yielded, x.flow, x.flowRadius, x.flowStuck,
                                       x.flowGoalCell, x.flowArea, x.flowNear, x.flowArrived);
-                                  if (a.formatVersion >= 14) a(x.pathWait, x.pathWaitTick, x.pathWaitNodes, x.pathWaitPriority, x.pathWaitSoft, x.pathWaitClear); }   // async paths
+                                  if (a.formatVersion >= 14) a(x.pathWait, x.pathWaitTick, x.pathWaitNodes, x.pathWaitPriority, x.pathWaitSoft, x.pathWaitClear);   // async paths
+                                  if (a.formatVersion >= 17) a(x.plan, x.planTick); }   // pipelined avoidance
 void io(Archive& a, Combat& x) { a(x.cooldown, x.target, x.acquireTimer, x.autoTarget, x.chargeTarget, x.chargeStart, x.slotTarget, x.slot, x.slotTick, x.slotPos); }
 void io(Archive& a, Cargo& x) { a(x.res, x.amount, x.lastNode, x.lastPos, x.field); }
 void io(Archive& a, ProdItem& x) { a(x.item, x.progress, x.paid, x.upgrade); }
@@ -129,6 +134,7 @@ void io(Archive& a, TriggerState& x) { a(x.enabled, x.fired, x.inside, x.edge, x
 void io(Archive& a, RoadGraph& x) { a(x.nodes, x.adj); }
 void io(Archive& a, SpatialHash& x) { a(x.cell, x.w, x.h, x.buckets, x.used); }
 
+void io(Archive& a, FogMemoryRecord& r) { a(r.entity, r.type, r.owner, r.flags, r.cell, r.pos, r.facing, r.hp, r.build, r.tick); }
 namespace {
 // Run-length encoding for big per-cell layers (most cells repeat their neighbour).
 template <class T> void ioRle(Archive& a, std::vector<T>& v) {
@@ -189,6 +195,8 @@ void ioState(Archive& a, GameState& s) {
     a(s.roadsDirty, s.lanes, s.lanesDirty, s.laneSignature, s.laneRoundRobin);
     a(s.resurface);   // save version 4
     if (a.formatVersion >= 14) a(s.pathSeq);   // async path requests
+    if (a.formatVersion >= 16) a(s.fogMemory);   // fog memory (FogMemory.cpp)
+    else if (!a.writing()) s.fogMemory.clear();
 }
 
 template <class T> void ioPool(Archive& a, World& w) {
@@ -242,6 +250,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     }
     if (a.writing()) {
         if (script_) script_->flush(sim);   // Lua state / entity data are written into the world lazily
+        collectAvoidance(sim);              // pipelined ORCA batch in flight: into Mobile::plan (save version 17)
         // every component type the world has must be in kPools (+1: the GameState resource is not a pool)
         kPools::touch(w);   // creates the listed pools that don't exist yet
     }
@@ -298,9 +307,9 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
             for (auto& phase : pool.dataAt(i).attackTiming) {
                 a(phase.phase, phase.target, phase.remaining);
                 if (uint32_t(phase.phase) > uint32_t(lib::mechanics::WeaponAttackPhase::Recovery) ||
-                    phase.remaining.raw < 0 || phase.remaining > Fixed::fromInt(60) ||
-                    (phase.phase == lib::mechanics::WeaponAttackPhase::Idle && (phase.remaining.raw || phase.target.valid())) ||
-                    (phase.phase != lib::mechanics::WeaponAttackPhase::Idle && (!phase.remaining.raw || !phase.target.valid()))) {
+                    phase.remaining < Real{} || phase.remaining > Real::fromInt(60) ||
+                    (phase.phase == lib::mechanics::WeaponAttackPhase::Idle && (q16(phase.remaining) || phase.target.valid())) ||
+                    (phase.phase != lib::mechanics::WeaponAttackPhase::Idle && (!q16(phase.remaining) || !phase.target.valid()))) {
                     a.fail(); return false;
                 }
             }
@@ -311,12 +320,12 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
             if (!s.enabled) return;
             const auto* f = projectileFlight(p);
             if (!f || !projectile::valid(s,p.speed,*f) || s.cursor > f->modifiers.size() || s.remaining.size() != f->modifiers.size() ||
-                p.speed <= Fixed{} || p.speed > 2000_fx || s.radius < Fixed{} || s.radius > 4_fx ||
-                s.damageScale < Fixed{} || s.damageScale > 64_fx || s.distanceLeft < Fixed{} || s.distanceLeft > 4096_fx ||
-                s.lifetimeLeft < Fixed{} || s.lifetimeLeft > 120_fx || s.age < Fixed{} || s.age > 120_fx) { a.fail(); return; }
-            if (f->arc && (p.total.raw<0 || p.travel.raw<0 || p.travel>128_fx ||
-                (p.total.raw>0 && (!s.ballistic || s.age>=p.total)) ||
-                (p.total.raw==0 && p.travel.raw!=0))) { a.fail(); return; }
+                p.speed <= Real{} || p.speed > 2000_fx || s.radius < Real{} || s.radius > 4_fx ||
+                s.damageScale < Real{} || s.damageScale > 64_fx || s.distanceLeft < Real{} || s.distanceLeft > 4096_fx ||
+                s.lifetimeLeft < Real{} || s.lifetimeLeft > 120_fx || s.age < Real{} || s.age > 120_fx) { a.fail(); return; }
+            if (f->arc && (p.total < Real{} || p.travel < Real{} || p.travel>128_fx ||
+                (p.total > Real{} && (!s.ballistic || s.age>=p.total)) ||
+                (p.total == Real{} && p.travel != Real{}))) { a.fail(); return; }
             for (size_t i=0; i<s.remaining.size(); ++i) if (s.remaining[i] > f->modifiers[i].count) a.fail();
         });
     }
@@ -331,7 +340,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
             if (!e.typeDisabled.empty() && e.typeDisabled.size() < nt) e.typeDisabled.resize(nt, 0);
             if (!e.mods.empty() && e.mods.size() < nt) {
                 TypeMods neutral;
-                for (size_t st = 0; st < size_t(Stat::Count); ++st) { neutral.add[st] = Fixed{}; neutral.mul[st] = Fixed::fromInt(1); }
+                for (size_t st = 0; st < size_t(Stat::Count); ++st) { neutral.add[st] = Real{}; neutral.mul[st] = Real::fromInt(1); }
                 e.mods.resize(nt, neutral);
             }
         }

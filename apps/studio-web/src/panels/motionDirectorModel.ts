@@ -194,3 +194,89 @@ export function pathPolyline(root: RootTrack, samplesPerSegment = 12): Vec3[] {
   }
   return out;
 }
+
+/** Provider parameters typed as JSON text in the panel: must be an object; empty text clears them. */
+export function parseProviderParams(text: string): { ok: true; value: Record<string, unknown> | undefined } | { ok: false; error: string } {
+  const t = text.trim();
+  if (!t) return { ok: true, value: undefined };
+  try {
+    const v = JSON.parse(t);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return { ok: false, error: 'parameters must be a JSON object' };
+    return { ok: true, value: v as Record<string, unknown> };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Sets or clears one provider parameter, dropping providerParams when it becomes empty. */
+export function setProviderParam(doc: MotionDoc, key: string, value: unknown): MotionDoc {
+  const params = { ...(doc.providerParams ?? {}) };
+  if (value === undefined || value === '') delete params[key]; else params[key] = value;
+  const next: MotionDoc = { ...doc, providerParams: params };
+  if (!Object.keys(params).length) delete next.providerParams;
+  return next;
+}
+
+/** A view plane of the overlay: 'top' looks down (X right, Z up the screen), 'side' looks from the front (X right, Y up). */
+export type OverlayView = 'top' | 'side';
+const VIEW_AXES: Record<OverlayView, [0, 2] | [0, 1]> = { top: [0, 2], side: [0, 1] };
+
+/** Fits the points into width x height for one view; `inverse` maps a view point back to the two plane coordinates. */
+export function planeView(points: Vec3[], width: number, height: number, view: OverlayView, pad = 14) {
+  const [a, b] = VIEW_AXES[view];
+  let k = 1, ca = 0, cb = 0;
+  if (points.length) {
+    const as = points.map(p => p[a]), bs = points.map(p => p[b]);
+    const minA = Math.min(...as), maxA = Math.max(...as), minB = Math.min(...bs), maxB = Math.max(...bs);
+    k = Math.min(width - 2 * pad, height - 2 * pad) / Math.max(maxA - minA, maxB - minB, 1);
+    ca = (minA + maxA) / 2; cb = (minB + maxB) / 2;
+  }
+  const project = (p: Vec3): [number, number] => [width / 2 + (p[a] - ca) * k, height / 2 - (p[b] - cb) * k];
+  const inverse = (x: number, y: number): [number, number] => [ca + (x - width / 2) / k, cb - (y - height / 2) / k];
+  return { project, inverse, axes: [a, b] as const };
+}
+
+/** Draggable overlay handle: a root path point or a world-space effector key. */
+export type OverlayHandle = { kind: 'path'; index: number } | { kind: 'target'; track: number; key: number };
+
+export function overlayHandles(doc: MotionDoc): { handle: OverlayHandle; position: Vec3 }[] {
+  const out: { handle: OverlayHandle; position: Vec3 }[] = [];
+  (doc.root?.path ?? []).forEach((p, index) => out.push({ handle: { kind: 'path', index }, position: p }));
+  (doc.effectors ?? []).forEach((e, track) => {
+    if (e.space === 'root') return;   // root-space targets move with the character; edit them in the inspector
+    e.keys.forEach((k, key) => out.push({ handle: { kind: 'target', track, key }, position: k.position }));
+  });
+  return out;
+}
+
+/** Nearest handle within `radius` view units of (x, y); targets win ties over path points. */
+export function pickHandle(doc: MotionDoc, project: (p: Vec3) => [number, number], x: number, y: number, radius = 8): OverlayHandle | null {
+  let best: OverlayHandle | null = null, bestD = radius * radius;
+  for (const { handle, position } of overlayHandles(doc)) {
+    const [px, py] = project(position);
+    const d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < bestD || (d === bestD && handle.kind === 'target')) { best = handle; bestD = d; }
+  }
+  return best;
+}
+
+/** Moves a handle in one view: only the view's two axes change, rounded to millimetres; the input is not mutated. */
+export function moveHandle(doc: MotionDoc, handle: OverlayHandle, view: OverlayView, plane: [number, number]): MotionDoc {
+  const [a, b] = VIEW_AXES[view];
+  const place = (p: Vec3): Vec3 => {
+    const next = [...p] as Vec3;
+    next[a] = Math.round(plane[0] * 1000) / 1000;
+    next[b] = Math.round(plane[1] * 1000) / 1000;
+    if (view === 'side' && next[1] < 0) next[1] = 0;   // targets stay above the ground plane
+    return next;
+  };
+  if (handle.kind === 'path') {
+    if (!doc.root || !doc.root.path[handle.index]) return doc;
+    const path = doc.root.path.map((p, i) => i === handle.index ? place(p) : p);
+    return { ...doc, root: { ...doc.root, path } };
+  }
+  const track = doc.effectors?.[handle.track];
+  if (!track || !track.keys[handle.key]) return doc;
+  const keys = track.keys.map((k, i) => i === handle.key ? { ...k, position: place(k.position) } : k);
+  return { ...doc, effectors: doc.effectors!.map((e, i) => i === handle.track ? { ...e, keys } : e) };
+}

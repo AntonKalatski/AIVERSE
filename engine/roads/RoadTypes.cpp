@@ -115,18 +115,18 @@ Json merged(const Json& a, const Json& b) {
     return out;
 }
 
-struct Ctx { Fixed cell; };   // metres -> cells: m * cell
+struct Ctx { Real cell; };   // metres -> cells: m * cell
 
-Fixed cells(const Json& j, const char* key, Fixed defMetres, const Ctx& c, const std::string& where) {
+Real cells(const Json& j, const char* key, Real defMetres, const Ctx& c, const std::string& where) {
     const Json& v = j[key];
     if (v.isNull()) return defMetres * c.cell;
     if (!v.isNumber()) throw std::runtime_error(where + "." + key + ": a number (metres)");
-    const Fixed m = v.fx();
-    if (m < Fixed{}) throw std::runtime_error(where + "." + key + ": must not be negative");
+    const Real m = v.fx();
+    if (m < Real{}) throw std::runtime_error(where + "." + key + ": must not be negative");
     return m * c.cell;
 }
 
-std::vector<RoadLaneDef> lanesOf(const Json& lanes, const char* key, Fixed width, const Ctx& c, const std::string& where) {
+std::vector<RoadLaneDef> lanesOf(const Json& lanes, const char* key, Real width, const Ctx& c, const std::string& where) {
     std::vector<RoadLaneDef> out;
     const Json& v = lanes[key];
     if (v.isNull()) return out;
@@ -148,7 +148,7 @@ std::vector<RoadLaneDef> lanesOf(const Json& lanes, const char* key, Fixed width
             d.use = enumOf(l["use"], kUse, RoadLaneUse::Car, w + ".use");
             if (l.has("width")) d.width = cells(l, "width", {}, c, w);
         } else throw std::runtime_error(w + ": \"car\" / \"bus\" / \"parking\" / \"bike\" / \"tram\" or {\"use\", \"width\"}");
-        if (d.width <= Fixed{}) throw std::runtime_error(w + ".width: must be positive");
+        if (d.width <= Real{}) throw std::runtime_error(w + ".width: must be positive");
         out.push_back(d);
     }
     // parking lanes only at the kerb: the traffic drives lanes 0..n-1 and parks in the outermost one
@@ -179,8 +179,8 @@ RoadTypeDef parseType(const std::string& id, const Json& j, const Ctx& c) {
     static const char* const cats[] = {"city", "rural", "highway", "path"};
     (void)enumOf(j["category"], cats, 0, where + ".category");
     const Json& lanes = j["lanes"];
-    const Fixed width = cells(lanes, "width", Fixed::fromRatio(7, 2), c, where + ".lanes");
-    if (width <= Fixed{}) throw std::runtime_error(where + ".lanes.width: must be positive");
+    const Real width = cells(lanes, "width", Real::fromRatio(7, 2), c, where + ".lanes");
+    if (width <= Real{}) throw std::runtime_error(where + ".lanes.width: must be positive");
     t.forward = lanesOf(lanes, "forward", width, c, where);
     t.backward = lanesOf(lanes, "backward", width, c, where);
     const Json& med = j["median"];
@@ -199,9 +199,9 @@ RoadTypeDef parseType(const std::string& id, const Json& j, const Ctx& c) {
     t.laneLines = j.getBool("laneLines", true);
     t.crossings = j.getBool("crossings", true);
     if (j.has("speed")) {
-        const Fixed kmhv = j.getFx("speed");
-        if (kmhv <= Fixed{}) throw std::runtime_error(where + ".speed: km/h, positive");
-        t.speed = kmhv / Fixed::fromRatio(36, 10);
+        const Real kmhv = j.getFx("speed");
+        if (kmhv <= Real{}) throw std::runtime_error(where + ".speed: km/h, positive");
+        t.speed = kmhv / Real::fromRatio(36, 10);
     }
     const Json& props = j["props"];
     if (!props.isNull() && !props.isArray()) throw std::runtime_error(where + ".props: a list");
@@ -218,8 +218,8 @@ RoadTypeDef parseType(const std::string& id, const Json& j, const Ctx& c) {
         const int64_t side = p.getInt("side", 0);
         if (side != -1 && side != 0 && side != 1 && side != 2) throw std::runtime_error(w + ".side: -1 left, 1 right, 0 both, 2 median");
         d.side = int8_t(side);
-        d.spacing = cells(p, "spacing", Fixed::fromInt(24), c, w);
-        if (d.spacing < Fixed::fromRatio(1, 4)) throw std::runtime_error(w + ".spacing: too small");
+        d.spacing = cells(p, "spacing", Real::fromInt(24), c, w);
+        if (d.spacing < Real::fromRatio(1, 4)) throw std::runtime_error(w + ".spacing: too small");
         d.phase = cells(p, "phase", {}, c, w);
         if (p.has("offset")) d.offset = p.getFx("offset") * c.cell;   // may be negative (median: left of its centre)
         if (p.has("scale")) d.scale = p.getFx("scale");
@@ -228,7 +228,7 @@ RoadTypeDef parseType(const std::string& id, const Json& j, const Ctx& c) {
         t.props.push_back(d);
     }
     if (j.has("look")) t.look = merged(t.look, j["look"]);
-    if (t.forward.empty() && t.backward.empty() && t.left.sidewalk <= Fixed{} && t.right.sidewalk <= Fixed{})
+    if (t.forward.empty() && t.backward.empty() && t.left.sidewalk <= Real{} && t.right.sidewalk <= Real{})
         throw std::runtime_error(where + ": no lanes and no sidewalk: nothing to draw");
     return t;
 }
@@ -263,12 +263,12 @@ const Json& builtinRoadTypesJson() {
     return j;
 }
 
-Fixed RoadTypeDef::carriageway(int dir) const {
-    Fixed w = median / 2;
+Real RoadTypeDef::carriageway(int dir) const {
+    Real w = median / 2;
     for (auto& l : lanesOf(dir)) w += l.width;
     return w;
 }
-Fixed RoadTypeDef::halfWidth(int side) const {
+Real RoadTypeDef::halfWidth(int side) const {
     // right-hand: the forward lanes are on the right side of the centre line; the view / traffic mirror for left-hand
     const RoadSideDef& s = side > 0 ? right : left;
     return carriageway(side > 0 ? 1 : -1) + s.shoulder + s.sidewalk;
@@ -279,17 +279,17 @@ bool RoadTypeDef::drivable() const {
     return false;
 }
 
-Fixed roadCellMeters(const Json& rules) {
-    const Fixed cm = rules.isObject() && rules.has("cellMeters") ? rules.getFx("cellMeters") : Fixed::fromInt(4);
-    return cm > Fixed{} ? cm : Fixed::fromInt(4);
+Real roadCellMeters(const Json& rules) {
+    const Real cm = rules.isObject() && rules.has("cellMeters") ? rules.getFx("cellMeters") : Real::fromInt(4);
+    return cm > Real{} ? cm : Real::fromInt(4);
 }
 
 std::vector<RoadTypeDef> loadRoadTypes(const Json& rules) {
     if (!rules.isNull() && !rules.isObject()) throw std::runtime_error("roadTypes: an object of road type id -> definition");
     Ctx c;
-    const Fixed cm = rules.isObject() && rules.has("cellMeters") ? rules.getFx("cellMeters") : Fixed::fromInt(4);
-    if (cm <= Fixed{}) throw std::runtime_error("roadTypes.cellMeters: metres per map cell, positive");
-    c.cell = Fixed::fromInt(1) / cm;
+    const Real cm = rules.isObject() && rules.has("cellMeters") ? rules.getFx("cellMeters") : Real::fromInt(4);
+    if (cm <= Real{}) throw std::runtime_error("roadTypes.cellMeters: metres per map cell, positive");
+    c.cell = Real::fromInt(1) / cm;
     std::map<std::string, Json> raw;
     std::vector<std::string> order;
     const bool lib = !rules.isObject() || rules.getBool("builtin", true);
@@ -345,7 +345,7 @@ Json roadTypeToJson(const RoadTypeDef& t) {
     j.set("right", side(t.right));
     j.set("surface", Json::string(kSurface[size_t(t.surface)]));
     j.set("width", Json::number(t.halfWidth(-1) + t.halfWidth(1)));
-    j.set("speedKmh", Json::number(t.speed * Fixed::fromRatio(36, 10)));
+    j.set("speedKmh", Json::number(t.speed * Real::fromRatio(36, 10)));
     j.set("props", Json::number(int64_t(t.props.size())));
     j.set("builtin", Json::fromBool(t.builtin));
     return j;

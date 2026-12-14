@@ -56,14 +56,14 @@ int main() {
         CHECK(closedDecks[0].getStr("bridgeScheme") == "movable-bascule", "deck carries bridgeScheme metadata");
 
         // Open the bascule drawbridge -> vehicles MUST NOT receive a drivable deck across edge 10!
-        const bool passNow = setRoadDrawbridgeOpen(net, 10, Fixed::fromRatio(65, 100));
+        const bool passNow = setRoadDrawbridgeOpen(net, 10, Real::fromRatio(65, 100));
         CHECK(!passNow, "open drawbridge must report impassable");
         const Json openDecks = roadDecks(net, types, geom);
         CHECK(openDecks.size() == 1, "only the fixed cable-stayed bridge remains drivable while drawbridge is open");
         CHECK(openDecks[0].getStr("bridgeScheme") == "cable-stayed", "remaining deck is the fixed bridge");
 
         // Close drawbridge again -> passable restored!
-        CHECK(setRoadDrawbridgeOpen(net, 10, Fixed{}), "re-closed drawbridge must become passable");
+        CHECK(setRoadDrawbridgeOpen(net, 10, Real{}), "re-closed drawbridge must become passable");
         CHECK(roadDecks(net, types, geom).size() == 2, "drivable deck restored when drawbridge closes");
     }
 
@@ -94,7 +94,7 @@ int main() {
             net.edges[0], float(sp.s0.toDouble()), float(sp.s1.toDouble()), cm,
             1.5f, 1.5f, 11.0f, 9.0f,
             [&](float s) {
-                const RoadSample r = roadSampleAt(geom.edges[0], Fixed::fromRaw(int64_t(std::llround(double(s) * 65536.0))));
+                const RoadSample r = roadSampleAt(geom.edges[0], fromQ16(int64_t(std::llround(double(s) * 65536.0))));
                 render::float3 t = render::normalize(render::float3{float(r.t.x.toDouble()), 0.f, float(r.t.y.toDouble())});
                 render::float3 n{-t.z, 0.f, t.x};
                 const float yW = float(r.y.toDouble()) / cm;
@@ -148,9 +148,9 @@ int main() {
 
         const auto& p0 = trussBridge.piers[0];
         const Vec3 probeNearPier{
-            placement.worldOrigin.x + Fixed::fromRatio(int64_t(std::llround((p0.x + 0.5f) * 1000.0)), 1000),
+            placement.worldOrigin.x + Real::fromRatio(int64_t(std::llround((p0.x + 0.5f) * 1000.0)), 1000),
             0_fx,
-            placement.worldOrigin.z + Fixed::fromRatio(int64_t(std::llround(p0.z * 1000.0)), 1000)
+            placement.worldOrigin.z + Real::fromRatio(int64_t(std::llround(p0.z * 1000.0)), 1000)
         };
         const WaterSample before = sampleWater(world, probeNearPier);
         CHECK(before.found && before.flow.x == 0_fx && before.flow.z == 4_fx, "unobstructed river flows straight +Z");

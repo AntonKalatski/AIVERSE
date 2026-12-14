@@ -47,7 +47,7 @@ public:
             const auto extent=bounds.max-bounds.min;
             const auto center=(bounds.min+bounds.max)/2_fx;
             const bool moving=movable.contains(id);
-            if(!id||extent.x<=Fixed{}||extent.y<=Fixed{}||extent.z<=Fixed{}){
+            if(!id||extent.x<=Real{}||extent.y<=Real{}||extent.z<=Real{}){
                 rollback();return fail(error,"Invalid PHYSIS building bounds");
             }
             const auto old=bodies_.find(id);

@@ -10,7 +10,7 @@ using namespace aiverse;
 using namespace aiverse::render;
 using namespace aiverse::world;
 
-static Vec3 metres(int x,int y,int z) {return {Fixed::fromInt(x),Fixed::fromInt(y),Fixed::fromInt(z)};}
+static Vec3 metres(int x,int y,int z) {return {Real::fromInt(x),Real::fromInt(y),Real::fromInt(z)};}
 struct Dirty {Cell cell{};uint64_t sourceRevision=0;};
 struct ResidentLike {
     bool loaded=true;Cell at{};uint64_t rev=1;std::vector<Dirty> dirty;

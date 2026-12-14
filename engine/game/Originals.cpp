@@ -41,64 +41,64 @@ int learnLevel(const UnitType& t, int index, int skill) {   // hero level needed
 //   percent   armor a cuts a*k / (1 + a*k); negative armor amplifies
 //   classes   class attacks against class armors, computed when the weapon fires (classDamage); the damage
 //             arrives as kDamagePure with armor already applied
-Fixed GameCore::mitigate(Simulation& sim, Entity target, Fixed raw, const WeaponDef* wd, uint16_t dmgType) {
+Real GameCore::mitigate(Simulation& sim, Entity target, Real raw, const WeaponDef* wd, uint16_t dmgType) {
     World& w = sim.world();
     const UnitType& t = rules_.types[w.get<Unit>(target).type];
     if (wd) for (auto& [tags, add] : wd->bonus) if (t.tags & tags) raw += add;
     const ArmorRules& ar = rules_.armor;
-    auto floorOf = [&](Fixed r) {
-        Fixed m = ar.minShare == Fixed::fromRatio(1, 5) ? r / 5 : r * ar.minShare;
+    auto floorOf = [&](Real r) {
+        Real m = ar.minShare == Real::fromRatio(1, 5) ? r / 5 : r * ar.minShare;
         return ar.plainFloor ? m : fxMax(m, ar.minDamage);
     };
-    if (auto* sh = w.tryGet<Shield>(target); sh && sh->value.raw > 0) {
+    if (auto* sh = w.tryGet<Shield>(target); sh && sh->value > Real{}) {
         // shields soak first with their own armor; what breaks through goes on to the hull
-        Fixed onShield = fxMax(raw - t.shieldArmor, floorOf(raw));
+        Real onShield = fxMax(raw - t.shieldArmor, floorOf(raw));
         sh->lastHit = sim.tick();
-        if (sh->value >= onShield) { sh->value -= onShield; return Fixed{}; }
-        Fixed left = onShield - sh->value;
-        sh->value = Fixed{};
-        raw = onShield.raw > 0 ? raw * left / onShield : Fixed{};
+        if (sh->value >= onShield) { sh->value -= onShield; return Real{}; }
+        Real left = onShield - sh->value;
+        sh->value = Real{};
+        raw = onShield > Real{} ? raw * left / onShield : Real{};
     }
     if (dmgType == kDamagePure && ar.model == ArmorModel::Classes) return raw;
-    Fixed armor = stat(sim, target, wd && wd->armorClass == 1 ? Stat::Armor2 : Stat::Armor);
+    Real armor = stat(sim, target, wd && wd->armorClass == 1 ? Stat::Armor2 : Stat::Armor);
     if (ar.model == ArmorModel::Percent) {
-        if (armor.raw >= 0) {
-            Fixed ak = armor * ar.perPoint;
+        if (armor >= Real{}) {
+            Real ak = armor * ar.perPoint;
             return raw - raw * ak / (kOne + ak);
         }
         if (ar.negativeExp) {
             // damage x (2 - (1 - k)^-a), by whole steps and a linear remainder
-            Fixed n = -armor, k = kOne - ar.perPoint, p = kOne;
+            Real n = -armor, k = kOne - ar.perPoint, p = kOne;
             int64_t whole = n.floorInt();
             for (int64_t i = 0; i < whole && i < 100; ++i) p = p * k;
-            Fixed frac = n - Fixed::fromInt(whole);
+            Real frac = n - Real::fromInt(whole);
             p = p * (kOne - (kOne - k) * frac);
-            return raw * (Fixed::fromInt(2) - p);
+            return raw * (Real::fromInt(2) - p);
         }
-        return raw * (kOne + fxMin(-armor * ar.perPoint, Fixed::fromRatio(71, 100)));
+        return raw * (kOne + fxMin(-armor * ar.perPoint, Real::fromRatio(71, 100)));
     }
     return fxMax(raw - armor, floorOf(raw));
 }
 
 // Classes model: damage = max(minDamage, sum over the weapon's class attacks of max(0, attack - armor
 // of that class)); base classes always count (armor upgrades raise them), bonus classes only against types that have them.
-void GameCore::classDamage(Simulation& sim, Entity attacker, size_t weapon, Entity target, Fixed& dmg, uint16_t& dmgType) const {
+void GameCore::classDamage(Simulation& sim, Entity attacker, size_t weapon, Entity target, Real& dmg, uint16_t& dmgType) const {
     World& w = sim.world();
     if (!w.alive(target) || !w.has<Unit>(target)) return;
     const UnitType& at = rules_.types[w.get<Unit>(attacker).type];
     const UnitType& tt = rules_.types[w.get<Unit>(target).type];
     if (weapon >= at.weapons.size()) return;
     const WeaponDef& wd = at.weapons[weapon];
-    const Fixed base = wd.damage;
-    const Fixed scale = base.raw > 0 ? dmg / base : kOne;   // techs, buffs, squads, height
-    const Fixed armorBonus = stat(sim, target, Stat::Armor) - tt.armor;
-    Fixed total{};
-    auto one = [&](uint16_t cls, Fixed amount) {
+    const Real base = wd.damage;
+    const Real scale = base > Real{} ? dmg / base : kOne;   // techs, buffs, squads, height
+    const Real armorBonus = stat(sim, target, Stat::Armor) - tt.armor;
+    Real total{};
+    auto one = [&](uint16_t cls, Real amount) {
         const bool isBase = int(cls) < rules_.armor.baseClasses;
         if (!isBase && !(tt.classMask & (uint64_t(1) << cls))) return;   // bonus vs a class it doesn't have
-        Fixed armor = cls < tt.classArmors.size() ? tt.classArmors[cls] : Fixed{};
+        Real armor = cls < tt.classArmors.size() ? tt.classArmors[cls] : Real{};
         if (isBase) armor += armorBonus;
-        total += fxMax(Fixed{}, amount * scale - armor);
+        total += fxMax(Real{}, amount * scale - armor);
     };
     if (wd.attacks.empty()) one(0, base);
     else for (auto& a : wd.attacks) one(a.cls, a.amount);
@@ -111,7 +111,7 @@ void GameCore::afterHit(Simulation& sim, Entity target, Entity source, const Wea
     Unit& u = w.get<Unit>(target);
     const UnitType& t = rules_.types[u.type];
     const bool src = w.alive(source) && w.has<Unit>(source);
-    if (!killed && wd && wd->killsCrew.raw > 0 && t.crewed) {
+    if (!killed && wd && wd->killsCrew > Real{} && t.crewed) {
         Owner& o = w.get<Owner>(target);
         if (o.player != 0 && sim.rng().unit() < wd->killsCrew) {
             GameState& gs = state(sim);
@@ -147,11 +147,11 @@ void GameCore::onDeathOriginals(Simulation& sim, Entity e, uint8_t owner, Vec3 p
         MapGrid& g = gs.grid;
         const int r = int(t.deathFieldRadius.floorInt()) + 1;
         const int cx = g.cellX(pos.x), cy = g.cellY(pos.z);
-        const Fixed cap = rules_.resources[size_t(t.deathFieldRes)].fieldCellMax;
+        const Real cap = rules_.resources[size_t(t.deathFieldRes)].fieldCellMax;
         for (int y = cy - r; y <= cy + r; ++y)
             for (int x = cx - r; x <= cx + r; ++x) {
                 if (!g.inside(x, y)) continue;
-                Fixed d = Vec2{Fixed::fromInt(x - cx), Fixed::fromInt(y - cy)}.length();
+                Real d = Vec2{Real::fromInt(x - cx), Real::fromInt(y - cy)}.length();
                 if (d > t.deathFieldRadius) continue;
                 size_t i = size_t(g.index(x, y));
                 if (!(g.flags[i] & kCellGround) || (g.fieldRes[i] >= 0 && g.fieldRes[i] != t.deathFieldRes)) continue;
@@ -182,14 +182,14 @@ void GameCore::flushDeathSpawns(Simulation& sim) {
     deathSpawns_.clear();
     for (auto& d : spawns)
         for (int k = 0; k < d.count; ++k) {
-            Vec3 p = d.pos + Vec3{Fixed::fromRatio((k % 3) - 1, 2), Fixed{}, Fixed::fromRatio((k / 3) % 3 - 1, 2)};
+            Vec3 p = d.pos + Vec3{Real::fromRatio((k % 3) - 1, 2), Real{}, Real::fromRatio((k / 3) % 3 - 1, 2)};
             Entity n = spawn(sim, d.type, d.owner, p);
             if (!w.has<Orders>(n)) continue;
             // the risen go for the nearest enemy structure
-            Entity best; Fixed bd{};
+            Entity best; Real bd{};
             w.each<Unit, Owner, Transform>([&](Entity s, Unit& su, Owner& so, Transform& st) {
                 if (!rules_.types[su.type].structure || !hostile(sim, d.owner, so.player) || rules_.types[su.type].invulnerable) return;
-                Fixed dd = dist2D(st.pos, p);
+                Real dd = dist2D(st.pos, p);
                 if (!best.valid() || dd < bd) { best = s; bd = dd; }
             });
             if (!best.valid()) continue;
@@ -239,28 +239,28 @@ bool GameCore::heroAllowed(Simulation& sim, uint8_t player, uint16_t type) const
     return true;
 }
 
-std::vector<Amount> GameCore::trainCost(Simulation& sim, uint8_t player, uint16_t type, Fixed* timeMult) const {
+std::vector<Amount> GameCore::trainCost(Simulation& sim, uint8_t player, uint16_t type, Real* timeMult) const {
     const UnitType& t = rules_.types[type];
     std::vector<Amount> cost = t.cost;
     if (timeMult) *timeMult = kOne;
     auto* gs = sim.world().resource<GameState>();
     if (player == 0 || player >= gs->players.size()) return cost;
     const auto& eco = gs->players[player];
-    if (t.costGrowth.raw != 0) {
+    if (t.costGrowth != Real{}) {
         int owned = eco.typeCountAll[type];
         for (auto& c : cost) c.value = c.value + c.value * t.costGrowth * owned;
     }
     if (!t.hero) return cost;
     for (auto& d : eco.deadHeroes) {
         if (d.type != type || !rules_.heroes.revive) continue;
-        Fixed f = rules_.heroes.reviveShare + rules_.heroes.revivePerLevel * (d.level - 1);
+        Real f = rules_.heroes.reviveShare + rules_.heroes.revivePerLevel * (d.level - 1);
         for (auto& c : cost) {
             c.value = c.value * f;
             for (auto& m : rules_.heroes.reviveMaxCost) if (m.res == c.res) c.value = fxMin(c.value, m.value);
         }
         if (timeMult) {
-            Fixed tm = rules_.heroes.reviveTimeShare * f;
-            if (rules_.heroes.reviveMaxTime.raw > 0 && t.buildTime.raw > 0) tm = fxMin(tm, rules_.heroes.reviveMaxTime / t.buildTime);
+            Real tm = rules_.heroes.reviveTimeShare * f;
+            if (rules_.heroes.reviveMaxTime > Real{} && t.buildTime > Real{}) tm = fxMin(tm, rules_.heroes.reviveMaxTime / t.buildTime);
             *timeMult = tm;
         }
         return cost;
@@ -297,7 +297,7 @@ void GameCore::applyLearn(Simulation& sim, Entity e, int index) {
 // ================================================================= economy
 
 // Gather multiplier (upkeep) of a player for a resource: per resource when tiers name resources (economyOriginals).
-Fixed GameCore::gatherMultFor(Simulation& sim, uint8_t player, int res) const {
+Real GameCore::gatherMultFor(Simulation& sim, uint8_t player, int res) const {
     auto* gs = sim.world().resource<GameState>();
     if (player >= gs->players.size()) return kOne;
     const auto& p = gs->players[player];
@@ -324,7 +324,7 @@ int GameCore::gatherersAt(Simulation& sim, Entity node) const {
 bool GameCore::inField(Simulation& sim, uint8_t player, int16_t field, Vec3 centre, const UnitType&) const {
     bool in = false;
     sim.world().each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-        if (in || o.player != player || (u.flags & kUnitUnderConstruction) || u.hp.raw <= 0) return;
+        if (in || o.player != player || (u.flags & kUnitUnderConstruction) || u.hp <= Real{}) return;
         const UnitType& pt = rules_.types[u.type];
         if (pt.fieldId == field && dist2D(tr.pos, centre) <= pt.fieldRadius) in = true;
     });
@@ -339,12 +339,12 @@ void GameCore::economyOriginals(Simulation& sim) {
         auto& p = gs.players[pi];
         // upkeep: per resource and on per-second income
         p.gatherMultRes.assign(nr, kOne);
-        std::vector<Fixed> incMult(nr, kOne);
+        std::vector<Real> incMult(nr, kOne);
         for (auto& tier : rules_.upkeep) {
             if (p.supplyUsed < tier.supply) continue;
             for (size_t r = 0; r < nr; ++r) if (tier.resMask & (1u << r)) { p.gatherMultRes[r] = tier.gatherMult; incMult[r] = tier.incomeMult; }
         }
-        for (size_t r = 0; r < nr; ++r) if (p.income[r].raw > 0) p.income[r] = p.income[r] * incMult[r];
+        for (size_t r = 0; r < nr; ++r) if (p.income[r] > Real{}) p.income[r] = p.income[r] * incMult[r];
         // territory income (e.g. mana per claimed tile)
         if (pi < gs.territoryCells.size())
             for (auto& a : rules_.territory.incomePerCell) p.income[a.res] += a.value * gs.territoryCells[pi];
@@ -377,11 +377,11 @@ void GameCore::economyOriginals(Simulation& sim) {
     bool anyField = false;
     for (auto& t : rules_.types) if (t.needsField >= 0) anyField = true;
     if (!anyField) return;
-    struct Src { uint8_t owner; int16_t id; Vec3 pos; Fixed r; };
+    struct Src { uint8_t owner; int16_t id; Vec3 pos; Real r; };
     std::vector<Src> srcs;
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
         const UnitType& t = rules_.types[u.type];
-        if (t.fieldId >= 0 && !(u.flags & kUnitUnderConstruction) && u.hp.raw > 0) srcs.push_back({o.player, t.fieldId, tr.pos, t.fieldRadius});
+        if (t.fieldId >= 0 && !(u.flags & kUnitUnderConstruction) && u.hp > Real{}) srcs.push_back({o.player, t.fieldId, tr.pos, t.fieldRadius});
     });
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
         const UnitType& t = rules_.types[u.type];
@@ -392,20 +392,20 @@ void GameCore::economyOriginals(Simulation& sim) {
     });
 }
 
-void GameCore::gainOn(Simulation& sim, uint8_t player, Fixed ResourceDef::*field, Fixed count) {
+void GameCore::gainOn(Simulation& sim, uint8_t player, Real ResourceDef::*field, Real count) {
     auto& gs = state(sim);
     if (player == 0 || player >= gs.players.size()) return;
     for (size_t r = 0; r < rules_.resources.size(); ++r) {
-        Fixed v = rules_.resources[r].*field;
-        if (v.raw == 0) continue;
-        if (v.raw > 0) addResource(sim, player, uint16_t(r), v * count);
+        Real v = rules_.resources[r].*field;
+        if (v == Real{}) continue;
+        if (v > Real{}) addResource(sim, player, uint16_t(r), v * count);
         else gs.players[player].stock[r] = fxMax(rules_.resources[r].min, gs.players[player].stock[r] + v * count);
     }
 }
 
-Fixed GameCore::playerModsStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Fixed& mul) const {
+Real GameCore::playerModsStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const {
     auto* gs = sim.world().resource<GameState>();
-    Fixed add{};
+    Real add{};
     if (player == 0 || player >= gs->players.size()) return add;
     const auto& eco = gs->players[player];
     for (uint16_t src : rules_.playerModTypes) {
@@ -423,7 +423,7 @@ Fixed GameCore::playerModsStat(Simulation& sim, uint8_t player, uint16_t type, S
         }
     }
     for (uint16_t r : rules_.perUnitResources) {
-        int n = int(fxMax(Fixed{}, eco.stock[r]).floorInt());
+        int n = int(fxMax(Real{}, eco.stock[r]).floorInt());
         if (n <= 0) continue;
         for (auto& [tags, mod] : rules_.resources[r].perUnitMods) {
             if (mod.stat != s || (tags && !(rules_.types[type].tags & tags))) continue;
@@ -453,7 +453,7 @@ void GameCore::captureOriginals(Simulation& sim, Entity s, uint8_t from, uint8_t
     // loses a level: same footprint expected; keep the hp share
     GameState& gs = state(sim);
     const UnitType& nt = rules_.types[into];
-    Fixed frac = u.hp / fxMax(rules_.types[u.type].maxHp, kOne);
+    Real frac = u.hp / fxMax(rules_.types[u.type].maxHp, kOne);
     if (to < gs.players.size()) { if (gs.players[to].typeCountAll[u.type] > 0) gs.players[to].typeCountAll[u.type]--; gs.players[to].typeCountAll[into]++; }
     u.type = into;
     u.hp = nt.maxHp * frac;
@@ -468,7 +468,7 @@ bool GameCore::canCrew(Simulation& sim, Entity unit, Entity vehicle) const {
     if (!w.alive(unit) || !w.alive(vehicle) || unit == vehicle || !w.has<Unit>(vehicle)) return false;
     const UnitType& ut = rules_.types[w.get<Unit>(unit).type];
     const UnitType& vt = rules_.types[w.get<Unit>(vehicle).type];
-    if (!vt.crewed || w.get<Owner>(vehicle).player != 0 || w.get<Unit>(vehicle).hp.raw <= 0) return false;
+    if (!vt.crewed || w.get<Owner>(vehicle).player != 0 || w.get<Unit>(vehicle).hp <= Real{}) return false;
     if (ut.crews) return true;
     return vt.crewOpen && !ut.structure && !ut.crewed && w.has<Mobile>(unit) && (!vt.crewAccepts || (ut.tags & vt.crewAccepts));
 }
@@ -482,7 +482,7 @@ bool GameCore::crewEnter(Simulation& sim, Entity unit, Entity vehicle) {
     w.get<Owner>(vehicle).player = me;
     if (me < gs.players.size()) gs.players[me].typeCountAll[vu.type]++;
     Unit& uu = w.get<Unit>(unit);
-    uu.hp = Fixed{};
+    uu.hp = Real{};
     uu.flags |= kUnitSilent;
     sim.emit({kEvCrewed, me, vehicle, unit, vu.type, w.get<Transform>(vehicle).pos});
     return true;
@@ -493,21 +493,21 @@ bool GameCore::crewEnter(Simulation& sim, Entity unit, Entity vehicle) {
 void GameCore::sysOriginals(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     const uint32_t tick = sim.tick();
     // shields regenerate after a pause without hits
     w.each<Shield, Unit>([&](Entity, Shield& sh, Unit& u) {
         const UnitType& t = rules_.types[u.type];
-        if (u.hp.raw <= 0 || sh.value >= t.shieldMax) return;
+        if (u.hp <= Real{} || sh.value >= t.shieldMax) return;
         if (tick - sh.lastHit < uint32_t((t.shieldDelay * int64_t(sim.tickRate())).toInt())) return;
         sh.value = fxMin(t.shieldMax, sh.value + t.shieldRegen * dt);
     });
     // clashes: hostile units in transit (sends) that meet on the road destroy each other one for one
     {
-        struct Walker { Entity e; uint8_t owner; Vec3 pos; Fixed r; };
+        struct Walker { Entity e; uint8_t owner; Vec3 pos; Real r; };
         std::vector<Walker> walkers;
         w.each<Unit, Owner, Transform, Orders>([&](Entity e, Unit& u, Owner& o, Transform& tr, Orders& ord) {
-            if (u.hp.raw <= 0 || !rules_.types[u.type].clash || ord.queue.empty() || ord.queue.front().type != OrderType::Enter) return;
+            if (u.hp <= Real{} || !rules_.types[u.type].clash || ord.queue.empty() || ord.queue.front().type != OrderType::Enter) return;
             walkers.push_back({e, o.player, tr.pos, rules_.types[u.type].radius});
         });
         std::vector<uint8_t> dead(walkers.size(), 0);
@@ -515,9 +515,9 @@ void GameCore::sysOriginals(Simulation& sim) {
             if (dead[i]) continue;
             for (size_t j = i + 1; j < walkers.size(); ++j) {
                 if (dead[j] || !hostile(sim, walkers[i].owner, walkers[j].owner)) continue;
-                if (dist2D(walkers[i].pos, walkers[j].pos) > walkers[i].r + walkers[j].r + Fixed::fromRatio(1, 10)) continue;
+                if (dist2D(walkers[i].pos, walkers[j].pos) > walkers[i].r + walkers[j].r + Real::fromRatio(1, 10)) continue;
                 // the stronger side (attack stat) may survive the exchange
-                Fixed a = stat(sim, walkers[i].e, Stat::Damage), b = stat(sim, walkers[j].e, Stat::Damage);
+                Real a = stat(sim, walkers[i].e, Stat::Damage), b = stat(sim, walkers[j].e, Stat::Damage);
                 dead[i] = 1; dead[j] = 1;
                 if (a > b && sim.rng().unit() < (a - b) / a) dead[i] = 0;
                 else if (b > a && sim.rng().unit() < (b - a) / b) dead[j] = 0;
@@ -527,34 +527,34 @@ void GameCore::sysOriginals(Simulation& sim) {
         for (size_t i = 0; i < walkers.size(); ++i)
             if (dead[i]) {
                 Unit& u = w.get<Unit>(walkers[i].e);
-                u.hp = Fixed{}; u.flags |= kUnitSilent;
+                u.hp = Real{}; u.flags |= kUnitSilent;
                 gainOn(sim, walkers[i].owner, &ResourceDef::gainLost, kOne);
             }
     }
     // crushing: vehicles running over infantry (and spice blooms) kill them
     {
-        struct Crusher { Entity e; uint8_t owner; Vec3 pos; Fixed r; uint64_t tags; };
+        struct Crusher { Entity e; uint8_t owner; Vec3 pos; Real r; uint64_t tags; };
         std::vector<Crusher> crushers;
         w.each<Unit, Owner, Transform, Mobile>([&](Entity e, Unit& u, Owner& o, Transform& tr, Mobile& mb) {
             const UnitType& t = rules_.types[u.type];
-            if (t.crushTags && mb.moving && u.hp.raw > 0 && !(u.flags & (kUnitInHand | kUnitUnderConstruction))) crushers.push_back({e, o.player, tr.pos, t.radius, t.crushTags});
+            if (t.crushTags && mb.moving && u.hp > Real{} && !(u.flags & (kUnitInHand | kUnitUnderConstruction))) crushers.push_back({e, o.player, tr.pos, t.radius, t.crushTags});
         });
         for (auto& c : crushers) {
             std::vector<Entity> victims;
             gs.hash.query(c.pos, c.r + kOne, [&](Entity v) {
                 auto* vu = w.tryGet<Unit>(v);
-                if (!vu || v == c.e || vu->hp.raw <= 0 || (vu->flags & kUnitInHand)) return;
+                if (!vu || v == c.e || vu->hp <= Real{} || (vu->flags & kUnitInHand)) return;
                 const UnitType& vt = rules_.types[vu->type];
                 if (!(vt.tags & c.tags) || vt.invulnerable || (vt.layer & kLayerAir)) return;
                 const uint8_t vo = w.get<Owner>(v).player;
                 if (vo == c.owner || (vo != 0 && !hostile(sim, c.owner, vo))) return;
-                if (dist2D(w.get<Transform>(v).pos, c.pos) > c.r + vt.radius + Fixed::fromRatio(15, 100)) return;   // touching: avoidance never lets them overlap
+                if (dist2D(w.get<Transform>(v).pos, c.pos) > c.r + vt.radius + Real::fromRatio(15, 100)) return;   // touching: avoidance never lets them overlap
                 victims.push_back(v);
             });
             for (Entity v : victims) {
                 Unit& vu = w.get<Unit>(v);
-                if (vu.hp.raw <= 0) continue;
-                vu.hp = Fixed{};
+                if (vu.hp <= Real{}) continue;
+                vu.hp = Real{};
                 if (c.owner != 0) vu.lastAttacker = c.owner;
                 sim.emit({kEvHit, c.owner, v, c.e, 0, w.get<Transform>(v).pos});
             }
@@ -579,13 +579,13 @@ void GameCore::sysOriginals(Simulation& sim) {
     std::vector<Entity> sink;
     w.each<Eater, Unit>([&](Entity e, Eater& ea, Unit& u) {
         const UnitType& t = rules_.types[u.type];
-        if (u.hp.raw > 0 && t.eats > 0 && ea.kills >= t.eats) sink.push_back(e);
+        if (u.hp > Real{} && t.eats > 0 && ea.kills >= t.eats) sink.push_back(e);
     });
     for (Entity e : sink) {
         Unit& u = w.get<Unit>(e);
         gs.resurface.push_back({u.type, w.get<Owner>(e).player, tick + uint32_t((rules_.types[u.type].resurface * int64_t(sim.tickRate())).toInt())});
         sim.emit({kEvSubmerged, w.get<Owner>(e).player, e, kNullEntity, u.type, w.get<Transform>(e).pos});
-        u.hp = Fixed{}; u.flags |= kUnitSilent;
+        u.hp = Real{}; u.flags |= kUnitSilent;
     }
     for (size_t k = 0; k < gs.resurface.size();) {
         if (gs.resurface[k].at > tick) { ++k; continue; }

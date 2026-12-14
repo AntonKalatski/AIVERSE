@@ -190,6 +190,54 @@ void testSystemWithAudio() {
     std::remove(path.c_str());
 }
 
+// host.audioClock = false (capture runs): the sound still plays, but the picture follows game time only, so the
+// same frames show the same picture however much sound the device played meanwhile (slow or fast machine).
+std::vector<int64_t> runGameClock(int renderFrames) {
+    const auto bytes = makeClip(24, 24, true);   // 1 s with sound
+    audio::AudioEngine engine;
+    audio::AudioConfig cfg;
+    cfg.openDevice = false;
+    cfg.sampleRate = 48000;
+    engine.init(cfg);
+    World world;
+    const Entity e = world.create();
+    VideoSource src;
+    src.path = "capture.mov";
+    src.loop = true;   // the fast run plays more sound than the clip holds
+    world.add<VideoSource>(e, src);
+    world.add<VideoPlayback>(e);
+    VideoSystem sys;
+    VideoSystem::Host host;
+    host.audio = &engine;
+    host.threaded = false;
+    host.audioClock = false;
+    host.open = [&](const std::string&) -> std::unique_ptr<ByteSource> {
+        return std::make_unique<BufferSource>(std::string(bytes.begin(), bytes.end()));
+    };
+    std::vector<float> mix(size_t(std::max(1, renderFrames)) * 2);
+    std::vector<int64_t> positions;
+    sys.update(world, 0, host);
+    int64_t gameUs = 0;
+    for (int step = 0; step < 40; ++step) {
+        if (renderFrames > 0) engine.render(mix.data(), renderFrames);
+        engine.update(1.0 / 60);
+        sys.update(world, 16667, host);
+        gameUs += 16667;
+        CHECK(world.get<VideoPlayback>(e).positionUs == gameUs);
+        positions.push_back(world.get<VideoPlayback>(e).positionUs * 1000 + frameOf(sys.instance(e)->player.current()));
+    }
+    const auto* in = sys.instance(e);
+    CHECK(in && in->voice != audio::kNoVoice);
+    if (in && renderFrames > 0) CHECK(engine.voiceState(in->voice).playing);   // the sound still plays
+    engine.shutdown();
+    return positions;
+}
+
+void testCaptureGameClock() {
+    const auto none = runGameClock(0), slow = runGameClock(800), fast = runGameClock(3000);
+    CHECK(none == slow && slow == fast);
+}
+
 // A mixer that never renders (stalled device) must not freeze the picture: after half a second game time drives.
 void testStalledMixer() {
     const auto bytes = makeClip(24, 24, true);
@@ -313,6 +361,7 @@ int main() {
     testPersistence();
     testDocumentAndOpen();
     testStalledMixer();
+    testCaptureGameClock();
     if (failures) { std::printf("REEL video player: %d check(s) FAILED\n", failures); return 1; }
     std::printf("REEL video player: PASS\n");
     return 0;

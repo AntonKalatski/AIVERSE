@@ -484,8 +484,8 @@ int main() {
     // converting each water vertex to its near-body local basis.
     lib::nereid::WaterBodyComponent hugeBody;
     hugeBody.footprint=lib::nereid::WaterFootprint::Box;
-    hugeBody.center.x=Fixed::fromInt(100000000);
-    hugeBody.center.z=Fixed::fromInt(-100000000);
+    hugeBody.center.x=Real::fromInt(100000000);
+    hugeBody.center.z=Real::fromInt(-100000000);
     hugeBody.halfExtents={2_fx,1_fx};
     hugeBody.surfaceY=5_fx;
     hugeBody.bottomY=0_fx;
@@ -519,10 +519,10 @@ int main() {
     lib::nereid::WaterGeometryComponent geoLarge;
     geoLarge.kind=lib::nereid::WaterGeometryKind::Polygon;
     geoLarge.points={
-        {Fixed::fromInt(100000000),Fixed::fromInt(-100000000),{}},
-        {Fixed::fromInt(100000004),Fixed::fromInt(-100000000),{}},
-        {Fixed::fromInt(100000004),Fixed::fromInt(-99999996),{}},
-        {Fixed::fromInt(100000000),Fixed::fromInt(-99999996),{}}};
+        {Real::fromInt(100000000),Real::fromInt(-100000000),{}},
+        {Real::fromInt(100000004),Real::fromInt(-100000000),{}},
+        {Real::fromInt(100000004),Real::fromInt(-99999996),{}},
+        {Real::fromInt(100000000),Real::fromInt(-99999996),{}}};
     hugeSurface.useGeometry=true;
     hugeSurface.geometry=geoLarge;
     world::NereidWaterScene::applyWaterMeshBasis(hugeOpts,hugeSurface);
@@ -588,8 +588,8 @@ int main() {
         using L=WaterSurfaceLod;
         WaterBodyComponent disc;
         disc.footprint=WaterFootprint::Disc;
-        disc.center.x=Fixed::fromInt(100000000);
-        disc.center.z=Fixed::fromInt(-100000000);
+        disc.center.x=Real::fromInt(100000000);
+        disc.center.z=Real::fromInt(-100000000);
         disc.radius=16_fx;disc.surfaceY=5_fx;disc.bottomY=0_fx;
         WaterSurfaceMeshOptions opt;
         opt.originX=disc.center.x.toDouble();opt.originZ=disc.center.z.toDouble();
@@ -684,7 +684,7 @@ int main() {
         Vec3 eye{0_fx,6_fx,0_fx};
         scene.update(device,&eye);
         check(scene.stats().oceanFollowResidents==1&&scene.stats().oceanFollowMeshUploads==1,"first follow mesh upload");
-        eye.x=Fixed::fromInt(500);eye.z=Fixed::fromInt(-500);
+        eye.x=Real::fromInt(500);eye.z=Real::fromInt(-500);
         scene.update(device,&eye);
         check(scene.stats().oceanFollowResidents==1&&scene.stats().uploadsAttempted==0&&
               scene.stats().oceanFollowMeshUploads==0,"camera crossing no ring VB/IB upload");
@@ -695,8 +695,8 @@ int main() {
     }
     // Stage 16: high-altitude water uses a Y-local mesh basis.
     auto highBody=hugeBody;
-    highBody.surfaceY=Fixed::fromInt(100000000);
-    highBody.bottomY=Fixed::fromInt(99999990);
+    highBody.surfaceY=Real::fromInt(100000000);
+    highBody.bottomY=Real::fromInt(99999990);
     lib::nereid::WaterSurfaceMeshOptions highOpts;
     highOpts.originX=highBody.center.x.toDouble();
     highOpts.originZ=highBody.center.z.toDouble();
@@ -801,7 +801,7 @@ int main() {
     underwaterLake.style.absorption=0.5f;
     underwaterLake.style.deepR=0.1f;
     auto inclined=underwaterLake;inclined.mesh.useGrade=true;
-    inclined.mesh.grade.risePerMetre={Fixed::fromRatio(1,10),Fixed{}};
+    inclined.mesh.grade.risePerMetre={Real::fromRatio(1,10),Real{}};
     const auto belowGrade=world::sampleNereidUnderwater({inclined},{10_fx,10_fx,0_fx});
     check(belowGrade.submerged&&std::abs(belowGrade.waterSurfaceY-11.0)<.001,
           "underwater camera must use graded local water surface");
@@ -979,9 +979,9 @@ int main() {
           medBudget.scattering<highBudget.scattering,
           "underwater mobile quality cost must increase monotonically");
     const auto topCamera=world::sampleNereidUnderwater(
-        opticalVolumes,{0_fx,Fixed::fromRatio(101,10),0_fx});
+        opticalVolumes,{0_fx,Real::fromRatio(101,10),0_fx});
     const auto belowCamera=world::sampleNereidUnderwater(
-        opticalVolumes,{0_fx,Fixed::fromRatio(99,10),0_fx});
+        opticalVolumes,{0_fx,Real::fromRatio(99,10),0_fx});
     check(!topCamera.submerged && topCamera.surfaceBlend>0.f &&
           topCamera.surfaceBlend<0.5f,
           "above-water camera must receive a small transition weight");

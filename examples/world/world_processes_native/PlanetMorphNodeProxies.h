@@ -28,8 +28,8 @@ inline std::optional<PlanetMorphNodeProxy> preparePlanetMorphNodeProxy(
     const auto frame=morph::resolvePlanetModelFrame(world,surface,request.owner,body,request.unitsPerMetre);
     if(!frame||!morph::planetModelNodeCurrent(world,*frame,request.node,tick))return {};
     const auto* node=world.tryGetConst<morph::Node>(request.node);
-    const auto local=Vec3{Fixed::fromRatio(node->x,request.unitsPerMetre),
-        Fixed::fromRatio(node->y,request.unitsPerMetre),Fixed::fromRatio(node->z,request.unitsPerMetre)};
+    const auto local=Vec3{Real::fromRatio(node->x,request.unitsPerMetre),
+        Real::fromRatio(node->y,request.unitsPerMetre),Real::fromRatio(node->z,request.unitsPerMetre)};
     const auto position=frame->frame.origin+frame->frame.simulationVector(local);
     const auto resolved=lib::worldprocess::surfaceFrame(&surface,position);
     if(!resolved||resolved->body!=frame->frame.body)return {};

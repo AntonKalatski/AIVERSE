@@ -61,7 +61,7 @@ public:
             uint32_t revision=0;
             int64_t scaleRaw=0;
             bool killOnDetach=false, hasPose=false;
-            std::map<std::string,Fixed> parameters;
+            std::map<std::string,Real> parameters;
         };
         std::map<uint64_t,Wanted> desired;
         world.eachExistingConst<lib::mechanics::SpectraSourceComponent>(
@@ -71,7 +71,7 @@ public:
                 Wanted w;
                 w.effect=component.effect;
                 w.revision=component.revision;
-                w.scaleRaw=component.scale.raw;
+                w.scaleRaw=q16(component.scale);
                 w.killOnDetach=component.killOnDetach;
                 w.parameters=component.parameters;
                 // Keep an entry even if rendering pose is temporarily missing.
@@ -87,7 +87,7 @@ public:
                 reason_="SpectraFX ECS effect has no bound continuous policy: "+want.effect;
                 return false;
             }
-            if(want.scaleRaw!=(1_fx).raw) {
+            if(want.scaleRaw!=q16((1_fx))) {
                 reason_="SpectraFX pooled ECS attachment requires unit scale: "+want.effect;
                 return false;
             }
@@ -300,7 +300,7 @@ private:
         uint32_t revision=0;
         int64_t scaleRaw=0;
         bool killOnDetach=false, pausedForMissingPose=false;
-        std::map<std::string,Fixed> parameters;
+        std::map<std::string,Real> parameters;
     };
 
     GpuPoolWorld& pool_;

@@ -29,7 +29,7 @@ void testNoDoubleGravity() {
     auto one=noAdapter.create(box());
     auto two=withAdapter.create(box());
     CHECK(one!=kNoBody && two!=kNoBody);
-    PhysisBodyMaterial material;material.dragCoefficient=Fixed{};
+    PhysisBodyMaterial material;material.dragCoefficient=Real{};
     for(int i=0;i<10;++i) {
         noAdapter.step();
         CHECK(applyPhysisToBody(withAdapter,physisWorld,two,material));
@@ -47,7 +47,7 @@ void testZeroGAndWindAndVortex() {
     world.setResource<GravitySettings>(zero);
     Scene zeroGravity;
     auto still=zeroGravity.create(box());
-    PhysisBodyMaterial material;material.dragCoefficient=Fixed{};
+    PhysisBodyMaterial material;material.dragCoefficient=Real{};
     for(int i=0;i<30;++i) {
         CHECK(applyPhysisToBody(zeroGravity,world,still,material));
         zeroGravity.step();

@@ -9,7 +9,7 @@ namespace aiverse::editor {
 namespace {
 Json str(const std::string& s) { return Json::string(s); }
 void needProject(const Workspace& ws) { if (ws.project.dir.empty()) throw std::runtime_error("no game is open: call open_game first"); }
-double sec(Fixed f) { return double(f.raw) / 65536.0; }
+double sec(Real f) { return double(q16(f)) / 65536.0; }
 Json mapView(const MapDoc& doc) {
     Json m = Json::object();
     if (const Json& r = doc.data.extra["raid"]; !r.isNull()) m.set("raid", r);
@@ -49,8 +49,8 @@ Json raidInfo(const Workspace& ws) {
         j.set("radius", Json::number(sec(p.radius), 2));
         j.set("channel", Json::number(sec(p.channel), 2));
         j.set("scope", str(p.scope == game::RaidScope::Point ? "point" : "player"));
-        if (p.open.raw) { j.set("open", Json::number(sec(p.open), 2)); j.set("sleep", Json::number(sec(p.sleep), 2)); }
-        if (p.opensAt.raw) j.set("opensAt", Json::number(sec(p.opensAt), 2));
+        if (q16(p.open)) { j.set("open", Json::number(sec(p.open), 2)); j.set("sleep", Json::number(sec(p.sleep), 2)); }
+        if (q16(p.opensAt)) j.set("opensAt", Json::number(sec(p.opensAt), 2));
         if (p.call) j.set("call", Json::fromBool(true));
         if (p.follow) j.set("follow", Json::fromBool(true));
         Json req = Json::array(); for (auto& q : p.requires_) req.push(str(q));

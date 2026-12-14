@@ -73,8 +73,19 @@ class Host:
             if not user:
                 self.db.rollback()
                 return 401, {'detail': 'session expired or unknown'}
+        except sqlite3.Error:
+            self.db.rollback()
+            return 503, {'detail': 'service unavailable; retry the same operation ID'}
+        return self.dispatch(user[0], bool(user[1]), request, begun=True)
+
+    def dispatch(self, player, authority, request, begun=False):
+        """Run one request as a trusted principal. Callers (this host's /rpc, the online backend in
+        tools/online/server.py) establish identity and privilege themselves; never pass client JSON here."""
+        try:
+            if not begun:
+                self.db.execute('BEGIN IMMEDIATE')
             row = self.db.execute('SELECT body FROM snapshot WHERE id=1').fetchone()
-            payload = dict(player=user[0], authority=bool(user[1]), now=int(time.time()),
+            payload = dict(player=player, authority=bool(authority), now=int(time.time()),
                            state=json.loads(row[0]) if row else None, request=request)
             result = subprocess.run([self.binary, str(self.config)], input=json.dumps(payload)+'\n',
                                     text=True, capture_output=True, timeout=15, check=True)

@@ -124,3 +124,17 @@ test('a start that never finished in an earlier page skips that version until tr
   assert.equal(starts, 2);
   assert.deepEqual(JSON.parse(storage.getItem('aiverse.plugins.starting')), {});
 });
+
+test('a changed revision with the same version restarts the plugin (Dev mode reload)', async () => {
+  let revision = 'aaa:';
+  let starts = 0;
+  const { host } = fakeHost({ plugins: () => [info('dev', '1.0.0', { revision })], modules: { dev: { activate() { starts++; } } } });
+  const rt = createPluginRuntime(host);
+  await rt.sync();
+  await rt.sync();
+  assert.equal(starts, 1);
+  revision = 'bbb:';
+  await rt.sync();
+  assert.equal(starts, 2);
+  assert.equal(rt.state('dev').state, 'running');
+});

@@ -16,7 +16,7 @@ enum class FormationShape:uint8_t {Line,Wedge,Column,Ring};
 struct SquadConfig {
     std::array<int64_t,kSquadRoles> offense{450,150,200,200},defense{200,500,200,100}; // role weights by SquadRole index
     uint32_t intervalTicks=60;           // periodic reassignment; composition changes reassign immediately
-    Fixed spacing=2_fx,supportDistance=6_fx,flankDistance=10_fx,defendRadius=4_fx;
+    Real spacing=2_fx,supportDistance=6_fx,flankDistance=10_fx,defendRadius=4_fx;
     FormationShape attackShape=FormationShape::Wedge;
 };
 // roles: bitmask of roles this member may take (roleBit); members without a capable candidate fill remaining slots.
@@ -30,8 +30,8 @@ struct SquadPlan {bool reassigned=false;std::array<uint32_t,kSquadRoles> counts{
 inline bool valid(const SquadConfig& c){
     int64_t offense=0,defense=0;
     for(std::size_t i=0;i<kSquadRoles;++i){if(c.offense[i]<0||c.offense[i]>1000000||c.defense[i]<0||c.defense[i]>1000000)return false;offense+=c.offense[i];defense+=c.defense[i];}
-    return offense>0&&defense>0&&c.intervalTicks>=1&&c.intervalTicks<=36000&&c.spacing>Fixed{}&&c.spacing<=kBotSizeLimit&&c.supportDistance>=Fixed{}&&c.supportDistance<=kBotSizeLimit
-        &&c.flankDistance>=Fixed{}&&c.flankDistance<=kBotSizeLimit&&c.defendRadius>=Fixed{}&&c.defendRadius<=kBotSizeLimit&&uint8_t(c.attackShape)<=uint8_t(FormationShape::Ring);
+    return offense>0&&defense>0&&c.intervalTicks>=1&&c.intervalTicks<=36000&&c.spacing>Real{}&&c.spacing<=kBotSizeLimit&&c.supportDistance>=Real{}&&c.supportDistance<=kBotSizeLimit
+        &&c.flankDistance>=Real{}&&c.flankDistance<=kBotSizeLimit&&c.defendRadius>=Real{}&&c.defendRadius<=kBotSizeLimit&&uint8_t(c.attackShape)<=uint8_t(FormationShape::Ring);
 }
 inline bool valid(const SquadState& s){
     if(s.roles.size()>kSquadMaxMembers||s.heading.x< -1_fx||s.heading.x>1_fx||s.heading.y< -1_fx||s.heading.y>1_fx)return false;
@@ -49,14 +49,14 @@ inline std::optional<std::array<uint32_t,kSquadRoles>> roleCounts(const std::arr
     return out;
 }
 // Local slot offsets (x = right, y = forward) for count members; deterministic, index 0 leads.
-inline std::vector<Vec2> formationOffsets(FormationShape shape,uint32_t count,Fixed spacing){
+inline std::vector<Vec2> formationOffsets(FormationShape shape,uint32_t count,Real spacing){
     std::vector<Vec2> out;out.reserve(count);
     for(uint32_t i=0;i<count;++i){
         switch(shape){
         case FormationShape::Line:out.push_back({spacing*(int64_t(2*i)-int64_t(count-1))/2,{}});break;
         case FormationShape::Column:out.push_back({{},-(spacing*int64_t(i))});break;
-        case FormationShape::Wedge:{int64_t k=(i+1)/2;Fixed side=i%2?-1_fx:1_fx;out.push_back({spacing*k*side,-(spacing*k)});break;}
-        case FormationShape::Ring:{auto a=Fixed::fromRatio(i,count);out.push_back({fxSinTurns(a)*spacing,fxCosTurns(a)*spacing});break;}
+        case FormationShape::Wedge:{int64_t k=(i+1)/2;Real side=i%2?-1_fx:1_fx;out.push_back({spacing*k*side,-(spacing*k)});break;}
+        case FormationShape::Ring:{auto a=Real::fromRatio(i,count);out.push_back({fxSinTurns(a)*spacing,fxCosTurns(a)*spacing});break;}
         }
     }
     return out;
@@ -81,7 +81,7 @@ inline std::optional<SquadPlan> stepSquad(const SquadConfig& c,SquadState& state
     plan.reassigned=!s.initialized||h.value()!=s.composition||tick-s.lastAssign>=c.intervalTicks;
     if(plan.reassigned){
         auto counts=roleCounts(stance==SquadStance::Offense?c.offense:c.defense,uint32_t(alive.size()));if(!counts)return std::nullopt;
-        Vec3 centre{};for(auto* m:alive)centre+=m->position/Fixed::fromInt(int64_t(alive.size()));
+        Vec3 centre{};for(auto* m:alive)centre+=m->position/Real::fromInt(int64_t(alive.size()));
         auto heading=planarUnit({objective.x-centre.x,objective.z-centre.z});if(heading==Vec2{})heading=s.heading==Vec2{}?Vec2{{},1_fx}:s.heading;
         auto right=rightOf(heading);
         std::array<Vec3,kSquadRoles> anchor{objective,objective,
@@ -95,13 +95,13 @@ inline std::optional<SquadPlan> stepSquad(const SquadConfig& c,SquadState& state
                 // Surplus: more untaken holders of a previous role than that role still has slots.
                 std::array<int64_t,kSquadRoles> holders{};
                 for(std::size_t i=0;i<alive.size();++i)if(!taken[i])if(auto p=previous(alive[i]->id);p>=0)++holders[std::size_t(p)];
-                std::size_t pick=alive.size();std::tuple<bool,int,Fixed,int64_t> best{};
+                std::size_t pick=alive.size();std::tuple<bool,int,Real,int64_t> best{};
                 for(std::size_t i=0;i<alive.size();++i){
                     if(taken[i])continue;
                     const auto* m=alive[i];
                     auto p=previous(m->id);
                     int keep=p==int(role)?0:(p<0||holders[std::size_t(p)]>int64_t(remaining[std::size_t(p)]))?1:2;
-                    std::tuple<bool,int,Fixed,int64_t> key{!(m->roles&roleBit(role)),keep,(m->position-anchor[uint8_t(role)]).lengthSq(),m->id};
+                    std::tuple<bool,int,Real,int64_t> key{!(m->roles&roleBit(role)),keep,(m->position-anchor[uint8_t(role)]).lengthSq(),m->id};
                     if(pick==alive.size()||key<best){pick=i;best=key;}
                 }
                 taken[pick]=true;--remaining[uint8_t(role)];roles.push_back({alive[pick]->id,role});
@@ -116,7 +116,7 @@ inline std::optional<SquadPlan> stepSquad(const SquadConfig& c,SquadState& state
         Vec3{objective.x+right.x*c.flankDistance,objective.y,objective.z+right.y*c.flankDistance}};
     const std::array<FormationShape,kSquadRoles> shapes{c.attackShape,FormationShape::Ring,FormationShape::Line,FormationShape::Column};
     for(std::size_t role=0;role<kSquadRoles;++role){
-        auto spacing=role==uint8_t(SquadRole::Defender)?(c.defendRadius>Fixed{}?c.defendRadius:c.spacing):c.spacing;
+        auto spacing=role==uint8_t(SquadRole::Defender)?(c.defendRadius>Real{}?c.defendRadius:c.spacing):c.spacing;
         auto offsets=formationOffsets(shapes[role],plan.counts[role],spacing);uint32_t slot=0;
         for(const auto& r:s.roles)if(uint8_t(r.role)==role){plan.orders.push_back({r.id,r.role,slot,formationGoal(anchor[role],s.heading,offsets[slot])});++slot;}
     }

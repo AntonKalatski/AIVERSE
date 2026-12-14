@@ -14,14 +14,14 @@ namespace aiverse::lib::nereid {
 
 struct WaterCascadePoint {
     Vec3 position{};
-    Fixed halfWidth=1_fx;
+    Real halfWidth=1_fx;
 };
 struct WaterCascadeComponent {
     // Each pair forms a descending ribbon; horizontal shelves are allowed.
     std::vector<WaterCascadePoint> points;
     Vec2 widthAxis{1_fx,0_fx}; // world X/Z ribbon width direction
-    Fixed foam=Fixed::fromRatio(3,5); // 0..1
-    Fixed speed=6_fx;                  // optical flow hint, metres/second
+    Real foam=Real::fromRatio(3,5); // 0..1
+    Real speed=6_fx;                  // optical flow hint, metres/second
     bool enabled=true;
 };
 // Optional authoritative linkage from a cascade Entity to upstream and
@@ -30,22 +30,22 @@ struct WaterCascadeComponent {
 struct WaterCascadeConnectionsComponent {
     Entity inlet=kNullEntity;
     Entity outlet=kNullEntity;
-    Fixed transitionLength=2_fx;
+    Real transitionLength=2_fx;
     bool enabled=true;
 };
 // An optional, separately versioned join policy. Keeps existing v1
 // WaterCascadeConnectionsComponent archives compatible.
 struct WaterCascadeJoinPolicyComponent {
-    Fixed widthBlend=1_fx; // blend authored cascade width to linked bank
+    Real widthBlend=1_fx; // blend authored cascade width to linked bank
     bool requireFootprint=true;
 };
 // The source of truth for velocities stays in WaterBody + the linked
 // water cascade. This optional policy only changes WaterSample.flow near
 // a cascade mouth, NOT WaterBody.flow, velocity integration or water mass.
 struct WaterCascadeFlowPolicyComponent {
-    Fixed radius=8_fx;                 // mouth influence X/Z metres
-    Fixed blend=Fixed::fromRatio(3,4); // 0..1 local flow matching
-    Fixed speedLimit=30_fx;            // max resulting outflow m/s
+    Real radius=8_fx;                 // mouth influence X/Z metres
+    Real blend=Real::fromRatio(3,4); // 0..1 local flow matching
+    Real speedLimit=30_fx;            // max resulting outflow m/s
     bool enabled=true;
 };
 inline void io(Archive& a,WaterCascadeFlowPolicyComponent& p) {
@@ -61,7 +61,7 @@ inline void io(Archive& a,WaterCascadeConnectionsComponent& c) {
 inline constexpr size_t kMaxWaterCascadePoints=128;
 inline bool validWaterCascade(const WaterCascadeComponent& c) {
     if(!c.enabled || c.points.size()<2 || c.points.size()>kMaxWaterCascadePoints ||
-       (c.widthAxis.x==Fixed{} && c.widthAxis.y==Fixed{}) ||
+       (c.widthAxis.x==Real{} && c.widthAxis.y==Real{}) ||
        c.foam<0_fx || c.foam>1_fx || c.speed<0_fx || c.speed>1000_fx)
         return false;
     for(size_t i=0;i<c.points.size();++i) {

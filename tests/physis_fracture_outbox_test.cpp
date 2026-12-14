@@ -222,7 +222,7 @@ static void explicitRepairRearmsOnlyLaterFractures() {
     auto& repaired = world.get<pn::NatureStressOutputComponent>(plant);
     repaired.fractured = false;
     repaired.newlyFractured = false;
-    repaired.accumulatedDamage = Fixed{};
+    repaired.accumulatedDamage = Real{};
     require(!pn::rearmNatureFractureAfterRepair(
                 world, plant, first[0].eventKey, 21),
             "same-tick repair reused the original event identity");

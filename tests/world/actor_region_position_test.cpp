@@ -123,7 +123,7 @@ static void canonicalOwnerAndRestore() {
     world.remove<vs::VehicleOccupant>(driver);
     const auto digest=sim->checksum();
     const auto bytes=sim->serialize();
-    AIVERSE_TEST_CHECK(!bytes.empty() && uint8_t(bytes[4])==10);
+    AIVERSE_TEST_CHECK(!bytes.empty() && uint8_t(bytes[4])==(aiverse::kDeterministicSimulation?10:15));
     auto loaded=make(true);
     AIVERSE_TEST_CHECK(loaded->deserialize(bytes,&error));
     AIVERSE_TEST_CHECK(loaded->checksum()==digest);
@@ -151,7 +151,7 @@ static void noOptInDoesNotChangeLegacy() {
     auto regular=make(false);
     AIVERSE_TEST_CHECK(!regular->world().resourceConst<wd::RegionEntityLedger>());
     const auto bytes=regular->serialize();
-    AIVERSE_TEST_CHECK(!bytes.empty() && uint8_t(bytes[4])==9);
+    AIVERSE_TEST_CHECK(!bytes.empty() && uint8_t(bytes[4])==(aiverse::kDeterministicSimulation?9:15));
 }
 
 static void portableActorProjection(){
@@ -187,7 +187,7 @@ static void portableActorProjection(){
 
     namespace lm=aiverse::lib::mechanics;
     vs::RaceState race;race.started=true;race.racers={car};
-    race.grid.push_back({{4_fx,1_fx,0_fx},Fixed{}});
+    race.grid.push_back({{4_fx,1_fx,0_fx},Real{}});
     lm::RaceCourse course;course.grid=race.grid;
     lm::RaceCheckpoint first;first.gate={1,{64_fx,0_fx,0_fx},{0_fx,0_fx,1_fx},4_fx};
     first.respawn={60_fx,1_fx,0_fx};

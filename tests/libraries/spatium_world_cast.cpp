@@ -9,7 +9,7 @@
 using namespace aiverse;
 using namespace aiverse::world;
 static void check(bool ok,const char* what){if(!ok){std::cerr<<"SPATIUM world cast failure: "<<what<<"\n";std::exit(1);}}
-static Fixed fx(std::mt19937_64& rng,int range){return Fixed::fromRaw(int64_t(rng()%uint64_t(range)*Fixed::kOne/16)-int64_t(range)*Fixed::kOne/32);}
+static Real fx(std::mt19937_64& rng,int range){return fromQ16(int64_t(rng()%uint64_t(range)*kQ16One/16)-int64_t(range)*kQ16One/32);}
 static Hit scanCast(const SpatialWorld& world,Vec3 p,Vec3 d,Vec3 half){
     Hit best;const auto end=p+d;
     const Bounds swept{{fxMin(p.x,end.x)-half.x,fxMin(p.y,end.y)-half.y,fxMin(p.z,end.z)-half.z},
@@ -28,13 +28,13 @@ int main(){
         uint32_t id=1;
         for(int i=0;i<boxes;++i){
             Vec3 c{fx(rng,8000*16),fx(rng,400*16),fx(rng,8000*16)};
-            const Vec3 e{Fixed::fromInt(1+int(rng()%6)),Fixed::fromInt(1+int(rng()%6)),Fixed::fromInt(1+int(rng()%6))};
+            const Vec3 e{Real::fromInt(1+int(rng()%6)),Real::fromInt(1+int(rng()%6)),Real::fromInt(1+int(rng()%6))};
             check(world.add({id++,{c-e,c+e}}),"add box");
         }
         for(int i=0;i<300;++i){
             Vec3 a{fx(rng,8000*16),fx(rng,400*16),fx(rng,8000*16)};
-            const Vec3 b=a+Vec3{Fixed::fromInt(int(rng()%4000)-2000),Fixed::fromInt(int(rng()%40)-20),Fixed::fromInt(int(rng()%40)-20)};
-            const Vec3 c=a+Vec3{Fixed::fromInt(int(rng()%40)-20),Fixed::fromInt(int(rng()%40)-20),Fixed::fromInt(int(rng()%4000)-2000)};
+            const Vec3 b=a+Vec3{Real::fromInt(int(rng()%4000)-2000),Real::fromInt(int(rng()%40)-20),Real::fromInt(int(rng()%40)-20)};
+            const Vec3 c=a+Vec3{Real::fromInt(int(rng()%40)-20),Real::fromInt(int(rng()%40)-20),Real::fromInt(int(rng()%4000)-2000)};
             if(SpatialWorld::validTriangle({a,b,c}))world.addTriangle(id++,{a,b,c});
         }
         int hits=0;double fast=0,slow=0;
@@ -42,7 +42,7 @@ int main(){
             const Vec3 p{fx(rng,8000*16),fx(rng,400*16),fx(rng,8000*16)};
             Vec3 d{fx(rng,8000*16),fx(rng,100*16),fx(rng,8000*16)};
             if(q%5==0)d.y={};
-            const Vec3 half=q%3?Vec3{Fixed::fromRaw(int64_t(rng()%(4*Fixed::kOne))),Fixed::fromRaw(int64_t(rng()%(4*Fixed::kOne))),Fixed::fromRaw(int64_t(rng()%(4*Fixed::kOne)))}:Vec3{};
+            const Vec3 half=q%3?Vec3{fromQ16(int64_t(rng()%(4*kQ16One))),fromQ16(int64_t(rng()%(4*kQ16One))),fromQ16(int64_t(rng()%(4*kQ16One)))}:Vec3{};
             const auto t0=std::chrono::steady_clock::now();
             const auto got=world.cast(p,d,half);
             const auto t1=std::chrono::steady_clock::now();

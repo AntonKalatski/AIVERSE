@@ -13,14 +13,14 @@ int failures = 0;
 World makeWorld(int windSign) {
     Settings s;
     s.width = 24; s.height = 9; s.cellSizeMeters = 8; s.seed = 42;
-    s.baseTemperature = Fixed::fromInt(28); s.baseHumidity = Fixed{};
+    s.baseTemperature = Real::fromInt(28); s.baseHumidity = Real{};
     World w;
     initialize(w, s);
     initializeDisasters(w);
     for (Entity cell : w.resourceConst<State>()->cells) {
         ClimateZone zone;
-        zone.prevailingWind = {Fixed::fromInt(14 * windSign), Fixed{}};
-        zone.humidityOffset = -Fixed::fromInt(1);
+        zone.prevailingWind = {Real::fromInt(14 * windSign), Real{}};
+        zone.humidityOffset = -Real::fromInt(1);
         w.add<ClimateZone>(cell, zone);
     }
     // Let the cell wind converge towards the prevailing wind first.

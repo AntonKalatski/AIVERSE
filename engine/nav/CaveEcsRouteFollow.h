@@ -42,9 +42,9 @@ using CaveMovementCollision=std::function<bool(
     const terraweave::caverns::CaveAgentProfile&)>;
 inline terraweave::caverns::PointCm caveTransformCm(
     const Transform& transform)noexcept {
-    const auto convert=[](Fixed f)->int64_t {
+    const auto convert=[](Real f)->int64_t {
         // Divide first so even an out-of-domain Fixed value cannot overflow.
-        return (f.raw/Fixed::kOne)*100+(f.raw%Fixed::kOne)*100/Fixed::kOne;
+        return (q16(f)/kQ16One)*100+(q16(f)%kQ16One)*100/kQ16One;
     };
     return {convert(transform.pos.x),convert(transform.pos.y),
             convert(transform.pos.z)};
@@ -53,9 +53,9 @@ inline void setCaveTransformCm(Transform& transform,
                                terraweave::caverns::PointCm p){
     transform.prevPos=transform.pos;
     transform.pos={
-        Fixed::fromRatio(p.x,100),
-        Fixed::fromRatio(p.y,100),
-        Fixed::fromRatio(p.z,100)};
+        Real::fromRatio(p.x,100),
+        Real::fromRatio(p.y,100),
+        Real::fromRatio(p.z,100)};
 }
 inline bool validCaveRoutePoint(terraweave::caverns::PointCm p) noexcept {
     constexpr auto limit=terraweave::caverns::kLimitCm;

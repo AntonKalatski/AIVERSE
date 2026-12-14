@@ -265,9 +265,9 @@ TEST(hero_input_is_one_command_scheme) {
     in.moveAngle = 16384; in.moveMag = 1000; in.aim = true; in.aimAngle = 32768; in.fire = true;
     CHECK(direct_control::unpack(direct_control::pack(in)) == in);
     const Vec2 v = direct_control::moveVector(in);   // a quarter turn = +x
-    CHECK(v.x > Fixed::fromRatio(99, 100) && fxAbs(v.y) < Fixed::fromRatio(1, 100));
+    CHECK(v.x > Real::fromRatio(99, 100) && fxAbs(v.y) < Real::fromRatio(1, 100));
     const Vec2 a = direct_control::aimVector(in);    // half a turn = -z
-    CHECK(a.y < Fixed::fromRatio(-99, 100));
+    CHECK(a.y < Real::fromRatio(-99, 100));
     net::HeroInputQuantizer q;               // client sticks (world x, z) -> the sim's quantization (45 sectors, step 1)
     auto s1 = q.update(1, 0, 0, 0, false);
     CHECK(s1 && s1->moveMag == 1000 && s1->moveAngle == direct_control::quantizeAngle(16384, 45) && !s1->aim);

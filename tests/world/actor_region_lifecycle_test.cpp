@@ -126,7 +126,7 @@ void testAutomaticTickAndLegacy() {
     auto legacy=make(false);
     AIVERSE_TEST_CHECK(!legacy->world().resourceConst<wd::RegionEntityLedger>());
     auto bytes=legacy->serialize();
-    AIVERSE_TEST_CHECK(bytes.size()>8 && uint8_t(bytes[4])==9);
+    AIVERSE_TEST_CHECK(bytes.size()>8 && uint8_t(bytes[4])==(aiverse::kDeterministicSimulation?9:15));
 }
 void testVehicleGroupAndCrossings() {
     auto a=make(true),b=make(true);
@@ -147,9 +147,9 @@ void testVehicleGroupAndCrossings() {
     // a duplicate Transform or losing the first passenger.
     auto move=[&](Simulation& sim,Actors group,int x) {
         auto& world=sim.world();
-        world.get<actor::Vehicle>(group.car).pos={Fixed::fromInt(x),2_fx,4_fx};
-        world.get<actor::CharacterBody>(group.driver).pos={Fixed::fromInt(x),2_fx,4_fx};
-        world.get<actor::CharacterBody>(group.passenger).pos={Fixed::fromInt(x+1),2_fx,4_fx};
+        world.get<actor::Vehicle>(group.car).pos={Real::fromInt(x),2_fx,4_fx};
+        world.get<actor::CharacterBody>(group.driver).pos={Real::fromInt(x),2_fx,4_fx};
+        world.get<actor::CharacterBody>(group.passenger).pos={Real::fromInt(x+1),2_fx,4_fx};
         actor::host(sim).synchronizeRegionOwnership(sim);
     };
     a->world().get<actor::CharacterBody>(left.passenger).pos={35_fx,2_fx,4_fx};

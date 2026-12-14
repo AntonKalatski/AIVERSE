@@ -56,13 +56,13 @@ inline std::vector<NereidFloodVisualCell> collectNereidFloodVisualCells(
         // footprint is already present at the same or higher height.
         // Generate an overlay only for EXTRA flooding or an upstream rise.
         const Vec3 sample{
-            Fixed::fromRatio(x+flood.gridCm/2,100),
-            Fixed::fromRatio(cell.groundCm,100),
-            Fixed::fromRatio(z+flood.gridCm/2,100)};
+            Real::fromRatio(x+flood.gridCm/2,100),
+            Real::fromRatio(cell.groundCm,100),
+            Real::fromRatio(z+flood.gridCm/2,100)};
         const auto* geometry=ecs.tryGetConst<
             lib::nereid::WaterGeometryComponent>(cell.waterBody);
         if(lib::nereid::coversWaterBody(*body,geometry,sample) &&
-           surface<=int64_t(body->surfaceY.raw)*100/Fixed::kOne+1)
+           surface<=int64_t(q16(body->surfaceY))*100/kQ16One+1)
             continue;
         if(out.size()>=maxCells)break; // deterministic sorted X/Z truncation
         const uint32_t speed=uint32_t(std::min<int64_t>(

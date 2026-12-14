@@ -19,11 +19,11 @@ public:
         const std::string resource = config.getStr("resource", "gold");
         const int id = game.rules().findResource(resource);
         if (id < 0) throw std::runtime_error("native module 'city_builder_rules': unknown resource '" + resource + "'");
-        const Fixed seconds = config.getFx("everySeconds", Fixed::fromInt(1));
-        if (seconds.raw <= 0) throw std::runtime_error("native module 'city_builder_rules': everySeconds must be > 0");
+        const Real seconds = config.getFx("everySeconds", Real::fromInt(1));
+        if (seconds <= Real{}) throw std::runtime_error("native module 'city_builder_rules': everySeconds must be > 0");
         state.values["player"] = config.getInt("player", 1);
         state.values["resource"] = id;
-        state.values["amount"] = config.getFx("amount", Fixed::fromInt(250)).raw;
+        state.values["amount"] = q16(config.getFx("amount", Real::fromInt(250)));
         state.values["period"] = std::max<int64_t>(1, (seconds * int64_t(sim.tickRate())).toInt());
     }
     void tick(GameCore& game, Simulation& sim, NativeState& state) const override {
@@ -32,7 +32,7 @@ public:
         if (tick == 0 || tick % uint32_t(v.at("period")) != 0) return;
         const auto player = uint8_t(v.at("player"));
         const auto& players = game.state(sim).players;
-        if (player < players.size() && players[player].stock[size_t(v.at("resource"))] >= Fixed::fromRaw(v.at("amount")))
+        if (player < players.size() && players[player].stock[size_t(v.at("resource"))] >= fromQ16(v.at("amount")))
             game.declareVictory(sim, player);
     }
 };

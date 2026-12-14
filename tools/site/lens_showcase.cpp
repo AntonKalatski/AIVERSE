@@ -65,7 +65,7 @@ std::vector<float> floats(const std::string& s) {
     while (std::getline(ss, p, ',')) out.push_back(float(std::atof(p.c_str())));
     return out;
 }
-Fixed fx(double v) { return Fixed::fromRaw(int64_t(std::llround(v * 65536.0))); }
+Real fx(double v) { return fromQ16(int64_t(std::llround(v * 65536.0))); }
 Vec3 vec(float3 v) { return {fx(v.x), fx(v.y), fx(v.z)}; }
 
 struct Target {

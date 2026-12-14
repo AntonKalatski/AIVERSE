@@ -24,8 +24,8 @@ inline std::array<double,3> authoredScale3(const DocEntity& e){
     const double u=s.isNumber()?s.toDouble():1.0;return {u,u,u};
 }
 namespace authoring_detail {
-inline Rotation axisQuat(int axis,Fixed degrees){
-    const Fixed half=degrees/720_fx;Rotation q;q.w=fxCosTurns(half);
+inline Rotation axisQuat(int axis,Real degrees){
+    const Real half=degrees/720_fx;Rotation q;q.w=fxCosTurns(half);
     (axis==0?q.x:axis==1?q.y:q.z)=fxSinTurns(half);return q;
 }
 inline Rotation mul(const Rotation& a,const Rotation& b){
@@ -40,11 +40,11 @@ inline Rotation mul(const Rotation& a,const Rotation& b){
 inline LocalTransform authoredLocalTransform(const DocEntity& e){
     const auto& t=e.extra["components"]["Transform"];
     if(!std::isfinite(e.x)||!std::isfinite(e.z)||std::abs(e.x)>1000000||std::abs(e.z)>1000000)throw JsonError("entity position extent");
-    LocalTransform out;out.position={Fixed::fromRaw(int64_t(std::llround(double(e.x)*Fixed::kOne))),{},Fixed::fromRaw(int64_t(std::llround(double(e.z)*Fixed::kOne)))};
+    LocalTransform out;out.position={fromQ16(int64_t(std::llround(double(e.x)*kQ16One))),{},fromQ16(int64_t(std::llround(double(e.z)*kQ16One)))};
     for(auto key:{"y","yaw"})if(t.has(key)&&!t[key].isNumber())throw JsonError("entity Transform requires numeric fields");
     out.position.y=t.getFx("y");
     if(fxAbs(out.position.y)>1000000_fx)throw JsonError("entity Transform out of range");
-    Fixed rot[3]{};
+    Real rot[3]{};
     if(t.has("rotation")){
         const auto& r=t["rotation"];
         if(!r.isArray()||r.size()!=3)throw JsonError("entity Transform rotation must be [x,y,z] degrees");
@@ -54,14 +54,14 @@ inline LocalTransform authoredLocalTransform(const DocEntity& e){
     using namespace authoring_detail;
     // Unity-style order: Z, then X, then Y.
     out.rotation=mul(axisQuat(1,rot[1]),mul(axisQuat(0,rot[0]),axisQuat(2,rot[2])));
-    Fixed scale[3]{1_fx,1_fx,1_fx};
+    Real scale[3]{1_fx,1_fx,1_fx};
     if(t.has("scale")){
         const auto& s=t["scale"];
         if(s.isNumber())scale[0]=scale[1]=scale[2]=s.fx();
         else if(s.isArray()&&s.size()==3){for(size_t i=0;i<3;++i){if(!s[i].isNumber())throw JsonError("entity Transform scale must be numeric");scale[i]=s[i].fx();}}
         else throw JsonError("entity Transform scale must be a number or [x,y,z]");
     }
-    for(const auto& value:scale)if(value<Fixed::fromRatio(1,1000)||value>10000_fx)throw JsonError("entity Transform out of range");
+    for(const auto& value:scale)if(value<Real::fromRatio(1,1000)||value>10000_fx)throw JsonError("entity Transform out of range");
     out.scale={scale[0],scale[1],scale[2]};
     return out;
 }

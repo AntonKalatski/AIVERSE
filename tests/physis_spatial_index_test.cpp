@@ -22,37 +22,37 @@ void parityAndSnapshots() {
     // Mix overlapping wind and shelters; preserve source ECS iteration order.
     for (int i=0;i<130;++i) {
         WindZone wind;
-        wind.center = {Fixed::fromInt((i%17-8)*120),
-                       Fixed::fromInt(i%7*4),
-                       Fixed::fromInt((i%11-5)*130)};
-        wind.radiusMeters = Fixed::fromInt(i%5==0 ? 340 : 80);
-        wind.velocity = {Fixed::fromInt(i%9-4),
-                         Fixed::fromInt(i%4),
-                         Fixed::fromInt(i%7-3)};
-        wind.gustAmplitude = Fixed::fromRatio(i%13, 4);
+        wind.center = {Real::fromInt((i%17-8)*120),
+                       Real::fromInt(i%7*4),
+                       Real::fromInt((i%11-5)*130)};
+        wind.radiusMeters = Real::fromInt(i%5==0 ? 340 : 80);
+        wind.velocity = {Real::fromInt(i%9-4),
+                         Real::fromInt(i%4),
+                         Real::fromInt(i%7-3)};
+        wind.gustAmplitude = Real::fromRatio(i%13, 4);
         wind.seed = std::uint64_t(i+11);
         wind.startTick = 0;
         world.add<WindZone>(world.create(), wind);
     }
     for (int i=0;i<35;++i) {
         WindShelter shelter;
-        shelter.center = {Fixed::fromInt((i-15)*70), 0_fx,
-                          Fixed::fromInt((i%9-4)*90)};
+        shelter.center = {Real::fromInt((i-15)*70), 0_fx,
+                          Real::fromInt((i%9-4)*90)};
         shelter.radiusMeters = 90_fx;
-        shelter.attenuation = Fixed::fromRatio(i%8, 10);
+        shelter.attenuation = Real::fromRatio(i%8, 10);
         world.add<WindShelter>(world.create(), shelter);
     }
     GravityField global;
     global.acceleration = {0_fx, 2_fx, 0_fx};
-    global.radiusMeters = Fixed{};
+    global.radiusMeters = Real{};
     world.add<GravityField>(world.create(), global);
     for (int i=0;i<20;++i) {
         GravityField gravity;
         gravity.mode = i%2 ? GravityMode::Attract : GravityMode::Repel;
-        gravity.center = {Fixed::fromInt((i-12)*90), 60_fx,
-                          Fixed::fromInt((i%6-2)*80)};
+        gravity.center = {Real::fromInt((i-12)*90), 60_fx,
+                          Real::fromInt((i%6-2)*80)};
         gravity.radiusMeters = 250_fx;
-        gravity.radialMagnitude = Fixed::fromInt(i%9+1);
+        gravity.radialMagnitude = Real::fromInt(i%9+1);
         gravity.priority = i%4;
         gravity.overrideBaseline = (i%7==0);
         world.add<GravityField>(world.create(), gravity);
@@ -60,12 +60,12 @@ void parityAndSnapshots() {
     for(int i=0;i<14;++i) {
         StormEvent storm;
         storm.kind = i%2 ? StormKind::Hurricane : StormKind::Tornado;
-        storm.center = {Fixed::fromInt((i-6)*110), 0_fx,
-                        Fixed::fromInt((i%5-2)*130)};
+        storm.center = {Real::fromInt((i-6)*110), 0_fx,
+                        Real::fromInt((i%5-2)*130)};
         storm.eyeRadiusMeters = 30_fx;
-        storm.outerRadiusMeters = Fixed::fromInt(i%3 ? 180 : 1100);
+        storm.outerRadiusMeters = Real::fromInt(i%3 ? 180 : 1100);
         storm.heightMeters = 300_fx;
-        storm.tangentialWind = Fixed::fromInt(5+i);
+        storm.tangentialWind = Real::fromInt(5+i);
         storm.driftPerTick = {1_fx, 0_fx, 0_fx};
         world.add<StormEvent>(world.create(),storm);
     }
@@ -92,8 +92,8 @@ void parityAndSnapshots() {
     // Compare the exact Fixed outputs of the existing unindexed policies.
     for(int z=-1200;z<=1200;z+=160)
         for(int x=-1400;x<=1400;x+=140) {
-            const Vec3 position{Fixed::fromInt(x),Fixed::fromInt(x%7*20),
-                                Fixed::fromInt(z)};
+            const Vec3 position{Real::fromInt(x),Real::fromInt(x%7*20),
+                                Real::fromInt(z)};
             CHECK(index.windAt(position)==aiverse::physis::windAt(world,position));
             CHECK(index.gravityAt(position)==aiverse::physis::gravityAt(world,position));
             const auto unindexed = aiverse::physis::stormsAt(
@@ -143,20 +143,20 @@ void totalReferenceBudgetAndParity() {
     // but together they previously allocated unbounded bucket references.
     for (int i = 0; i < 200; ++i) {
         WindZone w;
-        w.center = {Fixed::fromInt((i % 20 - 10) * 35), 0_fx,
-                    Fixed::fromInt((i / 20 - 5) * 35)};
+        w.center = {Real::fromInt((i % 20 - 10) * 35), 0_fx,
+                    Real::fromInt((i / 20 - 5) * 35)};
         w.radiusMeters = 45_fx;
-        w.velocity = {Fixed::fromInt(i % 4 - 2), 0_fx, 1_fx};
+        w.velocity = {Real::fromInt(i % 4 - 2), 0_fx, 1_fx};
         world.add<WindZone>(world.create(), w);
         WindShelter shelter;
         shelter.center = w.center;
         shelter.radiusMeters = w.radiusMeters;
-        shelter.attenuation = Fixed::fromRatio(1, 10);
+        shelter.attenuation = Real::fromRatio(1, 10);
         world.add<WindShelter>(world.create(), shelter);
         GravityField gravity;
         gravity.center = w.center;
         gravity.radiusMeters = w.radiusMeters;
-        gravity.acceleration = {0_fx, Fixed::fromRatio(i % 5, 10), 0_fx};
+        gravity.acceleration = {0_fx, Real::fromRatio(i % 5, 10), 0_fx};
         world.add<GravityField>(world.create(), gravity);
         StormEvent storm;
         storm.center = w.center;
@@ -183,7 +183,7 @@ void totalReferenceBudgetAndParity() {
 
     for (int z = -300; z <= 300; z += 75)
         for (int x = -300; x <= 300; x += 75) {
-            const Vec3 pos{Fixed::fromInt(x), 0_fx, Fixed::fromInt(z)};
+            const Vec3 pos{Real::fromInt(x), 0_fx, Real::fromInt(z)};
             CHECK(index.windAt(pos) == aiverse::physis::windAt(world, pos));
             CHECK(index.gravityAt(pos) == aiverse::physis::gravityAt(world, pos));
             const auto slowStorm = aiverse::physis::stormsAt(world, pos, 0);

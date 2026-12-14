@@ -1,4 +1,12 @@
 {
+  "group_featured": "核心系统",
+  "group_world": "世界与物理",
+  "group_simulation": "游戏逻辑与 AI",
+  "group_graphics": "渲染与动画",
+  "group_interaction": "输入、界面与音效",
+  "group_network": "网络与服务",
+  "group_studio": "创作与调试",
+  "group_delivery": "构建与分发",
   "brandTitle": "品牌指南",
   "brandLead": "下载 AIVERSE 字标、标志和图标，了解留白、配色和字体的使用规范。指南包含插件标志示例，ZIP 文件内有六个可编辑的 SVG 模板。",
   "brandDownload": "下载指南",

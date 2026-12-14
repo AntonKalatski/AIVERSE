@@ -78,3 +78,13 @@ register the default before `NSApplication`, and without focus log open failures
 Mac session on main 9f22461b (CMake 3.27 configures): Studio `--no-focus` 3/3 runs, frontmost app polled every 0.25 s,
 focus never changed, the 260x204 alert is gone, the main window opens every time; AiverseGame with AIVERSE_NO_FOCUS=1
 passed earlier (UIElement, window on screen). Remaining: Windows Studio compile (not built by CI).
+
+## Stage 5 — agent shells default to no focus (2026-12-14)
+
+User: the focus fix "does not work" — Studio and Safari windows of agents took the foreground on the Mac. Cause: the mode
+depended on each agent setting AIVERSE_NO_FOCUS / --no-focus, and macOS `open` starts apps with a fresh environment.
+`WindowPresence.h` now treats runs with CLAUDECODE / CODEX_SANDBOX / CI / GITHUB_ACTIONS / AIVERSE_AGENT as NoFocus
+unless AIVERSE_NO_FOCUS is set explicitly ("0" = foreground). Rules (build-testing contract, visual QA skill, game format)
+say: start the bundle's executable or `open -g --env AIVERSE_NO_FOCUS=1`, Safari only with `open -g -a Safari`, web
+checks in headless Playwright. Unit test extended (header-only check passes with g++ -std=c++20 -Wall -Wextra).
+Open: why an agent-started Studio showed no window (needs the Mac command line used).

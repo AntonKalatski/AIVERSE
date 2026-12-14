@@ -151,6 +151,56 @@ int main() {
         CHECK(near(k.colour[2], 1.0) && k.colour[0] < 0.8f);
     }
 
+    // ---- Camera picture: view -> image transforms, plane packing, the background shader's CPU reference ----
+    {
+        // ARCore-style corners: portrait view on a landscape sensor image, rotated 90° (view top-left -> image
+        // top-right ...), 75% of the image width shown (crop to fill).
+        const float corners[6] = {0.875f, 0.0f, 0.875f, 1.0f, 0.125f, 0.0f};
+        const auto t = ax::arUvTransformFromCorners(corners);
+        auto p = t.apply(0, 0); CHECK(near(p.u, 0.875) && near(p.v, 0));
+        p = t.apply(1, 0); CHECK(near(p.u, 0.875) && near(p.v, 1));
+        p = t.apply(0, 1); CHECK(near(p.u, 0.125) && near(p.v, 0));
+        p = t.apply(1, 1); CHECK(near(p.u, 0.125) && near(p.v, 1));
+        const auto inv = ax::arUvTransformInverse(t);
+        for (float u : {0.0f, 0.3f, 1.0f})
+            for (float v : {0.0f, 0.6f, 1.0f}) {
+                const auto q = t.apply(u, v);
+                const auto back = inv.apply(q.u, q.v);
+                CHECK(near(back.u, u) && near(back.v, v));
+            }
+        const ax::ArUvTransform singular{0, 0, 0, 0, 0.5f, 0.5f};
+        const auto id = ax::arUvTransformInverse(singular);
+        CHECK(id.a == 1 && id.d == 1 && id.tx == 0);
+
+        // 4×4 image: separate Cb/Cr planes with pixel stride 2 and row padding (ARCore), then interleaved (ARKit).
+        std::vector<std::uint8_t> y(6 * 4), cbcr(8 * 2);
+        for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) y[r * 6 + c] = std::uint8_t(r * 4 + c);
+        for (int r = 0; r < 2; ++r) for (int c = 0; c < 2; ++c) { cbcr[r * 8 + c * 2] = std::uint8_t(100 + r * 2 + c); cbcr[r * 8 + c * 2 + 1] = std::uint8_t(200 + r * 2 + c); }
+        ax::ArCameraImage a;
+        CHECK(ax::arPackYuv420(a, 4, 4, y.data(), 6, cbcr.data(), cbcr.data() + 1, 8, 2));
+        CHECK(a.valid() && a.luma[5] == 5 && a.luma[15] == 15);
+        CHECK(a.chroma[0] == 100 && a.chroma[1] == 200 && a.chroma[6] == 103 && a.chroma[7] == 203);
+        std::vector<std::uint8_t> cb = {100, 101, 102, 103}, cr = {200, 201, 202, 203};
+        ax::ArCameraImage b;
+        CHECK(ax::arPackYuv420(b, 4, 4, y.data(), 6, cb.data(), cr.data(), 2, 1));
+        CHECK(b.chroma == a.chroma && b.luma == a.luma);
+        CHECK(!ax::arPackYuv420(b, 4, 4, y.data(), 3, cb.data(), cr.data(), 2, 1));   // row stride below width
+
+        // Colours: neutral grey, then pure red in full-range BT.601 (Y 76, Cb 85, Cr 255).
+        ax::ArCameraImage img;
+        img.width = img.height = 2;
+        img.luma = {255, 255, 255, 255}; img.chroma = {128, 128};
+        float rgb[3];
+        ax::arCameraRgb(img, 0.5f, 0.5f, rgb);
+        CHECK(near(rgb[0], 1.0, 0.01) && near(rgb[1], 1.0, 0.01) && near(rgb[2], 1.0, 0.01));
+        img.luma = {76, 76, 76, 76}; img.chroma = {85, 255};
+        ax::arCameraRgb(img, 0.5f, 0.5f, rgb);
+        CHECK(rgb[0] > 0.97f && rgb[1] < 0.03f && rgb[2] < 0.03f);
+        img.viewToImage = {1, 0, 0, 1, 2, 0};   // shifted out of the image: black
+        ax::arCameraRgb(img, 0.5f, 0.5f, rgb);
+        CHECK(rgb[0] == 0 && rgb[1] == 0 && rgb[2] == 0);
+    }
+
     // ---- No native backend in a desktop build: nullptr with a reason, so a game offering AR still starts ----
     {
         std::string why;

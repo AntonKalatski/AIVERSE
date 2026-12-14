@@ -1,0 +1,5 @@
+layers: OK
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)
+Validated 320 skills, 25 intents and isolated library mappings
+online client unit checks: ok

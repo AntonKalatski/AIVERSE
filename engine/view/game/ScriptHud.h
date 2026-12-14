@@ -21,14 +21,14 @@ inline std::vector<ScriptHudPanel> scriptHud(const Json& manifest, const GameSta
         const auto at = key.find("{player}");
         if (at != std::string::npos) key.replace(at, 8, std::to_string(player));
         auto it = gs.trig.vars.find(key);
-        return it == gs.trig.vars.end() ? Fixed{} : it->second;
+        return it == gs.trig.vars.end() ? Real{} : it->second;
     };
     std::vector<ScriptHudPanel> out;
     for (const auto& panel : manifest["scriptHud"].items()) {
-        if (panel.has("visibleVar") && value(panel.getStr("visibleVar")) <= Fixed{}) continue;
+        if (panel.has("visibleVar") && value(panel.getStr("visibleVar")) <= Real{}) continue;
         ScriptHudPanel p; p.title = loc.tr(panel.getStr("title")); p.layout=panel.getStr("layout");
         for (const auto& item : panel["items"].items()) {
-            if (item.has("visibleVar") && value(item.getStr("visibleVar")) <= Fixed{}) continue;
+            if (item.has("visibleVar") && value(item.getStr("visibleVar")) <= Real{}) continue;
             const Json* text = &item;
             if (item.has("optionVar")) {
                 const auto index = value(item.getStr("optionVar")).toInt();
@@ -55,12 +55,12 @@ inline std::vector<ScriptHudPanel> scriptHud(const Json& manifest, const GameSta
             }
             if(item.has("progressVar")) {
                 const auto amount=value(item.getStr("progressVar"));
-                const auto maximum=item.has("progressMaxVar")?value(item.getStr("progressMaxVar")):Fixed::fromInt(1);
-                row.progress=maximum>Fixed{}?float(std::clamp(amount.toDouble()/maximum.toDouble(),0.0,1.0)):0.f;
+                const auto maximum=item.has("progressMaxVar")?value(item.getStr("progressMaxVar")):Real::fromInt(1);
+                row.progress=maximum>Real{}?float(std::clamp(amount.toDouble()/maximum.toDouble(),0.0,1.0)):0.f;
             }
             row.ability = rules.findPlayerAbility(item.getStr("ability"));
             if (row.ability >= 0) row.pointTarget = rules.playerAbilities[size_t(row.ability)].target == TargetKind::Point;
-            row.enabled = !item.has("enabledVar") || value(item.getStr("enabledVar")) > Fixed{};
+            row.enabled = !item.has("enabledVar") || value(item.getStr("enabledVar")) > Real{};
             p.items.push_back(std::move(row));
         }
         if (!p.items.empty()) out.push_back(std::move(p));

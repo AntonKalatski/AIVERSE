@@ -1153,9 +1153,18 @@ Json StudioGameSurface::profile(const std::string& action,uint32_t steps) {
         const double ms=double(sim->systemTime(i))/1000000.0;systemsMs+=ms;
         if(i>=256)continue;
         Json row=Json::object();row.set("index",Json::number(int64_t(i)));
-        row.set("name",Json::string(sim->systemName(i)));row.set("totalMs",Json::number(ms,6));rows.push(std::move(row));
+        row.set("name",Json::string(sim->systemName(i)));row.set("totalMs",Json::number(ms,6));
+        // ECS-only rule: declared access (SystemAccess) or debt. Counts only; type names stay in tools.
+        const auto& access=sim->systemAccess(i);
+        row.set("declared",Json::fromBool(sim->systemDeclared(i)));
+        row.set("stage",Json::string(access.stageName));
+        row.set("reads",Json::number(int64_t(access.reads.size()+access.resourceReads.size())));
+        row.set("writes",Json::number(int64_t(access.writes.size()+access.resourceWrites.size())));
+        row.set("structural",Json::fromBool(access.structural));
+        rows.push(std::move(row));
     }
     out.set("historyMs",std::move(history));out.set("rows",std::move(rows));
+    out.set("declaredSystems",Json::number(int64_t(sim->declaredSystemCount())));
     out.set("systemCount",Json::number(int64_t(count)));
     out.set("totalMs",Json::number(totalMs,6));out.set("systemsMs",Json::number(systemsMs,6));
     return out;

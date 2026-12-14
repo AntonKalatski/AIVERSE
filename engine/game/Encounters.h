@@ -40,20 +40,20 @@ namespace lg = aiverse::lib::mechanics;
 // multiplier below 1, positive tick damage.
 enum class EncStatusKind : uint8_t { Other = 0, Slow, Root, Stun, Burn };
 
-struct EncStatusHit { int16_t status = -1; Fixed duration{}; };
+struct EncStatusHit { int16_t status = -1; Real duration{}; };
 // One attack. Library TelegraphDef id = index + 1.
 struct EncAttack {
     std::string id;
     std::vector<EncStatusHit> statuses;   // rules statuses applied to every unit struck
     uint16_t damageType = 0xFFFF;         // kDamagePure unless "damageType"
     std::string ability;                  // a unit ability with this id starts the attack ("" none)
-    Fixed reach{};                        // how close a mob must be to start it (maxRange, else the area's extent)
+    Real reach{};                        // how close a mob must be to start it (maxRange, else the area's extent)
     bool decal = true;                    // "decal": false: the view draws no ground telegraph (the game shows its own)
 };
 // A boss unit type. Library BossDef id = type + 1 (add-wave units likewise: type + 1).
 struct EncBossDef {
     uint16_t type = 0;
-    Fixed engage = Fixed::fromInt(12), lose = Fixed::fromInt(24), approach = Fixed::fromInt(2);
+    Real engage = Real::fromInt(12), lose = Real::fromInt(24), approach = Real::fromInt(2);
     std::vector<int16_t> immune;          // rules statuses this boss ignores from encounter attacks (sorted)
     bool weaponDamage = true;             // phase / enrage "damage" also scales the boss's weapon hits (Stat::Damage)
 };
@@ -62,9 +62,9 @@ struct EncMobDef {
     lg::MobBehaviourConfig cfg;
     int16_t attack = -1;                  // telegraphed attack used in melee reach (-1: weapons only)
     uint32_t think = 4;                   // ticks between decisions (staggered by entity)
-    Fixed flowDistance = Fixed::fromInt(10);   // farther than this: attack-move along a flow field (rules movement.flowField)
+    Real flowDistance = Real::fromInt(10);   // farther than this: attack-move along a flow field (rules movement.flowField)
     uint64_t preferTags = 0;              // "preferTags": hunt the nearest hostile unit with one of these type tags first
-    Fixed preferRange{};                  //   ... within this distance (0: anywhere); a hostile within bite reach still comes first
+    Real preferRange{};                  //   ... within this distance (0: anywhere); a hostile within bite reach still comes first
 };
 struct EncounterRules {
     bool enabled = false;
@@ -75,7 +75,7 @@ struct EncounterRules {
     lg::BossSet bossSet;
     std::vector<EncMobDef> mobs;
     lg::ScheduleDef schedule;
-    Fixed spawnMin = Fixed::fromInt(8), spawnMax = Fixed::fromInt(12);   // scheduled boss: ring around the participant
+    Real spawnMin = Real::fromInt(8), spawnMax = Real::fromInt(12);   // scheduled boss: ring around the participant
     std::vector<int16_t> bossOfType, mobOfType;   // per unit type: index into bosses / mobs or -1
     bool speedMods = false;                        // a phase / enrage changes speed (stat hook)
     bool damageMods = false;                       // a phase / enrage changes weapon damage (stat hook)
@@ -138,10 +138,10 @@ public:
     int64_t teamKey(Simulation& sim, uint8_t owner) const;   // telegraph sides: 0 neutral, 256 creeps, else the team
     // stat hook: phase / enrage speed multiplier of a boss (1 for everything else)
     bool hasSpeed() const { return R_.speedMods; }
-    Fixed speedMul(Simulation& sim, Entity e) const;
+    Real speedMul(Simulation& sim, Entity e) const;
     // stat hook: phase / enrage damage multiplier on a boss's weapon hits (1 when the boss sets "weaponDamage": false)
     bool hasDamage() const { return R_.damageMods; }
-    Fixed damageMul(Simulation& sim, Entity e) const;
+    Real damageMul(Simulation& sim, Entity e) const;
     // GameHost::castAbility: a unit ability whose id an attack names starts that attack toward `point`
     void onAbility(Simulation& sim, Entity caster, int index, Entity target, Vec3 point);
     // starts attack `attack` of `caster` toward `aim` (Lua encounters.cast, abilities, bosses, mobs); false when invalid
@@ -164,7 +164,7 @@ private:
     void tickCasts(Simulation& sim, EncounterStore& st);
     void spawnAdds(Simulation& sim, EncounterStore& st, EncBossState& b, const lg::BossEvent& ev);
     Entity anchorOf(Simulation& sim, uint8_t player) const;   // participant's hero / first unit
-    Entity nearestHostile(Simulation& sim, Entity self, Fixed range) const;
+    Entity nearestHostile(Simulation& sim, Entity self, Real range) const;
     bool castBusy(const EncounterStore& st, uint64_t caster, uint32_t tick, bool* locked, uint64_t* target) const;
     void order(Simulation& sim, Entity e, EncMobState& ms, uint8_t kind, Vec3 goal, Entity target, bool flow);
     EncounterRules R_;

@@ -14,13 +14,13 @@
 #include "engine/mechanics/PolicyCommon.h"
 namespace aiverse::lib::mechanics {
 // center, normal (front, unit), up (unit, perpendicular to normal), half extents along right and up.
-struct Portal {int64_t id=0,link=0;Vec3 center{},normal{0_fx,{},1_fx},up{{},1_fx,{}};Fixed halfWidth=1_fx,halfHeight=Fixed::fromRatio(3,2);bool open=true;Fixed speedScale=1_fx;};
+struct Portal {int64_t id=0,link=0;Vec3 center{},normal{0_fx,{},1_fx},up{{},1_fx,{}};Real halfWidth=1_fx,halfHeight=Real::fromRatio(3,2);bool open=true;Real speedScale=1_fx;};
 using PortalSet=std::map<int64_t,Portal>;
 inline Vec3 portalRight(const Portal& p){return fxCross(p.up,p.normal);}
 inline bool valid(const Portal& p){
-    if(p.id<=0||p.link<=0||p.link==p.id||!policyBounded(p.center)||p.halfWidth<=Fixed{}||p.halfHeight<=Fixed{}||p.speedScale<=Fixed{}||p.speedScale>10_fx)return false;
-    auto unit=[](Vec3 v){auto l=v.lengthSq();return l>Fixed::fromRatio(99,100)&&l<Fixed::fromRatio(101,100);};
-    return unit(p.normal)&&unit(p.up)&&fxAbs(p.normal.dot(p.up))<Fixed::fromRatio(1,100);
+    if(p.id<=0||p.link<=0||p.link==p.id||!policyBounded(p.center)||p.halfWidth<=Real{}||p.halfHeight<=Real{}||p.speedScale<=Real{}||p.speedScale>10_fx)return false;
+    auto unit=[](Vec3 v){auto l=v.lengthSq();return l>Real::fromRatio(99,100)&&l<Real::fromRatio(101,100);};
+    return unit(p.normal)&&unit(p.up)&&fxAbs(p.normal.dot(p.up))<Real::fromRatio(1,100);
 }
 inline bool valid(const PortalSet& s){for(auto& [id,p]:s){if(id!=p.id||!valid(p))return false;auto it=s.find(p.link);if(it==s.end()||it->second.link!=id)return false;}return true;}
 // Local coordinates in the portal frame (right, up, normal).
@@ -43,13 +43,13 @@ inline std::optional<std::vector<PortalCrossing>> crossPortals(const PortalSet& 
     for(std::size_t i=0;i<bodies.size();++i){const auto& b=bodies[i];auto it=s.until.find(b.id);if(it!=s.until.end()&&tick<it->second)continue;
         for(auto& [pid,p]:portals){if(!p.open||!portals.at(p.link).open)continue;
             auto a=toPortalLocal(p,previous[i].position-p.center),z=toPortalLocal(p,b.position-p.center);
-            if(!(a.z>Fixed{}&&z.z<=Fixed{}))continue;                               // must come from the front
+            if(!(a.z>Real{}&&z.z<=Real{}))continue;                               // must come from the front
             auto t=a.z/(a.z-z.z);auto hit=a+(z-a)*t;
             if(fxAbs(hit.x)>p.halfWidth||fxAbs(hit.y)>p.halfHeight)continue;
             const auto& q=portals.at(p.link);
             PortalCrossing c{b.id,pid,q.id,portalTransformPoint(p,q,b.position),portalTransformDirection(p,q,b.velocity)*p.speedScale,portalTransformDirection(p,q,b.facing)};
             // keep the body just in front of the exit
-            auto lz=toPortalLocal(q,c.position-q.center).z;if(lz<Fixed::fromRatio(1,100))c.position+=q.normal*(Fixed::fromRatio(1,100)-lz);
+            auto lz=toPortalLocal(q,c.position-q.center).z;if(lz<Real::fromRatio(1,100))c.position+=q.normal*(Real::fromRatio(1,100)-lz);
             out.push_back(c);s.until[b.id]=tick+cooldownTicks;break;}
     }
     for(auto it=s.until.begin();it!=s.until.end();)it=it->second<=tick?s.until.erase(it):std::next(it);

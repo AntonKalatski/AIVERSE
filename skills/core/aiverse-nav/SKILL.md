@@ -93,6 +93,7 @@ game rules (`movement.pathfinding`).
   `CellAStarQuery`. The map grid's `requestPath` / `servePathRequests` split `findPath` (`beginPath` / `stepPath`)
   over ticks; GPU batch via `pathStepTable` + `GpuCellSearch` + `finishPathCells`.
 - Game unit paths on the scheduler: rules `movement.pathRequests: "async"` (`pathBudget` searches per tick, `pathAging`).
+- ORCA on the GPU in the web game: rules `movement.avoidanceTiming: "pipelined"` (velocities one tick later, solved between ticks by the async GPU twin; CPU when it is late; docs/webgpu.md W6d).
   Waiting requests live on the unit (`Mobile::pathWait`), `GameCore::servePathWaits` runs them through a fresh
   `PathRequestQueue` each tick, so saves / replays stay exact; default `"sync"` is unchanged. Test `async_unit_paths`.
 - Map grid searches with caller step rules: `CellGridSearch.h`, `CellHpa.h`, `CellClusterHpa.h`, `CellFlowField.h`

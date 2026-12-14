@@ -21,7 +21,7 @@ void basics(){
     auto& st=mod(*a).state(*a);CHECK(st.players.size()==8&&st.world.chunks().size()>=12*60);
     auto spawn=st.spawn;CHECK(!mod(*a).content().blocks[st.world.blockOr({8,int32_t(spawn.y.floorInt())-1,8},kAir)].replaceable);
     // Walk forward for 3 seconds: the player moves and stays on the ground (step-up over slopes).
-    for(int i=0;i<60;++i){Input in;in.forward=1000;in.yaw=Fixed::fromRatio(1,8);in.sequence=uint32_t(i+1);for(auto* sim:{a.get(),b.get()}){auto c=command(1,in);c.tick=sim->tick();sim->inject(c);sim->step();}}
+    for(int i=0;i<60;++i){Input in;in.forward=1000;in.yaw=Real::fromRatio(1,8);in.sequence=uint32_t(i+1);for(auto* sim:{a.get(),b.get()}){auto c=command(1,in);c.tick=sim->tick();sim->inject(c);sim->step();}}
     auto& pl=st.players[0];CHECK(pl.active&&(pl.pos-spawn).length()>4_fx);CHECK(pl.grounded||pl.inFluid);
     CHECK(a->checksum()==b->checksum());
 }
@@ -30,17 +30,17 @@ void digAndBuild(){
     // Look straight down and dig the block under the feet.
     auto& pl=s.players[0];auto below=BlockPos{int32_t(pl.pos.x.floorInt()),int32_t(pl.pos.y.floorInt())-1,int32_t(pl.pos.z.floorInt())};
     auto before=s.world.blockOr(below,kAir);CHECK(before!=kAir);
-    Input dig;dig.pitch=-Fixed::fromRatio(24,100);dig.buttons=Break;
+    Input dig;dig.pitch=-Real::fromRatio(24,100);dig.buttons=Break;
     for(int i=0;i<int(r[before].breakTicks)+3;++i){send(*sim,1,dig);sim->step();}
     CHECK(s.world.blockOr(below,kAir)==kAir||s.world.blockOr(below,kAir)!=before);
     bool got=false;auto drop=r[before].dropsSelf?before:r[before].drop;for(auto& stck:pl.hotbar)got|=stck.block==drop&&stck.count>=1;CHECK(got||drop==kAir);
     // Place a planks block from slot 1 in front.
     // Stand on flat ground next to the hole (test setup), then build in front.
     {int32_t x=int32_t(pl.pos.x.floorInt())+4,z=int32_t(pl.pos.z.floorInt());int32_t y=120;while(y>0&&!r[s.world.blockOr({x,y,z},kAir)].solid)--y;
-     pl.pos={Fixed::fromInt(x)+Fixed::fromRatio(1,2),Fixed::fromInt(y+1),Fixed::fromInt(z)+Fixed::fromRatio(1,2)};pl.vel={};}
+     pl.pos={Real::fromInt(x)+Real::fromRatio(1,2),Real::fromInt(y+1),Real::fromInt(z)+Real::fromRatio(1,2)};pl.vel={};}
     for(int i=0;i<10;++i){Input idle;send(*sim,1,idle);sim->step();}
     auto planks=*r.find("planks");auto count=pl.hotbar[0].count;CHECK(pl.hotbar[0].block==planks);
-    Input place;place.pitch=-Fixed::fromRatio(15,100);place.buttons=Place;place.slot=1;send(*sim,1,place);sim->step();
+    Input place;place.pitch=-Real::fromRatio(15,100);place.buttons=Place;place.slot=1;send(*sim,1,place);sim->step();
     CHECK(pl.hotbar[0].count==count-1);
     // A torch lights its surroundings.
     auto t=target(pl,s,mod(*sim).config(),r);CHECK(t.block);
@@ -49,10 +49,10 @@ void digAndBuild(){
 }
 void saves(){
     auto p=load();auto a=make(p);
-    for(int i=0;i<40;++i){Input in;in.forward=1000;in.yaw=Fixed::fromRatio(3,8);in.pitch=-Fixed::fromRatio(2,10);in.buttons=(i>20?uint32_t(Break):0u)|(i%7==0?uint32_t(Jump):0u);send(*a,1,in);a->step();}
+    for(int i=0;i<40;++i){Input in;in.forward=1000;in.yaw=Real::fromRatio(3,8);in.pitch=-Real::fromRatio(2,10);in.buttons=(i>20?uint32_t(Break):0u)|(i%7==0?uint32_t(Jump):0u);send(*a,1,in);a->step();}
     auto bytes=a->serialize();CHECK(!bytes.empty());
     auto b=make(p);CHECK(b->deserialize(bytes));CHECK(a->tick()==b->tick());CHECK(a->checksum()==b->checksum());
-    for(int i=0;i<80;++i){Input in;in.forward=700;in.right=300;in.yaw=Fixed::fromRatio(5,8);in.buttons=(i%9==0?uint32_t(Jump):0u)|(i>40?uint32_t(Place):0u);in.slot=uint8_t(i>40?2:0);
+    for(int i=0;i<80;++i){Input in;in.forward=700;in.right=300;in.yaw=Real::fromRatio(5,8);in.buttons=(i%9==0?uint32_t(Jump):0u)|(i>40?uint32_t(Place):0u);in.slot=uint8_t(i>40?2:0);
         auto c=command(1,in);c.seq=10000+uint32_t(i);c.args[6]=10000+i;c.tick=a->tick();a->inject(c);c.tick=b->tick();b->inject(c);a->step();b->step();}
     CHECK(a->checksum()==b->checksum());
     auto broken=bytes;broken.resize(broken.size()/2);auto c=make(p);CHECK(!c->deserialize(broken));
@@ -69,7 +69,7 @@ void session(){
     auto p=load();Server server(p.rules,p.map,1);auto pair=net::makeLoopbackPair();CHECK(server.attach(1,std::move(pair.first)));
     Client client(p.rules,p.map,std::move(pair.second));uint64_t now=1000;
     for(int i=0;i<200;++i){
-        client.poll(now);Input in;in.forward=i>100?1000:0;in.yaw=Fixed::fromRatio(1,4);if(i==150)in.buttons=Jump;client.submit(in);
+        client.poll(now);Input in;in.forward=i>100?1000:0;in.yaw=Real::fromRatio(1,4);if(i==150)in.buttons=Jump;client.submit(in);
         server.poll(now);server.step();client.poll(now);now+=50;}
     CHECK(client.ready()&&client.slot()==1);CHECK(client.receivedChunks()>200);
     auto& s=server.module().state(server.simulation());

@@ -1,5 +1,6 @@
 // REEL codec registry and the built-in Motion-JPEG / PCM backend. See VideoCodec.h.
 #include "VideoCodec.h"
+#include "VideoCodecPlatform.h"
 
 #include <algorithm>
 #include <cmath>
@@ -183,8 +184,20 @@ std::unique_ptr<AudioEncoder> builtinAudioEncoder(Codec c) {
     return nullptr;
 }
 
-// Platform backends join this list in stages V3/V4 (one #if block per platform file).
+// Platform backends first (one #if block per platform file, VideoCodecPlatform.h), the built-in one last.
 constexpr CodecBackend kBackends[] = {
+#if defined(__APPLE__) && defined(AIVERSE_VIDEO_APPLE)
+    {"videotoolbox", &appleVideoDecoder, &appleAudioDecoder, &appleVideoEncoder, &appleAudioEncoder},
+#endif
+#if defined(__ANDROID__) && defined(AIVERSE_VIDEO_ANDROID)
+    {"mediacodec", &androidVideoDecoder, &androidAudioDecoder, &androidVideoEncoder, &androidAudioEncoder},
+#endif
+#if defined(__EMSCRIPTEN__) && defined(AIVERSE_VIDEO_WEB)
+    {"webcodecs", &webVideoDecoder, nullptr, &webVideoEncoder, &webAudioEncoder},
+#endif
+#if defined(_WIN32) && defined(AIVERSE_VIDEO_WINDOWS)
+    {"mediafoundation", &windowsVideoDecoder, &windowsAudioDecoder, &windowsVideoEncoder, &windowsAudioEncoder},
+#endif
     {"builtin", &builtinVideoDecoder, &builtinAudioDecoder, &builtinVideoEncoder, &builtinAudioEncoder},
 };
 

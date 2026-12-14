@@ -256,7 +256,7 @@ inline bool loadCameraScene(World& world,SceneHierarchy& hierarchy,const Json& j
         it.camera.priority=int32_t(std::clamp<int64_t>(view.getInt("priority"),-10000,10000));
         it.camera.visibilityMask=uint32_t(view.getInt("visibleMask",UINT32_MAX));
         it.camera.enabled=view.getBool("enabled",true);
-        if(it.camera.verticalFov<=0_fx || it.camera.verticalFov>=Fixed::fromInt(3) ||
+        if(it.camera.verticalFov<=0_fx || it.camera.verticalFov>=Real::fromInt(3) ||
            it.camera.orthographicHalfHeight<=0_fx ||
            it.camera.nearPlane<=0_fx || it.camera.farPlane<=it.camera.nearPlane)
             return fail("Invalid camera clip/projection");

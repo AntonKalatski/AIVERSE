@@ -72,12 +72,12 @@ bool sameRoute(const SphereSmoothRoute& a, const SphereSmoothRoute& b) {
     return true;
 }
 
-void checkRoute(SphereNavigation& nav, const SpherePath& path, const SphereRoute& route, Fixed radius, bool open, const std::string& at, Stats& st) {
+void checkRoute(SphereNavigation& nav, const SpherePath& path, const SphereRoute& route, Real radius, bool open, const std::string& at, Stats& st) {
     SphereSmoothParams prm; prm.radius = radius;
     auto t0 = std::chrono::steady_clock::now();
     const SphereSmoothRoute r = smoothRouteTurns(nav, route, prm);
     st.tSmooth += msSince(t0);
-    SphereSmoothParams sp; sp.radius = Fixed{};
+    SphereSmoothParams sp; sp.radius = Real{};
     t0 = std::chrono::steady_clock::now();
     const SphereSmoothRoute sharp = smoothRouteTurns(nav, route, sp);
     st.tSharp += msSince(t0);
@@ -124,23 +124,23 @@ void checkRoute(SphereNavigation& nav, const SpherePath& path, const SphereRoute
         ++st.corners;
         if (c.sharp) { ++st.sharp; continue; }
         ++st.filleted;
-        check(c.radius <= c.requested + Fixed::fromRatio(1, 4096), at + " radius <= requested");
-        const bool clampedHere = c.radius * Fixed::fromRatio(101, 100) < c.requested;
+        check(c.radius <= c.requested + Real::fromRatio(1, 4096), at + " radius <= requested");
+        const bool clampedHere = c.radius * Real::fromRatio(101, 100) < c.requested;
         st.clamped += clampedHere && !c.blocked;
         st.blocked += c.blocked;
         if (open) check(!c.blocked, at + " open map: no blocked fillet");
     }
     // dense independent samples in open cells
-    const Fixed step = r.cell / 16;
-    if (step > Fixed{})
-        for (Fixed s{}; s <= r.length; s += step) {
+    const Real step = r.cell / 16;
+    if (step > Real{})
+        for (Real s{}; s <= r.length; s += step) {
             const SpherePose p = sampleSmoothRoute(r, s);
             if (r.pieces[p.segment].kind == kSphereRouteLink) continue;
             ++st.denseSamples;
             st.denseBad += !nav.open(nav.topology().cellFromDir(p.dir));
         }
-    if (step > Fixed{})   // the same samples on the sharp-corner route (inherited from the line walks' sampling)
-        for (Fixed s{}; s <= sharp.length; s += step) {
+    if (step > Real{})   // the same samples on the sharp-corner route (inherited from the line walks' sampling)
+        for (Real s{}; s <= sharp.length; s += step) {
             const SpherePose p = sampleSmoothRoute(sharp, s);
             if (sharp.pieces[p.segment].kind != kSphereRouteLink && !nav.open(nav.topology().cellFromDir(p.dir))) ++st.denseBadSharp;
         }
@@ -163,7 +163,7 @@ void checkRoute(SphereNavigation& nav, const SpherePath& path, const SphereRoute
         const int K = 12;
         std::vector<D3> pts, hs;
         for (int i = 0; i <= K; ++i) {
-            const SpherePose ps = sampleSmoothRoute(r, Fixed::fromRatio(int64_t((s0 + (s1 - s0) * i / K) * 65536.0), 65536));
+            const SpherePose ps = sampleSmoothRoute(r, Real::fromRatio(int64_t((s0 + (s1 - s0) * i / K) * 65536.0), 65536));
             pts.push_back(d3(ps.dir)); hs.push_back(d3(ps.heading));
         }
         double kmax = 0;
@@ -195,12 +195,12 @@ void checkRoute(SphereNavigation& nav, const SpherePath& path, const SphereRoute
         ++st.followers;
         SphereFollowParams fp;
         fp.steer.maxSpeed = r.cell; fp.steer.slowRadius = r.cell;
-        const Vec3 east = fxNormalize(fxCross(r.startDir, Vec3{Fixed{}, Fixed::fromInt(1), Fixed::fromRatio(1, 3)}));
+        const Vec3 east = fxNormalize(fxCross(r.startDir, Vec3{Real{}, Real::fromInt(1), Real::fromRatio(1, 3)}));
         const Vec3 north = fxNormalize(fxCross(r.startDir, east));
         const int64_t ex = int64_t(rr.next() % 1001) - 500, ny = int64_t(rr.next() % 1001) - 500;
-        Vec3 agent = fxNormalize(r.startDir + (east * Fixed::fromRatio(ex, 1000) + north * Fixed::fromRatio(ny, 1000)) * (r.cell / 2));
-        Fixed progress{};
-        const Fixed dt = Fixed::fromRatio(1, 10);
+        Vec3 agent = fxNormalize(r.startDir + (east * Real::fromRatio(ex, 1000) + north * Real::fromRatio(ny, 1000)) * (r.cell / 2));
+        Real progress{};
+        const Real dt = Real::fromRatio(1, 10);
         const int maxTicks = int(r.length.toDouble() / (r.cell.toDouble() * 0.1) * 3) + 400;
         bool arrived = false, replan = false;
         int t = 0;
@@ -227,7 +227,7 @@ void checkRoute(SphereNavigation& nav, const SpherePath& path, const SphereRoute
         const Vec3 side = fxNormalize(fxCross(mid.dir, mid.heading));
         const Vec3 off = sphereStepAlong(mid.dir, side, r.cell * 3);
         double nearestRoute = 1e9;   // only where no other part of the route passes near the pushed agent
-        for (Fixed s{}; s <= r.length; s += r.cell / 4) nearestRoute = std::min(nearestRoute, sphereRouteChord(off, sampleSmoothRoute(r, s).dir).toDouble());
+        for (Real s{}; s <= r.length; s += r.cell / 4) nearestRoute = std::min(nearestRoute, sphereRouteChord(off, sampleSmoothRoute(r, s).dir).toDouble());
         if (nearestRoute > 2 * r.cell.toDouble()) {
             const SphereFollow fw = followSphereRoute(r, off, r.length / 2, SphereFollowParams{});
             check(fw.replan, at + " re-plan when off the corridor");
@@ -246,13 +246,13 @@ void runTopology(const spatial::SphereCellTopology& topo, const std::string& nam
         const bool open = pass == 0;
         nav.setCellCosts(open ? std::vector<uint8_t>(size_t(N), 1) : randomCosts(r, N, pass == 1 ? 12 : pass == 2 ? 25 : 15));
         nav.setLinks(pass == 3 ? randomLinks(r, nav, 6) : GridLinks(uint32_t(N), {}));
-        const Fixed cell = sphereQ16(nav.minStepChord());
+        const Real cell = sphereQ16(nav.minStepChord());
         for (int q = 0; q < 14; ++q) {
             const int s = openCell(r, nav), g = openCell(r, nav);
             const SpherePath p = nav.findPath(s, g);
             if (!p.reached || p.cells.size() < 2) continue;
             const SphereRoute route = nav.smoothPath(p, 48);
-            const Fixed radius = cell * Fixed::fromRatio(int64_t(3 + q % 4), 2);   // 1.5 .. 3 cells
+            const Real radius = cell * Real::fromRatio(int64_t(3 + q % 4), 2);   // 1.5 .. 3 cells
             checkRoute(nav, p, route, radius, open, name + " pass " + std::to_string(pass) + " q " + std::to_string(q), st);
         }
     }
@@ -285,7 +285,9 @@ int main() {
                 st.maxFollowOffset, st.replans);
     std::printf("time: smooth routes %.2f ms per route (sharp %.2f ms), total %.0f ms\n", st.tSmooth / double(std::max<size_t>(st.routes, 1)),
                 st.tSharp / double(std::max<size_t>(st.routes, 1)), msSince(t0));
-    check(st.denseBad <= st.denseBadSharp, "smoothing adds no blocked-cell grazes over the sharp route");
+    // float build: dense samples that land exactly on a cell edge may round into the blocked neighbour (<= 1 in 10^4)
+    const size_t grazeSlack = kDeterministicSimulation ? 0 : st.denseSamples / 10000;
+    check(st.denseBad <= st.denseBadSharp + grazeSlack, "smoothing adds no blocked-cell grazes over the sharp route");
     if (failures) { std::printf("nav_sphere_route: %d FAILURES\n", failures); return 1; }
     std::printf("nav_sphere_route: PASS\n");
     return 0;

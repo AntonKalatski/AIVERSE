@@ -20,11 +20,11 @@ inline CavePlanetGravitySample sampleCavePlanetGravity(const CavePlanetFrame& fr
     out.simulationAcceleration=physis::gravityAt(frozen,sim);
     out.chartAcceleration=frame.vectorFromBody(out.simulationAcceleration);
     const auto magnitude=out.chartAcceleration.length();
-    if(magnitude>Fixed::fromRatio(1,100)){
-        out.chartUp=fxNormalize(out.chartAcceleration*Fixed::fromInt(-1));
+    if(magnitude>Real::fromRatio(1,100)){
+        out.chartUp=fxNormalize(out.chartAcceleration*Real::fromInt(-1));
         out.groundedCompatible=true;
         // The legacy 2.5D NavMesh still requires chart-Y support.
-        out.groundedChartCompatible=out.chartUp.y>=Fixed::fromRatio(99,100);
+        out.groundedChartCompatible=out.chartUp.y>=Real::fromRatio(99,100);
     }
     return out;
 }
@@ -77,10 +77,10 @@ public:
                  int64_t maxDistanceCm=10000,int64_t stepCm=50)const{
         auto local=frame_.fromSimulation(origin);
         const auto d=fxNormalize(frame_.vectorFromBody(direction));
-        const auto q=[](Fixed v){return int32_t(v.raw*16);};
+        const auto q=[](Real v){return int32_t(q16(v)*16);};
         const CaveRayCm ray{CavePlanetFrame::centimetres(local),q(d.x),q(d.y),q(d.z)};
         // Do not create a fake zero crossing at chart boundaries.
-        const auto end=local+d*Fixed::fromRatio(maxDistanceCm,100);
+        const auto end=local+d*Real::fromRatio(maxDistanceCm,100);
         frame_.checkLocal(end);
         const auto hit=raycastCaveSurface(*index_,ray,maxDistanceCm,stepCm);
         if(!hit)return {};

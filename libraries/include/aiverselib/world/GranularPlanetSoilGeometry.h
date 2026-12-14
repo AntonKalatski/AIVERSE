@@ -18,15 +18,15 @@ namespace planet_soil_geometry_detail {
 struct Point { int64_t x=0,y=0,z=0; };
 inline std::optional<Point> vertex(const game::Surface& s,int body,int face,int x,int y,
                                    int16_t height){
-    const auto radius=s.bodies[size_t(body)].radius+Fixed::fromRatio(height,16);
+    const auto radius=s.bodies[size_t(body)].radius+Real::fromRatio(height,16);
     // Bound before multiplication: each integer determinant fits int64.
     // Also respect the existing body-isolation layout.
-    if(radius<=Fixed{}||radius>Fixed::fromInt(1500))return {};
+    if(radius<=Real{}||radius>Real::fromInt(1500))return {};
     const auto p=s.cubeOf(body).cornerDir(face,x,y)*radius;
-    const auto cm=[](Fixed v){
-        const auto raw=v.raw*100;
-        return raw>=0?(raw+Fixed::kOne/2)/Fixed::kOne:
-            -((-raw+Fixed::kOne/2)/Fixed::kOne);
+    const auto cm=[](Real v){
+        const auto raw=q16(v)*100;
+        return raw>=0?(raw+kQ16One/2)/kQ16One:
+            -((-raw+kQ16One/2)/kQ16One);
     };
     Point out{cm(p.x),cm(p.y),cm(p.z)};
     for(auto v:{out.x,out.y,out.z})if(v< -150000||v>150000)return {};

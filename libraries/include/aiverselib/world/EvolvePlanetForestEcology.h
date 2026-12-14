@@ -118,7 +118,7 @@ inline std::optional<PlanetForestEcologyOutcome> advancePlanetForestEcology(
             if(crown.id==id||crown.body!=bodies.at(id))continue;
             consume();
             const auto d=surface.groundDist(ground.at(id),crown.pos);
-            if(d>=Fixed::fromRatio(crown.radius,100))continue;
+            if(d>=Real::fromRatio(crown.radius,100))continue;
             const auto cm=(d*100).toInt();
             const uint64_t r2=uint64_t(crown.radius)*crown.radius;
             const auto closeness=uint32_t((r2-uint64_t(cm*cm))*1000/r2);
@@ -136,15 +136,15 @@ inline std::optional<PlanetForestEcologyOutcome> advancePlanetForestEcology(
         const auto frame=wp::surfaceFrame(&surface,ground.at(id));
         if(!frame)return {};
         const auto radius=surface.bodies[size_t(frame->body)].radius;
-        const auto tangent=frame->east*Fixed::fromRatio(dx,100)+frame->south*Fixed::fromRatio(dz,100);
+        const auto tangent=frame->east*Real::fromRatio(dx,100)+frame->south*Real::fromRatio(dz,100);
         const auto length=tangent.length();
-        if(length<=Fixed{}||radius<=Fixed{}||length>=radius*spatial::kFxTwoPi/4)return {};
+        if(length<=Real{}||radius<=Real{}||length>=radius*spatial::kFxTwoPi/4)return {};
         const auto turns=length/(radius*spatial::kFxTwoPi);
         const auto dir=fxNormalize(frame->up*fxCosTurns(turns)+(tangent/length)*fxSinTurns(turns));
         const auto point=surface.project(game::Surface::anchor(frame->body)+dir*radius);
         const auto resolved=wp::surfaceFrame(&surface,point);
         if(!resolved||resolved->body!=frame->body)return {};
-        const auto spacing=Fixed::fromRatio(120,100);
+        const auto spacing=Real::fromRatio(120,100);
         for(const auto& [other,p]:ground){
             if(bodies.at(other)!=frame->body)continue;
             consume();
@@ -152,14 +152,14 @@ inline std::optional<PlanetForestEcologyOutcome> advancePlanetForestEcology(
         }
         for(const auto& recruit:born)if(recruit.bodyId==bindings.at(id).bodyId&&
             surface.groundDist(point,recruit.plantedPosition)<spacing)return {};
-        const auto water=game::samplePlanetShore(world,surface,point,Fixed{});
+        const auto water=game::samplePlanetShore(world,surface,point,Real{});
         if(!water||water->water.submerged)return {};
         const auto height=surface.altitude(point);
-        const auto raw=height.raw*100;
+        const auto raw=q16(height)*100;
         auto anchor=parent.anchor;anchor.plantKey=child.key;
         // Planar coordinates intentionally unused for spherical records.
         anchor.xCm=anchor.zCm=0;
-        anchor.plantedHeightCm=int32_t(raw>=0?(raw+Fixed::kOne/2)/Fixed::kOne:-((-raw+Fixed::kOne/2)/Fixed::kOne));
+        anchor.plantedHeightCm=int32_t(raw>=0?(raw+kQ16One/2)/kQ16One:-((-raw+kQ16One/2)/kQ16One));
         born.push_back({child,bindings.at(id).bodyId,point});return anchor;
     };
     auto rooted=authority->rooted;

@@ -14,7 +14,7 @@ struct PlanetFoundation {
     std::string bodyId;
     std::vector<Vec3> feet; // canonical fixed world positions of structural contacts
     uint16_t minimumContacts=1;
-    Fixed maximumGap=Fixed::fromRatio(1,8);
+    Real maximumGap=Real::fromRatio(1,8);
 };
 struct PlanetFoundationChange {
     std::vector<Entity> lostAnchors;
@@ -44,7 +44,7 @@ inline std::optional<PlanetFoundationChange> reconcilePlanetFoundations(
         if(!member||!read.alive(foundation.member)||foundation.bodyId.empty()||
            foundation.feet.empty()||foundation.feet.size()>kMaxFeetPerFoundation||
            foundation.minimumContacts<1||foundation.minimumContacts>foundation.feet.size()||
-           foundation.maximumGap<Fixed{}||foundation.maximumGap>Fixed::fromInt(4)||
+           foundation.maximumGap<Real{}||foundation.maximumGap>Real::fromInt(4)||
            foundation.feet.size()>kMaxFoundationSamples-total)return {};
         total+=foundation.feet.size();
         seen.push_back(foundation.member.packed());

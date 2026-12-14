@@ -39,7 +39,7 @@ static void transportCase(const game::Surface& surface,int donorCell,int receive
     AIVERSE_TEST_CHECK(thirdCell>=0);
     const auto third=keyFor(surface,thirdCell);
     const PlanetSnowKey moon{"moon",0,0,0};
-    const auto cfg=driftConfig();const auto swe=Fixed::fromRatio(1,10);
+    const auto cfg=driftConfig();const auto swe=Real::fromRatio(1,10);
     World world;world.enableCowSnapshots();
     std::vector<PlanetSnowSeed> seeds{{donor,{swe,snowDepthFor(swe,cfg.freshDensityPermille)}},
                                       {receiver,{}},{third,{}},{moon,{}}};
@@ -51,7 +51,7 @@ static void transportCase(const game::Surface& surface,int donorCell,int receive
     const auto old=column(world,d);
     const World snapshot=world;
     auto weather=[&](const World&,const PlanetSnowSite& site,uint64_t tick,PlanetSnowWeather& out){
-        out.key=site.key;out.climateTick=tick;out.temperature=Fixed::fromInt(-5);
+        out.key=site.key;out.climateTick=tick;out.temperature=Real::fromInt(-5);
         if(site.key==donor)out.wind=spatial::sphereTangentToward(site.up,surface.cellDir(receiverCell))*25_fx;
         if(site.key==receiver)out.wind=spatial::sphereTangentToward(site.up,surface.cellDir(thirdCell))*25_fx;
         return true;
@@ -121,7 +121,7 @@ static void derivedPlanetSnowSurface(){
     const auto before=source->corners;
     SnowpackConfig c;c.tickRate=1;c.snowfallMmPerHour=0;
     c.meltMmPerHourPerC=100000;c.compactMmPerHour=c.driftMmPerHour=0;
-    const auto swe=Fixed::fromRatio(1,10);
+    const auto swe=Real::fromRatio(1,10);
     World world;
     AIVERSE_TEST_CHECK(initializePlanetSnowpack(world,*source,{{{"planet",0,0,0},
         {swe,snowDepthFor(swe,c.freshDensityPermille)}}},c));
@@ -160,7 +160,7 @@ static void explicitAtmosphereMapping(){
     World w;Settings settings;settings.width=1;settings.height=1;
     initialize(w,settings);
     const auto source=cellAt(w,0,0);
-    auto& air=w.get<Atmosphere>(source);air.snow=Fixed::fromRatio(3,4);air.temperature=Fixed::fromInt(-9);
+    auto& air=w.get<Atmosphere>(source);air.snow=Real::fromRatio(3,4);air.temperature=Real::fromInt(-9);
     w.resource<State>()->tick=1;
     PlanetSnowSite site;site.key={"planet",0,1,1};
     PlanetSnowWeatherMapping mapping{site.key,source,{0_fx,2_fx,3_fx}};
@@ -181,8 +181,8 @@ public:
         installPlanetSnowpack(sim,{{{"planet",0,3,3},{}},{{"moon",1,1,1},{}}},config,
             [s=surface_](const World&){return s;},
             [](const World&,const PlanetSnowSite& site,uint64_t tick,PlanetSnowWeather& w){
-                w.key=site.key;w.climateTick=tick;w.temperature=Fixed::fromInt(-5);
-                w.snowfall=site.key.bodyId=="planet"?1_fx:Fixed{};return true;
+                w.key=site.key;w.climateTick=tick;w.temperature=Real::fromInt(-5);
+                w.snowfall=site.key.bodyId=="planet"?1_fx:Real{};return true;
             });
     }
     void applyCommand(Simulation&,const Command&) override{}

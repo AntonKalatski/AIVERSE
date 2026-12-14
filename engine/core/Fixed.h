@@ -93,8 +93,6 @@ struct Fixed {
     constexpr auto operator<=>(const Fixed&) const = default;
 };
 
-constexpr Fixed operator""_fx(unsigned long long v) { return Fixed::fromInt(static_cast<int64_t>(v)); }
-
 inline constexpr Fixed fxAbs(Fixed a) { return a.raw < 0 ? -a : a; }
 inline constexpr Fixed fxMin(Fixed a, Fixed b) { return a < b ? a : b; }
 inline constexpr Fixed fxMax(Fixed a, Fixed b) { return a < b ? b : a; }
@@ -156,6 +154,56 @@ using Real = FloatReal;
 #else
 using Real = Fixed;
 #endif
+
+// Integer literal of the simulation scalar: 3_fx is Real::fromInt(3) in either mode (Fixed in deterministic builds).
+constexpr Real operator""_fx(unsigned long long v) { return Real::fromInt(static_cast<int64_t>(v)); }
+
+// Q16 quantization bridge (both modes). Some algorithms work on integers on purpose: hash keys and vertex welding,
+// centimetre grids, exact geometric predicates, integer GPU-twin buffers (GpuFixedPoint.h), network quantization.
+// They read a Real as a Q16 integer with q16() and build one back with fromQ16(). In the deterministic mode these
+// are exactly Fixed::raw / Fixed::fromRaw (no generated code changes); in the float mode the value is rounded to the
+// nearest 1/65536 at that boundary only, so the integer algorithm sees the same kind of input in both modes.
+// New simulation code prefers Real arithmetic; tools/numeric/check_numeric_mode.py counts q16 bridge sites too.
+inline constexpr int kQ16FracBits = Fixed::kFracBits;
+inline constexpr int64_t kQ16One = Fixed::kOne;
+inline constexpr int64_t q16(Fixed f) { return f.raw; }
+inline constexpr int64_t q16(FloatReal f) {
+    const double s = f.v * static_cast<double>(kQ16One);
+    constexpr double kMax = 9.2e18;  // saturate: bounds checks on out-of-range values must not overflow
+    if (!(s == s)) return 0;         // NaN
+    if (s >= kMax) return static_cast<int64_t>(kMax);
+    if (s <= -kMax) return -static_cast<int64_t>(kMax);
+    return s >= 0.0 ? static_cast<int64_t>(s + 0.5) : -static_cast<int64_t>(-s + 0.5);
+}
+inline constexpr Real fromQ16(int64_t q) {
+#if AIVERSE_NUMERIC_FLOAT
+    return FloatReal::fromDouble(static_cast<double>(q) / static_cast<double>(kQ16One));
+#else
+    return Fixed::fromRaw(q);
+#endif
+}
+// Inverse of bits(): rebuilds a Real of this build's mode from its value bits (snapshots of script values etc.).
+inline constexpr Real realFromBits(uint64_t b) {
+#if AIVERSE_NUMERIC_FLOAT
+    return FloatReal::fromDouble(std::bit_cast<double>(b));
+#else
+    return Fixed::fromRaw(static_cast<int64_t>(b));
+#endif
+}
+
+// True when the value is a whole number (exact in both modes).
+inline constexpr bool isWhole(Fixed f) { return (f.raw & (Fixed::kOne - 1)) == 0; }
+inline bool isWhole(FloatReal f) { return std::floor(f.v) == f.v; }
+
+// Boundary from floating-point data (render, import, authoring) into the simulation scalar: Q16 rounding to nearest
+// in the deterministic mode (the platform's double must be exact there, as for any such boundary), exact in float.
+inline Real realFromDouble(double d) {
+#if AIVERSE_NUMERIC_FLOAT
+    return FloatReal::fromDouble(d);
+#else
+    return Fixed::fromRaw(static_cast<int64_t>(std::llround(d * static_cast<double>(Fixed::kOne))));
+#endif
+}
 
 template <class S>
 struct BasicVec2 {

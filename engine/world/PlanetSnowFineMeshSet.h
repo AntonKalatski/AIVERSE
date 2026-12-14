@@ -43,9 +43,9 @@ struct PlanetSnowFineMeshSet {
     }
 };
 inline Vec3 planetSnowVec3(const PlanetSnowPoint& p)noexcept{
-    return {Fixed::fromRaw(p[0]),Fixed::fromRaw(p[1]),Fixed::fromRaw(p[2])};
+    return {fromQ16(p[0]),fromQ16(p[1]),fromQ16(p[2])};
 }
-inline PlanetSnowPoint planetSnowPoint(Vec3 p)noexcept{return {p.x.raw,p.y.raw,p.z.raw};}
+inline PlanetSnowPoint planetSnowPoint(Vec3 p)noexcept{return {q16(p.x),q16(p.y),q16(p.z)};}
 // One read-only projection of an existing fine snapshot. Coarse cells use
 // exactly the same fixed corner positions and diagonal as Box3D; per-vertex
 // physical snow depth is retained for later material/GI consumers.
@@ -65,8 +65,8 @@ inline std::optional<PlanetSnowRegionMesh> buildPlanetSnowSurfaceRegion(
     const auto& cube=geometry.cubeOf(body);
     const auto coarse=[&](int face,int x,int y)->std::optional<PlanetSnowRegionSample>{
         const auto h=geometry.corner(body,face,x,y),original=substrate.corner(body,face,x,y);
-        const int depth=int(h)-original;const auto radius=def.radius+Fixed::fromRatio(h,16);
-        if(depth<0||depth>3200||radius<=Fixed{}||radius>Fixed::fromInt(1500))return {};
+        const int depth=int(h)-original;const auto radius=def.radius+Real::fromRatio(h,16);
+        if(depth<0||depth>3200||radius<=Real{}||radius>Real::fromInt(1500))return {};
         if(x==0||x==n||y==0||y==n){
             int ids[3];const int aliases=cube.cornerDuplicates(face,x,y,ids);
             if(aliases<1||aliases>3)return {};

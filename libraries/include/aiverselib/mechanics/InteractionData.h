@@ -27,10 +27,10 @@ inline void interactionKeys(const Json& j,const std::string& path,std::initializ
 inline void interactionRequire(const Json& j,const std::string& path,std::initializer_list<const char*> names){
     for(auto name:names)if(!j.has(name))throw JsonError(path+"."+name+": required");
 }
-inline Fixed interactionMilli(const Json& j,const std::string& path,int64_t low,int64_t high){return Fixed::fromRatio(interactionInteger(j,path,low,high),1000);}
+inline Real interactionMilli(const Json& j,const std::string& path,int64_t low,int64_t high){return Real::fromRatio(interactionInteger(j,path,low,high),1000);}
 inline Vec3 interactionVec(const Json& j,const std::string& path,int64_t low=-100000000,int64_t high=100000000){
     if(!j.isArray()||j.size()!=3)throw JsonError(path+": expected [x,y,z] in milli-units");
-    Vec3 v;Fixed* out[3]{&v.x,&v.y,&v.z};for(std::size_t i=0;i<3;++i)*out[i]=interactionMilli(j[i],path+"["+std::to_string(i)+"]",low,high);return v;
+    Vec3 v;Real* out[3]{&v.x,&v.y,&v.z};for(std::size_t i=0;i<3;++i)*out[i]=interactionMilli(j[i],path+"["+std::to_string(i)+"]",low,high);return v;
 }
 inline const Json& interactionArray(const Json& root,const char* key,std::size_t limit){
     const auto& j=root[key];if(!j.isNull()&&(!j.isArray()||j.size()>limit))throw JsonError(std::string("interaction.")+key+": expected an array of at most "+std::to_string(limit)+" entries");return j;
@@ -90,7 +90,7 @@ inline InteractionDefinitions readInteractionDefinitions(const Json& root){
         RopeDef d;d.id=interactionId(j,path,out.ropes);d.length=interactionMilli(j["lengthMilli"],path+".lengthMilli",1,1000000);
         if(j.has("segments"))d.segments=uint32_t(interactionInteger(j["segments"],path+".segments",1,int64_t(kPhysMaxSegments)));
         if(j.has("particleMassMilli"))d.particleMass=interactionMilli(j["particleMassMilli"],path+".particleMassMilli",1,100000000);
-        if(j.has("complianceMicro"))d.compliance=Fixed::fromRatio(interactionInteger(j["complianceMicro"],path+".complianceMicro",0,1000000),1000000);
+        if(j.has("complianceMicro"))d.compliance=Real::fromRatio(interactionInteger(j["complianceMicro"],path+".complianceMicro",0,1000000),1000000);
         if(j.has("breakForceMilli"))d.breakForce=interactionMilli(j["breakForceMilli"],path+".breakForceMilli",0,10000000000ll);
         d.a=interactionRopeEnd(j["a"],path+".a");d.b=interactionRopeEnd(j["b"],path+".b");
         if(d.a.anchor==RopeAnchor::Point&&d.b.anchor==RopeAnchor::Point&&d.a.point==d.b.point)throw JsonError(path+".b.position: must differ from a.position");
@@ -108,7 +108,7 @@ inline InteractionDefinitions readInteractionDefinitions(const Json& root){
         if(d.kind==DoorKind::Hinged){
             if(j.has("slideMilli"))throw JsonError(path+".slideMilli: only for sliding doors");
             interactionRequire(j,path,{"pivot"});d.pivot=interactionVec(j["pivot"],path+".pivot");
-            if(j.has("openAngleMilli"))d.openAngle=Fixed::fromRatio(interactionInteger(j["openAngleMilli"],path+".openAngleMilli",-500,500),1000);
+            if(j.has("openAngleMilli"))d.openAngle=Real::fromRatio(interactionInteger(j["openAngleMilli"],path+".openAngleMilli",-500,500),1000);
         }else{
             if(j.has("pivot")||j.has("openAngleMilli"))throw JsonError(path+".pivot: only for hinged doors");
             interactionRequire(j,path,{"slideMilli"});d.slide=interactionVec(j["slideMilli"],path+".slideMilli",-1000000,1000000);

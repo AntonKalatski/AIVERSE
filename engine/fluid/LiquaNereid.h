@@ -20,8 +20,8 @@ struct LiquaNereidLink {
 };
 
 template <class R = Real>
-inline R liquaFromFixed(Fixed f) {
-    if constexpr (std::is_same_v<R, Fixed>) return f;
+inline R liquaFromFixed(Real f) {
+    if constexpr (std::is_same_v<R, Real>) return f;
     else return R::fromDouble(f.toDouble());
 }
 

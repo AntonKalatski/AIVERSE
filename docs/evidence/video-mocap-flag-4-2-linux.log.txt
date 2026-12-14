@@ -1,0 +1,5 @@
+version 4.0.0: AIVERSE_VIDEO_MOCAP=OFF
+version 4.1.0: AIVERSE_VIDEO_MOCAP=OFF
+version 4.2.0: AIVERSE_VIDEO_MOCAP=ON
+version 4.3.1: AIVERSE_VIDEO_MOCAP=ON
+mocap ops: 90 frames; clean jitter 0.0158 -> 0.0048, filled 26; feet slide 0.4367 -> 0.0033 m/s, 6 contacts; lift depth 3.61 m; solve scale 0.999, missing ['Chest', 'LeftToes', 'RightToes']

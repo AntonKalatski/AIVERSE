@@ -13,7 +13,7 @@ namespace aiverse::actor::view {
 // Wall segments of the current circle within `reach` metres of the viewer (the rest is too far to matter).
 template<class Visual>
 void drawZoneWall(render::Renderer3D& renderer,const render::Mesh& cube,const LastStandingView& v,Vec3 viewer,world::Cell origin,Visual visual,float reach=400){
-    if(!v.enabled||v.circle.radius<=Fixed{})return;
+    if(!v.enabled||v.circle.radius<=Real{})return;
     double cx=v.circle.center.x.toDouble(),cz=v.circle.center.y.toDouble(),r=v.circle.radius.toDouble();
     double px=viewer.x.toDouble(),pz=viewer.z.toDouble();double base=std::atan2(px-cx,pz-cz);
     double span=std::min(3.14159265,reach/std::max(r,1.0));int steps=int(std::min(400.0,span*r/6))+1;
@@ -21,7 +21,7 @@ void drawZoneWall(render::Renderer3D& renderer,const render::Mesh& cube,const La
         double a=base+span*i/steps,a2=base+span*(i+1)/steps;
         double x=cx+std::sin(a)*r,z=cz+std::cos(a)*r,x2=cx+std::sin(a2)*r,z2=cz+std::cos(a2)*r;
         double len=std::hypot(x2-x,z2-z);if(len<0.01)continue;
-        Vec3 at{Fixed::fromRatio(int64_t(x*1000),1000),viewer.y-20_fx,Fixed::fromRatio(int64_t(z*1000),1000)};
+        Vec3 at{Real::fromRatio(int64_t(x*1000),1000),viewer.y-20_fx,Real::fromRatio(int64_t(z*1000),1000)};
         auto p=visual(world::relativeTo(at,origin,32));
         auto t=render::mat4::translate(p)*render::mat4::rotateY(float(std::atan2(x2-x,z2-z)))*render::mat4::scale({0.2f,80.f,float(len)});
         renderer.drawMesh(cube,t,{0.25f,0.55f,1.f,1});
@@ -36,7 +36,7 @@ inline void drawLastStandingHud(const i18n::Localization& lang,const net::author
     const auto& b=config.lastStanding->bounds;float side=std::min(220.f,h*0.3f),x0=w-side-16,y0=16;
     double bw=(b.max.x-b.min.x).toDouble(),bh=(b.max.y-b.min.y).toDouble();
     auto map=[&](double x,double z){return ImVec2(x0+float((x-b.min.x.toDouble())/bw)*side,y0+float((z-b.min.y.toDouble())/bh)*side);};
-    auto scale=[&](Fixed r){return float(r.toDouble()/bw)*side;};
+    auto scale=[&](Real r){return float(r.toDouble()/bw)*side;};
     draw->AddRectFilled({x0,y0},{x0+side,y0+side},IM_COL32(20,28,24,200),4);
     draw->PushClipRect({x0,y0},{x0+side,y0+side},true);
     if(v.bombardment)draw->AddCircleFilled(map(v.bombArea.center.x.toDouble(),v.bombArea.center.y.toDouble()),scale(v.bombArea.radius),IM_COL32(220,40,30,110),40);

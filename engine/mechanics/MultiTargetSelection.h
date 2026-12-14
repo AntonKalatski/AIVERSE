@@ -6,7 +6,7 @@
 
 namespace aiverse::lib::mechanics {
 inline constexpr size_t kMaxExtraWeaponTargets = 16;
-struct RankedWeaponTarget { Entity entity = kNullEntity; Fixed distance{}; };
+struct RankedWeaponTarget { Entity entity = kNullEntity; Real distance{}; };
 
 // Hosts validate hostility, geometry and their own target filters before
 // submitting a candidate. Bounded storage; stable distance/identity ordering
@@ -14,7 +14,7 @@ struct RankedWeaponTarget { Entity entity = kNullEntity; Fixed distance{}; };
 class NearestWeaponTargets {
 public:
     explicit NearestWeaponTargets(size_t limit):ranking_(limit){}
-    void consider(Entity entity, Fixed distance) {
+    void consider(Entity entity, Real distance) {
         if(!entity.valid())return;
         ranking_.consider({entity,distance},[](const auto& a,const auto& b){
             return a.distance<b.distance||(a.distance==b.distance&&a.entity.packed()<b.entity.packed());

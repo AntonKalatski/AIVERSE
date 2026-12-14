@@ -15,8 +15,8 @@ inline void validateInitialVars(const Json& values) {
             if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                   (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'))
                 throw std::runtime_error("initialVars: invalid variable name '" + key + "'");
-        if (!value.isNumber() || value.fx().raw % Fixed::fromInt(1).raw != 0 ||
-            value.fx() < Fixed::fromInt(-1000000) || value.fx() > Fixed::fromInt(1000000))
+        if (!value.isNumber() || q16(value.fx()) % q16(Real::fromInt(1)) != 0 ||
+            value.fx() < Real::fromInt(-1000000) || value.fx() > Real::fromInt(1000000))
             throw std::runtime_error("initialVars: '" + key + "' must be an integer in -1000000..1000000");
     }
 }

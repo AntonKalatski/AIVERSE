@@ -105,7 +105,7 @@ forestSceneFromManifest(const Json& manifest, AssetReader reader = {}) {
             if(!cell.isArray()||cell.size()!=2)
                 throw JsonError("world.terraweaveForest.sunVsmFinite.cells: expected [x,z]");
             for(size_t i=0;i<2;++i)
-                if(!cell[i].isNumber()||cell[i].fx().raw%Fixed::kOne!=0||
+                if(!cell[i].isNumber()||q16(cell[i].fx())%kQ16One!=0||
                    cell[i].integer()<-limit||cell[i].integer()>limit)
                     throw JsonError("world.terraweaveForest.sunVsmFinite.cells: invalid signed cell coordinate");
             finiteCells.emplace_back(cell[0].integer(),cell[1].integer());
@@ -153,7 +153,7 @@ forestSceneFromManifest(const Json& manifest, AssetReader reader = {}) {
             int64_t* parts[] = {&r.minX, &r.minZ, &r.maxX, &r.maxZ};
             for (size_t i = 0; i < 4; ++i) {
                 if (!e[i].isNumber() ||
-                    e[i].fx().raw % Fixed::kOne != 0 ||
+                    q16(e[i].fx()) % kQ16One != 0 ||
                     e[i].integer() < -terraweave::kWorldLimitCm ||
                     e[i].integer() > terraweave::kWorldLimitCm)
                     throw JsonError("world.terraweaveForest.exclusions: invalid centimetre coordinate");

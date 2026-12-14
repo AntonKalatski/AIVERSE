@@ -16,28 +16,28 @@ namespace aiverse::nav {
 using aiverse::lib::mechanics::policyBounded;
 using aiverse::lib::mechanics::policyTickOk;
 enum class LinkKind:uint8_t {Jump,Drop,Ladder,Climb,Door,Teleport};
-struct NavLink {int64_t id=0;Vec3 from{},to{};LinkKind kind=LinkKind::Jump;Fixed cost{};   // cost 0 = straight distance
-    bool bidirectional=false,enabled=true;uint32_t traverseTicks=30;Fixed arcHeight=1_fx;};
+struct NavLink {int64_t id=0;Vec3 from{},to{};LinkKind kind=LinkKind::Jump;Real cost{};   // cost 0 = straight distance
+    bool bidirectional=false,enabled=true;uint32_t traverseTicks=30;Real arcHeight=1_fx;};
 using NavLinkSet=std::map<int64_t,NavLink>;
 inline constexpr std::size_t kMaxNavLinks=512;
 inline bool valid(const NavLink& l){return l.id>0&&policyBounded(l.from)&&policyBounded(l.to)&&!(l.from==l.to)&&uint8_t(l.kind)<=uint8_t(LinkKind::Teleport)
-    &&l.cost>=Fixed{}&&l.cost<=100000_fx&&(l.kind==LinkKind::Teleport||l.traverseTicks>0)&&l.traverseTicks<=36000&&l.arcHeight>=Fixed{}&&l.arcHeight<=100_fx;}
+    &&l.cost>=Real{}&&l.cost<=100000_fx&&(l.kind==LinkKind::Teleport||l.traverseTicks>0)&&l.traverseTicks<=36000&&l.arcHeight>=Real{}&&l.arcHeight<=100_fx;}
 inline bool valid(const NavLinkSet& s){if(s.size()>kMaxNavLinks)return false;for(auto& [id,l]:s)if(id!=l.id||!valid(l))return false;return true;}
-inline Fixed linkCost(const NavLink& l){return l.cost>Fixed{}?l.cost:(l.to-l.from).length();}
+inline Real linkCost(const NavLink& l){return l.cost>Real{}?l.cost:(l.to-l.from).length();}
 
 enum class LegKind:uint8_t {Walk,Link};
 struct PathLeg {LegKind kind=LegKind::Walk;Vec3 target{};int64_t link=0;bool reverse=false;};
-struct LinkPath {std::vector<PathLeg> legs;Fixed cost{};};
+struct LinkPath {std::vector<PathLeg> legs;Real cost{};};
 // meshCost(a,b) -> std::optional<Fixed>: walking distance on the owner's mesh, nullopt when b cannot be reached from a.
 template<class MeshCost> std::optional<LinkPath> planWithLinks(const NavLinkSet& links,Vec3 start,Vec3 goal,MeshCost&& meshCost){
     if(!valid(links)||!policyBounded(start)||!policyBounded(goal))return std::nullopt;
     std::vector<Vec3> pos{start,goal};std::vector<const NavLink*> owner{nullptr,nullptr};
     for(auto& [id,l]:links){pos.push_back(l.from);pos.push_back(l.to);owner.push_back(&l);owner.push_back(&l);}
-    const std::size_t n=pos.size();const Fixed inf=Fixed::fromInt(int64_t(1)<<40);
-    std::vector<Fixed> dist(n,inf);std::vector<int64_t> prev(n,-1);std::vector<uint8_t> via(n,0),done(n,0);  // via: 0 walk, 1 link forward, 2 link reverse
-    std::map<std::pair<std::size_t,std::size_t>,std::optional<Fixed>> cache;
-    auto walk=[&](std::size_t a,std::size_t b)->std::optional<Fixed>{auto k=std::pair{a,b};auto it=cache.find(k);if(it!=cache.end())return it->second;
-        std::optional<Fixed> c=std::optional<Fixed>(meshCost(pos[a],pos[b]));if(c&&*c<Fixed{})c.reset();cache[k]=c;return c;};
+    const std::size_t n=pos.size();const Real inf=Real::fromInt(int64_t(1)<<40);
+    std::vector<Real> dist(n,inf);std::vector<int64_t> prev(n,-1);std::vector<uint8_t> via(n,0),done(n,0);  // via: 0 walk, 1 link forward, 2 link reverse
+    std::map<std::pair<std::size_t,std::size_t>,std::optional<Real>> cache;
+    auto walk=[&](std::size_t a,std::size_t b)->std::optional<Real>{auto k=std::pair{a,b};auto it=cache.find(k);if(it!=cache.end())return it->second;
+        std::optional<Real> c=std::optional<Real>(meshCost(pos[a],pos[b]));if(c&&*c<Real{})c.reset();cache[k]=c;return c;};
     dist[0]={};
     for(;;){
         std::size_t u=n;for(std::size_t i=0;i<n;++i)if(!done[i]&&dist[i]<inf&&(u==n||dist[i]<dist[u]))u=i;
@@ -68,9 +68,9 @@ inline std::optional<LinkTraversalStep> stepLinkTraversal(const NavLinkSet& link
     if(l.kind==LinkKind::Teleport){r.position=b;r.finished=true;s.active=false;t=s;return r;}
     if(l.kind==LinkKind::Door&&!doorOpen){++s.waited;s.start=s.start+1;r.position=a;r.waiting=true;t=s;return r;}
     uint32_t age=tick-s.start;if(age>=l.traverseTicks){r.position=b;r.finished=true;s.active=false;t=s;return r;}
-    Fixed f=Fixed::fromRatio(age,l.traverseTicks);
+    Real f=Real::fromRatio(age,l.traverseTicks);
     if(l.kind==LinkKind::Ladder||l.kind==LinkKind::Climb){             // vertical first, then step off
-        Fixed rise=Fixed::fromRatio(4,5);
+        Real rise=Real::fromRatio(4,5);
         if(f<=rise){auto k=f/rise;r.position={a.x,a.y+(b.y-a.y)*k,a.z};}
         else{auto k=(f-rise)/(1_fx-rise);r.position={a.x+(b.x-a.x)*k,b.y,a.z+(b.z-a.z)*k};}
     }else{r.position=a+(b-a)*f;if(l.kind==LinkKind::Jump||l.kind==LinkKind::Drop)r.position.y+=l.arcHeight*f*(1_fx-f)*4;}

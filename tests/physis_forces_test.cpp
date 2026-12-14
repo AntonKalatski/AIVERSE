@@ -26,9 +26,9 @@ void testWindAndGravity() {
     ForceResult sampled=evaluateForces(world,body);
     CHECK(sampled.gravityForce==Vec3{});
     CHECK(sampled.aerodynamicForce.x==400_fx);
-    CHECK(sampled.aerodynamicForce.y==Fixed{});
+    CHECK(sampled.aerodynamicForce.y==Real{});
     CHECK(sampled.totalForce.x==400_fx);
-    gravity.baseline={0_fx,Fixed::fromRatio(-981,100),0_fx};
+    gravity.baseline={0_fx,Real::fromRatio(-981,100),0_fx};
     world.setResource<GravitySettings>(gravity);
     sampled=evaluateForces(world,body);
     // Q47.16 rounds the baseline -9.81 m/s^2 BEFORE multiplying by
@@ -37,8 +37,8 @@ void testWindAndGravity() {
     // bit-for-bit. The actual deterministic force policy is F = m * g.
     CHECK(sampled.gravityAcceleration.y==gravity.baseline.y);
     CHECK(sampled.gravityForce.y==gravity.baseline.y * body.massKg);
-    CHECK(fxAbs(sampled.gravityForce.y-Fixed::fromRatio(-981,10))<=
-          Fixed::fromRaw(2));
+    CHECK(fxAbs(sampled.gravityForce.y-Real::fromRatio(-981,10))<=
+          fromQ16(2));
     CHECK(sampled.totalForce.x==400_fx);
 }
 void testSystemOnlyPublishes() {
@@ -56,13 +56,13 @@ void testSystemOnlyPublishes() {
     const auto output=world.get<ForceOutput>(e);
     CHECK(output.valid);
     CHECK(output.sampledTick==1);
-    CHECK(output.result.gravityForce.y==Fixed::fromRatio(-981,50));
+    CHECK(output.result.gravityForce.y==Real::fromRatio(-981,50));
     CHECK(world.get<ForceReceiver>(e).position==receiver.position);
     World checkpoint=world;
     world.get<ForceReceiver>(e).velocity={0_fx,10_fx,0_fx};
     advanceForces(world);
     world=checkpoint;
-    CHECK(world.get<ForceOutput>(e).result.gravityForce.y==Fixed::fromRatio(-981,50));
+    CHECK(world.get<ForceOutput>(e).result.gravityForce.y==Real::fromRatio(-981,50));
     world.get<ForceReceiver>(e).enabled=false;
     advanceForces(world);
     CHECK(!world.get<ForceOutput>(e).valid);
@@ -74,7 +74,7 @@ void testHighVelocityBounds() {
     body.velocity = {100000000_fx, -100000000_fx, 100000000_fx};
     body.massKg = 100_fx;
     const auto sample = evaluateForces(world, body);
-    const Fixed cap = Fixed::fromInt(10000000);
+    const Real cap = Real::fromInt(10000000);
     CHECK(fxAbs(sample.totalForce.x) <= cap);
     CHECK(fxAbs(sample.totalForce.y) <= cap);
     CHECK(fxAbs(sample.totalForce.z) <= cap);
@@ -98,8 +98,8 @@ void testTornadoForceUpdraft() {
     body.position={10_fx,0_fx,0_fx};
     body.velocity={};
     const auto result=evaluateForces(world,body);
-    CHECK(result.windVelocity.y>Fixed{});
-    CHECK(result.aerodynamicForce.y>Fixed{});
+    CHECK(result.windVelocity.y>Real{});
+    CHECK(result.aerodynamicForce.y>Real{});
 }
 }
 int main(){testWindAndGravity();testSystemOnlyPublishes();testTornadoForceUpdraft();testHighVelocityBounds();

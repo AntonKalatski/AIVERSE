@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "id": "livepatch-web-code",
+  "owner": "livepatch",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "engine/game/native/Build.cmake",
+    "platform/cmake/link_archives_once.py",
+    "engine/game/NativeAbi.h",
+    "engine/game/NativeHotReload.h",
+    "engine/game/NativeHotReload.cpp",
+    "engine/agent_bridge/DeviceClient.h",
+    "apps/client/main.cpp",
+    "apps/client/MarkupDebugHost.h",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClientLivePatch.cpp",
+    "examples/native/income/Income.cpp",
+    "tests/livepatch/native_hot.cpp",
+    "tools/agent_bridge/store.py",
+    "tools/agent_bridge/server.py",
+    "tools/agent_bridge/device_http.py",
+    "tools/agent_bridge/gateway.py",
+    "tools/agent_bridge/run_bridge.py",
+    "tools/agent_bridge/e2e_agent.py",
+    "tools/agent_bridge/web_code_e2e.mjs",
+    "tests/agent_bridge/test_web_module.py",
+    "docs/livepatch.md",
+    "docs/agent-bridge.md",
+    "skills/core/aiverse-hot-reload/SKILL.md",
+    "docs/devlog/systems.json",
+    "docs/devlog/entries/2026-12-14-livepatch-web-code.json",
+    "docs/agent-handoffs/livepatch-web-code.md"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Web dynamic Debug flavour (AIVERSE_NATIVE_HOT_RELOAD on Emscripten), side modules, bridge delivery by hash, stageNativeCode, WebGL2 paused-refresh fix.",
+      "evidence": [
+        "engine/game/NativeHotReload.cpp",
+        "engine/agent_bridge/DeviceClient.h",
+        "tools/agent_bridge/store.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses the Stage 35 loader, ABI and code:<id> live data reload; packets keep naming a hash only; no second loader or protocol.",
+      "evidence": [
+        "docs/livepatch.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "game::stageNativeCode, game::nativeCodeFolder, DeviceClient::setCodeSink, kNativeWebModuleMaxBytes.",
+      "evidence": [
+        "engine/game/NativeHotReload.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-hot-reload: Web Debug code:<id> through side modules.",
+      "evidence": [
+        "skills/core/aiverse-hot-reload/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Bridge MCP tool livepatch_upload_module; device route /v1/module.",
+      "evidence": [
+        "tools/agent_bridge/server.py"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Device-side MARKUP flow; the Studio Build window does not offer the dynamic web flavour yet (CMake option only).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No inspected data; MARKUP shows the module hash in its status line.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "The swap is a recorded live data reload (replay, save state, rollback as Stage 35).",
+      "evidence": [
+        "tests/livepatch/native_hot.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Debug-only flavour; Stage 37 measured index.wasm +35% stripped, compile +60%. Module fetch/compile time not measured on devices.",
+      "evidence": [
+        "docs/livepatch.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux headless Chromium (WebGL2/SwiftShader) E2E passed; Mac quick gate, Safari, Firefox, phones, WebGPU not run.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-web-code.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies (Emscripten dlopen, existing bridge).",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Browser-only flavour; the desktop staging path is covered by livepatch_hot.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/native/income exports the hot-reload ABI; web_code_e2e.mjs drives it.",
+      "evidence": [
+        "examples/native/income/Income.cpp",
+        "tools/agent_bridge/web_code_e2e.mjs"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Run on Linux (not a recorded report): ctest livepatch_hot, tests/agent_bridge/test_web_module.py and the other bridge tests, web_code_e2e.mjs accepted.",
+      "evidence": [
+        "tests/agent_bridge/test_web_module.py",
+        "tests/livepatch/native_hot.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-web-code.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/livepatch.md section, docs/agent-bridge.md web origin and tool.",
+      "evidence": [
+        "docs/livepatch.md",
+        "docs/agent-bridge.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry with frames.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-14-livepatch-web-code.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-hot-reload"
+    ],
+    "mcp_tools": [
+      "livepatch_upload_module"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

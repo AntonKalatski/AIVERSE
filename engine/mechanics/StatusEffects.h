@@ -96,9 +96,9 @@ inline std::optional<StatusTick> stepStatuses(const StatusSet& defs,StatusActorS
 struct GameStatusRules {std::string status,duration;};
 inline GameStatusRules gameStatusRules(const StatusEffectDef& d,uint32_t ticksPerSecond){
     if(!valid(d)||ticksPerSecond==0)return {};
-    auto seconds=[&](uint32_t t){return Fixed::fromRatio(t,ticksPerSecond).toString();};
+    auto seconds=[&](uint32_t t){return Real::fromRatio(t,ticksPerSecond).toString();};
     std::string out="{\"tags\": [\"debuff\"]";
-    if(d.kind==StatusKind::Slow)out+=", \"mods\": [{\"stat\": \"speed\", \"mul\": "+Fixed::fromRatio(d.speedMilli,1000).toString()+"}]";
+    if(d.kind==StatusKind::Slow)out+=", \"mods\": [{\"stat\": \"speed\", \"mul\": "+Real::fromRatio(d.speedMilli,1000).toString()+"}]";
     else if(d.kind==StatusKind::Root)out+=", \"flags\": [\"root\"]";
     else if(d.kind==StatusKind::Stun)out+=", \"flags\": [\"stun\"]";
     else out+=", \"tick\": {\"damage\": "+std::to_string(d.damagePerTick)+", \"interval\": "+seconds(d.tickInterval)+"}";

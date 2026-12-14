@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 namespace aiverse::lib::mechanics {
-inline constexpr Fixed kSensesCoordLimit=Fixed::fromInt(100000);
+inline constexpr Real kSensesCoordLimit=Real::fromInt(100000);
 inline constexpr std::size_t kSensesMaxAgents=4096,kSensesMaxNoises=4096,kSensesMaxCandidates=4096,kSensesMaxMarkers=65536,
     kSensesMaxAlerts=65536,kSensesMaxPoints=64,kSensesMaxList=64;
 inline constexpr int64_t kSensesFull=1000,kSensesMaxScale=4000,kSensesMaxMeter=1000000000;
@@ -32,31 +32,31 @@ enum class SightZone:uint8_t {None,Near,Focus,Peripheral};
 // ---- Configuration. Distances in Fixed metres, angles in turns (yaw around +Y, yaw 0 faces +Z),
 // strengths/multipliers in milli (1000 = full), meters in owner milli-units, durations in ticks.
 struct SightConfig {
-    Fixed nearRange=2_fx,range=20_fx,halfAngle=Fixed::fromRatio(1,8),peripheralRange=8_fx,peripheralHalfAngle=Fixed::fromRatio(1,4);
+    Real nearRange=2_fx,range=20_fx,halfAngle=Real::fromRatio(1,8),peripheralRange=8_fx,peripheralHalfAngle=Real::fromRatio(1,4);
     int64_t nearMilli=1000,farMilli=250,peripheralMilli=400,minMilli=10;uint32_t maxQueries=4096; // LOS calls per tick
 };
-struct HearingConfig {int64_t thresholdMilli=20;uint32_t maxNoises=32,maxQueries=256;Fixed maxRadius=200_fx;};
-struct TrailConfig {uint32_t lifetime=600;Fixed range=3_fx;uint32_t maxMarkers=1024;int64_t minMilli=20;};
+struct HearingConfig {int64_t thresholdMilli=20;uint32_t maxNoises=32,maxQueries=256;Real maxRadius=200_fx;};
+struct TrailConfig {uint32_t lifetime=600;Real range=3_fx;uint32_t maxMarkers=1024;int64_t minMilli=20;};
 struct SuspicionConfig {int64_t maximum=1000,suspiciousAt=200,searchingAt=500,alertAt=1000,sightGain=60,hearingGain=300,trailGain=15,decayPerTick=2;uint32_t decayDelay=90;};
-struct AlertConfig {Fixed radius=15_fx;uint32_t delay=30;int64_t receivedMilli=500;uint32_t maxPending=1024;bool relay=false;};
-struct SearchConfig {uint32_t giveUpTicks=900;Fixed pointRadius=1_fx,candidateRadius=12_fx;uint32_t maxPoints=6;};
-struct HidingConfig {Fixed enterRange=Fixed::fromRatio(3,2);};
+struct AlertConfig {Real radius=15_fx;uint32_t delay=30;int64_t receivedMilli=500;uint32_t maxPending=1024;bool relay=false;};
+struct SearchConfig {uint32_t giveUpTicks=900;Real pointRadius=1_fx,candidateRadius=12_fx;uint32_t maxPoints=6;};
+struct HidingConfig {Real enterRange=Real::fromRatio(3,2);};
 struct SensesConfig {SightConfig sight;HearingConfig hearing;TrailConfig trail;SuspicionConfig suspicion;AlertConfig alert;SearchConfig search;HidingConfig hiding;};
 
 // Empty when valid; otherwise the first problem as "section.field: reason".
 inline std::string sensesConfigError(const SensesConfig& c){
     const auto& s=c.sight;const auto& h=c.hearing;const auto& t=c.trail;const auto& m=c.suspicion;const auto& a=c.alert;const auto& q=c.search;
     auto milli=[](int64_t v){return v>=0&&v<=kSensesFull;};
-    if(s.nearRange<Fixed{}||s.nearRange>s.range||s.range>kSensesCoordLimit)return "sight.nearRange: must be in 0..range (range <= 100000)";
-    if(s.peripheralRange<Fixed{}||s.peripheralRange>kSensesCoordLimit)return "sight.peripheralRange: must be in 0..100000";
-    if(s.halfAngle<Fixed{}||s.halfAngle>s.peripheralHalfAngle||s.peripheralHalfAngle>Fixed::fromRatio(1,2))return "sight.halfAngle: must be in 0..peripheralHalfAngle (<= 0.5 turn)";
+    if(s.nearRange<Real{}||s.nearRange>s.range||s.range>kSensesCoordLimit)return "sight.nearRange: must be in 0..range (range <= 100000)";
+    if(s.peripheralRange<Real{}||s.peripheralRange>kSensesCoordLimit)return "sight.peripheralRange: must be in 0..100000";
+    if(s.halfAngle<Real{}||s.halfAngle>s.peripheralHalfAngle||s.peripheralHalfAngle>Real::fromRatio(1,2))return "sight.halfAngle: must be in 0..peripheralHalfAngle (<= 0.5 turn)";
     if(!milli(s.nearMilli)||!milli(s.farMilli)||s.farMilli>s.nearMilli||!milli(s.peripheralMilli))return "sight.farMilli: strengths must be 0..1000 with far <= near";
     if(s.minMilli<1||s.minMilli>kSensesFull||s.maxQueries>kSensesMaxBudget)return "sight.minMilli: must be 1..1000 (maxQueries <= 10000000)";
     if(h.thresholdMilli<1||h.thresholdMilli>kSensesFull)return "hearing.thresholdMilli: must be 1..1000";
     if(h.maxNoises>kSensesMaxNoises||h.maxQueries>kSensesMaxBudget)return "hearing.maxNoises: budgets out of range";
-    if(h.maxRadius<=Fixed{}||h.maxRadius>kSensesCoordLimit)return "hearing.maxRadius: must be in (0,100000]";
+    if(h.maxRadius<=Real{}||h.maxRadius>kSensesCoordLimit)return "hearing.maxRadius: must be in (0,100000]";
     if(t.lifetime<1||t.lifetime>kSensesMaxTicks)return "trail.lifetime: must be 1..10000000 ticks";
-    if(t.range<=Fixed{}||t.range>kSensesCoordLimit)return "trail.range: must be in (0,100000]";
+    if(t.range<=Real{}||t.range>kSensesCoordLimit)return "trail.range: must be in (0,100000]";
     if(t.maxMarkers<1||t.maxMarkers>kSensesMaxMarkers||t.minMilli<1||t.minMilli>kSensesFull)return "trail.maxMarkers: must be 1..65536 (minMilli 1..1000)";
     if(m.maximum<3||m.maximum>kSensesMaxMeter)return "suspicion.maximum: must be 3..1000000000";
     if(m.suspiciousAt<1||m.suspiciousAt>=m.searchingAt)return "suspicion.suspiciousAt: must be >= 1 and below searchingAt";
@@ -64,15 +64,15 @@ inline std::string sensesConfigError(const SensesConfig& c){
     if(m.alertAt>m.maximum)return "suspicion.alertAt: must not exceed maximum";
     for(auto g:{m.sightGain,m.hearingGain,m.trailGain})if(g<0||g>1000000)return "suspicion.sightGain: gains must be 0..1000000";
     if(m.decayPerTick<0||m.decayPerTick>kSensesMaxMeter||m.decayDelay>kSensesMaxTicks)return "suspicion.decayPerTick: out of range";
-    if(a.radius<Fixed{}||a.radius>kSensesCoordLimit)return "alert.radius: must be in 0..100000";
+    if(a.radius<Real{}||a.radius>kSensesCoordLimit)return "alert.radius: must be in 0..100000";
     if(a.delay<1||a.delay>1000000)return "alert.delay: must be 1..1000000 ticks";
     if(a.receivedMilli<0||a.receivedMilli>m.maximum)return "alert.receivedMilli: must be 0..suspicion.maximum";
     if(a.maxPending>kSensesMaxAlerts)return "alert.maxPending: must be at most 65536";
     if(q.giveUpTicks<1||q.giveUpTicks>kSensesMaxTicks)return "search.giveUpTicks: must be 1..10000000";
-    if(q.pointRadius<=Fixed{}||q.pointRadius>Fixed::fromInt(1000))return "search.pointRadius: must be in (0,1000]";
-    if(q.candidateRadius<Fixed{}||q.candidateRadius>kSensesCoordLimit)return "search.candidateRadius: must be in 0..100000";
+    if(q.pointRadius<=Real{}||q.pointRadius>Real::fromInt(1000))return "search.pointRadius: must be in (0,1000]";
+    if(q.candidateRadius<Real{}||q.candidateRadius>kSensesCoordLimit)return "search.candidateRadius: must be in 0..100000";
     if(q.maxPoints<1||q.maxPoints>kSensesMaxPoints)return "search.maxPoints: must be 1..64";
-    if(c.hiding.enterRange<Fixed{}||c.hiding.enterRange>Fixed::fromInt(1000))return "hiding.enterRange: must be in 0..1000";
+    if(c.hiding.enterRange<Real{}||c.hiding.enterRange>Real::fromInt(1000))return "hiding.enterRange: must be in 0..1000";
     return {};
 }
 inline bool valid(const SensesConfig& c){return sensesConfigError(c).empty();}
@@ -87,7 +87,7 @@ inline Awareness awarenessOf(const SuspicionConfig& c,int64_t meter){
 struct DisguiseDef {int64_t id=0;std::vector<int64_t> factions,zones,blownBy;int64_t scaleMilli=250,trespassScaleMilli=1000;};
 struct HidingSpot {int64_t id=0;Vec3 position{};uint32_t capacity=1;};
 struct SenseDefinitions {std::map<int64_t,DisguiseDef> disguises;std::map<int64_t,HidingSpot> spots;};
-inline bool sensesBounded(Vec3 p,Fixed m=kSensesCoordLimit){return p.x>= -m&&p.x<=m&&p.y>= -m&&p.y<=m&&p.z>= -m&&p.z<=m;}
+inline bool sensesBounded(Vec3 p,Real m=kSensesCoordLimit){return p.x>= -m&&p.x<=m&&p.y>= -m&&p.y<=m&&p.z>= -m&&p.z<=m;}
 inline bool sensesIdList(const std::vector<int64_t>& v){
     if(v.size()>kSensesMaxList)return false;
     for(std::size_t i=0;i<v.size();++i)if(v[i]<=0||(i&&v[i]<=v[i-1]))return false;
@@ -105,7 +105,7 @@ inline bool valid(const SenseDefinitions& d){
 // ---- Per-tick owner input. Lists may come in any order; IDs must be unique and positive.
 // Team 0 is unaffiliated. Observers never sense themselves or targets of their own nonzero team.
 struct SenseAgent {
-    int64_t id=0,team=0;Vec3 position{};Fixed yaw{},eyeHeight=Fixed::fromRatio(17,10); // feet position; eye = position + eyeHeight up
+    int64_t id=0,team=0;Vec3 position{};Real yaw{},eyeHeight=Real::fromRatio(17,10); // feet position; eye = position + eyeHeight up
     int64_t sightMilli=1000,hearingMilli=1000,trailMilli=1000;                          // sensitivities, 0 disables the sense
 };
 struct SenseTarget {
@@ -116,7 +116,7 @@ struct SenseTarget {
     bool leaveTrail=false;int64_t trailMilli=1000;                             // deposit a footprint/scent marker this tick
 };
 // source 0 = anonymous disturbance (thrown object, alarm); it can raise suspicion up to Searching only.
-struct NoiseEvent {int64_t id=0,source=0,team=0;Vec3 position{};Fixed radius{};int64_t loudnessMilli=1000;};
+struct NoiseEvent {int64_t id=0,source=0,team=0;Vec3 position{};Real radius{};int64_t loudnessMilli=1000;};
 struct SearchCandidate {int64_t id=0;Vec3 position{};int64_t spot=0;}; // spot: hiding spot checked when this point is reached
 struct SensesInput {std::vector<SenseAgent> observers;std::vector<SenseTarget> targets;std::vector<NoiseEvent> noises;std::vector<SearchCandidate> candidates;};
 
@@ -209,10 +209,10 @@ struct SensesReport {
 
 // ---- Pure helpers.
 namespace detail {
-inline Fixed sensesWrapTurns(Fixed t){int64_t r=t.raw%Fixed::kOne;if(r>Fixed::kOne/2)r-=Fixed::kOne;else if(r<= -Fixed::kOne/2)r+=Fixed::kOne;return Fixed::fromRaw(r);}
-inline int64_t ratioMilli(Fixed num,Fixed den){if(den.raw<=0)return num.raw>0?kSensesFull:0;return std::clamp<int64_t>(num.raw*kSensesFull/den.raw,0,kSensesFull);}
+inline Real sensesWrapTurns(Real t){int64_t r=q16(t)%kQ16One;if(r>kQ16One/2)r-=kQ16One;else if(r<= -kQ16One/2)r+=kQ16One;return fromQ16(r);}
+inline int64_t ratioMilli(Real num,Real den){if(den <= Real{})return num > Real{}?kSensesFull:0;return std::clamp<int64_t>(q16(num)*kSensesFull/q16(den),0,kSensesFull);}
 inline int64_t scaled(int64_t value,int64_t milli){return std::min<int64_t>(value*milli/kSensesFull,kSensesMaxMeter);}
-inline Fixed horizontalSq(Vec3 a,Vec3 b){auto d=a-b;return d.x*d.x+d.z*d.z;}
+inline Real horizontalSq(Vec3 a,Vec3 b){auto d=a-b;return d.x*d.x+d.z*d.z;}
 template<class T> const T* findId(const std::vector<T>& sorted,int64_t id){
     auto it=std::lower_bound(sorted.begin(),sorted.end(),id,[](const T& x,int64_t v){return x.id<v;});
     return it!=sorted.end()&&it->id==id?&*it:nullptr;
@@ -220,13 +220,13 @@ template<class T> const T* findId(const std::vector<T>& sorted,int64_t id){
 inline bool hostile(int64_t observerTeam,int64_t targetTeam){return observerTeam==0||targetTeam==0||observerTeam!=targetTeam;}
 }
 inline Vec3 eyeOf(const SenseAgent& a){return a.position+Vec3{{},a.eyeHeight,{}};}
-struct SightSample {SightZone zone=SightZone::None;Fixed distance{};int64_t baseMilli=0,strength=0;}; // before LOS
+struct SightSample {SightZone zone=SightZone::None;Real distance{};int64_t baseMilli=0,strength=0;}; // before LOS
 // Zones: Focus (cone, strength falls from near to far over nearRange..range), Near (any bearing within
 // nearRange) and Peripheral (wider cone up to peripheralRange); the strongest wins (Focus on ties).
 // The owner's light/cover/stance/visibility multipliers and the observer's sightMilli then scale it (cap 1000).
 inline SightSample sampleSight(const SightConfig& c,const SenseAgent& o,const SenseTarget& t){
     SightSample s;auto d=t.position-eyeOf(o);s.distance=d.length();
-    auto angle=(d.x.raw==0&&d.z.raw==0)?Fixed{}:fxAbs(detail::sensesWrapTurns(fxAtan2Turns(d.x,d.z)-o.yaw));
+    auto angle=(d.x == Real{}&&d.z == Real{})?Real{}:fxAbs(detail::sensesWrapTurns(fxAtan2Turns(d.x,d.z)-o.yaw));
     auto consider=[&](SightZone z,int64_t v){if(v>s.baseMilli){s.baseMilli=v;s.zone=z;}};
     if(angle<=c.halfAngle&&s.distance<=c.range)
         consider(SightZone::Focus,s.distance<=c.nearRange?c.nearMilli:c.nearMilli-(c.nearMilli-c.farMilli)*detail::ratioMilli(s.distance-c.nearRange,c.range-c.nearRange)/kSensesFull);
@@ -254,7 +254,7 @@ inline int64_t disguiseScale(const SenseDefinitions& defs,const SensesState& s,i
 inline std::vector<SearchPoint> planSearch(const SearchConfig& c,Vec3 lastKnown,const std::vector<SearchCandidate>& sorted){
     std::vector<SearchPoint> out{{0,0,lastKnown}};
     if(c.maxPoints<=1)return out;
-    using Ranked=std::pair<Fixed,const SearchCandidate*>;
+    using Ranked=std::pair<Real,const SearchCandidate*>;
     const auto r=c.candidateRadius*c.candidateRadius;
     const auto before=[](const Ranked& a,const Ranked& b){return a.first<b.first;};
     if(c.maxPoints<=kSensesMaxPoints){
@@ -297,13 +297,13 @@ inline bool validInput(const SensesConfig& c,const SenseDefinitions& defs,const 
     if(in.observers.size()>kSensesMaxAgents||in.targets.size()>kSensesMaxAgents||in.noises.size()>kSensesMaxNoises||in.candidates.size()>kSensesMaxCandidates)return false;
     auto unique=[](const auto& v){for(std::size_t i=0;i<v.size();++i)if(v[i].id<=0||(i&&v[i].id<=v[i-1].id))return false;return true;};
     if(!unique(in.observers)||!unique(in.targets)||!unique(in.noises)||!unique(in.candidates))return false;
-    for(const auto& o:in.observers)if(o.team<0||!sensesBounded(o.position)||o.yaw< -1_fx||o.yaw>1_fx||o.eyeHeight<Fixed{}||o.eyeHeight>100_fx||!scale(o.sightMilli)||!scale(o.hearingMilli)||!scale(o.trailMilli))return false;
+    for(const auto& o:in.observers)if(o.team<0||!sensesBounded(o.position)||o.yaw< -1_fx||o.yaw>1_fx||o.eyeHeight<Real{}||o.eyeHeight>100_fx||!scale(o.sightMilli)||!scale(o.hearingMilli)||!scale(o.trailMilli))return false;
     for(const auto& t:in.targets){
         if(t.team<0||!sensesBounded(t.position)||!scale(t.lightMilli)||!scale(t.coverMilli)||!scale(t.stanceMilli)||!scale(t.visibilityMilli)||!scale(t.trailMilli)||t.zone<0)return false;
         if(t.actions.size()>kSensesMaxList||t.enterHiding<0||(t.enterHiding&&!defs.spots.contains(t.enterHiding))||t.equipDisguise< -1||(t.equipDisguise>0&&!defs.disguises.contains(t.equipDisguise)))return false;
         for(auto a:t.actions)if(a<=0)return false;
     }
-    for(const auto& n:in.noises)if(n.source<0||n.team<0||!sensesBounded(n.position)||n.radius<=Fixed{}||n.radius>c.hearing.maxRadius||!scale(n.loudnessMilli))return false;
+    for(const auto& n:in.noises)if(n.source<0||n.team<0||!sensesBounded(n.position)||n.radius<=Real{}||n.radius>c.hearing.maxRadius||!scale(n.loudnessMilli))return false;
     for(const auto& x:in.candidates)if(!sensesBounded(x.position)||x.spot<0||(x.spot&&!defs.spots.contains(x.spot)))return false;
     return true;
 }
@@ -326,7 +326,7 @@ public:
             std::vector<Tree::Entry> points;points.reserve(list.size());
             for(std::size_t i=0;i<list.size();++i){
                 const auto p=position(list[i]);
-                const Tree::Point raw{p.x.raw,p.y.raw,p.z.raw};
+                const Tree::Point raw{q16(p.x),q16(p.y),q16(p.z)};
                 points.push_back({i,{raw,raw}});
             }
             tree_.build(points);
@@ -335,11 +335,11 @@ public:
             for(std::size_t i=0;i<list.size();++i)candidates_.push_back(i);
         }
     }
-    const std::vector<std::size_t>& query(Vec3 center,Fixed range){
+    const std::vector<std::size_t>& query(Vec3 center,Real range){
         if(indexed_){
-            const int64_t radius=range.raw+Fixed::kOne;
-            tree_.query({{center.x.raw-radius,center.y.raw-radius,center.z.raw-radius},
-                         {center.x.raw+radius,center.y.raw+radius,center.z.raw+radius}},candidates_);
+            const int64_t radius=q16(range)+kQ16One;
+            tree_.query({{q16(center.x)-radius,q16(center.y)-radius,q16(center.z)-radius},
+                         {q16(center.x)+radius,q16(center.y)+radius,q16(center.z)+radius}},candidates_);
         }
         return candidates_;
     }

@@ -150,8 +150,8 @@ inline BridgeSpec readBridgeSpec(const Json& json, const std::string& path = "br
 
 namespace bridgeDetail {
 
-inline Fixed toFixedMm(float v) {
-    return Fixed::fromRatio(int64_t(std::llround(double(v) * 1000.)), 1000);
+inline Real toFixedMm(float v) {
+    return Real::fromRatio(int64_t(std::llround(double(v) * 1000.)), 1000);
 }
 
 inline const char* validateBridgeSpec(const BridgeSpec& spec, uint32_t yaw) {

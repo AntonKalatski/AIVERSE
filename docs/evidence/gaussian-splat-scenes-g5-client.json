@@ -1,0 +1,28 @@
+{
+  "sha": "f7edb6a654f4fc23f8b31902d5806ee24d51c7d1",
+  "argv": [
+    "env",
+    "-u",
+    "HTTPS_PROXY",
+    "-u",
+    "https_proxy",
+    "AIVERSE_SCREENSHOT=build/g5-client.ppm",
+    "AIVERSE_EXIT_AFTER_FRAMES=240",
+    "xvfb-run",
+    "-a",
+    "-s",
+    "-screen 0 1280x720x24",
+    "build/AiverseGame",
+    "--project",
+    "demos/splat-scene",
+    "--map",
+    "0",
+    "--size",
+    "1280x720",
+    "--gfx",
+    "vulkan"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g5-client.log.txt",
+  "sha256": "484354400d41aa61653ed4b46eee9e5311b4512ed4ecd1f441fdea9025e5444c"
+}

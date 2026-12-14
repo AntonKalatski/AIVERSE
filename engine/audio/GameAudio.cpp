@@ -33,7 +33,7 @@ constexpr double kBattleLeave = 15.0;    // seconds of calm before leaving battl
 
 constexpr float kFlyHeight = 2.4f;     // matches GameView's flying height
 
-float fl(Fixed f) { return float(f.toDouble()); }
+float fl(Real f) { return float(f.toDouble()); }
 
 } // namespace
 
@@ -328,7 +328,7 @@ void GameAudio::updateConstructionLoops(Simulation& sim) {
     if (!hasConstructionLoops_ || !core) return;
     for (auto& entry : constructionVoices_) entry.second.seen = false;
     sim.world().each<Unit, Transform, Owner>([&](Entity e, Unit& unit, Transform& tr, Owner& owner) {
-        if (!(unit.flags & kUnitUnderConstruction) || unit.hp.raw <= 0 || unit.type >= types_.size()) return;
+        if (!(unit.flags & kUnitUnderConstruction) || unit.hp <= Real{} || unit.type >= types_.size()) return;
         const SoundId sound = types_[unit.type].constructionLoop;
         if (sound == kNoSound || (viewer_ && owner.player != viewer_ && !core->isVisible(sim, viewer_, tr.pos))) return;
         const float x = fl(tr.pos.x), y = fl(tr.pos.y), z = fl(tr.pos.z);

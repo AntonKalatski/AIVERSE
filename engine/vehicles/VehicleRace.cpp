@@ -9,7 +9,7 @@
 
 namespace aiverse::vehicles {
 
-std::shared_ptr<const VehicleRace> VehicleRace::read(World& w, const Json& rules, const Json& map, Fixed metresPerUnit,
+std::shared_ptr<const VehicleRace> VehicleRace::read(World& w, const Json& rules, const Json& map, Real metresPerUnit,
                                                      uint32_t tickRate, const DriveRules& drive) {
     w.eraseResource<RaceState>();
     if (!map.has("race")) return nullptr;
@@ -23,7 +23,7 @@ std::shared_ptr<const VehicleRace> VehicleRace::read(World& w, const Json& rules
     d->mapGrid = t.grid;
     if (!t.line.empty()) d->line = lib::bots::makeRaceLine(t.line);
     // the bots steer in units of the cars' steering lock
-    if (!drive.vehicles.empty() && drive.vehicles.front().def.wheeled.maxSteer.raw > 0) d->config.bot.maxSteer = drive.vehicles.front().def.wheeled.maxSteer;
+    if (!drive.vehicles.empty() && drive.vehicles.front().def.wheeled.maxSteer > Real{}) d->config.bot.maxSteer = drive.vehicles.front().def.wheeled.maxSteer;
     if (!lm::valid(d->config)) throw std::runtime_error("race: invalid race settings");
     for (auto& p : map["players"].items()) d->bots.push_back(p.getBool("bot", false));
     w.setResource<RaceState>();
@@ -106,8 +106,8 @@ std::vector<Vec3> VehicleRace::possibleRespawnPositions(const World& w) const {
  // current/grid respawn target. A missing or inconsistent controller falls
  // back to the full conservative set rather than guessing at its movement.
 std::vector<Vec3> VehicleRace::imminentRespawnPositions(const World& w,
-                                                        Fixed maxTravel)const {
-    if(maxTravel<=Fixed{})return possibleRespawnPositions(w);
+                                                        Real maxTravel)const {
+    if(maxTravel<=Real{})return possibleRespawnPositions(w);
     const auto* state=VehicleRace::state(w);
     if(!state || !state->started || state->racers.empty())return {};
     lm::RaceCourse c=course;
@@ -142,7 +142,7 @@ std::vector<Vec3> VehicleRace::imminentRespawnPositions(const World& w,
         // A plane-distance test alone would incorrectly pin checkpoints
         // thousands of metres away along that plane.
         const Vec3 delta=drive->controller.position-checkpoint.gate.center;
-        const Fixed reachable=maxTravel+checkpoint.gate.radius;
+        const Real reachable=maxTravel+checkpoint.gate.radius;
         if(delta.lengthSq()<=reachable*reachable)
             positions.push_back(checkpoint.respawn);
     }

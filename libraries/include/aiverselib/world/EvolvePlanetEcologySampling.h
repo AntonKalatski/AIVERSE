@@ -16,7 +16,7 @@ inline constexpr size_t kMaxPlanetEcologySamples=4096;
 struct PlanetWeatherSource {
     Entity cell=kNullEntity;
     Vec3 ground{}; // canonical simulation-space location from PHYSIS/host owner
-    Fixed maxGroundDistance{};
+    Real maxGroundDistance{};
     // Explicit gameplay approximation. PHYSIS surface wetness is NOT soil
     // water content. Only opt-in owners may use it as an upper bound.
     bool capWaterBySurfaceWetness=false;
@@ -30,7 +30,7 @@ struct PlanetEcologyRequest {
 };
 struct PlanetWeatherObservation {
     Entity cell=kNullEntity;
-    Fixed temperature{},humidity{},rain{},wetness{},snowpack{},ice{};
+    Real temperature{},humidity{},rain{},wetness{},snowpack{},ice{};
 };
 struct PlanetEcologySample {
     int body=-1,face=-1,x=-1,y=-1,surfaceCell=-1;
@@ -43,10 +43,10 @@ inline bool validClimate(const terraweave::ForestEcologyClimate& c){
     return c.sunPermille<=1000&&c.floodedPermille<=1000&&
         c.waterPermille<=1000&&c.nutrientsPermille<=1000;
 }
-inline bool normalized(Fixed v){return v>=Fixed{}&&v<=Fixed::fromInt(1);}
+inline bool normalized(Real v){return v>=Real{}&&v<=Real::fromInt(1);}
 inline bool grounded(const game::Surface& surface,Vec3 position){
     return fxAbs(surface.altitude(position)-surface.heightAt(position))<=
-        Fixed::fromRatio(1,8);
+        Real::fromRatio(1,8);
 }
 }
 
@@ -82,8 +82,8 @@ inline std::optional<std::vector<PlanetEcologySample>> samplePlanetEcology(
             const auto weatherPoint=lib::worldprocess::surfaceFrame(&surface,source.ground);
             if(!weatherPoint||weatherPoint->body!=point->body||
                !planet_ecology_detail::grounded(surface,source.ground)||
-               source.maxGroundDistance<Fixed{}||
-               source.maxGroundDistance>Fixed::fromInt(4096))return {};
+               source.maxGroundDistance<Real{}||
+               source.maxGroundDistance>Real::fromInt(4096))return {};
             const auto distance=lib::worldprocess::surfaceGroundDistance(&surface,*point,*weatherPoint);
             if(!distance||*distance>source.maxGroundDistance)return {};
             const auto* air=world.tryGetConst<physis::Atmosphere>(source.cell);
@@ -91,11 +91,11 @@ inline std::optional<std::vector<PlanetEcologySample>> samplePlanetEcology(
             if(!air||!soil||!planet_ecology_detail::normalized(air->humidity)||
                !planet_ecology_detail::normalized(air->rain)||
                !planet_ecology_detail::normalized(soil->wetness)||
-               !planet_ecology_detail::normalized(soil->ice)||soil->snowpack<Fixed{})return {};
+               !planet_ecology_detail::normalized(soil->ice)||soil->snowpack<Real{})return {};
             sample.weather=PlanetWeatherObservation{source.cell,air->temperature,
                 air->humidity,air->rain,soil->wetness,soil->snowpack,soil->ice};
             if(source.capWaterBySurfaceWetness){
-                const auto wet=uint32_t(soil->wetness.raw*1000/Fixed::kOne);
+                const auto wet=uint32_t(q16(soil->wetness)*1000/kQ16One);
                 sample.climate.waterPermille=std::min(sample.climate.waterPermille,wet);
             }
         }
@@ -105,7 +105,7 @@ inline std::optional<std::vector<PlanetEcologySample>> samplePlanetEcology(
         });
         // Mean-sea inundation overrides dry-soil proxies only on opted-in
         // conserved seas. No new ecology or hydrology state.
-        const auto shore=game::samplePlanetShore(world,surface,request.ground,Fixed{});
+        const auto shore=game::samplePlanetShore(world,surface,request.ground,Real{});
         if(shore&&shore->water.submerged&&world.has<game::PlanetSeaVolumeComponent>(shore->water.body)){
             sample.climate.floodedPermille=1000;sample.climate.waterPermille=1000;
         }

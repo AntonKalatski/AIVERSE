@@ -178,10 +178,10 @@ const Json& Json::operator[](const std::string& key) const {
 }
 const Json& Json::operator[](size_t i) const { return i < array_.size() ? array_[i] : kNullJson; }
 
-Fixed Json::fx(Fixed def) const {
+Real Json::fx(Real def) const {
     if (type_ != Type::Number) return def;
     bool ok = false;
-    Fixed f = Fixed::parse(text_, &ok);
+    Real f = Real::parse(text_, &ok);
     if (!ok) throw JsonError("number '" + text_ + "' is not a plain decimal (exponents are not allowed in game data)");
     return f;
 }
@@ -194,13 +194,15 @@ int64_t Json::integer(int64_t def) const {
     const char* last = first + text_.size();
     const auto [end, error] = std::from_chars(first, last, exact);
     if (error == std::errc() && end == last) return exact;
+    if (error == std::errc::result_out_of_range && end == last)   // both numeric modes refuse, never wrap
+        throw JsonError("integer '" + text_ + "' is out of range");
     return fx().toInt();
 }
 
 
 // ---------------------------------------------------------------- building / editing
 
-Json Json::number(Fixed v) { return number(v.toDouble(), 5); }
+Json Json::number(Real v) { return number(v.toDouble(), 5); }
 Json Json::number(int64_t v) { Json j; j.type_ = Type::Number; j.text_ = std::to_string(v); return j; }
 Json Json::number(double v, int decimals) {
     Json j;

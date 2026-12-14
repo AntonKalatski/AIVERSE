@@ -38,7 +38,7 @@ int main(int argc,char** argv) {
         const auto selected=game::authoredTerrainWater(map);
         check(selected && !selected->has("terrain"),"publish only the water manifest");
         const auto parsed=parse(*selected);
-        check(parsed.surfaces.size()==1 && parsed.surfaces[0].body.surfaceY==Fixed::fromRatio(5,4),
+        check(parsed.surfaces.size()==1 && parsed.surfaces[0].body.surfaceY==Real::fromRatio(5,4),
               "authored water over impassable terrain keeps its exact level");
         map.set("nereidWater",Json::object());
         bool rejected=false;

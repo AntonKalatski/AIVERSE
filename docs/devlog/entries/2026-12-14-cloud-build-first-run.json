@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-14-cloud-build-first-run",
+  "date": "2026-12-14",
+  "system": "build",
+  "title": "Облачная сборка: первый настоящий прогон на всех шести платформах",
+  "summary": "Самопроверка облачной сборки собрала шаблон skirmish на GitHub Actions под Windows, Linux, Android, macOS, iOS и веб. По пути нашлась и исправлена ошибка движка, из-за которой не собирался Windows Release-клиент игры; исправление вошло в 4.1.0.",
+  "body": [
+    "Прогон на обычных раннерах GitHub без кэша: веб 18 минут, Windows 20, Android 19, Linux 20, macOS .app 76, iOS около 115. Mac-задача собирает macOS и iOS по очереди, поэтому обе платформы вместе занимают около трёх часов; для приватного репозитория минуты Mac считаются в десять раз дороже, для публичного бесплатны. Время записано в docs/cloud-build.md.",
+    "Windows-задача упала на ошибке в main: когда Release-сборка выбрасывает текст Metal-шейдеров, MSVC пропускает этот блок, не разбирая сырые строки, и директива #endif внутри шейдера террейна закрывала защиту раньше времени. Исправление и новая проверка tests/build/build-size/msl_skipped_directives.py для всех 52 файлов с Metal-текстом влиты в main до тега 4.1.0.",
+    "Карточка Studio доработана по ответам настоящего прогона: служебные предупреждения раннеров GitHub скрыты, заметки общей Mac-задачи делятся на macOS и iOS, у упавшей платформы виден шаг, на котором она упала, у идущей — сколько она уже собирается. Демо карточки в браузере показывает записанный настоящий прогон."
+  ],
+  "status": "done",
+  "verified": "Прогоны cloud-build-selftest 49270284433 (Linux, Android, веб, macOS успешно; Windows упал на ошибке движка), 49274550517 (Windows с исправлением успешно), 49289009925 (iOS успешно). 17 тестов tools/cloudbuild, тесты Studio web 100/100 и tsc, tests/build/build-size/run.sh.",
+  "limits": "Подпись в облаке не проверялась: в репозитории нет секретов, поэтому Android подписан отладочным ключом, macOS ad-hoc, iOS — приложение для симулятора и проект Xcode без .ipa. Скачивание артефактов из этого окружения не проверено (хранилище артефактов GitHub закрыто сетью); нативная Studio на macOS/Windows не запускалась.",
+  "branch": "claude/project-thread-exj8fi",
+  "commit": "746d1430",
+  "author": "agents",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-cloud-build/studio-run.jpg",
+      "caption": "Карточка «Собрать в облаке» с настоящим прогоном: по платформам, время, предупреждения о подписи, минуты раннеров",
+      "captionEn": "The Build in the cloud card with a real run: per platform, time, signing warnings, runner minutes"
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/cloud-build.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/cloud-build.md"
+    }
+  ],
+  "titleEn": "Cloud builds: first real run on all six platforms",
+  "summaryEn": "The cloud build self-test built the skirmish template on GitHub Actions for Windows, Linux, Android, macOS, iOS and web. On the way it found and fixed an engine bug that broke the Windows Release client of games; the fix went into 4.1.0.",
+  "bodyEn": [
+    "A run on standard GitHub runners with no cache: web 18 minutes, Windows 20, Android 19, Linux 20, macOS .app 76, iOS about 115. The Mac job builds macOS and iOS one after the other, so both together take about three hours; in a private repository Mac minutes count ten times, in a public one they are free. The times are in docs/cloud-build.md.",
+    "The Windows job failed on a bug in main: when a Release build drops the Metal shader text, MSVC skips that block without lexing raw strings, and an #endif inside the terrain shader closed the guard too early. The fix and a new check, tests/build/build-size/msl_skipped_directives.py, over all 52 files with Metal text landed in main before the 4.1.0 tag.",
+    "The Studio card was tuned on the answers of the real run: GitHub runner housekeeping warnings are hidden, notes of the shared Mac job are split into macOS and iOS, a failed platform shows the step where it broke, a running one how long it has been building. The browser demo of the card shows the recorded real run."
+  ],
+  "verifiedEn": "cloud-build-selftest runs 49270284433 (Linux, Android, web, macOS succeeded; Windows failed on the engine bug), 49274550517 (Windows with the fix succeeded), 49289009925 (iOS succeeded). 17 tools/cloudbuild tests, Studio web tests 100/100 and tsc, tests/build/build-size/run.sh.",
+  "limitsEn": "Signing in the cloud was not verified: the repository has no secrets, so Android is signed with the debug key, macOS ad-hoc, iOS is a Simulator app and an Xcode project without an .ipa. Artifact download was not verified from this environment (GitHub's artifact storage is blocked by its network); native Studio on macOS/Windows was not run."
+}

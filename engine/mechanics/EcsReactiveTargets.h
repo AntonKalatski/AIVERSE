@@ -30,22 +30,22 @@ struct ReactiveTargetComponent {
     // Shape (range space): bottom centre of the plate on its hinge; the plate is width x height,
     // thickness deep, facing -Z.
     Vec3 base{};
-    Fixed width = Fixed::fromRatio(1, 2), height = Fixed::fromRatio(7, 10), thickness = Fixed::fromRatio(1, 40);
-    Fixed bullHeight = Fixed::fromRatio(45, 100);   // ring centre above base
-    Fixed ringWidth = Fixed::fromRatio(5, 100);     // 10 points inside the first ring, -1 per ring, at least 1
-    Fixed knockHeight = Fixed::fromRatio(55, 100);  // fraction of height: hits above knock the plate down
-    Fixed spinEdge = Fixed::fromRatio(70, 100);     // fraction of the half width: hits outside spin the plate
+    Real width = Real::fromRatio(1, 2), height = Real::fromRatio(7, 10), thickness = Real::fromRatio(1, 40);
+    Real bullHeight = Real::fromRatio(45, 100);   // ring centre above base
+    Real ringWidth = Real::fromRatio(5, 100);     // 10 points inside the first ring, -1 per ring, at least 1
+    Real knockHeight = Real::fromRatio(55, 100);  // fraction of height: hits above knock the plate down
+    Real spinEdge = Real::fromRatio(70, 100);     // fraction of the half width: hits outside spin the plate
     uint32_t resetTicks = 180;                      // time lying down before it rises
     // Reaction tuning (radians, radians per second).
-    Fixed fallAngle = Fixed::fromRatio(145, 100);   // ~83 degrees backwards
-    Fixed fallImpulse = Fixed::fromRatio(25, 10), fallGravity = 14_fx;
-    Fixed riseSpeed = Fixed::fromRatio(16, 10);
-    Fixed wobbleImpulse = Fixed::fromRatio(18, 10), spinImpulse = 9_fx;
-    Fixed springStiffness = 90_fx, springDamping = 7_fx;
+    Real fallAngle = Real::fromRatio(145, 100);   // ~83 degrees backwards
+    Real fallImpulse = Real::fromRatio(25, 10), fallGravity = 14_fx;
+    Real riseSpeed = Real::fromRatio(16, 10);
+    Real wobbleImpulse = Real::fromRatio(18, 10), spinImpulse = 9_fx;
+    Real springStiffness = 90_fx, springDamping = 7_fx;
     // State.
     ReactiveTargetPhase phase = ReactiveTargetPhase::Ready;
-    Fixed pitch{}, pitchRate{};   // about the hinge (+X axis): positive falls away from the firers
-    Fixed yaw{}, yawRate{};       // about the post (+Y axis)
+    Real pitch{}, pitchRate{};   // about the hinge (+X axis): positive falls away from the firers
+    Real yaw{}, yawRate{};       // about the post (+Y axis)
     uint32_t phaseTick = 0;
     uint32_t hits = 0;
 };
@@ -59,7 +59,7 @@ struct ReactiveShotEvent {
     bool hit = false;              // a reactive target took it
     Entity target = kNullEntity;
     Vec3 point{};                  // range space
-    Fixed localX{}, localY{};      // hit point on the plate: across from its centre, up from its base
+    Real localX{}, localY{};      // hit point on the plate: across from its centre, up from its base
     int32_t score = 0;
     ReactiveTargetReaction reaction = ReactiveTargetReaction::None;
 };
@@ -75,7 +75,7 @@ struct ReactiveRangeSession {
 // key, automatically returned when the holder leaves the zone. Zone is an XZ rectangle.
 struct StationItemComponent {
     Vec3 stand{};
-    Fixed pickupRadius = Fixed::fromRatio(15, 10);
+    Real pickupRadius = Real::fromRatio(15, 10);
     Vec2 zoneMin{}, zoneMax{};
     bool held = false;
 };
@@ -106,42 +106,42 @@ inline bool stationFireAllowed(const StationItemComponent& item, Vec3 holder) {
 struct RangeStationInputComponent {
     Vec3 holder{};                 // feet position, range space
     Vec3 origin{}, delta{};        // shot ray (muzzle/eye to max distance), range space
-    Fixed maximumFraction = 1_fx;  // host obstruction (wall/backstop hit) along delta
+    Real maximumFraction = 1_fx;  // host obstruction (wall/backstop hit) along delta
     bool use = false, trigger = false, reload = false;   // one-shot presses
     StationItemAction lastAction = StationItemAction::None;   // written by the system
 };
 
-inline int32_t reactiveTargetScore(const ReactiveTargetComponent& t, Fixed localX, Fixed localY) {
-    if (t.ringWidth <= Fixed{}) return 1;
-    const Fixed dy = localY - t.bullHeight;
-    const Fixed d = fxSqrt(localX * localX + dy * dy);
+inline int32_t reactiveTargetScore(const ReactiveTargetComponent& t, Real localX, Real localY) {
+    if (t.ringWidth <= Real{}) return 1;
+    const Real dy = localY - t.bullHeight;
+    const Real d = fxSqrt(localX * localX + dy * dy);
     const int64_t ring = (d / t.ringWidth).toInt();
     return int32_t(std::max<int64_t>(1, 10 - ring));
 }
 inline bool reactiveTargetHittable(const ReactiveTargetComponent& t) {
     return t.phase == ReactiveTargetPhase::Ready || t.phase == ReactiveTargetPhase::Wobble ||
-           (t.phase == ReactiveTargetPhase::Spin && fxAbs(t.yaw) < Fixed::fromRatio(35, 100));
+           (t.phase == ReactiveTargetPhase::Spin && fxAbs(t.yaw) < Real::fromRatio(35, 100));
 }
 // Upright plate box (a spinning plate is only hittable while nearly square to the line).
 inline world::Bounds reactiveTargetBounds(const ReactiveTargetComponent& t) {
-    const Fixed hw = t.width / 2, ht = t.thickness / 2;
+    const Real hw = t.width / 2, ht = t.thickness / 2;
     return {{t.base.x - hw, t.base.y, t.base.z - ht}, {t.base.x + hw, t.base.y + t.height, t.base.z + ht}};
 }
 
 // Applies one hit at plate-local (x across, y up). Returns the reaction.
-inline ReactiveTargetReaction applyReactiveHit(ReactiveTargetComponent& t, Fixed localX, Fixed localY, uint32_t tick) {
+inline ReactiveTargetReaction applyReactiveHit(ReactiveTargetComponent& t, Real localX, Real localY, uint32_t tick) {
     ++t.hits;
-    const Fixed halfWidth = t.width / 2;
+    const Real halfWidth = t.width / 2;
     if (fxAbs(localX) >= halfWidth * t.spinEdge) {
-        t.yawRate += localX > Fixed{} ? -t.spinImpulse : t.spinImpulse;   // struck on the right edge: turns away to the left
+        t.yawRate += localX > Real{} ? -t.spinImpulse : t.spinImpulse;   // struck on the right edge: turns away to the left
         if (t.phase == ReactiveTargetPhase::Ready || t.phase == ReactiveTargetPhase::Wobble) t.phase = ReactiveTargetPhase::Spin;
         t.phaseTick = tick;
         return ReactiveTargetReaction::Spin;
     }
     if (localY >= t.height * t.knockHeight) {
         t.phase = ReactiveTargetPhase::Falling;
-        t.pitchRate = fxMax(t.pitchRate, Fixed{}) + t.fallImpulse;
-        t.yaw = Fixed{}; t.yawRate = Fixed{};
+        t.pitchRate = fxMax(t.pitchRate, Real{}) + t.fallImpulse;
+        t.yaw = Real{}; t.yawRate = Real{};
         t.phaseTick = tick;
         return ReactiveTargetReaction::KnockDown;
     }
@@ -152,9 +152,9 @@ inline ReactiveTargetReaction applyReactiveHit(ReactiveTargetComponent& t, Fixed
 }
 
 // One fixed tick of target motion.
-inline void stepReactiveTarget(ReactiveTargetComponent& t, uint32_t tick, Fixed dt) {
-    const Fixed settle = Fixed::fromRatio(1, 100);
-    auto spring = [&](Fixed& angle, Fixed& rate) {
+inline void stepReactiveTarget(ReactiveTargetComponent& t, uint32_t tick, Real dt) {
+    const Real settle = Real::fromRatio(1, 100);
+    auto spring = [&](Real& angle, Real& rate) {
         rate += (-(angle * t.springStiffness) - rate * t.springDamping) * dt;
         angle += rate * dt;
         return fxAbs(angle) < settle && fxAbs(rate) < settle * 4;
@@ -163,14 +163,14 @@ inline void stepReactiveTarget(ReactiveTargetComponent& t, uint32_t tick, Fixed 
     case ReactiveTargetPhase::Ready: break;
     case ReactiveTargetPhase::Wobble: {
         const bool pitchRest = spring(t.pitch, t.pitchRate);
-        if (pitchRest) { t.pitch = t.pitchRate = Fixed{}; t.phase = ReactiveTargetPhase::Ready; }
+        if (pitchRest) { t.pitch = t.pitchRate = Real{}; t.phase = ReactiveTargetPhase::Ready; }
         break;
     }
     case ReactiveTargetPhase::Spin: {
         const bool yawRest = spring(t.yaw, t.yawRate);
         const bool pitchRest = spring(t.pitch, t.pitchRate);
         if (yawRest && pitchRest) {
-            t.yaw = t.yawRate = t.pitch = t.pitchRate = Fixed{};
+            t.yaw = t.yawRate = t.pitch = t.pitchRate = Real{};
             t.phase = ReactiveTargetPhase::Ready;
         }
         break;
@@ -179,7 +179,7 @@ inline void stepReactiveTarget(ReactiveTargetComponent& t, uint32_t tick, Fixed 
         t.pitchRate += t.fallGravity * dt;
         t.pitch += t.pitchRate * dt;
         if (t.pitch >= t.fallAngle) {
-            t.pitch = t.fallAngle; t.pitchRate = Fixed{};
+            t.pitch = t.fallAngle; t.pitchRate = Real{};
             t.phase = ReactiveTargetPhase::Down; t.phaseTick = tick;
         }
         break;
@@ -188,8 +188,8 @@ inline void stepReactiveTarget(ReactiveTargetComponent& t, uint32_t tick, Fixed 
         break;
     case ReactiveTargetPhase::Rising:
         t.pitch -= t.riseSpeed * dt;
-        if (t.pitch <= Fixed{}) {
-            t.pitch = t.pitchRate = Fixed{};
+        if (t.pitch <= Real{}) {
+            t.pitch = t.pitchRate = Real{};
             t.phase = ReactiveTargetPhase::Ready; t.phaseTick = tick;
         }
         break;
@@ -241,7 +241,7 @@ inline void addReactiveRangeSystems(Simulation& sim, const std::string& prefix) 
             session->events.push_back(event);
             HitscanIntentComponent intent;
             intent.origin = in.origin; intent.delta = in.delta;
-            intent.maximumFraction = fxClamp(in.maximumFraction, Fixed{}, 1_fx);
+            intent.maximumFraction = fxClamp(in.maximumFraction, Real{}, 1_fx);
             intent.shotId = event.shotId; intent.requested = true;
             if (auto* existing = world.tryGet<HitscanIntentComponent>(firer)) *existing = intent;
             else world.add<HitscanIntentComponent>(firer, intent);
@@ -268,7 +268,7 @@ inline void addReactiveRangeSystems(Simulation& sim, const std::string& prefix) 
             auto* target = world.tryGet<ReactiveTargetComponent>(hit.target);
             auto* session = world.resource<ReactiveRangeSession>();
             if (!target || !session) return;
-            const Fixed localX = hit.point.x - target->base.x, localY = hit.point.y - target->base.y;
+            const Real localX = hit.point.x - target->base.x, localY = hit.point.y - target->base.y;
             const int32_t score = reactiveTargetScore(*target, localX, localY);
             const auto reaction = applyReactiveHit(*target, localX, localY, current.tick());
             ++session->hits;
@@ -284,7 +284,7 @@ inline void addReactiveRangeSystems(Simulation& sim, const std::string& prefix) 
         World& world = current.world();
         auto* targets = world.prepareExistingWrite<ReactiveTargetComponent>();
         if (!targets) return;
-        const Fixed dt = Fixed::fromRatio(1, int64_t(std::max<uint32_t>(1, current.config().tickRate)));
+        const Real dt = Real::fromRatio(1, int64_t(std::max<uint32_t>(1, current.config().tickRate)));
         for (size_t i = 0; i < targets->size(); ++i)
             if (world.alive(targets->entityAt(i))) stepReactiveTarget(targets->dataAt(i), current.tick(), dt);
     });
@@ -294,7 +294,7 @@ inline void addReactiveRangeSystems(Simulation& sim, const std::string& prefix) 
 inline Vec2 reactiveShotSpread(uint32_t shotId, uint64_t seed) {
     uint64_t x = seed ^ (uint64_t(shotId) * 0x9E3779B97F4A7C15ull);
     x ^= x >> 31; x *= 0xBF58476D1CE4E5B9ull; x ^= x >> 29; x *= 0x94D049BB133111EBull; x ^= x >> 32;
-    const auto unit = [](uint32_t v) { return Fixed::fromRaw(int64_t(v % 131073u) - 65536); };
+    const auto unit = [](uint32_t v) { return fromQ16(int64_t(v % 131073u) - 65536); };
     return {unit(uint32_t(x)), unit(uint32_t(x >> 32))};
 }
 

@@ -88,7 +88,7 @@ inline std::shared_ptr<const spectra::DataInterfaceRegistry> buildStudioSpectraF
         registry->bind("nereid",[surfaces](std::string_view c,render::float3 p,float& v){
             if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)||
                std::abs(p.x)>1e6f||std::abs(p.y)>1e6f||std::abs(p.z)>1e6f)return false;
-            const auto fixed=[](float x){return Fixed::fromRaw(int64_t(std::llround(double(x)*Fixed::kOne)));};
+            const auto fixed=[](float x){return fromQ16(int64_t(std::llround(double(x)*kQ16One)));};
             const Vec3 at{fixed(p.x),fixed(p.y),fixed(p.z)};
             lib::nereid::WaterSample result;
             uint32_t rank=0;
@@ -103,14 +103,14 @@ inline std::shared_ptr<const spectra::DataInterfaceRegistry> buildStudioSpectraF
             if(c=="found"){v=result.found?1.f:0.f;return true;}
             if(!result.found)return false;
             if(c=="submerged"){v=result.submerged?1.f:0.f;return true;}
-            Fixed n{};
+            Real n{};
             if(c=="depth")n=result.depth;
             else if(c=="thickness")n=result.surfaceY-result.bottomY;
             else if(c=="surface_x")n=at.x;
             else if(c=="surface_y")n=result.surfaceY;
             else if(c=="surface_z")n=at.z;
-            else if(c=="up_y")n=Fixed::fromInt(1);
-            else if(c=="up_x"||c=="up_z")n=Fixed{};
+            else if(c=="up_y")n=Real::fromInt(1);
+            else if(c=="up_x"||c=="up_z")n=Real{};
             else if(c=="flow_x")n=result.flow.x;
             else if(c=="flow_y")n=result.flow.y;
             else if(c=="flow_z")n=result.flow.z;

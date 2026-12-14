@@ -34,6 +34,7 @@ struct FogVolume {
     float density=.1f; // extinction per world unit
     float3 color{.8f,.85f,.9f}; // linear scattering albedo
     FogStructure structure;
+    bool fieldMask=false; // scale density by the FogFieldMask (fog of war 3D); ignored without a mask
 };
 struct FogReveal {
     uint32_t id=0; // separate namespace from fog volumes
@@ -44,6 +45,27 @@ struct LocalFogSettings {
     bool enabled=false;
     float maxDistance=1000, ambient=.5f, anisotropy=.3f;
     float selfShadow=0, shadowDistance=30; // optical-depth sun march; opt-in
+};
+// Optional 2D density field over the ground for volumes with fieldMask (fog of war in 3D, docs/fog-of-war.md).
+// field: R8, 0 = never seen, 0.5 = remembered, 1 = in sight; texel (x, z) covers world [origin + (x, z) * cell].
+// Density multiplier: unexplored / explored / visible, interpolated along the field. Presentation only.
+struct FogFieldMask {
+    gfx::TextureHandle field;
+    float originX=0, originZ=0, sizeX=0, sizeZ=0;   // world extent of the whole texture
+    float unexplored=1, explored=.15f, visible=0;
+    // Bank shape (height>0): the multiplier sets the local top of the layer instead of only thinning it, so
+    // the layer is `height` tall over never-seen ground and slopes down into a wall at the sight edge.
+    // Top = groundY + height * multiplier * (1 +- billow), soft over `softTop` of the height.
+    float groundY=0, height=0, softTop=.35f, billow=.5f, billowScale=6;
+    // Shroud (shroud=true): instead of a bank, a low layer `height` tall fading upwards, its density the multiplier,
+    // plus smoke of `edge` strength on the sight boundary (field ~0.75, `edgeWidth` wide in field units).
+    bool shroud=false;
+    float edge=0, edgeWidth=.12f;
+    // Optional ground height map (R8, linear): the layer follows the relief. Height at a point = groundMin +
+    // texel * groundRange; the texture covers world [groundOriginX/Z, + groundSizeX/Z]. Invalid: flat groundY.
+    gfx::TextureHandle ground;
+    float groundOriginX=0, groundOriginZ=0, groundSizeX=0, groundSizeZ=0, groundMin=0, groundRange=0;
+    bool valid()const{return field.valid()&&sizeX>0&&sizeZ>0;}
 };
 float fogRegionWeight(const FogRegion&,float3 point);
 // Validated, bounded runtime ownership. Failed edits leave previous state intact.
@@ -67,7 +89,8 @@ public:
     void shutdown(gfx::Device&);
     bool draw(gfx::Device&,const PostFrame&,const LocalFogSettings&,const LocalFogScene&,int quality,
               gfx::TextureHandle source,gfx::TextureHandle depth,gfx::TextureHandle target,
-              gfx::TextureHandle scratchDepth,gfx::BufferHandle triangle,double seconds=0);
+              gfx::TextureHandle scratchDepth,gfx::BufferHandle triangle,double seconds=0,
+              const FogFieldMask* mask=nullptr);
     const std::string& lastError()const{return error_;}
 private:
     gfx::ShaderHandle shader_;

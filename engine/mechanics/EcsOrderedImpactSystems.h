@@ -17,7 +17,7 @@ struct OrderedProjectileImpact {
     Entity source=kNullEntity;
     Entity target=kNullEntity;
     Vec3 point{};
-    Fixed damage{}, splashRadius{};
+    Real damage{}, splashRadius{};
 };
 
 // DirectHit: void(Entity) -- called exactly once, including for missing targets.
@@ -41,7 +41,7 @@ inline void resolveOrderedProjectileImpact(
         SplashHit&& splashHit) {
     directHit(impact.target);
     afterDirect(impact.target);
-    if(impact.splashRadius<=Fixed{})return;
+    if(impact.splashRadius<=Real{})return;
     queryArea(impact.point,impact.splashRadius,[&](Entity candidate) {
         // Exactly one direct target; never double-apply it through area damage.
         if(candidate==impact.target || !canSplash(candidate))return;

@@ -18,7 +18,7 @@ static SnowContactIndent second(uint32_t hz){
     SnowContactIndent t;
     uint64_t lost=0;
     for(uint32_t i=0;i<hz;++i)lost+=compactSnowContact(bulk,t,area,uint64_t(c.fullPa)*area/10,area,c);
-    AIVERSE_TEST_CHECK(t.depthRaw==uint32_t(150*Fixed::kOne/1000));
+    AIVERSE_TEST_CHECK(t.depthRaw==uint32_t(150*kQ16One/1000));
     AIVERSE_TEST_CHECK(original-bulk.bulk==lost&&lost==uint64_t(t.depthRaw)*area);
     const auto before=bulk.bulk;auto recovered=t;
     recoverSnowContactIndent(recovered,bulk,500,c);AIVERSE_TEST_CHECK(recovered.depthRaw==t.depthRaw-500&&bulk.bulk==before);
@@ -55,7 +55,7 @@ int main(){
         c.maxIndentationMm=1+uint32_t(random64(rng)%2000);
         const uint64_t n2=uint64_t(c.subdivisions)*c.subdivisions;
         const uint64_t area=n2+random64(rng)%(snowMaxAreaCm2-n2);
-        const auto swe=Fixed::fromRaw(int64_t(1+random64(rng)%snowpackMaxSWE.raw));
+        const auto swe=fromQ16(int64_t(1+random64(rng)%q16(snowpackMaxSWE)));
         AreaSnowColumn owner;AIVERSE_TEST_CHECK(makeAreaSnowColumn(area,{swe,snowDepthFor(swe,snow.freshDensityPermille)},snow,owner));
         const auto water=owner.water;
         SnowContactBulk bulk{area,owner.bulk,snowBulkAtDensity(water,snow.packedDensityPermille)};

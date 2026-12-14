@@ -1,0 +1,4 @@
+PASS shipped build size packaging settings
+PASS Metal shader text kept
+PASS Metal shader text dropped
+PASS Metal guards balanced for MSVC (52 files)

@@ -25,6 +25,7 @@ namespace aiverse::editor { void registerActorOps(Workspace& ws); void registerW
 #ifdef AIVERSE_BATTLE_OPS
 namespace aiverse::editor { void registerBattleNetOps(Workspace& ws); }   // agent-net-mobile
 namespace aiverse::editor { void registerLockstepOps(Workspace& ws); }    // lockstep-module
+namespace aiverse::editor { void registerOnlineOps(Workspace& ws); }      // online-backend
 namespace aiverse::editor { void registerModsOps(Workspace& ws); }        // player-mods
 namespace aiverse::editor { void registerTimeTravelOps(Workspace& ws); }  // time-travel debugger
 namespace aiverse::editor { void registerLiquaOps(Workspace& ws); }       // liqua-fluids (engine/fluid)
@@ -34,6 +35,7 @@ namespace aiverse::editor { void registerCampaignOps(Workspace& ws); }   // Camp
 namespace aiverse::editor { void registerStrategicOps(Workspace& ws); }   // StrategicOps.cpp
 namespace aiverse::editor { void registerUiOps(Workspace& ws); }
 #include "VideoOps.h"        // video_* (REEL: codecs, file info, picture at a time)
+#include "SplatOps.h"        // splat_* (scans: list, info, .aspl convert, preview, place)
 #include "LocalizationOps.h"   // i18n_* (languages, agent translation, fonts, text fit)         // UiOps.cpp (screens, ui_preview)
 #include "SimTools.h"
 #include "TileOps.h"
@@ -60,6 +62,7 @@ namespace aiverse::editor { void registerPhysisOps(Workspace&); }
 #include "RaidOps.h"
 #include "RouteOps.h"
 #include "RoadOps.h"
+#include "FogOps.h"
 #include "WaterOps.h"
 #include "WizardOps.h"
 #include "FxOps.h"
@@ -92,6 +95,7 @@ namespace aiverse::editor { void registerPhysisOps(Workspace&); }
 #include "engine/sim/Simulation.h"
 #include "engine/game/ComputerPlayer.h"
 #include "engine/game/GameCore.h"
+#include "tools/aiversebuild/WebGraphics.h"
 
 namespace fs = std::filesystem;
 
@@ -458,11 +462,12 @@ Workspace::Workspace() { registerLensOps(*this); registerGeometryOps(*this); reg
 #if AIVERSE_VIDEO_MOCAP
     registerMocapOps(*this);            // 4.2.0 preview, off by default
 #endif
-    registerShaderGraphOps(*this); registerActorOps(*this); registerWorldPersistenceOps(*this); registerCoreOps(); registerPortOps(*this); registerPackageOps(*this); registerTileOps(*this); registerTerrainOps(*this); registerGenOps(*this); registerDataOps(*this); registerBalanceOps(*this); registerNumberOps(*this); registerHapticsOps(*this); registerNeuralModelOps(*this); registerXrOps(*this); registerSoundGenOps(*this); registerVoiceOps(*this); registerLightOps(*this); registerPhysisOps(*this); registerFxOps(*this); registerOverlayOps(*this); registerBrandingOps(*this); registerDeviceLinkOps(*this); registerPlanetOps(*this); registerScenarioOps(*this); registerCampaignOps(*this); registerSchemaOps(*this); registerMaterialOps(*this); registerPostFxOps(*this); registerScriptOps(*this); registerToolchainOps(*this); registerCloudBuildOps(*this); registerNativeBuildOps(*this); registerStrategicOps(*this); registerUiOps(*this); registerLocalizationOps(*this); registerVideoOps(*this); registerFieldOps(*this); registerRaidOps(*this); registerRouteOps(*this); registerRoadOps(*this); registerWaterOps(*this); registerWizardOps(*this); registerLightBakeOps(*this); registerHumanCreatorOps(*this); registerBuildingBridgeOps(*this); registerGraphOps(*this); registerAiGraphOps(*this);
+    registerShaderGraphOps(*this); registerActorOps(*this); registerWorldPersistenceOps(*this); registerCoreOps(); registerPortOps(*this); registerPackageOps(*this); registerTileOps(*this); registerTerrainOps(*this); registerGenOps(*this); registerDataOps(*this); registerBalanceOps(*this); registerNumberOps(*this); registerHapticsOps(*this); registerNeuralModelOps(*this); registerXrOps(*this); registerSoundGenOps(*this); registerVoiceOps(*this); registerLightOps(*this); registerPhysisOps(*this); registerFxOps(*this); registerOverlayOps(*this); registerBrandingOps(*this); registerDeviceLinkOps(*this); registerPlanetOps(*this); registerScenarioOps(*this); registerCampaignOps(*this); registerSchemaOps(*this); registerMaterialOps(*this); registerPostFxOps(*this); registerScriptOps(*this); registerToolchainOps(*this); registerCloudBuildOps(*this); registerNativeBuildOps(*this); registerStrategicOps(*this); registerUiOps(*this); registerLocalizationOps(*this); registerVideoOps(*this); registerSplatOps(*this); registerFieldOps(*this); registerRaidOps(*this); registerRouteOps(*this); registerRoadOps(*this); registerFogOps(*this); registerWaterOps(*this); registerWizardOps(*this); registerLightBakeOps(*this); registerHumanCreatorOps(*this); registerBuildingBridgeOps(*this); registerGraphOps(*this); registerAiGraphOps(*this);
 #ifdef AIVERSE_BATTLE_OPS
     registerBattleNetOps(*this);
 #endif
     registerLockstepOps(*this);
+    registerOnlineOps(*this);
     registerModsOps(*this);
     registerPlaytestOps(*this);
     registerTimeTravelOps(*this);
@@ -945,7 +950,7 @@ void Workspace::registerCoreOps() {
             auto read=[&](const char* key,uint32_t maximum,uint32_t minimum,bool required){
                 if(!p.has(key)&&!required)return uint32_t(0);
                 const auto& v=p[key];
-                if(!v.isNumber()||v.fx().raw%Fixed::kOne||v.integer()<minimum||uint64_t(v.integer())>maximum)
+                if(!v.isNumber()||q16(v.fx())%kQ16One||v.integer()<minimum||uint64_t(v.integer())>maximum)
                     throw std::runtime_error(std::string("invalid simulation budget field: ")+key);
                 return uint32_t(v.integer());
             };
@@ -1092,6 +1097,38 @@ void Workspace::registerCoreOps() {
             if (!project.saveManifest(&err,"Manifest: "+ps(p,"path"))) {project.manifest=std::move(backup);throw std::runtime_error(err);}
             Json r = ok();
             r.set("summary", str("game.json: " + ps(p, "path")));
+            return r;
+        });
+
+    add("web_graphics", "Web graphics backend of the open game (docs/webgpu.md): mode auto|webgpu|webgl2 "
+        "(game.json graphics.web; auto = WebGPU when the project ships webgpu/shaders.wgslpack, else WebGL2) and the "
+        "WGSL pack state. Pass mode to change it (saved to game.json immediately); without mode it only reports. "
+        "Record the pack with tools/webgpu/record_pack.sh on a web build of this project, then copy it to webgpu/shaders.wgslpack.",
+        R"({"properties": {"mode": {"type": "string", "enum": ["auto", "webgpu", "webgl2"]}, "expectedManifest": {"type": "string"}}})",
+        [this, needProject](const Json& p) {
+            needProject();
+            if (p.has("mode")) {
+                const std::string mode = p["mode"].isString() ? p.getStr("mode") : std::string();
+                if (mode != "auto" && mode != "webgpu" && mode != "webgl2") throw std::runtime_error("mode must be auto, webgpu or webgl2");
+                if (p.has("expectedManifest") && (!p["expectedManifest"].isString() || p.getStr("expectedManifest") != project.manifest.dump()))
+                    throw std::runtime_error("Project settings changed; reload before saving");
+                if (aiverse::build::webGraphicsMode(project.manifest) != mode) {
+                    Json backup = project.manifest;
+                    const Json g = aiverse::build::withWebGraphicsMode(project.manifest, mode);
+                    if (g.size()) project.manifest.set("graphics", g); else project.manifest.erase("graphics");
+                    std::string err;
+                    if (!project.saveManifest(&err, "Manifest: graphics.web")) { project.manifest = std::move(backup); throw std::runtime_error(err); }
+                }
+            }
+            const auto plan = aiverse::build::webGraphicsPlan(project.manifest, project.dir);
+            Json r = ok();
+            r.set("mode", str(plan.mode));
+            r.set("webgpu", Json::fromBool(plan.webgpu));
+            r.set("pack", Json::fromBool(plan.packBytes > 0));   // present in the project (shipped unless webgl2)
+            r.set("packPath", str(aiverse::build::kWebGpuPackPath));
+            r.set("packBytes", Json::number(int64_t(plan.packBytes)));
+            r.set("summary", str(plan.note));
+            r.set("originalManifest", str(project.manifest.dump()));
             return r;
         });
 
@@ -1250,7 +1287,7 @@ void Workspace::registerCoreOps() {
         for (auto& t : R.types) {
             Json j = Json::object();
             j.set("id", str(t.id)); j.set("name", str(t.name));
-            j.set("kind", str(t.structure ? "structure" : t.resourceNode >= 0 ? "resource" : t.speed.raw > 0 ? "unit" : "object"));
+            j.set("kind", str(t.structure ? "structure" : t.resourceNode >= 0 ? "resource" : t.speed > Real{} ? "unit" : "object"));
             std::string cost;
             for (auto& c : t.cost) cost += std::to_string(c.value.toInt()) + " " + R.resources[c.res].id + " ";
             if (!cost.empty()) j.set("cost", str(cost));
@@ -2252,6 +2289,9 @@ void Workspace::registerCoreOps() {
     addLinked("world_entities","List and group filtered objects in the edit or play world.",R"({"properties":{"filter":{"type":"string"},"group":{"type":"array","items":{"type":"string"}},"limit":{"type":"integer"}}})",requireStudioLink);
     addLinked("world_entity","Inspect a world object by reference or map index.",R"({"properties":{"ref":{"type":"integer","minimum":1},"doc":{"type":"integer","minimum":0}}})",requireStudioLink);
     addLinked("editor_windows","List HTML Studio panels and their open state.", "{}",requireStudioLink);
+    addLinked("editor_ui","Open a Studio panel, press a view toggle in it and choose dropdown options, without the pointer or window focus. Returns a request number; read the outcome and the panel's dropdowns and views with editor_ui_state.",
+        R"({"properties":{"panel":{"type":"string"},"view":{"type":"string"},"model":{"type":"string"},"choose":{"type":"array","maxItems":16,"items":{"type":"object","properties":{"label":{"type":"string"},"value":{"type":"string"}},"required":["label","value"]}}}})",requireStudioLink);
+    addLinked("editor_ui_state","Outcome of the last editor_ui request: done, ok or error, the window and the panel's dropdowns (label, value, options) and views (label, pressed).","{}",requireStudioLink);
     addLinked("play_status", "Current Studio play-test time, players, resources, units and result.", "{}",requireStudioLink);
     gui("play_units", "Live objects of the running play-test: id (for play_command), map name, type, owner, position, hp, orders, statuses. "
         "Filter by owner / type; at most 'limit' (default 200).",

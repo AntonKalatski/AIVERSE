@@ -6,7 +6,7 @@ static inline Command mechCmd(uint8_t player, uint16_t type, std::vector<Entity>
     Command c; c.player = player; c.type = type; c.units = std::move(units); c.target = target; c.point = point; c.param = param;
     return c;
 }
-static inline bool near(Fixed a, Fixed b) { return (a - b).raw < 64 && (b - a).raw < 64; }   // within 0.001
-static inline Vec3 at(int x, int z) { return {Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)}; }
-static inline Fixed hpOf(Simulation& sim, Entity e) { return sim.world().alive(e) ? sim.world().get<game::Unit>(e).hp : Fixed{}; }
+static inline bool near(Real a, Real b) { return q16((a - b)) < 64 && q16((b - a)) < 64; }   // within 0.001
+static inline Vec3 at(int x, int z) { return {Real::fromInt(x), Real{}, Real::fromInt(z)}; }
+static inline Real hpOf(Simulation& sim, Entity e) { return sim.world().alive(e) ? sim.world().get<game::Unit>(e).hp : Real{}; }
 static inline Vec3 posOf(Simulation& sim, Entity e) { return sim.world().get<Transform>(e).pos; }

@@ -75,15 +75,15 @@ template <int (*F)(lua_State*, Vm&)> int bindQ(lua_State* L) { return bind<F, tr
 inline int fail(Vm& vm, std::string msg) { vm.err = std::move(msg); return -1; }
 
 // ---- fx numbers
-void pushFx(lua_State* L, Fixed v);
-Fixed* testFx(lua_State* L, int idx);
+void pushFx(lua_State* L, Real v);
+Real* testFx(lua_State* L, int idx);
 // Integer or fx at idx (View mode: any number). False with vm.err set otherwise.
-bool argFx(lua_State* L, Vm& vm, int idx, Fixed& out, const char* what);
+bool argFx(lua_State* L, Vm& vm, int idx, Real& out, const char* what);
 bool argInt(lua_State* L, Vm& vm, int idx, int64_t& out, const char* what);
-bool optFx(lua_State* L, Vm& vm, int idx, Fixed& out, Fixed def, const char* what);
+bool optFx(lua_State* L, Vm& vm, int idx, Real& out, Real def, const char* what);
 // A number for presentation: fx / integer / float as double (view scripts only).
 double toDouble(lua_State* L, int idx);
-std::string fxText(Fixed v);            // integer-only decimal formatting ("1.25", "-3")
+std::string fxText(Real v);            // integer-only decimal formatting ("1.25", "-3")
 
 // ---- values
 void pushJson(lua_State* L, const Json& j);      // numbers: integer when whole, fx otherwise

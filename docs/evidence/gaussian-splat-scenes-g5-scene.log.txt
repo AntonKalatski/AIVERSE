@@ -1,0 +1,2 @@
+preview centre 194 22 22, visible 64
+splat_scene: ok

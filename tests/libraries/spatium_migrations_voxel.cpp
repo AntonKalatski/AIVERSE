@@ -18,19 +18,19 @@ static bool operator==(const Step& a,const Step& b){
 
 // Legacy walk from engine/systems/voxel/VoxelQuery.h before stage 43.
 template<class Solid>
-static bool legacyWalk(const std::array<Fixed,3>& start,const std::array<Fixed,3>& delta,int maxSteps,Solid solid,std::vector<Step>& steps){
+static bool legacyWalk(const std::array<Real,3>& start,const std::array<Real,3>& delta,int maxSteps,Solid solid,std::vector<Step>& steps){
     std::array<std::int32_t,3> cell{static_cast<std::int32_t>(start[0].floorInt()),static_cast<std::int32_t>(start[1].floorInt()),static_cast<std::int32_t>(start[2].floorInt())};
-    const Fixed huge=Fixed::fromRaw(std::int64_t(1)<<46);
-    int step[3];Fixed tMax[3],tDelta[3];
+    const Real huge=fromQ16(std::int64_t(1)<<46);
+    int step[3];Real tMax[3],tDelta[3];
     for(int a=0;a<3;++a){auto d=delta[a];auto s=start[a];auto c=cell[a];
-        if(d.raw==0){step[a]=0;tMax[a]=huge;tDelta[a]=huge;continue;}
-        step[a]=d.raw>0?1:-1;auto ad=fxAbs(d);tDelta[a]=1_fx/ad;
-        auto boundary=d.raw>0?Fixed::fromInt(c+1)-s:s-Fixed::fromInt(c);tMax[a]=boundary/ad;}
+        if(d == Real{}){step[a]=0;tMax[a]=huge;tDelta[a]=huge;continue;}
+        step[a]=d > Real{}?1:-1;auto ad=fxAbs(d);tDelta[a]=1_fx/ad;
+        auto boundary=d > Real{}?Real::fromInt(c+1)-s:s-Real::fromInt(c);tMax[a]=boundary/ad;}
     for(int i=0;i<maxSteps;++i){
         int a=tMax[0]<=tMax[1]?(tMax[0]<=tMax[2]?0:2):(tMax[1]<=tMax[2]?1:2);
         if(tMax[a]>1_fx)return false;
         auto before=cell;cell[a]+=step[a];auto t=tMax[a];tMax[a]+=tDelta[a];
-        steps.push_back({cell,before,a,step[a],t.raw});
+        steps.push_back({cell,before,a,step[a],q16(t)});
         if(solid(cell))return true;
     }
     return false;
@@ -39,14 +39,14 @@ static bool legacyWalk(const std::array<Fixed,3>& start,const std::array<Fixed,3
 int main(){
     int failures=0;
     std::mt19937 rng(43);
-    auto fx=[&](int range){return Fixed::fromRaw(std::int64_t(rng()%unsigned(range*2*65536))-std::int64_t(range)*65536);};
+    auto fx=[&](int range){return fromQ16(std::int64_t(rng()%unsigned(range*2*65536))-std::int64_t(range)*65536);};
     for(int trial=0;trial<20000;++trial){
         // Every fourth ray starts and moves on exact cell boundaries (tie cases).
         const bool lattice=trial%4==0;
-        std::array<Fixed,3> start{},delta{};
+        std::array<Real,3> start{},delta{};
         for(int a=0;a<3;++a){
-            start[a]=lattice?Fixed::fromInt(int(rng()%20)-10):fx(10);
-            delta[a]=lattice?Fixed::fromInt(int(rng()%13)-6):(rng()%5==0?Fixed{}:fx(30));
+            start[a]=lattice?Real::fromInt(int(rng()%20)-10):fx(10);
+            delta[a]=lattice?Real::fromInt(int(rng()%13)-6):(rng()%5==0?Real{}:fx(30));
         }
         const unsigned salt=rng();
         auto solid=[salt](const std::array<std::int32_t,3>& c){
@@ -56,9 +56,9 @@ int main(){
         const int maxSteps=trial%7==0?3:1024;
         std::vector<Step> legacy,now;
         const bool a=legacyWalk(start,delta,maxSteps,solid,legacy);
-        const bool b=spatial::walkFixedGridRay<Fixed>(start,delta,maxSteps,
-            [&](const std::array<std::int32_t,3>& cell,const std::array<std::int32_t,3>& before,int axis,int dir,Fixed t){
-                now.push_back({cell,before,axis,dir,t.raw});return solid(cell);
+        const bool b=spatial::walkFixedGridRay<Real>(start,delta,maxSteps,
+            [&](const std::array<std::int32_t,3>& cell,const std::array<std::int32_t,3>& before,int axis,int dir,Real t){
+                now.push_back({cell,before,axis,dir,q16(t)});return solid(cell);
             });
         if(a!=b||legacy!=now){
             if(++failures<5)std::fprintf(stderr,"FAIL trial %d: stop %d/%d steps %zu/%zu\n",trial,int(a),int(b),legacy.size(),now.size());

@@ -31,7 +31,7 @@ TEST(career_ladders_perks_commands_and_saves) {
     auto& c = *mod(*sim).career();
     const int gang = c.find("gang"), police = c.find("police");
     CHECK(c.active() && gang == 0 && police == 1 && c.find("fire") == -1);
-    CHECK(c.rank(*sim, 1, police) == -1 && c.add(*sim, 1, police, Fixed::fromInt(20)) == 0);   // not on it: nothing counts
+    CHECK(c.rank(*sim, 1, police) == -1 && c.add(*sim, 1, police, Real::fromInt(20)) == 0);   // not on it: nothing counts
     auto order = [&](game::CareerOp op, int career) {
         Command cmd; cmd.player = 1; cmd.type = game::kCmdCareer; cmd.param = game::careerPack(op, career); sim->submit(cmd);
         for (int i = 0; i < 4; ++i) sim->step();
@@ -40,11 +40,11 @@ TEST(career_ladders_perks_commands_and_saves) {
     CHECK(c.rank(*sim, 1, gang) == -1);
     order(game::CareerOp::Join, police);
     CHECK(c.rank(*sim, 1, police) == 0 && !c.hasPerk(*sim, 1, "siren"));
-    CHECK(c.add(*sim, 1, police, Fixed::fromInt(12)) == 1 && c.rank(*sim, 1, police) == 1 && c.hasPerk(*sim, 1, "siren"));
-    CHECK(c.add(*sim, 1, police, Fixed::fromInt(60)) == 1 && c.hasPerk(*sim, 1, "records") && c.hasPerk(*sim, 1, "siren"));
-    CHECK(c.add(*sim, 1, police, Fixed::fromInt(-70)) == -2 && c.rank(*sim, 1, police) == 0 && !c.hasPerk(*sim, 1, "siren") && c.progress(*sim, 1, police)->points == Fixed::fromInt(2));
+    CHECK(c.add(*sim, 1, police, Real::fromInt(12)) == 1 && c.rank(*sim, 1, police) == 1 && c.hasPerk(*sim, 1, "siren"));
+    CHECK(c.add(*sim, 1, police, Real::fromInt(60)) == 1 && c.hasPerk(*sim, 1, "records") && c.hasPerk(*sim, 1, "siren"));
+    CHECK(c.add(*sim, 1, police, Real::fromInt(-70)) == -2 && c.rank(*sim, 1, police) == 0 && !c.hasPerk(*sim, 1, "siren") && c.progress(*sim, 1, police)->points == Real::fromInt(2));
     // both at once: a policeman in a gang
-    CHECK(c.join(*sim, 1, gang) && !c.join(*sim, 1, gang) && c.add(*sim, 1, gang, Fixed::fromInt(5)) == 1);
+    CHECK(c.join(*sim, 1, gang) && !c.join(*sim, 1, gang) && c.add(*sim, 1, gang, Real::fromInt(5)) == 1);
     CHECK(c.hasPerk(*sim, 1, "hotwire") && !c.hasPerk(*sim, 2, "hotwire") && c.rank(*sim, 1, police) == 0);
     std::string save = sim->serialize(), err;
     auto copy = makeSimJson(kCareerRules, flatMap(32, 16, kCareerMap));
@@ -54,10 +54,10 @@ TEST(career_ladders_perks_commands_and_saves) {
     CHECK(c.rank(*sim, 1, police) == -1 && c.rank(*sim, 1, gang) == 1);
     // a fine: the pocket first, the rest is owed to the bank
     auto& com = *mod(*sim).commerce();
-    com.fine(*sim, 1, Fixed::fromInt(60));
-    CHECK(com.cash(*sim, 1) == Fixed::fromInt(40) && com.store(*sim)->accounts[1].debt.raw == 0);
-    com.fine(*sim, 1, Fixed::fromInt(100));
-    CHECK(com.cash(*sim, 1).raw == 0 && com.store(*sim)->accounts[1].debt == Fixed::fromInt(60));
+    com.fine(*sim, 1, Real::fromInt(60));
+    CHECK(com.cash(*sim, 1) == Real::fromInt(40) && com.store(*sim)->accounts[1].debt == Real{});
+    com.fine(*sim, 1, Real::fromInt(100));
+    CHECK(com.cash(*sim, 1) == Real{} && com.store(*sim)->accounts[1].debt == Real::fromInt(60));
 }
 
 TEST(career_lua_table) {
@@ -145,14 +145,14 @@ TEST(career_saved_with_the_account) {
     auto& c = *mod(*sim).career();
     const int gang = c.find("gang"), police = c.find("police");
     c.join(*sim, 1, police);
-    c.add(*sim, 1, police, Fixed::fromRatio(25, 2));
+    c.add(*sim, 1, police, Real::fromRatio(25, 2));
     const Json kept = c.save(*sim, 1);
     CHECK(kept.isObject() && kept.has("police") && !kept.has("gang"));
     c.clear(*sim, 1);
     CHECK(c.rank(*sim, 1, police) == -1 && c.save(*sim, 1).size() == 0);
     c.join(*sim, 2, gang);
     c.load(*sim, 2, kept);                                    // another seat: what it had is replaced
-    CHECK(c.rank(*sim, 2, gang) == -1 && c.rank(*sim, 2, police) == 1 && c.progress(*sim, 2, police)->points == Fixed::fromRatio(25, 2));
+    CHECK(c.rank(*sim, 2, gang) == -1 && c.rank(*sim, 2, police) == 1 && c.progress(*sim, 2, police)->points == Real::fromRatio(25, 2));
     c.load(*sim, 2, Json::parse(R"({"nobody_knows_this": 5, "gang": 327680})"));
     CHECK(c.rank(*sim, 2, police) == -1 && c.rank(*sim, 2, gang) == 1);
 }

@@ -254,6 +254,16 @@ private:
     std::vector<std::shared_ptr<std::vector<T>>> pages_;
 };
 
+// Mutable World API access recorded while a Simulation audits declared system access (SystemAccess.h). It sees
+// every non-const World call (add/remove/get/tryGet/each/eachExisting/resource<T>()); direct Pool access and
+// const reads are not seen. Owner thread only: parallel lanes must not run while an audit is attached.
+struct WorldAccessAudit {
+    std::vector<uint32_t> components, resources;   // type ids, unsorted, may repeat
+    void noteComponent(uint32_t id){ if(components.empty()||components.back()!=id)components.push_back(id); }
+    void noteResource(uint32_t id){ if(resources.empty()||resources.back()!=id)resources.push_back(id); }
+    void clear(){ components.clear(); resources.clear(); }
+};
+
 class World {
 public:
     World() = default;
@@ -298,6 +308,9 @@ public:
         cowSnapshots_=enable;
     }
     bool cowSnapshotsEnabled() const {return cowSnapshots_;}
+    // Attach (or detach with nullptr) a mutable-access recorder. Diagnostics only: no effect on state or hashes.
+    void setAccessAudit(WorldAccessAudit* audit){accessAudit_=audit;}
+    WorldAccessAudit* accessAudit() const {return accessAudit_;}
 
     void copyFrom(const World& o) {
         if(o.cowSnapshots_) {
@@ -561,6 +574,7 @@ public:
     template <class T> T* resource() {
         uint32_t id = detail::componentTypeId<T>();
         if(id>=resources_.size() || !resources_[id])return nullptr;
+        if(accessAudit_)accessAudit_->noteResource(id);
         if(cowSnapshots_ && (resources_[id].use_count() != 1))
             resources_[id]=resourceOps_[id].make(resources_[id].get());
         return static_cast<T*>(resources_[id].get());
@@ -649,12 +663,14 @@ private:
 
     static inline std::mutex changeJournalMutex_;
     void recordComponentChange(uint32_t id,Entity e) {
+        if(accessAudit_ && e.valid())accessAudit_->noteComponent(id);
         if(trackedChanges_.empty() || !e.valid())return;
         std::lock_guard lock(changeJournalMutex_);
         auto it=trackedChanges_.find(id);
         if(it!=trackedChanges_.end())it->second.record(e);
     }
     std::map<uint32_t,ComponentChangeBatch> trackedChanges_;
+    WorldAccessAudit* accessAudit_=nullptr;   // owner-thread diagnostics only; never copied with the World
     std::vector<std::shared_ptr<IPool>> pools_;
     bool cowSnapshots_=false;
     std::vector<std::shared_ptr<void>> resources_;

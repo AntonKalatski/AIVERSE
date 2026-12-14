@@ -273,7 +273,7 @@ DetailDeviation detailDeviation(const MapData& d, const game::Rules& rules, floa
             if (!(f & game::kCellGround)) continue;    // units never stand on water / blocked cells
             // simulation ground at the cell centre: bilinear corners (heightfield) or the cliff level
             const float cx = float(x) + 0.5f, cz = float(y) + 0.5f;
-            const float sim = hf ? float(g.surfaceHeight(Fixed::fromRatio(2 * x + 1, 2), Fixed::fromRatio(2 * y + 1, 2)).toDouble())
+            const float sim = hf ? float(g.surfaceHeight(Real::fromRatio(2 * x + 1, 2), Real::fromRatio(2 * y + 1, 2)).toDouble())
                                  : game::terrain::levelsSurface(g, lh, cx, cz);
             const float dev = std::fabs(ds.sample(cx, cz) - sim);
             out.maxDev = std::max(out.maxDev, dev);

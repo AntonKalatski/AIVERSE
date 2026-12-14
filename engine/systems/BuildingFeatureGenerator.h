@@ -133,7 +133,7 @@ inline FunctionalBuildingResult generateFunctionalBuilding(
         }
     };
     auto toFixed = [](float value) {
-        return Fixed::fromRatio(static_cast<int64_t>(std::llround(double(value) * 1000.0)), 1000);
+        return Real::fromRatio(static_cast<int64_t>(std::llround(double(value) * 1000.0)), 1000);
     };
 
     // 1. Emit graph solids (visual mesh + exact physics AABB colliders).

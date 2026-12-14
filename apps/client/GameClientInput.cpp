@@ -43,7 +43,8 @@ void GameClient::presentOrder(const Command& c) {
     default: return;
     }
     Vec3 pos = c.point;
-    if (c.target.valid())
+    // a remembered (fog memory) target stays where the player last saw it: c.point, not the live position
+    if (c.target.valid() && (!mod().rules().fog.memory || mod().targetInSight(*sim_, c.player, c.target)))
         if (const auto* transform = sim_->world().tryGet<Transform>(c.target)) pos = transform->pos;
     SimEvent event{kViewEventOrder, c.player, c.units.front(), c.target, c.type, pos};
     event.flags = c.flags;
@@ -95,12 +96,12 @@ bool GameClient::markupCameraNavigate(float panX,float panY,float zoom,float foc
 }
 #endif
 
-Entity GameClient::pick(float sx, float sy) const {
+Entity GameClient::pick(float sx, float sy, bool targets) const {
     float3 g;
     if (!groundAt(sx, sy, g)) return kNullEntity;
     Entity best; float bestD = 1e9f;
     for (auto& o : scene_->objects) {
-        if (!o.selectable(rules_)) continue;
+        if (!(targets ? o.targetable(rules_) : o.selectable(rules_))) continue;
         const UnitType& t = rules_.types[o.type];
         if (view_->spriteHit(cam_, o, static_cast<GameCore&>(sim_->module()).state(*sim_).grid, sx, sy, platform::windowWidth(), platform::windowHeight())) {
             if (bestD > 0.01f) { best = o.entity; bestD = 0.01f; } // sprites stand above their ground point
@@ -184,9 +185,9 @@ void GameClient::command(uint16_t type, float sx, float sy, bool queue) {
     c.units = selection_;
     float3 g;
     const bool hitGround = groundAt(sx, sy, g);
-    if (hitGround) c.point = {Fixed::fromInt(int64_t(std::lround(g.x * 256))) / 256, Fixed{}, Fixed::fromInt(int64_t(std::lround(g.z * 256))) / 256};
+    if (hitGround) c.point = {Real::fromInt(int64_t(std::lround(g.x * 256))) / 256, Real{}, Real::fromInt(int64_t(std::lround(g.z * 256))) / 256};
     if (planet() && hitGround) c.point = simPoint(g);   // planets: all three coordinates
-    Entity t = pick(sx, sy);
+    Entity t = pick(sx, sy, type != kCmdMove && type != kCmdPatrol);   // order targets include remembered objects
     if (type != kCmdMove && type != kCmdPatrol) c.target = t;
     if (type == kCmdSmart && selectionHasGarrison()) {
         if (!t.valid() || !sim_->world().has<Garrison>(t)) return;
@@ -205,8 +206,8 @@ GameClient::BuildPreview GameClient::buildPreview(float sx, float sy) {
     if (placeType_ < 0 || size_t(placeType_) >= rules_.types.size() || !groundAt(sx, sy, g)) return {};
     const UnitType& type = rules_.types[size_t(placeType_)];
     // Preserve the side of every half-cell boundary when converting a flat pick.
-    const auto fixed = [](float v) { return Fixed::fromRaw(int64_t(std::floor(double(v) * Fixed::kOne))); };
-    const Vec3 point = planet() ? simPoint(g) : Vec3{fixed(g.x), Fixed{}, fixed(g.z)};
+    const auto fixed = [](float v) { return fromQ16(int64_t(std::floor(double(v) * kQ16One))); };
+    const Vec3 point = planet() ? simPoint(g) : Vec3{fixed(g.x), Real{}, fixed(g.z)};
     const Vec3 centre = GameCore::snapToFootprint(type, point, mod().surface(*sim_));
     return {centre, true, mod().canPlace(*sim_, human_, uint16_t(placeType_), centre)};
 }
@@ -249,6 +250,7 @@ void GameClient::event(const Event& incoming) {
     inputShortcuts_.setPossessionEnabled(screen_==Screen::Playing && possessedUnit().valid());
     const auto inputActions=inputShortcuts_.onEvent(e,screen_==Screen::Playing && !uiWants && !howtoOpen_ && sim_);
     voice_.onEvent(e, !ui_.textInputFocused());   // Voice.* actions work in menus too, never while typing
+    clip_.onEvent(e, !ui_.textInputFocused());    // Clip.Record works in menus too
     if (platform::isTouchDevice() && (e.type == EventType::FocusLost || e.type == EventType::FocusGained))
         voice_.setPaused(e.type == EventType::FocusLost);   // mobile app in the background: microphone and voices off
     if(!uiWants && screen_==Screen::Playing && !directControlActive() &&
@@ -386,7 +388,7 @@ void GameClient::event(const Event& incoming) {
                 if (groundAt(e.x, e.y, g)) {
                     Command c;
                     c.type = mode_ == Mode::Claim ? kCmdClaim : kCmdAbility;
-                    c.point = {Fixed::fromRatio(int64_t(g.x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(g.z * 256), 256)};
+                    c.point = {Real::fromRatio(int64_t(g.x * 256), 256), Real{}, Real::fromRatio(int64_t(g.z * 256), 256)};
                     if (planet()) c.point = simPoint(g);
                     if (mode_ == Mode::Ability) {
                         c.param = abilityIndex_;

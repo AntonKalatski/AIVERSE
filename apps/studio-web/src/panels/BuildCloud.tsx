@@ -139,7 +139,7 @@ export default function BuildCloud({project, config, protect, disabled, failed}:
       <div className="build__cloud-runhead">
         <b>{runFinished(status) ? (status.conclusion === 'success' ? 'Cloud build finished' : 'Cloud build ' + (status.conclusion ?? 'ended')) : 'Building in the cloud…'}</b>
         {runs.length > 1 && <StudioSelect aria-label="Cloud build run" value={String(runId ?? '')} onChange={e => setRunId(Number(e.target.value))}>
-          {runs.map(r => <option key={r.runId} value={r.runId}>#{r.runId} · {r.conclusion ?? r.status} · {(r.platforms ?? []).join(', ')}</option>)}
+          {runs.map(r => <option key={r.runId} value={r.runId}>{[`#${r.runId}`, r.conclusion ?? r.status, (r.platforms ?? []).join(', ')].filter(Boolean).join(' · ')}</option>)}
         </StudioSelect>}
         <a href={status.url} target="_blank" rel="noreferrer" className="build__cloud-link"><ExternalLink size={12}/>GitHub</a>
       </div>
@@ -151,7 +151,7 @@ export default function BuildCloud({project, config, protect, disabled, failed}:
             <b>{PLATFORM_LABEL[p]}</b>
             <StudioBadge tone={stateTone(s.state)}>{s.state}</StudioBadge>
             {s.state === 'running' && <progress max={1} value={s.progress} aria-label={PLATFORM_LABEL[p] + ' progress'}/>}
-            <small>{s.step}{s.seconds ? ' · ' + formatSeconds(s.seconds) : ''}</small>
+            <small>{[s.step, s.seconds ? formatSeconds(s.seconds) : ''].filter(Boolean).join(' · ')}</small>
             {s.warnings?.map(w => <small key={w} className="build__cloud-warn">{w}</small>)}
             {s.errors?.map(w => <small key={w} className="build__cloud-err">{w}</small>)}
           </li>)}

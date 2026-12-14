@@ -37,16 +37,16 @@ enum RaidOp : int64_t { kRaidCall = 1, kRaidAbandon = 2 };
 struct RaidPointState {
     uint8_t phase = 0;            // RaidPointPhase
     uint32_t until = 0;           // tick the phase ends (0: until something happens)
-    Fixed fill{};                 // scope "point": shared progress (seconds)
+    Real fill{};                 // scope "point": shared progress (seconds)
     int used = 0;                 // extractions in this window
     uint8_t caller = 0;           // call points: who called it
-    Fixed x{}, z{};               // current centre (follow points move with the caller's raider)
+    Real x{}, z{};               // current centre (follow points move with the caller's raider)
 };
-struct RaidChannel { uint8_t player = 0; uint16_t point = 0; Fixed progress{}; };
+struct RaidChannel { uint8_t player = 0; uint16_t point = 0; Real progress{}; };
 struct RaidUse {                  // an interactable that was touched
     uint64_t entity = 0;          // packed handle (sorted)
     uint8_t user = 0;
-    Fixed progress{};
+    Real progress{};
     int done = 0;                 // completions
     uint32_t readyAt = 0;
 };
@@ -59,10 +59,10 @@ struct RaidPlayer {
     int kills = 0;
     bool hadRaider = false;
     std::vector<std::pair<uint16_t, int>> secured, lost;   // item -> count (sorted by item)
-    std::vector<Fixed> carriedRes, securedRes;             // per resource
+    std::vector<Real> carriedRes, securedRes;             // per resource
     std::vector<int> objProgress;                          // per objective
     std::vector<uint8_t> objDone;                          // per objective: 0 open, 1 done, 2 lost (defend: destroyed)
-    Fixed hpSum{};                                         // raiders' hp at the end of the last raid tick (interrupts)
+    Real hpSum{};                                         // raiders' hp at the end of the last raid tick (interrupts)
     bool hit = false;                                      // raiders lost hp this tick
 };
 struct RaidStore {

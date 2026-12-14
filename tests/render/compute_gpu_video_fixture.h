@@ -3,7 +3,7 @@
 #include "engine/video/GpuVideoColor.h"
 
 // REEL color conversion twins (engine/video/GpuVideoColor.h) against the CPU reference (VideoColor.h):
-// video.yuv_to_rgb (NV12 and I420, all four color spaces) and video.rgb_to_nv12, bit for bit, including odd
+// video.yuv_to_rgb (NV12 and I420, all four color spaces), video.rgb_to_nv12 and video.rgba_halve, bit for bit, including odd
 // sizes and padded strides.
 namespace aiverse::computegpu::test {
 namespace video_color {
@@ -41,6 +41,17 @@ inline void runCase(gfx::Device& d, GpuVideoColor& gpu, int w, int h, YuvColorSp
         if (gy[i] != wy[i]) require(false, "GPU rgb_to_nv12 luma word " + std::to_string(i) + " size " + std::to_string(w) + "x" + std::to_string(h), d);
     for (size_t i = 0; i < wuv.size(); ++i)
         if (guv[i] != wuv[i]) require(false, "GPU rgb_to_nv12 chroma word " + std::to_string(i) + " size " + std::to_string(w) + "x" + std::to_string(h), d);
+
+    // RGBA -> half size (2x2 box), odd sizes repeat the last column/row.
+    {
+        std::vector<uint32_t> half;
+        require(rgbaHalve(rgba, w, h, half), "CPU rgbaHalve", d);
+        const auto hb = b.make(half.size() * 4);
+        submit(d, [&] { return gpu.rgbaHalve(d, in, hb, w, h); });
+        const auto got = b.read<uint32_t>(hb, half.size());
+        for (size_t i = 0; i < half.size(); ++i)
+            if (got[i] != half[i]) require(false, "GPU rgba_halve pixel " + std::to_string(i) + " size " + std::to_string(w) + "x" + std::to_string(h), d);
+    }
 
     // NV12 -> RGBA, and the same picture as I420.
     for (const YuvLayout layout : {YuvLayout::Nv12, YuvLayout::I420}) {
@@ -83,6 +94,6 @@ inline void runVideoColor(gfx::Device& d) {
     // More pixels than one dispatch holds (spatial::kMaxGpuQueryEntries): the sliced path.
     video_color::runCase(d, gpu, 2688, 1600, {YuvMatrix::Bt709, YuvRange::Limited}, seed++);
     gpu.shutdown(d);
-    std::cout << "  video color: NV12/I420 -> RGBA and RGBA -> NV12, 4 color spaces x 5 sizes + one sliced 2688x1600 frame, bit-identical\n";
+    std::cout << "  video color: NV12/I420 -> RGBA and RGBA -> NV12, RGBA halving, 4 color spaces x 5 sizes + one sliced 2688x1600 frame, bit-identical\n";
 }
 } // namespace aiverse::computegpu::test

@@ -3,6 +3,7 @@
 // projectiles leaving muzzles; building ghosts and previews for portraits / editor.
 #include "GameViewParts.h"
 #include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/VisibilityField.h"
 #include "GamePreviewRenderProvider.h"
 #include "GamePreviewResourceProvider.h"
 #include "engine/view/View.h"
@@ -157,7 +158,7 @@ void GameView::drawObject(Renderer3D& r, EntityAnim& st, const SceneObject& o, f
     const bool immutablePlacement = cacheEnabled &&
         !hasFx && !tintOverride && !placement &&
         !o.parented && !o.posed && !o.vehicleBody.active && !st.dead && !o.moving && o.build >= 1.0f &&
-        (t.structure || t.speed <= Fixed{}) && show == &ch &&
+        (t.structure || t.speed <= Real{}) && show == &ch &&
         L.stages.empty() && L.lods.empty() &&
         ch.staticPlacementEligible &&
         std::memcmp(st.objXf.m, identity.m, sizeof(identity.m)) == 0;
@@ -351,6 +352,17 @@ void GameView::drawObject(Renderer3D& r, EntityAnim& st, const SceneObject& o, f
         d.tint.w = 1;
     }
     if (o.fade < 0.999f) { d.tint.w *= std::max(0.0f, o.fade); d.flags |= kDrawFadeDepth; }   // route end fade
+    if (o.remembered) {   // fog memory ghost: the viewer's last seen state, tinted / greyed / faded (fogOfWar.memoryLook)
+        const FogLook& fl = fogLook();
+        const float k = fl.memoryDesaturate;
+        const float tg = (d.team.x + d.team.y + d.team.z) / 3;
+        d.team = {d.team.x + (tg - d.team.x) * k, d.team.y + (tg - d.team.y) * k, d.team.z + (tg - d.team.z) * k};
+        const float lum = (d.tint.x + d.tint.y + d.tint.z) / 3;
+        d.tint = {(d.tint.x + (lum - d.tint.x) * k) * fl.memoryTint[0], (d.tint.y + (lum - d.tint.y) * k) * fl.memoryTint[1],
+                  (d.tint.z + (lum - d.tint.z) * k) * fl.memoryTint[2], d.tint.w * fl.memoryOpacity};
+        d.teamGlow = 0;
+        if (d.tint.w < 0.999f) d.flags |= kDrawFadeDepth;
+    }
     if (hasFx) {
         using V = EntityFxValues;
         if (fx.v[V::kKeepShadow] > .5f) d.flags |= kDrawKeepShadow;
@@ -378,7 +390,7 @@ void GameView::drawObject(Renderer3D& r, EntityAnim& st, const SceneObject& o, f
     }
     if (d.tint.w <= 0.0f && !(d.flags & kDrawKeepShadow)) return;   // fully transparent (view.entity_fx opacity 0): nothing to draw, no anchors
     // immobile, finished, plain placement: scenery the light baker captures / lightmaps (agent-lightbake)
-    if ((t.structure || t.speed <= Fixed{}) && !L.air && !st.dead && o.build >= 1 && !hasFx && !tintOverride && !placement) {
+    if ((t.structure || t.speed <= Real{}) && !L.air && !st.dead && o.build >= 1 && !hasFx && !tintOverride && !placement) {
         d.flags |= kDrawStatic;
         // Host adapter only: eligible immutable presentation is permitted to
         // use the renderer's opt-in revisioned CPU packet cache. ModelDraw

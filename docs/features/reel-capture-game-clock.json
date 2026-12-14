@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "id": "reel-capture-game-clock",
+  "owner": "render",
+  "changed_paths": [
+    "engine/video/VideoSystem.h",
+    "engine/video/VideoSystem.cpp",
+    "apps/client/ClientVideo.cpp",
+    "tests/video/video_player_test.cpp",
+    "docs/video.md",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "VideoSystem::Host::audioClock (default true) lets a host keep the video's sound playing without using its voice time as the picture clock. The game client clears it and sets threaded = false in capture runs (AIVERSE_EXIT_AFTER_FRAMES), where frames step by a fixed 1/60 s.",
+      "evidence": [
+        "docs/agent-handoffs/reel-capture-game-clock-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One host flag in the existing VideoSystem; reuses the game-time clock and the existing in-frame decode (threaded = false). No new code paths.",
+      "evidence": [
+        "docs/agent-handoffs/reel-capture-game-clock-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "New field VideoSystem::Host::audioClock, default true; existing hosts are unchanged. Documented in docs/video.md.",
+      "evidence": [
+        "docs/video.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Normal play is unchanged (both flags keep their defaults). Only capture runs decode in the frame instead of on a worker thread.",
+      "evidence": [
+        "docs/agent-handoffs/reel-capture-game-clock-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC Debug and Linux CI results are recorded in the handoff; macOS not run (Mac quick gate asked of the project owner). No in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/reel-capture-game-clock-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/reel-capture-game-clock-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Game client presentation change; no headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New video_player check testCaptureGameClock: with audioClock off the picture position equals the sum of game time and is the same whether the mixer rendered no sound, a little or a lot. video_demo_frames is the end-to-end case. Results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/reel-capture-game-clock-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/reel-capture-game-clock-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/video.md describes host.audioClock and the capture-run exception.",
+      "evidence": [
+        "docs/video.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

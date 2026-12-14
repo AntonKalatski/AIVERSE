@@ -27,24 +27,24 @@ TEST(fid_concrete_slabs_and_weathering) {
     CHECK(pavedCells(*sim, 1) == 8);                         // the slab paved its 2x2...
     CHECK(countType(*sim, "slab", 1) == 0);                  // ...and went away
     Entity onPad = spawnAt(*sim, "yard", 1, 4, 4);
-    CHECK(!w.has<game::Weathering>(onPad) && w.get<game::Unit>(onPad).hp == Fixed::fromInt(400));
+    CHECK(!w.has<game::Weathering>(onPad) && w.get<game::Unit>(onPad).hp == Real::fromInt(400));
     Entity bare = spawnAt(*sim, "yard", 1, 10, 4);
-    CHECK(w.has<game::Weathering>(bare) && w.get<game::Unit>(bare).hp == Fixed::fromInt(300));   // starts at 75%
+    CHECK(w.has<game::Weathering>(bare) && w.get<game::Unit>(bare).hp == Real::fromInt(300));   // starts at 75%
     spawnAt(*sim, "slab", 1, 16, 4);
     run(*sim, 0.1);
     Entity half = spawnAt(*sim, "yard", 1, 17, 4);           // two of its four cells on concrete
-    CHECK(w.get<game::Unit>(half).hp == Fixed::fromInt(350));
+    CHECK(w.get<game::Unit>(half).hp == Real::fromInt(350));
     Entity wall = spawnAt(*sim, "wall", 1, 22.5, 4.5);
     run(*sim, 2);
-    Fixed hb = w.get<game::Unit>(bare).hp;
-    CHECK(hb < Fixed::fromInt(260) && hb > Fixed::fromInt(200));   // weathering: 10% of max hp per second when fully bare
+    Real hb = w.get<game::Unit>(bare).hp;
+    CHECK(hb < Real::fromInt(260) && hb > Real::fromInt(200));   // weathering: 10% of max hp per second when fully bare
     run(*sim, 5);
-    CHECK(w.get<game::Unit>(bare).hp == Fixed::fromInt(200));     // down to the floor and no further
-    CHECK(w.get<game::Unit>(half).hp == Fixed::fromInt(300));     // half bare: floor at 75%
-    CHECK(w.get<game::Unit>(wall).hp == Fixed::fromInt(100) && w.get<game::Unit>(onPad).hp == Fixed::fromInt(400));
+    CHECK(w.get<game::Unit>(bare).hp == Real::fromInt(200));     // down to the floor and no further
+    CHECK(w.get<game::Unit>(half).hp == Real::fromInt(300));     // half bare: floor at 75%
+    CHECK(w.get<game::Unit>(wall).hp == Real::fromInt(100) && w.get<game::Unit>(onPad).hp == Real::fromInt(400));
     // a destroyed structure takes its concrete with it
     const int before = pavedCells(*sim, 1);
-    w.get<game::Unit>(onPad).hp = Fixed{};
+    w.get<game::Unit>(onPad).hp = Real{};
     run(*sim, 0.1);
     CHECK(pavedCells(*sim, 1) == before - 4);
 }
@@ -87,17 +87,17 @@ TEST(fid_traps_hidden_charges_rearm) {
     Entity archer = spawnAt(*sim, "tower", 2, 10.5, 2.5);     // the trap is in range, but it can't see it
     CHECK((m.statusFlags(*sim, trap) & game::kStInvisible) != 0);
     run(*sim, 1);
-    CHECK(w.get<game::Unit>(mine).hp == Fixed::fromInt(100));
-    CHECK(w.get<game::Unit>(trap).hp == Fixed::fromInt(50));  // hidden: not attacked
+    CHECK(w.get<game::Unit>(mine).hp == Real::fromInt(100));
+    CHECK(w.get<game::Unit>(trap).hp == Real::fromInt(50));  // hidden: not attacked
     Entity foe = spawnAt(*sim, "imp", 2, 11.3, 8.5);
     run(*sim, 0.2);
-    CHECK(w.get<game::Unit>(foe).hp == Fixed::fromInt(70));   // fired
+    CHECK(w.get<game::Unit>(foe).hp == Real::fromInt(70));   // fired
     CHECK(w.get<game::TrapState>(trap).charges == 1);
     CHECK((m.statusFlags(*sim, trap) & game::kStRevealed) != 0); // exposed for a moment
     run(*sim, 0.5);
-    CHECK(w.get<game::Unit>(foe).hp == Fixed::fromInt(70));   // rearming
+    CHECK(w.get<game::Unit>(foe).hp == Real::fromInt(70));   // rearming
     run(*sim, 0.6);
-    CHECK(w.get<game::Unit>(foe).hp == Fixed::fromInt(40));   // second charge
+    CHECK(w.get<game::Unit>(foe).hp == Real::fromInt(40));   // second charge
     run(*sim, 0.2);
     CHECK(!w.alive(trap));                                     // used up
     (void)archer;
@@ -124,7 +124,7 @@ TEST(fid_inject_larvae_over_the_cap) {
     CHECK(w.get<game::Production>(hatch).charges == 6);      // three more, over the natural cap of 3
     Entity queen;
     w.each<game::AbilityState, game::Unit>([&](Entity e, game::AbilityState&, game::Unit&) { queen = e; });
-    CHECK(w.get<game::Unit>(queen).energy == Fixed::fromInt(5));   // one cast only (not while injected / no energy)
+    CHECK(w.get<game::Unit>(queen).energy == Real::fromInt(5));   // one cast only (not while injected / no energy)
 }
 
 TEST(fid_group_teleport_chronosphere_and_recall) {
@@ -147,23 +147,23 @@ TEST(fid_group_teleport_chronosphere_and_recall) {
     Entity inf = spawnAt(*sim, "rifle", 1, 5.5, 6.5);
     Entity foe = spawnAt(*sim, "tank", 2, 5.5, 4.5);
     Command c; c.player = 1; c.type = game::kCmdPlayerAbility;
-    c.param = 0 | game::GameCore::packPoint2({Fixed::fromInt(20), Fixed{}, Fixed::fromInt(12)});
-    c.point = {Fixed::fromInt(6), Fixed{}, Fixed::fromRatio(55, 10)};
+    c.param = 0 | game::GameCore::packPoint2({Real::fromInt(20), Real{}, Real::fromInt(12)});
+    c.point = {Real::fromInt(6), Real{}, Real::fromRatio(55, 10)};
     sim->submit(c);
     run(*sim, 0.5);
-    auto near = [&](Entity e, int x, int z, int r) { auto p = w.get<Transform>(e).pos; return (p - Vec3{Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)}).xz().length() <= Fixed::fromInt(r); };
+    auto near = [&](Entity e, int x, int z, int r) { auto p = w.get<Transform>(e).pos; return (p - Vec3{Real::fromInt(x), Real{}, Real::fromInt(z)}).xz().length() <= Real::fromInt(r); };
     CHECK(near(t1, 20, 12, 2) && near(t2, 20, 12, 2));        // moved, formation kept
-    CHECK(!w.alive(inf) || w.get<game::Unit>(inf).hp.raw <= 0); // infantry doesn't survive the trip
+    CHECK(!w.alive(inf) || w.get<game::Unit>(inf).hp <= Real{}); // infantry doesn't survive the trip
     CHECK(near(foe, 5, 4, 1));                                 // enemies stay
     run(*sim, 3);
     CHECK(near(t1, 6, 6, 1) && near(t2, 6, 6, 2));            // back home after the duration
     // AI target: the own group to a spot just short of the enemy base
     Vec3 from, to;
     CHECK(m.pairTarget(*sim, 1, m.rules().playerAbilities[0].payload, from, to));
-    CHECK(near(t1, int(from.x.toInt()), int(from.z.toInt()), 2) && (to - Vec3{Fixed::fromInt(36), Fixed{}, Fixed::fromInt(20)}).xz().length() < Fixed::fromInt(7));
+    CHECK(near(t1, int(from.x.toInt()), int(from.z.toInt()), 2) && (to - Vec3{Real::fromInt(36), Real{}, Real::fromInt(20)}).xz().length() < Real::fromInt(7));
     // a unit ability: units around a point come to the caster
     Entity ship = spawnAt(*sim, "ship", 1, 30.5, 4.5);
-    m.castAbility(*sim, ship, 0, kNullEntity, Vec3{Fixed::fromInt(6), Fixed{}, Fixed::fromInt(6)});
+    m.castAbility(*sim, ship, 0, kNullEntity, Vec3{Real::fromInt(6), Real{}, Real::fromInt(6)});
     run(*sim, 0.5);
     CHECK(near(t1, 30, 4, 3) && near(t2, 30, 4, 3));
 }

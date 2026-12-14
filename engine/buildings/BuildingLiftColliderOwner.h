@@ -17,8 +17,8 @@ inline world::Bounds buildingLiftPlatformWorldBounds(
     Vec3 origin,uint32_t yaw){
     const Vec3 a=buildingLocalToWorld(pose.x0,0,pose.z0,W,D,origin,yaw);
     const Vec3 b=buildingLocalToWorld(pose.x1,0,pose.z1,W,D,origin,yaw);
-    const Fixed base=origin.y+Fixed::fromRatio(pose.yMm,1000);
-    const Fixed thick=Fixed::fromRatio(
+    const Real base=origin.y+Real::fromRatio(pose.yMm,1000);
+    const Real thick=Real::fromRatio(
         int64_t(std::llround(double(pose.thickness)*1000.)),1000);
     return {{fxMin(a.x,b.x),base,fxMin(a.z,b.z)},
             {fxMax(a.x,b.x),base+thick,fxMax(a.z,b.z)}};
@@ -34,10 +34,10 @@ inline void markBuildingNavCollisionChanged(nav::Mesh& mesh,
         if(n%d<0)--q;
         return q;
     };
-    const int64_t x0=floorDiv(bounds.min.x.raw-c.originX.raw,c.cell.raw)-1;
-    const int64_t z0=floorDiv(bounds.min.z.raw-c.originZ.raw,c.cell.raw)-1;
-    const int64_t x1=floorDiv(bounds.max.x.raw-c.originX.raw,c.cell.raw)+1;
-    const int64_t z1=floorDiv(bounds.max.z.raw-c.originZ.raw,c.cell.raw)+1;
+    const int64_t x0=floorDiv(q16(bounds.min.x)-q16(c.originX),q16(c.cell))-1;
+    const int64_t z0=floorDiv(q16(bounds.min.z)-q16(c.originZ),q16(c.cell))-1;
+    const int64_t x1=floorDiv(q16(bounds.max.x)-q16(c.originX),q16(c.cell))+1;
+    const int64_t z1=floorDiv(q16(bounds.max.z)-q16(c.originZ),q16(c.cell))+1;
     if(x1<0||z1<0||x0>=c.width||z0>=c.depth)return;
     mesh.markDirty(
         int32_t(std::clamp<int64_t>(x0,0,c.width-1)),

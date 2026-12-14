@@ -32,8 +32,8 @@ bool useTerraWeave(const Ctx& c) { return c.pstr("heights", "terraweave") != "fb
 
 Vec3 rotY(Vec3 d, int k, int n) {
     if (n <= 1 || k % n == 0) return d;
-    const Fixed a = Fixed::fromRatio(k % n, n);
-    const Fixed co = fxCosTurns(a), si = fxSinTurns(a);
+    const Real a = Real::fromRatio(k % n, n);
+    const Real co = fxCosTurns(a), si = fxSinTurns(a);
     return {d.x * co - d.z * si, d.y, d.x * si + d.z * co};
 }
 
@@ -83,8 +83,8 @@ void planetHeights(Ctx& c, PlanetGen& pg, int symN) {
     std::vector<std::pair<Vec3, int64_t>> craters;   // moons: seeded directions, bowl + rim
     for (int k = 0; k < std::clamp(c.pint("craters", 0), 0, 64); ++k) {
         const uint32_t a = hashCoords(k, 3, 9, c.seed), b = hashCoords(k, 5, 11, c.seed);
-        Vec3 d{Fixed::fromRaw(int64_t(a & 0x1ffff) - kOne), Fixed::fromRaw(int64_t(b & 0x1ffff) - kOne), Fixed::fromRaw(int64_t((a >> 15) & 0x1ffff) - kOne)};
-        if (d.lengthSq().raw == 0) continue;
+        Vec3 d{fromQ16(int64_t(a & 0x1ffff) - kOne), fromQ16(int64_t(b & 0x1ffff) - kOne), fromQ16(int64_t((a >> 15) & 0x1ffff) - kOne)};
+        if (d.lengthSq() == Real{}) continue;
         craters.push_back({fxNormalize(d), int64_t(Q(2, 100)) + int64_t(b >> 26) * 300});   // radius in turns
     }
     symN = std::max(1, symN);
@@ -95,10 +95,10 @@ void planetHeights(Ctx& c, PlanetGen& pg, int symN) {
         int64_t sum = 0;
         for (int r = 0; r < symN; ++r) {    // average over the rotations: the same set for every rotated point
             const Vec3 d = rotY(pg.dirs[k], r, symN);
-            int64_t v = tw ? terraweave::heightAtSphere(twT, terraweave::spherePoint(twS, d.x.raw, d.y.raw, d.z.raw))
-                           : fbm3(d.x.raw * freq, d.y.raw * freq, d.z.raw * freq, c.sub(31), f);
+            int64_t v = tw ? terraweave::heightAtSphere(twT, terraweave::spherePoint(twS, q16(d.x), q16(d.y), q16(d.z)))
+                           : fbm3(q16(d.x) * freq, q16(d.y) * freq, q16(d.z) * freq, c.sub(31), f);
             for (auto& [cd, cr] : craters) {
-                const int64_t arc = spatial::sphereArcTurns(d, cd).raw;
+                const int64_t arc = q16(spatial::sphereArcTurns(d, cd));
                 if (arc >= cr * 3 / 2) continue;
                 const int64_t t = arc * kOne / cr;               // 0 centre, 1 rim
                 v += t < kOne ? -(((kOne - ((t * t) >> 16)) * 3) / 8) : ((kOne * 3 / 2 - t) / 3);   // shallow bowl + low rim
@@ -117,7 +117,7 @@ void planetHeights(Ctx& c, PlanetGen& pg, int symN) {
 void planetFlatten(PlanetGen& pg, Vec3 dir, int64_t arcTurns, int32_t minH) {
     const int32_t target = std::max(pg.cellH(pg.S.cellFromDir(dir)), minH);
     for (size_t k = 0; k < pg.hc.size(); ++k) {
-        const int64_t arc = spatial::sphereArcTurns(pg.dirs[k], dir).raw;
+        const int64_t arc = q16(spatial::sphereArcTurns(pg.dirs[k], dir));
         if (arc >= arcTurns * 2) continue;
         const int32_t t = smoothstepQ(int32_t(arcTurns * 2), int32_t(arcTurns), int32_t(arc));
         pg.hc[k] = int32_t(pg.hc[k] + ((int64_t(target - pg.hc[k]) * t) >> 16));
@@ -140,7 +140,7 @@ void planetClassify(Ctx& c, PlanetGen& pg) {
     twB.climatePeriodCm = int32_t(kTwSphereCm / 2);
     for (int id = 0; id < cells; ++id) {
         const Vec3 d = pg.S.cellCenterDir(id);
-        const int64_t lat = d.y.raw < 0 ? -d.y.raw : d.y.raw;
+        const int64_t lat = d.y < Real{} ? -q16(d.y) : q16(d.y);
         const int32_t hv = pg.cellH(id);
         uint8_t b = BGrass;
         char ch = '.';
@@ -148,7 +148,7 @@ void planetClassify(Ctx& c, PlanetGen& pg) {
         else if (hv >= peak && c.model != game::TerrainModel::Heightfield) { ch = '#'; b = BRock; }
         if (lat > kOne - ice) b = BSnow;                                 // ice caps (over water too: frozen sea)
         else if (b == BGrass && tw) {   // TerraWeave climate: temperature / humidity fields, colder towards the poles
-            const auto p = terraweave::spherePoint(twS, d.x.raw, d.y.raw, d.z.raw);
+            const auto p = terraweave::spherePoint(twS, q16(d.x), q16(d.y), q16(d.z));
             switch (terraweave::climateAtSphere(twS, twB, p, int32_t(int64_t(hv) * 100 / kHU)).biome) {
             case terraweave::Biome::Desert: b = BDesert; break;
             case terraweave::Biome::Forest: b = BForest; break;
@@ -158,7 +158,7 @@ void planetClassify(Ctx& c, PlanetGen& pg) {
             default: break;
             }
         } else if (b == BGrass) {
-            const int32_t moist = fbm3(d.x.raw * 3, d.y.raw * 3, d.z.raw * 3, c.sub(32), Fbm{}) / 2 + kOne / 2;
+            const int32_t moist = fbm3(q16(d.x) * 3, q16(d.y) * 3, q16(d.z) * 3, c.sub(32), Fbm{}) / 2 + kOne / 2;
             if (lat < Q(3, 10) && moist < Q(45, 100)) b = BDesert;
             else if (moist > Q(58, 100)) b = BForest;
             else if (lat > Q(6, 10)) b = BSteppe;
@@ -228,7 +228,7 @@ bool generatePlanet(Ctx& c, Json& body, std::string* err) {
         std::vector<int> cand;
         for (int id = 0; id < cells; ++id) {
             const Vec3 d = pg.S.cellCenterDir(id);
-            const int64_t lat = d.y.raw < 0 ? -d.y.raw : d.y.raw;
+            const int64_t lat = d.y < Real{} ? -q16(d.y) : q16(d.y);
             if ((pg.hasSea && pg.cellH(id) < kHU / 2) || lat > kOne - ice - Q(15, 100)) continue;
             cand.push_back(id);
         }
@@ -240,7 +240,7 @@ bool generatePlanet(Ctx& c, Json& body, std::string* err) {
             for (int id : cand) {
                 const Vec3 d = pg.S.cellCenterDir(id);
                 int64_t mn = INT64_MAX;
-                for (auto& s : sdirs) mn = std::min<int64_t>(mn, spatial::sphereArcTurns(d, s).raw);
+                for (auto& s : sdirs) mn = std::min<int64_t>(mn, q16(spatial::sphereArcTurns(d, s)));
                 if (mn > bd) { bd = mn; bi = id; }
             }
             starts.push_back(bi); sdirs.push_back(pg.S.cellCenterDir(bi));
@@ -267,7 +267,7 @@ bool generatePlanet(Ctx& c, Json& body, std::string* err) {
     if (sdirs.size() >= 2) {
         int64_t mn = INT64_MAX;
         for (size_t a = 0; a < sdirs.size(); ++a)
-            for (size_t b = a + 1; b < sdirs.size(); ++b) mn = std::min<int64_t>(mn, spatial::sphereArcTurns(sdirs[a], sdirs[b]).raw);
+            for (size_t b = a + 1; b < sdirs.size(); ++b) mn = std::min<int64_t>(mn, q16(spatial::sphereArcTurns(sdirs[a], sdirs[b])));
         g.set("minStartArc", Json::numberText(fmtQ16(mn)));
     }
     body.set("generated", g);

@@ -205,19 +205,19 @@ static void meshRoutes(){
     // two platforms (x 0..7 and 12..19) at different heights, a gap between them; links bridge the gap
     struct Two : Source {
         void spans(int32_t x,int32_t z,std::vector<Span>& out)const override{
-            if(x<8)out.push_back({Fixed{},uint16_t(z>=6&&z<8&&x<5?1:0)});
-            else if(x>=12)out.push_back({Fixed::fromInt(3),0});
+            if(x<8)out.push_back({Real{},uint16_t(z>=6&&z<8&&x<5?1:0)});
+            else if(x>=12)out.push_back({Real::fromInt(3),0});
         }
         bool link(int32_t x0,int32_t,uint32_t,int32_t x1,int32_t,uint32_t)const override{return (x0<8)==(x1<8)&&(x0>=12)==(x1>=12);}
     } src;
     Config cfg;cfg.width=20;cfg.depth=14;cfg.tile=8;
     Mesh m;std::string err;CHECK(m.build(src,cfg,&err));
-    Query q;q.margin=Fixed::fromRatio(1,4);q.yTolerance=Fixed::fromInt(1);
-    const Vec3 a{Fixed::fromInt(2),Fixed{},Fixed::fromInt(2)},b{Fixed::fromInt(17),Fixed::fromInt(3),Fixed::fromInt(11)};
+    Query q;q.margin=Real::fromRatio(1,4);q.yTolerance=Real::fromInt(1);
+    const Vec3 a{Real::fromInt(2),Real{},Real::fromInt(2)},b{Real::fromInt(17),Real::fromInt(3),Real::fromInt(11)};
     Route r;
     CHECK(!m.findRoute(a,b,q,r));   // no link: unreachable
-    MeshLink jump;jump.from={Fixed::fromInt(7)+Fixed::fromRatio(1,2),Fixed{},Fixed::fromInt(10)};jump.to={Fixed::fromInt(12)+Fixed::fromRatio(1,2),Fixed::fromInt(3),Fixed::fromInt(10)};jump.bidirectional=true;
-    MeshLink tele;tele.from={Fixed::fromInt(1),Fixed{},Fixed::fromInt(1)};tele.to={Fixed::fromInt(18),Fixed::fromInt(3),Fixed::fromInt(1)};tele.cost=Fixed::fromInt(40);
+    MeshLink jump;jump.from={Real::fromInt(7)+Real::fromRatio(1,2),Real{},Real::fromInt(10)};jump.to={Real::fromInt(12)+Real::fromRatio(1,2),Real::fromInt(3),Real::fromInt(10)};jump.bidirectional=true;
+    MeshLink tele;tele.from={Real::fromInt(1),Real{},Real::fromInt(1)};tele.to={Real::fromInt(18),Real::fromInt(3),Real::fromInt(1)};tele.cost=Real::fromInt(40);
     m.setLinks({jump,tele});
     CHECK(m.findRoute(a,b,q,r));
     CHECK(r.legs.size()==3&&r.legs[1].isLink()&&r.legs[1].link==0&&!r.legs[1].reverse);
@@ -228,7 +228,7 @@ static void meshRoutes(){
     Route back;CHECK(m.findRoute(b,a,q,back));
     CHECK(back.legs.size()==3&&back.legs[1].link==0&&back.legs[1].reverse);   // only the two-way jump leads back
     // cheap teleport wins once it is cheaper than walking to the jump
-    m.setLinks({jump,[&]{auto t=tele;t.cost=Fixed::fromInt(1);return t;}()});
+    m.setLinks({jump,[&]{auto t=tele;t.cost=Real::fromInt(1);return t;}()});
     Route t;CHECK(m.findRoute(a,b,q,t));CHECK(t.legs.size()==3&&t.legs[1].link==1);
     m.setLinkEnabled(1,false);CHECK(m.findRoute(a,b,q,t)&&t.legs[1].link==0);
     m.setLinkEnabled(0,false);CHECK(!m.findRoute(a,b,q,t));
@@ -250,23 +250,23 @@ static void movedPlanner(){
         NavLinkSet now;legacy_nav_links::NavLinkSet old;
         const int n=1+int(r.below(8));
         for(int i=1;i<=n;++i){
-            NavLink l;l.id=i;l.from={Fixed::fromInt(int(r.below(40))),Fixed{},Fixed::fromInt(int(r.below(40)))};
-            l.to={Fixed::fromInt(int(r.below(40))),Fixed::fromInt(int(r.below(4))),Fixed::fromInt(int(r.below(40)))};
-            if(l.from==l.to)l.to.x+=Fixed::fromInt(1);
-            l.kind=LinkKind(r.below(6));l.cost=Fixed::fromInt(int(r.below(3)));l.bidirectional=r.below(2);l.enabled=r.below(5)!=0;
-            l.traverseTicks=1+r.below(40);l.arcHeight=Fixed::fromInt(int(r.below(3)));
+            NavLink l;l.id=i;l.from={Real::fromInt(int(r.below(40))),Real{},Real::fromInt(int(r.below(40)))};
+            l.to={Real::fromInt(int(r.below(40))),Real::fromInt(int(r.below(4))),Real::fromInt(int(r.below(40)))};
+            if(l.from==l.to)l.to.x+=Real::fromInt(1);
+            l.kind=LinkKind(r.below(6));l.cost=Real::fromInt(int(r.below(3)));l.bidirectional=r.below(2);l.enabled=r.below(5)!=0;
+            l.traverseTicks=1+r.below(40);l.arcHeight=Real::fromInt(int(r.below(3)));
             now[i]=l;
             legacy_nav_links::NavLink o;o.id=l.id;o.from=l.from;o.to=l.to;o.kind=legacy_nav_links::LinkKind(uint8_t(l.kind));o.cost=l.cost;
             o.bidirectional=l.bidirectional;o.enabled=l.enabled;o.traverseTicks=l.traverseTicks;o.arcHeight=l.arcHeight;
             old[i]=o;
         }
-        const Fixed reach=Fixed::fromInt(int(5+r.below(30)));
-        auto mesh=[&](Vec3 p,Vec3 q)->std::optional<Fixed>{const Fixed d=(q-p).length();if(d>reach)return std::nullopt;return d;};
-        const Vec3 s{Fixed::fromInt(int(r.below(40))),Fixed{},Fixed::fromInt(int(r.below(40)))},t{Fixed::fromInt(int(r.below(40))),Fixed{},Fixed::fromInt(int(r.below(40)))};
+        const Real reach=Real::fromInt(int(5+r.below(30)));
+        auto mesh=[&](Vec3 p,Vec3 q)->std::optional<Real>{const Real d=(q-p).length();if(d>reach)return std::nullopt;return d;};
+        const Vec3 s{Real::fromInt(int(r.below(40))),Real{},Real::fromInt(int(r.below(40)))},t{Real::fromInt(int(r.below(40))),Real{},Real::fromInt(int(r.below(40)))};
         const auto a=planWithLinks(now,s,t,mesh);const auto b=legacy_nav_links::planWithLinks(old,s,t,mesh);
         CHECK(bool(a)==bool(b));
         if(a&&b){
-            CHECK(a->cost.raw==b->cost.raw&&a->legs.size()==b->legs.size());
+            CHECK(q16(a->cost)==q16(b->cost)&&a->legs.size()==b->legs.size());
             for(size_t i=0;i<a->legs.size()&&i<b->legs.size();++i)
                 CHECK(uint8_t(a->legs[i].kind)==uint8_t(b->legs[i].kind)&&a->legs[i].target==b->legs[i].target&&a->legs[i].link==b->legs[i].link&&a->legs[i].reverse==b->legs[i].reverse);
         }

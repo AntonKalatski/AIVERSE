@@ -1896,7 +1896,11 @@ bool StudioSession::pollAgentLink() {
             }
             if (window=="all" && (args.size()!=size_t(args.has("window")+args.has("clean")) ||
                 (args.has("clean") && (args["clean"].type()!=Json::Type::Bool || args.getBool("clean"))))) {
-                agentServer_.send(m.client,reply(id,error("Whole-window capture uses the current Studio window size and layout")).dump(-1));
+                std::string extra;
+                for (const auto& member:args.members()) if (const auto& key=member.first; key!="window" && key!="clean") extra+=(extra.empty()?"":", ")+key;
+                agentServer_.send(m.client,reply(id,error("Whole-window capture (window: all, the default) takes no options and uses the current Studio "
+                    "window size and layout" + (extra.empty()?std::string("; clean must be false"):"; remove: "+extra) +
+                    ". For width, height or a camera use window: \"scene\".")).dump(-1));
                 continue;
             }
             if (window=="game") {
@@ -3143,6 +3147,16 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
         }
         return snapshot();
     }
+    // Web graphics backend (game.json graphics.web, docs/webgpu.md): auto / webgpu / webgl2 through the editor
+    // op web_graphics, which also reports the project's WGSL pack. Same optimistic revision check as size.
+    if (method == "studio.buildWebGraphics") {
+        if (ws_.building() || params.getStr("project")!=ws_.project.dir || params.getStr("revision")!=manifest["graphics"].dump())
+            throw std::runtime_error("Web graphics settings changed or a build is running. Reload the Build window.");
+        Json q=Json::object();q.set("mode",params["mode"]);
+        const Json result=ws_.call("web_graphics",q);
+        if (result.has("error")) throw std::runtime_error(result.getStr("error"));
+        return snapshot();
+    }
     if (method == "studio.buildAtlasEnabled") {
         if (params.getStr("project") != ws_.project.dir || ws_.building() ||
             params["original"].type()!=Json::Type::Bool || params.getBool("original")!=atlasEnabled)
@@ -3199,6 +3213,15 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
             rev.set("optimizeSize",pk["optimizeSize"]);rev.set("engineModules",mods);rev.set("abis",pk["targets"]["android"]["abis"]);
             out.set("size",size);
             out.set("sizeRevision",str(rev.dump()));
+        }
+        {   // web graphics card (studio.buildWebGraphics, docs/webgpu.md): mode + WGSL pack state
+            const Json wg=ws_.call("web_graphics",Json::object());
+            if (!wg.has("error")) {
+                Json web=Json::object();
+                for (const char* k:{"mode","webgpu","pack","packPath","packBytes","summary"}) web.set(k,wg[k]);
+                out.set("webGraphics",web);
+                out.set("webGraphicsRevision",str(manifest["graphics"].dump()));
+            }
         }
         out.set("markup",manifest["markup"]);
         out.set("markupRevision",str(manifest["markup"].dump()));
@@ -5807,7 +5830,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             reply.set("result",sceneBrushJson());
         } else if (method == "studio.agentInfo" || method == "studio.agentStart" || method == "studio.agentStop" || method == "studio.agentReset") {
             reply.set("result", agentRequest(method, params));
-        } else if (method == "studio.buildGameWindow" || method == "studio.buildProtection" || method == "studio.buildSize" || method == "studio.buildMarkup" || method == "studio.buildNativeProject" || method == "studio.buildInfo" || method == "studio.buildFileTextureSize" || method == "studio.buildFileExclusion" || method == "studio.buildFileCompression" || method == "studio.buildRemoveFileRule" || method == "studio.buildSplitLimit" || method == "studio.buildSplitMode" || method == "studio.buildCompression" || method == "studio.buildAtlasFixSizes" || method == "studio.buildAtlasPage" || method == "studio.buildAtlasEnabled" || method == "studio.installBuildTools" || method == "studio.buildToolchain" || method == "studio.buildStart" ||
+        } else if (method == "studio.buildGameWindow" || method == "studio.buildProtection" || method == "studio.buildSize" || method == "studio.buildWebGraphics" || method == "studio.buildMarkup" || method == "studio.buildNativeProject" || method == "studio.buildInfo" || method == "studio.buildFileTextureSize" || method == "studio.buildFileExclusion" || method == "studio.buildFileCompression" || method == "studio.buildRemoveFileRule" || method == "studio.buildSplitLimit" || method == "studio.buildSplitMode" || method == "studio.buildCompression" || method == "studio.buildAtlasFixSizes" || method == "studio.buildAtlasPage" || method == "studio.buildAtlasEnabled" || method == "studio.installBuildTools" || method == "studio.buildToolchain" || method == "studio.buildStart" ||
                    method == "studio.buildLog" || method == "studio.buildEstimate" || method == "studio.buildCancel") {
             reply.set("result", buildRequest(method, params));
         } else if(method=="studio.worldProcessAreaBatchResize"){
@@ -6447,7 +6470,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
                 if(!at.isObject())throw std::runtime_error("Missing canonical planet placement");
                 if(key=="placement"){
                     if(!value.isObject()||!value["body"].isString()||!value["face"].isNumber()||
-                       value["face"].fx()!=Fixed::fromInt(value["face"].integer())||
+                       value["face"].fx()!=Real::fromInt(value["face"].integer())||
                        value["face"].integer(-1)<0||value["face"].integer(-1)>5)
                         throw std::runtime_error("Invalid complete planet placement");
                     for(const char* axis:{"body","face","x","y"})at.set(axis,value[axis]);
@@ -6456,7 +6479,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
                     at.set(key,value);
                 }else if(key=="face"){
                     if(!value.isNumber()||value.integer(-1)<0||value.integer(-1)>5||
-                       value.fx()!=Fixed::fromInt(value.integer()))
+                       value.fx()!=Real::fromInt(value.integer()))
                         throw std::runtime_error("Expected cube face integer 0..5");
                     at.set(key,value);
                 }else if(key=="x"||key=="y"){

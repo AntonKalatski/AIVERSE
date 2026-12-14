@@ -163,6 +163,9 @@ See `examples/meta/service.json` for a complete, validated definition.
 
 ## HTTP reference host and operational limits
 
+Accounts (guest, name and password), cloud saves and matchmaking on top of this host, with the same session tokens:
+`docs/online-backend.md` (`tools/online/server.py` calls `Host.dispatch`).
+
 `server.py` is a real local HTTP endpoint backed by SQLite and the C++ executable.
 It stores SHA-256 hashes of random bearer tokens, checks expiration, rejects unknown
 request fields, caps body size and strips complete state from replies. `user PLAYER`

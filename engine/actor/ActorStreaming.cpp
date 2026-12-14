@@ -21,14 +21,14 @@ bool ActorHost::readyToStep(Simulation& sim) {
     }
     if(!streamedCollision_)return false;
     const Simulation& view=sim;const auto cars=vehicles(view);
-    Fixed radius=64_fx;
+    Real radius=64_fx;
     for(const auto& weapon:config_.weapons)radius=fxMax(radius,weapon.range+64_fx);
     radius=fxMax(radius,config_.systems.interactRange+64_fx);
-    Fixed movement=config_.motor.sprintSpeed*sim.dt()+config_.motor.radius+8_fx;
+    Real movement=config_.motor.sprintSpeed*sim.dt()+config_.motor.radius+8_fx;
     for(const auto& vehicle:cars)movement=fxMax(movement,vehicle.speed*sim.dt()+8_fx);
     radius+=movement;
     std::vector<world::Bounds> regions;
-    auto region=[&](Vec3 p,Fixed r){Vec3 extent{r,r,r};regions.push_back({p-extent,p+extent});};
+    auto region=[&](Vec3 p,Real r){Vec3 extent{r,r,r};regions.push_back({p-extent,p+extent});};
     // Includes respawn and round reset destinations before any actions can consume the tick.
     for(auto p:spawns_)region(p,radius);
     // Bomb/round reset can restore a car to its original map spawn even if
@@ -46,7 +46,7 @@ bool ActorHost::readyToStep(Simulation& sim) {
         // Conservative fixed-tick travel bound for ANY valid controller.
         // This avoids pinning unreachable next checkpoints all around a
         // large track while never omitting the current respawn/grid target.
-        const Fixed bound=lib::mechanics::kVehicleMaxSpeed*sim.dt()+4_fx;
+        const Real bound=lib::mechanics::kVehicleMaxSpeed*sim.dt()+4_fx;
         for(Vec3 destination:race_->imminentRespawnPositions(view.world(),bound))
             region(destination,4_fx);
     }
@@ -54,7 +54,7 @@ bool ActorHost::readyToStep(Simulation& sim) {
     for(const auto& vehicle:cars)region(vehicle.pos,radius);
     for(const auto& p:projectiles(view)){auto travel=fxMax(fxAbs(p.velocity.y),fxMax(fxAbs(p.velocity.x),fxAbs(p.velocity.z)))*sim.dt();
         if(p.program.enabled)travel=fxMax(travel,(p.programSpeed+fxAbs(p.program.verticalSpeed))*sim.dt()+p.program.radius);
-        Fixed reach=fxMax(config_.systems.blastRadius,config_.systems.flashRadius);
+        Real reach=fxMax(config_.systems.blastRadius,config_.systems.flashRadius);
         if(p.program.enabled)for(const auto& m:config_.weapons[p.weapon].flight.modifiers)
             if(m.kind==projectile::ProjectileModKind::Ricochet)reach=fxMax(reach,m.radius+p.program.radius);
         region(p.pos,travel+reach+16_fx);}
@@ -78,8 +78,8 @@ bool ActorHost::readyToStep(Simulation& sim) {
         for(const auto cell:residencyWakeCells(view,uint64_t(residencyRadius_)+2))prefetch.push_back(residencyCellBounds(cell));
         // One second of travel ahead plus a 64 m margin all around, so a
         // stationary start can accelerate without reaching unloaded cells.
-        const Fixed ahead=Fixed::fromInt(1);
-        const Fixed reach=radius+64_fx;
+        const Real ahead=Real::fromInt(1);
+        const Real reach=radius+64_fx;
         const Vec3 extent{reach,reach,reach};
         forEachCharacter(view,[&](ConstCharacterRef actor){
             const Vec3 p=actor.pos+actor.velocity*ahead;

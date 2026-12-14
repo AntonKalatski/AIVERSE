@@ -159,6 +159,7 @@ public:
         uint32_t sampleRate = 48000;
         uint16_t channels = 2;
         std::vector<uint8_t> codecConfig;   // AudioSpecificConfig for AAC
+        uint32_t primingFrames = 0;         // encoder delay at the start (AAC priming): skipped by an edit list
     };
 
     bool begin(ByteSink& sink, Brand brand);
@@ -189,6 +190,7 @@ private:
         std::vector<uint64_t> chunkOffsets;
         std::vector<uint32_t> chunkSamples;
         int64_t nextDts = 0;
+        uint32_t mediaStart = 0;                // edit list: media time where presentation starts (priming)
         bool anyCts = false, allSync = true;
     };
     bool fail(std::string why);

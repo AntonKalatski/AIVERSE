@@ -23,7 +23,7 @@ namespace aiverse::nav {
 
 struct VolumeGrid {
     Vec3 origin{};
-    Fixed cell = Fixed::fromInt(2);
+    Real cell = Real::fromInt(2);
     int32_t nx = 0, ny = 0, nz = 0;
     std::vector<uint8_t> blocked;   // index = x + nx*(y + ny*z)
     std::size_t index(int32_t x, int32_t y, int32_t z) const { return std::size_t(x) + std::size_t(nx) * (std::size_t(y) + std::size_t(ny) * std::size_t(z)); }
@@ -51,8 +51,8 @@ inline VolumeCell volumeCellAt(const VolumeGrid& g, std::size_t i) {
 // Build over the box [areaMin, areaMax] from obstacle boxes (anything with Vec3 min, max) inflated by `radius`.
 // Returns nullopt for invalid sizes.
 template <class Box>
-std::optional<VolumeGrid> buildVolumeGrid(Vec3 areaMin, Vec3 areaMax, Fixed cell, Fixed radius, std::span<const Box> obstacles) {
-    if (cell <= Fixed{} || radius < Fixed{}) return std::nullopt;
+std::optional<VolumeGrid> buildVolumeGrid(Vec3 areaMin, Vec3 areaMax, Real cell, Real radius, std::span<const Box> obstacles) {
+    if (cell <= Real{} || radius < Real{}) return std::nullopt;
     VolumeGrid g;
     g.origin = areaMin; g.cell = cell;
     auto size = areaMax - areaMin;
@@ -75,7 +75,7 @@ inline bool volumeLineClear(const VolumeGrid& g, Vec3 a, Vec3 b) {
     auto len = d.length();
     int64_t steps = std::max<int64_t>(1, (len / (g.cell / 4)).toInt() + 1);
     for (int64_t i = 0; i <= steps; ++i) {
-        auto p = a + d * Fixed::fromRatio(i, steps);
+        auto p = a + d * Real::fromRatio(i, steps);
         auto c = volumeCellOf(g, p);
         if (!c || g.solid(c->x, c->y, c->z)) return false;
     }

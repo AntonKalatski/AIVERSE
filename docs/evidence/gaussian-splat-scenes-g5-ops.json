@@ -1,0 +1,11 @@
+{
+  "sha": "f7edb6a654f4fc23f8b31902d5806ee24d51c7d1",
+  "argv": [
+    "python3",
+    "tests/render/splat_ops.py",
+    "build/aiversemcp"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g5-ops.log.txt",
+  "sha256": "2023757ecae4b7b64cd41d33e2272fc840aaebbc84b4ae27d1157e66d340f35f"
+}

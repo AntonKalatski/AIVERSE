@@ -1,0 +1,11 @@
+{
+  "sha": "61f195f12a6c34b9fb8ffb9d170fa28b9ee9917c",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_clip_test && \"$BUILD_ROOT\"/aiverse_video_core_test | tail -1 && \"$BUILD_ROOT\"/aiverse_video_player_test | tail -1 && \"$BUILD_ROOT\"/aiverse_video_camera_test | tail -1 && python3 -B tests/video/video_ops.py \"$BUILD_ROOT\"/aiversemcp \"$BUILD_ROOT\"/aiverse_video_core_test && python3 -B tests/video/video_clip_ops.py \"$BUILD_ROOT\"/aiversemcp . && \"$BUILD_ROOT\"/aiverse_compute_gpu_vulkan 2>&1 | grep -E \"video color|COMPUTE GPU twins\" && python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . --feature-manifest docs/features/reel-video.json | grep reel-video && (python3 tools/compute/check_twin_catalog.py | grep -E \"video|Clip\" || echo \"twin catalog: no video/clip findings\") && python3 tools/genre/check_engine_genre_free.py | tail -1 && python3 tools/numeric/check_numeric_mode.py . | tail -1 && \"$BUILD_ROOT\"/aiverse_i18n check --engine engine/assets | tail -1 && (cd apps/studio-web && npx tsc --noEmit && echo \"studio-web typecheck: PASS\" && npm run -s test:dock 2>&1 | grep -E \"^# (pass|fail)\")"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v4a-linux.log.txt",
+  "sha256": "874dca23c3649328e111a5487439c010b54639abeca46f9ffcce00149dd951b3"
+}

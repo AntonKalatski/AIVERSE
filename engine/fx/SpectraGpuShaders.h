@@ -8,10 +8,8 @@ namespace aiverse::spectra::shaders {
 // Dedicated migration kernel: old allocator is read-only, candidate is
 // unpublished. A completed occupancy proof and unchanged birth epoch
 // guarantee the current alive count cannot exceed candidate capacity.
-#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
-inline constexpr const char* kCompactAllocationMetal = "";
-#else
-inline constexpr const char* kCompactAllocationMetal=R"MSL(
+// AIVERSE_MSL_SOURCE (engine/gfx/MetalShaderSource.h): "" in web / size-optimised non-Apple builds
+inline constexpr const char* kCompactAllocationMetal=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Particle {float4 positionAge,velocityLife,tint,size;};
@@ -49,13 +47,10 @@ kernel void cs_main(uint id [[thread_position_in_grid]],
         newCounters[6]=oldCounters[6];newCounters[7]=oldCounters[7];
     }
 }
-)MSL";
-#endif
+)MSL");
 
-#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
-inline constexpr const char* kMetal = "";
-#else
-inline constexpr const char* kMetal = R"MSL(
+// AIVERSE_MSL_SOURCE (engine/gfx/MetalShaderSource.h): "" in web / size-optimised non-Apple builds
+inline constexpr const char* kMetal = AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 
@@ -809,15 +804,12 @@ kernel void cs_main(uint2 gid [[thread_position_in_grid]],
 #endif
     }
 }
-)MSL";
-#endif
+)MSL");
 
 // Metal indexed-instanced billboard expansion. Buffer 0 is the compact
 // compute-written record stream, not a vertex descriptor attribute stream.
-#if !AIVERSE_MSL_SOURCE_KEPT  // engine/gfx/MetalShaderSource.h: web and size-optimised non-Apple builds
-inline constexpr const char* kProceduralBillboardMetal = "";
-#else
-inline constexpr const char* kProceduralBillboardMetal=R"MSL(
+// AIVERSE_MSL_SOURCE (engine/gfx/MetalShaderSource.h): "" in web / size-optimised non-Apple builds
+inline constexpr const char* kProceduralBillboardMetal=AIVERSE_MSL_SOURCE(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Record { float x,y,z,u,v; uint rgba; float g0,g1,g2,g3; };
@@ -851,8 +843,7 @@ fragment half4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]],
 #endif
     return half4(c);
 }
-)MSL";
-#endif
+)MSL");
 
 // Vulkan GLSL mirror of the bounded Metal ABI and dispatch modes.
 // Explicit storage/uniform layout; never sent to legacy GL backends.

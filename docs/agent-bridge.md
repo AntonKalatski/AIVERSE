@@ -70,7 +70,7 @@ Since 2026-12-13 (user request: "Оно не может само?"), a Debug bui
 
 ## Tool contract
 
-Agent credential (one paired session only): bridge_session, markup_list_feedback, markup_get_feedback, markup_get_screenshot, livepatch_propose, livepatch_list_results. Screenshot uses MCP image content; platform-specific display/image limits require acceptance. Device credential: bridge_session, device_submit_feedback, livepatch_list_results, device_get_patch, device_report_patch. Every role check is enforced by the store, not merely by a prompt. No administrative MCP tool. Do not hand device credentials to a chat.
+Agent credential (one paired session only): bridge_session, markup_list_feedback, markup_get_feedback, markup_get_screenshot, livepatch_propose, livepatch_list_results, livepatch_upload_module (web Debug side modules). Screenshot uses MCP image content; platform-specific display/image limits require acceptance. Device credential: bridge_session, device_submit_feedback, livepatch_list_results, device_get_patch, device_report_patch. Every role check is enforced by the store, not merely by a prompt. No administrative MCP tool. Do not hand device credentials to a chat.
 
 Patch proposals are typed, bounded payloads linked to stored feedback; envelope build/project/session/epoch/tick/baseRevision and SHA-256 are formed by the server, not trusted as arbitrary agent inputs. Stage 1 proposals were unsigned; Stage 4 authenticates delivery with scoped HMAC. A digest alone is not authentication. The device must independently verify a trusted authenticated delivery/envelope and current scope, prepare a supported owner adapter, and obtain local approval. Do not treat a queued proposal or a device-reported receipt as proven execution. Only the device can record terminal outcomes; conflicting duplicate receipts are rejected. No executable module kind, remote shell or arbitrary filesystem path target.
 
@@ -125,7 +125,7 @@ The same `engine/agent_bridge/DeviceClient.h` and MARKUP panel are enabled in th
 
 Each existing HTTPS backend implements the same opt-in no-redirect and bounded-response contract: Android HttpURLConnection, macOS/iOS ephemeral NSURLSession data delegate, Windows WinHTTP redirect policy, Linux libcurl write callback, Web streaming browser Fetch with redirect:error, AbortController and omitted credentials/cookies. Unsupported stacks return false rather than route to an insecure alternative. Browser support requires a secure hosting origin, streaming Fetch and a reachable TLS gateway. The Web client uses the same C++ DeviceClient; only the transport adapts to browser APIs.
 
-For Web, configure the exact trusted HTTPS game origins on the loopback device service:
+For Web, allow the exact HTTPS origin the game page is served from. With `run_bridge.py` pass it at start (repeatable): `run_bridge.py start --project "$PROJECT_ROOT" --web-origin "$GAME_HTTPS_ORIGIN"`. A web Debug build of the dynamic flavour also fetches rebuilt C++ modules from `/v1/module` by the hash its `code:<id>` proposal names (agent tool `livepatch_upload_module`; docs/livepatch.md "Web: code:<id> through side modules"). With the loopback device service alone:
 
 ```sh
 python3 tools/agent_bridge/device_http.py --db "$BRIDGE_DB" --web-origin "$GAME_HTTPS_ORIGIN"

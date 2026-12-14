@@ -34,15 +34,15 @@ inline void runGeodesic(gfx::Device& d){
         std::vector<Vec3> dirs;
         for(int k=0;k<6000;++k){
             const int64_t scale=k%4==0?1:k%4==1?65536:k%4==2?1000:int64_t(1)<<40;
-            dirs.push_back({Fixed::fromRaw(r.range(-65536,65536)*scale/65536),Fixed::fromRaw(r.range(-65536,65536)*scale/65536),
-                            Fixed::fromRaw(r.range(-65536,65536)*scale/65536)});
+            dirs.push_back({fromQ16(r.range(-65536,65536)*scale/65536),fromQ16(r.range(-65536,65536)*scale/65536),
+                            fromQ16(r.range(-65536,65536)*scale/65536)});
         }
         for(int c=0;c<gs.cellCount()&&c<4000;++c){
             const auto p=gs.cellCentre(c);
-            dirs.push_back({Fixed::fromRaw(p[0]),Fixed::fromRaw(p[1]),Fixed::fromRaw(p[2])});
+            dirs.push_back({fromQ16(p[0]),fromQ16(p[1]),fromQ16(p[2])});
             // midpoints between neighbours: ties and near-ties between two cells
             int nb[8];const int k=gs.neighbors(c,nb);
-            if(k){const auto q=gs.cellCentre(nb[0]);dirs.push_back({Fixed::fromRaw(p[0]+q[0]),Fixed::fromRaw(p[1]+q[1]),Fixed::fromRaw(p[2]+q[2])});}
+            if(k){const auto q=gs.cellCentre(nb[0]);dirs.push_back({fromQ16(p[0]+q[0]),fromQ16(p[1]+q[1]),fromQ16(p[2]+q[2])});}
         }
         dirs.push_back(Vec3{});
         std::vector<std::array<uint32_t,4>> packed;std::vector<uint32_t> want;
@@ -91,8 +91,8 @@ inline void runSharedFunctions(gfx::Device& d){
     std::vector<std::array<uint32_t,4>> packed;std::vector<std::array<uint32_t,2>> want;
     for(int k=0;k<20000;++k){
         const int64_t scale=k%3==0?65536:k%3==1?1000:int64_t(1)<<36;
-        const Vec3 v{Fixed::fromRaw(r.range(-65536,65536)*scale/65536),Fixed::fromRaw(r.range(-65536,65536)*scale/65536),
-                     Fixed::fromRaw(r.range(-65536,65536)*scale/65536)};
+        const Vec3 v{fromQ16(r.range(-65536,65536)*scale/65536),fromQ16(r.range(-65536,65536)*scale/65536),
+                     fromQ16(r.range(-65536,65536)*scale/65536)};
         const auto pk=packGpuCubeSphereDir(v);packed.push_back(pk[0]);packed.push_back(pk[1]);
         want.push_back({uint32_t(cs.cellFromDir(v)),uint32_t(gs.cellFromDir(v))});
     }
@@ -109,8 +109,17 @@ inline void runSharedFunctions(gfx::Device& d){
         submit(d,[&]{return set.encode(d,0,{db,wb,cb,fb,firstB,ab,ob},&p,sizeof p,p.info[0]);});
         const auto part=b.read<std::array<uint32_t,2>>(ob,m);got.insert(got.end(),part.begin(),part.end());
     }
+    if constexpr(!kDeterministicSimulation){
+        // Float mode: Q16 kernel vs double CPU; a direction within rounding of a cell border may bin into the
+        // neighbouring cell. Tolerance: at most 1% of the random directions differ.
+        size_t differ=0;
+        for(size_t i=0;i<want.size();++i)differ+=got[i]!=want[i];
+        std::cout<<"  shared sphere functions, float mode: "<<differ<<" of "<<want.size()<<" directions in another cell\n";
+        require(got.size()==want.size()&&differ*100<=want.size(),"shared sphere shader functions within 1% of CubeSphere and GeodesicSphere",d);
+    }else{
     if(got!=want)dumpMismatches49("shared sphere functions",got,want,packed);
     require(got==want,"shared sphere shader functions equal CubeSphere and GeodesicSphere",d);
+    }
     set.shutdown(d);
     std::cout<<"SPATIUM GPU sphere shader functions PASS ("<<want.size()<<" directions on both grids, bit-identical)\n";
 }

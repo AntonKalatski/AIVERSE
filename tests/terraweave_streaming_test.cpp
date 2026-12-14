@@ -157,15 +157,15 @@ void trunkColliders(){
     assert(pub.publish(spatial,tile,trunks,1000,4096)==trunks.size());
     assert(pub.colliderCount()==trunks.size());
     const auto& t0=trunks.front();
-    const Fixed y=Fixed::fromRatio(int64_t(t0.baseYCm)+cs.sinkCm+100,100);  // 1 m above ground
-    const Vec3 start{Fixed::fromRatio(t0.xCm-300,100),y,Fixed::fromRatio(t0.zCm,100)};
-    const Vec3 delta{Fixed::fromInt(3),{},{}};
+    const Real y=Real::fromRatio(int64_t(t0.baseYCm)+cs.sinkCm+100,100);  // 1 m above ground
+    const Vec3 start{Real::fromRatio(t0.xCm-300,100),y,Real::fromRatio(t0.zCm,100)};
+    const Vec3 delta{Real::fromInt(3),{},{}};
     const auto hit=spatial.cast(start,delta);
     assert(hit.hit);
     const auto owner=pub.slotOf(hit.id);
     assert(owner && owner->first==tile);
     // The hit collider is a trunk whose box the ray enters before 3 m.
-    assert(hit.fraction<Fixed::fromInt(1));
+    assert(hit.fraction<Real::fromInt(1));
     // Republish (e.g. after a harvest removed the first tree): IDs re-pack, old ones gone.
     std::vector<TreeTrunkCollider> fewer(trunks.begin()+1,trunks.end());
     pub.publish(spatial,tile,fewer,1000,4096);
@@ -173,7 +173,7 @@ void trunkColliders(){
     assert(spatial.colliders().contains(1000));
     // Overlapping ranges of another tile and foreign IDs are rejected untouched.
     assert(throws([&]{pub.publish(spatial,{1,0,0},trunks,1500,4096);}));
-    world::Collider actor{20000,{{Fixed::fromInt(500),{},{}},{Fixed::fromInt(501),Fixed::fromInt(1),Fixed::fromInt(1)}}};
+    world::Collider actor{20000,{{Real::fromInt(500),{},{}},{Real::fromInt(501),Real::fromInt(1),Real::fromInt(1)}}};
     spatial.add(actor);
     assert(throws([&]{pub.publish(spatial,{1,0,0},trunks,20000,4096);}));
     assert(spatial.colliders().contains(20000));
@@ -230,7 +230,7 @@ static void sceneWindow(){
         }).size();
     };
     auto hit=[&](int x){
-        return tiles.spatial().cast({Fixed::fromInt(32*x-1),1_fx,0_fx},{2_fx,0_fx,0_fx});
+        return tiles.spatial().cast({Real::fromInt(32*x-1),1_fx,0_fx},{2_fx,0_fx,0_fx});
     };
     tiles.retain(-1,-1,2);
     assert(load(-1,0)==1 && load(0,0)==1 && hit(-1).hit);

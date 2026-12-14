@@ -369,20 +369,20 @@ Client::Client(const Json& rules,const Json& map,std::unique_ptr<Conn> conn,worl
 }
 void Client::updateStreaming() {
     if(!streamedCollision_)return;
-    auto radius=fxMax(32_fx,config_.motor.sprintSpeed*Fixed::fromRatio(256,config_.tickRate)+16_fx);
+    auto radius=fxMax(32_fx,config_.motor.sprintSpeed*Real::fromRatio(256,config_.tickRate)+16_fx);
     Vec3 extent{radius,radius,radius};world::Bounds regions[2]={{predicted_.pos-extent,predicted_.pos+extent},{predicted_.pos-extent,predicted_.pos+extent}};
     for(const auto& actor:latest_.characters)if(actor.slot==latest_.localSlot)regions[1]={actor.pos-extent,actor.pos+extent};
     streamedCollision_->prepareRegions(regions);
 }
 void Client::predict(const actor::Input& input) {
     // Never predict into a missing cell; keep authoritative pose until collision is available.
-    const auto radius=config_.motor.sprintSpeed/Fixed::fromInt(config_.tickRate)+8_fx;
+    const auto radius=config_.motor.sprintSpeed/Real::fromInt(config_.tickRate)+8_fx;
     Vec3 extent{radius,radius,radius};
     if(streamedCollision_&&!streamedCollision_->covers({predicted_.pos-extent,predicted_.pos+extent}))return;
     if(latest_.lastStanding.enabled&&latest_.lastStanding.divePhase!=3)return;   // skydive is server-driven: keep the authoritative pose
     if(predicted_.vehicle)return;   // a seated actor rides with its vehicle: the server drives the pose
-    if(config_.locomotion)actor::moveActorModes(predicted_,predictedLocomotion_,input,config_.motor,*config_.locomotion,collision_,Fixed::fromRatio(1,config_.tickRate),config_.worldLimit,locomotionMap_.get());
-    else actor::moveActor(predicted_,input,config_.motor,collision_,Fixed::fromRatio(1,config_.tickRate),config_.worldLimit);
+    if(config_.locomotion)actor::moveActorModes(predicted_,predictedLocomotion_,input,config_.motor,*config_.locomotion,collision_,Real::fromRatio(1,config_.tickRate),config_.worldLimit,locomotionMap_.get());
+    else actor::moveActor(predicted_,input,config_.motor,collision_,Real::fromRatio(1,config_.tickRate),config_.worldLimit);
 }
 void Client::poll(uint64_t now) {
     conn_->update(now);

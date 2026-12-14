@@ -628,9 +628,9 @@ void ClientFx::presentGraphSources(Simulation& sim,const game::GameScene& scene,
         const Vec3 offset=planet_?game::Surface::anchor(planetBody_):Vec3{};
         const auto geometry=planet_?aiverse::world::SpectraWaterGeometry::Sphere:
                                     aiverse::world::SpectraWaterGeometry::Plane;
-        const Fixed seconds=Fixed::fromRatio(sim.tick(),std::max<uint32_t>(1,sim.tickRate()));
+        const Real seconds=Real::fromRatio(sim.tick(),std::max<uint32_t>(1,sim.tickRate()));
         const auto registry=liveFields_.publish(world,graphSourceEpoch_,sim.tick(),region,geometry,
-            planet_?seconds:Fixed{},offset,planet_?std::optional<Vec3>(offset):std::nullopt);
+            planet_?seconds:Real{},offset,planet_?std::optional<Vec3>(offset):std::nullopt);
         // CPU presenter samples at the exact prepared source pose. Copy only
         // those terrain values; never retain a GameView or grid in a callback.
         struct TerrainValue {float height=0,clearance=0;render::float3 up{0,1,0};};
@@ -674,7 +674,7 @@ void ClientFx::presentGraphSources(Simulation& sim,const game::GameScene& scene,
         std::array<float,8> parameters{};
         if(allowGpu && graphPool_.ready()&&!graphPoolResetPending_&&
            !graphPool_.presentationBlocked()&&schema!=graphGpuSchemas_.end()&&
-           graphPool_.isGpuEffect(row.source.effect)&&row.source.scale.raw==(1_fx).raw&&
+           graphPool_.isGpuEffect(row.source.effect)&&q16(row.source.scale)==q16((1_fx))&&
            lib::mechanics::resolveSpectraSourceParameters(row.source,schema->second,parameters))
             gpuRows.push_back(std::move(row));
         else cpuRows.push_back(std::move(row));

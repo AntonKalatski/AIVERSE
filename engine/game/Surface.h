@@ -25,19 +25,19 @@ enum class BodyKind : uint8_t { Plane, Planet, Moon, Star };
 struct BodyDef {
     std::string id;
     BodyKind kind = BodyKind::Planet;
-    Fixed radius = Fixed::fromInt(32);
+    Real radius = Real::fromInt(32);
     int faceSize = 0;                  // 0: no surface (stars)
-    Fixed seaLevel{};
-    Fixed orbitAltitude = Fixed::fromInt(10);   // shell of move.layer "orbit" = radius + orbitAltitude
+    Real seaLevel{};
+    Real orbitAltitude = Real::fromInt(10);   // shell of move.layer "orbit" = radius + orbitAltitude
     // circular orbit around `parent` (index, -1: fixed at `pos`), angle(t) = phase + t / period (turns)
     int parent = -1;
-    Fixed orbitRadius{}, orbitPeriod{}, orbitPhase{};
+    Real orbitRadius{}, orbitPeriod{}, orbitPhase{};
     Vec3 pos{};
     // derived
     int rowBase = 0;
     size_t cornerBase = 0;
     bool hasSurface() const { return faceSize > 0; }
-    Fixed shellRadius() const { return radius + orbitAltitude; }
+    Real shellRadius() const { return radius + orbitAltitude; }
 };
 
 struct SphereTables {                  // derived in build()
@@ -45,11 +45,11 @@ struct SphereTables {                  // derived in build()
     std::vector<int32_t> nb;           // per grid cell: 8 neighbours (Surface::kDx/kDy order), -1 none
     std::vector<int16_t> bodyOfRow;    // per grid row: body index
     std::vector<spatial::CubeSphere> cs;        // per body (faceSize 1 for bodies without a surface)
-    std::vector<Fixed> cellSize;       // per body: mean cell edge in world units (2 pi r / 4N)
+    std::vector<Real> cellSize;       // per body: mean cell edge in world units (2 pi r / 4N)
     // spatial hash buckets: a coarse cube-sphere per body (about 4 x 4 cells per bucket)
     std::vector<spatial::CubeSphere> coarse;
     std::vector<int32_t> coarseBase;   // per body, + total at the end
-    std::vector<Fixed> coarseSize;     // per body: bucket edge in world units
+    std::vector<Real> coarseSize;     // per body: bucket edge in world units
 };
 
 class Surface {
@@ -57,8 +57,8 @@ public:
     static constexpr int kSphereOrigin = 8192;
     static constexpr int kBodySpacing = 4096;   // body radius + orbit altitude must stay below ~1500
     static constexpr int kMaxBodies = 16;
-    static constexpr int64_t kSphereMinRaw = int64_t(kSphereOrigin - kBodySpacing / 2) << Fixed::kFracBits;
-    static bool onSphere(Vec3 p) { return p.x.raw >= kSphereMinRaw; }
+    static constexpr int64_t kSphereMinRaw = int64_t(kSphereOrigin - kBodySpacing / 2) << kQ16FracBits;
+    static bool onSphere(Vec3 p) { return q16(p.x) >= kSphereMinRaw; }
     static constexpr int kDx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
     static constexpr int kDy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
 
@@ -75,7 +75,7 @@ public:
     // Builds the grid layout and the tables from `bodies` (faceSize, radius). Returns the grid size.
     void build();
 
-    static Vec3 anchor(int b) { return {Fixed::fromInt(kSphereOrigin + int64_t(b) * kBodySpacing), Fixed{}, Fixed{}}; }
+    static Vec3 anchor(int b) { return {Real::fromInt(kSphereOrigin + int64_t(b) * kBodySpacing), Real{}, Real{}}; }
     int bodyAt(Vec3 p) const;
     Vec3 local(Vec3 p) const { return p - anchor(bodyAt(p)); }
     int bodyOfCell(int c) const { return tab->bodyOfRow[size_t(c / W)]; }
@@ -89,19 +89,19 @@ public:
     int offset(int c, int dx, int dy) const;                            // across seams, -1 none
     Vec3 cellDir(int c) const { return tab->dir[size_t(c)]; }
     Vec3 cellCenter(int c) const;                                       // on the surface (sim space)
-    Fixed cellSize(int body) const { return tab->cellSize[size_t(body)]; }
+    Real cellSize(int body) const { return tab->cellSize[size_t(body)]; }
 
     // heights (above the radius) and geometry
     int16_t corner(int body, int face, int i, int j) const;
-    Fixed cellHeight(int c) const;                                      // mean of the 4 corners
-    Fixed heightAt(Vec3 p) const;                                       // bilinear on the face corners
+    Real cellHeight(int c) const;                                      // mean of the 4 corners
+    Real heightAt(Vec3 p) const;                                       // bilinear on the face corners
     Vec3 up(Vec3 p) const;                                              // unit, away from the body centre
-    Fixed altitude(Vec3 p) const;                                       // |local| - radius
-    Vec3 project(Vec3 p, Fixed alt = {}) const;                         // onto the surface, + alt along up
-    Vec3 toShell(Vec3 p, Fixed r) const;                                // onto the sphere of radius r
+    Real altitude(Vec3 p) const;                                       // |local| - radius
+    Vec3 project(Vec3 p, Real alt = {}) const;                         // onto the surface, + alt along up
+    Vec3 toShell(Vec3 p, Real r) const;                                // onto the sphere of radius r
     // Distance ignoring altitude (the sphere analogue of the flat xz distance): chord between the two
     // directions on the body radius. Different bodies: 2^20.
-    Fixed groundDist(Vec3 a, Vec3 b) const;
+    Real groundDist(Vec3 a, Vec3 b) const;
     // Local tangent frame at p (unit east/south of p's face, both orthogonal to up). Flat-style code works in
     // these planar coordinates: toPlane(p, v) = (v.e, 0, v.s), fromPlane(p, q) = e q.x + s q.z.
     void frame(Vec3 p, Vec3& east, Vec3& south) const;
@@ -110,14 +110,14 @@ public:
     Vec3 tangent(Vec3 p, Vec3 v) const;                                 // v minus its component along up(p)
     // spatial hash support
     int bucketOf(Vec3 p) const;
-    void bucketsAround(Vec3 p, Fixed r, std::vector<int32_t>& out) const;   // sorted, unique
+    void bucketsAround(Vec3 p, Real r, std::vector<int32_t>& out) const;   // sorted, unique
     int bucketCount() const { return tab ? tab->coarseBase.back() : 0; }
 
     // ---- for the view / editor (body-local, no anchor)
-    Vec3 facePoint(int body, int face, Fixed a, Fixed b, bool withHeight = true) const;
-    Vec3 faceNormal(int body, int face, Fixed a, Fixed b) const;        // unit normal of the height surface
+    Vec3 facePoint(int body, int face, Real a, Real b, bool withHeight = true) const;
+    Vec3 faceNormal(int body, int face, Real a, Real b) const;        // unit normal of the height surface
     // Position of the body centre at `seconds` (world space; circular orbits, FixedMath).
-    Vec3 bodyPosition(int body, Fixed seconds) const;
+    Vec3 bodyPosition(int body, Real seconds) const;
     int findBody(const std::string& id) const;
 };
 

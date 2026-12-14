@@ -1,8 +1,9 @@
 # Video mocap (MIMIC): animation from ordinary video
 
 MIMIC turns ordinary footage (a phone video, a webcam, a recording) into skeleton animation for any humanoid model.
-You don't need a suit or markers. It ships in release 4.2.0. Until then, build with `-DAIVERSE_VIDEO_MOCAP=ON` to get
-the operations and the Studio panel.
+You don't need a suit or markers. It ships in release 4.2.0: the CMake flag `AIVERSE_VIDEO_MOCAP` is ON by default
+once the engine version is 4.2.0. In earlier builds, configure with `-DAIVERSE_VIDEO_MOCAP=ON` to get the operations
+and the Studio panel.
 
 ## Pipeline
 
@@ -51,6 +52,7 @@ Open the **Video mocap** panel from the animation windows. The panel lets you:
 | `mocap_solve` | Onto a model (`expectedModelRevision`, `dryRun`), optional `sequence` |
 | `mocap_frame` | A video picture as PNG (display orientation) |
 | `mocap_estimate_picture` | One PNG or JPEG picture (webcam preview); writes nothing |
+| `mocap_record_camera` | Records a capture live from a camera (`device` from `camera_list`, or `file:<video>` to replay a clip as a camera) for `seconds` |
 
 Captures are stored as `mocap/<name>.landmarks.json` and `mocap/<name>.face.json` in the project.
 
@@ -62,6 +64,22 @@ mocap_process  {"name": "walk"}
 mocap_solve    {"name": "walk", "model": "hero", "dryRun": true}
 mocap_solve    {"name": "walk", "model": "hero", "expectedModelRevision": 4, "sequence": "scene", "expectedSequenceRevision": 2}
 ```
+
+## Live camera in a game
+
+`engine/animation/capture/LiveCapture.h` turns a REEL camera into live keypoints. Ask for camera permission first
+(`engine/platform/CameraPermission.h`, `"camera": true` in game.json), then each tick:
+
+```cpp
+video::CameraCapture cam;                       // cam.open({.device = "", .width = 1280, .height = 720}, &err)
+capture::LiveMocap live(*estimator);            // estimator from createPoseEstimator("neural", {...})
+if (capture::pumpCamera(cam, live) && live.hasPerson())
+    drive(live.current());                      // image-space joints, One Euro smoothed, never blocks
+```
+
+`live.startRecording()` / `live.stopRecording()` give an image-space track with the unsmoothed estimates; process and
+solve it like any other capture. Camera pictures are presentation-side input and never enter the deterministic
+simulation directly.
 
 ## MediaPipe sidecar
 

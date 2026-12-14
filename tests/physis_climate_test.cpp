@@ -24,13 +24,13 @@ void seasons() {
     ClimateZone zone;
     zone.yearTicks = 100;
     zone.phaseTicks = 0;
-    CHECK(seasonSignal(0, zone) == Fixed::fromInt(-1));
-    CHECK(seasonSignal(25, zone) == Fixed{});
-    CHECK(seasonSignal(50, zone) == Fixed::fromInt(1));
-    CHECK(seasonSignal(75, zone) == Fixed{});
-    CHECK(seasonSignal(100, zone) == Fixed::fromInt(-1));
+    CHECK(seasonSignal(0, zone) == Real::fromInt(-1));
+    CHECK(seasonSignal(25, zone) == Real{});
+    CHECK(seasonSignal(50, zone) == Real::fromInt(1));
+    CHECK(seasonSignal(75, zone) == Real{});
+    CHECK(seasonSignal(100, zone) == Real::fromInt(-1));
     zone.yearTicks = 0;
-    CHECK(seasonSignal(123, zone) == Fixed{});
+    CHECK(seasonSignal(123, zone) == Real{});
 }
 
 void regionsAndMovingFronts() {
@@ -38,26 +38,26 @@ void regionsAndMovingFronts() {
     config.width = 3;
     config.height = 1;
     config.seed = 889;
-    config.baseTemperature = Fixed::fromInt(-5);
-    config.baseHumidity = Fixed::fromInt(1);
+    config.baseTemperature = Real::fromInt(-5);
+    config.baseHumidity = Real::fromInt(1);
     World a, b;
     initialize(a, config);
     initialize(b, config);
     ClimateZone hot;
-    hot.temperatureOffset = Fixed::fromInt(40);
-    hot.seasonTemperatureAmplitude = Fixed{};
-    hot.seasonHumidityAmplitude = Fixed{};
+    hot.temperatureOffset = Real::fromInt(40);
+    hot.seasonTemperatureAmplitude = Real{};
+    hot.seasonHumidityAmplitude = Real{};
     hot.yearTicks = 100;
     for (World* world : {&a, &b}) {
         world->add<ClimateZone>(cellAt(*world, 0, 0), hot);
         Entity f = world->create();
         WeatherFront front;
-        front.center = {Fixed::fromInt(0), Fixed{}};
-        front.velocity = {Fixed::fromRatio(1, 16), Fixed{}};
-        front.radiusCells = Fixed::fromInt(3);
-        front.humidityDelta = Fixed::fromRatio(1, 5);
-        front.windDelta = {Fixed::fromInt(2), Fixed::fromInt(1)};
-        front.precipitationBoost = Fixed::fromRatio(1, 4);
+        front.center = {Real::fromInt(0), Real{}};
+        front.velocity = {Real::fromRatio(1, 16), Real{}};
+        front.radiusCells = Real::fromInt(3);
+        front.humidityDelta = Real::fromRatio(1, 5);
+        front.windDelta = {Real::fromInt(2), Real::fromInt(1)};
+        front.precipitationBoost = Real::fromRatio(1, 4);
         world->add<WeatherFront>(f, front);
     }
     Sample original{};
@@ -72,8 +72,8 @@ void regionsAndMovingFronts() {
     CHECK(sample(a, 0, 0, warm));
     CHECK(sample(a, 2, 0, cold));
     CHECK(warm.atmosphere.temperature > cold.atmosphere.temperature);
-    CHECK(cold.atmosphere.rain == Fixed{});
-    CHECK(cold.atmosphere.snow >= Fixed{});
+    CHECK(cold.atmosphere.rain == Real{});
+    CHECK(cold.atmosphere.snow >= Real{});
     CHECK(warm.atmosphere.temperature > original.atmosphere.temperature);
     // Snapshots include the moving front and all regional climate data.
     World saved = a;

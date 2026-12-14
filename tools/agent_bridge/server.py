@@ -113,6 +113,11 @@ def build_server(store, *, local_token=None, public_url=None, issuer=None, token
         return store.propose_patch(credential(),feedback_id,patch_id,kind,target,payload_base64,options,note)
 
     @server.tool()
+    def livepatch_upload_module(module_id: str, wasm_base64: str) -> dict:
+        """Web Debug builds (AIVERSE_NATIVE_HOT_RELOAD on Emscripten): upload a project module rebuilt as a WebAssembly side module (<build>/livepatch-modules/<id>.wasm, same emsdk as the running build, <= 8 MiB). Returns its sha256 and the Logic proposal to queue: target code:<id>, payload {"code":"<sha256>"}. The device fetches exactly that hash, checks it and loads it on the pause; packets never carry code."""
+        return store.upload_module(credential(),module_id,wasm_base64)
+
+    @server.tool()
     def livepatch_list_results() -> list[dict]:
         """Read proposal statuses and device-reported terminal receipts."""
         return store.list_patches(credential())

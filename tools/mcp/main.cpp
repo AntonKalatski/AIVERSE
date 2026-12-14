@@ -190,6 +190,9 @@ public:
                 if (projectDir_.empty()) return false;
                 args.insert(args.end(), {"--project", projectDir_});
             }
+            // Also as an argument: the environment does not survive every launch path (macOS LaunchServices).
+            const char* env = std::getenv(platform::kNoFocusEnv);
+            if (!opt_.focus && !(env && std::string(env) == "0")) args.push_back("--no-focus");
         } else {
             args.insert(args.end(), {"--engine", opt_.engine});
             if (!opt_.game.empty()) args.insert(args.end(), {"--game", opt_.game});
@@ -308,6 +311,9 @@ const char* kInstructions =
     "The game's own screens (main menu, levels, shop, profile, settings, popups; RmlUi + Lua): ui_api -> ui_screen_create "
     "{name, template} -> game_file_write ui/screens/<name>.rml -> ui_validate -> ui_preview {screen, device}. "
     "To test a mechanic by playing: play_start, play_units, play_command (any player command, e.g. surrender, dig, ability), play_status. "
+    "Studio UI checks run in the background without taking focus: editor_windows -> editor_ui {panel, view, model, choose:[{label,value}]} "
+    "(opens a panel or dock tab, presses a view such as Graph / Workbench, picks dropdown options) -> editor_ui_state until done -> "
+    "view_screenshot. Never bring Studio to the front for a check. "
     "Mechanics the data blocks can't express: Lua scripts - script_api (reference) -> script_write {path: scripts/x.lua, register: true} "
     "-> script_check (compile + short bot match, errors with file:line); simulation scripts use integers and fx() numbers, no floats. "
     "Import projects: port_scan {path}, port_import {path,out,scale?}, port_report, port_item {id}. For missing mechanics use rules_schema, "
@@ -330,7 +336,8 @@ const char* kInstructions =
     "PHYSIS map authoring: physis_get -> physis_validate -> physis_set with expectedRevision from physis_get; "
     "these edit map configuration only, not live simulation or visual fog. "
     "fog of war: rules_merge {path: \"fogOfWar\"} (mode, colour, style, softness, grid, lineOfSight for 3D visibility by heights, "
-    "vision.blocks on wall types, delivery.blocksVision on smoke skills); "
+    "vision.blocks on wall types, delivery.blocksVision on smoke skills); look presets fog_presets / fog_preset "
+    "(classic, memory, clouds, paper, tactical, pixel), optional fog memory (ghosts of last seen objects, orders on them) fog_memory; optional 3D fog layer fog_volume; "
     "Scene entities/components: scene_entity_list -> scene_entity_get -> scene_component_set. "
     "Lights: scene_light_create/delete with persistent entityId; configure GI/Luma with scene_render_lighting_get/set. "
     "Read engine skills/editor/aiverse-scene-entities/SKILL.md and skills/visuals/aiverse-lighting/SKILL.md; "

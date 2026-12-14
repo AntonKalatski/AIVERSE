@@ -1,0 +1,11 @@
+{
+  "sha": "c47c839c98dbc81429ad136babc3ed1384fba4f0",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 tests/online_mcp.py \"$BUILD_ROOT\"/aiversemcp .; python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . | grep -E \"online|tools/list\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/online-backend-mcp-c47c839c.log.txt",
+  "sha256": "43f51203b9cfd342e3572e6251d218b5cd2230faa953ad75de0fb3e1fa6bc541"
+}

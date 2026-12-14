@@ -6,22 +6,22 @@
 namespace aiverse::game {
 using namespace detail;
 
-Fixed GameCore::staffFraction(Simulation& sim, Entity e) const {
+Real GameCore::staffFraction(Simulation& sim, Entity e) const {
     World& w = sim.world();
     const int need = rules_.types[w.get<Unit>(e).type].mech.staff;
     if (need <= 0) return kOne;
     auto* tp = w.tryGet<Transport>(e);
     const int have = tp ? int(tp->cargo.size()) : 0;
-    return Fixed::fromInt(std::min(have, need)) / need;
+    return Real::fromInt(std::min(have, need)) / need;
 }
 
 bool GameCore::mechPowered(Simulation& sim, uint8_t player, Vec3 at) const {
     World& w = sim.world();
     bool ok = false;
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-        if (ok || o.player != player || u.hp.raw <= 0 || (u.flags & kUnitUnderConstruction)) return;
-        const Fixed r = rules_.types[u.type].mech.powerField;
-        if (r.raw > 0 && dist2D(t.pos, at) <= r) ok = true;
+        if (ok || o.player != player || u.hp <= Real{} || (u.flags & kUnitUnderConstruction)) return;
+        const Real r = rules_.types[u.type].mech.powerField;
+        if (r > Real{} && dist2D(t.pos, at) <= r) ok = true;
     });
     return ok;
 }
@@ -30,11 +30,11 @@ bool GameCore::mechSwitchedOff(Simulation& sim, Entity e) const {
     World& w = sim.world();
     const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
     if (mt.needsPower && !mechPowered(sim, w.get<Owner>(e).player, w.get<Transform>(e).pos)) return true;
-    if (mt.staff > 0 && staffFraction(sim, e).raw == 0) return true;
+    if (mt.staff > 0 && staffFraction(sim, e) == Real{}) return true;
     return false;
 }
 
-Fixed GameCore::mechIncomeMult(Simulation& sim, Entity e) const {
+Real GameCore::mechIncomeMult(Simulation& sim, Entity e) const {
     return rules_.types[sim.world().get<Unit>(e).type].mech.staff > 0 ? staffFraction(sim, e) : kOne;
 }
 
@@ -42,7 +42,7 @@ void GameCore::mechTickSociety(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     const MechRules& M = rules_.mech;
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     // ---- population growth
     if (M.growth) {
         std::vector<Entity> add;
@@ -50,16 +50,16 @@ void GameCore::mechTickSociety(Simulation& sim) {
         std::vector<Birth> births;
         w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
             const MechType& mt = rules_.types[u.type].mech;
-            if (mt.growUnit == kNoType || u.hp.raw <= 0 || (u.flags & kUnitUnderConstruction) || o.player == 0) return;
+            if (mt.growUnit == kNoType || u.hp <= Real{} || (u.flags & kUnitUnderConstruction) || o.player == 0) return;
             auto* g = w.tryGet<GrowState>(e);
             if (!g) { add.push_back(e); return; }
             g->timer += dt;
             if (g->timer < mt.growInterval) return;
             const auto& eco = gs.players[o.player];
             const UnitType& nt = rules_.types[mt.growUnit];
-            if (eco.supplyUsed + nt.supplyUsed > eco.supplyCap && nt.supplyUsed.raw > 0) return;   // no room: waits
+            if (eco.supplyUsed + nt.supplyUsed > eco.supplyCap && nt.supplyUsed > Real{}) return;   // no room: waits
             if (!canAfford(sim, o.player, mt.growCost)) return;
-            g->timer = Fixed{};
+            g->timer = Real{};
             births.push_back({e, mt.growUnit, o.player});
         });
         for (Entity e : add) w.add<GrowState>(e, GrowState{});
@@ -75,13 +75,13 @@ void GameCore::mechTickSociety(Simulation& sim) {
         for (size_t i = 0; i < bs.size();) {   // claims
             Bounty& b = bs[i];
             bool claimed = false;
-            if (b.target.valid()) claimed = !w.alive(b.target) || w.get<Unit>(b.target).hp.raw <= 0;
+            if (b.target.valid()) claimed = !w.alive(b.target) || w.get<Unit>(b.target).hp <= Real{};
             else w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-                if (!claimed && o.player == b.player && rules_.types[u.type].mech.autonomous && dist2D(t.pos, b.pos) <= Fixed::fromInt(2)) claimed = true;
+                if (!claimed && o.player == b.player && rules_.types[u.type].mech.autonomous && dist2D(t.pos, b.pos) <= Real::fromInt(2)) claimed = true;
             });
             if (claimed) {
                 auto& st = gs.players[b.player].stock;
-                if (b.res >= 0) st[size_t(b.res)] = fxMax(Fixed{}, st[size_t(b.res)] - b.reward);
+                if (b.res >= 0) st[size_t(b.res)] = fxMax(Real{}, st[size_t(b.res)] - b.reward);
                 sim.emit({kEvTraded, b.player, kNullEntity, b.target, b.res, b.pos});
                 bs.erase(bs.begin() + ptrdiff_t(i));
             } else ++i;
@@ -91,7 +91,7 @@ void GameCore::mechTickSociety(Simulation& sim) {
             std::vector<Go> go;
             w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
                 const UnitType& ut = rules_.types[u.type];
-                if (!ut.mech.autonomous || u.hp.raw <= 0 || (u.flags & kUnitOffMap) || !w.has<Mobile>(e)) return;
+                if (!ut.mech.autonomous || u.hp <= Real{} || (u.flags & kUnitOffMap) || !w.has<Mobile>(e)) return;
                 auto* ord = w.tryGet<Orders>(e);
                 if (ord && !ord->queue.empty()) return;
                 Order od;
@@ -105,10 +105,10 @@ void GameCore::mechTickSociety(Simulation& sim) {
                     return;
                 }
                 // 2. an enemy it can see, 3. somewhere unexplored
-                Entity foe; Fixed fd{};
+                Entity foe; Real fd{};
                 gs.hash.query(t.pos, stat(sim, e, Stat::Sight), [&](Entity x) {
-                    if (!w.has<Unit>(x) || w.get<Unit>(x).hp.raw <= 0 || !hostile(sim, o.player, w.get<Owner>(x).player)) return;
-                    Fixed d = dist2D(w.get<Transform>(x).pos, t.pos);
+                    if (!w.has<Unit>(x) || w.get<Unit>(x).hp <= Real{} || !hostile(sim, o.player, w.get<Owner>(x).player)) return;
+                    Real d = dist2D(w.get<Transform>(x).pos, t.pos);
                     if (!foe.valid() || d < fd || (d == fd && x.index < foe.index)) { foe = x; fd = d; }
                 });
                 if (foe.valid()) { od.type = OrderType::Attack; od.target = foe; go.push_back({e, od}); return; }
@@ -133,13 +133,13 @@ void GameCore::mechTickSociety(Simulation& sim) {
             ms.roundSnapshot.clear();
             std::vector<std::pair<Entity, Vec3>> charge;
             w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
-                if (u.hp.raw <= 0 || rules_.types[u.type].structure || o.player == 0 || !w.has<Mobile>(e)) return;
+                if (u.hp <= Real{} || rules_.types[u.type].structure || o.player == 0 || !w.has<Mobile>(e)) return;
                 ms.roundSnapshot.push_back({o.player, u.type, t.pos});
                 Vec3 c{}; int n = 0;
                 w.each<Unit, Owner, Transform>([&](Entity, Unit& v, Owner& vo, Transform& vt) {
-                    if (v.hp.raw > 0 && hostile(sim, o.player, vo.player) && vo.player != 0) { c += vt.pos; ++n; }
+                    if (v.hp > Real{} && hostile(sim, o.player, vo.player) && vo.player != 0) { c += vt.pos; ++n; }
                 });
-                if (n) charge.push_back({e, c / Fixed::fromInt(n)});
+                if (n) charge.push_back({e, c / Real::fromInt(n)});
             });
             for (auto& [e, goal] : charge) { Order o; o.type = OrderType::AttackMove; o.point = flat(goal); o.param = 4; issue(sim, e, o, false); }
             ms.roundPhase = 1;
@@ -147,18 +147,18 @@ void GameCore::mechTickSociety(Simulation& sim) {
         } else {   // fight over: survivors hurt the other players, then reset
             std::vector<int> survivors(gs.players.size(), 0);
             w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-                if (u.hp.raw > 0 && !rules_.types[u.type].structure && o.player < survivors.size() && w.has<Mobile>(e)) survivors[o.player]++;
+                if (u.hp > Real{} && !rules_.types[u.type].structure && o.player < survivors.size() && w.has<Mobile>(e)) survivors[o.player]++;
             });
             if (M.livesRes >= 0)
                 for (auto& p : sim.players())
                     for (auto& q : sim.players())
                         if (p.slot != q.slot && hostile(sim, p.slot, q.slot) && q.alive) {
-                            Fixed& lives = gs.players[q.slot].stock[size_t(M.livesRes)];
-                            lives = fxMax(Fixed{}, lives - M.damagePerUnit * survivors[p.slot]);
+                            Real& lives = gs.players[q.slot].stock[size_t(M.livesRes)];
+                            lives = fxMax(Real{}, lives - M.damagePerUnit * survivors[p.slot]);
                         }
             for (auto& p : sim.players()) {
                 for (auto& a : M.roundIncome) addResource(sim, p.slot, a.res, a.value);
-                if (M.livesRes >= 0 && p.alive && gs.players[p.slot].stock[size_t(M.livesRes)].raw <= 0) {
+                if (M.livesRes >= 0 && p.alive && gs.players[p.slot].stock[size_t(M.livesRes)] <= Real{}) {
                     p.alive = false;
                     sim.emit({kEvPlayerDefeated, p.slot, kNullEntity, kNullEntity, 0, {}});
                 }
@@ -166,15 +166,15 @@ void GameCore::mechTickSociety(Simulation& sim) {
             if (M.roundReset) {   // the armies come back where they stood before the fight
                 std::vector<Entity> kill;
                 w.each<Unit>([&](Entity e, Unit& u) { if (!rules_.types[u.type].structure && w.has<Mobile>(e)) kill.push_back(e); });
-                for (Entity e : kill) { Unit& u = w.get<Unit>(e); u.hp = Fixed{}; u.flags |= kUnitSilent; }
+                for (Entity e : kill) { Unit& u = w.get<Unit>(e); u.hp = Real{}; u.flags |= kUnitSilent; }
                 for (auto& r : ms.roundSnapshot) if (auto* pi = sim.player(r.owner); pi && pi->alive) spawn(sim, r.type, r.owner, r.pos);
             }
             ms.roundIndex++;
-            gs.trig.vars["round"] = Fixed::fromInt(ms.roundIndex);
+            gs.trig.vars["round"] = Real::fromInt(ms.roundIndex);
             if (ms.roundIndex >= M.roundCount) {
                 ms.roundPhase = 2;
                 if (M.livesRes >= 0) {   // most lives left wins
-                    uint8_t best = 0; Fixed bl = Fixed::fromInt(-1);
+                    uint8_t best = 0; Real bl = Real::fromInt(-1);
                     for (auto& p : sim.players()) if (p.alive && gs.players[p.slot].stock[size_t(M.livesRes)] > bl) { bl = gs.players[p.slot].stock[size_t(M.livesRes)]; best = p.slot; }
                     if (best) gs.winnerTeam = teamOf(sim, best);
                 }
@@ -194,8 +194,8 @@ bool GameCore::applyMechSocietyCommand(Simulation& sim, const Command& cmd) {
     case kCmdBounty: {
         if (!rules_.mech.autonomy) return true;
         const int res = int(cmd.param & 0xFF);
-        const Fixed reward = Fixed::fromInt(cmd.param >> 8);
-        if (res >= int(rules_.resources.size()) || reward.raw <= 0 || gs.players[cmd.player].stock[size_t(res)] < reward) return true;
+        const Real reward = Real::fromInt(cmd.param >> 8);
+        if (res >= int(rules_.resources.size()) || reward <= Real{} || gs.players[cmd.player].stock[size_t(res)] < reward) return true;
         Bounty b;
         b.player = cmd.player; b.res = int16_t(res); b.reward = reward; b.pos = flat(cmd.point);
         if (w.alive(cmd.target) && w.has<Unit>(cmd.target) && hostile(sim, cmd.player, w.get<Owner>(cmd.target).player)) { b.target = cmd.target; b.pos = w.get<Transform>(cmd.target).pos; }

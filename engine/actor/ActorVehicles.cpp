@@ -32,8 +32,8 @@ public:
     bool controllable(Entity e,const vs::VehicleDrive& d) override {const Vehicle* v=w_.tryGet<Vehicle>(e);return d.player&&v&&v->health>0;}
     VehicleContacts ground(Entity,const vs::VehicleDrive& d) override {
         auto under=d.controller.position+Vec3{{},2_fx,{}};auto hit=m_.collision_.cast(under,{{},-64_fx,{}});
-        VehicleContacts k;k.groundHeight=hit.hit?under.y-64_fx*hit.fraction:m_.groundBelow(d.controller.position);k.groundNormal=hit.hit&&hit.normal.y>Fixed{}?hit.normal:Vec3{{},1_fx,{}};
-        k.grounded=d.controller.position.y<=k.groundHeight+Fixed::fromRatio(1,10);
+        VehicleContacts k;k.groundHeight=hit.hit?under.y-64_fx*hit.fraction:m_.groundBelow(d.controller.position);k.groundNormal=hit.hit&&hit.normal.y>Real{}?hit.normal:Vec3{{},1_fx,{}};
+        k.grounded=d.controller.position.y<=k.groundHeight+Real::fromRatio(1,10);
         // Per wheel (only with surfaces on the map or a suspended type; else the legacy whole-car contact): the
         // surface under the wheel (zones over tagged colliders) and, with suspension, the support height under it.
         const auto* type=m_.drive_.type(d.type);
@@ -56,10 +56,10 @@ public:
         return k;
     }
     void sweep(Entity self,vs::VehicleDrive& d,const VehicleStepResult& step,vs::VehicleImpacts& impacts) override {
-        const auto before=step.from;auto delta=d.controller.position-before;Vec3 half{1_fx,Fixed::fromRatio(1,2),2_fx};
+        const auto before=step.from;auto delta=d.controller.position-before;Vec3 half{1_fx,Real::fromRatio(1,2),2_fx};
         auto hit=m_.collision_.cast(before+Vec3{{},1_fx,{}},Vec3{delta.x,{},delta.z},half);
-        if(hit.hit&&hit.normal.y<Fixed::fromRatio(1,2)){
-            auto stop=before+Vec3{delta.x,{},delta.z}*fxMax(Fixed{},hit.fraction-Fixed::fromRatio(1,100));stop.y=d.controller.position.y;
+        if(hit.hit&&hit.normal.y<Real::fromRatio(1,2)){
+            auto stop=before+Vec3{delta.x,{},delta.z}*fxMax(Real{},hit.fraction-Real::fromRatio(1,100));stop.y=d.controller.position.y;
             vs::VehicleSweep s;s.hit=true;s.impact=vehicleResolveCollision(d.controller,stop,hit.normal);
             impacts.apply(s);   // hard crash: (impact - 8 m/s) * 10 health (racers: rules race.crashDamage)
         }
@@ -70,9 +70,9 @@ public:
     // its length (the grid-map host's shape); the deepest overlap pushes both apart half each and the shared pair rule
     // exchanges the closing speed. Ascending entity index, as every vehicle loop; bodies more than 2 m apart in height
     // (a ramp above a road) pass. The other car's Vehicle pose follows at once.
-    void collideCars(Entity self,vs::VehicleDrive& d,Fixed restitution,vs::VehicleImpacts& impacts){
+    void collideCars(Entity self,vs::VehicleDrive& d,Real restitution,vs::VehicleImpacts& impacts){
         const auto* type=m_.drive_.type(d.type);if(!type)return;
-        auto shape=[](const vs::VehicleType& t){auto r=t.width/2;return std::pair{r,fxMax(t.length/2-r,Fixed{})};};
+        auto shape=[](const vs::VehicleType& t){auto r=t.width/2;return std::pair{r,fxMax(t.length/2-r,Real{})};};
         auto [r,half]=shape(*type);vs::VehicleSweep out;
         for(Entity o:vs::vehicleEntities(w_)){
             if(o==self)continue;vs::VehicleDrive* od=vs::driveOf(w_,o);Vehicle* ov=w_.tryGet<Vehicle>(o);
@@ -83,19 +83,19 @@ public:
             Vec2 dp{a.position.x-b.position.x,a.position.z-b.position.z};auto reach=half+r+ohalf+orad;
             if(fxAbs(dp.x)>reach||fxAbs(dp.y)>reach||dp.lengthSq()>=reach*reach)continue;
             auto fa=lib::mechanics::vehicleDetail::forward(a.yaw),fb=lib::mechanics::vehicleDetail::forward(b.yaw);
-            Fixed deepest{};Vec3 normal{};
-            for(Fixed oa:{-half,Fixed{},half})for(Fixed ob:{-ohalf,Fixed{},ohalf}){
+            Real deepest{};Vec3 normal{};
+            for(Real oa:{-half,Real{},half})for(Real ob:{-ohalf,Real{},ohalf}){
                 Vec2 v=dp+fa*oa-fb*ob;auto dist=v.length(),minD=r+orad;
                 if(dist>=minD||minD-dist<=deepest)continue;
-                deepest=minD-dist;normal=dist.raw>0?Vec3{v.x/dist,{},v.y/dist}:Vec3{-fa.x,{},-fa.y};
+                deepest=minD-dist;normal=dist > Real{}?Vec3{v.x/dist,{},v.y/dist}:Vec3{-fa.x,{},-fa.y};
             }
-            if(deepest.raw<=0)continue;
+            if(deepest <= Real{})continue;
             auto shift=normal*(deepest/2);a.position+=shift;b.position=b.position-shift;
             auto j=vehicleResolvePair(a,b,normal,restitution);
             ov->pos=b.position;ov->velocity=b.velocity;w_.notifyComponentChange<Vehicle>(o);
             if(!m_.reportRegionMoveIfCrossed(sim_,o))throw std::logic_error("regionOwnership: pushed vehicle move report failed");
             out.hit=true;
-            if(j.raw>0){out.impact=fxMax(out.impact,j);out.hits.push_back({vs::VehicleHit::Crash,o,j});}
+            if(j > Real{}){out.impact=fxMax(out.impact,j);out.hits.push_back({vs::VehicleHit::Crash,o,j});}
         }
         if(out.hit)impacts.apply(out);
     }
@@ -108,7 +108,7 @@ public:
         const auto count=int64_t(m_.characterCount(sim_));
         for(auto [seat,actor]:d.seats.occupants){
             if(actor<=0||actor>count)continue;auto a=m_.character(sim_,uint8_t(actor));
-            for(const auto& s:type->seats.seats)if(s.id==seat)a.pos=vehicleWorldPoint(d.controller,s.entry)+Vec3{{},Fixed::fromRatio(1,2),{}};
+            for(const auto& s:type->seats.seats)if(s.id==seat)a.pos=vehicleWorldPoint(d.controller,s.entry)+Vec3{{},Real::fromRatio(1,2),{}};
             a.velocity=d.controller.velocity;a.grounded=true;
             if(!m_.reportRegionMoveIfCrossed(sim_,a.entity))
                 throw std::logic_error("regionOwnership: typed passenger move report failed");
@@ -116,7 +116,7 @@ public:
     }
     // Presentation cache (ActorHost::vehicleTelemetry): written after the step, never read by the simulation.
     void stepped(Entity e,const vs::VehicleDrive&,const lib::mechanics::VehicleStepResult& r) override {m_.vehicleTelemetry_[e.packed()]=r.telemetry;}
-    void damage(Entity victim,Fixed amount,Entity,uint8_t) override {
+    void damage(Entity victim,Real amount,Entity,uint8_t) override {
         if(Vehicle* v=w_.tryGet<Vehicle>(victim))v->health=std::max(0,v->health-int32_t(amount.toInt()));
     }
 private:
@@ -137,7 +137,7 @@ public:
         w_.notifyComponentChange<CharacterBody>(a.entity);
         w_.notifyComponentChange<Vehicle>(car);
         d.seats.occupants[seat->id]=a.slot;d.seats.team=a.team;d.seats.locked=true;d.driver=a.entity;d.player=a.slot;
-        a.vehicle=v.id;a.velocity={};a.pos=vehicleWorldPoint(d.controller,seat->entry)+Vec3{{},Fixed::fromRatio(1,2),{}};v.driver=a.slot;
+        a.vehicle=v.id;a.velocity={};a.pos=vehicleWorldPoint(d.controller,seat->entry)+Vec3{{},Real::fromRatio(1,2),{}};v.driver=a.slot;
         return i<m_.bots_.size()&&m_.bots_[i];
     }
     VehicleInput pedals(size_t i,Entity,const vs::VehicleDrive&) override {
@@ -153,7 +153,7 @@ public:
             throw std::logic_error("regionOwnership: race car respawn report failed");
         const auto count=int64_t(m_.characterCount(sim_));const auto& type=*m_.drive_.type(d.type);
         for(auto [seat,actor]:d.seats.occupants)for(const auto& s:type.seats.seats)if(s.id==seat&&actor>=1&&actor<=count){
-            auto a=m_.character(sim_,uint8_t(actor));w_.notifyComponentChange<CharacterBody>(a.entity);a.pos=vehicleWorldPoint(d.controller,s.entry)+Vec3{{},Fixed::fromRatio(1,2),{}};a.velocity={};
+            auto a=m_.character(sim_,uint8_t(actor));w_.notifyComponentChange<CharacterBody>(a.entity);a.pos=vehicleWorldPoint(d.controller,s.entry)+Vec3{{},Real::fromRatio(1,2),{}};a.velocity={};
             if(!m_.reportRegionMoveIfCrossed(sim_,a.entity))
                 throw std::logic_error("regionOwnership: race passenger respawn report failed");}
     }
@@ -209,7 +209,7 @@ void ActorHost::setupVehicles(Simulation& sim,const Json& map) {
         auto type=j.getInt("type");const auto* t=drive_.type(type);
         if(!t)throw JsonError("actor vehicle.type: unknown vehicle type "+std::to_string(type));
         if(j.has("yaw")&&!j["yaw"].isNumber())throw JsonError("actor vehicle.yaw: expected turns");
-        auto& v=*w.tryGet<Vehicle>(entities[i]);v.yaw=j.getFx("yaw",Fixed{});
+        auto& v=*w.tryGet<Vehicle>(entities[i]);v.yaw=j.getFx("yaw",Real{});
         vs::addVehicle(w,entities[i],*t,v.pos,v.yaw);
     }
 }
@@ -377,7 +377,7 @@ bool ActorHost::placeTypedRegionMove(Simulation& sim,Entity car,Vec3 destination
         const Entity occupant=characterEntity(sim,uint8_t(slot));
         if(auto* body=ecs.tryGet<CharacterBody>(occupant)) {
             body->pos=lib::mechanics::vehicleWorldPoint(
-                controller,it->entry)+Vec3{{},Fixed::fromRatio(1,2),{}};
+                controller,it->entry)+Vec3{{},Real::fromRatio(1,2),{}};
             body->velocity=controller.velocity;
             body->grounded=true;
         }
@@ -429,7 +429,7 @@ bool ActorHost::vehicleInteract(Simulation& sim,CharacterRef a) {
         r.id=run->seats.lastRequest+1+int64_t(run->requests.size());r.action=VehicleSeatAction::Exit;r.seat=vehicleSeatOf(run->seats,a.slot);
         run->requests.push_back(r);return true;
     }
-    vs::VehicleDrive* best=nullptr;Fixed bestDistance;
+    vs::VehicleDrive* best=nullptr;Real bestDistance;
     for(const Entity e:vehicleEntities(sim)){
         auto* run=vs::driveOf(w,e);if(!run)continue;
         const auto& v=*w.tryGet<Vehicle>(e);
@@ -444,7 +444,7 @@ bool ActorHost::vehicleInteract(Simulation& sim,CharacterRef a) {
 // forward / back -> throttle / brake, right steers, Jump is the handbrake, pitch drives flight.
 VehicleInput ActorHost::driverInput(const ConstCharacterRef& a,uint32_t now) const {
     if(now-a.lastInputTick>config_.inputTimeout)return {};
-    return vehicleInputFromAxes({Fixed::fromRatio(a.input.forward,1000),Fixed::fromRatio(a.input.right,1000),a.input.pitch,(a.input.buttons&Jump)!=0});
+    return vehicleInputFromAxes({Real::fromRatio(a.input.forward,1000),Real::fromRatio(a.input.right,1000),a.input.pitch,(a.input.buttons&Jump)!=0});
 }
 // 1. Seats of every typed vehicle (ascending id): enter / exit requests of this tick, ejections of knocked / killed /
 //    thrown-out occupants; the driver seat's occupant becomes VehicleDrive::driver. 2. The vehicle system steps them all.
@@ -455,7 +455,7 @@ void ActorHost::tickVehicles(Simulation& sim,std::span<const vs::RacePedals> rac
         auto* typed=vs::driveOf(w,entity);if(!typed)continue;
         auto& run=*typed;Vehicle* v=w.tryGet<Vehicle>(entity);
         const auto& seats=drive_.type(run.type)->seats;
-        auto clear=[&](Vec3 p,int64_t){auto b=bodyBounds(p,config_.motor.height,config_.motor);b.min.y+=Fixed::fromRatio(1,100);return !collision_.blocked(b)&&fxAbs(p.x)<config_.worldLimit&&fxAbs(p.z)<config_.worldLimit;};
+        auto clear=[&](Vec3 p,int64_t){auto b=bodyBounds(p,config_.motor.height,config_.motor);b.min.y+=Real::fromRatio(1,100);return !collision_.blocked(b)&&fxAbs(p.x)<config_.worldLimit&&fxAbs(p.z)<config_.worldLimit;};
         std::vector<VehicleSeatRequest> requests;std::swap(requests,run.requests);
         for(auto [seat,actor]:run.seats.occupants){
             const auto who=character(sim,uint8_t(actor));if(v->health>0&&who.health>0&&!who.downed&&who.vehicle==v->id)continue;   // knocked / killed / thrown out by damage

@@ -20,10 +20,10 @@ namespace aiverse::lib::nereid {
 struct WaterSphereComponent {
     WaterKind kind = WaterKind::Ocean;
     Vec3 center{};                 // sphere centre, simulation space
-    Fixed surfaceRadius = 1_fx;    // sea surface
-    Fixed floorRadius{};           // deepest water (0: down to the centre)
-    Vec3 axis{Fixed{}, 1_fx, Fixed{}};   // current rotation axis (need not be unit)
-    Fixed currentSpeed{};          // m/s at the surface, eastward about `axis`; 0 = still water
+    Real surfaceRadius = 1_fx;    // sea surface
+    Real floorRadius{};           // deepest water (0: down to the centre)
+    Vec3 axis{Real{}, 1_fx, Real{}};   // current rotation axis (need not be unit)
+    Real currentSpeed{};          // m/s at the surface, eastward about `axis`; 0 = still water
     int32_t priority = 0;          // larger overrides smaller where shells overlap
     bool enabled = true;
 };
@@ -31,10 +31,10 @@ struct WaterSphereComponent {
 // Optional gameplay swell on the same body: the surface radius moves by amplitude * sin(t / period +
 // cycles * dot(up, direction)) turns. Deterministic Fixed; independent of the renderer's wave look.
 struct WaterSphereWavesComponent {
-    Fixed amplitude{};             // metres, 0 = flat sea
-    Fixed period = 8_fx;           // seconds per swell
-    Fixed cycles = 6_fx;           // swells around the sphere along `direction`
-    Vec3 direction{1_fx, Fixed{}, Fixed{}};
+    Real amplitude{};             // metres, 0 = flat sea
+    Real period = 8_fx;           // seconds per swell
+    Real cycles = 6_fx;           // swells around the sphere along `direction`
+    Vec3 direction{1_fx, Real{}, Real{}};
 };
 
 // The sphere counterpart of WaterSample: depth / altitude are radial.
@@ -42,8 +42,8 @@ struct SphereWaterSample {
     Entity body = kNullEntity;
     WaterKind kind = WaterKind::Ocean;
     Vec3 up{};                     // unit radial direction at the probe
-    Fixed surfaceRadius{}, floorRadius{};
-    Fixed depth{};                 // below the surface, 0 above it
+    Real surfaceRadius{}, floorRadius{};
+    Real depth{};                 // below the surface, 0 above it
     Vec3 flow{};                   // tangential current
     Vec3 surfacePoint{};           // the probe projected radially onto the (wavy) surface
     int32_t priority = 0;
@@ -55,45 +55,45 @@ struct WaterSphereContactComponent {
 };
 
 inline bool validWaterSphere(const WaterSphereComponent& s) {
-    return s.enabled && s.surfaceRadius > Fixed{} && s.floorRadius >= Fixed{} && s.floorRadius < s.surfaceRadius;
+    return s.enabled && s.surfaceRadius > Real{} && s.floorRadius >= Real{} && s.floorRadius < s.surfaceRadius;
 }
 
 inline Vec3 sphereCross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 
 inline bool validWaterSphereWaves(const WaterSphereWavesComponent& w) {
-    return w.amplitude >= Fixed{} && w.period > Fixed{} && w.cycles >= Fixed{} && w.direction.lengthSq().raw > 0;
+    return w.amplitude >= Real{} && w.period > Real{} && w.cycles >= Real{} && w.direction.lengthSq() > Real{};
 }
 
 // Swell offset of the surface at radial direction `up` and time `seconds` (0 without waves).
-inline Fixed sphereWaveOffset(const WaterSphereWavesComponent* w, Vec3 up, Fixed seconds) {
-    if (!w || w->amplitude.raw == 0 || !validWaterSphereWaves(*w)) return Fixed{};
-    const Fixed along = up.dot(w->direction) / w->direction.length();
+inline Real sphereWaveOffset(const WaterSphereWavesComponent* w, Vec3 up, Real seconds) {
+    if (!w || w->amplitude == Real{} || !validWaterSphereWaves(*w)) return Real{};
+    const Real along = up.dot(w->direction) / w->direction.length();
     return w->amplitude * fxSinTurns(seconds / w->period + w->cycles * along);
 }
 
 // Pure sampling of one sphere body (nothing found when the probe sits on the centre).
 inline SphereWaterSample sampleWaterSphere(Entity entity, const WaterSphereComponent& s, Vec3 position,
-                                           const WaterSphereWavesComponent* waves = nullptr, Fixed seconds = {}) {
+                                           const WaterSphereWavesComponent* waves = nullptr, Real seconds = {}) {
     SphereWaterSample out;
     if (!validWaterSphere(s)) return out;
     const Vec3 r = position - s.center;
-    const Fixed dist = r.length();
-    if (dist.raw <= 0) return out;
+    const Real dist = r.length();
+    if (dist <= Real{}) return out;
     out.body = entity;
     out.kind = s.kind;
     out.up = r / dist;
     out.surfaceRadius = s.surfaceRadius + sphereWaveOffset(waves, out.up, seconds);
-    if (out.surfaceRadius <= s.floorRadius) out.surfaceRadius = s.floorRadius + Fixed::fromRaw(1);
+    if (out.surfaceRadius <= s.floorRadius) out.surfaceRadius = s.floorRadius + fromQ16(1);
     out.floorRadius = s.floorRadius;
-    out.depth = fxClamp(out.surfaceRadius - dist, Fixed{}, out.surfaceRadius - s.floorRadius);
+    out.depth = fxClamp(out.surfaceRadius - dist, Real{}, out.surfaceRadius - s.floorRadius);
     out.surfacePoint = s.center + out.up * out.surfaceRadius;
     out.priority = s.priority;
     out.found = true;
     out.submerged = dist < out.surfaceRadius && dist >= s.floorRadius;
-    if (s.currentSpeed.raw != 0) {   // east = axis x up, scaled so the surface moves at currentSpeed
+    if (s.currentSpeed != Real{}) {   // east = axis x up, scaled so the surface moves at currentSpeed
         const Vec3 east = sphereCross(s.axis, out.up);
-        const Fixed len = east.length();
-        if (len.raw > 0) out.flow = east * s.currentSpeed / len;
+        const Real len = east.length();
+        if (len > Real{}) out.flow = east * s.currentSpeed / len;
     }
     return out;
 }
@@ -102,7 +102,7 @@ inline SphereWaterSample sampleWaterSphere(Entity entity, const WaterSphereCompo
 // (up to the surface) contains the probe or whose surface it is above are considered: the nearest sea.
 // Optional exact simulation-centre filter for body-local presentation probes.
 // The canonical unfiltered query retains identical selection semantics.
-inline SphereWaterSample sampleSphereWaterFiltered(const World& world, Vec3 position, Fixed seconds,
+inline SphereWaterSample sampleSphereWaterFiltered(const World& world, Vec3 position, Real seconds,
                                                    const Vec3* center) {
     SphereWaterSample best;
     world.eachExistingConst<WaterSphereComponent>([&](Entity entity, const WaterSphereComponent& s) {
@@ -118,7 +118,7 @@ inline SphereWaterSample sampleSphereWaterFiltered(const World& world, Vec3 posi
     });
     return best;
 }
-inline SphereWaterSample sampleSphereWater(const World& world, Vec3 position, Fixed seconds = {}) {
+inline SphereWaterSample sampleSphereWater(const World& world, Vec3 position, Real seconds = {}) {
     return sampleSphereWaterFiltered(world,position,seconds,nullptr);
 }
 
@@ -127,7 +127,7 @@ inline WaterForceComponent computeSphereWaterForces(const SphereWaterSample& sam
                                                     Vec3 velocity) {
     WaterForceComponent out;
     if (!sample.found || !sample.submerged || !validBuoyancy(params)) return out;
-    out.immersedFraction = fxClamp(sample.depth / params.immersionHeight, Fixed{}, 1_fx);
+    out.immersedFraction = fxClamp(sample.depth / params.immersionHeight, Real{}, 1_fx);
     const Vec3 relative = velocity - sample.flow;
     out.acceleration = sample.up * (params.buoyancyAcceleration * out.immersedFraction) +
                        relative * (-params.linearDrag * out.immersedFraction);
@@ -135,7 +135,7 @@ inline WaterForceComponent computeSphereWaterForces(const SphereWaterSample& sam
 }
 
 // Read: WaterSphere + WaterProbe. Write: WaterSphereContact only. Place after the probe system.
-using SphereWaterSampler=std::function<SphereWaterSample(const World&,Vec3,Fixed)>;
+using SphereWaterSampler=std::function<SphereWaterSample(const World&,Vec3,Real)>;
 inline void addSphereWaterSamplingSystem(Simulation& sim, std::string name,
                                          SphereWaterSampler sampler={}) {
     sim.addSystem(std::move(name), [sampler=std::move(sampler)](Simulation& current) {
@@ -148,7 +148,7 @@ inline void addSphereWaterSamplingSystem(Simulation& sim, std::string name,
             if (!world.alive(e)) continue;
             const auto* probe = read.tryGetConst<WaterProbeComponent>(e);
             auto& contact = contacts->dataAt(i);
-            const Fixed seconds = current.dt() * Fixed::fromInt(int64_t(current.tick()));
+            const Real seconds = current.dt() * Real::fromInt(int64_t(current.tick()));
             contact.sample = probe ? (sampler ? sampler(read,probe->position,seconds) :
                 sampleSphereWater(read, probe->position, seconds)) : SphereWaterSample{};
             contact.sampledTick = current.tick();
@@ -202,15 +202,15 @@ struct WaterSphereSpec {
     WaterSphereWavesComponent waves{};
     bool hasWaves = false;
 };
-inline WaterSphereSpec waterSphereFromJson(const Json& j, Vec3 center, Fixed surfaceRadius, const std::string& where) {
+inline WaterSphereSpec waterSphereFromJson(const Json& j, Vec3 center, Real surfaceRadius, const std::string& where) {
     WaterSphereSpec out;
     WaterSphereComponent& w = out.body;
     auto vec = [&](const Json& a, Vec3 def) { return a.isArray() && a.size() == 3 ? Vec3{a[0].fx(), a[1].fx(), a[2].fx()} : def; };
     w.center = center;
     w.surfaceRadius = surfaceRadius;
-    if (surfaceRadius <= Fixed{}) throw std::runtime_error(where + ": the sea surface radius must be > 0");
-    const Fixed depth = j.isObject() ? j.getFx("depth", surfaceRadius * Fixed::fromRatio(1, 4)) : surfaceRadius * Fixed::fromRatio(1, 4);
-    if (depth.raw <= 0 || depth > surfaceRadius) throw std::runtime_error(where + ": depth must be 0 < depth <= surface radius");
+    if (surfaceRadius <= Real{}) throw std::runtime_error(where + ": the sea surface radius must be > 0");
+    const Real depth = j.isObject() ? j.getFx("depth", surfaceRadius * Real::fromRatio(1, 4)) : surfaceRadius * Real::fromRatio(1, 4);
+    if (depth <= Real{} || depth > surfaceRadius) throw std::runtime_error(where + ": depth must be 0 < depth <= surface radius");
     w.floorRadius = surfaceRadius - depth;
     if (j.isObject()) {
         const std::string kind = j.getStr("kind", "ocean");
@@ -229,7 +229,7 @@ inline WaterSphereSpec waterSphereFromJson(const Json& j, Vec3 center, Fixed sur
                 throw std::runtime_error(where + ".waves: amplitude 0..depth, period > 0, cycles >= 0, direction non-zero");
         }
     }
-    if (w.axis.lengthSq().raw <= 0) throw std::runtime_error(where + ": axis must be non-zero");
+    if (w.axis.lengthSq() <= Real{}) throw std::runtime_error(where + ": axis must be non-zero");
     return out;
 }
 

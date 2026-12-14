@@ -70,6 +70,7 @@
     "tools/agent_bridge/pack_object.py",
     "tools/agent_bridge/pack_texture.py",
     "tools/agent_bridge/store.py",
+    "tools/agent_bridge/web_side_module_probe.sh",
     "engine/sim/LiveData.h",
     "engine/game/LiveRules.h",
     "engine/livepatch/LogicPatch.h",

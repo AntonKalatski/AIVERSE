@@ -29,13 +29,13 @@ Kind classify(const Ctx& c, int ti) {
     bool isSpot = false;
     for (auto& o : c.R.types) if (o.placeOn == ti) isSpot = true;
     if (t.structure && t.resourceNode >= 0) {
-        if (t.footprintW == 1 && t.footprintH == 1 && t.resourceAmount.raw > 0 && t.resourceAmount <= Fixed::fromInt(600)) return Kind::Tree;
+        if (t.footprintW == 1 && t.footprintH == 1 && t.resourceAmount > Real{} && t.resourceAmount <= Real::fromInt(600)) return Kind::Tree;
         return Kind::Mine;
     }
     if (isSpot) return Kind::Spot;
     if (t.fieldSpawnRes >= 0) return Kind::Spawner;
     if (!t.structure && tj["neutral"].isObject()) return t.wanders ? Kind::Wanderer : Kind::Creep;
-    if (t.structure && (t.captureTime.raw > 0 || t.garrisonMax > 0 || t.capturable || t.claimedByTerritory || t.portalInterval.raw > 0)) return Kind::NeutralStruct;
+    if (t.structure && (t.captureTime > Real{} || t.garrisonMax > 0 || t.capturable || t.claimedByTerritory || t.portalInterval > Real{})) return Kind::NeutralStruct;
     return Kind::Other;
 }
 
@@ -49,10 +49,10 @@ int64_t dist(P2 a, P2 b) {
 }
 P2 centre(const Ctx& c) { return {int64_t(c.w) << 15, int64_t(c.h) << 15}; }
 P2 rot(P2 v, int64_t turnsQ16) {
-    const int64_t co = fxCosTurns(Fixed::fromRaw(turnsQ16)).raw, si = fxSinTurns(Fixed::fromRaw(turnsQ16)).raw;
+    const int64_t co = q16(fxCosTurns(fromQ16(turnsQ16))), si = q16(fxSinTurns(fromQ16(turnsQ16)));
     return {(v.x * co - v.y * si) >> 16, (v.x * si + v.y * co) >> 16};
 }
-int64_t angleOf(P2 v) { return fxAtan2Turns(Fixed::fromRaw(v.y), Fixed::fromRaw(v.x)).raw; }
+int64_t angleOf(P2 v) { return q16(fxAtan2Turns(fromQ16(v.y), fromQ16(v.x))); }
 
 struct Rng {
     uint64_t s;
@@ -143,7 +143,7 @@ struct Placer {
                 c.occ[size_t(c.ci(x, y))] = 1;
                 if (c.digPlain) c.cell[size_t(c.ci(x, y))] = '.';   // caves: structures stand in a dug pocket
             }
-        if (c.digPlain && (t.garrisonMax > 0 || t.portalInterval.raw > 0 || t.claimedByTerritory))
+        if (c.digPlain && (t.garrisonMax > 0 || t.portalInterval > Real{} || t.claimedByTerritory))
             for (int y = y0 - 1; y <= y0 + t.footprintH; ++y)
                 for (int x = x0 - 1; x <= x0 + t.footprintW; ++x)
                     if (c.inside(x, y) && x > 0 && y > 0 && x < c.w - 1 && y < c.h - 1 && c.cell[size_t(c.ci(x, y))] != '#') c.cell[size_t(c.ci(x, y))] = '.';
@@ -218,11 +218,11 @@ std::vector<P2> templateAnchors(const Json& tmpl, int np) {
     std::vector<P2> a(size_t(np), P2{-1, -1});
     for (int p = 1; p <= np; ++p) {
         const Json& pj = tmpl["players"][size_t(p - 1)];
-        if (pj["start"].isArray()) a[size_t(p - 1)] = {pj["start"][size_t(0)].fx().raw, pj["start"][size_t(1)].fx().raw};
+        if (pj["start"].isArray()) a[size_t(p - 1)] = {q16(pj["start"][size_t(0)].fx()), q16(pj["start"][size_t(1)].fx())};
     }
     for (auto& e : tmpl["entities"].items()) {
         const int o = int(e.getInt("owner", 0));
-        if (o >= 1 && o <= np && a[size_t(o - 1)].x < 0) a[size_t(o - 1)] = {e["pos"][size_t(0)].fx().raw, e["pos"][size_t(e["pos"].size() >= 3 ? 2 : 1)].fx().raw};
+        if (o >= 1 && o <= np && a[size_t(o - 1)].x < 0) a[size_t(o - 1)] = {q16(e["pos"][size_t(0)].fx()), q16(e["pos"][size_t(e["pos"].size() >= 3 ? 2 : 1)].fx())};
     }
     return a;
 }
@@ -237,7 +237,7 @@ void chooseStarts(Ctx& c) {
     const P2 ctr = centre(c);
     if (c.np == 1) { c.starts.push_back(ctr); return; }
     if (c.P["starts"].isArray() && int(c.P["starts"].size()) >= c.np) {     // explicit (cells), e.g. hand-made layouts
-        for (int k = 0; k < c.np; ++k) c.starts.push_back({c.P["starts"][size_t(k)][size_t(0)].fx().raw, c.P["starts"][size_t(k)][size_t(1)].fx().raw});
+        for (int k = 0; k < c.np; ++k) c.starts.push_back({q16(c.P["starts"][size_t(k)][size_t(0)].fx()), q16(c.P["starts"][size_t(k)][size_t(1)].fx())});
         return;
     }
     const int64_t spread = std::clamp<int64_t>(c.pq("startSpread", Q(85, 100)), Q(2, 10), kOne);
@@ -321,7 +321,7 @@ void placeContent(Ctx& c) {
         for (auto& k : c.P["kit"].items()) {
             const int ti = c.R.findType(k.getStr("type"));
             if (ti < 0) { c.warn("kit: unknown type '" + k.getStr("type") + "'"); continue; }
-            KitItem it; it.type = ti; it.off = {k["offset"][size_t(0)].fx().raw, k["offset"][size_t(1)].fx().raw}; it.count = int(k.getInt("count", 1));
+            KitItem it; it.type = ti; it.off = {q16(k["offset"][size_t(0)].fx()), q16(k["offset"][size_t(1)].fx())}; it.count = int(k.getInt("count", 1));
             if (k.has("garrison")) it.extra.set("garrison", k["garrison"]);
             kit.push_back(it);
         }
@@ -331,7 +331,7 @@ void placeContent(Ctx& c) {
             const int ti = c.R.findType(e.getStr("type"));
             if (ti < 0) continue;
             KitItem it; it.type = ti;
-            it.off = {e["pos"][size_t(0)].fx().raw - anchors[0].x, e["pos"][size_t(e["pos"].size() >= 3 ? 2 : 1)].fx().raw - anchors[0].y};
+            it.off = {q16(e["pos"][size_t(0)].fx()) - anchors[0].x, q16(e["pos"][size_t(e["pos"].size() >= 3 ? 2 : 1)].fx()) - anchors[0].y};
             if (e.has("garrison")) it.extra.set("garrison", e["garrison"]);
             kit.push_back(it);
         }
@@ -356,7 +356,7 @@ void placeContent(Ctx& c) {
     // the kit's frame: template offsets are rotated from the template's start->centre direction to ours
     int64_t frameTurn = 0;
     if (anchors[0].x >= 0 && tmpl["size"].isArray() && !c.P["kit"].isArray()) {
-        P2 tc{tmpl["size"][size_t(0)].fx().raw / 2, tmpl["size"][size_t(1)].fx().raw / 2};
+        P2 tc{q16(tmpl["size"][size_t(0)].fx()) / 2, q16(tmpl["size"][size_t(1)].fx()) / 2};
         P2 a{tc.x - anchors[0].x, tc.y - anchors[0].y}, b{ctr.x - c.starts[0].x, ctr.y - c.starts[0].y};
         frameTurn = angleOf(b) - angleOf(a);
         if (c.pbool("snapKit", true)) frameTurn = ((frameTurn + (frameTurn >= 0 ? kOne / 8 : -kOne / 8)) / (kOne / 4)) * (kOne / 4);  // quarter turns: footprints stay aligned
@@ -396,14 +396,14 @@ void placeContent(Ctx& c) {
     std::map<int, ObjSpec> specs;
     const int64_t nearR = int64_t(std::max(10, c.pint("nearRadius", 14))) << 16;
     if (!tmpl["entities"].items().empty()) {
-        P2 tc{tmpl["size"][size_t(0)].fx().raw / 2, tmpl["size"][size_t(1)].fx().raw / 2};
+        P2 tc{q16(tmpl["size"][size_t(0)].fx()) / 2, q16(tmpl["size"][size_t(1)].fx()) / 2};
         std::map<int, std::array<int, 3>> cnt;
         for (auto& e : tmpl["entities"].items()) {
             const int o = int(e.getInt("owner", 0));
             if (o > 0) continue;
             const int ti = c.R.findType(e.getStr("type"));
             if (ti < 0) continue;
-            P2 p{e["pos"][size_t(0)].fx().raw, e["pos"][size_t(e["pos"].size() >= 3 ? 2 : 1)].fx().raw};
+            P2 p{q16(e["pos"][size_t(0)].fx()), q16(e["pos"][size_t(e["pos"].size() >= 3 ? 2 : 1)].fx())};
             ObjSpec& s = specs[ti];
             s.type = ti; s.kind = classify(c, ti); s.owner = o < 0 ? -1 : 0;
             if (e.has("garrison") && !s.extra.has("garrison")) s.extra.set("garrison", e["garrison"]);
@@ -599,14 +599,14 @@ void placeContent(Ctx& c) {
         for (size_t i = 0; i < c.R.types.size(); ++i)
             if (c.R.types[i].fieldSpawnRes == int(r))
                 for (auto& e : c.entities.items())
-                    if (e.getStr("type") == c.R.types[i].id) addField(rid, {e["pos"][size_t(0)].fx().raw, e["pos"][size_t(1)].fx().raw}, radius, Json());
+                    if (e.getStr("type") == c.R.types[i].id) addField(rid, {q16(e["pos"][size_t(0)].fx()), q16(e["pos"][size_t(1)].fx())}, radius, Json());
         std::vector<std::pair<P2, int>> nearF;   // template fields: offset from player 1's anchor
         int farN = 0, farR = radius;
         bool tmplFields = false;
         for (auto& f : tmpl["fields"].items()) {
             if (f.getStr("resource") != rid || !f["center"].isArray()) continue;
             tmplFields = true;
-            const P2 p{f["center"][size_t(0)].fx().raw, f["center"][size_t(1)].fx().raw};
+            const P2 p{q16(f["center"][size_t(0)].fx()), q16(f["center"][size_t(1)].fx())};
             const int fr = int(f.getInt("radius", 3));
             int64_t dn = INT64_MAX; int an = 0;
             for (int k = 0; k < tnp; ++k) if (anchors[size_t(k)].x >= 0 && dist(p, anchors[size_t(k)]) < dn) { dn = dist(p, anchors[size_t(k)]); an = k; }
@@ -643,7 +643,7 @@ void placeContent(Ctx& c) {
             const int ti = c.R.findType(e.getStr("type"));
             if (ti < 0 || c.R.types[size_t(ti)].garrisonMax <= 0) continue;
             e.set("id", Json::string("g" + std::to_string(nodes.size())));
-            nodes.push_back({{e["pos"][size_t(0)].fx().raw, e["pos"][size_t(1)].fx().raw}, i});
+            nodes.push_back({{q16(e["pos"][size_t(0)].fx()), q16(e["pos"][size_t(1)].fx())}, i});
         }
         std::vector<std::pair<int, int>> edges;
         for (size_t a = 0; a < nodes.size(); ++a) {
@@ -671,7 +671,7 @@ void entityRect(const Ctx& c, const Json& e, int& x0, int& y0, int& fw, int& fh)
     const int ti = c.R.findType(e.getStr("type"));
     const game::UnitType& t = c.R.types[size_t(ti)];
     fw = t.structure ? t.footprintW : 0; fh = t.structure ? t.footprintH : 0;
-    const int64_t px = e["pos"][size_t(0)].fx().raw, py = e["pos"][size_t(1)].fx().raw;
+    const int64_t px = q16(e["pos"][size_t(0)].fx()), py = q16(e["pos"][size_t(1)].fx());
     x0 = int((px - (int64_t(fw) << 15) + 32768) >> 16);
     y0 = int((py - (int64_t(fh) << 15) + 32768) >> 16);
 }
@@ -805,7 +805,7 @@ void validateFairness(Ctx& c) {
                 std::vector<Vec3> path;
                 found = g.findPath(g.cellCenter(ax, ay), g.cellCenter(bx, by), game::kLayerGround, path, c.w * c.h * 2);
                 Vec3 p = g.cellCenter(ax, ay);
-                for (auto& wp : path) { len += (wp - p).xz().length().raw; p = wp; }
+                for (auto& wp : path) { len += q16((wp - p).xz().length()); p = wp; }
                 if (found && !path.empty()) found = g.cellX(path.back().x) == bx && g.cellY(path.back().z) == by;
             }
             allFound = allFound && found;

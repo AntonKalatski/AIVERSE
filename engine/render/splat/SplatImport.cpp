@@ -1,5 +1,6 @@
 // .ply / .splat decoding and the importSplats front door. SPZ lives in SplatSpz.cpp.
 #include "SplatImport.h"
+#include "SplatAspl.h"
 
 #include <algorithm>
 #include <charconv>
@@ -223,6 +224,7 @@ const char* splatFormatName(SplatFormat f) {
     case SplatFormat::Ply: return "ply";
     case SplatFormat::DotSplat: return "splat";
     case SplatFormat::Spz: return "spz";
+    case SplatFormat::Aspl: return "aspl";
     default: return "unknown";
     }
 }
@@ -239,6 +241,7 @@ bool isGaussianSplatPly(std::span<const uint8_t> bytes) {
 }
 
 SplatFormat detectSplatFormat(std::string_view fileName, std::span<const uint8_t> bytes) {
+    if (bytes.size() >= 4 && std::memcmp(bytes.data(), "ASPL", 4) == 0) return SplatFormat::Aspl;
     if (bytes.size() >= 4 && std::memcmp(bytes.data(), "NGSP", 4) == 0) return SplatFormat::Spz;
     if (bytes.size() >= 4 && std::memcmp(bytes.data(), "ply", 3) == 0)
         return isGaussianSplatPly(bytes) ? SplatFormat::Ply : SplatFormat::Unknown;
@@ -382,6 +385,7 @@ SplatImportResult importSplats(std::string_view fileName, std::span<const uint8_
     case SplatFormat::Ply: r = decodeSplatPly(bytes, options); break;
     case SplatFormat::DotSplat: r = decodeDotSplat(bytes, options); break;
     case SplatFormat::Spz: r = decodeSpz(bytes, options); break;
+    case SplatFormat::Aspl: r = decodeSplatAspl(bytes, options); break;
     default:
         r.error = endsWith(fileName, ".ply") ? "this .ply has no Gaussian splat properties (is it a mesh?)"
                                              : "unknown splat format";
@@ -397,6 +401,7 @@ SplatImportResult importSplats(std::string_view fileName, std::span<const uint8_
         canonicaliseRotations(c);
     }
     if (options.dropInvalid) r.dropped = dropInvalidSplats(c);
+    if (r.dropped) r.chunks.clear();   // draw order no longer matches the chunk table
     if (r.dropped) r.warnings.push_back(std::to_string(r.dropped) + " invalid splats removed");
     if (!c.count) { r.ok = false; r.error = "file has no usable splats"; }
     return r;

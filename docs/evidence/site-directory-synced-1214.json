@@ -1,0 +1,11 @@
+{
+  "sha": "9cf0420e00c14888e88f6901d911f1d2eb42dc34",
+  "argv": [
+    "sh",
+    "-c",
+    "python3 tools/site/build.py check --site \"$OUT/site\" && python3 tests/site_web_demos.py && node tests/site_live_parity.mjs \"$OUT/site\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-directory-synced-1214.log.txt",
+  "sha256": "7df9addc6f7f7215eb4c18adec1e8a4c7c14b7b4920a2bc0cdae501aa9f5994f"
+}

@@ -1,0 +1,24 @@
+  sync: flash at 1.000 s, click at 1.000 s (expected 1.000)
+  sync: flash at 0.500 s, click at 0.500 s (expected 0.500)
+  drops: 5 of 60 taken, 55 dropped, 5 written
+  platform encoders: none in this build (built-in Motion-JPEG), skipped
+video_clip: all checks passed
+REEL codec config: PASS
+REEL video core: PASS
+OPEN video=webcodecs audio=builtin path=/clip.mov
+DONE path=/clip.mov video=webcodecs/h264 audio=builtin/pcm_s16le frames=60 dropped=0 320x180 bytes=432538
+  streams: video h264 High 320x180 60 frames, audio pcm_s16le 48000 Hz x2, length 2.000 s
+  min PSNR 33.5 dB over 60 pictures; flash at 1.000 s, click at 1.000 s
+PASS
+OPEN video=webcodecs audio=webcodecs path=/clip.mp4
+AIVERSE REEL WebCodecs audio encoder: NotSupportedError: Unsupported codec type.
+[clip] webcodecs audio encoder failed: recording the sound as PCM
+DONE path=/clip.mov video=webcodecs/h264 audio=builtin/pcm_s16le frames=60 dropped=0 320x180 bytes=432538
+  streams: video h264 High 320x180 60 frames, audio pcm_s16le 48000 Hz x2, length 2.000 s
+  min PSNR 33.5 dB over 60 pictures; flash at 1.000 s, click at 1.000 s
+PASS
+mingw -Werror (Media Foundation encoders): PASS
+emcc -Werror (WebCodecs encoders): PASS
+twin catalog: no video/clip findings
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 294 files / 1477 Q16 bridge uses (q16/fromQ16/kQ16One))

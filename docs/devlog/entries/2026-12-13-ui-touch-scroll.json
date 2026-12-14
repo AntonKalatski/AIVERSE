@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-13-ui-touch-scroll",
+  "date": "2026-12-13",
+  "system": "ui",
+  "title": "Меню и списки на телефоне листаются пальцем",
+  "summary": "Раньше палец в интерфейсе игры не прокручивал вообще ничего: меню, лобби и диалоги, которые не влезали на экран телефона, обрезались внизу. Теперь любой прокручиваемый список идёт за пальцем, после взмаха скользит дальше и плавно останавливается.",
+  "body": [
+    "Касание в интерфейсе раньше превращалось в нажатие мыши, а RmlUi прокручивает только колесом. Поэтому прокрутить можно было разве что тонкую полосу прокрутки, а главное меню, лобби и диалоги вообще не умели прокручиваться и на горизонтальном телефоне уходили за край экрана.",
+    "Теперь палец, сдвинувшийся больше чем на 8 dp, тянет ближайший прокручиваемый блок, а нажатие под ним отменяется: свайп по кнопке её не нажимает. После отпускания блок скользит со скоростью последних 100 мс и замедляется одинаково при 30 и 120 кадрах. Касание скользящего списка его останавливает и не считается нажатием. Ползунки, полосы прокрутки и поля ввода жесты не перехватывают.",
+    "Касание проходит через InputFlow (контекст UI.TouchScroll), как и весь ввод движка. Работает для любого блока с overflow: auto в меню, на экранах игры и в HUD без скриптов. Меню, лобби и диалоги движка получили max-height и прокручиваются, если не влезают."
+  ],
+  "status": "done",
+  "verified": "Облако, Linux: настоящий клиент в режиме телефона 800x360 с эмуляцией касаний: меню, которое раньше обрезалось, прокручивается пальцем до конца, свайп по кнопке «Online game» её не открыл, взмах вернул меню наверх, затем касание выбрало «Hard». aiverse_ui_viewport_tests: 19 проверок жеста и UiLayer (тап, перетаскивание 1:1, отсутствие клика после свайпа, инерция до края, остановка касанием, второй палец, отмена).",
+  "limits": "На A05s и iPhone ещё не проверено. Отскока у края (rubber-band) пока нет: список останавливается у границы.",
+  "branch": "claude/project-thread-sdybl6",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-ui-touch-scroll/menu-top.jpg",
+      "caption": "Главное меню на горизонтальном телефоне (800x360): не влезает, справа видна полоса прокрутки.",
+      "captionEn": "The main menu on a landscape phone (800x360): it does not fit, and a scrollbar shows on the right."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-ui-touch-scroll/menu-scrolled.jpg",
+      "caption": "То же меню после свайпа вверх по кнопке «Online game»: меню прокрутилось до «Quit game», лобби не открылось.",
+      "captionEn": "The same menu after swiping up over the Online game button: it scrolled down to Quit game, and the lobby did not open."
+    }
+  ],
+  "links": [
+    {
+      "title": "Прокрутка пальцем в интерфейсе",
+      "href": "docs/enhanced-input.md"
+    }
+  ],
+  "author": "ui",
+  "titleEn": "Menus and lists scroll with a finger on phones",
+  "summaryEn": "Until now a finger could not scroll anything in game UI: menus, the lobby and dialogs that did not fit a phone screen were cut off at the bottom. Now any scrolling list follows the finger, keeps gliding after a flick and slows down smoothly.",
+  "bodyEn": [
+    "A touch on the UI used to become a mouse press, and RmlUi scrolls only with the wheel. So at most the thin scrollbar could be dragged, while the main menu, the lobby and dialogs could not scroll at all and ran past the screen edge on a landscape phone.",
+    "Now a finger that moves more than 8 dp drags the nearest scrolling box, and the press under it is cancelled, so a swipe over a button does not press it. On release the box glides at the speed of the last 100 ms and slows down the same way at 30 and 120 fps. A touch on a gliding list stops it and is not a tap. Sliders, scrollbars and text fields keep their own gestures.",
+    "The touch goes through InputFlow (context UI.TouchScroll), like all engine input. It works for any overflow: auto box in menus, game screens and the HUD with no script. The engine's menu, lobby and dialogs got a max-height and scroll when they do not fit."
+  ],
+  "verifiedEn": "Cloud, Linux: the real client in phone mode at 800x360 with touch emulation. The menu that used to be cut off scrolls to its end with a finger, a swipe over Online game did not open it, a flick brought the menu back to the top, and then a tap picked Hard. aiverse_ui_viewport_tests: 19 checks of the gesture and UiLayer (tap, 1:1 drag, no click after a swipe, inertia up to the edge, a touch stopping it, a second finger, cancel).",
+  "limitsEn": "Not checked on the A05s or an iPhone yet. There is no rubber-band bounce at the edge yet: the list stops at its boundary."
+}

@@ -5,7 +5,7 @@
 namespace aiverse::terraweave::caverns {
 struct CaveOwnedRimGroupRequest {
     uint64_t entranceId=0;
-    Fixed lowerPlane{};
+    Real lowerPlane{};
     std::vector<ChunkKey3> keys;
 };
 // Conservative automatic slot selection from a frozen mouth and a host
@@ -13,14 +13,14 @@ struct CaveOwnedRimGroupRequest {
 // dirty slots refuse rather than silently narrowing the affected region.
 inline std::vector<CaveOwnedRimRequest> selectOwnedRimRequests(
         const CaveSurfaceGroupPlan& surface,const CaveVolumeSnapshot& snapshot,
-        const std::map<uint64_t,Fixed>& lowerPlanes,uint32_t resolution,int32_t spacingCm,
+        const std::map<uint64_t,Real>& lowerPlanes,uint32_t resolution,int32_t spacingCm,
         size_t maxSlots=64){
     if(!resolution||resolution>64||spacingCm<=0||spacingCm>10000||
        !maxSlots||maxSlots>64||lowerPlanes.size()!=surface.rims.size())
         throw std::invalid_argument("Caverns automatic rim slot budget");
     const int64_t span=int64_t(resolution)*spacingCm;
     // Native chunk grid is defined in signed integer centimetres.
-    const auto floorCm=[](Fixed x){return floorDiv(x.raw*100,Fixed::kOne);};
+    const auto floorCm=[](Real x){return floorDiv(q16(x)*100,kQ16One);};
     std::vector<CaveOwnedRimRequest> result;
     std::set<ChunkKey3,KeyLess> occupied;
     for(const auto& rim:surface.rims){
@@ -29,8 +29,8 @@ inline std::vector<CaveOwnedRimRequest> selectOwnedRimRequests(
         const auto plane=lowerPlanes.find(rim.entranceId);
         if(e==snapshot.entrances.end()||plane==lowerPlanes.end())
             throw std::invalid_argument("Caverns automatic rim selection identity");
-        if(plane->second<Fixed::fromRatio(e->caveYcm,100)||
-           plane->second>=Fixed::fromRatio(e->surfaceYcm,100))
+        if(plane->second<Real::fromRatio(e->caveYcm,100)||
+           plane->second>=Real::fromRatio(e->surfaceYcm,100))
             throw std::invalid_argument("Caverns automatic rim plane outside shaft");
         const int64_t radial=(int64_t(e->radiusCm)*3+1)/2+spacingCm;
         const int64_t lowY=floorCm(plane->second)-spacingCm;
@@ -59,25 +59,25 @@ struct CaveOwnedRimGroup {
     std::vector<CaveOwnedRimSlot> slots;
 };
 inline Vec3 rimChunkOrigin(ChunkKey3 key,int64_t spanCm){
-    return {Fixed::fromRatio(key.x*spanCm,100),Fixed::fromRatio(key.y*spanCm,100),Fixed::fromRatio(key.z*spanCm,100)};
+    return {Real::fromRatio(key.x*spanCm,100),Real::fromRatio(key.y*spanCm,100),Real::fromRatio(key.z*spanCm,100)};
 }
-inline Fixed rimAxis(Vec3 p,unsigned axis){return axis==0?p.x:axis==1?p.y:p.z;}
-inline Vec3 rimSetAxis(Vec3 p,unsigned axis,Fixed value){
+inline Real rimAxis(Vec3 p,unsigned axis){return axis==0?p.x:axis==1?p.y:p.z;}
+inline Vec3 rimSetAxis(Vec3 p,unsigned axis,Real value){
     if(axis==0)p.x=value;else if(axis==1)p.y=value;else p.z=value;
     return p;
 }
 inline std::vector<Vec3> clipRimSlotPolygon(const std::vector<Vec3>& poly,
-        unsigned axis,Fixed plane,bool positive){
+        unsigned axis,Real plane,bool positive){
     std::vector<Vec3> out;
     const auto push=[&](Vec3 p){if(out.empty()||surfaceVertexKey(out.back())!=surfaceVertexKey(p))out.push_back(p);};
     for(size_t i=0;i<poly.size();++i){
         auto a=poly[i],b=poly[(i+1)%poly.size()];
         const auto da=rimAxis(a,axis)-plane,db=rimAxis(b,axis)-plane;
-        if(positive?da.raw>=0:da.raw<=0)push(a);
-        if((da.raw<0&&db.raw>0)||(da.raw>0&&db.raw<0)){
+        if(positive?da >= Real{}:da <= Real{})push(a);
+        if((da < Real{}&&db > Real{})||(da > Real{}&&db < Real{})){
             if(surfaceVertexKey(b)<surfaceVertexKey(a))std::swap(a,b);
-            const double t=double(plane.raw-rimAxis(a,axis).raw)/double(rimAxis(b,axis).raw-rimAxis(a,axis).raw);
-            const auto lerp=[&](Fixed x,Fixed y){return Fixed::fromRaw(x.raw+int64_t(std::llround(double(y.raw-x.raw)*t)));};
+            const double t=double(q16(plane)-q16(rimAxis(a,axis)))/double(q16(rimAxis(b,axis))-q16(rimAxis(a,axis)));
+            const auto lerp=[&](Real x,Real y){return fromQ16(q16(x)+int64_t(std::llround(double(q16(y)-q16(x))*t)));};
             push(rimSetAxis({lerp(a.x,b.x),lerp(a.y,b.y),lerp(a.z,b.z)},axis,plane));
         }
     }
@@ -100,8 +100,8 @@ inline CaveOwnedRimGroup prepareOwnedRimGroup(
     if(!res||res>64||spacing<=0||spacing>10000)throw std::invalid_argument("Caverns group lattice");
     const int64_t spanCm=int64_t(res)*spacing;
     // Uniform Q16 slot extents must add exactly across signed boundaries.
-    if((spanCm*Fixed::kOne)%100)throw std::invalid_argument("Caverns slot span not exactly representable in Q16");
-    const auto extent=Fixed::fromRatio(spanCm,100);
+    if((spanCm*kQ16One)%100)throw std::invalid_argument("Caverns slot span not exactly representable in Q16");
+    const auto extent=Real::fromRatio(spanCm,100);
     std::set<ChunkKey3,KeyLess> wanted(request.keys.begin(),request.keys.end());
     if(wanted.size()!=request.keys.size())throw std::invalid_argument("Caverns duplicate group slot");
     std::map<ChunkKey3,TerrainPatch,KeyLess> before,after;
@@ -171,7 +171,7 @@ inline CaveOwnedRimGroup prepareOwnedRimGroup(
         for(unsigned axis=0;axis<3;++axis)for(int side=0;side<2;++side){
             auto neighbor=key;const int delta=side?1:-1;
             if(axis==0)neighbor.x+=delta;else if(axis==1)neighbor.y+=delta;else neighbor.z+=delta;
-            const auto plane=origin[axis]+(side?extent.raw:0);
+            const auto plane=origin[axis]+(side?q16(extent):0);
             const auto it=after.find(neighbor);
             const auto& other=it==after.end()?before.at(key):it->second;
             if(surfaceTileEdge(patch,axis,plane)!=surfaceTileEdge(other,axis,plane))

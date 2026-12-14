@@ -212,7 +212,7 @@ public:
             auto fixed=[](double value) {
                 constexpr double limit=1e12;
                 const double safe=std::clamp(value,-limit,limit);
-                return Fixed::fromRaw(int64_t(std::llround(safe*Fixed::kOne)));
+                return fromQ16(int64_t(std::llround(safe*kQ16One)));
             };
             const Vec3 position{fixed(x),fixed(y),fixed(z)};
             const Vec3 bodyFlow=nereidWater_.currentForInteractionWater(

@@ -96,45 +96,45 @@ static Entity placed(const Simulation& sim,std::size_t i){
     return game.mapPlaced()[i];
 }
 static void checkPlanetCharacterGravityFrame(){
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;physis::GravitySettings settings;settings.baseline={-10_fx,0_fx,0_fx};
     ecs.setResource<physis::GravitySettings>(settings);
     const auto at=surface.cellCenter(surface.gridCell(1,0,3,3));
     const auto frame=wp::planetCharacterGravityFrame(ecs,surface,at,"moon",{0_fx,0_fx,1_fx});
-    AIVERSE_TEST_CHECK(frame&&frame->body==1&&frame->allowGround&&frame->up.x>Fixed::fromRatio(99,100));
+    AIVERSE_TEST_CHECK(frame&&frame->body==1&&frame->allowGround&&frame->up.x>Real::fromRatio(99,100));
     const auto basis=fxQuaternionBasis(frame->rotation);
-    AIVERSE_TEST_CHECK(basis&&basis->up.dot(frame->up)>Fixed::fromRatio(99,100));
+    AIVERSE_TEST_CHECK(basis&&basis->up.dot(frame->up)>Real::fromRatio(99,100));
     AIVERSE_TEST_CHECK(!wp::planetCharacterGravityFrame(ecs,surface,at,"terra",{}));
     ecs.resource<physis::GravitySettings>()->baseline={};
     const auto zero=wp::planetCharacterGravityFrame(ecs,surface,at,"moon",{});
-    AIVERSE_TEST_CHECK(zero&&!zero->allowGround&&zero->magnitude==Fixed{});
+    AIVERSE_TEST_CHECK(zero&&!zero->allowGround&&zero->magnitude==Real{});
     ecs.resource<physis::GravitySettings>()->baseline={10_fx,0_fx,0_fx};
     const auto reverse=wp::planetCharacterGravityFrame(ecs,surface,at,"moon",{1_fx,0_fx,0_fx});
-    AIVERSE_TEST_CHECK(reverse&&reverse->allowGround&&reverse->up.x<Fixed::fromRatio(-99,100));
+    AIVERSE_TEST_CHECK(reverse&&reverse->allowGround&&reverse->up.x<Real::fromRatio(-99,100));
 }
 static void checkPlanetGravitySupport(){
-    const Vec3 up{Fixed{},Fixed::fromInt(1),Fixed{}};
-    const auto down=wp::classifyGravitySupport({Fixed{},Fixed::fromInt(-10),Fixed{}},up,{});
-    AIVERSE_TEST_CHECK(down&&down->supported()&&down->inwardAcceleration==Fixed::fromInt(10));
+    const Vec3 up{Real{},Real::fromInt(1),Real{}};
+    const auto down=wp::classifyGravitySupport({Real{},Real::fromInt(-10),Real{}},up,{});
+    AIVERSE_TEST_CHECK(down&&down->supported()&&down->inwardAcceleration==Real::fromInt(10));
     const auto none=wp::classifyGravitySupport({},up,{});
     AIVERSE_TEST_CHECK(none&&none->status==wp::GravitySupportStatus::WeakGravity);
     const auto reverse=wp::classifyGravitySupport(up,up,{});
     AIVERSE_TEST_CHECK(reverse&&reverse->status==wp::GravitySupportStatus::Outward);
-    const auto slope=wp::classifyGravitySupport({Fixed::fromInt(10),Fixed::fromInt(-1),Fixed{}},up,{});
+    const auto slope=wp::classifyGravitySupport({Real::fromInt(10),Real::fromInt(-1),Real{}},up,{});
     AIVERSE_TEST_CHECK(slope&&slope->status==wp::GravitySupportStatus::TooSteep);
-    const auto air=wp::classifyGravitySupport(down->acceleration,up,Fixed::fromInt(2));
+    const auto air=wp::classifyGravitySupport(down->acceleration,up,Real::fromInt(2));
     AIVERSE_TEST_CHECK(air&&air->status==wp::GravitySupportStatus::Airborne);
     AIVERSE_TEST_CHECK(!wp::classifyGravitySupport(up,{},{}));
     game::Surface surface;
-    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;physis::GravitySettings settings;settings.baseline={};
     ecs.setResource<physis::GravitySettings>(settings);
     const auto e=ecs.create();
     physis::GravityField gravity;gravity.mode=physis::GravityMode::Attract;
-    gravity.center=game::Surface::anchor(0);gravity.radiusMeters=Fixed::fromInt(200);
-    gravity.radialMagnitude=Fixed::fromInt(10);gravity.overrideBaseline=true;
+    gravity.center=game::Surface::anchor(0);gravity.radiusMeters=Real::fromInt(200);
+    gravity.radialMagnitude=Real::fromInt(10);gravity.overrideBaseline=true;
     ecs.add<physis::GravityField>(e,gravity);
     for(int face=0;face<6;++face){
         const auto pos=surface.cellCenter(surface.gridCell(0,face,7,3));
@@ -154,25 +154,25 @@ static void checkPlanetGravitySupport(){
 }
 static void checkPlanetLiveGravity(){
     game::Surface surface;
-    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;physis::GravitySettings settings;settings.baseline={};ecs.setResource<physis::GravitySettings>(settings);
     const auto empty=aiverse::studio::samplePlanetGravity(ecs,surface,7);
     AIVERSE_TEST_CHECK(empty.getBool("available")&&empty["bodies"].size()==2);
     AIVERSE_TEST_CHECK(empty["bodies"][size_t(0)].getInt("zero")==96);
     physis::GravityField gravity;gravity.mode=physis::GravityMode::Attract;
-    gravity.center=game::Surface::anchor(0);gravity.radiusMeters=Fixed::fromInt(200);
-    gravity.radialMagnitude=Fixed::fromInt(10);gravity.overrideBaseline=true;
+    gravity.center=game::Surface::anchor(0);gravity.radiusMeters=Real::fromInt(200);
+    gravity.radialMagnitude=Real::fromInt(10);gravity.overrideBaseline=true;
     const auto field=ecs.create();ecs.add<physis::GravityField>(field,gravity);
     const auto radial=aiverse::studio::samplePlanetGravity(ecs,surface,8);
     AIVERSE_TEST_CHECK(radial["bodies"][size_t(0)].getInt("inward")==96);
     AIVERSE_TEST_CHECK(radial["bodies"][size_t(1)].getStr("body")=="moon");
     AIVERSE_TEST_CHECK(radial["bodies"][size_t(1)].getInt("zero")==96);
-    physis::GravityField additive;additive.acceleration={Fixed::fromInt(2),{},{}};
+    physis::GravityField additive;additive.acceleration={Real::fromInt(2),{},{}};
     ecs.add<physis::GravityField>(ecs.create(),additive);
     const auto combined=aiverse::studio::samplePlanetGravity(ecs,surface,9);
     const auto& row=combined["bodies"][size_t(0)]["samples"][size_t(0)];
-    const auto position=game::Surface::anchor(0)+surface.facePoint(0,0,Fixed::fromInt(1),Fixed::fromInt(1));
+    const auto position=game::Surface::anchor(0)+surface.facePoint(0,0,Real::fromInt(1),Real::fromInt(1));
     const auto actual=physis::gravityAt(ecs,position);
     AIVERSE_TEST_CHECK(std::abs(row["acceleration"][size_t(0)].toDouble()-actual.x.toDouble())<.001);
     AIVERSE_TEST_CHECK(combined["bodies"][size_t(1)]["samples"][size_t(0)]["magnitude"].toDouble()==2.);
@@ -185,28 +185,28 @@ static void checkPlanetLiveGravity(){
 static void checkPlanetGravity(){
     namespace wp=aiverse::lib::worldprocess;
     game::Surface surface;
-    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Fixed::fromInt(64);
+    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Real::fromInt(64);
     surface.bodies.push_back(planet);
-    planet.id="moon";planet.radius=Fixed::fromInt(20);
+    planet.id="moon";planet.radius=Real::fromInt(20);
     surface.bodies.push_back(planet);surface.build();
     World ecs;
     physis::GravitySettings settings;settings.baseline={};
     ecs.setResource<physis::GravitySettings>(settings);
     const auto field=ecs.create();
     physis::GravityField g;g.mode=physis::GravityMode::Attract;
-    g.center=game::Surface::anchor(0);g.radiusMeters=Fixed::fromInt(200);
-    g.radialMagnitude=Fixed::fromInt(10);g.overrideBaseline=true;
+    g.center=game::Surface::anchor(0);g.radiusMeters=Real::fromInt(200);
+    g.radialMagnitude=Real::fromInt(10);g.overrideBaseline=true;
     ecs.add<physis::GravityField>(field,g);
     for(int face=0;face<6;++face){
-        const auto p=game::Surface::anchor(0)+surface.facePoint(0,face,Fixed::fromInt(4),Fixed::fromInt(4));
+        const auto p=game::Surface::anchor(0)+surface.facePoint(0,face,Real::fromInt(4),Real::fromInt(4));
         const auto frame=wp::surfaceFrame(&surface,p);
         AIVERSE_TEST_CHECK(frame&&frame->body==0&&frame->cell>=0);
         const auto gravity=wp::sampleGravity(ecs,*frame,p);
-        AIVERSE_TEST_CHECK(gravity.local.y<Fixed::fromInt(-1));
-        AIVERSE_TEST_CHECK(fxAbs(gravity.local.x)<Fixed::fromRatio(1,10));
-        AIVERSE_TEST_CHECK(fxAbs(gravity.local.z)<Fixed::fromRatio(1,10));
+        AIVERSE_TEST_CHECK(gravity.local.y<Real::fromInt(-1));
+        AIVERSE_TEST_CHECK(fxAbs(gravity.local.x)<Real::fromRatio(1,10));
+        AIVERSE_TEST_CHECK(fxAbs(gravity.local.z)<Real::fromRatio(1,10));
         AIVERSE_TEST_CHECK(wp::granularGravityAxis(gravity.local)==wp::GravityAxis::Down);
-        const auto force=wp::morphGravityForce(field,gravity.local,Fixed::fromInt(10));
+        const auto force=wp::morphGravityForce(field,gravity.local,Real::fromInt(10));
         AIVERSE_TEST_CHECK(force&&force->y<0);
     }
     const auto a=wp::surfaceFrame(&surface,surface.cellCenter(surface.gridCell(0,0,7,3)));
@@ -224,10 +224,10 @@ static void checkPlanetGravity(){
     grains.mass.assign(9,0);grains.solid.assign(9,0);
     grains.mass[4]=10;
     for(const auto& [accel,target]:std::array<std::pair<Vec3,size_t>,5>{{
-        {{Fixed{},Fixed::fromInt(-1),Fixed{}},7},
-        {{Fixed{},Fixed::fromInt(1),Fixed{}},1},
-        {{Fixed::fromInt(-1),Fixed{},Fixed{}},3},
-        {{Fixed::fromInt(1),Fixed{},Fixed{}},5},
+        {{Real{},Real::fromInt(-1),Real{}},7},
+        {{Real{},Real::fromInt(1),Real{}},1},
+        {{Real::fromInt(-1),Real{},Real{}},3},
+        {{Real::fromInt(1),Real{},Real{}},5},
         {{},4}}}){
         auto next=grains;
         AIVERSE_TEST_CHECK(wp::settleWithGravity(next,1,accel));
@@ -239,14 +239,14 @@ static void checkPlanetGravity(){
         [](const World&,Entity)->std::optional<Vec3>{return {};}));
     AIVERSE_TEST_CHECK(ecs.get<granular::Field>(loose).mass==grains.mass);
     AIVERSE_TEST_CHECK(wp::advanceGranularWithGravity(ecs,2,
-        [](const World&,Entity)->std::optional<Vec3>{return Vec3{Fixed{},Fixed::fromInt(1),Fixed{}};}));
+        [](const World&,Entity)->std::optional<Vec3>{return Vec3{Real{},Real::fromInt(1),Real{}};}));
     AIVERSE_TEST_CHECK(ecs.get<granular::Field>(loose).mass[1]==10);
 }
 static void checkPlanetImprint(){
     game::Surface surface;
-    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Fixed::fromInt(64);
+    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Real::fromInt(64);
     surface.bodies.push_back(planet);
-    planet.id="moon";planet.radius=Fixed::fromInt(20);
+    planet.id="moon";planet.radius=Real::fromInt(20);
     surface.bodies.push_back(planet);surface.build();
     const int a=surface.gridCell(0,0,7,3),b=surface.neighbor(a,0);
     AIVERSE_TEST_CHECK(b>=0);
@@ -298,7 +298,7 @@ static void checkPlanetImprint(){
 }
 static void checkPlanetLiveCrowd(){
     using aiverse::studio::samplePlanetCrowd;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     const int first=surface.gridCell(0,0,7,3),seam=surface.neighbor(first,0);
     AIVERSE_TEST_CHECK(seam>=0);
@@ -376,7 +376,7 @@ static void checkPlanetCrowdSlots(){
 static void checkPlanetRootClimate(){
     using namespace evolve;
     game::Surface surface;
-    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     const int start=surface.gridCell(0,0,7,3),seam=surface.neighbor(start,0);
     AIVERSE_TEST_CHECK(seam>=0);
@@ -387,16 +387,16 @@ static void checkPlanetRootClimate(){
     World ecs;
     physis::Settings cfg;cfg.width=3;cfg.height=1;physis::initialize(ecs,cfg);
     const auto a=physis::cellAt(ecs,0,0),c=physis::cellAt(ecs,1,0),m=physis::cellAt(ecs,2,0);
-    ecs.get<physis::Surface>(a).wetness=Fixed::fromRatio(1,4);
-    ecs.get<physis::Surface>(c).wetness=Fixed::fromRatio(1,2);
-    ecs.get<physis::Surface>(m).wetness=Fixed::fromRatio(3,4);
+    ecs.get<physis::Surface>(a).wetness=Real::fromRatio(1,4);
+    ecs.get<physis::Surface>(c).wetness=Real::fromRatio(1,2);
+    ecs.get<physis::Surface>(m).wetness=Real::fromRatio(3,4);
     const auto region=ecs.create();Region r{};r.fertility=300000000;
     ecs.add<Region>(region,r);
     AIVERSE_TEST_CHECK(setSurfaceArea(ecs,surface,region,origin,Area{0,0,3000,3000,true}));
     std::vector<PlanetWeatherMapping> sources{
-        {c,"terra",origin,Fixed::fromInt(40)},
-        {a,"terra",origin,Fixed::fromInt(40)},
-        {m,"moon",lunar,Fixed::fromInt(40)}};
+        {c,"terra",origin,Real::fromInt(40)},
+        {a,"terra",origin,Real::fromInt(40)},
+        {m,"moon",lunar,Real::fromInt(40)}};
     std::vector<PlanetRootClimateSite> sites{
         {"terra",point,{900,0,800,700},true,true},
         {"moon",lunar,{900,0,800,700},true,true}};
@@ -420,13 +420,13 @@ static void checkPlanetRootClimate(){
     AIVERSE_TEST_CHECK(uncovered&&!uncovered->sites[1].weather&&uncovered->sites[1].climate.waterPermille==800);
     const auto orphan=ecs.create();ecs.add<physis::Cell>(orphan,physis::Cell{});
     ecs.add<physis::Atmosphere>(orphan,physis::Atmosphere{});ecs.add<physis::Surface>(orphan,physis::Surface{});
-    sources.push_back({orphan,"terra",origin,Fixed::fromInt(40)});
+    sources.push_back({orphan,"terra",origin,Real::fromInt(40)});
     AIVERSE_TEST_CHECK(!samplePlanetRootClimate(ecs,surface,sources,sites,0));
 }
 static void checkPlanetEcologySampling(){
     using namespace evolve;
     game::Surface surface;
-    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     const int start=surface.gridCell(0,0,7,3),seam=surface.neighbor(start,0);
     AIVERSE_TEST_CHECK(seam>=0);
@@ -440,12 +440,12 @@ static void checkPlanetEcologySampling(){
     ecs.add<Region>(region,r);
     AIVERSE_TEST_CHECK(setSurfaceArea(ecs,surface,region,origin,Area{0,0,3000,3000,true}));
     const auto weather=ecs.create();
-    physis::Atmosphere air{};air.temperature=Fixed::fromInt(12);
-    air.rain=Fixed::fromRatio(1,2);ecs.add<physis::Atmosphere>(weather,air);
-    physis::Surface soil{};soil.wetness=Fixed::fromRatio(1,4);
+    physis::Atmosphere air{};air.temperature=Real::fromInt(12);
+    air.rain=Real::fromRatio(1,2);ecs.add<physis::Atmosphere>(weather,air);
+    physis::Surface soil{};soil.wetness=Real::fromRatio(1,4);
     ecs.add<physis::Surface>(weather,soil);
     PlanetEcologyRequest first{"terra",point,{900,0,800,700},
-        PlanetWeatherSource{weather,origin,Fixed::fromInt(40),true}};
+        PlanetWeatherSource{weather,origin,Real::fromInt(40),true}};
     PlanetEcologyRequest second{"moon",lunar,{900,0,800,700},{}};
     std::array<PlanetEcologyRequest,2> requests{first,second};
     const auto result=samplePlanetEcology(ecs,surface,requests);
@@ -455,7 +455,7 @@ static void checkPlanetEcologySampling(){
     AIVERSE_TEST_CHECK((*result)[0].climate.nutrientsPermille==300);
     AIVERSE_TEST_CHECK((*result)[0].climate.sunPermille==800);
     AIVERSE_TEST_CHECK((*result)[0].climate.waterPermille==250);
-    AIVERSE_TEST_CHECK((*result)[0].weather&&(*result)[0].weather->temperature==Fixed::fromInt(12));
+    AIVERSE_TEST_CHECK((*result)[0].weather&&(*result)[0].weather->temperature==Real::fromInt(12));
     AIVERSE_TEST_CHECK((*result)[1].body==1&&(*result)[1].contributingRegions==0);
     AIVERSE_TEST_CHECK((*result)[1].climate.nutrientsPermille==700&&(*result)[1].climate.waterPermille==800);
     ecs.enableCowSnapshots();const World saved=ecs;
@@ -468,7 +468,7 @@ static void checkPlanetEcologySampling(){
     requests[0].weather->capWaterBySurfaceWetness=false;
     changed=samplePlanetEcology(ecs,surface,requests);
     AIVERSE_TEST_CHECK(changed&&(*changed)[0].climate.waterPermille==800);
-    requests[0].weather->maxGroundDistance=Fixed{};
+    requests[0].weather->maxGroundDistance=Real{};
     AIVERSE_TEST_CHECK(!samplePlanetEcology(ecs,surface,requests));
     requests[0]=first;requests[1].weather=first.weather;
     AIVERSE_TEST_CHECK(!samplePlanetEcology(ecs,surface,requests)); // wrong body
@@ -476,14 +476,14 @@ static void checkPlanetEcologySampling(){
     AIVERSE_TEST_CHECK(!samplePlanetEcology(ecs,surface,requests));
     requests[1]=second;requests[1].baseline.sunPermille=1001;
     AIVERSE_TEST_CHECK(!samplePlanetEcology(ecs,surface,requests));
-    requests[1]=second;requests[0].ground=point+surface.up(point)*Fixed::fromInt(2);
+    requests[1]=second;requests[0].ground=point+surface.up(point)*Real::fromInt(2);
     AIVERSE_TEST_CHECK(!samplePlanetEcology(ecs,surface,requests));
     requests[0]=first;ecs.destroy(weather);
     AIVERSE_TEST_CHECK(!samplePlanetEcology(ecs,surface,requests));
 }
 static void checkPlanetEvolveRegions(){
     game::Surface surface;
-    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Fixed::fromInt(64);
+    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Real::fromInt(64);
     surface.bodies.push_back(planet);planet.id="moon";surface.bodies.push_back(planet);
     surface.build();
     const int start=surface.gridCell(0,0,7,3),seam=surface.neighbor(start,0);
@@ -528,7 +528,7 @@ static void checkPlanetEvolveRegions(){
     AIVERSE_TEST_CHECK(evolve::sampleSurfaceEcology(ecs,surface,index,neighbor,baseline).nutrientsPermille==300);
     auto f=wp::surfaceFrame(&surface,origin);AIVERSE_TEST_CHECK(f);
     const auto zero=evolve::surfaceRegionOffset(surface,*f,*f);
-    AIVERSE_TEST_CHECK(zero&&zero->x.raw==0&&zero->y.raw==0);
+    AIVERSE_TEST_CHECK(zero&&zero->x == Real{}&&zero->y == Real{});
 }
 // Exercise actual native hydration on a planet map, not only the standalone
 // Surface index. Reuse known unit types from the existing host fixture.
@@ -580,7 +580,7 @@ struct PlanetSoilFixture {
 };
 static void checkPlanetTerrainFootprint(){
     game::Surface surface;game::BodyDef body;
-    body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     using lib::worldprocess::planetTerrainFootprint;
     const auto interior=planetTerrainFootprint(surface,0,surface.gridCell(0,0,3,3));
@@ -609,7 +609,7 @@ static void checkPlanetTerrainFootprint(){
 static void checkPlanetSoilGeometry(){
     using namespace granular;
     game::Surface surface;
-    game::BodyDef def;def.id="terra";def.radius=Fixed::fromInt(64);def.faceSize=8;
+    game::BodyDef def;def.id="terra";def.radius=Real::fromInt(64);def.faceSize=8;
     surface.bodies.push_back(def);def.id="moon";surface.bodies.push_back(def);surface.build();
     const auto original=surface.corners;
     for(const auto xy:std::array<std::array<int,2>,3>{{{3,3},{7,3},{7,7}}}){
@@ -641,7 +641,7 @@ static void checkPlanetSoilGeometry(){
 static void checkPlanetSoilTransfer(){
     using namespace granular;
     game::Surface surface;
-    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     ecs.setResource<PlanetSoilFixture>(PlanetSoilFixture{});
@@ -691,7 +691,7 @@ static void checkPlanetSoilTransfer(){
     AIVERSE_TEST_CHECK(ecs.resourceConst<PlanetSoilFixture>()->terra==1000);
     AIVERSE_TEST_CHECK(!planPlanetSoilTransfer(ecs,surface,req,8));
     req.row=1;AIVERSE_TEST_CHECK(!planPlanetSoilTransfer(ecs,surface,req,7));req.row=2;
-    ecs.get<Transform>(field).pos=tr.pos+surface.up(tr.pos)*Fixed::fromInt(2);
+    ecs.get<Transform>(field).pos=tr.pos+surface.up(tr.pos)*Real::fromInt(2);
     AIVERSE_TEST_CHECK(!planPlanetSoilTransfer(ecs,surface,req,7));
     ecs.get<Transform>(field).pos=surface.cellCenter(surface.gridCell(1,0,7,3));
     AIVERSE_TEST_CHECK(!planPlanetSoilTransfer(ecs,surface,req,7)); // stale body
@@ -705,7 +705,7 @@ static void checkPlanetSoilTransfer(){
 }
 static void checkPlanetLiveFracture(){
     using aiverse::studio::samplePlanetFracture;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     const auto root=ecs.create(),child=ecs.create(),moon=ecs.create(),bond=ecs.create(),cross=ecs.create();
@@ -726,7 +726,7 @@ static void checkPlanetLiveFracture(){
     ecs.get<fracture::Bond>(bond).damage=100;
     AIVERSE_TEST_CHECK(fracture::advance(ecs,8));
     physis::NatureStressOutputComponent stress;stress.valid=true;stress.sampledClimateTick=123;
-    stress.normalizedLoad=Fixed::fromInt(2);stress.accumulatedDamage=Fixed::fromRatio(1,2);
+    stress.normalizedLoad=Real::fromInt(2);stress.accumulatedDamage=Real::fromRatio(1,2);
     ecs.add<physis::NatureStressOutputComponent>(child,stress);
     const auto after=samplePlanetFracture(ecs,surface,8);
     AIVERSE_TEST_CHECK(after.getInt("detached")==1&&after.getInt("pending")==1);
@@ -745,11 +745,11 @@ static void checkPlanetLiveFracture(){
 }
 static void checkPlanetSeaVolume(){
     namespace nw=aiverse::lib::nereid;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;const auto sea=ecs.create(),moon=ecs.create();
     nw::WaterSphereComponent ocean;ocean.center=game::Surface::anchor(0);
-    ocean.surfaceRadius=Fixed::fromInt(70);ocean.floorRadius=Fixed::fromInt(50);
+    ocean.surfaceRadius=Real::fromInt(70);ocean.floorRadius=Real::fromInt(50);
     ecs.add<nw::WaterSphereComponent>(sea,ocean);
     ocean.center=game::Surface::anchor(1);ecs.add<nw::WaterSphereComponent>(moon,ocean);
     AIVERSE_TEST_CHECK(g::initializePlanetSeaVolume(ecs,surface,sea));
@@ -759,9 +759,9 @@ static void checkPlanetSeaVolume(){
     const int wetCell=surface.gridCell(0,0,3,3),blockedCell=surface.gridCell(0,0,3,4);
     grid.flags[size_t(blockedCell)]=0;
     AIVERSE_TEST_CHECK(g::refreshPlanetSeaGrid(ecs,surface,grid));
-    AIVERSE_TEST_CHECK(grid.liveSeaRadius(0)==Fixed::fromInt(70)&&grid.flags[size_t(wetCell)]==g::kCellWater&&grid.flags[size_t(blockedCell)]==0);
+    AIVERSE_TEST_CHECK(grid.liveSeaRadius(0)==Real::fromInt(70)&&grid.flags[size_t(wetCell)]==g::kCellWater&&grid.flags[size_t(blockedCell)]==0);
     const auto boat=g::placePlanetNaval(surface,grid,surface.cellCenter(wetCell));
-    AIVERSE_TEST_CHECK(surface.altitude(boat)>Fixed::fromInt(5));
+    AIVERSE_TEST_CHECK(surface.altitude(boat)>Real::fromInt(5));
     const auto target=ecs.get<g::PlanetSeaVolumeComponent>(sea).targetCm3;
     AIVERSE_TEST_CHECK(target>0);
     ecs.enableCowSnapshots();const World before=ecs;
@@ -770,22 +770,22 @@ static void checkPlanetSeaVolume(){
     AIVERSE_TEST_CHECK(g::reconcilePlanetSeaVolumes(ecs,surface,raised));
     const auto level=ecs.get<nw::WaterSphereComponent>(sea).surfaceRadius;
     AIVERSE_TEST_CHECK(g::refreshPlanetSeaGrid(ecs,raised,grid)&&grid.liveSeaRadius(0)==level);
-    AIVERSE_TEST_CHECK(level>Fixed::fromInt(70)&&ecs.get<nw::WaterSphereComponent>(moon).surfaceRadius==Fixed::fromInt(70));
-    const auto solution=g::solvePlanetSeaVolume(raised,0,Fixed::fromInt(50),target);
+    AIVERSE_TEST_CHECK(level>Real::fromInt(70)&&ecs.get<nw::WaterSphereComponent>(moon).surfaceRadius==Real::fromInt(70));
+    const auto solution=g::solvePlanetSeaVolume(raised,0,Real::fromInt(50),target);
     AIVERSE_TEST_CHECK(solution&&solution->radius==level&&solution->representedCm3+
         ecs.get<g::PlanetSeaVolumeComponent>(sea).unresolvedCm3==target);
     AIVERSE_TEST_CHECK(g::reconcilePlanetSeaVolumes(ecs,raised,surface));
-    AIVERSE_TEST_CHECK(ecs.get<nw::WaterSphereComponent>(sea).surfaceRadius==Fixed::fromInt(70));
+    AIVERSE_TEST_CHECK(ecs.get<nw::WaterSphereComponent>(sea).surfaceRadius==Real::fromInt(70));
     AIVERSE_TEST_CHECK(ecs.get<g::PlanetSeaVolumeComponent>(sea).unresolvedCm3==0);
-    ecs=before;AIVERSE_TEST_CHECK(ecs.get<nw::WaterSphereComponent>(sea).surfaceRadius==Fixed::fromInt(70));
+    ecs=before;AIVERSE_TEST_CHECK(ecs.get<nw::WaterSphereComponent>(sea).surfaceRadius==Real::fromInt(70));
     auto lowered=surface;
     std::fill(lowered.corners.begin(),lowered.corners.begin()+ptrdiff_t(surface.bodies[1].cornerBase),int16_t(-32));
     AIVERSE_TEST_CHECK(g::reconcilePlanetSeaVolumes(ecs,surface,lowered));
-    AIVERSE_TEST_CHECK(ecs.get<nw::WaterSphereComponent>(sea).surfaceRadius<Fixed::fromInt(70));
+    AIVERSE_TEST_CHECK(ecs.get<nw::WaterSphereComponent>(sea).surfaceRadius<Real::fromInt(70));
 }
 static void checkPlanetSedimentTransport(){
     namespace nw=aiverse::lib::nereid;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;const auto sea=ecs.create();
     const int cell=surface.gridCell(0,0,7,3),target=surface.neighbor(cell,0);
@@ -794,8 +794,8 @@ static void checkPlanetSedimentTransport(){
     const auto up=surface.cellDir(cell),next=surface.cellDir(target);
     const auto tangent=fxNormalize(next-up*next.dot(up));
     nw::WaterSphereComponent ocean;ocean.center=game::Surface::anchor(0);
-    ocean.surfaceRadius=Fixed::fromInt(70);ocean.floorRadius=Fixed::fromInt(50);
-    ocean.axis=fxCross(up,tangent);ocean.currentSpeed=Fixed::fromInt(10);
+    ocean.surfaceRadius=Real::fromInt(70);ocean.floorRadius=Real::fromInt(50);
+    ocean.axis=fxCross(up,tangent);ocean.currentSpeed=Real::fromInt(10);
     ecs.add<nw::WaterSphereComponent>(sea,ocean);
     const auto source=ecs.create(),dest=ecs.create();
     nw::PlanetBankSoilComponent bank;bank.bodyId="terra";bank.waterBody=sea;
@@ -806,71 +806,71 @@ static void checkPlanetSedimentTransport(){
     ecs.add<nw::PlanetBankSoilComponent>(dest,bank);
     ecs.add<nw::PlanetBankSedimentTransportComponent>(dest);
     ecs.enableCowSnapshots();const World before=ecs;
-    const auto result=nw::transportPlanetSediment(ecs,surface,7,100,Fixed{});
+    const auto result=nw::transportPlanetSediment(ecs,surface,7,100,Real{});
     AIVERSE_TEST_CHECK(result&&result->transfers.size()==1&&result->transfers[0].target==dest);
     AIVERSE_TEST_CHECK(result->movedCm3>0&&result->beforeCm3==result->afterCm3);
     AIVERSE_TEST_CHECK(ecs.get<nw::PlanetBankSoilComponent>(dest).suspendedCm3==result->movedCm3);
-    AIVERSE_TEST_CHECK(!nw::transportPlanetSediment(ecs,surface,7,100,Fixed{}));
+    AIVERSE_TEST_CHECK(!nw::transportPlanetSediment(ecs,surface,7,100,Real{}));
     ecs=before;
     ecs.get<nw::PlanetBankSoilComponent>(dest).suspendedCm3=nw::kPlanetSedimentCapacityCm3;
-    const auto full=nw::transportPlanetSediment(ecs,surface,7,100,Fixed{});
+    const auto full=nw::transportPlanetSediment(ecs,surface,7,100,Real{});
     AIVERSE_TEST_CHECK(full&&full->movedCm3==0&&full->beforeCm3==full->afterCm3);
     ecs=before;
     ecs.get<nw::PlanetBankSoilComponent>(dest).surfaceCell=cell;
-    AIVERSE_TEST_CHECK(!nw::transportPlanetSediment(ecs,surface,7,100,Fixed{}));
+    AIVERSE_TEST_CHECK(!nw::transportPlanetSediment(ecs,surface,7,100,Real{}));
     AIVERSE_TEST_CHECK(ecs.get<nw::PlanetBankSoilComponent>(source).suspendedCm3==1000000000000ull);
 }
 static void checkPlanetBankErosion(){
     namespace nw=aiverse::lib::nereid;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);surface.build();
     World ecs;const auto sea=ecs.create();
     nw::WaterSphereComponent ocean;ocean.center=game::Surface::anchor(0);
-    ocean.surfaceRadius=Fixed::fromInt(70);ocean.floorRadius=Fixed::fromInt(50);ocean.currentSpeed=Fixed::fromInt(20);
+    ocean.surfaceRadius=Real::fromInt(70);ocean.floorRadius=Real::fromInt(50);ocean.currentSpeed=Real::fromInt(20);
     ecs.add<nw::WaterSphereComponent>(sea,ocean);
     nw::PlanetBankSoilComponent bank;bank.bodyId="terra";bank.surfaceCell=surface.gridCell(0,0,7,7);
     bank.waterBody=sea;bank.soil=nw::ShoreSoil::Sand;bank.demand100=-100;
-    const auto cut=nw::planPlanetBankErosion(ecs,surface,bank,0,7,16,Fixed{});
+    const auto cut=nw::planPlanetBankErosion(ecs,surface,bank,0,7,16,Real{});
     AIVERSE_TEST_CHECK(cut&&cut->geometry&&cut->geometry->heightDelta16<0);
     AIVERSE_TEST_CHECK(cut->bank.suspendedCm3==cut->geometry->movedVolumeCm3);
-    AIVERSE_TEST_CHECK(!nw::planPlanetBankErosion(ecs,*cut->geometry->surface,cut->bank,1,7,16,Fixed{}));
+    AIVERSE_TEST_CHECK(!nw::planPlanetBankErosion(ecs,*cut->geometry->surface,cut->bank,1,7,16,Real{}));
     auto deposition=cut->bank;deposition.demand100=-cut->geometry->heightDelta16*100;
     deposition.erosionCarryMilliCm=deposition.depositionCarryMilliCm=0;
     ecs.get<nw::WaterSphereComponent>(sea).currentSpeed={};
-    const auto fill=nw::planPlanetBankErosion(ecs,*cut->geometry->surface,deposition,1,8,16,Fixed{});
+    const auto fill=nw::planPlanetBankErosion(ecs,*cut->geometry->surface,deposition,1,8,16,Real{});
     AIVERSE_TEST_CHECK(fill&&fill->geometry&&fill->geometry->surface->corners==surface.corners);
     AIVERSE_TEST_CHECK(fill->bank.suspendedCm3==0&&fill->geometry->movedVolumeCm3==cut->geometry->movedVolumeCm3);
     deposition.suspendedCm3=1;
-    const auto limited=nw::planPlanetBankErosion(ecs,*cut->geometry->surface,deposition,1,8,16,Fixed{});
+    const auto limited=nw::planPlanetBankErosion(ecs,*cut->geometry->surface,deposition,1,8,16,Real{});
     AIVERSE_TEST_CHECK(limited&&!limited->geometry&&limited->bank.suspendedCm3==1);
 }
 static void checkPlanetTerrainWater(){
     namespace nw=aiverse::lib::nereid;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     const auto sea=ecs.create(),other=ecs.create();
     nw::WaterSphereComponent ocean;ocean.center=game::Surface::anchor(0);
-    ocean.surfaceRadius=Fixed::fromInt(65);ocean.floorRadius=Fixed::fromInt(50);
-    ocean.currentSpeed=Fixed::fromInt(2);
+    ocean.surfaceRadius=Real::fromInt(65);ocean.floorRadius=Real::fromInt(50);
+    ocean.currentSpeed=Real::fromInt(2);
     ecs.add<nw::WaterSphereComponent>(sea,ocean);
     ocean.center=game::Surface::anchor(1);ocean.priority=100;
     ecs.add<nw::WaterSphereComponent>(other,ocean);
     const auto dir=surface.cellDir(surface.gridCell(0,0,7,7));
-    const auto pos=game::Surface::anchor(0)+dir*Fixed::fromRatio(129,2);
+    const auto pos=game::Surface::anchor(0)+dir*Real::fromRatio(129,2);
     const auto water=g::samplePlanetTerrainWater(ecs,surface,pos);
-    AIVERSE_TEST_CHECK(water.found&&water.body==sea&&water.submerged&&water.floorRadius==Fixed::fromInt(64));
+    AIVERSE_TEST_CHECK(water.found&&water.body==sea&&water.submerged&&water.floorRadius==Real::fromInt(64));
     auto raised=surface;
     std::fill(raised.corners.begin(),raised.corners.begin()+ptrdiff_t(surface.bodies[1].cornerBase),int16_t(32));
     AIVERSE_TEST_CHECK(!g::samplePlanetTerrainWater(ecs,raised,pos).found);
-    const auto moonPos=game::Surface::anchor(1)+dir*Fixed::fromRatio(129,2);
+    const auto moonPos=game::Surface::anchor(1)+dir*Real::fromRatio(129,2);
     AIVERSE_TEST_CHECK(g::samplePlanetTerrainWater(ecs,raised,moonPos).body==other);
     auto lower=surface;
     std::fill(lower.corners.begin(),lower.corners.begin()+ptrdiff_t(surface.bodies[1].cornerBase),int16_t(-16));
-    const auto shore=g::samplePlanetShore(ecs,lower,pos,Fixed{},500,200,100);
+    const auto shore=g::samplePlanetShore(ecs,lower,pos,Real{},500,200,100);
     AIVERSE_TEST_CHECK(shore&&shore->water.body==sea&&shore->forcing.wetContactPermille==1000);
-    AIVERSE_TEST_CHECK(shore->forcing.flow.y==Fixed{}&&nw::shoreFlowSpeedCmPerSec(shore->forcing.flow)>0);
-    const auto dry=g::samplePlanetShore(ecs,raised,pos,Fixed{});
+    AIVERSE_TEST_CHECK(shore->forcing.flow.y==Real{}&&nw::shoreFlowSpeedCmPerSec(shore->forcing.flow)>0);
+    const auto dry=g::samplePlanetShore(ecs,raised,pos,Real{});
     AIVERSE_TEST_CHECK(dry&&dry->forcing.wetContactPermille==0);
     AIVERSE_TEST_CHECK(g::samplePlanetTerrainWater(ecs,surface,pos).submerged); // restored geometry
 }
@@ -1054,9 +1054,9 @@ static void checkPlanetArborCollision(){
     plant.environment.matureTicks=100;plant.environment.ageTicks=100;
     plant.environment.lightPermille=plant.environment.waterPermille=plant.environment.nutrientsPermille=1000;
     const auto full=wp::derivePlanetArborCapsule(trunk,plant,1_fx,1_fx);
-    const auto decay=wp::derivePlanetArborCapsule(trunk,plant,1_fx,Fixed::fromRatio(1,4));
-    AIVERSE_TEST_CHECK(full&&decay&&full->radius==Fixed::fromRatio(1,2));
-    AIVERSE_TEST_CHECK(decay->radius==Fixed::fromRatio(1,4)&&decay->radius+decay->halfHeight==5_fx);
+    const auto decay=wp::derivePlanetArborCapsule(trunk,plant,1_fx,Real::fromRatio(1,4));
+    AIVERSE_TEST_CHECK(full&&decay&&full->radius==Real::fromRatio(1,2));
+    AIVERSE_TEST_CHECK(decay->radius==Real::fromRatio(1,4)&&decay->radius+decay->halfHeight==5_fx);
     plant.environment.ageTicks=0;
     const auto young=wp::derivePlanetArborCapsule(trunk,plant,1_fx,1_fx);
     AIVERSE_TEST_CHECK(young&&young->radius<full->radius&&young->halfHeight<full->halfHeight);
@@ -1095,7 +1095,7 @@ static void checkPlanetNaturalFalls(){
     AIVERSE_TEST_CHECK(ecs.resourceConst<TerraWeaveAuthorityResource>()->rooted[0].fallen);
     AIVERSE_TEST_CHECK(!before.resourceConst<TerraWeaveAuthorityResource>()->rooted[0].fallen);
     AIVERSE_TEST_CHECK(evolve::reconcilePlanetNaturalFalls(ecs,surface,4,500)->falls.empty());
-    wp::PlanetForestCapsuleRecipe invalid;invalid.radius=Fixed{};
+    wp::PlanetForestCapsuleRecipe invalid;invalid.radius=Real{};
     AIVERSE_TEST_CHECK(!wp::deliverPlanetForestCapsule(ecs,surface,result->falls[0],4,invalid));
     AIVERSE_TEST_CHECK(evolve::pendingPlanetPlantFalls(ecs).size()==1);
     AIVERSE_TEST_CHECK(wp::deliverPlanetForestCapsule(ecs,surface,result->falls[0],4,{}));
@@ -1132,7 +1132,7 @@ static void checkPlanetNaturalFalls(){
 }
 static void checkPlanetRootSupport(){
     using namespace terraweave;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     auto lowered=surface;
     std::fill(lowered.corners.begin(),lowered.corners.begin()+ptrdiff_t(surface.bodies[1].cornerBase),int16_t(-32));
@@ -1176,7 +1176,7 @@ static void checkPlanetRootSupport(){
 }
 static void checkPlanetFoundationLoss(){
     using namespace fracture;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     const int cell=surface.gridCell(0,0,7,7);
     const auto footprint=wp::planetTerrainFootprint(surface,0,cell);
@@ -1195,9 +1195,9 @@ static void checkPlanetFoundationLoss(){
         ecs.add<Collapse>(item.first,Collapse{});
     }
     ecs.add<Bond>(bond,Bond{root,child,100,0,true});
-    std::vector<PlanetFoundation> supports{{root,"terra",{pos},1,Fixed::fromRatio(1,8)},
-        {other,"terra",{safe},1,Fixed::fromRatio(1,8)},
-        {moon,"moon",{lunar},1,Fixed::fromRatio(1,8)}};
+    std::vector<PlanetFoundation> supports{{root,"terra",{pos},1,Real::fromRatio(1,8)},
+        {other,"terra",{safe},1,Real::fromRatio(1,8)},
+        {moon,"moon",{lunar},1,Real::fromRatio(1,8)}};
     ecs.enableCowSnapshots();const World before=ecs;
     auto malformed=supports;malformed.push_back(supports.front());
     AIVERSE_TEST_CHECK(!reconcilePlanetFoundations(ecs,surface,lowered,malformed,7));
@@ -1221,7 +1221,7 @@ static void checkPlanetFoundationLoss(){
 }
 static void checkPlanetCollapseDelivery(){
     game::Surface surface;game::BodyDef body;
-    body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;const auto member=ecs.create();
     Transform tr{};tr.pos=surface.cellCenter(surface.gridCell(1,4,3,3));
@@ -1260,7 +1260,7 @@ static void checkPlanetCollapseDelivery(){
     ecs=before;AIVERSE_TEST_CHECK(fracture::projectPlanetCollapse(ecs,surface,event));
 }
 static void checkPlanetMorphModelFrame(){
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;const auto owner=ecs.create(),node=ecs.create(),other=ecs.create();
     WorldTransform wt;wt.position=surface.cellCenter(surface.gridCell(1,0,3,3));
@@ -1279,15 +1279,15 @@ static void checkPlanetMorphModelFrame(){
     ecs.get<morph::GravityBinding>(node).unitsPerMetre=1000;
     ecs.get<morph::GravityBinding>(node).frameOwner=other;
     AIVERSE_TEST_CHECK(!morph::planetModelNodeCurrent(ecs,*frame,node,7));
-    ecs.get<WorldTransform>(owner).affine.m[1]=Fixed::fromRatio(1,2);
+    ecs.get<WorldTransform>(owner).affine.m[1]=Real::fromRatio(1,2);
     AIVERSE_TEST_CHECK(!morph::resolvePlanetModelFrame(ecs,surface,owner,"moon",1000));
     ecs.get<WorldTransform>(owner)=wt;
-    ecs.get<WorldTransform>(owner).scale.x=Fixed::fromInt(2);
+    ecs.get<WorldTransform>(owner).scale.x=Real::fromInt(2);
     AIVERSE_TEST_CHECK(!morph::resolvePlanetModelFrame(ecs,surface,owner,"moon",1000));
 }
 static void checkPlanetMorphContactFrame(){
     game::Surface surface;game::BodyDef body;
-    body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);surface.build();
     World ecs;const auto owner=ecs.create();
     Transform t{};ecs.add<Transform>(owner,t);
@@ -1296,18 +1296,18 @@ static void checkPlanetMorphContactFrame(){
         ecs.get<Transform>(owner).pos=pos;
         const auto up=surface.up(pos);
         const auto local=morph::projectMorphContactDirection(ecs,&surface,owner,up);
-        AIVERSE_TEST_CHECK(local&&local->y>Fixed::fromRatio(99,100));
-        AIVERSE_TEST_CHECK(fxAbs(local->x)<Fixed::fromRatio(1,100));
-        AIVERSE_TEST_CHECK(fxAbs(local->z)<Fixed::fromRatio(1,100));
+        AIVERSE_TEST_CHECK(local&&local->y>Real::fromRatio(99,100));
+        AIVERSE_TEST_CHECK(fxAbs(local->x)<Real::fromRatio(1,100));
+        AIVERSE_TEST_CHECK(fxAbs(local->z)<Real::fromRatio(1,100));
     }
     AIVERSE_TEST_CHECK(!morph::projectMorphContactDirection(ecs,&surface,owner,{}));
     ecs.destroy(owner);
     AIVERSE_TEST_CHECK(!morph::projectMorphContactDirection(ecs,&surface,owner,
-        {Fixed{},Fixed::fromInt(1),Fixed{}}));
+        {Real{},Real::fromInt(1),Real{}}));
 }
 static void checkPlanetProcessGeometry(){
     game::Surface surface;
-    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    game::BodyDef body;body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;const auto field=ecs.create(),trace=ecs.create();
     Transform t{};t.pos=surface.cellCenter(surface.gridCell(0,0,7,3));
@@ -1328,7 +1328,7 @@ static void checkPlanetProcessGeometry(){
     AIVERSE_TEST_CHECK(!wp::resolvePlanetGranularPhysicalFrame(ecs,surface,field,"terra",scale,7,"moon"));
     AIVERSE_TEST_CHECK(!wp::resolvePlanetGranularPhysicalFrame(ecs,surface,field,"terra",{0,200,0},7));
     AIVERSE_TEST_CHECK(!wp::resolvePlanetGranularPhysicalFrame(ecs,surface,field,"terra",scale,8));
-    ecs.get<Transform>(field).pos=t.pos+surface.up(t.pos)*Fixed::fromInt(2);
+    ecs.get<Transform>(field).pos=t.pos+surface.up(t.pos)*Real::fromInt(2);
     AIVERSE_TEST_CHECK(!wp::resolvePlanetGranularPhysicalFrame(ecs,surface,field,"terra",scale,7));
     ecs.get<Transform>(field)=t;
     int b=0,face=0,x=0,y=0;
@@ -1336,7 +1336,7 @@ static void checkPlanetProcessGeometry(){
     for(const auto& q:*tops){
         AIVERSE_TEST_CHECK(q.body==0&&q.row==1);
         for(const auto& p:q.vertices)AIVERSE_TEST_CHECK(surface.bodyAt(p)==0);
-        AIVERSE_TEST_CHECK(q.normal.dot(surface.up(q.vertices[0])).raw>0);
+        AIVERSE_TEST_CHECK(q.normal.dot(surface.up(q.vertices[0])) > Real{});
     }
     size_t shared=0;
     for(auto a:(*tops)[0].vertices)for(auto b:(*tops)[1].vertices)if(a==b)++shared;
@@ -1381,13 +1381,13 @@ static void checkPlanetProcessGeometry(){
     AIVERSE_TEST_CHECK(evolve::setSurfaceArea(ecs,surface,region,t.pos,{100,-200,300,400,true}));
     const auto frame=wp::surfaceFrame(&surface,t.pos);AIVERSE_TEST_CHECK(frame);
     const auto dir=evolve::surfaceRegionDirection(frame->up,frame->east,frame->south,body.radius,
-        Fixed::fromInt(3),Fixed::fromInt(-2));
+        Real::fromInt(3),Real::fromInt(-2));
     AIVERSE_TEST_CHECK(dir);
     const auto target=wp::surfaceFrame(&surface,game::Surface::anchor(1)+*dir*body.radius);
     AIVERSE_TEST_CHECK(target);
     const auto offset=evolve::surfaceRegionOffset(surface,*frame,*target);
-    AIVERSE_TEST_CHECK(offset&&fxAbs(offset->x-Fixed::fromInt(3))<Fixed::fromRatio(1,10));
-    AIVERSE_TEST_CHECK(fxAbs(offset->y-Fixed::fromInt(-2))<Fixed::fromRatio(1,10));
+    AIVERSE_TEST_CHECK(offset&&fxAbs(offset->x-Real::fromInt(3))<Real::fromRatio(1,10));
+    AIVERSE_TEST_CHECK(fxAbs(offset->y-Real::fromInt(-2))<Real::fromRatio(1,10));
     const auto regions=aiverse::studio::samplePlanetEvolve(ecs,surface,7);
     AIVERSE_TEST_CHECK(regions["regions"].size()==1&&!regions.getBool("truncated"));
     const auto& eco=regions["regions"][size_t(0)];
@@ -1405,7 +1405,7 @@ static void checkPlanetProcessGeometry(){
 }
 static void checkPlanetGranular(){
     game::Surface surface;
-    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Fixed::fromInt(64);
+    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Real::fromInt(64);
     surface.bodies.push_back(planet);
     planet.id="moon";surface.bodies.push_back(planet);surface.build();
     World ecs;
@@ -1413,8 +1413,8 @@ static void checkPlanetGranular(){
     ecs.setResource<physis::GravitySettings>(settings);
     const auto gravity=ecs.create();
     physis::GravityField g;g.mode=physis::GravityMode::Attract;
-    g.center=game::Surface::anchor(0);g.radiusMeters=Fixed::fromInt(200);
-    g.radialMagnitude=Fixed::fromInt(10);g.overrideBaseline=true;
+    g.center=game::Surface::anchor(0);g.radiusMeters=Real::fromInt(200);
+    g.radialMagnitude=Real::fromInt(10);g.overrideBaseline=true;
     ecs.add<physis::GravityField>(gravity,g);
     const auto field=ecs.create();
     Transform tr{};tr.pos=surface.cellCenter(surface.gridCell(0,0,7,3));
@@ -1450,7 +1450,7 @@ static void checkPlanetGranular(){
 }
 static void checkPlanetLiveEcho(){
     using aiverse::studio::samplePlanetEcho;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     const auto a=ecs.create(),b=ecs.create(),moon=ecs.create(),portal=ecs.create(),cross=ecs.create();
@@ -1491,7 +1491,7 @@ static void checkPlanetLiveEcho(){
 }
 static void checkPlanetLiveMorph(){
     using aiverse::studio::samplePlanetMorph;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     const auto owner=ecs.create(),moonOwner=ecs.create();
@@ -1510,14 +1510,14 @@ static void checkPlanetLiveMorph(){
     ecs.add<morph::Spring>(unknown,morph::Spring{a,unbound,100,0,0,400,true});
     ecs.add<morph::Force>(force,morph::Force{b,5,0,-2,true});
     AIVERSE_TEST_CHECK(morph::enqueueImpact(ecs,b,8,10,20,30));
-    physis::GravitySettings settings;settings.baseline={Fixed{},Fixed::fromInt(-10),Fixed{}};
+    physis::GravitySettings settings;settings.baseline={Real{},Real::fromInt(-10),Real{}};
     ecs.setResource<physis::GravitySettings>(settings);
     const auto snapshot=samplePlanetMorph(ecs,surface,7,true);
     AIVERSE_TEST_CHECK(snapshot.getBool("available")&&snapshot["nodes"].size()==4);
     AIVERSE_TEST_CHECK(snapshot.getInt("unprojected")==1&&snapshot.getInt("crossBody")==1&&snapshot.getInt("frameMismatch")==1);
     const auto frame=morph::gravity_detail::ownerFrame(ecs,&surface,owner);
     AIVERSE_TEST_CHECK(frame);
-    const auto expected=frame->origin+frame->simulationVector({Fixed::fromRatio(3,2),{},{} })-game::Surface::anchor(0);
+    const auto expected=frame->origin+frame->simulationVector({Real::fromRatio(3,2),{},{} })-game::Surface::anchor(0);
     bool found=false;
     for(const auto& row:snapshot["nodes"].items())if(row.getStr("id")==std::to_string(b.packed())){
         found=true;AIVERSE_TEST_CHECK(row.getBool("projected")&&row.getStr("body")=="terra");
@@ -1541,7 +1541,7 @@ static void checkMorphGravity(){
     const auto owner=ecs.create(),node=ecs.create();
     Transform tr{};ecs.add<Transform>(owner,tr);
     morph::Node n{};n.drag=0;ecs.add<morph::Node>(node,n);
-    physis::GravitySettings settings;settings.baseline={Fixed{},Fixed::fromInt(-10),Fixed{}};
+    physis::GravitySettings settings;settings.baseline={Real{},Real::fromInt(-10),Real{}};
     ecs.setResource<physis::GravitySettings>(settings);
     AIVERSE_TEST_CHECK(morph::bindGravity(ecs,node,{owner,100,1000,false,true}));
     const auto absolute=morph::physisNodeLoad(ecs,nullptr,node,n);
@@ -1551,7 +1551,7 @@ static void checkMorphGravity(){
     AIVERSE_TEST_CHECK(relative&&(*relative==std::array<morph::I,3>{}));
     ecs.get<morph::GravityBinding>(node).relative=false;
     WorldTransform wt{};
-    const auto rotation=fxQuaternionAxisAngle({Fixed{},Fixed{},Fixed::fromInt(1)},Fixed::fromRatio(1,4));
+    const auto rotation=fxQuaternionAxisAngle({Real{},Real{},Real::fromInt(1)},Real::fromRatio(1,4));
     AIVERSE_TEST_CHECK(rotation);
     wt.rotation={rotation->x,rotation->y,rotation->z,rotation->w};
     ecs.add<WorldTransform>(owner,wt);
@@ -1560,13 +1560,13 @@ static void checkMorphGravity(){
     ecs.remove<WorldTransform>(owner);
 
     game::Surface surface;
-    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Fixed::fromInt(64);
+    game::BodyDef planet;planet.id="terra";planet.faceSize=8;planet.radius=Real::fromInt(64);
     surface.bodies.push_back(planet);surface.build();
     ecs.resource<physis::GravitySettings>()->baseline={};
     const auto field=ecs.create();
     physis::GravityField g;g.mode=physis::GravityMode::Attract;
-    g.center=game::Surface::anchor(0);g.radiusMeters=Fixed::fromInt(200);
-    g.radialMagnitude=Fixed::fromInt(10);g.overrideBaseline=true;
+    g.center=game::Surface::anchor(0);g.radiusMeters=Real::fromInt(200);
+    g.radialMagnitude=Real::fromInt(10);g.overrideBaseline=true;
     ecs.add<physis::GravityField>(field,g);
     for(int face=0;face<6;++face){
         ecs.get<Transform>(owner).pos=surface.cellCenter(surface.gridCell(0,face,3,3));
@@ -1604,17 +1604,17 @@ static void checkPlanetLiveAether(){
     using aiverse::studio::AetherDiagnosticPolicy;
     using aiverse::studio::samplePlanetAether;
     game::Surface surface;
-    game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     const auto low=ecs.create(),high=ecs.create(),moon=ecs.create(),duct=ecs.create(),cross=ecs.create(),source=ecs.create();
-    Transform tr{};tr.pos=game::Surface::anchor(0)+surface.facePoint(0,0,Fixed::fromInt(4),Fixed::fromInt(4));
+    Transform tr{};tr.pos=game::Surface::anchor(0)+surface.facePoint(0,0,Real::fromInt(4),Real::fromInt(4));
     const auto frame=wp::surfaceFrame(&surface,tr.pos);AIVERSE_TEST_CHECK(frame);
-    physis::GravitySettings gravity;gravity.baseline=frame->up*Fixed::fromInt(-10);
+    physis::GravitySettings gravity;gravity.baseline=frame->up*Real::fromInt(-10);
     ecs.setResource<physis::GravitySettings>(gravity);
     ecs.add<Transform>(low,tr);
-    tr.pos=tr.pos+frame->up*Fixed::fromInt(2);ecs.add<Transform>(high,tr);
-    tr.pos=game::Surface::anchor(1)+surface.facePoint(1,0,Fixed::fromInt(4),Fixed::fromInt(4));
+    tr.pos=tr.pos+frame->up*Real::fromInt(2);ecs.add<Transform>(high,tr);
+    tr.pos=game::Surface::anchor(1)+surface.facePoint(1,0,Real::fromInt(4),Real::fromInt(4));
     ecs.add<Transform>(moon,tr);
     for(auto e:{low,high,moon}){aether::GasCell c{1000,1000,1000};c.sampledTick=7;ecs.add<aether::GasCell>(e,c);}
     ecs.add<aether::GasDuct>(duct,aether::GasDuct{low,high,1000,false,true});
@@ -1644,10 +1644,10 @@ static void checkPlanetLiveAether(){
 }
 static void checkAetherStratification(){
     World ecs;
-    physis::GravitySettings gravity;gravity.baseline={Fixed{},Fixed::fromInt(-10),Fixed{}};
+    physis::GravitySettings gravity;gravity.baseline={Real{},Real::fromInt(-10),Real{}};
     ecs.setResource<physis::GravitySettings>(gravity);
     const auto low=ecs.create(),high=ecs.create(),duct=ecs.create();
-    Transform tr{};ecs.add<Transform>(low,tr);tr.pos.y=Fixed::fromInt(2);ecs.add<Transform>(high,tr);
+    Transform tr{};ecs.add<Transform>(low,tr);tr.pos.y=Real::fromInt(2);ecs.add<Transform>(high,tr);
     for(auto e:{low,high})ecs.add<aether::GasCell>(e,aether::GasCell{1000,1000,1000});
     ecs.add<aether::GasDuct>(duct,aether::GasDuct{low,high,1000,false,true});
     ecs.enableCowSnapshots();const World initial=ecs;
@@ -1664,7 +1664,7 @@ static void checkAetherStratification(){
     AIVERSE_TEST_CHECK(aether::advanceWithStratification(ecs,nullptr,1));
     AIVERSE_TEST_CHECK(ecs.get<aether::GasCell>(low).toxin==1000);
     ecs=initial;
-    physis::Atmosphere hot{};hot.temperature=Fixed::fromInt(100);
+    physis::Atmosphere hot{};hot.temperature=Real::fromInt(100);
     ecs.add<physis::Atmosphere>(low,hot);ecs.add<physis::Atmosphere>(high,hot);
     AIVERSE_TEST_CHECK(aether::advanceWithStratification(ecs,nullptr,1));
     AIVERSE_TEST_CHECK(ecs.get<aether::GasCell>(high).oxygen==1200);
@@ -1673,17 +1673,17 @@ static void checkAetherStratification(){
     AIVERSE_TEST_CHECK(ecs.get<aether::GasCell>(low).sampledTick==UINT32_MAX);
     ecs=initial;
     game::Surface surface;game::BodyDef planet;
-    planet.id="terra";planet.faceSize=8;planet.radius=Fixed::fromInt(64);
+    planet.id="terra";planet.faceSize=8;planet.radius=Real::fromInt(64);
     surface.bodies.push_back(planet);planet.id="moon";surface.bodies.push_back(planet);surface.build();
     ecs.resource<physis::GravitySettings>()->baseline={};
     physis::GravityField g;g.mode=physis::GravityMode::Attract;
-    g.center=game::Surface::anchor(0);g.radiusMeters=Fixed::fromInt(200);
-    g.radialMagnitude=Fixed::fromInt(10);g.overrideBaseline=true;
+    g.center=game::Surface::anchor(0);g.radiusMeters=Real::fromInt(200);
+    g.radialMagnitude=Real::fromInt(10);g.overrideBaseline=true;
     ecs.add<physis::GravityField>(ecs.create(),g);
     for(int face=0;face<6;++face){
         const auto p=surface.cellCenter(surface.gridCell(0,face,3,3));
         ecs.get<Transform>(low).pos=p;
-        ecs.get<Transform>(high).pos=p+surface.up(p)*Fixed::fromInt(2);
+        ecs.get<Transform>(high).pos=p+surface.up(p)*Real::fromInt(2);
         for(auto e:{low,high})ecs.get<aether::GasCell>(e)=aether::GasCell{1000,1000,1000};
         AIVERSE_TEST_CHECK(aether::advanceWithStratification(ecs,&surface,uint32_t(face+1)));
         AIVERSE_TEST_CHECK(ecs.get<aether::GasCell>(high).smoke>1000);
@@ -1696,7 +1696,7 @@ static void checkAetherStratification(){
 }
 static void checkPlanetLiveSociety(){
     using aiverse::studio::samplePlanetSociety;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     const auto a=ecs.create(),b=ecs.create(),c=ecs.create(),ab=ecs.create(),bc=ecs.create(),blocked=ecs.create();
@@ -1742,7 +1742,7 @@ static void checkPlanetLiveSociety(){
 }
 static void checkPlanetLiveCircuit(){
     using aiverse::studio::samplePlanetCircuit;
-    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Fixed::fromInt(64);body.faceSize=8;
+    game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     World ecs;
     const auto gen=ecs.create(),load=ecs.create(),remote=ecs.create(),wire=ecs.create(),cross=ecs.create();
@@ -1785,7 +1785,7 @@ static void checkPlanetLiveCircuit(){
 }
 static void checkCircuitSurfaceWiring(){
     game::Surface surface;game::BodyDef body;
-    body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(64);
+    body.id="terra";body.faceSize=8;body.radius=Real::fromInt(64);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);surface.build();
     const int start=surface.gridCell(0,0,7,3),seam=surface.neighbor(start,0);
     AIVERSE_TEST_CHECK(seam>=0);
@@ -1797,18 +1797,18 @@ static void checkCircuitSurfaceWiring(){
     const auto source=at(start),first=at(seam),second=at(seam);
     const auto remote=at(surface.gridCell(1,0,7,3));
     (void)remote;
-    const auto result=circuit::localWireCandidates(ecs,&surface,source,Fixed::fromInt(10000));
+    const auto result=circuit::localWireCandidates(ecs,&surface,source,Real::fromInt(10000));
     AIVERSE_TEST_CHECK(result&&result->size()==2&&(*result)[0].node==first&&(*result)[1].node==second);
-    const auto capped=circuit::localWireCandidates(ecs,&surface,source,Fixed::fromInt(10000),1);
+    const auto capped=circuit::localWireCandidates(ecs,&surface,source,Real::fromInt(10000),1);
     AIVERSE_TEST_CHECK(capped&&capped->size()==1&&capped->front().node==first);
     ecs.get<circuit::Node>(first).enabled=false;
-    const auto enabled=circuit::localWireCandidates(ecs,&surface,source,Fixed::fromInt(10000));
+    const auto enabled=circuit::localWireCandidates(ecs,&surface,source,Real::fromInt(10000));
     AIVERSE_TEST_CHECK(enabled&&enabled->size()==1&&enabled->front().node==second);
     AIVERSE_TEST_CHECK(ecs.countExisting<circuit::Wire>()==0);
 }
 static void checkPlanetStudioDiagnostics(){
     game::Surface surface;game::BodyDef body;
-    body.id="terra";body.faceSize=8;body.radius=Fixed::fromInt(1000);
+    body.id="terra";body.faceSize=8;body.radius=Real::fromInt(1000);
     surface.bodies.push_back(body);body.id="moon";surface.bodies.push_back(body);
     surface.build();
     const int start=surface.gridCell(0,0,7,3),seam=surface.neighbor(start,0);
@@ -1828,7 +1828,7 @@ static void checkPlanetStudioDiagnostics(){
     AIVERSE_TEST_CHECK(result.getStr("topology")=="planet");
     AIVERSE_TEST_CHECK(result.getBool("observerAvailable"));
     AIVERSE_TEST_CHECK(result["focusSurface"].getStr("body")=="terra");
-    AIVERSE_TEST_CHECK(result["focusSurface"]["gravityLocal"][0].fx().raw==0);
+    AIVERSE_TEST_CHECK(result["focusSurface"]["gravityLocal"][0].fx() == Real{});
     const auto& lane=result["lanes"]["crowd"];
     AIVERSE_TEST_CHECK(lane.getInt("cold")==1);
     AIVERSE_TEST_CHECK(lane.getInt("hot")>=1);
@@ -1859,7 +1859,7 @@ static void checkGameCorePlanetTerrainPersistence(){
     AIVERSE_TEST_CHECK(gs&&gs->grid.hf&&gs->surface&&gs->planetTerrainRevision==0);
     const auto base=gs->surface;
     const auto legacy=sim->serialize();
-    AIVERSE_TEST_CHECK(!legacy.empty()&&uint8_t(legacy[4])==10);
+    AIVERSE_TEST_CHECK(!legacy.empty()&&uint8_t(legacy[4])==(aiverse::kDeterministicSimulation?10:15));
     // Main used v11 for nondefault seats on unedited maps.
     SimSnapshot seats;
     sim->saveState(seats);
@@ -1869,7 +1869,7 @@ static void checkGameCorePlanetTerrainPersistence(){
     peer->loadState(seats);
     const auto seatSave=peer->serialize();
     const auto seatHash=peer->checksum();
-    AIVERSE_TEST_CHECK(!seatSave.empty()&&uint8_t(seatSave[4])==11);
+    AIVERSE_TEST_CHECK(!seatSave.empty()&&uint8_t(seatSave[4])==(aiverse::kDeterministicSimulation?11:15));
     AIVERSE_TEST_CHECK(peer->deserialize(legacy)&&peer->checksum()==sim->checksum());
     AIVERSE_TEST_CHECK(peer->deserialize(seatSave)&&peer->checksum()==seatHash);
     const auto initialHash=sim->checksum();
@@ -1892,9 +1892,11 @@ static void checkGameCorePlanetTerrainPersistence(){
     AIVERSE_TEST_CHECK(gs->surface->corners==edit->surface->corners&&sim->checksum()!=initialHash);
     AIVERSE_TEST_CHECK(!core.stagePlanetTerrain(w,*base,0,*edit->surface));
     const auto saved=sim->serialize();
-    AIVERSE_TEST_CHECK(!saved.empty()&&uint8_t(saved[4])==12);
+    AIVERSE_TEST_CHECK(!saved.empty()&&uint8_t(saved[4])==(aiverse::kDeterministicSimulation?12:15));
     // Recreate the branch's on-disk v11 header. Each player ended at alive,
     // before main added the seat-controller byte. Terrain bytes are identical.
+    // Legacy save layouts exist only in the deterministic mode (float saves start at v15).
+    if constexpr(aiverse::kDeterministicSimulation){
     Archive header(saved);
     uint32_t magic, version, rate, tick;
     uint64_t seed, state, increment;
@@ -1915,6 +1917,7 @@ static void checkGameCorePlanetTerrainPersistence(){
     AIVERSE_TEST_CHECK(header.ok());
     oldPlanet.append(saved,saved.size()-header.remaining(),header.remaining());
     AIVERSE_TEST_CHECK(peer->deserialize(oldPlanet)&&peer->checksum()==sim->checksum());
+    }
     std::string error;
     AIVERSE_TEST_CHECK(peer->deserialize(saved,&error)&&peer->checksum()==sim->checksum());
     const auto* loaded=peer->world().resourceConst<g::GameState>();
@@ -1964,16 +1967,16 @@ static void checkPlanetCurrentDrift(){
         return e;
     };
     const auto debris=makeDebris(start);
-    const auto moonStart=g::Surface::anchor(1)+Vec3{{},{},Fixed::fromInt(35)};
+    const auto moonStart=g::Surface::anchor(1)+Vec3{{},{},Real::fromInt(35)};
     const auto moon=makeDebris(moonStart);
-    const auto airStart=center+Vec3{{},{},Fixed::fromInt(70)};
+    const auto airStart=center+Vec3{{},{},Real::fromInt(70)};
     const auto air=makeDebris(airStart);
     const auto pos=[&](Entity e){return w.get<Transform>(e).pos;};
     SimSnapshot snapshot;sim->saveState(snapshot);
     sim->step();
     const auto first=pos(ship);
     AIVERSE_TEST_CHECK(first.x>start.x&&first.z<start.z&&first==pos(debris));
-    AIVERSE_TEST_CHECK(fxAbs((first-start).length()-Fixed::fromRatio(1,4))<Fixed::fromRatio(1,1000));
+    AIVERSE_TEST_CHECK(fxAbs((first-start).length()-Real::fromRatio(1,4))<Real::fromRatio(1,1000));
     const auto bytes=sim->serialize();
     auto peer=create(true,5);
     AIVERSE_TEST_CHECK(peer->deserialize(bytes)&&peer->checksum()==sim->checksum());
@@ -1981,7 +1984,7 @@ static void checkPlanetCurrentDrift(){
     AIVERSE_TEST_CHECK(peer->checksum()==sim->checksum());
     const auto end=pos(ship);
     AIVERSE_TEST_CHECK(end==pos(debris)&&end.x-center.x>end.z-center.z&&start.x-center.x<start.z-center.z);
-    AIVERSE_TEST_CHECK(fxAbs((end-center).length()-(start-center).length())<Fixed::fromRatio(1,1000));
+    AIVERSE_TEST_CHECK(fxAbs((end-center).length()-(start-center).length())<Real::fromRatio(1,1000));
     AIVERSE_TEST_CHECK(pos(moon)==moonStart&&pos(air)==airStart);
     const auto hash=sim->checksum();
     sim->loadState(snapshot);
@@ -1989,8 +1992,10 @@ static void checkPlanetCurrentDrift(){
     AIVERSE_TEST_CHECK(pos(ship)==end&&sim->checksum()==hash);
     sim->loadState(snapshot);
     auto& grid=w.resource<g::GameState>()->grid;
-    const int from=grid.cellOf(start);
-    for(int k=0;k<8;++k)grid.blocked[size_t(grid.surf->neighbor(from,k))]=1;
+    // The ship starts on a cell border (both modes round it to a different side); block around the cell of its first
+    // drift step (leaving the start cell open) so it keeps moving inside one cell.
+    const int from=grid.cellOf(first),startCell=grid.cellOf(start);
+    for(int k=0;k<8;++k){const int nb=grid.surf->neighbor(from,k);if(nb!=startCell)grid.blocked[size_t(nb)]=1;}
     for(int i=0;i<24;++i)sim->step();
     AIVERSE_TEST_CHECK(pos(ship)!=start&&grid.cellOf(pos(ship))==from&&pos(debris)==pos(ship));
 }
@@ -2203,7 +2208,7 @@ int main(){
     AIVERSE_TEST_CHECK(sim->world().has<echo::AcousticHearing>(gas));
     AIVERSE_TEST_CHECK(sim->world().get<echo::AcousticPortal>(gas).from==zone);
     AIVERSE_TEST_CHECK(sim->world().get<echo::AcousticEmitter>(zone).zone==zone);
-    AIVERSE_TEST_CHECK(uint8_t(sim->serialize()[4])==10);
+    AIVERSE_TEST_CHECK(uint8_t(sim->serialize()[4])==(aiverse::kDeterministicSimulation?10:15));
     AIVERSE_TEST_CHECK(sim->checksum()==peer->checksum());
     for(int i=0;i<5;++i){
         sim->step();peer->step();
@@ -2226,7 +2231,7 @@ int main(){
     const auto original=make(map,false);
     AIVERSE_TEST_CHECK(!original->world().has<echo::AcousticZone>(placed(*original,1)));
     AIVERSE_TEST_CHECK(!original->world().has<aether::GasCell>(placed(*original,2)));
-    AIVERSE_TEST_CHECK(uint8_t(original->serialize()[4])==9);
+    AIVERSE_TEST_CHECK(uint8_t(original->serialize()[4])==(aiverse::kDeterministicSimulation?9:15));
     Json invalid=map;
     invalid.member("entities").at(2).member("components")
         .member("AetherGasCell").set("oxygen",Json::number(int64_t(-5)));

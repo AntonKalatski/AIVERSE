@@ -192,7 +192,7 @@ void GameClient::directControlFrame(double dt) {
     const DirectControlAimAssistConfig& assist = directControl_.config().assist;
     tdTargets_.clear();
     if (hero.valid() && ((assist.touch && directControlTouchUi()) || assist.pad || assist.mouse)) {
-        tdTargets_ = td->aimCandidates(*sim_, human_, Fixed::fromRatio(int64_t(assist.range * 256), 256));
+        tdTargets_ = td->aimCandidates(*sim_, human_, Real::fromRatio(int64_t(assist.range * 256), 256));
         const Vec3 hp = w.get<Transform>(hero).pos;
         for (auto& t : tdTargets_)
             in.targets.push_back({t.e.packed(), float((t.pos.x - hp.x).toDouble()), float((t.pos.z - hp.z).toDouble())});
@@ -225,7 +225,7 @@ void GameClient::directControlFrame(double dt) {
         if (std::hypot(dx, dz) > 0.25f) { in.mouseAim = true; in.mouseDirX = dx; in.mouseDirZ = dz; }
     }
     direct_control::Input q = directControl_.compose(in, cam_.yaw);
-    auto toFx = [](float v) { return Fixed::fromRatio(int64_t(std::lround(double(v) * 256.0)), 256); };
+    auto toFx = [](float v) { return Real::fromRatio(int64_t(std::lround(double(v) * 256.0)), 256); };
     DirectControlEscapePreview& esc = directControl_.escape();
     if (esc.active) {   // escape preview: the stick walks the ghost; the hero stands, nothing fires
         q = direct_control::Input{};
@@ -234,7 +234,7 @@ void GameClient::directControlFrame(double dt) {
         if (esc.update(float(dt), mx, mz, [&](float x, float z) { return directControlPassable(hero, x, z); })) {
             direct_control::Ability a; a.index = direct_control::kEscapeAbility; a.hasPoint = true;
             Command c; c.type = kCmdDirectControlAbility; c.param = direct_control::abilityParam(a);
-            c.point = {toFx(esc.x), Fixed{}, toFx(esc.z)};
+            c.point = {toFx(esc.x), Real{}, toFx(esc.z)};
             issue(c);
         }
     }
@@ -254,7 +254,7 @@ void GameClient::directControlFrame(double dt) {
         if (bc.abilityIndex < 0 || !hero.valid()) continue;
         if (bc.abilityIndex == direct_control::kEscapeAbility) {   // starts the preview; the destination goes out when it ends
             if (ev.phase != direct_control::Phase::Tap && ev.phase != direct_control::Phase::Press) continue;
-            if (esc.active || td->escapeBudget(*sim_, human_).raw <= 0 || sim_->tick() < td->escapeReadyAt(*sim_, human_)) continue;
+            if (esc.active || td->escapeBudget(*sim_, human_) <= Real{} || sim_->tick() < td->escapeReadyAt(*sim_, human_)) continue;
             const Vec3 p = w.get<Transform>(hero).pos;
             esc.begin(float(p.x.toDouble()), float(p.z.toDouble()), float(mod().stat(*sim_, hero, Stat::Speed).toDouble()),
                       float(td->rules().escape.duration.toDouble()));
@@ -266,7 +266,7 @@ void GameClient::directControlFrame(double dt) {
         // aimed with the mouse (no drag): the cursor point; touch / keys without a drag: the sim aims along the stick
         if (!a.hasAngle && in.mouseAim && ev.phase != direct_control::Phase::Cancel && groundAt(mouseX_, mouseY_, g)) {
             a.hasPoint = true;
-            c.point = {toFx(g.x), Fixed{}, toFx(g.z)};
+            c.point = {toFx(g.x), Real{}, toFx(g.z)};
         }
         c.param = direct_control::abilityParam(a);
         issue(c);
@@ -281,7 +281,7 @@ bool GameClient::directControlPassable(Entity hero, float x, float z) {
         if ((t.layer & kLayerAir) && !g.airSolid) return x >= 0 && z >= 0 && x < float(g.w) && z < float(g.h);
         layer = t.pathLayer;
     }
-    const int cx = g.cellX(Fixed::fromRatio(int64_t(x * 256), 256)), cy = g.cellY(Fixed::fromRatio(int64_t(z * 256), 256));
+    const int cx = g.cellX(Real::fromRatio(int64_t(x * 256), 256)), cy = g.cellY(Real::fromRatio(int64_t(z * 256), 256));
     return g.inside(cx, cy) && g.passable(cx, cy, layer);
 }
 

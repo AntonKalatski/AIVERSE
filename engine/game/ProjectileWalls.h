@@ -3,18 +3,18 @@
 #include "engine/game/GameCore.h"
 #include <optional>
 namespace aiverse::game {
-struct WallContact { std::optional<Fixed> distance; Entity entity; };
-inline WallContact projectileWall(World& world, const Rules& rules, Vec3 from, Vec3 direction, Fixed length, Fixed radius) {
+struct WallContact { std::optional<Real> distance; Entity entity; };
+inline WallContact projectileWall(World& world, const Rules& rules, Vec3 from, Vec3 direction, Real length, Real radius) {
     WallContact best;
     world.each<Unit, Transform>([&](Entity e, const Unit& u, const Transform& t) {
-        if (u.hp.raw <= 0 || u.type >= rules.types.size() || rules.types[u.type].walls.empty()) return;
-        if (fxAbs(t.pos.x - from.x) > length + Fixed::fromInt(20) || fxAbs(t.pos.z - from.z) > length + Fixed::fromInt(20)) return;
+        if (u.hp <= Real{} || u.type >= rules.types.size() || rules.types[u.type].walls.empty()) return;
+        if (fxAbs(t.pos.x - from.x) > length + Real::fromInt(20) || fxAbs(t.pos.z - from.z) > length + Real::fromInt(20)) return;
         for (const auto& box : rules.types[u.type].walls) {
-            Fixed enter{}, leave = length;
-            auto axis = [&](Fixed p, Fixed d, Fixed center, Fixed width) {
-                const Fixed half = width / 2 + radius;
-                if (!d.raw) return p >= center - half && p <= center + half;
-                Fixed a = (center - half - p) / d, b = (center + half - p) / d;
+            Real enter{}, leave = length;
+            auto axis = [&](Real p, Real d, Real center, Real width) {
+                const Real half = width / 2 + radius;
+                if (!q16(d)) return p >= center - half && p <= center + half;
+                Real a = (center - half - p) / d, b = (center + half - p) / d;
                 if (a > b) std::swap(a, b);
                 enter = fxMax(enter, a); leave = fxMin(leave, b); return enter <= leave;
             };

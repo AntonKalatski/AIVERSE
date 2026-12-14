@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-14-release-packages-4-1-0",
+  "date": "2026-12-14",
+  "system": "build",
+  "title": "Релиз 4.1.0 по тегу: движок и сэмплы для всех платформ",
+  "summary": "Тег v4.1.0 сам собрал и опубликовал релиз: движок для Linux и macOS (universal), сэмпл Iron and Gold для Android, iOS Simulator и web. Windows-zip собран из кода тега отдельным прогоном.",
+  "body": [
+    "Пуш тега v<версия> запускает release.yml. Он проверяет, что тег совпадает с версией в CMake, и собирает Studio и инструменты для Windows, Linux и macOS. macOS собирается на своём Маке как universal-сборка для Apple Silicon и Intel. Сэмпл (шаблон skirmish) собирается через aiversebuild для Android (APK и AAB), iOS Simulator и web. Затем публикуется GitHub-релиз с заметками из releases.json и обновляется ветка builds.",
+    "В первом настоящем прогоне на v4.1.0 сборка Windows упала: CMake выбрал npm без расширения, а это shell-скрипт, который Windows не запускает. Теперь берётся npm.cmd. Windows-zip пересобран из того же кода тега через package-engine.yml."
+  ],
+  "status": "done",
+  "verified": "Прогон release.yml 49321224446 на v4.1.0 (5c16a62d): info, engine-linux, engine-macos, android, ios, web, публикация релиза и ветки builds успешны. package-engine.yml 49333661919: AIVERSE-4.1.0-5c16a62d-windows.zip. Пробный прогон 49119619329 прошёл все 8 джобов.",
+  "limits": "Windows-zip в этот раз заливается в релиз с Мака. Следующие теги собирают Windows в самом release.yml.",
+  "branch": "claude/project-thread-a5q88r",
+  "commit": "5c16a62d",
+  "author": "build",
+  "media": [],
+  "links": [
+    {
+      "title": "GitHub release v4.1.0",
+      "href": "https://github.com/chromealex/AIVERSE/releases/tag/v4.1.0"
+    }
+  ],
+  "titleEn": "Release 4.1.0 from a tag: engine and samples for every platform",
+  "summaryEn": "The v4.1.0 tag built and published the release by itself: the engine for Linux and macOS (universal) and the Iron and Gold sample for Android, the iOS Simulator and the web. The Windows zip was built from the tag's code in a separate run.",
+  "bodyEn": [
+    "Pushing a tag v<version> runs release.yml. It checks that the tag matches the CMake version and builds Studio and the tools for Windows, Linux and macOS, with macOS built on the own Mac as a universal build for Apple Silicon and Intel. The sample (the skirmish template) is built with aiversebuild for Android (APK and AAB), the iOS Simulator and the web. Then it publishes the GitHub release with notes from releases.json and updates the builds branch.",
+    "In the first real run on v4.1.0 the Windows build failed: CMake picked the extensionless npm, a shell script Windows cannot run. It now uses npm.cmd. The Windows zip was rebuilt from the same tag code with package-engine.yml."
+  ],
+  "verifiedEn": "release.yml run 49321224446 on v4.1.0 (5c16a62d): info, engine-linux, engine-macos, android, ios, web, the release and the builds branch succeeded. package-engine.yml 49333661919: AIVERSE-4.1.0-5c16a62d-windows.zip. Dry run 49119619329 passed all 8 jobs.",
+  "limitsEn": "This time the Windows zip is uploaded to the release from the Mac. Later tags build Windows in release.yml itself."
+}

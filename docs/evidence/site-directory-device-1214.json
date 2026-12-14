@@ -1,0 +1,11 @@
+{
+  "sha": "f505abedde7649bc40cbfa76045ba2105c04549d",
+  "argv": [
+    "sh",
+    "-c",
+    "python3 tools/site/build.py check --site \"$OUT/site\" && python3 tests/site_web_demos.py && node tests/site_live_parity.mjs \"$OUT/site\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-directory-device-1214.log.txt",
+  "sha256": "648ead281fcf0c08d4f1ce7c8897811a8434b984580e553c2343a519ae6aa20f"
+}

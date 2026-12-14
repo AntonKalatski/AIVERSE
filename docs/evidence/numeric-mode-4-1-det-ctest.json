@@ -1,0 +1,11 @@
+{
+  "sha": "5d0be23e7ce9734eedcdb8016d48370691d19d3a",
+  "argv": [
+    "bash",
+    "-c",
+    "set -o pipefail; cd \"$BUILD_ROOT\" && ctest -j3 --timeout 900 2>&1 | sed -e \"s|$BUILD_ROOT|\\$BUILD_ROOT|g\" -e \"s|$HOME|~|g\""
+  ],
+  "exit_code": 8,
+  "log": "docs/evidence/numeric-mode-4-1-det-ctest.log.txt",
+  "sha256": "c0a6c934dce8aba597a528262414cabbff9ae593bb45c1a93529d8b0dfd5508f"
+}

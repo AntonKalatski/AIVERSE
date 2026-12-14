@@ -34,10 +34,10 @@ struct alignas(16) GpuOrcaParams {
     std::array<uint32_t,4> info{};    // agents, K (max neighbours, <= 32), 0, 0
     std::array<uint32_t,4> horizon{}; // invTimeHorizon lo/hi, invDt lo/hi (Fixed raw)
 };
-inline std::array<uint32_t,2> gpuFixedWords(Fixed f){return {uint32_t(uint64_t(f.raw)),uint32_t(uint64_t(f.raw)>>32)};}
-inline Fixed gpuFixedFromWords(uint32_t lo,uint32_t hi){return Fixed::fromRaw(int64_t(uint64_t(lo)|(uint64_t(hi)<<32)));}
+inline std::array<uint32_t,2> gpuFixedWords(Real f){return {uint32_t(uint64_t(q16(f))),uint32_t(uint64_t(q16(f))>>32)};}
+inline Real gpuFixedFromWords(uint32_t lo,uint32_t hi){return fromQ16(int64_t(uint64_t(lo)|(uint64_t(hi)<<32)));}
 inline std::array<uint32_t,4> gpuFixedVec(Vec2 v){const auto x=gpuFixedWords(v.x),y=gpuFixedWords(v.y);return {x[0],x[1],y[0],y[1]};}
-inline GpuOrcaAgent packGpuOrcaAgent(Vec2 pos,Vec2 vel,Fixed radius,Fixed speed,Vec2 preferred){
+inline GpuOrcaAgent packGpuOrcaAgent(Vec2 pos,Vec2 vel,Real radius,Real speed,Vec2 preferred){
     const auto r=gpuFixedWords(radius),s=gpuFixedWords(speed);
     return {gpuFixedVec(pos),gpuFixedVec(vel),{r[0],r[1],s[0],s[1]},gpuFixedVec(preferred)};
 }
@@ -180,8 +180,10 @@ class GpuOrca {
     GpuKernelSet set_;
 public:
     static bool supported(const gfx::Device& d){return gpuKernelSupported(d,4);}
-    bool initialize(gfx::Device& d){
-        if(!supported(d))return false;
+    // Results read back asynchronously only (OrcaGpuBatch::submit): also WebGPU in the web game.
+    static bool residentSupported(const gfx::Device& d){return gpuKernelSupported(d,4,true);}
+    bool initialize(gfx::Device& d,bool resident=false){
+        if(!(resident?residentSupported(d):supported(d)))return false;
         return set_.initialize(d,gpu_orca_detail::sources(),"SPATIUM GPU ORCA");
     }
     bool encode(gfx::Device& d,const GpuOrcaBuffers& b,const GpuOrcaParams& p){

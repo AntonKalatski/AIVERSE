@@ -38,7 +38,7 @@ public:
             [](Simulation& s,Entity,Component& c) {
                 lg::MotionConfig config;
                 lg::MotionInput input;
-                input.wish={1_fx,Fixed{}};
+                input.wish={1_fx,Real{}};
                 input.grounded=true;
                 const auto result=lg::stepMotion(config,c.gameplay.motion,
                                                   input,s.tick(),s.dt());
@@ -61,10 +61,10 @@ public:
         world.eachExistingConst<Component>([&](Entity e,const Component& actor) {
             hash.u64(e.packed());
             const auto& m=actor.gameplay;
-            hash.i64(m.motion.velocity.x.raw);
-            hash.i64(m.motion.velocity.y.raw);
-            hash.i64(m.recoil.yaw.raw);
-            hash.i64(m.recoil.pitch.raw);
+            hash.i64(q16(m.motion.velocity.x));
+            hash.i64(q16(m.motion.velocity.y));
+            hash.i64(q16(m.recoil.yaw));
+            hash.i64(q16(m.recoil.pitch));
         });
         const auto* objective=world.resourceConst<lg::CaptureState>();
         AIVERSE_TEST_CHECK(objective);

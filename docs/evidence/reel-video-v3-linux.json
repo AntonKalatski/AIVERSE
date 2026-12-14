@@ -1,0 +1,11 @@
+{
+  "sha": "b4bef438066948c016f3860b84c4e1219b3620c8",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_codec_config_test && python3 -B tests/video/video_codec_interop.py \"$BUILD_ROOT\"/aiverse_video_codec_config_test | tail -3 && \"$BUILD_ROOT\"/aiverse_video_camera_test && \"$BUILD_ROOT\"/aiverse_video_core_test | tail -1 && \"$BUILD_ROOT\"/aiverse_video_player_test | tail -1 && python3 -B tests/video/video_ops.py \"$BUILD_ROOT\"/aiversemcp \"$BUILD_ROOT\"/aiverse_video_core_test && python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . --feature-manifest docs/features/reel-video.json | grep reel-video && python3 tools/compute/check_twin_catalog.py | tail -1 && python3 tools/genre/check_engine_genre_free.py | tail -1 && python3 tools/numeric/check_numeric_mode.py . | tail -1 && (cd apps/studio-web && npx tsc --noEmit && echo \"studio-web typecheck: PASS\" && npm run -s test:dock 2>&1 | grep -E \"^# (pass|fail)\") && tests/video/web/decode_probe.sh \"${TMPDIR:-/tmp}/reel-web-decode\" 2>&1 | tail -2 && tests/video/web/camera_probe.sh \"${TMPDIR:-/tmp}/reel-web-camera\" 2>&1 | tail -2"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v3-linux.log.txt",
+  "sha256": "92f8e66a48afedd01e592046646a5b411b54fc90f186742c4cf5b0d12b9c6c9b"
+}

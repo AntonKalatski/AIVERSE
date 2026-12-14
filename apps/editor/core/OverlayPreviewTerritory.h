@@ -12,7 +12,7 @@ inline void fillPreviewTerritory(const MapData& d, const game::Rules& rules, gam
             const int ti = rules.findType(e.type);
             if (e.owner <= 0 || e.owner > 8 || ti < 0 || !rules.types[size_t(ti)].structure) continue;
             const game::UnitType& t = rules.types[size_t(ti)];
-            int x0, y0; game::GameCore::footprintAt(t, {Fixed::fromRatio(int64_t(std::lround(e.x * 1000)), 1000), Fixed{}, Fixed::fromRatio(int64_t(std::lround(e.z * 1000)), 1000)}, x0, y0);   // editor only: float -> fixed
+            int x0, y0; game::GameCore::footprintAt(t, {Real::fromRatio(int64_t(std::lround(e.x * 1000)), 1000), Real{}, Real::fromRatio(int64_t(std::lround(e.z * 1000)), 1000)}, x0, y0);   // editor only: float -> fixed
             for (int y = y0 - r; y < y0 + t.footprintH + r; ++y)
                 for (int x = x0 - r; x < x0 + t.footprintW + r; ++x) {
                     if (!grid.inside(x, y)) continue;

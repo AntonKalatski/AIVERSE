@@ -17,15 +17,15 @@ public:
         auto& w = sim.world();
         const Entity sea = w.create();
         nw::WaterSphereComponent s;
-        s.center = {1000_fx, Fixed{}, Fixed{}};
+        s.center = {1000_fx, Real{}, Real{}};
         s.surfaceRadius = 80_fx; s.floorRadius = 70_fx; s.currentSpeed = 2_fx;
         w.add<nw::WaterSphereComponent>(sea, s);
         boat = w.create();
-        Transform t; t.pos = {1000_fx, Fixed{}, 79_fx};   // 1 m under the surface, on the +Z side
+        Transform t; t.pos = {1000_fx, Real{}, 79_fx};   // 1 m under the surface, on the +Z side
         w.add<Transform>(boat, t);
         w.add<nw::WaterProbeComponent>(boat);
         w.add<nw::WaterSphereContactComponent>(boat);
-        nw::WaterBuoyancyComponent b; b.buoyancyAcceleration = 10_fx; b.immersionHeight = 2_fx; b.linearDrag = Fixed{};
+        nw::WaterBuoyancyComponent b; b.buoyancyAcceleration = 10_fx; b.immersionHeight = 2_fx; b.linearDrag = Real{};
         w.add<nw::WaterBuoyancyComponent>(boat, b);
         w.add<nw::WaterVelocityInputComponent>(boat);
         w.add<nw::WaterForceComponent>(boat);
@@ -46,51 +46,51 @@ int main() {
         s.center = {}; s.surfaceRadius = 10_fx; s.floorRadius = 4_fx;
         const Entity e = Entity{};
         // below the surface along any axis: submerged, radial up, radial depth
-        auto in = nw::sampleWaterSphere(e, s, {Fixed{}, -9_fx, Fixed{}});
+        auto in = nw::sampleWaterSphere(e, s, {Real{}, -9_fx, Real{}});
         check(in.found && in.submerged && in.depth == 1_fx && in.up.y == -1_fx, "south pole sample");
-        auto above = nw::sampleWaterSphere(e, s, {12_fx, Fixed{}, Fixed{}});
-        check(above.found && !above.submerged && above.depth == Fixed{}, "above the surface");
-        auto deep = nw::sampleWaterSphere(e, s, {3_fx, Fixed{}, Fixed{}});
+        auto above = nw::sampleWaterSphere(e, s, {12_fx, Real{}, Real{}});
+        check(above.found && !above.submerged && above.depth == Real{}, "above the surface");
+        auto deep = nw::sampleWaterSphere(e, s, {3_fx, Real{}, Real{}});
         check(!deep.submerged, "below the floor");
         check(!nw::sampleWaterSphere(e, s, {}).found, "centre has no direction");
         // current: eastward about +Y; at +Z the east direction is +X
         s.currentSpeed = 3_fx;
-        auto cur = nw::sampleWaterSphere(e, s, {Fixed{}, Fixed{}, 9_fx});
-        check(cur.flow.x == 3_fx && cur.flow.y == Fixed{} && cur.flow.z == Fixed{}, "eastward current");
+        auto cur = nw::sampleWaterSphere(e, s, {Real{}, Real{}, 9_fx});
+        check(cur.flow.x == 3_fx && cur.flow.y == Real{} && cur.flow.z == Real{}, "eastward current");
         // Exercise all six faces at the exact waterline, both directions, and vetoes.
         for (Vec3 p : {Vec3{10_fx,{},{}}, Vec3{-10_fx,{},{}}, Vec3{{},10_fx,{}},
                        Vec3{{},-10_fx,{}}, Vec3{{},{},10_fx}, Vec3{{},{},-10_fx}}) {
             auto sea = s;
-            if (p.y.raw) sea.axis = {1_fx,{},{}};
+            if (q16(p.y)) sea.axis = {1_fx,{},{}};
             const auto allow = [](Vec3) { return true; };
-            const auto dt = Fixed::fromRatio(1,20);
+            const auto dt = Real::fromRatio(1,20);
             const auto water = nw::sampleWaterSphere(e,sea,p);
             const auto next = nw::advectSphereCurrent(p,{},water,dt,allow);
-            check((next-p).dot(water.flow)>Fixed{}, "waterline drift");
+            check((next-p).dot(water.flow)>Real{}, "waterline drift");
             check(nw::advectSphereCurrent(p,{},water,dt,[](Vec3){return false;})==p, "blocked coast");
             check(nw::advectSphereCurrent(p,{},water,{},allow)==p, "paused");
             sea.currentSpeed = -3_fx;
             const auto back = nw::advectSphereCurrent(p,{},nw::sampleWaterSphere(e,sea,p),dt,allow);
-            check((back-p).dot(water.flow)<Fixed{}, "reversed flow");
+            check((back-p).dot(water.flow)<Real{}, "reversed flow");
             auto point = p;
             for (int i=0; i<100; ++i) {
                 const auto before = point;
                 point = nw::advectSphereCurrent(before,{},nw::sampleWaterSphere(e,sea,before),dt,allow);
                 check(point!=before, "waterline stopped after reprojection");
             }
-            check(fxAbs(point.length()-10_fx)<Fixed::fromRatio(1,1000), "radial drift");
+            check(fxAbs(point.length()-10_fx)<Real::fromRatio(1,1000), "radial drift");
         }
         // buoyancy points along up at the south pole
-        nw::WaterBuoyancyComponent b; b.buoyancyAcceleration = 10_fx; b.immersionHeight = 2_fx; b.linearDrag = Fixed{};
+        nw::WaterBuoyancyComponent b; b.buoyancyAcceleration = 10_fx; b.immersionHeight = 2_fx; b.linearDrag = Real{};
         auto f = nw::computeSphereWaterForces(in, b, Vec3{});
-        check(f.acceleration.y < Fixed{} && f.immersedFraction == Fixed::fromRatio(1, 2), "radial buoyancy");
+        check(f.acceleration.y < Real{} && f.immersedFraction == Real::fromRatio(1, 2), "radial buoyancy");
 
         // surface point, waves
-        check(in.surfacePoint.y == -10_fx && in.surfacePoint.x == Fixed{}, "surface point");
-        nw::WaterSphereWavesComponent wv; wv.amplitude = 1_fx; wv.period = 4_fx; wv.cycles = Fixed{};
-        auto crest = nw::sampleWaterSphere(e, s, {Fixed{}, Fixed{}, 10_fx + Fixed::fromRatio(1, 2)}, &wv, 1_fx);   // sin(1/4 turn) = 1
-        check(crest.submerged && crest.surfaceRadius > 10_fx + Fixed::fromRatio(9, 10), "wave crest lifts the sea");
-        auto calm = nw::sampleWaterSphere(e, s, {Fixed{}, Fixed{}, 10_fx + Fixed::fromRatio(1, 2)}, &wv, 2_fx);
+        check(in.surfacePoint.y == -10_fx && in.surfacePoint.x == Real{}, "surface point");
+        nw::WaterSphereWavesComponent wv; wv.amplitude = 1_fx; wv.period = 4_fx; wv.cycles = Real{};
+        auto crest = nw::sampleWaterSphere(e, s, {Real{}, Real{}, 10_fx + Real::fromRatio(1, 2)}, &wv, 1_fx);   // sin(1/4 turn) = 1
+        check(crest.submerged && crest.surfaceRadius > 10_fx + Real::fromRatio(9, 10), "wave crest lifts the sea");
+        auto calm = nw::sampleWaterSphere(e, s, {Real{}, Real{}, 10_fx + Real::fromRatio(1, 2)}, &wv, 2_fx);
         check(!calm.submerged, "between crests the point is dry");
         // JSON spec
         Json spec = Json::parse(R"({"depth": 3, "current": 1, "axis": [0, 0, 1], "kind": "lake",
@@ -105,11 +105,11 @@ int main() {
         // interaction policy: init in water (no splash), wake after spacing, exit, enter
         nw::WaterInteractionComponent ic; nw::WaterInteractionStateComponent st;
         auto ev = [&](Vec3 p) { return nw::evaluateSphereWaterInteraction(nw::sampleWaterSphere(e, s, p), p, ic, st, 1).kind; };
-        check(ev({Fixed{}, Fixed{}, 9_fx + Fixed::fromRatio(1, 2)}) == nw::WaterInteractionKind::None, "no splash at spawn");
-        check(ev({Fixed{}, Fixed::fromRatio(1, 2), 9_fx + Fixed::fromRatio(1, 2)}) == nw::WaterInteractionKind::None, "short move: no wake");
-        check(ev({Fixed{}, 3_fx, 9_fx}) == nw::WaterInteractionKind::SurfaceWake, "wake");
-        check(ev({Fixed{}, Fixed{}, 11_fx}) == nw::WaterInteractionKind::Exit, "exit");
-        check(ev({Fixed{}, Fixed{}, 9_fx}) == nw::WaterInteractionKind::Enter, "enter");
+        check(ev({Real{}, Real{}, 9_fx + Real::fromRatio(1, 2)}) == nw::WaterInteractionKind::None, "no splash at spawn");
+        check(ev({Real{}, Real::fromRatio(1, 2), 9_fx + Real::fromRatio(1, 2)}) == nw::WaterInteractionKind::None, "short move: no wake");
+        check(ev({Real{}, 3_fx, 9_fx}) == nw::WaterInteractionKind::SurfaceWake, "wake");
+        check(ev({Real{}, Real{}, 11_fx}) == nw::WaterInteractionKind::Exit, "exit");
+        check(ev({Real{}, Real{}, 9_fx}) == nw::WaterInteractionKind::Enter, "enter");
 
         // host: systems, determinism, save/restore
         auto run = [](int ticks, std::string* save) {
@@ -121,7 +121,7 @@ int main() {
             const auto* c = sim.world().tryGetConst<nw::WaterSphereContactComponent>(h->boat);
             const auto* fc = sim.world().tryGetConst<nw::WaterForceComponent>(h->boat);
             check(c && c->sample.submerged && c->sample.depth == 1_fx, "host contact");
-            check(fc && fc->acceleration.z > Fixed{}, "host buoyancy along +Z");
+            check(fc && fc->acceleration.z > Real{}, "host buoyancy along +Z");
             check(sim.world().has<nw::WaterSphereInteractionStateComponent>(h->boat), "actor events attached");
             if (save) *save = sim.serialize();
             return sim.checksum();
@@ -145,7 +145,7 @@ int main() {
             std::vector<nw::SwellFrame> frames;
             auto read = [&] {
                 nw::collectSphereSwells(world,sim.tick(),sim.dt(),2,
-                    [](int i){return Vec3{Fixed::fromInt(1000+100*i),{}, {}};},frames);
+                    [](int i){return Vec3{Real::fromInt(1000+100*i),{}, {}};},frames);
             };
             read();
             check(frames.empty(), "flat seas must not allocate a wave frame");
@@ -165,7 +165,7 @@ int main() {
                       "vessel and sampled sea differ by a tick");
                 for (Vec3 up : {Vec3{1_fx,{},{}},Vec3{-1_fx,{},{}},Vec3{{},1_fx,{}},
                                 Vec3{{},-1_fx,{}},Vec3{{},{},1_fx},Vec3{{},{},-1_fx}}) {
-                    const Fixed ref=nw::sphereWaveOffset(&wave,up,sim.dt()*Fixed::fromInt(contact.sampledTick));
+                    const Real ref=nw::sphereWaveOffset(&wave,up,sim.dt()*Real::fromInt(contact.sampledTick));
                     check(std::abs(frames[0].offset(float(up.x.toDouble()),float(up.y.toDouble()),float(up.z.toDouble()))-
                           ref.toDouble())<0.001,"cube face phase");
                 }

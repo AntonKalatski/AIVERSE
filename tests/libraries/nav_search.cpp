@@ -27,9 +27,9 @@ struct Rng {
     uint64_t s;explicit Rng(uint64_t seed):s(seed*0x9e3779b97f4a7c15ull+7){}
     uint32_t next(){s^=s<<13;s^=s>>7;s^=s<<17;return uint32_t(s>>11);}
     uint32_t below(uint32_t n){return next()%n;}
-    Fixed fx(int lo,int hi){return Fixed::fromRaw(int64_t(lo)*Fixed::kOne+int64_t(next()%uint32_t(int64_t(hi-lo)*Fixed::kOne)));}
+    Real fx(int lo,int hi){return fromQ16(int64_t(lo)*kQ16One+int64_t(next()%uint32_t(int64_t(hi-lo)*kQ16One)));}
 };
-bool same(Vec2 a,Vec2 b){return a.x.raw==b.x.raw&&a.y.raw==b.y.raw;}
+bool same(Vec2 a,Vec2 b){return q16(a.x)==q16(b.x)&&q16(a.y)==q16(b.y);}
 NavGrid randomGrid(Rng& r,uint32_t w,uint32_t h,uint32_t wallPct,bool weighted){
     NavGrid g(w,h,1);
     for(auto& c:g.cost)c=r.below(100)<wallPct?0:uint8_t(weighted?1+r.below(4):1);
@@ -98,20 +98,20 @@ static void orcaParity(){
     Rng r(461);
     int solved=0,lp3=0;
     for(int it=0;it<20000;++it){
-        const Fixed invTH=Fixed::fromRatio(1,int64_t(1+r.below(4))),invDt=Fixed::fromInt(int64_t(5+r.below(30)));
+        const Real invTH=Real::fromRatio(1,int64_t(1+r.below(4))),invDt=Real::fromInt(int64_t(5+r.below(30)));
         const Vec2 pa{r.fx(-50,50),r.fx(-50,50)},va{r.fx(-4,4),r.fx(-4,4)};
-        const Fixed ra=r.fx(0,2)+Fixed::fromRatio(1,4);
+        const Real ra=r.fx(0,2)+Real::fromRatio(1,4);
         std::vector<OrcaLine> now;std::vector<L::Line> old;
         const int k=int(r.below(12));
         for(int j=0;j<k;++j){
             const Vec2 pb=pa+Vec2{r.fx(-6,6),r.fx(-6,6)},vb{r.fx(-4,4),r.fx(-4,4)};
-            const Fixed rb=r.fx(0,2)+Fixed::fromRatio(1,4),resp=r.below(3)?Fixed::fromRatio(1,2):Fixed::fromInt(1);
+            const Real rb=r.fx(0,2)+Real::fromRatio(1,4),resp=r.below(3)?Real::fromRatio(1,2):Real::fromInt(1);
             const auto a=orcaAgentLine(pa,va,ra,pb,vb,rb,invTH,invDt,resp);
             const auto b=L::orcaLine(pa,va,ra,pb,vb,rb,invTH,invDt,resp);
             CHECK(same(a.point,b.point)&&same(a.dir,b.dir));
             now.push_back(a);old.push_back({b.point,b.dir});
         }
-        const Fixed speed=r.fx(0,5)+Fixed::fromRatio(1,8);
+        const Real speed=r.fx(0,5)+Real::fromRatio(1,8);
         const Vec2 pref{r.fx(-5,5),r.fx(-5,5)};
         Vec2 res;
         const size_t fail=L::lp2(old,speed,pref,false,res);

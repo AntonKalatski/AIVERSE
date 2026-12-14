@@ -126,8 +126,8 @@ void run(gfx::Device& dev,bool gpuRoute,bool flatCave=false){
     world::WorldScene worldScene(worldManifest(),[](const std::string& path,std::string& out){
         if(path!="probe.json")return false;out=kChunk;return true;
     });
-    const std::array<Vec3,2> observers{{{Fixed::fromInt(24),{},Fixed::fromInt(8)},
-                                      {Fixed::fromInt(72),{},Fixed::fromInt(8)}}};
+    const std::array<Vec3,2> observers{{{Real::fromInt(24),{},Real::fromInt(8)},
+                                      {Real::fromInt(72),{},Real::fromInt(8)}}};
     GeometryScene geometry;
     if(gpuRoute){
         geometry.setStrataStagingEnabled(true);geometry.setStrataGpuMetadataEnabled(true);
@@ -145,8 +145,8 @@ void run(gfx::Device& dev,bool gpuRoute,bool flatCave=false){
     bool buildingPoseAccepted=true;
     World ecs;SceneHierarchy hierarchy;
     const Entity parent=ecs.create(),child=ecs.create();
-    LocalTransform p,c;p.position={Fixed::fromInt(990),{},{}};
-    c.position={Fixed::fromInt(10),Fixed::fromInt(2),Fixed::fromInt(5)};
+    LocalTransform p,c;p.position={Real::fromInt(990),{},{}};
+    c.position={Real::fromInt(10),Real::fromInt(2),Real::fromInt(5)};
     CHECK(hierarchy.attach(ecs,parent,p)&&hierarchy.attach(ecs,child,c));
     CHECK(hierarchy.setParent(ecs,child,parent));hierarchy.update(ecs);
     ecs.add<EcsStaticModelRender>(child,EcsStaticModelRender{1,1});
@@ -227,7 +227,7 @@ void run(gfx::Device& dev,bool gpuRoute,bool flatCave=false){
         [&](const building::BuildingRenderer3DScene::ModelVisitor& visit){return visit(*leaf);},
         [&](uint32_t,const building::BuildingDualLeafGameSession::SubmitLeaf&,std::string*){
             ++buildingCalls;return buildingPoseAccepted;
-        },91,nullptr,shell.get(),{Fixed::fromInt(20),Fixed::fromInt(2),Fixed::fromInt(5)}));
+        },91,nullptr,shell.get(),{Real::fromInt(20),Real::fromInt(2),Real::fromInt(5)}));
     worldScene.setBuildingRenderOwner(buildingOwner);
     worldScene.setBuildingRenderOwner(91,buildingOwner); // same embedded owner drawn once
     auto& grass=terrain.grassRenderer();
@@ -605,7 +605,7 @@ void run(gfx::Device& dev,bool gpuRoute,bool flatCave=false){
     // Move the existing hierarchy-derived ECS ModelDraw into the camera
     // (24m world X minus 16m render origin). Exercise actual selected
     // geometry, not only the off-camera caster inventory.
-    p.position={Fixed::fromInt(14),{},{}};
+    p.position={Real::fromInt(14),{},{}};
     CHECK(hierarchy.setLocal(ecs,parent,p));hierarchy.update(ecs);expectedDynamicX=8.f;
     frame(0,true,false,8192,true,true,false,{},true,0,false,false,true);
     frame(1,true,false,8192,true,true,false,{},true,2,false,true,true);

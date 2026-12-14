@@ -1,6 +1,7 @@
 // REEL video player. See VideoPlayer.h.
 #include "VideoPlayer.h"
 
+#include <chrono>
 #include <algorithm>
 #include <vector>
 
@@ -62,11 +63,12 @@ bool VideoPlayer::decodeOne(std::unique_lock<std::mutex>* lock) {
     const bool looping = loop_;   // mutex_ held
     if (lock) lock->unlock();
     VideoFrame f;
-    bool ok, wrapped = false;
+    bool ok, wrapped = false, waiting = false;
     {
         std::lock_guard<std::mutex> r(readerMutex_);
         ok = reader_.next(f);
-        if (!ok && looping && reader_.error().empty()) {   // end of clip: wrap the decoder for the next loop
+        waiting = !ok && reader_.waiting();   // asynchronous decoder (web): pictures come on a later frame
+        if (!ok && !waiting && looping && reader_.error().empty()) {   // end of clip: wrap the decoder for the next loop
             reader_.seek(0);
             ok = reader_.next(f);
             wrapped = ok;
@@ -74,7 +76,7 @@ bool VideoPlayer::decodeOne(std::unique_lock<std::mutex>* lock) {
     }
     if (lock) lock->lock();
     if (gen != generation_) return true;   // a seek happened meanwhile: drop this picture, keep decoding
-    if (!ok) { endOfStream_ = true; return false; }
+    if (!ok) { if (!waiting) endOfStream_ = true; return false; }
     if (wrapped) loop = ++decodeLoop_;
     Queued q;
     q.absUs = int64_t(loop) * durationUs_ + f.ptsUs;
@@ -88,7 +90,7 @@ void VideoPlayer::worker() {
     std::unique_lock<std::mutex> l(mutex_);
     while (!stop_) {
         if (endOfStream_ || queue_.size() >= size_t(opt_.decodeAhead)) { cv_.wait(l); continue; }
-        decodeOne(&l);
+        if (!decodeOne(&l) && !endOfStream_) cv_.wait_for(l, std::chrono::milliseconds(2));   // asynchronous decoder busy
     }
 }
 

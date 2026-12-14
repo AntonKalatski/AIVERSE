@@ -37,22 +37,22 @@ struct ProjectileImpactEvent {
 // The divisor form is deliberate: it preserves fixed-point /2_fx rounding
 // of the pre-ECS actor grenade solver, unlike multiplying by a half constant.
 struct BounceMotionConfig {
-    Fixed gravity=10_fx;
-    Fixed bounceDivisor=2_fx;
-    Fixed impactFractionInset=Fixed::fromRatio(1,100);
-    Vec3 halfExtent{Fixed::fromRatio(1,10),
-                    Fixed::fromRatio(1,10),
-                    Fixed::fromRatio(1,10)};
+    Real gravity=10_fx;
+    Real bounceDivisor=2_fx;
+    Real impactFractionInset=Real::fromRatio(1,100);
+    Vec3 halfExtent{Real::fromRatio(1,10),
+                    Real::fromRatio(1,10),
+                    Real::fromRatio(1,10)};
 };
 
 inline void stepBouncingProjectile(Vec3& position,Vec3& velocity,
                                    const world::SpatialWorld& collision,
-                                   Fixed dt,const BounceMotionConfig& config={}) {
+                                   Real dt,const BounceMotionConfig& config={}) {
     velocity.y-=config.gravity*dt;
     const Vec3 delta=velocity*dt;
     const auto hit=collision.cast(position,delta,config.halfExtent);
     if(hit.hit) {
-        position+=delta*fxMax(Fixed{},hit.fraction-config.impactFractionInset);
+        position+=delta*fxMax(Real{},hit.fraction-config.impactFractionInset);
         velocity=(velocity-hit.normal*velocity.dot(hit.normal)*2_fx)
                  /config.bounceDivisor;
     } else position+=delta;
@@ -63,7 +63,7 @@ inline void stepBouncingProjectile(Vec3& position,Vec3& velocity,
 // Other policies may implement steering/homing and still use this ECS system.
 struct BallisticFlightPolicy {
     ProjectileStep operator()(ProjectileFlightComponent& projectile,
-                              const world::SpatialWorld& collision,Fixed dt) const {
+                              const world::SpatialWorld& collision,Real dt) const {
         return stepProjectile(projectile.config,projectile.state,collision,dt);
     }
 };

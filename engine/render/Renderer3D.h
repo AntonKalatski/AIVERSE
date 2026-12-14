@@ -991,6 +991,7 @@ public:
     // GLES3, and Vulkan on a mobile GPU family (GpuTier.h isMobileGpu). Vulkan on the Galaxy A05s ran the
     // desktop path (4-tap manual shadow filter, terrain shadow march) at a quarter of the GLES frame rate.
     static bool mobileGlslBackend(const gfx::Device& dev);
+    static bool vsmBackend(const gfx::Device& dev);
     // True only when the optional program exists and the current quality permits it.
     bool nereidWaveLodActive() const { return mobileWaveLod_ && mobileBlendPipe_.valid() && mobileSingleCompare(); }
     const NereidWaveLodDecision& nereidWaveLodDecision() const { return waveLodDecision_; }
@@ -2483,6 +2484,7 @@ public:
     // Requires the Metal GPU-authored static opaque draw path.
     void setGpuTwoPassOcclusionEnabled(bool on) { gpuHiZEnabled_=on; }
     uint32_t gpuOcclusionRetestSlots() const { return gpuHiZRetests_; }
+    GpuTwoPassOcclusion::Debug gpuOcclusionDebug() const { return gpuHiZ_.debug(); }
     void setGpuAuthoredDrawEnabled(bool on) { gpuAuthoredDrawEnabled_ = on; }
     bool modelMultiDrawSupported() const { return dev_ && dev_->supportsMultiDrawIndirect(); }
     const ModelRenderStats& modelStats() const { return modelStats_; }

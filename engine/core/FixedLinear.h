@@ -3,10 +3,10 @@
 #include <algorithm>
 namespace aiverse {
 // Conservative raw bound permits intermediate products and subtraction.
-inline bool fxLinearBounded(Fixed v){constexpr int64_t l=int64_t(1)<<30;return v.raw>=-l&&v.raw<=l;}
-template<size_t N,size_t M> inline std::optional<std::array<Fixed,N*M>> fxLinearSolve(const FixedMatrix<N>& input,std::array<Fixed,N*M> rhs,Fixed pivotMin=Fixed::fromRaw(16)){
+inline bool fxLinearBounded(Real v){constexpr int64_t l=int64_t(1)<<30;return q16(v)>=-l&&q16(v)<=l;}
+template<size_t N,size_t M> inline std::optional<std::array<Real,N*M>> fxLinearSolve(const FixedMatrix<N>& input,std::array<Real,N*M> rhs,Real pivotMin=fromQ16(16)){
     static_assert(N>=1&&N<=16&&M>=1&&M<=16);
-    if(pivotMin.raw<=0)return {};
+    if(pivotMin <= Real{})return {};
     auto a=input;
     for(auto v:a.values)if(!fxLinearBounded(v))return {};
     for(auto v:rhs)if(!fxLinearBounded(v))return {};
@@ -27,14 +27,14 @@ template<size_t N,size_t M> inline std::optional<std::array<Fixed,N*M>> fxLinear
         }
     }return rhs;
 }
-template<size_t N> inline std::optional<FixedMatrix<N>> fxMatrixInverse(const FixedMatrix<N>& a,Fixed pivotMin=Fixed::fromRaw(16)){
+template<size_t N> inline std::optional<FixedMatrix<N>> fxMatrixInverse(const FixedMatrix<N>& a,Real pivotMin=fromQ16(16)){
     auto x=fxLinearSolve<N,N>(a,FixedMatrix<N>::identity().values,pivotMin);
     if(!x)return {};return FixedMatrix<N>{*x};
 }
 template<size_t N> struct FixedLU {FixedMatrix<N> factors;std::array<size_t,N> permutation;bool odd=false;};
-template<size_t N> inline std::optional<FixedLU<N>> fxLU(const FixedMatrix<N>& input,Fixed pivotMin=Fixed::fromRaw(16)){
+template<size_t N> inline std::optional<FixedLU<N>> fxLU(const FixedMatrix<N>& input,Real pivotMin=fromQ16(16)){
     static_assert(N>=1&&N<=16);
-    if(pivotMin.raw<=0)return {};
+    if(pivotMin <= Real{})return {};
     FixedLU<N> out{input,{},false};auto& a=out.factors;
     for(auto v:a.values)if(!fxLinearBounded(v))return {};
     for(size_t i=0;i<N;++i)out.permutation[i]=i;
@@ -48,17 +48,17 @@ template<size_t N> inline std::optional<FixedLU<N>> fxLU(const FixedMatrix<N>& i
         }
     }return out;
 }
-template<size_t N> inline std::optional<Fixed> fxDeterminant(const FixedMatrix<N>& a){
+template<size_t N> inline std::optional<Real> fxDeterminant(const FixedMatrix<N>& a){
     auto lu=fxLU(a);if(!lu)return {};
-    Fixed d=lu->odd?-1_fx:1_fx;
+    Real d=lu->odd?-1_fx:1_fx;
     for(size_t i=0;i<N;++i){d*=lu->factors.at(i,i);if(!fxLinearBounded(d))return {};}
     return d;
 }
 
-template<size_t N> inline std::optional<std::array<Fixed,N>> fxLUSolve(const FixedLU<N>& lu,const std::array<Fixed,N>& rhs,Fixed pivotMin=Fixed::fromRaw(16)){
+template<size_t N> inline std::optional<std::array<Real,N>> fxLUSolve(const FixedLU<N>& lu,const std::array<Real,N>& rhs,Real pivotMin=fromQ16(16)){
     static_assert(N>=1&&N<=16);
-    if(pivotMin.raw<=0)return {};
-    std::array<bool,N> seen{};std::array<Fixed,N> x{};
+    if(pivotMin <= Real{})return {};
+    std::array<bool,N> seen{};std::array<Real,N> x{};
     for(auto v:lu.factors.values)if(!fxLinearBounded(v))return {};
     for(auto v:rhs)if(!fxLinearBounded(v))return {};
     for(size_t i=0;i<N;++i){
@@ -72,9 +72,9 @@ template<size_t N> inline std::optional<std::array<Fixed,N>> fxLUSolve(const Fix
         x[i]=x[i]/d;if(!fxLinearBounded(x[i]))return {};
     }return x;
 }
-template<size_t N> inline std::optional<FixedMatrix<N>> fxCholesky(const FixedMatrix<N>& a,Fixed pivotMin=Fixed::fromRaw(16)){
+template<size_t N> inline std::optional<FixedMatrix<N>> fxCholesky(const FixedMatrix<N>& a,Real pivotMin=fromQ16(16)){
     static_assert(N>=1&&N<=16);
-    if(pivotMin.raw<=0)return {};
+    if(pivotMin <= Real{})return {};
     for(auto v:a.values)if(!fxLinearBounded(v))return {};
     FixedMatrix<N> l;
     for(size_t i=0;i<N;++i)for(size_t j=0;j<=i;++j){
@@ -87,12 +87,12 @@ template<size_t N> inline std::optional<FixedMatrix<N>> fxCholesky(const FixedMa
     }
     return l;
 }
-template<size_t N> inline std::optional<Fixed> fxResidualInfinity(const FixedMatrix<N>& a,const std::array<Fixed,N>& x,const std::array<Fixed,N>& b){
+template<size_t N> inline std::optional<Real> fxResidualInfinity(const FixedMatrix<N>& a,const std::array<Real,N>& x,const std::array<Real,N>& b){
     static_assert(N>=1&&N<=16);
     for(auto v:a.values)if(!fxLinearBounded(v))return {};
     for(auto v:x)if(!fxLinearBounded(v))return {};
     for(auto v:b)if(!fxLinearBounded(v))return {};
-    Fixed worst{};
+    Real worst{};
     for(size_t i=0;i<N;++i){auto r=-b[i];for(size_t j=0;j<N;++j)r+=a.at(i,j)*x[j];worst=fxMax(worst,fxAbs(r));}
     return worst;
 }

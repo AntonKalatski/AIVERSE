@@ -52,7 +52,7 @@ std::unique_ptr<Simulation> make() {
     s->setup(Json::object(),map());
     return s;
 }
-FieldEditBatch edit(Fixed speed,std::uint64_t revision=0) {
+FieldEditBatch edit(Real speed,std::uint64_t revision=0) {
     const auto j=map();
     auto options=optionsFromMap(j);
     auto fields=parseFieldAssets(j["physis"],*options);
@@ -85,7 +85,7 @@ void drive(RemoteClient& client,ServerGateway& server,Simulation& simulation,
 
 void codec() {
     auto command=Command{};
-    CHECK(encodeFieldEditCommand(edit(Fixed::fromInt(13)),kEdit,command));
+    CHECK(encodeFieldEditCommand(edit(Real::fromInt(13)),kEdit,command));
     command.player=4;
     Packet p; p.kind=Message::Submit; p.clientInstance=19;p.requestId=1;
     p.command=command;
@@ -123,7 +123,7 @@ void duplicatedPayloadConflict() {
     auto [client,server]=net::makeLoopbackPair();
     Packet request;request.kind=Message::Submit;
     request.clientInstance=123;request.requestId=77;
-    CHECK(encodeFieldEditCommand(edit(Fixed::fromInt(7)),kEdit,request.command));
+    CHECK(encodeFieldEditCommand(edit(Real::fromInt(7)),kEdit,request.command));
     request.command.player=4;
     net::Bytes encoded;
     CHECK(encode(request,encoded));
@@ -137,7 +137,7 @@ void duplicatedPayloadConflict() {
     gateway.poll(*sim,*server,"trusted-editor",readAcl,writeAcl,100);
     CHECK(registry(*sim).revision==1);
     // Same principal/instance/request ID with modified bytes is forbidden.
-    CHECK(encodeFieldEditCommand(edit(Fixed::fromInt(15)),kEdit,request.command));
+    CHECK(encodeFieldEditCommand(edit(Real::fromInt(15)),kEdit,request.command));
     request.command.player=4;
     CHECK(encode(request,encoded));
     client->send(encoded);
@@ -161,7 +161,7 @@ void concurrentAdmissions() {
     one.kind=Message::Submit;
     one.clientInstance=9191;
     one.requestId=1;
-    CHECK(encodeFieldEditCommand(edit(Fixed::fromInt(39)),kEdit,one.command));
+    CHECK(encodeFieldEditCommand(edit(Real::fromInt(39)),kEdit,one.command));
     one.command.player=4;
     two=one;
     two.requestId=2; // different request for same expected revision
@@ -191,7 +191,7 @@ void reconnectAndRestore() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient original(4242);
-    CHECK(original.begin(edit(Fixed::fromInt(31)),kEdit,4));
+    CHECK(original.begin(edit(Real::fromInt(31)),kEdit,4));
     auto snapshot=original.exportOutstanding();
     auto [c1,s1]=net::makeLoopbackPair();
     original.poll(*c1,0);
@@ -215,7 +215,7 @@ void latencyAndReorderSimulation() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient client(573112);
-    CHECK(client.begin(edit(Fixed::fromInt(44)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(44)),kEdit,4));
     // A reliable Conn still has latency/jitter, and the receipt may arrive
     // well after the request has been executed on the authoritative tick.
     auto [c,s]=net::makeLoopbackPair({75,25,42});
@@ -223,14 +223,14 @@ void latencyAndReorderSimulation() {
     CHECK(client.status()==ClientStatus::Applied);
     CHECK(registry(*sim).revision==1);
     const auto entity=registry(*sim).byId.at("wind-1").entity;
-    CHECK(sim->world().get<WindZone>(entity).velocity.x==Fixed::fromInt(44));
+    CHECK(sim->world().get<WindZone>(entity).velocity.x==Real::fromInt(44));
 }
 
 void denied() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient client(99);
-    CHECK(client.begin(edit(Fixed::fromInt(51)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(51)),kEdit,4));
     auto [c,s]=net::makeLoopbackPair();
     for(std::uint64_t ms=0;ms<1200;ms+=40) {
         client.poll(*c,ms);
@@ -304,7 +304,7 @@ void editorBridge() {
     CHECK(link.client()->remoteRevision()==1);
     CHECK(link.saveOutstanding().empty());
     const auto id=registry(*sim).byId.at("wind-1").entity;
-    CHECK(sim->world().get<WindZone>(id).velocity.x==Fixed::fromInt(24));
+    CHECK(sim->world().get<WindZone>(id).velocity.x==Real::fromInt(24));
     link.disconnect();
     CHECK(!link.connected());
 }
@@ -316,7 +316,7 @@ void appliedReceiptAfterRollback() {
     sim->saveState(original);
     ServerGateway gateway;
     RemoteClient client(22288);
-    CHECK(client.begin(edit(Fixed::fromInt(29)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(29)),kEdit,4));
     auto [c1,s1]=net::makeLoopbackPair();
     drive(client,gateway,*sim,*c1,*s1,0,2200);
     CHECK(client.status()==ClientStatus::Applied);
@@ -337,13 +337,13 @@ void appliedReceiptSurvivesLaterEdit() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient client(22301);
-    CHECK(client.begin(edit(Fixed::fromInt(31)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(31)),kEdit,4));
     auto [c1,s1]=net::makeLoopbackPair();
     drive(client,gateway,*sim,*c1,*s1,0,2200);
     CHECK(client.status()==ClientStatus::Applied);
     CHECK(registry(*sim).revision==1);
     Command later;
-    CHECK(encodeFieldEditCommand(edit(Fixed::fromInt(45),1),kEdit,later));
+    CHECK(encodeFieldEditCommand(edit(Real::fromInt(45),1),kEdit,later));
     later.tick=sim->tick();
     CHECK(applyFieldEditCommand(*sim,later,kEdit));
     CHECK(registry(*sim).revision==2);
@@ -359,7 +359,7 @@ void queuedReceiptInvalidatedByRollback() {
     sim->saveState(checkpoint);
     ServerGateway gateway;
     RemoteClient client(83917);
-    CHECK(client.begin(edit(Fixed::fromInt(37)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(37)),kEdit,4));
     auto [c1,s1]=net::makeLoopbackPair();
     // Deliver the request but do not advance Simulation: receipt is Queued.
     for(std::uint64_t ms=0;ms<400;ms+=40) {
@@ -396,7 +396,7 @@ void unhealthyJournalStopsAutomaticResubmit() {
             return true;
         });
         RemoteClient client(70800+std::uint64_t(failOnWrite));
-        CHECK(client.begin(edit(Fixed::fromInt(41)),kEdit,4));
+        CHECK(client.begin(edit(Real::fromInt(41)),kEdit,4));
         auto [editorConn,hostConn]=net::makeLoopbackPair();
         std::uint64_t stoppedAt=0;
         for(std::uint64_t ms=0;ms<3000;ms+=40) {
@@ -442,7 +442,7 @@ void manualRetryAfterJournalRecovery() {
         return true;
     });
     RemoteClient client(75511);
-    CHECK(client.begin(edit(Fixed::fromInt(42)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(42)),kEdit,4));
     const auto originalId=client.requestId();
     const auto originalBytes=client.exportOutstanding();
     auto [c1,s1]=net::makeLoopbackPair();
@@ -524,7 +524,7 @@ void manualRetryAfterJournalRecovery() {
 void ordinaryUnknownStillRetriesOriginal() {
     auto sim=make();
     RemoteClient original(85511);
-    CHECK(original.begin(edit(Fixed::fromInt(43)),kEdit,4));
+    CHECK(original.begin(edit(Real::fromInt(43)),kEdit,4));
     const auto bytes=original.exportOutstanding();
     RemoteClient restored(85511);
     CHECK(restored.restoreOutstanding(bytes));
@@ -542,7 +542,7 @@ void delayedReceiptCannotUndoApplied() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient client(99640);
-    CHECK(client.begin(edit(Fixed::fromInt(71)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(71)),kEdit,4));
     const auto originalId=client.requestId();
     auto [c,s]=net::makeLoopbackPair();
     drive(client,gateway,*sim,*c,*s,0,2100);
@@ -569,7 +569,7 @@ void delayedReceiptCannotUndoApplied() {
     }
     // The terminal result must permit the next revision, not leave an
     // unexpected Queued/Unknown request blocking the editor.
-    CHECK(client.begin(edit(Fixed::fromInt(72),1),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(72),1),kEdit,4));
     drive(client,gateway,*sim,*c,*s,2500,4500);
     CHECK(client.status()==ClientStatus::Applied);
     CHECK(registry(*sim).revision==2);
@@ -579,7 +579,7 @@ void appliedRecheckNeedsFreshQueryAndManualReconcile() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient client(99641);
-    CHECK(client.begin(edit(Fixed::fromInt(73)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(73)),kEdit,4));
     const auto requestId=client.requestId();
     auto [c1,s1]=net::makeLoopbackPair();
     drive(client,gateway,*sim,*c1,*s1,0,2100);
@@ -633,7 +633,7 @@ void appliedRecheckTimeoutCanRetryOnlyQuery() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient client(99642);
-    CHECK(client.begin(edit(Fixed::fromInt(74)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(74)),kEdit,4));
     const auto id=client.requestId();
     auto [c1,s1]=net::makeLoopbackPair();
     drive(client,gateway,*sim,*c1,*s1,0,2100);
@@ -650,7 +650,7 @@ void appliedRecheckTimeoutCanRetryOnlyQuery() {
     CHECK(client.status()==ClientStatus::Uncertain);
     CHECK(client.receipt().result==Result::Applied);
     CHECK(client.requestId()==id);
-    CHECK(!client.begin(edit(Fixed::fromInt(75),1),kEdit,4));
+    CHECK(!client.begin(edit(Real::fromInt(75),1),kEdit,4));
 
     // Manual Retry verifies the SAME ID with Query only, not Submit.
     c2->close();s2->close();
@@ -690,7 +690,7 @@ void initialRevisionProbe() {
     CHECK(client.remoteRevision()==0);
     CHECK(!client.probingRevision());
     CHECK(registry(*sim).revision==0);
-    CHECK(client.begin(edit(Fixed::fromInt(8)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(8)),kEdit,4));
     drive(client,gateway,*sim,*c,*s,800,2600);
     CHECK(client.status()==ClientStatus::Applied);
     CHECK(registry(*sim).revision==1);
@@ -733,7 +733,7 @@ void conflictAfterServerRestart() {
     auto sim=make();
     ServerGateway gateway;
     RemoteClient client(4142);
-    CHECK(client.begin(edit(Fixed::fromInt(9)),kEdit,4));
+    CHECK(client.begin(edit(Real::fromInt(9)),kEdit,4));
     auto saved=client.exportOutstanding();
     auto [c1,s1]=net::makeLoopbackPair();
     client.poll(*c1,0);

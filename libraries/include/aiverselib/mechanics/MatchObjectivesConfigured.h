@@ -14,8 +14,8 @@ inline ZoneConfig zoneConfig(const gameplay::GameplaySettings& s){
 }
 inline HillRotation hillRotation(const gameplay::GameplaySettings& s){return {uint32_t(s.objectives.hillRotateTicks),uint32_t(s.objectives.hillCount)};}
 inline PayloadConfig payloadConfig(const gameplay::GameplaySettings& s){
-    const auto& o=s.objectives;PayloadConfig c;c.pushSpeed=Fixed::fromRatio(o.payloadPushSpeedMilli,1000);c.extraPusher=Fixed::fromRatio(o.payloadExtraPusherMilli,1000);
-    c.reverseSpeed=Fixed::fromRatio(o.payloadReverseSpeedMilli,1000);c.maxPushers=uint32_t(o.payloadMaxPushers);c.reverseDelayTicks=uint32_t(o.payloadReverseDelayTicks);
+    const auto& o=s.objectives;PayloadConfig c;c.pushSpeed=Real::fromRatio(o.payloadPushSpeedMilli,1000);c.extraPusher=Real::fromRatio(o.payloadExtraPusherMilli,1000);
+    c.reverseSpeed=Real::fromRatio(o.payloadReverseSpeedMilli,1000);c.maxPushers=uint32_t(o.payloadMaxPushers);c.reverseDelayTicks=uint32_t(o.payloadReverseDelayTicks);
     c.checkpointBonusTicks=uint32_t(o.payloadCheckpointBonusTicks);c.contestBlocks=o.payloadContestBlocks;c.checkpointLock=o.payloadCheckpointLock;return c;
 }
 inline EliminationConfig eliminationConfig(const gameplay::GameplaySettings& s){

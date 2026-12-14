@@ -19,9 +19,9 @@ struct Src {
 
 [[noreturn]] void fail(const std::string& where, const std::string& what) { throw std::runtime_error("environment." + where + ": " + what); }
 
-Vec3 pos(const Json& j) { return {j[0].fx(), Fixed{}, j[j.size() >= 3 ? 2 : 1].fx()}; }
+Vec3 pos(const Json& j) { return {j[0].fx(), Real{}, j[j.size() >= 3 ? 2 : 1].fx()}; }
 
-std::pair<Fixed, Fixed> interval(const Json& j) {
+std::pair<Real, Real> interval(const Json& j) {
     if (j.isArray()) return {j[0].fx(), j[1].fx(j[0].fx())};
     if (j.isObject()) return {j.getFx("min"), j.getFx("max", j.getFx("min"))};
     return {j.fx(), j.fx()};
@@ -34,14 +34,14 @@ void loadEnvironment(EnvDef& d, const Rules& r, const Json& rulesJ, const Json& 
     if (!rj.isObject() && !mj.isObject()) return;
     Src s{rj, mj};
     d.active = true;
-    d.scale = s["scale"].fx(Fixed::fromInt(1));
-    if (d.scale.raw <= 0) fail("scale", "must be > 0");
+    d.scale = s["scale"].fx(Real::fromInt(1));
+    if (d.scale <= Real{}) fail("scale", "must be > 0");
     if (const Json& fg = s["fog"]; fg.isObject()) {
         d.fog.memory = fg.getBool("memory", true);
         d.fog.startSize = fg.getFx("startFowSize") / d.scale;
-        d.fog.startTime = fg.getFx("startDuration", d.fog.startSize.raw > 0 ? Fixed::fromInt(3) : Fixed{});
+        d.fog.startTime = fg.getFx("startDuration", d.fog.startSize > Real{} ? Real::fromInt(3) : Real{});
     }
-    auto D = [&](Fixed v) { return v / d.scale; };   // authored distance -> world
+    auto D = [&](Real v) { return v / d.scale; };   // authored distance -> world
     auto skillRef = [&](const Json& j, const std::string& where) -> int16_t {
         if (j.isNull()) return -1;
         int k = r.findPlayerAbility(j.str());
@@ -82,11 +82,11 @@ void loadEnvironment(EnvDef& d, const Rules& r, const Json& rulesJ, const Json& 
         const Json& b = wt["lightningBurn"];
         W.burnId = b.getStr("field");
         W.burnValue = int32_t(b.getInt("value", 100));
-        W.burnRadius = D(b.getFx("radius", Fixed{}));
+        W.burnRadius = D(b.getFx("radius", Real{}));
     }
-    W.rainSpread = fxClamp(wt.getFx("grassRainBurnRandomFactor", W.rainSpread), Fixed{}, Fixed::fromInt(1));
+    W.rainSpread = fxClamp(wt.getFx("grassRainBurnRandomFactor", W.rainSpread), Real{}, Real::fromInt(1));
     W.blizzardVar = wt.getStr("blizzardVar", W.blizzardVar);
-    if (W.blizzardKillSpeed.raw <= 0 || W.puddlesFill.raw <= 0 || W.puddlesDry.raw <= 0) fail("weatherParams", "speeds and times must be > 0");
+    if (W.blizzardKillSpeed <= Real{} || W.puddlesFill <= Real{} || W.puddlesDry <= Real{}) fail("weatherParams", "speeds and times must be > 0");
 
     // ---- wind
     const Json& wn = s["wind"];
@@ -105,15 +105,15 @@ void loadEnvironment(EnvDef& d, const Rules& r, const Json& rulesJ, const Json& 
         std::string k = zj.getStr("kind", "other");
         z.tag = k;
         z.kind = k == "water" ? EnvZoneKind::Water : k == "road" ? EnvZoneKind::Road : EnvZoneKind::Other;
-        z.slowdown = zj.getFx("slowdown", Fixed::fromInt(1));
-        if (z.slowdown.raw <= 0) fail("zones." + z.id, "slowdown must be > 0");
+        z.slowdown = zj.getFx("slowdown", Real::fromInt(1));
+        if (z.slowdown <= Real{}) fail("zones." + z.id, "slowdown must be > 0");
         if (zj.has("circle")) { z.center = pos(zj["circle"]); z.radius = zj["circle"][2].fx(); }
         else if (zj.has("rect")) {
             const Json& rr = zj["rect"];
-            Fixed x = rr[0].fx(), y = rr[1].fx(), w = rr[2].fx(), h = rr[3].fx();
-            z.poly = {{x, Fixed{}, y}, {x + w, Fixed{}, y}, {x + w, Fixed{}, y + h}, {x, Fixed{}, y + h}};
+            Real x = rr[0].fx(), y = rr[1].fx(), w = rr[2].fx(), h = rr[3].fx();
+            z.poly = {{x, Real{}, y}, {x + w, Real{}, y}, {x + w, Real{}, y + h}, {x, Real{}, y + h}};
         } else for (auto& p : zj["poly"].items()) z.poly.push_back(pos(p));
-        if (z.radius.raw <= 0 && z.poly.size() < 3) fail("zones." + z.id, "needs \"poly\" (3+ points), \"rect\" or \"circle\"");
+        if (z.radius <= Real{} && z.poly.size() < 3) fail("zones." + z.id, "needs \"poly\" (3+ points), \"rect\" or \"circle\"");
         d.zones.push_back(std::move(z));
     }
 
@@ -126,7 +126,7 @@ void loadEnvironment(EnvDef& d, const Rules& r, const Json& rulesJ, const Json& 
         if (pts.size() < 2) fail("splines." + sp.id, "needs 2+ points");
         sp.build(pts, sj.getBool("loop", false));
         sp.skill = skillRef(sj["skill"], "splines." + sp.id + ".skill");
-        sp.velocity = D(sj.getFx("velocity", Fixed::fromInt(100) * d.scale));
+        sp.velocity = D(sj.getFx("velocity", Real::fromInt(100) * d.scale));
         sp.emitPeriod = sj.getFx("emitPeriod", sp.emitPeriod);
         sp.firstEmission = sj.getFx("firstEmissionCooldown", sp.firstEmission);
         sp.enabled = sj.getBool("enabled", true);
@@ -139,7 +139,7 @@ void loadEnvironment(EnvDef& d, const Rules& r, const Json& rulesJ, const Json& 
         if (t.fieldId.empty()) fail("trample", "needs \"field\" (a grid field id)");
         t.perSecond = tj.getFx("perSecond");
         for (auto& row : tj["speed"].items()) t.speed.push_back({row[0].fx(), row[1].fx()});
-        t.lerpSpeed = tj.getFx("lerpSpeed", Fixed::fromInt(-1));
+        t.lerpSpeed = tj.getFx("lerpSpeed", Real::fromInt(-1));
         t.restore = tj.getFx("restore");
         t.snowRestore = tj.getBool("snowRestore", false);
         t.killId = tj.getStr("killField");

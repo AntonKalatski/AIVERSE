@@ -101,7 +101,7 @@ void worldSpaceAdmission() {
     actor::Input input;
     input.sequence=1;
     input.forward=1000;
-    input.yaw=Fixed::fromRatio(1,4);
+    input.yaw=Real::fromRatio(1,4);
     auto command=actor::command(1,input);
     command.tick=0;
     one->inject(command);

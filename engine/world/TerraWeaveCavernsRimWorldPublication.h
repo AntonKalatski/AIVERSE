@@ -13,7 +13,7 @@ namespace aiverse::terraweave::caverns {
 inline bool configureRimWorldFromAuthority(const World& frozen,
         const CaveAuthorityConfig& cfg,CaveGameplayRuntimeFrame& frame,
         TerrainMutationCoordinator& terrain,std::span<const world::Cell> pins,
-        const std::map<uint64_t,Fixed>& lowerPlanes,
+        const std::map<uint64_t,Real>& lowerPlanes,
         const CaveGameplayPhysicsBarrier::ExclusiveProof& exclusive){
     if(!exclusive||!exclusive()||frame.physicsStatus().recoveryRequired||
        terrain.surfaceEpoch()==UINT64_MAX)return false;

@@ -1,0 +1,55 @@
+{
+  "id": "2026-12-13-studio-simulation-sdk-studio-mcp",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "Simulation SDK — плагин Studio: окно «Сценарии» и MCP-инструменты",
+  "summary": "Simulation SDK ставится в Studio из каталога плагинов. В окне «Сценарии» можно сравнить два плана, например с лишним окном обслуживания и без него, и сразу увидеть, насколько меняется ожидание. Агенты получают те же расчёты как MCP-инструменты.",
+  "body": [
+    "Окно открывает два редактора сценариев: базовый и вариант, со встроенными примерами. «Запустить базовый» показывает, сколько заявок выполнено и осталось в очереди, среднее ожидание и загрузку каждого пула. «Сравнить» прогоняет оба плана на одинаковых случайных числах и показывает изменение среднего ожидания с разбросом p05…p95 и ожидание в каждом парном прогоне. Отчёт можно скопировать, а сценарии и настройки окно запоминает.",
+    "Считает тот же дискретно-событийный решатель процессов движка, что и утилита aiverse-sim, только собранный в WebAssembly. Отчёты в Studio совпадают с отчётами утилиты байт в байт. Плагин работает в изолированной песочнице Studio и не запрашивает прав: проект он не читает и не меняет.",
+    "Пока плагин запущен, агентам доступны операции simulation_sdk_run, simulation_sdk_compare и simulation_sdk_examples, а навык simulation-sdk объясняет, как ими пользоваться. Без Studio те же расчёты даёт утилита aiverse-sim и C++-библиотека SDK."
+  ],
+  "status": "done",
+  "verified": "Simulation SDK 0.3.0 открыт в собранной Studio на Mac: окно «Сценарии» запускает базовый план, «Сравнить» даёт −16 единиц с разбросом −23…−12, ошибочный сценарий показывает ошибку. Автоматический тест проверяет окно и три операции в Chromium внутри той же песочницы, что и в Studio, на английском и русском. Сборка WebAssembly совпала с нативной на 13 сценариях, тесты SDK прошли на Linux и macOS.",
+  "limits": "Подсказку на графике и MCP-операции в собранной Studio на Mac ещё не проверяли (в песочнице Chromium они проверены). Интерфейс только на английском и русском. Операции агентов работают, только пока Studio с плагином запущена. Сценарии синтетические, это не прогноз реальной работы.",
+  "branch": "claude/project-thread-v6j5i9",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-simulation-sdk-studio-mcp/01.jpg",
+      "caption": "Окно «Сценарии» в Studio на Mac: базовый план и вариант с третьим окном обслуживания. Среднее ожидание снизилось на 16 единиц, на графике ожидание в каждом из 20 парных прогонов.",
+      "captionEn": "The Scenarios window in Studio on a Mac: the baseline plan and a variant with a third service counter. Mean wait drops by 16 units; the chart shows the wait in each of the 20 paired runs."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-simulation-sdk-studio-mcp/02.png",
+      "caption": "То же окно в песочнице плагинов Studio в Chromium: так его проверяет автоматический тест.",
+      "captionEn": "The same window in Studio's plugin sandbox in Chromium, as the automated test checks it."
+    }
+  ],
+  "links": [
+    {
+      "title": "Simulation SDK",
+      "href": "https://github.com/chromealex/AIVERSE-Simulation-SDK"
+    },
+    {
+      "title": "Релиз 0.3.0",
+      "titleEn": "Release 0.3.0",
+      "href": "https://github.com/chromealex/AIVERSE-Simulation-SDK/releases/tag/v0.3.0"
+    },
+    {
+      "title": "Плагин Studio",
+      "titleEn": "Studio plugin",
+      "href": "https://github.com/chromealex/AIVERSE-Simulation-SDK/blob/codex/simulation-campus/docs/studio-plugin.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Simulation SDK as a Studio plugin: the Scenarios window and MCP tools",
+  "summaryEn": "Simulation SDK installs into Studio from the plugin catalog. The Scenarios window compares two plans, for example with and without an extra service counter, and shows at once how much the waiting time changes. Agents get the same calculations as MCP tools.",
+  "bodyEn": [
+    "The window has two scenario editors, a baseline and a variant, with built-in examples. Run baseline shows how many requests completed and are still queued, the mean wait and the load of every pool. Compare runs both plans on the same random numbers and shows the mean wait change with its p05…p95 spread and the wait of every paired run. The report can be copied, and the window remembers scenarios and settings.",
+    "The numbers come from the engine's own discrete-event process solver, the same one aiverse-sim uses, built to WebAssembly. Reports in Studio match the tool's byte for byte. The plugin runs in Studio's isolated sandbox and asks for no permissions: it neither reads nor changes the project.",
+    "While the plugin runs, agents can call simulation_sdk_run, simulation_sdk_compare and simulation_sdk_examples, and the simulation-sdk skill explains how to use them. Without Studio the same calculations come from the aiverse-sim tool and the SDK's C++ library."
+  ],
+  "verifiedEn": "Simulation SDK 0.3.0 was opened in a built Studio on a Mac: the Scenarios window runs the baseline plan, Compare gives −16 units with a −23…−12 spread, and a broken scenario shows an error. An automated test checks the window and the three operations in Chromium inside the same sandbox Studio uses, in English and Russian. The WebAssembly build matched the native one on 13 scenarios, and the SDK tests passed on Linux and macOS.",
+  "limitsEn": "The chart tooltip and the MCP operations have not been checked in a built Studio on a Mac yet (they are checked in the Chromium sandbox). The interface is English and Russian only. Agent operations work only while Studio with the plugin is running. Scenarios are synthetic, not a forecast of real operations."
+}

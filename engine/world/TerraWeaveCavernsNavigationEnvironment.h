@@ -35,7 +35,7 @@ using CavePhysisCellMapper=std::function<std::optional<std::pair<int32_t,int32_t
 struct CaveEnvironmentCoordinates {
     std::function<Vec3(PointCm)> waterPosition;
     CavePhysisCellMapper physisCell;
-    std::optional<Fixed> sphereSeconds; // opt-in planetary water sampling
+    std::optional<Real> sphereSeconds; // opt-in planetary water sampling
 };
 inline CaveNavigationCallbacks makeCaveEnvironmentCallbacks(
     CaveEnvironmentSource captured,
@@ -47,9 +47,9 @@ inline CaveNavigationCallbacks makeCaveEnvironmentCallbacks(
     const auto ecs=std::move(captured.frozenEcs);
     const auto submergedAt=[ecs,position=std::move(coordinates.waterPosition),seconds=coordinates.sphereSeconds](PointCm p){
         const Vec3 metres=position?position(p):Vec3{
-            Fixed::fromRatio(p.x,100),
-            Fixed::fromRatio(p.y,100),
-            Fixed::fromRatio(p.z,100)};
+            Real::fromRatio(p.x,100),
+            Real::fromRatio(p.y,100),
+            Real::fromRatio(p.z,100)};
         return lib::nereid::sampleWater(*ecs,metres).submerged||
             (seconds&&lib::nereid::sampleSphereWater(*ecs,metres,*seconds).submerged);
     };
@@ -77,9 +77,9 @@ inline CaveNavigationCallbacks makeCaveEnvironmentCallbacks(
                 if(traversal==CaveTraversal::Ground ||
                    traversal==CaveTraversal::Climbing){
                     const int64_t traction=std::max<int64_t>(
-                        1,environment.tractionMultiplier.raw);
+                        1,q16(environment.tractionMultiplier));
                     const uint64_t penalty=
-                        (uint64_t(settings.baseCost)*Fixed::kOne+
+                        (uint64_t(settings.baseCost)*kQ16One+
                          uint64_t(traction)-1)/uint64_t(traction);
                     cost=std::max<uint64_t>(cost,penalty);
                 }

@@ -25,9 +25,9 @@ inline std::unique_ptr<render::Model> buildExactCavePayload(
     for(const auto p:{origin.x,origin.y,origin.z})if(std::abs(p.toDouble())>100000.)
         throw std::out_of_range("Caverns rim physics origin");
     body.position={float(origin.x.toDouble()),float(origin.y.toDouble()),float(origin.z.toDouble())};
-    if(std::llround(double(body.position.x)*Fixed::kOne)!=origin.x.raw||
-       std::llround(double(body.position.y)*Fixed::kOne)!=origin.y.raw||
-       std::llround(double(body.position.z)*Fixed::kOne)!=origin.z.raw)
+    if(std::llround(double(body.position.x)*kQ16One)!=q16(origin.x)||
+       std::llround(double(body.position.y)*kQ16One)!=q16(origin.y)||
+       std::llround(double(body.position.z)*kQ16One)!=q16(origin.z))
         throw std::invalid_argument("Caverns rim body origin float precision");
     std::map<SurfaceVertexKey,int32_t> indices;
     CaveMesh mesh;
@@ -39,9 +39,9 @@ inline std::unique_ptr<render::Model> buildExactCavePayload(
             p[i]={float(v.x.toDouble()),float(v.y.toDouble()),float(v.z.toDouble())};
             // Bound the float local conversion; reject if native Q16
             // identity cannot be recovered from the local coordinates.
-            if(std::llround(double(p[i].x)*Fixed::kOne)!=v.x.raw||
-               std::llround(double(p[i].y)*Fixed::kOne)!=v.y.raw||
-               std::llround(double(p[i].z)*Fixed::kOne)!=v.z.raw)
+            if(std::llround(double(p[i].x)*kQ16One)!=q16(v.x)||
+               std::llround(double(p[i].y)*kQ16One)!=q16(v.y)||
+               std::llround(double(p[i].z)*kQ16One)!=q16(v.z))
                 throw std::invalid_argument("Caverns rim local float precision");
         }
         const auto cross=render::cross(p[1]-p[0],p[2]-p[0]);
@@ -64,7 +64,7 @@ inline std::unique_ptr<render::Model> buildExactCavePayload(
 }
 inline CaveRimReplacement prepareCaveRimReplacement(
         const CaveSurfaceRim& rim,const Entrance& entrance,
-        std::span<const world::Triangle> isolatedSource,Fixed plane,
+        std::span<const world::Triangle> isolatedSource,Real plane,
         uint64_t surfaceEpoch,uint64_t authorityRevision,uint64_t nativeRevision,
         world::Cell ownerCell,Vec3 origin,uint32_t userData=0){
     if(!nativeRevision)throw std::invalid_argument("Caverns rim native revision");

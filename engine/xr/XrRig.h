@@ -52,15 +52,12 @@ inline Real xrReal(float v) {
 }
 
 namespace detail {
-inline Fixed wrapTurns(Fixed t) {
-    const Fixed one = Fixed::fromInt(1);
+inline Real wrapTurns(Real t) {
+    const Real one = Real::fromInt(1);
     while (t >= one) t -= one;
-    while (t < Fixed{}) t += one;
+    while (t < Real{}) t += one;
     return t;
 }
-// Transform::yaw is Fixed turns in every numeric mode.
-inline Fixed toFixed(Fixed r) { return r; }
-inline Fixed toFixed(FloatReal r) { return Fixed::fromRatio(std::llround(r.toDouble() * 65536.0), 65536); }
 } // namespace detail
 
 // Apply this tick's commands. Invalid or foreign commands are ignored; displacement is clamped to
@@ -78,7 +75,7 @@ inline void applyXrRigCommands(World& world, std::span<const XrRigCommand> comma
         t.pos = t.pos + d;
         const Real maxTurn = fxMax(rig.snapTurn, rig.smoothTurnSpeed * tickSeconds);
         const Real turn = rig.turnMode == XrTurnMode::Off ? Real{} : fxClamp(c.turn, -maxTurn, maxTurn);
-        t.yaw = detail::wrapTurns(t.yaw + detail::toFixed(turn));
+        t.yaw = detail::wrapTurns(t.yaw + turn);
     }
 }
 

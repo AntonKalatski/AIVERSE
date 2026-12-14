@@ -2,7 +2,7 @@
 //
 //   aiversebuild --project <project dir or .aiverse> --target <macos|ios|android|web|windows|linux|all>
 //            [--engine <engine dir>] [--out <dir>] [--config Debug|Release]
-//            [--generate-only] [--team <Apple team id>] [--jobs N] [--portable-paths]
+//            [--generate-only] [--team <Apple team id>] [--jobs N] [--portable-paths] [--numeric-mode M]
 //            [--no-pack] [--pack-level N] [--no-atlas] [--audio auto|off|desktop|mobile|web]
 //            [--split | --no-split] [--chunk-size 8MB] [--base-size 40MB] [--total-size 1GB] [--fill-base]
 //
@@ -83,6 +83,7 @@
 #include "tools/aiversebuild/FileRules.h"
 #include "tools/aiversebuild/TextureCompress.h"
 #include "tools/aiversebuild/BuildSize.h"
+#include "tools/aiversebuild/WebGraphics.h"
 #include "tools/aiversebuild/Plugins.h"
 #include "tools/aiversebuild/Toolchains.h"
 #include "tools/aiversebuild/ToolchainUtil.h"
@@ -147,6 +148,7 @@ struct Options {
     bool install = false;          // --install (Android): adb install -r + start; with --markup it also pairs (no code to type)
     bool precompileMetal = false;  // --precompile-metal: macOS ships offline .metallib + pipeline archive
     bool portablePaths = false;    // --portable-paths (or AIVERSE_PORTABLE_PATHS=ON): no build-machine paths in binaries
+    std::string numericMode;       // --numeric-mode deterministic|float; empty: game.json simulation.numericMode, else float
     bool protect = false;          // --protect: protected build (game.json "protection" also turns it on)
     // Protected build key, generated once per invocation (lazy, see protectedKey()): the plaintext
     // key seals the resource pack; the scrambled form is compiled into the game binary.
@@ -1042,7 +1044,14 @@ static bool voiceEnabled(const Json& game) {
 
 // Explicit optional engine modules for packaged clients. Without a declaration
 // preserve the historical CMake defaults; an empty array selects none.
+static std::string engineModuleSelection(const Options& o);
+// Simulation numeric mode of the whole build (docs/numeric-mode.md) plus the module selection. Always explicit, so a
+// reused CMake cache follows the project: --numeric-mode, else game.json simulation.numericMode, else float.
 std::string engineModuleVars(const Options& o) {
+    return " -DAIVERSE_NUMERIC_MODE=" + (o.numericMode.empty() ? std::string("float") : o.numericMode) + engineModuleSelection(o);
+}
+
+static std::string engineModuleSelection(const Options& o) {
     if (sceneClient(o)) {   // no game module: nothing optional can be used
         info("модули движка: клиент сцены (без игрового модуля)");
         std::string flags = " -DAIVERSE_SCENE_CLIENT=ON -DAIVERSE_BUILD_STRATA=OFF -DAIVERSE_RUNTIME_AUTOLOD=OFF -DAIVERSE_VULKAN=OFF"
@@ -1163,6 +1172,9 @@ std::string androidAbiFilters(const Options& o) {
     try { return aiverse::build::androidAbiFilters(o.gameJson, o.config); }
     catch (const std::exception& e) { die(e.what()); }
 }
+// ARCore Maven version for --ar on Android (google-ar/arcore-android-sdk hello_ar_c uses the same one).
+constexpr const char* kArCoreVersion = "1.58.0";
+
 bool markupReleaseOn(const Options& o) { return o.config == "Release" && o.markupRelease; }
 
 std::string bridgeVars(const Options& o) {
@@ -1331,7 +1343,16 @@ void buildIOS(const Game& g, Options& o) {
             step("iOS: CocoaPods (SDK плагинов)");
             // CocoaPods (Ruby) aborts with Encoding::CompatibilityError when no UTF-8 locale is set, which is the
             // case when the build is started from the editor or Finder rather than a terminal.
-            mustRun("cd " + quote(xc) + " && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install --repo-update");
+            // Up to three tries. The system libcurl's HTTP/2 (SecureTransport) breaks when pod install fetches many specs
+            // at once ("Error in the HTTP2 framing layer"); tries 2 and 3 force HTTP/1.1 for CocoaPods' Typhoeus.
+            writeText(xc / ".pod-http11.rb",
+                      "begin\n  require 'typhoeus'\n  module AiversePodHttp11\n"
+                      "    def initialize(base_url, options = {})\n      super(base_url, options.merge(http_version: :httpv1_1))\n    end\n"
+                      "  end\n  Typhoeus::Request.prepend(AiversePodHttp11)\nrescue LoadError\nend\n");
+            mustRun("cd " + quote(xc) + " && for i in 1 2 3; do"
+                    " if [ $i -gt 1 ]; then echo \"pod install: retry $i of 3 over HTTP/1.1\"; sleep $((i * 10));"
+                    " export RUBYOPT=\"-r./.pod-http11.rb\"; fi;"
+                    " LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install --repo-update && exit 0; done; exit 1");
             xcodeTarget = "-workspace " + quote(xc / "AIVERSE.xcworkspace");
             info("Открывайте AIVERSE.xcworkspace (не .xcodeproj): в нём SDK плагинов.");
         } else {
@@ -1351,6 +1372,18 @@ void buildIOS(const Game& g, Options& o) {
         die("сборка CocoaPods для симулятора не прошла");
     int rc = run("xcodebuild " + xcodeTarget + " -scheme aiverse_client" + simArgs);
     if (rc != 0) die("сборка для симулятора не прошла");
+    // The game's content must be inside the .app (platform/ios/BundleContent.cmake); it once landed in a sibling
+    // folder named <config>${EFFECTIVE_PLATFORM_NAME} and the game started with "game.json not found".
+    {
+        const fs::path products = xc / (o.config + "-iphonesimulator");
+        const char* need = o.pack ? "content/content.rpak" : "content/game.json";
+        bool found = false;
+        std::error_code ec;
+        for (const auto& e : fs::directory_iterator(products, ec))
+            if (e.path().extension() == ".app" && fs::exists(e.path() / need)) found = true;
+        if (!fs::is_directory(products)) info("не нашёл " + products.filename().string() + ": содержимое .app не проверено");
+        else if (!found) die(std::string("в .app для симулятора нет ") + need + " (" + products.filename().string() + ")");
+    }
     info("Симулятор: OK. Для устройства откройте проект в Xcode, выберите Team в Signing & Capabilities и запустите.");
 }
 
@@ -1408,6 +1441,47 @@ void buildAndroid(const Game& g, Options& o) {
         gradleModules += ", '" + moduleArgs.substr(start, end - start) + "'";
         start = end;
     }
+    // Phone AR (--ar / game.json "xr.ar", docs/agents/xr.md X8): ARCore from Maven (com.google.ar:core), its native
+    // library extracted from the AAR by Gradle, the C header from a clone of arcore-android-sdk (ARCORE_SDK_DIR), so
+    // the header's own licence stays with the developer's download. "optional": phones without ARCore still install.
+    std::map<std::string, std::string> arText = {{"@AR_CMAKE_ARGS@", ""}, {"@AR_DEPENDENCIES@", ""}, {"@AR_GRADLE@", ""}, {"@AR_GRADLE_HEAD@", ""},
+                                                 {"@AR_MANIFEST_ROOT@", ""}, {"@AR_MANIFEST_APPLICATION@", ""}};
+    fs::path arcoreHeader;
+    if (o.ar) {
+        const char* sdkEnv = std::getenv("ARCORE_SDK_DIR");
+        const fs::path sdkDir = sdkEnv ? fs::path(sdkEnv) : fs::path();
+        for (const char* rel : {"libraries/include/arcore_c_api.h", "include/arcore_c_api.h"})
+            if (!sdkDir.empty() && fs::exists(sdkDir / rel)) { arcoreHeader = sdkDir / rel; break; }
+        if (arcoreHeader.empty())
+            die("--ar для Android: нужен заголовок ARCore. Склонируйте https://github.com/google-ar/arcore-android-sdk "
+                "и задайте ARCORE_SDK_DIR (папка клона)");
+        const std::string ver = kArCoreVersion;
+        arText["@AR_CMAKE_ARGS@"] = ", '-DAIVERSE_ARCORE=ON', '-DARCORE_INCLUDE_DIR=' + file('src/main/cpp/arcore/include').absolutePath"
+                                    ", '-DARCORE_LIB_DIR=' + file('build/arcore-native/jni').absolutePath";
+        arText["@AR_DEPENDENCIES@"] = "    // phone AR: ARCore (Google Play Services for AR)\n    implementation 'com.google.ar:core:" + ver +
+                                      "'\n    arcoreNatives 'com.google.ar:core:" + ver + "'\n";
+        arText["@AR_GRADLE@"] =
+            "\n// Phone AR: libarcore_sdk_c.so from the ARCore AAR for the native build (aiversebuild --ar).\n"
+            "tasks.register('extractArCoreNatives') {\n"
+            "    outputs.upToDateWhen { false }\n"
+            "    doFirst {\n"
+            "        configurations.arcoreNatives.files.each { f ->\n"
+            "            copy { from zipTree(f); into file('build/arcore-native'); include 'jni/**/*' }\n"
+            "        }\n"
+            "    }\n"
+            "}\n"
+            "tasks.configureEach { t ->\n"
+            "    if ((t.name.contains('external') || t.name.contains('CMake')) && !t.name.contains('Clean')) t.dependsOn('extractArCoreNatives')\n"
+            "}\n";
+        arText["@AR_GRADLE_HEAD@"] = "// Phone AR: the ARCore AAR whose native library is extracted below (aiversebuild --ar).\nconfigurations { arcoreNatives }\n";
+        // REEL's "camera" plugin set may already ask for CAMERA: list the permission once.
+        arText["@AR_MANIFEST_ROOT@"] =
+            std::string(plugins.camera ? "" : "    <uses-permission android:name=\"android.permission.CAMERA\" />\n") +
+            "    <uses-feature android:name=\"android.hardware.camera.ar\" android:required=\"false\" />\n";
+        arText["@AR_MANIFEST_APPLICATION@"] = "        <meta-data android:name=\"com.google.ar.core\" android:value=\"optional\" />\n";
+        info("Android: AR (ARCore " + ver + ", optional)" + (o.arProbe ? " + AR-проба в логе (logcat aiverse-ar)" : ""));
+        if (o.arProbe) arText["@AR_CMAKE_ARGS@"] += ", '-DAIVERSE_AR_PROBE=ON'";
+    }
     const std::string abiFilters = androidAbiFilters(o);
     info("Android ABI: " + replaceAll(abiFilters, "'", "") + (releaseSizeOn(o) ? "  (размер: неиспользуемый код вырезается, символы срезаются)" : ""));
     const unsigned androidJobs = androidCompileJobs(o);
@@ -1430,9 +1504,11 @@ void buildAndroid(const Game& g, Options& o) {
         t = replaceAll(t, "@ENGINE_MODULE_ARGS@", gradleModules);
         t = replaceAll(t, "@ABI_FILTERS@", abiFilters);
         for (auto& [key, value] : pluginText) t = replaceAll(t, key, value);
+        for (auto& [key, value] : arText) t = replaceAll(t, key, value);
         writeText(proj / rel, t);
     }
     exportSources(o, proj / "app" / "src" / "main" / "cpp");
+    if (!arcoreHeader.empty()) copyFile(arcoreHeader, proj / "app" / "src" / "main" / "cpp" / "arcore" / "include" / "arcore_c_api.h");
     aiverse::build::writePluginsCMake(plugins, proj / "app" / "src" / "main" / "cpp");
     aiverse::build::copyAndroidJava(plugins, proj / "app" / "src" / "main" / "java");
     placeContent(o, proj / "app" / "src" / "main" / "assets" / "content");
@@ -1578,6 +1654,9 @@ void buildWeb(const Game& g, Options& o) {
     try { warmupVars=aiverse::build::webShaderWarmupCmakeVars(o.gameJson,o.shaderWarmup); }
     catch (const std::exception& e) { die(e.what()); }
     info("Web shader warmup: "+warmupVars.substr(warmupVars.find('=')+1));
+    // WebGPU with WebGL2 fallback when the project ships a WGSL pack (tools/aiversebuild/WebGraphics.h).
+    const aiverse::build::WebGraphicsPlan webGraphics = aiverse::build::webGraphicsPlan(o.gameJson, o.project);
+    info("Web graphics: " + webGraphics.note);
     fs::path emcmake = findEmcmake();
     fs::path out = o.out / "web", bdir = tempDir(o) / "build" / "web";
     step("Web: иконки, PWA manifest, заставка");
@@ -1587,7 +1666,7 @@ void buildWeb(const Game& g, Options& o) {
     std::string gen_ = findTool("ninja").empty() ? "" : " -G Ninja";
     aiverse::build::PluginSet plugins = pluginsFor(o, "web");
     std::string pvar = " -DAIVERSE_PLUGINS_FILE=" + quote(aiverse::build::writePluginsCMake(plugins, bdir / "gen"));
-    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + exceptionVars + warmupVars + packVar(o) + pvar + webProtectVar(g, o, bdir));
+    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + exceptionVars + warmupVars + packVar(o) + pvar + webProtectVar(g, o, bdir) + webGraphics.cmakeVars());
     step("Web: сборка");
     mustRun("cmake --build " + quote(bdir) + " --target aiverse_client -j " + std::to_string(o.jobs));
     fs::create_directories(out);
@@ -1709,12 +1788,14 @@ void usage() {
                  "                [--markup]  (Debug build with MARKUP Send to Agent: the bridge profile of tools/agent_bridge/run_bridge.py)\n"
                  "                [--bridge-home DIR]  (the bridge home of run_bridge.py --home; default $AIVERSE_BRIDGE_HOME or ~/.aiverse/agent-bridge)\n"
                  "                [--markup-release]  (MARKUP, LivePatch and the bridge client also in Release: testers only, never with protection; game.json markup.release)\n"
-                 "                [--ar] [--ar-probe]  (iOS: ARKit phone AR, game.json xr.ar; --ar-probe logs AR tracking/planes to the console)\n"
+                 "                [--ar] [--ar-probe]  (phone AR, game.json xr.ar: iOS ARKit; Android ARCore, needs ARCORE_SDK_DIR = arcore-android-sdk clone;\n"
+                 "                                      --ar-probe logs AR tracking/planes to the console / logcat aiverse-ar)\n"
                  "                [--no-pack] [--pack-level 1..22] [--no-atlas] [--audio auto|off|desktop|mobile|web]\n"
                  "                [--shader-warmup all|visible|after-first-frame]  (web: shader links before the first map frame)\n"
               "                [--plugins name,name]   (native plugins; default: game.json \"plugins\")\n"
                  "                [--split | --no-split] [--chunk-size 8MB] [--base-size 40MB] [--total-size 1GB] [--fill-base]\n"
                  "                [--portable-paths]  (no source/build/home paths in binaries: release packages; env AIVERSE_PORTABLE_PATHS=ON)\n"
+                 "                [--numeric-mode deterministic|float]  (simulation numbers; default game.json simulation.numericMode, else float)\n"
                  "                [--estimate]  (content pack + size-report.json per target only, for the editor)\n"
                  "                [--check-engine-modules]  (show selected optional client modules without building)\n"
                  "                [--install]  (android: adb install -r on the connected phone and start it; with --markup it pairs with the Agent Bridge by itself)\n"
@@ -1801,6 +1882,10 @@ int main(int argc, char** argv) {
         else if (a == "--precompile-metal") o.precompileMetal = true;
         else if (a == "--protect") o.protect = true;
         else if (a == "--portable-paths") o.portablePaths = true;
+        else if (a == "--numeric-mode") {
+            o.numericMode = next();
+            if (o.numericMode != "deterministic" && o.numericMode != "float") die("--numeric-mode must be deterministic or float");
+        }
         else if (a == "--check-toolchain") checkTarget = next();
         else if (a == "--install-toolchain") installWhat = next();
         else if (a == "--json") json = true;
@@ -1912,6 +1997,9 @@ int main(int argc, char** argv) {
     }
     // Lockstep multiplayer needs the deterministic numeric mode, named explicitly (engine/net/lockstep/Lockstep.h).
     if (const auto mp = aiverse::net::lockstep::checkProjectMultiplayer(o.gameJson); !mp.ok()) die("game.json: " + mp.error);
+    else if (o.numericMode.empty()) o.numericMode = aiverse::numericModeName(mp.numericMode);
+    else if (mp.mode == aiverse::net::lockstep::MultiplayerMode::Lockstep && o.numericMode != "deterministic")
+        die("--numeric-mode float: game.json multiplayer.mode \"lockstep\" needs the deterministic numeric mode");
 
     // Protected build: generate the key material up front so the pack seal and the native build
     // (protectVar / cmakeVars) use the same one. Release only.

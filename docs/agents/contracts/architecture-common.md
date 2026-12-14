@@ -78,6 +78,45 @@ other bulk per-element computation.
 - The feature manifest's `performance` and `platforms` evidence for such a feature names the parity fixture and the
   backends it ran on, or the documented exemption.
 
+## ECS only — no object model, ever (owner rule, 2026-12-14)
+
+**Every engine and game system is written for ECS: data lives in components, logic lives in systems. AIVERSE never
+builds game objects.** This applies to all new work in `engine/`, `libraries/`, `modules/`, `games/*/native`, SDKs,
+plugins, mods, Lua and every other place where world, scene or gameplay state is created or changed.
+
+- **Components are plain data.** A component is a struct of values: no virtual methods, no behaviour, no `update()`,
+  no owning pointers or references to other entities (link with generation-safe `Entity` handles), no hidden caches
+  that outlive a tick. Small pure helpers that only read the component's own fields (validation, packing) are allowed.
+- **Systems hold the logic.** A system iterates a query of components with explicit reads/writes, resources and a
+  tick stage. A capability is a set of components plus the systems that process them; an entity takes part by having
+  the components, never by being of a class.
+- **Forbidden, without exception:** `GameObject` / `Actor` / `Unit` / `Pawn` / `Character` class hierarchies with
+  virtual `Update` / `Tick`; per-entity behaviour objects or scripts in the MonoBehaviour style; a manager that owns a
+  `std::vector<Thing>` (or map, list, pool) of world objects next to the ECS world; mirrors or "shadow" objects that
+  copy ECS state for another subsystem to own; inheritance or `dynamic_cast` to tell one kind of entity from another
+  (kind = which components it has). Composition of components replaces every such design.
+- **Scripts and data follow the same rule.** Lua, visual graphs, mods and Studio tools read and write components
+  through systems and command buffers; they do not keep their own object per entity.
+- **Not world objects** (and therefore allowed as ordinary C++ types): math and value types, containers, the ECS
+  itself, engine services and backends (RHI, file I/O, network transport, audio device, asset loaders), editor UI
+  widgets and tool code. They must not own world or gameplay state: such state is a component, and systems reach a
+  service through an ECS resource. GPU resources and presentation-only data stay out of authoritative simulation,
+  as the entity rule below says, but are still attached to entities through components.
+- **Existing code is not refactored for this rule alone.** Legacy object-style code (`GameCore` fields, `fps::Actor`,
+  per-module vectors) is debt: do not extend it, do not copy its pattern, and when new work needs it, move the part you
+  need to components and systems (see "Everything runs on ECS" above and the universal ECS mechanic contract below).
+- **Review gate.** A design, plan, skill or patch that introduces an object model for world or gameplay state is
+  rejected and redone as components and systems before any code lands. If a shared ECS API you need is missing,
+  extend the ECS first; never work around it with objects.
+- **Declared access and the debt guard (2026-12-14).** Register every new system with a `SystemAccess`
+  declaration (`engine/sim/SystemAccess.h`): `sim.addSystem(SystemAccess::named("x").read<A>().write<B>()
+  .writeResource<R>().stage("..."), fn)`. `Simulation::setAccessAudit(true)` (tests, Studio profiler) reports every
+  component or resource a declared system changes without declaring it. CTest `ecs_only_engine`
+  (`tools/ecs/check_ecs.py`) counts the existing object-model debt per file in `tools/ecs/ecs_debt.json`
+  (undeclared systems, objects in components, per-entity stores and maps, `virtual` in simulation code); a new hit
+  fails, and the limits only go down (`--lower` after a migration). Audit and migration stages E0-E9:
+  `docs/agents/ecs-only-audit.md`.
+
 ## Все объекты сцены — Entity (обязательное правило, 2026-11-20)
 
 Любой объект сцены/мира должен быть entity с устойчивой идентичностью и

@@ -749,7 +749,7 @@ void GameGroundFx::drawProgress(Renderer3D& r, const MapGrid& g, const GameView&
     for (uint32_t i : marked_) {
         if (i >= g.dig.size() || !g.dig[i] || !memD_[i] || (fog && (*vision)[i] != 2)) continue;
         const DiggableDef& d = rules_->diggables[std::min(size_t(g.dig[i] - 1), rules_->diggables.size() - 1)];
-        if (d.hardness.raw <= 0 || g.digHp[i] >= d.hardness) continue;
+        if (d.hardness <= Real{} || g.digHp[i] >= d.hardness) continue;
         const float p = std::clamp(1.0f - float((g.digHp[i] / d.hardness).toDouble()), 0.0f, 1.0f);
         const int x = int(i) % g.w, y = int(i) / g.w;
         const float X = float(x), Z = float(y), t = digTop(g, v, x, y) + 0.02f;

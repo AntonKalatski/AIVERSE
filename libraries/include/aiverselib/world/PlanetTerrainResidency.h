@@ -34,7 +34,7 @@ inline int planetTerrainCell(const game::Surface& surface,int body,Vec3 position
     if(!surface.tab||body<0||size_t(body)>=surface.bodies.size()||
        !game::Surface::onSphere(position)||surface.bodyAt(position)!=body)return -1;
     const auto local=position-game::Surface::anchor(body);
-    const auto limit=Fixed::fromInt(1500);
+    const auto limit=Real::fromInt(1500);
     if(local==Vec3{}||fxAbs(local.x)>limit||fxAbs(local.y)>limit||fxAbs(local.z)>limit)return -1;
     return surface.cellAt(position);
 }

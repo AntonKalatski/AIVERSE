@@ -81,7 +81,7 @@ inline PlanetForestOverlays buildPlanetForestOverlays(const editor::MapDoc& doc,
             if(at->getStr("body")!=body.id)continue;
             const auto face=(*at)["face"].integer(-1);
             const auto x=(*at)["x"].toDouble(NAN),y=(*at)["y"].toDouble(NAN);
-            if(!(*at)["face"].isNumber()||face<0||face>5||(*at)["face"].fx()!=Fixed::fromInt(face)||
+            if(!(*at)["face"].isNumber()||face<0||face>5||(*at)["face"].fx()!=Real::fromInt(face)||
                !std::isfinite(x)||!std::isfinite(y)||x<0||y<0||x>body.faceSize||y>body.faceSize){++out.rejected;continue;}
             const auto id=uint32_t(wp::planetBankInteger(item,"species",0,1,1000000));
             const auto key=uint64_t(wp::planetBankInteger(item,"key",0,1,1000000000));
@@ -100,7 +100,7 @@ inline PlanetForestOverlays buildPlanetForestOverlays(const editor::MapDoc& doc,
             plant.environment.nutrientsPermille=uint32_t(wp::planetBankInteger(forest,"baselineNutrients",500,0,1000));
             const auto direction=cube.dirFromFace(int(face),(*at)["x"].fx(),(*at)["y"].fx());
             const auto up=render::normalize(StudioPlanetPreview::f3(direction));
-            int canonical;Fixed ca,cb;cube.faceFromDir(direction,canonical,ca,cb);
+            int canonical;Real ca,cb;cube.faceFromDir(direction,canonical,ca,cb);
             Vec3 east,south;spatial::CubeSphere::faceTangents(canonical,direction,east,south);
             const auto right=render::normalize(StudioPlanetPreview::f3(east));
             const auto forward=render::normalize(render::cross(right,up));

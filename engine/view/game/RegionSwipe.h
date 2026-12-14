@@ -12,7 +12,7 @@ class RegionSwipe {
 public:
     struct Anchor { Entity entity; int region=-1; uint8_t owner=0; render::float3 point{}; int count=0,landCells=0; std::string infoKey; int ability[3]={-1,-1,-1}; };
     struct Arrow { render::float3 from,to; double until=0; };
-    struct PreviewUnit {Entity entity;Fixed x,z;int region=-1,cell=-1,orderRegion=-1;bool groupEligible=true;};
+    struct PreviewUnit {Entity entity;Real x,z;int region=-1,cell=-1,orderRegion=-1;bool groupEligible=true;};
     bool enabled=false, dragging=false;
     int ratio=50;
     std::map<int,Anchor> anchors;
@@ -27,7 +27,7 @@ public:
         const auto tag=rules.tagMask(config_.getStr("anchorTag"));
         std::map<int,int> anchorCounts;
         world.each<Unit,Owner,Transform>([&](Entity e,const Unit& u,const Owner& o,const Transform& t){
-            if (!(rules.types[u.type].tags&tag)||u.hp<=Fixed{})return;
+            if (!(rules.types[u.type].tags&tag)||u.hp<=Real{})return;
             int r=region(float(t.pos.x.toDouble()),float(t.pos.z.toDouble())); if(r<0)return;
             Anchor a; a.entity=e;a.owner=o.player;a.region=r;a.point={float(t.pos.x.toDouble()),0.2f,float(t.pos.z.toDouble())};
             for(int i=0;i<3;++i)for(size_t j=0;j<rules.types[u.type].abilities.size();++j)
@@ -69,7 +69,7 @@ public:
             }
         }
         world.each<Unit,Owner,Transform>([&](Entity e,const Unit& u,const Owner& o,const Transform& t){
-            if(!(rules.types[u.type].tags&(units|singleTag))||u.hp<=Fixed{})return;
+            if(!(rules.types[u.type].tags&(units|singleTag))||u.hp<=Real{})return;
             auto it=anchors.find(region(float(t.pos.x.toDouble()),float(t.pos.z.toDouble())));
             if((rules.types[u.type].tags&units)&&it!=anchors.end()&&it->second.owner==o.player)++it->second.count;
             int orderRegion=-1;const auto prefix=config_.getStr("orderTargetCellVariablePrefix");
@@ -89,7 +89,7 @@ public:
     }
     void begin(render::float3 p) {
         cancel();cursor=p;gestureStart_=p;gestureStarts_.clear();
-        const float radius=std::max(0.0f,float(config_.getFx("singleUnitRadius",Fixed::fromInt(1)).toDouble()));
+        const float radius=std::max(0.0f,float(config_.getFx("singleUnitRadius",Real::fromInt(1)).toDouble()));
         float distance=radius*radius;
         for(const auto& u:singleUnits_){
             if(u.unit.region<0&&!(u.air&&config_.getBool("singleUnitAirRoutes",false)))continue;
@@ -135,13 +135,13 @@ public:
             return preview_;
         }
         const int total=grid_->w*grid_->h;std::vector<int> distance(size_t(total),-1),queue;
-        std::vector<std::pair<Fixed,Fixed>> edges;
+        std::vector<std::pair<Real,Real>> edges;
         auto neighbors=[&](int c,auto fn){const int x=c%grid_->w,z=c/grid_->w;for(auto [dx,dz]:{std::pair{-1,0},std::pair{1,0},std::pair{0,-1},std::pair{0,1}}){int nx=x+dx,nz=z+dz;if(nx>=0&&nz>=0&&nx<grid_->w&&nz<grid_->h)fn(nz*grid_->w+nx);}};
         auto owned=[&](int c){return size_t(c)<grid_->territory.size()&&grid_->territory[size_t(c)]==me_;};
         const auto& targetRegions=scriptedGroups_?canonicalRegions_:regions_;
         for(int c=0;c<total;++c)if(targetRegions[size_t(c)]==target)neighbors(c,[&](int n){
             if(targetRegions[size_t(n)]<0||targetRegions[size_t(n)]==target)return;
-            edges.push_back({Fixed::fromRatio(c%grid_->w+n%grid_->w+1,2),Fixed::fromRatio(c/grid_->w+n/grid_->w+1,2)});
+            edges.push_back({Real::fromRatio(c%grid_->w+n%grid_->w+1,2),Real::fromRatio(c/grid_->w+n/grid_->w+1,2)});
             if(owned(n)&&distance[size_t(n)]<0){distance[size_t(n)]=0;queue.push_back(n);}
         });
         if(scriptedGroups_) {
@@ -153,25 +153,25 @@ public:
                 for(auto [dx,dz]:{std::pair{-1,0},std::pair{1,0},std::pair{0,-1},std::pair{0,1}}) {
                     int nx=x+dx,nz=z+dz;
                     if(nx>=0&&nz>=0&&nx<grid_->w&&nz<grid_->h&&targetRegions[size_t(nz*grid_->w+nx)]==target)continue;
-                    edges.push_back({Fixed::fromRatio(2*x+1+dx,2),Fixed::fromRatio(2*z+1+dz,2)});
+                    edges.push_back({Real::fromRatio(2*x+1+dx,2),Real::fromRatio(2*z+1+dz,2)});
                 }
             }
         }
         for(size_t i=0;i<queue.size();++i)neighbors(queue[i],[&](int n){if(regions_[size_t(n)]>=0&&owned(n)&&distance[size_t(n)]<0){distance[size_t(n)]=distance[size_t(queue[i])]+1;queue.push_back(n);}});
-        struct Rank {PreviewUnit unit;int distance;Fixed near;int count=1;bool reserve=false;};
+        struct Rank {PreviewUnit unit;int distance;Real near;int count=1;bool reserve=false;};
         for(int source:sources){if(source==region(cursor.x,cursor.z))continue;std::vector<Rank> ranked;
             const auto route=reserveOrigins_.find({source,target});
             if(reserveCounts_.contains(source)&&(route==reserveOrigins_.end()||route->second<0||route->second>=total))continue;
             const auto start=arrowStart(source);const int originalSource=previewRegion(start.x,start.z);
-            auto nearDistance=[&](Fixed ux,Fixed uz){Fixed near=Fixed::fromInt(1000000);for(auto [x,z]:edges){auto dx=x-ux,dz=z-uz;near=std::min(near,dx*dx+dz*dz);}return near;};
+            auto nearDistance=[&](Real ux,Real uz){Real near=Real::fromInt(1000000);for(auto [x,z]:edges){auto dx=x-ux,dz=z-uz;near=std::min(near,dx*dx+dz*dz);}return near;};
             for(const auto& u:units_)if(u.region==source&&u.orderRegion!=target&&u.cell>=0&&u.cell<total&&distance[size_t(u.cell)]>=0&&(!scriptedGroups_||u.groupEligible||canonicalRegions_[size_t(u.cell)]==originalSource)){
-                Fixed near=Fixed::fromInt(1000000);for(auto [x,z]:edges){auto dx=x-u.x,dz=z-u.z;near=std::min(near,dx*dx+dz*dz);}ranked.push_back({u,distance[size_t(u.cell)],near});
+                Real near=Real::fromInt(1000000);for(auto [x,z]:edges){auto dx=x-u.x,dz=z-u.z;near=std::min(near,dx*dx+dz*dz);}ranked.push_back({u,distance[size_t(u.cell)],near});
             }
             auto count=reserveCounts_.find(source);auto origin=reserveOrigins_.find({source,target});
             if(count!=reserveCounts_.end()&&count->second>0&&origin!=reserveOrigins_.end()) {
                 int c=origin->second;
                 if(c>=0&&c<total&&owned(c)&&distance[size_t(c)]>=0) {
-                    PreviewUnit virtualUnit;virtualUnit.x=Fixed::fromRatio(2*(c%grid_->w)+1,2);virtualUnit.z=Fixed::fromRatio(2*(c/grid_->w)+1,2);
+                    PreviewUnit virtualUnit;virtualUnit.x=Real::fromRatio(2*(c%grid_->w)+1,2);virtualUnit.z=Real::fromRatio(2*(c/grid_->w)+1,2);
                     ranked.push_back({virtualUnit,distance[size_t(c)],nearDistance(virtualUnit.x,virtualUnit.z),count->second,true});
                 }
             }
@@ -190,11 +190,11 @@ public:
     }
     int count() const {preview();return previewCount_;}
     int previewRatio() const {return single_.valid()?100:ratio;}
-    bool favorable() const {auto it=anchors.find(region(cursor.x,cursor.z));if(it==anchors.end())return false;const double strength=config_.getFx(it->second.owner?"previewDefence":"previewNeutralStrength",Fixed::fromInt(1)).toDouble();return it->second.owner==me_||double(count())*count()>double(it->second.count)*it->second.count*strength;}
+    bool favorable() const {auto it=anchors.find(region(cursor.x,cursor.z));if(it==anchors.end())return false;const double strength=config_.getFx(it->second.owner?"previewDefence":"previewNeutralStrength",Real::fromInt(1)).toDouble();return it->second.owner==me_||double(count())*count()>double(it->second.count)*it->second.count*strength;}
     template<class Issue> void cancelFlow(Simulation& sim,GameCore& module,render::float3 point,Issue issue) {
         Entity best;float distance=1.4f*1.4f;const auto tag=module.rules().tagMask(config_.getStr("unitTag"));
         sim.world().each<Unit,Owner,Transform>([&](Entity e,const Unit& u,const Owner& o,const Transform& t){
-            if(o.player!=me_||u.hp<=Fixed{}||!(module.rules().types[u.type].tags&tag))return;
+            if(o.player!=me_||u.hp<=Real{}||!(module.rules().types[u.type].tags&tag))return;
             float dx=float(t.pos.x.toDouble())-point.x,dz=float(t.pos.z.toDouble())-point.z,d=dx*dx+dz*dz;
             if(d<distance){best=e;distance=d;}
         });
@@ -209,11 +209,11 @@ public:
     template<class Issue> void release(double time,Issue issue) {
         if(dragging&&valid()&&singleUnit()){
             const auto& u=*singleUnit();Command c;c.type=kCmdAbility;c.units={u.unit.entity};c.param=u.ability;
-            c.point={Fixed::fromRatio(int64_t(cursor.x*256),256),Fixed{},Fixed::fromRatio(int64_t(cursor.z*256),256)};
+            c.point={Real::fromRatio(int64_t(cursor.x*256),256),Real{},Real::fromRatio(int64_t(cursor.z*256),256)};
             c.target=anchors.at(region(cursor.x,cursor.z)).entity;issue(c);
             arrows.push_back({gestureStart_,cursor,time+1.4});
         }else if(dragging&&valid())for(int r:sources){if(r==region(cursor.x,cursor.z))continue;auto a=sourceAnchor(r);int i=ratio==35?0:ratio==50?1:2;if(a.ability[i]<0)continue;
-            Command c;c.type=kCmdAbility;c.units={a.entity};c.param=a.ability[i];c.point={Fixed::fromRatio(int64_t(cursor.x*256),256),Fixed{},Fixed::fromRatio(int64_t(cursor.z*256),256)};c.target=anchors.at(region(cursor.x,cursor.z)).entity;issue(c);arrows.push_back({arrowStart(r),cursor,time+1.4});}
+            Command c;c.type=kCmdAbility;c.units={a.entity};c.param=a.ability[i];c.point={Real::fromRatio(int64_t(cursor.x*256),256),Real{},Real::fromRatio(int64_t(cursor.z*256),256)};c.target=anchors.at(region(cursor.x,cursor.z)).entity;issue(c);arrows.push_back({arrowStart(r),cursor,time+1.4});}
         cancel();
     }
     render::float3 controlFlagPoint(const Anchor& a) const {
@@ -362,13 +362,13 @@ private:
         }
         return anchors.at(group);
     }
-    void rebuildRegions(const std::map<std::string,Fixed>& vars){
+    void rebuildRegions(const std::map<std::string,Real>& vars){
         regions_.assign(grid_->region.begin(),grid_->region.end());
         scriptedGroups_=false;canonicalRegions_.clear();originalRegionKeys_.clear();
         const auto& groups=config_["regionGroups"];
         const auto enabled=vars.find(groups.getStr("enabledVar"));
         const auto prefix=groups.getStr("groupPrefix");
-        if(!prefix.empty()&&enabled!=vars.end()&&enabled->second>Fixed{}) {
+        if(!prefix.empty()&&enabled!=vars.end()&&enabled->second>Real{}) {
             scriptedGroups_=true;
             // Canonical region cells are stable independently of JSON region IDs.
             std::map<int,int> canonical;

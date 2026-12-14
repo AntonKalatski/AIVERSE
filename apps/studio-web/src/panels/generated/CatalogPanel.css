@@ -3,9 +3,18 @@
 .studio-panel-catalog .catalog-search .au-input{flex:1 1 140px;min-width:0}
 .studio-panel-catalog .catalog-search .au-select{flex:0 0 auto}
 .studio-panel-catalog .catalog-list{display:flex;flex-direction:column;gap:2px}
-.studio-panel-catalog .catalog-meta{display:inline-flex;gap:var(--au-space-2);align-items:center;color:var(--au-text-muted)}
+.studio-panel-catalog .catalog-meta{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:2px var(--au-space-2);align-items:center;color:var(--au-text-muted)}
+.studio-panel-catalog .catalog-list .au-list-row__label{min-width:8em}
 .studio-panel-catalog .catalog-muted{color:var(--au-text-muted);margin:0}
 .studio-panel-catalog .catalog-preview{display:block;width:100%;height:auto;border-radius:var(--au-radius-md);margin-bottom:var(--au-space-2)}
 .studio-panel-catalog .catalog-facts{display:grid;grid-template-columns:auto 1fr;gap:4px var(--au-space-3);margin:var(--au-space-2) 0 0}
 .studio-panel-catalog .catalog-facts dt{color:var(--au-text-muted)}
 .studio-panel-catalog .catalog-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.studio-panel-catalog .catalog-row{display:flex;flex-wrap:wrap;gap:var(--au-space-2);align-items:center;margin-top:var(--au-space-2)}
+.studio-panel-catalog .catalog-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--au-space-2);margin-top:var(--au-space-2)}
+.studio-panel-catalog .catalog-pack-group h4{margin:var(--au-space-3) 0 var(--au-space-1);color:var(--au-text-muted);font-size:12px;font-weight:600}
+.studio-panel-catalog .catalog-pack-items{display:flex;flex-direction:column;gap:4px}
+.studio-panel-catalog .catalog-pack-item{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:var(--au-space-2);align-items:center;min-width:0}
+.studio-panel-catalog .catalog-pack-item img,.studio-panel-catalog .catalog-pack-thumb{display:block;width:40px;height:40px;object-fit:cover;border-radius:var(--au-radius-sm);background:var(--au-panel-raised)}
+.studio-panel-catalog .catalog-pack-name{display:flex;flex-direction:column;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.studio-panel-catalog .catalog-pack-name small{color:var(--au-text-muted)}

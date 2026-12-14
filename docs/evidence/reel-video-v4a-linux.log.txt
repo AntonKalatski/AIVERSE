@@ -1,0 +1,22 @@
+  sync: flash at 1.000 s, click at 1.000 s (expected 1.000)
+  sync: flash at 0.500 s, click at 0.500 s (expected 0.500)
+  drops: 6 of 60 taken, 54 dropped, 6 written
+video_clip: all checks passed
+REEL video core: PASS
+REEL video player: PASS
+REEL camera: PASS
+  h264.mp4: decodable=False (no decoder for video codec h264 (avc1) in this build)
+REEL video ops: PASS
+  ffprobe: mjpeg,45 | pcm_s16le,72000
+  captures/clips/match.mov: 45 pictures 480x270, 1235235 bytes
+REEL clip ops: PASS
+  video color: NV12/I420 -> RGBA and RGBA -> NV12, RGBA halving, 4 color spaces x 5 sizes + one sliced 2688x1600 frame, bit-identical
+COMPUTE GPU twins PASS
+FEATURE {"declared_status": "pass", "id": "reel-video", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["camera_grab", "camera_list", "video_codecs", "video_frame", "video_info", "video_list", "video_preview"]}
+twin catalog: no video/clip findings
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 294 files / 1477 Q16 bridge uses (q16/fromQ16/kQ16One))
+0 error(s), 123 warning(s)
+studio-web typecheck: PASS
+# pass 96
+# fail 0

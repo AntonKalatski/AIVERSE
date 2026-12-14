@@ -14,3 +14,6 @@ docs/evidence/physical-units-mac.log.txt text eol=lf
 docs/evidence/coordinate-frames-mac.log.txt text eol=lf
 docs/evidence/time-series-mac.log.txt text eol=lf
 tests/xr/fixtures/*.json text eol=lf
+# Plugin files are checked by sha256: keep the bytes the digests were made from (no CRLF on checkout).
+examples/studio-plugins/** text=auto eol=lf
+tools/studio-plugins/*.json text eol=lf

@@ -11,7 +11,7 @@ struct ForestSpeciesProfile {
 inline int64_t forestProfileInteger(const Json& j,const char* key,int64_t fallback,int64_t low,int64_t high){
     if(!j.has(key))return fallback;
     const auto& v=j[key];
-    if(!v.isNumber()||v.fx().raw%Fixed::kOne||v.integer()<low||v.integer()>high)
+    if(!v.isNumber()||q16(v.fx())%kQ16One||v.integer()<low||v.integer()>high)
         throw JsonError(std::string("world.terraweaveForest.")+key+": invalid integer");
     return v.integer();
 }

@@ -118,7 +118,7 @@ static std::uint64_t run(bool cow) {
     require(water.sample.flow.x == 3_fx, "NEREID current changed unexpectedly");
     pn::HazardCell fire{};
     require(pn::hazardAt(world, -1, -1, fire) &&
-            fire.waterDepth == Fixed{}, "PHYSIS double shallow-flood authority");
+            fire.waterDepth == Real{}, "PHYSIS double shallow-flood authority");
 
     bridge::NatureWaterContactView both;
     require(bridge::readNatureWaterContact(world, host->observer, both) &&

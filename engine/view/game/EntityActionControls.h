@@ -56,7 +56,7 @@ public:
         player_=player;
         const auto& rules=module.rules();const auto& vars=module.state(sim).trig.vars;
         sim.world().each<Unit,Owner,Transform>([&](Entity e,const Unit& u,const Owner& owner,const Transform& t){
-            if (player==0 || owner.player!=player || u.hp<=Fixed{}) return;
+            if (player==0 || owner.player!=player || u.hp<=Real{}) return;
             for (const auto& def : definitions.items()) {
                 if (!(rules.types[u.type].tags & rules.tagMask(def.getStr("tag")))) continue;
                 const auto id=def.getStr("ability");
@@ -103,7 +103,7 @@ public:
         if(item && item->enabled && overWorld && dragged && std::isfinite(point.x) && std::isfinite(point.z)
             && point.x>=0 && point.z>=0 && point.x<width_ && point.z<height_) {
             Command c;c.type=kCmdAbility;c.units={item->entity};c.param=item->ability;
-            c.point={Fixed::fromRatio(int64_t(point.x*256),256),Fixed{},Fixed::fromRatio(int64_t(point.z*256),256)};
+            c.point={Real::fromRatio(int64_t(point.x*256),256),Real{},Real::fromRatio(int64_t(point.z*256),256)};
             result=std::move(c);
         }
         cancel();return result;

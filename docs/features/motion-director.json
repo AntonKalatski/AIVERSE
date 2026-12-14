@@ -7,26 +7,51 @@
     "apps/editor/core/MotionDirectorOps.cpp",
     "apps/editor/core/MotionDirectorOps.h",
     "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/MotionDirectorPanel.css",
+    "apps/studio-web/src/panels/MotionDirectorPanel.tsx",
+    "apps/studio-web/src/panels/SequencerTimeline.tsx",
+    "apps/studio-web/src/panels/motionDirectorModel.ts",
+    "apps/studio-web/tests/motionDirector.test.mjs",
     "docs/agent-handoffs/motion-director-g1.md",
     "docs/agent-handoffs/motion-director-g2.md",
     "docs/agent-handoffs/motion-director-g3.md",
+    "docs/agent-handoffs/motion-director-g4.md",
+    "docs/agent-handoffs/motion-director-g5.md",
+    "docs/agent-handoffs/motion-director-g6.md",
+    "docs/agent-handoffs/motion-director-g7.md",
     "docs/agent-handoffs/motion-director-initial.md",
     "docs/agents/feature-policy.json",
     "docs/agents/motionweave.md",
+    "docs/devlog/entries/2026-12-13-motion-director.json",
     "docs/devlog/systems.json",
+    "docs/evidence/motion-director-g5-gizmos.png",
+    "docs/evidence/motion-director-g7-external-audit.png",
     "docs/features/motion-director.json",
+    "docs/motion-director.md",
     "engine/animation/director/ClipBake.h",
+    "engine/animation/director/ExternalMotionProvider.h",
+    "engine/animation/director/GpuMotionEval.h",
     "engine/animation/director/MotionPath.h",
     "engine/animation/director/MotionProvider.h",
     "engine/animation/director/MotionSequence.h",
     "engine/animation/director/StubMotionProvider.h",
+    "engine/compute/ComputeTwinCatalog.h",
     "engine/core/CurveKernels.h",
     "engine/core/FixedCurves.h",
+    "examples/animation/motion-provider/sway.provider.json",
+    "examples/animation/motion-provider/sway_provider.py",
     "skills/gameplay/aiverse-motionweave/SKILL.md",
     "tests/animation/motion_director_core.cpp",
+    "tests/animation/motion_director_external.cpp",
     "tests/animation/motion_director_flag_off.py",
     "tests/animation/motion_director_ops.py",
-    "tests/animation/motion_director_stub.cpp"
+    "tests/animation/motion_director_stub.cpp",
+    "tests/render/motion_director_gpu_fixture.h",
+    "tests/render/motion_director_gpu_gles.cpp",
+    "tests/render/motion_director_gpu_metal.mm",
+    "tests/render/motion_director_gpu_vulkan.cpp",
+    "tools/mcp/audit_registry.py"
   ],
   "traits": {
     "editable": true,
@@ -36,9 +61,12 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Stages G0-G3 implemented: curve kernels, root path, sequence document, MotionProvider + registry + director.stub, ClipBake, motion_* editor/MCP operations with retarget. Studio panel, gizmos, GPU twin, external provider example are later stages (G4-G7).",
-      "evidence": []
+      "status": "pass",
+      "note": "All stages G0-G7 implemented: core document/path/sampling, MotionProvider + director.stub, ClipBake, motion_* ops + retarget, Studio sequencer panel, top/side drag gizmos via InputFlow, GPU twin of frame evaluation, neural.locomotion + external-process providers with host audit. Flag AIVERSE_MOTION_DIRECTOR ON by default in 4.1.0.",
+      "evidence": [
+        "docs/evidence/motion-director-41-linux.json",
+        "docs/agent-handoffs/motion-director-g7.md"
+      ]
     },
     "architecture": {
       "status": "pass",
@@ -50,9 +78,9 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "Public headers MotionSequence.h, MotionPath.h, MotionProvider.h, StubMotionProvider.h, ClipBake.h, CurveKernels.h; exercised by the core/stub tests and by the editor operations.",
+      "note": "Public headers MotionSequence.h, MotionPath.h, MotionProvider.h, StubMotionProvider.h (plan/evaluateStubFrame/audit), ExternalMotionProvider.h, ClipBake.h, GpuMotionEval.h, CurveKernels.h; exercised by core/stub/external tests, GPU runners and the editor operations.",
       "evidence": [
-        "docs/evidence/motion-director-g3-on-linux.json"
+        "docs/evidence/motion-director-41-linux.json"
       ]
     },
     "skill": {
@@ -72,14 +100,21 @@
       ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Studio panel motion_director (generic SequencerTimeline, inspectors, top/side views with InputFlow drag gizmos through studio.panelInput, provider picker with capabilities, neural fields, JSON params, constraint report). Captured with the real panel bundle against the headless workspace; native WebView on macOS/Windows not run here.",
+      "evidence": [
+        "docs/evidence/motion-director-g4-panel.png",
+        "docs/evidence/motion-director-g5-gizmos.png",
+        "docs/evidence/motion-director-g7-external-audit.png",
+        "docs/evidence/motion-director-41-linux.json"
+      ]
     },
     "inspector": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Per-lane inspectors in the panel (root timing, targets, key poses, prompts, events) edit the draft; saved through motion_set with revisions.",
+      "evidence": [
+        "docs/evidence/motion-director-g4-panel.png"
+      ]
     },
     "persistence": {
       "status": "pass",
@@ -95,19 +130,25 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Bulk frame evaluation has a GPU twin (GpuMotionEval.h, one thread per frame); lavapipe/llvmpipe 1441 frames x 53 nodes within tolerance. Editor-scale CPU path unchanged.",
+      "evidence": [
+        "docs/evidence/motion-director-41-linux.json"
+      ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Linux: Vulkan (lavapipe) and GLES (llvmpipe) twin runners pass; Metal runner builds on the Mac gate (requested); web Studio panel builds and tests pass.",
+      "evidence": [
+        "docs/evidence/motion-director-41-linux.json"
+      ]
     },
     "dependencies": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "engine/ includes no libraries/ (layer check); editor links aiverse_neural_motion only with the flag; external providers run out of process, never from project files.",
+      "evidence": [
+        "docs/evidence/motion-director-41-linux.json"
+      ]
     },
     "headless": {
       "status": "pass",
@@ -117,15 +158,18 @@
       ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "examples/animation/motion-provider (external provider protocol aiverse.motion/1), run end to end by motion_director_ops.py.",
+      "evidence": [
+        "examples/animation/motion-provider/sway_provider.py",
+        "tests/animation/motion_director_ops.py"
+      ]
     },
     "tests": {
       "status": "pass",
-      "note": "Flag ON: core, stub and motion_director_ops (headless Workspace) tests, MCP registry audit. Flag OFF (default): aiversemcp lists no motion_* tools, core/stub tests pass. Plus numeric/genre/contract/skill guards on Linux.",
+      "note": "Flag ON (default): core, stub, external adapter, motion_director_ops (incl. neural/external providers and audit), GPU twin Vulkan+GLES, Studio web tests, MCP registry audit with the motion_director family. Flag OFF: aiversemcp lists no motion_* tools (G3 evidence, flag_off test).",
       "evidence": [
-        "docs/evidence/motion-director-g3-on-linux.json",
+        "docs/evidence/motion-director-41-linux.json",
         "docs/evidence/motion-director-g3-flag-off-linux.json"
       ]
     },
@@ -135,18 +179,29 @@
       "evidence": [
         "docs/agent-handoffs/motion-director-g1.md",
         "docs/agent-handoffs/motion-director-g2.md",
-        "docs/agent-handoffs/motion-director-g3.md"
+        "docs/agent-handoffs/motion-director-g3.md",
+        "docs/agent-handoffs/motion-director-g4.md",
+        "docs/agent-handoffs/motion-director-g5.md",
+        "docs/agent-handoffs/motion-director-g6.md",
+        "docs/agent-handoffs/motion-director-g7.md"
       ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "User guide docs/motion-director.md (sequence, Studio, providers, writing an external provider, MCP, native API), area rules in docs/agents/motionweave.md and the aiverse-motionweave skill.",
+      "evidence": [
+        "docs/motion-director.md",
+        "docs/agents/motionweave.md",
+        "skills/gameplay/aiverse-motionweave/SKILL.md"
+      ]
     },
     "publishing": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Devlog entry with the Studio captures and roadmap item motion-director done on landing in main.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-motion-director.json",
+        "docs/devlog/systems.json"
+      ]
     }
   },
   "integrations": {
@@ -177,6 +232,7 @@
   "test_reports": [
     "docs/evidence/motion-director-g3-on-linux.json",
     "docs/evidence/motion-director-g3-flag-off-linux.json",
-    "docs/evidence/motion-director-g4-web-linux.json"
+    "docs/evidence/motion-director-g4-web-linux.json",
+    "docs/evidence/motion-director-41-linux.json"
   ]
 }

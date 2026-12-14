@@ -12,7 +12,7 @@ enum class WaterGeometryKind : uint8_t { Polygon=0, RiverSpline=1 };
 // Polygon: x/z vertices, halfWidth ignored; first/last are implicitly joined.
 // RiverSpline: centerline nodes, with interpolated halfWidth (metres).
 struct WaterGeometryPoint {
-    Fixed x{}, z{}, halfWidth{};
+    Real x{}, z{}, halfWidth{};
 };
 struct WaterGeometryComponent {
     WaterGeometryKind kind=WaterGeometryKind::Polygon;
@@ -29,7 +29,7 @@ inline bool validWaterGeometry(const WaterGeometryComponent& geometry) {
         case WaterGeometryKind::RiverSpline:
             if(geometry.points.size()<2)return false;
             for(const auto& point:geometry.points)
-                if(point.halfWidth<=Fixed{})return false;
+                if(point.halfWidth<=Real{})return false;
             return true;
         default:return false;
     }
@@ -43,17 +43,17 @@ inline bool pointInWaterPolygon(const WaterGeometryComponent& geometry,Vec2 poin
     for(size_t i=0,j=pts.size()-1;i<pts.size();j=i++) {
         const auto& a=pts[j];
         const auto& b=pts[i];
-        const Fixed dx=b.x-a.x, dz=b.z-a.z;
-        const Fixed px=point.x-a.x, pz=point.y-a.z;
+        const Real dx=b.x-a.x, dz=b.z-a.z;
+        const Real px=point.x-a.x, pz=point.y-a.z;
         // Include the boundary: adjacent body queries agree at a shared bank.
-        const Fixed cross=px*dz-pz*dx;
-        if(cross==Fixed{} &&
+        const Real cross=px*dz-pz*dx;
+        if(cross==Real{} &&
            point.x>=fxMin(a.x,b.x) && point.x<=fxMax(a.x,b.x) &&
            point.y>=fxMin(a.z,b.z) && point.y<=fxMax(a.z,b.z))
             return true;
         // Half-open crossings avoid double counts at vertices.
         if((a.z>point.y)!=(b.z>point.y)) {
-            const Fixed hitX=a.x+dx*((point.y-a.z)/dz);
+            const Real hitX=a.x+dx*((point.y-a.z)/dz);
             if(hitX>point.x)inside=!inside;
         }
     }
@@ -67,12 +67,12 @@ inline bool pointInWaterRiver(const WaterGeometryComponent& geometry,Vec2 point)
     for(size_t i=1;i<pts.size();++i) {
         const auto& a=pts[i-1];const auto& b=pts[i];
         const Vec2 origin{a.x,a.z},direction{b.x-a.x,b.z-a.z};
-        const Fixed lengthSq=direction.lengthSq();
-        if(lengthSq<=Fixed{})continue; // Zero-length segment has no area.
-        const Fixed t=fxClamp((point-origin).dot(direction)/lengthSq,
-                              Fixed{},1_fx);
+        const Real lengthSq=direction.lengthSq();
+        if(lengthSq<=Real{})continue; // Zero-length segment has no area.
+        const Real t=fxClamp((point-origin).dot(direction)/lengthSq,
+                              Real{},1_fx);
         const Vec2 closest=origin+direction*t;
-        const Fixed width=a.halfWidth+(b.halfWidth-a.halfWidth)*t;
+        const Real width=a.halfWidth+(b.halfWidth-a.halfWidth)*t;
         if((point-closest).lengthSq()<=width*width)return true;
     }
     return false;

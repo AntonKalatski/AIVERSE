@@ -92,7 +92,7 @@ inline CavePlanetBodyFrames certifyPlanetBodyCut(const CavePlanetBodyCutPlan& pl
     for(const auto& [id,p]:plan.regions){
         const auto& frame=frames.at(id);
         const auto point=[&](const SurfaceVertexKey& k){
-            return frame.toBody({Fixed::fromRaw(k[0]),Fixed::fromRaw(k[1]),Fixed::fromRaw(k[2])});
+            return frame.toBody({fromQ16(k[0]),fromQ16(k[1]),fromQ16(k[2])});
         };
         for(const auto& rim:p->rims)for(size_t i=0;i<rim.ring.size();++i){
             const auto a=point(rim.ring[i]),b=point(rim.ring[(i+1)%rim.ring.size()]);

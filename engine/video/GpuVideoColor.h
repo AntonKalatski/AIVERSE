@@ -1,10 +1,11 @@
 // GPU twin of REEL color conversion (VideoColor.h): Vulkan, GLES 3.1 and Metal from one shader body.
 // Integer arithmetic identical to the CPU reference, so the result is bit-identical (BitExact in
-// engine/compute/ComputeTwinCatalog.h): video.yuv_to_rgb and video.rgb_to_nv12.
+// engine/compute/ComputeTwinCatalog.h): video.yuv_to_rgb, video.rgb_to_nv12 and video.rgba_halve.
 //
 // Buffers (uint words, four samples per word, byte 0 in the low bits):
 //   yuvToRgba: Y plane, chroma (NV12: interleaved UV; I420: U plane followed by V plane at vOffset bytes), RGBA out.
 //   rgbaToNv12: RGBA in, Y plane out (strideY*height bytes), UV out (strideC*chromaHeight bytes).
+//   rgbaHalve: RGBA in (width x height), RGBA out (ceil(width/2) x ceil(height/2)), 2x2 box.
 // Large images are dispatched in slices of at most spatial::kMaxGpuQueryEntries threads (4K frames included).
 #pragma once
 #include "VideoColor.h"
@@ -78,6 +79,21 @@ inline constexpr char kToUv[] = R"S(
     }
     chroma[t]=word;
 )S";
+// One thread per output pixel of the halved picture.
+inline constexpr char kHalve[] = R"S(
+    uint t=i+uint(p.c.x);
+    int w=p.dims.x,h=p.dims.y,ow=(w+1)/2,oh=(h+1)/2;
+    if(t>=uint(ow*oh))return;
+    int x=int(t%uint(ow))*2,y=int(t/uint(ow))*2;
+    int x1=min(x+1,w-1),y1=min(y+1,h-1);
+    uint q0=src[uint(y*w+x)],q1=src[uint(y*w+x1)],q2=src[uint(y1*w+x)],q3=src[uint(y1*w+x1)];
+    uint o=0u;
+    for(uint s=0u;s<32u;s+=8u){
+        uint sum=((q0>>s)&255u)+((q1>>s)&255u)+((q2>>s)&255u)+((q3>>s)&255u);
+        o|=((sum+2u)>>2u)<<s;
+    }
+    dst[t]=o;
+)S";
 inline constexpr char kParams[] = "ivec4 dims; ivec4 a; ivec4 b; ivec4 c;";
 inline std::string toRgb(bool metal) {
     return spatial::gpuKernelSource(metal, {{"uint", "ylum"}, {"uint", "chroma"}, {"uint", "rgba", false}}, kParams, "", kToRgb);
@@ -87,6 +103,9 @@ inline std::string toY(bool metal) {
 }
 inline std::string toUv(bool metal) {
     return spatial::gpuKernelSource(metal, {{"uint", "rgba"}, {"uint", "chroma", false}}, kParams, "", kToUv);
+}
+inline std::string halve(bool metal) {
+    return spatial::gpuKernelSource(metal, {{"uint", "src"}, {"uint", "dst", false}}, kParams, "", kHalve);
 }
 } // namespace gpu_video_color_detail
 
@@ -102,7 +121,8 @@ public:
     bool initialize(gfx::Device& d) {
         if (!supported(d)) return false;
         using namespace gpu_video_color_detail;
-        return set_.initialize(d, {{toRgb(true), toRgb(false), 3}, {toY(true), toY(false), 2}, {toUv(true), toUv(false), 2}},
+        return set_.initialize(d, {{toRgb(true), toRgb(false), 3}, {toY(true), toY(false), 2}, {toUv(true), toUv(false), 2},
+                                   {halve(true), halve(false), 2}},
                                "REEL video color");
     }
     bool ready(const gfx::Device& d) const { return set_.ready(d); }
@@ -151,6 +171,21 @@ public:
         return lum && sliced(uint32_t(strideC / 4) * uint32_t(ch), [&](uint32_t first, uint32_t n) {
             p.c = {k.vr, k.vg, k.vb, int32_t(first)};
             return set_.encode(d, 2, {rgba, uv}, &p, sizeof p, n);
+        });
+    }
+
+    // RGBA8 words (width x height) -> ceil(width/2) x ceil(height/2) words, 2x2 box (rgbaHalve in VideoColor.h).
+    bool rgbaHalve(gfx::Device& d, gfx::BufferHandle src, gfx::BufferHandle dst, int width, int height) {
+        if (!set_.ready(d) || !d.frameSerial() || width <= 0 || height <= 0 || !spatial::gpuBuffersDistinct({src, dst}))
+            return false;
+        const uint64_t pixels = uint64_t(width) * uint64_t(height), out = uint64_t((width + 1) / 2) * uint64_t((height + 1) / 2);
+        using spatial::gpu_query_detail::bufferFits;
+        if (pixels > 0x7fffffffu || !bufferFits(d, src, size_t(pixels) * 4) || !bufferFits(d, dst, size_t(out) * 4)) return false;
+        GpuVideoColorParams p;
+        p.dims = {width, height, 0, 0};
+        return sliced(uint32_t(out), [&](uint32_t first, uint32_t n) {
+            p.c = {int32_t(first), 0, 0, 0};
+            return set_.encode(d, 3, {src, dst}, &p, sizeof p, n);
         });
     }
     void shutdown(gfx::Device& d) { set_.shutdown(d); }

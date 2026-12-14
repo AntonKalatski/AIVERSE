@@ -383,10 +383,14 @@ def cmd_start(args):
                                stderr=subprocess.DEVNULL).returncode == 0
 
     import gateway
+    from device_http import valid_web_origin
+    for o in args.web_origin:
+        if not valid_web_origin(o):
+            raise SystemExit("--web-origin %r: an https://host[:port] origin without a path" % o)
     wake = wake_command(args.wake, home, engine)
     try:
         server = gateway.serve(args.bind or host, port, str(cert), str(key), str(home / "bridge.db"),
-                               wake_argv=wake, home=str(home), verbose=True)
+                               web_origins=args.web_origin, wake_argv=wake, home=str(home), verbose=True)
     except OSError as e:
         raise SystemExit("Cannot listen on port %d (%s). Another bridge running? Use --port." % (port, e.strerror))
     # A phone on USB reaches the bridge through `adb reverse` on this computer's loopback: listen there too
@@ -395,7 +399,7 @@ def cmd_start(args):
     if (args.bind or host) not in ("127.0.0.1", "0.0.0.0", "::", "localhost"):
         try:
             loopback = gateway.serve("127.0.0.1", port, str(cert), str(key), str(home / "bridge.db"),
-                                     wake_argv=wake, home=str(home), verbose=True)
+                                     web_origins=args.web_origin, wake_argv=wake, home=str(home), verbose=True)
             import threading
             threading.Thread(target=loopback.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True).start()
         except OSError:
@@ -559,6 +563,8 @@ def main():
     s.add_argument("--host", help="LAN address to serve (default: detected)")
     s.add_argument("--bind", help="Bind address (default: --host; use 0.0.0.0 only if you must)")
     s.add_argument("--port", type=int, default=DEFAULT_PORT)
+    s.add_argument("--web-origin", action="append", default=[], metavar="HTTPS_ORIGIN",
+                   help="HTTPS origin a web Debug build is served from (CORS allowlist; repeatable), e.g. https://127.0.0.1:8444")
     s.add_argument("--ttl", type=int, default=SESSION_TTL, help="Session lifetime in seconds (60..86400)")
     s.add_argument("--wake", help="'claude' (Claude Code CLI) or a command run on new feedback (no shell)")
     s.add_argument("--no-pair", action="store_true", help="Do not create a pairing code at start")

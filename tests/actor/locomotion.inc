@@ -26,7 +26,7 @@ void locomotionModes() {
     const auto start=character(*sim,1).pos;step(*sim,dash);CHECK(mode(*sim)==LocomotionMode::Dash);
     for(int i=0;i<9;++i)step(*sim,dash);
     auto moved=character(*sim,1).pos-start;
-    CHECK(moved.z>2_fx&&moved.z<Fixed::fromRatio(26,10)&&fxAbs(moved.x)<Fixed::fromRatio(1,100)&&fxAbs(moved.y)<Fixed::fromRatio(1,10));
+    CHECK(moved.z>2_fx&&moved.z<Real::fromRatio(26,10)&&fxAbs(moved.x)<Real::fromRatio(1,100)&&fxAbs(moved.y)<Real::fromRatio(1,10));
     for(int i=0;i<5;++i)step(*sim,dash);CHECK(mode(*sim)==LocomotionMode::Ground&&character(*sim,1).grounded);
     // Save mid-dash and restore: same checksum, same locomotion state.
     sim=simulation(modes,open);for(int i=0;i<10;++i)step(*sim,idle);step(*sim,dash);step(*sim,dash);
@@ -40,13 +40,13 @@ void locomotionModes() {
     auto jump=run;jump.buttons|=actor::Jump;step(*sim,jump);
     bool ran=false;for(int i=0;i<5;++i){step(*sim,run);ran|=mode(*sim)==LocomotionMode::WallRun;}
     CHECK(ran);for(int i=0;i<40;++i)step(*sim,run);
-    CHECK(mode(*sim)==LocomotionMode::WallRun&&character(*sim,1).pos.y>Fixed::fromRatio(1,2)&&!character(*sim,1).grounded);
+    CHECK(mode(*sim)==LocomotionMode::WallRun&&character(*sim,1).pos.y>Real::fromRatio(1,2)&&!character(*sim,1).grounded);
     // Grapple (pull): aim up at the block, hold the button; the body is pulled up to the hook and lets go there.
     sim=simulation(modes,open);for(int i=0;i<10;++i)step(*sim,idle);
-    actor::Input hook;hook.pitch=Fixed::fromRatio(12,100);hook.buttons=actor::Grapple;
+    actor::Input hook;hook.pitch=Real::fromRatio(12,100);hook.buttons=actor::Grapple;
     step(*sim,hook);CHECK(mode(*sim)==LocomotionMode::Grapple&&fpsModule(*sim).locomotion(*sim,1)->anchored);
     const auto anchor=fpsModule(*sim).locomotion(*sim,1)->anchor;CHECK(anchor.y>9_fx&&anchor.y<=10_fx);
-    Fixed highest=character(*sim,1).pos.y;
+    Real highest=character(*sim,1).pos.y;
     for(int i=0;i<90&&mode(*sim)==LocomotionMode::Grapple;++i){step(*sim,hook);highest=fxMax(highest,character(*sim,1).pos.y);}
     CHECK(mode(*sim)!=LocomotionMode::Grapple&&highest>6_fx&&!fpsModule(*sim).locomotion(*sim,1)->anchored);
     // Releasing the button lets go at once.
@@ -80,10 +80,10 @@ void locomotionModes() {
     };
     actor::Input climb;climb.buttons=actor::Jump;
     auto hanging=replay(ledge,LocomotionMode::Ledge,climb);
-    CHECK(character(*hanging,1).grounded&&character(*hanging,1).pos.y>=Fixed::fromRatio(249,100));
-    CHECK(character(*hanging,1).pos.z>Fixed::fromRatio(35,100));
+    CHECK(character(*hanging,1).grounded&&character(*hanging,1).pos.y>=Real::fromRatio(249,100));
+    CHECK(character(*hanging,1).pos.z>Real::fromRatio(35,100));
     auto swimming=replay(pool,LocomotionMode::Swim,idle);
-    CHECK(character(*swimming,1).pos.y>Fixed::fromRatio(1,2));
+    CHECK(character(*swimming,1).pos.y>Real::fromRatio(1,2));
     actor::Input dive;dive.buttons=actor::Crouch;
     for(int n=0;n<45;++n)step(*swimming,dive);
     CHECK(fpsModule(*swimming).locomotion(*swimming,1)->state.submerged);
@@ -142,7 +142,7 @@ void locomotionModes() {
         CHECK(client.ready()&&server.rejected()==0);
         CHECK(client.predictedLocomotion().state.mode==(m==&ledge?LocomotionMode::Ledge:LocomotionMode::Swim));
         CHECK(client.predictedLocomotion().state.mode==mode(server.simulation()));
-        CHECK((client.predicted().pos-character(server.simulation(),1).pos).length()<Fixed::fromRatio(1,10));
+        CHECK((client.predicted().pos-character(server.simulation(),1).pos).length()<Real::fromRatio(1,10));
     }
     // Client prediction: the server sends the own locomotion bytes; the predicted pose and mode follow the server.
     for(const auto* rules:{&plain,&modes}){
@@ -160,7 +160,7 @@ void locomotionModes() {
         for(uint64_t now=4000;now<4600;now+=5){client.poll(now);server.poll(now);if(now%20==0){client.submit({});server.step();}}
         CHECK(client.ready()&&server.rejected()==0);
         const auto& own=character(server.simulation(),1);
-        CHECK((client.predicted().pos-own.pos).length()<Fixed::fromRatio(1,10));
+        CHECK((client.predicted().pos-own.pos).length()<Real::fromRatio(1,10));
         if(rules==&modes){
             CHECK(!client.snapshot().locomotion.empty());
             CHECK(client.predictedLocomotion().state.mode==fpsModule(server.simulation()).locomotion(server.simulation(),1)->state.mode);

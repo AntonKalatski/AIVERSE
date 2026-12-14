@@ -1,0 +1,56 @@
+[ OK ] fog_memory_records_and_orders
+[ OK ] fog_memory_off_by_default
+
+20 checks, 0 failed
+[ OK ] vision_fast_equals_reference_flat
+[ OK ] vision_fast_equals_reference_planet
+[ OK ] lens_stage47b2_terrain_dynamic_vision_late_owner_rollback_and_retry
+
+30 checks, 0 failed
+[ OK ] fx_silence_disarm_invisibility_lifesteal_onhit
+[ OK ] groundfx_visible_road_chunks_commit_together_or_rollback_on_late_upload_failure
+[ OK ] lens_stage48b2b_stale_visibility_map_or_camera_discards_private_lease
+[ OK ] lens_stage46_sheet_and_visibility_late_cohort_failure_rollback
+[ OK ] visibility_field_prepared_gpu_upload_never_mutates_live_on_failure_or_discard
+[ OK ] visibility_field_late_coordinator_failure_discards_private_gpu_texture
+[ OK ] visibility_field_rejects_stale_prepared_generation_and_skips_noop_upload
+[ OK ] visibility_field_gpu_init_failure_is_retryable
+[ OK ] visibility_field_gpu_build_rolls_back_buffers_texture_and_idle_refusal
+[ OK ] model_shadow_batches_preserve_visible_geometry
+[ OK ] atlas_mesh_is_convex_and_covers_every_visible_pixel
+
+429 checks, 0 failed
+[ OK ] client_match_save_and_replay_slots
+[ OK ] campaign_fight_wounds_survive_retreat_and_save
+[ OK ] save_numeric_mode_header
+[ OK ] i18n_saved_language_roundtrip
+[ OK ] mech_save_states_all_games
+[ OK ] native_modules_rollback_save_lua_commands
+[ OK ] modes_presets_stats_save_and_errors
+[ OK ] projectile_program_incompatible_delivery_and_changed_config_save
+[ OK ] projectile_program_loads_real_v4_projectile_save
+[ OK ] projectile_program_planet_seam_chains_and_save
+[ OK ] ai_bot_state_survives_save_load
+[ OK ] grid_fields_save_load_mid_burn_and_rollback
+[ OK ] raid_save_state_and_rollback
+[ OK ] env_save_load_continues_identically
+  (op error) erode / stamp are not available on planets (raise, lower, smooth, flatten, noise, set)
+[ OK ] planet_detail_editor_sculpt_seams_save
+[ OK ] direct_control_respawn_bots_determinism_save_and_rollback
+[ OK ] progression_bot_choices_determinism_save_rollback_and_lua
+[ OK ] encounters_determinism_save_and_rollback
+[ OK ] skillobj_save_load_and_determinism
+[ OK ] driving_determinism_save_and_rollback
+[ OK ] arsenal_determinism_save_and_rollback
+[ OK ] career_ladders_perks_commands_and_saves
+[ OK ] career_saved_with_the_account
+[ OK ] traffic_determinism_save_and_rollback
+[ OK ] traffic_city_determinism_and_saves_with_services_on_call
+[ OK ] traffic_population_determinism_and_saves
+[ OK ] traffic_population_commute_determinism_and_saves
+[ OK ] rules_split_editor_saves_back
+[ OK ] colliders_save_and_load
+[ OK ] atlas_tight_packing_keeps_shapes_apart_and_saves_area
+
+597 checks, 0 failed
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 294 files / 1477 Q16 bridge uses (q16/fromQ16/kQ16One))

@@ -49,7 +49,7 @@ public:
         size_t index=0;
         if(!region_.index(position,index))return false;
         const auto& s=samples_[index];
-        Fixed v{};
+        Real v{};
         if(channel=="wind_x")v=s.windVelocity.x;
         else if(channel=="wind_y")v=s.windVelocity.y;
         else if(channel=="wind_z")v=s.windVelocity.z;

@@ -398,7 +398,7 @@ void buildGrid(const Ctx& c, game::MapGrid& g, bool withObjects) {
         g.corner = cornersOut(c);
         const game::TerrainRules& tr = c.R.terrain;
         g.slopeLimit[0] = game::MapGrid::slopeUnits(tr.maxSlopeGround);
-        g.sandLimit = game::MapGrid::slopeUnits(tr.maxSlopeSand.raw < 0 ? tr.maxSlopeGround : tr.maxSlopeSand);
+        g.sandLimit = game::MapGrid::slopeUnits(tr.maxSlopeSand < Real{} ? tr.maxSlopeGround : tr.maxSlopeSand);
         g.buildLimit = game::MapGrid::slopeUnits(tr.buildSlope);
         for (size_t k = 0; k < tr.slopeClasses.size() && k < 15; ++k) g.slopeLimit[k + 1] = game::MapGrid::slopeUnits(tr.slopeClasses[k]);
         g.enableHeightfield(c.R.levelHeight);
@@ -465,7 +465,7 @@ void ensureConnectivity(Ctx& c) {
     if (c.connect == "none" || c.starts.size() < 2) return;
     const bool dig = c.digPlain != 0;
     const int32_t maxStep = c.model == game::TerrainModel::Heightfield
-        ? int32_t((int64_t(c.R.terrain.maxSlopeGround.raw) * kHU >> 16) * 7 / 10) : 0;   // margin under the limit
+        ? int32_t((int64_t(q16(c.R.terrain.maxSlopeGround)) * kHU >> 16) * 7 / 10) : 0;   // margin under the limit
     for (int round = 0; round < 12; ++round) {
         game::MapGrid g;
         buildGrid(c, g, false);

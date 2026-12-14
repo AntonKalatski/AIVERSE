@@ -38,7 +38,7 @@ enum class DriveControls : uint8_t { Tank, Stick };
 // vehicle has the driver's door only (enter range, exit speed, door side: DriveRules).
 struct VehicleType {
     int64_t type = 0;
-    Fixed length = Fixed::fromInt(1), width = Fixed::fromRatio(1, 2);
+    Real length = Real::fromInt(1), width = Real::fromRatio(1, 2);
     lm::VehicleControllerDef def;
     lm::VehicleSeatsDef seats;
 };
@@ -46,15 +46,15 @@ struct VehicleType {
 // rules "driving" (docs/driving.md); a host without the block fills the fields it needs (metersPerCell 1 on a metre map).
 struct DriveRules {
     bool enabled = false;
-    Fixed metersPerCell = Fixed::fromInt(4);       // host units -> metres (controller state is in metres)
-    Fixed enterRange = Fixed::fromInt(1);          // host units between the driver and the car body
-    Fixed exitSpeed = Fixed::fromInt(3);           // m/s: faster than this the doors stay shut
+    Real metersPerCell = Real::fromInt(4);       // host units -> metres (controller state is in metres)
+    Real enterRange = Real::fromInt(1);          // host units between the driver and the car body
+    Real exitSpeed = Real::fromInt(3);           // m/s: faster than this the doors stay shut
     DriveControls controls = DriveControls::Tank;
-    Fixed crashMinSpeed = Fixed::fromInt(5), crashDamage = Fixed::fromInt(4), restitution = Fixed::fromRatio(2, 10);
-    Fixed runOverMinSpeed = Fixed::fromInt(4), runOverDamage = Fixed::fromInt(15);
-    Fixed wreckDamage{};                           // damage to the driver when the car is destroyed under him
+    Real crashMinSpeed = Real::fromInt(5), crashDamage = Real::fromInt(4), restitution = Real::fromRatio(2, 10);
+    Real runOverMinSpeed = Real::fromInt(4), runOverDamage = Real::fromInt(15);
+    Real wreckDamage{};                           // damage to the driver when the car is destroyed under him
     uint32_t doorTicks = 0;                        // how long a door stays open after getting in / out (view)
-    Fixed doorSeconds = Fixed::fromRatio(1, 2);
+    Real doorSeconds = Real::fromRatio(1, 2);
     lm::VehicleSurfaceTable surfaces = lm::defaultVehicleSurfaces();   // road surfaces by name (rules "surfaces", VehicleSurfaces.h)
     std::vector<VehicleType> vehicles;             // sorted by type
     const VehicleType* type(int64_t t) const;      // binary search; null: not a vehicle
@@ -81,7 +81,7 @@ struct VehicleOccupant {
     Entity vehicle = kNullEntity;
     int64_t type = 0;
     Vec3 position{};
-    Fixed yaw{}, speed{};
+    Real yaw{}, speed{};
     int16_t deck = -1;
 };
 
@@ -91,7 +91,7 @@ std::vector<Entity> vehicleEntities(const World& w);
 VehicleDrive* driveOf(World& w, Entity vehicle);
 const VehicleDrive* driveOf(const World& w, Entity vehicle);
 Entity vehicleOf(const World& w, Entity driver);   // the vehicle this entity drives, or kNullEntity
-Fixed speedOf(const World& w, Entity vehicle);     // forward speed, m/s (0: not a vehicle)
+Real speedOf(const World& w, Entity vehicle);     // forward speed, m/s (0: not a vehicle)
 // Computer drivers (traffic, scripts): the pedals of a vehicle nobody drives. Simulation code only, every tick or on
 // change: it is state, hashed and saved. A driver who gets in takes over; when he leaves the autopilot applies again.
 bool setAutopilot(World& w, Entity vehicle, const lm::VehicleInput& input);   // false: not a vehicle / input out of range
@@ -99,7 +99,7 @@ bool clearAutopilot(World& w, Entity vehicle);                                //
 bool setLocked(World& w, Entity vehicle, bool locked);
 bool isLocked(const World& w, Entity vehicle);
 // A new vehicle at `position` (metres) facing `yaw`.
-VehicleDrive& addVehicle(World& w, Entity e, const VehicleType& type, Vec3 position, Fixed yaw);
+VehicleDrive& addVehicle(World& w, Entity e, const VehicleType& type, Vec3 position, Real yaw);
 // Put / take the driver (component bookkeeping only; the host moves its body and flags).
 void seatDriver(World& w, Entity vehicle, VehicleDrive& d, Entity driver, uint8_t player, uint32_t doorUntil);
 void unseatDriver(World& w, VehicleDrive* d, Entity driver, uint32_t doorUntil);
@@ -110,11 +110,11 @@ lm::VehicleInput stickPedals(const DriveRules& r, const lm::DriveScreenStick& s,
 struct VehicleHit {
     enum Kind : uint8_t { Crash, RunOver } kind = Crash;   // Crash: another vehicle (closing impulse), RunOver: a pedestrian
     Entity victim = kNullEntity;
-    Fixed speed{};                                         // m/s
+    Real speed{};                                         // m/s
 };
 struct VehicleSweep {
     bool hit = false;                                      // the body was stopped (the rest of the motion is dropped)
-    Fixed impact{};                                        // hardest impact against the world (m/s): crash damage to itself
+    Real impact{};                                        // hardest impact against the world (m/s): crash damage to itself
     std::vector<VehicleHit> hits;                          // bodies it hurt, in the order met
 };
 // stepVehicles hands this to VehicleHost::sweep: apply() turns one collision pass into damage at once (a pedestrian
@@ -143,13 +143,13 @@ public:
     // brakes, skids, suspension). Presentation / tools only; never feed it back into the simulation.
     virtual void stepped(Entity, const VehicleDrive&, const lm::VehicleStepResult&) {}
     virtual void placed(Entity, VehicleDrive&) = 0;                      // after the step: host pose, occupants
-    virtual void damage(Entity victim, Fixed amount, Entity by, uint8_t player) = 0;
+    virtual void damage(Entity victim, Real amount, Entity by, uint8_t player) = 0;
 };
 // The vehicle's own pedals (driver, bot, autopilot, parked) without the race.
 lm::VehicleInput ownPedals(VehicleHost& host, Entity e, const VehicleDrive& d);
 struct RacePedals { uint32_t index = 0; lm::VehicleInput input; };   // by entity index (VehicleRace::pedals)
 // The vehicle system: one step of every vehicle, ascending entity index. race: the race adapter (crash damage rule).
-void stepVehicles(World& w, VehicleHost& host, const DriveRules& rules, uint32_t tick, Fixed dt,
+void stepVehicles(World& w, VehicleHost& host, const DriveRules& rules, uint32_t tick, Real dt,
                   std::span<const RacePedals> race = {}, const VehicleRace* raceAdapter = nullptr);
 
 // ---------------------------------------------------------------- hash and save

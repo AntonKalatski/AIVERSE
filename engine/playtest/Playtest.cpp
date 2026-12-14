@@ -53,7 +53,7 @@ std::vector<uint8_t> encodePng(int w, int h, const std::vector<uint8_t>& rgba) {
 }
 
 namespace {
-double fx(Fixed v) { return v.toDouble(); }
+double fx(Real v) { return v.toDouble(); }
 
 bool contains(const std::vector<uint8_t>& v, uint8_t s) { return std::find(v.begin(), v.end(), s) != v.end(); }
 

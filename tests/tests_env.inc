@@ -35,10 +35,10 @@ int envEvents(Simulation& sim, int64_t kind, int64_t data = -1) {
 }
 Entity envPoint(Simulation& sim, int i) {   // the i-th village of envMap (nearest garrison to its map position)
     static const int at[4][2] = {{5, 10}, {35, 10}, {20, 3}, {20, 17}};
-    const Vec3 p{Fixed::fromInt(at[i][0]), Fixed{}, Fixed::fromInt(at[i][1])};
-    Entity best; Fixed bd{};
+    const Vec3 p{Real::fromInt(at[i][0]), Real{}, Real::fromInt(at[i][1])};
+    Entity best; Real bd{};
     sim.world().each<game::Garrison, Transform>([&](Entity e, game::Garrison&, Transform& t) {
-        const Fixed d = (t.pos - p).xz().length();
+        const Real d = (t.pos - p).xz().length();
         if (!best.valid() || d < bd) { best = e; bd = d; }
     });
     return best;
@@ -63,17 +63,17 @@ TEST(env_weather_and_wind_cycles) {
     CHECK(env != nullptr);
     auto* st = sim->world().resource<game::EnvState>();
     bool puddleFull = false, puddleDry = false, blew = false, struck = false;
-    Fixed windSeen{};
+    Real windSeen{};
     for (int t = 0; t < 20 * 8; ++t) {
         sim->step();
         if (st->puddlesState == 1) puddleFull = true;
         if (st->puddlesState == 3) puddleDry = true;
-        if (envEvents(*sim, game::kEnvWind) && st->windBlow.raw > 0) blew = true;
-        if (st->windBlow.raw > 0) windSeen = fxMax(windSeen, fxAbs(env->windMultiplier(*sim, Vec3{Fixed::fromInt(1), Fixed{}, Fixed{}})) + fxAbs(env->windMultiplier(*sim, Vec3{Fixed{}, Fixed{}, Fixed::fromInt(1)})));
+        if (envEvents(*sim, game::kEnvWind) && st->windBlow > Real{}) blew = true;
+        if (st->windBlow > Real{}) windSeen = fxMax(windSeen, fxAbs(env->windMultiplier(*sim, Vec3{Real::fromInt(1), Real{}, Real{}})) + fxAbs(env->windMultiplier(*sim, Vec3{Real{}, Real{}, Real::fromInt(1)})));
         if (envEvents(*sim, game::kEnvLightning)) struck = true;
     }
     CHECK(puddleFull && puddleDry);   // fill -> wait -> dry -> wait
-    CHECK(blew && windSeen > Fixed::fromRatio(1, 2));
+    CHECK(blew && windSeen > Real::fromRatio(1, 2));
     CHECK(st->windDir >= 1);
     CHECK(struck);                    // lightning every 0.5 s with a 100% chance
     // the same seed gives the same weather (sim RNG only)
@@ -90,19 +90,19 @@ TEST(env_water_zone_slows_and_blizzard_kills_walkers) {
     Entity home = envPoint(*sim, 0), enemy = envPoint(*sim, 1);
     run(*sim, 0.2);
     envSendCmd(*sim, 1, home, enemy, 50);
-    Fixed slowSeen{}; int walkersMax = 0;
+    Real slowSeen{}; int walkersMax = 0;
     for (int t = 0; t < 20 * 3; ++t) {
         sim->step();
         int walkers = 0;
         sim->world().each<game::LaneWalker, game::Unit>([&](Entity e, game::LaneWalker&, game::Unit&) {
             ++walkers;
             Vec3 p = sim->world().get<Transform>(e).pos;
-            if (p.x > Fixed::fromRatio(65, 10) && p.x < Fixed::fromInt(30)) slowSeen = fxMax(slowSeen, Fixed::fromInt(2) - m.stat(*sim, e, game::Stat::Speed));
+            if (p.x > Real::fromRatio(65, 10) && p.x < Real::fromInt(30)) slowSeen = fxMax(slowSeen, Real::fromInt(2) - m.stat(*sim, e, game::Stat::Speed));
         });
         walkersMax = std::max(walkersMax, walkers);
     }
     CHECK(walkersMax > 0);
-    CHECK(slowSeen >= Fixed::fromRatio(9, 10));   // speed 2 / water slowdown 2 (no rain: puddles stay full)
+    CHECK(slowSeen >= Real::fromRatio(9, 10));   // speed 2 / water slowdown 2 (no rain: puddles stay full)
     run(*sim, 2);
     int walkers = 0;
     sim->world().each<game::LaneWalker>([&](Entity, game::LaneWalker&) { ++walkers; });
@@ -171,7 +171,7 @@ TEST(env_blizzard_sets_the_trigger_var) {
     for (int t = 0; t < 20 * 3; ++t) {
         sim->step();
         auto it = gs.trig.vars.find("blizzard");
-        if (it != gs.trig.vars.end()) { if (it->second.raw) on = true; else off = true; }
+        if (it != gs.trig.vars.end()) { if (q16(it->second)) on = true; else off = true; }
     }
     CHECK(on && off);                          // 1 while it blows, 0 while it waits
 }
@@ -202,22 +202,22 @@ public:
         const_cast<HookProbe*>(this)->mask_ = uint32_t(cfg.getInt("hooks", 0));
     }
     uint32_t hooks() const override { return mask_; }
-    void unitSpeed(game::GameCore&, Simulation& sim, const game::NativeState&, Entity e, Fixed&, Fixed& mul) const override {
+    void unitSpeed(game::GameCore&, Simulation& sim, const game::NativeState&, Entity e, Real&, Real& mul) const override {
         if (sim.world().get<Owner>(e).player == 1) mul = mul / 2;
     }
     bool allowSend(game::GameCore&, Simulation& sim, const game::NativeState&, Entity, Entity to) const override {
         return sim.world().get<Owner>(to).player != 0;   // neutral buildings take nobody
     }
-    bool damage(game::GameCore&, Simulation& sim, game::NativeState& s, Entity target, Entity, Fixed& dmg) const override {
+    bool damage(game::GameCore&, Simulation& sim, game::NativeState& s, Entity target, Entity, Real& dmg) const override {
         if (sim.world().get<Owner>(target).player != 2) return false;
-        ++s.values["hits"]; dmg = Fixed{};
+        ++s.values["hits"]; dmg = Real{};
         return true;
     }
     void unitDied(game::GameCore&, Simulation&, game::NativeState& s, Entity, uint8_t, Vec3, bool silent) const override { ++s.values[silent ? "entered" : "died"]; }
     void assault(game::GameCore&, Simulation&, game::NativeState& s, Entity, uint8_t, uint8_t, int a, int d) const override { s.values["lostA"] += a; s.values["lostD"] += d; }
     bool allowDefeat(game::GameCore&, Simulation&, const game::NativeState&, uint8_t player) const override { return player != 1; }
     void sceneBodies(game::GameCore& m, Simulation&, const game::NativeState&, std::vector<Body>& out) const override {
-        out.push_back({uint16_t(m.rules().findType("marker")), Vec3{Fixed::fromInt(3), Fixed{}, Fixed::fromInt(3)}, Vec3{Fixed::fromInt(1), Fixed{}, Fixed{}}, true});
+        out.push_back({uint16_t(m.rules().findType("marker")), Vec3{Real::fromInt(3), Real{}, Real::fromInt(3)}, Vec3{Real::fromInt(1), Real{}, Real{}}, true});
     }
 private:
     uint32_t mask_ = 0;
@@ -251,12 +251,12 @@ TEST(native_hooks_are_called_only_when_declared) {
         const bool h = s == on.get();
         GameCore& m = mod(*s);
         Entity mine = hookUnit(*s, 1), theirs = hookUnit(*s, 2), home = envPoint(*s, 0), enemy = envPoint(*s, 1), north = envPoint(*s, 2);
-        CHECK(m.stat(*s, mine, Stat::Speed) == Fixed::fromInt(h ? 1 : 2));          // kHookSpeed
-        CHECK(m.stat(*s, theirs, Stat::Speed) == Fixed::fromInt(2));
+        CHECK(m.stat(*s, mine, Stat::Speed) == Real::fromInt(h ? 1 : 2));          // kHookSpeed
+        CHECK(m.stat(*s, theirs, Stat::Speed) == Real::fromInt(2));
         CHECK(m.canSend(*s, home, north) == !h && m.canSend(*s, home, enemy));      // kHookSend
         CHECK(m.defeatAllowed(*s, 1) == !h && m.defeatAllowed(*s, 2));              // kHookDefeat
-        m.dealDamage(*s, theirs, Fixed::fromInt(4), 0, mine, 1, nullptr);           // kHookDamage
-        CHECK(s->world().get<Unit>(theirs).hp == Fixed::fromInt(h ? 10 : 6));
+        m.dealDamage(*s, theirs, Real::fromInt(4), 0, mine, 1, nullptr);           // kHookDamage
+        CHECK(s->world().get<Unit>(theirs).hp == Real::fromInt(h ? 10 : 6));
         std::vector<NativeModule::Body> bodies;                                      // kHookScene
         m.native().sceneBodies(m, *s, bodies);
         CHECK(bodies.size() == (h ? 1u : 0u));
@@ -264,7 +264,7 @@ TEST(native_hooks_are_called_only_when_declared) {
         run(*s, 0.5);
         CHECK((s->world().get<Garrison>(home).count >= 40) == h);                   // nobody left the building
         envSendCmd(*s, 1, home, enemy, 50);
-        s->world().get<Unit>(mine).hp = Fixed{};
+        s->world().get<Unit>(mine).hp = Real{};
         run(*s, 45);
         CHECK(hookValue(*s, "hits") == (h ? 1 : 0));
         CHECK((hookValue(*s, "died") >= 1) == h);                                    // kHookDeath
@@ -275,11 +275,11 @@ TEST(native_hooks_are_called_only_when_declared) {
     CHECK(again->checksum() != on->checksum());
     {
         GameCore& m = mod(*again);
-        m.dealDamage(*again, hookUnit(*again, 2), Fixed::fromInt(4), 0, hookUnit(*again, 1), 1, nullptr);
+        m.dealDamage(*again, hookUnit(*again, 2), Real::fromInt(4), 0, hookUnit(*again, 1), 1, nullptr);
         envSendCmd(*again, 1, envPoint(*again, 0), envPoint(*again, 2), 100);
         run(*again, 0.5);
         envSendCmd(*again, 1, envPoint(*again, 0), envPoint(*again, 1), 50);
-        again->world().get<Unit>(hookUnit(*again, 1)).hp = Fixed{};
+        again->world().get<Unit>(hookUnit(*again, 1)).hp = Real{};
         run(*again, 45);
     }
     CHECK(again->checksum() == on->checksum());

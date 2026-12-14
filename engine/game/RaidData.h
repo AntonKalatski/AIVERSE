@@ -28,7 +28,7 @@ struct RaidLootEntry {
     int16_t item = -1;          // rules "items" index, or
     int16_t res = -1;           // a resource: amount goes to the raider's carried resources
     int countMin = 1, countMax = 1;
-    Fixed amount{};             // resource amount (per count)
+    Real amount{};             // resource amount (per count)
     uint32_t weight = 1;        // 0: never rolled (placeholder); "none": true entries roll nothing
 };
 struct RaidLootTable {
@@ -41,13 +41,13 @@ struct RaidLootTable {
 // Hold-to-use object (unit type "raid": {"interact": {...}}): containers (loot), rescue targets, switches.
 struct RaidInteractDef {
     bool on = false;
-    Fixed hold = Fixed::fromInt(2);      // seconds of standing in range
-    Fixed range = Fixed::fromInt(2);     // contact distance
+    Real hold = Real::fromInt(2);      // seconds of standing in range
+    Real range = Real::fromInt(2);     // contact distance
     int16_t loot = -1;                   // loot table rolled on completion (items to the ground next to it)
     std::string objective;               // objective id progressed by one on completion
     std::string fn;                      // Lua global called on completion: fn({player, unit, target, x, z})
     int uses = 1;                        // completions before it is spent (0: unlimited)
-    Fixed cooldown{};                    // seconds between uses
+    Real cooldown{};                    // seconds between uses
     bool consume = true;                 // removed (silently) when spent
     bool single = true;                  // two players in range: nobody progresses
     bool interruptOnDamage = false;      // the user takes damage: progress resets
@@ -56,13 +56,13 @@ struct RaidInteractDef {
 
 struct RaidPointDef {
     std::string id;
-    Fixed x{}, z{};
-    Fixed radius = Fixed::fromInt(3);
-    Fixed channel = Fixed::fromInt(5);   // seconds inside to extract (0: at once)
-    Fixed opensAt{};                     // match seconds before it can open
-    Fixed open{}, sleep{};               // open / sleep cycle (open 0: stays open once it opened)
-    Fixed arrival{};                     // inbound phase before it opens (helicopter flying in)
-    Fixed departure = Fixed::fromRatio(5, 2);   // departing phase after a window closes / its last use
+    Real x{}, z{};
+    Real radius = Real::fromInt(3);
+    Real channel = Real::fromInt(5);   // seconds inside to extract (0: at once)
+    Real opensAt{};                     // match seconds before it can open
+    Real open{}, sleep{};               // open / sleep cycle (open 0: stays open once it opened)
+    Real arrival{};                     // inbound phase before it opens (helicopter flying in)
+    Real departure = Real::fromRatio(5, 2);   // departing phase after a window closes / its last use
     std::vector<std::string> requires_;  // objective ids the raider (or its team) must have completed
     RaidScope scope = RaidScope::Player;
     RaidContest contest = RaidContest::Block;
@@ -80,7 +80,7 @@ struct RaidObjectiveDef {
     RaidObjKind kind = RaidObjKind::Script;
     int16_t item = -1;                   // collect: item carried (bag) or secured
     uint16_t type = 0xFFFF;              // kill: victim type (0xFFFF any enemy); interact: the interactable type; defend: the defended type
-    Fixed x{}, z{}, radius = Fixed::fromInt(3);   // reach
+    Real x{}, z{}, radius = Real::fromInt(3);   // reach
     int count = 1;
     bool shared = false;                 // progress is the team's (every teammate completes it)
     bool required = false;               // receipt "completed" needs it (and extraction lists it in requires)
@@ -90,12 +90,12 @@ struct RaidObjectiveDef {
 struct RaidRules {
     bool enabled = false;
     bool pvp = false;
-    Fixed duration = Fixed::fromInt(600);   // raid seconds (0: no limit)
-    Fixed startDelay{};                     // briefing before the clock runs (deploy)
+    Real duration = Real::fromInt(600);   // raid seconds (0: no limit)
+    Real startDelay{};                     // briefing before the clock runs (deploy)
     std::vector<uint16_t> raiderTypes;      // the bodies that count as a player's raider
     uint64_t raiderTags = 0;                //   ... or these tags (neither: units with an inventory)
     RaidLoss loss = RaidLoss::Drop;
-    Fixed pickupRadius = Fixed::fromRatio(3, 2);   // raiders pick up ground items this close (0: only kCmdPickItem)
+    Real pickupRadius = Real::fromRatio(3, 2);   // raiders pick up ground items this close (0: only kCmdPickItem)
     bool removeAll = true;                  // extraction removes every unit of the player (else only raiders)
     bool endOnFirstExtract = false;
     std::vector<int64_t> itemValue;         // per rules item: receipt value (default: sum of its cost)

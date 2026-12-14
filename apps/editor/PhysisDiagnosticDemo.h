@@ -13,9 +13,9 @@ inline bool samplePhysisCell(const World& world, int x, int z, physis::NatureFie
     const int64_t meters = state->settings.cellSizeMeters;
     const int64_t mx = int64_t(x)*meters + meters/2;
     const int64_t mz = int64_t(z)*meters + meters/2;
-    const auto limit = std::numeric_limits<int64_t>::max()/Fixed::kOne/2;
+    const auto limit = std::numeric_limits<int64_t>::max()/kQ16One/2;
     if (mx < -limit || mx > limit || mz < -limit || mz > limit) return false;
-    return physis::sampleNatureField(world,{Fixed::fromInt(mx),cell->elevation,Fixed::fromInt(mz)},sample);
+    return physis::sampleNatureField(world,{Real::fromInt(mx),cell->elevation,Real::fromInt(mz)},sample);
 }
 
 inline std::unique_ptr<World> makePhysisDiagnosticDemo() {
@@ -36,8 +36,8 @@ inline std::unique_ptr<World> makePhysisDiagnosticDemo() {
         const auto* cell = world->tryGetConst<Cell>(entity);
         if (!cell) continue;
         ClimateZone zone;
-        zone.temperatureOffset = Fixed::fromInt(cell->x);
-        zone.humidityOffset = Fixed::fromRatio(cell->z, 64);
+        zone.temperatureOffset = Real::fromInt(cell->x);
+        zone.humidityOffset = Real::fromRatio(cell->z, 64);
         world->add<ClimateZone>(entity, zone);
     }
     StormEvent storm;
@@ -49,7 +49,7 @@ inline std::unique_ptr<World> makePhysisDiagnosticDemo() {
     storm.tangentialWind = 55_fx;
     storm.updraft = 35_fx;
     storm.pressureDrop = 45_fx;
-    storm.precipitationBoost = Fixed::fromRatio(3, 4);
+    storm.precipitationBoost = Real::fromRatio(3, 4);
     world->add<StormEvent>(world->create(), storm);
     WindZone zone;
     zone.center = {-600_fx, 0_fx, -350_fx};

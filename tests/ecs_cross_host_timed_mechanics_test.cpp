@@ -30,10 +30,10 @@ public:
         world.add<lg::WeaponReloadComponent>(weapon,lg::WeaponReloadComponent{8,5,2,0});
         world.add<lg::ReloadIntentComponent>(weapon,lg::ReloadIntentComponent{true});
         world.add<lg::FireIntentComponent>(weapon,
-            lg::FireIntentComponent{{},{1_fx,Fixed{},Fixed{}},true});
+            lg::FireIntentComponent{{},{1_fx,Real{},Real{}},true});
         world.add<lg::HitPointsComponent>(unit,lg::HitPointsComponent{50,100});
         world.add<lg::HealthRegenerationComponent>(unit,
-            lg::HealthRegenerationComponent{20_fx,Fixed{},true});
+            lg::HealthRegenerationComponent{20_fx,Real{},true});
         world.add<lg::EnergyRegenerationComponent>(unit,
             lg::EnergyRegenerationComponent{2_fx,5_fx,20_fx,true});
         world.add<lg::TimedExpiryComponent>(temporary,lg::TimedExpiryComponent{2});
@@ -59,7 +59,7 @@ public:
         hash.u32(r->durationTicks);hash.u32(r->finishesAt);
         hash.u32(intent->requested?1:0);hash.u32(fire->requested?1:0);
         hash.i64(h->current);hash.i64(h->maximum);
-        hash.i64(regen->remainder.raw);hash.i64(e->current.raw);
+        hash.i64(q16(regen->remainder));hash.i64(q16(e->current));
         hash.u32(world.alive(temporary)?1:0);
     }
     int result(Simulation&)override{return 0;}
@@ -69,7 +69,9 @@ template<class Tag>uint64_t exercise(bool cow) {
     auto module=std::make_unique<Host<Tag>>();
     auto* host=module.get();
     Simulation sim(SimConfig{71,20,0,true},std::move(module));
+    sim.setAccessAudit(true);   // declared systems (SystemAccess) must stay inside their declarations
     sim.setup(Json::object(),Json::object());
+    require(sim.declaredSystemCount()==5,"timed mechanics systems must declare their access");
     if(cow)sim.world().enableCowSnapshots(true);
     SimSnapshot before;
     sim.saveState(before);
@@ -102,6 +104,9 @@ template<class Tag>uint64_t exercise(bool cow) {
     sim.step(); // tick 3: no reload, so fire request survives gate
     require(sim.world().tryGetConst<lg::FireIntentComponent>(host->weapon)->requested,
             "ready weapon fire intent unexpectedly suppressed");
+    for(const auto& v:sim.accessViolations())
+        std::cerr<<"undeclared write: "<<v.system<<" -> "<<v.typeName()<<"\n";
+    require(sim.accessViolations().empty(),"a timed mechanics system wrote outside its declared access");
     return expected;
 }
 int main() {

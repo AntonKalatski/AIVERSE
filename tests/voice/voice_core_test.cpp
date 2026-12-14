@@ -26,15 +26,31 @@
 using namespace aiverse::voice;
 
 // Allocation counter for the hot-path budget (testBudget): counts operator new while g_countAllocs is set.
+// ThreadSanitizer's static runtime defines operator new/delete itself (a replacement does not link), so under TSan
+// the counter is off and the allocation check is skipped.
+#if defined(__SANITIZE_THREAD__)
+#define AIVERSE_VOICE_TEST_TSAN 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define AIVERSE_VOICE_TEST_TSAN 1
+#endif
+#endif
 static std::atomic<bool> g_countAllocs{false};
 static std::atomic<long> g_allocs{0};
+#if !defined(AIVERSE_VOICE_TEST_TSAN)
 void* operator new(std::size_t n) {
     if (g_countAllocs.load(std::memory_order_relaxed)) g_allocs.fetch_add(1, std::memory_order_relaxed);
     if (void* p = std::malloc(n ? n : 1)) return p;
     throw std::bad_alloc();
 }
+// The nothrow forms (std::stable_sort's buffer) must use the same heap as delete; their default calls operator new anyway.
+void* operator new(std::size_t n, const std::nothrow_t&) noexcept {
+    try { return operator new(n); } catch (...) { return nullptr; }
+}
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p, const std::nothrow_t&) noexcept { std::free(p); }
+#endif
 
 namespace {
 int g_failed = 0;
@@ -435,6 +451,9 @@ const char* timingSkipReason() {
     if (sysctlbyname("sysctl.proc_translated", &translated, &size, nullptr, 0) == 0 && translated == 1)
         return "x86_64 under Rosetta translation";
 #endif
+#if defined(AIVERSE_VOICE_TEST_TSAN)
+    return "ThreadSanitizer build";
+#endif
     if (const char* env = std::getenv("AIVERSE_SKIP_TIMING_BOUNDS"); env && *env && *env != '0') return "AIVERSE_SKIP_TIMING_BOUNDS";
     return nullptr;
 #endif
@@ -489,7 +508,11 @@ void testBudget() {
     } else {
         std::printf("budget: time bounds not checked (%s)\n", skipTiming);
     }
+#if defined(AIVERSE_VOICE_TEST_TSAN)
+    std::printf("budget: allocation check not run (ThreadSanitizer owns operator new)\n");
+#else
     CHECK(sendAllocs == 0, "send chain allocated %ld times after warm-up", sendAllocs);
+#endif
 }
 } // namespace
 

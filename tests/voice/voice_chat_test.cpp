@@ -335,6 +335,11 @@ void testStandaloneRelay() {
         auto t = issueVoiceTicket(key, room, player, team, "10.0.0.1:27030", 3600000, unix0 + now);
         return t;
     };
+    {   // team 0 ("no teams") still makes a ticket the relay can open: match tickets need a non-zero slot
+        const auto t0 = ticket(9, "solo", 0);
+        const auto opened = net::openTicket(key, t0.sealed, unix0 + now);
+        CHECK(opened && opened->slot == 1 && opened->compatHash == voiceCompatHash());
+    }
     std::vector<std::unique_ptr<VoiceRelayClient>> cl;
     cl.push_back(connect(ticket(7, "alice", 1)));
     cl.push_back(connect(ticket(7, "bob", 1)));

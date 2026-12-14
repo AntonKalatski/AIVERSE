@@ -16,10 +16,10 @@ inline void io(Archive& a,TeamScore& s){a(s.score,s.wins,s.lastEvent);}
 inline void io(Archive& a,MatchState& s){a(s.teams,s.phase,s.phaseStart,s.lastTick,s.round,s.winner,s.initialized);}
 inline void io(Archive& a,CaptureState& s){a(s.owner,s.candidate,s.progress,s.lastTick,s.initialized);}
 inline void io(Archive& a,StoryState& s){a(s.node,s.facts,s.visits,s.lastCommand,s.complete);}
-inline bool bounded(Vec3 p,Fixed maximum){return p.x>= -maximum&&p.x<=maximum&&p.y>= -maximum&&p.y<=maximum&&p.z>= -maximum&&p.z<=maximum;}
+inline bool bounded(Vec3 p,Real maximum){return p.x>= -maximum&&p.x<=maximum&&p.y>= -maximum&&p.y<=maximum&&p.z>= -maximum&&p.z<=maximum;}
 inline bool valid(const MotionState& s){return bounded(s.velocity,1000_fx)&&s.jumps<=16&&(!s.hasGround||s.lastGround<=s.lastTick)&&(!s.buffered||s.jumpTick<=s.lastTick);}
 inline bool valid(const MeleeState& s){return s.attack>=0&&s.queued>=0&&s.started<=s.lastTick&&s.queuedAt<=s.lastTick&&s.hitTargets.size()<=4096&&std::is_sorted(s.hitTargets.begin(),s.hitTargets.end())&&std::adjacent_find(s.hitTargets.begin(),s.hitTargets.end())==s.hitTargets.end()&&(s.hitTargets.empty()||s.hitTargets.front()>0);}
-inline bool valid(const RecoilState& s){return s.yaw>=Fixed::fromRatio(-1,4)&&s.yaw<=Fixed::fromRatio(1,4)&&s.pitch>=Fixed::fromRatio(-1,4)&&s.pitch<=Fixed::fromRatio(1,4);}
+inline bool valid(const RecoilState& s){return s.yaw>=Real::fromRatio(-1,4)&&s.yaw<=Real::fromRatio(1,4)&&s.pitch>=Real::fromRatio(-1,4)&&s.pitch<=Real::fromRatio(1,4);}
 inline bool valid(const ProjectileState& s){return bounded(s.position,100000_fx)&&bounded(s.velocity,1000_fx)&&s.age<=100000&&s.bounces<=32;}
 inline bool valid(const MatchState& s){
     if(s.teams.size()<2||s.teams.size()>200||uint8_t(s.phase)>uint8_t(MatchPhase::Finished)||s.phaseStart>s.lastTick||!s.round||s.round>1000||(s.winner>0&&!s.teams.contains(s.winner))||s.winner< -1)return false;

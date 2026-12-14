@@ -9,7 +9,7 @@
 #include <vector>
 
 using namespace aiverse::spatial;
-using aiverse::Fixed;
+using aiverse::Real;
 
 static int failures=0;
 #define CHECK(cond) do{if(!(cond)){++failures;std::fprintf(stderr,"FAIL %s:%d %s\n",__FILE__,__LINE__,#cond);if(failures>20)std::exit(1);}}while(0)
@@ -40,7 +40,7 @@ static void testIndex(int faceSize,uint32_t n,uint32_t seed){
         auto qd=randomDir(r);
         if(q%7==0)qd=pts[size_t(r()%n)].dir;
         if(q==1)qd={37837,37837,37837};
-        const int64_t chord=q%5==0?int64_t(r()%2000):sphereChordForTurns(Fixed::fromRaw(turnsDist(r)));
+        const int64_t chord=q%5==0?int64_t(r()%2000):sphereChordForTurns(aiverse::fromQ16(turnsDist(r)));
         index.cap(qd,chord,got);
         want.clear();for(auto& p:pts)if(sphereChordSquared(p.dir,qd)<=chord*chord)want.push_back(p.id);
         std::sort(want.begin(),want.end());
@@ -58,8 +58,8 @@ static void testChord(){
     // chord bound never below the true chord for the angle
     for(int t=0;t<=32768;t+=97){
         const double angle=t/65536.0*2*std::numbers::pi,exact=2*std::sin(angle/2)*65536;
-        CHECK(double(sphereChordForTurns(Fixed::fromRaw(t)))>=exact);
-        CHECK(double(sphereChordForTurns(Fixed::fromRaw(t)))<=exact+24);
+        CHECK(double(sphereChordForTurns(aiverse::fromQ16(t)))>=exact);
+        CHECK(double(sphereChordForTurns(aiverse::fromQ16(t)))<=exact+24);
     }
 }
 

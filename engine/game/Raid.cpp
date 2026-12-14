@@ -9,9 +9,9 @@ namespace aiverse::game {
 using namespace detail;
 
 namespace {
-uint32_t ticksOf(Fixed s, uint32_t rate) { return s.raw <= 0 ? 0 : uint32_t((s * Fixed::fromInt(rate)).toInt()); }
-Fixed sq(Fixed v) { return v * v; }
-bool within(Vec3 a, Fixed x, Fixed z, Fixed r) { return sq(a.x - x) + sq(a.z - z) <= sq(r); }
+uint32_t ticksOf(Real s, uint32_t rate) { return s <= Real{} ? 0 : uint32_t((s * Real::fromInt(rate)).toInt()); }
+Real sq(Real v) { return v * v; }
+bool within(Vec3 a, Real x, Real z, Real r) { return sq(a.x - x) + sq(a.z - z) <= sq(r); }
 const char* statusName(uint8_t s) {
     static const char* n[] = {"waiting", "in_raid", "extracted", "dead", "timeout", "abandoned", "failed"};
     return s < 7 ? n[s] : "?";
@@ -59,8 +59,8 @@ void Raid::setup(Simulation& sim, GameHost& m, const Json& map) {
         p.slot = pi.slot;
         p.team = pi.team;
         p.hadRaider = true;
-        p.carriedRes.assign(nres, Fixed{});
-        p.securedRes.assign(nres, Fixed{});
+        p.carriedRes.assign(nres, Real{});
+        p.securedRes.assign(nres, Real{});
         p.objProgress.assign(R_.objectives.size(), 0);
         p.objDone.assign(R_.objectives.size(), 0);
         st.players.push_back(p);
@@ -73,16 +73,16 @@ void Raid::setPointPhase(Simulation& sim, size_t i, RaidPointPhase ph, uint32_t 
     if (ps.phase == uint8_t(ph) && ps.until == until) return;
     ps.phase = uint8_t(ph);
     ps.until = until;
-    if (ph == RaidPointPhase::Open) { ps.fill = Fixed{}; ps.used = 0; }
+    if (ph == RaidPointPhase::Open) { ps.fill = Real{}; ps.used = 0; }
     if (ph == RaidPointPhase::Sleep) ps.caller = 0;
-    sim.emit({kEvRaidPoint, ps.caller, kNullEntity, kNullEntity, int64_t(ph) | int64_t(i) << 8, {ps.x, Fixed{}, ps.z}});
+    sim.emit({kEvRaidPoint, ps.caller, kNullEntity, kNullEntity, int64_t(ph) | int64_t(i) << 8, {ps.x, Real{}, ps.z}});
 }
 
 void Raid::start(Simulation& sim) {
     RaidStore& st = *store(sim);
     st.phase = uint8_t(RaidPhase::Running);
     st.phaseTick = sim.tick();
-    st.endTick = R_.duration.raw > 0 ? sim.tick() + ticksOf(R_.duration, sim.tickRate()) : 0;
+    st.endTick = R_.duration > Real{} ? sim.tick() + ticksOf(R_.duration, sim.tickRate()) : 0;
     for (auto& p : st.players) {
         p.status = uint8_t(RaidStatus::InRaid);
         sim.emit({kEvRaidPlayer, p.slot, kNullEntity, kNullEntity, p.status, {}});
@@ -99,7 +99,7 @@ void Raid::tick(Simulation& sim) {
     }
     // damage this tick (interrupt rules): compare the raiders' hp with the last tick
     for (auto& p : store(sim)->players) {
-        Fixed cur{};
+        Real cur{};
         for (Entity e : raidersOf(sim, p.slot)) cur += sim.world().get<Unit>(e).hp;
         p.hit = cur < p.hpSum;
         p.hpSum = cur;
@@ -121,7 +121,7 @@ void Raid::tickDeaths(Simulation& sim) {
     World& w = sim.world();
     RaidStore& st = *store(sim);
     std::vector<Entity> dying;
-    w.each<Unit>([&](Entity e, Unit& u) { if (u.hp.raw <= 0 && !(u.flags & kUnitSilent)) dying.push_back(e); });
+    w.each<Unit>([&](Entity e, Unit& u) { if (u.hp <= Real{} && !(u.flags & kUnitSilent)) dying.push_back(e); });
     for (Entity e : dying) {
         Unit& u = w.get<Unit>(e);
         const uint8_t owner = w.get<Owner>(e).player;
@@ -158,8 +158,8 @@ void Raid::tickPoints(Simulation& sim) {
         RaidPointState& ps = st.points[i];
         const bool due = ps.until && now >= ps.until;
         auto openNow = [&] {
-            if (d.arrival.raw > 0) setPointPhase(sim, i, RaidPointPhase::Inbound, now + ticksOf(d.arrival, rate));
-            else setPointPhase(sim, i, RaidPointPhase::Open, d.open.raw > 0 ? now + ticksOf(d.open, rate) : 0);
+            if (d.arrival > Real{}) setPointPhase(sim, i, RaidPointPhase::Inbound, now + ticksOf(d.arrival, rate));
+            else setPointPhase(sim, i, RaidPointPhase::Open, d.open > Real{} ? now + ticksOf(d.open, rate) : 0);
         };
         switch (RaidPointPhase(ps.phase)) {
         case RaidPointPhase::Locked:
@@ -169,7 +169,7 @@ void Raid::tickPoints(Simulation& sim) {
             if (due && !d.call) openNow();
             break;
         case RaidPointPhase::Inbound:
-            if (due) setPointPhase(sim, i, RaidPointPhase::Open, d.open.raw > 0 ? now + ticksOf(d.open, rate) : 0);
+            if (due) setPointPhase(sim, i, RaidPointPhase::Open, d.open > Real{} ? now + ticksOf(d.open, rate) : 0);
             break;
         case RaidPointPhase::Open:
             if (due || (d.capacity > 0 && ps.used >= d.capacity)) setPointPhase(sim, i, RaidPointPhase::Departing, now + std::max<uint32_t>(1, ticksOf(d.departure, rate)));
@@ -177,8 +177,8 @@ void Raid::tickPoints(Simulation& sim) {
         case RaidPointPhase::Departing:
             if (due) {
                 if (d.call) setPointPhase(sim, i, RaidPointPhase::Sleep, 0);
-                else if (d.open.raw > 0) {
-                    if (d.sleep.raw > 0) setPointPhase(sim, i, RaidPointPhase::Sleep, now + ticksOf(d.sleep, rate));
+                else if (d.open > Real{}) {
+                    if (d.sleep > Real{}) setPointPhase(sim, i, RaidPointPhase::Sleep, now + ticksOf(d.sleep, rate));
                     else openNow();
                 } else setPointPhase(sim, i, RaidPointPhase::Sleep, 0);   // a spent permanent point closes
             }
@@ -205,7 +205,7 @@ bool Raid::canUsePoint(Simulation& sim, uint8_t player, int point) const {
 
 void Raid::tickChannels(Simulation& sim) {
     RaidStore& st = *store(sim);
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     ScriptHooks* se = m_->scripts();
     auto vetoed = [&](uint8_t player, size_t i) {
         if (!se) return false;
@@ -235,18 +235,18 @@ void Raid::tickChannels(Simulation& sim) {
         };
         if (d.scope == RaidScope::Point) {
             if (!open) continue;
-            if (inside.empty()) { if (d.leave == RaidLeave::Reset) ps.fill = Fixed{}; continue; }
+            if (inside.empty()) { if (d.leave == RaidLeave::Reset) ps.fill = Real{}; continue; }
             bool block = false, reset = false;
             for (uint8_t s : inside) {
                 if (contested(s)) { block |= d.contest == RaidContest::Block; reset |= d.contest == RaidContest::Reset; }
                 if (d.interruptOnDamage && st.find(s)->hit) reset = true;
             }
-            if (reset) { if (ps.fill.raw > 0) sim.emit({kEvRaidChannel, inside[0], kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Interrupted) << 16, {ps.x, Fixed{}, ps.z}}); ps.fill = Fixed{}; continue; }
+            if (reset) { if (ps.fill > Real{}) sim.emit({kEvRaidChannel, inside[0], kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Interrupted) << 16, {ps.x, Real{}, ps.z}}); ps.fill = Real{}; continue; }
             if (block) continue;
-            if (ps.fill.raw == 0) sim.emit({kEvRaidChannel, inside[0], kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Start) << 16, {ps.x, Fixed{}, ps.z}});
+            if (ps.fill == Real{}) sim.emit({kEvRaidChannel, inside[0], kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Start) << 16, {ps.x, Real{}, ps.z}});
             ps.fill += dt;
             if (ps.fill >= d.channel) {
-                ps.fill = Fixed{};
+                ps.fill = Real{};
                 for (uint8_t s : inside) {
                     if (d.capacity > 0 && ps.used >= d.capacity) break;
                     if (!vetoed(s, i)) extract(sim, s, int(i));
@@ -260,29 +260,29 @@ void Raid::tickChannels(Simulation& sim) {
             const bool in = open && std::find(inside.begin(), inside.end(), p.slot) != inside.end();
             if (!in) {
                 if (it != st.channels.end() && (d.leave == RaidLeave::Reset || !open || p.status != uint8_t(RaidStatus::InRaid))) {
-                    sim.emit({kEvRaidChannel, p.slot, kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Interrupted) << 16, {ps.x, Fixed{}, ps.z}});
+                    sim.emit({kEvRaidChannel, p.slot, kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Interrupted) << 16, {ps.x, Real{}, ps.z}});
                     st.channels.erase(it);
                 }
                 continue;
             }
             if (it == st.channels.end()) {
-                RaidChannel c{p.slot, uint16_t(i), Fixed{}};
+                RaidChannel c{p.slot, uint16_t(i), Real{}};
                 it = st.channels.insert(std::upper_bound(st.channels.begin(), st.channels.end(), c,
                                                          [](const RaidChannel& a, const RaidChannel& b) { return a.player != b.player ? a.player < b.player : a.point < b.point; }), c);
-                sim.emit({kEvRaidChannel, p.slot, kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Start) << 16, {ps.x, Fixed{}, ps.z}});
+                sim.emit({kEvRaidChannel, p.slot, kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Start) << 16, {ps.x, Real{}, ps.z}});
             }
             if (contested(p.slot)) {
                 if (d.contest == RaidContest::Block) continue;
-                if (d.contest == RaidContest::Reset) { it->progress = Fixed{}; continue; }
+                if (d.contest == RaidContest::Reset) { it->progress = Real{}; continue; }
             }
-            if (d.interruptOnDamage && p.hit && it->progress.raw > 0) {
-                it->progress = Fixed{};
-                sim.emit({kEvRaidChannel, p.slot, kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Interrupted) << 16, {ps.x, Fixed{}, ps.z}});
+            if (d.interruptOnDamage && p.hit && it->progress > Real{}) {
+                it->progress = Real{};
+                sim.emit({kEvRaidChannel, p.slot, kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Interrupted) << 16, {ps.x, Real{}, ps.z}});
                 continue;
             }
             it->progress += dt;
             if (it->progress >= d.channel && !(d.capacity > 0 && ps.used >= d.capacity)) {
-                if (vetoed(p.slot, i)) { it->progress = Fixed{}; continue; }
+                if (vetoed(p.slot, i)) { it->progress = Real{}; continue; }
                 const uint8_t slot = p.slot;
                 st.channels.erase(it);
                 extract(sim, slot, int(i));
@@ -294,12 +294,12 @@ void Raid::tickChannels(Simulation& sim) {
 void Raid::secureCarried(Simulation& sim, RaidPlayer& p) {
     World& w = sim.world();
     w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-        if (o.player != p.slot || u.hp.raw <= 0) return;
+        if (o.player != p.slot || u.hp <= Real{}) return;
         if (auto* bag = w.tryGet<ItemBag>(e))
             for (size_t i = 0; i < bag->items.size(); ++i)
                 if (bag->items[i] >= 0) { addSorted(p.secured, uint16_t(bag->items[i]), 1); bag->items[i] = -1; }
     });
-    for (size_t r = 0; r < p.carriedRes.size(); ++r) { p.securedRes[r] += p.carriedRes[r]; p.carriedRes[r] = Fixed{}; }
+    for (size_t r = 0; r < p.carriedRes.size(); ++r) { p.securedRes[r] += p.carriedRes[r]; p.carriedRes[r] = Real{}; }
 }
 
 bool Raid::extract(Simulation& sim, uint8_t player, int point) {
@@ -312,9 +312,9 @@ bool Raid::extract(Simulation& sim, uint8_t player, int point) {
     Entity body = kNullEntity;
     Vec3 at{};
     w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-        if (o.player != player || u.hp.raw <= 0 || (!R_.removeAll && !isRaider(sim, e))) return;
+        if (o.player != player || u.hp <= Real{} || (!R_.removeAll && !isRaider(sim, e))) return;
         if (!body.valid() && isRaider(sim, e)) { body = e; at = w.get<Transform>(e).pos; }
-        u.hp = Fixed{};
+        u.hp = Real{};
         u.flags |= kUnitSilent;   // leaves with the helicopter: no death effects, nothing dropped
     });
     p->point = int16_t(point);
@@ -332,16 +332,16 @@ bool Raid::resolve(Simulation& sim, uint8_t player, RaidStatus s) {
         World& w = sim.world();
         // what was still carried is lost (dead raiders' bags were recorded in tickDeaths)
         w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-            if (o.player != player || u.hp.raw <= 0) return;
+            if (o.player != player || u.hp <= Real{}) return;
             if (auto* bag = w.tryGet<ItemBag>(e))
                 for (size_t i = 0; i < bag->items.size(); ++i)
                     if (bag->items[i] >= 0) {
                         addSorted(p->lost, uint16_t(bag->items[i]), 1);
                         if (s == RaidStatus::Abandoned) bag->items[i] = -1;
                     }
-            if (s == RaidStatus::Abandoned) { u.hp = Fixed{}; u.flags |= kUnitSilent; }
+            if (s == RaidStatus::Abandoned) { u.hp = Real{}; u.flags |= kUnitSilent; }
         });
-        for (auto& r : p->carriedRes) r = Fixed{};
+        for (auto& r : p->carriedRes) r = Real{};
     }
     if (s == RaidStatus::Extracted) completeDefend(sim, R_, *p, [&](uint16_t t) { return defenders(sim, player, t); });
     st->channels.erase(std::remove_if(st->channels.begin(), st->channels.end(), [&](const RaidChannel& c) { return c.player == player; }), st->channels.end());
@@ -362,23 +362,23 @@ void Raid::tickInteract(Simulation& sim) {
     std::vector<Done> done;
     std::vector<std::pair<uint8_t, Entity>> users;   // per raid player: its raider in range
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& t) {
-        if (u.type >= R_.interact.size() || !R_.interact[u.type].on || u.hp.raw <= 0) return;
+        if (u.type >= R_.interact.size() || !R_.interact[u.type].on || u.hp <= Real{}) return;
         const RaidInteractDef& d = R_.interact[u.type];
         const uint64_t key = e.packed();
         auto it = std::lower_bound(st.uses.begin(), st.uses.end(), key, [](const RaidUse& a, uint64_t k) { return a.entity < k; });
         RaidUse* use = it != st.uses.end() && it->entity == key ? &*it : nullptr;
         if (use && d.uses > 0 && use->done >= d.uses) return;   // spent (kept: consume false)
         users.clear();
-        const Fixed reach = d.range + rules.types[u.type].radius;
+        const Real reach = d.range + rules.types[u.type].radius;
         for (auto& p : st.players) {
             if (p.status != uint8_t(RaidStatus::InRaid)) continue;
             for (Entity r : raidersOf(sim, p.slot))
                 if (within(w.get<Transform>(r).pos, t.pos.x, t.pos.z, reach + rules.types[w.get<Unit>(r).type].radius)) { users.push_back({p.slot, r}); break; }
         }
         if (users.empty() || (d.single && users.size() > 1)) {
-            if (use && use->progress.raw > 0 && (d.leave == RaidLeave::Reset || users.size() > 1)) {
+            if (use && use->progress > Real{} && (d.leave == RaidLeave::Reset || users.size() > 1)) {
                 sim.emit({kEvRaidInteract, use->user, kNullEntity, e, int64_t(u.type) | int64_t(RaidChannelEv::Interrupted) << 16, t.pos});
-                use->progress = Fixed{};
+                use->progress = Real{};
             }
             return;
         }
@@ -390,17 +390,17 @@ void Raid::tickInteract(Simulation& sim) {
         if (now < use->readyAt) return;
         // the current user keeps it while in range; else the lowest slot
         auto cur = std::find_if(users.begin(), users.end(), [&](auto& x) { return x.first == use->user; });
-        if (cur == users.end()) { cur = users.begin(); use->user = cur->first; use->progress = Fixed{}; }
+        if (cur == users.end()) { cur = users.begin(); use->user = cur->first; use->progress = Real{}; }
         RaidPlayer* p = st.find(cur->first);
         if (d.interruptOnDamage && p->hit) {
-            if (use->progress.raw > 0) sim.emit({kEvRaidInteract, p->slot, cur->second, e, int64_t(u.type) | int64_t(RaidChannelEv::Interrupted) << 16, t.pos});
-            use->progress = Fixed{};
+            if (use->progress > Real{}) sim.emit({kEvRaidInteract, p->slot, cur->second, e, int64_t(u.type) | int64_t(RaidChannelEv::Interrupted) << 16, t.pos});
+            use->progress = Real{};
             return;
         }
-        if (use->progress.raw == 0) sim.emit({kEvRaidInteract, p->slot, cur->second, e, int64_t(u.type) | int64_t(RaidChannelEv::Start) << 16, t.pos});
+        if (use->progress == Real{}) sim.emit({kEvRaidInteract, p->slot, cur->second, e, int64_t(u.type) | int64_t(RaidChannelEv::Start) << 16, t.pos});
         use->progress += sim.dt();
         if (use->progress < d.hold) return;
-        use->progress = Fixed{};
+        use->progress = Real{};
         ++use->done;
         use->readyAt = now + ticksOf(d.cooldown, sim.tickRate());
         done.push_back({e, p->slot, u.type, t.pos, cur->second});
@@ -424,7 +424,7 @@ void Raid::tickInteract(Simulation& sim) {
         auto it = std::lower_bound(s2.uses.begin(), s2.uses.end(), d.e.packed(), [](const RaidUse& a, uint64_t k) { return a.entity < k; });
         if (def.consume && def.uses > 0 && it != s2.uses.end() && it->done >= def.uses && w.alive(d.e)) {
             Unit& u = w.get<Unit>(d.e);
-            u.hp = Fixed{};
+            u.hp = Real{};
             u.flags |= kUnitSilent;
         }
     }
@@ -457,8 +457,8 @@ int Raid::spawnLoot(Simulation& sim, int table, Vec3 at, uint8_t player) {
         for (int c = 0; c < count; ++c) {
             const int k = int(ms.groundItems.size()) % 8;
             Vec3 pos = at;
-            pos.x += Fixed::fromRatio(kRing[k][0] * 3, 4);
-            pos.z += Fixed::fromRatio(kRing[k][1] * 3, 4);
+            pos.x += Real::fromRatio(kRing[k][0] * 3, 4);
+            pos.z += Real::fromRatio(kRing[k][1] * 3, 4);
             ms.groundItems.push_back({pos, uint16_t(e->item), m_->rules().mech.items[size_t(e->item)].charges});
             ++placed;
         }
@@ -482,7 +482,7 @@ bool Raid::give(Simulation& sim, uint8_t player, int item, int count, bool secur
 }
 
 void Raid::tickPickup(Simulation& sim) {
-    if (R_.pickupRadius.raw <= 0) return;
+    if (R_.pickupRadius <= Real{}) return;
     World& w = sim.world();
     MechState& ms = m_->state(sim).mech;
     if (ms.groundItems.empty()) return;
@@ -495,9 +495,9 @@ void Raid::tickPickup(Simulation& sim) {
             if (slot == bag->items.end()) continue;
             const Vec3 at = w.get<Transform>(e).pos;
             size_t best = ms.groundItems.size();
-            Fixed bd{};
+            Real bd{};
             for (size_t i = 0; i < ms.groundItems.size(); ++i) {
-                const Fixed d = dist2D(ms.groundItems[i].pos, at);
+                const Real d = dist2D(ms.groundItems[i].pos, at);
                 if (d <= R_.pickupRadius && (best == ms.groundItems.size() || d < bd)) { best = i; bd = d; }
             }
             if (best == ms.groundItems.size()) continue;
@@ -561,7 +561,7 @@ void Raid::tickObjectives(Simulation& sim) {
 int Raid::defenders(Simulation& sim, uint8_t player, uint16_t type) const {
     int n = 0;
     sim.world().each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
-        if (u.type == type && u.hp.raw > 0 && !(u.flags & kUnitOffMap) && !m_->hostile(sim, player, o.player)) ++n;
+        if (u.type == type && u.hp > Real{} && !(u.flags & kUnitOffMap) && !m_->hostile(sim, player, o.player)) ++n;
     });
     return n;
 }
@@ -653,7 +653,7 @@ std::string Raid::receiptJson(Simulation& sim, const RaidPlayer& p) const {
     j.set("secured", items(p.secured));
     j.set("lost", items(p.lost));
     Json res = Json::object();
-    for (size_t r = 0; r < p.securedRes.size(); ++r) if (p.securedRes[r].raw) res.set(rules.resources[r].id, Json::number(p.securedRes[r]));
+    for (size_t r = 0; r < p.securedRes.size(); ++r) if (q16(p.securedRes[r])) res.set(rules.resources[r].id, Json::number(p.securedRes[r]));
     j.set("resources", res);
     Json objs = Json::object();
     for (size_t k = 0; k < R_.objectives.size(); ++k) {
@@ -709,10 +709,10 @@ bool Raid::command(Simulation& sim, const Command& cmd) {
     if (!ok) return true;
     int want = int(cmd.param >> 8);
     if (want < 0) {   // the nearest callable point
-        Fixed bd{};
+        Real bd{};
         for (size_t i = 0; i < R_.points.size(); ++i) {
             if (!R_.points[i].call || st->points[i].phase != uint8_t(RaidPointPhase::Sleep) || !canUsePoint(sim, cmd.player, int(i))) continue;
-            const Fixed d = R_.points[i].follow ? Fixed{} : (sq(at.x - st->points[i].x) + sq(at.z - st->points[i].z));
+            const Real d = R_.points[i].follow ? Real{} : (sq(at.x - st->points[i].x) + sq(at.z - st->points[i].z));
             if (want < 0 || d < bd) { want = int(i); bd = d; }
         }
     }
@@ -724,8 +724,8 @@ bool Raid::command(Simulation& sim, const Command& cmd) {
                           !m_->scripts()->allowNamed(sim, "raid_can_extract", cmd.player, d.id))) return true;
     if (d.follow) { ps.x = at.x; ps.z = at.z; }
     const uint32_t now = sim.tick(), rate = sim.tickRate();
-    if (d.arrival.raw > 0) setPointPhase(sim, size_t(want), RaidPointPhase::Inbound, now + ticksOf(d.arrival, rate));
-    else setPointPhase(sim, size_t(want), RaidPointPhase::Open, d.open.raw > 0 ? now + ticksOf(d.open, rate) : 0);
+    if (d.arrival > Real{}) setPointPhase(sim, size_t(want), RaidPointPhase::Inbound, now + ticksOf(d.arrival, rate));
+    else setPointPhase(sim, size_t(want), RaidPointPhase::Open, d.open > Real{} ? now + ticksOf(d.open, rate) : 0);
     ps.caller = cmd.player;
     return true;
 }

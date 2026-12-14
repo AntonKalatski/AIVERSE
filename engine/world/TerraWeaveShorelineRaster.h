@@ -64,18 +64,18 @@ inline lib::nereid::ShoreSoil biomeShoreSubstrate(Biome biome){
 }
 
 namespace shore_detail {
-inline int64_t cm(Fixed y){
-    if(y.raw>std::numeric_limits<int64_t>::max()/100 ||
-       y.raw<std::numeric_limits<int64_t>::min()/100)
+inline int64_t cm(Real y){
+    if(q16(y)>std::numeric_limits<int64_t>::max()/100 ||
+       q16(y)<std::numeric_limits<int64_t>::min()/100)
         throw std::out_of_range("NEREID water elevation outside TerraWeave shoreline range");
-    const int64_t scaled=y.raw*100;
-    return scaled>=0 ? (scaled+Fixed::kOne/2)/Fixed::kOne
-                     : (scaled-Fixed::kOne/2)/Fixed::kOne;
+    const int64_t scaled=q16(y)*100;
+    return scaled>=0 ? (scaled+kQ16One/2)/kQ16One
+                     : (scaled-kQ16One/2)/kQ16One;
 }
 inline Vec3 position(int64_t x,int64_t z,int32_t groundCm){
-    return {Fixed::fromRatio(x,100),
-            Fixed::fromRatio(groundCm,100),
-            Fixed::fromRatio(z,100)};
+    return {Real::fromRatio(x,100),
+            Real::fromRatio(groundCm,100),
+            Real::fromRatio(z,100)};
 }
 struct WetSample {
     bool wet=false;

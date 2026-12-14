@@ -10,13 +10,18 @@
 namespace aiverse::series {
 
 enum class Quality { Missing, Recorded, Interpolated };
+// `exact` is the exact Q16 integer of the recording format (AITS1). In the float numeric mode a
+// double cannot hold every Q16 integer above 2^53, so recorded samples keep their raw text value
+// and export it losslessly; interpolated readings derive it from the value.
 struct Reading {
-    Fixed value{};
+    Real value{};
     Quality quality = Quality::Missing;
+    int64_t exact = 0;
 };
 struct Sample {
     int64_t timeUs;
-    std::optional<Fixed> value;
+    std::optional<Real> value;
+    int64_t exact = 0;
 };
 struct Channel {
     std::string id, source;
@@ -28,14 +33,14 @@ struct Channel {
         auto next = std::lower_bound(samples.begin(), samples.end(), timeUs,
             [](const Sample& row, int64_t t) { return row.timeUs < t; });
         if (next == samples.end() || !next->value) return {};
-        if (next->timeUs == timeUs) return {*next->value, Quality::Recorded};
+        if (next->timeUs == timeUs) return {*next->value, Quality::Recorded, next->exact};
         if (next == samples.begin()) return {};
         const auto& prev = *std::prev(next);
         const auto span = next->timeUs - prev.timeUs;
         if (!prev.value || span > maxGapUs) return {};
-        const auto t = Fixed::fromRatio(timeUs - prev.timeUs, span);
+        const auto t = Real::fromRatio(timeUs - prev.timeUs, span);
         const auto v = fxLerpBounded(*prev.value, *next->value, t);
-        return v ? Reading{*v, Quality::Interpolated} : Reading{};
+        return v ? Reading{*v, Quality::Interpolated, q16(*v)} : Reading{};
     }
 };
 
@@ -55,17 +60,8 @@ public:
     }
 
     // Use nullopt for a dropped sample. A channel is strictly monotone in session time.
-    bool record(size_t index, int64_t localUs, std::optional<Fixed> value) {
-        constexpr auto bound = int64_t{1} << 60;
-        if (index >= channels_.size() || total_ >= kSamples || localUs < -kTimeLimit ||
-            localUs > kTimeLimit || (value && (value->raw < -bound || value->raw > bound))) return false;
-        auto& c = channels_[index];
-        const auto t = localUs + c.offsetUs;
-        if (t < -kTimeLimit || t > kTimeLimit || (!c.samples.empty() && t <= c.samples.back().timeUs))
-            return false;
-        c.samples.push_back({t, value});
-        ++total_;
-        return true;
+    bool record(size_t index, int64_t localUs, std::optional<Real> value) {
+        return record(index, localUs, value, value ? q16(*value) : 0);
     }
 
     std::vector<Reading> replay(int64_t timeUs) const {
@@ -83,7 +79,7 @@ public:
                 std::to_string(c.offsetUs) + " " + std::to_string(c.maxGapUs) + "\n";
             for (const auto& row : c.samples) {
                 out += std::to_string(row.timeUs - c.offsetUs) + " " +
-                    (row.value ? std::to_string(row.value->raw) : "?") + "\n";
+                    (row.value ? std::to_string(row.exact) : "?") + "\n";
             }
         }
         return out;
@@ -106,10 +102,24 @@ public:
             } else {
                 if (staged.channels_.empty() || !integer(first, a) || (row != "?" && !integer(row, b)) ||
                     !staged.record(staged.channels_.size() - 1, a, row == "?" ? std::nullopt :
-                                   std::optional{Fixed::fromRaw(b)})) return false;
+                                   std::optional{fromQ16(b)}, b)) return false;
             }
         }
         *this = std::move(staged);
+        return true;
+    }
+
+private:
+    bool record(size_t index, int64_t localUs, std::optional<Real> value, int64_t raw) {
+        constexpr auto bound = int64_t{1} << 60;
+        if (index >= channels_.size() || total_ >= kSamples || localUs < -kTimeLimit ||
+            localUs > kTimeLimit || (value && (raw < -bound || raw > bound))) return false;
+        auto& c = channels_[index];
+        const auto t = localUs + c.offsetUs;
+        if (t < -kTimeLimit || t > kTimeLimit || (!c.samples.empty() && t <= c.samples.back().timeUs))
+            return false;
+        c.samples.push_back({t, value, value ? raw : 0});
+        ++total_;
         return true;
     }
 

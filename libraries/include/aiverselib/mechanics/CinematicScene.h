@@ -23,7 +23,7 @@ namespace aiverse::lib::mechanics {
 inline constexpr uint32_t kSceneMaxLength=10000000,kSceneMaxTimeout=1000000;
 inline constexpr std::size_t kSceneMaxCues=4096,kSceneMaxStops=256,kSceneMaxActors=64,kSceneMaxWaits=32,kSceneMaxScenes=4096,
     kSceneMaxQueue=8,kSceneMaxInput=4096,kSceneMaxPresets=256;
-inline constexpr Fixed kSceneCoordLimit=Fixed::fromInt(100000);
+inline constexpr Real kSceneCoordLimit=Real::fromInt(100000);
 
 // ---- Immutable definitions (see CinematicData.h for JSON). IDs are stable positive integers.
 // Dialogue/Animation/Camera/Sound: presentation cues (ref = line / clip / shot / sound id); Event: gameplay event
@@ -38,7 +38,7 @@ enum class WaitKind:uint8_t {LineFinished,Marker,InPosition};
 // InPosition: listed participants (empty = all) reached their mark or were teleported.
 struct WaitDef {WaitKind kind=WaitKind::LineFinished;int64_t cue=0,marker=0;std::vector<int64_t> participants;};
 struct SyncDef {int64_t id=0;uint32_t at=0,timeout=300;bool checkpoint=false;std::vector<WaitDef> waits;};
-struct MarkDef {int64_t id=0;Vec3 position{};Fixed tolerance=Fixed::fromRatio(1,2);};
+struct MarkDef {int64_t id=0;Vec3 position{};Real tolerance=Real::fromRatio(1,2);};
 enum class StagingFallback:uint8_t {Teleport,Proceed,Abort};
 struct ParticipantDef {int64_t id=0,mark=0;bool lockInput=false;uint32_t timeout=180;StagingFallback fallback=StagingFallback::Teleport;};
 // domain 0 = the timeline advances one step per authoritative tick. Cues sorted by (at, track, id); syncs and
@@ -70,7 +70,7 @@ inline std::string sceneDefError(const SceneLibrary& lib,const SceneDef& d){
     if(d.length>kSceneMaxLength)return path+".length: must be 0..10000000";
     if(d.cues.size()>kSceneMaxCues||d.syncs.size()+d.qtes.size()>kSceneMaxStops||d.marks.size()>kSceneMaxActors||d.participants.size()>kSceneMaxActors)
         return path+": at most 4096 cues, 256 syncs+qtes, 64 marks and 64 participants";
-    for(const auto& [id,m]:d.marks)if(id<=0||m.id!=id||!sceneBounded(m.position)||m.tolerance<=Fixed{}||m.tolerance>Fixed::fromInt(1000))
+    for(const auto& [id,m]:d.marks)if(id<=0||m.id!=id||!sceneBounded(m.position)||m.tolerance<=Real{}||m.tolerance>Real::fromInt(1000))
         return path+".mark "+std::to_string(id)+": position within +-100000, tolerance in (0,1000]";
     for(const auto& [id,p]:d.participants){
         auto pp=path+".participant "+std::to_string(id);

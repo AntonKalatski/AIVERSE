@@ -14,9 +14,9 @@ namespace aiverse::nav {
 // Cells <-> world points of a NavGrid: cell (x, y) covers origin + [x, x + 1) * cell along x (world x) and y (world z).
 struct CompositeGridFrame {
     Vec2 origin;
-    Fixed cell = Fixed::fromInt(1);
+    Real cell = Real::fromInt(1);
     Vec2 center(uint32_t x, uint32_t y) const {
-        const Fixed h = cell * Fixed::fromRatio(1, 2);
+        const Real h = cell * Real::fromRatio(1, 2);
         return {origin.x + cell * int64_t(x) + h, origin.y + cell * int64_t(y) + h};
     }
     bool cellOf(const NavGrid& g, Vec2 p, uint32_t& c) const {
@@ -57,7 +57,7 @@ public:
         out.points.push_back(a);
         for (size_t i = 1; i + 1 < cells.size(); ++i) out.points.push_back(f_.center(cells[i] % g_.width, cells[i] / g_.width));
         out.points.push_back(b);
-        out.cost = uint32_t(std::min<int64_t>(0x7fffffff, (int64_t(cost) * f_.cell.raw / 10) >> 8));
+        out.cost = uint32_t(std::min<int64_t>(0x7fffffff, (int64_t(cost) * q16(f_.cell) / 10) >> 8));
         return true;
     }
 private:
@@ -76,7 +76,7 @@ public:
         Query q = q_;
         q.maxVisits = std::min<size_t>(q.maxVisits, budget);
         std::vector<Vec3> pts;
-        if (!m_.findPath({a.x, Fixed{}, a.y}, {b.x, Fixed{}, b.y}, q, pts) || pts.empty()) return false;
+        if (!m_.findPath({a.x, Real{}, a.y}, {b.x, Real{}, b.y}, q, pts) || pts.empty()) return false;
         out.points.clear();
         out.points.push_back(a);
         for (size_t i = 1; i + 1 < pts.size(); ++i) out.points.push_back(pts[i].xz());
@@ -101,14 +101,14 @@ public:
         for (const auto& st : r.steps) {
             if (st.circle != kCircleNone) {
                 const NavCircle& c = nav_.circles()[st.circle];
-                const Fixed a0 = fxAtan2Turns(st.from.y - c.c.y, st.from.x - c.c.x), a1 = fxAtan2Turns(st.to.y - c.c.y, st.to.x - c.c.x);
-                Fixed d = st.ccw ? a1 - a0 : a0 - a1;
-                if (d.raw < 0) d = d + Fixed::fromInt(1);
+                const Real a0 = fxAtan2Turns(st.from.y - c.c.y, st.from.x - c.c.x), a1 = fxAtan2Turns(st.to.y - c.c.y, st.to.x - c.c.x);
+                Real d = st.ccw ? a1 - a0 : a0 - a1;
+                if (d < Real{}) d = d + Real::fromInt(1);
                 const int64_t n = (d * int64_t(seg_)).floorInt();
                 for (int64_t k = 1; k <= n; ++k) {
-                    const Fixed t = Fixed::fromRatio(k, int64_t(seg_));
+                    const Real t = Real::fromRatio(k, int64_t(seg_));
                     if (t >= d) break;
-                    const Fixed ang = st.ccw ? a0 + t : a0 - t;
+                    const Real ang = st.ccw ? a0 + t : a0 - t;
                     out.points.push_back({c.c.x + c.r * fxCosTurns(ang), c.c.y + c.r * fxSinTurns(ang)});
                 }
             }

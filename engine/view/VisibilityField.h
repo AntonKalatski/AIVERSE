@@ -2,6 +2,7 @@
 // The host supplies the visibility mask; this does NOT authorize gameplay.
 #pragma once
 #include <cstdint>
+#include <string>
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -13,8 +14,13 @@
 #include "engine/render/Renderer3D.h"
 #include "engine/render/NativePresentationRetirement.h"
 #include "engine/render/GpuOwnedMemory.h"
+#include "engine/view/FogStyle.h"
 
 namespace aiverse::view {
+
+// Fog of war has no end: the sheet and the 3D layer run this many world units past every map edge, and out
+// there everything reads as never explored (docs/fog-of-war.md "Past the map edge").
+inline constexpr float kFogOfWarMargin = 4096.0f;
 
 struct VisibilityLook {
     enum Style : int { Smooth = 0, Cells = 1, Grid = 2, Pattern = 3 };
@@ -29,10 +35,54 @@ struct VisibilityLook {
     float gridColor[3] = {1, 1, 1};
     float gridAlpha = 0;             // cell grid lines (0 = none)
     bool gridEverywhere = false;     // grid over the whole map, not only under the fog
+    // Styles (engine/view/FogStyle.h; "preset" fills these, explicit keys override). Shared by the Fog Sheet,
+    // heightfield terrain and planets.
+    enum CoverPattern : int { Flat = 0, Clouds = 1, Paper = 2, Tactical = 3, Pixel = 4 };
+    CoverPattern pattern = Flat;     // cover over never-seen ground
+    float patternScale = 1;          // cells per pattern unit
+    float cover2[3] = {0.55f, 0.58f, 0.66f};      // second cover colour: cloud shade, ink hatching, grid lines
+    float patternContrast = 1;       // 0..1
+    float exploredColor[3] = {8 / 255.0f, 10 / 255.0f, 14 / 255.0f};   // wash over explored ground (default: color)
+    bool exploredColorSet = false;
+    float edgeColor[3] = {1, 1, 1};
+    float edge = 0;                  // 0..1 rim on the sight / explored boundaries
+    float edgeWidth = 0.08f;         // 0..1 of the field ramp
+    float desaturate = 0;            // 0..1 grade of remembered ground (terrain / planets; the sheet: a wash)
+    float darken = 0;                // 0..1
+    float gradeTint[3] = {1, 1, 1};
+    float scanlines = 0;             // 0..1 on remembered ground
+    std::string preset = "classic";
+    // Remembered objects (fog memory, rules fogOfWar.memory): drawn as ghosts of their last seen state.
+    float memoryTint[3] = {0.78f, 0.82f, 0.92f};   // multiplies the ghost's colour
+    float memoryOpacity = 0.85f;                   // 0..1
+    float memoryDesaturate = 0.6f;                 // 0..1: team colour and tint towards grey
+    // 3D fog (optional, off by default): a volumetric cloud layer over the map shaped by the same field, drawn by
+    // PRISMA LocalFog (HDR frames). Without HDR or on the low tier the flat look above is all that draws.
+    struct Volume {
+        bool enabled = false;
+        // "clouds": a lit cloud bank (wall at the sight edge); "shroud": a low dark layer hugging the ground that
+        // darkens remembered ground and blacks out the unknown, with drifting smoke on the sight edge.
+        enum Style : int { Clouds = 0, Shroud = 1 } style = Clouds;
+        float edge = 0;                            // shroud: smoke strength on the sight edge (0..10)
+        float height = 6;                          // layer top above never-seen ground, world units (cells)
+        float density = 2.5f;                      // extinction per unit inside the bank
+        float explored = 0.12f;                    // 0..1: layer height and density over remembered ground (0: clear)
+        float color[3] = {0.8f, 0.82f, 0.86f};     // scattering albedo
+        float scale = 5;                           // cloud cell size, world units
+        float coverage = 0.7f;                     // 0..1: fuller banks
+        float softness = 0.3f;                     // 0.01..1
+        float wind[2] = {0.35f, 0.15f};            // drift, world units per second (x, z)
+        float selfShadow = 1;                      // 0..1 sun shadowing inside the clouds (dark bases)
+        float ambient = 0.3f;                      // 0..10 ambient fill
+    } volume;
 };
 
-// Host-defined base styling followed by optional view-specific overrides.
+// Host-defined base styling followed by optional view-specific overrides. "preset" (classic, memory, clouds,
+// paper, tactical, pixel) starts the look; every other key overrides it.
 VisibilityLook parseVisibilityLook(const Json& rulesFog, const Json& gameFog);
+// Reset `look` to a named preset; false (and classic) for an unknown name.
+bool applyFogPreset(VisibilityLook& look, const std::string& name);
+
 
 class VisibilityField {
 public:
@@ -140,6 +190,8 @@ public:
     // seam-aware neighbourhood). Called with the faded field and the blur radius in cells; null = box blur.
     void setBlur(std::function<void(std::vector<uint8_t>& field, int radius)> fn) { blur_ = std::move(fn); dirty_ = true; ++revision_; }
     gfx::TextureHandle texture() const { return tex_; }
+    int width() const { return w_; }
+    int height() const { return h_; }
     size_t pendingGpuRetirements() const noexcept {return retired_.pending();}
     uint64_t stateRevision() const noexcept {return revision_;}
     bool collectRetired(gfx::Device& dev) {
@@ -155,7 +207,8 @@ public:
     }
     // Draws the sheet (Renderer3D custom draw after the scene). `cells`: weak tier forces Cells.
     void drawCandidate(PreparedSheet*,PreparedUpdate*,render::Renderer3D&,double,bool);
-    void draw(render::Renderer3D& r, double time, bool lowTier);
+    // outsideOnly: draw only past the map edge (heightfield maps grade their own ground in the terrain shader)
+    void draw(render::Renderer3D& r, double time, bool lowTier, bool outsideOnly = false);
 
 private:
     gfx::Device* dev_ = nullptr;

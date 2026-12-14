@@ -23,8 +23,8 @@ namespace aiverse::lib::nereid {
 struct WaterFlowObstructionComponent {
     Entity waterBody=kNullEntity;
     Vec2 center{};
-    Fixed radius=1_fx;
-    Fixed bottomY=-2_fx,topY=2_fx;
+    Real radius=1_fx;
+    Real bottomY=-2_fx,topY=2_fx;
     uint32_t permeabilityPermille=250; // 0 solid, 1000 no slowdown
     uint32_t deflectionPermille=500;   // 0 straight slowdown, 1000 sideways
     uint64_t sourceKey=0;
@@ -34,7 +34,7 @@ inline constexpr size_t kMaxWaterFlowObstructions=256;
 
 inline bool validWaterFlowObstruction(
         const WaterFlowObstructionComponent& o){
-    return o.waterBody.valid() && o.radius>=Fixed::fromRatio(1,20) &&
+    return o.waterBody.valid() && o.radius>=Real::fromRatio(1,20) &&
         o.radius<=100_fx && o.bottomY<o.topY &&
         o.permeabilityPermille<=1000u && o.deflectionPermille<=1000u &&
         fxAbs(o.center.x)<=100000_fx &&
@@ -51,15 +51,15 @@ inline Vec3 deflectNereidFlow(
         Vec3 sampleAt,uint64_t stableEntityId=0) {
     if(!obstruction.enabled || !validWaterFlowObstruction(obstruction))
         return incoming;
-    const Fixed dx=sampleAt.x-obstruction.center.x;
-    const Fixed dz=sampleAt.z-obstruction.center.y;
-    const Fixed offset=fxMax(fxAbs(dx),fxAbs(dz));
+    const Real dx=sampleAt.x-obstruction.center.x;
+    const Real dz=sampleAt.z-obstruction.center.y;
+    const Real offset=fxMax(fxAbs(dx),fxAbs(dz));
     if(offset>=obstruction.radius)return incoming;
-    const Fixed influence=(obstruction.radius-offset)/obstruction.radius;
-    const Fixed slowing=Fixed::fromRatio(
+    const Real influence=(obstruction.radius-offset)/obstruction.radius;
+    const Real slowing=Real::fromRatio(
         1000u-obstruction.permeabilityPermille,1000)*influence;
     if(slowing<=0_fx)return incoming;
-    const Fixed cross=incoming.x*dz-incoming.z*dx;
+    const Real cross=incoming.x*dz-incoming.z*dx;
     // A generated sourceKey is preserved across ECS entity recycling and
     // copied into the visual-scene snapshot. Manual obstacles fall back to
     // the authoritative generation-safe ECS entity ID.
@@ -67,12 +67,12 @@ inline Vec3 deflectNereidFlow(
         obstruction.sourceKey:stableEntityId;
     const bool positive=cross>0_fx ||
         (cross==0_fx && (tieId&1u));
-    const Fixed side=positive?1_fx:-1_fx;
-    const Fixed diversion=Fixed::fromRatio(
+    const Real side=positive?1_fx:-1_fx;
+    const Real diversion=Real::fromRatio(
         obstruction.deflectionPermille,1000)*slowing;
     // Rotate a bounded fraction of the removed forward component sideways,
     // instead of magically increasing current energy at the blockage.
-    const Fixed remain=1_fx-slowing;
+    const Real remain=1_fx-slowing;
     return {
         fxClamp(incoming.x*remain-incoming.z*diversion*side,
                 -1000_fx,1000_fx),

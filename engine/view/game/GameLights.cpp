@@ -96,7 +96,7 @@ void GameLights::addContactShadows(Renderer3D& r, const GameScene& s, const MapG
         if (view.isSprite(o.type)) continue; // sprites: projected blobs / cast shadows (Rts2DView); a flat decal would z-fight on slopes
         const float c = types_[o.type].contact;
         if (c == 0) continue;
-        const float scale = float(t.view.getFx("scale", Fixed::fromInt(1)).toDouble());
+        const float scale = float(t.view.getFx("scale", Real::fromInt(1)).toDouble());
         const float3 g{o.pos.x, view.heightAt(grid, o.pos.x, o.pos.z), o.pos.z};
         if (t.structure) {
             const float k = (c < 0 ? buildK : c) * std::clamp(o.build, 0.3f, 1.0f);
@@ -154,7 +154,7 @@ void GameLights::draw(Renderer3D& r, const GameScene& s, double time, const std:
         const TypeLights& L = types_[o.type];
         if (L.glows.empty()) continue;
         const UnitType& t = rules_->types[o.type];
-        const float scale = float(t.view.getFx("scale", Fixed::fromInt(1)).toDouble());
+        const float scale = float(t.view.getFx("scale", Real::fromInt(1)).toDouble());
         const float3 ground{o.pos.x, view.heightAt(grid, o.pos.x, o.pos.z) + ((t.layer & kLayerAir) ? 2.4f : 0.0f), o.pos.z};
         const float yaw = std::atan2(o.facing.z, o.facing.x), ph = o.pos.x * 1.7f + o.pos.z * 2.3f;
         const uint32_t base = (o.entity.valid() ? o.entity.index : uint32_t(oi)) * 8u + 1u;   // stable per object

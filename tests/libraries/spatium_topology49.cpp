@@ -9,7 +9,7 @@
 #include <random>
 
 using namespace aiverse::spatial;
-using aiverse::Fixed;
+using aiverse::Real;
 using aiverse::Vec3;
 
 static int failures=0;
@@ -19,11 +19,11 @@ static Vec3 randomVec(std::mt19937& r,int q,const SphereCellTopology& t){
     std::normal_distribution<double> nd;
     if(q%3==0){
         const auto c=t.cellCentre(int(r()%uint32_t(t.cellCount())));
-        auto j=[&](int32_t v){return Fixed::fromRaw(int64_t(v)+int64_t(r()%200)-100);};
+        auto j=[&](int32_t v){return aiverse::fromQ16(int64_t(v)+int64_t(r()%200)-100);};
         return {j(c[0]),j(c[1]),j(c[2])};
     }
     const double s=q%3==1?1e6:3e12;   // also directions far above 2^24 (exercise the exact reduction)
-    return {Fixed::fromRaw(std::llround(nd(r)*s)),Fixed::fromRaw(std::llround(nd(r)*s)),Fixed::fromRaw(std::llround(nd(r)*s))};
+    return {aiverse::fromQ16(std::llround(nd(r)*s)),aiverse::fromQ16(std::llround(nd(r)*s)),aiverse::fromQ16(std::llround(nd(r)*s))};
 }
 
 // The baked table (centres cached once) equals the topology's own neighbours and stepChord for every step.
@@ -69,7 +69,7 @@ static void testGeodesic(int n,int queries){
             CHECK(g.stepChord(c,nb[i])>0);
         }
         CHECK(g.cellArea(c)>0);
-        CHECK(g.cellFromDir({Fixed::fromRaw(g.cellCentre(c)[0]),Fixed::fromRaw(g.cellCentre(c)[1]),Fixed::fromRaw(g.cellCentre(c)[2])})==c);
+        CHECK(g.cellFromDir({aiverse::fromQ16(g.cellCentre(c)[0]),aiverse::fromQ16(g.cellCentre(c)[1]),aiverse::fromQ16(g.cellCentre(c)[2])})==c);
     }
     CHECK(five==12);
     long double area=0;for(int c=0;c<g.cellCount();++c)area+=g.cellArea(c);
@@ -101,7 +101,7 @@ static void testCube(int faceSize){
     CHECK(frac<=1.0001);if(faceSize>=8)CHECK(frac>0.99);
     if(faceSize<=16)checkSteps(t);
     std::mt19937 r{uint32_t(faceSize)};
-    for(int q=0;q<2000;++q){const Vec3 d=randomVec(r,q,t);if(d.x.raw|d.y.raw|d.z.raw)CHECK(t.cellFromDir(d)==cs.cellFromDir(d));}
+    for(int q=0;q<2000;++q){const Vec3 d=randomVec(r,q,t);if(q16(d.x)|q16(d.y)|q16(d.z))CHECK(t.cellFromDir(d)==cs.cellFromDir(d));}
 }
 
 int main(){

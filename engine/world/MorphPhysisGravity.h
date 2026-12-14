@@ -9,7 +9,7 @@
 namespace aiverse::morph {
 namespace gravity_detail {
 inline bool boundedPosition(Vec3 p){
-    constexpr auto bound=Fixed::fromInt(1000000);
+    constexpr auto bound=Real::fromInt(1000000);
     for(auto v:{p.x,p.y,p.z})if(v< -bound||v>bound)return false;
     return true;
 }
@@ -44,10 +44,10 @@ inline std::optional<lib::worldprocess::SurfaceFrame> ownerFrame(
 // must convert any floating origin / orbital scene space before calling.
 inline std::optional<Vec3> projectMorphContactDirection(
         const World& read,const game::Surface* surface,Entity owner,Vec3 direction){
-    const auto cap=Fixed::fromInt(2);
+    const auto cap=Real::fromInt(2);
     for(auto v:{direction.x,direction.y,direction.z})
         if(v< -cap||v>cap)return {};
-    if(direction.lengthSq()<Fixed::fromRatio(1,4))return {};
+    if(direction.lengthSq()<Real::fromRatio(1,4))return {};
     const auto frame=gravity_detail::ownerFrame(read,surface,owner);
     if(!frame)return {};
     return frame->localVector(fxNormalize(direction));
@@ -60,8 +60,8 @@ inline std::optional<std::array<I,3>> physisNodeLoad(
     if(!binding->enabled||!binding->impulseMilli)return std::array<I,3>{};
     const auto frame=gravity_detail::ownerFrame(read,surface,binding->frameOwner);
     if(!frame)return {};
-    const Vec3 local{Fixed::fromRatio(n.x,binding->unitsPerMetre),
-        Fixed::fromRatio(n.y,binding->unitsPerMetre),Fixed::fromRatio(n.z,binding->unitsPerMetre)};
+    const Vec3 local{Real::fromRatio(n.x,binding->unitsPerMetre),
+        Real::fromRatio(n.y,binding->unitsPerMetre),Real::fromRatio(n.z,binding->unitsPerMetre)};
     const Vec3 point=frame->origin+frame->simulationVector(local);
     if(!gravity_detail::boundedPosition(point))return {};
     if(surface){
@@ -71,7 +71,7 @@ inline std::optional<std::array<I,3>> physisNodeLoad(
     auto g=physis::gravityAt(read,point);
     if(binding->relative)g=g-physis::gravityAt(read,frame->origin);
     const auto projected=frame->localVector(g);
-    const auto scale=Fixed::fromRatio(binding->impulseMilli,1000);
+    const auto scale=Real::fromRatio(binding->impulseMilli,1000);
     return std::array<I,3>{limit((projected.x*scale).toInt(),kForceLimit),
         limit((projected.y*scale).toInt(),kForceLimit),
         limit((projected.z*scale).toInt(),kForceLimit)};

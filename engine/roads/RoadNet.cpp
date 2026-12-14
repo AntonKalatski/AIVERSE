@@ -9,25 +9,25 @@ namespace aiverse::roads {
 
 namespace {
 
-const Fixed kOne = Fixed::fromInt(1), kHalf = Fixed::fromRatio(1, 2), kTiny = Fixed::fromRatio(1, 256);
+const Real kOne = Real::fromInt(1), kHalf = Real::fromRatio(1, 2), kTiny = Real::fromRatio(1, 256);
 
-Fixed cross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
-Vec2 unit(Vec2 v, Vec2 def = {Fixed::fromInt(1), {}}) {
-    const Fixed l = v.length();
-    return l.raw > 8 ? v / l : def;
+Real cross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
+Vec2 unit(Vec2 v, Vec2 def = {Real::fromInt(1), {}}) {
+    const Real l = v.length();
+    return q16(l) > 8 ? v / l : def;
 }
-Vec2 lerp(Vec2 a, Vec2 b, Fixed t) { return a + (b - a) * t; }
-Fixed lerpF(Fixed a, Fixed b, Fixed t) { return a + (b - a) * t; }
+Vec2 lerp(Vec2 a, Vec2 b, Real t) { return a + (b - a) * t; }
+Real lerpF(Real a, Real b, Real t) { return a + (b - a) * t; }
 
 // signed offset of the centre of lanes [l0, l1] of direction dir of type t (positive: right of forward)
-Fixed laneGroupOffset(const RoadTypeDef& t, int dir, int l0, int l1, bool leftHand) {
+Real laneGroupOffset(const RoadTypeDef& t, int dir, int l0, int l1, bool leftHand) {
     return (roadLaneOffset(t, dir, l0, leftHand) + roadLaneOffset(t, dir, l1, leftHand)) / 2;
 }
 
 // intersection of p + d u and q + e v: false when (nearly) parallel
-bool intersect(Vec2 p, Vec2 d, Vec2 q, Vec2 e, Fixed& u, Fixed& v) {
-    const Fixed den = cross(d, e);
-    if (fxAbs(den) < Fixed::fromRatio(1, 40)) return false;
+bool intersect(Vec2 p, Vec2 d, Vec2 q, Vec2 e, Real& u, Real& v) {
+    const Real den = cross(d, e);
+    if (fxAbs(den) < Real::fromRatio(1, 40)) return false;
     const Vec2 w = q - p;
     u = cross(w, e) / den;
     v = cross(w, d) / den;
@@ -36,7 +36,7 @@ bool intersect(Vec2 p, Vec2 d, Vec2 q, Vec2 e, Fixed& u, Fixed& v) {
 
 void quadCurve(Vec2 a, Vec2 c, Vec2 b, int n, std::vector<Vec2>& out) {   // a excluded, b included
     for (int i = 1; i <= n; ++i) {
-        const Fixed t = Fixed::fromRatio(i, n), u = kOne - t;
+        const Real t = Real::fromRatio(i, n), u = kOne - t;
         out.push_back(a * (u * u) + c * (u * t * 2) + b * (t * t));
     }
 }
@@ -45,34 +45,34 @@ void quadCurve(Vec2 a, Vec2 c, Vec2 b, int n, std::vector<Vec2>& out) {   // a e
 
 Vec2 roadNormal(Vec2 t) { return {-t.y, t.x}; }
 
-Fixed roadBayWidth(const RoadEdgeGeom& g, int side, Fixed s) {
-    Fixed w{};
+Real roadBayWidth(const RoadEdgeGeom& g, int side, Real s) {
+    Real w{};
     for (auto& b : g.bays) {
         if (b.side != side || s <= b.s0 || s >= b.s3) continue;
-        Fixed k = kOne;
+        Real k = kOne;
         if (s < b.s1) k = (s - b.s0) / (b.s1 - b.s0);
         else if (s > b.s2) k = (b.s3 - s) / (b.s3 - b.s2);
-        k = k * k * (Fixed::fromInt(3) - k * 2);   // smoothstep: the kerb bends in and out gently
+        k = k * k * (Real::fromInt(3) - k * 2);   // smoothstep: the kerb bends in and out gently
         w = fxMax(w, b.width * k);
     }
     return w;
 }
 
-Vec2 roadBezier(Vec2 a, Vec2 c1, Vec2 c2, Vec2 b, Fixed t) {
-    const Fixed u = kOne - t;
+Vec2 roadBezier(Vec2 a, Vec2 c1, Vec2 c2, Vec2 b, Real t) {
+    const Real u = kOne - t;
     return a * (u * u * u) + c1 * (u * u * t * 3) + c2 * (u * t * t * 3) + b * (t * t * t);
 }
-Fixed roadBezierScalar(Fixed a, Fixed c1, Fixed c2, Fixed b, Fixed t) {
-    const Fixed u = kOne - t;
+Real roadBezierScalar(Real a, Real c1, Real c2, Real b, Real t) {
+    const Real u = kOne - t;
     return a * (u * u * u) + c1 * (u * u * t * 3) + c2 * (u * t * t * 3) + b * (t * t * t);
 }
 
-Fixed roadLaneOffset(const RoadTypeDef& t, int dir, int k, bool leftHand) {
+Real roadLaneOffset(const RoadTypeDef& t, int dir, int k, bool leftHand) {
     const auto& v = t.lanesOf(dir);
-    Fixed off = t.median / 2;
+    Real off = t.median / 2;
     for (int i = 0; i < k && i < int(v.size()); ++i) off += v[size_t(i)].width;
     if (k >= 0 && k < int(v.size())) off += v[size_t(k)].width / 2;
-    else off += (v.empty() ? Fixed::fromRatio(7, 8) : v.back().width) / 2;
+    else off += (v.empty() ? Real::fromRatio(7, 8) : v.back().width) / 2;
     // forward lanes on the right of the centre line (right-hand traffic)
     const int s = (dir > 0) != leftHand ? 1 : -1;
     return off * s;
@@ -80,7 +80,7 @@ Fixed roadLaneOffset(const RoadTypeDef& t, int dir, int k, bool leftHand) {
 
 // ------------------------------------------------------------------ geometry
 
-RoadSample roadSampleAt(const RoadEdgeGeom& g, Fixed s) {
+RoadSample roadSampleAt(const RoadEdgeGeom& g, Real s) {
     if (g.pts.empty()) return {};
     if (s <= g.pts.front().s) return g.pts.front();
     if (s >= g.pts.back().s) return g.pts.back();
@@ -88,8 +88,8 @@ RoadSample roadSampleAt(const RoadEdgeGeom& g, Fixed s) {
     while (hi - lo > 1) { const size_t m = (lo + hi) / 2; (g.pts[m].s <= s ? lo : hi) = m; }
     const RoadSample& a = g.pts[lo];
     const RoadSample& b = g.pts[hi];
-    const Fixed span = b.s - a.s;
-    const Fixed t = span.raw > 0 ? (s - a.s) / span : Fixed{};
+    const Real span = b.s - a.s;
+    const Real t = span > Real{} ? (s - a.s) / span : Real{};
     RoadSample r;
     r.p = lerp(a.p, b.p, t);
     r.t = unit(lerp(a.t, b.t, t), a.t);
@@ -99,17 +99,17 @@ RoadSample roadSampleAt(const RoadEdgeGeom& g, Fixed s) {
     return r;
 }
 
-void roadProject(const RoadEdgeGeom& g, Vec2 p, Fixed& s, Fixed& lateral) {
+void roadProject(const RoadEdgeGeom& g, Vec2 p, Real& s, Real& lateral) {
     s = {}; lateral = {};
     if (g.pts.size() < 2) return;
-    Fixed best{};
+    Real best{};
     bool have = false;
     for (size_t i = 0; i + 1 < g.pts.size(); ++i) {
         const Vec2 a = g.pts[i].p, d = g.pts[i + 1].p - a;
-        const Fixed L2 = d.lengthSq();
-        Fixed t = L2.raw > 0 ? fxClamp((p - a).dot(d) / L2, {}, kOne) : Fixed{};
+        const Real L2 = d.lengthSq();
+        Real t = L2 > Real{} ? fxClamp((p - a).dot(d) / L2, {}, kOne) : Real{};
         const Vec2 q = a + d * t;
-        const Fixed dist = (p - q).lengthSq();
+        const Real dist = (p - q).lengthSq();
         if (!have || dist < best) {
             have = true; best = dist;
             s = lerpF(g.pts[i].s, g.pts[i + 1].s, t);
@@ -118,12 +118,12 @@ void roadProject(const RoadEdgeGeom& g, Vec2 p, Fixed& s, Fixed& lateral) {
     }
 }
 
-Vec2 roadLanePoint(const RoadTypeDef& t, const RoadEdgeGeom& g, int dir, int k, Fixed s, bool leftHand) {
+Vec2 roadLanePoint(const RoadTypeDef& t, const RoadEdgeGeom& g, int dir, int k, Real s, bool leftHand) {
     const RoadSample r = roadSampleAt(g, s);
     return r.p + roadNormal(r.t) * roadLaneOffset(t, dir, k, leftHand);
 }
 
-void roadStripPolygons(const RoadEdgeGeom& g, Fixed s0, Fixed s1, Fixed left, Fixed right, std::vector<std::vector<Vec2>>& out) {
+void roadStripPolygons(const RoadEdgeGeom& g, Real s0, Real s1, Real left, Real right, std::vector<std::vector<Vec2>>& out) {
     if (g.pts.size() < 2 || s1 <= s0) return;
     std::vector<RoadSample> pts;
     pts.push_back(roadSampleAt(g, s0));
@@ -137,13 +137,13 @@ void roadStripPolygons(const RoadEdgeGeom& g, Fixed s0, Fixed s1, Fixed left, Fi
 
 void roadFillPolygon(const std::vector<Vec2>& poly, int w, int h, const std::function<void(int)>& fn) {
     if (poly.size() < 3) return;
-    Fixed x0 = poly[0].x, x1 = x0, z0 = poly[0].y, z1 = z0;
+    Real x0 = poly[0].x, x1 = x0, z0 = poly[0].y, z1 = z0;
     for (auto& p : poly) { x0 = fxMin(x0, p.x); x1 = fxMax(x1, p.x); z0 = fxMin(z0, p.y); z1 = fxMax(z1, p.y); }
     const int cx0 = std::max(0, int(x0.floorInt())), cx1 = std::min(w - 1, int(x1.floorInt()));
     const int cz0 = std::max(0, int(z0.floorInt())), cz1 = std::min(h - 1, int(z1.floorInt()));
-    std::vector<Fixed> xs;
+    std::vector<Real> xs;
     for (int z = cz0; z <= cz1; ++z) {
-        const Fixed zc = Fixed::fromInt(z) + kHalf;
+        const Real zc = Real::fromInt(z) + kHalf;
         xs.clear();
         for (size_t i = 0; i < poly.size(); ++i) {   // crossings of the row through the cell centres (even-odd)
             const Vec2 a = poly[i], b = poly[(i + 1) % poly.size()];
@@ -153,7 +153,7 @@ void roadFillPolygon(const std::vector<Vec2>& poly, int w, int h, const std::fun
         std::sort(xs.begin(), xs.end());
         for (size_t k = 0; k + 1 < xs.size(); k += 2)
             for (int x = std::max(cx0, int((xs[k] - kHalf).floorInt()) + 1); x <= cx1; ++x) {
-                const Fixed xc = Fixed::fromInt(x) + kHalf;
+                const Real xc = Real::fromInt(x) + kHalf;
                 if (xc < xs[k]) continue;
                 if (xc >= xs[k + 1]) break;
                 fn(z * w + x);
@@ -167,47 +167,47 @@ struct Arm {
     int edge = -1;
     int8_t end = 0;
     Vec2 d{};                     // leaving the node
-    Fixed angle{};
-    Fixed cwL{}, cwR{}, hwL{}, hwR{};   // carriageway / outer half widths, left / right as seen leaving the node
+    Real angle{};
+    Real cwL{}, cwR{}, hwL{}, hwR{};   // carriageway / outer half widths, left / right as seen leaving the node
     bool drivable = false;
 };
 
 // Height along an edge through the heights of its four control points (at t = 0, 1/3, 2/3, 1): a clamped cubic
 // spline (continuous slope and curvature, level at both ends), so a raised middle makes one smooth arch that leaves
 // the ground without a kink, and a lowered one a smooth dip.
-Fixed heightProfile(Fixed y0, Fixed y1, Fixed y2, Fixed y3, Fixed t) {
-    const Fixed third = Fixed::fromRatio(1, 3);
+Real heightProfile(Real y0, Real y1, Real y2, Real y3, Real t) {
+    const Real third = Real::fromRatio(1, 3);
     // slopes per unit t at the inner keys: m0 = m3 = 0, m(i-1) + 4 m(i) + m(i+1) = 9 (y(i+1) - y(i-1))
-    const Fixed A = (y2 - y0) * 9, B = (y3 - y1) * 9;
-    const Fixed m[4] = {Fixed{}, (A * 4 - B) / 15, (B * 4 - A) / 15, Fixed{}};
-    const Fixed y[4] = {y0, y1, y2, y3};
+    const Real A = (y2 - y0) * 9, B = (y3 - y1) * 9;
+    const Real m[4] = {Real{}, (A * 4 - B) / 15, (B * 4 - A) / 15, Real{}};
+    const Real y[4] = {y0, y1, y2, y3};
     int k = int((t * 3).floorInt());
     k = std::clamp(k, 0, 2);
-    const Fixed u = fxClamp((t - third * k) * 3, Fixed{}, kOne), u2 = u * u, u3 = u2 * u;
-    const Fixed h00 = u3 * 2 - u2 * 3 + kOne, h10 = u3 - u2 * 2 + u, h01 = u2 * 3 - u3 * 2, h11 = u3 - u2;
+    const Real u = fxClamp((t - third * k) * 3, Real{}, kOne), u2 = u * u, u3 = u2 * u;
+    const Real h00 = u3 * 2 - u2 * 3 + kOne, h10 = u3 - u2 * 2 + u, h01 = u2 * 3 - u3 * 2, h11 = u3 - u2;
     return y[k] * h00 + m[k] * third * h10 + y[k + 1] * h01 + m[k + 1] * third * h11;
 }
 
-void sampleEdge(const RoadNetwork& n, const RoadEdge& e, const RoadGround& ground, Fixed step, RoadEdgeGeom& g) {
+void sampleEdge(const RoadNetwork& n, const RoadEdge& e, const RoadGround& ground, Real step, RoadEdgeGeom& g) {
     const RoadNode& A = n.nodes[size_t(n.nodeIndex(e.a))];
     const RoadNode& B = n.nodes[size_t(n.nodeIndex(e.b))];
-    const Vec2 c1 = e.curved ? e.c1 : lerp(A.p, B.p, Fixed::fromRatio(1, 3));
-    const Vec2 c2 = e.curved ? e.c2 : lerp(A.p, B.p, Fixed::fromRatio(2, 3));
-    const Fixed est = (c1 - A.p).length() + (c2 - c1).length() + (B.p - c2).length();
-    const bool flatProfile = e.y1 == lerpF(A.y, B.y, Fixed::fromRatio(1, 3)) && e.y2 == lerpF(A.y, B.y, Fixed::fromRatio(2, 3));
-    const bool onGround = fxAbs(A.y) < Fixed::fromRatio(1, 20) && fxAbs(B.y) < Fixed::fromRatio(1, 20) && fxAbs(e.y1) < Fixed::fromRatio(1, 20) && fxAbs(e.y2) < Fixed::fromRatio(1, 20);
+    const Vec2 c1 = e.curved ? e.c1 : lerp(A.p, B.p, Real::fromRatio(1, 3));
+    const Vec2 c2 = e.curved ? e.c2 : lerp(A.p, B.p, Real::fromRatio(2, 3));
+    const Real est = (c1 - A.p).length() + (c2 - c1).length() + (B.p - c2).length();
+    const bool flatProfile = e.y1 == lerpF(A.y, B.y, Real::fromRatio(1, 3)) && e.y2 == lerpF(A.y, B.y, Real::fromRatio(2, 3));
+    const bool onGround = fxAbs(A.y) < Real::fromRatio(1, 20) && fxAbs(B.y) < Real::fromRatio(1, 20) && fxAbs(e.y1) < Real::fromRatio(1, 20) && fxAbs(e.y2) < Real::fromRatio(1, 20);
     const int segs = (e.curved || !flatProfile || ground) ? int(std::clamp<int64_t>((est / step).floorInt() + 1, 1, 512)) : 1;
     // absolute heights of the control points (smooth deck) unless the whole edge lies on the ground (drape)
     // elevated edges run over the straight line between the ground at their two ends (a river bed under the
     // control points does not pull the deck down)
-    Fixed ga{}, gb{};
+    Real ga{}, gb{};
     if (ground) { ga = ground(A.p); gb = ground(B.p); }
-    const Fixed g1 = lerpF(ga, gb, Fixed::fromRatio(1, 3)), g2 = lerpF(ga, gb, Fixed::fromRatio(2, 3));
+    const Real g1 = lerpF(ga, gb, Real::fromRatio(1, 3)), g2 = lerpF(ga, gb, Real::fromRatio(2, 3));
     g.pts.clear();
-    Fixed s{};
+    Real s{};
     Vec2 prev = A.p;
     for (int i = 0; i <= segs; ++i) {
-        const Fixed t = Fixed::fromRatio(i, segs), u = kOne - t;
+        const Real t = Real::fromRatio(i, segs), u = kOne - t;
         RoadSample r;
         r.p = roadBezier(A.p, c1, c2, B.p, t);
         const Vec2 der = (c1 - A.p) * (u * u * 3) + (c2 - c1) * (u * t * 6) + (B.p - c2) * (t * t * 3);
@@ -215,14 +215,14 @@ void sampleEdge(const RoadNetwork& n, const RoadEdge& e, const RoadGround& groun
         if (i) s += (r.p - prev).length();
         prev = r.p;
         r.s = s;
-        const Fixed gr = ground ? ground(r.p) : Fixed{};
+        const Real gr = ground ? ground(r.p) : Real{};
         if (onGround) { r.y = gr; r.e = {}; }
         else if (!ground) { r.e = heightProfile(A.y, e.y1, e.y2, B.y, t); r.y = r.e; }
         else {
             r.y = heightProfile(ga + A.y, g1 + e.y1, g2 + e.y2, gb + B.y, t);
             r.e = r.y - gr;
             // a deck that comes down to the ground sits on it (landings, the ground under a low ramp)
-            if (fxAbs(r.e) < Fixed::fromRatio(1, 10)) { r.y = gr; r.e = {}; }
+            if (fxAbs(r.e) < Real::fromRatio(1, 10)) { r.y = gr; r.e = {}; }
         }
         g.pts.push_back(r);
     }
@@ -232,10 +232,10 @@ void sampleEdge(const RoadNetwork& n, const RoadEdge& e, const RoadGround& groun
 void spansOf(RoadEdgeGeom& g) {
     g.spans.clear();
     for (size_t i = 0; i < g.pts.size(); ++i) {
-        const Fixed e = g.pts[i].e;
+        const Real e = g.pts[i].e;
         const int kind = e > kRoadBridgeAbove ? 1 : e < -kRoadTunnelBelow ? 2 : 0;
         if (!kind) continue;
-        const Fixed s0 = i ? g.pts[i - 1].s : g.pts[i].s;
+        const Real s0 = i ? g.pts[i - 1].s : g.pts[i].s;
         if (!g.spans.empty() && g.spans.back().tunnel == (kind == 2) && g.spans.back().s1 >= s0) { g.spans.back().s1 = i + 1 < g.pts.size() ? g.pts[i + 1].s : g.pts[i].s; continue; }
         g.spans.push_back({s0, i + 1 < g.pts.size() ? g.pts[i + 1].s : g.pts[i].s, kind == 2});
     }
@@ -243,11 +243,11 @@ void spansOf(RoadEdgeGeom& g) {
 
 } // namespace
 
-RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeDef>& types, const RoadGround& ground, Fixed step, Fixed cellMetres) {
+RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeDef>& types, const RoadGround& ground, Real step, Real cellMetres) {
     RoadGeometry G;
     G.edges.resize(n.edges.size());
     G.nodeJunction.assign(n.nodes.size(), -1);
-    if (step < Fixed::fromRatio(1, 8)) step = Fixed::fromRatio(1, 8);
+    if (step < Real::fromRatio(1, 8)) step = Real::fromRatio(1, 8);
     for (size_t i = 0; i < n.edges.size(); ++i) sampleEdge(n, n.edges[i], ground, step, G.edges[i]);
 
     // branches: shift the end that leaves the lanes of its parent onto those lanes (smoothly over a few cells)
@@ -265,34 +265,34 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
             const RoadSample ps = P.a == node ? pg.pts.front() : pg.pts.back();
             // the parent's chosen lanes (type direction: the parent may be drawn reversed)
             const int pdir = P.reversed ? -at.dir : at.dir;
-            const Fixed off = laneGroupOffset(pt, pdir, at.lane0, at.lane1, false);
+            const Real off = laneGroupOffset(pt, pdir, at.lane0, at.lane1, false);
             // which way those lanes drive at the node, and which way the branch leaves it
-            const Vec2 travel = ps.t * Fixed::fromInt(at.dir);
+            const Vec2 travel = ps.t * Real::fromInt(at.dir);
             const RoadSample bs = end == 0 ? g.pts.front() : g.pts.back();
             const Vec2 leave = end == 0 ? bs.t : Vec2{-bs.t.x, -bs.t.y};
-            const bool diverge = travel.dot(leave) >= Fixed{};
+            const bool diverge = travel.dot(leave) >= Real{};
             // the branch's lanes that join them: driving away from the node (diverge) or toward it (merge);
             // in the branch's a -> b sense that is +1 for lanes leaving end a
             const int edgeDir = (end == 0) == diverge ? 1 : -1;
             const RoadTypeDef& bt = types[size_t(e.typeIndex)];
             const int btDir = e.reversed ? -edgeDir : edgeDir;
             const int nb = bt.lanes(btDir);
-            Fixed bOff{};
+            Real bOff{};
             if (nb > 0) bOff = laneGroupOffset(bt, btDir, 0, nb - 1, false);
             else G.issues.push_back("edge " + std::to_string(e.id) + ": no lanes drive " + (diverge ? "out of" : "into") + " edge " + std::to_string(P.id) + " here (reverse it)");
             // put the branch's lanes on the parent's lanes: target point minus where the branch lanes are now
             const Vec2 shift = roadNormal(ps.t) * off - roadNormal(bs.t) * bOff;
             g.lateral[size_t(end)] = shift;
-            const Fixed fade = fxMax(fxMin(g.length / 2, Fixed::fromInt(8)), kOne);
+            const Real fade = fxMax(fxMin(g.length / 2, Real::fromInt(8)), kOne);
             for (auto& p : g.pts) {
-                const Fixed d = end == 0 ? p.s : g.length - p.s;
+                const Real d = end == 0 ? p.s : g.length - p.s;
                 if (d >= fade) continue;
-                Fixed k = kOne - d / fade;
-                k = k * k * (Fixed::fromInt(3) - k * 2);   // smoothstep
+                Real k = kOne - d / fade;
+                k = k * k * (Real::fromInt(3) - k * 2);   // smoothstep
                 p.p = p.p + shift * k;
             }
             // recompute the arc lengths and tangents of the shifted points
-            Fixed s{};
+            Real s{};
             for (size_t k = 0; k < g.pts.size(); ++k) {
                 if (k) s += (g.pts[k].p - g.pts[k - 1].p).length();
                 g.pts[k].s = s;
@@ -331,7 +331,7 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
         auto& A = arms[ni];
         // two roads meeting at a sharp bend (over 35 degrees off straight) get a junction box: fillets and kerb
         // corners round the bend instead of two cross-sections overlapping
-        const bool sharp = A.size() == 2 && A[0].d.dot(A[1].d) > -Fixed::fromRatio(82, 100);
+        const bool sharp = A.size() == 2 && A[0].d.dot(A[1].d) > -Real::fromRatio(82, 100);
         if (A.size() < 3 && !sharp) {
             if (A.size() == 2) {   // one road runs on as another: an unpaved one only out of a narrow paved road
                 const RoadTypeDef& t0 = types[size_t(n.edges[size_t(A[0].edge)].typeIndex)];
@@ -347,11 +347,11 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
                         continue;
                     }
                     RoadEdgeGeom& g = G.edges[size_t(pa.edge)];
-                    g.wear[size_t(pa.end)] = fxMin(Fixed::fromInt(15) / cellMetres, g.length * Fixed::fromRatio(2, 5));
+                    g.wear[size_t(pa.end)] = fxMin(Real::fromInt(15) / cellMetres, g.length * Real::fromRatio(2, 5));
                     // the asphalt only breaks up on the ground: never on a bridge deck or in a tunnel
                     for (auto& sp : g.spans) {
-                        const Fixed room = pa.end == 0 ? sp.s0 : g.length - sp.s1;
-                        if (room > Fixed{}) g.wear[size_t(pa.end)] = fxMin(g.wear[size_t(pa.end)], room);
+                        const Real room = pa.end == 0 ? sp.s0 : g.length - sp.s1;
+                        if (room > Real{}) g.wear[size_t(pa.end)] = fxMin(g.wear[size_t(pa.end)], room);
                     }
                     g.wearInto[size_t(pa.end)] = n.edges[size_t(A[size_t(1 - k)].edge)].typeIndex;
                     g.worn[size_t(pa.end)] = true;
@@ -359,11 +359,11 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
                 // two roads of different widths, both paved or both not: the wider one narrows to the other over
                 // its last stretch
                 if (t0.unpaved() == t1.unpaved() && t0.id != t1.id) {
-                    const Fixed w0 = t0.carriageway(1) + t0.carriageway(-1), w1 = t1.carriageway(1) + t1.carriageway(-1);
+                    const Real w0 = t0.carriageway(1) + t0.carriageway(-1), w1 = t1.carriageway(1) + t1.carriageway(-1);
                     if (w0 != w1) {
                         const size_t wide = w0 > w1 ? 0 : 1;
                         RoadEdgeGeom& g = G.edges[size_t(A[wide].edge)];
-                        g.wear[size_t(A[wide].end)] = fxMin(Fixed::fromInt(20) / cellMetres, g.length * Fixed::fromRatio(2, 5));
+                        g.wear[size_t(A[wide].end)] = fxMin(Real::fromInt(20) / cellMetres, g.length * Real::fromRatio(2, 5));
                         g.wearInto[size_t(A[wide].end)] = n.edges[size_t(A[1 - wide].edge)].typeIndex;
                     }
                 }
@@ -390,42 +390,42 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
                 const int pi = n.edgeIndex(at.edge);
                 // the parent piece (either half at this node) running most like the branch
                 const Arm* along = nullptr;
-                Fixed best{};
+                Real best{};
                 for (auto& a : A) {
                     if (&a == &br || n.edges[size_t(a.edge)].attach[size_t(a.end)].edge >= 0) continue;
                     const RoadEdge& ae = n.edges[size_t(a.edge)];
                     if (ae.id != at.edge && n.edges[size_t(pi)].type != ae.type) continue;
-                    const Fixed d = a.d.dot(br.d);
+                    const Real d = a.d.dot(br.d);
                     if (!along || d > best) { best = d; along = &a; }
                 }
                 if (!along) continue;
                 RoadEdgeGeom& pg = G.edges[size_t(along->edge)];
                 const RoadEdgeGeom& bg = G.edges[size_t(br.edge)];
                 const RoadTypeDef& bt = types[size_t(n.edges[size_t(br.edge)].typeIndex)];
-                const Fixed bHalf = fxMax(bt.carriageway(1), bt.carriageway(-1));
+                const Real bHalf = fxMax(bt.carriageway(1), bt.carriageway(-1));
                 // walk the branch away from the node until it clears the parent's carriageway
-                Fixed reach{};
+                Real reach{};
                 int side = 0;
                 for (size_t k = 0; k < bg.pts.size(); ++k) {
                     const RoadSample& bs = br.end == 0 ? bg.pts[k] : bg.pts[bg.pts.size() - 1 - k];
-                    Fixed s, lat;
+                    Real s, lat;
                     roadProject(pg, bs.p, s, lat);
-                    if (!side && fxAbs(lat) > kTiny) side = lat > Fixed{} ? 1 : -1;
-                    const Fixed edge = side > 0 ? along->end == 0 ? along->cwR : along->cwL : along->end == 0 ? along->cwL : along->cwR;
+                    if (!side && fxAbs(lat) > kTiny) side = lat > Real{} ? 1 : -1;
+                    const Real edge = side > 0 ? along->end == 0 ? along->cwR : along->cwL : along->end == 0 ? along->cwL : along->cwR;
                     reach = along->end == 0 ? s : pg.length - s;
                     if (fxAbs(lat) - bHalf > edge) break;
                 }
                 if (!side) continue;
                 const int edgeSide = side > 0 ? 1 : 0;
-                const Fixed s0 = along->end == 0 ? Fixed{} : pg.length - reach, s1 = along->end == 0 ? reach : pg.length;
+                const Real s0 = along->end == 0 ? Real{} : pg.length - reach, s1 = along->end == 0 ? reach : pg.length;
                 pg.gaps[size_t(edgeSide)].push_back({s0, s1});
                 // the branch's own side toward the parent is inside the parent road for the same stretch
                 RoadEdgeGeom& bgm = G.edges[size_t(br.edge)];
-                Fixed bs0{}, bs1{};
-                if (br.end == 0) { bs0 = {}; bs1 = fxMin(reach + kOne, bgm.length); } else { bs0 = fxMax(bgm.length - reach - kOne, Fixed{}); bs1 = bgm.length; }
+                Real bs0{}, bs1{};
+                if (br.end == 0) { bs0 = {}; bs1 = fxMin(reach + kOne, bgm.length); } else { bs0 = fxMax(bgm.length - reach - kOne, Real{}); bs1 = bgm.length; }
                 // which side of the branch faces the parent: the parent lies opposite to the branch's offset
-                const Fixed latB = (G.edges[size_t(br.edge)].lateral[size_t(br.end)]).dot(roadNormal(br.end == 0 ? bgm.pts.front().t : bgm.pts.back().t));
-                bgm.gaps[size_t(latB > Fixed{} ? 0 : 1)].push_back({bs0, bs1});
+                const Real latB = (G.edges[size_t(br.edge)].lateral[size_t(br.end)]).dot(roadNormal(br.end == 0 ? bgm.pts.front().t : bgm.pts.back().t));
+                bgm.gaps[size_t(latB > Real{} ? 0 : 1)].push_back({bs0, bs1});
             }
             G.nodeJunction[ni] = int32_t(G.junctions.size());
             G.junctions.push_back(std::move(J));
@@ -433,28 +433,28 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
         }
         // trims: each arm is cut back past the point where its carriageway edge meets the neighbour's, plus the corner
         const size_t m = A.size();
-        std::vector<Fixed> trim(m, Fixed{});
-        std::vector<Fixed> radius(m, Fixed{});
+        std::vector<Real> trim(m, Real{});
+        std::vector<Real> radius(m, Real{});
         for (size_t i = 0; i < m; ++i) {
             const Arm& a = A[i];
             const Arm& b = A[(i + 1) % m];
             const RoadSideDef& sa = types[size_t(n.edges[size_t(a.edge)].typeIndex)].right;
-            const Fixed R = fxMax(fxMax(a.hwR - a.cwR, b.hwL - b.cwL), kOne) + kHalf;   // corner radius: the sidewalk plus a margin
+            const Real R = fxMax(fxMax(a.hwR - a.cwR, b.hwL - b.cwL), kOne) + kHalf;   // corner radius: the sidewalk plus a margin
             radius[i] = R;
             (void)sa;
             // a dirt or gravel road running into a paved one: no kerb fillet flaring out round it; the paved road's
             // sidewalk runs on to the dirt road's edge and ends square there, the dirt road starts behind it
             const bool ua = types[size_t(n.edges[size_t(a.edge)].typeIndex)].unpaved(), ub = types[size_t(n.edges[size_t(b.edge)].typeIndex)].unpaved();
-            Fixed Ra = R, Rb = R;
+            Real Ra = R, Rb = R;
             if (ua != ub && a.drivable && b.drivable) {
-                const Fixed tight = Fixed::fromRatio(1, 4) / cellMetres;
+                const Real tight = Real::fromRatio(1, 4) / cellMetres;
                 if (ua) { Ra = fxMax(b.hwL - b.cwL, tight); Rb = tight; }
                 else { Rb = fxMax(a.hwR - a.cwR, tight); Ra = tight; }
             }
-            Fixed u, v;
+            Real u, v;
             const Vec2 pa = J.centre + roadNormal(a.d) * a.cwR, pb = J.centre - roadNormal(b.d) * b.cwL;
             if (intersect(pa, a.d, pb, b.d, u, v)) {
-                if (u > Fixed{} && v > Fixed{} && u < Fixed::fromInt(60) && v < Fixed::fromInt(60)) {
+                if (u > Real{} && v > Real{} && u < Real::fromInt(60) && v < Real::fromInt(60)) {
                     trim[i] = fxMax(trim[i], u + Ra);
                     trim[(i + 1) % m] = fxMax(trim[(i + 1) % m], v + Rb);
                 }
@@ -462,21 +462,21 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
         }
         for (size_t i = 0; i < m; ++i) {
             const RoadEdgeGeom& g = G.edges[size_t(A[i].edge)];
-            Fixed widest{};
+            Real widest{};
             for (size_t k = 0; k < m; ++k) if (k != i && A[k].drivable) widest = fxMax(widest, fxMax(A[k].cwL, A[k].cwR));
-            if (!A[i].drivable) trim[i] = fxMax(widest, Fixed{}) + fxMax(A[i].hwL, A[i].hwR) / 4;   // paths stop at the road's edge
-            trim[i] = fxMax(trim[i], widest * Fixed::fromRatio(3, 4));
+            if (!A[i].drivable) trim[i] = fxMax(widest, Real{}) + fxMax(A[i].hwL, A[i].hwR) / 4;   // paths stop at the road's edge
+            trim[i] = fxMax(trim[i], widest * Real::fromRatio(3, 4));
             // half the edge when there is a junction at its other end too; most of it when the other end is free
             const RoadEdge& ae = n.edges[size_t(A[i].edge)];
             const int other = n.nodeIndex(A[i].end == 0 ? ae.b : ae.a);
-            const Fixed limit = g.length * (other >= 0 && arms[size_t(other)].size() >= 3 ? Fixed::fromRatio(9, 20) : Fixed::fromRatio(9, 10));
+            const Real limit = g.length * (other >= 0 && arms[size_t(other)].size() >= 3 ? Real::fromRatio(9, 20) : Real::fromRatio(9, 10));
             if (trim[i] > limit) { G.issues.push_back("node " + std::to_string(J.node) + ": edge " + std::to_string(n.edges[size_t(A[i].edge)].id) + " is too short for the junction"); trim[i] = limit; }
             RoadEdgeGeom& gm = G.edges[size_t(A[i].edge)];
             (A[i].end == 0 ? gm.trim0 : gm.trim1) = trim[i];
         }
         if (driven > 4) G.issues.push_back("node " + std::to_string(J.node) + ": " + std::to_string(driven) + " roads meet; traffic uses four arms at most");
         // outline: per arm its left and right carriageway corner at the trim, fillets between neighbours
-        auto armPt = [&](size_t i, Fixed lat) {
+        auto armPt = [&](size_t i, Real lat) {
             const RoadEdgeGeom& g = G.edges[size_t(A[i].edge)];
             const RoadSample r = roadSampleAt(g, A[i].end == 0 ? trim[i] : g.length - trim[i]);
             const Vec2 d = A[i].end == 0 ? r.t : Vec2{-r.t.x, -r.t.y};
@@ -494,8 +494,8 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
             while (!A[k].drivable && k != i) k = (k + 1) % m;
             if (k == i) break;
             const auto [Ln, dn] = armPt(k, -A[k].cwL);
-            Fixed u, v;
-            if (intersect(Rr, Vec2{-dr.x, -dr.y}, Ln, Vec2{-dn.x, -dn.y}, u, v) && u > Fixed{} && v > Fixed{}) {
+            Real u, v;
+            if (intersect(Rr, Vec2{-dr.x, -dr.y}, Ln, Vec2{-dn.x, -dn.y}, u, v) && u > Real{} && v > Real{}) {
                 const Vec2 C = Rr - dr * u;
                 quadCurve(Rr, C, Ln, 6, J.outline);
                 J.outline.pop_back();   // Ln is pushed by the next arm
@@ -504,18 +504,18 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
             const auto [Ro, dro] = armPt(i, A[i].hwR);
             const auto [Lo, dlo] = armPt(k, -A[k].hwL);
             std::vector<Vec2> inner{Rr}, outer{Ro};
-            Fixed u2, v2;
-            if (intersect(Rr, Vec2{-dr.x, -dr.y}, Ln, Vec2{-dn.x, -dn.y}, u, v) && u > Fixed{} && v > Fixed{}) quadCurve(Rr, Rr - dr * u, Ln, 8, inner);
-            else for (int q = 1; q <= 8; ++q) inner.push_back(lerp(Rr, Ln, Fixed::fromRatio(q, 8)));
+            Real u2, v2;
+            if (intersect(Rr, Vec2{-dr.x, -dr.y}, Ln, Vec2{-dn.x, -dn.y}, u, v) && u > Real{} && v > Real{}) quadCurve(Rr, Rr - dr * u, Ln, 8, inner);
+            else for (int q = 1; q <= 8; ++q) inner.push_back(lerp(Rr, Ln, Real::fromRatio(q, 8)));
             // the outer edge (where the plots behind the sidewalk begin) keeps a square corner: the plots stay
             // rectangles, only the kerb is rounded
             // (also when the two outer lines meet behind the arm ends: the arms' own sidewalks then end short of
             // the corner and the strip fills it out to the square)
-            if (intersect(Ro, Vec2{-dro.x, -dro.y}, Lo, Vec2{-dlo.x, -dlo.y}, u2, v2) && fxAbs(u2) < Fixed::fromInt(6) && fxAbs(v2) < Fixed::fromInt(6)) {
+            if (intersect(Ro, Vec2{-dro.x, -dro.y}, Lo, Vec2{-dlo.x, -dlo.y}, u2, v2) && fxAbs(u2) < Real::fromInt(6) && fxAbs(v2) < Real::fromInt(6)) {
                 const Vec2 C = Ro - dro * u2;
-                for (int q = 1; q <= 4; ++q) outer.push_back(lerp(Ro, C, Fixed::fromRatio(q, 4)));
-                for (int q = 1; q <= 4; ++q) outer.push_back(lerp(C, Lo, Fixed::fromRatio(q, 4)));
-            } else for (int q = 1; q <= 8; ++q) outer.push_back(lerp(Ro, Lo, Fixed::fromRatio(q, 8)));
+                for (int q = 1; q <= 4; ++q) outer.push_back(lerp(Ro, C, Real::fromRatio(q, 4)));
+                for (int q = 1; q <= 4; ++q) outer.push_back(lerp(C, Lo, Real::fromRatio(q, 4)));
+            } else for (int q = 1; q <= 8; ++q) outer.push_back(lerp(Ro, Lo, Real::fromRatio(q, 8)));
             std::vector<Vec2> strip;
             for (size_t q = 0; q < inner.size(); ++q) { strip.push_back(inner[q]); strip.push_back(outer[q]); }
             J.corners.push_back(std::move(strip));
@@ -532,7 +532,7 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
         const RoadTypeDef& bt = types[size_t(B.typeIndex)];
         const int bfs = B.reversed ? -1 : 1;
         std::vector<std::vector<Vec2>> polys;
-        roadStripPolygons(G.edges[bi], Fixed{}, G.edges[bi].length, -bt.carriageway(-bfs), bt.carriageway(bfs), polys);
+        roadStripPolygons(G.edges[bi], Real{}, G.edges[bi].length, -bt.carriageway(-bfs), bt.carriageway(bfs), polys);
         for (auto& p : polys) { G.cuts.push_back(p); G.cutEdge.push_back(int(bi)); }
         // the parent's carriageway near the node cuts the branch's own inner side
         for (int end = 0; end < 2; ++end) {
@@ -543,20 +543,20 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
                 if (pi == bi || (P.a != node && P.b != node)) continue;
                 const RoadTypeDef& pt = types[size_t(P.typeIndex)];
                 const int pfs = P.reversed ? -1 : 1;
-                const Fixed reach = fxMin(G.edges[pi].length, G.edges[bi].length + Fixed::fromInt(4));
+                const Real reach = fxMin(G.edges[pi].length, G.edges[bi].length + Real::fromInt(4));
                 std::vector<std::vector<Vec2>> pp;
-                if (P.a == node) roadStripPolygons(G.edges[pi], Fixed{}, reach, -pt.carriageway(-pfs), pt.carriageway(pfs), pp);
+                if (P.a == node) roadStripPolygons(G.edges[pi], Real{}, reach, -pt.carriageway(-pfs), pt.carriageway(pfs), pp);
                 else roadStripPolygons(G.edges[pi], G.edges[pi].length - reach, G.edges[pi].length, -pt.carriageway(-pfs), pt.carriageway(pfs), pp);
                 for (auto& p : pp) { G.cuts.push_back(p); G.cutEdge.push_back(int(pi)); }
             }
         }
-        Fixed x0 = Fixed::fromInt(1 << 20), x1 = -x0, z0 = x0, z1 = -x0;
+        Real x0 = Real::fromInt(1 << 20), x1 = -x0, z0 = x0, z1 = -x0;
         for (auto& p : polys) for (auto& v : p) { x0 = fxMin(x0, v.x); x1 = fxMax(x1, v.x); z0 = fxMin(z0, v.y); z1 = fxMax(z1, v.y); }
         auto inside = [&](Vec2 q) {
             if (q.x < x0 || q.x > x1 || q.y < z0 || q.y > z1) return false;
             for (auto& p : polys) {   // convex quads: same side of every edge
                 int pos = 0, neg = 0;
-                for (size_t k = 0; k < p.size(); ++k) { const Fixed c = cross(p[(k + 1) % p.size()] - p[k], q - p[k]); pos += c.raw > 0; neg += c.raw < 0; }
+                for (size_t k = 0; k < p.size(); ++k) { const Real c = cross(p[(k + 1) % p.size()] - p[k], q - p[k]); pos += c > Real{}; neg += c < Real{}; }
                 if (!pos || !neg) return true;
             }
             return false;
@@ -569,18 +569,18 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
             for (int side = 0; side < 2; ++side) {
                 const int sd = side ? 1 : -1;   // edge frame: -1 left, 1 right
                 const RoadSideDef& S = (sd * fs) > 0 ? t.right : t.left;
-                const Fixed inner = t.carriageway(sd * fs), outer = inner + S.shoulder + S.sidewalk;
+                const Real inner = t.carriageway(sd * fs), outer = inner + S.shoulder + S.sidewalk;
                 if (outer <= inner) continue;
-                Fixed from = -kOne;
-                const Fixed step = Fixed::fromRatio(1, 4);
-                for (Fixed s = g.trim0; ; s += step) {
+                Real from = -kOne;
+                const Real step = Real::fromRatio(1, 4);
+                for (Real s = g.trim0; ; s += step) {
                     const bool last = s >= g.length - g.trim1;
-                    const Fixed sc = last ? g.length - g.trim1 : s;
+                    const Real sc = last ? g.length - g.trim1 : s;
                     const RoadSample r = roadSampleAt(g, sc);
-                    const Vec2 nrm = roadNormal(r.t) * Fixed::fromInt(sd);
+                    const Vec2 nrm = roadNormal(r.t) * Real::fromInt(sd);
                     const bool hit = inside(r.p + nrm * ((inner + outer) / 2)) || inside(r.p + nrm * (inner + kTiny * 8)) || inside(r.p + nrm * outer);
-                    if (hit && from < Fixed{}) from = fxMax(sc - step, Fixed{});
-                    if ((!hit || last) && from >= Fixed{}) { g.gaps[size_t(side)].push_back({from, fxMin(sc + step, g.length)}); from = -kOne; }
+                    if (hit && from < Real{}) from = fxMax(sc - step, Real{});
+                    if ((!hit || last) && from >= Real{}) { g.gaps[size_t(side)].push_back({from, fxMin(sc + step, g.length)}); from = -kOne; }
                     if (last) break;
                 }
             }
@@ -602,20 +602,20 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
             if (g.pts.size() < 2) continue;
             const int end = J.armEnd[k];
             const RoadSample& at = end == 0 ? g.pts.front() : g.pts.back();
-            const Fixed y0 = at.y, e0 = at.e;
-            const Fixed trim = end == 0 ? g.trim0 : g.trim1;
+            const Real y0 = at.y, e0 = at.e;
+            const Real trim = end == 0 ? g.trim0 : g.trim1;
             // the run-out: long enough for an easy grade (6 %) to the highest point the road reaches, at least
             // 12 m, at most a little under half the edge (its other end may hold to a junction too)
-            Fixed rise{};
+            Real rise{};
             for (auto& r : g.pts) rise = fxMax(rise, fxAbs(r.y - y0));
-            Fixed L = fxMax(rise / Fixed::fromRatio(6, 100), Fixed::fromInt(12)) / cellMetres;
-            L = fxMax(fxMin(L, (g.length - trim) * Fixed::fromRatio(45, 100)), Fixed{});
+            Real L = fxMax(rise / Real::fromRatio(6, 100), Real::fromInt(12)) / cellMetres;
+            L = fxMax(fxMin(L, (g.length - trim) * Real::fromRatio(45, 100)), Real{});
             for (auto& r : g.pts) {
-                const Fixed d = end == 0 ? r.s : g.length - r.s;
+                const Real d = end == 0 ? r.s : g.length - r.s;
                 if (d >= trim + L) continue;
-                Fixed u = L > Fixed{} ? (d - trim) / L : kOne;
-                if (u < Fixed{}) u = Fixed{};
-                const Fixed w = u * u * (Fixed::fromInt(3) - u * 2);   // 0 at the box .. 1 on the road's own profile
+                Real u = L > Real{} ? (d - trim) / L : kOne;
+                if (u < Real{}) u = Real{};
+                const Real w = u * u * (Real::fromInt(3) - u * 2);   // 0 at the box .. 1 on the road's own profile
                 r.y = y0 + (r.y - y0) * w;
                 r.e = e0 + (r.e - e0) * w;
             }
@@ -632,16 +632,16 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
             RoadBayGeom bg;
             bg.side = b.side;
             const auto& lanes = t.lanesOf(b.side * fs);
-            bg.width = b.width.raw ? b.width / cellMetres : (lanes.empty() ? Fixed::fromInt(3) / cellMetres : lanes.back().width);
+            bg.width = q16(b.width) ? b.width / cellMetres : (lanes.empty() ? Real::fromInt(3) / cellMetres : lanes.back().width);
             bg.shelter = b.shelter;
             bg.parking = b.parking;
             bg.stall = b.stall / cellMetres;
             if (b.parking && !lanes.empty() && lanes.back().use == RoadLaneUse::Parking) {   // marked in the parking lane
-                bg.inLane = true; bg.laneWidth = lanes.back().width; bg.width = Fixed{};
+                bg.inLane = true; bg.laneWidth = lanes.back().width; bg.width = Real{};
             } else if (b.inside) {   // marked inside the kerb lane, as wide as asked
-                bg.inLane = true; bg.laneWidth = b.width / cellMetres; bg.width = Fixed{};
+                bg.inLane = true; bg.laneWidth = b.width / cellMetres; bg.width = Real{};
             }
-            const Fixed mid = g.length * b.at, half = b.length / cellMetres / 2, tp = b.taper / cellMetres;
+            const Real mid = g.length * b.at, half = b.length / cellMetres / 2, tp = b.taper / cellMetres;
             bg.s1 = fxMax(mid - half, g.trim0 + tp); bg.s2 = fxMin(mid + half, g.length - g.trim1 - tp);
             bg.s0 = bg.s1 - tp; bg.s3 = bg.s2 + tp;
             if (bg.inLane) { bg.s0 = bg.s1 = fxMax(mid - half, g.trim0); bg.s2 = bg.s3 = fxMin(mid + half, g.length - g.trim1); }
@@ -652,9 +652,9 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
             RoadDrivewayGeom dg;
             dg.side = d.side;
             dg.half = d.width / cellMetres / 2;
-            dg.flare = Fixed::fromRatio(3, 2) / cellMetres;
+            dg.flare = Real::fromRatio(3, 2) / cellMetres;
             dg.depth = d.depth / cellMetres;
-            const Fixed lo = g.trim0 + dg.half + dg.flare, hi = g.length - g.trim1 - dg.half - dg.flare;
+            const Real lo = g.trim0 + dg.half + dg.flare, hi = g.length - g.trim1 - dg.half - dg.flare;
             if (hi < lo) { G.issues.push_back("edge " + std::to_string(e.id) + ": too short for its driveway"); continue; }
             dg.s = fxClamp(g.length * d.at, lo, hi);
             g.driveways.push_back(dg);
@@ -663,17 +663,17 @@ RoadGeometry buildRoadGeometry(const RoadNetwork& n, const std::vector<RoadTypeD
     // too steep for a road: say where (the editor shows it; a bridge needs a longer run for its height)
     for (size_t i = 0; i < G.edges.size(); ++i) {
         const auto& P = G.edges[i].pts;
-        Fixed worst{};
+        Real worst{};
         for (size_t k = 1; k < P.size(); ++k) {
-            const Fixed run = (P[k].s - P[k - 1].s) * cellMetres;
-            if (run.raw <= 0) continue;
+            const Real run = (P[k].s - P[k - 1].s) * cellMetres;
+            if (run <= Real{}) continue;
             worst = fxMax(worst, fxAbs(P[k].y - P[k - 1].y) / run);
         }
-        if (worst > Fixed::fromRatio(12, 100))
+        if (worst > Real::fromRatio(12, 100))
             G.issues.push_back("edge " + std::to_string(n.edges[i].id) + ": slope " + std::to_string(int((worst * 100).toInt())) + "% (more than 12%): lengthen the run or lower the height");
     }
     for (size_t i = 0; i < n.edges.size(); ++i)
-        if (G.edges[i].trim0 + G.edges[i].trim1 >= G.edges[i].length && G.edges[i].length.raw > 0)
+        if (G.edges[i].trim0 + G.edges[i].trim1 >= G.edges[i].length && G.edges[i].length > Real{})
             G.issues.push_back("edge " + std::to_string(n.edges[i].id) + ": shorter than its two junctions");
     return G;
 }
@@ -682,8 +682,8 @@ std::vector<uint8_t> rasterizeRoads(const RoadNetwork& n, const std::vector<Road
     std::vector<uint8_t> out(size_t(std::max(0, w)) * size_t(std::max(0, h)), 0);
     if (out.empty()) return out;
     std::vector<std::vector<Vec2>> polys;
-    auto onGround = [&](const RoadEdgeGeom& g, Fixed s0, Fixed s1, std::vector<std::pair<Fixed, Fixed>>& parts) {
-        Fixed cur = s0;
+    auto onGround = [&](const RoadEdgeGeom& g, Real s0, Real s1, std::vector<std::pair<Real, Real>>& parts) {
+        Real cur = s0;
         for (auto& sp : g.spans) {
             if (sp.s1 <= cur || sp.s0 >= s1) continue;
             if (sp.s0 > cur) parts.push_back({cur, sp.s0});
@@ -696,7 +696,7 @@ std::vector<uint8_t> rasterizeRoads(const RoadNetwork& n, const std::vector<Road
             const RoadTypeDef& t = types[size_t(n.edges[i].typeIndex)];
             const RoadEdgeGeom& g = G.edges[i];
             const int fs = n.edges[i].reversed ? -1 : 1;
-            std::vector<std::pair<Fixed, Fixed>> parts;
+            std::vector<std::pair<Real, Real>> parts;
             onGround(g, g.trim0, g.length - g.trim1, parts);
             for (auto& [s0, s1] : parts) {
                 polys.clear();
@@ -724,18 +724,18 @@ Json roadDecks(const RoadNetwork& n, const std::vector<RoadTypeDef>& types, cons
             // Open movable drawbridges are not drivable decks (vehicles must stop before the lifted/swung span).
             if (!sp.tunnel && !n.edges[i].bridge.passable()) { ++k; continue; }
             // the deck reaches a little past the span onto the ground, so cars drive up onto it
-            const Fixed s0 = fxMax(sp.s0 - Fixed::fromInt(2), Fixed{}), s1 = fxMin(sp.s1 + Fixed::fromInt(2), g.length);
+            const Real s0 = fxMax(sp.s0 - Real::fromInt(2), Real{}), s1 = fxMin(sp.s1 + Real::fromInt(2), g.length);
             Json d = Json::object();
             d.set("id", Json::string("road_" + std::to_string(n.edges[i].id) + "_" + std::to_string(k++)));
-            d.set("width", Json::number((t.carriageway(1) + t.carriageway(-1)) + Fixed::fromRatio(1, 2)));
+            d.set("width", Json::number((t.carriageway(1) + t.carriageway(-1)) + Real::fromRatio(1, 2)));
             if (!sp.tunnel && n.edges[i].bridge.hasScheme()) {
                 d.set("bridgeScheme", Json::string(n.edges[i].bridge.scheme));
                 d.set("bridgeMaterial", Json::string(n.edges[i].bridge.material));
             }
             Json path = Json::array();
-            Fixed last = Fixed::fromInt(-1000);
+            Real last = Real::fromInt(-1000);
             auto add = [&](const RoadSample& r) {
-                if (r.s - last < Fixed::fromRatio(1, 4)) return;
+                if (r.s - last < Real::fromRatio(1, 4)) return;
                 last = r.s;
                 Json p = Json::array();
                 p.push(Json::number(r.p.x)); p.push(Json::number(r.p.y)); p.push(Json::number(r.e));

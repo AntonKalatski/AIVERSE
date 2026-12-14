@@ -57,6 +57,26 @@ int main() {
     empty.frame(1.0);
     CHECK(log2.size() == 1 && log2[0].find("AR probe: no backend: this build has no native AR backend") == 0);
 
+    // A backend waiting for the camera permission: the probe retries once a second and reports each new reason.
+    struct Waiting final : ax::ArBackend {
+        int tries = 0;
+        const char* name() const override { return "waiting"; }
+        bool start(const ax::ArSessionConfig&) override { return ++tries >= 3; }
+        void stop() override {}
+        bool poll(double, ax::ArFrame&) override { return false; }
+        std::uint64_t createAnchor(const aiverse::lib::gameplay::enhanced::XrPose&, std::uint64_t) override { return 0; }
+        void destroyAnchor(std::uint64_t) override {}
+        std::string lastError() const override { return tries < 3 ? "waiting for camera permission" : ""; }
+    };
+    auto waiting = std::make_unique<Waiting>();
+    Waiting* w = waiting.get();
+    std::vector<std::string> log3;
+    ax::ArProbe retry(std::move(waiting), [&](const std::string& l) { log3.push_back(l); });
+    CHECK(!retry.started() && log3.size() == 1 && log3[0] == "AR probe: backend=waiting failed to start: waiting for camera permission");
+    for (int i = 0; i < 180; ++i) retry.frame(1.0 / 60.0);   // 3 s
+    CHECK(retry.started() && w->tries == 3);
+    CHECK(log3.size() >= 2 && log3[1] == "AR probe: backend=waiting started");   // the repeated reason is not logged twice
+
     std::cout << "AR probe passed\n";
     return 0;
 }

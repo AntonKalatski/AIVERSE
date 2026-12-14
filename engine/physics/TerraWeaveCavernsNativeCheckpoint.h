@@ -79,7 +79,7 @@ inline bool caveNativeProxyPositionMatches(const physics::Scene& scene,physics::
     if(!scene.valid(proxy)||scene.motion(proxy)!=physics::Motion::Kinematic)return false;
     Vec3 actual,desired;
     return physics::physisVec3(scene.position(proxy),actual)&&physics::physisVec3(controller.position,desired)&&
-        (actual-desired).length()<=Fixed::fromRatio(1,100);
+        (actual-desired).length()<=Real::fromRatio(1,100);
 }
 // Call after the single Scene step, under the actual exclusive barrier.
 // Caller must have no pending forces/targets or external dynamic actors.

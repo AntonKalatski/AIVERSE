@@ -1,0 +1,3 @@
+preview centre 194 22 22, visible 64
+proxy grid 3x3, filled 2, mesh 20 triangles
+splat_scene: ok

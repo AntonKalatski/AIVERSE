@@ -1,0 +1,51 @@
+{
+  "id": "2026-12-14-reel-clip-recording",
+  "date": "2026-12-14",
+  "system": "lens",
+  "title": "Запись клипа из игры одной кнопкой",
+  "summary": "В любой игре на движке клавиша F6 начинает запись того, что игрок видит и слышит, вторая F6 сохраняет клип. Агент и Studio записывают клип так же: по MCP или кнопкой в окне Video.",
+  "body": [
+    "Клип пишется в отдельном потоке и не тормозит кадр игры. Если кодер не успевает, лишний кадр пропускается, а предыдущий держится на экране дольше, так что клип идёт в реальном времени. Звук берётся прямо из микшера игры и обрезается по первому кадру картинки, поэтому вспышка и звук в клипе совпадают.",
+    "Клавиша — действие InputFlow Clip.Record, игрок может переназначить её как любое другое. Клипы сохраняются в папку данных игры, в игре появляется надпись «Клип сохранён». В game.json ключ clips задаёт частоту кадров и размер или выключает запись.",
+    "Агенту доступны MCP clip_record и clip_list: clip_record запускает настоящий клиент игры на стартовом экране или на карте, ждёт загрузки и возвращает клип с кадром из середины. В окне Video в Studio появился раздел «Записать клип».",
+    "Большие кадры уменьшаются вдвое на GPU, и это побитово сверено с CPU. Клип пишется аппаратным кодером системы: VideoToolbox на Mac и iPhone, MediaCodec на Android, WebCodecs в браузере, Media Foundation на Windows (пока включается флагом сборки), получается H.264 со звуком AAC в .mp4. Если кодер системы отказал, запись не прерывается: картинка переходит на встроенный Motion-JPEG, звук на PCM, файл становится .mov."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64: F6 в живой игре под Xvfb записала 7,9 с картинки и звука, обе дорожки одной длины. Тест video_clip: вспышка и щелчок совпали в пределах кадра, в том числе когда картинка началась на 0,5 с позже звука. MCP clip_record записал 45 кадров матча, ffprobe читает файл. Уменьшение кадра на GPU (Vulkan, lavapipe) совпало с CPU бит в бит. Headless Chromium: WebCodecs записал H.264 High 320×180, 60 кадров, минимум 33,5 дБ PSNR к исходным кадрам, вспышка и щелчок на 1,000 с; AAC-кодера в этом Chromium нет, звук ушёл в PCM. Кодеры Media Foundation собираются MinGW с -Werror.",
+  "limits": "Кодеры VideoToolbox, MediaCodec и Media Foundation написаны, но на Mac, телефоне и Windows ещё не запускались; AAC в браузере проверен не был (в тестовом Chromium его нет). Встроенный Motion-JPEG ограничен 1280×720. На Vulkan каждый записанный кадр ждёт окончания работы GPU.",
+  "branch": "claude/project-thread-y73jso",
+  "media": [
+    {
+      "src": "docs/evidence/reel-video/clip-f6-frames.png",
+      "caption": "Три кадра клипа, записанного клавишей F6 в demos/video-screen: 1-я, 4-я и 7-я секунды",
+      "captionEn": "Three pictures of a clip recorded with F6 in demos/video-screen: seconds 1, 4 and 7"
+    },
+    {
+      "src": "docs/evidence/reel-video/studio-record-clip.png",
+      "caption": "Окно Video в Studio: клип, записанный кнопкой «Record», открыт на 2-й секунде",
+      "captionEn": "The Studio Video window: a clip recorded with Record, opened at second 2"
+    },
+    {
+      "src": "docs/evidence/reel-video/web-h264-frames.png",
+      "caption": "Кадры 0, 30 (вспышка) и 59 клипа H.264, записанного в браузере через WebCodecs",
+      "captionEn": "Pictures 0, 30 (the flash) and 59 of an H.264 clip recorded in the browser with WebCodecs"
+    }
+  ],
+  "links": [
+    {
+      "title": "Видео в движке (REEL)",
+      "href": "docs/video.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "Record a game clip with one button",
+  "summaryEn": "In any game on the engine, F6 starts recording what the player sees and hears, and F6 again saves the clip. Agents and Studio record the same way: over MCP or with a button in the Video window.",
+  "bodyEn": [
+    "The clip is encoded on its own thread and never slows the game's frame. When the encoder falls behind, a picture is skipped and the previous one stays on screen longer, so the clip keeps real time. Sound comes straight from the game's mixer and is cut at the first picture, so a flash and its sound line up in the clip.",
+    "The key is the InputFlow action Clip.Record, which players can rebind like any other. Clips are saved in the game's data folder and the game shows \"Clip saved\". The game.json key clips sets the frame rate and size or turns recording off.",
+    "Agents get MCP clip_record and clip_list: clip_record runs the real game client on the start screen or on a map, waits for loading and returns the clip with a picture from its middle. The Studio Video window has a Record a clip part.",
+    "Large frames are halved on the GPU, checked bit for bit against the CPU. Clips are encoded by the system's hardware encoder: VideoToolbox on Mac and iPhone, MediaCodec on Android, WebCodecs in browsers, Media Foundation on Windows (behind a build flag for now), giving H.264 with AAC sound in .mp4. If the system encoder refuses, recording carries on: the picture falls back to the built-in Motion-JPEG, the sound to PCM, and the file becomes .mov."
+  ],
+  "verifiedEn": "Linux x64: F6 in a live game under Xvfb recorded 7.9 s of picture and sound, both tracks the same length. Test video_clip: a flash and a click line up within one picture, also when the picture starts 0.5 s after the sound. MCP clip_record recorded 45 pictures of a match, and ffprobe reads the file. GPU halving (Vulkan, lavapipe) matches the CPU bit for bit. Headless Chromium: WebCodecs recorded H.264 High 320×180, 60 pictures, min PSNR 33.5 dB against the pictures handed over, flash and click at 1.000 s; that Chromium has no AAC encoder, so the sound went to PCM. The Media Foundation encoders build with MinGW -Werror.",
+  "limitsEn": "The VideoToolbox, MediaCodec and Media Foundation encoders are written but not yet run on a Mac, a phone or Windows; AAC in a browser is unchecked (the test Chromium has none). The built-in Motion-JPEG is limited to 1280×720. On Vulkan each recorded picture waits for the GPU to finish."
+}

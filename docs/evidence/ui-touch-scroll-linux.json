@@ -1,0 +1,11 @@
+{
+  "sha": "8d4206d68f5ab1fa24499f1ff27eb492a0367c41",
+  "argv": [
+    "bash",
+    "-c",
+    "cmake --build \"$BUILD_DIR\" --target aiverse_ui_viewport_tests >/dev/null && \"$BUILD_DIR\"/aiverse_ui_viewport_tests 2>&1 | grep -v \"^\\[ui warning\\]\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/ui-touch-scroll-linux.log.txt",
+  "sha256": "f29400dde5c283a5e5d20a459d279e1600f6ca2bd5cf9d2db6b3ac23e150e2bb"
+}

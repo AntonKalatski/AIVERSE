@@ -13,13 +13,13 @@ namespace aiverse::lib::nereid {
 // One control per RiverSpline point. Speed follows the local river tangent;
 // lateral flows toward the right bank (signed), shear varies across width.
 struct WaterCurrentNode {
-    Fixed downstream=0_fx;   // m/s relative to WaterBody.flow
-    Fixed lateral=0_fx;      // m/s toward right bank
-    Fixed shear=0_fx;        // signed bank-to-bank downstream variation
+    Real downstream=0_fx;   // m/s relative to WaterBody.flow
+    Real lateral=0_fx;      // m/s toward right bank
+    Real shear=0_fx;        // signed bank-to-bank downstream variation
 };
 struct WaterCurrentFieldComponent {
     std::vector<WaterCurrentNode> nodes;
-    Fixed bankFade=Fixed::fromRatio(1,4); // 0..1 fraction of bank strip
+    Real bankFade=Real::fromRatio(1,4); // 0..1 fraction of bank strip
     bool enabled=true;
 };
 
@@ -47,18 +47,18 @@ inline Vec3 waterCurrentAt(const WaterBodyComponent& body,
     if(!field || !validWaterCurrentField(*field,geometry))return body.flow;
     const auto& points=geometry->points;
     size_t best=points.size();
-    Fixed bestDistance{};
-    Fixed bestT{};
+    Real bestDistance{};
+    Real bestT{};
     Vec2 bestClosest{};
     for(size_t i=1;i<points.size();++i) {
         const Vec2 a{points[i-1].x,points[i-1].z};
         const Vec2 d{points[i].x-a.x,points[i].z-a.y};
-        const Fixed lenSq=d.lengthSq();
-        if(lenSq<=Fixed{})continue;
+        const Real lenSq=d.lengthSq();
+        if(lenSq<=Real{})continue;
         const Vec2 p=position.xz();
-        const Fixed t=fxClamp((p-a).dot(d)/lenSq,0_fx,1_fx);
+        const Real t=fxClamp((p-a).dot(d)/lenSq,0_fx,1_fx);
         const Vec2 closest=a+d*t;
-        const Fixed distance=(p-closest).lengthSq();
+        const Real distance=(p-closest).lengthSq();
         if(best==points.size() || distance<bestDistance) {
             best=i;bestDistance=distance;bestT=t;bestClosest=closest;
         }
@@ -66,29 +66,29 @@ inline Vec3 waterCurrentAt(const WaterBodyComponent& body,
     if(best==points.size())return body.flow;
     const Vec2 a{points[best-1].x,points[best-1].z};
     const Vec2 d{points[best].x-a.x,points[best].z-a.y};
-    const Fixed len=d.length();
-    if(len<=Fixed{})return body.flow;
+    const Real len=d.length();
+    if(len<=Real{})return body.flow;
     const Vec2 tangent=d/len;
     const Vec2 right{tangent.y,-tangent.x};
     const auto& from=field->nodes[best-1];
     const auto& to=field->nodes[best];
-    const Fixed downstream=from.downstream+(to.downstream-from.downstream)*bestT;
-    const Fixed lateral=from.lateral+(to.lateral-from.lateral)*bestT;
-    const Fixed shear=from.shear+(to.shear-from.shear)*bestT;
-    const Fixed width=points[best-1].halfWidth+
+    const Real downstream=from.downstream+(to.downstream-from.downstream)*bestT;
+    const Real lateral=from.lateral+(to.lateral-from.lateral)*bestT;
+    const Real shear=from.shear+(to.shear-from.shear)*bestT;
+    const Real width=points[best-1].halfWidth+
         (points[best].halfWidth-points[best-1].halfWidth)*bestT;
-    const Fixed signedSide=fxClamp(
+    const Real signedSide=fxClamp(
         ((position.xz()-bestClosest).dot(right))/width,-1_fx,1_fx);
     // Fade additional currents at the river banks: avoids high-speed
     // velocities persisting outside a spline's hydraulic footprint.
-    const Fixed distanceFromBank=1_fx-fxAbs(signedSide);
-    const Fixed edge=field->bankFade>Fixed{} ?
+    const Real distanceFromBank=1_fx-fxAbs(signedSide);
+    const Real edge=field->bankFade>Real{} ?
         fxClamp(distanceFromBank/field->bankFade,0_fx,1_fx) : 1_fx;
-    const Fixed along=(downstream+shear*signedSide)*edge;
-    const Fixed across=lateral*edge;
+    const Real along=(downstream+shear*signedSide)*edge;
+    const Real across=lateral*edge;
     return body.flow+Vec3{
         tangent.x*along+right.x*across,
-        Fixed{},
+        Real{},
         tangent.y*along+right.y*across
     };
 }

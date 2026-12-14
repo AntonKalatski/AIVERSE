@@ -414,7 +414,19 @@
         "автосейв",
         "сохранять прогресс",
         "запомина прогресс",
-        "чекпоинт"
+        "чекпоинт",
+        "everything resets",
+        "resets when",
+        "stick for next time",
+        "keep for next time",
+        "when i come back",
+        "всё моё",
+        "все мое",
+        "было на месте",
+        "зайду завтра",
+        "не сбрасывал",
+        "сбрасывается",
+        "сохранялось"
       ],
       "skills": [
         "aiverse-save-migrations",
@@ -444,8 +456,8 @@
         "зель",
         "хилк",
         "сокровищ",
-        "coins",
         "drops loot",
+        "coins",
         "item drop",
         "выпадение"
       ],
@@ -564,7 +576,19 @@
         "донат",
         "задонат",
         "скин",
-        "деньг"
+        "деньг",
+        "dress up",
+        "cosmetic",
+        "paint gun",
+        "paint their gun",
+        "paid with",
+        "pay with card",
+        "одеться",
+        "переодеть",
+        "раскрасить",
+        "косметик",
+        "за монетк",
+        "за карт"
       ],
       "skills": [
         "meta-economy",
@@ -574,7 +598,13 @@
       "use": "Shop offers, currencies, crafting rewards and payments on the meta server; tune prices and pacing with the economy model.",
       "webgl2": "No rendering dependency.",
       "fallback": "",
-      "docs": []
+      "docs": [],
+      "exclude": [
+        "stock market",
+        "stock price",
+        "котировк",
+        "бирж"
+      ]
     },
     {
       "id": "boss-fight",
@@ -619,7 +649,13 @@
       "use": "Leaderboards, ranking, chat and moderation on the meta server (not a catalog package: package_search will not list it).",
       "webgl2": "Client calls the meta protocol from the browser.",
       "fallback": "",
-      "docs": []
+      "docs": [],
+      "exclude": [
+        "discord",
+        "дискорд",
+        "telegram",
+        "телеграм"
+      ]
     },
     {
       "id": "quests",
@@ -629,7 +665,14 @@
         "objective",
         "квест",
         "задани",
-        "миссия"
+        "миссия",
+        "hand out jobs",
+        "active tasks",
+        "list of tasks",
+        "task list",
+        "дают задани",
+        "список задач",
+        "поручени"
       ],
       "skills": [
         "aiverse-quest-journal",
@@ -664,6 +707,32 @@
       "fallback": "",
       "docs": [
         "docs/uiwindows-audio-import.md"
+      ]
+    },
+    {
+      "id": "planet-creatures",
+      "phrases": [
+        "populate world",
+        "populate planet",
+        "creatures for",
+        "alien creature",
+        "evolve creature",
+        "predator legs",
+        "заселить мир",
+        "засели мир",
+        "заселить планет",
+        "существ для",
+        "хищник ног",
+        "инопланетн существ"
+      ],
+      "skills": [
+        "aiverse-genesis-world"
+      ],
+      "owner": "GENESIS Studio plugin (external, AIVERSE-SDK-GENESIS repository)",
+      "use": "MCP genesis_world with preset/planet keys, seed, style, budgetMs and creatures [{role, count, legs, scary, minSizeMm, maxSizeMm}] and summary:true; genesis_describe drafts a request from text, genesis_catalog saves and lists worlds, genesis_share gives world codes, timeline/atEpoch/interventions steer evolution. Report design.requests[].unmet, warnings and evolution.events. GLB baking is offline (examples/world.py in the GENESIS repository).",
+      "fallback": "Without the plugin installed the tools are absent: ask the user to install GENESIS in Plugin Manager; do not imitate creatures with other tools.",
+      "docs": [
+        "skills/world/aiverse-genesis-world/SKILL.md"
       ]
     }
   ]

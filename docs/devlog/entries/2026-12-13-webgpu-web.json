@@ -1,0 +1,54 @@
+{
+  "id": "2026-12-13-webgpu-web",
+  "date": "2026-12-13",
+  "system": "render",
+  "title": "Веб-игры на WebGPU с откатом на WebGL2",
+  "summary": "Веб-сборка с пакетом шейдеров WGSL сама стартует на WebGPU и рисует ту же игру, что на WebGL2. Если у браузера нет WebGPU, пропал GPU или пакет устарел, страница остаётся на WebGL2. GPU-двойники и таймеры GPU по проходам работают в браузере.",
+  "body": [
+    "Шейдеры не переписываются под веб: при сборке те же GLSL-тела переводятся в WGSL (GLSL → SPIR-V → Tint) и складываются в файл shaders.wgslpack рядом с index.html. Пакет весит 580 КБ в gzip и скачивается только тогда, когда страница выбрала WebGPU, поэтому быстрый старт не изменился: первый кадр меню через 3,8 с, как на WebGL2.",
+    "Любой сбой заканчивается на WebGL2: нет адаптера, нет пакета, устройство потеряно или в пакете нет нужного шейдера. В последних двух случаях страница один раз перезагружается с ?gfx=webgl2. Свежесть пакета проверяет record_misses.mjs --fail-on-miss, перезаписывает record_pack.sh.",
+    "Compute на WebGPU повторяет вычислительный ABI Vulkan, поэтому GPU-двойники движка считаются в браузере из того же пакета. В Chrome на Mac (Metal) с CPU совпали 18 из 19 семейств. Таймеры GPU по проходам работают через timestamp-запросы. В Studio появилась карточка Web graphics в окне сборки, агентам доступна операция web_graphics, есть навык aiverse-webgpu. Отдельный уровень рендера для WebGPU с compute-GI, тенями и отсечением запланирован на 4.2.",
+    "Первая проверка на устройствах (Chrome на Mac, Samsung A05s) нашла две ошибки, обе исправлены в тот же день. В меню пропадали заголовок и кнопки: прямоугольники отсечения на WebGPU не переворачивались по вертикали, как на GL; теперь это ловит smoke-тест. На телефоне матч уходил на WebGL2: мобильный уровень графики использует свои шейдеры, а пакет записывался только на компьютере. Запись пакета теперь проходит и в режиме телефона (MOBILE=1).",
+    "На Samsung A05s (Adreno 6xx) матч на WebGPU шёл 36 кадров в секунду против 60 на WebGL2: на этом GPU браузерный путь WebGPU медленнее на той же работе фрагментов. Поэтому в режиме auto такие телефоны (Adreno 6xx и старше) сразу стартуют на WebGL2; явный ?gfx=webgpu или \"webgpu\" в game.json это правило обходят. Заодно путь WebGPU рисует прямо в холст, без лишнего полноэкранного прохода."
+  ],
+  "status": "done",
+  "verified": "Облако, headless Chromium с WebGPU на SwiftShader: игра без ?gfx= стартует на WebGPU и рисует матч; после уничтожения устройства перезагружается на WebGL2 и рисует матч; webgpu smoke PASS x3 вместе с таймерами; быстрый старт холодный 3,76 с и повторный 3,73 с. Chrome 158 на Mac M3 Ultra (Metal): GPU-двойники 18/19, расхождение только у синтеза нот (0,00245 при допуске 0,002). Тесты webgpu_glsl_prepare, webgpu_wgsl_pack, webgpu_web_graphics_settings, MCP web_graphics, Studio web-тесты и tsc без ошибок. Веб-сборка с -Werror чистая.",
+  "limits": "Safari, Firefox и Chrome на Android ещё не проверены. Пакет относится к одной сборке игры, после изменения шейдеров его нужно записать заново, иначе игроки получат WebGL2. В самой игре GPU-двойники пока считаются на CPU: на вебе им нужен асинхронный путь (4.2).",
+  "branch": "claude/project-thread-s1a6d5",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-webgpu-web/match-webgpu.jpg",
+      "caption": "Матч в браузере на WebGPU: страница открыта без ?gfx=, сборка с пакетом шейдеров выбрала WebGPU сама.",
+      "captionEn": "A match in the browser on WebGPU: the page was opened without ?gfx=, and the build with a shader pack picked WebGPU by itself."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-webgpu-web/match-after-device-loss-webgl2.jpg",
+      "caption": "Тот же матч после потери GPU-устройства: страница перезагрузилась на WebGL2 и продолжила рисовать.",
+      "captionEn": "The same match after the GPU device was lost: the page reloaded on WebGL2 and kept drawing."
+    },
+    {
+      "src": "docs/evidence/webgpu-web/w2-match-webgpu.jpg",
+      "caption": "Первый матч, нарисованный через WebGPU (этап W2).",
+      "captionEn": "The first match drawn through WebGPU (stage W2)."
+    }
+  ],
+  "links": [
+    {
+      "title": "WebGPU в вебе",
+      "href": "docs/webgpu.md"
+    }
+  ],
+  "author": "render",
+  "titleEn": "Web games on WebGPU with a WebGL2 fallback",
+  "summaryEn": "A web build that ships a WGSL shader pack starts on WebGPU by itself and draws the same game as on WebGL2. If the browser has no WebGPU, the GPU is lost or the pack is stale, the page stays on WebGL2. GPU twins and per-pass GPU timers run in the browser.",
+  "bodyEn": [
+    "Shaders are not rewritten for the web: at build time the same GLSL bodies are translated to WGSL (GLSL → SPIR-V → Tint) and stored in shaders.wgslpack next to index.html. The pack is 580 KB gzipped and is downloaded only when the page has picked WebGPU, so fast startup is unchanged: the first menu frame arrives after 3.8 s, as on WebGL2.",
+    "Every failure ends on WebGL2: no adapter, no pack, a lost device, or a shader missing from the pack. In the last two cases the page reloads once with ?gfx=webgl2. record_misses.mjs --fail-on-miss checks that a pack is fresh, and record_pack.sh records it again.",
+    "Compute on WebGPU follows the Vulkan compute ABI, so the engine's GPU twins run in the browser from the same pack. In Chrome on a Mac (Metal), 18 of 19 families matched the CPU. Per-pass GPU timers use timestamp queries. Studio's Build window has a Web graphics card, agents get the web_graphics operation, and there is an aiverse-webgpu skill. A separate WebGPU render tier with compute GI, shadows and culling is planned for 4.2.",
+    "The first device check (Chrome on a Mac, Samsung A05s) found two bugs, both fixed the same day. The menu lost its title and buttons: clip rectangles on WebGPU were not flipped vertically as on GL; the smoke test now catches this. On the phone the match fell back to WebGL2: the mobile graphics tier uses its own shaders, while the pack was recorded only on a desktop. Pack recording now also runs as a phone (MOBILE=1).",
+    "On a Samsung A05s (Adreno 6xx) the match ran at 36 fps on WebGPU against 60 on WebGL2: on this GPU the browser WebGPU path is slower at the same fragment work. So in auto mode such phones (Adreno 6xx and older) start on WebGL2 straight away; an explicit ?gfx=webgpu or \"webgpu\" in game.json skips this rule. The WebGPU path also draws straight into the canvas now, without an extra full-screen pass."
+  ],
+  "verifiedEn": "Cloud, headless Chromium with WebGPU on SwiftShader: the game without ?gfx= starts on WebGPU and draws a match; after the device is destroyed it reloads on WebGL2 and draws the match; webgpu smoke PASS x3 including timers; fast startup cold 3.76 s, repeat 3.73 s. Chrome 158 on a Mac M3 Ultra (Metal): GPU twins 18/19, the only mismatch is note synthesis (0.00245 against a 0.002 tolerance). Tests webgpu_glsl_prepare, webgpu_wgsl_pack, webgpu_web_graphics_settings, MCP web_graphics, Studio web tests and tsc pass. The web build with -Werror is clean.",
+  "limitsEn": "Safari, Firefox and Chrome on Android are not checked yet. The pack belongs to one game build: after shader changes it has to be recorded again, otherwise players get WebGL2. In the game itself GPU twins still run on the CPU: on the web they need an asynchronous path (4.2)."
+}

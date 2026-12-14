@@ -43,8 +43,8 @@ public:
                 total+=boxes.size();
                 for(const auto& box:boxes.items()){
                     if(!box.isArray()||box.size()!=6)return {};
-                    std::array<Fixed,6> b;
-                    for(size_t i=0;i<6;++i)b[i]=Fixed::fromRatio(integer(box[i]),1000);
+                    std::array<Real,6> b;
+                    for(size_t i=0;i<6;++i)b[i]=Real::fromRatio(integer(box[i]),1000);
                     if(!valid({{b[0],b[1],b[2]},{b[3],b[4],b[5]}}))return {};
                 }
             }
@@ -95,8 +95,8 @@ public:
                 auto& local=boxes[id];
                 for(const auto& value:values.items()){
                     if(!value.isArray()||value.size()!=6)return false;
-                    std::array<Fixed,6> b;
-                    for(size_t i=0;i<6;++i)b[i]=Fixed::fromRatio(integer(value[i]),1000);
+                    std::array<Real,6> b;
+                    for(size_t i=0;i<6;++i)b[i]=Real::fromRatio(integer(value[i]),1000);
                     world::Bounds bounds{{b[0],b[1],b[2]},{b[3],b[4],b[5]}};
                     if(!valid(bounds))return false;
                     local.push_back(bounds);
@@ -157,13 +157,13 @@ public:
         if(!valid(from)||!valid(to))return false;
         const auto delta=to.min-from.min;
         const auto deltaMax=to.max-from.max;
-        if(delta.x!=deltaMax.x||delta.y!=deltaMax.y||delta.z!=deltaMax.z)return false;
+        if(!sameDelta(delta.x,deltaMax.x)||!sameDelta(delta.y,deltaMax.y)||!sameDelta(delta.z,deltaMax.z))return false;
         const auto gap=landingAperture(controller,floor);
         const auto pair=layout_?layout_->landingDoorPair(floor):std::nullopt;
         if(!gap||!pair)return false;
-        const auto zero=Fixed::fromInt(0);
+        const auto zero=Real::fromInt(0);
         // Only a horizontal normal-axis crossing is certified here.
-        if(delta.y!=zero||(pair->alongX?delta.x:delta.z)!=zero)return false;
+        if(!sameDelta(delta.y,zero)||!sameDelta(pair->alongX?delta.x:delta.z,zero))return false;
         if(from.min.y<gap->min.y||from.max.y>gap->max.y)return false;
         if(pair->alongX){
             if(from.min.x<gap->min.x||from.max.x>gap->max.x)return false;
@@ -194,9 +194,9 @@ public:
     bool hasClearSupportedLanding(const Controller& controller,uint32_t floor,
                                   const world::Bounds& from,const world::Bounds& to,
                                   uint32_t actorId,uint64_t actorGeneration,
-                                  Fixed tolerance)const{
-        const auto zero=Fixed::fromInt(0);
-        if(tolerance<zero||tolerance>Fixed::fromRatio(100,1000)||
+                                  Real tolerance)const{
+        const auto zero=Real::fromInt(0);
+        if(tolerance<zero||tolerance>Real::fromRatio(100,1000)||
            !fitsLandingPassage(controller,floor,from,to))return false;
         if(actorId){
             if(!actorGeneration||leases_.contains(actorId)||
@@ -216,12 +216,12 @@ public:
         // Reject destinations still on the cabin footprint, including
         // partial overlap; support must belong to the external world.
         const auto pose=controller.platformPose();
-        const auto x0=Fixed::fromRatio(int64_t(std::llround(double(pose.x0)*1000.)),1000);
-        const auto x1=Fixed::fromRatio(int64_t(std::llround(double(pose.x1)*1000.)),1000);
-        const auto z0=Fixed::fromRatio(int64_t(std::llround(double(pose.z0)*1000.)),1000);
-        const auto z1=Fixed::fromRatio(int64_t(std::llround(double(pose.z1)*1000.)),1000);
+        const auto x0=Real::fromRatio(int64_t(std::llround(double(pose.x0)*1000.)),1000);
+        const auto x1=Real::fromRatio(int64_t(std::llround(double(pose.x1)*1000.)),1000);
+        const auto z0=Real::fromRatio(int64_t(std::llround(double(pose.z0)*1000.)),1000);
+        const auto z1=Real::fromRatio(int64_t(std::llround(double(pose.z1)*1000.)),1000);
         if(to.min.x<x1&&to.max.x>x0&&to.min.z<z1&&to.max.z>z0)return false;
-        const world::Bounds below{{to.min.x,to.min.y-tolerance-Fixed::fromRatio(1,1000),to.min.z},
+        const world::Bounds below{{to.min.x,to.min.y-tolerance-Real::fromRatio(1,1000),to.min.z},
                                   {to.max.x,to.min.y,to.max.z}};
         for(auto id:spatial_->query(below)){
             if(id==actorId||leases_.contains(id)||!spatial_->isBoxCollider(id))continue;
@@ -235,7 +235,7 @@ public:
     // Query only committed geometry under the existing world owner phase.
     // The motor supplies the complete body bounds, not just its origin.
     bool admitsPassenger(const Controller& controller,const world::Bounds& body,
-                         Fixed feetTolerance)const{
+                         Real feetTolerance)const{
         if(!spatial_||faulted_||!published_||!layout_||
            preflight(controller)!=MotionCheck::Clear||
            !layout_->supportsPassenger(controller,body.min,body.max,feetTolerance))return false;
@@ -366,11 +366,11 @@ private:
             const auto& old=spatial_->colliders().at(r.id).bounds;
             const auto d=r.bounds.min-old.min;
             const auto e=r.bounds.max-old.max;
-            if(d.x!=e.x||d.y!=e.y||d.z!=e.z||d.x!=Fixed::fromInt(0)||d.z!=Fixed::fromInt(0))
+            if(!sameDelta(d.x,e.x)||!sameDelta(d.y,e.y)||!sameDelta(d.z,e.z)||!sameDelta(d.x,Real{})||!sameDelta(d.z,Real{}))
                 return MotionCheck::OwnershipFault;
             if(r.rigidGroup){
                 const auto [it,inserted]=groupDelta.emplace(r.rigidGroup,d);
-                if(!inserted&&(it->second.x!=d.x||it->second.y!=d.y||it->second.z!=d.z))
+                if(!inserted&&(!sameDelta(it->second.x,d.x)||!sameDelta(it->second.y,d.y)||!sameDelta(it->second.z,d.z)))
                     return MotionCheck::OwnershipFault;
             }
             groups.emplace(r.id,r.rigidGroup);
@@ -413,6 +413,12 @@ private:
         if(r.ec!=std::errc{}||r.ptr!=s.data()+s.size()||x<-100000000||x>100000000)
             throw std::invalid_argument("millimetre limit");
         return x;
+    }
+    // A rigid rider translation: the same delta on both corners. Exact in the deterministic mode; in the float mode
+    // (min + dy) - min and (max + dy) - max differ by rounding, so they agree within a nanometre.
+    static bool sameDelta(Real a,Real b){
+        if constexpr(kDeterministicSimulation)return a==b;
+        return fxAbs(a-b)<=realFromDouble(1e-9);
     }
     static bool valid(const world::Bounds& b){
         return b.min.x<b.max.x&&b.min.y<b.max.y&&b.min.z<b.max.z;

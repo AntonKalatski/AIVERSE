@@ -53,7 +53,7 @@ int cClock(lua_State* L, Vm& vm) {
     lua_pushinteger(L, d + 1); lua_setfield(L, -2, "day");
     lua_pushinteger(L, d / wd + 1); lua_setfield(L, -2, "week");
     lua_pushinteger(L, d % wd + 1); lua_setfield(L, -2, "weekday");
-    pushFx(L, Fixed::fromInt(int64_t(vm.sim->tick() % c->rules().dayTicks)) / int64_t(c->rules().dayTicks)); lua_setfield(L, -2, "time");
+    pushFx(L, Real::fromInt(int64_t(vm.sim->tick() % c->rules().dayTicks)) / int64_t(c->rules().dayTicks)); lua_setfield(L, -2, "time");
     return 1;
 }
 int cCount(lua_State* L, Vm& vm) {
@@ -182,7 +182,7 @@ int cVisit(lua_State* L, Vm& vm) {
 }
 // commerce.fine(player, amount): taken from the pocket, the rest becomes debt (simulation scripts)
 int cFine(lua_State* L, Vm& vm) {
-    Commerce* c; int64_t s; Fixed amount;
+    Commerce* c; int64_t s; Real amount;
     if (!need(vm, c) || !argInt(L, vm, 1, s, "player") || !argFx(L, vm, 2, amount, "amount")) return -1;
     c->fine(*vm.sim, uint8_t(std::clamp<int64_t>(s, 0, 255)), amount);
     return 0;

@@ -442,7 +442,7 @@ public:
     void setRegionBorders(char letter) {
         if(regionBorderLetter_!=letter){regionBorderLetter_=letter;regionBordersDirty_=true;}
     }
-    struct FieldOutline { Vec3 center; Fixed radius; physis::DebugColor color; };
+    struct FieldOutline { Vec3 center; Real radius; physis::DebugColor color; };
     using FieldOutlines = std::vector<FieldOutline>;
     void setFieldOutlines(std::shared_ptr<const FieldOutlines> outlines) { fieldOutlines_=std::move(outlines); }
     using HeatmapTiles = std::vector<physis::SceneDiagnosticTile>;

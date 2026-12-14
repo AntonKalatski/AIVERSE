@@ -70,7 +70,7 @@ int permille(const Ctx& c, const char* key, int def) {
     const Json& v = c.P[key];
     if (v.type() == Json::Type::Bool) return v.boolean() ? 1000 : 0;
     if (!v.isNumber()) return def;
-    return int(std::clamp<int64_t>((v.fx().raw * 1000) >> 16, 0, 1000));
+    return int(std::clamp<int64_t>((q16(v.fx()) * 1000) >> 16, 0, 1000));
 }
 
 // evenly spread lines of width `w` over [0, L), one flush with each edge, the inner ones jittered
@@ -139,8 +139,8 @@ void splitBlock(Plan& p, Rng& rng, Rect r, int maxW, int maxH, int minB, int sw)
 
 // ---- organic layout: roads as polylines painted with a round brush (1/256 of a cell, headings in 1/65536 turns:
 // 0 = +z, a quarter = +x, as everywhere in the top-down code)
-int sinQ(int h) { return int(fxSinTurns(Fixed::fromRaw(h & 0xFFFF)).raw); }
-int cosQ(int h) { return int(fxCosTurns(Fixed::fromRaw(h & 0xFFFF)).raw); }
+int sinQ(int h) { return int(q16(fxSinTurns(fromQ16(h & 0xFFFF)))); }
+int cosQ(int h) { return int(q16(fxCosTurns(fromQ16(h & 0xFFFF)))); }
 Pt advance(Pt p, int heading, int len) { return {p.x + int((int64_t(sinQ(heading)) * len) >> 16), p.z + int((int64_t(cosQ(heading)) * len) >> 16)}; }
 
 template <class Fn> void disc(const Plan& p, Pt c, int r, Fn&& fn) {
@@ -273,7 +273,7 @@ void growStreets(Plan& p, Rng& rng, std::vector<Seed>& queue, Pt centre, int max
 }
 
 Json num(int v) { return Json::number(int64_t(v)); }
-Json quarter(int q) { return (q % 4) == 0 ? Json::number(int64_t(q / 4)) : Json::number(Fixed::fromRatio(q, 4)); }
+Json quarter(int q) { return (q % 4) == 0 ? Json::number(int64_t(q / 4)) : Json::number(Real::fromRatio(q, 4)); }
 
 } // namespace
 
@@ -621,8 +621,8 @@ bool generateCity(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
     int nCars = nDriveways;
     auto fitsBay = [&](int t, int lengthQuarters) {
         const Json& v = c.rulesJson["driving"]["vehicles"][c.R.types[size_t(t)].id];
-        return v["length"].fx(Fixed::fromInt(1)) <= Fixed::fromRatio(lengthQuarters, 4) &&
-               v["width"].fx(Fixed::fromRatio(1, 2)) <= Fixed::fromRatio(3, 4);
+        return v["length"].fx(Real::fromInt(1)) <= Real::fromRatio(lengthQuarters, 4) &&
+               v["width"].fx(Real::fromRatio(1, 2)) <= Real::fromRatio(3, 4);
     };
     for (size_t r = 0; r < arterials; ++r) {
         const Road& rd = p.roads[r];
@@ -946,7 +946,7 @@ bool generateCity(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             j.set("class", Json::string(path.cls == 0 ? "arterial" : "street"));
             j.set("kind", Json::string(kPathKind[path.kind]));
             j.set("width", num(path.w)); j.set("lanes", num(path.w));
-            for (const Pt& q : path.pts) { Json pt = Json::array(); pt.push(Json::number(Fixed::fromRatio(q.x, 256))); pt.push(Json::number(Fixed::fromRatio(q.z, 256))); pts.push(pt); }
+            for (const Pt& q : path.pts) { Json pt = Json::array(); pt.push(Json::number(Real::fromRatio(q.x, 256))); pt.push(Json::number(Real::fromRatio(q.z, 256))); pts.push(pt); }
             j.set("points", pts);
             paths.push(j);
             int start = -1;                                 // bridge spans along the centre line
@@ -966,7 +966,7 @@ bool generateCity(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
         city.set("paths", paths);
         for (const Node& nd : p.nodes) {                    // junctions of curved roads: a point and a radius instead of a rectangle
             Json j = Json::object(), rs = Json::array();
-            j.set("x", Json::number(Fixed::fromRatio(nd.p.x, 256))); j.set("z", Json::number(Fixed::fromRatio(nd.p.z, 256)));
+            j.set("x", Json::number(Real::fromRatio(nd.p.x, 256))); j.set("z", Json::number(Real::fromRatio(nd.p.z, 256)));
             j.set("radius", num(3));
             rs.push(num(nd.a)); if (nd.b >= 0) rs.push(num(nd.b));
             j.set("roads", rs);

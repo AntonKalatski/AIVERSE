@@ -1,0 +1,11 @@
+{
+  "sha": "d4accf86119424af4debea30a785e137d0431dfc",
+  "argv": [
+    "env",
+    "EGL_PLATFORM=surfaceless",
+    "build/aiverse_splat_gpu_gles"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g6-gles.log.txt",
+  "sha256": "cbd735cb7639fbbcc1a8d582af745f2071597b4264a220d712a2c9a36df0916e"
+}

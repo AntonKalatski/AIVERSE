@@ -1,0 +1,8 @@
+{
+  "id": "example.sway",
+  "name": "Example: path walk + sway (external)",
+  "version": "1",
+  "command": ["python3", "sway_provider.py"],
+  "capabilities": {"rootPath": true, "deterministic": true},
+  "timeoutSeconds": 60
+}

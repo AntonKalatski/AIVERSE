@@ -15,8 +15,8 @@ enum VehicleSeatReason:int64_t{
     kVehicleSeatNotSeated=6,kVehicleSeatLocked=7,kVehicleSeatExitBlocked=8,kVehicleSeatWrongTeam=9,kVehicleSeatDisabled=10
 };
 // entry/exits are vehicle-local points (x right, y up, z forward); exits are tried in authored order.
-struct VehicleSeatDef{int64_t id=0;VehicleSeatRole role=VehicleSeatRole::Passenger;Vec3 entry{};Fixed enterRadius=Fixed::fromRatio(3,2);std::vector<Vec3> exits;};
-struct VehicleSeatsDef{std::vector<VehicleSeatDef> seats;Fixed maxEnterSpeed=Fixed::fromInt(2),maxExitSpeed=Fixed::fromInt(3);};   // ascending seat ids
+struct VehicleSeatDef{int64_t id=0;VehicleSeatRole role=VehicleSeatRole::Passenger;Vec3 entry{};Real enterRadius=Real::fromRatio(3,2);std::vector<Vec3> exits;};
+struct VehicleSeatsDef{std::vector<VehicleSeatDef> seats;Real maxEnterSpeed=Real::fromInt(2),maxExitSpeed=Real::fromInt(3);};   // ascending seat ids
 struct VehicleSeatState{std::map<int64_t,int64_t> occupants;int64_t team=0;int64_t lastRequest=0;uint32_t lastTick=0;bool locked=false,initialized=false;};
 // seat 0 = first free seat of `preferred` role, then any free seat (ascending id). team: the actor's team (0 = none).
 struct VehicleSeatRequest{int64_t id=0,actor=0;VehicleSeatAction action=VehicleSeatAction::Enter;int64_t seat=0;VehicleSeatRole preferred=VehicleSeatRole::Driver;Vec3 actorPosition{};int64_t team=0;};

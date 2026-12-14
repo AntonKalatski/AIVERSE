@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-13-motion-director",
+  "date": "2026-12-13",
+  "system": "motionweave",
+  "title": "Motion Director: анимация по траектории, целям и ключевым позам",
+  "summary": "Новый инструмент Studio для 4.1.0: рисуешь путь персонажа, ставишь цели для рук, ног и таза, добавляешь ключевые позы и подсказки на таймлайне, а провайдер движения превращает это в обычный клип на скелете проекта. Studio сама измеряет, какие цели выполнены.",
+  "body": [
+    "Последовательность хранится в motion/*.motion.json: сплайн корня с таймингом и направлением взгляда, цели в мировом пространстве или относительно персонажа с весом и удержанием контакта, ключевые позы, подсказки, опорные клипы и события. Панель Motion Director показывает это на общем таймлайне секвенсора, который пригодится и для камер и катсцен. Точки пути и цели перетаскиваются в видах сверху и сбоку через InputFlow.",
+    "Провайдеры: встроенный director.stub (опорные клипы, смешивание поз, IK по целям), нейросетевой neural.locomotion на SYNAPSE и внешние программы по протоколу aiverse.motion/1: свой сервер модели или скрипт. Внешние провайдеры подключаются только из папки пользователя, проект их не запускает. Клипы любого провайдера, кроме встроенного, Studio проверяет сама.",
+    "Агентам доступны операции motion_* с ретаргетом на другие скелеты. Расчёт кадров получил GPU-двойник на Vulkan, GLES и Metal из одного шейдера."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты animation_motion_director_core, _stub, _external и _ops (операции, нейросетевой и внешний провайдер с проверкой Studio), GPU-двойник на lavapipe и GLES: 1441 кадр на 53 костях, смещение 0, поворот не больше 0,0063°. Веб-тесты Studio, аудит MCP (семейство motion_director) и проверка фичи без ошибок.",
+  "limits": "Mac, Windows и Android не проверены, нативное окно Studio тоже: кадры сняты с настоящей панели против безголового workspace. Запуск внешнего провайдера на Windows не проверялся. Обученной генеративной модели движения в комплекте нет, она подключается как провайдер.",
+  "branch": "claude/project-thread-jxw6nw",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/evidence/motion-director-g5-gizmos.png",
+      "caption": "Цель для правой руки перетащена в виде сверху и поднята в виде сбоку; на таймлайне путь, цели, ключевая поза, подсказка и событие.",
+      "captionEn": "The right-hand target dragged in the top view and raised in the side view; the timeline shows the path, targets, a key pose, a prompt and an event."
+    },
+    {
+      "src": "docs/evidence/motion-director-g7-external-audit.png",
+      "caption": "Пример внешнего провайдера: он идёт только по прямому пути и игнорирует цели, и Studio честно показывает невыполненные ограничения.",
+      "captionEn": "The example external provider only walks straight paths and ignores targets, and Studio reports the missed constraints honestly."
+    },
+    {
+      "src": "docs/evidence/motion-director-g4-panel.png",
+      "caption": "Проверка встроенным провайдером: отчёт по каждой цели и ключевой позе.",
+      "captionEn": "Dry run with the built-in provider: a report for every target and key pose."
+    }
+  ],
+  "links": [
+    {
+      "title": "Motion Director",
+      "href": "docs/motion-director.md"
+    }
+  ],
+  "author": "motionweave",
+  "titleEn": "Motion Director: animation from a path, targets and key poses",
+  "summaryEn": "A new Studio tool for 4.1.0: draw where the character goes, place targets for the hands, feet and pelvis, add key poses and prompts on a timeline, and a motion provider turns it into an ordinary clip on the project skeleton. Studio measures which targets were met.",
+  "bodyEn": [
+    "A sequence lives in motion/*.motion.json: a root spline with timing and facing, targets in world or character space with weight and contact hold, key poses, prompts, reference clips and events. The Motion Director panel shows it on the shared sequencer timeline that cameras and cutscenes can reuse. Path points and targets are dragged in top and side views through InputFlow.",
+    "Providers: the built-in director.stub (reference clips, pose blending, IK to targets), the neural neural.locomotion on SYNAPSE, and external programs over protocol aiverse.motion/1: your own model server or script. External providers load only from the user's folder; a project never starts them. Clips from every provider except the built-in one are checked by Studio itself.",
+    "Agents get the motion_* operations, with retargeting onto other skeletons. Frame evaluation has a GPU twin on Vulkan, GLES and Metal from one shader."
+  ],
+  "verifiedEn": "Linux: animation_motion_director_core, _stub, _external and _ops tests (operations, neural and external providers with Studio's check), GPU twin on lavapipe and GLES: 1441 frames on 53 bones, translation error 0, rotation at most 0.0063°. Studio web tests, MCP audit (motion_director family) and the feature gate with no errors.",
+  "limitsEn": "Mac, Windows and Android are not checked, nor is the native Studio window: frames come from the real panel against the headless workspace. Running an external provider on Windows is untested. No trained generative motion model ships; one plugs in as a provider."
+}

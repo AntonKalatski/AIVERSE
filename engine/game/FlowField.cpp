@@ -231,7 +231,7 @@ bool MapGrid::flowSteer(int fi, Vec3 from, Vec3 goalPos, std::vector<Vec3>& out,
     const uint8_t layer = flows_[size_t(fi)].layer;
     const int g = flows_[size_t(fi)].goal;
     // straight line to the goal when it is close and clear (the field's own descent bends at cell centres)
-    const Fixed cs = surf ? surf->cellSize(surf->bodyOfCell(s)) : Fixed::fromInt(1);
+    const Real cs = surf ? surf->cellSize(surf->bodyOfCell(s)) : Real::fromInt(1);
     if (passable(g % w, g / w, layer) && (centerOf(s) - centerOf(g)).length() <= cs * 48 && flowLine(s, g, layer)) { out.push_back(goalPos); return true; }
     std::vector<int> cells{s};
     int cur = s;

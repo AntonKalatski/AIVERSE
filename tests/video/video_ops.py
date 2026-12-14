@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """REEL video_* operations end to end through the native MCP server (headless Workspace): video_codecs,
 video_info on a REEL-written clip (and an unsupported codec when ffmpeg is installed), video_frame to PNG,
-video_preview (base64 PNG for the Studio Video window), video_list, and path containment errors.
+video_preview (base64 PNG for the Studio Video window), video_list, camera_list / camera_grab (a clip as a camera)
+and path containment errors.
 
 Usage: video_ops.py <aiversemcp> <aiverse_video_core_test>"""
 import json
@@ -55,6 +56,10 @@ with tempfile.TemporaryDirectory() as tmp:
         ("video_info", {"path": "videos/missing.mov"}),
         ("video_preview", {"path": "videos/clip.mov", "time_us": 100000, "max_width": 48}),
         ("video_list", {}),
+        ("camera_list", {}),
+        ("camera_grab", {"device": "file:videos/clip.mov", "max_width": 48, "out": "captures/cam.png"}),
+        ("camera_grab", {"device": "file:../outside.mov"}),
+        ("camera_grab", {"device": "nosuch:0", "wait_ms": 100}),
     ]
     h264 = shutil.which("ffmpeg") is not None
     if h264:
@@ -63,6 +68,19 @@ with tempfile.TemporaryDirectory() as tmp:
         edits.append(("video_info", {"path": "videos/h264.mp4"}))
     out = workspace_stdio.run(mcp, project, edits)
     codecs, info, frame, outside, badext, missing, preview, listed = out[:8]
+    cams, grab, grabOutside, grabUnknown = out[8:12]
+    check(cams.get("backends", [])[-1:] == ["file"] and isinstance(cams.get("cameras"), list), f"camera_list {cams}")
+    for c in cams.get("cameras", []):
+        check(":" in c.get("id", "") and c.get("modes"), f"camera entry {c}")
+    check(grab.get("backend") == "file" and grab.get("width") == 96 and grab.get("height") == 64 and "device" not in grab,
+          f"camera_grab {dict((k, v) for k, v in grab.items() if k != 'png_base64')}")
+    gp = project / "grab.png"
+    gp.write_bytes(__import__("base64").b64decode(grab.get("png_base64", "")))
+    w, h, _ = png_size_and_pixel(gp)
+    check((w, h) == (48, 32), f"camera_grab preview {w}x{h}")
+    check((project / "captures" / "cam.png").exists(), "camera_grab out written")
+    check("failure" in grabOutside, "camera file outside the game refused")
+    check("failure" in grabUnknown, "unknown camera backend reported")
     names = [b["name"] for b in codecs.get("backends", [])]
     check(names and names[-1] == "builtin", f"backends {names}")
     builtin = codecs["backends"][-1] if names else {}
@@ -92,8 +110,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("failure" in badext, "non-PNG output refused")
     check("failure" in missing, "missing file reported")
     if h264:
-        hv = {t["kind"]: t for t in out[8].get("tracks", [])}.get("video", {})
-        # Linux build: no platform H.264 decoder yet (stage V3) - reported, not crashed.
+        hv = {t["kind"]: t for t in out[12].get("tracks", [])}.get("video", {})
+        # Linux build: no platform H.264 decoder (system codecs on macOS/iOS, Android, web) - reported, not crashed.
         check(hv.get("codec") == "h264" and "decodable" in hv, f"h264 info {hv}")
         print(f"  h264.mp4: decodable={hv.get('decodable')} ({hv.get('reason', 'platform decoder')})")
 

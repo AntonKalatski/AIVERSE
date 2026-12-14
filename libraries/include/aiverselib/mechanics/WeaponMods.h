@@ -98,17 +98,17 @@ std::optional<FeedStep> stepFeed(const FeedConfig& c,FeedState& state,uint32_t t
 // Hold to charge; release fires with the highest reached tier. Held ticks are capped at maxTicks.
 // Releasing before minTicks cancels (or fires tier 0 with fireBelowMin). autoReleaseTicks>0 fires
 // automatically; the trigger must then be released before a new charge can start.
-struct ChargeTier {uint32_t ticks=0;Fixed scale=1_fx;};
-struct ChargeConfig {uint32_t minTicks=10,maxTicks=60,autoReleaseTicks=0;bool fireBelowMin=false;Fixed baseScale=1_fx;std::vector<ChargeTier> tiers{{10,1_fx},{35,Fixed::fromRatio(3,2)},{60,2_fx}};};
+struct ChargeTier {uint32_t ticks=0;Real scale=1_fx;};
+struct ChargeConfig {uint32_t minTicks=10,maxTicks=60,autoReleaseTicks=0;bool fireBelowMin=false;Real baseScale=1_fx;std::vector<ChargeTier> tiers{{10,1_fx},{35,Real::fromRatio(3,2)},{60,2_fx}};};
 struct ChargeState {uint32_t started=0,lastTick=0;bool charging=false,latched=false,initialized=false;};
 struct ChargeInput {bool held=false,cancel=false;};
 // tier: number of tiers reached (0 = none); fraction: progress from minTicks to maxTicks in [0,1].
-struct ChargeRelease {uint32_t heldTicks=0,tier=0;Fixed fraction{},scale{};bool automatic=false,belowMin=false;};
+struct ChargeRelease {uint32_t heldTicks=0,tier=0;Real fraction{},scale{};bool automatic=false,belowMin=false;};
 struct ChargeStep {bool started=false,cancelled=false;std::optional<ChargeRelease> release;};
 inline bool valid(const ChargeConfig& c){
     if(c.maxTicks==0||c.maxTicks>kFeedLimit||c.minTicks>c.maxTicks||c.autoReleaseTicks>kFeedLimit||(c.autoReleaseTicks&&c.autoReleaseTicks<std::max(c.minTicks,1u)))return false;
-    if(c.tiers.size()>64||c.baseScale<Fixed{}||c.baseScale>1000_fx)return false;
-    for(size_t i=0;i<c.tiers.size();++i){const auto& t=c.tiers[i];if(t.ticks>c.maxTicks||t.scale<Fixed{}||t.scale>1000_fx||(i&&t.ticks<=c.tiers[i-1].ticks))return false;}
+    if(c.tiers.size()>64||c.baseScale<Real{}||c.baseScale>1000_fx)return false;
+    for(size_t i=0;i<c.tiers.size();++i){const auto& t=c.tiers[i];if(t.ticks>c.maxTicks||t.scale<Real{}||t.scale>1000_fx||(i&&t.ticks<=c.tiers[i-1].ticks))return false;}
     return true;
 }
 inline bool valid(const ChargeState& s){return (!s.charging||s.initialized)&&(!s.initialized||s.started<=s.lastTick)&&(s.initialized||!s.latched);}
@@ -116,7 +116,7 @@ inline ChargeRelease chargeRelease(const ChargeConfig& c,uint32_t held,bool auto
     ChargeRelease r;r.heldTicks=std::min(held,c.maxTicks);r.automatic=automatic;r.belowMin=r.heldTicks<c.minTicks;
     for(const auto& t:c.tiers)if(t.ticks<=r.heldTicks)++r.tier;
     r.scale=r.tier?c.tiers[r.tier-1].scale:c.baseScale;
-    r.fraction=c.maxTicks==c.minTicks?(r.belowMin?Fixed{}:1_fx):Fixed::fromRatio(int64_t(std::max(r.heldTicks,c.minTicks)-c.minTicks),int64_t(c.maxTicks-c.minTicks));
+    r.fraction=c.maxTicks==c.minTicks?(r.belowMin?Real{}:1_fx):Real::fromRatio(int64_t(std::max(r.heldTicks,c.minTicks)-c.minTicks),int64_t(c.maxTicks-c.minTicks));
     return r;
 }
 // held is the trigger level. A release is observed on the first tick held==false (or auto-release).
@@ -137,10 +137,10 @@ inline std::optional<ChargeStep> stepCharge(const ChargeConfig& c,ChargeState& s
 // order, sequential Fixed rounding) -> clamp to [minimum, maximum]. Intermediates are clamped to
 // +/-1e10 so no input combination overflows. One attachment per frame slot.
 enum class StatOp:uint8_t {Add,Mul};
-struct StatModifier {int64_t stat=0;StatOp op=StatOp::Add;Fixed value{};};
+struct StatModifier {int64_t stat=0;StatOp op=StatOp::Add;Real value{};};
 struct AttachmentDef {int64_t id=0,slot=0;std::vector<StatModifier> modifiers;};
 using AttachmentSet=std::map<int64_t,AttachmentDef>;
-struct StatLimit {Fixed base{},minimum{},maximum{};};
+struct StatLimit {Real base{},minimum{},maximum{};};
 struct WeaponFrame {std::map<int64_t,StatLimit> stats;std::vector<int64_t> slots;};  // slots sorted, unique
 struct LoadoutState {std::map<int64_t,int64_t> slots;};                              // slot -> attachment id
 inline bool valid(const WeaponFrame& f){
@@ -155,7 +155,7 @@ inline bool valid(const WeaponFrame& f,const AttachmentSet& defs){
         if(id<=0||d.id!=id||!std::binary_search(f.slots.begin(),f.slots.end(),d.slot)||d.modifiers.size()>64)return false;
         for(const auto& m:d.modifiers){
             if(!f.stats.contains(m.stat)||uint8_t(m.op)>uint8_t(StatOp::Mul))return false;
-            if(m.op==StatOp::Add?fxAbs(m.value)>1000000000_fx:(m.value<Fixed{}||m.value>1000_fx))return false;
+            if(m.op==StatOp::Add?fxAbs(m.value)>1000000000_fx:(m.value<Real{}||m.value>1000_fx))return false;
         }
     }
     return true;
@@ -177,10 +177,10 @@ inline std::optional<int64_t> removeAttachment(const WeaponFrame& f,const Attach
     if(it==s.slots.end())return {};
     auto removed=it->second;s.slots.erase(it);return removed;
 }
-inline std::optional<std::map<int64_t,Fixed>> resolveStats(const WeaponFrame& f,const AttachmentSet& defs,const LoadoutState& s){
+inline std::optional<std::map<int64_t,Real>> resolveStats(const WeaponFrame& f,const AttachmentSet& defs,const LoadoutState& s){
     if(!valid(f,defs,s))return {};
     constexpr auto bound=10000000000_fx;
-    std::map<int64_t,Fixed> values;for(const auto& [id,l]:f.stats)values[id]=l.base;
+    std::map<int64_t,Real> values;for(const auto& [id,l]:f.stats)values[id]=l.base;
     for(auto op:{StatOp::Add,StatOp::Mul})for(auto [slot,id]:s.slots){(void)slot;
         for(const auto& m:defs.at(id).modifiers)if(m.op==op){auto& v=values[m.stat];v=fxClamp(op==StatOp::Add?v+m.value:v*m.value,-bound,bound);}
     }

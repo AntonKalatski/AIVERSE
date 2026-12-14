@@ -11,9 +11,9 @@ namespace aiverse::strategic {
 namespace {
 [[noreturn]] void fail(const std::string& where, const std::string& what) { throw std::runtime_error("strategic " + where + ": " + what); }
 Json str(const std::string& s) { return Json::string(s); }
-Json fx(Fixed v) { return Json::number(v); }
-Json raw(Fixed v) { return Json::number(int64_t(v.raw)); }
-Fixed fromRaw(const Json& j) { return Fixed::fromRaw(j.integer(0)); }
+Json fx(Real v) { return Json::number(v); }
+Json raw(Real v) { return Json::number(int64_t(q16(v))); }
+Real fromRaw(const Json& j) { return fromQ16(j.integer(0)); }
 void setErr(std::string* err, const std::string& s) { if (err) *err = s; }
 Json stacksJson(const std::vector<Stack>& v) {
     Json o = Json::object();
@@ -38,8 +38,8 @@ int StrategicGame::typeIndex(const std::string& id) const {
     return -1;
 }
 
-Fixed StrategicGame::treasury(int player, int res) const {
-    if (player <= 0 || size_t(player) >= treasury_.size() || res < 0 || size_t(res) >= treasury_[size_t(player)].size()) return Fixed{};
+Real StrategicGame::treasury(int player, int res) const {
+    if (player <= 0 || size_t(player) >= treasury_.size() || res < 0 || size_t(res) >= treasury_[size_t(player)].size()) return Real{};
     return treasury_[size_t(player)][size_t(res)];
 }
 
@@ -58,7 +58,7 @@ StrategicGame StrategicGame::create(const Json& def, const Json& rules, uint64_t
     g.playerNames_.push_back("");
     for (auto& p : ps.items()) g.playerNames_.push_back(p.getStr("name", "Player " + std::to_string(g.playerNames_.size())));
     const size_t np = g.playerNames_.size();
-    g.treasury_.assign(np, std::vector<Fixed>(g.resources_.size(), Fixed{}));
+    g.treasury_.assign(np, std::vector<Real>(g.resources_.size(), Real{}));
     for (size_t pi = 1; pi < np; ++pi) {
         const Json& p = ps[pi - 1];
         for (auto& [res, n] : def["start"].members()) g.treasury_[pi][size_t(resIndex("start", res))] = n.fx();
@@ -96,7 +96,7 @@ StrategicGame StrategicGame::create(const Json& def, const Json& rules, uint64_t
     for (auto& p : g.provinces_) std::sort(p.adj.begin(), p.adj.end());
     // recruitable types and their cost (default: the type's cost in rules.json)
     auto costOf = [&](const std::string& t, const Json& c) {
-        std::vector<std::pair<int, Fixed>> v;
+        std::vector<std::pair<int, Real>> v;
         for (auto& [res, n] : c.members()) {
             if (res == "time" || res == "supply") continue;
             v.push_back({resIndex("recruit '" + t + "'", res), n.fx()});
@@ -191,7 +191,7 @@ Json StrategicGame::toJson() const {
             for (auto& [r, n] : p.income) inc.set(resources_[size_t(r)], fx(n));
             pj.set("income", inc);
         }
-        if (p.x.raw || p.y.raw) { Json pos = Json::array(); pos.push(fx(p.x)); pos.push(fx(p.y)); pj.set("pos", pos); }
+        if (q16(p.x) || q16(p.y)) { Json pos = Json::array(); pos.push(fx(p.x)); pos.push(fx(p.y)); pj.set("pos", pos); }
         if (!p.terrain.isNull()) pj.set("terrain", p.terrain);
         pv.push(pj);
     }
@@ -250,17 +250,17 @@ uint64_t StrategicGame::checksum() const {
 
 // ---------------------------------------------------------------- strength and battles
 
-Fixed StrategicGame::strength(const Army& a) const {
-    Fixed s{};
+Real StrategicGame::strength(const Army& a) const {
+    Real s{};
     for (auto& st : a.units) {
         const Json& t = rules_["types"][st.type];
-        const Fixed hp = t["health"].getFx("max", Fixed::fromInt(100));
-        Fixed dps{};
+        const Real hp = t["health"].getFx("max", Real::fromInt(100));
+        Real dps{};
         for (auto& wpn : t["weapons"].items()) {
-            const Fixed cd = wpn.getFx("cooldown", Fixed::fromInt(1));
-            dps += wpn.getFx("damage", Fixed::fromInt(10)) / (cd.raw > 0 ? cd : Fixed::fromInt(1));
+            const Real cd = wpn.getFx("cooldown", Real::fromInt(1));
+            dps += wpn.getFx("damage", Real::fromInt(10)) / (cd > Real{} ? cd : Real::fromInt(1));
         }
-        s += hp * fxMax(dps, Fixed::fromRatio(1, 10)) * st.count / 100;
+        s += hp * fxMax(dps, Real::fromRatio(1, 10)) * st.count / 100;
     }
     return s;
 }
@@ -273,14 +273,14 @@ int StrategicGame::armyIndexAt(int province, int ownerNot) const {
 
 void StrategicGame::autoResolve(Army& a, Army& d, BattleReport& r) {
     // Lanchester square law: the stronger side wins with sqrt(1 - (weak/strong)^2) of its army
-    const Fixed sa = strength(a), sd = strength(d);
+    const Real sa = strength(a), sd = strength(d);
     Army& win = sa > sd ? a : d;
     Army& lose = sa > sd ? d : a;
-    const Fixed sw = fxMax(strength(win), Fixed::fromRatio(1, 100));
-    const Fixed ratio = fxMin(Fixed::fromInt(1), strength(lose) / sw);
-    const Fixed keep = fxSqrt(fxMax(Fixed{}, Fixed::fromInt(1) - ratio * ratio));
+    const Real sw = fxMax(strength(win), Real::fromRatio(1, 100));
+    const Real ratio = fxMin(Real::fromInt(1), strength(lose) / sw);
+    const Real keep = fxSqrt(fxMax(Real{}, Real::fromInt(1) - ratio * ratio));
     int left = 0;
-    for (auto& s : win.units) { s.count = int((Fixed::fromInt(s.count) * keep).floorInt()); left += s.count; }
+    for (auto& s : win.units) { s.count = int((Real::fromInt(s.count) * keep).floorInt()); left += s.count; }
     if (left == 0 && !win.units.empty()) win.units[0].count = 1;
     for (auto& s : lose.units) s.count = 0;
     r.winner = win.owner;
@@ -310,8 +310,8 @@ Json StrategicGame::battleMap(const Army& att, const Army& def, int province) co
         for (auto& s : a.units)
             for (int i = 0; i < s.count; ++i, ++k) {
                 const int col = k / perCol, row = k % perCol;
-                const Fixed x = Fixed::fromInt(left ? 4 + col * 2 : w - 5 - col * 2) + Fixed::fromRatio(1, 2);
-                const Fixed y = Fixed::fromInt(2) + Fixed::fromRatio(3, 2) * row;
+                const Real x = Real::fromInt(left ? 4 + col * 2 : w - 5 - col * 2) + Real::fromRatio(1, 2);
+                const Real y = Real::fromInt(2) + Real::fromRatio(3, 2) * row;
                 Json e = Json::object();
                 e.set("type", str(s.type));
                 e.set("owner", Json::number(int64_t(slot)));
@@ -340,7 +340,7 @@ void StrategicGame::simulate(Army& a, Army& d, BattleReport& r) {
     World& w = sim.world();
     auto alive = [&](uint8_t side) {
         int n = 0;
-        w.each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) { if (o.player == side && u.hp.raw > 0) ++n; });
+        w.each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) { if (o.player == side && u.hp > Real{}) ++n; });
         return n;
     };
     const int ticks = battleSeconds * int(sim.tickRate());
@@ -348,10 +348,10 @@ void StrategicGame::simulate(Army& a, Army& d, BattleReport& r) {
         if (i % int(sim.tickRate()) == 0) {   // every second: idle fighters attack-move to the nearest enemy
             for (uint8_t side = 1; side <= 2; ++side) {
                 std::vector<Vec3> foes;
-                w.each<game::Unit, Owner, Transform>([&](Entity, game::Unit& u, Owner& o, Transform& t) { if (o.player != side && o.player != 0 && u.hp.raw > 0) foes.push_back(t.pos); });
+                w.each<game::Unit, Owner, Transform>([&](Entity, game::Unit& u, Owner& o, Transform& t) { if (o.player != side && o.player != 0 && u.hp > Real{}) foes.push_back(t.pos); });
                 if (foes.empty()) continue;
                 w.each<game::Unit, Owner, Transform>([&](Entity e, game::Unit& u, Owner& o, Transform& t) {
-                    if (o.player != side || u.hp.raw <= 0) return;
+                    if (o.player != side || u.hp <= Real{}) return;
                     auto* ord = w.tryGet<game::Orders>(e);
                     auto* c = w.tryGet<game::Combat>(e);
                     if ((ord && !ord->queue.empty()) || (c && w.alive(c->target))) return;
@@ -368,7 +368,7 @@ void StrategicGame::simulate(Army& a, Army& d, BattleReport& r) {
     auto survivors = [&](uint8_t side, Army& army) {
         for (auto& s : army.units) s.count = 0;
         w.each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) {
-            if (o.player != side || u.hp.raw <= 0) return;
+            if (o.player != side || u.hp <= Real{}) return;
             const std::string& id = mod.rules().types[u.type].id;
             for (auto& s : army.units) if (s.type == id) { ++s.count; return; }
             army.units.push_back({id, 1});
@@ -508,10 +508,10 @@ bool StrategicGame::advanceDiplomacy(int round){
             const auto found=std::find(resources_.begin(),resources_.end(),res);
             if(found==resources_.end())return false;
             const size_t index=size_t(found-resources_.begin());
-            const auto credit=Fixed::fromInt(amount);
+            const auto credit=Real::fromInt(amount);
             for(auto p:{pair.first,pair.second}){
                 auto& stock=money[size_t(p)][index];
-                if(stock.raw>INT64_MAX-credit.raw)return false;
+                if(q16(stock)>INT64_MAX-q16(credit))return false;
                 stock+=credit;
             }
         }
@@ -570,7 +570,7 @@ bool StrategicGame::recruit(int player, int province, const std::string& type, i
     if (player != current_) { setErr(err, "not your turn"); return false; }
     if (province < 0 || size_t(province) >= provinces_.size() || provinces_[size_t(province)].owner != player) { setErr(err, "not your province"); return false; }
     if (count <= 0) { setErr(err, "count must be > 0"); return false; }
-    const std::vector<std::pair<int, Fixed>>* cost = nullptr;
+    const std::vector<std::pair<int, Real>>* cost = nullptr;
     for (auto& [t, c] : recruitCost_) if (t == type) cost = &c;
     if (!cost) { setErr(err, "'" + type + "' can't be recruited (campaign \"recruit\")"); return false; }
     for (auto& [r, n] : *cost) if (treasury_[size_t(player)][size_t(r)] < n * count) { setErr(err, "not enough " + resources_[size_t(r)]); return false; }
@@ -636,15 +636,15 @@ void StrategicGame::botTurn(int player) {
         }
         for (size_t i = 0; i < provinces_.size() && where < 0; ++i) if (provinces_[i].owner == player) where = int(i);
         if (where >= 0) {
-            size_t best = 0; Fixed bestCost{};
+            size_t best = 0; Real bestCost{};
             for (size_t k = 0; k < recruitCost_.size(); ++k) {
-                Fixed c{};
+                Real c{};
                 for (auto& [r, n] : recruitCost_[k].second) c += n;
                 if (k == 0 || c < bestCost) { best = k; bestCost = c; }
             }
             int n = 10;
             for (auto& [r, c] : recruitCost_[best].second)
-                if (c.raw > 0) n = std::min(n, int((treasury_[size_t(player)][size_t(r)] / c).floorInt()));
+                if (c > Real{}) n = std::min(n, int((treasury_[size_t(player)][size_t(r)] / c).floorInt()));
             if (n > 0) recruit(player, where, recruitCost_[best].first, n);
         }
     }
@@ -657,14 +657,14 @@ void StrategicGame::botTurn(int player) {
             for (size_t i = 0; i < armies_.size(); ++i) if (armies_[i].id == id) ai = int(i);
             if (ai < 0 || armies_[size_t(ai)].movesLeft <= 0 || winner_) break;
             const Army& a = armies_[size_t(ai)];
-            const Fixed mine = strength(a);
+            const Real mine = strength(a);
             int target = -1;
-            Fixed weakest{};
+            Real weakest{};
             for (int p : provinces_[size_t(a.at)].adj) {
                 if(!mayConquerProvince(player,p))continue;
                 const int di = armyIndexAt(p, player);
                 if (di < 0) continue;
-                const Fixed s = strength(armies_[size_t(di)]);
+                const Real s = strength(armies_[size_t(di)]);
                 if (s * 13 / 10 < mine && (target < 0 || s < weakest)) { target = p; weakest = s; }
             }
             if (target < 0)

@@ -1,0 +1,11 @@
+{
+  "sha": "6b231e5f135129f0112aaf057c60c3a1447fae2b",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 tests/online/online_backend_test.py --client \"$BUILD_ROOT\"/aiverse_online_tests --battle \"$BUILD_ROOT\"/aiverse_battle --server \"$BUILD_ROOT\"/aiverse_server --meta \"$BUILD_ROOT\"/aiverse_meta_service"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/online-backend-e2e-6b231e5f.log.txt",
+  "sha256": "007ff153b2105c5272cdb990fc8da3e570387cb272e0d10cf5e656df6ffef9ed"
+}

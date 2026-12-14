@@ -6,9 +6,9 @@
 // equal the simulated positions tick by tick. Landing is a swept test against the owner's collision.
 #include "InteractionConfig.h"
 namespace aiverse::lib::mechanics {
-struct CarryableDef {int64_t id=0;uint32_t collider=0;Fixed mass=5_fx;Vec3 half{Fixed::fromRatio(1,4),Fixed::fromRatio(1,4),Fixed::fromRatio(1,4)};bool throwable=true;};
+struct CarryableDef {int64_t id=0;uint32_t collider=0;Real mass=5_fx;Vec3 half{Real::fromRatio(1,4),Real::fromRatio(1,4),Real::fromRatio(1,4)};bool throwable=true;};
 using Carryables=std::map<int64_t,CarryableDef>;
-inline bool valid(const CarryableDef& d){return d.id>0&&d.mass>Fixed{}&&d.mass<=kPhysMaxMass&&physHalf(d.half);}
+inline bool valid(const CarryableDef& d){return d.id>0&&d.mass>Real{}&&d.mass<=kPhysMaxMass&&physHalf(d.half);}
 inline bool valid(const Carryables& defs){if(defs.size()>kPhysMaxObjects)return false;for(const auto& [id,d]:defs)if(id!=d.id||!valid(d))return false;return true;}
 
 struct HeldObject {int64_t object=0;Vec3 position{};uint32_t since=0,chargeStart=0;bool charging=false;};
@@ -17,25 +17,25 @@ struct FlightState {int64_t thrower=0;uint32_t throwerCollider=0;Vec3 position{}
 struct CarryState {std::map<int64_t,HeldObject> held;std::map<int64_t,FlightState> flights;uint32_t lastTick=0;bool initialized=false;};
 
 // Per-tick carrier report from the owner. charge is a held level: rising starts charging a throw, falling throws.
-struct CarrierInput {int64_t carrier=0;uint32_t collider=0;Vec3 position{},velocity{};Fixed yaw{},pitch{};int64_t pickUp=0;bool drop=false,charge=false;};
+struct CarrierInput {int64_t carrier=0;uint32_t collider=0;Vec3 position{},velocity{};Real yaw{},pitch{};int64_t pickUp=0;bool drop=false,charge=false;};
 struct CarryObjectPose {int64_t id=0;Vec3 position{};}; // current pose of a free (not held, not flying) object
 struct CarryInput {std::vector<CarrierInput> carriers;std::vector<CarryObjectPose> objects;};
 struct CarrierStatus {int64_t carrier=0,object=0;Vec3 position{},holdPoint{};int64_t speedMilli=1000,chargeMilli=0;};
 struct CarryReport {std::vector<CarrierStatus> carriers;std::vector<InteractionEvent> events;};
 
 inline Vec3 carryHoldPoint(const InteractionConfig& c,const CarrierInput& carrier){
-    return carrier.position+Vec3{Fixed{},c.holdHeight,Fixed{}}+physForward(carrier.yaw,carrier.pitch)*c.holdDistance;
+    return carrier.position+Vec3{Real{},c.holdHeight,Real{}}+physForward(carrier.yaw,carrier.pitch)*c.holdDistance;
 }
-inline Vec3 carryAnchor(const InteractionConfig& c,const CarrierInput& carrier){return carrier.position+Vec3{Fixed{},c.holdHeight,Fixed{}};}
+inline Vec3 carryAnchor(const InteractionConfig& c,const CarrierInput& carrier){return carrier.position+Vec3{Real{},c.holdHeight,Real{}};}
 inline int64_t carrySpeedMilli(const InteractionConfig& c,const CarryableDef& d){
-    auto penalty=(d.mass*Fixed::fromInt(c.speedPenaltyMilli)).toInt();return std::max(c.minSpeedMilli,1000-std::min<int64_t>(penalty,1000));
+    auto penalty=(d.mass*Real::fromInt(c.speedPenaltyMilli)).toInt();return std::max(c.minSpeedMilli,1000-std::min<int64_t>(penalty,1000));
 }
 inline int64_t carryChargeMilli(const InteractionConfig& c,const HeldObject& h,uint32_t tick){
     if(!h.charging||tick<h.chargeStart)return 0;
     return std::min<int64_t>(1000,int64_t(tick-h.chargeStart)*1000/c.chargeTicks);
 }
-inline Fixed throwImpulse(const InteractionConfig& c,int64_t chargeMilli){
-    return c.throwMinImpulse+(c.throwMaxImpulse-c.throwMinImpulse)*Fixed::fromRatio(std::clamp<int64_t>(chargeMilli,0,1000),1000);
+inline Real throwImpulse(const InteractionConfig& c,int64_t chargeMilli){
+    return c.throwMinImpulse+(c.throwMaxImpulse-c.throwMinImpulse)*Real::fromRatio(std::clamp<int64_t>(chargeMilli,0,1000),1000);
 }
 inline Vec3 throwVelocity(const InteractionConfig& c,const CarryableDef& d,const CarrierInput& carrier,int64_t chargeMilli){
     return physClampSpeed(physForward(carrier.yaw,carrier.pitch)*(throwImpulse(c,chargeMilli)/d.mass)+carrier.velocity);
@@ -43,8 +43,8 @@ inline Vec3 throwVelocity(const InteractionConfig& c,const CarryableDef& d,const
 
 struct FlightStep {bool landed=false,expired=false;InteractionHit hit{};};
 // One semi-implicit Euler step (v += g*dt, then swept move by v*dt) ignoring the object and its thrower.
-template<class Collision> FlightStep stepFlight(const InteractionConfig& c,const CarryableDef& d,FlightState& f,const Collision& collision,Fixed dt){
-    f.velocity=physClampSpeed(f.velocity-Vec3{Fixed{},c.gravity*dt,Fixed{}});
+template<class Collision> FlightStep stepFlight(const InteractionConfig& c,const CarryableDef& d,FlightState& f,const Collision& collision,Real dt){
+    f.velocity=physClampSpeed(f.velocity-Vec3{Real{},c.gravity*dt,Real{}});
     const uint32_t ignore[2]{d.collider,f.throwerCollider};
     auto move=physSweep(collision,f.position,f.velocity*dt,d.half,ignore,c.skin);f.position=move.position;++f.age;
     FlightStep out;out.hit=move.hit;
@@ -54,7 +54,7 @@ template<class Collision> FlightStep stepFlight(const InteractionConfig& c,const
 // Arc preview: points[k] is the object position after k+1 flight ticks, exactly as stepCarry will move it.
 struct ThrowPreview {std::vector<Vec3> points;bool landed=false;InteractionHit landing{};Vec3 landingPosition{};uint32_t ticks=0;};
 template<class Collision> ThrowPreview previewThrow(const InteractionConfig& c,const CarryableDef& d,Vec3 start,Vec3 velocity,uint32_t throwerCollider,
-    const Collision& collision,Fixed dt,uint32_t maxPoints=240){
+    const Collision& collision,Real dt,uint32_t maxPoints=240){
     ThrowPreview out;if(!valid(c)||!valid(d)||!physDtOk(dt)||!physBounded(start))return out;
     FlightState f{0,throwerCollider,start,physClampSpeed(velocity),0};
     for(uint32_t i=0;i<std::min(maxPoints,c.maxFlightTicks);++i){
@@ -80,7 +80,7 @@ inline void releaseCarried(CarryState& s,int64_t object){
 // One authoritative tick. Order: flights (ascending object id), then carriers (ascending id): drop, throw on
 // charge release, pickup, hold update. Carriers absent from the input are frozen. Invalid config/defs/state/input
 // or a repeated/backwards tick return nullopt and leave the state untouched.
-template<class Collision> std::optional<CarryReport> stepCarry(const InteractionConfig& c,const Carryables& defs,CarryState& state,uint32_t tick,Fixed dt,
+template<class Collision> std::optional<CarryReport> stepCarry(const InteractionConfig& c,const Carryables& defs,CarryState& state,uint32_t tick,Real dt,
     const CarryInput& input,const Collision& collision){
     using K=InteractionEventKind;
     if(!valid(c)||!physDtOk(dt)||!physTickOk(state.initialized,state.lastTick,tick)||!valid(defs)||!valid(state,defs))return std::nullopt;

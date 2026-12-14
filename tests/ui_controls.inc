@@ -66,14 +66,14 @@ void testControls() {
     AIVERSE_TEST_CHECK(buttons.parts.size()==64 && sprites.members().size()==64);
     for (const std::string role : {"primary","secondary","confirm","cancel","danger","buy","tab","compact",
                                    "back","next","play","pause","plus","minus","menu","close"}) {
-        std::set<std::vector<uint8_t>> states;
+        std::set<std::string> states;   // pixels as bytes: a set of vector<uint8_t> trips gcc 13 -O3 -Wstringop-overread
         for (auto state : {"normal","hover","pressed","disabled"}) {
             const std::string id=role+"-"+state;
             const auto& rect=sprites["kit-"+id];
             const auto& part=buttons.manifest["parts"][id];
             for (auto key : {"x","y","width","height"})
                 AIVERSE_TEST_CHECK(rect.getInt(key,-1)==part.getInt(key));
-            AIVERSE_TEST_CHECK(states.insert(buttons.parts[part.getInt("index")].rgba).second);
+            AIVERSE_TEST_CHECK(states.insert([&] { const auto& px = buttons.parts[part.getInt("index")].rgba; return std::string(px.begin(), px.end()); }()).second);
         }
     }
 

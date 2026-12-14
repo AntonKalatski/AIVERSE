@@ -8,7 +8,7 @@
 using namespace aiverse;
 using Clock=std::chrono::steady_clock;
 static LocalTransform loc(int n) {
-    LocalTransform t;t.position.x=Fixed::fromInt(n);
+    LocalTransform t;t.position.x=Real::fromInt(n);
     return t;
 }
 static double ms(Clock::time_point a,Clock::time_point b){

@@ -153,7 +153,7 @@ bool collectPlanetForestVisuals(const World& world,const Surface& surface,
                 // Acknowledged and retired physical source stays hidden.
                 if(receipt!=falls.end()&&receipt->second->acknowledged)continue;
                 const auto direction=receipt==falls.end()?frame->east:receipt->second->fall.tangentDirection;
-                visual.up=asFloat(direction.lengthSq().raw>0?fxNormalize(direction):frame->east);
+                visual.up=asFloat(direction.lengthSq() > Real{}?fxNormalize(direction):frame->east);
                 visual.forward=asFloat(frame->up);
                 visual.local=asFloat(surface.project(binding.plantedPosition)-anchor);
             }
@@ -182,7 +182,7 @@ void PlanetForestMotionHistory::interpolate(PlanetForestVisualSnapshot& snapshot
             a.rotation.z==b.rotation.z&&a.rotation.w==b.rotation.w;
     };
     const auto toFloat=[](Vec3 p){return float3{float(p.x.toDouble()),float(p.y.toDouble()),float(p.z.toDouble())};};
-    const auto fraction=Fixed::fromRaw(int64_t(std::clamp(std::isfinite(alpha)?alpha:1.f,0.f,1.f)*float(Fixed::kOne)));
+    const auto fraction=fromQ16(int64_t(std::clamp(std::isfinite(alpha)?alpha:1.f,0.f,1.f)*float(kQ16One)));
     for(auto& plant:snapshot.plants){
         if(!plant.physical||!plant.motion||plant.body<0||size_t(plant.body)>=surface.bodies.size())continue;
         const auto& sample=*plant.motion;

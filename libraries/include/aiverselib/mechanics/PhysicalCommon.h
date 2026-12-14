@@ -18,8 +18,8 @@
 #include <string>
 #include <vector>
 namespace aiverse::lib::mechanics {
-inline constexpr Fixed kPhysCoordLimit=Fixed::fromInt(100000),kPhysMaxSpeed=Fixed::fromInt(1000),kPhysMaxMass=Fixed::fromInt(100000),
-    kPhysMaxExtent=Fixed::fromInt(1000),kPhysMaxForce=Fixed::fromInt(10000000);
+inline constexpr Real kPhysCoordLimit=Real::fromInt(100000),kPhysMaxSpeed=Real::fromInt(1000),kPhysMaxMass=Real::fromInt(100000),
+    kPhysMaxExtent=Real::fromInt(1000),kPhysMaxForce=Real::fromInt(10000000);
 inline constexpr std::size_t kPhysMaxObjects=4096,kPhysMaxCommands=4096,kPhysMaxWaypoints=256,kPhysMaxSegments=64,kPhysMaxStages=16,
     kPhysMaxDebris=16,kPhysMaxRules=64,kPhysMaxKeys=64;
 inline constexpr uint32_t kPhysMaxTicks=1000000,kPhysMaxPhaseTicks=3600;
@@ -42,13 +42,13 @@ enum InteractionReason:int64_t {
     ReasonTooHeavy=1,ReasonOutOfReach=2,ReasonBusy=3,ReasonNotThrowable=4,ReasonNotPullable=5,ReasonTooWeak=6,
     ReasonLocked=7,ReasonWrongSide=8,ReasonNoKey=9,ReasonDuplicate=10,ReasonAlreadyBroken=11,ReasonBelowThreshold=12,ReasonImmune=13
 };
-struct InteractionHit {bool hit=false;uint32_t id=0;Fixed fraction=1_fx;Vec3 normal{};};
+struct InteractionHit {bool hit=false;uint32_t id=0;Real fraction=1_fx;Vec3 normal{};};
 
 inline world::Bounds physBox(Vec3 center,Vec3 half){return {center-half,center+half};}
-inline bool physBounded(Vec3 p,Fixed m=kPhysCoordLimit){return p.x>= -m&&p.x<=m&&p.y>= -m&&p.y<=m&&p.z>= -m&&p.z<=m;}
-inline bool physHalf(Vec3 h){return h.x>Fixed{}&&h.y>Fixed{}&&h.z>Fixed{}&&h.x<=kPhysMaxExtent&&h.y<=kPhysMaxExtent&&h.z<=kPhysMaxExtent;}
+inline bool physBounded(Vec3 p,Real m=kPhysCoordLimit){return p.x>= -m&&p.x<=m&&p.y>= -m&&p.y<=m&&p.z>= -m&&p.z<=m;}
+inline bool physHalf(Vec3 h){return h.x>Real{}&&h.y>Real{}&&h.z>Real{}&&h.x<=kPhysMaxExtent&&h.y<=kPhysMaxExtent&&h.z<=kPhysMaxExtent;}
 inline bool physTickOk(bool initialized,uint32_t lastTick,uint32_t tick){return !initialized||tick>lastTick;}
-inline bool physDtOk(Fixed dt){return dt>Fixed{}&&dt<=1_fx;}
+inline bool physDtOk(Real dt){return dt>Real{}&&dt<=1_fx;}
 // Touching faces do not overlap (resting bodies are not blocking).
 inline bool physStrictOverlap(const world::Bounds& a,const world::Bounds& b){
     return a.min.x<b.max.x&&a.max.x>b.min.x&&a.min.y<b.max.y&&a.max.y>b.min.y&&a.min.z<b.max.z&&a.max.z>b.min.z;
@@ -57,8 +57,8 @@ inline bool physIgnored(std::span<const uint32_t> ignore,uint32_t id){return id=
 inline Vec3 physClampSpeed(Vec3 v){return {fxClamp(v.x,-kPhysMaxSpeed,kPhysMaxSpeed),fxClamp(v.y,-kPhysMaxSpeed,kPhysMaxSpeed),fxClamp(v.z,-kPhysMaxSpeed,kPhysMaxSpeed)};}
 inline Vec3 physClampPosition(Vec3 p){return {fxClamp(p.x,-kPhysCoordLimit,kPhysCoordLimit),fxClamp(p.y,-kPhysCoordLimit,kPhysCoordLimit),fxClamp(p.z,-kPhysCoordLimit,kPhysCoordLimit)};}
 // yaw in turns around +Y (yaw 0 faces +Z), pitch in turns (positive looks up).
-inline Vec3 physForward(Fixed yaw,Fixed pitch){auto c=fxCosTurns(pitch);return {fxSinTurns(yaw)*c,fxSinTurns(pitch),fxCosTurns(yaw)*c};}
-inline int64_t physMilli(Fixed v){return (v*Fixed::fromInt(1000)).toInt();}
+inline Vec3 physForward(Real yaw,Real pitch){auto c=fxCosTurns(pitch);return {fxSinTurns(yaw)*c,fxSinTurns(pitch),fxCosTurns(yaw)*c};}
+inline int64_t physMilli(Real v){return (v*Real::fromInt(1000)).toInt();}
 
 // Collision adapter over engine/world SpatialWorld boxes (and triangles for sweeps). Deterministic:
 // candidates come from the sorted query, ties on equal fraction go to the smaller collider id.
@@ -89,13 +89,13 @@ private:
 // shrunk box `skin` before the contact (the real box touches it). A body touching a surface can slide along
 // it or move away, and pressing into it reports a hit without creeping. Starting inside blocks.
 struct PhysMove {Vec3 position{};InteractionHit hit{};};
-template<class Collision> PhysMove physSweep(const Collision& collision,Vec3 start,Vec3 delta,Vec3 half,std::span<const uint32_t> ignore,Fixed skin){
+template<class Collision> PhysMove physSweep(const Collision& collision,Vec3 start,Vec3 delta,Vec3 half,std::span<const uint32_t> ignore,Real skin){
     if(delta==Vec3{})return {start,{}};
-    const Fixed tiny=Fixed::fromRaw(1);Vec3 inner{fxMax(half.x-skin,tiny),fxMax(half.y-skin,tiny),fxMax(half.z-skin,tiny)};
-    auto length=delta.length();if(length.raw==0)return {start,{}};
+    const Real tiny=fromQ16(1);Vec3 inner{fxMax(half.x-skin,tiny),fxMax(half.y-skin,tiny),fxMax(half.z-skin,tiny)};
+    auto length=delta.length();if(length == Real{})return {start,{}};
     auto probe=length+skin;auto hit=collision.sweep(start,delta*(probe/length),inner,ignore);
     if(!hit.hit)return {physClampPosition(start+delta),hit};
-    auto travel=fxClamp(hit.fraction*probe-skin,Fixed{},length);
+    auto travel=fxClamp(hit.fraction*probe-skin,Real{},length);
     return {physClampPosition(start+delta*(travel/length)),hit};
 }
 template<class T> bool physSortedUnique(const std::vector<T>& v){for(std::size_t i=1;i<v.size();++i)if(!(v[i-1]<v[i]))return false;return true;}

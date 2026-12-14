@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "id": "studio-background-ui-checks",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioAgentHistoryPolicy.h",
+    "apps/studio-native/StudioBackgroundPointer.h",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioHost.h",
+    "apps/studio-native/mac/Main.mm",
+    "apps/studio-native/tests/StudioBackgroundPointerTests.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/App.tsx",
+    "apps/studio-web/src/mock.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/uiAutomation.ts",
+    "apps/studio-web/tests/uiAutomation.test.mjs",
+    "docs/agent-handoffs/studio-background-ui-checks-2026-12-14.md",
+    "docs/agents/contracts/build-testing.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-14-studio-background-ui-checks.json",
+    "docs/devlog/live/entries/2026-12-14.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/studio-background-ui-checks-2026-12-14.json",
+    "docs/evidence/studio-background-ui-checks-2026-12-14.log.txt",
+    "docs/features/studio-background-ui-checks.json",
+    "skills/verification/aiverse-visual-qa/SKILL.md",
+    "tools/mcp/main.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "editor_ui / editor_ui_state host ops; the owning WebView runs the request (uiAutomation.ts) and reports with studio.uiAutomation; macOS WebViews accept the first mouse and keep a background-started gesture (StudioBackgroundPointer).",
+      "evidence": [
+        "apps/studio-native/StudioHost.cpp",
+        "apps/studio-web/src/uiAutomation.ts",
+        "apps/studio-native/mac/Main.mm"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses the panel inventory, show-panel routing and InputFlow panel input; no second action resolver. Programmatic widget edits only; physical gestures still resolve in StudioPanelInputHost.",
+      "evidence": [
+        "apps/studio-native/StudioBackgroundPointer.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "StudioBackgroundPointer (press/release/cancel/owns); host ops editor_ui, editor_ui_state.",
+      "evidence": [
+        "apps/studio-native/StudioBackgroundPointer.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Visual QA skill points to editor_ui and background clicks.",
+      "evidence": [
+        "skills/verification/aiverse-visual-qa/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "editor_ui and editor_ui_state are linked ops listed by aiversemcp tools/list; MCP instructions mention them.",
+      "evidence": [
+        "apps/editor/core/Workspace.cpp",
+        "tools/mcp/main.cpp"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No new panel. Adds the bridge method studio.uiAutomation used by every existing panel window (App.tsx); panels themselves are unchanged.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No component or editable data.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Requests and the last report live in memory only.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Runs only on an agent request; waits poll every 50 ms for at most 5 s per step; no per-frame work.",
+      "evidence": [
+        "apps/studio-web/src/uiAutomation.ts"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Mac on main ec051d76: background dock tabs, view toggle, splitter, preview drag and editor_ui confirmed with the front app unchanged; Studio started by MCP with --listen --no-focus. Cloud: web logic in Chromium, aiversemcp built and audited. Windows/Linux Studio background clicks not verified.",
+      "evidence": [
+        "docs/agent-handoffs/studio-background-ui-checks-2026-12-14.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new libraries.",
+      "evidence": [
+        "apps/studio-native/CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Needs a running Studio; standalone MCP returns the linked-op error.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Usage example in the build-testing contract.",
+      "evidence": [
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "tests/uiAutomation.test.mjs (node), studio_background_pointer (CTest) and a Playwright run against the browser preview; see handoff.",
+      "evidence": [
+        "apps/studio-web/tests/uiAutomation.test.mjs",
+        "apps/studio-native/tests/StudioBackgroundPointerTests.cpp",
+        "docs/agent-handoffs/studio-background-ui-checks-2026-12-14.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff.",
+      "evidence": [
+        "docs/agent-handoffs/studio-background-ui-checks-2026-12-14.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Agent rule and usage in the build-testing contract.",
+      "evidence": [
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Agent tooling: devlog entry without frames.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-visual-qa"
+    ],
+    "mcp_tools": [
+      "editor_ui",
+      "editor_ui_state"
+    ],
+    "studio_panels": [],
+    "studio_methods": [
+      "studio.uiAutomation"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/studio-background-ui-checks-2026-12-14.json"
+  ]
+}

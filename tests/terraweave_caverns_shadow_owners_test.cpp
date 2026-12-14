@@ -11,7 +11,7 @@ static void check(bool pass,const char* message) {
 class FlatSource final:public nav::Source {
 public:
     void spans(int32_t,int32_t,std::vector<nav::Span>& out)const override {
-        out.push_back({Fixed::fromInt(0),0});
+        out.push_back({Real::fromInt(0),0});
     }
     bool link(int32_t,int32_t,uint32_t,int32_t,int32_t,uint32_t)const override {
         return true;
@@ -20,7 +20,7 @@ public:
 int main() {
     FlatSource flat;
     nav::Config cfg;
-    cfg.width=4;cfg.depth=4;cfg.tile=2;cfg.cell=Fixed::fromInt(1);
+    cfg.width=4;cfg.depth=4;cfg.tile=2;cfg.cell=Real::fromInt(1);
     CaveNavShadow navOwner;
     check(navOwner.prepare(flat,cfg,10),"prepare nav");
     check(navOwner.active()==nullptr,"nav must be invisible during prepare");

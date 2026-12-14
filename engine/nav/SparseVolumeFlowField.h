@@ -420,8 +420,8 @@ public:
         s.next = *next(v);
         s.target = center(s.next);
         const Vec3 d = s.target - center(v);
-        const Fixed len = d.length();
-        if (len > Fixed{}) s.direction = d / len;
+        const Real len = d.length();
+        if (len > Real{}) s.direction = d / len;
         return s;
     }
     Vec3 center(NavVoxel v) const { return origin_ + Vec3{cell_ * v[0], cell_ * v[1], cell_ * v[2]} + Vec3{cell_ / 2, cell_ / 2, cell_ / 2}; }
@@ -430,7 +430,7 @@ private:
     using Map = std::unordered_map<NavVoxel, uint32_t, sparse_flow_detail::KeyHash>;
     const SparseNavVolume* vol_ = nullptr;   // only during build / update
     Vec3 origin_{};
-    Fixed cell_ = Fixed::fromInt(1);
+    Real cell_ = Real::fromInt(1);
     NavVoxel lo_{}, hi_{};
     SparseFlowRegion region_;
     std::vector<NavVoxel> goals_, goalBricks_;

@@ -9,13 +9,13 @@ struct CharGrid final : nav::Source {
     void spans(int32_t x, int32_t z, std::vector<nav::Span>& out) const override { if (open(x, z)) out.push_back({}); }
     bool link(int32_t, int32_t, uint32_t, int32_t x1, int32_t z1, uint32_t) const override { return open(x1, z1); }
 };
-static Vec3 navAt(int64_t x2, int64_t z2) { return {Fixed::fromRatio(x2, 2), Fixed{}, Fixed::fromRatio(z2, 2)}; }   // half units
+static Vec3 navAt(int64_t x2, int64_t z2) { return {Real::fromRatio(x2, 2), Real{}, Real::fromRatio(z2, 2)}; }   // half units
 // Does the polyline enter a wall cell (points strictly inside it; touching an edge is allowed)?
 static bool crossesWall(const CharGrid& g, const std::vector<Vec3>& path) {
     for (size_t i = 1; i < path.size(); ++i)
         for (int s = 0; s <= 128; ++s) {
-            const Vec3 p = path[i - 1] + (path[i] - path[i - 1]) * Fixed::fromRatio(s, 128);
-            const int64_t fx = p.x.raw & 0xFFFF, fz = p.z.raw & 0xFFFF;
+            const Vec3 p = path[i - 1] + (path[i] - path[i - 1]) * Real::fromRatio(s, 128);
+            const int64_t fx = q16(p.x) & 0xFFFF, fz = q16(p.z) & 0xFFFF;
             if (fx < 8 || fx > 0xFFFF - 8 || fz < 8 || fz > 0xFFFF - 8) continue;   // on a cell edge
             if (!g.open(int(p.x.floorInt()), int(p.z.floorInt()))) return true;
         }
@@ -26,8 +26,8 @@ static bool crossesCells(const game::MapGrid& g, Vec3 from, const std::vector<Ve
     Vec3 prev = from;
     for (const Vec3& w : path) {
         for (int s = 1; s < 256; ++s) {
-            const Vec3 p = prev + (w - prev) * Fixed::fromRatio(s, 256);
-            const int64_t fx = p.x.raw & 0xFFFF, fz = p.z.raw & 0xFFFF;
+            const Vec3 p = prev + (w - prev) * Real::fromRatio(s, 256);
+            const int64_t fx = q16(p.x) & 0xFFFF, fz = q16(p.z) & 0xFFFF;
             if (fx < 8 || fx > 0xFFFF - 8 || fz < 8 || fz > 0xFFFF - 8) continue;
             if (!g.passable(int(p.x.floorInt()), int(p.z.floorInt()), game::kLayerGround)) return true;
         }
@@ -55,7 +55,7 @@ TEST(navmesh_core_paths_rectangles_and_refresh) {
     // around the top of the wall: two corners, kept half a cell off the wall
     CHECK(m.findPath(navAt(11, 17), navAt(31, 17), q, path));
     CHECK(path.size() == 4 && !crossesWall(g, path));
-    for (auto& p : path) CHECK(!(p.z == Fixed::fromInt(2) && p.x >= Fixed::fromInt(10) && p.x <= Fixed::fromInt(11)));
+    for (auto& p : path) CHECK(!(p.z == Real::fromInt(2) && p.x >= Real::fromInt(10) && p.x <= Real::fromInt(11)));
     // open area: one straight segment (any angle, no grid zigzag)
     CHECK(m.findPath(navAt(1, 1), navAt(39, 3), q, path) && path.size() == 2);
     // closing the gap: no path; reopening restores the exact mesh; refresh == fresh build
@@ -95,7 +95,7 @@ TEST(navmesh_spatium_origin_and_dirty_tiles) {
     CHECK(mesh.build(g,cfg));
     CHECK(mesh.locate({-10_fx,{},-20_fx}).has_value());
     CHECK(!mesh.locate({-1_fx,{},-20_fx}).has_value());
-    CHECK(!mesh.locate({Fixed::fromRaw(cfg.originX.raw-1),{},-20_fx}).has_value());
+    CHECK(!mesh.locate({fromQ16(q16(cfg.originX)-1),{},-20_fx}).has_value());
     mesh.markDirty(-100,-100,4,4);
     CHECK(mesh.refresh(g));
     CHECK(mesh.lastRefreshTelemetry()&&mesh.lastRefreshTelemetry()->rebuiltTiles==4);
@@ -107,7 +107,7 @@ TEST(navmesh_core_random_mazes_never_cross_walls) {
     uint32_t seed = 7;
     auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
     int found = 0;
-    Fixed rectLen, bestLen;
+    Real rectLen, bestLen;
     for (int maze = 0; maze < 3; ++maze) {
         CharGrid g;
         g.w = g.h = 64;
@@ -116,7 +116,7 @@ TEST(navmesh_core_random_mazes_never_cross_walls) {
         nav::Mesh m;
         CHECK(m.build(g, c));
         nav::Query q;
-        q.margin = Fixed::fromRatio(3 + maze, 10);
+        q.margin = Real::fromRatio(3 + maze, 10);
         std::vector<Vec3> path;
         for (int t = 0; t < 120; ++t) {
             const int sx = int(rnd() % 64), sz = int(rnd() % 64), gx = int(rnd() % 64), gz = int(rnd() % 64);
@@ -150,7 +150,7 @@ TEST(navmesh_rts_grid_paths) {
     CHECK(g.navStats[0] == 1 && g.navStats[1] == 0);
     CHECK(path.back() == to && path.size() <= 4);
     bool gap = false;
-    for (auto& p : path) if (p.z >= Fixed::fromInt(26)) gap = true;
+    for (auto& p : path) if (p.z >= Real::fromInt(26)) gap = true;
     CHECK(gap);
     g.setPathMode(game::MapGrid::kPathGrid);
     CHECK(g.findPath(from, to, game::kLayerGround, grid));
@@ -173,7 +173,7 @@ TEST(navmesh_rts_grid_paths) {
     c.setPathMode(game::MapGrid::kPathNavMesh);
     CHECK(c.findPath(c.cellCenter(3, 3), c.cellCenter(16, 3), game::kLayerGround, path) && c.navStats[0] == 1);
     bool ramp = false;   // a corner next to the ramp cell (10, 15)
-    for (auto& p : path) if (p.z >= Fixed::fromInt(14) && p.z <= Fixed::fromInt(17) && p.x >= Fixed::fromInt(9) && p.x <= Fixed::fromInt(12)) ramp = true;
+    for (auto& p : path) if (p.z >= Real::fromInt(14) && p.z <= Real::fromInt(17) && p.x >= Real::fromInt(9) && p.x <= Real::fromInt(12)) ramp = true;
     CHECK(ramp);
 }
 
@@ -211,7 +211,7 @@ TEST(navmesh_core_tile_classification) {
         for (int x = 0; x < 32; ++x) row += x >= 16 && (x % 2 == 1 || z % 2 == 1) && (x + z) % 3 ? '#' : '.';   // right tile: lattice
         g.rows.push_back(row);
     }
-    nav::Config c; c.width = 32; c.depth = 16; c.tile = 16; c.maxRectRatio = Fixed::fromRatio(1, 4);
+    nav::Config c; c.width = 32; c.depth = 16; c.tile = 16; c.maxRectRatio = Real::fromRatio(1, 4);
     nav::Mesh m;
     CHECK(m.build(g, c));
     CHECK(m.tileCount() == 2 && !m.tileInfo(0).coarse && m.tileInfo(1).coarse);

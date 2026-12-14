@@ -52,11 +52,11 @@ public:
     // Values (with defaults when missing / wrong type)
     std::string str(const std::string& def = "") const { return type_ == Type::String ? text_ : def; }
     bool boolean(bool def = false) const { return type_ == Type::Bool ? bool_ : def; }
-    Fixed fx(Fixed def = {}) const;
+    Real fx(Real def = {}) const;
     int64_t integer(int64_t def = 0) const;
 
     // Convenience: obj.get("speed", 1_fx)
-    Fixed getFx(const std::string& key, Fixed def = {}) const { if (accessLog_) noteDefault(key, "n" + std::to_string(def.raw)); return (*this)[key].fx(def); }
+    Real getFx(const std::string& key, Real def = {}) const { if (accessLog_) noteDefault(key, "n" + std::to_string(q16(def))); return (*this)[key].fx(def); }
     int64_t getInt(const std::string& key, int64_t def = 0) const { if (accessLog_) noteDefault(key, "i" + std::to_string(def)); return (*this)[key].integer(def); }
     std::string getStr(const std::string& key, const std::string& def = "") const { if (accessLog_) noteDefault(key, "s" + def); return (*this)[key].str(def); }
     bool getBool(const std::string& key, bool def = false) const { if (accessLog_) noteDefault(key, def ? "b1" : "b0"); return (*this)[key].boolean(def); }
@@ -66,7 +66,7 @@ public:
     static Json array() { Json j; j.type_ = Type::Array; return j; }
     static Json string(std::string s) { Json j; j.type_ = Type::String; j.text_ = std::move(s); return j; }
     static Json fromBool(bool b) { Json j; j.type_ = Type::Bool; j.bool_ = b; return j; }
-    static Json number(Fixed v);
+    static Json number(Real v);
     static Json number(int64_t v);
     static Json number(double v, int decimals = 3);       // tools only: rounded, no exponent
     static Json numberText(std::string literal);           // keeps the literal exactly

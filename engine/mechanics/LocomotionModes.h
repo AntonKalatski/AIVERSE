@@ -28,34 +28,34 @@ enum LocomotionEvent:uint64_t{
 };
 struct LocomotionModeConfig {
     MotionConfig motion{};
-    Fixed maxSlope=Fixed::fromRatio(45000,360000); // turns; steeper ground slides
-    Fixed slideAcceleration=15_fx,slideSpeed=12_fx;
-    Fixed ledgeMinHeight=Fixed::fromRatio(1200,1000),ledgeMaxHeight=Fixed::fromRatio(2200,1000),shimmySpeed=Fixed::fromRatio(1500,1000),ledgeClimbDepth=Fixed::fromRatio(500,1000);
+    Real maxSlope=Real::fromRatio(45000,360000); // turns; steeper ground slides
+    Real slideAcceleration=15_fx,slideSpeed=12_fx;
+    Real ledgeMinHeight=Real::fromRatio(1200,1000),ledgeMaxHeight=Real::fromRatio(2200,1000),shimmySpeed=Real::fromRatio(1500,1000),ledgeClimbDepth=Real::fromRatio(500,1000);
     uint32_t ledgeClimbTicks=24,ledgeRegrabTicks=12;bool autoLedgeGrab=true;
-    Fixed ladderSpeed=3_fx,ladderExitRise=1_fx,ladderExitDepth=Fixed::fromRatio(600,1000),ladderJumpPush=3_fx;uint32_t ladderExitTicks=16;
-    Fixed swimExitDepth=1_fx,swimEnterDepth=Fixed::fromRatio(1200,1000),floatDepth=Fixed::fromRatio(1400,1000),diveDepth=Fixed::fromRatio(1800,1000);
-    Fixed swimSpeed=Fixed::fromRatio(3500,1000),swimVerticalSpeed=Fixed::fromRatio(2500,1000),swimAcceleration=10_fx,buoyancy=4_fx,waterJumpSpeed=5_fx;
-    bool climbEnabled=true;Fixed climbSpeed=2_fx,wallJumpPush=4_fx;int64_t staminaMax=300,staminaDrain=1,staminaRegen=2; // staminaMax 0 = unlimited
-    Fixed mantleMinHeight=Fixed::fromRatio(300,1000),vaultMaxHeight=1_fx,mantleMaxHeight=Fixed::fromRatio(1500,1000),vaultMinSpeed=4_fx;uint32_t vaultTicks=14,mantleTicks=30;
+    Real ladderSpeed=3_fx,ladderExitRise=1_fx,ladderExitDepth=Real::fromRatio(600,1000),ladderJumpPush=3_fx;uint32_t ladderExitTicks=16;
+    Real swimExitDepth=1_fx,swimEnterDepth=Real::fromRatio(1200,1000),floatDepth=Real::fromRatio(1400,1000),diveDepth=Real::fromRatio(1800,1000);
+    Real swimSpeed=Real::fromRatio(3500,1000),swimVerticalSpeed=Real::fromRatio(2500,1000),swimAcceleration=10_fx,buoyancy=4_fx,waterJumpSpeed=5_fx;
+    bool climbEnabled=true;Real climbSpeed=2_fx,wallJumpPush=4_fx;int64_t staminaMax=300,staminaDrain=1,staminaRegen=2; // staminaMax 0 = unlimited
+    Real mantleMinHeight=Real::fromRatio(300,1000),vaultMaxHeight=1_fx,mantleMaxHeight=Real::fromRatio(1500,1000),vaultMinSpeed=4_fx;uint32_t vaultTicks=14,mantleTicks=30;
     // 0.3.0 moves. Each needs its own input edge or environment report, so existing callers are unchanged.
-    bool dashEnabled=true;Fixed dashSpeed=14_fx,dashEndSpeed=6_fx;uint32_t dashTicks=10,dashCooldownTicks=30,airDashes=1;
-    bool wallSlideEnabled=true;Fixed wallSlideSpeed=Fixed::fromRatio(2500,1000);
-    bool wallRunEnabled=true;Fixed wallRunSpeed=8_fx,wallRunMinSpeed=4_fx,wallRunGravityScale=Fixed::fromRatio(250,1000);uint32_t wallRunTicks=90,wallRunCooldownTicks=12;
-    bool grappleEnabled=true,grappleSwing=false;Fixed grappleMaxLength=30_fx,grappleSpeed=18_fx,grappleArrive=1_fx,grappleReelSpeed=4_fx;uint32_t grappleTicks=300;
+    bool dashEnabled=true;Real dashSpeed=14_fx,dashEndSpeed=6_fx;uint32_t dashTicks=10,dashCooldownTicks=30,airDashes=1;
+    bool wallSlideEnabled=true;Real wallSlideSpeed=Real::fromRatio(2500,1000);
+    bool wallRunEnabled=true;Real wallRunSpeed=8_fx,wallRunMinSpeed=4_fx,wallRunGravityScale=Real::fromRatio(250,1000);uint32_t wallRunTicks=90,wallRunCooldownTicks=12;
+    bool grappleEnabled=true,grappleSwing=false;Real grappleMaxLength=30_fx,grappleSpeed=18_fx,grappleArrive=1_fx,grappleReelSpeed=4_fx;uint32_t grappleTicks=300;
     uint32_t oneWayDropTicks=12;
     uint32_t wallReattachTicks=12;   // the same wall (env.wallId) cannot be run or slid right after jumping off it
-    bool glideEnabled=true;Fixed glideFallSpeed=Fixed::fromRatio(1500,1000),glideForwardSpeed=8_fx;
+    bool glideEnabled=true;Real glideFallSpeed=Real::fromRatio(1500,1000),glideForwardSpeed=8_fx;
 };
 // Environment queries answered by the collision owner for the current tick. Normals point from the
 // surface toward the character; wall normals only use their horizontal part. waterDepth is the
 // immersion of the feet below the water surface (0 = dry). Heights are relative to the feet.
 struct LocomotionEnvironment {
-    bool grounded=false,ceiling=false;Vec3 groundNormal{Fixed{},1_fx,Fixed{}};
-    bool ledge=false;Fixed ledgeHeight{};Vec3 ledgeNormal{};
+    bool grounded=false,ceiling=false;Vec3 groundNormal{Real{},1_fx,Real{}};
+    bool ledge=false;Real ledgeHeight{};Vec3 ledgeNormal{};
     bool ladder=false,ladderTop=false,ladderBottom=false;Vec3 ladderNormal{};
-    Fixed waterDepth{};
+    Real waterDepth{};
     bool climbable=false;Vec3 wallNormal{};
-    bool obstacle=false;Fixed obstacleHeight{},obstacleDepth{};Vec3 obstacleNormal{};
+    bool obstacle=false;Real obstacleHeight{},obstacleDepth{};Vec3 obstacleNormal{};
     bool wallContact=false;Vec3 contactNormal{}; // any wall touching the body's side (wall slide/run), climbable or not
     bool wallRunnable=true;int64_t wallId=0;     // surface tag (false: slide only) and identity (0 = unknown) of that wall
     bool groundOneWay=false;                     // the ground under the feet is a one-way platform (drop-through allowed)
@@ -64,7 +64,7 @@ struct LocomotionEnvironment {
 // wish: x/z plane like MotionInput (wish.x also shimmies along cross(up,normal) on ledges/walls).
 // vertical: up/down in [-1,1] for ladders, walls, ledges and swimming. Pressed flags are edges.
 // facing: horizontal look direction used by a dash without wish input (zero = no dash then).
-struct LocomotionInput {Vec2 wish{};Fixed vertical{};bool jumpPressed=false,grabPressed=false,dropPressed=false;LocomotionEnvironment env{};
+struct LocomotionInput {Vec2 wish{};Real vertical{};bool jumpPressed=false,grabPressed=false,dropPressed=false;LocomotionEnvironment env{};
     bool dashPressed=false,grapplePressed=false,grappleReleased=false;Vec2 facing{};
     bool jumpHeld=false;};   // level: glide while held and falling
 struct LocomotionState {
@@ -75,45 +75,45 @@ struct LocomotionState {
     bool initialized=false,sliding=false,submerged=false,released=false;
     // 0.3.0 (state kind 21; kind 20 records load with these at zero)
     Vec3 dashDirection{};uint32_t dashTick=0,dashReadyTick=0,airDashesUsed=0,wallRunTick=0,wallRunReadyTick=0,grappleTick=0,dropTick=0;
-    Fixed ropeLength{};bool dropping=false;
+    Real ropeLength{};bool dropping=false;
     int64_t lastWall=0;uint32_t wallBlockedUntil=0;   // UINT32_MAX = until grounded (a timed-out run)
 };
 // ignoreOneWay: the owner's collision must not stand the body on one-way platforms this tick (drop-through).
 struct LocomotionResult {Vec3 velocity{};LocomotionMode mode=LocomotionMode::Ground;uint64_t events=0;bool jumped=false,sliding=false,ignoreOneWay=false;};
 // Owner-side one-way platform test for the collision sweep: the top supports the body only when the
 // feet were at or above it on the previous tick, the body is not rising and drop-through is not active.
-inline bool oneWaySupports(Fixed top,Fixed previousFeet,Fixed feet,Fixed velocityY,bool ignoreOneWay,Fixed tolerance=Fixed::fromRatio(1,100)){
-    return !ignoreOneWay&&velocityY<=Fixed{}&&previousFeet>=top-tolerance&&feet<=top+tolerance;
+inline bool oneWaySupports(Real top,Real previousFeet,Real feet,Real velocityY,bool ignoreOneWay,Real tolerance=Real::fromRatio(1,100)){
+    return !ignoreOneWay&&velocityY<=Real{}&&previousFeet>=top-tolerance&&feet<=top+tolerance;
 }
 
 inline std::string locomotionModeError(const LocomotionModeConfig& c){
-    auto within=[](Fixed v,Fixed lo,Fixed hi){return v>=lo&&v<=hi;};
+    auto within=[](Real v,Real lo,Real hi){return v>=lo&&v<=hi;};
     if(!valid(c.motion))return "locomotion: invalid ground/air motion settings";
-    if(!within(c.maxSlope,Fixed{},Fixed::fromRatio(89,360)))return "locomotion.maxSlope: expected 0..89 degrees";
-    for(auto v:{c.slideAcceleration,c.buoyancy})if(!within(v,Fixed{},1000_fx))return "locomotion: acceleration out of range 0..1000";
-    if(!within(c.swimAcceleration,Fixed::fromRaw(1),1000_fx))return "locomotion.swimAcceleration: expected 0.001..1000";
-    for(auto v:{c.slideSpeed,c.shimmySpeed,c.ladderSpeed,c.ladderJumpPush,c.swimSpeed,c.swimVerticalSpeed,c.waterJumpSpeed,c.climbSpeed,c.wallJumpPush,c.vaultMinSpeed})if(!within(v,Fixed{},100_fx))return "locomotion: speed out of range 0..100";
-    for(auto v:{c.ledgeMinHeight,c.ledgeMaxHeight,c.ledgeClimbDepth,c.ladderExitRise,c.ladderExitDepth,c.swimExitDepth,c.swimEnterDepth,c.floatDepth,c.diveDepth,c.mantleMinHeight,c.vaultMaxHeight,c.mantleMaxHeight})if(!within(v,Fixed{},10_fx))return "locomotion: distance out of range 0..10";
+    if(!within(c.maxSlope,Real{},Real::fromRatio(89,360)))return "locomotion.maxSlope: expected 0..89 degrees";
+    for(auto v:{c.slideAcceleration,c.buoyancy})if(!within(v,Real{},1000_fx))return "locomotion: acceleration out of range 0..1000";
+    if(!within(c.swimAcceleration,fromQ16(1),1000_fx))return "locomotion.swimAcceleration: expected 0.001..1000";
+    for(auto v:{c.slideSpeed,c.shimmySpeed,c.ladderSpeed,c.ladderJumpPush,c.swimSpeed,c.swimVerticalSpeed,c.waterJumpSpeed,c.climbSpeed,c.wallJumpPush,c.vaultMinSpeed})if(!within(v,Real{},100_fx))return "locomotion: speed out of range 0..100";
+    for(auto v:{c.ledgeMinHeight,c.ledgeMaxHeight,c.ledgeClimbDepth,c.ladderExitRise,c.ladderExitDepth,c.swimExitDepth,c.swimEnterDepth,c.floatDepth,c.diveDepth,c.mantleMinHeight,c.vaultMaxHeight,c.mantleMaxHeight})if(!within(v,Real{},10_fx))return "locomotion: distance out of range 0..10";
     for(auto t:{c.ledgeClimbTicks,c.ladderExitTicks,c.vaultTicks,c.mantleTicks})if(t<2||t>3600)return "locomotion: timed phase must last 2..3600 ticks";
     if(c.ledgeRegrabTicks>3600)return "locomotion.ledgeRegrabTicks: expected 0..3600";
     if(c.staminaMax<0||c.staminaMax>1000000000||c.staminaDrain<0||c.staminaDrain>1000000||c.staminaRegen<0||c.staminaRegen>1000000)return "locomotion: stamina out of range";
     if(c.ledgeMinHeight>c.ledgeMaxHeight)return "locomotion.ledgeMinHeight: must not exceed ledgeMaxHeight";
-    if(c.swimEnterDepth<=Fixed{})return "locomotion.swimEnterDepth: must be positive";
+    if(c.swimEnterDepth<=Real{})return "locomotion.swimEnterDepth: must be positive";
     if(c.swimExitDepth>c.swimEnterDepth)return "locomotion.swimExitDepth: must not exceed swimEnterDepth";
     if(c.swimEnterDepth>c.floatDepth)return "locomotion.swimEnterDepth: must not exceed floatDepth";
     if(c.floatDepth>c.diveDepth)return "locomotion.floatDepth: must not exceed diveDepth";
     if(c.mantleMinHeight>c.vaultMaxHeight)return "locomotion.mantleMinHeight: must not exceed vaultMaxHeight";
     if(c.vaultMaxHeight>c.mantleMaxHeight)return "locomotion.vaultMaxHeight: must not exceed mantleMaxHeight";
-    for(auto v:{c.dashSpeed,c.dashEndSpeed,c.wallSlideSpeed,c.wallRunSpeed,c.wallRunMinSpeed,c.grappleSpeed,c.grappleReelSpeed})if(!within(v,Fixed{},100_fx))return "locomotion: speed out of range 0..100";
-    if(!within(c.wallRunGravityScale,Fixed{},2_fx))return "locomotion.wallRunGravityScale: expected 0..2";
-    if(!within(c.grappleMaxLength,Fixed{},1000_fx))return "locomotion.grappleMaxLength: expected 0..1000";
-    if(!within(c.grappleArrive,Fixed{},10_fx))return "locomotion: distance out of range 0..10";
+    for(auto v:{c.dashSpeed,c.dashEndSpeed,c.wallSlideSpeed,c.wallRunSpeed,c.wallRunMinSpeed,c.grappleSpeed,c.grappleReelSpeed})if(!within(v,Real{},100_fx))return "locomotion: speed out of range 0..100";
+    if(!within(c.wallRunGravityScale,Real{},2_fx))return "locomotion.wallRunGravityScale: expected 0..2";
+    if(!within(c.grappleMaxLength,Real{},1000_fx))return "locomotion.grappleMaxLength: expected 0..1000";
+    if(!within(c.grappleArrive,Real{},10_fx))return "locomotion: distance out of range 0..10";
     for(auto t:{c.dashTicks,c.wallRunTicks})if(t<1||t>3600)return "locomotion: timed move must last 1..3600 ticks";
     if(c.grappleTicks<1||c.grappleTicks>36000)return "locomotion.grappleTicks: expected 1..36000";
     for(auto t:{c.dashCooldownTicks,c.wallRunCooldownTicks,c.oneWayDropTicks})if(t>3600)return "locomotion: cooldown out of range 0..3600";
     if(c.airDashes>16)return "locomotion.airDashes: expected 0..16";
     if(c.wallReattachTicks>3600)return "locomotion: cooldown out of range 0..3600";
-    for(auto v:{c.glideFallSpeed,c.glideForwardSpeed})if(!within(v,Fixed{},100_fx))return "locomotion: speed out of range 0..100";
+    for(auto v:{c.glideFallSpeed,c.glideForwardSpeed})if(!within(v,Real{},100_fx))return "locomotion: speed out of range 0..100";
     if(c.dashEndSpeed>c.dashSpeed)return "locomotion.dashEndSpeed: must not exceed dashSpeed";
     if(c.wallRunMinSpeed>c.wallRunSpeed)return "locomotion.wallRunMinSpeed: must not exceed wallRunSpeed";
     if(c.grappleArrive>c.grappleMaxLength)return "locomotion.grappleArrive: must not exceed grappleMaxLength";
@@ -121,10 +121,10 @@ inline std::string locomotionModeError(const LocomotionModeConfig& c){
 }
 inline bool valid(const LocomotionModeConfig& c){return locomotionModeError(c).empty();}
 // Ground/air core from the generated `locomotion` settings section (milli-units, ticks).
-inline MotionConfig motionConfig(const gameplay::GameplaySettings& s){const auto& p=s.locomotion;return {Fixed::fromRatio(p.groundSpeedMilli,1000),Fixed::fromRatio(p.airSpeedMilli,1000),Fixed::fromRatio(p.accelerationMilli,1000),Fixed::fromRatio(p.brakingMilli,1000),Fixed::fromRatio(p.gravityMilli,1000),Fixed::fromRatio(p.jumpSpeedMilli,1000),uint32_t(p.coyoteTicks),uint32_t(p.bufferTicks),uint32_t(p.maxJumps)};}
+inline MotionConfig motionConfig(const gameplay::GameplaySettings& s){const auto& p=s.locomotion;return {Real::fromRatio(p.groundSpeedMilli,1000),Real::fromRatio(p.airSpeedMilli,1000),Real::fromRatio(p.accelerationMilli,1000),Real::fromRatio(p.brakingMilli,1000),Real::fromRatio(p.gravityMilli,1000),Real::fromRatio(p.jumpSpeedMilli,1000),uint32_t(p.coyoteTicks),uint32_t(p.bufferTicks),uint32_t(p.maxJumps)};}
 inline LocomotionModeConfig locomotionModeConfig(const gameplay::GameplaySettings& s){
-    const auto& p=s.locomotion;auto m=[](int64_t v){return Fixed::fromRatio(v,1000);};LocomotionModeConfig c;
-    c.motion=motionConfig(s);c.maxSlope=Fixed::fromRatio(p.maxSlopeMilliDegrees,360000);c.slideAcceleration=m(p.slideAccelerationMilli);c.slideSpeed=m(p.slideSpeedMilli);
+    const auto& p=s.locomotion;auto m=[](int64_t v){return Real::fromRatio(v,1000);};LocomotionModeConfig c;
+    c.motion=motionConfig(s);c.maxSlope=Real::fromRatio(p.maxSlopeMilliDegrees,360000);c.slideAcceleration=m(p.slideAccelerationMilli);c.slideSpeed=m(p.slideSpeedMilli);
     c.ledgeMinHeight=m(p.ledgeMinHeightMilli);c.ledgeMaxHeight=m(p.ledgeMaxHeightMilli);c.shimmySpeed=m(p.ledgeShimmySpeedMilli);c.ledgeClimbDepth=m(p.ledgeClimbDepthMilli);
     c.ledgeClimbTicks=uint32_t(p.ledgeClimbTicks);c.ledgeRegrabTicks=uint32_t(p.ledgeRegrabTicks);c.autoLedgeGrab=p.autoLedgeGrab;
     c.ladderSpeed=m(p.ladderSpeedMilli);c.ladderExitRise=m(p.ladderExitRiseMilli);c.ladderExitDepth=m(p.ladderExitDepthMilli);c.ladderJumpPush=m(p.ladderJumpPushMilli);c.ladderExitTicks=uint32_t(p.ladderExitTicks);
@@ -184,9 +184,9 @@ inline bool valid(const LocomotionState& s){
     const auto& m=s.motion;
     if(!inside(m.velocity)||!inside(s.mantleRise)||!inside(s.mantleForward)||m.jumps>16||(m.hasGround&&m.lastGround>m.lastTick)||(m.buffered&&m.jumpTick>m.lastTick))return false;
     if(uint8_t(s.mode)>uint8_t(LocomotionMode::Glide)||uint8_t(s.mantle)>uint8_t(MantleKind::LadderExit)||s.stamina<0||s.stamina>1000000000)return false;
-    if(!inside(s.dashDirection)||s.airDashesUsed>16||s.ropeLength<Fixed{}||s.ropeLength>1000_fx)return false;
+    if(!inside(s.dashDirection)||s.airDashesUsed>16||s.ropeLength<Real{}||s.ropeLength>1000_fx)return false;
     if(s.mode==LocomotionMode::Dash&&s.dashDirection==Vec3{})return false;
-    if((s.mode==LocomotionMode::Grapple)!=(s.ropeLength>Fixed{}))return false;
+    if((s.mode==LocomotionMode::Grapple)!=(s.ropeLength>Real{}))return false;
     if(s.initialized&&(s.dashTick>s.lastTick||s.wallRunTick>s.lastTick||s.grappleTick>s.lastTick||(s.dropping&&s.dropTick>s.lastTick)))return false;
     if((s.mode==LocomotionMode::Mantle)!=(s.mantle!=MantleKind::None))return false;
     if(s.mode==LocomotionMode::Mantle&&(s.mantleTicks<2||s.mantleTicks>3600||s.mantleRiseTicks<1||s.mantleRiseTicks>=s.mantleTicks))return false;
@@ -211,7 +211,7 @@ inline void hashLocomotion(Hasher& h,const LocomotionState& s){
     h.u32(uint32_t(m.initialized)|uint32_t(m.hasGround)<<1|uint32_t(m.buffered)<<2|uint32_t(s.initialized)<<3|uint32_t(s.sliding)<<4|uint32_t(s.submerged)<<5|uint32_t(s.released)<<6);
     h.u32(uint32_t(s.mode)|uint32_t(s.mantle)<<8);h.v3(s.mantleRise);h.v3(s.mantleForward);h.i64(s.stamina);
     // 0.3.0 fields join only once used, so 0.2.0 trajectories keep their checksums.
-    if(s.dashDirection!=Vec3{}||s.dashTick||s.dashReadyTick||s.airDashesUsed||s.wallRunTick||s.wallRunReadyTick||s.grappleTick||s.dropTick||s.ropeLength!=Fixed{}||s.dropping||s.lastWall||s.wallBlockedUntil){
+    if(s.dashDirection!=Vec3{}||s.dashTick||s.dashReadyTick||s.airDashesUsed||s.wallRunTick||s.wallRunReadyTick||s.grappleTick||s.dropTick||s.ropeLength!=Real{}||s.dropping||s.lastWall||s.wallBlockedUntil){
         h.u32(0x30u);h.v3(s.dashDirection);for(auto t:{s.dashTick,s.dashReadyTick,s.airDashesUsed,s.wallRunTick,s.wallRunReadyTick,s.grappleTick,s.dropTick})h.u32(t);h.fx(s.ropeLength);h.u32(s.dropping);
         h.i64(s.lastWall);h.u32(s.wallBlockedUntil);
     }
@@ -219,28 +219,28 @@ inline void hashLocomotion(Hasher& h,const LocomotionState& s){
 inline uint64_t locomotionHash(const LocomotionState& s){Hasher h;hashLocomotion(h,s);return h.value();}
 
 namespace locomotionDetail {
-inline bool unit(Fixed v){return v>= -1_fx&&v<=1_fx;}
-inline bool bounded(Vec3 v,Fixed limit){return v.x>= -limit&&v.x<=limit&&v.y>= -limit&&v.y<=limit&&v.z>= -limit&&v.z<=limit;}
+inline bool unit(Real v){return v>= -1_fx&&v<=1_fx;}
+inline bool bounded(Vec3 v,Real limit){return v.x>= -limit&&v.x<=limit&&v.y>= -limit&&v.y<=limit&&v.z>= -limit&&v.z<=limit;}
 inline Vec3 flat(Vec3 n){return fxNormalize(Vec3{n.x,{},n.z});}
 inline Vec3 tangent(Vec3 flatNormal){return Vec3{flatNormal.z,{},-flatNormal.x};} // cross(up, normal)
-inline Fixed speedLimit(Fixed v){return fxClamp(v,-1000_fx,1000_fx);}
+inline Real speedLimit(Real v){return fxClamp(v,-1000_fx,1000_fx);}
 inline Vec3 limit(Vec3 v){return {speedLimit(v.x),speedLimit(v.y),speedLimit(v.z)};}
-inline Fixed approach(Fixed from,Fixed to,Fixed step){return from<to?fxMin(from+step,to):fxMax(from-step,to);}
-inline bool wall(bool present,Vec3 n){return !present||flat(n).lengthSq()>Fixed::fromRatio(1,2);}
+inline Real approach(Real from,Real to,Real step){return from<to?fxMin(from+step,to):fxMax(from-step,to);}
+inline bool wall(bool present,Vec3 n){return !present||flat(n).lengthSq()>Real::fromRatio(1,2);}
 inline bool validInput(const LocomotionInput& in){
     const auto& e=in.env;
     if(!unit(in.wish.x)||!unit(in.wish.y)||!unit(in.vertical))return false;
     for(auto n:{e.groundNormal,e.ledgeNormal,e.ladderNormal,e.wallNormal,e.obstacleNormal,e.contactNormal})if(!bounded(n,2_fx))return false;
     if(!unit(in.facing.x)||!unit(in.facing.y)||!bounded(e.grappleOffset,1000_fx))return false;
     if(e.grappleAnchor&&e.grappleOffset==Vec3{})return false;
-    if(e.grounded&&e.groundNormal.y<=Fixed{})return false;
-    for(auto d:{e.ledgeHeight,e.obstacleHeight,e.obstacleDepth})if(d<Fixed{}||d>100_fx)return false;
-    if(e.waterDepth<Fixed{}||e.waterDepth>10000_fx)return false;
+    if(e.grounded&&e.groundNormal.y<=Real{})return false;
+    for(auto d:{e.ledgeHeight,e.obstacleHeight,e.obstacleDepth})if(d<Real{}||d>100_fx)return false;
+    if(e.waterDepth<Real{}||e.waterDepth>10000_fx)return false;
     return wall(e.ledge,e.ledgeNormal)&&wall(e.ladder,e.ladderNormal)&&wall(e.climbable,e.wallNormal)&&wall(e.obstacle,e.obstacleNormal)&&wall(e.wallContact,e.contactNormal);
 }
 // Timed phase: rise over the first half, then move toward the obstacle over the rest. The owner
 // keeps dt constant; displacement is height/depth up to fixed-point rounding.
-inline void startMantle(LocomotionState& s,MantleKind kind,Vec3 normal,Fixed height,Fixed depth,uint32_t ticks,uint32_t tick,Fixed dt,Fixed carry){
+inline void startMantle(LocomotionState& s,MantleKind kind,Vec3 normal,Real height,Real depth,uint32_t ticks,uint32_t tick,Real dt,Real carry){
     const uint32_t rise=(ticks+1)/2,forward=ticks-rise;
     s.mode=LocomotionMode::Mantle;s.mantle=kind;s.modeTick=tick;s.mantleRiseTicks=rise;s.mantleTicks=ticks;
     s.mantleRise=Vec3{{},speedLimit(height/(dt*int64_t(rise))),{}};
@@ -253,9 +253,9 @@ inline void startMantle(LocomotionState& s,MantleKind kind,Vec3 normal,Fixed hei
 // config/state/input, dt outside (0,1] or a repeated/backwards tick. spend(cost) is the optional
 // stamina hook: when supplied, climbing asks the owner's stamina pool instead of state.stamina.
 template<class Spend>
-std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,LocomotionState& state,const LocomotionInput& in,uint32_t tick,Fixed dt,Spend&& spend,bool externalStamina){
+std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,LocomotionState& state,const LocomotionInput& in,uint32_t tick,Real dt,Spend&& spend,bool externalStamina){
     using namespace locomotionDetail;using M=LocomotionMode;
-    if(!valid(c)||!valid(state)||dt<=Fixed{}||dt>1_fx||(state.initialized&&tick<=state.lastTick)||!validInput(in))return {};
+    if(!valid(c)||!valid(state)||dt<=Real{}||dt>1_fx||(state.initialized&&tick<=state.lastTick)||!validInput(in))return {};
     auto s=state;const auto& e=in.env;LocomotionResult r;
     if(!s.initialized){s.stamina=c.staminaMax;s.initialized=true;}
     auto special=[&](Vec3 v){s.motion.velocity=limit(v);s.motion.lastTick=tick;s.motion.initialized=true;s.motion.buffered=false;};
@@ -265,8 +265,8 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
     auto staminaOk=[&]{return externalStamina||c.staminaMax==0||s.stamina>=c.staminaDrain;};
     // 0.3.0 moves --------------------------------------------------------------------------------
     auto wishDirection=[&]{
-        auto w=Vec3{in.wish.x,{},in.wish.y};if(w.lengthSq()==Fixed{})w=Vec3{in.facing.x,{},in.facing.y};
-        return w.lengthSq()==Fixed{}?Vec3{}:fxNormalize(w);
+        auto w=Vec3{in.wish.x,{},in.wish.y};if(w.lengthSq()==Real{})w=Vec3{in.facing.x,{},in.facing.y};
+        return w.lengthSq()==Real{}?Vec3{}:fxNormalize(w);
     };
     auto endSlide=[&]{if(s.sliding){s.sliding=false;r.events|=LocoSlideEnd;}};
     auto wallJump=[&](Vec3 out,Vec3 carry,uint64_t endEvent){
@@ -274,27 +274,27 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
         if(e.wallId){s.lastWall=e.wallId;s.wallBlockedUntil=tick+c.wallReattachTicks;}
     };
     auto glideDirection=[&]{
-        auto w=Vec3{in.wish.x,{},in.wish.y};if(w.lengthSq()==Fixed{})w=Vec3{in.facing.x,{},in.facing.y};
-        return w.lengthSq()==Fixed{}?Vec3{}:fxNormalize(w);
+        auto w=Vec3{in.wish.x,{},in.wish.y};if(w.lengthSq()==Real{})w=Vec3{in.facing.x,{},in.facing.y};
+        return w.lengthSq()==Real{}?Vec3{}:fxNormalize(w);
     };
-    auto glideStep=[&]{special(glideDirection()*c.glideForwardSpeed+Vec3{{},fxMax(s.motion.velocity.y-c.motion.gravity*dt,Fixed{}-c.glideFallSpeed),{}});};
+    auto glideStep=[&]{special(glideDirection()*c.glideForwardSpeed+Vec3{{},fxMax(s.motion.velocity.y-c.motion.gravity*dt,Real{}-c.glideFallSpeed),{}});};
     // Pull: fly to the anchor at grappleSpeed. Swing: gravity + light air control, the rope only pulls
     // (outward radial velocity is removed when taut, stretch is corrected at up to grappleSpeed).
     auto grappleStep=[&]{
-        const Vec3 off=e.grappleOffset;const Fixed d=off.length();const Vec3 dir=fxNormalize(off);auto v=s.motion.velocity;
+        const Vec3 off=e.grappleOffset;const Real d=off.length();const Vec3 dir=fxNormalize(off);auto v=s.motion.velocity;
         if(!c.grappleSwing)v=dir*c.grappleSpeed;
         else{
-            s.ropeLength=fxClamp(s.ropeLength-in.vertical*c.grappleReelSpeed*dt,fxMax(c.grappleArrive,Fixed::fromRatio(1,1000)),fxMax(c.grappleMaxLength,Fixed::fromRatio(1,1000)));
+            s.ropeLength=fxClamp(s.ropeLength-in.vertical*c.grappleReelSpeed*dt,fxMax(c.grappleArrive,Real::fromRatio(1,1000)),fxMax(c.grappleMaxLength,Real::fromRatio(1,1000)));
             v.y=fxMax(v.y-c.motion.gravity*dt,-1000_fx);
             auto wish=Vec3{in.wish.x,{},in.wish.y};if(wish.lengthSq()>1_fx)wish=fxNormalize(wish);
-            v+=wish*(c.motion.acceleration*dt*Fixed::fromRatio(1,4));
-            if(d>=s.ropeLength){const Fixed radial=v.dot(dir);if(radial<Fixed{})v=v-dir*radial;v+=dir*fxMin((d-s.ropeLength)/dt,c.grappleSpeed);}
+            v+=wish*(c.motion.acceleration*dt*Real::fromRatio(1,4));
+            if(d>=s.ropeLength){const Real radial=v.dot(dir);if(radial<Real{})v=v-dir*radial;v+=dir*fxMin((d-s.ropeLength)/dt,c.grappleSpeed);}
         }
         special(v);
     };
     auto tryGrapple=[&]()->bool{
         if(!in.grapplePressed||!c.grappleEnabled||!e.grappleAnchor)return false;
-        const Fixed d=e.grappleOffset.length();if(d>c.grappleMaxLength||d<=c.grappleArrive)return false;
+        const Real d=e.grappleOffset.length();if(d>c.grappleMaxLength||d<=c.grappleArrive)return false;
         endSlide();s.ropeLength=d;s.grappleTick=tick;s.motion.hasGround=false;enter(M::Grapple,LocoGrappleAttach);grappleStep();return true;
     };
     auto tryDash=[&](bool onGround)->bool{
@@ -308,21 +308,21 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
     auto tryWall=[&]()->bool{
         if(!e.wallContact||e.grounded)return false;
         if(e.wallId&&e.wallId==s.lastWall&&tick<s.wallBlockedUntil)return false;   // just jumped off / ran out on this wall
-        const Vec3 out=flat(e.contactNormal),along=tangent(out);const auto v=s.motion.velocity;const Fixed run=v.dot(along);
-        if(c.wallRunEnabled&&e.wallRunnable&&tick>=s.wallRunReadyTick&&run!=Fixed{}&&fxAbs(run)>=c.wallRunMinSpeed){
+        const Vec3 out=flat(e.contactNormal),along=tangent(out);const auto v=s.motion.velocity;const Real run=v.dot(along);
+        if(c.wallRunEnabled&&e.wallRunnable&&tick>=s.wallRunReadyTick&&run!=Real{}&&fxAbs(run)>=c.wallRunMinSpeed){
             s.wallRunTick=tick;s.airDashesUsed=0;
-            special(along*(run<Fixed{}?Fixed{}-c.wallRunSpeed:c.wallRunSpeed)+Vec3{{},fxMax(v.y,Fixed{}),{}});enter(M::WallRun,LocoWallRunStart);return true;
+            special(along*(run<Real{}?Real{}-c.wallRunSpeed:c.wallRunSpeed)+Vec3{{},fxMax(v.y,Real{}),{}});enter(M::WallRun,LocoWallRunStart);return true;
         }
-        if(c.wallSlideEnabled&&v.y<Fixed{}&&Vec3{in.wish.x,{},in.wish.y}.dot(out)< -Fixed::fromRatio(1,2)){
-            s.airDashesUsed=0;special({{},fxMax(v.y,Fixed{}-c.wallSlideSpeed),{}});enter(M::WallSlide,LocoWallSlideStart);return true;
+        if(c.wallSlideEnabled&&v.y<Real{}&&Vec3{in.wish.x,{},in.wish.y}.dot(out)< -Real::fromRatio(1,2)){
+            s.airDashesUsed=0;special({{},fxMax(v.y,Real{}-c.wallSlideSpeed),{}});enter(M::WallSlide,LocoWallSlideStart);return true;
         }
         return false;
     };
     auto groundAir=[&]()->bool{
         const M before=s.mode;const Vec3 n=fxNormalize(e.groundNormal);
-        const bool flatGround=n==Vec3{Fixed{},1_fx,Fixed{}};
+        const bool flatGround=n==Vec3{Real{},1_fx,Real{}};
         const bool walkable=e.grounded&&(flatGround||n.y>=fxCosTurns(c.maxSlope));const bool steep=e.grounded&&!walkable;
-        const Fixed horizontal=Vec3{s.motion.velocity.x,{},s.motion.velocity.z}.length();
+        const Real horizontal=Vec3{s.motion.velocity.x,{},s.motion.velocity.z}.length();
         if(tryGrapple()||tryDash(e.grounded))return true;
         if(e.ladder&&in.grabPressed){special({});enter(M::Ladder,LocoLadderAttach);}
         else if(e.climbable&&in.grabPressed&&c.climbEnabled&&staminaOk()){special({});enter(M::Climb,LocoClimbStart);}
@@ -331,22 +331,22 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
         }
         else if(in.jumpPressed&&e.obstacle&&e.obstacleHeight>=c.mantleMinHeight&&e.obstacleHeight<=c.mantleMaxHeight&&!e.ceiling){
             const bool vault=before==M::Ground&&e.obstacleHeight<=c.vaultMaxHeight&&horizontal>=c.vaultMinSpeed;
-            special({});startMantle(s,vault?MantleKind::Vault:MantleKind::Mantle,e.obstacleNormal,e.obstacleHeight,e.obstacleDepth,vault?c.vaultTicks:c.mantleTicks,tick,dt,vault?horizontal:Fixed{});
+            special({});startMantle(s,vault?MantleKind::Vault:MantleKind::Mantle,e.obstacleNormal,e.obstacleHeight,e.obstacleDepth,vault?c.vaultTicks:c.mantleTicks,tick,dt,vault?horizontal:Real{});
             r.events|=vault?LocoVaultStart:LocoMantleStart;
         }
-        else if(before==M::Air&&!e.grounded&&ledgeOk()&&(in.grabPressed||(c.autoLedgeGrab&&s.motion.velocity.y<=Fixed{}))){special({});enter(M::Ledge,LocoLedgeGrab);}
+        else if(before==M::Air&&!e.grounded&&ledgeOk()&&(in.grabPressed||(c.autoLedgeGrab&&s.motion.velocity.y<=Real{}))){special({});enter(M::Ledge,LocoLedgeGrab);}
         else if(before==M::Air&&tryWall()){}
-        else if(before==M::Air&&c.glideEnabled&&!e.grounded&&!e.wallContact&&in.jumpHeld&&!in.jumpPressed&&s.motion.velocity.y<Fixed{}){glideStep();enter(M::Glide,LocoGlideStart);}
+        else if(before==M::Air&&c.glideEnabled&&!e.grounded&&!e.wallContact&&in.jumpHeld&&!in.jumpPressed&&s.motion.velocity.y<Real{}){glideStep();enter(M::Glide,LocoGlideStart);}
         else if(steep){
             // Too steep: no jump, accelerate along the downhill tangent, cap at slideSpeed.
-            auto v=s.motion.velocity;const auto into=v.dot(n);if(into<Fixed{})v=v-n*into;
+            auto v=s.motion.velocity;const auto into=v.dot(n);if(into<Real{})v=v-n*into;
             v+=fxNormalize(Vec3{n.x*n.y,n.y*n.y-1_fx,n.z*n.y})*(c.slideAcceleration*dt);
             if(v.length()>c.slideSpeed)v=fxNormalize(v)*c.slideSpeed;
             special(v);s.mode=M::Ground;
         }else{
             auto motion=stepMotion(c.motion,s.motion,{in.wish,walkable,in.jumpPressed,e.ceiling},tick,dt);if(!motion)return false;
             r.jumped=motion->jumped;
-            if(walkable&&!r.jumped&&!flatGround)s.motion.velocity.y=speedLimit(Fixed{}-(n.x*s.motion.velocity.x+n.z*s.motion.velocity.z)/n.y); // follow the slope plane
+            if(walkable&&!r.jumped&&!flatGround)s.motion.velocity.y=speedLimit(Real{}-(n.x*s.motion.velocity.x+n.z*s.motion.velocity.z)/n.y); // follow the slope plane
             s.mode=walkable&&!r.jumped?M::Ground:M::Air;
             if(r.jumped)r.events|=LocoJumped;
         }
@@ -360,7 +360,7 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
         }else if(s.sliding){s.sliding=false;r.events|=LocoSlideEnd;}
         return true;
     };
-    const bool canSwim=s.mode==M::Ground||s.mode==M::Climb||s.mode==M::Dash||s.mode==M::WallSlide||s.mode==M::WallRun||s.mode==M::Glide||(s.mode==M::Air&&s.motion.velocity.y<=Fixed{});
+    const bool canSwim=s.mode==M::Ground||s.mode==M::Climb||s.mode==M::Dash||s.mode==M::WallSlide||s.mode==M::WallRun||s.mode==M::Glide||(s.mode==M::Air&&s.motion.velocity.y<=Real{});
     if(canSwim&&e.waterDepth>=c.swimEnterDepth){
         if(s.mode==M::Climb)r.events|=LocoClimbEnd;
         if(s.mode==M::Dash)r.events|=LocoDashEnd;
@@ -374,24 +374,24 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
     switch(s.mode){
     case M::Ground:case M::Air:ok=groundAir();break;
     case M::Ledge:
-        if(!e.ledge||in.dropPressed||in.vertical< -Fixed::fromRatio(1,2)){special({});release(LocoLedgeRelease);}
-        else if(in.jumpPressed||in.vertical>Fixed::fromRatio(1,2)){special({});startMantle(s,MantleKind::LedgeClimb,e.ledgeNormal,e.ledgeHeight,c.ledgeClimbDepth,c.ledgeClimbTicks,tick,dt,{});r.events|=LocoLedgeClimb;}
+        if(!e.ledge||in.dropPressed||in.vertical< -Real::fromRatio(1,2)){special({});release(LocoLedgeRelease);}
+        else if(in.jumpPressed||in.vertical>Real::fromRatio(1,2)){special({});startMantle(s,MantleKind::LedgeClimb,e.ledgeNormal,e.ledgeHeight,c.ledgeClimbDepth,c.ledgeClimbTicks,tick,dt,{});r.events|=LocoLedgeClimb;}
         else special(tangent(flat(e.ledgeNormal))*(in.wish.x*c.shimmySpeed));
         break;
     case M::Ladder:{
         const auto out=flat(e.ladderNormal);
         if(!e.ladder||in.dropPressed){special({});enter(M::Air,LocoLadderDetach);}
         else if(in.jumpPressed){special(out*c.ladderJumpPush+Vec3{{},c.motion.jumpSpeed,{}});s.motion.jumps=1;enter(M::Air,LocoLadderDetach|LocoJumped);r.jumped=true;}
-        else if(e.ladderTop&&in.vertical>Fixed{}){special({});startMantle(s,MantleKind::LadderExit,e.ladderNormal,c.ladderExitRise,c.ladderExitDepth,c.ladderExitTicks,tick,dt,{});r.events|=LocoLadderExitTop;}
-        else if((e.ladderBottom||e.grounded)&&in.vertical<Fixed{}){special({});enter(M::Ground,LocoLadderExitBottom);}
+        else if(e.ladderTop&&in.vertical>Real{}){special({});startMantle(s,MantleKind::LadderExit,e.ladderNormal,c.ladderExitRise,c.ladderExitDepth,c.ladderExitTicks,tick,dt,{});r.events|=LocoLadderExitTop;}
+        else if((e.ladderBottom||e.grounded)&&in.vertical<Real{}){special({});enter(M::Ground,LocoLadderExitBottom);}
         else special({{},in.vertical*c.ladderSpeed,{}});
         break;}
     case M::Climb:{
         const auto out=flat(e.wallNormal);
-        if(in.vertical>Fixed{}&&ledgeOk()){special({});enter(M::Ledge,LocoClimbEnd|LocoLedgeGrab);}
+        if(in.vertical>Real{}&&ledgeOk()){special({});enter(M::Ledge,LocoClimbEnd|LocoLedgeGrab);}
         else if(!e.climbable||in.dropPressed){special({});enter(M::Air,LocoClimbEnd);}
         else if(in.jumpPressed){special(out*c.wallJumpPush+Vec3{{},c.motion.jumpSpeed,{}});s.motion.jumps=1;enter(M::Air,LocoClimbEnd|LocoWallJump|LocoJumped);r.jumped=true;}
-        else if(e.grounded&&in.vertical<Fixed{}){special({});enter(M::Ground,LocoClimbEnd);}
+        else if(e.grounded&&in.vertical<Real{}){special({});enter(M::Ground,LocoClimbEnd);}
         else{
             bool paid=true;
             if(externalStamina)paid=spend(c.staminaDrain);else if(c.staminaMax>0){if(s.stamina<c.staminaDrain)paid=false;else s.stamina-=c.staminaDrain;}
@@ -408,9 +408,9 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
         if(diff.length()>step)diff=fxNormalize(diff)*step;
         v.x+=diff.x;v.z+=diff.z;
         const auto buoy=fxClamp((e.waterDepth-c.floatDepth)*c.buoyancy,-c.swimVerticalSpeed,c.swimVerticalSpeed);
-        auto target=in.vertical==Fixed{}?buoy:in.vertical*c.swimVerticalSpeed;
-        if(in.vertical>Fixed{}&&e.waterDepth<=c.floatDepth)target=fxMin(target,buoy); // cannot swim above the surface
-        if(e.grounded&&target<Fixed{})target={};
+        auto target=in.vertical==Real{}?buoy:in.vertical*c.swimVerticalSpeed;
+        if(in.vertical>Real{}&&e.waterDepth<=c.floatDepth)target=fxMin(target,buoy); // cannot swim above the surface
+        if(e.grounded&&target<Real{})target={};
         v.y=approach(v.y,target,step);special(v);
         const bool under=e.waterDepth>c.diveDepth;if(under!=s.submerged)r.events|=under?LocoDived:LocoSurfaced;s.submerged=under;
         break;}
@@ -427,7 +427,7 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
         }
         break;}
     case M::Dash:{
-        const bool blocked=e.wallContact&&s.dashDirection.dot(flat(e.contactNormal))< -Fixed::fromRatio(1,2);
+        const bool blocked=e.wallContact&&s.dashDirection.dot(flat(e.contactNormal))< -Real::fromRatio(1,2);
         if(tryGrapple()){r.events|=LocoDashEnd;break;}
         if(tick-s.dashTick>=c.dashTicks||blocked){
             s.motion.velocity=blocked?Vec3{}:s.dashDirection*c.dashEndSpeed;s.motion.buffered=false;
@@ -436,10 +436,10 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
         break;}
     case M::WallSlide:{
         if(tryGrapple()||tryDash(false)){r.events|=LocoWallSlideEnd;break;}
-        const bool pushing=e.wallContact&&Vec3{in.wish.x,{},in.wish.y}.dot(flat(e.contactNormal))< -Fixed::fromRatio(1,2);
+        const bool pushing=e.wallContact&&Vec3{in.wish.x,{},in.wish.y}.dot(flat(e.contactNormal))< -Real::fromRatio(1,2);
         if(e.grounded||!pushing){s.mode=e.grounded?M::Ground:M::Air;s.modeTick=tick;r.events|=LocoWallSlideEnd;ok=groundAir();}
         else if(in.jumpPressed)wallJump(flat(e.contactNormal),{},LocoWallSlideEnd);
-        else special({{},fxMax(s.motion.velocity.y-c.motion.gravity*dt,Fixed{}-c.wallSlideSpeed),{}});
+        else special({{},fxMax(s.motion.velocity.y-c.motion.gravity*dt,Real{}-c.wallSlideSpeed),{}});
         break;}
     case M::WallRun:{
         auto endRun=[&](M next){s.mode=next;s.modeTick=tick;r.events|=LocoWallRunEnd;s.wallRunReadyTick=tick+c.wallRunCooldownTicks;};
@@ -451,7 +451,7 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
         }
         else{
             const auto out=flat(e.contactNormal),along=tangent(out);const auto v=s.motion.velocity;
-            const auto run=along*(v.dot(along)<Fixed{}?Fixed{}-c.wallRunSpeed:c.wallRunSpeed);
+            const auto run=along*(v.dot(along)<Real{}?Real{}-c.wallRunSpeed:c.wallRunSpeed);
             if(in.jumpPressed){s.wallRunReadyTick=tick+c.wallRunCooldownTicks;wallJump(out,run,LocoWallRunEnd);}
             else special(run+Vec3{{},fxMax(v.y-c.motion.gravity*c.wallRunGravityScale*dt,-1000_fx),{}});
         }
@@ -464,7 +464,7 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
     case M::Grapple:{
         auto letGo=[&](Vec3 v,M next,uint64_t extra){s.ropeLength={};special(v);enter(next,LocoGrappleRelease|extra);};
         if(!e.grappleAnchor||in.grappleReleased||tick-s.grappleTick>=c.grappleTicks)letGo(s.motion.velocity,e.grounded?M::Ground:M::Air,0);
-        else if(in.jumpPressed){auto v=s.motion.velocity;v.y=fxMax(v.y,Fixed{})+c.motion.jumpSpeed;s.motion.jumps=1;r.jumped=true;letGo(v,M::Air,LocoJumped);}
+        else if(in.jumpPressed){auto v=s.motion.velocity;v.y=fxMax(v.y,Real{})+c.motion.jumpSpeed;s.motion.jumps=1;r.jumped=true;letGo(v,M::Air,LocoJumped);}
         else if(!c.grappleSwing&&e.grappleOffset.length()<=c.grappleArrive)letGo(s.motion.velocity,e.grounded?M::Ground:M::Air,0);
         else grappleStep();
         break;}
@@ -478,11 +478,11 @@ std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,Loc
     if(!valid(s))return {};
     state=s;r.velocity=s.motion.velocity;r.mode=s.mode;r.sliding=s.sliding;return r;
 }
-inline std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,LocomotionState& state,const LocomotionInput& in,uint32_t tick,Fixed dt){
+inline std::optional<LocomotionResult> stepLocomotion(const LocomotionModeConfig& c,LocomotionState& state,const LocomotionInput& in,uint32_t tick,Real dt){
     return stepLocomotion(c,state,in,tick,dt,[](int64_t){return true;},false);
 }
 // Owner-managed stamina: spend(cost) must atomically debit the owner's pool and return false when empty.
-template<class Spend> std::optional<LocomotionResult> stepLocomotionWithStamina(const LocomotionModeConfig& c,LocomotionState& state,const LocomotionInput& in,uint32_t tick,Fixed dt,Spend&& spend){
+template<class Spend> std::optional<LocomotionResult> stepLocomotionWithStamina(const LocomotionModeConfig& c,LocomotionState& state,const LocomotionInput& in,uint32_t tick,Real dt,Spend&& spend){
     return stepLocomotion(c,state,in,tick,dt,spend,true);
 }
 }

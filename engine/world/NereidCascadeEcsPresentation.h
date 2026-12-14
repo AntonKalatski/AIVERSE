@@ -29,7 +29,7 @@ inline std::vector<NereidCascadeSource> snapshotNereidEcsCascades(
             if(const auto* links=ecs.tryGetConst<
                     lib::nereid::WaterCascadeConnectionsComponent>(entity)) {
                 if(links->enabled) {
-                    if(links->transitionLength<=Fixed{} ||
+                    if(links->transitionLength<=Real{} ||
                        links->transitionLength>50_fx)
                         throw std::invalid_argument(
                             "nereid.cascade: invalid ECS connection length");

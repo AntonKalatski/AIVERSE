@@ -163,8 +163,8 @@ inline bool gpuBuffersDistinct(std::initializer_list<gfx::BufferHandle> list){
     return true;
 }
 // GLES needs `storageBuffers` SSBOs in one compute stage; Vulkan/Metal always pass.
-inline bool gpuKernelSupported(const gfx::Device& d,uint32_t storageBuffers){
-    return GpuFlatQuery::supported(d)&&(d.info().backend!=gfx::Backend::GLES3||d.supportsGlesComputeResources(storageBuffers,0));
+inline bool gpuKernelSupported(const gfx::Device& d,uint32_t storageBuffers,bool resident=false){
+    return GpuFlatQuery::supportedOn(d,resident)&&(d.info().backend!=gfx::Backend::GLES3||d.supportsGlesComputeResources(storageBuffers,0));
 }
 
 } // namespace aiverse::spatial

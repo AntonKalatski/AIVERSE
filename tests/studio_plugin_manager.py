@@ -32,6 +32,11 @@ with tempfile.TemporaryDirectory() as tmp:
     index_file = base / "index.json"
     os.environ.update(AIVERSE_STUDIO_PLUGIN_HOME=str(home), AIVERSE_STUDIO_PLUGIN_CATALOG=str(index_file),
                       AIVERSE_PACKAGES_OFFLINE="1")
+    # Unsigned test builds: the first part runs with a keyless trust file (the shipped one lists the author's key).
+    keyless = base / "keyless-trust.json"
+    keyless.write_text(json.dumps({"schema": 3, "authors": [{"github": "chromealex", "name": "AIVERSE", "keys": []}]}),
+                       encoding="utf-8")
+    os.environ["AIVERSE_STUDIO_TRUST_FILE"] = str(keyless)
     entries = {}
 
     def write_index():
@@ -366,7 +371,7 @@ with tempfile.TemporaryDirectory() as tmp:
         raise AssertionError("keygen overwrote a key")
     except SystemExit:
         pass
-    del os.environ["AIVERSE_STUDIO_TRUST_FILE"]
+    os.environ["AIVERSE_STUDIO_TRUST_FILE"] = str(keyless)
 
     # Dev mode (P5b): install from a folder on this computer, trusted plugins included, reload after edits.
     import shutil
@@ -386,6 +391,10 @@ with tempfile.TemporaryDirectory() as tmp:
     # An edit without a new digest is refused with the fix; after `sdk.py digest` reload picks it up.
     (example / "main.js").write_text((example / "main.js").read_text(encoding="utf-8") + "\n// edited\n", encoding="utf-8")
     fails("reload_local", "hello-studio", text="sdk.py digest")
+    script = (example / "main.js").read_bytes()
+    (example / "main.js").write_bytes(script.replace(b"\n", b"\r\n"))
+    fails("reload_local", "hello-studio", text="CRLF line endings")
+    (example / "main.js").write_bytes(script)
     info = json.loads((example / "plugin.json").read_text(encoding="utf-8"))
     info["version"] = "1.0.1"
     (example / "plugin.json").write_text(json.dumps(info), encoding="utf-8")
@@ -431,6 +440,9 @@ ids = [p["id"] for p in bundled["plugins"]]
 assert {"medical-sdk", "hospital-sdk", "vision-sdk"} <= set(ids), ids
 assert any(b["target"] == "aiverse-panel-1" for p in bundled["plugins"] for b in p["builds"])
 # The shipped trust file parses, keeps chromealex verified and holds only public keys.
+os.environ.pop("AIVERSE_STUDIO_TRUST_FILE", None)
 shipped = m.trust_config()
 assert shipped["authors"].get("chromealex") == "AIVERSE", shipped
+# The author key the catalog's signatures.json files are signed with (AIVERSE-PACKAGES 914d683).
+assert shipped["keys"]["chromealex"] == ["25o7Y+je0zndX/HVXYGWbVQVfYM9UdslDPuKSYn/QE8="] and m.signing_enforced(shipped), shipped
 print("PASS studio plugin manager: catalog listing, panel, native and studio-plugin-1 install, dependencies, enable/disable, update, rollback, removal, signed catalog, Dev mode folder installs")

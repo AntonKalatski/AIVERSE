@@ -123,10 +123,10 @@ int main(int argc,char** argv){
             }
             size_t built=0;
             for(uint64_t seed=1;seed<=24;++seed){
-                BuildingDef t;t.floors=uint32_t(1+seed%5);t.width=Fixed::fromInt(int64_t(11+seed%12));t.depth=Fixed::fromInt(int64_t(10+seed%7));t.partition=seed%3!=0;
+                BuildingDef t;t.floors=uint32_t(1+seed%5);t.width=Real::fromInt(int64_t(11+seed%12));t.depth=Real::fromInt(int64_t(10+seed%7));t.partition=seed%3!=0;
                 applyBuildingStyle(t,style);
                 if(!generateBuilding(t,seed,{},0))continue;
-                checkOpenings(t,style,seed,{Fixed::fromInt(int64_t(seed)*40),{},-20_fx},uint32_t(seed%4));++built;
+                checkOpenings(t,style,seed,{Real::fromInt(int64_t(seed)*40),{},-20_fx},uint32_t(seed%4));++built;
             }
             CHECK(built>=16);
         }

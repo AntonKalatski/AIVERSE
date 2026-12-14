@@ -33,7 +33,7 @@ inline std::vector<PlanetGravityHandle> planetGravityHandles(
             if(out.size()>=64)break;
             if(asset.kind!=physis::AuthoredFieldKind::Gravity)continue;
             const auto& field=std::get<physis::GravityField>(asset.data);
-            if(!field.enabled||field.radiusMeters.raw<=0)continue; // global uniform: numeric-only
+            if(!field.enabled||field.radiusMeters <= Real{})continue; // global uniform: numeric-only
             const auto center=StudioPlanetPreview::f3(field.center-anchor);
             if(!validPlanetGravityCenter(center))continue;
             out.push_back({asset.id,preview.bodyId,bi,center,float(field.radiusMeters.toDouble())});

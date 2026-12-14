@@ -22,7 +22,7 @@ inline std::optional<Command> interactionCommand(BuiltinInteraction action,std::
     }
     return c;
 }
-struct StatValue {game::Stat stat;Fixed value;};
+struct StatValue {game::Stat stat;Real value;};
 // Read effective values from the existing authoritative modifier pipeline, never a second evaluator.
 inline std::optional<std::vector<StatValue>> effectiveStats(game::GameCore& module,Simulation& sim,Entity entity,std::span<const game::Stat> requested){
     if(!sim.world().has<game::Unit>(entity))return {};
@@ -37,8 +37,8 @@ inline std::optional<StatusSnapshot> statuses(game::GameCore& module,Simulation&
     return snapshot;
 }
 // Simulation command/system hook only, after game-specific authority/target validation.
-inline bool applyStatus(game::GameCore& module,Simulation& sim,Entity target,int definition,Fixed duration,const game::EffectCtx& context){
-    if(!sim.world().has<game::Unit>(target)||definition<0||static_cast<std::size_t>(definition)>=module.rules().statuses.size()||duration<Fixed{})return false;
+inline bool applyStatus(game::GameCore& module,Simulation& sim,Entity target,int definition,Real duration,const game::EffectCtx& context){
+    if(!sim.world().has<game::Unit>(target)||definition<0||static_cast<std::size_t>(definition)>=module.rules().statuses.size()||duration<Real{})return false;
     module.addStatus(sim,target,definition,duration,context);return true;
 }
 }

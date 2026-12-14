@@ -419,10 +419,10 @@ private:
     static world::Bounds physicalBounds(const world::Bounds& original,
                                          uint16_t permille){
         auto result=original;
-        const Fixed dx=original.max.x-original.min.x;
-        const Fixed dz=original.max.z-original.min.z;
-        const Fixed distance=(dx>=dz?dx:dz)*
-            Fixed::fromRatio(permille,1000);
+        const Real dx=original.max.x-original.min.x;
+        const Real dz=original.max.z-original.min.z;
+        const Real distance=(dx>=dz?dx:dz)*
+            Real::fromRatio(permille,1000);
         if(dx>=dz){result.min.x+=distance;result.max.x+=distance;}
         else{result.min.z+=distance;result.max.z+=distance;}
         return result;

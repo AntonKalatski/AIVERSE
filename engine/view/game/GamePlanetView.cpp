@@ -23,7 +23,7 @@ namespace {
 void applyLiveSeaLevels(PlanetWorld& world,const MapGrid& grid){
     for(size_t i=0;i<world.bodies.size();++i){
         const auto radius=grid.liveSeaRadius(int(i));
-        if(radius>Fixed{})world.bodies[i].seaLevel=float(radius.toDouble())-world.bodies[i].radius;
+        if(radius>Real{})world.bodies[i].seaLevel=float(radius.toDouble())-world.bodies[i].radius;
     }
 }
 uint32_t ringColor(const SceneObject& o) { return o.selected ? (o.owner == 0 ? rgba(255, 255, 160, 230) : rgba(120, 255, 120, 230)) : rgba(255, 255, 255, 130); }
@@ -193,7 +193,7 @@ bool GameView::syncPlanetGeometry(const MapGrid& grid,std::shared_ptr<const Surf
     bool seaChanged=false;
     for(size_t i=0;i<current.bodies.size();++i){
         const auto radius=grid.liveSeaRadius(int(i));
-        if(radius>Fixed{}&&float(radius.toDouble())-current.bodies[i].radius!=current.bodies[i].seaLevel)seaChanged=true;
+        if(radius>Real{}&&float(radius.toDouble())-current.bodies[i].radius!=current.bodies[i].seaLevel)seaChanged=true;
     }
     if(geometry==current.sim&&!seaChanged)return true;
     auto next=planetWorldFromSim(geometry,grid.flags,current);
@@ -694,6 +694,14 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         const int c = S.cellAt(p);
         return c >= 0 && size_t(c) < playerVision->size() ? (*playerVision)[size_t(c)] : 0;
     };
+    const bool fogMemory = viewer != 0 && R.fog.memory && viewer < gs.fogMemory.size();   // FogMemory.cpp
+    auto placeRemembered = [&](SceneObject& so, const FogMemoryRecord& r) {
+        fillRemembered(so, r, R);
+        int body = S.bodyAt(r.pos);
+        so.body = int16_t(body);
+        so.pos = toF(r.pos - Surface::anchor(body));
+        so.facing = toF(r.facing);
+    };
     // Filter before the GameScene lease, not by blurred GPU fog or camera.
     // A malformed owner snapshot must not restore cosmetic trees in fog.
     if(!collectPlanetForestVisuals(w,S,out.planetForest,viewer?playerVision:nullptr)){
@@ -718,7 +726,7 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
             so.pos = lerp(a, b, k);
             so.facing = normalize(b - a);
             so.moving = true; so.action = kActMove;
-            so.hp = ut.maxHp.raw > 0 ? float((u.hp / ut.maxHp).toDouble()) : 1.0f;
+            so.hp = ut.maxHp > Real{} ? float((u.hp / ut.maxHp).toDouble()) : 1.0f;
             so.visible = viewer == 0 || o.player == viewer || sim.allied(o.player, viewer);
             out.objects.push_back(so);
             return;
@@ -736,7 +744,7 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
             so.navalSwell = out.planetSwells[size_t(body)].offset(n.x, n.y, n.z);
         }
         so.facing = toF(u.facing);
-        so.hp = ut.maxHp.raw > 0 ? float((u.hp / ut.maxHp).toDouble()) : 1.0f;
+        so.hp = ut.maxHp > Real{} ? float((u.hp / ut.maxHp).toDouble()) : 1.0f;
         if (auto* c = w.tryGet<Construction>(e)) so.build = float(c->progress.toDouble());
         if (auto* g = w.tryGet<Garrison>(e)) so.garrison = g->count;
         if (auto* c = w.tryGet<Cargo>(e)) { so.carry = float(c->amount.toDouble()); so.carryRes = c->res; }
@@ -758,9 +766,18 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         if (viewer != 0 && o.player != viewer && !sim.allied(o.player, viewer)) {
             const uint8_t v = visibleAt(t.pos);
             so.visible = ut.structure && o.player == 0 ? v >= 1 : v == 2;
+            if (fogMemory && !m.targetInSight(sim, viewer, e))
+                if (const FogMemoryRecord* r = m.rememberedObject(sim, viewer, e)) placeRemembered(so, *r);
         }
         out.objects.push_back(so);
     });
+    if (fogMemory)   // remembered objects that no longer exist
+        for (const FogMemoryRecord& r : gs.fogMemory[viewer]) {
+            if (w.alive(r.entity)) continue;
+            SceneObject so;
+            placeRemembered(so, r);
+            out.objects.push_back(std::move(so));
+        }
     w.each<Projectile, Transform>([&](Entity e, Projectile& pr, Transform& t) {
         if (!Surface::onSphere(t.pos)) return;
         SceneObject so;
@@ -769,7 +786,7 @@ void sceneFromSphere(Simulation& sim, GameCore& m, const Surface& S, GameScene& 
         else if(auto* su=w.tryGet<Unit>(pr.source))so.firerType=su->type;
         so.shotWeapon=int8_t(view_adapter::projectileAppearanceSlot(R,pr));
         const Vec3 delta=t.pos-t.prevPos;
-        so.facing=toF(delta.lengthSq().raw>0?delta:pr.aim-t.pos);
+        so.facing=toF(delta.lengthSq() > Real{}?delta:pr.aim-t.pos);
         int body;
         so.pos = local(t.prevPos, t.pos, body);
         so.body = int16_t(body);

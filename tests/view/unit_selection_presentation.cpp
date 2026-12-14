@@ -9,7 +9,7 @@ int main() {
     using namespace aiverse::game;
     UnitType unit;
     unit.structure=false;
-    unit.radius=aiverse::Fixed::fromInt(2);
+    unit.radius=aiverse::Real::fromInt(2);
     AIVERSE_TEST_CHECK(std::fabs(view_adapter::selectionRadius(unit)-2.15f)<.0001f);
 
     UnitType building;

@@ -29,7 +29,7 @@ bool matches(const Json& v, const std::string& def) {
     if (def.empty()) return false;
     const std::string d = def.substr(1);
     switch (def[0]) {
-    case 'n': return v.isNumber() && std::to_string(v.fx().raw) == d;
+    case 'n': return v.isNumber() && std::to_string(q16(v.fx())) == d;
     case 'i': return v.isNumber() && v.numberLiteral().find_first_not_of("-0123456789") == std::string::npos && std::to_string(v.integer()) == d;
     case 's': return v.isString() && v.str() == d;
     case 'b': return v.type() == Json::Type::Bool && v.boolean() == (d == "1");

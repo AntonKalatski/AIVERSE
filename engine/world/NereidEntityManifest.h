@@ -20,7 +20,7 @@ inline Json nereidEntityManifest(const Json& root) {
         const auto x=pos[0].fx(),z=pos[1].fx(),y=t.getFx("y");
         auto surface=components["NereidWater"];
         if(!surface.isObject())throw JsonError("NEREID entity requires surface component");
-        const auto number=[](Fixed v){return Json::number(v.toDouble(),6);};
+        const auto number=[](Real v){return Json::number(v.toDouble(),6);};
         auto pair=[&](const Json& original) {if(!original.isArray()||original.size()<2)throw JsonError("NEREID local pair");auto v=original;v.at(0)=number(v[0].fx()+x);v.at(1)=number(v[1].fx()+z);return v;};
         if(surface.has("points")){auto points=surface["points"];for(auto& p:points.itemsMut())p=pair(p);surface.set("points",points);}
         if(surface.has("center")){auto c=surface["center"];if(!c.isArray()||c.size()!=3)throw JsonError("NEREID center");c.at(0)=number(c[0].fx()+x);c.at(1)=number(c[1].fx()+y);c.at(2)=number(c[2].fx()+z);surface.set("center",c);}

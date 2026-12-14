@@ -21,11 +21,11 @@ namespace tl = lib::mechanics;
 
 namespace {
 Vec2 v2(Vec3 p) { return {p.x, p.z}; }
-uint32_t ticksOf(Fixed seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
+uint32_t ticksOf(Real seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
 int minutesOf(const Json& v, const std::string& where) {   // hours as a number (8.5 = 08:30)
     if (!v.isNumber()) throw std::runtime_error(where + ": hours of the day (0..24)");
-    const Fixed h = v.fx();
-    if (h.raw < 0 || h > Fixed::fromInt(24)) throw std::runtime_error(where + ": hours of the day (0..24)");
+    const Real h = v.fx();
+    if (h < Real{} || h > Real::fromInt(24)) throw std::runtime_error(where + ": hours of the day (0..24)");
     return int((h * 60).toInt()) % 1440;
 }
 bool inWindow(int minute, int from, int to) { return from <= to ? (minute >= from && minute < to) : (minute >= from || minute < to); }
@@ -46,19 +46,19 @@ void Traffic::parsePopulation(const Json& j, TrafficRules& r, const std::vector<
     auto boundedInteger=[&](const char* key,uint32_t maximum){
         if(!p.has(key))return uint32_t(0);
         const auto& value=p[key];
-        if(!value.isNumber()||value.fx().raw%Fixed::kOne||
+        if(!value.isNumber()||q16(value.fx())%kQ16One||
            value.integer()<0||uint64_t(value.integer())>maximum)
             throw std::runtime_error(where+"."+key+": expected integer in 0.."+std::to_string(maximum));
         return uint32_t(value.integer());
     };
     pr.updatePeriodTicks=boundedInteger("updatePeriodTicks",36000);
     pr.maxUpdatesPerTick=boundedInteger("maxUpdatesPerTick",200000);
-    const Fixed day = p.getFx("dayLength", Fixed::fromInt(1200));
-    if (day < Fixed::fromInt(24)) throw std::runtime_error(where + ".dayLength: at least 24 seconds");
+    const Real day = p.getFx("dayLength", Real::fromInt(1200));
+    if (day < Real::fromInt(24)) throw std::runtime_error(where + ".dayLength: at least 24 seconds");
     pr.dayTicks = std::max<uint32_t>(1440 / 60, ticksOf(day, rate));
     if (p.has("startHour")) pr.startMinute = minutesOf(p["startHour"], where + ".startHour");
     if (p.has("walk")) pr.walk = p.getFx("walk");
-    if (pr.walk.raw <= 0) throw std::runtime_error(where + ".walk: must be positive");
+    if (pr.walk <= Real{}) throw std::runtime_error(where + ".walk: must be positive");
     pr.live = int(std::clamp<int64_t>(p.getInt("live", pr.live), 0, 2000));
     pr.parents = int(std::clamp<int64_t>(p.getInt("parents", 0), 0, 100));
     pr.carShare = int(p.getInt("car", 0));
@@ -66,9 +66,9 @@ void Traffic::parsePopulation(const Json& j, TrafficRules& r, const std::vector<
     if (pr.carShare < 0 || pr.busShare < 0 || pr.carShare + pr.busShare > 100) throw std::runtime_error(where + ": car + bus are percent of the citizens (0..100 together)");
     if (p.has("drive")) pr.drive = p.getFx("drive");
     if (p.has("ride")) pr.ride = p.getFx("ride");
-    if (pr.drive.raw <= 0 || pr.ride.raw <= 0) throw std::runtime_error(where + ": drive and ride must be positive");
+    if (pr.drive <= Real{} || pr.ride <= Real{}) throw std::runtime_error(where + ": drive and ride must be positive");
     pr.parked = int(std::clamp<int64_t>(p.getInt("parked", pr.parked), 0, 500));
-    if (p.has("stopRange")) pr.stopRange = fxClamp(p.getFx("stopRange"), Fixed{}, Fixed::fromInt(1000));
+    if (p.has("stopRange")) pr.stopRange = fxClamp(p.getFx("stopRange"), Real{}, Real::fromInt(1000));
     {
         const Json& ct = p["carTypes"];
         if (ct.isArray()) for (const Json& e : ct.items()) pr.carTypes.push_back({typeOf(e.str(), where + ".carTypes"), 1});
@@ -198,13 +198,13 @@ void Traffic::populate(Simulation& sim, TrafficStore& st) {
         const int within = pr.kinds[places_[size_t(c.work)].kind].liveWithin;
         if (within <= 0) continue;
         const Vec2 at = places_[size_t(c.work)].pos;
-        const Fixed r2 = Fixed::fromInt(within) * Fixed::fromInt(within);
+        const Real r2 = Real::fromInt(within) * Real::fromInt(within);
         c.commute = kCommuteWalk;
         if ((places_[size_t(c.home)].pos - at).lengthSq() <= r2) continue;
-        TrafficCitizen* best = nullptr; Fixed bestD{};
+        TrafficCitizen* best = nullptr; Real bestD{};
         for (auto& o : st.citizens) {
             if (&o == &c || (o.work >= 0 && pr.kinds[places_[size_t(o.work)].kind].liveWithin > 0)) continue;
-            const Fixed d = (places_[size_t(o.home)].pos - at).lengthSq();
+            const Real d = (places_[size_t(o.home)].pos - at).lengthSq();
             if (d <= r2 && (!best || d < bestD)) { best = &o; bestD = d; }
         }
         if (best) std::swap(c.home, best->home);
@@ -218,10 +218,10 @@ void Traffic::populate(Simulation& sim, TrafficStore& st) {
             if (c.work < 0 || c.commute == kCommuteBus) continue;
             const int from = pr.kinds[places_[size_t(c.work)].kind].shifts[c.shift].first;
             if (from < 5 * 60 || from > 12 * 60 || int(sim.rng().below(100)) >= pr.parents) continue;
-            Fixed best{};
+            Real best{};
             for (size_t i = 0; i < places_.size(); ++i) {
                 if (room[i] <= 0) continue;
-                const Fixed d = (places_[i].pos - places_[size_t(c.home)].pos).lengthSq();
+                const Real d = (places_[i].pos - places_[size_t(c.home)].pos).lengthSq();
                 if (c.school < 0 || d < best) { best = d; c.school = int32_t(i); }
             }
             if (c.school >= 0) room[size_t(c.school)]--;
@@ -283,7 +283,7 @@ void Traffic::population(Simulation& sim, TrafficStore& st, const std::vector<Ve
         if (c.held) continue;   // a script / native module runs him (TrafficCitizen::held)
         if (c.state == kCitizenDead || c.state == kCitizenGang) continue;
         if (c.state == kCitizenJail) { if (sim.tick() >= c.eta) c.state = kCitizenHome; continue; }
-        if (c.e.valid() && !(w.alive(c.e) && w.get<Unit>(c.e).hp.raw > 0)) {   // his body (his car) vanished without a report: assume the hospital
+        if (c.e.valid() && !(w.alive(c.e) && w.get<Unit>(c.e).hp > Real{})) {   // his body (his car) vanished without a report: assume the hospital
             c.e = kNullEntity;
             if (c.state == kCitizenToWork || c.state == kCitizenToHome) { c.state = kCitizenHospital; c.eta = sim.tick() + rules_.incidents.treatTicks; }
         }
@@ -331,9 +331,9 @@ void Traffic::population(Simulation& sim, TrafficStore& st, const std::vector<Ve
         }
         const int to = destOf(c);
         if (foci.empty() || c.leg == kLegRide) continue;   // a rider gets off when a bus calls at his stop (Traffic::passengers)
-        const Fixed t = Fixed::fromRatio(int64_t(sim.tick() - c.left), std::max<int64_t>(1, int64_t(c.eta - c.left)));
+        const Real t = Real::fromRatio(int64_t(sim.tick() - c.left), std::max<int64_t>(1, int64_t(c.eta - c.left)));
         const Vec2 at = c.from + (legTarget(c) - c.from) * t;
-        Fixed d2 = Fixed::fromInt(1 << 20);
+        Real d2 = Real::fromInt(1 << 20);
         for (auto& f : foci) d2 = fxMin(d2, (f - at).lengthSq());
         if (c.leg == kLegDrive) {   // his car drives into sight
             if (driving < carCap && d2 <= rules_.spawnMax * rules_.spawnMax && d2 >= rules_.spawnMin * rules_.spawnMin && spawnTrip(sim, st, int32_t(id), at)) ++driving;
@@ -346,7 +346,7 @@ void Traffic::population(Simulation& sim, TrafficStore& st, const std::vector<Ve
         const int cell = atDoor ? sidewalkNear(c.from, 6, true) : sidewalkNear(at, 5, true);
         const int goal = c.leg == kLegToStop && c.stopA >= 0 ? stopCell_[size_t(c.stopA)] : places_[size_t(to)].cell;
         if (cell < 0) continue;
-        const Vec3 spot{Fixed::fromInt(cell % net_.w) + kHalf, Fixed{}, Fixed::fromInt(cell / net_.w) + kHalf};
+        const Vec3 spot{Real::fromInt(cell % net_.w) + kHalf, Real{}, Real::fromInt(cell / net_.w) + kHalf};
         if (citizenPerson(sim, st, int32_t(id), spot, goal).valid()) ++live;
     }
 }

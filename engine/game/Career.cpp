@@ -24,12 +24,12 @@ CareerRules Career::parse(const Json& j) {
             rk.name = rj.getStr("name");
             if (rk.name.empty()) throw std::runtime_error(where + ".ranks: every rank needs a name");
             rk.points = rj.getFx("points");
-            if (rk.points.raw < 0) throw std::runtime_error(where + ".ranks: points must not be negative");
+            if (rk.points < Real{}) throw std::runtime_error(where + ".ranks: points must not be negative");
             if (!c.ranks.empty() && rk.points <= c.ranks.back().points) throw std::runtime_error(where + ".ranks: points must grow from rank to rank");
             for (auto& p : rj["perks"].items()) rk.perks.push_back(p.str());
             c.ranks.push_back(std::move(rk));
         }
-        if (c.ranks.empty() || c.ranks[0].points.raw != 0) throw std::runtime_error(where + ".ranks: the first rank starts at 0 points");
+        if (c.ranks.empty() || c.ranks[0].points != Real{}) throw std::runtime_error(where + ".ranks: the first rank starts at 0 points");
         r.careers.push_back(std::move(c));
     }
     std::sort(r.careers.begin(), r.careers.end(), [](const CareerType& a, const CareerType& b) { return a.id < b.id; });
@@ -58,7 +58,7 @@ const CareerProgress* Career::progress(Simulation& sim, uint8_t player, int care
     return &st->players[player][size_t(career)];
 }
 
-int Career::rankOf(const CareerType& c, Fixed points) const {
+int Career::rankOf(const CareerType& c, Real points) const {
     int r = 0;
     for (size_t i = 1; i < c.ranks.size(); ++i) if (points >= c.ranks[i].points) r = int(i);
     return r;
@@ -95,19 +95,19 @@ bool Career::leave(Simulation& sim, uint8_t player, int career) {
     return true;
 }
 
-int Career::add(Simulation& sim, uint8_t player, int career, Fixed points) {
+int Career::add(Simulation& sim, uint8_t player, int career, Real points) {
     auto* p = const_cast<CareerProgress*>(progress(sim, player, career));
     if (!p || !p->joined) return 0;
     const CareerType& c = rules_.careers[size_t(career)];
     const int before = rankOf(c, p->points);
-    p->points = fxMax(p->points + points, Fixed{});
+    p->points = fxMax(p->points + points, Real{});
     return rankOf(c, p->points) - before;
 }
 
 Json Career::save(Simulation& sim, uint8_t player) const {
     Json out = Json::object();
     for (size_t c = 0; c < rules_.careers.size(); ++c)
-        if (const CareerProgress* p = progress(sim, player, int(c)); p && p->joined) out.set(rules_.careers[c].id, Json::number(int64_t(p->points.raw)));
+        if (const CareerProgress* p = progress(sim, player, int(c)); p && p->joined) out.set(rules_.careers[c].id, Json::number(int64_t(q16(p->points))));
     return out;
 }
 
@@ -124,7 +124,7 @@ void Career::load(Simulation& sim, uint8_t player, const Json& data) {
         auto* p = const_cast<CareerProgress*>(progress(sim, player, int(c)));
         if (!p) return;
         p->joined = true;
-        p->points = fxMax(Fixed::fromRaw(data.getInt(rules_.careers[c].id, 0)), Fixed{});
+        p->points = fxMax(fromQ16(data.getInt(rules_.careers[c].id, 0)), Real{});
     }
 }
 

@@ -265,7 +265,9 @@ bool qualityFromName(const std::string& s, FxQuality& out) {
 float EmitterDef::endTime() const {
     if (loop && (continuous() || !bursts.empty())) return std::numeric_limits<float>::infinity();
     float t = continuous() ? duration : 0.0f;
-    for (auto& b : bursts) t = std::max(t, b.cycles > 0 ? b.time + float(b.cycles - 1) * b.interval : std::max(duration, b.time));
+    // A burst at time tb fires in the step whose window [t0, t1) holds tb; ending emission at
+    // exactly tb would drop it when a step boundary lands on tb, so keep 10 us past it.
+    for (auto& b : bursts) t = std::max(t, b.cycles > 0 ? b.time + float(b.cycles - 1) * b.interval + 1e-5f : std::max(duration, b.time + 1e-5f));
     return delay.max + t;
 }
 

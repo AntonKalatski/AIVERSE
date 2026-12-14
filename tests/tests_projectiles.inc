@@ -43,7 +43,7 @@ TEST(projectile_program_swept_flythrough_order_and_wall) {
     // Reverse entity order: collision order must follow entry distance, not ECS insertion order.
     auto s=programSim(f,dummy(12,10)+dummy(10,10)+dummy(8,10));
     fireProgram(*s);run(*s,0.2);
-    CHECK(hpAt(*s,8,10)==990_fx);CHECK(hpAt(*s,10,10)==995_fx);CHECK(hpAt(*s,12,10)==Fixed::parse("997.5"));
+    CHECK(hpAt(*s,8,10)==990_fx);CHECK(hpAt(*s,10,10)==995_fx);CHECK(hpAt(*s,12,10)==Real::parse("997.5"));
     CHECK(programEntities(*s).empty());
     auto b=programSim(f,dummy(12,10)+dummy(8,10));
     auto& grid=mod(*b).state(*b).grid;grid.flags[size_t(grid.index(10,10))]=0;
@@ -112,7 +112,7 @@ TEST(projectile_program_endpoint_overlap_and_source_death) {
     fireProgram(*s);run(*s,0.3);CHECK(hpAt(*s,8,10)==990_fx);
     auto b=programSim(R"({"modifiers":[{"kind":"split","angle":0},{"kind":"damage","factor":0.5}]})",dummy(8,10)+dummy(12,10)+dummy(3,15,1),10);
     fireProgram(*b);run(*b,0.2);
-    b->world().get<game::Unit>(findType(*b,"mage",1)).hp=Fixed{};
+    b->world().get<game::Unit>(findType(*b,"mage",1)).hp=Real{};
     run(*b,1.5);CHECK(hpAt(*b,8,10)==990_fx);CHECK(hpAt(*b,12,10)==990_fx);
 }
 TEST(projectile_program_incompatible_delivery_and_changed_config_save) {
@@ -154,15 +154,15 @@ TEST(projectile_program_ricochet_overlapping_targets) {
 
 TEST(projectile_program_fitted_weapon_arc_policy) {
     const auto f=projectile::parseProjectileFlight(Json::parse(R"({"arc":true,"arcHeight":3})"),"flight");
-    CHECK(f.arc&&f.homing&&f.arcHeight==3_fx&&f.arcHeightPerDistance==Fixed{});
+    CHECK(f.arc&&f.homing&&f.arcHeight==3_fx&&f.arcHeightPerDistance==Real{});
     const auto proportional=projectile::parseProjectileFlight(Json::parse(R"({"arc":true})"),"flight");
     const auto arc=projectile::fitTargetArc(proportional,8_fx,4_fx);
     CHECK(arc.duration==2_fx&&arc.peak==2_fx);
-    CHECK(projectile::arcOffset(arc,Fixed{})==Fixed{});
+    CHECK(projectile::arcOffset(arc,Real{})==Real{});
     CHECK(projectile::arcOffset(arc,1_fx)==2_fx);
-    CHECK(projectile::arcOffset(arc,2_fx)==Fixed{});
-    const auto step=projectile::targetArcStep(arc,Fixed{},1_fx);
-    CHECK(step.fraction==Fixed::fromRatio(1,2)&&step.heightCorrection==2_fx);
+    CHECK(projectile::arcOffset(arc,2_fx)==Real{});
+    const auto step=projectile::targetArcStep(arc,Real{},1_fx);
+    CHECK(step.fraction==Real::fromRatio(1,2)&&step.heightCorrection==2_fx);
     CHECK(projectile::targetArcStep(arc,1_fx,1_fx).fraction==1_fx);
     for (const char* bad:{R"({"arc":true,"gravity":2})",R"({"arcHeight":2})",R"({"arc":true,"arcHeight":129})",R"({"arc":true,"arcHeightPerDistance":-1})"}) {
         bool rejected=false;
@@ -182,10 +182,10 @@ TEST(projectile_program_fitted_weapon_arc_tracks_target_and_restores) {
         CHECK(ids.size()==1);
         if(ids.size()!=1)continue;
         auto& p=a->world().get<game::Projectile>(ids[0]);
-        CHECK(p.total>Fixed{}&&p.travel==3_fx&&p.program.ballistic);
+        CHECK(p.total>Real{}&&p.travel==3_fx&&p.program.ballistic);
         const Entity target=p.target;
         CHECK(target.valid());
-        CHECK(a->world().get<Transform>(ids[0]).pos.y>Fixed::fromRatio(6,10));
+        CHECK(a->world().get<Transform>(ids[0]).pos.y>Real::fromRatio(6,10));
         // Move the target perpendicular to the original line after launch.
         auto& tr=a->world().get<Transform>(target);
         tr.pos.z+=4_fx;tr.prevPos=tr.pos;
@@ -208,7 +208,7 @@ TEST(projectile_program_ballistic_arc_and_restore) {
     auto make=[&](){return fxSim(json.dump().c_str(),dummy(10,10)+dummy(15,10));};
     auto a=make(),b=make();castAbility(*a,findType(*a,"mage",1),0,kNullEntity,P(15,10));run(*a,0.5);
     auto ids=programEntities(*a);CHECK(ids.size()==3);
-    for(auto id:ids){auto& p=a->world().get<game::Projectile>(id);CHECK(p.program.ballistic);CHECK(p.program.gravity>Fixed{});CHECK(a->world().get<Transform>(id).pos.y>2_fx);}
+    for(auto id:ids){auto& p=a->world().get<game::Projectile>(id);CHECK(p.program.ballistic);CHECK(p.program.gravity>Real{});CHECK(a->world().get<Transform>(id).pos.y>2_fx);}
     CHECK(hpAt(*a,10,10)==1000_fx); // shot passes above the midpoint unit
     CHECK(b->deserialize(a->serialize()));CHECK(a->checksum()==b->checksum());
     for(int i=0;i<50;++i){a->step();b->step();CHECK(a->checksum()==b->checksum());}
@@ -227,14 +227,14 @@ TEST(projectile_program_planet_seam_chains_and_save) {
                             R"({"gravity":0.1,"verticalSpeed":0.1,"modifiers":[{"kind":"ricochet","count":2,"radius":8},{"kind":"flyThrough","count":2}]})"}) {
         auto rules=programRules(flight,10);auto a=makeSimJson(rules,map,2),b=makeSimJson(rules,map,2);
         const auto* surface=mod(*a).surface(*a);
-        auto point=[](Fixed x,Fixed z,int body=0){return game::Surface::anchor(body)+fxNormalize(Vec3{x,Fixed{},z})*20_fx;};
+        auto point=[](Real x,Real z,int body=0){return game::Surface::anchor(body)+fxNormalize(Vec3{x,Real{},z})*20_fx;};
         Entity caster=findType(*a,"mage",1);std::vector<Entity> targets;
         a->world().each<game::Unit,Owner>([&](Entity e,game::Unit&,Owner& o){if(o.player==2)targets.push_back(e);});
         auto put=[&](Entity e,Vec3 pos){a->world().get<Transform>(e).pos=pos;a->world().get<Transform>(e).prevPos=pos;};
-        put(caster,point(1_fx,Fixed::fromRatio(7,10)));put(targets[0],point(1_fx,1_fx));put(targets[1],point(Fixed::fromRatio(7,10),1_fx));put(targets[2],point(1_fx,1_fx,1));
-        castAbility(*a,caster,0,kNullEntity,point(Fixed::fromRatio(4,10),1_fx));run(*a,0.25);
+        put(caster,point(1_fx,Real::fromRatio(7,10)));put(targets[0],point(1_fx,1_fx));put(targets[1],point(Real::fromRatio(7,10),1_fx));put(targets[2],point(1_fx,1_fx,1));
+        castAbility(*a,caster,0,kNullEntity,point(Real::fromRatio(4,10),1_fx));run(*a,0.25);
         CHECK(!programEntities(*a).empty());
-        for(auto id:programEntities(*a)){auto pos=a->world().get<Transform>(id).pos;CHECK(surface->bodyAt(pos)==0);CHECK(fxAbs(surface->altitude(pos)-Fixed::fromRatio(6,10))<(Json::parse(flight).has("gravity")?Fixed::fromRatio(1,10):Fixed::fromRatio(1,50)));}
+        for(auto id:programEntities(*a)){auto pos=a->world().get<Transform>(id).pos;CHECK(surface->bodyAt(pos)==0);CHECK(fxAbs(surface->altitude(pos)-Real::fromRatio(6,10))<(Json::parse(flight).has("gravity")?Real::fromRatio(1,10):Real::fromRatio(1,50)));}
         CHECK(b->deserialize(a->serialize()));
         for(int i=0;i<40;++i){a->step();b->step();CHECK(a->checksum()==b->checksum());}
         CHECK(a->world().get<game::Unit>(targets[0]).hp<1000_fx);CHECK(a->world().get<game::Unit>(targets[1]).hp<1000_fx);

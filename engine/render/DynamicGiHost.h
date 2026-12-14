@@ -116,7 +116,7 @@ struct DynamicGiHost {
             lights.size()<=GiGpuSmallScene::kMaxLights && cfg.samples<=GiGpuSmallScene::kMaxSamples;
         if(backend!="cpu") {
             if(!fits)fallback="GPU capacity exceeded by geometry within GI reach or by lights; full scene retained on CPU";
-            else if(!d.supportsCompute())fallback="device has no compute; using CPU";
+            else if(!d.supportsResidentCompute())fallback="device has no compute; using CPU";
             else if(!(useGpu=gpu.initialize(d,cfg,lightReach)))fallback="GPU initialization rejected; using CPU";
             if(!useGpu && backend=="gpu")throw std::runtime_error(fallback);
         }
@@ -132,8 +132,9 @@ struct DynamicGiHost {
         if(!enabled || revision<=geometryRevision)return;
         if(!published){scene=std::move(next);geometryRevision=revision;return;}
         if(useGpu) {
-            if(!d.waitForSubmittedGpuWork())throw std::runtime_error("animated GI GPU fence failed");
-            gpu.poll();
+            if(!gpuIdle(d)) {   // WebGPU game build: published by update() once the in-flight GI job's fence completes
+                deferredScene_=next;deferredRevision_=revision;scene=std::move(next);geometryRevision=revision;converged=false;return;
+            }
             if(!gpu.publishGeometry(next,revision))throw std::runtime_error(gpu.diagnostic());
         } else if(!cpu.publishGeometry(next,revision))throw std::runtime_error("animated GI CPU geometry failed");
         scene=std::move(next);geometryRevision=revision;converged=false;
@@ -146,7 +147,7 @@ struct DynamicGiHost {
         if(next==environment)return true;
         environment=next;
         if(!published)return true;                                  // the first publication takes it
-        if(useGpu){if(!d.waitForSubmittedGpuWork())return false;gpu.poll();}
+        if(useGpu && !gpuIdle(d)){deferredEnvironment_=true;relighting=relighting||converged;converged=false;return true;}
         if(!(useGpu?gpu.publishEnvironment(scaledEnvironment()):cpu.publishEnvironment(scaledEnvironment())))return false;
         relighting=relighting||converged;converged=false;
         return true;
@@ -163,7 +164,7 @@ struct DynamicGiHost {
             const float next=baseIntensity[i]*scales[i];same=same&&next==lights[i].intensity;lights[i].intensity=next;
         }
         if(same||!published)return true;
-        if(useGpu){if(!d.waitForSubmittedGpuWork())return false;gpu.poll();}
+        if(useGpu && !gpuIdle(d)){deferredLights_=true;relighting=relighting||converged;converged=false;return true;}
         if(!(useGpu?gpu.publishLights(scaledLights()):cpu.publishLights(scaledLights())))return false;
         relighting=relighting||converged;converged=false;
         return true;
@@ -181,7 +182,8 @@ struct DynamicGiHost {
             if(!ok)throw std::runtime_error("dynamicGI source publication failed");
             published=true;
         }
-        if(useGpu){gpu.updateFrame(focus,32,attention_);converged=gpu.canPresent();}
+        if(useGpu && !publishDeferred())throw std::runtime_error(std::string("dynamicGI deferred publication failed: ")+gpu.diagnostic());
+        if(useGpu){gpu.updateFrame(focus,32,attention_);converged=gpu.canPresent()&&!deferredPending();}
         else {
             const auto stats=cpu.updateFrame(focus,attention_);if(!stats.canPresent)throw std::runtime_error("dynamicGI CPU update failed");
             converged=stats.pending==0;
@@ -210,8 +212,38 @@ struct DynamicGiHost {
             if(gpu.canPresent())return r.setDynamicGiOverlay(gpu);
             r.clearDynamicGiOverlay();return true;
         }
-        if(!converged && showWhileConverging && !useGpu && published)return r.setDynamicGiOverlay(cpu);
+        if(!converged && showWhileConverging) {
+            // CPU: the published atlas so far. GPU backend (native): its atlas once it can present, until then no
+            // GI overlay; failing here stopped native renderbench walks of recipes made for WebGL2 (perf-regress).
+            if(!useGpu)return published?r.setDynamicGiOverlay(cpu):(r.clearDynamicGiOverlay(),true);
+            if(gpu.canPresent())return r.setDynamicGiOverlay(gpu);
+            r.clearDynamicGiOverlay();return true;
+        }
         return converged && (useGpu?r.setDynamicGiOverlay(gpu):r.setDynamicGiOverlay(cpu));
+    }
+    // GPU idle for a source change. Devices that can block wait for submitted work; WebGPU without ASYNCIFY
+    // cannot, so the change is kept and published by update() after the in-flight job's fence (W6).
+    bool gpuIdle(gfx::Device& d) {
+        if(!gpu.busy())return true;
+        if(d.supportsCompute() && d.waitForSubmittedGpuWork()){gpu.poll();return !gpu.busy();}
+        gpu.poll();
+        return !gpu.busy();
+    }
+    std::shared_ptr<const render::GiChunkedGeometrySnapshot> deferredScene_;
+    uint64_t deferredRevision_=0;
+    bool deferredEnvironment_=false,deferredLights_=false;
+    bool deferredPending() const {return deferredScene_||deferredEnvironment_||deferredLights_;}
+    bool publishDeferred() {
+        if(!deferredPending())return true;
+        gpu.poll();
+        if(gpu.busy())return true;
+        if(deferredScene_){
+            if(!gpu.publishGeometry(deferredScene_,deferredRevision_))return false;
+            deferredScene_.reset();started=std::chrono::steady_clock::now();
+        }
+        if(deferredLights_){if(!gpu.publishLights(scaledLights()))return false;deferredLights_=false;}
+        if(deferredEnvironment_){if(!gpu.publishEnvironment(scaledEnvironment()))return false;deferredEnvironment_=false;}
+        return true;
     }
     bool shutdownAfterGpuIdle(gfx::Device& d,render::Renderer3D& r) {
         r.clearDynamicGiOverlay();

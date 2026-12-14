@@ -58,7 +58,11 @@
     "examples/studio-plugins/hello-studio/plugin.json",
     "examples/studio-plugins/hello-studio/main.js",
     "apps/studio-web/src/panels/generated/PluginManagerPanel.css",
-    "docs/agent-handoffs/studio-plugin-extensions-p5b.md"
+    "docs/agent-handoffs/studio-plugin-extensions-p5b.md",
+    "apps/editor/core/PackageTool.cpp",
+    "tools/studio-plugins/catalog.json",
+    "tests/studio_plugins/bundle_tools.py",
+    "apps/studio-native/CMakeLists.txt"
   ],
   "traits": {
     "editable": true,
@@ -69,7 +73,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "P0 contribution registry; P1 package format aiverse-studio-plugin-1, enable/disable state, permissions record, trusted-install consent and a generic native loader without plugin ids. P2 trusted runtime activate(studio) with hot reload and safe mode. P3 sandboxed plugins in isolated frames with permission-checked RPC. P4 slots in Inspector/Hierarchy/Assets/Scene/status bar and wrap/replace/hide of built-in parts and whole windows (studioSurfaces.ts). P6/P6b Ed25519 build signatures by verified authors, kept next to each plugin in the catalog repository (signatures.json, sign.py builds --into / apply) instead of a whole-index signature; with keys listed, full access needs the author's signature (verified-authors.json schema 3; keys not yet published). Mac gate fix: sandbox frames load in WKWebView/WebKitGTK (child frames limited to about:srcdoc). P5a JS operations of UI plugins (contributes.ops) callable by MCP through the Studio agent link, studio_plugin_runtime MCP op. P5b Dev mode: per-user switch with a warning, install/reload of a plugin folder (trusted included), turning it off disables folder plugins; tools/studio-plugins/sdk.py digest/check/pack; example examples/studio-plugins/hello-studio; MCP studio_plugin_dev. Plugin Manager: search, list, plugin page with media/description/version/dependency cards, download progress. Verified author mark (verified-authors.json, chromealex by default); Mac review fixes.",
+      "note": "P0 contribution registry; P1 package format aiverse-studio-plugin-1, enable/disable state, permissions record, trusted-install consent and a generic native loader without plugin ids. P2 trusted runtime activate(studio) with hot reload and safe mode. P3 sandboxed plugins in isolated frames with permission-checked RPC. P4 slots in Inspector/Hierarchy/Assets/Scene/status bar and wrap/replace/hide of built-in parts and whole windows (studioSurfaces.ts). P6/P6b Ed25519 build signatures by verified authors, kept next to each plugin in the catalog repository (signatures.json, sign.py builds --into / apply) instead of a whole-index signature; with keys listed, full access needs the author's signature (verified-authors.json schema 3 lists the chromealex key; all catalog builds signed in AIVERSE-PACKAGES 914d683). Mac gate fix: sandbox frames load in WKWebView/WebKitGTK (child frames limited to about:srcdoc). P5a JS operations of UI plugins (contributes.ops) callable by MCP through the Studio agent link, studio_plugin_runtime MCP op. P5b Dev mode: per-user switch with a warning, install/reload of a plugin folder (trusted included), turning it off disables folder plugins; tools/studio-plugins/sdk.py digest/check/pack; example examples/studio-plugins/hello-studio; MCP studio_plugin_dev. Plugin Manager: search, list, plugin page with media/description/version/dependency cards, download progress. Verified author mark (verified-authors.json, chromealex by default); Mac review fixes.",
       "evidence": [
         "apps/studio-web/src/contributions.ts",
         "apps/editor/core/StudioPlugin.cpp",

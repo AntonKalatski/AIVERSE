@@ -10,7 +10,7 @@ inline bool studioSceneViewAgentOperation(const std::string& op){
 inline const char* studioAgentHistoryPolicy(const std::string& op){
     static const std::set<std::string> reads={
         "world_entity","world_entities","world_regions_status",
-        "geometry_stats","editor_windows","play_status","studio_runtime_entities","studio_runtime_inspect","studio_runtime_regions","studio_runtime_ai_dataset","studio_play_review_preview","studio_device_telemetry",
+        "geometry_stats","editor_windows","editor_ui_state","play_status","studio_runtime_entities","studio_runtime_inspect","studio_runtime_regions","studio_runtime_ai_dataset","studio_play_review_preview","studio_device_telemetry",
         "animation_editor","overlay_preview","overlay_plan_preview","overlay_placement_preview",
         "lightbake_status","lightbake_get","mcp_registry","simulation_budget_plan","game_info","rules_get","rules_list",
         "region_list","map_list","map_info","map_ascii","map_get","map_validate","entity_list","planet_forest_get",
@@ -28,13 +28,13 @@ inline const char* studioAgentHistoryPolicy(const std::string& op){
         "field_paint","region_name","region_paint","entity_place","entity_update","entity_delete",
         "road_toggle","player_set","player_remove","planet_forest_set","planet_forest_plant","planet_forest_move","planet_forest_remove"
     };
-    static const std::set<std::string> project={"rules_set","rules_merge","rules_delete","set_manifest"};
+    static const std::set<std::string> project={"rules_set","rules_merge","rules_delete","set_manifest","web_graphics"};
     static const std::set<std::string> assets={"studio_asset_meta_patch","studio_asset_folder_create","studio_asset_move_commit","studio_asset_delete","ai_graph_set","ai_model_set"};
     if(op=="studio_preview_session")return "view";
     if(op=="studio_play_review_apply")return "map";
     if(op=="play_start"||op=="play_stop"||op=="studio_runtime_edit"||op=="studio_runtime_profile"||op=="studio_compute_profile"||op=="physis_nature_preview")return "runtime";
     if(reads.count(op))return "read";
-    if(op=="editor_select" || op=="editor_theme" || op=="editor_window" || op=="view_wind" || op=="view_postfx" || studioSceneViewAgentOperation(op))return "view";
+    if(op=="editor_select" || op=="editor_theme" || op=="editor_window" || op=="editor_ui" || op=="view_wind" || op=="view_postfx" || studioSceneViewAgentOperation(op))return "view";
     if(map.count(op))return "map";
     if(project.count(op))return "project";
     if(assets.count(op))return "assets";

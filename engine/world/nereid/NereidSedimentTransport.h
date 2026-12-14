@@ -48,20 +48,20 @@ namespace sediment_detail {
 inline uint64_t absoluteRaw(int64_t value){
     return value<0 ? uint64_t(0)-uint64_t(value) : uint64_t(value);
 }
-inline uint32_t absoluteFlowCmPerSec(Fixed flow){
-    const uint64_t raw=absoluteRaw(flow.raw);
-    const uint64_t speed=raw>50000ull*Fixed::kOne/100 ?
-        50000ull:(raw*100ull+Fixed::kOne/2)/Fixed::kOne;
+inline uint32_t absoluteFlowCmPerSec(Real flow){
+    const uint64_t raw=absoluteRaw(q16(flow));
+    const uint64_t speed=raw>50000ull*kQ16One/100 ?
+        50000ull:(raw*100ull+kQ16One/2)/kQ16One;
     return uint32_t(speed);
 }
 // Shared fractional advection kernel. distance is in centimetres, velocity
 // is Fixed m/s. Split the volume product to avoid overflow for cm^3 banks.
-inline uint64_t transferFractionMicro(Fixed velocity,uint32_t distanceCm,uint32_t dtMs){
+inline uint64_t transferFractionMicro(Real velocity,uint32_t distanceCm,uint32_t dtMs){
     if(!distanceCm)return 0;
     constexpr uint64_t micro=1000000;
-    const auto bounded=std::min<uint64_t>(absoluteRaw(velocity.raw),50000ull*Fixed::kOne/100);
+    const auto bounded=std::min<uint64_t>(absoluteRaw(q16(velocity)),50000ull*kQ16One/100);
     return std::min<uint64_t>(micro,bounded*100ull*dtMs*1000ull/
-        (uint64_t(Fixed::kOne)*distanceCm));
+        (uint64_t(kQ16One)*distanceCm));
 }
 inline uint64_t fractionalTransfer(uint64_t amount,uint64_t fraction,uint32_t& carry){
     constexpr uint64_t micro=1000000;
@@ -119,7 +119,7 @@ inline SedimentTransportStep advectSuspendedSediment(
         if(!source.waterBody.valid() ||
            !source.wetContactPermille || !source.suspendedCm)
             continue;
-        const auto xRaw=source.flow.x.raw,zRaw=source.flow.z.raw;
+        const auto xRaw=q16(source.flow.x),zRaw=q16(source.flow.z);
         const bool alongX=sediment_detail::absoluteRaw(xRaw)>=
                           sediment_detail::absoluteRaw(zRaw);
         const int64_t direction=alongX ?

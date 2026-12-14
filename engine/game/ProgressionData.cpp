@@ -32,14 +32,14 @@ void touch(const Json& j) {
     if (j.isObject()) for (const auto& [k, v] : j.members()) { (void)v; touch(j[k]); }
     else if (j.isArray()) for (size_t i = 0; i < j.size(); ++i) touch(j[i]);
 }
-Fixed seconds(const Json& j, const char* key, Fixed def, const std::string& where) {
+Real seconds(const Json& j, const char* key, Real def, const std::string& where) {
     if (!j.has(key)) return def;
     if (!j[key].isNumber()) bad(where + "." + key, "expected seconds");
-    Fixed v = j[key].fx();
-    if (v.raw < 0 || v > Fixed::fromInt(100000)) bad(where + "." + key, "must be 0..100000 seconds");
+    Real v = j[key].fx();
+    if (v < Real{} || v > Real::fromInt(100000)) bad(where + "." + key, "must be 0..100000 seconds");
     return v;
 }
-int64_t milli(Fixed v) { return (v.raw * 1000 + (v.raw >= 0 ? 32768 : -32768)) / 65536; }
+int64_t milli(Real v) { return (q16(v) * 1000 + (v >= Real{} ? 32768 : -32768)) / 65536; }
 
 // Bullet variants: every projectile weapon of a progression unit type x every non-empty subset of bullet perks.
 void buildVariants(Rules& r, ProgressionRules& p) {
@@ -67,7 +67,7 @@ void buildVariants(Rules& r, ProgressionRules& p) {
     for (size_t t = 0; t < r.types.size(); ++t) {
         if (!p.typeUnit[t]) continue;
         size_t pw = 0;
-        for (size_t w = 0; w < r.types[t].weapons.size() && w < 4; ++w) pw += r.types[t].weapons[w].projectileSpeed.raw > 0;
+        for (size_t w = 0; w < r.types[t].weapons.size() && w < 4; ++w) pw += r.types[t].weapons[w].projectileSpeed > Real{};
         all += pw * ((size_t(1) << k) - 1);
         own += pw * ((size_t(1) << std::popcount(p.bulletMaskOf[t])) - 1);
     }
@@ -78,7 +78,7 @@ void buildVariants(Rules& r, ProgressionRules& p) {
         auto& ut = r.types[t];
         for (size_t w = 0; w < ut.weapons.size() && w < 4; ++w) {
             const WeaponDef& wd = ut.weapons[w];
-            if (wd.projectileSpeed.raw <= 0) continue;
+            if (wd.projectileSpeed <= Real{}) continue;
             for (uint32_t mask = 1; mask < (1u << k); ++mask) {
                 if (mask & ~applicable) continue;
                 ProgFlightVariant v;
@@ -170,7 +170,7 @@ void loadProgressionRules(Rules& r, const Json& j0, EffectParser& ep) {
         if (e.has("onHit")) x.onHit = int16_t(ep.payload("progression." + where + " onHit", e["onHit"]));
         if (e.has("onHitChance")) {
             x.onHitChance = e["onHitChance"].fx();
-            if (x.onHitChance.raw < 0 || x.onHitChance > Fixed::fromInt(1)) bad(where + ".onHitChance", "must be 0..1");
+            if (x.onHitChance < Real{} || x.onHitChance > Real::fromInt(1)) bad(where + ".onHitChance", "must be 0..1");
         }
         if (e.has("everyNth")) {
             const int64_t n = e["everyNth"].integer(0);
@@ -208,26 +208,26 @@ void loadProgressionRules(Rules& r, const Json& j0, EffectParser& ep) {
         p.pickup.grabRadius = pk.getFx("grabRadius", p.pickup.grabRadius);
         p.pickup.attractSpeed = pk.getFx("attractSpeed", p.pickup.attractSpeed);   // units / s (per tick at setup)
         p.pickup.attractAccel = pk.getFx("attractAccel", p.pickup.attractAccel);   // units / s^2
-        p.pickup.maxSpeed = pk.getFx("maxSpeed", Fixed::fromInt(40));
-        p.pickup.lifetime = uint32_t(milli(seconds(pk, "lifetime", Fixed{}, "pickups")));   // ms (ticks at setup)
-        p.pickup.landing = uint32_t(milli(seconds(pk, "landing", Fixed{}, "pickups")));
+        p.pickup.maxSpeed = pk.getFx("maxSpeed", Real::fromInt(40));
+        p.pickup.lifetime = uint32_t(milli(seconds(pk, "lifetime", Real{}, "pickups")));   // ms (ticks at setup)
+        p.pickup.landing = uint32_t(milli(seconds(pk, "landing", Real{}, "pickups")));
         p.pickup.maxOrbs = uint32_t(num(pk, "maxOrbs", 1024, 1, 65536, "pickups."));
-    } else p.pickup.maxSpeed = Fixed::fromInt(40);
+    } else p.pickup.maxSpeed = Real::fromInt(40);
     if (j.has("summons")) {
         const Json& sm = j["summons"];
         keysOnly(sm, "summons", {"progress", "cooldown", "maxAllies", "charges", "chargeRecharge", "resetOnExit"});
-        p.summon.progressTicks = uint32_t(milli(seconds(sm, "progress", Fixed::fromInt(9), "summons")));   // ms (ticks at setup)
-        p.summon.cooldownTicks = uint32_t(milli(seconds(sm, "cooldown", Fixed{}, "summons")));
+        p.summon.progressTicks = uint32_t(milli(seconds(sm, "progress", Real::fromInt(9), "summons")));   // ms (ticks at setup)
+        p.summon.cooldownTicks = uint32_t(milli(seconds(sm, "cooldown", Real{}, "summons")));
         p.summon.maxAllies = uint32_t(num(sm, "maxAllies", 15, 0, 65536, "summons."));
         p.summon.charges = uint32_t(num(sm, "charges", 0, 0, 1000, "summons."));
-        p.summon.chargeRecharge = uint32_t(milli(seconds(sm, "chargeRecharge", Fixed{}, "summons")));
+        p.summon.chargeRecharge = uint32_t(milli(seconds(sm, "chargeRecharge", Real{}, "summons")));
         p.summon.resetOnExit = sm.getBool("resetOnExit", true);
     } else p.summon.progressTicks = 9000;
     if (j.has("squad")) {
         const Json& sq = j["squad"];
         keysOnly(sq, "squad", {"follow", "lifetime"});
         p.allyFollow = sq.getFx("follow", p.allyFollow);
-        p.allyLifetimeSeconds = seconds(sq, "lifetime", Fixed{}, "squad");
+        p.allyLifetimeSeconds = seconds(sq, "lifetime", Real{}, "squad");
     }
     p.critDamageMilli = num(j, "critDamage", 2000, 0, 1000000, "");
     // ---- players, kills, orbs

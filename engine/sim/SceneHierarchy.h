@@ -32,7 +32,7 @@ inline AffineTransform multiplyAffine(const AffineTransform& a,const AffineTrans
     AffineTransform result;
     for(size_t row=0;row<3;++row)
         for(size_t col=0;col<4;++col) {
-            Fixed value=col==3?a.at(row,3):Fixed{};
+            Real value=col==3?a.at(row,3):Real{};
             for(size_t k=0;k<3;++k)value+=a.at(row,k)*b.at(k,col);
             result.m[row*4+col]=value;
         }

@@ -17,24 +17,24 @@ namespace clipmap_tile_detail {
 inline bool samePoint(const Vec3& a,const Vec3& b) {
     return a.x==b.x&&a.y==b.y&&a.z==b.z;
 }
-inline std::optional<int64_t> exactCm(Fixed v,int64_t limit) {
-    if(v.raw< -limit*Fixed::kOne/100-Fixed::kOne||
-       v.raw>limit*Fixed::kOne/100+Fixed::kOne)return std::nullopt;
-    const int64_t n=v.raw*100;
-    const int64_t cm=n>=0?(n+Fixed::kOne/2)/Fixed::kOne:(n-Fixed::kOne/2)/Fixed::kOne;
-    if(cm< -limit||cm>limit||Fixed::fromRatio(cm,100)!=v)return std::nullopt;
+inline std::optional<int64_t> exactCm(Real v,int64_t limit) {
+    if(q16(v)< -limit*kQ16One/100-kQ16One||
+       q16(v)>limit*kQ16One/100+kQ16One)return std::nullopt;
+    const int64_t n=q16(v)*100;
+    const int64_t cm=n>=0?(n+kQ16One/2)/kQ16One:(n-kQ16One/2)/kQ16One;
+    if(cm< -limit||cm>limit||Real::fromRatio(cm,100)!=v)return std::nullopt;
     return cm;
 }
 inline bool regularGrid(const TerrainPatch& p) {
     if(p.clippedSurface||!validTerrainPatchTopology(p)||
        p.heightsCm.size()!=size_t(p.resolution)*p.resolution)return false;
     const uint32_t n=p.resolution;
-    const Vec3 origin{Fixed::fromInt(int64_t(p.cell.x)*p.cellSizeMetres),{},
-                      Fixed::fromInt(int64_t(p.cell.z)*p.cellSizeMetres)};
+    const Vec3 origin{Real::fromInt(int64_t(p.cell.x)*p.cellSizeMetres),{},
+                      Real::fromInt(int64_t(p.cell.z)*p.cellSizeMetres)};
     const auto point=[&](uint32_t x,uint32_t z) {
-        return origin+Vec3{Fixed::fromRatio(int64_t(x)*p.cellSizeMetres,n-1),
-                           Fixed::fromRatio(p.heightsCm[size_t(z)*n+x],100),
-                           Fixed::fromRatio(int64_t(z)*p.cellSizeMetres,n-1)};
+        return origin+Vec3{Real::fromRatio(int64_t(x)*p.cellSizeMetres,n-1),
+                           Real::fromRatio(p.heightsCm[size_t(z)*n+x],100),
+                           Real::fromRatio(int64_t(z)*p.cellSizeMetres,n-1)};
     };
     size_t i=0;
     for(uint32_t z=0;z+1<n;++z)for(uint32_t x=0;x+1<n;++x) {
@@ -86,7 +86,7 @@ inline TerraWeaveClipmapTileCertificate makeTerraWeaveClipmapTileCertificate(
             auto& profile=out.edges[side];
             profile.reserve(n);
             for(uint32_t i=0;i<n;++i) {
-                const auto along=exactCm(Fixed::fromRatio(int64_t(i)*visual.cellSizeMetres,n-1),
+                const auto along=exactCm(Real::fromRatio(int64_t(i)*visual.cellSizeMetres,n-1),
                                          span);
                 const uint32_t x=side==0?0:side==1?n-1:i;
                 const uint32_t z=side==2?0:side==3?n-1:i;
@@ -105,13 +105,13 @@ inline TerraWeaveClipmapTileCertificate makeTerraWeaveClipmapTileCertificate(
     struct Segment {int64_t a=0,b=0;int32_t ha=0,hb=0;};
     std::array<std::vector<Segment>,4> edges;
     std::array<bool,4> invalid{};
-    const Fixed xMin=Fixed::fromRatio(x0,100),xMax=Fixed::fromRatio(x0+span,100);
-    const Fixed zMin=Fixed::fromRatio(z0,100),zMax=Fixed::fromRatio(z0+span,100);
+    const Real xMin=Real::fromRatio(x0,100),xMax=Real::fromRatio(x0+span,100);
+    const Real zMin=Real::fromRatio(z0,100),zMax=Real::fromRatio(z0+span,100);
     for(const auto& tri:visual.collision) {
         const Vec3 v[3]={tri.a,tri.b,tri.c};
         for(size_t i=0;i<3;++i) {
             const auto& a=v[i];const auto& b=v[(i+1)%3];
-            const auto add=[&](size_t side,Fixed aa,Fixed bb) {
+            const auto add=[&](size_t side,Real aa,Real bb) {
                 if(invalid[side])return;
                 const auto u=exactCm(aa,kWorldLimitCm),w=exactCm(bb,kWorldLimitCm);
                 const auto ha=exactCm(a.y,clipmap_coverage_detail::maxHeightCm);

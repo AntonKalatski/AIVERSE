@@ -8,16 +8,16 @@ inline constexpr uint32_t kMaxCadenceShotsPerTick = 32;
 
 // A ready weapon has no accumulated credit. Only crossing zero from an
 // outstanding cooldown earns the remainder of this simulation tick.
-inline Fixed advanceWeaponCadence(Fixed remaining, Fixed elapsed, bool precise) {
-    if (remaining.raw <= 0) return Fixed{};
-    const Fixed next = remaining - fxMax(Fixed{}, elapsed);
-    return precise ? next : fxMax(Fixed{}, next);
+inline Real advanceWeaponCadence(Real remaining, Real elapsed, bool precise) {
+    if (remaining <= Real{}) return Real{};
+    const Real next = remaining - fxMax(Real{}, elapsed);
+    return precise ? next : fxMax(Real{}, next);
 }
-inline bool cadenceReady(Fixed remaining) { return remaining.raw <= 0; }
+inline bool cadenceReady(Real remaining) { return remaining <= Real{}; }
 // Only call after the owner accepts a shot (ammo, target, charge, etc.).
-inline Fixed acceptCadenceShot(Fixed remaining, Fixed period, bool precise) {
+inline Real acceptCadenceShot(Real remaining, Real period, bool precise) {
     return precise ? remaining + period : period;
 }
 // Discard unused credit at the tick boundary (blocked, idle or budget exhausted).
-inline Fixed finishWeaponCadence(Fixed remaining) { return fxMax(Fixed{}, remaining); }
+inline Real finishWeaponCadence(Real remaining) { return fxMax(Real{}, remaining); }
 } // namespace aiverse::lib::mechanics

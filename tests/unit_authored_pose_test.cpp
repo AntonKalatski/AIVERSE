@@ -71,7 +71,7 @@ int aiverseMain(int, char**) {
     {
         auto plain = make(baseMap(base), base);
         const std::string bytes = plain->serialize();
-        check(bytes.size() > 8 && uint8_t(bytes[4]) == 9, "map without Transform changed the save version");
+        check(bytes.size() > 8 && uint8_t(bytes[4])==(aiverse::kDeterministicSimulation?9:15), "map without Transform changed the save version");
     }
     Json map = baseMap(base);
     auto& entities = map.member("entities");
@@ -84,9 +84,9 @@ int aiverseMain(int, char**) {
     const Entity posed = findAt(*sim, 9.6f, 18.2f), yawOnly = findAt(*sim, 9.6f, 9.8f);
     check(posed.valid() && yawOnly.valid(), "authored entities not spawned");
     const auto* pose = sim->world().tryGet<g::AuthoredPose>(posed);
-    check(pose && pose->hasY && pose->y == Fixed::fromRatio(5, 2), "Transform Y not applied");
-    check(pose->rotX == Fixed::fromInt(10) && pose->rotZ == Fixed::fromInt(-20), "Transform X/Z rotation not applied");
-    check(pose->scale.x == Fixed::fromInt(2) && pose->scale.y == Fixed::fromInt(1) && pose->scale.z == Fixed::fromRatio(1, 2), "Transform scale not applied");
+    check(pose && pose->hasY && pose->y == Real::fromRatio(5, 2), "Transform Y not applied");
+    check(pose->rotX == Real::fromInt(10) && pose->rotZ == Real::fromInt(-20), "Transform X/Z rotation not applied");
+    check(pose->scale.x == Real::fromInt(2) && pose->scale.y == Real::fromInt(1) && pose->scale.z == Real::fromRatio(1, 2), "Transform scale not applied");
     check(!sim->world().tryGet<g::AuthoredPose>(yawOnly), "yaw-only Transform must not add a pose");
     // Transform yaw 90 (counter-clockwise) == map facing 270 (west): forward -X.
     for (Entity e : {posed, yawOnly}) {
@@ -99,7 +99,7 @@ int aiverseMain(int, char**) {
     auto loaded = make(map, base); std::string error;
     check(loaded->deserialize(bytes, &error), "reload: " + error);
     check(loaded->checksum() == sim->checksum(), "reloaded checksum mismatch");
-    check(loaded->world().tryGet<g::AuthoredPose>(posed) && loaded->world().get<g::AuthoredPose>(posed).scale.x == Fixed::fromInt(2), "pose lost on reload");
+    check(loaded->world().tryGet<g::AuthoredPose>(posed) && loaded->world().get<g::AuthoredPose>(posed).scale.x == Real::fromInt(2), "pose lost on reload");
     // Bad values are rejected at setup, like Studio does.
     Json bad = baseMap(base);
     bad.member("entities").at(1).set("components", Json::parse(R"({"Transform":{"scale":0}})"));

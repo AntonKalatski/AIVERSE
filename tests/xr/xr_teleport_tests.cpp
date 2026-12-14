@@ -99,7 +99,7 @@ int main() {
     auto res = ax::applyXrTeleportCommands(world, cmds, tick);
     CHECK(res.size() == 2 && res[0].accepted() && res[1].reject == ax::XrTeleportReject::NoRig);
     auto& t = world.get<aiverse::Transform>(rig);
-    CHECK(t.pos == v3(1, 0, -4) && t.prevPos == t.pos && t.yaw == aiverse::Fixed::fromRatio(1, 8));
+    CHECK(t.pos == v3(1, 0, -4) && t.prevPos == t.pos && t.yaw == aiverse::Real::fromRatio(1, 8));
     // Cooldown: an immediate second jump is refused, accepted after 0.25 s of ticks.
     cmds = {{rig, v3(1, 0, -6), Real{}}};
     CHECK(ax::applyXrTeleportCommands(world, cmds, tick)[0].reject == ax::XrTeleportReject::Cooldown);
@@ -117,7 +117,7 @@ int main() {
     cmds = {{rig, v3(1, 0, -5), Real::fromInt(3)}};
     const auto yawBefore = t.yaw;
     CHECK(ax::applyXrTeleportCommands(world, cmds, tick)[0].accepted());
-    CHECK(ax::detail::wrapTurns(t.yaw - yawBefore) == aiverse::Fixed::fromRatio(1, 2));
+    CHECK(ax::detail::wrapTurns(t.yaw - yawBefore) == aiverse::Real::fromRatio(1, 2));
     // Persistence.
     {
         ax::XrTeleporter saved; saved.maxDistance = Real::fromInt(9); saved.cooldownLeft = Real::fromRatio(1, 10);

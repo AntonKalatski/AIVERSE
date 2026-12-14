@@ -222,7 +222,7 @@ TEST(view_scripts_read_live_game_data_of_neutral_props) {
     Simulation sim(SimConfig{}, std::make_unique<game::GameCore>());
     sim.setup(rules, map);
     const int t = mod(sim).rules().findType("footman");
-    mod(sim).spawn(sim, uint16_t(t), 0, {Fixed::fromInt(12), Fixed{}, Fixed::fromInt(12)});   // a neutral prop
+    mod(sim).spawn(sim, uint16_t(t), 0, {Real::fromInt(12), Real{}, Real::fromInt(12)});   // a neutral prop
     game::ViewScripts vs;
     CHECK(vs.load(sim, rules, map, 1));
     vs.attach(sim);
@@ -239,7 +239,7 @@ TEST(view_scripts_read_live_game_data_of_neutral_props) {
     // reading from the view changes nothing in the simulation (the world copy is still written lazily)
     Simulation ref(SimConfig{}, std::make_unique<game::GameCore>());
     ref.setup(rules, map);
-    mod(ref).spawn(ref, uint16_t(t), 0, {Fixed::fromInt(12), Fixed{}, Fixed::fromInt(12)});
+    mod(ref).spawn(ref, uint16_t(t), 0, {Real::fromInt(12), Real{}, Real::fromInt(12)});
     for (int i = 0; i < 5; ++i) ref.step();
     CHECK(ref.checksum() == sim.checksum());
 }
@@ -279,6 +279,20 @@ TEST(graphics_setting_from_game_json_and_command_line) {
     CHECK(platform::wantWebGPU(web, ""));
     CHECK(!platform::wantWebGPU(web, "webgl2"));
     CHECK(platform::wantWebGPU(AppConfig{}, "") == platform::kWebGPUByDefault);
+    // Device policy of the auto choice (docs/webgpu.md "Device policy"): Adreno 6xx and older start on WebGL2.
+    CHECK(!platform::webGPUAutoPrefersWebGL2("qualcomm", "adreno-6xx", "").empty());
+    CHECK(!platform::webGPUAutoPrefersWebGL2("", "", "Adreno (TM) 610").empty());
+    CHECK(!platform::webGPUAutoPrefersWebGL2("Qualcomm", "", "").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("qualcomm", "adreno-7xx", "").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("", "", "Adreno (TM) 830").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("qualcomm", "", "Adreno X1-85").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("apple", "metal-3", "").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("arm", "valhall", "Mali-G57").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("google", "swiftshader", "").empty());
+    CHECK(platform::webGPUAskedExplicitly(AppConfig{}, "webgpu"));
+    CHECK(!platform::webGPUAskedExplicitly(AppConfig{}, ""));
+    CHECK(platform::webGPUAskedExplicitly(web, ""));          // game.json "webgpu"
+    CHECK(!platform::webGPUAskedExplicitly(web, "webgl2"));
     AppConfig desktop;   // web names on a desktop keep GL
     platform::applyGraphicsSettings(desktop, Json::string("webgpu"), "linux");
     CHECK(!platform::wantVulkan(desktop));
@@ -338,7 +352,7 @@ TEST(projectile_origin_versioned_archive) {
     projectile::State state;
     state.origin = projectile::FlightOrigin::Ricochet;
     state.enabled = true;
-    state.age = Fixed::fromRatio(1,2);
+    state.age = Real::fromRatio(1,2);
     for(uint32_t version : {12u,13u}) {
         std::string bytes;
         Archive out(&bytes); out.formatVersion=version; out(state);
@@ -367,19 +381,19 @@ TEST(projectile_shared_branch_provenance) {
     modifier.timed=true;
     flight.modifiers.push_back(modifier);
     projectile::State parent;
-    Fixed speed=1_fx;
-    projectile::initialize(parent,speed,flight,{1_fx,Fixed{},Fixed{}});
+    Real speed=1_fx;
+    projectile::initialize(parent,speed,flight,{1_fx,Real{},Real{}});
     int children=0;
-    projectile::split(parent,speed,flight,0,{Fixed{},1_fx,Fixed{}},[&](projectile::Branch child) {
+    projectile::split(parent,speed,flight,0,{Real{},1_fx,Real{}},[&](projectile::Branch child) {
         ++children;
         CHECK(child.state.origin==projectile::FlightOrigin::Split);
     });
     CHECK(children==2);
     CHECK(parent.origin==projectile::FlightOrigin::Emission);
     flight.modifiers[0].kind=projectile::ProjectileModKind::Ricochet;
-    projectile::initialize(parent,speed,flight,{1_fx,Fixed{},Fixed{}});
-    auto child=projectile::contact(parent,speed,flight,[](size_t){},[](Fixed)->std::optional<projectile::Target> {
-        return projectile::Target{Entity{1,1},{Fixed{},Fixed{},1_fx}};
+    projectile::initialize(parent,speed,flight,{1_fx,Real{},Real{}});
+    auto child=projectile::contact(parent,speed,flight,[](size_t){},[](Real)->std::optional<projectile::Target> {
+        return projectile::Target{Entity{1,1},{Real{},Real{},1_fx}};
     });
     CHECK(child.has_value());
     if(child)CHECK(child->state.origin==projectile::FlightOrigin::Ricochet);
@@ -415,7 +429,7 @@ TEST(fx_motion_finished_without_rendered_entity) {
     game::GameFx bridge;
     CHECK(bridge.init(ps,mod(*sim).rules(),Json::parse(R"({"events":{"trail":"terminal-trail"}})")));
     sim->addSystem("test.motion.finished",[](Simulation& s){
-        auto event=SimEvent::motionFinished(Entity{9000,1},{1_fx,Fixed{},Fixed{}});
+        auto event=SimEvent::motionFinished(Entity{9000,1},{1_fx,Real{},Real{}});
         event.motion=std::make_shared<const MotionPathPresentation>(MotionPathPresentation{{},false});
         s.emit(event);
     });
@@ -433,21 +447,21 @@ TEST(attack_phase_fractional_time_is_conserved) {
     using namespace aiverse;
     using namespace lib::mechanics;
     AttackTimingState state;
-    beginAttackWindup(state,Entity{1,1},Fixed::fromRatio(3,100));
-    const Fixed tick=Fixed::fromRatio(5,100);
+    beginAttackWindup(state,Entity{1,1},Real::fromRatio(3,100));
+    const Real tick=Real::fromRatio(5,100);
     auto step=consumeAttackPhase(state,tick);
     CHECK(step.complete);
-    CHECK(step.unused==tick-Fixed::fromRatio(3,100));
-    Fixed cooldown=Fixed::fromRatio(1,100);
-    commitAttackRelease(state,Fixed::fromRatio(15,1000));
+    CHECK(step.unused==tick-Real::fromRatio(3,100));
+    Real cooldown=Real::fromRatio(1,100);
+    commitAttackRelease(state,Real::fromRatio(15,1000));
     auto rest=consumeAttackRest(state,cooldown,step.unused);
     CHECK(rest.recoveryCompleted && state.phase==WeaponAttackPhase::Idle);
-    CHECK(rest.available==step.unused-Fixed::fromRatio(15,1000));
-    CHECK(cooldown==Fixed{});
-    beginAttackWindup(state,Entity{1,1},Fixed::fromRatio(3,100));
+    CHECK(rest.available==step.unused-Real::fromRatio(15,1000));
+    CHECK(cooldown==Real{});
+    beginAttackWindup(state,Entity{1,1},Real::fromRatio(3,100));
     step=consumeAttackPhase(state,rest.available);
-    CHECK(!step.complete && step.unused==Fixed{});
-    CHECK(state.remaining==Fixed::fromRatio(3,100)-rest.available);
+    CHECK(!step.complete && step.unused==Real{});
+    CHECK(state.remaining==Real::fromRatio(3,100)-rest.available);
 }
 
 TEST(precise_windup_cooldown_preserves_authored_period) {
@@ -463,8 +477,8 @@ TEST(precise_windup_cooldown_preserves_authored_period) {
     int releases=0;
     for(int tick=0;tick<200;++tick){sim->step();for(const auto& event:sim->events())if(event.a==shooter&&event.type==game::kEvAttackReleased)++releases;}
     const auto elapsed=sim->dt()*200;
-    const auto period=Fixed::fromRatio(3,10)+Fixed::fromRatio(2,100);
-    CHECK(releases==int(((elapsed-Fixed::fromRatio(3,10))/period).floorInt())+1);
+    const auto period=Real::fromRatio(3,10)+Real::fromRatio(2,100);
+    CHECK(releases==int(((elapsed-Real::fromRatio(3,10))/period).floorInt())+1);
     const auto saved=sim->serialize(); CHECK(!saved.empty());
     for(int i=0;i<30;++i)sim->step();
     const auto expected=sim->checksum();
@@ -495,7 +509,7 @@ TEST(precise_windup_subtick_recovery_and_cancellation) {
     auto sim=make(R"({"range":8,"damage":1,"cooldown":0.005,"windup":0.005,"backswing":0.01,"preciseCooldown":true})");
     auto [shooter,target]=entities(*sim);
     auto& combat=sim->world().get<game::Combat>(shooter);combat.target=target;combat.autoTarget=false;
-    const Fixed windup=Fixed::fromRatio(5,1000), rest=Fixed::fromRatio(1,100);
+    const Real windup=Real::fromRatio(5,1000), rest=Real::fromRatio(1,100);
     int releases=0;
     for(int tick=1;tick<=20;++tick) {
         sim->step();
@@ -514,18 +528,18 @@ TEST(precise_windup_subtick_recovery_and_cancellation) {
     CHECK(c.attackTiming[0].phase==WeaponAttackPhase::Windup);
     CHECK(count(*sim,shooter,game::kEvAttackReleased)==0);
     auto& position=sim->world().get<Transform>(target).pos;
-    const auto original=position;position.x=Fixed::fromInt(10);
+    const auto original=position;position.x=Real::fromInt(10);
     sim->step();
     CHECK(c.attackTiming[0].phase==WeaponAttackPhase::Idle);
     CHECK(count(*sim,shooter,game::kEvAttackCancelled)==1);
     CHECK(count(*sim,shooter,game::kEvAttackReleased)==0);
     for(int i=0;i<10;++i)sim->step();
     position=original;c.target=target;
-    Fixed elapsed{};bool released=false;
+    Real elapsed{};bool released=false;
     for(int i=0;i<20&&!released;++i) {
         sim->step();elapsed+=sim->dt();
         released=count(*sim,shooter,game::kEvAttackReleased)>0;
-        CHECK(released==(elapsed>=Fixed::fromRatio(3,10)));
+        CHECK(released==(elapsed+realFromDouble(1e-9)>=Real::fromRatio(3,10))); // float: 0.05*6 rounds below 0.3
     }
     CHECK(released);
 }

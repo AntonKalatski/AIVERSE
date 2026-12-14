@@ -22,9 +22,9 @@ struct Province {
     std::string id, name;
     std::vector<int> adj;              // neighbour indices (symmetric)
     int owner = 0;                     // player slot, 0 neutral
-    std::vector<std::pair<int, Fixed>> income;   // resource index -> per turn
+    std::vector<std::pair<int, Real>> income;   // resource index -> per turn
     Json terrain;                      // optional battle terrain rows (map "terrain" block)
-    Fixed x{}, y{};                    // position on the strategic map (presentation, AI distances)
+    Real x{}, y{};                    // position on the strategic map (presentation, AI distances)
 };
 
 struct Army {
@@ -62,7 +62,7 @@ public:
     const std::vector<Province>& provinces() const { return provinces_; }
     const std::vector<Army>& armies() const { return armies_; }
     const std::vector<BattleReport>& battles() const { return battles_; }
-    Fixed treasury(int player, int res) const;
+    Real treasury(int player, int res) const;
     bool mayEnterProvince(int player,int province) const;
     bool mayConquerProvince(int player,int province) const;
     bool diplomaticOrder(int player,const Json& order,std::string* err=nullptr);
@@ -80,7 +80,7 @@ private:
     void fight(int attackerArmy, int defenderArmy);
     void autoResolve(Army& a, Army& d, BattleReport& r);
     void simulate(Army& a, Army& d, BattleReport& r);
-    Fixed strength(const Army& a) const;
+    Real strength(const Army& a) const;
     int armyIndexAt(int province, int ownerNot) const;   // a hostile army there, -1 none
     void checkWinner();
     enum class Entry : uint8_t { Denied, Transit, Conquer };
@@ -96,8 +96,8 @@ private:
     std::vector<std::string> playerNames_;
     std::vector<Province> provinces_;
     std::vector<Army> armies_;
-    std::vector<std::vector<Fixed>> treasury_;          // [player][resource]
-    std::vector<std::pair<std::string, std::vector<std::pair<int, Fixed>>>> recruitCost_;   // type -> cost
+    std::vector<std::vector<Real>> treasury_;          // [player][resource]
+    std::vector<std::pair<std::string, std::vector<std::pair<int, Real>>>> recruitCost_;   // type -> cost
     std::vector<BattleReport> battles_;
     int movesPerTurn_ = 1, current_ = 1, turn_ = 1, nextArmy_ = 1, winner_ = 0;
     uint64_t seed_ = 1;

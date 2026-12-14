@@ -21,7 +21,7 @@ std::vector<Loot> ActorHost::buildMapBuildings(const Json& map) {
         // Sink the ground slab into the ground: a flush threshold (the navmesh links ground and floor without a step).
         auto layout=lib::systems::generateBuilding(def,uint64_t(seed),origin-Vec3{{},def.slab,{}},uint32_t(yaw));
         if(!layout)throw JsonError(path+": building does not fit the motor (step height, radius, height) or its footprint");
-        {auto m=4_fx;auto door=layout->doorOutside;door.y=origin.y;buildingRegions_.push_back({{origin-Vec3{m,1_fx,m},origin+Vec3{fxMax(def.width,def.depth)+m,def.floorHeight*Fixed::fromInt(def.floors)+2_fx,fxMax(def.width,def.depth)+m}},door,layout->stairs,layout->stairHalls});}
+        {auto m=4_fx;auto door=layout->doorOutside;door.y=origin.y;buildingRegions_.push_back({{origin-Vec3{m,1_fx,m},origin+Vec3{fxMax(def.width,def.depth)+m,def.floorHeight*Real::fromInt(def.floors)+2_fx,fxMax(def.width,def.depth)+m}},door,layout->stairs,layout->stairHalls});}
         for(const auto& box:layout->boxes){
             for(auto c:{box.min.x,box.min.z,box.max.x,box.max.z})if(fxAbs(c)>config_.worldLimit)throw JsonError(path+": outside world limit");
             if(!collision_.add({next++,{box.min,box.max}}))throw JsonError(path+": invalid generated box");
@@ -32,7 +32,12 @@ std::vector<Loot> ActorHost::buildMapBuildings(const Json& map) {
             for(size_t k=0;k<items.size();++k){
                 auto type=items[k].integer(0);
                 if(!((type>=1&&type<=9)||(type>=100&&type<100+int64_t(config_.weapons.size()))||(type>=200&&config_.gear.contains(type-200))))throw JsonError(path+".loot["+std::to_string(k)+"]: invalid item type");
-                auto spot=spots[g.below(uint32_t(spots.size()))]+Vec3{(g.unit()-Fixed::fromRatio(1,2)),Fixed::fromRatio(1,100),(g.unit()-Fixed::fromRatio(1,2))};
+                // One draw per statement: the operands of `+` are unsequenced, so gcc on x86-64 drew the offsets before
+                // the spot and clang / arm64 the other way round (fps_survival checksums differed between platforms).
+                const auto& base=spots[g.below(uint32_t(spots.size()))];
+                const Real dx=g.unit()-Real::fromRatio(1,2);
+                const Real dz=g.unit()-Real::fromRatio(1,2);
+                auto spot=base+Vec3{dx,Real::fromRatio(1,100),dz};
                 Loot l{0,spot,int32_t(type),1};
                 if(type>=200)l.ammo=int32_t(config_.gear.at(type-200).durability);
                 else if(type>=100){l.ammo=config_.weapons[size_t(type-100)].magazine;l.reserve=config_.weapons[size_t(type-100)].reserve;}

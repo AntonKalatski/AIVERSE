@@ -20,12 +20,12 @@ public:
 
     void start(const Json& options, float x, float z) {
         CameraShakeComponent shake;
-        shake.positionAmplitude = options.getFx("amplitude", Fixed::fromRatio(1,4));
-        shake.frequency = options.getFx("frequency", Fixed::fromInt(12));
-        shake.duration = options.getFx("duration", Fixed::fromRatio(1,3));
+        shake.positionAmplitude = options.getFx("amplitude", Real::fromRatio(1,4));
+        shake.frequency = options.getFx("frequency", Real::fromInt(12));
+        shake.duration = options.getFx("duration", Real::fromRatio(1,3));
         const float radius = float(options.getFx("radius").toDouble());
-        if (shake.positionAmplitude.raw <= 0 || shake.frequency.raw <= 0 ||
-            shake.duration.raw <= 0 || radius < 0 || !std::isfinite(x) || !std::isfinite(z)) return;
+        if (shake.positionAmplitude <= Real{} || shake.frequency <= Real{} ||
+            shake.duration <= Real{} || radius < 0 || !std::isfinite(x) || !std::isfinite(z)) return;
         shake.style = CameraShakeStyle::Noise;
         shake.seed = ++sequence_;
         if (active_.size() >= 64) active_.erase(active_.begin());

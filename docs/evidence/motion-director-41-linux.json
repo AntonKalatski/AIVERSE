@@ -1,0 +1,11 @@
+{
+  "sha": "0ece4535a9632df4065dfaaa830ef57d07d72ac6",
+  "argv": [
+    "bash",
+    "-c",
+    "cd \"$BUILD_ROOT\" && ctest -R \"motion_director\" 2>&1 | grep -E \"Test +#|tests passed|tests failed\"; VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json ./aiverse_motion_director_gpu_vulkan 2>&1 | grep -E \"motion director|PASS|FAIL\"; EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./aiverse_motion_director_gpu_gles 2>&1 | grep -E \"motion director|PASS|FAIL\"; python3 \"$OLDPWD/tools/mcp/audit_registry.py\" ./aiversemcp --engine \"$OLDPWD\" 2>&1 | grep -E \"motion_director|tools/list ==|^FAIL\"; cd \"$OLDPWD/apps/studio-web\" && npm run typecheck >/dev/null && npm run test:web 2>&1 | grep -cE \"^# fail 0\" && cd ../.. && python3 tools/compute/check_twin_catalog.py . && python3 tools/layers/check_layers.py | tail -1 && python3 tools/numeric/check_numeric_mode.py . | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/motion-director-41-linux.log.txt",
+  "sha256": "77a5cde2680ad56a4c4bcf0fccead34d6800095cf90f023c531adfdbedad265b"
+}

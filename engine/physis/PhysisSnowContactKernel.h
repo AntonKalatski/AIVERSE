@@ -42,7 +42,7 @@ struct SnowContactBulk {
     uint64_t area=0,bulk=0,minimum=0; // water-equivalent volume unchanged
 };
 inline uint32_t snowContactMaxIndent(const SnowContactConfig& c)noexcept{
-    return uint32_t(uint64_t(c.maxIndentationMm)*Fixed::kOne/1000);
+    return uint32_t(uint64_t(c.maxIndentationMm)*kQ16One/1000);
 }
 inline bool validSnowContactIndent(SnowContactIndent v,const SnowContactConfig& c)noexcept{
     return validSnowContactConfig(c)&&v.depthRaw<=snowContactMaxIndent(c)&&
@@ -70,7 +70,7 @@ inline uint64_t compactSnowContact(SnowContactBulk& b,SnowContactIndent& track,
         const SnowContactConfig& c)noexcept{
     if(!validSnowContactConfig(c)||!validSnowContactIndent(track,c)||
        !b.area||b.area>snowMaxAreaCm2||b.minimum>b.bulk||
-       b.bulk>b.area*uint64_t(200)*Fixed::kOne||
+       b.bulk>b.area*uint64_t(200)*kQ16One||
        !binArea||binArea>b.area||!coveredArea||coveredArea>binArea||
        loadMilliN>snowContactMaxForceMilliN)return 0;
     // 1 mN / 1 cm^2 = 10 Pa.
@@ -78,8 +78,8 @@ inline uint64_t compactSnowContact(SnowContactBulk& b,SnowContactIndent& track,
     const auto limit=snowContactLocalLimit(b,c);
     track.depthRaw=std::min(track.depthRaw,limit);
     if(pressure<=c.yieldPa||track.depthRaw>=limit){track.rateCarry=0;return 0;}
-    const uint64_t pressureRaw=pressure>=c.fullPa?Fixed::kOne:
-        (pressure-c.yieldPa)*Fixed::kOne/(c.fullPa-c.yieldPa);
+    const uint64_t pressureRaw=pressure>=c.fullPa?kQ16One:
+        (pressure-c.yieldPa)*kQ16One/(c.fullPa-c.yieldPa);
     const auto factor=snowVolumeProportion(pressureRaw,coveredArea,binArea);
     const uint64_t den=uint64_t(1000)*c.tickRate;
     const uint64_t numerator=uint64_t(c.indentationMmPerSecond)*factor+track.rateCarry;

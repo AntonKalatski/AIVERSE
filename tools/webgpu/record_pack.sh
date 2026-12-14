@@ -9,6 +9,7 @@
 # $GLSL_TOOL  aiverse_glsl_webgpu_spv from a host build
 # query       extra URL parameters per recording run, e.g. '' (menu) and '&map=0&spectate' (a match)
 #
+# MOBILE=1 records every query a second time as a phone (portrait, touch: the mobile tier's programs).
 # Each query is recorded until a run finds no new program. The pack is written to $WEB_BUILD/shaders.wgslpack,
 # where the page fetches it on WebGPU; pass the same file to CMake as AIVERSE_WEBGPU_PACK to keep it on relink.
 set -euo pipefail
@@ -22,12 +23,17 @@ pack() {
     python3 "$here/wgsl_corpus.py" --corpus "$corpus" --out "$work/wgsl" --tint "$tint" --glsl-tool "$tool" >/dev/null || true
     python3 "$here/wgsl_pack.py" --wgsl "$work/wgsl" --out "$build/shaders.wgslpack"
 }
+devices=(desktop); [ "${MOBILE:-0}" = 1 ] && devices+=(mobile)
+for dev in "${devices[@]}"; do
 for q in "$@"; do
     for run in 1 2 3 4 5 6; do
-        out=$(node "$here/record_misses.mjs" --dir "$build" --corpus "$corpus" --seconds 60 ${q:+--query "$q"})
+        out=$(node "$here/record_misses.mjs" --dir "$build" --corpus "$corpus" --seconds 60 ${q:+--query "$q"} \
+              $([ "$dev" = mobile ] && echo --mobile 1))
         echo "$out" | grep -E 'misses this run'
-        echo "$out" | grep -q 'new pairs written: 0' && break
+        # Stop when the pack covers the scene; pairs already in the corpus (an earlier run) still need a repack.
+        echo "$out" | grep -q 'misses this run: 0,' && break
         pack
     done
+done
 done
 [ -f "$build/shaders.wgslpack" ] || pack

@@ -1,0 +1,11 @@
+{
+  "sha": "79d1ddd8942c78c18e042a8c8f601b4fd97b6804",
+  "argv": [
+    "bash",
+    "-c",
+    "bash tests/animation/video_mocap_flag_gate.sh || exit 1; python3 -B tests/animation/video_mocap_ops.py \"$BUILD_ROOT\"/aiverse_modeling . \"$BUILD_ROOT\"/aiverse_video_core_test"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-flag-4-2-linux.log.txt",
+  "sha256": "19ba7c3c8eb9d13c74c4fece407a45e31f944adc8f467e846a153b741b49463d"
+}

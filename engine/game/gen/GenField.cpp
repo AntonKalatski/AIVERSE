@@ -44,8 +44,8 @@ const char* Sym::name() const {
 
 namespace {
 inline void rotTurns(int k, int n, int64_t dx, int64_t dy, int64_t& ox, int64_t& oy) {
-    const Fixed a = Fixed::fromRatio(k, n);
-    const int64_t c = fxCosTurns(a).raw, s = fxSinTurns(a).raw;
+    const Real a = Real::fromRatio(k, n);
+    const int64_t c = q16(fxCosTurns(a)), s = q16(fxSinTurns(a));
     ox = (dx * c - dy * s) >> 16;
     oy = (dx * s + dy * c) >> 16;
 }
@@ -85,7 +85,7 @@ int Sym::fold(int64_t x, int64_t y, int64_t& ox, int64_t& oy) const {
             break;
         case RotN: {
             if (dx == 0 && dy == 0) break;
-            int64_t a = fxAtan2Turns(Fixed::fromRaw(dy), Fixed::fromRaw(dx)).raw;   // (-0.5, 0.5]
+            int64_t a = q16(fxAtan2Turns(fromQ16(dy), fromQ16(dx)));   // (-0.5, 0.5]
             a += kOne / 2;                                                         // domain starts at the -x axis
             if (a >= kOne) a -= kOne;
             if (a < 0) a += kOne;

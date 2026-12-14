@@ -8,11 +8,11 @@ namespace aiverse::game {
 namespace {
 [[noreturn]] void fail(const std::string& where, const std::string& what) { throw std::runtime_error(where + ": " + what); }
 
-Fixed seconds(const Json& j, const char* key, Fixed def, const std::string& where) {
+Real seconds(const Json& j, const char* key, Real def, const std::string& where) {
     if (!j.has(key)) return def;
     if (!j[key].isNumber()) fail(where + "." + key, "number of seconds expected");
-    Fixed v = j[key].fx();
-    if (v.raw < 0 || v > Fixed::fromInt(86400)) fail(where + "." + key, "must be 0..86400 seconds");
+    Real v = j[key].fx();
+    if (v < Real{} || v > Real::fromInt(86400)) fail(where + "." + key, "must be 0..86400 seconds");
     return v;
 }
 int itemRef(const Rules& r, const std::string& id, const std::string& where) {
@@ -47,7 +47,7 @@ RaidPointDef parsePoint(const Json& j, const RaidPointDef& base, const std::stri
     p.id = j.getStr("id", p.id);
     if (const Json& pos = j["pos"]; pos.isArray()) { p.x = pos[size_t(0)].fx(); p.z = pos[size_t(1)].fx(); }
     else if (!pos.isNull()) fail(where + ".pos", "[x, z] expected");
-    if (j.has("radius")) { p.radius = j.getFx("radius"); if (p.radius.raw <= 0 || p.radius > Fixed::fromInt(64)) fail(where + ".radius", "must be 0..64"); }
+    if (j.has("radius")) { p.radius = j.getFx("radius"); if (p.radius <= Real{} || p.radius > Real::fromInt(64)) fail(where + ".radius", "must be 0..64"); }
     p.channel = seconds(j, "channel", p.channel, where);
     p.opensAt = seconds(j, "opensAt", p.opensAt, where);
     p.open = seconds(j, "open", p.open, where);
@@ -76,7 +76,7 @@ RaidPointDef parsePoint(const Json& j, const RaidPointDef& base, const std::stri
     if (p.follow && !p.call) fail(where + ".follow", "needs \"call\": true (it opens around the caller)");
     p.team = int(j.getInt("team", p.team));
     p.fn = j.getStr("fn", p.fn);
-    if (p.open.raw == 0 && p.sleep.raw > 0) fail(where + ".sleep", "needs \"open\" (seconds of the open window)");
+    if (p.open == Real{} && p.sleep > Real{}) fail(where + ".sleep", "needs \"open\" (seconds of the open window)");
     return p;
 }
 
@@ -178,13 +178,13 @@ void loadRaidRules(Rules& r, const Json& j) {
         R.loss = s == "destroy" ? RaidLoss::Destroy : RaidLoss::Drop;
     }
     R.pickupRadius = rj.getFx("pickupRadius", R.pickupRadius);
-    if (R.pickupRadius.raw < 0 || R.pickupRadius > Fixed::fromInt(16)) fail(where + ".pickupRadius", "must be 0..16");
+    if (R.pickupRadius < Real{} || R.pickupRadius > Real::fromInt(16)) fail(where + ".pickupRadius", "must be 0..16");
     R.removeAll = rj.getStr("removeOnExtract", "all") != "raiders";
     // item values (receipts) and meta asset ids
     R.itemValue.assign(r.mech.items.size(), 0);
     R.itemAsset.resize(r.mech.items.size());
     for (size_t i = 0; i < r.mech.items.size(); ++i) {
-        Fixed v{};
+        Real v{};
         for (auto& a : r.mech.items[i].cost) v += a.value;
         R.itemValue[i] = v.toInt();
         R.itemAsset[i] = r.mech.items[i].id;
@@ -211,7 +211,7 @@ void loadRaidRules(Rules& r, const Json& j) {
                 const int res = r.findResource(e.getStr("resource"));
                 if (res < 0) fail(we + ".resource", "unknown resource '" + e.getStr("resource") + "'");
                 le.res = int16_t(res);
-                le.amount = e.getFx("amount", Fixed::fromInt(1));
+                le.amount = e.getFx("amount", Real::fromInt(1));
             } else if (!e.getBool("none")) fail(we, "\"item\", \"resource\" or \"none\": true expected");
             auto c = range(e["count"], 1, we + ".count");
             le.countMin = c.first; le.countMax = c.second;
@@ -237,7 +237,7 @@ void loadRaidRules(Rules& r, const Json& j) {
         d.on = true;
         d.hold = seconds(ij, "hold", d.hold, w);
         d.range = ij.getFx("range", d.range);
-        if (d.range.raw <= 0 || d.range > Fixed::fromInt(32)) fail(w + ".range", "must be 0..32");
+        if (d.range <= Real{} || d.range > Real::fromInt(32)) fail(w + ".range", "must be 0..32");
         if (ij.has("loot")) { d.loot = int16_t(R.findLoot(ij.getStr("loot"))); if (d.loot < 0) fail(w + ".loot", "unknown loot table '" + ij.getStr("loot") + "'"); }
         d.objective = ij.getStr("objective");
         d.fn = ij.getStr("fn");

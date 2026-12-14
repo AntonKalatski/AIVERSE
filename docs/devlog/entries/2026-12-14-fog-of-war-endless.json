@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-14-fog-of-war-endless",
+  "date": "2026-12-14",
+  "system": "gameplay",
+  "title": "Туман войны без края карты",
+  "summary": "Туман войны больше не обрывается там, где кончается карта: плоский туман и оба 3D-тумана тянутся во все стороны, а всё за краем считается неразведанным.",
+  "body": [
+    "Плоский туман, туман на картах с рельефом и оба вида 3D-тумана (облачный вал и тёмная пелена) уходят далеко за край карты. Раньше за краем было видно небо и светлую землю вокруг карты. За краем всё считается неразведанным: поле видимости плавно гаснет до «неизвестно» за полторы клетки (в клеточных стилях по границе клетки), сетка остаётся только на карте. Настраивать ничего не нужно."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты тумана, видимости, сохранений, рельефа и вида aiverse_tests, тесты объёмного тумана; шейдер листа проверен glslangValidator. Кадры сняты в игре на Vulkan (lavapipe) с демо demos/fog-memory: ровная карта, карта с холмами, тёмная пелена. Metal на Mac здесь не проверялся.",
+  "limits": "Вокруг карты с рельефом видна тёмная полоса земли под туманом, а на стыке с краем карты местами остаются тонкие светлые щели. На планетах края нет.",
+  "branch": "claude/project-thread-6nzpeh",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-fog-of-war-endless/fog-endless.jpg",
+      "caption": "Туман за краем карты: ровная карта, карта с холмами и тёмная 3D-пелена.",
+      "captionEn": "Fog past the map edge: a flat map, a map with hills and the dark 3D shroud."
+    }
+  ],
+  "links": [
+    {
+      "title": "Туман войны",
+      "href": "docs/fog-of-war.md"
+    }
+  ],
+  "author": "gameplay",
+  "titleEn": "Fog of war past the map edge",
+  "summaryEn": "Fog of war no longer stops where the map ends: the flat fog and both 3D fogs run on in every direction, and everything past the edge counts as unexplored.",
+  "bodyEn": [
+    "The flat fog, the fog on maps with hills and both 3D fogs (cloud bank and dark shroud) now reach far past the map edge. Before, the sky and bright ground around the map showed past the edge. Everything out there reads as unexplored: the field fades to unknown over 1.5 cells (hard-cell styles stop at the cell), and grid lines stay on the map. Nothing to configure."
+  ],
+  "verifiedEn": "Linux: aiverse_tests fog, visibility, save, terrain and view checks, local fog tests; the sheet shader validated with glslangValidator. Frames from the game on Vulkan (lavapipe) with demos/fog-memory: flat map, map with hills, dark shroud. Metal on Mac not checked here.",
+  "limitsEn": "Around a map with hills a dark band of ground shows under the fog, and thin light gaps remain in places where it meets the map edge. Planets have no edge."
+}

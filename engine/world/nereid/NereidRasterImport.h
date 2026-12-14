@@ -13,9 +13,9 @@
 namespace aiverse::lib::nereid {
 
 struct WaterRasterImportConfig {
-    Fixed cellMeters=4_fx;
-    Fixed surfaceY=1_fx;
-    Fixed bottomY=-5_fx;
+    Real cellMeters=4_fx;
+    Real surfaceY=1_fx;
+    Real bottomY=-5_fx;
     WaterKind kind=WaterKind::Lake; // raw baked cells do not retain sea/river identity
     int32_t priority=0;
     size_t maxRectangles=262144;
@@ -63,7 +63,7 @@ inline std::vector<WaterRasterRectangle> rectangleWaterCells(
 inline std::vector<WaterBodyComponent> waterBodiesFromRaster(
         const std::vector<uint8_t>& cells,int width,int height,
         const WaterRasterImportConfig& cfg={}) {
-    if(cfg.cellMeters<=Fixed{} || cfg.surfaceY<=cfg.bottomY)
+    if(cfg.cellMeters<=Real{} || cfg.surfaceY<=cfg.bottomY)
         throw std::invalid_argument("NEREID raster requires positive cellMeters and depth");
     const auto rectangles=rectangleWaterCells(cells,width,height,cfg.maxRectangles);
     std::vector<WaterBodyComponent> bodies;
@@ -77,11 +77,11 @@ inline std::vector<WaterBodyComponent> waterBodiesFromRaster(
         b.bottomY=cfg.bottomY;
         // Half-open grid cells become touching metre-space AABBs. The cell
         // centres are strictly inside their boxes; edges intentionally touch.
-        const Fixed midX=Fixed::fromRatio(int64_t(r.x0)+r.x1,2);
-        const Fixed midZ=Fixed::fromRatio(int64_t(r.z0)+r.z1,2);
-        const Fixed halfX=Fixed::fromRatio(int64_t(r.x1)-r.x0,2);
-        const Fixed halfZ=Fixed::fromRatio(int64_t(r.z1)-r.z0,2);
-        b.center={midX*cfg.cellMeters,Fixed{},midZ*cfg.cellMeters};
+        const Real midX=Real::fromRatio(int64_t(r.x0)+r.x1,2);
+        const Real midZ=Real::fromRatio(int64_t(r.z0)+r.z1,2);
+        const Real halfX=Real::fromRatio(int64_t(r.x1)-r.x0,2);
+        const Real halfZ=Real::fromRatio(int64_t(r.z1)-r.z0,2);
+        b.center={midX*cfg.cellMeters,Real{},midZ*cfg.cellMeters};
         b.halfExtents={halfX*cfg.cellMeters,halfZ*cfg.cellMeters};
         bodies.push_back(b);
     }

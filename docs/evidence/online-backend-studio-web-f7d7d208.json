@@ -1,0 +1,11 @@
+{
+  "sha": "f7d7d208ade1227dd65b48bccea7f8d4c4956c33",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; cd apps/studio-web; npx tsc --noEmit; npm run -s test:dock 2>&1 | grep -E \"^# (pass|fail)\"; npm run -s test:shell 2>&1 | grep -E \"^# (pass|fail)\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/online-backend-studio-web-f7d7d208.log.txt",
+  "sha256": "42db4a2e9eacaea193eec3933af94ad4236afac395f81faf1ee580a96c24ca05"
+}

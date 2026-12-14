@@ -18,9 +18,9 @@ Entity vehicleOf(const World& w, Entity driver) {
     const auto* o = w.tryGetConst<VehicleOccupant>(driver);
     return o ? o->vehicle : kNullEntity;
 }
-Fixed speedOf(const World& w, Entity e) {
+Real speedOf(const World& w, Entity e) {
     const VehicleDrive* d = driveOf(w, e);
-    return d ? lm::vehicleForwardSpeed(d->controller) : Fixed{};
+    return d ? lm::vehicleForwardSpeed(d->controller) : Real{};
 }
 bool setAutopilot(World& w, Entity e, const lm::VehicleInput& input) {
     VehicleDrive* d = driveOf(w, e);
@@ -46,7 +46,7 @@ bool isLocked(const World& w, Entity e) {
     const VehicleDrive* d = driveOf(w, e);
     return d && d->locked;
 }
-VehicleDrive& addVehicle(World& w, Entity e, const VehicleType& t, Vec3 position, Fixed yaw) {
+VehicleDrive& addVehicle(World& w, Entity e, const VehicleType& t, Vec3 position, Real yaw) {
     VehicleDrive d;
     d.type = t.type;
     d.controller = lm::makeVehicleState(t.def, position, yaw);

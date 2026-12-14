@@ -29,16 +29,16 @@ void ComputerPlayer::originals(Simulation& sim, GameCore& m) {
     // crews: idle units that can drive go for the nearest empty vehicle or gun
     std::vector<std::pair<Entity, Vec3>> empty;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
-        if (o.player == 0 && R.types[u.type].crewed && u.hp.raw > 0) empty.push_back({e, tr.pos});
+        if (o.player == 0 && R.types[u.type].crewed && u.hp > Real{}) empty.push_back({e, tr.pos});
     });
     if (!empty.empty()) {
         std::vector<Entity> claimed;
         w.each<Unit, Owner, Transform, Orders>([&](Entity e, Unit& u, Owner& o, Transform& tr, Orders& ord) {
             if (o.player != player_ || !R.types[u.type].crews || !ord.queue.empty()) return;
-            Entity best; Fixed bd = Fixed::fromInt(20);
+            Entity best; Real bd = Real::fromInt(20);
             for (auto& [v, p] : empty) {
                 if (std::find(claimed.begin(), claimed.end(), v) != claimed.end()) continue;
-                Fixed d = (p - tr.pos).xz().length();
+                Real d = (p - tr.pos).xz().length();
                 if (d < bd) { bd = d; best = v; }
             }
             if (!best.valid()) return;

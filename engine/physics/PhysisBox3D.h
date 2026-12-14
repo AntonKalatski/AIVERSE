@@ -9,17 +9,17 @@
 namespace aiverse::physics {
 
 struct PhysisBodyMaterial {
-    Fixed dragCoefficient = Fixed::fromRatio(1, 2);
-    Fixed areaSqMeters = Fixed::fromInt(1);
-    Fixed airDensity = Fixed::fromRatio(1225, 1000);
+    Real dragCoefficient = Real::fromRatio(1, 2);
+    Real areaSqMeters = Real::fromInt(1);
+    Real airDensity = Real::fromRatio(1225, 1000);
 };
 
 // Convert between Box3D float world and fixed PHYSIS sample space. This is
 // a boundary adapter only: Box3D state is NOT a deterministic Fixed ECS clock.
-inline bool physisFixed(float value, Fixed& result) {
+inline bool physisFixed(float value, Real& result) {
     if (!std::isfinite(value) || std::abs(value) > 1000000.0f) return false;
-    const double scaled = std::round(static_cast<double>(value) * Fixed::kOne);
-    result = Fixed::fromRaw(static_cast<std::int64_t>(scaled));
+    const double scaled = std::round(static_cast<double>(value) * kQ16One);
+    result = fromQ16(static_cast<std::int64_t>(scaled));
     return true;
 }
 inline bool physisVec3(b3Vec3 value, Vec3& result) {
@@ -58,7 +58,7 @@ inline bool applyPhysisToBody(Scene& scene, const aiverse::World& physisWorld,
         return false;
     // Translation-only frame: Box3D body-local axes match simulation axes.
     // Convert to canonical PHYSIS sample coordinates before evaluating forces.
-    constexpr auto limit=Fixed::fromInt(1000000);
+    constexpr auto limit=Real::fromInt(1000000);
     for(auto v:{simulationOffset.x,simulationOffset.y,simulationOffset.z})
         if(v< -limit||v>limit)return false;
     receiver.position=receiver.position+simulationOffset;
@@ -71,12 +71,12 @@ inline bool applyPhysisToBody(Scene& scene, const aiverse::World& physisWorld,
     Vec3 nativeGravity{};
     if (!physisVec3(b3World_GetGravity(scene.world()), nativeGravity))
         return false;
-    const Fixed mass = fxClamp(receiver.massKg, Fixed{}, Fixed::fromInt(100000));
-    const Fixed scale = fxClamp(receiver.gravityScale,
-                                 Fixed::fromInt(-100), Fixed::fromInt(100));
+    const Real mass = fxClamp(receiver.massKg, Real{}, Real::fromInt(100000));
+    const Real scale = fxClamp(receiver.gravityScale,
+                                 Real::fromInt(-100), Real::fromInt(100));
     const Vec3 deltaGravity = (load.gravityAcceleration - nativeGravity) *
                               mass * scale;
-    const Fixed cap = Fixed::fromInt(10000000);
+    const Real cap = Real::fromInt(10000000);
     const Vec3 force = load.aerodynamicForce + deltaGravity;
     const Vec3 bounded{fxClamp(force.x, -cap, cap),
                        fxClamp(force.y, -cap, cap),

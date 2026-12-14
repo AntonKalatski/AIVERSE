@@ -92,17 +92,17 @@ void courtyardScene() {
     CHECK(!walkableAt(f, 18, 30, 4));
     CHECK(walkableAt(f, 17, 30, 4));
     // paths: floor to platform via the ramp
-    Query qq; qq.yTolerance = Fixed::fromInt(1);
+    Query qq; qq.yTolerance = Real::fromInt(1);
     std::vector<Vec3> path;
-    const Vec3 a{Fixed::fromInt(3), Fixed{}, Fixed::fromInt(20)}, top{Fixed::fromInt(30), Fixed::fromRatio(3, 2), Fixed::fromInt(9)};
+    const Vec3 a{Real::fromInt(3), Real{}, Real::fromInt(20)}, top{Real::fromInt(30), Real::fromRatio(3, 2), Real::fromInt(9)};
     CHECK(b.mesh().findPath(a, top, qq, path));
     // around the building
-    const Vec3 w{Fixed::fromInt(8), Fixed{}, Fixed::fromInt(15)}, e{Fixed::fromInt(18), Fixed{}, Fixed::fromInt(15)};
+    const Vec3 w{Real::fromInt(8), Real{}, Real::fromInt(15)}, e{Real::fromInt(18), Real{}, Real::fromInt(15)};
     CHECK(b.mesh().findPath(w, e, qq, path));
-    Fixed len;
+    Real len;
     for (size_t i = 1; i < path.size(); ++i) len = len + (path[i] - path[i - 1]).xz().length();
-    CHECK(len > Fixed::fromInt(11));
-    const Vec3 inside{Fixed::fromInt(13), Fixed{}, Fixed::fromInt(15)};
+    CHECK(len > Real::fromInt(11));
+    const Vec3 inside{Real::fromInt(13), Real{}, Real::fromInt(15)};
     CHECK(!b.mesh().findPath(w, inside, qq, path));
     // dynamic obstacle blocking the ramp: the platform becomes unreachable, then reachable again
     const uint32_t id = b.addObstacle({{q(78), q(-4), q(16)}, {q(100), q(12), q(56)}, kGenNullArea});

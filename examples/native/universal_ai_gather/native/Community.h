@@ -23,7 +23,7 @@ inline constexpr std::uint8_t communitySeat=2;
 inline bool communityDepot(const World& w,Entity base){
     const auto* owner=w.tryGetConst<Owner>(base);
     const auto* unit=w.tryGetConst<g::Unit>(base);
-    return w.alive(base)&&owner&&owner->player==communitySeat&&unit&&unit->hp.raw>0;
+    return w.alive(base)&&owner&&owner->player==communitySeat&&unit&&unit->hp > Real{};
 }
 inline bool communityWorker(g::GameCore& game,Simulation& sim,Entity base,Entity actor){
     return communityDepot(sim.world(),base)&&aiGroupMember(sim.world(),base,actor)&&
@@ -206,7 +206,7 @@ inline void recordCommunityOutcome(g::GameCore& game,Simulation& sim,Entity base
             return row.tick==tick&&row.event.kind==1&&row.event.actor==actor&&row.event.object==base;
         });
         return p&&p->inFlight&&p->key==norm&&communityWorker(game,sim,base,actor)&&
-            (success?deposited:(!deposited&&cargo&&cargo->amount.raw==0&&orders&&orders->queue.empty()));
+            (success?deposited:(!deposited&&cargo&&cargo->amount == Real{}&&orders&&orders->queue.empty()));
     };
     if(!verify(read))return;
     const auto* culture=read.tryGetConst<AiCultureComponent>(base);

@@ -38,3 +38,11 @@ Branch `claude/project-thread-uwgpyk`. Stage 1 commit `f090bb74` (code, docs, fr
 ## Next
 Mac quick gate + Metal fixture via coordinator; optional: sphere/capsule fits per group, sweep for ball joints, runtime
 helper that writes World::jointValue back into a posed model each tick.
+
+## Mac follow-up (2026-12-14)
+
+Mac live check of the joints panel on `3d7b0f36` passed (chest: 4 joints, Check range, slider, clip `lid_open`).
+Two Studio fixes from that check: the package catalog Models list now refreshes when a modeling op adds models or
+packs (`studio:modeling-changed` from `bridge.ts`, plus window focus), and the Graph/Workbench switch marks the active
+mode as primary with `aria-pressed` instead of disabling it. Evidence: studio-web typecheck, `npm run test:bridge`
+(20/20), `vite build` pass on Linux. Next: Mac recheck of both.

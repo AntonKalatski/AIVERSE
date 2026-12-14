@@ -13,8 +13,8 @@
 namespace aiverse::nav {
 
 struct FlockConfig {
-    Fixed neighbourRadius = Fixed::fromInt(8), separationRadius = Fixed::fromInt(3), separation = Fixed::fromInt(3), alignment = Fixed::fromInt(1),
-          cohesion = Fixed::fromRatio(1, 2), seek = Fixed::fromInt(2), obstacle = Fixed::fromInt(6), maxAccel = Fixed::fromInt(20);
+    Real neighbourRadius = Real::fromInt(8), separationRadius = Real::fromInt(3), separation = Real::fromInt(3), alignment = Real::fromInt(1),
+          cohesion = Real::fromRatio(1, 2), seek = Real::fromInt(2), obstacle = Real::fromInt(6), maxAccel = Real::fromInt(20);
 };
 struct FlockAgent { int64_t id = 0; Vec3 position{}, velocity{}; };
 
@@ -30,14 +30,14 @@ Vec3 flockSteer(const FlockConfig& c, const FlockAgent& self, std::span<const Fl
         if (dist > c.neighbourRadius) continue;
         ++n; ali += o.velocity; coh += o.position;
         if (dist < c.separationRadius) {
-            auto k = dist > Fixed{} ? (c.separationRadius - dist) / c.separationRadius : Fixed::fromInt(1);
-            sep += (dist > Fixed{} ? d / dist : Vec3{Fixed::fromRatio(o.id < self.id ? 1 : -1, 1), {}, {}}) * k;
+            auto k = dist > Real{} ? (c.separationRadius - dist) / c.separationRadius : Real::fromInt(1);
+            sep += (dist > Real{} ? d / dist : Vec3{Real::fromRatio(o.id < self.id ? 1 : -1, 1), {}, {}}) * k;
         }
     }
     Vec3 acc = sep * c.separation + fxNormalize(goal - self.position) * c.seek + Vec3(push(self.position)) * c.obstacle;
     if (n) {
-        ali = ali / Fixed::fromInt(n); coh = coh / Fixed::fromInt(n);
-        acc += (ali - self.velocity) * c.alignment * Fixed::fromRatio(1, 4) + fxNormalize(coh - self.position) * c.cohesion;
+        ali = ali / Real::fromInt(n); coh = coh / Real::fromInt(n);
+        acc += (ali - self.velocity) * c.alignment * Real::fromRatio(1, 4) + fxNormalize(coh - self.position) * c.cohesion;
     }
     auto len = acc.length();
     if (len > c.maxAccel) acc = acc * (c.maxAccel / len);

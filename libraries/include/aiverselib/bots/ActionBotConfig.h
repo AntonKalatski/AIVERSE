@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 namespace aiverse::lib::bots {
-inline Fixed botMilli(int64_t v){return Fixed::fromRatio(v,1000);}
-inline Fixed botMicroTurns(int64_t v){return Fixed::fromRatio(v,1000000);}
+inline Real botMilli(int64_t v){return Real::fromRatio(v,1000);}
+inline Real botMicroTurns(int64_t v){return Real::fromRatio(v,1000000);}
 inline BotDifficulty botDifficulty(const gameplay::GameplaySettings& s){
     const auto& p=s.actionBots;return {uint32_t(p.reactionTicks),uint32_t(p.decisionTicks),botMicroTurns(p.aimErrorMicro),p.misreadMilli};
 }

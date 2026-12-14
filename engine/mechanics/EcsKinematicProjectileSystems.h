@@ -24,7 +24,7 @@ struct KinematicProjectileComponent {
     Entity target=kNullEntity;
     uint32_t shotId=0;
     uint32_t elapsed=0, duration=1; // also the maximum lifetime for Pursuit
-    Fixed distancePerTick{};        // only used by Pursuit, not by TimedEndpoint
+    Real distancePerTick{};        // only used by Pursuit, not by TimedEndpoint
     KinematicMotionMode mode=KinematicMotionMode::TimedEndpoint;
     bool alive=true, arrived=false;
 };
@@ -39,7 +39,7 @@ struct KinematicArrivalEvent {
 // and by the generic kinematic component. This intentionally preserves the
 // engine moveTowards rounding and arrival semantics, including a moving aim.
 inline bool advanceKinematicPursuit(Vec3& position,Vec3 destination,
-                                   Fixed distancePerTick) {
+                                   Real distancePerTick) {
     return moveTowards(position,destination,distancePerTick);
 }
 
@@ -50,7 +50,7 @@ inline bool stepKinematicProjectile(KinematicProjectileComponent& shot) {
     if(!shot.alive || shot.duration==0 || shot.duration>100000 ||
        shot.elapsed>shot.duration ||
        (shot.mode==KinematicMotionMode::Pursuit &&
-        shot.distancePerTick<=Fixed{}))return false;
+        shot.distancePerTick<=Real{}))return false;
     shot.arrived=false;
     if(shot.elapsed==shot.duration){shot.alive=false;return true;}
     ++shot.elapsed;
@@ -58,7 +58,7 @@ inline bool stepKinematicProjectile(KinematicProjectileComponent& shot) {
         shot.arrived=advanceKinematicPursuit(shot.position,shot.destination,
                                             shot.distancePerTick);
     } else {
-        const Fixed fraction=Fixed::fromRatio(shot.elapsed,shot.duration);
+        const Real fraction=Real::fromRatio(shot.elapsed,shot.duration);
         shot.position=shot.origin+(shot.destination-shot.origin)*fraction;
         shot.arrived=shot.elapsed==shot.duration;
     }

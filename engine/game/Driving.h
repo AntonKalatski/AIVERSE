@@ -44,10 +44,10 @@ class GameHost;
 // deck the map grid under it does not stop it and it does not touch what is on the ground or on another deck.
 struct DrivingDeck {
     std::string id;
-    Fixed width = Fixed::fromInt(2);               // cells, wall to wall
+    Real width = Real::fromInt(2);               // cells, wall to wall
     std::vector<Vec3> pts;                         // centre line: x, z in cells; y is the roadway height in metres
-    std::vector<Fixed> at;                         // distance along the centre line at each point, cells
-    Fixed length() const { return at.empty() ? Fixed{} : at.back(); }
+    std::vector<Real> at;                         // distance along the centre line at each point, cells
+    Real length() const { return at.empty() ? Real{} : at.back(); }
 };
 struct DrivingDecks { std::vector<DrivingDeck> decks; };   // world resource, map order (VehicleDrive::deck indexes it)
 
@@ -67,7 +67,7 @@ public:
     Entity vehicleOf(Simulation& sim, Entity driver) const;                       // its entity, or kNullEntity
     const vehicles::VehicleDrive* car(Simulation& sim, Entity vehicle) const;    // the state of a vehicle unit, or null
     bool isDriving(Simulation& sim, Entity hero) const { return carOf(sim, hero) != nullptr; }
-    Fixed speed(Simulation& sim, Entity vehicle) const;                           // forward speed, m/s (0: not a vehicle)
+    Real speed(Simulation& sim, Entity vehicle) const;                           // forward speed, m/s (0: not a vehicle)
     // Computer drivers (traffic, scripts) and locks: the shared API (vehicles::setAutopilot / setLocked), simulation code only.
     bool setAutopilot(Simulation& sim, Entity vehicle, const lib::mechanics::VehicleInput& input);
     bool clearAutopilot(Simulation& sim, Entity vehicle);
@@ -80,7 +80,7 @@ public:
     // deck it already stands inside (traffic spawning a car in a tunnel) or back on the ground (-1); simulation code only.
     int deckOf(Simulation& sim, Entity vehicle) const;
     int deckIndex(Simulation& sim, const std::string& id) const;
-    Fixed height(Simulation& sim, Entity vehicle) const;
+    Real height(Simulation& sim, Entity vehicle) const;
     bool setDeck(Simulation& sim, Entity vehicle, int deck);
     // Races (rules "race" + map "race", docs/races.md): racer i + 1 is the i-th car of the map (entity order) and
     // belongs to player i + 1 (bots and players without a hero race with the race bot). racing(): this map has a race.
@@ -88,7 +88,7 @@ public:
     void loadRace(Simulation& sim, const Json& rules, const Json& map);   // after loadMap; throws readable errors
     lib::mechanics::RaceView raceView(Simulation& sim, uint8_t player) const;
     // takes a just spawned vehicle unit now (instead of at its next tick), rolling forward at `speed` m/s (traffic)
-    bool adopt(Simulation& sim, Entity vehicle, Fixed speed);
+    bool adopt(Simulation& sim, Entity vehicle, Real speed);
     // the police pull the hero out of a slow car (false: too fast)
     bool policeExit(Simulation& sim, Entity hero);
 
@@ -109,7 +109,7 @@ private:
     GameHost* m_ = nullptr;
     vehicles::DriveRules rules_;
     std::vector<lib::mechanics::VehicleSurfaceZone> surfaceZones_;   // map "surfaces" (cells; derived, immutable)
-    std::vector<Fixed> reach_;                      // per unit type: the farthest its body gets from its centre (derived)
+    std::vector<Real> reach_;                      // per unit type: the farthest its body gets from its centre (derived)
     std::shared_ptr<const vehicles::VehicleRace> race_;   // rules + map course (derived); state: RaceState resource
 };
 

@@ -20,9 +20,9 @@ inline int64_t encInt(const Json& j,const std::string& key,const std::string& pa
     if(!j.has(key))return def;
     return hitboxInteger(j[key],path+"."+key,low,high);
 }
-inline Fixed encMilli(const Json& j,const std::string& key,const std::string& path,int64_t low,int64_t high,Fixed def){
+inline Real encMilli(const Json& j,const std::string& key,const std::string& path,int64_t low,int64_t high,Real def){
     if(!j.has(key))return def;
-    return Fixed::fromRatio(hitboxInteger(j[key],path+"."+key,low,high),1000);
+    return Real::fromRatio(hitboxInteger(j[key],path+"."+key,low,high),1000);
 }
 inline bool encBool(const Json& j,const std::string& key,const std::string& path,bool def){
     if(!j.has(key))return def;
@@ -88,7 +88,7 @@ inline TelegraphSet readTelegraphs(const Json& list,const StatusSet& statuses){
         d.area.halfWidth=encMilli(j,"halfWidthMilli",path,1,1000000,d.area.halfWidth);
         d.anchor=encEnum<AreaAnchor>(j,"anchor",path,{{"source",AreaAnchor::Source},{"aim",AreaAnchor::Aim}},AreaAnchor::Source);
         if(j.has("offsetMilli")){const auto& o=j["offsetMilli"];if(!o.isArray()||o.size()!=2)throw JsonError(path+".offsetMilli: expected [right, forward]");
-            d.offset={Fixed::fromRatio(hitboxInteger(o[0],path+".offsetMilli[0]",-kMm,kMm),1000),Fixed::fromRatio(hitboxInteger(o[1],path+".offsetMilli[1]",-kMm,kMm),1000)};}
+            d.offset={Real::fromRatio(hitboxInteger(o[0],path+".offsetMilli[0]",-kMm,kMm),1000),Real::fromRatio(hitboxInteger(o[1],path+".offsetMilli[1]",-kMm,kMm),1000)};}
         d.windup=uint32_t(encInt(j,"windup",path,0,36000,d.windup));d.active=uint32_t(encInt(j,"active",path,1,36000,d.active));d.recovery=uint32_t(encInt(j,"recovery",path,0,36000,d.recovery));
         d.interval=uint32_t(encInt(j,"interval",path,0,36000,0));d.cooldown=uint32_t(encInt(j,"cooldown",path,0,36000,0));
         d.damage=encInt(j,"damage",path,0,1000000000,0);d.damageMin=encInt(j,"damageMin",path,0,1000000000,d.damage);

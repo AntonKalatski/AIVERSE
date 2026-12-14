@@ -57,8 +57,8 @@ public:
                 entry.original.cell=cell;entry.original.revision=1;
                 const auto anchor=game::Surface::anchor(body);
                 const auto origin=slot.bodyTriangles.front().a+anchor;
-                const Vec3 integerOrigin{Fixed::fromInt(origin.x.floorInt()),
-                    Fixed::fromInt(origin.y.floorInt()),Fixed::fromInt(origin.z.floorInt())};
+                const Vec3 integerOrigin{Real::fromInt(origin.x.floorInt()),
+                    Real::fromInt(origin.y.floorInt()),Real::fromInt(origin.z.floorInt())};
                 for(const auto& t:slot.bodyTriangles){
                     const world::Triangle tri{t.a+anchor,t.b+anchor,t.c+anchor};
                     if(!world::SpatialWorld::validTriangle(tri)){discard();return false;}

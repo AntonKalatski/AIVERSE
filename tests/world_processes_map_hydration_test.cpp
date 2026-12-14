@@ -49,7 +49,7 @@ int main(){
     AIVERSE_TEST_CHECK(host.counts.zones==1&&host.counts.members==1&&host.counts.gasCells==1);
     AIVERSE_TEST_CHECK(s->world().get<fracture::Member>(host.e0).anchored);
     AIVERSE_TEST_CHECK(s->world().get<aether::GasCell>(host.e1).smoke==120);
-    AIVERSE_TEST_CHECK(s->serialize().size()>5 && uint8_t(s->serialize()[4])==10);
+    AIVERSE_TEST_CHECK(s->serialize().size()>5 && uint8_t(s->serialize()[4])==(aiverse::kDeterministicSimulation?10:15));
     for(int i=0;i<3;++i){s->step();peer->step();AIVERSE_TEST_CHECK(s->checksum()==peer->checksum());}
     const std::string saved=s->serialize();
     auto loaded=make<1>(map);
@@ -63,7 +63,7 @@ int main(){
     AIVERSE_TEST_CHECK(s->checksum()==loaded->checksum());
     // Absent package = untouched v9 manifest. Opt-in is per map.
     auto plain=make<3>(Json::parse(R"({"entities":[{},{}]})"));
-    AIVERSE_TEST_CHECK(uint8_t(plain->serialize()[4])==9);
+    AIVERSE_TEST_CHECK(uint8_t(plain->serialize()[4])==(aiverse::kDeterministicSimulation?9:15));
     AIVERSE_TEST_CHECK(plain->module().name()=="world-processes-map-host");
     // Validate all authored configurations before any new component is installed.
     Json malformed=map;

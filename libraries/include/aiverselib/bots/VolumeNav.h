@@ -22,7 +22,7 @@ using ::aiverse::nav::volumeLineClear;
 using ::aiverse::nav::VolumePath;
 using ::aiverse::nav::findVolumePath;
 // Build from obstacle boxes inflated by `radius`. Returns nullopt for invalid sizes.
-inline std::optional<VolumeGrid> buildVolumeGrid(const world::Bounds& area,Fixed cell,Fixed radius,std::span<const world::Bounds> obstacles){
+inline std::optional<VolumeGrid> buildVolumeGrid(const world::Bounds& area,Real cell,Real radius,std::span<const world::Bounds> obstacles){
     if(!policyBounded(area.min)||!policyBounded(area.max))return std::nullopt;
     return ::aiverse::nav::buildVolumeGrid<world::Bounds>(area.min,area.max,cell,radius,obstacles);
 }

@@ -30,6 +30,19 @@ python3 tools/pkg/aiverse_pkg.py --json skill <skill-id> --project <project>   #
   are missing (edit copies under your own names instead of changing package files).
 - Bake sources and other tool inputs: `fetch <id>` prints the cached folder; never copy them into a project.
 
+## Asset packs (characters, scenes)
+
+Packs in the categories `characters` (VIVID looks, characters, wardrobe) and `scenes` (scenes, prefabs,
+environments) install read-only into `content/packs/<id>/`. Never edit them: list items, then copy.
+
+```sh
+python3 tools/pkg/aiverse_pkg.py --json assets --project <project> [--type looks|characters|scenes|...]
+python3 tools/pkg/aiverse_pkg.py --json copy <pack>/<type>/<item> --project <project> [--name N] [--map maps/x.json]
+```
+
+MCP: `pack_assets`, `pack_copy`, `scene_add_from_pack`. Ready VIVID people: `vivid-actors` (full body),
+`vivid-heads` (portraits). Reference: `docs/asset-packs.md`.
+
 ## Rules
 
 - Never commit package payloads (textures, sources, templates) into the engine repository. New heavy
@@ -41,7 +54,7 @@ python3 tools/pkg/aiverse_pkg.py --json skill <skill-id> --project <project>   #
 ## Add or update a package (catalog side)
 
 1. Branch in AIVERSE-PACKAGES, folder `<category>/<id>/` (categories: templates, materials, textures,
-   models, audio, vfx, ui, scripts, plugins, tools).
+   models, audio, vfx, ui, scripts, plugins, tools, characters, scenes).
    For plugins, follow [plugin branding](../../../docs/plugins.md#writing-a-plugin) and pages 6–7 of the
    [AIVERSE brand guide](https://chromealex.github.io/AIVERSE/brand/AIVERSE-EN.pdf).
    Use the [SVG templates](https://chromealex.github.io/AIVERSE/brand/AIVERSE.zip) for the logo,

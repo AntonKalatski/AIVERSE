@@ -1,12 +1,17 @@
 {
   "schema": 1,
   "features": {
+    "webgpu-tools-relative-dir": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-tools-relative-dir"}, "api_paths": []},
+    "site-system-catalog": {"requires": [], "roadmap": {"system": "build", "id": "site-system-catalog"}, "api_paths": []},
+    "ui-touch-scroll": {"requires": [], "roadmap": {"system": "ui", "id": "ui-touch-scroll"}, "api_paths": ["engine/ui/UiTouchScroll.h"]},
     "ui-sprites": {"requires": [], "roadmap": {"system": "ui", "id": "ui-sprites"}, "api_paths": ["tools/art2d/UiSprites.h", "engine/ui/UiPatch.h"]},
+    "livepatch-web-code": {"requires": [], "roadmap": {"system": "studio", "id": "livepatch-web-code"}, "api_paths": ["engine/game/NativeHotReload.h", "engine/agent_bridge/DeviceClient.h"]},
     "agent-windows-no-focus": {"requires": [], "roadmap": {"system": "agents", "id": "agent-windows-no-focus"}, "api_paths": ["engine/platform/WindowPresence.h"]},
     "webgpu-web": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-web"}, "api_paths": []},
     "shatter-destruction": {"requires": [], "roadmap": {"system": "physics", "id": "shatter-destruction"}, "api_paths": ["engine/destruction/Destruction.h"]},
     "speech-synthesis": {"requires": [], "roadmap": {"system": "audio", "id": "speech-synthesis"}, "api_paths": ["engine/audio/speech/Speech.h"]},
     "gaussian-splat-scenes": {"requires": [], "roadmap": {"system": "render", "id": "gaussian-splat-scenes"}, "api_paths": ["engine/render/splat/SplatCloud.h", "engine/render/splat/SplatImport.h"]},
+    "splat-spz-empty-array-memcpy": {"requires": [], "roadmap": {"system": "render", "id": "splat-spz-empty-array-memcpy"}, "api_paths": []},
     "player-mods": {"requires": [], "roadmap": {"system": "gameplay", "id": "player-mods"}, "api_paths": ["engine/mods/Mods.h", "engine/mods/Ed25519.h"]},
     "voice-chat": {"requires": [], "roadmap": {"system": "network", "id": "voice-chat"}, "api_paths": []},
     "neural-inference": {"requires": [], "roadmap": {"system": "ecs", "id": "neural-inference"}, "api_paths": []},
@@ -16,13 +21,16 @@
     "spatial-tree-loose-region-overflow": {"requires": [], "roadmap": {"system": "ecs", "id": "spatial-tree-loose-region-overflow"}, "api_paths": []},
     "rules-module-block-not-object": {"requires": [], "roadmap": {"system": "gameplay", "id": "rules-module-block-not-object"}, "api_paths": []},
     "project-history-utf8-label": {"requires": [], "roadmap": {"system": "studio", "id": "project-history-utf8-label"}, "api_paths": []},
+    "studio-win-webview-controller-hresult": {"requires": [], "roadmap": {"system": "studio", "id": "studio-win-webview-controller-hresult"}, "api_paths": []},
     "vivid-layers-facade": {"requires": [], "roadmap": {"system": "vivid", "id": "vivid-layers-facade"}, "api_paths": ["apps/studio-web/src/humanCreatorApi.ts", "apps/studio-native/StudioHumanCreator.h"]},
     "human-creator-plugin": {"requires": ["vivid-layers-facade", "studio-plugin-extensions"], "roadmap": {"system": "vivid", "id": "human-creator-plugin"}, "api_paths": ["apps/studio-web/src/pluginHost.ts"]},
     "reel-video": {"requires": [], "roadmap": {"system": "render", "id": "reel-video-playback"}, "api_paths": ["engine/video/Mp4.h", "engine/video/VideoColor.h", "engine/video/GpuVideoColor.h", "engine/video/VideoCodec.h", "engine/video/VideoClock.h"]},
+    "reel-capture-game-clock": {"requires": [], "roadmap": {"system": "render", "id": "reel-capture-game-clock"}, "api_paths": ["engine/video/VideoSystem.h"]},
     "sound-generation": {"requires": [], "roadmap": {"system": "audio", "id": "sound-generation"}, "api_paths": ["engine/audio/gen/SoundProvider.h", "engine/audio/gen/ProceduralSound.h", "engine/audio/gen/NoteRender.h", "engine/audio/gen/MusicCompose.h", "engine/audio/gen/SoundDescribe.h", "engine/livepatch/SoundGenPatch.h"]},
     "motion-director": {"requires": [], "roadmap": {"system": "motionweave", "id": "motion-director"}, "api_paths": ["engine/animation/director/MotionSequence.h", "engine/animation/director/MotionPath.h", "engine/animation/director/MotionProvider.h", "engine/animation/director/StubMotionProvider.h", "engine/core/CurveKernels.h"]},
     "video-mocap": {"requires": ["motion-director"], "roadmap": {"system": "motionweave", "id": "video-mocap"}, "api_paths": ["engine/animation/capture/CaptureSkeleton.h", "engine/animation/capture/LandmarkSets.h", "engine/animation/capture/LandmarkJson.h", "engine/animation/capture/TrackCleanup.h", "engine/animation/capture/PoseSolver.h", "engine/animation/capture/FootContacts.h", "engine/animation/capture/Lifting.h", "engine/animation/capture/FaceCapture.h", "engine/animation/capture/FaceJson.h", "engine/animation/capture/FingerSolver.h", "engine/animation/capture/GpuCapture.h", "engine/animation/capture/PoseImage.h", "engine/animation/capture/GpuPoseImage.h", "engine/animation/capture/PoseEstimator.h", "engine/animation/capture/NeuralPoseEstimator.h", "engine/animation/capture/CaptureVideo.h"]},
     "lockstep-module": {"requires": ["numeric-mode"], "roadmap": {"system": "network", "id": "lockstep-module"}, "api_paths": ["engine/net/Rollback.h", "engine/sim/Replay.h"]},
+    "online-backend": {"requires": ["lockstep-module"], "roadmap": {"system": "network", "id": "online-backend"}, "api_paths": ["engine/net/online/Online.h"]},
     "time-travel-debugger": {"requires": ["lockstep-module"], "roadmap": {"system": "network", "id": "time-travel-debugger"}, "api_paths": ["engine/net/lockstep/TimeTravel.h"]},
     "numeric-mode": {"requires": [], "roadmap": {"system": "ecs", "id": "fixed-point-optional"}, "api_paths": ["engine/core/Fixed.h", "engine/core/NumericMode.h", "engine/core/FixedMath.h"]},
     "compute-gpu-twins": {"requires": [], "roadmap": {"system": "ecs", "id": "compute-gpu-twins"}, "api_paths": []},
@@ -31,6 +39,8 @@
     "compute-profiler": {"requires": ["compute-gpu-twins"], "roadmap": {"system": "ecs", "id": "compute-profiler"}, "api_paths": ["engine/compute/ComputeTwinCatalog.h"]},
     "pack-bcrypt-link": {"requires": [], "roadmap": {"system": "build", "id": "pack-bcrypt-link"}, "api_paths": []},
     "liqua-heatpass-unused-pi": {"requires": [], "roadmap": {"system": "physics", "id": "liqua-heatpass-unused-pi"}, "api_paths": []},
+    "modeling-asset-pack-warnings-dangling": {"requires": [], "roadmap": {"system": "studio", "id": "modeling-asset-pack-warnings-dangling"}, "api_paths": []},
+    "tests-clean-under-asan": {"requires": [], "roadmap": {"system": "build", "id": "tests-clean-under-asan"}, "api_paths": []},
     "protected-build": {
       "requires": [],
       "roadmap": {
@@ -1006,6 +1016,17 @@
         "id": "engine-layer-ownership"
       },
       "api_paths": []
+    },
+    "ecs-only-migration": {
+      "requires": [],
+      "roadmap": {
+        "system": "ecs",
+        "id": "ecs-only-migration"
+      },
+      "api_paths": [
+        "engine/sim/SystemAccess.h",
+        "engine/sim/Simulation.h"
+      ]
     },
     "engine-refactor-4-1": {
       "requires": [],
@@ -2668,6 +2689,14 @@
       },
       "api_paths": []
     },
+    "rmlui-scroll-destruction": {
+      "requires": [],
+      "roadmap": {
+        "system": "ui",
+        "id": "rmlui-scroll-destruction"
+      },
+      "api_paths": []
+    },
     "http-dechunk-overflow": {
       "requires": [],
       "roadmap": {
@@ -2874,6 +2903,7 @@
     },
     "rules-edit-load-error": {"requires": [], "roadmap": {"system": "studio", "id": "rules-edit-load-error"}, "api_paths": []},
     "engine-release-400": {"requires": [], "roadmap": {"system": "build", "id": "engine-release-400"}, "api_paths": []},
+    "engine-release-410": {"requires": [], "roadmap": {"system": "build", "id": "engine-release-410"}, "api_paths": []},
     "web-shader-warmup-settings-test": {
       "requires": [],
       "roadmap": {

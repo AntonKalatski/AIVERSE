@@ -214,7 +214,7 @@ int main(){
     const Entity cell=world.create();
     world.add<ae::GasCell>(cell,ae::GasCell{10,0,100});
     world.add<ae::FireCoupling>(cell,ae::FireCoupling{20,30});
-    physis::HazardCell fire;fire.fire=Fixed::fromInt(1);
+    physis::HazardCell fire;fire.fire=Real::fromInt(1);
     world.add<physis::HazardCell>(cell,fire);
     physis::State climate;climate.tick=100;
     world.setResource<physis::State>(climate);
@@ -224,7 +224,7 @@ int main(){
     AIVERSE_TEST_CHECK(ae::applyPhysisFire(world)); // same climate tick: no duplicate
     AIVERSE_TEST_CHECK(world.get<ae::GasCell>(cell).oxygen==80);
     world.resource<physis::State>()->tick=101;
-    world.get<physis::HazardCell>(cell).fire=Fixed::fromRatio(1,2);
+    world.get<physis::HazardCell>(cell).fire=Real::fromRatio(1,2);
     AIVERSE_TEST_CHECK(ae::applyPhysisFire(world));
     AIVERSE_TEST_CHECK(world.get<ae::GasCell>(cell).oxygen==70);
     AIVERSE_TEST_CHECK(world.get<ae::GasCell>(cell).smoke==55);

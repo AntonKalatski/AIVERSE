@@ -5,15 +5,25 @@
 // written into an authoring model through the existing modeling_edit transaction, so revisions, undo and Studio
 // refresh work as for any other clip edit.
 #include "MotionDirectorOps.h"
+#include "ShellCommand.h"
 #include "engine/animation/director/ClipBake.h"
+#include "engine/animation/director/ExternalMotionProvider.h"
+#include "engine/animation/director/NeuralLocomotionProvider.h"
 #include "engine/animation/director/StubMotionProvider.h"
 #include "libraries/include/aiverselib/animation/GenericRetarget.h"
 #include "libraries/include/aiverselib/animation/HumanoidProfile.h"
 #include "libraries/include/aiverselib/animation/HumanoidRetarget.h"
 #include <aiverselib/modeling/Modeling.h>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <random>
+#include <set>
+#include <thread>
 
 namespace aiverse::editor {
 namespace {
@@ -129,9 +139,141 @@ std::map<std::string, std::string> rolesFrom(const Json& j) {
     if (j.isObject()) for (const auto& [role, bone] : j.members()) out[role] = bone.str();
     return out;
 }
+// External providers: manifests (*.provider.json) only from the user's provider home, never from the project, so
+// opening a project cannot start a program. AIVERSE_STUDIO_SAFE_MODE=1 loads none.
+fs::path providerHome() {
+#ifdef _WIN32
+    if (auto path = _wgetenv(L"AIVERSE_MOTION_PROVIDER_HOME")) return fs::path(path);
+    if (auto path = _wgetenv(L"LOCALAPPDATA")) return fs::path(path) / "AIVERSE" / "MotionProviders";
+#else
+    if (auto path = std::getenv("AIVERSE_MOTION_PROVIDER_HOME")) return fs::path(path);
+    if (auto path = std::getenv("HOME")) return fs::path(path) / ".aiverse" / "MotionProviders";
+#endif
+    return {};
+}
+bool safeMode() {
+    const char* v = std::getenv("AIVERSE_STUDIO_SAFE_MODE");
+    return v && std::string(v) == "1";
+}
+std::string quoteArg(const std::string& a) {
+#ifdef _WIN32
+    std::string out = "\"";
+    for (char c : a) { if (c == '"') out += '\\'; out += c; }
+    return out + "\"";
+#else
+    std::string out = "'";
+    for (char c : a) { if (c == '\'') out += "'\\''"; else out += c; }
+    return out + "'";
+#endif
+}
+// Runs the manifest's command with the request on stdin (a temporary file) and reads its stdout. A watchdog
+// stops the whole process tree on timeout or cancellation.
+bool runExternalProvider(const md::ExternalProviderManifest& m, const std::string& request, std::string& reply, std::string& error,
+                         md::MotionProgress* progress) {
+    std::random_device rd;
+    const fs::path tmp = fs::temp_directory_path() / ("aiverse-motion-" + std::to_string(rd()) + std::to_string(rd()) + ".json");
+    {
+        std::ofstream f(tmp, std::ios::binary);
+        f.write(request.data(), std::streamsize(request.size()));
+        if (!f) { error = "cannot write the request file"; return false; }
+    }
+    std::string command;
+    for (const auto& a : m.command) command += (command.empty() ? "" : " ") + quoteArg(a);
+    command += " < " + quoteArg(tmp.string());
+#ifdef _WIN32
+    command = "\"" + command + "\"";   // cmd.exe /c strips the outer quotes of a command that starts with one
+#endif
+    std::FILE* pipe = shellOpen(command);
+    if (!pipe) { std::error_code ec; fs::remove(tmp, ec); error = "cannot start the provider command"; return false; }
+    std::mutex mu;
+    std::condition_variable cv;
+    bool done = false;
+    std::atomic<int> stopped{0};   // 1 timeout, 2 cancelled
+    std::thread watchdog([&] {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(int64_t(m.timeoutSeconds * 1000));
+        std::unique_lock lock(mu);
+        while (!done) {
+            if (std::chrono::steady_clock::now() >= deadline) { stopped = 1; break; }
+            if (progress && progress->cancelled()) { stopped = 2; break; }
+            cv.wait_for(lock, std::chrono::milliseconds(100));
+        }
+        if (stopped) shellCancel(pipe, true);
+    });
+    constexpr size_t kMaxReply = 64u << 20;
+    char buf[65536];
+    size_t n;
+    bool tooLarge = false;
+    while ((n = std::fread(buf, 1, sizeof buf, pipe)) > 0) {
+        if (reply.size() + n > kMaxReply) { tooLarge = true; shellCancel(pipe, true); }
+        if (!tooLarge) reply.append(buf, n);
+    }
+    { std::lock_guard lock(mu); done = true; }
+    cv.notify_all();
+    watchdog.join();
+    const int status = shellClose(pipe);
+    std::error_code ec;
+    fs::remove(tmp, ec);
+    if (stopped == 1) { error = "timed out after " + std::to_string(int(m.timeoutSeconds)) + " s"; return false; }
+    if (stopped == 2) { error = "cancelled"; return false; }
+    if (tooLarge) { error = "reply is larger than 64 MB"; return false; }
+    if (status != 0) { error = "command exited with status " + std::to_string(status); return false; }
+    return true;
+}
+std::mutex externalMutex;
+std::set<std::string> externalIds;
+Json externalErrors = Json::array();
+void loadExternalProviders() {
+    std::lock_guard lock(externalMutex);
+    auto& registry = md::MotionProviderRegistry::global();
+    for (const auto& id : externalIds) registry.remove(id);
+    externalIds.clear();
+    externalErrors = Json::array();
+    const fs::path home = providerHome();
+    std::error_code ec;
+    if (safeMode() || home.empty() || !fs::is_directory(home, ec)) return;
+    std::vector<fs::path> files;
+    for (const auto& e : fs::directory_iterator(home, ec)) {
+        const auto name = e.path().filename().string();
+        if (e.is_regular_file(ec) && !e.is_symlink(ec) && name.size() > 14 && name.compare(name.size() - 14, 14, ".provider.json") == 0)
+            files.push_back(e.path());
+    }
+    std::sort(files.begin(), files.end());
+    for (const auto& f : files) {
+        md::ExternalProviderManifest manifest;
+        std::string error;
+        try {
+            if (fs::file_size(f) > 65536) throw std::runtime_error("manifest is larger than 64 KB");
+            if (!md::parseExternalProviderManifest(Json::parseFile(f.string()), manifest, error)) throw std::runtime_error(error);
+            if (!registry.add(std::make_shared<md::ExternalMotionProvider>(manifest, runExternalProvider)))
+                throw std::runtime_error("provider id '" + manifest.info.id + "' is already registered");
+            externalIds.insert(manifest.info.id);
+        } catch (const std::exception& e) {
+            Json o = Json::object();
+            o.set("file", Json::string(f.filename().string()));
+            o.set("error", Json::string(e.what()));
+            externalErrors.push(o);
+        }
+    }
+}
 void ensureProviders() {
     static std::once_flag once;
-    std::call_once(once, [] { md::registerBuiltinMotionProviders(); });
+    std::call_once(once, [] {
+        md::registerBuiltinMotionProviders();
+        neural::registerNeuralMotionProviders(md::MotionProviderRegistry::global());   // model paths resolved per call
+        loadExternalProviders();
+    });
+}
+// providerParams.model: a model file inside the project (relative to it); absolute or escaping paths are refused.
+void resolveProviderModel(const Workspace& ws, md::MotionSequence& seq) {
+    const std::string model = seq.providerParams.getStr("model");
+    if (model.empty()) return;
+    const auto root = fs::weakly_canonical(fs::path(ws.project.dir));
+    require(!fs::path(model).is_absolute(), "providerParams.model must be relative to the project");
+    const auto p = fs::weakly_canonical(root / model);
+    const auto rel = p.lexically_relative(root);
+    require(!rel.empty() && *rel.begin() != "..", "providerParams.model escapes the project");
+    require(fs::is_regular_file(p), "providerParams.model not found: " + model);
+    seq.providerParams.set("model", Json::string(p.string()));
 }
 std::string clipId(const std::string& wanted, const std::string& fallback) {
     std::string id = wanted.empty() ? fallback : wanted;
@@ -244,9 +386,10 @@ void registerMotionDirectorOps(Workspace& ws) {
         }});
 
     ws.registerOp({"motion_providers", "List registered motion providers and their capabilities.",
-        schema(R"({"type":"object","properties":{}})"),
-        [](const Json&) {
+        schema(R"({"type":"object","properties":{"reload":{"type":"boolean"}}})"),
+        [](const Json& p) {
             ensureProviders();
+            if (p.getBool("reload")) loadExternalProviders();
             Json list = Json::array();
             for (const auto& info : md::MotionProviderRegistry::global().list()) {
                 Json o = Json::object(), caps = Json::object();
@@ -261,10 +404,19 @@ void registerMotionDirectorOps(Workspace& ws) {
                 caps.set("deterministic", Json::fromBool(info.capabilities.deterministic));
                 caps.set("remote", Json::fromBool(info.capabilities.remote));
                 o.set("capabilities", caps);
+                {
+                    std::lock_guard lock(externalMutex);
+                    o.set("external", Json::fromBool(externalIds.count(info.id) > 0));
+                }
                 list.push(o);
             }
             Json r = Json::object();
             r.set("providers", list);
+            {
+                std::lock_guard lock(externalMutex);
+                r.set("externalErrors", externalErrors);
+            }
+            r.set("externalHome", Json::string(safeMode() ? "safe mode: external providers off" : "user provider home (AIVERSE_MOTION_PROVIDER_HOME)"));
             return r;
         }});
 
@@ -318,7 +470,8 @@ void registerMotionDirectorOps(Workspace& ws) {
         [&ws](const Json& p) {
             ensureProviders();
             const auto state = readState(sequencePath(ws, p.getStr("name")));
-            const auto seq = parseDocument(state["document"], nullptr);
+            auto seq = parseDocument(state["document"], nullptr);
+            resolveProviderModel(ws, seq);
             const std::string modelName = p.getStr("model", seq.skeleton);
             require(!modelName.empty(), "name the target model (model or the sequence's skeleton)");
             auto model = loadModel(ws, modelName);
@@ -336,6 +489,9 @@ void registerMotionDirectorOps(Workspace& ws) {
                 return out;
             };
             auto result = md::generateMotion(req);
+            // Providers other than the stub are audited by the host: their own constraint reports are not trusted.
+            bool audited = false;
+            if (result.ok && seq.provider != "director.stub") audited = md::StubMotionProvider{}.audit(req, result);
             Json r = Json::object(), constraints = Json::array();
             for (const auto& c : result.constraints) {
                 Json o = Json::object();
@@ -355,6 +511,7 @@ void registerMotionDirectorOps(Workspace& ws) {
             const Json clip = md::clipToAuthoringJson(result.clip, *model.model, id);
             r.set("ok", Json::fromBool(true));
             r.set("provider", Json::string(seq.provider));
+            r.set("audited", Json::fromBool(audited));
             r.set("clip", Json::string(id));
             r.set("keys", Json::number(int64_t(md::clipKeyCount(result.clip))));
             r.set("constraints", constraints);

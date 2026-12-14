@@ -70,13 +70,13 @@ inline int32_t quantizeMag(int64_t mag, int steps, int64_t deadzone) {
 }
 // Ground-plane unit vector (x, z) of a binary-turn angle, fixed point (Q16 turns: one binary step = one raw unit).
 inline Vec2 directionXZ(int32_t angle) {
-    const Fixed t = Fixed::fromRaw(int64_t(angle & 0xFFFF));
+    const Real t = fromQ16(int64_t(angle & 0xFFFF));
     return {fxSinTurns(t), fxCosTurns(t)};
 }
 inline Vec2 moveVector(const Input& in) {        // (x, z) * magnitude
     if (in.moveMag <= 0) return {};
     const Vec2 d = directionXZ(in.moveAngle);
-    const Fixed m = Fixed::fromRatio(in.moveMag, kMagMax);
+    const Real m = Real::fromRatio(in.moveMag, kMagMax);
     return {d.x * m, d.y * m};
 }
 inline Vec2 aimVector(const Input& in) { return in.aim ? directionXZ(in.aimAngle) : Vec2{}; }

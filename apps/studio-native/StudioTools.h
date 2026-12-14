@@ -25,7 +25,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"simulation_profiler", {"time_series_preview", "scenario_timeline_preview"}},
         {"compute_profiler", {"studio_compute_profile"}},
         {"voice_chat", {"voice_get", "voice_set", "voice_simulate"}},
-        {"video", {"video_list", "video_info", "video_preview", "video_frame", "video_codecs"}},
+        {"video", {"video_list", "video_info", "video_preview", "video_frame", "video_codecs", "camera_list", "camera_grab", "clip_record", "clip_list"}},
         {"sound_generator", {"audio_generate_providers", "audio_generate_preview", "audio_generate_sound", "audio_generate_music", "audio_generate_livepatch"}},
         {"device_telemetry", {"studio_device_telemetry"}},
         {"localization", {"i18n_status", "i18n_languages_add", "i18n_pending", "i18n_apply", "i18n_fonts", "i18n_fit_estimate", "i18n_fit_check"}},
@@ -60,6 +60,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"xr", {"xr_bindings", "xr_ar_recording_info", "xr_ar_recording_hit"}},
         {"liqua", {"liqua_presets", "liqua_list", "liqua_get", "liqua_set", "liqua_delete", "liqua_preview"}},
         {"lockstep", {"lockstep_project_get", "lockstep_project_set", "lockstep_replay_verify", "lockstep_desync_report", "lockstep_desync_diff"}},
+        {"online", {"online_project_get", "online_project_set", "online_server_config_set", "online_server_config_get"}},
         {"mods", {"mods_policy_get", "mods_policy_set", "mods_resolve", "mods_preview_file", "mods_new", "mods_manifest_update"}},
         {"playtest", {"playtest_report_get", "playtest_run"}},   // agent playtest (docs/playtest.md)
         {"balance", {"balance_stats", "balance_duel", "balance_matrix", "balance_batch", "match_run", "scenario_run", "rules_lint", "number_format_preview", "prestige_preview"}},
@@ -82,10 +83,10 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         // Video mocap (MIMIC). Its ops exist only when the build has AIVERSE_VIDEO_MOCAP; without them the panel is hidden.
         // The panel also reads modeling_list / modeling_get / motion_list / motion_get, allowed through their own groups.
         {"video_mocap", {"mocap_estimators", "mocap_list", "mocap_import", "mocap_estimate", "mocap_get", "mocap_process", "mocap_solve",
-                         "mocap_frame", "mocap_estimate_picture"}},
+                         "mocap_frame", "mocap_estimate_picture", "mocap_record_camera"}},
         {"snapshot_diff", {"game_file_read"}},
         {"project_data", {"game_file_read", "game_file_write"}},
-        {"project", {"game_info", "set_manifest"}},
+        {"project", {"game_info", "set_manifest", "web_graphics"}},
         {"world_persistence", {"world_save_list", "world_save_status", "world_save_page", "world_save_backups",
             "world_save_create", "world_save_checkpoint", "world_save_retention_preview", "world_save_retention_apply", "world_save_fork",
             "world_job_start", "world_job_status", "world_job_cancel", "world_job_release",

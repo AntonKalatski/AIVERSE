@@ -53,8 +53,9 @@ void registerPackageOps(Workspace& ws) {
     const Json projSchema = Json::parse(R"({"properties":{"project":{"type":"string"}}})");
     ws.registerOp({"package_search",
         "Search the package catalog (AIVERSE-PACKAGES): words match id, titles, summaries, tags and provides. "
-        "Optional category (materials, textures, models, templates, audio, vfx, ui, scripts, plugins, tools) and kind "
-        "(content, template, source, script, plugin, tool). Returns [{id, kind, category, title, latest, size, cached}].",
+        "Optional category (materials, textures, models, characters, scenes, templates, audio, vfx, ui, scripts, plugins, tools) "
+        "and kind (content, template, source, script, plugin, tool). Returns [{id, kind, category, title, latest, size, cached}]; "
+        "asset packs (characters, scenes) add counts {looks, characters, scenes, ...} and author {github, name, verified}.",
         Json::parse(R"({"properties":{"query":{"type":"string"},"category":{"type":"string"},"kind":{"type":"string"}}})"),
         [&ws](const Json& p) {
             std::vector<std::string> args{"search"};
@@ -142,9 +143,12 @@ void registerPackageOps(Workspace& ws) {
         }, false});
     ws.registerOp({"package_remove",
         "Remove an installed package from the open project: deletes its files and merged ids, drops it from game.json "
-        "and aiverse.lock. Dependencies stay installed.",
+        "and aiverse.lock. Dependencies stay installed. An asset pack whose files the project still names (a copied scene, "
+        "rules types) is refused with the referencing file:line list unless force is true.",
         idSchema, [&ws](const Json& p) {
-            Json r = runPackageTool(ws.engineDir, {"remove", requireId(p), "--project", projectDir(ws, p)});
+            std::vector<std::string> args{"remove", requireId(p), "--project", projectDir(ws, p)};
+            if (p.getBool("force")) args.push_back("--force");
+            Json r = runPackageTool(ws.engineDir, args);
             ws.note({Change::Rules, 0, 0, -1, -1, -1, "Пакет удалён: " + p.getStr("id")});
             return r;
         }, false});
@@ -157,6 +161,47 @@ void registerPackageOps(Workspace& ws) {
         projSchema, [&ws](const Json& p) {
             Json r = runPackageTool(ws.engineDir, {"install", "--project", projectDir(ws, p)});
             ws.note({Change::Rules, 0, 0, -1, -1, -1, "Пакеты восстановлены"});
+            return r;
+        }, false});
+    // Asset packs (catalog categories characters / scenes): read-only libraries in content/packs/<id>; editing an
+    // item first makes a local copy (tools/pkg/asset_packs.py, docs/asset-packs.md).
+    ws.registerOp({"pack_assets",
+        "Items of the asset packs installed in the open project (VIVID characters and scenes from AIVERSE-PACKAGES): "
+        "{packs:[{id, version, mount, category, texts}], items:[{pack, packVersion, type, id, title, title-<lang>, path, "
+        "thumbnail?, look?, slot?, present}]}. type filters looks, characters, wardrobe, scenes, prefabs, environments, "
+        "models or materials; pack filters one pack. Paths are project-relative; pack files are read-only.",
+        Json::parse(R"({"properties":{"type":{"type":"string","enum":["looks","characters","wardrobe","scenes","prefabs","environments","models","materials"]},"pack":{"type":"string"},"project":{"type":"string"}}})"),
+        [&ws](const Json& p) {
+            std::vector<std::string> args{"assets", "--project", projectDir(ws, p)};
+            if (p.has("type")) { args.push_back("--type"); args.push_back(p.getStr("type")); }
+            if (p.has("pack")) { args.push_back("--pack"); args.push_back(p.getStr("pack")); }
+            return runPackageTool(ws.engineDir, args);
+        }, false});
+    ws.registerOp({"pack_copy",
+        "Make an editable local copy of an asset pack item with a free name (name optional, 1-64 of A-Z a-z 0-9 _ -): "
+        "looks -> human-looks/<name>.json (+ .png), characters -> content/Characters/<name>/, wardrobe -> "
+        "content/Wardrobe/<name>/, scenes -> maps/<name>.json added to game.json maps plus the pack prefabs its entities "
+        "use (into rules types), prefabs -> rules types, environments -> merged into map (project-relative map file). "
+        "Models and textures stay in the pack; the pack itself never changes.",
+        Json::parse(R"({"properties":{"pack":{"type":"string"},"type":{"type":"string","enum":["looks","characters","wardrobe","scenes","prefabs","environments"]},"item":{"type":"string"},"name":{"type":"string"},"map":{"type":"string"},"project":{"type":"string"}},"required":["pack","type","item"]})"),
+        [&ws](const Json& p) {
+            const std::string ref = p.getStr("pack") + "/" + p.getStr("type") + "/" + p.getStr("item");
+            std::vector<std::string> args{"copy", ref, "--project", projectDir(ws, p)};
+            if (p.has("name")) { args.push_back("--name"); args.push_back(p.getStr("name")); }
+            if (p.has("map")) { args.push_back("--map"); args.push_back(p.getStr("map")); }
+            Json r = runPackageTool(ws.engineDir, args);
+            ws.note({Change::Rules, 0, 0, -1, -1, -1, "Копия из набора: " + ref});
+            return r;
+        }, false});
+    ws.registerOp({"scene_add_from_pack",
+        "Add a ready scene of an installed scenes pack to the open project as a new map (same as pack_copy with "
+        "type scenes): maps/<name>.json, a game.json maps entry and the pack prefabs it uses. Returns {name, path, title, prefabs}.",
+        Json::parse(R"({"properties":{"pack":{"type":"string"},"scene":{"type":"string"},"name":{"type":"string"},"project":{"type":"string"}},"required":["pack","scene"]})"),
+        [&ws](const Json& p) {
+            std::vector<std::string> args{"copy", p.getStr("pack") + "/scenes/" + p.getStr("scene"), "--project", projectDir(ws, p)};
+            if (p.has("name")) { args.push_back("--name"); args.push_back(p.getStr("name")); }
+            Json r = runPackageTool(ws.engineDir, args);
+            ws.note({Change::Rules, 0, 0, -1, -1, -1, "Сцена из набора: " + p.getStr("scene")});
             return r;
         }, false});
     ws.registerOp({"package_skill",

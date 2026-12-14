@@ -19,10 +19,10 @@
 
 namespace aiverse::editor {
 namespace {
-Fixed fixedFromUi(double value) {
+Real fixedFromUi(double value) {
     if(!std::isfinite(value))return {};
     const double bounded=std::clamp(value,-1000000.,1000000.);
-    return Fixed::fromRaw(int64_t(std::llround(bounded*Fixed::kOne)));
+    return fromQ16(int64_t(std::llround(bounded*kQ16One)));
 }
 Rotation rotationFromCamera(const render::Camera& camera) {
     const auto q=render::cameraPoseRotation(camera);
@@ -189,7 +189,7 @@ public:
                     }
                     ImGui::EndCombo();
                 }
-                const auto edit=[&](const char* label,Fixed& field,float speed,float lo,float hi){
+                const auto edit=[&](const char* label,Real& field,float speed,float lo,float hi){
                     float value=float(field.toDouble());
                     if(ImGui::DragFloat(label,&value,speed,lo,hi))field=fixedFromUi(std::clamp(value,lo,hi));
                 };
@@ -204,7 +204,7 @@ public:
         }
         if(lens && ImGui::CollapsingHeader("Physical Lens")) {
             ImGui::Checkbox("Use Physical FOV",&lens->physicalFov);
-            const auto editPositive=[&](const char* label,Fixed& field,float speed,float minimum,float maximum){
+            const auto editPositive=[&](const char* label,Real& field,float speed,float minimum,float maximum){
                 float value=float(field.toDouble());
                 if(ImGui::DragFloat(label,&value,speed,minimum,maximum))
                     field=fixedFromUi(std::clamp(value,minimum,maximum));

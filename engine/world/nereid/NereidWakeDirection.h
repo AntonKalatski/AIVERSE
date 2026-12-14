@@ -8,7 +8,7 @@ namespace aiverse::lib::nereid {
 
 struct WaterWakeDirectionComponent {
     Vec2 direction{};           // normalized X/Z movement; zero if stationary
-    Fixed travelled{};          // distance since prior valid probe sample
+    Real travelled{};          // distance since prior valid probe sample
     uint32_t sampledTick=0;
 };
 
@@ -19,7 +19,7 @@ inline WaterWakeDirectionComponent waterWakeDirection(
     result.sampledTick=tick;
     const Vec2 d{to.x-from.x,to.z-from.z};
     result.travelled=d.length();
-    if(result.travelled>Fixed{})
+    if(result.travelled>Real{})
         result.direction=d/result.travelled;
     return result;
 }

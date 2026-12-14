@@ -83,8 +83,8 @@ public:
         const auto b=filteredIndex(x1,z1,j);
         if(!a||!b)return false;
         if(!base_.link(x0,z0,*a,x1,z1,*b))return false;
-        const Fixed wx=(cellCenterX(x0)+cellCenterX(x1))/2;
-        const Fixed wz=(cellCenterZ(z0)+cellCenterZ(z1))/2;
+        const Real wx=(cellCenterX(x0)+cellCenterX(x1))/2;
+        const Real wz=(cellCenterZ(z0)+cellCenterZ(z1))/2;
         // We already validated both standing surfaces. Check the crossing
         // midpoint for a dynamic blocker at the higher surface elevation.
         std::vector<nav::Span> as,bs;
@@ -100,17 +100,17 @@ private:
         return a.min.x==b.min.x&&a.min.y==b.min.y&&a.min.z==b.min.z&&
                a.max.x==b.max.x&&a.max.y==b.max.y&&a.max.z==b.max.z;
     }
-    Fixed cellCenterX(int32_t x)const{
+    Real cellCenterX(int32_t x)const{
         const auto& c=base_.config();
         return c.originX+c.cell*int64_t(2*int64_t(x)+1)/2;
     }
-    Fixed cellCenterZ(int32_t z)const{
+    Real cellCenterZ(int32_t z)const{
         const auto& c=base_.config();
         return c.originZ+c.cell*int64_t(2*int64_t(z)+1)/2;
     }
-    bool blocked(Fixed x,Fixed z,Fixed surface)const{
-        const Fixed head=surface+base_.standingHeight();
-        const Fixed skin=Fixed::fromRatio(1,100);
+    bool blocked(Real x,Real z,Real surface)const{
+        const Real head=surface+base_.standingHeight();
+        const Real skin=Real::fromRatio(1,100);
         for(const auto& box:blockers_){
             if(x<box.min.x||x>=box.max.x||
                z<box.min.z||z>=box.max.z)continue;

@@ -53,6 +53,11 @@ public:
     virtual void flush(std::vector<VideoFrame>&) {}
     // Drops decoder state after a seek; the next sample is a sync sample.
     virtual void reset() {}
+    // Asynchronous decoders (WebCodecs on the web): decode() only queues the sample and returns no frames;
+    // pictures finished since are picked up by collect(). inFlight() counts queued samples not yet returned
+    // (flush() of such a decoder only starts the drain). Synchronous decoders keep the defaults.
+    virtual size_t inFlight() const { return 0; }
+    virtual void collect(std::vector<VideoFrame>&) {}
 };
 
 struct VideoEncoderConfig {
@@ -69,6 +74,13 @@ public:
     virtual std::string_view backend() const = 0;
     virtual Codec codec() const = 0;
     virtual bool begin(const VideoEncoderConfig& c) = 0;
+    // The picture layout encode() takes without converting (platform encoders: NV12). Any layout is accepted.
+    virtual PixelLayout inputLayout() const { return PixelLayout::Rgba8; }
+    // Asynchronous encoders (WebCodecs): encode() only queues the picture; finished samples come from collect()
+    // (finish() of such an encoder only starts the drain: keep collecting until inFlight() is 0). inFlight() counts
+    // queued pictures not yet returned. Synchronous encoders keep the defaults.
+    virtual size_t inFlight() const { return 0; }
+    virtual void collect(std::vector<EncodedSample>&) {}
     // avcC / hvcC for the muxer once known (after begin or the first encode); empty for Motion-JPEG.
     virtual std::vector<uint8_t> codecConfig() const { return {}; }
     virtual bool encode(const VideoFrame& frame, std::vector<EncodedSample>& out) = 0;
@@ -99,9 +111,15 @@ public:
     virtual Codec codec() const = 0;
     virtual bool begin(uint32_t sampleRate, uint16_t channels) = 0;
     virtual std::vector<uint8_t> codecConfig() const { return {}; }
+    // Frames of encoder delay at the start of the output (AAC priming, e.g. 2112 with Apple's encoder); the muxer
+    // hides them with an edit list so the sound starts with the picture. Valid after begin().
+    virtual uint32_t primingFrames() const { return 0; }
     // Samples are interleaved; durations in output samples are in 1/sampleRate units.
     virtual bool encode(std::span<const float> interleaved, std::vector<EncodedSample>& out) = 0;
     virtual bool finish(std::vector<EncodedSample>& out) = 0;
+    // Asynchronous encoders, as VideoEncoder.
+    virtual size_t inFlight() const { return 0; }
+    virtual void collect(std::vector<EncodedSample>&) {}
 };
 
 // Registry entry: one backend with optional factories (nullptr = not provided by this backend).

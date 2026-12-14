@@ -90,7 +90,7 @@ public:
     void corrupt(Simulation& sim, uint8_t slot) override {
         game::DirectControl* td = mod(sim).directControl();
         Entity h = td ? td->heroOf(sim, slot) : kNullEntity;
-        if (h.valid()) sim.world().get<game::Unit>(h).hp -= Fixed::fromInt(1);
+        if (h.valid()) sim.world().get<game::Unit>(h).hp -= Real::fromInt(1);
     }
 
 private:

@@ -68,11 +68,11 @@ public:
     // Computer player (steering a directly controlled hero, agent-df-hero-net): where progression wants the hero now. A banked
     // level with offers at circles: the nearest own-team summon circle (or stay while the offer is open there);
     // else the nearest collectable xp orb within `orbRange`. false: nothing (objectives / extraction decide).
-    bool botGoal(Simulation& sim, uint8_t player, Vec3& goal, Fixed& stand, Fixed orbRange = Fixed::fromInt(14)) const;
+    bool botGoal(Simulation& sim, uint8_t player, Vec3& goal, Real& stand, Real orbRange = Real::fromInt(14)) const;
 
     // ---- hooks of the unit pipelines (GameHost): no effect on units outside the table
-    void modStat(Simulation& sim, Entity e, Stat s, Fixed& value) const;              // GameHost::stat
-    Fixed damage(Simulation& sim, Entity target, Entity source, Fixed amount, bool* critical = nullptr) const;  // incoming multiplier, crits
+    void modStat(Simulation& sim, Entity e, Stat s, Real& value) const;              // GameHost::stat
+    Real damage(Simulation& sim, Entity target, Entity source, Real amount, bool* critical = nullptr) const;  // incoming multiplier, crits
     int16_t hitPayload(Simulation& sim, Entity source) const;                         // perk on-hit payload (rolls the chance)
     void beforeShot(Simulation& sim, Projectile& p) const;                            // bullet variant, splash, on-hit
     void afterShot(Simulation& sim, Projectile& p) const;                             // ricochet / fly-through counts
@@ -111,8 +111,8 @@ private:
     lib::mechanics::PerkHooks hooks(Simulation& sim) const;
     int64_t slotOfUnit(const lib::mechanics::PlayerProgress& p, int64_t unit) const;
     lib::mechanics::BattleDeck deckFor(const Json& map, uint8_t player) const;
-    void maxHpBefore(Simulation& sim, uint8_t player, std::vector<std::pair<Entity, Fixed>>& out) const;
-    void maxHpAfter(Simulation& sim, const std::vector<std::pair<Entity, Fixed>>& before) const;
+    void maxHpBefore(Simulation& sim, uint8_t player, std::vector<std::pair<Entity, Real>>& out) const;
+    void maxHpAfter(Simulation& sim, const std::vector<std::pair<Entity, Real>>& before) const;
     const ProgressionRules* R_ = nullptr;
     GameHost* m_ = nullptr;
     // runtime configs in ticks (from the rules' seconds at the simulation's tick rate)

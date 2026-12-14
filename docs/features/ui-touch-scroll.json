@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "id": "ui-touch-scroll",
+  "owner": "inputflow",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/ui-touch-scroll-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/inputflow.md",
+    "docs/devlog/entries/2026-12-13-ui-touch-scroll.json",
+    "docs/devlog/media/2026-12-13-ui-touch-scroll/menu-scrolled.jpg",
+    "docs/devlog/media/2026-12-13-ui-touch-scroll/menu-top.jpg",
+    "docs/devlog/systems.json",
+    "docs/enhanced-input.md",
+    "docs/evidence/ui-touch-scroll-linux.json",
+    "docs/evidence/ui-touch-scroll-linux.log.txt",
+    "docs/features/ui-touch-scroll.json",
+    "docs/ui-scripting.md",
+    "engine/assets/ui/theme.rcss",
+    "engine/ui/UiLayer.cpp",
+    "engine/ui/UiLayer.h",
+    "engine/ui/UiTextFit.cpp",
+    "engine/ui/UiTouchScroll.h",
+    "skills/ui/aiverse-input/SKILL.md",
+    "tests/ui_touch_scroll.cpp",
+    "tests/ui_viewport.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Touch pan + fling for every overflow:auto/scroll RmlUi box through UiLayer; engine menu/lobby/modal scroll.",
+      "evidence": [
+        "engine/ui/UiTouchScroll.h",
+        "engine/ui/UiLayer.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Touch reaches the gesture only through a layer-owned InputFlow context UI.TouchScroll (platform::InputFlowAdapter); gesture is presentation-only, no genre code, GPU-TWIN exempt (docs/agents/inputflow.md).",
+      "evidence": [
+        "docs/agents/inputflow.md",
+        "engine/ui/UiTouchScroll.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::ui::TouchScroll and UiLayer::touchScrolling().",
+      "evidence": [
+        "engine/ui/UiTouchScroll.h",
+        "engine/ui/UiLayer.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-input skill: use overflow-y:auto, no custom drag handlers.",
+      "evidence": [
+        "skills/ui/aiverse-input/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Runtime gesture with no authored data; nothing for an agent to read or set.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio-authored setting; RCSS overflow is already edited as UI text.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No component or authored field.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No saved state.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "O(1) per touch event and per frame; no allocation per event besides InputFlow's existing per-update span.",
+      "evidence": [
+        "engine/ui/UiTouchScroll.h"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux client with touch emulation checked; Android A05s, iPhone, web pending (asked after merge).",
+      "evidence": [
+        "docs/agent-handoffs/ui-touch-scroll-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency; reuses RmlUi 6.1 and InputFlow.",
+      "evidence": [
+        "engine/ui/UiLayer.cpp"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "UI input only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Engine menu.rml / lobby / modal use it; demos/client-command-controls shows it on a phone-size window.",
+      "evidence": [
+        "engine/assets/ui/theme.rcss"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "aiverse_ui_viewport_tests (touch scroll section) on Linux.",
+      "evidence": [
+        "tests/ui_touch_scroll.cpp",
+        "docs/evidence/ui-touch-scroll-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage 1 handoff.",
+      "evidence": [
+        "docs/agent-handoffs/ui-touch-scroll-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md § Touch scrolling in game UI, docs/ui-scripting.md.",
+      "evidence": [
+        "docs/enhanced-input.md",
+        "docs/ui-scripting.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry with frames.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-ui-touch-scroll.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/ui-touch-scroll-linux.json"
+  ]
+}

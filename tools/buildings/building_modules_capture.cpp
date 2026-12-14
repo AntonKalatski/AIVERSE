@@ -43,7 +43,7 @@ static StyledStructure compose(const BuildingWorldRuntime& rt){
         const auto leaves=BuildingDualLeafOwner::leafBounds(pose.bounds,pose.physicalPermille,pose.kind);
         const int material=pose.kind==BuildingFeatureKind::Window?glass:plate;
         for(const auto& b:{leaves.first,leaves.second}){
-            const auto f=[](Fixed v){return float(v.toDouble());};
+            const auto f=[](Real v){return float(v.toDouble());};
             if(pose.kind==BuildingFeatureKind::Window){
                 // thin glazed sash in the middle of the conservative slab
                 const float dx=f(b.max.x)-f(b.min.x),dz=f(b.max.z)-f(b.min.z);

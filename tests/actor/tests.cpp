@@ -2,6 +2,7 @@
 #include "engine/pack/Sha256.h"
 #include "engine/game/GameCore.h"
 #include "engine/net/Rollback.h"
+#include "engine/net/LockstepMode.h"
 #include "engine/bots/Persistence.h"
 #include <cstdio>
 #include <algorithm>
@@ -37,8 +38,8 @@ actor::Projectile& projectileAt(Simulation& sim,size_t i){return *sim.world().tr
 template<class T> Entity spawnObject(Simulation& sim,T value){value.id=state(sim).nextObject++;const Entity e=sim.world().create();sim.world().add<T>(e,std::move(value));return e;}
 void testSpatialQueries() {
     world::SpatialWorld w(32);CHECK(w.add({1,{{-2_fx,0_fx,-2_fx},{2_fx,2_fx,2_fx}}}));
-    auto hit=w.cast({0_fx,1_fx,-10_fx},{0_fx,0_fx,20_fx});CHECK(hit.hit&&hit.id==1);CHECK(fxAbs(hit.fraction-Fixed::fromRatio(4,10))<Fixed::fromRaw(3));
-    CHECK(w.cell({Fixed::fromRatio(-1,10),{}, {}}).x==-1);
+    auto hit=w.cast({0_fx,1_fx,-10_fx},{0_fx,0_fx,20_fx});CHECK(hit.hit&&hit.id==1);CHECK(fxAbs(hit.fraction-Real::fromRatio(4,10))<fromQ16(3));
+    CHECK(w.cell({Real::fromRatio(-1,10),{}, {}}).x==-1);
     CHECK(!w.cast({10_fx,1_fx,-10_fx},{0_fx,0_fx,20_fx}).hit);
     CHECK(w.add({2,{{-100000_fx,-2_fx,-100000_fx},{100000_fx,-1_fx,100000_fx}}}));
     CHECK(w.cast({90000_fx,1_fx,90000_fx},{0_fx,-4_fx,0_fx}).id==2);
@@ -62,8 +63,8 @@ void cameraControls() {
         render::CameraLook look{yaw,0};auto before=look.camera({});auto forward=normalize(before.target-before.eye());auto right=normalize(cross(forward,{0,1,0}));
         look.motion(10,0);auto camera=look.camera({});auto changed=normalize(camera.target-camera.eye());CHECK(dot(changed,right)>0);
         look={yaw,0};look.motion(0,-10);camera=look.camera({});CHECK((camera.target-camera.eye()).y>0);
-        actor::CharacterSnapshot actor;actor::Input input;input.yaw=Fixed::fromRaw(int64_t(yaw*65536));input.right=1000;
-        world::SpatialWorld empty;actor::moveActor(actor,input,{},empty,Fixed::fromRatio(1,60),1000_fx);
+        actor::CharacterSnapshot actor;actor::Input input;input.yaw=fromQ16(int64_t(yaw*65536));input.right=1000;
+        world::SpatialWorld empty;actor::moveActor(actor,input,{},empty,Real::fromRatio(1,60),1000_fx);
         float3 movement{float(actor.pos.x.toDouble()),0,float(actor.pos.z.toDouble())};CHECK(dot(movement,right)>0);
     }
 }
@@ -164,7 +165,7 @@ void parallelMotorParityFixture(Json rules,Json map) {
             actor::Input input;
             input.sequence=t+1;
             input.viewTick=t;
-            input.yaw=i<50?Fixed{}:Fixed::fromRatio(1,2);
+            input.yaw=i<50?Real{}:Real::fromRatio(1,2);
             input.forward=300;
             if(i%6==0)input.buttons=actor::Fire;
             auto cmd=actor::command(uint8_t(i+1),input);
@@ -219,6 +220,7 @@ void cowSnapshotsFps(Json rules,Json map) {
 }
 
 void incrementalRollbackFps(Json rules,Json map) {
+    if(!net::lockstepSupported())return; // rollback over inputs: deterministic numeric mode only
     // Actual FPS module under RollbackSession: a confirmed remote input
     // arrives after several predicted ticks, forcing replay in both modes.
     rules.member("actor").set("mode",Json::string("deathmatch"));
@@ -334,6 +336,7 @@ void damageScoring(Json rules,Json map) {
 // order must hold for shotgun pellets, historical views, saves and replay
 // after a rollback.
 void simultaneousHitscanRollback(Json rules,Json map) {
+    if(!net::lockstepSupported())return; // rollback over inputs: deterministic numeric mode only
     rules.member("actor").set("mode",Json::string("deathmatch"));
     rules.member("actor").set("weapons",Json::parse(
         R"([{"automatic":true,"damage":8,"magazine":24,"reserve":0,"reloadTicks":4,"intervalTicks":1,"pellets":3,"spread":0,"bulletSpeed":0}])"));
@@ -348,7 +351,7 @@ void simultaneousHitscanRollback(Json rules,Json map) {
             in.sequence=tick+1;
             in.viewTick=tick>1?tick-1:0; // intentionally rewound target poses
             in.buttons=tick<8?actor::Fire:0u;
-            in.yaw=player==0?Fixed{}:Fixed::fromRatio(1,2);
+            in.yaw=player==0?Real{}:Real::fromRatio(1,2);
         }
     }
     std::vector<std::vector<actor::CharacterSnapshot>> timeline(inputs.size());

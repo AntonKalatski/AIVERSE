@@ -66,7 +66,9 @@ with tempfile.TemporaryDirectory() as tmp:
     ])
     first = payload(r[0])
     assert first["ok"] and first["mode"] == "none" and first["numericMode"] == "float" and not first["numericModeSet"], first
-    assert first["buildNumericMode"] == "deterministic" and first["lockstepInThisBuild"] is True, first
+    # The build's own mode (AIVERSE_NUMERIC_MODE): lockstep sessions exist only in a deterministic build.
+    assert first["buildNumericMode"] in ("deterministic", "float"), first
+    assert first["lockstepInThisBuild"] is (first["buildNumericMode"] == "deterministic"), first
     refused = json.loads(error(r[1]))   # ok=false is reported as an MCP error with the reason
     assert refused["ok"] is False and "explicitly" in refused["error"], refused
     unchanged = payload(r[2])

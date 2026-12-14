@@ -66,7 +66,9 @@ JSON допускает комментарии `//`. **Числа — обычн
 окно видно, но приложение само не активируется (macOS: без значка в Dock, `orderFrontRegardless`; Windows:
 `SW_SHOWNOACTIVATE`; Linux: `_NET_WM_USER_TIME` 0), режимы окна не применяются; щелчок по окну активирует его как
 обычно. Запуски агентов и тестов включают его по умолчанию (ctest, `run-tests.sh`, Studio, запущенная `aiversemcp`;
-Studio `--no-focus`). `AIVERSE_BACKGROUND=1` строже: окно не активируется даже по щелчку, а на macOS стоит за пределами
+Studio `--no-focus`; любой запуск из оболочки агента или CI, их узнают по `CLAUDECODE`, `CODEX_SANDBOX`, `CI`,
+`GITHUB_ACTIONS` или `AIVERSE_AGENT`, если не задано `AIVERSE_NO_FOCUS=0`; macOS `open` не передаёт окружение,
+запускайте исполняемый файл внутри бандла или `open -g --env AIVERSE_NO_FOCUS=1`). `AIVERSE_BACKGROUND=1` строже: окно не активируется даже по щелчку, а на macOS стоит за пределами
 всех экранов без значка в Dock (рисует и снимает кадры как обычно); ввода у него нет.
 Код: `engine/platform/WindowSettings.h` (парсер, проверки), `engine/platform/WindowPresence.h` (режимы фокуса),
 поля окна в `AppConfig`, `AppCallbacks::configure`.

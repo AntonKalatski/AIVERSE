@@ -1,4 +1,12 @@
 {
+  "group_featured": "Флагманские системы",
+  "group_world": "Мир и физика",
+  "group_simulation": "Игровая логика и ИИ",
+  "group_graphics": "Графика и анимация",
+  "group_interaction": "Ввод, интерфейс и звук",
+  "group_network": "Сеть и сервисы",
+  "group_studio": "Создание и отладка",
+  "group_delivery": "Сборка и доставка",
   "brandTitle": "Брендбук",
   "brandLead": "Скачайте логотип, знак и иконки AIVERSE. В брендбуке есть примеры оформления плагинов, а в ZIP — шесть редактируемых SVG-шаблонов.",
   "brandDownload": "Скачать брендбук",

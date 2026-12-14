@@ -6,10 +6,10 @@ namespace aiverse::game {
 struct CampaignFight {
     lib::mechanics::SensesState senses;
     lib::mechanics::HealthState health;
-    Fixed lastHp{};
+    Real lastHp{};
     int64_t penaltyMilli = 0;
     bool crouching = false;
-    Fixed aimYaw{};
+    Real aimYaw{};
     Vec3 previousPosition{};
     bool shotNoisePending = false;
 };

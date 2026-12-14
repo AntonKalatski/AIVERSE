@@ -1,0 +1,167 @@
+# ECS only: аудит движка и план миграции E0–E9
+
+Ревизия `main` от 2026-12-14 (после правила «ECS only — no objects, ever», коммит f4b137fc). Код не менялся: это карта долга и план, решение о рефакторинге за вами.
+
+## Коротко
+
+Ядро ECS (`engine/core/ECS.h`) и большая часть новых подсистем уже правильные: компоненты почти везде чистые данные, а мир, вода, погода, разрушение, XR и пакеты `libraries/` (`lib_ecs_*`) написаны как компоненты плюс системы. Основной долг сосредоточен в трёх местах:
+
+1. **Игровое ядро `engine/game` (GameCore, 64 тыс. строк).** Системы здесь методы одного «бога-объекта», 14 подсистем живут как классы за виртуальным интерфейсом `GameHost`, а данные сущностей спрятаны в ресурсах-«Store» в виде векторов, отсортированных по Entity. Игроки вообще не сущности.
+2. **Публичный API для новых фич.** `NativeModule` (нативный код игр) — это виртуальные хуки над `GameCore&` с непрозрачным `NativeState` (map строк в числа). Новая фича игры сегодня пишется как объект с колбэками, а не как компоненты и системы.
+3. **Представление (вид, звук, VFX, анимация).** Состояние по сущностям хранится в картах менеджеров (`GameView`, `ClientFx`, `GameAudio`), а часть компонентов анимации содержит объекты с логикой (`MontagePlayer`, `PoseInertializer`, `AnimationGraphInstance`, `Animator`).
+
+Плюс сквозной пробел: у систем нет объявленных reads/writes. `Simulation::addSystem(name, fn)` принимает только имя и лямбду (171 вызов по движку), а правило требует явный доступ.
+
+## Как проверял
+
+* Прочитал правило (AGENTS.md и раздел «ECS only — no object model, ever» в `docs/agents/contracts/architecture-common.md`), контракт ECS-механик и `docs/agents/ecs.md`.
+* Скриптом прошёл все `engine/*`, `libraries/`, `apps/client`, `apps/editor`, `apps/studio-native`, `games/`, `plugins/` и SDK-репозитории: виртуальные классы, глобальное и статическое изменяемое состояние, синглтоны, использование World, ресурсы (`setResource<>`, 80 типов), регистрация систем.
+* Отдельно проверил все `struct *Component`: есть ли в них методы (нашёлся 1 безобидный кодек) и поля-объекты с логикой, `std::function` или владеющие указатели (нашлось 7, ниже).
+* Вручную прочитал ключевые места: `GameCore.h`, `GameHost.h`, `GameState.h`, `Native.h`, ресурсы-Store, `GameView.h`, `EcsAnimationSystems.h`, `physics/World.h`, `BuildingCirculationHost.h`, `Editor.h`.
+
+Это статический обзор: тесты не запускались, а оценки по размеру работ приблизительные.
+
+## Шкала серьёзности
+
+| Уровень | Что значит |
+|---|---|
+| **S1 критично** | Авторитетное состояние симуляции вне компонентов, или публичный путь для новых фич построен на объектах. Мешает правилу напрямую и тиражируется. |
+| **S2 высокое** | Логика внутри компонентов; объекты сцены, которые не сущности; данные сущностей в ресурсах и менеджерах. |
+| **S3 среднее** | Состояние представления по сущностям в менеджерах; системы без объявленного доступа; объектные «хосты» с колбэками. |
+| **S4 низкое** | Именование, допустимые сервисы, мелкие карты идентификаторов. |
+
+## Что уже соответствует правилу
+
+* `engine/core/ECS.h`: sparse-set пулы, поколения Entity, ресурсы, отслеживание изменений.
+* Компоненты: из всех `struct *Component` в `engine/` и `libraries/` методы с логикой не найдены. `engine/sim/CommonComponents.h` и `engine/game/Components.h` (Transform, Unit, Combat, Production…) это чистые данные.
+* `engine/world` (TerraWeave, регионы, LOD симуляции), `engine/physis`, NEREID (вода, около 40 компонентов `Water*Component`), `engine/destruction`, `engine/xr` (XrGrabbable, XrHeld; драйверы выдают команды), камеры (`Camera*Component`), видео (`VideoSource` + `VideoPlayback`).
+* `libraries/include/aiverselib`: пакеты `lib_ecs_*` (оружие, снаряды, урон, hitscan, инвентарь, локомоция), Behavior*Ecs, EchoEcs.
+* `engine/mechanics`: 64 файла, в основном чистые политики. Это разрешено (п. 3 контракта ECS-механик).
+* Глобального изменяемого состояния в симуляции почти нет: статика и синглтоны только в бэкендах (gfx, platform, grpc, pack), профилировочных счётчиках `GameView.cpp` и реестре `NativeRegistry`.
+
+## Находки по подсистемам
+
+### 1. Ядро симуляции (`engine/sim`)
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 1.1 | S2 | Система — это `{name, std::function}` без reads/writes, ресурсов и стадии. Порядок задаётся порядком вызовов `addSystem`, параллелизм и проверка доступа невозможны. Есть опытный `EcsGuardedWorld`, но в работу он не подключён. | `Simulation.h:306`, 171 вызов `addSystem` |
+| 1.2 | S1 | Игроки (`PlayerInfo`: слот, команда, жив ли, кто управляет) хранятся в `Simulation::players_` и копируются в снимок отдельно от World. | `Simulation.h:64`, `SimSnapshot.players` |
+| 1.3 | S3 | `GameModule` — виртуальный интерфейс модуля с хуками `environmentDamage`, `environmentWaterDepth` и др. Общие системы (PHYSIS-смерчи) зовут игру через объект, а не через компоненты (Health, WaterDepth) и события. | `Simulation.h:72` |
+
+### 2. Игровое ядро (`engine/game`, 64 тыс. строк) — главный долг
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 2.1 | S1 | **GameCore — бог-объект.** 357 методов, 30 систем `sys*` — это методы класса, которые регистрируются лямбдами с `this` (41 `addSystem` в `GameCore.cpp`). Системы нельзя взять отдельно от GameCore, что прямо противоречит п. 6 контракта. | `GameCore.h:62`, `GameCore.cpp:100+` |
+| 2.2 | S1 | **14 подсистем-объектов за `GameHost`** (39 виртуальных методов): Arsenal, Career, Commerce, Driving, Encounters, Environment, FieldOps, GridFields, Progression, Prompts, Raid, Sensors, DirectControl, Traffic. Каждая — класс с конфигом в полях и логикой в методах, а общается с другими через виртуальные запросы к хосту. | `GameHost.h:18-60` |
+| 2.3 | S1 | **Данные сущностей в ресурсах-«Store».** Вектора, «отсортированные по entity»: `EncounterStore.bosses/adds/mobs`, `ProgressionStore.units`, `ArsenalStore.crates`, `TrafficStore.cars/people/used`, `FieldOpsStore.selfDestruct/stocks/runs`, `RaidStore.uses`, `EnvState.units`, `GameState.laneRoundRobin` (по индексу entity). Это ровно «manager owns a vector of world objects», только внутри World. | `Encounters.h:114`, `Progression.h:48`, `Arsenal.h:94`, `Traffic.h:315`, `FieldOps.h:62`, `Raid.h:75`, `Environment.h:113`, `GameState.h:156` |
+| 2.4 | S1 | **Игроки не сущности.** `GameState.players` (экономия), `vision`, `fogMemory`, `hand`, `possessed`, `playerAbilities`; `CareerStore.players`, `ArsenalStore.hands`, `RaidStore.players`, `CommerceStore.accounts` — всё это массивы по слоту. | `GameState.h:107-146`, `Career.h:49`, `Arsenal.h:93` |
+| 2.5 | S2 | Изменяемые поля модуля вне World: `gatherCount_` (mutable, по индексу entity), `slotClaims_`, `deathSpawns_`, `areaDeaths_`, ленивый кэш `flyingLanes` («made on first use»), `Encounters::preferred_`, `Sensors::radars_`. Большинство пересобирается за тик и в снимок не попадает, но правило запрещает такие кэши вне компонентов и ресурсов. | `GameCore.h:574-614`, `Encounters.h:174` |
+| 2.6 | S2 | Определение «рода» сущности через `dynamic_cast<GameCore*>` и `dynamic_cast<ActorHost*>`. | `HostSystems.cpp:49`, `Campaign.cpp:54`, `PlaytestHost.cpp:31` |
+| 2.7 | S2 | ИИ-игроки (`ComputerPlayer`) — объекты со своим `rng_`, таймерами и волнами. Это контроллер, который выдаёт команды, но его состояние — объект, а не компоненты игрока. Рядом уже есть ECS-путь `Behavior*Ecs`, то есть путей два. | `ComputerPlayer.h:37-96` |
+| 2.8 | S3 | Сетка, туман, регионы, полосы (`vision`, `regionOwner`, `lanes`, `roadComp`) лежат в `GameState`. Сеточные поля как ресурс — это нормально, но регионы и полосы — объекты мира и должны быть сущностями (см. 7.1). | `GameState.h:113-164` |
+
+### 3. Публичный API нативного кода и скриптов
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 3.1 | S1 | **`NativeModule`** — около 25 виртуальных хуков (`tick`, `damage`, `unitDied`, `unitSpeed`, `allowSend`, `upgradeOrder`…), все принимают `GameCore&`, а состояние модуля — `NativeState{map<string,int64>, map<string,vector<int64>>}`. Нативная фича игры пишется как объект с колбэками, а не как компоненты и системы. Это главный путь, который тиражирует нарушение. | `Native.h:17-135` |
+| 3.2 | S2 | Lua: `ScriptStore` держит сериализованную таблицу `state`, таймеры и «кто внутри зоны» по обработчикам, а данные по сущностям живут в VM и пишутся в World лениво (`prepareSnapshot`). По правилу скрипты читают и пишут компоненты через системы. | `Script.h:56-66`, `Simulation.h:92` |
+| 3.3 | S3 | `AIController` / `AIControllerConfig` — виртуальная иерархия контроллеров. | `AIControllers.h:20-49` |
+
+### 4. Транспорт и игровые хосты (`engine/vehicles`, `engine/buildings`, `engine/systems`)
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 4.1 | S3 | `VehicleHost` / `VehicleImpacts` — система машин вызывает виртуальные колбэки хоста (`driverPedals`, `ground`, `sweep`). Ввод и контакты должны приходить компонентами (`VehicleInput`, `VehicleContacts`). | `vehicles/Vehicles.h:124-141` |
+| 4.2 | S2 | Лифты и пассажиры зданий: `BuildingLiftController` (объект с состоянием и логикой) лежит в `lifts_` / `riders_` хоста и в `scenes_` у `BuildingWorldRuntime`. Чекпоинты есть, но авторитет — объект, а не компоненты кабины. | `BuildingCirculationHost.h:52-82`, `BuildingWorldRuntime.h:291,341` |
+| 4.3 | S3 | Воксели: `VoxelWorld` (чанки в `std::map`) живёт полем объекта игры `VoxelGame`, вне World. Чанки как ресурс мира — допустимо, но поле объекта — нет. | `systems/voxel/VoxelWorld.h`, `games/voxel-sandbox/native/VoxelGame.h:59` |
+| 4.4 | S4 | Папка `engine/systems` содержит генераторы и библиотеки (BuildingGen, Voxel*), а не ECS-системы. Имя путает. | `engine/systems` |
+
+### 5. Физика, ткань, анимация
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 5.1 | S2 | **Динамические тела — не компоненты.** `physics::World` хранит `objects_` и `joints_` из JSON-сцены, ECS-привязки есть только для статических коробок (`StaticBoxEcsBindings`). Рэгдолл-мост держит собственный `physics::World`. Нужны компоненты `RigidBody`, `Collider`, `Joint`, а Box3D остаётся бэкендом-ресурсом. | `physics/World.h:20-60`, `aiverselib/animation/PhysicsRagdollBridge.h:31` |
+| 5.2 | S2 | **Компоненты с объектами внутри:** `AnimationPlayerComponent` (`shared_ptr<AnimationGraphInstance>`), `AnimationMontageSlotsComponent` (`vector<MontagePlayer>`), `AnimationRecoveryComponent` (`PoseInertializer`), `AnimationCrowdComponent` (`render::Animator`). Это объекты со своим состоянием и методами `play/update`. Ссылки на неизменяемые ассеты (`shared_ptr<const AnimationGraph>`, `FacialControlRig`) допустимы. | `animation/EcsAnimationSystems.h:27-90`, `aiverselib/animation/AnimationCrowdSystems.h:12` |
+| 5.3 | S3 | Ткань `cloth::Cloth` — самостоятельный объект с состоянием сна, ветра и капсул, к сущностям не привязан: вне `engine/cloth` его никто не создаёт. | `cloth/Cloth.h:39` |
+| 5.4 | S3 | Spine: `SpinePlayer` в `apps/client/ClientSpine.h` — объект на портрет, вне ECS. | `ClientSpine.h:59` |
+
+### 6. Представление: вид, свет, VFX, звук (`engine/view`, `engine/fx`, `engine/audio`, `apps/client`)
+
+Представление по правилу может держать GPU-данные вне авторитетной симуляции, но «всё равно привязано к сущностям через компоненты».
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 6.1 | S2 | `GameView` держит 11 карт по entity: `entityLooks_`, `entityMaterials_`, `entityScreens_`, `anims_`, `facingTracks`, `vehicleBodyTracks`, `reloadPlayback_`, `streamingChoices_`, `planetLast_`… Всего 46 таких карт в `engine/view`, `engine/fx`, `engine/audio`, `apps/client`. Это «менеджер с объектами по сущностям». | `view/game/GameView.h:189-1412` |
+| 6.2 | S2 | Свет не компонент: `GameLights` строит списки ламп из правил типа («view.light») и `map.lights` (`mapLights_`), а частицы добавляют свет через `ClientFx::addLights`. Нужен компонент `Light` (point/spot) на сущности. | `view/game/GameLights.h:71-148` |
+| 6.3 | S3 | VFX: ECS-путь `SpectraSourceComponent` уже есть, но клиентский `ClientFx` (менеджер в `apps/client`) ведёт эффекты по таблицам правил и событиям (`entityRules_`, `scriptEmitters_`). Путей два. | `apps/client/ClientFx.h:256-301`, `aiverselib/mechanics/EcsVfxPresentation.h:24` |
+| 6.4 | S3 | Звук: компонента источника звука нет (кроме `AcousticEmitter` в ECHO). `GameAudio` проигрывает по событиям и держит `constructionVoices_` по entity. | `audio/GameAudio.h:39-89` |
+| 6.5 | S4 | Рендер-бэкенд (GeometryScene, RtScene, PersistentGpuScene, реестры света и теней) — это сервисы, их правило разрешает. Важно лишь, чтобы источником были компоненты, а не прямые вызовы игры (см. 6.2). | `engine/render` |
+
+### 7. Объекты сцены, которые не сущности
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 7.1 | S2 | Зоны (areas), регионы, волны, триггеры, дороги, тела планет, лампы карты, блоки JSON карты — в редакторе это отдельные виды выбора, а в рантайме вектора в `GameState` / `Rules`. Правило «каждый объект сцены — Entity» здесь не выполнено. | `apps/editor/Editor.h:83-93`, `GameState.h` |
+| 7.2 | S3 | Документ редактора — JSON карты, сущностями он становится только после `setup`. Рантайм-объекты (`Live`, `ActorRuntimeObject`) — отдельные виды. Цель: авторинг = сериализованные сущности и компоненты. | `apps/editor/Editor.h`, `EditorWorld.cpp` |
+| 7.3 | S4 | `net::city::Mirror` хранит карты «сущность сервера → локальная» (`map_`, `shots_`). Лучше компонент `NetId`. | `net/city/CityMirror.h:39` |
+
+### 8. Studio и редактор (`apps/editor`, `apps/studio-native`)
+
+Код окон, виджетов и инструментов по правилу разрешён как обычный C++. Нарушения тут только в том, что редактор отражает модель движка (7.1, 7.2) и держит свои превью-миры (`PhysisNaturePreview`, `StudioCamerasWindow`). Отдельной объектной модели сцены, вроде `EditorObject`, нет. Синглтонов 4 (контекстные меню, Lua-расширения, окно), и все они относятся к UI.
+
+### 9. SDK-репозитории
+
+| # | Серьёзность | Что | Где |
+|---|---|---|---|
+| 9.1 | S3 | `aiverse-sdk-hospital` (7 тыс. строк): предметная модель — структуры `Site`, `Building`, `Floor`, `Road` и JSON-документы `work` / `devices` со своими часами. ECS не использует. | `src/Site.h`, `src/Work.h`, `src/Devices.h` |
+| 9.2 | S3 | `aiverse-simulation-sdk` (1,1 тыс. строк): header-only библиотека сценариев, ECS не использует. | `include/aiverse/simulation/*.hpp` |
+| 9.3 | — | `aiverse-sdk-humancreator`: C++ кода нет. | — |
+
+## Сводка
+
+| Подсистема | S1 | S2 | S3 | S4 |
+|---|---|---|---|---|
+| sim | 1 | 1 | 1 | — |
+| game (GameCore) | 4 | 3 | 1 | — |
+| Native/Lua API | 1 | 1 | 1 | — |
+| vehicles / buildings / voxel | — | 1 | 2 | 1 |
+| физика / ткань / анимация | — | 2 | 2 | — |
+| представление | — | 2 | 2 | 1 |
+| объекты сцены / редактор | — | 1 | 1 | 1 |
+| SDK | — | — | 2 | — |
+| **Всего** | **6** | **11** | **12** | **3** |
+
+## План миграции по этапам
+
+Каждый этап — отдельная ветка со squash в `main`, по процедуре фичи (манифест, handoff, тесты). По правилу «Everything runs on ECS» старые пути удаляются без режимов совместимости, поэтому старые сохранения и реплеи могут сломаться. На каждом этапе это фиксируется в handoff, а базовые checksum обновляются намеренно.
+
+| Этап | Что делаем | Закрывает | Риск / объём |
+|---|---|---|---|
+| **E0. Инструменты** | (a) `SystemDesc` в `Simulation`: reads, writes, ресурсы, стадия; debug-проверка через `EcsGuardedWorld`. (b) `tools/agents/check_ecs.py` с храповиком долга (как `engine_tiers.json`): поля-объекты в компонентах, ресурсы с векторами по entity, `addSystem` без описания, новые виртуальные классы в sim-папках. Долг может только убывать. | 1.1, контроль остального | Низкий, M |
+| **E1. Игрок — сущность** | `PlayerInfo`, `PlayerEconomy`, туман, память тумана, способности, рука, possessed, Career/Arsenal/Raid/Commerce по слоту → компоненты на сущности игрока. | 1.2, 2.4 | Средний (сохранения), L |
+| **E2. Store → компоненты** | Encounters (boss/add/mob/cast), Progression, Arsenal crates, FieldOps, Raid uses, Traffic cars/people/used, Environment units, laneRoundRobin, NatureFall bindings — каждое в компонент на своей сущности. Store остаются только для глобальных счётчиков. | 2.3 | Средний, L, можно по одной подсистеме |
+| **E3. Разобрать GameCore** | `sys*` → свободные системы над компонентами с `SystemDesc`; правила → неизменяемый ресурс `Rules`; интерфейс `GameHost` → ресурсы и функции-запросы; 14 классов подсистем → наборы систем с ресурсом конфигурации; убрать `dynamic_cast<GameCore*>`, кэши 2.5 → компоненты или ресурсы с хуком пересборки. | 2.1, 2.2, 2.5, 2.6, 1.3 | Высокий, XL, по подсистеме за раз |
+| **E4. Нативный и Lua API** | Нативная игра регистрирует свои компоненты и системы (как `lib_ecs_*`); хуки `damage`, `unitDied` и др. → события и буферы команд, читаемые системами; `NativeState` → типизированные компоненты. Lua пишет компоненты через системы, состояние по сущностям — в компонентах (основа: `ScriptData`). Перевести `games/bunker-wars`. | 3.1, 3.2, 3.3 | Высокий (API игр), L |
+| **E5. Объекты сцены — сущности** | Зоны, регионы, волны, триггеры, дороги, тела планет, лампы карты → сущности с компонентами; виды выбора в редакторе сводятся к Entity; документ карты = сериализованные сущности. | 7.1, 7.2, 2.8, 6.2 | Высокий (формат карт, Studio), L |
+| **E6. Физика, здания, воксели, ткань** | `RigidBody`, `Collider`, `Joint` и Box3D как ресурс-бэкенд; рэгдолл на тех же компонентах; кабины лифтов и пассажиры → компоненты; `VoxelWorld` → ресурс мира; `Cloth` → компонент и система. Переименовать `engine/systems`. | 5.1, 5.3, 4.2, 4.3, 4.4 | Средний, L |
+| **E7. Анимация и представление** | `MontagePlayer`, `PoseInertializer`, `AnimationGraphInstance`, `Animator` → состояние данными в компонентах плюс чистые функции шага. Карты `GameView` → компоненты представления (не хэшируются). Свет — компонент `Light`. Один путь VFX через `SpectraSourceComponent`; `AudioEmitter`; Spine-компонент. `VehicleHost` → компоненты ввода и контактов. | 5.2, 5.4, 6.1-6.4, 4.1 | Средний, XL |
+| **E8. ИИ-игроки** | Состояние `ComputerPlayer` → компоненты контроллера на сущности игрока, общий путь с `Behavior*Ecs`. | 2.7 | Средний, M |
+| **E9. SDK** | Перевести модели Hospital и Simulation SDK на сущности и компоненты движка — если решите, что правило к ним относится. | 9.1, 9.2 | M |
+
+Предлагаемый порядок: E0 → E1 → E2 → E3 (по подсистемам) → E4 → E5, а E6–E8 параллельно с E3, потому что они в других областях. E0 стоит сделать первым в любом случае: без него новый долг будет появляться быстрее, чем уходить старый.
+
+## Решения и состояние
+
+Пользователь 2026-12-14 выбрал весь план E0–E9, включая SDK; поломка старых сохранений и реплеев принята
+(записывается в handoff каждого этапа, базовые checksum обновляются намеренно). Открытый вопрос к E7: компоненты
+представления в том же World без хэширования или в отдельном мире представления.
+
+| Этап | Состояние |
+|---|---|
+| E0 | `engine/sim/SystemAccess.h`, `Simulation::addSystem(SystemAccess, fn)`, аудит доступа, профайлер Studio, CTest `ecs_only_engine` и `ecs_system_access`; первые объявленные системы — `engine/mechanics/EcsTimedMechanics.h`. |
+| E1–E9 | не начаты |
+
+Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

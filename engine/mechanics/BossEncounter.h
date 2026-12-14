@@ -19,10 +19,10 @@ inline constexpr std::size_t kBossMaxPhases=16,kBossMaxPattern=32,kBossMaxAdds=8
 enum class PatternMode:uint8_t {ByRange,Sequence,Weighted};
 // Range band [minRange, maxRange] on the XZ distance to the combat target (maxRange 0: any distance). `alternate`:
 // every second use of this entry starts that attack instead (left / right fist). weight is used by Weighted.
-struct BossPatternEntry {int64_t attack=0,alternate=0;Fixed minRange{},maxRange{};uint32_t weight=1;};
+struct BossPatternEntry {int64_t attack=0,alternate=0;Real minRange{},maxRange{};uint32_t weight=1;};
 // every 0: one wave when the phase starts; otherwise a wave every `every` ticks while the phase lasts. maxAlive caps
 // the wave by the adds of this entry still alive (0: no cap). Radii are the spawn ring around the boss.
-struct AddWaveDef {int64_t unit=0;uint32_t count=1,maxAlive=0,every=0;Fixed minRadius=2_fx,maxRadius=6_fx;};
+struct AddWaveDef {int64_t unit=0;uint32_t count=1,maxAlive=0,every=0;Real minRadius=2_fx,maxRadius=6_fx;};
 // Phase 0 starts the encounter. Phase i > 0 starts when hp <= hpBelowMilli/1000 of max, or (afterTicks > 0) when
 // the encounter is that old, whichever is first. Multipliers are milli (1000 = unchanged) and stack with enrage.
 struct BossPhaseDef {int64_t id=0,hpBelowMilli=1000,damageMilli=1000,speedMilli=1000,cooldownMilli=1000;uint32_t afterTicks=0,globalCooldown=0,transitionTicks=0;
@@ -39,9 +39,9 @@ inline bool valid(const BossPhaseDef& p,const TelegraphSet& attacks,bool first){
         ||p.pattern.size()>kBossMaxPattern||p.adds.size()>kBossMaxAdds||(!first&&p.hpBelowMilli>=1000&&p.afterTicks==0))return false;
     for(const auto& e:p.pattern){
         if(!attacks.contains(e.attack)||(e.alternate&&!attacks.contains(e.alternate))||e.weight>1000000||(p.mode==PatternMode::Weighted&&e.weight==0)
-            ||e.minRange<Fixed{}||e.maxRange<Fixed{}||e.maxRange>kCombatCoordLimit||(e.maxRange>Fixed{}&&e.minRange>e.maxRange))return false;
+            ||e.minRange<Real{}||e.maxRange<Real{}||e.maxRange>kCombatCoordLimit||(e.maxRange>Real{}&&e.minRange>e.maxRange))return false;
     }
-    for(const auto& a:p.adds)if(a.unit<=0||a.count==0||a.count>256||a.maxAlive>4096||a.every>3600000||a.minRadius<Fixed{}||a.maxRadius<a.minRadius||a.maxRadius>kCombatSizeLimit)return false;
+    for(const auto& a:p.adds)if(a.unit<=0||a.count==0||a.count>256||a.maxAlive>4096||a.every>3600000||a.minRadius<Real{}||a.maxRadius<a.minRadius||a.maxRadius>kCombatSizeLimit)return false;
     return true;
 }
 inline bool valid(const BossDef& b,const TelegraphSet& attacks){
@@ -64,9 +64,9 @@ struct BossState {
 };
 // hp/maxHp from the health owner; targetDistance: XZ distance to the boss's combat target (nullopt: none);
 // busy: an own telegraph or stagger is still running; aliveAdds[i]: living adds of wave i of the current phase.
-struct BossInput {int64_t hp=1,maxHp=1;std::optional<Fixed> targetDistance;bool busy=false;std::span<const uint32_t> aliveAdds;};
+struct BossInput {int64_t hp=1,maxHp=1;std::optional<Real> targetDistance;bool busy=false;std::span<const uint32_t> aliveAdds;};
 enum class BossEventKind:uint8_t {Engaged,PhaseEntered,Enraged,Attack,SpawnAdds,Defeated};
-struct BossEvent {BossEventKind kind=BossEventKind::Engaged;int64_t value=0,unit=0;uint32_t count=0;Fixed minRadius{},maxRadius{};};
+struct BossEvent {BossEventKind kind=BossEventKind::Engaged;int64_t value=0,unit=0;uint32_t count=0;Real minRadius{},maxRadius{};};
 struct BossStep {std::vector<BossEvent> events;int64_t attack=0,damageMilli=1000,speedMilli=1000,cooldownMilli=1000;uint32_t phase=0;bool transitioning=false;};
 namespace detail {
 inline int64_t mulMilli(int64_t a,int64_t b){return a*b/1000;}
@@ -84,7 +84,7 @@ inline const BossPhaseDef* bossPhase(const BossSet& bosses,const BossState& s){
 inline std::optional<BossStep> stepBoss(const BossSet& bosses,const TelegraphSet& attacks,BossState& state,uint32_t tick,const BossInput& in,Random& rng){
     auto it=bosses.find(state.boss);
     if(it==bosses.end()||!valid(it->second,attacks)||in.maxHp<=0||in.hp>in.maxHp||in.maxHp>1000000000000ll||(state.initialized&&tick<=state.lastTick)
-        ||(in.targetDistance&&(*in.targetDistance<Fixed{}||*in.targetDistance>kCombatCoordLimit))||state.phase>=it->second.phases.size())return std::nullopt;
+        ||(in.targetDistance&&(*in.targetDistance<Real{}||*in.targetDistance>kCombatCoordLimit))||state.phase>=it->second.phases.size())return std::nullopt;
     const auto& b=it->second;auto s=state;BossStep out;auto hp=std::max<int64_t>(in.hp,0);
     if(s.defeated){s.lastTick=tick;out.phase=s.phase;state=std::move(s);return out;}
     auto enterPhase=[&](uint32_t index){
@@ -120,7 +120,7 @@ inline std::optional<BossStep> stepBoss(const BossSet& bosses,const TelegraphSet
     if(!in.busy&&!s.pendingAttack&&tick>=s.readyAt&&in.targetDistance&&!p.pattern.empty()){
         auto dist=*in.targetDistance;
         auto ready=[&](const BossPatternEntry& x){
-            auto r=s.attackReady.find(x.attack);bool inBand=dist>=x.minRange&&(x.maxRange.raw==0||dist<=x.maxRange);
+            auto r=s.attackReady.find(x.attack);bool inBand=dist>=x.minRange&&(x.maxRange == Real{}||dist<=x.maxRange);
             return inBand&&(r==s.attackReady.end()||tick>=r->second);
         };
         const BossPatternEntry* pick=nullptr;

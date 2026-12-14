@@ -22,7 +22,7 @@ inline GravitySample sampleGravity(const World& world,const SurfaceFrame& frame,
 }
 inline bool validLocalGravity(Vec3 g){
     // PHYSIS caps components at 200; any unit-basis projection is <= 600.
-    constexpr auto cap=Fixed::fromInt(600);
+    constexpr auto cap=Real::fromInt(600);
     return g.x>=-cap&&g.x<=cap&&g.y>=-cap&&g.y<=cap&&g.z>=-cap&&g.z<=cap;
 }
 // MORPH is a local quantized deformation solver, not Newtonian integration.
@@ -30,9 +30,9 @@ inline bool validLocalGravity(Vec3 g){
 // accounting for its units and tick rate; never double-apply rigid gravity.
 // For rotated rigid bodies use their actual local frame, not terrain axes.
 inline std::optional<morph::Force> morphGravityForce(Entity node,Vec3 local,
-                                                     Fixed impulseScale){
-    if(!node.valid()||!validLocalGravity(local)||impulseScale<Fixed{}||
-       impulseScale>Fixed::fromInt(1000))return {};
+                                                     Real impulseScale){
+    if(!node.valid()||!validLocalGravity(local)||impulseScale<Real{}||
+       impulseScale>Real::fromInt(1000))return {};
     morph::Force force{node,(local.x*impulseScale).toInt(),
         (local.y*impulseScale).toInt(),(local.z*impulseScale).toInt(),true};
     if(!morph::valid(force))return {};
@@ -43,12 +43,12 @@ inline std::optional<morph::Force> morphGravityForce(Entity node,Vec3 local,
 // No motion below the dead zone. The out-of-plane component is not simulated.
 enum class GravityAxis {None,Down,Up,Left,Right};
 inline std::optional<GravityAxis> granularGravityAxis(Vec3 local,
-        Fixed deadZone=Fixed::fromRatio(1,100)){
-    if(!validLocalGravity(local)||deadZone<Fixed{})return {};
+        Real deadZone=Real::fromRatio(1,100)){
+    if(!validLocalGravity(local)||deadZone<Real{})return {};
     const auto x=fxAbs(local.x),y=fxAbs(local.y);
     if(fxMax(x,y)<=deadZone)return GravityAxis::None;
-    if(y>=x)return local.y.raw<0?GravityAxis::Down:GravityAxis::Up;
-    return local.x.raw<0?GravityAxis::Left:GravityAxis::Right;
+    if(y>=x)return local.y < Real{}?GravityAxis::Down:GravityAxis::Up;
+    return local.x < Real{}?GravityAxis::Left:GravityAxis::Right;
 }
 // Reuse the canonical one-row settlement kernel. Remap the grid so its
 // positive row direction follows the selected axis, then map mass back.

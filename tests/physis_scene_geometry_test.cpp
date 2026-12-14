@@ -20,11 +20,11 @@ void tilesAndGridOrigin() {
     auto tiles=makeSceneDiagnosticTiles(world,raster);
     CHECK(tiles.size()==16);
     CHECK(tiles.front().cellX==-2 && tiles.front().cellZ==-2);
-    CHECK(tiles.front().corners[0].x==Fixed::fromInt(-200));
-    CHECK(tiles.front().corners[0].z==Fixed::fromInt(-200));
-    CHECK(tiles.front().corners[1].x==Fixed::fromInt(-100));
-    CHECK(tiles.front().corners[2].z==Fixed::fromInt(-100));
-    CHECK(tiles.front().corners[0].y==Fixed::fromRatio(1,20));
+    CHECK(tiles.front().corners[0].x==Real::fromInt(-200));
+    CHECK(tiles.front().corners[0].z==Real::fromInt(-200));
+    CHECK(tiles.front().corners[1].x==Real::fromInt(-100));
+    CHECK(tiles.front().corners[2].z==Real::fromInt(-100));
+    CHECK(tiles.front().corners[0].y==Real::fromRatio(1,20));
     CHECK(tiles.front().color.a==255);
     const World before=world;
     CHECK(makeSceneDiagnosticTiles(world,raster,DebugPalette::Ocean).size()==16);
@@ -43,7 +43,7 @@ void downsampleAndMissingWorld() {
     CHECK(sampleDiagnosticRaster(world,req,raster));
     auto tiles=makeSceneDiagnosticTiles(world,raster);
     CHECK(tiles.size()==4);
-    CHECK(tiles[0].corners[1].x-tiles[0].corners[0].x==Fixed::fromInt(80));
+    CHECK(tiles[0].corners[1].x-tiles[0].corners[0].x==Real::fromInt(80));
     DiagnosticRaster invalid=raster;
     invalid.valid.resize(1);
     CHECK(makeSceneDiagnosticTiles(world,invalid).empty());

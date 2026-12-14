@@ -22,7 +22,7 @@ namespace aiverse::game {
 class GameHost;
 
 struct SensorTypeDef {
-    Fixed radar{}, sonar{}, jammer{};      // radii (cells); 0 = none
+    Real radar{}, sonar{}, jammer{};      // radii (cells); 0 = none
     bool stealth = false;                  // never a radar / sonar contact
     bool underwater = false;               // only "underwater" weapons hit it; sonar (not radar) tracks it
     uint8_t underwaterWeapons = 0;         // bit per weapon (0..7): hits underwater units
@@ -49,7 +49,7 @@ public:
     bool anyWeaponHits(uint16_t firer, uint16_t target) const;
 
 private:
-    struct Source { Vec3 pos; Fixed radius; uint8_t owner; };
+    struct Source { Vec3 pos; Real radius; uint8_t owner; };
     void collect(Simulation& sim);
     bool covered(Simulation& sim, const std::vector<Source>& list, Vec3 p, uint8_t side) const;
     bool contact(Simulation& sim, Entity e, uint8_t viewer) const;   // with the current source lists

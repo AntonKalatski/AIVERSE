@@ -16,22 +16,22 @@
 #include <utility>
 #include <vector>
 namespace aiverse::lib::mechanics {
-inline constexpr Fixed kCombatCoordLimit=Fixed::fromInt(100000);
-inline constexpr Fixed kCombatSizeLimit=Fixed::fromInt(1000);
+inline constexpr Real kCombatCoordLimit=Real::fromInt(100000);
+inline constexpr Real kCombatSizeLimit=Real::fromInt(1000);
 inline constexpr std::size_t kCombatMaxShapes=64,kCombatMaxBodies=4096;
 
 // ---- Shapes. Positions are Fixed metres; yaw is in turns around +Y, yaw 0 faces +Z, +X is right.
 enum class ShapeKind:uint8_t {Sphere,Capsule,Box};
 // Sphere: centre a. Capsule: segment a..b plus radius. Box: centre a, half extents, rotated by yaw only (radius 0).
-struct CombatShape {ShapeKind kind=ShapeKind::Sphere;Vec3 a{},b{},half{};Fixed radius{},yaw{};};
-struct CombatPose {Vec3 position{};Fixed yaw{};};
-inline Fixed wrapTurns(Fixed t){int64_t r=t.raw%Fixed::kOne;if(r>Fixed::kOne/2)r-=Fixed::kOne;else if(r<= -Fixed::kOne/2)r+=Fixed::kOne;return Fixed::fromRaw(r);}
-inline Fixed yawOf(Vec3 d){return fxAtan2Turns(d.x,d.z);}
-inline Vec3 rotateYaw(Vec3 v,Fixed yaw){auto c=fxCosTurns(yaw),s=fxSinTurns(yaw);return {v.x*c+v.z*s,v.y,v.z*c-v.x*s};}
-inline bool combatBounded(Vec3 p,Fixed m){return p.x>= -m&&p.x<=m&&p.y>= -m&&p.y<=m&&p.z>= -m&&p.z<=m;}
+struct CombatShape {ShapeKind kind=ShapeKind::Sphere;Vec3 a{},b{},half{};Real radius{},yaw{};};
+struct CombatPose {Vec3 position{};Real yaw{};};
+inline Real wrapTurns(Real t){int64_t r=q16(t)%kQ16One;if(r>kQ16One/2)r-=kQ16One;else if(r<= -kQ16One/2)r+=kQ16One;return fromQ16(r);}
+inline Real yawOf(Vec3 d){return fxAtan2Turns(d.x,d.z);}
+inline Vec3 rotateYaw(Vec3 v,Real yaw){auto c=fxCosTurns(yaw),s=fxSinTurns(yaw);return {v.x*c+v.z*s,v.y,v.z*c-v.x*s};}
+inline bool combatBounded(Vec3 p,Real m){return p.x>= -m&&p.x<=m&&p.y>= -m&&p.y<=m&&p.z>= -m&&p.z<=m;}
 inline bool valid(const CombatShape& s){
-    if(uint8_t(s.kind)>uint8_t(ShapeKind::Box)||!combatBounded(s.a,kCombatCoordLimit)||!combatBounded(s.b,kCombatCoordLimit)||s.radius<Fixed{}||s.radius>kCombatSizeLimit||s.yaw< -1_fx||s.yaw>1_fx)return false;
-    if(s.kind==ShapeKind::Box)return s.radius==Fixed{}&&s.half.x>=Fixed{}&&s.half.y>=Fixed{}&&s.half.z>=Fixed{}&&combatBounded(s.half,kCombatSizeLimit);
+    if(uint8_t(s.kind)>uint8_t(ShapeKind::Box)||!combatBounded(s.a,kCombatCoordLimit)||!combatBounded(s.b,kCombatCoordLimit)||s.radius<Real{}||s.radius>kCombatSizeLimit||s.yaw< -1_fx||s.yaw>1_fx)return false;
+    if(s.kind==ShapeKind::Box)return s.radius==Real{}&&s.half.x>=Real{}&&s.half.y>=Real{}&&s.half.z>=Real{}&&combatBounded(s.half,kCombatSizeLimit);
     return true;
 }
 inline bool valid(const CombatPose& p){return combatBounded(p.position,kCombatCoordLimit)&&p.yaw>= -1_fx&&p.yaw<=1_fx;}
@@ -39,25 +39,25 @@ inline CombatShape toWorld(const CombatShape& s,const CombatPose& p){
     auto w=s;w.a=p.position+rotateYaw(s.a,p.yaw);w.b=p.position+rotateYaw(s.b,p.yaw);w.yaw=wrapTurns(s.yaw+p.yaw);return w;
 }
 namespace detail {
-inline Fixed pointSegmentSq(Vec3 p,Vec3 a,Vec3 b){
-    auto d=b-a;auto len=d.lengthSq();if(len.raw<=0)return (p-a).lengthSq();
-    auto t=fxClamp((p-a).dot(d)/len,Fixed{},1_fx);return (p-(a+d*t)).lengthSq();
+inline Real pointSegmentSq(Vec3 p,Vec3 a,Vec3 b){
+    auto d=b-a;auto len=d.lengthSq();if(len <= Real{})return (p-a).lengthSq();
+    auto t=fxClamp((p-a).dot(d)/len,Real{},1_fx);return (p-(a+d*t)).lengthSq();
 }
-inline Fixed pointBoxSq(Vec3 p,const CombatShape& box){
+inline Real pointBoxSq(Vec3 p,const CombatShape& box){
     auto l=rotateYaw(p-box.a,-box.yaw);Vec3 c{fxClamp(l.x,-box.half.x,box.half.x),fxClamp(l.y,-box.half.y,box.half.y),fxClamp(l.z,-box.half.z,box.half.z)};return (l-c).lengthSq();
 }
 // Squared distance from a point to the shape core (centre, segment or box); convex in the point.
-inline Fixed pointCoreSq(Vec3 p,const CombatShape& s){
+inline Real pointCoreSq(Vec3 p,const CombatShape& s){
     if(s.kind==ShapeKind::Sphere)return (p-s.a).lengthSq();
     if(s.kind==ShapeKind::Capsule)return pointSegmentSq(p,s.a,s.b);
     return pointBoxSq(p,s);
 }
 // Deterministic integer ternary search over the segment parameter; the distance to a convex core is convex.
-inline Fixed segmentCoreSq(Vec3 a,Vec3 b,const CombatShape& other){
-    auto at=[&](int64_t raw){return pointCoreSq(a+(b-a)*Fixed::fromRaw(raw),other);};
-    int64_t lo=0,hi=Fixed::kOne;
+inline Real segmentCoreSq(Vec3 a,Vec3 b,const CombatShape& other){
+    auto at=[&](int64_t raw){return pointCoreSq(a+(b-a)*fromQ16(raw),other);};
+    int64_t lo=0,hi=kQ16One;
     while(hi-lo>2){int64_t m1=lo+(hi-lo)/3,m2=hi-(hi-lo)/3;if(at(m1)<=at(m2))hi=m2;else lo=m1;}
-    auto best=fxMin(at(0),at(Fixed::kOne));for(auto t=lo;t<=hi;++t)best=fxMin(best,at(t));return best;
+    auto best=fxMin(at(0),at(kQ16One));for(auto t=lo;t<=hi;++t)best=fxMin(best,at(t));return best;
 }
 inline bool boxesOverlap(const CombatShape& a,const CombatShape& b){
     auto d=b.a-a.a;if(fxAbs(d.y)>a.half.y+b.half.y)return false;
@@ -154,9 +154,9 @@ std::optional<bool> stepDodge(const DodgeConfig& c,DodgeState& s,uint32_t tick,b
 
 // ---- Guard: directional block arc (half angle in turns) and a perfect-parry window opened by raising the guard.
 // A re-raise sooner than rearmTicks after the previous raise blocks but cannot parry (no parry spam).
-struct GuardConfig {Fixed halfArc=Fixed::fromRatio(1,8);uint32_t parryTicks=6,rearmTicks=20;};
+struct GuardConfig {Real halfArc=Real::fromRatio(1,8);uint32_t parryTicks=6,rearmTicks=20;};
 struct GuardState {uint32_t raisedAt=0,lastTick=0;bool raised=false,parryArmed=false,everRaised=false,initialized=false;};
-inline bool valid(const GuardConfig& c){return c.halfArc>=Fixed{}&&c.halfArc<=Fixed::fromRatio(1,2)&&c.parryTicks<=3600&&c.rearmTicks<=36000;}
+inline bool valid(const GuardConfig& c){return c.halfArc>=Real{}&&c.halfArc<=Real::fromRatio(1,2)&&c.parryTicks<=3600&&c.rearmTicks<=36000;}
 inline bool stepGuard(const GuardConfig& c,GuardState& s,uint32_t tick,bool held){
     if(!valid(c)||(s.initialized&&tick<=s.lastTick))return false;
     auto next=s;next.initialized=true;next.lastTick=tick;
@@ -165,7 +165,7 @@ inline bool stepGuard(const GuardConfig& c,GuardState& s,uint32_t tick,bool held
     s=next;return true;
 }
 inline bool insideGuardArc(const GuardConfig& c,const CombatPose& defender,Vec3 attacker){
-    auto d=attacker-defender.position;if(d.x.raw==0&&d.z.raw==0)return true;
+    auto d=attacker-defender.position;if(d.x == Real{}&&d.z == Real{})return true;
     return fxAbs(wrapTurns(yawOf(d)-defender.yaw))<=c.halfArc;
 }
 inline bool parryActive(const GuardConfig& c,const GuardState& s,uint32_t tick){return s.raised&&s.parryArmed&&tick>=s.raisedAt&&tick-s.raisedAt<c.parryTicks;}
@@ -219,13 +219,13 @@ inline bool applyParryStagger(const PoiseConfig& c,PoiseState& attacker,uint32_t
 inline void interruptMelee(MeleeState& s){s.attack=0;s.queued=0;s.hitTargets.clear();}
 
 // ---- Lock-on: score = distance/range*distanceWeight + |angle|/halfAngle*angleWeight (lower wins, then smaller ID).
-struct LockOnConfig {Fixed range=15_fx,breakRange=20_fx,halfAngle=Fixed::fromRatio(1,4);int64_t distanceWeight=1000,angleWeight=1000;};
+struct LockOnConfig {Real range=15_fx,breakRange=20_fx,halfAngle=Real::fromRatio(1,4);int64_t distanceWeight=1000,angleWeight=1000;};
 struct LockCandidate {int64_t id=0;Vec3 position{};bool targetable=true;}; // targetable = visibility/alive from the owner
 struct LockOnState {int64_t target=0;uint32_t lastTick=0;bool initialized=false;};
 struct LockCommand {bool toggle=false;int switchDirection=0;}; // -1 left, +1 right
 struct LockOnResult {int64_t target=0;bool changed=false,broken=false;};
 inline bool valid(const LockOnConfig& c){
-    return c.range>Fixed{}&&c.range<=c.breakRange&&c.breakRange<=kCombatCoordLimit&&c.halfAngle>Fixed{}&&c.halfAngle<=Fixed::fromRatio(1,2)
+    return c.range>Real{}&&c.range<=c.breakRange&&c.breakRange<=kCombatCoordLimit&&c.halfAngle>Real{}&&c.halfAngle<=Real::fromRatio(1,2)
         &&c.distanceWeight>=0&&c.distanceWeight<=1000000&&c.angleWeight>=0&&c.angleWeight<=1000000;
 }
 inline bool validCandidates(std::span<const LockCandidate> c){
@@ -234,15 +234,15 @@ inline bool validCandidates(std::span<const LockCandidate> c){
     for(const auto& x:c){if(x.id<=0||!combatBounded(x.position,kCombatCoordLimit))return false;ids.push_back(x.id);}
     std::sort(ids.begin(),ids.end());return std::adjacent_find(ids.begin(),ids.end())==ids.end();
 }
-inline std::optional<Fixed> lockScore(const LockOnConfig& c,const CombatPose& viewer,const LockCandidate& x){
+inline std::optional<Real> lockScore(const LockOnConfig& c,const CombatPose& viewer,const LockCandidate& x){
     if(!x.targetable)return std::nullopt;
     auto d=x.position-viewer.position;auto distance=d.length();
     if(distance>c.range)return std::nullopt;
-    auto angle=(d.x.raw==0&&d.z.raw==0)?Fixed{}:fxAbs(wrapTurns(yawOf(d)-viewer.yaw));if(angle>c.halfAngle)return std::nullopt;
+    auto angle=(d.x == Real{}&&d.z == Real{})?Real{}:fxAbs(wrapTurns(yawOf(d)-viewer.yaw));if(angle>c.halfAngle)return std::nullopt;
     return (distance/c.range)*c.distanceWeight+(angle/c.halfAngle)*c.angleWeight;
 }
 inline int64_t selectLockTarget(const LockOnConfig& c,const CombatPose& viewer,std::span<const LockCandidate> candidates){
-    int64_t best=0;Fixed bestScore{};
+    int64_t best=0;Real bestScore{};
     for(const auto& x:candidates)if(auto s=lockScore(c,viewer,x);s&&(!best||*s<bestScore||(*s==bestScore&&x.id<best))){best=x.id;bestScore=*s;}
     return best;
 }
@@ -259,11 +259,11 @@ inline std::optional<LockOnResult> stepLockOn(const LockOnConfig& c,LockOnState&
     }
     if(cmd.toggle){if(current){target=0;current=nullptr;}else target=selectLockTarget(c,viewer,candidates);}
     else if(cmd.switchDirection&&current){
-        auto base=yawOf(current->position-viewer.position);const LockCandidate* pick=nullptr;Fixed pickDelta{},pickDistance{};
+        auto base=yawOf(current->position-viewer.position);const LockCandidate* pick=nullptr;Real pickDelta{},pickDistance{};
         for(const auto& x:candidates){
             if(x.id==target||!lockScore(c,viewer,x))continue;
             auto d=x.position-viewer.position;auto delta=wrapTurns(yawOf(d)-base);
-            if((cmd.switchDirection>0&&delta<=Fixed{})||(cmd.switchDirection<0&&delta>=Fixed{}))continue;
+            if((cmd.switchDirection>0&&delta<=Real{})||(cmd.switchDirection<0&&delta>=Real{}))continue;
             auto magnitude=fxAbs(delta);auto distance=d.lengthSq();
             if(!pick||magnitude<pickDelta||(magnitude==pickDelta&&(distance<pickDistance||(distance==pickDistance&&x.id<pick->id)))){pick=&x;pickDelta=magnitude;pickDistance=distance;}
         }

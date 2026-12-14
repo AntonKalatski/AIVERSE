@@ -14,7 +14,7 @@
 namespace aiverse::lib::nereid {
 
 struct WaterBoundsXZ {
-    Fixed minX{},maxX{},minZ{},maxZ{};
+    Real minX{},maxX{},minZ{},maxZ{};
     bool contains(Vec3 position) const {
         return position.x>=minX && position.x<=maxX &&
                position.z>=minZ && position.z<=maxZ;
@@ -24,15 +24,15 @@ struct WaterBoundsXZ {
 // Signed saturation avoids undefined overflow while building an AABB for
 // extremely large footprints. All math stays deterministic integer/Fixed.
 namespace water_index_detail {
-inline Fixed plusPositive(Fixed value,Fixed positive) {
-    if(value.raw>std::numeric_limits<int64_t>::max()-positive.raw)
-        return Fixed::fromRaw(std::numeric_limits<int64_t>::max());
-    return Fixed::fromRaw(value.raw+positive.raw);
+inline Real plusPositive(Real value,Real positive) {
+    if(q16(value)>std::numeric_limits<int64_t>::max()-q16(positive))
+        return fromQ16(std::numeric_limits<int64_t>::max());
+    return fromQ16(q16(value)+q16(positive));
 }
-inline Fixed minusPositive(Fixed value,Fixed positive) {
-    if(value.raw<std::numeric_limits<int64_t>::min()+positive.raw)
-        return Fixed::fromRaw(std::numeric_limits<int64_t>::min());
-    return Fixed::fromRaw(value.raw-positive.raw);
+inline Real minusPositive(Real value,Real positive) {
+    if(q16(value)<std::numeric_limits<int64_t>::min()+q16(positive))
+        return fromQ16(std::numeric_limits<int64_t>::min());
+    return fromQ16(q16(value)-q16(positive));
 }
 inline WaterBoundsXZ combine(WaterBoundsXZ a,WaterBoundsXZ b) {
     return {fxMin(a.minX,b.minX),fxMax(a.maxX,b.maxX),
@@ -44,12 +44,12 @@ inline WaterBoundsXZ boundsOf(const WaterBodyComponent& body,
         // Caller validates geometry; these finite AABBs include polygon
         // edges and variable-width spline endcaps. Fixed arithmetic in the
         // exact policy may round by a few raw units; widen conservatively.
-        const Fixed margin=Fixed::fromRaw(8);
+        const Real margin=fromQ16(8);
         bool first=true;
         WaterBoundsXZ bounds{};
         for(const auto& point:geometry->points) {
-            const Fixed width=geometry->kind==WaterGeometryKind::RiverSpline
-                ?point.halfWidth:Fixed{};
+            const Real width=geometry->kind==WaterGeometryKind::RiverSpline
+                ?point.halfWidth:Real{};
             WaterBoundsXZ p{
                 minusPositive(point.x,width),plusPositive(point.x,width),
                 minusPositive(point.z,width),plusPositive(point.z,width)};
@@ -62,9 +62,9 @@ inline WaterBoundsXZ boundsOf(const WaterBodyComponent& body,
         bounds.maxZ=plusPositive(bounds.maxZ,margin);
         return bounds;
     }
-    const Fixed hx=body.footprint==WaterFootprint::Box
+    const Real hx=body.footprint==WaterFootprint::Box
         ?body.halfExtents.x:body.radius;
-    const Fixed hz=body.footprint==WaterFootprint::Box
+    const Real hz=body.footprint==WaterFootprint::Box
         ?body.halfExtents.y:body.radius;
     return {minusPositive(body.center.x,hx),plusPositive(body.center.x,hx),
             minusPositive(body.center.z,hz),plusPositive(body.center.z,hz)};
@@ -95,8 +95,8 @@ public:
                     return;
                 }
                 const auto bounds=water_index_detail::boundsOf(body,geometry);
-                finite.push_back({entity.packed(),{{bounds.minX.raw,bounds.minZ.raw},
-                                                   {bounds.maxX.raw,bounds.maxZ.raw}}});
+                finite.push_back({entity.packed(),{{q16(bounds.minX),q16(bounds.minZ)},
+                                                   {q16(bounds.maxX),q16(bounds.maxZ)}}});
             });
         index_.build(finite,4);
     }
@@ -104,7 +104,7 @@ public:
     WaterSample sample(Vec3 position) const {
         WaterSample out;
         for(Entity entity:infinite_)consider(entity,position,out);
-        index_.visitPoint({position.x.raw,position.z.raw},[&](uint64_t packed){
+        index_.visitPoint({q16(position.x),q16(position.z)},[&](uint64_t packed){
             consider(Entity::fromPacked(packed),position,out);
         });
         applyWaterConfluenceFlow(world_,position,out);

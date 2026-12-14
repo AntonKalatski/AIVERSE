@@ -14,9 +14,9 @@ const SphereFace kSphereFaces[6] = {
 };
 
 namespace {
-Vec3 toVec(IVec3 v) { return {Fixed::fromInt(v.x), Fixed::fromInt(v.y), Fixed::fromInt(v.z)}; }
-Fixed dotI(Vec3 a, IVec3 b) { // exact: components of b are -1/0/+1
-    Fixed r{};
+Vec3 toVec(IVec3 v) { return {Real::fromInt(v.x), Real::fromInt(v.y), Real::fromInt(v.z)}; }
+Real dotI(Vec3 a, IVec3 b) { // exact: components of b are -1/0/+1
+    Real r{};
     if (b.x) r += b.x > 0 ? a.x : -a.x;
     if (b.y) r += b.y > 0 ? a.y : -a.y;
     if (b.z) r += b.z > 0 ? a.z : -a.z;
@@ -30,45 +30,51 @@ int faceOfNormal(IVec3 n) {
 }
 // tan(s / 8 turn) for s = (2a - N) / N, computed as one truncating division so that a and N - a give
 // exactly opposite values (seam vertices then match bit for bit on every face that shares them).
-Fixed warp(Fixed a, int n) {
-    const int64_t num = 2 * a.raw - int64_t(n) * Fixed::kOne;
-    return fxTanTurns(Fixed::fromRaw(num / (8 * int64_t(n))));
+Real warp(Real a, int n) {
+    const int64_t num = 2 * q16(a) - int64_t(n) * kQ16One;
+    if constexpr (!kDeterministicSimulation) {
+        // float mode: face edges are exactly +-1 (tan of 1/8 turn rounds below 1 in double, and the same corner is
+        // the face normal (exactly 1) on a neighbouring face)
+        if (num == int64_t(n) * kQ16One) return Real::fromInt(1);
+        if (num == -int64_t(n) * kQ16One) return Real::fromInt(-1);
+    }
+    return fxTanTurns(fromQ16(num / (8 * int64_t(n))));
 }
 } // namespace
 
 CubeSphere::CubeSphere(int faceSize) : n_(faceSize < 1 ? 1 : faceSize) {
     warp_.resize(size_t(n_) + 1);
-    for (int k = 0; k <= n_; ++k) warp_[size_t(k)] = warp(Fixed::fromInt(k), n_);
+    for (int k = 0; k <= n_; ++k) warp_[size_t(k)] = warp(Real::fromInt(k), n_);
 }
 
-Vec3 CubeSphere::dirFromFace(int face, Fixed a, Fixed b) const {
+Vec3 CubeSphere::dirFromFace(int face, Real a, Real b) const {
     const SphereFace& f = kSphereFaces[face < 0 || face > 5 ? 0 : face];
-    const Fixed sw = warp(a, n_), tw = warp(b, n_);
+    const Real sw = warp(a, n_), tw = warp(b, n_);
     return fxNormalize(toVec(f.n) + toVec(f.u) * sw + toVec(f.v) * tw);
 }
 
 Vec3 CubeSphere::cellCenterDir(int id) const {
     const SphereCell c = cell(id);
-    return dirFromFace(c.face, Fixed::fromInt(c.x) + Fixed::fromRatio(1, 2), Fixed::fromInt(c.y) + Fixed::fromRatio(1, 2));
+    return dirFromFace(c.face, Real::fromInt(c.x) + Real::fromRatio(1, 2), Real::fromInt(c.y) + Real::fromRatio(1, 2));
 }
 
-void CubeSphere::faceFromDir(Vec3 d, int& face, Fixed& a, Fixed& b) const {
-    const Fixed ax = fxAbs(d.x), ay = fxAbs(d.y), az = fxAbs(d.z);
-    if (ax.raw == 0 && ay.raw == 0 && az.raw == 0) { face = 0; a = b = Fixed::fromRatio(n_, 2); return; }
-    if (ax >= ay && ax >= az) face = d.x.raw >= 0 ? 0 : 1;
-    else if (ay >= az) face = d.y.raw >= 0 ? 2 : 3;
-    else face = d.z.raw >= 0 ? 4 : 5;
+void CubeSphere::faceFromDir(Vec3 d, int& face, Real& a, Real& b) const {
+    const Real ax = fxAbs(d.x), ay = fxAbs(d.y), az = fxAbs(d.z);
+    if (ax == Real{} && ay == Real{} && az == Real{}) { face = 0; a = b = Real::fromRatio(n_, 2); return; }
+    if (ax >= ay && ax >= az) face = d.x >= Real{} ? 0 : 1;
+    else if (ay >= az) face = d.y >= Real{} ? 2 : 3;
+    else face = d.z >= Real{} ? 4 : 5;
     const SphereFace& f = kSphereFaces[face];
-    const Fixed dn = dotI(d, f.n);
+    const Real dn = dotI(d, f.n);
     // inverse warp: the cell comes from the cell-edge table (the values dirFromFace uses, so membership is
     // consistent with the forward map), the position inside it from atan (clamped into that cell)
-    auto unwarp = [&](Fixed du) {
-        const Fixed sw = fxClamp(du / dn, warp_.front(), warp_.back());
+    auto unwarp = [&](Real du) {
+        const Real sw = fxClamp(du / dn, warp_.front(), warp_.back());
         int lo = 0, hi = n_;                       // warp_[lo] <= sw < warp_[hi]
         while (hi - lo > 1) { const int mid = (lo + hi) / 2; if (warp_[size_t(mid)] <= sw) lo = mid; else hi = mid; }
-        const Fixed ang = fxAtan2Turns(du, dn);    // in [-1/8, 1/8]
-        const Fixed r = Fixed::fromRaw(((8 * ang.raw + Fixed::kOne) * n_) / 2);
-        return fxClamp(r, Fixed::fromInt(lo), Fixed::fromInt(lo + 1) - Fixed::fromRaw(1));
+        const Real ang = fxAtan2Turns(du, dn);    // in [-1/8, 1/8]
+        const Real r = fromQ16(((8 * q16(ang) + kQ16One) * n_) / 2);
+        return fxClamp(r, Real::fromInt(lo), Real::fromInt(lo + 1) - fromQ16(1));
     };
     a = unwarp(dotI(d, f.u));
     b = unwarp(dotI(d, f.v));
@@ -76,16 +82,16 @@ void CubeSphere::faceFromDir(Vec3 d, int& face, Fixed& a, Fixed& b) const {
 
 int CubeSphere::cellFromDir(Vec3 d) const {
     // same face choice and cell-edge table as faceFromDir, without the atan for the position inside the cell
-    const Fixed ax = fxAbs(d.x), ay = fxAbs(d.y), az = fxAbs(d.z);
-    if (ax.raw == 0 && ay.raw == 0 && az.raw == 0) return cellId(0, n_ / 2, n_ / 2);
+    const Real ax = fxAbs(d.x), ay = fxAbs(d.y), az = fxAbs(d.z);
+    if (ax == Real{} && ay == Real{} && az == Real{}) return cellId(0, n_ / 2, n_ / 2);
     int face;
-    if (ax >= ay && ax >= az) face = d.x.raw >= 0 ? 0 : 1;
-    else if (ay >= az) face = d.y.raw >= 0 ? 2 : 3;
-    else face = d.z.raw >= 0 ? 4 : 5;
+    if (ax >= ay && ax >= az) face = d.x >= Real{} ? 0 : 1;
+    else if (ay >= az) face = d.y >= Real{} ? 2 : 3;
+    else face = d.z >= Real{} ? 4 : 5;
     const SphereFace& f = kSphereFaces[face];
-    const Fixed dn = dotI(d, f.n);
-    auto cellOf = [&](Fixed du) {
-        const Fixed sw = fxClamp(du / dn, warp_.front(), warp_.back());
+    const Real dn = dotI(d, f.n);
+    auto cellOf = [&](Real du) {
+        const Real sw = fxClamp(du / dn, warp_.front(), warp_.back());
         int lo = 0, hi = n_;
         while (hi - lo > 1) { const int mid = (lo + hi) / 2; if (warp_[size_t(mid)] <= sw) lo = mid; else hi = mid; }
         return lo;
@@ -189,8 +195,8 @@ void CubeSphere::faceTangents(int face, Vec3 dir, Vec3& east, Vec3& south) {
     south = fxNormalize(v - dir * dir.dot(v));
 }
 
-Fixed sphereArcTurns(Vec3 a, Vec3 b) {
-    const Fixed s = fxCross(a, b).length(), c = a.dot(b);
+Real sphereArcTurns(Vec3 a, Vec3 b) {
+    const Real s = fxCross(a, b).length(), c = a.dot(b);
     return fxAtan2Turns(s, c);
 }
 
@@ -198,14 +204,19 @@ Vec3 sphereTangentToward(Vec3 dir, Vec3 to) {
     return fxNormalize(to - dir * dir.dot(to));
 }
 
-Vec3 sphereRotateToward(Vec3 from, Vec3 to, Fixed maxTurns, bool* reached) {
-    const Fixed arc = sphereArcTurns(from, to);
+Vec3 sphereRotateToward(Vec3 from, Vec3 to, Real maxTurns, bool* reached) {
+    const Real arc = sphereArcTurns(from, to);
     if (arc <= maxTurns) { if (reached) *reached = true; return fxNormalize(to); }
     if (reached) *reached = false;
     Vec3 t = sphereTangentToward(from, to);
-    if (t.lengthSq().raw == 0) { // antiparallel: any deterministic perpendicular
-        t = fxNormalize(fxCross(from, fxAbs(from.x) < Fixed::fromRatio(9, 10) ? Vec3{Fixed::fromInt(1), {}, {}}
-                                                                               : Vec3{{}, Fixed::fromInt(1), {}}));
+    bool antiparallel = t.lengthSq() == Real{};
+    if constexpr (!kDeterministicSimulation) { // float: the residual of an antipode is rounding noise
+        const Vec3 r = to - from * from.dot(to);
+        antiparallel = antiparallel || r.lengthSq() <= to.lengthSq() * realFromDouble(1e-20);
+    }
+    if (antiparallel) { // antiparallel: any deterministic perpendicular
+        t = fxNormalize(fxCross(from, fxAbs(from.x) < Real::fromRatio(9, 10) ? Vec3{Real::fromInt(1), {}, {}}
+                                                                               : Vec3{{}, Real::fromInt(1), {}}));
     }
     return fxNormalize(from * fxCosTurns(maxTurns) + t * fxSinTurns(maxTurns));
 }

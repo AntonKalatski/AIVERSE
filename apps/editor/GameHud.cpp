@@ -141,10 +141,10 @@ void GameHud::prepare(Editor& ed, const Viewport& vp, float density, bool touch,
         const auto name=rd.name.starts_with("@")?loc_.text(rd.name):loc_.trOr("resource."+rd.id,rd.name);
         it.text=name+": "+std::to_string(eco.stock[r].toInt());
         if(rd.kind==game::ResourceKind::Capacity) { it.text=name+": "+std::to_string(eco.capUsed[r].toInt())+"/"+std::to_string(eco.capProvided[r].toInt()); it.warn=eco.capUsed[r]>eco.capProvided[r]; }
-        else if ((rd.kind==game::ResourceKind::Flow || rd.capped) && eco.cap[r].raw>0) it.sub="/"+std::to_string(eco.cap[r].toInt());
+        else if ((rd.kind==game::ResourceKind::Flow || rd.capped) && eco.cap[r] > Real{}) it.sub="/"+std::to_string(eco.cap[r].toInt());
         s.top.push_back(it);
     }
-    if(eco.supplyCap.raw>0||eco.supplyUsed.raw>0) s.top.push_back({loc_.tr("hud.supply",Args().num("used",eco.supplyUsed.toInt()).num("cap",eco.supplyCap.toInt())),"","",eco.supplyUsed>=eco.supplyCap});
+    if(eco.supplyCap > Real{}||eco.supplyUsed > Real{}) s.top.push_back({loc_.tr("hud.supply",Args().num("used",eco.supplyUsed.toInt()).num("cap",eco.supplyCap.toInt())),"","",eco.supplyUsed>=eco.supplyCap});
     if(gs.regionCount>0 && ed.humanSlot()>0) { int owned=0; for(auto p:gs.regionOwner) if(p==ed.humanSlot())++owned; s.top.push_back({loc_.tr("hud.regions",Args().num("count",owned)),"","",false}); }
     char time[32]; const auto seconds=ed.sim()->tick()/ed.sim()->tickRate(); std::snprintf(time,sizeof time,"%u:%02u",seconds/60,seconds%60); s.clock=time;
     const auto* player = ed.sim()->player(uint8_t(ed.humanSlot()));
@@ -209,7 +209,7 @@ void GameHud::commandCard(Editor& ed, client::UiState& s) {
     auto costText = [&](uint16_t type) {
         std::string c;
         for (auto& x : rules.types[type].cost) c += (c.empty() ? "" : "  ") + std::to_string(x.value.toInt()) + " " + rules.resources[x.res].name;
-        if (rules.types[type].supplyUsed.raw > 0) c += (c.empty() ? "" : "  ") + loc_.tr("card.supply_cost", Args().num("count", rules.types[type].supplyUsed.toInt()));
+        if (rules.types[type].supplyUsed > Real{}) c += (c.empty() ? "" : "  ") + loc_.tr("card.supply_cost", Args().num("count", rules.types[type].supplyUsed.toInt()));
         return c;
     };
     auto reqText = [&](const std::vector<game::Requirement>& req) {

@@ -7,7 +7,8 @@
 #pragma once
 
 namespace aiverse::render::gi_gpu {
-#if defined(__EMSCRIPTEN__)
+// Web builds with the WebGPU backend keep the body: GfxWebGPU runs it through the WGSL pack.
+#if defined(__EMSCRIPTEN__) && !defined(AIVERSE_WITH_WEBGPU)
 inline constexpr const char* kVulkanSmallScene = "";
 #else
 inline constexpr const char* kVulkanSmallScene = R"GLSL(

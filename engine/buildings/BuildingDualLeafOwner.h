@@ -367,11 +367,11 @@ public:
     static std::pair<world::Bounds,world::Bounds> leafBounds(
         const world::Bounds& b,uint16_t value,
         BuildingFeatureKind kind=BuildingFeatureKind::PersonnelDoor){
-        const Fixed width=b.max.x-b.min.x,depth=b.max.z-b.min.z;
+        const Real width=b.max.x-b.min.x,depth=b.max.z-b.min.z;
         const bool alongX=width>=depth;
-        const Fixed half=(alongX?width:depth)/2;
+        const Real half=(alongX?width:depth)/2;
         if(kind==BuildingFeatureKind::Window){
-            const Fixed rise=(b.max.y-b.min.y)*Fixed::fromRatio(value,1000);
+            const Real rise=(b.max.y-b.min.y)*Real::fromRatio(value,1000);
             world::Bounds first=b,second=b;
             first.min.y+=rise;first.max.y+=rise;
             second.min.y+=rise;second.max.y+=rise;
@@ -379,7 +379,7 @@ public:
             else{first.max.z=b.min.z+half;second.min.z=b.min.z+half;}
             return {first,second};
         }
-        const Fixed shift=half*Fixed::fromRatio(value,1000);
+        const Real shift=half*Real::fromRatio(value,1000);
         world::Bounds first=b,second=b;
         if(alongX){
             first.max.x=b.min.x+half-shift;

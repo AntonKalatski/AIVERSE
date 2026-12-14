@@ -16,7 +16,7 @@ int failures=0;
 void check(bool ok,const char* what) {
     if(!ok){std::cerr<<"FAIL: "<<what<<'\n';++failures;}
 }
-struct Score { Fixed value{}; };
+struct Score { Real value{}; };
 
 // Deterministic module with RNG-driven drift and registered writers.
 class ToyModule final:public GameModule {
@@ -25,26 +25,26 @@ public:
     void setup(Simulation& sim,const Json&,const Json&)override {
         for(int i=0;i<3;++i) {
             const Entity e=sim.world().create();
-            sim.world().add<Transform>(e,Transform{{Fixed::fromInt(i),{},{}},{},{}});
-            sim.world().add<Score>(e,Score{Fixed::fromInt(10*i)});
+            sim.world().add<Transform>(e,Transform{{Real::fromInt(i),{},{}},{},{}});
+            sim.world().add<Score>(e,Score{Real::fromInt(10*i)});
         }
         sim.addSystem("toy.drift",[](Simulation& s) {
             s.world().each<Transform,Score>([&](Entity,Transform& t,Score& sc) {
-                t.pos.x=t.pos.x+Fixed::fromRatio(1,4);
-                sc.value=sc.value+t.pos.x+Fixed::fromInt(int64_t(s.rng().next()%3));
+                t.pos.x=t.pos.x+Real::fromRatio(1,4);
+                sc.value=sc.value+t.pos.x+Real::fromInt(int64_t(s.rng().next()%3));
             });
         });
         sim.registerLiveEditField({"Score","value","Score",LiveEditValue::Fixed,
             [](Simulation& s,Entity e,std::span<const int64_t> v) {
                 auto* sc=s.world().tryGet<Score>(e);
                 if(!sc)return false;
-                sc->value=Fixed::fromRaw(v[0]);return true;
+                sc->value=fromQ16(v[0]);return true;
             }});
         sim.registerLiveEditField({"Transform","pos","Position",LiveEditValue::Vec3,
             [](Simulation& s,Entity e,std::span<const int64_t> v) {
                 auto* t=s.world().tryGet<Transform>(e);
                 if(!t)return false;
-                t->pos={Fixed::fromRaw(v[0]),Fixed::fromRaw(v[1]),Fixed::fromRaw(v[2])};t->prevPos=t->pos;
+                t->pos={fromQ16(v[0]),fromQ16(v[1]),fromQ16(v[2])};t->prevPos=t->pos;
                 return true;
             }});
     }

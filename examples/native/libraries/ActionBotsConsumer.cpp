@@ -29,14 +29,14 @@
 // Combat actions: validated settings + hitbox data, one authoritative tick of hit collection and contact
 // resolution, then per-actor state in NativeState. Damage itself stays with the project's combat owner.
 static bool libraryCombatConsumerExample(aiverse::game::NativeState& state,const aiverse::lib::gameplay::GameplaySettings& settings){
-    using namespace aiverse::lib::mechanics;using aiverse::Fixed;
+    using namespace aiverse::lib::mechanics;using aiverse::Real;
     auto dodge=dodgeConfig(settings);auto guard=guardConfig(settings);auto poise=poiseConfig(settings);auto lock=lockOnConfig(settings);
     if(!valid(dodge)||!valid(guard)||!valid(poise)||!valid(lock))return false;
     AttackSet attacks{{1,attackConfig(settings,1)}};
     auto boxes=readHitboxes(aiverse::Json::parse(R"({"attacks":[{"attack":1,"hitboxes":[{"id":1,"from":)"+std::to_string(attacks[1].windup)+
         R"(,"to":)"+std::to_string(attacks[1].windup+attacks[1].active)+R"(,"shape":"sphere","a":[0,1000,1000],"radiusMilli":500}]}]})"),attacks);
-    CombatShape torso;torso.kind=ShapeKind::Capsule;torso.b={{},Fixed::fromInt(2),{}};torso.radius=Fixed::fromRatio(2,5);
-    CombatBody attacker{1,1,{},{{1,torso}}},defender{2,2,{{{},{},Fixed::fromRatio(6,5)},Fixed::fromRatio(1,2)},{{1,torso}}};
+    CombatShape torso;torso.kind=ShapeKind::Capsule;torso.b={{},Real::fromInt(2),{}};torso.radius=Real::fromRatio(2,5);
+    CombatBody attacker{1,1,{},{{1,torso}}},defender{2,2,{{{},{},Real::fromRatio(6,5)},Real::fromRatio(1,2)},{{1,torso}}};
     MeleeState swing;CombatActorState target;auto always=[](auto){return true;};
     for(uint32_t tick=0;tick<=attacks[1].windup;++tick){
         if(!stepMelee(attacks,swing,tick,tick==0?1:0,always)||!stepDodge(dodge,target.dodge,tick,false,[]{return true;})||!stepGuard(guard,target.guard,tick,false)||!stepPoise(poise,target.poise,tick))return false;
@@ -56,18 +56,18 @@ static bool libraryCombatConsumerExample(aiverse::game::NativeState& state,const
 // guard pair and an intruder (owner LOS/occlusion callbacks), then the versioned state in NativeState.
 // Bots read SensesReport::perceived (PerceivedTarget) and searchGoal; movement stays with their controllers.
 static bool librarySensesConsumerExample(aiverse::game::NativeState& state,const aiverse::lib::gameplay::GameplaySettings& settings){
-    using namespace aiverse::lib::mechanics;using aiverse::Fixed;using aiverse::Vec3;
+    using namespace aiverse::lib::mechanics;using aiverse::Real;using aiverse::Vec3;
     if(!sensesSettingsErrors(settings).empty())return false;
     const auto config=sensesConfig(settings);
     auto defs=readSenseDefinitions(aiverse::Json::parse(R"({"disguises":[{"id":1,"factions":[1],"zones":[2],"blownBy":[1]}],
         "hidingSpots":[{"id":1,"position":[0,0,30000]}]})"));
     SensesInput in;
-    SenseAgent guard;guard.id=1;guard.team=1;SenseAgent partner=guard;partner.id=2;partner.position={Fixed::fromInt(4),{},{}};
+    SenseAgent guard;guard.id=1;guard.team=1;SenseAgent partner=guard;partner.id=2;partner.position={Real::fromInt(4),{},{}};
     in.observers={guard,partner};
-    SenseTarget intruder;intruder.id=10;intruder.team=2;intruder.position={{},Fixed::fromRatio(17,10),Fixed::fromInt(6)};intruder.zone=2;intruder.equipDisguise=1;
+    SenseTarget intruder;intruder.id=10;intruder.team=2;intruder.position={{},Real::fromRatio(17,10),Real::fromInt(6)};intruder.zone=2;intruder.equipDisguise=1;
     intruder.lightMilli=600;intruder.stanceMilli=500;intruder.leaveTrail=true;in.targets={intruder};
-    NoiseEvent step;step.id=1;step.source=intruder.id;step.team=intruder.team;step.position=intruder.position;step.radius=Fixed::fromInt(8);step.loudnessMilli=400;in.noises={step};
-    in.candidates={{1,{{},{},Fixed::fromInt(30)},1}};
+    NoiseEvent step;step.id=1;step.source=intruder.id;step.team=intruder.team;step.position=intruder.position;step.radius=Real::fromInt(8);step.loudnessMilli=400;in.noises={step};
+    in.candidates={{1,{{},{},Real::fromInt(30)},1}};
     SensesState senses;
     auto los=[](const SenseAgent&,const SenseTarget&){return true;};          // owner: world raycast eye -> target
     auto occlusion=[](const SenseAgent&,const NoiseEvent&){return int64_t(1000);}; // owner: wall/door attenuation
@@ -89,7 +89,7 @@ bool weaponConsumerExample(aiverse::game::NativeState& state,const aiverse::lib:
         "attachments":[{"id":10,"slot":1,"modifiers":[{"stat":1,"op":"mul","valueMilli":1200}]}]})"));
     LoadoutState loadout;auto stats=equipAttachment(defs.frame,defs.attachments,loadout,10)?resolveStats(defs.frame,defs.attachments,loadout):std::nullopt;
     auto feedRules=feedConfig(settings);auto charge=chargeConfig(settings);
-    auto shot=resolvePenetration(defs.materials,penetrationConfig(settings),{{1,1,{},1_fx,{},{}},{2,2,1_fx,{},{},{}}},stats?stats->at(1):Fixed{},800_fx);
+    auto shot=resolvePenetration(defs.materials,penetrationConfig(settings),{{1,1,{},1_fx,{},{}},{2,2,1_fx,{},{},{}}},stats?stats->at(1):Real{},800_fx);
     auto blast=resolveExplosion(explosionConfig(settings),{},{{1,{2_fx,{},{}},{}}},[](const ExplosionTarget&){return 1_fx;});
     auto aim=solveIntercept(aimConfig(settings),{},{20_fx,{},{}},{},50_fx,10_fx);
     if(!stats||!valid(feedRules)||!valid(charge)||!shot||!blast||!aim||!aim->found)return false;
@@ -100,7 +100,7 @@ bool weaponConsumerExample(aiverse::game::NativeState& state,const aiverse::lib:
 // objective clock, outcomes awarded through the match owner (awardScore), records stored one key each.
 // Presence counts come from the project's own spatial query (insideZone here); deaths/pickups likewise.
 static bool libraryMatchObjectivesConsumerExample(aiverse::game::NativeState& state,const aiverse::lib::gameplay::GameplaySettings& settings){
-    using namespace aiverse::lib::mechanics;using aiverse::Fixed;
+    using namespace aiverse::lib::mechanics;using aiverse::Real;
     if(!objectiveSettingsErrors(settings).empty())return false;
     auto layout=readObjectiveLayout(aiverse::Json::parse(R"({"zones":[{"id":1,"kind":"capture","center":[0,0,0],"radiusMilli":4000}],
         "payload":{"path":[[0,0,0],[20000,0,0],[20000,0,20000]],"checkpointsMilli":[20000]}})"));
@@ -110,7 +110,7 @@ static bool libraryMatchObjectivesConsumerExample(aiverse::game::NativeState& st
     const std::array<int64_t,2> teams{1,2};auto match=makeMatch(teams);auto clock=startClock(clockRules,0);auto bomb=makeBomb(1,2,0);auto viewer=makeSpectator(1,1);
     if(!match||!clock||!bomb||!viewer)return false;
     ZoneState zone;auto cart=makePayload(1);uint64_t scoreEvent=0;
-    Occupants present;for(const aiverse::Vec3 body:{aiverse::Vec3{},aiverse::Vec3{Fixed::fromInt(1),{},{}}})if(insideZone(layout.zones[0],body))++present[1];
+    Occupants present;for(const aiverse::Vec3 body:{aiverse::Vec3{},aiverse::Vec3{Real::fromInt(1),{},{}}})if(insideZone(layout.zones[0],body))++present[1];
     auto captured=stepZone(zoneRules,zone,layout.zones[0].id,present,0);auto pushed=stepPayload(cartRules,*layout.payload,cart,1,0,0);
     auto timer=stepClock(clockRules,*clock,0,zone.contested||cart.contested);if(!captured||!pushed||!timer)return false;
     ObjectiveEvents outcomes=*captured;outcomes.insert(outcomes.end(),pushed->begin(),pushed->end());
@@ -125,16 +125,16 @@ static bool libraryMatchObjectivesConsumerExample(aiverse::game::NativeState& st
 // A real authoritative handler passes sim.rng() and applies the returned inputs through the same stepMelee/
 // stepDodge/stepGuard/stepLockOn/stepFeed path as player commands; bots never write combat or body state.
 static bool actionBotConsumerExample(aiverse::game::NativeState& state,const aiverse::lib::gameplay::GameplaySettings& settings){
-    using namespace aiverse::lib::bots;using aiverse::Fixed;using aiverse::operator""_fx;namespace g=aiverse::lib::mechanics;
+    using namespace aiverse::lib::bots;using aiverse::Real;using aiverse::operator""_fx;namespace g=aiverse::lib::mechanics;
     if(!actionBotSettingsErrors(settings).empty())return false;
     auto melee=meleeBotConfig(settings);auto shooter=rangedBotConfig(settings);auto squad=squadConfig(settings);auto weights=objectiveWeights(settings);
     aiverse::Random rng(0x9e3779b9u);uint32_t tick=0;
     g::AttackSet attacks{{melee.opener,g::attackConfig(settings,melee.opener)}};
-    PerceivedTarget foe;foe.id=2;foe.team=2;foe.position={{},{},Fixed::fromRatio(3,2)};
+    PerceivedTarget foe;foe.id=2;foe.team=2;foe.position={{},{},Real::fromRatio(3,2)};
     MeleeBotState fighter;MeleeBotSelf self{1,1,{},{},{}};
     auto action=stepMeleeBot(melee,attacks,g::dodgeConfig(settings),g::guardConfig(settings),fighter,tick,self,std::span<const PerceivedTarget>(&foe,1),rng);
-    auto feed=g::feedConfig(settings);RangedBotState gunner;foe.position={{},Fixed::fromRatio(8,5),20_fx};
-    RangedBotSelf shooterSelf{1,1,{},{{},Fixed::fromRatio(8,5),{}},{},{},{},g::makeFeed(feed),30,1000};
+    auto feed=g::feedConfig(settings);RangedBotState gunner;foe.position={{},Real::fromRatio(8,5),20_fx};
+    RangedBotSelf shooterSelf{1,1,{},{{},Real::fromRatio(8,5),{}},{},{},{},g::makeFeed(feed),30,1000};
     auto shot=stepRangedBot(shooter,feed,gunner,tick,shooterSelf,std::span<const PerceivedTarget>(&foe,1),{},rng);
     const std::array<ObjectiveInfo,2> points{{{1,ObjectiveKind::Capture,{{},{},30_fx},0},{2,ObjectiveKind::Hold,{10_fx,{},{}},1}}};
     auto goal=chooseObjective(weights,1,{},points);
@@ -173,16 +173,16 @@ static bool narrativeSceneConsumerExample(aiverse::game::NativeState& state,cons
 // carry, door, platform and breakable policies against engine/world collision, states in NativeState. These
 // kinematic policies are authoritative; a Box3D world may only render the DebrisRequest output.
 static bool physicalInteractionConsumerExample(aiverse::game::NativeState& state,const aiverse::lib::gameplay::GameplaySettings& settings){
-    using namespace aiverse::lib::mechanics;using aiverse::Fixed;using aiverse::Vec3;
+    using namespace aiverse::lib::mechanics;using aiverse::Real;using aiverse::Vec3;
     if(!interactionSettingsErrors(settings).empty())return false;
     const auto config=interactionConfig(settings);
     const auto defs=readInteractionDefinitions(aiverse::Json::parse(R"({"carryables":[{"id":1,"massMilli":6000,"halfMilli":[200,200,200]}],
         "doors":[{"id":2,"kind":"sliding","panelMin":[3000,0,-100],"panelMax":[5000,2000,100],"slideMilli":[2000,0,0],"openTicks":12,"closeTicks":12}],
         "platforms":[{"id":3,"halfMilli":[1000,250,1000],"speedMilli":1500,"waitTicks":20,"waypoints":[[0,0,8000],[0,4000,8000]]}],
         "breakables":[{"id":4,"health":50,"stages":[{"stage":1,"health":20,"debris":[{"kind":1,"count":2}]}],"brokenDebris":[{"kind":2,"count":4}]}]})"));
-    aiverse::world::SpatialWorld world;if(!world.add({1,{{Fixed::fromInt(-20),Fixed::fromInt(-1),Fixed::fromInt(-20)},{Fixed::fromInt(20),Fixed{},Fixed::fromInt(20)}}}))return false;
-    const WorldCollision collision(world);const uint32_t tick=0;const auto dt=Fixed::fromRatio(1,60);
-    CarryState hands;CarryInput carry;CarrierInput carrier;carrier.carrier=10;carrier.pickUp=1;carry.carriers={carrier};carry.objects={{1,{{},Fixed::fromRatio(1,5),Fixed::fromInt(1)}}};
+    aiverse::world::SpatialWorld world;if(!world.add({1,{{Real::fromInt(-20),Real::fromInt(-1),Real::fromInt(-20)},{Real::fromInt(20),Real{},Real::fromInt(20)}}}))return false;
+    const WorldCollision collision(world);const uint32_t tick=0;const auto dt=Real::fromRatio(1,60);
+    CarryState hands;CarryInput carry;CarrierInput carrier;carrier.carrier=10;carrier.pickUp=1;carry.carriers={carrier};carry.objects={{1,{{},Real::fromRatio(1,5),Real::fromInt(1)}}};
     DoorState doors;PlatformState platforms;BreakableState breakables;
     if(!addDoor(doors,defs.doors.at(2))||!addPlatform(platforms,defs.platforms.at(3))||!addBreakable(breakables,defs.breakables.at(4)))return false;
     const std::array<DoorCommand,1> open{{{10,2,DoorAction::Open,{},{},false}}};
@@ -238,7 +238,7 @@ bool libraryActionBotsConsumerExample(aiverse::game::NativeState& state,const ai
     // The physics owner fills LocomotionInput::env every tick; bind the config hash in the save envelope.
     const auto modes=locomotionModeConfig(*parsed.value);if(!valid(modes))return false;
     LocomotionState body;LocomotionInput spawn;spawn.env.grounded=true;
-    if(!stepLocomotion(modes,body,spawn,0,aiverse::Fixed::fromRatio(1,60)))return false;
+    if(!stepLocomotion(modes,body,spawn,0,aiverse::Real::fromRatio(1,60)))return false;
     state.values["mechanics.locomotion.config"]=int64_t(locomotionConfigHash(modes)&0x7FFFFFFFFFFFFFFFull);
     if(!storeBytes(state,"mechanics.story",save(*initial))||!storeBytes(state,"mechanics.motion",save(MotionState{}))||!storeBytes(state,"mechanics.locomotion",save(body)))return false;
     if(!libraryCombatConsumerExample(state,*parsed.value))return false;

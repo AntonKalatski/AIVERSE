@@ -44,7 +44,7 @@ struct StudioPlanetPreview {
     struct Link { std::string from,to; uint32_t color=0; };
     std::vector<Link> links;
     static render::float3 f3(Vec3 v){return {float(v.x.toDouble()),float(v.y.toDouble()),float(v.z.toDouble())};}
-    static Fixed fixed(float v){return Fixed::fromRaw(int64_t(std::llround(double(v)*Fixed::kOne)));}
+    static Real fixed(float v){return fromQ16(int64_t(std::llround(double(v)*kQ16One)));}
     static int detailScale(const editor::DocBody& body){
         if(body.faceSize<1 || body.faceSize>512 || body.detailScale<1 || body.detailScale>16)return 0;
         const size_t width=size_t(body.detailSide())+1;
@@ -64,9 +64,9 @@ struct StudioPlanetPreview {
     // Surface yaw about radial up. The model basis must be orthonormal:
     // projected cube face tangents themselves are not orthogonal at corners.
     static render::mat4 modelFrame(const spatial::CubeSphere& cube,int face,
-            Fixed a,Fixed b,render::float3 ground,const editor::DocEntity& entity){
+            Real a,Real b,render::float3 ground,const editor::DocEntity& entity){
         const auto direction=cube.dirFromFace(face,a,b);
-        int canonical;Fixed ca,cb;cube.faceFromDir(direction,canonical,ca,cb);
+        int canonical;Real ca,cb;cube.faceFromDir(direction,canonical,ca,cb);
         Vec3 east,south;spatial::CubeSphere::faceTangents(canonical,direction,east,south);
         const auto up=render::normalize(f3(direction));
         const auto right=render::normalize(f3(east));
@@ -197,7 +197,7 @@ struct StudioPlanetPreview {
         const auto p=origin+direction*t;
         if(render::dot(p,p)<1e-6f)return {};
         const auto unit=render::normalize(p);
-        spatial::CubeSphere cube(faceSize);int face;Fixed a,b;
+        spatial::CubeSphere cube(faceSize);int face;Real a,b;
         cube.faceFromDir({fixed(unit.x),fixed(unit.y),fixed(unit.z)},face,a,b);
         Json at=Json::object();at.set("body",Json::string(bodyId));at.set("face",Json::number(int64_t(face)));
         at.set("x",Json::number(std::clamp(a.toDouble(),0.,double(faceSize)),4));

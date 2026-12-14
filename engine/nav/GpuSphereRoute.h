@@ -36,10 +36,10 @@ struct alignas(16) GpuSphereRouteParams {
     std::array<uint32_t, 4> extra{};   // sample: total length lo, hi; walk: cube face size or geodesic cell count
 };
 
-inline void packGpuFixed(std::vector<uint32_t>& w, Fixed v) { const uint64_t b = v.bits(); w.push_back(uint32_t(b)); w.push_back(uint32_t(b >> 32)); }
+inline void packGpuFixed(std::vector<uint32_t>& w, Real v) { const uint64_t b = uint64_t(q16(v));  /* Q16 words of the integer twin */ w.push_back(uint32_t(b)); w.push_back(uint32_t(b >> 32)); }
 inline void packGpuSphereRoutePiece(std::vector<uint32_t>& w, const SphereRoutePiece& p) {
     for (const Vec3* v : {&p.p0, &p.p1, &p.p2, &p.normal}) { packGpuFixed(w, v->x); packGpuFixed(w, v->y); packGpuFixed(w, v->z); }
-    for (Fixed f : {p.w, p.t0, p.t1, p.start, p.length}) packGpuFixed(w, f);
+    for (Real f : {p.w, p.t0, p.t1, p.start, p.length}) packGpuFixed(w, f);
     w.push_back(p.kind); w.push_back(uint32_t(p.corner));
 }
 inline std::vector<uint32_t> packGpuSphereRoute(const std::vector<SphereRoutePiece>& pieces) {
@@ -49,7 +49,7 @@ inline std::vector<uint32_t> packGpuSphereRoute(const std::vector<SphereRoutePie
 }
 inline GpuSphereRouteParams gpuSphereRouteSampleParams(const SphereSmoothRoute& r, uint32_t samples) {
     GpuSphereRouteParams p;
-    const uint64_t b = r.length.bits();
+    const uint64_t b = uint64_t(q16(r.length));
     p.info = {samples, uint32_t(r.pieces.size()), 0, 0};
     p.extra = {uint32_t(b), uint32_t(b >> 32), 0, 0};
     return p;

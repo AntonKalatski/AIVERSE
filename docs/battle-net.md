@@ -9,6 +9,9 @@ payload per player (SpawnWanderData) and a compatibility key that splits incompa
 The lockstep module (`docs/lockstep.md`, `engine/net/lockstep/Lockstep.h`) packages this stack for any game:
 numeric-mode guard, replays, desync reports and the project setting `multiplayer.mode`.
 
+A ready matchmaker that does steps 2, 3 and 6 below over HTTP (queues, allocation, tickets, reports to ratings and
+leaderboards) ships as the online backend: `docs/online-backend.md`, `tools/online/server.py`.
+
 | Piece | Where | What |
 |---|---|---|
 | Crypto | `engine/net/Crypto.*`, `third_party/monocypher` (4.0.2, BSD-2/CC0) | XChaCha20-Poly1305, keyed BLAKE2b, OS entropy |

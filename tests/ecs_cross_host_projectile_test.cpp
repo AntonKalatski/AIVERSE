@@ -35,12 +35,12 @@ public:
         w.add<Tag>(target);
         w.add<lg::HitPointsComponent>(target,lg::HitPointsComponent{100,100});
         lg::ProjectileFlightComponent projectile;
-        projectile.config.gravity=Fixed{};
-        projectile.config.radius=Fixed{};
+        projectile.config.gravity=Real{};
+        projectile.config.radius=Real{};
         projectile.config.maxBounces=0;
         projectile.config.lifetime=100;
-        projectile.state.position={Fixed{},Fixed{},Fixed{}};
-        projectile.state.velocity={20_fx,Fixed{},Fixed{}};
+        projectile.state.position={Real{},Real{},Real{}};
+        projectile.state.velocity={20_fx,Real{},Real{}};
         projectile.owner=target;
         projectile.shotId=19;
         w.add<lg::ProjectileFlightComponent>(shot,projectile);
@@ -72,8 +72,8 @@ public:
         w.eachExistingConst<lg::ProjectileFlightComponent>([&](Entity e,const lg::ProjectileFlightComponent& shot) {
             hash.u64(e.packed());
             hash.u32(shot.shotId);
-            hash.i64(shot.state.position.x.raw);
-            hash.i64(shot.state.velocity.x.raw);
+            hash.i64(q16(shot.state.position.x));
+            hash.i64(q16(shot.state.velocity.x));
             hash.u32(shot.state.age);
             hash.u32(shot.state.alive?1:0);
         });

@@ -17,11 +17,11 @@ enum class WaterInteractionKind : uint8_t {
 // Host-authored settings, persisted alongside the actor and independent of
 // physics mass/colliders. Only horizontal movement creates surface wakes.
 struct WaterInteractionComponent {
-    Fixed wakeSpacing=2_fx;       // metres of horizontal motion per emitted wake
-    Fixed surfaceWakeDepth=1_fx;  // only bodies this close to the surface create wakes
-    Fixed wakeRadius=1_fx;        // render/audio hint, metres
-    Fixed splashRadius=2_fx;      // render/audio hint, metres
-    Fixed strength=1_fx;          // normalized effect multiplier, 0..16
+    Real wakeSpacing=2_fx;       // metres of horizontal motion per emitted wake
+    Real surfaceWakeDepth=1_fx;  // only bodies this close to the surface create wakes
+    Real wakeRadius=1_fx;        // render/audio hint, metres
+    Real splashRadius=2_fx;      // render/audio hint, metres
+    Real strength=1_fx;          // normalized effect multiplier, 0..16
     bool emitSurfaceWakes=true;
     bool enabled=true;
 };
@@ -32,7 +32,7 @@ struct WaterInteractionStateComponent {
     bool initialized=false;
     bool previouslySubmerged=false;
     Entity previousBody=kNullEntity;
-    Fixed previousSurfaceY{};
+    Real previousSurfaceY{};
     Vec3 previousPosition{};
     Vec3 wakeAnchor{};
 };
@@ -45,8 +45,8 @@ struct WaterInteractionOutputComponent {
     WaterInteractionKind kind=WaterInteractionKind::None;
     Entity water=kNullEntity;
     Vec3 position{};
-    Fixed radius{};
-    Fixed strength{};
+    Real radius{};
+    Real strength{};
     uint32_t tick=0;
 };
 
@@ -63,11 +63,11 @@ inline WaterInteractionOutputComponent evaluateWaterInteraction(
     output.tick=tick;
     const auto& water=contact.sample;
     const bool wet=water.found && water.submerged;
-    if(!config.enabled || config.strength<=Fixed{} ||
-       config.wakeSpacing<=Fixed{} || config.wakeSpacing>1000_fx ||
-       config.surfaceWakeDepth<=Fixed{} || config.surfaceWakeDepth>1000_fx ||
-       config.wakeRadius<=Fixed{} || config.wakeRadius>1000_fx ||
-       config.splashRadius<=Fixed{} || config.splashRadius>1000_fx ||
+    if(!config.enabled || config.strength<=Real{} ||
+       config.wakeSpacing<=Real{} || config.wakeSpacing>1000_fx ||
+       config.surfaceWakeDepth<=Real{} || config.surfaceWakeDepth>1000_fx ||
+       config.wakeRadius<=Real{} || config.wakeRadius>1000_fx ||
+       config.splashRadius<=Real{} || config.splashRadius>1000_fx ||
        config.strength>16_fx) {
         // Disabled config is not an implicit surface-exit event.
         state.initialized=false;
@@ -78,7 +78,7 @@ inline WaterInteractionOutputComponent evaluateWaterInteraction(
         state.initialized=true;
         state.previouslySubmerged=wet;
         state.previousBody=wet?water.body:kNullEntity;
-        state.previousSurfaceY=wet?water.surfaceY:Fixed{};
+        state.previousSurfaceY=wet?water.surfaceY:Real{};
         state.previousPosition=probePosition;
         state.wakeAnchor=probePosition;
         // Initializing an already submerged object does not fake an
@@ -110,8 +110,8 @@ inline WaterInteractionOutputComponent evaluateWaterInteraction(
         state.wakeAnchor=probePosition;
     } else if(wet && config.emitSurfaceWakes &&
               water.depth<=config.surfaceWakeDepth) {
-        const Fixed dx=probePosition.x-state.wakeAnchor.x;
-        const Fixed dz=probePosition.z-state.wakeAnchor.z;
+        const Real dx=probePosition.x-state.wakeAnchor.x;
+        const Real dz=probePosition.z-state.wakeAnchor.z;
         // Compare squared distances to avoid nondeterministic float sqrt.
         if(dx*dx+dz*dz>=config.wakeSpacing*config.wakeSpacing) {
             output.kind=WaterInteractionKind::SurfaceWake;
@@ -124,7 +124,7 @@ inline WaterInteractionOutputComponent evaluateWaterInteraction(
     }
     state.previouslySubmerged=wet;
     state.previousBody=wet?water.body:kNullEntity;
-    state.previousSurfaceY=wet?water.surfaceY:Fixed{};
+    state.previousSurfaceY=wet?water.surfaceY:Real{};
     state.previousPosition=probePosition;
     return output;
 }

@@ -46,7 +46,7 @@ struct J {
     const Rules& R;
     Json o = Json::object();
 
-    static Json num(Fixed v) { return Json::number(v.toDouble(), 3); }
+    static Json num(Real v) { return Json::number(v.toDouble(), 3); }
     static Json vec(Vec3 v) {
         Json a = Json::array();
         a.push(num(v.x)); a.push(num(v.y)); a.push(num(v.z));
@@ -64,7 +64,7 @@ struct J {
         r.set("label", Json::string(label));
         return r;
     }
-    J& f(const char* k, Fixed v) { o.set(k, num(v)); return *this; }
+    J& f(const char* k, Real v) { o.set(k, num(v)); return *this; }
     J& f(const char* k, Vec3 v) { o.set(k, vec(v)); return *this; }
     J& f(const char* k, Entity e) { o.set(k, ref(e)); return *this; }
     J& f(const char* k, bool v) { o.set(k, Json::fromBool(v)); return *this; }
@@ -79,7 +79,7 @@ struct J {
     template <class T> J& list(const char* k, const std::vector<T>& v) {
         Json a = Json::array();
         for (auto& x : v) {
-            if constexpr (std::is_same_v<T, Fixed>) a.push(num(x));
+            if constexpr (std::is_same_v<T, Real>) a.push(num(x));
             else if constexpr (std::is_same_v<T, Vec3>) a.push(vec(x));
             else if constexpr (std::is_same_v<T, Entity>) a.push(ref(x));
             else a.push(Json::number(int64_t(x)));
@@ -87,7 +87,7 @@ struct J {
         o.set(k, a);
         return *this;
     }
-    J& resList(const char* k, const std::vector<Fixed>& v) {   // per resource
+    J& resList(const char* k, const std::vector<Real>& v) {   // per resource
         Json m = Json::object();
         for (size_t i = 0; i < v.size(); ++i) m.set(i < R.resources.size() ? R.resources[i].id : std::to_string(i), num(v[i]));
         o.set(k, m);
@@ -112,7 +112,7 @@ Json orderJson(J& j, const Order& o) {
     r.set("type", Json::string(orderName(o.type)));
     if (o.target.valid()) r.set("target", j.ref(o.target));
     r.set("point", J::vec(o.point));
-    if (o.point2.x.raw || o.point2.z.raw) r.set("point2", J::vec(o.point2));
+    if (q16(o.point2.x) || q16(o.point2.z)) r.set("point2", J::vec(o.point2));
     if (o.param) r.set("param", Json::number(int64_t(o.param)));
     r.set("state", Json::number(int64_t(o.state)));
     if (o.flow) r.set("flow", Json::fromBool(true));
@@ -150,7 +150,7 @@ const std::vector<Desc>& descs() {
         }),
         AIVERSE_C(Mobile, "Движение", j.f("moving", x.moving).f("goal", x.goal).f("goalRadius", x.goalRadius).f("pathLength", x.path.size()).f("pathPos", x.pathPos)
                                      .f("velocity", x.vel).f("stuck", x.stuck).f("flow", x.flow).f("yielded", x.yielded)),
-        AIVERSE_C(Combat, "Бой", j.f("target", x.target).f("autoTarget", x.autoTarget).list("cooldown", std::vector<Fixed>(x.cooldown, x.cooldown + 4))
+        AIVERSE_C(Combat, "Бой", j.f("target", x.target).f("autoTarget", x.autoTarget).list("cooldown", std::vector<Real>(x.cooldown, x.cooldown + 4))
                                  .f("chargeTarget", x.chargeTarget).f("slot", int(x.slot))),
         AIVERSE_C(Cargo, "Груз", j.res("resource", x.res).f("amount", x.amount).f("lastNode", x.lastNode).f("field", x.field)),
         AIVERSE_C(Production, "Производство", {
@@ -203,7 +203,7 @@ const std::vector<Desc>& descs() {
                 if (s.source.valid()) r.set("source", j.ref(s.source));
                 r.set("until", Json::number(int64_t(s.until)));
                 r.set("stacks", Json::number(int64_t(s.stacks)));
-                if (s.shield.raw) r.set("shield", J::num(s.shield));
+                if (q16(s.shield)) r.set("shield", J::num(s.shield));
                 a.push(r);
             }
             j.o.set("list", a);
@@ -285,7 +285,7 @@ size_t decodeValue(const std::string& in, size_t pos, int depth, Json& out) {   
     case 't': out = Json::fromBool(true); return pos;
     case 'f': out = Json::fromBool(false); return pos;
     case 'i': if (pos + 8 > in.size()) return 0; out = Json::number(int64_t(getU64(in, pos))); return pos + 8;
-    case 'x': if (pos + 8 > in.size()) return 0; out = Json::number(Fixed::fromRaw(int64_t(getU64(in, pos))).toDouble(), 3); return pos + 8;
+    case 'x': if (pos + 8 > in.size()) return 0; out = Json::number(fromQ16(int64_t(getU64(in, pos))).toDouble(), 3); return pos + 8;
     case 's': {
         if (pos + 8 > in.size()) return 0;
         const uint64_t n = getU64(in, pos);
@@ -653,15 +653,15 @@ Json inspectEntity(Simulation& sim, GameCore& mod, Entity e, const Json& rulesJs
         const UnitType& t = R.types[u->type];
         r.set("typeName", Json::string(t.name));
         // effective values (techs, levels, buffs, statuses) next to the type's base
-        struct S { const char* id; Stat s; Fixed base; };
+        struct S { const char* id; Stat s; Real base; };
         const S stats[] = {{"maxHp", Stat::MaxHp, t.maxHp}, {"armor", Stat::Armor, t.armor}, {"speed", Stat::Speed, t.speed}, {"sight", Stat::Sight, t.sight},
-                           {"damage", Stat::Damage, t.weapons.empty() ? Fixed{} : t.weapons[0].damage},
-                           {"range", Stat::Range, t.weapons.empty() ? Fixed{} : t.weapons[0].range}};
+                           {"damage", Stat::Damage, t.weapons.empty() ? Real{} : t.weapons[0].damage},
+                           {"range", Stat::Range, t.weapons.empty() ? Real{} : t.weapons[0].range}};
         Json s = Json::object();
         for (auto& x : stats) {
             Json v = Json::object();
             v.set("base", J::num(x.base));
-            Fixed eff = mod.stat(sim, e, x.s);
+            Real eff = mod.stat(sim, e, x.s);
             if (x.s == Stat::Damage) eff = x.base * eff;        // the stat is a multiplier on weapon damage
             else if (x.s == Stat::Range) eff = x.base + eff;    // ... a bonus on weapon range
             v.set("effective", J::num(eff));
