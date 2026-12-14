@@ -49,7 +49,7 @@ headless Playwright (`tools/web/smoke.mjs`), and when a real Safari is needed us
 `engine/platform/WindowPresence.h`; docs: [game format](../../game-format.md#gamejson).
 
 **Studio UI checks run in the background (owner rule 2026-12-14, 4.2.0).** An agent checking Studio's interface never
-brings Studio to the front: no `open_application`, no `open -a`, no activating clicks. Drive the UI through MCP first:
+brings Studio to the front: no open_application from computer-use, no `open -a`, no activating clicks. Drive the UI through MCP first:
 `editor_windows` lists panels, `editor_window {id, open}` opens one, `editor_ui {panel, view, model, choose:[{label,
 value}]}` activates a dock tab, presses a view toggle (Modeling `Graph` / `Workbench`), picks the model and any dropdown
 option, then poll `editor_ui_state` until `done` (it reports `ok`/`error` and the panel's dropdowns with their options
