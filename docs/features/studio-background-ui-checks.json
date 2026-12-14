@@ -104,7 +104,7 @@
     },
     "platforms": {
       "status": "pass",
-      "note": "Web/Linux: logic checked in Chromium against the browser preview, aiversemcp built and audited, StudioHost.cpp compiler-checked. macOS Main.mm and a real background click are to be checked on the Mac after landing (project rule); Windows/Linux Studio keep the key-window rule for background gestures.",
+      "note": "Mac on main ec051d76: background dock tabs, view toggle, splitter, preview drag and editor_ui confirmed with the front app unchanged; Studio started by MCP with --listen --no-focus. Cloud: web logic in Chromium, aiversemcp built and audited. Windows/Linux Studio background clicks not verified.",
       "evidence": [
         "docs/agent-handoffs/studio-background-ui-checks-2026-12-14.md"
       ]
