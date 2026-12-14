@@ -607,7 +607,7 @@ void GameClient::beginBuildPlacement(uint16_t type) {
 
 void GameClient::buildTopBar(UiState& s) {
     auto& gs = mod().state(*sim_);
-    const auto& eco = gs.players[spectator_ ? 1 : human_];
+    const auto& eco = sideEconomy(sim_->world(), spectator_ ? 1 : human_);
     for (size_t r = 0; r < rules_.resources.size(); ++r) {
         const auto& rd = rules_.resources[r];
         UiItem it;
@@ -937,7 +937,7 @@ void GameClient::buildCommandCard(UiState& s) {
             bindCardKey(a, rules_.types[p].hotkey);
             sec.actions.push_back(a);
         }
-        const auto& eco = mod().state(*sim_).players[human_];
+        const auto& eco = sideEconomy(sim_->world(), human_);
         for (uint16_t k : t0.researches) {
             const TechDef& tech = rules_.techs[k];
             if (eco.researched[k]) continue;

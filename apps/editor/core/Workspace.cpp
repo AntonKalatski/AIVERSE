@@ -2146,7 +2146,7 @@ void Workspace::registerCoreOps() {
                         pj.set("player", Json::number(int64_t(pl.slot)));
                         pj.set("units", Json::number(int64_t(units))); pj.set("structures", Json::number(int64_t(structs)));
                         Json res = Json::object();
-                        for (size_t r = 0; r < mod.rules().resources.size(); ++r) res.set(mod.rules().resources[r].id, Json::number(gs.players[pl.slot].stock[r].toInt()));
+                        for (size_t r = 0; r < mod.rules().resources.size(); ++r) res.set(mod.rules().resources[r].id, Json::number(game::sideEconomy(sim.world(), pl.slot).stock[r].toInt()));
                         pj.set("resources", res);
                         pj.set("alive", Json::fromBool(pl.alive));
                         ps_.push(pj);

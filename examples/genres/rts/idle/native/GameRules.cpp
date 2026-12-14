@@ -31,8 +31,7 @@ public:
         const uint32_t tick = sim.tick();
         if (tick == 0 || tick % uint32_t(v.at("period")) != 0) return;
         const auto player = uint8_t(v.at("player"));
-        const auto& players = game.state(sim).players;
-        if (player < players.size() && players[player].stock[size_t(v.at("resource"))] >= fromQ16(v.at("amount")))
+        if (player < game::sideEconomySlots(sim.world()) && game::sideEconomy(sim.world(), player).stock[size_t(v.at("resource"))] >= fromQ16(v.at("amount")))
             game.declareVictory(sim, player);
     }
 };

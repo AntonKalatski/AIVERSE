@@ -106,7 +106,7 @@ int GameCore::roomCellsOf(Simulation& sim, uint8_t player, int room) const {
 std::vector<Amount> GameCore::techCost(Simulation& sim, uint8_t player, uint16_t tech) const {
     std::vector<Amount> cost = rules_.techs[tech].cost;
     auto* gs = sim.world().resource<GameState>();
-    int level = player < gs->players.size() && tech < gs->players[player].researched.size() ? gs->players[player].researched[tech] : 0;
+    int level = player < sideEconomySlots(sim.world()) && tech < sideEconomy(sim.world(), player).researched.size() ? sideEconomy(sim.world(), player).researched[tech] : 0;
     if (rules_.techs[tech].costGrowth != Real{} && level > 0)
         for (auto& c : cost) c.value = c.value + c.value * rules_.techs[tech].costGrowth * level;
     return cost;
@@ -120,7 +120,7 @@ bool GameCore::canUsePlayerAbility(Simulation& sim, uint8_t player, int index) c
     const PlayerAbilityDef& a = rules_.advancedEffects ? playerAbilityFor(sim, player, index) : rules_.playerAbilities[size_t(index)];
     if (rules_.advancedEffects) {
         if (!st.owned || a.passive || st.pendingAt) return false;
-        if (player < gs->players.size() && (gs->players[player].statusFlags & kStSilence) && silencedFor(sim, player, index)) return false;
+        if (player < sideEconomySlots(sim.world()) && (sideEconomy(sim.world(), player).statusFlags & kStSilence) && silencedFor(sim, player, index)) return false;
         for (int rq : a.requires_) if (!requirementsMet(sim, player, {Requirement{(rq & 0x8000) != 0, uint16_t(rq & 0x7FFF)}})) return false;
     }
     if (st.readyAt > sim.tick()) return false;
@@ -134,7 +134,7 @@ void GameCore::setupDungeon(Simulation& sim, const Json& map) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    const size_t np = gs.players.size();
+    const size_t np = sideEconomySlots(w);
     gs.territoryCells.assign(np, 0);
     gs.hand.assign(np, {});
     gs.possessed.assign(np, kNullEntity);
@@ -263,8 +263,8 @@ void GameCore::roomEconomy(Simulation& sim) {
     GameState& gs = state(sim);
     if (gs.roomsDirty) recomputeRooms(sim);
     if (rules_.rooms.empty()) return;
-    for (size_t p = 1; p < gs.players.size() && p < gs.roomCells.size(); ++p) {
-        auto& eco = gs.players[p];
+    for (size_t p = 1; p < sideEconomySlots(sim.world()) && p < gs.roomCells.size(); ++p) {
+        auto& eco = sideEconomy(sim.world(), p);
         for (size_t r = 0; r < rules_.rooms.size(); ++r) {
             int n = gs.roomCells[p][r];
             if (n <= 0) continue;
@@ -453,7 +453,7 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     const uint8_t pl = cmd.player;
-    if (pl == 0 || pl >= gs.players.size() || gs.hand.size() <= pl) return;
+    if (pl == 0 || pl >= sideEconomySlots(w) || gs.hand.size() <= pl) return;
     auto ownUnit = [&](Entity e) -> Unit* {
         auto* u = w.tryGet<Unit>(e);
         auto* o = w.tryGet<Owner>(e);
@@ -782,7 +782,7 @@ void GameCore::sysDungeon(Simulation& sim) {
     MapGrid& g = gs.grid;
     const uint32_t tick = sim.tick();
     const Real dt = sim.dt();
-    const size_t np = gs.players.size();
+    const size_t np = sideEconomySlots(w);
     auto alivePlayer = [&](uint8_t p) { auto* pi = sim.player(p); return pi && pi->alive; };
 
     // ---- possession upkeep
@@ -1099,7 +1099,7 @@ void GameCore::sysDungeon(Simulation& sim) {
         });
         for (auto& rq : reqs) {
             const UnitType& pt = rules_.types[w.get<Unit>(rq.portal).type];
-            auto& eco = gs.players[rq.owner];
+            auto& eco = sideEconomy(sim.world(), rq.owner);
             std::vector<uint16_t> cands;
             std::vector<Real> weights;
             Real total{};
@@ -1178,7 +1178,7 @@ void GameCore::sysDungeon(Simulation& sim) {
         w.each<AutoTrainState, Unit, Owner>([&](Entity e, AutoTrainState& at, Unit& u, Owner& o) {
             if (o.player == 0 || o.player >= np || flagged(u, kUnitUnderConstruction | kUnitDisabled) || !alivePlayer(o.player)) return;
             const UnitType& t = rules_.types[u.type];
-            auto& eco = gs.players[o.player];
+            auto& eco = sideEconomy(sim.world(), o.player);
             if (eco.supplyUsed + rules_.types[t.autoTrainUnit].supplyUsed > eco.supplyCap && rules_.types[t.autoTrainUnit].supplyUsed > Real{}) return;
             at.timer += dt * eco.productionMult * stat(sim, e, Stat::ProductionSpeed);
             if (at.timer < t.autoTrainInterval) return;

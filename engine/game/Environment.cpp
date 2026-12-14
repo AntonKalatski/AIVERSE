@@ -96,7 +96,7 @@ void Environment::setup(Simulation& sim, GameHost& m, const Json& rules, const J
     st.puddles = def_.weather.rain ? Real{} : Real::fromInt(1);
     st.blizzardState = def_.weather.blizzard ? 0 : 1;
     if (def_.wind.enabled) { st.windIdle = range(sim, def_.wind.idleMin, def_.wind.idleMax); st.windVisual = -1; }
-    st.fogSeen.assign(m.state(sim).players.size(), {});
+    st.fogSeen.assign(sideEconomySlots(sim.world()), {});
     st.autos.assign(def_.splines.size(), {});
     for (size_t i = 0; i < def_.splines.size(); ++i) {
         const EnvSpline& sp = def_.splines[i];

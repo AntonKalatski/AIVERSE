@@ -598,8 +598,9 @@ void readWorld(Simulation& sim, GameCore& mod, const WorldConfig& cfg, const std
     size_t n = 0;
     for (uint32_t k = 0; k < st.alive.size(); ++k) {
         if (!st.alive[k]) continue;
-        // Player seats are entities too (PlayerInfo); the tree lists them under players, not as world objects.
-        if (w.has<PlayerInfo>(Entity{k, st.gens[k]})) continue;
+        // Player seats and the neutral side are entities too (PlayerInfo / PlayerEconomy); the tree lists sides under
+        // players, not as world objects.
+        if (w.has<PlayerInfo>(Entity{k, st.gens[k]}) || w.has<game::PlayerEconomy>(Entity{k, st.gens[k]})) continue;
         if (n == out.rows.size()) out.rows.emplace_back();
         WorldRow& r = out.rows[n];
         fillRow(sim, mod, cfg, gs, Entity{k, st.gens[k]}, r, opt);

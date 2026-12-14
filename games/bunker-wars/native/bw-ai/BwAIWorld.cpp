@@ -104,7 +104,7 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
     W.rows = R.routes.groups;                                          // BW groups: rows walk rowSpacing apart
     W.rowDistance = W.rows ? R.routes.rowSpacing : c.px(70);           // BW BattleParameters units.rowsOffset
     W.mapW = Real::fromInt(std::max(1, gs.grid.w)); W.mapH = Real::fromInt(std::max(1, gs.grid.h));
-    const size_t nPlayers = std::max<size_t>(gs.players.size(), 2);
+    const size_t nPlayers = std::max<size_t>(sideEconomySlots(w), 2);
     W.players.assign(std::max<size_t>(nPlayers, 256), BwPlayer{});
     uint16_t anyUnit = kNoType;
     for (size_t t = 0; t < R.types.size() && anyUnit == kNoType; ++t) if (R.types[t].entersGarrison) anyUnit = uint16_t(t);
@@ -192,11 +192,11 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
         bp.speed = c.m.typeStatWithMorale(c.sim, uint8_t(s), bp.unitType, Stat::Speed, 0);
         if (bp.speed <= Real{}) bp.speed = Real::fromInt(1);
         for (uint16_t src : R.playerModTypes) {
-            int n = src < gs.players[s].typeCount.size() && s < gs.players.size() ? gs.players[s].typeCount[src] : 0;
+            int n = src < sideEconomy(w, s).typeCount.size() && s < sideEconomySlots(w) ? sideEconomy(w, s).typeCount[src] : 0;
             if (R.types[src].playerModsMax > 0) n = std::min(n, R.types[src].playerModsMax);
             bp.smithy += n;
         }
-        for (uint16_t r : R.perUnitResources) if (s < gs.players.size()) { bp.morale += gs.players[s].stock[r]; bp.moraleLevel += int(fxMax(Real{}, gs.players[s].stock[r]).floorInt()); }
+        for (uint16_t r : R.perUnitResources) if (s < sideEconomySlots(w)) { bp.morale += sideEconomy(w, s).stock[r]; bp.moraleLevel += int(fxMax(Real{}, sideEconomy(w, s).stock[r]).floorInt()); }
     }
     // groups in transit: units walking into a garrison
     std::map<uint64_t, size_t> byKey;

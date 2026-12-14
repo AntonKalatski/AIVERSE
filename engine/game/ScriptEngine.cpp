@@ -978,8 +978,8 @@ void ScriptEngine::runCommand(Simulation& sim, const Command& in) {
     const size_t slot = size_t(c.player) * commands_.size() + size_t(c.param);
     if (slot < st.cmdReady.size() && st.cmdReady[slot] > sim.tick()) return;
     GameState& gs = im.m.state(sim);
-    if (c.player >= gs.players.size()) return;
-    auto& stock = gs.players[c.player].stock;
+    if (c.player >= sideEconomySlots(sim.world())) return;
+    auto& stock = sideEconomy(sim.world(), c.player).stock;
     for (auto& [r, a] : d.cost) if (r >= stock.size() || stock[r] < a) return;
     if (!d.native.empty()) {   // handled by a project C++ module (rules nativeModules, NativeModule::scriptCommand)
         if (!im.m.native().scriptCommand(im.m, sim, d.native, d, c)) return;
@@ -1022,7 +1022,7 @@ void ScriptEngine::runCommand(Simulation& sim, const Command& in) {
 
 // An accepted script command (Lua or native handler): its cost is paid and its cooldown starts.
 void ScriptEngine::payScriptCommand(Simulation& sim, ScriptStore& st, const ScriptCommandDef& d, const Command& c, size_t slot) {
-    auto& stock = impl_->m.state(sim).players[c.player].stock;
+    auto& stock = sideEconomy(sim.world(), c.player).stock;
     for (auto& [r, a] : d.cost) stock[r] -= a;
     if (d.cooldown > Real{}) {
         const size_t need = (sim.players().size() + 1) * commands_.size();

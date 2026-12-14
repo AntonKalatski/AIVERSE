@@ -115,7 +115,7 @@ TEST(commerce_eviction_and_foreclosure) {
         {"id":"own","kind":"office","at":[9,5],"price":1000,"owner":1,"business":"agency"}])"));
     auto& c = com(*sim);
     auto* st = c.store(*sim);
-    Real& cash = mod(*sim).state(*sim).players[1].stock[0];
+    Real& cash = sideEconomy(sim->world(), 1).stock[0];
     CHECK(st->premises[1].owner == 1 && st->premises[0].business >= 0 && c.creditLimit(*sim, 1) == Real::fromInt(2500));
     deal(*sim, 1, Op::Rent, 0);
     deal(*sim, 1, Op::Borrow, 0, 2500);
@@ -186,7 +186,7 @@ TEST(commerce_staff_manager_customers_and_purchases) {
         {"id":"cars","kind":"dealer","at":[9,5],"price":1,"public":true},{"id":"guns","kind":"gunshop","at":[12,5],"price":1,"public":true}])")));
     auto& c = com(*sim);
     auto* st = c.store(*sim);
-    Real& cash = mod(*sim).state(*sim).players[1].stock[0];
+    Real& cash = sideEconomy(sim->world(), 1).stock[0];
     game::Premise& shop = st->premises[0];
     // nobody works there and nobody looks after it: nothing comes in
     CHECK(c.expectedToday(shop) == Real{} && !c.visit(*sim, 0));
@@ -255,7 +255,7 @@ TEST(commerce_home_stash_is_private_and_survives) {
     deal(*sim, 1, Op::Unstash, 0, 100);
     CHECK(st->premises[0].stashCash == Real::fromInt(500) && c.cash(*sim, 1) == Real::fromInt(350));
     // thrown out for the rent: the stashed money comes back to the pocket
-    mod(*sim).state(*sim).players[1].stock[0] = Real{};
+    sideEconomy(sim->world(), 1).stock[0] = Real{};
     runToTick(*sim, 421);
     CHECK(st->premises[0].tenant == 0 && st->premises[0].stashCash == Real{} && c.cash(*sim, 1) == Real::fromInt(450));   // and the shop rent is paid from it
 }

@@ -2546,7 +2546,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         so.hp = ut.maxHp > Real{} ? float((u.hp / ut.maxHp).toDouble()) : 1.0f;
         if (!gs.routes.walks.empty()) so.fade = float(m->routeAlpha(sim, e).toDouble());   // route end fade
         if (auto* c = w.tryGet<Construction>(e)) so.build = float(c->progress.toDouble());
-        so.unpowered = (u.flags & kUnitDisabled) || (o.player < gs.players.size() && gs.players[o.player].productionMult < Real::fromInt(1));
+        so.unpowered = (u.flags & kUnitDisabled) || (o.player < sideEconomySlots(w) && sideEconomy(w, o.player).productionMult < Real::fromInt(1));
         if (auto* ap = w.tryGet<AuthoredPose>(e)) {
             so.posed = true; so.poseHasY = ap->hasY;
             so.poseY = float(ap->y.toDouble());

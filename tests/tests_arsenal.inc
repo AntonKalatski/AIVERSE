@@ -51,7 +51,7 @@ Entity typed(Simulation& sim, const char* id) {
     });
     return out;
 }
-Real cash(Simulation& sim) { return mod(sim).state(sim).players[1].stock[0]; }
+Real cash(Simulation& sim) { return sideEconomy(sim.world(), 1).stock[0]; }
 Real arsHp(Simulation& sim, Entity e) { return sim.world().get<game::Unit>(e).hp; }
 void shoot(Simulation& sim, Vec3 dir) { steer(sim, 1, {}, 0, true, dir); }
 void holdFire(Simulation& sim) { steer(sim, 1, {}, 0); }

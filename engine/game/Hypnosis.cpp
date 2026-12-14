@@ -65,19 +65,19 @@ Real GameCore::typeStatWithMorale(Simulation& sim, uint8_t owner, uint16_t type,
     Real base = s == Stat::Speed ? t.speed : s == Stat::GarrisonCap ? Real::fromInt(t.garrisonMax) : s == Stat::Range ? Real{} : kOne;
     auto* gs = sim.world().resource<GameState>();
     Real add{}, mul = kOne;
-    if (owner < gs->players.size() && !gs->players[owner].mods.empty()) {
-        const TypeMods& m = gs->players[owner].mods[type];
+    if (owner < sideEconomySlots(sim.world()) && !sideEconomy(sim.world(), owner).mods.empty()) {
+        const TypeMods& m = sideEconomy(sim.world(), owner).mods[type];
         add += m.add[size_t(s)]; mul *= m.mul[size_t(s)];
     }
-    if (rules_.advancedEffects && owner < gs->players.size())
-        for (auto& in : gs->players[owner].statuses)
+    if (rules_.advancedEffects && owner < sideEconomySlots(sim.world()))
+        for (auto& in : sideEconomy(sim.world(), owner).statuses)
             for (auto& m : rules_.statuses[in.def].mods)
                 if (m.stat == s) { add += m.add * in.stacks; for (int k = 0; k < in.stacks; ++k) mul *= m.mul; }
     if (rules_.originals) {
         add += playerModsStat(sim, owner, type, s, mul);
-        if (moraleDelta != 0 && owner != 0 && owner < gs->players.size())
+        if (moraleDelta != 0 && owner != 0 && owner < sideEconomySlots(sim.world()))
             for (uint16_t r : rules_.perUnitResources) {
-                const auto& eco = gs->players[owner];
+                const auto& eco = sideEconomy(sim.world(), owner);
                 const int n = int(fxMax(Real{}, eco.stock[r]).floorInt());
                 Real cap = eco.cap[r] > Real{} ? eco.cap[r] : rules_.resources[r].storage;
                 int to = std::max(0, n + moraleDelta);

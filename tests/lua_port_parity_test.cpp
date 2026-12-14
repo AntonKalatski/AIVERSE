@@ -166,7 +166,7 @@ uint64_t digest(Simulation& sim) {
     Hasher h;
     h.u32(sim.tick()); h.i32(sim.result()); h.i32(gs.winnerTeam);
     for (const auto& p : sim.players()) { h.u32(p.slot); h.u32(p.alive ? 1 : 0); }
-    for (const auto& p : gs.players) for (Real s : p.stock) h.fx(s);
+    for (const auto& p : g::sideEconomies(w)) for (Real s : p.stock) h.fx(s);
     for (const auto& [k, v] : gs.trig.vars) { h.str(k); h.fx(v); }
     for (const auto& m : gs.trig.messages) h.str(m);
     w.each<g::Unit, Owner, Transform>([&](Entity e, g::Unit& u, Owner& o, Transform& t) {

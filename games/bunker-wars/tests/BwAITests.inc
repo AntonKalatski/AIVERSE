@@ -191,14 +191,14 @@ TEST(bwai_trigger_actions) {
     auto sim = bwaiSim(rules, bwaiMap(), 1);
     const int ability = mod(*sim).rules().findPlayerAbility("explosive_shells");   // a status: the village stays a village
     const Entity village = findType(*sim, "village3", 1);
-    mod(*sim).state(*sim).players[1].stock[size_t(mod(*sim).rules().findResource("energy"))] = Real::fromInt(500);
+    game::sideEconomy(sim->world(), 1).stock[size_t(mod(*sim).rules().findResource("energy"))] = Real::fromInt(500);
     Command cast; cast.player = 1; cast.type = game::kCmdPlayerAbility; cast.param = ability;
     cast.target = village; cast.point = sim->world().get<Transform>(cast.target).pos;
     sim->submit(cast);
     for (int i = 0; i < 10; ++i) sim->step();
     auto& st = mod(*sim).state(*sim).playerAbilities[1][size_t(ability)];
     const bool cooling = st.readyAt > sim->tick();
-    CHECK(mod(*sim).state(*sim).players[1].stock[size_t(mod(*sim).rules().findResource("morale"))] >= Real::fromInt(2));
+    CHECK(game::sideEconomy(sim->world(), 1).stock[size_t(mod(*sim).rules().findResource("morale"))] >= Real::fromInt(2));
     CHECK(village.valid() && mod(*sim).stat(*sim, village, game::Stat::ProductionSpeed) == Real::fromInt(2));
     CHECK(mod(*sim).state(*sim).modes.speed == Real::fromInt(2));
     for (int i = 0; i < 20 * 3; ++i) sim->step();

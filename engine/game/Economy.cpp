@@ -34,7 +34,7 @@ void GameCore::sysEconomy(Simulation& sim) {
     GameState& gs = state(sim);
     const Real dt = sim.dt();
     const size_t nr = rules_.resources.size();
-    for (auto& p : gs.players) {
+    for (auto& p : sideEconomies(sim.world())) {
         std::fill(p.income.begin(), p.income.end(), Real{});
         std::fill(p.capProvided.begin(), p.capProvided.end(), Real{});
         std::fill(p.capUsed.begin(), p.capUsed.end(), Real{});
@@ -55,8 +55,8 @@ void GameCore::sysEconomy(Simulation& sim) {
                     u.energy, t.maxEnergy,
                     t.energyRegen * (rules_.advancedEffects ? stat(sim, e, Stat::EnergyRegen) : kOne), dt);
         }
-        if (o.player == 0 || o.player >= gs.players.size()) return;
-        auto& p = gs.players[o.player];
+        if (o.player == 0 || o.player >= sideEconomySlots(w)) return;
+        auto& p = sideEconomy(w, o.player);
         p.supplyUsed += t.supplyUsed;
         if (auto* prod = w.tryGet<Production>(e))
             for (auto& it : prod->queue) if (it.item >= 0 && !it.upgrade) p.supplyUsed += rules_.types[size_t(it.item)].supplyUsed;
@@ -74,8 +74,8 @@ void GameCore::sysEconomy(Simulation& sim) {
     if (rules_.dungeon) roomEconomy(sim); // painted rooms add supply, storage, capacity and income per cell
     if (fieldOps_ && fieldOps_->active()) fieldOps_->economy(sim);   // ambient income: wind, tide (FieldOps.cpp)
     if (rules_.originals) economyOriginals(sim); // power fields, upkeep per resource / on income, territory income
-    for (size_t pi = 1; pi < gs.players.size(); ++pi) {
-        auto& p = gs.players[pi];
+    for (size_t pi = 1; pi < sideEconomySlots(w); ++pi) {
+        auto& p = sideEconomy(w, pi);
         p.supplyCap = fxMin(p.supplyCap, rules_.supplyCap);
         // upkeep: gathering yields less with a large army
         p.gatherMult = kOne;
@@ -185,8 +185,8 @@ void GameCore::sysProduction(Simulation& sim) {
             p.chargeTimer += dt;
             if (p.chargeTimer >= t.chargeInterval) { p.chargeTimer = Real{}; ++p.charges; }
         }
-        if (p.queue.empty() || (u.flags & kUnitDisabled) || o.player == 0 || o.player >= gs.players.size()) return;
-        auto& eco = gs.players[o.player];
+        if (p.queue.empty() || (u.flags & kUnitDisabled) || o.player == 0 || o.player >= sideEconomySlots(w)) return;
+        auto& eco = sideEconomy(w, o.player);
         const bool parallel = t.chargesMax > 0;
         const size_t n = parallel ? p.queue.size() : std::min(p.queue.size(), size_t(t.queueSlots));
         for (size_t k = 0; k < n; ++k) {
@@ -214,7 +214,7 @@ void GameCore::sysProduction(Simulation& sim) {
         // remove the finished item (first match with full progress)
         for (size_t k = 0; k < p.queue.size(); ++k)
             if (p.queue[k].item == d.item && p.queue[k].progress >= kOne) { p.queue.erase(p.queue.begin() + long(k)); break; }
-        auto& eco = gs.players[d.owner];
+        auto& eco = sideEconomy(w, d.owner);
         if (d.item < 0) {
             uint16_t k = uint16_t(~d.item);
             if (eco.researched[k] < 255) eco.researched[k]++;
@@ -303,7 +303,7 @@ void GameCore::sysConstruction(Simulation& sim) {
         Real pw = c.selfBuild ? kOne : Real{};
         for (auto& pr : power) if (pr.first == e.packed()) pw += pr.second;
         if (pw <= Real{}) return;
-        Real mult = o.player < gs.players.size() ? gs.players[o.player].productionMult : kOne;
+        Real mult = o.player < sideEconomySlots(w) ? sideEconomy(w, o.player).productionMult : kOne;
         Real step = dt * pw * mult / fxMax(t.buildTime, Real::fromRatio(1, 10));
         step = fxMin(step, kOne - c.progress);
         if (auto* inv = w.tryGet<Inventory>(e); inv && rules_.buildingStorage) {
@@ -313,9 +313,9 @@ void GameCore::sysConstruction(Simulation& sim) {
             step = fxMin(step, frac - c.progress);
             if (step <= Real{}) return;
         }
-        if (rules_.costModel == CostModel::Progressive && o.player != 0 && o.player < gs.players.size()) {
+        if (rules_.costModel == CostModel::Progressive && o.player != 0 && o.player < sideEconomySlots(w)) {
             Real want = fxMin(step, kOne - c.paid);
-            Real got = payProgressive(rules_, gs.players[o.player], t.cost, want);
+            Real got = payProgressive(rules_, sideEconomy(w, o.player), t.cost, want);
             c.paid += got;
             step = fxMin(step, c.paid - c.progress);
             if (step <= Real{}) return;

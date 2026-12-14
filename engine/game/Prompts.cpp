@@ -12,7 +12,7 @@ void Prompts::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
     m_ = &m;
     enabled_ = rulesJson.getBool("prompts", false);
     if (!enabled_) return;
-    sim.world().setResource<PromptStore>().players.assign(m.state(sim).players.size(), {});
+    sim.world().setResource<PromptStore>().players.assign(sideEconomySlots(sim.world()), {});
 }
 
 const Prompt* Prompts::of(Simulation& sim, uint8_t player) const {

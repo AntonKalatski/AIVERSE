@@ -325,7 +325,7 @@ TEST(aiverse_train_and_gather) {
     World& w = sim->world();
     auto& gs = mod(*sim).state(*sim);
     int gold = mod(*sim).rules().findResource("gold");
-    Real before = gs.players[1].stock[size_t(gold)];
+    Real before = sideEconomy(w, 1).stock[size_t(gold)];
     Entity hall = findType(*sim, "townhall", 1), worker = findType(*sim, "peasant", 1), mine;
     w.each<game::ResourceStock, Transform>([&](Entity e, game::ResourceStock&, Transform& t) {
         if (!mine.valid() && mod(*sim).rules().types[w.get<game::Unit>(e).type].id == "goldmine" && t.pos.x < Real::fromInt(20)) mine = e;
@@ -338,7 +338,7 @@ TEST(aiverse_train_and_gather) {
     int peasants = 0;
     w.each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) { if (o.player == 1 && mod(*sim).rules().types[u.type].id == "peasant") ++peasants; });
     CHECK(peasants == 6);
-    CHECK(gs.players[1].stock[size_t(gold)] > before - Real::fromInt(75)); // gathered more than the peasant cost
+    CHECK(sideEconomy(w, 1).stock[size_t(gold)] > before - Real::fromInt(75)); // gathered more than the peasant cost
 }
 
 TEST(construction_shared_grid_preview) {
@@ -616,7 +616,7 @@ TEST(mech_power_deficit_slows_and_disables) {
       }})";
     auto sim = makeSimJson(rules, flatMap(24, 12, R"(,"entities":[{"type":"plant","owner":1,"pos":[3,3]},{"type":"tower","owner":1,"pos":[8,3]},{"type":"tower","owner":1,"pos":[10,3]},{"type":"dummy","owner":2,"pos":[20,8]}])"));
     run(*sim, 1);
-    auto& eco = mod(*sim).state(*sim).players[1];
+    auto& eco = sideEconomy(sim->world(), 1);
     CHECK(eco.productionMult == Real::fromRatio(1, 2));
     Entity tower = findType(*sim, "tower", 1);
     CHECK(sim->world().get<game::Unit>(tower).flags & game::kUnitDisabled);
@@ -1492,7 +1492,7 @@ TEST(build_button_checks_only_immediate_cost) {
         auto sim = makeSimJson(rules.dump(), flatMap(12, 12, ""));
         auto& core = mod(*sim);
         const int goldSlot = core.rules().findResource("gold");
-        core.state(*sim).players[1].stock[size_t(goldSlot)] = Real::fromInt(gold);
+        sideEconomy(sim->world(), 1).stock[size_t(goldSlot)] = Real::fromInt(gold);
         const auto before = sim->checksum();
         int missing = -1;
         CHECK(core.canAffordBuildStart(*sim, 1, core.rules().findType("tower"), &missing) == expected);
@@ -1977,7 +1977,7 @@ TEST(mech_dungeon_rooms_portal_recruit) {
     run(*sim, 0.5);
     CHECK(m.roomCellsOf(*sim, 1, m.rules().findRoom("lair")) == 4);
     CHECK(stockOf(*sim, 1, "gold") == gold - Real::fromInt(40));
-    CHECK(gs.players[1].supplyCap == Real::fromInt(4));       // lair capacity per cell
+    CHECK(sideEconomy(sim->world(), 1).supplyCap == Real::fromInt(4));       // lair capacity per cell
     run(*sim, 12);
     int goblins = countType(*sim, "goblin", 1);
     CHECK(goblins >= 1 && goblins <= 4);                       // recruited up to the lair capacity
@@ -2006,7 +2006,7 @@ TEST(mech_dungeon_needs_work_and_leaving) {
     CHECK(nd.hunger < Real::fromInt(1));                      // ate in the hatchery
     CHECK(nd.happiness > Real::fromRatio(9, 10));
     // unpaid wages make it unhappy; it walks out through the portal
-    gs.players[1].stock[size_t(m.rules().findResource("gold"))] = Real{};
+    game::sideEconomy(sim->world(), 1).stock[size_t(m.rules().findResource("gold"))] = Real{};
     bool left = false;
     for (int i = 0; i < 20 * 20 && !left; ++i) { sim->step(); for (auto& ev : sim->events()) if (ev.type == game::kEvCreatureLeft && ev.a == gob) left = true; }
     CHECK(left);
@@ -2219,7 +2219,7 @@ TEST(mech_player_abilities_and_tech_levels) {
         "AAAAAAAAAAAABBBBBBBBBBBB"));
     auto& m = mod(*sim);
     auto& gs = m.state(*sim);
-    gs.players[1].stock[0] = Real::fromInt(300);
+    sideEconomy(sim->world(), 1).stock[0] = Real::fromInt(300);
     Command a; a.player = 1; a.type = game::kCmdPlayerAbility; a.param = 0; a.point = {Real::fromInt(12), Real{}, Real::fromRatio(9, 2)};
     CHECK(m.canUsePlayerAbility(*sim, 1, 0));
     sim->submit(a);
@@ -2237,7 +2237,7 @@ TEST(mech_player_abilities_and_tech_levels) {
         sim->submit(r);
         run(*sim, 1);
     }
-    CHECK(gs.players[1].researched[size_t(drill)] == 3);
+    CHECK(sideEconomy(sim->world(), 1).researched[size_t(drill)] == 3);
     CHECK(stockOf(*sim, 1, "money") == money - Real::fromInt(20 + 60));
     Entity sol = findType(*sim, "soldier", 1);
     CHECK(sol.valid() && m.stat(*sim, sol, game::Stat::Damage) == Real::parse("3.375"));

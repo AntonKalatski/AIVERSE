@@ -148,7 +148,7 @@ void GameCore::mechTickLogistics(Simulation& sim) {
                 bool forStock = true;
                 for (auto& a : r.mt->craftIn) if (a.res == uint16_t(res)) forStock = false;   // a full crafter waits
                 if (!forStock) continue;
-                gs.players[r.owner].stock[size_t(res)] += M.beltAmt[c];
+                sideEconomy(w, r.owner).stock[size_t(res)] += M.beltAmt[c];
                 sim.emit({kEvDelivered, r.owner, kNullEntity, r.e, int64_t(res), w.get<Transform>(r.e).pos});
             }
         } else {

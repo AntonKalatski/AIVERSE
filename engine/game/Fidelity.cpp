@@ -148,9 +148,9 @@ Real GameCore::spotScoreFidelity(Simulation& sim, uint8_t player, uint16_t type,
 
 void GameCore::takePoint2(Simulation& sim, uint8_t player, int64_t param) {
     GameState& gs = state(sim);
-    if (player >= gs.players.size() || !((param >> 48) & 1)) return;
+    if (player >= sideEconomySlots(sim.world()) || !((param >> 48) & 1)) return;
     const int64_t x = (param >> 16) & 0xFFFF, y = (param >> 32) & 0xFFFF;
-    gs.players[player].point2 = {Real::fromRatio(x, 16), Real{}, Real::fromRatio(y, 16)};
+    sideEconomy(sim.world(), player).point2 = {Real::fromRatio(x, 16), Real{}, Real::fromRatio(y, 16)};
 }
 
 int64_t GameCore::packPoint2(Vec3 p) {
@@ -174,7 +174,7 @@ void GameCore::effectFidelity(Simulation& sim, const EffectDef& e, EffectCtx& ct
     // TeleportGroup
     if (gs.surface) return;   // flat maps only
     const Vec3 casterPos = w.alive(ctx.caster) && w.has<Transform>(ctx.caster) ? flat(w.get<Transform>(ctx.caster).pos) : ctx.origin;
-    const Vec3 p2 = ctx.owner < gs.players.size() ? gs.players[ctx.owner].point2 : ctx.point;
+    const Vec3 p2 = ctx.owner < sideEconomySlots(w) ? sideEconomy(w, ctx.owner).point2 : ctx.point;
     auto endOf = [&](uint8_t k) { return k == 1 ? casterPos : k == 2 ? p2 : flat(ctx.point); };
     const Vec3 from = endOf(e.tpFrom), to = endOf(e.tpTo);
     EffectDef q = e;
@@ -344,7 +344,7 @@ void GameCore::hashFidelity(Simulation& sim, Hasher& h) {
         for (size_t i = 0; i < g.foundation.size(); ++i) if (g.foundation[i]) { acc = acc * 31u + uint32_t(i) * 7u + g.foundation[i]; ++n; }
         h.u32(n); h.u32(acc);
     }
-    for (auto& p : gs.players) h.v3(p.point2);
+    for (auto& p : sideEconomies(sim.world())) h.v3(p.point2);
     w.each<Weathering>([&](Entity e, Weathering& wt) { h.u64(e.packed()); h.fx(wt.bare); });
     w.each<TrapState>([&](Entity e, TrapState& ts) { h.u64(e.packed()); h.i32(ts.charges); h.u32(ts.readyAt); });
     w.each<TeleportBack>([&](Entity e, TeleportBack& tb) { h.u64(e.packed()); h.v3(tb.home); h.u32(tb.at); });

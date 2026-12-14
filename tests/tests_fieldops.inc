@@ -186,10 +186,10 @@ TEST(fieldops_ambient_income) {
     std::vector<Real> seen;
     for (int i = 0; i < 10; ++i) {
         run(*sim, 1);
-        const Real inc = mod(*sim).state(*sim).players[1].income[en];
+        const Real inc = sideEconomy(sim->world(), 1).income[en];
         CHECK(inc >= Real::fromInt(5) && inc <= Real::fromInt(25));
         if (std::find(seen.begin(), seen.end(), inc) == seen.end()) seen.push_back(inc);
-        CHECK(mod(*sim).state(*sim).players[2].income[en] == Real::fromInt(30));   // the map's tide over the rules one
+        CHECK(sideEconomy(sim->world(), 2).income[en] == Real::fromInt(30));   // the map's tide over the rules one
     }
     CHECK(seen.size() >= 3);   // the wind changes
     CHECK(mechRoundTrip(*sim, rules, map));

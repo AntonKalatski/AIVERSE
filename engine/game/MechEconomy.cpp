@@ -190,7 +190,7 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
         const bool sell = (cmd.param >> 8) & 1;
         if (res >= int(ms.prices.size()) || ms.prices[size_t(res)] <= Real{} || res == M.currency) return true;
         Real& price = ms.prices[size_t(res)];
-        auto& stock = gs.players[cmd.player].stock;
+        auto& stock = sideEconomy(w, cmd.player).stock;
         const size_t cur = size_t(M.currency);
         const Real base = M.basePrice[size_t(res)];
         if (sell) {
@@ -231,7 +231,7 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
         const Real amount = Real::fromInt(int64_t(cmd.param >> 16));
         auto* pt = sim.player(to);
         if (!pt || !pt->alive || to == cmd.player || res >= int(rules_.resources.size()) || amount <= Real{}) return true;
-        auto& stock = gs.players[cmd.player].stock;
+        auto& stock = sideEconomy(w, cmd.player).stock;
         if (stock[size_t(res)] < amount) return true;
         stock[size_t(res)] -= amount;
         addResource(sim, to, uint16_t(res), amount * (kOne - M.tributeFee));

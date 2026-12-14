@@ -120,8 +120,8 @@ static void dumpTypes(Simulation& sim) {
         for (auto& [k, v] : n) std::printf(" %s=%d", k.c_str(), v);
         std::printf("\n    income:");
         for (size_t r = 0; r < m->rules().resources.size(); ++r)
-            std::printf(" %s=%.2f/s", m->rules().resources[r].id.c_str(), m->state(sim).players[p.slot].income[r].toDouble());
-        std::printf("  supply %d/%d", int(m->state(sim).players[p.slot].supplyUsed.toInt()), int(m->state(sim).players[p.slot].supplyCap.toInt()));
+            std::printf(" %s=%.2f/s", m->rules().resources[r].id.c_str(), sideEconomy(sim.world(), p.slot).income[r].toDouble());
+        std::printf("  supply %d/%d", int(sideEconomy(sim.world(), p.slot).supplyUsed.toInt()), int(sideEconomy(sim.world(), p.slot).supplyCap.toInt()));
         if (!m->state(sim).grid.foundation.empty()) {
             int paved = 0;
             for (auto f : m->state(sim).grid.foundation) if (f == p.slot) ++paved;
@@ -155,7 +155,7 @@ static void status(Simulation& sim) {
         std::printf(" | %-5s u=%3d s=%2d", p.name.c_str(), units, structs);
         if (garrison) std::printf(" g=%3d", garrison);
         for (size_t r = 0; r < m->rules().resources.size(); ++r)
-            std::printf(" %s=%lld", m->rules().resources[r].id.c_str(), (long long)gs.players[p.slot].stock[r].toInt());
+            std::printf(" %s=%lld", m->rules().resources[r].id.c_str(), sideEconomy(sim.world(), p.slot).stock[r].toInt());
         if (!p.alive) std::printf(" (out)");
     }
     std::printf("\n");

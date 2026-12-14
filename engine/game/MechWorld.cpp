@@ -124,10 +124,10 @@ void GameCore::mechTickWorld(Simulation& sim) {
             const int old = cur;
             cur = ph;
             for (auto& p : sim.players()) {
-                if (p.slot >= gs.players.size()) continue;
+                if (p.slot >= sideEconomySlots(w)) continue;
                 if (old >= 0) {
                     int16_t os = c.phases[size_t(old)].status;
-                    for (auto& in : gs.players[p.slot].statuses) if (os >= 0 && in.def == uint16_t(os)) in.until = sim.tick();
+                    for (auto& in : sideEconomy(w, p.slot).statuses) if (os >= 0 && in.def == uint16_t(os)) in.until = sim.tick();
                 }
                 int16_t ns = c.phases[size_t(ph)].status;
                 if (ns >= 0 && rules_.advancedEffects) { EffectCtx ctx; ctx.owner = p.slot; addPlayerStatus(sim, p.slot, ns, Real::fromInt(1000000), ctx); }

@@ -126,7 +126,7 @@ TEST(city_server_keeps_accounts_between_sessions) {
         CHECK(ann.ready() && ann.account().cash == q16(Real::fromInt(0)));   // an outside account starts empty
         game::Commerce& c = *rig.server.module().commerce();
         Simulation& sim = rig.server.simulation();
-        mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
+        sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
         CHECK(ann.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
         CHECK(c.store(sim)->premises[0].owner != 0 && ann.account().cash == q16(Real::fromInt(500)));
@@ -148,7 +148,7 @@ TEST(city_server_keeps_accounts_between_sessions) {
         CHECK(c.store(sim)->premises[0].owner != 0 && c.store(sim)->premises[0].business == c.findBusiness("kiosk") && c.accountById(sim, cn::accountId("ann")));
         cn::Client& bob = rig.join(1, "bob");
         rig.run(25);
-        mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
+        sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
         CHECK(bob.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
         CHECK(bob.account().cash == q16(Real::fromInt(1000)) && c.slotOf(sim, c.store(sim)->premises[0].owner) == 0);
@@ -277,7 +277,7 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     rig.run(30);
     CHECK(bob.ready() && bob.slot() == 2 && td.heroOf(sim, 2).valid());
     // premises: she buys the kiosk and opens it; she sees it as hers with its books, he sees somebody else's
-    mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
+    sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
     CHECK(ann.submit(cityDeal(Op::Buy, 0)) && ann.submit(cityDeal(Op::Open, 0, c.findBusiness("kiosk"))));
     rig.run(45);
     CHECK(ann.premises().size() == 2 && ann.premises()[0].owner == 1 && ann.premises()[0].tenant == 0 && ann.premises()[0].business == c.findBusiness("kiosk"));
@@ -394,7 +394,7 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
     }
     game::Commerce& cs = *rig.server.module().commerce();
     game::Commerce& cl = *mod(local).commerce();
-    mod(server).state(server).players[1].stock[0] = Real::fromInt(1000);
+    game::sideEconomy(server.world(), 1).stock[0] = Real::fromInt(1000);
     local.submit(cityDeal(Op::Buy, 0));   // through the local simulation's sink
     frames(45);
     CHECK(cs.store(server)->premises[0].owner != 0 && cl.account(local, 1) && cl.store(local)->premises[0].owner == cl.store(local)->slotRec[1]);

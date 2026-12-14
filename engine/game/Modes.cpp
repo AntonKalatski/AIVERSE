@@ -65,7 +65,7 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     if (!modes_.any) return;
     World& w = sim.world();
     ModesState& ms = gs.modes;
-    const size_t np = gs.players.size();
+    const size_t np = sideEconomySlots(w);
     ms.timeLeft = modes_.timeSeconds;
 
     // ---- mode points: map entities / types with "modePoint"
@@ -163,7 +163,7 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     ms.lastGain.assign(nl, std::vector<uint32_t>(np, 0));
     for (size_t l = 0; l < nl; ++l)
         for (size_t p = 0; p < np; ++p) {
-            ms.lastStock[l][p] = gs.players[p].stock[size_t(modes_.levels[l].res)];
+            ms.lastStock[l][p] = sideEconomy(w, p).stock[size_t(modes_.levels[l].res)];
             ms.level[l][p] = int16_t(modeLevel(sim, uint8_t(p), int16_t(l)));
         }
     ms.stats.assign(np, std::vector<int64_t>(kMsCount, 0));
@@ -196,9 +196,9 @@ int64_t GameCore::matchStat(Simulation& sim, uint8_t player, MatchStat key) cons
 // level index of `player` in levels entry `l`: the last level reached, -1 below the first
 int GameCore::modeLevel(Simulation& sim, uint8_t player, int16_t l) const {
     auto* gs = sim.world().resource<GameState>();
-    if (!gs || l < 0 || size_t(l) >= modes_.levels.size() || player >= gs->players.size()) return -1;
+    if (!gs || l < 0 || size_t(l) >= modes_.levels.size() || player >= sideEconomySlots(sim.world())) return -1;
     const ResourceLevels& rl = modes_.levels[size_t(l)];
-    const Real v = gs->players[player].stock[size_t(rl.res)];
+    const Real v = sideEconomy(sim.world(), player).stock[size_t(rl.res)];
     int idx = -1;
     for (size_t i = 0; i < rl.levels.size(); ++i) { if (v < rl.levels[i].at) break; idx = int(i); }
     return idx;
@@ -228,7 +228,7 @@ void GameCore::sysModes(Simulation& sim) {
     ModesState& ms = gs.modes;
     const ModesRules& M = modes_;
     const Real dt = sim.dt();
-    const size_t np = gs.players.size();
+    const size_t np = sideEconomySlots(w);
     ms.realTime += dt / fxMax(ms.speed, Real::fromRatio(1, 100));   // one tick lasts 1 / speed real ticks
     const Real T = ms.realTime;
 
@@ -328,7 +328,7 @@ void GameCore::sysModes(Simulation& sim) {
             Owner& o = w.get<Owner>(e);
             const uint8_t old = o.player;
             const uint16_t ty = w.get<Unit>(e).type;
-            if (old < gs.players.size() && !gs.players[old].typeCountAll.empty() && gs.players[old].typeCountAll[ty] > 0) gs.players[old].typeCountAll[ty]--;
+            if (old < sideEconomySlots(w) && !sideEconomy(w, old).typeCountAll.empty() && sideEconomy(w, old).typeCountAll[ty] > 0) sideEconomy(w, old).typeCountAll[ty]--;
             o.player = 0;
             if (auto* pr = w.tryGet<Production>(e)) pr->queue.clear();
             const Vec3 pos = w.get<Transform>(e).pos;
@@ -372,7 +372,7 @@ void GameCore::sysModes(Simulation& sim) {
                     addPlayerStatus(sim, uint8_t(p), tr.status, Real{}, ctx);
                 } else if (!valid && on) {
                     on = 0;
-                    for (auto& in : gs.players[p].statuses)
+                    for (auto& in : sideEconomy(w, p).statuses)
                         if (in.def == uint16_t(tr.status) && in.owner == 0 && !in.source.valid() && in.until == UINT32_MAX) { in.until = sim.tick(); break; }
                 }
             }
@@ -384,7 +384,7 @@ void GameCore::sysModes(Simulation& sim) {
         const ResourceLevels& rl = M.levels[l];
         const Real floor = rules_.resources[size_t(rl.res)].min;
         for (size_t p = 1; p < np; ++p) {
-            Real& stock = gs.players[p].stock[size_t(rl.res)];
+            Real& stock = sideEconomy(w, p).stock[size_t(rl.res)];
             if (stock > ms.lastStock[l][p]) ms.lastGain[l][p] = sim.tick();
             const int lv = modeLevel(sim, uint8_t(p), int16_t(l));
             if (lv >= 0) {

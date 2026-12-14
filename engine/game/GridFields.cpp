@@ -55,7 +55,7 @@ void GridFields::setup(Simulation& sim, GameHost& m, const Json& map) {
     mapW_ = g.w; mapH_ = g.h;
     const size_t nf = defs_.size();
     layerCount_.assign(nf, 1);
-    for (size_t i = 0; i < nf; ++i) if (defs_[i].perPlayer) layerCount_[i] = int(gs.players.size());
+    for (size_t i = 0; i < nf; ++i) if (defs_[i].perPlayer) layerCount_[i] = int(sideEconomySlots(sim.world()));
     blockEffect_.assign(nf, -1);
     hooksOf_.assign(nf, {});
     for (size_t i = 0; i < nf; ++i)
@@ -539,7 +539,7 @@ void GridFields::effects(Simulation& sim) {
                     break;
                 }
                 case FieldEffectKind::Yield:
-                    if (h.owner >= 1 && h.owner < m_->state(sim).players.size()) m_->addResource(sim, h.owner, uint16_t(e.resource), perRun * scale);
+                    if (h.owner >= 1 && h.owner < sideEconomySlots(w)) m_->addResource(sim, h.owner, uint16_t(e.resource), perRun * scale);
                     break;
                 default: break;
                 }
@@ -599,7 +599,7 @@ void GridFields::visionBlockers(Simulation& sim, const std::function<void(int, i
 void GridFields::reveal(Simulation& sim, const std::function<void(uint8_t, size_t)>& see) const {
     const GridFieldStore* st = store(sim);
     if (!st) return;
-    const int np = int(m_->state(sim).players.size());
+    const int np = int(sideEconomySlots(sim.world()));
     for (size_t fi = 0; fi < defs_.size(); ++fi)
         for (const FieldEffectDef& e : defs_[fi].effects) {
             if (e.kind != FieldEffectKind::Reveal) continue;

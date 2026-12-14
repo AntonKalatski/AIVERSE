@@ -118,7 +118,7 @@ void Commerce::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const 
     rules_ = parse(rulesJson["commerce"], res, sim.tickRate(), types);
     if (!active()) return;
     auto& st = sim.world().setResource<CommerceStore>();
-    const size_t slots = m.state(sim).players.size();
+    const size_t slots = sideEconomySlots(sim.world());
     st.slotRec.assign(slots, 0);
     st.accounts.assign(rules_.externalAccounts ? 1 : slots, {});
     for (size_t i = 1; i < st.accounts.size(); ++i) { st.accounts[i].id = i; st.accounts[i].slot = uint8_t(i); st.slotRec[i] = uint16_t(i); }
@@ -172,7 +172,7 @@ uint32_t Commerce::day(const Simulation& sim) const { return rules_.dayTicks ? s
 
 Real Commerce::cash(Simulation& sim, uint8_t player) const {
     auto& gs = m_->state(sim);
-    return active() && player < gs.players.size() ? gs.players[player].stock[size_t(rules_.currency)] : Real{};
+    return active() && player < sideEconomySlots(sim.world()) ? sideEconomy(sim.world(), player).stock[size_t(rules_.currency)] : Real{};
 }
 
 Real Commerce::cashOf(Simulation& sim, uint16_t rec) const {
@@ -226,7 +226,7 @@ bool Commerce::bind(Simulation& sim, uint8_t slot, uint64_t id) {
     a.slot = slot;
     a.lastSeenDay = day(sim);
     st->slotRec[slot] = rec;
-    m_->state(sim).players[slot].stock[size_t(rules_.currency)] = a.wallet;
+    sideEconomy(sim.world(), slot).stock[size_t(rules_.currency)] = a.wallet;
     a.wallet = {};
     return true;
 }
@@ -236,7 +236,7 @@ void Commerce::unbind(Simulation& sim, uint8_t slot) {
     const uint16_t rec = st ? recOf(*st, slot) : uint16_t(0);
     if (!rec) return;
     CommerceAccount& a = st->accounts[rec];
-    Real& stock = m_->state(sim).players[slot].stock[size_t(rules_.currency)];
+    Real& stock = sideEconomy(sim.world(), slot).stock[size_t(rules_.currency)];
     a.wallet = stock;
     stock = {};
     a.slot = 0;
@@ -388,7 +388,7 @@ void Commerce::pay(Simulation& sim, uint16_t rec, Real amount) {
         if (a.slot) m_->addResource(sim, a.slot, uint16_t(rules_.currency), amount); else a.wallet += amount;
         return;
     }
-    Real& have = a.slot ? m_->state(sim).players[a.slot].stock[size_t(rules_.currency)] : a.wallet;
+    Real& have = a.slot ? sideEconomy(sim.world(), a.slot).stock[size_t(rules_.currency)] : a.wallet;
     const Real need = Real{} - amount, taken = fxMin(need, fxMax(have, Real{}));
     have -= taken;
     a.debt += need - taken;   // what he could not cover is owed to the bank

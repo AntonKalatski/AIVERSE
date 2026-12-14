@@ -115,7 +115,7 @@ void GameCore::afterHit(Simulation& sim, Entity target, Entity source, const Wea
         Owner& o = w.get<Owner>(target);
         if (o.player != 0 && sim.rng().unit() < wd->killsCrew) {
             GameState& gs = state(sim);
-            if (o.player < gs.players.size() && gs.players[o.player].typeCountAll[u.type] > 0) gs.players[o.player].typeCountAll[u.type]--;
+            if (o.player < sideEconomySlots(w) && sideEconomy(w, o.player).typeCountAll[u.type] > 0) sideEconomy(w, o.player).typeCountAll[u.type]--;
             o.player = 0;   // empty: anyone may man it
             if (auto* ord = w.tryGet<Orders>(target)) ord->queue.clear();
             if (w.has<Mobile>(target)) stopMoving(sim, target);
@@ -164,9 +164,9 @@ void GameCore::onDeathOriginals(Simulation& sim, Entity e, uint8_t owner, Vec3 p
         deathSpawns_.push_back({t.infectSpawn, u.lastAttacker, pos, t.infectCount});
         sim.emit({kEvInfected, u.lastAttacker, e, kNullEntity, t.infectSpawn, pos});
     }
-    if (t.hero && rules_.heroes.revive && owner != 0 && owner < gs.players.size() && !silent) {
+    if (t.hero && rules_.heroes.revive && owner != 0 && owner < sideEconomySlots(w) && !silent) {
         if (auto* h = w.tryGet<Hero>(e)) {
-            auto& dead = gs.players[owner].deadHeroes;
+            auto& dead = sideEconomy(w, owner).deadHeroes;
             dead.erase(std::remove_if(dead.begin(), dead.end(), [&](const PlayerEconomy::DeadHero& d) { return d.type == u.type; }), dead.end());
             PlayerEconomy::DeadHero d{u.type, h->level, h->xp, {}};
             std::copy(std::begin(h->skill), std::end(h->skill), d.skill);
@@ -204,8 +204,8 @@ void GameCore::onHeroSpawn(Simulation& sim, Entity e, uint8_t owner) {
     World& w = sim.world();
     GameState& gs = state(sim);
     auto* h = w.tryGet<Hero>(e);
-    if (!h || owner == 0 || owner >= gs.players.size()) return;
-    auto& eco = gs.players[owner];
+    if (!h || owner == 0 || owner >= sideEconomySlots(w)) return;
+    auto& eco = sideEconomy(w, owner);
     Unit& u = w.get<Unit>(e);
     if (rules_.heroes.skills) h->points = 1;
     auto& dead = eco.deadHeroes;
@@ -226,8 +226,8 @@ void GameCore::onHeroSpawn(Simulation& sim, Entity e, uint8_t owner) {
 
 bool GameCore::heroAllowed(Simulation& sim, uint8_t player, uint16_t type) const {
     auto* gs = sim.world().resource<GameState>();
-    if (player == 0 || player >= gs->players.size() || !rules_.types[type].hero) return true;
-    const auto& eco = gs->players[player];
+    if (player == 0 || player >= sideEconomySlots(sim.world()) || !rules_.types[type].hero) return true;
+    const auto& eco = sideEconomy(sim.world(), player);
     int have = heroCount(rules_, eco);
     if (rules_.heroes.max > 0 && have >= rules_.heroes.max) return false;
     const auto& tiers = rules_.heroes.tiers;
@@ -244,8 +244,8 @@ std::vector<Amount> GameCore::trainCost(Simulation& sim, uint8_t player, uint16_
     std::vector<Amount> cost = t.cost;
     if (timeMult) *timeMult = kOne;
     auto* gs = sim.world().resource<GameState>();
-    if (player == 0 || player >= gs->players.size()) return cost;
-    const auto& eco = gs->players[player];
+    if (player == 0 || player >= sideEconomySlots(sim.world())) return cost;
+    const auto& eco = sideEconomy(sim.world(), player);
     if (t.costGrowth != Real{}) {
         int owned = eco.typeCountAll[type];
         for (auto& c : cost) c.value = c.value + c.value * t.costGrowth * owned;
@@ -299,8 +299,8 @@ void GameCore::applyLearn(Simulation& sim, Entity e, int index) {
 // Gather multiplier (upkeep) of a player for a resource: per resource when tiers name resources (economyOriginals).
 Real GameCore::gatherMultFor(Simulation& sim, uint8_t player, int res) const {
     auto* gs = sim.world().resource<GameState>();
-    if (player >= gs->players.size()) return kOne;
-    const auto& p = gs->players[player];
+    if (player >= sideEconomySlots(sim.world())) return kOne;
+    const auto& p = sideEconomy(sim.world(), player);
     if (rules_.originals && res >= 0 && size_t(res) < p.gatherMultRes.size()) return p.gatherMultRes[size_t(res)];
     return p.gatherMult;
 }
@@ -335,8 +335,8 @@ void GameCore::economyOriginals(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     const size_t nr = rules_.resources.size();
-    for (size_t pi = 1; pi < gs.players.size(); ++pi) {
-        auto& p = gs.players[pi];
+    for (size_t pi = 1; pi < sideEconomySlots(w); ++pi) {
+        auto& p = sideEconomy(w, pi);
         // upkeep: per resource and on per-second income
         p.gatherMultRes.assign(nr, kOne);
         std::vector<Real> incMult(nr, kOne);
@@ -352,8 +352,8 @@ void GameCore::economyOriginals(Simulation& sim) {
     // supply lines: a captured point pays only while its sector is linked to the sector of
     // an own key structure (the headquarters) through own sectors
     if (rules_.regions.supplyLines && gs.regionCount > 0) {
-        std::vector<std::vector<uint8_t>> linked(gs.players.size());
-        for (size_t pi = 1; pi < gs.players.size(); ++pi) {
+        std::vector<std::vector<uint8_t>> linked(sideEconomySlots(w));
+        for (size_t pi = 1; pi < sideEconomySlots(w); ++pi) {
             auto& lk = linked[pi];
             lk.assign(size_t(gs.regionCount), 0);
             std::vector<int> q;
@@ -367,10 +367,10 @@ void GameCore::economyOriginals(Simulation& sim) {
                     if (!lk[n] && gs.regionOwner[n] == pi) { lk[n] = 1; q.push_back(int(n)); }
         }
         w.each<Capture, Unit, Owner, Transform>([&](Entity, Capture&, Unit& u, Owner& o, Transform& tr) {
-            if (o.player == 0 || o.player >= gs.players.size() || (u.flags & kUnitUnderConstruction)) return;
+            if (o.player == 0 || o.player >= sideEconomySlots(w) || (u.flags & kUnitUnderConstruction)) return;
             int ri = regionAt(sim, tr.pos);
             if (ri < 0 || linked[o.player][size_t(ri)]) return;
-            for (auto& a : rules_.types[u.type].income) gs.players[o.player].income[a.res] -= a.value;   // cut off
+            for (auto& a : rules_.types[u.type].income) sideEconomy(w, o.player).income[a.res] -= a.value;   // cut off
         });
     }
     // power fields: structures that need one switch off outside every own field (pylons)
@@ -394,20 +394,20 @@ void GameCore::economyOriginals(Simulation& sim) {
 
 void GameCore::gainOn(Simulation& sim, uint8_t player, Real ResourceDef::*field, Real count) {
     auto& gs = state(sim);
-    if (player == 0 || player >= gs.players.size()) return;
+    if (player == 0 || player >= sideEconomySlots(sim.world())) return;
     for (size_t r = 0; r < rules_.resources.size(); ++r) {
         Real v = rules_.resources[r].*field;
         if (v == Real{}) continue;
         if (v > Real{}) addResource(sim, player, uint16_t(r), v * count);
-        else gs.players[player].stock[r] = fxMax(rules_.resources[r].min, gs.players[player].stock[r] + v * count);
+        else sideEconomy(sim.world(), player).stock[r] = fxMax(rules_.resources[r].min, sideEconomy(sim.world(), player).stock[r] + v * count);
     }
 }
 
 Real GameCore::playerModsStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const {
     auto* gs = sim.world().resource<GameState>();
     Real add{};
-    if (player == 0 || player >= gs->players.size()) return add;
-    const auto& eco = gs->players[player];
+    if (player == 0 || player >= sideEconomySlots(sim.world())) return add;
+    const auto& eco = sideEconomy(sim.world(), player);
     for (uint16_t src : rules_.playerModTypes) {
         const UnitType& st = rules_.types[src];
         int n = src < eco.typeCount.size() ? eco.typeCount[src] : 0;
@@ -454,7 +454,7 @@ void GameCore::captureOriginals(Simulation& sim, Entity s, uint8_t from, uint8_t
     GameState& gs = state(sim);
     const UnitType& nt = rules_.types[into];
     Real frac = u.hp / fxMax(rules_.types[u.type].maxHp, kOne);
-    if (to < gs.players.size()) { if (gs.players[to].typeCountAll[u.type] > 0) gs.players[to].typeCountAll[u.type]--; gs.players[to].typeCountAll[into]++; }
+    if (to < sideEconomySlots(w)) { if (sideEconomy(w, to).typeCountAll[u.type] > 0) sideEconomy(w, to).typeCountAll[u.type]--; sideEconomy(w, to).typeCountAll[into]++; }
     u.type = into;
     u.hp = nt.maxHp * frac;
     if (auto* p = w.tryGet<Production>(s)) p->queue.clear();
@@ -480,7 +480,7 @@ bool GameCore::crewEnter(Simulation& sim, Entity unit, Entity vehicle) {
     const uint8_t me = w.get<Owner>(unit).player;
     Unit& vu = w.get<Unit>(vehicle);
     w.get<Owner>(vehicle).player = me;
-    if (me < gs.players.size()) gs.players[me].typeCountAll[vu.type]++;
+    if (me < sideEconomySlots(w)) sideEconomy(w, me).typeCountAll[vu.type]++;
     Unit& uu = w.get<Unit>(unit);
     uu.hp = Real{};
     uu.flags |= kUnitSilent;
@@ -607,7 +607,7 @@ void GameCore::sysOriginals(Simulation& sim) {
 void GameCore::hashOriginals(Simulation& sim, Hasher& h) {
     World& w = sim.world();
     GameState& gs = state(sim);
-    for (auto& p : gs.players) {
+    for (auto& p : sideEconomies(sim.world())) {
         h.i32(p.heroesMade);
         h.u32(uint32_t(p.deadHeroes.size()));
         for (auto& d : p.deadHeroes) { h.u32(d.type); h.i32(d.level); h.fx(d.xp); }

@@ -105,7 +105,7 @@ void GameCore::registerLiveEdits(Simulation& sim) {
         [this](Simulation& s, Entity e, std::span<const int64_t> v) {
             World& w = s.world();
             if (!w.has<Owner>(e) || !w.has<Unit>(e) || !w.has<Transform>(e) || w.get<Unit>(e).hp <= Real{}) return false;
-            if (v[0] < 0 || v[0] >= int64_t(state(s).players.size())) return false;
+            if (v[0] < 0 || v[0] >= int64_t(sideEconomySlots(w))) return false;
             setUnitOwner(s, e, uint8_t(v[0]));
             return true;
         },

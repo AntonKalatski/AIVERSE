@@ -11,8 +11,8 @@ void ComputerPlayer::fidelity(Simulation& sim, GameCore& m) {
     World& w = sim.world();
     const Rules& R = m.rules();
     GameState& gs = m.state(sim);
-    if (player_ >= gs.players.size()) return;
-    auto& eco = gs.players[player_];
+    if (player_ >= sideEconomySlots(w)) return;
+    auto& eco = sideEconomy(w, player_);
     auto rich = [&](const UnitType& t, int times, int extra) {
         for (auto& a : t.cost)
             if (eco.stock[a.res] < a.value * times + Real::fromInt(extra)) return false;

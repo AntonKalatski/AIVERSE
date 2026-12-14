@@ -249,8 +249,8 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
     switch (e.kind) {
     case EffectKind::Resource:
         for (uint8_t p : players) {
-            if (p >= gs.players.size() || e.resource < 0) continue;
-            Real& stock = gs.players[p].stock[size_t(e.resource)];
+            if (p >= sideEconomySlots(sim.world()) || e.resource < 0) continue;
+            Real& stock = sideEconomy(sim.world(), p).stock[size_t(e.resource)];
             Real v = rollAmount(sim, e) * ctx.scale + e.percent * stock;
             if (e.levels != Real{} || e.levelsMax)   // resource levels
                 v += stockOfLevel(e.resource, e.levelsMax ? Real::fromInt(1000) : levelOfStock(e.resource, stock) + e.levels) - stock;
@@ -259,10 +259,10 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
             const Real lvBefore = e.levels != Real{} ? levelOfStock(e.resource, stock) : Real{};
             stock -= take;
             if (isGood(uint16_t(e.resource))) withdrawGoods(sim, p, uint16_t(e.resource), take);
-            if (e.transfer && ctx.owner != p && ctx.owner < gs.players.size()) {
+            if (e.transfer && ctx.owner != p && ctx.owner < sideEconomySlots(sim.world())) {
                 if (e.levels != Real{}) {   // the caster gains the stars actually taken, on its own level scale
                     const Real got = lvBefore - levelOfStock(e.resource, stock);
-                    const Real mine = gs.players[ctx.owner].stock[size_t(e.resource)];
+                    const Real mine = sideEconomy(sim.world(), ctx.owner).stock[size_t(e.resource)];
                     addResource(sim, ctx.owner, uint16_t(e.resource), stockOfLevel(e.resource, levelOfStock(e.resource, mine) + got) - mine);
                 } else addResource(sim, ctx.owner, uint16_t(e.resource), take);
             }
@@ -274,9 +274,9 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
     case EffectKind::EqualizeResource: {
         if (players.empty() || e.resource < 0) break;
         Real total{};
-        for (uint8_t p : players) total += gs.players[p].stock[size_t(e.resource)];
+        for (uint8_t p : players) total += sideEconomy(sim.world(), p).stock[size_t(e.resource)];
         Real each = total / int64_t(players.size());
-        for (uint8_t p : players) gs.players[p].stock[size_t(e.resource)] = each;
+        for (uint8_t p : players) sideEconomy(sim.world(), p).stock[size_t(e.resource)] = each;
         break;
     }
     case EffectKind::StealSkill: {
@@ -326,7 +326,7 @@ const PlayerAbilityDef& GameCore::playerAbilityFor(Simulation& sim, uint8_t play
 void GameCore::setupSkills(Simulation& sim, const Json& map) {
     GameState& gs = state(sim);
     if (rules_.playerAbilities.empty()) return;
-    for (size_t p = 1; p < gs.players.size() && p < gs.playerAbilities.size(); ++p) {
+    for (size_t p = 1; p < sideEconomySlots(sim.world()) && p < gs.playerAbilities.size(); ++p) {
         const Json& lo = map["players"][p - 1]["loadout"];
         auto& st = gs.playerAbilities[p];
         if (lo.isArray()) {
@@ -401,7 +401,7 @@ void GameCore::tickPlayerSkills(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     const uint32_t tick = sim.tick();
-    for (size_t p = 1; p < gs.playerAbilities.size() && p < gs.players.size(); ++p) {
+    for (size_t p = 1; p < gs.playerAbilities.size() && p < sideEconomySlots(w); ++p) {
         auto* pi = sim.player(uint8_t(p));
         if (!pi || !pi->alive) continue;
         for (size_t k = 0; k < gs.playerAbilities[p].size(); ++k) {

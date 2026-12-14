@@ -304,3 +304,10 @@ created before `GameModule::setup`, so module entities start after them. The sav
 a load writes it back into the same seat entities. `SimSnapshot::players` is now only an override for staged worlds
 (`NativeRestartState`); `saveState` leaves it empty. Module savers count `Simulation::kCorePools` as known pools; the
 actor region checkpoint accepts the seat pool and entities beside the ledger. Live edit refuses to remove a seat.
+
+## ECS-only migration E1.2: side economies are components (2026-12-14)
+`GameState` has no `players` vector. `PlayerEconomy` is a component on the side entities: the Simulation's seat
+entities (slots 1..N); the neutral side (slot 0) owns no seat and keeps its economy in the `NeutralSide` World
+resource, so no extra entity shifts module entity indices. `SideRoster` (World resource) maps slot to entity (null for 0). Read and write through `game::sideEconomy(world, slot)`, `game::sideEconomySlots(world)` and
+`for (auto& eco : game::sideEconomies(world))` (slot order). The save stream still writes the slot-ordered list
+(`ioState(a, w, gs)`); `kSidePools` counts the pool. Editor world tree skips side entities.

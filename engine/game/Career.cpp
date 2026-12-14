@@ -44,7 +44,7 @@ void Career::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
     rules_ = parse(rulesJson["careers"]);
     if (!active()) return;
     auto& st = sim.world().setResource<CareerStore>();
-    st.players.assign(m.state(sim).players.size(), std::vector<CareerProgress>(rules_.careers.size()));
+    st.players.assign(sideEconomySlots(sim.world()), std::vector<CareerProgress>(rules_.careers.size()));
 }
 
 int Career::find(const std::string& id) const {

@@ -59,7 +59,7 @@ Json collectCarry(Simulation& sim, const Json& spec, uint8_t player) {
     Json res = Json::object();
     for (auto& rj : spec["resources"].items()) {
         int ri = R.findResource(rj.str());
-        if (ri >= 0 && player < gs.players.size()) res.set(rj.str(), Json::number(gs.players[player].stock[size_t(ri)]));
+        if (ri >= 0 && player < sideEconomySlots(sim.world())) res.set(rj.str(), Json::number(sideEconomy(sim.world(), player).stock[size_t(ri)]));
     }
     out.set("resources", res);
     Json units = Json::array();
@@ -110,7 +110,7 @@ void restoreCarry(Simulation& sim, const Json& carry, uint8_t player) {
     GameState& gs = mod->state(sim);
     for (auto& [id, v] : carry["resources"].members()) {   // on top of the mission's own starting stock
         int ri = mod->rules().findResource(id);
-        if (ri >= 0 && player < gs.players.size()) gs.players[player].stock[size_t(ri)] += v.fx();
+        if (ri >= 0 && player < sideEconomySlots(w)) sideEconomy(w, player).stock[size_t(ri)] += v.fx();
     }
     // carried units were appended last, in order: match them by type among the player's units, newest first
     std::vector<Entity> mine;

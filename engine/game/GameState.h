@@ -46,6 +46,66 @@ struct PlayerEconomy {
     Vec3 point2{};                             // second point of the last pointPair player ability (Fidelity.cpp)
 };
 
+}  // namespace aiverse::game
+namespace aiverse {
+// Sides by slot: 1..N are the Simulation's player seat entities (PlayerEconomy component); slot 0, the neutral side,
+// owns no seat and keeps its economy in the NeutralSide World resource (bySlot[0] is the null entity).
+// A derived index written only at setup; it travels with the World. Read economies through sideEconomy()/sideEconomySlots().
+struct SideRoster {
+    std::vector<Entity> bySlot;
+};
+struct NeutralSide {
+    game::PlayerEconomy economy;
+};
+
+inline size_t sideEconomySlots(const World& w) {
+    const auto* r = w.resourceConst<SideRoster>();
+    return r ? r->bySlot.size() : 0;
+}
+inline game::PlayerEconomy& sideEconomy(World& w, size_t slot) {
+    if (slot == 0) return w.resource<NeutralSide>()->economy;
+    return w.get<game::PlayerEconomy>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+inline const game::PlayerEconomy& sideEconomy(const World& w, size_t slot) {
+    if (slot == 0) return w.resourceConst<NeutralSide>()->economy;
+    return *w.tryGetConst<game::PlayerEconomy>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+
+// Range over the side economies in slot order (0 = neutral): for (auto& eco : sideEconomies(w)).
+template <class WorldT, class EcoT>
+class EconomyRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, size_t i) : w_(w), i_(i) {}
+        EcoT& operator*() const { return sideEconomy(*w_, i_); }
+        iterator& operator++() { ++i_; return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+        bool operator==(const iterator& o) const { return i_ == o.i_; }
+    private:
+        WorldT* w_; size_t i_;
+    };
+    explicit EconomyRange(WorldT& w) : w_(&w) {}
+    iterator begin() const { return iterator(w_, 0); }
+    iterator end() const { return iterator(w_, sideEconomySlots(*w_)); }
+private:
+    WorldT* w_;
+};
+inline EconomyRange<World, game::PlayerEconomy> sideEconomies(World& w) { return EconomyRange<World, game::PlayerEconomy>(w); }
+inline EconomyRange<const World, const game::PlayerEconomy> sideEconomies(const World& w) {
+    return EconomyRange<const World, const game::PlayerEconomy>(w);
+}
+
+}  // namespace aiverse
+
+namespace aiverse::game {
+
+using aiverse::SideRoster;
+using aiverse::NeutralSide;
+using aiverse::sideEconomySlots;
+using aiverse::sideEconomy;
+using aiverse::sideEconomies;
+
 struct WaveDef {
     uint32_t tick = 0;
     uint8_t player = 0;
@@ -104,7 +164,7 @@ inline constexpr uint8_t kFogMemUnderConstruction = 1;
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)
     bool mechActive = false;                  // agent-mech: a mech component exists (stance given in any game); derived
-    std::vector<PlayerEconomy> players;   // index = slot (0 = neutral)
+    // Per-side economies are PlayerEconomy components on the side entities (SideRoster; ECS-only E1.2).
     MapGrid grid;
     RoadGraph roads;
     SpatialHash hash;

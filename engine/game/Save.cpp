@@ -180,8 +180,19 @@ void ioGrid(Archive& a, MapGrid& g) {
     ioRle(a, g.wall); a(g.airSolid);   // dungeon walls (territory.fortify), rock-bound fliers (save version 3)
 }
 
-void ioState(Archive& a, GameState& s) {
-    a(s.mech, s.mechActive, s.players);
+void ioState(Archive& a, World& w, GameState& s) {
+    // Side economies live on the side entities (ECS-only E1.2); the stream keeps the former slot-ordered list.
+    std::vector<PlayerEconomy> sides;
+    if (a.writing()) for (const auto& e : sideEconomies(static_cast<const World&>(w))) sides.push_back(e);
+    a(s.mech, s.mechActive, sides);
+    if (!a.writing()) {
+        if (sides.size() != sideEconomySlots(w)) { a.fail(); return; }
+        // A save from before seat entities (ECS-only E1) has units at these indices.
+        const auto& bySlot = w.resourceConst<SideRoster>()->bySlot;
+        for (size_t slot = 1; slot < bySlot.size(); ++slot)
+            if (const Entity e = bySlot[slot]; !w.alive(e) || !w.has<PlayerEconomy>(e) || w.has<Transform>(e) || w.has<Unit>(e)) { a.fail(); return; }
+        for (size_t i = 0; i < sides.size(); ++i) sideEconomy(w, i) = std::move(sides[i]);
+    }
     ioGrid(a, s.grid);
     a(s.roads, s.hash, s.roadsOnly);
     ioRle(a, s.vision);
@@ -236,6 +247,7 @@ using kPools = PoolList<Transform, Owner, Unit, Orders, Mobile, Combat, Cargo, P
                         Pulled, Transfer, vehicles::VehicleDrive, vehicles::VehicleOccupant>;
 // save version 7 appended Pulled, 8 Transfer; the vehicle system (engine/vehicles) appended VehicleDrive and
 // VehicleOccupant (keep new pools at the end; saves written before them do not load)
+constexpr size_t kSidePools = 1;   // PlayerEconomy on side entities, saved by ioState
 constexpr size_t kPoolsBefore7 = kPools::count - 4, kPoolsBefore8 = kPools::count - 3;
 } // namespace
 
@@ -268,7 +280,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     pools &= ~cadenceHash;
     // Native C++ extra pools are allowed only when registered for deterministic persistence.
     // Simulation-owned pools (player seats) are saved by the Simulation itself.
-    if (a.writing() && w.poolCount() != kPools::count + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
+    if (a.writing() && w.poolCount() != kPools::count + kSidePools + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
     const size_t expect = a.writing() ? kPools::count : a.formatVersion < 7 ? kPoolsBefore7 : a.formatVersion < 8 ? kPoolsBefore8 : kPools::count;
     if (!a.writing() && pools != expect) { a.fail(); return false; }
     kPools::run(a, w, expect);
@@ -330,12 +342,12 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
             for (size_t i=0; i<s.remaining.size(); ++i) if (s.remaining[i] > f->modifiers[i].count) a.fail();
         });
     }
-    ioState(a, gs);
+    ioState(a, w, gs);
     if (!a.writing()) {
         // LivePatch Stage 46: a save written before types were appended to the rules (same types first, new ones
         // after). Pad the per-type player arrays to the rules; a save of the same rules is unchanged.
         const size_t nt = rules_.types.size();
-        for (auto& e : gs.players) {
+        for (auto& e : sideEconomies(w)) {
             if (!e.typeCount.empty() && e.typeCount.size() < nt) e.typeCount.resize(nt, 0);
             if (!e.typeCountAll.empty() && e.typeCountAll.size() < nt) e.typeCountAll.resize(nt, 0);
             if (!e.typeDisabled.empty() && e.typeDisabled.size() < nt) e.typeDisabled.resize(nt, 0);

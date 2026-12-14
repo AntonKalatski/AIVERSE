@@ -135,13 +135,16 @@ TEST(projectile_program_loads_real_v4_projectile_save) {
     SimConfig cfg;cfg.seed=1;
     Simulation restored(cfg,std::make_unique<game::GameCore>());restored.setup(rules,map);
     std::ifstream in(dir+"v4-shot.bin",std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(in)),{}),error;
-    CHECK(!bytes.empty());CHECK(restored.deserialize(bytes,&error));
-    CHECK(restored.world().count<game::Projectile>()==1);
-    CHECK(programEntities(restored).empty());
-    run(restored,10);CHECK(hpAt(restored,15,10)==990_fx);
-    auto upgraded=restored.serialize();CHECK(!upgraded.empty());
+    // ECS-only E1 (2026-12-14, accepted save break): seats and sides are the first entities now, so this pre-E1 save
+    // puts units on them. It is refused cleanly and the simulation keeps running from its own state.
+    CHECK(!bytes.empty());
+    const uint64_t before=restored.checksum();
+    CHECK(!restored.deserialize(bytes,&error)&&!error.empty());
+    CHECK(restored.checksum()==before);
+    run(restored,1);
+    auto saved=restored.serialize();CHECK(!saved.empty());
     Simulation copy(cfg,std::make_unique<game::GameCore>());copy.setup(rules,map);
-    CHECK(copy.deserialize(upgraded,&error));CHECK(copy.checksum()==restored.checksum());
+    CHECK(copy.deserialize(saved,&error));CHECK(copy.checksum()==restored.checksum());
 }
 
 TEST(projectile_program_ricochet_overlapping_targets) {

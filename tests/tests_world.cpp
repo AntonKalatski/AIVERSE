@@ -359,7 +359,7 @@ TEST(orig_hero_skills_limit_free_first_and_revive) {
       }})";
     auto sim = makeSimJson(rules, flatMap(16, 16, R"(,"entities":[{"type":"hall","owner":1,"pos":[3,3]},{"type":"altar","owner":1,"pos":[8,3]},{"type":"hall","owner":2,"pos":[13,13]}])"));
     auto& m = mod(*sim);
-    auto& eco = m.state(*sim).players[1];
+    auto& eco = sideEconomy(sim->world(), 1);
     Entity altar = findType(*sim, "altar", 1);
     Command t; t.player = 1; t.type = game::kCmdTrain; t.units = {altar}; t.param = m.rules().findType("bm");
     sim->submit(t);

@@ -95,8 +95,8 @@ TEST(progression_critical_hit_and_paid_bounty_metadata) {
         }
     }
     CHECK(deaths==1 && rewards==2 && goldPaid==3_fx && woodPaid==5_fx);
-    CHECK(m.state(*sim).players[1].stock[goldId]==10_fx);
-    CHECK(m.state(*sim).players[1].stock[woodId]==5_fx);
+    CHECK(sideEconomy(sim->world(), 1).stock[goldId]==10_fx);
+    CHECK(sideEconomy(sim->world(), 1).stock[woodId]==5_fx);
     sim->step();
     for(const auto& e:sim->events()) CHECK(e.type!=game::kEvBounty || e.subjectKey!=key);
 }

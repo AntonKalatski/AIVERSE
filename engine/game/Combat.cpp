@@ -833,8 +833,8 @@ void GameCore::sysDeath(Simulation& sim) {
         if (mechOn(sim)) mechOnDeath(sim, e);   // agent-mech: passengers, veterancy
         if (native_.has(kHookDeath)) native_.unitDied(*this, sim, e, owner, pos, silent);
         const uint16_t type = w.get<Unit>(e).type;
-        if (owner < gs.players.size() && !gs.players[owner].typeCountAll.empty() && gs.players[owner].typeCountAll[type] > 0)
-            gs.players[owner].typeCountAll[type]--;
+        if (owner < sideEconomySlots(w) && !sideEconomy(w, owner).typeCountAll.empty() && sideEconomy(w, owner).typeCountAll[type] > 0)
+            sideEconomy(w, owner).typeCountAll[type]--;
         if (auto* ex = w.tryGet<Extractor>(e)) {
             // a destroyed refinery gives the geyser back with what was left in it
             auto* rs = w.tryGet<ResourceStock>(e);

@@ -55,7 +55,7 @@ void GameCore::mechTickSociety(Simulation& sim) {
             if (!g) { add.push_back(e); return; }
             g->timer += dt;
             if (g->timer < mt.growInterval) return;
-            const auto& eco = gs.players[o.player];
+            const auto& eco = sideEconomy(w, o.player);
             const UnitType& nt = rules_.types[mt.growUnit];
             if (eco.supplyUsed + nt.supplyUsed > eco.supplyCap && nt.supplyUsed > Real{}) return;   // no room: waits
             if (!canAfford(sim, o.player, mt.growCost)) return;
@@ -80,7 +80,7 @@ void GameCore::mechTickSociety(Simulation& sim) {
                 if (!claimed && o.player == b.player && rules_.types[u.type].mech.autonomous && dist2D(t.pos, b.pos) <= Real::fromInt(2)) claimed = true;
             });
             if (claimed) {
-                auto& st = gs.players[b.player].stock;
+                auto& st = sideEconomy(w, b.player).stock;
                 if (b.res >= 0) st[size_t(b.res)] = fxMax(Real{}, st[size_t(b.res)] - b.reward);
                 sim.emit({kEvTraded, b.player, kNullEntity, b.target, b.res, b.pos});
                 bs.erase(bs.begin() + ptrdiff_t(i));
@@ -145,7 +145,7 @@ void GameCore::mechTickSociety(Simulation& sim) {
             ms.roundPhase = 1;
             ms.phaseEnd = sim.tick() + uint32_t((M.fightTime * int64_t(rate)).floorInt());
         } else {   // fight over: survivors hurt the other players, then reset
-            std::vector<int> survivors(gs.players.size(), 0);
+            std::vector<int> survivors(sideEconomySlots(w), 0);
             w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
                 if (u.hp > Real{} && !rules_.types[u.type].structure && o.player < survivors.size() && w.has<Mobile>(e)) survivors[o.player]++;
             });
@@ -153,12 +153,12 @@ void GameCore::mechTickSociety(Simulation& sim) {
                 for (auto& p : sim.players())
                     for (auto& q : sim.players())
                         if (p.slot != q.slot && hostile(sim, p.slot, q.slot) && q.alive) {
-                            Real& lives = gs.players[q.slot].stock[size_t(M.livesRes)];
+                            Real& lives = sideEconomy(w, q.slot).stock[size_t(M.livesRes)];
                             lives = fxMax(Real{}, lives - M.damagePerUnit * survivors[p.slot]);
                         }
             for (auto& p : sim.players()) {
                 for (auto& a : M.roundIncome) addResource(sim, p.slot, a.res, a.value);
-                if (M.livesRes >= 0 && p.alive && gs.players[p.slot].stock[size_t(M.livesRes)] <= Real{}) {
+                if (M.livesRes >= 0 && p.alive && sideEconomy(w, p.slot).stock[size_t(M.livesRes)] <= Real{}) {
                     p.alive = false;
                     sim.emit({kEvPlayerDefeated, p.slot, kNullEntity, kNullEntity, 0, {}});
                 }
@@ -175,7 +175,7 @@ void GameCore::mechTickSociety(Simulation& sim) {
                 ms.roundPhase = 2;
                 if (M.livesRes >= 0) {   // most lives left wins
                     uint8_t best = 0; Real bl = Real::fromInt(-1);
-                    for (auto& p : sim.players()) if (p.alive && gs.players[p.slot].stock[size_t(M.livesRes)] > bl) { bl = gs.players[p.slot].stock[size_t(M.livesRes)]; best = p.slot; }
+                    for (auto& p : sim.players()) if (p.alive && sideEconomy(w, p.slot).stock[size_t(M.livesRes)] > bl) { bl = sideEconomy(w, p.slot).stock[size_t(M.livesRes)]; best = p.slot; }
                     if (best) gs.winnerTeam = teamOf(sim, best);
                 }
             } else {
@@ -195,7 +195,7 @@ bool GameCore::applyMechSocietyCommand(Simulation& sim, const Command& cmd) {
         if (!rules_.mech.autonomy) return true;
         const int res = int(cmd.param & 0xFF);
         const Real reward = Real::fromInt(cmd.param >> 8);
-        if (res >= int(rules_.resources.size()) || reward <= Real{} || gs.players[cmd.player].stock[size_t(res)] < reward) return true;
+        if (res >= int(rules_.resources.size()) || reward <= Real{} || sideEconomy(w, cmd.player).stock[size_t(res)] < reward) return true;
         Bounty b;
         b.player = cmd.player; b.res = int16_t(res); b.reward = reward; b.pos = flat(cmd.point);
         if (w.alive(cmd.target) && w.has<Unit>(cmd.target) && hostile(sim, cmd.player, w.get<Owner>(cmd.target).player)) { b.target = cmd.target; b.pos = w.get<Transform>(cmd.target).pos; }

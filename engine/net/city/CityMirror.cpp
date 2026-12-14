@@ -229,9 +229,9 @@ void Mirror::apply() {
     if (game::DirectControl* td = m.directControl(); td && td->active())
         if (auto* ts = td->store(sim_); ts && client_.slot() < ts->pilots.size()) ts->pilots[client_.slot()].hero = hero_;
     // His money, as the UI reads it.
-    if (game::Commerce* c = m.commerce(); c && c->active() && client_.slot() < m.state(sim_).players.size()) {
+    if (game::Commerce* c = m.commerce(); c && c->active() && client_.slot() < sideEconomySlots(w)) {
         if (bound_ != client_.slot()) { c->bind(sim_, client_.slot(), 1); bound_ = client_.slot(); }
-        m.state(sim_).players[client_.slot()].stock[size_t(c->rules().currency)] = fromQ16(client_.account().cash);
+        sideEconomy(w, client_.slot()).stock[size_t(c->rules().currency)] = fromQ16(client_.account().cash);
         if (auto* st = c->store(sim_); st && st->slotRec[bound_]) st->accounts[st->slotRec[bound_]].debt = fromQ16(client_.account().debt);
     }
 }

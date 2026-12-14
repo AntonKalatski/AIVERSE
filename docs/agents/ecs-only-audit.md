@@ -163,7 +163,8 @@
 |---|---|
 | E0 | `engine/sim/SystemAccess.h`, `Simulation::addSystem(SystemAccess, fn)`, аудит доступа, профайлер Studio, CTest `ecs_only_engine` и `ecs_system_access`; первые объявленные системы — `engine/mechanics/EcsTimedMechanics.h`. |
 | E1.1 | Места игроков `Simulation` — сущности: компонент `PlayerInfo`, ресурс `PlayerRoster` (слот → сущность), `Simulation::players()` — представление над World, `playerEntity(slot)`. Формат сохранения не изменился; снимки и checksum несут места вместе с World. CTest `ecs_player_entities_test`. |
-| E1.2 | экономика игроков `GameState::players` (`PlayerEconomy`) → компоненты на сущностях игроков: не начато |
+| E1.2 | `GameState::players` убран: `PlayerEconomy` — компонент на сущностях сторон (места 1..N; нейтральная сторона, слот 0, — ресурс мира `NeutralSide`), ресурс `SideRoster`, доступ `game::sideEconomy(w, slot)`, `sideEconomySlots(w)`, `sideEconomies(w)`. Поток сохранения и checksum прежние. |
+| E1.3 | туман, видимые клетки, память тумана, территория, autoBuilt, рука, possessed, способности игроков в `GameState` → компоненты сторон: не начато |
 | E2–E9 | не начаты |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

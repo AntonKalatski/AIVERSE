@@ -501,7 +501,7 @@ TEST(gameplay_scale_freezes_gameplay_systems) {
         auto& gs = mod(*sim).state(*sim);
         if (pct >= 0) gs.trig.vars["gameplay_scale"] = Real::fromRatio(pct, 100);
         run(*sim, 20);
-        return gs.players[1].stock[0].toInt();
+        return game::sideEconomy(sim->world(), 1).stock[0].toInt();
     };
     const int64_t normal = income(-1), frozen = income(0), half = income(50), full = income(100);
     CHECK(normal >= 19 && frozen == 0 && full == normal);

@@ -58,18 +58,18 @@ void GameCore::withdrawGoods(Simulation& sim, uint8_t player, uint16_t res, Real
 void GameCore::syncStorehouses(Simulation& sim) {
     GameState& gs = state(sim);
     const Real dt = sim.dt();
-    for (size_t p = 1; p < gs.players.size(); ++p)
+    for (size_t p = 1; p < sideEconomySlots(sim.world()); ++p)
         for (size_t r = 0; r < rules_.resources.size(); ++r) {
             if (!isGood(uint16_t(r))) continue;
-            Real inc = gs.players[p].income[r] * dt;
+            Real inc = sideEconomy(sim.world(), p).income[r] * dt;
             if (inc > Real{}) depositGoods(sim, uint8_t(p), uint16_t(r), inc);
             else if (inc < Real{}) withdrawGoods(sim, uint8_t(p), uint16_t(r), -inc);
         }
-    for (auto& p : gs.players)
+    for (auto& p : sideEconomies(sim.world()))
         for (size_t r = 0; r < rules_.resources.size(); ++r) if (isGood(uint16_t(r))) p.stock[r] = Real{};
     sim.world().each<Inventory, Unit, Owner>([&](Entity, Inventory& inv, Unit& u, Owner& o) {
-        if (o.player == 0 || o.player >= gs.players.size() || (u.flags & kUnitUnderConstruction) || rules_.types[u.type].storeCapacity <= Real{}) return;
-        for (size_t r = 0; r < rules_.resources.size(); ++r) if (isGood(uint16_t(r))) gs.players[o.player].stock[r] += inv.have[r];
+        if (o.player == 0 || o.player >= sideEconomySlots(sim.world()) || (u.flags & kUnitUnderConstruction) || rules_.types[u.type].storeCapacity <= Real{}) return;
+        for (size_t r = 0; r < rules_.resources.size(); ++r) if (isGood(uint16_t(r))) sideEconomy(sim.world(), o.player).stock[r] += inv.have[r];
     });
 }
 
@@ -133,7 +133,7 @@ void GameCore::applySettlersCommand(Simulation& sim, const Command& cmd) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     const uint8_t pl = cmd.player;
-    if (!rules_.roadNetwork.enabled || pl == 0 || pl >= gs.players.size()) return;
+    if (!rules_.roadNetwork.enabled || pl == 0 || pl >= sideEconomySlots(w)) return;
     auto pave = [&](const std::vector<size_t>& cells) {
         std::vector<Amount> cost = rules_.roadNetwork.cost;
         for (auto& c : cost) c.value = c.value * int64_t(cells.size());
@@ -287,7 +287,7 @@ void GameCore::sysSettlers(Simulation& sim) {
     struct Deplete { Entity node; Real amount; int cell; };
     std::vector<Deplete> depletes;
     w.each<Workshop, Inventory, Unit, Owner, Transform>([&](Entity e, Workshop& ws, Inventory& inv, Unit& u, Owner& o, Transform& tr) {
-        if ((u.flags & (kUnitUnderConstruction | kUnitDisabled)) || o.player == 0 || o.player >= gs.players.size()) return;
+        if ((u.flags & (kUnitUnderConstruction | kUnitDisabled)) || o.player == 0 || o.player >= sideEconomySlots(w)) return;
         const RecipeDef& rc = rules_.types[u.type].recipe;
         auto source = [&](Entity& node, int& cell) -> bool {
             node = kNullEntity; cell = -1;
@@ -303,7 +303,7 @@ void GameCore::sysSettlers(Simulation& sim) {
         };
         // goods live in the building; player-wide resources (buildings gather
         // straight into the stock) are taken from and credited to the player
-        auto& eco = gs.players[o.player];
+        auto& eco = sideEconomy(w, o.player);
         if (!ws.running) {
             for (auto& a : rc.in) if ((isGood(a.res) ? inv.have[a.res] : eco.stock[a.res]) < a.value) return;
             for (auto& a : rc.out) if (isGood(a.res) && inv.have[a.res] >= a.value * rc.buffer) return;
@@ -313,7 +313,7 @@ void GameCore::sysSettlers(Simulation& sim) {
             ws.running = true;
             ws.progress = Real{};
         }
-        ws.progress += dt * gs.players[o.player].productionMult * stat(sim, e, Stat::ProductionSpeed) / rc.time;
+        ws.progress += dt * sideEconomy(w, o.player).productionMult * stat(sim, e, Stat::ProductionSpeed) / rc.time;
         if (ws.progress < kOne) return;
         Entity node; int cell;
         if (!source(node, cell)) return; // resource ran out meanwhile: wait
@@ -352,7 +352,7 @@ void GameCore::sysSettlers(Simulation& sim) {
         if (!loaded) if (auto* fi = w.tryGet<Inventory>(c.from)) fi->reserved[size_t(c.res)] += c.amount;
         if (auto* ti = w.tryGet<Inventory>(c.to)) ti->incoming[size_t(c.res)] += loaded ? c.loaded : c.amount;
     });
-    for (size_t p = 1; p < gs.players.size(); ++p) {
+    for (size_t p = 1; p < sideEconomySlots(w); ++p) {
         struct Bld { Entity e; Vec3 pos; bool store, work, site; Real cap; };
         std::vector<Bld> blds;
         std::vector<Entity> idle;

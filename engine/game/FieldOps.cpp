@@ -158,8 +158,8 @@ Real FieldOps::wind(Simulation& sim) const { auto* st = store(sim); return st ? 
 // Progressive payment: pays `cost * step`, less when short (the ratio of the scarcest resource). Returns the step paid.
 Real FieldOps::payStep(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real step) {
     GameState& gs = m_->state(sim);
-    if (step <= Real{} || player >= gs.players.size()) return Real{};
-    PlayerEconomy& eco = gs.players[player];
+    if (step <= Real{} || player >= sideEconomySlots(sim.world())) return Real{};
+    PlayerEconomy& eco = sideEconomy(sim.world(), player);
     const Rules& R = m_->rules();
     Real ratio = kOne;
     for (auto& c : cost) {
@@ -323,9 +323,9 @@ void FieldOps::economy(Simulation& sim) {
     GameState& gs = m_->state(sim);
     const Real wnd = wind(sim);
     w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
-        if (u.type >= types_.size() || types_[u.type].ambient.empty() || o.player == 0 || o.player >= gs.players.size()) return;
+        if (u.type >= types_.size() || types_[u.type].ambient.empty() || o.player == 0 || o.player >= sideEconomySlots(w)) return;
         if (u.hp <= Real{} || (u.flags & (kUnitUnderConstruction | kUnitDisabled))) return;
-        for (const AmbientIncome& a : types_[u.type].ambient) gs.players[o.player].income[a.res] += a.amount * (a.source == 0 ? wnd : ambient_.tidal);
+        for (const AmbientIncome& a : types_[u.type].ambient) sideEconomy(w, o.player).income[a.res] += a.amount * (a.source == 0 ? wnd : ambient_.tidal);
     });
 }
 
@@ -360,7 +360,7 @@ void FieldOps::tick(Simulation& sim) {
             auto it = findEntry(st.stocks, e);
             if (it == st.stocks.end()) { fresh.push_back({e, 0, Real{}}); return; }
             if (it->count >= sd.max) return;
-            const Real mult = m_->state(sim).players[o.player].productionMult;
+            const Real mult = sideEconomy(w, o.player).productionMult;
             Real step = fxMin(kOne - it->progress, sim.dt() * mult / sd.time);
             step = sd.cost.empty() ? step : payStep(sim, o.player, sd.cost, step);
             it->progress += step;

@@ -247,9 +247,9 @@ TEST(bw_player_skills_loadout_levels_auto) {
     cast(*sim, 1, "steal", P(36, 8), b1); run(*sim, 0.2);
     CHECK(gs.playerAbilities[1][size_t(paIndex(*sim, "possession"))].owned);
     // break all magic: player statuses gone
-    CHECK(!gs.players[2].statuses.empty());
+    CHECK(!sideEconomy(w, 2).statuses.empty());
     cast(*sim, 1, "breakmagic", P(1, 1)); run(*sim, 0.2);
-    CHECK(gs.players[2].statuses.empty());
+    CHECK(sideEconomy(w, 2).statuses.empty());
     CHECK(m.canUsePlayerAbility(*sim, 2, paIndex(*sim, "bomb")));
     // enemy cooldowns +20 s
     cast(*sim, 1, "slowdown", P(36, 8), b1); run(*sim, 0.2);

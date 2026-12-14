@@ -76,8 +76,7 @@ public:
     // Report actual stock changes after conversion, caps and goods storage.
     void payUnitBounty(Simulation& sim, Entity victim, uint8_t recipient) {
         auto& world = sim.world();
-        auto& players = state(sim).players;
-        if (!recipient || recipient >= players.size() || !world.alive(victim)) return;
+        if (!recipient || recipient >= sideEconomySlots(world) || !world.alive(victim)) return;
         const auto* unit = world.tryGetConst<Unit>(victim);
         const auto* owner = world.tryGetConst<Owner>(victim);
         const auto* transform = world.tryGetConst<Transform>(victim);
@@ -87,9 +86,9 @@ public:
         const uint16_t type = unit->type, victimOwner = owner->player;
         const Entity killer = unit->lastHitBy;
         const Vec3 pos = transform->pos;
-        const auto before = players[recipient].stock;
+        const auto before = sideEconomy(world, recipient).stock;
         for (const auto& amount : bounty) addResource(sim, recipient, amount.res, amount.value);
-        const auto& after = players[recipient].stock;
+        const auto& after = sideEconomy(world, recipient).stock;
         for (size_t res = 0; res < after.size() && res < before.size() && res < UINT16_MAX; ++res) {
             const Real credited = after[res] - before[res];
             if (credited <= Real{}) continue;
