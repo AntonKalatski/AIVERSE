@@ -297,6 +297,10 @@ struct Mobile {
     int8_t pathWaitPriority = 0; // orders 1, re-paths 0
     uint8_t pathWaitSoft = 0;    // around allies (soft cells)
     uint8_t pathWaitClear = 0;   // clearance of the search
+    // pipelined avoidance (rules movement.avoidanceTiming "pipelined"): the ORCA velocity solved from the previous tick,
+    // applied on tick planTick (save version 17)
+    Vec2 plan{};
+    uint32_t planTick = 0;
 };
 
 struct Orders { std::vector<Order> queue; };

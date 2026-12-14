@@ -27,12 +27,103 @@ const int kOrcaTwin = compute::computeTwinIndex("nav.orca");
 
 void GameCore::OrcaGpuDeleter::operator()(nav::OrcaGpuBatch* p) const { delete p; }
 
+// Pipelined avoidance (rules movement.avoidanceTiming "pipelined"): the ORCA batch recorded on tick N, solved before tick
+// N + 1 applies it. The layout is the GPU batch's: entries [0, S) are the solved agents with their neighbour rows,
+// then every agent and every static collider as list-less neighbours. `bodies` keeps the same entries in Real for
+// the CPU solve, so the CPU and the GPU twin solve exactly the same packet.
+struct GameCore::AvoidanceJob {
+    struct Body { Vec2 p, v, pref; Real r, speed; };
+    uint32_t applyTick = 0;
+    uint64_t restoreSerial = 0, id = 0;
+    bool wantAsync = false, wantBlocking = false, submitted = false;
+    uint32_t k = 0;
+    Real invTH{}, invDt{};
+    std::vector<Entity> entities;   // [0, S)
+    std::vector<Body> bodies;       // [0, S + N + M)
+    std::vector<nav::GpuOrcaAgent> packed;
+    std::vector<uint32_t> table;    // (k + 1) per entry: count, then target entry | 0x80000000 (responsibility 1/2)
+    std::shared_ptr<nav::OrcaGpuBatch::AsyncResult> slot;
+};
+void GameCore::AvoidanceJobDeleter::operator()(AvoidanceJob* p) const { delete p; }
+
+void GameCore::setOrcaAvailability() {
+    if (!compute_.policy) return;
+    compute_.policy->setGpuAvailable(kOrcaTwin, (computeDevice_ && nav::GpuOrca::supported(*computeDevice_)) ||
+                                                    (asyncDevice_ && nav::GpuOrca::residentSupported(*asyncDevice_)));
+}
+
 void GameCore::setCompute(const compute::ComputeContext& ctx, gfx::Device* device) {
     if (device != computeDevice_) { orcaGpu_.reset(); liquaGpu_.reset(); }   // GPU buffers belong to the old device
     compute_ = ctx;
     computeDevice_ = device;
-    if (compute_.policy) compute_.policy->setGpuAvailable(kOrcaTwin, device && nav::GpuOrca::supported(*device));
+    setOrcaAvailability();
     setLiquaCompute();
+}
+
+void GameCore::setAsyncCompute(gfx::Device* device) {
+    if (device != asyncDevice_) {
+        orcaAsync_.reset();   // buffers belong to the old device; a batch in flight there is solved on the CPU
+        if (avoidanceJob_) avoidanceJob_->slot.reset();
+    }
+    asyncDevice_ = device;
+    setOrcaAvailability();
+}
+
+void GameCore::submitAsyncCompute(gfx::Device& device) {
+    AvoidanceJob* j = avoidanceJob_.get();
+    if (!j || j->submitted || !j->wantAsync || asyncDevice_ != &device) return;
+    j->submitted = true;   // one attempt per batch
+    if (!orcaAsync_) orcaAsync_.reset(new nav::OrcaGpuBatch());
+    auto slot = std::make_shared<nav::OrcaGpuBatch::AsyncResult>();
+    if (orcaAsync_->submit(device, compute_.profiler, j->packed, j->table, j->k, j->invTH, j->invDt, j->id, slot)) {
+        j->slot = std::move(slot);
+        ++asyncStats_.submitted;
+    } else if (!orcaAsync_->ready(device) && compute_.policy) {
+        compute_.policy->setGpuAvailable(kOrcaTwin, computeDevice_ && nav::GpuOrca::supported(*computeDevice_));   // kernels refused
+    }
+}
+
+void GameCore::collectAvoidance(Simulation& sim) {
+    if (!avoidanceJob_) return;
+    std::unique_ptr<AvoidanceJob, AvoidanceJobDeleter> job = std::move(avoidanceJob_);
+    // a load or a state restore since the batch was recorded: its Mobile::plan came with the restored state
+    if (job->applyTick != sim.tick() || job->restoreSerial != sim.stateRestoreSerial()) return;
+    const uint32_t S = uint32_t(job->entities.size());
+    std::vector<Vec2> v;
+    if (job->slot && job->slot->done && job->slot->ok && job->slot->id == job->id && job->slot->velocities.size() >= S) {
+        v.assign(job->slot->velocities.begin(), job->slot->velocities.begin() + S);
+        ++asyncStats_.gpuApplied;
+    } else if (job->wantBlocking && computeDevice_) {
+        if (!orcaGpu_) orcaGpu_.reset(new nav::OrcaGpuBatch());
+        if (orcaGpu_->run(*computeDevice_, compute_.profiler, job->packed, job->table, job->k, job->invTH, job->invDt, v)) v.resize(S);
+        else { v.clear(); if (compute_.policy) compute_.policy->setGpuAvailable(kOrcaTwin, false); }
+    }
+    if (v.size() != S) {
+        const auto t0 = std::chrono::steady_clock::now();
+        v.resize(S);
+        std::vector<Line> lines;
+        for (uint32_t s = 0; s < S; ++s) {
+            const AvoidanceJob::Body& a = job->bodies[s];
+            const uint32_t* row = job->table.data() + size_t(s) * (job->k + 1);
+            lines.clear();
+            for (uint32_t i = 0; i < row[0]; ++i) {
+                const AvoidanceJob::Body& b = job->bodies[row[1 + i] & 0x7fffffffu];
+                const Real resp = (row[1 + i] & 0x80000000u) ? kHalf : kOne;
+                lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, job->invTH, job->invDt, resp));
+            }
+            v[s] = nav::orcaSolve(lines, a.speed, a.pref);
+        }
+        ++asyncStats_.cpuSolved;
+        if (compute_.profiler)
+            compute_.profiler->addCall(kOrcaTwin, compute::ComputePath::Cpu,
+                                       uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count()));
+    }
+    World& w = sim.world();
+    for (uint32_t s = 0; s < S; ++s)
+        if (Mobile* m = w.alive(job->entities[s]) ? w.tryGet<Mobile>(job->entities[s]) : nullptr) {
+            m->plan = v[s];
+            m->planTick = job->applyTick;
+        }
 }
 
 void GameCore::moveAgents(Simulation& sim) {
@@ -44,6 +135,8 @@ void GameCore::moveAgents(Simulation& sim) {
     const Real invTH = kOne / fxMax(rules_.movement.timeHorizon, Real::fromRatio(1, 10));
     const Real invDt = kOne / dt;
     const int K = rules_.movement.neighbors;
+    const bool pipelined = rules_.movement.pipelinedAvoidance;
+    if (pipelined) collectAvoidance(sim);   // last tick's batch: velocities for this tick (Mobile::plan)
     // ORCA solve path ("nav.orca"): the policy picks CPU or the GPU twin; both give bit-identical velocities. On the
     // GPU each moving agent records its neighbour list (agents, then static colliders appended as zero-velocity
     // pseudo agents) instead of solving, and one batch solves them all after the loop.
@@ -127,8 +220,12 @@ void GameCore::moveAgents(Simulation& sim) {
         cells.build(gw, gh, agents.size(), [&](size_t i) {
             return spatial::DenseCellLists::clampedCell(agents[i].p.x.floorInt(), agents[i].p.y.floorInt(), gw, gh);
         });
+    bool gpuChosen = false;
     if (compute_.policy)   // the policy also learns the batch size from this call
-        orcaOnGpu = compute_.choose(kOrcaTwin, {uint32_t(agents.size()), false, true}) == compute::ComputePath::Gpu && orcaOnGpu;
+        gpuChosen = compute_.choose(kOrcaTwin, {uint32_t(agents.size()), false, true}) == compute::ComputePath::Gpu;
+    orcaOnGpu = gpuChosen && orcaOnGpu;
+    // pipelined: every tick records the batch (neighbour rows, as for the GPU) and applies last tick's velocities
+    const bool orcaBatch = orcaOnGpu || (pipelined && orcaK > 0);
     std::vector<uint32_t> orcaRow;   // neighbour entries of the agent being processed (GPU path)
     auto nearer = [&](const std::pair<Real, int32_t>& x, const std::pair<Real, int32_t>& y) {
         return x.first != y.first ? x.first < y.first : agents[size_t(x.second)].e.index < agents[size_t(y.second)].e.index;
@@ -183,7 +280,7 @@ void GameCore::moveAgents(Simulation& sim) {
             if (a.goal >= 0 && ally && b.goal == a.goal) continue;
             if (a.goal >= 0 && ally && b.arrived == a.goal) {   // settled part of the crowd: a static obstacle to go around
                 ++used;
-                if (orcaOnGpu) orcaRow.push_back(uint32_t(bi));
+                if (orcaBatch) orcaRow.push_back(uint32_t(bi));
                 else lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, kOne));
                 continue;
             }
@@ -197,7 +294,7 @@ void GameCore::moveAgents(Simulation& sim) {
             }
             ++used;
             Real resp = b.moving ? kHalf : kOne;   // standing units don't dodge: take the whole avoidance
-            if (orcaOnGpu) orcaRow.push_back(uint32_t(bi) | (b.moving ? 0x80000000u : 0u));
+            if (orcaBatch) orcaRow.push_back(uint32_t(bi) | (b.moving ? 0x80000000u : 0u));
             else lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, resp));
         }
         // static colliders (Colliders.h) on the swept path: obstacles that never move, so the walker takes the
@@ -217,7 +314,7 @@ void GameCore::moveAgents(Simulation& sim) {
                 const Vec2 off = rel - ray * along;
                 const Real clear = a.r + c.r + Real::fromRatio(1, 8);
                 if (off.lengthSq() > clear * clear) return;
-                if (orcaOnGpu) {   // pseudo agent index resolved after the loop (statics follow the agents)
+                if (orcaBatch) {   // pseudo agent index resolved after the loop (statics follow the agents)
                     orcaRow.push_back(uint32_t(orcaStatics.size()) | 0x40000000u);
                     orcaStatics.push_back({c.p, c.r});
                 } else {
@@ -241,8 +338,8 @@ void GameCore::moveAgents(Simulation& sim) {
                 a.nv = a.pref;
             }
         }
-        if (orcaOnGpu ? orcaRow.empty() : lines.empty()) continue;
-        if (orcaOnGpu) {
+        if (orcaBatch ? orcaRow.empty() : lines.empty()) continue;
+        if (orcaBatch) {
             orcaSolveList.push_back(uint32_t(&a - agents.data()));
             orcaNb.push_back(uint32_t(orcaRow.size()));
             orcaNb.insert(orcaNb.end(), orcaRow.begin(), orcaRow.end());
@@ -254,7 +351,45 @@ void GameCore::moveAgents(Simulation& sim) {
         if (compute_.profiler)
             orcaCpuNs += uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
     }
-    if (!orcaSolveList.empty()) {
+    if (pipelined && !orcaSolveList.empty()) {
+        // record this tick's batch for the next tick, and apply the one recorded last tick (planTick == tick)
+        auto job = std::unique_ptr<AvoidanceJob, AvoidanceJobDeleter>(new AvoidanceJob());
+        const uint32_t S = uint32_t(orcaSolveList.size()), N = uint32_t(agents.size());
+        auto target = [&](uint32_t e) { return (e & 0x40000000u) ? S + N + (e & 0x3fffffffu) : S + (e & 0x3fffffffu); };
+        job->applyTick = tick + 1;
+        job->restoreSerial = sim.stateRestoreSerial();
+        job->id = ++avoidanceJobSeq_;
+        job->k = orcaK;
+        job->invTH = invTH;
+        job->invDt = invDt;
+        job->wantAsync = gpuChosen && asyncDevice_ && orcaK <= nav::kGpuOrcaMaxNeighbours;
+        job->wantBlocking = !job->wantAsync && orcaOnGpu;
+        job->bodies.reserve(size_t(S) + N + orcaStatics.size());
+        for (uint32_t i : orcaSolveList) {
+            const Agent& a = agents[i];
+            job->entities.push_back(a.e);
+            job->bodies.push_back({a.p, a.v, a.pref, a.r, a.speed});
+        }
+        for (const Agent& a : agents) job->bodies.push_back({a.p, a.v, a.pref, a.r, a.speed});
+        for (const auto& [p, r] : orcaStatics) job->bodies.push_back({p, Vec2{}, Vec2{}, r, Real{}});
+        job->table.assign(job->bodies.size() * (orcaK + 1), 0u);
+        for (uint32_t s = 0; s < S; ++s) {
+            const uint32_t* row = orcaNb.data() + size_t(s) * (orcaK + 1);
+            uint32_t* out = job->table.data() + size_t(s) * (orcaK + 1);
+            out[0] = row[0];
+            for (uint32_t j = 0; j < row[0]; ++j) out[1 + j] = target(row[1 + j] & 0x7fffffffu) | (row[1 + j] & 0x80000000u);
+        }
+        if (job->wantAsync || job->wantBlocking) {
+            job->packed.reserve(job->bodies.size());
+            for (const auto& b : job->bodies) job->packed.push_back(nav::packGpuOrcaAgent(b.p, b.v, b.r, b.speed, b.pref));
+        }
+        for (uint32_t i : orcaSolveList) {
+            Agent& a = agents[i];
+            if (const Mobile* m = w.tryGet<Mobile>(a.e); m && m->planTick == tick) a.nv = m->plan;
+        }
+        avoidanceJob_ = std::move(job);
+        ++asyncStats_.batches;
+    } else if (!orcaSolveList.empty()) {
         // GPU batch: entries [0, S) are the solved agents with their lists, then every agent (S + i) and every static
         // collider (S + N + j) as list-less neighbours; entry bit 0x80000000 = responsibility 1/2 as on the CPU.
         const uint32_t S = uint32_t(orcaSolveList.size()), N = uint32_t(agents.size()), M = uint32_t(orcaStatics.size());

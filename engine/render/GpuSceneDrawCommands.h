@@ -75,6 +75,11 @@ struct GpuDrawPolicy {
         return p;
     }
     bool available(const gfx::Device& d) const {
+        // WebGPU (W6): the Vulkan kernel through the WGSL pack, resident compute only. Opt-in until real-device
+        // checks: AIVERSE_GPU_AUTHORED_DRAWS=1 (web: ?env AIVERSE_GPU_AUTHORED_DRAWS=1 or the host's setenv).
+        if (d.info().backend==gfx::Backend::WebGPU)
+            return authored && explicitAuthored && d.supportsResidentCompute() &&
+                   d.supportsGpuAuthoredIndirectDraw() && d.gpuHealthy();
         return authored && (d.info().backend==gfx::Backend::Metal || d.info().backend==gfx::Backend::Vulkan) &&
                d.supportsCompute() && d.supportsGpuAuthoredIndirectDraw() && d.gpuHealthy();
     }
@@ -97,10 +102,12 @@ public:
         for (const auto& r : records)
             if (r.lodCount && (r.lodFirst >= levels.size() ||
                                r.lodCount > levels.size()-r.lodFirst)) return false;
-        const bool vulkan=device.info().backend==gfx::Backend::Vulkan;
+        // WebGPU runs the Vulkan kernel (same compute ABI) on resident compute.
+        const bool vulkan=device.info().backend==gfx::Backend::Vulkan ||
+                          device.info().backend==gfx::Backend::WebGPU;
         if ((!vulkan && device.info().backend != gfx::Backend::Metal) ||
             (vulkan && !device.supportsGpuAuthoredIndirectDraw()) ||
-            !device.supportsCompute() || !frameSerial || records.empty() ||
+            !device.supportsResidentCompute() || !frameSerial || records.empty() ||
             records.size() > UINT32_MAX) return false;
         if (!pipeline_.valid()) {
             gfx::ComputeDesc desc{kMetalSource, kGpuSceneDrawVulkan, "GPU indexed draw command generator"};
@@ -177,14 +184,18 @@ public:
         // Metal validates kernel argument buffers before executing branches.
         // Invalidate before attempting growth. A failed allocation can keep
         // the old buffer alive, but it must never certify a future replacement.
-        if (!slot.visibleCount.valid() || slot.visibleCountCapacity<sizeof(uint32_t)+levels.size_bytes())
+        if (!slot.visibleCount.valid() ||
+            slot.visibleCountCapacity<sizeof(uint32_t)+std::max(levels.size_bytes(),sizeof(GpuLodLevel)))
             slot.lastLevels.clear();
         if (!allocate(device, slot.compacted, slot.compactedCapacity,
                       compact ? records.size() * sizeof(GpuCompactedDrawRecord)
                               : sizeof(GpuCompactedDrawRecord),
                       "GPU dense visible draw records") ||
+            // At least one LodLevel: WebGPU validates the binding against the shader's minimum size (the
+            // counter plus one runtime-array element), even when no LOD range is read.
             !allocate(device, slot.visibleCount, slot.visibleCountCapacity,
-                      sizeof(uint32_t)+levels.size_bytes(), "GPU visible draw count and LOD ranges")) return false;
+                      sizeof(uint32_t)+std::max(levels.size_bytes(),sizeof(GpuLodLevel)),
+                      "GPU visible draw count and LOD ranges")) return false;
         // Same frame / view lifetime as the indirect commands. Updating the
         // counter never overwrites the ranges used by this dispatch.
         if (!levels.empty() && (slot.lastLevels.size()!=levels.size() ||

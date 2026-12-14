@@ -103,7 +103,16 @@ async def run(args):
                 if args.target_from_task and args.target_from_task not in fb["task"]:
                     print("agent: %s not advertised in the task: nothing proposed" % args.target_from_task, flush=True)
                     return 4
-                raw = Path(args.payload_file).read_bytes()
+                if args.module:
+                    # Web Debug dynamic build (livepatch-web-code): upload the side module, propose its hash.
+                    up = tool_json(await mcp.call_tool("livepatch_upload_module", {
+                        "module_id": args.target[5:],
+                        "wasm_base64": base64.b64encode(Path(args.module).read_bytes()).decode()}))
+                    print("agent: livepatch_upload_module %s sha256 %s (%d bytes)" %
+                          (args.target, up["sha256"][:16], up["bytes"]), flush=True)
+                    raw = json.dumps(up["payload"]).encode()
+                else:
+                    raw = Path(args.payload_file).read_bytes()
                 pid = secrets.token_hex(16)
                 res = tool_json(await mcp.call_tool("livepatch_propose", {
                     "feedback_id": fid, "patch_id": pid, "kind": args.kind, "target": args.target,
@@ -155,12 +164,16 @@ def main():
     p.add_argument("--kind", help="Propose this patch kind instead of the Material default (e.g. Ui, Logic, Object)")
     p.add_argument("--target", help="Target for --kind (e.g. ui:hud.rml, code:<id>, native:<id>, rules, world)")
     p.add_argument("--payload-file", help="Exact payload bytes for --kind (a packer's output or a UI file's text)")
+    p.add_argument("--module", help="With --kind Logic --target code:<id>: a WebAssembly side module for a web Debug "
+                                     "build; uploaded with livepatch_upload_module, the payload names its hash")
     p.add_argument("--target-from-task", help="Refuse unless the device advertised this text in the task")
     p.add_argument("--note", default="", help="Short reply shown in MARKUP next to the proposal")
     p.add_argument("--save-dir", help="Save the marked screenshot the agent received (evidence)")
     args = p.parse_args()
-    if args.kind and not (args.target and args.payload_file):
-        p.error("--kind needs --target and --payload-file")
+    if args.module and not (args.kind == "Logic" and (args.target or "").startswith("code:")):
+        p.error("--module needs --kind Logic --target code:<id>")
+    if args.kind and not (args.target and (args.payload_file or args.module)):
+        p.error("--kind needs --target and --payload-file (or --module)")
     sys.exit(asyncio.run(run(args)))
 
 

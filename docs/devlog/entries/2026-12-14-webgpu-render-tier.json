@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-14-webgpu-render-tier",
+  "date": "2026-12-14",
+  "system": "render",
+  "title": "WebGPU: compute-GI и GPU-отрисовка в браузере",
+  "titleEn": "WebGPU: compute GI and GPU-driven draws in the browser",
+  "summary": "Веб-сборка на WebGPU получила вычислительное GI с одним отскоком света и отрисовку моделей по аргументам, которые пишет GPU. Всё работает без ASYNCIFY, как в игре: страница никогда не ждёт GPU, результаты приходят через асинхронные чтения и GPU-фенсы.",
+  "summaryEn": "The WebGPU web build gained one-bounce compute GI and model draws from arguments written on the GPU. Everything runs without ASYNCIFY, as in the game: the page never waits for the GPU, results arrive through asynchronous reads and GPU fences.",
+  "body": [
+    "Новый запрос RHI supportsResidentCompute: compute, результаты которого остаются на GPU или возвращаются только асинхронно. У WebGPU появились фенсы (OnSubmittedWorkDone) и асинхронное чтение текстур, поэтому GPU-GI (GiGpuSmallScene) и его мост работают в браузере, не блокируя кадр.",
+    "Отрисовка моделей по аргументам с GPU: ядро отсечения по пирамиде видимости пишет команды DrawIndexedIndirect, рендер рисует их без чтения на CPU. На WebGPU пока по включению (AIVERSE_GPU_AUTHORED_DRAWS=1).",
+    "Для игры: правило movement.avoidanceTiming \"pipelined\" применяет скорости ORCA на следующем тике, чтобы их можно было считать на GPU между тиками. По умолчанию всё как раньше."
+  ],
+  "bodyEn": [
+    "A new RHI query, supportsResidentCompute: compute whose results stay on the GPU or come back only asynchronously. WebGPU gained fences (OnSubmittedWorkDone) and asynchronous texture reads, so GPU GI (GiGpuSmallScene) and its bridge run in the browser without blocking a frame.",
+    "Model draws from GPU-written arguments: a frustum culling kernel writes DrawIndexedIndirect commands and the renderer draws them with no CPU readback. On WebGPU it is opt-in for now (AIVERSE_GPU_AUTHORED_DRAWS=1).",
+    "For games: rules movement.avoidanceTiming \"pipelined\" applies ORCA velocities on the next tick so they can be solved on the GPU between ticks. The default is unchanged."
+  ],
+  "status": "in-progress",
+  "verified": "Linux, Chromium без окна, WebGPU на SwiftShader: двойник GI 0,026% от пика; страница webgpu-gi: кадр с GPU-GI против CPU-GI отличается максимум на 1/255 (PSNR 84 дБ); 32 из 32 моделей нарисованы по аргументам с GPU, кадр совпал с обычным. Vulkan (lavapipe): двойник GI 0,065%; асинхронный ORCA в игре даёт те же контрольные суммы, что CPU, и с пропусками кадров, и с сохранением/загрузкой. aiverse_tests: 279 864 проверки, 0 ошибок.",
+  "verifiedEn": "Linux, headless Chromium, WebGPU on SwiftShader: GI twin 0.026% of peak; webgpu-gi page: GPU GI frame vs CPU GI frame at most 1/255 apart (PSNR 84 dB); 32 of 32 models drawn from GPU arguments, frame identical to the ordinary one. Vulkan (lavapipe): GI twin 0.065%; the game's async ORCA gives the CPU's checksums, also with missing frames and with save/load. aiverse_tests: 279,864 checks, 0 failed.",
+  "limits": "Не проверено на настоящих GPU в браузерах (Chrome на Mac и Android, Safari, Firefox) и на Mac/Metal. Ядро ORCA на SwiftShader вешает GPU-процесс, поэтому асинхронный ORCA в веб-игре пока выключен. Ещё не сделаны Hi-Z-отсечение и виртуальные тени на WebGPU.",
+  "limitsEn": "Not checked on real browser GPUs (Chrome on Mac and Android, Safari, Firefox) or on Mac/Metal. The ORCA kernel hangs SwiftShader's GPU process, so async ORCA stays off in the web game for now. Hi-Z culling and virtual shadows on WebGPU are not done yet.",
+  "branch": "claude/project-thread-ewbez9",
+  "commit": "",
+  "author": "webgpu",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-webgpu-render-tier/gi-off.jpg",
+      "caption": "Комната без GI: в тени у стен только прямой свет.",
+      "captionEn": "The room without GI: only direct light in the shade by the walls."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-webgpu-render-tier/gi-gpu.jpg",
+      "caption": "Тот же кадр с GPU-GI на WebGPU: красная и зелёная стены подсвечивают пол отражённым светом.",
+      "captionEn": "The same frame with GPU GI on WebGPU: the red and green walls light the floor with bounced light."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-webgpu-render-tier/gpu-draws.jpg",
+      "caption": "48 коробок, видимые нарисованы по аргументам, которые записал GPU.",
+      "captionEn": "48 boxes; the visible ones are drawn from arguments written by the GPU."
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/webgpu.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/webgpu.md"
+    }
+  ]
+}

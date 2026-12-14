@@ -1193,7 +1193,13 @@ bool GameClient::canRenderPausedPresentation() const {
         scene_->tick==sim_->tick()&&!std::getenv("AIVERSE_CAM_FLY");
 }
 bool GameClient::renderPausedPresentation(gfx::Device& dev) {
-    if(!canRenderPausedPresentation()||!dev.gpuHealthy())return false;
+    if(!canRenderPausedPresentation()||!dev.gpuHealthy()) {
+        std::fprintf(stderr,"[livepatch] paused refresh refused: presenting=%d fault=%d paused=%d playback=%d mapLoaded=%d "
+                     "hostColor=%d steps=%d sceneTick=%d gpu=%d\n",int(pausedPresentation_),int(pausedPresentationFault_),
+                     int(hostPaused()),int(bool(playback_)),int(mapJustLoaded_),int(hostColor_.valid()),int(pendingHostSteps_),
+                     int(sim_&&scene_->tick==sim_->tick()),int(dev.gpuHealthy()));
+        return false;
+    }
     auto* const owner=sim_.get();
     const auto tick=owner->tick();
     constexpr std::size_t MaxCheckpointBytes=64u*1024u*1024u;
@@ -1217,7 +1223,12 @@ bool GameClient::renderPausedPresentation(gfx::Device& dev) {
         // well as tick/world. A mismatch is a recovery fault, not a result.
         if(sim_.get()==owner&&hostPaused()&&owner->tick()==tick&&
            owner->serialize()==before&&dev.gpuHealthy())
-            return fx_->gpuLiveAppearanceFrameReady()&&prisma_->liveTuning().ready(); // retryable presentation failure, rollback still allowed
+        {
+            const bool fxReady=fx_->gpuLiveAppearanceFrameReady(),prismaReady=prisma_->liveTuning().ready();
+            if(!fxReady||!prismaReady)
+                std::fprintf(stderr,"[livepatch] paused refresh not ready: fx=%d prisma=%d\n",int(fxReady),int(prismaReady));
+            return fxReady&&prismaReady; // retryable presentation failure, rollback still allowed
+        }
     } catch(...) {
         // A caller may not resume or capture a partially executed preview.
     }
@@ -1254,7 +1265,14 @@ void GameClient::computeFrame(gfx::Device& dev, double cpuFrameMs) {
         if (!computeRuntime_->frames())
             std::printf("[compute] runtime CPU/GPU selection: compute device %s\n", device ? device->info().name.c_str() : "none (CPU only)");
         core->setCompute(computeRuntime_->context(), device);
+        // Asynchronous twins on the window's own device (rules movement.avoidanceTiming "pipelined"; WebGPU in the web
+        // game has no blocking reads, so its twins can only run this way). Opt-in with AIVERSE_ASYNC_COMPUTE=1 until
+        // the ORCA kernel is checked on real browser GPUs: on SwiftShader it hangs the GPU process (docs/webgpu.md W6d).
+        const char* async = std::getenv("AIVERSE_ASYNC_COMPUTE");
+        const bool asyncOn = async && std::string(async) == "1";
+        core->setAsyncCompute(asyncOn && dev.supportsResidentCompute() ? &dev : nullptr);   // the policy still picks the path
     }
+    core->submitAsyncCompute(dev);   // inside the frame; no-op without a pipelined batch waiting
     computeRuntime_->frame(cpuFrameMs, dev.gpuFrameMs(), telemetry_.thermalThrottled());
 }
 

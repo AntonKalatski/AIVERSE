@@ -74,6 +74,17 @@ public:
     // mode) can run on the GPU; results are identical on either path, so checksums,
     // replays and rollback do not depend on the choice. Call setCompute({}, nullptr) before the device goes away.
     void setCompute(const compute::ComputeContext& ctx, gfx::Device* device);
+    // Asynchronous GPU twins (docs/webgpu.md, W6d). With rules movement.avoidanceTiming "pipelined" each tick's ORCA batch
+    // is applied on the next tick, so it can be solved between ticks: `device` is a device with resident compute
+    // whose frames the host opens (the window's device, e.g. WebGPU in the web game, where blocking reads do not
+    // exist). The host calls submitAsyncCompute(device) once per frame, inside the frame and outside render passes;
+    // a result that has not come back by the next tick is solved on the CPU instead (the same velocities in the
+    // deterministic mode, within the twin's tolerance in the float mode). Without the rule nothing changes. Call
+    // setAsyncCompute(nullptr) before the device goes away.
+    void setAsyncCompute(gfx::Device* device);
+    void submitAsyncCompute(gfx::Device& device);
+    struct AsyncComputeStats { uint64_t batches = 0, submitted = 0, gpuApplied = 0, cpuSolved = 0; };
+    const AsyncComputeStats& asyncComputeStats() const { return asyncStats_; }
     const compute::ComputeContext& computeContext() const { return compute_; }
     // Systems that run the whole match when the project's data asks for them (HostSystems.h): actor systems on
     // world-space maps (map "colliders" + "spawns"), voxel worlds (rules "voxelGame"). nullptr on grid maps.
@@ -87,7 +98,10 @@ public:
     void applyCommand(Simulation& sim, const Command& cmd) override;
     void hashState(Simulation& sim, Hasher& h) override;
     void hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) override;
-    void prepareSnapshot(Simulation& sim) override { if (script_) script_->flush(sim); }   // world-space: script_ is null
+    void prepareSnapshot(Simulation& sim) override {   // world-space: script_ is null
+        if (script_) script_->flush(sim);
+        collectAvoidance(sim);   // a pipelined ORCA batch still in flight lands in Mobile::plan now
+    }
     bool serializeState(Simulation& sim, Archive& a) override;   // Save.cpp
     uint32_t minimumSaveVersion(const Simulation& sim) const override;
     int result(Simulation& sim) override;
@@ -618,6 +632,15 @@ private:
     compute::ComputeContext compute_{};                // setCompute: host-owned profiler and policy (not sim state)
     gfx::Device* computeDevice_ = nullptr;             // host-owned dedicated compute device
     std::unique_ptr<nav::OrcaGpuBatch, OrcaGpuDeleter> orcaGpu_;   // GPU ORCA buffers on computeDevice_
+    gfx::Device* asyncDevice_ = nullptr;               // setAsyncCompute: host's device with resident compute
+    std::unique_ptr<nav::OrcaGpuBatch, OrcaGpuDeleter> orcaAsync_;   // asynchronous ORCA batches on asyncDevice_
+    struct AvoidanceJob;   // Avoidance.cpp: the pipelined ORCA batch of the last tick (not sim state)
+    struct AvoidanceJobDeleter { void operator()(AvoidanceJob* p) const; };
+    std::unique_ptr<AvoidanceJob, AvoidanceJobDeleter> avoidanceJob_;
+    uint64_t avoidanceJobSeq_ = 0;
+    AsyncComputeStats asyncStats_;
+    void collectAvoidance(Simulation& sim);   // Avoidance.cpp: the batch's velocities into Mobile::plan
+    void setOrcaAvailability();
     struct LiquaGpuDeleter { void operator()(fluid::LiquaGpuStepper* p) const; };   // GameCore.cpp
     std::unique_ptr<fluid::LiquaGpuStepper, LiquaGpuDeleter> liquaGpu_;   // LIQUA substeps on computeDevice_
     void setLiquaCompute();   // setCompute: GPU availability of "fluid.liqua_substep" (GameCore.cpp)

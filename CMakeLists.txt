@@ -121,6 +121,18 @@ if(EMSCRIPTEN)
     if(AIVERSE_WEB_KEEP_SHADER_COMMENTS)
         add_compile_definitions(AIVERSE_WEB_KEEP_SHADER_COMMENTS=1)
     endif()
+    # livepatch-web-code (4.2.0, docs/livepatch.md "Web: code:<id> through side modules"): the opt-in dynamic Debug
+    # flavour. Every object is position independent and the game client is linked with -sMAIN_MODULE=1 so dlopen can
+    # load a project module rebuilt as a WebAssembly side module (<build>/livepatch-modules/<id>.wasm). Set before
+    # any target. Debug only: Release web exports keep -Oz/LTO and never load code.
+    option(AIVERSE_NATIVE_HOT_RELOAD "Debug: also build project native modules as hot-loadable shared libraries" OFF)
+    if(AIVERSE_NATIVE_HOT_RELOAD)
+        if(CMAKE_BUILD_TYPE AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+            message(FATAL_ERROR "AIVERSE_NATIVE_HOT_RELOAD on the web is a Debug-only flavour (CMAKE_BUILD_TYPE=Debug)")
+        endif()
+        add_compile_options(-fPIC)
+        add_compile_definitions(AIVERSE_NATIVE_HOT_WEB=1)
+    endif()
     if(AIVERSE_WEB_OPTIMIZE_SIZE)
         add_compile_options("$<$<CONFIG:Release,MinSizeRel>:-Oz>" "$<$<CONFIG:Release,MinSizeRel>:-flto>")
         add_link_options("$<$<CONFIG:Release,MinSizeRel>:-Oz>" "$<$<CONFIG:Release,MinSizeRel>:-flto>")
@@ -724,8 +736,10 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
         ${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/behavior/shared-planning.json)
 endif()
 include(engine/game/native/Build.cmake)
-# LivePatch Stage 35: loader of hot-reloadable native module libraries (desktop only; tests and opt-in Debug hosts).
-if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT IOS AND (AIVERSE_BUILD_TESTS OR AIVERSE_NATIVE_HOT_RELOAD))
+# LivePatch Stage 35: loader of hot-reloadable native module libraries (desktop: tests and opt-in Debug hosts;
+# web: the opt-in dynamic Debug flavour, livepatch-web-code).
+if((NOT EMSCRIPTEN AND NOT ANDROID AND NOT IOS AND (AIVERSE_BUILD_TESTS OR AIVERSE_NATIVE_HOT_RELOAD)) OR
+   (EMSCRIPTEN AND AIVERSE_NATIVE_HOT_RELOAD))
     add_library(aiverse_native_hot STATIC engine/game/NativeHotReload.cpp)
     target_include_directories(aiverse_native_hot PUBLIC "${PROJECT_SOURCE_DIR}")
     target_compile_features(aiverse_native_hot PUBLIC cxx_std_20)
@@ -2728,6 +2742,9 @@ elseif(AIVERSE_PLATFORM STREQUAL "web")
     target_sources(aiverse_runtime PRIVATE engine/gfx/webgpu/GfxWebGPU.cpp engine/gfx/vulkan/VkGlslText.cpp)   # without the option: stubs only
     if(AIVERSE_WEBGPU)
         target_compile_definitions(aiverse_runtime PUBLIC AIVERSE_WITH_WEBGPU=1)
+        # Engine headers keep their WebGPU compute bodies (GiGpuVulkanShaders.h, SpectraFxComputeShaders.h):
+        # every target of the build must see the same definitions.
+        target_compile_definitions(aiverse_engine PUBLIC AIVERSE_WITH_WEBGPU=1)
         if(AIVERSE_WEBGPU_PACK)   # a build that ships the pack starts on WebGPU (GraphicsSettings.h wantWebGPU)
             target_compile_definitions(aiverse_runtime PRIVATE AIVERSE_WEBGPU_DEFAULT=1)
         endif()
@@ -4188,6 +4205,13 @@ if(AIVERSE_NATIVE_HOT_RELOAD AND TARGET aiverse_client AND TARGET aiverse_native
     target_link_libraries(aiverse_client PRIVATE aiverse_native_hot)
     target_compile_definitions(aiverse_client PRIVATE AIVERSE_NATIVE_HOT_RELOAD=1)
     set_target_properties(aiverse_client PROPERTIES ENABLE_EXPORTS ON)
+    if(EMSCRIPTEN)
+        # Keeps and exports every symbol, so a side module resolves engine C++ (GameCore, Json, libc++) from the game.
+        # Archives are linked whole: aiverse_link_archives_once (platform/cmake/link_archives_once.py) drops the repeats CMake adds for
+        # ordering (they would define the same symbols twice).
+        target_link_options(aiverse_client PRIVATE -sMAIN_MODULE=1)
+        aiverse_link_archives_once(aiverse_client)
+    endif()
 endif()
 # Editor: play the project as in the game client, hosted in the Game window or in AiverseGame (apps/editor/EditorClientPlay.cpp)
 set(_aiverse_test_hosted_view OFF)
@@ -6418,6 +6442,22 @@ if(AIVERSE_PLATFORM STREQUAL "web")   # without AIVERSE_WEBGPU it exercises the 
     if(AIVERSE_WEBGPU_SMOKE_PACK)
         target_link_options(aiverse_webgpu_smoke PRIVATE "--preload-file=${AIVERSE_WEBGPU_SMOKE_PACK}@/shaders.wgslpack")
         set_property(TARGET aiverse_webgpu_smoke APPEND PROPERTY LINK_DEPENDS "${AIVERSE_WEBGPU_SMOKE_PACK}")
+    endif()
+    # Compute GI in the browser (W6): Renderer3D room with the GPU GI bridge, no ASYNCIFY (game-build conditions).
+    # The page fetches shaders.wgslpack next to it (graphics programs + the GI kernel; tools/webgpu/gi_web.mjs).
+    if(AIVERSE_WEBGPU)
+        add_executable(aiverse_webgpu_gi EXCLUDE_FROM_ALL tests/webgpu/webgpu_gi_app.cpp $<TARGET_OBJECTS:aiverse_runtime>)
+        target_link_libraries(aiverse_webgpu_gi PRIVATE aiverse_runtime)
+        target_include_directories(aiverse_webgpu_gi PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        set_target_properties(aiverse_webgpu_gi PROPERTIES OUTPUT_NAME "webgpu-gi" SUFFIX ".html")
+        target_link_options(aiverse_webgpu_gi PRIVATE "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/platform/web/shell.html")
+        # Asynchronous GPU twin of the game's ORCA (W6d): pipelined avoidance on the page's WebGPU device, no
+        # ASYNCIFY; checksums against a CPU run. The page fetches shaders.wgslpack (with the SPATIUM ORCA kernel).
+        add_executable(aiverse_webgpu_orca EXCLUDE_FROM_ALL tests/webgpu/webgpu_orca_app.cpp $<TARGET_OBJECTS:aiverse_runtime>)
+        target_link_libraries(aiverse_webgpu_orca PRIVATE aiverse_runtime aiverse_game)
+        target_include_directories(aiverse_webgpu_orca PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        set_target_properties(aiverse_webgpu_orca PROPERTIES OUTPUT_NAME "webgpu-orca" SUFFIX ".html")
+        target_link_options(aiverse_webgpu_orca PRIVATE "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/platform/web/shell.html")
     endif()
     # GPU twins in the browser (W4): the native compute twin fixtures on WebGPU against their CPU references.
     # Test-only flags: -sASYNCIFY (blocking readbacks yield to the browser) and C++ exceptions (fixture checks).

@@ -29,6 +29,11 @@ public:
     static constexpr size_t kMaxLights = 16;
     static constexpr size_t kMaxJobs = 32;
     static constexpr int kMaxSamples = 64;
+#if defined(__EMSCRIPTEN__) && !defined(AIVERSE_WITH_WEBGPU)
+    static constexpr bool kWebGpuKernel = false;
+#else
+    static constexpr bool kWebGpuKernel = true;
+#endif
 
     struct DispatchResult {
         bool submitted = false;
@@ -62,18 +67,23 @@ public:
     GiGpuSmallScene(const GiGpuSmallScene&) = delete;
     GiGpuSmallScene& operator=(const GiGpuSmallScene&) = delete;
 
+    // Backends: Metal, Vulkan and WebGPU (the Vulkan GLSL body through the WGSL pack). The kernel writes
+    // the atlas and is never read back, so WebGPU needs only resident compute (no ASYNCIFY).
+    static bool backendSupported(const gfx::Device& device) {
+        const auto backend=device.info().backend;
+        if (backend==gfx::Backend::WebGPU) return kWebGpuKernel && device.supportsResidentCompute();
+        return (backend==gfx::Backend::Metal || backend==gfx::Backend::Vulkan) && device.supportsCompute();
+    }
     bool initialize(gfx::Device& device, size_t probeCount) {
-#if defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__) && !defined(AIVERSE_WITH_WEBGPU)
         shutdown();
         (void)device;(void)probeCount;
-        return false; // Preserve the existing CPU GI fallback.
+        return false; // WebGL2-only build: preserve the existing CPU GI fallback.
 #else
         shutdown();
         // GLES3/WebGL2 have no compute guarantee; they use GiDynamicRuntime's
         // bounded CPU tracer and standard RGBA32F texture update path.
-        const auto backend=device.info().backend;
-        if ((backend!=gfx::Backend::Metal && backend!=gfx::Backend::Vulkan) ||
-            !device.supportsCompute() || !device.supports(gfx::PixelFormat::RGBA16F))
+        if (!backendSupported(device) || !device.supports(gfx::PixelFormat::RGBA16F))
             return false;
         if(retirementDevice_ && retirementDevice_!=&device)return false;
         retirementDevice_=&device;
@@ -334,7 +344,9 @@ private:
         dev_->setComputeBuffer(1,lampBuffer_);
         dev_->setComputeBuffer(2,jobBuffer);
         dev_->setComputeBuffer(3,nodeBuffer_);
-        const bool vulkan=dev_->info().backend==gfx::Backend::Vulkan;
+        // Vulkan and WebGPU share the Vulkan compute ABI: storage image 0 is an explicit writable binding.
+        const bool vulkan=dev_->info().backend==gfx::Backend::Vulkan ||
+                          dev_->info().backend==gfx::Backend::WebGPU;
         if(vulkan) {
             if(!dev_->bindComputeStorageTexture(0,atlas_.texture())) { dev_->endCompute(); return result; }
         } else dev_->setComputeTexture(0,atlas_.texture());

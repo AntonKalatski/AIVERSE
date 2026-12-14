@@ -4805,7 +4805,8 @@
         },
         {
           "id": "livepatch-web-code",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.2.0",
           "title": "LivePatch: подгрузка C++-модулей в веб-сборке Debug",
           "titleEn": "LivePatch: loading C++ modules into a web Debug build",
@@ -7494,7 +7495,7 @@
         },
         {
           "id": "webgpu-render-tier",
-          "status": "planned",
+          "status": "in-progress",
           "date": null,
           "target": "4.2.0",
           "title": "Уровень рендера WebGPU: compute-GI, тени и отсечение в браузере",

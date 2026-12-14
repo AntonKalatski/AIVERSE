@@ -1,6 +1,7 @@
 #include "NativeHotReload.h"
 #include "NativeAbi.h"
 #include "engine/pack/Sha256.h"
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -10,14 +11,16 @@
 #endif
 #if defined(_WIN32)
 #include <windows.h>
-#elif !defined(__EMSCRIPTEN__)
+#elif !defined(__EMSCRIPTEN__) || defined(AIVERSE_NATIVE_HOT_WEB)
 #include <dlfcn.h>
 #endif
 
 namespace aiverse::game {
 
 // Platform gate only; hosts use it in Debug builds (GameClient: !NDEBUG), tests in any configuration.
-#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || (defined(__APPLE__) && defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+// Web: only the opt-in dynamic flavour (AIVERSE_NATIVE_HOT_RELOAD on Emscripten defines AIVERSE_NATIVE_HOT_WEB: every
+// object -fPIC, the client linked with -sMAIN_MODULE=1) loads WebAssembly side modules through dlopen.
+#if (defined(__EMSCRIPTEN__) && !defined(AIVERSE_NATIVE_HOT_WEB)) || defined(__ANDROID__) || (defined(__APPLE__) && defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
 bool nativeHotReloadAvailable() noexcept { return false; }
 std::optional<LoadedNativeCode> loadNativeCode(const std::string&, const std::string&, std::string* why) {
     if (why) *why = "native hot reload is available only on desktop platforms";
@@ -45,6 +48,11 @@ std::optional<LoadedNativeCode> loadNativeCode(const std::string& path, const st
     if (!in) return fail("cannot read the library");
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (bytes.empty() || bytes.size() > (256u << 20)) return fail("library size");
+#if defined(__EMSCRIPTEN__)
+    // dlopen compiles synchronously; browsers refuse that above 8 MiB on the main thread.
+    if (bytes.size() > kNativeWebModuleMaxBytes) return fail("side module above 8 MiB (strip debug info: -g0)");
+    if (bytes.compare(0, 8, std::string("\0asm\x01\0\0\0", 8)) != 0) return fail("not a WebAssembly module");
+#endif
     const auto digest = pack::sha256(bytes.data(), bytes.size());
     const std::string hash = pack::toHex(digest.data(), digest.size());
     namespace fs = std::filesystem;
@@ -86,6 +94,39 @@ std::optional<LoadedNativeCode> loadNativeCode(const std::string& path, const st
 }
 #endif
 
+std::string nativeCodeFolder() {
+    const char* dir = std::getenv("AIVERSE_LIVEPATCH_MODULES");
+    return dir && *dir ? std::string(dir) : std::string("livepatch-modules");
+}
+
+bool stageNativeCode(const std::string& folder, const std::string& id, const std::string& sha256,
+                     const std::string& bytes, std::string* why) {
+    auto fail = [&](const std::string& r) { if (why) *why = r; return false; };
+    if (id.empty() || id.size() > 48 || !(id[0] >= 'a' && id[0] <= 'z')) return fail("module id");
+    for (char c : id)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return fail("module id");
+    if (bytes.empty() || bytes.size() > kNativeWebModuleMaxBytes) return fail("module size");
+    const auto digest = pack::sha256(bytes.data(), bytes.size());
+    if (pack::toHex(digest.data(), digest.size()) != sha256) return fail("module hash differs from the proposal");
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+#if defined(__EMSCRIPTEN__)
+    const char* ext = ".wasm";
+#elif defined(_WIN32)
+    const char* ext = ".dll";
+#elif defined(__APPLE__)
+    const char* ext = ".dylib";
+#else
+    const char* ext = ".so";
+#endif
+    const fs::path path = fs::path(folder) / (id + "." + sha256.substr(0, 16) + ext);
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(bytes.data(), std::streamsize(bytes.size()));
+    if (!out) return fail("cannot write the module");
+    return true;
+}
+
 std::vector<std::string> offerNativeCodeFolder(NativeModules& modules, const std::string& folder, const std::string& id,
                                                std::string* why) {
     std::vector<std::string> offered;
@@ -94,7 +135,11 @@ std::vector<std::string> offerNativeCodeFolder(NativeModules& modules, const std
     for (const auto& item : fs::directory_iterator(folder, ec)) {
         const std::string name = item.path().filename().string();
         const std::string ext = item.path().extension().string();
+#if defined(__EMSCRIPTEN__)
+        if (!item.is_regular_file() || ext != ".wasm") continue;
+#else
         if (!item.is_regular_file() || (ext != ".so" && ext != ".dylib" && ext != ".dll")) continue;
+#endif
         if (name.rfind(id + ".", 0) != 0 && name.rfind("lib" + id + ".", 0) != 0) continue;
         auto code = loadNativeCode(item.path().string(), id, why);
         if (!code) continue;

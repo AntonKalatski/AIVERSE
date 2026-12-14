@@ -5,6 +5,7 @@
     "site-system-catalog": {"requires": [], "roadmap": {"system": "build", "id": "site-system-catalog"}, "api_paths": []},
     "ui-touch-scroll": {"requires": [], "roadmap": {"system": "ui", "id": "ui-touch-scroll"}, "api_paths": ["engine/ui/UiTouchScroll.h"]},
     "ui-sprites": {"requires": [], "roadmap": {"system": "ui", "id": "ui-sprites"}, "api_paths": ["tools/art2d/UiSprites.h", "engine/ui/UiPatch.h"]},
+    "livepatch-web-code": {"requires": [], "roadmap": {"system": "studio", "id": "livepatch-web-code"}, "api_paths": ["engine/game/NativeHotReload.h", "engine/agent_bridge/DeviceClient.h"]},
     "agent-windows-no-focus": {"requires": [], "roadmap": {"system": "agents", "id": "agent-windows-no-focus"}, "api_paths": ["engine/platform/WindowPresence.h"]},
     "webgpu-web": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-web"}, "api_paths": []},
     "shatter-destruction": {"requires": [], "roadmap": {"system": "physics", "id": "shatter-destruction"}, "api_paths": ["engine/destruction/Destruction.h"]},

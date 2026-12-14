@@ -257,10 +257,10 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
                 // Stage 35: offer the module libraries the developer's build placed in the host-chosen folder
                 // (AIVERSE_LIVEPATCH_MODULES, default livepatch-modules under the working folder). Packets name a hash only.
                 if(target.rfind("code:",0)!=0||sim_.get()!=owner)return;
-                const char* dir=std::getenv("AIVERSE_LIVEPATCH_MODULES");
+                // Web dynamic flavour: MARKUP staged the side module fetched from the bridge by hash into the same folder.
                 std::string why;
                 (void)game::offerNativeCodeFolder(static_cast<GameCore&>(owner->module()).native(),
-                    dir&&*dir?dir:"livepatch-modules",target.substr(5),&why);
+                    game::nativeCodeFolder(),target.substr(5),&why);
 #else
                 (void)target;(void)owner;
 #endif
@@ -1415,7 +1415,11 @@ std::string GameClient::livePatchLogicContext() const {
     auto* core=dynamic_cast<game::GameCore*>(&sim_->module());
     if(!core)return {};
     const auto ids=core->native().ids();
-#if AIVERSE_NATIVE_HOT_RELOAD
+#if AIVERSE_NATIVE_HOT_RELOAD && defined(__EMSCRIPTEN__)
+    std::string out="This web Debug build loads code (WebAssembly side modules): code:ID is available. Build the module "
+                    "with the same emsdk (target aiverse_native_ID_hot -> livepatch-modules/ID.wasm), upload it with "
+                    "livepatch_upload_module, then propose Logic code:ID {\"code\":\"<sha256>\"}.";
+#elif AIVERSE_NATIVE_HOT_RELOAD
     std::string out="This build loads code (desktop Debug hot reload): code:ID is available.";
 #else
     std::string out="This build cannot load code: logic edits use rules, native:ID or lua:ID.";

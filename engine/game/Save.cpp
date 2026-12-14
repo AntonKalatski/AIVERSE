@@ -23,7 +23,8 @@ void io(Archive& a, Order& x) {
 void io(Archive& a, Orders& x) { a(x.queue); }
 void io(Archive& a, Mobile& x) { a(x.path, x.pathPos, x.goal, x.moving, x.goalRadius, x.stuck, x.roadPath, x.vel, x.yieldHome, x.yieldUntil, x.yielded, x.flow, x.flowRadius, x.flowStuck,
                                       x.flowGoalCell, x.flowArea, x.flowNear, x.flowArrived);
-                                  if (a.formatVersion >= 14) a(x.pathWait, x.pathWaitTick, x.pathWaitNodes, x.pathWaitPriority, x.pathWaitSoft, x.pathWaitClear); }   // async paths
+                                  if (a.formatVersion >= 14) a(x.pathWait, x.pathWaitTick, x.pathWaitNodes, x.pathWaitPriority, x.pathWaitSoft, x.pathWaitClear);   // async paths
+                                  if (a.formatVersion >= 17) a(x.plan, x.planTick); }   // pipelined avoidance
 void io(Archive& a, Combat& x) { a(x.cooldown, x.target, x.acquireTimer, x.autoTarget, x.chargeTarget, x.chargeStart, x.slotTarget, x.slot, x.slotTick, x.slotPos); }
 void io(Archive& a, Cargo& x) { a(x.res, x.amount, x.lastNode, x.lastPos, x.field); }
 void io(Archive& a, ProdItem& x) { a(x.item, x.progress, x.paid, x.upgrade); }
@@ -249,6 +250,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     }
     if (a.writing()) {
         if (script_) script_->flush(sim);   // Lua state / entity data are written into the world lazily
+        collectAvoidance(sim);              // pipelined ORCA batch in flight: into Mobile::plan (save version 17)
         // every component type the world has must be in kPools (+1: the GameState resource is not a pool)
         kPools::touch(w);   // creates the listed pools that don't exist yet
     }

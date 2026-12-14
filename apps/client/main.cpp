@@ -15,6 +15,9 @@
 #include "GameClient.h"
 #if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "MarkupDebugHost.h"
+#if defined(__EMSCRIPTEN__) && AIVERSE_NATIVE_HOT_RELOAD
+#include "engine/game/NativeHotReload.h"
+#endif
 #endif
 
 using namespace aiverse;
@@ -166,6 +169,13 @@ int aiverseMain(int argc, char** argv) {
         }
         ,[] { return g_client->livePatchLogicContext(); }
     });
+#if defined(AIVERSE_BRIDGE_ORIGIN) && defined(__EMSCRIPTEN__) && AIVERSE_NATIVE_HOT_RELOAD
+    // livepatch-web-code: a browser has no build folder; the module of a code:<id> proposal comes from the bridge by
+    // hash into the in-memory module folder the code: target scans (GameClientLivePatch.cpp).
+    markup.setCodeSink([](const std::string& id,const std::string& sha,const std::string& bytes,std::string* why) {
+        return aiverse::game::stageNativeCode(aiverse::game::nativeCodeFolder(),id,sha,bytes,why);
+    });
+#endif
     markup.setPauseAsync([] { return g_client && g_client->markupPauseAsync(); });   // network match: pause for everyone
     markup.setPatchAccepted([] { if (g_client) g_client->markupPatchAccepted(); });
     cb.frame = [](gfx::Device& d,double dt) {

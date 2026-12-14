@@ -9,9 +9,23 @@ endif()
 # LivePatch Stage 35 (docs/livepatch.md): desktop Debug hot reload. Each project module is also built as a shared
 # library <build>/livepatch-modules/<id>.<ext> with the C ABI export (engine/game/NativeAbi.h), and host executables
 # export their symbols so the library resolves engine functions from the running host.
-option(AIVERSE_NATIVE_HOT_RELOAD "Desktop Debug: also build project native modules as hot-loadable shared libraries" OFF)
+# Web (livepatch-web-code): the opt-in dynamic Debug flavour builds <id>.wasm side modules instead.
+option(AIVERSE_NATIVE_HOT_RELOAD "Debug: also build project native modules as hot-loadable shared libraries" OFF)
 function(aiverse_native_hot_library)
     cmake_parse_arguments(H "" "TARGET;ID;OUTPUT_DIRECTORY" "SOURCES" ${ARGN})
+    if(EMSCRIPTEN)
+        # A WebAssembly side module: engine symbols come from the -sMAIN_MODULE=1 game at dlopen. No debug info, so a
+        # module stays far below the 8 MiB browsers compile synchronously on the main thread.
+        add_executable(${H_TARGET} ${H_SOURCES})
+        target_include_directories(${H_TARGET} PRIVATE "${AIVERSE_NATIVE_ENGINE_ROOT}")
+        target_compile_features(${H_TARGET} PRIVATE cxx_std_20)
+        target_compile_definitions(${H_TARGET} PRIVATE AIVERSE_NATIVE_HOT=1)
+        target_compile_options(${H_TARGET} PRIVATE -g0 -fvisibility=hidden)
+        target_link_options(${H_TARGET} PRIVATE -sSIDE_MODULE=1 -g0)
+        set_target_properties(${H_TARGET} PROPERTIES OUTPUT_NAME "${H_ID}" SUFFIX ".wasm"
+            RUNTIME_OUTPUT_DIRECTORY "${H_OUTPUT_DIRECTORY}")
+        return()
+    endif()
     add_library(${H_TARGET} MODULE ${H_SOURCES})
     target_include_directories(${H_TARGET} PRIVATE "${AIVERSE_NATIVE_ENGINE_ROOT}")
     target_compile_features(${H_TARGET} PRIVATE cxx_std_20)
@@ -21,6 +35,17 @@ function(aiverse_native_hot_library)
     if(APPLE)
         target_link_options(${H_TARGET} PRIVATE "LINKER:-undefined,dynamic_lookup")
     endif()
+endfunction()
+# Web dynamic flavour: link a -sMAIN_MODULE=1 executable with every static archive named once
+# (platform/cmake/link_archives_once.py).
+function(aiverse_link_archives_once target)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    set(py python3)
+    if(Python3_EXECUTABLE)
+        set(py "${Python3_EXECUTABLE}")
+    endif()
+    set_property(TARGET ${target} PROPERTY RULE_LAUNCH_LINK
+        "${py} ${AIVERSE_NATIVE_ENGINE_ROOT}/platform/cmake/link_archives_once.py")
 endfunction()
 # Native module authors call this from <project>/native/CMakeLists.txt.
 function(aiverse_native_module)
@@ -46,7 +71,7 @@ function(aiverse_native_module)
         target_compile_definitions(aiverse_native_${M_ID} PRIVATE AIVERSE_OBFUSCATE=1 "AIVERSE_OBF_SEED=${AIVERSE_PROTECT_OBF_SEED}ull")
     endif()
     target_sources(aiverse_native_modules INTERFACE $<TARGET_OBJECTS:aiverse_native_${M_ID}>)
-    if(AIVERSE_NATIVE_HOT_RELOAD AND NOT EMSCRIPTEN AND NOT ANDROID AND NOT IOS)
+    if(AIVERSE_NATIVE_HOT_RELOAD AND NOT ANDROID AND NOT IOS)
         aiverse_native_hot_library(TARGET aiverse_native_${M_ID}_hot ID ${M_ID}
             OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/livepatch-modules" SOURCES ${M_SOURCES})
     endif()

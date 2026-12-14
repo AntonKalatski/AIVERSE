@@ -180,8 +180,10 @@ class GpuOrca {
     GpuKernelSet set_;
 public:
     static bool supported(const gfx::Device& d){return gpuKernelSupported(d,4);}
-    bool initialize(gfx::Device& d){
-        if(!supported(d))return false;
+    // Results read back asynchronously only (OrcaGpuBatch::submit): also WebGPU in the web game.
+    static bool residentSupported(const gfx::Device& d){return gpuKernelSupported(d,4,true);}
+    bool initialize(gfx::Device& d,bool resident=false){
+        if(!(resident?residentSupported(d):supported(d)))return false;
         return set_.initialize(d,gpu_orca_detail::sources(),"SPATIUM GPU ORCA");
     }
     bool encode(gfx::Device& d,const GpuOrcaBuffers& b,const GpuOrcaParams& p){

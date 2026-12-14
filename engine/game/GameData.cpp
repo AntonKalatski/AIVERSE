@@ -894,6 +894,11 @@ Rules loadRules(const Json& j) {
             if (pr != "sync" && pr != "async") fail("movement.pathRequests", "expected 'sync' or 'async', got '" + pr + "'");
             r.movement.asyncPaths = pr == "async";
         }
+        if (mv.has("avoidanceTiming")) {
+            const std::string av = mv.getStr("avoidanceTiming");
+            if (av != "sync" && av != "pipelined") fail("movement.avoidanceTiming", "expected 'sync' or 'pipelined', got '" + av + "'");
+            r.movement.pipelinedAvoidance = av == "pipelined";
+        }
         if (mv.has("pathBudget")) {
             const int64_t b = mv.getInt("pathBudget", r.movement.pathBudget);
             if (b < 1 || b > 100000) fail("movement.pathBudget", "expected searches per tick in 1..100000");

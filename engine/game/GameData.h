@@ -569,6 +569,10 @@ struct MovementRules { bool rvo = true; bool separation = true; int neighbors = 
                        // (PathRequestQueue: priority with aging, pathBudget searches per tick); a unit waits (moving, no
                        // path) until its search runs. Default "sync": searches run when asked, bit for bit as before.
                        bool asyncPaths = false;
+                       // movement.avoidanceTiming "pipelined": the ORCA velocity solved from tick N's state is applied on tick
+                       // N+1 (Mobile::plan), so the solve can run as an asynchronous GPU twin between ticks (WebGPU, the
+                       // web game: GameCore::setAsyncCompute). Default "sync": solved and applied in the same tick.
+                       bool pipelinedAvoidance = false;
                        int pathBudget = 8;                // movement.pathBudget: searches per tick (async)
                        int pathAging = 30;                // movement.pathAging: +1 priority per this many waited ticks (0: none)
                        Real magicBox{}; };               // movement.magicBox: a group within this radius of its centre keeps its shape on a move; 0 = off

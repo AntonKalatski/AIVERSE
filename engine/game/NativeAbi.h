@@ -30,7 +30,13 @@ inline constexpr uint32_t kNativeModuleAbi = 1;
 #else
 #define AIVERSE_ABI_STDLIB ""
 #endif
-inline const char* nativeToolchainId() noexcept { return AIVERSE_ABI_CC AIVERSE_ABI_STDLIB; }
+// Web (livepatch-web-code): a side module must come from the same emsdk as the main module.
+#if defined(__EMSCRIPTEN__)
+#define AIVERSE_ABI_EM " emscripten " AIVERSE_ABI_STR(__EMSCRIPTEN_major__) "." AIVERSE_ABI_STR(__EMSCRIPTEN_minor__) "." AIVERSE_ABI_STR(__EMSCRIPTEN_tiny__)
+#else
+#define AIVERSE_ABI_EM ""
+#endif
+inline const char* nativeToolchainId() noexcept { return AIVERSE_ABI_CC AIVERSE_ABI_STDLIB AIVERSE_ABI_EM; }
 
 extern "C" {
 struct AiverseNativeModuleAbi {

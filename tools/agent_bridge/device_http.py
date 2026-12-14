@@ -19,6 +19,7 @@ ROUTES = {
     "/v1/local-patch": ("record_local_patch", ("feedback_id", "patch_id", "kind", "target", "payload",
                                                "status", "receipt"), True),
     "/v1/patch-state": ("patch_state", ("patch_id",), True),
+    "/v1/module": ("get_module", ("patch_id", "sha256"), True),
 }
 # Optional request fields, appended in this order when present (Stage 36: the owner's chosen option).
 OPTIONAL = {"/v1/receipt": ("option",)}

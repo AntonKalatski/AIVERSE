@@ -11,7 +11,7 @@ public:
         const int id = game.rules().findResource(resource);
         if (id < 0) throw std::runtime_error("native module 'income': unknown resource '" + resource + "'");
         const aiverse::Real amount = config.getFx("amount", aiverse::Real::fromInt(5));
-        if (amount < Real{}) throw std::runtime_error("native module 'income': amount must be non-negative");
+        if (amount < aiverse::Real{}) throw std::runtime_error("native module 'income': amount must be non-negative");
         state.values["resource"] = id;
         state.values["amount"] = q16(amount);
     }
@@ -27,3 +27,8 @@ public:
 };
 }
 std::unique_ptr<aiverse::game::NativeModule> createIncomeModule() { return std::make_unique<Income>(); }
+
+#if defined(AIVERSE_NATIVE_HOT)   // Debug hot-reload library / web side module (docs/livepatch.md Stage 35, livepatch-web-code)
+#include "engine/game/NativeAbi.h"
+AIVERSE_NATIVE_MODULE_EXPORT(income, 1, createIncomeModule)
+#endif

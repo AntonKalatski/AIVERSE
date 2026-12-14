@@ -274,6 +274,89 @@ kernels. Compute GI, shadows and GPU culling on the web need a WebGPU render tie
 asynchronous path for in-game twins (the game build has no ASYNCIFY, and hosts such as `DynamicGiHost` block on
 GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
 
+## W6a result (2026-12-14): resident compute, GPU fences, compute GI on WebGPU
+
+- **Resident compute.** `Device::supportsResidentCompute()` (Gfx.h): compute whose results stay on the GPU or
+  come back only through the asynchronous reads and GPU fences, with no blocking `readBuffer` and no
+  `waitForSubmittedGpuWork`. It equals `supportsCompute()` on every backend except WebGPU, where it is true
+  whenever the device is alive, also in the game build without ASYNCIFY. `supportsCompute()` keeps its meaning
+  (twins that read back synchronously), so the twins of W4 behave as before.
+- **GPU fences.** `GfxWebGPU` now implements `gpuSubmissionFence()` (the open frame's serial) and
+  `gpuCompletedFence()` (advanced by `queue.OnSubmittedWorkDone` of each frame, never by the CPU frame index).
+  Fence-based owners (GI bridge, resource retirement, budgets) work on WebGPU without waiting.
+- **Texture reads.** `readTextureAsync` on WebGPU for one 2D mip of an uncompressed colour texture (RGBA8/16F/32F,
+  R32F...), delivered at a later `beginFrame` like the other reads.
+- **Compute GI on WebGPU.** `GiGpuSmallScene` (bounded one-bounce GI into the RGBA16F probe atlas) accepts
+  WebGPU through `backendSupported()`; the kernel is the Vulkan GLSL body from the WGSL pack (storage image 0,
+  buffers 12..15, uniforms 16). Web builds with `AIVERSE_WEBGPU=ON` keep the body (`AIVERSE_WITH_WEBGPU` is now
+  set on `aiverse_engine` too, so every target sees the same headers); WebGL2-only builds still drop it.
+  `DynamicGiHost` no longer blocks on GPU work: a light, sun/sky or geometry change while a GI job is in flight
+  is kept and published by `update()` once the job's fence completes.
+- **Twin check.** New fixture family `gi` (`tests/render/compute_gpu_gi_fixture.h`, in every `compute_gpu_*`
+  runner and `compute-gpu-web.html`): a room open to the sky with a box, two lights (point + spot), sun and sky,
+  24 probes x 48 samples, GPU atlas against `GiDynamicProbeReference`. It uses only the resident path (dispatch,
+  wait for the fence by running frames, `readTextureAsync`). Tolerance 0.4 % of the largest coefficient (half
+  precision atlas). `compute-gpu-web.html?log=1` prints a passing family's measurements.
+- **Checked** (cloud container): `aiverse_compute_gpu_vulkan` on lavapipe, all families PASS, gi max error
+  4.3e-4 (0.065 % of peak 0.66); headless Chromium WebGPU (SwiftShader), pack of 104 compute kernels recorded from
+  that run: `gi` PASS, max error 1.7e-4 (0.026 % of peak), `noise` and `destruction` PASS. Linux Debug
+  `aiverse_client` builds.
+- **Open:** in-game twins on the asynchronous path, shadows and GPU culling tiers (W6c); Mac/Chrome-Metal run of
+  the `gi` family.
+
+## W6b result (2026-12-14): compute GI drawn in the browser
+
+- **Page.** CMake target `aiverse_webgpu_gi` (AIVERSE_WEBGPU=ON, EXCLUDE_FROM_ALL) builds `webgpu-gi.html` from
+  `tests/webgpu/webgpu_gi_app.cpp`: a Renderer3D room open to the sky (white floor, red and green walls, a box),
+  direct sun from the renderer, one-bounce indirect light from `GiMainGpuBridge` (the GI compute kernel) sampled by
+  the model shader. Built like the game: no ASYNCIFY, the page never blocks; GI jobs finish through the WebGPU
+  fences while frames keep running. `?gi=gpu` (default) | `cpu` (`GiMainCpuBridge`, reference transport) | `off`.
+  GI sources are published inside a GPU frame (the bridge stamps them with the frame fence).
+- **Pack.** 16 graphics programs recorded from the page (`record_misses.mjs --page webgpu-gi.html --query '&gi=gpu'`)
+  plus the 104 compute kernels of the native corpus: 905 KB.
+- **Checked** (headless Chromium, WebGPU on SwiftShader, 960x600): converged after 25 frames (~64 s on the
+  software adapter, 2.5 s a frame). Mean RGB of the green wall, which the sun does not reach, so only bounce
+  light shows: off 17/46/30, GPU 24/123.9/36, CPU reference 24/124/36. Whole frame GPU against CPU: max
+  difference 1/255, PSNR 84 dB; GI against off: max 90/255. Captures `docs/evidence/webgpu-render-tier/gi-{off,gpu,cpu}.jpg`.
+- **Not checked:** Chrome on a real GPU (Mac/Windows/Android), Safari, Firefox.
+
+## W6c result (2026-12-14): GPU-authored model draws with compute culling on WebGPU
+
+- **RHI.** `GfxWebGPU::supportsGpuAuthoredIndirectDraw()` (resident compute + the `indirect-first-instance`
+  feature) and `drawIndexedGpuIndirect` (one `DrawIndexedIndirect` per command, as on Vulkan); Storage buffers
+  also carry Indirect usage, since the culling kernel writes the arguments into a storage buffer.
+- **Renderer.** `GpuDrawPolicy` admits WebGPU and `GpuSceneDrawCommands` runs its Vulkan kernel there (same
+  buffer + push-constant ABI): per-item frustum test, LOD range and `DrawIndexedIndirectCommand` written on the GPU,
+  drawn without a CPU readback. On WebGPU it is opt-in until real-device checks: `AIVERSE_GPU_AUTHORED_DRAWS=1`.
+  Fix found by WebGPU validation: the "visible count and LOD ranges" buffer is at least one LOD element long
+  (WebGPU checks the binding against the shader's minimum size; Vulkan does not).
+- **Checked** (headless Chromium, SwiftShader, `webgpu-gi.html?boxes=48&gpudraws=1`): 32 of 32 eligible model draws
+  submitted from GPU-written arguments, no validation errors; the frame equals the CPU-submitted frame
+  (`gpudraws=0`) exactly (max difference 0). Capture `docs/evidence/webgpu-render-tier/gpu-draws.jpg`.
+- **Not yet:** Hi-Z occlusion and GPU LOD on WebGPU (the two-pass Hi-Z path needs depth pyramid kernels in the
+  pack), Strata virtualized geometry culling (Vulkan multi-draw), VSM shadows; real-GPU browsers.
+
+## W6d result (2026-12-14): asynchronous GPU twins in the game (pipelined ORCA)
+
+- **Rule.** `movement.avoidanceTiming: "pipelined"` (default `"sync"`, docs/game-format.md): the ORCA batch recorded
+  on tick N is applied on tick N + 1 (`Mobile::plan`, save version 17 only with the rule), so it can be solved
+  between ticks. Without the rule nothing changes (same checksums as before).
+- **Engine.** `GameCore::setAsyncCompute(device)` + `submitAsyncCompute(device)` (once per frame, inside the frame,
+  outside passes; `GameClient::computeFrame` does it with `AIVERSE_ASYNC_COMPUTE=1`). `OrcaGpuBatch::submit` records
+  the batch into the open frame and reads the velocities back with `readBufferAsync`; `GpuOrca::residentSupported`
+  / `gpuKernelSupported(d, n, resident)` admit devices that only offer resident compute. A batch whose result has not
+  arrived by the next tick (or that was never submitted) is solved on the CPU from the same packet; saves and
+  snapshots (`prepareSnapshot`, `serializeState`) land a batch in flight first; a load or restore drops it.
+- **Checked** (Linux, lavapipe, `aiverse_game_orca_gpu_vulkan`, 96 walkers, 240 ticks): pipelined CPU run vs async
+  run (237 of 238 batches from the GPU), run with every fifth frame missing (189 GPU / 48 CPU), and async run with
+  save and load halfway: every tick's checksum identical. Default `"sync"` runs unchanged (CPU, GPU, alternating).
+  Full `aiverse_tests`: 279864 checks, 0 failed.
+- **Browser: not yet.** `webgpu-orca.html` (`aiverse_webgpu_orca`) runs the same match on the page's WebGPU device,
+  and `compute-gpu-web.html?only=orca` now has the ORCA twin family. On headless Chromium + SwiftShader the ORCA
+  kernel hangs the GPU process (no progress for minutes, then "GPU process exited unexpectedly", device lost), even
+  with 4 walkers; other families pass. Until the kernel is checked on real GPUs (Chrome on Mac / Android), the async
+  path stays opt-in (`AIVERSE_ASYNC_COMPUTE=1`) and the web game keeps the CPU solve.
+
 ## W7 result (2026-12-13): Studio, MCP, skill, devlog
 
 - **Project setting.** game.json `"graphics": {"web": "webgpu" | "webgl2"}` (no web key = auto) and the pack at
@@ -338,5 +421,5 @@ vendor/architecture/description names a Qualcomm Adreno of generation 6 or older
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
-the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling (moved to 4.2) ·
+the browser (done) · W5 GPU timers, WebGPU by default, device checks (done) · W6 compute GI / shadows / GPU culling (4.2: W6a resident compute + GI, W6b GI page, W6c GPU-authored draws done) ·
 W7 Studio, MCP, skill, devlog (done).

@@ -333,6 +333,12 @@ any tag in `deficitDisables`).
   the unit's position at that tick. Waiting requests live on the unit (`Mobile`), so saves and replays restore them
   exactly. For maps where many units order paths at once and a tick must not pay for all of them; units start a few
   ticks later under load, so it is opt-in.
+- `movement.avoidanceTiming: "pipelined"` (rules, default `"sync"`): the ORCA velocities solved from a tick's state
+  are applied on the next tick (kept on the unit as `Mobile::plan`, save version 17), so the solve can run between
+  ticks as an asynchronous GPU twin on the window's device (`AIVERSE_ASYNC_COMPUTE=1`; the way twins can run in the
+  web game on WebGPU, where blocking GPU reads do not exist; docs/webgpu.md W6d). A batch whose result has not come back by the next
+  tick is solved on the CPU; both give the same velocities, so checksums, saves and replays do not depend on the GPU.
+  Units react to neighbours one tick later than with `"sync"`, so it is opt-in.
 - `movement.airOverRock: false` (default `true`): fliers are confined to open cells - ground and water - so they
   follow tunnels like everyone else instead of crossing undug rock and `#` (`MapGrid::airSolid`; their paths are
   searched like walkers', structures and units still don't block them). Dungeon games (`underlord`).

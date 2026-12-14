@@ -111,19 +111,26 @@ public:
     // successful authoritative-state comparison. Never capture the UI.
     void afterRefreshFrame(gfx::Device& dev,bool verified) {
         refreshRequested_=false;
+        // Backends without an in-frame serial (WebGL2: frameSerial() is 0 by contract) still tag the captured image
+        // with the serial of the frame it was read from; this capture is requested inside the refresh frame, so the
+        // image is that frame's when its serial is newer than the marked frame's.
+        const auto serialNow=dev.frameSerial();
+        const bool identity=serialNow!=0;
         if(!verified || !gate_.canDraw(epoch_,authority_.paused()) ||
-           !tick_ || authority_.tick()!=tick_ || !dev.frameSerial() ||
-           dev.frameSerial()<=key_.serial) {
+           !tick_ || authority_.tick()!=tick_ || (identity&&serialNow<=key_.serial)) {
             status_="Paused presentation refresh refused or failed.";
+            std::fprintf(stderr,"[markup] paused refresh refused: verified=%d draw=%d tick=%d serial=%llu/%llu\n",int(verified),
+                         int(gate_.canDraw(epoch_,authority_.paused())),int(tick_&&authority_.tick()==tick_),
+                         (unsigned long long)serialNow,(unsigned long long)key_.serial);
             return;
         }
         auto shot=std::make_shared<Shot>();
         refreshShot_=shot;refreshStarted_=std::chrono::steady_clock::now();
-        const auto expected=dev.frameSerial(),epoch=epoch_;
-        dev.captureNextFrameTagged([shot,expected,epoch](std::uint64_t serial,int w,int h,
+        const auto expected=serialNow,marked=key_.serial,epoch=epoch_;
+        dev.captureNextFrameTagged([shot,expected,marked,identity,epoch](std::uint64_t serial,int w,int h,
                                              std::vector<std::uint8_t> rgba){
             std::lock_guard lock(shot->mutex);
-            if(serial==expected&&w>0&&h>0&&w<=4096&&h<=4096&&
+            if((identity?serial==expected:serial>marked)&&w>0&&h>0&&w<=4096&&h<=4096&&
                rgba.size()==std::size_t(w)*h*4) {
                 shot->frame={epoch,serial,std::uint32_t(w),std::uint32_t(h)};
                 shot->pixels=std::move(rgba);
@@ -157,6 +164,10 @@ public:
         return e.type!=E::QuitRequested && e.type!=E::OpenFile;
     }
 
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+    // livepatch-web-code: the web Debug dynamic flavour stages side modules the bridge serves by hash.
+    void setCodeSink(agent_bridge::DeviceClient::CodeSink sink){bridge_.setCodeSink(std::move(sink));}
+#endif
     // Return true when the frozen image replaces normal gameplay rendering.
     // Called inside the platform frame but before any render pass.
     bool frame(gfx::Device& dev, double dt) {
