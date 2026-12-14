@@ -5,11 +5,14 @@
 // path, and an end-to-end run over a Motion-JPEG MP4 written and read by REEL.
 #include "engine/animation/capture/CaptureVideo.h"
 #include "engine/animation/capture/LandmarkJson.h"
+#include "engine/animation/capture/LiveCapture.h"
 #include "engine/animation/capture/NeuralPoseEstimator.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <chrono>
+#include <thread>
 
 namespace aiverse::platform { bool readContentFile(const std::string&, std::string&) { return false; } }
 
@@ -108,7 +111,14 @@ static float worstError(const EstimateResult& e, const std::vector<float3>& trut
     return worst;
 }
 
-int main() {
+int main(int argc, char** argv) {
+    // --write-model <path>: the 17-keypoint SimCC test graph (options: preset rtmpose-coco17, simcc_ratio 1, mean 0,0,0,
+    // std 255,255,255) for tests/animation/video_mocap_ops.py, which drives mocap_record_camera with it.
+    if (argc == 3 && std::string(argv[1]) == "--write-model") {
+        const auto bytes = neural::saveOnnx(simccModel(17));
+        std::ofstream(argv[2], std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+        return 0;
+    }
     const int W = 640, H = 480;
     const std::vector<float3> truth = {{300.4f, 330.2f, 0}, {310.7f, 180.6f, 0}, {305.1f, 120.3f, 0}};
     const auto pic = blobs(W, H, truth);
@@ -246,6 +256,65 @@ int main() {
         }
         check(videoErr < 2.5f, "video keypoints within 2.5 px after JPEG");
         check(r.face.frames.empty() && r.hands.empty(), "no face / hands from a body-only set");
+        // Live: the same clip as a REEL file camera (real-time playback, newest picture only).
+        std::filesystem::create_directories(dir);
+        const auto clip = dir / "live.mp4";
+        std::ofstream(clip, std::ios::binary).write(reinterpret_cast<const char*>(sink.bytes.data()), std::streamsize(sink.bytes.size()));
+        video::CameraCapture cam;
+        check(cam.open({.device = "file:" + clip.string(), .width = W, .height = H, .fps = fps}, &err), "file camera opens");
+        if (!cam.isOpen()) std::fprintf(stderr, "  %s\n", err.c_str());
+        LiveMocap live(est);
+        live.startRecording();
+        for (int spin = 0; spin < 400 && live.pictures() < 8; ++spin) {
+            std::string e2;
+            if (!pumpCamera(cam, live, &e2)) {
+                check(e2.empty(), "camera pump without errors");
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        }
+        check(live.pictures() >= 8 && live.people() == live.pictures(), "live pictures with a person");
+        check(live.imageWidth() == W && live.imageHeight() == H, "live picture size");
+        if (live.hasPerson()) {
+            // The newest picture is one of the clip's: the pelvis sits on one of the 20 blob positions (6 px apart).
+            const float3 p = live.current().position[size_t(J::Pelvis)];
+            float best = 1e9f;
+            for (const auto& m : moving) best = std::min(best, std::hypot(p.x - m[0].x, (float(H) - p.y) - m[0].y));
+            check(best < 6.f, "live pelvis on the clip path");
+        }
+        const CaptureTrack rec = live.stopRecording();
+        check(rec.space == CaptureSpace::Image && rec.frames.size() == size_t(live.pictures()) && rec.imageHeight == H &&
+              rec.source == "test3", "recorded live track");
+        cam.close();
+    }
+    // Live smoothing (deterministic: pictures pushed directly). A still subject with 3 px jitter: One Euro output
+    // jitters less than the raw estimates; recording keeps the raw ones and starts where it was started.
+    {
+        NeuralPoseEstimator est;
+        std::string err;
+        check(est.open(simccModel(3), unitSettings(PoseDecoder::SimCC), &err), "open SimCC for live");
+        LiveMocap live(est);
+        uint64_t seed = 7;
+        auto noise = [&] { seed = seed * 6364136223846793005ull + 1442695040888963407ull; return (float((seed >> 40) & 0xFFFF) / 65535.f - 0.5f) * 6.f; };
+        std::vector<float> rawX, outX;
+        for (int i = 0; i < 40; ++i) {
+            if (i == 10) live.startRecording();
+            std::vector<float3> at = truth;
+            const float n = noise();
+            for (auto& p : at) p.x += n;
+            video::VideoFrame f; f.width = W; f.height = H; f.rgba = blobs(W, H, at); f.ptsUs = int64_t(i) * 33333;
+            check(live.push(f, &err), "live push");
+            rawX.push_back(truth[0].x + n);
+            outX.push_back(live.current().position[size_t(J::Pelvis)].x);
+        }
+        auto jitter = [](const std::vector<float>& v) { double s = 0; for (size_t i = 2; i < v.size(); ++i) s += std::abs(v[i] - 2 * v[i - 1] + v[i - 2]); return s / double(v.size() - 2); };
+        const double jr = jitter(rawX), jo = jitter(outX);
+        std::printf("video_mocap_estimate: live jitter raw %.2f px -> smoothed %.2f px\n", jr, jo);
+        check(jo < 0.6 * jr, "live One Euro reduces jitter");
+        const CaptureTrack rec = live.stopRecording();
+        check(rec.frames.size() == 30 && std::abs(rec.frames.front().time) < 1e-4f && std::abs(rec.fps - 30.f) < 0.5f, "recording from its start");
+        float recErr = 0;
+        for (size_t i = 0; i < rec.frames.size(); ++i) recErr = std::max(recErr, std::abs(rec.frames[i].position[size_t(J::Pelvis)].x - rawX[i + 10]));
+        check(recErr < 2.5f, "recording keeps the raw estimates");
     }
     std::filesystem::remove_all(dir);
     // The sidecar contract (tools/mocap/mediapipe_landmarks.py writes this shape): raw BlazePose 33 in world metres,

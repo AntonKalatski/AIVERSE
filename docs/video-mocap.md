@@ -52,6 +52,7 @@ Open the **Video mocap** panel from the animation windows. The panel lets you:
 | `mocap_solve` | Onto a model (`expectedModelRevision`, `dryRun`), optional `sequence` |
 | `mocap_frame` | A video picture as PNG (display orientation) |
 | `mocap_estimate_picture` | One PNG or JPEG picture (webcam preview); writes nothing |
+| `mocap_record_camera` | Records a capture live from a camera (`device` from `camera_list`, or `file:<video>` to replay a clip as a camera) for `seconds` |
 
 Captures are stored as `mocap/<name>.landmarks.json` and `mocap/<name>.face.json` in the project.
 
@@ -63,6 +64,22 @@ mocap_process  {"name": "walk"}
 mocap_solve    {"name": "walk", "model": "hero", "dryRun": true}
 mocap_solve    {"name": "walk", "model": "hero", "expectedModelRevision": 4, "sequence": "scene", "expectedSequenceRevision": 2}
 ```
+
+## Live camera in a game
+
+`engine/animation/capture/LiveCapture.h` turns a REEL camera into live keypoints. Ask for camera permission first
+(`engine/platform/CameraPermission.h`, `"camera": true` in game.json), then each tick:
+
+```cpp
+video::CameraCapture cam;                       // cam.open({.device = "", .width = 1280, .height = 720}, &err)
+capture::LiveMocap live(*estimator);            // estimator from createPoseEstimator("neural", {...})
+if (capture::pumpCamera(cam, live) && live.hasPerson())
+    drive(live.current());                      // image-space joints, One Euro smoothed, never blocks
+```
+
+`live.startRecording()` / `live.stopRecording()` give an image-space track with the unsmoothed estimates; process and
+solve it like any other capture. Camera pictures are presentation-side input and never enter the deterministic
+simulation directly.
 
 ## MediaPipe sidecar
 

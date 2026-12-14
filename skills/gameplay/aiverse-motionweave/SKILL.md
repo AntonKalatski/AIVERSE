@@ -175,7 +175,8 @@ Turn a video or a keypoint file into a skeleton clip on any humanoid authoring m
 - Operations (registered only in builds with `-DAIVERSE_VIDEO_MOCAP=ON`): `mocap_estimators`, `mocap_list`,
   `mocap_import`, `mocap_estimate`, `mocap_get` (`contacts: true` adds planted-foot flags), `mocap_process`,
   `mocap_solve`, `mocap_frame` (a video picture as PNG for overlays), `mocap_estimate_picture` (one PNG/JPEG picture,
-  e.g. a webcam frame; nothing written). The Studio "Video mocap" panel drives the same operations.
+  e.g. a webcam frame; nothing written), `mocap_record_camera` (records a capture live from a REEL camera: a device
+  from `camera_list`, or `file:<video>` to replay a clip as a camera). The Studio "Video mocap" panel drives the same operations.
 - Workflow: get keypoints, either `mocap_estimate` (project video, `estimator: "neural"`, `options.model` = the
   project's own ONNX pose model, `options.preset` e.g. `rtmpose-coco17`) or an external file through `mocap_import`
   (MediaPipe via `tools/mocap/mediapipe_landmarks.py`, OpenPose, raw sets) → `mocap_get` to check coverage →

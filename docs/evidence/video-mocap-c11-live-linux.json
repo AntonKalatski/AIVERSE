@@ -1,0 +1,11 @@
+{
+  "sha": "f830b578ce302e7d0893779ce40277dbd23fe158",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_video_mocap_estimate_tests || exit 1; python3 -B tests/animation/video_mocap_ops.py \"$BUILD_ROOT\"/aiverse_modeling . \"$BUILD_ROOT\"/aiverse_video_core_test \"$BUILD_ROOT\"/aiverse_video_mocap_estimate_tests || exit 1; (cd apps/studio-web && npx tsc --noEmit && node --experimental-strip-types --test tests/videoMocap.test.mjs) || exit 1; if python3 tools/layers/check_layers.py 2>&1 | grep -E \"(NEW|PROBLEM).*(animation/capture|Mocap)\"; then exit 1; fi; if python3 tools/compute/check_twin_catalog.py 2>&1 | grep -iE \"animation/capture|mocap\"; then exit 1; fi; python3 tools/numeric/check_numeric_mode.py && python3 tools/genre/check_engine_genre_free.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c11-live-linux.log.txt",
+  "sha256": "d70879ca8d714b26e5debddbb642b2dff60d07c9e76a545f642c103fbbbeb878"
+}

@@ -83,7 +83,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         // Video mocap (MIMIC). Its ops exist only when the build has AIVERSE_VIDEO_MOCAP; without them the panel is hidden.
         // The panel also reads modeling_list / modeling_get / motion_list / motion_get, allowed through their own groups.
         {"video_mocap", {"mocap_estimators", "mocap_list", "mocap_import", "mocap_estimate", "mocap_get", "mocap_process", "mocap_solve",
-                         "mocap_frame", "mocap_estimate_picture"}},
+                         "mocap_frame", "mocap_estimate_picture", "mocap_record_camera"}},
         {"snapshot_diff", {"game_file_read"}},
         {"project_data", {"game_file_read", "game_file_write"}},
         {"project", {"game_info", "set_manifest", "web_graphics"}},

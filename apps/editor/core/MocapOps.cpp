@@ -15,6 +15,7 @@
 #include "engine/animation/capture/FaceJson.h"
 #include "engine/animation/capture/FootContacts.h"
 #include "engine/animation/capture/LandmarkJson.h"
+#include "engine/animation/capture/LiveCapture.h"
 #include "engine/animation/capture/Lifting.h"
 #include "engine/animation/capture/NeuralPoseEstimator.h"
 #include "engine/animation/capture/PoseSolver.h"
@@ -25,6 +26,8 @@
 #include "engine/animation/capture/PoseImage.h"
 #include "engine/render/Model.h"
 #include <algorithm>
+#include <thread>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -306,6 +309,72 @@ void registerMocapOps(Workspace& ws) {
             out.set("people", Json::number(int64_t(r.people)));
             out.set("summary", Json::string("Video mocap: " + std::to_string(r.people) + " of " + std::to_string(r.pictures) +
                                             " pictures of '" + video + "' have a person (capture '" + name + "')"));
+            return out;
+        }});
+
+    ws.registerOp({"mocap_record_camera", "Record a capture live from a camera (REEL CameraCapture) through an in-engine estimator: "
+        "device from camera_list (empty = the first camera) or \"file:<video relative to the game>\" to replay a clip as a live "
+        "camera; records for `seconds` (at most 60) and writes an image-space capture, like mocap_estimate. The camera is closed afterwards.",
+        schema(R"({"type":"object","properties":{"name":{"type":"string"},"device":{"type":"string"},"seconds":{"type":"number"},"width":{"type":"integer"},"height":{"type":"integer"},"fps":{"type":"integer"},"rotation":{"type":"integer","enum":[0,90,180,270]},"estimator":{"type":"string"},"options":{"type":"object"},"replace":{"type":"boolean"}},"required":["name"]})"),
+        [&ws](const Json& p) {
+            ensureEstimators();
+            const std::string name = p.getStr("name");
+            {
+                std::lock_guard lock(fileMutex());
+                require(p.getBool("replace") || !fs::exists(capturePath(ws, name)), "capture already exists (pass replace)");
+            }
+            const double seconds = p["seconds"].isNumber() ? p["seconds"].toDouble() : 5.0;
+            require(seconds > 0 && seconds <= 60, "seconds must be in (0, 60]");
+            cap::EstimatorOptions opts;
+            if (p["options"].isObject()) for (const auto& [k, v] : p["options"].members()) opts[k] = v.isString() ? v.str() : v.dump(-1);
+            if (opts.count("model")) opts["model"] = projectFile(ws, opts["model"], "pose model").string();
+            std::string err;
+            auto est = cap::createPoseEstimator(p.getStr("estimator", "neural"), opts, &err);
+            require(est != nullptr, err);
+            video::CameraConfig cfg;
+            const std::string device = p.getStr("device");
+            cfg.device = device.rfind("file:", 0) == 0 ? "file:" + projectFile(ws, device.substr(5), "camera clip").string() : device;
+            cfg.width = int(p.getInt("width", 1280)); cfg.height = int(p.getInt("height", 720)); cfg.fps = int(p.getInt("fps", 30));
+            cfg.loop = false;
+            video::CameraCapture cam;
+            require(cam.open(cfg, &err), "camera: " + err);
+            cap::LiveMocapSettings ls;
+            ls.rotation = int(p.getInt("rotation", 0));
+            cap::LiveMocap live(*est, ls);
+            live.startRecording();
+            using clock = std::chrono::steady_clock;
+            const auto begin = clock::now();
+            auto firstPicture = clock::time_point{};
+            while (true) {
+                const auto now = clock::now();
+                if (firstPicture != clock::time_point{} && now - firstPicture >= std::chrono::duration<double>(seconds)) break;
+                if (now - begin >= std::chrono::duration<double>(seconds + 10.0)) break;   // camera stalled
+                std::string e2;
+                if (cap::pumpCamera(cam, live, &e2)) {
+                    if (firstPicture == clock::time_point{}) firstPicture = now;
+                } else {
+                    require(e2.empty(), "camera: " + e2);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+            }
+            const std::string backend = std::string(cam.backend());
+            const int delivered = int(cam.framesDelivered());
+            cam.close();
+            require(live.pictures() > 0, "the camera delivered no pictures");
+            Capture c;
+            c.track = live.stopRecording();
+            c.meta.set("origin", Json::string("camera"));
+            c.meta.set("device", Json::string(device.empty() ? backend : device));
+            c.meta.set("estimator", Json::string(std::string(est->name()) + " / camera " + backend));
+            std::lock_guard lock(fileMutex());
+            saveCapture(ws, name, c);
+            Json out = Json::object();
+            out.set("capture", summary(name, c));
+            out.set("pictures", Json::number(int64_t(live.pictures())));
+            out.set("people", Json::number(int64_t(live.people())));
+            out.set("cameraFrames", Json::number(int64_t(delivered)));
+            out.set("summary", Json::string("Video mocap: recorded " + std::to_string(live.pictures()) + " pictures from the camera (" +
+                                            std::to_string(live.people()) + " with a person) into capture '" + name + "'"));
             return out;
         }});
 

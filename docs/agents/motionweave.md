@@ -658,6 +658,9 @@ Rules:
   pictures go to `mocap_estimate_picture` (session keeps the estimator's person tracking; at most 4 sessions; 8 MiB
   picture cap; nothing written), recordings are saved through `mocap_import document`. The webcam is a media source,
   not an input device: no InputFlow action involved; the timeline uses ordinary widget editing.
+- Live camera (after REEL V3 CameraCapture): `LiveCapture.h` (`LiveMocap`: one estimate per newest picture, causal One
+  Euro output, raw recording; `pumpCamera`), op `mocap_record_camera` (device or `file:<video>`, at most 60 s, writes an
+  image-space capture). Catalog row `animation.capture_live` (exempt: streaming control).
 
 Stages: C0 plan/roadmap/manifest; C1 landmark sets, `LandmarkTrack`, JSON import, cleanup + One Euro, bone lengths;
 C2 rotation solver + canonical clip bake + retarget hook; C3 foot contacts, ground, root path, foot lock; C4 2D→3D
@@ -686,7 +689,7 @@ foot lock 1.3e-6 m.
 | Pose crop → NCHW tensor (`animation.capture_crop_tensor`) | per tensor pixel, display rotation, RGB / BGR | ≤ 1e-4 |
 | Heatmap / SimCC decode (`animation.capture_heatmap_decode`, `animation.capture_simcc_decode`) | per keypoint, first maximum | ≤ 1e-4 px, equal scores |
 | Ground fit, contact hysteresis, root integration, lock targets (`animation.capture_contacts`) | `GPU-TWIN: exempt` — sequential in time, one point per frame | — |
-| JSON import (LandmarkJson.h, FaceJson.h), sidecar protocol, ops | `GPU-TWIN: exempt — I/O and control` (rows in ComputeTwinCatalog.h) | — |
+| JSON import (LandmarkJson.h, FaceJson.h), sidecar protocol, live camera loop (LiveCapture.h), ops | `GPU-TWIN: exempt — I/O and control` (rows in ComputeTwinCatalog.h) | — |
 
 Rig and hand bind data are packed once per solve on the CPU (`gpuPackRig`, `gpuPackFingerRig`); rigs above 256 bones
 use the CPU path. Rotations are compared with the angle of `a * conj(b)` in double (a float `acos(dot)` bottoms out at

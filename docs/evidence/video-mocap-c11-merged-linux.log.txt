@@ -1,0 +1,61 @@
+video_mocap_estimate: live jitter raw 3.35 px -> smoothed 0.95 px
+video_mocap_estimate: SimCC whole 1.23 px, tracked 0.54 px, rotated 1.23 px; heatmap whole 3.40 px, tracked 0.73 px; MJPEG video 1.23 px
+video_mocap_estimate: OK
+mocap ops: camera recorded 9 pictures (9 with a person) of 9 camera frames
+mocap ops: 90 frames; clean jitter 0.0158 -> 0.0048, filled 26; feet slide 0.4367 -> 0.0033 m/s, 6 contacts; lift depth 3.61 m; solve scale 0.999, missing ['Chest', 'LeftToes', 'RightToes']
+TAP version 13
+# Subtest: planted-flag strings become timeline ranges in seconds
+ok 1 - planted-flag strings become timeline ranges in seconds
+  ---
+  duration_ms: 5.001861
+  type: 'test'
+  ...
+# Subtest: lanes: feet from the engine, frames without a person and with few joints
+ok 2 - lanes: feet from the engine, frames without a person and with few joints
+  ---
+  duration_ms: 0.559019
+  type: 'test'
+  ...
+# Subtest: image captures map back onto the picture (Y up -> rows down); world fits the frames
+ok 3 - image captures map back onto the picture (Y up -> rows down); world fits the frames
+  ---
+  duration_ms: 2.187857
+  type: 'test'
+  ...
+# Subtest: skeleton bones, frame lookup, confidence bands, names
+ok 4 - skeleton bones, frame lookup, confidence bands, names
+  ---
+  duration_ms: 0.344605
+  type: 'test'
+  ...
+# Subtest: webcam recordings become raw-set image documents for mocap_import
+ok 5 - webcam recordings become raw-set image documents for mocap_import
+  ---
+  duration_ms: 0.415606
+  type: 'test'
+  ...
+# Subtest: video mocap panel is hidden until the host reports its operations
+ok 6 - video mocap panel is hidden until the host reports its operations
+  ---
+  duration_ms: 0.177585
+  type: 'test'
+  ...
+# Subtest: world view follows a subject that crosses several metres
+ok 7 - world view follows a subject that crosses several metres
+  ---
+  duration_ms: 0.167736
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 128.282502
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 294 files / 1477 Q16 bridge uses (q16/fromQ16/kQ16One))
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+0 error(s), 0 warning(s)
+258 entries, 0 errors
