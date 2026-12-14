@@ -118,7 +118,13 @@ export class PanelInput {
       // click), pointerdown reports buttons 0 and the press would vanish. The pressed button of a pointerdown is part
       // of the raw sample, so keep its bit.
       const pressed=e.type==='pointerdown'?(BUTTON_BIT[e.button]??0):0;
-      this.buttons=(e.buttons|pressed)&7;
+      // Synthetic input (an agent's background drag on macOS) reports buttons 0 on every move: WebKit reads the
+      // hardware button state. While this element holds the pointer, keep the mask from the press until the
+      // matching release, as captureWidget does.
+      const held=this.pointerId===e.pointerId?this.buttons:0;
+      if(e.type==='pointerdown')this.buttons=(e.buttons|pressed)&7;
+      else if(e.type==='pointerup')this.buttons=((e.buttons&7)|held)&~(BUTTON_BIT[e.button]??0)&7;
+      else this.buttons=(e.buttons&7)||held;
       // Pen pressure is a raw device sample; the host resolves it through the InputFlow Pressure action.
       const pressure=e.pointerType==='pen'?{pressure:Math.min(1,Math.max(0,e.pressure||0))}:{};
       this.push({cancel:false,buttons:this.buttons,...point(e),...pressure,keys:[...this.held]});

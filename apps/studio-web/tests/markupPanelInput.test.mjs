@@ -207,3 +207,24 @@ test('an instant click keeps its press when WebKit reports buttons 0 on pointerd
   detach();
   globalThis.HTMLElement=savedHTMLElement;globalThis.window=savedWindow;
 });
+test('a held press keeps its button through moves that report buttons 0 (synthetic background drag)',async()=>{
+  const savedHTMLElement=globalThis.HTMLElement,savedWindow=globalThis.window;
+  globalThis.HTMLElement=TestPanel;globalThis.window=new EventTarget();
+  const panel=new TestPanel(),samples=[];
+  const input=createPanelInput(async(_method,args)=>{samples.push(...args.samples);return {events:[]};},
+    {panel:'modeling',viewport:'workbench',onEvents:()=>{}});
+  const detach=input.attach(panel);
+  await tick();samples.length=0;
+  panel.pointer('pointerdown',5,0);   // WebKit may report buttons 0 even on the press
+  panel.pointer('pointermove',5,0);
+  panel.pointer('pointermove',5,0);
+  panel.pointer('pointerup',5,0);
+  for(let i=0;i<6;i++)await tick();
+  const buttons=samples.filter(s=>!s.cancel).map(s=>s.buttons);
+  assert.ok(buttons.length>=2,JSON.stringify(samples));
+  assert.equal(buttons[0],1);
+  assert.ok(buttons.slice(0,-1).every(b=>b===1),'held through moves: '+JSON.stringify(buttons));
+  assert.equal(buttons.at(-1),0);
+  detach();
+  globalThis.HTMLElement=savedHTMLElement;globalThis.window=savedWindow;
+});

@@ -120,3 +120,12 @@ Changes (`mac/Main.mm`): press/release times come from `NSProcessInfo.systemUpti
 timestamp ≤ 0 (left down/up/dragged/moved) are rebuilt with the current time; presses are recorded both by the app
 monitor and by the WebView's mouseDown/mouseUp; without focus every press is treated as a background press; the
 `[focus]` log says "no mouse press seen yet" when none was recorded and prints the raw event time.
+
+## Stage 5 — Workbench drag (Mac, 1a00a24a)
+
+Mac: front app never changed; dock tabs, Graph → Workbench and the splitter work. The Workbench preview drag still
+acted as a click. Cause: `PanelInput.attach` (preview surfaces) took `buttons` from each pointermove, and WebKit
+reports the hardware button state, which is 0 for synthetic input; the host saw a release and resolved Select.
+`captureWidget` (splitters, tabs) already kept the mask from the press, which is why those worked.
+Fix: `apps/studio-web/src/ui/panelInput.ts` keeps the pressed mask for the captured pointer until its release.
+Test: `tests/markupPanelInput.test.mjs` "a held press keeps its button..." (fails before, passes after); test:scene 58/58.
