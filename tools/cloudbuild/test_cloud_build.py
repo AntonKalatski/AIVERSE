@@ -115,6 +115,32 @@ class PureTests(unittest.TestCase):
         p = cb.summarize_jobs(jobs, ['web'])['platforms']
         self.assertEqual(p['web']['state'], 'failure')
 
+    def test_running_job_reports_elapsed_but_no_minutes(self):
+        start = (cb._dt.datetime.now(cb._dt.timezone.utc) - cb._dt.timedelta(seconds=120)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        jobs = [{'name': 'build / build web', 'status': 'in_progress', 'conclusion': None, 'labels': ['ubuntu-latest'],
+                 'started_at': start, 'completed_at': None, 'steps': [{'name': 'Package', 'status': 'in_progress'}]}]
+        r = cb.summarize_jobs(jobs, ['web'])
+        self.assertGreaterEqual(r['platforms']['web']['seconds'], 119)
+        self.assertEqual(r['platforms']['web']['step'], 'Package')
+        self.assertEqual(r['minutes']['linux'], 0.0)
+
+    def test_runner_noise_is_hidden(self):
+        self.assertTrue(cb.runner_noise('Node.js 20 is deprecated. The following actions target Node.js 20 ...'))
+        self.assertTrue(cb.runner_noise('setup-java v4 is deprecated and will no longer receive updates.'))
+        self.assertTrue(cb.runner_noise('Failed to restore: Cache service responded with 400'))
+        self.assertFalse(cb.runner_noise('No ANDROID_KEYSTORE_BASE64 secret: signed with the debug key'))
+
+    def test_apple_notes_split(self):
+        notes = [{'annotation_level': 'warning', 'message': 'macOS app is ad-hoc signed: Gatekeeper will ask users to confirm.'},
+                 {'annotation_level': 'warning', 'message': 'No Apple signing secrets: iOS Simulator app and Xcode project only.'},
+                 {'annotation_level': 'warning', 'message': 'No cached files found at path "x" - downloading and caching emsdk.'},
+                 {'annotation_level': 'failure', 'message': 'The run was canceled by @someone.'}]
+        mac = cb.platform_notes('macos', 'success', notes)
+        ios = cb.platform_notes('ios', 'cancelled', notes)
+        self.assertEqual(mac, {'warnings': ['macOS app is ad-hoc signed: Gatekeeper will ask users to confirm.'], 'errors': []})
+        self.assertEqual(ios['warnings'], ['No Apple signing secrets: iOS Simulator app and Xcode project only.'])
+        self.assertEqual(ios['errors'], ['The run was canceled by @someone.'])
+
     def test_title(self):
         self.assertEqual(cb.requested_from_title('AIVERSE build android,web studio-1'), ['android', 'web'])
         self.assertIsNone(cb.requested_from_title('Something else'))

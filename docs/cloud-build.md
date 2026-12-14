@@ -84,6 +84,10 @@ instead: engine self-test), `protect`, `shader-warmup`, `testflight`, `publish-r
 - The cloud builds what is pushed: local uncommitted changes are not in it (Studio warns; it never pushes your
   work without a click).
 - Files over 100 MB need Git LFS (GitHub refuses them otherwise; the workflow warns).
-- Each run builds the engine from source (about 20–40 minutes per platform); the compiler cache makes later
-  runs faster.
+- Each run builds the engine from source; the compiler cache makes later runs faster. First runs of the skirmish
+  template on standard GitHub-hosted runners (2026-12-14, empty cache): Web 18 min, Windows 20 min, Android
+  19 min, Linux 20 min, macOS .app 76 min, iOS about 115 min (the Mac job builds macOS and iOS one after the
+  other, so asking for both takes about three hours). In a private repository Mac minutes count ten times
+  against the GitHub plan; on a public repository they are free. A self-hosted Mac (see above) is the fast path
+  for Apple builds.
 - GitHub only. GitLab and Bitbucket are not supported in 4.2.0.

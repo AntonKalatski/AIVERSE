@@ -155,6 +155,10 @@ def summarize_jobs(jobs: list, requested=None) -> dict:
         tail = name.rsplit('/', 1)[-1].strip()
         started, done = _parse_time(job.get('started_at')), _parse_time(job.get('completed_at'))
         seconds = int((done - started).total_seconds()) if started and done else 0
+        if started and not done:   # running job: elapsed time so far (not counted as billed minutes yet)
+            elapsed = int((_dt.datetime.now(_dt.timezone.utc) - started).total_seconds())
+        else:
+            elapsed = seconds
         if seconds > 0 and not job.get('labels', [None]) == ['self-hosted'] and 'self-hosted' not in (job.get('labels') or []):
             minutes[runner_os(job.get('labels'))] += seconds / 60.0
         if tail == 'plan':
@@ -166,6 +170,7 @@ def summarize_jobs(jobs: list, requested=None) -> dict:
         steps = job.get('steps') or []
         finished = sum(1 for s in steps if s.get('status') == 'completed')
         current = next((s.get('name', '') for s in steps if s.get('status') == 'in_progress'), '')
+        failed_step = next((s.get('name', '') for s in steps if s.get('conclusion') == 'failure'), '')   # where it broke
         for plat in JOB_PLATFORMS[m.group(1)]:
             if plat not in out:
                 continue
@@ -177,9 +182,9 @@ def summarize_jobs(jobs: list, requested=None) -> dict:
                     state = _job_state(step) if step.get('conclusion') != 'skipped' else state
                     if job.get('conclusion') == 'failure' and step.get('conclusion') == 'success':
                         state = 'success'
-            out[plat].update({'state': state, 'step': current or (steps[-1].get('name', '') if steps and job.get('status') == 'completed' else ''),
+            out[plat].update({'state': state, 'step': current or failed_step,
                               'progress': round(finished / len(steps), 3) if steps else 0.0,
-                              'url': job.get('html_url', ''), 'seconds': seconds, 'jobId': job.get('id')})
+                              'url': job.get('html_url', ''), 'seconds': max(elapsed, 0), 'jobId': job.get('id')})
     if plan and plan.get('conclusion') == 'failure':
         for p in out.values():
             if p['state'] == 'queued':
@@ -187,6 +192,37 @@ def summarize_jobs(jobs: list, requested=None) -> dict:
                 p['step'] = 'plan'
     billed = sum(MINUTE_MULTIPLIER[k] * v for k, v in minutes.items())
     return {'platforms': out, 'minutes': {k: round(v, 1) for k, v in minutes.items()}, 'billedMinutesIfPrivate': round(billed, 1)}
+
+
+# GitHub runner housekeeping notes that say nothing about the game build (seen on every hosted job).
+RUNNER_NOISE = re.compile(r'Node\.js \d+ is deprecated|is deprecated and will no longer receive updates|'
+                          r'Failed to (restore|save)\b|No cached files found|Cache service responded with|Our services aren.t available right now', re.I)
+
+
+def runner_noise(message: str) -> bool:
+    return bool(RUNNER_NOISE.search(message or ''))
+
+
+APPLE_NOTE = {'macos': re.compile(r'\bmacOS\b|Gatekeeper|notari', re.I), 'ios': re.compile(r'\biOS\b|\.ipa\b|Simulator|TestFlight|provisioning', re.I)}
+
+
+def platform_notes(plat: str, state: str, notes: list) -> dict:
+    """Warnings and errors of one platform from its job's annotations. The Mac job builds macOS and iOS: a
+    warning that names the other one is not shown here, and job errors go only to a platform that did not succeed."""
+    warnings, errors = set(), set()
+    other = {'macos': 'ios', 'ios': 'macos'}.get(plat)
+    for n in notes:
+        msg = (n.get('message') or '').strip()
+        if not msg or runner_noise(msg):
+            continue
+        level = n.get('annotation_level')
+        if level == 'warning':
+            if other and APPLE_NOTE[other].search(msg) and not APPLE_NOTE[plat].search(msg):
+                continue
+            warnings.add(msg)
+        elif level == 'failure' and state != 'success':
+            errors.add(msg)
+    return {'warnings': sorted(warnings), 'errors': sorted(errors)[:5]}
 
 
 def _job_state(job) -> str:
@@ -464,11 +500,12 @@ def cmd_status(a) -> dict:
             break
         page += 1
     summary = summarize_jobs(jobs, requested_from_title(run.get('display_title')))
+    cache: dict = {}
     for plat, st in summary['platforms'].items():   # ::warning:: lines (unsigned, debug key, ...) of finished jobs
-        if st.get('jobId') and st['state'] in ('success', 'failure'):
-            notes = gh_api(f"repos/{repo}/check-runs/{st['jobId']}/annotations", check=False) or []
-            st['warnings'] = sorted({n.get('message', '').strip() for n in notes if n.get('annotation_level') == 'warning' and n.get('message')})
-            st['errors'] = sorted({n.get('message', '').strip() for n in notes if n.get('annotation_level') == 'failure' and n.get('message')})[:5]
+        if st.get('jobId') and st['state'] in ('success', 'failure', 'cancelled'):
+            if st['jobId'] not in cache:
+                cache[st['jobId']] = gh_api(f"repos/{repo}/check-runs/{st['jobId']}/annotations", check=False) or []
+            st.update(platform_notes(plat, st['state'], cache[st['jobId']]))
     arts = gh_api(f'repos/{repo}/actions/runs/{int(a.run)}/artifacts?per_page=100', check=False) or {}
     artifacts = [{'name': x['name'], 'bytes': x.get('size_in_bytes', 0), 'expired': x.get('expired', False), 'id': x['id']}
                  for x in arts.get('artifacts', [])]

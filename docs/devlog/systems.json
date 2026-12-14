@@ -6901,7 +6901,8 @@
         },
         {
           "id": "cloud-build",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-14",
           "target": "4.2.0",
           "title": "Облачная сборка из Studio без своего Mac и SDK",
           "titleEn": "Cloud builds from Studio without your own Mac or SDKs",
