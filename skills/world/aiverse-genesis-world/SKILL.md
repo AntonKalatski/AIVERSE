@@ -17,6 +17,18 @@ runtime library and no CMake target: the plugin and its sources live in the
 | --- | --- |
 | `genesis_world_options` | No parameters. Presets, styles, roles, scary levels, planet parameter ranges, request limits. Call it once when unsure of a value. |
 | `genesis_world` | Run the world. Parameters are the world request below; `summary: true` drops each creature's large `recipe`. |
+| `genesis_describe` | `{text}` in Russian or English: a keyword draft of the request plus `understood[{phrase, sets}]`. Only a starting point: unknown words are ignored, so refine with `genesis_world`. |
+| `genesis_catalog` | `list`: ten curated planets and the worlds saved in the project; `save` `{name, note, request}` writes `genesis/worlds/<name>.world.json`; `load`; `delete`. |
+| `genesis_share` | `{request}` → short world code `G1-…` (checksummed); `{code}` → the request. Give the code when the user wants to share or bookmark a world. |
+| `genesis_populate` | The world request plus `areaM`, `maxAgents`, `maxPlants`, `save`, `name`: who lives on a square map area, how many and where; writes `genesis/<name>.population.json`. |
+| `genesis_form_mesh` | `{vector}` from `bodyPlans[i].vector`: draft 3D mesh of a body plan, built in the background (`pending`, then `ready`). Preview only. |
+
+The designer has the **Planet** window (Window → Plugins → GENESIS): sliders,
+the five animal and four plant plans, an evolution history strip with rewind
+and interventions, the planet catalog with world codes, and **Describe the
+world**. Its **Ask the agent** button starts you with a prompt that names a
+world `name`: follow it and save the result with `genesis_catalog` under
+exactly that name, because the window waits for that file to open the world.
 
 If neither operation is listed, the plugin is not installed or failed to load:
 tell the user to install GENESIS from Plugin Manager (or, for a local build,
@@ -54,6 +66,9 @@ strings for numbers):
 | `style` | `natural`, `cute`, `majestic`, `alien` | `natural` |
 | `budgetMs` | 10..600000; estimated run time incl. baking: drops extra species first, then caps generations | no cap |
 | `creatures` | up to 8 entries, at most 12 species in total | default community |
+| `timeline` | 0..256: frames of the evolution history in `evolution.timeline` (who held each niche when) | none |
+| `atEpoch` | 0..1024: body plans as of this epoch of the same history (rewind) | the end |
+| `interventions` | up to 32 `{epoch, act, niche, to, change, cover}`: `pin` a niche's species (it can no longer lose), `mutate` it (`change` `legs+`, `legs-`, `wings`, `thermo`, `skeleton`, `cover` + `cover`), `move` half of it to niche `to` | none |
 | `summary` | `true`: no `recipe` in the reply | `false` |
 
 Each `creatures` entry: `role` (`producer` = tree, `grazer` = herbivore,
@@ -84,6 +99,11 @@ Mapping rules:
    or reproducibility; same request and seed always give the same reply.
 8. Studio calls are synchronous: add `budgetMs` (for example 20000) when the user
    needs a quick answer or asks for many species.
+
+From a free description, call `genesis_describe` first and start from its
+`request`; check `understood` against the text and add what it missed with the
+rules above. Report `evolution.events[].result` for interventions
+(`applied`, `lethal`, `no-species`, `later`).
 
 Example: «хищник, 4 ноги, не страшный, 2 вида, до 1,5 м» →
 

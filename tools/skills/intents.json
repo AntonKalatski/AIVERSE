@@ -729,7 +729,7 @@
         "aiverse-genesis-world"
       ],
       "owner": "GENESIS Studio plugin (external, AIVERSE-SDK-GENESIS repository)",
-      "use": "MCP genesis_world with preset/planet keys, seed, style, budgetMs and creatures [{role, count, legs 4, scary, minSizeMm, maxSizeMm}] and summary:true; genesis_world_options lists values. Report design.requests[].unmet and warnings. GLB baking is offline (examples/world.py in the GENESIS repository).",
+      "use": "MCP genesis_world with preset/planet keys, seed, style, budgetMs and creatures [{role, count, legs, scary, minSizeMm, maxSizeMm}] and summary:true; genesis_describe drafts a request from text, genesis_catalog saves and lists worlds, genesis_share gives world codes, timeline/atEpoch/interventions steer evolution. Report design.requests[].unmet, warnings and evolution.events. GLB baking is offline (examples/world.py in the GENESIS repository).",
       "fallback": "Without the plugin installed the tools are absent: ask the user to install GENESIS in Plugin Manager; do not imitate creatures with other tools.",
       "docs": [
         "skills/world/aiverse-genesis-world/SKILL.md"
