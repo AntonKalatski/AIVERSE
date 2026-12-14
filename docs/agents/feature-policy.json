@@ -36,6 +36,7 @@
     "pack-bcrypt-link": {"requires": [], "roadmap": {"system": "build", "id": "pack-bcrypt-link"}, "api_paths": []},
     "liqua-heatpass-unused-pi": {"requires": [], "roadmap": {"system": "physics", "id": "liqua-heatpass-unused-pi"}, "api_paths": []},
     "modeling-asset-pack-warnings-dangling": {"requires": [], "roadmap": {"system": "studio", "id": "modeling-asset-pack-warnings-dangling"}, "api_paths": []},
+    "tests-clean-under-asan": {"requires": [], "roadmap": {"system": "build", "id": "tests-clean-under-asan"}, "api_paths": []},
     "protected-build": {
       "requires": [],
       "roadmap": {

@@ -5883,6 +5883,16 @@
           "textEn": "PackCrypto.cpp calls BCryptGenRandom on Windows since protected build Stage 2, but only aiverse_net linked bcrypt. Targets with aiverse_pack and without aiverse_net, such as aiversebuild, failed with an unresolved external symbol. aiverse_pack now links bcrypt itself on Windows."
         },
         {
+          "id": "tests-clean-under-asan",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Тесты device_telemetry и voice_core проходят под AddressSanitizer и ThreadSanitizer",
+          "titleEn": "device_telemetry and voice_core tests run clean under AddressSanitizer and ThreadSanitizer",
+          "text": "Два теста падали только под санитайзерами. device_telemetry отдавал SIGSEGV дочернего процесса обработчику санитайзера, и тот завершал процесс вместо сигнала; теперь дочерний процесс сначала возвращает SIGSEGV действие по умолчанию, и это работает под ASan и TSan. voice_core под ASan освобождал через free память из nothrow operator new ASan, а под TSan не линковался из-за своей замены operator new; теперь nothrow-формы тоже заменены, а под TSan замена и проверки аллокаций и времени отключены. Исправлены только тесты, движок не менялся.",
+          "textEn": "Two tests failed only under sanitizers. device_telemetry's crashing child process handed its SIGSEGV on to the sanitizer's handler, which reported and exited instead of letting the signal kill the child; the child now resets SIGSEGV to the default action before installing the crash capture, so this works under ASan and TSan alike. voice_core replaced operator new/delete with malloc/free but not the nothrow new that std::stable_sort uses, so ASan saw an alloc-dealloc mismatch; the nothrow forms are replaced too. Under TSan, whose runtime defines operator new itself, the test keeps the runtime's operator new and skips its allocation and time bounds. Only the tests change."
+        },
+        {
           "id": "protected-build",
           "status": "done",
           "target": "4.1.0",

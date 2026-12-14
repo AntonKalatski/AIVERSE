@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "tests-clean-under-asan",
+  "owner": "build",
+  "changed_paths": [
+    "tests/services/DeviceTelemetry.cpp",
+    "tests/voice/voice_core_test.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "In DeviceTelemetry.cpp the crash child resets SIGSEGV to the default action before installCrashCapture, so the capture chains to the default action under any sanitizer (ASan, TSan). voice_core_test.cpp also replaces the nothrow operator new/delete; under ThreadSanitizer it keeps the runtime's operator new/delete and skips the allocation and time bounds. Engine code is unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/tests-clean-under-asan-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Test-only change inside the two test translation units; each is the only source of its test executable.",
+      "evidence": [
+        "docs/agent-handoffs/tests-clean-under-asan-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Test-only correction without a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Test-only correction without a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Test-only correction without a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Test-only correction without a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Test-only correction without a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No engine code changes; the voice allocation budget counts the same allocations as before (not checked under ThreadSanitizer).",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC Release: both tests pass. Linux ASan and ThreadSanitizer fork CI runs are recorded in the handoff; macOS not run. No in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/tests-clean-under-asan-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/tests-clean-under-asan-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Test-only correction without a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "device_telemetry and voice_core pass on Windows MSVC Release; Linux ASan and ThreadSanitizer fork CI runs are recorded in the handoff. Under ThreadSanitizer voice_core skips its allocation and time bounds. No in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/tests-clean-under-asan-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/tests-clean-under-asan-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The handoff records both causes; no user-facing documentation changes.",
+      "evidence": [
+        "docs/agent-handoffs/tests-clean-under-asan-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Test-only correction without a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

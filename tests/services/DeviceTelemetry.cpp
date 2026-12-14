@@ -17,6 +17,7 @@
 #include <vector>
 
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <csignal>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -239,6 +240,9 @@ void realCrashInChild() {
     const std::string file = (dir / telemetry::kCrashFileName).string();
     const pid_t pid = fork();
     if (pid == 0) {
+        // Sanitizers (ASan, TSan) install their own SIGSEGV handler, which the capture would chain to and which
+        // reports and exits: start from the default action, so the child dies from SIGSEGV with or without them.
+        std::signal(SIGSEGV, SIG_DFL);
         platform::installCrashCapture(file, "feedfacecafebeef");
         crashHere(reinterpret_cast<volatile int*>(std::getenv("AIVERSE_NEVER_SET_THIS")));
         _exit(0);
