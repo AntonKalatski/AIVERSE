@@ -292,15 +292,16 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   lines go to stderr (iOS console) or logcat tag `aiverse-ar` (Android).
 - CMake `AIVERSE_ARKIT=ON` adds `NSCameraUsageDescription` to `platform/ios/Info.plist.in` (`AIVERSE_IOS_AR_PLIST`).
 - aiversebuild: `--ar` (or game.json `"xr": {"ar": true}`) passes `-DAIVERSE_ARKIT=ON` for iOS; `--ar-probe` also
-  passes `-DAIVERSE_AR_PROBE=ON`. Android ARCore is not wired into aiversebuild yet (needs the SDK and Gradle entries
-  listed under X8).
+  passes `-DAIVERSE_AR_PROBE=ON`. Android ARCore: see X8c.
 - iPhone check recipe (Mac with Xcode, iPhone on the same network, paired for wireless debugging):
   1. `aiversebuild --project <any game, e.g. a copy of templates/mushrooms> --target ios --config Debug --ar-probe
      --team <AppleTeamID>` (simulator build first checks that it compiles and links).
-  2. Open the generated Xcode project, choose the iPhone, run; allow camera access.
+  2. Since X8e add `--install`: with `--team` aiversebuild then builds the signed device app and installs and starts it
+     on the paired iPhone through `xcrun devicectl` (before X8e step 1 built only the simulator; then open the Xcode
+     project, choose the iPhone, run). Allow camera access.
   3. Point the phone at the floor and a wall for ~20 s. Expected console lines: `AR probe: backend=arkit started`,
      `AR probe: tracking tracking`, `planes=N (h=… v=…)` growing, `AR probe: anchor 1 on plane …`, `light=…`.
-     The game's own screen stays as usual (the camera image is not drawn yet).
+     Since X8d the camera picture is drawn behind the scene (check by eye).
 - Checks: `xr_ar_probe` PASS (Fixed and float, recorded session + no-backend report); root ctest `xr_` 13/13;
   aiversebuild builds on Linux. NOT RUN: iOS build with `--ar-probe`, the iPhone run.
 
@@ -342,3 +343,15 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   CPU copy of the picture each frame (ARKit 1920×1440) is the simple first path; zero-copy (CVMetalTextureCache,
   ARCore OES texture) is the next step if phones show it costs too much.
 
+
+### X8e — iPhone device build and install from aiversebuild (2026-12-14)
+
+- Mac check of main 7d8b7b3c on an iPhone 15 Pro: ArKitBackend.mm syntax clean for iphoneos; `AR probe: backend=arkit
+  started`, tracking limited -> tracking, 2-3 vertical planes, light 0.07-0.18. Camera picture behind the scene not
+  confirmed (no way to capture the iPhone screen from the Mac; the user checks by eye).
+- Found there: `aiversebuild --target ios --team` built only the simulator, the Mac built the device app by hand.
+  Now `--team` + `--install` also runs `xcodebuild -sdk iphoneos -allowProvisioningUpdates DEVELOPMENT_TEAM=<team>`, and
+  `--install` picks the first paired reachable iOS device from `xcrun devicectl list devices` and runs
+  `devicectl device install app` + `device process launch <game id>`. Without `--install` nothing changes (CI passes
+  `--team` with no Apple ID signed in to Xcode).
+- Checks: aiversebuild compiles on Linux (gcc, -Wall -Wextra). Device path NOT run here (no Mac): needs the Mac thread.

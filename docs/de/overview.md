@@ -75,7 +75,7 @@ Packager selbst weg.
 
 Dasselbe gibt es im Editor: das Menü **Build**. Erzeugte iOS- und Android-Projekte sind eigenständig (Engine-Quellen und
 Inhalte werden hineinkopiert) und lassen sich weitergeben. Für iOS auf einem Gerät: Projekt in Xcode öffnen und unter
-Signing ein Team wählen (oder `--team <TeamID>`, oder `"appleTeamId"` in game.json).
+Signing ein Team wählen (oder `--team <TeamID>`, oder `"appleTeamId"` in game.json). Mit einem Team baut `--install` die signierte Geräte-App und installiert und startet sie auf dem verbundenen oder per WLAN gekoppelten iPhone (`xcrun devicectl`).
 
 Kennung, Name, Version, Ausrichtung und Icon (`icon.png`, 1024×1024; fehlt es, wird es erzeugt) stehen in `game.json`.
 

@@ -145,7 +145,7 @@ struct Options {
     unsigned jobs = std::max(2u, std::thread::hardware_concurrency());
     bool jobsGiven = false;        // --jobs on the command line: used as is, also for Android and the MSVC compiler cap
     bool installMissing = false;   // --install-missing: install what the target needs, then build
-    bool install = false;          // --install (Android): adb install -r + start; with --markup it also pairs (no code to type)
+    bool install = false;          // --install (Android: adb install -r + start; iOS with --team: devicectl install + start); with --markup it also pairs (no code to type)
     bool precompileMetal = false;  // --precompile-metal: macOS ships offline .metallib + pipeline archive
     bool portablePaths = false;    // --portable-paths (or AIVERSE_PORTABLE_PATHS=ON): no build-machine paths in binaries
     std::string numericMode;       // --numeric-mode deterministic|float; empty: game.json simulation.numericMode, else float
@@ -1384,7 +1384,50 @@ void buildIOS(const Game& g, Options& o) {
         if (!fs::is_directory(products)) info("не нашёл " + products.filename().string() + ": содержимое .app не проверено");
         else if (!found) die(std::string("в .app для симулятора нет ") + need + " (" + products.filename().string() + ")");
     }
-    info("Симулятор: OK. Для устройства откройте проект в Xcode, выберите Team в Signing & Capabilities и запустите.");
+    // The device build runs only with --install: CI (game-build.yml, game-release.yml) passes --team without an
+    // Apple ID signed in to Xcode, where -allowProvisioningUpdates cannot fetch a profile.
+    if (o.team.empty() || !o.install) {
+        info("Симулятор: OK. На iPhone: aiversebuild ... --team <Apple Team ID> --install, или откройте проект в Xcode, выберите Team в Signing & Capabilities и запустите.");
+        return;
+    }
+    info("Симулятор: OK");
+    // Device build: automatic signing with the given team; Xcode fetches or creates the development profile
+    // (-allowProvisioningUpdates needs an Apple ID signed in under Xcode > Settings > Accounts once).
+    step("iOS: сборка для устройства (подпись, команда " + o.team + ")");
+    const fs::path devData = tempDir(o) / "build" / "ios-device-derived";
+    const std::string devArgs = " -configuration " + o.config + " -sdk iphoneos -destination 'generic/platform=iOS'"
+        " -derivedDataPath " + quote(devData) + " -allowProvisioningUpdates DEVELOPMENT_TEAM=" + o.team + " -quiet build";
+    if (xcodeTarget.rfind("-workspace", 0) == 0 && run("xcodebuild " + xcodeTarget + " -scheme Pods-aiverse_client" + devArgs) != 0)
+        die("сборка CocoaPods для устройства не прошла");
+    if (run("xcodebuild " + xcodeTarget + " -scheme aiverse_client" + devArgs) != 0)
+        die("сборка для устройства не прошла (в Xcode > Settings > Accounts нужен Apple ID этой команды)");
+    fs::path app;
+    {
+        std::error_code ec;
+        for (const fs::path& dir : {xc / (o.config + "-iphoneos"), devData / "Build" / "Products" / (o.config + "-iphoneos")})
+            for (const auto& e : fs::directory_iterator(dir, ec))
+                if (e.path().extension() == ".app") app = e.path();
+    }
+    if (app.empty()) die("не нашёл .app для устройства (" + o.config + "-iphoneos)");
+    info("Устройство: " + app.filename().string());
+    // devicectl (Xcode 15+): the first paired iOS device that is reachable now, by USB or the local network.
+    step("iOS: установка на подключённый iPhone");
+    const fs::path listFile = tempDir(o) / "build" / "ios-devices.json";
+    aiverse::build::tc::capture("xcrun devicectl list devices --json-output " + quote(listFile));
+    std::string device;
+    try {
+        const Json list = Json::parseFile(listFile.string());
+        for (auto& d : list["result"]["devices"].items()) {
+            if (d["hardwareProperties"].getStr("platform", "") != "iOS") continue;
+            const std::string tunnel = d["connectionProperties"].getStr("tunnelState", "");
+            const std::string pairing = d["connectionProperties"].getStr("pairingState", "");
+            if (pairing == "paired" && tunnel != "unavailable") { device = d.getStr("identifier", ""); break; }
+        }
+    } catch (const std::exception&) {}
+    if (device.empty()) die("нет доступного iPhone: подключите его кабелем (или сопрягите в Xcode > Devices) и включите режим разработчика");
+    mustRun("xcrun devicectl device install app --device " + device + " " + quote(app));
+    if (run("xcrun devicectl device process launch --device " + device + " " + g.id) != 0)
+        info("Установлено, но не запущено: разблокируйте телефон и откройте " + g.name + " вручную");
 }
 
 fs::path androidSdk() {
@@ -1798,7 +1841,8 @@ void usage() {
                  "                [--numeric-mode deterministic|float]  (simulation numbers; default game.json simulation.numericMode, else float)\n"
                  "                [--estimate]  (content pack + size-report.json per target only, for the editor)\n"
                  "                [--check-engine-modules]  (show selected optional client modules without building)\n"
-                 "                [--install]  (android: adb install -r on the connected phone and start it; with --markup it pairs with the Agent Bridge by itself)\n"
+                 "                [--install]  (android: adb install -r on the connected phone and start it; with --markup it pairs with the Agent Bridge by itself;\n"
+                 "                              ios with --team: signed device build, devicectl install and start; without --install ios builds only the simulator)\n"
                  "                [--install-missing]  (install missing toolchains into ~/.aiverse/toolchains first)\n"
                  "                [--precompile-metal]  (macOS: offline Metal libraries + pipeline archive; Metal Toolchain, GUI)\n"
                  "       aiversebuild --check-toolchain <target> [--json]\n"
