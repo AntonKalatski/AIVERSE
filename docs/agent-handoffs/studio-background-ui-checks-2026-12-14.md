@@ -80,3 +80,28 @@ Changes:
 
 Run in the cloud: `npx tsc --noEmit`, `test:dock`, `test:shell` pass; `StudioSession.cpp` passes
 `g++ -fsyntax-only -Wall -Wextra` (no new warnings). Main.mm not compiled (Mac only).
+
+## Stage 3 — Studio took focus again; background clicks still dead (Mac, b2ce41cd)
+
+Mac report: with `--no-focus` and Claude in front, app_click on dock tabs only hovered, Graph → Workbench (a plain
+button) did nothing, a splitter drag only highlighted, a Workbench drag acted as a single click (pointermove with the
+button held never arrived); `view_screenshot {}` worked. The user saw Studio take focus during these checks.
+
+Reading: a click on a window of an inactive app activates it (AppKit click-to-activate, independent of
+acceptsFirstMouse), so following the new "background click" rule made Studio steal focus; the first panel-input
+samples of that press then arrived before the window became key and were refused. Synthetic clicks also seem to
+carry click count 0 (WebKit fires no DOM `click`, so buttons fail while pointerdown/up work) and a held drag arrives
+as mouse moves (hover only).
+
+Changes (`mac/Main.mm`, `mac/StudioWindowPresence.h`):
+- Without focus, the main and floating Studio windows are non-activating panels (`studioNewWindow`,
+  `NSWindowStyleMaskNonactivatingPanel`, not floating, not hidden on deactivate): clicks reach the page and may make
+  the window key for typing, but never activate Studio.
+- The local event monitor restores click count 1 on presses/releases that carry 0, and turns mouse moves while its
+  press is held into left-button drags.
+- Without focus and while another app is active, the modal "discard changes" / "choose action" alerts answer Cancel
+  and log `[focus] ...` instead of activating Studio.
+- Without focus, every activation logs `[focus] Studio became active without --focus; last mouse press N s ago`
+  to stderr, so a new report can tell a click from a programmatic activation.
+
+Not compiled here (Mac only). Next on the Mac: same checks as before plus watch stderr for `[focus]` lines.

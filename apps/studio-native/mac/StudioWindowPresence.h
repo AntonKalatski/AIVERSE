@@ -15,3 +15,24 @@ inline void studioPresentWindow(NSWindow* window) {
     if (studioTakesFocus() || NSApp.isActive) [window makeKeyAndOrderFront:nil];
     else [window orderFrontRegardless];
 }
+
+// Without focus Studio's windows are non-activating panels: a click (a person's, or an agent's background click)
+// reaches the page and may make the window key for typing, but never activates Studio over the frontmost app.
+// With focus they are ordinary windows.
+@interface StudioNoFocusPanel : NSPanel
+@end
+@implementation StudioNoFocusPanel
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (BOOL)canBecomeMainWindow { return YES; }
+@end
+
+inline NSWindow* studioNewWindow(NSRect rect, NSWindowStyleMask style) {
+    if (studioTakesFocus())
+        return [[NSWindow alloc] initWithContentRect:rect styleMask:style backing:NSBackingStoreBuffered defer:NO];
+    NSPanel* panel=[[StudioNoFocusPanel alloc] initWithContentRect:rect styleMask:style|NSWindowStyleMaskNonactivatingPanel
+                                                            backing:NSBackingStoreBuffered defer:NO];
+    panel.hidesOnDeactivate=NO;   // panels hide when their app deactivates by default
+    panel.floatingPanel=NO;       // ordinary window level, not above other apps
+    panel.becomesKeyOnlyIfNeeded=NO;
+    return panel;
+}

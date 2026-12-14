@@ -310,8 +310,14 @@ public:
             dispatch_async(dispatch_get_main_queue(),^{ (*t)(); });
         });
     }
+    // A modal alert activates its app. Without focus, while another app is in front, answer Cancel and log.
+    static bool modalWouldSteal(const std::string& title) {
+        if (studioTakesFocus() || NSApp.isActive) return false;
+        std::fprintf(stderr,"[focus] \"%s\" needs an answer; cancelled because Studio runs without focus\n",title.c_str());
+        return true;
+    }
     bool confirmDiscardChanges(const std::string& title, const std::string& message, const std::string& discardLabel) override {
-        if (shell_->window_.attachedSheet) return false;
+        if (shell_->window_.attachedSheet || modalWouldSteal(title)) return false;
         NSAlert* alert=[[NSAlert alloc] init];
         alert.messageText=ns(title);
         alert.informativeText=ns(message);
@@ -320,7 +326,7 @@ public:
         return [alert runModal]==NSAlertSecondButtonReturn;
     }
     int chooseAction(const std::string& title, const std::string& message, const std::vector<std::string>& actions) override {
-        if (shell_->window_.attachedSheet) return -1;
+        if (shell_->window_.attachedSheet || modalWouldSteal(title)) return -1;
         NSAlert* alert=[[NSAlert alloc] init];
         alert.messageText=ns(title);
         alert.informativeText=ns(message);
@@ -533,14 +539,45 @@ static WKWebView* studioWebViewAt(NSWindow* window,NSPoint point) {
 // Background clicks may reach WebKit without passing through -[StudioFileDropWebView mouseDown:]
 // (computer-use raw input lands on the web area's own view). Every left press/release still goes
 // through -[NSApplication sendEvent:], so a local monitor sees it whichever view gets it.
+static NSTimeInterval gStudioLastMouseDown=0; // for the activation log
+static bool gStudioPressHeld=false;
+static NSInteger gStudioPressWindow=0;
+// Synthetic clicks (computer-use raw input, CGEventPostToPid) may carry click count 0, which WebKit
+// never turns into a DOM click, and may report a held-button drag as plain mouse moves, which WebKit
+// sends as hover. Restore both so buttons and drags behave as with a real mouse.
+static NSEvent* studioNormalizedMouse(NSEvent* event,NSEventType type,NSInteger clicks) {
+    NSEvent* fixed=[NSEvent mouseEventWithType:type location:event.locationInWindow modifierFlags:event.modifierFlags
+                                     timestamp:event.timestamp windowNumber:event.windowNumber context:nil
+                                   eventNumber:event.eventNumber clickCount:clicks pressure:type==NSEventTypeLeftMouseUp?0.f:1.f];
+    return fixed?:event;
+}
 static void studioWatchBackgroundPointer() {
-    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp handler:^NSEvent*(NSEvent* event) {
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskLeftMouseUp|NSEventMaskMouseMoved handler:^NSEvent*(NSEvent* event) {
+        if (event.type==NSEventTypeMouseMoved) {
+            if (gStudioPressHeld && event.windowNumber==gStudioPressWindow && event.window)
+                return studioNormalizedMouse(event,NSEventTypeLeftMouseDragged,1);
+            return event;
+        }
         WKWebView* web=event.window?studioWebViewAt(event.window,event.locationInWindow):nil;
         const auto id=reinterpret_cast<std::uintptr_t>((__bridge void*)web);
-        if (event.type==NSEventTypeLeftMouseDown) gStudioBackgroundPointer.press(id,event.window.isKeyWindow&&NSApp.isActive,event.timestamp);
-        else if (web) gStudioBackgroundPointer.release(id,event.timestamp);
+        if (event.type==NSEventTypeLeftMouseDown) {
+            gStudioLastMouseDown=event.timestamp;
+            gStudioPressHeld=true;gStudioPressWindow=event.windowNumber;
+            gStudioBackgroundPointer.press(id,event.window.isKeyWindow&&NSApp.isActive,event.timestamp);
+        } else {
+            gStudioPressHeld=false;
+            if (web) gStudioBackgroundPointer.release(id,event.timestamp);
+        }
+        if (event.clickCount==0 && event.window) return studioNormalizedMouse(event,event.type,1);
         return event;
     }];
+    if (!studioTakesFocus())
+        [[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidBecomeActiveNotification object:nil
+                                                           queue:nil usingBlock:^(NSNotification* note) { (void)note;
+            // Evidence for "Studio took focus" reports: a click a moment ago, or something programmatic.
+            const double since=[NSProcessInfo processInfo].systemUptime-gStudioLastMouseDown;
+            std::fprintf(stderr,"[focus] Studio became active without --focus; last mouse press %.2f s ago\n",since);
+        }];
 }
 @implementation StudioFileDropWebView
 // Deliver the first click to the page instead of spending it on activation, so dock
@@ -947,9 +984,8 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
     if (!studioTakesFocus()) // agent / test runs: keep rendering while another app is in front (no App Nap)
         backgroundActivity_=[[NSProcessInfo processInfo] beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
                                                                            reason:@"AIVERSE Studio without focus"];
-    window_=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,1440,900)
-        styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable|NSWindowStyleMaskFullSizeContentView)
-        backing:NSBackingStoreBuffered defer:NO];
+    window_=studioNewWindow(NSMakeRect(0,0,1440,900),
+        NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable|NSWindowStyleMaskFullSizeContentView);
     // The shell retains its main window through core shutdown, as for owned floats.
     window_.releasedWhenClosed=NO;
     window_.title=@"AIVERSE";
@@ -1178,9 +1214,8 @@ static NSString* studioFloatPanel(NSWindow* window,NSDictionary<NSString*,NSWind
         for (NSScreen* screen in NSScreen.screens)
             if (NSIntersectsRect(NSInsetRect(screen.visibleFrame,40,40),asked)) { frame=asked; break; }
     }
-    NSWindow* window=[[NSWindow alloc] initWithContentRect:NSZeroRect
-        styleMask:(NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable)
-        backing:NSBackingStoreBuffered defer:NO];
+    NSWindow* window=studioNewWindow(NSZeroRect,
+        NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable);
     window.releasedWhenClosed=NO;
     [window setFrame:frame display:NO];
     window.title=ns(title.empty()?std::string("AIVERSE"):title);
