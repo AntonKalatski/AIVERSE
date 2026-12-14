@@ -129,6 +129,12 @@ public:
         ArCamera_getDisplayOrientedPose(session_, camera, pose_);
         out.camera = rawPose(pose_);
         out.camera.valid = camState == AR_TRACKING_STATE_TRACKING;
+        {
+            // Display-oriented projection (follows setDisplay); the clip planes do not change the frustum slopes.
+            float m[16];
+            ArCamera_getProjectionMatrix(session_, camera, 0.1f, 100.0f, m);
+            out.fov = arFovFromProjection(m);
+        }
         ArCamera_release(camera);
 
         collectPlanes(out);
@@ -211,6 +217,36 @@ public:
         ArFrame_transformCoordinates2d(session_, frame_, AR_COORDINATES_2D_VIEW_NORMALIZED, 3, view,
                                        AR_COORDINATES_2D_IMAGE_NORMALIZED, img);
         out.viewToImage = arUvTransformFromCorners(img);
+        out.time = double(lastTimestamp_) * 1e-9;
+        return true;
+    }
+
+    // Depth API (X8f): DEPTH16 millimetres along the principal axis. The depth image is aligned with the camera
+    // texture, so view -> depth goes through TEXTURE_NORMALIZED (Depth API developer guide).
+    bool depthImage(ArDepthImage& out) override {
+        if (!session_ || !frame_ || lastTimestamp_ < 0) return false;
+        ::ArImage* image = nullptr;
+        if (ArFrame_acquireDepthImage16Bits(session_, frame_, &image) != AR_SUCCESS || !image) return false;
+        bool ok = false;
+        ArImageFormat format = AR_IMAGE_FORMAT_INVALID;
+        ArImage_getFormat(session_, image, &format);
+        if (format == AR_IMAGE_FORMAT_D_16) {
+            int32_t w = 0, h = 0, stride = 0, len = 0;
+            const uint8_t* data = nullptr;
+            ArImage_getWidth(session_, image, &w);
+            ArImage_getHeight(session_, image, &h);
+            ArImage_getPlaneData(session_, image, 0, &data, &len);
+            ArImage_getPlaneRowStride(session_, image, 0, &stride);
+            if (data && len >= stride * (h - 1) + w * 2)
+                ok = arDepthFromMillimetres(out, w, h, reinterpret_cast<const std::uint16_t*>(data), stride);
+        }
+        ArImage_release(image);
+        if (!ok) return false;
+        const float view[6] = {0, 0, 1, 0, 0, 1};
+        float tex[6];
+        ArFrame_transformCoordinates2d(session_, frame_, AR_COORDINATES_2D_VIEW_NORMALIZED, 3, view,
+                                       AR_COORDINATES_2D_TEXTURE_NORMALIZED, tex);
+        out.viewToDepth = arUvTransformFromCorners(tex);
         out.time = double(lastTimestamp_) * 1e-9;
         return true;
     }

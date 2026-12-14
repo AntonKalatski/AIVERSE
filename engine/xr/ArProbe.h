@@ -10,6 +10,7 @@
 // GPU-TWIN: exempt — diagnostics: one ray against a handful of planes every frame.
 #include "engine/xr/ArSession.h"
 
+#include <cmath>
 #include <cstdio>
 #include <functional>
 #include <memory>
@@ -65,7 +66,7 @@ public:
                " planes=" + std::to_string(h + v) + " (h=" + std::to_string(h) + " v=" + std::to_string(v) + ")" +
                " seen=" + std::to_string(planesSeen_) + " anchors=" + std::to_string(session_->anchors().size()) +
                " light=" + (l.valid ? fmt(l.intensity) : std::string("none")) + " camera=(" + fmt(c.position.x) + "," +
-               fmt(c.position.y) + "," + fmt(c.position.z) + ")";
+               fmt(c.position.y) + "," + fmt(c.position.z) + ")" + fovAndDepth();
     }
 
     static const char* trackingName(ArTracking t) {
@@ -74,12 +75,31 @@ public:
 
 private:
     void tryStart() {
-        started_ = session_->start();
+        ArSessionConfig config;
+        config.depth = true;   // only reported in the summary; the client draws occlusion only when a game asks
+        started_ = session_->start(config);
         const std::string err = started_ ? std::string() : session_->backend()->lastError();
         if (started_ || err != lastError_)
             report(std::string("AR probe: backend=") + name_ + (started_ ? " started" : " failed to start") +
                    (err.empty() ? std::string() : ": " + err));
         lastError_ = err;
+    }
+    // X8f: the camera frustum and the real-world depth (asked for at start; LiDAR / ARCore Depth API phones only).
+    std::string fovAndDepth() const {
+        std::string out;
+        if (const ArFov& f = session_->fov(); f.valid)
+            out += " fov=(" + fmt(f.left) + "," + fmt(f.right) + "," + fmt(f.down) + "," + fmt(f.up) + ")";
+        ArDepthImage d;
+        if (session_->depthImage(d)) {
+            float nearest = 0;
+            int known = 0;
+            for (float m : d.metres) if (m > 0 && std::isfinite(m)) { ++known; if (!nearest || m < nearest) nearest = m; }
+            out += " depth=" + std::to_string(d.width) + "x" + std::to_string(d.height) + " known=" +
+                   std::to_string(d.metres.empty() ? 0 : int(100.0 * known / double(d.metres.size()))) + "% nearest=" + fmt(nearest) + " m";
+        } else {
+            out += " depth=none";
+        }
+        return out;
     }
     static std::string fmt(double v) { char b[32]; std::snprintf(b, sizeof b, "%.2f", v); return b; }
     void report(const std::string& s) { if (sink_) sink_(s); }

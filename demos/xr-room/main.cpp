@@ -87,6 +87,17 @@ xr::ArCameraImage syntheticCameraImage() {
     xr::arPackYuv420(img, w, h, y.data(), w, cbcr.data(), cbcr.data() + 1, w, 2);
     return img;
 }
+// Depth occlusion preview (?ar-preview&ar-occlusion, X8f): the left half of the view is a "real" surface 0.3 m from
+// the camera (nearer than the table and the cubes), the right half unknown. The room's left half is then hidden
+// behind the camera picture; the right half stays as it is.
+xr::ArDepthImage syntheticDepthImage() {
+    xr::ArDepthImage d;
+    d.width = 64; d.height = 48;
+    d.metres.assign(std::size_t(d.width) * d.height, 0.0f);
+    for (int y = 0; y < d.height; ++y)
+        for (int x = 0; x < d.width / 2; ++x) d.metres[std::size_t(y) * d.width + x] = 0.3f;
+    return d;
+}
 xr::XrWorldUiDriver worldUi;
 std::array<xr::XrLaser, 2> lasers{};
 int clicks = 0;
@@ -323,8 +334,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_enter(int ar) { return wx::start(ar 
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_supported(int ar) { return wx::supported(ar ? wx::Mode::Ar : wx::Mode::Vr) ? 1 : 0; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_frame() { return scriptFrame; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_clicks() { return clicks; }
+// 1: camera picture behind the room; 2: also depth occlusion with the synthetic depth map.
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_ar_preview(int on) {
     arPreview = on && device && cameraBackground.hasImage();
+    if (arPreview && on == 2) {
+        cameraBackground.uploadDepth(*device, syntheticDepthImage());
+        cameraBackground.setOcclusion(true, 0.05f, 100.0f, device->info().clipDepthZeroToOne);  // eyeCamera's planes
+    }
+    if (arPreview && on == 2 && !cameraBackground.occluding()) return 0;
     return arPreview ? 1 : 0;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_held() { int n = 0; world.each<xr::XrHeld>([&](Entity, xr::XrHeld&) { ++n; }); return n; }

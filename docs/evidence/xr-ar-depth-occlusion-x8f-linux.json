@@ -1,0 +1,11 @@
+{
+  "sha": "ab15495897f92afe715de42cf58c887f4688cc90",
+  "argv": [
+    "bash",
+    "-c",
+    "cd /tmp/b && ctest -R ^xr_ar"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-ar-depth-occlusion-x8f-linux.log.txt",
+  "sha256": "b6e8a678107add4984f6fc0dc3be4de74d763a76700c791e3f4cb012778c489c"
+}

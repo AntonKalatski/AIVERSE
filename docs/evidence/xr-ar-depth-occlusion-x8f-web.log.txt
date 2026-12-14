@@ -1,0 +1,2 @@
+camera share: left 0.699 -> 1.000, right 0.821 -> 0.821
+xr room: replay, held cube, panel press, spectator view, AR camera background, AR depth occlusion, captures passed

@@ -65,8 +65,32 @@ if (!url || !output) throw Error("Expected demo URL and existing capture directo
     near(shot.pixel(shot.width - 7, 6), [200, 70, 40], "top-right camera pixel");
     near(shot.pixel(6, shot.height - 7), [40, 90, 200], "bottom-left camera pixel");
     near(shot.pixel(6, shot.height >> 1), [235, 235, 235], "middle stripe");
+    // Depth occlusion (X8f): a synthetic real surface 0.3 m away covers the left half of the view, so there only the
+    // camera picture shows; the right half (unknown depth) still shows the room. Same frame count as above.
+    const isCamera = p => [[200, 70, 40], [40, 90, 200], [235, 235, 235]].some(c => p.every((v, i) => Math.abs(v - c[i]) <= 12));
+    const cameraShare = (img, x0, x1) => {
+      let n = 0, hit = 0;
+      for (let y = 20; y < img.height - 20; y += 8) {
+        if (Math.abs(y - (img.height >> 1)) < 40) continue;   // the stripe's edges blend colours (4:2:0 chroma)
+        for (let x = x0; x < x1; x += 8) { ++n; if (isCamera(img.pixel(x, y))) ++hit; }   // clear of the rounded corners
+      }
+      return hit / n;
+    };
+    const occ = await browser.newPage({ viewport: { width: 1000, height: 760 }, locale: "en-US", deviceScaleFactor: 1 });
+    occ.on("pageerror", e => errors.push(e.message));
+    await occ.goto(url + (url.includes("?") ? "&" : "?") + "ar-preview&ar-occlusion");
+    await occ.waitForFunction(() => +document.getElementById("status").dataset.frame >= 40, null, { timeout: 120000 });
+    assert.equal(await occ.evaluate(() => document.getElementById("status").dataset.arPreview), "1", "AR occlusion did not start");
+    const oshot = readPng(await occ.locator("canvas").screenshot({ path: join(output, "xr-room-ar-occlusion.png") }));
+    const half = shot.width >> 1;
+    const plainLeft = cameraShare(shot, 20, half - 8), occLeft = cameraShare(oshot, 20, half - 8);
+    const plainRight = cameraShare(shot, half + 8, shot.width - 20), occRight = cameraShare(oshot, half + 8, oshot.width - 20);
+    console.log(`camera share: left ${plainLeft.toFixed(3)} -> ${occLeft.toFixed(3)}, right ${plainRight.toFixed(3)} -> ${occRight.toFixed(3)}`);
+    assert(plainLeft < 0.97, `the room should cover part of the left half without occlusion (${plainLeft})`);
+    assert(occLeft >= 0.99, `occlusion should leave only the camera picture on the left (${occLeft})`);
+    assert(occRight < 0.97, `the room should stay visible on the right (${occRight})`);
     assert.deepEqual(errors, []);
-    console.log("xr room: replay, held cube, panel press, spectator view, AR camera background, captures passed");
+    console.log("xr room: replay, held cube, panel press, spectator view, AR camera background, AR depth occlusion, captures passed");
   } finally {
     await browser.close();
   }

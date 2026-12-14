@@ -356,3 +356,25 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   `devicectl device install app` + `device process launch <game id>`. Without `--install` nothing changes (CI passes
   `--team` with no Apple ID signed in to Xcode).
 - Checks: aiversebuild compiles on Linux (gcc, -Wall -Wextra). Device path NOT run here (no Mac): needs the Mac thread.
+
+### X8f — depth occlusion: real objects hide virtual ones (2026-12-15)
+
+- `ArDepthImage` (metres along the view axis, optional confidence, `viewToDepth`) + `ArBackend::depthImage` /
+  `ArSession::depthImage`; `ArFov` in `ArFrame` (+ `ArSession::fov()`, optional `"fov"` in recordings).
+- ARKit: `smoothedSceneDepth` (else `sceneDepth`) with `confidenceMap`; same view -> image map as `capturedImage`;
+  fov from `projectionMatrixForOrientation:viewportSize:zNear:zFar:`. ARCore: `ArFrame_acquireDepthImage16Bits`
+  (DEPTH16 mm), view -> depth through `AR_COORDINATES_2D_TEXTURE_NORMALIZED`; fov from `ArCamera_getProjectionMatrix`.
+- `ArNativeMapping.h`: `arFovFromProjection`, `arDepthToWindow` (render::mat4 depth rows, GL and zero-to-one),
+  `arDepthFromMillimetres`, `arDepthFilter` (confidence), `arDepthAt` / `arOccludes` = CPU reference of the shader.
+- `ArCameraBackground`: `uploadDepth` (R32F nearest), `setOcclusion(on, zNear, zFar, zeroToOne)`; a second pipeline
+  with depth writes; the shader writes `gl_FragDepth` / Metal `[[depth(any)]]` (unknown = 1, far). `arCameraView`
+  sets a render::Camera from the AR pose + fov. GPU-TWIN exempt (rendering), reference functions tested.
+- ArProbe asks for depth and logs `fov=(...)` and `depth=WxH known=N% nearest=X m` (`depth=none` without).
+- aiversebuild ios `--install --ar-probe` prints the `devicectl ... --console` command for the probe log (Mac
+  report: launch without --console shows no AR probe lines).
+- Checks: `xr_ar_native_mapping` (fov from mat4::frustum/perspective, window depth vs mat4::perspective both
+  conventions, DEPTH16 with row padding, confidence filter, sampling, occlusion, fov recording round trip),
+  `xr_ar_probe` (fov + depth summary, depth requested); ArCoreBackend.cpp clang/gcc -fsyntax-only -Werror against
+  the real header. XR room `?ar-preview&ar-occlusion` in Chromium (WebGL 2): camera share left half 0.70 -> 1.00,
+  right half unchanged 0.82 (demos/xr-room/check.cjs). NOT run: Metal shader and ARKit depth on a LiDAR iPhone,
+  ARCore Depth on a phone (A05s has no ARCore).

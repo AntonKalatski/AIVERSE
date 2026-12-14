@@ -39,7 +39,7 @@ const statusLine=byId("status");
 statusLine.textContent=t("Loading…","Загрузка…");
 function poll(){
   if(!Module._xr_room_frame){requestAnimationFrame(poll);return;}
-  if(location.search.includes("ar-preview")&&statusLine.dataset.arPreview!=="1")statusLine.dataset.arPreview=Module._xr_room_ar_preview(1);
+  if(location.search.includes("ar-preview")&&statusLine.dataset.arPreview!=="1")statusLine.dataset.arPreview=Module._xr_room_ar_preview(location.search.includes("ar-occlusion")?2:1);
   const vr=Module._xr_room_supported(0), ar=Module._xr_room_supported(1);
   byId("vr").disabled=!vr; byId("ar").disabled=!ar;
   statusLine.textContent=(vr||ar)?t("Headset ready","Шлем готов"):t("No headset: replay","Без шлема: повтор");

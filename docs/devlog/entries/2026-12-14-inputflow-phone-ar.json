@@ -21,8 +21,8 @@
   ],
   "verified": "Преобразования поз, плоскостей, света и изображения проверены тестами на Linux. Камера за сценой проверена в Chromium (WebGL 2) по пикселям снимка. Файл ARKit собирается на Mac без ошибок. Galaxy A05s без ARCore запускает игру как раньше.",
   "verifiedEn": "Pose, plane, light and picture conversions are checked by tests on Linux. The camera behind the scene is checked in Chromium (WebGL 2) by screenshot pixels. The ARKit file compiles on a Mac without errors. A Galaxy A05s without ARCore starts the game as before.",
-  "limits": "На iPhone и на телефоне с ARCore ещё не запускалось. Изображение с камеры копируется через процессор каждый кадр; если на телефонах это окажется дорого, следующий шаг: передача без копирования. Закрытие сцены реальными предметами по глубине ещё не сделано.",
-  "limitsEn": "Not yet run on an iPhone or an ARCore phone. The camera picture is copied through the CPU every frame; if phones show that costs too much, the next step is a zero-copy path. Occlusion of the scene by real objects using depth is not done yet.",
+  "limits": "На телефоне с ARCore ещё не запускалось (на iPhone 15 Pro проверено: трекинг, плоскости, якорь, камера за сценой). Изображение с камеры копируется через процессор каждый кадр; если на телефонах это окажется дорого, следующий шаг: передача без копирования. Перекрытие реальными предметами по глубине: отдельная запись 2026-12-15.",
+  "limitsEn": "Not yet run on an ARCore phone (checked on an iPhone 15 Pro: tracking, planes, an anchor, the camera behind the scene). The camera picture is copied through the CPU every frame; if phones show that costs too much, the next step is a zero-copy path. Occlusion by real objects using depth: separate entry of 2026-12-15.",
   "links": [
     {
       "title": "Play Web",

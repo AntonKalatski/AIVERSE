@@ -1,0 +1,12 @@
+{
+  "sha": "ab15495897f92afe715de42cf58c887f4688cc90",
+  "argv": [
+    "node",
+    "demos/xr-room/check.cjs",
+    "http://localhost:8765/xr-room/index.html",
+    "/tmp/xrcap"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-ar-depth-occlusion-x8f-web.log.txt",
+  "sha256": "a44de86ffbe7cde2b12a84558dec4918f4ba23c56f2ba2d06ee1a44d559acd7b"
+}

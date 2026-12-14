@@ -56,7 +56,7 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "makeNativeArBackend(&why), nativeArSetDisplay(); ArNativeMapping conversions. ArProbe device check; aiversebuild --ar / --ar-probe, game.json xr.ar. Android: aiversebuild --ar wires ARCore (Gradle, manifest, camera permission); ArBackend::lastError(). Camera picture: ArSession::cameraImage, ArCameraBackground.",
+      "note": "makeNativeArBackend(&why), nativeArSetDisplay(); ArNativeMapping conversions. ArProbe device check; aiversebuild --ar / --ar-probe, game.json xr.ar. Android: aiversebuild --ar wires ARCore (Gradle, manifest, camera permission); ArBackend::lastError(). Camera picture: ArSession::cameraImage, ArCameraBackground. Depth occlusion (X8f): ArSession::depthImage/fov, ArCameraBackground::uploadDepth/setOcclusion, arCameraView.",
       "evidence": [
         "engine/xr/ArNativeBackend.h",
         "engine/xr/ArNativeMapping.h",

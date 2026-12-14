@@ -1426,8 +1426,13 @@ void buildIOS(const Game& g, Options& o) {
     } catch (const std::exception&) {}
     if (device.empty()) die("нет доступного iPhone: подключите его кабелем (или сопрягите в Xcode > Devices) и включите режим разработчика");
     mustRun("xcrun devicectl device install app --device " + device + " " + quote(app));
+    // Without --console devicectl returns at once; the AR probe log needs it (it streams until the app exits),
+    // so print the command instead of blocking the build.
     if (run("xcrun devicectl device process launch --device " + device + " " + g.id) != 0)
         info("Установлено, но не запущено: разблокируйте телефон и откройте " + g.name + " вручную");
+    else if (o.arProbe)
+        info("Лог AR-пробы (строки \"AR probe:\"): xcrun devicectl device process launch --console --terminate-existing --device " +
+             device + " " + g.id);
 }
 
 fs::path androidSdk() {
