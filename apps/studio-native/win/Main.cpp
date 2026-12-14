@@ -287,6 +287,12 @@ public:
         if(!sceneDrop_)logLine("Scene drop target unavailable");
         if (listenPort_ && !core_->session().listenForAgent(listenPort_))
             throw std::runtime_error("Could not start the authenticated Studio agent listener");
+        // An agent / no-focus run without --listen still answers aiversemcp on the default port when it is free
+        // (token-authenticated, localhost), so MCP reaches this Studio instead of starting a second one.
+        else if (listenPort_==0 && !aiverse::platform::windowTakesFocus(aiverse::platform::windowPresenceFromEnv()) &&
+                 !core_->session().listenForAgent(aiverse::editor::net::kDefaultPort))
+            std::fprintf(stderr,"[agent-link] port %d is busy: aiversemcp cannot reach this Studio; start it with --listen PORT\n",
+                         aiverse::editor::net::kDefaultPort);
         const std::string exe = exeDir().string();
         core_->session().setBuildTool(aiverse::editor::findBuildTool(exe, root));
         core_->session().setMcpTool(exe + "\\aiversemcp.exe");

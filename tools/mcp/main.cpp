@@ -190,6 +190,9 @@ public:
                 if (projectDir_.empty()) return false;
                 args.insert(args.end(), {"--project", projectDir_});
             }
+            // Also as an argument: the environment does not survive every launch path (macOS LaunchServices).
+            const char* env = std::getenv(platform::kNoFocusEnv);
+            if (!opt_.focus && !(env && std::string(env) == "0")) args.push_back("--no-focus");
         } else {
             args.insert(args.end(), {"--engine", opt_.engine});
             if (!opt_.game.empty()) args.insert(args.end(), {"--game", opt_.game});

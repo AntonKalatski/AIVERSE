@@ -58,7 +58,11 @@ always use `editor_ui choose`/`model` for them. Where a check needs a real click
 tabs, splitters, workbench drags), use computer-use's background click on the no-focus Studio window: on macOS every
 Studio WebView accepts the first mouse, and a gesture that starts in an inactive window stays owned by its WebView
 until shortly after release (`apps/studio-native/StudioBackgroundPointer.h`), so InputFlow resolves tab selection and
-drags without activating Studio. Keyboard input needs focus and is out of scope for background checks. Code:
+drags without activating Studio. Keyboard input needs focus and is out of scope for background checks. One Studio per check: let
+`aiversemcp` start it (it passes `--listen 47321 --no-focus`), or start the bundle executable yourself with
+`--no-focus` (a no-focus Studio listens on the default agent port 47321 when it is free; `--listen PORT` picks
+another, then give `aiversemcp --port PORT`). A Studio started with focus and without `--listen` is invisible to
+MCP, and `aiversemcp` would start a second one. Code:
 `apps/studio-web/src/uiAutomation.ts`, `editor_ui` in `apps/studio-native/StudioHost.cpp`.
 
 A change is done when: it builds without warnings on gcc/clang (`-Wall -Wextra`), tests pass, the

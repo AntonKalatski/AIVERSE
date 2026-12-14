@@ -5,6 +5,7 @@
 #include "apps/editor/core/ProjectFile.h"
 #include "apps/editor/core/FileAssoc.h"
 #include "apps/editor/core/Net.h"
+#include <cstdio>
 #include "StudioWebBridge.h"
 #include "StudioPreviewPackageWindow.h"
 #include <cstdlib>
@@ -298,6 +299,12 @@ int aiverseMain(int argc,char** argv) {
         studio.host().session().setMcpTool((dist.parent_path()/"aiversemcp").string());
         if (listenPort && !studio.host().session().listenForAgent(listenPort))
             throw std::runtime_error("Could not start the authenticated Studio agent listener");
+        // An agent / no-focus run without --listen still answers aiversemcp on the default port when it is free
+        // (token-authenticated, localhost), so MCP reaches this Studio instead of starting a second one.
+        else if (listenPort==0 && !aiverse::platform::windowTakesFocus(aiverse::platform::windowPresenceFromEnv()) &&
+                 !studio.host().session().listenForAgent(aiverse::editor::net::kDefaultPort))
+            std::fprintf(stderr,"[agent-link] port %d is busy: aiversemcp cannot reach this Studio; start it with --listen PORT\n",
+                         aiverse::editor::net::kDefaultPort);
         const auto association=aiverse::editor::ensureFileAssociation(executable.string());
         if (!association.empty()) std::cerr << association << '\n';
         studio.host().setPendingProject(project);

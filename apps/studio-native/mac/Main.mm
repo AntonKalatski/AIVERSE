@@ -924,6 +924,12 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
         core_=std::make_unique<studio::StudioHost>(*platform_,root,htmlComposite_);
         if (listenPort && !core_->session().listenForAgent(listenPort))
             throw std::runtime_error("Could not start the authenticated Studio agent listener");
+        // An agent / no-focus run without --listen still answers aiversemcp on the default port when it is free
+        // (token-authenticated, localhost), so MCP reaches this Studio instead of starting a second one.
+        else if (listenPort==0 && !studioTakesFocus() &&
+                 !core_->session().listenForAgent(aiverse::editor::net::kDefaultPort))
+            std::fprintf(stderr,"[agent-link] port %d is busy: aiversemcp cannot reach this Studio; start it with --listen PORT\n",
+                         aiverse::editor::net::kDefaultPort);
         const std::string exeDir=[[[NSBundle mainBundle] executablePath] stringByDeletingLastPathComponent].UTF8String;
         core_->session().setBuildTool(aiverse::editor::findBuildTool(exeDir,root));
         core_->session().setMcpTool(exeDir+"/aiversemcp");
