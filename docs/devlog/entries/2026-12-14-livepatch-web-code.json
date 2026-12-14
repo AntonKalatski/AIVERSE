@@ -13,7 +13,7 @@
   "verified": "Linux, emsdk 6.0.13, Chromium без окна (WebGL2 на SwiftShader), настоящий мост run_bridge.py и скриптовый MCP-агент: скирмиш с модулем income, пауза на тике 979, агент загрузил income.wasm v2 (доход в 10 раз, 24 964 байта) и предложил code:income, клиент получил модуль по хешу, предпросмотр, принять, квитанция accepted, продолжить. Золото выросло с 745 на 0:48 до 1845 на 1:10, 50 в секунду вместо 5. Тесты: livepatch_hot (Linux Debug), tests/agent_bridge/test_web_module.py и остальные тесты моста.",
   "limits": "Не проверено: Mac quick gate, Safari, Firefox, Chrome на телефоне, WebGPU (проверка шла на WebGL2). Динамическая сборка тяжелее обычной Debug (index.wasm без отладки на 35% больше), поэтому это отдельная опция.",
   "branch": "claude/project-thread-ewbez9",
-  "commit": "",
+  "commit": "44792e08e3",
   "author": "livepatch",
   "media": [
     {
