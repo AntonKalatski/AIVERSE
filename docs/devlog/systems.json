@@ -7662,6 +7662,17 @@
           "titleEn": "SPLAT: the client builds again in clang Release",
           "text": "Поле auditReported_ в ClientSplats используется только отладочной проверкой доступа, поэтому в Release-сборках clang с -Werror падал на -Wunused-private-field (веб-сборка клиента). Поле помечено [[maybe_unused]], поведение не меняется.",
           "textEn": "The auditReported_ field in ClientSplats is used only by the debug access audit, so clang Release builds with -Werror stopped on -Wunused-private-field (the client web build). The field is marked [[maybe_unused]]; behaviour is unchanged."
+        },
+        {
+          "id": "splat-lod-clamp-small-chunk",
+          "displaySystem": "splats",
+          "status": "in-progress",
+          "date": "2026-12-15",
+          "target": null,
+          "title": "SPLAT: число сплатов LOD в коротком последнем чанке без clamp с min > max",
+          "titleEn": "SPLAT: the LOD splat count of a short last chunk no longer clamps with min > max",
+          "text": "Последний чанк облака держит count % 256 сплатов. При 1–15 сплатах число сохраняемых сплатов LOD считалось через clamp с минимумом 16 больше максимума: неопределённое поведение на CPU (в отладочной сборке MSVC assert) и в GLSL-двойнике. Теперь min(max(x, 16), ccount): короткий чанк сохраняет все сплаты, для остальных чанков результат прежний.",
+          "textEn": "The last chunk of a cloud holds count % 256 splats. With 1 to 15 splats the LOD keep count was computed with clamp whose minimum 16 exceeded the maximum: undefined behaviour on the CPU (an assert in MSVC Debug builds) and in the GLSL twin. It is now min(max(x, 16), ccount): a short chunk keeps all of its splats, and every other chunk gets the same result as before."
         }
       ],
       "core": true,
