@@ -1,4 +1,8 @@
 {
+  "themeLabel": "Тема",
+  "themeSystem": "Как в системе",
+  "themeLight": "Светлая",
+  "themeDark": "Тёмная",
   "group_featured": "Флагманские системы",
   "group_world": "Мир и физика",
   "group_simulation": "Игровая логика и ИИ",

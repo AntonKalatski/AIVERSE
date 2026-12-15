@@ -1,0 +1,11 @@
+{
+  "sha": "edee9c71973bc8a7d7dbb16d14b2cda03a6c95a7",
+  "argv": [
+    "bash",
+    "-ec",
+    "python3 tools/site/build.py check --site \"$BUILD_ROOT/merged\" && python3 tests/site_web_demos.py && node tests/site_live_parity.mjs \"$BUILD_ROOT/merged\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-theme-voce-1215.log.txt",
+  "sha256": "1c203bd9304ddee36d1d094573f483fe928a6b997b7a9947651ea19f069cad02"
+}

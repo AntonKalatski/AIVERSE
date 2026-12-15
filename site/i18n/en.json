@@ -1,4 +1,8 @@
 {
+  "themeLabel": "Theme",
+  "themeSystem": "Use system setting",
+  "themeLight": "Light",
+  "themeDark": "Dark",
   "group_featured": "Featured systems",
   "group_world": "World & physics",
   "group_simulation": "Gameplay & AI",

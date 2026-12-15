@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-15-build-site-theme",
+  "date": "2026-12-15",
+  "system": "build",
+  "author": "site",
+  "branch": "feature/aiv20261215_site_dark_theme",
+  "commit": "4e55f24a19",
+  "status": "done",
+  "title": "Тёмная тема сайта AIVERSE",
+  "titleEn": "Dark theme for the AIVERSE website",
+  "summary": "Сайт подстраивается под тему устройства. Чтобы выбрать другую, нажмите на солнце или луну рядом с меню языка.",
+  "summaryEn": "The site follows your device’s appearance. To change it, select the sun or moon beside the language menu.",
+  "body": [
+    "Выберите «Тёмная» или «Светлая». Выбор сохранится при переходе к документации, смене языка и следующем посещении сайта.",
+    "Режим «Как в системе» снова включит автоматическое переключение. Цвета снимков и видео во всех режимах остаются исходными."
+  ],
+  "bodyEn": [
+    "Choose Dark or Light. The setting stays with you when you open the docs, switch languages or visit again.",
+    "Choose Use system setting to follow your device again. Screenshots and videos keep their original colors in every mode."
+  ],
+  "verified": "Обе темы открыты в Chromium на широком экране и при мобильной ширине окна.",
+  "verifiedEn": "Viewed both themes in Chromium at desktop and mobile widths.",
+  "limits": "Если браузер запрещает хранить настройки, выбор действует до перехода на другую страницу.",
+  "limitsEn": "If the browser blocks storage, your choice lasts only for the current page.",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-build-site-theme/dark.jpg",
+      "caption": "Документация в тёмной теме",
+      "captionEn": "Documentation in dark mode"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-build-site-theme/light.jpg",
+      "caption": "Документация в светлой теме",
+      "captionEn": "Documentation in light mode"
+    }
+  ],
+  "links": [
+    {
+      "title": "Документация",
+      "titleEn": "Documentation",
+      "href": "https://chromealex.github.io/AIVERSE/docs.html"
+    }
+  ]
+}

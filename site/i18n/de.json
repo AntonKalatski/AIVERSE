@@ -1,4 +1,8 @@
 {
+  "themeLabel": "Farbschema",
+  "themeSystem": "Systemeinstellung",
+  "themeLight": "Hell",
+  "themeDark": "Dunkel",
   "group_featured": "Im Fokus",
   "group_world": "Welt und Physik",
   "group_simulation": "Spiellogik und KI",

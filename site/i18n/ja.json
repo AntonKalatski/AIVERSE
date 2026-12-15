@@ -1,4 +1,8 @@
 {
+  "themeLabel": "テーマ",
+  "themeSystem": "システム設定に従う",
+  "themeLight": "ライト",
+  "themeDark": "ダーク",
   "group_featured": "注目のシステム",
   "group_world": "ワールドと物理",
   "group_simulation": "ゲームロジックと AI",

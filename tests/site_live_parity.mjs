@@ -35,7 +35,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 const read = async (n) => fs.readFile(path.join(live, n));
 const url = (lang, page, q = '') => base + (lang === 'en' ? '' : lang + '/') + page + q;
 
@@ -213,6 +213,58 @@ await test('new entry in main appears; failure keeps the baked page', async () =
   assert.equal(await p.locator('article.entry').count(), PAGE);
   assert.equal(await p.locator('#more').count(), 1);
   await ctx.close();
+});
+
+await test('theme follows the system until overridden, including across languages and tabs', async () => {
+  const { ctx, page } = await open({});
+  try {
+    const picker = page.locator('#site-theme');
+    const expectTheme = async (target, theme) => {
+      await target.waitForSelector('html[data-theme="' + theme + '"]', { timeout: 3000 });
+      assert.equal(await target.locator('body').evaluate(el => getComputedStyle(el).colorScheme), theme);
+      const color = theme === 'dark' ? '#191715' : '#F3EFE8';
+      assert.equal(await target.getAttribute('meta[name=theme-color]', 'content'), color);
+    };
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(url('ru', 'index.html'));
+    assert.equal(await picker.inputValue(), 'system');
+    await expectTheme(page, 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expectTheme(page, 'light');
+    await picker.selectOption('dark');
+    await page.goto(url('en', 'docs.html'));
+    await expectTheme(page, 'dark');
+    assert.equal(await picker.inputValue(), 'dark');
+    const other = await ctx.newPage();
+    await other.goto(url('de', 'devlog.html'));
+    await expectTheme(other, 'dark');
+    await picker.selectOption('light');
+    await expectTheme(other, 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload();
+    await expectTheme(page, 'light');
+    await picker.selectOption('system');
+    await expectTheme(page, 'dark');
+    await page.reload();
+    assert.equal(await picker.inputValue(), 'system');
+  } finally { await ctx.close(); }
+});
+
+await test('theme works without storage at mobile width', async () => {
+  const { ctx, page } = await open({});
+  try {
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
+      get() { throw new Error('Storage disabled'); }
+    }));
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(url('ru', 'devlog.html'));
+    await page.getByLabel('Тема', { exact: true }).selectOption('dark');
+    assert.equal(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(25, 23, 21)');
+    const brand = await page.locator('.top .brand').boundingBox();
+    const tools = await page.locator('.top-tools').boundingBox();
+    assert.ok(tools.x >= brand.x + brand.width && tools.x + tools.width <= 320);
+  } finally { await ctx.close(); }
 });
 
 await browser.close();

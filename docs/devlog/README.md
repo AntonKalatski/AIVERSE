@@ -142,6 +142,15 @@ links to other listed docs become site links, other repository links go to GitHu
 raw.githubusercontent. Docs are written in one language; the other page says so. A flagship
 system whose `article` is listed links to its docs page. `build.py check` fails on a missing `source`.
 
+## Website appearance
+
+The control beside the language menu selects the system preference (default), light or dark.
+The browser stores explicit choices under `aiverse.site.theme`. Switching back to system
+removes the key. Without storage the choice applies to the current page.
+The builder inlines `site/theme.js` before stylesheets on static and generated pages.
+Use `--text` for foregrounds on themed surfaces and `--ink` for fixed dark backgrounds
+and text on peach. Keep original media and brand samples unchanged.
+
 ## Live lists: `docs/devlog/live/`
 
 Pages are baked at publish time (first paint, search engines, offline fallback). In the browser,
