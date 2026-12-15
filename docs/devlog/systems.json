@@ -1182,6 +1182,17 @@
           "textEn": "One button in the game or in Studio records the picture and game sound to MP4 with the platform's hardware encoder. The last seconds of play can also be saved after the fact.",
           "date": "2026-12-12",
           "displaySystem": "reel"
+        },
+        {
+          "id": "clip-restart-while-finishing",
+          "status": "in-progress",
+          "date": "2026-12-15",
+          "target": null,
+          "title": "Новый клип сразу после остановки не портит предыдущий файл в браузере",
+          "titleEn": "A clip started right after a stop no longer spoils the previous file in the browser",
+          "text": "В веб-сборке кодер WebCodecs дописывает файл клипа ещё несколько кадров после остановки. Если в это время снова нажать запись, новый клип заменял незаконченный: первый файл оставался без индекса moov (не воспроизводится) и не предлагался к скачиванию, хотя статус был ok. Теперь новый клип в эти кадры не начинается, игрок видит сообщение «the previous clip is still finishing», а первый файл дописывается и сохраняется.",
+          "textEn": "In the web build the WebCodecs encoder completes a clip file a few frames after the stop. Pressing record again in that window replaced the unfinished clip: the first file was left without its moov index (it does not play) and was never offered for download, although its status said ok. A new clip now does not start in those frames, the player sees \"the previous clip is still finishing\", and the first file is completed and saved.",
+          "displaySystem": "reel"
         }
       ],
       "taglineEn": "Cameras and cinematic frames",

@@ -31,6 +31,12 @@ public:
     // `audio` may be null (picture only). Sound needs a running mixer (a device, the null backend, or render()).
     bool start(ClipConfig config, audio::AudioEngine* audio, std::string* error = nullptr) {
         stop();
+        // Unthreaded with an asynchronous encoder (web) a stopped clip may still be finishing (pumpFinish): replacing
+        // its recorder would leave that file without its index. An instant replay keeps no file open: it may go.
+        if (recorder_ && !recorder_->status().path.empty()) {
+            if (error) *error = "the previous clip is still finishing";
+            return false;
+        }
         audio_ = audio && config.sound && audio->running() ? audio : nullptr;
         config.sound = audio_ != nullptr;
         if (audio_) { config.sampleRate = uint32_t(audio_->sampleRate()); config.channels = 2; }

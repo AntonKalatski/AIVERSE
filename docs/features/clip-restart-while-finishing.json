@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "id": "clip-restart-while-finishing",
+  "owner": "lens",
+  "changed_paths": [
+    "engine/video/ClipCapture.h",
+    "apps/client/ClientClip.cpp",
+    "tests/video/web/encode_probe.cpp",
+    "tests/video/web/encode_probe.sh",
+    "tests/video/web/encode_check.py",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "ClipCapture::start refuses with \"the previous clip is still finishing\" while a stopped clip that writes a file is still being completed by pumpFinish() (unthreaded with an asynchronous encoder, the web build). Before, start() replaced that recorder: the first file lost its moov box and was never announced. An instant replay recorder keeps no file open and may still be replaced. The client announces a clip that completes inside its start path. Threaded and synchronous recorders are unchanged: stop() completes them and resets the recorder.",
+      "evidence": [
+        "docs/agent-handoffs/clip-restart-while-finishing-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One guard in the existing ClipCapture::start and one line in the client start path. No new owner, no new state.",
+      "evidence": [
+        "docs/agent-handoffs/clip-restart-while-finishing-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No declaration changes. ClipCapture::start may now return false with an error string while the previous clip is still finishing; the header comment says so.",
+      "evidence": [
+        "engine/video/ClipCapture.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes; the clip file format is unchanged.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: the change adds one status read per clip start, outside any per-frame path.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web probe built with Emscripten and run in headless Chromium on Windows (output in the handoff). Linux CI: gcc builds aiverse_client and aiverse_video_clip_test, ctest video_clip passes; the Emscripten client build passes the web smoke test. Windows, macOS, iOS and Android not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/clip-restart-while-finishing-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Clip recording runs in the game client, outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/video/web/encode_probe.sh with REEL_PROBE_FLAGS=-DREEL_PROBE_RESTART=1 records a picture-only clip through ClipCapture with the WebCodecs encoder and starts a second clip in the stop frame. It fails on the unfixed code (second start accepted, first file without moov) and reaches DONE with the fix (start refused, first file complete with 60 pictures). encode_check.py then fails only on its PSNR floor (27.3 dB of 30), as the probe's default mode does on the same machine. No recorded test report under docs/evidence; CI does not run the web probes.",
+      "evidence": [
+        "tests/video/web/encode_probe.cpp",
+        "docs/agent-handoffs/clip-restart-while-finishing-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, test evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/clip-restart-while-finishing-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The refusal is documented at ClipCapture::start and in the handoff; the probe mode in encode_probe.sh and encode_probe.cpp.",
+      "evidence": [
+        "engine/video/ClipCapture.h",
+        "docs/agent-handoffs/clip-restart-while-finishing-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

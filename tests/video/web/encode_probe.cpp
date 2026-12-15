@@ -3,6 +3,9 @@
 // frame. The picture is a moving gradient with a white flash at 1.0 s; the sound a quiet tone with a click at 1.0 s.
 // Writes /clip.mp4 and the pictures it handed over (/ref.rgba) to MEMFS and prints "DONE ..." or "FAIL ...".
 // -DREEL_PROBE_REPLAY=1: instant replay instead (10 s kept in memory, saveReplay after the last picture).
+// -DREEL_PROBE_RESTART=1: picture-only clip through ClipCapture (as the client records), and a second start() in the
+// same frame as stop(), while the first file is still finishing: that start must be refused and the first file must
+// still be completed by pumpFinish(). Prints "RESTART ..." lines, then "DONE ..." or "FAIL ...".
 #include "engine/video/ClipRecorder.h"
 #include <emscripten/emscripten.h>
 #include <cmath>
@@ -40,10 +43,130 @@ static bool replayAsked = false;
 #endif
 static int waitTicks = 0;
 static bool startRecording();
+static ClipConfig probeConfig(const char* path) {
+    ClipConfig c;
+    c.path = path;
+    c.replaySeconds = REEL_PROBE_REPLAY ? 10 : 0;
+    c.fps = FPS;
+    c.threaded = false;
+    c.maxQueuedFrames = 1000;
+    c.sampleRate = RATE;
+    c.channels = 2;
+    return c;
+}
+
+#ifndef REEL_PROBE_RESTART
+#define REEL_PROBE_RESTART 0
+#endif
+#if REEL_PROBE_RESTART
+#include "engine/video/ClipCapture.h"
+#include <string>
+// No mixer in this probe (ClipCapture gets audio = nullptr): these are never called, only linked.
+namespace aiverse::audio {
+bool AudioEngine::running() const { return false; }
+int AudioEngine::sampleRate() const { return 0; }
+std::shared_ptr<PcmFeed> AudioEngine::outputTap() { return nullptr; }
+void AudioEngine::setOutputTapEnabled(bool) {}
+}
+// A device whose presented frame is the probe picture: ClipCapture::frame asks for it through captureNextFrame.
+class ProbeDevice final : public aiverse::gfx::Device {
+public:
+    aiverse::gfx::DeviceInfo d{};
+    std::string error;
+    const aiverse::gfx::DeviceInfo& info() const override { return d; }
+    const std::string& lastError() const override { return error; }
+    aiverse::gfx::BufferHandle createBuffer(const aiverse::gfx::BufferDesc&) override { return {}; }
+    void updateBuffer(aiverse::gfx::BufferHandle, const void*, size_t, size_t) override {}
+    void destroyBuffer(aiverse::gfx::BufferHandle) override {}
+    aiverse::gfx::TextureHandle createTexture(const aiverse::gfx::TextureDesc&) override { return {}; }
+    void updateTexture(aiverse::gfx::TextureHandle, int, int, int, int, const void*, int) override {}
+    void destroyTexture(aiverse::gfx::TextureHandle) override {}
+    aiverse::gfx::ShaderHandle createShader(const aiverse::gfx::ShaderDesc&) override { return {}; }
+    void destroyShader(aiverse::gfx::ShaderHandle) override {}
+    aiverse::gfx::PipelineHandle createPipeline(const aiverse::gfx::PipelineDesc&) override { return {}; }
+    void destroyPipeline(aiverse::gfx::PipelineHandle) override {}
+    void beginFrame(int, int) override {}
+    void endFrame() override {}
+    void beginPass(const aiverse::gfx::PassDesc&) override {}
+    void endPass() override {}
+    void setViewport(const aiverse::gfx::Rect&) override {}
+    void setScissor(const aiverse::gfx::Rect&) override {}
+    void setPipeline(aiverse::gfx::PipelineHandle) override {}
+    void setVertexBuffer(aiverse::gfx::BufferHandle, size_t) override {}
+    void setIndexBuffer(aiverse::gfx::BufferHandle, size_t) override {}
+    void setTexture(int, aiverse::gfx::TextureHandle) override {}
+    void setUniforms(int, const void*, size_t) override {}
+    void draw(uint32_t, uint32_t) override {}
+    void drawIndexed(uint32_t, uint32_t, int32_t, uint32_t) override {}
+    void captureNextFrame(CaptureFn fn) override {
+        auto px = picture(frame);
+        ref.write(reinterpret_cast<const char*>(px.data()), std::streamsize(px.size()));
+        if (fn) fn(W, H, std::move(px));
+    }
+};
+static ClipCapture cap;
+static ProbeDevice dev;
+static bool firstFinishing = false, secondRefused = false;
+
+// True when the file has a top-level moov box (the index written last; without it the clip does not play).
+static bool hasMoov(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    auto be = [](const unsigned char* p, int n) { uint64_t v = 0; for (int i = 0; i < n; ++i) v = v << 8 | p[i]; return v; };
+    for (unsigned char h[16]; f.read(reinterpret_cast<char*>(h), 8);) {
+        if (std::string(reinterpret_cast<char*>(h + 4), 4) == "moov") return true;
+        uint64_t size = be(h, 4), head = 8;
+        if (size == 1) {   // 64-bit size follows (mdat)
+            if (!f.read(reinterpret_cast<char*>(h + 8), 8)) return false;
+            size = be(h + 8, 8);
+            head = 16;
+        }
+        if (size < head) return false;   // 0: runs to the end of the file (an mdat never closed)
+        f.seekg(std::streamoff(size - head), std::ios::cur);
+    }
+    return false;
+}
+
+static void restartTick() {
+    if (!stopping) {
+        cap.frame(dev, int64_t(frame) * 1000000 / FPS);
+        if (++frame < FRAMES) return;
+        ref.close();
+        ClipStatus first;
+        cap.stop(&first);
+        firstFinishing = !first.finished;
+        std::string err;
+        secondRefused = !cap.start(probeConfig("/clip2"), nullptr, &err);
+        std::printf("RESTART first finishing after stop=%d, second start %s%s\n", firstFinishing ? 1 : 0,
+                    secondRefused ? "refused: " : "accepted", err.c_str());
+        if (!secondRefused) cap.stop();   // no pictures: the second clip ends at once
+        stopping = true;
+        return;
+    }
+    ClipStatus s;
+    if (!cap.pumpFinish(&s)) return;
+    emscripten_cancel_main_loop();
+    const std::string path = "/clip.mp4";
+    const bool moov = hasMoov(path);
+    std::string err;
+    const bool third = cap.start(probeConfig("/clip3"), nullptr, &err);
+    if (third) cap.stop();
+    std::printf("RESTART first file moov=%d, start after finishing %s%s\n", moov ? 1 : 0, third ? "accepted" : "refused: ", err.c_str());
+    if (!firstFinishing) { std::printf("FAIL the first clip finished inside stop(): no finishing window to test\n"); return; }
+    if (!secondRefused) { std::printf("FAIL a start while the first clip was finishing replaced it (first file moov=%d)\n", moov ? 1 : 0); return; }
+    if (!moov || !third || !s.ok) { std::printf("FAIL first clip %s, start after finishing %s\n", s.ok && moov ? "ok" : "incomplete", third ? "ok" : "refused"); return; }
+    std::printf("DONE path=%s video=%s/%s frames=%llu dropped=%llu %dx%d bytes=%llu\n", s.path.c_str(), s.videoBackend.c_str(),
+                std::string(codecName(s.videoCodec)).c_str(), (unsigned long long)s.frames, (unsigned long long)s.dropped, s.width,
+                s.height, (unsigned long long)s.bytes);
+}
+#endif
+
 static void tick() {
     // The browser answers "can you encode H.264 / AAC" asynchronously when the page loads; a game starts recording
     // much later, so give it a few frames here too.
     if (waitTicks < REEL_PROBE_WAIT) { if (++waitTicks == REEL_PROBE_WAIT && !startRecording()) emscripten_cancel_main_loop(); return; }
+#if REEL_PROBE_RESTART
+    return restartTick();
+#endif
     if (!stopping) {
         const int perFrame = RATE / FPS;
         std::vector<float> pcm(size_t(perFrame) * 2);
@@ -90,17 +213,14 @@ static void tick() {
 }
 
 static bool startRecording() {
-    ClipConfig c;
-    c.path = REEL_PROBE_REPLAY ? "" : "/clip";
-    c.replaySeconds = REEL_PROBE_REPLAY ? 10 : 0;
-    c.fps = FPS;
-    c.threaded = false;
-    c.maxQueuedFrames = 1000;
-    c.sampleRate = RATE;
-    c.channels = 2;
     std::string err;
-    if (!rec.start(c, &err)) { std::printf("FAIL start %s\n", err.c_str()); return false; }
+#if REEL_PROBE_RESTART
+    if (!cap.start(probeConfig("/clip"), nullptr, &err)) { std::printf("FAIL start %s\n", err.c_str()); return false; }
+    const auto s = cap.status();
+#else
+    if (!rec.start(probeConfig(REEL_PROBE_REPLAY ? "" : "/clip"), &err)) { std::printf("FAIL start %s\n", err.c_str()); return false; }
     const auto s = rec.status();
+#endif
     std::printf("OPEN video=%s audio=%s path=%s\n", s.videoBackend.c_str(), s.audioBackend.c_str(), s.path.c_str());
     ref.open("/ref.rgba", std::ios::binary);
     return true;

@@ -83,6 +83,7 @@ struct ClientClip::Impl {
     }
     bool start(audio::AudioEngine& audio, std::string path, const Notice& notice) {
         stopReplay();   // one recording at a time: the replay memory resumes after this clip
+        if (announcePending && capture.pumpFinish(&last)) announce(notice);   // the previous clip may finish just now
         video::ClipConfig c = config;
         c.replaySeconds = 0;
         c.path = std::move(path);
