@@ -142,7 +142,12 @@ public:
 
     // capturedImage (420f: full-range Y plane + interleaved CbCr plane) of the last polled frame; view -> image is the
     // inverse of displayTransformForOrientation:viewportSize: for the interface orientation and the view's aspect.
-    bool cameraImage(ArCameraImage& out) override {
+    bool images(ArCameraImage* camera, ArDepthImage* depth) override {
+        if (!camera && !depth) return false;
+        return (!camera || cameraImage(*camera)) && (!depth || depthImage(*depth));
+    }
+
+    bool cameraImage(ArCameraImage& out) {
         ARFrame* frame = lastFrame_;
         if (!frame) return false;
         CVPixelBufferRef pb = frame.capturedImage;
@@ -161,7 +166,7 @@ public:
     }
 
     // LiDAR depth (Float32 metres, aligned with capturedImage, so the same view -> image map) and its confidence.
-    bool depthImage(ArDepthImage& out) override {
+    bool depthImage(ArDepthImage& out) {
         ARFrame* frame = lastFrame_;
         if (!frame) return false;
         ARDepthData* depth = frame.smoothedSceneDepth ? frame.smoothedSceneDepth : frame.sceneDepth;

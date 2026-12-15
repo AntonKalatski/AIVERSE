@@ -142,12 +142,11 @@ public:
     virtual void destroyAnchor(std::uint64_t id) = 0;
     // Why the last start() failed ("" when unknown), for logs and the game's "AR unavailable" message.
     virtual std::string lastError() const { return {}; }
-    // The camera picture of the frame last polled (ARCore, ARKit); false when the backend has none (recorded, WebXR:
-    // the browser composites the camera itself).
-    virtual bool cameraImage(ArCameraImage& out) { (void)out; return false; }
-    // The real-world depth of the frame last polled (needs ArSessionConfig::depth and a device that has it: LiDAR
-    // iPhone/iPad, ARCore Depth API phones); false otherwise.
-    virtual bool depthImage(ArDepthImage& out) { (void)out; return false; }
+    // Images of the frame last polled, each only when its pointer is given: the camera picture (ARCore, ARKit; none
+    // for recorded and WebXR sessions, where the browser composites the camera itself) and the real-world depth
+    // (needs ArSessionConfig::depth and a device that has it: LiDAR iPhone/iPad, ARCore Depth API phones). True when
+    // every requested image was filled. One entry point for both (ECS-only rule: no per-image virtuals).
+    virtual bool images(ArCameraImage* camera, ArDepthImage* depth) { (void)camera; (void)depth; return false; }
 };
 
 // ---- Plane geometry ---------------------------------------------------------------------------------------
@@ -294,9 +293,9 @@ public:
     const ArAnchorState* anchor(std::uint64_t id) const { auto it = anchors_.find(id); return it == anchors_.end() ? nullptr : &it->second; }
     ArBackend* backend() const { return backend_.get(); }
     // The camera picture of the last frame (see ArCameraImage); false without one.
-    bool cameraImage(ArCameraImage& out) { return running_ && backend_ && backend_->cameraImage(out); }
+    bool cameraImage(ArCameraImage& out) { return running_ && backend_ && backend_->images(&out, nullptr); }
     // The real-world depth of the last frame (see ArDepthImage); false without one.
-    bool depthImage(ArDepthImage& out) { return running_ && backend_ && backend_->depthImage(out); }
+    bool depthImage(ArDepthImage& out) { return running_ && backend_ && backend_->images(nullptr, &out); }
     // The camera's view frustum of the last frame (invalid until a backend reports it).
     const ArFov& fov() const { return frame_.fov; }
 

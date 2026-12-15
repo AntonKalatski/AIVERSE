@@ -188,7 +188,12 @@ public:
 
     // The CPU camera image of the last polled frame (YUV_420_888) and the view -> image map for the display set by
     // setDisplay (ArFrame_transformCoordinates2d of three view corners).
-    bool cameraImage(ArCameraImage& out) override {
+    bool images(ArCameraImage* camera, ArDepthImage* depth) override {
+        if (!camera && !depth) return false;
+        return (!camera || cameraImage(*camera)) && (!depth || depthImage(*depth));
+    }
+
+    bool cameraImage(ArCameraImage& out) {
         if (!session_ || !frame_ || lastTimestamp_ < 0) return false;
         ::ArImage* image = nullptr;
         if (ArFrame_acquireCameraImage(session_, frame_, &image) != AR_SUCCESS || !image) return false;
@@ -223,7 +228,7 @@ public:
 
     // Depth API (X8f): DEPTH16 millimetres along the principal axis. The depth image is aligned with the camera
     // texture, so view -> depth goes through TEXTURE_NORMALIZED (Depth API developer guide).
-    bool depthImage(ArDepthImage& out) override {
+    bool depthImage(ArDepthImage& out) {
         if (!session_ || !frame_ || lastTimestamp_ < 0) return false;
         ::ArImage* image = nullptr;
         if (ArFrame_acquireDepthImage16Bits(session_, frame_, &image) != AR_SUCCESS || !image) return false;

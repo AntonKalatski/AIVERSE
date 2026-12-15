@@ -88,8 +88,9 @@ int main() {
         bool poll(double t, ax::ArFrame& out) override { return inner.poll(t, out); }
         std::uint64_t createAnchor(const aiverse::lib::gameplay::enhanced::XrPose& p, std::uint64_t pl) override { return inner.createAnchor(p, pl); }
         void destroyAnchor(std::uint64_t id) override { inner.destroyAnchor(id); }
-        bool depthImage(ax::ArDepthImage& d) override {
-            d.width = 2; d.height = 2; d.metres = {0, 1.25f, 0.8f, 3.0f};
+        bool images(ax::ArCameraImage* camera, ax::ArDepthImage* d) override {
+            if (camera || !d) return false;   // depth only
+            d->width = 2; d->height = 2; d->metres = {0, 1.25f, 0.8f, 3.0f};
             return true;
         }
     };

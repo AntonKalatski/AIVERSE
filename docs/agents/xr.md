@@ -395,3 +395,7 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
 - Checks: `aiverse_ui_viewport_tests` (second and third layer: own context, sizes, documents through the shared
   files, input isolation, render size; further shutdown leaves the others; first shutdown makes further layers inert;
   texture cleanup; re-init) PASS; ctest `ui|xr_|markup`: only env failures (ui_sprites tool not built).
+- ECS-only fix (2026-12-15): `ArBackend::cameraImage` + `depthImage` virtuals became one `images(camera*, depth*)`
+  (ArSession.h back to its recorded 9 virtual hits, `ecs_only_engine` PASS); `ArSession::cameraImage/depthImage`
+  unchanged for callers. Backends keep non-virtual helpers. Checks: ctest `^xr_|ecs_only` 14/14, ArCoreBackend.cpp
+  clang/gcc syntax -Werror; ArKitBackend.mm needs the Mac syntax check.
