@@ -4855,6 +4855,44 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     endif()
     set_tests_properties(lua_port_parity PROPERTIES LABELS "Gameplay;ECS" TIMEOUT 600)
 
+    # Native module sources that no other Linux target compiles (examples, demos, game modules built only by
+    # aiversebuild for their projects). Compile-only, never linked: an engine API change that breaks one of them
+    # fails the build here instead of in a user's project (ECS-only E4.0).
+    set(AIVERSE_NATIVE_SOURCES_CHECK
+        demos/fog-memory/native/FogTour.cpp
+        examples/meta/native/Main.cpp
+        examples/native/income/Income.cpp
+        examples/native/libraries/ActionBotsConsumer.cpp
+        examples/native/libraries/AppConsumer.cpp
+        examples/native/libraries/BotConsumer.cpp
+        examples/native/libraries/CardsTurnsConsumer.cpp
+        examples/native/libraries/EncounterConsumer.cpp
+        examples/native/libraries/LibraryDemo.cpp
+        examples/native/libraries/ProductionSurvivalConsumer.cpp
+        examples/native/libraries/ProgressionConsumer.cpp
+        examples/native/libraries/PuzzlesConsumer.cpp
+        examples/native/libraries/SystemsConsumer.cpp
+        examples/native/libraries/ToolkitConsumer.cpp
+        examples/native/libraries/VehiclesSportsConsumer.cpp
+        examples/native/strategy/AdmissionConsumer.cpp
+        examples/native/strategy/Probe.cpp
+        examples/native/strategy/SessionProbe.cpp
+        examples/native/strategy/Strategy.cpp
+        examples/native/universal_ai_director/native/DirectorModule.cpp
+        examples/native/universal_ai_gather/native/CommunityServerExtension.cpp
+        examples/native/world_processes/WorldProcessesModule.cpp
+        examples/native/world_processes/planet-demo/native/WorldProcessesModule.cpp
+        games/bunker-wars/native/bw-ai/BwAIModule.cpp
+       )
+    add_library(aiverse_native_sources_check OBJECT ${AIVERSE_NATIVE_SOURCES_CHECK})
+    target_link_libraries(aiverse_native_sources_check PRIVATE aiverse_game AIVERSE::lib_behavior)
+    target_include_directories(aiverse_native_sources_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/libraries/..)
+    foreach(_native_src IN LISTS AIVERSE_NATIVE_SOURCES_CHECK)
+        get_filename_component(_native_dir "${CMAKE_CURRENT_SOURCE_DIR}/${_native_src}" DIRECTORY)
+        set_source_files_properties(${_native_src} PROPERTIES INCLUDE_DIRECTORIES "${_native_dir};${_native_dir}/..")
+    endforeach()
+
     add_executable(aiverse_unit_authored_pose_test tests/unit_authored_pose_test.cpp)
     target_link_libraries(aiverse_unit_authored_pose_test PRIVATE aiverse_runtime aiverse_game aiverse_game_view)
     target_compile_definitions(aiverse_unit_authored_pose_test PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")

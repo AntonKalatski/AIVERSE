@@ -66,7 +66,6 @@ public:
     CommunityInput(std::shared_ptr<int> lease,std::unique_ptr<Simulation> sim,
         fs::path spool,std::uint32_t interval):lease_(std::move(lease)),sim_(std::move(sim)),
         transport_(std::move(spool),1,std::chrono::seconds(30)),pump_(transport_),interval_(interval){
-        auto& game=static_cast<g::GameCore&>(sim_->module());
         const auto& placed=g::mapPlaced(sim_->world());
         if(placed.size()!=7)throw std::invalid_argument("Unexpected Gather Lab cast");
         base_=placed[1];std::array<Entity,3> actors{placed[2],placed[3],placed[4]};

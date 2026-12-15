@@ -15,14 +15,12 @@ public:
         state.values["resource"] = id;
         state.values["amount"] = q16(amount);
     }
-    void tick(aiverse::game::GameCore& game, aiverse::Simulation& sim, aiverse::game::NativeState& state) const override {
+    void tick(aiverse::game::GameCore&, aiverse::Simulation& sim, aiverse::game::NativeState& state) const override {
         if (sim.tick() % sim.tickRate() != 0) return;
-        auto& players = game.state(sim).players;
         const size_t resource = size_t(state.values.at("resource"));
         const auto amount = aiverse::fromQ16(state.values.at("amount"));
-        for (const auto& player : sim.players()) {
-            if (player.alive && player.slot < players.size()) players[player.slot].stock[resource] += amount;
-        }
+        for (const auto& player : sim.players())
+            if (player.alive) aiverse::game::sideEconomy(sim.world(), player.slot).stock[resource] += amount;
     }
 };
 }
