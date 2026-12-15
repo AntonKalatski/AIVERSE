@@ -430,7 +430,7 @@
           "id": "terrain-season-cover",
           "status": "in-progress",
           "date": "2026-12-14",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Сезонный покров рельефа: снег на земле и лёд на воде из полей карты, подъём воды по переменной",
           "titleEn": "Seasonal terrain cover: snow on land and ice on water from grid fields, water level from a variable",
           "text": "terrain.cover рисует снег (подъём вершин, рваные края) и лёд (ровная замёрзшая поверхность) из двух полей карты, которые пишет симуляция; в пороговом режиме поле хранит постоянный порог клетки, а сезон задаёт одна переменная. terrain.water.levelVar поднимает воду (обычная сетка и NEREID) для приливов и паводков.",
@@ -1175,7 +1175,7 @@
         {
           "id": "reel-clip-recording",
           "status": "in-progress",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Запись геймплея в MP4 одной кнопкой",
           "titleEn": "One-button gameplay recording to MP4",
           "text": "Одна кнопка в игре или в Studio пишет кадр и звук игры в MP4 через аппаратный кодер платформы. Можно сохранить последние секунды игры задним числом.",
@@ -2358,7 +2358,7 @@
         {
           "id": "video-mocap",
           "status": "in-progress",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Мокап по обычному видео и веб-камере",
           "titleEn": "Motion capture from ordinary video and a webcam",
           "text": "Анимация из ролика с телефона или с веб-камеры без костюма и маркеров: позы тела, кистей и лица по кадрам, сглаживание без дрожания, стопы без скольжения, перенос на любой скелет проекта и правка результата в Motion Director. Работает с готовыми ключевыми точками, внешним распознавателем или нейросетью на устройстве; у каждого вычислительного шага есть GPU-двойник.",
@@ -4442,7 +4442,7 @@
         {
           "id": "xr-ar",
           "status": "in-progress",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Полноценное XR и AR на телефонах",
           "titleEn": "Full XR and phone AR",
           "text": "Ввод контроллерами и руками через InputFlow, захват и бросок предметов, телепорт и интерфейс в пространстве для шлемов OpenXR и WebXR. На телефонах AR с плоскостями, якорями и перекрытием реальной глубиной через ARKit и ARCore. Симулятор XR позволяет проверять всё без шлема.",
@@ -7365,7 +7365,7 @@
           "id": "webgpu-tools-relative-dir",
           "status": "in-progress",
           "date": "2026-12-14",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Запись WGSL-пакета и WebGPU smoke работают с относительной папкой сборки",
           "titleEn": "WGSL pack recording and the WebGPU smoke test work with a relative build folder",
           "text": "Запись WGSL-пакета и WebGPU smoke работают с относительной папкой сборки.",
@@ -7797,7 +7797,7 @@
         {
           "id": "gaussian-splat-scenes",
           "status": "in-progress",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Сцены из сканов: Gaussian splatting",
           "titleEn": "Scenes from scans: Gaussian splatting",
           "text": "Снимите место на телефон и поставьте фотореалистичный скан в Studio. Импорт .ply, .splat, .spz и glTF KHR_gaussian_splatting, сортировка сплатов на GPU (Vulkan, Metal, GLES) с запасным путём для WebGL2, LOD и стриминг больших сканов. Персонажи, модели, свет и тени работают поверх скана, а прокси-меш даёт коллизии и навигацию.",
@@ -7819,7 +7819,7 @@
         {
           "id": "reel-video-playback",
           "status": "in-progress",
-          "target": "4.2.0",
+          "target": "5.0.0",
           "title": "Видео в движке: видеотекстуры, экраны в мире и ролики",
           "titleEn": "Video in the engine: video textures, in-world screens and clips",
           "text": "Видео играет на любой поверхности, на экранах в мире и во весь экран, звук синхронизирован с кадром. Декодирует системный кодек платформы: VideoToolbox, MediaCodec, Media Foundation, WebCodecs. Перевод цвета YUV в RGB идёт на GPU с проверкой по CPU.",
