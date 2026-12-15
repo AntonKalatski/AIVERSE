@@ -102,6 +102,9 @@ enum EnvEventKind : int64_t {
 struct EnvAuto { Real timer{}; bool late = false; struct Moving { Entity area = kNullEntity; Real dist{}; }; std::vector<Moving> moving; };
 struct EnvUnit { uint32_t gen = 0; Real blizzard = Real::fromInt(1), resist = Real::fromInt(1); bool init = false; };
 
+// Per side (ECS-only E1.5): cells visible after the last vision pass (fog without memory), on the seat entities.
+struct SideFogSeen { std::vector<int32_t> cells; };
+
 struct EnvState {
     // weather
     uint8_t puddlesState = 0, snowState = 0, blizzardState = 0, lightningState = 0;
@@ -112,7 +115,6 @@ struct EnvState {
     std::vector<EnvAuto> autos;           // per spline with a skill
     std::vector<EnvUnit> units;           // per entity index: blizzard health
     std::vector<uint64_t> weatherKilled;  // units the weather killed this tick (lightning, blizzard); cleared every tick
-    std::vector<std::vector<int32_t>> fogSeen;   // per player: cells visible after the last vision pass (fog without memory)
 };
 
 // ---------------------------------------------------------------- runtime

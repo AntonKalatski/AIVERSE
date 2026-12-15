@@ -724,7 +724,7 @@ static int play(const Args& a) {
                 uint32_t recruits = 0;
                 for (auto [slot, n] : p.recruits) if (slot > 0) recruits += n;
                 std::printf("Progression: player=%lld level=%u xp=%lld kills=%lld perks=[%s] recruits=%u orbs=%zu\n", (long long)player, p.level, (long long)p.xp,
-                            (long long)(size_t(player) < ps->kills.size() ? ps->kills[size_t(player)] : 0), perks.c_str(), recruits, ps->pickups.orbs.size());
+                            (long long)(size_t(player) < game::sideCount<game::SideProgression>(sim.world()) ? game::sideOf<game::SideProgression>(static_cast<const World&>(sim.world()), size_t(player)).kills : 0), perks.c_str(), recruits, ps->pickups.orbs.size());
             }
     if (a.dump) dumpTypes(sim);
     if (a.profile) printProfile(sim);

@@ -113,9 +113,7 @@ void Progression::setup(Simulation& sim, GameHost& m, const Json& map) {
         std::sort(points_.begin(), points_.end(), [](const lg::SummonPointDef& a, const lg::SummonPointDef& b) { return a.id < b.id; });
     }
     ProgressionStore& st = sim.world().setResource<ProgressionStore>();
-    const size_t slots = sim.players().size() + 1;
-    st.magnet.assign(slots, 0);
-    st.kills.assign(slots, 0);
+    assignSides<SideProgression>(sim.world(), SideProgression{});
     lg::seedPerks(st.perks, sim.config().seed ^ 0x50524f47ull);
     for (const auto& pi : sim.players()) {
         const uint8_t p = pi.slot;
@@ -412,7 +410,7 @@ void Progression::collectDeaths(Simulation& sim, ProgressionStore& st, std::vect
         if (const ProgUnit* pu = st.find(e); pu && pu->bearer == kProgBearerAlly) alliesDied.push_back(allyId(e));
         const uint8_t killer = u.lastAttacker;
         if (killer == 0 || killer == kHostileNeutral || !m_->hostile(sim, killer, o.player)) return;
-        if (killer < st.kills.size() && lg::progressOf(st.perks, killer)) ++st.kills[killer];
+        if (killer < sideCount<SideProgression>(w) && lg::progressOf(st.perks, killer)) ++sideOf<SideProgression>(w, killer).kills;
         const int64_t xp = u.type < R_->killXp.size() ? R_->killXp[u.type] : 0;
         if (xp <= 0) return;
         if (!R_->orbs) { if (lg::progressOf(st.perks, killer)) direct.push_back({killer, xp}); return; }
@@ -436,10 +434,10 @@ void Progression::stepPickups(Simulation& sim, ProgressionStore& st) {
         c.position = flat(w.get<Transform>(h).pos);
         c.radius = fromMilli(statOf(sim, h, lg::perk_stat::PickupRadius, toMilli(pickup_.collectRadius)));
         if (c.radius < Real{}) c.radius = Real{};
-        c.magnet = size_t(player) < st.magnet.size() && st.magnet[size_t(player)];
+        c.magnet = size_t(player) < sideCount<SideProgression>(w) && sideOf<SideProgression>(w, size_t(player)).magnet;
         in.collectors.push_back(c);
     }
-    for (auto& m : st.magnet) m = 0;
+    for (size_t s = 0; s < sideCount<SideProgression>(w); ++s) sideOf<SideProgression>(w, s).magnet = 0;
     if (in.spawns.empty() && st.pickups.orbs.empty()) return;
     auto rep = lg::stepPickups(pickup_, st.pickups, sim.tick() + 1, in);
     if (!rep) return;   // a malformed input (impossible from here) leaves the state untouched
@@ -765,8 +763,9 @@ void Progression::hash(Simulation& sim, Hasher& h) const {
     h.u64(lg::progressionHash(st->summons));
     h.u32(uint32_t(st->units.size()));
     for (auto& u : st->units) { h.u64(u.entity); h.u32(u.player); h.i32(u.slot); h.u32(u.bearer); if (R_->anyNth) h.u32(u.shots); }
-    for (auto m : st->magnet) h.u32(m);
-    for (auto k : st->kills) h.i64(k);
+    const World& cw = sim.world();
+    for (size_t s = 0; s < sideCount<SideProgression>(cw); ++s) h.u32(sideOf<SideProgression>(cw, s).magnet);
+    for (size_t s = 0; s < sideCount<SideProgression>(cw); ++s) h.i64(sideOf<SideProgression>(cw, s).kills);
     h.u32(uint32_t(st->orbQueue.size()));
     for (auto& o : st->orbQueue) { h.i64(o.owner); h.i64(o.value); h.v3(o.position); }
 }
@@ -776,7 +775,11 @@ void io(Archive& a, ProgUnit& u) { a(u.entity, u.player, u.slot, u.bearer); }
 void Progression::io(Simulation& sim, Archive& a) {
     ProgressionStore* st = store(sim);
     if (!st) { a.fail(); return; }
-    a(st->perks, st->pickups, st->summons, st->units, st->magnet, st->kills);
+    World& w = sim.world();
+    // magnet / kills are SideProgression components (ECS-only E1.5); the stream keeps the former slot-ordered lists
+    auto magnet = gatherSides(w, &SideProgression::magnet);
+    auto kills = gatherSides(w, &SideProgression::kills);
+    a(st->perks, st->pickups, st->summons, st->units, magnet, kills);
     uint32_t n = uint32_t(st->orbQueue.size());
     a(n);
     if (!a.writing()) { if (n > lg::kPickupMaxSpawns) { a.fail(); return; } st->orbQueue.resize(n); }
@@ -786,7 +789,8 @@ void Progression::io(Simulation& sim, Archive& a) {
         const size_t slots = sim.players().size() + 1;
         bool sorted = std::is_sorted(st->units.begin(), st->units.end(), [](const ProgUnit& x, const ProgUnit& y) { return x.entity < y.entity; });
         if (!lg::valid(st->perks) || !lg::valid(st->pickups) || !lg::valid(st->summons) || !sorted ||
-            st->magnet.size() != slots || st->kills.size() != slots) a.fail();
+            magnet.size() != slots || kills.size() != slots || !scatterSides(w, std::move(magnet), &SideProgression::magnet) ||
+            !scatterSides(w, std::move(kills), &SideProgression::kills)) a.fail();
     }
 }
 

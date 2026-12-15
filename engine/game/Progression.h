@@ -41,13 +41,17 @@ struct ProgUnit {
     uint8_t bearer = 0;           // kProgBearerHero / kProgBearerAlly
     uint32_t shots = 0;           // shots fired (perks with "everyNth" only: hashed / saved then)
 };
+// Per side (ECS-only E1.5), on the seat entities while progression is active.
+struct SideProgression {
+    uint8_t magnet = 0;   // one-shot magnet pending
+    int64_t kills = 0;
+};
 struct ProgressionStore {
     lib::mechanics::PerkState perks;
     lib::mechanics::PickupState pickups;
     lib::mechanics::SummonState summons;
     std::vector<ProgUnit> units;              // sorted by entity
-    std::vector<uint8_t> magnet;              // per player slot: one-shot magnet pending
-    std::vector<int64_t> kills;               // per player slot
+    // per side: SideProgression components on the seat entities (ECS-only E1.5)
     std::vector<lib::mechanics::OrbSpawn> orbQueue;   // orbs to drop on the next step (Lua spawn_orb)
     const ProgUnit* find(Entity e) const;
     ProgUnit* find(Entity e) { return const_cast<ProgUnit*>(static_cast<const ProgressionStore*>(this)->find(e)); }

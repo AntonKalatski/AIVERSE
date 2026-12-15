@@ -276,8 +276,8 @@ void GameCore::hashMechGlobal(Simulation& sim, Hasher& h) {
     for (auto& p : m.prices) h.fx(p);
     h.u32(uint32_t(m.groundItems.size()));
     for (auto& gi : m.groundItems) { h.v3(gi.pos); h.u32(gi.item); h.i32(gi.charges); }
-    for (auto& d : m.decks) for (int x : d) h.i32(x);
-    for (auto& r : m.allyRequest) for (auto x : r) h.u32(x);
+    for (size_t s = 0; s < sideCount<SideDeck>(sim.world()); ++s) for (int x : sideOf<SideDeck>(static_cast<const World&>(sim.world()), s).abilities) h.i32(x);
+    for (size_t s = 0; s < sideCount<SideAllyRequests>(sim.world()); ++s) for (auto x : sideOf<SideAllyRequests>(static_cast<const World&>(sim.world()), s).to) h.u32(x);
     for (int p : m.cyclePhase) h.i32(p);
     h.u32(m.nextGroup);
     for (auto& o : m.objectives) { h.str(o.id); h.u32(o.state); }

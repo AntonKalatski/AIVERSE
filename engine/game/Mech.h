@@ -58,8 +58,8 @@ struct Altitude { Real target{}, y{}; };
 struct MechState {
     std::vector<Real> prices;                     // market price per resource (in the currency), shared
     std::vector<GroundItem> groundItems;
-    std::vector<std::vector<int>> decks;           // per player slot: player ability indices, hand = first N
-    std::vector<std::vector<uint8_t>> allyRequest; // [a][b]: a asked b for an alliance
+    // decks: SideDeck components on the seat entities (ECS-only E1.5)
+    // alliance requests: SideAllyRequests components on the seat entities (ECS-only E1.5)
     std::vector<int> cyclePhase;                   // per cycle: current phase (-1 before the first tick)
     uint32_t nextGroup = 1;                        // formation groups
     // campaigns (trigger actions objective / dialog / endMission)

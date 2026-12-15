@@ -265,9 +265,11 @@ struct SideRoomCells { std::vector<int> perRoom; };         // [room type] cells
 struct SideHand { std::vector<Entity> units; };             // units picked up (order = pick order)
 struct SidePossessed { Entity unit = kNullEntity; };
 struct SideAbilities { std::vector<PlayerAbilityState> list; };   // [ability]
-// PlayerEconomy, the nine Side* components above and SideCareer, SidePrompt (Career.h, Prompts.h), RaidPlayer (Raid.h):
-// pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
-inline constexpr size_t kSideComponentCount = 13;
+struct SideDeck { std::vector<int> abilities; };            // rules mech.deck: player ability indices, hand = first N
+struct SideAllyRequests { std::vector<uint8_t> to; };      // rules mech.diplomacy: [slot] 1 = alliance asked of that side
+// PlayerEconomy, the eleven Side* components above and SideCareer, SidePrompt (Career.h, Prompts.h), RaidPlayer (Raid.h),
+// SideFogSeen (Environment.h), SideProgression (Progression.h): pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
+inline constexpr size_t kSideComponentCount = 17;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

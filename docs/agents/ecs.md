@@ -329,3 +329,9 @@ New per-side match data: add a `Side*` component, never a per-slot vector in a r
 seat without T) and `sidesWith<T>(w)` (seats with T in slot order). The Career, Prompts and Raid save streams and
 hashes keep their former layout. `Save.cpp kSidePoolList` lists SideCareer, SidePrompt and RaidPlayer
 (`kSideComponentCount` = 13).
+
+## ECS-only migration E1.5: more per-slot lists are components (2026-12-15)
+`EnvState::fogSeen` → `SideFogSeen` (Environment.h), `MechState::decks` → `SideDeck`, `MechState::allyRequest`
+→ `SideAllyRequests{to}` (row of the old [a][b] matrix on side a), `ProgressionStore::magnet`/`kills` →
+`SideProgression` (Progression.h). The Mech, Environment and Progression save streams and hashes keep their former
+slot-ordered layout (`Save.cpp ioMech` takes the World for that). `kSideComponentCount` = 17.

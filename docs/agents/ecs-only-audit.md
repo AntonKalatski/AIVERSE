@@ -166,7 +166,9 @@
 | E1.2 | `GameState::players` убран: `PlayerEconomy` — компонент на сущностях сторон (места 1..N; нейтральная сторона, слот 0, — ресурс мира `NeutralSide`), ресурс `SideRoster`, доступ `game::sideEconomy(w, slot)`, `sideEconomySlots(w)`, `sideEconomies(w)`. Поток сохранения и checksum прежние. |
 | E1.3 | Девять векторов по игрокам из `GameState` (туман, видимые клетки, память тумана, autoBuilt, территория, клетки комнат, рука, possessed, способности) — компоненты `Side*` на сущностях мест; нейтральная сторона — ресурс `NeutralSideOf<T>`. Общий механизм `sideOf<T>`, `sideCount<T>`, `assignSides`, `clearSides`, `gatherSides`/`scatterSides` (для потока сохранения). |
 | E1.4 | Хранилища по слотам вне `GameState`: `SideCareer`, `SidePrompt` (на всех местах), `RaidPlayer` (только на местах участников рейда, с квитанцией), `CustodyPlayer` (задержанный игрок, постоянный компонент `traffic.custody_player`). Разреженный доступ `sideIf<T>`, `sidesWith<T>`. Commerce (записи счетов, привязываемые к слотам) уходит в E2. |
-| E1.5 | остальные списки по слотам: `EnvState::fogSeen`, `ModesData` zone/outcome, `MechState::decks`, `Strategic::treasury_`, `Progression` magnet/kills, `TriggerState` fired/edge, `DirectControl` pilots: не начато |
+| E1.5 | `SideFogSeen` (туман без памяти), `SideDeck` (колоды), `SideAllyRequests` (запросы союза), `SideProgression` (магнит, убийства). |
+| E1.6 | режимы матча `ModesState` (zone, ruleOn, level, decayTimer, lastStock, lastGain, stats, abilityUses, outcome) → компонент стороны: не начато |
+| E1.7 | `Strategic::treasury_`, `DirectControl` pilots → компоненты сторон: не начато. `TriggerState` fired/edge ([def][slot]) — вместе с триггерами-сущностями в E5; Commerce — в E2. |
 | E2–E9 | не начаты |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

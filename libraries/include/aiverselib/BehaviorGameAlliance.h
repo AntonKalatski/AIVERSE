@@ -21,9 +21,9 @@ inline bool aiGameAllianceEligible(game::GameCore& owner,Simulation& sim,
        own->player!=from||!unit||unit->hp <= Real{}||
        (unit->flags&(game::kUnitOffMap|game::kUnitPossessed|game::kUnitUnderConstruction))||
        !state||sim.allied(from,to))return false;
-    const auto& requests=state->mech.allyRequest;
-    return from<requests.size()&&to<requests.size()&&
-        to<requests[from].size()&&from<requests[to].size()&&!requests[from][to];
+    const std::size_t sides=game::sideCount<game::SideAllyRequests>(w);
+    return from<sides&&to<sides&&to<game::sideOf<game::SideAllyRequests>(w,from).to.size()&&
+        from<game::sideOf<game::SideAllyRequests>(w,to).to.size()&&!game::sideOf<game::SideAllyRequests>(w,from).to[to];
 }
 enum class AiAllianceReceiptKind : std::uint8_t {None,Requested,Allied};
 struct AiAllianceDelivery {
@@ -49,7 +49,7 @@ AiAllianceDelivery dispatchAiGameAlliance(game::GameCore& owner,Simulation& sim,
             owner.applyCommand(sim,cmd);
             const auto* state=static_cast<const World&>(sim.world()).resourceConst<game::GameState>();
             if(!state)return false;
-            const auto& requests=state->mech.allyRequest;
+            const World& cw=sim.world();
             if(sim.allied(from,to)){
                 const auto& events=sim.events();
                 if(prior>events.size())return false;
@@ -60,7 +60,8 @@ AiAllianceDelivery dispatchAiGameAlliance(game::GameCore& owner,Simulation& sim,
                     }
                 return false;
             }
-            if(from<requests.size()&&to<requests[from].size()&&requests[from][to]){
+            if(from<game::sideCount<game::SideAllyRequests>(cw)&&to<game::sideOf<game::SideAllyRequests>(cw,from).to.size()&&
+               game::sideOf<game::SideAllyRequests>(cw,from).to[to]){
                 out.receipt=AiAllianceReceiptKind::Requested;return true;
             }
             return false;

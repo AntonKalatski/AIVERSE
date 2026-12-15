@@ -96,7 +96,7 @@ void Environment::setup(Simulation& sim, GameHost& m, const Json& rules, const J
     st.puddles = def_.weather.rain ? Real{} : Real::fromInt(1);
     st.blizzardState = def_.weather.blizzard ? 0 : 1;
     if (def_.wind.enabled) { st.windIdle = range(sim, def_.wind.idleMin, def_.wind.idleMax); st.windVisual = -1; }
-    st.fogSeen.assign(sideEconomySlots(sim.world()), {});
+    assignSides<SideFogSeen>(sim.world(), SideFogSeen{});
     st.autos.assign(def_.splines.size(), {});
     for (size_t i = 0; i < def_.splines.size(); ++i) {
         const EnvSpline& sp = def_.splines[i];
@@ -442,7 +442,10 @@ void Environment::io(Simulation& sim, Archive& a) {
     if (!st) return;
     a(st->puddlesState, st->snowState, st->blizzardState, st->lightningState, st->puddles, st->rainTimer, st->snowTimer, st->snowFill, st->blizzardTimer,
       st->lightningTimer, st->lightningKill, st->lightningPos, st->windForce, st->windBlow, st->windIdle, st->windDir, st->windVisual);
-    a(st->autos, st->units, st->weatherKilled, st->fogSeen);
+    // fog-seen cells are SideFogSeen components (ECS-only E1.5); the stream keeps the former slot-ordered list
+    auto fogSeen = gatherSides(sim.world(), &SideFogSeen::cells);
+    a(st->autos, st->units, st->weatherKilled, fogSeen);
+    if (!a.writing() && a.ok() && !scatterSides(sim.world(), std::move(fogSeen), &SideFogSeen::cells)) a.fail();
 }
 
 // ================================================================= fog of war
@@ -456,7 +459,7 @@ void Environment::fogTick(Simulation& sim) {
     GameState& gs = m_->state(sim);
     if (gs.fogMode == uint8_t(FogMode::None)) return;
     const size_t np = std::min(game::sideCount<game::SideVision>(sim.world()), game::sideCount<game::SideVisibleCells>(sim.world()));
-    if (st->fogSeen.size() < np) st->fogSeen.resize(np);
+    if (sideCount<SideFogSeen>(sim.world()) < np) return;   // set up with the side seats (Environment::setup)
     const Real t = Real::fromInt(int64_t(sim.tick())) / int64_t(std::max<uint32_t>(sim.tickRate(), 1));
     if (def_.fog.startTime > Real{} && t < def_.fog.startTime) {
         World& w = sim.world();
@@ -479,8 +482,9 @@ void Environment::fogTick(Simulation& sim) {
     }
     if (!def_.fog.memory)
         for (size_t p = 1; p < np; ++p) {
-            for (int32_t i : st->fogSeen[p]) if (game::sideOf<game::SideVision>(sim.world(), p).cells[size_t(i)] == 1) game::sideOf<game::SideVision>(sim.world(), p).cells[size_t(i)] = 0;
-            st->fogSeen[p] = game::sideOf<game::SideVisibleCells>(sim.world(), p).cells;
+            auto& seen = sideOf<SideFogSeen>(sim.world(), p).cells;
+            for (int32_t i : seen) if (game::sideOf<game::SideVision>(sim.world(), p).cells[size_t(i)] == 1) game::sideOf<game::SideVision>(sim.world(), p).cells[size_t(i)] = 0;
+            seen = game::sideOf<game::SideVisibleCells>(sim.world(), p).cells;
         }
 }
 

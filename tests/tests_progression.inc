@@ -145,7 +145,7 @@ TEST(progression_kills_orbs_offer_recruit_and_summon_restore) {
     }
     CHECK(countUnits(*sim, "mob", 2) == 0 && orbs == 2 && collected == 2 && offers == 1);
     CHECK(pp(*sim, 1).xp == 4 && pp(*sim, 1).offer.open && pp(*sim, 1).offer.items.size() == 1);
-    CHECK(prog(*sim).store(*sim)->kills[1] == 2);
+    CHECK(game::sideOf<game::SideProgression>(sim->world(), 1).kills == 2);
     // level 1 offers only the recruit card; a stale revision is ignored, the right one spawns the ally
     const uint32_t rev = pp(*sim, 1).offer.revision;
     progCmd(*sim, 1, game::kProgChoose, 0, rev + 7);

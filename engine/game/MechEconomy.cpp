@@ -14,18 +14,18 @@ void GameCore::mechSetup(Simulation& sim, const Json& map) {
     if (M.market) m.prices = M.basePrice;
     if (M.conveyors) mechLogisticsSetup(sim, map);
     const size_t np = sim.players().size();
-    if (M.diplomacy) m.allyRequest.assign(np + 1, std::vector<uint8_t>(np + 1, 0));
+    if (M.diplomacy) assignSides<SideAllyRequests>(sim.world(), SideAllyRequests{std::vector<uint8_t>(np + 1, 0)});
     if (M.deck) {
-        m.decks.assign(np + 1, {});
+        assignSides<SideDeck>(sim.world(), SideDeck{});
         for (size_t p = 1; p <= np; ++p) {
             const Json& dj = map["players"][p - 1]["deck"];
             if (dj.isArray()) {
                 for (auto& id : dj.items()) {
                     int a = rules_.findPlayerAbility(id.str());
                     if (a < 0) throw std::runtime_error("map player " + std::to_string(p) + " deck: unknown player ability '" + id.str() + "'");
-                    m.decks[p].push_back(a);
+                    sideOf<SideDeck>(sim.world(), p).abilities.push_back(a);
                 }
-            } else for (size_t a = 0; a < rules_.playerAbilities.size(); ++a) m.decks[p].push_back(int(a));
+            } else for (size_t a = 0; a < rules_.playerAbilities.size(); ++a) sideOf<SideDeck>(sim.world(), p).abilities.push_back(int(a));
         }
     }
     if (!M.cycles.empty()) m.cyclePhase.assign(M.cycles.size(), -1);
@@ -50,9 +50,9 @@ Real GameCore::marketPrice(Simulation& sim, int res) const {
 // ================================================================= deck
 
 bool GameCore::mechInHand(Simulation& sim, uint8_t player, int ability) const {
-    const MechState& m = sim.world().resource<GameState>()->mech;
-    if (player >= m.decks.size() || m.decks[player].empty()) return true;
-    const auto& d = m.decks[player];
+    const World& w = sim.world();
+    if (player >= sideCount<SideDeck>(w) || sideOf<SideDeck>(w, player).abilities.empty()) return true;
+    const auto& d = sideOf<SideDeck>(w, player).abilities;
     for (size_t i = 0; i < d.size() && int(i) < rules_.mech.hand; ++i) if (d[i] == ability) return true;
     return false;
 }
@@ -81,9 +81,8 @@ bool GameCore::mechDeckAllows(Simulation& sim, uint8_t player, int ability, Vec3
 }
 
 void GameCore::mechDeckPlayed(Simulation& sim, uint8_t player, int ability) {
-    MechState& m = state(sim).mech;
-    if (player >= m.decks.size()) return;
-    auto& d = m.decks[player];
+    if (player >= sideCount<SideDeck>(sim.world())) return;
+    auto& d = sideOf<SideDeck>(sim.world(), player).abilities;
     auto it = std::find(d.begin(), d.end(), ability);
     if (it == d.end()) return;
     d.erase(it);
@@ -243,16 +242,16 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
         const bool ally = (cmd.param >> 8) & 1;
         auto* me = sim.player(cmd.player);
         auto* them = sim.player(other);
-        if (!me || !them || other == cmd.player || ms.allyRequest.size() <= std::max(cmd.player, other)) return true;
+        if (!me || !them || other == cmd.player || sideCount<SideAllyRequests>(sim.world()) <= std::max(cmd.player, other)) return true;
         if (ally) {
-            ms.allyRequest[cmd.player][other] = 1;
-            if (ms.allyRequest[other][cmd.player] && me->team != them->team) {
+            sideOf<SideAllyRequests>(sim.world(), cmd.player).to[other] = 1;
+            if (sideOf<SideAllyRequests>(sim.world(), other).to[cmd.player] && me->team != them->team) {
                 me->team = them->team;
-                ms.allyRequest[cmd.player][other] = ms.allyRequest[other][cmd.player] = 0;
+                sideOf<SideAllyRequests>(sim.world(), cmd.player).to[other] = sideOf<SideAllyRequests>(sim.world(), other).to[cmd.player] = 0;
                 sim.emit({kEvDiplomacy, cmd.player, kNullEntity, kNullEntity, int64_t(other) | 256, {}});
             }
         } else {
-            ms.allyRequest[cmd.player][other] = 0;
+            sideOf<SideAllyRequests>(sim.world(), cmd.player).to[other] = 0;
             if (me->team == them->team) {
                 uint8_t t = 0;
                 for (auto& p : sim.players()) t = std::max(t, p.team);
