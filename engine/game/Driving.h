@@ -51,66 +51,50 @@ struct DrivingDeck {
 };
 struct DrivingDecks { std::vector<DrivingDeck> decks; };   // world resource, map order (VehicleDrive::deck indexes it)
 
-class Driving {
-public:
-    bool active() const { return rules_.enabled; }
-    const vehicles::DriveRules& rules() const { return rules_; }
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson);
-    // map "decks" and the bridges / tunnels of its spline roads ("roadNetwork", rules "roadTypes"); throws readable errors
-    void loadMap(Simulation& sim, const Json& map, const Json& roadTypes = Json());
-    bool command(Simulation& sim, const Command& cmd);   // true: kCmdDirectControlEnter handled
-    void tick(Simulation& sim);                          // after the directly controlled heroes moved
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    const std::vector<DrivingDeck>* decks(Simulation& sim) const;                 // null without the block
-    const vehicles::VehicleDrive* carOf(Simulation& sim, Entity driver) const;   // the car this unit drives, or null
-    Entity vehicleOf(Simulation& sim, Entity driver) const;                       // its entity, or kNullEntity
-    const vehicles::VehicleDrive* car(Simulation& sim, Entity vehicle) const;    // the state of a vehicle unit, or null
-    bool isDriving(Simulation& sim, Entity hero) const { return carOf(sim, hero) != nullptr; }
-    Real speed(Simulation& sim, Entity vehicle) const;                           // forward speed, m/s (0: not a vehicle)
-    // Computer drivers (traffic, scripts) and locks: the shared API (vehicles::setAutopilot / setLocked), simulation code only.
-    bool setAutopilot(Simulation& sim, Entity vehicle, const lib::mechanics::VehicleInput& input);
-    bool clearAutopilot(Simulation& sim, Entity vehicle);
-    bool setLocked(Simulation& sim, Entity vehicle, bool locked);
-    bool locked(Simulation& sim, Entity vehicle) const;
-    // The vehicle the enter key of this hero would take now (the nearest free one in reach, locked or not), or null.
-    Entity enterTarget(Simulation& sim, Entity hero) const;
-    // Levels. deckOf: index of the deck the vehicle is on, -1 on the ground. deckIndex: by map id, -1 unknown.
-    // height: metres above the ground at the vehicle (0 on the ground), for the view. setDeck puts a vehicle on a
-    // deck it already stands inside (traffic spawning a car in a tunnel) or back on the ground (-1); simulation code only.
-    int deckOf(Simulation& sim, Entity vehicle) const;
-    int deckIndex(Simulation& sim, const std::string& id) const;
-    Real height(Simulation& sim, Entity vehicle) const;
-    bool setDeck(Simulation& sim, Entity vehicle, int deck);
-    // Races (rules "race" + map "race", docs/races.md): racer i + 1 is the i-th car of the map (entity order) and
-    // belongs to player i + 1 (bots and players without a hero race with the race bot). racing(): this map has a race.
-    bool racing(Simulation& sim) const;
-    void loadRace(Simulation& sim, const Json& rules, const Json& map);   // after loadMap; throws readable errors
-    lib::mechanics::RaceView raceView(Simulation& sim, uint8_t player) const;
-    // takes a just spawned vehicle unit now (instead of at its next tick), rolling forward at `speed` m/s (traffic)
-    bool adopt(Simulation& sim, Entity vehicle, Real speed);
-    // the police pull the hero out of a slow car (false: too fast)
-    bool policeExit(Simulation& sim, Entity hero);
-
-private:
-    class Host;
-    class Seats;
-    friend class Host;
-    friend class Seats;
-    const vehicles::VehicleType* typeOf(uint16_t unitType) const { return rules_.type(unitType); }
-    void adoptAndDrop(Simulation& sim);
-    void adoptOne(Simulation& sim, Entity e);
-    void enter(Simulation& sim, uint8_t player, Entity hero);
-    void seat(Simulation& sim, Entity car, uint8_t player, Entity hero);   // put the hero at the wheel (no checks)
-    bool leave(Simulation& sim, Entity car, Entity hero, bool forced);
-    bool collide(Simulation& sim, Entity car, Vec3& posCells, vehicles::VehicleImpacts& impacts);
-    lib::mechanics::VehicleInput heroPedals(Simulation& sim, const vehicles::VehicleDrive& c, bool& ok) const;
-
-    GameHost* m_ = nullptr;
-    vehicles::DriveRules rules_;
-    std::vector<lib::mechanics::VehicleSurfaceZone> surfaceZones_;   // map "surfaces" (cells; derived, immutable)
-    std::vector<Real> reach_;                      // per unit type: the farthest its body gets from its centre (derived)
-    std::shared_ptr<const vehicles::VehicleRace> race_;   // rules + map course (derived); state: RaceState resource
+// Driving rules (rules "driving") and what setup derives from them and the map. Set only when driving is on;
+// read-only after setup (shared, so world snapshots copy a pointer). State: VehicleDrive components, DrivingDecks
+// and the race state resources.
+struct DrivingData {
+    vehicles::DriveRules rules;
+    std::vector<lib::mechanics::VehicleSurfaceZone> surfaceZones;   // map "surfaces" (cells; derived, immutable)
+    std::vector<Real> reach;                      // per unit type: the farthest its body gets from its centre (derived)
+    std::shared_ptr<const vehicles::VehicleRace> race;   // rules + map course (derived); state: RaceState resource
 };
+struct DrivingConfig { std::shared_ptr<DrivingData> data; };
+
+const DrivingData* drivingData(const World& w);   // null: the game has no driving
+const std::vector<DrivingDeck>* drivingDecks(Simulation& sim);   // null without the block
+void setupDriving(Simulation& sim, GameHost& m, const Json& rulesJson);
+const vehicles::VehicleDrive* drivingCarOf(Simulation& sim, Entity driver);   // the car this unit drives, or null
+Entity drivingVehicleOf(Simulation& sim, Entity driver);   // its entity, or kNullEntity
+const vehicles::VehicleDrive* drivingCar(Simulation& sim, Entity vehicle);   // the state of a vehicle unit, or null
+bool drivingSetAutopilot(Simulation& sim, Entity vehicle, const lib::mechanics::VehicleInput& input);
+bool drivingClearAutopilot(Simulation& sim, Entity vehicle);
+bool drivingSetLocked(Simulation& sim, Entity vehicle, bool locked);
+bool drivingLocked(Simulation& sim, Entity vehicle);
+Real drivingSpeed(Simulation& sim, Entity vehicle);   // forward speed, m/s (0: not a vehicle)
+void hashDriving(Simulation& sim, Hasher& h);
+void ioDriving(Simulation& sim, Archive& a);
+void drivingLoadMap(Simulation& sim, const Json& map, const Json& roadTypes = Json());
+// Levels. deckOf: index of the deck the vehicle is on, -1 on the ground. deckIndex: by map id, -1 unknown.
+// height: metres above the ground at the vehicle (0 on the ground), for the view. setDeck puts a vehicle on a
+// deck it already stands inside (traffic spawning a car in a tunnel) or back on the ground (-1); simulation code only.
+int drivingDeckOf(Simulation& sim, Entity vehicle);
+int drivingDeckIndex(Simulation& sim, const std::string& id);
+Real drivingHeight(Simulation& sim, Entity vehicle);
+bool drivingSetDeck(Simulation& sim, Entity vehicle, int deck);
+// takes a just spawned vehicle unit now (instead of at its next tick), rolling forward at `speed` m/s (traffic)
+bool drivingAdopt(Simulation& sim, GameHost& m, Entity e, Real speed);
+// The vehicle the enter key of this hero would take now (the nearest free one in reach, locked or not), or null.
+Entity drivingEnterTarget(Simulation& sim, GameHost& m, Entity hero);
+bool drivingPoliceExit(Simulation& sim, GameHost& m, Entity hero);   // the police pull the hero out of a slow car (false: too fast)
+bool drivingCommand(Simulation& sim, GameHost& m, const Command& cmd);   // true: kCmdDirectControlEnter handled
+void tickDriving(Simulation& sim, GameHost& m);   // after the directly controlled heroes moved
+void drivingLoadRace(Simulation& sim, const Json& rules, const Json& map);   // after loadMap; throws readable errors
+// Races (rules "race" + map "race", docs/races.md): racer i + 1 is the i-th car of the map (entity order) and
+// belongs to player i + 1 (bots and players without a hero race with the race bot). drivingRacing: this map has a race.
+bool drivingRacing(Simulation& sim);
+lib::mechanics::RaceView drivingRaceView(Simulation& sim, uint8_t player);
+bool drivingIsDriving(Simulation& sim, Entity hero);
 
 } // namespace aiverse::game

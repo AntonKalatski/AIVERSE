@@ -410,17 +410,17 @@ struct ScriptEngine::Impl {
     // grid field threshold crossings recorded since the last scripts phase (GridFields.cpp); handlers may
     // write fields: crossings they cause are dispatched in the next tick
     void tickFieldHooks(Simulation& sim) {
-        GridFields* gf = m.gridFields();
+        const GridFieldsData* gf = gridFieldsData(sim.world());
         GridFieldStore* fs = sim.world().resource<GridFieldStore>();
         if (!gf || !fs || fs->crossings.empty()) return;
         std::vector<GridFieldStore::Crossing> cross;
         cross.swap(fs->crossings);
         for (const auto& c : cross) {
-            const GridFields::Hook& hk = gf->hooks()[c.hook];
-            const GridFieldDef& d = gf->defs()[size_t(hk.field)];
+            const GridFieldHook& hk = gf->hooks[c.hook];
+            const GridFieldDef& d = gf->defs[size_t(hk.field)];
             const int fw = sim.world().resource<GridFieldStore>()->fields[size_t(hk.field)].w;
             const int cx = c.cell % fw, cz = c.cell / fw;
-            const Vec3 at = gf->centerOf(hk.field, cx, cz);
+            const Vec3 at = gridFieldCenterOf(*gf, hk.field, cx, cz);
             for (size_t hi = 0; hi < handlers.size(); ++hi) {
                 if (handlers[hi].ev != EvFieldThreshold || handlers[hi].area != int(c.hook) || store(sim).disabled[hi]) continue;
                 lua_State* L = vm.L;
@@ -534,15 +534,15 @@ int addHandler(lua_State* L, Vm& vm, Ev ev, int fnIdx, uint32_t period, int area
 // (rise: from below to >= value; fall: from >= value to below). e: field, x, z, cx, cz, value, player
 [[maybe_unused]] int lOnFieldThreshold(lua_State* L, Vm& vm) {
     const char* id = lua_tostring(L, 1);
-    GridFields* gf = implOf(vm).m.gridFields();
-    const int fi = id && gf ? gf->find(id) : -1;
+    const GridFieldsData* gf = vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
+    const int fi = id && gf ? gridFieldFind(*gf, id) : -1;
     if (fi < 0) return fail(vm, std::string("on_field_threshold: unknown field '") + (id ? id : "?") + "'");
     Real v;
     if (!argFx(L, vm, 2, v, "on_field_threshold: value")) return -1;
     std::string dir = lua_isnoneornil(L, 4) ? "rise" : (lua_tostring(L, 4) ? lua_tostring(L, 4) : "");
     if (dir != "rise" && dir != "fall") return fail(vm, "on_field_threshold: direction \"rise\" or \"fall\"");
     if (!vm.loading) return fail(vm, "handlers are registered while the script files load (at the top level of a file)");
-    const int hook = gf->addHook(fi, gf->defs()[size_t(fi)].raw(v), dir == "fall");
+    const int hook = gridFieldAddHook(vm.sim->world(), fi, gf->defs[size_t(fi)].raw(v), dir == "fall");
     return addHandler(L, vm, EvFieldThreshold, 3, 0, hook);
 }
 int lStrictIndex(lua_State* L, Vm& vm) {

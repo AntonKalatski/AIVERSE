@@ -34,10 +34,9 @@ std::string fieldMap(const std::string& extra = "") {
       "gridFields":{"fire":{"fill":[{"rect":[18,8,2,2],"value":100}]},"water":{"fill":[{"circle":[30,20,2],"value":20}]}})" + extra);
 }
 
-int fieldIndex(Simulation& sim, const char* id) { return mod(sim).gridFields()->find(id); }
+int fieldIndex(Simulation& sim, const char* id) { return game::gridFieldFind(*game::gridFieldsData(sim.world()), id); }
 int64_t fieldSum(Simulation& sim, const char* id, int layer = 0) {
-    auto* gf = mod(sim).gridFields();
-    const int fi = gf->find(id);
+    const int fi = fieldIndex(sim, id);
     const auto& f = sim.world().resource<game::GridFieldStore>()->fields[size_t(fi)];
     int64_t s = 0;
     for (size_t i = 0; i < f.cells(); ++i) s += f.v[size_t(layer) * f.cells() + i];
@@ -48,11 +47,11 @@ int64_t fieldSum(Simulation& sim, const char* id, int layer = 0) {
 TEST(grid_fields_kernels_effects_and_determinism) {
     auto sim = makeSimJson(kFieldRules, fieldMap(), 7);
     auto& m = mod(*sim);
-    game::GridFields* gf = m.gridFields();
-    CHECK(gf && gf->active() && gf->defs().size() == 4);
+    const game::GridFieldsData* gf = game::gridFieldsData(sim->world());
+    CHECK(gf && gf->defs.size() == 4);
     const int fire = fieldIndex(*sim, "fire"), fuel = fieldIndex(*sim, "fuel");
-    CHECK(gf->get(*sim, fire, 18, 8) == 100 && gf->get(*sim, fire, 30, 30) == 0);
-    CHECK(gf->get(*sim, fuel, 5, 5) == 6);
+    CHECK(game::gridFieldGet(*sim, fire, 18, 8) == 100 && game::gridFieldGet(*sim, fire, 30, 30) == 0);
+    CHECK(game::gridFieldGet(*sim, fuel, 5, 5) == 6);
     const int64_t water0 = fieldSum(*sim, "water");
     CHECK(water0 > 0);
     // the burning cells block movement (blockMove above 90)
@@ -63,24 +62,24 @@ TEST(grid_fields_kernels_effects_and_determinism) {
     // fire spread (fuel field), the first cells burnt out (consume -> out 0, fuel gone)
     int burning = 0, ash = 0;
     for (int z = 0; z < 32; ++z) for (int x = 0; x < 48; ++x) {
-        burning += gf->get(*sim, fire, x, z) > 0;
-        ash += gf->get(*sim, fuel, x, z) == 0;
+        burning += game::gridFieldGet(*sim, fire, x, z) > 0;
+        ash += game::gridFieldGet(*sim, fuel, x, z) == 0;
     }
     CHECK(burning > 4);
     CHECK(ash >= 4);
-    CHECK(gf->get(*sim, fire, 18, 8) == 0);   // burnt out (6 runs of fuel)
+    CHECK(game::gridFieldGet(*sim, fire, 18, 8) == 0);   // burnt out (6 runs of fuel)
     CHECK(m.state(*sim).grid.passable(18, 8, game::kLayerGround));   // and unblocked again
     // the grunt next to the fire took fire damage
     if (sim->world().alive(grunt)) CHECK(sim->world().get<game::Unit>(grunt).hp < hp0);
     // water flowed out of its pool (flat ground: spreads, conserved up to the decay)
     const int wi = fieldIndex(*sim, "water");
-    CHECK(gf->get(*sim, wi, 33, 20) > 0);
+    CHECK(game::gridFieldGet(*sim, wi, 33, 20) > 0);
     CHECK(fieldSum(*sim, "water") <= water0);
     // creep: per-player layers emitted by the hives, diffused; yield pays the owners, reveal shows creep cells
     const int creep = fieldIndex(*sim, "creep");
-    CHECK(gf->layers(creep) == 3);
-    CHECK(gf->get(*sim, creep, 3, 3, 1) > 20 && gf->get(*sim, creep, 3, 3, 2) == 0);
-    CHECK(gf->get(*sim, creep, 21, 13, 2) > 20);
+    CHECK(game::gridFieldLayers(*gf, creep) == 3);
+    CHECK(game::gridFieldGet(*sim, creep, 3, 3, 1) > 20 && game::gridFieldGet(*sim, creep, 3, 3, 2) == 0);
+    CHECK(game::gridFieldGet(*sim, creep, 21, 13, 2) > 20);
     CHECK(stockOf(*sim, 1, "gold") > Real{});
     // determinism: two runs with the same seed, a different seed differs
     auto runSum = [](uint64_t seed) {
@@ -115,7 +114,7 @@ TEST(grid_fields_save_load_mid_burn_and_rollback) {
     CHECK(sim->checksum() == straight);
     // a game without fields has no field store and the same behaviour as before
     auto plain = makeSimJson(R"({"types": {"a": {"health": {"max": 10}}}})", flatMap(8, 8, ""));
-    CHECK(!plain->world().resource<game::GridFieldStore>() && !mod(*plain).gridFields()->active());
+    CHECK(!plain->world().resource<game::GridFieldStore>() && !game::gridFieldsData(plain->world()));
 }
 
 TEST(grid_fields_lua_api_and_threshold_hooks) {
@@ -156,7 +155,7 @@ every(3, function() need(state.hits > 9 and state.falls > 0, "threshold hooks fi
     auto& m = mod(*sim);
     for (auto& e : m.scripts()->log()) if (e.error) std::printf("  field lua: %s\n", e.text.c_str());
     CHECK(m.scripts()->errorCount() == 0);
-    CHECK(m.gridFields()->hooks().size() == 2);
+    CHECK(game::gridFieldsData(sim->world())->hooks.size() == 2);
     // view scripts get the read-only table (no writes)
     CHECK(scriptLogHas(*sim, "check failed") == false);
 }
@@ -169,27 +168,26 @@ TEST(grid_fields_perf_256) {
         "idle": {"type": "int", "min": 0, "max": 100, "kernels": [{"type": "diffuse", "period": 5, "rate": 0.5}, {"type": "spread", "period": 5, "chance": 0.2}]}},
       "types": {"a": {"health": {"max": 10}}}})";
     auto sim = makeSimJson(rules, flatMap(256, 256, R"(,"gridFields":{"heat":{"fill":[{"rect":[0,0,256,256],"value":500000}]}})"));
-    auto* gf = mod(*sim).gridFields();
-    const int heat = gf->find("heat");
-    for (int x = 0; x < 256; x += 3) gf->write(*sim, heat, x, (x * 7) % 256, 0, 1000000, 0);
+    const auto* gf = game::gridFieldsData(sim->world());
+    const int heat = game::gridFieldFind(*gf, "heat");
+    for (int x = 0; x < 256; x += 3) game::gridFieldWrite(*sim, mod(*sim), heat, x, (x * 7) % 256, 0, 1000000, 0);
     const auto t0 = std::chrono::steady_clock::now();
-    const uint64_t v0 = gf->cellsVisited;
+    const uint64_t v0 = game::gridFieldCellsVisited(sim->world());
     for (int i = 0; i < 200; ++i) sim->step();
     const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::printf("  grid fields 256x256: %.3f ms per sim tick, whole step (diffuse8 + decay on 65536 live cells every 5 ticks, %llu cells visited)\n",
-                total / 200.0, (unsigned long long)(gf->cellsVisited - v0));
+                total / 200.0, (unsigned long long)(game::gridFieldCellsVisited(sim->world()) - v0));
     // idle field: no live chunks -> no cells visited
     auto sim2 = makeSimJson(rules, flatMap(256, 256, ""));
-    auto* gf2 = mod(*sim2).gridFields();
     const auto t1 = std::chrono::steady_clock::now();
     for (int i = 0; i < 200; ++i) sim2->step();
     const double idle = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
     std::printf("  grid fields 256x256 idle: %.4f ms per tick for the whole sim step, %llu field cells visited\n", idle / 200.0,
-                (unsigned long long)gf2->cellsVisited);
-    CHECK(gf2->cellsVisited == 0);
+                (unsigned long long)game::gridFieldCellsVisited(sim2->world()));
+    CHECK(game::gridFieldCellsVisited(sim2->world()) == 0);
     {   // a kernel run over the full map, measured alone
         const auto t2 = std::chrono::steady_clock::now();
-        for (int i = 0; i < 20; ++i) gf->tick(*sim);   // tick 200: every kernel runs
+        for (int i = 0; i < 20; ++i) game::tickGridFields(*sim, mod(*sim));   // tick 200: every kernel runs
         const double per = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t2).count() / 20.0;
         std::printf("  grid fields 256x256: %.3f ms per kernel pass (diffuse8 + decay + effects), 5-tick period -> %.3f ms per tick\n", per, per / 5.0);
         CHECK(per < 25.0);   // generous: debug / slow CI machines; Release on a desktop is well under 1 ms per tick

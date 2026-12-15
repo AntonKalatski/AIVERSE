@@ -75,7 +75,7 @@ TEST(colliders_walkers_go_round_and_never_step_in) {
 TEST(colliders_stop_heroes_and_cars) {
     // the hero on foot walks into a post and stays outside it
     auto sim = makeSimJson(kColliderDriving, directControlMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"post","owner":0,"pos":[7.5,7.4]})", false));
-    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     steer(*sim, 1, kEast);
     run(*sim, 2.0);
     CHECK(tdPos(*sim, hero).x < Real::fromRatio(75, 10) - Real::fromRatio(69, 100) && tdPos(*sim, hero).x > Real::fromInt(6));

@@ -150,7 +150,7 @@ TEST(arsenal_rocket_goes_off_at_the_wall) {
     for (int i = 0; i < 30; ++i) {
         sim->step();
         for (const auto& ev : sim->events()) {
-            if (ev.type == game::kEvShotEnd) { ++ends; endAt = ev.pos; CHECK(ev.value == 3 && ev.a == mod(*sim).directControl()->heroOf(*sim, 1)); }
+            if (ev.type == game::kEvShotEnd) { ++ends; endAt = ev.pos; CHECK(ev.value == 3 && ev.a == game::directControlHeroOf(*sim, 1)); }
             if (ev.type == game::kEvAttack) { ++launches; launchAt = ev.pos; }
         }
     }
@@ -186,7 +186,7 @@ TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
         {"type":"crate_pistol","owner":0,"pos":[4.5,8.5]},{"type":"shop_shotgun","owner":0,"pos":[6.5,8.5]},
         {"type":"crate_cash","owner":0,"pos":[8.5,8.5]},{"type":"crate_health","owner":0,"pos":[10.5,8.5]})", false));
     auto& w = sim->world();
-    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     Entity pistol = typed(*sim, "crate_pistol"), shop = typed(*sim, "shop_shotgun"), money = typed(*sim, "crate_cash"), health = typed(*sim, "crate_health");
     CHECK(game::arsenalIsCrate(*sim, pistol) && game::arsenalIsCrate(*sim, shop) && !game::arsenalIsCrate(*sim, hero));
     w.get<game::Unit>(hero).hp = Real::fromInt(40);
@@ -259,10 +259,10 @@ TEST(arsenal_dying_loses_the_weapons_and_pays_the_fine) {
     st->hands[1].ammo = {-1, 15, 6, 2};
     st->hands[1].current = 2;
     mod(*sim).addResource(*sim, 1, 0, Real::fromInt(100));
-    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     w.get<game::Unit>(hero).hp = Real{};
     run(*sim, 1.5);
-    Entity again = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity again = game::directControlHeroOf(*sim, 1);
     CHECK(again.valid() && again != hero);
     CHECK(hand1(*sim).hero == again && hand1(*sim).ammo == std::vector<int32_t>({-1, 3, 0, 0}) && hand1(*sim).current == 1);
     CHECK(cash(*sim) == Real::fromInt(70));
@@ -336,5 +336,5 @@ TEST(arsenal_games_without_the_block_are_untouched) {
     CHECK(!game::arsenalRules(sim->world()) && !game::arsenalStore(*sim));
     weaponKey(*sim, game::kWeaponNext);   // ignored
     run(*sim, 0.2);
-    CHECK(sim->world().alive(mod(*sim).directControl()->heroOf(*sim, 1)));
+    CHECK(sim->world().alive(game::directControlHeroOf(*sim, 1)));
 }

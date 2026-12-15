@@ -1885,7 +1885,7 @@ void GameClient::frame(gfx::Device& dev, double dt) {
             // Native ordinary primary frames may include the existing
             // animated model FX owner. Unsupported FX refuse at submission.
             // Other owners still require their own finite certificates.
-            const auto* encounters=mod().encounters();
+            const bool encounters=sim_&&game::encounterConfig(sim_->world());
             // Ordinary primary draw, without the geometry-only presentation
             // overrides. Full visibility remains required. Keep benchmark
             // behavior unchanged on the dedicated no-FX build.
@@ -1899,7 +1899,7 @@ void GameClient::frame(gfx::Device& dev, double dt) {
                (!nature_->configured()||earlyNature)&&
                !planet()&&!cavernsVisual_&&(!lensCamerasActive_||geometryTerrain)&&mode_==Mode::Normal&&
                groundCanvas_.empty()&&pendingPings_.empty()&&pendingOrders_.empty()&&
-               (!encounters||!encounters->active())&&
+               !encounters&&
                (!hybridAoController_||!hybridAoController_->requested())&&
                r3d_->shadowQuality()==render::ShadowQuality::High&&
                dev.supportsPersistentDepthAtlas()&&
@@ -2044,7 +2044,7 @@ void GameClient::frame(gfx::Device& dev, double dt) {
         if (sim_) splats_->update(sim_->world(), scene_->objects, *r3d_, dev_);   // splat scans (docs/splats.md)
         fx_->drawChainBeams(*r3d_, shakenCam);
         fx_->addLights(r3d_->lights);   // particle lights ("light" module)
-        if (auto* enc = mod().encounters(); enc && enc->active()) {   // telegraph decals + status rings (EncounterDecals.h)
+        if (game::encounterConfig(sim_->world())) {   // telegraph decals + status rings (EncounterDecals.h)
             auto ground = groundCanvas_;
             game::appendEncounterDecals(*sim_, mod(), *view_, spectator_ ? 0 : human_, ground);
             view_->drawGround(*r3d_, ground);
@@ -2166,8 +2166,8 @@ void GameClient::frame(gfx::Device& dev, double dt) {
             view_->drawStrataHud(platform::windowWidth(), platform::windowHeight());
         directControlDraw();
         // races (rules "race" + map "race", docs/races.md): the same HUD as every other client
-        if (auto* drv = mod().driving(); drv && drv->racing(*sim_))
-            ui::drawRaceHud(loc_, drv->raceView(*sim_, human_), sim_->tick(), sim_->tickRate());
+        if (auto* drv = game::drivingData(sim_->world()); drv && game::drivingRacing(*sim_))
+            ui::drawRaceHud(loc_, game::drivingRaceView(*sim_, human_), sim_->tick(), sim_->tickRate());
     } else {
         pass.clearColor[0] = 0.10f; pass.clearColor[1] = 0.12f; pass.clearColor[2] = 0.14f;
         dev.beginPass(pass);

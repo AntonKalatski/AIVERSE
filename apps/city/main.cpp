@@ -156,7 +156,7 @@ int runLoad(const Args& a) {
     const city::Stats& s = server.stats();
     size_t cars = 0, people = 0, units = 0;
     sim.world().each<game::Unit, Transform>([&](Entity, game::Unit&, Transform&) { ++units; });
-    if (auto* tr = server.module().traffic(); tr && tr->active()) if (tr->store(sim)) { cars = sim.world().countExisting<game::TrafficCar>(); people = sim.world().countExisting<game::TrafficPerson>(); }
+    if (game::trafficData(sim.world())) if (game::trafficStore(sim)) { cars = sim.world().countExisting<game::TrafficCar>(); people = sim.world().countExisting<game::TrafficPerson>(); }
     std::printf("{\"players\": %d, \"replicate\": \"%s\", \"radius\": %d, \"rate\": %d, \"seconds\": %d, \"setupMs\": %.0f, "
                 "\"stepAvgMs\": %.3f, \"stepP99Ms\": %.3f, \"stepMaxMs\": %.3f, \"broadcastAvgMs\": %.3f, \"cpuShare\": %.3f, "
                 "\"downBytesPerSec\": %.0f, \"upBytesPerSec\": %.0f, \"snapshotsPerSec\": %.1f, \"entitiesPerSnapshot\": %.1f, \"inView\": %.1f, "

@@ -65,10 +65,10 @@ Sample: `templates/topdown_arena` ("Scrapyard Arena").
   the hero and its squad (in their ring slots) move there, `kEvGroupTeleport` fires per unit at the departure
   (value 2) and the arrival (value 0), and `cooldown` starts (per player, kept across hero replacement). State,
   HP and statuses stay; there is no invulnerability. Losing focus cancels the preview.
-- **Bots.** `ComputerPlayer` steers its hero with the same commands (`DirectControl::botCommand`): walk (path around walls) to
+- **Bots.** `ComputerPlayer` steers its hero with the same commands (`directControlBotCommand`): walk (path around walls) to
   the nearest hostile, preferring armed ones, stop inside 85% of the weapon range so auto-fire works, give ground
   to armed foes closer than 35%.
-- **Raid bots and other AI** never give a hero move / attack orders (it ignores them): `DirectControl::steerCommand(goal,
+- **Raid bots and other AI** never give a hero move / attack orders (it ignores them): `directControlSteerCommand(sim, host, player, goal,
   stand)` walks the hero there with the stick (straight when walkable, else the next path waypoint; stops inside
   `stand` so channels work) and kites: foes whose single hit is at least 5% of the hero's health (Drone Fall
   guardians' clubs), or, below 60% health, a swarm of 6+, push it away once they are within their weapon range
@@ -83,6 +83,9 @@ Sample: `templates/topdown_arena` ("Scrapyard Arena").
   fields in `RtsSave`. Games without the block keep their checksums and save layout; so do top-down games that use
   none of squad / escape / hold / windups / free fire (`rules.extended`: only then is the extra pilot state — held
   button, windup, escape cooldown, squad — hashed and saved). Planets are not supported.
+- **ECS layout.** The parsed rules are the `DirectControlConfig` world resource, set only when the game has the block
+  (`directControlRules(world)` is null otherwise); per-player state is the `DirectControlPilot` side component; all logic
+  is free functions over the simulation (`setupDirectControl`, `tickDirectControl`, `directControlHeroOf`, ...), no object.
 - **Outcome.** `GameCore` freezes the match outcome at the end of the first tick with a result (`MatchOutcome`
   world resource, not hashed or saved): `result()` keeps returning it and `outcomeBlob()` (result, tick, per player
   slot / team / alive / units / structures / team score) never changes again. Hosted battle clients report that blob.
@@ -175,7 +178,7 @@ The map can change these per map (map `rules`, docs/game-format.md § Per-map ru
 **Aim assist** (`aimAssist`, absent = off; `true` = touch + pad). Client side only: the aim of an assisted source
 (touch aim stick, pad stick, mouse) bends to the target least off it inside `cone` degrees (nearer ones win ties; the
 locked target stays inside `cone * stickiness`), and the sim receives an ordinary aim angle. Targets are
-`DirectControl::aimCandidates` — the manual-aim rules of the sim (hostile, visible, hittable layer, line of fire) within
+`directControlAimCandidates` — the manual-aim rules of the sim (hostile, visible, hittable layer, line of fire) within
 `range` (0: rules `aim.range`, else the weapon range). `tapFire`: a touch on the aim stick shorter than `tapTime` that
 barely moves it shoots at the nearest target for `tapFireTime` seconds. The locked target gets a marker
 (`DirectControls::drawLock`). Tests: `topdown_aim_assist_bends_touch_aim_and_taps_fire`,

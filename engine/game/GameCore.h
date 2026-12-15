@@ -125,13 +125,6 @@ public:
     const AIPlayerRules* aiPlayer(uint8_t p) const { return p < aiPlayers_.size() ? &aiPlayers_[p] : nullptr; }
     const TriggerSet& triggers() const { return triggers_; }
     ScriptEngine* scripts() const override { return script_.get(); }   // the Lua VM (standard library + game scripts)
-    GridFields* gridFields() const override { return fields_.get(); }  // grid fields (GridFields.h); null before setup
-    Traffic* traffic() const override { return traffic_.get(); }        // city traffic: AI cars, signals, pedestrians (Traffic.h); null before setup
-    Driving* driving() const override { return driving_.get(); }        // vehicles the hero drives (Driving.h); null before setup
-    DirectControl* directControl() const override { return directControl_.get(); }        // directly controlled heroes (DirectControl.h); null before setup
-    Progression* progression() const override { return progression_.get(); }   // in-match progression (Progression.h); inactive without rules "progression"
-    Encounters* encounters() const override { return encounters_.get(); }   // boss encounters (Encounters.h); null before setup
-    Environment* environment() const override { return env_ && env_->active() ? env_.get() : nullptr; }   // map environment (Environment.h); null without one
     const NativeModules& native() const { return native_; }
     NativeModules& native() { return native_; }   // LivePatch Stage 35: offerCode (desktop Debug hot reload)   // native modules of this game (hooks: docs/native-modules.md)
     // The map the simulation was set up from when the map had a "generate" block (nullptr otherwise):
@@ -499,7 +492,6 @@ private:
     void initProjectileProgram(Simulation& sim, Projectile& p, Vec3 start) const override;
     int liveResult(Simulation& sim);                 // the result the state shows now (result(): frozen once decided)
     void freezeOutcome(Simulation& sim);             // "outcome" system: latches the first result + its report blob
-    friend class Arsenal;   // free fire launches weapon projectile programs at a point (Arsenal.cpp)
     void bakeProjectileProgram(Projectile& p, const ProjectileFlight& f) const;
     void sysProjectilePrograms(Simulation& sim, const std::vector<Entity>& projectiles);
     // skill objects (SkillObjects.cpp): objects spawned from units, goals, magnets, death payloads
@@ -609,11 +601,6 @@ private:
     void assaultOriginals(Simulation& sim, Entity unit, Entity structure);   // gains for units lost in an assault
     void captureOriginals(Simulation& sim, Entity structure, uint8_t from, uint8_t to);
     void flushDeathSpawns(Simulation& sim);
-    std::unique_ptr<GridFields> fields_;   // grid fields config + kernels (state: GridFieldStore resource)
-    friend class DirectControl;                  // free fire launches weapon projectiles (initProjectileProgram)
-    std::unique_ptr<Traffic> traffic_;     // rules "traffic" (state: TrafficStore resource)
-    std::unique_ptr<Driving> driving_;     // rules "driving": the grid-map host of the vehicle system (engine/vehicles)
-    std::unique_ptr<DirectControl> directControl_;     // rules "topDown" (state: DirectControlStore resource)
     struct OrcaGpuDeleter { void operator()(nav::OrcaGpuBatch* p) const; };   // Avoidance.cpp
     compute::ComputeContext compute_{};                // setCompute: host-owned profiler and policy (not sim state)
     gfx::Device* computeDevice_ = nullptr;             // host-owned dedicated compute device
@@ -630,9 +617,6 @@ private:
     struct LiquaGpuDeleter { void operator()(fluid::LiquaGpuStepper* p) const; };   // GameCore.cpp
     std::unique_ptr<fluid::LiquaGpuStepper, LiquaGpuDeleter> liquaGpu_;   // LIQUA substeps on computeDevice_
     void setLiquaCompute();   // setCompute: GPU availability of "fluid.liqua_substep" (GameCore.cpp)
-    std::unique_ptr<Progression> progression_;   // rules "progression" (state: ProgressionStore resource)
-    std::unique_ptr<Encounters> encounters_;   // rules "encounters" (state: EncounterStore resource)
-    std::unique_ptr<Environment> env_;     // map environment (Environment.h; state: EnvState resource)
     std::vector<NativeDefinition> nativeDefinitions_;
     std::vector<Entity> mapPlaced_;
     NativeModules native_;

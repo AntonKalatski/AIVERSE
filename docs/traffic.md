@@ -185,7 +185,7 @@ team is hostile to the heroes' to fight them. Service keys default to `range` 90
   leaves), unless every way on is one. A car that has not reached the stop line waits there while the lane it would
   leave the junction by is held up just past it (don't block the box). Nobody parks within about a car's length of a
   junction (2 cells from the box, 1 before it): the crossing is there and turning cars cut the corner.
-- **Shops.** `Traffic::present(place)` / `work.open` in Lua: a workplace is open while one of its workers is in. A
+- **Shops.** `trafficPresent(sim, place)` / `work.open` in Lua: a workplace is open while one of its workers is in. A
   shop with one keeper opens when he arrives and shuts when he leaves.
 - **Hurt citizens** stay themselves: knocked down, the citizen is in hospital (the ambulance's, see above), then
   walks home from its door and his days go on; a fatal blow removes him from the population for good.

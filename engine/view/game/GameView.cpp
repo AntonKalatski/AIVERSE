@@ -2552,12 +2552,12 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
     out.fields.clear();
     out.fieldDefs = nullptr;
     seasonFromSim(sim.world(), out);
-    if (GridFields* gf = m->gridFields(); gf && gf->active())
+    if (const GridFieldsData* gf = gridFieldsData(sim.world()))
         if (const GridFieldStore* fs = sim.world().resource<GridFieldStore>()) {
-            out.fieldDefs = &gf->defs();
+            out.fieldDefs = &gf->defs;
             for (size_t i = 0; i < fs->fields.size(); ++i) {
                 const auto& f = fs->fields[i];
-                out.fields.push_back({int(i), f.w, f.h, gf->defs()[i].resolution, f.layers, f.v.data(), f.version});
+                out.fields.push_back({int(i), f.w, f.h, gf->defs[i].resolution, f.layers, f.v.data(), f.version});
             }
         }
     // LIQUA volumes (view-only copy of the particles; GameLiquids.h)
@@ -2567,14 +2567,14 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
     } else out.liquids.reset();
     if (const Surface* surf = gs.surface.get()) { sceneFromSphere(sim, *m, *surf, out, alpha, viewer); return; }   // GamePlanetView.cpp
     out.planetForestMotion.clear();
-    const Driving* drivingCars = m->driving() && m->driving()->active() ? m->driving() : nullptr;
+    const DrivingData* drivingCars = drivingData(sim.world());
     // The view configuration is shared by every entity of a type. Avoid
     // repeating JSON object lookups for thousands of identical scenery types.
     std::vector<uint8_t> territoryTeamTypes(R.types.size(), 0);
     for (size_t type = 0; type < R.types.size(); ++type)
         territoryTeamTypes[type] = uint8_t(R.types[type].view.getBool("teamFromTerritory", false));
     const game::ArsenalRules* arsenal = game::arsenalRules(sim.world());
-    auto* directControl = m->directControl();
+    const auto* directControl = game::directControlRules(sim.world());
     // radar / sonar contacts of the viewer outside its sight: drawn as blips (Sensors.h)
     const bool fogMemory = viewer != 0 && R.fog.memory && viewer < game::sideCount<game::SideFogMemory>(w);   // FogMemory.cpp
     std::vector<Entity> blips;
@@ -2586,7 +2586,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         if (arsenal) if (auto* hand = game::arsenalHand(sim, o.player))
             if (hand->hero == e && hand->current >= 0 && size_t(hand->current) < arsenal->weapons.size()) {
                 so.heldWeapon = arsenal->weapons[hand->current].weapon;
-                if (directControl) if (directControl->store(sim))
+                if (directControl) if (game::directControlStore(sim))
                     if (o.player < game::sideCount<game::DirectControlPilot>(sim.world()))
                         so.weaponAim = game::sideOf<game::DirectControlPilot>(sim.world(), o.player).input.aim || game::sideOf<game::DirectControlPilot>(sim.world(), o.player).input.fire;
             }
@@ -2631,11 +2631,11 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         if (auto* c = w.tryGet<Cargo>(e)) { so.carry = float(c->amount.toDouble()); so.carryRes = c->res; }
         if (auto* od = w.tryGet<Orders>(e); od && !od->queue.empty()) so.order = uint8_t(od->queue.front().type) + 1;
         if (auto* mb = w.tryGet<Mobile>(e)) so.moving = mb->moving;
-        if (drivingCars) if (const vehicles::VehicleDrive* car = drivingCars->car(sim, e)) {
+        if (drivingCars) if (const vehicles::VehicleDrive* car = drivingCar(sim, e)) {
             so.steer = float(car->controller.steer.toDouble()) * 6.2831853f;
             // Suspended body (V1): pose of this tick from the authoritative controller state, blended with the
             // previous tick's like the position (presentation only; VehicleBodyPresentation.h).
-            if (const vehicles::VehicleType* vt = drivingCars->rules().type(car->type); vt && vt->def.wheeled.suspension.enabled()) {
+            if (const vehicles::VehicleType* vt = drivingCars->rules.type(car->type); vt && vt->def.wheeled.suspension.enabled()) {
                 const ::aiverse::view::VehicleBodyPose now = ::aiverse::view::vehicleBodyPose(vt->def, car->controller);
                 auto [it, fresh] = out.vehicleBodyTracks.try_emplace(e.packed());
                 GameScene::VehicleBodyTrack& bt = it->second;
@@ -2643,7 +2643,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
                 else if (bt.tick != sim.tick()) { bt.prev = bt.cur; bt.cur = now; }
                 bt.tick = sim.tick(); bt.seen = out.facingFrame;
                 so.vehicleBody = ::aiverse::view::lerp(bt.prev, bt.cur, alpha);
-                const float mpc = float(drivingCars->rules().metersPerCell.toDouble());
+                const float mpc = float(drivingCars->rules.metersPerCell.toDouble());
                 so.vehicleUnitsPerMetre = mpc > 0 ? 1.0f / mpc : 1.0f;
             }
         }

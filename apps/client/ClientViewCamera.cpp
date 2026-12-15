@@ -73,7 +73,7 @@ bool GameClient::viewCameraFrame(double dt) {
     auto* rig = vc.world.tryGet<CameraRigComponent>(vc.camera);
     // the local hero (direct control), or the possessed unit
     Entity hero = kNullEntity;
-    if (directControlActive()) hero = mod().directControl()->heroOf(*sim_, human_);
+    if (directControlActive()) hero = directControlHeroOf(*sim_, human_);
     if (!hero.valid()) hero = possessedUnit();
     if (rig && !rig->target.valid() && !hero.valid()) return false;   // nothing to look at yet
     const Entity target = rig && rig->target.valid() ? rig->target : hero;

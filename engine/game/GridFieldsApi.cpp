@@ -11,15 +11,15 @@ namespace aiverse::game::script {
 
 namespace {
 
-struct FieldArg { GridFields* gf = nullptr; int index = -1; const GridFieldDef* def = nullptr; };
+struct FieldArg { const GridFieldsData* gf = nullptr; int index = -1; const GridFieldDef* def = nullptr; };
 
 bool fieldArg(lua_State* L, Vm& vm, int idx, FieldArg& out) {
-    GridFields* gf = vm.module ? vm.module->gridFields() : nullptr;
+    const GridFieldsData* gf = vm.module && vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
     if (lua_type(L, idx) != LUA_TSTRING) { vm.err = "field id (string) expected"; return false; }
     const std::string id = lua_tostring(L, idx);
-    const int i = gf ? gf->find(id) : -1;
+    const int i = gf ? gridFieldFind(*gf, id) : -1;
     if (i < 0) { vm.err = "unknown field '" + id + "' (rules \"fields\" / map \"gridFields\")"; return false; }
-    out.gf = gf; out.index = i; out.def = &gf->defs()[size_t(i)];
+    out.gf = gf; out.index = i; out.def = &gf->defs[size_t(i)];
     return true;
 }
 void pushValue(lua_State* L, const GridFieldDef& d, int64_t v) {
@@ -42,20 +42,20 @@ bool layerArg(lua_State* L, Vm& vm, int idx, const FieldArg& fa, int& layer, boo
     }
     int64_t p;
     if (!argInt(L, vm, idx, p, "player")) return false;
-    if (p < 1 || p >= fa.gf->layers(fa.index)) { vm.err = "player " + std::to_string(p) + " has no layer in field '" + fa.def->id + "'"; return false; }
+    if (p < 1 || p >= gridFieldLayers(*fa.gf, fa.index)) { vm.err = "player " + std::to_string(p) + " has no layer in field '" + fa.def->id + "'"; return false; }
     layer = int(p);
     return true;
 }
 int32_t valueAt(Vm& vm, const FieldArg& fa, int cx, int cz, int layer) {
-    if (layer >= 0) return fa.gf->get(*vm.sim, fa.index, cx, cz, layer);
+    if (layer >= 0) return gridFieldGet(*vm.sim, fa.index, cx, cz, layer);
     int32_t best = INT32_MIN;
-    for (int l = 1; l < fa.gf->layers(fa.index); ++l) best = std::max(best, fa.gf->get(*vm.sim, fa.index, cx, cz, l));
+    for (int l = 1; l < gridFieldLayers(*fa.gf, fa.index); ++l) best = std::max(best, gridFieldGet(*vm.sim, fa.index, cx, cz, l));
     return best == INT32_MIN ? fa.def->def : best;
 }
 bool posArg(lua_State* L, Vm& vm, int idx, const FieldArg& fa, int& cx, int& cz) {
     Real x, z;
     if (!argFx(L, vm, idx, x, "x") || !argFx(L, vm, idx + 1, z, "z")) return false;
-    if (!fa.gf->cellOf(fa.index, x, z, cx, cz)) { cx = -1; cz = -1; }
+    if (!gridFieldCellOf(*fa.gf, fa.index, x, z, cx, cz)) { cx = -1; cz = -1; }
     return true;
 }
 bool cellArg(lua_State* L, Vm& vm, int idx, int& cx, int& cz) {
@@ -70,7 +70,7 @@ bool rectArg(lua_State* L, Vm& vm, int idx, const FieldArg& fa, int& x0, int& z0
     ok = false;
     if (!argFx(L, vm, idx, a, "x0") || !argFx(L, vm, idx + 1, b, "z0") || !argFx(L, vm, idx + 2, c, "x1") || !argFx(L, vm, idx + 3, d, "z1")) return false;
     const int res = fa.def->resolution;
-    const GridFieldStore* st = fa.gf->store(*vm.sim);
+    const GridFieldStore* st = gridFieldStore(*vm.sim);
     const auto& f = st->fields[size_t(fa.index)];
     x0 = int(std::max<int64_t>(0, fxMin(a, c).floorInt() / res)); x1 = int(std::min<int64_t>(f.w - 1, fxMax(a, c).floorInt() / res));
     z0 = int(std::max<int64_t>(0, fxMin(b, d).floorInt() / res)); z1 = int(std::min<int64_t>(f.h - 1, fxMax(b, d).floorInt() / res));
@@ -90,14 +90,14 @@ int modeArg(lua_State* L, Vm& vm, int idx) {
 
 // ---- queries
 int fIds(lua_State* L, Vm& vm) {
-    GridFields* gf = vm.module ? vm.module->gridFields() : nullptr;
+    const GridFieldsData* gf = vm.module && vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
     lua_newtable(L);
-    if (gf) for (size_t i = 0; i < gf->defs().size(); ++i) { lua_pushstring(L, gf->defs()[i].id.c_str()); lua_rawseti(L, -2, lua_Integer(i + 1)); }
+    if (gf) for (size_t i = 0; i < gf->defs.size(); ++i) { lua_pushstring(L, gf->defs[i].id.c_str()); lua_rawseti(L, -2, lua_Integer(i + 1)); }
     return 1;
 }
 int fInfo(lua_State* L, Vm& vm) {
     FieldArg fa; if (!fieldArg(L, vm, 1, fa)) return -1;
-    const auto& f = fa.gf->store(*vm.sim)->fields[size_t(fa.index)];
+    const auto& f = gridFieldStore(*vm.sim)->fields[size_t(fa.index)];
     lua_createtable(L, 0, 10);
     lua_pushstring(L, fa.def->id.c_str()); lua_setfield(L, -2, "id");
     lua_pushstring(L, fa.def->fixed ? "fixed" : "int"); lua_setfield(L, -2, "type");
@@ -133,7 +133,7 @@ int fCell(lua_State* L, Vm& vm) {
 int fCenter(lua_State* L, Vm& vm) {
     FieldArg fa; int cx, cz;
     if (!fieldArg(L, vm, 1, fa) || !cellArg(L, vm, 2, cx, cz)) return -1;
-    const Vec3 c = fa.gf->centerOf(fa.index, cx, cz);
+    const Vec3 c = gridFieldCenterOf(*fa.gf, fa.index, cx, cz);
     pushFx(L, c.x); pushFx(L, c.z);
     return 2;
 }
@@ -158,7 +158,7 @@ int aggregate(lua_State* L, Vm& vm, int kind) {
     if (kind == 2) { lua_pushinteger(L, n); return 1; }
     if (bx < 0) { lua_pushnil(L); return 1; }
     pushValue(L, *fa.def, best);
-    const Vec3 c = fa.gf->centerOf(fa.index, bx, bz);
+    const Vec3 c = gridFieldCenterOf(*fa.gf, fa.index, bx, bz);
     pushFx(L, c.x); pushFx(L, c.z);
     return 3;
 }
@@ -196,7 +196,7 @@ int fFind(lua_State* L, Vm& vm) {
     if (field("player") != LUA_TNIL && !layerArg(L, vm, lua_gettop(L), fa, layer, false)) return -1;
     lua_settop(L, top);
     limit = std::clamp<int64_t>(limit, 1, 4096);
-    const auto& f = fa.gf->store(*vm.sim)->fields[size_t(fa.index)];
+    const auto& f = gridFieldStore(*vm.sim)->fields[size_t(fa.index)];
     const int res = fa.def->resolution;
     int x0 = 0, z0 = 0, x1 = f.w - 1, z1 = f.h - 1;
     if (circle) {
@@ -209,7 +209,7 @@ int fFind(lua_State* L, Vm& vm) {
     const Real r2 = radius * radius;
     for (int z = z0; z <= z1 && found < limit && examined < 65536; ++z)
         for (int x = x0; x <= x1 && found < limit && examined < 65536; ++x) {
-            const Vec3 c = fa.gf->centerOf(fa.index, x, z);
+            const Vec3 c = gridFieldCenterOf(*fa.gf, fa.index, x, z);
             if (circle && (c.x - cx) * (c.x - cx) + (c.z - cz) * (c.z - cz) > r2) continue;
             ++examined;
             const int32_t v = valueAt(vm, fa, x, z, layer);
@@ -242,7 +242,7 @@ int writeOne(lua_State* L, Vm& vm, bool cell, int mode) {
     if (!fieldArg(L, vm, 1, fa)) return -1;
     if (cell ? !cellArg(L, vm, 2, cx, cz) : !posArg(L, vm, 2, fa, cx, cz)) return -1;
     if (!valueArg(L, vm, 4, *fa.def, v) || !layerArg(L, vm, 5, fa, layer, true)) return -1;
-    lua_pushboolean(L, cx >= 0 && fa.gf->write(*vm.sim, fa.index, cx, cz, layer, v, mode));
+    lua_pushboolean(L, cx >= 0 && gridFieldWrite(*vm.sim, *vm.module, fa.index, cx, cz, layer, v, mode));
     return 1;
 }
 int fSet(lua_State* L, Vm& vm) { return writeOne(L, vm, false, 0); }
@@ -255,7 +255,7 @@ int fFillRect(lua_State* L, Vm& vm) {
     if (!fieldArg(L, vm, 1, fa) || !rectArg(L, vm, 2, fa, x0, z0, x1, z1, ok) || !valueArg(L, vm, 6, *fa.def, v)) return -1;
     const int mode = modeArg(L, vm, 7);
     if (mode < 0 || !layerArg(L, vm, 8, fa, layer, true)) return -1;
-    lua_pushinteger(L, ok ? fa.gf->fillRect(*vm.sim, fa.index, x0, z0, x1, z1, layer, v, mode) : 0);
+    lua_pushinteger(L, ok ? gridFieldFillRect(*vm.sim, *vm.module, fa.index, x0, z0, x1, z1, layer, v, mode) : 0);
     return 1;
 }
 // field.fill_circle(id, x, z, radius, v [, mode [, player]]) -> cells changed
@@ -265,7 +265,7 @@ int fFillCircle(lua_State* L, Vm& vm) {
     const int mode = modeArg(L, vm, 6);
     if (mode < 0 || !layerArg(L, vm, 7, fa, layer, true)) return -1;
     if (q16(r) > q16(Real::fromInt(256))) r = Real::fromInt(256);
-    lua_pushinteger(L, fa.gf->fillCircle(*vm.sim, fa.index, x, z, r, layer, v, mode));
+    lua_pushinteger(L, gridFieldFillCircle(*vm.sim, *vm.module, fa.index, x, z, r, layer, v, mode));
     return 1;
 }
 

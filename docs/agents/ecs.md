@@ -436,3 +436,12 @@ The `Arsenal`, `FieldOps` and `Raid` subsystem objects and their `GameHost` virt
 - Raid: resource `RaidRules` is set at setup even without the "raid" block (raider queries use it); `raidActive(w)`
   says whether raids run. Functions `setupRaid`, `tickRaid`, `raidCommand`, `isRaider`, `raidersOf`, `raid*`.
 Functions that pay, damage, spawn or ask other GameCore subsystems take the `GameHost`. Save layout and hash unchanged.
+
+## ECS-only migration E3.5: progression, encounters, environment, grid fields, traffic, driving, direct control leave GameCore (2026-12-15)
+The seven subsystem objects and their `GameHost` virtuals are gone (32 → 25). Each keeps its parsed rules in a world
+resource present only when the game uses the block: `ProgressionConfig`, `EncounterConfig`, `EnvironmentConfig`,
+`GridFieldsConfig`, `TrafficConfig`, `DrivingConfig`, `DirectControlConfig` (read through `progressionConfig`,
+`encounterConfig`, `environmentDef`, `gridFieldsData`, `trafficData`, `drivingData`, `directControlRules`; null when
+off). Heavy read-only data is behind `shared_ptr` so snapshots share it. Logic is free functions named after the
+subsystem (`setupX`, `tickX`, `hashX`, `ioX`, `xQuery`). Save layout and hash unchanged.
+

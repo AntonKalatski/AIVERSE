@@ -143,7 +143,7 @@ void GameCore::dealDamage(Simulation& sim, Entity target, Real dmg, uint16_t dmg
         uint32_t statusFlags(Entity t) { return m.statusFlags(sim, t); }
         Real stat(Entity e, Stat s) { return m.stat(sim, e, s); }
         Real finish(Entity t, Entity s, uint8_t owner, uint16_t type, Real fin) {
-            if (m.progression_ && m.progression_->active()) fin = m.progression_->damage(sim, t, s, fin, &critical);   // perks: crits, incoming damage
+            if (progressionConfig(sim.world())) fin = progressionDamage(sim, t, s, fin, &critical);   // perks: crits, incoming damage
             if (m.script_ && (m.script_->hooks() & ScriptEngine::kHookDamage)) fin = m.script_->beforeDamage(sim, t, s, owner, fin, type);   // before_damage (G12)
             return fin;
         }
@@ -289,9 +289,9 @@ void GameCore::sysWeapons(Simulation& sim) {
                 w.get<CampaignFight>(e).shotNoisePending = true;
             if (phased && wd.backswing == Real{})
                 sim.emit({kEvAttackRecoveryEnd, o.player, e, c.target, int64_t(i), tr.pos});
-            const bool prog = progression_ && progression_->active();
-            if (prog) progression_->onShot(sim, e);   // perks that fire on every Nth shot (Progression.cpp)
-            const int volley = prog ? progression_->fireCount(sim, e) : 1;   // fireCount stat: bullets per shot
+            const bool prog = progressionConfig(sim.world()) != nullptr;
+            if (prog) progressionOnShot(sim, e);   // perks that fire on every Nth shot (Progression.cpp)
+            const int volley = prog ? progressionFireCount(sim, e) : 1;   // fireCount stat: bullets per shot
             // Select secondary targets before damage mutates the world.
             // Rank by contact distance, then stable entity handle; the primary
             // is never reselected and a volley spends cooldown/ammo only once.
@@ -361,7 +361,7 @@ void GameCore::sysWeapons(Simulation& sim) {
                 for (int k = 1; k < bulletCount && w.alive(victim); ++k) dealDamage(sim, victim, dmg, dtype, e, o.player, &wd);   // extra bullets
                 dealDamage(sim, victim, dmg, dtype, e, o.player, &wd);
                 if (proc) onHits.push_back({wd.onHit, e, victim, o.player, u.type, victimPos});
-                if (progression_ && progression_->active()) if (int16_t ph = progression_->hitPayload(sim, e); ph >= 0) onHits.push_back({ph, e, victim, o.player, u.type, victimPos});   // perk on-hit (burn, stun)
+                if (progressionConfig(sim.world())) if (int16_t ph = progressionHitPayload(sim, e); ph >= 0) onHits.push_back({ph, e, victim, o.player, u.type, victimPos});   // perk on-hit (burn, stun)
                 if (enchant >= 0) onHits.push_back({enchant, e, victim, o.player, u.type, victimPos});
                 if (wd.splash > Real{}) {
                     gs.hash.query(victimPos, wd.splash, [&](Entity s) {
@@ -425,10 +425,10 @@ void GameCore::sysWeapons(Simulation& sim) {
     for (auto& s : shots) { // created after the loop: adding components may reallocate pools
         Entity p = w.create();
         w.add<Transform>(p, Transform{s.start, s.start, Real{}});
-        const bool perks = progression_ && progression_->active();
-        if (perks) progression_->beforeShot(sim, s.pr);   // bullet perks (split / ricochet / fly-through), splash, on-hit
+        const bool perks = progressionConfig(sim.world()) != nullptr;
+        if (perks) progressionBeforeShot(sim, s.pr);   // bullet perks (split / ricochet / fly-through), splash, on-hit
         initProjectileProgram(sim, s.pr, s.start);
-        if (perks) progression_->afterShot(sim, s.pr);
+        if (perks) progressionAfterShot(sim, s.pr);
         w.add<Projectile>(p, s.pr);
         w.add<Owner>(p, Owner{s.pr.owner});
     }
@@ -556,7 +556,7 @@ void GameCore::castAbility(Simulation& sim, Entity caster, int index, Entity tar
     if (a.target == TargetKind::Self || a.target == TargetKind::None) { target = caster; point = w.get<Transform>(caster).pos; }
     if (w.alive(target) && w.has<Transform>(target)) point = w.get<Transform>(target).pos;
     sim.emit({kEvAbility, owner, caster, target, index, point});
-    if (encounters_ && encounters_->active()) encounters_->onAbility(sim, caster, index, target, point);   // telegraphed attacks bound to the ability
+    if (encounterConfig(sim.world())) encOnAbility(sim, *this, caster, index, target, point);   // telegraphed attacks bound to the ability
     if (rules_.mech.toggles && mechToggle(sim, caster, index)) return;   // agent-mech: cloak / burrow / siege mode
     if (!rules_.advancedEffects) { applyEffects(sim, caster, owner, casterType, a.effects, target, point); return; }
     const AbilityDef& al = abilityFor(sim, caster, index);
@@ -832,7 +832,7 @@ void GameCore::sysDeath(Simulation& sim) {
         if (auto* f = w.tryGet<Footprint>(e)) gs.grid.block(f->x, f->y, f->w, f->h, -1);
         if (mechOn(sim)) mechOnDeath(sim, e);   // agent-mech: passengers, veterancy
         if (native_.has(kHookDeath)) native_.unitDied(*this, sim, e, owner, pos, silent);
-        if (traffic_ && traffic_->active()) traffic_->unitDied(sim, e);   // a traffic car's call is dropped on its next tick
+        if (trafficData(sim.world())) trafficUnitDied(sim, e);   // a traffic car's call is dropped on its next tick
         const uint16_t type = w.get<Unit>(e).type;
         if (owner < sideEconomySlots(w) && !sideEconomy(w, owner).typeCountAll.empty() && sideEconomy(w, owner).typeCountAll[type] > 0)
             sideEconomy(w, owner).typeCountAll[type]--;

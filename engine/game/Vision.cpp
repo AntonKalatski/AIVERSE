@@ -226,7 +226,7 @@ void GameCore::visionFlatFast(Simulation& sim) {
             if (v != 2) { v = 2; game::sideOf<game::SideVisibleCells>(w, q).cells.push_back(int32_t(i)); }
         }
     };
-    const bool losAll = los || rules_.fog.lineOfSight || (fields_ && fields_->blocksVision());   // grid fields can block sight
+    const bool losAll = los || rules_.fog.lineOfSight || (gridFieldsData(sim.world()) && gridFieldsData(sim.world())->blocksVision);   // grid fields can block sight
     if (!vcache_) vcache_ = std::make_shared<VisionCache>();
     VisionCache& vc = *vcache_;
     const int e2 = rules_.fog.ellipse * rules_.fog.ellipse;
@@ -265,7 +265,7 @@ void GameCore::visionFlatFast(Simulation& sim) {
                     for (int x = cx - rr; x <= cx + rr; ++x)
                         if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rr * rr) raise(x, y, h);
             });
-        if (fields_ && fields_->blocksVision()) fields_->visionBlockers(sim, raise);   // grid fields (smoke, walls of fire)
+        if (const GridFieldsData* gfd = gridFieldsData(sim.world()); gfd && gfd->blocksVision) gridFieldVisionBlockers(sim, raise);   // grid fields (smoke, walls of fire)
         std::sort(vc.raisesNew.begin(), vc.raisesNew.end());
     }
     auto occOf = [&](int32_t i) {   // occluder height of a cell: ground, undug rock, the highest blocker on it
@@ -408,8 +408,8 @@ void GameCore::visionFlatFast(Simulation& sim) {
                     if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r)
                         see(o.player, size_t(y * W + x));
         });
-    if (fields_ && fields_->active())   // grid fields with a reveal effect (creep sight, burning cells light up)
-        fields_->reveal(sim, [&](uint8_t p, size_t i) { if (p < np) see(p, i); });
+    if (gridFieldsData(sim.world()))   // grid fields with a reveal effect (creep sight, burning cells light up)
+        gridFieldReveal(sim, [&](uint8_t p, size_t i) { if (p < np) see(p, i); });
 }
 
 // ----------------------------------------------------------------- planets
@@ -612,7 +612,7 @@ void GameCore::visionFlatRef(Simulation& sim) {
     // 3D line of sight: ground height per cell (heightfield corners or cliff levels) and an occlusion
     // height that adds dynamic blockers (types with vision.blocks, smoke areas, undug rock).
     // Integer units of 1/64 so the ray test is exact and deterministic.
-    const bool losAll = los || rules_.fog.lineOfSight || (fields_ && fields_->blocksVision());   // grid fields can block sight
+    const bool losAll = los || rules_.fog.lineOfSight || (gridFieldsData(sim.world()) && gridFieldsData(sim.world())->blocksVision);   // grid fields can block sight
     std::vector<int64_t>& base = gs.visionBase;
     std::vector<int64_t>& occ = gs.visionOcc;
     if (losAll) {
@@ -656,7 +656,7 @@ void GameCore::visionFlatRef(Simulation& sim) {
                     for (int x = cx - rr; x <= cx + rr; ++x)
                         if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rr * rr) raise(x, y, h);
             });
-        if (fields_ && fields_->blocksVision()) fields_->visionBlockers(sim, raise);   // grid fields (smoke, walls of fire)
+        if (const GridFieldsData* gfd = gridFieldsData(sim.world()); gfd && gfd->blocksVision) gridFieldVisionBlockers(sim, raise);   // grid fields (smoke, walls of fire)
     }
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
         if (o.player == 0 || o.player >= np || (u.flags & kUnitOffMap)) return;
@@ -700,8 +700,8 @@ void GameCore::visionFlatRef(Simulation& sim) {
                     if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r)
                         see(o.player, size_t(y * W + x)); // tracked in visibleCells, so it fades back to explored
         });
-    if (fields_ && fields_->active())   // grid fields with a reveal effect (creep sight, burning cells light up)
-        fields_->reveal(sim, [&](uint8_t p, size_t i) { if (p < np) see(p, i); });
+    if (gridFieldsData(sim.world()))   // grid fields with a reveal effect (creep sight, burning cells light up)
+        gridFieldReveal(sim, [&](uint8_t p, size_t i) { if (p < np) see(p, i); });
 }
 
 // Reference on spheres (brute force, the pre-cache algorithm).

@@ -18,12 +18,12 @@ if (sv.answers == kIncidentInjured && inc &&
     if(!alive(patient)||c.crew.size()<2){
         Real x{},z{};
         if(alive(patient)){w.get<Unit>(patient).flags&=~kUnitInCargo;inc->pos=v2(w.get<Transform>(patient).pos);x=w.get<Transform>(patient).pos.x;z=w.get<Transform>(patient).pos.z;}
-        ended(false,x,z);finish(sim,st,c,false);continue;
+        ended(false,x,z);trFinish(sim, m, st, c, false);continue;
     }
     auto medic=c.crew[0],other=c.crew[1];
     auto close=[&](Entity e,Vec3 goal,Real radius){return (w.get<Transform>(e).pos-goal).lengthSq()<=radius*radius;};
-    auto move=[&](Entity e,Vec3 goal){if(sim.tick()%10==0||!w.get<Mobile>(e).moving)m_->moveTo(sim,e,goal,Real::fromRatio(12,100));};
-    auto stop=[&](){for(auto e:c.crew)m_->stopMoving(sim,e);};
+    auto move=[&](Entity e,Vec3 goal){if(sim.tick()%10==0||!w.get<Mobile>(e).moving)m.moveTo(sim,e,goal,Real::fromRatio(12,100));};
+    auto stop=[&](){for(auto e:c.crew)m.stopMoving(sim,e);};
     const auto elapsed=int64_t(sim.tick())-int64_t(cc.since);
     if(state==kCarryToPatient){
         c.task=kTaskCrewOut;
@@ -45,7 +45,7 @@ if (sv.answers == kIncidentInjured && inc &&
         Vec3 goal;
         if(state==kCarryToVehicle){
             Real length=Real::fromRatio(3,2);
-            for(const auto& def:drv->rules().vehicles)if(def.type==w.get<Unit>(c.e).type)length=def.length;
+            for(const auto& def:drv->rules.vehicles)if(def.type==w.get<Unit>(c.e).type)length=def.length;
             goal=pos3-w.get<Unit>(c.e).facing*(length/2+Real::fromRatio(2,5));
         }else goal={cc.entranceX,{},cc.entranceZ};
         move(medic,goal);
@@ -59,8 +59,8 @@ if (sv.answers == kIncidentInjured && inc &&
         c.task=kTaskWorking;stop();
         if(elapsed>=sim.tickRate()*3){
             // Prefer a ward (a station next to one of the service's ward types) over the station the crew came from.
-            const Station* ward=nullptr;Real nearest=Real::fromInt(1000000);
-            if(!sv.wards.empty())for(const auto& station:stations_[size_t(c.service)]){
+            const TrafficStation* ward=nullptr;Real nearest=Real::fromInt(1000000);
+            if(!sv.wards.empty())for(const auto& station:T.stations[size_t(c.service)]){
                 bool isWard=false;
                 w.each<Unit,Transform>([&](Entity,const Unit& unit,const Transform& tr){
                     if(std::binary_search(sv.wards.begin(),sv.wards.end(),unit.type) && (v2(tr.pos)-station.pos).lengthSq()<Real::fromInt(1))isWard=true;
@@ -69,11 +69,11 @@ if (sv.answers == kIncidentInjured && inc &&
             }
             if(ward){c.homePiece=ward->piece;c.homeAlong=ward->along;}
             cc.wardFound=ward!=nullptr;
-            if(c.homePiece>=0){auto goal=tl::trafficLanePoint(net_,net_.pieces[size_t(c.homePiece)],1,0,c.homeAlong);cc.destinationX=goal.x;cc.destinationZ=goal.y;}
+            if(c.homePiece>=0){auto goal=tl::trafficLanePoint(T.net,T.net.pieces[size_t(c.homePiece)],1,0,c.homeAlong);cc.destinationX=goal.x;cc.destinationZ=goal.y;}
             if(c.homePiece<0){phase(kCarryToVehicle);continue;} // A real medical facility is required.
             c.destPiece=c.homePiece;c.destAlong=c.homeAlong;c.task=kTaskHome;
             const auto facing=w.get<Unit>(c.e).facing;
-            if(!reroute(sim,c,pos,{facing.x,facing.z})){c.task=kTaskWorking;continue;}
+            if(!trReroute(sim, c, pos, {facing.x,facing.z})){c.task=kTaskWorking;continue;}
             for(auto e:c.crew)w.get<Unit>(e).flags|=kUnitInCargo;
             if(auto* d=w.tryGet<VehicleDoor>(c.e))d->open=0;phase(kCarryDriving);
         }
@@ -83,18 +83,18 @@ if (sv.answers == kIncidentInjured && inc &&
         for(auto e:c.crew){w.get<Transform>(e).pos=pos3;w.get<Unit>(e).flags|=kUnitInCargo;}
         if(slowNow&&atAddress()){
             Vec3 hospital=pos3;Real best=Real::fromInt(1000000);
-            for(const auto& station:stations_[size_t(c.service)]){auto d=(station.pos-pos).lengthSq();if(d<best){best=d;hospital=v3(station.pos);}}
+            for(const auto& station:T.stations[size_t(c.service)]){auto d=(station.pos-pos).lengthSq();if(d<best){best=d;hospital=v3(station.pos);}}
             Vec3 entrance{};bool found=false;best=Real::fromInt(1000000);
             for(int dz=-6;dz<=6;++dz)for(int dx=-6;dx<=6;++dx){
                 Vec3 p{Real::fromInt(pos3.x.floorInt()+dx)+Real::fromRatio(1,2),{},Real::fromInt(pos3.z.floorInt()+dz)+Real::fromRatio(1,2)};
-                int cell=gs.grid.cellOf(p);if(cell<0||!side_[size_t(cell)]||!gs.grid.passableAt(p,kLayerGround))continue;
+                int cell=gs.grid.cellOf(p);if(cell<0||!T.side[size_t(cell)]||!gs.grid.passableAt(p,kLayerGround))continue;
                 if(q16((hospital-pos3).lengthSq())&&(p-pos3).dot(hospital-pos3) <= Real{})continue;
                 auto d=(p-hospital).lengthSq()+(p-pos3).lengthSq();if(d<best){best=d;entrance=p;found=true;}
             }
             if(!found)continue;
             cc.entranceX=entrance.x;cc.entranceZ=entrance.z;
             auto f=w.get<Unit>(c.e).facing;Vec3 right{-f.z,{},f.x};if((entrance-pos3).dot(right) < Real{})right=right*Real::fromInt(-1);
-            const auto clearance=m_->rules().types[w.get<Unit>(c.e).type].radius+Real::fromRatio(2,5);
+            const auto clearance=m.rules().types[w.get<Unit>(c.e).type].radius+Real::fromRatio(2,5);
             Vec3 exit=pos3+right*clearance;
             if(!gs.grid.passableAt(exit,kLayerGround))continue;
             for(size_t i=0;i<c.crew.size();++i){auto e=c.crew[i];w.get<Unit>(e).flags&=~kUnitInCargo;
@@ -104,7 +104,7 @@ if (sv.answers == kIncidentInjured && inc &&
     }else if(state==kCarryHandover){
         c.task=kTaskWorking;stop();
         if(elapsed>=sim.tickRate()*2){
-            resolve(sim,st,*inc);ended(true,cc.entranceX,cc.entranceZ);finish(sim,st,c,true);
+            trResolve(sim, m, st, *inc);ended(true,cc.entranceX,cc.entranceZ);trFinish(sim, m, st, c, true);
         }
     }
     continue;

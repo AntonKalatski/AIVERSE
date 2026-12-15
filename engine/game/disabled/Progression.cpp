@@ -17,40 +17,41 @@ namespace {
 void loadProgressionRules(Rules&,const Json& rules,EffectParser&){
     if(!rules["progression"].isNull())missingModule();
 }
-void Progression::setup(Simulation&,GameHost& m,const Json&){
-    R_=nullptr;m_=&m;
+void setupProgression(Simulation&,GameHost& m,const Json&){   // nothing is set: progressionConfig() stays null
     if(m.rules().progression&&m.rules().progression->enabled)missingModule();
 }
-void Progression::tick(Simulation&){}
-void Progression::hash(Simulation&,Hasher&) const {}
-void Progression::io(Simulation&,Archive& a){a.fail();}
-bool Progression::command(Simulation&,const Command& cmd){return cmd.type==kCmdProgression;}
-ProgressionStore* Progression::store(Simulation&) const {return nullptr;}
-bool Progression::botCommand(Simulation&,uint8_t,Command&) const {return false;}
-bool Progression::botGoal(Simulation&,uint8_t,Vec3&,Real&,Real) const {return false;}
-void Progression::modStat(Simulation&,Entity,Stat,Real&) const {}
-Real Progression::damage(Simulation&,Entity,Entity,Real amount,bool* critical) const {
+const ProgressionConfig* progressionConfig(const World&){return nullptr;}
+const ProgressionRules* progressionRules(const World&){return nullptr;}
+void tickProgression(Simulation&,GameHost&){}
+void hashProgression(Simulation&,Hasher&){}
+void ioProgression(Simulation&,Archive&){}   // no block in the save (GameCore no longer guards the call)
+bool progressionCommand(Simulation&,GameHost&,const Command& cmd){return cmd.type==kCmdProgression;}
+ProgressionStore* progressionStore(Simulation&){return nullptr;}
+bool progressionBotCommand(Simulation&,GameHost&,uint8_t,Command&){return false;}
+bool progressionBotGoal(Simulation&,GameHost&,uint8_t,Vec3&,Real&,Real){return false;}
+void progressionModStat(Simulation&,const GameHost&,Entity,Stat,Real&){}
+Real progressionDamage(Simulation&,Entity,Entity,Real amount,bool* critical){
     if(critical)*critical=false;
     return amount;
 }
-int16_t Progression::hitPayload(Simulation&,Entity) const {return -1;}
-void Progression::beforeShot(Simulation&,Projectile&) const {}
-void Progression::afterShot(Simulation&,Projectile&) const {}
-void Progression::onShot(Simulation&,Entity){}
-int Progression::fireCount(Simulation&,Entity) const {return 1;}
-bool Progression::pausesGameplay(Simulation&) const {return false;}
-const projectile::ProjectileFlight* Progression::variantFlight(int) const {return nullptr;}
-const lib::mechanics::PlayerProgress* Progression::progress(Simulation&,uint8_t) const {return nullptr;}
-Entity Progression::heroOf(Simulation&,uint8_t) const {return {};}
-int64_t Progression::statOf(Simulation&,Entity,int64_t,int64_t base) const {return base;}
-bool Progression::grantXp(Simulation&,uint8_t,int64_t,bool){return false;}
-bool Progression::grantPerk(Simulation&,uint8_t,int64_t,int){return false;}
-bool Progression::choose(Simulation&,uint8_t,uint32_t,int){return false;}
-bool Progression::reroll(Simulation&,uint8_t,uint32_t){return false;}
-bool Progression::open(Simulation&,uint8_t){return false;}
-bool Progression::close(Simulation&,uint8_t){return false;}
-Entity Progression::spawnSlot(Simulation&,uint8_t,int,Vec3,bool){return {};}
-bool Progression::atCircle(Simulation&,uint8_t) const {return false;}
+int16_t progressionHitPayload(Simulation&,Entity){return -1;}
+void progressionBeforeShot(Simulation&,Projectile&){}
+void progressionAfterShot(Simulation&,Projectile&){}
+void progressionOnShot(Simulation&,Entity){}
+int progressionFireCount(Simulation&,Entity){return 1;}
+bool progressionPausesGameplay(Simulation&){return false;}
+const projectile::ProjectileFlight* progressionVariantFlight(const World&,int){return nullptr;}
+const lib::mechanics::PlayerProgress* progressionProgress(Simulation&,uint8_t){return nullptr;}
+Entity progressionHeroOf(Simulation&,uint8_t){return {};}
+int64_t progressionStatOf(Simulation&,Entity,int64_t,int64_t base){return base;}
+bool progressionGrantXp(Simulation&,GameHost&,uint8_t,int64_t,bool){return false;}
+bool progressionGrantPerk(Simulation&,GameHost&,uint8_t,int64_t,int){return false;}
+bool progressionChoose(Simulation&,GameHost&,uint8_t,uint32_t,int){return false;}
+bool progressionReroll(Simulation&,GameHost&,uint8_t,uint32_t){return false;}
+bool progressionOpen(Simulation&,GameHost&,uint8_t){return false;}
+bool progressionClose(Simulation&,uint8_t){return false;}
+Entity progressionSpawnSlot(Simulation&,GameHost&,uint8_t,int,Vec3,bool){return {};}
+bool progressionAtCircle(Simulation&,GameHost&,uint8_t){return false;}
 
 namespace script {
 namespace {

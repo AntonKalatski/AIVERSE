@@ -115,57 +115,43 @@ struct EncounterStore {
     lg::ScheduleState schedule;
 };
 
-class Encounters {
-public:
-    bool active() const { return R_.enabled; }
-    const EncounterRules& rules() const { return R_; }
-    // parses rules "encounters" (throws readable errors); reads the map's monster players
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map);
-    void tick(Simulation& sim);                          // the "encounters" system (after projectiles, before death)
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    EncounterStore* store(Simulation& sim) const;
-    bool monsterPlayer(uint8_t slot) const;              // map "monsters": true players and hostile creeps (owner 255)
-    // a boss / mob unit type of a monster player: its brain decides where it walks, so the creep camp leash
-    // (World.cpp sysNeutrals: back home beyond 10 cells) and creep wandering leave it alone
-    bool drives(uint8_t owner, uint16_t type) const { return active() && type < R_.mobOfType.size() && (R_.bossOfType[type] >= 0 || R_.mobOfType[type] >= 0) && monsterPlayer(owner); }
-    int64_t teamKey(Simulation& sim, uint8_t owner) const;   // telegraph sides: 0 neutral, 256 creeps, else the team
-    // stat hook: phase / enrage speed multiplier of a boss (1 for everything else)
-    bool hasSpeed() const { return R_.speedMods; }
-    Real speedMul(Simulation& sim, Entity e) const;
-    // stat hook: phase / enrage damage multiplier on a boss's weapon hits (1 when the boss sets "weaponDamage": false)
-    bool hasDamage() const { return R_.damageMods; }
-    Real damageMul(Simulation& sim, Entity e) const;
-    // GameHost::castAbility: a unit ability whose id an attack names starts that attack toward `point`
-    void onAbility(Simulation& sim, Entity caster, int index, Entity target, Vec3 point);
-    // starts attack `attack` of `caster` toward `aim` (Lua encounters.cast, abilities, bosses, mobs); false when invalid
-    bool cast(Simulation& sim, Entity caster, int attack, Vec3 aim, Entity target, int64_t damageMilli = 1000);
-    // presentation / Lua
-    lg::TelegraphView view(const EncCast& c, uint32_t tick) const;
-    EncStatusKind statusKind(int status) const { return status >= 0 && size_t(status) < statusKinds_.size() ? statusKinds_[size_t(status)] : EncStatusKind::Other; }
-    bool wavesAllowed(Simulation& sim, uint8_t player) const;   // schedule and pacing gate for ordinary waves (Lua)
-    // Trusted gameplay owner requests only; revalidate live participant. Rest starts next tick.
-    bool requestWaveRest(Simulation& sim,uint8_t player,uint32_t duration) const;
-    bool waveChallengeAllowed(Simulation& sim,uint8_t player) const;
-
-    static EncounterRules parse(const Json& j, const Rules& rules, uint32_t tickRate);
-
-private:
-    void discover(Simulation& sim, EncounterStore& st);
-    void tickSchedule(Simulation& sim, EncounterStore& st);
-    void tickBoss(Simulation& sim, EncounterStore& st, Entity e, EncBossState& b);
-    void tickMob(Simulation& sim, EncounterStore& st, Entity e, EncMobState& m, const EncMobDef& d);
-    void tickCasts(Simulation& sim, EncounterStore& st);
-    void spawnAdds(Simulation& sim, EncounterStore& st, Entity boss, EncBossState& b, const lg::BossEvent& ev);
-    Entity anchorOf(Simulation& sim, uint8_t player) const;   // participant's hero / first unit
-    Entity nearestHostile(Simulation& sim, Entity self, Real range) const;
-    bool castBusy(const EncounterStore& st, uint64_t caster, uint32_t tick, bool* locked, uint64_t* target) const;
-    void order(Simulation& sim, Entity e, EncMobState& ms, uint8_t kind, Vec3 goal, Entity target, bool flow);
-    EncounterRules R_;
-    GameHost* m_ = nullptr;
-    std::vector<uint8_t> monsters_;                     // monster player slots (sorted)
-    std::vector<EncStatusKind> statusKinds_;            // per rules status
-    std::vector<Entity> preferred_;                     // this tick: living units with a preferred tag (ECS order; rebuilt every tick)
+// Encounters as ECS (E3.6): the configuration (parsed rules, monster players of the map, status kinds) is the
+// EncounterConfig resource, present only with rules "encounters"; state is EncounterStore and the Enc* components.
+struct EncounterConfig {
+    EncounterRules rules;
+    std::vector<uint8_t> monsters;                      // monster player slots (sorted)
+    std::vector<EncStatusKind> statusKinds;             // per rules status
 };
+// This tick's living units with a preferred tag (ECS order; rebuilt by the system every tick, never saved).
+struct EncPreferred { std::vector<Entity> list; };
+
+EncounterRules parseEncounters(const Json& j, const Rules& rules, uint32_t tickRate);   // throws readable errors
+// parses rules "encounters"; reads the map's monster players
+void setupEncounters(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map);
+const EncounterConfig* encounterConfig(const World& w);   // null: the game has no encounters
+EncounterStore* encounterStore(Simulation& sim);
+void tickEncounters(Simulation& sim, GameHost& m);        // the "encounters" system (after projectiles, before death)
+void hashEncounters(Simulation& sim, Hasher& h);
+void ioEncounters(Simulation& sim, Archive& a);
+bool encMonsterPlayer(const World& w, uint8_t slot);      // map "monsters": true players and hostile creeps (owner 255)
+// a boss / mob unit type of a monster player: its brain decides where it walks, so the creep camp leash
+// (World.cpp sysNeutrals: back home beyond 10 cells) and creep wandering leave it alone
+bool encDrives(const World& w, uint8_t owner, uint16_t type);
+int64_t encTeamKey(Simulation& sim, GameHost& m, uint8_t owner);   // telegraph sides: 0 neutral, 256 creeps, else the team
+// stat hooks: phase / enrage speed and weapon damage multipliers of a boss (1 for everything else);
+// cheap gates: encounterConfig(w)->rules.speedMods / damageMods
+Real encSpeedMul(Simulation& sim, Entity e);
+Real encDamageMul(Simulation& sim, Entity e);
+// GameHost::castAbility: a unit ability whose id an attack names starts that attack toward `point`
+void encOnAbility(Simulation& sim, GameHost& m, Entity caster, int index, Entity target, Vec3 point);
+// starts attack `attack` of `caster` toward `aim` (Lua encounters.cast, abilities, bosses, mobs); false when invalid
+bool encCast(Simulation& sim, GameHost& m, Entity caster, int attack, Vec3 aim, Entity target, int64_t damageMilli = 1000);
+// presentation / Lua
+lg::TelegraphView encView(const World& w, const EncCast& c, uint32_t tick);
+EncStatusKind encStatusKind(const World& w, int status);
+bool encWavesAllowed(Simulation& sim, uint8_t player);   // schedule and pacing gate for ordinary waves (Lua)
+// Trusted gameplay owner requests only; revalidate live participant. Rest starts next tick.
+bool encRequestWaveRest(Simulation& sim, uint8_t player, uint32_t duration);
+bool encWaveChallengeAllowed(Simulation& sim, uint8_t player);
 
 } // namespace aiverse::game

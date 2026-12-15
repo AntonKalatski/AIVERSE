@@ -139,7 +139,7 @@ struct DirectControlFrameInput {
     bool padFire = false, fireKey = false;
     bool mouseAim = false;           // cursor aim valid this frame (host: LMB held / always, cursor over the ground)
     float mouseDirX = 0, mouseDirZ = 0;   // world direction hero -> cursor ground point
-    // aim assist (config().assist): what the hero could shoot, world offsets hero -> target (DirectControl::aimCandidates)
+    // aim assist (config().assist): what the hero could shoot, world offsets hero -> target (directControlAimCandidates)
     struct Target { uint64_t id = 0; float dx = 0, dz = 0; };
     std::vector<Target> targets;
     float time = 0;                  // seconds, monotonic: taps on the aim stick

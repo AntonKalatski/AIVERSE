@@ -64,28 +64,21 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     modesSetup(sim, rulesJson, mapIn);   // match modes (Modes.cpp; before the scripts read the victory rules)
     validateInitialVars(mapIn["initialVars"]);
     for (const auto& [key, value] : mapIn["initialVars"].members()) state(sim).trig.vars[key] = value.fx();
-    fields_ = std::make_unique<GridFields>();   // grid fields (rules "fields", map "gridFields"); nothing without them
-    fields_->setup(sim, *this, mapIn);
-    directControl_ = std::make_unique<DirectControl>();   // directly controlled heroes (rules "topDown"); nothing without the block
-    directControl_->setup(sim, *this, rulesJson);
-    progression_ = std::make_unique<Progression>();   // in-match progression (rules "progression"); nothing without the block
-    progression_->setup(sim, *this, mapIn);
-    encounters_ = std::make_unique<Encounters>();   // boss encounters (rules "encounters"); nothing without the block
-    encounters_->setup(sim, *this, rulesJson, mapIn);
-    env_ = std::make_unique<Environment>();   // map environment (rules / map "environment"); nothing without it
-    env_->setup(sim, *this, rulesJson, mapIn);
-    driving_ = std::make_unique<Driving>();   // vehicles the hero drives (rules "driving"); nothing without the block
-    driving_->setup(sim, *this, rulesJson);
+    setupGridFields(sim, *this, mapIn);   // grid fields (rules "fields", map "gridFields"); nothing without them
+    setupDirectControl(sim, *this, rulesJson);   // directly controlled heroes (rules "topDown"); nothing without the block
+    setupProgression(sim, *this, mapIn);   // in-match progression (rules "progression"); nothing without the block
+    setupEncounters(sim, *this, rulesJson, mapIn);   // boss encounters (rules "encounters"); nothing without the block
+    setupEnvironment(sim, *this, rulesJson, mapIn);   // map environment (rules / map "environment"); nothing without it
+    setupDriving(sim, *this, rulesJson);   // vehicles the hero drives (rules "driving"); nothing without the block
     setupCommerce(sim, *this, rulesJson, mapIn);   // premises, businesses, the bank (rules "commerce"); nothing without the block
     setupCareers(sim, rulesJson);   // career ladders (rules "careers"); nothing without the block
     setupPrompts(sim, rulesJson);   // script choice menus (rules "prompts": PromptStore resource); nothing without the key
     setupSensors(sim, *this, rulesJson);   // radar, sonar, jammers, stealth, underwater (SensorRules resource); nothing without them
     setupFieldOps(sim, *this, rulesJson, mapIn);   // repair / reclaim / stockpiles / ambient income ... ; nothing without the blocks
-    driving_->loadMap(sim, mapIn, rulesJson["roadTypes"]);   // bridges and tunnels as second levels (map "decks", spline roads)
-    driving_->loadRace(sim, rulesJson, mapIn);   // rules "race" + map "race": the map's cars race (docs/races.md)
+    drivingLoadMap(sim, mapIn, rulesJson["roadTypes"]);   // bridges and tunnels as second levels (map "decks", spline roads)
+    drivingLoadRace(sim, rulesJson, mapIn);   // rules "race" + map "race": the map's cars race (docs/races.md)
     setupArsenal(sim, *this, rulesJson);   // the hero's weapon slots, ammo, crates and money (rules "arsenal"); nothing without the block
-    traffic_ = std::make_unique<Traffic>();   // city traffic (rules "traffic"); nothing without the block
-    traffic_->setup(sim, *this, rulesJson, mapIn);
+    setupTraffic(sim, *this, rulesJson, mapIn);   // city traffic (rules "traffic"); nothing without the block
     setupLiquids(sim, mapIn);   // map "liqua": volumetric liquids (engine/fluid, docs/liqua.md); nothing without it
     // Lua: the engine's standard library (rule-level mechanics, engine/game/lua) + the game's scripts
     script_ = std::make_unique<ScriptEngine>(*this);
@@ -142,17 +135,17 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     if (state(sim).surface) sim.addSystem("transit", [this](Simulation& s) { sysTransit(s); });
     sim.addSystem("weapons", [this](Simulation& s) { sysWeapons(s); });
     sim.addSystem("projectiles", [this](Simulation& s) { sysProjectiles(s); });
-    if (encounters_->active()) sim.addSystem("encounters", [this](Simulation& s) { encounters_->tick(s); });   // Encounters.cpp: bosses, mobs, telegraph strikes
+    if (encounterConfig(sim.world())) sim.addSystem("encounters", [this](Simulation& s) { tickEncounters(s, *this); });   // Encounters.cpp: bosses, mobs, telegraph strikes
     if (commerceRules(sim.world())) sim.addSystem("commerce", [this](Simulation& s) { tickCommerce(s, *this); });   // Commerce.cpp: days and weeks
     if (raidActive(sim.world())) sim.addSystem("raid", [this](Simulation& s) { tickRaid(s, *this); });   // Raid.cpp: sees raiders at 0 hp
-    if (progression_->active()) sim.addSystem("progression", [this](Simulation& s) { progression_->tick(s); });   // Progression.cpp: kills at 0 hp -> xp orbs
-    if (env_->active()) sim.addSystem("environment", [this](Simulation& s) { env_->tick(s); });   // Environment.cpp (games with an environment only)
+    if (progressionConfig(sim.world())) sim.addSystem("progression", [this](Simulation& s) { tickProgression(s, *this); });   // Progression.cpp: kills at 0 hp -> xp orbs
+    if (environmentDef(sim.world())) sim.addSystem("environment", [this](Simulation& s) { tickEnvironment(s, *this); });   // Environment.cpp (games with an environment only)
     sim.addSystem("death", [this](Simulation& s) { sysDeath(s); });
     sim.addSystem("capture", [this](Simulation& s) { sysCapture(s); });
     sim.addSystem("creep", [this](Simulation& s) { sysCreep(s); });
-    if (fields_->active()) sim.addSystem("gridfields", [this](Simulation& s) { fields_->tick(s); });   // GridFields.cpp
+    if (gridFieldsData(sim.world())) sim.addSystem("gridfields", [this](Simulation& s) { tickGridFields(s, *this); });   // GridFields.cpp
     sim.addSystem("vision", [this](Simulation& s) { sysVision(s); });
-    if (env_->active() && env_->hasFog()) sim.addSystem("environment3", [this](Simulation& s) { env_->fogTick(s); });   // fog without memory / start reveal (Environment.cpp)
+    if (const EnvDef* ed = environmentDef(sim.world()); ed && envHasFog(*ed)) sim.addSystem("environment3", [this](Simulation& s) { tickEnvironmentFog(s, *this); });   // fog without memory / start reveal (Environment.cpp)
     if (modes_.any) sim.addSystem("modes", [this](Simulation& s) { sysModes(s); });   // Modes.cpp: match modes decide before victory
     sim.addSystem("victory", [this](Simulation& s) { script_->callStd(s, StdFn::Victory); });   // lua/victory.lua
     sim.addSystem("triggers", [this](Simulation& s) {   // last: sees every event of the tick (lua/triggers.lua)
@@ -160,7 +153,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     });
     if (script_->hasUserScripts()) sim.addSystem("scripts", [this](Simulation& s) { script_->tick(s); }); // after triggers: same events
     if (modes_.any && modes_.stats) sim.addSystem("matchstats", [this](Simulation& s) { sysMatchStats(s); });   // last: every event of the tick
-    if (traffic_->active()) sim.addSystem("traffic", [this](Simulation& s) { traffic_->collect(s); });   // last: keeps the tick's shots / hits / deaths (scripts' too) for its next tick
+    if (trafficData(sim.world())) sim.addSystem("traffic", [](Simulation& s) { tickTrafficCollect(s); });   // last: keeps the tick's shots / hits / deaths (scripts' too) for its next tick
     sim.world().setResource<MatchOutcome>();
     sim.addSystem("outcome", [this](Simulation& s) { freezeOutcome(s); });   // last: the result of the whole tick
     // Gameplay time scale (tutorial windows that freeze or slow the battle): with the trigger
@@ -949,13 +942,14 @@ Real GameCore::stat(Simulation& sim, Entity e, Stat s) const {
         [&](Real& add, Real& mul) {
             if (mechOn(sim)) mechStatMod(sim, e, s, add, mul);   // agent-mech states (retreat speed, cargo arrows, veterancy)
             if (rules_.originals) add += playerModsStat(sim, owner, u.type, s, mul);   // forges, morale
-            if (s == Stat::Speed && fields_ && fields_->hasSpeed()) if (auto* tr = w.tryGet<Transform>(e)) mul *= fields_->speedMul(sim, tr->pos, owner);   // grid fields
-            if (s == Stat::Speed && encounters_ && encounters_->hasSpeed()) mul *= encounters_->speedMul(sim, e);   // boss phase / enrage speed
-            if (s == Stat::Damage && encounters_ && encounters_->hasDamage()) mul *= encounters_->damageMul(sim, e);   // boss phase / enrage weapon damage
-            if (s == Stat::Speed && env_ && env_->active()) env_->speed(sim, e, add, mul);   // environment: wind, zones, weather, trample fields
+            if (s == Stat::Speed) if (const GridFieldsData* gfd = gridFieldsData(w); gfd && gfd->hasSpeed) if (auto* tr = w.tryGet<Transform>(e)) mul *= gridFieldSpeedMul(sim, *this, tr->pos, owner);   // grid fields
+            const EncounterConfig* ec = encounterConfig(sim.world());
+            if (s == Stat::Speed && ec && ec->rules.speedMods) mul *= encSpeedMul(sim, e);   // boss phase / enrage speed
+            if (s == Stat::Damage && ec && ec->rules.damageMods) mul *= encDamageMul(sim, e);   // boss phase / enrage weapon damage
+            if (s == Stat::Speed && environmentDef(sim.world())) envSpeed(sim, *this, e, add, mul);   // environment: wind, zones, weather, trample fields
             if (s == Stat::Speed && native_.has(kHookSpeed)) native_.unitSpeed(const_cast<GameCore&>(*this), sim, e, add, mul);
         },
-        [&](Real& v) { if (progression_ && progression_->active()) progression_->modStat(sim, e, s, v); });   // perk pipeline
+        [&](Real& v) { if (progressionConfig(sim.world())) progressionModStat(sim, *this, e, s, v); });   // perk pipeline
 }
 
 int GameCore::membersAlive(Simulation& sim, Entity e) const {
@@ -1290,15 +1284,15 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
         return;
     }
     if (script_ && (script_->hooks() & ScriptEngine::kHookCommand) && cmd.type != kCmdScript && !script_->allowCommand(sim, cmd)) return;   // before_command (G12)
-    if (directControl_ && directControl_->command(sim, cmd)) return;   // kCmdDirectControl, kCmdDirectControlAbility = 0xF100 / 0xF101 (DirectControl.cpp)
+    if (directControlCommand(sim, *this, cmd)) return;   // kCmdDirectControl, kCmdDirectControlAbility = 0xF100 / 0xF101 (DirectControl.cpp)
     if (cmd.type >= 32768) { native_.command(*this, sim, cmd); return; }   // native modules (never the two hero ids)
     if (cmd.type == kCmdRaid) { if (raidActive(sim.world())) raidCommand(sim, *this, cmd); return; }   // Raid.cpp
-    if (progression_ && progression_->command(sim, cmd)) return;   // kCmdProgression (Progression.cpp)
+    if (progressionCommand(sim, *this, cmd)) return;   // kCmdProgression (Progression.cpp)
     if (promptCommand(sim, *this, cmd)) return;     // kCmdPrompt (Prompts.cpp)
     if (fieldOpsCommand(sim, *this, cmd)) return;   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct (FieldOps.cpp)
     if (careerCommand(sim, cmd)) return;       // kCmdCareer (Career.cpp)
     if (commerceCommand(sim, *this, cmd)) return;   // kCmdCommerce (Commerce.cpp)
-    if (driving_ && driving_->command(sim, cmd)) return;   // kCmdDirectControlEnter (Driving.cpp)
+    if (drivingCommand(sim, *this, cmd)) return;   // kCmdDirectControlEnter (Driving.cpp)
     if (arsenalCommand(sim, cmd)) return;   // kCmdDirectControlWeapon (Arsenal.cpp)
     const bool queue = cmd.flags & kCmdQueue;
     if (cmd.type >= kCmdStance || mechOn(sim) || (cmd.type == kCmdRally && (cmd.flags & kCmdQueue))) { if (applyMechCommand(sim, cmd)) return; }   // agent-mech
@@ -1996,17 +1990,17 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.raid");
     if (raidActive(sim.world())) hashRaid(sim, h);   // extraction raids only
     h.section("game.fields");
-    if (fields_ && fields_->active()) fields_->hash(sim, h);   // games with grid fields only (per-chunk cached hashes)
+    if (gridFieldsData(sim.world())) hashGridFields(sim, h);   // games with grid fields only (per-chunk cached hashes)
     h.section("game.directControl");
-    if (directControl_ && directControl_->active()) directControl_->hash(sim, h);   // games with rules "topDown" only
+    if (directControlRules(sim.world())) hashDirectControl(sim, h);   // games with rules "topDown" only
     h.section("game.progression");
-    if (progression_ && progression_->active()) progression_->hash(sim, h);   // games with rules "progression" only
+    hashProgression(sim, h);   // games with rules "progression" only
     h.section("game.encounters");
-    if (encounters_ && encounters_->active()) encounters_->hash(sim, h);   // games with rules "encounters" only
+    if (encounterConfig(sim.world())) hashEncounters(sim, h);   // games with rules "encounters" only
     h.section("game.env");
-    if (env_ && env_->active()) env_->hash(sim, h);            // games with an environment only
+    if (environmentDef(sim.world())) hashEnvironment(sim, h);           // games with an environment only
     h.section("game.driving");
-    if (driving_ && driving_->active()) driving_->hash(sim, h);   // games with rules "driving" only
+    if (drivingData(sim.world())) hashDriving(sim, h);   // games with rules "driving" only
     h.section("game.commerce");
     hashCommerce(sim, h);   // games with rules "commerce" only
     h.section("game.career");
@@ -2018,7 +2012,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.arsenal");
     hashArsenal(sim, h, layout != 0);   // games with rules "arsenal" only
     h.section("game.traffic");
-    if (traffic_ && traffic_->active()) traffic_->hash(sim, h);   // games with rules "traffic" only
+    if (trafficData(sim.world())) hashTraffic(sim, h);   // games with rules "traffic" only
 }
 
 } // namespace aiverse::game
@@ -2028,7 +2022,7 @@ namespace aiverse::game {
 // 0 freezes the battle and 0.5 runs it at half speed (a tween 1 -> 0 slows it down on the way).
 void GameCore::gameplayClock(Simulation& sim) {
     // rules progression.pauseOnOffer: an open level-up offer holds the battle (commands still reach the offer)
-    if (progression_ && progression_->active() && progression_->pausesGameplay(sim)) { gameplayRun_ = false; return; }
+    if (progressionConfig(sim.world()) && progressionPausesGameplay(sim)) { gameplayRun_ = false; return; }
     auto& vars = state(sim).trig.vars;
     auto it = vars.find("gameplay_scale");
     if (it == vars.end() || it->second >= Real::fromInt(1)) { gameplayRun_ = true; return; }

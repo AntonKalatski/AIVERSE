@@ -14,8 +14,7 @@
 
 namespace aiverse::game {
 
-class Driving; class Encounters; class Environment;
-class GridFields; class Progression; class DirectControl; class Traffic;
+
 
 class GameHost {
 public:
@@ -25,13 +24,6 @@ public:
     virtual ScriptHooks* scripts() const = 0;   // null: no scripts
 
     // systems (null before setup; check active())
-    virtual Driving* driving() const = 0;
-    virtual Encounters* encounters() const = 0;
-    virtual Environment* environment() const = 0;
-    virtual GridFields* gridFields() const = 0;
-    virtual Progression* progression() const = 0;
-    virtual DirectControl* directControl() const = 0;
-    virtual Traffic* traffic() const = 0;
 
     // queries
     virtual bool hostile(Simulation& sim, uint8_t a, uint8_t b) const = 0;

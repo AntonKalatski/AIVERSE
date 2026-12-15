@@ -893,8 +893,8 @@ int vSend(lua_State* L, Vm& vm) {
 // Progression.h) as a kCmdProgression command for the open offer's revision; a stale click is ignored by the sim.
 int vProgressionCmd(lua_State* L, Vm& vm, int64_t op) {
     auto& im = viewOf(vm);
-    Progression* pg = vm.module ? vm.module->progression() : nullptr;
-    const auto* p = pg && pg->active() ? pg->progress(*vm.sim, im.player) : nullptr;
+    const ProgressionConfig* pg = vm.module && vm.sim ? progressionConfig(vm.sim->world()) : nullptr;
+    const auto* p = pg ? progressionProgress(*vm.sim, im.player) : nullptr;
     if (!p || !p->offer.open) { lua_pushboolean(L, 0); return 1; }
     int64_t card = 1;
     if (op == kProgChoose && !argInt(L, vm, 1, card, "card")) return -1;

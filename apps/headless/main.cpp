@@ -712,13 +712,13 @@ static int play(const Args& a) {
         if (game::raidStore(sim))
             for (const auto& p : game::sidesWith<game::RaidPlayer>(static_cast<const World&>(sim.world())))
                 std::printf("Raid receipt: %s\n", p.receipt.empty() ? game::raidReceiptJson(sim, *rm, p).c_str() : p.receipt.c_str());
-    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && rm->progression() && rm->progression()->active())   // in-match progression
-        if (auto* ps = rm->progression()->store(sim))
+    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && game::progressionConfig(sim.world()))   // in-match progression
+        if (auto* ps = game::progressionStore(sim))
             for (auto& [player, p] : ps->perks.players) {
                 std::string perks;
                 for (auto& o : p.mods) {
-                    auto d = rm->progression()->rules().defs.perks.find(o.perk);
-                    perks += (perks.empty() ? "" : ",") + (d != rm->progression()->rules().defs.perks.end() && !d->second.key.empty() ? d->second.key : std::to_string(o.perk));
+                    auto d = game::progressionRules(sim.world())->defs.perks.find(o.perk);
+                    perks += (perks.empty() ? "" : ",") + (d != game::progressionRules(sim.world())->defs.perks.end() && !d->second.key.empty() ? d->second.key : std::to_string(o.perk));
                 }
                 uint32_t recruits = 0;
                 for (auto [slot, n] : p.recruits) if (slot > 0) recruits += n;

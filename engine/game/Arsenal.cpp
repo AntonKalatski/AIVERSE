@@ -24,7 +24,7 @@ int32_t ammoOf(const Json& j, const char* key, int32_t def, const std::string& w
     if (v < -1 || v > 1000000) throw std::runtime_error(where + "." + key + ": -1 (unlimited) or 0..1000000");
     return int32_t(v);
 }
-Vec3 dirOf(int32_t angle) { return DirectControl::direction(angle); }
+Vec3 dirOf(int32_t angle) { return directControlDirection(angle); }
 } // namespace
 
 // ================================================================= data
@@ -133,14 +133,14 @@ void setupArsenal(Simulation& sim, GameHost& m, const Json& rulesJson) {
     World& w = sim.world();
     ArsenalRules R = parseArsenal(rulesJson["arsenal"], ids, res);
     if (!R.enabled) { w.eraseResource<ArsenalRules>(); w.eraseResource<ArsenalStore>(); return; }
-    if (!m.directControl() || !m.directControl()->active()) throw std::runtime_error("arsenal: needs the 'topDown' block (the hero carries the weapons)");
+    if (!directControlRules(sim.world())) throw std::runtime_error("arsenal: needs the 'topDown' block (the hero carries the weapons)");
     const auto& types = m.rules().types;
     for (auto& a : R.weapons) {
         a.index.assign(types.size(), -1);
         for (size_t t = 0; t < types.size(); ++t)
             for (size_t i = 0; i < types[t].weapons.size() && i < 127; ++i)
                 if (types[t].weapons[i].id == a.weapon) { a.index[t] = int16_t(i); break; }
-        for (uint16_t h : m.directControl()->rules().heroTypes) {
+        for (uint16_t h : directControlRules(sim.world())->heroTypes) {
             if (a.index[h] < 0) throw std::runtime_error("arsenal.weapons: hero type '" + types[h].id + "' has no weapon '" + a.weapon + "'");
             R.preciseCadence |= types[h].weapons[size_t(a.index[h])].preciseCooldown;
         }
@@ -299,17 +299,16 @@ static void crates(Simulation& sim, GameHost& m, ArsenalStore& st) {
     // collectors: heroes on foot, heroes at the wheel (the car body collects)
     struct Taker { uint8_t player; Entity hero; Vec3 pos; Real radius; };
     std::vector<Taker> takers;
-    DirectControl* td = m.directControl();
     for (size_t pl = 1; pl < st.hands.size(); ++pl) {
-        const Entity hero = td->heroOf(sim, uint8_t(pl));
+        const Entity hero = directControlHeroOf(sim, uint8_t(pl));
         if (!w.alive(hero) || w.get<Unit>(hero).hp <= Real{}) continue;
         Entity body = hero;
-        if (m.driving() && m.driving()->active())
-            if (const Entity car = m.driving()->vehicleOf(sim, hero); car.valid()) body = car;
+        if (drivingData(sim.world()) && drivingData(sim.world())->rules.enabled)
+            if (const Entity car = drivingVehicleOf(sim, hero); car.valid()) body = car;
         if (!w.alive(body)) continue;
         Real radius = types[w.get<Unit>(body).type].radius;
         if (body != hero)   // a car collects with its whole length
-            for (auto& v : m.driving()->rules().vehicles) if (v.type == w.get<Unit>(body).type) radius = fxMax(radius, v.length / 2);
+            for (auto& v : drivingData(sim.world())->rules.vehicles) if (v.type == w.get<Unit>(body).type) radius = fxMax(radius, v.length / 2);
         takers.push_back({uint8_t(pl), hero, w.get<Transform>(body).pos, radius});
     }
     for (Entity ce : entitiesByIndex<ArsenalCrate>(w)) {   // ascending entity index, as the former list
@@ -337,7 +336,7 @@ static void crates(Simulation& sim, GameHost& m, ArsenalStore& st) {
 // ================================================================= firing
 
 static Vec3 snap(Simulation& sim, GameHost& m, Entity hero, uint8_t player, Vec3 dir, Real range) {
-    const DirectControlRules& tr = m.directControl()->rules();
+    const DirectControlRules& tr = (*directControlRules(sim.world()));
     if (!tr.snapOn || tr.snapCos < Real::fromInt(-1)) return dir;
     World& w = sim.world();
     const Vec3 pos = w.get<Transform>(hero).pos;
@@ -394,9 +393,9 @@ static void hitscan(Simulation& sim, GameHost& m, Entity hero, uint8_t player, s
 static void fire(Simulation& sim, GameHost& m, ArsenalHand& h, Entity hero, uint8_t player) {
     const ArsenalRules& R = rulesOf(sim.world());
     World& w = sim.world();
-    DirectControl* td = m.directControl();
+    const DirectControlRules* td = directControlRules(sim.world());
     const DirectControlPilot& pilot = sideOf<DirectControlPilot>(sim.world(), player);
-    bool trigger = pilot.input.fire || (pilot.input.aim && td->rules().aimFires);
+    bool trigger = pilot.input.fire || (pilot.input.aim && td->aimFires);
     if (R.aimWindup) {   // rule arsenal.aimWindup: a quarter second with the weapon raised before the first shot
     // Saved first-shot windup: a tap is queued, sustained fire keeps its normal cadence.
     if(size_t(h.current)<R.weapons.size()&&R.weapons[size_t(h.current)].windup){
@@ -431,7 +430,7 @@ static void fire(Simulation& sim, GameHost& m, ArsenalHand& h, Entity hero, uint
     u.facing = dir;
     const Real atkSpeed = fxMax(m.stat(sim, hero, Stat::AttackSpeed), Real::fromRatio(1, 10));
     const bool precise = wd.preciseCooldown && R.preciseCadence;
-    const bool held = pilot.input.fire || (pilot.input.aim && td->rules().aimFires);
+    const bool held = pilot.input.fire || (pilot.input.aim && td->aimFires);
     const uint32_t budget = precise && held ? lib::mechanics::kMaxCadenceShotsPerTick : 1;
     const size_t slot = size_t(h.current);
     for (uint32_t shot = 0; shot < budget && h.ammo[slot] != 0 &&
@@ -447,7 +446,7 @@ static void fire(Simulation& sim, GameHost& m, ArsenalHand& h, Entity hero, uint
     if (h.ammo[slot] > 0) --h.ammo[slot];
     const Real damage = wd.damage * m.stat(sim, hero, Stat::Damage);
     sim.emit({kEvAttack, player, hero, kNullEntity, int64_t(wi), pos + dir * (t.radius + Real::fromRatio(15, 100))});   // at the muzzle: the flash and the sound
-    const int32_t base = DirectControl::angleOf(dir);
+    const int32_t base = directControlAngleOf(dir);
     for (int k = 0; k < aw.pellets; ++k) {
         int32_t angle = base;
         if (aw.pellets > 1) angle += int32_t(q16((aw.spread * (2 * k - (aw.pellets - 1)) / (2 * (aw.pellets - 1)))));   // even fan
@@ -478,10 +477,9 @@ void tickArsenal(Simulation& sim, GameHost& m) {
     if (!st) return;
     World& w = sim.world();
     if (sim.tick() % std::max<uint32_t>(1, sim.tickRate()) == 0) adoptCrates(sim, *st);   // crates spawned by scripts
-    DirectControl* td = m.directControl();
     for (size_t pl = 1; pl < st->hands.size(); ++pl) {
         ArsenalHand& h = st->hands[pl];
-        const Entity hero = td->heroOf(sim, uint8_t(pl));
+        const Entity hero = directControlHeroOf(sim, uint8_t(pl));
         if (!w.alive(hero) || w.get<Unit>(hero).hp <= Real{}) continue;
         if (hero != h.hero || h.ammo.empty()) loadout(sim, m, h, hero, uint8_t(pl), h.hero.valid());   // a new hero: respawned
     }
@@ -489,13 +487,13 @@ void tickArsenal(Simulation& sim, GameHost& m) {
     for (size_t pl = 1; pl < st->hands.size(); ++pl) {
         ArsenalHand& h = st->hands[pl];
         const Entity hero = h.hero;
-        if (!w.alive(hero) || w.get<Unit>(hero).hp <= Real{} || hero != td->heroOf(sim, uint8_t(pl))) continue;
+        if (!w.alive(hero) || w.get<Unit>(hero).hp <= Real{} || hero != directControlHeroOf(sim, uint8_t(pl))) continue;
         if (auto* c = w.tryGet<Combat>(hero)) { c->target = kNullEntity; c->autoTarget = false; }   // the hand fires, not the unit's weapon system
         if (R.preciseCadence) {
             const Real speed = fxMax(m.stat(sim, hero, Stat::AttackSpeed), Real::fromRatio(1, 10));
             h.preciseRemaining = lib::mechanics::advanceWeaponCadence(h.preciseRemaining, sim.dt() * speed, true);
         }
-        if (!m.driving() || !m.driving()->isDriving(sim, hero))
+        if (!drivingData(sim.world()) || !drivingIsDriving(sim, hero))
             fire(sim, m, h, hero, uint8_t(pl)); // at the wheel the fire button is the handbrake
         if (R.preciseCadence) h.preciseRemaining = lib::mechanics::finishWeaponCadence(h.preciseRemaining);
     }

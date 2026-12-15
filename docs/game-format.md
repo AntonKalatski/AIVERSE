@@ -2786,15 +2786,15 @@ importer copies source values verbatim and sets `scale`. Times are seconds. Skil
 | wind | idle, then blows in the next of 8 directions (angle = dir * 45 degrees from +z toward +x) with a random force: speed + dot(facing, force) |
 | zones | speed / `slowdown` in the first zone containing a ground unit; road zones skip the trample speed tables. `kind` is kept as the zone's tag, so a game's native module can give its own kinds a meaning |
 | splines | paths (Catmull-Rom through the points). With `skill`: the ability is cast at the first point every `emitPeriod` and its areas ride the spline at `velocity` (moving hazards); on multiscreen maps only while the whole spline is on the screen |
-| trample | moving ground units add `perSecond` to a grid field (`docs/fields.md`); `speed` table (last row with value <= first wins), `lerpSpeed`, `killField` (units on burning cells die; with rain its spread kernels succeed with `grassRainBurnRandomFactor`, `GridFields::setSpreadScale`), `hideStatus` |
+| trample | moving ground units add `perSecond` to a grid field (`docs/fields.md`); `speed` table (last row with value <= first wins), `lerpSpeed`, `killField` (units on burning cells die; with rain its spread kernels succeed with `grassRainBurnRandomFactor`, `gridFieldSetSpreadScale`), `hideStatus` |
 | fog | `memory: false` turns cells that leave sight back into unexplored; `startFowSize` reveals a disc around each player's first building that shrinks to nothing over `startDuration`. `fogOfWar.ellipse` (rules) squashes every sight disc (fast and reference vision passes) |
 
 Events: `kEvEnv` (value = `EnvEventKind << 16 | data`): weather phases, lightning, wind. `kEvGarrisonChanged`
 for lightning on buildings.
 
 Game-specific actors on top of the environment (bosses, scripted directors, special buildings) are native modules
-(`docs/native-modules.md` § Gameplay hooks): they read `GameCore::environment()` (zones, splines, weather state,
-`killedByWeather`) and their own keys of the same map block through `mapData()`.
+(`docs/native-modules.md` § Gameplay hooks): they read `environmentDef(world)` / `envState(sim)` (zones, splines, weather state,
+`envKilledByWeather`) and their own keys of the same map block through `mapData()`.
 
 ## Fog of war look
 

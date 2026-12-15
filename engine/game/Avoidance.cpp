@@ -155,7 +155,7 @@ void GameCore::moveAgents(Simulation& sim) {
         if (u.flags & kUnitOffMap) return;
         if (u.flags & kUnitPossessed) {   // directly controlled heroes (DirectControl.cpp) are moving obstacles; other possessed units are ignored
             Vec3 hv;
-            if (!directControl_ || !directControl_->active() || !directControl_->heroVelocity(sim, e, hv)) return;
+            if (!directControlRules(sim.world()) || !directControlHeroVelocity(sim, e, hv)) return;
             if (byIndex.size() <= e.index) byIndex.resize(e.index + 1, -1);
             byIndex[e.index] = int32_t(agents.size());
             agents.push_back(Agent{e, tr.pos.xz(), hv.xz(), {}, {}, rules_.types[u.type].radius, Real{}, rules_.types[u.type].layer, w.get<Owner>(e).player, false, false});
@@ -185,7 +185,7 @@ void GameCore::moveAgents(Simulation& sim) {
             if (m.pathPos >= m.path.size() && m.moving) { m.moving = false; m.path.clear(); }
             a.moving = m.moving;
         }
-        if (auto* cw = traffic_ && traffic_->active() ? w.tryGet<CrossingWait>(e) : nullptr) cw->reason = 0;
+        if (auto* cw = trafficData(w) ? w.tryGet<CrossingWait>(e) : nullptr) cw->reason = 0;
         if(a.moving && !vehicleBodies.empty()){   // (no vehicles: nothing to walk round)
             const Vec2 goal=m.pathPos<m.path.size()?m.path[m.pathPos].xz():m.goal.xz();
             const Vec2 waypoint=vehicleDetour(e,a.p,goal,a.r);

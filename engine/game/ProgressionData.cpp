@@ -199,7 +199,7 @@ void loadProgressionRules(Rules& r, const Json& j0, EffectParser& ep) {
     p.perk.maxRecruitsPerSlot = uint32_t(num(j, "maxRecruitsPerSlot", 0, 0, 1000, ""));
     p.perk.maxSquad = uint32_t(num(j, "maxSquad", 15, 0, 1000, ""));
     if (auto e = lg::perkConfigError(p.perk); !e.empty()) bad("", e);
-    // times are kept in milliseconds and speeds per second here; Progression::setup converts them to ticks
+    // times are kept in milliseconds and speeds per second here; setupProgression converts them to ticks
     if (j.has("pickups")) {
         const Json& pk = j["pickups"];
         keysOnly(pk, "pickups", {"radius", "magnetRadius", "grabRadius", "attractSpeed", "attractAccel", "maxSpeed", "lifetime", "landing", "maxOrbs"});

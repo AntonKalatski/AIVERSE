@@ -13,19 +13,19 @@ namespace aiverse::game::script {
 namespace {
 namespace lg = aiverse::lib::mechanics;
 
-Progression* progOf(Vm& vm) {
-    Progression* p = vm.module ? vm.module->progression() : nullptr;
-    return p && p->active() && vm.sim && p->store(*vm.sim) ? p : nullptr;
+const ProgressionConfig* progOf(Vm& vm) {
+    const ProgressionConfig* p = vm.module && vm.sim ? progressionConfig(vm.sim->world()) : nullptr;
+    return p && progressionStore(*vm.sim) ? p : nullptr;
 }
-bool needProg(Vm& vm, Progression*& p) {
+bool needProg(Vm& vm, const ProgressionConfig*& p) {
     p = progOf(vm);
     if (!p) { vm.err = "the game has no progression (rules \"progression\")"; return false; }
     return true;
 }
-bool playerArg(lua_State* L, Vm& vm, int idx, Progression* pg, uint8_t& slot, const lg::PlayerProgress*& p) {
+bool playerArg(lua_State* L, Vm& vm, int idx, const ProgressionConfig* /*pg*/, uint8_t& slot, const lg::PlayerProgress*& p) {
     int64_t s;
     if (!argInt(L, vm, idx, s, "player")) return false;
-    p = s > 0 && s < 256 ? pg->progress(*vm.sim, uint8_t(s)) : nullptr;
+    p = s > 0 && s < 256 ? progressionProgress(*vm.sim, uint8_t(s)) : nullptr;
     if (!p) { vm.err = "player " + std::to_string(s) + " has no progression"; return false; }
     slot = uint8_t(s);
     return true;
@@ -53,19 +53,19 @@ const char* typeName(Vm& vm, const ProgressionRules& R, int64_t unit) {
 
 int pActive(lua_State* L, Vm& vm) { lua_pushboolean(L, progOf(vm) != nullptr); return 1; }
 int pPlayers(lua_State* L, Vm& vm) {
-    Progression* pg = progOf(vm);
+    const ProgressionConfig* pg = progOf(vm);
     lua_newtable(L);
     if (!pg) return 1;
     int n = 0;
-    for (auto& [id, p] : pg->store(*vm.sim)->perks.players) { (void)p; lua_pushinteger(L, id); lua_rawseti(L, -2, ++n); }
+    for (auto& [id, p] : progressionStore(*vm.sim)->perks.players) { (void)p; lua_pushinteger(L, id); lua_rawseti(L, -2, ++n); }
     return 1;
 }
 // progression.player(slot): {level, xp, xp_to_next (nil at the cap), progress (0..1), levels (banked), kills,
 //   hero, perks = {{id, key, slot, initial}}, recruits = {[slot] = n}, offer_open}
 int pPlayer(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
-    const ProgressionRules& R = pg->rules();
+    const ProgressionRules& R = (*pg->rules);
     lua_createtable(L, 0, 10);
     lua_pushinteger(L, p->level); lua_setfield(L, -2, "level");
     lua_pushinteger(L, p->xp); lua_setfield(L, -2, "xp");
@@ -74,7 +74,7 @@ int pPlayer(lua_State* L, Vm& vm) {
     lua_pushinteger(L, lg::availableLevels(R.defs, R.perk, *p)); lua_setfield(L, -2, "levels");
     lua_pushinteger(L, slot < sideCount<SideProgression>(vm.sim->world()) ? sideOf<SideProgression>(vm.sim->world(), slot).kills : 0); lua_setfield(L, -2, "kills");
     lua_pushboolean(L, p->offer.open); lua_setfield(L, -2, "offer_open");
-    if (Entity h = pg->heroOf(*vm.sim, slot); h.valid()) { pushEntity(L, h); lua_setfield(L, -2, "hero"); }
+    if (Entity h = progressionHeroOf(*vm.sim, slot); h.valid()) { pushEntity(L, h); lua_setfield(L, -2, "hero"); }
     lua_newtable(L);
     int n = 0;
     for (auto& o : p->mods) {
@@ -94,10 +94,10 @@ int pPlayer(lua_State* L, Vm& vm) {
 // progression.offer(slot): nil, or {revision, level, rerolls, cards = {{kind = "perk" | "recruit", perk, id, slot,
 //   unit (type id), hook, scope}}} - what the level-up card UI shows
 int pOffer(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
     if (!p->offer.open) { lua_pushnil(L); return 1; }
-    const ProgressionRules& R = pg->rules();
+    const ProgressionRules& R = (*pg->rules);
     lua_createtable(L, 0, 4);
     lua_pushinteger(L, p->offer.revision); lua_setfield(L, -2, "revision");
     lua_pushinteger(L, p->offer.level); lua_setfield(L, -2, "level");
@@ -126,12 +126,12 @@ int pOffer(lua_State* L, Vm& vm) {
 }
 // progression.orbs(): {{id, x, z, value, owner, ready}}
 int pOrbs(lua_State* L, Vm& vm) {
-    Progression* pg = progOf(vm);
+    const ProgressionConfig* pg = progOf(vm);
     lua_newtable(L);
     if (!pg) return 1;
     int n = 0;
     const uint32_t now = vm.sim->tick() + 1;
-    for (auto& o : pg->store(*vm.sim)->pickups.orbs) {
+    for (auto& o : progressionStore(*vm.sim)->pickups.orbs) {
         lua_createtable(L, 0, 6);
         lua_pushinteger(L, o.id); lua_setfield(L, -2, "id");
         pushFx(L, o.position.x); lua_setfield(L, -2, "x");
@@ -145,22 +145,22 @@ int pOrbs(lua_State* L, Vm& vm) {
 }
 // progression.points([slot]): summon circles {{id, x, z, radius, state (ready | progress | used | cooldown | squad_full | blocked | pending), progress}}
 int pPoints(lua_State* L, Vm& vm) {
-    Progression* pg = progOf(vm);
+    const ProgressionConfig* pg = progOf(vm);
     lua_newtable(L);
     if (!pg) return 1;
     int64_t slot = 0;
     if (!lua_isnoneornil(L, 1) && !argInt(L, vm, 1, slot, "player")) return -1;
     static const char* const kView[] = {"ready", "progress", "used", "cooldown", "squad_full", "blocked", "pending"};
-    const auto& st = *pg->store(*vm.sim);
+    const auto& st = *progressionStore(*vm.sim);
     int n = 0;
-    for (auto& d : pg->summonPoints()) {
+    for (auto& d : pg->points) {
         lua_createtable(L, 0, 6);
         lua_pushinteger(L, d.id); lua_setfield(L, -2, "id");
         pushFx(L, d.position.x); lua_setfield(L, -2, "x");
         pushFx(L, d.position.z); lua_setfield(L, -2, "z");
         pushFx(L, d.radius); lua_setfield(L, -2, "radius");
         int64_t milli = 0;
-        auto v = lg::summonPointView(pg->summonConfig(), d, st.summons, slot, vm.sim->tick() + 1, &milli);
+        auto v = lg::summonPointView(pg->summon, d, st.summons, slot, vm.sim->tick() + 1, &milli);
         lua_pushstring(L, kView[std::min<int>(6, int(v))]); lua_setfield(L, -2, "state");
         pushFx(L, Real::fromRatio(milli, 1000)); lua_setfield(L, -2, "progress");
         lua_rawseti(L, -2, ++n);
@@ -169,7 +169,7 @@ int pPoints(lua_State* L, Vm& vm) {
 }
 // progression.stat(unit, stat [, base]): the perk pipeline of a unit (library stat names or ids; milli values)
 int pStat(lua_State* L, Vm& vm) {
-    Progression* pg;
+    const ProgressionConfig* pg;
     if (!needProg(vm, pg)) return -1;
     Entity e;
     if (!argEntity(L, 1, e) || !vm.sim->world().alive(e)) return fail(vm, "progression.stat: unit expected");
@@ -179,14 +179,14 @@ int pStat(lua_State* L, Vm& vm) {
         try { stat = lg::detail::statId(j, "stat"); } catch (const std::exception& ex) { return fail(vm, ex.what()); }
     } else if (!argInt(L, vm, 2, stat, "stat")) return -1;
     if (!lua_isnoneornil(L, 3) && !argInt(L, vm, 3, base, "base")) return -1;
-    lua_pushinteger(L, pg->statOf(*vm.sim, e, stat, base));
+    lua_pushinteger(L, progressionStatOf(*vm.sim, e, stat, base));
     return 1;
 }
 // progression.unit(unit): {player, slot, bearer = "hero" | "ally"} or nil
 int pUnit(lua_State* L, Vm& vm) {
-    Progression* pg = progOf(vm);
+    const ProgressionConfig* pg = progOf(vm);
     Entity e;
-    const ProgUnit* pu = pg && argEntity(L, 1, e) ? (pg->store(*vm.sim) ? vm.sim->world().tryGet<ProgUnit>(e) : nullptr) : nullptr;
+    const ProgUnit* pu = pg && argEntity(L, 1, e) ? (progressionStore(*vm.sim) ? vm.sim->world().tryGet<ProgUnit>(e) : nullptr) : nullptr;
     if (!pu) { lua_pushnil(L); return 1; }
     lua_createtable(L, 0, 3);
     lua_pushinteger(L, pu->player); lua_setfield(L, -2, "player");
@@ -197,63 +197,63 @@ int pUnit(lua_State* L, Vm& vm) {
 
 // ---- actions (simulation scripts)
 int pGrantXp(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t n;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t n;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p) || !argInt(L, vm, 2, n, "xp")) return -1;
-    lua_pushboolean(L, pg->grantXp(*vm.sim, slot, n, lua_toboolean(L, 3)));
+    lua_pushboolean(L, progressionGrantXp(*vm.sim, *vm.module, slot, n, lua_toboolean(L, 3)));
     return 1;
 }
 int pGrantPerk(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t perk, s = -1;
-    if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p) || !perkArg(L, vm, 2, pg->rules(), perk)) return -1;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t perk, s = -1;
+    if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p) || !perkArg(L, vm, 2, (*pg->rules), perk)) return -1;
     if (!lua_isnoneornil(L, 3) && !argInt(L, vm, 3, s, "slot")) return -1;
-    lua_pushboolean(L, pg->grantPerk(*vm.sim, slot, perk, int(s)));
+    lua_pushboolean(L, progressionGrantPerk(*vm.sim, *vm.module, slot, perk, int(s)));
     return 1;
 }
 int pClearPerks(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t s = -2;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t s = -2;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
     if (!lua_isnoneornil(L, 2) && !argInt(L, vm, 2, s, "slot")) return -1;
-    lua_pushinteger(L, lg::clearPerks(pg->store(*vm.sim)->perks, slot, int32_t(s), !lua_isboolean(L, 3) || lua_toboolean(L, 3)));
+    lua_pushinteger(L, lg::clearPerks(progressionStore(*vm.sim)->perks, slot, int32_t(s), !lua_isboolean(L, 3) || lua_toboolean(L, 3)));
     return 1;
 }
 int pChoose(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t index, rev;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p; int64_t index, rev;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p) || !argInt(L, vm, 2, index, "index")) return -1;
     rev = p->offer.revision;
     if (!lua_isnoneornil(L, 3) && !argInt(L, vm, 3, rev, "revision")) return -1;
-    lua_pushboolean(L, index >= 1 && pg->choose(*vm.sim, slot, uint32_t(rev), int(index - 1)));   // Lua cards are 1-based
+    lua_pushboolean(L, index >= 1 && progressionChoose(*vm.sim, *vm.module, slot, uint32_t(rev), int(index - 1)));   // Lua cards are 1-based
     return 1;
 }
 int pReroll(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
-    lua_pushboolean(L, pg->reroll(*vm.sim, slot, p->offer.revision));
+    lua_pushboolean(L, progressionReroll(*vm.sim, *vm.module, slot, p->offer.revision));
     return 1;
 }
 int pOpen(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
-    lua_pushboolean(L, pg->open(*vm.sim, slot));
+    lua_pushboolean(L, progressionOpen(*vm.sim, *vm.module, slot));
     return 1;
 }
 int pClose(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
-    lua_pushboolean(L, pg->close(*vm.sim, slot));
+    lua_pushboolean(L, progressionClose(*vm.sim, slot));
     return 1;
 }
 int pMagnet(lua_State* L, Vm& vm) {
-    Progression* pg; uint8_t slot; const lg::PlayerProgress* p;
+    const ProgressionConfig* pg; uint8_t slot; const lg::PlayerProgress* p;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
     if (slot < sideCount<SideProgression>(vm.sim->world())) sideOf<SideProgression>(vm.sim->world(), slot).magnet = 1;
     return 0;
 }
 int pSpawnOrb(lua_State* L, Vm& vm) {
-    Progression* pg; Real x, z; int64_t value, owner = 0;
+    const ProgressionConfig* pg; Real x, z; int64_t value, owner = 0;
     if (!needProg(vm, pg) || !argFx(L, vm, 1, x, "x") || !argFx(L, vm, 2, z, "z") || !argInt(L, vm, 3, value, "xp")) return -1;
     if (!lua_isnoneornil(L, 4) && !argInt(L, vm, 4, owner, "owner")) return -1;
     if (value < 1 || value > lg::kPickupMaxValue || owner < 0 || owner > 255) return fail(vm, "progression.spawn_orb: xp 1.., owner 0..255");
-    auto& q = pg->store(*vm.sim)->orbQueue;
+    auto& q = progressionStore(*vm.sim)->orbQueue;
     if (q.size() < lg::kPickupMaxSpawns) q.push_back({owner, value, {x, Real{}, z}});
     return 0;
 }

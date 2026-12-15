@@ -15,28 +15,30 @@ namespace {
 }
 } // namespace
 
-EncounterRules Encounters::parse(const Json& j, const Rules&, uint32_t) {
+EncounterRules parseEncounters(const Json& j, const Rules&, uint32_t) {
     if (j.isObject()) missingModule();
     return {};
 }
-void Encounters::setup(Simulation&, GameHost& m, const Json& rulesJson, const Json&) {
-    m_ = &m;
+void setupEncounters(Simulation&, GameHost&, const Json& rulesJson, const Json&) {
     if (rulesJson["encounters"].isObject()) missingModule();
 }
-void Encounters::tick(Simulation&) {}
-void Encounters::hash(Simulation&, Hasher&) const {}
-void Encounters::io(Simulation&, Archive&) {}
-EncounterStore* Encounters::store(Simulation&) const { return nullptr; }
-bool Encounters::monsterPlayer(uint8_t) const { return false; }
-int64_t Encounters::teamKey(Simulation&, uint8_t) const { return 0; }
-Real Encounters::speedMul(Simulation&, Entity) const { return Real::fromInt(1); }
-Real Encounters::damageMul(Simulation&, Entity) const { return Real::fromInt(1); }
-void Encounters::onAbility(Simulation&, Entity, int, Entity, Vec3) {}
-bool Encounters::cast(Simulation&, Entity, int, Vec3, Entity, int64_t) { return false; }
-lg::TelegraphView Encounters::view(const EncCast&, uint32_t) const { return {}; }
-bool Encounters::wavesAllowed(Simulation&, uint8_t) const { return true; }
-bool Encounters::requestWaveRest(Simulation&,uint8_t,uint32_t) const { return false; }
-bool Encounters::waveChallengeAllowed(Simulation&,uint8_t) const { return false; }
+const EncounterConfig* encounterConfig(const World&) { return nullptr; }
+EncounterStore* encounterStore(Simulation&) { return nullptr; }
+void tickEncounters(Simulation&, GameHost&) {}
+void hashEncounters(Simulation&, Hasher&) {}
+void ioEncounters(Simulation&, Archive&) {}
+bool encMonsterPlayer(const World&, uint8_t) { return false; }
+bool encDrives(const World&, uint8_t, uint16_t) { return false; }
+int64_t encTeamKey(Simulation&, GameHost&, uint8_t) { return 0; }
+Real encSpeedMul(Simulation&, Entity) { return Real::fromInt(1); }
+Real encDamageMul(Simulation&, Entity) { return Real::fromInt(1); }
+void encOnAbility(Simulation&, GameHost&, Entity, int, Entity, Vec3) {}
+bool encCast(Simulation&, GameHost&, Entity, int, Vec3, Entity, int64_t) { return false; }
+lg::TelegraphView encView(const World&, const EncCast&, uint32_t) { return {}; }
+EncStatusKind encStatusKind(const World&, int) { return {}; }
+bool encWavesAllowed(Simulation&, uint8_t) { return true; }
+bool encRequestWaveRest(Simulation&, uint8_t, uint32_t) { return false; }
+bool encWaveChallengeAllowed(Simulation&, uint8_t) { return false; }
 
 namespace script {
 namespace {

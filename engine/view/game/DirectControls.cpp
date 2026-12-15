@@ -433,7 +433,7 @@ direct_control::Input DirectControls::compose(const DirectControlFrameInput& in,
     aiming_ = aim;
     aimDirX_ = al > 0 ? awx / al : 0; aimDirZ_ = al > 0 ? awz / al : 0;
     q.fire = in.fireKey || in.padFire || tapFire;
-    return DirectControl::requantize(rules_, q);
+    return directControlRequantize(rules_, q);
 }
 
 // ================================================================= camera

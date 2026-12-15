@@ -451,7 +451,7 @@ Real BwAI::Ctx::kothMax() {   // MapHeader.kingOfTheHillFFAScore
 }
 // Environment.IsBlizzard (map environment weather), else the trigger variable vars.blizzard != 0.
 bool BwAI::Ctx::blizzard() {
-    if (Environment* env = m.environment()) { const EnvState* st = env->state(sim); return st && env->def().weather.blizzard && st->blizzardState == 0; }
+    if (const EnvDef* env = environmentDef(sim.world())) { const EnvState* st = envState(sim); return st && env->weather.blizzard && st->blizzardState == 0; }
     GameState& gs = m.state(sim);
     auto it = gs.trig.vars.find(cfg.blizzardVar);
     return it != gs.trig.vars.end() && it->second != Real{};

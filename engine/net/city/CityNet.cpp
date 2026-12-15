@@ -140,13 +140,12 @@ Server::Server(const Json& rules, const Json& map, uint64_t seed, Options option
     cfg.recordCommands = false;
     sim_ = std::make_unique<Simulation>(cfg, std::make_unique<GameCore>());
     sim_->setup(rules, map);
-    if (!module().directControl() || !module().directControl()->active()) throw std::runtime_error("city server: the rules have no \"topDown\" heroes");
+    if (!game::directControlRules(sim_->world())) throw std::runtime_error("city server: the rules have no \"topDown\" heroes");
     // The city goes on from where it was: everybody's property is theirs again before anyone comes in.
     if (const game::CommerceRules* c = game::commerceRules(sim_->world()); accounts_ && c)
         for (auto& [player, doc] : accounts_->known())
             if (doc.isObject()) game::commerceImportAccount(*sim_, accountId(player), doc["commerce"]);
-    game::DirectControl* td = module().directControl();
-    for (auto& p : sim_->players()) if (td->heroOf(*sim_, p.slot).valid()) seats_.push_back(p.slot);
+    for (auto& p : sim_->players()) if (game::directControlHeroOf(*sim_, p.slot).valid()) seats_.push_back(p.slot);
     for (uint8_t slot : seats_) queueController(slot, SeatController::Empty, true);
     if (opt_.emptySeats) {   // nobody is in the city yet
         for (uint8_t slot : seats_) {
@@ -219,7 +218,7 @@ void Server::welcome(Peer& p) {
     p.ready = true;
     p.premises.clear();
     Out w(Msg::Welcome);
-    w.u8(p.slot); w.u32(module().directControl()->heroOf(*sim_, p.slot).index); w.u32(sim_->tickRate()); w.u16(uint16_t(opt_.radius));
+    w.u8(p.slot); w.u32(game::directControlHeroOf(*sim_, p.slot).index); w.u32(sim_->tickRate()); w.u16(uint16_t(opt_.radius));
     w.u32(uint32_t(opt_.keepaliveMs));
     p.conn->send(w.b);
     stats_.reliableBytes += w.b.size();
@@ -261,7 +260,7 @@ void Server::store(Peer& p, bool leaving) {
     Json doc = Json::object();
     doc.set("commerce", game::commerceExportAccount(*sim_, p.account));
     doc.set("career", game::careerSave(sim_->world(), p.slot));
-    if (const Entity hero = module().directControl()->heroOf(*sim_, p.slot); hero.valid() && sim_->world().alive(hero)) {
+    if (const Entity hero = game::directControlHeroOf(*sim_, p.slot); hero.valid() && sim_->world().alive(hero)) {
         const Vec3 at = sim_->world().get<Transform>(hero).pos;
         Json pos = Json::array();
         pos.push(Json::number(int64_t(q16(at.x)))); pos.push(Json::number(int64_t(q16(at.z))));
@@ -361,9 +360,9 @@ void Server::step() {
     collectEvents();
     const uint64_t t = sim_->tick(), rate = sim_->tickRate();
     if (t % rate == 0 && opt_.trafficPerPlayer > 0)   // the streets fill with the players
-        if (game::Traffic* tr = module().traffic(); tr && tr->active()) {
+        if (game::trafficData(sim_->world())) {
             const double scale = std::clamp(1.0 + opt_.trafficPerPlayer * (double(peers_.size()) - 1.0), 1.0, std::max(1.0, opt_.trafficMaxScale));
-            tr->scaleLimits(int(scale * 100.0));
+            game::trafficScaleLimits(sim_->world(), int(scale * 100.0));
         }
     if (t * uint64_t(opt_.snapshotRate) / rate != (t - 1) * uint64_t(opt_.snapshotRate) / rate) {
         const auto from = std::chrono::steady_clock::now();
@@ -378,12 +377,11 @@ void Server::collectEvents() {
     const auto& events = sim_->events();
     if (events.empty() || peers_.empty()) return;
     World& w = sim_->world();
-    game::DirectControl* td = module().directControl();
     struct Eye { Peer* p; Vec2 at; bool has; };
     std::vector<Eye> eyes;
     for (auto& p : peers_) {
         if (!p.ready) continue;
-        const Entity hero = td->heroOf(*sim_, p.slot);
+        const Entity hero = game::directControlHeroOf(*sim_, p.slot);
         const bool has = hero.valid() && w.alive(hero);
         const Vec3 at = has ? w.get<Transform>(hero).pos : Vec3{};
         eyes.push_back({&p, Vec2{at.x, at.z}, has});
@@ -461,7 +459,6 @@ void Server::broadcast() {
     Simulation& sim = *sim_;
     GameCore& m = module();
     World& w = sim.world();
-    game::DirectControl* td = m.directControl();
     const auto& types = m.rules().types;
     const uint32_t tick = sim.tick();
     const uint32_t keep = std::max<uint32_t>(1, uint32_t(uint64_t(opt_.keepaliveMs) * sim.tickRate() / 1000));
@@ -475,14 +472,13 @@ void Server::broadcast() {
     for (auto& p : peers_) human[p.slot] = 1;
     std::unordered_map<uint32_t, uint8_t> driven;   // car index -> driver's slot
     std::unordered_set<uint32_t> inside;            // heroes in a vehicle
-    if (game::Driving* d = m.driving(); d && d->active())
+    if (game::drivingData(sim.world()))
         for (const Entity e : vehicles::vehicleEntities(sim.world())) {
             const auto& c = *vehicles::driveOf(sim.world(), e);
             if (c.player) { driven[e.index] = c.player; if (c.driver.valid()) inside.insert(c.driver.index); }
         }
     std::unordered_map<uint32_t, uint8_t> involved;
-    game::Traffic* tr = m.traffic();
-    auto* ts = tr && tr->active() ? tr->store(sim) : nullptr;
+    auto* ts = game::trafficData(sim.world()) ? game::trafficStore(sim) : nullptr;
     if (ts && opt_.replicate == Replicate::Involved)
         for (auto& inc : ts->incidents) { if (inc.subject.valid()) involved[inc.subject.index] = 1; }
     // Candidates live in a SPATIUM sorted-cell snapshot (16-unit cells).
@@ -535,7 +531,7 @@ void Server::broadcast() {
     std::vector<uint32_t> gone;
     for (auto& p : peers_) {
         if (!p.ready) continue;
-        const Entity hero = td->heroOf(sim, p.slot);
+        const Entity hero = game::directControlHeroOf(sim, p.slot);
         if (!hero.valid() || !w.alive(hero)) continue;
         const Vec3 hp3 = w.get<Transform>(hero).pos;
         const Vec2 hp{hp3.x, hp3.z};

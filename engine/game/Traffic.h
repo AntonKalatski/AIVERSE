@@ -16,6 +16,7 @@
 // State lives in the TrafficStore world resource: hashed, saved after the vehicles, copied by rollback snapshots.
 // Games without the block keep their checksums and save layout.
 #pragma once
+#include <memory>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -338,177 +339,100 @@ struct TrafficStore {
     uint32_t nextEmergency = 0;              // tick of the next emergency call-out (0: not drawn yet)
 };
 
-class Traffic {
-public:
-    bool active() const { return rules_.enabled; }
-    const TrafficRules& rules() const { return rules_; }
-    const lib::mechanics::TrafficNet& net() const { return net_; }
-    static TrafficRules parse(const Json& j, const std::vector<std::string>& typeIds, uint32_t tickRate);   // throws
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map);
-    void tick(Simulation& sim);              // before the vehicles step (inside the movement system)
-    void collect(Simulation& sim);           // after the death system: remembers the tick's events
-    void unitDied(Simulation& sim, Entity e);   // the death system, before the unit goes: keeps a car's record for its tick
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    TrafficStore* store(Simulation& sim) const;
-    bool aiInput(Simulation& sim, Entity vehicle, lib::mechanics::VehicleInput& out) const;   // Driving.cpp
-    // signal state of `axis` at junction j (Green when the junction has no signal)
-    lib::mechanics::TrafficLight light(Simulation& sim, int junction, lib::mechanics::TrafficAxis axis) const;
-    int junctionAt(Real x, Real z) const;  // junction of the cell, or the nearest one within 3 cells, -1: none
-    bool walkAllowed(Simulation& sim, int strip) const;
-    // something happened (scripts: game.traffic_report): the services answer it. Returns the incident id, 0: ignored
-    // `witnessed`: somebody certainly knows (a crime nobody is near is not reported otherwise)
-    uint32_t report(Simulation& sim, uint8_t kind, Vec2 pos, Entity subject = kNullEntity, Entity offender = kNullEntity, bool witnessed = false);
-    static void parseGangs(const Json& j, TrafficRules& r, const std::vector<std::string>& ids, uint32_t tickRate);
-    static void parsePopulation(const Json& j, TrafficRules& r, const std::vector<std::string>& typeIds, uint32_t tickRate);
-    struct Place {
-        uint16_t kind = 0; Vec2 pos{}; int32_t cell = -1; Entity object = kNullEntity;
-        int32_t stop = -1;                   // the nearest bus stop (within population.stopRange)
-        int32_t piece = -1; int8_t dir = 1; Real along{};   // the kerb his car stands at: road piece, side, where
-    };
-    const std::vector<Place>& places() const { return places_; }
-    // A city with many heroes (a server): the limits of cars and people on the streets are the rules' ones times
-    // percent / 100 (100: as in the rules). Not part of the saved state: the host sets it again after a load.
-    void scaleLimits(int percent);
-    size_t lineCount() const { return lines_.size(); }
-    const std::string& lineId(int line) const { static const std::string none; return line >= 0 && size_t(line) < lines_.size() ? lines_[size_t(line)].id : none; }
-    const std::vector<int32_t>& lineStops(int line) const { return lines_[size_t(line)].stops; }
-    int minuteOfDay(Simulation& sim) const;  // 0..1439
-    const TrafficCitizen* citizenOf(Simulation& sim, Entity person) const;   // a person on the street or the car he drives
-    int present(Simulation& sim, int place) const;   // workers at work in the place now (a shop is open when > 0)
-    static void parseCity(const Json& j, TrafficRules& r, const std::vector<std::string>& typeIds, uint32_t tickRate);
-    int kindOf(Simulation& sim, Entity vehicle) const;   // TrafficKind of a traffic car, -1: not one
-    bool onRoad(Vec2 p) const;               // a road cell (piece or junction)
-    uint32_t offset(int junction) const { return junction >= 0 && size_t(junction) < offset_.size() ? offset_[size_t(junction)] : 0; }
-    int stripAt(int cell) const { return cell >= 0 && size_t(cell) < stripAt_.size() ? stripAt_[size_t(cell)] : -1; }
-
-// Project-owned jobs reuse the authoritative lane planner and citizen scheduler.
-     bool projectRoute(Simulation& sim, TrafficCar& c, Vec2 goal, Vec2 pos, Vec2 fwd) {
-         if (!roadSpot(goal, 10, c.destPiece, c.destAlong)) return false;
-         c.task=250; return reroute(sim,c,pos,fwd);
-     }
-     bool projectSidewalk(Vec2 p) const {
-         int x=int(p.x.floorInt()),z=int(p.y.floorInt());
-         return x>=0&&z>=0&&x<net_.w&&z<net_.h&&side_[size_t(z*net_.w+x)];
-     }
-     bool projectOnShift(const TrafficCitizen& c, int minute) const { return onShift(c,minute,0); }
-     bool projectReturnCar(Simulation& sim, TrafficStore& st, int id, Entity car);
-    void projectHome(Simulation& sim, TrafficStore& st, int id) { depart(sim,st,id,kCitizenToHome); }
-private:
-    struct Strip { int32_t piece = -1, junction = -1; uint8_t axis = 0; };
-    struct BusStop { int32_t piece = -1; int8_t dir = 1; Real along{}; Vec2 kerb{}; };
-    struct Siren { Vec2 pos{}, fwd{}; };
-    struct Station { int32_t piece = -1; int8_t dir = 1; Real along{}; Vec2 pos{}; };
-    struct Ring { bool on = false; Real x0{}, z0{}, x1{}, z1{}; };   // lane round the island of a junction
-    void focus(Simulation& sim, std::vector<Vec2>& out) const;
-    void syncLights(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
-    void placeLightsAt(Simulation& sim, TrafficStore& st, int junction);
-    void updateLights(Simulation& sim, TrafficStore& st);
-    void findStops(Simulation& sim);
-    // the living city (TrafficCity.cpp)
-    void setupCity(Simulation& sim);
-    void incidents(Simulation& sim, TrafficStore& st);
-    void responders(Simulation& sim, TrafficStore& st);
-    bool dispatch(Simulation& sim, TrafficStore& st, TrafficIncident& inc, int service);
-    void finish(Simulation& sim, TrafficStore& st, TrafficCar& c, bool done);
-    void resolve(Simulation& sim, TrafficStore& st, TrafficIncident& inc);
-    void dropCall(Simulation& sim, TrafficStore& st, TrafficCar& c);
-    bool roadSpot(Vec2 p, int radius, int32_t& piece, Real& along) const;
-    int exitToward(int junction, int inSide, int32_t fromPiece, int32_t destPiece) const;
-    bool isCasualtyType(uint16_t t) const;
-    bool stripAtEnd(const lib::mechanics::TrafficPiece& p, int end) const;   // a crossing strip on the last row before the junction
-    void passengers(Simulation& sim, TrafficStore& st, const BusStop& stop, const TrafficCar& bus);
-    // bus lines (TrafficCommute.cpp)
-    struct BusLine {
-        std::string id;
-        std::vector<int32_t> via;            // road pieces the loop goes through, in order
-        struct Step { int32_t piece; int8_t dir; uint16_t leg; };
-        std::vector<Step> path;              // the loop: lane by lane, with the via point headed for
-        std::vector<int32_t> stops;          // its stops, in the order of the loop
-    };
-    void setupLines();
-    void gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
-    void gangEnd(Simulation& sim, TrafficStore& st, uint8_t state, bool paid);
-    void busGone(Simulation& sim, TrafficStore& st, Entity bus);
-    int busDrivers(TrafficStore& st) const;           // depot: drivers at work now (-1: no depot crew rule)
-    const BusLine::Step* depotStep(int line) const;   // depot: the step of the line nearest the depot
-    // cars
-    void cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
-    bool spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist, uint8_t kind, int service = -1, Entity* out = nullptr);
-    void extendRoute(Simulation& sim, TrafficCar& c);
-    bool reroute(Simulation& sim, TrafficCar& c, Vec2 pos, Vec2 fwd);
-    void plan(Simulation& sim, TrafficStore& st, TrafficCar& c);
-    // people
-    void people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
-    bool spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist);
-    void adoptPeople(Simulation& sim, TrafficStore& st);
-    bool newWalk(Simulation& sim, TrafficPerson& p, const Vec2* threat, int goalCell = -1);
-    void setupPopulation(Simulation& sim, const Json& map);
-    void populate(Simulation& sim, TrafficStore& st);
-    void population(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci);
-    bool onShift(const TrafficCitizen& c, int minute, int lead) const;
-    // getting there (TrafficCommute.cpp)
-    void setupCommute();
-    void travel(Simulation& sim, TrafficCitizen& c, uint8_t leg, Vec2 from) const;   // unseen from here on this leg
-    bool travelAt(TrafficCitizen& c, uint8_t leg, Vec2 from, uint32_t start, uint32_t rate) const;
-    bool advanceVirtualTrip(TrafficCitizen& c, uint32_t now, uint32_t rate) const;
-    Vec2 legTarget(const TrafficCitizen& c) const;
-    uint32_t tripTicks(const TrafficCitizen& c, int from, int to, uint32_t rate) const;
-    void depart(Simulation& sim, TrafficStore& st, int32_t id, uint8_t state);
-    void arrive(TrafficCitizen& c) const;
-    int destOf(const TrafficCitizen& c) const { return c.via && c.school >= 0 ? c.school : c.state == kCitizenToWork ? c.work : c.home; }   // where this stretch ends
-    bool citizenStep(Simulation& sim, TrafficStore& st, TrafficPerson& p, Vec2 pos);   // true: a walk was planned
-    void citizenUnseen(Simulation& sim, TrafficStore& st, TrafficPerson& p, Vec2 pos); // his body leaves the street
-    Entity citizenPerson(Simulation& sim, TrafficStore& st, int32_t id, Vec3 spot, int goalCell);
-    bool walkTo(Simulation& sim, TrafficPerson& p, int goalCell);
-    int sidewalkNear(Vec2 p, int radius, bool mainFirst = false) const;
-    bool kerbFree(Simulation& sim, int32_t piece, int dir, Real along, Entity self) const;
-    bool exitBlocked(Simulation& sim, const TrafficCar& c, size_t i, Real halfLen) const;
-    bool kerbSpot(Simulation& sim, const Place& pl, int dir, Real& along, Entity self, const Real* from, Real ahead) const;
-    static bool hasLivePassengers(const World& world, Entity vehicle);
-    void keepCar(Simulation& sim, TrafficStore& st, TrafficCitizen& c, const std::vector<Vec2>& foci, int& parked);
-    bool startTrip(Simulation& sim, TrafficStore& st, int32_t id, Entity car);          // out of the parking lane
-    bool spawnTrip(Simulation& sim, TrafficStore& st, int32_t id, Vec2 at);             // into sight, already driving
-    void trips(Simulation& sim, TrafficStore& st);
-    void tripGone(Simulation& sim, TrafficStore& st, TrafficCar& c);                    // the car leaves the street
-    Entity tripDriverOut(Simulation& sim, TrafficStore& st, TrafficCar& c, Vec3 spot, bool passable);
-    Real tripShift(Simulation& sim, const TrafficCar& c, Vec2 pos, Vec2 fwd, Vec2 target) const;
-    bool busCitizen(Simulation& sim, TrafficStore& st, int stop, TrafficPerson* p, const TrafficCar& bus);
-    void startLeg(Simulation& sim, TrafficPerson& p);
-    void nextPoint(Simulation& sim, TrafficPerson& p);
-    void panic(Simulation& sim, TrafficPerson& p, Vec2 threat);
-    bool isPersonType(uint16_t t) const;
-    uint16_t pick(Simulation& sim, const std::vector<TrafficWeighted>& list) const;
-
-    GameHost* m_ = nullptr;
-    TrafficRules rules_;
-    bool coldTripCatchUp_ = false; // authored root simulationLod opt-in; never serialized runtime state
-    bool base_ = false; int baseLimits_[4] = {0, 0, 0, 0};   // scaleLimits: the rules' own limits
-    lib::mechanics::TrafficNet net_;
-    std::vector<std::array<Real, 4>> noParking_;   // map traffic.noParking: [x0, z0, x1, z1] cell rectangles where nobody parks
-    std::vector<uint32_t> offset_;           // per junction: signal phase offset (ticks)
-    std::vector<uint8_t> walk_;              // per cell: sidewalk or crossing (pedestrian graph)
-    std::vector<int32_t> stripAt_;           // per cell: crossing strip or -1
-    std::vector<Strip> strips_;
-    std::vector<uint8_t> side_;              // per cell: sidewalk
-    std::vector<BusStop> stops_;             // sorted by (piece, along)
-    std::vector<std::vector<int32_t>> jbucket_;   // signalised junctions by 16-cell bucket (lights near the heroes)
-    int bw_ = 0, bh_ = 0;
-    std::vector<Place> places_;              // homes and workplaces (map objects and the map's "places")
-    std::vector<std::vector<Station>> stations_;   // per service
-    std::vector<Vec2> lots_;
-    std::vector<Ring> ring_;                 // per junction: the way round its island (roundabouts, monuments)
-    std::vector<uint8_t> deadEnd_;           // per piece * 2 + end: driving toward that end leads only into dead ends
-    struct Occupied { int32_t junction; uint16_t count; bool longOne; };
-    std::vector<Occupied> occupied_;         // island junctions with traffic inside this tick, ascending (derived)
-    std::vector<Siren> sirens_;              // emergency vehicles this tick (derived)
-    Real mpc_ = Real::fromInt(4);          // metres per cell (rules driving)
-    int32_t mainIsland_ = -1;                // the biggest one: doors and bus stops open onto it when they can
-    std::vector<int32_t> island_;            // per cell: which connected part of the pedestrian graph it is in (-1: none)
-    std::vector<BusLine> lines_;
-    std::vector<std::pair<int32_t, int32_t>> gangTargets_;   // place, loot
-    std::vector<int32_t> stopCell_;          // per bus stop: the sidewalk cell people wait on (-1: none)
-    mutable lib::mechanics::TrafficWalkSearch search_;   // work arrays of the long walks (derived)
+struct TrafficPlace {
+    uint16_t kind = 0; Vec2 pos{}; int32_t cell = -1; Entity object = kNullEntity;
+    int32_t stop = -1;                   // the nearest bus stop (within population.stopRange)
+    int32_t piece = -1; int8_t dir = 1; Real along{};   // the kerb his car stands at: road piece, side, where
 };
+struct TrafficStrip { int32_t piece = -1, junction = -1; uint8_t axis = 0; };
+struct TrafficBusStop { int32_t piece = -1; int8_t dir = 1; Real along{}; Vec2 kerb{}; };
+struct TrafficSiren { Vec2 pos{}, fwd{}; };
+struct TrafficStation { int32_t piece = -1; int8_t dir = 1; Real along{}; Vec2 pos{}; };
+struct TrafficRing { bool on = false; Real x0{}, z0{}, x1{}, z1{}; };   // lane round the island of a junction
+struct TrafficBusLine {
+    std::string id;
+    std::vector<int32_t> via;            // road pieces the loop goes through, in order
+    struct Step { int32_t piece; int8_t dir; uint16_t leg; };
+    std::vector<Step> path;              // the loop: lane by lane, with the via point headed for
+    std::vector<int32_t> stops;          // its stops, in the order of the loop
+};
+struct TrafficOccupied { int32_t junction; uint16_t count; bool longOne; };
+
+// The traffic world: setup-time data (read-only after setup, except scaleLimits from the host) and the derived
+// per-tick scratch. GameHost-free; set only in games with traffic. The config resource holds both behind shared
+// pointers, so world snapshots copy two pointers. Mutable state: the TrafficStore resource and the TrafficCar /
+// TrafficPerson components.
+struct TrafficData {
+    TrafficRules rules;
+    bool coldTripCatchUp = false; // authored root simulationLod opt-in; never serialized runtime state
+    bool base = false; int baseLimits[4] = {0, 0, 0, 0};   // scaleLimits: the rules' own limits
+    lib::mechanics::TrafficNet net;
+    std::vector<std::array<Real, 4>> noParking;   // map traffic.noParking: [x0, z0, x1, z1] cell rectangles where nobody parks
+    std::vector<uint32_t> offset;           // per junction: signal phase offset (ticks)
+    std::vector<uint8_t> walk;              // per cell: sidewalk or crossing (pedestrian graph)
+    std::vector<int32_t> stripAt;           // per cell: crossing strip or -1
+    std::vector<TrafficStrip> strips;
+    std::vector<uint8_t> side;              // per cell: sidewalk
+    std::vector<TrafficBusStop> stops;             // sorted by (piece, along)
+    std::vector<std::vector<int32_t>> jbucket;   // signalised junctions by 16-cell bucket (lights near the heroes)
+    int bw = 0, bh = 0;
+    std::vector<TrafficPlace> places;              // homes and workplaces (map objects and the map's "places")
+    std::vector<std::vector<TrafficStation>> stations;   // per service
+    std::vector<Vec2> lots;
+    std::vector<TrafficRing> ring;                 // per junction: the way round its island (roundabouts, monuments)
+    std::vector<uint8_t> deadEnd;           // per piece * 2 + end: driving toward that end leads only into dead ends
+    Real mpc = Real::fromInt(4);          // metres per cell (rules driving)
+    int32_t mainIsland = -1;                // the biggest one: doors and bus stops open onto it when they can
+    std::vector<int32_t> island;            // per cell: which connected part of the pedestrian graph it is in (-1: none)
+    std::vector<TrafficBusLine> lines;
+    std::vector<std::pair<int32_t, int32_t>> gangTargets;   // place, loot
+    std::vector<int32_t> stopCell;          // per bus stop: the sidewalk cell people wait on (-1: none)
+};
+struct TrafficScratch {
+    std::vector<TrafficOccupied> occupied;         // island junctions with traffic inside this tick, ascending (derived)
+    std::vector<TrafficSiren> sirens;              // emergency vehicles this tick (derived)
+    lib::mechanics::TrafficWalkSearch search;   // work arrays of the long walks (derived)
+};
+struct TrafficConfig { std::shared_ptr<TrafficData> data; std::shared_ptr<TrafficScratch> scratch; };
+const TrafficData* trafficData(const World& w);   // null: the game has no traffic
+
+void hashTraffic(Simulation& sim, Hasher& h);
+void ioTraffic(Simulation& sim, Archive& a);
+TrafficRules parseTraffic(const Json& j, const std::vector<std::string>& ids, uint32_t tickRate);
+void parseTrafficCity(const Json& j, TrafficRules& r, const std::vector<std::string>& ids, uint32_t rate);
+void parseTrafficGangs(const Json& j, TrafficRules& r, const std::vector<std::string>& ids, uint32_t rate);
+void parseTrafficPopulation(const Json& j, TrafficRules& r, const std::vector<std::string>& ids, uint32_t rate);
+void setupTraffic(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map);
+void tickTraffic(Simulation& sim, GameHost& m);
+void tickTrafficCollect(Simulation& sim);
+bool trafficActive(const TrafficData& T);
+bool trafficAiInput(Simulation& sim, Entity vehicle, lib::mechanics::VehicleInput& out);
+const TrafficCitizen* trafficCitizenOf(Simulation& sim, Entity e);
+int trafficJunctionAt(const TrafficData& T, Real x, Real z);
+int trafficKindOf(Simulation& sim, Entity vehicle);
+lib::mechanics::TrafficLight trafficLight(Simulation& sim, int j, lib::mechanics::TrafficAxis axis);
+size_t trafficLineCount(const TrafficData& T);
+const std::string& trafficLineId(const TrafficData& T, int line);
+const std::vector<int32_t>& trafficLineStops(const TrafficData& T, int line);
+int trafficMinuteOfDay(Simulation& sim);
+const lib::mechanics::TrafficNet& trafficNet(const TrafficData& T);
+uint32_t trafficOffset(const TrafficData& T, int junction);
+bool trafficOnRoad(const TrafficData& T, Vec2 p);
+const std::vector<TrafficPlace>& trafficPlaces(const TrafficData& T);
+int trafficPresent(Simulation& sim, int place);
+void trafficProjectHome(Simulation& sim, GameHost& m, TrafficStore& st, int id);
+bool trafficProjectOnShift(const TrafficData& T, const TrafficCitizen& c, int minute);
+bool trafficProjectReturnCar(Simulation& sim, GameHost& m, TrafficStore& st, int id, Entity car);
+bool trafficProjectRoute(Simulation& sim, TrafficCar& c, Vec2 goal, Vec2 pos, Vec2 fwd);
+bool trafficProjectSidewalk(const TrafficData& T, Vec2 p);
+uint32_t trafficReport(Simulation& sim, uint8_t kind, Vec2 pos, Entity subject = kNullEntity, Entity offender = kNullEntity, bool witnessed = false);
+const TrafficRules& trafficRules(const TrafficData& T);
+// A city with many heroes (a server): the limits of cars and people on the streets are the rules' ones times
+// percent / 100 (100: as in the rules). Not part of the saved state: the host sets it again after a load.
+void trafficScaleLimits(World& w, int percent);
+TrafficStore* trafficStore(Simulation& sim);
+int trafficStripAt(const TrafficData& T, int cell);
+void trafficUnitDied(Simulation& sim, Entity e);
+bool trafficWalkAllowed(Simulation& sim, int strip);
 
 } // namespace aiverse::game

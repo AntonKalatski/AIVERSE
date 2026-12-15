@@ -7,7 +7,6 @@
 
 TEST(raid_sample_bot_extracts_and_receipt) {
     auto sim = raidSample("salvage.json", 3);
-    auto& m = mod(*sim);
     CHECK(game::raidActive(sim->world()));
     const int res = runBots(*sim, 320);
     auto& st = raidStore(*sim);
@@ -183,7 +182,7 @@ TEST(raid_rules_errors_and_untouched_games) {
 }
 
 // A directly controlled hero as the raider (agent-df-hero-net): it ignores move orders, so the raid bot steers its stick
-// (DirectControl::steerCommand -> kCmdDirectControl) around the wall to the extraction point and channels there.
+// (directControlSteerCommand -> kCmdDirectControl) around the wall to the extraction point and channels there.
 TEST(raid_bot_steers_a_topdown_hero_to_extraction) {
     const std::string rules = R"J({
       "resources": {"coins": {"start": 0}},
@@ -207,8 +206,8 @@ TEST(raid_bot_steers_a_topdown_hero_to_extraction) {
     const std::string map = R"({"size":[32,16],"players":[{"name":"A","team":1}],"terrain":{"rows":[)" + rows +
                             R"(]},"entities":[{"type":"runner","owner":1,"pos":[4.5,8.5]}]})";
     auto sim = makeSimJson(rules, map, 2);
-    auto* td = mod(*sim).directControl();
-    CHECK(td && td->active() && td->heroOf(*sim, 1).valid());
+    const auto* td = game::directControlRules(sim->world());
+    CHECK(td && game::directControlHeroOf(*sim, 1).valid());
     runBots(*sim, 60);
     CHECK(!raidPlayers(*sim).empty() && raidPlayers(*sim)[0]->status == uint8_t(game::RaidStatus::Extracted));
     // it walked (stick input), not teleported: the hero's pilot saw kCmdDirectControl commands

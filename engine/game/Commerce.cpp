@@ -462,7 +462,7 @@ bool commerceVisit(Simulation& sim, GameHost& m, int premise) {
     return true;
 }
 
-const char* commerceRefusal(Simulation& sim, GameHost& m, uint8_t slot, CommerceOp op, int premise, int64_t value) {
+const char* commerceRefusal(Simulation& sim, GameHost&, uint8_t slot, CommerceOp op, int premise, int64_t value) {
     const CommerceRules& R = rulesOf(sim.world());
     auto* st = commerceStore(sim);
     if (!st) return "no commerce in this game";
@@ -479,8 +479,8 @@ const char* commerceRefusal(Simulation& sim, GameHost& m, uint8_t slot, Commerce
     }
     if (premise < 0 || premise >= int(st->premises.size())) return "no such premises";
     const Premise& p = st->premises[size_t(premise)];
-    if (R.range > Real{} && m.directControl() && m.directControl()->active()) {
-        const Entity hero = m.directControl()->heroOf(sim, slot);
+    if (R.range > Real{} && directControlRules(sim.world())) {
+        const Entity hero = directControlHeroOf(sim, slot);
         if (hero.valid() && sim.world().alive(hero) && flat(sim.world().get<Transform>(hero).pos - p.at).length() > R.range) return "too far";
     }
     if (p.isPublic && op != CommerceOp::Purchase) return "not for sale";
@@ -649,11 +649,11 @@ void tickCommerce(Simulation& sim, GameHost& m) {
     const CommerceRules& R = rulesOf(sim.world());
     auto* st = commerceStore(sim);
     if (!st) return;
-    if (sim.tick() % 10 == 0 && m.directControl() && m.directControl()->active()) {   // who came by his business today
+    if (sim.tick() % 10 == 0 && directControlRules(sim.world())) {   // who came by his business today
         for (size_t pl = 1; pl < st->slotRec.size(); ++pl) {
             const uint16_t rec = st->slotRec[pl];
             if (!rec) continue;
-            const Entity hero = m.directControl()->heroOf(sim, uint8_t(pl));
+            const Entity hero = directControlHeroOf(sim, uint8_t(pl));
             if (!hero.valid() || !sim.world().alive(hero)) continue;
             const Vec3 hp = sim.world().get<Transform>(hero).pos;
             const Real reach = fxMax(R.range, Real::fromInt(2));

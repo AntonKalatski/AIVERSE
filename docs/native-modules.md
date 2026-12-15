@@ -239,7 +239,7 @@ module's own; view scripts and the client read them like any other event.
 
 `GameCore::mapData()` is the map the match was set up from (kept only for games that list native modules): `setup`
 reads the module's own map blocks from it, `config` stays the place for rules-level defaults. Other engine systems a
-module may build on: `environment()` (weather, wind, zones, splines: `def()` / `state()`, `killedByWeather`),
+module may build on: the environment (weather, wind, zones, splines: `environmentDef(world)` / `envState(sim)`, `envKilledByWeather`),
 `payloadAccepts` (the unit filter of an ability's payload), `releaseUnit` (one unit leaves a garrison for a target the
 way sends do), `onScreen` / `setScreenCenter` (multiscreen maps).
 

@@ -110,12 +110,12 @@ void GameCore::sysNeutrals(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     std::vector<std::pair<Entity, Vec3>> moves;
-    const bool enc = encounters_ && encounters_->active();
+    const bool enc = encounterConfig(w) != nullptr;
     w.each<Guard, Unit, Transform>([&](Entity e, Guard& g, Unit& u, Transform& tr) {
         const UnitType& t = rules_.types[u.type];
         auto* m = w.tryGet<Mobile>(e);
         if (!m) return;
-        if (enc && encounters_->drives(w.get<Owner>(e).player, u.type)) return;   // rules "encounters" walk it (Encounters.cpp)
+        if (enc && encDrives(w, w.get<Owner>(e).player, u.type)) return;   // rules "encounters" walk it (Encounters.cpp)
         Real fromHome = dist2D(tr.pos, g.home);
         if (t.wanders) {
             if (!m->moving && sim.tick() >= g.nextWander) {
