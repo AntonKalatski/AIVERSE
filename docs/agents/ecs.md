@@ -406,3 +406,11 @@ Use free functions from `engine/game/Sensors.h`: `setupSensors`, `sensorRules(wo
 `engine/game/Prompts.h` over the existing prompt store resource: `setupPrompts`, `promptStore`, `promptCommand`,
 `hashPrompts`, `ioPrompts`, `promptOf`, `promptPicks`, `showPrompt`, `closePrompt`. Save layout and hash are unchanged.
 GameHost virtual count 39 → 37.
+
+## ECS-only migration E3.2: careers leave GameCore (2026-12-15)
+The `Career` subsystem object (GameCore `career_`, `GameHost::career()` virtual) is gone. The rules are the resource
+`CareerRules` (set with `CareerStore` only when the rules have "careers"); progress stays `SideCareer` on the seats.
+Free functions in `engine/game/Career.h`: `parseCareers`, `setupCareers`, `careerRules(world)` (null: no careers),
+`careerCommand`, `hashCareers`, `ioCareers`, `careerIndex`, `careerProgress`, `careerRank`, `careerHasPerk`,
+`careerJoin`, `careerLeave`, `careerAdd`, `careerSave`, `careerLoad`, `careerClear`. Save layout and hash unchanged.
+GameHost virtual count 37 → 36.

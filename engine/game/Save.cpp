@@ -453,7 +453,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     if (env_ && env_->active()) env_->io(sim, a);            // map environment (games with one only)
     if (driving_ && driving_->active()) driving_->io(sim, a);   // vehicles (games with rules "driving" only)
     if (commerce_ && commerce_->active()) commerce_->io(sim, a);   // premises and accounts (games with rules "commerce" only)
-    if (career_ && career_->active()) career_->io(sim, a);         // career ladders (games with rules "careers" only)
+    ioCareers(sim, a);         // career ladders (games with rules "careers" only)
     ioPrompts(sim, a);      // open prompts (games with rules "prompts" only)
     if (fieldOps_ && fieldOps_->active()) fieldOps_->io(sim, a);   // countdowns, stockpiles, wind (games with field operations only)
     if (!ioModesState(*this, sim, a)) return false;           // match modes (games with modes only, Modes.cpp)

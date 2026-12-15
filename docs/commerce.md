@@ -61,7 +61,7 @@ nothing changes for a single-player game. A server sets `"accounts": "external"`
 - Lua: `commerce.premise(i).owner` / `.tenant` are the slot of whoever is in the match (255: his player is away,
   0: the city); `.owner_account` / `.tenant_account` are the ids; `commerce.account(player).id`.
 
-Careers travel with the account as data: `Career::save(sim, slot)` / `load` / `clear` (docs/careers.md).
+Careers travel with the account as data: `careerSave(world, slot)` / `careerLoad` / `careerClear` (docs/careers.md).
 
 ## Deals
 

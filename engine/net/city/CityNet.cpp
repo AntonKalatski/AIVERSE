@@ -179,7 +179,7 @@ bool Server::seat(Peer& p, uint8_t slot, const std::string& player) {
         saved = accounts_ ? accounts_->enter(player) : Json{};
         if (saved.isObject() && !c->accountById(*sim_, p.account)) c->importAccount(*sim_, p.account, saved["commerce"]);
         if (!c->bind(*sim_, slot, p.account)) { p.account = 0; return false; }
-        if (game::Career* k = module().career(); k && saved.isObject() && saved.has("career")) k->load(*sim_, slot, saved["career"]);
+        if (game::careerRules(sim_->world()) && saved.isObject() && saved.has("career")) game::careerLoad(sim_->world(), slot, saved["career"]);
     }
     if (opt_.emptySeats) {   // his hero walks in: where he left, else at the seat's place on the map
         game::DirectControlPilot& pilot = game::sideOf<game::DirectControlPilot>(sim_->world(), slot);
@@ -260,7 +260,7 @@ void Server::store(Peer& p, bool leaving) {
     if (!accounts_ || p.player.empty() || !p.account) return;
     Json doc = Json::object();
     doc.set("commerce", module().commerce()->exportAccount(*sim_, p.account));
-    if (game::Career* k = module().career()) doc.set("career", k->save(*sim_, p.slot));
+    doc.set("career", game::careerSave(sim_->world(), p.slot));
     if (const Entity hero = module().directControl()->heroOf(*sim_, p.slot); hero.valid() && sim_->world().alive(hero)) {
         const Vec3 at = sim_->world().get<Transform>(hero).pos;
         Json pos = Json::array();
@@ -278,7 +278,7 @@ void Server::leave(Peer& p) {
     store(p, true);
     if (p.account) {
         module().commerce()->unbind(*sim_, p.slot);
-        if (game::Career* k = module().career()) k->clear(*sim_, p.slot);
+        game::careerClear(sim_->world(), p.slot);
     }
     if (opt_.emptySeats) {   // his hero leaves the city with him
         game::DirectControlPilot& pilot = game::sideOf<game::DirectControlPilot>(sim_->world(), p.slot);

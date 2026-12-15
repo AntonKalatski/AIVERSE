@@ -78,8 +78,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     driving_->setup(sim, *this, rulesJson);
     commerce_ = std::make_unique<Commerce>();   // premises, businesses, the bank (rules "commerce"); nothing without the block
     commerce_->setup(sim, *this, rulesJson, mapIn);
-    career_ = std::make_unique<Career>();   // career ladders (rules "careers"); nothing without the block
-    career_->setup(sim, *this, rulesJson);
+    setupCareers(sim, rulesJson);   // career ladders (rules "careers"); nothing without the block
     setupPrompts(sim, rulesJson);   // script choice menus (rules "prompts": PromptStore resource); nothing without the key
     setupSensors(sim, *this, rulesJson);   // radar, sonar, jammers, stealth, underwater (SensorRules resource); nothing without them
     fieldOps_ = std::make_unique<FieldOps>();   // repair / reclaim / stockpiles / ambient income ... ; nothing without the blocks
@@ -1288,7 +1287,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
     if (progression_ && progression_->command(sim, cmd)) return;   // kCmdProgression (Progression.cpp)
     if (promptCommand(sim, *this, cmd)) return;     // kCmdPrompt (Prompts.cpp)
     if (fieldOps_ && fieldOps_->command(sim, cmd)) return;   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct (FieldOps.cpp)
-    if (career_ && career_->command(sim, cmd)) return;       // kCmdCareer (Career.cpp)
+    if (careerCommand(sim, cmd)) return;       // kCmdCareer (Career.cpp)
     if (commerce_ && commerce_->command(sim, cmd)) return;   // kCmdCommerce (Commerce.cpp)
     if (driving_ && driving_->command(sim, cmd)) return;   // kCmdDirectControlEnter (Driving.cpp)
     if (arsenal_ && arsenal_->command(sim, cmd)) return;   // kCmdDirectControlWeapon (Arsenal.cpp)
@@ -2002,7 +2001,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.commerce");
     if (commerce_ && commerce_->active()) commerce_->hash(sim, h);   // games with rules "commerce" only
     h.section("game.career");
-    if (career_ && career_->active()) career_->hash(sim, h);         // games with rules "careers" only
+    hashCareers(sim, h);         // games with rules "careers" only
     h.section("game.prompts");
     hashPrompts(sim, h);      // games with rules "prompts" only
     h.section("game.fieldOps");

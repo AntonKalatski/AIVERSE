@@ -20,8 +20,6 @@ namespace aiverse { class Simulation; class Hasher; class Archive; struct Comman
 
 namespace aiverse::game {
 
-class GameHost;
-
 struct CareerRank {
     std::string name;
     Real points;                        // reached at this many
@@ -57,36 +55,27 @@ struct CareerStore {
 enum class CareerOp : uint8_t { None, Join, Leave };
 inline int64_t careerPack(CareerOp op, int career) { return int64_t(op) | int64_t(career) << 8; }
 
-class Career {
-public:
-    bool active() const { return rules_.enabled; }
-    const CareerRules& rules() const { return rules_; }
-    static CareerRules parse(const Json& j);   // throws readable errors
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson);
-    bool command(Simulation& sim, const Command& cmd);   // true: kCmdCareer handled
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    CareerStore* store(Simulation& sim) const;
+// Careers as ECS (E3.2): the rules are the CareerRules resource (present only when the rules have "careers"),
+// the progress is SideCareer on the seats; everything else is a free function. Null rules: every query is empty.
+CareerRules parseCareers(const Json& j);                        // throws readable errors
+void setupCareers(Simulation& sim, const Json& rulesJson);      // sets or erases CareerRules / CareerStore
+const CareerRules* careerRules(const World& w);                 // null: the game has no careers
+bool careerCommand(Simulation& sim, const Command& cmd);        // true: kCmdCareer handled
+void hashCareers(Simulation& sim, Hasher& h);
+void ioCareers(Simulation& sim, Archive& a);
 
-    int find(const std::string& id) const;
-    const CareerProgress* progress(Simulation& sim, uint8_t player, int career) const;
-    int rank(Simulation& sim, uint8_t player, int career) const;          // rank index, -1: not on this career
-    bool hasPerk(Simulation& sim, uint8_t player, const std::string& perk) const;
-    // simulation code only
-    bool join(Simulation& sim, uint8_t player, int career);               // false: already in, or unknown
-    bool leave(Simulation& sim, uint8_t player, int career);              // the points are lost
-    int add(Simulation& sim, uint8_t player, int career, Real points);   // ranks gained (negative: lost); 0 when not joined
-    // A player's careers as data that outlives the match (a server keeps it with his account): {"police": raw points}.
-    // load replaces what the slot has (unknown careers are skipped); clear empties the slot for the next player.
-    Json save(Simulation& sim, uint8_t player) const;
-    void load(Simulation& sim, uint8_t player, const Json& data);
-    void clear(Simulation& sim, uint8_t player);
-
-private:
-    int rankOf(const CareerType& c, Real points) const;
-
-    GameHost* m_ = nullptr;
-    CareerRules rules_;
-};
+int careerIndex(const World& w, const std::string& id);         // -1: unknown
+const CareerProgress* careerProgress(const World& w, uint8_t player, int career);
+int careerRank(const World& w, uint8_t player, int career);     // rank index, -1: not on this career
+bool careerHasPerk(const World& w, uint8_t player, const std::string& perk);
+// simulation code only
+bool careerJoin(World& w, uint8_t player, int career);          // false: already in, or unknown
+bool careerLeave(World& w, uint8_t player, int career);         // the points are lost
+int careerAdd(World& w, uint8_t player, int career, Real points);   // ranks gained (negative: lost); 0 when not joined
+// A player's careers as data that outlives the match (a server keeps it with his account): {"police": raw points}.
+// load replaces what the slot has (unknown careers are skipped); clear empties the slot for the next player.
+Json careerSave(const World& w, uint8_t player);
+void careerLoad(World& w, uint8_t player, const Json& data);
+void careerClear(World& w, uint8_t player);
 
 } // namespace aiverse::game

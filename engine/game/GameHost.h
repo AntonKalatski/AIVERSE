@@ -14,7 +14,7 @@
 
 namespace aiverse::game {
 
-class Arsenal; class Career; class Commerce; class Driving; class Encounters; class Environment; class FieldOps;
+class Arsenal; class Commerce; class Driving; class Encounters; class Environment; class FieldOps;
 class GridFields; class Progression; class Raid; class DirectControl; class Traffic;
 
 class GameHost {
@@ -26,7 +26,6 @@ public:
 
     // systems (null before setup; check active())
     virtual Arsenal* arsenal() const = 0;
-    virtual Career* career() const = 0;
     virtual Commerce* commerce() const = 0;
     virtual Driving* driving() const = 0;
     virtual Encounters* encounters() const = 0;

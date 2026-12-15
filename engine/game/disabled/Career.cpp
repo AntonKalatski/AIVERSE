@@ -14,28 +14,27 @@ namespace {
 }
 } // namespace
 
-CareerRules Career::parse(const Json& j) {
+CareerRules parseCareers(const Json& j) {
     if (j.isObject()) missingModule();
     return {};
 }
-void Career::setup(Simulation&, GameHost& m, const Json& rulesJson) {
-    m_ = &m;
+void setupCareers(Simulation&, const Json& rulesJson) {   // nothing is set: careerRules() stays null
     if (rulesJson["careers"].isObject()) missingModule();
 }
-bool Career::command(Simulation&, const Command&) { return false; }
-void Career::hash(Simulation&, Hasher&) const {}
-void Career::io(Simulation&, Archive&) {}
-CareerStore* Career::store(Simulation&) const { return nullptr; }
-int Career::find(const std::string&) const { return -1; }
-const CareerProgress* Career::progress(Simulation&, uint8_t, int) const { return nullptr; }
-int Career::rank(Simulation&, uint8_t, int) const { return -1; }
-bool Career::hasPerk(Simulation&, uint8_t, const std::string&) const { return false; }
-bool Career::join(Simulation&, uint8_t, int) { return false; }
-bool Career::leave(Simulation&, uint8_t, int) { return false; }
-int Career::add(Simulation&, uint8_t, int, Real) { return 0; }
-Json Career::save(Simulation&, uint8_t) const { return Json(); }
-void Career::load(Simulation&, uint8_t, const Json&) {}
-void Career::clear(Simulation&, uint8_t) {}
+const CareerRules* careerRules(const World&) { return nullptr; }
+bool careerCommand(Simulation&, const Command&) { return false; }
+void hashCareers(Simulation&, Hasher&) {}
+void ioCareers(Simulation&, Archive&) {}
+int careerIndex(const World&, const std::string&) { return -1; }
+const CareerProgress* careerProgress(const World&, uint8_t, int) { return nullptr; }
+int careerRank(const World&, uint8_t, int) { return -1; }
+bool careerHasPerk(const World&, uint8_t, const std::string&) { return false; }
+bool careerJoin(World&, uint8_t, int) { return false; }
+bool careerLeave(World&, uint8_t, int) { return false; }
+int careerAdd(World&, uint8_t, int, Real) { return 0; }
+Json careerSave(const World&, uint8_t) { return Json(); }
+void careerLoad(World&, uint8_t, const Json&) {}
+void careerClear(World&, uint8_t) {}
 
 namespace script {
 namespace {

@@ -52,11 +52,11 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
     const bool mine = p.runBy() != 0 && c->slotOf(*sim_, p.runBy()) == human_;
     title = p.kind;
     if (!title.empty()) title[0] = char(std::toupper(static_cast<unsigned char>(title[0])));
-    if (game::Career* cr = mod().career(); cr && cr->active())   // the place where one signs up for a service
-        for (size_t k = 0; k < cr->rules().careers.size(); ++k) {
-            const game::CareerType& ct = cr->rules().careers[k];
+    if (const game::CareerRules* cr = game::careerRules(sim_->world()))   // the place where one signs up for a service
+        for (size_t k = 0; k < cr->careers.size(); ++k) {
+            const game::CareerType& ct = cr->careers[k];
             if (!ct.open || ct.office.empty() || ct.office != p.kind) continue;
-            const int r = cr->rank(*sim_, human_, int(k));
+            const int r = game::careerRank(sim_->world(), human_, int(k));
             title = ct.name + (r >= 0 ? ": " + ct.ranks[size_t(r)].name : std::string());
             out.push_back({r >= 0 ? "Quit the service" : "Join: " + ct.name, CommerceOp::None, premise, r >= 0 ? 2 : 1, int(k)});
         }
@@ -158,10 +158,10 @@ void GameClient::commerceTop(std::vector<UiItem>& top) {
     const game::CommerceAccount& acc = *mineAcc;
     top.push_back({fmt("Day %u", unsigned(c->day(*sim_) + 1)), "", "", false});
     if (acc.debt > Real{}) top.push_back({fmt("Debt: %lld", whole(acc.debt)), "", "", acc.missed > 0});
-    if (game::Career* cr = mod().career(); cr && cr->active())   // the ranks on the paths the player follows
-        for (size_t k = 0; k < cr->rules().careers.size(); ++k)
-            if (const int r = cr->rank(*sim_, human_, int(k)); r >= 0)
-                top.push_back({cr->rules().careers[k].name + ": " + cr->rules().careers[k].ranks[size_t(r)].name, "", "", false});
+    if (const game::CareerRules* cr = game::careerRules(sim_->world()))   // the ranks on the paths the player follows
+        for (size_t k = 0; k < cr->careers.size(); ++k)
+            if (const int r = game::careerRank(sim_->world(), human_, int(k)); r >= 0)
+                top.push_back({cr->careers[k].name + ": " + cr->careers[k].ranks[size_t(r)].name, "", "", false});
     if (game::promptStore(*sim_))
         if (const game::Prompt* open = game::promptOf(*sim_, human_)) {   // a talk / an offer: it replaces the door menu while open
             if (!open->title.empty()) top.push_back({open->title, "", "", false});

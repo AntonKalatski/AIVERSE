@@ -108,7 +108,7 @@
   "entity_store": 1
  },
  "engine/game/GameHost.h": {
-  "virtual_sim": 37
+  "virtual_sim": 36
  },
  "engine/game/HostSystems.h": {
   "virtual_sim": 8
