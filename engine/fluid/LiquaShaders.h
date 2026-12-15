@@ -88,7 +88,7 @@ void main(){
     vp*=t0;
     vec4 clip=proj*vec4(vp,1.0);float z=clip.z/clip.w;
     gl_FragDepth=cfg.y>0.5?z:z*0.5+0.5;
-    frag=vec4(-vp.z-ref.x,temperature,material,0.5+0.5*seed);
+    frag=vec4(-vp.z-ref.x,temperature,material,1.0);
 })";
 
 inline constexpr const char* kThicknessFragment = R"(
@@ -127,21 +127,24 @@ in vec2 ndc;
 layout(location=0) out vec4 frag;
 void main(){
     ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(tex0,0);
-    vec4 c=texelFetch(tex0,p,0);
-    if(c.a==0.0){frag=c;return;}
-    float d=c.r,px=cfg.x/((d+ref.x)*cam.x)*cam.z*0.5/max(ref.y,1.0);
+    vec4 c=texelFetch(tex0,p,0);bool valid=c.r>0.0;
+    float d=c.r,px=cfg.x/(((valid?d:0.0)+ref.x)*cam.x)*cam.z*0.5/max(ref.y,1.0);
     int radius=int(clamp(px*2.5,1.0,24.0));float sigma=max(float(radius)*0.5,0.5),mu=cfg.x*1.5;
-    ivec2 dir=ivec2(pass.xy);float sum=d,wsum=1.0,seed=c.a;
+    float cs=max(px*0.35,0.5);int crad=int(min(ceil(cs*2.5),24.0)),reach=max(radius,crad);
+    ivec2 dir=ivec2(pass.xy);float sum=valid?d:0.0,wsum=valid?1.0:0.0,cov=c.a,cw=1.0,best=1e9,tsum=valid?c.g:0.0;vec2 gb=c.gb;
     for(int i=1;i<=24;++i){
-        if(i>radius)break;
-        float w=exp(-float(i*i)/(2.0*sigma*sigma));
+        if(i>reach)break;
+        float w=exp(-float(i*i)/(2.0*sigma*sigma)),wc=exp(-float(i*i)/(2.0*cs*cs));
         for(int s=-1;s<=1;s+=2){
             vec4 n=texelFetch(tex0,clamp(p+dir*(i*s),ivec2(0),size-1),0);
-            if(n.a==0.0||n.r<d-mu)continue;
-            sum+=min(n.r,d+mu)*w;seed+=n.a*w;wsum+=w;
+            if(i<=crad){cov+=n.a*wc;cw+=wc;}
+            if(i>radius||n.r<=0.0)continue;
+            if(valid){if(n.r<d-mu)continue;sum+=min(n.r,d+mu)*w;tsum+=(abs(n.b-c.b)<0.5?n.g:c.g)*w;wsum+=w;}
+            else{sum+=n.r*w;wsum+=w;if(float(i)<best){best=float(i);gb=n.gb;}}
         }
     }
-    frag=vec4(sum/wsum,c.g,c.b,seed/wsum);
+    cov/=cw;
+    frag=wsum>0.0?vec4(sum/wsum,valid?tsum/wsum:gb.x,gb.y,cov):vec4(0.0,0.0,0.0,cov);
 })";
 
 // Composite. The surface is read with a depth-aware bilinear filter at fragCoord / divisor (no blocks at half
@@ -162,6 +165,13 @@ vec3 viewAt(vec2 s,float d){d+=ref.x;return vec3(s.x*cam.x*d,s.y*cam.y*d,-d);}
 // glow colour of molten rock by heat 0..1: dark red, orange, yellow-white
 vec3 lavaRamp(float t){return mix(mix(vec3(0.45,0.03,0.0),vec3(1.0,0.30,0.03),smoothstep(0.0,0.55,t)),vec3(1.0,0.75,0.32),smoothstep(0.55,1.0,t));}
 vec3 hash3(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float vnoise(vec3 p){
+    vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+    float a=hash3(i).x,b=hash3(i+vec3(1,0,0)).x,c=hash3(i+vec3(0,1,0)).x,d=hash3(i+vec3(1,1,0)).x;
+    float e=hash3(i+vec3(0,0,1)).x,g=hash3(i+vec3(1,0,1)).x,h=hash3(i+vec3(0,1,1)).x,k=hash3(i+vec3(1,1,1)).x;
+    return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),mix(mix(e,g,f.x),mix(h,k,f.x),f.y),f.z);
+}
+float fbm(vec3 p){return vnoise(p)*0.55+vnoise(p*2.03+3.1)*0.3+vnoise(p*4.1+7.7)*0.15;}
 // distance to the nearest Voronoi cell border (F2 - F1) in world space: crust plates and the cracks between them
 float cells(vec3 p){
     vec3 i=floor(p),f=fract(p);float d1=8.0,d2=8.0;
@@ -171,17 +181,19 @@ float cells(vec3 p){
     }
     return sqrt(d2)-sqrt(d1);
 }
-float near(vec4 s,vec4 r){return (s.a>0.0&&abs(s.r-r.r)<cfg.x*2.0)?1.0:0.0;}
+float near(vec4 s,vec4 r){return (s.r>0.0&&abs(s.r-r.r)<cfg.x*2.0)?1.0:0.0;}
 vec4 surf(vec2 q){
     ivec2 mx=textureSize(tex0,0)-1;vec2 t=q-0.5;ivec2 b=ivec2(floor(t));vec2 f=t-vec2(b);
     vec4 s00=texelFetch(tex0,clamp(b,ivec2(0),mx),0),s10=texelFetch(tex0,clamp(b+ivec2(1,0),ivec2(0),mx),0);
     vec4 s01=texelFetch(tex0,clamp(b+ivec2(0,1),ivec2(0),mx),0),s11=texelFetch(tex0,clamp(b+ivec2(1,1),ivec2(0),mx),0);
     vec4 r=f.x<0.5?(f.y<0.5?s00:s01):(f.y<0.5?s10:s11);
-    if(r.a==0.0)return r;
+    // coverage: bilinear over all four taps (blurred in the smoothing passes; its 0.5 line is the outline)
+    float cov=mix(mix(s00.a,s10.a,f.x),mix(s01.a,s11.a,f.x),f.y);
+    if(r.r<=0.0||cov<0.5)return vec4(0.0);
     float w00=(1.0-f.x)*(1.0-f.y)*near(s00,r),w10=f.x*(1.0-f.y)*near(s10,r);
     float w01=(1.0-f.x)*f.y*near(s01,r),w11=f.x*f.y*near(s11,r);
     vec4 v=(s00*w00+s10*w10+s01*w01+s11*w11)/max(w00+w10+w01+w11,1e-6);
-    return vec4(v.r,v.g,r.b,v.a);
+    return vec4(v.r,v.g,r.b,cov);
 }
 void main(){
     float sc=max(ref.y,1.0);
@@ -209,10 +221,7 @@ void main(){
         t+=texelFetch(tex1,clamp(ivec2(q+o),ivec2(0),size-1),0);
     }
     t/=13.0;float th=t.a;vec3 tint=th>0.0?t.rgb/th:look.rgb;
-    // Metaball edge: the 9-tap thickness falls off smoothly across overlapping spheres, so its iso-line is a smooth
-    // outline instead of the scalloped rim of the splats; lone splats shrink to droplets.
-    float edge=smoothstep(0.22,0.42,th/max(2.0*cfg.x*cfg.z,1e-6));
-    if(edge<=0.0)discard;
+    float edge=smoothstep(0.5,0.62,c.a);   // anti-aliased outline from the blurred coverage
     vec3 L=normalize(light.xyz),H=normalize(L+v);
     float ndl=max(dot(n,L),0.0),ndv=max(dot(n,v),0.0),ndh=max(dot(n,H),0.0);
     float spec=pow(ndh,512.0)*3.0+pow(ndh,48.0)*0.25;
@@ -228,19 +237,23 @@ void main(){
     }
     float hot=heat.y>heat.z?clamp((c.g-heat.z)/(heat.y-heat.z),0.0,1.0):0.0;
     vec3 body=look.rgb*(light.w+ndl);
-    float crack=0.0;
+    float crack=0.0,glow=0.0;
     if(look.a>0.5){   // opaque bodies: world-space plates (crust on lava, clods in mud)
         vec3 o=p0-view[3].xyz,w=vec3(dot(view[0].xyz,o),dot(view[1].xyz,o),dot(view[2].xyz,o));
-        w+=0.12*sin(w.zxy*4.3+w.yzx*2.1);float e=cells(w*2.6),e2=cells(w*7.0+vec3(7.1));
+        float e=cells(w*1.8+0.35*vec3(fbm(w*2.3),fbm(w*2.3+5.2),fbm(w*2.3+9.7)));
         if(heat.x>0.001){
-            crack=max(1.0-smoothstep(0.0,0.03+0.20*hot,e),0.3*(1.0-smoothstep(0.0,0.02+0.05*hot,e2)))*hot;
-            body*=mix(1.0,0.35,hot)*(1.0-0.7*crack);
+            // hot lava is a glowing melt; as it cools a dark crust of broken plates closes over it and only the
+            // cracks between the plates still glow, thinner and dimmer the colder it gets
+            float fb=fbm(w*1.7),melt=smoothstep(0.62,0.9,hot+0.18*(fb-0.5));
+            crack=(1.0-smoothstep(0.0,0.015+0.09*hot,e))*smoothstep(0.3,0.55,fb+0.25*hot)*hot*(1.0-melt);
+            body*=(1.0-melt)*(1.0-0.6*crack);
+            glow=melt*(0.8+0.5*fb)*hot+crack*1.3+hot*hot*hot*0.06;
         }else body*=0.9+0.14*smoothstep(0.05,0.6,e)+0.05*sin(dot(w,vec3(9.1,7.3,8.7)));
     }
     float sheen=look.a*(1.0-hot)*0.35;
     vec3 col=mix(behind,body,look.a);
     col=mix(col,sky,fres*(1.0-look.a*0.8))+vec3(spec)*((1.0-look.a)+sheen);
-    col+=lavaRamp(hot*(0.55+0.45*crack))*heat.x*(hot*hot*hot*0.18+crack*1.5);
+    col+=lavaRamp(hot*(0.7+0.3*crack))*heat.x*glow;
     vec4 clip=proj*vec4(p0,1.0);float z=clip.z/clip.w;
     gl_FragDepth=cfg.y>0.5?z:z*0.5+0.5;
     frag=vec4(col,clamp(alpha+fres*0.5,0.0,1.0)*edge);
@@ -268,7 +281,7 @@ fragment DepthOut fs_depth(SplatOut in [[stage_in]],constant U0& u [[buffer(1)]]
     if(!clipChord(u,vp,(in.centre.z-hz)/vp.z,t0,t1))discard_fragment();
     vp*=t0;
     float4 clip=u.proj*float4(vp,1.0);float z=clip.z/clip.w;
-    DepthOut o;o.depth=u.cfg.y>0.5?z:z*0.5+0.5;o.color=float4(-vp.z-u.ref.x,in.temperature,in.material,0.5+0.5*in.seed);return o;
+    DepthOut o;o.depth=u.cfg.y>0.5?z:z*0.5+0.5;o.color=float4(-vp.z-u.ref.x,in.temperature,in.material,1.0);return o;
 }
 fragment float4 fs_thickness(SplatOut in [[stage_in]],constant U0& u [[buffer(1)]]){
     float r2=dot(in.q,in.q);if(r2>1.0)discard_fragment();
@@ -283,24 +296,35 @@ struct ScreenOut {float4 position [[position]];float2 ndc;};
 vertex ScreenOut vs_screen(ScreenIn in [[stage_in]]){ScreenOut o;o.ndc=in.pos;o.position=float4(in.pos,0.0,1.0);return o;}
 fragment float4 fs_smooth(ScreenOut in [[stage_in]],constant U0& u [[buffer(1)]],texture2d<float> tex0 [[texture(0)]]){
     int2 size=int2(tex0.get_width(),tex0.get_height()),p=int2(in.position.xy);
-    float4 c=tex0.read(uint2(p));if(c.a==0.0)return c;
-    float d=c.r,px=u.cfg.x/((d+u.ref.x)*u.cam.x)*u.cam.z*0.5/max(u.ref.y,1.0);
+    float4 c=tex0.read(uint2(p));bool valid=c.r>0.0;
+    float d=c.r,px=u.cfg.x/(((valid?d:0.0)+u.ref.x)*u.cam.x)*u.cam.z*0.5/max(u.ref.y,1.0);
     int radius=int(clamp(px*2.5,1.0,24.0));float sigma=max(float(radius)*0.5,0.5),mu=u.cfg.x*1.5;
-    int2 dir=int2(u.pass.xy);float sum=d,wsum=1.0,seed=c.a;
+    float cs=max(px*0.35,0.5);int crad=int(min(ceil(cs*2.5),24.0)),reach=max(radius,crad);
+    int2 dir=int2(u.pass.xy);float sum=valid?d:0.0,wsum=valid?1.0:0.0,cov=c.a,cw=1.0,best=1e9,tsum=valid?c.g:0.0;float2 gb=c.gb;
     for(int i=1;i<=24;++i){
-        if(i>radius)break;
-        float w=exp(-float(i*i)/(2.0*sigma*sigma));
+        if(i>reach)break;
+        float w=exp(-float(i*i)/(2.0*sigma*sigma)),wc=exp(-float(i*i)/(2.0*cs*cs));
         for(int s=-1;s<=1;s+=2){
             float4 n=tex0.read(uint2(clamp(p+dir*(i*s),int2(0),size-1)));
-            if(n.a==0.0||n.r<d-mu)continue;
-            sum+=min(n.r,d+mu)*w;seed+=n.a*w;wsum+=w;
+            if(i<=crad){cov+=n.a*wc;cw+=wc;}
+            if(i>radius||n.r<=0.0)continue;
+            if(valid){if(n.r<d-mu)continue;sum+=min(n.r,d+mu)*w;tsum+=(abs(n.b-c.b)<0.5?n.g:c.g)*w;wsum+=w;}
+            else{sum+=n.r*w;wsum+=w;if(float(i)<best){best=float(i);gb=n.gb;}}
         }
     }
-    return float4(sum/wsum,c.g,c.b,seed/wsum);
+    cov/=cw;
+    return wsum>0.0?float4(sum/wsum,valid?tsum/wsum:gb.x,gb.y,cov):float4(0.0,0.0,0.0,cov);
 }
 static float3 viewAt(constant U0& u,float2 s,float d){d+=u.ref.x;return float3(s.x*u.cam.x*d,s.y*u.cam.y*d,-d);}
 static float3 lavaRamp(float t){return mix(mix(float3(0.45,0.03,0.0),float3(1.0,0.30,0.03),smoothstep(0.0,0.55,t)),float3(1.0,0.75,0.32),smoothstep(0.55,1.0,t));}
 static float3 hash3(float3 p){p=fract(p*float3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+static float vnoise(float3 p){
+    float3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+    float a=hash3(i).x,b=hash3(i+float3(1,0,0)).x,c=hash3(i+float3(0,1,0)).x,d=hash3(i+float3(1,1,0)).x;
+    float e=hash3(i+float3(0,0,1)).x,g=hash3(i+float3(1,0,1)).x,h=hash3(i+float3(0,1,1)).x,k=hash3(i+float3(1,1,1)).x;
+    return mix(mix(mix(a,b,f.x),mix(c,d,f.x),f.y),mix(mix(e,g,f.x),mix(h,k,f.x),f.y),f.z);
+}
+static float fbm(float3 p){return vnoise(p)*0.55+vnoise(p*2.03+3.1)*0.3+vnoise(p*4.1+7.7)*0.15;}
 static float cells(float3 p){
     float3 i=floor(p),f=fract(p);float d1=8.0,d2=8.0;
     for(int k=0;k<27;++k){
@@ -309,17 +333,18 @@ static float cells(float3 p){
     }
     return sqrt(d2)-sqrt(d1);
 }
-static float nearW(float4 s,float4 r,float lim){return (s.a>0.0&&abs(s.r-r.r)<lim)?1.0:0.0;}
+static float nearW(float4 s,float4 r,float lim){return (s.r>0.0&&abs(s.r-r.r)<lim)?1.0:0.0;}
 static float4 surf(texture2d<float> tex0,float2 q,float lim){
     int2 mx=int2(tex0.get_width(),tex0.get_height())-1;float2 t=q-0.5;int2 b=int2(floor(t));float2 f=t-float2(b);
     float4 s00=tex0.read(uint2(clamp(b,int2(0),mx))),s10=tex0.read(uint2(clamp(b+int2(1,0),int2(0),mx)));
     float4 s01=tex0.read(uint2(clamp(b+int2(0,1),int2(0),mx))),s11=tex0.read(uint2(clamp(b+int2(1,1),int2(0),mx)));
     float4 r=f.x<0.5?(f.y<0.5?s00:s01):(f.y<0.5?s10:s11);
-    if(r.a==0.0)return r;
+    float cov=mix(mix(s00.a,s10.a,f.x),mix(s01.a,s11.a,f.x),f.y);
+    if(r.r<=0.0||cov<0.5)return float4(0.0);
     float w00=(1.0-f.x)*(1.0-f.y)*nearW(s00,r,lim),w10=f.x*(1.0-f.y)*nearW(s10,r,lim);
     float w01=(1.0-f.x)*f.y*nearW(s01,r,lim),w11=f.x*f.y*nearW(s11,r,lim);
     float4 v=(s00*w00+s10*w10+s01*w01+s11*w11)/max(w00+w10+w01+w11,1e-6);
-    return float4(v.r,v.g,r.b,v.a);
+    return float4(v.r,v.g,r.b,cov);
 }
 fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer(1)]],texture2d<float> tex0 [[texture(0)]],
                              texture2d<float> tex1 [[texture(1)]],texture2d<float> tex2 [[texture(2)]]){
@@ -347,8 +372,7 @@ fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer
         t+=tex1.read(uint2(clamp(int2(q+o),int2(0),size-1)));
     }
     t/=13.0;float th=t.a;float3 tint=th>0.0?t.rgb/th:look.rgb;
-    float edge=smoothstep(0.22,0.42,th/max(2.0*u.cfg.x*u.cfg.z,1e-6));
-    if(edge<=0.0)discard_fragment();
+    float edge=smoothstep(0.5,0.62,c.a);
     float3 L=normalize(u.light.xyz),H=normalize(L+v);
     float ndl=max(dot(n,L),0.0),ndv=max(dot(n,v),0.0),ndh=max(dot(n,H),0.0);
     float spec=pow(ndh,512.0)*3.0+pow(ndh,48.0)*0.25;
@@ -364,19 +388,23 @@ fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer
     }
     float hot=heat.y>heat.z?clamp((c.g-heat.z)/(heat.y-heat.z),0.0,1.0):0.0;
     float3 body=look.rgb*(u.light.w+ndl);
-    float crack=0.0;
+    float crack=0.0,glow=0.0;
     if(look.a>0.5){
         float3 o=p0-u.view[3].xyz,w=float3(dot(u.view[0].xyz,o),dot(u.view[1].xyz,o),dot(u.view[2].xyz,o));
-        w+=0.12*sin(w.zxy*4.3+w.yzx*2.1);float e=cells(w*2.6),e2=cells(w*7.0+float3(7.1));
+        float e=cells(w*1.8+0.35*float3(fbm(w*2.3),fbm(w*2.3+5.2),fbm(w*2.3+9.7)));
         if(heat.x>0.001){
-            crack=max(1.0-smoothstep(0.0,0.03+0.20*hot,e),0.3*(1.0-smoothstep(0.0,0.02+0.05*hot,e2)))*hot;
-            body*=mix(1.0,0.35,hot)*(1.0-0.7*crack);
+            // hot lava is a glowing melt; as it cools a dark crust of broken plates closes over it and only the
+            // cracks between the plates still glow, thinner and dimmer the colder it gets
+            float fb=fbm(w*1.7),melt=smoothstep(0.62,0.9,hot+0.18*(fb-0.5));
+            crack=(1.0-smoothstep(0.0,0.015+0.09*hot,e))*smoothstep(0.3,0.55,fb+0.25*hot)*hot*(1.0-melt);
+            body*=(1.0-melt)*(1.0-0.6*crack);
+            glow=melt*(0.8+0.5*fb)*hot+crack*1.3+hot*hot*hot*0.06;
         }else body*=0.9+0.14*smoothstep(0.05,0.6,e)+0.05*sin(dot(w,float3(9.1,7.3,8.7)));
     }
     float sheen=look.a*(1.0-hot)*0.35;
     float3 col=mix(behind,body,look.a);
     col=mix(col,sky,fres*(1.0-look.a*0.8))+float3(spec)*((1.0-look.a)+sheen);
-    col+=lavaRamp(hot*(0.55+0.45*crack))*heat.x*(hot*hot*hot*0.18+crack*1.5);
+    col+=lavaRamp(hot*(0.7+0.3*crack))*heat.x*glow;
     float4 clip=u.proj*float4(p0,1.0);float z=clip.z/clip.w;
     DepthOut o;o.depth=u.cfg.y>0.5?z:z*0.5+0.5;o.color=float4(col,clamp(alpha+fres*0.5,0.0,1.0)*edge);return o;
 })");

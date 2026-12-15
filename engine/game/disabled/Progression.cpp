@@ -17,12 +17,6 @@ namespace {
 void loadProgressionRules(Rules&,const Json& rules,EffectParser&){
     if(!rules["progression"].isNull())missingModule();
 }
-const ProgUnit* ProgressionStore::find(Entity e) const {
-    const uint64_t k=e.packed();
-    auto it=std::lower_bound(units.begin(),units.end(),k,
-        [](const ProgUnit& u,uint64_t key){return u.entity<key;});
-    return it!=units.end()&&it->entity==k?&*it:nullptr;
-}
 void Progression::setup(Simulation&,GameHost& m,const Json&){
     R_=nullptr;m_=&m;
     if(m.rules().progression&&m.rules().progression->enabled)missingModule();

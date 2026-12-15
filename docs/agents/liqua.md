@@ -240,3 +240,13 @@ Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
   dark red..yellow ramp (replaces per-particle seed spots); mud gets soft colour variation.
 - Evidence: liqua_* + compute_gpu ctests on Linux (Vulkan lavapipe, GLES llvmpipe); frames from AiverseGame with
   AIVERSE_CAM close-ups in `docs/devlog/media/2026-12-14-liqua-look/`. MSL updated in lockstep; Mac Metal PASS on 826a2a04 (liqua_render_metal, compute_gpu_metal).
+
+### F10b edges and lava (2026-12-15, user: "края жидкости всё ещё сферами", "лава вообще странная")
+
+- Surface alpha is now coverage (depth pass writes 1, valid depth = r > 0). Each smoothing pass also blurs coverage
+  (sigma 0.35 splat px, so about 0.6 after three rounds) and fills empty pixels with the gaussian mean of valid
+  neighbours' depth; the composite cuts at bilinear coverage 0.5 and anti-aliases 0.5..0.62. Thickness edge removed.
+- Temperature (g) smoothed with the depth weights (same material only): no per-particle discs on lava crust.
+- Lava: melt = smoothstep(0.62, 0.9, hot + fbm jitter) glows throughout; below it a dark crust with thin broken
+  Voronoi cracks (fbm-warped, width 0.015 + 0.09 hot, masked by fbm). Value-noise fbm added (GLSL + MSL).
+- Evidence: liqua_* + compute_gpu ctests 11/11 on Linux; frames docs/devlog/media/2026-12-15-liqua-edges-lava/.
