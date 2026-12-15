@@ -55,7 +55,7 @@ export const TOOL_PANELS: Record<ToolPanelId, ToolPanelSpec> = {
   playtest: { prefix: 'playtest', state: ['playtest_report_get'], open: ['playtest_run'],
     intro: 'Agent playtest: bots play the open map over several seeds and report crashes, script errors, stuck objects, dead ends, idle players, frozen worlds and nondeterminism, each with a top-down frame and a replay, plus bot-vs-bot win rates. The report is written to playtest/latest in the project.' },
   liqua: { prefix: 'liqua', state: ['liqua_list'], open: ['liqua_set', 'liqua_preview'],
-    intro: 'Volumetric liquids of the open map: water, oil, honey, mud and lava in container boxes with fills, emitters, drains and hand-over to NEREID water. Preview runs a volume headless and reports what the liquid did.' },
+    intro: 'Volumetric liquids of the open map: water, oil, honey, mud and lava in container boxes or open over the whole map (bounds: open, no walls), with fills, emitters, drains and hand-over to NEREID water. Preview runs a volume headless and reports what the liquid did.' },
   fx_graph: { prefix: 'fx_graph', state: ['fx_graph_list'], open: ['fx_graph_get'],
     intro: 'SpectraFX graphs: spawn, initialize, update and output stages; drafts and bake.' },
   fx_functions: { prefix: 'fx_function', state: ['fx_function_list'], open: ['fx_function_get'],

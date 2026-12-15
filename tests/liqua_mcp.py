@@ -91,5 +91,19 @@ with tempfile.TemporaryDirectory() as tmp:
                        call("liqua_delete", id="vessel"), call("liqua_list")])
     assert payload(r2[1])["hash"] == a["hash"], "same result after save/reload"
     assert payload(r2[3])["volumes"] == []
+    # open volume: no walls, removal limit; the preview reports what left the limit
+    OPEN = {"id": "puddle", "bounds": "open", "box": {"lo": [0, 0, 0], "hi": [0.6, 0.6, 0.6]},
+            "limit": {"lo": [-0.4, -0.5, -0.4], "hi": [1.0, 1.0, 1.0]},
+            "materials": [{"preset": "water"}], "fills": [{"lo": [0, 0, 0], "hi": [0.4, 0.4, 0.4]}]}
+    r3 = run(project, [call("map_open", file=mapfile), call("liqua_set", volume=OPEN),
+                       call("liqua_set", volume=dict(OPEN, id="bad", limit={"lo": [0.1, 0, 0], "hi": [1, 1, 1]})),
+                       call("liqua_set", volume=dict(OPEN, id="bad2", render={"walls": True})),
+                       call("liqua_get", id="puddle"), call("liqua_preview", id="puddle", seconds=1.0)])
+    assert payload(r3[1])["ok"], r3[1]
+    assert "limit" in error(r3[2]) and "walls" in error(r3[3]), (r3[2], r3[3])
+    assert payload(r3[4])["bounds"] == "open", r3[4]
+    op = payload(r3[5])
+    assert op["lost"] > 0, op
+    print(f"liqua mcp: open volume, {op['lost']} particles removed at the limit")
     print(f"liqua mcp: preset table, set/list/get, validation, preview hash {a['hash']} "
           f"({a['particles']} particles, emitted {a['emitted']}), undo/redo, save/reload, delete passed")

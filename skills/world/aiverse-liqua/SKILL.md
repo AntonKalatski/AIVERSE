@@ -32,6 +32,10 @@ and the ocean surface (NEREID, `aiverse-nereid-water`), gas and smoke (AETHER) o
    it; the headless preview has no map and ignores it). `"render": {"walls": true}` draws the container as glass,
    `"resolution": "half"` renders the surface at half resolution (default `auto`: half on the web and phones).
    Drains act once per tick, after the tick's substeps (a GPU game runs those substeps in one GPU frame).
+6. No container: `"bounds": "open"` removes the six walls; liquid flows wherever the ground and bodies let it.
+   `box` then only places the fills and the origin. Particles past `"limit": {"lo": [...], "hi": [...]}` are
+   removed (counted as `lost` in `liqua_preview`); without `limit` the game uses the map size (y: box -16 .. +64 m).
+   Use it with `"terrain": true` (or bodies), otherwise the liquid falls until the limit. Not with `render.walls`.
 
 ```json
 {"volume": {"id": "fountain", "box": {"lo": [0,0,0], "hi": [2,1.5,2]},

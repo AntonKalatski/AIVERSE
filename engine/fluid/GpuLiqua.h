@@ -54,7 +54,7 @@ inline GpuLiquaParams gpuLiquaParams(const BasicLiquaSolver<S>& s) {
     const auto& c = s.constants();
     const auto& p = s.params();
     std::vector<uint32_t> w;
-    for (S v : {c.invD0, c.kg, c.invWdq, c.invDt, p.dt, p.relaxation, S{}, p.tensileK,
+    for (S v : {c.invD0, c.kg, c.invWdq, c.invDt, p.dt, p.relaxation, p.open ? S::fromInt(1) : S{}, p.tensileK,
                 c.gravityDt.x, c.gravityDt.y, c.gravityDt.z, c.lo.x, c.lo.y, c.lo.z, c.hi.x, c.hi.y, c.hi.z,
                 c.size.x, c.size.y, c.size.z})
         compute::gpuRealAppend(w, v);
@@ -243,12 +243,14 @@ bool lqBody(LQ_P LQ_S uint b,R3 k,OUT(RT) dist,OUT(R3) nrm){
 R3 lqCross(R3 a,R3 b){return mk3(rSub(rMul(a.y,b.z),rMul(a.z,b.y)),rSub(rMul(a.z,b.x),rMul(a.x,b.z)),rSub(rMul(a.x,b.y),rMul(a.y,b.x)));}
 void lqBoundaries(LQ_P LQ_S R3 k,INOUT(RT) phi,INOUT(R3) grad){
     RT one=rOne(),zero=rZero();
+    if(!rLt(zero,CR(6u))){   // container walls (an open volume has none: constant 6 = 1)
     lqAddBoundary(LQ_PA k.x,mk3(one,zero,zero),phi,grad);
     lqAddBoundary(LQ_PA rSub(CR(17u),k.x),mk3(rNeg(one),zero,zero),phi,grad);
     lqAddBoundary(LQ_PA k.y,mk3(zero,one,zero),phi,grad);
     lqAddBoundary(LQ_PA rSub(CR(18u),k.y),mk3(zero,rNeg(one),zero),phi,grad);
     lqAddBoundary(LQ_PA k.z,mk3(zero,zero,one),phi,grad);
     lqAddBoundary(LQ_PA rSub(CR(19u),k.z),mk3(zero,zero,rNeg(one)),phi,grad);
+    }
     RT d;R3 n;
     if(lqSdf(LQ_PA LQ_SA k,d,n))lqAddBoundary(LQ_PA d,n,phi,grad);
 }

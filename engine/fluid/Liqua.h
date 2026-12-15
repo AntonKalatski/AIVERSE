@@ -81,7 +81,17 @@ struct BasicLiquaParams {
     S density = S::fromInt(1000);             // liquid rest density, kg/m^3 (particle mass and body forces)
     S ambientTemp = S::fromInt(20);           // degrees C, target of material cooling
     std::array<BasicLiquaMaterial<S>, kLiquaMaxMaterials> materials{}; // index 0 is the default (water)
+    // Open volume ("bounds": "open"): no container walls. The box only anchors the coordinates (origin boxLo) and
+    // where fills and emitters start; the liquid is held by the SDF (terrain), bodies and its own pressure, and the
+    // neighbour grid is hashed, so the area it covers is unbounded. Particles that leave limitLo..limitHi (world
+    // metres; e.g. the map's extents) are removed (removeOutsideLimit, once per tick in liquaRun).
+    bool open = false;
+    BasicVec3<S> limitLo{S::fromInt(-100000), S::fromInt(-100000), S::fromInt(-100000)};
+    BasicVec3<S> limitHi{S::fromInt(100000), S::fromInt(100000), S::fromInt(100000)};
 };
+
+// Open volumes: kernel-unit coordinates must keep the neighbour grid points within +-2^30 (kLiquaGridScale per unit).
+inline constexpr int32_t kLiquaOpenReach = (1 << 30) / 4096 - 2;
 
 // Validation of user parameters; the solver refuses to run with invalid ones.
 template <class S>
@@ -96,6 +106,14 @@ inline bool validLiquaParams(const BasicLiquaParams<S>& p) {
     if (p.maxNeighbors < 1 || p.maxNeighbors > kLiquaMaxNeighborsLimit) return false;
     const BasicVec3<S> size = p.boxHi - p.boxLo;
     if (!(size.x > zero) || !(size.y > zero) || !(size.z > zero)) return false;
+    if (p.open) {   // the limit must contain the box and stay inside the hashed grid's coordinate reach
+        const BasicVec3<S> lo = (p.limitLo - p.boxLo) / p.h, hi = (p.limitHi - p.boxLo) / p.h;
+        const S reach = S::fromInt(kLiquaOpenReach);
+        for (S a : {lo.x, lo.y, lo.z}) if (a < S::fromInt(2) - reach || zero < a) return false;
+        for (S a : {hi.x, hi.y, hi.z}) if (reach - S::fromInt(2) < a) return false;
+        if (p.limitHi.x < p.boxHi.x || p.limitHi.y < p.boxHi.y || p.limitHi.z < p.boxHi.z) return false;
+        return true;
+    }
     // Integer grid must stay inside the neighbour grid's coordinate and cell limits.
     for (S a : {size.x / p.h, size.y / p.h, size.z / p.h})
         if (a > S::fromInt(100000)) return false;
@@ -234,10 +252,15 @@ inline BasicLiquaConstants<S> liquaConstants(const BasicLiquaParams<S>& p) {
     c.lo = {p.particleRadius, p.particleRadius, p.particleRadius};
     c.hi = {size.x - p.particleRadius, size.y - p.particleRadius, size.z - p.particleRadius};
     c.size = size;
+    if (p.open) {   // clamp only to the limit (kernel units); the walls are off (BasicLiquaSolver::boundaries)
+        // one kernel radius past the limit, so particles that reach it end up outside and removeOutsideLimit drops them
+        const BasicVec3<S> lo = (p.limitLo - p.boxLo) * invH, hi = (p.limitHi - p.boxLo) * invH, one{S::fromInt(1), S::fromInt(1), S::fromInt(1)};
+        c.lo = lo - one; c.hi = hi + one;
+    }
     c.boundary = liquaBoundaryTable(p.spacing);
     const S axis[3] = {size.x, size.y, size.z};
     for (int a = 0; a < 3; ++a)
-        c.gridDims[a] = uint32_t((axis[a] * S::fromInt(kLiquaGridScale)).floorInt() / kLiquaGridRadius) + 1u;
+        c.gridDims[a] = p.open ? 1u : uint32_t((axis[a] * S::fromInt(kLiquaGridScale)).floorInt() / kLiquaGridRadius) + 1u;
     return c;
 }
 
@@ -254,7 +277,7 @@ public:
         params_ = p;
         c_ = liquaConstants(p);
         const uint64_t cells = uint64_t(c_.gridDims[0]) * c_.gridDims[1] * c_.gridDims[2];
-        if (cells > spatial::kGpuNeighborMaxCells) return false;
+        if (!p.open && cells > spatial::kGpuNeighborMaxCells) return false;
         configured_ = true;
         return true;
     }
@@ -308,6 +331,14 @@ public:
     uint32_t drainBox(V3 lo, V3 hi) {
         return drainIf([&](const V3& w) {
             return !(w.x < lo.x || hi.x < w.x || w.y < lo.y || hi.y < w.y || w.z < lo.z || hi.z < w.z);
+        });
+    }
+    // Open volumes: removes the particles that left limitLo..limitHi (they fell off the world). Returns the count.
+    uint32_t removeOutsideLimit() {
+        if (!configured_ || !params_.open) return 0;
+        const V3 lo = params_.limitLo, hi = params_.limitHi;
+        return drainIf([&](const V3& w) {
+            return w.x < lo.x || hi.x < w.x || w.y < lo.y || hi.y < w.y || w.z < lo.z || hi.z < w.z;
         });
     }
     // Removes every particle whose world position satisfies inside(pos); highest index first, so the order of
@@ -550,11 +581,22 @@ public:
     }
 
     // Neighbour grid parameters for the current particle count (shared with the GPU twin).
-    spatial::GpuNeighborParams neighborParams() const {
+    spatial::GpuNeighborParams neighborParams() const { return neighborParamsFor(x_.size()); }
+    // The same for `count` particles (GPU buffers reserved ahead of emitters). Open volumes use the hashed grid:
+    // a table of at least twice the count (power of two, >= 1024); the lists do not depend on the table size.
+    spatial::GpuNeighborParams neighborParamsFor(size_t count) const {
         spatial::GpuNeighborParams g{};
+        if (params_.open) {
+            uint32_t table = 1024;
+            while (table < spatial::kGpuNeighborMaxCells / 2 && table < count * 2) table *= 2;
+            g.origin = {0, 0, 0, 1};
+            g.dims = {table, 1, 1, table};
+            g.info = {uint32_t(count), uint32_t(kLiquaGridRadius), uint32_t(kLiquaGridRadius), params_.maxNeighbors};
+            return g;
+        }
         g.origin = {0, 0, 0, 0};
         g.dims = {c_.gridDims[0], c_.gridDims[1], c_.gridDims[2], c_.gridDims[0] * c_.gridDims[1] * c_.gridDims[2]};
-        g.info = {uint32_t(x_.size()), uint32_t(kLiquaGridRadius), uint32_t(kLiquaGridRadius), params_.maxNeighbors};
+        g.info = {uint32_t(count), uint32_t(kLiquaGridRadius), uint32_t(kLiquaGridRadius), params_.maxNeighbors};
         return g;
     }
     static std::array<int32_t, 4> gridPoint(const V3& k) {
@@ -587,12 +629,14 @@ private:
     // All boundaries in a fixed order: walls x-, x+, y-, y+, z-, z+, then the SDF.
     void boundaries(const V3& k, S& phi, V3& grad) const {
         const S one = S::fromInt(1), zero{};
-        addBoundary(k.x, {one, zero, zero}, phi, grad);
-        addBoundary(c_.size.x - k.x, {-one, zero, zero}, phi, grad);
-        addBoundary(k.y, {zero, one, zero}, phi, grad);
-        addBoundary(c_.size.y - k.y, {zero, -one, zero}, phi, grad);
-        addBoundary(k.z, {zero, zero, one}, phi, grad);
-        addBoundary(c_.size.z - k.z, {zero, zero, -one}, phi, grad);
+        if (!params_.open) {
+            addBoundary(k.x, {one, zero, zero}, phi, grad);
+            addBoundary(c_.size.x - k.x, {-one, zero, zero}, phi, grad);
+            addBoundary(k.y, {zero, one, zero}, phi, grad);
+            addBoundary(c_.size.y - k.y, {zero, -one, zero}, phi, grad);
+            addBoundary(k.z, {zero, zero, one}, phi, grad);
+            addBoundary(c_.size.z - k.z, {zero, zero, -one}, phi, grad);
+        }
         S d;
         V3 n;
         if (sampleSdf(k, d, n)) addBoundary(d, n, phi, grad);

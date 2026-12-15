@@ -3076,6 +3076,17 @@
           "date": "2026-12-14"
         },
         {
+          "id": "liqua-open-bounds",
+          "status": "done",
+          "target": "4.2.0",
+          "title": "LIQUA: жидкость без границ",
+          "titleEn": "LIQUA: liquid without bounds",
+          "text": "Объём жидкости может быть открытым: без стенок контейнера она течёт по рельефу и телам куда угодно, соседи ищутся в хэш-сетке без ограничения размера, а частицы за пределом карты удаляются. Детерминированный режим и GPU-двойник совпадают бит в бит.",
+          "textEn": "A liquid volume can be open: without container walls it flows over the terrain and bodies wherever they let it, neighbours are found in a hashed grid with no size limit, and particles past the map limit are removed. Deterministic mode and the GPU twin match bit for bit.",
+          "displaySystem": "liqua",
+          "date": "2026-12-15"
+        },
+        {
           "id": "liqua-heatpass-unused-pi",
           "status": "done",
           "date": "2026-12-13",

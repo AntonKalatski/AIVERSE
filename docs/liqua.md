@@ -46,6 +46,8 @@ NEREID's; liquid that reaches a NEREID body joins it.
 | `render.radius` | particle radius for rendering, metres (default 0.6 * spacing * h) |
 | `render.resolution` | `auto` (default: half on the web and phones, full elsewhere), `full` or `half`: resolution of the surface passes; the finest one asked for by a visible volume wins |
 | `render.walls` | `true`: draw the container as glass (four walls and a floor) with a dark frame |
+| `bounds` | `box` (default): the box is a closed container. `open`: no walls; the box only places fills and the origin, liquid flows over the ground and bodies wherever they let it. Neighbours are found in SPATIUM's hashed grid, so space is not limited by a grid size |
+| `limit` | only with `open`: `lo`/`hi` in metres, must contain the box; particles past it are removed (`lost`). Without it the game uses the map size, y from box −16 m to box +64 m. The terrain distance field then spans the limit |
 
 Up to 32 volumes per map and 64 fills, emitters and drains per volume. Invalid data is rejected with a message
 that names the field.
@@ -58,7 +60,8 @@ geometry. Each material slot keeps the look of its preset (water, oil, honey, mu
 is drawn by its properties (solidifies: lava, yield speed: mud, cohesive and very viscous: honey, viscous: oil,
 otherwise water). Between ticks particles move along their velocity, so liquid does not stutter at 20 ticks/s.
 Example project: `demos/liqua-pools`: map 1 water fountain, mud dam and lava flow in glass containers, map 2
-water and mud running down a heightfield slope (`terrain: true`).
+water and mud running down a heightfield slope (`terrain: true`), map 3 the same slope with `bounds: open`:
+water and mud run out of their box down the whole slope.
 
 ## Studio and agents (MCP)
 
@@ -105,7 +108,10 @@ Bodies: add `LiquaBodyLink` (sphere or box) to an entity with a `WorldTransform`
 
 ## Limits
 
-- One container box per volume; liquid does not pass between volumes.
+- One container box per volume (or `bounds: open` with a removal limit); liquid does not pass between volumes.
+- Open volumes keep `box.lo` as their origin: positions must stay within about ±250 000 kernel lengths of it
+  (h = 0.35 m: about 87 km), the limit is checked against that. The terrain distance field over a large limit is
+  coarsened to about one million samples.
 - The surface renderer needs a GPU with float render targets (RGBA16F); spray and foam are not drawn yet.
 - In a game with a compute device (the standard client; `AIVERSE_COMPUTE=auto|cpu|gpu`) the solver steps run on
   the GPU twin when the compute policy finds it faster, with identical results in the deterministic mode; otherwise

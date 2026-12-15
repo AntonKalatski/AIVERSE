@@ -251,6 +251,69 @@ inline void runStepperBatched(gfx::Device& d) {
               << drained << "), state hash bit-identical\n";
     stepper.shutdown();
 }
+// Open volume (F11, "bounds": "open"): no walls, the hashed neighbour grid, particles at negative kernel
+// coordinates (the anchor box sits in the middle of the floor), a floor SDF that ends before the limit so liquid
+// runs off and is removed once per tick, and a batched stepper whose hashed table must grow (tiny reserve).
+inline BasicLiquaSolver<Fixed> openFloor() {
+    BasicLiquaParams<Fixed> p;
+    p.boxLo = {Fixed::fromRatio(-2, 10), Fixed{}, Fixed::fromRatio(-2, 10)};
+    p.boxHi = {Fixed::fromRatio(2, 10), Fixed::fromRatio(4, 10), Fixed::fromRatio(2, 10)};
+    p.open = true;
+    p.limitLo = {-Fixed::fromInt(2), Fixed::fromRatio(-3, 10), -Fixed::fromInt(2)};
+    p.limitHi = {Fixed::fromInt(2), Fixed::fromInt(2), Fixed::fromInt(2)};
+    BasicLiquaSolver<Fixed> s;
+    if (!s.configure(p)) throw std::runtime_error("LIQUA open configure");
+    BasicLiquaSdf<Fixed> g;   // plane y = 0 over |x|, |z| <= 0.6 m (0.05 m cells)
+    g.dims = {25, 9, 25};
+    g.origin = {Fixed::fromRatio(-6, 10), Fixed::fromRatio(-2, 10), Fixed::fromRatio(-6, 10)};
+    g.cell = Fixed::fromRatio(5, 100);
+    g.values.resize(size_t(25) * 9 * 25);
+    for (uint32_t z = 0; z < 25; ++z)
+        for (uint32_t y = 0; y < 9; ++y)
+            for (uint32_t x = 0; x < 25; ++x) g.values[x + 25 * (y + 9 * size_t(z))] = Fixed::fromRatio(int64_t(y) * 5 - 20, 100);
+    if (!s.setSdf(g)) throw std::runtime_error("LIQUA open sdf");
+    s.fillBox({Fixed::fromRatio(-15, 100), Fixed::fromRatio(3, 100), Fixed::fromRatio(-15, 100)},
+              {Fixed::fromRatio(15, 100), Fixed::fromRatio(30, 100), Fixed::fromRatio(15, 100)});
+    return s;
+}
+inline void runOpenBatched(gfx::Device& d) {
+    auto cpu = openFloor(), gpu = cpu;
+    if (cpu.neighborParams().origin[3] != 1) require(false, "LIQUA open: not the hashed grid", d);
+    LiquaGpuStepper stepper;
+    BasicLiquaEmitter<Fixed> jet;
+    jet.position = {Fixed{}, Fixed::fromRatio(35, 100), Fixed{}};
+    jet.velocity = {Fixed::fromInt(2), Fixed{}, Fixed::fromInt(1)};
+    jet.radius = Fixed::fromRatio(5, 100);
+    auto jet2 = jet;
+    stepper.setInitialHeadroom(1);
+    constexpr uint32_t kSub = 4;
+    size_t emitted = 0, lost = 0, retries = 0;
+    const size_t start = cpu.size();
+    double minX = 0;
+    for (int t = 0; t < 30; ++t) {
+        for (uint32_t k = 0; k < kSub; ++k) { emitted += cpu.emit(jet); cpu.step(); }
+        lost += cpu.removeOutsideLimit();
+        const size_t n0 = gpu.size();
+        const auto saved = jet2;
+        if (!stepper.substeps(d, nullptr, 11, gpu, kSub, [&](uint32_t) { gpu.emit(jet2); })) {
+            if (!stepper.retry()) require(false, "LIQUA open stepper refused tick " + std::to_string(t), d);
+            ++retries;
+            while (gpu.size() > n0) gpu.removeParticle(gpu.size() - 1);
+            jet2 = saved;
+            for (uint32_t k = 0; k < kSub; ++k) { gpu.emit(jet2); gpu.step(); }
+        }
+        gpu.removeOutsideLimit();
+        if (cpu.hash() != gpu.hash())
+            require(false, "LIQUA open stepper diverged at tick " + std::to_string(t) + " (" + std::to_string(cpu.size()) + " particles)", d);
+        for (const auto& x : cpu.positions()) minX = std::min(minX, x.x.toDouble());
+    }
+    if (!emitted || !lost || !retries || minX >= 0)
+        require(false, "LIQUA open: jet, removal at the limit, table growth retry or negative coordinates missing", d);
+    std::cout << "  liqua open: hashed grid, 30 ticks x " << kSub << " substeps, " << stepper.batches() << " GPU frames, "
+              << retries << " reserve retries, " << start << " -> " << cpu.size() << " particles (emitted " << emitted
+              << ", removed at the limit " << lost << "), state hash bit-identical\n";
+    stepper.shutdown();
+}
 } // namespace liqua
 
 inline void runLiqua(gfx::Device& d) {
@@ -264,6 +327,7 @@ inline void runLiqua(gfx::Device& d) {
     }
     liqua::runStepper(d);
     liqua::runStepperBatched(d);
+    liqua::runOpenBatched(d);
     {
         GpuLiquaSolver gpu;
         require(gpu.initialize(d, false), "compile LIQUA float kernels", d);

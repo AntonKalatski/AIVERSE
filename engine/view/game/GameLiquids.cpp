@@ -52,7 +52,7 @@ void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, Liquid
                                         {float(p.boxHi.x.toDouble()), float(p.boxHi.y.toDouble()), float(p.boxHi.z.toDouble())}};
         if (look.walls) out.walls.push_back(box);   // an empty container is still drawn
         if (s.positions().empty()) return;
-        out.bounds.push_back(box);
+        if (!p.open) out.bounds.push_back(box);   // open volumes have no walls to cut the surface at
         std::array<uint32_t, fluid::kLiquaMaxMaterials> slot{};
         for (uint32_t i = 0; i < fluid::kLiquaMaxMaterials; ++i)
             slot[i] = look.presets[i] != fluid::kLiquaLookAuto && look.presets[i] <= uint8_t(fluid::LiquaPreset::Lava)

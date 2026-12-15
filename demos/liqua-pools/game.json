@@ -12,6 +12,10 @@
     {
       "file": "maps/slope.json",
       "title": "Water and mud on a slope"
+    },
+    {
+      "file": "maps/open.json",
+      "title": "Open slope: water runs off the box"
     }
   ],
   "camera": {

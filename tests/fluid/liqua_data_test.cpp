@@ -83,6 +83,10 @@ int main() {
             {"{" + base + R"(,"substeps":20})", "substeps"},
             {"{" + base + R"(,"h":-1})", "parameters"},
             {"{" + base + R"(,"render":{"resolution":"huge"}})", "render.resolution"},
+            {"{" + base + R"(,"bounds":"sphere"})", "bounds"},
+            {"{" + base + R"(,"limit":{"lo":[-5,-5,-5],"hi":[5,5,5]}})", "limit"},
+            {"{" + base + R"(,"bounds":"open","limit":{"lo":[0.5,0,0],"hi":[5,5,5]}})", "limit"},
+            {"{" + base + R"(,"bounds":"open","render":{"walls":true}})", "render.walls"},
         };
         for (const auto& [text, field] : bad) {
             const std::string e = expectError(text);
@@ -133,6 +137,63 @@ int main() {
             CHECK(below(vol.solver) == 0, "mud went through the ground");
             auto low = [](Real, Real) { return Real::fromInt(-5); };
             CHECK(liquaHeightSdf(mud.params, low).values.empty(), "ground under the container: no field");
+        }
+
+        // open bounds (F11): round trip, a slope wider than the box; the liquid runs past the box down the slope, stays
+        // above the ground, and what runs off the limit's low end is removed
+        {
+            const char* text = R"({"id":"spill","box":{"lo":[0,0.5,0],"hi":[0.6,1.0,0.4]},"h":0.1,"spacing":0.5,"terrain":true,
+              "bounds":"open","limit":{"lo":[-0.2,-1,-0.2],"hi":[3,2,0.6]},
+              "materials":[{"preset":"water"}],"fills":[{"lo":[0,0.55,0],"hi":[0.3,0.8,0.4]}]})";
+            LiquaVolumeDesc d;
+            CHECK(liquaParseVolume(Json::parse(text), d, err), "open parse: %s", err.c_str());
+            CHECK(d.params.open && d.limitAuthored, "open + limit read");
+            const Json once = liquaVolumeJson(d);
+            LiquaVolumeDesc again;
+            CHECK(liquaParseVolume(once, again, err) && liquaVolumeJson(again) == once && once["bounds"].str() == "open",
+                  "open round trip: %s", once.dump().c_str());
+            auto slope = [](Real x, Real) { return Real::fromRatio(5, 10) - x * Real::fromRatio(25, 100); };   // down to -0.25 at x 3
+            d.sdf = liquaHeightSdf(d.params, slope);
+            CHECK(d.sdf.valid() && d.sdf.origin.x == d.params.limitLo.x, "open height sdf spans the limit");
+            LiquaVolume vol;
+            CHECK(liquaBuildVolume(d, vol), "open build");
+            double maxX = 0; size_t below = 0;
+            uint64_t lost = 0;
+            for (int t = 0; t < 240; ++t) {
+                for (uint32_t k = 0; k < vol.substeps; ++k) vol.solver.step();
+                lost += vol.solver.removeOutsideLimit();
+                for (size_t i = 0; i < vol.solver.size(); ++i) {
+                    const auto w = vol.solver.worldPosition(i);
+                    if (t == 90) maxX = std::max(maxX, w.x.toDouble());
+                    if (w.y < slope(w.x, w.z) - Real::fromRatio(3, 100)) ++below;
+                }
+            }
+            std::printf("open slope: %zu particles left, max x %.2f m after 90 ticks (box ends at 0.6), %llu removed at the limit, %zu below the ground\n",
+                        vol.solver.size(), maxX, (unsigned long long)lost, below);
+            CHECK(maxX > 1.0 && lost > 0, "open: the liquid did not leave its box or the limit");
+            CHECK(below == 0, "open: liquid went through the ground");
+        }
+
+        // open volume in a Simulation: saved as liqua.volume v2 (open + limit + lost), load continues identically
+        {
+            const Json openScene = Json::parse(R"({"liqua":{"volumes":[{"id":"puddle","box":{"lo":[0,0,0],"hi":[0.4,0.4,0.4]},
+              "h":0.1,"spacing":0.5,"bounds":"open","limit":{"lo":[-1,-0.5,-1],"hi":[1,1,1]},
+              "materials":[{"preset":"water"}],"fills":[{"lo":[0,0.1,0],"hi":[0.3,0.35,0.3]}]}]}})");
+            auto a = std::make_unique<Simulation>(SimConfig{}, std::make_unique<Host>());
+            a->setup(Json::object(), openScene);
+            for (int t = 0; t < 30; ++t) a->step();
+            const Entity ve = static_cast<Host&>(a->module()).spawned[0].volume;
+            const auto& va = a->world().get<LiquaVolume>(ve);
+            CHECK(va.solver.params().open && va.lost > 0, "open puddle fell off the limit: lost %llu", (unsigned long long)va.lost);
+            const std::string save = a->serialize();
+            auto b = std::make_unique<Simulation>(SimConfig{}, std::make_unique<Host>());
+            b->setup(Json::object(), openScene);
+            std::string lerr;
+            CHECK(b->deserialize(save, &lerr), "open load: %s", lerr.c_str());
+            const Entity vb = static_cast<Host&>(b->module()).spawned[0].volume;
+            CHECK(b->world().get<LiquaVolume>(vb).solver.params().open, "open survives save/load");
+            for (int t = 0; t < 10; ++t) { a->step(); b->step(); }
+            CHECK(a->checksum() == b->checksum(), "open: checksum after load and 10 ticks");
         }
 
         // spawn into a Simulation from the map section

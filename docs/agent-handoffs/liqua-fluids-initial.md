@@ -127,3 +127,13 @@ compute runner parity.
 - Behaviour change: drains act once per tick (after all substeps) instead of after each substep.
 - Next: Mac quick gate + liqua_render_metal / compute_gpu_metal on the merged tree, rebuild the web demo, squash into
   main once the 4.1.0 freeze ends, flip the roadmap item, devlog entry with the three frames.
+
+## F11: open bounds (branch claude/project-thread-tf8bqe)
+- Paths: engine/fluid/{Liqua.h, GpuLiqua.h, LiquaGpuStep.h, LiquaEcs.h, LiquaInstall.h, LiquaData.h},
+  engine/game/GameCore.cpp, engine/view/game/GameLiquids.cpp, apps/editor/core/LiquaOps.cpp,
+  apps/studio-web/src/panels/toolPanels.ts, demos/liqua-pools (map 3 open slope), tests/fluid/{liqua_test,
+  liqua_data_test}.cpp, tests/render/compute_gpu_liqua_fixture.h, tests/liqua_mcp.py, docs/liqua.md,
+  docs/agents/liqua.md, skills/world/aiverse-liqua/SKILL.md, docs/devlog/systems.json (liqua-open-bounds).
+- Design: SPATIUM hashed neighbour mode reused unchanged; removal limit; liqua.volume v2 with v1 migration.
+- Tests and evidence: see docs/agents/liqua.md F11 and the landing commit message (only runs actually made).
+- Next: camera particle zone + NEREID heightfield beyond.

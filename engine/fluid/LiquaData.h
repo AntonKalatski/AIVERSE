@@ -14,6 +14,8 @@
 //       "drains":   [ { "lo": [...], "hi": [...] } ],
 //       "nereid": true,                                // hand liquid over to NEREID water bodies
 //       "terrain": true,                               // the map's ground is a boundary (game hosts, liquaHeightSdf)
+//       "bounds": "open",                              // "box" (default): container walls; "open": no walls, the
+//       "limit": { "lo": [...], "hi": [...] },         //   liquid flows anywhere inside the limit (default: the map)
 //       "render":   { "radius": 0.03, "resolution": "auto", "walls": true }   // presentation only (LiquaRenderer)
 //   } ] }
 #include "LiquaEcs.h"
@@ -48,6 +50,7 @@ struct LiquaVolumeDesc {
     double renderRadius = 0; // metres; 0 = 0.6 * spacing * h
     uint8_t renderResolution = 0; // 0 auto, 1 full, 2 half (render.resolution "auto" | "full" | "half")
     bool renderWalls = false;     // render.walls: draw the container as glass walls
+    bool limitAuthored = false;   // "limit" given (else the host sets params.limitLo/Hi, e.g. to the map)
 };
 
 inline const char* liquaPresetName(LiquaPreset p) {
@@ -198,6 +201,19 @@ inline bool liquaParseVolume(const Json& j, LiquaVolumeDesc& d, std::string& err
     else if (res == "half") d.renderResolution = 2;
     else { err = "render.resolution: auto, full or half"; return false; }
     d.renderWalls = j["render"]["walls"].boolean(false);
+    const std::string bounds = j["bounds"].str("box");
+    if (bounds != "box" && bounds != "open") { err = "bounds: box or open"; return false; }
+    p.open = bounds == "open";
+    if (j.has("limit")) {
+        if (!p.open) { err = "limit: only with \"bounds\": \"open\""; return false; }
+        if (!readVec(j["limit"]["lo"], p.limitLo, "limit.lo", err) || !readVec(j["limit"]["hi"], p.limitHi, "limit.hi", err)) return false;
+        if (!(p.limitLo.x <= p.boxLo.x && p.limitLo.y <= p.boxLo.y && p.limitLo.z <= p.boxLo.z &&
+              p.boxHi.x <= p.limitHi.x && p.boxHi.y <= p.limitHi.y && p.boxHi.z <= p.limitHi.z)) {
+            err = "limit: must contain the box"; return false;
+        }
+        d.limitAuthored = true;
+    }
+    if (p.open && d.renderWalls) { err = "render.walls: an open volume has no walls"; return false; }
     return true;
 }
 
@@ -254,6 +270,12 @@ inline Json liquaVolumeJson(const LiquaVolumeDesc& d) {
     j.set("drains", std::move(drains));
     if (d.nereid) j.set("nereid", Json::fromBool(true));
     if (d.terrain) j.set("terrain", Json::fromBool(true));
+    if (p.open) {
+        j.set("bounds", Json::string("open"));
+        if (d.limitAuthored) {
+            Json l = Json::object(); l.set("lo", vecJson(p.limitLo)); l.set("hi", vecJson(p.limitHi)); j.set("limit", std::move(l));
+        }
+    }
     if (d.renderRadius > 0 || d.renderResolution || d.renderWalls) {
         Json r = Json::object();
         if (d.renderRadius > 0) r.set("radius", Json::number(d.renderRadius, 4));
@@ -303,22 +325,33 @@ inline bool liquaBuildVolume(const LiquaVolumeDesc& d, LiquaVolume& vol) {
 // the container (coarser when the grid would pass 1M samples) and stores the distance to the ground along its
 // normal, (y - ground) / sqrt(1 + |grad ground|^2): positive above, negative below. Empty when the ground stays
 // below the container (nothing to collide with). Deterministic for a deterministic height function.
+// Open volumes (params.open): the grid covers the limit's x/z instead of the box, and in y the box top down to
+// 1 m below the lowest ground there, so the liquid finds the ground wherever it flows.
 template <class HeightFn>
 inline BasicLiquaSdf<Real> liquaHeightSdf(const LiquaParams& p, HeightFn&& height) {
     BasicLiquaSdf<Real> g;
-    const Vec3 size = p.boxHi - p.boxLo;
+    Vec3 lo = p.boxLo, hi = p.boxHi;
+    if (p.open) {
+        lo.x = p.limitLo.x; lo.z = p.limitLo.z; hi.x = p.limitHi.x; hi.z = p.limitHi.z;
+        // lowest ground on a coarse pass (1 m) sets the floor of the grid
+        Real low = lo.y;
+        for (Real z = lo.z; z <= hi.z; z = z + Real::fromInt(1))
+            for (Real x = lo.x; x <= hi.x; x = x + Real::fromInt(1)) { const Real hc = height(x, z); if (hc < low) low = hc; }
+        lo.y = std::max(low - Real::fromInt(1), p.limitLo.y);
+    }
+    const Vec3 size = hi - lo;
     Real cell = p.h / Real::fromInt(2);
     auto count = [&](Real len) { return uint32_t((len / cell).floorInt()) + 2u; };
     while (uint64_t(count(size.x)) * count(size.y) * count(size.z) > (uint64_t(1) << 20)) cell = cell * Real::fromInt(2);
     g.dims = {std::max(count(size.x), 2u), std::max(count(size.y), 2u), std::max(count(size.z), 2u)};
-    g.origin = p.boxLo;
+    g.origin = lo;
     g.cell = cell;
     const uint32_t nx = g.dims[0], ny = g.dims[1], nz = g.dims[2];
     std::vector<Real> ground(size_t(nx) * nz), slope(size_t(nx) * nz);
     Real top = Real::fromInt(-1000000);
     for (uint32_t z = 0; z < nz; ++z)
         for (uint32_t x = 0; x < nx; ++x) {
-            const Real wx = p.boxLo.x + cell * Real::fromInt(x), wz = p.boxLo.z + cell * Real::fromInt(z);
+            const Real wx = lo.x + cell * Real::fromInt(x), wz = lo.z + cell * Real::fromInt(z);
             const Real hc = height(wx, wz);
             const Real gx = (height(wx + cell, wz) - height(wx - cell, wz)) / (cell * Real::fromInt(2));
             const Real gz = (height(wx, wz + cell) - height(wx, wz - cell)) / (cell * Real::fromInt(2));
@@ -326,13 +359,13 @@ inline BasicLiquaSdf<Real> liquaHeightSdf(const LiquaParams& p, HeightFn&& heigh
             slope[x + size_t(nx) * z] = Real::fromInt(1) / fxSqrt(Real::fromInt(1) + gx * gx + gz * gz);
             if (top < hc) top = hc;
         }
-    if (top < p.boxLo.y) return {};
+    if (top < lo.y) return {};
     g.values.resize(size_t(nx) * ny * nz);
     for (uint32_t z = 0; z < nz; ++z)
         for (uint32_t y = 0; y < ny; ++y)
             for (uint32_t x = 0; x < nx; ++x) {
                 const size_t c = x + size_t(nx) * z;
-                const Real wy = p.boxLo.y + cell * Real::fromInt(y);
+                const Real wy = lo.y + cell * Real::fromInt(y);
                 g.values[x + size_t(nx) * (y + size_t(ny) * z)] = (wy - ground[c]) * slope[c];
             }
     return g;
@@ -381,7 +414,7 @@ inline LiquaSpawned liquaSpawn(World& world, const LiquaVolumeDesc& d, bool nere
 // Headless preview of one volume (Studio / MCP "simulate"): runs ticks with its emitters and drains and reports
 // what happened. Deterministic in the deterministic mode (same desc, same ticks -> same hash).
 struct LiquaRunStats {
-    uint32_t particles = 0, emitted = 0, drained = 0, frozen = 0;
+    uint32_t particles = 0, emitted = 0, drained = 0, frozen = 0, lost = 0;   // lost: left an open volume's limit
     double meanY = 0, maxY = 0, maxSpeed = 0, minX = 0, maxX = 0, minZ = 0, maxZ = 0, meanTemp = 0;
     uint64_t steps = 0, hash = 0;
 };
@@ -397,6 +430,7 @@ inline LiquaRunStats liquaRun(const LiquaVolumeDesc& d, int ticks) {
             ++st.steps;
         }
         for (const auto& r : d.drains) st.drained += vol.solver.drainBox(r.lo, r.hi);
+        st.lost += vol.solver.removeOutsideLimit();
     }
     const auto& sv = vol.solver;
     st.particles = uint32_t(sv.size());

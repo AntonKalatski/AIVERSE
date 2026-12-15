@@ -257,6 +257,13 @@ void GameCore::setupLiquids(Simulation& sim, const Json& map) {
         auto& v = volumes[i];
         if (authored[i]["substeps"].isNull()) v.substeps = std::clamp((120u + rate / 2) / rate, 1u, 8u);
         v.params.dt = Real::fromRatio(1, int64_t(rate) * int64_t(v.substeps));
+        // "bounds": "open" without a "limit": the map's extents, 16 m below the box and 64 m above it
+        if (v.params.open && !v.limitAuthored) {
+            const Json& sz = map["size"];
+            const Real mw = sz.isArray() ? Real::fromInt(sz[0].integer(0)) : Real{}, mh = sz.isArray() ? Real::fromInt(sz[1].integer(0)) : Real{};
+            v.params.limitLo = {std::min(Real{}, v.params.boxLo.x), v.params.boxLo.y - Real::fromInt(16), std::min(Real{}, v.params.boxLo.z)};
+            v.params.limitHi = {std::max(mw, v.params.boxHi.x), v.params.boxHi.y + Real::fromInt(64), std::max(mh, v.params.boxHi.z)};
+        }
         // "terrain": true: the map's ground (heightfield or planet surface) is the volume's static boundary
         if (v.terrain) v.sdf = fluid::liquaHeightSdf(v.params, [&](Real x, Real z) { return groundHeight(sim, Vec3{x, Real{}, z}); });
     }

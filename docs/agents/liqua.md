@@ -250,3 +250,25 @@ Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
 - Lava: melt = smoothstep(0.62, 0.9, hot + fbm jitter) glows throughout; below it a dark crust with thin broken
   Voronoi cracks (fbm-warped, width 0.015 + 0.09 hot, masked by fbm). Value-noise fbm added (GLSL + MSL).
 - Evidence: liqua_* + compute_gpu ctests 11/11 on Linux; frames docs/devlog/media/2026-12-15-liqua-edges-lava/.
+
+### F11 open bounds (2026-12-15, user: "ограниченное пространство ... можем сделать неограниченным?")
+- `LiquaParams::open` + `limitLo/limitHi`: no six walls (CPU `boundaries()` and GPU `lqBoundaries` skip them,
+  GPU constant slot 6 = open flag). Positions stay relative to `boxLo` (kernel units); the clamp range is the limit
+  plus one kernel length, `removeOutsideLimit()` (ECS step and `liquaRun`) removes what is past the limit and counts
+  it in `LiquaVolume::lost`. Limit checked against `kLiquaOpenReach` (grid points within ±2^30).
+- Neighbours: SPATIUM `GpuNeighborGrid` hashed mode (origin.w = 1, dims {table,1,1,table}); its query filters by
+  exact cell coordinates, so results are independent of the table size and bit-exact with
+  `gpuNeighborReference`. No change to engine/spatial. Table grows with the particle count
+  (`neighborParamsFor(n)`: 1024 doubling up to 2n, below kGpuNeighborMaxCells/2); the batched stepper reserves
+  for the batch's maximum count and retries when the table outgrows the reservation.
+- Data: `"bounds": "box"|"open"`, `"limit"` (open only, must contain the box), `render.walls` refused with open.
+  GameCore: no limit -> map size, y box-16 .. box+64. Terrain SDF over the limit's x/z, y from the lowest ground.
+  Game view: open volumes are not clipped to their box.
+- Persistence: `liqua.volume` v2 (open, limits, lost); v1 saves migrate.
+- Tests: liqua_cpu `testOpen` (open == far-walled box by hash in fixed mode, dam spreads, run-off removed, bad
+  limit refused, float too); liqua_data (errors, open slope: SDF spans the limit, liquid leaves the box, removed at
+  the limit, none below ground; open puddle in a Simulation: save/load + checksum); compute_gpu `runOpenBatched`
+  (hashed grid, batched substeps with emitters, bit-identical, reserve retry exercised).
+- Not done: floating origin recentring, sleeping still particles, a faster CPU hashed reference (std::map).
+- Next (user asked): particles only in a zone around the camera, NEREID heightfield beyond (spawn from the
+  heightfield, give volume back on exit, seam blend; view-only under lockstep).
