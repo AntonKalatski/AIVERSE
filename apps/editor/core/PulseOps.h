@@ -17,7 +17,8 @@ inline void registerPulseOps(Workspace& ws, std::string (*quote)(const std::stri
             "cellSize":{"type":"integer","minimum":1,"maximum":100000},
             "limit":{"type":"integer","minimum":1,"maximum":20}
         },"additionalProperties":false})");
-        const bool standalone = std::string_view(view) == "experiment" || std::string_view(view) == "survey";
+        const bool standalone = std::string_view(view) == "experiment" || std::string_view(view) == "survey" ||
+                                std::string_view(view) == "reproduction";
         if (standalone) schema.set("properties", Json::object());
         if (detail) {
             schema.member("properties").set("frame", Json::parse(R"({"type":"integer","minimum":0})"));
@@ -43,6 +44,8 @@ inline void registerPulseOps(Workspace& ws, std::string (*quote)(const std::stri
                 throw std::runtime_error("Set AIVERSE_PULSE_SURVEY on the server");
             if (std::string_view(view) == "experiment" && !std::getenv("AIVERSE_PULSE_EXPERIMENT"))
                 throw std::runtime_error("Set AIVERSE_PULSE_EXPERIMENT on the server");
+            if (std::string_view(view) == "reproduction" && !std::getenv("AIVERSE_PULSE_REPRODUCTION"))
+                throw std::runtime_error("Set AIVERSE_PULSE_REPRODUCTION on the server");
             if (!standalone && !std::getenv("AIVERSE_PULSE_CAPTURE")) throw std::runtime_error("Set AIVERSE_PULSE_CAPTURE on the server");
             if (std::string_view(view) == "compare" && !std::getenv("AIVERSE_PULSE_BASELINE"))
                 throw std::runtime_error("Set AIVERSE_PULSE_BASELINE on the server");
@@ -90,6 +93,7 @@ inline void registerPulseOps(Workspace& ws, std::string (*quote)(const std::stri
     add("pulse_hotspots", "hotspots", "Rank captured camera cells and 45 degree yaw sectors by excess frame time.");
     add("pulse_situations", "situations", "Rank event associations and observed combinations. Correlation alone does not establish a cause.");
     add("pulse_frame", "frame", "Inspect a measured PULSE frame by id, with CPU scopes and available tagged GPU results.");
+    add("pulse_reproduction_report", "reproduction", "Check four observed PULSE runs for a reproduced stall or a change between builds. Read-only snapshot.");
     add("pulse_survey_report", "survey", "Read the local operator-selected flight survey by row. Reports no local paths and never launches a game.");
     add("pulse_experiment_report", "experiment", "Read the operator-selected PULSE ABBA report, paired deltas and repeat variation. Never launches a game.");
     add("pulse_compare", "compare", "Compare the selected local PULSE capture with the server-selected baseline, including observed mix drift.");

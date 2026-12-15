@@ -34,6 +34,7 @@ extern "C" {
 #include "engine/voice/VoiceChatLua.h"
 #include "engine/services/Store.h"
 #include "engine/ui/UiLua.h"
+#include "engine/pulse/LuaScopes.h"
 
 namespace aiverse::client {
 
@@ -90,7 +91,7 @@ struct LuaApi {
             ref = LUA_NOREF;
             ui::luaPushJson(L, a);
             if (b) ui::luaPushJson(L, *b);
-            if (lua_pcall(L, b ? 2 : 1, 0, 0) != LUA_OK) {
+            if (pulse::sourcePcall(L, b ? 2 : 1, 0, pulse::SourceScopes::Kind::UiLua) != LUA_OK) {
                 std::fprintf(stderr, "[lua] %s\n", lua_tostring(L, -1));
                 lua_pop(L, 1);
             }
@@ -629,7 +630,15 @@ int GameClient::luaUiCall(lua_State* V) { return ui::luaCallAcross(V, lua_); }
 void GameClient::runGameScript() {
     if (!lua_) return;
     std::string err;
+    if (pulse_) {
+        lua_pushcfunction(lua_, pulse::uiEventCall);
+        lua_setglobal(lua_, "_aiversePulseEvent");
+    }
     if (!ui::luaRunFile(lua_, readContent, "engine/ui/lib/meta.lua", &err)) std::fprintf(stderr, "[lua] %s\n", err.c_str());
+    if (pulse_) {
+        lua_pushnil(lua_);
+        lua_setglobal(lua_, "_aiversePulseEvent");
+    }
     initScriptUi();   // ClientScriptUi.cpp: data model "script" for view scripts (before ui/main.lua: games may extend it)
     std::string text;
     if (platform::readContentFile("ui/main.lua", text) && !ui::luaRunString(lua_, text, "@ui/main.lua", &err))

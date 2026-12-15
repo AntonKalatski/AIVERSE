@@ -12,6 +12,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include "engine/pulse/LuaScopes.h"
 
 namespace aiverse::ui {
 
@@ -254,7 +255,7 @@ int luaCallAcross(lua_State* V, lua_State* U) {
     if (!lua_isfunction(U, -1)) { lua_settop(U, base); lua_pushboolean(V, 0); lua_pushstring(V, ("ui_call: no function " + name).c_str()); return 2; }
     const int n = lua_gettop(V);
     for (int i = 2; i <= n; ++i) luaCopy(V, i, U);
-    if (lua_pcall(U, n - 1, LUA_MULTRET, 0) != LUA_OK) {
+    if (pulse::sourcePcall(U, n - 1, LUA_MULTRET, pulse::SourceScopes::Kind::UiLua) != LUA_OK) {
         std::string err = lua_tostring(U, -1) ? lua_tostring(U, -1) : "error";
         lua_settop(U, base);
         lua_pushboolean(V, 0); lua_pushstring(V, err.c_str()); return 2;

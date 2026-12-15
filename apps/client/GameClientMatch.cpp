@@ -13,6 +13,7 @@
 #include "engine/pack/Sha256.h"
 #endif
 #include "GameClient.h"
+#include "ClientPulse.h"
 #include "StartPlayers.h"
 #include "RegionSettings.h"
 #include "engine/data/JsonCompose.h"
@@ -112,6 +113,19 @@ bool GameClient::openMatchFile(const std::string& slot, bool replay) {
     if (netMatch_ || city_) { error_ = "Leave the network match first"; return false; }
     MatchFile file;
     if (!MatchFiles::read(std::filesystem::path(saveDir())/"matches",slot,replay,file,error_)) return false;
+    return startMatchFile(file, replay);
+}
+
+// GPU-TWIN: exempt — local diagnostic launch and MatchFiles I/O.
+bool GameClient::autostartPulseReplay(const std::filesystem::path& path, size_t map) {
+    if (netMatch_ || city_ || sim_ || map >= maps_.size()) return false;
+    MatchFile file;
+    if (!MatchFiles::readLocalReplay(path, std::getenv("AIVERSE_PULSE_REPLAY_SHA256"), file, error_) ||
+        !file.replay.playableHere(&error_)) return false;
+    return startMatchFile(file, true, map);
+}
+
+bool GameClient::startMatchFile(MatchFile& file, bool replay, std::optional<size_t> expectedMap) {
     if (file.nativeReplay) {
         describeNetMaps();
         const auto recorded = std::filesystem::path(file.map).lexically_normal().generic_string();
@@ -125,6 +139,7 @@ bool GameClient::openMatchFile(const std::string& slot, bool replay) {
     }
     auto map = std::find_if(maps_.begin(),maps_.end(),[&](const auto& m){ return m.file == file.map; });
     if (map == maps_.end()) { error_ = "Saved map is unavailable"; return false; }
+    if (expectedMap && *expectedMap != size_t(map-maps_.begin())) return false;
     if (replay && (file.replay.module != "game" || file.replay.tickRate == 0 || file.replay.tickRate > 1000 ||
         file.replay.seed != file.seed || file.replay.dataHash != file.contentHash)) {
         error_ = "Incompatible replay setup";
@@ -324,6 +339,7 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         return false;
     }
     mapIndex_ = idx;
+    if (pulse_) pulse_->mapIdentity = pulse::identity(text);
     if (!file) for (auto& p : sim_->players()) {
         const auto& authored = map["players"][size_t(p.slot - 1)];
         if (authored.has("controller") ? p.controller != SeatController::Computer : (p.slot == human_ && !spectator_)) continue;

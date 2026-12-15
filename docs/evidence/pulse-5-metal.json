@@ -1,0 +1,359 @@
+{
+  "schema": 1,
+  "platform": "mac-metal",
+  "budgetFps": 60,
+  "bounds": [
+    9,
+    9,
+    44,
+    40
+  ],
+  "cellSize": 8,
+  "referenceInstalled": false,
+  "surveys": [
+    {
+      "number": 1,
+      "surveySha256": "ea3e3aa6ea51b9156217f7e4158cdcda2b7e853a0ec0b0797be644e603c73f17",
+      "frames": 1200,
+      "gpuSamples": 1200,
+      "overBudget": 0,
+      "peakMs": 11.898834,
+      "p95MsByLane": [
+        8.991583,
+        8.995666,
+        8.974167,
+        8.932416
+      ]
+    },
+    {
+      "number": 2,
+      "surveySha256": "c37c3b5d6d4f04025e2cb322eeed11b93d6ce54f9f1a08b3001cd9f185116c89",
+      "frames": 1200,
+      "gpuSamples": 1200,
+      "overBudget": 0,
+      "peakMs": 12.506208,
+      "p95MsByLane": [
+        8.934916,
+        8.949375,
+        8.900417,
+        8.414167
+      ]
+    },
+    {
+      "number": 3,
+      "surveySha256": "e5d9cb576c3995b048149c9aeffffdeae2ec660287d276968b6d3e83a27858e3",
+      "frames": 1200,
+      "gpuSamples": 1200,
+      "overBudget": 2,
+      "peakMs": 27.508583,
+      "p95MsByLane": [
+        9.080291,
+        9.002958,
+        9.090917,
+        8.929833
+      ]
+    },
+    {
+      "number": 4,
+      "surveySha256": "d5ea76a74e439933a541de36a233ed6090095e79183e82596bd69b8a999ee9b2",
+      "frames": 1200,
+      "gpuSamples": 1200,
+      "overBudget": 1,
+      "peakMs": 17.909959,
+      "p95MsByLane": [
+        8.968416,
+        8.755417,
+        8.773541,
+        8.874083
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "survey": 3,
+      "row": 1,
+      "frame": 109,
+      "tick": 26,
+      "cameraCell": [
+        4,
+        2,
+        4
+      ],
+      "ms": 27.508583,
+      "gpuMs": 4.608208328136243,
+      "bodyMs": 1.34275,
+      "outsideBodyMs": 26.165833,
+      "threadOffCpuMs": 25.636708,
+      "platformMs": {
+        "platform.begin": 19.758542,
+        "platform.frameSlot": 19.275417,
+        "platform.drawable": 0.46875,
+        "platform.end": 0.022958,
+        "platform.plugins": 0.001292,
+        "platform.content": 0.000125
+      },
+      "inBudgetPeers": 67,
+      "contrast": [
+        {
+          "domain": "host",
+          "label": "platform.begin",
+          "ms": 19.758542,
+          "referenceP50Ms": 0.036,
+          "samples": 67,
+          "deltaMs": 19.722542
+        },
+        {
+          "domain": "host",
+          "label": "platform.frameSlot",
+          "ms": 19.275417,
+          "referenceP50Ms": 0.000333,
+          "samples": 67,
+          "deltaMs": 19.275084
+        }
+      ],
+      "cameraRepeatsMs": [
+        8.414,
+        8.408875,
+        8.199375,
+        8.410833
+      ],
+      "status": "notReproduced",
+      "captureSha256": "5ec0f359ea71964d231b32abeff6b865cf92ae2eeafd23553e4592f438fc8918",
+      "reproductionSha256": "ef45dbdd4a62d448e2bec0402aa47f85dda6dd85508a8d1d7cb48f7db7159ff0"
+    },
+    {
+      "survey": 3,
+      "row": 3,
+      "frame": 32,
+      "tick": 0,
+      "cameraCell": [
+        5,
+        2,
+        6
+      ],
+      "ms": 17.9275,
+      "gpuMs": 1.1987500038230792,
+      "bodyMs": 1.768625,
+      "outsideBodyMs": 16.158875,
+      "threadOffCpuMs": 15.749625,
+      "platformMs": {
+        "platform.begin": 9.876875,
+        "platform.frameSlot": 9.395791,
+        "platform.drawable": 0.4565,
+        "platform.end": 0.017875,
+        "platform.plugins": 0.000875,
+        "platform.content": 4.2e-05
+      },
+      "inBudgetPeers": 33,
+      "contrast": [
+        {
+          "domain": "host",
+          "label": "platform.begin",
+          "ms": 9.876875,
+          "referenceP50Ms": 0.034042,
+          "samples": 33,
+          "deltaMs": 9.842833
+        },
+        {
+          "domain": "host",
+          "label": "platform.frameSlot",
+          "ms": 9.395791,
+          "referenceP50Ms": 0.000375,
+          "samples": 33,
+          "deltaMs": 9.395416
+        }
+      ],
+      "cameraRepeatsMs": [
+        7.96975,
+        7.820292,
+        9.0345,
+        8.009667
+      ],
+      "status": "notReproduced",
+      "captureSha256": "54b50f1b5c8ec3770ef59e928a52f204593dcf89af7848565b6dfb688ef27624",
+      "reproductionSha256": "6328a160d32b69e9327370b86594c044e2a743c8b1dd1a6f64a0b1f62b77237e"
+    },
+    {
+      "survey": 4,
+      "row": 3,
+      "frame": 192,
+      "tick": 54,
+      "cameraCell": [
+        3,
+        2,
+        6
+      ],
+      "ms": 17.909959,
+      "gpuMs": 2.6880416698986664,
+      "bodyMs": 1.701209,
+      "outsideBodyMs": 16.20875,
+      "threadOffCpuMs": 16.220209,
+      "platformMs": {
+        "platform.begin": 10.042209,
+        "platform.frameSlot": 9.961375,
+        "platform.drawable": 0.066375,
+        "platform.end": 0.025875,
+        "platform.plugins": 0.001667,
+        "platform.content": 0
+      },
+      "inBudgetPeers": 68,
+      "contrast": [
+        {
+          "domain": "host",
+          "label": "platform.begin",
+          "ms": 10.042209,
+          "referenceP50Ms": 0.038417,
+          "samples": 68,
+          "deltaMs": 10.003792
+        },
+        {
+          "domain": "host",
+          "label": "platform.frameSlot",
+          "ms": 9.961375,
+          "referenceP50Ms": 0.000375,
+          "samples": 68,
+          "deltaMs": 9.961
+        }
+      ],
+      "cameraRepeatsMs": [
+        8.794625,
+        7.991958,
+        8.475084,
+        7.983292
+      ],
+      "status": "notReproduced",
+      "captureSha256": "e310b9b003a8c6f4ad7d9541087c5f52804fb500e6d94e23ce4067e4e31bb47d",
+      "reproductionSha256": "d947bd273b9ae7725718c1486049ec7605be848d79fa470193a3479ad487558b"
+    }
+  ],
+  "reviews": [
+    {
+      "schema": 1,
+      "view": "baseline",
+      "status": "unstable",
+      "surveySha256": [
+        "ea3e3aa6ea51b9156217f7e4158cdcda2b7e853a0ec0b0797be644e603c73f17",
+        "c37c3b5d6d4f04025e2cb322eeed11b93d6ce54f9f1a08b3001cd9f185116c89"
+      ],
+      "rows": 4,
+      "differences": [
+        {
+          "run": "first",
+          "row": 3,
+          "metric": "bodyP95Ms",
+          "before": 1.742792,
+          "after": 2.99125,
+          "delta": 1.248458,
+          "worstFrame": 187
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "view": "baseline",
+      "status": "unstable",
+      "surveySha256": [
+        "e5d9cb576c3995b048149c9aeffffdeae2ec660287d276968b6d3e83a27858e3",
+        "d5ea76a74e439933a541de36a233ed6090095e79183e82596bd69b8a999ee9b2"
+      ],
+      "rows": 4,
+      "differences": [
+        {
+          "run": "second",
+          "row": 3,
+          "metric": "spikeMs",
+          "before": 8.504,
+          "after": 17.91,
+          "delta": 9.406,
+          "worstFrame": 192
+        },
+        {
+          "run": "second",
+          "row": 3,
+          "metric": "gpuP95Ms",
+          "before": 1.030833343975246,
+          "after": 2.391875008470379,
+          "delta": 1.361042,
+          "worstFrame": 192
+        },
+        {
+          "run": "first",
+          "row": 0,
+          "metric": "gpuP95Ms",
+          "before": 1.2644999951589853,
+          "after": 2.448583341902122,
+          "delta": 1.184083,
+          "worstFrame": 274
+        },
+        {
+          "run": "first",
+          "row": 0,
+          "metric": "footprintBytes",
+          "before": 1062604992,
+          "after": 1239814208,
+          "delta": 177209216,
+          "worstFrame": 274
+        },
+        {
+          "run": "first",
+          "row": 1,
+          "metric": "spikeMs",
+          "before": 8.352,
+          "after": 27.509,
+          "delta": 19.157,
+          "worstFrame": 109
+        },
+        {
+          "run": "first",
+          "row": 3,
+          "metric": "spikeMs",
+          "before": 8.073,
+          "after": 17.928,
+          "delta": 9.855,
+          "worstFrame": 32
+        }
+      ]
+    }
+  ],
+  "callbackOverhead": {
+    "scope": "macCallback",
+    "order": "ABBA",
+    "series": 3,
+    "pairedDeltaMs": [
+      0.076,
+      -0.26,
+      -0.234,
+      -0.018,
+      -0.005,
+      0.124
+    ],
+    "repeatDeltaMs": [
+      -0.129,
+      -0.465,
+      -0.595,
+      -0.379,
+      0.253,
+      0.382
+    ],
+    "summary": {
+      "pairs": 6,
+      "medianPairedDeltaMs": -0.0115,
+      "pairedMadMs": 0.1115,
+      "medianAbsRepeatDeltaMs": 0.3805,
+      "minPairedDeltaMs": -0.26,
+      "maxPairedDeltaMs": 0.124,
+      "sufficientRepeats": true,
+      "status": "noisy",
+      "confidence": "descriptive"
+    },
+    "clientSha256": "73aa6341f9bd3d60bb3a1c9fff7ea019b4ef89972318246257d9530f726ce256",
+    "gameJsonSha256": "462c7b7cf97029366f151fd68075273c203019ea7ee5b7ed7708b232e0db5c66"
+  },
+  "limits": [
+    "One device and one build",
+    "Requested camera route only on disabled runs",
+    "Nested platform phases overlap",
+    "A frame-slot wait does not identify a GPU pass or prove a map-specific cause",
+    "The separate route replay tests target the same observed view, ticks and events"
+  ]
+}

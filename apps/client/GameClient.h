@@ -175,6 +175,7 @@ public:
     void event(const platform::Event& e);
     bool canShutdown() const noexcept;
     void shutdown();
+    bool autostartPulseReplay(const std::filesystem::path& path, size_t map);
     void autostart(size_t i, std::optional<uint8_t> localSeat={}) { startMatch(i,Json(),nullptr,false,localSeat); }
     void forceLanguage(std::string tag) { forcedLanguage_ = std::move(tag); }
     void spectate() { spectator_ = true; }
@@ -394,6 +395,7 @@ private:
     bool startMatch(size_t idx, const Json& initialVars = Json(), const MatchFile* file = nullptr, bool playback = false, std::optional<uint8_t> localSeat = {});
     bool writeMatchFile(const std::string& slot, bool replay);
     bool openMatchFile(const std::string& slot, bool replay);
+    bool startMatchFile(MatchFile& file, bool replay, std::optional<size_t> expectedMap = {});
     std::vector<std::string> matchFileList(bool replay) const;
     Json matchSetup_;
     uint64_t matchContentHash_ = 0;

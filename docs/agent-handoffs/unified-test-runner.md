@@ -308,3 +308,12 @@ Extend `sun_vsm_renderer_casters_metal/vulkan` with an in-memory prestaged nativ
 ### Virtual sun shadow maps — stage 18 (2026-12-06)
 
 Extend `sun_vsm_caster_roster` with reused-handle/owner-generation identity and `sun_vsm_renderer_casters_metal/vulkan` with real TerrainMutationCoordinator partial residency, two finite published patches, single-tile excavation, unchanged neighbour identity and local old/new footprint invalidation, stale publication refusal and recovery. Build and CTest NOT RUN. Include existing TerraWeave runtime and native mixed-scene regressions before acceptance. See stage 18 handoff.
+
+### PULSE iOS Metal smoke · 5.0.0 development
+
+Stage 184998281c34644cc0b573a5e53e636ef9491340 adds pulse-ios-metal to
+tests/extra-test-suites.txt. The full runner reaches tests/pulse/ios_metal.py.
+Without AIVERSE_PULSE_IOS_METAL=1 it prints SKIP without starting a simulator.
+The opt-in path only boots a stopped iPhone simulator. No device installation.
+The focused checks and 15 runner tests passed. Repository gate not run by this
+worktree. [Engine revision, physical scope and results](pulse-mobile-checks.md#metal-frame-tags-on-ios--500-development).

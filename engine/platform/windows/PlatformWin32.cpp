@@ -1,6 +1,7 @@
 // Windows: Win32 window + WGL OpenGL 3.3 core (GL backend). A D3D11 backend can replace WGL later
 // without touching anything above the RHI.
 #include "../PlatformCommon.h"
+#include "../../pulse/PlatformTiming.h"
 #include "../GraphicsSettings.h"
 #include "../WindowPresence.h"
 #include "../../gfx/Gfx.h"
@@ -360,9 +361,9 @@ int run(const AppConfig& cfgIn, AppCallbacks cb) {
                 detail::writePPM(path, w, h, up.data());
             });
         }
-        device->beginFrame(S.fbW, S.fbH);
+        aiverse::pulse::timed(aiverse::pulse::Phase::Begin, [&] { device->beginFrame(S.fbW, S.fbH); });
         if (S.cb.frame) S.cb.frame(*device, dt);
-        device->endFrame();
+        aiverse::pulse::timed(aiverse::pulse::Phase::End, [&] { device->endFrame(); });
         if (S.cb.afterFrame) S.cb.afterFrame(*device);
         if (capture.active() && ++frameNo >= capture.frames) {
             if (!capture.path.empty() && !vulkan) {
@@ -372,7 +373,7 @@ int run(const AppConfig& cfgIn, AppCallbacks cb) {
             }
             S.quit = true;
         }
-        if (!vulkan) SwapBuffers(g_hdc);
+        if (!vulkan) aiverse::pulse::timed(aiverse::pulse::Phase::Present, [&] { SwapBuffers(g_hdc); });
     }
     if (S.cb.shutdown) S.cb.shutdown();
     device.reset();

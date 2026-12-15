@@ -28,6 +28,11 @@ class Survey(unittest.TestCase):
         self.assertEqual(env["AIVERSE_SEED"], "1")
         self.assertEqual(env["AIVERSE_ADAPTIVE"], "off")
         self.assertNotIn("AIVERSE_PULSE_ROUTE", env)
+        self.assertNotIn("AIVERSE_PULSE_REPLAY_SHA256", env)
+        self.assertEqual(env["AIVERSE_PULSE_GPU"], "isolated" if self.opts.isolated_gl else "1")
+        self.assertEqual(env.get("AIVERSE_GLES_GPU_TIMING"),
+                         "1" if self.opts.isolated_gl and sys.platform == "linux" else None)
+        self.assertEqual(command[8:], ["--gfx", "gl"] if self.opts.isolated_gl else [])
         capture = Path(env["AIVERSE_PULSE_CAPTURE"])
         reverse = capture.name == "lane-01.jsonl"
         with capture.open("x") as stream:
@@ -48,6 +53,9 @@ class Survey(unittest.TestCase):
                 survey.run(self.opts)
         data["lanes"][0]["private"] = "ignored"
         report = survey.snapshot(data)
+        self.assertEqual(data["lanes"][0]["firstFrame"], 2)
+        self.assertEqual(data["lanes"][0]["intervalsUs"][18], 38000)
+        self.assertNotIn("intervalsUs", report["lanes"][0])
         self.assertNotIn("ignored", json.dumps(report))
         self.assertEqual(report["summary"], {"rows": 2, "fps": 60, "frames": 122, "overBudget": 2})
         self.assertEqual([r["startX"] for r in report["lanes"]], [0, 60])
@@ -57,6 +65,42 @@ class Survey(unittest.TestCase):
         data["lanes"][0]["p95Ms"] = float("nan")
         with self.assertRaises(ValueError):
             survey.snapshot(data)
+
+    def test_isolated_gl(self):
+        self.opts.isolated_gl = True
+        with patch.object(sys, "platform", "darwin"), self.assertRaises(ValueError):
+            survey.run(self.opts)
+        self.assertFalse(self.opts.out.exists())
+        with patch.object(sys, "platform", "win32"):
+            self.assertEqual(survey.requested_gpu(True), "isolated")
+        with patch.object(sys, "platform", "linux"), patch("survey.subprocess.run", side_effect=self.fake):
+            data = survey.run(self.opts)
+        self.assertEqual(data["gpuMode"], "isolated")
+        self.assertEqual(survey.snapshot(data)["gpuMode"], "isolated")
+        self.assertEqual(data["lanes"][0]["gpuSamples"], 0)
+        data["gpuMode"] = "other"
+        with self.assertRaises(ValueError):
+            survey.snapshot(data)
+
+    def test_identity_and_gameplay(self):
+        frames = [sample(i, 8) for i in range(3)]
+        old = survey.fingerprint(frames)
+        for f in frames:
+            f["ctx"].update(mapIdentity="a"*16, projectIdentity="b"*16)
+        self.assertNotEqual(survey.fingerprint(frames), old)
+        survey.check_context(frames, None)
+        with self.assertRaises(ValueError):
+            survey.check_context(frames, "a"*64)
+        frames[1]["ctx"]["mapIdentity"] = "c"*16
+        with self.assertRaises(ValueError):
+            survey.check_context(frames, None)
+        for f in frames:
+            f["ctx"]["mapIdentity"] = "a"*16
+            f["ctx"]["events"].append("playback")
+        survey.check_context(frames, "a"*64)
+        frames[-1]["ctx"]["events"].append("playback_mismatch")
+        with self.assertRaises(ValueError):
+            survey.check_context(frames, "a"*64)
 
     def test_mismatch_and_bounds(self):
         self.corrupt = True

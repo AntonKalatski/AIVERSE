@@ -160,6 +160,15 @@ def _context(ctx):
             result[key] = _number(ctx[key], -1e12)
     if "region" in ctx:
         result["region"] = _label(ctx["region"])
+    for key in ("mapIdentity", "projectIdentity"):
+        if key in ctx:
+            if not isinstance(ctx[key], str) or not re.fullmatch("[0-9a-f]{16}", ctx[key]):
+                raise ValueError("invalid document identity")
+            result[key] = ctx[key]
+    if "serialDomain" in ctx:
+        if ctx["serialDomain"] != "callback":
+            raise ValueError("invalid serial domain")
+        result["serialDomain"] = "callback"
     if "tick" in ctx:
         result["tick"] = _id(ctx["tick"])
     if "pose" in ctx:
@@ -334,7 +343,12 @@ def _rank(groups, budget, limit, *, spatial):
             group = {"region": region, "cell": list(cell) if cell else None, "yawDeg": yaw}
         else:
             group = {"events": list(key), "match": "contains" if len(key) == 1 else "exact"}
-        ranked.append({**group, **_metrics(frames, budget), "confidence": "association"})
+        metrics = _metrics(frames, budget)
+        if spatial:
+            worst = next(f for f in frames if f["f"] == metrics["worstFrame"])
+            if "eye" in worst["ctx"]:
+                group["worstEye"] = worst["ctx"]["eye"]
+        ranked.append({**group, **metrics, "confidence": "association"})
     return ranked
 
 
@@ -352,6 +366,15 @@ def _outside_body(frame):
 
 def _detail(frame, limit):
     result = {**frame, "outsideBodyMs": _outside_body(frame), "s": _top(frame["s"], limit), "scopeCount": len(frame["s"])}
+    # Preserve the individual source probes even when broad inclusive stages
+    # occupy the first few rows. They overlap and must never be summed.
+    probes = {label: ms for label, ms in frame["s"].items()
+              if label.startswith(("ecs.", "lua.", "resource.", "platform."))}
+    if probes:
+        result["diagnostics"] = _top(probes, 32)
+        cpu = probes.get("platform.threadCpu")
+        if cpu is not None and cpu <= frame["ms"]:
+            result["threadOffCpuMs"] = round(frame["ms"] - cpu, 6)
     gpu = frame["gpu"]
     if gpu is not None:
         result["gpu"] = {**gpu, "p": _top(gpu["p"], limit), "passCount": len(gpu["p"])}
@@ -362,7 +385,9 @@ def _contrast(frame, samples, budget, size, limit):
     """Compare only with in-budget observations from the same camera bucket."""
     location = _location(frame["ctx"], size)
     peers = [other for other in samples if other["ms"] <= budget and other is not frame
-             and _location(other["ctx"], size) == location] if location is not None else []
+             and _location(other["ctx"], size) == location
+             and all(other["ctx"].get(key) == frame["ctx"].get(key)
+                     for key in ("mapIdentity", "projectIdentity"))] if location is not None else []
     result = {"inBudgetPeers": len(peers), "confidence": "association", "increases": []}
     if not peers or frame["ms"] <= budget:
         return result
@@ -378,7 +403,8 @@ def _contrast(frame, samples, budget, size, limit):
     # durations can overlap. Rank individual deltas without summing them.
     def observations(row):
         for label, value in row["s"].items():
-            yield ("host", label), value
+            if label != "platform.threadCpu":
+                yield ("host", label), value
         if row["gpu"] is not None:
             for label, value in row["gpu"]["p"].items():
                 yield ("gpu", label), value
@@ -407,6 +433,12 @@ def same_observed_route(left, right):
         return False
     if not left or any(key not in row["ctx"] for rows in (left, right) for row in rows for key in required):
         return None
+    for a, b in zip(left, right):
+        for key in ("mapIdentity", "projectIdentity"):
+            if (key in a["ctx"]) != (key in b["ctx"]):
+                return None
+            if a["ctx"].get(key) != b["ctx"].get(key):
+                return False
     return all(a["ctx"][key] == b["ctx"][key] for a, b in zip(left, right) for key in required)
 
 
@@ -560,6 +592,12 @@ def analyze(trace, *, view="summary", frame=None, baseline=None, budget_ms=DEFAU
     summary = _metrics(samples, budget_ms)
     result = {"schema": 1, "view": view, "budgetMs": budget_ms, "cellSize": cell_size,
               "coverage": coverage, "summary": summary}
+    identities = {(r["ctx"].get("region"), r["ctx"].get("mapIdentity"), r["ctx"].get("projectIdentity"))
+                  for r in samples}
+    if len(identities) == 1:
+        region, map_id, project_id = next(iter(identities))
+        if region and map_id and project_id:
+            result.update(mapRegion=region, mapIdentity=map_id, projectIdentity=project_id)
     if view == "frame":
         match = next((f for f in samples if f["f"] == frame), None)
         if match is None:

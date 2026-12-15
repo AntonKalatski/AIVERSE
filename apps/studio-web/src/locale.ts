@@ -60,6 +60,21 @@ export function isLocaleRequest(data: unknown): boolean {
 type Strings = Record<string, string>;
 /** Shell strings. Missing Russian entries fall back to English. */
 const RU: Strings = {
+  'Project map':'Карта проекта', 'Capture grid':'Сетка записи', 'Map view':'Вид карты',
+  'The open project has unsaved changes. Showing the capture grid.':'В проекте есть несохранённые изменения. Показана сетка записи.',
+  'The project or map differs from the recording. Showing the capture grid.':'Проект или карта не совпадают с записью. Показана сетка записи.',
+  'The open map changed. Reload the capture for a new plan.':'Карта изменилась. Обновите запись, чтобы заново получить план.',
+  'This scene has no planar terrain. Showing the capture grid.':'В сцене нет плоской сетки местности. Показана сетка записи.',
+  'Map identity unavailable. Showing the capture grid.':'Не удалось проверить карту. Показана сетка записи.',
+  'Select a colored cell to inspect its slowest frame. Rings mark camera positions.':'Выберите цветную клетку для разбора её самого долгого кадра. Кольца отмечают позиции камеры.',
+  'Outside the map or missing coordinates':'Вне карты или без координат',
+  'Sampled scene plan':'Упрощённый план сцены', 'Stride':'Шаг', 'Host scope groups':'Группы замеров хоста',
+  'Reproduction':'Повторы', 'Original frame within budget':'Исходный кадр в бюджете',
+  'Not reproduced':'Не воспроизведено', 'Inconsistent repeats':'Нестабильные повторы', 'Reproduced':'Воспроизведено',
+  'Improved':'Улучшение', 'Regressed':'Регрессия', 'Unchanged':'Без изменений',
+  'Camera replay':'Повтор камеры', 'Match and camera replay':'Повтор матча и камеры',
+  'Same build':'Одна сборка', 'Maximum repeat drift':'Максимальная разница при повторе',
+  'Check AIVERSE_PULSE_REPRODUCTION and reload the report.':'Проверьте AIVERSE_PULSE_REPRODUCTION и обновите отчёт.',
   'Data source':'Источник данных', 'Capture':'Запись', 'Map survey':'Обход карты', 'Experiment':'Эксперимент',
   'Report snapshot':'Снимок отчёта', 'Reading report':'Чтение отчёта', 'Reload report':'Обновить отчёт',
   'Check AIVERSE_PULSE_SURVEY and reload the report.':'Проверьте AIVERSE_PULSE_SURVEY и обновите отчёт.',

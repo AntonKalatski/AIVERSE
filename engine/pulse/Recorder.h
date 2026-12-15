@@ -67,7 +67,8 @@ struct Frame {
     bool startup = false, hasCamera = false;
     std::array<double, 3> eye{};
     double yaw = 0;                       // radians
-    Label region;
+    Label region, projectIdentity, mapIdentity;
+    bool callbackSerial = false;
     std::optional<OrbitPose> pose;
     std::optional<uint64_t> routeFrame;  // source frame on an explicit view replay
     std::optional<unsigned> shadows, postfx;  // observed renderer quality tiers
@@ -102,7 +103,7 @@ private:
     friend class Recorder;
     struct Scope { Label id; double ms = 0; };
     std::array<Label, 8> events_{};
-    std::array<Scope, 16> scopes_{};
+    std::array<Scope, 32> scopes_{};
     size_t eventCount_ = 0, scopeCount_ = 0;
 };
 
@@ -204,6 +205,20 @@ public:
         return false;
     }
 
+    // Copy complete observations into an already allocated, stopped writer.
+    // The writer is exclusively owned by the caller until it is handed off.
+    bool snapshotTo(Recorder& writer) const noexcept {
+        if (&writer == this || writer.active_ || !writer.capacity_ || !size_) return false;
+        writer.first_ = 0;
+        writer.size_ = std::min(size_, writer.capacity_);
+        const size_t offset = size_ - writer.size_;
+        for (size_t i = 0; i < writer.size_; ++i) writer.slots_[i] = slot(i + offset);
+        writer.trigger_ = triggered() && triggerIndex_ >= offset ? trigger_ : Trigger::None;
+        writer.triggerIndex_ = writer.triggered() ? triggerIndex_ - offset : 0;
+        writer.history_ = history_;
+        return true;
+    }
+
     // Cold path. Preserve the caller's formatting state and write the
     // FrameStalls / GpuPassStats JSONL vocabulary, oldest first.
     bool writeJsonl(std::ostream& out) const {
@@ -232,6 +247,10 @@ public:
             line << ']';
             if (f.tick) line << R"(,"tick":)" << *f.tick;
             if (!f.region.view().empty()) line << R"(,"region":")" << f.region.view() << '"';
+            if (f.callbackSerial) line << R"(,"serialDomain":"callback")";
+            if (!f.mapIdentity.view().empty() && !f.projectIdentity.view().empty())
+                line << R"(,"mapIdentity":")" << f.mapIdentity.view()
+                     << R"(","projectIdentity":")" << f.projectIdentity.view() << '"';
             if (f.hasCamera) line << R"(,"eye":[)" << f.eye[0] << ',' << f.eye[1] << ',' << f.eye[2]
                                   << R"(],"yaw":)" << f.yaw;
             if (f.routeFrame) line << R"(,"routeFrame":)" << *f.routeFrame;

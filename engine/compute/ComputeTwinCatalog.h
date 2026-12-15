@@ -100,6 +100,10 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("game.collider_gap", "game", "engine/game/ColliderShape.h", "", Exempt) \
     X("diagnostics.pulse_recorder", "diagnostics", "engine/pulse/Recorder.h", "", Exempt) \
     X("diagnostics.pulse_observations", "diagnostics", "engine/pulse/Observations.h", "", Exempt) \
+    X("diagnostics.pulse_identity", "diagnostics", "engine/pulse/Identity.h", "", Exempt) \
+    X("diagnostics.pulse_platform_timing", "diagnostics", "engine/pulse/PlatformTiming.h", "", Exempt) \
+    X("diagnostics.pulse_source_scopes", "diagnostics", "engine/pulse/SourceScopes.h", "", Exempt) \
+    X("diagnostics.thread_cpu_clock", "diagnostics", "engine/platform/ThreadCpuClock.h", "", Exempt) \
     X("collab.document", "collab", "engine/collab/Document.h", "", Exempt) \
     X("collab.session", "collab", "engine/collab/Session.h", "", Exempt) \
     X("collab.link", "collab", "engine/collab/Link.h", "", Exempt) \

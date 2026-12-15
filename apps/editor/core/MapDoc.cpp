@@ -126,6 +126,12 @@ std::string MapDoc::cornersFileName() const {
     return "maps/" + stem + ".r16";
 }
 
+bool MapDoc::matchesSavedMap(const std::string& bytes) const {
+    if (!savedFileBaselineValid_ || path.empty() || dirty) return false;
+    const auto it=savedFileHashes_.find(std::filesystem::absolute(path).lexically_normal());
+    return it!=savedFileHashes_.end() && it->second==mapFileHash(bytes);
+}
+
 bool MapDoc::load(const std::string& file, std::string* err) {return loadImpl(file,err,true);}
 std::shared_ptr<const MapDoc> MapDoc::loadPreview(const std::filesystem::path& project,
                                                 const std::string& relativeMap,std::string* err){

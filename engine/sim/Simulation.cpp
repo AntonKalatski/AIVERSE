@@ -1,5 +1,6 @@
 #include "Simulation.h"
 #include "SimulationStepTiming.h"
+#include "engine/pulse/SourceScopes.h"
 #include <chrono>
 #include <algorithm>
 #if AIVERSE_SIM_PHYSIS
@@ -379,6 +380,9 @@ void Simulation::present(std::vector<SimEvent> events) {
 void Simulation::step() { (void)stepWithInput({}); }
 
 void Simulation::runSystem(System& s) {
+    // Includes access auditing when enabled. The existing per-step profiler
+    // remains independent and, unlike this scope, also measures world.flush().
+    pulse::SourceScopes::System observation(s.name);
     if (!accessAuditOn_ || !s.declared) { s.fn(*this); return; }
     accessAuditScratch_.clear();
     world_.setAccessAudit(&accessAuditScratch_);

@@ -7,6 +7,7 @@
 #include "StdLua.h"
 #include "UserScriptEvidence.h"
 #include <stdexcept>
+#include "engine/pulse/LuaScopes.h"
 
 namespace aiverse::game {
 using namespace script;
@@ -831,7 +832,7 @@ void ScriptEngine::callStd(Simulation& sim, StdFn fn, std::initializer_list<int6
     lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
     lua_pushinteger(L, sim.tick());
     for (int64_t a : args) lua_pushinteger(L, a);
-    if (lua_pcall(L, 1 + int(args.size()), 0, 0) != LUA_OK) {
+    if (pulse::sourcePcall(L, 1 + int(args.size()), 0, pulse::SourceScopes::Kind::SimLua) != LUA_OK) {
         if (!im.stdFailed[size_t(fn)]) {
             im.stdFailed[size_t(fn)] = true;
             im.logLine(true, std::string("standard library: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "error"));

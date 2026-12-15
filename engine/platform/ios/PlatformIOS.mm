@@ -1,5 +1,6 @@
 // iOS: UIKit + CAMetalLayer + CADisplayLink + Metal backend. Objective-C++ with ARC.
 #include "../PlatformCommon.h"
+#include "../../pulse/PlatformTiming.h"
 #include "../../gfx/Gfx.h"
 
 #import <UIKit/UIKit.h>
@@ -246,12 +247,12 @@ static bool g_closingKeyboard = false; // resignFirstResponder initiated by stop
         auto now = std::chrono::steady_clock::now();
         double dt = std::chrono::duration<double>(now - g_last).count();
         if (dt > aiverse::platform::detail::FrameClock::kMaxDt) dt = aiverse::platform::detail::FrameClock::kMaxDt; // after sleep/background
-        aiverse::platform::pollContent(); // pack chunk downloads
-        aiverse::platform::detail::pluginFrame(); // plugin replies and events
+        aiverse::pulse::timed(aiverse::pulse::Phase::Content, [&] { aiverse::platform::pollContent(); }); // pack chunk downloads
+        aiverse::pulse::timed(aiverse::pulse::Phase::Plugins, [&] { aiverse::platform::detail::pluginFrame(); }); // plugin replies and events
         g_last = now;
-        g_device->beginFrame(S.fbW, S.fbH);
+        aiverse::pulse::timed(aiverse::pulse::Phase::Begin, [&] { g_device->beginFrame(S.fbW, S.fbH); });
         if (S.cb.frame) S.cb.frame(*g_device, dt);
-        g_device->endFrame();
+        aiverse::pulse::timed(aiverse::pulse::Phase::End, [&] { g_device->endFrame(); });
         if (S.cb.afterFrame) S.cb.afterFrame(*g_device);
     }
 }

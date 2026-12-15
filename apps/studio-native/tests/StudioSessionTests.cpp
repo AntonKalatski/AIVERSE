@@ -1,5 +1,6 @@
 #include "apps/editor/core/StudioPlayTools.h"
 #include "apps/studio-native/StudioSession.h"
+#include "apps/studio-native/StudioPulseMap.h"
 #include "apps/studio-native/StudioWorldProcessesEditing.h"
 #include "apps/editor/AuthoringComponents.h"
 #include "apps/editor/core/ProjectFileEdits.h"
@@ -1228,11 +1229,47 @@ void pulseWorkflow(const char* engine) {
     using namespace aiverse;
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() / ("studio-pulse-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    fs::create_directories(root);
-    fixtureFile(root/"game.json") << R"({"module":"game","rules":"rules.json","maps":[]})";
+    fs::create_directories(root/"maps");
+    fixtureFile(root/"game.json") << R"({"module":"game","rules":"rules.json","maps":[{"file":"maps/a.json"},{"file":"maps/b.json"}]})";
     fixtureFile(root/"rules.json") << R"({"types":{"unit":{"health":{"max":100}}}})";
+    editor::MapDoc map;
+    map.reset(101,17);
+    map.data.cells[map.data.idx(100,16)]='~';
+    AIVERSE_TEST_CHECK(map.save((root/"maps/a.json").string(),nullptr));
+    const auto bytes=editor::readProjectFileBytes(root/"maps/a.json");
+    fixtureFile(root/"maps/b.json") << bytes;
     {
         studio::StudioSession session(engine, root.string());
+        auto& ws=session.workspace();
+        auto report=Json::object();
+        auto project=editor::readProjectFileBytes(root/"game.json");
+        report.set("projectIdentity",Json::string(pulse::identity(project)));
+        report.set("mapIdentity",Json::string(pulse::identity(bytes)));
+        report.set("mapRegion",Json::string("map.0"));
+        report.set("captureSha256",Json::string(std::string(64,'a')));
+        auto projection=[&]{return studio::studioPulseMap(ws,report,13);};
+        auto plan=projection();
+        AIVERSE_TEST_CHECK(plan.getStr("status")=="ready" && plan.getStr("epoch")=="13");
+        AIVERSE_TEST_CHECK(plan.getInt("stride")==2 && plan["terrain"].size()==51*9);
+        AIVERSE_TEST_CHECK(plan["terrain"][51*9-1].integer()==int64_t(studio::terrainPreviewColor('~')&0x00ffffffu));
+        AIVERSE_TEST_CHECK(plan.getStr("captureSha256")==std::string(64,'a'));
+        report.set("mapRegion",Json::string("map.1"));
+        AIVERSE_TEST_CHECK(projection().getStr("status")=="mismatch");
+        report.set("mapRegion",Json::string("map.0"));
+        ws.map.dirty=true;
+        AIVERSE_TEST_CHECK(projection().getStr("status")=="dirty");
+        ws.map.dirty=false;
+        report.set("projectIdentity",Json::string(pulse::identity("other")));
+        AIVERSE_TEST_CHECK(projection().getStr("status")=="mismatch");
+        report.set("projectIdentity",Json::string(pulse::identity(project)));
+        // A disk replacement cannot be attributed to an already open document,
+        // even when a new capture matches the rewritten file.
+        fixtureFile(root/"maps/a.json") << bytes << " ";
+        report.set("mapIdentity",Json::string(pulse::identity(bytes+" ")));
+        AIVERSE_TEST_CHECK(projection().getStr("status")=="mismatch");
+        fixtureFile(root/"maps/a.json") << bytes;
+        report.erase("mapIdentity");
+        AIVERSE_TEST_CHECK(projection().getStr("status")=="unverified");
         auto call = [&](const char* method, const Json& params) {
             Json request = Json::object();
             request.set("id", Json::number(int64_t(1)));
@@ -1242,7 +1279,7 @@ void pulseWorkflow(const char* engine) {
         };
         const auto panel = call("studio.ops", Json::parse(R"({"panel":"pulse_profiler"})"));
         const auto& ops = panel["result"]["ops"];
-        AIVERSE_TEST_CHECK(ops.items().size() == 7);
+        AIVERSE_TEST_CHECK(ops.items().size() == 8);
         for (const auto& op : ops.items()) {
             AIVERSE_TEST_CHECK(op.getBool("readOnly"));
             AIVERSE_TEST_CHECK(op.getStr("name").starts_with("pulse_"));
@@ -3341,6 +3378,18 @@ static int runStudioSessionTests() {
 // Windows reports an uncaught exception only as 0xc0000409: print it first.
 int main(int argc, char** argv) {
     try {
+        if(argc==4 && std::string(argv[1])=="--pulse-map"){
+            using namespace aiverse;
+            studio::StudioSession session(argv[2],argv[3]);
+            auto request=Json::parse(R"({"id":1,"method":"studio.op","params":{"op":"pulse_summary","params":{"cellSize":8,"limit":20}}})");
+            request.member("params").set("expectedProject",Json::string(session.workspace().project.dir));
+            const auto response=session.dispatch(request);
+            const auto& summary=response["result"]["result"];
+            AIVERSE_TEST_CHECK(!response["result"].getBool("changed",true));
+            AIVERSE_TEST_CHECK(summary["projectMap"].getStr("status")=="ready");
+            std::cout << "PULSE_MAP_JSON " << summary.dump(-1) << "\n";
+            return 0;
+        }
         if(argc==3 && std::string(argv[1])=="--pulse"){
             pulseWorkflow(argv[2]);
             return 0;

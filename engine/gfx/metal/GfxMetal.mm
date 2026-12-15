@@ -1,4 +1,5 @@
 // Metal backend (macOS, iOS). Compiled as Objective-C++ with ARC (-fobjc-arc).
+#include "../../pulse/PlatformTiming.h"
 #include "../Gfx.h"
 #include "MetalIndirectInstances.h"
 #include "../ColorSpace.h"
@@ -2356,7 +2357,7 @@ public:
     void beginFrameInternal(int w,int h,bool present) {
         captureIndirectUniforms_ = supportsMultiDrawIndirect();
         fbW_ = w; fbH_ = h;
-        dispatch_semaphore_wait(frameSemaphore_, DISPATCH_TIME_FOREVER);
+        aiverse::pulse::timed(aiverse::pulse::Phase::FrameSlot, [&] { return dispatch_semaphore_wait(frameSemaphore_, DISPATCH_TIME_FOREVER); });
         (void)transientGpuBudget();
         deliverBufferReads();
         deliverDepthReads();
@@ -4932,7 +4933,7 @@ private:
     id<CAMetalDrawable> acquireDrawable() {
         if (!drawable_ && drawablePending_) {
             drawablePending_ = false;
-            drawable_ = [layer_ nextDrawable];
+            drawable_ = aiverse::pulse::timed(aiverse::pulse::Phase::Drawable, [&] { return [layer_ nextDrawable]; });
         }
         return drawable_;
     }

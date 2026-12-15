@@ -114,7 +114,7 @@ void boundedLabels() {
     CHECK(!f.addEvent("") && !f.addEvent(std::string(64, 'a')));
     CHECK(f.region.assign(std::string(63, 'a')));
     CHECK(!f.addScope("bad\nname", 1));
-    for (int i = 0; i < 16; ++i) {
+    for (int i = 0; i < 32; ++i) {
         std::string id = "k." + std::to_string(i);
         CHECK(f.addScope(id, 1));
         CHECK(f.addEvent(id) == (i < 8));

@@ -12,6 +12,7 @@
 #include <vector>
 #include "Internal.h"
 #include "ScriptIeee.h"
+#include "engine/pulse/LuaScopes.h"
 extern "C" {
 #include "lstate.h"   // lua_State::hookcount: the count hook's residual (instructionsUsed)
 }
@@ -954,7 +955,8 @@ int simEventType(const std::string& name) {
 bool protectedCall(Vm& vm, int nargs, int nresults, std::string* error) {
     lua_State* L = vm.L;
     if (!vm.exceeded) lua_sethook(L, countHook, LUA_MASKCOUNT, kHookStep);   // resets the residual count: deterministic
-    if (lua_pcall(L, nargs, nresults, 0) == LUA_OK) return true;
+    const auto kind = vm.mode == Mode::Sim ? pulse::SourceScopes::Kind::SimLua : pulse::SourceScopes::Kind::ViewLua;
+    if (pulse::sourcePcall(L, nargs, nresults, kind) == LUA_OK) return true;
     std::string m;
     if (Real* f = testFx(L, -1)) m = fxText(*f);
     else if (lua_type(L, -1) == LUA_TSTRING || lua_type(L, -1) == LUA_TNUMBER) m = lua_tostring(L, -1);

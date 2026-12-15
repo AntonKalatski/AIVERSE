@@ -17,6 +17,36 @@ def trace(*rows):
 
 
 class AnalysisTests(unittest.TestCase):
+    def test_thread_accounting_is_bounded_and_not_added_to_work(self):
+        for cpu, expected in [(7, 18), (30, None)]:
+            r = analyze(trace({"f": 1, "ms": 25, "s": {"platform.threadCpu": cpu}}))
+            self.assertEqual(r["worst"].get("threadOffCpuMs"), expected)
+            self.assertEqual(r["summary"]["peakMs"], 25)
+
+    def test_map_binding_and_named_probes(self):
+        ctx = {"region": "map.0", "eye": [6, 8, 9], "mapIdentity": "e"*16, "projectIdentity": "a"*16}
+        rows = [{"f": i, "ms": ms, "ctx": dict(ctx), "s": {"sim": 5, "ecs.ai": 2, "platform.begin": 1}}
+                for i, ms in enumerate((10, 28), 1)]
+        rows[1]["ctx"]["eye"] = [7, 8, 9]
+        r = analyze(trace(*rows), limit=1)
+        self.assertEqual(r["mapIdentity"], "e"*16)
+        self.assertEqual(r["projectIdentity"], "a"*16)
+        self.assertEqual(r["mapRegion"], "map.0")
+        self.assertEqual(r["hotspots"][0]["worstEye"], [7, 8, 9])
+        self.assertEqual(r["worst"]["s"], {"sim": 5})
+        self.assertEqual(r["worst"]["diagnostics"], {"ecs.ai": 2, "platform.begin": 1})
+        for key in ("projectIdentity", "mapIdentity", "region"):
+            prev = rows[0]["ctx"].pop(key)
+            self.assertNotIn("mapIdentity", analyze(trace(*rows)))
+            rows[0]["ctx"][key] = prev
+        rows[0]["ctx"]["mapIdentity"] = "f"*16
+        self.assertNotIn("mapIdentity", analyze(trace(*rows)))
+        self.assertEqual(analyze(trace(*rows))["contrast"]["inBudgetPeers"], 0)
+        rows[0]["ctx"]["mapIdentity"] = "not-a-digest"
+        with self.assertRaises(ValueError):
+            analyze(trace(*rows))
+
+
     def test_outside_body_keeps_missing_and_inconsistent_samples_unknown(self):
         rows = [{"f": i, "ms": ms, "ctx": {"region": "pier"}, **fields}
                 for i, (ms, fields) in enumerate([(10, {"body": 4}), (9, {}), (8, {"body": 10}),

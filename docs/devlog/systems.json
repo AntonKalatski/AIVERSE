@@ -5807,7 +5807,8 @@
         },
         {
           "id": "pulse-sources",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-15",
           "target": "5.0.0",
           "title": "PULSE. Поиск дорогих систем ECS, вызовов Lua и ресурсов",
           "titleEn": "PULSE. Find costly ECS systems, Lua calls and resources",
@@ -5816,7 +5817,8 @@
         },
         {
           "id": "pulse-stalls",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-15",
           "target": "5.0.0",
           "title": "PULSE. Редкие задержки и ожидания между кадрами",
           "titleEn": "PULSE. Isolated stalls and waits between frames",
@@ -5825,7 +5827,8 @@
         },
         {
           "id": "pulse-overlay",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-15",
           "target": "5.0.0",
           "title": "PULSE. Тепловая карта в Studio",
           "titleEn": "PULSE. Studio heat map",
@@ -5834,7 +5837,8 @@
         },
         {
           "id": "pulse-replay",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-15",
           "target": "5.0.0",
           "title": "PULSE. Воспроизведение задержки и проверка исправления",
           "titleEn": "PULSE. Reproduce a stall and check a fix",
@@ -5843,12 +5847,22 @@
         },
         {
           "id": "pulse-recovery",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-15",
           "target": "5.0.0",
           "title": "PULSE. Восстановление записи после сбоя",
           "titleEn": "PULSE. Capture recovery after a crash",
-          "text": "Сохранение недавних кадров при аварийном завершении игры.",
-          "textEn": "Recover recent frames after an abnormal game exit."
+          "text": "Сохранение недавних кадров при аварийном завершении игры. В браузере запись можно завершить до закрытия вкладки.",
+          "textEn": "Recover recent frames after an abnormal game exit. Finish a browser capture before the tab closes."
+        },
+        {
+          "id": "pulse-device-validation",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "PULSE. Замеры на устройстве Android и аппаратном Vulkan",
+          "titleEn": "PULSE. Measurements on an Android device and hardware Vulkan",
+          "text": "Сверить замеры GPU с кадрами игры на физическом устройстве. Эмулятор Android и программный Vulkan уже проверены.",
+          "textEn": "Check frame timing on physical hardware. The Android emulator and software Vulkan checks have passed."
         },
         {
           "id": "native-simulation-checks",

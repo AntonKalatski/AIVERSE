@@ -9,6 +9,9 @@ local ctx = rmlui.contexts["main"]
 
 -- ------------------------------------------------------------------ events
 local handlers = {}
+-- Optional host observer for individual callbacks. Keep the original pcall in
+-- yieldable coroutines and when there is no standalone diagnostic session.
+local pulseEvent = _aiversePulseEvent
 
 function game.on(event, fn)
     handlers[event] = handlers[event] or {}
@@ -26,7 +29,8 @@ function game._emit(event, data)
     local list = handlers[event]
     if not list then return end
     for _, fn in ipairs({table.unpack(list)}) do   -- a copy: handlers may unsubscribe themselves
-        local ok, err = pcall(fn, data)
+        local call = pulseEvent and not coroutine.isyieldable() and pulseEvent or pcall
+        local ok, err = call(fn, data)
         if not ok then print("event " .. event .. ": " .. tostring(err)) end
     end
 end

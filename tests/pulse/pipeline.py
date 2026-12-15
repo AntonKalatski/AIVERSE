@@ -85,9 +85,18 @@ class Pipeline(unittest.TestCase):
              "peakMs": 24, "worstFrame": 33, "overBudget": 1, "lostMs": 7,
              "captureSha256": self.digest, "private": "do not forward"}]}))
         self.env["AIVERSE_PULSE_SURVEY"] = str(survey)
+        reproduction = self.trace.with_name("reproduction.json")
+        data = dict(schema=1, view="reproduction", replaySha256=None, gpuMode="isolated",
+                    summary=dict(row=0, frame=33, tick=10, ms=25, frames=120, budgetMs=16,
+                                 sameBuild=True, sameObservedRoute=True, mode="camera", status="reproduced"),
+                    runs=[dict(variant=c, frame=33, ms=22, p95Ms=11, peakMs=25,
+                               captureSha256=str(i)*64, private="ignored") for i,c in enumerate("ABBA")])
+        data.update({key+"Sha256": self.digest for key in ("client", "candidate", "route", "gameJson", "profile", "capture")})
+        reproduction.write_text(json.dumps(data))
+        self.env["AIVERSE_PULSE_REPRODUCTION"] = str(reproduction)
         calls = [("summary", {}), ("hotspots", {"cellSize": 5}), ("situations", {}),
                  ("frame", {"frame": 3}), ("compare", {}), ("experiment_report", {}),
-                 ("survey_report", {}), ("survey_report", {"limit": 1}),
+                 ("survey_report", {}), ("reproduction_report", {}), ("reproduction_report", {"path":"ignored"}), ("survey_report", {"limit": 1}),
                  ("experiment_report", {"path": "ignored"}), ("frame", {"frame": 99}),
                  ("summary", {"path": "ignored"}), ("frame", {}), ("hotspots", {"limit": 0}),
                  ("frame", {"frame": "3"}), ("summary", {"fps": 2.5})]
@@ -105,9 +114,15 @@ class Pipeline(unittest.TestCase):
             reply = responses[i]
             result = reply.get("result", {})
             failed = "error" in reply or bool(result.get("isError"))
-            self.assertEqual(failed, i > 7, (i, view))
+            self.assertEqual(failed, i > 8, (i, view))
             if not failed:
                 report = json.loads(result["content"][0]["text"])
+                if view == "reproduction_report":
+                    self.assertEqual(report["summary"]["status"], "reproduced")
+                    self.assertEqual(report["gpuMode"], "isolated")
+                    self.assertEqual(report["pairs"][1]["deltaMs"], 0)
+                    self.assertNotIn("private", report["runs"][0])
+                    continue
                 if view == "survey_report":
                     self.assertEqual(report["view"], "survey")
                     self.assertEqual(report["summary"]["frames"], 120)

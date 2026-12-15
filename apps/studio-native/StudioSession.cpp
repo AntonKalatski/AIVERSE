@@ -11,6 +11,7 @@
 #include <fstream>
 #include "apps/editor/AuthoringWater.h"
 #include "StudioSession.h"
+#include "StudioPulseMap.h"
 #include "apps/editor/core/StudioPlugin.h"
 #include "engine/platform/WindowSettings.h"
 #include "engine/actor/ActorModule.h"
@@ -4440,6 +4441,8 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             const size_t depth=ws_.map.undoDepth(),entityCount=ws_.map.data.entities.size();
             Json result=ws_.call(op,input,"studio");
             spectraReport_.annotate(op,input,result);
+            if(op=="pulse_summary" && !result.has("error"))
+                result.set("projectMap",studioPulseMap(ws_,result,graphDocumentEpoch_));
             const bool graphRead=op=="fx_graph_get" || op=="fx_graph_draft_get" || op=="texture_graph_get" || op=="animation_graph_get";
             if((graphRead || graphWrite) && result["graph"].isObject())
                 result.set("originalJson",str(result["graph"].dump()));

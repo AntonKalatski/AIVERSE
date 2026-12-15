@@ -71,7 +71,67 @@ def experiment_snapshot():
             "snapshotOnly": True, "reportSha256": digest}
 
 
+def reproduction_snapshot():
+    """Reconstruct the ABBA verdict from numeric observations, never report paths."""
+    import re
+    from reproduce import verdict
+    from survey import gpu_mode
+    stream, digest = selected("AIVERSE_PULSE_REPRODUCTION")
+    data = json.load(stream)
+    source = data["summary"]
+    if (type(data["schema"]) is not int or data["schema"] != 1 or data["view"] != "reproduction"
+            or source["sameObservedRoute"] is not True or not isinstance(data["runs"], list)
+            or len(data["runs"]) != 4):
+        raise ValueError("invalid reproduction")
+
+    def sha(v):
+        if not isinstance(v, str) or not re.fullmatch("[0-9a-f]{64}", v):
+            raise ValueError("invalid fingerprint")
+        return v
+
+    def integer(v, low, high):
+        if type(v) is not int or not low <= v <= high:
+            raise ValueError("invalid count")
+        return v
+
+    def duration(v):
+        if type(v) not in (int, float) or not 0 <= v <= 1e12:
+            raise ValueError("invalid duration")
+        return v
+
+    result = {key: sha(data[key]) for key in ("clientSha256", "candidateSha256", "routeSha256",
+              "captureSha256", "gameJsonSha256", "profileSha256")}
+    replay = data["replaySha256"]
+    result["replaySha256"] = sha(replay) if replay is not None else None
+    summary = dict(row=integer(source["row"], 0, 31), frame=integer(source["frame"], 1, 1800),
+                   tick=integer(source["tick"], 0, 2**64-1), ms=duration(source["ms"]),
+                   frames=integer(source["frames"], 60, 1501), budgetMs=duration(source["budgetMs"]),
+                   sameBuild=result["clientSha256"] == result["candidateSha256"], sameObservedRoute=True,
+                   mode="matchAndCamera" if replay else "camera", confidence="descriptive")
+    if (not 1 <= summary["budgetMs"] <= 1000 or source["sameBuild"] is not summary["sameBuild"]
+            or source["mode"] != summary["mode"]):
+        raise ValueError("inconsistent conditions")
+    runs = []
+    for expected, run in zip("ABBA", data["runs"]):
+        if run["variant"] != expected:
+            raise ValueError("invalid order")
+        values = {k: duration(run[k]) for k in ("ms", "p95Ms", "peakMs")}
+        if values["peakMs"] < max(values["ms"], values["p95Ms"]):
+            raise ValueError("invalid peak")
+        runs.append(dict(variant=expected, frame=integer(run["frame"], 1, 1800),
+                         captureSha256=sha(run["captureSha256"]), **values))
+    summary["status"] = verdict(summary, runs)
+    if source["status"] != summary["status"]:
+        raise ValueError("inconsistent verdict")
+    pairs = [dict(baseline=a+1, candidate=b+1, deltaMs=round(runs[b]["ms"] - runs[a]["ms"], 6),
+                  deltaP95Ms=round(runs[b]["p95Ms"] - runs[a]["p95Ms"], 6)) for a, b in ((0, 1), (3, 2))]
+    return dict(schema=1, view="reproduction", snapshotOnly=True, reportSha256=digest,
+                summary=summary, pairs=pairs, runs=runs, gpuMode=gpu_mode(data), **result)
+
+
 def query(args):
+    if args.view == "reproduction":
+        return reproduction_snapshot()
     if args.view == "survey":
         from survey import snapshot
         stream, digest = selected("AIVERSE_PULSE_SURVEY")
@@ -95,7 +155,7 @@ def query(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("view", choices=VIEWS + ("experiment", "survey"))
+    parser.add_argument("view", choices=VIEWS + ("experiment", "survey", "reproduction"))
     parser.add_argument("fps", type=int)
     parser.add_argument("cell", type=int)
     parser.add_argument("limit", type=int)

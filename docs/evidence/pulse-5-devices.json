@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "workflow": "https://github.com/chromealex/AIVERSE/actions/runs/49563156215",
+  "workflowRevision": "c48d6973d80101544f5b83a2331b295f3773efde",
+  "web": {
+    "job": 152608116052,
+    "backend": "WebGL2 via SwiftShader",
+    "visits": [
+      {
+        "visit": "cold",
+        "browser": "Chrome/130.0.6723.31",
+        "network": "localhost",
+        "firstMapFrame": {
+          "navigationMs": 6623,
+          "clientMs": 6328.5
+        },
+        "transferredBytes": 20174958,
+        "assets": [
+          {
+            "name": "/index.wasm",
+            "bytes": 15409906,
+            "encodedBytes": 15409606
+          },
+          {
+            "name": "/index.data",
+            "bytes": 4559870,
+            "encodedBytes": 4559570
+          }
+        ],
+        "frames": 16,
+        "colours": 1508,
+        "firstTick": 5,
+        "lastTick": 30,
+        "worstFrame": 32
+      },
+      {
+        "visit": "repeat",
+        "browser": "Chrome/130.0.6723.31",
+        "network": "localhost",
+        "firstMapFrame": {
+          "navigationMs": 3365,
+          "clientMs": 3175.6
+        },
+        "transferredBytes": 205182,
+        "assets": [
+          {
+            "name": "/index.wasm",
+            "bytes": 0,
+            "encodedBytes": 15409606
+          },
+          {
+            "name": "/index.data",
+            "bytes": 0,
+            "encodedBytes": 4559570
+          }
+        ],
+        "frames": 16,
+        "colours": 2272,
+        "firstTick": 5,
+        "lastTick": 28,
+        "worstFrame": 41
+      }
+    ]
+  },
+  "nativeSubsets": [
+    "windows-2022 clang++",
+    "ubuntu-24.04 g++",
+    "Android API 34 x86_64 emulator"
+  ],
+  "wasmSubset": "em++ 6.0.13 recorder and route under Node",
+  "offscreen": {
+    "linuxSoftware": {
+      "job": 152608116072,
+      "intervalsPerBackend": 32,
+      "gles3Positive": 29,
+      "vulkanPositive": 32
+    },
+    "macHardware": {
+      "backend": "CGL",
+      "intervalsPerRun": 32,
+      "positiveSamples": [
+        10,
+        15,
+        11,
+        7
+      ]
+    },
+    "iosMetal": {
+      "details": "docs/agent-handoffs/pulse-mobile-checks.md",
+      "intervalsPerRun": 24,
+      "physical": {
+        "enabled": 24,
+        "disabled": 0
+      },
+      "simulator": {
+        "enabled": 24,
+        "disabled": 0
+      }
+    }
+  },
+  "limits": "Offscreen checks validate sample association. No physical Android or hardware Vulkan result. Browser startup times are individual observations on the CI runner."
+}

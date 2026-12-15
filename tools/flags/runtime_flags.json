@@ -29,6 +29,10 @@
    "area": "engine/render",
    "summary": ""
   },
+  "AIVERSE_ASYNC_COMPUTE": {
+   "area": "apps/client",
+   "summary": "Set to 1 to opt into asynchronous client compute."
+  },
   "AIVERSE_AUDIO": {
    "area": "apps/actor",
    "summary": "off | null (audio thread without hardware, CI)"
@@ -184,6 +188,30 @@
   "AIVERSE_CLIENT_PROFILE": {
    "area": "apps/client",
    "summary": ""
+  },
+  "AIVERSE_CLIP": {
+   "area": "apps/client",
+   "summary": "Output path for a client video recording."
+  },
+  "AIVERSE_CLIP_FPS": {
+   "area": "apps/client",
+   "summary": "Target recording frame rate, at least one frame per second."
+  },
+  "AIVERSE_CLIP_QUIT": {
+   "area": "apps/client",
+   "summary": "Exit the client after recording finishes."
+  },
+  "AIVERSE_CLIP_REPLAY": {
+   "area": "apps/client",
+   "summary": "Keep the requested number of seconds of replay video for clip export."
+  },
+  "AIVERSE_CLIP_SECONDS": {
+   "area": "apps/client",
+   "summary": "Recording duration in seconds before stopping or exporting a replay clip."
+  },
+  "AIVERSE_CLIP_WAIT_MATCH": {
+   "area": "apps/client",
+   "summary": "Start recording after loading the match."
   },
   "AIVERSE_CLOUDS": {
    "area": "engine/view",
@@ -460,6 +488,10 @@
   "AIVERSE_ICB_TRACE": {
    "area": "engine/gfx",
    "summary": ""
+  },
+  "AIVERSE_INTRO": {
+   "area": "apps/client",
+   "summary": "Override the intro video content path or use off to skip it."
   },
   "AIVERSE_LANG": {
    "area": "engine/i18n",
@@ -996,6 +1028,54 @@
   "AIVERSE_PRISMA_VIEWPORT_GPU_TIMING": {
    "area": "apps/editor",
    "summary": ""
+  },
+  "AIVERSE_PULSE_BASELINE": {
+   "area": "apps/editor",
+   "summary": "Reference capture for the PULSE comparison operation."
+  },
+  "AIVERSE_PULSE_CAPTURE": {
+   "area": "apps/client",
+   "summary": "Capture file written by the client and read by PULSE analysis tools."
+  },
+  "AIVERSE_PULSE_EXPERIMENT": {
+   "area": "apps/editor",
+   "summary": "Experiment report for the PULSE experiment operation."
+  },
+  "AIVERSE_PULSE_GPU": {
+   "area": "apps/client",
+   "summary": "Request shared GPU timings with 1 on Metal or Vulkan, or isolated timings with isolated on GL or GLES."
+  },
+  "AIVERSE_PULSE_RECOVERY": {
+   "area": "apps/client",
+   "summary": "Directory for recoverable PULSE capture data."
+  },
+  "AIVERSE_PULSE_REPLAY_SHA256": {
+   "area": "apps/client",
+   "summary": "Expected SHA-256 digest of the local replay file."
+  },
+  "AIVERSE_PULSE_REPRODUCTION": {
+   "area": "apps/editor",
+   "summary": "Reproduction report for the PULSE reproduction operation."
+  },
+  "AIVERSE_PULSE_ROUTE": {
+   "area": "apps/client",
+   "summary": "Load a recorded camera route for a PULSE capture."
+  },
+  "AIVERSE_PULSE_SURVEY": {
+   "area": "apps/editor",
+   "summary": "Survey report for the PULSE survey operation."
+  },
+  "AIVERSE_PULSE_TEST_CAPTURE": {
+   "area": "apps/studio-native",
+   "summary": "Enable the Studio test that reads a configured PULSE capture."
+  },
+  "AIVERSE_PULSE_THRESHOLD_MS": {
+   "area": "apps/client",
+   "summary": "Frame duration threshold in milliseconds for PULSE capture."
+  },
+  "AIVERSE_PULSE_WEB_FRAMES": {
+   "area": "apps/client",
+   "summary": "Limit an HTML5 capture to this many gameplay frames outside route replay."
   },
   "AIVERSE_PYTHON": {
    "area": "apps/editor",

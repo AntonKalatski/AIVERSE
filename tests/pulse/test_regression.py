@@ -17,7 +17,55 @@ def report():
                             routeSha256="d"*64, memoryPeak={"rssBytes": 100*1024**2})])
 
 
+def series(letter, **spikes):
+    data = report()
+    times = [10000]*120
+    for frame, value in spikes.items():
+        times[int(frame[1:]) - 2] = value * 1000
+    data["lanes"][0].update(firstFrame=2, intervalsUs=times, worstFrame=times.index(max(times)) + 2,
+                            peakMs=max(times)/1000, captureSha256=letter*64, overBudget=len(spikes))
+    return data
+
+
 class Regression(unittest.TestCase):
+    def test_frame_spikes_and_repeat(self):
+        base = series("a", f8=42)
+        cand = series("b", f31=26)
+        result = compare(base, cand)
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(result["spikes"][0], dict(row=0, frame=31, beforeMs=10, afterMs=26,
+                         deltaMs=16, count=1, repeatMs=None, matchedFrame=True, classification="isolated"))
+        self.assertEqual(compare(base, cand, fail_spikes="all")["status"], "regression")
+        cand = series("b", f31=26, f56=39)
+        again = series("c", f31=28, f57=36)
+        self.assertEqual(compare(base, cand)["spikes"][0]["classification"], "multiple")
+        result = compare(base, cand, repeat=again)
+        self.assertTrue(result["repeated"])
+        self.assertEqual(result["spikes"][0]["classification"], "repeated")
+        self.assertEqual(result["regressions"][0]["worstFrame"], 31)
+        self.assertEqual(result["spikes"][0]["repeatMs"], 28)
+        self.assertEqual(compare(base, cand, repeat=again, fail_spikes="none")["status"], "pass")
+        self.assertEqual(compare(base, cand, repeat=series("d", f32=28))["status"], "pass")
+        self.assertEqual(compare(base, series("b", f8=43, f31=16))["spikes"], [])
+
+    def test_legacy_and_invalid_series(self):
+        legacy = report()
+        cand = series("b", f31=45)
+        self.assertFalse(compare(legacy, cand)["spikes"][0]["matchedFrame"])
+        with self.assertRaises(ValueError):
+            compare(legacy, cand, repeat=cand)
+        for key, value in (("clientSha256", "d"*64), ("replaySha256", "b"*64)):
+            again = series("c", f31=44)
+            again[key] = value
+            with self.assertRaises(ValueError):
+                compare(legacy, cand, repeat=again)
+        for bad in (dict(firstFrame=True), dict(intervalsUs=[]), dict(p95Ms=8), dict(worstFrame=8),
+                    dict(intervalsUs=[False]*120), dict(intervalsUs=[-3]*120)):
+            other = deepcopy(cand)
+            other["lanes"][0].update(bad)
+            with self.assertRaises(ValueError):
+                compare(legacy, other)
+
     def test_deltas(self):
         base = report()
         other = deepcopy(base)
@@ -44,6 +92,18 @@ class Regression(unittest.TestCase):
                 compare(report(), other)
         with self.assertRaises(ValueError):
             compare(report(), report(), ms=float("nan"))
+
+    def test_gpu_mode(self):
+        base, cand, again = series("a"), series("b"), series("c")
+        cand["gpuMode"] = "1"
+        self.assertEqual(compare(base, cand, repeat=again)["status"], "pass")
+        again["gpuMode"] = "isolated"
+        with self.assertRaises(ValueError):
+            compare(base, cand, repeat=again)
+        for mode in ("isolated", "unknown", 1, True, None):
+            cand["gpuMode"] = mode
+            with self.assertRaises(ValueError):
+                compare(base, cand)
 
     def test_missing_gpu(self):
         data = report()

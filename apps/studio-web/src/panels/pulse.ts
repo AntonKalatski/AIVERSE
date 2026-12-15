@@ -1,4 +1,4 @@
-import type {PulseOp, PulseSummary, PulseDetail, PulseComparison, PulseLocation, PulseSnapshotOp, PulseSurvey, PulseExperiment} from '../types';
+import type {PulseOp, PulseSummary, PulseDetail, PulseComparison, PulseLocation, PulseSnapshotOp, PulseSurvey, PulseExperiment, PulseReproduction} from '../types';
 
 export type PulseResult = PulseSummary | PulseDetail | PulseComparison;
 export function frameId(input: string): number | undefined {
@@ -80,8 +80,13 @@ export function laneFrame(lane:PulseSurvey['lanes'][number], capture?:string) {
   return validDigest(lane.captureSha256) && lane.captureSha256 === capture ? lane.worstFrame : undefined;
 }
 
-export function readSnapshot(op:PulseSnapshotOp, report:unknown):PulseSurvey|PulseExperiment {
-  const r=report as PulseSurvey|PulseExperiment;
+export const outcomes:Record<PulseReproduction['summary']['status'],string>={
+  withinBudget:'Original frame within budget', notReproduced:'Not reproduced', unstable:'Inconsistent repeats',
+  reproduced:'Reproduced', improved:'Improved', regressed:'Regressed', unchanged:'Unchanged',
+};
+export type SnapshotResult=PulseSurvey|PulseExperiment|PulseReproduction;
+export function readSnapshot(op:PulseSnapshotOp, report:unknown):SnapshotResult {
+  const r=report as SnapshotResult;
   if (r?.schema!==1 || r.snapshotOnly!==true || !validDigest(r.reportSha256) ||
       !r.summary || 'pulse_'+r.view+'_report'!==op) throw new Error('incompatible');
   if (r.view==='survey') {
@@ -92,6 +97,20 @@ export function readSnapshot(op:PulseSnapshotOp, report:unknown):PulseSurvey|Pul
           !count(l.frames) || !l.frames || !count(l.overBudget) || l.overBudget>l.frames ||
           ![l.startX,l.endX,l.z].every(Number.isFinite) || ![l.p95Ms,l.peakMs,l.lostMs].every(duration)) ||
         r.lanes.reduce((sum,l)=>sum+l.frames,0)!==frames || r.lanes.reduce((sum,l)=>sum+l.overBudget,0)!==overBudget)
+      throw new Error('incompatible');
+  } else if (r.view==='reproduction') {
+    // The operator query computes the verdict. Never infer one from the displayed, rounded rows.
+    const s=r.summary;
+    if (!Object.hasOwn(outcomes,s.status) || s.confidence!=='descriptive' || s.sameObservedRoute!==true ||
+        ![r.clientSha256,r.candidateSha256,r.captureSha256].every(validDigest) ||
+        s.sameBuild!==(r.clientSha256===r.candidateSha256) || (r.replaySha256!==null && !validDigest(r.replaySha256)) ||
+        s.mode!==(r.replaySha256?'matchAndCamera':'camera') || !count(s.row) || s.row>31 || !count(s.frame) || !s.frame ||
+        !count(s.frames) || s.frames<60 || !duration(s.ms) || !duration(s.maxControlDeltaMs) || !duration(s.budgetMs) || !s.budgetMs ||
+        !Array.isArray(r.runs) || r.runs.length!==4 || r.runs.some((run,i)=>
+          run.variant!=='ABBA'[i] || !count(run.frame) || !run.frame || !validDigest(run.captureSha256) ||
+          ![run.ms,run.p95Ms,run.peakMs].every(duration) || run.peakMs<Math.max(run.ms,run.p95Ms)) ||
+        !Array.isArray(r.pairs) || r.pairs.length!==2 || r.pairs.some((p,i)=>
+          p.baseline!==[1,4][i] || p.candidate!==[2,3][i] || !Number.isFinite(p.deltaMs) || !Number.isFinite(p.deltaP95Ms)))
       throw new Error('incompatible');
   } else {
     const {order,setting,a,b,confidence,sameObservedRoute,pairs,control}=r.summary;

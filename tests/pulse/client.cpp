@@ -1,5 +1,6 @@
 #include "apps/client/ClientPulse.h"
 #include "tests/AlwaysCheck.h"
+#include <algorithm>
 #include <fstream>
 #include <limits>
 #include <utility>
@@ -121,5 +122,24 @@ int main() {
     AIVERSE_TEST_CHECK(duplicate->begin(device, start + 1ms, false));
     AIVERSE_TEST_CHECK(!duplicate->shutdown(device));
     AIVERSE_TEST_CHECK(read(path) == bytes);
+    AIVERSE_TEST_CHECK(std::filesystem::remove(path));
+
+    // Browser export finishes while the client is still alive. The same
+    // exclusive native writer is used with the tab's in-memory filesystem.
+    for (const char* bad : {"0", "-1", "1801", "2x", "42949672960"})
+        AIVERSE_TEST_CHECK(!ClientPulse::start(device, path.c_str(), "0", false, false, bad));
+    AIVERSE_TEST_CHECK(!ClientPulse::start(device, path.c_str(), "15", false, false, "2"));
+    auto bounded = ClientPulse::start(device, path.c_str(), "0", false, false, "2");
+    AIVERSE_TEST_CHECK(bounded && !bounded->ready());
+    AIVERSE_TEST_CHECK(bounded->begin(device, start, true));
+    AIVERSE_TEST_CHECK(bounded->begin(device, start + 10ms, false));
+    AIVERSE_TEST_CHECK(bounded->begin(device, start + 20ms, true));
+    AIVERSE_TEST_CHECK(bounded->begin(device, start + 30ms, false));
+    AIVERSE_TEST_CHECK(!bounded->ready() && !std::filesystem::exists(path));
+    AIVERSE_TEST_CHECK(!bounded->begin(device, start + 40ms, false));
+    AIVERSE_TEST_CHECK(bounded->ready() && !bounded->pending());
+    AIVERSE_TEST_CHECK(bounded->shutdown(device));
+    const auto window = read(path);
+    AIVERSE_TEST_CHECK(std::count(window.begin(), window.end(), '\n') == 4);
     AIVERSE_TEST_CHECK(std::filesystem::remove(path));
 }

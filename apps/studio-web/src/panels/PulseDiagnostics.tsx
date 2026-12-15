@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState} from 'react';
 import {ArrowRight} from 'lucide-react';
-import type {PulseSummary, PulseFrame, PulseInterval, PulseExperiment, PulseSurvey, PulseMemory} from '../types';
+import type {PulseSummary, PulseFrame, PulseInterval, PulseExperiment, PulseSurvey, PulseMemory, PulseReproduction} from '../types';
 import {StudioBadge, StudioButton, StudioEmptyState, StudioSection} from '../ui';
-import {ms, delta, bytes, heat, laneFrame} from './pulse';
+import {ms, delta, bytes, heat, laneFrame, outcomes} from './pulse';
 
 type Text = (key:string)=>string;
 type Navigation = {t:Text; pending:boolean; inspect:(frame:number)=>void};
@@ -210,4 +210,34 @@ export function Experiment({data,t}:{data:PulseExperiment;t:Text}) {
       <small>{t('GPU differences require full coverage in both runs. These results are descriptive.')}</small>
     </StudioSection>
   </>;
+}
+
+export function Reproduction(nav:Navigation & {data:PulseReproduction;capture?:string}) {
+  const {t,data,capture}=nav, {summary:s,runs,pairs}=data;
+  return <StudioSection title={'ABBA · '+t(outcomes[s.status])} actions={<StudioBadge>{t('Matching route')}</StudioBadge>}>
+    <div className="au-row">
+      <StudioBadge>{t(s.mode==='camera'?'Camera replay':'Match and camera replay')}</StudioBadge>
+      <span>{s.sameBuild?t('Same build')+' · '+data.clientSha256.slice(0,8):
+        'A '+data.clientSha256.slice(0,8)+' → B '+data.candidateSha256.slice(0,8)}</span>
+      <span>{t('Lane')} {s.row} · {t('Frame')} #{s.frame} · {ms(s.ms)}</span>
+      {Number.isSafeInteger(s.tick) && <span>{t('Tick')} {s.tick}</span>}
+      <span>{t('Budget line')} {ms(s.budgetMs)}</span>
+      {capture===data.captureSha256 && <Jump frame={s.frame} nav={nav}/>}
+    </div>
+    <div className="pulse-scroll"><table>
+      <thead><tr><th>{t('Run')}</th><th>{t('Frame')}</th><th>ms</th><th>{t('Frame p95')}</th><th>{t('Peak')}</th><th>SHA-256</th></tr></thead>
+      <tbody>{runs.map((r,i)=><tr key={i}>
+        <th>#{i+1} · {r.variant}</th><td>{r.captureSha256===capture?<Jump frame={r.frame} nav={nav}/>:'#'+r.frame}</td>
+        <td className={'pulse-'+heat(r.ms,s.budgetMs)}>{ms(r.ms)}</td><td>{ms(r.p95Ms)}</td>
+        <td>{ms(r.peakMs)}</td><td title={r.captureSha256}>{r.captureSha256.slice(0,8)}</td>
+      </tr>)}</tbody>
+    </table></div>
+    <StudioSection title={t('Paired differences')}>
+      {pairs.map(p=><div key={p.baseline} className="pulse-pair">
+        <b>A #{p.baseline} → B #{p.candidate}</b><span>Δ {t('Frame')} {delta(p.deltaMs)}</span>
+        <span>Δ p95 {delta(p.deltaP95Ms)}</span>
+      </div>)}
+      <small>{t('Maximum repeat drift')} · {ms(s.maxControlDeltaMs)}. {t('An association does not establish a cause.')}</small>
+    </StudioSection>
+  </StudioSection>;
 }

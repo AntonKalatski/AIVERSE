@@ -1564,7 +1564,14 @@ export interface PulseMetrics {
   p50Ms: number; p95Ms: number; p99Ms: number; peakMs: number;
   gpuSamples: number; gpuP95Ms: number | null;
 }
+export interface PulseProjectMap {
+  status:'ready'; epoch:string; revision:string; captureSha256:string;
+  mapIdentity:string; projectIdentity:string; mapRegion:string;
+  width:number; height:number; stride:number; terrain:number[];
+  objects:[number,number][]; roads:[number,number][]; partial:boolean;
+}
 export interface PulseLocation extends PulseMetrics {
+  worstEye?:[number,number,number]|null;
   region: string | null; cell: [number, number, number] | null; yawDeg: number | null;
 }
 export interface PulseSituation extends PulseMetrics { events: string[]; match: 'exact' | 'contains' }
@@ -1586,7 +1593,7 @@ export interface PulseFrame {
     streaming?: Record<string,number>; memory?: Record<string,number>;
     resources?: {kind:string; id:string; count?:number; ms?:number}[];
   };
-  s: Record<string, number>; scopeCount: number;
+  s: Record<string, number>; scopeCount: number; diagnostics?:Record<string,number>;
   gpu: {ms: number; p: Record<string, number>; passCount: number} | null;
 }
 export interface PulseContrast {
@@ -1599,6 +1606,8 @@ interface PulseReport {
   coverage: { positionedFrames: number; eventContextFrames: number; triggerFrames: number[] };
 }
 export interface PulseSummary extends PulseReport {
+  mapIdentity?:string|null; projectIdentity?:string|null; mapRegion?:string|null;
+  projectMap?:PulseProjectMap|{status:'unverified'|'mismatch'|'dirty'|'unsupported'};
   view: 'summary'; hotspots: PulseLocation[]; situations: PulseSituation[];
   coverage: PulseReport['coverage'] & { locationGroups: number; situationGroups: number; resourceGroups?:number };
   worst: PulseFrame; contrast: PulseContrast;
@@ -1616,7 +1625,7 @@ export interface PulseComparison extends PulseReport {
   compare: {baseline: PulseMetrics; deltaP95Ms: number; deltaPeakMs: number; deltaGpuP95Ms: number | null;
     sameObservedMix: boolean; sameObservedRoute?: boolean | null};
 }
-export type PulseSnapshotOp = 'pulse_survey_report' | 'pulse_experiment_report';
+export type PulseSnapshotOp = 'pulse_survey_report' | 'pulse_experiment_report' | 'pulse_reproduction_report';
 interface PulseSnapshot {
   schema:1; snapshotOnly:true; reportSha256:string;
 }
@@ -1631,4 +1640,13 @@ export interface PulseExperiment extends PulseSnapshot {
     pairs:{baseline:number; candidate:number; deltaP95Ms:number; deltaGpuP95Ms:number|null}[];
     control:{aDeltaP95Ms:number; bDeltaP95Ms:number}};
   runs:{variant:'A'|'B'; summary:Pick<PulseMetrics,'frames'|'p95Ms'|'gpuSamples'|'gpuP95Ms'>}[];
+}
+
+export interface PulseReproduction extends PulseSnapshot {
+  view:'reproduction'; clientSha256:string; candidateSha256:string; captureSha256:string; replaySha256:string|null;
+  summary:{row:number; frame:number; tick:number; ms:number; frames:number; budgetMs:number; sameBuild:boolean;
+    sameObservedRoute:true; mode:'matchAndCamera'|'camera'; confidence:'descriptive'; maxControlDeltaMs:number;
+    status:'withinBudget'|'notReproduced'|'unstable'|'reproduced'|'improved'|'regressed'|'unchanged'};
+  runs:{variant:'A'|'B'; frame:number; captureSha256:string; ms:number; p95Ms:number; peakMs:number}[];
+  pairs:{baseline:number; candidate:number; deltaMs:number; deltaP95Ms:number}[];
 }
