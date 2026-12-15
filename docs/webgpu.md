@@ -113,6 +113,9 @@ Headless SwiftShader gotcha: with Chromium's default compositor, presenting a We
 every later `mapAsync` fail ("A valid external Instance reference no longer exists"), and screenshots of
 the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Chromium with
 `--use-gl=angle --use-angle=vulkan --disable-features=SkiaGraphite`, which fixes both.
+On Windows the same flags leave `requestAdapter()` null, and Playwright's Chromium has no `dxil.dll` for
+Dawn's D3D12 backend. `smoke.mjs` and `record_misses.mjs` take their flags from `tools/webgpu/chrome_flags.mjs`:
+ANGLE on Vulkan elsewhere, ANGLE on D3D11 with FXC (`--disable-dawn-features=use_dxc`) on Windows.
 
 ## W2 result, part 1 (2026-12-13): drawing
 

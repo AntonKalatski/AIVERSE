@@ -16,6 +16,7 @@ import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
+import { chromeFlags } from './chrome_flags.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, a) => {
     if (v.startsWith('--')) acc.push([v.slice(2), a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true]);
@@ -74,13 +75,8 @@ const cases = [
 ];
 const results = [];
 for (const c of cases) {
-    const browser = await chromium.launch({ args: ['--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
-                                                   // ANGLE on Vulkan + no Graphite: with the default
-                                                   // compositor, presenting a WebGPU canvas once breaks every
-                                                   // later mapAsync ("valid external Instance reference no
-                                                   // longer exists") on headless SwiftShader.
-                                                   '--enable-features=Vulkan,WebGPU', '--disable-features=SkiaGraphite',
-                                                   '--use-gl=angle', '--use-angle=vulkan'] });
+    // ANGLE on Vulkan + no Graphite on Linux, ANGLE on D3D11 + FXC on Windows (chrome_flags.mjs explains both).
+    const browser = await chromium.launch({ args: chromeFlags() });
     const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
     const logs = [];
     page.on('console', m => logs.push(m.text()));

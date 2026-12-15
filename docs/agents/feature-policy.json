@@ -3,6 +3,7 @@
   "features": {
     "terrain-season-cover": {"requires": [], "roadmap": {"system": "terraweave", "id": "terrain-season-cover"}, "api_paths": []},
     "webgpu-pack-quality-tiers": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-pack-quality-tiers"}, "api_paths": []},
+    "webgpu-tools-windows-flags": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-tools-windows-flags"}, "api_paths": []},
     "webgpu-tools-relative-dir": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-tools-relative-dir"}, "api_paths": []},
     "site-system-catalog": {"requires": [], "roadmap": {"system": "build", "id": "site-system-catalog"}, "api_paths": []},
     "ui-touch-scroll": {"requires": [], "roadmap": {"system": "ui", "id": "ui-touch-scroll"}, "api_paths": ["engine/ui/UiTouchScroll.h"]},
