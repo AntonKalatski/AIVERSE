@@ -21,7 +21,7 @@ bool needRaid(Vm& vm, Raid*& r) {
 bool playerArg(lua_State* L, Vm& vm, int idx, Raid* r, RaidPlayer*& p) {
     int64_t s;
     if (!argInt(L, vm, idx, s, "player")) return false;
-    p = s > 0 && s < 256 ? r->store(*vm.sim)->find(uint8_t(s)) : nullptr;
+    p = s > 0 && s < 256 ? sideIf<RaidPlayer>(vm.sim->world(), uint8_t(s)) : nullptr;
     if (!p) { vm.err = "player " + std::to_string(s) + " is not a raider"; return false; }
     return true;
 }
@@ -49,7 +49,7 @@ int rPlayers(lua_State* L, Vm& vm) {
     lua_newtable(L);
     if (!r) return 1;
     int n = 0;
-    for (auto& p : r->store(*vm.sim)->players) { lua_pushinteger(L, p.slot); lua_rawseti(L, -2, ++n); }
+    for (auto& p : sidesWith<RaidPlayer>(vm.sim->world())) { lua_pushinteger(L, p.slot); lua_rawseti(L, -2, ++n); }
     return 1;
 }
 void pushItems(lua_State* L, const Rules& rules, const std::vector<std::pair<uint16_t, int>>& v) {

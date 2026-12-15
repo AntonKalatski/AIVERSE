@@ -45,8 +45,13 @@ struct CareerProgress {
     Real points;
 };
 
+// Per-side career progress: a component on the seat entities (ECS-only E1.4), see sideOf<SideCareer>().
+struct SideCareer {
+    std::vector<CareerProgress> careers;   // [career]
+};
+// Marks a match with careers; the progress itself is SideCareer on each side.
 struct CareerStore {
-    std::vector<std::vector<CareerProgress>> players;   // [player slot][career]
+    uint8_t active = 1;
 };
 
 enum class CareerOp : uint8_t { None, Join, Leave };

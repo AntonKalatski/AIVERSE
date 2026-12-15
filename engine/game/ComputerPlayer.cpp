@@ -46,7 +46,7 @@ void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
     if (std::find(gs->wavePlayers.begin(), gs->wavePlayers.end(), player_) != gs->wavePlayers.end()) return; // scripted side
     if (Progression* pg = m->progression(); pg && pg->active()) { Command c; if (pg->botCommand(sim, player_, c)) send(sim, c); }   // level-up offers (Progression.cpp)
     if (auto* enc = m->encounters(); enc && enc->active() && enc->monsterPlayer(player_)) return;   // monsters: driven by Encounters.cpp
-    if (Raid* raid = m->raid(); raid && raid->active() && raid->store(sim)->find(player_)) { raidBotThink(sim, *m, player_); return; }   // RaidBot.cpp
+    if (Raid* raid = m->raid(); raid && raid->active() && raid->store(sim) && sideIf<RaidPlayer>(sim.world(), player_)) { raidBotThink(sim, *m, player_); return; }   // RaidBot.cpp
     bool hasGarrisons = false, hasOther = false;
     sim.world().each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
         if (o.player != player_) return;

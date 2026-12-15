@@ -135,8 +135,8 @@ Json raidRun(const Workspace& ws, uint64_t seed, double seconds) {
     r.set("winnerTeam", Json::number(int64_t(res > 0 ? res : 0)));
     r.set("seconds", t());
     Json receipts = Json::array();
-    for (size_t i = 0; i < st->players.size(); ++i)
-        receipts.push(Json::parse(st->receipts[i].empty() ? raid->receiptJson(sim, st->players[i]) : st->receipts[i]));
+    for (const auto& p : game::sidesWith<game::RaidPlayer>(static_cast<const World&>(sim.world())))
+        receipts.push(Json::parse(p.receipt.empty() ? raid->receiptJson(sim, p) : p.receipt));
     r.set("receipts", receipts);
     r.set("timeline", timeline);
     if (auto* se = mod.scripts(); se && se->errorCount() > 0) {

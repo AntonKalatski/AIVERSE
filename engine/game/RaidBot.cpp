@@ -15,7 +15,7 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
     Raid* raid = m.raid();
     if (!raid || !raid->active()) return;
     RaidStore* st = raid->store(sim);
-    RaidPlayer* p = st ? st->find(player) : nullptr;
+    RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     World& w = sim.world();
     // a directly controlled hero ignores move / attack orders: steer its stick instead (kCmdDirectControl, DirectControl.cpp)
     DirectControl* td = m.directControl();

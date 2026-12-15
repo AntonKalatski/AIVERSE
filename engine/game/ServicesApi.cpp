@@ -22,7 +22,7 @@ int sCustody(lua_State* L, Vm& vm) {
     int64_t p;
     if (!argInt(L, vm, 1, p, "player")) return -1;
     const ServiceLedger* l = trafficOn(vm) ? vm.sim->world().resource<ServiceLedger>() : nullptr;
-    const CustodyPlayer* c = l && p >= 0 && size_t(p) < l->players.size() ? &l->players[size_t(p)] : nullptr;
+    const CustodyPlayer* c = l && p > 0 && p < 256 ? vm.sim->world().tryGetConst<CustodyPlayer>(vm.sim->playerEntity(uint8_t(p))) : nullptr;
     lua_pushinteger(L, c ? c->phase : 0); pushOpt(L, c ? c->car : kNullEntity); lua_pushinteger(L, c ? c->deliveries : 0);
     return 3;
 }

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include "../../engine/core/ECS.h"
 #include "../../engine/core/Fixed.h"
@@ -141,6 +142,45 @@ template <class T, class M> bool scatterSides(World& w, std::vector<M>&& values,
     return true;
 }
 
+// Sparse per-side data (ECS-only E1.4): T only on the seats it applies to (raid players, held players). sideIf<T>()
+// is the seat's T or null (slot 0 and unknown slots: null); sidesWith<T>() ranges over the seats that have T in slot order.
+template <class T> T* sideIf(World& w, size_t slot) {
+    const auto* r = w.resourceConst<SideRoster>();
+    return r && slot > 0 && slot < r->bySlot.size() ? w.tryGet<T>(r->bySlot[slot]) : nullptr;
+}
+template <class T> const T* sideIf(const World& w, size_t slot) {
+    const auto* r = w.resourceConst<SideRoster>();
+    return r && slot > 0 && slot < r->bySlot.size() ? w.tryGetConst<T>(r->bySlot[slot]) : nullptr;
+}
+template <class WorldT, class T>
+class SidesWithRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, size_t i, size_t n) : w_(w), i_(i), n_(n) { skip(); }
+        T& operator*() const { return *sideIf<std::remove_const_t<T>>(*w_, i_); }
+        T* operator->() const { return &**this; }
+        iterator& operator++() { ++i_; skip(); return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+        bool operator==(const iterator& o) const { return i_ == o.i_; }
+    private:
+        void skip() {   // has<>(): no change notification for the seats skipped over
+            const auto* r = w_->template resourceConst<SideRoster>();
+            while (i_ < n_ && !(r && w_->template has<std::remove_const_t<T>>(r->bySlot[i_]))) ++i_;
+        }
+        WorldT* w_; size_t i_, n_;
+    };
+    explicit SidesWithRange(WorldT& w) : w_(&w) {}
+    iterator begin() const { return iterator(w_, 1, sideEconomySlots(*w_)); }
+    iterator end() const { const size_t n = sideEconomySlots(*w_); return iterator(w_, n < 1 ? 1 : n, n); }
+    size_t size() const { size_t k = 0; for (auto it = begin(); it != end(); ++it) ++k; return k; }
+    bool empty() const { return !(begin() != end()); }
+private:
+    WorldT* w_;
+};
+template <class T> SidesWithRange<World, T> sidesWith(World& w) { return SidesWithRange<World, T>(w); }
+template <class T> SidesWithRange<const World, const T> sidesWith(const World& w) { return SidesWithRange<const World, const T>(w); }
+
 }  // namespace aiverse
 
 namespace aiverse::game {
@@ -157,6 +197,8 @@ using aiverse::assignSides;
 using aiverse::clearSides;
 using aiverse::gatherSides;
 using aiverse::scatterSides;
+using aiverse::sideIf;
+using aiverse::sidesWith;
 
 struct WaveDef {
     uint32_t tick = 0;
@@ -223,8 +265,9 @@ struct SideRoomCells { std::vector<int> perRoom; };         // [room type] cells
 struct SideHand { std::vector<Entity> units; };             // units picked up (order = pick order)
 struct SidePossessed { Entity unit = kNullEntity; };
 struct SideAbilities { std::vector<PlayerAbilityState> list; };   // [ability]
-// PlayerEconomy + the nine Side* components above: pools a GameCore World has beside its kPools (Save.cpp).
-inline constexpr size_t kSideComponentCount = 10;
+// PlayerEconomy, the nine Side* components above and SideCareer, SidePrompt (Career.h, Prompts.h), RaidPlayer (Raid.h):
+// pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
+inline constexpr size_t kSideComponentCount = 13;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

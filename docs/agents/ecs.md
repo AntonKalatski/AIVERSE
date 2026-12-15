@@ -320,3 +320,12 @@ neutral slot's value is the `NeutralSideOf<T>` resource. A feature is active aft
 Access with `sideOf<T>(w, slot)`. Save streams and hashes keep the old slot-ordered layout through
 `gatherSides(w, &T::member)` / `scatterSides`. `Save.cpp` touches the side pools (`kSideComponentCount`).
 New per-side match data: add a `Side*` component, never a per-slot vector in a resource.
+
+## ECS-only migration E1.4: per-slot module stores are components (2026-12-15)
+`CareerStore::players` → `SideCareer`, `PromptStore::players` → `SidePrompt` (dense, `assignSides`/`sideOf`).
+`RaidStore::players`/`receipts` → `RaidPlayer` component (with `receipt`) only on the seats of raid players;
+`ServiceLedger::players` → `CustodyPlayer` on the held player's seat, created on first use by `custodyOf(w, seat)`
+(persistent component `traffic.custody_player`, ledger v2). Sparse access: `sideIf<T>(w, slot)` (null for slot 0 or a
+seat without T) and `sidesWith<T>(w)` (seats with T in slot order). The Career, Prompts and Raid save streams and
+hashes keep their former layout. `Save.cpp kSidePoolList` lists SideCareer, SidePrompt and RaidPlayer
+(`kSideComponentCount` = 13).

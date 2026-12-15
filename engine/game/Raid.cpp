@@ -41,6 +41,8 @@ Vec3 Raid::raiderPos(Simulation& sim, uint8_t player, bool& ok) const {
 void Raid::setup(Simulation& sim, GameHost& m, const Json& map) {
     m_ = &m;
     R_ = raidRulesForMap(m.rules(), map);
+    for (const auto& pi : sim.players())
+        if (sim.world().tryGet<RaidPlayer>(sim.playerEntity(pi.slot))) sim.world().remove<RaidPlayer>(sim.playerEntity(pi.slot));
     if (!R_.enabled) return;
     RaidStore& st = sim.world().setResource<RaidStore>();
     Hasher h;
@@ -63,9 +65,10 @@ void Raid::setup(Simulation& sim, GameHost& m, const Json& map) {
         p.securedRes.assign(nres, Real{});
         p.objProgress.assign(R_.objectives.size(), 0);
         p.objDone.assign(R_.objectives.size(), 0);
-        st.players.push_back(p);
+        const Entity seat = sim.playerEntity(pi.slot);
+        if (auto* had = sim.world().tryGet<RaidPlayer>(seat)) *had = std::move(p);
+        else sim.world().add<RaidPlayer>(seat, std::move(p));
     }
-    st.receipts.assign(st.players.size(), std::string());
 }
 
 void Raid::setPointPhase(Simulation& sim, size_t i, RaidPointPhase ph, uint32_t until) {
@@ -83,7 +86,7 @@ void Raid::start(Simulation& sim) {
     st.phase = uint8_t(RaidPhase::Running);
     st.phaseTick = sim.tick();
     st.endTick = R_.duration > Real{} ? sim.tick() + ticksOf(R_.duration, sim.tickRate()) : 0;
-    for (auto& p : st.players) {
+    for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
         p.status = uint8_t(RaidStatus::InRaid);
         sim.emit({kEvRaidPlayer, p.slot, kNullEntity, kNullEntity, p.status, {}});
     }
@@ -98,7 +101,7 @@ void Raid::tick(Simulation& sim) {
         start(sim);
     }
     // damage this tick (interrupt rules): compare the raiders' hp with the last tick
-    for (auto& p : store(sim)->players) {
+    for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
         Real cur{};
         for (Entity e : raidersOf(sim, p.slot)) cur += sim.world().get<Unit>(e).hp;
         p.hit = cur < p.hpSum;
@@ -112,7 +115,7 @@ void Raid::tick(Simulation& sim) {
     tickChannels(sim);
     RaidStore& st = *store(sim);
     bool all = true, any = false;
-    for (auto& p : st.players) { all &= resolved(p.status); any |= p.status == uint8_t(RaidStatus::Extracted); }
+    for (auto& p : sidesWith<RaidPlayer>(sim.world())) { all &= resolved(p.status); any |= p.status == uint8_t(RaidStatus::Extracted); }
     if (all || (st.endTick && sim.tick() >= st.endTick) || (R_.endOnFirstExtract && any)) finish(sim);
 }
 
@@ -125,7 +128,7 @@ void Raid::tickDeaths(Simulation& sim) {
     for (Entity e : dying) {
         Unit& u = w.get<Unit>(e);
         const uint8_t owner = w.get<Owner>(e).player;
-        RaidPlayer* killer = st.find(u.lastAttacker);
+        RaidPlayer* killer = sideIf<RaidPlayer>(sim.world(), u.lastAttacker);
         if (killer && killer->status == uint8_t(RaidStatus::InRaid) && m_->hostile(sim, u.lastAttacker, owner)) {
             ++killer->kills;
             for (size_t k = 0; k < R_.objectives.size(); ++k) {
@@ -133,7 +136,7 @@ void Raid::tickDeaths(Simulation& sim) {
                 if (o.kind == RaidObjKind::Kill && (o.type == 0xFFFF || o.type == u.type)) progress(sim, killer->slot, int(k), 1);
             }
         }
-        RaidPlayer* p = st.find(owner);
+        RaidPlayer* p = sideIf<RaidPlayer>(sim.world(), owner);
         if (!p || p->status != uint8_t(RaidStatus::InRaid) || !isRaider(sim, e)) continue;
         if (auto* bag = w.tryGet<ItemBag>(e))
             for (size_t i = 0; i < bag->items.size(); ++i)
@@ -219,7 +222,7 @@ void Raid::tickChannels(Simulation& sim) {
         const bool open = ps.phase == uint8_t(RaidPointPhase::Open);
         // who is inside (slot order)
         std::vector<uint8_t> inside, hostileIn;
-        for (auto& p : st.players) {
+        for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
             if (p.status != uint8_t(RaidStatus::InRaid)) continue;
             bool in = false;
             for (Entity e : raidersOf(sim, p.slot)) in |= within(sim.world().get<Transform>(e).pos, ps.x, ps.z, d.radius);
@@ -227,7 +230,7 @@ void Raid::tickChannels(Simulation& sim) {
             if (canUsePoint(sim, p.slot, int(i))) inside.push_back(p.slot);
         }
         auto contested = [&](uint8_t slot) {
-            for (auto& q : st.players) {
+            for (auto& q : sidesWith<RaidPlayer>(sim.world())) {
                 if (q.slot == slot || q.status != uint8_t(RaidStatus::InRaid) || !m_->hostile(sim, slot, q.slot)) continue;
                 for (Entity e : raidersOf(sim, q.slot)) if (within(sim.world().get<Transform>(e).pos, ps.x, ps.z, d.radius)) return true;
             }
@@ -239,7 +242,7 @@ void Raid::tickChannels(Simulation& sim) {
             bool block = false, reset = false;
             for (uint8_t s : inside) {
                 if (contested(s)) { block |= d.contest == RaidContest::Block; reset |= d.contest == RaidContest::Reset; }
-                if (d.interruptOnDamage && st.find(s)->hit) reset = true;
+                if (d.interruptOnDamage && sideIf<RaidPlayer>(sim.world(), s)->hit) reset = true;
             }
             if (reset) { if (ps.fill > Real{}) sim.emit({kEvRaidChannel, inside[0], kNullEntity, kNullEntity, int64_t(i) | int64_t(RaidChannelEv::Interrupted) << 16, {ps.x, Real{}, ps.z}}); ps.fill = Real{}; continue; }
             if (block) continue;
@@ -255,7 +258,7 @@ void Raid::tickChannels(Simulation& sim) {
             continue;
         }
         // per-player channels
-        for (auto& p : st.players) {
+        for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
             auto it = std::find_if(st.channels.begin(), st.channels.end(), [&](const RaidChannel& c) { return c.player == p.slot && c.point == i; });
             const bool in = open && std::find(inside.begin(), inside.end(), p.slot) != inside.end();
             if (!in) {
@@ -304,7 +307,7 @@ void Raid::secureCarried(Simulation& sim, RaidPlayer& p) {
 
 bool Raid::extract(Simulation& sim, uint8_t player, int point) {
     RaidStore* st = store(sim);
-    RaidPlayer* p = st ? st->find(player) : nullptr;
+    RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     if (!p || p->status != uint8_t(RaidStatus::InRaid)) return false;
     World& w = sim.world();
     secureCarried(sim, *p);
@@ -326,7 +329,7 @@ bool Raid::extract(Simulation& sim, uint8_t player, int point) {
 
 bool Raid::resolve(Simulation& sim, uint8_t player, RaidStatus s) {
     RaidStore* st = store(sim);
-    RaidPlayer* p = st ? st->find(player) : nullptr;
+    RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     if (!p || resolved(p->status)) return false;
     if (s != RaidStatus::Extracted) {
         World& w = sim.world();
@@ -370,7 +373,7 @@ void Raid::tickInteract(Simulation& sim) {
         if (use && d.uses > 0 && use->done >= d.uses) return;   // spent (kept: consume false)
         users.clear();
         const Real reach = d.range + rules.types[u.type].radius;
-        for (auto& p : st.players) {
+        for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
             if (p.status != uint8_t(RaidStatus::InRaid)) continue;
             for (Entity r : raidersOf(sim, p.slot))
                 if (within(w.get<Transform>(r).pos, t.pos.x, t.pos.z, reach + rules.types[w.get<Unit>(r).type].radius)) { users.push_back({p.slot, r}); break; }
@@ -391,7 +394,7 @@ void Raid::tickInteract(Simulation& sim) {
         // the current user keeps it while in range; else the lowest slot
         auto cur = std::find_if(users.begin(), users.end(), [&](auto& x) { return x.first == use->user; });
         if (cur == users.end()) { cur = users.begin(); use->user = cur->first; use->progress = Real{}; }
-        RaidPlayer* p = st.find(cur->first);
+        RaidPlayer* p = sideIf<RaidPlayer>(sim.world(), cur->first);
         if (d.interruptOnDamage && p->hit) {
             if (use->progress > Real{}) sim.emit({kEvRaidInteract, p->slot, cur->second, e, int64_t(u.type) | int64_t(RaidChannelEv::Interrupted) << 16, t.pos});
             use->progress = Real{};
@@ -436,7 +439,7 @@ int Raid::spawnLoot(Simulation& sim, int table, Vec3 at, uint8_t player) {
     if (table < 0 || size_t(table) >= R_.loot.size()) return 0;
     const RaidLootTable& t = R_.loot[size_t(table)];
     MechState& ms = m_->state(sim).mech;
-    RaidPlayer* p = store(sim) ? store(sim)->find(player) : nullptr;
+    RaidPlayer* p = store(sim) ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     const int rolls = t.rollsMin == t.rollsMax ? t.rollsMin : sim.rng().range(t.rollsMin, t.rollsMax);
     int placed = 0;
     // ground spots around the container: a fixed ring, so the layout is part of the rules, not of the rng
@@ -468,7 +471,7 @@ int Raid::spawnLoot(Simulation& sim, int table, Vec3 at, uint8_t player) {
 }
 
 bool Raid::give(Simulation& sim, uint8_t player, int item, int count, bool secured) {
-    RaidPlayer* p = store(sim) ? store(sim)->find(player) : nullptr;
+    RaidPlayer* p = store(sim) ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     if (!p || item < 0 || size_t(item) >= m_->rules().mech.items.size() || count <= 0) return false;
     if (secured) { addSorted(p->secured, uint16_t(item), count); return true; }
     int given = 0;
@@ -486,7 +489,7 @@ void Raid::tickPickup(Simulation& sim) {
     World& w = sim.world();
     MechState& ms = m_->state(sim).mech;
     if (ms.groundItems.empty()) return;
-    for (auto& p : store(sim)->players) {
+    for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
         if (p.status != uint8_t(RaidStatus::InRaid)) continue;
         for (Entity e : raidersOf(sim, p.slot)) {
             auto* bag = w.tryGet<ItemBag>(e);
@@ -514,19 +517,19 @@ void Raid::tickPickup(Simulation& sim) {
 // ---------------------------------------------------------------- objectives
 bool Raid::objectiveDone(Simulation& sim, uint8_t player, int k) const {
     RaidStore* st = store(sim);
-    const RaidPlayer* p = st ? st->find(player) : nullptr;
+    const RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     return p && k >= 0 && size_t(k) < p->objDone.size() && p->objDone[size_t(k)] == 1;
 }
 
 void Raid::progress(Simulation& sim, uint8_t player, int k, int amount) {
     RaidStore* st = store(sim);
-    RaidPlayer* p = st ? st->find(player) : nullptr;
+    RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     if (!p || k < 0 || size_t(k) >= R_.objectives.size() || p->objDone[size_t(k)] || resolved(p->status)) return;
     const RaidObjectiveDef& o = R_.objectives[size_t(k)];
     p->objProgress[size_t(k)] = std::max(0, std::min(o.count, p->objProgress[size_t(k)] + amount));
     if (p->objProgress[size_t(k)] < o.count) return;
     const uint8_t team = p->team;
-    for (auto& q : st->players) {
+    for (auto& q : sidesWith<RaidPlayer>(sim.world())) {
         if (q.slot != player && !(o.shared && q.team == team && !resolved(q.status))) continue;
         if (q.objDone[size_t(k)]) continue;
         q.objDone[size_t(k)] = 1;
@@ -542,7 +545,7 @@ void Raid::tickObjectives(Simulation& sim) {
         const RaidObjectiveDef& o = R_.objectives[k];
         if (o.kind == RaidObjKind::Defend) { tickDefend(sim, k); continue; }
         if (o.kind != RaidObjKind::Reach && o.kind != RaidObjKind::Collect) continue;
-        for (auto& p : st.players) {
+        for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
             if (p.status != uint8_t(RaidStatus::InRaid) || p.objDone[k]) continue;
             int have = 0;
             for (Entity e : raidersOf(sim, p.slot)) {
@@ -569,7 +572,7 @@ int Raid::defenders(Simulation& sim, uint8_t player, uint16_t type) const {
 void Raid::tickDefend(Simulation& sim, size_t k) {
     RaidStore& st = *store(sim);
     const RaidObjectiveDef& o = R_.objectives[k];
-    for (auto& p : st.players) {
+    for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
         if (p.status != uint8_t(RaidStatus::InRaid) || p.objDone[k]) continue;
         const int alive = defenders(sim, p.slot, o.type);
         if (alive > p.objProgress[k]) p.objProgress[k] = std::min(alive, o.count);
@@ -590,11 +593,11 @@ int64_t Raid::securedValue(const RaidPlayer& p) const {
 
 void Raid::finish(Simulation& sim) {
     RaidStore& st = *store(sim);
-    for (auto& p : st.players)
+    for (auto& p : sidesWith<RaidPlayer>(sim.world()))
         if (!resolved(p.status)) resolve(sim, p.slot, RaidStatus::TimedOut);
     // winner: the team that brought out the most (value + one per extracted raider); nobody out: the hostiles (PvE)
     std::vector<std::pair<int, int64_t>> score;   // team -> score
-    for (auto& p : st.players) {
+    for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
         if (p.status != uint8_t(RaidStatus::Extracted)) continue;
         auto it = std::find_if(score.begin(), score.end(), [&](auto& x) { return x.first == p.team; });
         if (it == score.end()) { score.push_back({p.team, 0}); it = score.end() - 1; }
@@ -611,14 +614,14 @@ void Raid::finish(Simulation& sim) {
     if (tie) winner = 0;
     if (score.empty() && !R_.pvp)
         for (auto& pi : sim.players())
-            if (pi.alive && !st.find(pi.slot) && pi.team) {
+            if (pi.alive && !sideIf<RaidPlayer>(sim.world(), pi.slot) && pi.team) {
                 bool foe = false;
-                for (auto& p : st.players) foe |= m_->hostile(sim, pi.slot, p.slot);
+                for (auto& p : sidesWith<RaidPlayer>(sim.world())) foe |= m_->hostile(sim, pi.slot, p.slot);
                 if (foe) { winner = pi.team; break; }
             }
     st.winnerTeam = winner;
     st.phase = uint8_t(RaidPhase::Over);
-    for (size_t i = 0; i < st.players.size(); ++i) st.receipts[i] = receiptJson(sim, st.players[i]);
+    for (auto& p : sidesWith<RaidPlayer>(sim.world())) p.receipt = receiptJson(sim, p);
     m_->state(sim).winnerTeam = winner;   // result(): 0 = draw
     sim.emit({kEvRaidPhase, 0, kNullEntity, kNullEntity, int64_t(RaidPhase::Over), {}});
 }
@@ -699,7 +702,7 @@ void Raid::addSorted(std::vector<std::pair<uint16_t, int>>& v, uint16_t item, in
 // ---------------------------------------------------------------- commands
 bool Raid::command(Simulation& sim, const Command& cmd) {
     RaidStore* st = store(sim);
-    RaidPlayer* p = st ? st->find(cmd.player) : nullptr;
+    RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), cmd.player) : nullptr;
     if (!p || p->status != uint8_t(RaidStatus::InRaid) || st->phase != uint8_t(RaidPhase::Running)) return true;
     const int64_t op = cmd.param & 0xFF;
     if (op == kRaidAbandon) { resolve(sim, cmd.player, RaidStatus::Abandoned); return true; }
@@ -741,7 +744,7 @@ void Raid::hash(Simulation& sim, Hasher& h) const {
     for (auto& c : st->channels) { h.u32(c.player); h.u32(c.point); h.fx(c.progress); }
     h.u32(uint32_t(st->uses.size()));
     for (auto& u : st->uses) { h.u64(u.entity); h.u32(u.user); h.fx(u.progress); h.i32(u.done); h.u32(u.readyAt); }
-    for (auto& p : st->players) {
+    for (auto& p : sidesWith<RaidPlayer>(static_cast<const World&>(sim.world()))) {
         h.u32(p.slot); h.u32(p.status); h.u32(p.endTick); h.i32(p.point); h.i32(p.kills); h.fx(p.hpSum);
         for (auto& [it, n] : p.secured) { h.u32(it); h.i32(n); }
         h.u32(0xFFFF);
@@ -750,7 +753,7 @@ void Raid::hash(Simulation& sim, Hasher& h) const {
         for (auto& r : p.securedRes) h.fx(r);
         for (size_t k = 0; k < p.objProgress.size(); ++k) { h.i32(p.objProgress[k]); h.u32(p.objDone[k]); }
     }
-    for (auto& r : st->receipts) h.str(r);
+    for (auto& p : sidesWith<RaidPlayer>(static_cast<const World&>(sim.world()))) h.str(p.receipt);
 }
 
 namespace {
@@ -763,7 +766,11 @@ void ioPlayer(Archive& a, RaidPlayer& p) {
 void Raid::io(Simulation& sim, Archive& a) {
     RaidStore* st = store(sim);
     if (!st) return;
-    a(st->phase, st->phaseTick, st->endTick, st->winnerTeam, st->matchId, st->receipts);
+    World& w = sim.world();
+    // The stream keeps the former layout: receipts (one per raid player, empty before the end), then the raid players in slot order.
+    std::vector<std::string> receipts;
+    if (a.writing()) for (auto& p : sidesWith<RaidPlayer>(w)) receipts.push_back(p.receipt);
+    a(st->phase, st->phaseTick, st->endTick, st->winnerTeam, st->matchId, receipts);
     uint32_t np = a.count(st->points.size(), 4);
     if (!a.writing() && np != st->points.size()) { a.fail(); return; }
     for (auto& p : st->points) a(p.phase, p.until, p.fill, p.used, p.caller, p.x, p.z);
@@ -773,9 +780,17 @@ void Raid::io(Simulation& sim, Archive& a) {
     uint32_t nu = a.count(st->uses.size(), 8);
     if (!a.writing()) st->uses.assign(nu, {});
     for (auto& u : st->uses) a(u.entity, u.user, u.progress, u.done, u.readyAt);
-    uint32_t nl = a.count(st->players.size(), 4);
-    if (!a.writing() && nl != st->players.size()) { a.fail(); return; }
-    for (auto& p : st->players) ioPlayer(a, p);
+    const size_t raiders = sidesWith<RaidPlayer>(w).size();
+    uint32_t nl = a.count(raiders, 4);
+    if (!a.writing() && (nl != raiders || (!receipts.empty() && receipts.size() != raiders))) { a.fail(); return; }
+    size_t i = 0;
+    for (auto& p : sidesWith<RaidPlayer>(w)) {
+        const uint8_t slot = p.slot;
+        ioPlayer(a, p);
+        if (!a.writing() && p.slot != slot) { a.fail(); return; }
+        if (!a.writing()) p.receipt = receipts.empty() ? std::string() : std::move(receipts[i]);
+        ++i;
+    }
 }
 
 } // namespace aiverse::game

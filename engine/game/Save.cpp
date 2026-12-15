@@ -269,9 +269,10 @@ using kPools = PoolList<Transform, Owner, Unit, Orders, Mobile, Combat, Cargo, P
                         Pulled, Transfer, vehicles::VehicleDrive, vehicles::VehicleOccupant>;
 // save version 7 appended Pulled, 8 Transfer; the vehicle system (engine/vehicles) appended VehicleDrive and
 // VehicleOccupant (keep new pools at the end; saves written before them do not load)
-// Per-side components on the seat entities, saved by ioState (ECS-only E1.2/E1.3).
+// Per-side components on the seat entities, saved by ioState (ECS-only E1.2/E1.3) and by the Career, Prompts and Raid
+// module streams (E1.4).
 using kSidePoolList = PoolList<PlayerEconomy, SideVision, SideVisibleCells, SideFogMemory, SideAutoBuilt, SideTerritory,
-                               SideRoomCells, SideHand, SidePossessed, SideAbilities>;
+                               SideRoomCells, SideHand, SidePossessed, SideAbilities, SideCareer, SidePrompt, RaidPlayer>;
 constexpr size_t kSidePools = kSidePoolList::count;
 static_assert(kSidePools == kSideComponentCount);
 constexpr size_t kPoolsBefore7 = kPools::count - 4, kPoolsBefore8 = kPools::count - 3;

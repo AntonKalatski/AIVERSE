@@ -33,8 +33,11 @@ struct PromptPick {
     int32_t option = 0;
 };
 
+// Per-side open prompt: a component on the seat entities (ECS-only E1.4), see sideOf<SidePrompt>().
+struct SidePrompt {
+    Prompt prompt;
+};
 struct PromptStore {
-    std::vector<Prompt> players;   // by slot
     std::vector<PromptPick> picks; // of the tick they carry
 };
 

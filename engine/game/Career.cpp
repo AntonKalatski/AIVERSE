@@ -43,8 +43,8 @@ void Career::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
     m_ = &m;
     rules_ = parse(rulesJson["careers"]);
     if (!active()) return;
-    auto& st = sim.world().setResource<CareerStore>();
-    st.players.assign(sideEconomySlots(sim.world()), std::vector<CareerProgress>(rules_.careers.size()));
+    sim.world().setResource<CareerStore>();
+    assignSides<SideCareer>(sim.world(), SideCareer{std::vector<CareerProgress>(rules_.careers.size())});
 }
 
 int Career::find(const std::string& id) const {
@@ -54,8 +54,9 @@ int Career::find(const std::string& id) const {
 
 const CareerProgress* Career::progress(Simulation& sim, uint8_t player, int career) const {
     auto* st = store(sim);
-    if (!st || player == 0 || player >= st->players.size() || career < 0 || career >= int(rules_.careers.size())) return nullptr;
-    return &st->players[player][size_t(career)];
+    World& w = sim.world();
+    if (!st || player == 0 || player >= sideCount<SideCareer>(w) || career < 0 || career >= int(rules_.careers.size())) return nullptr;
+    return &sideOf<SideCareer>(w, player).careers[size_t(career)];
 }
 
 int Career::rankOf(const CareerType& c, Real points) const {
@@ -113,7 +114,8 @@ Json Career::save(Simulation& sim, uint8_t player) const {
 
 void Career::clear(Simulation& sim, uint8_t player) {
     auto* st = store(sim);
-    if (st && player != 0 && player < st->players.size()) st->players[player].assign(rules_.careers.size(), {});
+    World& w = sim.world();
+    if (st && player != 0 && player < sideCount<SideCareer>(w)) sideOf<SideCareer>(w, player).careers.assign(rules_.careers.size(), {});
 }
 
 void Career::load(Simulation& sim, uint8_t player, const Json& data) {
@@ -142,18 +144,20 @@ bool Career::command(Simulation& sim, const Command& cmd) {
 void Career::hash(Simulation& sim, Hasher& h) const {
     auto* st = store(sim);
     if (!st) return;
-    for (auto& pl : st->players)
-        for (auto& p : pl) { h.u32(p.joined); h.fx(p.points); }
+    const World& w = sim.world();
+    for (size_t s = 0; s < sideCount<SideCareer>(w); ++s)
+        for (auto& p : sideOf<SideCareer>(w, s).careers) { h.u32(p.joined); h.fx(p.points); }
 }
 
 void Career::io(Simulation& sim, Archive& a) {
     auto* st = store(sim);
     if (!st) return;
-    uint32_t np = uint32_t(st->players.size()), nc = uint32_t(rules_.careers.size());
+    World& w = sim.world();
+    uint32_t np = uint32_t(sideCount<SideCareer>(w)), nc = uint32_t(rules_.careers.size());
     a(np, nc);
-    if (!a.writing() && (np != st->players.size() || nc != rules_.careers.size())) { a.fail(); return; }   // other rules
-    for (auto& pl : st->players)
-        for (auto& p : pl) a(p.joined, p.points);
+    if (!a.writing() && (np != sideCount<SideCareer>(w) || nc != rules_.careers.size())) { a.fail(); return; }   // other rules
+    for (size_t s = 0; s < np; ++s)
+        for (auto& p : sideOf<SideCareer>(w, s).careers) a(p.joined, p.points);
 }
 
 } // namespace aiverse::game

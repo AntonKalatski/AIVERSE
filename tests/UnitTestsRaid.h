@@ -30,6 +30,12 @@ inline int runBots(Simulation& sim, int seconds) {
     return sim.result();
 }
 inline game::RaidStore& raidStore(Simulation& sim) { return *sim.world().resource<game::RaidStore>(); }
+// Raid players are RaidPlayer components on the seat entities (ECS-only E1.4), in slot order.
+inline std::vector<game::RaidPlayer*> raidPlayers(Simulation& sim) {
+    std::vector<game::RaidPlayer*> out;
+    for (auto& p : game::sidesWith<game::RaidPlayer>(sim.world())) out.push_back(&p);
+    return out;
+}
 
 // a small synthetic raid: two raiders, one point, a crate
 const char* const kRaidRules = R"J({
