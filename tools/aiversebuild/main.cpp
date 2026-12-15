@@ -586,6 +586,7 @@ fs::path contentPack(Options& o) {
     rules.add("models/source/*"); // editor authoring source/history; games consume exported GLB
     rules.add("native/*"); // compiled game modules are source code, not runtime data (root only: "native/" would match any folder named native, e.g. models/native)
     rules.add("unpackers/"); // the game's own unpacker plugins are build tools, not content
+    rules.add(aiverse::build::kWebGpuPackPath); // WGSL pack: web builds ship it next to index.html, fetched only on WebGPU (root only)
     rules.add("mods/*"); // player mods the author tests with (docs/mods.md): installed by players into their user data folder, never shipped
     for (const char* d : {"Builds/", "Logs/", "logs/", "dist/", ".aiverse/", ".aiverse/"}) rules.add(d);   // project outputs and editor state
     rules.add("*.aiverse");   // the editor's project file (double-click target), not game content
@@ -750,9 +751,10 @@ void placeContent(Options& o, const fs::path& contentDir) {
         copyFile(contentPack(o), contentDir / "content.rpak");
     } else {
         copyDir(gameContent(o), contentDir);
+        std::error_code ec;
+        fs::remove(contentDir / aiverse::build::kWebGpuPackPath, ec);   // as in the pack
         if (!sceneClient(o)) {
             copyDir(o.engine / "engine" / "assets", contentDir / "engine");
-            std::error_code ec;
             if (!projectUsesEngineMaterials(o)) fs::remove_all(contentDir / "engine" / "materials", ec);   // as in the pack
             if (!projectUsesPhysisFx(o)) fs::remove_all(contentDir / "engine" / "fx" / "physis", ec);              // as in the pack
         }

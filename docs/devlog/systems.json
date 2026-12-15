@@ -5886,14 +5886,14 @@
       ],
       "roadmap": [
         {
-          "id": "android-bench-python",
+          "id": "content-pack-skip-wgslpack",
           "status": "in-progress",
           "date": "2026-12-14",
           "target": null,
-          "title": "Android-бенчмарк находит рабочий Python на Windows",
-          "titleEn": "The Android bench finds a working Python on Windows",
-          "text": "android-bench.sh брал python3, который на Windows часто отсутствует или оказывается заглушкой Microsoft Store, и загрузка шаблона skirmish не выполнялась. Теперь берётся первый работающий интерпретатор из $PYTHON, python3, python и py -3, а если ни один не запускается, скрипт останавливается с понятным сообщением.",
-          "textEn": "android-bench.sh used python3, which on Windows is often missing or the Microsoft Store stub, so the skirmish template was never fetched. It now uses the first interpreter that runs among $PYTHON, python3, python and py -3, and stops with a clear message if none runs."
+          "title": "WGSL-пак игры не попадает в content.rpak",
+          "titleEn": "The game's WGSL pack stays out of content.rpak",
+          "text": "Пак шейдеров WebGPU (webgpu/shaders.wgslpack) уже лежит рядом с index.html и скачивается только на WebGPU, но aiversebuild клал его ещё и в content.rpak, который через index.data получает каждый посетитель. Теперь пак контента его пропускает, и россыпь контента в desktop- и mobile-сборках с --no-pack тоже: на skirmish это около 82 КБ сжатых данных (757 КБ без сжатия) меньше в index.data.",
+          "textEn": "The WebGPU shader pack (webgpu/shaders.wgslpack) already ships next to index.html and is fetched only on WebGPU, but aiversebuild also put it into content.rpak, which every visitor downloads with index.data. The content pack now leaves it out, and so does the loose content copy of desktop and mobile --no-pack builds: about 82 KB stored (757 KB raw) less in index.data on the skirmish build."
         },
         {
           "id": "site-system-catalog",

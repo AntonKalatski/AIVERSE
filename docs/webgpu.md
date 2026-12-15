@@ -411,7 +411,9 @@ GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
 - **Project setting.** game.json `"graphics": {"web": "webgpu" | "webgl2"}` (no web key = auto) and the pack at
   `<project>/webgpu/shaders.wgslpack`. `tools/aiversebuild/WebGraphics.h` turns both into the web build's CMake
   variables: auto + pack -> `AIVERSE_WEBGPU=ON` + `AIVERSE_WEBGPU_PACK` (WebGPU by default), no pack -> WebGL2
-  only, webgl2 -> no WebGPU code. aiversebuild prints the choice ("Web graphics: ...").
+  only, webgl2 -> no WebGPU code. aiversebuild prints the choice ("Web graphics: ..."). The pack is not game
+  content: aiversebuild leaves the root `webgpu/shaders.wgslpack` out of content.rpak and out of the loose
+  `--no-pack` content folder of desktop and mobile builds (CTest `aiversebuild_content_skips_wgslpack`).
 - **MCP.** Editor op `web_graphics` (`{}` reports mode, pack presence and size; `{mode}` saves, a string
   `graphics` becomes per-platform entries so desktop/Android keep their backend; `expectedManifest` guard).
   Test `tools/mcp/test_web_graphics_stdio.py`.

@@ -594,6 +594,14 @@
         "engine/core/TimeSeries.h"
       ]
     },
+    "content-pack-skip-wgslpack": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "content-pack-skip-wgslpack"
+      },
+      "api_paths": []
+    },
     "coordinate-frames": {
       "requires": [
         "physical-units"
