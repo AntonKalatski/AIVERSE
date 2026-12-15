@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "speech-test-portable-sleep",
+  "owner": "audio",
+  "changed_paths": [
+    "tests/speech/speech_neural_test.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The asynchronous-path wait in tests/speech/speech_neural_test.cpp sleeps with std::this_thread::sleep_for(5 ms) instead of POSIX nanosleep, which MinGW does not declare.",
+      "evidence": [
+        "docs/agent-handoffs/speech-test-portable-sleep-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Test-only change; no engine code.",
+      "evidence": [
+        "docs/agent-handoffs/speech-test-portable-sleep-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/speech-test-portable-sleep-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes a test build without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes a test build without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes a test build without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes a test build without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes a test build without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Same 5 ms poll interval.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux CI: MinGW (cross, Wine) builds the test, gcc builds it and ctest speech_neural passes; Windows MSVC, macOS, iOS, Android and web not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/speech-test-portable-sleep-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No runtime change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes a test build without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "The test is the build: aiverse_speech_neural_tests failed to compile on MinGW ('nanosleep' was not declared in this scope). With the fix MinGW builds it and Linux gcc passes ctest speech_neural; the changed loop runs only with a real voice model, which CI does not have.",
+      "evidence": [
+        "docs/agent-handoffs/speech-test-portable-sleep-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, build evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/speech-test-portable-sleep-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/speech-test-portable-sleep-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes a test build without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

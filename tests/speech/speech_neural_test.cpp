@@ -7,6 +7,7 @@
 #include "engine/audio/speech/NeuralVoice.h"
 #include "engine/data/Json.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +15,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace aiverse;
@@ -297,7 +299,7 @@ static void realModelTest(const char* path) {
     // Asynchronous path gives the same audio (same seed, same plan).
     const uint64_t t = backend->submit(r);
     speech::SpeechAudio async;
-    for (int i = 0; i < 6000 && !backend->take(t, async, err); ++i) { struct timespec ts{0, 5000000}; nanosleep(&ts, nullptr); }
+    for (int i = 0; i < 6000 && !backend->take(t, async, err); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
     CHECK(async.pcm.size() == out.pcm.size());
     for (const auto& w : out.utterance.words) std::printf("  %s %.2f-%.2f\n", w.text.c_str(), w.start, w.end);
 }

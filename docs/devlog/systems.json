@@ -4640,6 +4640,16 @@
           "text": "Эффекты, эмбиент и адаптивная музыка по словам на русском или английском: встроенные провайдеры работают в любой сборке без сети, внешние модели подключаются через провайдер и запекаются в файлы. Звук для наушников с задержкой между ушами и эффектом Доплера, правка звука в MARKUP на паузе, панель Sound Generator в Studio.",
           "textEn": "Effects, ambience and adaptive music from words in English or Russian: built-in providers run in any build without a network, external models plug in as providers and are baked into files. Headphone 3D sound with a per-ear delay and Doppler, sound edits in MARKUP on pause, a Sound Generator panel in Studio.",
           "date": "2026-12-13"
+        },
+        {
+          "id": "speech-test-portable-sleep",
+          "status": "in-progress",
+          "date": "2026-12-15",
+          "target": null,
+          "title": "Тест нейронной речи: пауза через std::this_thread вместо nanosleep, тест снова собирается в MinGW",
+          "titleEn": "Neural speech test: waits with std::this_thread instead of nanosleep, so it builds with MinGW again",
+          "text": "Тест нейронных голосов ждал асинхронный результат через POSIX nanosleep, которого нет в MinGW, и сборка под Windows (MinGW) падала. Теперь пауза делается через std::this_thread::sleep_for с тем же интервалом 5 мс.",
+          "textEn": "The neural voice test waited for the asynchronous result with POSIX nanosleep, which MinGW does not declare, so the MinGW build failed. It now waits with std::this_thread::sleep_for, with the same 5 ms interval."
         }
       ],
       "group": "interaction"
