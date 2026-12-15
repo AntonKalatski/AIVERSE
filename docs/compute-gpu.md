@@ -500,7 +500,9 @@ output sample reads the control track (per-frame phase and linear F0, harmonic a
 hash is integer and identical, the harmonic phase is computed in cycles and wrapped per harmonic. Measured on lavapipe
 over seven presets: max error 5.3e-6, min PSNR 129 dB. The text front end (`audio.speech_text`) and the control track
 build (`audio.speech_controls`, one sequential pass per 2.9 ms frame) are exempt: control path, well under a millisecond
-per line. Fixture: `tests/render/compute_gpu_speech_fixture.h`.
+per line. Neural voices (`audio.speech_neural`, `engine/audio/speech/NeuralVoice.h`) are exempt too: the network runs
+on SYNAPSE, whose operators carry their own GPU twins (`neural.*`); the file only maps symbols to ids and durations to
+phone times. Fixture: `tests/render/compute_gpu_speech_fixture.h`.
 
 ## Audio generation
 

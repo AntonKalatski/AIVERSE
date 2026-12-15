@@ -18,7 +18,8 @@
 // 63 MB), so the default keeps one. Not thread-safe: one speak() at a time (NeuralSpeechBackend serialises).
 //
 // Presentation only: noise comes from SessionOptions::seed (same seed, same audio), nothing feeds the simulation.
-// GPU-TWIN: exempt — the operators are SYNAPSE's (each has its GPU twin there); this file only maps symbols and times.
+// GPU-TWIN: exempt — the operators are SYNAPSE's (each has its GPU twin there); this file only maps symbols and times
+// (catalog audio.speech_neural, reason in docs/compute-gpu.md).
 #pragma once
 #include "Speech.h"
 
