@@ -74,6 +74,70 @@ std::string fakeSave(uint32_t version, NumericMode mode, const std::string& tail
     return b + tail;
 }
 
+// Reply numbers Json::integer() refuses (an exponent, a literal outside int64) read as the default; they must not
+// throw out of pump() / OnlineHost::update(), which the game client calls every frame.
+void oddReplyNumbers() {
+    int polls = 0;
+    std::string pollBody = R"({"request":"r1","state":"waiting","slot":1e2,"team":1E1,"waitedSec":99999999999999999999})";
+    online::Transport fake = [&](const pack::HttpCall& c, std::function<void(pack::HttpReply)> done) {
+        pack::HttpReply r;
+        r.status = 200;
+        if (c.url.find("/v1/match/queue") != std::string::npos) r.body = R"({"request":"r1","state":"waiting"})";
+        else if (c.url.find("/v1/match/requests/") != std::string::npos) { ++polls; r.body = pollBody; }
+        else if (c.url.find("/v1/saves/") != std::string::npos) r.body = R"({"slot":"a","revision":99999999999999999999,"format":1e1,"data":""})";
+        else if (c.url.find("/v1/saves") != std::string::npos) r.body = R"({"saves":[{"slot":"a","revision":99999999999999999999}]})";
+        else if (c.url.find("/v1/party") != std::string::npos) r.body = R"({"party":"p1","maxSize":1E1})";
+        else r.body = "{}";
+        done(std::move(r));
+    };
+    auto safely = [](const std::function<void()>& f) {
+        try { f(); return true; } catch (const std::exception& e) { std::fprintf(stderr, "threw: %s\n", e.what()); return false; }
+    };
+
+    online::OnlineClient c("http://unit.invalid", fake);
+    bool queued = false, polled = false, party = false, loaded = false;
+    c.joinQueue("duel", "", [&](const online::Reply& r) { queued = r.ok(); });
+    CHECK(safely([&] { c.pump(); }) && queued && c.match().state == "waiting");
+    c.pollMatch([&](const online::Reply& r) { polled = r.ok(); });
+    CHECK(safely([&] { c.pump(); }) && polled);
+    CHECK(c.match().slot == 0 && c.match().team == 0 && c.match().waitedSec == 0 && c.match().request == "r1");
+    c.refreshParty([&](const online::Reply&) { party = true; });
+    CHECK(safely([&] { c.pump(); }) && party && c.party().party == "p1" && c.party().maxSize == 0);
+    online::CloudSave save;
+    c.loadSave("a", [&](const online::Reply&, const online::CloudSave& s) { loaded = true; save = s; });
+    CHECK(safely([&] { c.pump(); }) && loaded && save.slot == "a" && save.revision == 0 && save.format == 0);
+
+    // OnlineHost: the poll callback still runs, so polling goes on; the Lua save list gets the big literal as a float.
+    online::OnlineHostConfig cfg;
+    cfg.url = "http://unit.invalid";
+    auto alive = std::make_shared<bool>(true);
+    lua_State* L = luaL_newstate();
+    luaL_openlibs(L);
+    {
+        online::OnlineHost host(cfg, fake);
+        online::openOnlineLua(L, host, alive);
+        host.client().joinQueue("duel", "", nullptr);
+        polls = 0;
+        CHECK(safely([&] { host.update(0.016); }) && host.client().match().state == "waiting");   // queue reply in, poll 1 out
+        CHECK(polls == 1);
+        CHECK(safely([&] { host.update(2.1); }));                                                  // poll 1 in, poll 2 out
+        CHECK(polls == 2);
+        const char* script = R"LUA(
+            online.saves(function(r)
+                local s = r.saves and r.saves[1]
+                bigRevision = r.ok and s ~= nil and math.type(s.revision) == "float" and s.revision > 9e19
+            end)
+        )LUA";
+        if (luaL_dostring(L, script) != LUA_OK) { std::fprintf(stderr, "lua: %s\n", lua_tostring(L, -1)); ++failures; }
+        CHECK(safely([&] { host.update(0.016); }));
+        lua_getglobal(L, "bigRevision");
+        CHECK(lua_toboolean(L, -1));
+        lua_pop(L, 1);
+        *alive = false;
+    }
+    lua_close(L);
+}
+
 void unit() {
     using online::saveReadable;
     CHECK(saveReadable(NumericMode::Deterministic, NumericMode::Deterministic));
@@ -91,6 +155,7 @@ void unit() {
     auto sess = online::Session::fromJson(online::Session{"u_1", "", "Guest", "tok", true, 9}.toJson());
     CHECK(sess.account == "u_1" && sess.token == "tok" && sess.guest && sess.expires == 9);
     CHECK(online::OnlineClient::newDeviceSecret().size() == 43 && online::OnlineClient::newDeviceSecret() != online::OnlineClient::newDeviceSecret());
+    oddReplyNumbers();
 }
 
 std::string arg(int argc, char** argv, const char* name, const char* def = "") {

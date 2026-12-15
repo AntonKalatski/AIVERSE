@@ -2811,6 +2811,16 @@
           "text": "Реплей открывается на любом тике: перемотка назад и вперёд, состояние симуляции на тике с компонентами и значениями, входы игроков. Для двух прогонов одного матча (или двух машин по трассе чексумм) показывается первый расходящийся тик, сущность, компонент и значение. Проверка, что откат снапшота и сохранение воспроизводят прогон. Окно Studio, MCP-операции и skill.",
           "textEn": "A replay opens at any tick: rewind and step, the simulation state there with components and values, player inputs. For two runs of one match (or two machines via a checksum trace) it shows the first divergent tick, entity, component and value. A check that snapshot restores and saves reproduce the run. Studio window, MCP operations and a skill.",
           "displaySystem": "time-travel"
+        },
+        {
+          "id": "online-reply-int-no-throw",
+          "status": "in-progress",
+          "date": "2026-12-15",
+          "target": null,
+          "title": "Странные числа в ответе онлайн-сервера не роняют кадр клиента",
+          "titleEn": "Odd numbers in an online server reply no longer break the client frame",
+          "text": "Целые поля ответов онлайн-сервера (слот матчмейкинга, размер группы, ревизия сохранения и другие) читались так, что число с экспонентой (1e2) или целое вне int64 бросало исключение из pump(), то есть из кадра клиента; остаток пачки ответов терялся, а опрос матчмейкинга останавливался навсегда. Теперь такое поле читается как значение по умолчанию, а в Lua слишком большое целое приходит как число с плавающей точкой.",
+          "textEn": "Integer fields of online server replies (matchmaking slot, party size, save revision and others) were read so that a number with an exponent (1e2) or an integer outside int64 threw out of pump(), that is out of the client frame; the rest of the reply batch was lost and matchmaking polling stopped for good. Such a field now reads as its default, and in Lua an integer that is too large arrives as a float."
         }
       ],
       "name": "Сеть и сервер",

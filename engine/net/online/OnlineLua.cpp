@@ -262,8 +262,10 @@ struct OnlineLuaApi {
         case Json::Type::Bool: lua_pushboolean(L, j.boolean()); break;
         case Json::Type::Number: {
             const std::string& lit = j.numberLiteral();
-            if (lit.find_first_of(".eE") == std::string::npos) lua_pushinteger(L, lua_Integer(j.integer()));
-            else lua_pushnumber(L, j.toDouble());
+            if (lit.find_first_of(".eE") == std::string::npos) {
+                // An integer literal outside int64 (untrusted server data) becomes a Lua float instead of throwing.
+                try { lua_pushinteger(L, lua_Integer(j.integer())); } catch (const JsonError&) { lua_pushnumber(L, j.toDouble()); }
+            } else lua_pushnumber(L, j.toDouble());
             break;
         }
         default: lua_pushnil(L);
@@ -324,15 +326,15 @@ struct OnlineLuaApi {
         auto* h = ctx(L).host;
         auto cb = done(L, 1);
         h->client().listSaves([h, cb](const Reply& r) {
-            if (r.ok()) for (auto& s : r.data["saves"].items()) h->noteRevision(s.getStr("slot"), s.getInt("revision"));
+            if (r.ok()) for (auto& s : r.data["saves"].items()) h->noteRevision(s.getStr("slot"), replyInt(s, "revision"));
             if (cb) cb(r);
         });
         return 0;
     }
     static void store(lua_State* L, OnlineHost* h, CloudSave save, Done cb) {
         h->client().storeSave(save, [h, slot = save.slot, cb](const Reply& r) {
-            if (r.ok()) h->noteRevision(slot, r.data.getInt("revision"));
-            else if (r.code == "conflict" && r.data["current"].isObject()) h->noteRevision(slot, r.data["current"].getInt("revision"));
+            if (r.ok()) h->noteRevision(slot, replyInt(r.data, "revision"));
+            else if (r.code == "conflict" && r.data["current"].isObject()) h->noteRevision(slot, replyInt(r.data["current"], "revision"));
             if (cb) cb(r);
         });
         (void)L;
