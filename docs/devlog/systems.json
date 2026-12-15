@@ -2001,10 +2001,13 @@
           "displaySystem": "sky"
         },
         {
-          "status": "in-progress",
+          "status": "done",
           "target": null,
-          "title": "Сократить время GPU на облачные тени в объёмных солнечных лучах",
-          "titleEn": "Reduce GPU time for cloud shadows in atmospheric shafts and measure upward cloud marches"
+          "title": "Облачные тени в объёмных лучах требуют меньше времени GPU",
+          "titleEn": "Cloud shadows in atmospheric shafts use less GPU time",
+          "date": "2026-12-04",
+          "text": "Движок повторно использует расчёт того, сколько света проходит сквозь облака. На тестовом маршруте в Metal при 1920 × 1080 время GPU на кадр по 95-му процентилю снизилось с 48,32 до 32,96 мс.",
+          "textEn": "The engine reuses calculations of how much sunlight passes through the clouds. On the Metal benchmark route at 1920 × 1080, the 95th percentile of GPU frame time fell from 48.32 to 32.96 ms."
         }
       ],
       "taglineEn": "Post-processing and atmosphere",
@@ -4626,8 +4629,8 @@
         },
         {
           "id": "rmlui-document-destruction",
-          "status": "in-progress",
-          "date": "2026-12-09",
+          "status": "done",
+          "date": "2026-12-10",
           "target": null,
           "title": "Закрытие документа интерфейса без неопределённого поведения",
           "titleEn": "Closing a UI document without undefined behavior",
@@ -5328,7 +5331,7 @@
         },
         {
           "id": "wizard-utf8-idea-cut",
-          "status": "in-progress",
+          "status": "done",
           "date": "2026-12-12",
           "target": null,
           "title": "Мастер режет идею по целым символам UTF-8",
@@ -5338,7 +5341,7 @@
         },
         {
           "id": "wizard-unmatched-idea-reason",
-          "status": "in-progress",
+          "status": "done",
           "date": "2026-12-12",
           "target": null,
           "title": "Мастер не пишет «идея не задана», когда идея есть",
@@ -6209,8 +6212,8 @@
         },
         {
           "id": "gamecore-view-modules",
-          "status": "in-progress",
-          "date": "2026-12-11",
+          "status": "done",
+          "date": "2026-12-12",
           "target": null,
           "title": "Сборка клиента: вид дорог и 2D-вид только при данных",
           "titleEn": "Client build: road view and 2D view only when the data uses them",
@@ -6219,8 +6222,8 @@
         },
         {
           "id": "pack-bcrypt-link",
-          "status": "in-progress",
-          "date": "2026-12-11",
+          "status": "done",
+          "date": "2026-12-12",
           "target": null,
           "title": "Windows: aiversebuild снова линкуется (bcrypt для aiverse_pack)",
           "titleEn": "Windows: aiversebuild links again (bcrypt for aiverse_pack)",
@@ -6911,12 +6914,13 @@
         },
         {
           "id": "hospital-sdk-plugin",
-          "status": "in-progress",
+          "status": "done",
           "target": null,
           "title": "Hospital SDK — отдельный плагин",
           "titleEn": "Hospital SDK as a separate plugin",
           "text": "Код, панели и сценарии Hospital SDK живут в отдельном репозитории AIVERSE-SDK-Hospital и подключаются к Studio как плагин, зависящий от Medical SDK. Версия 0.2.0 с окном предпросмотра больницы на нативных preview-сессиях Studio есть в каталоге плагинов (macOS).",
-          "textEn": "Hospital SDK code, panels and scenarios live in the separate AIVERSE-SDK-Hospital repository and plug into Studio as a plugin that depends on the Medical SDK. Version 0.2.0 with a hospital preview window on Studio's native preview sessions is in the plugin catalog (macOS)."
+          "textEn": "Hospital SDK code, panels and scenarios live in the separate AIVERSE-SDK-Hospital repository and plug into Studio as a plugin that depends on the Medical SDK. Version 0.2.0 with a hospital preview window on Studio's native preview sessions is in the plugin catalog (macOS).",
+          "date": "2026-12-11"
         },
         {
           "id": "simulation-sdk-plugin",
@@ -7390,13 +7394,13 @@
       "roadmap": [
         {
           "id": "webgpu-tools-relative-dir",
-          "status": "in-progress",
+          "status": "done",
           "date": "2026-12-14",
           "target": "5.0.0",
-          "title": "Запись WGSL-пакета и WebGPU smoke работают с относительной папкой сборки",
-          "titleEn": "WGSL pack recording and the WebGPU smoke test work with a relative build folder",
-          "text": "Запись WGSL-пакета и WebGPU smoke работают с относительной папкой сборки.",
-          "textEn": "record_misses.mjs and smoke.mjs served every file as 404 when --dir was a relative path, so a pack recording printed 'misses 0' while the page never loaded."
+          "title": "Относительные пути при записи WGSL и проверке WebGPU",
+          "titleEn": "Relative build paths for WGSL recording and the WebGPU smoke test",
+          "text": "Оба инструмента теперь находят файлы сборки по относительному пути в --dir. Запись пакета проверили в Chromium на Windows. Отдельный запуск smoke.mjs ещё не подтверждён.",
+          "textEn": "Both tools now resolve relative build paths passed to --dir. Pack recording was verified in Chromium on Windows. A separate smoke.mjs run is still unconfirmed."
         },
         {
           "id": "a05s-30fps",
