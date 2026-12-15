@@ -110,9 +110,6 @@
  "engine/game/Environment.h": {
   "entity_store": 1
  },
- "engine/game/FieldOps.h": {
-  "entity_store": 3
- },
  "engine/game/GameCore.cpp": {
   "undeclared_system": 42
  },

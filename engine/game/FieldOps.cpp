@@ -23,18 +23,6 @@ void amounts(const Rules& R, const std::string& where, const Json& j, std::vecto
     }
 }
 
-template <class V> auto findEntry(V& list, Entity e) {
-    auto it = std::lower_bound(list.begin(), list.end(), e.index, [](const auto& x, uint32_t i) { return x.e.index < i; });
-    return it != list.end() && it->e == e ? it : list.end();
-}
-template <class V, class T> T& insertEntry(V& list, T entry) {
-    auto it = std::lower_bound(list.begin(), list.end(), entry.e.index, [](const auto& x, uint32_t i) { return x.e.index < i; });
-    if (it != list.end() && it->e.index == entry.e.index) { *it = entry; return *it; }
-    return *list.insert(it, entry);
-}
-template <class V> void dropDead(World& w, V& list) {
-    list.erase(std::remove_if(list.begin(), list.end(), [&](const auto& x) { return !w.alive(x.e); }), list.end());
-}
 } // namespace
 
 FieldOpsStore* FieldOps::store(Simulation& sim) const { return enabled_ ? sim.world().resource<FieldOpsStore>() : nullptr; }
@@ -188,14 +176,13 @@ bool FieldOps::command(Simulation& sim, const Command& cmd) {
         const UnitType& t = R.types[u->type];
         if (cmd.type == kCmdSelfDestruct) {
             if (!selfDestructOn_ || (u->flags & kUnitUnderConstruction)) continue;
-            FieldOpsStore& st = *store(sim);
-            if (auto it = findEntry(st.selfDestruct, e); it != st.selfDestruct.end()) {
-                st.selfDestruct.erase(it);
+            if (w.has<FieldSelfDestruct>(e)) {
+                w.remove<FieldSelfDestruct>(e);
                 sim.emit({kEvFieldOp, cmd.player, e, kNullEntity, kFieldOpDisarmed, w.get<Transform>(e).pos});
                 continue;
             }
             const uint32_t ticks = uint32_t(std::max<int64_t>(1, (selfDestructTime_ * int64_t(sim.tickRate())).toInt()));
-            insertEntry(st.selfDestruct, FieldOpsStore::Countdown{e, sim.tick() + ticks});
+            w.add<FieldSelfDestruct>(e, FieldSelfDestruct{sim.tick() + ticks});
             sim.emit({kEvFieldOp, cmd.player, e, kNullEntity, kFieldOpArmed | int64_t(ticks) << 8, w.get<Transform>(e).pos});
             continue;
         }
@@ -287,8 +274,8 @@ int FieldOps::stockpile(Simulation& sim, Entity e) const {
     if (!st) return -1;
     auto* u = sim.world().tryGet<Unit>(e);
     if (!u || u->type >= types_.size() || types_[u->type].stockpile.max <= 0) return -1;
-    auto it = findEntry(st->stocks, e);
-    return it == st->stocks.end() ? 0 : it->count;
+    const auto* sp = sim.world().tryGetConst<FieldStockpile>(e);
+    return sp ? sp->count : 0;
 }
 
 bool FieldOps::castReady(Simulation& sim, Entity caster, int ability) const {
@@ -306,15 +293,14 @@ void FieldOps::onCast(Simulation& sim, Entity caster, int ability) {
     if (!u || u->type >= types_.size()) return;
     const StockpileDef& sd = types_[u->type].stockpile;
     if (sd.max <= 0 || !(sd.abilities & (1u << ability))) return;
-    FieldOpsStore& st = *store(sim);
-    if (auto it = findEntry(st.stocks, caster); it != st.stocks.end() && it->count > 0) --it->count;
+    if (auto* sp = sim.world().tryGet<FieldStockpile>(caster); sp && sp->count > 0) --sp->count;
 }
 
 uint32_t FieldOps::selfDestructAt(Simulation& sim, Entity e) const {
     auto* st = store(sim);
     if (!st) return 0;
-    auto it = findEntry(st->selfDestruct, e);
-    return it == st->selfDestruct.end() ? 0 : it->at;
+    const auto* sd = sim.world().tryGetConst<FieldSelfDestruct>(e);
+    return sd ? sd->at : 0;
 }
 
 void FieldOps::economy(Simulation& sim) {
@@ -344,21 +330,21 @@ void FieldOps::tick(Simulation& sim) {
         sim.emit({kEvFieldOp, 0, kNullEntity, kNullEntity, kFieldOpWind | int64_t(st.wind.toInt()) << 8, {}});
     }
     // self-destruct countdowns
-    dropDead(w, st.selfDestruct);
-    for (auto& c : st.selfDestruct)
-        if (c.at <= now) if (auto* u = w.tryGet<Unit>(c.e); u && u->hp > Real{}) { u->hp = Real{}; u->lastAttacker = 0; }
-    st.selfDestruct.erase(std::remove_if(st.selfDestruct.begin(), st.selfDestruct.end(), [&](const auto& c) { return c.at <= now; }), st.selfDestruct.end());
+    for (Entity e : entitiesByIndex<FieldSelfDestruct>(w)) {
+        if (w.get<FieldSelfDestruct>(e).at > now) continue;
+        if (auto* u = w.tryGet<Unit>(e); u && u->hp > Real{}) { u->hp = Real{}; u->lastAttacker = 0; }
+        w.remove<FieldSelfDestruct>(e);
+    }
     // stockpiles: build charges while paying for them
     if (anyStock_) {
-        dropDead(w, st.stocks);
         const Rules& R = m_->rules();
-        std::vector<FieldOpsStore::Stock> fresh;
+        std::vector<Entity> fresh;
         w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
             if (u.type >= types_.size()) return;
             const StockpileDef& sd = types_[u.type].stockpile;
             if (sd.max <= 0 || o.player == 0 || u.hp <= Real{} || (u.flags & (kUnitUnderConstruction | kUnitDisabled))) return;
-            auto it = findEntry(st.stocks, e);
-            if (it == st.stocks.end()) { fresh.push_back({e, 0, Real{}}); return; }
+            auto* it = w.tryGet<FieldStockpile>(e);
+            if (!it) { fresh.push_back(e); return; }
             if (it->count >= sd.max) return;
             const Real mult = sideEconomy(w, o.player).productionMult;
             Real step = fxMin(kOne - it->progress, sim.dt() * mult / sd.time);
@@ -371,7 +357,7 @@ void FieldOps::tick(Simulation& sim) {
             }
             (void)R;
         });
-        for (auto& f : fresh) insertEntry(st.stocks, f);
+        for (Entity f : fresh) w.add<FieldStockpile>(f);
     }
     if (anyIntercept_) interceptors(sim, st);
     if (anyPatrol_ && now % 8 == 0) patrolWork(sim);
@@ -380,6 +366,7 @@ void FieldOps::tick(Simulation& sim) {
 }
 
 void FieldOps::interceptors(Simulation& sim, FieldOpsStore& st) {
+    (void)st;
     World& w = sim.world();
     const Rules& R = m_->rules();
     struct Guard { Entity e; Vec3 pos; Real radius; uint64_t tags; uint8_t owner; bool stock; };
@@ -397,8 +384,8 @@ void FieldOps::interceptors(Simulation& sim, FieldOpsStore& st) {
         for (Guard& g : guards) {
             if (!(tags & g.tags) || !m_->hostile(sim, g.owner, pr.owner) || dist2D(g.pos, tr.pos) > g.radius) continue;
             if (g.stock) {
-                auto it = findEntry(st.stocks, g.e);
-                if (it == st.stocks.end() || it->count <= 0) continue;
+                auto* it = w.tryGet<FieldStockpile>(g.e);
+                if (!it || it->count <= 0) continue;
                 --it->count;
             }
             hits.push_back({p, g.e});
@@ -459,8 +446,8 @@ void FieldOps::patrolWork(Simulation& sim) {
 void FieldOps::attackRuns(Simulation& sim, FieldOpsStore& st) {
     World& w = sim.world();
     const GameState& gs = m_->state(sim);
-    dropDead(w, st.runs);
-    std::vector<FieldOpsStore::Run> keep;
+    (void)st;
+    std::vector<std::pair<Entity, FieldAttackRun>> keep;
     w.each<Unit, Owner, Combat, Mobile, Transform>([&](Entity e, Unit& u, Owner& o, Combat& c, Mobile& m, Transform& tr) {
         if (u.type >= types_.size() || types_[u.type].overshoot <= Real{} || o.player == 0) return;
         if (u.flags & (kUnitUnderConstruction | kUnitDisabled | kUnitOffMap | kUnitHold)) return;
@@ -471,9 +458,9 @@ void FieldOps::attackRuns(Simulation& sim, FieldOpsStore& st) {
         }
         const Vec3 tp = flat(w.get<Transform>(c.target).pos), me = flat(tr.pos);
         const Real over = types_[u.type].overshoot;
-        FieldOpsStore::Run run{e, c.target, {}, {}};
-        auto it = findEntry(st.runs, e);
-        const bool fresh = it == st.runs.end() || it->target != c.target;
+        FieldAttackRun run{c.target, {}, {}};
+        const auto* it = w.tryGetConst<FieldAttackRun>(e);
+        const bool fresh = !it || it->target != c.target;
         if (!fresh) run = *it;
         if (fresh || dist2D(me, run.goal) <= kOne) {
             Vec3 d = tp - me;
@@ -487,11 +474,11 @@ void FieldOps::attackRuns(Simulation& sim, FieldOpsStore& st) {
             g.z = std::clamp(g.z, Real{}, Real::fromInt(gs.grid.h) - kHalf);
             run.goal = g;
         }
-        keep.push_back(run);
+        keep.push_back({e, run});
         if (!m.moving || dist2D(m.goal, run.goal) > kHalf) m_->moveTo(sim, e, run.goal, kHalf);
     });
-    st.runs = std::move(keep);   // ECS order = entity index order
-    std::sort(st.runs.begin(), st.runs.end(), [](const auto& a, const auto& b) { return a.e.index < b.e.index; });
+    for (Entity e : entitiesByIndex<FieldAttackRun>(w)) w.remove<FieldAttackRun>(e);   // runs not continued end
+    for (auto& [e, run] : keep) w.add<FieldAttackRun>(e, run);
 }
 
 void FieldOps::pads(Simulation& sim) {
@@ -536,24 +523,22 @@ void FieldOps::hash(Simulation& sim, Hasher& h) const {
     auto* st = store(sim);
     if (!st) return;
     h.fx(st->wind); h.u32(st->nextWind);
-    h.u32(uint32_t(st->selfDestruct.size())); for (auto& c : st->selfDestruct) { h.u32(c.e.index); h.u32(c.at); }
-    h.u32(uint32_t(st->stocks.size())); for (auto& s : st->stocks) { h.u32(s.e.index); h.i32(s.count); h.fx(s.progress); }
-    h.u32(uint32_t(st->runs.size())); for (auto& r : st->runs) { h.u32(r.e.index); h.u32(r.target.index); h.v3(r.goal); h.v3(r.dir); }
+    const World& w = sim.world();
+    const auto sd = entitiesByIndex<FieldSelfDestruct>(w), sp = entitiesByIndex<FieldStockpile>(w), ar = entitiesByIndex<FieldAttackRun>(w);
+    h.u32(uint32_t(sd.size())); for (Entity e : sd) { h.u32(e.index); h.u32(w.tryGetConst<FieldSelfDestruct>(e)->at); }
+    h.u32(uint32_t(sp.size())); for (Entity e : sp) { const auto& s = *w.tryGetConst<FieldStockpile>(e); h.u32(e.index); h.i32(s.count); h.fx(s.progress); }
+    h.u32(uint32_t(ar.size())); for (Entity e : ar) { const auto& r = *w.tryGetConst<FieldAttackRun>(e); h.u32(e.index); h.u32(r.target.index); h.v3(r.goal); h.v3(r.dir); }
 }
 
 void FieldOps::io(Simulation& sim, Archive& a) {
     auto* st = store(sim);
     if (!st) return;
     a(st->wind, st->nextWind);
-    uint32_t n = a.count(st->selfDestruct.size());
-    if (!a.writing()) st->selfDestruct.assign(n, {});
-    for (uint32_t i = 0; i < n && a.ok(); ++i) a(st->selfDestruct[i].e, st->selfDestruct[i].at);
-    n = a.count(st->stocks.size());
-    if (!a.writing()) st->stocks.assign(n, {});
-    for (uint32_t i = 0; i < n && a.ok(); ++i) a(st->stocks[i].e, st->stocks[i].count, st->stocks[i].progress);
-    n = a.count(st->runs.size());
-    if (!a.writing()) st->runs.assign(n, {});
-    for (uint32_t i = 0; i < n && a.ok(); ++i) a(st->runs[i].e, st->runs[i].target, st->runs[i].goal, st->runs[i].dir);
+    // the per-unit components, in entity index order (the former sorted store lists)
+    World& w = sim.world();
+    ioByIndex<FieldSelfDestruct>(a, w, [&](FieldSelfDestruct& c) { a(c.at); });
+    ioByIndex<FieldStockpile>(a, w, [&](FieldStockpile& c) { a(c.count, c.progress); });
+    ioByIndex<FieldAttackRun>(a, w, [&](FieldAttackRun& c) { a(c.target, c.goal, c.dir); });
 }
 
 } // namespace aiverse::game

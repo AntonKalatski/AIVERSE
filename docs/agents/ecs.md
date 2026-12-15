@@ -349,3 +349,10 @@ Active when the rules have modes (`sideCount<SideMatch>` > 0; was `stats.empty()
 `sideOf<DirectControlPilot>(w, slot)` / `sideCount`; dense loops over all slots with `allSides<T>(w)` (GameState.h).
 Hash and save keep the slot order. `kSideComponentCount` = 19. E1 is complete; the strategic layer
 (`Strategic::treasury_`, an object outside the World) moves to E3, trigger fired/edge to E5, Commerce to E2.
+
+## ECS-only migration E2.1: field-operation unit state is components (2026-12-15)
+`FieldOpsStore` sorted lists `selfDestruct`, `stocks`, `runs` → `FieldSelfDestruct`, `FieldStockpile`,
+`FieldAttackRun` components on the units; the store keeps only the wind. Order-sensitive passes, hashes and saves use
+`entitiesByIndex<T>(w)` (entity index order = the old sorted order) and `ioByIndex<T>(a, w, fields)` (GameState.h).
+`Save.cpp kModulePoolList` counts module per-unit pools (`kModuleComponentCount`). New per-unit module state: a
+component, never a "sorted by entity" vector in a store.

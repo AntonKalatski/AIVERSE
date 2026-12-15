@@ -137,7 +137,7 @@ TEST(world_tree_describes_every_component_pool) {
     // RTS v9 saves intentionally touch only the 67 kPools (65 legacy + the two vehicle-system pools).
     constexpr size_t kOptInHierarchyComponents = 3;
     // The Simulation's own player seat pool (PlayerInfo, ECS-only E1) is not an editor world component.
-    CHECK(pv.sim()->world().poolCount() + kOptInHierarchyComponents == n + Simulation::kCorePools + game::kSideComponentCount);   // per-side components (E1.2/E1.3)
+    CHECK(pv.sim()->world().poolCount() + kOptInHierarchyComponents == n + Simulation::kCorePools + game::kSideComponentCount + game::kModuleComponentCount);   // per-side and per-unit module components (ECS-only E1/E2)
     CHECK(editor::worldComponents().size() == n && editor::findWorldComponent("unit") >= 0 && editor::findWorldComponent("Гарнизон") >= 0);
     fs::remove_all(root);
 }

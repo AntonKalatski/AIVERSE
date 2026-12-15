@@ -283,6 +283,10 @@ using kSidePoolList = PoolList<PlayerEconomy, SideVision, SideVisibleCells, Side
                                DirectControlPilot>;
 constexpr size_t kSidePools = kSidePoolList::count;
 static_assert(kSidePools == kSideComponentCount);
+// Per-unit components of the game modules (ECS-only E2), saved by the module streams in entity index order.
+using kModulePoolList = PoolList<FieldSelfDestruct, FieldStockpile, FieldAttackRun>;
+constexpr size_t kModulePools = kModulePoolList::count;
+static_assert(kModulePools == kModuleComponentCount);
 constexpr size_t kPoolsBefore7 = kPools::count - 4, kPoolsBefore8 = kPools::count - 3;
 } // namespace
 
@@ -301,6 +305,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
         // every component type the world has must be in kPools (+1: the GameState resource is not a pool)
         kPools::touch(w);   // creates the listed pools that don't exist yet
         kSidePoolList::touch(w);
+        kModulePoolList::touch(w);
     }
     uint32_t pools = uint32_t(kPools::count);
     // The high bit versions the module hash independently of the outer save and
@@ -316,7 +321,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     pools &= ~cadenceHash;
     // Native C++ extra pools are allowed only when registered for deterministic persistence.
     // Simulation-owned pools (player seats) are saved by the Simulation itself.
-    if (a.writing() && w.poolCount() != kPools::count + kSidePools + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
+    if (a.writing() && w.poolCount() != kPools::count + kSidePools + kModulePools + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
     const size_t expect = a.writing() ? kPools::count : a.formatVersion < 7 ? kPoolsBefore7 : a.formatVersion < 8 ? kPoolsBefore8 : kPools::count;
     if (!a.writing() && pools != expect) { a.fail(); return false; }
     kPools::run(a, w, expect);

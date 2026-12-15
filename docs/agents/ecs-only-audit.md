@@ -169,6 +169,7 @@
 | E1.5 | `SideFogSeen` (туман без памяти), `SideDeck` (колоды), `SideAllyRequests` (запросы союза), `SideProgression` (магнит, убийства). |
 | E1.6 | Состояние режимов матча по сторонам (`ModesState` zone, ruleOn, level, decayTimer, lastStock, lastGain, stats, abilityUses, outcome) — компонент `SideMatch`; поток сохранения и хэш в прежней раскладке. |
 | E1.7 | `DirectControlPilot` (управление героем) — компонент на местах; общий проход по всем сторонам `allSides<T>`. E1 закрыт. Стратегический слой (`Strategic::treasury_`) — в E3, `TriggerState` fired/edge — в E5, Commerce — в E2. |
-| E2–E9 | не начаты |
+| E2.1 | `FieldOpsStore` selfDestruct/stocks/runs → компоненты `FieldSelfDestruct`, `FieldStockpile`, `FieldAttackRun`; порядок по индексу сущности через `entitiesByIndex<T>`, поток сохранения `ioByIndex<T>`. Долг check_ecs 392 → 389. |
+| E2.2–E2.4, E3–E9 | не начаты |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

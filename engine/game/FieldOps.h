@@ -19,7 +19,8 @@
 //  - type "repairPad": {"heal": 40, "radius": 1.5} heals units resting on it; type "seekRepair": 0.3 sends an idle
 //    unit below that health share to the nearest own pad.
 //
-// State lives in the FieldOpsStore world resource (hashed, saved, copied by rollback snapshots). Games without
+// State: the FieldOpsStore world resource (wind) and the FieldSelfDestruct / FieldStockpile / FieldAttackRun
+// components on the units (hashed and saved in entity index order, copied by rollback snapshots). Games without
 // any of these blocks have no store, no extra system and keep their checksums.
 #pragma once
 #include <cstdint>
@@ -55,13 +56,11 @@ struct AmbientDef {
     Real tidal{};
 };
 
+// Per unit (ECS-only E2.1): components on the unit entities.
+struct FieldSelfDestruct { uint32_t at = 0; };                     // armed countdown: dies at this tick
+struct FieldStockpile { int count = 0; Real progress{}; };         // stockpiled charges, progress of the next
+struct FieldAttackRun { Entity target; Vec3 goal{}; Vec3 dir{}; };  // aircraft pass over its target
 struct FieldOpsStore {
-    struct Countdown { Entity e; uint32_t at = 0; };
-    struct Stock { Entity e; int count = 0; Real progress{}; };
-    struct Run { Entity e; Entity target; Vec3 goal{}; Vec3 dir{}; };
-    std::vector<Countdown> selfDestruct;   // sorted by entity index
-    std::vector<Stock> stocks;             // sorted by entity index
-    std::vector<Run> runs;                 // sorted by entity index
     Real wind{};
     uint32_t nextWind = 0;
 };
