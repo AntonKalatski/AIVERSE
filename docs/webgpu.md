@@ -464,6 +464,27 @@ vendor/architecture/description names a Qualcomm Adreno of generation 6 or older
 - `?gfx=webgpu` or game.json `"graphics": {"web": "webgpu"}` skips the policy. The console says
   "WebGPU adapter ... declined: Adreno 6xx or older ...".
 
+## Quality ladder in the pack (2026-12-14)
+
+- **Problem.** On a OnePlus Nord 2 (Mali-G77 MC9, Chrome 158, Android 13) with a `MOBILE=1` pack the match
+  started on WebGPU, but at ~13.9 s the adaptive quality governor took its first step down and the page logged
+  "WGSL pack misses a program (stale pack); reloading on WebGL2". The recorder runs in headless desktop
+  Chromium, where frames are fast and the governor never steps down, so the programs of the lower shadow /
+  light / material tiers were never recorded. With the governor kept from stepping, the same phone stayed on
+  WebGPU (48.1 fps against 36.9 on WebGL2).
+- **Fix.** `record_pack.sh` records every query (and with `MOBILE=1` every device) a second time with
+  `&adaptive-fake-ms=40`: the client sets `AIVERSE_ADAPTIVE_FAKE_MS` from it, every frame counts as slow, and
+  the real governor walks its whole ladder down from the start tier, one rung at a time. These ladder runs last
+  150 s. The URL switch is the web form of the existing testing variable; players never pass it.
+- **Guard.** `aiverse_tests` case `lighting_quality_governor_pack_ladder` reads `ladder_load_ms` and
+  `ladder_seconds` from the script and checks that, from every start tier the client can pass, the governor
+  reaches the floor (shadows low, lights low, materials low) within the run minus 60 s of loading. A new rung
+  or slower stepping that no longer fits fails the test.
+- **Limits.** The recorder walks down from the tiers the headless page starts with (desktop, and phone
+  emulation with `MOBILE=1`). A device that starts at a combination off that path, or a player who picks tiers
+  in the pause menu, can still reach programs the pack lacks; the page then reloads on WebGL2 as before (W5).
+  That reload stays: the game client cannot re-initialise in place.
+
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in

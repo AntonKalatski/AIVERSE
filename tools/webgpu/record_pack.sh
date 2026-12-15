@@ -10,11 +10,17 @@
 # query       extra URL parameters per recording run, e.g. '' (menu) and '&map=0&spectate' (a match)
 #
 # MOBILE=1 records every query a second time as a phone (portrait, touch: the mobile tier's programs).
+# Every query is also recorded under a fake frame load (?adaptive-fake-ms): the adaptive quality governor
+# (engine/render/QualityGovernor) then walks its whole ladder down, so the pack holds the programs of the lower
+# shadow / light / material tiers a slow phone steps down to (without them the page reloads on WebGL2 at the first step).
 # Each query is recorded until a run finds no new program. The pack is written to $WEB_BUILD/shaders.wgslpack,
 # where the page fetches it on WebGPU; pass the same file to CMake as AIVERSE_WEBGPU_PACK to keep it on relink.
 set -euo pipefail
 build=$1 corpus=$2 tint=$3 tool=$4; shift 4
 [ $# -gt 0 ] || set -- '' '&map=0&spectate'
+# Ladder runs: every frame counts as slow (over the 36.7 ms bound) and the run is long enough for every rung
+# (CTest aiverse_tests lighting_quality_governor_pack_ladder checks both against the governor).
+ladder_load_ms=40 ladder_seconds=150
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -25,15 +31,19 @@ pack() {
 }
 devices=(desktop); [ "${MOBILE:-0}" = 1 ] && devices+=(mobile)
 for dev in "${devices[@]}"; do
+for load in '' "&adaptive-fake-ms=$ladder_load_ms"; do
 for q in "$@"; do
+    q=$q$load seconds=60; [ -n "$load" ] && seconds=$ladder_seconds
     for run in 1 2 3 4 5 6; do
-        out=$(node "$here/record_misses.mjs" --dir "$build" --corpus "$corpus" --seconds 60 ${q:+--query "$q"} \
-              $([ "$dev" = mobile ] && echo --mobile 1))
-        echo "$out" | grep -E 'misses this run'
+        out=$(node "$here/record_misses.mjs" --dir "$build" --corpus "$corpus" --seconds $seconds ${q:+--query "$q"} \
+              --show '\[quality\]' $([ "$dev" = mobile ] && echo --mobile 1))
+        # ladder runs: the [quality] lines show how far down the governor got (a slow adapter may end mid-ladder)
+        echo "$out" | grep -E 'misses this run|\[quality\]' || true
         # Stop when the pack covers the scene; pairs already in the corpus (an earlier run) still need a repack.
         echo "$out" | grep -q 'misses this run: 0,' && break
         pack
     done
+done
 done
 done
 [ -f "$build/shaders.wgslpack" ] || pack

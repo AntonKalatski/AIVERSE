@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "id": "webgpu-pack-quality-tiers",
+  "owner": "render",
+  "changed_paths": [
+    "apps/client/main.cpp",
+    "docs/runtime-flags.md",
+    "docs/webgpu.md",
+    "skills/visuals/aiverse-webgpu/SKILL.md",
+    "tests/tests_view.cpp",
+    "tools/webgpu/record_pack.sh"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "record_pack.sh adds ladder runs with &adaptive-fake-ms; the client maps --adaptive-fake-ms to the existing AIVERSE_ADAPTIVE_FAKE_MS testing variable.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The fix changes the existing platform owner in place.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "The client accepts --adaptive-fake-ms <ms> (web URL ?adaptive-fake-ms=<ms>), the command-line form of the existing AIVERSE_ADAPTIVE_FAKE_MS testing variable; no C++ API signature changes.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured. Players pay nothing: the switch is read once from the command line, and the governor ignores it unless it is passed. Recording takes longer: one 150 s ladder run per query and device.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC build and tests; web build of this branch with a re-recorded pack checked on a OnePlus Nord 2 (Mali-G77 MC9, Chrome 158, Android 13: stays on WebGPU through quality steps) and a Galaxy S23 (Adreno 740). macOS and Linux are not run.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "aiverse_tests lighting_quality_governor_pack_ladder (Windows MSVC Release): 2 of 2 checks fail with the old record_pack.sh, 110 of 110 pass with the new one; the full aiverse_tests suite passes (279886 checks). Native AiverseGame --map 0 --spectate --adaptive-fake-ms 40 stepped down five rungs in 75 s. Web re-record and the phone check are not run yet.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/webgpu.md section 'Quality ladder in the pack', skill aiverse-webgpu and the script header.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-pack-quality-tiers-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/webgpu-pack-quality-tiers-tests-main2.json"
+  ]
+}

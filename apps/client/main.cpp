@@ -233,6 +233,16 @@ int aiverseMain(int argc, char** argv) {
             setenv("AIVERSE_SHADER_WARMUP", argv[++i], 1);
 #endif
         }
+        // --adaptive-fake-ms <ms> (web URL ?adaptive-fake-ms=40): AIVERSE_ADAPTIVE_FAKE_MS, extra load the quality
+        // governor sees on every frame (testing). tools/webgpu/record_pack.sh uses it to walk the whole quality ladder,
+        // so the WGSL pack also holds the programs of the lower tiers a slow phone steps down to.
+        if (a == "--adaptive-fake-ms" && i + 1 < argc) {
+#ifdef _WIN32
+            _putenv_s("AIVERSE_ADAPTIVE_FAKE_MS", argv[++i]);
+#else
+            setenv("AIVERSE_ADAPTIVE_FAKE_MS", argv[++i], 1);
+#endif
+        }
         // --gfx vulkan|gl: RHI backend on Windows, Linux, Android (game.json "graphics", GraphicsSettings.h)
         if (a == "--gfx" && i + 1 < argc) cfg.graphics = argv[++i];
     }

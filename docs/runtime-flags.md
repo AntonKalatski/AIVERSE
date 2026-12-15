@@ -10,7 +10,7 @@ Studio option or a command-line switch over a new environment variable, and give
 |---|---|---|---|
 | `AIVERSE_ADAPTIVE` | engine/render | `engine/render/QualityGovernor.cpp` |  |
 | `AIVERSE_ADAPTIVE_DRAW_GROUPS` | engine/render | `engine/render/Renderer3DModels.cpp` |  |
-| `AIVERSE_ADAPTIVE_FAKE_MS` | engine/render | `engine/render/QualityGovernor.cpp` |  |
+| `AIVERSE_ADAPTIVE_FAKE_MS` | engine/render | `apps/client/main.cpp`, `engine/render/QualityGovernor.cpp` |  |
 | `AIVERSE_ADAPTIVE_MIN_FPS` | engine/render | `engine/render/QualityGovernor.cpp` |  |
 | `AIVERSE_AGENT` | engine/platform | `engine/platform/WindowPresence.h` | marks an agent run: windows default to no focus (WindowPresence.h) |
 | `AIVERSE_AGENT_LINK_DIR` | apps/editor | `apps/editor/core/Net.cpp` |  |

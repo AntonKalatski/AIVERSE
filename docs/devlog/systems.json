@@ -7618,6 +7618,16 @@
           "titleEn": "GPU twins also checked on WebGPU",
           "text": "Тесты GPU-двойников запускаются на Vulkan, GLES, Metal и WebGPU из одного тела шейдера. Алгоритмы, перенесённые при переходе на ECS, получают двойников.",
           "textEn": "GPU twin tests run on Vulkan, GLES, Metal and WebGPU from one shader body. Algorithms moved during the ECS migration get twins."
+        },
+        {
+          "id": "webgpu-pack-quality-tiers",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": null,
+          "title": "WGSL-пакет содержит программы всех уровней качества, телефон не уходит на WebGL2 при первом шаге governor",
+          "titleEn": "The WGSL pack holds the programs of every quality tier, so a phone stays on WebGPU when the governor steps down",
+          "text": "WGSL-пакет содержит программы всех уровней качества, телефон не уходит на WebGL2 при первом шаге governor.",
+          "textEn": "record_pack.sh recorded only the start quality tier: headless desktop Chromium never makes the adaptive quality governor step down. On a phone that steps down the page met programs missing from the pack and reloaded on WebGL2. Ladder runs under ?adaptive-fake-ms now walk the whole ladder."
         }
       ],
       "core": true,

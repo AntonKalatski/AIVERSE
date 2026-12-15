@@ -1910,6 +1910,47 @@ TEST(lighting_quality_governor_sun_vsm_budget) {
     CHECK(render::clampSunVsmPageJobs(-1)==0&&render::clampSunVsmPageJobs(999)==32);
 }
 
+// The WebGPU pack recorder (tools/webgpu/record_pack.sh) has ladder runs under a fake frame load
+// (?adaptive-fake-ms -> AIVERSE_ADAPTIVE_FAKE_MS). They must walk the governor's whole ladder down from any start
+// tier the client passes (GameClientMatch: reset(shadows, lights, materials), no resolution rung on the web) within
+// the run, or a phone that steps down meets programs the pack lacks and reloads on WebGL2 (Nord 2, Mali-G77).
+TEST(lighting_quality_governor_pack_ladder) {
+    using render::QualityGovernor;
+    std::ifstream f(std::string(AIVERSE_SOURCE_DIR) + "/tools/webgpu/record_pack.sh");
+    const std::string sh((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    auto value = [&](const char* key) {   // `key=<number>` in the script, -1 when missing
+        const size_t at = sh.find(key);
+        return at == std::string::npos ? -1 : std::atoi(sh.c_str() + at + std::strlen(key));
+    };
+    const int loadMs = value("ladder_load_ms="), seconds = value("ladder_seconds=");
+    CHECK(loadMs > 0 && seconds > 0);
+    CHECK(sh.find("adaptive-fake-ms=$ladder_load_ms") != std::string::npos);   // the runs pass it to the page
+    if (loadMs <= 0 || seconds <= 0) return;
+    const std::string fake = std::to_string(loadMs);
+#ifdef _WIN32
+    _putenv_s("AIVERSE_ADAPTIVE_FAKE_MS", fake.c_str());
+#else
+    setenv("AIVERSE_ADAPTIVE_FAKE_MS", fake.c_str(), 1);
+#endif
+    const double matchSeconds = seconds - 60.0;   // page, wasm and map loading of a headless run
+    for (int s = 1; s <= 3; ++s)
+        for (int l = 1; l <= 3; ++l)
+            for (int m = 0; m <= 2; ++m)
+                for (double frameMs : {16.7, 33.3}) {   // a fast and a 30 fps headless page
+                    QualityGovernor g;
+                    g.reset(s, l, m);
+                    for (double t = 0; t < matchSeconds; t += frameMs / 1000.0) g.update(frameMs / 1000.0);
+                    // one rung per change, never back up: the floor means every rung below the start was drawn
+                    CHECK(g.shadows() == 1 && g.lights() == 1 && g.materials() == 0);
+                    CHECK(g.stepsUp() == 0);
+                }
+#ifdef _WIN32
+    _putenv_s("AIVERSE_ADAPTIVE_FAKE_MS", "");
+#else
+    unsetenv("AIVERSE_ADAPTIVE_FAKE_MS");
+#endif
+}
+
 // ---------------- Native plugins bridge, store and ads services (platforms agent) ----------------
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
