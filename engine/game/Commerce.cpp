@@ -490,8 +490,8 @@ const char* commerceRefusal(Simulation& sim, GameHost& m, uint8_t slot, Commerce
         if (std::find(R.storage.begin(), R.storage.end(), p.kind) == R.storage.end()) return "no stash here";
         if (op == CommerceOp::Stash) return value <= 0 ? "bad amount" : money <= Real{} ? "not enough money" : nullptr;
         if (op == CommerceOp::Unstash) return value <= 0 ? "bad amount" : p.stashCash <= Real{} ? "the stash is empty" : nullptr;
-        Arsenal* ar = m.arsenal();
-        const ArsenalHand* hand = ar && ar->active() ? ar->hand(sim, slot) : nullptr;
+        const ArsenalRules* ar = arsenalRules(sim.world());
+        const ArsenalHand* hand = ar ? arsenalHand(sim, slot) : nullptr;
         if (!hand || hand->ammo.empty()) return "no weapons in this game";
         bool any = false;
         for (size_t s = 0; s < hand->ammo.size(); ++s)
@@ -513,10 +513,10 @@ const char* commerceRefusal(Simulation& sim, GameHost& m, uint8_t slot, Commerce
         if (!p.isPublic && p.business < 0) return "closed";
         if (money < o.price) return "not enough money";
         if (!o.weapon.empty()) {
-            Arsenal* ar = m.arsenal();
-            const ArsenalHand* hand = ar && ar->active() ? ar->hand(sim, slot) : nullptr;
+            const ArsenalRules* ar = arsenalRules(sim.world());
+            const ArsenalHand* hand = ar ? arsenalHand(sim, slot) : nullptr;
             if (!hand || hand->ammo.empty()) return "no weapons in this game";
-            const auto& ws = ar->rules().weapons;
+            const auto& ws = ar->weapons;
             size_t slot = 0;
             while (slot < ws.size() && ws[slot].weapon != o.weapon) ++slot;
             if (slot >= ws.size() || slot >= hand->ammo.size()) return "unknown weapon";
@@ -591,9 +591,9 @@ bool commerceAct(Simulation& sim, GameHost& m, uint8_t slot, CommerceOp op, int 
         break;
     }
     case CommerceOp::StashWeapons: case CommerceOp::TakeWeapons: {
-        Arsenal* ar = m.arsenal();
-        auto& ammo = ar->store(sim)->hands[slot].ammo;
-        const auto& ws = ar->rules().weapons;
+        const ArsenalRules* ar = arsenalRules(sim.world());
+        auto& ammo = arsenalStore(sim)->hands[slot].ammo;
+        const auto& ws = ar->weapons;
         p.stashAmmo.resize(ammo.size(), 0);
         for (size_t s = 0; s < ammo.size() && s < ws.size(); ++s) {
             if (ammo[s] < 0) continue;   // unlimited: nothing to store
@@ -610,11 +610,11 @@ bool commerceAct(Simulation& sim, GameHost& m, uint8_t slot, CommerceOp op, int 
         pay(sim, m, player, Real{} - o.price);
         if (const uint16_t seller = p.runBy(); seller != 0 && seller != player) pay(sim, m, seller, o.price);
         if (!o.weapon.empty()) {
-            Arsenal* ar = m.arsenal();
-            const auto& ws = ar->rules().weapons;
+            const ArsenalRules* ar = arsenalRules(sim.world());
+            const auto& ws = ar->weapons;
             size_t slot = 0;
             while (ws[slot].weapon != o.weapon) ++slot;
-            int32_t& ammo = ar->store(sim)->hands[slot].ammo[slot];
+            int32_t& ammo = arsenalStore(sim)->hands[slot].ammo[slot];
             ammo = std::min<int32_t>(ws[slot].max, ammo + o.ammo);
         } else {
             // the car waits at the kerb next to the door: the first free spot of a small ring

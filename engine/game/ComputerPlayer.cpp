@@ -38,7 +38,7 @@ void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
     if (!pi || !pi->alive || sim.result() != 0 || sim.tick() < next_) return;
     applyRulesConfig(*m);   // before the interval: map players[i].ai may set thinkTicks (same after a load)
     uint32_t think = cfg_.thinkTicks;
-    if (Raid* raid = m->raid(); raid && raid->active())   // a raid hero dodges: it re-steers every few ticks
+    if (raidActive(sim.world()))   // a raid hero dodges: it re-steers every few ticks
         if (DirectControl* td = m->directControl(); td && td->active() && td->heroOf(sim, player_).valid()) think = std::min<uint32_t>(think, 3);
     next_ = sim.tick() + think + rng_.below(think / 2 + 1);
     auto* gs = sim.world().resource<GameState>();
@@ -46,7 +46,7 @@ void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
     if (std::find(gs->wavePlayers.begin(), gs->wavePlayers.end(), player_) != gs->wavePlayers.end()) return; // scripted side
     if (Progression* pg = m->progression(); pg && pg->active()) { Command c; if (pg->botCommand(sim, player_, c)) send(sim, c); }   // level-up offers (Progression.cpp)
     if (auto* enc = m->encounters(); enc && enc->active() && enc->monsterPlayer(player_)) return;   // monsters: driven by Encounters.cpp
-    if (Raid* raid = m->raid(); raid && raid->active() && raid->store(sim) && sideIf<RaidPlayer>(sim.world(), player_)) { raidBotThink(sim, *m, player_); return; }   // RaidBot.cpp
+    if (raidActive(sim.world()) && raidStore(sim) && sideIf<RaidPlayer>(sim.world(), player_)) { raidBotThink(sim, *m, player_); return; }   // RaidBot.cpp
     bool hasGarrisons = false, hasOther = false;
     sim.world().each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
         if (o.player != player_) return;

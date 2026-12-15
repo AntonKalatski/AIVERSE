@@ -8,7 +8,7 @@
 TEST(raid_sample_bot_extracts_and_receipt) {
     auto sim = raidSample("salvage.json", 3);
     auto& m = mod(*sim);
-    CHECK(m.raid() && m.raid()->active());
+    CHECK(game::raidActive(sim->world()));
     const int res = runBots(*sim, 320);
     auto& st = raidStore(*sim);
     CHECK(res == 1);   // the raider's team won
@@ -102,7 +102,7 @@ TEST(raid_crate_loot_pickup_objective_and_death_drop) {
     auto& p1 = *game::sideIf<game::RaidPlayer>(sim->world(), 1);
     CHECK(p1.status == uint8_t(game::RaidStatus::Dead) && p1.killer == 2);
     CHECK(mod(*sim).state(*sim).mech.groundItems.size() == 2);
-    const Json r = Json::parse(mod(*sim).raid()->receiptJson(*sim, p1));
+    const Json r = Json::parse(game::raidReceiptJson(*sim, mod(*sim), p1));
     CHECK(r.getStr("outcome") == "dead" && r["lost"]["gem"].integer() == 2 && r["reward"].size() == 0);
     // the other raider takes the loot
     Entity r2 = findType(*sim, "runner", 2);
@@ -112,7 +112,7 @@ TEST(raid_crate_loot_pickup_objective_and_death_drop) {
     for (auto it : sim->world().get<game::ItemBag>(r2).items) g2 += it == 0;
     CHECK(g2 == 2);
     // extract it by Lua-free force and check secured + reward
-    CHECK(mod(*sim).raid()->extract(*sim, 2, 0));
+    CHECK(game::raidExtract(*sim, mod(*sim), 2, 0));
     run(*sim, 0.1);
     auto& p2 = *game::sideIf<game::RaidPlayer>(sim->world(), 2);
     CHECK(raidStore(*sim).phase == uint8_t(game::RaidPhase::Over));
@@ -176,7 +176,7 @@ TEST(raid_rules_errors_and_untouched_games) {
     CHECK(bad(R"({})").empty());
     // a game without "raid" has no raid system and no store
     auto sim = makeSimJson(R"({"types": {"u": {"health": {"max": 10}}}})", flatMap(8, 8, R"(,"entities":[{"type":"u","owner":1,"pos":[2,2]}])"));
-    CHECK(!mod(*sim).raid()->active() && !sim->world().resource<game::RaidStore>());
+    CHECK(!game::raidActive(sim->world()) && !sim->world().resource<game::RaidStore>());
     bool hasRaidSystem = false;
     for (size_t i = 0; i < sim->systemCount(); ++i) hasRaidSystem |= sim->systemName(i) == "raid";
     CHECK(!hasRaidSystem);
@@ -231,14 +231,14 @@ TEST(raid_defend_objective_fails_the_raid_when_destroyed) {
     sim->world().get<game::Unit>(findType(*sim, "cargo", 1)).hp = Real{};
     run(*sim, 0.2);
     CHECK(p1.status == uint8_t(game::RaidStatus::Failed) && p1.objDone[0] == 2);
-    const Json r = Json::parse(mod(*sim).raid()->receiptJson(*sim, p1));
+    const Json r = Json::parse(game::raidReceiptJson(*sim, mod(*sim), p1));
     CHECK(r.getStr("outcome") == "failed" && r.getStr("reason") == "keep" && r["objectives"]["keep"].getBool("lost") && !r.getBool("completed"));
     CHECK(game::sideIf<game::RaidPlayer>(sim->world(), 2)->status == uint8_t(game::RaidStatus::InRaid));
     // brought out alive: done
     auto ok = makeSimJson(rules, map);
     run(*ok, 1.0);
-    CHECK(mod(*ok).raid()->extract(*ok, 1, 0));
-    CHECK(game::sideIf<game::RaidPlayer>(ok->world(), 1)->objDone[0] == 1 && mod(*ok).raid()->objectiveDone(*ok, 1, 0));
+    CHECK(game::raidExtract(*ok, mod(*ok), 1, 0));
+    CHECK(game::sideIf<game::RaidPlayer>(ok->world(), 1)->objDone[0] == 1 && game::raidObjectiveDone(*ok, 1, 0));
     // errors: a defend objective names its unit type
     std::string bad = rules;
     bad.replace(bad.find(R"("type": "cargo", "required")"), 16, "");

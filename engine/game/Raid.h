@@ -78,50 +78,31 @@ struct RaidStore {
     uint64_t matchId = 0;                // seed + map identity (receipt operation ids)
 };
 
-class Raid {
-public:
-    bool active() const { return R_.enabled; }
-    const RaidRules& rules() const { return R_; }
-    void setup(Simulation& sim, GameHost& m, const Json& map);   // after mechSetup (items, ground items)
-    void tick(Simulation& sim);                                   // the "raid" system (before "death")
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    bool command(Simulation& sim, const Command& cmd);           // kCmdRaid
-    RaidStore* store(Simulation& sim) const;
+// Raid as ECS (E3.5): the rules are the RaidRules resource (set at setup even without the "raid" block: the raider
+// queries use them), the match state the RaidStore resource and RaidPlayer / RaidUse components.
+void setupRaid(Simulation& sim, GameHost& m, const Json& map);   // after mechSetup (items, ground items)
+const RaidRules* raidRules(const World& w);                       // null before setup
+bool raidActive(const World& w);                                   // rules "raid" enabled
+void tickRaid(Simulation& sim, GameHost& m);                       // the "raid" system (before "death")
+void hashRaid(Simulation& sim, Hasher& h);
+void ioRaid(Simulation& sim, Archive& a);
+bool raidCommand(Simulation& sim, GameHost& m, const Command& cmd);   // kCmdRaid
+RaidStore* raidStore(Simulation& sim);
 
-    // ---- queries (Lua, bot, editor, tools)
-    bool isRaider(Simulation& sim, Entity e) const;
-    std::vector<Entity> raidersOf(Simulation& sim, uint8_t player) const;   // living, ECS order
-    bool canUsePoint(Simulation& sim, uint8_t player, int point) const;     // requirements + team (not the phase)
-    bool objectiveDone(Simulation& sim, uint8_t player, int objective) const;
-    int64_t securedValue(const RaidPlayer& p) const;
-    std::string receiptJson(Simulation& sim, const RaidPlayer& p) const;   // also valid while running (preview)
+// ---- queries (Lua, bot, editor, tools)
+bool isRaider(Simulation& sim, GameHost& m, Entity e);
+std::vector<Entity> raidersOf(Simulation& sim, GameHost& m, uint8_t player);   // living, ECS order
+bool raidCanUsePoint(Simulation& sim, GameHost& m, uint8_t player, int point);   // requirements + team (not the phase)
+bool raidObjectiveDone(Simulation& sim, uint8_t player, int objective);
+int64_t raidSecuredValue(const World& w, const RaidPlayer& p);
+std::string raidReceiptJson(Simulation& sim, GameHost& m, const RaidPlayer& p);   // also valid while running (preview)
 
-    // ---- actions (Lua raid.*, tests)
-    bool extract(Simulation& sim, uint8_t player, int point);   // force (point -1: none)
-    bool resolve(Simulation& sim, uint8_t player, RaidStatus st);
-    void progress(Simulation& sim, uint8_t player, int objective, int amount);
-    int spawnLoot(Simulation& sim, int table, Vec3 at, uint8_t player);   // rolls a table onto the ground; returns items placed
-    bool give(Simulation& sim, uint8_t player, int item, int count, bool secured);
-
-private:
-    void start(Simulation& sim);
-    void tickPoints(Simulation& sim);
-    void tickChannels(Simulation& sim);
-    void tickInteract(Simulation& sim);
-    void tickPickup(Simulation& sim);
-    void tickObjectives(Simulation& sim);
-    void tickDeaths(Simulation& sim);
-    void tickDefend(Simulation& sim, size_t objective);
-    int defenders(Simulation& sim, uint8_t player, uint16_t type) const;   // own / allied living units of a type
-    void finish(Simulation& sim);
-    void setPointPhase(Simulation& sim, size_t i, RaidPointPhase ph, uint32_t until);
-    void secureCarried(Simulation& sim, RaidPlayer& p);
-    void addSorted(std::vector<std::pair<uint16_t, int>>& v, uint16_t item, int n) const;
-    Vec3 raiderPos(Simulation& sim, uint8_t player, bool& ok) const;
-    RaidRules R_;
-    GameHost* m_ = nullptr;
-};
+// ---- actions (Lua raid.*, tests)
+bool raidExtract(Simulation& sim, GameHost& m, uint8_t player, int point);   // force (point -1: none)
+bool raidResolve(Simulation& sim, GameHost& m, uint8_t player, RaidStatus st);
+void raidProgress(Simulation& sim, uint8_t player, int objective, int amount);
+int raidSpawnLoot(Simulation& sim, GameHost& m, int table, Vec3 at, uint8_t player);   // rolls a table onto the ground; returns items placed
+bool raidGive(Simulation& sim, GameHost& m, uint8_t player, int item, int count, bool secured);
 
 // Raid bot (headless matches, match_run, raid_run): a player with raiders loots, completes required
 // objectives and extracts. Pure function of the state; submits Commands like a human.

@@ -2573,7 +2573,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
     std::vector<uint8_t> territoryTeamTypes(R.types.size(), 0);
     for (size_t type = 0; type < R.types.size(); ++type)
         territoryTeamTypes[type] = uint8_t(R.types[type].view.getBool("teamFromTerritory", false));
-    auto* arsenal = m->arsenal();
+    const game::ArsenalRules* arsenal = game::arsenalRules(sim.world());
     auto* directControl = m->directControl();
     // radar / sonar contacts of the viewer outside its sight: drawn as blips (Sensors.h)
     const bool fogMemory = viewer != 0 && R.fog.memory && viewer < game::sideCount<game::SideFogMemory>(w);   // FogMemory.cpp
@@ -2583,9 +2583,9 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         if (u.flags & (kUnitInCargo | kUnitHidden)) return;   // inside a transport (agent-mech) / hidden by a game module
         SceneObject so;
         so.entity = e; so.type = u.type; so.owner = o.player;
-        if (arsenal) if (auto* hand = arsenal->hand(sim, o.player))
-            if (hand->hero == e && hand->current >= 0 && size_t(hand->current) < arsenal->rules().weapons.size()) {
-                so.heldWeapon = arsenal->rules().weapons[hand->current].weapon;
+        if (arsenal) if (auto* hand = game::arsenalHand(sim, o.player))
+            if (hand->hero == e && hand->current >= 0 && size_t(hand->current) < arsenal->weapons.size()) {
+                so.heldWeapon = arsenal->weapons[hand->current].weapon;
                 if (directControl) if (directControl->store(sim))
                     if (o.player < game::sideCount<game::DirectControlPilot>(sim.world()))
                         so.weaponAim = game::sideOf<game::DirectControlPilot>(sim.world(), o.player).input.aim || game::sideOf<game::DirectControlPilot>(sim.world(), o.player).input.fire;

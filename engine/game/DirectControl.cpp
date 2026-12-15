@@ -640,7 +640,7 @@ void DirectControl::freeFire(Simulation& sim, DirectControlPilot& p, uint8_t own
         if (c->cooldown[i] > Real{}) continue;
         if (c->attackTiming[i].phase != lib::mechanics::WeaponAttackPhase::Idle) continue;
         // Arsenal owns its hero's opted-in firing; do not also consume a free-fire slot.
-        if (wd.preciseCooldown && m_->arsenal() && m_->arsenal()->active()) continue;
+        if (wd.preciseCooldown && arsenalRules(sim.world())) continue;
         const bool precise = wd.preciseCooldown && wd.chargeTime <= Real{};
         const uint32_t budget = precise ? lib::mechanics::kMaxCadenceShotsPerTick : 1;
         for (uint32_t shotIndex = 0; shotIndex < budget && lib::mechanics::cadenceReady(c->cooldown[i]); ++shotIndex) {

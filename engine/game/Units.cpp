@@ -570,7 +570,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
     case OrderType::Trade: return runTrade(sim, e, o);
     case OrderType::PickItem: return runPickItem(sim, e, o);
     case OrderType::Merge: return runMerge(sim, e, o);
-    case OrderType::Reclaim: return !fieldOps_ || fieldOps_->runReclaim(sim, e, o);   // FieldOps.cpp
+    case OrderType::Reclaim: return !fieldOpsRules(sim.world()) || fieldOpsRunReclaim(sim, *this, e, o);   // FieldOps.cpp
     case OrderType::Return: {
         auto* cargo = w.tryGet<Cargo>(e);
         if (!cargo || cargo->res < 0 || cargo->amount <= Real{}) return true;
@@ -633,7 +633,8 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
         Real step = t.buildPower * sim.dt() / fxMax(tt.buildTime, kOne);
         const uint8_t owner = w.get<Owner>(e).player;
         std::vector<Amount> cost = tt.cost;
-        const Real share = fieldOps_ && fieldOps_->active() ? fieldOps_->repairCost() : Real::fromRatio(3, 10);   // rules "repair" cost
+        const FieldOpsRules* fr = fieldOpsRules(sim.world());
+        const Real share = fr ? fr->repairCost : Real::fromRatio(3, 10);   // rules "repair" cost
         for (auto& c : cost) c.value = c.value * step * share;
         if (!pay(sim, owner, cost, {}, false)) return true;
         tu.hp = fxMin(maxHp, tu.hp + maxHp * step);
@@ -873,7 +874,7 @@ void GameCore::sysMovement(Simulation& sim) {
     if (directControl_ && directControl_->active()) directControl_->tick(sim);   // directly controlled heroes: stick movement, aim, auto-fire (DirectControl.cpp)
     if (traffic_ && traffic_->active()) traffic_->tick(sim);   // traffic cars plan their pedals, pedestrians walk (Traffic.cpp)
     if (driving_ && driving_->active()) driving_->tick(sim);   // vehicles: controller step, collisions, damage (Driving.cpp)
-    if (arsenal_ && arsenal_->active()) arsenal_->tick(sim);   // the hero's weapons: crates, free fire along the aim (Arsenal.cpp)
+    tickArsenal(sim, *this);   // the hero's weapons: crates, free fire along the aim (Arsenal.cpp)
 
     if (rules_.movement.separation) {
     // 2) separation between overlapping mobile units on the same layer. Bodies are move.radius; who yields

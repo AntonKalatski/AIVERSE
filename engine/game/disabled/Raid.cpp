@@ -16,25 +16,25 @@ RaidRules raidRulesForMap(const Rules& r,const Json& map){
     if(r.raid.enabled||!map["raid"].isNull())missingRaid();
     return r.raid;
 }
-void Raid::setup(Simulation&,GameHost& m,const Json& map){m_=&m;R_=raidRulesForMap(m.rules(),map);}
-void Raid::tick(Simulation&){}
-void Raid::hash(Simulation&,Hasher&) const{}
-void Raid::io(Simulation&,Archive&){}
-bool Raid::command(Simulation&,const Command&){return true;}
-RaidStore* Raid::store(Simulation&) const{return nullptr;}
-bool Raid::canUsePoint(Simulation&,uint8_t,int) const{return false;}
-bool Raid::objectiveDone(Simulation&,uint8_t,int) const{return false;}
-int64_t Raid::securedValue(const RaidPlayer& p) const{
+void setupRaid(Simulation& sim,GameHost& m,const Json& map){sim.world().setResource<RaidRules>(raidRulesForMap(m.rules(),map));}
+void tickRaid(Simulation&,GameHost&){}
+void hashRaid(Simulation&,Hasher&){}
+void ioRaid(Simulation&,Archive&){}
+bool raidCommand(Simulation&,GameHost&,const Command&){return true;}
+RaidStore* raidStore(Simulation&){return nullptr;}
+bool raidCanUsePoint(Simulation&,GameHost&,uint8_t,int){return false;}
+bool raidObjectiveDone(Simulation&,uint8_t,int){return false;}
+int64_t raidSecuredValue(const World&,const RaidPlayer& p){
     int64_t value=0;
     for(size_t i=0;i<p.securedRes.size();++i)value+=p.securedRes[i].toInt();
     return value;
 }
-std::string Raid::receiptJson(Simulation&,const RaidPlayer&) const{missingRaid();}
-bool Raid::extract(Simulation&,uint8_t,int){return false;}
-bool Raid::resolve(Simulation&,uint8_t,RaidStatus){return false;}
-void Raid::progress(Simulation&,uint8_t,int,int){}
-int Raid::spawnLoot(Simulation&,int,Vec3,uint8_t){return 0;}
-bool Raid::give(Simulation&,uint8_t,int,int,bool){return false;}
+std::string raidReceiptJson(Simulation&,GameHost&,const RaidPlayer&){missingRaid();}
+bool raidExtract(Simulation&,GameHost&,uint8_t,int){return false;}
+bool raidResolve(Simulation&,GameHost&,uint8_t,RaidStatus){return false;}
+void raidProgress(Simulation&,uint8_t,int,int){}
+int raidSpawnLoot(Simulation&,GameHost&,int,Vec3,uint8_t){return 0;}
+bool raidGive(Simulation&,GameHost&,uint8_t,int,int,bool){return false;}
 void raidBotThink(Simulation&,GameCore&,uint8_t){}
 namespace script {
 namespace {

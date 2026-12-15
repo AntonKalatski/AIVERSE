@@ -538,7 +538,7 @@ bool GameCore::canCast(Simulation& sim, Entity caster, int index) const {
         if (st && st->busyUntil > sim.tick()) return false;
         if (st && a.chargesMax > 0) return st->charges[index] > 0;
     }
-    if (fieldOps_ && fieldOps_->active() && !fieldOps_->castReady(sim, caster, index)) return false;   // stockpile charge (FieldOps.cpp)
+    if (fieldOpsRules(sim.world()) && !fieldOpsCastReady(sim, caster, index)) return false;   // stockpile charge (FieldOps.cpp)
     return !st || st->readyAt[index] <= sim.tick();
 }
 
@@ -546,7 +546,7 @@ void GameCore::castAbility(Simulation& sim, Entity caster, int index, Entity tar
     World& w = sim.world();
     if (!canCast(sim, caster, index)) return;
     if (script_ && (script_->hooks() & ScriptEngine::kHookCast) && !script_->allowCast(sim, caster, index, target, point)) return;   // can_cast (G12)
-    if (fieldOps_ && fieldOps_->active()) fieldOps_->onCast(sim, caster, index);   // uses a stockpile charge
+    if (fieldOpsRules(sim.world())) fieldOpsOnCast(sim, caster, index);   // uses a stockpile charge
     Unit& u = w.get<Unit>(caster);
     const uint16_t casterType = u.type;
     const AbilityDef a = rules_.types[casterType].abilities[size_t(index)]; // copy: spawning may move vectors? (rules are stable, but be safe)
@@ -769,7 +769,7 @@ void GameCore::grantKill(Simulation& sim, Entity victim, uint8_t killer) {
     const UnitType& vt = rules_.types[vu.type];
     const Vec3 vp = w.get<Transform>(victim).pos;
     const uint8_t victimOwner = w.get<Owner>(victim).player;
-    if (victimOwner == 0 && arsenal_ && arsenal_->active()) { arsenal_->neutralKill(sim, victim, killer); return; }   // parked cars (rules arsenal.payNeutral)
+    if (victimOwner == 0 && arsenalRules(sim.world())) { arsenalNeutralKill(sim, *this, victim, killer); return; }   // parked cars (rules arsenal.payNeutral)
     if (killer == 0 || killer == kHostileNeutral || !hostile(sim, killer, victimOwner)) return;
     // bounty
     payUnitBounty(sim, victim, killer);

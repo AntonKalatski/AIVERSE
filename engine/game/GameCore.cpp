@@ -60,8 +60,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
         mapIn[terraweave::caverns::kPlanetCaveMapKey],state(sim).surface);
     loadTriggers(rules_, rulesJson, mapIn, triggers_);
     mechSetup(sim, mapIn);   // agent-mech
-    raid_ = std::make_unique<Raid>();   // extraction raids (rules "raid"); nothing without them
-    raid_->setup(sim, *this, mapIn);
+    setupRaid(sim, *this, mapIn);   // extraction raids (rules "raid"); nothing without them
     modesSetup(sim, rulesJson, mapIn);   // match modes (Modes.cpp; before the scripts read the victory rules)
     validateInitialVars(mapIn["initialVars"]);
     for (const auto& [key, value] : mapIn["initialVars"].members()) state(sim).trig.vars[key] = value.fx();
@@ -81,12 +80,10 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     setupCareers(sim, rulesJson);   // career ladders (rules "careers"); nothing without the block
     setupPrompts(sim, rulesJson);   // script choice menus (rules "prompts": PromptStore resource); nothing without the key
     setupSensors(sim, *this, rulesJson);   // radar, sonar, jammers, stealth, underwater (SensorRules resource); nothing without them
-    fieldOps_ = std::make_unique<FieldOps>();   // repair / reclaim / stockpiles / ambient income ... ; nothing without the blocks
-    fieldOps_->setup(sim, *this, rulesJson, mapIn);
+    setupFieldOps(sim, *this, rulesJson, mapIn);   // repair / reclaim / stockpiles / ambient income ... ; nothing without the blocks
     driving_->loadMap(sim, mapIn, rulesJson["roadTypes"]);   // bridges and tunnels as second levels (map "decks", spline roads)
     driving_->loadRace(sim, rulesJson, mapIn);   // rules "race" + map "race": the map's cars race (docs/races.md)
-    arsenal_ = std::make_unique<Arsenal>();   // the hero's weapon slots, ammo, crates and money (rules "arsenal"); nothing without the block
-    arsenal_->setup(sim, *this, rulesJson);
+    setupArsenal(sim, *this, rulesJson);   // the hero's weapon slots, ammo, crates and money (rules "arsenal"); nothing without the block
     traffic_ = std::make_unique<Traffic>();   // city traffic (rules "traffic"); nothing without the block
     traffic_->setup(sim, *this, rulesJson, mapIn);
     setupLiquids(sim, mapIn);   // map "liqua": volumetric liquids (engine/fluid, docs/liqua.md); nothing without it
@@ -112,7 +109,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     if (rules_.originals) sim.addSystem("originals", [this](Simulation& s) { sysOriginals(s); }); // Originals.cpp
     if (rules_.fidelity) sim.addSystem("fidelity", [this](Simulation& s) { sysFidelity(s); });    // Fidelity.cpp
     sim.addSystem("targeting", [this](Simulation& s) { sysTargeting(s); });
-    if (fieldOps_->active()) sim.addSystem("fieldops", [this](Simulation& s) { fieldOps_->tick(s); });   // FieldOps.cpp (games with field operations only)
+    if (fieldOpsRules(sim.world())) sim.addSystem("fieldops", [this](Simulation& s) { tickFieldOps(s, *this); });   // FieldOps.cpp (games with field operations only)
     // Fractional cadence advances once before either movement/free-fire or
     // targeted weapons can consume it. Legacy slots retain their old update order.
     bool preciseWeapons = false;
@@ -147,7 +144,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     sim.addSystem("projectiles", [this](Simulation& s) { sysProjectiles(s); });
     if (encounters_->active()) sim.addSystem("encounters", [this](Simulation& s) { encounters_->tick(s); });   // Encounters.cpp: bosses, mobs, telegraph strikes
     if (commerceRules(sim.world())) sim.addSystem("commerce", [this](Simulation& s) { tickCommerce(s, *this); });   // Commerce.cpp: days and weeks
-    if (raid_->active()) sim.addSystem("raid", [this](Simulation& s) { raid_->tick(s); });   // Raid.cpp: sees raiders at 0 hp
+    if (raidActive(sim.world())) sim.addSystem("raid", [this](Simulation& s) { tickRaid(s, *this); });   // Raid.cpp: sees raiders at 0 hp
     if (progression_->active()) sim.addSystem("progression", [this](Simulation& s) { progression_->tick(s); });   // Progression.cpp: kills at 0 hp -> xp orbs
     if (env_->active()) sim.addSystem("environment", [this](Simulation& s) { env_->tick(s); });   // Environment.cpp (games with an environment only)
     sim.addSystem("death", [this](Simulation& s) { sysDeath(s); });
@@ -1295,14 +1292,14 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
     if (script_ && (script_->hooks() & ScriptEngine::kHookCommand) && cmd.type != kCmdScript && !script_->allowCommand(sim, cmd)) return;   // before_command (G12)
     if (directControl_ && directControl_->command(sim, cmd)) return;   // kCmdDirectControl, kCmdDirectControlAbility = 0xF100 / 0xF101 (DirectControl.cpp)
     if (cmd.type >= 32768) { native_.command(*this, sim, cmd); return; }   // native modules (never the two hero ids)
-    if (cmd.type == kCmdRaid) { if (raid_ && raid_->active()) raid_->command(sim, cmd); return; }   // Raid.cpp
+    if (cmd.type == kCmdRaid) { if (raidActive(sim.world())) raidCommand(sim, *this, cmd); return; }   // Raid.cpp
     if (progression_ && progression_->command(sim, cmd)) return;   // kCmdProgression (Progression.cpp)
     if (promptCommand(sim, *this, cmd)) return;     // kCmdPrompt (Prompts.cpp)
-    if (fieldOps_ && fieldOps_->command(sim, cmd)) return;   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct (FieldOps.cpp)
+    if (fieldOpsCommand(sim, *this, cmd)) return;   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct (FieldOps.cpp)
     if (careerCommand(sim, cmd)) return;       // kCmdCareer (Career.cpp)
     if (commerceCommand(sim, *this, cmd)) return;   // kCmdCommerce (Commerce.cpp)
     if (driving_ && driving_->command(sim, cmd)) return;   // kCmdDirectControlEnter (Driving.cpp)
-    if (arsenal_ && arsenal_->command(sim, cmd)) return;   // kCmdDirectControlWeapon (Arsenal.cpp)
+    if (arsenalCommand(sim, cmd)) return;   // kCmdDirectControlWeapon (Arsenal.cpp)
     const bool queue = cmd.flags & kCmdQueue;
     if (cmd.type >= kCmdStance || mechOn(sim) || (cmd.type == kCmdRally && (cmd.flags & kCmdQueue))) { if (applyMechCommand(sim, cmd)) return; }   // agent-mech
     if (cmd.type >= kCmdDig && cmd.type <= kCmdPlayerAbility) { applyDungeonCommand(sim, cmd); return; }
@@ -1658,7 +1655,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
                 }
                 if (towner == cmd.player && !t.builds.empty()) {
                     if (w.has<Construction>(tg)) { o.type = OrderType::Build; o.param = -1; issue(sim, e, o, queue); break; }
-                    if ((tt.structure || (fieldOps_ && fieldOps_->repairsUnits())) && w.get<Unit>(tg).hp < tt.maxHp) { o.type = OrderType::Repair; issue(sim, e, o, queue); break; }
+                    if ((tt.structure || (fieldOpsRules(sim.world()) && fieldOpsRules(sim.world())->repairUnits)) && w.get<Unit>(tg).hp < tt.maxHp) { o.type = OrderType::Repair; issue(sim, e, o, queue); break; }
                 }
             } else {
                 // right click on a resource field
@@ -1838,7 +1835,7 @@ void GameCore::freezeOutcome(Simulation& sim) {
 
 int GameCore::liveResult(Simulation& sim) {
     auto* gs = sim.world().resource<GameState>();
-    if (gs && gs->winnerTeam < 0 && raid_ && raid_->active()) return 0;   // extraction raids end the match themselves
+    if (gs && gs->winnerTeam < 0 && raidActive(sim.world())) return 0;   // extraction raids end the match themselves
     if (gs && gs->winnerTeam >= 0) return gs->winnerTeam == 0 ? -1 : gs->winnerTeam;
     if (gs && gs->victory.mode == VictoryMode::Survive) return 0; // decided by sysVictory
     int team = 0;
@@ -1997,7 +1994,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
         h.u32(uint32_t(s.hit.size())); for (auto hit : s.hit) h.u64(hit.packed());
     });
     h.section("game.raid");
-    if (raid_ && raid_->active()) raid_->hash(sim, h);   // extraction raids only
+    if (raidActive(sim.world())) hashRaid(sim, h);   // extraction raids only
     h.section("game.fields");
     if (fields_ && fields_->active()) fields_->hash(sim, h);   // games with grid fields only (per-chunk cached hashes)
     h.section("game.directControl");
@@ -2017,9 +2014,9 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.prompts");
     hashPrompts(sim, h);      // games with rules "prompts" only
     h.section("game.fieldOps");
-    if (fieldOps_ && fieldOps_->active()) fieldOps_->hash(sim, h);   // games with field operations only
+    hashFieldOps(sim, h);   // games with field operations only
     h.section("game.arsenal");
-    if (arsenal_ && arsenal_->active()) arsenal_->hash(sim, h, layout != 0);   // games with rules "arsenal" only
+    hashArsenal(sim, h, layout != 0);   // games with rules "arsenal" only
     h.section("game.traffic");
     if (traffic_ && traffic_->active()) traffic_->hash(sim, h);   // games with rules "traffic" only
 }

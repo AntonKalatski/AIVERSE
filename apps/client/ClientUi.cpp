@@ -620,11 +620,11 @@ void GameClient::buildTopBar(UiState& s) {
         }
         s.top.push_back(it);
     }
-    if (const Arsenal* ar = mod().arsenal(); ar && ar->active() && !spectator_) {   // weapon in hand and its ammo (rules "arsenal")
-        const ArsenalHand* h = mod().arsenal()->hand(*sim_, human_);
+    if (const ArsenalRules* ar = arsenalRules(sim_->world()); ar && !spectator_) {   // weapon in hand and its ammo (rules "arsenal")
+        const ArsenalHand* h = arsenalHand(*sim_, human_);
         if (h && size_t(h->current) < h->ammo.size()) {
             const int32_t n = h->ammo[size_t(h->current)];
-            const std::string name = tr(ar->rules().weapons[size_t(h->current)].name);
+            const std::string name = tr(ar->weapons[size_t(h->current)].name);
             s.top.push_back({n < 0 ? name : fmt("%s: %d", name.c_str(), int(n)), "", "", n == 0});
         }
     }
@@ -853,12 +853,12 @@ void GameClient::buildCommandCard(UiState& s) {
         add("card.stop", "S", false, simple(kCmdStop, selection_));
         if (anyMobile) add("card.hold", "H", false, simple(kCmdHold, selection_));
         if (anyMobile) add("card.patrol", "P", mode_ == Mode::Patrol, [this] { mode_ = Mode::Patrol; });
-        if (const FieldOps* fo = mod().fieldOps(); anyMobile && fo) {   // field operations (rules repair / reclaim / selfDestruct)
+        if (const FieldOpsRules* fo = fieldOpsRules(sim_->world()); anyMobile && fo) {   // field operations (rules repair / reclaim / selfDestruct)
             if (!buildable.empty()) {
                 add("card.repair", "R", mode_ == Mode::Repair, [this] { mode_ = Mode::Repair; });
                 add("card.reclaim", "E", mode_ == Mode::Reclaim, [this] { mode_ = Mode::Reclaim; });
             }
-            if (fo->selfDestructEnabled()) add("card.self_destruct", "", false, simple(kCmdSelfDestruct, selection_));
+            if (fo->selfDestructOn) add("card.self_destruct", "", false, simple(kCmdSelfDestruct, selection_));
         }
         pushSection(s, sec);
     }

@@ -446,7 +446,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
         if (!a.writing()) ss->serial = 0;   // never a VM write stamp: the VM restores `state` from it
     }
     if (fields_ && fields_->active()) fields_->io(sim, a);   // grid fields (games with rules / map fields only)
-    if (raid_ && raid_->active()) raid_->io(sim, a);         // extraction raids (games with rules "raid" only)
+    if (raidActive(sim.world())) ioRaid(sim, a);         // extraction raids (games with rules "raid" only)
     if (directControl_ && directControl_->active()) directControl_->io(sim, a);   // directly controlled heroes (games with rules "topDown" only)
     if (progression_ && progression_->active()) progression_->io(sim, a);   // in-match progression (games with rules "progression" only)
     if (encounters_ && encounters_->active()) encounters_->io(sim, a);   // boss encounters (games with rules "encounters" only)
@@ -455,9 +455,9 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     ioCommerce(sim, a);   // premises and accounts (games with rules "commerce" only)
     ioCareers(sim, a);         // career ladders (games with rules "careers" only)
     ioPrompts(sim, a);      // open prompts (games with rules "prompts" only)
-    if (fieldOps_ && fieldOps_->active()) fieldOps_->io(sim, a);   // countdowns, stockpiles, wind (games with field operations only)
+    ioFieldOps(sim, a);   // countdowns, stockpiles, wind (games with field operations only)
     if (!ioModesState(*this, sim, a)) return false;           // match modes (games with modes only, Modes.cpp)
-    if (arsenal_ && arsenal_->active()) arsenal_->io(sim, a);   // weapons, ammo, crates (games with rules "arsenal" only)
+    ioArsenal(sim, a);   // weapons, ammo, crates (games with rules "arsenal" only)
     if (traffic_ && traffic_->active()) traffic_->io(sim, a);   // city traffic (games with rules "traffic" only)
     // the frozen match outcome (save version 9). Without it a state loaded into a simulation that had already reached
     // its end kept that result: result() answered early and the computer players stopped (restore desync).

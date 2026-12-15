@@ -12,9 +12,9 @@ Real d2(Vec3 a, Real x, Real z) { return (a.x - x) * (a.x - x) + (a.z - z) * (a.
 } // namespace
 
 void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
-    Raid* raid = m.raid();
-    if (!raid || !raid->active()) return;
-    RaidStore* st = raid->store(sim);
+    const RaidRules* raid = raidRules(sim.world());
+    if (!raid || !raid->enabled) return;
+    RaidStore* st = raidStore(sim);
     RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     World& w = sim.world();
     // a directly controlled hero ignores move / attack orders: steer its stick instead (kCmdDirectControl, DirectControl.cpp)
@@ -28,8 +28,8 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
         if (myHero.valid()) steer(w.get<Transform>(myHero).pos, Real::fromInt(1000));   // before the start / between phases: keep alive (kite)
         return;
     }
-    const RaidRules& R = raid->rules();
-    std::vector<Entity> raiders = raid->raidersOf(sim, player);
+    const RaidRules& R = *raid;
+    std::vector<Entity> raiders = raidersOf(sim, m, player);
     if (raiders.empty()) return;
     const Vec3 at = w.get<Transform>(raiders[0]).pos;
     const bool hero = myHero.valid() && td->isHero(sim, raiders[0]);
@@ -117,7 +117,7 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
     if (!settle()) {
         int callable = -1;
         for (size_t i = 0; i < R.points.size(); ++i) {
-            if (!raid->canUsePoint(sim, player, int(i))) continue;
+            if (!raidCanUsePoint(sim, m, player, int(i))) continue;
             const RaidPointState& ps = st->points[i];
             const auto ph = RaidPointPhase(ps.phase);
             if (ph == RaidPointPhase::Open || ph == RaidPointPhase::Inbound || (ph == RaidPointPhase::Sleep && !R.points[i].call && ps.until) ||

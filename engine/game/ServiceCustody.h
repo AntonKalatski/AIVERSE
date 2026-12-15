@@ -20,8 +20,8 @@ inline bool offenderArmed(aiverse::Simulation&s,aiverse::Entity e){
  using namespace aiverse;using namespace game;auto&m=hostOf(s);auto*u=s.world().tryGet<Unit>(e);if(!u)return false;
  static const std::vector<std::string> none;const auto&bare=m.traffic()?m.traffic()->rules().incidents.unarmed:none;
  auto unarmed=[&](const std::string&id){return std::find(bare.begin(),bare.end(),id)!=bare.end();};
- if(auto*a=m.arsenal())if(auto*st=a->store(s))for(const auto&hand:st->hands)if(hand.hero==e){
-  const auto&slots=a->rules().weapons;
+ if(const auto*a=arsenalRules(s.world()))if(auto*st=arsenalStore(s))for(const auto&hand:st->hands)if(hand.hero==e){
+  const auto&slots=a->weapons;
   for(size_t i=0;i<slots.size()&&i<hand.ammo.size();++i)if(u->type<slots[i].index.size()&&slots[i].index[u->type]>=0&&!unarmed(slots[i].weapon)&&hand.ammo[i]!=0)return true;
   return false;
  }

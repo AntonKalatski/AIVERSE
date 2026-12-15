@@ -127,7 +127,7 @@ TEST(fieldops_self_destruct) {
     Entity a = unitNear(*sim, 4, 4), b = unitNear(*sim, 8, 4);
     sim->submit(mechCmd(1, game::kCmdSelfDestruct, {a, b}));
     run(*sim, 1);
-    CHECK(mod(*sim).fieldOps()->selfDestructAt(*sim, a) > sim->tick());
+    CHECK(game::fieldOpsSelfDestructAt(*sim, a) > sim->tick());
     sim->submit(mechCmd(1, game::kCmdSelfDestruct, {b}));   // again: disarmed
     run(*sim, 0.1);
     CHECK(mechRoundTrip(*sim, rules, map, 20));
@@ -157,19 +157,18 @@ TEST(fieldops_stockpile_and_interceptor) {
         const std::string map = flatMap(48, 24, ents + (anti ? R"(,{"type":"anti","owner":2,"pos":[36,10]}])" : "]"));
         auto sim = makeSimJson(rules(anti), map);
         Entity silo = findType(*sim, "silo", 1), hq = findType(*sim, "hq", 2);
-        game::FieldOps* fo = mod(*sim).fieldOps();
         CHECK(!mod(*sim).canCast(*sim, silo, 0));    // no charge yet
         run(*sim, 2.5);
-        CHECK(fo->stockpile(*sim, silo) == 1);
+        CHECK(game::fieldOpsStockpile(*sim, silo) == 1);
         CHECK(stockOf(*sim, 1, "metal") < Real::fromInt(1000));   // paid while building
         run(*sim, 3);
-        CHECK(fo->stockpile(*sim, silo) == 2);       // capped at max
+        CHECK(game::fieldOpsStockpile(*sim, silo) == 2);       // capped at max
         sim->submit(mechCmd(1, game::kCmdAbility, {silo}, kNullEntity, at(40, 10), 0));
         run(*sim, 0.2);
-        CHECK(fo->stockpile(*sim, silo) == 1);
+        CHECK(game::fieldOpsStockpile(*sim, silo) == 1);
         run(*sim, 12);
         CHECK((hpOf(*sim, hq) < Real::fromInt(2000)) == !anti);   // the interceptor stops the missile
-        if (anti) CHECK(fo->stockpile(*sim, findType(*sim, "anti", 2)) <= 1);
+        if (anti) CHECK(game::fieldOpsStockpile(*sim, findType(*sim, "anti", 2)) <= 1);
         CHECK(mechRoundTrip(*sim, rules(anti), map));
     }
 }
@@ -246,7 +245,7 @@ TEST(fieldops_metaltide_bots_use_the_mechanics) {
     SimConfig cfg; cfg.seed = 2;
     Simulation sim(cfg, std::make_unique<game::GameCore>());
     sim.setup(rulesJson, map);
-    CHECK(game::sensorRules(sim.world()) && mod(sim).fieldOps());
+    CHECK(game::sensorRules(sim.world()) && game::fieldOpsRules(sim.world()));
     std::vector<game::ComputerPlayer> bots;
     for (auto& p : sim.players()) bots.emplace_back(p.slot, 2);
     std::set<std::string> built;

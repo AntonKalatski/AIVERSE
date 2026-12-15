@@ -12,21 +12,22 @@ namespace {
 }
 } // namespace
 
-ArsenalRules Arsenal::parse(const Json& j, const std::vector<std::string>&, const std::vector<std::string>&) {
+ArsenalRules parseArsenal(const Json& j, const std::vector<std::string>&, const std::vector<std::string>&) {
     if (j.isObject()) missingModule();
     return {};
 }
-void Arsenal::setup(Simulation&, GameHost& m, const Json& rulesJson) {
-    m_ = &m;
+void setupArsenal(Simulation&, GameHost&, const Json& rulesJson) {   // nothing is set: arsenalRules() stays null
     if (rulesJson["arsenal"].isObject()) missingModule();
 }
-bool Arsenal::command(Simulation&, const Command&) { return false; }
-void Arsenal::tick(Simulation&) {}
-void Arsenal::hash(Simulation&, Hasher&, bool) const {}
-void Arsenal::io(Simulation&, Archive&) {}
-ArsenalStore* Arsenal::store(Simulation&) const { return nullptr; }
-const ArsenalHand* Arsenal::hand(Simulation&, uint8_t) const { return nullptr; }
-bool Arsenal::isCrate(Simulation&, Entity) const { return false; }
-void Arsenal::neutralKill(Simulation&, Entity, uint8_t) {}
+const ArsenalRules* arsenalRules(const World&) { return nullptr; }
+ArsenalStore* arsenalStore(Simulation&) { return nullptr; }
+const ArsenalStore* arsenalStore(const World&) { return nullptr; }
+bool arsenalCommand(Simulation&, const Command&) { return false; }
+void tickArsenal(Simulation&, GameHost&) {}
+void hashArsenal(Simulation&, Hasher&, bool) {}
+void ioArsenal(Simulation&, Archive&) {}
+const ArsenalHand* arsenalHand(Simulation&, uint8_t) { return nullptr; }
+bool arsenalIsCrate(Simulation&, Entity) { return false; }
+void arsenalNeutralKill(Simulation&, GameHost&, Entity, uint8_t) {}
 
 } // namespace aiverse::game

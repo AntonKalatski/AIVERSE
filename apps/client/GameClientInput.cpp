@@ -650,7 +650,7 @@ void GameClient::applyRtsActions(const std::vector<std::string>& actions,bool al
         if(fired("Move"))mode_=Mode::Move;
         if(fired("AttackMove"))mode_=Mode::AttackMove;
         if(fired("Patrol"))mode_=Mode::Patrol;
-        if(mod().fieldOps() && selectionBuilds()) {
+        if(game::fieldOpsRules(sim_->world()) && selectionBuilds()) {
             if(fired("Repair"))mode_=Mode::Repair;
             if(fired("Reclaim"))mode_=Mode::Reclaim;
         }

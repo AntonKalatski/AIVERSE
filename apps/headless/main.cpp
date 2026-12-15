@@ -708,10 +708,10 @@ static int play(const Args& a) {
     std::printf("Events: spawned=%d died=%d attacks=%d trained=%d built=%d gathered=%d captured=%d\n",
                 ev[game::kEvSpawned], ev[game::kEvDied], ev[game::kEvAttack], ev[game::kEvTrainDone], ev[game::kEvBuildDone],
                 ev[game::kEvGathered], ev[game::kEvCaptured]);
-    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && rm->raid() && rm->raid()->active())   // extraction raids
-        if (rm->raid()->store(sim))
+    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && game::raidActive(sim.world()))   // extraction raids
+        if (game::raidStore(sim))
             for (const auto& p : game::sidesWith<game::RaidPlayer>(static_cast<const World&>(sim.world())))
-                std::printf("Raid receipt: %s\n", p.receipt.empty() ? rm->raid()->receiptJson(sim, p).c_str() : p.receipt.c_str());
+                std::printf("Raid receipt: %s\n", p.receipt.empty() ? game::raidReceiptJson(sim, *rm, p).c_str() : p.receipt.c_str());
     if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && rm->progression() && rm->progression()->active())   // in-match progression
         if (auto* ps = rm->progression()->store(sim))
             for (auto& [player, p] : ps->perks.players) {

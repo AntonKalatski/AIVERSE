@@ -126,7 +126,7 @@ bool GameClient::directControlEvent(const Event& e, bool uiWants,
             }
         }
         if (commerceKey(e.key)) return true;   // deals at a door (rules "commerce"): E, then 1..9
-        if (mod().arsenal() && mod().arsenal()->active()) {   // weapons (rules "arsenal"): Z / X cycle, 1..9 pick a slot
+        if (game::arsenalRules(sim_->world())) {   // weapons (rules "arsenal"): Z / X cycle, 1..9 pick a slot
             int64_t pick = 0;
             if (semantic) {
                 if (triggered("TopDownWeaponNext"))pick=kWeaponNext;
@@ -255,7 +255,7 @@ void GameClient::directControlFrame(double dt) {
         const DirectControlButtonConfig& bc = directControl_.config().buttons[size_t(ev.button)];
         if (bc.weaponStep != 0) {   // weapon switch buttons (rules "arsenal")
             const bool press = ev.phase == direct_control::Phase::Tap || ev.phase == direct_control::Phase::Press;
-            if (press && mod().arsenal() && mod().arsenal()->active()) { Command c; c.type = kCmdDirectControlWeapon; c.param = bc.weaponStep > 0 ? kWeaponNext : kWeaponPrev; issue(c); }
+            if (press && game::arsenalRules(sim_->world())) { Command c; c.type = kCmdDirectControlWeapon; c.param = bc.weaponStep > 0 ? kWeaponNext : kWeaponPrev; issue(c); }
             continue;
         }
         if (bc.abilityIndex < 0 || !hero.valid()) continue;

@@ -126,9 +126,6 @@ public:
     const TriggerSet& triggers() const { return triggers_; }
     ScriptEngine* scripts() const override { return script_.get(); }   // the Lua VM (standard library + game scripts)
     GridFields* gridFields() const override { return fields_.get(); }  // grid fields (GridFields.h); null before setup
-    Raid* raid() const override { return raid_.get(); }                // extraction raids (Raid.h); inactive without rules "raid"
-    FieldOps* fieldOps() const override { return fieldOps_ && fieldOps_->active() ? fieldOps_.get() : nullptr; }  // repair, reclaim, stockpiles... (FieldOps.h)
-    Arsenal* arsenal() const override { return arsenal_.get(); }        // the hero's weapons, ammo, crates, money (Arsenal.h); null before setup
     Traffic* traffic() const override { return traffic_.get(); }        // city traffic: AI cars, signals, pedestrians (Traffic.h); null before setup
     Driving* driving() const override { return driving_.get(); }        // vehicles the hero drives (Driving.h); null before setup
     DirectControl* directControl() const override { return directControl_.get(); }        // directly controlled heroes (DirectControl.h); null before setup
@@ -613,10 +610,7 @@ private:
     void captureOriginals(Simulation& sim, Entity structure, uint8_t from, uint8_t to);
     void flushDeathSpawns(Simulation& sim);
     std::unique_ptr<GridFields> fields_;   // grid fields config + kernels (state: GridFieldStore resource)
-    std::unique_ptr<Raid> raid_;           // extraction raids (state: RaidStore resource)
     friend class DirectControl;                  // free fire launches weapon projectiles (initProjectileProgram)
-    std::unique_ptr<FieldOps> fieldOps_;   // rules / type field operations (state: FieldOpsStore resource)
-    std::unique_ptr<Arsenal> arsenal_;     // rules "arsenal" (state: ArsenalStore resource)
     std::unique_ptr<Traffic> traffic_;     // rules "traffic" (state: TrafficStore resource)
     std::unique_ptr<Driving> driving_;     // rules "driving": the grid-map host of the vehicle system (engine/vehicles)
     std::unique_ptr<DirectControl> directControl_;     // rules "topDown" (state: DirectControlStore resource)

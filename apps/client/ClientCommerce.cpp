@@ -88,7 +88,7 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
         title = fmt("Home: %lld in the stash", whole(p.stashCash));
         out.push_back({"Put 500 in the stash", CommerceOp::Stash, premise, 500});
         if (p.stashCash > Real{}) out.push_back({"Take 500 from the stash", CommerceOp::Unstash, premise, 500});
-        if (mod().arsenal() && mod().arsenal()->active()) {
+        if (game::arsenalRules(sim_->world())) {
             out.push_back({"Put weapons away", CommerceOp::StashWeapons, premise, 0});
             out.push_back({"Take weapons", CommerceOp::TakeWeapons, premise, 0});
         }
