@@ -5886,6 +5886,16 @@
       ],
       "roadmap": [
         {
+          "id": "android-bench-python",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": null,
+          "title": "Android-бенчмарк находит рабочий Python на Windows",
+          "titleEn": "The Android bench finds a working Python on Windows",
+          "text": "android-bench.sh брал python3, который на Windows часто отсутствует или оказывается заглушкой Microsoft Store, и загрузка шаблона skirmish не выполнялась. Теперь берётся первый работающий интерпретатор из $PYTHON, python3, python и py -3, а если ни один не запускается, скрипт останавливается с понятным сообщением.",
+          "textEn": "android-bench.sh used python3, which on Windows is often missing or the Microsoft Store stub, so the skirmish template was never fetched. It now uses the first interpreter that runs among $PYTHON, python3, python and py -3, and stops with a clear message if none runs."
+        },
+        {
           "id": "site-system-catalog",
           "status": "done",
           "target": null,
@@ -5897,8 +5907,8 @@
         },
         {
           "id": "release-packages-all-platforms",
-          "status": "done",
-          "date": "2026-12-14",
+          "status": "in-progress",
+          "date": "2026-12-12",
           "target": "4.1.0",
           "title": "Релиз по тегу: движок под Apple Silicon, примеры для Android, iOS и веба",
           "titleEn": "Release from a tag: the engine for Apple Silicon, samples for Android, iOS and the web",
@@ -6974,8 +6984,7 @@
         },
         {
           "id": "cloud-build",
-          "status": "done",
-          "date": "2026-12-14",
+          "status": "in-progress",
           "target": "4.2.0",
           "title": "Облачная сборка из Studio без своего Mac и SDK",
           "titleEn": "Cloud builds from Studio without your own Mac or SDKs",
@@ -7003,42 +7012,6 @@
           "titleEn": "Engine refactor: one copy of shared algorithms and layer checks",
           "text": "Воксельная песочница вынесена из движка в games/; одна копия хэшей, CRC-32/PNG/base64/SHA-256, сплайнов Catmull-Rom и пула потоков; ярусы папок движка и каталог флагов AIVERSE_* проверяются в CI; одна таблица имён клавиш для InputFlow.",
           "textEn": "The voxel sandbox moved out of the engine into games/; one copy of the hashes, CRC-32/PNG/base64/SHA-256, Catmull-Rom splines and the worker pool; engine folder tiers and the AIVERSE_* flag catalog are checked in CI; one key-name table for InputFlow."
-        },
-        {
-          "id": "api-version-policy",
-          "status": "planned",
-          "target": "5.0.0",
-          "title": "Одна версия API и правила устаревания",
-          "titleEn": "One API version and deprecation rules",
-          "text": "Нативный API, Lua, операции MCP и плагины Studio получают общий номер версии. После 5.0 API меняется несовместимо только в мажорных версиях, а устаревшее сначала помечается предупреждением.",
-          "textEn": "The native API, Lua, MCP operations and Studio plugins share one version number. After 5.0 the API breaks only in major versions, and anything deprecated first shows a warning."
-        },
-        {
-          "id": "project-migrate-5",
-          "status": "planned",
-          "target": "5.0.0",
-          "title": "Перевод проектов 4.x на формат 5",
-          "titleEn": "Migrating 4.x projects to format 5",
-          "text": "Команда aiversebuild migrate и мастер в Studio переводят проект 4.x в формат 5 и показывают отчёт об изменениях. Шаблоны, примеры и пакеты каталога переводятся тем же инструментом. Сохранения 4.x в 5.0 не загружаются.",
-          "textEn": "The aiversebuild migrate command and a Studio wizard convert a 4.x project to format 5 and report what changed. Templates, examples and catalog packages are converted by the same tool. 4.x saves do not load in 5.0."
-        },
-        {
-          "id": "legacy-removal-5",
-          "status": "planned",
-          "target": "5.0.0",
-          "title": "Удаление устаревших флагов и старых имён",
-          "titleEn": "Removing legacy flags and old names",
-          "text": "Уходят флаги старых путей, старые имена целей сборки, правил и контекстов ввода, а также запасной ввод мимо InputFlow. Перевод проекта заменяет старые имена сам.",
-          "textEn": "Legacy path flags, old build target, rules and input context names, and the fallback input path outside InputFlow are removed. Project migration replaces the old names itself."
-        },
-        {
-          "id": "engine-layers-clean",
-          "status": "planned",
-          "target": "5.0.0",
-          "title": "Слои движка без обратных зависимостей",
-          "titleEn": "Engine layers without reverse dependencies",
-          "text": "Все обратные зависимости между слоями движка убраны, и проверка слоёв запрещает новые.",
-          "textEn": "All reverse dependencies between engine layers are removed, and the layer check forbids new ones."
         }
       ],
       "group": "delivery"
