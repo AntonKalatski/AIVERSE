@@ -1,0 +1,5 @@
+ok   pack requested
+ok   pack download aborted
+ok   page on WebGL2
+ok   no page errors
+PASS webgpu pack abort on fallback: requests 1, completed 0, aborted 1

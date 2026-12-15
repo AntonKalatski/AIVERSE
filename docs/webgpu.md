@@ -181,8 +181,10 @@ ANGLE on Vulkan elsewhere, ANGLE on D3D11 with FXC (`--disable-dawn-features=use
   went from 4.13 MB (930 KB gzip) to 1.84 MB (580 KB gzip): 107 programs, 86 modules. `WgslPack` still reads
   format 1; CTest `webgpu_wgsl_pack` covers both.
 - **A file next to index.html, not inside index.data.** `shaders.wgslpack` is fetched only when the page asks
-  for WebGPU, in parallel with the adapter/device request (`emscripten_async_wget_data`), so WebGL2 visits
-  download nothing extra and fast startup is unchanged. CMake `AIVERSE_WEBGPU_PACK` copies it into the game's
+  for WebGPU, in parallel with the adapter/device request (`emscripten_async_wget2_data`), so WebGL2 visits
+  download nothing extra and fast startup is unchanged. When the page gives up on WebGPU (no adapter, a declined
+  adapter, a failed device request) it aborts that download before falling back to WebGL2
+  (`tests/web/webgpu_pack_abort.mjs`). CMake `AIVERSE_WEBGPU_PACK` copies it into the game's
   build directory; `aiversebuild` web output and `tools/web/stage_static.py` carry it. A pack preloaded at
   `/shaders.wgslpack` (the smoke app) still wins.
 - **Never draw with missing programs.** No pack, an empty or malformed pack: the device request ends with

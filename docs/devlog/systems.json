@@ -7621,6 +7621,16 @@
           "titleEn": "The WGSL pack recorder finds a working Python on Windows",
           "text": "record_pack.sh вызывал python3, который на Windows часто отсутствует или оказывается заглушкой Microsoft Store, и шаг упаковки падал. Теперь берётся первый работающий интерпретатор из $PYTHON, python3, python и py -3, а если ни один не запускается, скрипт останавливается с понятным сообщением.",
           "textEn": "record_pack.sh called python3, which on Windows is often missing or the Microsoft Store stub, so the pack step failed. It now uses the first interpreter that runs among $PYTHON, python3, python and py -3, and stops with a clear message if none runs."
+        },
+        {
+          "id": "webgpu-abort-pack-fetch",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": null,
+          "title": "Откат на WebGL2 прерывает загрузку пака WGSL",
+          "titleEn": "Falling back to WebGL2 aborts the WGSL pack download",
+          "text": "Страница, которая просит WebGPU, качает shaders.wgslpack параллельно с запросом адаптера. Если адаптера нет, он отклонён политикой устройств или устройство не создалось, страница уходит на WebGL2, но загрузка пака (757 КБ на сборке skirmish) продолжалась и копировалась в кучу wasm. Теперь запрос прерывается сразу при отказе от WebGPU. Выигрыш только в трафике и памяти: на Galaxy J5 и Lenovo Tab M10 время старта не изменилось.",
+          "textEn": "A page that asks for WebGPU downloads shaders.wgslpack in parallel with the adapter request. With no adapter, an adapter declined by the device policy or a failed device request the page falls back to WebGL2, but the pack download (757 KB on the skirmish build) kept running and was copied into the wasm heap. The request is now aborted as soon as the page gives up on WebGPU. The gain is traffic and memory only: on a Galaxy J5 and a Lenovo Tab M10 startup time did not change."
         }
       ],
       "core": true,

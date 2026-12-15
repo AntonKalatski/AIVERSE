@@ -64,7 +64,11 @@ try {
     if (m.type() === 'error' && !engineLog(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
+  page.on('requestfailed', (r) => {
+    // A page that falls back to WebGL2 aborts its WebGPU shader pack download on purpose (GfxWebGPU.cpp).
+    if (/\/shaders\.wgslpack$/.test(new URL(r.url()).pathname) && r.failure()?.errorText === 'net::ERR_ABORTED') return;
+    errors.push(`request failed: ${r.url()}`);
+  });
 
   await page.goto(url);
   // Loading is done when the shell hides its status line (content preloaded, runtime started).
