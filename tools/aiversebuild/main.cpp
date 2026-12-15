@@ -1247,6 +1247,10 @@ void exportSources(const Options& o, const fs::path& dst) {
     // Desktop actor projects compile apps/actor/client.cpp into the game client (engine/actor/CMakeLists.txt).
     if (fs::exists(o.engine / "apps" / "actor")) copyDir(o.engine / "apps" / "actor", dst / "apps" / "actor");
     if(fs::exists(o.engine / "tools" / "metal")) copyDir(o.engine / "tools" / "metal", dst / "tools" / "metal"); // optional post-link shader compilation
+    // The root CMakeLists always adds aiverse_project_migrate (project format migrations, docs/api-versioning.md).
+    if (fs::exists(o.engine / "tools" / "migrate")) copyDir(o.engine / "tools" / "migrate", dst / "tools" / "migrate");
+    // Desktop exports also get aiverse_speech_say (root CMakeLists, editor-time voice line provider).
+    if (fs::exists(o.engine / "tools" / "speech" / "say.cpp")) copyFile(o.engine / "tools" / "speech" / "say.cpp", dst / "tools" / "speech" / "say.cpp");
     copyFile(o.engine / "CMakeLists.txt", dst / "CMakeLists.txt");
     copyFile(o.engine / "LICENSE", dst / "LICENSE");
     copyFile(tempDir(o) / "project-notices.txt", dst / "project-notices.txt");

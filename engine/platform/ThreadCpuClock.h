@@ -4,10 +4,15 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-// Keep the Win16 distance macros out of client and renderer headers.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN   // no rpcndr.h: its `small` macro breaks `bool small` in GameClientMatch.cpp (MSVC)
+#endif
+// Keep the Win16 distance macros and rpcndr.h `small` out of client and renderer headers.
 #pragma push_macro("near")
 #pragma push_macro("far")
+#pragma push_macro("small")
 #include <windows.h>
+#pragma pop_macro("small")
 #pragma pop_macro("far")
 #pragma pop_macro("near")
 #elif !defined(__EMSCRIPTEN__)
